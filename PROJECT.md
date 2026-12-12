@@ -31,5 +31,5 @@
 | 무엇 | 링크 | 무엇을 보러 가나 | 넣은 봇 |
 |---|---|---|---|
 | Figma 파일 | https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O (초안 폴더 — 프로젝트 폴더로 옮길 것) | 기획·디자인 페이지(00 흐름 지도 · 10 효용 판단부터) | 서비스 기획 총괄 |
-| 기획 요약 페이지(오너 결정용) | https://claude.ai/artifact/7dow8fm7vzyfLkv5EfQQhH | 1단계 흐름·토스쇼핑 연동·제약 방안·결정 27건(확정 21) | 서비스 기획 총괄 |
+| 기획 요약 페이지(오너 결정용) | https://claude.ai/artifact/7dow8fm7vzyfLkv5EfQQhH | 1단계 흐름·토스쇼핑 연동·제약 방안(r4 시점, 이후 갱신 안 함) | 서비스 기획 총괄 |
 | 미리보기·배포 | 없음 | | |
