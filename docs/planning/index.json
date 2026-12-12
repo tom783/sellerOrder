@@ -179,7 +179,7 @@
   "sources": {
     "functional": {
       "path": "docs/FUNCTIONAL.md",
-      "sha256": "43cb8b1e2db9d3f6fdd87819bc08c14ea2b1cb494430daa460dee21a4b77a2b1"
+      "sha256": "f3c7c01e543f61d9c5642735f4278500d9cb119b0284671a97bd97659320e15f"
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
@@ -5695,7 +5695,8 @@
       ],
       "policy_ids": [
         "BR-013",
-        "BR-015"
+        "BR-015",
+        "BR-017"
       ]
     },
     {
@@ -6109,7 +6110,8 @@
         }
       ],
       "policy_ids": [
-        "BR-013"
+        "BR-013",
+        "BR-017"
       ]
     },
     {
@@ -6127,7 +6129,8 @@
       ],
       "visual_checks": [],
       "policy_ids": [
-        "BR-013"
+        "BR-013",
+        "BR-017"
       ],
       "nonvisual_reason": "SCN-INT-04와 같은 화면"
     },
