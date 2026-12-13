@@ -1,4 +1,4 @@
-name: main ARM64 이미지
+name: main amd64 이미지
 
 on:
   push:
@@ -13,9 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  image-arm64:
+  image-amd64:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -26,10 +26,10 @@ jobs:
         run: echo "CI_DEADLINE=$(( $(date +%s) + 540 ))" >> "$GITHUB_ENV"
       - uses: ./.github/actions/pnpm
         if: hashFiles('Dockerfile') != ''
-      - name: ARM64 이미지 빌드(push 없음)
+      - name: amd64 이미지 빌드(push 없음)
         shell: bash
         env:
           EXTERNAL_SERVICES_MODE: mock
         run: |
-          test "$(uname -m)" = aarch64
+          test "$(uname -m)" = x86_64
           bash scripts/ci/within-budget.sh bash scripts/ci/server-image.sh

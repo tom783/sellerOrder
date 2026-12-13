@@ -1,8 +1,8 @@
 # 기술 설계 — sellerOrder 1단계 (P2 수렴판)
 
-> 판: **TECH_SPEC 0.2.0-p2 (수렴판)** · 작성: 개발 총괄 · 원장 T277-01·T277-05 · 2026-12-13 · 상태: **P2 수렴판 — 구현 기준, 남은 미정은 [TECH_REVIEW.md](TECH_REVIEW.md)**
+> 판: **TECH_SPEC 0.2.1-p2 (수렴판, GCP 반영)** · 작성: 개발 총괄 · 원장 T277-01·T277-05·**T277-22** · 2026-12-13, GCP 반영 2026-12-14 · 상태: **P2 수렴판 — 구현 기준, 남은 미정은 [TECH_REVIEW.md](TECH_REVIEW.md)**
 > 기준 기획: 커밋 `0e01ff7`(기획 r7, `r7-draft-2026-12-12`) — [FUNCTIONAL](../FUNCTIONAL.md) · [SERVICE_SPEC](../SERVICE_SPEC.md) 0~8절·부록 A~D · [planning/index.json](../planning/index.json) · [CORE_VALUE](../CORE_VALUE.md) · [ADR-0001](../adr/ADR-0001-runtime.md) · [ADR-0003](../adr/ADR-0003-runtime-ai-revision.md) · [ADR-0004](../adr/ADR-0004-subscription-ai-runner.md) · [TOSS_AND_PRODUCT_SYNC](../research/TOSS_AND_PRODUCT_SYNC.md) · [CHANNEL_INTEGRATION](../research/CHANNEL_INTEGRATION.md)
-> 함께 읽는 계약: [DB](../contracts/DB.md) `0.1.0-draft.2` · [API](../contracts/API.md) `0.1.0-draft.2` · [INFRA](../contracts/INFRA.md) `draft-3` · [CI_PLAN](CI_PLAN.md). 협의 답 R18~R25를 반영했다(11절).
+> 함께 읽는 계약: [DB](../contracts/DB.md) `0.1.0-draft.2` · [API](../contracts/API.md) `0.1.0-draft.2` · [INFRA](../contracts/INFRA.md) **`INFRA-draft-5`(구글 클라우드 제안판, main `e2dfe26`)** · [CI_PLAN](CI_PLAN.md). 협의 답 R18~R25를 반영했다(11절). 인프라 전제(0절 6·7, 1절, 5절, 6-1 R2, 7절)는 T277-22에서 INFRA draft-5로 다시 맞췄다. AWS 판(draft-3·draft-4)의 EC2·RDS·S3·KMS·Secrets Manager·EIP·ECR·SSM 전제는 이력이다. CI_PLAN의 배포·OIDC 절 갱신은 DevOps T277-30 몫이고 이 문서는 고치지 않는다.
 > 디자인 참고: Figma `QOAkekHUgPFNWlHx5S6K8O` 페이지 "22 디자인 · 확정"(흐름 01~06 확정, R23). 화면별 처리 위치 확인용이며 시각 내용은 이 문서의 근거가 아니다.
 > 이 문서가 하지 않는 것: DB 테이블 모양(DB 계약 소유), API 경로·형식(API 계약 소유), 호스팅·네트워크·비용(INFRA 계약 소유), 배포 절차(INFRA·CI_PLAN 소유), 정책 변경(서비스 기획 총괄 소유). 이 문서와 계약의 값이 어긋나면 계약 쪽이 원본이고, 이 문서는 링크로 가리킨다.
 > 표기: **[확정]** 기획·ADR·오너 결정 원문 · **[제안]** 이 문서의 설계 선택(개발 총괄 채택, P3 실측으로 조정 가능) · **[추정]** 근거 없는 수치(검증 계획에 있음) · **[미확인]** 사실 확인 전.
@@ -16,8 +16,8 @@
 3. 업무 시간(기본 08~22시, KST)은 **브라우저 방식 작업에만** 걸린다. 경계는 **[08:00, 22:00) 반열림**이고 22:00 정각은 창 밖이다[확정, BR-016 r7]. 자정을 넘는 창을 허용하고, "하루 600번"은 KST 자정이 아니라 **업무 창 한 번**을 하루로 센다. API 작업(토스)은 22시 뒤에도 돈다.
 4. 토스 API는 공식 한도(읽기 초당 50·쓰기 초당 30)보다 훨씬 낮은 **자체 예산(읽기 초당 5·쓰기 초당 3·클레임 목록 15분 간격)**으로 묶는다[제안]. 하루 예상 호출은 판매자당 약 1,800회[추정, 계산].
 5. 실행기 연결: 작업 인수·임대 갱신·쓰기 시작 기록·진행·사람 확인·결과·남은 예산·가린 증거 업로드는 **기기 인증 outbound HTTPS가 원본**이다. WSS 하나는 **연결 상태와 브라우저 Job 도착 신호만** 나르고, 신호가 빠지면 HTTPS 조회로 복구한다. AI 실행 신호는 보내지 않는다(1-5).
-6. 스택: **TypeScript 한 언어** — Next.js 웹 + Node 작업자 + PostgreSQL(작업 큐도 Postgres, `SKIP LOCKED`) + Electron 껍데기·Playwright 엔진 실행기. 인프라 전제는 서울 EC2(web+worker)·private RDS PostgreSQL 17·S3·KMS·Secrets Manager·토스 호출 전부 EIP 한 개 출구·Redis 없음(5-4).
-7. 가장 큰 위험: 토스 11-27 즉시 취소 정책의 실제 적용 여부(P-11), 카카오 웹훅이 PC 공유에서 오는지(V1), 토스 키의 EIP 등록(오너 행동). 남은 미정은 7절에 분류해 두었다.
+6. 스택: **TypeScript 한 언어** — Next.js 웹 + Node 작업자 + PostgreSQL(작업 큐도 Postgres, `SKIP LOCKED`) + Electron 껍데기·Playwright 엔진 실행기. 인프라 전제는 **구글 클라우드 서울**의 Compute Engine VM 한 대(x86_64)에 web+worker와 PostgreSQL 17(추천 A안, Cloud SQL은 B·C 비교안)·Cloud Storage·Cloud KMS·Secret Manager·토스 호출 전부 **예약 외부 IPv4 한 개** 출구·Redis 없음[제안, INFRA 2절]. 클라우드 월 상한은 **세금 포함 100 USD**[확정, 오너 2026-12-13]. 운영 배포 전까지는 **오너 PC 로컬 운영 기간**이라 클라우드 자원이 없다[확정, SERVICE_SPEC 0절](5-4).
+7. 가장 큰 위험: 토스 11-27 즉시 취소 정책의 실제 적용 여부(P-11), 카카오 웹훅이 PC 공유에서 오는지(V1), 토스 키의 출구 IP 등록(로컬 기간은 오너 PC의 실제 출구, 배포 때는 GCP 예약 IPv4 — 오너 행동). 남은 미정은 7절에 분류해 두었다.
 
 ---
 
@@ -32,7 +32,7 @@
 | **웹 — 판매자 화면** (PC 기준) | 화면 상태(불러오기·빈·오류·오래됨), 입력 검증의 1차 표시 | API 서버만 | 업무 상태 판단·전이, 판매처·공급사 직접 호출, 판매처 비밀번호 입력란 | FUNCTIONAL 4절·8절, DEC-021, BR-011 |
 | **웹 — 공급사 포털** (모바일 우선, 같은 웹 앱의 별도 입구) | 공급사 회신 입력의 기기 임시 보관(오프라인) | API 서버의 포털 전용 범위 | 다른 공급처·판매처 계정·판매가 열람, 클레임 결정 | FR-014, SCR-07, BR-009, DEC-008·024 |
 | **API 서버** (실행 명령 `web`) | 모든 업무 상태 축(이행·클레임·발주 차수·연결·상품 연결·예외·접수·AI 일감·기기)의 전이, 정규화 결과 저장, 대표 로그인·세션, 인증·권한, 감사 기록 | DB(제한된 역할 — 토스 키 암호문도 못 읽음), 작업 큐, 작업자 내부 호출(토스 연결 시험·서명 URL) | 판매처 API 직접 호출(작업자 몫), AI 제공사 호출·AI API 키 받기(어떤 경우에도 안 함) | SERVICE_SPEC 1절 상태 축, ADR-0003 3-1, DEC-022·025 |
-| **서버 스케줄러·작업자** (실행 명령 `worker`) | 예약(상품 스케줄 발생분), 작업(Job) 생애(BEH-JOB), 경로 고르기, 계정당 동시 1 잠금, 토스 API 예산, 업무 시간 판정, 기한·긴급 시각 계산, 알림 발송, 실행기 창구(`/v1/runner/*` HTTPS·WSS), 웹훅 수신(`/v1/webhooks/*`), 비밀 복호화(KMS·Secrets Manager는 worker만) | 토스 API(EIP 출구), 알림 발송 업체, 비밀 저장소 | 화면 렌더링, 판매처 비밀번호·쿠키 취급, AI 실행 신호 | BR-001·003·005·006·014·016, DEC-010·017, INFRA 6절 |
+| **서버 스케줄러·작업자** (실행 명령 `worker`) | 예약(상품 스케줄 발생분), 작업(Job) 생애(BEH-JOB), 경로 고르기, 계정당 동시 1 잠금, 토스 API 예산, 업무 시간 판정, 기한·긴급 시각 계산, 알림 발송, 실행기 창구(`/v1/runner/*` HTTPS·WSS), 웹훅 수신(`/v1/webhooks/*`), 비밀 복호화(Cloud KMS·Secret Manager — 앱 프로세스 중 worker만 씀. VM 신원은 PG 컨테이너와 공유, [INFRA 2-2·4절](../contracts/INFRA.md)) | 토스 API(예약 외부 IPv4 출구, 로컬 기간은 오너 PC 출구), 알림 발송 업체(1단계는 없음 — 공급사 알림은 카카오톡 공유만), 비밀 저장소 | 화면 렌더링, 판매처 비밀번호·쿠키 취급, AI 실행 신호 | BR-001·003·005·006·014·016, DEC-010·017, INFRA 6절 |
 | **Mac 실행기** (선택 설치, 판매자당 1대) | 실행 중인 절차 단계, 로컬 토큰 버킷(분당·시간당), 로컬 AI 호출 기록, 전용 크롬 프로필(쿠키는 크롬이 보관) | 서버(나가는 HTTPS 원본 + 신호용 WSS 하나), 설치된 Chrome·Edge(CDP), 판매자가 설치한 `claude`·`agy` CLI, macOS 공유 창·알림 | 업무 판단, 주문·발주 화면, 판매처 비밀번호 저장·입력, 쿠키 읽기·복사, 캡챠 풀이, 카톡 앱 조작, Codex 호출, AI에게 도구 주기 | ADR-0003 3-3·3-4·4-2, ADR-0004 2-3 C1~C11, DEC-004·005·023·025·029 |
 
 공급사 포털을 별도 배포가 아니라 같은 웹 앱의 다른 입구로 두는 이유[제안]: 인증 방식만 다르고(링크 토큰 + 휴대폰 본인 확인) 데이터·API 서버가 같다. 따로 배포하면 운영 단위만 는다. 보안 경계는 라우트 단위 인증 범위(공급처·판매자·차수)로 나눈다.
@@ -41,8 +41,8 @@
 
 | 외부 | 누가 부르나 | 무엇 | 근거 |
 |---|---|---|---|
-| 토스쇼핑 API (`shopping-fep.toss.im`) | 서버 작업자만(EIP 한 개 출구 — 연결 시험·토큰·조회·쓰기 전부) | 토큰·주문·발주확인·송장·클레임 조회·상품 목록 | TOSS 1절, DEC-001, INFRA 8절 |
-| 알림톡·문자·메일 발송 업체 | 서버 작업자 | 공급사 발주 알림(링크만), 포털 본인 확인 코드 | DEC-007, BR-009, INFRA 9절 |
+| 토스쇼핑 API (`shopping-fep.toss.im`) | 서버 작업자만(배포 뒤 GCP 예약 외부 IPv4 한 개 출구 — 연결 시험·토큰·조회·쓰기 전부. 로컬 기간은 오너 PC의 worker가 오너 기존 키로 호출, 5-4) | 토큰·주문·발주확인·송장·클레임 조회·상품 목록 | TOSS 1절, DEC-001, INFRA 8절 |
+| 알림톡·문자·메일 발송 업체 | 서버 작업자 — **1단계는 쓰지 않음**(DEC-007 개정: 공급사 알림은 판매자가 누르는 카카오톡 공유만). 배포 전 재판단[미정] | 공급사 발주 알림(링크만), 포털 본인 확인 코드 | DEC-007 개정, SERVICE_SPEC 0절, BR-009, [INFRA 9-1](../contracts/INFRA.md) |
 | 카카오 공유 SDK·웹훅·로그인 | 웹(판매자 클릭) → 카카오 → worker 웹훅(`Authorization: KakaoAK` 검증). 대표 로그인도 같은 카카오 개발자 앱(1-7) | 링크 공유, 보낸 방 종류·비교용 ID | DEC-023, TRN-PO-18~25, 2-3 |
 | 공급사 플랫폼(이지어드민 등) | 실행기(브라우저) 또는 판매자 직접 | 발주 엑셀 업로드·송장 엑셀 내려받기 | BEH-PO, TRN-PO-09 |
 | 판매자 AI CLI (`claude`, `agy`) | 실행기(판매자 버튼·판매자 로컬 예약만) | AI 일감 빈칸 채우기 | DEC-025, ADR-0004 5절 |
@@ -61,15 +61,15 @@ flowchart LR
   subgraph SUP["공급사 휴대폰"]
     P["웹: 공급사 포털"]
   end
-  subgraph SRV["sellerOrder 서버 (서울 EC2, 이미지 하나)"]
+  subgraph SRV["sellerOrder 서버 (배포 뒤: GCP 서울 Compute Engine VM 1대 · 로컬 기간: 오너 PC, 이미지 하나)"]
     API["web: API 서버<br/>업무 상태·전이·권한·감사"]
     SCH["worker: 스케줄러·작업자<br/>Job·경로·예산·업무 시간·WSS 신호"]
-    DB[("RDS PostgreSQL 17<br/>업무 데이터 + 작업 큐")]
-    SEC[("KMS·Secrets Manager<br/>토스 키·토큰(봉투 암호화)")]
-    OBJ[("S3 private<br/>화면 증거(가림)·발주서")]
+    DB[("PostgreSQL 17 (A안: 같은 VM 컨테이너)<br/>업무 데이터 + 작업 큐")]
+    SEC[("Cloud KMS·Secret Manager<br/>토스 키·토큰(봉투 암호화)")]
+    OBJ[("Cloud Storage private<br/>화면 증거(가림)·발주서")]
   end
   TOSS["토스쇼핑 API"]
-  NOTI["알림톡·문자·메일"]
+  NOTI["알림톡·문자·메일<br/>(1단계 미사용, 배포 전 재판단)"]
   KAKAO["카카오 공유·웹훅"]
   SPL["공급사 플랫폼"]
 
@@ -79,7 +79,7 @@ flowchart LR
   SCH <--> DB
   API -- "내부 HTTP(인증된 호출)<br/>연결 시험·서명 URL" --> SCH
   SCH --> OBJ
-  SCH -- "EIP 한 개 출구" --> TOSS
+  SCH -- "예약 외부 IPv4 한 개 출구" --> TOSS
   SCH --> SEC
   SCH --> NOTI --> P
   W -- 공유 클릭 --> KAKAO -- "웹훅(KakaoAK)" --> SCH
@@ -156,7 +156,7 @@ Job 계약 종류는 ADR-0003 3-2 표를 그대로 쓴다: `order.collect`, `ord
 
 - 앞단은 Caddy(TLS 프록시) 하나다(INFRA 2-1·6-3).
 - web → worker는 같은 호스트 안의 **인증된 내부 HTTP 호출**로 토스 연결 시험·서명 URL을 요청한다. 평문 비밀을 돌려주거나 아무 값이나 복호화해 주는 내부 API는 두지 않는다.
-- 비밀(KMS·Secrets Manager의 토스 키·카카오 어드민 키 등)은 **worker만** 읽는다.
+- 비밀(Cloud KMS·Secret Manager의 토스 키·카카오 어드민 키 등)은 앱 프로세스 중 **worker만** 읽는다. web/Caddy는 VM metadata·토큰에 닿지 못하게 막는다. 다만 GCP A안은 VM 서비스 계정이 하나라 **PG/백업 컨테이너가 worker와 같은 클라우드 권한 합집합을 얻는다**. 이를 별도 프로세스 신원이라고 부르지 않으며, 이 공동 경계는 운영 배포 승인 때 오너가 따로 인수해야 한다([INFRA 2-2](../contracts/INFRA.md)).
 
 ---
 
@@ -168,7 +168,7 @@ Job 계약 종류는 ADR-0003 3-2 표를 그대로 쓴다: `order.collect`, `ord
 
 | FR | 처리 구성 요소 | 핵심 로직 | 실패 시 동작 | 재시도·멱등 키 |
 |---|---|---|---|---|
-| FR-001 판매처 연결 | 웹(입력) → API 서버(연결 상태) → 작업자(시험 호출·암호화 저장, 내부 호출) | 웹이 받은 토스 키를 worker 내부 호출로 넘김 → worker가 **메모리에서** 토큰 발급 → 택배사 목록·최근 주문 1쪽 읽기 → **성공한 뒤에만** KMS 봉투 암호화해 격리 저장(web의 DB 역할은 암호문도 못 읽음, DB-SECRET) → "연결됨"(TRN-CON-02). 만료일 아는 연결은 14일 전 예외(TRN-CON-05) | 인증 오류·IP 미등록 → 연결실패, **실패한 키는 저장하지 않음**(TRN-CON-03, BR-011). 운영 중 인증 오류가 연속이면 재인증필요(TRN-CON-08) | 시험 호출은 재시도하지 않고 판매자가 다시 시도. 연결 식별 = (판매자, 판매처, 판매처 계정 ID) — 방식이 바뀌어도 유지(ADR-0003 3-2) |
+| FR-001 판매처 연결 | 웹(입력) → API 서버(연결 상태) → 작업자(시험 호출·암호화 저장, 내부 호출) | 웹이 받은 토스 키를 worker 내부 호출로 넘김 → worker가 **메모리에서** 토큰 발급 → 택배사 목록·최근 주문 1쪽 읽기 → **성공한 뒤에만** Cloud KMS KEK로 봉투 암호화(판매자/연결 ID·용도·형식 판을 AAD로 결합, INFRA 4절)해 격리 저장(web의 DB 역할은 암호문도 못 읽음, DB-SECRET) → "연결됨"(TRN-CON-02). 만료일 아는 연결은 14일 전 예외(TRN-CON-05) | 인증 오류·IP 미등록 → 연결실패, **실패한 키는 저장하지 않음**(TRN-CON-03, BR-011). 운영 중 인증 오류가 연속이면 재인증필요(TRN-CON-08) | 시험 호출은 재시도하지 않고 판매자가 다시 시도. 연결 식별 = (판매자, 판매처, 판매처 계정 ID) — 방식이 바뀌어도 유지(ADR-0003 3-2) |
 | FR-002 수집 일정 | 스케줄러(예약) → 작업자(토스 API) / 실행기(브라우저 판매처, 1단계 없음) | 상품 스케줄 발생분마다 **T−45분**[확정, BR-006 r7]에 `order.collect`+`claim.read`. 조회 창 = 마지막 성공 − 10분 겹침 ~ 지금(BR-006). 토스는 변경 필터가 없으므로 **열린 주문이 걸친 기간 전체**를 31일 단위로 나눠 다시 훑음(TOSS 1-2). 계정당 동시 1 | 읽기는 건너뛰고 다음 작업이 넓은 창으로 이어받음(TRN-JOB-02·05). 일시 오류는 재시도대기(TRN-JOB-09). 실패한 읽기에 성공 커서를 남기지 않음(DB-TX-09) | 상품주문 저장 키 = (판매자, 판매처, 외부 상품주문 ID `orderProductId`)(DB `order_items`). 예약 발생분 키 = (판매자, 스케줄, 발생 시각). **Job 멱등 키는 발생분 + 작업 종류에서 파생** — 같은 발생분·같은 종류는 Job 하나. 재시도: 1·2·4분, 3회[제안] |
 | FR-003 통합 주문함·상태 | API 서버 | 판매처 원 상태·이행·클레임을 별도 축으로 저장(SERVICE_SPEC 1절). 토스 `orderProductStatus`를 내부 값으로 대응, 모르는 값은 "알 수 없는 판매처 상태"로 멈춤 | 모르는 상태·필드 → 자동 진행 멈춤 + 예외. 모르는 필드는 무시하고 저장 계속(TOSS 1절: 예고 없는 필드 추가) | 상태 전이는 축마다 버전 검사(CAS)로 동시 갱신 충돌 방지(DB 2·5절). 같은 상태 반복은 무시(EVT-002) |
 | FR-004 상품 목록·상품 연결 | 작업자(`product.list` 토스 API, 하루 1회[제안]) + API 서버(매칭) + 실행기(AI 일감 후보, 선택) | 자동 적용은 (판매처, 판매처 상품 ID, 옵션 문자열) 완전 일치만(BR-007). 주문에서 처음 나온 옵션은 "발견됨"으로 자동 등록. 유사 후보는 문자열 유사도로 **제안만**. 토스 옵션 ID(`productItemId`)는 보조 값으로만 저장 — P-14 결과만으로 주 키를 바꾸지 않음(정책 변경 필요, R20) | 옵션명 변경 → 재확인필요 + 새 주문 매칭필요(TRN-ORD-02). 목록 읽기 실패 → 다음 날 재시도, 주문 발견 경로는 계속 | 연결 규칙 키 = (판매자, 판매처, 상품 ID, 옵션 문자열). 거절한 후보 키를 저장해 재제안 안 함(BEH-MAP) |
@@ -418,13 +418,13 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 
 ## 5. 기술 스택 비교와 추천
 
-근거: ADR-0001 2-3(실행기 TypeScript + Playwright, Electron 껍데기), ADR-0003 3-2(서버·실행기 같은 TypeScript 패키지), DEC-028(한 저장소, apps/web·apps/local·packages), TOSS 1-3(고정 outbound IP), INFRA 2·8절, R24.
+근거: ADR-0001 2-3(실행기 TypeScript + Playwright, Electron 껍데기), ADR-0003 3-2(서버·실행기 같은 TypeScript 패키지), DEC-028(한 저장소, apps/web·apps/local·packages), TOSS 1-3(고정 outbound IP), INFRA draft-5 2·8절, R24, 오너 결정 2026-12-13(구글 클라우드·로컬 운영 기간·세금 포함 월 100 USD·도메인 배포 직전, [wiki/decisions](../../wiki/decisions.md)).
 
 ### 5-1. 필수 제약 (점수로 상쇄하지 않음)
 
 | # | 제약 | 근거 |
 |---|---|---|
-| M1 | 토스 호출 전부(연결 시험·토큰·조회·쓰기)가 **EIP 한 개 고정 출구**에서 나감 | TOSS 1-3, INFRA 8절 |
+| M1 | 토스 호출 전부(연결 시험·토큰·조회·쓰기)가 **등록된 고정 출구 IPv4 하나**에서 나감 — 배포 뒤 GCP 서울 예약 regional 외부 IPv4, 로컬 기간은 오너 PC의 실제 출구(등록 여부 [미확인]) | TOSS 1-3, INFRA 1-1·8절 |
 | M2 | 실행기가 나가는 연결로만 서버와 통신: **기기 인증 HTTPS(원본) + 신호용 WSS 하나** | ADR-0001 1절, 1-5 |
 | M3 | 서버·실행기가 정규화·스키마 검증 코드를 공유 | ADR-0003 3-2 |
 | M4 | 분 단위 정확도의 예약(상품 스케줄 T−45·T−60, 긴급 시각) | DEC-010, DEC-017 |
@@ -436,7 +436,7 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | 항목 | **A. TypeScript 한 언어 + Postgres 큐 (채택)** | B. TS 웹 + Python 작업자(FastAPI·Celery·Redis) | C. 관리형 서버리스(Next.js 호스팅 + 관리형 DB + 호스팅 크론·큐) |
 |---|---|---|---|
 | 구성 | apps/web: Next.js(판매자 화면·공급사 포털·대표 HTTP API) · apps/worker: Node 프로세스(스케줄러·작업자·실행기 HTTPS·WSS 창구·웹훅, 1-8) · apps/local: Electron 껍데기 + Playwright 엔진 · packages: Job 계약·정규화·스키마(zod 등) · PostgreSQL 하나(업무 데이터 + pg 기반 작업 큐) | 웹은 TS, 작업자·커넥터는 Python, 큐는 Redis | 웹·API는 서버리스 함수, 예약은 호스팅 크론, 실행기 관문은 별도 필요 |
-| M1 고정 IP | EC2 EIP 한 개(INFRA 8절) | 같음 | 고정 IP 요금·별도 서버 필요(INFRA 2절 C안) — 결국 A의 서버가 다시 필요 |
+| M1 고정 IP | Compute Engine VM NIC의 예약 외부 IPv4 한 개(INFRA 8절) | 같음 | 고정 IP 요금·별도 서버 필요(INFRA 2절 C안) — 결국 A의 서버가 다시 필요 |
 | M2 실행기 연결 | `/v1/runner/*` HTTPS·WSS 모두 worker(1-8) | 같음 | 함수 수명 제한 → 별도 상주 서비스 필요(결국 A와 같은 프로세스가 생김) |
 | M3 코드 공유 | ◎ 같은 패키지 | ✕ 정규화를 두 언어로 이중 구현 또는 스키마 생성기 필요 | ◎ |
 | M4 예약 | 행 단위 예약 + 작업자 내부 tick(INFRA 6-1) | Celery beat | 크론 최소 간격·정확도 제공사별 [미확인] |
@@ -449,10 +449,10 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 **A로 간다.**
 1. 1단계 부하가 작다: 판매자 수가 오너 1명 → 시범 수 명이고 판매자당 토스 호출 하루 약 1,800회[추정]. Redis·별도 메시지 큐를 쓸 이유가 없다. Postgres 기반 큐는 **업무 상태 변경과 작업 넣기를 한 트랜잭션**으로 묶을 수 있어 "차수 전송됨인데 작업이 안 들어감" 같은 불일치를 막는다(DB-TX-01·02: 짧은 `FOR UPDATE SKIP LOCKED` 선점, 외부 호출 중 트랜잭션을 잡고 있지 않음).
 2. ADR-0003이 요구한 정규화·스키마 공유(M3)를 그대로 만족한다.
-3. **서버 구성 — 결정됨(개발 총괄, DEC-028 해석)**: 저장소에는 `apps/worker`를 별도 앱으로 둔다(DEC-028의 "앱별" 구조를 서버 상주 프로세스에도 적용). 다만 서버는 **이미지 하나·실행 명령 둘(`web`/`worker`)**로 만들어 같이 배포한다. 단일 호스트이므로 1단계는 **web 교체 때 짧은 중단을 허용하고 무중단을 약속하지 않는다**. 배포 절차(ECR·OIDC·SSM, drain 순서)는 [INFRA 2-2](../contracts/INFRA.md)·[CI_PLAN](CI_PLAN.md)이 원본이다.
+3. **서버 구성 — 결정됨(개발 총괄, DEC-028 해석)**: 저장소에는 `apps/worker`를 별도 앱으로 둔다(DEC-028의 "앱별" 구조를 서버 상주 프로세스에도 적용). 다만 서버는 **이미지 하나·실행 명령 둘(`web`/`worker`)**로 만들어 같이 배포한다. 단일 호스트이므로 1단계는 **web 교체 때 짧은 중단을 허용하고 무중단을 약속하지 않는다**. 배포 절차(Artifact Registry·GitHub OIDC→Workload Identity Federation·IAP 관리 경로, drain 순서)는 [INFRA 2-2](../contracts/INFRA.md)·[CI_PLAN](CI_PLAN.md)이 원본이다(CI_PLAN의 GCP 갱신은 DevOps T277-30).
 4. 실행기: ADR-0001 2-3 그대로 — Playwright가 설치된 Chrome을 전용 프로필·CDP로 조작, Electron은 메뉴 막대·업데이트 껍데기로만(Electron 창으로 판매처에 접속하지 않음). 앱 용량이 문제면 2단계에 껍데기만 교체.
 
-**버전 — 확정(T277-15, 2026-12-13 확인, 저장소 `pnpm-lock.yaml`·`.nvmrc`가 원본)**: Node **26.15.0**(활성 LTS "Lithium", 2026-10-28 LTS 진입 — nodejs.org `dist/index.json`·nodejs/Release `schedule.json`) · pnpm 12.29.0 · Next.js 16.5.1 · React 19.3.1 · Electron 45.7.0 · Playwright(`playwright-core`) 1.66.0 · zod 4.6.7 · TypeScript 6.0.3(7.x는 typescript-eslint 8.75.0 지원 범위 `<6.1.0` 밖이라 보류) · Vitest 5.1.2 · ESLint 10.17.0 · Kysely 0.29.9 · pg 8.23.1 · dbmate 2.39.0(npm 레지스트리). DB는 RDS PostgreSQL 17(지원 마이너 고정은 INFRA 3절). 원칙: 런타임은 착수 시점 활성 LTS, 버전 올림은 lockfile을 바꾸는 PR로만.
+**버전 — 확정(T277-15, 2026-12-13 확인, 저장소 `pnpm-lock.yaml`·`.nvmrc`가 원본)**: Node **26.15.0**(활성 LTS "Lithium", 2026-10-28 LTS 진입 — nodejs.org `dist/index.json`·nodejs/Release `schedule.json`) · pnpm 12.29.0 · Next.js 16.5.1 · React 19.3.1 · Electron 45.7.0 · Playwright(`playwright-core`) 1.66.0 · zod 4.6.7 · TypeScript 6.0.3(7.x는 typescript-eslint 8.75.0 지원 범위 `<6.1.0` 밖이라 보류) · Vitest 5.1.2 · ESLint 10.17.0 · Kysely 0.29.9 · pg 8.23.1 · dbmate 2.39.0(npm 레지스트리). DB는 PostgreSQL 17 — 배포 추천 A안은 같은 VM의 PG17+pgBackRest 커스텀 이미지 컨테이너, B·C는 Cloud SQL `POSTGRES_17` 비교안(exact minor·이미지 digest 고정은 INFRA 2-1·3절, 구축 시 핀). 서버 이미지는 **Linux amd64**로도 빌드해야 한다(E2는 ARM이 아님, INFRA 2-1; CI는 T277-30). 원칙: 런타임은 착수 시점 활성 LTS, 버전 올림은 lockfile을 바꾸는 PR로만.
 
 **ORM·마이그레이션 도구 — 결정(개발 총괄, T277-15)**: 쿼리는 **Kysely**(타입 있는 쿼리 빌더, 스키마 push 기능 없음), 마이그레이션은 **dbmate**(순수 SQL `-- migrate:up/down` 파일, `--strict` 순서 검사·`--migration-lock`, `dump`로 `schema.sql` 생성 → M05 schema diff). RLS·부분 index·CHECK·순환 FK 후속 추가를 SQL 그대로 쓰고, DB.md M05 "ORM push/reset로 migration 대체 금지"를 도구 수준에서 지킨다(저장소 스크립트에 push·reset·drop 없음). 비교한 다른 후보 Drizzle(drizzle-orm·drizzle-kit)은 TS 스키마에서 SQL을 생성하지만 `push` 명령이 있고 RLS·부분 index를 스키마 DSL과 손 SQL로 나눠 관리해야 해서 채택하지 않았다. 위치: `packages/db`(`migrations/`, 작성자 데이터베이스 설계).
 
@@ -463,18 +463,30 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 - 실행기 절차는 "정해진 동작 목록" 데이터이고 서명 검증 뒤에만 실행, 임의 코드 단계 없음(ADR-0001 2-4).
 - 확장 관측 지표: 판매자당 Job 지연(예정 → 시작) p95, 큐 길이, 토스 호출/일. **p95가 5분을 넘거나 판매자 수가 늘어 큐가 쌓이면** 작업자 수평 확장 → 그래도 부족하면 그때 별도 큐 검토(지금 예약 구현하지 않음).
 
-### 5-4. 인프라 확정 전제 (요약 — 숫자·비용은 [INFRA](../contracts/INFRA.md))
+### 5-4. 인프라 전제 (요약 — 숫자·비용·근거 링크는 [INFRA](../contracts/INFRA.md) draft-5)
+
+INFRA draft-5는 **제안판**이다. 아래 [확정]은 오너 결정, [제안]은 INFRA의 조건부 추천이며 실제 자원 생성·배포는 오너의 별도 승인 전 금지다(INFRA 1-1·12절). AWS 판의 EC2·RDS·S3·KMS·Secrets Manager·EIP·ECR·SSM 전제는 이력이고, 오른쪽 열이 대응하는 INFRA 절이다.
 
 | 항목 | 전제 | INFRA 위치 |
 |---|---|---|
-| 실행 위치 | AWS 서울 EC2 한 대에 `web`+`worker` 컨테이너(이미지 하나) | 2·2-1절 |
-| DB | private subnet의 RDS PostgreSQL 17(단일 AZ로 시작) | 2-2·3절 |
-| 파일 | S3 private 버킷(목적별 분리), 서버 디스크는 임시 처리만 | 5절 |
-| 비밀 | 토스 키·토큰은 KMS 봉투 암호문을 DB에, 플랫폼 비밀·VAPID 개인키는 Secrets Manager | 4절 |
-| 토스 출구 | 연결 시험·토큰·조회·쓰기 **전부 EIP 한 개**. IP 변경 절차는 INFRA 8절 | 8절 |
+| 클라우드·시점 | **구글 클라우드**, 서울 `asia-northeast3`, sellerOrder 전용 GCP 프로젝트 하나[확정: 클라우드 / 제안: 전용 프로젝트]. 운영 배포 전까지는 클라우드 자원 0 | 머리말, 1-1·2절 |
+| **로컬 운영 기간** | 배포 전까지 오너 Mac에서 web·worker·PG17·실행기를 돌려 기능 시험·오너 실사용·고도화[확정, SERVICE_SPEC 0절]. 같은 이미지·명령 계약을 쓰고 비밀은 동등 인터페이스의 로컬 보관, 파일은 같은 권한·수명 추상화의 로컬 파일. 상시 서비스·SLA 아님(잠자기·전원·인터넷 단절 시 예약도 멈춤). 실데이터는 INFRA 3-6절 잔존 검증 뒤, 그 전엔 합성 데이터 | 1-1·3-6·5절 |
+| 로컬 기간 기능별 처리 | SERVICE_SPEC 0절 그대로: 판매자 화면·실행기 실사용 / 토스는 **오너가 이미 인증받은 기존 키로 오너 PC에서 실제 호출**(쓰기 시험은 오너 승인 뒤, 키 값은 저장소·문서·로그에 없음) / 구매자 주문서 링크 닫음 / 공급사 포털·회수 링크는 같은 와이파이 휴대폰·시험 데이터만 / 공급사 알림은 카카오톡 공유만. 임의 터널·공개 도메인으로 우회하지 않음 | 1-1절 |
+| 실행 위치 | **Compute Engine `e2-standard-2` 1대(x86_64, 2 vCPU/8GiB)**에 Caddy + `web`+`worker` 컨테이너(이미지 하나·명령 둘)[제안 A]. 단일 호스트, 고가용성 없음 | 2·2-1절 |
+| 서버 아키텍처 | **Linux amd64 이미지 필요**. 기존 ARM64 CI 이미지만으로는 배포 불가. amd64 빌드·health를 CI 필수로(DevOps T277-30), ARM64는 Mac·공용 코드 호환 확인용 | 2-1절 |
+| DB | PostgreSQL 17. 추천 A: **같은 VM의 PG17+pgBackRest 컨테이너**, 별도 balanced PD 30GiB, 5432는 내부 bridge만. 비교 B/C: Cloud SQL `POSTGRES_17` ENTERPRISE ZONAL(B 공유 코어, C 전용 — C는 상한 초과)[제안]. 자동 failover 없음 | 2-1·3-1절 |
+| 백업·복구 | A: 매일 full + 연속 WAL을 서울 Cloud Storage 백업 버킷으로(pgBackRest), 7일 PITR 재료. RPO 5분·RTO A 4시간(B/C 2시간)은 **제안·미실측**, 월 1회 복원 시험 제안. 백업 잔존 원 기한+7일의 물리 실증은 T277-29가 배정하는 배포 전 증거 | 3-2~3-6절 |
+| 파일 | **Cloud Storage** 서울 Standard regional private 버킷 5개(민감 파일·실행기 배포물·DB 백업/WAL·회수·가림 제어 원장·IaC 상태), uniform access·public access prevention. 민감 파일은 서버 경유 다운로드, 썸네일만 짧은 서명 URL. 서버 디스크는 임시 처리만 | 2-1·5절 |
+| 비밀 | 토스 키·토큰은 **Cloud KMS** SOFTWARE 대칭 KEK(서울)로 봉투 암호화한 암호문을 DB에(AAD 결합). 플랫폼 비밀(DB 자격·VAPID 개인키·카카오 키·Job 서명키·백업 암호 등 10개 가정)은 **Secret Manager** 서울 사용자 관리 복제. 릴리스 서명은 별도 KMS 비대칭 키 | 4절 |
+| 클라우드 신원 | VM 서비스 계정 **하나**를 worker와 PG/백업이 공유(권한 합집합). web/Caddy는 metadata 거절. 공동 경계는 오너가 배포 승인 때 인수해야 하며, 거절되면 별도 신원으로 재설계[미결] | 2-2·4절 |
+| 토스 출구 | 배포 뒤 연결 시험·토큰·조회·쓰기 **전부 서울 예약 regional 외부 IPv4 한 개**(VM NIC 직접, NAT·LB 없음, VM 교체 때 release 금지). 로컬 기간은 오너 PC 출구로 오너 기존 키 호출 — **현재 출구 IP의 토스 등록·성공은 [미확인]**이며 GCP 예약 IP라고 부르지 않음. IP 변경 절차는 INFRA 8절 | 1-1·8절 |
 | 큐 | Redis 없음. PostgreSQL Job·outbox·임대(`SKIP LOCKED`) | 2-1·6절, DB 6절 |
-| 실행기·웹훅 진입 | ALB 없이 Caddy(TLS 프록시) → `/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web(1-8) | 2-1·6-3절 |
-| 월 비용·유료 승인 | INFRA 10절. 새 유료 항목은 생성 전 오너 승인 | 10절 |
+| 실행기·웹훅 진입 | LB 없이 Caddy(TLS 프록시) → `/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web(1-8). 공개 포트는 443(80은 ACME용 여부 확인) | 2-2·6-3절 |
+| 배포·관리 | 서울 **Artifact Registry**에 SHA 이미지 → GitHub Actions OIDC→**Workload Identity Federation**(main·지정 워크플로만) → **IAP TCP 터널+OS Login**으로 VM 관리. 장기 서비스 계정 JSON 키 없음. 순서: pull→Job 선점 정지·drain→migrate→worker/web 교체→같은 SHA health. 세부는 CI_PLAN(T277-30) | 2-1·2-2절 |
+| 관측 | Cloud Logging·Cloud Monitoring(가린 로그·지표), 외부 uptime 10분·3 locations[제안]. 판매자 PC 알림 계약과 별개 | 9절 |
+| 공급사 알림 | **1단계는 판매자가 누르는 카카오톡 공유만**[확정, DEC-007 개정]. 알림톡·SMS·메일·포털 OTP 문자는 배포 전 재판단[미정]. AWS SES 후보 제거, 다른 메일 서비스 자동 선정 없음 | 9-1절 |
+| 도메인 | **배포 직전 확정**[확정]. 도메인·DNS·TLS는 그때 | 머리말, 1-1·11절 |
+| 월 비용·유료 승인 | 클라우드 월 상한 **세금 포함 100 USD**[확정]. A안 모델 VAT 10% 포함 730h **$95.78**·744h **$97.62**(전용 프로젝트의 Logging 50GiB·uptime 무료분 적용 전제)[제안·견적, 미실측]. 무료 적용·실제 KRW 청구·환산 기준(T277-28)이 확인되지 않으면 배포 차단. 예산 경보 세전 89 USD 상당. 문자·알림톡·Apple·도메인은 별도. 새 유료 항목은 생성 전 오너 승인 | 10절 |
 
 ---
 
@@ -487,7 +499,7 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | # | 위험 | 영향 | 대응 | 근거 |
 |---|---|---|---|---|
 | R1 | 토스 11-27 즉시 취소·배송지 변경(취소+새 주문)이 실제 적용 | 발주 뒤 송장 전 주문이 사라짐 → 취소 주문 출고 | 전송 직전·반영 직전 단건 재조회, 주문 상태로 취소 감지, 출고 중지 요청 | TOSS 5절, BR-004·005 |
-| R2 | 서버 출구 IP 변경 | 모든 토스 연결 끊김 | EIP 한 개 고정, 재배포 때 해제 안 함, 변경 절차는 INFRA 8절 | TOSS 1-3, INFRA 8절 |
+| R2 | 서버 출구 IP 변경 | 모든 토스 연결 끊김 | 배포 뒤 GCP 서울 예약 외부 IPv4 한 개 고정, VM 교체·재배포 때 release 안 함, 변경 절차는 INFRA 8절. 로컬 기간은 오너 PC 출구라 공유기·회선 변경으로 바뀔 수 있음 — 실제 출구와 토스 등록을 확인한 뒤에만 호출 | TOSS 1-3, INFRA 1-1·8절 |
 | R3 | 토스 조회 날짜 기준이 주문일이라 상태 변경을 놓침 | 취소·클레임 누락 | 열린 주문 기간 재훑기(31일 분할), P-03 결과로 창 조정 | TOSS 1절 |
 | R4 | 창 끝 쓰기의 확인 유예 5분(임시값)이 실제 확인 조회보다 짧음 | 결과확인필요 예외가 잦아짐 | P3 실측으로 조정, 넘으면 자동 재쓰기 없이 예외 | 3-4, R24 Q3 |
 | R5 | 공급사 플랫폼 화면 변경·캡챠 | 업로드 실패 | 화면 지문 불일치면 멈춤, 판매자 직접 경로(TRN-PO-17) | CHANNEL 2-3 |
@@ -497,6 +509,9 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | R9 | 같은 판매자 동시 쓰기 경합(웹 버튼 + 스케줄) | 중복 발송처리 | 계정당 동시 1 잠금 + 쓰기 멱등 키 + 쓰기 전 재조회 | BR-003·006 |
 | R10 | 기획 원본이 `0e01ff7` 뒤에 또 바뀜 | 이 설계가 옛 기준 | 새 기획 커밋이 지정되면 영향 재대조(T277-05) | — |
 | R11 | 단일 호스트 web 교체 때 짧은 중단 | 그 사이 판매자 화면·실행기 HTTPS 실패 | 무중단 약속 안 함. 실행기는 재시도·HTTPS 조회로 복구, 쓰기 drain 뒤 교체(INFRA 2-2) | 5-3 |
+| R12 | GCP A안: 앱과 PG17이 VM 한 대·서비스 계정 하나를 공유 | VM·zone·디스크·메모리 고장 때 앱+DB 함께 정지. worker/PG 침해 시 백업 삭제·KMS 사용 가능 | 자동 failover 없음을 숨기지 않음. 복구는 INFRA 3절(RTO 4시간 제안, 월 1회 복원 시험). 공동 신원은 오너가 배포 승인 때 인수하거나 별도 신원 재설계(KG-23) | INFRA 2-2·3절 |
+| R13 | 세금 포함 월 100 USD 상한의 여유가 작음(A안 744h 예비비 $2.38) | 무료분 미적용·KRW 환산·사용량 증가 시 상한 초과 | 무료 적용·실제 KRW 견적·환산 기준(KG-22) 확인 전 배포 차단, 예산 경보 세전 89 USD 상당, 초과 예상 시 재설계 | INFRA 10-2·10-3절 |
+| R14 | 로컬 운영 기간에 오너 PC가 잠자기·꺼짐·인터넷 단절 | 서버 예약·수집·알림이 멈춤(상시 서비스 아님) | 재기동 뒤 PG 유일키로 예약 따라잡기, 실제 공급사·구매자 링크는 배포 뒤에만 엶(SERVICE_SPEC 0절) | INFRA 1-1절 |
 
 ### 6-2. 미검증 가정과 검증
 
@@ -538,6 +553,8 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | KG-17 | 회수 링크 수명 | 해소: DEC-024 오너 확정(클레임 종결 +7일). FR-014 |
 | (AI 인수) | AI 일감 원자적 인수 채택 여부 | 해소: R21 안 채택(개발 총괄 결정). 저장은 KG-16 |
 | KG-08 | 기술 버전(Node·Next.js·Playwright·Electron) 미확인 | 해소: T277-15 저장소 골격에서 공식 문서·npm 레지스트리로 확인해 lockfile 고정(5-3 버전·ORM 결정) |
+| KG-18 | 폐기된 직접·SNS 주문 연락처 파기 기한·확인 안 된 초안 자동 폐기·주문 기록 전체 보관 기간(R25) | 해소: DEC-035(2026-12-13 오너 결정) — 폐기 30일 뒤 연락처 파기, 초안 7일 자동 폐기(TRN-INT-10), 주문 기록 5년·탈퇴 30일, 백업 +7일(SERVICE_SPEC BR-009) |
+| (클라우드) | AWS 계정·월 예산·배포 대상 | 해소: 오너 결정 2026-12-13 — 구글 클라우드, 클라우드 월 세금 포함 100 USD, 배포 전 로컬 운영 기간, 도메인 배포 직전(5-4, [wiki/decisions](../../wiki/decisions.md)). 남은 검증은 KG-22·23 |
 
 ### 7-2. 남은 것
 
@@ -545,18 +562,21 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 |---|---|---|---|
 | KG-05 | 토스 API 자체 예산(초당 5·3, 클레임 15분, 하루 10,000)은 제안값 | P3 중 실측 | 개발 총괄(V2 기록) |
 | KG-06 | 토스 가격·할인 칸 뜻 미확인 → 판매 금액 계산식 확정 불가(그 전엔 NULL+사유) | V1 PoC 검증 | P-02 |
-| KG-09 | 알림 발송 업체 선정·요청 ID 중복 방지·본인 확인 문자 비용(INFRA KG-03) | 오너 결정 대기 | 인프라 후보 → 오너 유료 승인 |
+| KG-09 | 알림 발송 업체 선정·요청 ID 중복 방지·본인 확인 문자 비용. **1단계는 카카오톡 공유만으로 확정(DEC-007 개정)**이라 1단계 발송 업체는 필요 없음. 알림톡·SMS·메일·포털 OTP 문자는 배포 전 재판단(INFRA 9-1) | 오너 결정 대기(배포 전) | 서비스 기획 총괄·API·DevOps → 오너 유료 승인 |
 | KG-10 | 카카오 웹훅의 PC 동작, 안 오면 "보냈어요" 대체(R19 6번). 웹 푸시 권한 거부 시 대체 | V1 PoC 검증 → 결과 뒤 오너 결정 대기 | 개발 총괄·서비스 기획 총괄 |
 | KG-13 | 판매자 직연동 키를 제3자 서비스가 받아 쓰는 것이 토스 약관상 되는지(외부 판매자 확장 시) | 오너 결정 대기 | 오너(DEC-002 성격) |
 | KG-14 | 창 끝 쓰기 확인 유예 상한 5분(임시값). INFRA는 5분을 자동 재개 승인으로 보지 않음 — 이 문서도 넘으면 예외·새 쓰기 중지만 함 | P3 중 실측 | 개발 총괄·DevOps |
 | KG-15 | 하트비트 30초·임대 2분·기기 토큰 5분·프록시 90초, Job 봉투 서명 형식(API KG-02) | P3 중 실측 | 개발 총괄·API·인프라 |
 | KG-16 | DB 계약 보강: `ai_tasks` 인수 열, `recovery_epoch`, WritePermit, RunnerCommand 기록, 로그인 `auth_subject`·API 로그인 operation(1-5·1-7·2-1). 의미는 결정됨, 저장 모양은 첫 PR 전 | P3 중 실측(첫 PR 전 DB·API 보강) | DB·풀스택 |
-| KG-18 | 폐기된 직접·SNS 주문 연락처 파기 기한(+30일 제안)·확인 안 된 초안 자동 폐기(7일 제안)·주문 기록 전체 보관 기간(R25) | 오너 결정 대기 | 서비스 기획 총괄 → 오너 |
 | KG-19 | 카카오 방 이름 표시: 카카오는 방 종류·비교용 ID만 줌 → 화면 문구 조정 | V1 PoC 검증(실기 값 확인) 뒤 기획·디자인 문구 | 서비스 기획 총괄·디자인 총괄 |
 | KG-20 | 토스가 교환 재발송 주문에 원 주문을 이어 주는지(BR-008 r7) | V1 PoC 검증 | 개발 총괄(커넥터) |
-| KG-21 | 실제 도메인·GitHub private 원격·토스 키 위치와 EIP 등록(R24 Q1·Q2, INFRA KG-02·09) | 오너 결정 대기 | 오너 |
+| KG-21 | 토스 키 위치와 출구 IP 등록 — 로컬 기간은 오너 PC 실제 출구 IPv4의 등록·허용 GET 확인([미확인]), 배포 때는 GCP 예약 IPv4 등록. GitHub 비공개 원격은 해소(`tom783/sellerOrder`), 도메인은 배포 직전 확정으로 시점이 정해짐(R24 Q1·Q2) | 오너 결정 대기 | 오너 |
+| KG-22 | 세금 포함 100 USD의 원화 기준(월초 기준환율 환산 또는 고정 14만 원, T277-28·인프라 항목297), 실제 KRW SKU·환산·결제 수수료·전용 프로젝트 무료분 적용 검증 | 오너 결정 대기(배포 전) | 오너·DevOps |
+| KG-23 | A안 공동 VM 신원(worker·PG/백업의 권한 합집합, 백업 삭제·KMS 사용 위험) 인수 여부. 거절 시 별도 신원·추가 비용 재설계 | 오너 결정 대기(배포 승인 때) | 오너 ← DevOps·개발 총괄 |
+| KG-24 | amd64 서버 이미지 빌드·health와 GCP 배포 경로(Artifact Registry·WIF 조건·IAP)를 CI_PLAN에 반영. 기존 ARM64 CI 녹색은 GCP 배포 검증이 아님 | 배포 전 준비 | DevOps(T277-30) |
+| KG-25 | 물리 PII·백업 사슬·로컬 사본의 원 기한+7일 실제 소멸 통합 실증(INFRA 3-6·11절), 복구 RTO·RPO 실측 | 배포 전 준비 | 개발 총괄 배정(T277-29) → DevOps·DB |
 
-**Known Gaps: 남은 것 12개**(오너 결정 대기 4 · V1 PoC 검증 4 · P3 중 실측 4). 해소 11개. 남은 미정의 진행은 [TECH_REVIEW.md](TECH_REVIEW.md)에서 관리한다.
+**Known Gaps: 남은 것 15개**(오너 결정 대기 5 · V1 PoC 검증 4 · P3 중 실측 4 · 배포 전 준비 2). 해소 13개(클라우드 결정 포함). 남은 미정의 진행은 [TECH_REVIEW.md](TECH_REVIEW.md)에서 관리한다.
 
 ---
 
@@ -582,6 +602,7 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 - 상품 기준(P1·P3): 예외·차수·클레임의 읽기 모델이 상품 → 판매 옵션 → 판매처별 판매로 묶일 수 있게, 모든 상품주문에 상품 연결 참조를 둔다(미연결은 "연결 필요", P7).
 - 모르는 값을 0으로 보이지 않음(P6): 수집 멈춤 판매처의 값은 마지막 확인 시각과 함께, 금액 계산은 모르는 값을 합계에서 빼고 건수 따로(FR-016 행).
 - 묶어서 하는 일 유지(P8): 차수 전송은 공급처 단위, 내역은 상품별(DEC-032).
+- 인프라 교체(T277-22, AWS→구글 클라우드·로컬 운영 기간)는 상품 기준 흐름·상태 전이·보존 정책을 바꾸지 않는다. 바뀐 것은 실행 위치·제품 이름·비용 전제뿐이고, 미확인 비용·출구 IP·복구 성능을 확정값으로 쓰지 않았다(P6).
 
 ---
 
@@ -608,11 +629,12 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | 서비스 기획 총괄 | R18(재조회 실패·교환 재발송 중복·포털 잠금), R19(11-1 일곱 질문), R25(보존 기간·세트·TRN-DEV-11) | 3절 전체, 1-6, 2절 FR-005·FR-009·FR-014, 2-1(AI 만료), 2-2, 10절, 7절 KG-18 |
 | 데이터베이스 설계 | R20 — 유일성: 상품주문·예약 발생분·차수·연결 규칙·포털 회신·예외. **열린 차수 부분 유일 대신 `po_assignments` PK(seller, order_item)**, **송장은 판매자 범위 seller+송장번호 유효 예약 유일**, (택배사, 송장번호)는 검색 색인. 같은 Postgres 트랜잭션·축별 CAS·KRW 정수·UTC 수용 | 2절 FR-002·003·004·005·007·008, 5-3 |
 | API 계약 담당 | R21 — HTTPS 원본·WSS 신호, Job 필드, `Idempotency-Key` 필수, AI 일감 기기 토큰 전용·원자적 인수, 카카오 `KakaoAK` 검증 | 1-5, 2절 FR-005·007·015, 2-1, 2-3 |
-| 인프라 | R22 — EIP 단일 출구, 서울 EC2 web+worker·RDS·S3·KMS/SM, Redis 없음, WSS 진입점, 가림·만료 접근 시각 강제, r7 수정 제안(600 창 기준·시작=끝·T−45·점검) | 0절, 1-2, 1-5, 2-2, 3-2, 5-4 |
+| 인프라 | R22 — EIP 단일 출구, 서울 EC2 web+worker·RDS·S3·KMS/SM, Redis 없음, WSS 진입점, 가림·만료 접근 시각 강제, r7 수정 제안(600 창 기준·시작=끝·T−45·점검). **AWS 전제는 T277-22에서 INFRA draft-5(GCP)로 대체** — 단일 출구·Redis 없음·WSS 진입·가림 시각 강제는 그대로 | 0절, 1-2, 1-5, 2-2, 3-2, 5-4 |
 | 디자인 총괄 | R23 — 업무 시간 경고·상태는 보충 장으로 추가, 흐름 06 확정 | 2-4 끝 문단, 7절 KG-11 해소 |
 | DevOps | R24 — 이미지 하나·명령 둘, 무중단 약속 여부 명시, drain 임시값(Q3), 도메인·원격(Q1·Q2) | 5-3 3번, 3-4 유예 5분, 6-1 R11, 7절 KG-14·21 |
 
 ### 11-1. 오너 행동(개발 총괄 경유) — 남음
 
-1. 토스 키 보관 위치 알려 주기(값 아님), EIP 확정 뒤 토스 키에 IP 등록, 테스트 환경 신청(TOSS 6절 P-00).
-2. 7절 "오너 결정 대기" 항목(KG-09·10·13·18·21)은 각 담당이 모아 묻는다.
+1. 토스 키 보관 위치 알려 주기(값 아님). 로컬 기간은 오너 PC의 실제 출구 IPv4가 토스에 등록돼 있는지 확인, 배포 때는 GCP 예약 IPv4 확정 뒤 등록. 테스트 환경 신청(TOSS 6절 P-00).
+2. 원화 상한 기준 선택(KG-22, T277-28)과 배포 승인 때 A안 공동 VM 신원 인수 여부(KG-23).
+3. 7절 "오너 결정 대기" 항목(KG-09·10·13·21·22·23)은 각 담당이 모아 묻는다.

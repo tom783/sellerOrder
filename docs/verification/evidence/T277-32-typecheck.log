@@ -1,0 +1,14 @@
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+$ pnpm -r --if-present typecheck
+apps/local typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done

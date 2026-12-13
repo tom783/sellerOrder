@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "60068f5191014f4a0486b628c7379a4240d06ded260b152354710c30efc9f1d7"
+      "sha256": "8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be"
     }
   },
   "stories": [
@@ -1906,6 +1906,32 @@
           "policy_ids": [
             "BR-016",
             "BR-003"
+          ]
+        },
+        {
+          "id": "TRN-JOB-20",
+          "from": "예약됨",
+          "to": "건너뜀",
+          "actor": "스케줄러",
+          "event": "서버 읽기 작업의 처리 기한 지남(시작 전)",
+          "condition": "BR-006 서버가 판매처 API로 읽기만 하는 작업(주문 수집·클레임 확인·상품 목록)이고, 최초 예약 시각부터 최대 처리 시간(기술 결정 값)이 지남. 쓰기 작업·실행 중 작업은 해당 없음",
+          "feedback": "판매처 카드에 “건너뜀: 처리 시간 초과”. 같은 연결의 같은 종류 읽기가 연달아 2번 건너뛰어지면 예외 “수집 지연”(연결·실행기 칸), 다음 읽기가 성공하면 자동 해소",
+          "effects": "사유 read_deadline_passed, 행위자 system. 다음 예약 읽기 작업이 더 넓은 조회 창으로 빠진 구간을 메움",
+          "policy_ids": [
+            "BR-006"
+          ]
+        },
+        {
+          "id": "TRN-JOB-21",
+          "from": "재시도대기",
+          "to": "건너뜀",
+          "actor": "스케줄러",
+          "event": "서버 읽기 작업의 처리 기한 지남(재시도 대기 중)",
+          "condition": "BR-006 서버가 판매처 API로 읽기만 하는 작업(주문 수집·클레임 확인·상품 목록)이고, 최초 예약 시각부터 최대 처리 시간(기술 결정 값)이 지남. 쓰기 작업·실행 중 작업은 해당 없음",
+          "feedback": "판매처 카드에 “건너뜀: 처리 시간 초과”. 같은 연결의 같은 종류 읽기가 연달아 2번 건너뛰어지면 예외 “수집 지연”(연결·실행기 칸), 다음 읽기가 성공하면 자동 해소",
+          "effects": "사유 read_deadline_passed, 행위자 system. 다음 예약 읽기 작업이 더 넓은 조회 창으로 빠진 구간을 메움",
+          "policy_ids": [
+            "BR-006"
           ]
         }
       ],
@@ -6312,6 +6338,48 @@
       "nonvisual_reason": "예외함 항목 문구만 SCN-JOB-08과 같음"
     },
     {
+      "id": "SCN-JOB-15",
+      "behavior_id": "BEH-JOB",
+      "kind": "boundary",
+      "given_state": "예약됨",
+      "steps": [
+        "TRN-JOB-20"
+      ],
+      "expected_state": "건너뜀",
+      "expected": [
+        "토스쇼핑 주문 수집이 서버 지연으로 최대 처리 시간 안에 시작되지 못하면 건너뜀으로 끝나고 판매처 카드에 “건너뜀: 처리 시간 초과”가 보인다",
+        "다음 예약 수집이 빠진 구간까지 넓게 읽어 주문이 빠지지 않는다",
+        "금지: 쓰기 작업이나 실행 중 작업을 이 사유로 건너뜀"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-006"
+      ],
+      "nonvisual_reason": "판매처 카드 문구만 TRN-JOB-02 건너뜀과 같음"
+    },
+    {
+      "id": "SCN-JOB-16",
+      "behavior_id": "BEH-JOB",
+      "kind": "failure",
+      "given_state": "예약됨",
+      "steps": [
+        "TRN-JOB-01",
+        "TRN-JOB-09",
+        "TRN-JOB-21"
+      ],
+      "expected_state": "건너뜀",
+      "expected": [
+        "클레임 확인이 일시 오류로 재시도를 기다리는 동안 처리 기한이 지나면 건너뜀으로 끝난다",
+        "같은 연결의 같은 종류 읽기가 연달아 2번 건너뛰어지면 예외 “수집 지연”이 생기고 다음 읽기가 성공하면 자동으로 풀린다"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-003",
+        "BR-006"
+      ],
+      "nonvisual_reason": "예외함 줄 형식은 SCN-JOB-08과 같음"
+    },
+    {
       "id": "SCN-PO-14",
       "behavior_id": "BEH-PO",
       "kind": "alternative",
@@ -7504,6 +7572,14 @@
             "SCN-DEV-05"
           ],
           "outcome": "등록되면 연결됨, 바꾸면 이전 기기 회수, 만료된 코드는 다시 받음"
+        },
+        {
+          "condition": "서버 읽기 작업이 처리 기한을 넘김",
+          "scenario_ids": [
+            "SCN-JOB-15",
+            "SCN-JOB-16"
+          ],
+          "outcome": "건너뛰고 다음 수집이 메움, 2번 연속이면 수집 지연 예외"
         }
       ],
       "invariants": [
