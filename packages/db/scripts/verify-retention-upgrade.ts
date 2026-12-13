@@ -112,7 +112,9 @@ try {
     assert.equal((await db.query("SELECT discarded_at FROM intakes WHERE id=$1", [payment])).rows[0].discarded_at.toISOString(), "2018-12-03T01:00:00.000Z");
     assert.equal((await db.query("SELECT record_purge_due_at FROM order_items WHERE id=$1", [item])).rows[0].record_purge_due_at.toISOString(), "2023-12-31T01:00:00.000Z");
     assert.equal((await db.query("SELECT count(*)::integer n FROM asset_intakes WHERE intake_id=$1 AND asset_id=$2", [manual, asset])).rows[0].n, 1);
-    assert.deepEqual((await db.query("SELECT row_to_json(e) original FROM state_events e WHERE id=$1", [originalEvent])).rows[0].original, originalBytes);
+    const { terminal_time_source: terminalTimeSource, ...preservedEvent } = (await db.query("SELECT row_to_json(e) original FROM state_events e WHERE id=$1", [originalEvent])).rows[0].original;
+    assert.equal(terminalTimeSource, null, "기존 사건의 typed 종결 출처를 추정하지 않음");
+    assert.deepEqual(preservedEvent, originalBytes);
     assert.equal((await db.query("SELECT gross_line_krw FROM order_items WHERE id=$1", [item])).rows[0].gross_line_krw, null);
     assert.equal((await db.query("SELECT count(*)::integer n FROM intakes WHERE seller_id=$1 AND intake_method='direct' AND record_purge_due_at='2024-01-07T01:00Z'", [seller])).rows[0].n, 300);
     const after = (await db.query(metadataSql)).rows;

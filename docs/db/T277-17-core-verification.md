@@ -109,3 +109,12 @@ pinned gitleaks8.30.1의 공식 Darwin archive/checksum을 검증하고 동일 f
 나머지 필수 최종 로컬 검증도 같은 source에서 clean/history/checksum/drift/재실행·기존52/직접G09제약22·선행3개 자료 upgrade/FK OID/원 시각·부적합55000 rollback·사전 조사4항목0·schema/ACL/types89개·보관22/경합5·BE foundation16/16·계약117/117·타입/lint/diff까지 종료0이다. source 지문은 실행 전후 동일하고 소유 PG를 정상 정지했다. 이번은 실제 ff67447 CI 실패를 고친 새 source의1차 V2이며 같은 사유 반복0회다. 이전 macOS socket 준비 실패/이전 로컬 V2와 원격 skipped를 새 판 통과로 바꿔 쓰지 않는다.
 
 새 migration/schema/BE runtime 의미는 바꾸지 않았고 기존 적용3개 checksum과 원 BE211c79b의 파일/author도 보존했다. source50800ca 뒤의 증거·문서 commit은 대상 source 지문 차이0을 확인한다. 새 원격 run/headSha·7잡과 contract/integration 실제 실행 로그·리뷰는 push 후 다시 확인하며 최종 녹색 전 draft/ready/검수 관문은 유지한다. 다른 G09/F-2/연락처 서비스/외부 API/운영·전체 파기/재가입 gate는 이전과 같다.
+
+
+## 250e380 CI에서 이어 드러난 보관 upgrade adapter
+
+[run49150185429 실제 상태/실패 근거](evidence/T277-17-ci-250e380-status.json)는 head250e380과 같다. static·setup/unit/contract/build/e2e-smoke6잡 성공으로 앞선 scanner/제한 로그인 문제는 해소됐고, integration이 보관 suite의 upgrade 경로까지 진행해 실패했다. contract job의 실제117건과 e2e-smoke 브라우저0건 표식을 완료 로그에서 확인했다. 이 상태는7잡 녹색이 아니며 보관 suite 이후 schema/types/BE 후속을 원격 통과로 세지 않는다.
+
+원인은 verify-retention-upgrade.ts의 기존 사건 row_to_json 전체행 비교에 R51의 신규 `terminal_time_source:null` 키가 포함된 것이다. [새 PG17에서 같은 실패 재현](evidence/T277-17-ci-retention-upgrade-before.json)은 기존 모든 값이 같고 새 nullable 필드 하나만 추가됐음을 보여 준다. 기존 상태/원 사건 시각·actor·transaction/정책·ID/FK 값 변경이 아니다. adapter는 이 알려진 신규 필드만 분리해 NULL을 명시 assert하고 나머지 **모든 기존 필드 전체 deepEqual**을 유지한다. 다른 열을 무차별 제외하거나 DB 저장 제약/typed 출처를 추정해 시험을 통과시키지 않는다.
+
+이 별도 실패 원인의 새 source에서 현재4개 migration을 실제 소비하는 CI 보관 회귀/직전판 upgrade/부적합 rollback/격리 restore를 포함해 검증한다. 과거 T277-26 동결3개 suite만을 따로 반복하는 것이 아니며 이전 로컬/원격 결과와 구분한다. migration/schema/BE 런타임·원 author patch/CI 파일은 그대로다. 실행과 새 head CI는 아래 후속에 고정한다.
