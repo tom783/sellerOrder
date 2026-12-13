@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+// API draft.3 §2 / components.responses. Keep the public code/status pairing explicit.
+export const errorStatus = {
+  BAD_REQUEST: 400, IDEMPOTENCY_KEY_REQUIRED: 400, INVALID_CURSOR: 400,
+  KAKAO_CALLBACK_INVALID: 400, KAKAO_LOGIN_CANCELED: 400,
+  UNAUTHENTICATED: 401, DEVICE_TOKEN_INVALID: 401, OTP_INVALID: 401,
+  CALLBACK_AUTH_INVALID: 401, KAKAO_ID_TOKEN_INVALID: 401, SIGNUP_SESSION_INVALID: 401,
+  OWNER_REQUIRED: 403, SCOPE_FORBIDDEN: 403, DEVICE_REVOKED: 403,
+  CSRF_INVALID: 403, RECOVERY_EPOCH_MISMATCH: 403, NOT_FOUND: 404,
+  IDEMPOTENCY_KEY_REUSED: 409, INVALID_TRANSITION: 409, ACTIVE_BATCH_CONFLICT: 409,
+  TRACKING_DUPLICATE: 409, CLAIM_OPEN: 409, ORDER_CANCELED: 409, PREFLIGHT_FAILED: 409,
+  EXTERNAL_RESULT_UNKNOWN: 409, RETRY_NOT_SAFE: 409, CAUSE_NOT_RESOLVED: 409, ROW_LOCKED: 409,
+  DEVICE_REPLACEMENT_REQUIRED: 409, DEVICE_REPLACEMENT_PENDING: 409, PAIRING_CODE_USED: 409,
+  LEASE_LOST: 409, SEQUENCE_CONFLICT: 409, TASK_ALREADY_CLAIMED: 409, AI_PROPOSAL_CONFLICT: 409,
+  POLICY_UNRESOLVED: 409, FILE_NOT_READY: 409, EXCHANGE_DUPLICATE_SUSPECTED: 409,
+  BUSINESS_WINDOW_CLOSED: 409, BUDGET_EXHAUSTED: 409, CONSENT_VERSION_CONFLICT: 409,
+  LINK_EXPIRED: 410, PAIRING_CODE_EXPIRED: 410, CHALLENGE_EXPIRED: 410, TASK_EXPIRED: 410,
+  FILE_EXPIRED: 410, CURSOR_EXPIRED: 410, NOT_AFTER_EXCEEDED: 410,
+  VERSION_CONFLICT: 412, PAYLOAD_TOO_LARGE: 413, FILE_TYPE_UNSUPPORTED: 415,
+  VALIDATION_FAILED: 422, TRACKING_INVALID: 422, PHOTO_REQUIRED: 422, MAPPING_INCOMPLETE: 422,
+  PROCEDURE_SIGNATURE_INVALID: 422, NORMALIZATION_INVALID: 422, PII_NOT_REDACTED: 422,
+  AI_RESULT_INVALID: 422, CAPABILITY_UNAVAILABLE: 422, RUNTIME_SIGNATURE_INVALID: 422,
+  SIGNUP_CONSENT_REQUIRED: 422, BUSINESS_WINDOW_START_EQUALS_END: 422,
+  RUNNER_UPDATE_REQUIRED: 426, PRECONDITION_REQUIRED: 428,
+  RATE_LIMITED: 429, OTP_RATE_LIMITED: 429, CLAIM_REFRESH_COOLDOWN: 429,
+  TEMPORARILY_UNAVAILABLE: 503, CONTROL_LEDGER_UNAVAILABLE: 503, SERVER_RECOVERY_IN_PROGRESS: 503,
+} as const;
+export type ErrorCode = keyof typeof errorStatus;
+export const opaqueIdSchema = z.string().min(1).max(100);
+export const fieldErrorSchema = z.strictObject({
+  path: z.string().min(1).max(200), code: z.string().min(1).max(80), message: z.string().min(1).max(500),
+});
+export const problemSchema = z.strictObject({
+  type: z.url().max(2048), title: z.string().min(1).max(200),
+  status: z.number().int().min(400).max(599), code: z.enum(Object.keys(errorStatus) as [ErrorCode, ...ErrorCode[]]),
+  traceId: opaqueIdSchema, retryable: z.boolean(), detail: z.string().max(800).optional(),
+  currentRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  retryAfterSeconds: z.number().int().min(0).optional(), errors: z.array(fieldErrorSchema).max(100).optional(),
+});
+export type Problem = z.infer<typeof problemSchema>;
+export const commandStateSchema = z.enum(["accepted", "running", "succeeded", "partial", "failed", "needs_confirmation"]);
+export const commandReceiptSchema = z.strictObject({
+  commandId: opaqueIdSchema, state: z.literal("accepted"), resourceId: opaqueIdSchema.nullable(),
+  jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
+});
+export const commandSchema = z.strictObject({
+  id: opaqueIdSchema, state: commandStateSchema, resourceId: opaqueIdSchema.nullable(),
+  jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(), errors: z.array(fieldErrorSchema).max(100),
+});
+export type Command = z.infer<typeof commandSchema>;
