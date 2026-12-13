@@ -1,6 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.7
+# sellerOrder DB 계약 — 0.1.0-draft.8
 
-> 현재 계약은 draft.7(T277-17)이다. 고정 f45d5d6 + B/C 승인 API draft.5 e98b253와 누적 R42~54의 1차 A/B/C/H·R49/R51을 §12에 기록한다. 검증/인계는 §12 링크의 고정 결과를 따른다.
+> 현재 계약은 draft.8(T277-17 R58 후속)이다. 고정 main a8fedb3의 기획 PR34 merge55086b6·CI_PLAN draft-6을 소비하며 매칭 전 취소 TRN-ORD-34·전역 preflight/실행 경계는 §12.7이다. draft.7의 1차 A/B/C/H·R49/R51과 입력/증거는 역사 원문으로 보존한다.
 
 > 이전 물리 구현 경계(T277-26): 아래 draft.6의 정책/역사 기록은 유지한다. R35 승인에 따른 저장 시계·단일 대상/명시 FK 제한 primitive 및 **실제 개방 차단**은 §10.5에 기록했다. 공유 참조 분리·증거 종료는 T277-27, 탈퇴 효력/재가입은 GAP-11 관문이며 운영 실행 완료가 아니다.
 
@@ -250,7 +250,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 
 ## 5. 부록 A 전이 → 저장 칼럼 대조
 
-아래 전이 표는 PR #4 병합 기획 r7의 **187개 전이 전부**에 대응한다(draft.5의 186개+TRN-INT-10). 화면 상태인 BEH-PRODUCT는 업무 status를 만들지 않고 선택 맥락으로 다룬다. 전이의 사건·조건·부작용은 원장 그대로이며, 각 표의 `저장 열/부수 저장`이 DB 계약이다. 전이 ID마다 `state_events.transition_id`를 기록한다. 화면 이동/거부 입력처럼 저장이 없는 전이는 예외를 명시한다.
+아래 전이 표의 역사 기준은 PR #4 병합 기획 r7의 **187개 전이**다(draft.5의186개+TRN-INT-10). 이후 draft.7의 JOB20/21·EXC12는 §12.4~5, draft.8의 ORD34는 아래 추가행/§12.7에 대조한다. 화면 상태인 BEH-PRODUCT는 업무 status를 만들지 않고 선택 맥락으로 다룬다. 전이의 사건·조건·부작용은 원장 그대로이며, 각 표의 `저장 열/부수 저장`이 DB 계약이다. 전이 ID마다 `state_events.transition_id`를 기록한다. 화면 이동/거부 입력처럼 저장이 없는 전이는 예외를 명시한다.
 
 상태가 같은 전이(TRN-AI-02·07 등)도 자기 전이로 허용하되 제출 결과/오류 metadata만 남긴다. 전이 함수는 from_state와 version을 함께 검사한다. 화면 상태를 제외한 API 일반 역할의 직접 상태 UPDATE를 제한하고, P3에서 함수/제약 트리거·음성 시험을 구현한다. 여러 축이 동시에 바뀌는 사건은 하나의 transaction에 포함한다.
 
@@ -341,6 +341,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-31 | fulfillment_runs.state | 송장수령 → 이행중단 | 판매처에서 이미 취소 완료된 상품주문의 송장 수령. 판매처 상태=취소 완료(판매처 직접·자동 취소 뒤 출고된 경우) | 2절 CAS/허용전이·tenant + loss_risk 사유·immediate_action 긴급 예외, shipment.write 없음 |
 | TRN-ORD-32 | fulfillment_runs.state | 발송처리완료 → 수취인가림 | 발송처리 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음. 열린 클레임이 있으면 종결 뒤 같은 기간 경과 후 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리. 직전 이행 상태는 비민감 이력 보존 |
 | TRN-ORD-33 | fulfillment_runs.state | 이행중단 → 수취인가림 | 이행중단 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리 |
+| TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.7·TRN-CAN-01과 동일 transaction/현재 유효 run·R51 typed 원 시각. 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
 
 부작용의 원문은 [SERVICE_SPEC 부록 A](../SERVICE_SPEC.md)와 원장 해당 전이 ID다. 3·4·6절의 관계/불변식과 같은 transaction으로 반영한다.
 
@@ -388,7 +389,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 
 | 전이 ID·근거 | 저장 열 | 허용 from → to | 사건·전제(원장) | 부수 저장·DB guard |
 | --- | --- | --- | --- | --- |
-| TRN-CAN-01 | claims.cancel_state | 감지됨 → 취소완료 | 판매처 상태가 이미 취소 완료(고객 즉시 취소). 판매처 상태=취소 완료 AND 발주 전송 전 | 2절 CAS/허용전이·tenant + 판매처 취소 원 상태·closed_at·이행중단·assignment 제외 |
+| TRN-CAN-01 | claims.cancel_state | 감지됨 → 취소완료 | 판매처 상태가 이미 취소 완료(고객 즉시 취소). 판매처 상태=취소 완료 AND 발주 전송 전 | 2절 CAS/허용전이·tenant + 판매처 취소 원 상태·closed_at·이행중단(매칭필요는 ORD34, 발주보류는 ORD07)·assignment 제외 |
 | TRN-CAN-02 | claims.cancel_state | 감지됨 → 판매처처리가능 | 아직 발주 전송 전. BR-004 이행 축을 발주보류로 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-04 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 출고 중지 확인. 공급사 회신 기록 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
@@ -1545,3 +1546,22 @@ PR27/R51에 따라 처음 수집 때 이미 취소된 주문도 CAN01/현재 유
 기존 위반은 적용 전55000으로 중단하며 now/가짜 사건/새 기간으로 backfill하지 않는다. 기존 정상 종결의 원 사건/시각은 보존하고 새 typed 출처가 없는 과거 이력은 추정 분류하지 않는다. **신규 최초 취소 수집의 시계를 NULL 보류하거나 확인 필요 목록을 만들지 않는다.** 발송/중단 없는 별도 이행 종결은 없고 ended_at으로 우회할 수도 없다. 가림30일/가린 기록5년/열린 claim 보류·연장은 기존 정책 그대로다.
 
 G09-A/B/C/H는 이1차 DB 변경 범위이며 실제 DB/CI 판정은 검증 기록의 고정 head를 따른다. D/E/F/G/I/J/K/L·다른 revision DTO는 미해소/첫 소비자 전 후속 대조를 유지한다. I는 draft.4/5 표현 수렴을 읽었지만 실제 F-2/codec 소비 완료가 아니다. 별도34→36→35, T277-39 공급가 의미, T277-27/29 물리 파기·공유/백업 잔존 실증과 **공개 전체 기록/계정 파기 항상55000·실제 전체 파기 증거 전 재가입 차단**은 그대로다. 새 TTL/삭제 기간/공유 참조 분리/운영 파기를 이번 판으로 확정하지 않는다.
+
+
+### 12.7 R58: 매칭 전 취소·전역 사전점검·실행 경계
+
+입력은 main a8fedb385ca0f2ea2cd443748bdeff350e6fd97d의 기획 PR34 merge55086b6724147516b72cd249d58047aa91e6fc6b·TRN-ORD-34/SCN-ORD-17과 CI_PLAN draft-6이다. 추가 migration20261214043600_unmatched_cancel은 기존4개 파일/체크섬·카탈로그의 모든 기존 행/함수 OID/ACL을 보존하며 fulfillment/매칭필요→이행중단(fulfillment_runs.state/fulfillment_id)1행을 추가한다. 새 EXC/기간/삭제 정책은 없다.
+
+| 승인 전제/저장 | DB 보장과 소비자 책임 |
+| --- | --- |
+| system·현재 유효 run·판매처 취소 완료 | 신규 deferred guard는 ORD34의 actor=system·ended_at=NULL과 같은 seller/orderItem의 channel cancel/취소완료·system CAN01/동일 transaction을 대조한다. 기존 상태/version/event/tenant FK guard는 그대로다 |
+| 발주 전송 전 | DB는 같은 run의 저장된 발주전송됨 사건 또는 같은 po_line 차수의 delivered_at 사실이 있으면 거부한다. 외부 판매처의 최신 취소 완료·불명 외부 효과·직전 재조회 및 발주 경쟁 차단은 BE가 확인한다 |
+| typed 원 시각/교차축 | R51의 사건 occurred_at=stopped_at·현재 run·취소완료 교차축과 channel/collection_confirmation 출처를 재사용한다. 판매처 제공 시각 우선, 없으면 취소 확인 수집 시각. NULL을 migration now로 채우지 않음 |
+| 상품 매칭 필요 예외 | 같은 판매처·상품ID·옵션의 매칭필요 잔여0 판단과 EXC04/07/11/12 자동 해소 실행은 BE 책임. DB가 새 EXC/카운터/가짜 상품을 만들지 않음 |
+| 원자성/경합 | CAN01·ORD34·원 시각을 같은 transaction에 기록한다. 관련 root를 so_lock_mutation_roots로 변경 전 선잠금하고 동결 batch판도 잠금 뒤 대조하는 BE 소비자 검수가 필수다. DB의 내부 후행 잠금/무잠금 비교를 완결된 업무 경합 증거로 쓰지 않음 |
+
+preflight-g09.sql은 READ ONLY + SET LOCAL row_security=off로 실행해 정책이 적용될 신원의 쿼리를 오류로 닫고, 전역 위반>0도55000으로 중단한다. 이는 BYPASSRLS를 부여하지 않는다. owner를 포함한6개 NOLOGIN 그룹은 NOBYPASSRLS이고89테이블은 FORCE RLS다. 현재 owner의 migration_owner USING(true) 정책과 외부 실행 신원의 실제 능력을 구분하며 단순 READ ONLY/SET ROLE만으로 전역0을 보장하지 않는다. 운영 LOGIN/secret/권한은 DevOps bootstrap이 소유하고 이 migration은 운영 LOGIN을 만들지 않는다.
+
+실행은 [runbook](../db/T277-17-core-runbook.md)의 same-SHA migrate 이미지/변경 불가 snapshot·Node/pg/PG17 dump/상대경로 계약을 따른다. 운영 --record/isolated/fixture/reset/verify suite는 금지하고 types 검사는 같은 배포 SHA CI의 실제 실행 성공으로 대신한다. 운영 이미지/신원·LOGIN 명명과 checker 역할집계 정합·연락처 KEK는 소유자 후속이며 현재 운영 가능/실행 성공으로 판정하지 않는다. [별도 R58 검증](../db/T277-17-r58-verification.md)에 새 source·이전796d163 CI와 분리한 결과를 고정한다.
+
+G09 D/E/F/G/I/J/K/L·다른 revision DTO·27/29·공유 분리/증거 종료/전체 파기55000·전체 파기 증거 전 재가입 차단은 유지한다. 이 후속은 계정 T277-34 구현이나 전체 T277-17 완료가 아니다.

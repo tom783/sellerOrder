@@ -27,3 +27,6 @@ T277-17 draft.7의 현재 물리 경계는89개 테이블·추가 `2026121402100
 - `db:verify:g09`, `db:verify:g09:concurrency`는 명시된 격리 DB에서만 실행한다. 후자는 합성 자료를 commit하고 실제 임시 non-superuser 로그인을 만든 뒤 역할을 제거한다. 운영/공유 DB용이 아니다.
 - `db:verify:migrations`는 기존 clean/history/drift 뒤 선행3개 자료 upgrade/부적합 원 사건의 원자 차단을 새 격리 DB에서 검사한다. 과거3개 checksum을 보존한다.
 - 입력 snapshot/근거와 mutation_revision·DB 발급 순서는 생성 타입에서도 직접 갱신하지 못하게 투영한다. 실제 HTTP/서비스 인증/복호화/스케줄러/운영 보장은 각 소비자의 별도 인수다.
+
+
+R58의 DB draft.8은 기존4개 바이트를 보존하고 `20261214043600_unmatched_cancel.sql`로 TRN-ORD-34만 추가한다(89테이블 유지, catalog180+1). `db:verify`에는 승인 취소 경로의 실제 commit/부정·tenant 검사가, `db:verify:migrations`에는 직전4개 upgrade/기존 카탈로그·사건/함수 OID·ACL과 preflight 권한·전역 집계/실패 전달 검사가 추가됐다. 이 검사는 격리 합성 자료를 commit할 수 있으므로 운영에서 실행하지 않는다. [별도 R58 증거](../../docs/db/T277-17-r58-verification.md)와 [same-SHA migrate 인계](../../docs/db/T277-17-core-runbook.md)를 따른다. 운영 pnpm/소스트리/--record/types 검사·fixture는 전제하지 않는다.

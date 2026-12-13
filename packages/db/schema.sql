@@ -1970,6 +1970,7 @@ END $$;
 CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
     LANGUAGE sql IMMUTABLE
     AS $$ VALUES
+('TRN-ORD-34','fulfillment','매칭필요','이행중단','fulfillment_runs','state','fulfillment_id'),
 ('TRN-JOB-20','job','예약됨','건너뜀','jobs','state','job_id'),
 ('TRN-JOB-21','job','재시도대기','건너뜀','jobs','state','job_id'),
 ('TRN-EXC-12','exception','담당중','자동해소됨','exceptions','state','exception_id'),
@@ -2151,6 +2152,42 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-DEV-10','device','업데이트필요','회수됨','runner_devices','state','device_id'),
 ('TRN-DEV-11','device','꺼짐','업데이트필요','runner_devices','state','device_id')
 $$;
+
+
+--
+-- Name: so_unmatched_cancel_event(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_unmatched_cancel_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE f fulfillment_runs;
+BEGIN
+ IF NEW.transition_id<>'TRN-ORD-34' THEN RETURN NULL; END IF;
+ SELECT * INTO f FROM fulfillment_runs WHERE seller_id=NEW.seller_id AND id=NEW.fulfillment_id;
+ IF NEW.actor_type<>'system' OR f.id IS NULL OR f.ended_at IS NOT NULL OR NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id
+ ) THEN
+  RAISE EXCEPTION '매칭 전 취소의 system/유효 이행/동일 transaction 판매처 취소완료 사건 필요' USING ERRCODE='23514';
+ END IF;
+ IF EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=NEW.seller_id AND e.fulfillment_id=f.id AND e.to_state='발주전송됨')
+  OR EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+    WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=f.id AND p.delivered_at IS NOT NULL) THEN
+  RAISE EXCEPTION '이미 저장된 발주 전송 사실이 있는 매칭 전 취소 금지' USING ERRCODE='23514';
+ END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: FUNCTION so_unmatched_cancel_event(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.so_unmatched_cancel_event() IS 'TRN-ORD-34 저장 근거만 검증; R51 typed 원 시각/교차축은 기존 guard, 판매처 직전 재조회와 선잠금/잔여 매칭 예외 해소는 BE';
 
 
 --
@@ -9634,6 +9671,13 @@ CREATE CONSTRAINT TRIGGER tracking_reservations_relations AFTER INSERT OR UPDATE
 
 
 --
+-- Name: state_events unmatched_cancel_event; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER unmatched_cancel_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_unmatched_cancel_event();
+
+
+--
 -- Name: user_consent_events user_consent_events_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14531,4 +14575,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261213133000'),
     ('20261213140000'),
     ('20261213143000'),
-    ('20261214021000');
+    ('20261214021000'),
+    ('20261214043600');

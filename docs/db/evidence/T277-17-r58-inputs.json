@@ -1,0 +1,69 @@
+{
+  "source": "조정자 R58 msg_cbe8711c75d5·고정 main a8fedb3",
+  "base": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+  "consumedBy": "clean branch796d163의 fast-forward merge; unmerged worktree 소비 없음",
+  "previousPR32": {
+    "head": "796d163e719cd0e02a934992ab927fb2b08e787c",
+    "merge": "96e8b34a9a615547145bb57dd6f4653a192c5472",
+    "ci": 49151304484,
+    "scope": "이전4개 판 7SUCCESS·contract117/BE16·browser0. 이번 후속 CI 아님"
+  },
+  "planningPR34": {
+    "head": "e0897b1ec769f29be3d90d31b6ea5c0da80c5fba",
+    "merge": "55086b6724147516b72cd249d58047aa91e6fc6b",
+    "state": "MERGED"
+  },
+  "ciPR33": {
+    "merge": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+    "state": "MERGED",
+    "plan": "draft-6"
+  },
+  "fixedInputs": [
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "revision": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+      "sha256": "6bb55036ba2867a375da2c12b0f1753ee1ab293d89571a0c1f5787aa426e7e4d"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "revision": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+      "sha256": "6f6f94c28b51456875ea6f49e65d64843f44bf17c501e1e6392e900751921838"
+    },
+    {
+      "path": "docs/tech/CI_PLAN.md",
+      "revision": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+      "sha256": "c30578d13d5161caf53348cf38caf98b8354eb45fde7cf03e5da13898db46cae"
+    },
+    {
+      "path": "docs/contracts/DB.md",
+      "revision": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+      "sha256": "d742839076844d6a539903bc04ec57ee7b19c3c1bb8386d431a126a4404c3ce2"
+    }
+  ],
+  "migrations": [
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    }
+  ],
+  "v1RemainingTemporaryLogins": 0,
+  "v1ClusterStopped": true,
+  "pg17RowSecuritySource": "https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-ROW-SECURITY",
+  "documentationOnlyGates": "migrate 이미지/진입점·LOGIN/secret/실제 명명·KEK·운영 실행은 구현/실행 미검증"
+}
