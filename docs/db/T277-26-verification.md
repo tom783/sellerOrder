@@ -1,4 +1,4 @@
-본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration` · `tom783/T277-26-retention-migration` · 시작 main `162466cac20db076fe081d3f408e4e7d97b3834b`, 최종 검증 전 CI PR #11 포함 main `ecbc6c8d327cec19eaa265aa70261467ce3d73a2`로 fast-forward · PostgreSQL 17.12 · 2026-12-14 KST.
+본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration` · `tom783/T277-26-retention-migration` · 시작 main `162466cac20db076fe081d3f408e4e7d97b3834b`, V2 전 CI PR #11 포함 main `ecbc6c8d327cec19eaa265aa70261467ce3d73a2`로 fast-forward, V2 뒤 main `52dc400`을 `5efb739`로 통합(DB 입력 불변) · PostgreSQL 17.12 · 2026-12-14 KST.
 
 # T277-26 주문 보관·파기 후속 DB 검증
 
@@ -51,7 +51,7 @@ pnpm build
 git diff --check
 ```
 
-2026-12-14 01:12 KST **최종 V2 통과·수정 후 재실행2회(상한)**. 입력 구현 head는 `e1c0d49e6b50d75f341f7e40f776764d2f08dd26`이며 이후 변경은 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다. 추가 V2 재실행이 필요하면 조정자에게 원인/선택지를 보고하고 멈춘다.
+2026-12-14 01:12 KST **최종 V2 통과·수정 후 재실행2회(상한)**. 입력 구현 head는 `e1c0d49e6b50d75f341f7e40f776764d2f08dd26`이며 이후 packages/db 변경은 없다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다. 추가 V2 재실행이 필요하면 조정자에게 원인/선택지를 보고하고 멈춘다.
 
 00:06의 [초회 V2](evidence/T277-26-v2-first.log)/[초회 입력](evidence/T277-26-db-inputs-first.json)은 당시 시험을 통과했지만, 자가 검토에서 기한 뒤 수동 폐기가 자동 폐기의 원 기한을 늦출 수 있는 미포착 경로를 발견했다. `manual` 요청에도 도래한 TRN-INT-10/원 기한/알림을 우선 적용하고 회귀 사례를 추가한 뒤 00:15에 [두 번째 V2](evidence/T277-26-v2-second.log)/[당시 입력](evidence/T277-26-db-inputs-second.json)을 통과했다. 이어 파일·PII 세대 경계를 V1으로 보강하고 위 동결 head로 마지막 V2를 수행했다. 앞선 두 판정을 현재 코드의 판정으로 재사용하지 않는다. 총 V2 실행은 초회+수정 후 두 번이며 재실행 상한을 소진했다.
 
@@ -67,6 +67,8 @@ git diff --check
 
 최종 검증 경로의 하네스 벽시계는 clean7741ms, initial4950ms, upgrade/restore3537ms, 부적합 자료1536ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
 
+V2 뒤 최신 main `52dc400`의 서버 기반/로컬 안전/CI 변경을 일반 merge `5efb739103b641a8914b247ddb3110fe039dc5b8`로 통합했다. 충돌은 도구 생성 `wiki/log.md`의 추가 기록뿐이며 Git의 union driver로 양쪽 기록을 보존했다. `packages/db` 23개 SHA-256은 V2 manifest와 전부 같고, API/BE/워크플로/러너 파일은 최신 main 대비 수정0이다. `pnpm install --frozen-lockfile` 뒤 root lint/typecheck/unit(6파일21개)/build를 별도로 다시 실행해 종료0을 확인했다([main 통합 로그](evidence/T277-26-main-integration.log)). 이는 변경되지 않은 DB V2를 추가 재실행한 판정이 아니다. 최신 head의 원격 필수 CI는 별도로 판정한다.
+
 추가 V1 계측은 당시 `b708935`의 upgrade 도구 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL225.190ms, 해당 구간310ms, intake 전체 관계557056→745472bytes, WAL1996520bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 과거 판 관측이며 최종판 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. 최종판의 upgrade/restore는 위 V2로 따로 확인했다.
 
 ## 시험의 판정 범위
@@ -81,7 +83,7 @@ git diff --check
 
 `so_purge_record`는 cleanup에서도 항상 55000이고 private primitive EXECUTE는 owner뿐이다. `so_purge_account`도 GAP-11 때문에 55000이다. 임의 GUC/실행 시각/역할 입력으로 기능 gate를 열 수 없다.
 
-private primitive도 다음을 55000으로 차단한다: 미도래 주문 자식 흡수, 공유 등록 intake 행 귀속 미확정, 집합 밖 receipt 응답/outbox/share 본문의 대상 귀속 불명(같은 tenant의 다른 업무 본문도 보수적으로 포함), 미분류 PII 자산, 객체 삭제 미확인, 활성/불명 외부 효과·열린 claim·공유 활성 Job. 이런 결과는 **도래 대상 누락/기한 위반**으로 기록하며 정상 파기 성공이 아니다. T277-27이 공유 관계/응답 분리와 최소 증거/외부 원장의 종료를 확정해야 전체 기록 기능 개방을 검토할 수 있다. 새 TTL·무기한 보존은 정하지 않았다.
+private primitive도 다음을 55000으로 차단한다: 미도래 주문 자식 흡수, 공유 등록 intake 행 귀속 미확정, 집합 밖 receipt 응답/outbox/share 본문의 대상 귀속 불명(같은 tenant의 다른 업무 본문도 보수적으로 포함), 미분류 PII 자산, 객체 삭제 미확인, 활성/불명 외부 효과·열린 claim·공유 활성 Job. 공개 객체 준비는 DB PII 완료/파일 기준 고정 전 55000이며 가림 완료 뒤 추가된 주문 자산의 세대 귀속이 불명인 경우에도 55000이다. 이런 결과는 **도래 대상 누락/기한 위반**으로 기록하며 정상 파기 성공이 아니다. T277-27이 공유 관계/응답 분리와 최소 증거/외부 원장의 종료를 확정해야 전체 기록 기능 개방을 검토할 수 있다. 새 TTL·무기한 보존은 정하지 않았다.
 
 운영·공유 DB 연결/실행, BE/API/스케줄러/repository·앱 transaction·알림 실제 통합, 외부 객체/모든 버전/미완료 업로드/실행기 로컬본의 실제 정리, 최신 외부 원장·PITR·백업 D+7일 상한·실환경 부하/RPO/RTO는 미실행이다. 기획 정책·환불·매출 의미는 바꾸지 않았다. 상품→판매 옵션→판매처별 판매 관계·미상 금액 NULL·상품 마스터 보존으로 CORE_VALUE를 유지했다.
 
