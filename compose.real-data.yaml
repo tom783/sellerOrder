@@ -1,0 +1,10 @@
+# Docker 이름 볼륨 대신 사전 점검한 암호화 APFS의 실제 PGDATA를 연결한다.
+# !override 사용에는 Docker Compose 2.24.4 이상이 필요하다.
+services:
+  postgres:
+    volumes: !override
+      - type: bind
+        source: ${LOCAL_DATA_ROOT:?검증한 암호화 저장 위치가 필요합니다}/pgdata
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
