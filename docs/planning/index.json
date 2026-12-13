@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "dec01f24598970169bf6d3c068145b61f6dbe2d73a77e1e39d0c9abb35776a76"
+      "sha256": "5ffa6a48ebd2098588771e6ad352efa38ef21d56690b60148bc40a22c4ec26d3"
     }
   },
   "stories": [
@@ -4279,6 +4279,17 @@
           "policy_ids": [
             "BR-011"
           ]
+        },
+        {
+          "id": "TRN-DEV-11",
+          "from": "꺼짐",
+          "to": "업데이트필요",
+          "actor": "서버",
+          "event": "꺼져 있던 실행기가 다시 접속했는데 버전이 최소 버전보다 낮음",
+          "condition": "—",
+          "feedback": "실행기 창·기기 목록 “업데이트가 필요해요”",
+          "effects": "새 작업을 주지 않음, PC 의존 작업은 꺼짐과 같은 규칙 유지",
+          "policy_ids": []
         }
       ],
       "policy_ids": [
