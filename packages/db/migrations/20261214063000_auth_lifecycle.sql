@@ -208,7 +208,7 @@ BEGIN
  RETURN NULL;
 END $$;
 
-CREATE FUNCTION so_auth_oidc_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+CREATE FUNCTION so_auth_oidc_snapshot() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.state<>'pending' OR NEW.consumed_at IS NOT NULL OR NEW.result_session_id IS NOT NULL OR NEW.verified_user_id IS NOT NULL
    OR NEW.issued_at>clock_timestamp() OR NEW.expires_at>NEW.issued_at+interval '10 minutes' OR NEW.expires_at<=clock_timestamp() THEN
@@ -273,15 +273,20 @@ CREATE TRIGGER reconsent_receipt_snapshot BEFORE INSERT OR UPDATE ON reconsent_c
 
 CREATE FUNCTION so_auth_receipt_result() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE j jsonb; p auth_consent_snapshots; source seller_sessions; target seller_sessions; receipt uuid:=NEW.id;
- required_events integer; actual_events integer; versions_ok boolean; mandatory boolean; uid uuid:=NEW.user_id;
+ receipt_table text:=TG_TABLE_NAME; required_events integer; actual_events integer; versions_ok boolean; mandatory boolean; uid uuid:=NEW.user_id;
 BEGIN
- IF TG_TABLE_NAME='signup_command_receipts' THEN SELECT to_jsonb(r) INTO j FROM signup_command_receipts r WHERE id=receipt;
+ IF TG_TABLE_NAME='user_consent_events' THEN
+  IF NEW.source_signup_receipt_id IS NULL AND NEW.source_reconsent_receipt_id IS NULL THEN RETURN NULL; END IF;
+  IF NEW.source_signup_receipt_id IS NOT NULL THEN receipt:=NEW.source_signup_receipt_id; receipt_table:='signup_command_receipts';
+  ELSE receipt:=NEW.source_reconsent_receipt_id; receipt_table:='reconsent_command_receipts'; END IF;
+ END IF;
+ IF receipt_table='signup_command_receipts' THEN SELECT to_jsonb(r) INTO j FROM signup_command_receipts r WHERE id=receipt;
  ELSE SELECT to_jsonb(r) INTO j FROM reconsent_command_receipts r WHERE id=receipt; END IF;
  PERFORM so_auth_current_connection(uid);
  SELECT * INTO source FROM seller_sessions WHERE user_id=uid AND id=coalesce((j->>'source_signup_session_id')::uuid,(j->>'source_reconsent_session_id')::uuid) FOR UPDATE;
  p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
  versions_ok:=(j->>'terms_version'=p.terms_version AND j->>'privacy_policy_version'=p.privacy_version
-  AND (TG_TABLE_NAME='reconsent_command_receipts' OR j->>'product_updates_notice_version'=p.news_version));
+  AND (receipt_table='reconsent_command_receipts' OR j->>'product_updates_notice_version'=p.news_version));
  mandatory:=(j->>'terms_accepted')::boolean AND (j->>'privacy_policy_accepted')::boolean;
  SELECT count(*) INTO actual_events FROM user_consent_events WHERE user_id=uid AND (source_signup_receipt_id=receipt OR source_reconsent_receipt_id=receipt);
  IF j->>'state'='processing' THEN
@@ -296,28 +301,29 @@ BEGIN
    RAISE EXCEPTION 'so_auth_receipt_result: 낡은 판은 사건 없는 거절만' USING ERRCODE='23514'; END IF;
   RETURN NULL;
  END IF;
- required_events:=CASE WHEN TG_TABLE_NAME='signup_command_receipts' THEN 3 ELSE 2 END;
+ required_events:=CASE WHEN receipt_table='signup_command_receipts' THEN 3 ELSE 2 END;
  IF actual_events<>required_events OR EXISTS(
   SELECT 1 FROM user_consent_events e WHERE e.user_id=uid AND (e.source_signup_receipt_id=receipt OR e.source_reconsent_receipt_id=receipt)
    AND (e.policy_version IS DISTINCT FROM CASE e.consent_kind WHEN 'terms' THEN j->>'terms_version' WHEN 'privacy_processing' THEN j->>'privacy_policy_version' ELSE j->>'product_updates_notice_version' END
     OR e.action IS DISTINCT FROM CASE WHEN (j->>CASE e.consent_kind WHEN 'terms' THEN 'terms_accepted' WHEN 'privacy_processing' THEN 'privacy_policy_accepted' ELSE 'product_updates_accepted' END)::boolean THEN 'agree' ELSE 'decline' END)
  ) THEN RAISE EXCEPTION 'so_auth_receipt_result: 실제 제출 판/값 사건 불일치' USING ERRCODE='23514'; END IF;
  IF NOT mandatory THEN
-  IF j->>'state'<>'rejected' OR j->>'result_code' IS DISTINCT FROM (CASE WHEN TG_TABLE_NAME='signup_command_receipts' THEN 'SIGNUP_CONSENT_REQUIRED' ELSE 'RECONSENT_CONSENT_REQUIRED' END)
+  IF j->>'state'<>'rejected' OR j->>'result_code' IS DISTINCT FROM (CASE WHEN receipt_table='signup_command_receipts' THEN 'SIGNUP_CONSENT_REQUIRED' ELSE 'RECONSENT_CONSENT_REQUIRED' END)
    OR (j->>'http_status')::integer IS DISTINCT FROM 422 OR j->>'result_session_id' IS NOT NULL OR source.replaced_at IS NOT NULL THEN
    RAISE EXCEPTION 'so_auth_receipt_result: 필수 false는 제한 상태/거절만' USING ERRCODE='23514'; END IF;
  ELSE
   SELECT * INTO target FROM seller_sessions WHERE user_id=uid AND id=(j->>'result_session_id')::uuid;
   IF j->>'state'<>'succeeded' OR target.id IS NULL OR target.session_kind<>'owner' OR NOT so_auth_required_agree(uid,p.id)
    OR source.replaced_at IS NULL OR source.replaced_by_session_id IS DISTINCT FROM target.id
-   OR (TG_TABLE_NAME='reconsent_command_receipts' AND (target.seller_id IS DISTINCT FROM source.seller_id OR target.reconsent_receipt_id IS DISTINCT FROM receipt))
-   OR (TG_TABLE_NAME='signup_command_receipts' AND target.signup_receipt_id IS DISTINCT FROM receipt) THEN
+   OR (receipt_table='reconsent_command_receipts' AND (target.seller_id IS DISTINCT FROM source.seller_id OR target.reconsent_receipt_id IS DISTINCT FROM receipt))
+   OR (receipt_table='signup_command_receipts' AND target.signup_receipt_id IS DISTINCT FROM receipt) THEN
    RAISE EXCEPTION 'so_auth_receipt_result: 성공 사건/기존 seller/owner/교체 원자성 위반' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NULL;
 END $$;
 CREATE CONSTRAINT TRIGGER auth_signup_result AFTER INSERT OR UPDATE ON signup_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_auth_receipt_result();
 CREATE CONSTRAINT TRIGGER auth_reconsent_result AFTER INSERT OR UPDATE ON reconsent_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_auth_receipt_result();
+CREATE CONSTRAINT TRIGGER auth_consent_result AFTER INSERT ON user_consent_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_auth_receipt_result();
 
 CREATE FUNCTION so_assert_auth_access(p_session uuid,p_purpose text) RETURNS seller_sessions
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -371,7 +377,17 @@ BEGIN
  UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=p_session AND user_id=so_user_id();
 END $$;
 
-CREATE FUNCTION so_auth_user_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+CREATE FUNCTION so_auth_user_snapshot() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
+ IF TG_OP='INSERT' THEN
+  IF current_setting('role')='sellerorder_auth' AND (NEW.signup_completed_at IS NOT NULL OR NEW.first_effective_closure_request_id IS NOT NULL) THEN
+   RAISE EXCEPTION 'so_auth_user_snapshot: 신규 user의 가입/종료 사실 직접 생성 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ IF OLD.signup_completed_at IS NULL AND NEW.signup_completed_at IS NOT NULL AND current_setting('role')='sellerorder_auth'
+  AND NOT EXISTS(SELECT 1 FROM public.signup_command_receipts r WHERE r.user_id=NEW.id AND r.state IN ('processing','succeeded')
+   AND r.terms_accepted AND r.privacy_policy_accepted
+   AND (SELECT count(*) FROM public.user_consent_events e WHERE e.user_id=NEW.id AND e.source_signup_receipt_id=r.id)=3) THEN
+  RAISE EXCEPTION 'so_auth_user_snapshot: 최초 가입의 전용 접수/세 제출 사건 필요' USING ERRCODE='23514'; END IF;
  IF NEW.auth_subject IS DISTINCT FROM OLD.auth_subject
   OR (OLD.signup_completed_at IS NOT NULL AND NEW.signup_completed_at IS DISTINCT FROM OLD.signup_completed_at)
   OR (OLD.withdrawn_at IS NOT NULL AND NEW.withdrawn_at IS DISTINCT FROM OLD.withdrawn_at)
@@ -382,7 +398,7 @@ CREATE FUNCTION so_auth_user_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ B
   RAISE EXCEPTION 'so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER auth_user_snapshot BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION so_auth_user_snapshot();
+CREATE TRIGGER auth_user_snapshot BEFORE INSERT OR UPDATE ON users FOR EACH ROW EXECUTE FUNCTION so_auth_user_snapshot();
 CREATE FUNCTION so_auth_connection_snapshot() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE u users; BEGIN
  u:=so_auth_lock_user(NEW.user_id);
@@ -487,7 +503,9 @@ DECLARE u users; BEGIN
   IF TG_TABLE_NAME='jobs' THEN
    IF NEW.state<>'실행중' OR (NEW.state,NEW.attempt_count,NEW.lease_generation) IS NOT DISTINCT FROM (OLD.state,OLD.attempt_count,OLD.lease_generation) THEN RETURN NEW; END IF;
   ELSIF TG_TABLE_NAME='account_leases' THEN
-   IF NEW.generation=OLD.generation THEN RETURN NEW; END IF;
+   IF NEW.generation=OLD.generation AND NEW.expires_at<=OLD.expires_at THEN RETURN NEW; END IF;
+  ELSIF TG_TABLE_NAME='ai_claims' THEN
+   IF NEW.ended_at IS NOT NULL THEN RETURN NEW; END IF;
   END IF;
  END IF;
  IF NEW.seller_id IS NULL OR so_seller_id() IS DISTINCT FROM NEW.seller_id THEN
@@ -507,6 +525,7 @@ DO $$ DECLARE t text; trigger_name text; BEGIN FOREACH t IN ARRAY ARRAY['jobs','
 END LOOP; END $$;
 CREATE TRIGGER auth_account_claim_update BEFORE UPDATE ON jobs FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard();
 CREATE TRIGGER auth_account_lease_update BEFORE UPDATE ON account_leases FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard();
+CREATE TRIGGER auth_account_ai_update BEFORE UPDATE ON ai_claims FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard();
 
 -- 실제 source 진위와 외부 호출은 BE 책임. DB 진입점은 현재 sequence/연결 판의 결과만 반영한다.
 CREATE FUNCTION so_claim_closure_attempt(p_id uuid,p_generation bigint,p_expected bigint,p_stage text) RETURNS uuid

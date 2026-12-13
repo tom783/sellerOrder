@@ -2,7 +2,7 @@
 
 출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · `tom783/T277-34-account-lifecycle` · 지정 main f55ea11을 통상 merge한 d436c6816204ce9bdb5f755c5d7ab306ae68428a 이후 개발 source. 각 실행 로그의 파일 SHA-256이 실제 실행 source이며 아직 최종 V2/동일 head CI/독립 검수/main 반영 전이다.
 
-> 초기 f77ef58 부분판은 아래1~5절의 당시 상태다. R63/R64 이후 추가 source/실행은6절을 우선 본다. 최종 V2/CI/병합 판정은 아직 없다.
+> 초기 f77ef58 부분판은 아래1~5절의 당시 상태다. R63/R64 이후 추가 source/실행은6~7절을 우선 본다. 최종 V2/CI/병합 판정은 아직 없다.
 
 ## 1. 입력과 현재 판정
 
@@ -90,3 +90,14 @@ DB 개발판431dd10 뒤 T277-40 ff386d5를 author 보존 cherry-pick한 commit�
 - ttl-v1-01: 실제 두 세션의 마지막 fence 대기 뒤 기존 권한/새 발급/교체 proof/새 receipt의 네 TTL 만료 거부·DB tsc·변경 파일 lint exit0.
 
 최종 V2는 DB/검증 코드 고정 commit 뒤 계획 JSON의 명령 전부를 새 PG17 클러스터에서 한 번 실행한다. CI의 Docker 보안 도구/amd64 모의 이미지/Caddy는 로컬에서 실행하지 않으며 동일 head 원격 CI 근거와 분리한다. 브라우저 보류 잡의 녹색은 브라우저 시험이 아니다.
+
+## 7. 첫 V2 후 직접 쓰기 검토와 두 번째 최종 실행
+
+첫 V2는 **9eeeba7f64bd7ace70c58ecf7d09b9aee90bb405**에서26개 기록 명령이 모두 exit0이었다(evidence/T277-34-g11-v2-01.json/log). 이후 추가 직접 쓰기 검토에서 아래 빠진 경계를 실제 부정 시험으로 검출해 이 source를 최종 ready로 보고하지 않았다.
+
+- renewal-v1-01: 종료 뒤 같은 generation의 lease 만료 연장이 거부되지 않음. generation 변경뿐 아니라 TTL 연장도 users 공유 잠금/종료 상태를 검사하도록 보강했다. 종료된 AI 인수의 재개도 같은 경계에서 거부한다.
+- receipt-child-v1-01: 이전 transaction의 processing 접수에 부모 UPDATE 없이 사건만 추가해도 거부되지 않음. source 사건 INSERT에도 같은 deferred receipt 결과 검사를 연결해 부모/자식 어느 쓰기에서도 부분 효과를 거부한다.
+- 최초 가입 사실의 전용 signup source/세 사건 대조 및 auth INSERT 합성 금지를 추가했다. 재동의로 첫 가입을 대체하거나 임시 동명 표로 source를 위장할 수 없는지 named guard 시험을 작성했다. owner의 명시 합성 과거 fixture와 실제 auth 저장 경로를 구분한다.
+- atomic-v1-01/02: 위 부정과 정상 혼합/가입, lease/AI 회수와 부활 거부, 임시 표 위장, 기존 제약·BE16/16·schema/types·DB tsc/lint를 부분 V1으로 확인했다. raw 실패/수정 source SHA는 각 JSON/log에 보존한다.
+
+두 번째 V2는 이 보강을 포함한 고정 commit에서 같은 계획의 전체 명령을 실행한다. 같은 사유 로컬 V2 상한2회의 마지막 실행이며 이후 세 번째 전수는 하지 않는다. 최종 판정/실행 source와 문서 추가 commit의 코드 바이트 동등성은 실행이 끝난 뒤 고정한다.

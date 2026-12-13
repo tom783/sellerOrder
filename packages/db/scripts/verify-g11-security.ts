@@ -41,6 +41,23 @@ try {
   await negative(db, "원인 없는 신규 agree", () => insert(db, "user_consent_events", { user_id: a.user, sequence: 4, consent_kind: "terms", policy_version: p.terms, action: "agree", occurred_at: new Date() }), "23514", "so_auth_consent_source", "전용 접수 원인");
   await negative(db, "정각 만료값 새 세션", () => db.query("INSERT INTO seller_sessions(user_id,seller_id,session_kind,token_hash,csrf_secret_hash,issued_at,expires_at,login_transaction_id) VALUES($1,$2,'owner',$3,$4,statement_timestamp()-interval '1 minute',statement_timestamp(),$5)", [a.user, a.seller, id(), id(), id()]), "23514", "so_auth_session_snapshot", "TTL/상태");
   await db.query("ROLLBACK");
+  // 부모를 갱신하지 않는 다음 transaction의 child 추가도 부분 접수여서는 안 된다.
+  await db.query("BEGIN"); const incomplete = await subject(db, p, false), signup = await login(db, incomplete, p, "signup");
+  const processing = await insert(db, "signup_command_receipts", { user_id: incomplete.user, operation_kind: "submitSignupConsents", source_signup_session_id: signup.session, idempotency_key: id(), request_digest: "부분 접수 합성", terms_version: p.terms, terms_accepted: true, privacy_policy_version: p.privacy, privacy_policy_accepted: true, product_updates_notice_version: p.news, product_updates_accepted: false, state: "processing", received_at: new Date() });
+  await flush(db); await db.query("COMMIT");
+  await db.query("BEGIN"); await context(db, incomplete, p);
+  await negative(db, "최초 가입 사실의 전용 source 생략", () => db.query("UPDATE users SET signup_completed_at=clock_timestamp() WHERE id=$1", [incomplete.user]), "23514", "so_auth_user_snapshot", "전용 접수/세 제출 사건 필요");
+  await db.query("CREATE TEMP TABLE signup_command_receipts(id uuid,user_id uuid,state text,terms_accepted boolean,privacy_policy_accepted boolean); CREATE TEMP TABLE user_consent_events(user_id uuid,source_signup_receipt_id uuid)");
+  await db.query("INSERT INTO pg_temp.signup_command_receipts VALUES($1,$2,'processing',true,true)", [processing, incomplete.user]);
+  await db.query("INSERT INTO pg_temp.user_consent_events SELECT $1::uuid,$2::uuid FROM generate_series(1,3)", [incomplete.user, processing]);
+  await negative(db, "임시 표로 최초 가입 source 위장", () => db.query("UPDATE public.users SET signup_completed_at=clock_timestamp() WHERE id=$1", [incomplete.user]), "23514", "so_auth_user_snapshot", "전용 접수/세 제출 사건 필요");
+  await db.query("DROP TABLE pg_temp.signup_command_receipts,pg_temp.user_consent_events");
+  await negative(db, "INSERT로 가입 완료 사실 합성", async () => {
+    const user = id(); await db.query("SELECT set_config('app.user_id',$1,true)", [user]);
+    await insert(db, "users", { id: user, auth_subject: id(), display_name: "가입 경로 혼용", signup_completed_at: new Date() });
+  }, "23514", "so_auth_user_snapshot", "신규 user의 가입/종료 사실 직접 생성 금지");
+  await negative(db, "이전 processing 접수에 부모 갱신 없는 사건 추가", () => insert(db, "user_consent_events", { user_id: incomplete.user, source_signup_receipt_id: processing, sequence: 1, consent_kind: "terms", policy_version: p.terms, action: "agree", occurred_at: new Date() }), "23514", "so_auth_receipt_result", "processing 부분 성공 금지");
+  await db.query("ROLLBACK");
   // 같은 user의 유효 문맥을 서로 다른 namespace/source로 혼용하지 못한다.
   await db.query("BEGIN"); const limited = await login(db, a, p, "reconsent"), r = await submit(db, limited, p, false, false); await flush(db);
   await negative(db, "접수 요청 digest 덮어쓰기", () => db.query("UPDATE reconsent_command_receipts SET request_digest='다른 값' WHERE id=$1", [r.receipt]), "23514", "so_auth_receipt_snapshot", "요청/완료 결과");

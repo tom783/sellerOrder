@@ -1,0 +1,112 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-cz9za3_n/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-cz9za3_n/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-cz9za3_n/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-cz9za3_n/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-cz9za3_n/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-cz9za3_n/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-cz9za3_n/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 361.937708ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.905916ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.95875ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 54.299584ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.137958ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 628.208µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 33.601667ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-security.ts"
+    ],
+    "exit": 1,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 356.648667ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.5335ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 120.941042ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.331ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.3085ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 770.667µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 22.988084ms\n통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 다른 user 세션 권한: 42501/so_assert_auth_access/so_assert_auth_access: 목적/현재 세션/TTL 무효\n통과 G11 부정 user 문맥 없음: 42501/so_auth_lock_user/so_auth_lock_user: user 없음\n통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 OIDC의 다른 원인 세션 결과 결합: 23514/so_auth_oidc_result/so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요\n통과 G11 부정 원인 없는 신규 agree: 23514/so_auth_consent_source/so_auth_consent_source: 신규 동의의 전용 접수 원인 필요\n통과 G11 부정 정각 만료값 새 세션: 23514/so_auth_session_snapshot/so_auth_session_snapshot: 새 발급 TTL/상태 위반\n",
+    "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: 이전 processing 접수에 부모 갱신 없는 사건 추가: 거부되지 않음\n    at negative (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-g11-security.ts:12:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-g11-security.ts:49:3 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: undefined,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db\n\n"
+  }
+]

@@ -1,0 +1,1711 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-account-lifecycle@9eeeba7f64bd7ace70c58ecf7d09b9aee90bb405 + 아래 개발 source
+분류 v2-01, 실제 PG17 전용 클러스터 /tmp/sellerorder-t27726-t27734-g11-narvzkk3, 운영/실사용/외부 미실행
+{
+  "apps/local/package.json": "02a2687ea55523277cf1b3e4d7303ac0a1dc537dc38787cab8ceca2c058c6e8f",
+  "apps/local/src/main.ts": "9ca54b4fc087fad0cc76c143eeedbdba88534ed0891823106dc75f9c10db80c4",
+  "apps/local/tsconfig.build.json": "e68d5baef834a55188870fa4675ffda4f58ad913911058e2944737d6f3c36139",
+  "apps/local/tsconfig.json": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a",
+  "apps/web/app/health/route.test.ts": "1bbdb561a6171147868c350df03f603b66dd7d72ae960bc2a84d60a8a91bf3b3",
+  "apps/web/app/health/route.ts": "56099df4901b41f55a27380e1a50d990eb3c54e0b37659a05e7f9e5bdaa0e97f",
+  "apps/web/app/v1/[...path]/route.ts": "c7a74a6c6875ad887864168ea15d5b50ed45c0692a79a3217e9722b1213a2265",
+  "apps/web/next.config.ts": "606370bc03c08449e4836e658754757eeae526a60749979e065b44430ea705b4",
+  "apps/web/package.json": "72c00178d6baf4379ec4e5b70ce8e2121433bc26afed90f9697b1a1f5f714857",
+  "apps/web/tsconfig.json": "c9629c372e3e9ce8193b27480e94ccd3af74d82059936ccdf18dbe4137ea3bcd",
+  "apps/worker/package.json": "f52c4d36172a0b9c2e34d941128cf585fd5c00bfa2976b5d0532213220cf2cd4",
+  "apps/worker/src/health.ts": "624fe8733bdb3c59cf08709e990e2a58212ea72f3dae3aab56308fea5922919e",
+  "apps/worker/src/local-safety.test.ts": "ca32a3b5e4d0b531e4d722df1ad34cae10c874b77207e80ddf6075165cd99a5c",
+  "apps/worker/src/local-safety.ts": "a3eda77d8d211bae92945dfe0eec7b5253d7476b36a5e7ec4f42b22a95e2021b",
+  "apps/worker/src/main.ts": "b151cc1cb9f774c8867ef98bbdc43973201b67735e396315f34e9a29f04b1e04",
+  "apps/worker/src/secrets.ts": "d6a784641cc318ed89d10076aab255ff17889562dbe0253f8bdca765db4d8074",
+  "apps/worker/src/server.test.ts": "b9de1c260c3cd1c93cba269782e8b149f1af8f4a13d4ce9d3c950ba9017bb0f1",
+  "apps/worker/src/server.ts": "d563fe4ae86ec03269c5d9b37bba7d6da6c42dedd5a33a3345e25cd6a3e147b2",
+  "apps/worker/tsconfig.json": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a",
+  "package.json": "225d9e230fe2def5d01c9fabbdd73e32083790fab6cdd13c98ae58509d1266ca",
+  "packages/contracts/package.json": "8c662a575e77958e37b754a8584d64b879a3afcc3ffaea0175740a9016e5ba99",
+  "packages/contracts/src/http.ts": "0c95ce16896dbf75fa6cd067ed55685bac9225ae3c145cdeb8e81f542aefa0b6",
+  "packages/contracts/src/index.test.ts": "23aa7ea87dc670cdc8827b38302481fba1e236a76f2e9bf63d8955442f868dbc",
+  "packages/contracts/src/index.ts": "26ca9206e19e1f704f80a88cc86122e2b101775d9bf4a17e049776f03da62c5a",
+  "packages/contracts/tsconfig.json": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a",
+  "packages/db/README.md": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d",
+  "packages/db/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+  "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+  "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+  "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+  "packages/db/migrations/20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+  "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+  "packages/db/migrations/20261214063000_auth_lifecycle.sql": "2b0cdeb7488c08bb76ea51991f920f8503b4ac6798fc0a638a60b36f1bc8013a",
+  "packages/db/package.json": "20d4c54faaba600aa1b89f712d0257deae772b9c7d68b4180772aaf627e2e965",
+  "packages/db/schema-security.json": "5d76218c5cf341ec7fe9c6b5f00b4c83f49c37eeee23027da1726209f9b13894",
+  "packages/db/schema.sql": "a70e6fc53b4ec32d2ee6c420fede0a7f4e9711f1e78b373e47764535df586a79",
+  "packages/db/scripts/fixtures/preflight-g09-before-r58.sql": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9",
+  "packages/db/scripts/g11-fixture.ts": "81375170bda7834a298199400ac0b7f49ff9c6c6c13836c4d8a0f27886cdd274",
+  "packages/db/scripts/g11-test-env.ts": "8309629f8e50d451307edd3ee718cc9dd487222852638211d803f604227c7feb",
+  "packages/db/scripts/generate-types.ts": "e72705552502c7af75f8509c17f8cf570136f9f08c73a7719cfa704aa64b02c5",
+  "packages/db/scripts/isolated-verification.ts": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d",
+  "packages/db/scripts/preflight-g09.sql": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df",
+  "packages/db/scripts/prepare-isolated.ts": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c",
+  "packages/db/scripts/schema-snapshot.ts": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f",
+  "packages/db/scripts/verify-constraints.ts": "2260d0dcff85ac5888f1b5453ad21a3db763a31330e3960b83a4c1e04def3302",
+  "packages/db/scripts/verify-g09-concurrency.ts": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518",
+  "packages/db/scripts/verify-g09-upgrade.ts": "467c0d8513d7e8ba7213299383a1ef763d66e8de99db38770e5c39fe2ae2188c",
+  "packages/db/scripts/verify-g09.ts": "5ad51eab6bbffd3aac7ca23709562c15cc15b059ed36b42f041a4f952a765b9e",
+  "packages/db/scripts/verify-g11-admission.ts": "ba88a10e483e52be32e550d712d09083a6487857cb4944b11a8b67daaab3c2cc",
+  "packages/db/scripts/verify-g11-concurrency.ts": "df3f9996fe1b92aacb17b80225e03d514f46e29d905f3bbc0b65098d230133b4",
+  "packages/db/scripts/verify-g11-security.ts": "74fb2fd557d861043c80623c442114553d20c6584a5416da4b8f8ca986129260",
+  "packages/db/scripts/verify-g11-upgrade.ts": "3cb4ff11f9aa065c669109cc60bceccad97fbf5f21503266955e1f3436ca301d",
+  "packages/db/scripts/verify-g11.ts": "cb1fbf7b160124c97924d7184106623b6d88aaef0b73d2267c96cf5ef5422913",
+  "packages/db/scripts/verify-migrations.ts": "67c6ac780bb76fabe807fad20abac8fa852574f5b890050986b58d68e83a12ba",
+  "packages/db/scripts/verify-r58-upgrade.ts": "4bba2748141d1de161f399b000509f4ebca9fa04911d857f2f3c1342e3494079",
+  "packages/db/scripts/verify-r58.ts": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f",
+  "packages/db/scripts/verify-r59-upgrade.ts": "bece132c66ba48ad0d086f3e822ed6ed03606e84c6dbdab2ccd1f0f080944f38",
+  "packages/db/scripts/verify-r62.ts": "7dc5e7fa21d54a39e28e6551b1fcfef88cb627105dcecdb8388f1d01f5a7a250",
+  "packages/db/scripts/verify-retention-concurrency.ts": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e",
+  "packages/db/scripts/verify-retention-plans.ts": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178",
+  "packages/db/scripts/verify-retention-restore.ts": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63",
+  "packages/db/scripts/verify-retention-suite.ts": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730",
+  "packages/db/scripts/verify-retention-upgrade.ts": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468",
+  "packages/db/scripts/verify-retention.ts": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e",
+  "packages/db/src/database.ts": "7f2ce5694ae987e101a3dd9e1fc1f7888fcda8f10330e8ebd9847e8d97704bbd",
+  "packages/db/src/index.test.ts": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6",
+  "packages/db/src/index.ts": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776",
+  "packages/db/tsconfig.json": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f",
+  "packages/server/README.md": "a2c71ba8e8cd33f448346b5b2f268a53f3cfb9dd4fda2cbc6669a1c519f81aac",
+  "packages/server/package.json": "1c456cf214e39b0ad9a5f1abf104e4b78097317a551261bdb7635b43a8e67203",
+  "packages/server/src/account-leases.ts": "17ac108c04570b1f0ed82c935e7131dd955c991b1b943f098358ac0fb1ad45f3",
+  "packages/server/src/auth.ts": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1",
+  "packages/server/src/commands.ts": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01",
+  "packages/server/src/foundation.test.ts": "c2d93b06037cca6e3ed3636e72c4dc106f7b0cf240eda1e11b96b93d107a725d",
+  "packages/server/src/index.ts": "37dd6ef24e1fe3b20242dea8930a28d9a05ee5ebd0742570f2d59ed658850cda",
+  "packages/server/src/owner-api.ts": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc",
+  "packages/server/src/problem.ts": "d64774dd6c7de446231f95c9bb2470762fc3d96e62c88863cbcb8daa7204eac4",
+  "packages/server/src/routing.ts": "7d0884bf3807550abec5bb4573f42993565f5fc925589c8ac075e0d1e9735796",
+  "packages/server/src/state-changes.ts": "661a00de6f329143f9817bc7d1bdac03514f8d26c912d31fe2ff32b6fcd5f02d",
+  "packages/server/src/transaction.ts": "6e9aa8856647f087cdf1a70e9b4f1d5b8757312d255429025b6fda50685c7a57",
+  "packages/server/test/foundation.integration.test.ts": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f",
+  "packages/server/test/http.contract.test.ts": "c08547a18212cef170f6a3a37cb63062bbbeabc74418f3fd81da27480a5c9952",
+  "packages/server/test/pg-fixture.ts": "9ca6f0f94ba30dff587c6bada5455e3c1c0050f35ea8ec582aa4150d3672a808",
+  "packages/server/test/runtime-smoke.ts": "e485b601a184fa912dc3cadbc13d0970b10d6cf7646bbc1e491e9e29ae371d5f",
+  "packages/server/test/supply-cost.contract.test.ts": "e8b772b47656db9698a5226ef514b45f803577ffd6477ab7455b5f3ee4da0023",
+  "packages/server/tsconfig.json": "edf1bc0e5a14c2e1b9a988d8ef4d70804f9d5d6892eae8b06dfbcbc80411401a",
+  "packages/server/vitest.config.ts": "ef37271d6e36a38ac90641cb406afb1ef6e919047e5b09d08b3e0c5108a8ebc8",
+  "packages/server/vitest.contract.config.ts": "ea97bf2bf8f5e83ee49693bd7c7dae771cf622b0e3be3378d28afa2904fec160",
+  "packages/server/vitest.integration.config.ts": "4959fd5504486ffdd82a1ed4a6337d0825283bbe92ad6b3a6c12575d60aaf20d",
+  "pnpm-lock.yaml": "3baeb5470ea19ff1ebe7adde56f5c96b5958e740ee5bf37fab87fb29674277e1",
+  "pnpm-workspace.yaml": "253208fa7c1b64372c219b9e19cef15ed70ca93b66a4d5c4c4d2297a5aff8880",
+  "scripts/ci/caddy-fixture.py": "7305762a5d029c3dd4d0f72fafa4a0abdefa2a4188d5aa5bce9109f1daeb08aa",
+  "scripts/ci/caddy.sh": "0a38f3d32a56f95e774030070d2866f4745bc018d0cf9e81d526e087469f87c8",
+  "scripts/ci/check-planning.py": "27497b57415f60b666e957d324188fcf43ca0ed2bc86456e55de67f15e10cbd5",
+  "scripts/ci/run-app-script.mjs": "a5811b766195e734be961803ede0e84d92837c8b8bd01cdf84a98ae0163c7122",
+  "scripts/ci/scope.py": "b164da367957172b5e3b12aa33a89574720ff42669e232b51cf330f33c2f8025",
+  "scripts/ci/server-image.sh": "83f0b77ff227e207fb927701daef18e70db03776c37d73280a131d5497a2fcc4",
+  "scripts/ci/static.sh": "14d19c0ada5065a62d5a71a714b51c5317e195feed02fe5e54449168926295ba",
+  "scripts/ci/test_scope.py": "cc825f364e32939322ecd35fa5658d14939a7883d45eca5c2a937096db3c5029",
+  "scripts/ci/within-budget.sh": "72ee63dbfce8d13f592f3dfd135f4c9a0ef855f6533800a0aa18b5fd76f65b19",
+  "tsconfig.base.json": "f62c86308ada1440df3895eb9c91a63c95e1b5d7081f703bebe1f4466446c91b"
+}
+$ initdb -D /tmp/sellerorder-t27726-t27734-g11-narvzkk3/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27734-g11-narvzkk3/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-narvzkk3/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-narvzkk3/data -l /tmp/sellerorder-t27726-t27734-g11-narvzkk3/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27726-t27734-g11-narvzkk3/socket sellerorder_verify_auth
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-narvzkk3/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 348.584375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.139167ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 113.966833ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.106041ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.162417ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 609.709µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 33.3995ms
+
+exit=0
+$ pnpm --filter @sellerorder/db db:verify
+대상 sellerorder_verify_auth, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+G09 직접 DB 시험 PostgreSQL 17.12, TCP 없음
+통과 G09-1 A 상태 version과 업무 root 분리·자식 SKU 구성→옵션/상품/활성 판매 전파
+통과 G09-2 A 실제 기본 공급처 상속만 전파·동일 값/관측 시각 no-op
+통과 G09-3 A 직접 revision overwrite/감소/새 root 재초기화·안전 정수 넘침 거부
+통과 G09-4 B defaultTimes 요청 순서·동일 배열 no-op·순서 변경 증분·잘못된 배열 거부
+통과 G09-5 B stale CAS/빈 일정·잘못된 창 거부
+통과 G09-6 C 연락처 암호문 1:1·타 tenant FK·web SELECT 거부·DB 전파에 평문 복제 없음
+통과 G09-7 C 현재 연결 부분 UNIQUE·NULL 외부 ID·옛 scope 보존·확인분 범위
+통과 G09-8 B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기
+통과 G09-9 A 줄·결제 변경→item/공통 batch 판
+통과 G09-10 C 서버 발급 점검 순서·현재 device/key/epoch/scope·완료 결과·역전 거부
+통과 G09-11 H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale
+통과 G09-12 H 고정 기간/상태 정책·빈 상태 전체 의미·불변/예정 시각 연장 거부
+통과 G09-13 H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부
+통과 G09-14 H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장
+통과 G09-15 H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변
+통과 G09-16 R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각
+통과 G09-17 H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결
+통과 G09-18 R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소
+통과 G09-19 R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부
+통과 G09-20 R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단
+통과 G09-21 R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503
+통과 G09-22 tenant 직접 root 잠금/설정·공개 전체 파기 gate
+G09 DB 직접 제약 22개 완료, 자료 rollback. 별도 실제 로그인/경합 시험과 BE/운영 실증은 구분합니다.
+통과 실제 cleanup 전용 non-superuser/NOINHERIT 로그인: GUC·SET ROLE·세션 권한·owner dispatcher/manual 경계, 정상 auto/payment
+통과 실제 app 로그인 수동 owner 폐기/재요청 사건1개
+통과 commit 이후 입력 child 추가 차단(실제 두 transaction)
+통과 공통/포함 연결 어느 CAS 충돌이든 슬롯·창·설정·모든 판 전체 rollback(HTTP412 증거와 구분)
+통과 두 실제 app 세션의 반대 순서 root 목록 정렬 잠금·대기 후 stale CAS·공통 정확히1회
+통과 동일 공통 배열+연결 행만 변경: 공통 무증분·해당 연결만 증분
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_time: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 같은 transaction의 다른 seller CAN01: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 event/fulfillment tenant 교차: 23503 / fk_190 / insert or update on table "state_events" violates foreign key constraint "fk_190"
+통과 R62 정상: 같은 seller 다른 item previous_send 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_delivery 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch_event 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch_time 비간섭
+통과 R62 정상: 다른 seller previous_send 비간섭
+통과 R62 정상: 다른 seller previous_delivery 비간섭
+통과 R62 정상: 다른 seller previous_dispatch 비간섭
+통과 R62 정상: 다른 seller previous_dispatch_event 비간섭
+통과 R62 정상: 다른 seller previous_dispatch_time 비간섭
+통과 R59 정상: 제공 시각 없음의 CAN01 확인 수집 시각 commit
+통과 R62 격리 전제: 명시 없음·잘못된 이름·실제 연결 DB 불일치 거부, 부정 대상 DDL/자료0
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_event
++ actual - expected
+
++ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'
+- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'
+
+    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:37:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:169:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',
+  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+통과 R62 변이 검출: dispatch 사건 분기 제거 → previous_dispatch_event의 named guard 기대 실패
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_time
++ actual - expected
+
++ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'
+- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'
+
+    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:37:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:169:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',
+  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+통과 R62 변이 검출: dispatch 시각 분기 제거 → previous_dispatch_time의 named guard 기대 실패
+통과 R62 변이 후 원 함수 본문/OID/ACL/owner/search_path 복원
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 351.87075ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.784167ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.970958ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.314166ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.208459ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 714.542µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.577625ms
+G11 실제 대상 sellerorder_verify_gone_abafbeeadfd, 운영/외부/실사용 미실행
+통과 G11 부정 fence 없이 owner: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재
+통과 G11 A01 fence 부재
+통과 G11 부정 auth head 직접 DML: 42501 / SQL 권한 / permission denied for table auth_consent_head
+통과 G11 부정 auth 임의 활성화: 42501 / SQL 권한 / permission denied for function so_activate_consent_snapshot
+통과 G11 부정 owner 함수 밖 head 변경: 42501 / so_consent_head_guard / so_consent_head_guard: 활성화 함수만 head 변경 가능
+통과 G11 부정 같은 문서 판 다른 본문: 23514 / so_activate_consent_snapshot / so_activate_consent_snapshot: 동일 문서 판의 본문 digest 변경 금지
+통과 G11 A01 fence 권한/불변 본문
+통과 G11 부정 owner 만료 연장: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 발급/회수/교체 snapshot 변경 금지
+통과 G11 부정 OIDC 상한 초과: 23514 / so_auth_oidc_snapshot / so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+통과 G11 부정 owner12시간 초과: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 새 발급 TTL/상태 위반
+통과 G11 부정 다른 manifest: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재
+통과 G11 A02 새 OIDC/세션 상한과 snapshot
+통과 G11 부정 교체 proof 새 키: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능
+통과 G11 부정 같은 키 다른 digest: 23514 / so_confirm_consent_receipt / so_confirm_consent_receipt: 동일 키 digest 불일치
+통과 G11 부정 교체 proof 문서 조회: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 A04 신규 signup 원자 성공/선택 false
+통과 G11 부정 재동의 문맥의 owner 권한: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 부정 재동의 문맥 로그아웃: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 A04 재동의 성공의 기존 사실/선택 이력 보존
+통과 G11 부정 필수 미동의 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 A04 재동의 false/낡은 판 거절
+통과 G11 부정 혼합 뒤 현재 owner 재확인: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 현재 owner 재동의 필요
+통과 G11 부정 혼합 뒤 새 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 R63 혼합 true/false의 실제 값·기존 사실·후속 성공
+통과 G11 부정 혼합 뒤 현재 owner 재확인: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 현재 owner 재동의 필요
+통과 G11 부정 혼합 뒤 새 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 R63 혼합 false/true의 실제 값·기존 사실·후속 성공
+통과 G11 부정 종료 후 세션 발급: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효
+통과 G11 부정 종료 중 연결 재생성: 23514 / so_auth_connection_snapshot / so_auth_connection_snapshot: 종료 중 재연결 금지
+통과 G11 부정 첫 효력 직접 변경: 42501 / SQL 권한 / permission denied for table account_closure_requests
+통과 G11 A07 최초 탈퇴 효력/시도 CAS/재가입 차단
+통과 G11 부정 auth 직접 assigned: 42501 / SQL 권한 / permission denied for table kakao_unlink_inbox
+통과 G11 부정 불명 중 새 owner: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효
+통과 G11 부정 카카오 검증 전 webhook 종료: 55000 / so_auth_closure_accept / so_auth_closure_accept: 실제 카카오 대조 검증 전 배정 실행 차단
+통과 G11 A09 ambiguous·배정 실행 차단
+G11 개발 직접 저장/권한/원자성 확인 완료, HTTP/외부 검증 아님
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 357.31025ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.888042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.789541ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.166917ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.038833ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 616.542µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.241584ms
+통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 다른 user 세션 권한: 42501/so_assert_auth_access/so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 부정 user 문맥 없음: 42501/so_auth_lock_user/so_auth_lock_user: user 없음
+통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 OIDC의 다른 원인 세션 결과 결합: 23514/so_auth_oidc_result/so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요
+통과 G11 부정 원인 없는 신규 agree: 23514/so_auth_consent_source/so_auth_consent_source: 신규 동의의 전용 접수 원인 필요
+통과 G11 부정 정각 만료값 새 세션: 23514/so_auth_session_snapshot/so_auth_session_snapshot: 새 발급 TTL/상태 위반
+통과 G11 부정 접수 요청 digest 덮어쓰기: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지
+통과 G11 부정 첫 가입 namespace에 재동의 키: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: proof/현재 권한 무효
+통과 G11 부정 같은 user 다른 source 문맥: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능
+통과 G11 부정 성공 없는 직접 원 문맥 교체: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지
+통과 G11 부정 회수 미완료의 완료 주장: 23514/권한/제약/new row for relation "account_closure_requests" violates check constraint "account_closure_requests_check1"
+통과 G11 부정 기기 키 미회수의 성공 주장: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 기기 키 회수 근거 필요
+통과 G11 부정 원장 근거 누락: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요
+통과 G11 부정 빈 원장 근거: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요
+통과 G11 부정 키 미회수의 최종 완료: 23514/권한/제약/종료 완료의 연결/세션/기기 회수 근거 부족
+통과 G11 부정 completed 뒤 종료 효력/상태 이동: 42501/권한/제약/permission denied for table account_closure_requests
+통과 G11 부정 불명 최초T를 새 접수로 이동: 55000/so_auth_closure_accept/so_auth_closure_accept: 불명 최초 효력 경로 차단, 원 사건 확인 필요
+통과 G11 부정 불명 종료 표식 해제: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지
+통과 G11 부정 미허용 verification revision: 23514/권한/제약/new row for relation "kakao_unlink_inbox" violates check constraint "kakao_unlink_inbox_verification_revision_check"
+통과 G11 부정 검증 revision 누락: 55000/so_auth_inbox_guard/so_auth_inbox_guard: 실제 대조 미검증 배정 경로 차단
+통과 G11 부정 검증 근거 누락: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요
+통과 G11 부정 다른 user 연결 추측 배정: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요
+통과 G11 부정 확정 배정의 근거/소속 이동: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 관찰/확정 배정 이동 금지
+통과 G11 부정 반복 callback의 첫T 덮어쓰기: 23514/so_auth_closure_accept/so_auth_closure_accept: 첫 접수/완료/시도 snapshot 변경 금지
+통과 G11 부정 행 삭제로 전체 파기 주장: 55000/권한/제약/GAP-11: 탈퇴 효력/재가입 귀속 확정 전 실행 차단
+통과 G11 부정 같은 auth_subject 새 계정: 23505/권한/제약/duplicate key value violates unique constraint "users_auth_subject_key"
+G11 A09/A10/A11 실제 역할·직접 쓰기·소속·배정 불명/timeout·첫 효력·재가입 차단 확인, 외부 진위 검증 미실행
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 358.566208ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.773208ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 122.794ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.615084ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.123959ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 613.917µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.03575ms
+통과 A06 실제 두 세션 제출→활성화: head 배타 대기 관찰·옛 성공 보존·새 판 owner 재확인 거부
+통과 A06 실제 두 세션 활성화→제출: 공유 잠금 대기 뒤 낡은 manifest 거부·사건/접수0·새 판 새 접수 성공
+통과 A05 실제 두 auth 세션 동시 같은 key: 대기 후 UNIQUE 거부·동일 receipt 재확인·사건2/owner0
+통과 A03 실제 잠금 대기 전 유효→대기 중 만료→해제 뒤 권한0(fresh DB 시각)
+통과 A03 실제 fence 잠금 대기 후 access TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 issue TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 proof TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 receipt TTL 만료 거부
+통과 A02 실제 두 세션 OIDC 소비 CAS1·재소비0
+통과 A02 실제 두 세션 OIDC 행 잠금 대기 후 만료 guard
+통과 A08 실제 두 세션 발급→종료가 새 세션까지 회수
+통과 A08 실제 두 세션 종료→발급 거부
+통과 A07 실제 두 세션 다른 key 종료 접수 경합: 첫 참조/T/due1·후속 UNIQUE·첫 효력 이동0
+G11 실제 non-superuser·두 PG 세션 경합 완료, HTTP/외부 효과 미실행
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 349.417ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.746042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.484291ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.692625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.053375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 613.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.131375ms
+통과 R64/A08 실제 두 세션 종료 FOR UPDATE→seller FOR SHARE 대기→23514 named guard·job0
+통과 R64/A08 실제 seller admission FOR SHARE→종료 대기→기존 lease 상한 회수·기기 회수 의도·세션 회수
+통과 R64 실제 두 seller worker user 문맥NULL·FOR SHARE 호환·첫 transaction 열린 중 둘째 정상 commit
+통과 R64 다른 seller 거부·ambiguous seller23514/closure 시계0·owner user 위장0
+$ node scripts/verify-constraints.ts && node scripts/verify-g09.ts && node scripts/verify-g09-concurrency.ts && node scripts/verify-r58.ts && node scripts/verify-r62.ts && node scripts/verify-g11.ts && node scripts/verify-g11-security.ts && node scripts/verify-g11-concurrency.ts && node scripts/verify-g11-admission.ts
+
+exit=0
+$ node --input-type=module -e import { environment } from "./packages/db/scripts/g11-test-env.ts";import {execFile} from "node:child_process";import {promisify} from "node:util";const e=await environment("finalmigrations");try{const r=await promisify(execFile)("pnpm",["--filter","@sellerorder/db","db:verify:migrations"],{env:e.env,maxBuffer:32*1024*1024});process.stdout.write(r.stdout);process.stderr.write(r.stderr);}finally{await e.close();}
+M05 대상 sellerorder_verify_finalmigrations_fcdfffdff, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 338.029666ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.30075ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 120.2545ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.983458ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.19775ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 675.875µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.193667ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+[X] 20261214043600_unmatched_cancel.sql
+[X] 20261214060000_unmatched_cancel_evidence.sql
+[X] 20261214063000_auth_lifecycle.sql
+
+Applied: 7
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalmigrations_fcdfffdff, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 7개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+차단 확인: 데이터가 있는 최신 추가 revision의 down
+차단 확인: 빈 DB도 최신 추가 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalmigrations_fcdfffdff, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 340.533542ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.771625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.685041ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 66.182083ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.7385ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 870.417µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.674459ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+통과 sellerorder_verifyg_dceaaffeedbba_upgrade: 선행3개→G09 upgrade·원 사건/NULL/참조/기존FK OID 및 동작 보존·미상 입력 인수 차단·재실행/schema/type 일치
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 524.026791ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.967958ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.049042ms
+Applying: 20261214021000_g09_core.sql
+Error: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록 조사 필요 (55000)
+통과 sellerorder_verifyg_bbabafbecdf_invalid: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 361.468042ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.068917ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 148.311791ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.793833ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 369.180375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.217083ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.47425ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 4.703209ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 735.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 26.173042ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+통과 R58 직전4revision→7 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types
+통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구
+통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존
+통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 375.308625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.603334ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 128.310792ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.5025ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.144416ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 2.319875ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 26.027709ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+통과 R59 직전5→7 upgrade·기존 파일5개 hash·사실2행·함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행·재실행·schema/types 보존
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 399.89825ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.408917ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 131.801959ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.263958ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.464084ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 676.625µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 26.316584ms
+통과 A01 실제6→7 upgrade·기존6개 checksum·과거 TTL/사실 보존·함수86개 OID/ACL(세션 guard 본문 교체만)·기존FK/지연 trigger·권한 의도변경3표·재실행·legacy 회수
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 370.253875ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.889834ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 122.366417ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.912292ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.004333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 585.417µs
+Applying: 20261214063000_auth_lifecycle.sql
+
+Error: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)
+통과 A12 실제 불명 최초T closure:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 389.247792ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.444ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.770375ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.145083ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.054458ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 572.667µs
+Applying: 20261214063000_auth_lifecycle.sql
+
+Error: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)
+통과 A12 실제 불명 최초T marker:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0
+$ node scripts/verify-migrations.ts && node scripts/verify-g09-upgrade.ts && node scripts/verify-r58-upgrade.ts && node scripts/verify-r59-upgrade.ts && node scripts/verify-g11-upgrade.ts
+
+exit=0
+$ node --input-type=module -e import { environment } from "./packages/db/scripts/g11-test-env.ts";import {execFile} from "node:child_process";import {promisify} from "node:util";const e=await environment("finalretention");try{const r=await promisify(execFile)("pnpm",["--filter","@sellerorder/db","db:verify:retention:suite"],{env:e.env,maxBuffer:32*1024*1024});process.stdout.write(r.stdout);process.stderr.write(r.stderr);}finally{await e.close();}
+V2 시작: PostgreSQL 17.12, TCP 없음, 기존 DB 재사용/삭제 없음
+
+검증 경로 clean
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+M05 대상 sellerorder_verify_finalretention_ccaebebcbae_clean, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 385.018125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.198125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 126.97275ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.245875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.049417ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 635.958µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.7905ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+[X] 20261214043600_unmatched_cancel.sql
+[X] 20261214060000_unmatched_cancel_evidence.sql
+[X] 20261214063000_auth_lifecycle.sql
+
+Applied: 7
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalretention_ccaebebcbae_clean, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 7개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+차단 확인: 데이터가 있는 최신 추가 revision의 down
+차단 확인: 빈 DB도 최신 추가 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalretention_ccaebebcbae_clean, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+통과 1 기간: UTC/KST·DST 경과 168/720시간·한국 달력 윤일 5년
+통과 2 7일 >= / 입금 초과 >: 직전·정각·직후 및 확인된 결제대기 제외
+통과 3 만료 초안의 늦은 확인·구 writer·타 tenant·미도래 거부
+통과 4 지연 자동 폐기 원 기한·사건/outbox 1개·재실행 동일 identity·금액/행 유지
+통과 5 저장된 PII/5년 기한의 후보 조회: 직전 제외·정각/직후 포함
+통과 6 PII 제거 원자성·재실행·재기록 거부·원 시계 불변
+통과 7 폐기 후 늦은 AI/결제의 주문 INSERT를 DB에서 거부
+통과 8 수동 폐기는 DB 수용 시각·입금 지연 폐기는 원 payment_due_at+30일
+통과 9 객체 부분 실패는 locator 보존·재시도 완료·공용 원본 최솟값
+통과 10 불변 사건 임의 삭제/가짜 temp 우회 거부·GAP-11 실행 차단
+통과 11 명시 FK 밖 receipt 응답의 귀속 불명은 55000·대상 보존
+통과 12 5년 제한 파기: 순환 discard FK·불변 사건·outbox·PII 자식 제거/고아0
+통과 13 주문 가림은 원 이행 사건+30일·5년 시계·일반 writer의 기한 위조 거부
+통과 14 등록 주문 PII 원자 가림·TRN-ORD-33·재실행 최초 기준 유지
+통과 15 가림 뒤 PII 재취득/새 claim 시계가 최초 기록 5년을 재기산하지 않음
+통과 16 등록 접수 원본의 최초 PII 기한은 주문 재취득과 분리·직접 변경 차단
+통과 17 claim 보류가 과거 파일 기한을 이기며 DB PII 완료 세대만 객체 단계 개방
+통과 18 공유 JSON 귀속 불명은 55000·기한 위반 차단으로 기록하고 자식 삭제0
+통과 19 공유 참조가 미도래 주문 자식을 흡수하면 55000·중간 삭제 rollback
+통과 20 여러 주문을 포함한 활성 Job은 한 대상만 도래해도 55000·업무 참조 보존
+통과 21 늦은 DB 실패는 불변 사건/동결 차수 자식 삭제까지 rollback
+통과 22 명시 FK의 공유 차수: 도래한 자식만 제거·미도래 주문/동결 차수·마스터 보존
+보관·파기 22개 그룹 통과, 합성 자료 rollback
+통과 1 동시 폐기: 실제 lock 대기·최초 event/outbox 하나·같은 identity
+통과 2 기한 전 확인이 잠금 선점: 대기하던 자동 폐기가 현재 상태를 재검사
+통과 3 기한 전 시작 transaction이 잠금 후 정각을 넘기면 fresh DB 시각으로 폐기
+통과 4 claim 생성과 가림 경합: 같은 부모 lock·열린 claim 재검사·PII 보존
+통과 5 최종 claim 종결 사건+720시간 재산정·지연 가림의 5년 기준 불변
+경합 5개 그룹 통과. 전용 격리 DB에만 합성 자료가 남으며 클러스터 폐기로 정리합니다.
+auto 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.27,"Total Cost":58.88,"Plan Rows":50,"Plan Width":24,"Actual Startup Time":0.026,"Actual Total Time":0.048,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":81,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.27,"Total Cost":351.9,"Plan Rows":300,"Plan Width":24,"Actual Startup Time":0.025,"Actual Total Time":0.045,"Actual Rows":50,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid)","Shared Hit Blocks":81,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Index Only Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Scan Direction":"Forward","Index Name":"q21_seller_auto_discard","Relation Name":"intakes","Alias":"intakes","Startup Cost":0.27,"Total Cost":351.9,"Plan Rows":300,"Plan Width":24,"Actual Startup Time":0.023,"Actual Total Time":0.04,"Actual Rows":50,"Actual Loops":1,"Index Cond":"((seller_id = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid) AND (auto_discard_due_at <= '2026-12-14 07:29:28.986+09'::timestamp with time zone))","Rows Removed by Index Recheck":0,"Heap Fetches":81,"Shared Hit Blocks":81,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]},"Planning":{"Shared Hit Blocks":131,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.642,"Triggers":[],"Execution Time":0.058}]
+pii 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":252.08,"Total Cost":252.12,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.122,"Actual Total Time":0.126,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Sort","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":252.08,"Total Cost":252.12,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.122,"Actual Total Time":0.124,"Actual Rows":50,"Actual Loops":1,"Sort Key":["pii_purge_due_at","id"],"Sort Method":"top-N heapsort","Sort Space Used":31,"Sort Space Type":"Memory","Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":23.31,"Total Cost":251.79,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.031,"Actual Total Time":0.091,"Actual Rows":300,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid)","Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Heap Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Relation Name":"intakes","Alias":"intakes","Startup Cost":23.31,"Total Cost":251.79,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.029,"Actual Total Time":0.053,"Actual Rows":300,"Actual Loops":1,"Recheck Cond":"((seller_id = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid) AND (pii_purge_due_at <= '2026-12-14 07:29:28.986+09'::timestamp with time zone) AND (pii_purged_at IS NULL))","Rows Removed by Index Recheck":0,"Exact Heap Blocks":13,"Lossy Heap Blocks":0,"Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Index Name":"q21_intake_pii","Startup Cost":0,"Total Cost":23.29,"Plan Rows":302,"Plan Width":0,"Actual Startup Time":0.021,"Actual Total Time":0.021,"Actual Rows":300,"Actual Loops":1,"Index Cond":"((seller_id = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid) AND (pii_purge_due_at <= '2026-12-14 07:29:28.986+09'::timestamp with time zone))","Shared Hit Blocks":4,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]}]}]},"Planning":{"Shared Hit Blocks":6,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.085,"Triggers":[],"Execution Time":0.137}]
+record-gated 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":252.03,"Total Cost":252.07,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.103,"Actual Total Time":0.108,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Sort","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":252.03,"Total Cost":252.07,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.103,"Actual Total Time":0.105,"Actual Rows":50,"Actual Loops":1,"Sort Key":["record_purge_due_at","id"],"Sort Method":"top-N heapsort","Sort Space Used":31,"Sort Space Type":"Memory","Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":23.29,"Total Cost":251.74,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.024,"Actual Total Time":0.076,"Actual Rows":300,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid)","Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Heap Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Relation Name":"intakes","Alias":"intakes","Startup Cost":23.29,"Total Cost":251.74,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.022,"Actual Total Time":0.038,"Actual Rows":300,"Actual Loops":1,"Recheck Cond":"((seller_id = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid) AND (record_purge_due_at <= '2026-12-14 07:29:28.986+09'::timestamp with time zone))","Rows Removed by Index Recheck":0,"Exact Heap Blocks":13,"Lossy Heap Blocks":0,"Shared Hit Blocks":17,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Index Name":"q21_intake_record","Startup Cost":0,"Total Cost":23.27,"Plan Rows":300,"Plan Width":0,"Actual Startup Time":0.019,"Actual Total Time":0.019,"Actual Rows":300,"Actual Loops":1,"Index Cond":"((seller_id = 'a6f6f10e-e8ae-4e81-8da4-f4f3b9d0d9f0'::uuid) AND (record_purge_due_at <= '2026-12-14 07:29:28.986+09'::timestamp with time zone))","Shared Hit Blocks":4,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]}]}]},"Planning":{"Shared Hit Blocks":3,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.063,"Triggers":[],"Execution Time":0.116}]
+Q21 실제 tenant 후보 조회 3종의 자연 실행계획·BUFFERS 확인, 합성 자료 rollback. 운영 부하/지연 보장 아님.
+경로 clean 완료 8205ms
+
+검증 경로 initial
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+M05 대상 sellerorder_verify_finalretention_ccaebebcbae_initial, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 310.51625ms
+차단 확인: 첫 revision의 데이터 있는 down
+Rolling back: 20261213133000_initial.sql
+Rolled back: 20261213133000_initial.sql in 185.722625ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 324.421375ms
+첫 revision up/down/up 완료, 기존 데이터/함수 ACL을 보존하는 upgrade 시작
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 2.704333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.104334ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 53.339875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.177375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 689.792µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.733417ms
+첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+[X] 20261214043600_unmatched_cancel.sql
+[X] 20261214060000_unmatched_cancel_evidence.sql
+[X] 20261214063000_auth_lifecycle.sql
+
+Applied: 7
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalretention_ccaebebcbae_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 7개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+차단 확인: 데이터가 있는 최신 추가 revision의 down
+차단 확인: 빈 DB도 최신 추가 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+대상 sellerorder_verify_finalretention_ccaebebcbae_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 첫 revision up/down/up·upgrade·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+경로 initial 완료 5231ms
+
+검증 경로 upgrade
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 371.863458ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.158542ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 214.873167ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.567208ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.174625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 710.25µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.435708ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+Kysely 타입 92개 테이블 일치
+통과 직전 보안 revision의 원 사건→시계/정책 backfill·입금 초과 원 기한·사본 소속·NULL 금액/원 사건 bytes·기존 함수 보안 metadata·migration/writer 잠금 직렬화·재실행/history/schema/type 일치
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+통과 PG17 pg_dump/pg_restore 실제 격리 복원→합성 비민감 ID 목록 대조→PII 실제 재제거/원 기한 유지·공개 기록 파기 55000·owner primitive의 복원된 만료 기록/이력 제거
+미실행: 최신 외부 원장·PITR/백업 잔존 설정·객체 모든 버전/실제 삭제/실행기 통합. 객체 단계는 미완료 그대로이며 실제 서비스 개방 근거가 아닙니다.
+경로 upgrade 완료 3715ms
+
+검증 경로 ambiguous
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 363.582583ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.359042ms
+통과 입금 초과 원 사건의 정각 모순은 임의 분류 없이 55000 차단·새 DDL/history/backfill 전부 rollback·원 자료 보존
+경로 ambiguous 완료 1536ms
+V2 완료: clean·initial up/down/up·직전 보안판 upgrade·부적합 원 사건 원자 차단·새 보관/경합/실행계획 및 기존 보안 회귀
+$ node scripts/verify-retention-suite.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 92개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ pnpm lint
+$ eslint .
+
+exit=0
+$ pnpm typecheck
+apps/local typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done
+$ pnpm -r --if-present typecheck
+
+exit=0
+$ pnpm unit
+packages/db unit$ vitest run
+packages/contracts unit$ vitest run
+packages/contracts unit:
+packages/db unit:
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/contracts
+packages/contracts unit:
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db
+packages/db unit:
+packages/contracts unit:
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  07:29:46
+packages/contracts unit:    Duration  183ms (import 83%, transform 9%, worker 5%, tests 3%)
+packages/contracts unit:
+packages/contracts unit: Done
+packages/db unit:
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  07:29:46
+packages/db unit:    Duration  226ms (import 89%, transform 5%, worker 3%, tests 2%)
+packages/db unit:
+packages/db unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+packages/server unit:
+packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/server
+packages/server unit:
+packages/server unit:
+packages/server unit:  Test Files  1 passed (1)
+packages/server unit:       Tests  5 passed (5)
+packages/server unit:    Start at  07:29:46
+packages/server unit:    Duration  234ms (import 70%, tests 17%, transform 11%, worker 2%)
+packages/server unit:
+packages/server unit: Done
+apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/worker unit:
+apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/apps/worker
+apps/worker unit:
+apps/web unit:
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/apps/web
+apps/web unit:
+apps/web unit:
+apps/web unit:  Test Files  1 passed (1)
+apps/web unit:       Tests  1 passed (1)
+apps/web unit:    Start at  07:29:47
+apps/web unit:    Duration  155ms (import 60%, tests 26%, transform 10%, worker 4%)
+apps/web unit:
+apps/web unit: Done
+apps/worker unit:
+apps/worker unit:  Test Files  2 passed (2)
+apps/worker unit:       Tests  13 passed (13)
+apps/worker unit:    Start at  07:29:47
+apps/worker unit:    Duration  1.97s (tests 92%, import 6%, transform 1%)
+apps/worker unit:
+apps/worker unit: Done
+$ pnpm -r --if-present unit
+
+exit=0
+$ pnpm ci:integration
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/server
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  07:29:49
+   Duration  2.88s (tests 95%, import 4%, transform 1%)
+
+$ pnpm --filter @sellerorder/server integration
+$ vitest run --config vitest.integration.config.ts
+
+exit=0
+$ pnpm ci:contract
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/server
+
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > draft.6의 기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다 2ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=0를 허용한다 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=1를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9000를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9007199254740991를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=null를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 본문 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: null 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 배열 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 음수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 소수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 숫자 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 빈 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: boolean 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 안전 정수 초과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 추가 필드 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstValue 응답 예시와 판 증분/무변경을 검증한다 4ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 laterValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 cleared 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 unrecordedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 repeatedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 reenteredZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 전부 null은 실제 행 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 첫 실제 0원 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 후속 0원 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 실제 비움 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: amount 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: recordedAt 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: effectiveFrom 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 최초 소급 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 수치인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 음수 Money 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 원시 숫자 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 다른 통화 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비UTC 기록 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 시각 아님 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 이력 ID 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: cost revision 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 공통 서버 검사 구조에 맞춰 CSRF→키/본문→현재 권한→receipt→CAS→무변경 순이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 16ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 누락 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 UUID 형식 오류 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 깨진 JSON + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 본문 미제출/필드 검증 실패 + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대상 없음/다른 seller + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 다른 유효 본문 + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 최초 예상 판 변경/누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 누락 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 형식/범위 오류 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 오래된 판 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 이후 재입력이 있어도 원 비움 결과 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 최초 미입력 clear 후 값이 생겨도 원 무기록 결과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 새 키의 반복 clear는 재생 아님·현재 CAS 통과 시에만 기존 비움판 유지다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 최초판만 소급하고 이후 판의 서버 경계는 증가·불변이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T00:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:59:59.999Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:00:00Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:59:59.999Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:00:00Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:59:59.999Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T04:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T05:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 이력0행은 모름·최초0원도 소급·재입력0원은 비움 구간을 보존한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 오류 code와 HTTP status 전체가 승인 responses 정의와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 각 operation 오류의 상태가 공용 런타임 매핑과 같다 15ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Problem의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > FieldError의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Command의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > CommandReceipt의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 waiting를 서버 오류 응답에 투영한다 17ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 purgePending를 서버 오류 응답에 투영한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > accountClosure의 내부 필드와 required가 승인된 모양을 유지한다 1ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정 접수 누락·null·잘못된 모양과 다른 오류의 파기 시계를 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다 8ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 2ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > RowResult.revision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+
+ Test Files  2 passed (2)
+      Tests  117 passed (117)
+   Start at  07:29:52
+   Duration  503ms (import 86%, tests 11%, transform 2%, worker 1%)
+
+$ pnpm --filter @sellerorder/server contract
+$ vitest run --config vitest.contract.config.ts
+
+exit=0
+$ pnpm build
+apps/web build$ next build
+apps/local build$ tsc -p tsconfig.build.json
+apps/web build: ▲ Next.js 16.5.1 (Turbopack)
+apps/web build: ✓ Running next.config.ts took 80ms
+apps/local build: Done
+apps/web build:
+apps/web build:   Creating an optimized production build ...
+apps/web build: ✓ Compiled successfully in 311ms
+apps/web build:   Running TypeScript ...
+apps/web build:   Finished TypeScript in 1401ms ...
+apps/web build:   Collecting page data using 5 workers ...
+apps/web build:   Generating static pages using 5 workers (0/2) ...
+apps/web build: ✓ Generating static pages using 5 workers (2/2) in 54ms
+apps/web build:   Finalizing page optimization ...
+apps/web build:
+apps/web build: Route (app)
+apps/web build: ┌ ○ /_not-found
+apps/web build: ├ ƒ /health
+apps/web build: └ ƒ /v1/[...path]
+apps/web build:
+apps/web build:
+apps/web build: ○  (Static)   prerendered as static content
+apps/web build: ƒ  (Dynamic)  server-rendered on demand
+apps/web build:
+apps/web build: Done
+$ pnpm -r --if-present build
+
+exit=0
+$ python3 scripts/ci/check-planning.py
+기획 원장·부록·원본 hash 일치(파일 변경 없음).
+
+exit=0
+$ python3 -m unittest discover -s scripts/ci -p test_*.py
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.437s
+
+OK
+
+exit=0
+$ pnpm audit --audit-level high
+No known vulnerabilities found
+
+exit=0
+$ npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
+[1] docs/contracts/openapi.yaml:12808:3 at #/paths/~1imports~1templates~1{templateKind}
+
+Paths should resolve unambiguously. Found two ambiguous paths: `/imports/{importId}/commit` and `/imports/templates/{templateKind}`.
+
+12806 |     x-known-gaps:
+12807 |     - KG-12
+12808 | /imports/templates/{templateKind}:
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12809 |   get:
+12810 |     operationId: getImportTemplate
+
+Warning was generated by the no-ambiguous-paths rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-ambiguous-paths
+
+
+[2] docs/contracts/openapi.yaml:898:7 at #/paths/~1auth~1kakao~1start/get/responses
+
+Operation must have at least one `2XX` response.
+
+896 | x-actor: public
+897 | x-state-changing: false
+898 | responses:
+    | ^^^^^^^^^
+899 |   '302':
+900 |     description: 카카오 인가 화면으로 이동한다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[3] docs/contracts/openapi.yaml:945:7 at #/paths/~1auth~1kakao~1callback/get/responses
+
+Operation must have at least one `2XX` response.
+
+943 | x-actor: public
+944 | x-state-changing: true
+945 | responses:
+    | ^^^^^^^^^
+946 |   '303':
+947 |     description: 현재 검증한 상태에 따라 작업 홈·첫 가입·필수 재동의의 동일 출처 화면으로 이동한다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[4] docs/contracts/openapi.yaml:25467:13 at #/components/schemas/SupplierFact/allOf/0/then/required/0
+
+Required property 'reason' is not defined.
+
+25465 |   then:
+25466 |     required:
+25467 |     - reason
+      |       ^^^^^^
+25468 | - if:
+25469 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[5] docs/contracts/openapi.yaml:25476:13 at #/components/schemas/SupplierFact/allOf/1/then/required/0
+
+Required property 'reason' is not defined.
+
+25474 |   then:
+25475 |     required:
+25476 |     - reason
+      |       ^^^^^^
+25477 | - if:
+25478 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[6] docs/contracts/openapi.yaml:25485:13 at #/components/schemas/SupplierFact/allOf/2/then/required/0
+
+Required property 'tracking' is not defined.
+
+25483 |   then:
+25484 |     required:
+25485 |     - tracking
+      |       ^^^^^^^^
+25486 | - if:
+25487 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[7] docs/contracts/openapi.yaml:25494:13 at #/components/schemas/SupplierFact/allOf/3/then/required/0
+
+Required property 'stopResult' is not defined.
+
+25492 |   then:
+25493 |     required:
+25494 |     - stopResult
+      |       ^^^^^^^^^^
+25495 | - if:
+25496 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[8] docs/contracts/openapi.yaml:25503:13 at #/components/schemas/SupplierFact/allOf/4/then/required/0
+
+Required property 'inspection' is not defined.
+
+25501 |   then:
+25502 |     required:
+25503 |     - inspection
+      |       ^^^^^^^^^^
+25504 | - if:
+25505 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[9] docs/contracts/openapi.yaml:25515:13 at #/components/schemas/SupplierFact/allOf/5/then/required/0
+
+Required property 'tracking' is not defined.
+
+25513 |   then:
+25514 |     required:
+25515 |     - tracking
+      |       ^^^^^^^^
+25516 | - if:
+25517 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[10] docs/contracts/openapi.yaml:13085:21 at #/paths/~1intakes/post/requestBody/content/application~1json/schema/allOf/0/then/required/0
+
+Required property 'conversation' is not defined.
+
+13083 |           then:
+13084 |             required:
+13085 |             - conversation
+      |               ^^^^^^^^^^^^
+13086 | x-idempotency:
+13087 |   required: true
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[11] docs/contracts/openapi.yaml:13357:21 at #/paths/~1intakes~1{intakeId}/put/requestBody/content/application~1json/schema/allOf/0/then/required/0
+
+Required property 'conversation' is not defined.
+
+13355 |           then:
+13356 |             required:
+13357 |             - conversation
+      |               ^^^^^^^^^^^^
+13358 | x-idempotency:
+13359 |   required: true
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[12] docs/contracts/openapi.yaml:15586:7 at #/paths/~1runner~1channel/get/responses
+
+Operation must have at least one `2XX` response.
+
+15584 | x-actor: runner
+15585 | x-state-changing: false
+15586 | responses:
+      | ^^^^^^^^^
+15587 |   '101':
+15588 |     description: 정상 결과. 빈 목록도 정상이다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[13] docs/contracts/openapi.yaml:22091:5 at #/components/schemas/ProductState
+
+Component: "ProductState" is never used.
+
+22089 |   - 폐기됨
+22090 |   - 만료
+22091 | ProductState:
+      | ^^^^^^^^^^^^
+22092 |   type: string
+22093 |   enum:
+
+Warning was generated by the no-unused-components rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-unused-components
+
+
+[14] docs/contracts/openapi.yaml:28136:5 at #/components/schemas/RunnerHint
+
+Component: "RunnerHint" is never used.
+
+28134 |         checkSequence:
+28135 |           type: 'null'
+28136 | RunnerHint:
+      | ^^^^^^^^^^
+28137 |   type: object
+28138 |   additionalProperties: false
+
+Warning was generated by the no-unused-components rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-unused-components
+
+
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+validating docs/contracts/openapi.yaml...
+docs/contracts/openapi.yaml: validated in 206ms
+
+Woohoo! Your API description is valid. 🎉
+You have 14 warnings.
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 92개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ git diff --check
+
+exit=0
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0
