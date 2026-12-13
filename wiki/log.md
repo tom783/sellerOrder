@@ -81,3 +81,4 @@
 - 2026-12-13 · T277-15 · 개발 총괄 · 저장소 골격 확정: pnpm 워크스페이스(apps/web·worker·local, packages/contracts·db), Node 26.15.0, ORM은 Kysely+dbmate(SQL 마이그레이션, push 금지)
 - 2026-12-13 · T277-11 · 작업자 · CI는 PR 7잡이 81초(잡 합 4.05분)로 돌고, 앱 스크립트(ci:integration·ci:contract·ci:image-smoke·ci:e2e-smoke)·서버 Dockerfile이 생기기 전까지는 경고로 보류한다. 월 예상 1200분으로 Free 포함분 안.
 - 2026-12-13 · T277-12 · DevOps · 승인 관문은 A안(Free 유지+대체 관문): main은 PR·head SHA 7잡 녹색 확인으로만, production은 배포마다 오너 승인 뒤 DevOps만 dispatch, 배포 OIDC는 불변 sub(계정·저장소 ID)+main+워크플로 파일로 묶음(CI_PLAN 4-1절)
+- 2026-12-13 · 서비스 기획 총괄 · 로컬 운영 기간 기능별 처리(토스 실제 키·주문서 링크 대기 확정, 포털·알림 [미정]) 0절 추가.
