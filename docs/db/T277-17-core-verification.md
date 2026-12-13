@@ -2,7 +2,7 @@
 
 # T277-17 1차 저장 검증 기록
 
-합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 로컬 결과는 마지막 절의 CI 원인 교정 source50800ca V2이며 원격 동일 head 결과는 별도 확인한다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 로컬 결과는 마지막 절의 보관 adapter 교정 source1b8ac22 V2이며 원격 동일 head 결과는 별도 확인한다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
 
 ## 고정 입력·도구·실행 경계
 
@@ -118,3 +118,12 @@ pinned gitleaks8.30.1의 공식 Darwin archive/checksum을 검증하고 동일 f
 원인은 verify-retention-upgrade.ts의 기존 사건 row_to_json 전체행 비교에 R51의 신규 `terminal_time_source:null` 키가 포함된 것이다. [새 PG17에서 같은 실패 재현](evidence/T277-17-ci-retention-upgrade-before.json)은 기존 모든 값이 같고 새 nullable 필드 하나만 추가됐음을 보여 준다. 기존 상태/원 사건 시각·actor·transaction/정책·ID/FK 값 변경이 아니다. adapter는 이 알려진 신규 필드만 분리해 NULL을 명시 assert하고 나머지 **모든 기존 필드 전체 deepEqual**을 유지한다. 다른 열을 무차별 제외하거나 DB 저장 제약/typed 출처를 추정해 시험을 통과시키지 않는다.
 
 이 별도 실패 원인의 새 source에서 현재4개 migration을 실제 소비하는 CI 보관 회귀/직전판 upgrade/부적합 rollback/격리 restore를 포함해 검증한다. 과거 T277-26 동결3개 suite만을 따로 반복하는 것이 아니며 이전 로컬/원격 결과와 구분한다. migration/schema/BE 런타임·원 author patch/CI 파일은 그대로다. 실행과 새 head CI는 아래 후속에 고정한다.
+
+
+## 보관 adapter 교정 source1b8ac22의 V2 결과
+
+[입력·소스 지문/26명령/exit](evidence/T277-17-core-ci-adapter-v2-inputs.json), [실제 stdout/exit](evidence/T277-17-core-ci-adapter-v2.log), [원문 JSON](evidence/T277-17-core-ci-adapter-v2-commands.raw.json)을 보존한다. 새 소유 PG17.12/TCP 없음/합성 자료에서 **26개 상위 명령 모두exit0**이다. CI와 같은 현재4개 migration 보관 harness의 clean·initial up/down/up·직전 보안판 upgrade·부적합 원 사건 rollback 경로가 모두 통과했고 실제 pg_dump/pg_restore 격리 복원·합성 비민감 ID·PII 재제거/기한 불변·공개 기록 파기55000도 확인했다. 원 사건은 기존 모든 필드 deepEqual과 새 typed 출처 NULL을 각각 통과했다.
+
+같은 source의 G09 V2도 clean/history/checksum/drift/재실행·기존52/G09직접22·두 DSN 형태 각각 실제 제한 로그인/권한·경합6묶음·선행3개 자료 upgrade/부적합55000·기존 FK OID/action·사전 조사4항목0·89개 schema/ACL/types를 통과했다. BE foundation16/16·계약117/117·타입/lint/diff도 종료0이다. 실행 중 source 지문 차이0, 기존3개 migration checksum과 원 BE author/파일은 보존했고 소유 PG는 정상 정지했다.
+
+이 실행은 250e380 CI에서 추가로 재현된 신규 nullable 열의 이전 adapter 호환 원인을 고친 새 source의1차 V2다. 같은 사유 반복0회이며 scanner/권한 경계·DB 제약을 낮추지 않았다. 이전 ff67447·250e380 CI 실패/후속 skipped와 로컬 통과를 구분하고, 후속 문서 commit은 대상 source 지문 차이0을 확인한다. 새 동일 head CI의7잡/실제 contract·integration 로그·리뷰 전 draft/ready/검수 관문과 다른 G09·F-2/서비스/운영 관문은 그대로다.
