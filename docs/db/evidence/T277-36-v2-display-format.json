@@ -1,0 +1,5 @@
+{
+  "change": "표시 로그 줄 끝 공백만 정리, JSON stdout/stderr/exit 원문 불변",
+  "beforeSha256": "22f4e2746858bd85dec872f5bc63565e861339c94f40e7d478a47d5d5f54e8d5",
+  "afterSha256": "940d3e86621fc7dbe49b31eb5a9795c8630897945a9f586096b30999b49120c1"
+}

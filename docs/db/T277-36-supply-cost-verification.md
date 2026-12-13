@@ -15,7 +15,11 @@
 | followup-v1-02 | [JSON](evidence/T277-36-followup-v1-02.json)·[로그](evidence/T277-36-followup-v1-02.log): PR37 세 명명 범주/네 표적 변이·정상 대조군, 기존 직접 제약52개, DB typecheck/eslint exit0 |
 | strengthened-v1-01 | [JSON](evidence/T277-36-strengthened-v1-01.json)·[로그](evidence/T277-36-strengthened-v1-01.log): 실제 root 집합 변화→명명40001·재시도/판매판 단일 증분, CHECK 조합·임시표 위장·동률/역행·최초0원/소급·checksum 배열 거부 시험 exit0 |
 | upgrade-v1-01 | [JSON](evidence/T277-36-upgrade-v1-01.json)·[로그](evidence/T277-36-upgrade-v1-01.log): 영향 migration 하네스 전체(초기판/4→8/5→8/고정6→7/7→8·drift/down)·BE integration16/16 skip0·schema 차이0 |
-| 최종 V2/CI | 아직 실행 전. 아래 최종 결과로만 판정한다. 과거 작업/지정 main의 녹색을 현재 구현의 성공으로 재사용하지 않는다. |
+| reader-v1-01 | [JSON](evidence/T277-36-reader-v1-01.json)·[로그](evidence/T277-36-reader-v1-01.log): numeric-only reader 자료 호환 조건이 clear 전true/후false, µs 조회 실제 실행계획·DB typecheck/eslint exit0. 합성5판 계획으로 운영 성능을 보장하지 않으며 보조 index는 추가하지 않음 |
+| 최종 V2 | clean 실행 코드 **136c4172267763dfb7b1953ab104eb5dcef4b71c**, [계획](evidence/T277-36-g11-v2-plan.json)·[실제26명령 JSON](evidence/T277-36-v2-01.json)·[표시 로그](evidence/T277-36-v2-01.log). **첫 V2 1회, 26/26 exit0**, BE16/16·skip0, 계약117/117, 단위21건, DB/경합/upgrade/보관·schema/types·lint/typecheck/build·기획 투영·CI Python·audit/OpenAPI 성공 |
+| 실행 코드 보존 | [최종 source 증거](evidence/T277-36-final-source.json)에 실제 시험 파일 전체 SHA·기존7개 checksum·클러스터 종료0을 고정. 이후 실행 증거/문서/도구 위키 기록만 추가하며 SQL·DB 시험·BE 코드 바이트를 보존 |
+| native 보안 V1 | [최초 탐지25건](evidence/T277-36-security-v1-01.json)은 파일명 옆 출처 hash/API 커밋 필드의 generic-api-key 탐지. [정리 기록](evidence/T277-36-provenance-format.json)처럼 file/sha256 분리·계약 커밋 필드 명료화 후 [재검사0건](evidence/T277-36-security-v1-02.json). 실제 SQL/실행 stdout/stderr/검사 기준 불변, ignore/예외 추가 없음 |
+| 동일 head CI | PR의 현재 headSha와 일치하는 필수7잡 run을 별도 확인하여 PR 본문/댓글에 기록한다. 로컬 V2를 CI 성공으로 부르지 않는다. |
 
 모든 실제 PG 시험은 새 `/tmp/sellerorder-t27726-t27736-*` 작업 클러스터, 로컬 trust/host reject·TCP 수신 없음·전용 Unix socket·합성 데이터다.
 기존 보관 하네스의 전용 `/tmp/sellerorder-t27726-*` 허용 규칙을 유지하도록 경로 prefix를 사용한다.
@@ -37,9 +41,12 @@
 원 결과 재생은 DB가 반환한 원 판/불변 이력 ID 및 무기록 NULL 참조의 복원 가능성을 확인했다. 실제 commands.ts의 참조 보존·HTTP/웹 재생은 MAP-3 후속이다.
 auth.ts→so_assert_auth_access, owner 요청 principal·지문 헤더 전환은 T277-37이다. 이 DB 검증에서 BE auth/fixture를 바꾸지 않는다.
 
+최신 main은 조사 뒤 `d4c664a`(PR38)로 이동했다. [지정 입력과의 실제 비교](evidence/T277-36-main-drift.json)는 API.md/OpenAPI의 R67 동일 숫자 무변경 명시와 wiki/log.md뿐이며 DB/BE/시험 코드 차이는0이다. 지정 DB 입력 `06089f3`·승인 의미를 유지한다.
+PR 준비 시 `work project wiki-flush sellerOrder --into <본인 워크트리>`가 T277-41 대기1줄을 추가했다. 수기 위키 편집·원장 done은 하지 않았다.
+
 ## 검증 등급과 인수
 
-작업 중은 V1 영향 시험이다. 저장 제약 변경의 최종 V2는 구현 source를 clean commit으로 고정한 뒤1회 실행한다.
+작업 중은 V1 영향 시험이다. 저장 제약 변경의 최종 V2는 구현 source를 clean commit으로 고정한 뒤1회 실행했다.
 같은 사유 V2 재실행2회 한도, 실행 실패/skip 수와 알려진 AUTH-1 한계를 숨기지 않는 기준을 유지한다.
 보안 Docker/amd64 이미지/Caddy는 동일 head 원격 CI와 구분한다. e2e-smoke의 브라우저 미구현 표시 성공은 브라우저 시험 성공이 아니다.
 실제 적용 순서·role 조건·소비자 개방 관문은 [인계/runbook](T277-36-supply-cost-handoff.md)에 있다.
