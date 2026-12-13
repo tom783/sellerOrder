@@ -23,3 +23,19 @@ SELECT has_table_privilege('sellerorder_auth','auth_consent_head','UPDATE') AS m
 DevOps 인수 항목은 같은 SHA의 fence 활성화 함수/ACL/search_path, 배포 digest 일치 SQL, 실행 신원·writer 차단/drain/동시 기동 순서다. 조정자가 단계 끝에 넘기며 이 워커는 다른 봇 메시지/운영 실행을 하지 않는다. T277-27/29·전체 파기55000·실제 전체 파기 증거 전 재가입 차단·운영 백업/복원/물리 잔존 미실행을 유지한다.
 
 R63의 혼합 동의는 값별 agree/decline+422이고 새 권한은 없다. R64의 seller background는 app.seller_id/RLS·users FOR SHARE를 소비하며 user 주입/BE helper 변경이 선행이 아니다. 사용자 요청의 user 검사·잠금 순서는 유지한다. 실제 actor별 일반 principal 인수는 T277-37에 분리된다.
+
+배포자가 인수할 사전점검/활성화 SQL의 형태는 다음과 같다. 검증된 같은 배포 manifest의 변수만 사용하며 이 문서 작성 중 운영에 실행하지 않았다.
+
+```sql
+-- G11 적용 전: 둘 모두0이어야 한다. 표식/요청의 now backfill은 금지한다.
+SELECT count(*) AS unknown_closures FROM account_closure_requests;
+SELECT count(*) AS unknown_markers FROM users
+WHERE withdrawn_at IS NOT NULL OR disabled_at IS NOT NULL OR kakao_disconnected_at IS NOT NULL;
+-- 별도 승인 배포 신원. 함수는 head만 배타 잠그며 user를 잠그지 않는다.
+BEGIN;
+SET LOCAL ROLE sellerorder_owner;
+SELECT so_activate_consent_snapshot(:'deployment_revision',:'manifest_digest',
+  :'terms_version',:'privacy_version',:'news_version',
+  :'terms_content_digest',:'privacy_content_digest',:'news_content_digest');
+COMMIT;
+```

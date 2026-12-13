@@ -18,7 +18,7 @@
 
 현재 실제 V1: 새7개 빈 적용, 직접 저장의 최초 가입·재동의 성공/false/판 거절·fence/역할·proof·첫 효력/CAS·ambiguous 차단을 확인했다. R62의 독립 dispatch 분기·delivery/dispatch 비간섭·잘못된 격리 대상과 변이 검출도 부분 실행했다. A06 실제 두 세션, 전체 upgrade/정각·경합·V2·CI는 아직 미실행이다. HTTP/실제 카카오·운영·파기/백업/물리 잔존은 별도다.
 
-## BE fixture 변경 요청(R57 방식)
+## BE fixture 인수 이력(R57 방식)
 
 [실제 실패 로그](evidence/T277-34-g11-auth-v1-03.log)의 ci:integration은 `packages/server/test/pg-fixture.ts:53`에서 OIDC1시간이 새10분 상한에 거부되어 suite setup이 실패했고 16건은 실행되지 않았다. DB 작성자는 이 파일/앱/BE 코드를 수정하지 않았다.
 
@@ -34,3 +34,5 @@
 - background admission은 검증 seller 문맥/RLS와 users 내부 FOR SHARE를 사용한다. app.user_id=NULL인 정상 seller worker/기기를 허용하며 owner actor로 위장하지 않는다. 다른 seller·종료·ambiguous는 차단한다. 정상 SHARE끼리는 호환, 종료 FOR UPDATE와 직렬화한다.
 - 사용자 요청의 user→연결→세션→fence 잠금과 so_auth_lock_user의 user 검사는 유지한다. owner 세션 요청의 일반 BE principal 정합화는 T277-37 별도 배정이며 G11의 BE helper 변경으로 우회하지 않는다.
 - T277-40 독립 fixture ff386d5는 pg-fixture.ts 한 파일만 author를 보존해 인수한다. 원 보고는 실제16건 실행·15통과/1실패(skip0)이며 그 실패는 R64가 DB admission 경계에서 수정하도록 판정했다. 합쳐진 source의 실제16건 결과를 별도 기록하며 과거 실패를 성공으로 재분류하지 않는다.
+
+독립 fixture ff386d5의 author 보존 인수는0d02711이다. consumer-v1-01의 합산 실제 source에서 기존 테스트 본문을 수정하지 않고 BE16/16·skip0·exit0을 확인했다. 과거 setup 실패16건 skipped와 외부 작업자의15/16 결과는 해당 source의 실패 이력으로 유지한다. 최종 V2/동일 head CI는 별도다.

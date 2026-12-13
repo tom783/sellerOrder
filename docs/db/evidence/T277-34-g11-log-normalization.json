@@ -102,6 +102,24 @@
       "raw_display_sha256": "8341482adbf09f97bac2a3bdb08d687ebd1e7ea2725055c4c49768da96e0a3a9",
       "display_sha256": "8341482adbf09f97bac2a3bdb08d687ebd1e7ea2725055c4c49768da96e0a3a9",
       "raw_result_json": "docs/db/evidence/T277-34-g11-upgrade-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-bridge-v1-01.log",
+      "raw_display_sha256": "a0bbb960b31ab91f3d6646ebc4bd31169d27d94cb1443b79b6b917e025527179",
+      "display_sha256": "a0bbb960b31ab91f3d6646ebc4bd31169d27d94cb1443b79b6b917e025527179",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-bridge-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-consumer-v1-01.log",
+      "raw_display_sha256": "22cefde6d88c15659d6f26ced941e787ae138b433082d276ca9745195b37add7",
+      "display_sha256": "22cefde6d88c15659d6f26ced941e787ae138b433082d276ca9745195b37add7",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-consumer-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ttl-v1-01.log",
+      "raw_display_sha256": "a3cb20f1e30e5fba60b3b1c941d9d5e291658c6784e1251881c767db3d9f51bf",
+      "display_sha256": "a3cb20f1e30e5fba60b3b1c941d9d5e291658c6784e1251881c767db3d9f51bf",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-ttl-v1-01.json"
     }
   ]
 }

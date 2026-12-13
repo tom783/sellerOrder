@@ -95,7 +95,12 @@ try {
         await assert.rejects(db.query("INSERT INTO runner_scope_login_reports(seller_id,scope_id,device_id,key_generation,recovery_epoch,command_id,check_sequence,state) VALUES($1,$2,$3,1,1,$4,1,'로그인됨')",[seller,scope,device,legacyCommand]),(e:unknown)=>(e as {code:string}).code==='23514');
         const legacy = (await db.query("SELECT input_revision,enqueue_transaction_id FROM jobs WHERE id=$1", [legacyJob])).rows[0];
         assert.deepEqual(legacy, { input_revision: null, enqueue_transaction_id: null });
-        await assert.rejects(db.query("UPDATE jobs SET state='실행중',version=1,not_after=clock_timestamp()+interval '5 minutes',recovery_epoch=1 WHERE id=$1", [legacyJob]), (e: unknown) => (e as { code: string }).code === "23514");
+        // R64의 정상 seller background 문맥으로 원래의 미상 입력 guard에 도달한다.
+        await db.query("SELECT set_config('app.seller_id',$1,false),set_config('app.user_id','',false)", [seller]);
+        await assert.rejects(db.query("UPDATE jobs SET state='실행중',version=1,not_after=clock_timestamp()+interval '5 minutes',recovery_epoch=1 WHERE id=$1", [legacyJob]), (e: unknown) => {
+          const error = e as Error & { code: string; where?: string };
+          return error.code === "23514" && error.message === "실제 인수의 유한 snapshot 필요" && Boolean(error.where?.includes("function so_job_input_identity("));
+        });
         assert.equal((await db.query("SELECT gross_line_krw FROM order_items WHERE id=$1", [item])).rows[0].gross_line_krw, null);
         await run("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], target.toString());
         await run(process.execPath, ["scripts/schema-snapshot.ts"], target.toString());

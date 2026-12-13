@@ -80,3 +80,13 @@ R63(msg_e84bb49e3910)의 실제 값별 혼합 사건 해석과 R64(msg_079c6a2f0
 | r64-v1-01 | 실제 user 문맥NULL seller 정상 인수/SHARE 동시 호환·종료 양 순서 named23514/lease 상한·기기/세션 회수·다른 seller42501·ambiguous 시계0, 기존 제약/G09·schema/types·DB tsc 모두 exit0 |
 
 모든 실행의 대응 T277-34-g11-이름.log/.json을 evidence 폴더에 보존한다. 성공 행은 그 실행의 DB/검증 코드 SHA에만 적용한다. 최종 V2는0회이며 incomplete BE source로 전수 횟수를 소모하지 않았다. 기존6개 SQL 바이트는 보존한다. 새 소유 파일은 정상/부정·경합·upgrade 스크립트로 DB 패키지 검사에 연결했다. 운영/외부·파기/백업 미실행 경계는 그대로다.
+
+### 6.1 합산 소비자와 최종 source 준비
+
+DB 개발판431dd10 뒤 T277-40 ff386d5를 author 보존 cherry-pick한 commit은 **0d027117fd9f2804ec0cdcb984f89bcbf8e88f77**이다. fixture 파일 SHA-256은9ca6f0f94ba30dff587c6bada5455e3c1c0050f35ea8ec582aa4150d3672a808로 일치한다. 다른 server/API/BE 파일은 수정하지 않았다.
+
+- consumer-v1-01: 실제 BE16/16 성공·skip0·exit0와 G11 upgrade exit0. 뒤 G09 upgrade는 seller 문맥 누락42501이 목표 입력 guard보다 먼저 나와 실패했다. 이 실패도 보존하고 DB fixture에 정상 seller 문맥만 넣어 원래 guard 도달을 교정했다. user는 주입하지 않았다.
+- bridge-v1-01: G09/R58/R59 upgrade·기존 보존/새 source·G11 혼합/권한·DB tsc 모두 exit0.
+- ttl-v1-01: 실제 두 세션의 마지막 fence 대기 뒤 기존 권한/새 발급/교체 proof/새 receipt의 네 TTL 만료 거부·DB tsc·변경 파일 lint exit0.
+
+최종 V2는 DB/검증 코드 고정 commit 뒤 계획 JSON의 명령 전부를 새 PG17 클러스터에서 한 번 실행한다. CI의 Docker 보안 도구/amd64 모의 이미지/Caddy는 로컬에서 실행하지 않으며 동일 head 원격 CI 근거와 분리한다. 브라우저 보류 잡의 녹색은 브라우저 시험이 아니다.

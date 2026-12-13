@@ -66,19 +66,26 @@ try {
     process.stdout.write("통과 A03 실제 잠금 대기 전 유효→대기 중 만료→해제 뒤 권한0(fresh DB 시각)\n");
   }
   // A03: 마지막 fence 잠금까지 기다린 뒤에도 현재 시각을 다시 검사한다.
-  for (const purpose of ["access", "issue"] as const) {
-    const { p, u, s } = await seed(`fence-ttl-${purpose}`, "owner", 1800);
+  for (const purpose of ["access", "issue", "proof", "receipt"] as const) {
+    const { p, u, s } = await seed(`fence-ttl-${purpose}`, purpose === "proof" || purpose === "receipt" ? "reconsent" : "owner", 1800);
+    let receipt: Awaited<ReturnType<typeof submit>> | undefined;
+    if (purpose === "proof") { await root.query("BEGIN"); receipt = await submit(root, s, p, false, false); await flush(root); await root.query("COMMIT"); }
     await root.query("BEGIN"); await activate(root, p.revision);
     await begin(left, u, p);
-    const pending = outcome<unknown>(purpose === "access" ? left.query("SELECT so_assert_auth_access($1,'owner')", [s.session]) : login(left, u, p, "owner", 1800));
+    const pending = outcome<unknown>(purpose === "access" ? left.query("SELECT so_assert_auth_access($1,'owner')", [s.session])
+      : purpose === "issue" ? login(left, u, p, "owner", 1800)
+      : purpose === "proof" ? left.query("SELECT * FROM so_confirm_consent_receipt($1,'reconsent',$2,$3)", [s.session, receipt!.key, receipt!.requestDigest])
+      : submit(left, s, p, false, false));
     await blocked(e.control, lp, ap);
     // 발급 시도도 대기 시작 전에 만들어졌으므로 두 상한을 모두 넘긴다.
     await e.control.query("SELECT pg_sleep(2)"); await root.query("COMMIT");
     const result = await pending;
     if (purpose === "access") guard(result.error, "42501", "so_assert_auth_access", "잠금 후 TTL 무효");
-    else guard(result.error, "23514", "so_auth_session_snapshot", "잠금 후 TTL 만료");
+    else if (purpose === "issue") guard(result.error, "23514", "so_auth_session_snapshot", "잠금 후 TTL 만료");
+    else if (purpose === "proof") guard(result.error, "42501", "so_confirm_consent_receipt", "잠금 후 proof TTL 무효");
+    else guard(result.error, "23514", "so_auth_receipt_snapshot", "잠금 후 원 제한 문맥 TTL 만료");
     await left.query("ROLLBACK");
-    process.stdout.write(`통과 A03 실제 fence 잠금 대기 후 ${purpose === "access" ? "기존 권한" : "새 발급"} TTL 만료 거부\n`);
+    process.stdout.write(`통과 A03 실제 fence 잠금 대기 후 ${purpose} TTL 만료 거부\n`);
   }
   // A02: 같은 OIDC 거래의 row CAS와 대기 후 만료를 실제 두 세션으로 구분한다.
   for (const expiresDuringWait of [false, true]) {
