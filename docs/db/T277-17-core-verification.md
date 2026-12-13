@@ -2,7 +2,7 @@
 
 # T277-17 1차 저장 검증 기록
 
-합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 후속은 마지막 절의 CI 원인 교정이며 새 판 검증 전이다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 로컬 결과는 마지막 절의 CI 원인 교정 source50800ca V2이며 원격 동일 head 결과는 별도 확인한다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
 
 ## 고정 입력·도구·실행 경계
 
@@ -100,3 +100,12 @@ G09-A/B/C/H의 이번 DB 저장/제약 범위와 해당 BE foundation 영향은 
 pinned gitleaks8.30.1의 공식 Darwin archive/checksum을 검증하고 동일 ff67447 snapshot에 `dir --redact=100`을 실행해6건을 재현했다. [탐지 위치/rule/fingerprint·원본 artifact hash](evidence/T277-17-ci-ff67447-diagnosis.json)에 secret 원값 없이 기록했다. 모두 auth/owner-api/API 파일명을 dictionary key로 쓴 **고정 Git 파일의 SHA-256**이며 실제 파일 내용과 대조해 일치했다. 자격 정보가 아니다. 값/결과를 지우거나 allowlist를 추가하는 대신 path/sha256 record로 지문임을 명확히 표현했다. 원문은 ff67447 revision과 원본 hash로 보존하고 design.log 재현 코드의 입력 구조도 동등하게 투영했다. 이 교정 뒤 전체 현재 source snapshot의 같은 scanner는 탐지0/exit0이다. CI/config/보안 scanner/history를 수정하지 않았다.
 
 이후 새 source 판에서 CI 형태의 빈 authority/PGUSER와 명시 userinfo+query user의 실제 역할/경합을 함께 검증한다. 이전 합친 source V2/BE16/16과 원격 실패·skipped는 과거 입력의 결과로 유지하며, 새 최종 V2/동일 head CI를 별도로 기록한다. 같은 사유 반복 상한과 기존3개 migration checksum·BE 원 author/patch는 유지한다.
+
+
+## CI 원인 교정 source50800ca의 V2 결과
+
+[새 입력 판·소스 지문/명령/exit](evidence/T277-17-core-ci-fix-v2-inputs.json), [stdout/exit](evidence/T277-17-core-ci-fix-v2.log), [원 stdout/stderr](evidence/T277-17-core-ci-fix-v2-commands.raw.json)에 고정했다. 새 소유 PG17.12/TCP 없음/합성 자료에서 **28명령 모두exit0**이다. CI 형태의 빈 authority+PGUSER를 기본 입력으로 사용했고, 명시 userinfo+query user의 다른 형태도 실제 제한 로그인/권한/경합6묶음을 별도로 통과했다. 두 형태 모두 session_user·current_user가 의도한 임시 로그인이고 NOSUPERUSER/NOBYPASSRLS/NOINHERIT/NOCREATEROLE/NOCREATEDB·허용 direct membership1개를 SET ROLE 전에 확인했다. 기존 GUC/권한 전환/manual 우회 거부는 유지했다.
+
+나머지 필수 최종 로컬 검증도 같은 source에서 clean/history/checksum/drift/재실행·기존52/직접G09제약22·선행3개 자료 upgrade/FK OID/원 시각·부적합55000 rollback·사전 조사4항목0·schema/ACL/types89개·보관22/경합5·BE foundation16/16·계약117/117·타입/lint/diff까지 종료0이다. source 지문은 실행 전후 동일하고 소유 PG를 정상 정지했다. 이번은 실제 ff67447 CI 실패를 고친 새 source의1차 V2이며 같은 사유 반복0회다. 이전 macOS socket 준비 실패/이전 로컬 V2와 원격 skipped를 새 판 통과로 바꿔 쓰지 않는다.
+
+새 migration/schema/BE runtime 의미는 바꾸지 않았고 기존 적용3개 checksum과 원 BE211c79b의 파일/author도 보존했다. source50800ca 뒤의 증거·문서 commit은 대상 source 지문 차이0을 확인한다. 새 원격 run/headSha·7잡과 contract/integration 실제 실행 로그·리뷰는 push 후 다시 확인하며 최종 녹색 전 draft/ready/검수 관문은 유지한다. 다른 G09/F-2/연락처 서비스/외부 API/운영·전체 파기/재가입 gate는 이전과 같다.
