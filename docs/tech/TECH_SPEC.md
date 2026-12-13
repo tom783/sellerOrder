@@ -452,7 +452,9 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 3. **서버 구성 — 결정됨(개발 총괄, DEC-028 해석)**: 저장소에는 `apps/worker`를 별도 앱으로 둔다(DEC-028의 "앱별" 구조를 서버 상주 프로세스에도 적용). 다만 서버는 **이미지 하나·실행 명령 둘(`web`/`worker`)**로 만들어 같이 배포한다. 단일 호스트이므로 1단계는 **web 교체 때 짧은 중단을 허용하고 무중단을 약속하지 않는다**. 배포 절차(ECR·OIDC·SSM, drain 순서)는 [INFRA 2-2](../contracts/INFRA.md)·[CI_PLAN](CI_PLAN.md)이 원본이다.
 4. 실행기: ADR-0001 2-3 그대로 — Playwright가 설치된 Chrome을 전용 프로필·CDP로 조작, Electron은 메뉴 막대·업데이트 껍데기로만(Electron 창으로 판매처에 접속하지 않음). 앱 용량이 문제면 2단계에 껍데기만 교체.
 
-**버전**: Node LTS, Next.js, Playwright, Electron의 정확한 버전은 착수 때 공식 문서·lockfile로 정한다[미확인 — 이 문서에서 확인하지 않음]. DB는 RDS PostgreSQL 17(지원 마이너 고정은 INFRA 3절). 원칙: 런타임은 착수 시점 활성 LTS.
+**버전 — 확정(T277-15, 2026-12-13 확인, 저장소 `pnpm-lock.yaml`·`.nvmrc`가 원본)**: Node **26.15.0**(활성 LTS "Lithium", 2026-10-28 LTS 진입 — nodejs.org `dist/index.json`·nodejs/Release `schedule.json`) · pnpm 12.29.0 · Next.js 16.5.1 · React 19.3.1 · Electron 45.7.0 · Playwright(`playwright-core`) 1.66.0 · zod 4.6.7 · TypeScript 6.0.3(7.x는 typescript-eslint 8.75.0 지원 범위 `<6.1.0` 밖이라 보류) · Vitest 5.1.2 · ESLint 10.17.0 · Kysely 0.29.9 · pg 8.23.1 · dbmate 2.39.0(npm 레지스트리). DB는 RDS PostgreSQL 17(지원 마이너 고정은 INFRA 3절). 원칙: 런타임은 착수 시점 활성 LTS, 버전 올림은 lockfile을 바꾸는 PR로만.
+
+**ORM·마이그레이션 도구 — 결정(개발 총괄, T277-15)**: 쿼리는 **Kysely**(타입 있는 쿼리 빌더, 스키마 push 기능 없음), 마이그레이션은 **dbmate**(순수 SQL `-- migrate:up/down` 파일, `--strict` 순서 검사·`--migration-lock`, `dump`로 `schema.sql` 생성 → M05 schema diff). RLS·부분 index·CHECK·순환 FK 후속 추가를 SQL 그대로 쓰고, DB.md M05 "ORM push/reset로 migration 대체 금지"를 도구 수준에서 지킨다(저장소 스크립트에 push·reset·drop 없음). 비교한 다른 후보 Drizzle(drizzle-orm·drizzle-kit)은 TS 스키마에서 SQL을 생성하지만 `push` 명령이 있고 RLS·부분 index를 스키마 DSL과 손 SQL로 나눠 관리해야 해서 채택하지 않았다. 위치: `packages/db`(`migrations/`, 작성자 데이터베이스 설계).
 
 **사용 제약·주의**
 - 금액은 원 단위 정수로만 계산(부동소수 금지).
@@ -535,6 +537,7 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | (DR-014) | AI API 키 문구 | 해소: DR-014 r7에서 "AI API 키는 받지 않는다"로 고쳐짐. 2-1 |
 | KG-17 | 회수 링크 수명 | 해소: DEC-024 오너 확정(클레임 종결 +7일). FR-014 |
 | (AI 인수) | AI 일감 원자적 인수 채택 여부 | 해소: R21 안 채택(개발 총괄 결정). 저장은 KG-16 |
+| KG-08 | 기술 버전(Node·Next.js·Playwright·Electron) 미확인 | 해소: T277-15 저장소 골격에서 공식 문서·npm 레지스트리로 확인해 lockfile 고정(5-3 버전·ORM 결정) |
 
 ### 7-2. 남은 것
 
@@ -542,7 +545,6 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 |---|---|---|---|
 | KG-05 | 토스 API 자체 예산(초당 5·3, 클레임 15분, 하루 10,000)은 제안값 | P3 중 실측 | 개발 총괄(V2 기록) |
 | KG-06 | 토스 가격·할인 칸 뜻 미확인 → 판매 금액 계산식 확정 불가(그 전엔 NULL+사유) | V1 PoC 검증 | P-02 |
-| KG-08 | 기술 버전(Node·Next.js·Playwright·Electron)을 공식 문서로 확인하지 않음 | P3 중 실측 | 착수 때 lockfile |
 | KG-09 | 알림 발송 업체 선정·요청 ID 중복 방지·본인 확인 문자 비용(INFRA KG-03) | 오너 결정 대기 | 인프라 후보 → 오너 유료 승인 |
 | KG-10 | 카카오 웹훅의 PC 동작, 안 오면 "보냈어요" 대체(R19 6번). 웹 푸시 권한 거부 시 대체 | V1 PoC 검증 → 결과 뒤 오너 결정 대기 | 개발 총괄·서비스 기획 총괄 |
 | KG-13 | 판매자 직연동 키를 제3자 서비스가 받아 쓰는 것이 토스 약관상 되는지(외부 판매자 확장 시) | 오너 결정 대기 | 오너(DEC-002 성격) |
@@ -554,7 +556,7 @@ function beforeNavigate(job: RunningJob, serverNow: Instant) {
 | KG-20 | 토스가 교환 재발송 주문에 원 주문을 이어 주는지(BR-008 r7) | V1 PoC 검증 | 개발 총괄(커넥터) |
 | KG-21 | 실제 도메인·GitHub private 원격·토스 키 위치와 EIP 등록(R24 Q1·Q2, INFRA KG-02·09) | 오너 결정 대기 | 오너 |
 
-**Known Gaps: 남은 것 13개**(오너 결정 대기 4 · V1 PoC 검증 4 · P3 중 실측 5). 해소 10개. 남은 미정의 진행은 [TECH_REVIEW.md](TECH_REVIEW.md)에서 관리한다.
+**Known Gaps: 남은 것 12개**(오너 결정 대기 4 · V1 PoC 검증 4 · P3 중 실측 4). 해소 11개. 남은 미정의 진행은 [TECH_REVIEW.md](TECH_REVIEW.md)에서 관리한다.
 
 ---
 
