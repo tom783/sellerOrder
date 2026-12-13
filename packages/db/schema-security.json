@@ -1,6 +1,6 @@
 {
   "migrationChecksums": {
-    "20261213133000_initial.sql": "8cd9ef725eb44ea7898ab956b9a3a0ae9b08f990be1c677cf02ff80296ff8374"
+    "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
   },
   "schema": [
     {

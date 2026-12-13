@@ -45,16 +45,16 @@ Node 26.15.0·pnpm 12.29.0·Kysely 0.29.9·pg 8.23.1·dbmate 2.39.0을 사용한
 
 ```sh
 # 격리 클러스터 관리자가 빈 DB를 만든 뒤 실행. 아래 변수는 비밀 없는 격리 예시다.
-export DATABASE_URL='postgresql:///sellerorder_verify_final?host=/tmp/sellerorder-t27716-pg/socket&sslmode=disable'
+export DATABASE_URL='postgresql:///sellerorder_verify_secure?host=/tmp/sellerorder-t27716-pg/socket&sslmode=disable'
 export DB_VERIFY_DATABASE_URL="$DATABASE_URL"
 export DB_VERIFY_ISOLATED=1
 pnpm --filter @sellerorder/db db:prepare:isolated
 pnpm --filter @sellerorder/db db:verify:migrations
 ```
 
-M05는 clean install→history/status→dump/ACL/checksum/type 대조→45개 직접 제약 시험(rollback)→migration 재실행→DDL/ACL drift 탐지→데이터가 있는 down 거부→빈 down→up→같은 schema를 확인한다. 과거 revision은 없으므로 version 0→첫 version만 시험했으며 임의 기존 DB upgrade를 통과한 것이 아니다. DB 직접 제약 검증은 BE·실행기·외부 통합 완료가 아니다.
+M05는 clean install→history/status→dump/ACL/checksum/type 대조→46개 직접 제약 시험(rollback)→migration 재실행→DDL/ACL drift 탐지→데이터가 있는 down 거부→빈 down→up→같은 schema를 확인한다. 과거 revision은 없으므로 version 0→첫 version만 시험했으며 임의 기존 DB upgrade를 통과한 것이 아니다. DB 직접 제약 검증은 BE·실행기·외부 통합 완료가 아니다.
 
-CI의 격리 PostgreSQL에도 NOLOGIN 역할 사전 준비가 필요하다. `db:prepare:isolated`는 `sellerorder_ci`/`sellerorder_verify*`와 명시 플래그·로컬 주소를 확인한 후 역할 6개/DB owner를 준비하며 기존 역할 속성을 바꾸지 않는다. CI workflow에서 이 단계를 호출할지는 DevOps 변경 범위다. 일반 migration에 CREATEROLE 권한을 요구하거나 앱에 owner 권한을 주어 해결하지 않는다.
+CI의 격리 PostgreSQL에도 NOLOGIN 역할 사전 준비가 필요하다. `db:prepare:isolated`는 `sellerorder_ci`/`sellerorder_verify*`와 명시 플래그·로컬 주소를 확인한 후 역할 6개/DB owner를 준비하며 기존 역할 속성을 바꾸지 않는다. CI workflow 연결은 DevOps 변경 범위이며, R32의 별도 DevOps 커밋 5c806444ca236d9fca67f66abbacb3e7b8c4929f가 이 명령을 migration 앞에 연결했다. 일반 migration에 CREATEROLE 권한을 요구하거나 앱에 owner 권한을 주어 해결하지 않는다.
 
 ## 중단과 되돌리기
 

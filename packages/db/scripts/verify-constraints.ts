@@ -132,6 +132,12 @@ try {
     });
   });
   await test("V05 타 판매자 owner actor 거부", async () => asRole("sellerorder_app", a.seller, () => rejects("23514", () => client.query("SELECT so_insert_command_receipt('owner',$1,'시험',$2,'digest')", [b.user, id()]))));
+  await test("RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부", async () => asRole("sellerorder_app", a.seller, async () => {
+    await client.query("CREATE TEMP TABLE sellers(id uuid,owner_user_id uuid)");
+    await client.query("INSERT INTO pg_temp.sellers VALUES($1,$2)", [a.seller, b.user]);
+    await rejects("23514", () => client.query("SELECT so_insert_command_receipt('owner',$1,'shadow-test',$2,'digest')", [b.user, id()]));
+    await client.query("DROP TABLE pg_temp.sellers");
+  }));
   await test("V05 receipt scope UNIQUE와 operation 분리", async () => asRole("sellerorder_app", a.seller, async () => {
     await rejects("23505", () => client.query("SELECT so_insert_command_receipt('owner',$1,'시험',$2,'다른 digest')", [a.user, receiptKey]));
     await client.query("SELECT so_insert_command_receipt('owner',$1,'다른 operation',$2,'digest')", [a.user, receiptKey]);

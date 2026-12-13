@@ -12,7 +12,7 @@
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.
-- `db:verify`: 명시한 격리 DB에서 45개 제약 시험 후 데이터 rollback.
+- `db:verify`: 명시한 격리 DB에서 46개 제약 시험 후 데이터 rollback.
 - `db:verify:migrations`: **빈 격리 DB** clean install·drift 음성 시험·재실행·down/up. `DB_VERIFY_DATABASE_URL`과 `DB_VERIFY_ISOLATED=1` 필요.
 - `db:prepare:isolated`: 빈 격리 로컬/CI DB의 NOLOGIN 역할 준비 전용. 운영 권한 설정 명령이 아니다.
 

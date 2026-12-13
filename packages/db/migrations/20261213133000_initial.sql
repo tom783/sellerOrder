@@ -2871,7 +2871,7 @@ CREATE FUNCTION so_user_id() RETURNS uuid LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE FUNCTION so_command_actor_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE ok boolean;
 BEGIN
   IF NEW.seller_id IS DISTINCT FROM public.so_seller_id() THEN
@@ -2892,7 +2892,7 @@ CREATE TRIGGER command_actor BEFORE INSERT ON command_receipts FOR EACH ROW EXEC
 -- receipt 직접 INSERT를 주지 않고 typed actor 검사를 거치는 최소 삽입 경로만 공개한다.
 -- digest 재생/충돌 HTTP 처리, 현재 세션·scope 검사와 업무 transaction은 BE 소유다.
 CREATE FUNCTION so_insert_command_receipt(p_actor_type text,p_actor_id uuid,p_operation_kind text,p_key uuid,p_digest text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE result uuid;
 BEGIN
   INSERT INTO command_receipts(seller_id,actor_type,actor_id,operation_kind,idempotency_key,request_digest,status,received_at)
@@ -2901,7 +2901,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION so_state_change_guard() RETURNS trigger
-LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE before_value text; after_value text;
 BEGIN
   before_value:=to_jsonb(OLD)->>TG_ARGV[0]; after_value:=to_jsonb(NEW)->>TG_ARGV[0];
@@ -2915,14 +2915,14 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE FUNCTION so_initial_state_guard() RETURNS trigger
-LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
   IF NEW.version<>0 OR NOT ((to_jsonb(NEW)->>TG_ARGV[0])=ANY(string_to_array(TG_ARGV[1],','))) THEN
     RAISE EXCEPTION '최초 상태/버전 위반' USING ERRCODE='23514'; END IF;
   RETURN NEW;
 END $$;
 CREATE FUNCTION so_state_event_required() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE before_value text; after_value text;
 BEGIN
   before_value:=to_jsonb(OLD)->>TG_ARGV[0]; after_value:=to_jsonb(NEW)->>TG_ARGV[0];
@@ -2938,7 +2938,7 @@ BEGIN
   RETURN NULL;
 END $$;
 CREATE FUNCTION so_event_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE target_table text; target_col text; target_id uuid; current_state text; current_version bigint; r record;
 BEGIN
   SELECT * INTO r FROM public.so_transition_rules() WHERE transition_id=NEW.transition_id AND domain=NEW.domain AND from_state=NEW.from_state AND to_state=NEW.to_state;
@@ -2959,7 +2959,7 @@ END $$;
 CREATE CONSTRAINT TRIGGER state_event_valid AFTER INSERT ON state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_event_guard();
 
 CREATE FUNCTION so_snapshot_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE d record; a record; l record; t record; p record; instant timestamptz;
 BEGIN
   IF TG_TABLE_NAME IN ('ai_claims','runner_commands','job_attempts','human_checks','job_write_permits') THEN
@@ -3006,7 +3006,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION so_relational_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE p record; c record; s record; value uuid; row_data jsonb; target text; instant timestamptz;
 BEGIN
   row_data:=to_jsonb(NEW); instant:=clock_timestamp();
@@ -3063,7 +3063,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION so_signup_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE u record; required_count integer;
 BEGIN
   SELECT * INTO u FROM users WHERE id=NEW.id FOR UPDATE;
@@ -3078,7 +3078,7 @@ BEGIN
 END $$;
 CREATE CONSTRAINT TRIGGER signup_complete AFTER INSERT OR UPDATE ON users DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_signup_guard();
 CREATE FUNCTION so_seller_signup_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.owner_user_id AND signup_completed_at IS NOT NULL) THEN
     RAISE EXCEPTION '판매자 생성과 가입 완료는 같은 transaction 필요' USING ERRCODE='23514'; END IF;
@@ -3087,7 +3087,7 @@ END $$;
 CREATE CONSTRAINT TRIGGER seller_signup_complete AFTER INSERT ON sellers DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_seller_signup_guard();
 
 CREATE FUNCTION so_closure_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
   IF NEW.state='completed' THEN
     IF NOT EXISTS(SELECT 1 FROM kakao_connections WHERE user_id=NEW.user_id AND id=NEW.kakao_connection_id AND generation=NEW.connection_generation AND state='unlinked' AND unlink_confirmed_at IS NOT NULL)
@@ -3101,7 +3101,7 @@ END $$;
 CREATE CONSTRAINT TRIGGER closure_complete AFTER INSERT OR UPDATE ON account_closure_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_closure_guard();
 
 CREATE FUNCTION so_session_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE u record; s record; consent_count integer;
 BEGIN
   -- 같은 transaction에서 가입 성공으로 교체된 source signup 행은 감사로 남긴다.
@@ -3126,7 +3126,7 @@ END $$;
 CREATE CONSTRAINT TRIGGER session_issuance AFTER INSERT ON seller_sessions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_session_guard();
 
 CREATE FUNCTION so_signup_receipt_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE r record; s record; event_count integer;
 BEGIN
   SELECT * INTO r FROM signup_command_receipts WHERE id=NEW.id;
@@ -3177,7 +3177,7 @@ END $$;
 CREATE FUNCTION so_immutable_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION '불변 기록 수정/삭제 금지' USING ERRCODE='23514'; END $$;
 CREATE FUNCTION so_freeze_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE parent uuid; seller uuid; frozen boolean;
 BEGIN
   IF TG_OP='DELETE' THEN parent:=OLD.batch_id; seller:=OLD.seller_id; ELSE parent:=NEW.batch_id; seller:=NEW.seller_id; END IF;

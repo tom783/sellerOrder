@@ -1,16 +1,16 @@
-본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-16-DB-schema@tom783/T277-16-DB-schema:11fbaca(dirty) · 관찰 2026-12-13 22:41 KST · PostgreSQL 17.12 · 로컬 실행
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-16-DB-schema@tom783/T277-16-DB-schema:fccf50a(dirty) · 관찰 2026-12-13 22:47 KST · PostgreSQL 17.12 · 로컬 실행
 실행 출력: 후행 공백만 정리함.
 $ node scripts/verify-migrations.ts
-M05 대상 sellerorder_verify_final, PostgreSQL 17.12, TCP 수신 없음
+M05 대상 sellerorder_verify_secure, PostgreSQL 17.12, TCP 수신 없음
 Applying: 20261213133000_initial.sql
-Applied: 20261213133000_initial.sql in 406.766667ms
+Applied: 20261213133000_initial.sql in 407.232875ms
 [X] 20261213133000_initial.sql
 
 Applied: 1
 Pending: 0
 schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 1개 일치
 Kysely 타입 76개 테이블 일치
-대상 sellerorder_verify_final, PostgreSQL 17.12, TCP 수신 없음
+대상 sellerorder_verify_secure, PostgreSQL 17.12, TCP 수신 없음
 통과 01 V01 tenant 복합 FK가 타 판매자 부모 거부
 통과 02 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
 통과 03 V01 음수 수량 CHECK 거부
@@ -25,48 +25,49 @@ Kysely 타입 76개 테이블 일치
 통과 12 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
 통과 13 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
 통과 14 V05 타 판매자 owner actor 거부
-통과 15 V05 receipt scope UNIQUE와 operation 분리
-통과 16 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
-통과 17 V08 사건 없는 허용 전이도 commit 시 거부
-통과 18 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
-통과 19 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
-통과 20 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
-통과 21 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
-통과 22 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
-통과 23 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
-통과 24 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
-통과 25 V04 판매자당 미회수 기기 하나
-통과 26 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
-통과 27 V11 terminal 결과 되돌림·발급 상한 변경 거부
-통과 28 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
-통과 29 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
-통과 30 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
-통과 31 V12 필수 동의 없는 가입 완료 거부
-통과 32 V12 OIDC 거래 중복 소비/만료 재사용 거부
-통과 33 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
-통과 34 V13 공개 form에는 구매 수량/금액 열이 없음
-통과 35 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
-통과 36 V06 회신 line/item과 receipt UUID 불일치 거부
-통과 37 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
-통과 38 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
-통과 39 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
-통과 40 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
-통과 41 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
-통과 42 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
-통과 43 V07 가림 뒤 복호화 가능한 PII 잔존 거부
-통과 44 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
-통과 45 V01 업무 부모 삭제는 RESTRICT
-최종 45개 통과, 전체 검증 데이터 rollback
+통과 15 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 16 V05 receipt scope UNIQUE와 operation 분리
+통과 17 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 18 V08 사건 없는 허용 전이도 commit 시 거부
+통과 19 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 20 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 21 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 22 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 23 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 24 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 25 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 26 V04 판매자당 미회수 기기 하나
+통과 27 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 28 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 29 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 30 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 31 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 32 V12 필수 동의 없는 가입 완료 거부
+통과 33 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 34 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 35 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 36 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 37 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 38 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 39 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 40 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 41 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 42 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 43 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 44 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 45 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 46 V01 업무 부모 삭제는 RESTRICT
+최종 46개 통과, 전체 검증 데이터 rollback
 migration 재실행: 적용 이력 1개 유지
 차단 확인: DDL drift
 차단 확인: 민감 테이블 ACL drift
 schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 1개 일치
 차단 확인: 데이터가 있는 DB의 down
 Rolling back: 20261213133000_initial.sql
-Rolled back: 20261213133000_initial.sql in 201.839792ms
+Rolled back: 20261213133000_initial.sql in 319.412042ms
 빈 격리 DB down: 업무 테이블 0개·history 0개
 Applying: 20261213133000_initial.sql
-Applied: 20261213133000_initial.sql in 389.0525ms
+Applied: 20261213133000_initial.sql in 412.540291ms
 schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 1개 일치
 Kysely 타입 76개 테이블 일치
 M05 clean install·history·재실행·DDL/ACL drift·down/up 완료, schema 차이 0

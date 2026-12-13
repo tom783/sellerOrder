@@ -21,7 +21,7 @@ SET row_security = off;
 
 CREATE FUNCTION public.so_closure_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 BEGIN
   IF NEW.state='completed' THEN
@@ -41,7 +41,7 @@ END $$;
 
 CREATE FUNCTION public.so_command_actor_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE ok boolean;
 BEGIN
@@ -81,7 +81,7 @@ END $$;
 
 CREATE FUNCTION public.so_event_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $_$
 DECLARE target_table text; target_col text; target_id uuid; current_state text; current_version bigint; r record;
 BEGIN
@@ -108,7 +108,7 @@ END $_$;
 
 CREATE FUNCTION public.so_freeze_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE parent uuid; seller uuid; frozen boolean;
 BEGIN
@@ -136,7 +136,7 @@ BEGIN RAISE EXCEPTION '불변 기록 수정/삭제 금지' USING ERRCODE='23514'
 
 CREATE FUNCTION public.so_initial_state_guard() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 BEGIN
   IF NEW.version<>0 OR NOT ((to_jsonb(NEW)->>TG_ARGV[0])=ANY(string_to_array(TG_ARGV[1],','))) THEN
@@ -151,7 +151,7 @@ END $$;
 
 CREATE FUNCTION public.so_insert_command_receipt(p_actor_type text, p_actor_id uuid, p_operation_kind text, p_key uuid, p_digest text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE result uuid;
 BEGIN
@@ -183,7 +183,7 @@ END $$;
 
 CREATE FUNCTION public.so_relational_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $_$
 DECLARE p record; c record; s record; value uuid; row_data jsonb; target text; instant timestamptz;
 BEGIN
@@ -258,7 +258,7 @@ $$;
 
 CREATE FUNCTION public.so_seller_signup_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.owner_user_id AND signup_completed_at IS NOT NULL) THEN
@@ -273,7 +273,7 @@ END $$;
 
 CREATE FUNCTION public.so_session_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE u record; s record; consent_count integer;
 BEGIN
@@ -304,7 +304,7 @@ END $$;
 
 CREATE FUNCTION public.so_signup_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE u record; required_count integer;
 BEGIN
@@ -326,7 +326,7 @@ END $$;
 
 CREATE FUNCTION public.so_signup_receipt_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE r record; s record; event_count integer;
 BEGIN
@@ -355,7 +355,7 @@ END $$;
 
 CREATE FUNCTION public.so_snapshot_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE d record; a record; l record; t record; p record; instant timestamptz;
 BEGIN
@@ -442,7 +442,7 @@ END $$;
 
 CREATE FUNCTION public.so_state_change_guard() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE before_value text; after_value text;
 BEGIN
@@ -464,7 +464,7 @@ END $$;
 
 CREATE FUNCTION public.so_state_event_required() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public'
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE before_value text; after_value text;
 BEGIN

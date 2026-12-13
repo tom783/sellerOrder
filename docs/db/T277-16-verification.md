@@ -1,4 +1,4 @@
-본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-16-DB-schema` @ `tom783/T277-16-DB-schema:11fbaca`(구현 dirty) · 관찰 2026-12-13 22:39 KST · 로컬 PostgreSQL 17.12 · CI 판정은 PR head/run 대조 후 별도 기록.
+본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-16-DB-schema` @ `tom783/T277-16-DB-schema:fccf50a`(구현 dirty) · 관찰 2026-12-13 22:47 KST · 로컬 PostgreSQL 17.12 · CI 판정은 PR head/run 대조 후 별도 기록.
 
 # T277-16 첫 DB 스키마 구현·검증
 
@@ -23,9 +23,11 @@ R30(개발 총괄, 전달 `msg_9848e06dfc5f`)이 아래 DB draft.5 SHA/기준 ma
 
 ## 구현과 DB/BE 책임
 
-[첫 SQL](../../packages/db/migrations/20261213133000_initial.sql) version `20261213133000`, SHA-256 `8cd9ef725eb44ea7898ab956b9a3a0ae9b08f990be1c677cf02ff80296ff8374`를 검증했다. 76개 업무 테이블, 복합/단일 FK 317개, 명시 인덱스 230개(UNIQUE 제약의 자동 인덱스 제외), 전체 업무 테이블 RLS/FORCE RLS를 포함한다. 실제 index 성능/적정 개수는 Q01~20 대표 분포 시험 전이며 성능 통과 주장이 아니다.
+[첫 SQL](../../packages/db/migrations/20261213133000_initial.sql) version `20261213133000`, SHA-256 `1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939`를 검증했다. 76개 업무 테이블, 복합/단일 FK 317개, 명시 인덱스 230개(UNIQUE 제약의 자동 인덱스 제외), 전체 업무 테이블 RLS/FORCE RLS를 포함한다. 실제 index 성능/적정 개수는 Q01~20 대표 분포 시험 전이며 성능 통과 주장이 아니다.
 
 전이 원장 186개 중 화면 이동/잘못된 공급가 입력 13개는 DB 쓰기 대상이 아니다. 나머지 173개 전이 ID를 `so_transition_rules()`의 176행으로 보존했다(기기 등록 소비 경로 3행 중복 대응). DB는 상태 값·허용 from/to·version 증가·같은 transaction 사건/대상/version·불변 기록을 강제한다. 비민감 `transaction_id`/`aggregate_version`은 DB 내부 원자성 증거다. 상품 등 합성 revision(G09-A)의 가상 구현이 아니다.
+
+최종 권한 검토에서 SECURITY DEFINER의 검색 경로에 pg_temp 순서가 빠진 점을 교정했다. [공식 안전 지침](https://www.postgresql.org/docs/17/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY)에 따라 pg_catalog,public,pg_temp 순서를 고정하고 가짜 임시 sellers 테이블로 owner 검사를 우회하려는 음성 시험을 통과했다. 첫 migration은 아직 공유/운영에 적용되지 않은 PR 초안이므로 같은 첫 파일을 보정했으며 운영 적용 파일의 소급 편집은 아니다.
 
 외부 취소/관측의 최신성, 전이의 업무 전제·부작용, row lock 순서/CAS/retry, actor의 현재 인증·scope, digest 409/HTTP 재생, outbox 발행, 기기 실행 중지/외부 재조회·미반영 1회 재시도, 원장 재적용·권한 개방은 BE/실행기/DevOps의 실제 통합 시험이 필요하다. DB의 구조/guard만으로 그 앱 책임을 완료 처리하지 않는다. 활성 약관 판의 원본·검증은 미수렴 계약 경계다.
 
@@ -50,7 +52,7 @@ Node 26.15.0, pnpm 12.29.0, Kysely 0.29.9, pg 8.23.1, dbmate 2.39.0, pg_dump/psq
 
 ## M05와 로컬 검사
 
-최종 M05 대상은 빈 `sellerorder_verify_final`이다. 실제 명령과 stdout은 [M05 증거](evidence/T277-16-m05.log), 실행 절차는 [runbook](first-migration-runbook.md)에 있다.
+최종 M05 대상은 빈 `sellerorder_verify_secure`이다. 실제 명령과 stdout은 [M05 증거](evidence/T277-16-m05.log), 실행 절차는 [runbook](first-migration-runbook.md)에 있다.
 
 | 검사 | 실제 결과 |
 | --- | --- |
@@ -60,11 +62,11 @@ Node 26.15.0, pnpm 12.29.0, Kysely 0.29.9, pg 8.23.1, dbmate 2.39.0, pg_dump/psq
 | drift 음성 시험 | 임시 열 추가 탐지·민감 테이블 SELECT 권한 추가 탐지, 원복 후 차이 0 |
 | 데이터 있는 down | 가짜 검증 user가 있을 때 의도대로 거부, 테이블 76개 유지 |
 | 빈 down/up | down 후 업무 테이블 0/history 0, up 뒤 같은 schema·권한·타입 |
-| 직접 제약 시험 | 45개 통과, 검증 데이터 모두 rollback |
+| 직접 제약 시험 | 46개 통과, 검증 데이터 모두 rollback |
 | V2 저장소 검사 | lint/typecheck/unit/build/audit(high)/기획 hash 검사, [원문 로그](evidence/T277-16-v2.log) |
 | 로컬 Docker 기반 검사 | daemon 불가로 actionlint/gitleaks/hadolint·이미지/Caddy smoke 미실행. 해당 CI와 구분 |
 
-V1 중 DDL/trigger/검증 코드의 영향 범위 검사를 수행했다. 단계 끝 V2는 공개 계약 최초 구현 때문에 필수다. 저장소 전수 명령은 `pnpm lint`, `pnpm typecheck`, `pnpm unit`, `pnpm build`, `pnpm audit --audit-level high`, `python3 scripts/ci/check-planning.py`이며 Docker 단계는 로컬에서 통과로 쓰지 않는다. 검증 도구 추가 전 예비 V2 1회와 공개 검증 명령/타입 검사 대상 확정 뒤 최종 V2 1회를 수행했고 두 회 모두 위 6명령이 종료0이었다. 동일 실패에 따른 V2 재실행은 없었다. 마지막 V2 원문을 증거 로그에 고정했다.
+V1 중 DDL/trigger/검증 코드의 영향 범위 검사를 수행했다. 단계 끝 V2는 공개 계약 최초 구현 때문에 필수다. 저장소 전수 명령은 `pnpm lint`, `pnpm typecheck`, `pnpm unit`, `pnpm build`, `pnpm audit --audit-level high`, `python3 scripts/ci/check-planning.py`이며 Docker 단계는 로컬에서 통과로 쓰지 않는다. V2는 최초 1회 뒤 검증 명령/타입 검사 대상 확정과 SECURITY DEFINER 검색 경로 보강을 각각 확인하기 위해 2회 더 수행했고 세 회 모두 위 6명령이 종료0이었다. 동일 실패 재시도는 없었고 마지막 V2 원문을 증거 로그에 고정했다.
 
 ## V01~V17 인수 현황
 
@@ -92,7 +94,7 @@ V1 중 DDL/trigger/검증 코드의 영향 범위 검사를 수행했다. 단계
 
 ## CI·검수·운영과 핵심 가치
 
-새 CI 원본은 `11fbaca`의 `.github/workflows/ci.yml`이다. integration은 PG17.7에 `db:migrate`를 바로 호출하며 DB 그룹 역할 사전 준비 단계가 없다. 이 PR의 role preflight가 그 상태를 차단한다. 필요한 별도 변경은 DevOps가 격리 CI에서 `DB_VERIFY_ISOLATED=1 pnpm --filter @sellerorder/db db:prepare:isolated`를 migration 전에 실행하도록 연결하는 일이다. 이 워커는 workflow/외부 권한을 바꾸지 않았다. PR 실제 run/headSha·리뷰·차단점은 PR과 최종 코디네이터 보고에 고정한다. 로컬 통과는 CI 통과가 아니다.
+새 CI 원본은 `11fbaca`의 `.github/workflows/ci.yml`이다. integration은 PG17.7에 `db:migrate`를 바로 호출하며 DB 그룹 역할 사전 준비 단계가 없다. 이 PR의 role preflight가 그 상태를 차단한다. 필요한 별도 변경은 DevOps가 격리 CI에서 `DB_VERIFY_ISOLATED=1 pnpm --filter @sellerorder/db db:prepare:isolated`를 migration 전에 실행하도록 연결하는 일이다. 이 DB 워커는 workflow/외부 권한을 직접 바꾸지 않았다. R32에 따라 DevOps가 PR #6의 같은 브랜치에 workflow 전용 커밋 5c806444ca236d9fca67f66abbacb3e7b8c4929f를 추가해 위 격리 준비 명령을 연결했고, 쓰기 반환 통보 뒤 원격/로컬을 대조해 fast-forward로 인수했다. DB 보안 수정·입력 hash·검증 바이트는 유지되며 이 CI 연결 커밋의 검사는 최종 head에서 별도로 확인한다. 최초 PR head fccf50a의 [run 49117081820](https://github.com/tom783/sellerOrder/actions/runs/49117081820)은 headSha 일치·completed/failure다. setup/static/unit/contract/build/e2e-smoke는 success, integration은 DevOps NOLOGIN/NOBYPASSRLS 역할 사전 준비 필요(P0001)로 실패했다. 이 결과는 후속 보안 수정 head의 통과 판정이 아니다. 리뷰는 관찰 때 0건이며 개발 총괄 검수를 대신하지 않는다. R32의 push 중지를 지켰고 DevOps의 쓰기 반환 뒤 보안 수정·46개 시험 증거를 같은 PR에 추가한다. 중간 5c80644 run을 최종 판정으로 쓰지 않으며 최종 PR head/run 결과는 PR과 코디네이터 보고에 고정한다. 로컬 통과는 CI 통과가 아니다.
 
 완료 단계는 **스키마 PR 구현·로컬 M05 검증**, 최종 완료는 해당 head 필수 CI 녹색·개발 총괄 검수/병합과 M05 기록이다. main 직접 push·병합·배포·공유/운영 DB 실행은 하지 않는다. 첫 파일의 후속 수정 요청은 적용 이력/승인 경계를 다시 확인하며 이미 공유 환경 적용 후에는 새 migration을 작성한다.
 
