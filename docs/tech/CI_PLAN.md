@@ -1,22 +1,28 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-2** · 작성: DevOps · T277-10(TECH_REVIEW C-13) · 확인일: 2026-12-13 KST
-> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-3**(SHA256 `03a713a2…988c7`, 기획 `0e01ff7`) · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**(5-3 결정 3, 1-8 라우팅, 11절 제안 4 결정됨) · [TECH_REVIEW](TECH_REVIEW.md) 2절 X-5·3절 C-13
-> 이전 판: CI-PLAN-draft-1(T277-06, INFRA-draft-1/`a3f702f` 기준, SHA256 `d1767f81…69347`). 바뀐 것은 6절.
+> 판: **CI-PLAN-draft-3** · 작성: DevOps · T277-10 후속(TECH_REVIEW C-13, 오너 원격 결정 12-13) · 확인일: 2026-12-13 KST
+> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-4**(`da827fb`, 기획 `1dfd8ea`) · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**(5-3 결정 3, 1-8 라우팅, 1-5·3-4 확인 유예) · [TECH_REVIEW](TECH_REVIEW.md) 2절 X-5·3절 C-11·C-13 · 원격 https://github.com/tom783/sellerOrder (`e9e40ac`)
+> 이전 판: draft-2(`c67dd08`, INFRA-draft-3 기준) · draft-1(T277-06, INFRA-draft-1). 바뀐 것은 6절.
 > 상태: **계획이며 실행 결과가 아니다.** 저장소 생성·워크플로 작성·클라우드 자원 생성은 하지 않았다. 숫자는 실측 전 목표다.
 
-## 1. 원격 저장소 필요 여부 — **필요(오너 결정 필요)**
+## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
-지금 저장소는 로컬 전용이다(`PROJECT.md` 원격: 없음). GitHub Actions CI, PR 검수, `github.ci_failed` 실패 알림(검증 규칙 R7), 브랜치 보호(R8), 이미지 빌드 출처(R8 build-info)는 모두 GitHub 원격이 있어야 돈다. INFRA KG-09도 이 결정을 P3 CI의 선행 조건으로 둔다.
+- 저장소: https://github.com/tom783/sellerOrder · private · 개인 계정 소유 · 기본 브랜치 `main`. 로컬 main을 계약 커밋까지 그대로 push했고 원본 체크아웃의 `origin`이다(`PROJECT.md` `e9e40ac`).
+- 이제 GitHub Actions CI, PR 검수, `github.ci_failed` 실패 알림(R7), 이미지 빌드 출처(R8 build-info)를 세울 수 있다. 워크플로·보호 규칙은 아직 없다(P3 CI 작업).
+- 유료 추가 분·플랜 변경은 여전히 **오너 승인 대상**이다.
+- 저장소 생성 때 확인하기로 한 것(확인 2026-12-13, `gh api`와 GitHub 공식 문서):
 
-| 안 | 내용 | 판정 |
+| 항목 | 확인 결과 | 출처 |
 |---|---|---|
-| **A. GitHub 비공개 저장소(추천)** | 오너 계정(또는 오너 조직) 아래 private repo, `main` 보호, Actions 사용 | CI·알림·검수 규칙이 그대로 맞는다. 코드 외부 게시이므로 **생성·첫 push 전 오너 승인** |
-| B. 원격 없이 로컬 CI(사전 커밋 훅·로컬 스크립트) | 검사만 로컬에서 | 실패 알림·보호 규칙·이미지 출처가 없어 P3 이후 운영 배포 경로가 서지 않는다. P2 문서 단계까지만 가능 |
+| Actions 사용 | 켜져 있음(허용 액션: 전체). 자체 러너·environment 0개 | `gh api repos/tom783/sellerOrder/actions/permissions` |
+| 포함 러너 분량(Free) | 분이 아니라 **월 $12 상당 사용량**, 캐시 저장소당 10GB, 아티팩트 500MB. 표준 Linux x64 2코어 $0.006/분(≈2,000분), **Linux arm64 2코어 $0.005/분(≈2,400분)**, macOS $0.062/분 | [Actions 요금](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| 호스팅 ARM Linux 러너 | **사용 가능**: `ubuntu-24.04-arm` 등이 private 저장소 표준 러너 표에 있고 모든 플랜에서 위 사용량으로 과금 | [호스팅 러너](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) — 실제 첫 잡 실행은 [미확인] |
+| 계정 플랜 | API `plan` 값이 비어 있어 직접 확인 못 함. 브랜치 보호 403 응답으로 **Free**로 판단 | [미확인 — 오너 결제 화면] |
+| 브랜치 보호·rulesets | **안 됨**: "Upgrade to GitHub Pro or make this repository public" (HTTP 403) | `gh api repos/.../branches/main/protection`, `.../rulesets` |
+| 배포 환경의 필수 검토자 | Free·Pro·Team의 private 저장소에서는 **안 됨**(Enterprise만) | [배포 환경](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) |
 
-- 원격 생성 시점: P3 CI 착수 직전. 그 전까지는 로컬 `main`에 개발 총괄이 통합한다(코드 작성은 로컬 main으로 시작 가능, TECH_REVIEW 4-1).
-- push 전에 `.gitignore`·비밀 검사(gitleaks 등)를 한 번 돌리고, 저장소에 비밀이 없음을 확인한 결과를 남긴다. `03_outputs/`의 추적되지 않은 산출물을 올릴지는 개발 총괄이 정한다.
-- 비용: Free 플랜 private repo의 포함 러너 분량은 [공식 요금 생성 직전 재확인]. 3절 예산으로 PR 한 번에 러너 약 15~20분(7잡 합)이 들어, 포함 분량이 월 2,000분이면 **월 PR·push 약 100회**가 한계다. 넘으면 (a) 경로 필터 강화 (b) 유료 플랜/추가 분 구매(새 유료 → 오너 승인) 중 고른다. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 두므로 고정 무료로 보고하지 않는다. macOS 러너는 분당 배수가 커서 4절처럼 태그·수동 실행에만 쓴다.
+- 비용 추정: PR 한 번에 러너 약 15~20분(7잡 합, x64 기준 $0.09~0.12)이 들어 Free 포함분으로 **월 PR·push 약 100회**가 한계다. ARM 러너로 돌리면 약 20% 더 간다. 넘으면 (a) 경로 필터 강화 (b) 추가 사용량 결제(새 유료 → 오너 승인) 중 고른다. 사용량 예산 한도를 $0으로 두면 초과 시 결제 대신 실행이 멈춘다[설정 여부 미확인]. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 둔다. macOS는 x64의 약 10배라 4절처럼 태그·수동 실행에만 쓴다.
+- **플랜 제약이 바꾸는 것:** Free private에서는 (1) `main` 브랜치 보호(필수 검사·승인 1)를 걸 수 없고 (2) `production`·`release-mac` 환경의 오너 필수 검토를 걸 수 없다. 대안과 오너 선택은 4절 끝 "승인 관문"에 둔다.
 
 ## 2. 대상 구조 — apps/worker 결정 반영
 
@@ -25,7 +31,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | 단위 | 내용 | CI·배포에서의 뜻 |
 |---|---|---|
 | `apps/web` | Next.js: 판매자 화면·공급사 포털·대표 HTTP API(`/v1/*` 중 아래 둘 빼고) | 서버 이미지의 `web` 명령. 비밀·IMDS 접근 없음, DB는 호스트가 주입한 제한 자격만 |
-| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. KMS·Secrets Manager·IMDS는 worker만. 토스 호출은 worker→EIP 출구만 |
+| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. KMS·Secrets Manager(토스 키, 카카오 어드민·앱 키)·IMDS는 worker만(INFRA draft-4 4절). 토스 호출은 worker→EIP 출구만 |
 | `apps/local` | Electron 껍데기 + Playwright 엔진(Mac) | 서버 이미지와 따로 버전·서명·배포(4절). PR에선 TypeScript 빌드만 |
 | `packages/*` | Job 계약·정규화·스키마 | web·worker·local이 같이 쓴다. 바뀌면 세 앱 모두 검사 |
 | 앞단 | Caddy(TLS) 하나: `/v1/runner/*`·`/v1/webhooks/*` → worker, 나머지 → web | Caddy 설정은 저장소에 두고 CI에서 문법 검사·라우팅 시험(3절) |
@@ -45,7 +51,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 |---|---|---:|---|
 | `setup` | pnpm 저장소 캐시 복원, `pnpm install --frozen-lockfile`, 변경 범위 계산(turbo `--filter=...[origin/main]` 또는 동등) | 4분 | 캐시 키: lockfile 해시. Node 버전은 `.nvmrc`/`packageManager` 고정(착수 시점 활성 LTS, TECH_SPEC 5-3) |
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
-| `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)는 고정 시계로(INFRA 11-2). 시작=끝 업무 시간은 저장 거부(422) 시험(TECH_REVIEW C-01) |
+| `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA draft-4 11-2). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
 | `integration` | **PG 17** 서비스 컨테이너로 마이그레이션 적용 → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 11-3) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | 서버 이미지 **한 개** 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | 아래 ARM 메모 |
@@ -66,42 +72,65 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | 이미지 게시 | main CI 녹색 | ECR(서울)에 SHA 태그로 push, 태그 불변 설정 | GitHub OIDC → 게시 전용 IAM 역할(장기 AWS 키 없음) |
 | staging 배포 | 이미지 게시 후 자동(또는 수동) | SSM Run Command로 아래 **배포 순서** 실행 | staging은 DevOps 판단. SSH 미사용 |
 | staging 음성 시험 | staging 배포 뒤 | web 컨테이너에서 IMDS·KMS·Secrets Manager 접근 실패, worker는 성공 / web→worker 내부 호출의 인증·목적 검사 / 토스 테스트 앱 GET·미등록 경로 실패·**배포 뒤 출구 IP 유지**·토큰 재사용(INFRA 8·11-1·11-3) | 실호출은 staging EIP를 가진 worker에서만 |
-| production 배포 | 수동(`workflow_dispatch`, 이미지 SHA 지정) | staging과 같은 이미지·같은 순서, 직전 이미지 SHA 기록 | GitHub Environment `production` 필수 검토자 = 오너. **배포마다 오너 승인** |
+| production 배포 | 수동(`workflow_dispatch`, 이미지 SHA 지정) | staging과 같은 이미지·같은 순서, 직전 이미지 SHA 기록 | **배포마다 오너 승인** — 관문 방식은 아래 "승인 관문"(Free private에선 Environment 필수 검토자 불가) |
 | 되돌리기 | 수동 | 직전 SHA 이미지로 같은 순서(web·worker 함께). DB는 되돌리기 메모가 있는 변경만 | 오너 승인 |
-| Mac 실행기 | 오너 단계: `apps/local` 로컬 빌드·**ad-hoc 서명**(무료, DEC-026). 외부 시범 4주 전부터: 태그 → macOS 러너에서 Developer ID 서명·공증·staple → **DMG(첫 설치)+ZIP(자동 업데이트)** → 독립 S3 배포 버킷(S3 기본 HTTPS 주소) | 서명 인증서·공증 API 키는 GitHub Environment `release-mac`(필수 검토자 오너)에만. 절차 서명 KMS `kms:Sign`은 **릴리스 OIDC 역할에만**(서버 배포·게시 역할과 분리, INFRA 4절) | Apple 등록·결제는 오너 |
+| Mac 실행기 | 오너 단계: `apps/local` 로컬 빌드·**ad-hoc 서명**(무료, DEC-026). 외부 시범 4주 전부터: 태그 → macOS 러너에서 Developer ID 서명·공증·staple → **DMG(첫 설치)+ZIP(자동 업데이트)** → 독립 S3 배포 버킷(S3 기본 HTTPS 주소) | 서명 인증서·공증 API 키는 오너 검토 관문 뒤에만(아래 "승인 관문": Free private에선 `release-mac` 필수 검토자 불가). 절차 서명 KMS `kms:Sign`은 **릴리스 OIDC 역할에만**(서버 배포·게시 역할과 분리, INFRA 4절) | Apple 등록·결제는 오너 |
 | Mac 되돌리기 | 수동 | downgrade 금지: 이전 코드를 **더 높은 새 버전**으로 재빌드·서명·공증해 재배포(INFRA 7절) | 오너 승인 |
 | 야간 | 매일 1회 | 전체 E2E, 의존성 취약점, (P4부터) 복구 리허설 일부 | — |
 
 **서버 배포 순서(staging·production 같음, INFRA 2-2):**
 
 1. 새 이미지 pull(SHA 지정), 이미지 라벨의 SHA·Job 계약 버전 확인.
-2. worker에 신규 Job 선점 중지 → 진행 Job drain(진행 중 쓰기는 확인 조회까지). drain 상한은 미정(KG-05) — 상한을 넘으면 강제 종료·재할당하지 않고 배포를 멈추고 DevOps가 판단(중단·결과확인필요·계정 격리, INFRA 6-3).
+2. worker에 신규 Job 선점 중지 → 진행 Job drain(진행 중 쓰기는 확인 조회까지, 상한 `confirmation_until = not_after + 5분`, INFRA draft-4 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기고 **자동 재쓰기·재할당·재개 없이** 교체를 진행한다. 배포 공지의 최대 대기 = 진행 Job 중 가장 늦은 `confirmation_until`.
 3. 같은 이미지의 일회성 `migrate` 컨테이너로 DB 설계가 넘긴 순서대로 마이그레이션.
 4. worker 교체 → web 교체(이때 짧은 중단 허용). Caddy는 재시작하지 않고, 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
 5. health 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info). 다르면 실패로 보고 직전 SHA로 되돌리기 판단.
 6. EIP는 재배포 때 해제하지 않는다(INFRA 8절).
 
-- main CI 실패는 Orca `github.ci_failed` 자동화로 DevOps가 받는다(R7). 브랜치 보호(필수 검사: static·unit·integration·contract·build, 승인 1)는 원격 생성 직후 제안한다(R8).
+- main CI 실패는 Orca `github.ci_failed` 자동화로 DevOps가 받는다(R7). 브랜치 보호(필수 검사: static·unit·integration·contract·build, 승인 1)는 Free private에서 걸 수 없어(403) 아래 "승인 관문"의 오너 선택을 따른다(R8).
 - 비밀 주입: worker는 런타임 역할로 Secrets Manager·KMS를 읽는다. web의 제한 DB 자격만 호스트 bootstrap이 메모리/tmpfs로 주입한다(INFRA 2-2·4절). GitHub에는 AWS 장기 키를 두지 않고 OIDC 역할 ARN만 변수로 둔다. 역할은 셋으로 나눈다: 이미지 게시(ECR push), 배포(SSM Run Command), Mac 릴리스(배포 버킷 쓰기·절차 KMS Sign).
 - 환경 분리: staging은 축소(EC2 `t4g.small`+RDS `db.t4g.micro`)·별도 자격/버킷/DB/**별도 EIP**, 실데이터 복사 금지(INFRA 2-2·8절). staging 비용은 운영과 따로 승인(INFRA 10절).
 - OS 패치·재부팅도 같은 drain 순서로 SSM Patch Manager 유지보수 창에서 한다(INFRA 2-2). 창은 미정(KG-09).
+
+**승인 관문 — Free private 플랜 제약(1절)에 따른 안(오너 선택):**
+
+| 안 | `main` 필수 검사 | production·release-mac 오너 승인 | 비용 |
+|---|---|---|---|
+| **A. Free 유지 + 대체 관문(추천, 1단계)** | 강제 못 함. 개발 총괄이 main 통합 전 PR 체크 녹색을 확인하는 규칙(dev-rules)으로 대신하고, main CI 실패는 R7 알림으로 잡는다 | production 배포는 `workflow_dispatch`이되 **DevOps가 오너 승인을 받은 뒤에만 실행**(Orca 질문 카드). 배포 OIDC 역할의 신뢰 조건을 `repo:tom783/sellerOrder:ref:refs/heads/main` + 해당 워크플로로 묶는다. Mac 서명·공증은 외부 시범 전까지 CI에 비밀을 두지 않고, 그때 오너 Mac 로컬 서명 또는 B/C를 다시 정한다 | 0 |
+| B. GitHub Pro(개인) | 브랜치 보호로 강제 | 필수 검토자는 여전히 **안 됨**(Enterprise만) — A의 대체 관문 유지 | 새 유료[요금 결제 화면에서 확인], **오너 승인** |
+| C. 저장소 공개 | 강제 가능 | 환경 필수 검토자 가능 | 0이지만 코드·계약 문서 공개 — 추천하지 않음 |
+
+GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격으로 움직이므로, A에서 "누가 dispatch하나"의 통제는 GitHub이 아니라 봇 규칙(오너 승인 없이 프로덕션 배포 안 함)에 기댄다. 이 한계를 문서에 남긴다.
 
 ## 5. 아직 정해지지 않은 것
 
 | 항목 | 누가 | 막는 것 | draft-1 대비 |
 |---|---|---|---|
-| GitHub 원격 생성·소유 계정 | 오너(INFRA KG-09) | P3 CI 착수 | 그대로 |
+| ~~GitHub 원격 생성·소유 계정~~ | — | — | **결정됨**(오너 12-13): tom783/sellerOrder private, 1절 |
+| 브랜치 보호·배포 승인 관문의 플랜(Free 유지 / Pro / 공개 전환) | 오너 | `main` 필수 검사 강제, production·release-mac 오너 검토 | **새로 추가**(4절 승인 관문) |
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
 | 실제 도메인 | 오너(KG-09) | staging TLS·WSS 검증 | 그대로 |
-| 진행 중 쓰기 drain 상한 | TECH_SPEC·기획(KG-05) | 배포 순서 2단계의 대기 시간·다운타임 공지. 상한 전까지 배포는 drain 완료를 기다리고 5분 자동 종료를 쓰지 않음 | 문구 보강(INFRA R24 질문3 답 반영) |
-| ARM 러너 가용성 | DevOps(저장소 생성 때) | ARM64 빌드 방식·`t3a` 대안 여부 | 그대로 |
+| ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA draft-4 KG-05, C-11): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
+| ~~ARM 러너 가용성~~ | — | — | **해소**: 문서상 private에서 `ubuntu-24.04-arm` 사용 가능(1절). 첫 실행 확인은 P3 CI 작업 |
 | 마이그레이션·실행 명령 이름(`web`/`worker`/`migrate`)과 health 응답의 build-info 필드 | 개발 총괄(앱 코드) | 배포 순서 1·3·5단계 자동화 | **새로 추가** |
 | Caddy 설정 파일 위치·주인 | 개발 총괄(저장소 구조)·DevOps(내용) | `build` 잡의 라우팅 시험 | **새로 추가** |
-| INFRA 2·6절에 라우팅(X-5) 반영 | 인프라(TECH_REVIEW C-12) | 없음 — 이 판은 TECH_SPEC 1-8을 원본으로 썼다. INFRA 다음 판에서 문구가 다르면 다시 대조 | **새로 추가** |
+| ~~INFRA 2·6절에 라우팅(X-5) 반영~~ | — | — | **해소**: INFRA draft-4 2-2·6-3절, TECH_SPEC 1-8과 같음 |
 | 운영 유지보수 창 | 오너(KG-09) | OS 패치 일정 | **새로 추가** |
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
 
-## 6. 바뀐 것 (draft-1 → draft-2)
+## 6. 바뀐 것
+
+### draft-2 → draft-3
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리 | 기준을 INFRA-draft-4(`da827fb`)·원격 주소로 | 오너 원격 결정 12-13, INFRA T277-09 |
+| 1절 | 원격 결정됨. 포함 사용량($12)·ARM 러너 가능·브랜치 보호/필수 검토자 불가를 확인 결과로 | `gh api`, GitHub 공식 문서 |
+| 2·3절 | 카카오 키도 worker만, 단위 시험에 세션 점검·`confirmation_until` 경계 | INFRA draft-4 4·6절 |
+| 4절 | drain 상한 = `confirmation_until`, 초과 시 자동 재할당 없이 교체. 승인 관문 안 A/B/C | INFRA draft-4 6-3, 플랜 제약 |
+| 5절 | 원격·ARM·drain·INFRA 라우팅 해소, 플랜 선택 추가 | — |
+
+### draft-1 → draft-2
 
 | 위치 | 바뀐 점 | 근거 |
 |---|---|---|
