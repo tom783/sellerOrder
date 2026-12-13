@@ -1,0 +1,173 @@
+{
+  "observedAt": "2026-12-13T18:33:08.040882+00:00",
+  "source": "조정자 msg_5ff8ad3db3b8 및 R57 msg_92150183b9cf",
+  "approvedBC": "e98b253d1a7473da973f60f2aeb9c08e7357ab33",
+  "integrationBase": "743ec5ba6f59cfc734aeaadcd80e4abfc045d217",
+  "mergeCommit": "15616eca6dac7958289f040ff58efc0c1c17a259",
+  "preMergeHead": "a969b33bfa9181309a0060ed824cc6be6732e28e",
+  "dbFilesChangedByBase": [],
+  "changedSchemas": [
+    "SupplyCost",
+    "SupplyCostVersion"
+  ],
+  "changedPaths": [
+    "/sales-options/{salesOptionId}/supply-cost"
+  ],
+  "bcContractBlocks": {
+    "Revision": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "477ee30a6be625b88865912bf0a8015fb1f506a44577d0266c4ab323132728c9",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "477ee30a6be625b88865912bf0a8015fb1f506a44577d0266c4ab323132728c9"
+      },
+      "byteEqual": true
+    },
+    "Connection": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "57082df6edddb11df7103b2855d64690a9fccf1b366890aac1920d6c0067b64e",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "57082df6edddb11df7103b2855d64690a9fccf1b366890aac1920d6c0067b64e"
+      },
+      "byteEqual": true
+    },
+    "ConnectionScheduleSettings": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "f4daa12cb7cac901904670d3c83b2ff260d0bc4fa28565743f2408cecf22fb5f",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "f4daa12cb7cac901904670d3c83b2ff260d0bc4fa28565743f2408cecf22fb5f"
+      },
+      "byteEqual": true
+    },
+    "ConnectionScheduleUpdate": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "608712fc05ec1a1e4ad65353e707fbc174fcee65244dce060e77b6efe5338d84",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "608712fc05ec1a1e4ad65353e707fbc174fcee65244dce060e77b6efe5338d84"
+      },
+      "byteEqual": true
+    },
+    "ScheduleSettings": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "d887f25266aac42b425d4a1dff574f92ce2618fd73f49afab1711b152ff9b1d2",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "d887f25266aac42b425d4a1dff574f92ce2618fd73f49afab1711b152ff9b1d2"
+      },
+      "byteEqual": true
+    },
+    "ScheduleSettingsUpdate": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "e7aa916905673a3254d603cd56630770c94c933f6eee29f64c7800a03e0b67dd",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "e7aa916905673a3254d603cd56630770c94c933f6eee29f64c7800a03e0b67dd"
+      },
+      "byteEqual": true
+    },
+    "ScheduleSettingsResult": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "ddc95d3b4e67606fc2a0ee7dbfc2a1fbd4be93bff45cefd7b44db3a2495a793a",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "ddc95d3b4e67606fc2a0ee7dbfc2a1fbd4be93bff45cefd7b44db3a2495a793a"
+      },
+      "byteEqual": true
+    },
+    "Supplier": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "11b9aeb13f4a6169f20de99bbf275847a74f1b6d0c177c511d1e76e00f567a1f",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "11b9aeb13f4a6169f20de99bbf275847a74f1b6d0c177c511d1e76e00f567a1f"
+      },
+      "byteEqual": true
+    },
+    "SupplierPage": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "e03a9aae44a625068025ffb7615e162a4f14e710d2888133b2a1028dfcbc34c8",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "e03a9aae44a625068025ffb7615e162a4f14e710d2888133b2a1028dfcbc34c8"
+      },
+      "byteEqual": true
+    },
+    "Exception": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "30aed5435ab73af8e7890bf92e8c585594a96d0880c775247e82cdea45f9bfd5",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "30aed5435ab73af8e7890bf92e8c585594a96d0880c775247e82cdea45f9bfd5"
+      },
+      "byteEqual": true
+    },
+    "CollectionDelayScope": {
+      "indent": 4,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "70107770316315b669d78a0e9c227889fe2fa4fc593823fcbd16fd03a5df6552",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "70107770316315b669d78a0e9c227889fe2fa4fc593823fcbd16fd03a5df6552"
+      },
+      "byteEqual": true
+    },
+    "/schedule-settings": {
+      "indent": 2,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "ebf1097ff254a90cb53aaccf5638356f906bdd3b2246cc93d4cdc97572baaaa5",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "ebf1097ff254a90cb53aaccf5638356f906bdd3b2246cc93d4cdc97572baaaa5"
+      },
+      "byteEqual": true
+    },
+    "/suppliers": {
+      "indent": 2,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "997c8ddd76916c8f16308154961e8229d82c382d709723deefe6be965ce15eeb",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "997c8ddd76916c8f16308154961e8229d82c382d709723deefe6be965ce15eeb"
+      },
+      "byteEqual": true
+    },
+    "/suppliers/{supplierId}": {
+      "indent": 2,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "a63b23de67bb3cb107311b86aaeee60ca649c4a8cfe0e7a98bee553ded51b251",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "a63b23de67bb3cb107311b86aaeee60ca649c4a8cfe0e7a98bee553ded51b251"
+      },
+      "byteEqual": true
+    },
+    "x-revision-contract": {
+      "indent": 0,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "962d5cb99a4fe3f1da594345866a2115122225f7856c9faa2bc343b6be933000",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "962d5cb99a4fe3f1da594345866a2115122225f7856c9faa2bc343b6be933000"
+      },
+      "byteEqual": true
+    },
+    "x-connection-schedule-contract": {
+      "indent": 0,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "14bf215c8bf4643c87e60c69b0c4e5acfe0fdabc431755bee11db6d6becaf3f0",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "14bf215c8bf4643c87e60c69b0c4e5acfe0fdabc431755bee11db6d6becaf3f0"
+      },
+      "byteEqual": true
+    },
+    "x-supplier-contact-projection": {
+      "indent": 0,
+      "sha256": {
+        "e98b253d1a7473da973f60f2aeb9c08e7357ab33": "8e36def5f77e93ab23e2cc71115497b4aef7b8ffa120f044924ac6885d5d5c98",
+        "743ec5ba6f59cfc734aeaadcd80e4abfc045d217": "8e36def5f77e93ab23e2cc71115497b4aef7b8ffa120f044924ac6885d5d5c98"
+      },
+      "byteEqual": true
+    }
+  },
+  "appliedMigrationChecksums": {
+    "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+    "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+    "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+  },
+  "conflicts": {
+    "files": [
+      "wiki/log.md"
+    ],
+    "cause": "같은 말미에 양쪽 소유자가 도구로 추가한 서로 다른 T277-38/T277-39 기록",
+    "resolution": "Git merge-file --union으로 기존 두 줄을 각 1회 보존. 새 문구 작성 없음"
+  },
+  "categoryCorrection": {
+    "approved": "연결·실행기",
+    "originalMemoError": "연결/실행기",
+    "apiSource": "e98b253d1a7473da973f60f2aeb9c08e7357ab33:docs/contracts/openapi.yaml:23914,23916,24056",
+    "newProjectionContract": false
+  },
+  "verification": "git diff와 고정 YAML 들여쓰기 블록의 실제 바이트/hash 대조. HTTP/BE/DB 실행 결과 아님"
+}

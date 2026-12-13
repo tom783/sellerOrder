@@ -92,7 +92,7 @@ try {
   await control.query("UPDATE fulfillment_runs SET state='발주보류',version=1 WHERE id=$1", [run]);
   await control.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version) VALUES($1,'fulfillment',$2,'TRN-ORD-04','신규','발주보류','system','2020-01-01T00:00:00Z','합성 경합',$2,1)", [seller, run]);
   await control.query("UPDATE fulfillment_runs SET state='이행중단',version=2,stopped_at='2020-01-01T00:00:00Z' WHERE id=$1", [run]);
-  await control.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version) VALUES($1,'fulfillment',$2,'TRN-ORD-07','발주보류','이행중단','system','2020-01-01T00:00:00Z','합성 경합',$2,2)", [seller, run]);
+  await control.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version,terminal_time_source) VALUES($1,'fulfillment',$2,'TRN-ORD-07','발주보류','이행중단','system','2020-01-01T00:00:00Z','합성 경합',$2,2,'channel')", [seller, run]);
   await control.query("COMMIT");
   await begin(left, "app"); await begin(right, "cleanup");
   await left.query("INSERT INTO claims(id,seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,$4,$1::uuid::text,'manual','return','SYNTHETIC',clock_timestamp(),'접수감지')", [claim, seller, item, source]);

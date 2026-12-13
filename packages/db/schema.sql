@@ -16,6 +16,40 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: so_assert_mutation_revisions(text[], uuid[], bigint[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_assert_mutation_revisions(p_tables text[], p_ids uuid[], p_expected bigint[]) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$ DECLARE r record; actual bigint; BEGIN
+ IF p_expected IS NULL OR cardinality(p_expected) IS DISTINCT FROM cardinality(p_ids) OR EXISTS(SELECT 1 FROM unnest(p_expected) v WHERE v IS NULL OR v NOT BETWEEN 0 AND 9007199254740991) THEN
+  RAISE EXCEPTION 'CAS 판 집합 위반' USING ERRCODE='23514'; END IF;
+ PERFORM so_lock_mutation_roots(p_tables,p_ids);
+ FOR r IN SELECT * FROM unnest(p_tables,p_ids,p_expected) x(t,id,v) LOOP
+  EXECUTE format('SELECT mutation_revision FROM public.%I WHERE seller_id=$1 AND id=$2',r.t) INTO actual USING so_seller_id(),r.id;
+  IF actual IS DISTINCT FROM r.v THEN RAISE EXCEPTION 'root CAS 충돌' USING ERRCODE='40001',CONSTRAINT='so_mutation_cas'; END IF;
+ END LOOP;
+END $_$;
+
+
+--
+-- Name: so_assert_retention_account_boundary(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_assert_retention_account_boundary(s uuid) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF current_user<>'sellerorder_owner' OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('pg_temp.so_retention_delete_scope') AND relowner='sellerorder_owner'::regrole) THEN
+  RAISE EXCEPTION 'owner 삭제 집합 필요' USING ERRCODE='42501'; END IF;
+  IF EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope WHERE table_name IN ('account_closure_requests','account_closure_attempts'))
+    OR EXISTS(SELECT 1 FROM account_closure_requests c JOIN pg_temp.so_retention_delete_scope x ON x.table_name='command_receipts' AND x.id=c.owner_receipt_id WHERE c.seller_id=s) THEN
+    RAISE EXCEPTION '계정 종료가 공유하는 receipt/부모는 주문 파기 집합에 포함 금지' USING ERRCODE='55000'; END IF;
+END $$;
+
+
+--
 -- Name: so_asset_has_targets(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -106,6 +140,41 @@ $$;
 
 
 --
+-- Name: so_attempt_input(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_attempt_input() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE j jobs; BEGIN
+ SELECT * INTO j FROM jobs WHERE seller_id=NEW.seller_id AND id=NEW.job_id;
+ IF NEW.input_revision IS DISTINCT FROM j.input_revision OR EXISTS(SELECT 1 FROM job_input_snapshots x WHERE x.seller_id=NEW.seller_id AND x.job_id=NEW.job_id AND x.read_deadline_at IS NOT NULL AND NEW.not_after>x.read_deadline_at) THEN
+  RAISE EXCEPTION 'attempt 입력판/절대 한계 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_batch_facts(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_batch_facts() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE b purchase_orders; BEGIN
+ SELECT * INTO b FROM purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.id;
+ IF b.delivered_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=b.seller_id AND e.id=b.delivery_evidence_event_id AND e.batch_id=b.id AND e.to_state='전달됨' AND e.occurred_at=b.delivered_at AND EXISTS(SELECT 1 FROM delivery_attempts d JOIN sellers s ON s.id=d.seller_id WHERE d.seller_id=b.seller_id AND d.id=b.delivery_attempt_id AND d.batch_id=b.id AND d.confirmed_at=b.delivered_at AND d.failure_code IS NULL AND (d.provider_event_id IS NOT NULL OR d.confirmed_by=s.owner_user_id))) THEN
+  RAISE EXCEPTION '유효 전달 사건/시각 불일치' USING ERRCODE='23514'; END IF;
+ IF b.confirmed_at IS NOT NULL AND (NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=b.seller_id AND e.batch_id=b.id AND e.transition_id IN ('TRN-PO-11','TRN-PO-13') AND e.occurred_at=b.confirmed_at)
+  OR b.frozen_at IS NULL OR NOT EXISTS(SELECT 1 FROM po_lines WHERE seller_id=b.seller_id AND batch_id=b.id)
+  OR EXISTS(SELECT 1 FROM po_lines l WHERE l.seller_id=b.seller_id AND l.batch_id=b.id AND NOT EXISTS(SELECT 1 FROM supplier_replies r WHERE r.seller_id=l.seller_id AND r.batch_id=l.batch_id AND r.line_id=l.id AND r.reply_kind='confirm' AND r.result='confirmed'))) THEN
+  RAISE EXCEPTION '전체 명시 발주 확인 근거 누락' USING ERRCODE='23514'; END IF;
+ IF TG_OP='UPDATE' AND OLD.confirmed_at IS NOT NULL AND NEW.confirmed_at IS DISTINCT FROM OLD.confirmed_at THEN RAISE EXCEPTION '최초 전체 확인 시각 불변' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_closure_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -122,6 +191,37 @@ BEGIN
       RAISE EXCEPTION '종료 완료의 연결/세션/기기 회수 근거 부족' USING ERRCODE='23514'; END IF;
   END IF;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_collection_evidence(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_collection_evidence() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE e exceptions; eid uuid; sid uuid; n integer; recovered integer; BEGIN
+ eid:=(to_jsonb(NEW)->>CASE WHEN TG_TABLE_NAME='exceptions' THEN 'id' ELSE 'exception_id' END)::uuid; sid:=NEW.seller_id;
+ SELECT * INTO e FROM exceptions WHERE seller_id=sid AND id=eid;
+ IF e.id IS NULL THEN RETURN NULL; END IF;
+ IF e.kind<>'collection_delayed' THEN
+  IF EXISTS(SELECT 1 FROM exception_job_evidence WHERE seller_id=sid AND exception_id=eid) THEN RAISE EXCEPTION '수집 지연 외 Job 근거 금지' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ SELECT count(*) FILTER(WHERE role='opening_skip'),count(*) FILTER(WHERE role='resolving_success') INTO n,recovered FROM exception_job_evidence WHERE seller_id=sid AND exception_id=eid;
+ IF n<>2 OR recovered<>(CASE WHEN e.state='자동해소됨' THEN 1 ELSE 0 END) THEN RAISE EXCEPTION '수집 지연 발생2/해소1 근거 필요' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM exception_job_evidence v JOIN jobs j ON j.seller_id=v.seller_id AND j.id=v.job_id JOIN state_events se ON se.seller_id=v.seller_id AND se.id=v.state_event_id
+  WHERE v.seller_id=sid AND v.exception_id=eid AND (j.connection_id IS DISTINCT FROM e.cause_id OR j.kind<>e.read_operation_kind OR se.job_id IS DISTINCT FROM j.id
+   OR (v.role='opening_skip' AND (se.transition_id NOT IN ('TRN-JOB-20','TRN-JOB-21') OR se.reason_code IS DISTINCT FROM 'read_deadline_passed' OR se.actor_type<>'system'))
+   OR (v.role='resolving_success' AND se.to_state<>'성공'))) THEN RAISE EXCEPTION '수집 지연 Job/종류/원 사건 소속 위반' USING ERRCODE='23514'; END IF;
+ IF TG_OP='INSERT' AND TG_TABLE_NAME='exceptions' AND NOT EXISTS(SELECT 1 FROM exception_job_evidence v JOIN state_events se ON se.seller_id=v.seller_id AND se.id=v.state_event_id
+   WHERE v.seller_id=sid AND v.exception_id=eid AND v.role='opening_skip' AND se.transaction_id=pg_current_xact_id()) THEN
+  RAISE EXCEPTION '두 번째 skip과 예외 발생은 같은 transaction' USING ERRCODE='23514'; END IF;
+ IF TG_TABLE_NAME='exception_job_evidence' AND to_jsonb(NEW)->>'role'='resolving_success' AND NOT EXISTS(SELECT 1 FROM state_events WHERE seller_id=sid AND id=(to_jsonb(NEW)->>'state_event_id')::uuid AND transaction_id=pg_current_xact_id()) THEN
+  RAISE EXCEPTION '성공과 자동 해소 근거는 같은 transaction' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
 END $$;
 
 
@@ -193,6 +293,32 @@ END $$;
 --
 
 CREATE FUNCTION public.so_discard_intake(p_id uuid, p_mode text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF p_mode IS NULL OR p_mode NOT IN ('auto','payment') THEN RAISE EXCEPTION '자동 정리는 auto/payment만 허용' USING ERRCODE='42501'; END IF;
+ RETURN so_discard_intake_owner(p_id,p_mode);
+END $$;
+
+
+--
+-- Name: so_discard_intake_manual(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_discard_intake_manual(p_id uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM sellers WHERE id=so_seller_id() AND owner_user_id=so_user_id()) THEN RAISE EXCEPTION '판매자 owner만 수동 폐기' USING ERRCODE='42501'; END IF;
+ RETURN so_discard_intake_owner(p_id,'manual');
+END $$;
+
+
+--
+-- Name: so_discard_intake_owner(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_discard_intake_owner(p_id uuid, p_mode text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -316,6 +442,25 @@ END $$;
 
 
 --
+-- Name: so_g09_immutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_g09_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE parent_ok boolean; BEGIN
+ IF TG_OP='DELETE' AND current_user='sellerorder_owner' AND so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN
+  IF TG_TABLE_NAME IN ('job_input_snapshots','job_input_statuses','job_input_targets','job_target_observations') THEN
+   SELECT EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope WHERE table_name='jobs' AND id=OLD.job_id) INTO parent_ok;
+   IF NOT parent_ok THEN RAISE EXCEPTION '공유 Job의 고정 입력 일부 삭제 금지: T277-27 관계 분리 필요' USING ERRCODE='55000'; END IF;
+  END IF;
+  RETURN OLD;
+ END IF;
+ RAISE EXCEPTION '불변 입력/근거 수정·삭제 금지' USING ERRCODE='23514';
+END $$;
+
+
+--
 -- Name: so_immutable_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -340,6 +485,42 @@ BEGIN
   IF NEW.version<>0 OR NOT ((to_jsonb(NEW)->>TG_ARGV[0])=ANY(string_to_array(TG_ARGV[1],','))) THEN
     RAISE EXCEPTION '최초 상태/버전 위반' USING ERRCODE='23514'; END IF;
   RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_input_child_insert(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_input_child_insert() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM job_input_snapshots WHERE seller_id=NEW.seller_id AND job_id=NEW.job_id AND input_revision=NEW.input_revision AND enqueue_transaction_id=pg_current_xact_id()) THEN
+  RAISE EXCEPTION '입력 child는 enqueue transaction에서만 생성' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_input_referenced_value_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_input_referenced_value_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_TABLE_NAME='shipments' THEN
+  IF EXISTS(SELECT 1 FROM job_input_targets WHERE seller_id=OLD.seller_id AND shipment_id=OLD.id)
+   AND (NEW.fulfillment_id,NEW.revision,NEW.carrier_code,NEW.tracking_number_raw,NEW.tracking_number_key) IS DISTINCT FROM
+       (OLD.fulfillment_id,OLD.revision,OLD.carrier_code,OLD.tracking_number_raw,OLD.tracking_number_key) THEN
+   RAISE EXCEPTION '고정 입력이 참조하는 송장 값 불변: 새 송장 판 필요' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF (EXISTS(SELECT 1 FROM job_input_snapshots WHERE seller_id=OLD.seller_id AND template_file_id=OLD.id) OR EXISTS(SELECT 1 FROM batch_preview_assets WHERE seller_id=OLD.seller_id AND asset_id=OLD.id))
+   AND (NEW.object_key,NEW.content_hash,NEW.verified_media_type,NEW.verified_byte_size) IS DISTINCT FROM (OLD.object_key,OLD.content_hash,OLD.verified_media_type,OLD.verified_byte_size) THEN
+   RAISE EXCEPTION '고정 입력/미리보기 파일 내용 identity 불변' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
 END $$;
 
 
@@ -467,6 +648,269 @@ END $$;
 
 
 --
+-- Name: so_job_enqueue_stamp(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_job_enqueue_stamp() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$ BEGIN
+ NEW.enqueue_transaction_id:=pg_current_xact_id(); RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_job_input_complete(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_job_input_complete() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE j jobs; x job_input_snapshots; jid uuid; sid uuid; n integer; BEGIN
+ jid:=(to_jsonb(NEW)->>CASE WHEN TG_TABLE_NAME='jobs' THEN 'id' ELSE 'job_id' END)::uuid; sid:=NEW.seller_id;
+ SELECT * INTO j FROM jobs WHERE seller_id=sid AND id=jid;
+ IF j.id IS NULL OR j.kind NOT IN ('order.collect','order.ack','shipment.write','shipment.update','claim.read','product.list','supplier.upload','supplier.tracking') THEN RETURN NULL; END IF;
+ SELECT * INTO x FROM job_input_snapshots WHERE seller_id=sid AND job_id=jid;
+ IF x.id IS NULL OR j.input_revision IS DISTINCT FROM x.input_revision OR j.policy_revision<>x.policy_revision OR j.scheduled_at<>x.initial_scheduled_at THEN
+  RAISE EXCEPTION 'enqueue 입력/최초 예정 시각/정책판 누락·불일치' USING ERRCODE='23514'; END IF;
+ IF j.read_write='read' AND j.method='api' AND j.execution_location='server' AND j.kind IN ('order.collect','claim.read','product.list') AND j.deadline_at IS NULL THEN
+  IF x.read_deadline_at IS NULL THEN RAISE EXCEPTION '기한 없는 서버 읽기 절대 한계 필요' USING ERRCODE='23514'; END IF;
+ ELSIF x.read_deadline_at IS NOT NULL THEN RAISE EXCEPTION '읽기 한계 대상 위반' USING ERRCODE='23514'; END IF;
+ IF x.read_deadline_at IS NOT NULL AND j.not_after>x.read_deadline_at THEN RAISE EXCEPTION '현재 인수 한계 확대 금지' USING ERRCODE='23514'; END IF;
+ SELECT count(*) INTO n FROM job_input_targets WHERE seller_id=sid AND job_id=jid;
+ IF (j.kind IN ('order.ack','shipment.write','shipment.update','supplier.tracking') AND n=0)
+ OR (j.kind IN ('shipment.write','shipment.update') AND n<>1) OR (j.kind IN ('order.ack','claim.read') AND n>100) OR (j.kind='supplier.tracking' AND n>5000)
+ OR (j.kind='claim.read' AND ((x.query_scope='selectedItems' AND (n=0 OR x.enqueue_cause<>'selectedItems')) OR (x.query_scope='accountWindow' AND (n<>0 OR x.enqueue_cause='selectedItems'))))
+ OR (j.kind IN ('order.collect','product.list','supplier.upload') AND n<>0) THEN RAISE EXCEPTION '고정 선택 범위/빈 대상 의미 위반' USING ERRCODE='23514'; END IF;
+ IF j.kind<>'order.collect' AND EXISTS(SELECT 1 FROM job_input_statuses WHERE seller_id=sid AND job_id=jid) THEN RAISE EXCEPTION '수집 상태 필터의 kind 위반' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM job_input_targets t JOIN order_items i ON i.seller_id=t.seller_id AND i.id=t.order_item_id JOIN orders o ON o.seller_id=i.seller_id AND o.id=i.order_id
+   WHERE t.seller_id=sid AND t.job_id=jid AND ((j.connection_id IS NOT NULL AND o.connection_id IS DISTINCT FROM j.connection_id)
+   OR (j.kind IN ('shipment.write','shipment.update') AND (t.fulfillment_id IS NULL OR t.shipment_id IS NULL))
+   OR (j.kind='supplier.tracking' AND (t.batch_id IS DISTINCT FROM x.batch_id OR NOT EXISTS(SELECT 1 FROM po_lines l WHERE l.seller_id=sid AND l.batch_id=x.batch_id AND l.order_item_id=t.order_item_id))))) THEN
+  RAISE EXCEPTION '입력 target의 연결/이행/차수 소속 위반' USING ERRCODE='23514'; END IF;
+ IF j.kind IN ('supplier.upload','supplier.tracking') AND NOT EXISTS(SELECT 1 FROM purchase_orders b JOIN supplier_connections c ON c.seller_id=b.seller_id AND c.supplier_id=b.supplier_id
+   WHERE b.seller_id=sid AND b.id=x.batch_id AND c.id=j.supplier_connection_id AND b.mutation_revision=x.batch_revision
+   AND (j.kind<>'supplier.upload' OR (b.frozen_at=x.frozen_at AND b.template_revision=x.template_revision))) THEN
+  RAISE EXCEPTION '입력 공급처/동결 차수 판 불일치' USING ERRCODE='23514'; END IF;
+ IF x.template_file_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM file_assets WHERE seller_id=sid AND id=x.template_file_id AND inspection_state='사용가능' AND deleted_at IS NULL) THEN
+  RAISE EXCEPTION '양식 파일 사용 불가' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_job_input_identity(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_job_input_identity() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.kind IN ('order.collect','order.ack','shipment.write','shipment.update','claim.read','product.list','supplier.upload','supplier.tracking') AND NEW.state='실행중' AND OLD.state<>'실행중' AND (NEW.input_revision IS NULL OR NEW.not_after IS NULL OR NEW.recovery_epoch IS NULL OR NEW.not_after<=clock_timestamp()) THEN RAISE EXCEPTION '실제 인수의 유한 snapshot 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.enqueue_transaction_id IS DISTINCT FROM OLD.enqueue_transaction_id THEN RAISE EXCEPTION 'Job enqueue transaction 불변' USING ERRCODE='23514'; END IF;
+ IF OLD.input_revision IS NOT NULL AND (NEW.input_revision,NEW.scheduled_at,NEW.policy_revision,NEW.kind,NEW.connection_id,NEW.supplier_connection_id,NEW.read_write,NEW.method,NEW.execution_location,NEW.deadline_at) IS DISTINCT FROM (OLD.input_revision,OLD.scheduled_at,OLD.policy_revision,OLD.kind,OLD.connection_id,OLD.supplier_connection_id,OLD.read_write,OLD.method,OLD.execution_location,OLD.deadline_at) THEN
+  RAISE EXCEPTION 'Job 입력판/최초 예정 시각 불변' USING ERRCODE='23514'; END IF;
+ IF NEW.input_revision IS NOT NULL AND EXISTS(SELECT 1 FROM job_input_snapshots x WHERE x.seller_id=NEW.seller_id AND x.job_id=NEW.id AND x.read_deadline_at IS NOT NULL AND NEW.not_after>x.read_deadline_at) THEN
+  RAISE EXCEPTION '읽기 인수 한계 확대 금지' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_lock_mutation_roots(text[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_lock_mutation_roots(p_tables text[], p_ids uuid[]) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$ DECLARE r record; found_id uuid; BEGIN
+ IF cardinality(p_tables) IS DISTINCT FROM cardinality(p_ids) OR EXISTS(SELECT 1 FROM unnest(p_tables) t WHERE so_mutation_rank(t) IS NULL) THEN
+   RAISE EXCEPTION 'root 잠금 목록 위반' USING ERRCODE='23514'; END IF;
+ FOR r IN SELECT DISTINCT t,id,so_mutation_rank(t) rank FROM unnest(p_tables,p_ids) x(t,id) ORDER BY rank,id LOOP
+   EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2 FOR UPDATE',r.t) INTO found_id USING so_seller_id(),r.id;
+   IF found_id IS NULL THEN RAISE EXCEPTION '허용 root 없음' USING ERRCODE='42501'; END IF;
+ END LOOP;
+END $_$;
+
+
+--
+-- Name: so_login_report_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_login_report_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE c runner_commands; d runner_devices; epoch bigint; ready boolean; BEGIN
+ SELECT * INTO c FROM runner_commands WHERE seller_id=NEW.seller_id AND id=NEW.command_id FOR SHARE;
+ SELECT * INTO d FROM runner_devices WHERE seller_id=NEW.seller_id AND id=NEW.device_id FOR SHARE;
+ SELECT recovery_epoch,recovery_state='ready' INTO epoch,ready FROM platform_control WHERE singleton_key='platform';
+ IF c.id IS NULL OR d.id IS NULL OR c.kind<>'session_check' OR c.state<>'completed' OR c.completed_at IS NULL
+  OR c.scope_id IS DISTINCT FROM NEW.scope_id OR c.runner_device_id<>NEW.device_id OR c.device_key_generation<>NEW.key_generation
+  OR c.recovery_epoch<>NEW.recovery_epoch OR c.check_sequence IS DISTINCT FROM NEW.check_sequence OR c.session_check_state IS DISTINCT FROM NEW.state
+  OR d.key_generation<>NEW.key_generation OR d.revoked_at IS NOT NULL OR d.revoke_requested_at IS NOT NULL
+  OR ready IS DISTINCT FROM true OR epoch IS DISTINCT FROM NEW.recovery_epoch OR c.retired_at IS NOT NULL THEN
+  RAISE EXCEPTION '점검 명령/현재 기기·세대·epoch 불일치' USING ERRCODE='23514'; END IF;
+ IF TG_OP='UPDATE' AND ((NEW.seller_id,NEW.scope_id,NEW.device_id,NEW.key_generation,NEW.recovery_epoch) IS DISTINCT FROM
+   (OLD.seller_id,OLD.scope_id,OLD.device_id,OLD.key_generation,OLD.recovery_epoch) OR NEW.check_sequence<=OLD.check_sequence) THEN
+  RAISE EXCEPTION '점검 순서 역전/identity 변경' USING ERRCODE='23514'; END IF;
+ NEW.accepted_at:=c.completed_at;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_mutation_next(bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_next(v bigint) RETURNS bigint
+    LANGUAGE plpgsql IMMUTABLE STRICT
+    SET search_path TO 'pg_catalog'
+    AS $$ BEGIN
+ IF v NOT BETWEEN 0 AND 9007199254740990 THEN RAISE EXCEPTION '안전 정수 revision 범위 초과' USING ERRCODE='22003'; END IF; RETURN v+1; END $$;
+
+
+--
+-- Name: so_mutation_propagate(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_propagate() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+DECLARE a jsonb; b jsonb; col text; cols text[]:='{}'; r record; BEGIN
+ a:=CASE WHEN TG_OP='INSERT' THEN '{}'::jsonb ELSE to_jsonb(OLD) END;
+ b:=CASE WHEN TG_OP='DELETE' THEN '{}'::jsonb ELSE to_jsonb(NEW) END;
+ FOREACH col IN ARRAY string_to_array(TG_ARGV[0],',') LOOP
+   IF a->col IS DISTINCT FROM b->col THEN cols:=array_append(cols,col); END IF;
+ END LOOP;
+ IF cardinality(cols)=0 THEN RETURN NULL; END IF;
+ FOR r IN SELECT DISTINCT root_table,root_id,so_mutation_rank(root_table) rank FROM (
+   SELECT * FROM so_mutation_targets(TG_TABLE_NAME,a,cols) WHERE TG_OP<>'INSERT'
+   UNION SELECT * FROM so_mutation_targets(TG_TABLE_NAME,b,cols) WHERE TG_OP<>'DELETE') q
+   WHERE root_id IS NOT NULL ORDER BY rank,root_id LOOP
+   IF TG_OP='INSERT' AND r.root_table=TG_TABLE_NAME AND r.root_id=NEW.id THEN CONTINUE; END IF;
+   EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2 FOR UPDATE',r.root_table) USING coalesce((b->>'seller_id')::uuid,(a->>'seller_id')::uuid),r.root_id;
+   EXECUTE format('UPDATE public.%I SET mutation_revision=so_mutation_next(mutation_revision) WHERE seller_id=$1 AND id=$2',r.root_table) USING coalesce((b->>'seller_id')::uuid,(a->>'seller_id')::uuid),r.root_id;
+ END LOOP;
+ RETURN NULL;
+END $_$;
+
+
+--
+-- Name: so_mutation_rank(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_rank(t text) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+ SELECT CASE t WHEN 'schedule_settings' THEN 10 WHEN 'channel_connections' THEN 20 WHEN 'supplier_connections' THEN 30
+ WHEN 'suppliers' THEN 40 WHEN 'products' THEN 50 WHEN 'sale_options' THEN 60 WHEN 'sales_listings' THEN 70
+ WHEN 'order_items' THEN 80 WHEN 'purchase_orders' THEN 90 END
+$$;
+
+
+--
+-- Name: so_mutation_revision_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_revision_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='INSERT' THEN
+   IF NEW.mutation_revision<>0 THEN RAISE EXCEPTION '새 root 판은 0' USING ERRCODE='23514'; END IF;
+ ELSE
+   IF (NEW.id,NEW.seller_id) IS DISTINCT FROM (OLD.id,OLD.seller_id) THEN RAISE EXCEPTION 'root identity 변경 금지' USING ERRCODE='23514'; END IF;
+   IF NEW.mutation_revision IS DISTINCT FROM OLD.mutation_revision THEN
+    IF current_user='sellerorder_owner' AND NEW.mutation_revision=OLD.mutation_revision+1 AND (to_jsonb(NEW)-'mutation_revision')=(to_jsonb(OLD)-'mutation_revision') THEN
+     IF pg_trigger_depth()>1 THEN RETURN NEW; END IF;
+     IF TG_TABLE_NAME='schedule_settings' AND so_schedule_revision_authorized(NEW.id,OLD.mutation_revision,NEW.mutation_revision) THEN RETURN NEW; END IF;
+    END IF;
+    RAISE EXCEPTION 'mutation_revision 직접 대입/감소/재초기화 금지' USING ERRCODE='23514';
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_mutation_targets(text, jsonb, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_targets(t text, j jsonb, cols text[]) RETURNS TABLE(root_table text, root_id uuid)
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=(j->>'seller_id')::uuid; rid uuid:=(j->>'id')::uuid;
+ opts uuid[]:='{}'; prods uuid[]:='{}'; listings uuid[]:='{}'; items uuid[]:='{}'; batches uuid[]:='{}'; sup uuid[]:='{}'; conn uuid[]:='{}'; sconn uuid[]:='{}'; settings uuid[]:='{}';
+BEGIN
+ CASE t
+ WHEN 'schedule_settings' THEN settings:=ARRAY[rid];
+ WHEN 'schedule_default_slots' THEN settings:=ARRAY[(j->>'settings_id')::uuid];
+ WHEN 'channel_connections' THEN conn:=ARRAY[rid];
+ WHEN 'connection_operations','connection_collection_settings' THEN conn:=ARRAY[(j->>'connection_id')::uuid];
+ WHEN 'supplier_connections' THEN sconn:=ARRAY[rid]; sup:=ARRAY[(j->>'supplier_id')::uuid];
+ WHEN 'suppliers' THEN sup:=ARRAY[rid];
+ WHEN 'supplier_contacts' THEN sup:=ARRAY[(j->>'supplier_id')::uuid];
+ WHEN 'credential_secrets' THEN conn:=array_remove(ARRAY[(j->>'connection_id')::uuid],NULL); SELECT coalesce(array_agg(id),'{}'),coalesce(array_agg(supplier_id),'{}') INTO sconn,sup FROM supplier_connections WHERE seller_id=s AND id=(j->>'supplier_connection_id')::uuid;
+ WHEN 'sales_sources' THEN SELECT coalesce(array_agg(id),'{}') INTO conn FROM channel_connections WHERE seller_id=s AND sales_source_id=rid;
+ WHEN 'products' THEN
+   prods:=ARRAY[rid];
+   SELECT coalesce(array_agg(id),'{}') INTO opts FROM sale_options o WHERE o.seller_id=s AND o.product_id=rid AND o.retired_at IS NULL AND
+    (('default_supplier_id'=ANY(cols) AND o.supplier_override_id IS NULL) OR ('default_schedule_id'=ANY(cols) AND o.schedule_override_id IS NULL) OR 'retired_at'=ANY(cols));
+ WHEN 'sale_options' THEN opts:=ARRAY[rid]; prods:=ARRAY[(j->>'product_id')::uuid];
+ WHEN 'option_components','option_cost_versions' THEN opts:=ARRAY[(j->>'sale_option_id')::uuid];
+ WHEN 'skus' THEN SELECT coalesce(array_agg(sale_option_id),'{}') INTO opts FROM option_components WHERE seller_id=s AND sku_id=rid;
+ WHEN 'sales_listings' THEN listings:=ARRAY[rid]; SELECT coalesce(array_agg(sale_option_id),'{}') INTO opts FROM mapping_rules WHERE seller_id=s AND listing_id=rid AND retired_at IS NULL;
+ WHEN 'mapping_rules' THEN opts:=ARRAY[(j->>'sale_option_id')::uuid]; listings:=ARRAY[(j->>'listing_id')::uuid];
+ WHEN 'product_schedules','schedule_slots' THEN
+   SELECT coalesce(array_agg(o.id),'{}') INTO opts FROM sale_options o JOIN products p ON p.seller_id=o.seller_id AND p.id=o.product_id
+   WHERE o.seller_id=s AND o.retired_at IS NULL AND coalesce(o.schedule_override_id,p.default_schedule_id)=CASE WHEN t='product_schedules' THEN rid ELSE (j->>'schedule_id')::uuid END;
+   SELECT coalesce(array_agg(product_id),'{}') INTO prods FROM product_schedules WHERE seller_id=s AND id=CASE WHEN t='product_schedules' THEN rid ELSE (j->>'schedule_id')::uuid END;
+ WHEN 'order_items' THEN items:=ARRAY[rid];
+ WHEN 'orders' THEN SELECT coalesce(array_agg(id),'{}') INTO items FROM order_items WHERE seller_id=s AND order_id=rid;
+ WHEN 'order_recipients','fulfillment_runs','claims','tracking_reservations' THEN items:=ARRAY[(j->>'order_item_id')::uuid];
+ WHEN 'shipments' THEN SELECT ARRAY[order_item_id] INTO items FROM fulfillment_runs WHERE seller_id=s AND id=(j->>'fulfillment_id')::uuid;
+ WHEN 'purchase_orders' THEN
+   batches:=ARRAY[rid]; SELECT coalesce(array_agg(order_item_id),'{}') INTO items FROM po_lines WHERE seller_id=s AND batch_id=rid;
+ WHEN 'po_lines','po_assignments','po_exclusions' THEN items:=ARRAY[(j->>'order_item_id')::uuid]; batches:=ARRAY[(j->>'batch_id')::uuid];
+ WHEN 'delivery_attempts' THEN batches:=ARRAY[(j->>'batch_id')::uuid]; SELECT coalesce(array_agg(order_item_id),'{}') INTO items FROM claims WHERE seller_id=s AND id=(j->>'claim_id')::uuid;
+ WHEN 'supplier_replies' THEN
+   SELECT coalesce(array_agg(order_item_id),'{}'),coalesce(array_agg(batch_id),'{}') INTO items,batches FROM po_lines WHERE seller_id=s AND id=(j->>'line_id')::uuid;
+   SELECT items||coalesce(array_agg(order_item_id),'{}') INTO items FROM claims WHERE seller_id=s AND id=(j->>'claim_id')::uuid;
+ ELSE RAISE EXCEPTION '미등록 revision source %',t USING ERRCODE='23514';
+ END CASE;
+ RETURN QUERY WITH os AS (SELECT o.id,o.product_id FROM sale_options o WHERE o.seller_id=s AND o.id=ANY(opts)),
+ ls AS (SELECT unnest(listings) id UNION SELECT m.listing_id FROM mapping_rules m WHERE m.seller_id=s AND m.sale_option_id=ANY(opts) AND m.retired_at IS NULL),
+ bs AS (SELECT unnest(batches) id UNION SELECT l.batch_id FROM po_lines l WHERE l.seller_id=s AND l.order_item_id=ANY(items)
+   UNION SELECT e.batch_id FROM po_exclusions e WHERE e.seller_id=s AND e.order_item_id=ANY(items))
+ SELECT 'schedule_settings',unnest(settings) UNION SELECT 'channel_connections',unnest(conn)
+ UNION SELECT 'supplier_connections',unnest(sconn) UNION SELECT 'suppliers',unnest(sup)
+ UNION SELECT 'products',unnest(prods) UNION SELECT 'products',os.product_id FROM os
+ UNION SELECT 'sale_options',unnest(opts) UNION SELECT 'sales_listings',ls.id FROM ls
+ UNION SELECT 'order_items',unnest(items) UNION SELECT 'purchase_orders',bs.id FROM bs;
+END $$;
+
+
+--
+-- Name: so_observation_input(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_observation_input() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.seller_id=NEW.seller_id AND a.id=NEW.attempt_id AND a.job_id=NEW.job_id AND a.input_revision=NEW.input_revision) THEN
+  RAISE EXCEPTION '결과 attempt/target 입력판 불일치' USING ERRCODE='23514'; END IF;
+ IF NEW.evidence_asset_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM file_assets WHERE seller_id=NEW.seller_id AND id=NEW.evidence_asset_id AND inspection_state='사용가능' AND deleted_at IS NULL) THEN
+  RAISE EXCEPTION '결과 증거 파일 사용 불가' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_oidc_consume_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -536,6 +980,21 @@ BEGIN
     VALUES(s,'asset',p_id,'object',t,t,p_id::text,'pending') ON CONFLICT(seller_id,target_kind,target_id,stage,basis_at,basis_event_key) DO NOTHING;
   SELECT id INTO result FROM retention_steps WHERE seller_id=s AND target_kind='asset' AND target_id=p_id AND stage='object' AND basis_at=t;
   RETURN result;
+END $$;
+
+
+--
+-- Name: so_preview_valid(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_preview_valid() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM file_assets a JOIN purchase_orders b ON b.seller_id=a.seller_id WHERE a.seller_id=NEW.seller_id AND a.id=NEW.asset_id AND b.id=NEW.batch_id
+   AND a.purpose='batch_export' AND a.inspection_state='사용가능' AND a.deleted_at IS NULL AND NEW.batch_revision<=b.mutation_revision) THEN
+  RAISE EXCEPTION '미리보기 파일/생성판 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
 END $$;
 
 
@@ -669,6 +1128,9 @@ BEGIN
   INSERT INTO pg_temp.so_retention_delete_scope VALUES(CASE p_kind WHEN 'intake' THEN 'intakes' ELSE 'order_items' END,p_id);
   LOOP
     added:=0;
+
+  PERFORM so_assert_retention_account_boundary(s);
+
     FOR r IN SELECT DISTINCT child.relname child_table,ca.attname child_column,parent.relname parent_table
       FROM pg_constraint k JOIN pg_class child ON child.oid=k.conrelid JOIN pg_class parent ON parent.oid=k.confrelid
       JOIN pg_namespace ns ON ns.oid=child.relnamespace
@@ -719,6 +1181,8 @@ BEGIN
     END LOOP;
     EXIT WHEN added=0;
   END LOOP;
+
+  PERFORM so_assert_retention_account_boundary(s);
   -- 삭제 확인된 자산의 모든 FK 소비자가 이번 집합일 때만 빈 metadata까지 제거한다.
   FOR asset_info IN SELECT f.id FROM file_assets f WHERE f.seller_id=s AND f.deleted_at IS NOT NULL AND
     (EXISTS(SELECT 1 FROM asset_order_items m JOIN pg_temp.so_retention_delete_scope x ON x.table_name='asset_order_items' AND x.id=m.id WHERE m.asset_id=f.id)
@@ -738,6 +1202,19 @@ BEGIN
   END LOOP;
   FOR r IN SELECT table_name,array_agg(id ORDER BY id) ids FROM pg_temp.so_retention_delete_scope GROUP BY table_name ORDER BY table_name LOOP
     EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=ANY($2) ORDER BY id FOR UPDATE',r.table_name) USING s,r.ids;
+  END LOOP;
+
+  PERFORM so_assert_retention_account_boundary(s);
+
+  -- 집합 확장을 마친 뒤 receipt의 모든 typed 소비자가 실제 소유 집합인지 재검사한다.
+  FOR r IN SELECT DISTINCT child.relname child_table,ca.attname child_column FROM pg_constraint k
+    JOIN pg_class child ON child.oid=k.conrelid JOIN LATERAL unnest(k.conkey,k.confkey) keys(child_key,parent_key) ON true
+    JOIN pg_attribute pa ON pa.attrelid=k.confrelid AND pa.attnum=keys.parent_key
+    JOIN pg_attribute ca ON ca.attrelid=child.oid AND ca.attnum=keys.child_key
+    WHERE k.contype='f' AND k.confrelid='public.command_receipts'::regclass AND pa.attname='id'
+  LOOP
+    EXECUTE format('SELECT EXISTS(SELECT 1 FROM public.%I c JOIN pg_temp.so_retention_delete_scope x ON x.table_name=%L AND x.id=c.%I WHERE c.seller_id=$1 AND NOT EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope p WHERE p.table_name=%L AND p.id=c.id))',r.child_table,'command_receipts',r.child_column,r.child_table) INTO outside USING s;
+    IF outside THEN RAISE EXCEPTION 'receipt의 집합 밖 typed 소비자: 공유 분리 필요' USING ERRCODE='55000'; END IF;
   END LOOP;
   -- 폐쇄 집합이 미도래/타 주문을 흡수하면 삭제 전에 원자적으로 차단한다.
   IF EXISTS(SELECT 1 FROM order_items i JOIN pg_temp.so_retention_delete_scope x ON x.table_name='order_items' AND x.id=i.id
@@ -801,6 +1278,34 @@ BEGIN
   DROP TABLE pg_temp.so_retention_delete_scope;
   RETURN total;
 END $_$;
+
+
+--
+-- Name: FUNCTION so_purge_record_primitive(p_kind text, p_id uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.so_purge_record_primitive(p_kind text, p_id uuid) IS 'T277-17 R49: 기존 보관 migration의 명시107개 FK는 지연 NO ACTION이며 RESTRICT가 아니다. 같은 transaction의 부모 삭제/동일 키 재삽입은 최종 참조가 유효하면 허용된다. 비대상 RESTRICT는 유지. 계정 종료 receipt는 집합 포함 여부와 무관하게55000. 공개 전체 기록 파기는 T277-27 gate 유지.';
+
+
+--
+-- Name: so_read_deadline_event(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_deadline_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.domain='batch' AND NEW.to_state='전달됨' AND NOT EXISTS(SELECT 1 FROM purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id AND b.delivered_at=NEW.occurred_at AND b.delivery_evidence_event_id=NEW.id AND b.delivery_attempt_id IS NOT NULL) THEN RAISE EXCEPTION '전달 종결 사건의 원 시각/시도 기록 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id IN ('TRN-PO-11','TRN-PO-13') AND NOT EXISTS(SELECT 1 FROM purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id AND b.confirmed_at=NEW.occurred_at) THEN RAISE EXCEPTION '전체 확인 사건의 최초 시각 기록 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id='TRN-EXC-12' AND (NEW.actor_type<>'system' OR NEW.reason_code IS NULL OR length(NEW.reason_code)=0 OR NOT EXISTS(SELECT 1 FROM exceptions WHERE seller_id=NEW.seller_id AND id=NEW.exception_id AND resolved_at=NEW.occurred_at)) THEN RAISE EXCEPTION '일반 자동 해소의 system/이유/시각 근거 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id IN ('TRN-JOB-20','TRN-JOB-21') AND NOT EXISTS(
+  SELECT 1 FROM jobs j JOIN job_input_snapshots x ON x.seller_id=j.seller_id AND x.job_id=j.id AND x.input_revision=j.input_revision
+  WHERE j.seller_id=NEW.seller_id AND j.id=NEW.job_id AND j.read_write='read' AND j.method='api' AND j.execution_location='server'
+   AND j.kind IN ('order.collect','claim.read','product.list') AND x.read_deadline_at IS NOT NULL AND clock_timestamp()>=x.read_deadline_at
+   AND NEW.occurred_at>=x.read_deadline_at AND NEW.policy_revision=x.policy_revision AND NEW.reason_code='read_deadline_passed' AND NEW.actor_type='system') THEN
+  RAISE EXCEPTION '읽기 만료 종결의 입력/기한/행위자/사유 위반' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -1060,6 +1565,36 @@ END $$;
 
 
 --
+-- Name: so_schedule_revision_authorized(uuid, bigint, bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_schedule_revision_authorized(p_id uuid, p_old bigint, p_new bigint) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF current_user<>'sellerorder_owner' OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('pg_temp.so_schedule_write_context') AND relowner='sellerorder_owner'::regrole) THEN RETURN false; END IF;
+ RETURN EXISTS(SELECT 1 FROM pg_temp.so_schedule_write_context WHERE root_id=p_id AND before_revision=p_old AND after_revision=p_new AND transaction_id=pg_current_xact_id());
+END $$;
+
+
+--
+-- Name: so_schedule_shape(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_schedule_shape() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE sid uuid; s uuid; n integer; mx integer; BEGIN
+ sid:=(coalesce(to_jsonb(NEW),to_jsonb(OLD))->>CASE WHEN TG_TABLE_NAME='schedule_settings' THEN 'id' ELSE 'settings_id' END)::uuid;
+ s:=coalesce(NEW.seller_id,OLD.seller_id);
+ IF NOT EXISTS(SELECT 1 FROM schedule_settings WHERE seller_id=s AND id=sid) THEN RETURN NULL; END IF;
+ SELECT count(*),max(position) INTO n,mx FROM schedule_default_slots WHERE seller_id=s AND settings_id=sid;
+ IF n NOT BETWEEN 1 AND 24 OR mx<>n THEN RAISE EXCEPTION '기본 시각 1~24개와 연속 position 필요' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_seller_id(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1082,6 +1617,27 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.owner_user_id AND signup_completed_at IS NOT NULL) THEN
     RAISE EXCEPTION '판매자 생성과 가입 완료는 같은 transaction 필요' USING ERRCODE='23514'; END IF;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_session_check_issue(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_session_check_issue() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='INSERT' THEN
+  IF NEW.kind='session_check' AND NEW.state<>'pending' THEN RAISE EXCEPTION '점검 명령은 pending으로 발급' USING ERRCODE='23514'; END IF;
+  IF NEW.check_sequence IS NOT NULL THEN RAISE EXCEPTION '점검 순서는 서버 DB 발급 전용' USING ERRCODE='23514'; END IF;
+  NEW.check_sequence:=nextval('session_check_sequence');
+ ELSIF (NEW.check_sequence,NEW.scope_id,NEW.kind) IS DISTINCT FROM (OLD.check_sequence,OLD.scope_id,OLD.kind) THEN
+  RAISE EXCEPTION '명령 점검 순서/범위 불변' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='UPDATE' AND OLD.state IN ('completed','failed') AND NEW.session_check_state IS DISTINCT FROM OLD.session_check_state THEN RAISE EXCEPTION '완료 점검 typed 결과 불변' USING ERRCODE='23514'; END IF;
+ IF NEW.kind='session_check' AND NEW.state='completed' AND (NEW.session_check_state IS NULL OR NEW.completed_at IS NULL) THEN RAISE EXCEPTION '완료 점검 typed 결과 필요' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
 END $$;
 
 
@@ -1113,6 +1669,20 @@ BEGIN
     IF u.signup_completed_at IS NULL OR consent_count<>2 THEN RAISE EXCEPTION '대표 세션의 완료/동의 근거 부족' USING ERRCODE='23514'; END IF;
   END IF;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_set_schedule_defaults(uuid, bigint, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_set_schedule_defaults(p_settings uuid, p_expected bigint, p_times text[]) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE r schedule_settings; BEGIN
+ SELECT * INTO r FROM schedule_settings WHERE seller_id=so_seller_id() AND id=p_settings FOR UPDATE;
+ IF r.id IS NULL THEN RAISE EXCEPTION '일정 root 없음' USING ERRCODE='42501'; END IF;
+ RETURN so_write_schedule_settings(r.id,p_expected,r.start_local,r.end_local,r.ends_next_day,p_times);
 END $$;
 
 
@@ -1165,6 +1735,17 @@ BEGIN
   END IF;
   RETURN NULL;
 END $$;
+
+
+--
+-- Name: so_snapshot_enqueue_identity(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_snapshot_enqueue_identity() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.enqueue_transaction_id<>pg_current_xact_id() OR NOT EXISTS(SELECT 1 FROM public.jobs WHERE seller_id=NEW.seller_id AND id=NEW.job_id AND enqueue_transaction_id=NEW.enqueue_transaction_id) THEN RAISE EXCEPTION '입력 생성 transaction 위반' USING ERRCODE='23514'; END IF; RETURN NEW; END $$;
 
 
 --
@@ -1304,12 +1885,94 @@ END $$;
 
 
 --
+-- Name: so_supplier_lease_method(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_supplier_lease_method() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.supplier_connection_id IS NOT NULL AND EXISTS(SELECT 1 FROM supplier_connections WHERE seller_id=NEW.seller_id AND id=NEW.supplier_connection_id AND (method IS DISTINCT FROM 'browser' OR retired_at IS NOT NULL)) THEN
+  RAISE EXCEPTION '수동/과거 공급처 연결의 자동 임대 금지' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_supplier_scope_identity(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_supplier_scope_identity() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='INSERT' AND NEW.method IS NULL THEN RAISE EXCEPTION '신규 공급처 연결 방식 필요' USING ERRCODE='23514'; END IF;
+ IF TG_OP='UPDATE' AND (NEW.supplier_id<>OLD.supplier_id OR (OLD.method IS NOT NULL AND NEW.method IS DISTINCT FROM OLD.method)
+  OR (OLD.external_account_id IS NOT NULL AND NEW.external_account_id IS DISTINCT FROM OLD.external_account_id)) THEN
+  RAISE EXCEPTION '다른 계정/방식은 옛 scope를 보존한 새 연결' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_terminal_integrity(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_terminal_integrity(p_seller uuid, p_item uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.seller_id=p_seller AND f.order_item_id=p_item AND (
+   ((f.state IN ('발송처리완료','이행중단','수취인가림') OR f.ended_at IS NOT NULL) AND num_nonnulls(f.dispatched_confirmed_at,f.stopped_at)<>1)
+   OR (f.dispatched_confirmed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=p_seller AND e.fulfillment_id=f.id AND e.to_state='발송처리완료' AND e.occurred_at=f.dispatched_confirmed_at))
+   OR (f.stopped_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=p_seller AND e.fulfillment_id=f.id AND e.to_state='이행중단' AND e.occurred_at=f.stopped_at))
+   OR EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=p_seller AND e.fulfillment_id=f.id AND ((e.to_state='발송처리완료' AND e.occurred_at IS DISTINCT FROM f.dispatched_confirmed_at) OR (e.to_state='이행중단' AND e.occurred_at IS DISTINCT FROM f.stopped_at)))
+ )) OR (EXISTS(SELECT 1 FROM claims c WHERE c.seller_id=p_seller AND c.order_item_id=p_item AND c.cancel_state='취소완료')
+   AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.seller_id=p_seller AND f.order_item_id=p_item AND f.ended_at IS NULL AND f.state IN ('이행중단','수취인가림') AND f.stopped_at IS NOT NULL)) THEN
+  RAISE EXCEPTION 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전' USING ERRCODE='23514'; END IF;
+END $$;
+
+
+--
+-- Name: so_terminal_integrity_trigger(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_terminal_integrity_trigger() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE item uuid; f fulfillment_runs; BEGIN
+ IF TG_TABLE_NAME='state_events' THEN
+  IF NEW.domain<>'fulfillment' OR NEW.to_state NOT IN ('발송처리완료','이행중단') THEN
+   IF NEW.terminal_time_source IS NOT NULL THEN RAISE EXCEPTION '종결 외 typed 시각 출처 금지' USING ERRCODE='23514'; END IF;
+   RETURN NULL;
+  END IF;
+  SELECT * INTO f FROM fulfillment_runs WHERE seller_id=NEW.seller_id AND id=NEW.fulfillment_id;
+  item:=f.order_item_id;
+  IF f.ended_at IS NOT NULL OR NEW.terminal_time_source IS NULL OR
+   (NEW.to_state='발송처리완료' AND NEW.terminal_time_source<>'shipment_confirmation') OR
+   (NEW.to_state='이행중단' AND NEW.terminal_time_source NOT IN ('channel','collection_confirmation')) THEN
+   RAISE EXCEPTION '유효 이행/종결 시각 typed 출처 위반' USING ERRCODE='23514'; END IF;
+  IF NEW.terminal_time_source='collection_confirmation' AND NOT EXISTS(SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+    WHERE c.seller_id=NEW.seller_id AND c.order_item_id=item AND ce.transition_id='TRN-CAN-01' AND ce.transaction_id=NEW.transaction_id AND c.observed_at=NEW.occurred_at) THEN
+   RAISE EXCEPTION '최초 취소 확인 수집 시각/사건 근거 필요' USING ERRCODE='23514'; END IF;
+ ELSE item:=NEW.order_item_id;
+ END IF;
+ PERFORM so_terminal_integrity(NEW.seller_id,item);
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_transition_rules(); Type: FUNCTION; Schema: public; Owner: -
 --
 
 CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
     LANGUAGE sql IMMUTABLE
     AS $$ VALUES
+('TRN-JOB-20','job','예약됨','건너뜀','jobs','state','job_id'),
+('TRN-JOB-21','job','재시도대기','건너뜀','jobs','state','job_id'),
+('TRN-EXC-12','exception','담당중','자동해소됨','exceptions','state','exception_id'),
 ('TRN-INT-10','intake','확인필요','폐기됨','intakes','state','intake_id'),
 ('TRN-CON-01','connection','미연결','확인중','channel_connections','state','connection_id'),
 ('TRN-CON-02','connection','확인중','연결됨','channel_connections','state','connection_id'),
@@ -1499,6 +2162,49 @@ CREATE FUNCTION public.so_user_id() RETURNS uuid
     AS $$
   SELECT nullif(current_setting('app.user_id',true),'')::uuid
 $$;
+
+
+--
+-- Name: so_write_schedule_settings(uuid, bigint, time without time zone, time without time zone, boolean, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_write_schedule_settings(p_settings uuid, p_expected bigint, p_start time without time zone, p_end time without time zone, p_next_day boolean, p_times text[]) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+DECLARE r schedule_settings; old_times text[]; BEGIN
+ IF p_expected IS NULL OR p_expected NOT BETWEEN 0 AND 9007199254740991 THEN RAISE EXCEPTION '공통 일정 CAS 판 필요' USING ERRCODE='40001'; END IF;
+ IF p_times IS NULL OR cardinality(p_times) NOT BETWEEN 1 AND 24 OR array_ndims(p_times)<>1
+  OR EXISTS(SELECT 1 FROM unnest(p_times) t WHERE t IS NULL OR octet_length(t)<>5 OR t !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+  OR (SELECT count(DISTINCT t) FROM unnest(p_times) t)<>cardinality(p_times) THEN
+  RAISE EXCEPTION '기본 시각 배열 형식/중복 위반' USING ERRCODE='23514'; END IF;
+ IF p_settings IS NULL THEN
+  IF p_expected<>0 THEN RAISE EXCEPTION '새 공통 일정 CAS 충돌' USING ERRCODE='40001'; END IF;
+  BEGIN
+   INSERT INTO schedule_settings(seller_id,timezone,start_local,end_local,ends_next_day)
+    VALUES(so_seller_id(),'Asia/Seoul',p_start,p_end,p_next_day) RETURNING * INTO r;
+  EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION '최초 공통 일정 CAS 충돌' USING ERRCODE='40001'; END;
+ ELSE
+  SELECT * INTO r FROM schedule_settings WHERE seller_id=so_seller_id() AND id=p_settings FOR UPDATE;
+  IF r.id IS NULL THEN RAISE EXCEPTION '일정 root 없음' USING ERRCODE='42501'; END IF;
+  IF r.mutation_revision<>p_expected THEN RAISE EXCEPTION '공통 일정 CAS 충돌' USING ERRCODE='40001'; END IF;
+ END IF;
+ SELECT array_agg(to_char(local_time,'HH24:MI') ORDER BY position) INTO old_times FROM schedule_default_slots WHERE seller_id=r.seller_id AND settings_id=r.id;
+ IF old_times IS NOT DISTINCT FROM p_times AND (r.start_local,r.end_local,r.ends_next_day) IS NOT DISTINCT FROM (p_start,p_end,p_next_day) THEN RETURN r.mutation_revision; END IF;
+ IF old_times IS DISTINCT FROM p_times THEN
+  DELETE FROM schedule_default_slots WHERE seller_id=r.seller_id AND settings_id=r.id;
+  INSERT INTO schedule_default_slots(seller_id,settings_id,position,local_time) SELECT r.seller_id,r.id,n,t::time FROM unnest(p_times) WITH ORDINALITY x(t,n);
+ END IF;
+ UPDATE schedule_settings SET start_local=p_start,end_local=p_end,ends_next_day=p_next_day WHERE id=r.id;
+ IF to_regclass('pg_temp.so_schedule_write_context') IS NULL THEN
+  CREATE TEMP TABLE so_schedule_write_context(root_id uuid PRIMARY KEY,before_revision bigint,after_revision bigint,transaction_id xid8) ON COMMIT DROP;
+ ELSIF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('pg_temp.so_schedule_write_context') AND relowner='sellerorder_owner'::regrole) THEN
+  RAISE EXCEPTION '공통 일정 owner 쓰기 문맥 필요' USING ERRCODE='42501'; END IF;
+ INSERT INTO pg_temp.so_schedule_write_context VALUES(r.id,r.mutation_revision,so_mutation_next(r.mutation_revision),pg_current_xact_id());
+ UPDATE schedule_settings SET mutation_revision=so_mutation_next(mutation_revision) WHERE id=r.id;
+ DELETE FROM pg_temp.so_schedule_write_context WHERE root_id=r.id;
+ RETURN so_mutation_next(r.mutation_revision);
+END $_$;
 
 
 SET default_tablespace = '';
@@ -1745,6 +2451,23 @@ ALTER TABLE ONLY public.asset_order_items FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: batch_preview_assets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.batch_preview_assets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    batch_id uuid NOT NULL,
+    batch_revision bigint NOT NULL,
+    asset_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT batch_preview_assets_batch_revision_check CHECK (((batch_revision >= 0) AND (batch_revision <= '9007199254740991'::bigint)))
+);
+
+ALTER TABLE ONLY public.batch_preview_assets FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: browser_budget_windows; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1792,7 +2515,9 @@ CREATE TABLE public.channel_connections (
     version bigint DEFAULT 0 NOT NULL,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
     CONSTRAINT channel_connections_credential_generation_check CHECK ((credential_generation > 0)),
+    CONSTRAINT channel_connections_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT channel_connections_provider_check CHECK ((provider = 'toss'::text)),
     CONSTRAINT channel_connections_state_check CHECK ((state = ANY (ARRAY['미연결'::text, '확인중'::text, '연결됨'::text, '만료임박'::text, '재인증필요'::text, '연결실패'::text, '해제됨'::text]))),
     CONSTRAINT channel_connections_version_check CHECK ((version >= 0))
@@ -1884,6 +2609,23 @@ CREATE TABLE public.command_receipts (
 );
 
 ALTER TABLE ONLY public.command_receipts FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: connection_collection_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.connection_collection_settings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    optional_collection_enabled boolean DEFAULT false NOT NULL,
+    optional_collection_minutes bigint,
+    CONSTRAINT connection_collection_setting_optional_collection_minutes_check CHECK (((optional_collection_minutes >= 15) AND (optional_collection_minutes <= '9007199254740991'::bigint))),
+    CONSTRAINT connection_collection_settings_check CHECK (((NOT optional_collection_enabled) OR (optional_collection_minutes IS NOT NULL)))
+);
+
+ALTER TABLE ONLY public.connection_collection_settings FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1987,6 +2729,23 @@ ALTER TABLE ONLY public.desktop_push_subscriptions FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: exception_job_evidence; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exception_job_evidence (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    exception_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    state_event_id uuid NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT exception_job_evidence_role_check CHECK ((role = ANY (ARRAY['opening_skip'::text, 'resolving_success'::text])))
+);
+
+ALTER TABLE ONLY public.exception_job_evidence FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: exception_targets; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2028,6 +2787,8 @@ CREATE TABLE public.exceptions (
     version bigint DEFAULT 0 NOT NULL,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
+    read_operation_kind text,
+    CONSTRAINT collection_delayed_scope CHECK ((((kind = 'collection_delayed'::text) AND (read_operation_kind IS NOT NULL) AND (read_operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])) AND (cause_domain = 'connection'::text) AND (category = '연결·실행기'::text)) OR ((kind <> 'collection_delayed'::text) AND (read_operation_kind IS NULL)))),
     CONSTRAINT exceptions_check CHECK (((snoozed_until IS NULL) OR (snoozed_until < urgent_at))),
     CONSTRAINT exceptions_state_check CHECK ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text, '해결됨'::text, '자동해소됨'::text]))),
     CONSTRAINT exceptions_version_check CHECK ((version >= 0))
@@ -2303,7 +3064,12 @@ CREATE TABLE public.job_attempt_events (
     masked_evidence_asset_id uuid,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT job_attempt_events_progress_sequence_check CHECK ((progress_sequence >= 1))
+    stage text,
+    completed_items integer,
+    total_items integer,
+    CONSTRAINT job_attempt_events_completed_items_check CHECK ((completed_items >= 0)),
+    CONSTRAINT job_attempt_events_progress_sequence_check CHECK ((progress_sequence >= 1)),
+    CONSTRAINT job_attempt_events_total_items_check CHECK ((total_items >= 0))
 );
 
 ALTER TABLE ONLY public.job_attempt_events FORCE ROW LEVEL SECURITY;
@@ -2327,6 +3093,7 @@ CREATE TABLE public.job_attempts (
     started_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    input_revision bigint,
     CONSTRAINT job_attempts_check CHECK (((runner_device_id IS NULL) = (device_key_generation IS NULL))),
     CONSTRAINT job_attempts_check1 CHECK ((started_at < not_after)),
     CONSTRAINT job_attempts_device_key_generation_check CHECK ((device_key_generation > 0)),
@@ -2336,6 +3103,122 @@ CREATE TABLE public.job_attempts (
 );
 
 ALTER TABLE ONLY public.job_attempts FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: job_input_snapshots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.job_input_snapshots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    input_revision bigint NOT NULL,
+    kind text NOT NULL,
+    policy_revision text NOT NULL,
+    initial_scheduled_at timestamp with time zone NOT NULL,
+    read_deadline_at timestamp with time zone,
+    enqueue_cause text NOT NULL,
+    query_start timestamp with time zone,
+    query_end timestamp with time zone,
+    status_policy_revision text,
+    query_scope text,
+    full_scan boolean,
+    batch_id uuid,
+    batch_revision bigint,
+    template_file_id uuid,
+    template_revision bigint,
+    frozen_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    enqueue_transaction_id xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    CONSTRAINT job_input_snapshots_batch_revision_check CHECK (((batch_revision >= 0) AND (batch_revision <= '9007199254740991'::bigint))),
+    CONSTRAINT job_input_snapshots_check CHECK (((query_start IS NULL) = (query_end IS NULL))),
+    CONSTRAINT job_input_snapshots_check1 CHECK ((query_start < query_end)),
+    CONSTRAINT job_input_snapshots_check10 CHECK (((kind = 'supplier.upload'::text) OR (num_nonnulls(template_file_id, template_revision, frozen_at) = 0))),
+    CONSTRAINT job_input_snapshots_check2 CHECK (((read_deadline_at IS NULL) OR (read_deadline_at > initial_scheduled_at))),
+    CONSTRAINT job_input_snapshots_check3 CHECK (((kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text])) = (query_start IS NOT NULL))),
+    CONSTRAINT job_input_snapshots_check4 CHECK (((kind = 'order.collect'::text) = (status_policy_revision IS NOT NULL))),
+    CONSTRAINT job_input_snapshots_check5 CHECK (((kind = 'claim.read'::text) = (query_scope IS NOT NULL))),
+    CONSTRAINT job_input_snapshots_check6 CHECK (((kind = 'product.list'::text) = (full_scan IS NOT NULL))),
+    CONSTRAINT job_input_snapshots_check7 CHECK (((kind = ANY (ARRAY['supplier.upload'::text, 'supplier.tracking'::text])) = ((batch_id IS NOT NULL) AND (batch_revision IS NOT NULL)))),
+    CONSTRAINT job_input_snapshots_check8 CHECK (((kind = 'supplier.upload'::text) = ((template_file_id IS NOT NULL) AND (template_revision IS NOT NULL) AND (frozen_at IS NOT NULL)))),
+    CONSTRAINT job_input_snapshots_check9 CHECK (((kind = ANY (ARRAY['supplier.upload'::text, 'supplier.tracking'::text])) OR (num_nonnulls(batch_id, batch_revision) = 0))),
+    CONSTRAINT job_input_snapshots_enqueue_cause_check CHECK ((enqueue_cause = ANY (ARRAY['scheduled'::text, 'accountWindow'::text, 'selectedItems'::text]))),
+    CONSTRAINT job_input_snapshots_input_revision_check CHECK (((input_revision >= 0) AND (input_revision <= '9007199254740991'::bigint))),
+    CONSTRAINT job_input_snapshots_kind_check CHECK ((kind = ANY (ARRAY['order.collect'::text, 'order.ack'::text, 'shipment.write'::text, 'shipment.update'::text, 'claim.read'::text, 'product.list'::text, 'supplier.upload'::text, 'supplier.tracking'::text]))),
+    CONSTRAINT job_input_snapshots_query_scope_check CHECK ((query_scope = ANY (ARRAY['accountWindow'::text, 'selectedItems'::text]))),
+    CONSTRAINT job_input_snapshots_template_revision_check CHECK (((template_revision >= 0) AND (template_revision <= '9007199254740991'::bigint)))
+);
+
+ALTER TABLE ONLY public.job_input_snapshots FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: job_input_statuses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.job_input_statuses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    input_revision bigint NOT NULL,
+    "position" integer NOT NULL,
+    status text NOT NULL,
+    CONSTRAINT job_input_statuses_position_check CHECK ((("position" >= 1) AND ("position" <= 100))),
+    CONSTRAINT job_input_statuses_status_check CHECK (((length(status) >= 1) AND (length(status) <= 100)))
+);
+
+ALTER TABLE ONLY public.job_input_statuses FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: job_input_targets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.job_input_targets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    input_revision bigint NOT NULL,
+    order_item_id uuid NOT NULL,
+    item_revision bigint NOT NULL,
+    fulfillment_id uuid,
+    shipment_id uuid,
+    batch_id uuid,
+    CONSTRAINT job_input_targets_check CHECK (((shipment_id IS NULL) OR (fulfillment_id IS NOT NULL))),
+    CONSTRAINT job_input_targets_item_revision_check CHECK (((item_revision >= 0) AND (item_revision <= '9007199254740991'::bigint)))
+);
+
+ALTER TABLE ONLY public.job_input_targets FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: job_target_observations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.job_target_observations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    input_revision bigint NOT NULL,
+    attempt_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    stage text NOT NULL,
+    replay_key uuid NOT NULL,
+    request_digest text NOT NULL,
+    observed_at timestamp with time zone NOT NULL,
+    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    external_state text,
+    carrier_code text,
+    tracking_number text,
+    result text NOT NULL,
+    evidence_asset_id uuid,
+    CONSTRAINT job_target_observations_check CHECK (((carrier_code IS NULL) = (tracking_number IS NULL))),
+    CONSTRAINT job_target_observations_result_check CHECK ((result = ANY (ARRAY['applied'::text, 'not_applied'::text, 'unknown'::text]))),
+    CONSTRAINT job_target_observations_stage_check CHECK ((stage = ANY (ARRAY['preflight'::text, 'result'::text, 'reconcile'::text])))
+);
+
+ALTER TABLE ONLY public.job_target_observations FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -2431,10 +3314,14 @@ CREATE TABLE public.jobs (
     version bigint DEFAULT 0 NOT NULL,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
+    enqueue_transaction_id xid8,
+    input_revision bigint,
+    CONSTRAINT g09_kind_access CHECK ((((kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text, 'supplier.tracking'::text])) AND (read_write = 'read'::text)) OR ((kind = ANY (ARRAY['order.ack'::text, 'shipment.write'::text, 'shipment.update'::text, 'supplier.upload'::text])) AND (read_write = 'write'::text)) OR (kind <> ALL (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text, 'supplier.tracking'::text, 'order.ack'::text, 'shipment.write'::text, 'shipment.update'::text, 'supplier.upload'::text])))),
     CONSTRAINT jobs_attempt_count_check CHECK ((attempt_count >= 0)),
     CONSTRAINT jobs_check CHECK ((num_nonnulls(connection_id, supplier_connection_id) <= 1)),
     CONSTRAINT jobs_check1 CHECK (((not_after IS NULL) = (recovery_epoch IS NULL))),
     CONSTRAINT jobs_confirmed_absent_retry_count_check CHECK (((confirmed_absent_retry_count >= 0) AND (confirmed_absent_retry_count <= 1))),
+    CONSTRAINT jobs_input_revision_check CHECK (((input_revision >= 0) AND (input_revision <= '9007199254740991'::bigint))),
     CONSTRAINT jobs_lease_generation_check CHECK ((lease_generation >= 0)),
     CONSTRAINT jobs_read_write_check CHECK ((read_write = ANY (ARRAY['read'::text, 'write'::text]))),
     CONSTRAINT jobs_recovery_epoch_check CHECK ((recovery_epoch > 0)),
@@ -2731,8 +3618,10 @@ CREATE TABLE public.order_items (
     retention_fixed_at timestamp with time zone,
     retention_basis jsonb,
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
+    CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
     CONSTRAINT retention_order_clock CHECK (((retention_policy_revision = public.so_retention_policy()) AND ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 0) OR ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 3) AND (record_purge_due_at = public.so_retention_five_years(retention_base_at)))) AND ((retention_fixed_at IS NULL) OR ((retention_base_at IS NOT NULL) AND (retention_fixed_at >= retention_base_at)))))
 );
@@ -2952,7 +3841,9 @@ CREATE TABLE public.products (
     representative_image_id uuid,
     retired_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT products_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
 );
 
 ALTER TABLE ONLY public.products FORCE ROW LEVEL SECURITY;
@@ -2981,6 +3872,13 @@ CREATE TABLE public.purchase_orders (
     version bigint DEFAULT 0 NOT NULL,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
+    delivered_at timestamp with time zone,
+    delivery_evidence_event_id uuid,
+    delivery_attempt_id uuid,
+    confirmed_at timestamp with time zone,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT batch_delivery_pair CHECK ((num_nonnulls(delivered_at, delivery_evidence_event_id, delivery_attempt_id) = ANY (ARRAY[0, 3]))),
+    CONSTRAINT purchase_orders_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT purchase_orders_state_check CHECK ((state = ANY (ARRAY['차수열림'::text, '전송전확인'::text, '검토대기'::text, '전송중'::text, '사람확인대기'::text, '전달실패'::text, '전달됨'::text, '무응답'::text, '확인완료'::text, '취소됨'::text, '판매자발송대기'::text, '방확인대기'::text, '링크잠김'::text, '링크만료'::text]))),
     CONSTRAINT purchase_orders_template_revision_check CHECK ((template_revision >= 0)),
     CONSTRAINT purchase_orders_version_check CHECK ((version >= 0))
@@ -3049,12 +3947,16 @@ CREATE TABLE public.runner_commands (
     effect_uncertain boolean NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    check_sequence bigint,
+    session_check_state text,
     CONSTRAINT runner_commands_check CHECK ((issued_at < not_after)),
     CONSTRAINT runner_commands_check1 CHECK (((kind <> ALL (ARRAY['share_kakao_excel'::text, 'share_claim_message'::text])) OR (share_attempt_id IS NOT NULL))),
     CONSTRAINT runner_commands_check2 CHECK (((retired_at IS NULL) = (retire_reason IS NULL))),
+    CONSTRAINT runner_commands_check_sequence_check CHECK (((check_sequence >= 1) AND (check_sequence <= '9007199254740991'::bigint))),
     CONSTRAINT runner_commands_device_key_generation_check CHECK ((device_key_generation > 0)),
     CONSTRAINT runner_commands_kind_check CHECK ((kind = ANY (ARRAY['session_check'::text, 'focus_browser'::text, 'share_kakao_excel'::text, 'share_claim_message'::text]))),
     CONSTRAINT runner_commands_recovery_epoch_check CHECK ((recovery_epoch > 0)),
+    CONSTRAINT runner_commands_session_check_state_check CHECK ((session_check_state = ANY (ARRAY['로그인됨'::text, '로그인필요'::text, '확인못함'::text]))),
     CONSTRAINT runner_commands_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'received'::text, 'completed'::text, 'failed'::text])))
 );
 
@@ -3117,6 +4019,29 @@ ALTER TABLE ONLY public.runner_registrations FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: runner_scope_login_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runner_scope_login_reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    scope_id uuid NOT NULL,
+    device_id uuid NOT NULL,
+    key_generation bigint NOT NULL,
+    recovery_epoch bigint NOT NULL,
+    command_id uuid NOT NULL,
+    check_sequence bigint NOT NULL,
+    state text NOT NULL,
+    accepted_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT runner_scope_login_reports_check_sequence_check CHECK (((check_sequence >= 1) AND (check_sequence <= '9007199254740991'::bigint))),
+    CONSTRAINT runner_scope_login_reports_recovery_epoch_check CHECK ((recovery_epoch > 0)),
+    CONSTRAINT runner_scope_login_reports_state_check CHECK ((state = ANY (ARRAY['로그인됨'::text, '로그인필요'::text, '확인못함'::text])))
+);
+
+ALTER TABLE ONLY public.runner_scope_login_reports FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: sale_options; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3129,7 +4054,9 @@ CREATE TABLE public.sale_options (
     schedule_override_id uuid,
     retired_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT sale_options_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
 );
 
 ALTER TABLE ONLY public.sale_options FORCE ROW LEVEL SECURITY;
@@ -3158,7 +4085,9 @@ CREATE TABLE public.sales_listings (
     version bigint DEFAULT 0 NOT NULL,
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     mapping_state text NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
     CONSTRAINT sales_listings_mapping_state_check CHECK ((mapping_state = ANY (ARRAY['발견됨'::text, '제안있음'::text, '연결됨'::text, '재확인필요'::text]))),
+    CONSTRAINT sales_listings_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT sales_listings_price_krw_check CHECK ((price_krw >= 0)),
     CONSTRAINT sales_listings_version_check CHECK ((version >= 0))
 );
@@ -3185,6 +4114,23 @@ ALTER TABLE ONLY public.sales_sources FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: schedule_default_slots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schedule_default_slots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    settings_id uuid NOT NULL,
+    "position" integer NOT NULL,
+    local_time time without time zone NOT NULL,
+    CONSTRAINT schedule_default_slots_local_time_check CHECK ((EXTRACT(second FROM local_time) = (0)::numeric)),
+    CONSTRAINT schedule_default_slots_position_check CHECK ((("position" >= 1) AND ("position" <= 24)))
+);
+
+ALTER TABLE ONLY public.schedule_default_slots FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: schedule_occurrences; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3203,6 +4149,28 @@ CREATE TABLE public.schedule_occurrences (
 );
 
 ALTER TABLE ONLY public.schedule_occurrences FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: schedule_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schedule_settings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    timezone text NOT NULL,
+    start_local time without time zone NOT NULL,
+    end_local time without time zone NOT NULL,
+    ends_next_day boolean NOT NULL,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT schedule_settings_check CHECK ((start_local <> end_local)),
+    CONSTRAINT schedule_settings_check1 CHECK ((ends_next_day = (end_local < start_local))),
+    CONSTRAINT schedule_settings_check2 CHECK (((EXTRACT(second FROM start_local) = (0)::numeric) AND (EXTRACT(second FROM end_local) = (0)::numeric))),
+    CONSTRAINT schedule_settings_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
+    CONSTRAINT schedule_settings_timezone_check CHECK ((timezone = 'Asia/Seoul'::text))
+);
+
+ALTER TABLE ONLY public.schedule_settings FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -3279,6 +4247,18 @@ CREATE TABLE public.sellers (
 );
 
 ALTER TABLE ONLY public.sellers FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: session_check_sequence; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.session_check_sequence
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    MAXVALUE 9007199254740991
+    CACHE 1;
 
 
 --
@@ -3420,10 +4400,12 @@ CREATE TABLE public.state_events (
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     transaction_id xid8 DEFAULT pg_current_xact_id() NOT NULL,
     aggregate_version bigint,
+    terminal_time_source text,
     CONSTRAINT state_events_aggregate_version_check CHECK ((aggregate_version > 0)),
     CONSTRAINT state_events_check CHECK ((num_nonnulls(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id) = 1)),
     CONSTRAINT state_events_check1 CHECK ((recorded_at >= occurred_at)),
-    CONSTRAINT state_events_check2 CHECK ((((actor_type = 'system'::text) AND (actor_id IS NULL)) OR ((actor_type = ANY (ARRAY['owner'::text, 'portal_grant'::text, 'runner_device'::text, 'public_form'::text])) AND (actor_id IS NOT NULL))))
+    CONSTRAINT state_events_check2 CHECK ((((actor_type = 'system'::text) AND (actor_id IS NULL)) OR ((actor_type = ANY (ARRAY['owner'::text, 'portal_grant'::text, 'runner_device'::text, 'public_form'::text])) AND (actor_id IS NOT NULL)))),
+    CONSTRAINT state_events_terminal_time_source_check CHECK ((terminal_time_source = ANY (ARRAY['channel'::text, 'collection_confirmation'::text, 'shipment_confirmation'::text])))
 );
 
 ALTER TABLE ONLY public.state_events FORCE ROW LEVEL SECURITY;
@@ -3438,15 +4420,41 @@ CREATE TABLE public.supplier_connections (
     seller_id uuid NOT NULL,
     supplier_id uuid NOT NULL,
     platform_name text NOT NULL,
-    external_account_id text NOT NULL,
+    external_account_id text,
     credential_ref uuid,
     state text NOT NULL,
     browser_profile_ref text,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    method text,
+    retired_at timestamp with time zone,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT supplier_connections_method_check CHECK ((method = ANY (ARRAY['browser'::text, 'manual'::text]))),
+    CONSTRAINT supplier_connections_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
 );
 
 ALTER TABLE ONLY public.supplier_connections FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: supplier_contacts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_contacts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    encrypted_name bytea NOT NULL,
+    encrypted_phone bytea NOT NULL,
+    encrypted_email bytea,
+    key_reference text NOT NULL,
+    CONSTRAINT supplier_contacts_encrypted_email_check CHECK (((encrypted_email IS NULL) OR (octet_length(encrypted_email) > 0))),
+    CONSTRAINT supplier_contacts_encrypted_name_check CHECK ((octet_length(encrypted_name) > 0)),
+    CONSTRAINT supplier_contacts_encrypted_phone_check CHECK ((octet_length(encrypted_phone) > 0)),
+    CONSTRAINT supplier_contacts_key_reference_check CHECK ((length(key_reference) > 0))
+);
+
+ALTER TABLE ONLY public.supplier_contacts FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -3501,8 +4509,12 @@ CREATE TABLE public.suppliers (
     last_room_fingerprint text,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    confirmation_due_minutes integer,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT suppliers_confirmation_due_minutes_check CHECK (((confirmation_due_minutes >= 30) AND (confirmation_due_minutes <= 1440))),
     CONSTRAINT suppliers_confirmed_batch_count_check CHECK ((confirmed_batch_count >= 0)),
-    CONSTRAINT suppliers_kind_check CHECK ((kind = ANY (ARRAY['supplier'::text, 'self'::text, '3pl'::text])))
+    CONSTRAINT suppliers_kind_check CHECK ((kind = ANY (ARRAY['supplier'::text, 'self'::text, '3pl'::text]))),
+    CONSTRAINT suppliers_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
 );
 
 ALTER TABLE ONLY public.suppliers FORCE ROW LEVEL SECURITY;
@@ -3803,6 +4815,30 @@ ALTER TABLE ONLY public.asset_order_items
 
 
 --
+-- Name: batch_preview_assets batch_preview_assets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.batch_preview_assets
+    ADD CONSTRAINT batch_preview_assets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: batch_preview_assets batch_preview_assets_seller_id_batch_id_batch_revision_asse_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.batch_preview_assets
+    ADD CONSTRAINT batch_preview_assets_seller_id_batch_id_batch_revision_asse_key UNIQUE (seller_id, batch_id, batch_revision, asset_id);
+
+
+--
+-- Name: batch_preview_assets batch_preview_assets_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.batch_preview_assets
+    ADD CONSTRAINT batch_preview_assets_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
 -- Name: browser_budget_windows browser_budget_windows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3947,6 +4983,30 @@ ALTER TABLE ONLY public.command_receipts
 
 
 --
+-- Name: connection_collection_settings connection_collection_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.connection_collection_settings
+    ADD CONSTRAINT connection_collection_settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: connection_collection_settings connection_collection_settings_seller_id_connection_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.connection_collection_settings
+    ADD CONSTRAINT connection_collection_settings_seller_id_connection_id_key UNIQUE (seller_id, connection_id);
+
+
+--
+-- Name: connection_collection_settings connection_collection_settings_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.connection_collection_settings
+    ADD CONSTRAINT connection_collection_settings_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
 -- Name: connection_operations connection_operations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4003,6 +5063,14 @@ ALTER TABLE ONLY public.credential_secrets
 
 
 --
+-- Name: delivery_attempts delivery_attempt_batch_identity; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.delivery_attempts
+    ADD CONSTRAINT delivery_attempt_batch_identity UNIQUE (seller_id, batch_id, id);
+
+
+--
 -- Name: delivery_attempts delivery_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4048,6 +5116,38 @@ ALTER TABLE ONLY public.desktop_push_subscriptions
 
 ALTER TABLE ONLY public.desktop_push_subscriptions
     ADD CONSTRAINT desktop_push_subscriptions_seller_id_user_id_id_key UNIQUE (seller_id, user_id, id);
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_exception_id_job_id_role_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_exception_id_job_id_role_key UNIQUE (seller_id, exception_id, job_id, role);
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_exception_id_state_event_i_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_exception_id_state_event_i_key UNIQUE (seller_id, exception_id, state_event_id);
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_id_key UNIQUE (seller_id, id);
 
 
 --
@@ -4344,6 +5444,126 @@ ALTER TABLE ONLY public.job_attempts
 
 ALTER TABLE ONLY public.job_attempts
     ADD CONSTRAINT job_attempts_seller_id_job_id_sequence_key UNIQUE (seller_id, job_id, sequence);
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_job_id_input_revision_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_job_id_input_revision_key UNIQUE (seller_id, job_id, input_revision);
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_job_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_job_id_key UNIQUE (seller_id, job_id);
+
+
+--
+-- Name: job_input_statuses job_input_statuses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_statuses
+    ADD CONSTRAINT job_input_statuses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: job_input_statuses job_input_statuses_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_statuses
+    ADD CONSTRAINT job_input_statuses_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: job_input_statuses job_input_statuses_seller_id_job_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_statuses
+    ADD CONSTRAINT job_input_statuses_seller_id_job_id_position_key UNIQUE (seller_id, job_id, "position");
+
+
+--
+-- Name: job_input_targets job_input_targets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_job_id_input_revision_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_job_id_input_revision_id_key UNIQUE (seller_id, job_id, input_revision, id);
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_job_id_order_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_job_id_order_item_id_key UNIQUE (seller_id, job_id, order_item_id);
+
+
+--
+-- Name: jobs job_kind_identity; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jobs
+    ADD CONSTRAINT job_kind_identity UNIQUE (seller_id, id, kind);
+
+
+--
+-- Name: job_target_observations job_target_observations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: job_target_observations job_target_observations_seller_id_attempt_id_replay_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_seller_id_attempt_id_replay_key_key UNIQUE (seller_id, attempt_id, replay_key);
+
+
+--
+-- Name: job_target_observations job_target_observations_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_seller_id_id_key UNIQUE (seller_id, id);
 
 
 --
@@ -5123,6 +6343,30 @@ ALTER TABLE ONLY public.runner_registrations
 
 
 --
+-- Name: runner_scope_login_reports runner_scope_login_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runner_scope_login_reports runner_scope_login_reports_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: runner_scope_login_reports runner_scope_login_reports_seller_id_scope_id_device_id_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_seller_id_scope_id_device_id_key_key UNIQUE (seller_id, scope_id, device_id, key_generation, recovery_epoch);
+
+
+--
 -- Name: sale_options sale_options_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5195,6 +6439,38 @@ ALTER TABLE ONLY public.sales_sources
 
 
 --
+-- Name: schedule_default_slots schedule_default_slots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_default_slots
+    ADD CONSTRAINT schedule_default_slots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: schedule_default_slots schedule_default_slots_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_default_slots
+    ADD CONSTRAINT schedule_default_slots_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: schedule_default_slots schedule_default_slots_seller_id_settings_id_local_time_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_default_slots
+    ADD CONSTRAINT schedule_default_slots_seller_id_settings_id_local_time_key UNIQUE (seller_id, settings_id, local_time) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: schedule_default_slots schedule_default_slots_seller_id_settings_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_default_slots
+    ADD CONSTRAINT schedule_default_slots_seller_id_settings_id_position_key UNIQUE (seller_id, settings_id, "position") DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: schedule_occurrences schedule_occurrences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5216,6 +6492,30 @@ ALTER TABLE ONLY public.schedule_occurrences
 
 ALTER TABLE ONLY public.schedule_occurrences
     ADD CONSTRAINT schedule_occurrences_seller_id_schedule_id_scheduled_at_key UNIQUE (seller_id, schedule_id, scheduled_at);
+
+
+--
+-- Name: schedule_settings schedule_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_settings
+    ADD CONSTRAINT schedule_settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: schedule_settings schedule_settings_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_settings
+    ADD CONSTRAINT schedule_settings_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: schedule_settings schedule_settings_seller_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_settings
+    ADD CONSTRAINT schedule_settings_seller_id_key UNIQUE (seller_id);
 
 
 --
@@ -5320,6 +6620,14 @@ ALTER TABLE ONLY public.sellers
 
 ALTER TABLE ONLY public.sellers
     ADD CONSTRAINT sellers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runner_commands session_check_sequence_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_commands
+    ADD CONSTRAINT session_check_sequence_unique UNIQUE (check_sequence);
 
 
 --
@@ -5475,6 +6783,30 @@ ALTER TABLE ONLY public.supplier_connections
 
 
 --
+-- Name: supplier_contacts supplier_contacts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_contacts
+    ADD CONSTRAINT supplier_contacts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_contacts supplier_contacts_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_contacts
+    ADD CONSTRAINT supplier_contacts_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: supplier_contacts supplier_contacts_seller_id_supplier_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_contacts
+    ADD CONSTRAINT supplier_contacts_seller_id_supplier_id_key UNIQUE (seller_id, supplier_id);
+
+
+--
 -- Name: supplier_replies supplier_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5579,10 +6911,24 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: batch_preview_assets_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX batch_preview_assets_seller_id_idx ON public.batch_preview_assets USING btree (seller_id);
+
+
+--
 -- Name: command_share_active; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX command_share_active ON public.runner_commands USING btree (seller_id, share_attempt_id) WHERE ((kind = ANY (ARRAY['share_kakao_excel'::text, 'share_claim_message'::text])) AND (state = ANY (ARRAY['pending'::text, 'received'::text])) AND (retired_at IS NULL));
+
+
+--
+-- Name: connection_collection_settings_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX connection_collection_settings_seller_id_idx ON public.connection_collection_settings USING btree (seller_id);
 
 
 --
@@ -5614,10 +6960,24 @@ CREATE UNIQUE INDEX device_one_unrevoked ON public.runner_devices USING btree (s
 
 
 --
+-- Name: exception_collection_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX exception_collection_open ON public.exceptions USING btree (seller_id, cause_id, read_operation_kind) WHERE ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text])) AND (kind = 'collection_delayed'::text));
+
+
+--
+-- Name: exception_job_evidence_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exception_job_evidence_seller_id_idx ON public.exception_job_evidence USING btree (seller_id);
+
+
+--
 -- Name: exception_open_cause; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX exception_open_cause ON public.exceptions USING btree (seller_id, kind, cause_domain, cause_id) WHERE (state <> ALL (ARRAY['해결됨'::text, '자동해소됨'::text]));
+CREATE UNIQUE INDEX exception_open_cause ON public.exceptions USING btree (seller_id, kind, cause_domain, cause_id) WHERE ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text])) AND (kind <> 'collection_delayed'::text));
 
 
 --
@@ -6839,6 +8199,41 @@ CREATE UNIQUE INDEX fulfillment_one_active ON public.fulfillment_runs USING btre
 
 
 --
+-- Name: g09_evidence_job; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX g09_evidence_job ON public.exception_job_evidence USING btree (seller_id, job_id, state_event_id);
+
+
+--
+-- Name: g09_preview_asset; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX g09_preview_asset ON public.batch_preview_assets USING btree (seller_id, asset_id);
+
+
+--
+-- Name: g09_report_command; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX g09_report_command ON public.runner_scope_login_reports USING btree (seller_id, command_id);
+
+
+--
+-- Name: g09_target_item; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX g09_target_item ON public.job_input_targets USING btree (seller_id, order_item_id);
+
+
+--
+-- Name: g09_target_shipment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX g09_target_shipment ON public.job_input_targets USING btree (seller_id, fulfillment_id, shipment_id);
+
+
+--
 -- Name: human_gate_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6846,10 +8241,38 @@ CREATE UNIQUE INDEX human_gate_active ON public.human_checks USING btree (seller
 
 
 --
+-- Name: job_input_snapshots_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX job_input_snapshots_seller_id_idx ON public.job_input_snapshots USING btree (seller_id);
+
+
+--
+-- Name: job_input_statuses_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX job_input_statuses_seller_id_idx ON public.job_input_statuses USING btree (seller_id);
+
+
+--
+-- Name: job_input_targets_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX job_input_targets_seller_id_idx ON public.job_input_targets USING btree (seller_id);
+
+
+--
 -- Name: job_progress_once; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX job_progress_once ON public.job_attempt_events USING btree (seller_id, attempt_id, progress_sequence) WHERE (progress_sequence IS NOT NULL);
+
+
+--
+-- Name: job_target_observations_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX job_target_observations_seller_id_idx ON public.job_target_observations USING btree (seller_id);
 
 
 --
@@ -7217,6 +8640,27 @@ CREATE INDEX retention_asset_intake_reverse ON public.asset_intakes USING btree 
 
 
 --
+-- Name: runner_scope_login_reports_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_scope_login_reports_seller_id_idx ON public.runner_scope_login_reports USING btree (seller_id);
+
+
+--
+-- Name: schedule_default_slots_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX schedule_default_slots_seller_id_idx ON public.schedule_default_slots USING btree (seller_id);
+
+
+--
+-- Name: schedule_settings_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX schedule_settings_seller_id_idx ON public.schedule_settings USING btree (seller_id);
+
+
+--
 -- Name: share_batch_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7235,6 +8679,83 @@ CREATE UNIQUE INDEX share_claim_active ON public.share_attempts USING btree (sel
 --
 
 CREATE UNIQUE INDEX state_event_version_once ON public.state_events USING btree (seller_id, domain, COALESCE(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id), aggregate_version) WHERE (aggregate_version IS NOT NULL);
+
+
+--
+-- Name: supplier_connection_current; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX supplier_connection_current ON public.supplier_connections USING btree (seller_id, supplier_id) WHERE (retired_at IS NULL);
+
+
+--
+-- Name: supplier_contacts_seller_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supplier_contacts_seller_id_idx ON public.supplier_contacts USING btree (seller_id);
+
+
+--
+-- Name: channel_connections a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.channel_connections FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: order_items a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: products a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: purchase_orders a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: sale_options a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.sale_options FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: sales_listings a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.sales_listings FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: schedule_settings a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.schedule_settings FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: supplier_connections a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.supplier_connections FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
+
+
+--
+-- Name: suppliers a_mutation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_mutation_guard BEFORE INSERT OR UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.so_mutation_revision_guard();
 
 
 --
@@ -7322,10 +8843,24 @@ CREATE TRIGGER asset_order_membership_immutable BEFORE UPDATE ON public.asset_or
 
 
 --
+-- Name: job_attempts attempt_input_valid; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER attempt_input_valid AFTER INSERT ON public.job_attempts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_attempt_input();
+
+
+--
 -- Name: purchase_orders batch_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE CONSTRAINT TRIGGER batch_event AFTER UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_state_event_required('state', 'batch', 'batch_id');
+
+
+--
+-- Name: purchase_orders batch_facts; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER batch_facts AFTER INSERT OR UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_batch_facts();
 
 
 --
@@ -7389,6 +8924,20 @@ CREATE CONSTRAINT TRIGGER claim_retention_evidence AFTER INSERT OR UPDATE ON pub
 --
 
 CREATE CONSTRAINT TRIGGER closure_complete AFTER INSERT OR UPDATE ON public.account_closure_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_closure_guard();
+
+
+--
+-- Name: exceptions collection_evidence; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER collection_evidence AFTER INSERT OR UPDATE ON public.exceptions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_collection_evidence();
+
+
+--
+-- Name: exception_job_evidence collection_evidence_child; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER collection_evidence_child AFTER INSERT ON public.exception_job_evidence DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_collection_evidence();
 
 
 --
@@ -7525,6 +9074,97 @@ CREATE TRIGGER human_checks_snapshot BEFORE INSERT ON public.human_checks FOR EA
 
 
 --
+-- Name: batch_preview_assets immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.batch_preview_assets FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: exception_job_evidence immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.exception_job_evidence FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: job_input_snapshots immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.job_input_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: job_input_statuses immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.job_input_statuses FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: job_input_targets immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.job_input_targets FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: job_target_observations immutable_g09; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER immutable_g09 BEFORE DELETE OR UPDATE ON public.job_target_observations FOR EACH ROW EXECUTE FUNCTION public.so_g09_immutable();
+
+
+--
+-- Name: job_input_snapshots input_complete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER input_complete AFTER INSERT ON public.job_input_snapshots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_job_input_complete();
+
+
+--
+-- Name: file_assets input_file_value; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER input_file_value BEFORE UPDATE ON public.file_assets FOR EACH ROW EXECUTE FUNCTION public.so_input_referenced_value_guard();
+
+
+--
+-- Name: shipments input_shipment_value; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER input_shipment_value BEFORE UPDATE ON public.shipments FOR EACH ROW EXECUTE FUNCTION public.so_input_referenced_value_guard();
+
+
+--
+-- Name: job_input_statuses input_status_enqueue; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER input_status_enqueue BEFORE INSERT ON public.job_input_statuses FOR EACH ROW EXECUTE FUNCTION public.so_input_child_insert();
+
+
+--
+-- Name: job_input_statuses input_statuses_complete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER input_statuses_complete AFTER INSERT ON public.job_input_statuses DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_job_input_complete();
+
+
+--
+-- Name: job_input_targets input_target_enqueue; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER input_target_enqueue BEFORE INSERT ON public.job_input_targets FOR EACH ROW EXECUTE FUNCTION public.so_input_child_insert();
+
+
+--
+-- Name: job_input_targets input_targets_complete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER input_targets_complete AFTER INSERT ON public.job_input_targets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_job_input_complete();
+
+
+--
 -- Name: intakes intake_asset_membership; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7630,6 +9270,13 @@ CREATE TRIGGER job_attempts_snapshot BEFORE INSERT ON public.job_attempts FOR EA
 
 
 --
+-- Name: jobs job_enqueue_stamp; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER job_enqueue_stamp BEFORE INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_job_enqueue_stamp();
+
+
+--
 -- Name: jobs job_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7641,6 +9288,20 @@ CREATE CONSTRAINT TRIGGER job_event AFTER UPDATE ON public.jobs DEFERRABLE INITI
 --
 
 CREATE TRIGGER job_initial BEFORE INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_initial_state_guard('state', '예약됨');
+
+
+--
+-- Name: jobs job_input_complete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER job_input_complete AFTER INSERT ON public.jobs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_job_input_complete();
+
+
+--
+-- Name: jobs job_input_identity; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER job_input_identity BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_job_input_identity();
 
 
 --
@@ -7693,6 +9354,13 @@ CREATE TRIGGER listing_state BEFORE UPDATE ON public.sales_listings FOR EACH ROW
 
 
 --
+-- Name: runner_scope_login_reports login_report_valid; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER login_report_valid BEFORE INSERT OR UPDATE ON public.runner_scope_login_reports FOR EACH ROW EXECUTE FUNCTION public.so_login_report_guard();
+
+
+--
 -- Name: mapping_rules mapping_rules_immutable_snapshot; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7704,6 +9372,13 @@ CREATE TRIGGER mapping_rules_immutable_snapshot BEFORE UPDATE ON public.mapping_
 --
 
 CREATE CONSTRAINT TRIGGER notification_deliveries_relations AFTER INSERT OR UPDATE ON public.notification_deliveries DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_relational_guard();
+
+
+--
+-- Name: job_target_observations observation_input; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER observation_input AFTER INSERT ON public.job_target_observations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_observation_input();
 
 
 --
@@ -7742,10 +9417,24 @@ CREATE TRIGGER po_line_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.po_lin
 
 
 --
+-- Name: batch_preview_assets preview_valid; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER preview_valid AFTER INSERT ON public.batch_preview_assets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_preview_valid();
+
+
+--
 -- Name: purchase_orders purchase_orders_immutable_snapshot; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER purchase_orders_immutable_snapshot BEFORE UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_immutable();
+
+
+--
+-- Name: state_events read_deadline_event; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER read_deadline_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_read_deadline_event();
 
 
 --
@@ -7798,10 +9487,31 @@ CREATE TRIGGER runner_commands_snapshot BEFORE INSERT ON public.runner_commands 
 
 
 --
+-- Name: schedule_settings schedule_shape; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER schedule_shape AFTER INSERT OR UPDATE ON public.schedule_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_schedule_shape();
+
+
+--
+-- Name: schedule_default_slots schedule_slots_shape; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER schedule_slots_shape AFTER INSERT OR DELETE OR UPDATE ON public.schedule_default_slots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_schedule_shape();
+
+
+--
 -- Name: sellers seller_signup_complete; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE CONSTRAINT TRIGGER seller_signup_complete AFTER INSERT ON public.sellers DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_seller_signup_guard();
+
+
+--
+-- Name: runner_commands session_check_issue; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER session_check_issue BEFORE INSERT OR UPDATE ON public.runner_commands FOR EACH ROW EXECUTE FUNCTION public.so_session_check_issue();
 
 
 --
@@ -7840,6 +9550,13 @@ CREATE CONSTRAINT TRIGGER signup_receipt_atomic AFTER INSERT OR UPDATE ON public
 
 
 --
+-- Name: job_input_snapshots snapshot_enqueue_identity; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER snapshot_enqueue_identity BEFORE INSERT ON public.job_input_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_enqueue_identity();
+
+
+--
 -- Name: state_events state_event_valid; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7851,6 +9568,13 @@ CREATE CONSTRAINT TRIGGER state_event_valid AFTER INSERT ON public.state_events 
 --
 
 CREATE TRIGGER state_events_immutable BEFORE DELETE OR UPDATE ON public.state_events FOR EACH ROW EXECUTE FUNCTION public.so_immutable_guard();
+
+
+--
+-- Name: account_leases supplier_lease_method; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER supplier_lease_method BEFORE INSERT OR UPDATE ON public.account_leases FOR EACH ROW EXECUTE FUNCTION public.so_supplier_lease_method();
 
 
 --
@@ -7868,10 +9592,38 @@ CREATE CONSTRAINT TRIGGER supplier_replies_relations AFTER INSERT OR UPDATE ON p
 
 
 --
+-- Name: supplier_connections supplier_scope_identity; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER supplier_scope_identity BEFORE INSERT OR UPDATE ON public.supplier_connections FOR EACH ROW EXECUTE FUNCTION public.so_supplier_scope_identity();
+
+
+--
 -- Name: suppliers suppliers_relations; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE CONSTRAINT TRIGGER suppliers_relations AFTER INSERT OR UPDATE ON public.suppliers DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_relational_guard();
+
+
+--
+-- Name: claims terminal_integrity_claim; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER terminal_integrity_claim AFTER INSERT OR UPDATE ON public.claims DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_terminal_integrity_trigger();
+
+
+--
+-- Name: state_events terminal_integrity_event; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER terminal_integrity_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_terminal_integrity_trigger();
+
+
+--
+-- Name: fulfillment_runs terminal_integrity_fulfillment; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER terminal_integrity_fulfillment AFTER INSERT OR UPDATE ON public.fulfillment_runs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_terminal_integrity_trigger();
 
 
 --
@@ -7886,6 +9638,216 @@ CREATE CONSTRAINT TRIGGER tracking_reservations_relations AFTER INSERT OR UPDATE
 --
 
 CREATE TRIGGER user_consent_events_immutable BEFORE DELETE OR UPDATE ON public.user_consent_events FOR EACH ROW EXECUTE FUNCTION public.so_immutable_guard();
+
+
+--
+-- Name: channel_connections z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.channel_connections FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('sales_source_id,provider,credential_ref,credential_generation,state,external_account_id,expires_at,revoked_at');
+
+
+--
+-- Name: claims z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,external_status_raw,cancel_state,return_state,closed_at,deadline_at,replacement_run_id,supplier_reply_due_at');
+
+
+--
+-- Name: connection_collection_settings z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.connection_collection_settings FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('connection_id,optional_collection_enabled,optional_collection_minutes');
+
+
+--
+-- Name: connection_operations z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.connection_operations FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('connection_id,operation_kind,method,execution_location,enabled,auto_ack_enabled,config_version');
+
+
+--
+-- Name: credential_secrets z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.credential_secrets FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('connection_id,supplier_connection_id,generation,ciphertext,revoked_at');
+
+
+--
+-- Name: delivery_attempts z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.delivery_attempts FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('batch_id,confirmation_kind,confirmed_by,confirmed_at,provider_event_id,room_fingerprint,failure_code');
+
+
+--
+-- Name: fulfillment_runs z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.fulfillment_runs FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,supplier_id,option_snapshot,components_snapshot,mapping_revision,replacement_claim_id,prior_run_id,dispatched_confirmed_at,stopped_at,ended_at,terminal_outcome,current_shipment_id,portal_locked_at,state');
+
+
+--
+-- Name: mapping_rules z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.mapping_rules FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('listing_id,sale_option_id,quantity_multiplier,revision,retired_at');
+
+
+--
+-- Name: option_components z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.option_components FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('sale_option_id,sku_id,units');
+
+
+--
+-- Name: option_cost_versions z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.option_cost_versions FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('sale_option_id,amount_krw,effective_from,initial_backfill');
+
+
+--
+-- Name: order_items z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_id,sales_source_id,listing_id,sale_option_id,mapping_rule_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,dispatch_due_at,gross_line_krw,discount_line_krw,price_basis,cost_version_id,cancel_confirmed_at,return_confirmed_at');
+
+
+--
+-- Name: order_recipients z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.order_recipients FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,encrypted_name,encrypted_phone,phone_kind,encrypted_address,encrypted_postcode,encrypted_memo,privacy_state,masked_at');
+
+
+--
+-- Name: orders z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('sales_source_id,connection_id,ordered_at,paid_at,seller_confirmed_at,payment_confirmed_by');
+
+
+--
+-- Name: po_assignments z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_assignments FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,fulfillment_id,batch_id,line_id');
+
+
+--
+-- Name: po_exclusions z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_exclusions FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('batch_id,order_item_id,reason,override_by,override_at');
+
+
+--
+-- Name: po_lines z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_lines FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
+
+
+--
+-- Name: product_schedules z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.product_schedules FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('enabled,timezone,product_id');
+
+
+--
+-- Name: products z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('name,default_supplier_id,default_schedule_id,representative_image_id,retired_at');
+
+
+--
+-- Name: purchase_orders z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at');
+
+
+--
+-- Name: sale_options z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.sale_options FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('product_id,name,supplier_override_id,schedule_override_id,retired_at');
+
+
+--
+-- Name: sales_listings z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.sales_listings FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('sales_source_id,source_listing_key,external_product_id,external_option_id,product_name_raw,option_text_raw,price_krw,sale_status_raw,missing_since,retired_at,mapping_state');
+
+
+--
+-- Name: sales_sources z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.sales_sources FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('label,kind');
+
+
+--
+-- Name: schedule_slots z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.schedule_slots FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('schedule_id,local_time,day_rule');
+
+
+--
+-- Name: shipments z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.shipments FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,superseded_at');
+
+
+--
+-- Name: skus z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.skus FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('name,supplier_id,supplier_item_code,code');
+
+
+--
+-- Name: supplier_connections z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.supplier_connections FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,platform_name,external_account_id,credential_ref,state,browser_profile_ref,method,retired_at');
+
+
+--
+-- Name: supplier_contacts z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.supplier_contacts FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,encrypted_name,encrypted_phone,encrypted_email,key_reference');
+
+
+--
+-- Name: supplier_replies z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.supplier_replies FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('line_id,claim_id,reply_kind,result,reason,shipment_id,photo_asset_id');
+
+
+--
+-- Name: suppliers z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('name,kind,contact_ref,delivery_channel,send_mode,mode_enabled_at,confirmed_batch_count,confirmation_due_rule,confirmation_due_minutes,template_asset_id,last_room_fingerprint');
+
+
+--
+-- Name: tracking_reservations z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.tracking_reservations FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,shipment_id,tracking_number_key');
 
 
 --
@@ -7937,6 +9899,78 @@ ALTER TABLE ONLY public.asset_intakes
 
 ALTER TABLE ONLY public.asset_intakes
     ADD CONSTRAINT asset_intakes_seller_id_intake_id_fkey FOREIGN KEY (seller_id, intake_id) REFERENCES public.intakes(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_attempts attempt_input; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_attempts
+    ADD CONSTRAINT attempt_input FOREIGN KEY (seller_id, job_id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: purchase_orders batch_delivery_attempt; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_orders
+    ADD CONSTRAINT batch_delivery_attempt FOREIGN KEY (seller_id, id, delivery_attempt_id) REFERENCES public.delivery_attempts(seller_id, batch_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: purchase_orders batch_delivery_evidence; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_orders
+    ADD CONSTRAINT batch_delivery_evidence FOREIGN KEY (seller_id, delivery_evidence_event_id) REFERENCES public.state_events(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: batch_preview_assets batch_preview_assets_seller_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.batch_preview_assets
+    ADD CONSTRAINT batch_preview_assets_seller_id_asset_id_fkey FOREIGN KEY (seller_id, asset_id) REFERENCES public.file_assets(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: batch_preview_assets batch_preview_assets_seller_id_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.batch_preview_assets
+    ADD CONSTRAINT batch_preview_assets_seller_id_batch_id_fkey FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: connection_collection_settings connection_collection_settings_seller_id_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.connection_collection_settings
+    ADD CONSTRAINT connection_collection_settings_seller_id_connection_id_fkey FOREIGN KEY (seller_id, connection_id) REFERENCES public.channel_connections(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_exception_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_exception_id_fkey FOREIGN KEY (seller_id, exception_id) REFERENCES public.exceptions(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_job_id_fkey FOREIGN KEY (seller_id, job_id) REFERENCES public.jobs(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: exception_job_evidence exception_job_evidence_seller_id_state_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exception_job_evidence
+    ADD CONSTRAINT exception_job_evidence_seller_id_state_event_id_fkey FOREIGN KEY (seller_id, state_event_id) REFERENCES public.state_events(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -10476,6 +12510,110 @@ ALTER TABLE ONLY public.supplier_connections
 
 
 --
+-- Name: jobs job_current_input; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jobs
+    ADD CONSTRAINT job_current_input FOREIGN KEY (seller_id, id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_batch_id_fkey FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_job_id_kind_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_job_id_kind_fkey FOREIGN KEY (seller_id, job_id, kind) REFERENCES public.jobs(seller_id, id, kind) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_snapshots job_input_snapshots_seller_id_template_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_snapshots
+    ADD CONSTRAINT job_input_snapshots_seller_id_template_file_id_fkey FOREIGN KEY (seller_id, template_file_id) REFERENCES public.file_assets(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_statuses job_input_statuses_seller_id_job_id_input_revision_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_statuses
+    ADD CONSTRAINT job_input_statuses_seller_id_job_id_input_revision_fkey FOREIGN KEY (seller_id, job_id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_batch_id_fkey FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_fulfillment_id_shipment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_fulfillment_id_shipment_id_fkey FOREIGN KEY (seller_id, fulfillment_id, shipment_id) REFERENCES public.shipments(seller_id, fulfillment_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_job_id_input_revision_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_job_id_input_revision_fkey FOREIGN KEY (seller_id, job_id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_order_item_id_fkey FOREIGN KEY (seller_id, order_item_id) REFERENCES public.order_items(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_input_targets job_input_targets_seller_id_order_item_id_fulfillment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_input_targets
+    ADD CONSTRAINT job_input_targets_seller_id_order_item_id_fulfillment_id_fkey FOREIGN KEY (seller_id, order_item_id, fulfillment_id) REFERENCES public.fulfillment_runs(seller_id, order_item_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_target_observations job_target_observations_seller_id_attempt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_seller_id_attempt_id_fkey FOREIGN KEY (seller_id, attempt_id) REFERENCES public.job_attempts(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_target_observations job_target_observations_seller_id_evidence_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_seller_id_evidence_asset_id_fkey FOREIGN KEY (seller_id, evidence_asset_id) REFERENCES public.file_assets(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: job_target_observations job_target_observations_seller_id_job_id_input_revision_ta_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job_target_observations
+    ADD CONSTRAINT job_target_observations_seller_id_job_id_input_revision_ta_fkey FOREIGN KEY (seller_id, job_id, input_revision, target_id) REFERENCES public.job_input_targets(seller_id, job_id, input_revision, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: intakes retention_discard_event; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10489,6 +12627,54 @@ ALTER TABLE ONLY public.intakes
 
 ALTER TABLE ONLY public.retention_steps
     ADD CONSTRAINT retention_steps_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id);
+
+
+--
+-- Name: runner_scope_login_reports runner_scope_login_reports_seller_id_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_seller_id_command_id_fkey FOREIGN KEY (seller_id, command_id) REFERENCES public.runner_commands(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: runner_scope_login_reports runner_scope_login_reports_seller_id_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_seller_id_device_id_fkey FOREIGN KEY (seller_id, device_id) REFERENCES public.runner_devices(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: runner_scope_login_reports runner_scope_login_reports_seller_id_scope_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_scope_login_reports
+    ADD CONSTRAINT runner_scope_login_reports_seller_id_scope_id_fkey FOREIGN KEY (seller_id, scope_id) REFERENCES public.execution_scopes(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: schedule_default_slots schedule_default_slots_seller_id_settings_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_default_slots
+    ADD CONSTRAINT schedule_default_slots_seller_id_settings_id_fkey FOREIGN KEY (seller_id, settings_id) REFERENCES public.schedule_settings(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: schedule_settings schedule_settings_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.schedule_settings
+    ADD CONSTRAINT schedule_settings_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id);
+
+
+--
+-- Name: supplier_contacts supplier_contacts_seller_id_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_contacts
+    ADD CONSTRAINT supplier_contacts_seller_id_supplier_id_fkey FOREIGN KEY (seller_id, supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -10552,6 +12738,12 @@ CREATE POLICY asset_intakes_owner ON public.asset_intakes TO sellerorder_owner U
 --
 
 ALTER TABLE public.asset_order_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: batch_preview_assets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.batch_preview_assets ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: browser_budget_windows; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10626,6 +12818,12 @@ ALTER TABLE public.collection_checkpoints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.command_receipts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: connection_collection_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.connection_collection_settings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: connection_operations; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10648,6 +12846,12 @@ ALTER TABLE public.delivery_attempts ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.desktop_push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: exception_job_evidence; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exception_job_evidence ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: exception_targets; Type: ROW SECURITY; Schema: public; Owner: -
@@ -10745,6 +12949,30 @@ ALTER TABLE public.job_attempt_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.job_attempts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: job_input_snapshots; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.job_input_snapshots ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: job_input_statuses; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.job_input_statuses ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: job_input_targets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.job_input_targets ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: job_target_observations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.job_target_observations ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: job_targets; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -10836,6 +13064,13 @@ CREATE POLICY migration_owner ON public.asset_order_items TO sellerorder_owner U
 
 
 --
+-- Name: batch_preview_assets migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.batch_preview_assets TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: browser_budget_windows migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -10871,6 +13106,13 @@ CREATE POLICY migration_owner ON public.command_receipts TO sellerorder_owner US
 
 
 --
+-- Name: connection_collection_settings migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.connection_collection_settings TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: connection_operations migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -10896,6 +13138,13 @@ CREATE POLICY migration_owner ON public.delivery_attempts TO sellerorder_owner U
 --
 
 CREATE POLICY migration_owner ON public.desktop_push_subscriptions TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: exception_job_evidence migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.exception_job_evidence TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -10987,6 +13236,34 @@ CREATE POLICY migration_owner ON public.job_attempt_events TO sellerorder_owner 
 --
 
 CREATE POLICY migration_owner ON public.job_attempts TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: job_input_snapshots migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.job_input_snapshots TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: job_input_statuses migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.job_input_statuses TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: job_input_targets migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.job_input_targets TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: job_target_observations migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.job_target_observations TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -11193,6 +13470,13 @@ CREATE POLICY migration_owner ON public.runner_registrations TO sellerorder_owne
 
 
 --
+-- Name: runner_scope_login_reports migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.runner_scope_login_reports TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: sale_options migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -11214,10 +13498,24 @@ CREATE POLICY migration_owner ON public.sales_sources TO sellerorder_owner USING
 
 
 --
+-- Name: schedule_default_slots migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.schedule_default_slots TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: schedule_occurrences migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY migration_owner ON public.schedule_occurrences TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: schedule_settings migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.schedule_settings TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -11281,6 +13579,13 @@ CREATE POLICY migration_owner ON public.state_events TO sellerorder_owner USING 
 --
 
 CREATE POLICY migration_owner ON public.supplier_connections TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: supplier_contacts migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.supplier_contacts TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -11471,6 +13776,12 @@ ALTER TABLE public.runner_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.runner_registrations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: runner_scope_login_reports; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.runner_scope_login_reports ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: sale_options; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -11489,10 +13800,22 @@ ALTER TABLE public.sales_listings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sales_sources ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: schedule_default_slots; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.schedule_default_slots ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: schedule_occurrences; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.schedule_occurrences ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: schedule_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.schedule_settings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: schedule_slots; Type: ROW SECURITY; Schema: public; Owner: -
@@ -11563,6 +13886,12 @@ ALTER TABLE public.state_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.supplier_connections ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: supplier_contacts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.supplier_contacts ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: supplier_replies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -11610,6 +13939,13 @@ CREATE POLICY tenant_scope ON public.asset_order_items TO sellerorder_app USING 
 
 
 --
+-- Name: batch_preview_assets tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.batch_preview_assets TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: browser_budget_windows tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -11645,6 +13981,13 @@ CREATE POLICY tenant_scope ON public.command_receipts TO sellerorder_app USING (
 
 
 --
+-- Name: connection_collection_settings tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.connection_collection_settings TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: connection_operations tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -11670,6 +14013,13 @@ CREATE POLICY tenant_scope ON public.delivery_attempts TO sellerorder_app USING 
 --
 
 CREATE POLICY tenant_scope ON public.desktop_push_subscriptions TO sellerorder_app, sellerorder_delivery USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: exception_job_evidence tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.exception_job_evidence TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -11761,6 +14111,34 @@ CREATE POLICY tenant_scope ON public.job_attempt_events TO sellerorder_app USING
 --
 
 CREATE POLICY tenant_scope ON public.job_attempts TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: job_input_snapshots tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.job_input_snapshots TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: job_input_statuses tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.job_input_statuses TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: job_input_targets tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.job_input_targets TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: job_target_observations tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.job_target_observations TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -11939,6 +14317,13 @@ CREATE POLICY tenant_scope ON public.runner_registrations TO sellerorder_app USI
 
 
 --
+-- Name: runner_scope_login_reports tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.runner_scope_login_reports TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: sale_options tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -11960,10 +14345,24 @@ CREATE POLICY tenant_scope ON public.sales_sources TO sellerorder_app USING ((se
 
 
 --
+-- Name: schedule_default_slots tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.schedule_default_slots TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: schedule_occurrences tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_scope ON public.schedule_occurrences TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: schedule_settings tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.schedule_settings TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -12006,6 +14405,13 @@ CREATE POLICY tenant_scope ON public.state_events TO sellerorder_app USING ((sel
 --
 
 CREATE POLICY tenant_scope ON public.supplier_connections TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: supplier_contacts tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.supplier_contacts TO sellerorder_connector USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -12124,4 +14530,5 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261213133000'),
     ('20261213140000'),
-    ('20261213143000');
+    ('20261213143000'),
+    ('20261214021000');

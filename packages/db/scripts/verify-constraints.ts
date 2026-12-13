@@ -256,7 +256,7 @@ try {
     await rejects("23514", () => insert("runner_commands", { ...commandData, issuance_key: "bad-key", device_key_generation: "2" }));
   });
   await test("V11 terminal 결과 되돌림·발급 상한 변경 거부", async () => {
-    await client.query("UPDATE runner_commands SET state='completed',result_code='ok',completed_at=clock_timestamp() WHERE id=$1", [command]);
+    await client.query("UPDATE runner_commands SET state='completed',result_code='ok',completed_at=clock_timestamp(),session_check_state='로그인됨' WHERE id=$1", [command]);
     await rejects("23514", () => client.query("UPDATE runner_commands SET state='received' WHERE id=$1", [command]));
     await rejects("23514", () => client.query("UPDATE runner_commands SET not_after=not_after+interval '1 minute' WHERE id=$1", [command]));
     await client.query("UPDATE runner_devices SET key_generation=2 WHERE id=$1", [device]);
@@ -408,7 +408,7 @@ try {
     await client.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [file, supplier]);
     await flush();
   });
-  await test("V01 업무 부모 삭제는 RESTRICT", () => rejects("23503", () => client.query("DELETE FROM products WHERE id=$1", [product])));
+  await test("V01 최종 부모 없는 참조는 FK 거부", () => rejects("23503", () => client.query("DELETE FROM products WHERE id=$1", [product])));
   await flush();
   process.stdout.write(`최종 ${passed}개 통과, 전체 검증 데이터 rollback\n`);
 } finally {

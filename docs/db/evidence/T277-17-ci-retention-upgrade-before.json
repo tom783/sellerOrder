@@ -1,0 +1,32 @@
+{
+  "head": "250e3807dd2d415a5af9f2677bdef71dc50454af",
+  "reason": "새 terminal_time_source 열과 기존 row_to_json 원본 bytes 비교의 CI adapter 호환 확인",
+  "steps": [
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/prepare-isolated.ts"
+      ],
+      "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-retention-upgrade.ts"
+      ],
+      "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 356.799292ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.408917ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 217.1875ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 61.125333ms\n",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    actor_id: '751c9004-80e2-4198-a1d5-8ae6c94855ba',\n    actor_type: 'owner',\n    aggregate_version: 2,\n    ai_task_id: null,\n...\n    seller_id: '1ef612de-396c-46b5-a83f-20ab86a705bd',\n+   terminal_time_source: null,\n    to_state: '폐기됨',\n    transaction_id: '1389',\n    transition_id: 'TRN-INT-05',\n    updated_at: '2026-12-14T04:01:52.338341+09:00'\n  }\n\n    at file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-retention-upgrade.ts:115:12\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: {\n    id: 'b2ee2f8f-369a-4216-9406-8906e1e20e8c',\n    seller_id: '1ef612de-396c-46b5-a83f-20ab86a705bd',\n    domain: 'intake',\n    connection_id: null,\n    job_id: null,\n    fulfillment_id: null,\n    batch_id: null,\n    claim_id: null,\n    exception_id: null,\n    intake_id: 'd1d61425-9fed-4ab2-bf3b-fbefb3e29f58',\n    listing_id: null,\n    ai_task_id: null,\n    device_id: null,\n    registration_id: null,\n    sale_option_id: null,\n    transition_id: 'TRN-INT-05',\n    from_state: '확인필요',\n    to_state: '폐기됨',\n    actor_type: 'owner',\n    actor_id: '751c9004-80e2-4198-a1d5-8ae6c94855ba',\n    reason_code: null,\n    occurred_at: '2018-12-08T10:00:00+09:00',\n    recorded_at: '2026-12-14T04:01:52.338341+09:00',\n    policy_revision: '보존할 원 사건 판',\n    correlation_id: '8ce06d98-3049-41d9-9dcc-500893411679',\n    created_at: '2026-12-14T04:01:52.338341+09:00',\n    updated_at: '2026-12-14T04:01:52.338341+09:00',\n    transaction_id: '1389',\n    aggregate_version: 2,\n    terminal_time_source: null\n  },\n  expected: {\n    id: 'b2ee2f8f-369a-4216-9406-8906e1e20e8c',\n    seller_id: '1ef612de-396c-46b5-a83f-20ab86a705bd',\n    domain: 'intake',\n    connection_id: null,\n    job_id: null,\n    fulfillment_id: null,\n    batch_id: null,\n    claim_id: null,\n    exception_id: null,\n    intake_id: 'd1d61425-9fed-4ab2-bf3b-fbefb3e29f58',\n    listing_id: null,\n    ai_task_id: null,\n    device_id: null,\n    registration_id: null,\n    sale_option_id: null,\n    transition_id: 'TRN-INT-05',\n    from_state: '확인필요',\n    to_state: '폐기됨',\n    actor_type: 'owner',\n    actor_id: '751c9004-80e2-4198-a1d5-8ae6c94855ba',\n    reason_code: null,\n    occurred_at: '2018-12-08T10:00:00+09:00',\n    recorded_at: '2026-12-14T04:01:52.338341+09:00',\n    policy_revision: '보존할 원 사건 판',\n    correlation_id: '8ce06d98-3049-41d9-9dcc-500893411679',\n    created_at: '2026-12-14T04:01:52.338341+09:00',\n    updated_at: '2026-12-14T04:01:52.338341+09:00',\n    transaction_id: '1389',\n    aggregate_version: 2\n  },\n  operator: 'deepStrictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    }
+  ]
+}

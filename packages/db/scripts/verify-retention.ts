@@ -13,6 +13,7 @@ const id = randomUUID;
 let passed = 0;
 type Values = Record<string, unknown>;
 async function insert(table: string, values: Values) {
+  if (table === "state_events" && values.domain === "fulfillment" && ["발송처리완료", "이행중단"].includes(String(values.to_state))) values.terminal_time_source = values.to_state === "이행중단" ? "channel" : "shipment_confirmation";
   const keys = Object.keys(values);
   return (await db.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, n) => `$${n + 1}`).join(",")}) RETURNING id`, Object.values(values))).rows[0].id as string;
 }
@@ -146,13 +147,13 @@ try {
   await check("수동 폐기는 DB 수용 시각·입금 지연 폐기는 원 payment_due_at+30일", async () => {
     const manual = await intake(now.toISOString());
     const before = await scalar("SELECT clock_timestamp() value") as Date;
-    await role("app", a.seller, async () => { await db.query("SELECT so_discard_intake($1,'manual')", [manual]); });
+    await role("app", a.seller, async () => { await db.query("SELECT so_discard_intake_manual($1)", [manual]); });
     await flush();
     const accepted = await scalar("SELECT discarded_at value FROM intakes WHERE id=$1", [manual]) as Date;
     assert(accepted >= before && accepted <= new Date());
     await db.query("SAVEPOINT late_manual");
     const late = await intake("2018-12-01T01:00Z");
-    await role("app", a.seller, async () => { await db.query("SELECT so_discard_intake($1,'manual')", [late]); });
+    await role("app", a.seller, async () => { await db.query("SELECT so_discard_intake_manual($1)", [late]); });
     await flush();
     assert.equal(await scalar("SELECT discarded_at=auto_discard_due_at AND discard_reason='TRN-INT-10' value FROM intakes WHERE id=$1", [late]), true);
     assert.equal(await scalar("SELECT count(*)::integer value FROM outbox_events o JOIN state_events e ON e.id=o.event_id WHERE e.intake_id=$1 AND o.topic='intake.auto_discarded'", [late]), 1);
