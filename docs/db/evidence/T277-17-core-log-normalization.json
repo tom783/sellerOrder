@@ -1,0 +1,29 @@
+{
+  "rule": "psql 표 출력의 행 끝 space/tab만 제거. 명령·값·stdout/stderr 내용·exit은 동일하며 원본은 rawCommit에서 재현",
+  "files": [
+    {
+      "file": "docs/db/evidence/T277-17-core-v2-first.log",
+      "rawCommit": "21c8e52c360b6228f46722df085953d3b1773854",
+      "rawSHA256": "769ff84665bf488e6c032eec9c9df57e7790093ee8929495907d2cdbb6d10005",
+      "normalizedSHA256": "d3bc9c8e959e080818f42dae2a3bb50f37645795e63b3f31fc12cea9ac92f1ad"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-v2-second.log",
+      "rawCommit": "21c8e52c360b6228f46722df085953d3b1773854",
+      "rawSHA256": "576ea5ecddbac43d34a53dcb24800000225fd022e6f527dd28a01c51d8f67f36",
+      "normalizedSHA256": "b7d2884f26250962de2bde174a1f6ec5e930a2c505a6df3bbc70fa4885d10b71"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-v2-third.log",
+      "rawCommit": "21c8e52c360b6228f46722df085953d3b1773854",
+      "rawSHA256": "8f8ca853ec1db9b19b3a294ccdc83d798e85fc8da8d5a7985724f5993e9c5cfb",
+      "normalizedSHA256": "bff1c35a9ed9ff474a0ddea31b1c887a2462e5d6257b4aa9fbf448f43a05111c"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-v2.log",
+      "rawCommit": "21c8e52c360b6228f46722df085953d3b1773854",
+      "rawSHA256": "90e2995661dab8774fc8350ee8d64efe8561c7366e85d4c24c0bf2c6936656f5",
+      "normalizedSHA256": "8b8affc4f95bfeed9a7500c45d936f6c060244cf3cf934a74d2be4d29f014577"
+    }
+  ]
+}

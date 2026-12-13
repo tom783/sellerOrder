@@ -54,3 +54,5 @@ DB bytea fixture는 실제 암호화/복호화 증거가 아니다. DB로 외부
 실제 wire 차이도 발견했다. R47/R48 보존 답은 category=연결/실행기이고 migration:148의 분기 CHECK가 이를 사용하지만, 지정 e98b253의 OpenAPI Exception:23914·24056은 enum/const가 **연결·실행기**다. 응답 투영을 임의 발명하거나 API 파일을 고치지 않고 조정자에게 저장 리터럴 정합 결정과 BE 소비자 인계를 묶어 요청한다. 질문 전까지 저장 모델은 누적 승인 문자열을 보존하며 이1차 PR을 ready로 선언하지 않는다.
 
 보관 CI fixture 한 곳은 최종 core V2 뒤 전역 SQL 치환을 제거하고 실제 TRN-ORD-07 INSERT만 typed 출처를 넣도록 좁혔다. 이 파일은 로컬 core V2 실행 대상이 아니며 [변경 전후 hash/실제 PG PREPARE 결과](evidence/T277-17-core-post-v2.json)를 별도로 보존했다. 최신 CI 보관 suite의 실행 결과와 혼동하지 않는다.
+
+PSQL 표 출력의 행 끝 공백은 diff 검사에 맞춰 정규화했다. [원본 commit/hash와 정규화 hash](evidence/T277-17-core-log-normalization.json)를 보존했으며 명령/값/오류/exit 판정은 바꾸지 않았다.

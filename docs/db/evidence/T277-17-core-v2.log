@@ -225,22 +225,22 @@ Error: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록
 종료: 0
 $ psql <격리 접속 환경> -X -v ON_ERROR_STOP=1 -f packages/db/scripts/preflight-g09.sql
 BEGIN
-               check_name               | violations 
+               check_name               | violations
 ----------------------------------------+------------
  current_supplier_connection_duplicates |          0
 (1 row)
 
-           check_name            | violations 
+           check_name            | violations
 ---------------------------------+------------
  terminal_clock_or_event_missing |          0
 (1 row)
 
-                 check_name                 | violations 
+                 check_name                 | violations
 --------------------------------------------+------------
  cancel_complete_active_fulfillment_missing |          0
 (1 row)
 
-       check_name       | violations 
+       check_name       | violations
 ------------------------+------------
  cleanup_app_membership |          0
 (1 row)
