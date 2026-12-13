@@ -2,7 +2,7 @@
   "migrationChecksums": {
     "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
     "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
-    "20261213143000_order_retention.sql": "8efb0850c0971cee8df58f189d0b5c823165166ac0fe3aff9c47049694551956"
+    "20261213143000_order_retention.sql": "b5ff99cdd96a4440dd857c32219f0a7f979e00f66886e40d0b0bd5794b2dcb88"
   },
   "schema": [
     {

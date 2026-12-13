@@ -145,6 +145,13 @@ try {
     await flush();
     const accepted = await scalar("SELECT discarded_at value FROM intakes WHERE id=$1", [manual]) as Date;
     assert(accepted >= before && accepted <= new Date());
+    await db.query("SAVEPOINT late_manual");
+    const late = await intake("2018-12-01T01:00Z");
+    await role("app", a.seller, async () => { await db.query("SELECT so_discard_intake($1,'manual')", [late]); });
+    await flush();
+    assert.equal(await scalar("SELECT discarded_at=auto_discard_due_at AND discard_reason='TRN-INT-10' value FROM intakes WHERE id=$1", [late]), true);
+    assert.equal(await scalar("SELECT count(*)::integer value FROM outbox_events o JOIN state_events e ON e.id=o.event_id WHERE e.intake_id=$1 AND o.topic='intake.auto_discarded'", [late]), 1);
+    await db.query("ROLLBACK TO SAVEPOINT late_manual");
     const payment = await intake("2020-01-01T00:00Z", "결제대기");
     await db.query("UPDATE intakes SET seller_confirmed_at='2020-01-01T00:00Z',payment_due_at='2020-01-03T00:00Z' WHERE id=$1", [payment]);
     await role("cleanup", a.seller, async () => {

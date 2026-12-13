@@ -163,7 +163,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION '판매자 대상 없음' USING ERRCODE='42501'; END IF;
   t:=clock_timestamp();
   IF i.state='폐기됨' THEN RETURN i.discard_event_id; END IF;
-  IF p_mode='auto' AND public.so_intake_discard_rule(i.state,i.seller_confirmed_at,i.auto_discard_due_at,i.payment_due_at,t)='TRN-INT-10' THEN
+  IF p_mode IN ('auto','manual') AND public.so_intake_discard_rule(i.state,i.seller_confirmed_at,i.auto_discard_due_at,i.payment_due_at,t)='TRN-INT-10' THEN
     effective:=i.auto_discard_due_at; tr:='TRN-INT-10';
   ELSIF p_mode='payment' AND public.so_intake_discard_rule(i.state,i.seller_confirmed_at,i.auto_discard_due_at,i.payment_due_at,t)='TRN-INT-06' THEN effective:=i.payment_due_at; tr:='TRN-INT-06';
   ELSIF p_mode='manual' AND i.state='확인필요' AND EXISTS(SELECT 1 FROM sellers WHERE id=s AND owner_user_id=public.so_user_id()) THEN
@@ -172,7 +172,7 @@ BEGIN
   UPDATE intakes SET state='폐기됨',version=version+1,discarded_at=effective,discard_event_id=e,discard_reason=tr,updated_at=t WHERE id=i.id;
   INSERT INTO state_events(id,seller_id,domain,intake_id,transition_id,from_state,to_state,actor_type,actor_id,occurred_at,recorded_at,policy_revision,correlation_id,aggregate_version)
     VALUES(e,s,'intake',i.id,tr,i.state,'폐기됨',CASE WHEN actor IS NULL THEN 'system' ELSE 'owner' END,actor,effective,t,public.so_retention_policy(),e,i.version+1);
-  IF p_mode='auto' THEN INSERT INTO outbox_events(seller_id,event_id,topic,payload_version,payload_redacted)
+  IF tr='TRN-INT-10' THEN INSERT INTO outbox_events(seller_id,event_id,topic,payload_version,payload_redacted)
     VALUES(s,e,'intake.auto_discarded','1',jsonb_build_object('intake_id',i.id)); END IF;
   RETURN e;
 END $$;
