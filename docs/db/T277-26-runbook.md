@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 미확인 생성+168시간 | `so_discard_intake(id,'auto')`: 부모 잠금 뒤 fresh DB 시각·현재 상태 확인, TRN-INT-10·원 기한·목록 알림 outbox 원자 반영 | BE의 인증/tenant 전달·알림 소비·실제 통합 별도 |
 | 입금 기한 초과 | 같은 함수의 `payment`: 정확히 `DB 시각 > payment_due_at`, 유효 폐기 시각은 원 `payment_due_at` | 확인된 결제대기는 생성7일 폐기의 대상이 아님 |
-| 수동 폐기 | 같은 함수의 `manual`: 신뢰한 user context가 대표와 일치해야 하며 DB가 잠금 뒤 수용한 현재 시각 사용 | API의 대표 인증·세션/대상 권한 확인 별도 |
+| 수동 폐기 | 같은 함수의 `manual`: 미도래 때 대표 user context와 DB 수용 시각 사용. 이미 미확인7일이 도래했으면 TRN-INT-10 원 기한/알림을 우선 적용 | API의 대표 인증·세션/대상 권한 확인 별도 |
 | 폐기+720시간 / 주문 가림 | `so_purge_pii(kind,id)`: DB 민감 값 제거·`pii_db` 단계 완료, 주문은 TRN-ORD-32/33 | 객체 단계는 별도이며 이 반환만으로 전체 PII 파기를 완료 처리하지 않음 |
 | 객체 원본/사본 | `so_prepare_asset_purge` → 외부 작업 → `so_finish_asset_purge` | 실행자는 모든 버전·미완료 업로드·복제·캐시·로컬 임시본의 실제 삭제 결과를 확인. 이번 시험은 합성 결과 전달만 검증 |
 | 기록5년 | 저장 시계와 `so_purge_record_primitive`를 검증하되 primitive는 owner 전용 | **T277-27의 공유 참조 분리·파기 증거 종료 계약 확정 전 기능 개방 차단**. cleanup의 공개 `so_purge_record`는 항상 `55000` |

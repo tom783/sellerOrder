@@ -49,7 +49,9 @@ pnpm build
 git diff --check
 ```
 
-2026-12-14 00:06 KST **최종 V2 1회 통과·재실행0**. 입력 구현 head는 `b14e4528bfba360e469026b65179c1e50b4dbd2a`이며 이후 변경은 검증 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `8efb0850c0971cee8df58f189d0b5c823165166ac0fe3aff9c47049694551956`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다.
+2026-12-14 00:15 KST **수정판 최종 V2 통과·수정 후 재실행1회**. 입력 구현 head는 `b708935cd9bbfb85c459c2e48d9349041a587836`이며 이후 변경은 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `b5ff99cdd96a4440dd857c32219f0a7f979e00f66886e40d0b0bd5794b2dcb88`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다.
+
+00:06의 [초회 V2](evidence/T277-26-v2-first.log)/[초회 입력](evidence/T277-26-db-inputs-first.json)은 당시 시험을 통과했지만, 자가 검토에서 기한 뒤 수동 폐기가 자동 폐기의 원 기한을 늦출 수 있는 미포착 경로를 발견했다. `manual` 요청에도 도래한 TRN-INT-10/원 기한/알림을 우선 적용하고 회귀 사례를 추가한 뒤 전체 DB·저장소 V2를 재검증했다. 초회 판정을 현재 코드의 판정으로 재사용하지 않는다. 총 V2 실행은 초회+수정판 두 번이며 수정 후 재실행은 허용 상한 안의 1회다.
 
 | 실행 | 실제 결과·증거 |
 | --- | --- |
@@ -61,9 +63,9 @@ git diff --check
 | Q21 / 분포 | 합성 intake6000/각 후보300/제한50, 실제 cleanup RLS/열 권한으로 auto·PII·기록 후보의 자연 계획/ANALYZE/BUFFERS 기록. `q21_seller_auto_discard`, `q21_intake_pii`, `q21_intake_record` 사용. small synthetic 표본이며 운영 성능 보장 아님 |
 | 저장소 전수 | Node26.15.0·pnpm12.29.0, lint/typecheck/unit(4파일·5개)/build·diff 공백 모두 종료0. [저장소 V2 로그](evidence/T277-26-static-v2.log). 실제 DB 시험/원격 CI와 별도 판정 |
 
-검증 경로의 하네스 벽시계는 clean7260ms, initial4581ms, upgrade/restore3320ms, 부적합 자료1462ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
+수정판 검증 경로의 하네스 벽시계는 clean7908ms, initial4899ms, upgrade/restore3452ms, 부적합 자료1504ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
 
-추가 V1 계측은 동결된 upgrade 도구의 작업 전용 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL224.862ms, 해당 구간311ms, intake 전체 관계565248→745472bytes, WAL1996992bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 관측이며 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. DB 입력23개는 이후에도 manifest와 일치한다.
+추가 V1 계측은 동결된 upgrade 도구의 작업 전용 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL225.190ms, 해당 구간310ms, intake 전체 관계557056→745472bytes, WAL1996520bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 관측이며 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. DB 입력23개는 이후에도 manifest와 일치한다.
 
 ## 시험의 판정 범위
 
