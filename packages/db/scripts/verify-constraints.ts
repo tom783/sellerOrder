@@ -28,7 +28,7 @@ async function test(name: string, run: () => Promise<void>) {
   passed++;
   process.stdout.write(`통과 ${String(passed).padStart(2, "0")} ${name}\n`);
 }
-async function rejects(code: string, run: () => Promise<unknown>) {
+async function rejects(code: string, run: () => Promise<unknown>, message?: string) {
   await client.query("SAVEPOINT negative_case");
   try {
     await run();
@@ -36,6 +36,7 @@ async function rejects(code: string, run: () => Promise<unknown>) {
   } catch (error) {
     await client.query("ROLLBACK TO SAVEPOINT negative_case");
     assert.equal((error as { code?: string }).code, code, (error as Error).message);
+    if (message) assert.equal((error as Error).message, message);
     return;
   }
   throw new Error(`거부되어야 하는 쓰기가 허용됐습니다. 예상 SQLSTATE=${code}`);
@@ -65,6 +66,51 @@ try {
     return { user, seller };
   }
   const a = await owner("격리-A"), b = await owner("격리-B");
+  const snapshotTables = ["ai_claims", "runner_commands", "job_attempts", "human_checks", "job_write_permits"];
+  const contextError = "snapshot 판매자 문맥 누락/불일치";
+  // owner 정책은 모든 행을 허용한다. RLS가 아닌 guard 자체의 오류/실행 순서를 대조한다.
+  await test("보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부", async () => {
+    assert.equal((await client.query("SELECT current_setting('app.seller_id',true) seller")).rows[0].seller, null);
+    await client.query("SET LOCAL ROLE sellerorder_owner");
+    try {
+      for (const table of snapshotTables) await rejects("42501", () => insert(table, { seller_id: a.seller }), contextError);
+    } finally { await client.query("RESET ROLE"); }
+  });
+  await test("보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부", async () => {
+    await asRole("sellerorder_owner", "", async () => {
+      for (const table of snapshotTables) {
+        await rejects("42501", () => insert(table, { seller_id: a.seller }), contextError);
+        await rejects("42501", () => insert(table, { seller_id: null }), contextError);
+      }
+    });
+  });
+  await test("보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부", async () => {
+    await asRole("sellerorder_owner", a.seller, async () => {
+      for (const table of snapshotTables) await rejects("42501", () => insert(table, { seller_id: b.seller }), contextError);
+    });
+  });
+  await test("보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant", async () => {
+    await asRole("sellerorder_owner", a.seller, async () => {
+      await client.query("CREATE FUNCTION public.so_default_execute_probe() RETURNS integer LANGUAGE sql AS 'SELECT 27724'");
+      const acl = (await client.query(`SELECT pg_get_userbyid(proowner) owner,
+        EXISTS(SELECT 1 FROM aclexplode(coalesce(proacl,acldefault('f',proowner))) WHERE grantee=0 AND privilege_type='EXECUTE') public_execute
+        FROM pg_proc WHERE oid='public.so_default_execute_probe()'::regprocedure`)).rows[0];
+      assert.deepEqual(acl, { owner: "sellerorder_owner", public_execute: false });
+      assert.equal((await client.query("SELECT public.so_default_execute_probe() value")).rows[0].value, 27724);
+    });
+    for (const role of ["app", "auth", "connector", "delivery", "cleanup"]) {
+      await asRole(`sellerorder_${role}`, a.seller, () => rejects("42501", () => client.query("SELECT public.so_default_execute_probe()")));
+    }
+    await asRole("sellerorder_owner", a.seller, async () => {
+      await client.query("GRANT EXECUTE ON FUNCTION public.so_default_execute_probe() TO sellerorder_app");
+    });
+    await asRole("sellerorder_app", a.seller, async () => {
+      assert.equal((await client.query("SELECT public.so_default_execute_probe() value")).rows[0].value, 27724);
+      assert.equal((await client.query("SELECT so_seller_id() seller")).rows[0].seller, a.seller);
+    });
+    await asRole("sellerorder_auth", a.seller, () => rejects("42501", () => client.query("SELECT public.so_default_execute_probe()")));
+    await asRole("sellerorder_owner", a.seller, async () => { await client.query("DROP FUNCTION public.so_default_execute_probe()"); });
+  });
   const source = await insert("sales_sources", { seller_id: a.seller, kind: "toss", label: "시험 판매 경로" });
   const otherSource = await insert("sales_sources", { seller_id: a.seller, kind: "toss", label: "다른 계정" });
   const sourceB = await insert("sales_sources", { seller_id: b.seller, kind: "toss", label: "B" });
@@ -197,6 +243,12 @@ try {
   const device = await insert("runner_devices", { seller_id: a.seller, state: "연결됨", public_key: "격리-공개키", key_generation: "1", device_name: "시험", os: "macOS", app_version: "1", min_version_seen: "1" });
   await test("V04 판매자당 미회수 기기 하나", () => rejects("23505", () => insert("runner_devices", { seller_id: a.seller, state: "연결됨", public_key: "두번째", key_generation: "1", device_name: "시험2", os: "macOS", app_version: "1", min_version_seen: "1" })));
   const commandData = { seller_id: a.seller, runner_device_id: device, device_key_generation: "1", recovery_epoch: epoch, kind: "session_check", scope_id: scope, issuance_key: "session-check-1", state: "pending", issued_at: now, not_after: far, effect_uncertain: false };
+  await test("보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부", async () => {
+    await asRole("sellerorder_app", b.seller, () => rejects("42501", () => insert("runner_commands", { ...commandData, issuance_key: "cross-seller" }), contextError));
+    await asRole("sellerorder_app", a.seller, async () => {
+      await insert("runner_commands", { ...commandData, issuance_key: "app-matching-context" });
+    });
+  });
   const command = await insert("runner_commands", commandData);
   await test("V11 stable issuance 중복·잘못된 복구/기기 세대 거부", async () => {
     await rejects("23505", () => insert("runner_commands", commandData));
@@ -216,6 +268,15 @@ try {
   await client.query("UPDATE jobs SET state='실행중',version=1,not_after=$1,recovery_epoch=$2 WHERE id=$3", [far, epoch, job]);
   await insert("state_events", { seller_id: a.seller, domain: "job", job_id: job, transition_id: "TRN-JOB-01", from_state: "예약됨", to_state: "실행중", actor_type: "system", occurred_at: now, policy_revision: "r7", correlation_id: id(), aggregate_version: "1" });
   const attempt = await insert("job_attempts", { seller_id: a.seller, job_id: job, sequence: "1", lease_id: lease, lease_generation: "1", recovery_epoch: epoch, not_after: far, started_at: now });
+  await test("보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로", async () => {
+    await client.query("SAVEPOINT human_check_case");
+    await asRole("sellerorder_app", a.seller, async () => {
+      const runnerAttempt = await insert("job_attempts", { seller_id: a.seller, job_id: job, sequence: "2", lease_id: lease, lease_generation: "1", runner_device_id: device, device_key_generation: "2", recovery_epoch: epoch, not_after: far, started_at: now });
+      await insert("human_checks", { seller_id: a.seller, job_id: job, attempt_id: runnerAttempt, lease_id: lease, runner_device_id: device, scope_id: scope, lease_generation: "1", device_key_generation: "2", recovery_epoch: epoch, gate: "login", state: "waiting", expires_at: later, requested_at: now });
+      await flush();
+    });
+    await client.query("ROLLBACK TO SAVEPOINT human_check_case");
+  });
   const permitData = { seller_id: a.seller, job_id: job, attempt_id: attempt, lease_id: lease, lease_generation: "1", recovery_epoch: epoch, receipt_id: receipt, guard_revision: "0", pre_observation_refs: [], write_started_at: now, expires_at: later, not_after: far, confirmation_until: new Date(far.getTime() + 300_000) };
   await test("V17 허가 한 행 CHECK와 시도 snapshot 상한 검증", async () => {
     await rejects("23514", () => insert("job_write_permits", { ...permitData, expires_at: now }));

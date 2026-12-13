@@ -8,19 +8,21 @@
 
 작업 공간 `/Users/hellground/orca/workspaces/sellerOrder/T277-20-GCP-infra`, 작업 브랜치 `tom783/T277-20-GCP-infra`에서 작성한다. 원본 체크아웃은 수정하지 않는다. 착수 fetch 기준 `origin/main=fd17d3488fb35343fae0e5958083f46d9e7e3b20`에서 시작했고, [로컬 기간 기획 PR #7](https://github.com/tom783/sellerOrder/pull/7)·[공급사 정책 PR #10](https://github.com/tom783/sellerOrder/pull/10)·코디네이터 추가 지정 [DB draft.6 PR #9](https://github.com/tom783/sellerOrder/pull/9)을 인수해 **`4902eeed61c8445061ebdae7062591fdd267e719`**의 최신 승인 main 파일을 대조했다. 작업 브랜치만 fast-forward했다. 최초 범위 INFRA.md에 **개발 총괄 R34(2026-12-13)의 명시적 추가 범위인 인프라 결정행 `wiki/decisions.md`·원장 도구가 쓴 `wiki/log.md`**만 더하며, 다른 계약/구현은 수정하지 않고 12절 후속으로 넘긴다.
 
-최종 작성 베이스는 로컬 기동 기반 [PR #8](https://github.com/tom783/sellerOrder/pull/8)까지 승인된 **`5c2791b79fcf8ca7e863e591fc166c69293a743b`**다. 위 계약 입력은 이 커밋에서도 같은 판이며 [LOCAL](../LOCAL.md)의 기동 범위만 추가 대조했다. 현재 구현은 PG17·migrate→web/worker의 **health 골격**이며 업무 화면·스케줄러·Electron 기동·암호화/백업/파기 완성 증거가 아니다. 이 문서의 로컬 기능 사용은 진행 목표/단계 계약이며 구현 완료 보고가 아니다.
+최초 제안 작성 베이스는 로컬 기동 기반 [PR #8](https://github.com/tom783/sellerOrder/pull/8)까지 승인된 **`5c2791b79fcf8ca7e863e591fc166c69293a743b`**다. 위 계약 입력은 이 커밋에서도 같은 판이며 [LOCAL](../LOCAL.md)의 기동 범위만 추가 대조했다. 현재 구현은 PG17·migrate→web/worker의 **health 골격**이며 업무 화면·스케줄러·Electron 기동·암호화/백업/파기 완성 증거가 아니다. 이 문서의 로컬 기능 사용은 진행 목표/단계 계약이며 구현 완료 보고가 아니다.
+
+이번 검토 수정에서 PR 충돌을 해소하며 최신 승인 **`origin/main=ecbc6c8d327cec19eaa265aa70261467ce3d73a2`**([DB 보안 PR12](https://github.com/tom783/sellerOrder/pull/12)·[CI 연결 PR11](https://github.com/tom783/sellerOrder/pull/11))을 작업 브랜치에 merge 인수했다. 다른 파일은 승인 main 그대로이며 직접 수정하지 않았다. **CI_PLAN은 같은 CI-PLAN-draft-4의 새 승인 파일 `4e551a0c642fae136b1a0a9576db35ec430dcc49`**로, 3절 integration의 **PG/pg_dump17.12 고정·db:verify/socket 격리·db:schema:check·db:types:check 연결**만 추가됐다. CI_PLAN4·4-1절 배포 전제/관문은 기존 입력과 같다. 원가·보존·구성 정책은 바꾸지 않고, GCP/amd64 수렴은 여전히 제안판 병합 뒤 T277-22다.
 
 | 입력 | 읽은 범위·판 | 마지막 변경 커밋 |
 |---|---|---|
 | [INFRA 이전 판](https://github.com/tom783/sellerOrder/blob/da827fb/docs/contracts/INFRA.md) | draft-4 전체, 특히 8절의 토스 출구 조건 | `da827fb` |
 | [TECH_SPEC](../tech/TECH_SPEC.md) | 0.2.0-p2, 5절의 프로세스·PG17·ARM·배포 전제 및 직접 참조되는 1-5·1-8·3-4 | `e56ab8e` |
-| [CI_PLAN](../tech/CI_PLAN.md) | CI-PLAN-draft-4, 4·4-1절 및 CI 7잡/문서 경로·ARM 기록(1-1·3절) | `11fbaca` |
+| [CI_PLAN](../tech/CI_PLAN.md) | CI-PLAN-draft-4, 4·4-1절 및 CI 7잡/문서 경로·ARM 기록(1-1·3절). 이번 승인 main의 3절 PG/pg_dump17.12·DB 검사 연결 추가 인수, 4·4-1절 동일 | 최초 `11fbaca` → 최신 `4e551a0`(병합 `ecbc6c8`) |
 | [DB](DB.md) | **0.1.0-draft.6**, 3.4~3.5·6·8~10절, 특히 §9·9.4·10.4의 유효 파기 기한/복구 차단. PR #4·개발 총괄 R31/R33 근거의 추가 지정판 | `39c1b2d`(병합 `4902eee`) |
 | [API](API.md) | 0.1.0-draft.3, INFRA가 소비하는 실행기·비밀·파일·알림·기한 경계만 | `84f88f4` |
 | [SERVICE_SPEC](../SERVICE_SPEC.md) / [planning](../planning/index.json) | r7-draft-2026-12-12, 0절 로컬 기간·**DEC-007 개정**·BR-009/011/016·DEC-035 및 연결된 보존 전이. 부록은 수정하지 않음 | `635a5e8` / `d92a47b`(DEC-035 도입 `6d9160d`) |
 | [CORE_VALUE](../CORE_VALUE.md), [위키](../../wiki/index.md), [결정](../../wiki/decisions.md) | 상품 기준·위키 주인/현행 결정. 결정 페이지 주인 **서비스 기획 총괄** | 고정 main에서 읽음 |
 
-입력 파일 SHA256: INFRA draft-4 `89e51d056fc21ce003b2cf0e1f43fd26d892a961c97c99d900bab29bae9bfc8d`, TECH_SPEC `99650245aed73da25618df6f3a335c707dc884e8726a9a41f54e9b4ae717a73f`, CI_PLAN `a7ea59b82b2fa5a5b3a9498352f3a2ee5249c08058976756c77a3604f634f6b6`, DB draft.6 `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68`, API `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd`. 문서 본문의 **확정**은 기획/오너 결정, **추천/제안**은 인프라 설계, **가정**은 원가 계산 입력, **실측**은 실제 시험만 뜻한다.
+입력 파일 SHA256: INFRA draft-4 `89e51d056fc21ce003b2cf0e1f43fd26d892a961c97c99d900bab29bae9bfc8d`, TECH_SPEC `99650245aed73da25618df6f3a335c707dc884e8726a9a41f54e9b4ae717a73f`, CI_PLAN 최초 입력 `a7ea59b82b2fa5a5b3a9498352f3a2ee5249c08058976756c77a3604f634f6b6`·최신 승인 입력 `df30d1bd5f922b6606d8a3abb51883e62582c40e9860f27bd947980e52259ed2`, DB draft.6 `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68`, API `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd`. 문서 본문의 **확정**은 기획/오너 결정, **추천/제안**은 인프라 설계, **가정**은 원가 계산 입력, **실측**은 실제 시험만 뜻한다.
 
 ### 1-1. 지금과 배포 직전의 단계
 
