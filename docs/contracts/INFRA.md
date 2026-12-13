@@ -312,7 +312,7 @@ PG 알림 ID·대상·원인·발생/긴급 시각을 outbox로 전달한다. PC
 | 기타 객체 | [동일 Storage 가격](https://cloud.google.com/storage/pricing#storage-pricing) | 파일20+배포5+원장/상태/여유5=30GiB×0.023 | 0.690000 |
 | 객체 쓰기/목록·읽기 | [Storage operations](https://cloud.google.com/storage/pricing#operations-pricing): regional flat Standard A0.005/1,000, B0.0004/1,000 | **전체5버킷/백업/복원/원장** A100,000·B500,000: 100×.005+500×.0004 | 0.700000 |
 | 객체 직접 다운로드 | [Storage 인터넷 전송](https://cloud.google.com/storage/pricing#network-pricing): 한국 포함 아시아(중국 제외) **0.12/GiB** | 썸네일/배포물 등20GiB×0.12. 민감 파일은 VM 경유분에 포함 | 2.400000 |
-| VM 인터넷 egress | [Premium 네트워크 가격](https://cloud.google.com/vpc/network-pricing#internet_data_transfer): 서울→한국 **0.19/GiB**(첫1TiB), 북미/일반아시아0.12 | API/SSE/WSS·민감 다운로드·외부 요청 합계10GiB를 높은 한국 요금으로 산정 | 1.900000 |
+| VM 인터넷 egress | [Premium 네트워크 가격](https://cloud.google.com/vpc/network-pricing#internet_data_transfer): **서울 출발→한국/북미/유럽0.19/GiB**(첫10TiB), 일반아시아0.19(첫1TiB)·중국0.23(첫10TiB) | API/SSE/WSS·민감 다운로드·외부 요청 합계10GiB를 한국 요금으로 산정. Iowa 기본표의0.12를 서울에 적용하지 않음 | 1.900000 |
 | 같은 리전 데이터 이동 | [GCS 전송](https://cloud.google.com/storage/pricing#network-pricing)·[Artifact 전송](https://cloud.google.com/artifact-registry/pricing#data-transfer) | 서울 GCS↔VM·서울 레지스트리→VM은 동일 리전, 별도 과금0. 해외/교차리전/외부 CI pull은 포함 안 함 | 0 |
 | 로그/감사 | [Logging 가격](https://cloud.google.com/products/observability/pricing): 유입0.50/GiB, 30일 초과 보존0.01/GiB월 | 5×.50+감사 추가2×.01 | 2.520000 |
 | 유료 custom metrics/API | [Monitoring 가격](https://cloud.google.com/products/observability/pricing):0.258/MiB, read0.50/백만 시계열 | 5MiB×.258 +100,000/1,000,000×.50. 기본 GCE 지표 무료 | 1.340000 |
