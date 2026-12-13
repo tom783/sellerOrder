@@ -1,12 +1,12 @@
-본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence` · 고정 main `178e9f367693c0603c8e20477b83419b06159d8f` · DB `0.1.0-draft.6`·API/OpenAPI `0.1.0-draft.3` · 관찰 2026-12-14 KST · 설계 제안/문서 대조, DB 실행 없음.
+본 것: `/Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence` · 최초 고정 main `178e9f367693c0603c8e20477b83419b06159d8f` · DB `0.1.0-draft.6`·API/OpenAPI `0.1.0-draft.3` · 추가 고정 보관 입력 `ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6`와 R47/R48/PR24/R49는 §1.6 · 관찰 2026-12-14 KST · 설계 제안/문서 대조, DB 실행 없음.
 
 # T277-17 G09-A~L 저장 설계 수렴 초안
 
-상태: **R42 조건부 승인·R43/R44 의미 답·R45/R46 및 병합 PR #23 기획 전이 승인 수령, T277-26/나머지 지정 기획·API draft.4 승인·병합 입력 대기**. 이 문서는 설계 문서이며 DB.md·schema·migration 확정판이 아니다. G09-A~L의 구현 해소/제외 판정은 아직 없다. 첫 구현 경계는 R40의 **A·B·C·H**다. 나머지 항목은 아래 대조표에서 계속 추적한다.
+상태: **R42~48/PR23·24 승인 의미 수령, T277-26 PR14 병합 선행 해소. 지정 기획/API draft.4 실제 main 입력·개발 주관 resume 대기로 구현 block 유지**. R49는 문서 정적 대조만 재개한 지시다. 이 문서는 설계 문서이며 DB.md·schema·migration 확정판이 아니다. G09-A~L의 구현 해소/제외 판정은 아직 없다. 첫 구현 경계는 R40의 **A·B·C·H**다. 나머지 항목은 아래 대조표에서 계속 추적한다.
 
 ## 1. 입력 판·실제 파일·소비자
 
-작업 시작 때 전용 브랜치는 main과 같은 `178e9f3`였으며 `git fetch origin main` 뒤에도 같은 full SHA였다. 원본 체크아웃은 수정하지 않았다. 아래 파일의 모든 행 번호는 이 revision에 대한 것이며, 이후 main에 들어오는 파일을 승인 판으로 자동 승격하지 않는다.
+작업 시작 때 전용 브랜치는 main과 같은 `178e9f3`였으며 당시 `git fetch origin main` 뒤에도 같은 full SHA였다. 원본 체크아웃은 수정하지 않았다. 아래 D/A/Y/S/P 별칭의 행 번호는 이 revision에 대한 것이며, 이후 main에 들어오는 파일을 승인 판으로 자동 승격하지 않는다. 추가 지정 ed72fdef의 보관 파일은 별도 RM/RS/RD/RP/RF로 구분한다(§1.6의 후속 계획 문서).
 
 | 별칭/입력 경로 | 판·SHA-256/고정 근거 |
 | --- | --- |
@@ -101,7 +101,9 @@ R42는 의존 구현 전 **R43 답·정책 의미, T277-26 PR #14 실제 병합 
 
 R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조건·H 고정 입력·기존 not_after/epoch snapshot의 수렴이 필요했다. 여기서 새 열/기한 재계산·연장 경로를 선택하지 않았다. 현재 기획 승인과 남은 DB/API 구현 관문은 다음 절로 갱신한다.
 
-### 1.5 병합 PR #23: TRN-JOB-20·21과 수집 지연의 저장 범위
+### 1.5 병합 PR #23 당시: TRN-JOB-20·21과 수집 지연의 저장 범위
+
+이 절은 cd3a96f의 조사 이력이다. 논리 읽기 한계 저장 위치/예외 식별값/일반 자동 해소의 현재 답은 §1.6이 대체한다.
 
 개발 총괄 전달 `msg_b98f68cec004` 및 조정자 `msg_92cb2c24077b`를 소비했다. [PR #23](https://github.com/tom783/sellerOrder/pull/23)을 gh로 읽어 **MERGED**, merge **`52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5`**, head `5561e3caf2682e0419cd67887d2bb0a824ba5bd0`, mergedAt `2026-12-13T16:04:37Z`를 확인했다. merge 판의 `docs/SERVICE_SPEC.md:179,182,522~523,865~866` 및 `docs/planning/index.json:1912,1925,6341~6380`을 고정 추가 입력으로 읽었다. SHA-256은 SERVICE_SPEC `8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be`, planning `877e1c7572afeeabbdf6de4804d225961147932e9dfcce81ad99ace0c96c0524`다. 원장 수용 사례는 **SCN-JOB-15·16**이다. fetch한 main은52dc400이지만 worktree/DB 기준 파일을 merge하지 않았고 DB/API/schema/migration은81c85b8과 차이0이다.
 
@@ -114,7 +116,9 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 
 **nullable not_after 접점:** 승인 기획은 최초 scheduled_at+기술 상한을 명시하므로 이 **논리 읽기 만료 한계**와 기존 ‘현재 유효 인수 not_after/epoch snapshot’은 구분해야 한다. 아직 인수하지 않은 예약 Job의 조회 notAfter가 NULL이어도 가짜 임대/epoch를 만들어 채우지 않는다. H의 고정 최초 scheduled_at/입력·정책판과 R45 단일 서버 상수 원본을 만료 판단에 어떻게 결합하고 API 문구의 not_after가 어느 개념인지 지정 API draft.4/F-2 계약이 명시해야 한다. 현재 NULL 물리 열 비교만으로 최초 예약의 만료를 검출할 수 없다는 §1.4 사실은 유지하지만, 이를 이유로 승인된 TRN-JOB-20의 정책 공백을 다시 주장하지 않는다. 새 저장 열·중복 숫자표·인수 시각 재기산/연장 경로는 제안하지 않는다.
 
-#### 수집 지연: 기존 저장의 한계와 최소 변경 제안
+#### 수집 지연: cd3a96f 당시 저장 한계와 제안 이력
+
+아래 미정/후보 표현은 cd3a96f 당시 기록이다. **현재 승인 의미·부분 UNIQUE·근거 role 수·wire 값·담당중 일반 자동 해소는 §1.6/R47/R48/PR24가 대체**한다. 지정 파일 인계 전 구현 차단은 유지한다.
 
 기존 S:1179~1200 exceptions는 kind/cause_domain/cause_id/category/state, S:1160~1169 exception_targets는 item/connection/runner XOR를 가진다. S:200~204의 guard는 connection 원인이 같은 seller의 실제 연결인지 검사하고, S:4690 `exception_open_cause`는 열린 `(seller,kind,cause_domain,cause_id)`를 UNIQUE로 묶는다. 따라서 **연결 귀속과 기존 예외 상태/자동해소됨은 재사용 가능**하지만 같은 연결의 서로 다른 읽기 kind 및 발생/해소 근거 사건을 정확히 구분하는 열/관계는 없다. 기존 cause_id를 특정 Job으로 바꾸면 연결+kind의 계속되는 한 원인이라는 정체성이 깨진다. validation_result JSON에 kind/연속 횟수/사건을 넣어 저장 공백을 숨기지 않는다.
 
@@ -128,7 +132,23 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 
 **API 대조 상태:** 현재 고정 Y의 Exception(`22850`행 이후)은 category enum에 연결·실행기가 있지만 kind/causeType은 일반 문자열이고 read_operation_kind/근거 사건 식별 필드는 없다. `read_deadline_passed`도 고정 draft.3에 없다. `work show T277-18`의 갱신 카드는 PR #23 전이·예외를 draft.4/F-2 인계에 포함한다고 명시했으며, `gh pr list --state all --search T277-18`에서 API draft.4 PR을 찾지 못했다. 따라서 wire 예외 kind의 정확 식별값/enum·노출할 읽기 kind·이유/대상 표시는 **미대조/지정 입력 대기**다. 한국어 표시명으로 DB/API kind 식별값을 임의 확정하지 않는다.
 
-이 추가 전이/예외 저장은 조정자가 지정한 **1차 H 입력**이다. G09-J의 활동/ManualAction이나 EXC-1 전체 구현·후속34/36/35를 흡수하지 않는다. PR14 실제 병합·나머지 지정 기획/API draft.4 승인·병합 입력 전 DB.md/schema/migration 변경 차단은 유지한다.
+이 추가 전이/예외 저장은 조정자가 지정한 **1차 H 입력**이다. G09-J의 활동/ManualAction이나 EXC-1 전체 구현·후속34/36/35를 흡수하지 않는다. 당시 PR14 병합 관문은 §1.6에서 해소됐고 지정 기획/API 입력과 개발 주관 resume 관문은 유지한다.
+
+### 1.6 R47/R48·병합 PR24·R49 현재 승인 입력과 관문
+
+출처는 R47 `msg_94ee40775c96`, R48 `msg_7c23a9482c73`, PR24 인계 `msg_4602ef761450`, R49 조정자 지시 `msg_fa3e3c830f39` 및 원장 T277-17 최신 note다. 조정자가 보존한 승인 전문과 gh/고정 소스를 읽었다. 상세 조건·파일:줄·SHA-256·R49 수정/부정 시험안·정책 질문은 [R49 후속 저장 변경 계획](T277-17-r49-followup-plan.md)에 보존한다. 과거 절의 ‘미정/OPEN’은 그때의 이력이며 현재 상태를 되돌리는 근거가 아니다.
+
+| 추가 입력 | 현재 수령한 의미/남은 실행 관문 |
+| --- | --- |
+| R48 논리 읽기 한계 | H `job_input_snapshots.read_deadline_at`에 enqueue 때 최초 scheduled_at+당시 승인 종류 상한을 불변 저장. inputRevision/정책판/최초 예정 시각을 보존, 재시도·상수 변경으로 재계산 금지. 만료는 이 입력으로 판단. 실제 인수 not_after는 이 한계와 유효 업무 창 끝의 최솟값, 미발급 not_after/epoch의 NULL 동치 유지. jobs 중복 deadline/숫자표·공개 readDeadlineAt 없음 |
+| R47 수집 지연 저장 | collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결/실행기. 열린 seller+connection+kind 전용 부분 UNIQUE와 기존 다른 예외 UNIQUE 보존. exception_job_evidence의 opening_skip 2행/해소 resolving_success 1행, 같은 seller/연결/kind/Job/사건·actor/reason을 FK/guard로 보장. counter/자유 JSON 없음 |
+| R48 wire/책임 | collectionScope={connectionId,readKind}는 해당 분기에 필수·다른 예외 NULL. causeId=connectionId, 상품 ID/이름 임의 연결 없음. Job 판정값은 같은 사건 투영. 두 번째 skip+예외+opening 2행과 같은 범위 성공+resolving+자동 해소의 원자 실행/연속 판단은 F-2, DB는 무결성/카탈로그. 지정 API draft.4 파일 대조·실증은 아직 아님 |
+| PR24 일반 전이 | merge ef070c7679d1a994a770fb60d19a980696784570, head1b35df8d7215e83824af7d0b7d72ed52a7875fd2, MERGED. TRN-EXC-12 담당중→자동해소됨은 일반 전이·system 원인 해소+BR-014 재검증. 수집 지연 전용 제한/담당중 진입 차단/수동 해결 우회 없음. SCN-EXC-07의 시각/이유/무알림/열린 화면 처리는 API/F-2/UI |
+| PR14 병합·고정 추가 소스 | head19e1152dbee1f546b80afbae64bcc9e7d5d596a7, merge ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6, mergedAt2026-12-13T16:27:05Z. gh로 MERGED 재조회. 원장 block은 유지. fetch한 origin/main61b82d2는 자동 소비하지 않고 브랜치 merge/구현 없음 |
+| R49-1~3 | 다음 DB PR에 cleanup manual capability 분리·GUC/역할 우회 부정 검증, receipt→owner closure 공유 참조 차단, 과거 checksum을 보존한 실제 지연 NO ACTION catalog COMMENT/DB.md §10.5 의미 설명 교정을 계획. 지금 코드/DB 변경 없음 |
+| R49-4~6 | 발주 전 취소도 승인 기획상 이행중단이다. DB의 원 사건/시각 누락 허용 차이와 질문안을 상세 문서 §6에 기록. 새 기간/종결 사건/now backfill 금지. IMMUTABLE/Asia/Seoul은 낮은 위험 관찰, CI 연결은 DevOps 별도 |
+
+**현재 구현 관문:** PR14와 EXC 기획 선행은 해소됐지만 지정 나머지 기획/API draft.4 실제 main 판·개발 주관 resume 전에는 DB.md/schema/migration/검증 코드/앱/API/CI 변경과 DB 시험을 하지 않는다. H/R47/R48/PR24 및 R49 후속 계획은 승인 입력일 뿐 실제 DB 적용/BE 통합 판정이 아니다. T277-27 공유 분리/증거 종료·55000 및 T277-29 물리 파기/백업 잔존 실증은 유지하고 후속34/36/35를 시작하지 않는다. 전체 G09 12개는 여전히 미해소다.
 
 ## 2. G09-A~L 전체 대조표
 
@@ -143,8 +163,8 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 | G09-E · PO-2·POR-2·INT-2 | File.name/errors[].path/code/message; uploadFile/getFile/포털 업로드 및 거절 결과 조회 | D:1283; Y:23289·20958; S:1252 실제 검사 상태/형식/크기/hash/기한 있음, 표시명·오류 없음 | safe_display_name(정제명) 및 검사 오류 code/path 순서/registry판. message는 원 입력 없는 코드 문구로 재생. 거절 검사 기록은 객체 유무와 구분 | 필요 | 원 파일명·object_key·원 PII를 응답/오류에 쓰지 않음. 기존 asset 소속·기한을 소비하며 새 보관기간 없음. H 미리보기 참조와 함께 PO-2 전 필요 |
 | G09-F · POR-2·INT-2 | Import/ImportRow/ImportRowValues 전 kind orders/products/tracking, ignoredColumns/집계, 행 수정 및 expectedRevision commit·RowReceipt 재생 | D:1284·1267; Y:23393·23452·27457; S:1373·1390 주문 초안 일부, S:1035 receipt·2574 회신만 | imports/rows(안정 row UUID·원 행번호·CAS·상태), kind별 검증 전 입력/오류, 적용 receipt와 typed domain 결과 FK. 누락/null 구분·성공행 불변·동일 파일 수정 별 revision. 집계는 같은 snapshot에서 파생 | 필요 | 비정상 원 수량/외부ID 후보를 정상 domain FK/CHECK로 소거하지 않음. PII 후보 암호화. portal grant의 차수·행 잠금, source별 업무키 재검사. orders staging의 PII/파일 시계와 G09-G·T277-26/27 경계 필요 |
 | G09-G · INT-1/2/3 | IntakeLine/IntakeDraftLine.saleAmount/salesChannel, create/updateIntake.orderedAt, Intake.recipient·duplicateIntakeIds/duplicateDisposition | D:1285·1268; Y:23534·23565·23603; S:1390 행 option/양수 quantity/암호화 recipient, S:1416 intake_method/sales_source·등록 참조 | 초안 ordered_at, 행별 amount nullable·source 후보/확정 FK와 raw 표시, 음수/0수량 초안 보존. header recipient는 기존 행 투영; 다행 선택 근거/중복 후보는 승인 동작 대조 후 typed 관계·확인 감사 | 필요 | 미상 금액0 금지·행 합계 의미 확인. header PII 사본을 새로 만들지 않음. 다른 수취인 중 임의 첫행 선택 금지. 공개 선택 원본 FK는 T277-35, 원가 clear는36. 접수↔order 행 대응의 파기 문제는27로 임의 해소 금지 |
-| G09-H · F-2·COL-1·PO-2·RUN-2/PO-6 | Task8종 고정 입력·Job 시각·Batch 미리보기 판/전달/확인·Observation/Progress·tracking target, 추가 PR23 전이/수집 지연 | D:1286; Y:24924~25152·25597·25693; S:1561·1501·1013·1450, 병합 PR23 §1.5 | enqueue/attempt·선택 원인·상태 정책판·target 결과, 비증분 미리보기·전체 확인 시각에 더해 TRN-JOB-20/21·연결+읽기 kind/근거 사건의 예외 저장 제안 | 필요. 일부 파생 재사용 | 전이 정책 승인됨·DB 카탈로그/제약 미반영. 수집 지연 연속2회/성공 해소 실행은 F-2. not_after nullable 접점·API enum·지정 입력/선행26 관문은 §1.4~1.5 |
-| G09-I · F-2·RUN-2 | Job.notAfter 조회 nullable/임대 nonNULL, 현재 permit confirmationUntil, recoveryEpoch 정규 문자열·서버 읽기 상한 | D:1287·595~601; Y:25152·임대/진행/결과/AI/기기 자격; S:1561·1472·1524·1967, R43~46/병합 PR23 | 기존 DB 열/BigInt codec 재사용. 종류 상한은 API/BE 상수 한 곳. 최초 예약의 논리 읽기 한계와 현재 인수 not_after/epoch snapshot을 구분해 API draft.4/F-2와 수렴 | 중복 상한 열 불필요. API/실증·DB 전이 반영 미해소 | 최초 scheduled_at 기준30/15/60분·연장 금지. 정책상 TRN-JOB-20/21은 승인됐으나 실제 카탈로그 미반영. 기획 승인과 DB/API/BE 실증은 구분 |
+| G09-H · F-2·COL-1·PO-2·RUN-2/PO-6 | Task8종 고정 입력·Job 시각·Batch 미리보기 판/전달/확인·Observation/Progress·tracking target, PR23/24 전이·수집 지연 | D:1286; Y:24924~25152·25597·25693; S:1561·1501·1013·1450, 추가 승인 §1.6 | enqueue/attempt·read_deadline_at·선택 원인·상태 정책판·target 결과, 비증분 미리보기·전체 확인 시각, JOB20/21·EXC12·collection_delayed/typed evidence | 필요. 일부 파생 재사용 | R47/R48로 모델/식별값 의미 수령·DB 미반영. 연속 판단/해소 실행은 F-2. 지정 API/기획 main 입력·resume 관문 §1.6 |
+| G09-I · F-2·RUN-2 | Job.notAfter 조회 nullable/임대 nonNULL, 현재 permit confirmationUntil, recoveryEpoch 정규 문자열·서버 읽기 상한 | D:1287·595~601; Y:25152·임대/진행/결과/AI/기기 자격; S:1561·1472·1524·1967, R43~48/PR23·24 | 현재 발급 DB 열/BigInt codec 재사용. R48의 논리 읽기 한계는 H typed 입력 snapshot에만 저장, 현재 인수 not_after/epoch와 구분. 종류 상한은 API/BE 상수 한 곳 | jobs 중복 열/설정 불필요. API/실증·DB 전이 반영 미해소 | 최초 scheduled_at 기준30/15/60분·enqueue 판 불변. 정책/저장 의미 수령과 DB/API/BE 반영은 구분. F-2 전 필수 유지 |
 | G09-J · COL-2 활동·EXC-1 | Activity.actorType/operationId/method/verificationAt/traceId, ManualAction.reasonCode/reason/copyValues/dueAt | D:1288; Y:22998·27543; S:2511 actor_type/occurred/correlation, S:1450 attempt event. A:410 이유/재개 | actorType은 저장된 actor_type에서 매핑. 사건/attempt에 필요한 operation·수행 방식·검증시각의 작은 typed context 연결(기존 receipt/Job으로 유일하게 도출되면 중복 저장 없음). ManualAction은 현재 Job/안전 registry/가림된 값·파일/기한에서 투영 | context 근거가 부족한 부분에 필요. ManualAction 전문 테이블 불필요 | 자유 PII copyValues/문구·URL 저장 금지. 여러 사건과 receipt를 correlation만으로 1:1이라고 추측 금지. 원 이벤트와 같은 보관 소속. first 활동 구현 전 필요 |
 | G09-K · RUN-4 | heartbeat.aiStatus·Runner.aiStatus·AIStatus enabledLocally/programs/scheduledLocally/dailyLimit/usedToday/failureCode/lastProcessedAt | D:1289; Y:26449; S:2186 heartbeat, S:848 task집계·822 submissions 있음 | 기기 최신 로컬 보고 typed 열+program 행, 서버 수신시각/키세대·보고판. pendingCount/oldestExpiresAt 서버 task 집계, lastProcessedAt은 유효 제출 recorded_at 기준 후보 | 보고 저장에 필요, task/claim 중복 생성 불필요 | 원격 설정/예약 없음. 미보고를 enabled=false·limit40·used0으로 만들지 않음. 보고의 day/time/신선도 없음으로 자정 지연 보고·stale 표시 의미 API 수렴 필요. 새 TTL 없음 |
 | G09-L · RUN-1 | createRunnerChallenge/issueRunnerToken의 nonce/challengeId/expiresAt·기기 귀속·소비 CAS/응답 유실 | D:1290·1262; Y:14026·14175·24738; S:2215 등록 code hash·2186 기기 공개키/세대만 있음 | runner_auth_challenges(typed device+key generation+epoch·issued/expires/consumed·request/result issuance 귀속). nonce 재생/서명 검증을 위한 저장/재구성 방식은 KG-02 확인 후 선택 | 필요, OIDC 테이블 재사용 금지 | 현재 token 입력은 nonce 없이 signature만이라 nonce hash만 저장하면 원 서명 입력을 재구성할 수 없다. 제한 암호문 또는 합의된 서명 입력/재구성 규약 필요. 평문 로그/receipt 비저장, 정확 TTL·토큰 재수신은 API/BE 승인 전 확정 금지 |
@@ -216,6 +236,8 @@ heartbeat는 재전달 채널일 뿐 점검 원본/최신 판/권한을 바꾸�
 
 job_attempts는 확정 input_revision의 같은 job FK를 참조하고 관측/결과는 그 attempt·target·입력판으로 고정한다. 선택 입력 집합이 반드시 맞는 kind의 relation에만 존재하도록 discriminator/check·복합 FK/지연 검사로 보장한다. targets를 수정해 이전 attempt의 의미를 바꾸지 못하도록 입력 target의 immutable 식별과 새 attempt 실행 상태를 구분한다. 신규 인수 시 유효 not_after/epoch가 기존 snapshot guard와 일치해야 한다. 결과 kind/대상/lease/attempt/세대·epoch·유효기간 검사는 현재 발급 계보와 함께 BE가 처리한다.
 
+R48로 승인된 `job_input_snapshots.read_deadline_at`은 명시 기한 없는 승인3종 서버 읽기의 최초 scheduled_at+enqueue 당시 상한을 한 번 고정한다. inputRevision·정책판·최초 예정 시각과 함께 보존하고 이후 상수 변경/재시도/재인수로 재계산하지 않는다. 인수 전 만료도 이 snapshot으로 판정하며 누락이면 추정 처리하지 않는다. 실제 인수 not_after는 이 한계와 적용 업무 창 끝 중 이른 시각, 창 비대상이면 이 한계다. 현재 발급 not_after/epoch NULL 동치·attempt 비NULL/시작<기한을 유지한다. 숫자표/jobs 중복 deadline/공개 readDeadlineAt은 추가하지 않는다. JOB20/21·EXC12·collection_delayed/evidence의 승인 조건은 §1.6/후속 계획 §2를 소비한다.
+
 `job_target_observations`는 seller·job/attempt/target 복합 FK, 단계(preflight/result/reconcile; 서버가 호출 경로로 정함), 관측 시각/DB 수신 시각, external_state, nullable carrier/번호 쌍, result(applied/not_applied/unknown), 검증된 evidence FK다. 재생 key/digest로 같은 수용 건을 중복 적용하지 않으며 **외부 결과 미확인**을 미반영으로 바꾸지 않는다. 기존 job_targets.result JSON은 새 writer의 만능 결과 원본으로 키우지 않는다. 구조 전환은 구 reader와 호환 기간을 계약한다.
 
 JobProgress는 기존 attempt+progress_sequence UNIQUE·digest·event를 유지하고 stage/completed_items/total_items를 typed 저장한다. 기존 DTO의 각 count>=0을 보장한다. completed<=total처럼 아직 없는 정책을 DB CHECK로 추가하지 않는다. 입력 건수는 업무 완료 증거/외부 성공이 아니다.
@@ -242,7 +264,7 @@ Job.decisionReason은 실제 판정 사건코드/정책판/registry, resumeSched
 - **E:** 자산의 정제 표시명과 bounded code/path 오류 저장만 추가한다. message는 입력값을 포함하지 않는 registry판의 문구다. 사용가능 조건의 형식·크기·해시와 기존 참조 guard는 유지한다. 자산 삭제 뒤 거절 metadata의 조회 가능 범위도 기존 보존 주체에 연결하며 신규 독립 TTL은 정하지 않는다.
 - **F:** imports·import_rows의 정체성/row revision·수용 receipt/result FK와 kind별 staging을 구분한다. orders/products/tracking의 원문 후보는 검증 전 값이라 nullable typed 후보+입력 원문/존재 여부가 필요하다. 정상 FK는 해석된 유효 참조에만 두고 잘못된 ID·빈/음수 수량·빈 송장을 지우지 않는다. recipient/PII 원문은 암호화한다. PATCH 누락=유지/null=명시 비움을 저장·검증하고, 이미 적용한 행은 원래 결과 FK/receipt로 재생한다. 집계 COUNT는 한 조회 snapshot으로 계산해 별도 카운터 불일치를 만들지 않는다. 파일 hash는 수정판 CAS/도메인 효과 key를 대신하지 않는다. 포털 수정은 해당 grant 차수/행과 현재 잠금을 검사한다.
 - **G:** intake ordered_at·행 sale amount/source 후보·정상 매핑 참조·등록 당시 고정을 추가한다. 헤더 recipient는 현재 행에서 조립하는 것이 기본이며 임의 첫행/별도 PII 사본을 만들지 않는다. 여러 다른 수취인과 salesChannel의 ‘표시 문자열/선택 source ID’ 의미, saleAmount의 행 합계 및 할인 반영 방식·duplicateDisposition 허용값/검토 대상 snapshot을 승인 기획과 API에서 고정해야 한다. 후보 관계는 같은 seller intake FK와 canonical pair 중복 방지, 확인 감사는 receipt/배우·시각과 연결한다. 등록 주문 연결/PII 정리 소속은26/27/35 경계와 재대조한다.
-- **I:** 현재 DB bigint·임대/notAfter·현재 permit source를 재사용한다. §1.2~1.5의 R43~46·PR23을 소비하며 새 상한 설정/중복 열은 만들지 않는다. 만료 종결의 기획 전이는 승인됐고 DB 카탈로그·예외 저장/API/F-2 입력 반영은 남는다. 예약 nullable not_after와 논리 읽기 한계의 접점·epoch codec 실증은 API draft.4와 대조한다. 기존 열 재사용 판단은 ‘API 수정 완료/실제 인수 실행 통과’가 아니다.
+- **I:** 현재 DB bigint·임대/notAfter·현재 permit source를 재사용한다. §1.2~1.6의 R43~48·PR23/24를 소비하며 새 상한 설정/jobs 중복 열은 만들지 않는다. 논리 읽기 한계는 H의 승인 typed snapshot 열로 구분한다. 만료 종결/자동 해소 의미는 승인됐고 DB 카탈로그·예외 저장/API/F-2 입력 반영은 남는다. 예약 nullable not_after와 논리 읽기 한계·epoch codec 실증은 지정 API draft.4와 대조한다. 기존 열 재사용 판단은 ‘API 수정 완료/실제 인수 실행 통과’가 아니다.
 - **J:** 사건/시도별 operation·method·검증시각의 유일한 근거가 없는 경우만 작은 typed context를 추가한다. actorType은 state_events.actor_type에서 투영한다. ManualAction은 H 입력 snapshot/현재 권한·가림/안전 URL·파일과 현재 이유/기한으로 계산한다. 가린 복사값의 화면 응답을 보관 테이블로 복제하지 않는다. 과거 사건의 누락 metadata를 현재 actor ID 모양/현재 Job 설정으로 backfill하지 않는다.
 - **K:** 최신 기기 로컬 보고 scalar와 프로그램별 상태를 따로 저장하고, server task counts는 기존 모델에서 조립한다. 로컬 사용량의 날짜/보고시각·역전 방지 정보가 현 heartbeat에 없으므로 자정 너머 지연 보고를 새날 usedToday로 확정하지 않는다. 미보고/만료/회수 기기 표현과 lastProcessedAt이 모든 유효 제출/성공만 중 무엇인지 API와 정한다. 서버 AI 설정/원격 예약·새 TTL은 추가하지 않는다.
 - **L:** runner challenge는 OIDC나 등록 code와 별도 typed 인증 객체다. 기기·key_generation·recovery_epoch 및 issued/expires/consumed는 발급 때 고정하고 DB fresh 시각 CAS로 단일 소비한다. 원 nonce를 서명 검증/같은 challenge 응답 재생에 어떻게 재구성하는지, 발급 credential 응답 유실 때 기존 결과 재현/새 challenge 중 무엇인지 KG-02 계약이 선행한다. 짧다는 이유로 미완료 receipt 삭제나 토큰 평문 보관을 추가하지 않는다.
@@ -253,19 +275,19 @@ P:87의 ‘한 번에 DB migration PR 하나’와 P:213~241의 순서를 소비
 
 | 경계 | 포함/첫 소비자 | 선행/계약 인계 |
 | --- | --- | --- |
-| 0: T277-26 | draft.6의 승인 보관·파기 파일/primitive | 이 워커는 PR/미병합 작업 내용을 가져오지 않는다. schema/DB.md/migration 번호 점유 없음. 실제 병합 head·로그를 조정자가 주면 origin/main을 재고정하고 새 증분과 교차 검토 |
-| 1: T277-17 1차 DB PR | **A·B·C·H** root CAS/전역·연결별 설정/공급처·typed 점검/Job 입력·관측·자산 관계 + 각 제약·인계 | R42/R43/R44 조건 충족 + 지정 기획/API draft.4 승인·병합 입력 +26 실제 병합. H→F-2, A/B/C→CONN/COL/MAP/PO. 하나의 후속 migration PR이 기본이며 R42는 A 답이 늦을 때 F-2용 H만 먼저 내는 세부 PR 분리를 허용. R40 직렬 순서와 I/F-2 관문 유지 |
+| 0: T277-26 | draft.6의 승인 보관·파기 파일/primitive | PR14 실제 병합 ed72fdef는 §1.6에서 읽기 대조 완료. 브랜치 merge/구현 재개는 아님. 기존3개 checksum 보존, R49 후속1~4 계획 반영 |
+| 1: T277-17 1차 DB PR | **A·B·C·H** root CAS/전역·연결별 설정/공급처·typed 점검/Job 입력·관측·자산 관계 + 각 제약·인계, 추가 승인/R49 계획 | R42~48 조건 + 지정 기획/API draft.4 main 입력·개발 주관 resume. 26 실제 병합은 확인. H→F-2, A/B/C→CONN/COL/MAP/PO. 하나의 후속 migration PR이 기본이며 R42는 A 답이 늦을 때 F-2용 H만 먼저 내는 세부 PR 분리를 허용. R40 직렬 순서와 I/F-2 관문 유지 |
 | 별도 직렬 작업 | **T277-34 → T277-36 → T277-35** | 지정 API draft.4/기획판·R39를 각 새 작업이 소비. 이번 워커 미구현. 전체 파기 실증27 전 재가입 차단 유지 |
 | T277-17 후속 2 | I(API 표현), J(COL-2 활동), E(PO-2 파일) | I는 F-2 구현 전에 API 수정. J는 COL-2 활동 칸 전, E는 PO-2 전. 1차 PR이 M1 모든 화면을 무조건 개방하는 것은 아님 |
 | 후속 3 | D(CLM-1)·F(POR-2) | M2 첫 모듈 전, typed snapshot/회신·import/행 재생 각각 검토 가능한 DB PR로 직렬화 |
 | 후속 4 | L(RUN-1)·K(RUN-4) | F-2 뒤 실행기 병렬 트랙 착수 전 KG-02/auth 저장과 로컬 보고. 기존 task/claim 저장은 재작성 없음 |
 | 후속 5 | G(INT-1) | M5 접수 전. T277-35 선택 원본·26 시계/27 행 대응을 재대조하며 미승인 파기 문제를 자체 확정하지 않음 |
 
-후속 묶음 순서는 실제 소비자 착수에 맞춰 조정하되 **D·E·F·G·I·J·K·L은 전부 미해소**로 유지한다. 각 DB PR의 계약/검증 head가 소비자 첫 구현 PR보다 먼저 제공돼야 한다. 현재 전체를 한 번에 구현할 수 없는 이유는 R40 직렬 순서·26 미병합·기획/API 승인 병합 입력 대기 및 남은 모듈/전이 차이다. R43 의미 답 수령을 구현·소비자 반영 완료로 바꾸지 않는다.
+후속 묶음 순서는 실제 소비자 착수에 맞춰 조정하되 **D·E·F·G·I·J·K·L은 전부 미해소**로 유지한다. 각 DB PR의 계약/검증 head가 소비자 첫 구현 PR보다 먼저 제공돼야 한다. 현재 전체를 한 번에 구현할 수 없는 이유는 R40 직렬 순서·지정 기획/API main 입력 및 개발 주관 resume 대기와 남은 모듈/저장 차이다. PR14 실제 병합은 해소됐지만 R43~48 의미 답 수령을 구현·소비자 반영 완료로 바꾸지 않는다.
 
 ## 6. 승인 뒤 migration·V2·DevOps 인계 계획
 
-지금은 실행하지 않는다. 승인 답/입력판/조건을 문서에 기록하고 **T277-26 실제 병합 뒤** fetch한 main에서 DB.md 다음 draft와 후속 파일을 만든다. 번호는 그때 migration 목록/실제 history를 대조해 배정하며 기존 두 파일 checksum과26 파일 checksum을 보존한다. version 날짜를 미리 예약하지 않는다. `schema.sql`, `schema-security.json`, `src/database.ts`는 실제 적용 catalog로 생성/검사한다.
+지금은 실행하지 않는다. PR14 병합은 확인했으며 지정 기획/API main 입력·개발 주관 resume 뒤 승인 기준에 맞춰 DB.md 다음 draft와 후속 파일을 만든다. 번호는 그때 migration 목록/실제 history를 대조해 배정하며 기존 두 파일 checksum과26 파일 checksum을 보존한다. version 날짜를 미리 예약하지 않는다. `schema.sql`, `schema-security.json`, `src/database.ts`는 실제 적용 catalog로 생성/검사한다. R49 영향별 후속 V2/권한/복구 계획은 [별도 문서 §3~7](T277-17-r49-followup-plan.md)에 둔다.
 
 Expand/이전 데이터 방침: 신규 typed 관계·revision은 추가 방식으로 구현한다. 기존 텍스트 contact/rule·다른 계정별 설정·고정되지 않은 과거 Job 입력을 최신 값으로 추정 backfill하지 않는다. 전환 전 조사로 NULL/중복/소속/사용자/미완료 Job 건수를 확인하고 해석 불명은 차단 보고한다. 기존 P3 업무 writer 미구현이라는 사실은 운영 DB 데이터가 무조건 없다는 보장이 아니다. 새 writer를 켜기 전에 구 reader의 NOT NULL/old version 가정·새 자식 relation/권한을 확인하고 consumer 변경은 풀스택이 소유한다.
 
@@ -287,7 +309,7 @@ DevOps 실행·중단·복구 인계: 승인한 exact PR head/checksum·26→1�
 
 ## 7. 제출한 사전 검토 안건과 결과 추적
 
-아래 질문은 고정 초안70dd826에서 조정자에게 제출한 원래 안건이다. 개발 총괄 R42·풀스택 R43/기획 R44·R45/R46·병합 PR23은 §1.1~1.5와 해당 모델 절에 기록했다. 전이 의미의 기획 승인은 받았고 지정 나머지 기획/API 입력·26 실제 병합·DB 카탈로그/예외 소속/API·BE 실증은 남는다. 아래 원 질문은 이력으로 보존하고 중복 제출하지 않는다.
+아래 질문은 고정 초안70dd826에서 조정자에게 제출한 원래 안건이다. 개발 총괄 R42·풀스택 R43/기획 R44·R45~49·병합 PR23/24/14는 §1.1~1.6과 해당 모델 절에 기록했다. 전이/추가 모델 의미와26 실제 병합은 수령했고 지정 나머지 기획/API main 입력·resume·실제 DB/API/BE 반영/실증은 남는다. 아래 원 질문은 이력으로 보존하고 중복 제출하지 않는다. R49-4 원 사건/누락 처리의 새 확인안은 [후속 계획 §6.2](T277-17-r49-followup-plan.md)에만 묶었다.
 
 **질문 1 — 개발 총괄 등급2:** 위 고정 DB draft.6/API draft.3과 R40 순서를 입력으로 §3의 A·B·C·H 모델/§5 첫 PR 경계를 검토해 달라. mutation_revision과 상태 version 분리, coarse batch CAS, 전역 원본+scope 실행 snapshot, 공급처 1:1 typed 연락처/설정+기기 관측, Job kind별 immutable 입력/attempt/observation/asset 관계를 승인할지·수정할지와 지정 입력 판/조건을 기록해 달라.26 실제 병합 전 공유 파일 구현을 하지 않는 조건을 유지한다. 후속 I/J/E 등은 제외하지 않는다.
 

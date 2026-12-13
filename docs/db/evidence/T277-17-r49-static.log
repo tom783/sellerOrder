@@ -1,0 +1,40 @@
+관찰 UTC: 2026-12-13T16:44:26.223072+00:00
+구분: R49 정적 파일/PR 조회와 문서 무결성 확인. DB/BE/API/CI/운영 실행 없음.
+수정 전 head: cd3a96f94adbf39930f31fc41a649e3b64ff26e6
+최초 저장 기준: 178e9f367693c0603c8e20477b83419b06159d8f
+추가 지정 보관 입력: ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6
+fetch 관찰 origin/main61b82d2645371181517ad022b7b3dafad4dab32b는 승인 입력 자동 승격/브랜치 merge 없음.
+$ git rev-parse HEAD origin/main
+cd3a96f94adbf39930f31fc41a649e3b64ff26e6
+9d839928b62c5d11d1d7b94c983d4cc2bcef0ff3
+종료: 0
+$ gh pr view 14 --repo tom783/sellerOrder --json url,state,headRefOid,mergeCommit,mergedAt
+{"headRefOid":"19e1152dbee1f546b80afbae64bcc9e7d5d596a7","mergeCommit":{"oid":"ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6"},"mergedAt":"2026-12-13T16:27:05Z","state":"MERGED","url":"https://github.com/tom783/sellerOrder/pull/14"}
+종료: 0
+$ gh pr view 24 --repo tom783/sellerOrder --json url,state,headRefOid,mergeCommit,mergedAt
+{"headRefOid":"1b35df8d7215e83824af7d0b7d72ed52a7875fd2","mergeCommit":{"oid":"ef070c7679d1a994a770fb60d19a980696784570"},"mergedAt":"2026-12-13T16:16:10Z","state":"MERGED","url":"https://github.com/tom783/sellerOrder/pull/24"}
+종료: 0
+$ git merge-base --is-ancestor ef070c7679d1a994a770fb60d19a980696784570 ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6
+(표준 출력 없음)
+종료: 0
+ed72fdef docs/contracts/DB.md SHA-256 61d83759eafddc811fe70c491e8b102742ad636c0c1def1c32f583166bbec344
+ed72fdef packages/db/schema.sql SHA-256 73bcece799bcdc5f3dbafe4660801d2a9e8c4be2ce5139c289a5c3e5d94c9c5d
+ed72fdef packages/db/migrations/20261213143000_order_retention.sql SHA-256 c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a
+ed72fdef docs/SERVICE_SPEC.md SHA-256 a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819
+ed72fdef docs/planning/index.json SHA-256 5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4
+과거 migration 바이트 동일: packages/db/migrations/20261213133000_initial.sql 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+과거 migration 바이트 동일: packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql 4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da
+문서 표 열/로컬 링크 확인: docs/db/T277-17-g09-convergence.md SHA-256 3996b9ce40e0775b825a2986af82ed1414a79ec366745edf4e7b895e1b43ddbf
+문서 표 열/로컬 링크 확인: docs/db/T277-17-r49-followup-plan.md SHA-256 cd536bec5c6b028e7598a14184ea5c9692ee98179446770400756b95d95a979e
+G09 전체 대조표: 12행 ABCDEFGHIJKL, 해소/제외 없음
+명시 NO ACTION DEFERRABLE INITIALLY DEFERRED FK DDL: 107개 (파일 정적 집계, 실제 catalog 조회 아님)
+$ git diff --check
+(표준 출력 없음)
+종료: 0
+$ git status --short
+M docs/db/T277-17-g09-convergence.md
+?? docs/db/T277-17-r49-followup-plan.md
+종료: 0
+R49 근거 검색: so_discard_intake/so_retention_context/GUC helpers, receipt FK 재귀/owner_receipt_id/fk_265, FK107개/주석, 취소완료 이행 효과/so_retention_source_evidence/so_refresh_order_retention. 상세 파일:줄·판정과 정책 질문은 후속 계획에 보존.
+코드/DB.md/schema/migration/앱/API/CI 변경 없음. 기존 보관 migration checksum 보존. DB 시험·동시성·BE/API/운영/복원 실증 미실행.
+구현 block 및 T277-27/29 gate 유지, task 완료 보고 없음.
