@@ -33,3 +33,47 @@ $ git diff --check
 (출력 없음)
 종료: 0
 문서 후속 대조 종료0. 승인/병합 입력 대기를 실제 구현/시험 완료로 바꾸지 않음.
+
+===== R46 및 병합 PR23 후속 정적 관찰 =====
+관찰 UTC: 2026-12-13T16:11:33.848363+00:00
+수정 전 문서 head: dcf9adc1cdc06d843df91202f1a52d2cace23d3b 추가 승인 기획: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+DB/HTTP/CI/운영 실행 없음. 아래는 파일/원격 PR 메타데이터 대조다.
+$ gh pr view 14 --json number,state,headRefOid,mergeCommit,mergedAt
+{"headRefOid":"181decda207107b542c11bb7e57796e4b7c93440","mergeCommit":null,"mergedAt":null,"number":14,"state":"OPEN"}
+종료: 0
+$ gh pr view 22 --json number,state,headRefOid,mergeCommit,mergedAt
+{"headRefOid":"f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a","mergeCommit":null,"mergedAt":null,"number":22,"state":"OPEN"}
+종료: 0
+$ gh pr view 23 --json number,state,headRefOid,mergeCommit,mergedAt
+{"headRefOid":"5561e3caf2682e0419cd67887d2bb0a824ba5bd0","mergeCommit":{"oid":"52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5"},"mergedAt":"2026-12-13T16:04:37Z","number":23,"state":"MERGED"}
+종료: 0
+$ git diff 178e9f367693c0603c8e20477b83419b06159d8f 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 -- docs/contracts/DB.md docs/contracts/API.md docs/contracts/openapi.yaml packages/db/schema.sql packages/db/migrations
+(출력 없음)
+종료: 0
+$ git show 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5:docs/SERVICE_SPEC.md | shasum -a 256
+8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be
+$ git show 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5:docs/planning/index.json | shasum -a 256
+877e1c7572afeeabbdf6de4804d225961147932e9dfcce81ad99ace0c96c0524
+승인 planning: TRN-JOB-20 {"from": "예약됨", "to": "건너뜀", "effects": "사유 read_deadline_passed, 행위자 system. 다음 예약 읽기 작업이 더 넓은 조회 창으로 빠진 구간을 메움"}
+승인 planning: TRN-JOB-21 {"from": "재시도대기", "to": "건너뜀", "effects": "사유 read_deadline_passed, 행위자 system. 다음 예약 읽기 작업이 더 넓은 조회 창으로 빠진 구간을 메움"}
+승인 planning: SCN-JOB-15 {"steps": ["TRN-JOB-20"], "expected_state": "건너뜀"}
+승인 planning: SCN-JOB-16 {"steps": ["TRN-JOB-01", "TRN-JOB-09", "TRN-JOB-21"], "expected_state": "건너뜀"}
+기존 DB 정의 재현: schema.sql의 CREATE TABLE·so_transition_rules·인덱스 원문을 아래 조건으로 확인
+실제 DB 카탈로그 정의에 승인 ID 존재: TRN-JOB-20 False
+실제 DB 카탈로그 정의에 승인 ID 존재: TRN-JOB-21 False
+예약 nullable 제약: CHECK (((not_after IS NULL) = (recovery_epoch IS NULL)))
+기존 attempt 제약: started_at < not_after; epoch/not_after NOT NULL
+exceptions 현재 read_operation_kind/근거 event 열 없음: True
+exception_targets 현재 read_operation_kind/근거 event 열 없음: True
+CREATE UNIQUE INDEX exception_open_cause ON public.exceptions USING btree (seller_id, kind, cause_domain, cause_id) WHERE (state <> ALL (ARRAY['해결됨'::text, '자동해소됨'::text]));
+기존 예외 전이: TRN-EXC-02 담당중 → 해결됨
+기존 예외 전이: TRN-EXC-03 담당중 → 열림
+기존 예외 전이: TRN-EXC-04 열림 → 자동해소됨
+기존 예외 전이: TRN-EXC-07 긴급 → 자동해소됨
+기존 예외 전이: TRN-EXC-11 미룸 → 자동해소됨
+담당중 자동해소의 API/F-2 대응 확인 필요. 새 전이 ID/상태를 작성하지 않음.
+G09 12개·표/링크·문서만 변경 확인. 검토 문서 SHA-256: 07a59f59bd859bca9c5c30b9f2fe50fa8d7930c4a0c64c1c86123c8eea62dabc
+$ git diff --check
+(출력 없음)
+종료: 0
+정적 대조 종료0. 정책 승인과 DB 카탈로그/예외 저장·API/BE 실증 미반영을 구분한다.
