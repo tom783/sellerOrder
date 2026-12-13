@@ -1,0 +1,110 @@
+T277-17 설계 문서 정적 대조 · DB/동시성/HTTP/운영 실행 없음
+고정 revision: 178e9f367693c0603c8e20477b83419b06159d8f
+Python: 3.14.4
+재현: 고정 revision에서 아래 Python 코드를 동일 문서와 함께 실행한다.
+----- 재현 코드 -----
+from pathlib import Path
+import collections
+import hashlib
+import re
+import subprocess
+import sys
+
+BASE = '178e9f367693c0603c8e20477b83419b06159d8f'
+print('T277-17 설계 문서 정적 대조 · DB/동시성/HTTP/운영 실행 없음')
+print('고정 revision:', BASE)
+print('Python:', sys.version.split()[0])
+print('재현: 고정 revision에서 아래 Python 코드를 동일 문서와 함께 실행한다.')
+print('----- 재현 코드 -----')
+print(Path(__file__).read_text())
+print('----- 실제 결과 -----')
+
+def git(*args):
+    return subprocess.check_output(['git', *args])
+
+inputs = {
+    'docs/contracts/DB.md': '3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68',
+    'docs/contracts/API.md': '8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd',
+    'docs/contracts/openapi.yaml': '413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b',
+    'packages/db/schema.sql': '5a085bab2cf0ba889d3a03db828a6fd78f64e47613d9549a3c3ae12d8f524710',
+    'packages/db/migrations/20261213133000_initial.sql': '1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939',
+    'packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql': '4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da',
+}
+for path, expected in inputs.items():
+    data = Path(path).read_bytes()
+    actual = hashlib.sha256(data).hexdigest()
+    assert actual == expected, path
+    assert data == git('show', f'{BASE}:{path}'), path
+    print('입력 바이트 일치:', path, actual)
+
+source = Path('docs/contracts/DB.md').read_text()
+draft_path = Path('docs/db/T277-17-g09-convergence.md')
+draft = draft_path.read_text()
+expected_groups = [f'G09-{c}' for c in 'ABCDEFGHIJKL']
+source_groups = re.findall(r'^\| (G09-[A-L]) ', source, re.M)
+draft_groups = re.findall(r'^\| (G09-[A-L]) · ', draft, re.M)
+assert source_groups == expected_groups, source_groups
+assert draft_groups == expected_groups, draft_groups
+print('G09 원문/초안 행 12개 일치·누락0·중복0:', ', '.join(draft_groups))
+
+ruby = 'require "yaml"; d=YAML.load_file(ARGV[0]); puts d["components"]["schemas"].length'
+schema_count = subprocess.check_output(['ruby', '-e', ruby, 'docs/contracts/openapi.yaml']).decode().strip()
+assert schema_count == '134', schema_count
+print('고정 OpenAPI schema 수:', schema_count)
+schema = Path('packages/db/schema.sql').read_text()
+for table in ['products', 'sale_options', 'order_items']:
+    body = re.search(r'CREATE TABLE public\.' + table + r' \(\n(.*?)\n\);', schema, re.S).group(1)
+    assert not re.search(r'^    (version|mutation_revision) ', body, re.M), table
+    print('실제 현재 테이블 확인:', table, 'version/mutation_revision 없음')
+assert "NEW.version<>OLD.version+1" in schema
+assert "같은 transaction의 사건 필요" in schema
+print('상태 version 증분/동일 transaction 사건 요구 코드 존재(정적 확인)')
+
+allowed = {
+    'docs/db/T277-17-g09-convergence.md',
+    'docs/db/T277-17-r39-review.md',
+    'docs/db/evidence/T277-17-design.log',
+}
+changed = set(git('diff', '--name-only', BASE).decode().splitlines())
+changed.update(git('ls-files', '--others', '--exclude-standard').decode().splitlines())
+assert changed <= allowed, changed - allowed
+assert git('branch', '--show-current').decode().strip() == 'tom783/T277-17-g09-convergence'
+assert not git('diff', BASE, '--', 'docs/contracts', 'packages', 'apps', '.github')
+print('변경 파일 경계 일치:', ', '.join(sorted(changed)))
+
+for path in [draft_path, Path('docs/db/T277-17-r39-review.md')]:
+    width = None
+    for line in path.read_text().splitlines():
+        if line.startswith('|'):
+            count = len(line.split('|'))
+            if width is None:
+                width = count
+            assert count == width, (path, line)
+        else:
+            width = None
+    for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):
+        if '://' in target or target.startswith('#'):
+            continue
+        assert (path.parent / target.split('#')[0]).exists(), (path, target)
+    print('표 열수·로컬 링크 일치:', path)
+assert not git('diff', '--check')
+assert not git('diff', '--cached', '--check')
+print('정적 검사 종료0. PG17·제약/경합·BE/API·CI·운영 적용 결과 아님.')
+
+----- 실제 결과 -----
+입력 바이트 일치: docs/contracts/DB.md 3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68
+입력 바이트 일치: docs/contracts/API.md 8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd
+입력 바이트 일치: docs/contracts/openapi.yaml 413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b
+입력 바이트 일치: packages/db/schema.sql 5a085bab2cf0ba889d3a03db828a6fd78f64e47613d9549a3c3ae12d8f524710
+입력 바이트 일치: packages/db/migrations/20261213133000_initial.sql 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+입력 바이트 일치: packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql 4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da
+G09 원문/초안 행 12개 일치·누락0·중복0: G09-A, G09-B, G09-C, G09-D, G09-E, G09-F, G09-G, G09-H, G09-I, G09-J, G09-K, G09-L
+고정 OpenAPI schema 수: 134
+실제 현재 테이블 확인: products version/mutation_revision 없음
+실제 현재 테이블 확인: sale_options version/mutation_revision 없음
+실제 현재 테이블 확인: order_items version/mutation_revision 없음
+상태 version 증분/동일 transaction 사건 요구 코드 존재(정적 확인)
+변경 파일 경계 일치: docs/db/T277-17-g09-convergence.md, docs/db/T277-17-r39-review.md, docs/db/evidence/T277-17-design.log
+표 열수·로컬 링크 일치: docs/db/T277-17-g09-convergence.md
+표 열수·로컬 링크 일치: docs/db/T277-17-r39-review.md
+정적 검사 종료0. PG17·제약/경합·BE/API·CI·운영 적용 결과 아님.
