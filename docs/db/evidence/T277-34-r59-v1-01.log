@@ -1,0 +1,113 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-r59-r60@99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb + 아래 작업중 source
+V1: R59/R60 독립 guard만, G11/V2/외부/운영 미실행
+{
+  "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+  "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+  "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+  "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+  "packages/db/migrations/20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+  "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+  "packages/db/scripts/verify-r58.ts": "a176850f843259f0bd828f92ce92c9f383907a7170e9d4ee98486b039b71700b",
+  "packages/db/scripts/verify-migrations.ts": "0d0e4da6c924edc0cafd6d3919e6850310dd6dcbd14fa5a893d00e866f865ee1",
+  "packages/db/scripts/verify-r58-upgrade.ts": "17eb42b0c4fd2d754bf60a93fcd246131a95de8a679851c7b90557dea278eeb8"
+}
+$ initdb -D /tmp/sellerorder-t27734-r59-vone-1givc_op/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27734-r59-vone-1givc_op/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27734-r59-vone-1givc_op/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27734-r59-vone-1givc_op/data -l /tmp/sellerorder-t27734-r59-vone-1givc_op/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27734-r59-vone-1givc_op/socket sellerorder_verify_cancel
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_cancel?host=/tmp/sellerorder-t27734-r59-vone-1givc_op/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 317.779666ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 8.930458ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.568875ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 54.092042ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.967625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 584.542µs
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-r58.ts
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 사건 누락
++ actual - expected
+
++ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'
+- '상태 변경과 같은 transaction의 사건 필요'
+
+    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:36:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:158:54 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',
+  expected: '상태 변경과 같은 transaction의 사건 필요',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db
+
+
+exit=1
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0
