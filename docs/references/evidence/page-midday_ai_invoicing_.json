@@ -1,0 +1,146 @@
+{
+ "url": "https://midday.ai/invoicing/",
+ "title": "Online Invoicing Software for Small Business | Midday",
+ "bodyBg": "rgb(255, 255, 255)",
+ "htmlBg": "rgba(0, 0, 0, 0)",
+ "vw": 1440,
+ "docH": 8263,
+ "bg": [
+  "rgb(255, 255, 255) ×14463",
+  "rgb(230, 228, 224) ×421",
+  "rgb(24, 24, 27) ×13",
+  "rgb(18, 18, 18) ×0",
+  "rgb(97, 97, 97) ×0",
+  "rgb(34, 197, 94) ×0"
+ ],
+ "padding": [
+  "6px ×211",
+  "12px ×206",
+  "1px ×79",
+  "8px ×73",
+  "16px ×19",
+  "24px ×16",
+  "20px ×8",
+  "32px ×7",
+  "96px ×6",
+  "4px ×4",
+  "64px ×2",
+  "36px ×1"
+ ],
+ "gap": [
+  "8px ×240",
+  "12px ×14",
+  "16px ×13",
+  "4px ×7",
+  "64px ×3",
+  "24px ×2",
+  "40px ×2",
+  "80px ×2",
+  "6px ×2",
+  "28px ×1",
+  "48px 32px ×1"
+ ],
+ "fontSize": [
+  "14px ×4225",
+  "16px ×795",
+  "12px ×737",
+  "11px ×447",
+  "24px ×266",
+  "10px ×142",
+  "18px ×134",
+  "20px ×32",
+  "128px ×15",
+  "48px ×9",
+  "508px ×6"
+ ],
+ "fontFamily": [
+  "\"Hedvig Letters Sans\" ×6541",
+  "\"Hedvig Letters Serif\" ×267"
+ ],
+ "fontWeight": [
+  "400 ×6748",
+  "500 ×60"
+ ],
+ "textColor": [
+  "rgb(18, 18, 18) ×3803",
+  "rgb(97, 97, 97) ×2976",
+  "rgb(250, 250, 250) ×16",
+  "rgb(24, 24, 27) ×7",
+  "rgb(230, 228, 224) ×6"
+ ],
+ "lineHeight": [
+  "14px/20px ×2809",
+  "14px/22.75px ×1178",
+  "16px/24px ×795",
+  "11px/16.5px ×447",
+  "12px/18px ×379",
+  "12px/16px ×358",
+  "24px/32px ×266",
+  "14px/21px ×238",
+  "10px/15px ×142",
+  "18px/28px ×127",
+  "20px/28px ×32",
+  "128px/128px ×15"
+ ],
+ "letterSpacing": [
+  "14px/normal ×4225",
+  "16px/normal ×795",
+  "12px/normal ×651",
+  "11px/normal ×447",
+  "24px/normal ×266",
+  "18px/normal ×134",
+  "10px/normal ×106",
+  "12px/0.3px ×77",
+  "10px/0.5px ×36",
+  "20px/normal ×32",
+  "128px/normal ×15",
+  "12px/0.6px ×9"
+ ],
+ "transition": [
+  "0.15s cubic-bezier(0.4, 0, 0.2, 1) ×242",
+  "0.2s cubic-bezier(0.4, 0, 0.2, 1) ×27",
+  "0.7s cubic-bezier(0, 0, 0.2, 1) ×1",
+  "0.075s cubic-bezier(0.4, 0, 0.2, 1) ×1"
+ ],
+ "margin": [
+  "4px ×37",
+  "16px ×24",
+  "10px ×21",
+  "12px ×11",
+  "32px ×6",
+  "48px ×6",
+  "24px ×6",
+  "6px ×6",
+  "-8px ×4",
+  "20px ×4",
+  "8px ×3",
+  "40px ×2"
+ ],
+ "border": [
+  "1px rgb(219, 218, 215) ×253",
+  "1px rgb(24, 24, 27) ×2",
+  "1px rgba(0, 0, 0, 0) ×1"
+ ],
+ "radius": [
+  "9999px ×214",
+  "8px ×18",
+  "100px ×1"
+ ],
+ "shadow": [
+  "rgba(34, 197, 94, 0.39) 0px 0px 0px 0.215891px ×1"
+ ],
+ "containers": [
+  "1248@96 ×62",
+  "672@384 ×7",
+  "622@409 ×6",
+  "1216@112 ×5",
+  "1336@52 ×4",
+  "1152@144 ×3",
+  "1280@80 ×1",
+  "869@475 ×1"
+ ],
+ "loadedFonts": [
+  "Hedvig Letters Sans 400",
+  "Hedvig Letters Serif 400"
+ ]
+}

@@ -1,6 +1,6 @@
 # sellerOrder — 작업 참고 경로
 
-최종 수정: 2026-12-12 · 관리: 서비스 기획 총괄
+최종 수정: 2026-12-13 · 관리: 서비스 기획 총괄
 
 > 이 프로젝트 일을 시작할 때 먼저 읽는다. 진행 상황은 [목표] 항목에, 비밀 정보는 어디에도 적지 않는다.
 
@@ -21,10 +21,12 @@
   - **핵심 가치(상품이 기준, 오너 결정) — 먼저 읽는다. 디자인 착수·검수 기준**: [docs/CORE_VALUE.md](docs/CORE_VALUE.md)
   - 기능 계약: [docs/FUNCTIONAL.md](docs/FUNCTIONAL.md)
   - 서비스 상세기획: [docs/SERVICE_SPEC.md](docs/SERVICE_SPEC.md)
+  - **UX 기준(디자인 정책의 기획 입력) — 디자인 착수 전에 읽는다**: [docs/UX_CRITERIA.md](docs/UX_CRITERIA.md) · 레퍼런스 평가: `docs/references/R<번호>-plan.md`(기획) · `R<번호>-design.md`(디자인)
   - 상세기획 원장(상태 그래프·수용 사례): [docs/planning/index.json](docs/planning/index.json) — 고친 뒤 `python3 docs/planning/tools/sync_spec.py`
   - 판매처·공급사 연동 제약 조사: [docs/research/CHANNEL_INTEGRATION.md](docs/research/CHANNEL_INTEGRATION.md)
   - 토스쇼핑·상품 목록 조사: [docs/research/TOSS_AND_PRODUCT_SYNC.md](docs/research/TOSS_AND_PRODUCT_SYNC.md) · 개발 총괄 실행 구조·AI ADR: [docs/adr/ADR-0003-runtime-ai-revision.md](docs/adr/ADR-0003-runtime-ai-revision.md)
   - 오너 결정 원문(12/12): [docs/decisions/OWNER_2026-12-12.md](docs/decisions/OWNER_2026-12-12.md)
+- 디자인 위키: [design/README.md](design/README.md) — 디자인 일을 시작할 때 먼저 읽는 한 장(주인 디자인 총괄) · 오너 디자인 피드백 원장: [design/feedback.md](design/feedback.md)
 - 결정 기록: [wiki/decisions.md](wiki/decisions.md) · 위키 목차: [wiki/index.md](wiki/index.md)
 
 ## 외부 작업 경로
