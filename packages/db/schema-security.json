@@ -5,7 +5,8 @@
     "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
     "20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
     "20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
-    "20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    "20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+    "20261214063000_auth_lifecycle.sql": "db80aafa1579d40f488c340b1ddc747a165ac61609f62174b7e34cce8b32e332"
   },
   "schema": [
     {
@@ -73,7 +74,7 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_auth=arw/sellerorder_owner",
+        "sellerorder_auth=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -83,7 +84,7 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_auth=arw/sellerorder_owner",
+        "sellerorder_auth=ar/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -145,6 +146,28 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "auth_consent_head",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
+        "sellerorder_auth=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "auth_consent_snapshots",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
+        "sellerorder_auth=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -486,7 +509,7 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_auth=arw/sellerorder_owner",
+        "sellerorder_auth=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -697,6 +720,16 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "reconsent_command_receipts",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_auth=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1207,6 +1240,83 @@
       ]
     },
     {
+      "relname": "kakao_unlink_inbox",
+      "attname": "provider_app_ref",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "user_id",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "observed_connection_id",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "observed_generation",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "referrer_type",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "first_received_at",
+      "acl": [
+        "sellerorder_auth=a/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "last_received_at",
+      "acl": [
+        "sellerorder_auth=aw/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "duplicate_count",
+      "acl": [
+        "sellerorder_auth=w/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "processed_at",
+      "acl": [
+        "sellerorder_auth=w/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "last_error_code",
+      "acl": [
+        "sellerorder_auth=w/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "kakao_unlink_inbox",
+      "attname": "next_retry_at",
+      "acl": [
+        "sellerorder_auth=w/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "order_items",
       "attname": "id",
       "acl": [
@@ -1243,6 +1353,31 @@
     }
   ],
   "functions": [
+    {
+      "proname": "so_account_admission_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_activate_consent_snapshot",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_assert_auth_access",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
     {
       "proname": "so_assert_mutation_revisions",
       "prosecdef": true,
@@ -1311,10 +1446,123 @@
       ]
     },
     {
+      "proname": "so_auth_closure_accept",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_closure_atomic",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_connection_snapshot",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_consent_source",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_current_connection",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_inbox_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_lock_user",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_oidc_snapshot",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_receipt_result",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_receipt_snapshot",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_required_agree",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_session_snapshot",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_user_snapshot",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_batch_facts",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_claim_closure_attempt",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -1352,6 +1600,32 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_complete_account_closure",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_confirm_consent_receipt",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_consent_head_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -1412,6 +1686,15 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_finish_closure_attempt",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -1537,6 +1820,16 @@
       ]
     },
     {
+      "proname": "so_lock_consent_fence",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_lock_mutation_roots",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -1550,6 +1843,15 @@
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_logout_owner_session",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

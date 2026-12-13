@@ -1,0 +1,62 @@
+# T277-34 G11 구현·부분 검증 기록
+
+출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · `tom783/T277-34-account-lifecycle` · 지정 main f55ea11을 통상 merge한 d436c6816204ce9bdb5f755c5d7ab306ae68428a 이후 개발 source. 각 실행 로그의 파일 SHA-256이 실제 실행 source이며 아직 최종 V2/동일 head CI/독립 검수/main 반영 전이다.
+
+## 1. 입력과 현재 판정
+
+[고정 입력](evidence/T277-34-g11-inputs.json)은 f55ea11·d151726/R61·API5/6 계보와 기존6개 migration checksum, [R62 원문](https://github.com/tom783/sellerOrder/pull/36#issuecomment-7680624421)을 담는다. PR36의 R59/R60 통과는 해당 역사적 source의 결과다. 현재 G11의 추가 실행을 대신하지 않는다.
+
+새 migration/schema/권한/types·정상/부정 검증 코드와 DB 계약 §13은 **개발 구현판**이다. 새7개 빈 적용과 아래 V1은 실행했으나 upgrade/전체 요구 검사·실제 두 세션·최종 V2·CI는 남아 있다. 원장 T277-34/항목301은 완료하지 않는다. AUTH-1 준비 완료 인계가 아니다.
+
+도구는 실제 PostgreSQL17.12/동일 pg_dump, Node26.15.0, pnpm12.29.0이다. 매 실행은 새 `/tmp/sellerorder-t27726-t27734-g11-*` 클러스터·전용 Unix socket·TCP 수신 없음·`sellerorder_verify_auth` 및 별도 verify DB를 사용하고 끝에 해당 클러스터만 정지했다. 합성 user/manifest/이력만 사용했다. 실제 외부·운영 DB/자료/자격은 사용하지 않았다.
+
+## 2. V1 실행·실패 이력
+
+표의 JSON은 stdout/stderr/exit 원문이고 log는 읽기용이다. 실패 원문은 보존한다. 초기 로그의 source 목록에는 당시 미추적 새 스크립트가 일부 빠져 있어 초기 성공을 최종 source 동등성 증거로 사용하지 않는다. `partial-v1-01`은 미추적 파일까지 포함한 DB source SHA 목록으로 실행했다.
+
+| 실행 | 실제 결과/다음 조치 |
+| --- | --- |
+| [ddl-v1-01](evidence/T277-34-g11-ddl-v1-01.json) | 새 DDL CASE 구문42601 실패. 괄호 교정. 전체 성공으로 세지 않음 |
+| [ddl-v1-02](evidence/T277-34-g11-ddl-v1-02.json) | 새7개 빈 적용 exit0 |
+| [auth-v1-01](evidence/T277-34-g11-auth-v1-01.json) | 합성 OIDC 거래의 cookie/state GUC 누락으로 RLS42501 선행. fixture 문맥을 교정하고 제약은 유지 |
+| [auth-v1-02](evidence/T277-34-g11-auth-v1-02.json) | 합성 과거 가입 사실의 deferred 검증 전 재동의 decline을 넣어 기존 signup guard가 거부. 과거 사실을 먼저 flush한 뒤 현재 사건 구성으로 교정 |
+| [auth-v1-03](evidence/T277-34-g11-auth-v1-03.json) | verify-g11 exit0. 뒤의 BE ci:integration은 OIDC1시간 fixture로 setup 실패, 16건 skipped. BE 통과 아님 |
+| [r62-v1-01](evidence/T277-34-g11-r62-v1-01.json) | verify-r58·verify-r62·schema record·types 생성 exit0 |
+| [types-v1-01](evidence/T277-34-g11-types-v1-01.json) | 새 fence 타입 갱신·DB tsc exit0, regex 공백 표기 lint1건 실패. `{2}` 표기로 교정 |
+| [partial-v1-01](evidence/T277-34-g11-partial-v1-01.json) / [표시 로그](evidence/T277-34-g11-partial-v1-01.log) | 새7개 적용, verify-g11·verify-r58·verify-r62·schema check·types check·DB tsc·변경 스크립트 eslint 모두 exit0. 부분 V1이며 전수 검증 아님 |
+
+## 3. R61 조건 대조
+
+| 조건 | 구현 | 현재 실제 증거 / 남은 실행 |
+| --- | --- | --- |
+| 배포 fence·본문 없음 | snapshots/head·owner SD 활성화·불변 version/digest·고정 search_path/PUBLIC 회수 | partial A01: 부재·다른 digest·auth DML/활성화·owner 직접 head·동일 version 다른 본문 거부. 실제 비슈퍼 LOGIN·전체 ACL 공격표는 남음 |
+| 잠금 순서·판 경합 | user→연결→세션→fence, 활성화 head 배타만 | SQL/DB.md 대조. **A06 실제 두 세션 양방향은 미실행** |
+| 별도 재동의 | session kind/source XOR·전용 receipt·필수 두 사건·현재 필수 agree | partial A04: 성공/false,false/판 거절·선택 이력/가입 시각/기존 seller 보존. 혼합 boolean의 R61 해석 확인 대기 |
+| TTL/소비·snapshot | 새10분/15분/12시간 상한·원인/발급 불변·현재 연결 | partial A02/A04: 상한 초과·연장·proof 새 key/digest·제한 권한 거부. 정각/대기/소비 CAS 실제 경합 남음 |
+| 첫 효력/backfill | first 참조·서버 T/due 불변·기존 closure 있으면55000 | partial A07: 최초 T/due·세션 회수·stale sequence·provider uncertain 재시도·재연결 거부. upgrade 불명 T/완료·세 경로/경합 남음 |
+| callback 근거·실행 차단 | 고정 revision·observed/assigned 불변·auth 증거 DML 없음·runtime webhook55000 | partial A09: ambiguous·직접 assigned 거부·시계0·신규 owner 차단. 누락/revision/다른 소속 등 A09 세부 부정표 남음 |
+| 소비자 인수 | [한 장 변경 목록](T277-34-auth-handoff.md)·[DevOps runbook](T277-34-auth-runbook.md) | BE fixture 실제 실패를 드러냈고 담당자 독립 commit 필요. 앱/BE/API는 직접 수정하지 않음 |
+| 유지 차단 | 기존6개 보존·auth_subject UNIQUE·전체 파기55000 | 입력 checksum과 현재 바이트 대조. 전체 파기/재가입 해제/운영·외부는 구현/실행하지 않음 |
+
+## 4. R62 추가3건
+
+| 요청 | 변경/실제 검증 |
+| --- | --- |
+| ① dispatch 두 독립 분기 | verify-r58의 previous_dispatch_event는 발송처리완료 사건만, previous_dispatch_time은 dispatched_confirmed_at만 구성한다. 각각 동일 seller/item ORD34가 목표 so_unmatched_cancel_event의23514/이름/정확 메시지로 거부됨. verify-r62가 사건 분기·시각 분기를 하나씩 제거하면 각 단독 자료의 기대 AssertionError로 실패함을 확인. 다른 선행 거부를 검출 성공으로 세지 않음 |
+| ② delivery/dispatch 비간섭 | previous_send/delivery/dispatch/dispatch_event/dispatch_time 각각에 같은 seller 다른 item·다른 seller 총10개 정상 commit. 같은 seller/item은 위 독립 부정으로 거부. fixture 이력은 정상 기획 그래프가 아닌 R60 승인 직접 과거 자료 |
+| ③ 격리 DB 실제 검사 | assertIsolatedVerificationDb가 flag·URL 이름·/tmp socket·실제 DB명·PG17·TCP 없음·실제 Unix 연결을 시작/trigger 중지 직전에 검사. 명시 없음/잘못된 URL 이름/다른 실제 DB 연결을 거부하고 잘못된 실제 대상 public DDL/자료0 확인. 변이 뒤 원 함수 본문/OID/ACL/owner/search_path 복원도 실제 대조 |
+
+세 건 모두 partial-v1-01의 verify-r58/verify-r62 exit0에 대응한다. 기존6개 migration/승인 guard SQL의 의미는 변경하지 않았다. 최종 source의 V2에서 다시 포함할 대상이다.
+
+## 5. 남은 시험과 최종 V2 계획
+
+| 대상 | 실제 명령/작성할 검증과 성공 기준 | 실행 담당·현재 상태 |
+| --- | --- | --- |
+| A01/A12 upgrade·빈/직전6개·초기판 | db:verify:migrations, 초기 --from-initial 및 G11 upgrade 검증. history7/checksum·기존 사실·함수 OID/ACL/지연 trigger 보존, so_session_guard의 의도된 본문 교체 구분. 불명 최초 T55000/원자 rollback·재실행·down 메시지 | DB 워커, 기존 기대 테이블89/최신down 등 새 판 반영과 실제 실행 남음 |
+| A02/A03/A05/A06 | OIDC 소비1·재사용0·정각과 대기 후 만료·중복 key/다른 digest·강제 실패 원자성. 실제 두 PG 세션으로 판 교체/제출 양 직렬 순서·잠금 관찰 | DB 워커, 세부 경합 검증 코드/실행 남음 |
+| A07~A11 | 첫 접수와 발급/회수 경합, callback 증거 누락/미허용 revision/다른 소속/순서 역전/실패·재시도, app/auth/cleanup 실제 비슈퍼 역할/tenant·문맥 없음, 전체 파기55000/재가입 차단 | DB 워커, 현재 부분 결과 외 전체표 남음 |
+| schema/types/권한/기존 DB 소비자 | db:verify·retention suite·schema check·types check·typecheck·기존 요구 검사. guard 오도달/소비자 실패를 숨기지 않음 | DB 워커, G11에 맞춘 DB 소유 fixture/검사 통합 남음 |
+| BE 소비자 | pnpm ci:integration의16건 및 계약117건·기존 전체 검사. R57 담당자 독립 fixture commit을 통합해 source/hash 보존 | 풀스택 수정→조정자 SHA 전달→이 DB 워커 통합·실행. 현재 setup 실패 |
+| 최종 V2/원격 CI | 최종 DB/검증 코드의 V2 전체 명령과 exit·socket·실제 source hash 저장 후 별도 draft PR. 같은 headSha 필수7잡 녹색·실제 run 링크 | DB 워커, **V2 실행0회/CI 미생성/PR 미개방**. 같은 사유 V2 상한2회 |
+
+외부 카카오/판매처·연락처 키·실제 서비스/운영 이미지·운영 DB·전체 파기·물리 잔존·백업/운영 복원·브라우저 시각 검증은 미실행이다. 미실행을 mock/보류 잡의 녹색으로 대체하지 않는다. 소비자/DevOps 인수와 main 반영은 조정자가 확인하며 이 워커는 병합하지 않는다.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { assertIsolatedVerificationDb } from "./isolated-verification.ts";
 
 const url = process.env.DB_VERIFY_DATABASE_URL;
 assert(url && process.env.DB_VERIFY_ISOLATED === "1");
@@ -88,10 +89,11 @@ async function stop(f: Fixture, extra: Row = {}, eventExtra: Row = {}, withEvent
     await event(f, { fulfillment_id: f.run, transition_id: "TRN-ORD-34", from_state: "매칭필요", to_state: "이행중단", aggregate_version: version, occurred_at: provider, terminal_time_source: "channel", ...eventExtra });
   }
 }
-type History = "current_send" | "previous_send" | "previous_delivery" | "previous_dispatch";
+type History = "current_send" | "previous_send" | "previous_delivery" | "previous_dispatch" | "previous_dispatch_event" | "previous_dispatch_time";
 // R60 명시 승인: 정상 그래프로 만들 수 없는 조합을 과거 직접 자료로만 구성한다.
 // 대상 guard 시험 전 모든 user trigger를 복원한다. CHECK/UNIQUE/FK는 꺼 두지 않는다.
 async function history(f: Fixture, kind: History) {
+  await assertIsolatedVerificationDb(db, url, process.env.DB_VERIFY_ISOLATED);
   await flush();
   await db.query("RESET ROLE; SET LOCAL ROLE sellerorder_owner");
   const tables = ["fulfillment_runs", "state_events", "purchase_orders", "po_lines", "delivery_attempts"];
@@ -105,8 +107,14 @@ async function history(f: Fixture, kind: History) {
     await db.query("UPDATE fulfillment_runs SET version=3 WHERE id=$1", [run]);
     await event(f, { fulfillment_id: run, transition_id: "TRN-ORD-08", from_state: "발주대기", to_state: "발주전송됨", aggregate_version: 2 });
   } else {
-    run = await insert("fulfillment_runs", { seller_id: f.seller, order_item_id: f.item, kind: "primary", state: kind === "previous_dispatch" ? "발송처리완료" : "이행중단", option_snapshot: {}, components_snapshot: [], version: 2, ended_at: now, dispatched_confirmed_at: kind === "previous_dispatch" ? provider : null, stopped_at: kind === "previous_dispatch" ? null : provider });
-    await event(f, { fulfillment_id: run, transition_id: kind === "previous_dispatch" ? "TRN-ORD-24" : "TRN-ORD-19", from_state: kind === "previous_dispatch" ? "송장반영중" : "공급사불가", to_state: kind === "previous_dispatch" ? "발송처리완료" : "이행중단", aggregate_version: 2, occurred_at: provider, terminal_time_source: kind === "previous_dispatch" ? "shipment_confirmation" : "channel" });
+    const dispatchTime = kind === "previous_dispatch" || kind === "previous_dispatch_time";
+    run = await insert("fulfillment_runs", { seller_id: f.seller, order_item_id: f.item, kind: "primary", state: dispatchTime ? "발송처리완료" : "이행중단", option_snapshot: {}, components_snapshot: [], version: 2, ended_at: now, dispatched_confirmed_at: dispatchTime ? provider : null, stopped_at: dispatchTime ? null : provider });
+    if (kind === "previous_dispatch_time") {
+      await event(f, { fulfillment_id: run, transition_id: "TRN-ORD-01", from_state: "신규", to_state: "발주대기", aggregate_version: 1 });
+    } else {
+      await event(f, { fulfillment_id: run, transition_id: kind === "previous_dispatch" ? "TRN-ORD-24" : "TRN-ORD-19", from_state: kind === "previous_dispatch" ? "송장반영중" : "공급사불가", to_state: kind === "previous_dispatch" ? "발송처리완료" : "이행중단", aggregate_version: 2, occurred_at: provider, terminal_time_source: kind === "previous_dispatch" ? "shipment_confirmation" : "channel" });
+    }
+    if (kind === "previous_dispatch_event") await event(f, { fulfillment_id: run, transition_id: "TRN-ORD-24", from_state: "송장반영중", to_state: "발송처리완료", aggregate_version: 1, occurred_at: provider, terminal_time_source: "shipment_confirmation" });
     if (kind === "previous_send") await event(f, { fulfillment_id: run, transition_id: "TRN-ORD-08", from_state: "발주대기", to_state: "발주전송됨", aggregate_version: 1 });
     if (kind === "previous_delivery") {
       const supplier = await insert("suppliers", { seller_id: f.seller, name: "합성", kind: "supplier", contact_ref: "비민감 참조", delivery_channel: "portal", send_mode: "manual", confirmation_due_rule: "합성" });
@@ -129,6 +137,7 @@ async function history(f: Fixture, kind: History) {
 }
 try {
   await db.connect();
+  await assertIsolatedVerificationDb(db, url, process.env.DB_VERIFY_ISOLATED);
   assert.match((await db.query("SHOW server_version")).rows[0].server_version, /^17\./);
   assert.equal((await db.query("SHOW listen_addresses")).rows[0].listen_addresses, "");
   await db.query("BEGIN");
@@ -156,7 +165,7 @@ try {
     }, { code: "23514", message: "허용 전이/버전 증분 위반", guard: "so_state_change_guard" }],
   ];
   for (const [label, run, expected, force] of cases) await rejected(label, async () => run(await fixture(a)), expected, force);
-  for (const kind of ["current_send", "previous_send", "previous_delivery", "previous_dispatch"] as const) {
+  for (const kind of ["current_send", "previous_send", "previous_delivery", "previous_dispatch", "previous_dispatch_event", "previous_dispatch_time"] as const) {
     await rejected(`직접 과거 이력 ${kind}`, async () => {
       const f = await fixture(a); await history(f, kind);
       await cancel(f, provider); await stop(f);
@@ -175,13 +184,13 @@ try {
     assert(f.run !== foreign.run);
     await db.query("SET CONSTRAINTS fk_190 IMMEDIATE");
   }, { code: "23503", message: 'insert or update on table "state_events" violates foreign key constraint "fk_190"', constraint: "fk_190" });
-  for (const other of [a, b]) {
+  for (const other of [a, b]) for (const kind of ["previous_send", "previous_delivery", "previous_dispatch", "previous_dispatch_event", "previous_dispatch_time"] as const) {
     await db.query("BEGIN");
     const historyOwner = await fixture(other);
-    await history(historyOwner, "previous_send");
+    await history(historyOwner, kind);
     const f = await fixture(a); await cancel(f, provider); await stop(f);
     await flush(); await db.query("COMMIT");
-    process.stdout.write(`통과 R60 정상: ${other.seller === a.seller ? "같은 seller 다른 item" : "다른 seller"} 과거 전송 이력 비간섭\n`);
+    process.stdout.write(`통과 R62 정상: ${other.seller === a.seller ? "같은 seller 다른 item" : "다른 seller"} ${kind} 비간섭\n`);
   }
   await db.query("BEGIN");
   const fallback = await fixture(a); await cancel(fallback, now);

@@ -16,6 +16,7 @@ const immutable = new Set([
   "state_events", "user_consent_events", "option_cost_versions",
   "job_attempts", "job_write_permits", "ai_submissions",
   "job_input_snapshots", "job_input_statuses", "job_input_targets", "job_target_observations", "exception_job_evidence", "batch_preview_assets",
+  "auth_consent_snapshots", "auth_consent_head",
 ]);
 const typeNames: Record<string, string> = {
   uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",

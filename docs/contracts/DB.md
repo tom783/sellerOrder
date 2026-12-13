@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.8
+# sellerOrder DB 계약 — 0.1.0-draft.9 개발판
 
-> 현재 계약은 draft.8(T277-17 R58 후속) 및 T277-34의 R59/R60 근거 보강이다. R58의 매칭 전 취소·전역 preflight/실행 경계는 §12.7, 고정 main99aa982 이후의 모든 run·CAN01 원 시각 보강은 §12.8을 따른다. draft.7의 1차 A/B/C/H·R49/R51과 과거 입력/증거는 보존한다. G11 저장 모델은 이 작은 후속에 포함하지 않는다.
+> T277-34 G11/R61 구현 개발판이다. 지정 main f55ea11(migration6개)와 승인 설계 d151726을 소비한다. 현재 의미/저장·DB/BE 책임은 §13이며 실제 검증/미실행은 별도 기록으로 구분한다. V2·CI·검수·main 반영 전 AUTH-1 준비 완료가 아니다. 아래 draft.8 및 이전 판은 역사 기준으로 보존한다.
+
+> 이전 draft.8(T277-17 R58 후속) 및 PR36의 R59/R60 근거 보강: R58의 매칭 전 취소·전역 preflight/실행 경계는 §12.7, 고정 main99aa982 이후의 모든 run·CAN01 원 시각 보강은 §12.8을 따른다. draft.7의 1차 A/B/C/H·R49/R51과 과거 입력/증거는 보존한다. 이 역사적 작은 후속에는 G11 저장 모델이 없었다.
 
 > 이전 물리 구현 경계(T277-26): 아래 draft.6의 정책/역사 기록은 유지한다. R35 승인에 따른 저장 시계·단일 대상/명시 FK 제한 primitive 및 **실제 개방 차단**은 §10.5에 기록했다. 공유 참조 분리·증거 종료는 T277-27, 탈퇴 효력/재가입은 GAP-11 관문이며 운영 실행 완료가 아니다.
 
@@ -1581,3 +1583,71 @@ G09 D/E/F/G/I/J/K/L·다른 revision DTO·27/29·공유 분리/증거 종료/전
 | 부정 자료/시험 | 정상 그래프로 만들 수 없는 과거 이력은 R60이 허용한 격리 DB 직접 fixture다. CHECK/UNIQUE/FK는 유지하고 과거 자료 구성 중에만 user trigger를 잠시 중지·복원한 뒤 실제 app 역할로 목표 guard의23514/이름/메시지를 검사한다. 런타임 우회/운영 fixture가 아님 |
 
 실제 source/정상·부정·upgrade·down 메시지·checksum/CI는 [별도 검증 기록](../db/T277-34-r59-verification.md), 적용·중단/소비자 책임은 [runbook](../db/T277-34-r59-runbook.md)에 연결한다. 이 기록의 준비/부분검증/최종 V2/CI 상태를 구별한다. G11은 R61의 별도 계정 계약/후속 PR이며 전체 파기55000·T277-27/29·실제 전체 파기 증거 전 재가입 차단과 다른 G09는 유지한다.
+
+
+## 13. T277-34 G11/R61 계정 저장 — 개발 구현판
+
+### 13.1 고정 입력과 보장 범위
+
+지정 main은 [PR36 병합 f55ea11](https://github.com/tom783/sellerOrder/commit/f55ea11f0f5e6fde0c8b4c1789e66b52ac0c90e8)이며 기존 migration6개를 수정하지 않는다. 설계 입력은 d151726의 [사전 검토판](../db/T277-34-account-lifecycle-draft.md), [R61 조건 원문](../db/evidence/T277-34-r61-approved.md), 이전 main99aa982·API draft.5 e98b253/draft.6 8047184다. 기획 PR19 merge는 b4ed7ae이고 f45d5d6은 API PR26 merge인 계보 차이를 유지한다. 객체·파일 SHA와 R62 원문은 [입력 증거](../db/evidence/T277-34-g11-inputs.json)에 고정한다. 최신 main을 승인 입력으로 삼지 않는다.
+
+새 물리 revision은 `20261214063000_auth_lifecycle.sql`이다. 아래는 구현 중인 저장 계약이며 최종 V2/CI/검수/main 반영과 구별한다. §6.5/6.6·G11-A~D의 미해소 항목은 이 절의 현재 구조와 [실행 기록](../db/T277-34-g11-verification.md)으로 대조한다. API DTO/HTTP·repository/service·외부 연결의 구현 완료를 뜻하지 않는다.
+
+| 요구 | 기존6개 모델 | G11의 추가 저장/강화 |
+| --- | --- | --- |
+| G11-A 제한 접수 재확인 | signup receipt의 user namespace·원인/결과 FK·교체 | 요청/최종 결과 snapshot 불변, 같은 key/digest/source만 제한 재확인. 현재 owner와 교체 proof를 구별하고 새 쿠키/권한을 만들지 않음 |
+| G11-B 판 교체 | 제출 당시 동의 사건/receipt만 존재 | 배포 문서에 종속된 본문 없는 수용 fence·공유 잠금·owner-only 활성화. 현재 두 필수판 최신 agree만 새 owner/현재 owner 재확인에서 인정 |
+| G11-C 발급/재동의 | OIDC 소비 상태·signup/owner | 새 발급 TTL 상한/불변 snapshot, reconsent 전용 종류·receipt·source XOR·기존 seller 유지. 현재 자격과 가입 이력을 분리 |
+| G11-D 첫 종료/콜백/재가입 | 연결별 종료 UNIQUE·inbox·attempt/완료 guard | 첫 accepted_at/due 단일 참조·접수/회수 원자성·연결 판/시도 CAS, 근거 없는 배정과 실제 전체 파기 전 재가입 차단 |
+
+### 13.2 배포 문서 fence와 권한
+
+문서 본문·version·required의 유일 원본은 배포 snapshot이다. `auth_consent_snapshots`는 deployment_revision/manifest_digest와 세 문서 version/content digest만 보관하며 본문 seed/편집을 하지 않는다. 동일 version의 다른 본문 digest, 동일 manifest의 다른 의미는 거부한다. `auth_consent_head`는 활성 snapshot 하나만 가리킨다.
+
+활성화는 migration owner의 `so_activate_consent_snapshot(text,text,text,text,text,text,text,text)` SECURITY DEFINER 한 함수다. 함수는 head만 배타 잠그며 user를 잠그지 않는다. 직접 head 변경은 전용 guard가 거부하고 auth/app은 head/snapshot SELECT 및 `so_lock_consent_fence(text)`의 공유 잠금만 갖는다. PUBLIC EXECUTE·auth/app 활성화/DML 권한이 없다. owner가 가진 DDL/역할 관리 능력까지 비신뢰 실행 주체의 권한으로 취급하지 않는다. 임시 활성화 근거도 owner 소유만 수용한다.
+
+BE의 잠금 순서는 **user→현재 연결→세션/제한 문맥→fence 공유**이며 receipt는 해당 문맥 뒤 잠근다. 신규 동의/owner 발급·제한 재확인에서 DB는 전달 manifest와 활성 fence를 대조한다. 부재·불일치·조회 실패는 닫힌 상태다. 현재 문서 읽기와 웹/worker 기동 전 digest 대조는 [DevOps runbook의 SQL](../db/T277-34-auth-runbook.md)을 인수한다. A06의 두 실제 PG 세션 직렬화 증거 전에는 판 경합 검증 완료라고 쓰지 않는다.
+
+### 13.3 OIDC·세션·제한 재확인
+
+| 저장/진입점 | 불변식과 허용 범위 |
+| --- | --- |
+| OIDC 거래 | 새 pending의 issued_at/expires_at은 DB 현재 시각과 **10분 이내** 상한. state/nonce/login-cookie hash·앱·발급/만료 snapshot 불변. 기존 단일 소비 guard와 최종 결과 귀속을 함께 사용. 외부 토큰 진위·쿠키/CSRF는 BE 책임 |
+| seller_sessions | 새 signup/reconsent는15분, owner는12시간 이내. 기존 시각을 활동으로 연장하지 않음. user/seller/kind·hash·원인·발급/만료·연결/generation·policy snapshot 불변. 회수/교체 해제 금지 |
+| 원인 XOR | login_transaction_id/signup_receipt_id/reconsent_receipt_id 중 정확히 하나. 같은 user/seller 복합 FK로 결합. login 결과는 verified user·completed·result_session에 결합 |
+| signup | seller 없음·가입 미완료만. 문서 읽기/첫 가입 제출만. owner/로그아웃 권한 없음 |
+| reconsent | 같은 기존 user/seller·가입 완료 유지. 문서 읽기/필수 재동의 제출만. 상품/주문/실행기·첫 가입·owner 로그아웃 권한 없음 |
+| owner | 현재 연결·종료/불명 아님·현재 필수판 최신 action=agree를 발급 시 검사. 과거 signup_completed_at은 현재 인증 자격의 대체 근거가 아님 |
+| so_assert_auth_access | purpose owner/documents/logout에 맞는 유효 미교체 문맥, fresh DB 시각·회수/연결/판 확인. 일반 HTTP 인증/인가를 DB 함수 호출만으로 구현했다고 보지 않음 |
+| so_confirm_consent_receipt | 같은 user/operation/key/digest 기존 접수만. 교체 proof는 원15분 상한과 같은 source, owner는 현재 필수판/같은 seller 재확인. 새 key·다른 digest/source·회수/종료·불명·만료는 거부. 정제 참조만 반환하며 새 세션/쿠키/CSRF 원문 복원0 |
+| so_logout_owner_session | 유효 owner만 해당 세션 회수. signup/reconsent/교체 proof 사용 불가. 카카오 연결/기기 등록을 로그아웃 때문에 변경하지 않음 |
+
+거래를 선점하는 CAS의 조건·fresh DB 시각은 잠금 대기 뒤에도 BE가 최종 확인해야 한다. DB의 발급/제약 거부와 BE의 실제 토큰 검증·현재 principal/Origin·재시도/오류 투영을 분리한다. 세션 만료 정각/대기 후 만료·실제 경합의 현재 실행 상태는 검증표를 따른다.
+
+### 13.4 최초 가입과 재동의의 receipt/사건
+
+기존 `signup_command_receipts`는 user+submitSignupConsents+key namespace와 세 판/세 값(선택 생략=false)을 유지한다. 새 `reconsent_command_receipts`는 user+submitReconsents+key의 별도 namespace·기존 seller·원 reconsent 세션·두 필수판/boolean·digest·결과 snapshot을 갖는다. source와 결과는 같은 user/seller FK를 따른다. processing과 완료 결과·요청 판/값·digest를 후속 재시도로 바꾸지 않는다.
+
+`user_consent_events.source_reconsent_receipt_id`는 기존 signup source와 XOR이며 terms/privacy_processing만 허용한다. receipt/kind당 한 사건이고 최신 action은 user/kind sequence로 판정한다. 성공은 현재 두 필수 agree+receipt+같은 seller의 owner+원 제한 문맥 교체를 한 transaction에 commit한다. 중간 실패는 rollback한다. 재동의로 기존 seller/user·signup_completed_at·선택 feature_news 이력/현재 의사를 변경하지 않는다.
+
+R61은 false 제출의 두 사건을 새 필수판의 decline 사건으로만 남기고 이전 agree를 withdraw로 바꾸지 않는다고 조건을 붙였다. 현재 부분 시험은 **false/false의 두 decline**과 true/true 성공을 확인했다. 개발 SQL은 제출값별 agree/decline 대조를 포함하므로 **true/false 혼합값에서 두 사건의 action 해석은 조정자 확인 전 미확정 분기**다. 이전 사실/선택 동의 변경 금지는 공통이며 이 분기 확인을 새 정책 승인으로 간주하지 않는다. 낡은 판 제출은 유효 동의 사건0의 rejected409만, 필수 false는 권한 발급0의 rejected422만 허용한다. 기존 API 오류를 저장 대조하는 것이며 새 HTTP 오류를 추가하지 않는다.
+
+### 13.5 첫 유효 종료·재시도·불명 callback
+
+`users.first_effective_closure_request_id`는 같은 user의 최초 유효 종료를 가리키는 단일 복합 FK다. closure의 accepted_at은 서버가 잠금 아래 처음 유효 접수한 T이며 purge_due_at=T+720시간, closure_policy_revision=SCR11-R61이다. requested_at/completed_at/회수 완료·이관 현재 시각에서 합성하지 않는다. 첫 참조·연결 판·source/reason·T/due는 불변이다. 기존 연결별 UNIQUE는 유지한다. 다른 key/동일 종료의 재시도는 BE가 기존 접수를 재조회하며 충돌을 새 효력으로 만들지 않는다.
+
+owner 접수는 같은 user/seller의 requestAccountClosure typed receipt를 요구한다. user/연결 잠금 아래 첫 참조·withdrawn/disabled·모든 세션 회수·귀속된 pending/exchanging OIDC 무효화·unlink_pending·기기 회수 의도를 한 transaction에 저장하며 deferred guard가 부분 상태를 거부한다. 새 job/등록/명령/AI 인수는 종료/ambiguous 상태에서 차단한다. 종료 전에 미귀속이던 OIDC도 이후 발급 시 같은 user의 자격을 다시 검사한다. 실제 시스템 요청/owner 세션·외부 카카오/기기/원장 내구성은 BE 검증 대상이다.
+
+`so_claim_closure_attempt`·`so_finish_closure_attempt`·`so_complete_account_closure`는 user/연결 generation/현재 attempt_sequence에 묶인 CAS만 수용한다. 낡은 결과는 반영하지 않고 불명은 retry_wait에 남긴다. auth의 closure/attempt 직접 UPDATE·attempt INSERT 권한은 회수한다. 완료 guard는 provider·기기 회수·원장 근거를 요구하며 completed는 **회수 절차 완료**이지 전체 파기 증거가 아니다.
+
+inbox에는 association_evidence_ref/verified_at/verification_revision을 추가한다. observed user/app/연결/generation/최초 수신 사실과 한 번 assigned된 결합은 이동할 수 없다. 허용 revision 목록은 현재 **synthetic_fixture_v1 하나**이며 migration owner의 격리 verify DB 합성 검증에만 배정을 허용한다. auth는 assignment/증거 열 DML 권한이 없고 runtime webhook 종료도55000으로 닫는다. 실제 카카오 대조 검증 전 실행 배정 경로는 없다. payload/sub/관찰 행 수/조회 오류·timeout은 증거가 아니며 ambiguous의 잠정 차단만 남긴다. 가상 user/seller/closure·첫 T를 만들지 않는다. DB는 소속/판/증거 형식을 검사하고 외부 진위/현재 연결 사실을 판정하지 않는다.
+
+T277-26의7일·30일 제한 정리 primitive를 전체 계정 파기로 취급하지 않는다. T277-27의 공유 참조·최소 증거·DB 밖 원장 종료와 T277-29의 실제 물리 잔존 검증은 보류다. 전체 파기55000·실제 전체 파기 증거 전 재가입 차단·auth_subject UNIQUE를 유지한다. 기한 경과/행 삭제/closure completed만으로 새 계정을 발급하거나 영구 식별자 장부로 해제하지 않는다.
+
+### 13.6 적용·호환·인수와 검증
+
+기존6개 SQL/checksum/history를 보존한 채7번째 revision에서 expand·FK/제약·함수/권한을 추가한다. 현재 운영 종료 데이터가 없다는 승인 전제에 따라 backfill은 빈 집합 확인이며 account_closure_requests에 기존 행이 있으면 migration 전체를55000으로 중단한다. 과거 인증 행은 과거 snapshot으로 유지하고 새 발급부터 G11-R61을 고정한다. 과거 TTL/동의/최초 T를 재작성하지 않는다. 구 writer를 drain한 뒤 같은 SHA DB·소비자·fence digest 인수로 전환한다. 실패 시 history/사실 보존 후 roll-forward하며 새 down도55000/지정 메시지로 차단한다.
+
+현재 타입·schema/권한 snapshot은 실제 PG17 catalog에서 투영한다. 기존 함수 중 so_session_guard는 새 발급 의미로 본문을 교체하고 OID/ACL은 보존하는 대상이며, 나머지 기존 보장/함수/trigger는 별도 upgrade 대조 대상이다. 모든 테이블 FORCE RLS·역할은 NOBYPASSRLS를 유지한다. 새 테이블3개를 포함한92개다. 영구 로그인/운영 secret·연락처 키는 만들지 않는다.
+
+V1 부분 결과·실패 로그, R61 각 조건/R62 추가3건과 향후 A01~12/V2 실행표는 [G11 검증 기록](../db/T277-34-g11-verification.md)에 연결한다. AUTH-1/T277-37의 [한 장 변경 목록](../db/T277-34-auth-handoff.md)과 [DevOps runbook](../db/T277-34-auth-runbook.md)을 소비자가 인수해야 한다. BE fixture는 R57 방식의 담당자 독립 commit만 받아 통합한다. 계약 파일/DB 로컬/BE 소비자/CI/독립 검수/main 병합을 각각 보고한다. 실제 외부/운영/파기/백업·브라우저 시각 검증은 미실행이다.

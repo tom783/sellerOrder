@@ -1,0 +1,53 @@
+{
+  "규칙": "표시 log 줄 끝 공백만 제거, 대응 JSON stdout/stderr/exit 원문 무수정",
+  "records": [
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-01.log",
+      "raw_display_sha256": "c10e30390c5ecbb5f61df653a6179fee83c6632775fce893d00a4ace16d478c1",
+      "display_sha256": "c10e30390c5ecbb5f61df653a6179fee83c6632775fce893d00a4ace16d478c1",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-auth-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-02.log",
+      "raw_display_sha256": "acf2a06b360a5fc356cf2b5f7a6dcd6ffed6e635093c3ae0ed1c5bac14ef3fe9",
+      "display_sha256": "acf2a06b360a5fc356cf2b5f7a6dcd6ffed6e635093c3ae0ed1c5bac14ef3fe9",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-auth-v1-02.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-03.log",
+      "raw_display_sha256": "e8ea82345e46300516b366ea985942e68267299ee92ca4509347b3d806852859",
+      "display_sha256": "e8ea82345e46300516b366ea985942e68267299ee92ca4509347b3d806852859",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-auth-v1-03.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ddl-v1-01.log",
+      "raw_display_sha256": "acf08448f4ee54f623766390f8b843101281da25d662072635f086d46d5dfb35",
+      "display_sha256": "acf08448f4ee54f623766390f8b843101281da25d662072635f086d46d5dfb35",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-ddl-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ddl-v1-02.log",
+      "raw_display_sha256": "f491773f51dfbd943ca76dc541aac84ad53c1e31c391fdf3765e61ab3e2face6",
+      "display_sha256": "f491773f51dfbd943ca76dc541aac84ad53c1e31c391fdf3765e61ab3e2face6",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-ddl-v1-02.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-partial-v1-01.log",
+      "raw_display_sha256": "52daf28d03ff38acb87a9ac276a4c51392997276f36dd89bf976d1949232b366",
+      "display_sha256": "52daf28d03ff38acb87a9ac276a4c51392997276f36dd89bf976d1949232b366",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-partial-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-r62-v1-01.log",
+      "raw_display_sha256": "0960193e8cd029a4a91dd587692baa8236f1979044e48c788015e8c7b966b62d",
+      "display_sha256": "0960193e8cd029a4a91dd587692baa8236f1979044e48c788015e8c7b966b62d",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-r62-v1-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-types-v1-01.log",
+      "raw_display_sha256": "91b42b146511f801c401a67fda1b592e882adfd59aa09bdd48d0731c1b0bd0fa",
+      "display_sha256": "91b42b146511f801c401a67fda1b592e882adfd59aa09bdd48d0731c1b0bd0fa",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-types-v1-01.json"
+    }
+  ]
+}

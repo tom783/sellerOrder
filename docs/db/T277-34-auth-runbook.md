@@ -1,0 +1,23 @@
+# G11 배포 fence·계정 저장 적용 인계 — 개발판
+
+출처: 지정 main f55ea11의 migration6개 + R61 승인 설계 d151726/R62. 작성 DB 설계, 승인된 운영 실행은 DevOps다. 이 문서는 운영 실행/실제 본문/자격/서비스 기동 승인이 아니다.
+
+1. 고정6개 파일 checksum/history·PG17 exact minor·승인 앱/DB SHA·역할/ACL을 대조한다. 새7번째 migration 이전의 account_closure_requests 빈 집합을 확인한다. 기존 종료가 있으면55000으로 DDL 전체가 멈추며 requested/completed/migration now로 최초 T를 채우지 않는다.
+2. 기존 writer/web/worker를 차단/drain하고 승인된 같은 SHA 번들로 migration한다. 새 auth 행은 새 발급 guard를 따른다. 과거 행의 시각/자격을 재작성해 새 계약으로 승격하지 않는다. 이전6개 migration을 편집/down하지 않는다.
+3. 배포 snapshot에서 revision·세 version·세 본문 digest·manifest digest를 얻는다. 실제 본문은 DB에 넣지 않는다. migration owner의 SECURITY DEFINER **so_activate_consent_snapshot** 한 함수로 등록/활성화한다. head만 배타 잠그며 user를 역순 잠그지 않는다. auth/app 직접 DML·함수 임의 호출이 차단되는지 승인 CI의 ACL 증거를 인수한다.
+4. **web/worker 기동 전** 아래 실제 확인 SQL의 결과가 정확히 true인지 검사한다. false/NULL/조회 실패·배포 manifest와 불일치면 두 writer를 열지 않는다. 활성화·공유 잠금은 배포 원본을 복제 편집하는 기능이 아니며 약관 본문 출시 전 오너 확인은 별도다.
+
+```sql
+-- psql의 expected_manifest_digest는 같은 배포 snapshot의 비밀 아닌 SHA-256 값이다.
+SELECT count(*)=1 AND coalesce(bool_and(s.manifest_digest=:'expected_manifest_digest'),false) AS ready
+FROM auth_consent_head h JOIN auth_consent_snapshots s ON s.id=h.current_snapshot_id
+WHERE h.singleton;
+SELECT has_table_privilege('sellerorder_auth','auth_consent_head','UPDATE') AS must_be_false,
+       has_function_privilege('sellerorder_auth','so_activate_consent_snapshot(text,text,text,text,text,text,text,text)','EXECUTE') AS must_be_false;
+```
+
+5. BE는 검증한 principal과 `app.consent_manifest_digest`를 transaction-local로 주입하고 user→연결→세션→fence 공유 순서로 저장 함수를 소비한다. DB hash 참조는 쿠키/CSRF/Origin·서명/iss/aud/nonce·외부 사실의 검증을 대신하지 않는다. root/기기 선잠금과 외부 drain/원장 내구 확인도 BE 책임이다.
+6. callback의 허용 revision은 현재 합성 검증용뿐이다. app/sub/관찰 행 수/조회 오류로 assigned나 탈퇴 시계를 만들지 않는다. 실제 외부 대조 검증·신뢰 근거 인수 전에는 실행 코드를 열지 않는다. ambiguous는 잠정 차단만 유지한다.
+7. 새 migration down은55000/`G11 인증 생애 계약은 roll-forward만 허용`으로 닫는다. 실패/불명은 writer 정지·자료/실제 history 보존 뒤 승인 후속 migration으로 교정한다. 소비/교체/첫 효력·기한을 되돌리거나 schema restore로 자격/파기 데이터를 부활시키지 않는다.
+
+DevOps 인수 항목은 같은 SHA의 fence 활성화 함수/ACL/search_path, 배포 digest 일치 SQL, 실행 신원·writer 차단/drain/동시 기동 순서다. 조정자가 단계 끝에 넘기며 이 워커는 다른 봇 메시지/운영 실행을 하지 않는다. T277-27/29·전체 파기55000·실제 전체 파기 증거 전 재가입 차단·운영 백업/복원/물리 잔존 미실행을 유지한다.

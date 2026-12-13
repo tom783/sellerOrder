@@ -1,3 +1,5 @@
+> 현재 상태: 이 문서는 d151726의 사전 검토 이력이며 R61 조건부 승인을 받았다. 현재 구현 개발판은 DB.md §13과 AUTH-1 변경 목록을 따른다. 최종 DB/CI/병합 완료 기록이 아니다.
+
 # T277-34 계정 종료·재동의 저장 계약 — 사전 검토판 1
 
 > 본 것: 전용 워크트리 `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · 브랜치 `tom783/T277-34-account-lifecycle` · 고정 main `99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb`를 통상 merge한 `f0c510cb829ceb6b36b7a41cbff23396cb052364` · 2026-12-14 KST.
