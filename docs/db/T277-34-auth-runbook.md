@@ -1,6 +1,6 @@
 # G11 배포 fence·계정 저장 적용 인계 — 개발판
 
-출처: 지정 main f55ea11의 migration6개 + R61 승인 설계 d151726/R62. 작성 DB 설계, 승인된 운영 실행은 DevOps다. 이 문서는 운영 실행/실제 본문/자격/서비스 기동 승인이 아니다.
+출처: 지정 main f55ea11의 migration6개 + R61 승인 설계 d151726/R62. 작성 DB 설계, 향후 승인된 운영 실행의 담당은 DevOps다. 이 문서는 운영 실행/실제 본문/자격/서비스 기동 승인이 아니다.
 
 1. 고정6개 파일 checksum/history·PG17 exact minor·승인 앱/DB SHA·역할/ACL을 대조한다. 새7번째 migration 이전의 account_closure_requests 빈 집합을 확인한다. 기존 종료 또는 최초 T가 없는 withdrawn/disabled/kakao_disconnected 표식이 있으면55000으로 DDL 전체가 멈추며 requested/completed/migration now로 최초 T를 채우지 않는다.
 2. 기존 writer/web/worker를 차단/drain하고 승인된 같은 SHA 번들로 migration한다. 새 auth 행은 새 발급 guard를 따른다. 과거 행의 시각/자격을 재작성해 새 계약으로 승격하지 않는다. 이전6개 migration을 편집/down하지 않는다.

@@ -150,6 +150,12 @@
       "raw_display_sha256": "8c1ce360a0c8a034609013a830a59a54866ffafbfb2c6c0dc15d8beffcdc5d33",
       "display_sha256": "2ba85be2ad90f3d99803c191cb5c340df76db6bd92a65b1c37c4daa1d2e8461e",
       "raw_result_json": "docs/db/evidence/T277-34-g11-v2-01.json"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "raw_display_sha256": "b3a99bec9bb68847f6af5e3a57d83c009fa088c9cf39b5e6ccd312ff7f463029",
+      "display_sha256": "61b1efa24598bc004a373a9f81622a8edd0e4791b77249985dfbd0fc33ad142d",
+      "raw_result_json": "docs/db/evidence/T277-34-g11-v2-02.json"
     }
   ]
 }

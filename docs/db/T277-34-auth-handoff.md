@@ -1,6 +1,6 @@
 # AUTH-1/T277-37 계정 저장 변경 한 장 — 개발 인수판
 
-출처: 전용 워크트리 `tom783/T277-34-account-lifecycle` · 지정 main `f55ea11f0f5e6fde0c8b4c1789e66b52ac0c90e8` · 설계 d151726/R61 · 새 `20261214063000_auth_lifecycle.sql` 개발판. 최종 V2/CI/검수/main 반영 전이므로 AUTH-1 준비 완료 인계가 아니다.
+출처: 전용 워크트리 `tom783/T277-34-account-lifecycle` · 지정 main `f55ea11f0f5e6fde0c8b4c1789e66b52ac0c90e8` · 설계 d151726/R61 · 새 `20261214063000_auth_lifecycle.sql` 개발판. 로컬 최종 V2는 실행했고 동일 head CI/검수/main 반영은 별도다. AUTH-1 준비 완료 인계가 아니다.
 
 | 변경 | DB 보장 / 소비자가 인수할 것 |
 | --- | --- |
@@ -16,13 +16,13 @@
 | callback | auth의 기본 INSERT는 ambiguous만, assignment/검증 열 쓰기 권한 없음. 고정 verification_revision은 격리 검증용 synthetic_fixture_v1뿐이며 owner/verify DB에서만 합성 assigned 시험. 실제 카카오 대조 전 배정 실행 경로 없음 |
 | 재가입 | 전체 파기55000과 실제 증거 전 재가입 차단 유지. auth_subject UNIQUE 유지. T277-27/29·외부 원장 종료/물리 잔존 전 해제/영구 식별자 장부 없음 |
 
-현재 실제 V1: 새7개 빈 적용, 직접 저장의 최초 가입·재동의 성공/false/판 거절·fence/역할·proof·첫 효력/CAS·ambiguous 차단을 확인했다. R62의 독립 dispatch 분기·delivery/dispatch 비간섭·잘못된 격리 대상과 변이 검출도 부분 실행했다. A06 실제 두 세션, 전체 upgrade/정각·경합·V2·CI는 아직 미실행이다. HTTP/실제 카카오·운영·파기/백업/물리 잔존은 별도다.
+최종 로컬 source는 a8abc3f이며 두 번째 V2의26명령이 모두 exit0이다. 실제 두 세션·upgrade/불명T·TTL/소속·R62 변이/격리·R63 혼합·R64 seller admission과 BE16/16을 포함한다. 첫 V2 뒤 직접 쓰기 누락/실패와 수정 source는 검증 기록에 구분했다. 전체 코드 SHA는 evidence/T277-34-g11-final-source.json에 고정한다. HTTP G11 기능/실제 카카오·운영·전체 파기/백업/물리 잔존·브라우저는 미실행이다.
 
 ## BE fixture 인수 이력(R57 방식)
 
 [실제 실패 로그](evidence/T277-34-g11-auth-v1-03.log)의 ci:integration은 `packages/server/test/pg-fixture.ts:53`에서 OIDC1시간이 새10분 상한에 거부되어 suite setup이 실패했고 16건은 실행되지 않았다. DB 작성자는 이 파일/앱/BE 코드를 수정하지 않았다.
 
-풀스택의 독립 commit으로 다음을 맞춘 뒤 조정자가 이 DB 워커에 commit SHA를 전달하면 author를 보존해 cherry-pick한다.
+풀스택 독립 commit ff386d5는 아래 조건을 충족하도록 수정했고 원 author 보존 cherry-pick은0d02711이다. 이후 user 문맥의 실패는 R64에서 DB admission seller 경계로 수정했다. 아래는 인수한 fixture의 조건 이력이다.
 
 - 새 fixture DB에 본문 없는 **합성** manifest/문서판을 승인 활성화 함수로 설정하고 setup 쓰기의 `app.consent_manifest_digest`를 같은 값으로 전달한다. 실제 약관/운영 키를 넣지 않는다.
 - OIDC issued/expires를 같은 시각 기준10분 이내로 생성하고, 단일 소비 후 verified user·completed/result session 귀속까지 같은 transaction으로 완결한다. 세션 원인/FK·연결 판은 새 guard를 그대로 소비한다.
