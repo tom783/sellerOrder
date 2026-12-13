@@ -1,0 +1,24 @@
+{
+	admin off
+}
+
+{$SITE_ADDRESS:localhost} {
+	@internal path /internal /internal/* /v1/internal /v1/internal/*
+	handle @internal {
+		respond 404
+	}
+
+	@worker path /v1/runner/* /v1/webhooks/*
+	handle @worker {
+		reverse_proxy {$WORKER_UPSTREAM:worker:3001} {
+			stream_close_delay 5m
+			transport http {
+				read_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:3000}
+	}
+}

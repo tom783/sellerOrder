@@ -1,0 +1,19 @@
+name: pnpm 준비
+description: 고정한 Node·pnpm과 lockfile 기반 캐시를 사용한다.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      with:
+        run_install: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+    - name: lockfile 그대로 설치
+      shell: bash
+      env:
+        ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      run: bash scripts/ci/within-budget.sh pnpm install --frozen-lockfile
