@@ -1,8 +1,9 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-5** · 작성: DevOps · **T277-30**(T277-22의 CI 수렴) · 확인일: **2026-12-14 KST**
+> 판: **CI-PLAN-draft-6** · 작성: DevOps · **T277-30**(T277-22의 CI 수렴) · 확인일: **2026-12-14 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
-> 이전 판: draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
+> DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), 미병합 head `796d163e719cd0e02a934992ab927fb2b08e787c` 기준). 후속 head 또는 병합판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
+> 이전 판: draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
 > 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
@@ -126,19 +127,30 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | staging 배포(미구현) | 별도 자원·비용·시험 범위 승인 뒤 수동 | IAP TCP 터널+OS Login으로 대상 VM의 승인된 배포 절차 실행(아래 순서). 상주 staging은 0개 | 오너 승인 전 임시 VM/IP/키 생성·dispatch 금지 |
 | staging 음성 시험 | 승인된 임시 staging 배포 뒤 | web/Caddy의 metadata·Secret Manager·Cloud KMS 접근 거절, worker·PG/백업의 VM 공유 권한 확인, web→worker 내부 인증·목적 검사, 토스 테스트 앱 GET/미등록 거절·출구 IP 유지·토큰 재사용(INFRA 2-2·4·8·11절) | 실호출은 별도 키·예약 외부 IPv4를 가진 staging worker에서만 |
 | production 배포 | 수동(`workflow_dispatch`, 이미지 SHA 지정) | staging과 같은 이미지·같은 순서, 직전 이미지 SHA 기록 | **배포마다 오너 승인** — 관문 방식은 아래 "승인 관문"(Free private에선 Environment 필수 검토자 불가) |
-| 되돌리기 | 수동 | 직전 SHA 이미지로 같은 순서(web·worker 함께). DB는 되돌리기 메모가 있는 변경만 | 오너 승인 |
+| 되돌리기 | 수동 | 스키마 변경 배포는 writer 중지·영향 수집 뒤 후속 migration으로 roll-forward가 기본. 직전 SHA 이미지는 새 DB와 호환이 확인된 경우만 web·worker 함께 복귀(아래 절차) | 오너 승인 |
 | Mac 실행기 | 오너 단계: `apps/local` 로컬 빌드·**ad-hoc 서명**(무료, DEC-026). 외부 시범 4주 전부터: 승인된 Mac 로컬에서 Developer ID 서명·공증·staple → **DMG(첫 설치)+ZIP(자동 업데이트)** → 별도 private Cloud Storage 배포 버킷, 인증 feed/승인된 최초 다운로드 경로의 짧은 signed URL(INFRA 5·7절) | Apple 비밀은 CI에 두지 않음(G6). 절차/업데이트 메타데이터의 Cloud KMS `cloudkms.cryptoKeyVersions.useToSign`은 **release 서비스 계정만**, 런타임 Job 서명키와 분리 | Apple 등록·결제는 오너 |
 | Mac 되돌리기 | 수동 | downgrade 금지: 이전 코드를 **더 높은 새 버전**으로 재빌드·서명·공증해 재배포(INFRA 7절) | 오너 승인 |
 | 야간 | 매일 1회 | 전체 E2E, 의존성 취약점, (P4부터) 복구 리허설 일부 | — |
 
-**서버 배포 순서(staging·production 같음, INFRA 2-2):**
+**서버 배포 순서(staging·production 같음, INFRA 2-2·위 DB 인계 런북):** 구 writer와 새 schema가 동시에 동작하는 구간을 두지 않는다. 쓰기 차단부터 확인 후 재개까지의 짧은 중단은 배포 공지 범위에 넣는다.
 
 1. 새 이미지 pull(SHA 지정), 이미지 라벨의 SHA·Job 계약 버전 확인.
-2. worker에 신규 Job 선점 중지 → 진행 Job drain(진행 중 쓰기는 확인 조회까지, 상한 `confirmation_until = not_after + 5분`, INFRA 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기고 **자동 재쓰기·재할당·재개 없이** 교체를 진행한다. 배포 공지의 최대 대기 = 진행 Job 중 가장 늦은 `confirmation_until`.
-3. 같은 이미지의 일회성 `migrate` 컨테이너로 DB 설계가 넘긴 순서대로 마이그레이션.
-4. worker 교체 → web 교체(이때 짧은 중단 허용). Caddy는 재시작하지 않고, 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
-5. health 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info). 다르면 실패로 보고 직전 SHA로 되돌리기 판단.
+2. worker 신규 Job 선점과 신규 쓰기 유입(웹훅 포함)을 막고, **web의 쓰기 경로도 Caddy 점검 503 또는 web 정지로 닫는다**. 이미 시작한 web 쓰기의 종료를 확인하고, worker 진행 Job은 확인 조회까지 drain한다(상한 `confirmation_until = not_after + 5분`, INFRA 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기며 **자동 재쓰기·재할당·재개하지 않는다**. 배포 공지의 최대 drain 대기 = 진행 Job 중 가장 늦은 `confirmation_until`. drain·상한 처리를 마친 **구 web·worker와 그 밖의 구 writer를 모두 정지하고 남은 쓰기 transaction이 없음을 확인한 뒤에만** 3단계로 간다.
+3. 쓰기 차단을 유지한 채 같은 SHA 이미지의 일회성 `migrate` 컨테이너로 아래 적용 전 검사 → 적용 → 적용 뒤 검사를 수행한다. 실패하면 구 writer를 재기동하지 않고 아래 중단·복구 절차를 따른다.
+4. migrate·검사 성공 뒤 **web·worker를 같은 SHA로 함께 기동**한다. 외부 쓰기 차단과 신규 선점 중지는 5단계 확인까지 유지한다. Caddy는 재시작하지 않고, 점검 전환·해제 등 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
+5. health·자료 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info)하고 DB 인계의 history·자료 확인 결과를 확인한다. 일치·정상이면 쓰기 경로와 신규 선점을 재개하되 결과확인필요 계정의 쓰기 중지는 유지한다. 불일치·이상은 writer를 중지하고 아래 절차로 판단하며 직전 이미지로 자동 복귀하지 않는다.
 6. 예약 regional 외부 IPv4 자원은 재배포 때 해제하지 않는다. 같은 주소 유지/재연결과 worker의 실제 출구가 같으면 토스 재등록 불필요, 바뀌면 새 IP 등록·허용 GET·재조회·승인 후 재개(INFRA 8절).
+
+**일회성 `migrate` 컨테이너의 운영 범위(구현 전 제안):** 같은 SHA 서버 이미지의 DB 실행 자산은 **dbmate·migrations·schema.sql·`scripts/preflight-g09.sql`·schema-snapshot 검사(대조용 snapshot 포함)만** 넣는다. `db:prepare:isolated`·verify 계열·fixture·reset·seed와 그 구현 파일은 이미지에 넣지 않아 **운영에서 실행할 수 없게 한다**. 이는 로컬/CI의 격리 검증 도구를 운영에 반입하는 계획이 아니다.
+
+1. **적용 전 `db:status`:** 승인 환경·대상 DB·PG17 exact minor·이미지 SHA를 대조한다. `pnpm --filter @sellerorder/db db:status`로 선행 history와 적용 예정 파일을 확인하고, 선행 migration의 checksum을 DB 인계의 고정 기록과 이미지 바이트로 대조한다. 해당 1차 적용의 선행 history는 3개다. history·checksum·예상 revision/역할이 다르면 중단한다.
+2. **preflight:** `scripts/preflight-g09.sql`을 승인된 읽기 전용 범위에서 실행한다. 현재 플랫폼 중복·종결/취소 원 사건 위반·cleanup→app membership 등 **위반이 1건이라도 있으면 적용하지 않고** 원 기록·소유자를 조사한다. 실행 신원은 5절의 DB 답 대기다.
+3. **적용:** DB 설계가 넘긴 순서로 `db:migrate`를 실행한다. **migration 파일당 transaction 하나**, migration 안의 `lock_timeout = 5s`·`statement_timeout = 60s`를 유지한다. 대기·timeout·위반이면 해당 transaction 전체 rollback과 **history 미전진**을 확인하고 중단한다(이 1차 적용에서는 선행 3개 history 보존). 실패를 통과시키려고 행을 지우거나 불명 값을 추정해 채우지 않는다.
+4. **적용 뒤 `db:schema:check`:** 같은 SHA의 schema-snapshot 검사로 schema·역할/ACL·checksum drift 0과 기대 history를 대조한다(이 1차 적용 성공 뒤 4개). 이어서 서버 배포 4~5단계의 같은 판 기동·health·자료 확인으로 간다. `db:types:check`는 운영에서 실행하지 않고 **같은 SHA의 CI에서 해당 검사를 실제 실행해 통과한 결과로 대신한다 — DB 설계 확인 대기**. 문서 전용 생략이나 검사 0건의 녹색은 이 근거가 아니다.
+
+**중단·되돌리기:** 스키마가 바뀐 배포는 **writer 중지 → 마지막 정상 head·실제 history·비민감 대상 ID/코드·영향 건수 수집 → 오너 승인 → 후속 migration으로 roll-forward**가 기본이다. 적용 전/중 실패도 transaction rollback·history 미전진과 중단 원인·재개할 판을 남긴다. 성공한 새 판의 **down은 항상 SQLSTATE `55000`**이며 이전 migration의 down·수정으로 우회하지 않는다. 원 사건·연락처·입력을 추정 재작성하지 않는다.
+
+직전 이미지 복귀는 **새 DB와의 호환 조합이 확인된 경우만** 오너 승인 뒤 같은 쓰기 차단·drain 절차로 web·worker 함께 수행한다. **백업 복원은 schema 되돌리기와 다른 절차**이며 T277-29의 외부 원장·회수/가림/재파기·객체/백업 잔존 상한 검수 조건을 따른다. 이미지 복귀나 CI 성공으로 복원·물리 파기 조건을 대신하지 않는다.
 
 - main CI 실패는 Orca `github.ci_failed` 자동화로 DevOps가 받는다(R7). 브랜치 보호(필수 검사: static·unit·integration·contract·build, 승인 1)는 Free private에서 걸 수 없어(403) 아래 "승인 관문"의 오너 선택을 따른다(R8).
 - 비밀 주입: worker의 플랫폼 비밀은 Secret Manager, 토스 암호문 KEK는 Cloud KMS. worker·PG/백업·호스트 bootstrap은 **VM 서비스 계정 하나의 권한 합집합**을 공유하며 컨테이너별 클라우드 신원이라고 부르지 않는다. web은 metadata·비밀·KEK에 직접 접근하지 않고 제한 DB 자격만 메모리/tmpfs로 받는다(INFRA 2-2·4절). 게시·staging 배포·production 배포·Mac 릴리스·복구/이관은 별도 외부 서비스 계정으로 분리한다. 장기 JSON 키를 GitHub에 두지 않는다.
@@ -249,9 +261,18 @@ attribute.ref == 'refs/heads/main' &&
 | ~~INFRA 2·6절에 라우팅(X-5) 반영~~ | — | — | **해소**: INFRA draft-5 2-2·6-3절에 동일 경로 유지 |
 | 운영 유지보수 창 | 오너(KG-09) | OS 패치 일정 | **새로 추가** |
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
+| preflight 실행 신원 | DB 설계 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | migration 로그인으로 `READ ONLY` 실행 제안. DB 답 대기 |
+| cleanup 전용 `NOINHERIT` 로그인 비밀 슬롯·로그인/membership 생성 주체 | DB 설계·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | cleanup 역할만 SET ROLE 가능하고 app/owner/admin capability가 없는 로그인 전제. 비밀 슬롯·생성 책임은 DB·인프라 답 대기, 이 문서에서 생성/부여하지 않음 |
+| `supplier_contacts` 키 위치 | BE·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | 토스 KEK에 AAD만 달리할지, 별도 KEK를 쓸지 BE·인프라 답 대기 |
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 11~12절·R36/R37, T277-28·29. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-5 → draft-6
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리·4·5절 | migrate 전 모든 구 writer 종료·같은 SHA web/worker 기동, 최소 migrate 자산과 status/preflight/transaction/schema 검사 순서, 승인 roll-forward·호환 확인 뒤 이미지 복귀, 배포를 막는 신원·비밀·키 미정 사항 명시 | [PR #32 head `796d163`](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)의 T277-17 런북·DB 인계와 이번 문서 수렴 범위. 실제 운영 적용 아님 |
 
 ### draft-5 보완 — e2e-smoke 보류 표시·실패 전환
 
@@ -296,4 +317,4 @@ attribute.ref == 'refs/heads/main' &&
 | 4절 | staging 음성 시험 단계, 배포 순서 6단계(drain 상한 초과 시 강제 종료 없음), web·worker 같은 SHA 대조, OIDC 역할 셋 분리, Mac ad-hoc→Developer ID·DMG+ZIP·downgrade 금지 | INFRA 2-2·4·6-3·7·8·11 |
 | 5절 | apps/worker 해소, 새 미정 5건 | — |
 
-이 판은 CI 아키텍처 설정과 배포 설계의 변경이다. 해당 PR head의 로컬 검증·CI 실행 결과는 PR에 남기며, 보호 규칙/WIF/IAM 적용·서버 이미지 기동·실제 배포 성공 증거와 구분한다. 핵심 가치 끝 점검: 상품/판매 옵션/판매처별 판매 구조·행동·금액 정책은 바꾸지 않았으며 앱·DB·API 계약은 수정하지 않는다.
+이 판은 배포·중단·복구 절차를 수렴하는 문서 변경이다. 해당 PR head의 로컬 검증·CI 실행 결과는 PR에 남기며, 보호 규칙/WIF/IAM 적용·서버 이미지 기동·실제 배포 성공 증거와 구분한다. 핵심 가치 끝 점검: 상품/판매 옵션/판매처별 판매 구조·행동·금액 정책은 바꾸지 않았으며 앱·DB·API 계약은 수정하지 않는다.
