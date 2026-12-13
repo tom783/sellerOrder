@@ -48,6 +48,9 @@ export interface AccountClosureRequestsTable {
   last_error_code: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  accepted_at: Date | null;
+  purge_due_at: Date | null;
+  closure_policy_revision: string | null;
 }
 
 export interface AccountLeasesTable {
@@ -154,6 +157,25 @@ export interface AssetOrderItemsTable {
   order_item_id: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export interface AuthConsentHeadTable {
+  singleton: ColumnType<boolean, boolean | undefined, never>;
+  current_snapshot_id: ColumnType<string, string, never>;
+  activated_at: ColumnType<Date, Date, never>;
+}
+
+export interface AuthConsentSnapshotsTable {
+  id: ColumnType<string, string | undefined, never>;
+  deployment_revision: ColumnType<string, string, never>;
+  manifest_digest: ColumnType<string, string, never>;
+  terms_version: ColumnType<string, string, never>;
+  privacy_version: ColumnType<string, string, never>;
+  news_version: ColumnType<string, string, never>;
+  terms_digest: ColumnType<string, string, never>;
+  privacy_digest: ColumnType<string, string, never>;
+  news_digest: ColumnType<string, string, never>;
+  registered_at: ColumnType<Date, Date | undefined, never>;
 }
 
 export interface BatchPreviewAssetsTable {
@@ -722,7 +744,7 @@ export interface KakaoUnlinkInboxTable {
   first_received_at: Date;
   last_received_at: Date;
   duplicate_count: Generated<string>;
-  assignment_state: "assigned" | "ambiguous" | "ignored";
+  assignment_state: Generated<"assigned" | "ambiguous" | "ignored">;
   assigned_connection_id: string | null;
   closure_request_id: string | null;
   processed_at: Date | null;
@@ -730,6 +752,9 @@ export interface KakaoUnlinkInboxTable {
   next_retry_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  association_evidence_ref: string | null;
+  verified_at: Date | null;
+  verification_revision: string | null;
 }
 
 export interface MappingProposalsTable {
@@ -1051,6 +1076,27 @@ export interface PurchaseOrdersTable {
   mutation_revision: ColumnType<string, undefined, never>;
 }
 
+export interface ReconsentCommandReceiptsTable {
+  id: Generated<string>;
+  user_id: string;
+  seller_id: string;
+  operation_kind: Generated<string>;
+  idempotency_key: string;
+  request_digest: string;
+  source_reconsent_session_id: string;
+  policy_snapshot_id: string;
+  terms_version: string;
+  terms_accepted: boolean;
+  privacy_policy_version: string;
+  privacy_policy_accepted: boolean;
+  state: "processing" | "succeeded" | "rejected";
+  http_status: number | null;
+  result_code: string | null;
+  result_session_id: string | null;
+  received_at: Generated<Date>;
+  completed_at: Date | null;
+}
+
 export interface RetentionStepsTable {
   id: Generated<string>;
   seller_id: string;
@@ -1232,7 +1278,7 @@ export interface SellerSessionsTable {
   id: Generated<string>;
   user_id: string;
   seller_id: string | null;
-  session_kind: "signup" | "owner";
+  session_kind: "signup" | "reconsent" | "owner";
   token_hash: string;
   csrf_secret_hash: string;
   issued_at: Date;
@@ -1244,6 +1290,11 @@ export interface SellerSessionsTable {
   signup_receipt_id: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  policy_snapshot_id: string | null;
+  kakao_connection_id: string | null;
+  connection_generation: string | null;
+  reconsent_receipt_id: string | null;
+  auth_contract_revision: Generated<string | null>;
 }
 
 export interface SellersTable {
@@ -1315,6 +1366,7 @@ export interface SignupCommandReceiptsTable {
   completed_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  policy_snapshot_id: string | null;
 }
 
 export interface SkusTable {
@@ -1452,6 +1504,7 @@ export interface UserConsentEventsTable {
   recorded_at: ColumnType<Date, Date | undefined, never>;
   created_at: ColumnType<Date, Date | undefined, never>;
   updated_at: ColumnType<Date, Date | undefined, never>;
+  source_reconsent_receipt_id: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface UsersTable {
@@ -1465,6 +1518,7 @@ export interface UsersTable {
   disabled_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  first_effective_closure_request_id: string | null;
 }
 
 export interface Database {
@@ -1476,6 +1530,8 @@ export interface Database {
   ai_tasks: AiTasksTable;
   asset_intakes: AssetIntakesTable;
   asset_order_items: AssetOrderItemsTable;
+  auth_consent_head: AuthConsentHeadTable;
+  auth_consent_snapshots: AuthConsentSnapshotsTable;
   batch_preview_assets: BatchPreviewAssetsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
@@ -1531,6 +1587,7 @@ export interface Database {
   product_schedules: ProductSchedulesTable;
   products: ProductsTable;
   purchase_orders: PurchaseOrdersTable;
+  reconsent_command_receipts: ReconsentCommandReceiptsTable;
   retention_steps: RetentionStepsTable;
   runner_commands: RunnerCommandsTable;
   runner_devices: RunnerDevicesTable;

@@ -1,0 +1,13 @@
+{
+  "commit": "ff386d5112a6f8b95b87b8810b59fd1fbb6db7e3",
+  "parent": "f77ef58d0d5015f5befde06509e9e9a8a77f0741",
+  "files": [
+    "packages/server/test/pg-fixture.ts"
+  ],
+  "file_sha256": "9ca6f0f94ba30dff587c6bada5455e3c1c0050f35ea8ec582aa4150d3672a808",
+  "author": "hellground <dlgudwns783@gmail.com> 2026-12-14T07:07:22+09:00",
+  "report_path": "/Users/hellground/orca/artifacts/T277-40-BE-G11-fixture/report.md",
+  "report_sha256": "a38fa464ed27eb916caa7847677c5ce3ee08a7ff5ac9d268e8b2420f9665765d",
+  "외부_보고_실제결과": "BE16실행/15통과/1실패/skip0, 우리 합산 실행 결과 아님",
+  "R64": "msg_079c6a2f0383: DB admission seller 문맥/FOR SHARE. BE helper 변경/owner 위장 금지"
+}

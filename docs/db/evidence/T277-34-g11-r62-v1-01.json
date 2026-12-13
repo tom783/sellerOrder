@@ -1,0 +1,147 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-3fpysnxr/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-3fpysnxr/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-3fpysnxr/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-3fpysnxr/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-3fpysnxr/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-3fpysnxr/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-3fpysnxr/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 393.590583ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.694792ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.709458ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 60.608958ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.11825ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 592.333µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 177.778459ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-r58.ts"
+    ],
+    "exit": 0,
+    "stdout": "통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계\n통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요\n통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반\n통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치\n통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반\n통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch_time: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 같은 transaction의 다른 seller CAN01: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 event/fulfillment tenant 교차: 23503 / fk_190 / insert or update on table \"state_events\" violates foreign key constraint \"fk_190\"\n통과 R62 정상: 같은 seller 다른 item previous_send 비간섭\n통과 R62 정상: 같은 seller 다른 item previous_delivery 비간섭\n통과 R62 정상: 같은 seller 다른 item previous_dispatch 비간섭\n통과 R62 정상: 같은 seller 다른 item previous_dispatch_event 비간섭\n통과 R62 정상: 같은 seller 다른 item previous_dispatch_time 비간섭\n통과 R62 정상: 다른 seller previous_send 비간섭\n통과 R62 정상: 다른 seller previous_delivery 비간섭\n통과 R62 정상: 다른 seller previous_dispatch 비간섭\n통과 R62 정상: 다른 seller previous_dispatch_event 비간섭\n통과 R62 정상: 다른 seller previous_dispatch_time 비간섭\n통과 R59 정상: 제공 시각 없음의 CAN01 확인 수집 시각 commit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-r62.ts"
+    ],
+    "exit": 0,
+    "stdout": "통과 R62 격리 전제: 명시 없음·잘못된 이름·실제 연결 DB 불일치 거부, 부정 대상 DDL/자료0\n통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계\n통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요\n통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반\n통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치\n통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반\n통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_event\n+ actual - expected\n\n+ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'\n- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'\n\n    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:37:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:169:5 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',\n  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\n통과 R62 변이 검출: dispatch 사건 분기 제거 → previous_dispatch_event의 named guard 기대 실패\n통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계\n통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요\n통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반\n통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전\n통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치\n통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요\n통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반\n통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\n통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_time\n+ actual - expected\n\n+ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'\n- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'\n\n    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:37:12)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-r58.ts:169:5 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',\n  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\n통과 R62 변이 검출: dispatch 시각 분기 제거 → previous_dispatch_time의 named guard 기대 실패\n통과 R62 변이 후 원 함수 본문/OID/ACL/owner/search_path 복원\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:schema:record"
+    ],
+    "exit": 0,
+    "stdout": "schema.sql·역할/ACL·migration checksum snapshot 기록\n",
+    "stderr": "$ node scripts/schema-snapshot.ts --record\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:types"
+    ],
+    "exit": 0,
+    "stdout": "Kysely 타입 92개 테이블 생성\n",
+    "stderr": "$ node scripts/generate-types.ts\n"
+  }
+]

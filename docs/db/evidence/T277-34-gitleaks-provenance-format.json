@@ -1,0 +1,468 @@
+{
+  "source": "1d14ba0f9ec0e55cf7434887858a61c30d9ca66c",
+  "CI": "https://github.com/tom783/sellerOrder/actions/runs/49174466358",
+  "gitleaks": "8.30.1, 공식 darwin arm64 배포 checksum 대조",
+  "변경": "비밀이 아닌 파일 SHA/Git 식별자의 경로·digest를 별도 행으로 직렬화; 보안 규칙/allowlist/SQL/guard/기존6개 변경 없음",
+  "JSON_원문": "stdout/stderr/exit 실행 결과 JSON은 무수정; log 헤더의 출처 표기만 행 형식, 원 표현은 이전 commit에 보존",
+  "정확히_대조한_탐지52건": [
+    {
+      "file": "docs/db/evidence/T277-34-g11-partial-source.json",
+      "line": 30,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-ddl-v1-02.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-ddl-v1-01.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-auth-v1-01.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-auth-v1-03.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-auth-v1-02.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-fixed-inputs.json",
+      "line": 9,
+      "rule": "generic-api-key",
+      "분류": "Git commit 식별자"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-fixed-inputs.json",
+      "line": 10,
+      "rule": "generic-api-key",
+      "분류": "Git commit 식별자"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-r64-v1-01.log",
+      "line": 17,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-regress-v1-02.log",
+      "line": 16,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-partial-v1-01.log",
+      "line": 4,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-race-v1-01.log",
+      "line": 14,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-consumer-v1-01.log",
+      "line": 12,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-harden-v1-01.log",
+      "line": 16,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-ttl-v1-01.log",
+      "line": 12,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-types-v1-01.log",
+      "line": 4,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-final-source.json",
+      "line": 23,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-final-source.json",
+      "line": 41,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-final-source.json",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-final-source.json",
+      "line": 84,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-regress-v1-01.log",
+      "line": 15,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-r62-v1-01.log",
+      "line": 38,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-bridge-v1-01.log",
+      "line": 12,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-02.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-02.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-02.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-02.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-upgrade-v1-01.log",
+      "line": 15,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-regress-v1-03.log",
+      "line": 16,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-security-v1-01.log",
+      "line": 16,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-renewal-v1-01.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-renewal-v1-01.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-renewal-v1-01.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-renewal-v1-01.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-receipt-child-v1-01.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-receipt-child-v1-01.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-receipt-child-v1-01.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-receipt-child-v1-01.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-strengthen-v1-01.log",
+      "line": 16,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-01.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-01.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-01.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-atomic-v1-01.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-01.log",
+      "line": 19,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-01.log",
+      "line": 37,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-01.log",
+      "line": 76,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "docs/db/evidence/T277-34-g11-v2-01.log",
+      "line": 80,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    },
+    {
+      "file": "packages/db/schema-security.json",
+      "line": 9,
+      "rule": "generic-api-key",
+      "분류": "파일 SHA-256"
+    }
+  ],
+  "표기_변경": [
+    {
+      "path": "docs/db/evidence/T277-34-g11-renewal-v1-01.log",
+      "before_sha256": "a5beaa526a35aebd6b28bb128e0571fece44cc6aa47713048f6d46471d5025fb",
+      "after_sha256": "2d5ad67116001fe5195e686ae2d52f988f343568ae57b18391232d3a7dc1d020"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-atomic-v1-02.log",
+      "before_sha256": "a8d983e9e14de5086c29ee4a42198e42306894ca8b1034769f45b0bf74aa8193",
+      "after_sha256": "598f7cd49ade1272e09b6ae8eceb2e231f1edb340a8d6bb3d07298eb59d8fe28"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-security-v1-01.log",
+      "before_sha256": "2af7cd15f1f9bf8920b1da32650a04f6a148fba5edad75d8304d65f8015bcd9c",
+      "after_sha256": "80ea8853d4816885f28b7783f6647f26e0399bec00c3740e009f8040620ab2ae"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-01.log",
+      "before_sha256": "c10e30390c5ecbb5f61df653a6179fee83c6632775fce893d00a4ace16d478c1",
+      "after_sha256": "e16591f48d8d9073bf7a704f330d791cd1a5ccecdbb4973c9e3e8229df156085"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-race-v1-01.log",
+      "before_sha256": "fe60c45fa7c7dbafc23ab325786943366d8e57b97efb0b99c5b6862914801fdf",
+      "after_sha256": "891cf0e432d3dc80608a6783a3a7033ceac674580bf62f52798011a0a50bdb2b"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-03.log",
+      "before_sha256": "e8ea82345e46300516b366ea985942e68267299ee92ca4509347b3d806852859",
+      "after_sha256": "fd67dc02748183bcd9ddcbe80057b43342df5134f90b80365284204b810a8006"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-atomic-v1-01.log",
+      "before_sha256": "fe2c8c67e2c8326cfdb5dfd765cab5a2aadd7d5738b1e700ebb85bc76c5e9429",
+      "after_sha256": "c4ae5e856db9cbbbdbd5135bedc538b9948b7195ed0fc5d86095b24080326685"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-auth-v1-02.log",
+      "before_sha256": "acf2a06b360a5fc356cf2b5f7a6dcd6ffed6e635093c3ae0ed1c5bac14ef3fe9",
+      "after_sha256": "029c461ab1675fbd22dba8c061268bcb35e07d388428922c65bf6bd32b827c56"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ddl-v1-01.log",
+      "before_sha256": "acf08448f4ee54f623766390f8b843101281da25d662072635f086d46d5dfb35",
+      "after_sha256": "5672d1ee70871ce4826edaf51d30224a56e3b67deb181a290ea60659504baba5"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-r64-v1-01.log",
+      "before_sha256": "d13b252750abfb6f8b7f7ea2ce2433ec85f3c7560c9ed663d8bae58302d2d8f8",
+      "after_sha256": "35aef910bb7a0309462230695be5ad7946662f7de2c7028b7ff0c2868bfa56d9"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-bridge-v1-01.log",
+      "before_sha256": "a0bbb960b31ab91f3d6646ebc4bd31169d27d94cb1443b79b6b917e025527179",
+      "after_sha256": "e8304ba9998a41206a0164534cebcbe19b5ded987454145c7d2907b44161e48b"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ddl-v1-02.log",
+      "before_sha256": "f491773f51dfbd943ca76dc541aac84ad53c1e31c391fdf3765e61ab3e2face6",
+      "after_sha256": "5fcced7fa5368bc85e338f50c6e772aefe8b25795b95545cde1f1e594827c90b"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-harden-v1-01.log",
+      "before_sha256": "6214717b23c0f9c34aa449535c3f9cc6d7d232ba9a61db46a273f3149cc76fd2",
+      "after_sha256": "b6c9f6a5278957df75f3973c8b06edea51195cffdda5a23f427e302ecf08becb"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-v2-02.log",
+      "before_sha256": "61b1efa24598bc004a373a9f81622a8edd0e4791b77249985dfbd0fc33ad142d",
+      "after_sha256": "cfb2fe65b96eb728724d4db3ea62b7d5fd5fd143c6ebf52b7ccf2eaac084ffa7"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-r62-v1-01.log",
+      "before_sha256": "0960193e8cd029a4a91dd587692baa8236f1979044e48c788015e8c7b966b62d",
+      "after_sha256": "ab1ef3b8c6364cf9ed8b409dcb1f795131a004ee639f181633e2089df38ba56c"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-v2-01.log",
+      "before_sha256": "2ba85be2ad90f3d99803c191cb5c340df76db6bd92a65b1c37c4daa1d2e8461e",
+      "after_sha256": "62094adfac099b82607a9918c7f8a89574ed2abaa23a0c0bec4543d9567fee19"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-types-v1-01.log",
+      "before_sha256": "91b42b146511f801c401a67fda1b592e882adfd59aa09bdd48d0731c1b0bd0fa",
+      "after_sha256": "2f0fa5d656a2924bb9f1433746355e3da44e9620ab4639a086c5bdc7deb6036c"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-regress-v1-03.log",
+      "before_sha256": "83b66a9627b7f2654f673cbebcaa68a53ef4c96de57b19e08dc7777aa908643f",
+      "after_sha256": "2115b6485cf21763caeccd876a1348b096ac96be26927a3e5edce09fd531e13f"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-regress-v1-02.log",
+      "before_sha256": "41df71eeb02be92647bb53c9ef4ac40b99e531519c0f4c826a30806dfc708bcc",
+      "after_sha256": "a088ddb21db753b68d31584c84ef56b723c3daec4f6a75cffea623323193bbe8"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-strengthen-v1-01.log",
+      "before_sha256": "fa96778f1679bda5e35047e1101634b53e5d4d1e899592d43d3089922b305efb",
+      "after_sha256": "ad9cf38af7ed93b83bc6c0fe6fdfa0cfa5e25371dc3eba1509d969d3871752d0"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-regress-v1-01.log",
+      "before_sha256": "86b7c71ee97c17a016b2c86424f8254faecaa269f09fb86feed89e98bb02b872",
+      "after_sha256": "bee7ccb0532ff7b8d9f27d6f99f4dac9d25d7afe95e7724ef60545f3c9cf7bc2"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-consumer-v1-01.log",
+      "before_sha256": "22cefde6d88c15659d6f26ced941e787ae138b433082d276ca9745195b37add7",
+      "after_sha256": "94e79fac8fe29bb8a09efb1de8b50daaf11e501822d209f97eae0dc7b2818019"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-receipt-child-v1-01.log",
+      "before_sha256": "d329770ceeb3eeaa6c33ac7f3bab0c9a19f386d13bf2ffc55a37ec6dee8cc43e",
+      "after_sha256": "d7893203a4a7e42d8350159b222849f488e5dfe03e05da597b4b955d4168908a"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-upgrade-v1-01.log",
+      "before_sha256": "8341482adbf09f97bac2a3bdb08d687ebd1e7ea2725055c4c49768da96e0a3a9",
+      "after_sha256": "75764705b67f5d6c127ea28375c23d7293b243973137704af94812cccbbf713e"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-partial-v1-01.log",
+      "before_sha256": "52daf28d03ff38acb87a9ac276a4c51392997276f36dd89bf976d1949232b366",
+      "after_sha256": "7f1863e7f45fb20ac6ee67ac13a45205f7d7016a37cdbec5c33deb9a8fdf1aba"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-ttl-v1-01.log",
+      "before_sha256": "a3cb20f1e30e5fba60b3b1c941d9d5e291658c6784e1251881c767db3d9f51bf",
+      "after_sha256": "d93290d474f82c23f735b2cd43be490fe00a8c047d998d39c4572a699942a9fb"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-final-source.json",
+      "before_sha256": "766d5deb60f54d6e343d6418ae275cc6a69a651655d3bea304d924b47fb15cad",
+      "after_sha256": "53048d47491962e4072841010b09b8d123b9afad80978801a2143449fd52d9ee"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-g11-partial-source.json",
+      "before_sha256": "5116873b287eca7e072e4663d02d170e0aa95a389b69d4bfe57bf42d2857f8b5",
+      "after_sha256": "02481812f098e252b53b1bd22d2cb37e24e7698e612bec7e1dc514c37e1fe8ed"
+    },
+    {
+      "path": "docs/db/evidence/T277-34-fixed-inputs.json",
+      "before_sha256": "0291ea5b2184465373881ec8ada750b6dad921dcde688c5dac85d783ed75d369",
+      "after_sha256": "6247cd889e0e8d33afd234c112824371423a2ff0d65707f0d99e72adda3d569f"
+    }
+  ]
+}

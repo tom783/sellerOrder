@@ -16,6 +16,136 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: so_account_admission_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_account_admission_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE u users; BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF TG_TABLE_NAME='jobs' THEN
+   IF NEW.state<>'실행중' OR (NEW.state,NEW.attempt_count,NEW.lease_generation) IS NOT DISTINCT FROM (OLD.state,OLD.attempt_count,OLD.lease_generation) THEN RETURN NEW; END IF;
+  ELSIF TG_TABLE_NAME='account_leases' THEN
+   IF NEW.generation=OLD.generation AND NEW.expires_at<=OLD.expires_at THEN RETURN NEW; END IF;
+  ELSIF TG_TABLE_NAME='ai_claims' THEN
+   IF NEW.ended_at IS NOT NULL THEN RETURN NEW; END IF;
+  END IF;
+ END IF;
+ IF NEW.seller_id IS NULL OR so_seller_id() IS DISTINCT FROM NEW.seller_id THEN
+  RAISE EXCEPTION 'so_account_admission_guard: seller 문맥 누락/불일치' USING ERRCODE='42501'; END IF;
+ -- R64: background actor는 seller 문맥이다. owner user로 위장하지 않는다.
+ -- SHARE끼리는 호환되고 종료의 FOR UPDATE와 충돌한다(KEY SHARE 금지).
+ SELECT owner.* INTO u FROM users owner JOIN sellers s ON s.owner_user_id=owner.id WHERE s.id=NEW.seller_id FOR SHARE OF owner;
+ IF u.id IS NULL THEN RETURN NEW; END IF; -- 없는 부모는 기존 FK가 거부한다.
+ IF u.first_effective_closure_request_id IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.disabled_at IS NOT NULL
+  OR EXISTS(SELECT 1 FROM kakao_unlink_inbox WHERE user_id=u.id AND assignment_state='ambiguous') THEN
+  RAISE EXCEPTION 'so_account_admission_guard: 종료/연결 불명 신규 인수 차단' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_activate_consent_snapshot(text, text, text, text, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_activate_consent_snapshot(p_revision text, p_manifest text, p_terms text, p_privacy text, p_news text, p_terms_digest text, p_privacy_digest text, p_news_digest text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE result uuid; old auth_consent_snapshots;
+BEGIN
+ LOCK TABLE auth_consent_head IN EXCLUSIVE MODE;
+ IF EXISTS(SELECT 1 FROM auth_consent_snapshots WHERE
+  (terms_version=p_terms AND terms_digest<>p_terms_digest) OR (privacy_version=p_privacy AND privacy_digest<>p_privacy_digest)
+  OR (news_version=p_news AND news_digest<>p_news_digest)) THEN
+  RAISE EXCEPTION 'so_activate_consent_snapshot: 동일 문서 판의 본문 digest 변경 금지' USING ERRCODE='23514'; END IF;
+ SELECT * INTO old FROM auth_consent_snapshots WHERE manifest_digest=p_manifest;
+ IF FOUND THEN
+  IF (old.deployment_revision,old.terms_version,old.privacy_version,old.news_version,old.terms_digest,old.privacy_digest,old.news_digest)
+   IS DISTINCT FROM (p_revision,p_terms,p_privacy,p_news,p_terms_digest,p_privacy_digest,p_news_digest) THEN
+   RAISE EXCEPTION 'so_activate_consent_snapshot: 동일 manifest 의미 변경 금지' USING ERRCODE='23514'; END IF;
+  result:=old.id;
+ ELSE
+  INSERT INTO auth_consent_snapshots(deployment_revision,manifest_digest,terms_version,privacy_version,news_version,terms_digest,privacy_digest,news_digest)
+   VALUES(p_revision,p_manifest,p_terms,p_privacy,p_news,p_terms_digest,p_privacy_digest,p_news_digest) RETURNING id INTO result;
+ END IF;
+ CREATE TEMP TABLE so_consent_activation(snapshot_id uuid NOT NULL) ON COMMIT DROP;
+ INSERT INTO pg_temp.so_consent_activation VALUES(result);
+ INSERT INTO auth_consent_head(singleton,current_snapshot_id,activated_at) VALUES(true,result,clock_timestamp())
+  ON CONFLICT(singleton) DO UPDATE SET current_snapshot_id=excluded.current_snapshot_id,activated_at=excluded.activated_at;
+ DROP TABLE pg_temp.so_consent_activation;
+ RETURN result;
+END $$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: seller_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.seller_sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    seller_id uuid,
+    session_kind text NOT NULL,
+    token_hash text NOT NULL,
+    csrf_secret_hash text NOT NULL,
+    issued_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone,
+    replaced_at timestamp with time zone,
+    replaced_by_session_id uuid,
+    login_transaction_id uuid,
+    signup_receipt_id uuid,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    policy_snapshot_id uuid,
+    kakao_connection_id uuid,
+    connection_generation bigint,
+    reconsent_receipt_id uuid,
+    auth_contract_revision text DEFAULT 'G11-R61'::text,
+    CONSTRAINT seller_sessions_check CHECK ((((session_kind = 'signup'::text) AND (seller_id IS NULL)) OR ((session_kind = ANY (ARRAY['owner'::text, 'reconsent'::text])) AND (seller_id IS NOT NULL)))),
+    CONSTRAINT seller_sessions_check1 CHECK ((num_nonnulls(login_transaction_id, signup_receipt_id, reconsent_receipt_id) = 1)),
+    CONSTRAINT seller_sessions_check2 CHECK ((issued_at < expires_at)),
+    CONSTRAINT seller_sessions_check3 CHECK (((replaced_at IS NULL) = (replaced_by_session_id IS NULL))),
+    CONSTRAINT seller_sessions_session_kind_check CHECK ((session_kind = ANY (ARRAY['signup'::text, 'reconsent'::text, 'owner'::text])))
+);
+
+ALTER TABLE ONLY public.seller_sessions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: so_assert_auth_access(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_assert_auth_access(p_session uuid, p_purpose text) RETURNS public.seller_sessions
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s seller_sessions; c kakao_connections; p auth_consent_snapshots;
+BEGIN
+ IF p_purpose IS NULL OR p_purpose NOT IN ('owner','documents','logout') THEN RAISE EXCEPTION 'so_assert_auth_access: 목적 오류' USING ERRCODE='22023'; END IF;
+ c:=so_auth_current_connection(so_user_id());
+ SELECT * INTO s FROM seller_sessions WHERE user_id=so_user_id() AND id=p_session FOR UPDATE;
+ IF s.id IS NULL OR s.revoked_at IS NOT NULL OR s.replaced_at IS NOT NULL OR clock_timestamp()>=s.expires_at
+  OR s.kakao_connection_id IS DISTINCT FROM c.id OR s.connection_generation IS DISTINCT FROM c.generation
+  OR (p_purpose='documents' AND s.session_kind NOT IN ('signup','reconsent'))
+  OR (p_purpose IN ('owner','logout') AND s.session_kind<>'owner') THEN
+  RAISE EXCEPTION 'so_assert_auth_access: 목적/현재 세션/TTL 무효' USING ERRCODE='42501'; END IF;
+ p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_assert_auth_access: 잠금 후 TTL 무효' USING ERRCODE='42501'; END IF;
+ IF s.session_kind='owner' AND NOT so_auth_required_agree(s.user_id,p.id) THEN
+  RAISE EXCEPTION 'so_assert_auth_access: 현재 필수판 재동의 필요' USING ERRCODE='42501'; END IF;
+ RETURN s;
+END $$;
+
+
+--
 -- Name: so_assert_mutation_revisions(text[], uuid[], bigint[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -155,6 +285,446 @@ END $$;
 
 
 --
+-- Name: so_auth_closure_accept(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_closure_accept() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE u users; c kakao_connections; previous account_closure_requests;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.user_id,NEW.kakao_connection_id,NEW.connection_generation,NEW.seller_id,NEW.source,NEW.reason,NEW.owner_receipt_id,NEW.requested_at,NEW.accepted_at,NEW.purge_due_at,NEW.closure_policy_revision)
+   IS DISTINCT FROM (OLD.user_id,OLD.kakao_connection_id,OLD.connection_generation,OLD.seller_id,OLD.source,OLD.reason,OLD.owner_receipt_id,OLD.requested_at,OLD.accepted_at,OLD.purge_due_at,OLD.closure_policy_revision)
+   OR NEW.attempt_sequence<OLD.attempt_sequence OR NEW.attempt_sequence>OLD.attempt_sequence+1
+   OR (OLD.state='completed' AND to_jsonb(NEW)-'updated_at' IS DISTINCT FROM to_jsonb(OLD)-'updated_at') THEN
+   RAISE EXCEPTION 'so_auth_closure_accept: 첫 접수/완료/시도 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ u:=so_auth_lock_user(NEW.user_id);
+ SELECT * INTO c FROM kakao_connections WHERE user_id=u.id AND id=NEW.kakao_connection_id FOR UPDATE;
+ IF c.id IS NULL OR c.id IS DISTINCT FROM u.current_kakao_connection_id OR c.generation<>NEW.connection_generation THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 현재 연결 판 귀속 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.source='webhook' AND current_setting('role') IS DISTINCT FROM 'sellerorder_owner' THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 실제 카카오 대조 검증 전 배정 실행 차단' USING ERRCODE='55000'; END IF;
+ IF NEW.source='owner' AND NOT EXISTS(SELECT 1 FROM command_receipts r JOIN sellers s ON s.id=r.seller_id
+   WHERE r.id=NEW.owner_receipt_id AND r.seller_id=NEW.seller_id AND s.owner_user_id=u.id
+    AND r.actor_type='owner' AND r.actor_id=u.id AND r.operation_kind='requestAccountClosure') THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 같은 owner 종료 접수 근거 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.accepted_at IS NOT NULL OR NEW.purge_due_at IS NOT NULL OR NEW.state<>'accepted' THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 최초 효력은 서버 유효 접수에서만 생성' USING ERRCODE='23514'; END IF;
+ IF u.first_effective_closure_request_id IS NOT NULL THEN
+  SELECT * INTO previous FROM account_closure_requests WHERE user_id=u.id AND id=u.first_effective_closure_request_id;
+  IF previous.kakao_connection_id IS DISTINCT FROM c.id THEN
+   RAISE EXCEPTION 'so_auth_closure_accept: 첫 종료의 다른 연결 재사용 금지' USING ERRCODE='23514'; END IF;
+  NEW.accepted_at:=previous.accepted_at; NEW.purge_due_at:=previous.purge_due_at; NEW.closure_policy_revision:=previous.closure_policy_revision;
+  RETURN NEW;
+ END IF;
+ IF u.withdrawn_at IS NOT NULL OR u.disabled_at IS NOT NULL OR u.kakao_disconnected_at IS NOT NULL THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 불명 최초 효력 경로 차단, 원 사건 확인 필요' USING ERRCODE='55000'; END IF;
+ NEW.accepted_at:=clock_timestamp(); NEW.purge_due_at:=NEW.accepted_at+interval '720 hours'; NEW.closure_policy_revision:='SCR11-R61';
+ UPDATE users SET first_effective_closure_request_id=NEW.id,withdrawn_at=NEW.accepted_at,disabled_at=NEW.accepted_at WHERE id=u.id;
+ UPDATE seller_sessions SET revoked_at=coalesce(revoked_at,NEW.accepted_at) WHERE user_id=u.id;
+ UPDATE oidc_login_transactions SET state='failed',consumed_at=coalesce(consumed_at,NEW.accepted_at),failure_code='account_closure'
+  WHERE verified_user_id=u.id AND state IN ('pending','exchanging');
+ UPDATE kakao_connections SET state='unlink_pending' WHERE user_id=u.id AND id=c.id AND state='linked';
+ UPDATE runner_devices SET revoke_requested_at=coalesce(revoke_requested_at,NEW.accepted_at) WHERE seller_id=NEW.seller_id AND revoked_at IS NULL;
+ UPDATE account_leases SET expires_at=least(expires_at,NEW.accepted_at)
+  WHERE seller_id IN(SELECT id FROM sellers WHERE owner_user_id=u.id) AND expires_at>NEW.accepted_at;
+ UPDATE ai_claims SET ended_at=NEW.accepted_at,end_reason='account_closure'
+  WHERE seller_id IN(SELECT id FROM sellers WHERE owner_user_id=u.id) AND ended_at IS NULL;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_auth_closure_atomic(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_closure_atomic() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.user_id AND first_effective_closure_request_id=NEW.id AND withdrawn_at=NEW.accepted_at AND disabled_at=NEW.accepted_at)
+  OR EXISTS(SELECT 1 FROM seller_sessions WHERE user_id=NEW.user_id AND revoked_at IS NULL)
+  OR EXISTS(SELECT 1 FROM oidc_login_transactions WHERE verified_user_id=NEW.user_id AND state IN ('pending','exchanging'))
+  OR (NEW.source='webhook' AND NOT EXISTS(SELECT 1 FROM kakao_unlink_inbox WHERE user_id=NEW.user_id AND closure_request_id=NEW.id AND assignment_state='assigned' AND assigned_connection_id=NEW.kakao_connection_id)) THEN
+  RAISE EXCEPTION 'so_auth_closure_atomic: 첫 효력/회수/배정 원자성 위반' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_auth_connection_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_connection_snapshot() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE u users; BEGIN
+ u:=so_auth_lock_user(NEW.user_id);
+ IF TG_OP='INSERT' THEN
+  IF u.first_effective_closure_request_id IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.disabled_at IS NOT NULL THEN
+   RAISE EXCEPTION 'so_auth_connection_snapshot: 종료 중 재연결 금지' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF (NEW.user_id,NEW.provider_app_ref,NEW.generation,NEW.linked_at) IS DISTINCT FROM (OLD.user_id,OLD.provider_app_ref,OLD.generation,OLD.linked_at)
+   OR (OLD.state<>'linked' AND NEW.state='linked') OR (OLD.state='unlinked' AND NEW.state<>'unlinked')
+   OR (OLD.unlink_confirmed_at IS NOT NULL AND NEW.unlink_confirmed_at IS DISTINCT FROM OLD.unlink_confirmed_at) THEN
+   RAISE EXCEPTION 'so_auth_connection_snapshot: 연결 판/해제 사실 부활 금지' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_auth_consent_source(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_consent_source() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ PERFORM so_auth_lock_user(NEW.user_id);
+ IF current_setting('role')='sellerorder_auth' AND NEW.action IN ('agree','decline')
+  AND num_nonnulls(NEW.source_signup_receipt_id,NEW.source_reconsent_receipt_id)<>1 THEN
+  RAISE EXCEPTION 'so_auth_consent_source: 신규 동의의 전용 접수 원인 필요' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: kakao_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kakao_connections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    provider_app_ref text NOT NULL,
+    generation bigint NOT NULL,
+    state text NOT NULL,
+    linked_at timestamp with time zone NOT NULL,
+    unlink_confirmed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT kakao_connections_check CHECK (((state <> 'unlinked'::text) OR (unlink_confirmed_at IS NOT NULL))),
+    CONSTRAINT kakao_connections_generation_check CHECK ((generation > 0)),
+    CONSTRAINT kakao_connections_state_check CHECK ((state = ANY (ARRAY['linked'::text, 'unlink_pending'::text, 'unlinked'::text])))
+);
+
+ALTER TABLE ONLY public.kakao_connections FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: so_auth_current_connection(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_current_connection(p_user uuid) RETURNS public.kakao_connections
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE u users; c kakao_connections; BEGIN
+ u:=so_auth_lock_user(p_user);
+ SELECT * INTO c FROM kakao_connections WHERE user_id=u.id AND id=u.current_kakao_connection_id FOR UPDATE;
+ IF u.disabled_at IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.kakao_disconnected_at IS NOT NULL
+  OR u.first_effective_closure_request_id IS NOT NULL OR c.id IS NULL OR c.state<>'linked'
+  OR EXISTS(SELECT 1 FROM account_closure_requests WHERE user_id=u.id)
+  OR EXISTS(SELECT 1 FROM kakao_unlink_inbox WHERE user_id=u.id AND assignment_state='ambiguous') THEN
+  RAISE EXCEPTION 'so_auth_current_connection: 종료/연결 불명 또는 무효' USING ERRCODE='23514'; END IF;
+ RETURN c;
+END $$;
+
+
+--
+-- Name: so_auth_inbox_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_inbox_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+DECLARE u users; c kakao_connections; BEGIN
+ u:=so_auth_lock_user(NEW.user_id);
+ SELECT * INTO c FROM kakao_connections WHERE user_id=u.id AND id=u.current_kakao_connection_id FOR UPDATE;
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.user_id,NEW.provider_app_ref,NEW.observed_connection_id,NEW.observed_generation,NEW.referrer_type,NEW.first_received_at)
+   IS DISTINCT FROM (OLD.user_id,OLD.provider_app_ref,OLD.observed_connection_id,OLD.observed_generation,OLD.referrer_type,OLD.first_received_at)
+   OR NEW.duplicate_count<OLD.duplicate_count OR NEW.last_received_at<OLD.last_received_at
+   OR (OLD.assignment_state='assigned' AND (NEW.assignment_state,NEW.assigned_connection_id,NEW.closure_request_id,NEW.association_evidence_ref,NEW.verified_at,NEW.verification_revision)
+       IS DISTINCT FROM (OLD.assignment_state,OLD.assigned_connection_id,OLD.closure_request_id,OLD.association_evidence_ref,OLD.verified_at,OLD.verification_revision)) THEN
+   RAISE EXCEPTION 'so_auth_inbox_guard: 관찰/확정 배정 이동 금지' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF NEW.assignment_state='assigned' AND (TG_OP='INSERT' OR OLD.assignment_state<>'assigned') THEN
+  IF current_setting('role') IS DISTINCT FROM 'sellerorder_owner' OR current_database() !~ '^sellerorder_verify[a-z_]*$'
+   OR NEW.verification_revision IS DISTINCT FROM 'synthetic_fixture_v1' THEN
+   RAISE EXCEPTION 'so_auth_inbox_guard: 실제 대조 미검증 배정 경로 차단' USING ERRCODE='55000'; END IF;
+  IF c.id IS NULL OR NEW.assigned_connection_id IS DISTINCT FROM c.id OR NEW.observed_connection_id IS DISTINCT FROM c.id
+   OR NEW.observed_generation IS DISTINCT FROM c.generation OR NEW.provider_app_ref IS DISTINCT FROM c.provider_app_ref
+   OR NEW.association_evidence_ref IS NULL OR NEW.verified_at IS NULL OR NEW.verified_at>clock_timestamp() THEN
+   RAISE EXCEPTION 'so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $_$;
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    auth_subject text NOT NULL,
+    display_name text NOT NULL,
+    current_kakao_connection_id uuid,
+    signup_completed_at timestamp with time zone,
+    kakao_disconnected_at timestamp with time zone,
+    withdrawn_at timestamp with time zone,
+    disabled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    first_effective_closure_request_id uuid
+);
+
+ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: so_auth_lock_user(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_lock_user(p_user uuid) RETURNS public.users
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE u users; BEGIN
+ IF current_setting('role') IN ('sellerorder_auth','sellerorder_app') AND p_user IS DISTINCT FROM so_user_id() THEN
+  RAISE EXCEPTION 'so_auth_lock_user: 다른 user 문맥' USING ERRCODE='42501'; END IF;
+ SELECT * INTO u FROM users WHERE id=p_user FOR UPDATE;
+ IF u.id IS NULL THEN RAISE EXCEPTION 'so_auth_lock_user: user 없음' USING ERRCODE='42501'; END IF;
+ RETURN u;
+END $$;
+
+
+--
+-- Name: so_auth_oidc_result(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_oidc_result() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE t oidc_login_transactions; BEGIN
+ SELECT * INTO t FROM oidc_login_transactions WHERE id=NEW.id;
+ IF t.state='completed' AND NOT EXISTS(SELECT 1 FROM seller_sessions WHERE id=t.result_session_id AND user_id=t.verified_user_id AND login_transaction_id=t.id) THEN
+  RAISE EXCEPTION 'so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_auth_oidc_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_oidc_snapshot() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='INSERT' THEN
+  IF NEW.state<>'pending' OR NEW.consumed_at IS NOT NULL OR NEW.result_session_id IS NOT NULL OR NEW.verified_user_id IS NOT NULL
+   OR NEW.issued_at>clock_timestamp() OR NEW.expires_at>NEW.issued_at+interval '10 minutes' OR NEW.expires_at<=clock_timestamp() THEN
+   RAISE EXCEPTION 'so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF (NEW.provider_app_ref,NEW.state_hash,NEW.nonce_hash,NEW.login_cookie_hash,NEW.issued_at,NEW.expires_at)
+   IS DISTINCT FROM (OLD.provider_app_ref,OLD.state_hash,OLD.nonce_hash,OLD.login_cookie_hash,OLD.issued_at,OLD.expires_at)
+   OR (OLD.verified_user_id IS NOT NULL AND NEW.verified_user_id IS DISTINCT FROM OLD.verified_user_id)
+   OR (OLD.state IN ('completed','failed') AND (NEW.state,NEW.result_session_id,NEW.failure_code) IS DISTINCT FROM (OLD.state,OLD.result_session_id,OLD.failure_code)) THEN
+   RAISE EXCEPTION 'so_auth_oidc_snapshot: 거래 snapshot/최종 결과 변경 금지' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF NEW.consumed_at IS NOT NULL AND (NEW.consumed_at<NEW.issued_at OR NEW.consumed_at>clock_timestamp()) THEN
+  RAISE EXCEPTION 'so_auth_oidc_snapshot: 소비 시각은 발급 이후 현재 DB 시각 이내' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_auth_receipt_result(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_receipt_result() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE j jsonb; p auth_consent_snapshots; source seller_sessions; target seller_sessions; receipt uuid:=NEW.id;
+ receipt_table text:=TG_TABLE_NAME; required_events integer; actual_events integer; versions_ok boolean; mandatory boolean; uid uuid:=NEW.user_id;
+BEGIN
+ IF TG_TABLE_NAME='user_consent_events' THEN
+  IF NEW.source_signup_receipt_id IS NULL AND NEW.source_reconsent_receipt_id IS NULL THEN RETURN NULL; END IF;
+  IF NEW.source_signup_receipt_id IS NOT NULL THEN receipt:=NEW.source_signup_receipt_id; receipt_table:='signup_command_receipts';
+  ELSE receipt:=NEW.source_reconsent_receipt_id; receipt_table:='reconsent_command_receipts'; END IF;
+ END IF;
+ IF receipt_table='signup_command_receipts' THEN SELECT to_jsonb(r) INTO j FROM signup_command_receipts r WHERE id=receipt;
+ ELSE SELECT to_jsonb(r) INTO j FROM reconsent_command_receipts r WHERE id=receipt; END IF;
+ PERFORM so_auth_current_connection(uid);
+ SELECT * INTO source FROM seller_sessions WHERE user_id=uid AND id=coalesce((j->>'source_signup_session_id')::uuid,(j->>'source_reconsent_session_id')::uuid) FOR UPDATE;
+ p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ versions_ok:=(j->>'terms_version'=p.terms_version AND j->>'privacy_policy_version'=p.privacy_version
+  AND (receipt_table='reconsent_command_receipts' OR j->>'product_updates_notice_version'=p.news_version));
+ mandatory:=(j->>'terms_accepted')::boolean AND (j->>'privacy_policy_accepted')::boolean;
+ SELECT count(*) INTO actual_events FROM user_consent_events WHERE user_id=uid AND (source_signup_receipt_id=receipt OR source_reconsent_receipt_id=receipt);
+ IF j->>'state'='processing' THEN
+  IF actual_events<>0 OR j->>'result_session_id' IS NOT NULL OR source.replaced_at IS NOT NULL THEN
+   RAISE EXCEPTION 'so_auth_receipt_result: processing 부분 성공 금지' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ IF j->>'completed_at' IS NULL OR source.revoked_at IS NOT NULL OR clock_timestamp()>=source.expires_at THEN
+  RAISE EXCEPTION 'so_auth_receipt_result: 완료 시각/유효 source 필요' USING ERRCODE='23514'; END IF;
+ IF NOT versions_ok THEN
+  IF j->>'state'<>'rejected' OR j->>'result_code' IS DISTINCT FROM 'CONSENT_VERSION_CONFLICT' OR (j->>'http_status')::integer IS DISTINCT FROM 409 OR actual_events<>0 OR j->>'result_session_id' IS NOT NULL THEN
+   RAISE EXCEPTION 'so_auth_receipt_result: 낡은 판은 사건 없는 거절만' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ required_events:=CASE WHEN receipt_table='signup_command_receipts' THEN 3 ELSE 2 END;
+ IF actual_events<>required_events OR EXISTS(
+  SELECT 1 FROM user_consent_events e WHERE e.user_id=uid AND (e.source_signup_receipt_id=receipt OR e.source_reconsent_receipt_id=receipt)
+   AND (e.policy_version IS DISTINCT FROM CASE e.consent_kind WHEN 'terms' THEN j->>'terms_version' WHEN 'privacy_processing' THEN j->>'privacy_policy_version' ELSE j->>'product_updates_notice_version' END
+    OR e.action IS DISTINCT FROM CASE WHEN (j->>CASE e.consent_kind WHEN 'terms' THEN 'terms_accepted' WHEN 'privacy_processing' THEN 'privacy_policy_accepted' ELSE 'product_updates_accepted' END)::boolean THEN 'agree' ELSE 'decline' END)
+ ) THEN RAISE EXCEPTION 'so_auth_receipt_result: 실제 제출 판/값 사건 불일치' USING ERRCODE='23514'; END IF;
+ IF NOT mandatory THEN
+  IF j->>'state'<>'rejected' OR j->>'result_code' IS DISTINCT FROM (CASE WHEN receipt_table='signup_command_receipts' THEN 'SIGNUP_CONSENT_REQUIRED' ELSE 'RECONSENT_CONSENT_REQUIRED' END)
+   OR (j->>'http_status')::integer IS DISTINCT FROM 422 OR j->>'result_session_id' IS NOT NULL OR source.replaced_at IS NOT NULL THEN
+   RAISE EXCEPTION 'so_auth_receipt_result: 필수 false는 제한 상태/거절만' USING ERRCODE='23514'; END IF;
+ ELSE
+  SELECT * INTO target FROM seller_sessions WHERE user_id=uid AND id=(j->>'result_session_id')::uuid;
+  IF j->>'state'<>'succeeded' OR target.id IS NULL OR target.session_kind<>'owner' OR NOT so_auth_required_agree(uid,p.id)
+   OR source.replaced_at IS NULL OR source.replaced_by_session_id IS DISTINCT FROM target.id
+   OR (receipt_table='reconsent_command_receipts' AND (target.seller_id IS DISTINCT FROM source.seller_id OR target.reconsent_receipt_id IS DISTINCT FROM receipt))
+   OR (receipt_table='signup_command_receipts' AND target.signup_receipt_id IS DISTINCT FROM receipt) THEN
+   RAISE EXCEPTION 'so_auth_receipt_result: 성공 사건/기존 seller/owner/교체 원자성 위반' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_auth_receipt_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_receipt_snapshot() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE c kakao_connections; s seller_sessions; p auth_consent_snapshots; j jsonb:=to_jsonb(NEW); oldj jsonb;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  oldj:=to_jsonb(OLD);
+  IF (j-'state'-'http_status'-'result_code'-'result_session_id'-'result_seller_id'-'completed_at'-'updated_at')
+   IS DISTINCT FROM (oldj-'state'-'http_status'-'result_code'-'result_session_id'-'result_seller_id'-'completed_at'-'updated_at')
+   OR (OLD.state IN ('succeeded','rejected') AND j-'updated_at' IS DISTINCT FROM oldj-'updated_at') THEN
+   RAISE EXCEPTION 'so_auth_receipt_snapshot: 요청/완료 결과 변경 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ c:=so_auth_current_connection(NEW.user_id);
+ SELECT * INTO s FROM seller_sessions WHERE user_id=NEW.user_id AND id=coalesce((j->>'source_signup_session_id')::uuid,(j->>'source_reconsent_session_id')::uuid) FOR UPDATE;
+ IF s.id IS NULL OR s.revoked_at IS NOT NULL OR s.replaced_at IS NOT NULL OR clock_timestamp()>=s.expires_at
+  OR (TG_TABLE_NAME='signup_command_receipts' AND s.session_kind<>'signup')
+  OR (TG_TABLE_NAME='reconsent_command_receipts' AND (s.session_kind<>'reconsent' OR s.seller_id<>(j->>'seller_id')::uuid))
+  OR s.kakao_connection_id<>c.id OR s.connection_generation<>c.generation THEN
+  RAISE EXCEPTION 'so_auth_receipt_snapshot: 유효한 원 제한 문맥 필요' USING ERRCODE='23514'; END IF;
+ p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_auth_receipt_snapshot: 잠금 후 원 제한 문맥 TTL 만료' USING ERRCODE='23514'; END IF;
+ IF NEW.policy_snapshot_id IS NOT NULL AND NEW.policy_snapshot_id<>p.id THEN
+  RAISE EXCEPTION 'so_auth_receipt_snapshot: 수용 fence 불일치' USING ERRCODE='23514'; END IF;
+ NEW.policy_snapshot_id:=p.id;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_auth_required_agree(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_required_agree(p_user uuid, p_snapshot uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT count(*)=2 FROM (
+  SELECT DISTINCT ON(consent_kind) consent_kind,policy_version,action FROM user_consent_events
+  WHERE user_id=p_user AND consent_kind IN ('terms','privacy_processing') ORDER BY consent_kind,sequence DESC
+ ) e JOIN auth_consent_snapshots s ON s.id=p_snapshot
+ WHERE action='agree' AND policy_version=CASE consent_kind WHEN 'terms' THEN s.terms_version ELSE s.privacy_version END
+$$;
+
+
+--
+-- Name: so_auth_session_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_session_snapshot() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE c kakao_connections; s auth_consent_snapshots;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.user_id,NEW.seller_id,NEW.session_kind,NEW.token_hash,NEW.csrf_secret_hash,NEW.issued_at,NEW.expires_at,NEW.login_transaction_id,NEW.signup_receipt_id,NEW.reconsent_receipt_id,NEW.policy_snapshot_id,NEW.kakao_connection_id,NEW.connection_generation,NEW.auth_contract_revision)
+   IS DISTINCT FROM (OLD.user_id,OLD.seller_id,OLD.session_kind,OLD.token_hash,OLD.csrf_secret_hash,OLD.issued_at,OLD.expires_at,OLD.login_transaction_id,OLD.signup_receipt_id,OLD.reconsent_receipt_id,OLD.policy_snapshot_id,OLD.kakao_connection_id,OLD.connection_generation,OLD.auth_contract_revision)
+   OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)
+   OR (OLD.replaced_at IS NOT NULL AND (NEW.replaced_at,NEW.replaced_by_session_id) IS DISTINCT FROM (OLD.replaced_at,OLD.replaced_by_session_id)) THEN
+   RAISE EXCEPTION 'so_auth_session_snapshot: 발급/회수/교체 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.auth_contract_revision IS DISTINCT FROM 'G11-R61' OR NEW.issued_at>clock_timestamp()
+  OR NEW.expires_at>NEW.issued_at+(CASE WHEN NEW.session_kind='owner' THEN interval '12 hours' ELSE interval '15 minutes' END)
+  OR NEW.expires_at<=clock_timestamp() OR NEW.revoked_at IS NOT NULL OR NEW.replaced_at IS NOT NULL THEN
+  RAISE EXCEPTION 'so_auth_session_snapshot: 새 발급 TTL/상태 위반' USING ERRCODE='23514'; END IF;
+ c:=so_auth_current_connection(NEW.user_id);
+ s:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF NEW.expires_at<=clock_timestamp() THEN
+  RAISE EXCEPTION 'so_auth_session_snapshot: 잠금 후 TTL 만료' USING ERRCODE='23514'; END IF;
+ IF NEW.policy_snapshot_id IS NOT NULL AND NEW.policy_snapshot_id<>s.id THEN
+  RAISE EXCEPTION 'so_auth_session_snapshot: 발급 현재 판 불일치' USING ERRCODE='23514'; END IF;
+ NEW.policy_snapshot_id:=s.id;
+ IF (NEW.kakao_connection_id IS NOT NULL AND NEW.kakao_connection_id<>c.id)
+  OR (NEW.connection_generation IS NOT NULL AND NEW.connection_generation<>c.generation) THEN
+  RAISE EXCEPTION 'so_auth_session_snapshot: 다른 연결 판' USING ERRCODE='23514'; END IF;
+ NEW.kakao_connection_id:=c.id; NEW.connection_generation:=c.generation;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_auth_user_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_user_snapshot() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='INSERT' THEN
+  IF current_setting('role')='sellerorder_auth' AND (NEW.signup_completed_at IS NOT NULL OR NEW.first_effective_closure_request_id IS NOT NULL) THEN
+   RAISE EXCEPTION 'so_auth_user_snapshot: 신규 user의 가입/종료 사실 직접 생성 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ IF OLD.signup_completed_at IS NULL AND NEW.signup_completed_at IS NOT NULL AND current_setting('role')='sellerorder_auth'
+  AND NOT EXISTS(SELECT 1 FROM public.signup_command_receipts r WHERE r.user_id=NEW.id AND r.state IN ('processing','succeeded')
+   AND r.terms_accepted AND r.privacy_policy_accepted
+   AND (SELECT count(*) FROM public.user_consent_events e WHERE e.user_id=NEW.id AND e.source_signup_receipt_id=r.id)=3) THEN
+  RAISE EXCEPTION 'so_auth_user_snapshot: 최초 가입의 전용 접수/세 제출 사건 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.auth_subject IS DISTINCT FROM OLD.auth_subject
+  OR (OLD.signup_completed_at IS NOT NULL AND NEW.signup_completed_at IS DISTINCT FROM OLD.signup_completed_at)
+  OR (OLD.withdrawn_at IS NOT NULL AND NEW.withdrawn_at IS DISTINCT FROM OLD.withdrawn_at)
+  OR (OLD.disabled_at IS NOT NULL AND NEW.disabled_at IS DISTINCT FROM OLD.disabled_at)
+  OR (OLD.kakao_disconnected_at IS NOT NULL AND NEW.kakao_disconnected_at IS DISTINCT FROM OLD.kakao_disconnected_at)
+  OR (OLD.first_effective_closure_request_id IS NOT NULL AND (NEW.first_effective_closure_request_id,NEW.current_kakao_connection_id,NEW.withdrawn_at,NEW.disabled_at)
+      IS DISTINCT FROM (OLD.first_effective_closure_request_id,OLD.current_kakao_connection_id,OLD.withdrawn_at,OLD.disabled_at)) THEN
+  RAISE EXCEPTION 'so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: so_batch_facts(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -171,6 +741,27 @@ CREATE FUNCTION public.so_batch_facts() RETURNS trigger
   RAISE EXCEPTION '전체 명시 발주 확인 근거 누락' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' AND OLD.confirmed_at IS NOT NULL AND NEW.confirmed_at IS DISTINCT FROM OLD.confirmed_at THEN RAISE EXCEPTION '최초 전체 확인 시각 불변' USING ERRCODE='23514'; END IF;
  RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_claim_closure_attempt(uuid, bigint, bigint, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_claim_closure_attempt(p_id uuid, p_generation bigint, p_expected bigint, p_stage text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE c account_closure_requests; result uuid;
+BEGIN
+ PERFORM so_auth_lock_user(so_user_id());
+ SELECT * INTO c FROM account_closure_requests WHERE user_id=so_user_id() AND id=p_id FOR UPDATE;
+ IF c.id IS NULL OR p_generation IS DISTINCT FROM c.connection_generation OR p_expected IS DISTINCT FROM c.attempt_sequence OR c.state='completed' THEN RETURN NULL; END IF;
+ IF p_stage IS NULL OR p_stage NOT IN ('provider','device','ledger') THEN RAISE EXCEPTION 'so_claim_closure_attempt: 단계 오류' USING ERRCODE='22023'; END IF;
+ UPDATE account_closure_requests SET attempt_sequence=attempt_sequence+1,state='running' WHERE id=c.id;
+ INSERT INTO account_closure_attempts(user_id,closure_request_id,sequence,stage,started_at,outcome)
+  VALUES(c.user_id,c.id,c.attempt_sequence+1,p_stage,clock_timestamp(),'running') RETURNING id INTO result;
+ RETURN result;
 END $$;
 
 
@@ -262,6 +853,76 @@ BEGIN
     OR (NEW.runner_device_id,NEW.device_key_generation,NEW.recovery_epoch,NEW.issuance_key,NEW.issued_at,NEW.not_after) IS DISTINCT FROM (OLD.runner_device_id,OLD.device_key_generation,OLD.recovery_epoch,OLD.issuance_key,OLD.issued_at,OLD.not_after) THEN
     RAISE EXCEPTION '명령 발급 snapshot/terminal 결과 변경 금지' USING ERRCODE='23514'; END IF;
   RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_complete_account_closure(uuid, bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_complete_account_closure(p_id uuid, p_expected bigint) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE c account_closure_requests; BEGIN
+ PERFORM so_auth_lock_user(so_user_id());
+ SELECT * INTO c FROM account_closure_requests WHERE user_id=so_user_id() AND id=p_id FOR UPDATE;
+ IF c.id IS NULL OR p_expected IS DISTINCT FROM c.attempt_sequence THEN RETURN false; END IF;
+ IF c.state='completed' THEN RETURN true; END IF;
+ UPDATE account_closure_requests SET state='completed',completed_at=clock_timestamp() WHERE id=c.id;
+ RETURN true;
+END $$;
+
+
+--
+-- Name: so_confirm_consent_receipt(uuid, text, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_confirm_consent_receipt(p_session uuid, p_kind text, p_key uuid, p_digest text) RETURNS TABLE(receipt_id uuid, state text, http_status integer, result_code text, seller_id uuid, result_session_id uuid, auth_action text)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s seller_sessions; c kakao_connections; p auth_consent_snapshots; j jsonb; source_id uuid;
+BEGIN
+ IF p_kind IS NULL OR p_kind NOT IN ('signup','reconsent') THEN RAISE EXCEPTION 'so_confirm_consent_receipt: 문맥 종류 오류' USING ERRCODE='22023'; END IF;
+ c:=so_auth_current_connection(so_user_id());
+ SELECT * INTO s FROM seller_sessions WHERE user_id=so_user_id() AND id=p_session FOR UPDATE;
+ IF s.id IS NULL OR s.revoked_at IS NOT NULL OR clock_timestamp()>=s.expires_at
+  OR s.kakao_connection_id IS DISTINCT FROM c.id OR s.connection_generation IS DISTINCT FROM c.generation
+  OR s.session_kind NOT IN (p_kind,'owner') OR (s.session_kind='owner' AND s.replaced_at IS NOT NULL) THEN
+  RAISE EXCEPTION 'so_confirm_consent_receipt: proof/현재 권한 무효' USING ERRCODE='42501'; END IF;
+ p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_confirm_consent_receipt: 잠금 후 proof TTL 무효' USING ERRCODE='42501'; END IF;
+ IF s.session_kind='owner' AND NOT so_auth_required_agree(s.user_id,p.id) THEN
+  RAISE EXCEPTION 'so_confirm_consent_receipt: 현재 owner 재동의 필요' USING ERRCODE='42501'; END IF;
+ IF p_kind='signup' THEN SELECT to_jsonb(r) INTO j FROM signup_command_receipts r WHERE r.user_id=s.user_id AND r.operation_kind='submitSignupConsents' AND r.idempotency_key=p_key;
+ ELSE SELECT to_jsonb(r) INTO j FROM reconsent_command_receipts r WHERE r.user_id=s.user_id AND r.operation_kind='submitReconsents' AND r.idempotency_key=p_key; END IF;
+ source_id:=coalesce((j->>'source_signup_session_id')::uuid,(j->>'source_reconsent_session_id')::uuid);
+ IF j IS NULL OR (s.session_kind<>'owner' AND source_id<>s.id) OR (p_kind='reconsent' AND (j->>'seller_id')::uuid IS DISTINCT FROM s.seller_id) THEN
+  RAISE EXCEPTION 'so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능' USING ERRCODE='42501'; END IF;
+ IF j->>'request_digest' IS DISTINCT FROM p_digest THEN RAISE EXCEPTION 'so_confirm_consent_receipt: 동일 키 digest 불일치' USING ERRCODE='23514'; END IF;
+ IF j->>'state'='succeeded' AND NOT so_auth_required_agree(s.user_id,p.id) THEN
+  RAISE EXCEPTION 'so_confirm_consent_receipt: 성공 재확인의 현재 필수판 불충족' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT (j->>'id')::uuid,j->>'state',(j->>'http_status')::integer,j->>'result_code',
+  coalesce((j->>'result_seller_id')::uuid,(j->>'seller_id')::uuid),(j->>'result_session_id')::uuid,
+  CASE WHEN s.session_kind='owner' THEN 'useCurrentSession' ELSE 'loginRequired' END;
+END $$;
+
+
+--
+-- Name: so_consent_head_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_consent_head_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='DELETE' OR to_regclass('pg_temp.so_consent_activation') IS NULL THEN
+  RAISE EXCEPTION 'so_consent_head_guard: 활성화 함수만 head 변경 가능' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid='pg_temp.so_consent_activation'::regclass AND relowner='sellerorder_owner'::regrole)
+  OR NOT EXISTS(SELECT 1 FROM pg_temp.so_consent_activation WHERE snapshot_id=NEW.current_snapshot_id) THEN
+  RAISE EXCEPTION 'so_consent_head_guard: 활성화 근거 불일치' USING ERRCODE='42501'; END IF;
+ RETURN NEW;
 END $$;
 
 
@@ -419,6 +1080,42 @@ BEGIN
   ELSE
     UPDATE retention_steps SET state='failed',attempts=attempts+1,error_code=p_error_code WHERE id=r.id;
   END IF;
+END $$;
+
+
+--
+-- Name: so_finish_closure_attempt(uuid, bigint, bigint, text, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_finish_closure_attempt(p_attempt uuid, p_generation bigint, p_expected bigint, p_outcome text, p_error text, p_ledger_ref text, p_ledger_revision text, p_retry_at timestamp with time zone) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE a account_closure_attempts; c account_closure_requests; t timestamptz;
+BEGIN
+ PERFORM so_auth_lock_user(so_user_id());
+ SELECT * INTO a FROM account_closure_attempts WHERE user_id=so_user_id() AND id=p_attempt;
+ SELECT * INTO c FROM account_closure_requests WHERE user_id=so_user_id() AND id=a.closure_request_id FOR UPDATE;
+ IF a.id IS NULL OR c.id IS NULL OR p_generation IS DISTINCT FROM c.connection_generation OR p_expected IS DISTINCT FROM c.attempt_sequence
+  OR a.sequence<>c.attempt_sequence OR a.outcome<>'running' OR c.state='completed' THEN RETURN false; END IF;
+ IF p_outcome IS NULL OR p_outcome NOT IN ('succeeded','failed','uncertain') THEN RAISE EXCEPTION 'so_finish_closure_attempt: 결과 오류' USING ERRCODE='22023'; END IF;
+ IF p_outcome='succeeded' AND a.stage='ledger' AND (nullif(btrim(p_ledger_ref),'') IS NULL OR nullif(btrim(p_ledger_revision),'') IS NULL) THEN
+  RAISE EXCEPTION 'so_finish_closure_attempt: 원장 내구 근거 필요' USING ERRCODE='23514'; END IF;
+ IF p_outcome='succeeded' AND a.stage='device' AND EXISTS(SELECT 1 FROM runner_devices WHERE seller_id=c.seller_id AND revoked_at IS NULL) THEN
+  RAISE EXCEPTION 'so_finish_closure_attempt: 기기 키 회수 근거 필요' USING ERRCODE='23514'; END IF;
+ t:=clock_timestamp();
+ UPDATE account_closure_attempts SET outcome=p_outcome,finished_at=t,error_code=p_error,ledger_entry_ref=p_ledger_ref,ledger_revision=p_ledger_revision,retry_at=p_retry_at WHERE id=a.id;
+ UPDATE account_closure_requests SET state=CASE WHEN p_outcome='succeeded' THEN 'running' ELSE 'retry_wait' END,
+  provider_unlink_state=CASE WHEN a.stage='provider' AND p_outcome='succeeded' THEN 'confirmed' WHEN a.stage='provider' AND p_outcome='uncertain' THEN 'uncertain' ELSE provider_unlink_state END,
+  provider_confirmed_at=CASE WHEN a.stage='provider' AND p_outcome='succeeded' THEN coalesce(provider_confirmed_at,t) ELSE provider_confirmed_at END,
+  device_revoke_state=CASE WHEN a.stage='device' AND p_outcome='succeeded' THEN 'completed' ELSE device_revoke_state END,
+  device_revoked_at=CASE WHEN a.stage='device' AND p_outcome='succeeded' THEN coalesce(device_revoked_at,t) ELSE device_revoked_at END,
+  ledger_apply_state=CASE WHEN a.stage='ledger' AND p_outcome='succeeded' THEN 'applied' ELSE ledger_apply_state END,
+  ledger_entry_ref=CASE WHEN a.stage='ledger' AND p_outcome='succeeded' THEN p_ledger_ref ELSE ledger_entry_ref END,
+  applied_ledger_revision=CASE WHEN a.stage='ledger' AND p_outcome='succeeded' THEN p_ledger_revision ELSE applied_ledger_revision END,
+  last_error_code=p_error,next_retry_at=p_retry_at WHERE id=c.id;
+ IF a.stage='provider' AND p_outcome='succeeded' THEN UPDATE kakao_connections SET state='unlinked',unlink_confirmed_at=coalesce(unlink_confirmed_at,t) WHERE user_id=c.user_id AND id=c.kakao_connection_id; END IF;
+ RETURN true;
 END $$;
 
 
@@ -718,6 +1415,52 @@ END $$;
 
 
 --
+-- Name: auth_consent_snapshots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_consent_snapshots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    deployment_revision text NOT NULL,
+    manifest_digest text NOT NULL,
+    terms_version text NOT NULL,
+    privacy_version text NOT NULL,
+    news_version text NOT NULL,
+    terms_digest text NOT NULL,
+    privacy_digest text NOT NULL,
+    news_digest text NOT NULL,
+    registered_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT auth_consent_snapshots_deployment_revision_check CHECK ((length(deployment_revision) > 0)),
+    CONSTRAINT auth_consent_snapshots_manifest_digest_check CHECK ((manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_consent_snapshots_news_digest_check CHECK ((news_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_consent_snapshots_news_version_check CHECK ((length(news_version) > 0)),
+    CONSTRAINT auth_consent_snapshots_privacy_digest_check CHECK ((privacy_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_consent_snapshots_privacy_version_check CHECK ((length(privacy_version) > 0)),
+    CONSTRAINT auth_consent_snapshots_terms_digest_check CHECK ((terms_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT auth_consent_snapshots_terms_version_check CHECK ((length(terms_version) > 0))
+);
+
+ALTER TABLE ONLY public.auth_consent_snapshots FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: so_lock_consent_fence(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_lock_consent_fence(p_manifest text) RETURNS public.auth_consent_snapshots
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE h auth_consent_head; s auth_consent_snapshots;
+BEGIN
+ SELECT * INTO h FROM auth_consent_head WHERE singleton FOR SHARE;
+ SELECT * INTO s FROM auth_consent_snapshots WHERE id=h.current_snapshot_id;
+ IF s.id IS NULL OR p_manifest IS NULL OR s.manifest_digest IS DISTINCT FROM p_manifest THEN
+  RAISE EXCEPTION 'so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재' USING ERRCODE='55000'; END IF;
+ RETURN s;
+END $$;
+
+
+--
 -- Name: so_lock_mutation_roots(text[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -756,6 +1499,20 @@ CREATE FUNCTION public.so_login_report_guard() RETURNS trigger
   RAISE EXCEPTION '점검 순서 역전/identity 변경' USING ERRCODE='23514'; END IF;
  NEW.accepted_at:=c.completed_at;
  RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_logout_owner_session(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_logout_owner_session(p_session uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ PERFORM so_assert_auth_access(p_session,'logout');
+ UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=p_session AND user_id=so_user_id();
 END $$;
 
 
@@ -1649,26 +2406,28 @@ CREATE FUNCTION public.so_session_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE u record; s record; consent_count integer;
+DECLARE u users; s seller_sessions; f auth_consent_snapshots; c kakao_connections;
 BEGIN
-  -- 같은 transaction에서 가입 성공으로 교체된 source signup 행은 감사로 남긴다.
-  SELECT * INTO s FROM seller_sessions WHERE id=NEW.id;
-  IF s.revoked_at IS NOT NULL OR s.replaced_at IS NOT NULL THEN RETURN NULL; END IF;
-  SELECT * INTO u FROM users WHERE id=s.user_id;
-  IF u.disabled_at IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.kakao_disconnected_at IS NOT NULL
-    OR NOT EXISTS(SELECT 1 FROM kakao_connections WHERE user_id=u.id AND id=u.current_kakao_connection_id AND state='linked')
-    OR EXISTS(SELECT 1 FROM account_closure_requests WHERE user_id=u.id AND kakao_connection_id=u.current_kakao_connection_id) THEN
-    RAISE EXCEPTION '현재 연결/종료 상태에서 세션 발급 불가' USING ERRCODE='23514'; END IF;
-  IF s.session_kind='signup' THEN
-    IF u.signup_completed_at IS NOT NULL OR EXISTS(SELECT 1 FROM sellers WHERE owner_user_id=u.id) THEN
-      RAISE EXCEPTION '완료 사용자에게 가입 전 세션 발급 금지' USING ERRCODE='23514'; END IF;
-  ELSE
-    SELECT count(*) INTO consent_count FROM (
-      SELECT DISTINCT ON(consent_kind) consent_kind,action FROM user_consent_events WHERE user_id=u.id AND consent_kind IN ('terms','privacy_processing') ORDER BY consent_kind,sequence DESC
-    ) latest WHERE action='agree';
-    IF u.signup_completed_at IS NULL OR consent_count<>2 THEN RAISE EXCEPTION '대표 세션의 완료/동의 근거 부족' USING ERRCODE='23514'; END IF;
-  END IF;
-  RETURN NULL;
+ SELECT * INTO s FROM seller_sessions WHERE id=NEW.id;
+ IF s.revoked_at IS NOT NULL OR s.replaced_at IS NOT NULL THEN RETURN NULL; END IF;
+ u:=so_auth_lock_user(s.user_id); c:=so_auth_current_connection(u.id);
+ IF c.id<>s.kakao_connection_id OR c.generation<>s.connection_generation THEN
+  RAISE EXCEPTION 'so_session_guard: 현재 연결 판 불일치' USING ERRCODE='23514'; END IF;
+ f:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION 'so_session_guard: 만료 세션 발급 금지' USING ERRCODE='23514'; END IF;
+ IF s.policy_snapshot_id<>f.id THEN RAISE EXCEPTION 'so_session_guard: 발급 판 교체 경합' USING ERRCODE='23514'; END IF;
+ IF s.session_kind='signup' THEN
+  IF u.signup_completed_at IS NOT NULL OR EXISTS(SELECT 1 FROM sellers WHERE owner_user_id=u.id) THEN
+   RAISE EXCEPTION 'so_session_guard: 완료 user의 signup 금지' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF u.signup_completed_at IS NULL OR NOT EXISTS(SELECT 1 FROM sellers WHERE id=s.seller_id AND owner_user_id=u.id) THEN
+   RAISE EXCEPTION 'so_session_guard: 기존 seller/완료 근거 없음' USING ERRCODE='23514'; END IF;
+  IF s.session_kind='owner' AND NOT so_auth_required_agree(u.id,f.id) THEN
+   RAISE EXCEPTION 'so_session_guard: 현재 필수판 최신 agree 필요' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF s.login_transaction_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM oidc_login_transactions WHERE id=s.login_transaction_id AND state='completed' AND verified_user_id=u.id AND result_session_id=s.id) THEN
+  RAISE EXCEPTION 'so_session_guard: 검증 완료 OIDC 결과 귀속 필요' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
 END $$;
 
 
@@ -2260,10 +3019,6 @@ DECLARE r schedule_settings; old_times text[]; BEGIN
 END $_$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: account_closure_attempts; Type: TABLE; Schema: public; Owner: -
 --
@@ -2320,9 +3075,13 @@ CREATE TABLE public.account_closure_requests (
     last_error_code text,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    accepted_at timestamp with time zone,
+    purge_due_at timestamp with time zone,
+    closure_policy_revision text,
     CONSTRAINT account_closure_requests_attempt_sequence_check CHECK ((attempt_sequence >= 0)),
     CONSTRAINT account_closure_requests_check CHECK ((((source = 'owner'::text) AND (seller_id IS NOT NULL) AND (owner_receipt_id IS NOT NULL) AND (reason = ANY (ARRAY['kakaoDisconnect'::text, 'withdrawal'::text]))) OR ((source = 'webhook'::text) AND (owner_receipt_id IS NULL) AND (reason IS NULL)))),
     CONSTRAINT account_closure_requests_check1 CHECK (((state <> 'completed'::text) OR ((completed_at IS NOT NULL) AND (provider_unlink_state = 'confirmed'::text) AND (provider_confirmed_at IS NOT NULL) AND (device_revoke_state = ANY (ARRAY['not_required'::text, 'completed'::text])) AND (ledger_apply_state = 'applied'::text) AND (ledger_entry_ref IS NOT NULL) AND (applied_ledger_revision IS NOT NULL)))),
+    CONSTRAINT account_closure_requests_check2 CHECK (((accepted_at IS NOT NULL) AND (purge_due_at IS NOT NULL) AND (closure_policy_revision IS NOT NULL) AND (purge_due_at = (accepted_at + '720:00:00'::interval)) AND (closure_policy_revision = 'SCR11-R61'::text))),
     CONSTRAINT account_closure_requests_connection_generation_check CHECK ((connection_generation > 0)),
     CONSTRAINT account_closure_requests_device_revoke_state_check CHECK ((device_revoke_state = ANY (ARRAY['not_required'::text, 'pending'::text, 'draining'::text, 'completed'::text]))),
     CONSTRAINT account_closure_requests_ledger_apply_state_check CHECK ((ledger_apply_state = ANY (ARRAY['pending'::text, 'applied'::text]))),
@@ -2501,6 +3260,20 @@ CREATE TABLE public.asset_order_items (
 );
 
 ALTER TABLE ONLY public.asset_order_items FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: auth_consent_head; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_consent_head (
+    singleton boolean DEFAULT true NOT NULL,
+    current_snapshot_id uuid NOT NULL,
+    activated_at timestamp with time zone NOT NULL,
+    CONSTRAINT auth_consent_head_singleton_check CHECK (singleton)
+);
+
+ALTER TABLE ONLY public.auth_consent_head FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -3386,28 +4159,6 @@ ALTER TABLE ONLY public.jobs FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: kakao_connections; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.kakao_connections (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    user_id uuid NOT NULL,
-    provider_app_ref text NOT NULL,
-    generation bigint NOT NULL,
-    state text NOT NULL,
-    linked_at timestamp with time zone NOT NULL,
-    unlink_confirmed_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT kakao_connections_check CHECK (((state <> 'unlinked'::text) OR (unlink_confirmed_at IS NOT NULL))),
-    CONSTRAINT kakao_connections_generation_check CHECK ((generation > 0)),
-    CONSTRAINT kakao_connections_state_check CHECK ((state = ANY (ARRAY['linked'::text, 'unlink_pending'::text, 'unlinked'::text])))
-);
-
-ALTER TABLE ONLY public.kakao_connections FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: kakao_unlink_inbox; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3421,7 +4172,7 @@ CREATE TABLE public.kakao_unlink_inbox (
     first_received_at timestamp with time zone NOT NULL,
     last_received_at timestamp with time zone NOT NULL,
     duplicate_count bigint DEFAULT 0 NOT NULL,
-    assignment_state text NOT NULL,
+    assignment_state text DEFAULT 'ambiguous'::text NOT NULL,
     assigned_connection_id uuid,
     closure_request_id uuid,
     processed_at timestamp with time zone,
@@ -3429,12 +4180,17 @@ CREATE TABLE public.kakao_unlink_inbox (
     next_retry_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    association_evidence_ref text,
+    verified_at timestamp with time zone,
+    verification_revision text,
     CONSTRAINT kakao_unlink_inbox_assignment_state_check CHECK ((assignment_state = ANY (ARRAY['assigned'::text, 'ambiguous'::text, 'ignored'::text]))),
     CONSTRAINT kakao_unlink_inbox_check CHECK (((observed_generation = 0) = (observed_connection_id IS NULL))),
     CONSTRAINT kakao_unlink_inbox_check1 CHECK (((assignment_state <> 'assigned'::text) OR ((assigned_connection_id IS NOT NULL) AND (closure_request_id IS NOT NULL)))),
+    CONSTRAINT kakao_unlink_inbox_check2 CHECK (((assignment_state <> 'assigned'::text) OR ((association_evidence_ref IS NOT NULL) AND (length(association_evidence_ref) > 0) AND (verified_at IS NOT NULL) AND (verification_revision IS NOT NULL)))),
     CONSTRAINT kakao_unlink_inbox_duplicate_count_check CHECK ((duplicate_count >= 0)),
     CONSTRAINT kakao_unlink_inbox_observed_generation_check CHECK ((observed_generation >= 0)),
-    CONSTRAINT kakao_unlink_inbox_referrer_type_check CHECK ((referrer_type = ANY (ARRAY['ACCOUNT_DELETE'::text, 'FORCED_ACCOUNT_DELETE'::text, 'INCOMPLETE_SIGN_UP'::text, 'UNLINK_FROM_APPS'::text, 'UNLINK_FROM_ADMIN'::text])))
+    CONSTRAINT kakao_unlink_inbox_referrer_type_check CHECK ((referrer_type = ANY (ARRAY['ACCOUNT_DELETE'::text, 'FORCED_ACCOUNT_DELETE'::text, 'INCOMPLETE_SIGN_UP'::text, 'UNLINK_FROM_APPS'::text, 'UNLINK_FROM_ADMIN'::text]))),
+    CONSTRAINT kakao_unlink_inbox_verification_revision_check CHECK ((verification_revision = 'synthetic_fixture_v1'::text))
 );
 
 ALTER TABLE ONLY public.kakao_unlink_inbox FORCE ROW LEVEL SECURITY;
@@ -3941,6 +4697,37 @@ ALTER TABLE ONLY public.purchase_orders FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: reconsent_command_receipts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reconsent_command_receipts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    seller_id uuid NOT NULL,
+    operation_kind text DEFAULT 'submitReconsents'::text NOT NULL,
+    idempotency_key uuid NOT NULL,
+    request_digest text NOT NULL,
+    source_reconsent_session_id uuid NOT NULL,
+    policy_snapshot_id uuid NOT NULL,
+    terms_version text NOT NULL,
+    terms_accepted boolean NOT NULL,
+    privacy_policy_version text NOT NULL,
+    privacy_policy_accepted boolean NOT NULL,
+    state text NOT NULL,
+    http_status integer,
+    result_code text,
+    result_session_id uuid,
+    received_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    completed_at timestamp with time zone,
+    CONSTRAINT reconsent_command_receipts_check CHECK (((state <> 'succeeded'::text) OR (terms_accepted AND privacy_policy_accepted AND (result_session_id IS NOT NULL) AND (completed_at IS NOT NULL)))),
+    CONSTRAINT reconsent_command_receipts_operation_kind_check CHECK ((operation_kind = 'submitReconsents'::text)),
+    CONSTRAINT reconsent_command_receipts_state_check CHECK ((state = ANY (ARRAY['processing'::text, 'succeeded'::text, 'rejected'::text])))
+);
+
+ALTER TABLE ONLY public.reconsent_command_receipts FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: retention_steps; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4253,36 +5040,6 @@ CREATE TABLE public.schema_migrations (
 
 
 --
--- Name: seller_sessions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.seller_sessions (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    user_id uuid NOT NULL,
-    seller_id uuid,
-    session_kind text NOT NULL,
-    token_hash text NOT NULL,
-    csrf_secret_hash text NOT NULL,
-    issued_at timestamp with time zone NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    revoked_at timestamp with time zone,
-    replaced_at timestamp with time zone,
-    replaced_by_session_id uuid,
-    login_transaction_id uuid,
-    signup_receipt_id uuid,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT seller_sessions_check CHECK ((((session_kind = 'signup'::text) AND (seller_id IS NULL)) OR ((session_kind = 'owner'::text) AND (seller_id IS NOT NULL)))),
-    CONSTRAINT seller_sessions_check1 CHECK ((num_nonnulls(login_transaction_id, signup_receipt_id) = 1)),
-    CONSTRAINT seller_sessions_check2 CHECK ((issued_at < expires_at)),
-    CONSTRAINT seller_sessions_check3 CHECK (((replaced_at IS NULL) = (replaced_by_session_id IS NULL))),
-    CONSTRAINT seller_sessions_session_kind_check CHECK ((session_kind = ANY (ARRAY['signup'::text, 'owner'::text])))
-);
-
-ALTER TABLE ONLY public.seller_sessions FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: sellers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4393,6 +5150,7 @@ CREATE TABLE public.signup_command_receipts (
     completed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    policy_snapshot_id uuid,
     CONSTRAINT signup_command_receipts_check CHECK (((state <> 'succeeded'::text) OR (terms_accepted AND privacy_policy_accepted AND (result_seller_id IS NOT NULL) AND (result_session_id IS NOT NULL) AND (completed_at IS NOT NULL)))),
     CONSTRAINT signup_command_receipts_operation_kind_check CHECK ((operation_kind = 'submitSignupConsents'::text)),
     CONSTRAINT signup_command_receipts_state_check CHECK ((state = ANY (ARRAY['processing'::text, 'succeeded'::text, 'rejected'::text])))
@@ -4606,33 +5364,16 @@ CREATE TABLE public.user_consent_events (
     recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    source_reconsent_receipt_id uuid,
     CONSTRAINT user_consent_events_action_check CHECK ((action = ANY (ARRAY['agree'::text, 'decline'::text, 'withdraw'::text]))),
     CONSTRAINT user_consent_events_check CHECK ((recorded_at >= occurred_at)),
+    CONSTRAINT user_consent_events_check1 CHECK ((num_nonnulls(source_signup_receipt_id, source_reconsent_receipt_id) <= 1)),
+    CONSTRAINT user_consent_events_check2 CHECK (((source_reconsent_receipt_id IS NULL) OR (consent_kind = ANY (ARRAY['terms'::text, 'privacy_processing'::text])))),
     CONSTRAINT user_consent_events_consent_kind_check CHECK ((consent_kind = ANY (ARRAY['terms'::text, 'privacy_processing'::text, 'feature_news'::text]))),
     CONSTRAINT user_consent_events_sequence_check CHECK ((sequence > 0))
 );
 
 ALTER TABLE ONLY public.user_consent_events FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.users (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    auth_subject text NOT NULL,
-    display_name text NOT NULL,
-    current_kakao_connection_id uuid,
-    signup_completed_at timestamp with time zone,
-    kakao_disconnected_at timestamp with time zone,
-    withdrawn_at timestamp with time zone,
-    disabled_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
-);
-
-ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -4865,6 +5606,30 @@ ALTER TABLE ONLY public.asset_order_items
 
 ALTER TABLE ONLY public.asset_order_items
     ADD CONSTRAINT asset_order_items_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: auth_consent_head auth_consent_head_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_consent_head
+    ADD CONSTRAINT auth_consent_head_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: auth_consent_snapshots auth_consent_snapshots_manifest_digest_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_consent_snapshots
+    ADD CONSTRAINT auth_consent_snapshots_manifest_digest_key UNIQUE (manifest_digest);
+
+
+--
+-- Name: auth_consent_snapshots auth_consent_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_consent_snapshots
+    ADD CONSTRAINT auth_consent_snapshots_pkey PRIMARY KEY (id);
 
 
 --
@@ -6300,6 +7065,38 @@ ALTER TABLE ONLY public.purchase_orders
 
 
 --
+-- Name: reconsent_command_receipts reconsent_command_receipts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_id_key UNIQUE (user_id, id);
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_operation_kind_idempoten_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_operation_kind_idempoten_key UNIQUE (user_id, operation_kind, idempotency_key);
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_seller_id_id_key UNIQUE (user_id, seller_id, id);
+
+
+--
 -- Name: retention_steps retention_steps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6625,6 +7422,14 @@ ALTER TABLE ONLY public.seller_sessions
 
 ALTER TABLE ONLY public.seller_sessions
     ADD CONSTRAINT seller_sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: seller_sessions seller_sessions_reconsent_receipt_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_sessions
+    ADD CONSTRAINT seller_sessions_reconsent_receipt_id_key UNIQUE (reconsent_receipt_id);
 
 
 --
@@ -8658,6 +9463,41 @@ CREATE INDEX q21_steps ON public.retention_steps USING btree (seller_id, due_at,
 
 
 --
+-- Name: reconsent_event_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX reconsent_event_once ON public.user_consent_events USING btree (user_id, source_reconsent_receipt_id, consent_kind) WHERE (source_reconsent_receipt_id IS NOT NULL);
+
+
+--
+-- Name: reconsent_events_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconsent_events_fk ON public.user_consent_events USING btree (user_id, source_reconsent_receipt_id);
+
+
+--
+-- Name: reconsent_owner_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconsent_owner_fk ON public.seller_sessions USING btree (user_id, seller_id, reconsent_receipt_id);
+
+
+--
+-- Name: reconsent_result_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconsent_result_fk ON public.reconsent_command_receipts USING btree (user_id, result_session_id);
+
+
+--
+-- Name: reconsent_source_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconsent_source_fk ON public.reconsent_command_receipts USING btree (user_id, source_reconsent_session_id);
+
+
+--
 -- Name: registration_one_code; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8714,6 +9554,13 @@ CREATE INDEX schedule_settings_seller_id_idx ON public.schedule_settings USING b
 
 
 --
+-- Name: session_connection_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX session_connection_fk ON public.seller_sessions USING btree (user_id, kakao_connection_id, connection_generation);
+
+
+--
 -- Name: share_batch_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8746,6 +9593,13 @@ CREATE UNIQUE INDEX supplier_connection_current ON public.supplier_connections U
 --
 
 CREATE INDEX supplier_contacts_seller_id_idx ON public.supplier_contacts USING btree (seller_id);
+
+
+--
+-- Name: user_closure_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX user_closure_fk ON public.users USING btree (id, first_effective_closure_request_id);
 
 
 --
@@ -8903,6 +9757,146 @@ CREATE CONSTRAINT TRIGGER attempt_input_valid AFTER INSERT ON public.job_attempt
 
 
 --
+-- Name: account_leases auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_admission BEFORE INSERT ON public.account_leases FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: jobs auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_admission BEFORE INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: runner_devices auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_admission BEFORE INSERT ON public.runner_devices FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: runner_registrations auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_admission BEFORE INSERT ON public.runner_registrations FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: ai_claims auth_account_ai_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_ai_update BEFORE UPDATE ON public.ai_claims FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: jobs auth_account_claim_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_claim_update BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: account_leases auth_account_lease_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_account_lease_update BEFORE UPDATE ON public.account_leases FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: account_closure_requests auth_closure_accept; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_closure_accept BEFORE INSERT OR UPDATE ON public.account_closure_requests FOR EACH ROW EXECUTE FUNCTION public.so_auth_closure_accept();
+
+
+--
+-- Name: account_closure_requests auth_closure_atomic; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER auth_closure_atomic AFTER INSERT OR UPDATE ON public.account_closure_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_closure_atomic();
+
+
+--
+-- Name: kakao_connections auth_connection_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_connection_snapshot BEFORE INSERT OR UPDATE ON public.kakao_connections FOR EACH ROW EXECUTE FUNCTION public.so_auth_connection_snapshot();
+
+
+--
+-- Name: user_consent_events auth_consent_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER auth_consent_result AFTER INSERT ON public.user_consent_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_result();
+
+
+--
+-- Name: user_consent_events auth_consent_source; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_consent_source BEFORE INSERT ON public.user_consent_events FOR EACH ROW EXECUTE FUNCTION public.so_auth_consent_source();
+
+
+--
+-- Name: kakao_unlink_inbox auth_inbox_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_inbox_guard BEFORE INSERT OR UPDATE ON public.kakao_unlink_inbox FOR EACH ROW EXECUTE FUNCTION public.so_auth_inbox_guard();
+
+
+--
+-- Name: oidc_login_transactions auth_oidc_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER auth_oidc_result AFTER INSERT OR UPDATE ON public.oidc_login_transactions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_oidc_result();
+
+
+--
+-- Name: oidc_login_transactions auth_oidc_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_oidc_snapshot BEFORE INSERT OR UPDATE ON public.oidc_login_transactions FOR EACH ROW EXECUTE FUNCTION public.so_auth_oidc_snapshot();
+
+
+--
+-- Name: reconsent_command_receipts auth_reconsent_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER auth_reconsent_result AFTER INSERT OR UPDATE ON public.reconsent_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_result();
+
+
+--
+-- Name: seller_sessions auth_session_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_session_snapshot BEFORE INSERT OR UPDATE ON public.seller_sessions FOR EACH ROW EXECUTE FUNCTION public.so_auth_session_snapshot();
+
+
+--
+-- Name: signup_command_receipts auth_signup_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER auth_signup_result AFTER INSERT OR UPDATE ON public.signup_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_result();
+
+
+--
+-- Name: auth_consent_snapshots auth_snapshot_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_snapshot_immutable BEFORE DELETE OR UPDATE ON public.auth_consent_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_immutable_guard();
+
+
+--
+-- Name: users auth_user_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_user_snapshot BEFORE INSERT OR UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.so_auth_user_snapshot();
+
+
+--
 -- Name: purchase_orders batch_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9026,6 +10020,13 @@ CREATE TRIGGER connection_initial BEFORE INSERT ON public.channel_connections FO
 --
 
 CREATE TRIGGER connection_state BEFORE UPDATE ON public.channel_connections FOR EACH ROW EXECUTE FUNCTION public.so_state_change_guard('state', 'connection');
+
+
+--
+-- Name: auth_consent_head consent_head_only_function; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER consent_head_only_function BEFORE INSERT OR DELETE OR UPDATE ON public.auth_consent_head FOR EACH ROW EXECUTE FUNCTION public.so_consent_head_guard();
 
 
 --
@@ -9491,6 +10492,13 @@ CREATE CONSTRAINT TRIGGER read_deadline_event AFTER INSERT ON public.state_event
 
 
 --
+-- Name: reconsent_command_receipts reconsent_receipt_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER reconsent_receipt_snapshot BEFORE INSERT OR UPDATE ON public.reconsent_command_receipts FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_snapshot();
+
+
+--
 -- Name: runner_registrations registration_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9600,6 +10608,13 @@ CREATE CONSTRAINT TRIGGER signup_complete AFTER INSERT OR UPDATE ON public.users
 --
 
 CREATE CONSTRAINT TRIGGER signup_receipt_atomic AFTER INSERT OR UPDATE ON public.signup_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_signup_receipt_guard();
+
+
+--
+-- Name: signup_command_receipts signup_receipt_snapshot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER signup_receipt_snapshot BEFORE INSERT OR UPDATE ON public.signup_command_receipts FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_snapshot();
 
 
 --
@@ -9911,6 +10926,41 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.t
 
 
 --
+-- Name: ai_claims zz_auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.ai_claims FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: human_checks zz_auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.human_checks FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: job_attempts zz_auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.job_attempts FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: job_write_permits zz_auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.job_write_permits FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
+-- Name: runner_commands zz_auth_account_admission; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.runner_commands FOR EACH ROW EXECUTE FUNCTION public.so_account_admission_guard();
+
+
+--
 -- Name: claims zz_claim_retention; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9967,6 +11017,14 @@ ALTER TABLE ONLY public.asset_intakes
 
 ALTER TABLE ONLY public.job_attempts
     ADD CONSTRAINT attempt_input FOREIGN KEY (seller_id, job_id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_consent_head auth_consent_head_current_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_consent_head
+    ADD CONSTRAINT auth_consent_head_current_snapshot_id_fkey FOREIGN KEY (current_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
 
 
 --
@@ -12674,6 +13732,46 @@ ALTER TABLE ONLY public.job_target_observations
 
 
 --
+-- Name: reconsent_command_receipts reconsent_command_receipts_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_policy_snapshot_id_fkey FOREIGN KEY (policy_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_result_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_result_session_id_fkey FOREIGN KEY (user_id, result_session_id) REFERENCES public.seller_sessions(user_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_seller_id_fkey FOREIGN KEY (user_id, seller_id) REFERENCES public.sellers(owner_user_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: reconsent_command_receipts reconsent_command_receipts_user_id_source_reconsent_sessio_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconsent_command_receipts
+    ADD CONSTRAINT reconsent_command_receipts_user_id_source_reconsent_sessio_fkey FOREIGN KEY (user_id, source_reconsent_session_id) REFERENCES public.seller_sessions(user_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: intakes retention_discard_event; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12730,11 +13828,59 @@ ALTER TABLE ONLY public.schedule_settings
 
 
 --
+-- Name: seller_sessions seller_sessions_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_sessions
+    ADD CONSTRAINT seller_sessions_policy_snapshot_id_fkey FOREIGN KEY (policy_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
+
+
+--
+-- Name: seller_sessions seller_sessions_user_id_kakao_connection_id_connection_gen_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_sessions
+    ADD CONSTRAINT seller_sessions_user_id_kakao_connection_id_connection_gen_fkey FOREIGN KEY (user_id, kakao_connection_id, connection_generation) REFERENCES public.kakao_connections(user_id, id, generation) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: seller_sessions seller_sessions_user_id_seller_id_reconsent_receipt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_sessions
+    ADD CONSTRAINT seller_sessions_user_id_seller_id_reconsent_receipt_id_fkey FOREIGN KEY (user_id, seller_id, reconsent_receipt_id) REFERENCES public.reconsent_command_receipts(user_id, seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: signup_command_receipts signup_command_receipts_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.signup_command_receipts
+    ADD CONSTRAINT signup_command_receipts_policy_snapshot_id_fkey FOREIGN KEY (policy_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
+
+
+--
 -- Name: supplier_contacts supplier_contacts_seller_id_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.supplier_contacts
     ADD CONSTRAINT supplier_contacts_seller_id_supplier_id_fkey FOREIGN KEY (seller_id, supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: user_consent_events user_consent_events_user_id_source_reconsent_receipt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_consent_events
+    ADD CONSTRAINT user_consent_events_user_id_source_reconsent_receipt_id_fkey FOREIGN KEY (user_id, source_reconsent_receipt_id) REFERENCES public.reconsent_command_receipts(user_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: users users_id_first_effective_closure_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_id_first_effective_closure_request_id_fkey FOREIGN KEY (id, first_effective_closure_request_id) REFERENCES public.account_closure_requests(user_id, id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -12798,6 +13944,39 @@ CREATE POLICY asset_intakes_owner ON public.asset_intakes TO sellerorder_owner U
 --
 
 ALTER TABLE public.asset_order_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: auth_consent_head; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_consent_head ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: auth_consent_snapshots; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_consent_snapshots ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: auth_consent_snapshots auth_fence_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY auth_fence_read ON public.auth_consent_snapshots TO sellerorder_app, sellerorder_auth USING (true);
+
+
+--
+-- Name: auth_consent_head auth_head_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY auth_head_read ON public.auth_consent_head TO sellerorder_app, sellerorder_auth USING (true);
+
+
+--
+-- Name: reconsent_command_receipts auth_reconsent_user; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY auth_reconsent_user ON public.reconsent_command_receipts TO sellerorder_auth USING ((user_id = public.so_user_id())) WITH CHECK ((user_id = public.so_user_id()));
+
 
 --
 -- Name: batch_preview_assets; Type: ROW SECURITY; Schema: public; Owner: -
@@ -13121,6 +14300,20 @@ CREATE POLICY migration_owner ON public.ai_tasks TO sellerorder_owner USING (tru
 --
 
 CREATE POLICY migration_owner ON public.asset_order_items TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: auth_consent_head migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.auth_consent_head TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: auth_consent_snapshots migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.auth_consent_snapshots TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -13509,6 +14702,13 @@ CREATE POLICY migration_owner ON public.purchase_orders TO sellerorder_owner USI
 
 
 --
+-- Name: reconsent_command_receipts migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.reconsent_command_receipts TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: runner_commands migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -13796,6 +14996,12 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reconsent_command_receipts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reconsent_command_receipts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: retention_steps; Type: ROW SECURITY; Schema: public; Owner: -
@@ -14593,4 +15799,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261213143000'),
     ('20261214021000'),
     ('20261214043600'),
-    ('20261214060000');
+    ('20261214060000'),
+    ('20261214063000');

@@ -1,0 +1,136 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-uvga85by/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-uvga85by/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-uvga85by/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-uvga85by/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-uvga85by/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-uvga85by/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-uvga85by/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 345.987875ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.219125ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.479916ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.830709ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 4.745208ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 593.334µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 35.140375ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-concurrency.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 342.408792ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.936292ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 129.421167ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 58.337125ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.112583ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 652µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 22.55975ms\n통과 A06 실제 두 세션 제출→활성화: head 배타 대기 관찰·옛 성공 보존·새 판 owner 재확인 거부\n통과 A06 실제 두 세션 활성화→제출: 공유 잠금 대기 뒤 낡은 manifest 거부·사건/접수0·새 판 새 접수 성공\n통과 A05 실제 두 auth 세션 동시 같은 key: 대기 후 UNIQUE 거부·동일 receipt 재확인·사건2/owner0\n통과 A03 실제 잠금 대기 전 유효→대기 중 만료→해제 뒤 권한0(fresh DB 시각)\n통과 A03 실제 fence 잠금 대기 후 access TTL 만료 거부\n통과 A03 실제 fence 잠금 대기 후 issue TTL 만료 거부\n통과 A03 실제 fence 잠금 대기 후 proof TTL 만료 거부\n통과 A03 실제 fence 잠금 대기 후 receipt TTL 만료 거부\n통과 A02 실제 두 세션 OIDC 소비 CAS1·재소비0\n통과 A02 실제 두 세션 OIDC 행 잠금 대기 후 만료 guard\n통과 A08 실제 두 세션 발급→종료가 새 세션까지 회수\n통과 A08 실제 두 세션 종료→발급 거부\n통과 A07 실제 두 세션 다른 key 종료 접수 경합: 첫 참조/T/due1·후속 UNIQUE·첫 효력 이동0\nG11 실제 non-superuser·두 PG 세션 경합 완료, HTTP/외부 효과 미실행\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "typecheck"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "$ tsc --noEmit\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "packages/db/scripts/verify-g11-admission.ts",
+      "packages/db/scripts/verify-g11-concurrency.ts",
+      "packages/db/scripts/verify-g09-upgrade.ts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

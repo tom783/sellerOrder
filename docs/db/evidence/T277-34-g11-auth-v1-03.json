@@ -1,0 +1,121 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-_vk6kz7m/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 372.646583ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.647958ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.252958ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 58.917125ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.32325ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 650.208µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 32.665625ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 361.151459ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.024625ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 113.718333ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.15875ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.0515ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 613.375µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.458958ms\nG11 실제 대상 sellerorder_verify_gone_effabfadfc, 운영/외부/실사용 미실행\n통과 G11 부정 fence 없이 owner: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재\n통과 G11 A01 fence 부재\n통과 G11 부정 auth head 직접 DML: 42501 / SQL 권한 / permission denied for table auth_consent_head\n통과 G11 부정 auth 임의 활성화: 42501 / SQL 권한 / permission denied for function so_activate_consent_snapshot\n통과 G11 부정 owner 함수 밖 head 변경: 42501 / so_consent_head_guard / so_consent_head_guard: 활성화 함수만 head 변경 가능\n통과 G11 부정 같은 문서 판 다른 본문: 23514 / so_activate_consent_snapshot / so_activate_consent_snapshot: 동일 문서 판의 본문 digest 변경 금지\n통과 G11 A01 fence 권한/불변 본문\n통과 G11 부정 owner 만료 연장: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 발급/회수/교체 snapshot 변경 금지\n통과 G11 부정 OIDC 상한 초과: 23514 / so_auth_oidc_snapshot / so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반\n통과 G11 부정 owner12시간 초과: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 새 발급 TTL/상태 위반\n통과 G11 부정 다른 manifest: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재\n통과 G11 A02 새 OIDC/세션 상한과 snapshot\n통과 G11 부정 교체 proof 새 키: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능\n통과 G11 부정 같은 키 다른 digest: 23514 / so_confirm_consent_receipt / so_confirm_consent_receipt: 동일 키 digest 불일치\n통과 G11 부정 교체 proof 문서 조회: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효\n통과 G11 A04 신규 signup 원자 성공/선택 false\n통과 G11 부정 재동의 문맥의 owner 권한: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효\n통과 G11 부정 재동의 문맥 로그아웃: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효\n통과 G11 A04 재동의 성공의 기존 사실/선택 이력 보존\n통과 G11 부정 필수 미동의 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요\n통과 G11 A04 재동의 false/낡은 판 거절\n통과 G11 부정 종료 후 세션 발급: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효\n통과 G11 부정 종료 중 연결 재생성: 23514 / so_auth_connection_snapshot / so_auth_connection_snapshot: 종료 중 재연결 금지\n통과 G11 부정 첫 효력 직접 변경: 42501 / SQL 권한 / permission denied for table account_closure_requests\n통과 G11 A07 최초 탈퇴 효력/시도 CAS/재가입 차단\n통과 G11 부정 auth 직접 assigned: 42501 / SQL 권한 / permission denied for table kakao_unlink_inbox\n통과 G11 부정 불명 중 새 owner: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효\n통과 G11 부정 카카오 검증 전 webhook 종료: 55000 / so_auth_closure_accept / so_auth_closure_accept: 실제 카카오 대조 검증 전 배정 실행 차단\n통과 G11 A09 ambiguous·배정 실행 차단\nG11 개발 직접 저장/권한/원자성 확인 완료, HTTP/외부 검증 아님\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "ci:integration"
+    ],
+    "exit": 1,
+    "stdout": "\n RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/server\n\n ❯ test/foundation.integration.test.ts (16 tests | 16 skipped) 1092ms\n\n Test Files  1 failed (1)\n      Tests  16 skipped (16)\n   Start at  06:44:20\n   Duration  1.41s (tests 85%, import 13%, transform 1%)\n\n",
+    "stderr": "$ pnpm --filter @sellerorder/server integration\n$ vitest run --config vitest.integration.config.ts\n\n⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  test/foundation.integration.test.ts [ test/foundation.integration.test.ts ]\nerror: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반\n ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17\n ❯ Object.owner test/pg-fixture.ts:53:7\n\n ❯ test/foundation.integration.test.ts:29:36\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n[ELIFECYCLE] Command failed with exit code 1.\nError: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\n\n  × \"pnpm recursive run\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/server\n\n[ELIFECYCLE] Command failed with exit code 1.\n"
+  }
+]

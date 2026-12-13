@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { activate, login, subject, submit } from "./g11-fixture.ts";
 
 // 업무 fixture/seed가 아닌 DB 직접 제약 시험이다. 모든 검증 데이터는 마지막에 rollback한다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -45,7 +46,8 @@ async function asRole(role: string, seller: string, run: () => Promise<void>) {
   assert.match(role, /^sellerorder_[a-z]+$/);
   await client.query(`SET LOCAL ROLE ${role}`);
   await client.query("SELECT set_config('app.seller_id',$1,true)", [seller]);
-  try { await run(); } finally { await client.query("RESET ROLE"); }
+  // 처리하지 못한 SQL 오류는 바깥 rollback이 정리하며 RESET의25P02로 원인을 덮지 않는다.
+  await run(); await client.query("RESET ROLE");
 }
 async function flush() { await client.query("SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED"); }
 try {
@@ -299,36 +301,23 @@ try {
     const u = await insert("users", { auth_subject: "격리-미동의", display_name: "미동의" });
     await rejects("23514", () => client.query("UPDATE users SET signup_completed_at=clock_timestamp() WHERE id=$1", [u]));
   });
+  const consentPolicy = await activate(client, "DB-합성", "terms-r1", "privacy-r2", "news-r3"); await client.query("RESET ROLE");
   await test("V12 OIDC 거래 중복 소비/만료 재사용 거부", async () => {
-    const tx = await insert("oidc_login_transactions", { provider_app_ref: "격리앱", state_hash: "state-hash", nonce_hash: "nonce-hash", login_cookie_hash: "cookie-hash", issued_at: now, expires_at: far, state: "pending" });
+    const tx = await insert("oidc_login_transactions", { provider_app_ref: "격리앱", state_hash: "state-hash", nonce_hash: "nonce-hash", login_cookie_hash: "cookie-hash", issued_at: now, expires_at: new Date(now.getTime() + 600000), state: "pending" });
     await client.query("UPDATE oidc_login_transactions SET state='exchanging',consumed_at=clock_timestamp() WHERE id=$1", [tx]);
     await rejects("23514", () => client.query("UPDATE oidc_login_transactions SET state='pending',consumed_at=NULL WHERE id=$1", [tx]));
   });
   await test("V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합", async () => {
-    const u = await insert("users", { auth_subject: "격리-가입성공", display_name: "가입성공" });
-    const k = await insert("kakao_connections", { user_id: u, provider_app_ref: "격리앱", generation: "1", state: "linked", linked_at: now });
-    await client.query("UPDATE users SET current_kakao_connection_id=$1 WHERE id=$2", [k, u]);
-    const tx = await insert("oidc_login_transactions", { provider_app_ref: "격리앱", state_hash: "가입-state", nonce_hash: "가입-nonce", login_cookie_hash: "가입-cookie", issued_at: now, expires_at: far, state: "pending" });
-    const signupSession = await insert("seller_sessions", { user_id: u, session_kind: "signup", token_hash: "가입-token-hash", csrf_secret_hash: "가입-csrf-hash", issued_at: now, expires_at: far, login_transaction_id: tx });
-    const request = { user_id: u, operation_kind: "submitSignupConsents", idempotency_key: id(), request_digest: "세 판/값 digest", source_signup_session_id: signupSession, terms_version: "terms-r1", terms_accepted: true, privacy_policy_version: "privacy-r2", privacy_policy_accepted: true, product_updates_notice_version: "news-r3", product_updates_accepted: false, state: "processing", received_at: now };
-    const r = await insert("signup_command_receipts", request);
-    for (const [i, [kind, version, action]] of [["terms", "terms-r1", "agree"], ["privacy_processing", "privacy-r2", "agree"], ["feature_news", "news-r3", "decline"]].entries()) {
-      await insert("user_consent_events", { user_id: u, sequence: String(i + 1), source_signup_receipt_id: r, consent_kind: kind, policy_version: version, action, occurred_at: now });
-    }
-    const s = await insert("sellers", { owner_user_id: u, name: "가입 판매자", registered_at: now });
-    const ownerSession = await insert("seller_sessions", { user_id: u, seller_id: s, session_kind: "owner", token_hash: "owner-token-hash", csrf_secret_hash: "owner-csrf-hash", issued_at: now, expires_at: far, signup_receipt_id: r });
-    await client.query("UPDATE seller_sessions SET replaced_at=$1,replaced_by_session_id=$2 WHERE id=$3", [now, ownerSession, signupSession]);
-    await client.query("UPDATE users SET signup_completed_at=$1 WHERE id=$2", [now, u]);
-    await client.query("UPDATE signup_command_receipts SET state='succeeded',result_seller_id=$1,result_session_id=$2,completed_at=$3,http_status=200 WHERE id=$4", [s, ownerSession, now, r]);
-    await client.query("UPDATE oidc_login_transactions SET state='exchanging',consumed_at=$1 WHERE id=$2", [now, tx]);
-    await client.query("UPDATE oidc_login_transactions SET state='completed',verified_user_id=$1,result_session_id=$2 WHERE id=$3", [u, signupSession, tx]);
-    await flush();
-    await rejects("23505", () => insert("signup_command_receipts", request));
-    await client.query("SET LOCAL ROLE sellerorder_auth");
-    await client.query("SELECT set_config('app.user_id',$1,true)", [u]);
+    const u = await subject(client, consentPolicy, false);
+    const source = await login(client, u, consentPolicy, "signup");
+    const result = await submit(client, source, consentPolicy); await flush();
+    assert(result.result && source.seller);
+    assert.equal((await client.query("SELECT count(*)::int n FROM user_consent_events WHERE source_signup_receipt_id=$1", [result.receipt])).rows[0].n, 3);
+    assert.equal((await client.query("SELECT * FROM so_confirm_consent_receipt($1,'signup',$2,$3)", [source.session, result.key, result.requestDigest])).rows[0].receipt_id, result.receipt);
     assert.equal((await client.query("SELECT * FROM users")).rowCount, 1);
     assert.equal((await client.query("SELECT * FROM signup_command_receipts WHERE user_id=$1", [a.user])).rowCount, 0);
     await client.query("RESET ROLE");
+    await client.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]);
   });
   await test("V13 공개 form에는 구매 수량/금액 열이 없음", async () => {
     const columns = await client.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='order_form_lines'");
@@ -395,10 +384,16 @@ try {
   await test("V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부", async () => {
     const u = await insert("users", { auth_subject: "격리-미가입", display_name: "미가입" });
     const k = await insert("kakao_connections", { user_id: u, provider_app_ref: "격리앱", generation: "1", state: "linked", linked_at: now });
+    await client.query("UPDATE users SET current_kakao_connection_id=$1 WHERE id=$2", [k, u]);
+    await client.query("SET LOCAL ROLE sellerorder_owner");
+    const inbox = await insert("kakao_unlink_inbox", { user_id: u, provider_app_ref: "격리앱", observed_connection_id: k, observed_generation: 1, referrer_type: "INCOMPLETE_SIGN_UP", first_received_at: now, last_received_at: now, assignment_state: "ambiguous" });
     const closure = await insert("account_closure_requests", { user_id: u, kakao_connection_id: k, connection_generation: "1", source: "webhook", state: "accepted", device_revoke_state: "not_required", provider_unlink_state: "pending", ledger_apply_state: "pending", requested_at: now });
+    // 실제 대조 경로가 아닌 owner/verify DB의 명시 합성 배정이다.
+    await client.query("UPDATE kakao_unlink_inbox SET assignment_state='assigned',assigned_connection_id=$1,closure_request_id=$2,association_evidence_ref='합성 근거',verified_at=clock_timestamp(),verification_revision='synthetic_fixture_v1' WHERE id=$3", [k, closure, inbox]);
     await flush();
     await rejects("23514", () => client.query("UPDATE account_closure_requests SET state='completed',completed_at=clock_timestamp() WHERE id=$1", [closure]));
     await rejects("23514", () => client.query("UPDATE account_closure_requests SET state='completed',completed_at=clock_timestamp(),provider_unlink_state='confirmed',provider_confirmed_at=clock_timestamp(),ledger_apply_state='applied',ledger_entry_ref='test',applied_ledger_revision='1' WHERE id=$1", [closure]));
+    await client.query("RESET ROLE");
   });
   await test("V07 가림 뒤 복호화 가능한 PII 잔존 거부", () => rejects("23514", () => insert("order_recipients", { seller_id: a.seller, order_item_id: item1, privacy_state: "masked", masked_at: now, encrypted_name: Buffer.from("격리데이터") })));
   await test("V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용", async () => {

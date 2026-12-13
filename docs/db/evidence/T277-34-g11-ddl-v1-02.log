@@ -1,0 +1,216 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-account-lifecycle@d436c6816204ce9bdb5f755c5d7ab306ae68428a + 아래 개발 source
+분류 ddl-v1-02, 실제 PG17 전용 클러스터 /tmp/sellerorder-t27726-t27734-g11-acaycthk, 운영/실사용/외부 미실행
+[
+  {
+    "path": "packages/db/README.md",
+    "sha256": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d"
+  },
+  {
+    "path": "packages/db/migrations/.gitkeep",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "packages/db/migrations/20261213133000_initial.sql",
+    "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+  },
+  {
+    "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+    "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+  },
+  {
+    "path": "packages/db/migrations/20261213143000_order_retention.sql",
+    "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+  },
+  {
+    "path": "packages/db/migrations/20261214021000_g09_core.sql",
+    "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+  },
+  {
+    "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+    "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+  },
+  {
+    "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+    "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+  },
+  {
+    "path": "packages/db/package.json",
+    "sha256": "e2f586d53cb28d1d393f92ceafc8e1060064e74de64581a3d73cd2b49d356fd2"
+  },
+  {
+    "path": "packages/db/schema-security.json",
+    "sha256": "9b32982316face6fe6da9f3d4f7925106a75e65bf30a677ad32dec4be96fd61f"
+  },
+  {
+    "path": "packages/db/schema.sql",
+    "sha256": "15a969206f521905eb4b8c5ccdde063dadba2c6372ea7a2cef5db8d38dc7a2d6"
+  },
+  {
+    "path": "packages/db/scripts/fixtures/preflight-g09-before-r58.sql",
+    "sha256": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9"
+  },
+  {
+    "path": "packages/db/scripts/generate-types.ts",
+    "sha256": "a8b1fda7231f04987a02ac55dbcdbbd5caed9402e73f744493841b9f24aa4e5e"
+  },
+  {
+    "path": "packages/db/scripts/preflight-g09.sql",
+    "sha256": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df"
+  },
+  {
+    "path": "packages/db/scripts/prepare-isolated.ts",
+    "sha256": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c"
+  },
+  {
+    "path": "packages/db/scripts/schema-snapshot.ts",
+    "sha256": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f"
+  },
+  {
+    "path": "packages/db/scripts/verify-constraints.ts",
+    "sha256": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09-concurrency.ts",
+    "sha256": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09-upgrade.ts",
+    "sha256": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09.ts",
+    "sha256": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f"
+  },
+  {
+    "path": "packages/db/scripts/verify-migrations.ts",
+    "sha256": "0d0e4da6c924edc0cafd6d3919e6850310dd6dcbd14fa5a893d00e866f865ee1"
+  },
+  {
+    "path": "packages/db/scripts/verify-r58-upgrade.ts",
+    "sha256": "17eb42b0c4fd2d754bf60a93fcd246131a95de8a679851c7b90557dea278eeb8"
+  },
+  {
+    "path": "packages/db/scripts/verify-r58.ts",
+    "sha256": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f"
+  },
+  {
+    "path": "packages/db/scripts/verify-r59-upgrade.ts",
+    "sha256": "81baa2c9f2b5b6ccc1acd4885f374c813713c34b1ac7152166ea856b70333460"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-concurrency.ts",
+    "sha256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-plans.ts",
+    "sha256": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-restore.ts",
+    "sha256": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-suite.ts",
+    "sha256": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-upgrade.ts",
+    "sha256": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention.ts",
+    "sha256": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e"
+  },
+  {
+    "path": "packages/db/src/database.ts",
+    "sha256": "4da97ef7869da076d353f455ed258ebb5598ce56586367966a45144a0d0bc6f9"
+  },
+  {
+    "path": "packages/db/src/index.test.ts",
+    "sha256": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6"
+  },
+  {
+    "path": "packages/db/src/index.ts",
+    "sha256": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776"
+  },
+  {
+    "path": "packages/db/tsconfig.json",
+    "sha256": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+  },
+  {
+    "path": "/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/migrations/20261214063000_auth_lifecycle.sql",
+    "sha256": "db80aafa1579d40f488c340b1ddc747a165ac61609f62174b7e34cce8b32e332"
+  }
+]
+$ initdb -D /tmp/sellerorder-t27726-t27734-g11-acaycthk/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27734-g11-acaycthk/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-acaycthk/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-acaycthk/data -l /tmp/sellerorder-t27726-t27734-g11-acaycthk/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27726-t27734-g11-acaycthk/socket sellerorder_verify_auth
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-acaycthk/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 352.816917ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.711042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 115.470459ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.674ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.08ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 681.541µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 33.378041ms
+
+exit=0
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0

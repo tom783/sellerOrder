@@ -1,0 +1,200 @@
+{
+  "작성시각": "2026-12-13T20:48:34.514175+00:00",
+  "worktree": "/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle",
+  "branch": "tom783/T277-34-account-lifecycle",
+  "merge_head": "f0c510cb829ceb6b36b7a41cbff23396cb052364",
+  "입력_커밋": [
+    {
+      "이름": "고정_main",
+      "commit": "99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb"
+    },
+    {
+      "이름": "기획_API26_계보",
+      "commit": "f45d5d62a0105583c4fa93aabc37bb8c6fb49008"
+    },
+    {
+      "이름": "API_draft5",
+      "commit": "e98b253d1a7473da973f60f2aeb9c08e7357ab33"
+    },
+    {
+      "이름": "API_draft6",
+      "commit": "8047184a819f2baaac3ace655fd5f374167e7457"
+    },
+    {
+      "이름": "기존_초안",
+      "commit": "f83eed91c1ad17866203e2d40e3a205fb542d9c0"
+    }
+  ],
+  "고정main_조상": {
+    "고정_main": true,
+    "기획_API26_계보": true,
+    "API_draft5": true,
+    "API_draft6": true
+  },
+  "원격_고정sha": "99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb",
+  "원격_부모": [
+    "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+    "f878694acae2d3c7d48f925c406eee4f03818863"
+  ],
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "88a2284c89cc712c7944c92f827cbd9c5f236b048d448164bea050b83d9e4833"
+    },
+    {
+      "path": "PROJECT.md",
+      "sha256": "62bae3b943d52e83daae629e2b954700d1052a168162ce151be7b9c0e357e354"
+    },
+    {
+      "path": "wiki/index.md",
+      "sha256": "3247a0ae57b90259f7106024d5e9a12c17cf9702920657a32c49d6fd76ebd111"
+    },
+    {
+      "path": "docs/CORE_VALUE.md",
+      "sha256": "1ca43f3ca778011d1edf65fa571323d06d132ebb125c8211e869d7df0ab75e1c"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "sha256": "6f6f94c28b51456875ea6f49e65d64843f44bf17c501e1e6392e900751921838"
+    },
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "sha256": "6bb55036ba2867a375da2c12b0f1753ee1ab293d89571a0c1f5787aa426e7e4d"
+    },
+    {
+      "path": "docs/contracts/DB.md",
+      "sha256": "a00470da704a6fb0f930941c6fecd0b85bacba2ebd4e9eb2287573f8cef41bce"
+    },
+    {
+      "path": "docs/contracts/API.md",
+      "sha256": "7bbe147e6a1a5b28e2a7d7bd7affde6ccb4fb13e249b149e1c75be500006deb2"
+    },
+    {
+      "path": "docs/contracts/openapi.yaml",
+      "sha256": "8fb5bd0ec18a08cf1931abff0d272967f0a095860a7d2b3dc37532f6411aa497"
+    },
+    {
+      "path": "packages/db/migrations/.gitkeep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    }
+  ],
+  "R59": {
+    "id": 7679942232,
+    "updated_at": "2026-12-13T20:38:43Z",
+    "html_url": "https://github.com/tom783/sellerOrder/pull/35#issuecomment-7679942232",
+    "body": "개발 총괄 병합 확인(G2): head f878694, [동일 head CI](https://github.com/tom783/sellerOrder/actions/runs/49159156717) 7잡 SUCCESS, main 최신 CI success.\n\n독립 검수: 막는 문제 없음. PG17.12 격리 클러스터에서 db:verify:migrations·db:verify·retention suite·typecheck·generate-types --check 모두 exit 0. 기존 migration 무변경, 기존 전이 180행·함수 OID/ACL 보존, 새 트리거 DEFERRABLE INITIALLY DEFERRED, SECURITY DEFINER search_path 고정·PUBLIC EXECUTE 회수, preflight 정책 신원 42501·전역 위반 55000 확인.\n\n후속(T277-17 다음 DB PR에서):\n1. verify-r58.ts 81행 \"저장된 전송 사실\" 부정 시험이 aggregate_version=0 CHECK에 먼저 걸려 새 guard 분기(migration 207–211행)를 시험하지 않음.\n2. 같은 파일 85행 \"타 seller CAN01\" 시험이 \"취소 사건 없음\"과 같은 내용. 다른 seller CAN-01 같은 트랜잭션 경우 미시험.\n3. 부정 시험이 SQLSTATE만 확인. 기대 guard 이름·메시지까지 확인 필요(10건 중 새 guard 거부 3건).\n4. channel 출처 ORD-34의 occurred_at/stopped_at이 같은 트랜잭션 CAN-01 시각과 묶이지 않음(과거 값 commit 확인). ce.occurred_at = NEW.occurred_at 검토.\n5. \"발주 전송 전\" 검사가 현재 run만 봄. 이전 run 발송 사례가 가능한지 기획 기준(item 단위인지) 확인.\n6. actor_type='system'은 앱 역할이 적는 값. BE 책임임을 문서에 명시.\n7. verify-migrations.ts 110·113행 down 차단 확인이 \"(55000)\"만 봄. 메시지까지 확인.\n"
+  },
+  "기획19_실제병합": {
+    "commit": "b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab",
+    "고정main_조상": true,
+    "인계_표기_차이": "f45d5d6은 실제로 API PR26 merge이며 기획19를 포함한 계보"
+  },
+  "R60_직접대조": [
+    {
+      "id": "TRN-ORD-02",
+      "from": "신규",
+      "to": "매칭필요",
+      "actor": "시스템",
+      "event": "매칭 규칙 없음(새 상품·옵션명 변경)",
+      "condition": "BR-007 판매처 상품 ID와 옵션 문자열이 일치하는 규칙 없음",
+      "feedback": "예외함 “상품 매칭 필요”와 영향 주문 수",
+      "effects": "발주 대상에서 제외, 미연결 상품으로 상품 연결 목록에 올림(BEH-MAP)",
+      "policy_ids": [
+        "BR-007"
+      ]
+    },
+    {
+      "id": "TRN-ORD-34",
+      "from": "매칭필요",
+      "to": "이행중단",
+      "actor": "시스템",
+      "event": "상품 연결 전에 판매처에서 취소 완료 확인(고객 즉시 취소)",
+      "condition": "판매처 상태=취소 완료 AND 발주 전송 전",
+      "feedback": "“취소 완료 — 발주 안 함”",
+      "effects": "이행 종료. 상품 연결 목록의 영향 주문 수에서 빼고, 그 (판매처·상품 ID·옵션)에 남은 매칭필요 주문이 없으면 “상품 매칭 필요” 예외를 자동 해소(TRN-EXC-04·07·11·12). 상품 연결 규칙 자체는 판매자가 나중에 만들 수 있다. 가림 시계는 BR-009 보관 시계의 시작과 같다",
+      "policy_ids": [
+        "BR-009",
+        "BR-014"
+      ]
+    },
+    {
+      "id": "TRN-ORD-18",
+      "from": "공급사불가",
+      "to": "발주대기",
+      "actor": "판매자",
+      "event": "대체 공급처 지정",
+      "condition": "BR-008 대체 공급처의 다음 차수로 이월",
+      "feedback": "“대체 공급처로 다음 차수 발주”",
+      "effects": "원 공급처 발주 종료 기록",
+      "policy_ids": [
+        "BR-008"
+      ]
+    },
+    {
+      "id": "TRN-ORD-29",
+      "from": "출고중지됨",
+      "to": "발주전송됨",
+      "actor": "시스템",
+      "event": "고객이 취소 요청 철회",
+      "condition": "BR-004 열린 클레임 없음",
+      "feedback": "“고객 철회 — 공급사에 출고 재개 요청”",
+      "effects": "같은 발주로 공급사에 출고 재개 요청(새 발주를 만들지 않음)",
+      "policy_ids": [
+        "BR-004"
+      ]
+    },
+    {
+      "id": "TRN-ORD-30",
+      "from": "출고중지요청",
+      "to": "발주전송됨",
+      "actor": "시스템",
+      "event": "공급사 회신 전 고객이 취소 요청 철회",
+      "condition": "BR-004 열린 클레임 없음",
+      "feedback": "“고객 철회 — 출고 중지 요청 철회함”",
+      "effects": "공급사에 출고 중지 요청 철회 알림",
+      "policy_ids": [
+        "BR-004",
+        "BR-009"
+      ]
+    },
+    {
+      "id": "TRN-MAP-07",
+      "from": "연결됨",
+      "to": "발견됨",
+      "actor": "판매자",
+      "event": "연결 해제",
+      "condition": "BR-007 해제 이력 보존",
+      "feedback": "“연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다”",
+      "effects": "이미 발주된 주문은 영향 없음",
+      "policy_ids": [
+        "BR-007"
+      ]
+    }
+  ],
+  "환경_예비점검": {
+    "node": "v24.13.0 (기본 PATH, 지정 Node26 아님)",
+    "pnpm": "기본 실행 실패: /Users/hellground/Library/pnpm/.tools/@pnpm+exe/12.29.0/bin/pnpm 실행 형식 오류",
+    "PG17_기존_도구경로": "/tmp/sellerorder-t27716-pg/install/bin",
+    "격리DB_생성_및_V2": "미실행"
+  }
+}
