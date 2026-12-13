@@ -96,4 +96,4 @@ PR37 head1d14ba0의 [CI49174466358](https://github.com/tom783/sellerOrder/action
 
 DB 비교 도구 schema-snapshot.ts의 변경은 checksum list 직렬화2줄이며 SHA-256 계산·정렬·전체 비교/거부·ACL/역할/이력 검사와 보안 탐지 규칙은 유지했다. 실제 schema-security.json을 PG17 catalog에서 다시 생성했고, checksum7쌍/다른 metadata 전체·schema.sql이 이전 판과 같음을 정규형으로 대조했다. 고의 checksum drift 거부·타입/tsc/lint 등 [V1](evidence/T277-34-g11-checksum-format-v1-01.json)도 성공했고 [native gitleaks52→0](evidence/T277-34-checksum-format-review.json)을 확인했다.
 
-비교 도구 코드 바이트가 a8abc3f와 달라진 사실을 예외 표에 명시한다. 로컬 V2 상한2회를 소진했으므로 이 직렬화 전용 후보의 V1+동일 head CI 인수 여부를 조정자에게 요청하고 추가 전수는 실행하지 않았다. 현재 PR head의 static 실패를 성공/ready로 바꾸어 보고하지 않는다.
+비교 도구 코드 바이트가 a8abc3f와 달라진 사실을 예외 표에 명시한다. 질문 msg_6f84413da74b 뒤 조정자 응답 없이 종료되어 직접 판정하라는 Orca 인계(msg_b67313346932)를 받았다. 이 변경은 저장 의미/검증 계산·대조를 바꾸지 않는 출처 직렬화이므로 완료한 PG17 metadata V1·checksum drift 거부·native gitleaks0과 새 동일 head 필수 CI로 인수하기로 판단했다. 이를 개발 총괄의 추가 설계 승인으로 부르지 않는다. 로컬 V2 상한2회를 유지하고 세 번째 로컬 전수는 실행하지 않는다. 새 동일 head의 필수7잡이 성공하기 전에는 ready로 보고하지 않는다.

@@ -15,5 +15,6 @@
     "stdout": "7:55AM INF scanned ~7907591 bytes (7.91 MB) in 257ms\n7:55AM INF no leaks found\n"
   },
   "PG17_V1": "checksum-format-v1-01: clean7개 적용·schema record/check·타입·7개 경로/digest/ACL/역할의 정규형 동등성·의도한 checksum drift 거부·DB tsc/lint exit0",
-  "budget": "G11 로컬 V2 두 번 완료/세 번째 미실행, 비교 도구 직렬화 코드의 후속 예외 처리는 조정자 판정 요청"
+  "budget": "G11 로컬 V2 두 번 완료/세 번째 미실행. 조정자 무응답 뒤 직접 판정 위임(msg_b67313346932)에 따라 직렬화 전용 변경을 V1+새 동일 head CI로 인수하기로 선택, 별도 설계 승인으로 간주하지 않음",
+  "검사한_후보_commit": "61dfafa1a65dc80f5c3441f3633ecf0089a1cd90"
 }
