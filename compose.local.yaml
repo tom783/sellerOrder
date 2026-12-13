@@ -5,13 +5,13 @@ services:
     environment:
       POSTGRES_USER: sellerorder
       POSTGRES_PASSWORD: sellerorder-local-only
-      POSTGRES_DB: sellerorder_dev
+      POSTGRES_DB: sellerorder_verify_local
     ports:
       - "127.0.0.1:${POSTGRES_PORT:?루트 .env의 POSTGRES_PORT가 필요합니다}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sellerorder -d sellerorder_dev"]
+      test: ["CMD-SHELL", "pg_isready -U sellerorder -d sellerorder_verify_local"]
       interval: 2s
       timeout: 3s
       retries: 30

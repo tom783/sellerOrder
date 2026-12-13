@@ -54,7 +54,7 @@ curl -i --fail http://127.0.0.1:17431/health
 - web: HTTP 200, `{"status":"ok","service":"web","jobContractVersion":"0.0.0"}`
 - worker: HTTP 200, `{"status":"ok","service":"worker","jobContractVersion":"0.0.0"}`
 
-`/health`는 현재 프로세스 생존과 Job 계약 버전만 보여 준다. DB 연결 검사는 기동 시 dbmate 마이그레이션·상태 조회로 별도 수행한다. 아직 `packages/db/migrations/*.sql`이 없다면 `Applied: 0`, `Pending: 0`이 정상이며 업무 테이블은 만들어지지 않는다. 스키마 PR이 들어오면 존재하는 SQL을 같은 명령이 순서대로 적용한다.
+`/health`는 현재 프로세스 생존과 Job 계약 버전만 보여 준다. DB 연결 검사는 기동 시 dbmate 마이그레이션·상태 조회로 별도 수행한다. 첫 스키마가 있는 현재 버전의 새 DB에서는 `20261213133000_initial.sql`을 적용한 `Applied: 1`, `Pending: 0`을 확인한다. 이후 마이그레이션이 추가되면 적용 수는 늘어난다. SQL이 없는 과거 버전은 적용만 생략하고 `Applied: 0`, `Pending: 0` 상태를 확인한다.
 
 ## 중지와 데이터 초기화
 
@@ -88,6 +88,8 @@ pnpm dev:local
 PostgreSQL은 계약·기존 CI와 같은 공식 `postgres:17.7-alpine`을 사용한다. 체크아웃의 실제 경로에서 Compose 프로젝트 이름을 계산하므로 다른 클론·워크트리의 컨테이너·볼륨을 중지하지 않는다. 여러 체크아웃을 동시에 실행하려면 각각 빈 포트를 지정해야 한다. 폴더 이름을 바꾸거나 옮기기 전에는 원래 경로에서 `local:reset`으로 정리한다.
 
 dbmate는 `packages/db`에 잠긴 npm 의존성이다. 로컬 실행에서는 `--strict --migration-lock --no-dump-schema`로 적용한다. 로컬 기동 중 `schema.sql`을 다시 쓰지 않고 `pg_dump` 설치도 요구하지 않는다. 스키마 원본·마이그레이션 내용은 DB 작성자가 관리한다([DB 패키지](../packages/db/README.md)). [dbmate 옵션](https://github.com/amacneil/dbmate#command-line-options), [Compose healthy 대기](https://docs.docker.com/reference/cli/docker/compose/up/)를 따른다.
+
+첫 스키마의 역할 사전 조건을 지키기 위해 DB 이름은 `sellerorder_verify_local`이다. Compose가 만든 빈 DB에서만 DB 작성자의 `db:prepare:isolated`를 `DB_VERIFY_ISOLATED=1`로 실행해 NOLOGIN·NOSUPERUSER·NOBYPASSRLS 그룹 6개와 DB 소유자를 준비한다. 업무 테이블이 있으면 이 준비를 반복하지 않고 기존 `db:migrate`로 대기 마이그레이션만 적용한다. 준비 스크립트의 격리 검사·DB 역할·마이그레이션 내용은 변경하지 않는다. 과거 로컬 실행판의 `.env`를 쓰고 있다면 `.env.example`과 DB 이름을 맞춘다. 과거 볼륨이 필요 없을 때만 `pnpm local:reset` 후 재기동하며, 데이터가 필요하면 초기화하지 말고 DB 작성자에게 이관을 요청한다.
 
 ## 자주 나는 문제
 

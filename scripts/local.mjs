@@ -27,8 +27,10 @@ const composeArgs = ["compose", "--project-name", project, "--env-file", join(ro
 const children = new Map();
 const abort = new AbortController();
 
-function launch(command, args, options = {}) {
-  const child = spawn(command, args, { cwd: root, stdio: "inherit", detached: true, ...options });
+function launch(command, args, { capture = false, ...options } = {}) {
+  let output = "";
+  const child = spawn(command, args, { cwd: root, stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit", detached: true, ...options });
+  child.stdout?.on("data", (chunk) => { output += chunk; });
   const done = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("exit", (code, signal) => {
@@ -38,7 +40,7 @@ function launch(command, args, options = {}) {
         catch (error) { if (error.code !== "ESRCH") console.error(error.message); }
       }
       children.delete(child);
-      if (code === 0) resolve();
+      if (code === 0) resolve(output);
       else reject(new Error(`${command} 실행 종료 (${signal ?? code})`));
     });
   });
@@ -48,7 +50,22 @@ function launch(command, args, options = {}) {
 }
 
 const compose = (...args) => launch("docker", [...composeArgs, ...args]);
-const dbmate = (command) => launch("pnpm", ["--filter", "@sellerorder/db", "exec", "dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "--migration-lock", command, "--strict"]);
+const dbmate = (command) => launch("pnpm", ["--filter", "@sellerorder/db", `db:${command}`, ...(command === "status" ? ["--strict"] : [])], {
+  env: { ...process.env, DBMATE_NO_DUMP_SCHEMA: "true" },
+});
+
+async function prepareEmptyDatabase() {
+  const busy = await launch("docker", [...composeArgs, "exec", "-T", "postgres", "psql", "-U", "sellerorder", "-d", "sellerorder_verify_local", "-Atc",
+    "SELECT EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename<>'schema_migrations');"], { capture: true });
+  abort.signal.throwIfAborted();
+  if (busy.trim() === "f") {
+    await launch("pnpm", ["--filter", "@sellerorder/db", "db:prepare:isolated"], {
+      env: { ...process.env, DB_VERIFY_ISOLATED: "1" },
+    });
+  } else if (busy.trim() !== "t") {
+    throw new Error("로컬 DB의 초기화 상태를 확인하지 못했습니다.");
+  }
+}
 
 async function stopChildren() {
   function signalGroups(signal) {
@@ -90,7 +107,7 @@ function portValue(key) {
 function localConfig() {
   const ports = ["WEB_PORT", "WORKER_PORT", "POSTGRES_PORT"].map(portValue);
   if (new Set(ports).size !== ports.length) throw new Error("web·worker·PostgreSQL 포트는 서로 달라야 합니다.");
-  const expected = `postgres://sellerorder:sellerorder-local-only@127.0.0.1:${ports[2]}/sellerorder_dev?sslmode=disable`;
+  const expected = `postgres://sellerorder:sellerorder-local-only@127.0.0.1:${ports[2]}/sellerorder_verify_local?sslmode=disable`;
   if (process.env.DATABASE_URL !== expected) {
     throw new Error("DATABASE_URL은 이 Compose의 로컬 전용 주소여야 합니다. .env.example을 확인하고 POSTGRES_PORT와 주소의 포트를 함께 맞추세요.");
   }
@@ -147,7 +164,11 @@ async function up() {
     await compose("up", "--detach", "--wait", "--wait-timeout", "90");
     abort.signal.throwIfAborted();
     const migrations = (await readdir(join(root, "packages/db/migrations"))).filter((name) => name.endsWith(".sql"));
-    if (migrations.length) await dbmate("migrate");
+    if (migrations.length) {
+      await prepareEmptyDatabase();
+      abort.signal.throwIfAborted();
+      await dbmate("migrate");
+    }
     else console.log("마이그레이션 파일 0개: 적용을 생략하고 dbmate status로 연결을 확인합니다.");
     abort.signal.throwIfAborted();
     await dbmate("status");
