@@ -1,7 +1,7 @@
 # sellerOrder DB 계약 — P2 초안
 
-> 출처: `/Users/hellground/dev/sellerOrder` · 기준 기획 `0e01ff7` + 로그인 보강 `ef00bb7` + 업무 시간 보강 `1dfd8ea` · planning `r7-draft-2026-12-12` · 작성 데이터베이스 설계 · 작업 T277-02·T277-07(항목 282)·T277-13 · 2026-12-13
-> 계약 판 `0.1.0-draft.5`. P2 문서 설계이며 ORM·DDL·마이그레이션과 실제 DB 검증은 P3에서 한다. T277-13은 DB draft.4 저장 모델을 유지하고 API `0.1.0-draft.3` 전체 134 schema·inline DTO를 §11.2.2에서 대조했다. 역사적 draft.2/127개·입력 SHA(§11.1·11.2)와 R27/R28 증거(§11.2.1)는 보존한다. 남은 GAP-09~11의 담당·시한은 제안이며 계약 수렴·2회차 R27 승인·실행 통과를 뜻하지 않는다.
+> 출처: 이 작업 공간 `/Users/hellground/orca/workspaces/sellerOrder/T277-19-DB-retention` · 기획 PR [#4](https://github.com/tom783/sellerOrder/pull/4) 병합 `0776dbd003daa893ecd7e5cfa9039e180c916485` + 기존 기획/로그인/업무 시간 입력 · planning `r7-draft-2026-12-12` · 작성 데이터베이스 설계 · 작업 T277-02·07·13·19(항목 289) · 2026-12-13
+> 계약 판 `0.1.0-draft.6`. T277-19는 BR-009·DEC-035·TRN-INT-10의 보관·파기 **다음 계약판**이다. 정책은 확정됐으나 물리 구현/실제 DB 시험은 미완료다. 첫 스키마 T277-16의 draft.5 경계와 초기 migration을 소급 수정하지 않으며, 확정 revision 뒤 별도 후속 migration으로 적용한다(§10.4). draft.5의 API `0.1.0-draft.3` 134 schema 대조와 역사적 입력/검토 증거는 §11.1~11.2.2·11.4~11.6에 보존한다. 현재 보존 계약 입력/검증/인계는 §11.7, 잔여는 §11.3을 본다. 계약 수렴·개발 총괄 검수·구현/운영 실행 통과를 뜻하지 않는다.
 
 기준 갱신: 개발 총괄 지정 `a3f702f`→보존 교정 `4a34b82`, 이어 서비스 기획 총괄의 R25 답으로 전달된 커밋 `0e01ff7`(세트 공급처·TRN-DEV-11)을 원문 대조해 반영했다. R13·R15·R20 답은 최초 공개판 draft.1·4a34b82에서 기록했고, draft.2의 수용 변경은 R25·R26 및 11절에 남겼다.
 
@@ -15,7 +15,7 @@
 | DEC-031·032·034·BR-017 | 상품 → 판매 옵션 → 판매처별 판매, 왼쪽 상품 색인·상품별 업무 조회 | CORE_VALUE, SERVICE_SPEC 공통 뼈대·BEH-PRODUCT |
 | BR-003~010·012 | 원 상태·이행·클레임·차수·실행 축 분리, 쓰기 뒤 재조회·취소 보류·중복 억제 | SERVICE_SPEC 1절·정책 본문·부록 A |
 | DEC-004·005·025·BR-011·015 | 판매처 비밀번호·쿠키·판매자 AI 자격 비저장. AI 결과는 제안 | [ADR-0003](../adr/ADR-0003-runtime-ai-revision.md) 3·4절, [ADR-0004](../adr/ADR-0004-subscription-ai-runner.md) 5절이 ADR-0001의 상충 부분을 대체 |
-| DEC-008·024·029·BR-009 | 운영 원본 가림, 사본·증거 정리, 백업 최대 가림+7일, 카톡 파일 임시본 즉시 삭제 | r7 정책 본문·BEH-PO·DEC-024. 앞부분에 남은 미정·제안 문구보다 구체적인 r7 보강을 적용 |
+| DEC-008·024·029·035·BR-009 | 운영 원본 가림·사본/증거 정리 유지, 미확인 초안 생성+7일 자동 폐기, 폐기+30일 PII 파기, 가린 기록 5년·탈퇴+30일 전체 파기, 각 백업+7일 | PR #4의 BR-009·DEC-035·TRN-INT-05/10·SCN-INT-10·JRN-005. 기간/기준/미정 경계는 §9·10.4 |
 | DEC-017·BR-014 | 판매자 알림은 PC만. 공급사 전달 채널은 별도 | FR-011·014, BEH-EXC |
 | DB-SOURCE | Figma는 조회 슬롯 근거이며 정책 상태의 원본은 아님 | [22 확정 페이지](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-11) 메타데이터 관찰: 흐름 01 `212:8983`, 02 `228:6579`, 03 `269:4718`, 04 `296:11718`, 05 `324:14395`. 06 섹션 존재를 봤으나 담당의 확정 링크 전달은 별도 대기 |
 
@@ -24,6 +24,8 @@ draft.3은 TECH_REVIEW `1.0-p2`(지정 커밋 `59b7ce7`) C-01~05·C-09와 TECH_S
 draft.4는 개발 총괄 R27 정정 검토(`msg_8fe83e5ea1eb`, C-01/02/03/05/09 유지·C-04 부분 충족)의 B1/B2·M1~M4를 반영한다. e72ddc7의 API draft.3 로그인 operation 관찰은 보존하되 앞선 C-04 유지 판정은 철회됐다. 추가 입력은 API draft.3 main `84f88f4`의 고정 파일과 R28 답(2026-12-13 18:57 KST, 코디네이터 전달 `msg_0affe80528d1`)이다. 운영 실행이나 API draft.3 전체 재대조가 아니며 두 번째 계약 검토 대상 고정판이다.
 
 draft.5(T277-13)는 베이스 main `6ba3ec9`의 DB draft.4·API draft.3·TECH_REVIEW 고정 입력을 재대조한 문서 판이다. 현재 입력 SHA·134행·14개 변경/inline 의미·GAP-09~11 잔여/담당·시한 제안은 §11.2.2·11.3, 이번 V1 결과는 §11.6에 둔다. 위 draft.3/4 문단과 §11.4~11.5의 당시 실행 기록은 현재 검증으로 바꾸지 않는다.
+
+draft.6(T277-19)는 main `fd17d3488fb35343fae0e5958083f46d9e7e3b20`의 draft.5에서 보존 절·관련 모델/전이/검증 사례만 개정한다. 개발 총괄 R31의 등급 2 사전 검토(2026-12-13, `msg_008c9bdc1ca0`)는 병합된 기획 PR #4와 DB draft.5에 대한 범위 승인이다. 승인된 기간을 구현 완료나 운영 삭제 승인으로 확대하지 않는다. 신규 클라우드 인프라(T277-20 재설계 중)의 백업 보존 설정으로 각 파기+7일 상한을 충족해야 하며 특정 공급자 기능을 전제하지 않는다.
 
 ## 2. 공통 저장 규약과 경계
 
@@ -34,19 +36,20 @@ draft.5(T277-13)는 베이스 main `6ba3ec9`의 DB draft.4·API draft.3·TECH_RE
 | DB-TYPE · BR-010·018·DR-001 | 원 식별자·전화·우편번호·송장번호는 text. 수량은 양수 정수. 금액은 `bigint` 원 단위·통화 KRW, 음수 불가. 모르는 금액은 NULL | 비정상·오버플로 거부. 토스 가격/할인 단가 여부는 PoC 뒤 변환. NULL을 0으로 바꾸지 않음 |
 | DB-TIME · BR-006·014·016·018 | 사건 시각 `timestamptz` UTC, 표시/날짜 경계 `Asia/Seoul`. 업무 시각은 `time`+시간대+익일 종료 여부 | `occurred_at`과 `recorded_at` 분리. 날짜 구간은 시작 포함·끝 미포함 |
 | DB-STATE · 부록 A | 독립 축마다 `state text`+허용 값 CHECK, `version bigint >=0`, `state_changed_at`. 원 상태는 별도 `external_status_raw` | 허용 값과 허용 전이는 다름. 전이 함수/제약 트리거와 CAS로 5절의 from→to를 검증. 상태 ordinal로 전이 판단 금지 |
-| DB-HISTORY · DR-010·FR-012 | 상태 변경과 `state_events` 삽입을 같은 트랜잭션에. 사건 ID·전이 ID·전후 상태·actor·reason·correlation·기획 판 보존 | 추가만 허용하는 앱 권한. 가림 시 개인정보 제거는 별도 제한된 정리 역할. 기록을 event sourcing으로 취급하지 않음 |
+| DB-HISTORY · DR-010·FR-012·DEC-035 | 상태 변경과 `state_events` 삽입을 같은 트랜잭션에. 사건 ID·전이 ID·전후 상태·actor·reason·correlation·기획 판 보존 | 일반 앱은 추가만. PII 제거와 보존 기한 뒤 업무 기록 파기는 제한된 별도 경로(§9·10.4). 불변 이력은 무기한 보관 허용이 아님 |
 | DB-SCHEMA · DR-001·007·013 | 핵심 키·상태·기한·금액·검색값은 관계형 열. JSONB는 가변 제안/검증 오류/가린 부가정보에만 | schema_version·허용 키·크기 한도는 API와 수렴. 원 API payload 전체·PII를 JSON 로그로 복사하지 않음 |
 | DB-DELETE · BR-009·FR-012 | 업무 참조는 기본 RESTRICT. 상품·연결 해제는 retired_at/revoked_at으로 비활성 | 과거 주문·차수의 명칭·SKU·양식 판 snapshot 유지. 판매자 탈퇴 일괄 CASCADE 금지 |
 | DB-RLS · ACT-03·FR-014 | 앱의 tenant 행에 RLS, 테이블 소유자와 앱 역할 분리. 신뢰한 인증 결과로 트랜잭션 범위 seller context 설정 | 클라이언트 seller_id를 신뢰하지 않음. 공급사 접근은 tenant뿐 아니라 supplier+차수/클레임 권한 재검사. P3 실제 우회·음성 시험 필요 |
 | DB-ACTOR · C-04·05 | 로그인 주체 `users.id`와 업무 actor `(actor_type,actor_id)`를 분리. 카카오 sub·기기 ID·grant ID·공개 form ID를 서로 치환하지 않음 | 접수 actor는 인증된 owner/user, portal_grant, runner_device, public_form 중 하나. 시스템 이력 actor는 별도 system 문맥. 3.5·6절 참조 |
 | DB-EPOCH · M3·R28 | platform_control 및 발급 snapshot의 recovery_epoch는 PostgreSQL **bigint, 양수(1~9223372036854775807)**. DB 밖 원장의 단조 증가 값만 적용 | API는 정규 10진 문자열. BigInt/정수 전용 파서로 범위 검사, JS Number·부동소수 변환 금지. 발급값과 현재 적용값 구분(6.2) |
 | DB-CLOCK · C-01~03 | 허가/임대/명령/AI 인수 만료는 검사 시점의 **DB 시각**으로 `now < expires_at`(정각 만료). 클라이언트 발생 시각으로 유효기간을 연장하지 않음 | 여러 행 잠금 뒤 실제 검사 시각을 읽는다. 긴 transaction의 시작 시각을 만료 판정으로 재사용하지 않음. 복구 epoch와 세대도 동시 검사 |
+| DB-RETENTION · BR-009·DEC-035 | 보관 기준 사건/정책판·산정 기한과 실제 실행 시각을 분리. `DB 검사 시각 >= due_at`이면 기한 도래 | 수정·재실행·백필·복원 시각으로 기한 연장 금지. 상세 시계·전이·복구는 §9.1~9.4. 후속 migration 전까지 논리 계약 |
 
 시스템 스케줄러의 tenant 선택은 통제된 작업 선점 경로로 제한하고, 일반 요청 역할에 BYPASSRLS를 주지 않는다. FK는 `(seller_id, id)`와 함께 부모-자식의 소속도 포함한다. 예: 차수 회신의 `(seller_id,batch_id,line_id)`와 클레임의 `(seller_id,order_item_id,claim_id)`를 같은 소속 키로 묶는다.
 
 ## 3. 엔티티·관계·주요 열
 
-모든 표의 열은 논리 최소 목록이다. 주요 행에는 `created_at,updated_at`, 상태 행에는 2절의 `version,state_changed_at`이 공통으로 붙는다. `?`는 NULL 허용이며 NULL의 의미를 행에 적었다. 불변 버전 행은 수정 대신 새 판을 추가한다.
+모든 표의 열은 논리 최소 목록이다. 주요 행에는 `created_at,updated_at`, 상태 행에는 2절의 `version,state_changed_at`이 공통으로 붙는다. `?`는 NULL 허용이며 NULL의 의미를 행에 적었다. 불변 버전 행은 수정 대신 새 판을 추가한다. draft.6의 intake 폐기 기준/PII 파기·주문별5년 기한·접수 자산 소속·제한 정리 증거의 추가 열/관계는 §9.2, 기존 첫 스키마와의 차이/적용 순서는 §10.4를 함께 읽는다.
 
 ```mermaid
 erDiagram
@@ -212,6 +215,8 @@ user_consent_events의 종류 대응은 API terms→terms, privacyPolicy→priva
 
 ## 4. 주요 불변식과 금액·기한 계산
 
+draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 migration의 논리 계약**이다. §3의 기존 최소 열이 이미 이 기능을 구현한다는 뜻이 아니다.
+
 | ID | 저장 불변식·산식 | 강제 지점·소비자 | 근거 ID |
 | --- | --- | --- | --- |
 | DB-INVARIANT-01 | 원 주문/상품주문 key와 연결 ID는 방식 전환에도 유지. 계정 A·B의 동일 번호는 별개 | 업무 UNIQUE+source 소속 FK. API 수집·수동 접수 모두 적용 | BR-006·ADR-0003 §3 |
@@ -233,12 +238,15 @@ user_consent_events의 종류 대응은 API terms→terms, privacyPolicy→priva
 
 | DB-INVARIANT-17 | 같은 user의 가입 동의 요청은 seller 생성 뒤에도 동일 user/operation/UUID receipt로 조회. 같은 논리 공유 issuance는 세대 교체/복구로 복제 불가 | signup_command_receipts 업무 UNIQUE·현재 인증/동의/완료 상태 재검사; runner_commands stable UNIQUE와 share 활성 partial UNIQUE. TTL/세대 변화가 멱등 범위를 초기화하지 않음 | B1·M2 |
 | DB-INVARIANT-18 | 계정 종료 접수와 기기회수/외부 연결해제/DB 밖 원장 적용 완료를 분리. 현재 연결 판 불명확한 콜백은 새 판에 자동 반영 금지 | account_closure_requests의 단계/attempt/inbox·동일 연결 UNIQUE·완료 guard, 가입 미완료는 seller/기기 없음 정상. 서버 202/200은 완료 보증 아님 | M1·6.6 |
+| DB-INVARIANT-19 | 확인필요·미확인 초안은 불변 생성 시각+7일에 TRN-INT-10으로 폐기. 폐기된 직접/SNS 접수는 폐기 기준+30일에 PII 제거, 확인/결제/주문 생성 불가 | 상태/version·기준 사건·정책판·기한의 원자 확정, 확인과 자동 폐기의 단일 승자. §9.1~9.3 | BR-009·DEC-035·SCN-INT-10 |
+| DB-INVARIANT-20 | 가린 비민감 주문/접수 사실·금액·단계 기록은 가림 기준+5년, 확정된 탈퇴 효력 기준이 있으면 그+30일과 비교해 먼저 도래한 기한에 파기 | PII·기록·판매자 범위의 서로 다른 기한, 참조 자식/불변 이력도 제한된 경로로 정리. 탈퇴 기준 식별은 GAP-11, 임의 CASCADE/무기한 감사 예외 금지 | BR-009·DEC-035·§10.4 |
+| DB-INVARIANT-21 | 복구/재실행은 원래 기한·기획판을 유지하며 현재 시각까지 도래한 가림/파기를 재적용. 백업 잔존은 각 원래 기한+7일 이내 | DB 밖 원장·객체 실제 정리와 새 백업/PITR의 잔존 여부까지 확인 전 개방 금지. 삭제 표시만으로 성공 처리 불가 | BR-009·DEC-035·§9.4 |
 
 토스 API의 실제 시간 필터 의미·단가/합계·원 교환 주문 참조값은 PoC 미확인이다. `price_basis`가 확인되지 않으면 line 가격을 추측 계산하지 않고 금액 NULL+사유로 둔다. 판매 상태/가격의 마지막 관측 시각을 값과 함께 노출한다.
 
 ## 5. 부록 A 전이 → 저장 칼럼 대조
 
-아래 전이 표는 지정 r7의 **186개 전이 전부**에 대응한다. 화면 상태인 BEH-PRODUCT는 업무 status를 만들지 않고 선택 맥락으로 다룬다. 전이의 사건·조건·부작용은 원장 그대로이며, 각 표의 `저장 열/부수 저장`이 DB 계약이다. 전이 ID마다 `state_events.transition_id`를 기록한다. 화면 이동/거부 입력처럼 저장이 없는 전이는 예외를 명시한다.
+아래 전이 표는 PR #4 병합 기획 r7의 **187개 전이 전부**에 대응한다(draft.5의 186개+TRN-INT-10). 화면 상태인 BEH-PRODUCT는 업무 status를 만들지 않고 선택 맥락으로 다룬다. 전이의 사건·조건·부작용은 원장 그대로이며, 각 표의 `저장 열/부수 저장`이 DB 계약이다. 전이 ID마다 `state_events.transition_id`를 기록한다. 화면 이동/거부 입력처럼 저장이 없는 전이는 예외를 명시한다.
 
 상태가 같은 전이(TRN-AI-02·07 등)도 자기 전이로 허용하되 제출 결과/오류 metadata만 남긴다. 전이 함수는 from_state와 version을 함께 검사한다. 화면 상태를 제외한 API 일반 역할의 직접 상태 UPDATE를 제한하고, P3에서 함수/제약 트리거·음성 시험을 구현한다. 여러 축이 동시에 바뀌는 사건은 하나의 transaction에 포함한다.
 
@@ -453,11 +461,12 @@ user_consent_events의 종류 대응은 API terms→terms, privacyPolicy→priva
 | TRN-INT-02 | intakes.state | 확인필요 → 결제대기 | 항목 확인 후 저장(결제 미확인). 상품·옵션·수량·수취인 필수 항목 확인 | 2절 CAS/허용전이·tenant + intake_lines 오류/확신도·판매자 확인·결제 확인 |
 | TRN-INT-03 | intakes.state | 결제대기 → 등록됨 | 결제 확인 표시. BR-013 판매자 확인 후에만 등록 | 2절 CAS/허용전이·tenant + 결제/확인·orders/items/이행 생성·registered_order_id·outbox 원자 |
 | TRN-INT-04 | intakes.state | 확인필요 → 등록됨 | 항목과 결제를 함께 확인. BR-013 | 2절 CAS/허용전이·tenant + 확인/결제·등록 주문 유일성·orders/items/이행 원자 |
-| TRN-INT-05 | intakes.state | 확인필요 → 폐기됨 | 중복·장난 주문 폐기. 폐기 사유 선택 | 2절 CAS/허용전이·tenant + intake_lines 오류/확신도·판매자 확인·결제 확인 |
-| TRN-INT-06 | intakes.state | 결제대기 → 폐기됨 | 판매자가 정한 입금 기한 초과. 판매자 설정 기한 | 2절 CAS/허용전이·tenant + intake_lines 오류/확신도·판매자 확인·결제 확인 |
+| TRN-INT-05 | intakes.state | 확인필요 → 폐기됨 | 중복·장난 주문 폐기. 폐기 사유 선택 | CAS/tenant·최초 폐기 기준/정책판·PII 파기기한=폐기+30일을 사건과 원자 기록. 주문 생성 없음, 사실·금액 유지(DEC-035·§9) |
+| TRN-INT-06 | intakes.state | 결제대기 → 폐기됨 | 판매자가 정한 입금 기한 초과. 판매자 설정 기한 | CAS/tenant·입금 기한 초과 폐기와 목록 알림을 원자 기록. 폐기된 직접/SNS PII는 같은 폐기+30일 상한, 납부/등록 경합은 재검사(§9) |
 | TRN-INT-07 | intakes.state | 접수됨 → 결제대기 | 판매자가 상품 줄의 “주문 추가”(기본 입구, 상품·판매 옵션·판매처 가격이 미리 채워짐) 또는 웹 직접 입력·범용 엑셀로 넣은 주문이 필수 항목 검증을 통과(결제 확인 안 됨). BR-013 입력자가 판매자이므로 판매자 확인으로 본다. 결제는 확인 전 | 2절 CAS/허용전이·tenant + intake_lines 오류/확신도·판매자 확인·결제 확인 |
 | TRN-INT-08 | intakes.state | 접수됨 → 등록됨 | 상품 줄 “주문 추가”·직접 입력·엑셀 주문이 필수 항목 검증을 통과하고 “결제 확인됨”으로 표시됨. BR-013 판매자 확인(입력)과 결제 확인이 모두 있음 | 2절 CAS/허용전이·tenant + 행별 필수 검증·확인/결제·orders/items/이행 원자 |
 | TRN-INT-09 | intakes.state | 접수됨 → 확인필요 | 직접 입력·엑셀 행에 필수 항목 누락·형식 오류. BR-013 오류 행은 등록하지 않고 행별 이유를 표시, 통과한 행만 위 경로로 진행 | 2절 CAS/허용전이·tenant + row/field별 오류·해당 행 주문 생성 금지·통과 행 독립 처리 |
+| TRN-INT-10 | intakes.state | 확인필요 → 폐기됨 | 초안이 만들어진 뒤 7일 동안 판매자가 확인하지 않음. DEC-035 확인필요 상태로 7일 경과(그동안 홈 할 일에 계속 보임) | fresh DB 시각·state/version·미확인 검사, system 사건·최초 폐기 기준=생성+7일·PII 파기기한=폐기+30일·목록 알림 outbox를 원자 확정. 중복 전이/주문 생성0, 확인 경합·지연은 §9.3 |
 
 부작용의 원문은 [SERVICE_SPEC 부록 A](../SERVICE_SPEC.md)와 원장 해당 전이 ID다. 3·4·6절의 관계/불변식과 같은 transaction으로 반영한다.
 
@@ -558,6 +567,7 @@ user_consent_events의 종류 대응은 API terms→terms, privacyPolicy→priva
 | DB-TX-07 | 포털 회신 grant+line 소속·locked_at·expires_at·client UUID 검사와 회신/이행 변경/outbox를 원자 처리 | 동일 UUID 다른 payload 거부. 사진 업로드는 완료 참조만, 미완료 객체는 정리 대상. 완료한 상품주문은 공급사 수정 거부 | BR-009·BEH-PO r7·FR-014 |
 | DB-TX-08 | outbox는 commit된 event만 발행, event/topic 유일. notification 수신자별 유일성과 전달 cursor로 재연결 복구 | 중복 발행/소비를 허용하고 event ID로 중복 효과 억제. 판매자 read_at은 전달 성공과 다름 | DEC-017·FR-011·EVT-007·008 |
 | DB-TX-09 | 수집 checkpoint는 operation별. 전체 페이지와 해당 범위 저장 성공 후 last_complete_until 이동 | 토스 날짜 필터 미확인 때문에 watermark만으로 변경 감지를 완료 처리하지 않음. 열린 주문 재조회·31일 창 분할·부분 실패 이어받기 | BR-006·TOSS_AND_PRODUCT_SYNC §1 |
+| DB-TX-10 | 초안 확인/등록·자동 폐기·PII 파기는 같은 접수의 상태/version·기한을 직렬 검사. 전이/기준/파기 예정/이력/목록 알림 의도 원자 확정 | BE가 §9.3의 잠금 뒤 fresh DB 시각·경합/재시작/중복 처리 구현. 정리 배치 지연은 확인 유예나 파기기한 연장이 아님 | BR-013·DEC-035·TRN-INT-10 |
 
 송장번호 key는 앞자리 0을 보존하고 허용한 구분기호만 정규화한다. 같은 번호를 carrier 차이로 우회하지 않는다. 확정 송장의 중복 방지 예약은 발송이 끝났다는 이유로 자동 삭제하지 않으며, 잘못된 송장 교체/무효화는 검사 사실과 actor를 남긴다. 과거 번호 재사용의 허용 기간은 아직 정의되지 않았으므로 임의 TTL을 만들지 않는다.
 
@@ -682,6 +692,7 @@ KakaoUnlinkNotice에는 app_id/user_id/referrer_type만 필수이며 provider ev
 | Q18 동의와 로그인 | auth_subject 정확 일치 / user별 최신 종류·판·sequence / token hash | users(auth_subject) UNIQUE, consent(user_id,consent_kind,sequence DESC), seller_sessions(token_hash) UNIQUE·(user_id,revoked_at,expires_at) | SCR-11·C-04 |
 | Q19 가입 전 멱등·세션/OIDC | user+operation+UUID / token·state hash / 거래 만료·미소비 | signup_command_receipts 업무 UNIQUE·(user_id,received_at,id), seller_sessions(token_hash) UNIQUE·(user_id,session_kind,expires_at), oidc state_hash UNIQUE·(expires_at,id) 미소비 부분 | B1·B2·M4 |
 | Q20 계정 종료·콜백 재처리 | user+연결 판 / state·next_retry_at / inbox 배정·중복 key | closure(user_id,kakao_connection_id) UNIQUE·(state,next_retry_at,id), attempts(request_id,sequence) UNIQUE, inbox 수신 key UNIQUE·(assignment_state,next_retry_at,id), kakao_connections(user_id,generation) | M1 |
+| Q21 미확인 자동 폐기·폐기 PII·비민감 기록 파기 | 통제된 tenant 선점, state/완료 여부, auto_discard_due_at/pii_purge_due_at/record_purge_due_at<=검사 시각, due_at+id의 안정 순서 | 후속 migration에서 각 기한+id 미완료 부분 index와 seller별 추적 index 비교. 여러 기한을 한 updated_at 시계로 대체하지 않음. 실제 분포/lock/정리량은 미측정 | DEC-035·§9·10.4 |
 
 FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초기에는 파티션·샤딩·별도 Redis·영구 집계 테이블을 넣지 않는다. DR-010 보존량·실제 일별 행 증가·VACUUM/삭제 부하를 확인한 뒤 분할 여부를 판단한다. 파티션을 도입할 때 전역 유일성과 FK가 깨지는지 별도로 검토한다.
 
@@ -700,32 +711,82 @@ FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초�
 
 ## 9. 보존 기간·가림·삭제
 
-이 표는 법정 보존 기간을 새로 정하지 않는다. 실제 법령/판매처 의무 확인은 미완료다. 확정된 가림은 화면 마스킹만이 아니라 운영 원본에서 실제 PII 제거/가림이다. 정리 작업은 제한된 역할·재실행 가능한 배치·가림/삭제 증거를 남긴다.
+이 절은 PR #4의 BR-009·DEC-024·DEC-035를 저장 계약으로 구체화한다. 정책 결정은 확정이며 법률 자문·실제 법령/판매처 의무 확인이나 DB 구현 완료를 뜻하지 않는다. 가림/파기는 화면 표시나 soft delete만이 아니라 운영 원본과 복호화 가능한 사본의 실제 제거다. 보존 주기와 권한 만료·AI TTL·업무 시간/속도 예산은 서로 다른 시계다.
 
 | 대상 | 기준 시점·보존/정리 규칙 | 저장 열·구현 경계 | 근거 ID |
 | --- | --- | --- | --- |
-| 수취인 이름·연락처·주소·PII 메모 | 발송완료+30일, 열린 클레임이면 최종 종결+30일. 이행중단+30일도 적용 | mask_due_at,masked_at,privacy_state. 열린 클레임 생성/종결 시 재산정. 재취득한 정보에도 새 기한 기록 | DEC-008·024·BR-009·TRN-ORD-32·33 |
+| 수취인 이름·연락처·주소·PII 메모 | 발송처리완료+30일, 열린 클레임이면 최종 종결+30일. 이행중단+30일도 적용 | dispatched_confirmed_at/stopped_at·claims.closed_at 근거로 mask_due_at 재산정. masked_at은 실제 완료 증거. 재취득 PII는 기존 규칙에 따른 새 기한 기록, 기존 기록 보존 시계 초기화 금지 | DEC-008·024·BR-009·TRN-ORD-32·33 |
 | 발주 포털 | 상품주문 송장반영중부터 그 행 수정 금지, 마지막 행 종료 즉시 전체 읽기 전용·종료+7일 만료 | fulfillment.portal_locked_at, batch.completed_at, grant.locked_at/expires_at. 미완료 행만 쓰기 | BEH-PO r7·TRN-PO-26·27 |
 | 회수 전용 포털 | 해당 claim 종결+7일까지, 한 상품주문·회수/도착/검수/사진만. 수취인 정보 없음 | purpose=return,claim_id,order_item_id,expires_at. 기존 발주 grant 재개 금지. 종결 전에는 종결 기준 만료시각 NULL | DEC-024 r7 |
 | 업로드 원본·사진·진단·PII 로그 사본 | 그 주문의 가림 시각보다 오래 보관 안 함. 일반 로그에는 처음부터 PII 없음 | asset_order_items로 대상 추적, delete_due_at. 민감 원본을 감사 JSON으로 복사하지 않음 | BR-009 r7 |
 | 여러 주문이 든 발주서·화면 증거 | 파일 내 주문 중 가장 이른 가림 시각에 파일 전체 삭제, 이후 내려받기 사실만 유지 | shared asset delete_due_at=min(대상 mask_due_at). 가린 사본 재생성·접근만 차단한 보관 없음. 지운 뒤 내려받음/보냄 감사 사실만 유지 | BR-009 r7 기술 설계 질문 보강 |
 | 카톡 파일 공유 임시 발주서 | 판매자 “보냈어요” 뒤 실행기 임시 파일 삭제 | local_temp_ref,deleted_at. 전송 취소/실행기 종료·재부팅 잔여 파일 정리 기준은 인프라와 수렴. 공급처가 받은 사본은 우리 삭제 범위 밖 | DEC-029·TRN-PO-28·29 |
 | AI 일감·제안 | 미처리 대기는 일감 생성+7일, 도착 제안은 제안 도착+7일. 만료 시 입력/제안 본문 미보관 | expires_at,state=만료,redacted_input/validated_proposal=NULL. proposal_arrived_at으로 상태별 기산점 구분, 만료 사실·비민감 ID만 감사 | TRN-AI-05·06·BR-015·R25 |
-| 미결제 직접/SNS 접수 | 입금 기한 기본48시간, 초과 폐기. 폐기는 발주대상 제외이며 PII 즉시 파기와 동의어 아님 | payment_due_at,discard_reason. 폐기 초안 PII의 정확한 기한은 정책 확인 필요 | DEC-013·TRN-INT-05·06 |
+| 확인필요 미확인 초안 | 생성+7일에 자동 폐기와 판매자 목록 알림. 직접 입력/엑셀 오류행·공개 제출/붙여넣기 모두 현재 확인필요인 초안에 적용 | created_at 불변·auto_discard_due_at, state/version·seller_confirmed_at 검사. TRN-INT-10, 확인/결제/주문 생성은 §9.3의 경합 규칙 | DEC-035·TRN-INT-10·SCN-INT-10·JRN-005 |
+| 폐기된 직접/SNS 접수의 구매자 PII | 수동 폐기·미입금 폐기·7일 자동 폐기 모두 폐기 기준+30일에 이름·연락처·주소 파기. 폐기 시 발주대상 제외, 주문 사실·금액은 남김 | 최초 폐기 사건/시각·정책판 고정. intake_lines.encrypted_recipient, intakes.encrypted_original_text, PII 메모·파일/사진 등 같은 PII 복사 경로 제거. 미상 금액은 NULL 유지, 등록 주문을 새로 만들지 않음 | BR-009·DEC-035·TRN-INT-05·06·10 |
+| 결제대기 직접/SNS 접수 | 입금 기한 기본48시간·판매자 설정 기한 초과 폐기 유지. 이미 확인된 결제대기는 미확인7일 규칙으로 폐기하지 않음 | payment_due_at·seller_confirmed_at·discard_reason. TRN-INT-06의 기한 초과(`DB 시각 > payment_due_at`)와 TRN-INT-10의 7일 도래(`>=`)를 구별 | DEC-013·BR-013·TRN-INT-06 |
 | 기기 등록 코드·인증 참조 | 등록 코드10분·1회용. 연결 해제/기기 회수 시 해당 자격 즉시 사용 금지 | code_hash 만료·소모; revoked_at·generation. 실제 과거 감사 이력의 보존 기간은 별도 | TRN-DEV-01~03·07~10·BR-011 |
-| 주문·상품·송장·상태·단계 기록 | PII만 가리고 비민감 업무 기록은 유지. 전체 기록의 최종 삭제 기간은 기획 미정 | FR-012 이력 추가만. 무기한 보존 승인으로 해석하지 않음. 기간 확정 전 임의 자동 삭제 금지 | FR-012·DR-010·BR-009 r7 |
+| 가림 뒤 남은 주문 기록 | 상품·금액·날짜·처리 내역(송장·이행·클레임·단계/공유 사실 포함)은 가림 기준+5년 뒤 파기. 폐기 접수의 남은 사실·금액도 해당 | 상품 마스터를 주문 기록과 함께 삭제하지 않음. 주문별 snapshot·참조 자식·state_events 등은 §9.2·10.4의 제한 파기 경로. 불변 기록/기술 TTL은 새 면책·무기한 예외가 아님 | FR-012·DR-010·BR-009·DEC-035 |
+| 판매자 탈퇴 시 전체 데이터 | 탈퇴 효력 기준+30일에 전체 파기, 개별 PII/5년 기한보다 빠르면 이를 상한으로 사용. 백업은 그+7일 | users.withdrawn_at·탈퇴 요청·계정 종료 완료는 서로 다름. 효력 사건의 식별/재가입 귀속·user 인증/동의 기록과 seller 범위 연결은 GAP-11 미정으로 분리(§9.1·10.4). 기간 자체는 확정 | BR-009·DEC-035·GAP-11 |
 | PC 알림·전달 기록 | PII 없는 알림은 생성+30일 정리 제안, 기획 오너 결정 대상이 아닌 기술 수명(R25). 업무 예외/단계 기록은 이 TTL로 지우지 않음 | notification/notification_deliveries 정리. event 재생·클라이언트 재접속 창은 API와 수렴 전이며 30일은 제품 확정값 아님 | DEC-017·R25·R26 |
-| outbox·접수 멱등키·실패 상세 | 정확한 TTL 미정. 미완료 작업/미확인 외부 쓰기 멱등키를 단순 TTL로 제거하면 안 됨 | expires_at은 기술 합의 뒤 설정. 사용자 재전송 창보다 짧게 dedup 행을 없애지 않음 | DB-TX·BR-003 |
+| outbox·접수 멱등키·실패 상세 | 정확한 기술 TTL 미정. 미완료/미확인 외부 쓰기 멱등키를 단순 TTL로 제거하지 않되, 이번 주문/탈퇴 파기 상한을 넘겨 보관하는 예외로 쓰지 않음 | 업무 파기 전 활성/불명 효과와 receipt 재생·재수집 차단의 참조 정리를 수렴(§10.4). expires_at을 새 정책으로 정하지 않음 | DB-TX·BR-003·DEC-035 |
 | 허가·임대·RunnerCommand·human_checks | 실행/확인 권한 만료와 감사 행 정리는 다름. permit의 expires_at/confirmation_until·command.not_after·human_check.expires_at을 DB 시각으로 검사 | 만료 후 권한 재생 금지. 미확인 외부 효과/명령 dedup 기록은 TTL만으로 제거하지 않음. 사람 확인 evidence는 원 주문 가림 시계, 비민감 사건은 DR-010 정책과 연결 | C-02·04·BR-003·009 |
 | AI 인수·제출 metadata | task의 대기/제안 7일 본문 정리를 연장하지 않음. claim은 task보다 늦게 유효할 수 없음 | 만료 시 redacted_input/후보 표시 snapshot/validated_proposal 제거, 토큰 hash 사용 중지. 비민감 task/세대/거절 사실만 감사, 거절 AI 원문 미보관 | C-03·TRN-AI-05·06 |
 | share_attempt·공유 관련 파일 | 발급 유효기간은 파일/portal grant의 현재 권한 안에서 서버가 제한하며 정확 시도 TTL은 API 수렴 대상 | 만료·대체 시 현재 업무 반영 금지. 메시지/링크에 PII·원 capability 비저장, 파일은 다중 주문 최솟값 가림/카톡 임시본 즉시 삭제. 내려받음/보냄 사실은 비민감 감사로 유지 | C-04·BR-009·DEC-029 |
 | Web Push 구독 | 동의 후 사용, 삭제/회수/공급자 무효 응답 후 전달 중지·민감 구독값 제거. 새 정기 보존 기간 없음 | 구독을 지워도 notifications/업무 예외를 지우지 않음. notification_deliveries에는 비민감 대상 참조만 남기고 비밀값을 복제하지 않음. PC 알림 30일은 구독 수명이 아님 | C-04·DEC-017 |
-| 공개 주문서·공개 제출 | form의 명시 만료/회수 시 접근 차단, 기본 만료는 정책 미정. 접수 이후는 intakes/주문의 기존 보존 시계 | 선택 상품 목록·제목·capability hash와 수취인 입력을 분리. form 만료가 주문/PII 삭제를 뜻하지 않음. 폐기/미확인 초안의 미정 기한은 GAP-02 유지 | C-04·BR-013·FR-015 |
+| 공개 주문서·공개 제출 | form의 명시 만료/회수 시 접근 차단, 기본 만료는 정책 미정. 접수 이후는 이번 intakes/주문 보존 시계 | 선택 상품 목록·제목·capability hash와 수취인 입력을 분리. form 만료가 접수/PII 삭제를 뜻하지 않고, 생성+7일 자동 폐기가 form의 기본 TTL을 정하지 않음 | C-04·BR-013·FR-015·DEC-035 |
 | 카카오 식별자·닉네임·동의·세션·OIDC 거래 | 종료 접수 시 모든 세션/거래/제한 receipt 재생 차단. OIDC state/nonce·쿠키 hash는 발급/만료/소비 lifecycle, 정확 TTL은 새로 정하지 않음 | 동의 agree/decline/withdraw·세 판/값·서버 시각 이력과 비민감 거래 실패만. source session/receipt FK의 replay/감사 필요 기간을 확인한 후 정리, 평문 자격 미보관. BR-009/기존 정책 외 보존 확대 없음 | B1·B2·M4 |
-| 백업/PITR·객체 버전·수동 snapshot | 인프라 제안 자동백업7일. PII는 백업까지 가림+7일 이내 | DB와 객체 저장소 버전·스냅샷·export 복사본 전부 같은 상한. 복구 후 외부 회수/가림 원장을 적용하고 트래픽 개방 | BR-009 r7·R13 |
-| 가입 전 receipt·계정 종료/inbox/attempt | 미완료/외부 결과 불명/원장 미적용·가입 결과 접수 기록은 단순 TTL 삭제 금지. 업무 접수 완료와 감사 정리는 분리 | user·연결 판·동의/요청 키·가린 code·원장 적용 참조만 유지, 원 자격/PII 응답 전문 없음. 기존 미정 감사 보존 정책과 결합하고 종료가 새 무기한 보존/즉시 전량 삭제 승인은 아님 | B1·M1·BR-009 |
+| 백업/PITR·객체 버전·수동 snapshot | PII 가림/폐기 PII 파기·5년 기록 파기·탈퇴 전체 파기의 **각 원래 기준 기한+7일 이내** 잔존 종료. 새 백업/복원/복사로 재기산 금지 | 구글 클라우드로 재설계 중인 인프라(T277-20)의 백업 보존 설정으로 충족, 특정 기능명에 종속하지 않음. DB·PITR 로그·객체 모든 버전/복제·snapshot/export/임시본 포함, 실제 복원 뒤 §9.4 수행 | BR-009·DEC-035·R31·GAP-07 |
+| 가입 전 receipt·계정 종료/inbox/attempt | 미완료/외부 결과 불명/원장 미적용·가입 결과 접수 기록은 단순 TTL 삭제 금지. 탈퇴+30일 전체 파기와 필요한 참조 정리는 G11-C로 수렴 | user·연결 판·동의/요청 키·가린 code·원장 적용 참조만, 원 자격/PII 응답 전문 없음. 종료 처리 완료가 즉시 전량 삭제를 뜻하지 않으며 불변 감사를 무기한 보존하는 예외도 아님 | B1·M1·BR-009·DEC-035 |
 
-계정 탈퇴·테넌트 전량 삭제·데이터 이관은 별도 오너 결정과 실행 계획을 요구한다. 이 계약은 그 작업의 실행 승인이 아니다. 법적 보존 목적의 별도 사본이 필요하면 목적·권한·기간·정리 정책을 새로 합의하고 현재 가림을 임의로 끄지 않는다.
+탈퇴+30일 전체 파기는 DEC-035로 결정됐다. 아직 정해지지 않은 탈퇴 효력 사건·재가입 귀속(GAP-11)과 운영 실행 승인/실행 계획을 구별한다. 법령·판매처 약관 우선순위는 기존 BR-009 그대로이며, 법적 보존 목적의 별도 사본·유예·클레임을 이유로 한 전체 파기 자동 연장은 이번 정책에 없다.
+
+### 9.1 기준 시각·대상·기한 계산
+
+저장은 UTC `timestamptz`, 업무 달력/사례 표시는 `Asia/Seoul`이다. 7일·30일은 기준 instant에서 각각 7×24시간·30×24시간이며 자정/업무 시간 창으로 반올림하지 않는다. 5년은 한국 달력의 5주년 같은 시각(2월29일은 대상 연도의 2월 말일)로 계산해 UTC로 저장하며 365×5일로 바꾸지 않는다. 스케줄러 실행 창·간격은 BE/인프라 소유이고 기간을 늘리는 근거가 아니다.
+
+| 시계 | 기준 사건·산식 | 금지되는 치환/미정 |
+| --- | --- | --- |
+| 미확인 자동 폐기 | 초안 최초 생성 `intakes.created_at + 7일 = auto_discard_due_at`. 현재 확인필요·seller_confirmed_at NULL 대상 | received_at·updated_at·AI 제안 도착·오류 수정/재시작으로 재기산 금지. 자동 폐기와 AI 만료는 각기 수행 |
+| 폐기 PII | `discarded_at + 30일 = pii_purge_due_at`. 수동 TRN-INT-05는 DB가 수용한 실제 사건 시각, 시간 조건 TRN-INT-10은 생성+7일, TRN-INT-06은 초과 판정의 기준 payment_due_at | 최초 폐기 event/정책판을 고정. TRN-INT-06의 실제 판정은 `DB 시각 > payment_due_at` 유지. 자동 폐기 유효 기준과 늦은 처리 recorded_at 분리, 재실행/지연으로 새30일 부여 금지 |
+| 등록 주문 가림 | 발송처리완료의 dispatched_confirmed_at 또는 이행중단 stopped_at +30일. 열린 클레임이면 가림 보류·최종 claims.closed_at+30일 | 열린 클레임 생성/종결은 기존 재산정 규칙 유지. 링크 만료+7일이나 포털 재발급을 가림 기준으로 삼지 않음 |
+| 비민감 기록5년 | 위 **정책상 가림/PII 파기 기준 기한**을 retention_base_at으로 고정하고 +5년=record_purge_due_at. masked_at/pii_purged_at은 실제 처리 증거 | 늦은 가림 실행·파일 재시도·복구로 5년 종료를 늦추지 않음. 후속 claim으로 기존 PII 가림 기준이 적법하게 바뀌면 그 근거/판을 함께 추적, 단순 수정으로 초기화 금지 |
+| 탈퇴 전체30일 | 확정된 탈퇴 효력 사건 T가 있으면 `T+30일=account_purge_due_at`. 각 대상의 유효 파기 기한은 기존 기한과 이 값의 최솟값 | T가 요청 requested_at인지 users.withdrawn_at인지 종료 completed_at인지 아직 수렴 안 됨. 카카오 연결 끊기/disabled_at을 탈퇴로 간주하거나 재가입으로 원 기한을 지우지 않음(G11-C) |
+| 백업 잔존7일 | 각 대상의 유효 가림/파기 기한 D에 대해 `D+7일`까지 모든 복원 가능한 사본에서 잔존 종료 | 실제 작업 성공 시각+7일, 백업 생성/복원 시각+7일로 연장 금지. +7일은 운영 원본의 추가 보관 허용이 아님 |
+
+기준 자료가 NULL/누락이면 이관 시각을 기준으로 채우지 않는다. 기획판/전이 ID가 붙은 최초 사건과 원 데이터를 대조해 복원하고, 유일한 근거를 정할 수 없는 행은 건수/원인과 함께 검토 대상으로 남겨 후속 구현 개방을 막는다. 미정인 탈퇴 효력만 독립 보류하며, 이미 결정된 자동 폐기/PII/5년 시계를 함께 중지하지 않는다.
+
+### 9.2 저장·소유 경계와 파기 증거
+
+아래 이름은 후속 migration의 **논리 열/관계 후보**다. 첫 스키마의 실제 열/제약·migration checksum과 대조해 정확한 물리 배치를 정하되 의미는 유지한다.
+
+retention_policy_revision은 변경되지 않은 문자열 `r7-draft-2026-12-12`만으로 구분하지 않는다. BR-009 판2·DEC-035와 승인 기획 merge commit `0776dbd003daa893ecd7e5cfa9039e180c916485`를 추적 가능하게 고정한다. DB 계약 draft.6 판과 실행한 migration revision도 파기 증거에 연결한다.
+
+| 대상 | 추가/연결할 저장 요구 | 정리 범위·완료 증거 |
+| --- | --- | --- |
+| intakes/lines | auto_discard_due_at, 최초 discarded_at/discard_event_id, pii_purge_due_at/pii_purged_at, retention_base_at/record_purge_due_at, retention_policy_revision | encrypted_recipient·원 대화/메모와 원본 자산의 연결. 등록된 intake 사본은 연결 주문의 더 이른 PII 시계를 따르며 접수 사본을 우회 보관처로 쓰지 않음 |
+| order_items/recipients·이행/claims | 기존 mask_due_at/masked_at에 근거 이행/claim/event와 기획판 연결, retention_base_at/record_purge_due_at | 가림 후 복호화 값 NULL 제약 유지. 주문 사실/금액/단계 참조까지 파기 범위에 포함, 불변 event/receipt/시도/회신이라고 면제하지 않음 |
+| file_assets·membership | asset_order_items 외 접수 전용/엑셀 공용 원본도 소속 추적 가능하게 연결, delete_due_at 근거/정책판·객체/로컬별 정리 결과 | 파일에 든 모든 대상의 PII 기한 중 최솟값에 **전체 파일 삭제**. 사본 재생성 없음. object_key/local_temp_ref NULL만으로 성공 표시 금지, 객체 모든 버전·미완료 업로드·캐시·임시본 삭제 확인 |
+| 제한 정리 실행 기록 | 대상 종류/비민감 ID·정책판·기준 사건/기한·단계·시도 결과/오류 code·실제 완료/재적용 시각, 중복을 억제할 안정 identity | 같은 대상+파기 종류+기준 사건의 완료 사실 재사용. 원문/이름/주소/원 요청 payload 복제 금지. 부분 실패도 남기며 DB 처리와 객체/원장 처리 완료 구별 |
+| 판매자/user 연결 | 확정 후 탈퇴 효력 사건 참조와 account_purge_due_at, 기존 user/연결 판/종료 요청 관계 | seller 소속 데이터와 user 인증/동의·DB 밖 원장의 파기 범위 및 재가입 귀속은 G11-C 수렴 후 확정. 정책의 ‘전부’를 상품/업무 데이터만으로 축소하지 않음 |
+
+운영용 파기 증거는 원래 주문 사실을 계속 보관하는 별도 장부가 아니다. 복구 차단에 필요한 최소 비민감 대상/기한/판만 DB 밖 원장과 연결하고, 원장 자체의 종료/정리·백업 잔존 창도 인프라/API/DB가 수렴해야 한다(GAP-07·11). 새 무기한 감사 보존을 만들지 않는다.
+
+### 9.3 확인·폐기 경합과 반복/지연 작업
+
+1. 확인·결제·등록 경로와 자동 폐기는 같은 intake와 필요한 부모/자식을 일정한 순서로 잠그고, 잠금 뒤 fresh DB 시각으로 현재 state/version·확인 여부·기한을 검사한다. 긴 transaction의 시작 시각이나 UI를 열어 둔 시각을 쓰지 않는다.
+2. 7일 직전 확인이 먼저 원자 확정되면 결제대기/등록됨으로 진행하고 TRN-INT-10은 더 이상 적용하지 않는다. 정각부터 여전히 확인필요·미확인이면 자동 폐기가 우선이며, 배치가 늦어도 확인/등록을 허용해 유예를 만들지 않는다. 폐기된 행에 늦은 AI/결제 응답이 와도 등록 주문을 만들지 않는다.
+3. 자동 폐기는 state/version CAS와 TRN-INT-10 event, discarded_at=auto_discard_due_at, 정책판·PII 파기 예정, 목록 알림 outbox를 한 transaction으로 확정한다. occurred_at/state_changed_at은 그 유효 기한, recorded_at은 실제 반영 시각으로 구별한다. 한 번 확정한 전이/event·알림 의도는 재시도 때 복제하지 않는다. outbox 전달 재시도는 기존 event identity를 재사용한다.
+4. PII 파기는 해당 접수/주문의 현재 정책·클레임·탈퇴 상한을 잠금 뒤 재검사한다. DB 민감 값 제거와 파기 상태/제한 이력을 원자 반영하고, 외부 객체/DB 밖 원장 단계는 내구 진행 상태로 연결한다. 외부 작업 중 DB 잠금을 유지하지 않으며, 부분 성공 뒤 재시도는 미완료 단계만 수행한다. 가림과 claim 생성의 경합도 같은 부모 잠금 규칙을 소비한다.
+5. 재시작/지연은 안정된 due_at+id 순서/단계별 checkpoint로 누락 없이 재개하며, 선점 실패를 완료로 기록하지 않는다. 이미 기한을 넘겼다면 즉시 미완료 파기를 재개하고 원래 기한 위반/지연을 기록한다. 접근 차단은 실패 중 보호 수단일 뿐 실제 파기 완료가 아니며, 실패·지연은 기한 연장 사유가 아니다.
+
+### 9.4 실제 복원 뒤 재파기·객체·백업 잔존
+
+DevOps는 DB/PITR/객체를 격리 복원하고 웹·다운로드·스케줄러·outbox·외부 쓰기를 개방하지 않는다. DB 밖 최신 회수/가림/파기 원장과 복구 epoch를 먼저 대조한 뒤, 복원된 DB의 원래 기준 사건/정책판·현재 DB 시각으로 기한을 다시 계산한다. 복원 지점 이후 발생한 폐기/파기와 판매자 전체 파기 대상도 원장에서 재적용하며, 원장을 검증할 수 없으면 개방하지 않는다.
+
+`restore_reapplied_at` 같은 표시만 쓰고 끝내지 않는다. 복원된 PII·이미 5년이 지난 주문/자식/단계 기록·확정된 탈퇴 전체 대상과 객체 버전/복제/로컬 임시본을 **실제로 다시 제거**하고, 재적용 시각·대상 건수/누락0·객체 삭제 결과·정책판·원장 적용 판을 남긴다. 새로 생긴 백업/PITR/export에도 삭제 전 데이터가 남아 원래 D+7일을 넘지 않는지 확인한다. 원장에 없는 미확인 초안도 원 created_at+7일에 도달했다면 자동 폐기/후속 PII 파기를 계산하며, 복원 시각부터 7일/30일을 새로 주지 않는다.
+
+검증된 재파기·객체/백업 잔존 상한·현재 자격/외부 효과 대조가 끝난 뒤에만 §10.2의 읽기 검증/승인된 쓰기 재개로 넘어간다. 신규 클라우드의 백업 보존 설정 값과 실제 복원 시험 증거는 인프라/DevOps 산출물이며, 이 문서가 그 구축/시험을 대신하지 않는다.
 
 ## 10. 첫 마이그레이션 순서·되돌리기·엔진 인계
 
@@ -752,26 +813,48 @@ DDL 파일은 이 작업에서 만들지 않았다. `products↔schedule`, `fulf
 | 운영 최초 적용 뒤 아직 쓰기 없음 | 이전 앱이 새 열/상태를 해석하는지 확인. 호환되면 앱 되돌림+확장 구조 유지, 파괴적 down은 기본 경로 아님 | DevOps · DB-STATE·M06 |
 | 신규 주문/회신이 이미 저장됨 | 데이터가 있는 테이블 drop/down 금지. writer 정지 후 roll-forward 교정, 데이터 손실이 있는 restore는 오너 결정 | DevOps·개발 총괄 · BR-003·009 |
 | PITR restore | 새 DB 인스턴스를 네트워크 격리 상태로 복구. 스케줄러·outbox·외부 쓰기 정지, 옛 lease/기기 session/접수 상태를 그대로 재개하지 않음 | DevOps · R13·DB-TX |
-| restore 뒤 다시 열기 | DB 밖 epoch 증가·복구 차단→회수/가림 원장과 platform_control 적용 판 대조→만료 링크/PII/자산 정리→현재 외부 상태·불명확 작업 대조→옛 명령/permit/AI claim 폐기·새 임대/기기 세대→읽기 검증→승인된 쓰기 재개. 자동 재할당 없음 | DevOps 실행·풀스택 reconciliation · C-02·BR-003·009·011 |
+| restore 뒤 다시 열기 | DB 밖 epoch 증가·복구 차단→회수/가림/파기 원장과 platform_control 적용 판 대조→§9.4의 PII/5년 기록/확정 탈퇴 대상·객체 실제 재파기 및 각 백업 잔존 상한 검증→현재 외부 상태·불명확 작업 대조→옛 명령/permit/AI claim 폐기·새 임대/기기 세대→읽기 검증→승인된 쓰기 재개. 자동 재할당 없음 | DevOps 실행·풀스택 reconciliation · C-02·BR-003·009·011·DEC-035 |
 | 이미 외부에 보낸 발주/송장 | DB restore나 schema down은 외부 발송을 취소하지 않음. 외부 사실과 비교하고 같은 업무 key 재사용·판매자 판단 경로로 | 풀스택/판매자 · BR-003·004·012 |
 
 자동백업7일·PITR, RPO5분·RTO2시간은 **인프라 제안·미실측**이다. DB 계약은 이 목표를 성능/복구 보장으로 승인하지 않는다. 데이터뿐 아니라 KMS 접근·회수 원장·객체 수명·외부 상태 reconciliation까지 포함한 복구 시험에서 실측한다.
 
 ### 10.3 인프라에 넘기는 DB 요구
 
+이 표의 RDS/인스턴스/AZ 수치는 **이전 인프라 후보의 관찰 기록**이다. T277-20이 구글 클라우드 기준으로 재설계 중이므로 현재 구축 사양으로 소비하지 않는다. 엔진 능력·데이터 수명·복구 차단 요구만 유지하며 새 배치/지원 버전/용량은 인프라가 재수렴한다.
+
 | ID | 필수 능력·초기 추천의 수용 범위 | 확인할 점 | 근거 ID |
 | --- | --- | --- | --- |
 | DB-ENGINE-01 | RDS PostgreSQL17 계열 후보 수용. exact minor는 구축 시 지원 버전으로 핀. transaction·FK·UNIQUE·CHECK·부분 index·RLS·JSONB·timestamptz 필요 | ORM·migration 도구 선택은 TECH_SPEC 수렴, 앱 superuser/owner 금지 | DB-KEY·STATE·RLS·R13·R20 |
 | DB-ENGINE-02 | 같은 Postgres의 영속 Job·짧은 SKIP LOCKED·CAS·lease, 별도 Redis 없는 초기안 수용 | 큐 선점·가림 배치가 업무 조회를 막지 않게 batch/transaction/연결 수 제한. 외부 호출 동안 잠금 유지 금지 | BR-006·016·DB-TX-02 |
 | DB-ENGINE-03 | 서울 단일AZ db.t4g.small 2GiB·gp3 20GiB는 PoC 시작 용량 후보 | 생산 처리량·가용성 보장 아님. 행 증가/인덱스/WAL/백업 여유·CPU credit·메모리/연결 수·VACUUM 지연 측정 필요. MultiAZ/증설 선택은 인프라·오너 | R13·Q01~20 |
-| DB-ENGINE-04 | 전송/저장 암호화, 분리 KMS 역할, DB 비공개 네트워크·접속 제한·백업7일·PITR·격리 restore | credential/PII 열 접근, 객체 version 정리와 restore 이전 회수/가림 원장 위치·가용성 필수 | BR-009·011·R13 |
+| DB-ENGINE-04 | 전송/저장 암호화, 분리 키 권한, DB 비공개 네트워크·접속 제한·격리 restore. 새 인프라의 백업 보존 설정으로 각 유효 가림/파기 기한+7일 잔존 상한 충족 | credential/PII 열 접근, 객체 모든 version·snapshot/export/PITR 로그의 잔존 종료, restore 이전 회수/가림/파기 원장 위치·가용성·실제 재파기 증거 필수 | BR-009·011·DEC-035·R31 |
 | DB-ENGINE-05 | 관측: 가장 오래된 대기 Job·lease 초과·쓰기 결과불명·outbox 지연·가림 backlog·보존 위반·DB 연결/lock·저장량 | 로깅에 수취인/토큰 제외. 장애 알림은 운영용, 판매자 알림 PC 채널과 구분 | DR-010·BR-003·009·DEC-017 |
 
 draft.2의 엔진 기술 참고 링크는 [PostgreSQL17 SELECT](https://www.postgresql.org/docs/17/sql-select.html), [제약조건](https://www.postgresql.org/docs/17/ddl-constraints.html), [RDS PITR](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html)다. T277-07에서는 지정 계약 입력의 문서 대조만 수행했으며 엔진 동작/현재 인프라 사양을 새로 검증하지 않았다. 다른 행/외부 시스템 상태를 CHECK 하나로 보장하지 않으며 실제 복구 시간은 P3/P4 실측 대상이다.
 
+### 10.4 draft.5 첫 스키마 뒤 보관·파기 후속 migration 인계
+
+이번 PR은 DB.md만 바꾸며 초기 migration·packages/db·scheduler/repository/query/transaction·API·INFRA·워크플로·seed/fixture를 작성하지 않는다. 첫 스키마 T277-16은 **draft.5 경계를 유지**한다. 카드로 받은 후보는 `packages/db/migrations/20261213133000_initial.sql`, 전용 PG17.12 M05 진행 중이라는 조사 답이며, 병합/공유 DB 적용/구현 검증 증거로 단정하지 않는다. 시작 시점에 열린 첫 스키마 PR은 없었다. **확정 PR/커밋·migration revision/checksum·검증 기록을 받은 뒤** 아래 차이를 다시 대조하는 것이 후속 물리 작업의 선행조건이다.
+
+| 순서 | 후속 migration의 구체적 변경·선행조건 | 검증·복구·담당 |
+| --- | --- | --- |
+| R01 기준 고정/조사 | 첫 스키마 확정 revision·배포 환경별 적용 이력/checksum 고정. intakes.created_at/state_changed_at·최초 폐기 state_events의 occurred_at/recorded_at/transition_id/policy_revision, recipients/이행/claim 시각, 파일 소속/객체 잔존·건수·NULL·고아 조사 | 기준 drift/중복 폐기 사건/근거 누락이면 중단. 카드 조사 답을 그대로 backfill 근거로 쓰지 않음. DB 작성자 조사·개발 총괄 배정 |
+| R02 호환 확장 | §9.2의 폐기 기준/event·각 기한·정책판·실제 PII 파기/복구 재적용·단계별 정리 결과를 추가. order_items/폐기 intake의 5년 기한과 접수 원본/공용 파일의 소속 관계 보강. TRN-INT-10 허용 전이/guard·시스템 actor·원자 event/outbox 경로 수용 | 기존 PII NULL 제약·tenant/FK·상태 version 불변식 보존. 초기 migration 편집 금지. 한 행 CHECK로 타 행 claim/확인 경합을 보장하지 않음. rollback은 새 소비자 연결 전 확장 구조 유지 |
+| R03 backfill/색인 | 최초 사건→불변 기준/판→기한 산출 순서로 안정 PK·작은 배치/checkpoint 이관. Q21 기한별 미완료 부분 index와 seller별 index, 참조 자식 정리 index를 실제 분포로 평가. 기준 없는 행은 별도 대조 | 중단/재개/재실행·동시 신규 쓰기에서 기준 덮어쓰기0, 누락0. 기존/신규 writer 호환과 lock/WAL/시간/용량 측정 후 기한 NOT NULL/제약 검증 범위 결정. 이관 시각으로 기한을 채우지 않음 |
+| R04 제한 파기 경로 | 일반 앱은 업무 행 직접 DELETE·이력 수정 불가 유지. cleanup의 기존 제한 UPDATE만으로는 5년/전체 파기를 못 하므로, 검증된 대상/정책판/도래 기한에만 작동하는 제한 함수/역할과 실행 증거를 설계. 아래 참조 정리 순서 및 순환 FK 해소를 명시 | 임의 seller 입력·미도래/타 tenant 삭제·일반 앱 DELETE·불변 event 임의 수정 거부 시험. 포괄 DELETE/BYPASSRLS/무조건 CASCADE로 우회하지 않음 |
+| R05 BE/API·인프라 수렴/전환 | BE가 새 기준 열을 기록하고 §9.3의 확인/자동 폐기·가림/claim 경합, 지연/재시작/외부 객체 단계 처리 구현. API는 폐기 사유/목록 알림·가린/삭제된 결과·재전송 receipt 동작 수렴. 인프라/DevOps는 원장/객체·백업 상한/복구 runbook 소비 | 이 계약의 7잡 녹색을 실제 DB 실행 통과로 쓰지 않음. DB+BE의 아래 인수 사례와 소비 revision 확인 후 기능 개방. 새 스케줄러/쿼리/트랜잭션 코드는 별도 담당 PR |
+| R06 탈퇴 범위/기준 수렴 | 기간은30일 확정, 효력 사건과 user↔seller↔연결 판·재가입 귀속 및 원장 정리(G11-C)를 먼저 결정. 그 결과로 account_purge_due_at·전체 참조 범위를 제한 경로에 연결 | requested_at/withdrawn_at/completed_at/disabled_at 자동 치환 금지. 탈퇴 경로 미정은 R02~05의 독립 보존 구현을 막는 이유가 아니며, 미정 탈퇴 파기 실행은 차단 |
+| R07 실행 인수/운영 | 빈 DB+첫 확정 revision upgrade·checksum/drift, 신구 writer, 강제 중간 실패·기한 정각·윤일/UTC, 참조/권한, 객체 부분 실패, 격리 실제 restore 후 재파기·백업 잔존을 시험한 파일/runbook 고정 | 물리 작업 후 별도 오너 승인으로 DevOps 운영 실행. 파기 전에는 writer 전환 복귀/확장 유지, 파기 뒤에는 roll-forward만 기본. 삭제 데이터 복원을 정상 rollback이라 부르지 않고, 승인 restore도 §9.4 재파기 전 개방 금지 |
+
+**참조 정리 순서의 설계 요건:** 대상별로 (1) 현재 접근/신규 쓰기와 원천 재수집을 차단하고 해당 범위의 미확인 외부 효과/활성 Job을 담당자와 대조 → (2) 대상별 파일/객체 정리를 내구 진행 상태로 연결 → (3) outbox/알림·receipt 결과/공유/명령·시도/허가/lease·회신·상태 이력 등 참조 자식 → (4) shipment/reservation·claim/replacement·po_lines/assignment·이행·recipient·intake_lines/등록 연결 → (5) 도래한 order_item/intake·비어 있는 order/차수·자산 참조를 정리한다. 이는 물리 SQL 실행 순서의 확정본이 아니며 R01의 실제 FK graph로 위상 순서/순환 참조를 검증해 명시한다. 열린 외부 효과가 있음을 자동 보존 연장 사유로 삼지 않고, 기한을 충족할 처리/차단 경로를 개방 전에 수렴한다.
+
+차수·공용 파일·공유 event/receipt가 다른 미도래 주문을 참조하면 다른 주문의 사실을 조기 파기하지 않으면서 도래한 주문의 사실/금액/연결이 남지 않도록 관계를 분리한다. PII 공용 파일의 전체 삭제 최솟값 규칙은 계속 우선한다. 불변/순환 FK 때문에 가능한 제한 UPDATE/관계 분리와 필요한 DELETE를 별도 검토하고, 삭제 후 고아·도래 대상 잔존0을 검증한다. 5년 기록 파기는 현행 catalog 상품/옵션을 삭제하는 작업이 아니며, 탈퇴 전체 파기에서만 확정 범위의 catalog/user/인증/비밀/원장까지 마지막 부모 순서로 포함한다. 재수집이 이미 파기한 기록을 되살리지 않게 할 대상 식별과 최소 제어 근거의 종료도 BE/API/인프라가 함께 수렴한다.
+
+**인프라 KG-08 전달 문장:** “기획 PR #4의 BR-009·DEC-035와 DB draft.6 §9·10.4로 폐기+30일 PII·미확인 생성+7일 자동 폐기·가린 기록5년·탈퇴+30일 전체 파기·각 백업+7일의 정책/저장 계약이 명시됐으며, KG-08의 정책 미정은 해소 대상이고 후속 migration·백업 설정/실제 복원 재파기 시험과 GAP-11은 미완료다.” 인프라 파일/항목을 이 PR에서 변경하지 않으며, main 병합 후 코디네이터가 근거를 전달한다.
+
 ## 11. 계약 대조·Known Gaps·검증
 
-§11.1~11.2.1은 **T277-07 당시의 입력/대조·검토 증거**다. 현재 T277-13의 API draft.3 전체 대조는 §11.2.2, 현재 잔여는 §11.3, 새 V1 실행 기록은 §11.6을 기준으로 읽는다.
+§11.1~11.2.1은 **T277-07 당시의 입력/대조·검토 증거**다. T277-13의 API draft.3 전체 대조는 §11.2.2, 당시 미정/검증은 §11.6에 보존한다. 보존 정책의 현재 입력/검증은 §11.7, 현재 잔여는 §11.3이다. 옛 판의 GAP-02 미정 문구·186개 전이 수는 당시 기록이며 이번 DEC-035/187개 전이 판정을 대체하지 않는다.
 
 ### 11.1 지정 입력 판과 추적 근거
 
@@ -1229,12 +1312,12 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 | ID | 현재 사실·영향 | 담당·남은 수렴/실행 조건 |
 | --- | --- | --- |
 | GAP-01 | 토스 실호출0. 가격/할인 단가·합계, 날짜 필터, option ID 변경, 교환 원본 참조·재조회 확인 미완료 | 개발 총괄/커넥터 P-00~17. 미확인 금액/연결 추측 금지 |
-| GAP-02 정책 결정 남음 | 폐기/미결제 초안 PII 파기·미확인 초안 자동폐기·주문 전체 기록 보존·공개 form 기본 만료는 미확정 | 서비스 기획 총괄/오너. 제안 폐기+30일/7일을 자동 정리에 적용하지 않음. AI 상태별7일과 PC 알림 기술 제안30일은 구분 |
+| GAP-02 보존 정책 결정 해소·물리 구현 남음 | PR #4/DEC-035로 폐기+30일 PII·생성+7일 미확인 자동 폐기·가린 기록5년·탈퇴+30일 전체 파기·각 백업+7일 확정. §9·10.4에 저장 계약 반영, 현재 첫 스키마 구현 완료 아님. 공개 form 기본 만료는 계속 미정 | DB 후속 migration·BE 자동 처리·API 표현·인프라/DevOps 백업/객체/복구 검증 별도. 탈퇴 효력/재가입 귀속은 GAP-11. form TTL을 초안7일/AI7일/알림 제안30일로 채우지 않음 |
 | GAP-03 해소 | 세트는 구성 SKU 같은 유효 공급처만 준비됨, 분할 발주 제외 | R25·0e01ff7, 기존 3·4절 유지 |
 | GAP-04 해소 | 꺼짐→업데이트필요 TRN-DEV-11 | 0e01ff7, 5절 원장 대조 유지 |
 | GAP-05 | BR-018·SCR-05 등 이전 요약 표현은 구체 기획 본문/확정 DEC와 구분 필요 | 기획 담당 표현 정리. 시간 좁히기/시작=끝은 1dfd8ea로 해소, TECH_SPEC §3-2 마지막 ‘넓히기’ 표현을 제한으로 소비하지 않음 |
 | GAP-06 일부 해소·구현 수렴 남음 | AI 인수 미채택·시작=끝 미정·복구/명령/permit 저장 공백은 C-01~03으로 해소. 명령/허가/AI의 실제 동작, hash-only 일회 자격 재수신, 임대/인수 TTL, deadline 없는 읽기 상한·human 대기 상한·PC cursor TTL/순서는 미검증/미수렴 | API/BE/인프라/DB. heartbeat30초·lease2분·token5분·confirmation +5분은 기술 시작값/실측 대상. API-KG-02/05/07 갱신·음성/경합/복구 시험 전 실제 보장 판정 금지 |
-| GAP-07 | DB 밖 회수/가림 원장·epoch의 위치/가용성/장애 보상·백업/객체7일 상한·KMS·카톡 임시본 실패 정리·복구 미구현 | 인프라/DevOps/BE. 원장 재적용과 현재 세대 확인 전 운영 개방 안 함. 새 인프라 선정/생성은 이번 범위 밖 |
+| GAP-07 저장/운영 구현 남음 | DB 밖 회수/가림/파기 원장·epoch의 위치/가용성/장애 보상·각 파기+7일 백업/객체 상한·키 권한·카톡 임시본 실패 정리·실제 복원 재파기 미구현 | T277-20 새 인프라/DevOps/BE 수렴. R31에 따라 백업 보존 설정으로 상한 충족, 기능명 고정 없음. 원장/재파기/현재 세대 확인 전 개방 금지, KG-08 정책 해소와 실행 완료 구별 |
 | GAP-08 기존 디자인 전달 사실 | draft.2 작성 시 흐름06 확정 링크 대기였으며 API draft.2는 T236-63 r4까지 해소했다고 기록 | 이번은 DB 저장 보강만. 새 시각 검수/원본 Figma 관찰을 수행한 것으로 보고하지 않음 |
 | GAP-09 전체 대조 완료·저장/표현 미수렴 | §11.2.2의 134 schema·inline DTO를 대조했고 G09-A~L에 실제 필드/쓰기·조회/CAS 잔여를 분리. Notification.occurredAt·AI claim/candidate·share/human/form·B1/B2/M1~M4 저장 보강은 잔여와 구별. R28의 현 YAML null/required·source/epoch 표현과 실행기 challenge도 추적 | **제안:** DB 저장/CAS는 DB 설계 주관+API author·BE 협업, **각 해당 모듈 첫 스키마 PR 전**. API 표현/신호·타입은 풀스택 주관, 관련 타입 생성/모듈 구현 전. 개발 총괄 확인/수렴 대기, 가상 열로 해소하지 않음 |
 | GAP-10 공개 form 표현 미수렴 | DB form/선택 목록/접수 FK는 있음. createOrderForm의 listingIds와 OrderForm.lines=IntakeLine의 구매 quantity/saleAmount가 모순이며 임의 수량1/금액0 금지(§11.2.2-e) | **제안:** API author(풀스택) 주관 선택 목록 DTO 또는 응답 의미 교정, DB 조회/FK 검토·BE 제출 경계 협업. **공개 form 모듈 타입 생성/구현 전**, API/YAML required/null·공개 제출 연결 재대조. 기본 만료는 GAP-02 유지 |
@@ -1261,8 +1344,8 @@ V1은 바뀐 DB.md와 지정 입력에 한정한다. 검증 명령은 `/tmp/so-t
 | V04 | 만료/회수/옛 epoch·기기/임대 세대 결과와 permit 재생 거부, 쓰기 후 crash/응답 유실→재조회 전 재송신0, 확인기한 초과 격리·자동재개0 | DB+BE·실행기 | 6.2·DB-TX-03~05 |
 | V05 | receipt/업무/Job/event/outbox 중간 실패 rollback·commit 뒤 중복 발행의 효과 하나. actor 종류/ID/operation/키별 분리·동일키 다른 digest409 | DB+BE | 6.1·DB-TX-01·08 |
 | V06 | 포털 여러 행 요청 같은 UUID 재전송 성공/오류 행 재생, item 부분잠금·다른 grant/주문 사진/만료 접근 거부 | DB+BE | 6.1·BR-009 |
-| V07 | 가림30일·클레임 연장·다중 주문 파일 최솟값 전체 삭제·AI7일·복구 원장 재적용, PII 원본/사본 미잔존 | DB+DevOps | BR-009·9절 |
-| V08 | 원장186 전이 허용/거부·CAS, 금액 NULL/기간/공급가·재발송 매출 제외 | DB+BE | 5절·BR-018 |
+| V07 | 기존 가림30일·클레임 연장·다중 주문 파일 최솟값 전체 삭제·AI7일 유지. draft.6의 생성7일 자동 폐기/폐기30일 PII/5년 기록/확정 탈퇴30일·각 백업7일과 실제 복원 재파기, 원본/사본 미잔존(§11.7 인수 사례) | DB+BE+DevOps | BR-009·DEC-035·9절 |
+| V08 | 현재 원장187 전이(기존186+TRN-INT-10) 허용/거부·CAS, 금액 NULL/기간/공급가·재발송 매출 제외 | DB+BE | 5절·BR-018·DEC-035 |
 | V09 | Q01~20 대표 분포 EXPLAIN/시간/lock/WAL/큐 지연·RPO/RTO·외부 정합성 실측 | BE+DevOps·DB 검토 | DB-ENGINE |
 | V10 | 동시 AI claim 승자1·만료/새 로컬 시작 재인수·옛 응답/실패 보고 거부·첫 유효 제안1·검증 실패 최대1회 로컬 재호출·원격 AI 시작0 | DB+BE·실행기 | 6.4·C-03 |
 | V11 | HTTPS 명령 중복/유실/terminal 충돌·세대 교체/복구 후 stable issuance 복제 거부·share 활성 한 개·만료만으로 index 해제0, 불명 효과 재조회 전 새 공유창0·human 재검증 전 실행0 | DB+BE·실행기 | M2·6.3 |
@@ -1302,3 +1385,42 @@ CORE_VALUE 끝 점검: 상품→판매 옵션→판매처별 판매의 저장 �
 **미실행:** 실제 DB/DDL·제약/경합/CAS·HTTP/OIDC/카카오·응답 유실 재생·Push·AI CLI/실행기·부하/복구·CI 모두 실행하지 않았다. API draft.3 전체 **문서 대조**는 끝났으나 GAP-09~11 수렴 및 2회차 R27 검토는 남는다. 코디네이터는 이번 고정 DB 판과 §11.2.2-e·11.3의 담당/시한 제안을 개발 총괄에게 한 묶음으로 전달해 계약 검토를 받는다. 이 작업자는 DB.md만 한국어 로컬 커밋하고 원장/항목/동료 메일·main 통합/push/PR/배포는 하지 않는다.
 
 핵심 가치 끝 점검: 상품→판매 옵션→판매처 판매 관계·상품 맥락의 업무 JOIN을 유지했고, 공급처는 전송 묶음/권한 경계다. 공개 form도 판매자가 고른 상품/옵션만 허용하며 그 자리의 접수로 이어진다. 미연결 판매/미상 금액 NULL·마지막 관측을 숨기지 않고 차액을 이익으로 바꾸지 않았다. 새 저장처가 판매처/공급처 중심의 최상위 업무 구조나 새 제품 정책을 만들지 않았음을 문서에서 점검했다.
+
+### 11.7 T277-19 draft.6 보관·파기 입력·V1·인계
+
+입력 기준은 main `fd17d3488fb35343fae0e5958083f46d9e7e3b20`이다. 착수 직전 `gh pr view 4 --repo tom783/sellerOrder --json state,mergedAt,mergeCommit`으로 MERGED·2026-12-13T13:37:43Z·`0776dbd003daa893ecd7e5cfa9039e180c916485`를 확인했고, origin/main이 이 커밋을 포함하며 작업 브랜치가 같은 기준임을 확인했다. 사전 검토는 카드로 전달된 R31/`msg_008c9bdc1ca0`의 **범위 승인**이며, 기획 승인/DB 계약 검수/물리 실행을 혼동하지 않는다.
+
+| 고정 입력 | 실제 판/해시와 소비 범위 |
+| --- | --- |
+| docs/SERVICE_SPEC.md | r7·PR #4 BR-009/DEC-035, SHA-256 `cb8eefb69e4af784dc957df43b0141be6fa9e7d834c07f3812fcc9900e296fc8` |
+| docs/planning/index.json | revision r7-draft-2026-12-12 유지·전이187, TRN-INT-05/06/10·SCN-INT-10·JRN-005, SHA-256 `2a465c1775569024804d36d24daf5cce7b0b842bae27bdca4c301361bc29aaa6` |
+| docs/contracts/DB.md 변경 전 | 0.1.0-draft.5, SHA-256 `fab1cc2cf28844091eb42d7c2e948ae9367a72b835f416706f83b5c2491b723a`. 변경 후0.1.0-draft.6의 해시는 PR 검증 댓글/인계에 별도 기록 |
+| docs/contracts/INFRA.md | KG-08 정책 미정·기존 백업/원장/객체 경계, SHA-256 `89e51d056fc21ce003b2cf0e1f43fd26d892a961c97c99d900bab29bae9bfc8d`. 현재 새 클라우드 구축 사양으로 승인하지 않으며 파일 수정 없음 |
+| 첫 스키마 | T277-16의 카드 조사 답만 수신. 확정 PR/head/migration checksum·실제 시험 결과는 아직 입력 미수신이며 §10.4 R01에서 재대조 |
+
+아래는 **이번 V1에서 원문·계산·설계 충돌을 검토하는 인수 사례**다. 실제 DB/BE/객체/복구 시험의 통과 기록이 아니다. 시각은 별도 표기가 없으면 Asia/Seoul이며 경계 직전/정각/직후를 후속 DB+BE 시험에서 모두 확인한다.
+
+| 사례 | 원문/계산 대조와 후속 구현 합격 조건 |
+| --- | --- |
+| C01 SCN-INT-10 | 2026-12-01 10:00 생성→12-08 10:00 자동 폐기→2027-01-07 10:00 PII 파기→01-14 10:00 백업 잔존 종료. UTC는 각각 01:00Z. 폐기 시 등록 주문0, 사실/금액 유지 |
+| C02 확인 경합 | 12-08 09:59:59 확인이 먼저 확정되면 TRN-INT-10 적용0. 10:00에 여전히 미확인이면 폐기만1, 확인/결제/늦은 AI로 주문 생성0. CAS 실패 뒤 현재 상태 재조회 |
+| C03 반복·중간 실패 | 자동 폐기 transaction 실패면 event/PII 예정/알림 의도까지 rollback. commit 후 crash·outbox 재발행·중복 배치에도 최초 기준/event/알림 의도1, 대상+단계 완료 사실 재사용 |
+| C04 작업 지연/재시작 | C01 자동 폐기를12-10에 처리해도 폐기 유효 기준12-08·PII 기한01-07 유지. PII 정리를01-10에 처리해도 백업 기한01-14 유지, 지연 위반은 별도 기록. 복구로 새로운7일/30일 부여0 |
+| C05 수동 폐기·입금 기한 | 수동 폐기12-08 10:00도 PII01-07. 이미 확인된 결제대기는 생성7일로 폐기0. TRN-INT-06은 payment_due_at 초과 때만 실행하되 기한 초과의 유효 기준+30일 고정, 늦은 처리로 재기산0. 폐기+30일은 세 폐기 경로에 공통 |
+| C06 기존 가림·클레임 | 발송처리/중단12-01 10:00→12-31 가림. 가림 전 열린 클레임이12-20 10:00 최종 종결되면01-19 가림. 포털 마지막 행 종료+7일·회수 링크 종결+7일은 별도이고 수취인 없는 회수 범위 유지 |
+| C07 5년·달력 | C01의 PII 파기 기준2027-01-07 10:00→2032-01-07 10:00 기록 파기→01-14 백업 종료. 윤일 기준2028-02-29 10:00→2033-02-28 10:00. 실제 정리 지연/주소 수정/복원으로 새5년 시작0 |
+| C08 공용 파일·사본 | 대상 PII 기한01-07/01-19인 파일은01-07에 전체 삭제, 가린 사본 재생성0. 접수 엑셀 공용 원본·사진·진단·미완료 업로드/객체 모든 버전·로컬 임시본 포함. 카톡 보낸 임시본 즉시 삭제 규칙 유지 |
+| C09 탈퇴 상한·미정 | 가정상 확정된 탈퇴 효력 T=12-20이면 전체01-19·백업01-26. 기존 PII01-07은 연장0, 기록5년 기한은01-19로 단축. 실제 T의 필드/요청/완료 판정·재가입 귀속은 GAP-11, 이 계산 예시가 정책 답이 아님 |
+| C10 복원 재파기 | C01의 파기 전 시점으로01-10 격리 restore→최신 원장·원 시계 적용→PII/객체 실제 재파기·새 백업 잔존01-14 상한 확인 전 개방0. 이미 지난5년/탈퇴 대상도 자식/이력까지 실제 삭제, 재적용 표시만으로 성공0 |
+| C11 권한·참조 | 일반 앱/타 tenant/미도래 삭제 거부. RESTRICT/불변 이력을 포괄 CASCADE/DELETE로 우회0. 공동 차수의 미도래 다른 주문 보존, 도래 주문의 snapshot/금액/단계 잔존0. 참조 고아0 |
+| C12 독립 TTL·값 보존 | AI 대기생성+7일/제안도착+7일, form 기본 TTL 미정, 알림 기술 제안30일·권한 시계 분리. 미상 금액NULL·상품 기준 계층 유지, 주문5년 파기가 상품 마스터 삭제로 번지지 않음 |
+
+2026-12-13 22:50 KST 로컬 V1 결과: `python3 /tmp/t277-19-retention/verify_contract.py`의 **8개 정적 검사 실패0**. 고정 입력4개 SHA·역사적 §11.1~11.2.2 바이트 보존·원장/표187 전이 일치·기존186 전이 ID/열/방향/사건·전제 불변·신규 TRN-INT-10 원문 일치·표 열수·로컬 링크·C01/04/07/09의 UTC/윤일/기한 최솟값 계산·DB.md 단독 변경/공백을 확인했다. C02/03/05/06/08/10~12는 원문과 §9·10.4의 경합/참조/복구/독립 TTL 요구를 문서로 검토했으며 실행 성공을 뜻하지 않는다. 보조 도구는 임시 폴더에만 두고 저장소 테스트/의존성을 추가하지 않았다. 재현 기준은 위 고정 입력, §5 전이 표와 planning.behaviors[].transitions의 ID/from/to/신규 event·condition 대조, §11.1~11.2.2의 베이스 바이트 비교 및 C01/04/07/09의 명시 시각이다.
+
+프로젝트 문서 CI 명령 `python3 scripts/ci/check-planning.py` 종료0(원장/투영/원본 hash 일치), `npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal` 종료0·오류0·기존 YAML 경고14개(경로 모호1·2XX 응답3·조건부 required8·미사용2), `git diff --check` 종료0이다. YAML은 변경하지 않았다. 로컬 Node v24.13.0은 프로젝트 요구 Node26과 다르며, `pnpm --version`은 설정된12.29.0 실행 파일의 spawn 오류로 실패했다. 의존성/도구 설정을 수정하지 않았고 로컬 lint/typecheck/unit/build·구현 통합 검사를 실행하지 않았다.
+
+PR의 동일 head 필수 CI 7잡은 run 링크와 headSha를 PR 댓글에 남긴다. 필수 잡은 setup/static/unit/integration/contract/build/e2e-smoke이며 진행 중·skipped를 success로 세지 않는다. 문서 전용 CI는 job 자체가 success여도 내부 무거운 구현 검사는 범위에 따라 실행되지 않으므로 DB 구현 검증으로 보고하지 않는다.
+
+**미실행/남은 일:** 실제 DB·DDL·마이그레이션·제약/경합·scheduler/repository/query/transaction·운영 삭제·API·외부 객체·백업 설정/restore 시험은 하지 않았다. §10.4 후속 구현과 GAP-11 수렴이 남으며, 이 PR을 병합하지 않는다. 원장 완료·검수/병합 요청·main 병합·인프라 KG-08 알림은 코디네이터가 담당한다. 계약 기준이 바뀌는 소비자는 API/BE/인프라/DevOps이며 각자의 계약/구현 revision을 맞춰야 한다.
+
+CORE_VALUE 끝 점검: 상품→판매 옵션→판매처별 판매 구조·상품별 주문 사실을 유지했다. 폐기 접수에 임의 주문/금액을 만들지 않았고, 미상 금액은 NULL이며 공급처 묶음을 상품 상위로 올리지 않았다. 새 화면/동선/환불 계산·임의 정책은 추가하지 않았다.
