@@ -124,6 +124,8 @@ jobs:
           psql "$DATABASE_URL" -Atc 'SHOW server_version;' | tee /tmp/pg-version
           test "$(cut -d. -f1 /tmp/pg-version)" = 17
           if find packages/db/migrations -name '*.sql' -print -quit 2>/dev/null | grep -q .; then
+            # 격리 CI PG에만: NOLOGIN/NOBYPASSRLS 그룹 역할 6개·DB owner 사전 준비(앱 역할 권한 확대 없음).
+            DB_VERIFY_ISOLATED=1 bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
             bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:migrate
           else
             echo '::warning::DB 마이그레이션 파일이 없어 적용 시험을 보류합니다(DB 작성자 후속).'
