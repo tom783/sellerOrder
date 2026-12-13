@@ -63,6 +63,8 @@ git diff --check
 
 검증 경로의 하네스 벽시계는 clean7260ms, initial4581ms, upgrade/restore3320ms, 부적합 자료1462ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
 
+추가 V1 계측은 동결된 upgrade 도구의 작업 전용 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL224.862ms, 해당 구간311ms, intake 전체 관계565248→745472bytes, WAL1996992bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 관측이며 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. DB 입력23개는 이후에도 manifest와 일치한다.
+
 ## 시험의 판정 범위
 
 - 원 시계: 늦은 폐기/PII/복원으로 7일·30일·5년을 연장하지 않는다. 시간대 3종/DST 경과 시간·윤일5주년, 저장된 PII/기록 due의 후보 조회 직전/정각/직후를 검증했다. 실제 mutation은 fresh DB 시각을 사용하며 미도래 거부/도래 허용과 잠금 중 경계 통과를 시험했다. 시험용 현재 시각 인자를 공개 mutation에 넣지 않았다.

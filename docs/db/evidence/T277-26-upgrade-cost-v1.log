@@ -1,0 +1,14 @@
+(node:99817) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///private/tmp/sellerorder-t27726-pg/measure-upgrade.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /private/tmp/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 347.473ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.660167ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 224.861666ms
+{"측정":"후속 migration+경합 metadata writer, 전용 클러스터 background WAL 포함 가능","before_bytes":"565248","after_bytes":"745472","wal_bytes":"1996992","elapsed_ms":311}
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+통과 직전 보안 revision의 원 사건→시계/정책 backfill·입금 초과 원 기한·사본 소속·NULL 금액/원 사건 bytes·기존 함수 보안 metadata·migration/writer 잠금 직렬화·재실행/history/schema/type 일치
