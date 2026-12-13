@@ -5,7 +5,8 @@ SET LOCAL statement_timeout='60s';
 
 -- R61: 불명 최초 효력은 과거 requested/completed/이관 시각으로 채우지 않는다.
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM account_closure_requests) THEN
+ IF EXISTS(SELECT 1 FROM account_closure_requests)
+  OR EXISTS(SELECT 1 FROM users WHERE withdrawn_at IS NOT NULL OR disabled_at IS NOT NULL OR kakao_disconnected_at IS NOT NULL) THEN
   RAISE EXCEPTION 'G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개' USING ERRCODE='55000';
  END IF;
 END $$;
@@ -168,6 +169,8 @@ BEGIN
   RAISE EXCEPTION 'so_auth_session_snapshot: 새 발급 TTL/상태 위반' USING ERRCODE='23514'; END IF;
  c:=so_auth_current_connection(NEW.user_id);
  s:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF NEW.expires_at<=clock_timestamp() THEN
+  RAISE EXCEPTION 'so_auth_session_snapshot: 잠금 후 TTL 만료' USING ERRCODE='23514'; END IF;
  IF NEW.policy_snapshot_id IS NOT NULL AND NEW.policy_snapshot_id<>s.id THEN
   RAISE EXCEPTION 'so_auth_session_snapshot: 발급 현재 판 불일치' USING ERRCODE='23514'; END IF;
  NEW.policy_snapshot_id:=s.id;
@@ -189,6 +192,7 @@ BEGIN
  IF c.id<>s.kakao_connection_id OR c.generation<>s.connection_generation THEN
   RAISE EXCEPTION 'so_session_guard: 현재 연결 판 불일치' USING ERRCODE='23514'; END IF;
  f:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION 'so_session_guard: 만료 세션 발급 금지' USING ERRCODE='23514'; END IF;
  IF s.policy_snapshot_id<>f.id THEN RAISE EXCEPTION 'so_session_guard: 발급 판 교체 경합' USING ERRCODE='23514'; END IF;
  IF s.session_kind='signup' THEN
   IF u.signup_completed_at IS NOT NULL OR EXISTS(SELECT 1 FROM sellers WHERE owner_user_id=u.id) THEN
@@ -216,9 +220,19 @@ CREATE FUNCTION so_auth_oidc_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ B
    OR (OLD.state IN ('completed','failed') AND (NEW.state,NEW.result_session_id,NEW.failure_code) IS DISTINCT FROM (OLD.state,OLD.result_session_id,OLD.failure_code)) THEN
    RAISE EXCEPTION 'so_auth_oidc_snapshot: 거래 snapshot/최종 결과 변경 금지' USING ERRCODE='23514'; END IF;
  END IF;
+ IF NEW.consumed_at IS NOT NULL AND (NEW.consumed_at<NEW.issued_at OR NEW.consumed_at>clock_timestamp()) THEN
+  RAISE EXCEPTION 'so_auth_oidc_snapshot: 소비 시각은 발급 이후 현재 DB 시각 이내' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER auth_oidc_snapshot BEFORE INSERT OR UPDATE ON oidc_login_transactions FOR EACH ROW EXECUTE FUNCTION so_auth_oidc_snapshot();
+CREATE FUNCTION so_auth_oidc_result() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t oidc_login_transactions; BEGIN
+ SELECT * INTO t FROM oidc_login_transactions WHERE id=NEW.id;
+ IF t.state='completed' AND NOT EXISTS(SELECT 1 FROM seller_sessions WHERE id=t.result_session_id AND user_id=t.verified_user_id AND login_transaction_id=t.id) THEN
+  RAISE EXCEPTION 'so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER auth_oidc_result AFTER INSERT OR UPDATE ON oidc_login_transactions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_auth_oidc_result();
 
 CREATE FUNCTION so_auth_consent_source() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
  PERFORM so_auth_lock_user(NEW.user_id);
@@ -248,6 +262,7 @@ BEGIN
   OR s.kakao_connection_id<>c.id OR s.connection_generation<>c.generation THEN
   RAISE EXCEPTION 'so_auth_receipt_snapshot: 유효한 원 제한 문맥 필요' USING ERRCODE='23514'; END IF;
  p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_auth_receipt_snapshot: 잠금 후 원 제한 문맥 TTL 만료' USING ERRCODE='23514'; END IF;
  IF NEW.policy_snapshot_id IS NOT NULL AND NEW.policy_snapshot_id<>p.id THEN
   RAISE EXCEPTION 'so_auth_receipt_snapshot: 수용 fence 불일치' USING ERRCODE='23514'; END IF;
  NEW.policy_snapshot_id:=p.id;
@@ -317,6 +332,7 @@ BEGIN
   OR (p_purpose IN ('owner','logout') AND s.session_kind<>'owner') THEN
   RAISE EXCEPTION 'so_assert_auth_access: 목적/현재 세션/TTL 무효' USING ERRCODE='42501'; END IF;
  p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_assert_auth_access: 잠금 후 TTL 무효' USING ERRCODE='42501'; END IF;
  IF s.session_kind='owner' AND NOT so_auth_required_agree(s.user_id,p.id) THEN
   RAISE EXCEPTION 'so_assert_auth_access: 현재 필수판 재동의 필요' USING ERRCODE='42501'; END IF;
  RETURN s;
@@ -334,6 +350,7 @@ BEGIN
   OR s.session_kind NOT IN (p_kind,'owner') OR (s.session_kind='owner' AND s.replaced_at IS NOT NULL) THEN
   RAISE EXCEPTION 'so_confirm_consent_receipt: proof/현재 권한 무효' USING ERRCODE='42501'; END IF;
  p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_confirm_consent_receipt: 잠금 후 proof TTL 무효' USING ERRCODE='42501'; END IF;
  IF s.session_kind='owner' AND NOT so_auth_required_agree(s.user_id,p.id) THEN
   RAISE EXCEPTION 'so_confirm_consent_receipt: 현재 owner 재동의 필요' USING ERRCODE='42501'; END IF;
  IF p_kind='signup' THEN SELECT to_jsonb(r) INTO j FROM signup_command_receipts r WHERE r.user_id=s.user_id AND r.operation_kind='submitSignupConsents' AND r.idempotency_key=p_key;
@@ -357,6 +374,9 @@ END $$;
 CREATE FUNCTION so_auth_user_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
  IF NEW.auth_subject IS DISTINCT FROM OLD.auth_subject
   OR (OLD.signup_completed_at IS NOT NULL AND NEW.signup_completed_at IS DISTINCT FROM OLD.signup_completed_at)
+  OR (OLD.withdrawn_at IS NOT NULL AND NEW.withdrawn_at IS DISTINCT FROM OLD.withdrawn_at)
+  OR (OLD.disabled_at IS NOT NULL AND NEW.disabled_at IS DISTINCT FROM OLD.disabled_at)
+  OR (OLD.kakao_disconnected_at IS NOT NULL AND NEW.kakao_disconnected_at IS DISTINCT FROM OLD.kakao_disconnected_at)
   OR (OLD.first_effective_closure_request_id IS NOT NULL AND (NEW.first_effective_closure_request_id,NEW.current_kakao_connection_id,NEW.withdrawn_at,NEW.disabled_at)
       IS DISTINCT FROM (OLD.first_effective_closure_request_id,OLD.current_kakao_connection_id,OLD.withdrawn_at,OLD.disabled_at)) THEN
   RAISE EXCEPTION 'so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지' USING ERRCODE='23514'; END IF;
@@ -409,6 +429,8 @@ BEGIN
   NEW.accepted_at:=previous.accepted_at; NEW.purge_due_at:=previous.purge_due_at; NEW.closure_policy_revision:=previous.closure_policy_revision;
   RETURN NEW;
  END IF;
+ IF u.withdrawn_at IS NOT NULL OR u.disabled_at IS NOT NULL OR u.kakao_disconnected_at IS NOT NULL THEN
+  RAISE EXCEPTION 'so_auth_closure_accept: 불명 최초 효력 경로 차단, 원 사건 확인 필요' USING ERRCODE='55000'; END IF;
  NEW.accepted_at:=clock_timestamp(); NEW.purge_due_at:=NEW.accepted_at+interval '720 hours'; NEW.closure_policy_revision:='SCR11-R61';
  UPDATE users SET first_effective_closure_request_id=NEW.id,withdrawn_at=NEW.accepted_at,disabled_at=NEW.accepted_at WHERE id=u.id;
  UPDATE seller_sessions SET revoked_at=coalesce(revoked_at,NEW.accepted_at) WHERE user_id=u.id;
@@ -416,6 +438,10 @@ BEGIN
   WHERE verified_user_id=u.id AND state IN ('pending','exchanging');
  UPDATE kakao_connections SET state='unlink_pending' WHERE user_id=u.id AND id=c.id AND state='linked';
  UPDATE runner_devices SET revoke_requested_at=coalesce(revoke_requested_at,NEW.accepted_at) WHERE seller_id=NEW.seller_id AND revoked_at IS NULL;
+ UPDATE account_leases SET expires_at=least(expires_at,NEW.accepted_at)
+  WHERE seller_id IN(SELECT id FROM sellers WHERE owner_user_id=u.id) AND expires_at>NEW.accepted_at;
+ UPDATE ai_claims SET ended_at=NEW.accepted_at,end_reason='account_closure'
+  WHERE seller_id IN(SELECT id FROM sellers WHERE owner_user_id=u.id) AND ended_at IS NULL;
  RETURN NEW;
 END $$;
 CREATE TRIGGER auth_closure_accept BEFORE INSERT OR UPDATE ON account_closure_requests FOR EACH ROW EXECUTE FUNCTION so_auth_closure_accept();
@@ -456,17 +482,31 @@ END $$;
 CREATE TRIGGER auth_inbox_guard BEFORE INSERT OR UPDATE ON kakao_unlink_inbox FOR EACH ROW EXECUTE FUNCTION so_auth_inbox_guard();
 
 CREATE FUNCTION so_account_admission_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE u users; owner_id uuid; BEGIN
- SELECT owner_user_id INTO owner_id FROM sellers WHERE id=NEW.seller_id;
- u:=so_auth_lock_user(owner_id);
+DECLARE u users; BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF TG_TABLE_NAME='jobs' THEN
+   IF NEW.state<>'실행중' OR (NEW.state,NEW.attempt_count,NEW.lease_generation) IS NOT DISTINCT FROM (OLD.state,OLD.attempt_count,OLD.lease_generation) THEN RETURN NEW; END IF;
+  ELSIF TG_TABLE_NAME='account_leases' THEN
+   IF NEW.generation=OLD.generation THEN RETURN NEW; END IF;
+  END IF;
+ END IF;
+ IF NEW.seller_id IS NULL OR so_seller_id() IS DISTINCT FROM NEW.seller_id THEN
+  RAISE EXCEPTION 'so_account_admission_guard: seller 문맥 누락/불일치' USING ERRCODE='42501'; END IF;
+ -- R64: background actor는 seller 문맥이다. owner user로 위장하지 않는다.
+ -- SHARE끼리는 호환되고 종료의 FOR UPDATE와 충돌한다(KEY SHARE 금지).
+ SELECT owner.* INTO u FROM users owner JOIN sellers s ON s.owner_user_id=owner.id WHERE s.id=NEW.seller_id FOR SHARE OF owner;
+ IF u.id IS NULL THEN RETURN NEW; END IF; -- 없는 부모는 기존 FK가 거부한다.
  IF u.first_effective_closure_request_id IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.disabled_at IS NOT NULL
   OR EXISTS(SELECT 1 FROM kakao_unlink_inbox WHERE user_id=u.id AND assignment_state='ambiguous') THEN
   RAISE EXCEPTION 'so_account_admission_guard: 종료/연결 불명 신규 인수 차단' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
-DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['jobs','runner_devices','runner_registrations','runner_commands','ai_claims'] LOOP
- EXECUTE format('CREATE TRIGGER auth_account_admission BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard()',t);
+DO $$ DECLARE t text; trigger_name text; BEGIN FOREACH t IN ARRAY ARRAY['jobs','runner_devices','runner_registrations','runner_commands','ai_claims','account_leases','job_attempts','human_checks','job_write_permits'] LOOP
+ trigger_name:=CASE WHEN t IN ('runner_commands','ai_claims','job_attempts','human_checks','job_write_permits') THEN 'zz_auth_account_admission' ELSE 'auth_account_admission' END;
+ EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard()',trigger_name,t);
 END LOOP; END $$;
+CREATE TRIGGER auth_account_claim_update BEFORE UPDATE ON jobs FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard();
+CREATE TRIGGER auth_account_lease_update BEFORE UPDATE ON account_leases FOR EACH ROW EXECUTE FUNCTION so_account_admission_guard();
 
 -- 실제 source 진위와 외부 호출은 BE 책임. DB 진입점은 현재 sequence/연결 판의 결과만 반영한다.
 CREATE FUNCTION so_claim_closure_attempt(p_id uuid,p_generation bigint,p_expected bigint,p_stage text) RETURNS uuid
@@ -492,7 +532,7 @@ BEGIN
  IF a.id IS NULL OR c.id IS NULL OR p_generation IS DISTINCT FROM c.connection_generation OR p_expected IS DISTINCT FROM c.attempt_sequence
   OR a.sequence<>c.attempt_sequence OR a.outcome<>'running' OR c.state='completed' THEN RETURN false; END IF;
  IF p_outcome IS NULL OR p_outcome NOT IN ('succeeded','failed','uncertain') THEN RAISE EXCEPTION 'so_finish_closure_attempt: 결과 오류' USING ERRCODE='22023'; END IF;
- IF p_outcome='succeeded' AND a.stage='ledger' AND (p_ledger_ref IS NULL OR p_ledger_revision IS NULL) THEN
+ IF p_outcome='succeeded' AND a.stage='ledger' AND (nullif(btrim(p_ledger_ref),'') IS NULL OR nullif(btrim(p_ledger_revision),'') IS NULL) THEN
   RAISE EXCEPTION 'so_finish_closure_attempt: 원장 내구 근거 필요' USING ERRCODE='23514'; END IF;
  IF p_outcome='succeeded' AND a.stage='device' AND EXISTS(SELECT 1 FROM runner_devices WHERE seller_id=c.seller_id AND revoked_at IS NULL) THEN
   RAISE EXCEPTION 'so_finish_closure_attempt: 기기 키 회수 근거 필요' USING ERRCODE='23514'; END IF;

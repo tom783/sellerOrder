@@ -1,0 +1,125 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-8q92srul/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-8q92srul/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-8q92srul/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-8q92srul/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-8q92srul/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-8q92srul/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-8q92srul/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 354.051708ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.263667ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 115.505292ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.183541ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.099292ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 580.542µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 25.513041ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-upgrade.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 346.117666ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.782125ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.833833ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 63.013041ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.386458ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 636.875µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 28.207792ms\n통과 A01 실제6→7 upgrade·기존6개 checksum·과거 TTL/사실 보존·함수86개 OID/ACL(세션 guard 본문 교체만)·기존FK/지연 trigger·권한 의도변경3표·재실행·legacy 회수\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 345.076709ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.844792ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 124.494ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 57.382042ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.13575ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 644.209µs\nApplying: 20261214063000_auth_lifecycle.sql\n\nError: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)\n통과 A12 실제 불명 최초T 기존 closure:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-constraints.ts"
+    ],
+    "exit": 1,
+    "stdout": "대상 sellerorder_verify_auth, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n",
+    "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'so_auth_lock_user: user 없음'\n- 'snapshot 판매자 문맥 누락/불일치'\n\n    at rejects (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:40:25)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:84:9\n    at async asRole (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:49:9)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:81:5\n    at async test (file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:28:3)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db/scripts/verify-constraints.ts:80:3 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 'so_auth_lock_user: user 없음',\n  expected: 'snapshot 판매자 문맥 누락/불일치',\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db\n\n"
+  }
+]

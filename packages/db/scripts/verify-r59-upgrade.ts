@@ -46,29 +46,30 @@ try {
   const user = randomUUID(), connection = randomUUID();
   await upgraded.query("INSERT INTO users(id,auth_subject,display_name) VALUES($1,$2,'R59 upgrade 합성')", [user, randomUUID()]);
   await upgraded.query("INSERT INTO kakao_connections(id,user_id,provider_app_ref,generation,state,linked_at) VALUES($1,$2,'합성',1,'linked',clock_timestamp())", [connection, user]);
-  const facts = "SELECT to_jsonb(u) original,to_jsonb(k) connection FROM users u JOIN kakao_connections k ON k.user_id=u.id ORDER BY u.id,k.id";
+  const facts = "SELECT to_jsonb(u)-'first_effective_closure_request_id' original,to_jsonb(k) connection FROM users u JOIN kakao_connections k ON k.user_id=u.id ORDER BY u.id,k.id";
   const functions = "SELECT oid,proname,proowner,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
   const trigger = "SELECT oid,tgfoid,tgtype,tgenabled,tgdeferrable,tginitdeferred FROM pg_trigger WHERE tgname='unmatched_cancel_event'";
   const catalog = "SELECT * FROM so_transition_rules() ORDER BY transition_id,domain,from_state,to_state,target_table,state_column,event_column";
   const before = { facts: (await upgraded.query(facts)).rows, functions: (await upgraded.query(functions)).rows, trigger: (await upgraded.query(trigger)).rows, catalog: (await upgraded.query(catalog)).rows };
   const original = (await upgraded.query("SELECT prosrc FROM pg_proc WHERE oid='so_unmatched_cancel_event()'::regprocedure")).rows[0].prosrc;
   await run("./migrations");
-  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 6);
+  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 7);
   assert.deepEqual((await upgraded.query(facts)).rows, before.facts);
-  assert.deepEqual((await upgraded.query(functions)).rows, before.functions, "기존 함수 OID/ACL/owner/search_path/SECURITY DEFINER 변경");
+  const oldFunctionIds = new Set(before.functions.map(row => row.oid));
+  assert.deepEqual((await upgraded.query(functions)).rows.filter(row => oldFunctionIds.has(row.oid)), before.functions, "기존 함수 OID/ACL/owner/search_path/SECURITY DEFINER 변경");
   assert.deepEqual((await upgraded.query(trigger)).rows, before.trigger, "기존 deferred trigger 변경");
   assert.deepEqual((await upgraded.query(catalog)).rows, before.catalog, "기존 전이 카탈로그 변경");
   const changed = (await upgraded.query("SELECT prosrc FROM pg_proc WHERE oid='so_unmatched_cancel_event()'::regprocedure")).rows[0].prosrc;
   assert.notEqual(changed, original, "보강 guard 본문 미적용");
   assert.equal((await upgraded.query("SELECT has_function_privilege('sellerorder_app','so_unmatched_cancel_event()','EXECUTE') allowed")).rows[0].allowed, false);
   await run("./migrations");
-  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 6);
+  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 7);
   for (const script of ["schema-snapshot.ts", "generate-types.ts"]) {
     const args = script === "generate-types.ts" ? ["--check"] : [];
     const r = await execute(process.execPath, [`scripts/${script}`, ...args], { env });
     process.stdout.write(r.stdout);
   }
-  process.stdout.write(`통과 R59 직전5→6 upgrade·기존 파일5개 hash·사실2행·함수${before.functions.length}개 OID/ACL/owner/search_path·deferred trigger·전이${before.catalog.length}행·재실행·schema/types 보존\n`);
+  process.stdout.write(`통과 R59 직전5→7 upgrade·기존 파일5개 hash·사실2행·함수${before.functions.length}개 OID/ACL/owner/search_path·deferred trigger·전이${before.catalog.length}행·재실행·schema/types 보존\n`);
 } finally {
   await upgraded?.end();
   await db.end();

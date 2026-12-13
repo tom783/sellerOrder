@@ -1,0 +1,169 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-bvfcnxol/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27734-g11-bvfcnxol/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-bvfcnxol/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27734-g11-bvfcnxol/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27734-g11-bvfcnxol/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27734-g11-bvfcnxol/socket",
+      "sellerorder_verify_auth"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-bvfcnxol/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 357.223375ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.816042ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 115.336959ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.334916ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 1.997042ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 647.958µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 33.048958ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-security.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 354.116625ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.599083ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.47975ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 60.107167ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.140542ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 600.042µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 22.75475ms\n통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 다른 user 세션 권한: 42501/so_assert_auth_access/so_assert_auth_access: 목적/현재 세션/TTL 무효\n통과 G11 부정 user 문맥 없음: 42501/so_auth_lock_user/so_auth_lock_user: user 없음\n통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set role \"sellerorder_owner\"\n통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set session authorization \"sellerorder_owner\"\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox\n통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts\n통과 G11 부정 OIDC의 다른 원인 세션 결과 결합: 23514/so_auth_oidc_result/so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요\n통과 G11 부정 원인 없는 신규 agree: 23514/so_auth_consent_source/so_auth_consent_source: 신규 동의의 전용 접수 원인 필요\n통과 G11 부정 정각 만료값 새 세션: 23514/so_auth_session_snapshot/so_auth_session_snapshot: 새 발급 TTL/상태 위반\n통과 G11 부정 접수 요청 digest 덮어쓰기: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지\n통과 G11 부정 첫 가입 namespace에 재동의 키: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: proof/현재 권한 무효\n통과 G11 부정 같은 user 다른 source 문맥: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능\n통과 G11 부정 성공 없는 직접 원 문맥 교체: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지\n통과 G11 부정 회수 미완료의 완료 주장: 23514/권한/제약/new row for relation \"account_closure_requests\" violates check constraint \"account_closure_requests_check1\"\n통과 G11 부정 기기 키 미회수의 성공 주장: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 기기 키 회수 근거 필요\n통과 G11 부정 원장 근거 누락: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요\n통과 G11 부정 빈 원장 근거: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요\n통과 G11 부정 키 미회수의 최종 완료: 23514/권한/제약/종료 완료의 연결/세션/기기 회수 근거 부족\n통과 G11 부정 completed 뒤 종료 효력/상태 이동: 42501/권한/제약/permission denied for table account_closure_requests\n통과 G11 부정 불명 최초T를 새 접수로 이동: 55000/so_auth_closure_accept/so_auth_closure_accept: 불명 최초 효력 경로 차단, 원 사건 확인 필요\n통과 G11 부정 불명 종료 표식 해제: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지\n통과 G11 부정 미허용 verification revision: 23514/권한/제약/new row for relation \"kakao_unlink_inbox\" violates check constraint \"kakao_unlink_inbox_verification_revision_check\"\n통과 G11 부정 검증 revision 누락: 55000/so_auth_inbox_guard/so_auth_inbox_guard: 실제 대조 미검증 배정 경로 차단\n통과 G11 부정 검증 근거 누락: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요\n통과 G11 부정 다른 user 연결 추측 배정: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요\n통과 G11 부정 확정 배정의 근거/소속 이동: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 관찰/확정 배정 이동 금지\n통과 G11 부정 반복 callback의 첫T 덮어쓰기: 23514/so_auth_closure_accept/so_auth_closure_accept: 첫 접수/완료/시도 snapshot 변경 금지\n통과 G11 부정 행 삭제로 전체 파기 주장: 55000/권한/제약/GAP-11: 탈퇴 효력/재가입 귀속 확정 전 실행 차단\n통과 G11 부정 같은 auth_subject 새 계정: 23505/권한/제약/duplicate key value violates unique constraint \"users_auth_subject_key\"\nG11 A09/A10/A11 실제 역할·직접 쓰기·소속·배정 불명/timeout·첫 효력·재가입 차단 확인, 외부 진위 검증 미실행\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-upgrade.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 513.282041ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.229ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 127.922833ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.68875ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.144209ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 626.041µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 29.894083ms\n통과 A01 실제6→7 upgrade·기존6개 checksum·과거 TTL/사실 보존·함수86개 OID/ACL(세션 guard 본문 교체만)·기존FK/지연 trigger·권한 의도변경3표·재실행·legacy 회수\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 371.877459ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.036167ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.389875ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 57.900167ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.054666ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 619.125µs\nApplying: 20261214063000_auth_lifecycle.sql\n\nError: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)\n통과 A12 실제 불명 최초T 기존 closure:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:schema:record"
+    ],
+    "exit": 0,
+    "stdout": "schema.sql·역할/ACL·migration checksum snapshot 기록\n",
+    "stderr": "$ node scripts/schema-snapshot.ts --record\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:types"
+    ],
+    "exit": 0,
+    "stdout": "Kysely 타입 92개 테이블 생성\n",
+    "stderr": "$ node scripts/generate-types.ts\n"
+  },
+  {
+    "command": [
+      "node",
+      "--input-type=module",
+      "-e",
+      "import { environment } from \"./packages/db/scripts/g11-test-env.ts\";import {execFile} from \"node:child_process\";import {promisify} from \"node:util\";const e=await environment(\"authfoundation\");try{const r=await promisify(execFile)(\"pnpm\",[\"--filter\",\"@sellerorder/db\",\"exec\",\"node\",\"scripts/verify-migrations.ts\",\"--from-initial\"],{env:e.env,maxBuffer:16*1024*1024});process.stdout.write(r.stdout);}finally{await e.close();}"
+    ],
+    "exit": 0,
+    "stdout": "M05 대상 sellerorder_verify_authfoundation_aadcbeeeeee, PostgreSQL 17.12, TCP 수신 없음\ninitial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 372.053875ms\n차단 확인: 첫 revision의 데이터 있는 down\nRolling back: 20261213133000_initial.sql\nRolled back: 20261213133000_initial.sql in 201.3665ms\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 367.959333ms\n첫 revision up/down/up 완료, 기존 데이터/함수 ACL을 보존하는 upgrade 시작\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 2.910834ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 128.556375ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 61.833542ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.167834ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 658.125µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.44225ms\n첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존\n[X] 20261213133000_initial.sql\n[X] 20261213140000_snapshot_context_and_function_defaults.sql\n[X] 20261213143000_order_retention.sql\n[X] 20261214021000_g09_core.sql\n[X] 20261214043600_unmatched_cancel.sql\n[X] 20261214060000_unmatched_cancel_evidence.sql\n[X] 20261214063000_auth_lifecycle.sql\n\nApplied: 7\nPending: 0\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치\nKysely 타입 92개 테이블 일치\n대상 sellerorder_verify_authfoundation_aadcbeeeeee, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부\n통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부\n통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant\n통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부\n통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부\n통과 07 V01 음수 수량 CHECK 거부\n통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존\n통과 09 V01 음수 금액과 bigint 범위 초과 거부\n통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립\n통과 11 V02 상품주문 활성 이행 하나\n통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부\n통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능\n통과 14 V03 송장과 다른 상품주문 소속 연결 거부\n통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부\n통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부\n통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용\n통과 18 V05 타 판매자 owner actor 거부\n통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부\n통과 20 V05 receipt scope UNIQUE와 operation 분리\n통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부\n통과 22 V08 사건 없는 허용 전이도 commit 시 거부\n통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영\n통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가\n통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback\n통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부\n통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용\n통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부\n통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부\n통과 30 V04 판매자당 미회수 기기 하나\n통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부\n통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부\n통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부\n통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로\n통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증\n통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존\n통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용\n통과 38 V12 필수 동의 없는 가입 완료 거부\n통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부\n통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합\n통과 41 V13 공개 form에는 구매 수량/금액 열이 없음\n통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부\n통과 43 V06 회신 line/item과 receipt UUID 불일치 거부\n통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음\n통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부\n통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립\n통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치\n통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부\n통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부\n통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부\n통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용\n통과 52 V01 최종 부모 없는 참조는 FK 거부\n최종 52개 통과, 전체 검증 데이터 rollback\nmigration 재실행: 적용 이력 7개 유지\n차단 확인: DDL drift\n차단 확인: 민감 테이블 ACL drift\n차단 확인: 함수 기본 ACL drift (전역)\n차단 확인: 함수 기본 ACL drift (IN SCHEMA public )\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치\n차단 확인: 데이터가 있는 최신 추가 revision의 down\n차단 확인: 빈 DB도 최신 추가 revision의 down\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 7개 일치\nKysely 타입 92개 테이블 일치\n대상 sellerorder_verify_authfoundation_aadcbeeeeee, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부\n통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부\n통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant\n통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부\n통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부\n통과 07 V01 음수 수량 CHECK 거부\n통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존\n통과 09 V01 음수 금액과 bigint 범위 초과 거부\n통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립\n통과 11 V02 상품주문 활성 이행 하나\n통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부\n통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능\n통과 14 V03 송장과 다른 상품주문 소속 연결 거부\n통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부\n통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부\n통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용\n통과 18 V05 타 판매자 owner actor 거부\n통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부\n통과 20 V05 receipt scope UNIQUE와 operation 분리\n통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부\n통과 22 V08 사건 없는 허용 전이도 commit 시 거부\n통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영\n통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가\n통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback\n통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부\n통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용\n통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부\n통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부\n통과 30 V04 판매자당 미회수 기기 하나\n통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부\n통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부\n통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부\n통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로\n통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증\n통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존\n통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용\n통과 38 V12 필수 동의 없는 가입 완료 거부\n통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부\n통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합\n통과 41 V13 공개 form에는 구매 수량/금액 열이 없음\n통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부\n통과 43 V06 회신 line/item과 receipt UUID 불일치 거부\n통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음\n통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부\n통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립\n통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치\n통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부\n통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부\n통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부\n통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용\n통과 52 V01 최종 부모 없는 참조는 FK 거부\n최종 52개 통과, 전체 검증 데이터 rollback\nM05 첫 revision up/down/up·upgrade·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "typecheck"
+    ],
+    "exit": 1,
+    "stdout": "scripts/verify-g11-concurrency.ts(73,29): error TS2345: Argument of type 'Promise<QueryResult<any>> | Promise<Context>' is not assignable to parameter of type 'Promise<QueryResult<any>>'.\n  Type 'Promise<Context>' is not assignable to type 'Promise<QueryResult<any>>'.\n    Type 'Context' is missing the following properties from type 'QueryResult<any>': rows, command, rowCount, oid, fields\n",
+    "stderr": "$ tsc --noEmit\n[ELIFECYCLE] Command failed with exit code 2.\nError: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\n\n  × \"pnpm recursive run\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle/packages/db\n\n"
+  }
+]

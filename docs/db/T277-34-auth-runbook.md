@@ -2,7 +2,7 @@
 
 출처: 지정 main f55ea11의 migration6개 + R61 승인 설계 d151726/R62. 작성 DB 설계, 승인된 운영 실행은 DevOps다. 이 문서는 운영 실행/실제 본문/자격/서비스 기동 승인이 아니다.
 
-1. 고정6개 파일 checksum/history·PG17 exact minor·승인 앱/DB SHA·역할/ACL을 대조한다. 새7번째 migration 이전의 account_closure_requests 빈 집합을 확인한다. 기존 종료가 있으면55000으로 DDL 전체가 멈추며 requested/completed/migration now로 최초 T를 채우지 않는다.
+1. 고정6개 파일 checksum/history·PG17 exact minor·승인 앱/DB SHA·역할/ACL을 대조한다. 새7번째 migration 이전의 account_closure_requests 빈 집합을 확인한다. 기존 종료 또는 최초 T가 없는 withdrawn/disabled/kakao_disconnected 표식이 있으면55000으로 DDL 전체가 멈추며 requested/completed/migration now로 최초 T를 채우지 않는다.
 2. 기존 writer/web/worker를 차단/drain하고 승인된 같은 SHA 번들로 migration한다. 새 auth 행은 새 발급 guard를 따른다. 과거 행의 시각/자격을 재작성해 새 계약으로 승격하지 않는다. 이전6개 migration을 편집/down하지 않는다.
 3. 배포 snapshot에서 revision·세 version·세 본문 digest·manifest digest를 얻는다. 실제 본문은 DB에 넣지 않는다. migration owner의 SECURITY DEFINER **so_activate_consent_snapshot** 한 함수로 등록/활성화한다. head만 배타 잠그며 user를 역순 잠그지 않는다. auth/app 직접 DML·함수 임의 호출이 차단되는지 승인 CI의 ACL 증거를 인수한다.
 4. **web/worker 기동 전** 아래 실제 확인 SQL의 결과가 정확히 true인지 검사한다. false/NULL/조회 실패·배포 manifest와 불일치면 두 writer를 열지 않는다. 활성화·공유 잠금은 배포 원본을 복제 편집하는 기능이 아니며 약관 본문 출시 전 오너 확인은 별도다.
@@ -21,3 +21,5 @@ SELECT has_table_privilege('sellerorder_auth','auth_consent_head','UPDATE') AS m
 7. 새 migration down은55000/`G11 인증 생애 계약은 roll-forward만 허용`으로 닫는다. 실패/불명은 writer 정지·자료/실제 history 보존 뒤 승인 후속 migration으로 교정한다. 소비/교체/첫 효력·기한을 되돌리거나 schema restore로 자격/파기 데이터를 부활시키지 않는다.
 
 DevOps 인수 항목은 같은 SHA의 fence 활성화 함수/ACL/search_path, 배포 digest 일치 SQL, 실행 신원·writer 차단/drain/동시 기동 순서다. 조정자가 단계 끝에 넘기며 이 워커는 다른 봇 메시지/운영 실행을 하지 않는다. T277-27/29·전체 파기55000·실제 전체 파기 증거 전 재가입 차단·운영 백업/복원/물리 잔존 미실행을 유지한다.
+
+R63의 혼합 동의는 값별 agree/decline+422이고 새 권한은 없다. R64의 seller background는 app.seller_id/RLS·users FOR SHARE를 소비하며 user 주입/BE helper 변경이 선행이 아니다. 사용자 요청의 user 검사·잠금 순서는 유지한다. 실제 actor별 일반 principal 인수는 T277-37에 분리된다.

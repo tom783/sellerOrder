@@ -94,6 +94,32 @@ try {
     assert.equal((await db!.query("SELECT count(*)::int n FROM user_consent_events WHERE source_reconsent_receipt_id=$1", [old.receipt])).rows[0].n, 0);
     await rejected("필수 미동의 owner 발급", () => login(db!, u, p1, "owner"), "23514", "so_session_guard", "현재 필수판 최신 agree");
   });
+  for (const [terms, privacy] of [[true, false], [false, true]]) {
+    await test(`R63 혼합 ${terms}/${privacy}의 실제 값·기존 사실·후속 성공`, async () => {
+      const u = await subject(db!, p1), owner = await login(db!, u, p1, "owner"); await flush(db!);
+      const facts = (await db!.query("SELECT to_jsonb(u) u,(SELECT jsonb_agg(to_jsonb(e) ORDER BY sequence) FROM user_consent_events e WHERE user_id=u.id) events FROM users u WHERE id=$1", [u.user])).rows[0];
+      const policy = await activate(db!, `합성-mixed-${terms}`);
+      const s = await login(db!, u, policy, "reconsent"); await flush(db!);
+      const count = (await db!.query("SELECT count(*)::int n FROM seller_sessions WHERE user_id=$1", [u.user])).rows[0].n;
+      const r = await submit(db!, s, policy, terms, privacy); await flush(db!);
+      assert.equal(r.result, null);
+      assert.deepEqual((await db!.query("SELECT consent_kind,policy_version,action,source_reconsent_receipt_id source FROM user_consent_events WHERE source_reconsent_receipt_id=$1 ORDER BY consent_kind", [r.receipt])).rows, [
+        { consent_kind: "privacy_processing", policy_version: policy.privacy, action: privacy ? "agree" : "decline", source: r.receipt },
+        { consent_kind: "terms", policy_version: policy.terms, action: terms ? "agree" : "decline", source: r.receipt },
+      ]);
+      assert.deepEqual((await db!.query("SELECT state,http_status,result_code,result_session_id FROM reconsent_command_receipts WHERE id=$1", [r.receipt])).rows[0], { state: "rejected", http_status: 422, result_code: "RECONSENT_CONSENT_REQUIRED", result_session_id: null });
+      assert.equal((await db!.query("SELECT count(*)::int n FROM seller_sessions WHERE user_id=$1", [u.user])).rows[0].n, count);
+      assert.deepEqual((await db!.query("SELECT replaced_at,replaced_by_session_id FROM seller_sessions WHERE id=$1", [s.session])).rows[0], { replaced_at: null, replaced_by_session_id: null });
+      assert.deepEqual((await db!.query("SELECT to_jsonb(u) u,(SELECT jsonb_agg(to_jsonb(e) ORDER BY sequence) FROM user_consent_events e WHERE user_id=u.id AND source_reconsent_receipt_id IS NULL) events FROM users u WHERE id=$1", [u.user])).rows[0], facts);
+      await rejected("혼합 뒤 현재 owner 재확인", () => db!.query("SELECT * FROM so_confirm_consent_receipt($1,'reconsent',$2,$3)", [owner.session, r.key, r.requestDigest]), "42501", "so_confirm_consent_receipt", "현재 owner 재동의 필요");
+      await rejected("혼합 뒤 새 owner 발급", () => login(db!, u, policy, "owner"), "23514", "so_session_guard", "현재 필수판 최신 agree");
+      const success = await submit(db!, s, policy); await flush(db!);
+      assert(success.result); assert.notEqual(success.receipt, r.receipt);
+      assert.equal((await db!.query("SELECT count(*)::int n FROM user_consent_events WHERE source_reconsent_receipt_id=$1 AND action='agree'", [success.receipt])).rows[0].n, 2);
+      assert.equal((await db!.query("SELECT seller_id FROM seller_sessions WHERE id=$1", [success.result])).rows[0].seller_id, u.seller);
+      await activate(db!, p1.revision);
+    });
+  }
   await test("A07 최초 탈퇴 효력/시도 CAS/재가입 차단", async () => {
     const u = await subject(db!, p1); const s = await login(db!, u, p1, "owner"); await flush(db!);
     const closure = await closeAccount(db!, s); await flush(db!);

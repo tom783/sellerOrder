@@ -7,9 +7,9 @@
 | 세션 종류 | signup(판매자 없음)/reconsent(기존 판매자·일반 권한 없음)/owner. user·연결/generation·원인·발급/만료·hash는 불변. 원인 login_transaction/signup_receipt/reconsent_receipt 중 하나 |
 | 새 발급 상한 | OIDC10분, signup/reconsent15분, owner12시간 이내. 한 서버 사건 시각에서 issued/expires를 계산. 활동/재확인으로 연장하지 않음. OIDC는 pending→exchanging 단일 소비→검증 성공 결과 세션/같은 user로 completed |
 | 배포 fence | auth_consent_snapshots/head는 버전·본문 digest/manifest digest만 수용. 본문은 배포 snapshot 단일 원본. owner의 so_activate_consent_snapshot만 활성화, auth/app 직접 DML·임의 활성화 금지. 시작 전 SQL/digest 인수는 runbook |
-| 요청 문맥 | BE가 검증한 user/seller·거래 state/cookie hash·app.consent_manifest_digest를 transaction-local로 전달. 잠금 user→연결→세션→fence 공유, 활성화는 head 배타만. CSRF/Origin·토큰 검증/외부 진위는 BE |
+| 요청 문맥 | BE가 사용자 요청의 검증된 user/seller·거래 state/cookie hash·app.consent_manifest_digest를 transaction-local로 전달. 잠금 user→연결→세션→fence 공유, 활성화는 head 배타만. CSRF/Origin·토큰 검증/외부 진위는 BE |
 | 첫 가입 | 기존 signup receipt user namespace·세 판/값·세 agree/decline 유지. 성공의 seller/owner/교체/결과 원자성. 선택 생략=false. 미동의422·낡은 판409 분리 |
-| 기존 재동의 | reconsent_command_receipts, 두 필수판/boolean·별도 source/FK/namespace. 선택 뉴스·가입 완료 시각·기존 seller 변경0. false의 이전 agree를 withdraw로 바꾸지 않음 |
+| 기존 재동의 | reconsent_command_receipts, 두 필수판/boolean·별도 source/FK/namespace. 선택 뉴스·가입 완료 시각·기존 seller 변경0. R63: 값별 true=agree/false=decline. 혼합은 두 사건+422/권한0, 새 receipt true/true 성공. 이전 agree를 withdraw로 바꾸지 않음 |
 | 제한 재확인 | so_confirm_consent_receipt는 같은 source/user/operation/key/digest 기존 receipt만. 원 TTL/회수·현재 필수판/종료 재검사. 안전 결과 참조만, 새 세션/쿠키/CSRF 복원0. 문서 읽기/로그아웃은 교체 proof 불가 |
 | 첫 종료 | users.first_effective_closure_request_id·closure accepted_at/due가 서버 최초 유효 접수의 불변 참조. T+720시간, 요청/회수 완료/재시작으로 이동0. 세션·귀속 거래 회수/신규 인수 차단과 원자화 |
 | 종료 재처리 | so_claim_closure_attempt/so_finish_closure_attempt/so_complete_account_closure는 같은 user/연결 판/현재 sequence CAS만. auth의 직접 단계 UPDATE 금지. provider·기기·원장 근거를 BE가 확인하고 제한 함수로 반영 |
@@ -28,3 +28,9 @@
 - OIDC issued/expires를 같은 시각 기준10분 이내로 생성하고, 단일 소비 후 verified user·completed/result session 귀속까지 같은 transaction으로 완결한다. 세션 원인/FK·연결 판은 새 guard를 그대로 소비한다.
 - owner는 기존 user/seller·현재 필수판 agree와 결합한다. 기존1시간 owner fixture는12시간 상한 이내이므로 임의로 TTL을 늘릴 필요 없다. 제약/트리거 비활성화·G11 revision NULL·legacy row 위장으로 통과시키지 않는다.
 - G11 실제 타입/목적·권한을 낮추지 않고 기존16건을 재실행한다. 직접 외부 호출/앱 서비스 기능은 이 fixture 수정으로 구현된 것으로 보지 않는다.
+
+## R64 seller background와 사용자 요청의 경계
+
+- background admission은 검증 seller 문맥/RLS와 users 내부 FOR SHARE를 사용한다. app.user_id=NULL인 정상 seller worker/기기를 허용하며 owner actor로 위장하지 않는다. 다른 seller·종료·ambiguous는 차단한다. 정상 SHARE끼리는 호환, 종료 FOR UPDATE와 직렬화한다.
+- 사용자 요청의 user→연결→세션→fence 잠금과 so_auth_lock_user의 user 검사는 유지한다. owner 세션 요청의 일반 BE principal 정합화는 T277-37 별도 배정이며 G11의 BE helper 변경으로 우회하지 않는다.
+- T277-40 독립 fixture ff386d5는 pg-fixture.ts 한 파일만 author를 보존해 인수한다. 원 보고는 실제16건 실행·15통과/1실패(skip0)이며 그 실패는 R64가 DB admission 경계에서 수정하도록 판정했다. 합쳐진 source의 실제16건 결과를 별도 기록하며 과거 실패를 성공으로 재분류하지 않는다.

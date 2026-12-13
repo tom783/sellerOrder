@@ -337,9 +337,11 @@ try {
     await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: at }, { occurred_at: at, terminal_time_source: "channel" });
     const bt = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: at, channel_snapshot: "portal", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
     const li = await insert("po_lines", { seller_id: a.seller, batch_id: bt, fulfillment_id: f, order_item_id: i, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: supplier });
-    const key = id(), receipt = await value("SELECT so_insert_command_receipt('owner',$1,'recordSupplierFact',$2,'G09-owner') v", [a.user, key]);
+    const key = id(), receipt = await value("SELECT so_insert_command_receipt('owner',$1,'requestAccountClosure',$2,'G09-owner') v", [a.user, key]);
     await insert("supplier_replies", { seller_id: a.seller, batch_id: bt, line_id: li, order_item_id: i, receipt_id: receipt, reply_kind: "confirm", reply_source: "owner", actor_user_id: a.user, client_request_uuid: key, request_digest: "G09-owner", occurred_at: at, result: "confirmed" });
     const kakao = await insert("kakao_connections", { user_id: a.user, provider_app_ref: id(), generation: 1, state: "linked", linked_at: now });
+    await db.query("UPDATE users SET current_kakao_connection_id=$1 WHERE id=$2", [kakao, a.user]);
+    // 계정 종료 receipt의 공유 참조 차단을 보는 직접 합성 자료다.
     const closure = await insert("account_closure_requests", { user_id: a.user, kakao_connection_id: kakao, connection_generation: 1, seller_id: a.seller, source: "owner", reason: "withdrawal", state: "accepted", device_revoke_state: "pending", provider_unlink_state: "pending", ledger_apply_state: "pending", owner_receipt_id: receipt, requested_at: now });
     await insert("account_closure_attempts", { user_id: a.user, closure_request_id: closure, sequence: 1, stage: "provider", started_at: now, outcome: "running" }); await flush();
     assert((await value("SELECT record_purge_due_at v FROM order_items WHERE id=$1", [i]) as Date) < now);

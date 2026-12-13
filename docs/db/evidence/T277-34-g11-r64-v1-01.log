@@ -1,0 +1,239 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-account-lifecycle@f77ef58d0d5015f5befde06509e9e9a8a77f0741 + 아래 개발 source
+분류 r64-v1-01, 실제 PG17 전용 클러스터 /tmp/sellerorder-t27726-t27734-g11-uj6vds7k, 운영/실사용/외부 미실행
+{
+  "packages/db/scripts/g11-test-env.ts": "8309629f8e50d451307edd3ee718cc9dd487222852638211d803f604227c7feb",
+  "packages/db/scripts/verify-g11-admission.ts": "ba88a10e483e52be32e550d712d09083a6487857cb4944b11a8b67daaab3c2cc",
+  "packages/db/scripts/verify-g11-concurrency.ts": "6c7d1620c21213175186bb400e3f815d99a53b7ead7c78042044126369af9fbb",
+  "packages/db/scripts/verify-g11-security.ts": "74fb2fd557d861043c80623c442114553d20c6584a5416da4b8f8ca986129260",
+  "packages/db/scripts/verify-g11-upgrade.ts": "3cb4ff11f9aa065c669109cc60bceccad97fbf5f21503266955e1f3436ca301d",
+  "packages/db/README.md": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d",
+  "packages/db/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+  "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+  "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+  "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+  "packages/db/migrations/20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+  "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+  "packages/db/migrations/20261214063000_auth_lifecycle.sql": "2b0cdeb7488c08bb76ea51991f920f8503b4ac6798fc0a638a60b36f1bc8013a",
+  "packages/db/package.json": "20d4c54faaba600aa1b89f712d0257deae772b9c7d68b4180772aaf627e2e965",
+  "packages/db/schema-security.json": "7d2ed8e4436e41fdeccebad5377696124a940014d86f4646fee8e376f5cf6f12",
+  "packages/db/schema.sql": "30337a14139a64fb4c333c972a86355c0f46cbdc8e179c1ebedddfd5097234d1",
+  "packages/db/scripts/fixtures/preflight-g09-before-r58.sql": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9",
+  "packages/db/scripts/g11-fixture.ts": "81375170bda7834a298199400ac0b7f49ff9c6c6c13836c4d8a0f27886cdd274",
+  "packages/db/scripts/generate-types.ts": "e72705552502c7af75f8509c17f8cf570136f9f08c73a7719cfa704aa64b02c5",
+  "packages/db/scripts/isolated-verification.ts": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d",
+  "packages/db/scripts/preflight-g09.sql": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df",
+  "packages/db/scripts/prepare-isolated.ts": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c",
+  "packages/db/scripts/schema-snapshot.ts": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f",
+  "packages/db/scripts/verify-constraints.ts": "2260d0dcff85ac5888f1b5453ad21a3db763a31330e3960b83a4c1e04def3302",
+  "packages/db/scripts/verify-g09-concurrency.ts": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518",
+  "packages/db/scripts/verify-g09-upgrade.ts": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63",
+  "packages/db/scripts/verify-g09.ts": "5ad51eab6bbffd3aac7ca23709562c15cc15b059ed36b42f041a4f952a765b9e",
+  "packages/db/scripts/verify-g11.ts": "cb1fbf7b160124c97924d7184106623b6d88aaef0b73d2267c96cf5ef5422913",
+  "packages/db/scripts/verify-migrations.ts": "67c6ac780bb76fabe807fad20abac8fa852574f5b890050986b58d68e83a12ba",
+  "packages/db/scripts/verify-r58-upgrade.ts": "4bba2748141d1de161f399b000509f4ebca9fa04911d857f2f3c1342e3494079",
+  "packages/db/scripts/verify-r58.ts": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f",
+  "packages/db/scripts/verify-r59-upgrade.ts": "bece132c66ba48ad0d086f3e822ed6ed03606e84c6dbdab2ccd1f0f080944f38",
+  "packages/db/scripts/verify-r62.ts": "7dc5e7fa21d54a39e28e6551b1fcfef88cb627105dcecdb8388f1d01f5a7a250",
+  "packages/db/scripts/verify-retention-concurrency.ts": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e",
+  "packages/db/scripts/verify-retention-plans.ts": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178",
+  "packages/db/scripts/verify-retention-restore.ts": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63",
+  "packages/db/scripts/verify-retention-suite.ts": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730",
+  "packages/db/scripts/verify-retention-upgrade.ts": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468",
+  "packages/db/scripts/verify-retention.ts": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e",
+  "packages/db/src/database.ts": "7f2ce5694ae987e101a3dd9e1fc1f7888fcda8f10330e8ebd9847e8d97704bbd",
+  "packages/db/src/index.test.ts": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6",
+  "packages/db/src/index.ts": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776",
+  "packages/db/tsconfig.json": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+}
+$ initdb -D /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/data -l /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27726-t27734-g11-uj6vds7k/socket sellerorder_verify_auth
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_auth?host=/tmp/sellerorder-t27726-t27734-g11-uj6vds7k/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 375.592792ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.708584ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.833125ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.78075ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.025791ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 584.667µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 34.628917ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g11-admission.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 387.535375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.797625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.466ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.031709ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 609.041µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.534042ms
+통과 R64/A08 실제 두 세션 종료 FOR UPDATE→seller FOR SHARE 대기→23514 named guard·job0
+통과 R64/A08 실제 seller admission FOR SHARE→종료 대기→기존 lease 상한 회수·기기 회수 의도·세션 회수
+통과 R64 실제 두 seller worker user 문맥NULL·FOR SHARE 호환·첫 transaction 열린 중 둘째 정상 commit
+통과 R64 다른 seller 거부·ambiguous seller23514/closure 시계0·owner user 위장0
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-constraints.ts
+대상 sellerorder_verify_auth, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09.ts
+G09 직접 DB 시험 PostgreSQL 17.12, TCP 없음
+통과 G09-1 A 상태 version과 업무 root 분리·자식 SKU 구성→옵션/상품/활성 판매 전파
+통과 G09-2 A 실제 기본 공급처 상속만 전파·동일 값/관측 시각 no-op
+통과 G09-3 A 직접 revision overwrite/감소/새 root 재초기화·안전 정수 넘침 거부
+통과 G09-4 B defaultTimes 요청 순서·동일 배열 no-op·순서 변경 증분·잘못된 배열 거부
+통과 G09-5 B stale CAS/빈 일정·잘못된 창 거부
+통과 G09-6 C 연락처 암호문 1:1·타 tenant FK·web SELECT 거부·DB 전파에 평문 복제 없음
+통과 G09-7 C 현재 연결 부분 UNIQUE·NULL 외부 ID·옛 scope 보존·확인분 범위
+통과 G09-8 B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기
+통과 G09-9 A 줄·결제 변경→item/공통 batch 판
+통과 G09-10 C 서버 발급 점검 순서·현재 device/key/epoch/scope·완료 결과·역전 거부
+통과 G09-11 H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale
+통과 G09-12 H 고정 기간/상태 정책·빈 상태 전체 의미·불변/예정 시각 연장 거부
+통과 G09-13 H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부
+통과 G09-14 H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장
+통과 G09-15 H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변
+통과 G09-16 R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각
+통과 G09-17 H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결
+통과 G09-18 R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소
+통과 G09-19 R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부
+통과 G09-20 R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단
+통과 G09-21 R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503
+통과 G09-22 tenant 직접 root 잠금/설정·공개 전체 파기 gate
+G09 DB 직접 제약 22개 완료, 자료 rollback. 별도 실제 로그인/경합 시험과 BE/운영 실증은 구분합니다.
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:record
+schema.sql·역할/ACL·migration checksum snapshot 기록
+$ node scripts/schema-snapshot.ts --record
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types
+Kysely 타입 92개 테이블 생성
+$ node scripts/generate-types.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db typecheck
+$ tsc --noEmit
+
+exit=0
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0

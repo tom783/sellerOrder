@@ -1614,11 +1614,11 @@ BE의 잠금 순서는 **user→현재 연결→세션/제한 문맥→fence 공
 | --- | --- |
 | OIDC 거래 | 새 pending의 issued_at/expires_at은 DB 현재 시각과 **10분 이내** 상한. state/nonce/login-cookie hash·앱·발급/만료 snapshot 불변. 기존 단일 소비 guard와 최종 결과 귀속을 함께 사용. 외부 토큰 진위·쿠키/CSRF는 BE 책임 |
 | seller_sessions | 새 signup/reconsent는15분, owner는12시간 이내. 기존 시각을 활동으로 연장하지 않음. user/seller/kind·hash·원인·발급/만료·연결/generation·policy snapshot 불변. 회수/교체 해제 금지 |
-| 원인 XOR | login_transaction_id/signup_receipt_id/reconsent_receipt_id 중 정확히 하나. 같은 user/seller 복합 FK로 결합. login 결과는 verified user·completed·result_session에 결합 |
+| 원인 XOR | login_transaction_id/signup_receipt_id/reconsent_receipt_id 중 정확히 하나. 같은 user/seller 복합 FK로 결합. login 결과는 verified user·completed·result_session과 양방향 원인 거래에 결합 |
 | signup | seller 없음·가입 미완료만. 문서 읽기/첫 가입 제출만. owner/로그아웃 권한 없음 |
 | reconsent | 같은 기존 user/seller·가입 완료 유지. 문서 읽기/필수 재동의 제출만. 상품/주문/실행기·첫 가입·owner 로그아웃 권한 없음 |
 | owner | 현재 연결·종료/불명 아님·현재 필수판 최신 action=agree를 발급 시 검사. 과거 signup_completed_at은 현재 인증 자격의 대체 근거가 아님 |
-| so_assert_auth_access | purpose owner/documents/logout에 맞는 유효 미교체 문맥, fresh DB 시각·회수/연결/판 확인. 일반 HTTP 인증/인가를 DB 함수 호출만으로 구현했다고 보지 않음 |
+| so_assert_auth_access | purpose owner/documents/logout에 맞는 유효 미교체 문맥, 마지막 fence 잠금 대기 뒤 fresh DB 시각·회수/연결/판 확인. 일반 HTTP 인증/인가를 DB 함수 호출만으로 구현했다고 보지 않음 |
 | so_confirm_consent_receipt | 같은 user/operation/key/digest 기존 접수만. 교체 proof는 원15분 상한과 같은 source, owner는 현재 필수판/같은 seller 재확인. 새 key·다른 digest/source·회수/종료·불명·만료는 거부. 정제 참조만 반환하며 새 세션/쿠키/CSRF 원문 복원0 |
 | so_logout_owner_session | 유효 owner만 해당 세션 회수. signup/reconsent/교체 proof 사용 불가. 카카오 연결/기기 등록을 로그아웃 때문에 변경하지 않음 |
 
@@ -1630,13 +1630,13 @@ BE의 잠금 순서는 **user→현재 연결→세션/제한 문맥→fence 공
 
 `user_consent_events.source_reconsent_receipt_id`는 기존 signup source와 XOR이며 terms/privacy_processing만 허용한다. receipt/kind당 한 사건이고 최신 action은 user/kind sequence로 판정한다. 성공은 현재 두 필수 agree+receipt+같은 seller의 owner+원 제한 문맥 교체를 한 transaction에 commit한다. 중간 실패는 rollback한다. 재동의로 기존 seller/user·signup_completed_at·선택 feature_news 이력/현재 의사를 변경하지 않는다.
 
-R61은 false 제출의 두 사건을 새 필수판의 decline 사건으로만 남기고 이전 agree를 withdraw로 바꾸지 않는다고 조건을 붙였다. 현재 부분 시험은 **false/false의 두 decline**과 true/true 성공을 확인했다. 개발 SQL은 제출값별 agree/decline 대조를 포함하므로 **true/false 혼합값에서 두 사건의 action 해석은 조정자 확인 전 미확정 분기**다. 이전 사실/선택 동의 변경 금지는 공통이며 이 분기 확인을 새 정책 승인으로 간주하지 않는다. 낡은 판 제출은 유효 동의 사건0의 rejected409만, 필수 false는 권한 발급0의 rejected422만 허용한다. 기존 API 오류를 저장 대조하는 것이며 새 HTTP 오류를 추가하지 않는다.
+R63(msg_e84bb49e3910)은 R61의 뜻을 실제 제출값별 true=agree/false=decline으로 확정했다. 혼합 true/false·false/true는 같은 receipt source의 agree 하나/decline 하나와 rejected422를 commit하며 owner 발급/문맥 교체0이다. 이전 판 agree·선택 동의·가입 시각·기존 seller는 유지한다. 현재 두 필수판의 최신 agree가 모두 있어야 하므로 혼합 뒤 owner 발급/재확인은 실패하고, 다른 새 receipt의 true/true는 성공할 수 있다. 이 실제 두 경로/후속 성공은 R63 V1으로 확인했다. 낡은 판 제출은 유효 동의 사건0의 rejected409만, 필수 false는 권한 발급0의 rejected422만 허용한다. 기존 API 오류를 저장 대조하는 것이며 새 HTTP 오류를 추가하지 않는다.
 
 ### 13.5 첫 유효 종료·재시도·불명 callback
 
 `users.first_effective_closure_request_id`는 같은 user의 최초 유효 종료를 가리키는 단일 복합 FK다. closure의 accepted_at은 서버가 잠금 아래 처음 유효 접수한 T이며 purge_due_at=T+720시간, closure_policy_revision=SCR11-R61이다. requested_at/completed_at/회수 완료·이관 현재 시각에서 합성하지 않는다. 첫 참조·연결 판·source/reason·T/due는 불변이다. 기존 연결별 UNIQUE는 유지한다. 다른 key/동일 종료의 재시도는 BE가 기존 접수를 재조회하며 충돌을 새 효력으로 만들지 않는다.
 
-owner 접수는 같은 user/seller의 requestAccountClosure typed receipt를 요구한다. user/연결 잠금 아래 첫 참조·withdrawn/disabled·모든 세션 회수·귀속된 pending/exchanging OIDC 무효화·unlink_pending·기기 회수 의도를 한 transaction에 저장하며 deferred guard가 부분 상태를 거부한다. 새 job/등록/명령/AI 인수는 종료/ambiguous 상태에서 차단한다. 종료 전에 미귀속이던 OIDC도 이후 발급 시 같은 user의 자격을 다시 검사한다. 실제 시스템 요청/owner 세션·외부 카카오/기기/원장 내구성은 BE 검증 대상이다.
+owner 접수는 같은 user/seller의 requestAccountClosure typed receipt를 요구한다. user/연결 잠금 아래 첫 참조·withdrawn/disabled·모든 세션 회수·귀속된 pending/exchanging OIDC 무효화·unlink_pending·기기 회수 의도를 한 transaction에 저장하며 deferred guard가 부분 상태를 거부한다. R64(msg_079c6a2f0383)에 따라 새 job/등록/명령/AI·lease/attempt/쓰기 허가 인수는 seller 문맥(app.seller_id=행 seller_id/RLS)에서 owner users 행을 **내부 FOR SHARE**로 잠근 뒤 종료/ambiguous 상태를23514로 거부한다. user 문맥 없는 정상 seller worker를 허용하며 user를 owner로 주입하지 않는다. SHARE끼리는 호환되고 종료의 FOR UPDATE와 충돌한다. 사용자 요청의 so_auth_lock_user 검사는 세션·동의·종료·시도에서 유지한다. 첫 접수는 기존 account_leases의 만료 상한과 활성 AI 인수를 회수하고 기기의 회수 의도를 남긴다. 업무 상태 전이를 새로 만들거나 외부 진행 효과를 DB 갱신만으로 취소했다고 보지 않는다. 종료 전에 미귀속이던 OIDC도 이후 발급 시 같은 user의 자격을 다시 검사한다. 실제 시스템 요청/owner 세션·외부 카카오/기기/원장 내구성은 BE 검증 대상이다.
 
 `so_claim_closure_attempt`·`so_finish_closure_attempt`·`so_complete_account_closure`는 user/연결 generation/현재 attempt_sequence에 묶인 CAS만 수용한다. 낡은 결과는 반영하지 않고 불명은 retry_wait에 남긴다. auth의 closure/attempt 직접 UPDATE·attempt INSERT 권한은 회수한다. 완료 guard는 provider·기기 회수·원장 근거를 요구하며 completed는 **회수 절차 완료**이지 전체 파기 증거가 아니다.
 
@@ -1646,7 +1646,7 @@ T277-26의7일·30일 제한 정리 primitive를 전체 계정 파기로 취급�
 
 ### 13.6 적용·호환·인수와 검증
 
-기존6개 SQL/checksum/history를 보존한 채7번째 revision에서 expand·FK/제약·함수/권한을 추가한다. 현재 운영 종료 데이터가 없다는 승인 전제에 따라 backfill은 빈 집합 확인이며 account_closure_requests에 기존 행이 있으면 migration 전체를55000으로 중단한다. 과거 인증 행은 과거 snapshot으로 유지하고 새 발급부터 G11-R61을 고정한다. 과거 TTL/동의/최초 T를 재작성하지 않는다. 구 writer를 drain한 뒤 같은 SHA DB·소비자·fence digest 인수로 전환한다. 실패 시 history/사실 보존 후 roll-forward하며 새 down도55000/지정 메시지로 차단한다.
+기존6개 SQL/checksum/history를 보존한 채7번째 revision에서 expand·FK/제약·함수/권한을 추가한다. 현재 운영 종료 데이터가 없다는 승인 전제에 따라 backfill은 빈 집합 확인이며 account_closure_requests에 기존 행 또는 첫 효력 근거 없는 withdrawn/disabled/kakao_disconnected 표식이 있으면 migration 전체를55000으로 중단한다. 과거 인증 행은 과거 snapshot으로 유지하고 새 발급부터 G11-R61을 고정한다. 과거 TTL/동의/최초 T를 재작성하지 않는다. 구 writer를 drain한 뒤 같은 SHA DB·소비자·fence digest 인수로 전환한다. 실패 시 history/사실 보존 후 roll-forward하며 새 down도55000/지정 메시지로 차단한다.
 
 현재 타입·schema/권한 snapshot은 실제 PG17 catalog에서 투영한다. 기존 함수 중 so_session_guard는 새 발급 의미로 본문을 교체하고 OID/ACL은 보존하는 대상이며, 나머지 기존 보장/함수/trigger는 별도 upgrade 대조 대상이다. 모든 테이블 FORCE RLS·역할은 NOBYPASSRLS를 유지한다. 새 테이블3개를 포함한92개다. 영구 로그인/운영 secret·연락처 키는 만들지 않는다.
 

@@ -2,6 +2,8 @@
 
 출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · `tom783/T277-34-account-lifecycle` · 지정 main f55ea11을 통상 merge한 d436c6816204ce9bdb5f755c5d7ab306ae68428a 이후 개발 source. 각 실행 로그의 파일 SHA-256이 실제 실행 source이며 아직 최종 V2/동일 head CI/독립 검수/main 반영 전이다.
 
+> 초기 f77ef58 부분판은 아래1~5절의 당시 상태다. R63/R64 이후 추가 source/실행은6절을 우선 본다. 최종 V2/CI/병합 판정은 아직 없다.
+
 ## 1. 입력과 현재 판정
 
 [고정 입력](evidence/T277-34-g11-inputs.json)은 f55ea11·d151726/R61·API5/6 계보와 기존6개 migration checksum, [R62 원문](https://github.com/tom783/sellerOrder/pull/36#issuecomment-7680624421)을 담는다. PR36의 R59/R60 통과는 해당 역사적 source의 결과다. 현재 G11의 추가 실행을 대신하지 않는다.
@@ -60,3 +62,21 @@
 | 최종 V2/원격 CI | 최종 DB/검증 코드의 V2 전체 명령과 exit·socket·실제 source hash 저장 후 별도 draft PR. 같은 headSha 필수7잡 녹색·실제 run 링크 | DB 워커, **V2 실행0회/CI 미생성/PR 미개방**. 같은 사유 V2 상한2회 |
 
 외부 카카오/판매처·연락처 키·실제 서비스/운영 이미지·운영 DB·전체 파기·물리 잔존·백업/운영 복원·브라우저 시각 검증은 미실행이다. 미실행을 mock/보류 잡의 녹색으로 대체하지 않는다. 소비자/DevOps 인수와 main 반영은 조정자가 확인하며 이 워커는 병합하지 않는다.
+
+## 6. R63/R64 이후 개발판 V1
+
+R63(msg_e84bb49e3910)의 실제 값별 혼합 사건 해석과 R64(msg_079c6a2f0383)의 seller background 내부 FOR SHARE를 수용했다. R64는 BE helper에 user를 주입해 통과시키는 변경을 승인하지 않았다. DB admission만 seller 문맥/공유 잠금으로 바꾸고 사용자 요청의 user 검사는 유지했다. 실제 BE fixture 입력은 T277-40 ff386d5이며 유일 부모 f77ef58·단일 pg-fixture.ts·파일 SHA는 인수 증거로 대조한다.
+
+| 실행 | 실제 결과/교정 |
+| --- | --- |
+| race-v1-01 | 혼합 두 조합/후속 성공, 실제 non-superuser 두 세션 fence 양 순서·OIDC CAS/대기 만료·동일 key·종료/발급 양 순서 exit0 |
+| upgrade-v1-01 | 정상6→7의 기존 사실/TTL·함수86개 OID/ACL·FK/trigger 보존은 통과. 불명 종료 합성 자료가 먼저 old session guard에 걸려 실패. 과거 세션 사실을 먼저 flush하도록 자료 순서 교정 |
+| regress-v1-01 | upgrade/불명T55000 exit0. 기존 snapshot 보안 시험은 새 admission 선행 오류로 실패하여 새 trigger 순서를 기존 snapshot guard 뒤로 보존 |
+| security-v1-01 | 다른 OIDC 거래가 같은 user의 기존 세션을 자기 결과로 연결해도 거부되지 않는 결함을 실제 검출. 새 deferred 양방향 원인/결과 guard로 교정 |
+| harden-v1-01 | 역할/직접 쓰기/콜백·T 부정 시험 exit0. 기존 app fixture의 누락 user 문맥이25P02로 덮인 실패. 원 오류 보존을 고쳤으며 이후 R64가 admission 자체를 seller 경계로 교정하도록 확정 |
+| regress-v1-02 | 기존 제약40건 후 새 signup 합성 helper가 바꾼 seller 문맥을 복원하지 않아 보관 guard42501. 원래 tenant 문맥 복원으로 교정 |
+| regress-v1-03 | 기존 제약/G09·실제 두 세션(fence 대기 뒤 만료/중복 종료 포함)·schema/types 생성 모두 exit0 |
+| strengthen-v1-01 | 단계 실패/회수·원장 근거·stale CAS·completed 불변·재가입 차단, upgrade·초기판 up/down/up·drift/down 메시지까지 exit0. 두 Promise 결과형 추론 tsc 오류1건을 명시 unknown으로 교정 |
+| r64-v1-01 | 실제 user 문맥NULL seller 정상 인수/SHARE 동시 호환·종료 양 순서 named23514/lease 상한·기기/세션 회수·다른 seller42501·ambiguous 시계0, 기존 제약/G09·schema/types·DB tsc 모두 exit0 |
+
+모든 실행의 대응 T277-34-g11-이름.log/.json을 evidence 폴더에 보존한다. 성공 행은 그 실행의 DB/검증 코드 SHA에만 적용한다. 최종 V2는0회이며 incomplete BE source로 전수 횟수를 소모하지 않았다. 기존6개 SQL 바이트는 보존한다. 새 소유 파일은 정상/부정·경합·upgrade 스크립트로 DB 패키지 검사에 연결했다. 운영/외부·파기/백업 미실행 경계는 그대로다.
