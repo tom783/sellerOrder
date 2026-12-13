@@ -1,0 +1,357 @@
+{
+  "conclusion": "failure",
+  "headSha": "ff6744736469b79cba594975e8aee50deea33655",
+  "jobs": [
+    {
+      "conclusion": "success",
+      "databaseId": 151190088490,
+      "name": "setup",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "공통 실행 마감 설정"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "변경 경로 판정 회귀 시험"
+        },
+        {
+          "conclusion": "success",
+          "name": "변경 경로 판정"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "문서 전용 변경"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 151190275894,
+      "name": "build",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "네이티브 amd64 확인"
+        },
+        {
+          "conclusion": "success",
+          "name": "앱 빌드"
+        },
+        {
+          "conclusion": "success",
+          "name": "같은 서버 이미지의 web·worker health"
+        },
+        {
+          "conclusion": "success",
+          "name": "Caddy 문법·HTTP·WebSocket 라우팅"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "문서 전용 변경"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 151190275906,
+      "name": "e2e-smoke",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "브라우저 검사 상태 판정(보류·강제)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)"
+        },
+        {
+          "conclusion": "success",
+          "name": "보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "실행 범위 밖"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "failure",
+      "databaseId": 151190275919,
+      "name": "integration",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Initialize containers"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "PG 17 마이그레이션"
+        },
+        {
+          "conclusion": "failure",
+          "name": "DB 제약 시험(db:verify)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "migration checksum 검사(db:verify:migrations)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "보관·파기 검증(db:verify:retention:suite)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "스키마 차이 검사(db:schema:check)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "DB 타입 차이 검사(db:types:check)"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "모의 서버 통합 시험"
+        },
+        {
+          "conclusion": "success",
+          "name": "격리 검증 PG 정리"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "실행 범위 밖"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Stop containers"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 151190275920,
+      "name": "contract",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "원장·투영 문서 읽기 전용 대조"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "OpenAPI 문법·참조 검사"
+        },
+        {
+          "conclusion": "success",
+          "name": "Job 계약 호환 시험"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 151190275922,
+      "name": "unit",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "앱 단위 시험"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "실행 범위 밖"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": "failure",
+      "databaseId": 151190275943,
+      "name": "static",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "failure",
+          "name": "정적 검사·보안 검사"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "문서 전용 변경"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run ./.github/actions/pnpm"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    }
+  ],
+  "status": "completed",
+  "rawFailureLogs": [
+    {
+      "path": "/tmp/T277-17-ff67447-static-failed.log",
+      "sha256": "f714ec60909b71882a574311b864021fe93055ebc959a19533ce056adfbf91c0",
+      "job": "static"
+    },
+    {
+      "path": "/tmp/T277-17-ff67447-integration-failed.log",
+      "sha256": "433142daaeacda20bd17f684f2041184ee1e4b01e63eba50a3b712d650641ecd",
+      "job": "integration"
+    }
+  ],
+  "scope": "실제 과거 ff67447 원격 실패. 이후 수정 판의 성공/실행 증거가 아님"
+}

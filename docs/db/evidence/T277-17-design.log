@@ -22,15 +22,16 @@ print('----- 실제 결과 -----')
 def git(*args):
     return subprocess.check_output(['git', *args])
 
-inputs = {
-    'docs/contracts/DB.md': '3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68',
-    'docs/contracts/API.md': '8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd',
-    'docs/contracts/openapi.yaml': '413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b',
-    'packages/db/schema.sql': '5a085bab2cf0ba889d3a03db828a6fd78f64e47613d9549a3c3ae12d8f524710',
-    'packages/db/migrations/20261213133000_initial.sql': '1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939',
-    'packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql': '4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da',
-}
-for path, expected in inputs.items():
+inputs = [
+    {'path': 'docs/contracts/DB.md', 'sha256': '3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68'},
+    {'path': 'docs/contracts/API.md', 'sha256': '8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd'},
+    {'path': 'docs/contracts/openapi.yaml', 'sha256': '413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b'},
+    {'path': 'packages/db/schema.sql', 'sha256': '5a085bab2cf0ba889d3a03db828a6fd78f64e47613d9549a3c3ae12d8f524710'},
+    {'path': 'packages/db/migrations/20261213133000_initial.sql', 'sha256': '1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939'},
+    {'path': 'packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql', 'sha256': '4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da'},
+]
+for item in inputs:
+    path, expected = item["path"], item["sha256"]
     data = Path(path).read_bytes()
     actual = hashlib.sha256(data).hexdigest()
     assert actual == expected, path

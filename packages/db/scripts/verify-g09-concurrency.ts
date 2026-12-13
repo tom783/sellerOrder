@@ -26,9 +26,14 @@ async function failed(client: pg.Client, sql: string, values: unknown[] = [], co
   throw new Error(`SQLSTATE ${code} 거부가 필요합니다.`);
 }
 async function asLogin(user: string, role: string) {
-  const loginUrl = new URL(url!); loginUrl.username = user;
+  // authority가 빈 Unix DSN은 URL.username 대입을 무시한다. pg가 우선 읽는 query user로 고정한다.
+  const loginUrl = new URL(url!); loginUrl.searchParams.set("user", user);
   const c = new pg.Client({ connectionString: loginUrl.toString() }); await c.connect(); clients.push(c);
   assert.equal((await c.query("SELECT session_user name")).rows[0].name, user);
+  const identity = (await c.query(`SELECT current_user name,r.rolsuper,r.rolbypassrls,r.rolinherit,r.rolcreaterole,r.rolcreatedb,
+    ARRAY(SELECT parent.rolname::text FROM pg_auth_members m JOIN pg_roles parent ON parent.oid=m.roleid WHERE m.member=r.oid ORDER BY parent.rolname) memberships
+    FROM pg_roles r WHERE r.rolname=session_user`)).rows[0];
+  assert.deepEqual(identity, { name: user, rolsuper: false, rolbypassrls: false, rolinherit: false, rolcreaterole: false, rolcreatedb: false, memberships: [role] });
   await c.query(`SET ROLE ${role}`); return c;
 }
 try {

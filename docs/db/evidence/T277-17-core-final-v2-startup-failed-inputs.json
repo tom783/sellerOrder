@@ -11,74 +11,272 @@
   "reason": "표기 오차 정합 승인+정상 base merge+BE author fixture 수용을 모은 최종 source. 앞선4판/BE15/16/adapter PREPARE와 구분",
   "cluster": "/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc",
   "tcpListener": "",
-  "sources": {
-    ".github/workflows/ci.yml": "42b89d89029d6221708229f7108bd5c34978da50f1e40a0c2b5f17e67432251d",
-    "package.json": "225d9e230fe2def5d01c9fabbdd73e32083790fab6cdd13c98ae58509d1266ca",
-    "packages/contracts/package.json": "8c662a575e77958e37b754a8584d64b879a3afcc3ffaea0175740a9016e5ba99",
-    "packages/contracts/src/http.ts": "0c95ce16896dbf75fa6cd067ed55685bac9225ae3c145cdeb8e81f542aefa0b6",
-    "packages/contracts/src/index.test.ts": "23aa7ea87dc670cdc8827b38302481fba1e236a76f2e9bf63d8955442f868dbc",
-    "packages/contracts/src/index.ts": "26ca9206e19e1f704f80a88cc86122e2b101775d9bf4a17e049776f03da62c5a",
-    "packages/contracts/tsconfig.json": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a",
-    "packages/db/README.md": "5dbc1cc9a037f8317ec618a067e3637944396096594c325b1cdfd3fcf44bea29",
-    "packages/db/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
-    "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
-    "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
-    "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
-    "packages/db/package.json": "d5ee30e21f51bb32b71da6bef000cf66cee090a0485a47c00ecc729a0e07cad6",
-    "packages/db/schema-security.json": "02099e45717a2f9d52d67ecc308d2193c34bd1b5e70129229e1e1284c288248f",
-    "packages/db/schema.sql": "a14b071f90acd5d35bc194fe552ed97ae7df9595c20edb1c872745d95b090253",
-    "packages/db/scripts/generate-types.ts": "a8b1fda7231f04987a02ac55dbcdbbd5caed9402e73f744493841b9f24aa4e5e",
-    "packages/db/scripts/preflight-g09.sql": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9",
-    "packages/db/scripts/prepare-isolated.ts": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c",
-    "packages/db/scripts/schema-snapshot.ts": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f",
-    "packages/db/scripts/verify-constraints.ts": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c",
-    "packages/db/scripts/verify-g09-concurrency.ts": "83b1f98f00c34564a0c00e9e57c2c35c2d9dbde7b57da1d9a2ec55c389452031",
-    "packages/db/scripts/verify-g09-upgrade.ts": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63",
-    "packages/db/scripts/verify-g09.ts": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f",
-    "packages/db/scripts/verify-migrations.ts": "537da50d159d862e83a30c6eee5c98ce5ce40e65158c10f742ccb1386dab79f8",
-    "packages/db/scripts/verify-retention-concurrency.ts": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e",
-    "packages/db/scripts/verify-retention-plans.ts": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178",
-    "packages/db/scripts/verify-retention-restore.ts": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63",
-    "packages/db/scripts/verify-retention-suite.ts": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730",
-    "packages/db/scripts/verify-retention-upgrade.ts": "d64f6f70fd7860dd0a19b47ed447939f996232eab7455303c16e654f3edf37b8",
-    "packages/db/scripts/verify-retention.ts": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e",
-    "packages/db/src/database.ts": "4da97ef7869da076d353f455ed258ebb5598ce56586367966a45144a0d0bc6f9",
-    "packages/db/src/index.test.ts": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6",
-    "packages/db/src/index.ts": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776",
-    "packages/db/tsconfig.json": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f",
-    "packages/server/README.md": "a2c71ba8e8cd33f448346b5b2f268a53f3cfb9dd4fda2cbc6669a1c519f81aac",
-    "packages/server/package.json": "1c456cf214e39b0ad9a5f1abf104e4b78097317a551261bdb7635b43a8e67203",
-    "packages/server/src/account-leases.ts": "17ac108c04570b1f0ed82c935e7131dd955c991b1b943f098358ac0fb1ad45f3",
-    "packages/server/src/auth.ts": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1",
-    "packages/server/src/commands.ts": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01",
-    "packages/server/src/foundation.test.ts": "c2d93b06037cca6e3ed3636e72c4dc106f7b0cf240eda1e11b96b93d107a725d",
-    "packages/server/src/index.ts": "37dd6ef24e1fe3b20242dea8930a28d9a05ee5ebd0742570f2d59ed658850cda",
-    "packages/server/src/owner-api.ts": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc",
-    "packages/server/src/problem.ts": "d64774dd6c7de446231f95c9bb2470762fc3d96e62c88863cbcb8daa7204eac4",
-    "packages/server/src/routing.ts": "7d0884bf3807550abec5bb4573f42993565f5fc925589c8ac075e0d1e9735796",
-    "packages/server/src/state-changes.ts": "661a00de6f329143f9817bc7d1bdac03514f8d26c912d31fe2ff32b6fcd5f02d",
-    "packages/server/src/transaction.ts": "6e9aa8856647f087cdf1a70e9b4f1d5b8757312d255429025b6fda50685c7a57",
-    "packages/server/test/foundation.integration.test.ts": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f",
-    "packages/server/test/http.contract.test.ts": "c08547a18212cef170f6a3a37cb63062bbbeabc74418f3fd81da27480a5c9952",
-    "packages/server/test/pg-fixture.ts": "beb6327c8de55f5edf890cb578dedf1d3bc637f865e9fe8dfed8bd675849b1e2",
-    "packages/server/test/runtime-smoke.ts": "e485b601a184fa912dc3cadbc13d0970b10d6cf7646bbc1e491e9e29ae371d5f",
-    "packages/server/test/supply-cost.contract.test.ts": "e8b772b47656db9698a5226ef514b45f803577ffd6477ab7455b5f3ee4da0023",
-    "packages/server/tsconfig.json": "edf1bc0e5a14c2e1b9a988d8ef4d70804f9d5d6892eae8b06dfbcbc80411401a",
-    "packages/server/vitest.config.ts": "ef37271d6e36a38ac90641cb406afb1ef6e919047e5b09d08b3e0c5108a8ebc8",
-    "packages/server/vitest.contract.config.ts": "ea97bf2bf8f5e83ee49693bd7c7dae771cf622b0e3be3378d28afa2904fec160",
-    "packages/server/vitest.integration.config.ts": "4959fd5504486ffdd82a1ed4a6337d0825283bbe92ad6b3a6c12575d60aaf20d",
-    "pnpm-lock.yaml": "3baeb5470ea19ff1ebe7adde56f5c96b5958e740ee5bf37fab87fb29674277e1",
-    "scripts/ci/caddy-fixture.py": "7305762a5d029c3dd4d0f72fafa4a0abdefa2a4188d5aa5bce9109f1daeb08aa",
-    "scripts/ci/caddy.sh": "0a38f3d32a56f95e774030070d2866f4745bc018d0cf9e81d526e087469f87c8",
-    "scripts/ci/check-planning.py": "27497b57415f60b666e957d324188fcf43ca0ed2bc86456e55de67f15e10cbd5",
-    "scripts/ci/run-app-script.mjs": "a5811b766195e734be961803ede0e84d92837c8b8bd01cdf84a98ae0163c7122",
-    "scripts/ci/scope.py": "b164da367957172b5e3b12aa33a89574720ff42669e232b51cf330f33c2f8025",
-    "scripts/ci/server-image.sh": "83f0b77ff227e207fb927701daef18e70db03776c37d73280a131d5497a2fcc4",
-    "scripts/ci/static.sh": "14d19c0ada5065a62d5a71a714b51c5317e195feed02fe5e54449168926295ba",
-    "scripts/ci/test_scope.py": "cc825f364e32939322ecd35fa5658d14939a7883d45eca5c2a937096db3c5029",
-    "scripts/ci/within-budget.sh": "72ee63dbfce8d13f592f3dfd135f4c9a0ef855f6533800a0aa18b5fd76f65b19"
-  },
+  "sources": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "42b89d89029d6221708229f7108bd5c34978da50f1e40a0c2b5f17e67432251d"
+    },
+    {
+      "path": "package.json",
+      "sha256": "225d9e230fe2def5d01c9fabbdd73e32083790fab6cdd13c98ae58509d1266ca"
+    },
+    {
+      "path": "packages/contracts/package.json",
+      "sha256": "8c662a575e77958e37b754a8584d64b879a3afcc3ffaea0175740a9016e5ba99"
+    },
+    {
+      "path": "packages/contracts/src/http.ts",
+      "sha256": "0c95ce16896dbf75fa6cd067ed55685bac9225ae3c145cdeb8e81f542aefa0b6"
+    },
+    {
+      "path": "packages/contracts/src/index.test.ts",
+      "sha256": "23aa7ea87dc670cdc8827b38302481fba1e236a76f2e9bf63d8955442f868dbc"
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "sha256": "26ca9206e19e1f704f80a88cc86122e2b101775d9bf4a17e049776f03da62c5a"
+    },
+    {
+      "path": "packages/contracts/tsconfig.json",
+      "sha256": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a"
+    },
+    {
+      "path": "packages/db/README.md",
+      "sha256": "5dbc1cc9a037f8317ec618a067e3637944396096594c325b1cdfd3fcf44bea29"
+    },
+    {
+      "path": "packages/db/migrations/.gitkeep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/package.json",
+      "sha256": "d5ee30e21f51bb32b71da6bef000cf66cee090a0485a47c00ecc729a0e07cad6"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "sha256": "02099e45717a2f9d52d67ecc308d2193c34bd1b5e70129229e1e1284c288248f"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "sha256": "a14b071f90acd5d35bc194fe552ed97ae7df9595c20edb1c872745d95b090253"
+    },
+    {
+      "path": "packages/db/scripts/generate-types.ts",
+      "sha256": "a8b1fda7231f04987a02ac55dbcdbbd5caed9402e73f744493841b9f24aa4e5e"
+    },
+    {
+      "path": "packages/db/scripts/preflight-g09.sql",
+      "sha256": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9"
+    },
+    {
+      "path": "packages/db/scripts/prepare-isolated.ts",
+      "sha256": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c"
+    },
+    {
+      "path": "packages/db/scripts/schema-snapshot.ts",
+      "sha256": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f"
+    },
+    {
+      "path": "packages/db/scripts/verify-constraints.ts",
+      "sha256": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09-concurrency.ts",
+      "sha256": "83b1f98f00c34564a0c00e9e57c2c35c2d9dbde7b57da1d9a2ec55c389452031"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09-upgrade.ts",
+      "sha256": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09.ts",
+      "sha256": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f"
+    },
+    {
+      "path": "packages/db/scripts/verify-migrations.ts",
+      "sha256": "537da50d159d862e83a30c6eee5c98ce5ce40e65158c10f742ccb1386dab79f8"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-concurrency.ts",
+      "sha256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-plans.ts",
+      "sha256": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-restore.ts",
+      "sha256": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-suite.ts",
+      "sha256": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-upgrade.ts",
+      "sha256": "d64f6f70fd7860dd0a19b47ed447939f996232eab7455303c16e654f3edf37b8"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention.ts",
+      "sha256": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e"
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "sha256": "4da97ef7869da076d353f455ed258ebb5598ce56586367966a45144a0d0bc6f9"
+    },
+    {
+      "path": "packages/db/src/index.test.ts",
+      "sha256": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6"
+    },
+    {
+      "path": "packages/db/src/index.ts",
+      "sha256": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776"
+    },
+    {
+      "path": "packages/db/tsconfig.json",
+      "sha256": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+    },
+    {
+      "path": "packages/server/README.md",
+      "sha256": "a2c71ba8e8cd33f448346b5b2f268a53f3cfb9dd4fda2cbc6669a1c519f81aac"
+    },
+    {
+      "path": "packages/server/package.json",
+      "sha256": "1c456cf214e39b0ad9a5f1abf104e4b78097317a551261bdb7635b43a8e67203"
+    },
+    {
+      "path": "packages/server/src/account-leases.ts",
+      "sha256": "17ac108c04570b1f0ed82c935e7131dd955c991b1b943f098358ac0fb1ad45f3"
+    },
+    {
+      "path": "packages/server/src/auth.ts",
+      "sha256": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1"
+    },
+    {
+      "path": "packages/server/src/commands.ts",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+    },
+    {
+      "path": "packages/server/src/foundation.test.ts",
+      "sha256": "c2d93b06037cca6e3ed3636e72c4dc106f7b0cf240eda1e11b96b93d107a725d"
+    },
+    {
+      "path": "packages/server/src/index.ts",
+      "sha256": "37dd6ef24e1fe3b20242dea8930a28d9a05ee5ebd0742570f2d59ed658850cda"
+    },
+    {
+      "path": "packages/server/src/owner-api.ts",
+      "sha256": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc"
+    },
+    {
+      "path": "packages/server/src/problem.ts",
+      "sha256": "d64774dd6c7de446231f95c9bb2470762fc3d96e62c88863cbcb8daa7204eac4"
+    },
+    {
+      "path": "packages/server/src/routing.ts",
+      "sha256": "7d0884bf3807550abec5bb4573f42993565f5fc925589c8ac075e0d1e9735796"
+    },
+    {
+      "path": "packages/server/src/state-changes.ts",
+      "sha256": "661a00de6f329143f9817bc7d1bdac03514f8d26c912d31fe2ff32b6fcd5f02d"
+    },
+    {
+      "path": "packages/server/src/transaction.ts",
+      "sha256": "6e9aa8856647f087cdf1a70e9b4f1d5b8757312d255429025b6fda50685c7a57"
+    },
+    {
+      "path": "packages/server/test/foundation.integration.test.ts",
+      "sha256": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f"
+    },
+    {
+      "path": "packages/server/test/http.contract.test.ts",
+      "sha256": "c08547a18212cef170f6a3a37cb63062bbbeabc74418f3fd81da27480a5c9952"
+    },
+    {
+      "path": "packages/server/test/pg-fixture.ts",
+      "sha256": "beb6327c8de55f5edf890cb578dedf1d3bc637f865e9fe8dfed8bd675849b1e2"
+    },
+    {
+      "path": "packages/server/test/runtime-smoke.ts",
+      "sha256": "e485b601a184fa912dc3cadbc13d0970b10d6cf7646bbc1e491e9e29ae371d5f"
+    },
+    {
+      "path": "packages/server/test/supply-cost.contract.test.ts",
+      "sha256": "e8b772b47656db9698a5226ef514b45f803577ffd6477ab7455b5f3ee4da0023"
+    },
+    {
+      "path": "packages/server/tsconfig.json",
+      "sha256": "edf1bc0e5a14c2e1b9a988d8ef4d70804f9d5d6892eae8b06dfbcbc80411401a"
+    },
+    {
+      "path": "packages/server/vitest.config.ts",
+      "sha256": "ef37271d6e36a38ac90641cb406afb1ef6e919047e5b09d08b3e0c5108a8ebc8"
+    },
+    {
+      "path": "packages/server/vitest.contract.config.ts",
+      "sha256": "ea97bf2bf8f5e83ee49693bd7c7dae771cf622b0e3be3378d28afa2904fec160"
+    },
+    {
+      "path": "packages/server/vitest.integration.config.ts",
+      "sha256": "4959fd5504486ffdd82a1ed4a6337d0825283bbe92ad6b3a6c12575d60aaf20d"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "3baeb5470ea19ff1ebe7adde56f5c96b5958e740ee5bf37fab87fb29674277e1"
+    },
+    {
+      "path": "scripts/ci/caddy-fixture.py",
+      "sha256": "7305762a5d029c3dd4d0f72fafa4a0abdefa2a4188d5aa5bce9109f1daeb08aa"
+    },
+    {
+      "path": "scripts/ci/caddy.sh",
+      "sha256": "0a38f3d32a56f95e774030070d2866f4745bc018d0cf9e81d526e087469f87c8"
+    },
+    {
+      "path": "scripts/ci/check-planning.py",
+      "sha256": "27497b57415f60b666e957d324188fcf43ca0ed2bc86456e55de67f15e10cbd5"
+    },
+    {
+      "path": "scripts/ci/run-app-script.mjs",
+      "sha256": "a5811b766195e734be961803ede0e84d92837c8b8bd01cdf84a98ae0163c7122"
+    },
+    {
+      "path": "scripts/ci/scope.py",
+      "sha256": "b164da367957172b5e3b12aa33a89574720ff42669e232b51cf330f33c2f8025"
+    },
+    {
+      "path": "scripts/ci/server-image.sh",
+      "sha256": "83f0b77ff227e207fb927701daef18e70db03776c37d73280a131d5497a2fcc4"
+    },
+    {
+      "path": "scripts/ci/static.sh",
+      "sha256": "14d19c0ada5065a62d5a71a714b51c5317e195feed02fe5e54449168926295ba"
+    },
+    {
+      "path": "scripts/ci/test_scope.py",
+      "sha256": "cc825f364e32939322ecd35fa5658d14939a7883d45eca5c2a937096db3c5029"
+    },
+    {
+      "path": "scripts/ci/within-budget.sh",
+      "sha256": "72ee63dbfce8d13f592f3dfd135f4c9a0ef855f6533800a0aa18b5fd76f65b19"
+    }
+  ],
   "commands": [
     {
       "command": [
@@ -114,5 +312,6 @@
   ],
   "failedAt": "2026-12-13T18:41:01.311922+00:00",
   "failureCause": "macOS 기본 tempfile 경로에서 Unix socket103bytes 초과, DB 시험 미시작",
-  "postgresLog": "2026-12-14 03:41:01.212 KST [4723] LOG:  starting PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n2026-12-14 03:41:01.212 KST [4723] LOG:  Unix-domain socket path \"/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/socket/.s.PGSQL.5432\" is too long (maximum 103 bytes)\n2026-12-14 03:41:01.212 KST [4723] WARNING:  could not create Unix-domain socket in directory \"/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/socket\"\n2026-12-14 03:41:01.212 KST [4723] FATAL:  could not create any Unix-domain sockets\n2026-12-14 03:41:01.213 KST [4723] LOG:  database system is shut down\n"
+  "postgresLog": "2026-12-14 03:41:01.212 KST [4723] LOG:  starting PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n2026-12-14 03:41:01.212 KST [4723] LOG:  Unix-domain socket path \"/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/socket/.s.PGSQL.5432\" is too long (maximum 103 bytes)\n2026-12-14 03:41:01.212 KST [4723] WARNING:  could not create Unix-domain socket in directory \"/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/socket\"\n2026-12-14 03:41:01.212 KST [4723] FATAL:  could not create any Unix-domain sockets\n2026-12-14 03:41:01.213 KST [4723] LOG:  database system is shut down\n",
+  "sourceFormat": "path-sha256-records"
 }

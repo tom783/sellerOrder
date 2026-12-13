@@ -2,7 +2,7 @@
 
 # T277-17 1차 저장 검증 기록
 
-현재 최종 로컬 결과는 아래 **합친 source211c79b의 최종 V2**다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 후속은 마지막 절의 CI 원인 교정이며 새 판 검증 전이다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
 
 ## 고정 입력·도구·실행 경계
 
@@ -89,3 +89,14 @@ R57은 BE 작성자의 fixture 한정 독립 commit을 같은 PR32에 author 보
 BE [작성자/원 patch 보존 기록](evidence/T277-17-core-be-author-consumption.json): 풀스택 원본 b60b5210966a4f1276ca145e9dd132f94cfbc808을211c79b15214e26c50c2a870e8cf5e645f297cbc로 `cherry-pick -x`했다. author/작성 시각·파일 바이트·stable patch-id 동일, 변경은 foundation fixture1파일뿐이다. 작성자 V1의16/16과 이 최종 코드 판의16/16은 각각 별도 실행이다. DB worker가 server fixture를 재작성하거나 런타임·enqueue 제약을 바꾸지 않았다.
 
 G09-A/B/C/H의 이번 DB 저장/제약 범위와 해당 BE foundation 영향은 검증했다. D/E/F/G/I/J/K/L·다른 revision DTO, 실제 F-2 실행/연속 skip 판단/전체 페이지 checkpoint·연락처 서비스 인증/복호화/no-store/503·외부 API·운영/객체·백업/PITR·전체 파기/재가입은 미해소 또는 미실행이다. 동일 head 필수 CI/리뷰 전에는 PR ready/개발 총괄 검수 완료/전체 T277-17 완료를 선언하지 않는다.
+
+
+## ff67447 원격 CI 실패와 접속·지문 표현 교정
+
+조정자 msg_0230808bf82f와 [실제 원격 실패/step별 판정](evidence/T277-17-ci-ff67447-failure.json)의 run49148625021 head는ff67447과 같다. setup/unit/contract/build/e2e-smoke는 성공했지만 static/integration은 실패했다. integration은 기존52/G09직접22 뒤 실제 제한 로그인 assertion에서 중단돼 migration-checksum·보관 suite·schema/types·BE 후속 step은 **skipped**다. 이전 로컬 통과로 이 원격 미실행을 덮지 않는다. e2e-smoke는 브라우저 보류 표식이며 실제 브라우저 통과가 아니다.
+
+원인: authority가 빈 `postgresql:///...?...host=...`에서는 WHATWG URL의 username 대입이 반영되지 않는다. pg-connection-string2.14.1 `index.js:40~47`은 query의 user를 먼저 읽고, pg8.23.1 `connection-parameters.js:57~63`은 이를 접속 설정으로 사용한다. 기존 helper는 빈 authority에서 user를 지정하지 못해 PGUSER의 CI 기본 사용자로 연결됐다. 명시 query user가 있으면 그것도 userinfo보다 우선하므로 둘을 함께 대조했다. 새 helper는 query user로 제한 로그인을 명시하고 **session_user assertion을 유지**하며 SET ROLE 전에 NOSUPERUSER/NOBYPASSRLS/NOINHERIT/NOCREATEROLE/NOCREATEDB와 허용 membership 정확히1개를 실제 catalog에서 추가 확인한다. 기본/superuser의 SET ROLE로 시험을 대체하지 않는다. [실제 PG17 두 DSN의 구/신 접속 재현](evidence/T277-17-ci-dsn-probe.json)은 기존 경로의 기본 사용자 접속과 교정 후 제한 로그인·cleanup 단일 membership을 모두 확인했다. BE fixture/CI/credential/권한 정책은 바꾸지 않았다.
+
+pinned gitleaks8.30.1의 공식 Darwin archive/checksum을 검증하고 동일 ff67447 snapshot에 `dir --redact=100`을 실행해6건을 재현했다. [탐지 위치/rule/fingerprint·원본 artifact hash](evidence/T277-17-ci-ff67447-diagnosis.json)에 secret 원값 없이 기록했다. 모두 auth/owner-api/API 파일명을 dictionary key로 쓴 **고정 Git 파일의 SHA-256**이며 실제 파일 내용과 대조해 일치했다. 자격 정보가 아니다. 값/결과를 지우거나 allowlist를 추가하는 대신 path/sha256 record로 지문임을 명확히 표현했다. 원문은 ff67447 revision과 원본 hash로 보존하고 design.log 재현 코드의 입력 구조도 동등하게 투영했다. 이 교정 뒤 전체 현재 source snapshot의 같은 scanner는 탐지0/exit0이다. CI/config/보안 scanner/history를 수정하지 않았다.
+
+이후 새 source 판에서 CI 형태의 빈 authority/PGUSER와 명시 userinfo+query user의 실제 역할/경합을 함께 검증한다. 이전 합친 source V2/BE16/16과 원격 실패·skipped는 과거 입력의 결과로 유지하며, 새 최종 V2/동일 head CI를 별도로 기록한다. 같은 사유 반복 상한과 기존3개 migration checksum·BE 원 author/patch는 유지한다.

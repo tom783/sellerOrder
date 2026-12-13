@@ -1,0 +1,82 @@
+{
+  "observedAt": "2026-12-13T18:52:54.393226+00:00",
+  "failedHead": "ff6744736469b79cba594975e8aee50deea33655",
+  "gitleaksVersion": "8.30.1",
+  "downloadSource": "gitleaks/gitleaks 공식 v8.30.1 release",
+  "archiveSHA256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+  "findings": [
+    {
+      "file": "docs/db/evidence/T277-17-core-final-v2-startup-failed-inputs.json",
+      "line": 53,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-core-final-v2-startup-failed-inputs.json:generic-api-key:53",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "211c79b15214e26c50c2a870e8cf5e645f297cbc"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-final-v2-startup-failed-inputs.json",
+      "line": 57,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-core-final-v2-startup-failed-inputs.json:generic-api-key:57",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "211c79b15214e26c50c2a870e8cf5e645f297cbc"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-final-v2-inputs.json",
+      "line": 59,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-core-final-v2-inputs.json:generic-api-key:59",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "211c79b15214e26c50c2a870e8cf5e645f297cbc"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-core-final-v2-inputs.json",
+      "line": 63,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-core-final-v2-inputs.json:generic-api-key:63",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "211c79b15214e26c50c2a870e8cf5e645f297cbc"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-design.log",
+      "line": 27,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-design.log:generic-api-key:27",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "178e9f367693c0603c8e20477b83419b06159d8f"
+    },
+    {
+      "file": "docs/db/evidence/T277-17-design.log",
+      "line": 28,
+      "rule": "generic-api-key",
+      "fingerprint": "docs/db/evidence/T277-17-design.log:generic-api-key:28",
+      "classifiedAs": "고정 파일의 SHA-256 지문",
+      "gitObjectVerified": true,
+      "sourceRevision": "178e9f367693c0603c8e20477b83419b06159d8f"
+    }
+  ],
+  "originalArtifacts": [
+    {
+      "path": "docs/db/evidence/T277-17-core-final-v2-startup-failed-inputs.json",
+      "originalSHA256": "349f11c7781f39aad553f35804703615c00781c555f799f727b60809c9577de8",
+      "originalRevision": "ff6744736469b79cba594975e8aee50deea33655"
+    },
+    {
+      "path": "docs/db/evidence/T277-17-core-final-v2-inputs.json",
+      "originalSHA256": "e79b60c5357172adde6ec59f3782a968e853febb052109161999983c89231d91",
+      "originalRevision": "ff6744736469b79cba594975e8aee50deea33655"
+    },
+    {
+      "path": "docs/db/evidence/T277-17-design.log",
+      "originalSHA256": "3cf5e89cf5dbafebb7634481a043a226af10a848d1e16098345a93e5a65f043e",
+      "originalRevision": "ff6744736469b79cba594975e8aee50deea33655"
+    }
+  ],
+  "resolution": "파일명을 자격 정보처럼 보이는 할당 키로 사용하던 증거를 path/sha256 typed record로 표현. 지문값·입력/결과·원본 revision/hash 보존. allowlist/config/CI/history 변경 없음",
+  "originalDesignLogNote": "design.log의 재현 코드 입력 자료구조만 동등한 record 배열로 투영. 원 stdout 결과는 유지하고 원문은 originalRevision/hash로 재현 가능"
+}

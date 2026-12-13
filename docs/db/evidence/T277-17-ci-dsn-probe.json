@@ -1,0 +1,8 @@
+{
+  "failedHead": "ff6744736469b79cba594975e8aee50deea33655",
+  "runtime": "Node26.15.0/pg8.23.1/pg-connection-string2.14.1/PostgreSQL17.12",
+  "urlSource": "새 소유 /tmp socket, CI와 같은 빈 authority/PGUSER 및 명시 userinfo+query user 두 형태",
+  "stdout": "{\"classification\":\"실제 PG17 읽기 전용 로그인 재현; 사업 테이블 변경 없음\",\"results\":[{\"kind\":\"ciEmptyAuthority\",\"oldUsedBaseUser\":true,\"fixedUsedIntendedRestrictedLogin\":true,\"rolsuper\":false,\"rolbypassrls\":false,\"rolinherit\":false,\"memberships\":[\"sellerorder_cleanup\"]},{\"kind\":\"explicitAuthorityAndQueryUser\",\"oldUsedBaseUser\":true,\"fixedUsedIntendedRestrictedLogin\":true,\"rolsuper\":false,\"rolbypassrls\":false,\"rolinherit\":false,\"memberships\":[\"sellerorder_cleanup\"]}]}\n",
+  "stderr": "",
+  "exit": 0
+}
