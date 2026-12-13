@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-18 · API 판 `0.1.0-draft.4` · **로컬 계약 후보, 구현 승인 아님**
-> 2026-12-14 · R38/R44 정책·R39·R42/R43 조건부 검토·R45·R47/R48 반영. 기획 PR #19·#22 병합 확인 뒤 R40 순서로 PR 준비. 저장/HTTP/실제 카카오 검증은 별도.
+> 작업 T277-18 · API 판 `0.1.0-draft.4` · **계약 검토판, 구현 승인 아님**
+> 2026-12-14 · R38/R44 정책·R39·R42/R43 조건부 검토·R45·R47/R48 반영. 기획 PR #19·#22 병합과 지정 main 포함을 확인해 R40 순서로 PR 준비. 저장/HTTP/실제 카카오 검증은 별도.
 
 ## 1. 근거·판·범위
 
@@ -17,18 +17,20 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 
 ### T277-18 현재 입력·호환성
 
-기준은 최신 `origin/main` **`ef070c7679d1a994a770fb60d19a980696784570`**다. 사전 검토 기준 `982de666a3dab4eadb1359fc77346ab7619ed9f0`와 DB.md·API.md·OpenAPI는 바이트가 같고, 그 뒤 기획의 로컬 시험 포털 본인 확인 보강(PR #18)·인프라/CI·로컬 실데이터 비밀 경계(PR #20)·서버 기반 F-1(PR #21)·읽기 만료/담당중 자동해소 기획(PR #23·#24) 변경을 관찰했다. 계약 범위는 GAP-10 공개 선택 목록/제출, G11-A~D 가입·재동의·종료, GAP-12 공급가 비움과 추가 지정 R42/R43의 G09-A·B·C·H·I 및 R45·R47/R48의 enqueue 읽기 상한·수집 지연·담당중 자동해소다. T277-08의 r7 문자열만으로 내용판을 식별하지 않고 아래 소스 커밋과 파일 해시를 고정한다.
+기준은 2026-12-14 최종 확인한 `origin/main` **`61b82d2645371181517ad022b7b3dafad4dab32b`**다. 사전 검토 기준 `982de666a3dab4eadb1359fc77346ab7619ed9f0`와 비교하면 API draft.3/OpenAPI는 동일하고 DB draft.6에는 PR #14의 §10.5 제한 인수·실제 개방 차단이 추가됐다. 기획 PR #19·#22·#23·#24와 보관 DB PR #14의 병합 커밋이 모두 이 main에 포함됨을 확인했다. 로컬 시험 포털 본인 확인(PR #18)·인프라/CI와 비밀 경계(PR #20)·F-1(PR #21)도 읽었다. 계약 범위는 GAP-10 공개 선택 목록/제출, G11-A~D 가입·재동의·종료, GAP-12 공급가 비움과 R42/R43의 G09-A·B·C·H·I 및 R45·R46·R47/R48①의 enqueue 읽기 상한·수집 지연·담당중 자동해소다. T277-08의 r7 문자열만으로 내용판을 식별하지 않고 아래 실제 병합 판·소스 커밋·파일 해시를 고정한다.
 
 | 입력 | 실제 판·소스 | 적용/검토 경계 |
 | --- | --- | --- |
-| 현재 main 기획 | SERVICE_SPEC·planning `52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5` · r7 문자열 유지 | 로컬 기간 공개 구매자 링크는 열지 않는 정책 유지. 공개 DTO 교정으로 신규 노출을 허가하지 않음 |
-| R38 기획 | [PR #19](https://github.com/tom783/sellerOrder/pull/19), 원문 head `d76072fa9059e7d7f89c6c933bd18c66a2acd172`·위키만 추가한 head `022d23beb459d42a013b16febc00b9b7d72b5d72` · BR-018·TRN-PRD-11·SCR-11·DEC-035 | **OPEN 관찰, main 미통합**. 승인된 정책 입력으로 인용하되 계약 PR/push는 병합 확인까지 대기. r7·BR-018판1 문자열은 유지됐으므로 내용 해시로 구별 |
-| DB | [DB draft.6](DB.md) · 마지막 변경 `39c1b2dfba34292514e32b6640624b641d7f14e9` · SHA-256 `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68` | §3.5·6.1·6.5·6.6·11.2.2-e·11.3 GAP-10~12. 최신 main에서도 동일. R39는 API 표현 **조건부 동의**, 현 DDL 충분 판정 아님 |
+| 현재 main 기획 | SERVICE_SPEC·planning `61b82d2645371181517ad022b7b3dafad4dab32b` · r7 문자열 유지 | R38/R44 및 PR23/24 통합. 로컬 기간 공개 구매자 링크를 열지 않는 정책 유지. 공개 DTO 교정으로 신규 노출을 허가하지 않음 |
+| R38 기획 | [PR #19](https://github.com/tom783/sellerOrder/pull/19) 병합 `b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab` · BR-018·TRN-PRD-11·SCR-11·DEC-035 | **MERGED·지정 main 포함**. 과거 원문 head d76072f와 위키 추가 head 022d23b는 역사 입력이며 최종 규범은 실제 병합 판. r7·BR-018판1 문자열은 유지돼 내용 해시로 구별 |
+| DB | [DB draft.6](DB.md) · 마지막 변경 `e1c0d49e6b50d75f341f7e40f776764d2f08dd26` · SHA-256 `61d83759eafddc811fe70c491e8b102742ad636c0c1def1c32f583166bbec344` | §3.5·6.1·6.5·6.6·10.5·11.2.2-e·11.3 GAP-10~12. R39는 API 표현 **조건부 동의**, 현 DDL 충분 판정 아님 |
+| 보관 물리 후속 | [PR #14](https://github.com/tom783/sellerOrder/pull/14) 병합 `ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6` · T277-26 | DB §10.5의 제한 primitive·불명 경로 차단만 인수. 계정 전체 파기/공유 분리·원장 증거 종료(T277-27), G11 및 T277-34/35/36 구현 완료가 아님 |
 | 첫 스키마 | [PR #6](https://github.com/tom783/sellerOrder/pull/6) 병합 `69c927cd085e07862e12638eabb224779e4d9c07` · R39 고정 관찰 main `178e9f367693c0603c8e20477b83419b06159d8f` | 현재 스키마/마이그레이션은 읽기만. 재동의·공개 선택 원본·비움 이력 지원을 가정하지 않음 |
 | 기존 API | draft.3 소스 `84f88f478012755bab360800d19ab1f21f25e23a` | API-KG-09와 DB GAP-10~12의 차이를 본 판에서 교정. T277-08의 검증은 아래 역사 기록이며 현재 실행 검증으로 재사용하지 않음 |
 | R42/R43 저장 초안/답 | [70dd826의 §§3·7](https://github.com/tom783/sellerOrder/blob/70dd826fba151a9f68ce86d5fc51c0a52ecb72a6/docs/db/T277-17-g09-convergence.md) · 문서 SHA `2f422c7ba4f0fa7dadab376127180174301be44fe9d99d1a0dc049a90423a9ca` | 초안 자체는 미정 표시가 남은 당시 문서다. R42 조건부 승인·R43 API/BE 답으로 수용한 A·B·C·H·I만 반영, 저장 구현은 T277-17 선행 |
-| R44 기획 | [PR #22](https://github.com/tom783/sellerOrder/pull/22) head `f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a`, SCR-04·DEC-009·010 | OPEN 관찰, main 미통합. 일정 첫 제안·연결별 신규 기본값·공급사 확인30~1440분/null120분을 정책 입력으로 인용 |
-| R45 기술 | main `52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5` TECH_SPEC0.2.1-p2 §1-5·FR-002·§4와 개발 총괄 답 | 서버 읽기 상한은 최초 scheduled_at 기준30/15/60분. 이 PR의 TECH_SPEC §1-5 표/규칙만 동기화, 실제 worker/F-2·전이 공백 별도 |
+| R44 기획 | [PR #22](https://github.com/tom783/sellerOrder/pull/22) 병합 `61b82d2645371181517ad022b7b3dafad4dab32b` · SCR-04·DEC-009·010 | **MERGED·지정 main 포함**. 일정 첫 제안·연결별 신규 기본값·공급사 확인30~1440분/null120분을 적용. 기존 값 추정 이관 없음 |
+| R45~R48 기술/기획 | R45 개발 총괄 결정·[PR #23](https://github.com/tom783/sellerOrder/pull/23) 병합 `52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5`·[PR #24](https://github.com/tom783/sellerOrder/pull/24) 병합 `ef070c7679d1a994a770fb60d19a980696784570` | enqueue 불변 상한30/15/60분, 승인된 만료 종결·수집 지연·담당중 자동해소. TECH_SPEC §1-5만 동기화. DB catalog/F-2 실제 구현·시험은 후속 |
+
 
 호환성: `OrderForm.lines`의 IntakeLine→OrderFormListing, `PublicForm.options`의 listingId/공개 이름 필수화, 공개 제출 lines의 listingId+quantity 전용화는 생성 타입을 바꾸는 변경이다. publicUrl은 required nullable로 바꾸어 최초 발급과 정제 재생을 구별한다. 첫 가입204는 유지하고 기존 receipt 확인200·오류·security 대안을 추가한다. 재동의 경로·전용 문맥은 추가 계약이며 기존 signup을 재사용해 seller를 만들지 않는다. 공급가 null은 비움 동작으로 해석하되 저장 writer 개방은 선행 조건을 따른다.
 
@@ -781,14 +783,14 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 | 작업 | 열기 전 필요한 저장/검증 | 개방 시점 |
 | --- | --- | --- |
-| T277-17 1차 | A/B/C/H의 독립 root/DAG·설정/연락처/점검 순서·typed 불변 입력/target/미리보기. I는 기존 저장 대조, R45 상한 전이 공백 별도 | 해당 CAS/CONN/COL/PO/RUN 모듈 쓰기 개방 전 |
+| T277-17 1차 | A/B/C/H의 독립 root/DAG·설정/연락처/점검 순서·typed 불변 입력/target/미리보기. I는 기존 저장 대조, 승인된 읽기 만료·수집 지연의 DB catalog/F-2 구현 별도 | 해당 CAS/CONN/COL/PO/RUN 모듈 쓰기 개방 전 |
 | F-1/F-2 소비자 | X-Expected-Revision 파서/지문·오류 registry/Problem·타입·동일 head 시험, R45 종류별 상수·PR23 전이/예외의 DB catalog 및 F-2 구현 시험 | draft.4 승인 뒤 소비자 PR, 해당 기능 개방 전 |
 | T277-34 | user→연결→세션/제한문맥→receipt 잠금, fresh DB 시각/최종 권한, TTL·불변 최초 유효 종료/효력 근거, 배포판 경합, 별도 재동의 문맥/receipt/CAS·불명 callback 경계 | **AUTH-1 구현 병합 전**. 그 전 개발 PR은 저장 경로를 닫은 상태만 허용 |
 | T277-36 | value/cleared·0/NULL CHECK, 기존 수치/최초판 UNIQUE 보존·옵션 잠금/CAS/증가 경계·과거 핀, 구 reader 전환 | **공급가 새 writer 개방 전** |
 | T277-35 | 선택 원본/접수/form/옵션 소속 복합 FK·UNIQUE·참조 불변, 현재 mapping/판매 가능성 재검사·원자 receipt/intake/lines | **공개 주문 제출 개방 전** |
-| T277-26/27 | 계정 전체 물리 파기·원장/백업·복구 차단의 실제 증거. 위 세 저장 작업과 별도 | **실제 전체 파기 증거 전 재가입 차단** |
+| T277-26/27 | #14의 T277-26 제한 primitive 인수와 계정 전체 물리 파기·원장/백업·복구 차단의 실제 증거를 구별. T277-27·G11 후속과 위 세 저장 작업은 별도 | **실제 전체 파기 증거 전 재가입 차단** |
 
-DB 진행 순서는 코디네이터 R40 입력의 26→17의 1차 G09-A/B/C/H PR→34→36→35다. 이 API 표현 합의가 작업 완료/DB 구현·운영 파기 승인·R27 검토 통과를 대신하지 않는다. 구현 코드·DB.md·스키마/마이그레이션·인프라/운영/CI는 수정하지 않는다. 추가 허용된 TECH_SPEC §1-5의 R45 표/규칙만 함께 맞춘다.
+DB 진행 순서는 코디네이터 R40 입력의 26→17의 1차 G09-A/B/C/H PR→34→36→35다. #14의 제한 인수로 26의 해당 단계만 병합됐고, 17/34/36/35 및 27의 실제 전체 파기 관문을 완료로 바꾸지 않는다. 이 API 표현 합의가 작업 완료/DB 구현·운영 파기 승인·R27 검토 통과를 대신하지 않는다. 구현 코드·DB.md·스키마/마이그레이션·인프라/운영/CI는 수정하지 않는다. 추가 허용된 TECH_SPEC §1-5의 R45 표/규칙만 함께 맞춘다.
 
 이전 r6의 DEC-034/BR-017 3판·TRN-CAN-06·기기 생애·DR-014·준비 수·회수 링크 공백은 지정 r7 커밋으로 해소됐다. 다중 주문 파일 보존의 INFRA KG-04도 4a34b82→0e01ff7 및 INFRA-draft-3에서 해소돼 다시 미정으로 남기지 않았다. 단일 공급처 세트/꺼짐→업데이트필요 TRN-DEV-11도 0e01ff7에서 반영했다. 실행 검증이 필요한 사항과 미정 정책을 구분한다.
 
@@ -1235,18 +1237,20 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 
 ### T277-18 현재 고정 입력
 
-revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version을 그대로 쓴다. r7/BR판 문자열을 임의 증분하지 않으며 R38의 본문/전이 의미는 아래 PR head와 해시로 고정한다. 기획 원장의 service_spec.sha256(본문·부록 분리 방식)과 실제 파일 전체 해시를 구별한다.
+revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version을 그대로 쓴다. 문자열을 임의 증분하지 않고 **최종 지정 main과 실제 병합 커밋**으로 내용판을 식별한다. 기획 원장의 service_spec.sha256(본문·부록 분리 방식)과 실제 파일 전체 해시를 구별한다. R38 원문 head d76072f와 R44 원문 head f6b0d73의 별도 기록은 당시 검토 입력이며 현재 main 통합 판을 대신하지 않는다.
 
 | 소스 | 파일 | 전체 SHA-256 |
 | --- | --- | --- |
-| main ef070c7679d1a994a770fb60d19a980696784570 | docs/FUNCTIONAL.md | `eeb117742bbfac0627d04a007ae3d02e8328e2ae3d1bd7818696767f94f3b958` |
-| main ef070c7679d1a994a770fb60d19a980696784570 | docs/SERVICE_SPEC.md | `a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819` |
-| main ef070c7679d1a994a770fb60d19a980696784570 | docs/planning/index.json | `5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4` |
-| R38 PR19 d76072fa9059e7d7f89c6c933bd18c66a2acd172 | docs/SERVICE_SPEC.md | `0539aefb5ea84fcf77f9a19cf7842c05fa2d0aef26ad7b0c54cfbefee1969bb3` |
-| R38 PR19 d76072fa9059e7d7f89c6c933bd18c66a2acd172 | docs/planning/index.json | `9b4ef85f11213b4219bac51a02faa362eca415ffcf5be70813ab43d854d08e6b` |
-| DB draft.6 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/DB.md | `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68` |
-| API draft.3 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/API.md | `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd` |
-| OpenAPI draft.3 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/openapi.yaml | `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b` |
+| main 61b82d2645371181517ad022b7b3dafad4dab32b | docs/FUNCTIONAL.md | `eeb117742bbfac0627d04a007ae3d02e8328e2ae3d1bd7818696767f94f3b958` |
+| main 61b82d2645371181517ad022b7b3dafad4dab32b | docs/SERVICE_SPEC.md | `689a480b11f61a25dc3b5c5bb191efe2ff56e52973489ec7b8b167680663ec7d` |
+| main 61b82d2645371181517ad022b7b3dafad4dab32b | docs/planning/index.json | `6b993ef731fdd852e2ee700d13e660990235933615d90b5c97b99be3dff8c41a` |
+| DB draft.6 61b82d2645371181517ad022b7b3dafad4dab32b | docs/contracts/DB.md | `61d83759eafddc811fe70c491e8b102742ad636c0c1def1c32f583166bbec344` |
+| API draft.3 61b82d2645371181517ad022b7b3dafad4dab32b | docs/contracts/API.md | `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd` |
+| OpenAPI draft.3 61b82d2645371181517ad022b7b3dafad4dab32b | docs/contracts/openapi.yaml | `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b` |
+| R38 PR19 병합 b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab | docs/SERVICE_SPEC.md | `4a7f4d4aeaaa90378e1215158c62c511c743a38ae47ad4f81e20d5e385df2f75` |
+| R38 PR19 병합 b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab | docs/planning/index.json | `f1adb6383c673af6d1285ce7aab6fb3381071d3948670fd19ea4dfbde1bbef98` |
+| R44 PR22 병합 61b82d2645371181517ad022b7b3dafad4dab32b | docs/SERVICE_SPEC.md | `689a480b11f61a25dc3b5c5bb191efe2ff56e52973489ec7b8b167680663ec7d` |
+| R44 PR22 병합 61b82d2645371181517ad022b7b3dafad4dab32b | docs/planning/index.json | `6b993ef731fdd852e2ee700d13e660990235933615d90b5c97b99be3dff8c41a` |
 
 ### R43/R44/R45 추가 고정 입력
 
@@ -1305,9 +1309,9 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 
 R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분으로 바뀌어도 원30분을 유지하고 저장값 누락은 현재값 fallback 없이 차단한다. 수집 지연의 상품null/빈옵션/연결1개·다른 예외의 상품명 제약·자동해소 상태의 서버 시각/이유 필수는 schema로 허용/거절한다. causeId=scope.connectionId·다른 범위 성공·중복/수동 조치 경합·알림0·조치 화면 유지의 실제 동작은 SCN-EXC-07/F-2 시험 선행이다.
 
-원격 CI 필수7잡은 현재 `.github/workflows/ci.yml`의 **setup·static·unit·integration·contract·build·e2e-smoke**다. PR #19·#22가 아직 열려 있어 이 후보를 push/PR하지 않았고 **현재 PR head CI 통과 판정은 없다**. 문서 변경은 scope상 code/server=false여서 CI의 일부 잡은 문서 전용 단계로 성공할 수 있으며 이를 DB/HTTP 시험 통과로 쓰지 않는다. PR 개방 후 그 정확한 headSha의7잡을 확인하고 리뷰/실패를 관리한다.
+원격 CI 필수7잡은 현재 `.github/workflows/ci.yml`의 **setup·static·unit·integration·contract·build·e2e-smoke**다. PR #19·#22의 병합과 지정 main 포함을 확인했다. 이 문서의 로컬 검증 시점에는 **현재 계약 PR head의 CI 판정이 없으며**, 개방 뒤 해당 head 결과를 PR/인계에 기록한다. 문서 변경은 scope상 code/server=false여서 CI의 일부 잡은 문서 전용 단계로 성공할 수 있으며 이를 DB/HTTP 시험 통과로 쓰지 않는다. PR 개방 후 그 정확한 headSha의7잡을 확인하고 리뷰/실패를 관리한다.
 
-2026-12-14 01:24 KST 로컬 결과: **정적 검증 통과**. 고유 operationId151/경로141·공용 schema152, 전체 필드/required/null·오류/권한/화면/전이·metadata 유일성 대조 및 입력·응답 경계196사례를 포함한 보조 확인7,031개 실패0이다. R47/R48의 불변 저장 시각·정책값 변경/누락 차단·연결 예외 상품null/기존 상품명 제약·자동해소 시각/이유를 추가 대조했다. Redocly2.91.0 오류0·경고14는 draft.3 baseline과 rule/pointer14개가 동일하다. 기획 검사·git diff --check 종료0, TECH_SPEC §1-5 밖 바이트 불변이다. 검증 도구의 QueryWindow fixture/DELETE 인지와 시스템 전이 metadata 중복을 교정한 뒤 최종 대조했으며 마지막에는 이 결과 문장만 추가했다. **HTTP·실제 DB/DDL/경합·OIDC/카카오 실호출·provider 재확인·운영 파기/원장/복원·F-1/F-2 새 소비자 실행은 하지 않았다.** R39/R42/R43 조건부 동의·PR23 정책 승인과 구현/운영 검증을 분리한다.
+2026-12-14 01:39 KST 로컬 결과: **정적 검증 통과**. 고유 operationId151/경로141·공용 schema152, 전체 필드/required/null·오류/권한/화면/전이·metadata 유일성 대조 및 입력·응답 경계196사례를 포함한 보조 확인7,058개 실패0이다. 지정 main 61b82d2의 PR19/22/14/23/24 포함·병합 blob/현재 파일 해시, R47/R48①의 불변 저장 시각·정책값 변경/누락 차단·연결 예외 상품null/기존 상품명 제약·자동해소 시각/이유를 대조했다. Redocly2.91.0 오류0·경고14는 draft.3 baseline과 rule/pointer14개가 동일하다. 기획 검사·git diff --check 종료0, TECH_SPEC §1-5 밖 바이트 불변이다. wiki-flush는 대기 줄0·변경0이며 최종 전수 검증 뒤에는 이 결과 문장만 추가했다. **HTTP·실제 DB/DDL/경합·OIDC/카카오 실호출·provider 재확인·운영 파기/원장/복원·F-1/F-2 새 소비자 실행은 하지 않았다.** R39/R42/R43 조건부 동의·PR23 정책 승인과 구현/운영 검증을 분리한다.
 
 ### T277-08 당시 실행 기록(현재 판정 아님)
 

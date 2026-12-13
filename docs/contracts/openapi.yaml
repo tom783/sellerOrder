@@ -24,23 +24,25 @@ tags:
   description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: 로컬 계약 후보. R39·R42/R43 조건부 검토·R44/R45·R47/R48 및 PR23/24 반영. R40의 PR19·22 병합 확인 전 PR/push 보류, 저장/소비자 구현 승인 아님.
-x-planning-commit: ef070c7679d1a994a770fb60d19a980696784570
+x-contract-status: 계약 검토판. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
+x-planning-commit: 61b82d2645371181517ad022b7b3dafad4dab32b
 x-input-provenance:
-  mainCommit: ef070c7679d1a994a770fb60d19a980696784570
+  mainCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
   planning:
     pr: https://github.com/tom783/sellerOrder/pull/19
-    observedHead: 022d23beb459d42a013b16febc00b9b7d72b5d72
-    status: OPEN 관찰; main 통합 아님
+    status: MERGED·지정 main 포함
     revision: r7-draft-2026-12-12
-    serviceSpecSha256: 0539aefb5ea84fcf77f9a19cf7842c05fa2d0aef26ad7b0c54cfbefee1969bb3
-    planningSha256: 9b4ef85f11213b4219bac51a02faa362eca415ffcf5be70813ab43d854d08e6b
+    serviceSpecSha256: 4a7f4d4aeaaa90378e1215158c62c511c743a38ae47ad4f81e20d5e385df2f75
+    planningSha256: f1adb6383c673af6d1285ce7aab6fb3381071d3948670fd19ea4dfbde1bbef98
     references:
     - BR-018
     - TRN-PRD-11
     - SCR-11
     - DEC-035
     sourceHead: d76072fa9059e7d7f89c6c933bd18c66a2acd172
+    historicalObservedHead: 022d23beb459d42a013b16febc00b9b7d72b5d72
+    mergedHead: 170dc325725aa2c38045b619aca654f23c880cd5
+    mergeCommit: b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab
   dbReview:
     request: R39
     status: API 표현 조건부 동의; 현 DDL 충분하지 않음
@@ -50,7 +52,7 @@ x-input-provenance:
     T277-34: AUTH-1 구현 병합 전 인증·최초 유효 탈퇴·제한 재동의 저장/receipt/CAS. 그 전 개발 PR은 저장 경로 비개방만 허용.
     T277-36: 공급가 새 writer 개방 전 비움 이력 및 구 reader 전환.
     T277-35: 공개 제출 개방 전 선택 원본 FK/불변·동일 transaction 검증/접수.
-    T277-26/27: 계정 물리 파기·원장/복구는 별도 관문. 실제 전체 파기 증거 전 재가입 차단.
+    T277-26/27: '#14의 T277-26 제한 인수 병합. 계정 전체 파기·원장/복구(T277-27/G11)는 별도 관문, 실제 전체 파기 증거 전 재가입 차단.'
   r43:
     sourceCommit: 70dd826fba151a9f68ce86d5fc51c0a52ecb72a6
     file: docs/db/T277-17-g09-convergence.md
@@ -58,10 +60,12 @@ x-input-provenance:
     status: R42 조건부 승인·R43 API/BE 답을 적용. 원 초안의 미정 문장은 이 답으로 대체, 저장 구현 아님.
   r44:
     pr: https://github.com/tom783/sellerOrder/pull/22
-    observedHead: f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a
-    status: OPEN 관찰; main 통합 아님
-    serviceSpecSha256: cfa46067c83b27b48ae59269f34768e9aaa9a4aa3c39b7c4d3ae964f1649191e
-    planningSha256: f40a226f0031c9443f498aed90d398a3a0d8dbb7b25fa2faca5ea83dc6d627c6
+    status: MERGED·지정 main 포함
+    serviceSpecSha256: 689a480b11f61a25dc3b5c5bb191efe2ff56e52973489ec7b8b167680663ec7d
+    planningSha256: 6b993ef731fdd852e2ee700d13e660990235933615d90b5c97b99be3dff8c41a
+    historicalObservedHead: f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a
+    mergedHead: 503af3ac190a417187208a7367d311cf4bfbce52
+    mergeCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
   r45:
     source: 개발 총괄 기술 결정, TECH_SPEC 0.2.1-p2 §1-5·FR-002·§4
     baseCommit: 81c85b89de64c56b58eb9ee9f86a7325cbdba6ea
@@ -69,7 +73,7 @@ x-input-provenance:
       order.collect: 30
       claim.read: 15
       product.list: 60
-    status: API/TECH_SPEC 문서 반영 허용. 실제 worker/F-2 구현·실측 및 상태 전이 공백 별도.
+    status: API/TECH_SPEC §1-5 반영 허용. R46 만료 종결 정책 승인 완료, DB catalog/F-2 구현·실측은 후속.
   r46:
     planningPr: https://github.com/tom783/sellerOrder/pull/23
     mergeCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
@@ -94,6 +98,15 @@ x-input-provenance:
     - TRN-EXC-12
     scenarios:
     - SCN-EXC-07
+  observedAt: 2026-12-14 KST
+  currentPlanning:
+    commit: 61b82d2645371181517ad022b7b3dafad4dab32b
+    serviceSpecSha256: 689a480b11f61a25dc3b5c5bb191efe2ff56e52973489ec7b8b167680663ec7d
+    planningSha256: 6b993ef731fdd852e2ee700d13e660990235933615d90b5c97b99be3dff8c41a
+  retentionImplementation:
+    pr: https://github.com/tom783/sellerOrder/pull/14
+    mergeCommit: ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6
+    status: MERGED·DB §10.5 제한 primitive/차단 인수. 계정 전체 파기·T277-27/G11·34/35/36 완료 아님.
 x-planning-revision: r7-draft-2026-12-12
 x-planning-policy-versions:
   BR-001: '1'
@@ -519,10 +532,10 @@ x-counterparts:
   db:
     path: DB.md
     version: 0.1.0-draft.6
-    sourceCommit: 39c1b2dfba34292514e32b6640624b641d7f14e9
-    observedMainCommit: ef070c7679d1a994a770fb60d19a980696784570
-    sha256: 3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68
-    status: §3.5·6.1·6.5·6.6·11.2.2-e·11.3 대조. R39 조건부 검토, 저장 구현 완료 아님.
+    sourceCommit: e1c0d49e6b50d75f341f7e40f776764d2f08dd26
+    observedMainCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
+    sha256: 61d83759eafddc811fe70c491e8b102742ad636c0c1def1c32f583166bbec344
+    status: §3.5·6.1·6.5·6.6·10.5·11.2.2-e·11.3 대조. R39 조건부 검토·PR14 제한 인수, G11/선택 원본/비움 저장 및 계정 전체 파기 완료 아님.
   infra:
     path: /Users/hellground/dev/sellerOrder/docs/contracts/INFRA.md
     version: INFRA-draft-3
