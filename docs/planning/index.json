@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "0bf112615f2f502229f3326f394d6cb9508eadabed18e5339496ed1f92698cf9"
+      "sha256": "6bb55036ba2867a375da2c12b0f1753ee1ab293d89571a0c1f5787aa426e7e4d"
     }
   },
   "stories": [
@@ -2084,6 +2084,20 @@
           "policy_ids": []
         },
         {
+          "id": "TRN-ORD-34",
+          "from": "매칭필요",
+          "to": "이행중단",
+          "actor": "시스템",
+          "event": "상품 연결 전에 판매처에서 취소 완료 확인(고객 즉시 취소)",
+          "condition": "판매처 상태=취소 완료 AND 발주 전송 전",
+          "feedback": "“취소 완료 — 발주 안 함”",
+          "effects": "이행 종료. 상품 연결 목록의 영향 주문 수에서 빼고, 그 (판매처·상품 ID·옵션)에 남은 매칭필요 주문이 없으면 “상품 매칭 필요” 예외를 자동 해소(TRN-EXC-04·07·11·12). 상품 연결 규칙 자체는 판매자가 나중에 만들 수 있다. 가림 시계는 BR-009 보관 시계의 시작과 같다",
+          "policy_ids": [
+            "BR-009",
+            "BR-014"
+          ]
+        },
+        {
           "id": "TRN-ORD-08",
           "from": "발주대기",
           "to": "발주전송됨",
@@ -2903,7 +2917,7 @@
           "event": "판매처 상태가 이미 취소 완료(고객 즉시 취소)",
           "condition": "판매처 상태=취소 완료 AND 발주 전송 전",
           "feedback": "주문 행 “취소됨”",
-          "effects": "이행 축 보류→이행중단, 발주서에서 제외",
+          "effects": "이행 축 매칭필요 또는 발주보류 → 이행중단(TRN-ORD-34·TRN-ORD-07), 발주서에서 제외",
           "policy_ids": []
         },
         {
@@ -7423,6 +7437,26 @@
         "BR-014"
       ],
       "nonvisual_reason": "SCR-11 기기 목록은 흐름 확정 화면 밖. 화면 상태는 디자인 보충 장에서 확인"
+    },
+    {
+      "id": "SCN-ORD-17",
+      "behavior_id": "BEH-ORDER",
+      "kind": "boundary",
+      "given_state": "매칭필요",
+      "steps": [
+        "TRN-ORD-34"
+      ],
+      "expected_state": "이행중단",
+      "expected": [
+        "상품 연결 전에 고객이 즉시 취소한 주문은 매칭 없이 이행중단이 되고 발주서에 들어가지 않는다",
+        "그 상품·옵션에 남은 매칭필요 주문이 없으면 “상품 매칭 필요” 예외가 자동 해소된다"
+      ],
+      "visual_checks": [],
+      "nonvisual_reason": "배경 판단, 피드백 문구는 TRN-ORD-07과 같음",
+      "policy_ids": [
+        "BR-009",
+        "BR-014"
+      ]
     }
   ],
   "journeys": [
@@ -7719,7 +7753,8 @@
           "condition": "발주 전 고객 즉시 취소",
           "scenario_ids": [
             "SCN-CAN-01",
-            "SCN-ORD-03"
+            "SCN-ORD-03",
+            "SCN-ORD-17"
           ],
           "outcome": "발주서에서 자동 제외"
         },
