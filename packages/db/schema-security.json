@@ -1,7 +1,8 @@
 {
   "migrationChecksums": {
     "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
-    "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+    "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
   },
   "schema": [
     {
@@ -121,6 +122,16 @@
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
         "sellerorder_cleanup=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "asset_intakes",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=ar/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -617,6 +628,16 @@
       ]
     },
     {
+      "relname": "retention_steps",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_cleanup=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "runner_commands",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -701,7 +722,9 @@
       "owner": "sellerorder_owner",
       "relrowsecurity": false,
       "relforcerowsecurity": false,
-      "acl": null
+      "acl": [
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
     },
     {
       "relname": "seller_sessions",
@@ -994,119 +1017,161 @@
       ]
     },
     {
-      "relname": "file_assets",
-      "attname": "object_key",
+      "relname": "intakes",
+      "attname": "id",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "file_assets",
-      "attname": "local_temp_ref",
+      "relname": "intakes",
+      "attname": "seller_id",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "file_assets",
-      "attname": "delete_due_at",
+      "relname": "intakes",
+      "attname": "seller_confirmed_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "file_assets",
-      "attname": "deleted_at",
+      "relname": "intakes",
+      "attname": "payment_due_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "file_assets",
-      "attname": "updated_at",
+      "relname": "intakes",
+      "attname": "state",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "encrypted_name",
+      "relname": "intakes",
+      "attname": "auto_discard_due_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "encrypted_phone",
+      "relname": "intakes",
+      "attname": "pii_purge_due_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "phone_kind",
+      "relname": "intakes",
+      "attname": "pii_purged_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "encrypted_address",
+      "relname": "intakes",
+      "attname": "retention_base_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "encrypted_postcode",
+      "relname": "intakes",
+      "attname": "record_purge_due_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "encrypted_memo",
+      "relname": "intakes",
+      "attname": "retention_policy_revision",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "privacy_state",
+      "relname": "order_items",
+      "attname": "id",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "masked_at",
+      "relname": "order_items",
+      "attname": "seller_id",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "mask_due_at",
+      "relname": "order_items",
+      "attname": "retention_base_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "restore_reapplied_at",
+      "relname": "order_items",
+      "attname": "record_purge_due_at",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     },
     {
-      "relname": "order_recipients",
-      "attname": "updated_at",
+      "relname": "order_items",
+      "attname": "retention_policy_revision",
       "acl": [
-        "sellerorder_cleanup=w/sellerorder_owner"
+        "sellerorder_cleanup=r/sellerorder_owner"
       ]
     }
   ],
   "functions": [
+    {
+      "proname": "so_asset_has_targets",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_asset_intake_membership",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_asset_membership_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_asset_membership_immutable",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_asset_retention_due",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
     {
       "proname": "so_closure_guard",
       "prosecdef": true,
@@ -1137,10 +1202,45 @@
       ]
     },
     {
+      "proname": "so_discard_evidence_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_discard_intake",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_event_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_file_retention_write_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_finish_asset_purge",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -1178,6 +1278,46 @@
       ]
     },
     {
+      "proname": "so_intake_discard_rule",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_intake_line_retention_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_intake_order_evidence",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_intake_order_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_intake_retention_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_oidc_consume_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1191,7 +1331,153 @@
       ]
     },
     {
+      "proname": "so_order_retention_write_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_prepare_asset_purge",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_prepare_asset_purge_primitive",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_purge_account",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_purge_pii",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_purge_record",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_purge_record_primitive",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_recipient_retention_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_refresh_order_retention",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_relational_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_context",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_delete_allowed",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_five_years",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_hours",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_parent_lock",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_policy",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_refresh_trigger",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_retention_source_evidence",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

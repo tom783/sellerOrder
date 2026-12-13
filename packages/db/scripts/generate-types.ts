@@ -9,6 +9,7 @@ type Column = {
   type_name: string;
   not_null: boolean;
   has_default: boolean;
+  generated: boolean;
   checks: string[] | null;
 };
 const immutable = new Set([
@@ -25,7 +26,7 @@ try {
   await client.query("BEGIN READ ONLY");
   const { rows } = await client.query<Column>(`
     SELECT c.relname AS table_name,a.attname AS column_name,t.typname AS type_name,
-      a.attnotnull AS not_null,a.atthasdef AS has_default,
+      a.attnotnull AS not_null,a.atthasdef AS has_default,a.attgenerated<>'' AS generated,
       (SELECT array_agg(pg_get_constraintdef(k.oid)) FROM pg_constraint k
        WHERE k.conrelid=c.oid AND k.contype='c' AND k.conkey=ARRAY[a.attnum]) AS checks
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -58,7 +59,9 @@ try {
         }
       }
       if (!col.not_null) selected += " | null";
-      if (immutable.has(table)) {
+      if (col.generated) {
+        selected = `ColumnType<${selected}, never, never>`;
+      } else if (immutable.has(table)) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;
       } else if (col.has_default) selected = `Generated<${selected}>`;
       lines.push(`  ${col.column_name}: ${selected};`);

@@ -22,7 +22,8 @@ try {
   const roles = (await client.query("SELECT rolname,rolsuper,rolcanlogin,rolbypassrls,pg_has_role(oid,'sellerorder_owner','MEMBER') owner_member FROM pg_roles WHERE rolname LIKE 'sellerorder_%' ORDER BY rolname")).rows;
   const schema = (await client.query("SELECT nspname,pg_get_userbyid(nspowner) owner,(SELECT array_agg(x::text ORDER BY x::text) FROM unnest(nspacl) x) acl FROM pg_namespace WHERE nspname='public'")).rows;
   const tables = (await client.query(`SELECT c.relname,pg_get_userbyid(c.relowner) owner,c.relrowsecurity,c.relforcerowsecurity,
-      (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(c.relacl) x) acl
+      -- pg_dump/restore는 기본 owner-only ACL을 NULL로 복원할 수 있다. 유효 기본 ACL로 정규화한다.
+      (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(coalesce(c.relacl,acldefault('r',c.relowner))) x) acl
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND c.relkind='r' ORDER BY c.relname`)).rows;
   const columns = (await client.query(`SELECT c.relname,a.attname,

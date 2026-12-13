@@ -1,0 +1,30 @@
+{
+  "구현_head": "b14e4528bfba360e469026b65179c1e50b4dbd2a",
+  "관찰_UTC": "2026-12-13T15:06:03.676101+00:00",
+  "검증등급": "V2",
+  "DB_입력_SHA256": {
+    "packages/db/README.md": "44f361c9bdbc904c55823a5b3d98f744fc438cd41fde7a1a760e91670f236917",
+    "packages/db/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+    "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+    "packages/db/migrations/20261213143000_order_retention.sql": "8efb0850c0971cee8df58f189d0b5c823165166ac0fe3aff9c47049694551956",
+    "packages/db/package.json": "f51168d28250ba4274a887d6069a6d02b7a8805eeaab40a0bf179148ef5eb0af",
+    "packages/db/schema-security.json": "d2e364b16c7f565c9fe641be994c6e4c3ecd53d1fc88cd106872b3e39cc03c1a",
+    "packages/db/schema.sql": "1ab3a849b2636f099a0e24e8e9c3f939b34d56b21e7e3be8bfea3ccfb0a6f8d5",
+    "packages/db/scripts/generate-types.ts": "5ac9c06cd7c21c7ba299d7ab5e95f7aea60110b25680b37aee6a09f12d64f4e4",
+    "packages/db/scripts/prepare-isolated.ts": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c",
+    "packages/db/scripts/schema-snapshot.ts": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f",
+    "packages/db/scripts/verify-constraints.ts": "30b5f09d40d6d265d7e86a5ab771832027c141de8e154fcf9310d97eba5f16b6",
+    "packages/db/scripts/verify-migrations.ts": "c99839e69fdef2436e0fa7cdfc758c0c0403d05733b2e1ee3caab11b978b5ea3",
+    "packages/db/scripts/verify-retention-concurrency.ts": "1c529f25d91929c3ff65894718cb882c824362d038a9fefaaeb78abe6a92b36d",
+    "packages/db/scripts/verify-retention-plans.ts": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178",
+    "packages/db/scripts/verify-retention-restore.ts": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63",
+    "packages/db/scripts/verify-retention-suite.ts": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730",
+    "packages/db/scripts/verify-retention-upgrade.ts": "d64f6f70fd7860dd0a19b47ed447939f996232eab7455303c16e654f3edf37b8",
+    "packages/db/scripts/verify-retention.ts": "b0e0dd1b4a38e272e13f03c6896cd4e5bd5ec3be3fcb3666ac06a70c7cfc3e94",
+    "packages/db/src/database.ts": "16e1ca3d75503cfa56e81734496a5f3ab00926fc4e60406358dabc9fea134d03",
+    "packages/db/src/index.test.ts": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6",
+    "packages/db/src/index.ts": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776",
+    "packages/db/tsconfig.json": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+  }
+}
