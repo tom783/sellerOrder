@@ -16,6 +16,8 @@ def accept_key(key):
 
 
 class Fixture(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
     def do_GET(self):
         if self.headers.get('Upgrade', '').lower() == 'websocket':
             self.send_response(101)
