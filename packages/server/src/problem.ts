@@ -3,7 +3,7 @@ import { errorStatus, problemSchema, type ErrorCode, type Problem } from "@selle
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
-  readonly options: Pick<Problem, "currentRevision" | "retryAfterSeconds" | "errors">;
+  readonly options: Pick<Problem, "currentRevision" | "retryAfterSeconds" | "errors" | "accountClosure">;
   constructor(code: ErrorCode, options: ApiError["options"] = {}) {
     super(code);
     this.code = code;

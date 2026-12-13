@@ -666,8 +666,9 @@ paths:
     get:
       operationId: startKakaoLogin
       summary: 카카오 로그인 시작
-      description: 공유와 동일한 카카오 개발자 앱에서 OIDC 인가 코드 흐름을 시작한다. 서버가 일회용 state·nonce를 만들고 브라우저에 묶는다. 설정된 콜백과 openid와 닉네임 제공에 필요한 profile_nickname만 요청한다. 자격 응답은
-        캐시하지 않는다. 로그인 거래와 쿠키는 서버 발급+10분 절대 만료(기술 수치). 같은 출처/일회 state·nonce hash. callback 잠금 뒤 DB 시각>=expiresAt이면 거절, 재시도로 만료 연장 없음.
+      description: 공유와 동일한 카카오 개발자 앱에서 OIDC 인가 코드 흐름을 시작한다. 서버가 일회용 state·nonce를 만들고 브라우저에 묶는다. 설정된 콜백과 openid와 닉네임 제공에 필요한 profile_nickname만 요청한다. 자격 응답은 캐시하지
+        않는다. 로그인 거래와 쿠키는 서버 발급+10분 절대 만료(기술 수치). 같은 출처/일회 state·nonce hash. callback 잠금 뒤 DB 시각>=expiresAt이면 거절, 재시도로 만료 연장 없음. 10분 OIDC 거래·15분 signup/재동의·12시간
+        owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       tags:
       - auth
       security: []
@@ -709,10 +710,11 @@ paths:
     get:
       operationId: completeKakaoLogin
       summary: 카카오 로그인 콜백
-      description: 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의 정상 완료 계정은 so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의 필수 문서 변경은
-        so_reconsent(15분 절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를 만들지 않는다. 최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로
-        차단하고 accountClosure를 제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계 없음. 실제 전체 파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은
-        T277-34, 실제 파기는 T277-26/27 관문.
+      description: 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의 정상 완료 계정은 so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의 필수 문서 변경은 so_reconsent(15분
+        절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를 만들지 않는다. 최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로 차단하고 accountClosure를
+        제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계 없음. 실제 전체 파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은 T277-34, 실제 파기는 T277-26/27
+        관문. worker가 인가 코드를 교환하고 ID 토큰 서명·iss·aud·exp·nonce를 검증한다. web은 같은 호스트의 인증된 web→worker 내부 요청으로 이를 맡기며 worker는 검증된 sub와 닉네임 두 값만 web에 전달한다. 인가 코드·토큰·관리자
+        키 원문을 브라우저 응답이나 로그에 넣지 않는다. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       tags:
       - auth
       security:
@@ -739,7 +741,8 @@ paths:
                 format: uri-reference
             Set-Cookie:
               required: true
-              description: so_session 또는 so_signup 또는 so_reconsent 중 해당 문맥 하나를 발급. 같은 브라우저의 다른 권한 쿠키는 만료한다. 제한 문맥을 owner로 인정하지 않는다.
+              description: so_session 또는 so_signup 또는 so_reconsent 중 해당 문맥 하나를 발급. 같은 브라우저의 다른 권한 쿠키는 만료한다. 제한 문맥을 owner로 인정하지 않는다. so_signup은 Secure·HttpOnly·SameSite=Lax를
+                사용한다.
               schema:
                 type: string
         '400':
@@ -794,14 +797,18 @@ paths:
         schema:
           type: string
           minLength: 1
-      x-guard: 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의 정상 완료 계정은 so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의 필수 문서 변경은 so_reconsent(15분
-        절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를 만들지 않는다. 최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로 차단하고 accountClosure를
-        제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계 없음. 실제 전체 파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은 T277-34, 실제 파기는 T277-26/27
-        관문.
-      x-technical-effect: 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의 정상 완료 계정은 so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의
-        필수 문서 변경은 so_reconsent(15분 절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를 만들지 않는다. 최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로
-        차단하고 accountClosure를 제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계 없음. 실제 전체 파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은
-        T277-34, 실제 파기는 T277-26/27 관문.
+      x-guard: code와 error 중 하나만 받는다. 유효한 state의 첫 처리만 인가 코드를 교환하며 소비·만료된 거래는 새 OIDC로 시작한다. 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의 정상 완료 계정은
+        so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의 필수 문서 변경은 so_reconsent(15분 절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를 만들지 않는다.
+        최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로 차단하고 accountClosure를 제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계 없음. 실제 전체
+        파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은 T277-34, 실제 파기는 T277-26/27 관문. worker가 인가 코드를 교환하고 ID 토큰 서명·iss·aud·exp·nonce를 검증한다.
+        web은 같은 호스트의 인증된 web→worker 내부 요청으로 이를 맡기며 worker는 검증된 sub와 닉네임 두 값만 web에 전달한다. 인가 코드·토큰·관리자 키 원문을 브라우저 응답이나 로그에 넣지 않는다. 10분 OIDC 거래·15분 signup/재동의·12시간
+        owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
+      x-technical-effect: code와 error 중 하나만 받는다. 유효한 state의 첫 처리만 인가 코드를 교환하며 소비·만료된 거래는 새 OIDC로 시작한다. 로그인 거래·쿠키의 10분 절대 만료와 state/nonce·단일 소비 CAS를 검사한다. 검증 sub의
+        정상 완료 계정은 so_session(12시간 절대), 가입 미완료는 so_signup(15분 절대), 기존 seller의 필수 문서 변경은 so_reconsent(15분 절대 제안)와 재동의 화면으로 303. 재동의 문맥은 seller 일반 권한이 없고 새 seller를
+        만들지 않는다. 최초 유효 탈퇴 접수부터 30일 및 기한 뒤 전체 파기 증거 대기 중에는 ACCOUNT_CLOSURE_PENDING(403)으로 차단하고 accountClosure를 제공한다. 귀속 불명은 KAKAO_LINK_UNCONFIRMED(403), 파기 시계
+        없음. 실제 전체 파기·복구 차단 확인 뒤 같은 카카오로 신규 user/seller·신규 동의만 가능하며 과거 계정 연결 없음. DB 저장은 T277-34, 실제 파기는 T277-26/27 관문. worker가 인가 코드를 교환하고 ID 토큰 서명·iss·aud·exp·nonce를
+        검증한다. web은 같은 호스트의 인증된 web→worker 내부 요청으로 이를 맡기며 worker는 검증된 sub와 닉네임 두 값만 web에 전달한다. 인가 코드·토큰·관리자 키 원문을 브라우저 응답이나 로그에 넣지 않는다. 10분 OIDC 거래·15분 signup/재동의·12시간
+        owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       x-state-transitions: []
       x-idempotency:
         required: false
@@ -878,7 +885,7 @@ paths:
         판 GET 후 새 행동 키). 기존 receipt는 같은 user·operation·UUID·정규화 digest로만 확인한다. 교체 proof는 원 source session·원 15분 만료/명시 회수 상한 전, 현재 owner는 같은 user의 기존 receipt만
         가능하다. 성공 재생 200 ConsentReceiptResult, Set-Cookie/CSRF 복원·세션 신규 발급 없음. 기존 거절은 최초 409/422 재생, processing은 409 CONSENT_SUBMISSION_PENDING. 기존 키 다른 digest는
         409 IDEMPOTENCY_KEY_REUSED, 교체 proof/owner의 새 키는 403 CONSENT_REPLAY_ONLY. 만료/회수 proof는 401 SIGNUP_SESSION_INVALID, 재동의 필요 owner는 403 RECONSENT_REQUIRED,
-        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인.
+        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       tags:
       - auth
       security:
@@ -976,13 +983,13 @@ paths:
         판 GET 후 새 행동 키). 기존 receipt는 같은 user·operation·UUID·정규화 digest로만 확인한다. 교체 proof는 원 source session·원 15분 만료/명시 회수 상한 전, 현재 owner는 같은 user의 기존 receipt만
         가능하다. 성공 재생 200 ConsentReceiptResult, Set-Cookie/CSRF 복원·세션 신규 발급 없음. 기존 거절은 최초 409/422 재생, processing은 409 CONSENT_SUBMISSION_PENDING. 기존 키 다른 digest는
         409 IDEMPOTENCY_KEY_REUSED, 교체 proof/owner의 새 키는 403 CONSENT_REPLAY_ONLY. 만료/회수 proof는 401 SIGNUP_SESSION_INVALID, 재동의 필요 owner는 403 RECONSENT_REQUIRED,
-        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인.
+        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       x-technical-effect: 有効 signup의 신규 요청은 활성 세 문서판·필수 두 동의를 검증한다. user→현재 연결→세션→receipt 잠금 뒤 fresh DB 시각·만료/회수/종료·최종 권한을 재검사하고 문서 배포판 교체와 직렬화한다. 세 사건 agree/decline(선택
         생략=false)·seller 최초 생성·owner session·signup 교체·receipt를 원자 commit한 첫 성공만 204와 새 쿠키. 필수 false는 422 SIGNUP_CONSENT_REQUIRED, 판 변경은 409 CONSENT_VERSION_CONFLICT(새
         판 GET 후 새 행동 키). 기존 receipt는 같은 user·operation·UUID·정규화 digest로만 확인한다. 교체 proof는 원 source session·원 15분 만료/명시 회수 상한 전, 현재 owner는 같은 user의 기존 receipt만
         가능하다. 성공 재생 200 ConsentReceiptResult, Set-Cookie/CSRF 복원·세션 신규 발급 없음. 기존 거절은 최초 409/422 재생, processing은 409 CONSENT_SUBMISSION_PENDING. 기존 키 다른 digest는
         409 IDEMPOTENCY_KEY_REUSED, 교체 proof/owner의 새 키는 403 CONSENT_REPLAY_ONLY. 만료/회수 proof는 401 SIGNUP_SESSION_INVALID, 재동의 필요 owner는 403 RECONSENT_REQUIRED,
-        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인.
+        종료/귀속불명은 차단. owner 쿠키 유실은 새 OIDC 로그인. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       x-state-transitions: []
       x-idempotency:
         required: true
@@ -1050,12 +1057,12 @@ paths:
     post:
       operationId: submitReconsents
       summary: 기존 판매자의 필수 문서 재동의 제출
-      description: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가. 현재 필수
-        두 판/true를 잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키 발급. 새
-        seller·가입 완료 재설정·기존 업무 연결 변경 없음. 선택 소식의 기존 agree/decline/withdraw와 그 판은 그대로 보존. 필수 false는422 RECONSENT_CONSENT_REQUIRED, 판 변경409 후 최신 GET·새 행동 키.
-        user+operation+UUID·두 판/boolean digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII, 거절
-        원오류, processing409). 다른 digest409, 교체 proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이
-        지원한다고 가정하지 않으며 T277-34 구현/경합 검증 전 저장 경로 개방 금지.
+      description: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가. 현재 필수 두
+        판/true를 잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키 발급. 새 seller·가입
+        완료 재설정·기존 업무 연결 변경 없음. 선택 소식의 기존 agree/decline/withdraw와 그 판은 그대로 보존. 필수 false는422 RECONSENT_CONSENT_REQUIRED, 판 변경409 후 최신 GET·새 행동 키. user+operation+UUID·두
+        판/boolean digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII, 거절 원오류, processing409). 다른 digest409,
+        교체 proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이 지원한다고 가정하지 않으며 T277-34 구현/경합 검증 전 저장
+        경로 개방 금지. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       tags:
       - auth
       security:
@@ -1148,18 +1155,18 @@ paths:
               $ref: '#/components/schemas/ReconsentSubmission'
       x-known-gaps:
       - KG-10
-      x-guard: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가. 현재 필수 두
-        판/true를 잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키 발급. 새 seller·가입
+      x-guard: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가. 현재 필수 두 판/true를
+        잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키 발급. 새 seller·가입 완료 재설정·기존
+        업무 연결 변경 없음. 선택 소식의 기존 agree/decline/withdraw와 그 판은 그대로 보존. 필수 false는422 RECONSENT_CONSENT_REQUIRED, 판 변경409 후 최신 GET·새 행동 키. user+operation+UUID·두 판/boolean
+        digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII, 거절 원오류, processing409). 다른 digest409, 교체
+        proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이 지원한다고 가정하지 않으며 T277-34 구현/경합 검증 전 저장 경로
+        개방 금지. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
+      x-technical-effect: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가. 현재
+        필수 두 판/true를 잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키 발급. 새 seller·가입
         완료 재설정·기존 업무 연결 변경 없음. 선택 소식의 기존 agree/decline/withdraw와 그 판은 그대로 보존. 필수 false는422 RECONSENT_CONSENT_REQUIRED, 판 변경409 후 최신 GET·새 행동 키. user+operation+UUID·두
-        판/boolean digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII, 거절 원오류, processing409). 다른
-        digest409, 교체 proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이 지원한다고 가정하지 않으며 T277-34
-        구현/경합 검증 전 저장 경로 개방 금지.
-      x-technical-effect: OIDC가 검증한 기존 user·seller의 제한 재동의 문맥 전용 신규 요청. 일반 seller API·가입 submitSignupConsents·logoutSeller 권한이 없고 클라이언트의 user/seller 지정도 불가.
-        현재 필수 두 판/true를 잠금 뒤 fresh DB 시각·현재 연결/종료 차단·활성 배포판과 직렬 검사한다. 두 필수 동의 사건·문맥 교체·기존 seller owner session·user 기준 별도 receipt를 원자 commit하고 첫 성공204/쿠키
-        발급. 새 seller·가입 완료 재설정·기존 업무 연결 변경 없음. 선택 소식의 기존 agree/decline/withdraw와 그 판은 그대로 보존. 필수 false는422 RECONSENT_CONSENT_REQUIRED, 판 변경409 후 최신 GET·새
-        행동 키. user+operation+UUID·두 판/boolean digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII,
-        거절 원오류, processing409). 다른 digest409, 교체 proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이
-        지원한다고 가정하지 않으며 T277-34 구현/경합 검증 전 저장 경로 개방 금지.
+        판/boolean digest는 문맥 교체 뒤에도 불변. 원 source 문맥의 15분 만료/회수 전 교체 proof 또는 같은 user/seller 현재 owner는 기존 receipt만 확인(성공200 비PII, 거절 원오류, processing409). 다른 digest409,
+        교체 proof/owner 새 키403 CONSENT_REPLAY_ONLY, 만료/회수401. 새 cookie/CSRF 복원·발급 없는 재생이며 owner 쿠키 유실은 새 OIDC. DB draft.6이 지원한다고 가정하지 않으며 T277-34 구현/경합 검증 전 저장
+        경로 개방 금지. 10분 OIDC 거래·15분 signup/재동의·12시간 owner의 정확 TTL은 기술 제안이며 현 DDL 보장으로 간주하지 않는다.
       x-state-transitions: []
       x-idempotency:
         required: true
@@ -1176,7 +1183,8 @@ paths:
       description: 서비스 탈퇴·서비스에서 카카오 끊기·현재 연결 귀속이 확실한 카카오 끊기는 같은 최초 유효 접수로 수렴한다. 현재 owner가 같은 출처 Origin·CSRF·멱등키로 요청한다. 최초 유효 접수의 서버 효력 시각 acceptedAt을 불변 고정하고
         purgeDueAt=acceptedAt+30×24시간. requested_at 단순 별칭이나 회수 완료/중복/늦은 callback 시각으로 대체·연장하지 않는다. receipt·종료 근거·접근/새 선점 차단은 원자 접수하며 모든 user 세션/가입·재동의 proof/OIDC·새
         기기/Job/AI 인수 차단. 202는 접수이며 일반 명령 조회 권한·회수/해제/원장 적용 완료·실제 전체 파기 아님. provider 확인·기기 drain/회수·원장 내구 확인 단계는 DB §6.6을 따른다. 실패·응답 불명 중 차단 유지. 30일 동안 철회/재가입/재연결
-        불가, 정각 이후에도 실제 전체 파기 증거 전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행.
+        불가, 정각 이후에도 실제 전체 파기 증거 전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행. 서비스에서 요청한 연결 끊기·탈퇴는 worker가 저장된 카카오 sub로 카카오 연결 해제
+        API를 호출한다. 공급자 실패·timeout에도 서비스 접근 차단을 유지하고 provider 해제 확인과 기기 회수·원장 내구 확인이 끝나야 해당 완료 단계로 기록한다.
       tags:
       - auth
       security:
@@ -1242,14 +1250,16 @@ paths:
               $ref: '#/components/schemas/AccountClosureRequest'
       x-known-gaps:
       - KG-10
-      x-guard: 서비스 탈퇴·서비스에서 카카오 끊기·현재 연결 귀속이 확실한 카카오 끊기는 같은 최초 유효 접수로 수렴한다. 현재 owner가 같은 출처 Origin·CSRF·멱등키로 요청한다. 최초 유효 접수의 서버 효력 시각 acceptedAt을 불변 고정하고
-        purgeDueAt=acceptedAt+30×24시간. requested_at 단순 별칭이나 회수 완료/중복/늦은 callback 시각으로 대체·연장하지 않는다. receipt·종료 근거·접근/새 선점 차단은 원자 접수하며 모든 user 세션/가입·재동의 proof/OIDC·새
+      x-guard: 서비스 탈퇴·서비스에서 카카오 끊기·현재 연결 귀속이 확실한 카카오 끊기는 같은 최초 유효 접수로 수렴한다. 현재 owner가 같은 출처 Origin·CSRF·멱등키로 요청한다. 최초 유효 접수의 서버 효력 시각 acceptedAt을 불변 고정하고 purgeDueAt=acceptedAt+30×24시간.
+        requested_at 단순 별칭이나 회수 완료/중복/늦은 callback 시각으로 대체·연장하지 않는다. receipt·종료 근거·접근/새 선점 차단은 원자 접수하며 모든 user 세션/가입·재동의 proof/OIDC·새 기기/Job/AI 인수 차단. 202는 접수이며
+        일반 명령 조회 권한·회수/해제/원장 적용 완료·실제 전체 파기 아님. provider 확인·기기 drain/회수·원장 내구 확인 단계는 DB §6.6을 따른다. 실패·응답 불명 중 차단 유지. 30일 동안 철회/재가입/재연결 불가, 정각 이후에도 실제 전체 파기 증거
+        전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행. 서비스에서 요청한 연결 끊기·탈퇴는 worker가 저장된 카카오 sub로 카카오 연결 해제 API를 호출한다. 공급자 실패·timeout에도
+        서비스 접근 차단을 유지하고 provider 해제 확인과 기기 회수·원장 내구 확인이 끝나야 해당 완료 단계로 기록한다.
+      x-technical-effect: 서비스 탈퇴·서비스에서 카카오 끊기·현재 연결 귀속이 확실한 카카오 끊기는 같은 최초 유효 접수로 수렴한다. 현재 owner가 같은 출처 Origin·CSRF·멱등키로 요청한다. 최초 유효 접수의 서버 효력 시각 acceptedAt을 불변
+        고정하고 purgeDueAt=acceptedAt+30×24시간. requested_at 단순 별칭이나 회수 완료/중복/늦은 callback 시각으로 대체·연장하지 않는다. receipt·종료 근거·접근/새 선점 차단은 원자 접수하며 모든 user 세션/가입·재동의 proof/OIDC·새
         기기/Job/AI 인수 차단. 202는 접수이며 일반 명령 조회 권한·회수/해제/원장 적용 완료·실제 전체 파기 아님. provider 확인·기기 drain/회수·원장 내구 확인 단계는 DB §6.6을 따른다. 실패·응답 불명 중 차단 유지. 30일 동안 철회/재가입/재연결
-        불가, 정각 이후에도 실제 전체 파기 증거 전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행.
-      x-technical-effect: 서비스 탈퇴·서비스에서 카카오 끊기·현재 연결 귀속이 확실한 카카오 끊기는 같은 최초 유효 접수로 수렴한다. 현재 owner가 같은 출처 Origin·CSRF·멱등키로 요청한다. 최초 유효 접수의 서버 효력 시각 acceptedAt을
-        불변 고정하고 purgeDueAt=acceptedAt+30×24시간. requested_at 단순 별칭이나 회수 완료/중복/늦은 callback 시각으로 대체·연장하지 않는다. receipt·종료 근거·접근/새 선점 차단은 원자 접수하며 모든 user 세션/가입·재동의
-        proof/OIDC·새 기기/Job/AI 인수 차단. 202는 접수이며 일반 명령 조회 권한·회수/해제/원장 적용 완료·실제 전체 파기 아님. provider 확인·기기 drain/회수·원장 내구 확인 단계는 DB §6.6을 따른다. 실패·응답 불명 중 차단 유지.
-        30일 동안 철회/재가입/재연결 불가, 정각 이후에도 실제 전체 파기 증거 전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행.
+        불가, 정각 이후에도 실제 전체 파기 증거 전 접근/신규 가입 금지. 각 백업은 원 기한+7일 이내 잔존 종료, live 파기 유예 아님. T277-34/26/27 구현 선행. 서비스에서 요청한 연결 끊기·탈퇴는 worker가 저장된 카카오 sub로 카카오 연결 해제
+        API를 호출한다. 공급자 실패·timeout에도 서비스 접근 차단을 유지하고 provider 해제 확인과 기기 회수·원장 내구 확인이 끝나야 해당 완료 단계로 기록한다.
       x-state-transitions: []
       x-idempotency:
         required: true
@@ -5963,7 +5973,7 @@ paths:
                 shipmentRevision:
                   type: integer
                   minimum: 0
-                  description: 낙관적 잠금 버전(DB-STATE.version>=0). ETag는 큰따옴표로 감싼 이 숫자다.
+                  description: 재처리 대상 송장의 저장 판. 0 이상의 정수.
       x-idempotency:
         required: true
         scope: seller + authenticated actor/grant/device + operationId + key
@@ -20553,13 +20563,14 @@ components:
       type: apiKey
       in: cookie
       name: so_kakao_flow
-      description: Secure·HttpOnly·SameSite=Lax·Path=/v1/auth/kakao/callback 로그인 거래 쿠키. state와 nonce를 서버 거래에 묶는다. 발급+10분 절대 만료, 거래·쿠키 같은 상한. DB 시각 정각부터 만료,
-        한 번 소비.
+      description: Secure·HttpOnly·SameSite=Lax·Path=/v1/auth/kakao/callback 로그인 거래 쿠키. state와 nonce를 서버 거래에 묶는다. 발급+10분 절대 만료, 거래·쿠키 같은 상한. DB 시각 정각부터 만료, 한
+        번 소비. 정확 TTL은 기술 제안이다.
     SignupSession:
       type: apiKey
       in: cookie
       name: so_signup
-      description: so_signup 가입 미완료 전용, 발급+15분 절대 만료. seller 권한 없음. 성공 후 일반 권한은 소멸하고 원 만료/명시 회수 전 기존 receipt 한정 확인만 가능.
+      description: Secure·HttpOnly·SameSite=Lax. so_signup 가입 미완료 전용, 발급+15분 절대 만료. seller 권한 없음. 성공 후 일반 권한은 소멸하고 원 만료/명시 회수 전 기존 receipt 한정 확인만 가능. 정확 TTL은
+        기술 제안이다.
     SignupCsrf:
       type: apiKey
       in: header
@@ -20569,7 +20580,8 @@ components:
       type: apiKey
       in: cookie
       name: so_session
-      description: 대표 한 계정. Secure HttpOnly SameSite 쿠키·같은 출처. 세션의 seller_id만 신뢰한다. 발급+12시간 절대 만료, 활동/receipt 재생으로 연장하지 않음. 재동의 제한 문맥은 이 인증으로 인정하지 않음.
+      description: 대표 한 계정. Secure HttpOnly SameSite 쿠키·같은 출처. 세션의 seller_id만 신뢰한다. 발급+12시간 절대 만료, 활동/receipt 재생으로 연장하지 않음. 재동의 제한 문맥은 이 인증으로 인정하지 않음. 정확 TTL은
+        기술 제안이다.
     SellerCsrf:
       type: apiKey
       in: header
@@ -20604,19 +20616,20 @@ components:
       type: apiKey
       in: cookie
       name: so_signup
-      description: 교체된 source signup proof. 원 signup 만료(발급+15분) 또는 명시 회수 중 이른 상한 전, source session에 묶인 동일 user·UUID·digest 기존 receipt 확인만. 신규 키·세션 발급·업무 권한
-        없음.
+      description: 교체된 source signup proof. 원 signup 만료(발급+15분) 또는 명시 회수 중 이른 상한 전, source session에 묶인 동일 user·UUID·digest 기존 receipt 확인만. 신규 키·세션 발급·업무 권한 없음.
+        정확 TTL은 기술 제안이다.
     ReconsentSession:
       type: apiKey
       in: cookie
       name: so_reconsent
-      description: OIDC로 검증된 기존 user/seller의 필수 문서 재동의 전용 제한 문맥. 발급+15분 절대 만료 제안, seller 일반 권한 없음. DB draft.6 signup/owner 지원으로 가정하지 않으며 T277-34 선행.
+      description: OIDC로 검증된 기존 user/seller의 필수 문서 재동의 전용 제한 문맥. 발급+15분 절대 만료 제안, seller 일반 권한 없음. DB draft.6 signup/owner 지원으로 가정하지 않으며 T277-34 선행. 정확 TTL은 기술
+        제안이다.
     ReconsentReplayProof:
       type: apiKey
       in: cookie
       name: so_reconsent
-      description: 교체된 재동의 문맥의 기존 receipt 확인만. 원 15분 만료/명시 회수 중 이른 상한. 같은 user·seller·operation·UUID·digest 및 source context를 검사, 새 키·새 권한 불가. T277-34 구현
-        선행.
+      description: 교체된 재동의 문맥의 기존 receipt 확인만. 원 15분 만료/명시 회수 중 이른 상한. 같은 user·seller·operation·UUID·digest 및 source context를 검사, 새 키·새 권한 불가. T277-34 구현 선행.
+        정확 TTL은 기술 제안이다.
     ReconsentCsrf:
       type: apiKey
       in: header
@@ -20708,7 +20721,7 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error401:
-      description: '401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID, KAKAO_ID_TOKEN_INVALID, SIGNUP_SESSION_INVALID'
+      description: '401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID, KAKAO_ID_TOKEN_INVALID, SIGNUP_SESSION_INVALID, CONSENT_SESSION_INVALID'
       content:
         application/problem+json:
           schema:
@@ -20722,7 +20735,8 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error403:
-      description: '403 오류: OWNER_REQUIRED, SCOPE_FORBIDDEN, DEVICE_REVOKED, CSRF_INVALID, RECOVERY_EPOCH_MISMATCH'
+      description: '403 오류: OWNER_REQUIRED, SCOPE_FORBIDDEN, DEVICE_REVOKED, CSRF_INVALID, RECOVERY_EPOCH_MISMATCH, ACCOUNT_CLOSURE_PENDING, CONSENT_REPLAY_ONLY,
+        KAKAO_LINK_UNCONFIRMED, RECONSENT_REQUIRED'
       content:
         application/problem+json:
           schema:
@@ -20750,10 +20764,10 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error409:
-      description: '409 오류: IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN,
-        ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED,
-        DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT,
-        POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT'
+      description: '409 오류: IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED,
+        EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST,
+        SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED,
+        BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED'
       content:
         application/problem+json:
           schema:
@@ -20824,8 +20838,8 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error422:
-      description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID,
-        NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END'
+      description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED,
+        AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED'
       content:
         application/problem+json:
           schema:

@@ -34,7 +34,7 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 
 호환성: `OrderForm.lines`의 IntakeLine→OrderFormListing, `PublicForm.options`의 listingId/공개 이름 필수화, 공개 제출 lines의 listingId+quantity 전용화는 생성 타입을 바꾸는 변경이다. publicUrl은 required nullable로 바꾸어 최초 발급과 정제 재생을 구별한다. 첫 가입204는 유지하고 기존 receipt 확인200·오류·security 대안을 추가한다. 재동의 경로·전용 문맥은 추가 계약이며 기존 signup을 재사용해 seller를 만들지 않는다. 공급가 null은 비움 동작으로 해석하되 저장 writer 개방은 선행 조건을 따른다.
 
-직접 소비자를 최신 main에서 다시 검색했다. OpenAPI codegen/세 GAP의 기능 fixture/mock는 없지만 **PR #21 F-1**이 들어와 `packages/contracts/src/http.ts`(오류 registry·Problem), `packages/server/src/state-changes.ts`(따옴표 If-Match 파서·상태 CAS), `owner-api.ts`(지문의 if-match), `foundation.test.ts`·`test/foundation.integration.test.ts`·`test/http.contract.test.ts` 및 `apps/web/app/v1/[...path]/route.ts`가 실제 영향 소비자다. F-1은 MAX_SAFE_INTEGER 경계도 쓰기 증가 한계와 입력 허용을 구별해 대조해야 한다. **이 작업의 명시 지시에 따라 구현 코드는 수정하지 않고 draft.4 승인 뒤 해당 소비자 PR에서 헤더 파서/지문·오류/필드 타입·시험을 함께 맞춘다.** 그 전 새 계약 경로를 열지 않는다. CI의 Redocly·기획 읽기 검사는 실행한다. DB 생성 타입/제약 시험은 DB 소유이며 새 생성기를 추가하지 않는다.
+직접 소비자를 최신 main에서 다시 검색했다. OpenAPI codegen/세 GAP의 기능 fixture/mock는 없지만 **PR #21 F-1**이 들어와 `packages/contracts/src/http.ts`(오류 registry·Problem), `packages/server/src/state-changes.ts`(따옴표 If-Match 파서·상태 CAS), `owner-api.ts`(지문의 if-match), `foundation.test.ts`·`test/foundation.integration.test.ts`·`test/http.contract.test.ts` 및 `apps/web/app/v1/[...path]/route.ts`가 실제 영향 소비자다. F-1은 MAX_SAFE_INTEGER 경계도 쓰기 증가 한계와 입력 허용을 구별해 대조해야 한다. **R50 수정 범위로 공용 오류 registry/Problem·서버 승인 오류 옵션·실제 계약 시험만 이 PR에서 동기화한다. 헤더 파서/지문과 나머지 기능 필드 타입·실행 경로는 draft.4 승인 뒤 해당 소비자 PR에서 맞춘다.** 그 전 새 계약 경로를 열지 않는다. CI의 Redocly·기획 읽기 검사는 실행한다. DB 생성 타입/제약 시험은 DB 소유이며 새 생성기를 추가하지 않는다.
 
 위 T277-08 문단과 아래 동료 표는 **당시 입력 이력**이다. 그 뒤의 본문에서 새로 고친 세 GAP만 위 DB draft.6/R38/R39를 소비하며, 추가 지정한 A·B·C·H·I의 외부 계약만 교정하고 전체 G09 저장 구현(T277-17)·F-1/F-2·새 인프라 수렴을 완료로 주장하지 않는다.
 
@@ -55,7 +55,7 @@ R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성
 - 시각은 RFC 3339 UTC `Z`, 표시·업무 날짜는 `Asia/Seoul`. 구간은 시작 포함·끝 미포함이다. 일반 목록은 cursor+limit(기본 50·최대 100, 기술 제안), 안정 tie-breaker `id`. cursor는 권한/필터/정렬/스냅샷에 묶인다. 잘못된 cursor 400, 보존 창 지난 cursor 410 후 목록 전체 재동기화. 배열의 빈 값은 정상이다.
 - 명시하지 않은 null과 누락은 같지 않다. `required` 필드는 null 허용 스키마일 때만 null이다. 미상 금액은 null, 실제 0원은 0. 원 단위 정수·KRW, JSON 안전 정수 범위 ±9,007,199,254,740,991 이내다. 단가/합계 PoC 전 토스 금액을 추측하지 않는다.
 - 서버는 요청의 알 수 없는 필드를 422로 거절한다. 외부 API의 새 필드는 어댑터가 수용하고 새 **상태 값**은 원문 보존·자동 진행 중지로 처리한다. 공개 응답의 새 enum/error는 클라이언트가 일반 미확인 상태로 표시하며 자동 쓰기를 재시도하지 않는다.
-- 오류 매체는 `application/problem+json`: 필수 `type,title,status,code,traceId,retryable`; 선택 `detail,currentRevision,retryAfterSeconds,errors[]`. `errors[].path`는 JSON Pointer/행·열 위치다. 오류/로그에 PII·자격·원 파일 내용을 넣지 않는다. 429는 `Retry-After` 초를 보낸다. retryable은 전송 재요청 가능성이지 외부 쓰기 반복 허가가 아니다.
+- 오류 매체는 `application/problem+json`: 필수 `type,title,status,code,traceId,retryable`; 선택 `detail,currentRevision,retryAfterSeconds,errors[],accountClosure`. accountClosure는 ACCOUNT_CLOSURE_PENDING에서만 필수이며 다른 code에는 금지한다. `errors[].path`는 JSON Pointer/행·열 위치다. 오류/로그에 PII·자격·원 파일 내용을 넣지 않는다. 429는 `Retry-After` 초를 보낸다. retryable은 전송 재요청 가능성이지 외부 쓰기 반복 허가가 아니다.
 - 자원 최초 변경은 정규 `X-Expected-Revision: version` 또는 일괄 행 `expectedRevision`으로 CAS한다. 미제출 428, 오래된 버전 412 `VERSION_CONFLICT`. 같은 멱등 요청 재생은 버전 재검사보다 먼저 기존 접수 결과를 확인한다. 단 인증/권한/가림은 매 요청 다시 검사한다. createOrderForm은 원 capability를 저장하지 않아 재생201의 publicUrl=null이고, 동의 성공 receipt 확인200은 쿠키/CSRF 없는 비PII 결과만 반환한다. 합성 root mutation_revision은 T277-17 저장 선행이며 상태 version·전체 표상 ETag로 바꾸어 쓰지 않는다.
 
 ### 쓰기 판·합성 CAS·HTTP validator (R42/R43)
@@ -104,7 +104,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | 호출 | 성공 | 검사 및 실패 |
 | --- | --- | --- |
 | startKakaoLogin | 302, 거래 쿠키 so_kakao_flow | OIDC state/nonce hash와 같은 거래, 서버 발급+10분 절대 만료 |
-| completeKakaoLogin | 303, 작업 홈/가입/재동의 화면과 해당 쿠키 | 일회 state·거래 쿠키·OIDC 검증. 기존 seller 필수판 변경은 so_reconsent이며 일반 seller 권한 없음. 종료 중403 ACCOUNT_CLOSURE_PENDING, 귀속불명403 KAKAO_LINK_UNCONFIRMED |
+| completeKakaoLogin | 303, 작업 홈/가입/재동의 화면과 해당 쿠키 | code와 error 중 하나만, 일회 state·거래 쿠키·worker의 인가 코드 교환/ID 토큰 검증. 기존 seller 필수판 변경은 so_reconsent이며 일반 seller 권한 없음. 종료 중403 ACCOUNT_CLOSURE_PENDING, 귀속불명403 KAKAO_LINK_UNCONFIRMED |
 | getConsentDocuments | 200 ConsentContext | 유효하고 미교체인 signup/재동의 문맥만. purpose·현재 세 문서·전용 CSRF·원 expiresAt, no-store. owner/getSession/교체 proof로 조회 불가 |
 | submitSignupConsents | 최초204/쿠키, 기존 성공 receipt 확인200 ConsentReceiptResult/쿠키 없음 | security는 SignupSession+SignupCsrf 또는 SignupReplayProof+SignupCsrf 또는 SellerSession+SellerCsrf. 뒤 두 대안은 같은 user의 기존 receipt만 |
 | submitReconsents | 최초204/기존 seller owner 쿠키, 기존 성공 receipt 확인200/쿠키 없음 | ReconsentSession+ReconsentCsrf 또는 ReconsentReplayProof+ReconsentCsrf 또는 SellerSession+SellerCsrf. 신규 전이는 첫 대안만, 기존 user/seller 유지 |
@@ -112,14 +112,14 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | requestAccountClosure | 202 AccountClosureReceipt, so_session 만료 | 현재 owner·CSRF·Origin·멱등키. 최초 유효 접수 시각 acceptedAt·purgeDueAt만, 완료/일반 명령 조회 권한 아님 |
 | receiveKakaoUnlinkCallback | 3초 안200, 본문 없음 | 오류/대상 없음도200. 확실한 현재 연결만 동일 종료에 접수, 불명은 후보·대조와 잠정 차단만 |
 
-카카오 프로필은 검증한 sub와 닉네임만 사용한다. openid/profile_nickname 외 이메일·전화·사진 동의/저장은 없다. ID 토큰의 서명·iss·aud·exp·nonce를 확인하고 원 code/state/nonce/token·쿠키/CSRF를 로그/receipt/본문에 복제하지 않는다. [카카오 로그인 REST API](https://developers.kakao.com/docs/ko/kakaologin/rest-api) · [ID 토큰 검증](https://developers.kakao.com/docs/ko/kakaologin/utilize). 다음 수치는 sellerOrder 기술 계약이며 카카오 제공 TTL이라고 주장하지 않는다.
+카카오 프로필은 검증한 sub와 닉네임만 사용한다. worker가 인가 코드를 교환하고 ID 토큰 서명·iss·aud·exp·nonce를 검증한다. web은 같은 호스트의 인증된 web→worker 내부 요청으로 이를 맡기며 worker는 검증된 sub와 닉네임 두 값만 web에 전달한다. 인가 코드·토큰·관리자 키 원문을 브라우저 응답이나 로그에 넣지 않는다. 로그인 거래 쿠키와 가입 대기 so_signup 쿠키는 Secure·HttpOnly·SameSite=Lax를 쓴다. openid/profile_nickname 외 이메일·전화·사진 동의/저장은 없다. ID 토큰의 서명·iss·aud·exp·nonce를 확인하고 원 code/state/nonce/token·쿠키/CSRF를 로그/receipt/본문에 복제하지 않는다. [카카오 로그인 REST API](https://developers.kakao.com/docs/ko/kakaologin/rest-api) · [ID 토큰 검증](https://developers.kakao.com/docs/ko/kakaologin/utilize). 다음 10분/15분/12시간의 정확 TTL은 sellerOrder 기술 제안이며 카카오 제공 TTL이나 현 DDL 보장으로 간주하지 않는다. 절대 만료·정각 거절·회수 의미는 유지한다.
 
 | 자격 | 절대 상한 | 만료·회수 의미 |
 | --- | --- | --- |
-| OIDC 거래와 쿠키 | 발급+10분, 두 상한 동일 | 잠금 뒤 fresh DB 시각>=expiresAt부터 만료. 한 번 소비, 실패/응답 유실 뒤 거래 복원 없이 새 OIDC |
-| signup | 발급+15분 | 최초 가입 전용. 성공 후 일반 권한 소멸, 같은 source receipt proof만 원 만료/명시 회수 전 |
+| OIDC 거래와 쿠키 | 발급+10분 기술 제안, 두 상한 동일 | 잠금 뒤 fresh DB 시각>=expiresAt부터 만료. 한 번 소비, 실패/응답 유실 뒤 거래 복원 없이 새 OIDC |
+| signup | 발급+15분 기술 제안 | 최초 가입 전용. 성공 후 일반 권한 소멸, 같은 source receipt proof만 원 만료/명시 회수 전 |
 | 재동의 제한 문맥 | 발급+15분 제안 | 원래 기존 user/seller에 고정, 교체 뒤 동일 source receipt 확인 상한도 그대로. T277-34 저장 검토/구현 필요 |
-| owner | 발급+12시간 | 활동·문서 조회·receipt 확인으로 연장 없음. 새 OIDC로만 새 세션 |
+| owner | 발급+12시간 기술 제안 | 활동·문서 조회·receipt 확인으로 연장 없음. 새 OIDC로만 새 세션 |
 
 TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력을 TTL 정각에 삭제하지 않는다. 연결 종료·명시 회수는 원 TTL보다 먼저 모든 제한 proof를 막는다. user→현재 연결→세션/제한 문맥→receipt 순 잠금 뒤 DB 시각·최종 권한을 다시 검사한다. R39에서 현 DDL의 정확 TTL·불변 필드/로그아웃 §3.5 문구·최신 배포판 경쟁 방지 보강이 필요하다고 확인했으며 구현 완료가 아니다.
 
@@ -147,7 +147,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 ### 최초 유효 종료·30일·카카오 callback
 
-탈퇴, 서비스의 카카오 끊기, 현재 연결 귀속이 확실한 카카오 끊기의 세 경로는 같은 최초 유효 종료 접수에 수렴한다. `acceptedAt`은 서버가 검증·원자 접수한 **불변 효력 시각**이며 requested_at 단순 별칭이 아니다. `purgeDueAt=acceptedAt+30×24시간`. 늦은 기기 회수/외부 응답/중복 통지로 다시 세지 않는다. 접수 transaction에서 모든 user 세션/제한 proof/귀속 OIDC와 새 작업·기기·AI 선점을 막는다. 이미 시작한 쓰기는 BEH-DEVICE 확인 조회/drain·기기 세대 회수와 늦은 결과 거부를 따른다. provider 확인·기기 회수·DB 밖 원장 내구 확인은 별개 완료 단계다. 응답 불명·원장 실패에도 접근 차단을 유지한다.
+탈퇴, 서비스의 카카오 끊기, 현재 연결 귀속이 확실한 카카오 끊기의 세 경로는 같은 최초 유효 종료 접수에 수렴한다. `acceptedAt`은 서버가 검증·원자 접수한 **불변 효력 시각**이며 requested_at 단순 별칭이 아니다. `purgeDueAt=acceptedAt+30×24시간`. 늦은 기기 회수/외부 응답/중복 통지로 다시 세지 않는다. 접수 transaction에서 모든 user 세션/제한 proof/귀속 OIDC와 새 작업·기기·AI 선점을 막는다. 이미 시작한 쓰기는 BEH-DEVICE 확인 조회/drain·기기 세대 회수와 늦은 결과 거부를 따른다. worker는 저장된 카카오 sub로 카카오 연결 해제 API를 호출한다. 공급자 실패·timeout에도 서비스 접근 차단을 유지하며 provider 확인·기기 회수·DB 밖 원장 내구 확인은 별개 완료 단계다. 응답 불명·원장 실패에도 접근 차단을 유지한다.
 
 30일 동안 철회·재가입·재연결은 불가하다. OIDC 신원 확인 후403 ACCOUNT_CLOSURE_PENDING의 accountClosure에 고정 acceptedAt/purgeDueAt와 waiting(기한 전)/purgePending(정각 이후 실제 전체 파기 대기)을 준다. 기한이 지나도 실제 전체 파기 증거가 없으면 기존 seller 권한·신규 가입 모두 부여하지 않는다. 실제 전체 파기와 복구 차단 증거가 확인된 뒤 같은 카카오로 새 user/seller·새 동의만 생성하며 과거 계정/주문/receipt와 연결하지 않는다. 운영 원본의 기한은30일, 백업은 원 기한+7일 이내 잔존 종료이며 파기 지연/실패가 새 유예가 되지 않는다. 최소 증거·원장 정리/복구와 실제 파기(T277-26/27)는 별도 관문이고 이 문서는 저장장치를 발명하지 않는다.
 
@@ -207,7 +207,7 @@ ADR-0003 §3의 종류는 `order.collect`, `order.ack`, `shipment.write`, `shipm
 | submitJobResult | 정규화 result·outcome·쓰기 뒤 Observation → 202 동일 commandId | 서버 schema 재검증·CAS. 외부 쓰기 성공은 조회 증거 대상/예상 상태·송장 일치가 필요. partial은 실패 대상만 후속. 임대 만료/회수/옛 세대 409/403. |
 | getJob/getRunnerBudgets/listRunnerCommands | 재접속 때 현재 서버 상태 조회 | Job.updatedAt=jobs.state_changed_at. 하트비트 및 leaseExpiresAt과 구분. 가용 신호 유실에도 서버 상태로 복구. |
 
-`Job`에는 `idempotency_key`, 서버 발급 `notAfter`, `attemptId`, `updatedAt`가 있고, `JobLease`에는 `leaseId/leaseGeneration/leaseExpiresAt`, `runnerId`, 기기 키 세대·복구 epoch·runtime proof가 있다. DB 대응은 `jobs.id`, `job_attempts.id`, `account_leases.id` 및 동일 선점 generation이다. `notAfter`는 브라우저 작업의 업무 창 끝과 `jobs.deadline_at` 중 이른 값이다(API 작업에는 업무 창을 적용하지 않음). 이미 쓰기 시작을 접수한 한 건은 별도의 `confirmationUntil` 동안 **확인 조회만** 한다. 유예는 notAfter + 5분을 초기 기본값으로 적용한다. 초과한 미확인 쓰기는 결과확인필요로 전환하고 그 연결의 새 쓰기를 막는다. 유예 실측과 읽기 시간 상한은 KG-02다.
+`Job`에는 `idempotency_key`, 서버 발급 `notAfter`, `attemptId`, `updatedAt`가 있고, `JobLease`에는 `leaseId/leaseGeneration/leaseExpiresAt`, `runnerId`, 기기 키 세대·복구 epoch·runtime proof가 있다. DB 대응은 `jobs.id`, `job_attempts.id`, `account_leases.id` 및 동일 선점 generation이다. `notAfter`는 브라우저 작업의 업무 창 끝과 `jobs.deadline_at` 중 이른 값이다(API 작업에는 업무 창을 적용하지 않음). 이미 쓰기 시작을 접수한 한 건은 별도의 `confirmationUntil` 동안 **확인 조회만** 한다. 유예는 notAfter + 5분을 초기 기본값으로 적용한다. 초과한 미확인 쓰기는 결과확인필요로 전환하고 그 연결의 새 쓰기를 막는다. 유예 실측·runtime/원장 검증은 KG-02다. 서버 읽기 상한의 승인값과 불변 저장 원본은 아래 R45~R48 절을 따르며 수치 미정으로 보류하지 않는다.
 
 위 용어는 JSON 필드명이다. DB 열과 외부 공급자의 필드명은 각 원본에서 정의한다.
 
@@ -244,6 +244,8 @@ Job 조회 notAfter는 키 필수 nullable(첫 인수 전null), 임대 발급/�
 | order.collect |30분|job_input_snapshots.read_deadline_at=최초 scheduled_at+30분|
 | claim.read |15분|job_input_snapshots.read_deadline_at=최초 scheduled_at+15분|
 | product.list |60분|job_input_snapshots.read_deadline_at=최초 scheduled_at+60분|
+
+R45 규칙4·5: **승인 상한이 없는 읽기 종류는 인수 금지**다. 판매자는 설정으로 이 상한을 변경할 수 없다. 승인된 종류별 서버 정책만 신규 enqueue 상한의 원본이며 기존 Job의 저장 절대시각은 그대로 유지한다.
 
 **R47/R48 확정:** 위 상한은 enqueue 당시의 승인값으로 절대 시각을 한 번 저장한다. 정책 상한이 바뀌어도 이미 enqueue된 Job은 저장 read_deadline_at을 쓴다. 인수 전 fresh DB now>=저장 시각부터 인수 금지/만료 종결이다. 누락 저장값을 현재 상한으로 대체하거나 재기산하지 않는다. 명시 기한의 기존 경로는 보존한다. 현재 업무 창을 적용하는 종류의 인수 not_after는 min(저장 read_deadline_at,창 끝), 실제 인수 때만 not_after와 recovery_epoch를 함께 snapshot으로 고정하고 retry/재인수/갱신으로 기한을 늘리지 않는다. 조회 Job.notAfter는 키 필수 nullable인 **인수 snapshot**, JobLease.job.notAfter는 필수nonNULL이다. 공용 readDeadlineAt 응답 필드는 추가하지 않는다. 새 비공개 입력 snapshot/FK·누락값 차단은 DB/F-2 선행이며 조회/발급 snapshot만을 판정 원본으로 쓰지 않는다. 향후 종류별 상수 한 곳이 신규 enqueue의 승인값 원본이고 P3 실측으로 조정한다. R28/R43의 인수시각+상한 및 R46의 현재 정책 재계산 표현은 이 확정안으로 대체한다.
 
@@ -752,7 +754,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | ID | 남은 사실/미정 | 영향 화면/operation | 담당 | 수렴 전 조건 |
 | --- | --- | --- | --- | --- |
 | KG-01 <a id="kg-01"></a> | 포털 OTP·휴대폰 확인 업체/비용·실제 본인 확인 강도·코드 시도/세션 TTL·오프라인 임시 입력 정리 | SCR-07; requestPortalChallenge/verifyPortalChallenge/포털 파일·회신 | 인프라·API | 링크·등록 번호·grant 범위는 확정. OTP 5분/5회 등은 제안으로만 유지. 업체/P3 권한·만료·offline 음성 시험. |
-| KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout·R45 읽기 상한의 실제 구현/전이 매핑, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 임대/확인 수치5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
+| KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout 실측·승인된 R45~R48 읽기 상한/만료 전이의 실제 DB/F-2 구현 검증, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 임대/확인 수치5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
 | KG-03 <a id="kg-03"></a> | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
 | KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
 | KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
@@ -790,7 +792,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | T277-35 | 선택 원본/접수/form/옵션 소속 복합 FK·UNIQUE·참조 불변, 현재 mapping/판매 가능성 재검사·원자 receipt/intake/lines | **공개 주문 제출 개방 전** |
 | T277-26/27 | #14의 T277-26 제한 primitive 인수와 계정 전체 물리 파기·원장/백업·복구 차단의 실제 증거를 구별. T277-27·G11 후속과 위 세 저장 작업은 별도 | **실제 전체 파기 증거 전 재가입 차단** |
 
-DB 진행 순서는 코디네이터 R40 입력의 26→17의 1차 G09-A/B/C/H PR→34→36→35다. #14의 제한 인수로 26의 해당 단계만 병합됐고, 17/34/36/35 및 27의 실제 전체 파기 관문을 완료로 바꾸지 않는다. 이 API 표현 합의가 작업 완료/DB 구현·운영 파기 승인·R27 검토 통과를 대신하지 않는다. 구현 코드·DB.md·스키마/마이그레이션·인프라/운영/CI는 수정하지 않는다. 추가 허용된 TECH_SPEC §1-5의 R45 표/규칙만 함께 맞춘다.
+DB 진행 순서는 코디네이터 R40 입력의 26→17의 1차 G09-A/B/C/H PR→34→36→35다. #14의 제한 인수로 26의 해당 단계만 병합됐고, 17/34/36/35 및 27의 실제 전체 파기 관문을 완료로 바꾸지 않는다. 이 API 표현 합의가 작업 완료/DB 구현·운영 파기 승인·R27 검토 통과를 대신하지 않는다. R50의 공용 오류 registry/Problem·서버 승인 오류 옵션·계약 시험 동기화만 구현 범위에 추가한다. DB.md·스키마/마이그레이션·나머지 기능 구현·인프라/운영/CI scope/워크플로는 수정하지 않는다. 추가 허용된 TECH_SPEC §1-5의 R45 표/규칙만 함께 맞춘다.
 
 이전 r6의 DEC-034/BR-017 3판·TRN-CAN-06·기기 생애·DR-014·준비 수·회수 링크 공백은 지정 r7 커밋으로 해소됐다. 다중 주문 파일 보존의 INFRA KG-04도 4a34b82→0e01ff7 및 INFRA-draft-3에서 해소돼 다시 미정으로 남기지 않았다. 단일 공급처 세트/꺼짐→업데이트필요 TRN-DEV-11도 0e01ff7에서 반영했다. 실행 검증이 필요한 사항과 미정 정책을 구분한다.
 
@@ -1053,7 +1055,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | createPortalTrackingImport | 행/입력 판 또는 기술 멱등 | 인증 grant의 차수에 속한 업로드만. 다른 판매자/차수 주문번호는 행별 거절, 원본 다른 정보 응답 금지. 행 잠금 대상은 수정 불가. | 인증 grant의 차수에 속한 업로드만. 다른 판매자/차수 주문번호는 행별 거절, 원본 다른 정보 응답 금지. 행 잠금 대상은 수정 불가. |
 | correctPortalTrackingRow | X-Expected-Revision | 같은 grant/미반영/미잠금 행만. 대상 주문 변경 불가. 같은 송장번호 다른 상품주문은 차단. | 같은 grant/미반영/미잠금 행만. 대상 주문 변경 불가. 같은 송장번호 다른 상품주문은 차단. |
 | commitPortalTrackingImport | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 유효 grant/소속/행 잠금/송장 중복을 다시 검사, 줄별 원자적 부분성공. 판매처 반영 완료 아님. 서버의 직전 재조회와 반영 Job은 별도. offline 재전송은 같은 키 최초 결과. |
-| configureSupplierPlatform | 행/입력 판 또는 기술 멱등 | 대표만. parent supplier 버전을 검사하고 supplier_connections/execution_scopes를 원자 설정한다. API 인증은 플랫폼 PoC별 후속 계약, 이 일반 입력에는 자격 필드 없음. 기존 계정 범위 ID와 업무 이력을 유지한다. | supplier X-Expected-Revision, browser/manual nullable 외부 ID·현재 연결 하나·다른 계정 새 scope. §5 R43·T277-17 선행. |
+| configureSupplierPlatform | 필수 X-Expected-Revision | 대표만. parent supplier 버전을 검사하고 supplier_connections/execution_scopes를 원자 설정한다. API 인증은 플랫폼 PoC별 후속 계약, 이 일반 입력에는 자격 필드 없음. 기존 계정 범위 ID와 업무 이력을 유지한다. | supplier X-Expected-Revision, browser/manual nullable 외부 ID·현재 연결 하나·다른 계정 새 scope. §5 R43·T277-17 선행. |
 | openSupplierPlatformLogin | X-Expected-Revision | 대표와 등록 Mac·해당 supplier_connection에 묶인 focus_browser 명령만. 전용 프로필에서 판매자가 직접 로그인. 비밀번호/OTP 수집·자동 입력 없음. 공급사 플랫폼 허용 origin·서명 절차가 검증된 때만. | 대표와 등록 Mac·해당 supplier_connection에 묶인 focus_browser 명령만. 전용 프로필에서 판매자가 직접 로그인. 비밀번호/OTP 수집·자동 입력 없음. 공급사 플랫폼 허용 origin·서명 절차가 검증된 때만. |
 
 ### 규범 schema의 필드·required·null
@@ -1277,6 +1279,16 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 [PR #24](https://github.com/tom783/sellerOrder/pull/24) 병합 `ef070c7679d1a994a770fb60d19a980696784570` · TRN-EXC-12/SCN-EXC-07. 기획 원문/원장 SHA는 각각 `a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819` / `5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4`다. 비공개 enqueue 절대시각·수집 지연 DTO·경합/알림0은 R47/R48 확정 전달을 소비하며 실제 DB/F-2 완료가 아니다.
 
 ## 13. 검증·핵심 가치 확인
+
+### R50 지정 수정·실제 소비자 검증
+
+2026-12-14 R50은 PR #26의 `2ad71134aa826c29ccb5f5d49d0a5deb32caa552` 이후 ①오류 계약 소비 ②기존 인증 처리 경계 복원 ③R45 규칙4·5 ④낡은 대기/ETag 안내 ⑥TTL 기술 제안 표시 ⑨공급사 플랫폼 CAS 행만 수정한다. ⑤공급가 응답·⑦일정판/정규 슬롯·⑧공급처 연락처 조회는 별도 작업이며 응답/동작·DDL을 확장하지 않는다. 기존 draft.3의 worker 인가 코드 교환·ID 토큰 검증, 인증된 내부 호출과 검증된 두 프로필 값, 가입 쿠키 보안·worker 연결 해제 책임을 복원한다.
+
+신규 오류9개의 공용 응답 설명·operation별 상태·런타임 errorStatus를 대조한다. `Problem.accountClosure`는 외부 schema를 바꾸지 않고 runtime의 optional 필드와 ACCOUNT_CLOSURE_PENDING일 때 필수/다른 오류일 때 금지 조건을 동기화한다. 서버 `ApiError`의 승인 옵션에만 이 투영을 허용하며 요청 body/권한을 추가하지 않는다. 실제 `http.contract.test.ts`는 전체 매핑·필드/필수값과 탈퇴 접수 두 상태의 서버 오류 응답, 누락/null/추가 필드/미귀속 시계 거절을 시험한다. contract 전용 reporter만 verbose로 바꿔 CI 로그에 파일/사례를 남기고 CI scope/워크플로는 바꾸지 않는다.
+
+로컬 검증 환경은 Node26.15.0·pnpm12.29.0이며 `pnpm ci:contract` 10시험, `pnpm lint`, `pnpm typecheck`, `pnpm unit`가 종료0이다. 기본 셸의 Node24·전역 pnpm 실행 오류는 고정 버전의 작업 전용 실행 경로로 해결했고 환경/lockfile을 변경하지 않았다. R50 문서 정적 대조는 보조 확인7,058개·입출력 경계196사례와 지정 범위 추가39개 실패0, Redocly 오류0·기존 동일 경고14, 기획 대조/diff check 종료0이다. 원격 CI는 새 PR head의 contract 로그에서 이 시험 실행을 확인한 뒤 필수7잡과 함께 PR 본문/인계에 고정한다. 실제 OIDC/카카오 호출·저장/경합·전체 파기·F-2 구현은 미실행이다.
+
+아래 T277-18 V2 결과는 R50 전 계약 후보의 검증 기록이다. R50의 실제 소비자 시험을 문서 전용 CI 성공과 구별한다.
 
 ### T277-18 V2 정적 검증 범위·재현
 
