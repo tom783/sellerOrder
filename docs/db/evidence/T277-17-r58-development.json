@@ -1,0 +1,258 @@
+{
+  "classification": "V1 R58 개발 PG17 격리; 최종V2/BE/운영 아님",
+  "base": "a8fedb385ca0f2ea2cd443748bdeff350e6fd97d",
+  "cluster": "/tmp/sellerorder-t27726-r58-xjd217o7",
+  "steps": [
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/prepare-isolated.ts"
+      ],
+      "stdout": "",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: The input did not match the regular expression /^\\/sellerorder_(verify[a-z_]*|ci)$/. Input:\n\n'/sellerorder_verify_r58_development'\n\n    at file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/prepare-isolated.ts:8:8\n    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)\n    at node:internal/modules/run_main:199:19\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: '/sellerorder_verify_r58_development',\n  expected: /^\\/sellerorder_(verify[a-z_]*|ci)$/,\n  operator: 'match',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/prepare-isolated.ts"
+      ],
+      "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "dbmate",
+        "--migrations-dir",
+        "./migrations",
+        "--no-dump-schema",
+        "--migration-lock",
+        "migrate",
+        "--strict"
+      ],
+      "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 352.816792ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.873917ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 118.810333ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.932167ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.493166ms\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:schema:record"
+      ],
+      "stdout": "schema.sql·역할/ACL·migration checksum snapshot 기록\n",
+      "stderr": "$ node scripts/schema-snapshot.ts --record\n",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:types"
+      ],
+      "stdout": "Kysely 타입 89개 테이블 생성\n",
+      "stderr": "$ node scripts/generate-types.ts\n",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "",
+      "stderr": "/Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694\n          Error.captureStackTrace(err)\n                ^\n\nerror: 보관 판매자 문맥 불일치\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async insert (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:13:11)\n    at async fixture (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:35:15)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:55:18 {\n  length: 161,\n  severity: 'ERROR',\n  code: '42501',\n  detail: undefined,\n  hint: undefined,\n  position: undefined,\n  internalPosition: undefined,\n  internalQuery: undefined,\n  where: 'PL/pgSQL function so_retention_refresh_trigger() line 3 at RAISE',\n  schema: undefined,\n  table: undefined,\n  column: undefined,\n  dataType: undefined,\n  constraint: undefined,\n  file: 'pl_exec.c',\n  line: '3927',\n  routine: 'exec_stmt_raise'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "",
+      "stderr": "/Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694\n          Error.captureStackTrace(err)\n                ^\n\nerror: 사건 전이/transaction 위반\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async flush (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:15:26)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:59:88 {\n  length: 146,\n  severity: 'ERROR',\n  code: '23514',\n  detail: undefined,\n  hint: undefined,\n  position: undefined,\n  internalPosition: undefined,\n  internalQuery: undefined,\n  where: 'PL/pgSQL function so_event_guard() line 5 at RAISE',\n  schema: undefined,\n  table: undefined,\n  column: undefined,\n  dataType: undefined,\n  constraint: undefined,\n  file: 'pl_exec.c',\n  line: '3927',\n  routine: 'exec_stmt_raise'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "통과 R58 정상 system/CAN01/현재 run/typed 판매처 원 시각 같은 transaction 실제 commit·가림 시계\n통과 R58 부정 사건 누락\n통과 R58 부정 원 시각 누락\n통과 R58 부정 typed 출처 누락\n통과 R58 부정 원 시각 불일치\n통과 R58 부정 종료된 run\n통과 R58 부정 owner 행위자\n통과 R58 부정 판매처 취소 사건 없음\n통과 R58 부정 취소 사건 owner\n통과 R58 부정 잘못된 선행 상태\n",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: duplicate key value violates unique constraint \"state_event_version_once\"\n    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:19:69)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:83:17 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "통과 R58 정상 system/CAN01/현재 run/typed 판매처 원 시각 같은 transaction 실제 commit·가림 시계\n통과 R58 부정 사건 누락\n통과 R58 부정 원 시각 누락\n통과 R58 부정 typed 출처 누락\n통과 R58 부정 원 시각 불일치\n통과 R58 부정 종료된 run\n통과 R58 부정 owner 행위자\n통과 R58 부정 판매처 취소 사건 없음\n통과 R58 부정 취소 사건 owner\n통과 R58 부정 잘못된 선행 상태\n통과 R58 부정 저장된 전송 사실\n",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: 주문 보관 판매자 대상 없음\n    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:19:69)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:84:3 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "통과 R58 정상 system/CAN01/현재 run/typed 판매처 원 시각 같은 transaction 실제 commit·가림 시계\n통과 R58 부정 사건 누락\n통과 R58 부정 원 시각 누락\n통과 R58 부정 typed 출처 누락\n통과 R58 부정 원 시각 불일치\n통과 R58 부정 종료된 run\n통과 R58 부정 owner 행위자\n통과 R58 부정 판매처 취소 사건 없음\n통과 R58 부정 취소 사건 owner\n통과 R58 부정 잘못된 선행 상태\n통과 R58 부정 저장된 전송 사실\n통과 R58 타 seller의 CAN01은 이행 중단 근거가 되지 않음\n",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: duplicate key value violates unique constraint \"state_event_version_once\"\n    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:19:69)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58.ts:87:3 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "stdout": "통과 R58 정상 system/CAN01/현재 run/typed 판매처 원 시각 같은 transaction 실제 commit·가림 시계\n통과 R58 부정 사건 누락\n통과 R58 부정 원 시각 누락\n통과 R58 부정 typed 출처 누락\n통과 R58 부정 원 시각 불일치\n통과 R58 부정 종료된 run\n통과 R58 부정 owner 행위자\n통과 R58 부정 판매처 취소 사건 없음\n통과 R58 부정 취소 사건 owner\n통과 R58 부정 잘못된 선행 상태\n통과 R58 부정 저장된 전송 사실\n통과 R58 타 seller의 CAN01은 이행 중단 근거가 되지 않음\n통과 R58 event/fulfillment tenant 교차 거부\n통과 R58 제공 시각 없음의 확인 수집 시각/typed 출처 정상 commit\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58-upgrade.ts"
+      ],
+      "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 339.40575ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.717708ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 118.724541ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 67.692083ms\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 360.809625ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.638875ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.401458ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 4.439542ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 5개 일치\nKysely 타입 89개 테이블 일치\n통과 R58 직전4revision→5 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types\n",
+      "stderr": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n76 !== 78\n\n    at file:///Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db/scripts/verify-r58-upgrade.ts:87:10\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 76,\n  expected: 78,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58-upgrade.ts"
+      ],
+      "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 360.290042ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.221542ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 113.356791ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.189625ms\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 347.581834ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.506708ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 128.376417ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 5.617125ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 5개 일치\nKysely 타입 89개 테이블 일치\n통과 R58 직전4revision→5 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types\n통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구\n통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존\n통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "eslint",
+        "packages/db/scripts"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "dbmate",
+        "--migrations-dir",
+        "./migrations",
+        "--no-dump-schema",
+        "--migration-lock",
+        "rollback",
+        "--strict"
+      ],
+      "stdout": "Rolling back: 20261214043600_unmatched_cancel.sql\n",
+      "stderr": "Error: pq: TRN-ORD-34 추가는 roll-forward만 허용 (55000)\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/db\n\n",
+      "exit": 1,
+      "expectedFailure": "SQLSTATE 55000"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58-upgrade.ts"
+      ],
+      "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 337.027917ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.135ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.245166ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.891917ms\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 364.392375ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.370417ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.569375ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 5.715333ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 5개 일치\nKysely 타입 89개 테이블 일치\n통과 R58 직전4revision→5 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types\n통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구\n통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존\n통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경\n",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "typecheck"
+      ],
+      "stdout": "",
+      "stderr": "$ tsc --noEmit\n",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "eslint",
+        "packages/db/scripts"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-r58.ts"
+      ],
+      "purpose": "기존 app 권한 그룹으로 실제 상태/사건 쓰기 경로 검증; superuser SET ROLE은 실제 LOGIN 권한 시험과 구분",
+      "stdout": "통과 R58 정상 system/CAN01/현재 run/typed 판매처 원 시각 같은 transaction 실제 commit·가림 시계\n통과 R58 부정 사건 누락\n통과 R58 부정 원 시각 누락\n통과 R58 부정 typed 출처 누락\n통과 R58 부정 원 시각 불일치\n통과 R58 부정 종료된 run\n통과 R58 부정 owner 행위자\n통과 R58 부정 판매처 취소 사건 없음\n통과 R58 부정 취소 사건 owner\n통과 R58 부정 잘못된 선행 상태\n통과 R58 부정 저장된 전송 사실\n통과 R58 타 seller의 CAN01은 이행 중단 근거가 되지 않음\n통과 R58 event/fulfillment tenant 교차 거부\n통과 R58 제공 시각 없음의 확인 수집 시각/typed 출처 정상 commit\n",
+      "stderr": "",
+      "exit": 0
+    }
+  ],
+  "setupCorrection": "사전 준비의 DB명 숫자58은 기존 격리 regex에서 거부됨. guard를 바꾸지 않고 문자/underscore 이름으로 교정",
+  "correctedDatabase": "sellerorder_verify_rnext_development"
+}

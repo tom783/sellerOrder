@@ -2,7 +2,7 @@
 
 # T277-17 1차 저장 검증 기록
 
-합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 현재 로컬 결과는 마지막 절의 보관 adapter 교정 source1b8ac22 V2이며 원격 동일 head 결과는 별도 확인한다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+합친 source211c79b의 로컬 V2와 원격 ff67447의 실패는 구분한다. 보관 adapter 교정 source1b8ac22의 로컬 V2와796d163의 최종7SUCCESS/병합은 마지막 R58 기록에서 대조한다. 새 작은 후속의 CI는 별도 검증 문서를 따른다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
 
 ## 고정 입력·도구·실행 경계
 
@@ -126,4 +126,11 @@ pinned gitleaks8.30.1의 공식 Darwin archive/checksum을 검증하고 동일 f
 
 같은 source의 G09 V2도 clean/history/checksum/drift/재실행·기존52/G09직접22·두 DSN 형태 각각 실제 제한 로그인/권한·경합6묶음·선행3개 자료 upgrade/부적합55000·기존 FK OID/action·사전 조사4항목0·89개 schema/ACL/types를 통과했다. BE foundation16/16·계약117/117·타입/lint/diff도 종료0이다. 실행 중 source 지문 차이0, 기존3개 migration checksum과 원 BE author/파일은 보존했고 소유 PG는 정상 정지했다.
 
-이 실행은 250e380 CI에서 추가로 재현된 신규 nullable 열의 이전 adapter 호환 원인을 고친 새 source의1차 V2다. 같은 사유 반복0회이며 scanner/권한 경계·DB 제약을 낮추지 않았다. 이전 ff67447·250e380 CI 실패/후속 skipped와 로컬 통과를 구분하고, 후속 문서 commit은 대상 source 지문 차이0을 확인한다. 새 동일 head CI의7잡/실제 contract·integration 로그·리뷰 전 draft/ready/검수 관문과 다른 G09·F-2/서비스/운영 관문은 그대로다.
+이 실행은 250e380 CI에서 추가로 재현된 신규 nullable 열의 이전 adapter 호환 원인을 고친 새 source의1차 V2다. 같은 사유 반복0회이며 scanner/권한 경계·DB 제약을 낮추지 않았다. 이전 ff67447·250e380 CI 실패/후속 skipped와 로컬 통과를 구분하고, 후속 문서 commit은 대상 source 지문 차이0을 확인한다. 해당 문서 commit796d163의 실제 run49151304484는7SUCCESS/contract117/BE16이었고 e2e는 브라우저0건 표식이다. PR32는 merge96e8b34로 병합됐다. 아래 R58 후속의 새 source/CI와 이 과거 판을 구분하며 다른 G09·F-2/서비스/운영 관문은 유지한다.
+
+
+## R58에서 고정한 PR32의 병합/CI 결과
+
+출처: PR32 head796d163e719cd0e02a934992ab927fb2b08e787c·merge96e8b34a9a615547145bb57dd6f4653a192c5472. [run49151304484](https://github.com/tom783/sellerOrder/actions/runs/49151304484)는 같은 head에서7SUCCESS였다. 실제 [contract](https://github.com/tom783/sellerOrder/actions/runs/49151304484/job/151198730922)는117/117, [integration](https://github.com/tom783/sellerOrder/actions/runs/49151304484/job/151198730943)은52/G09직접22·제한 역할/경합·checksum/보관suite/격리restore·schema/type89·BE16/16을 실행했다. [e2e-smoke](https://github.com/tom783/sellerOrder/actions/runs/49151304484/job/151198731085)는 브라우저0건 보류 표식이며 실브라우저 통과가 아니다. 앞의 원격 대기 문구는 당시 검증 과정의 기록이며 이 결과로 대조한다.
+
+이는 병합된 이전4migration 판의 결과다. 고정 maina8fedb3에서 시작한 TRN-ORD-34/preflight/runbook 후속은 [별도 검증](T277-17-r58-verification.md)에 새 source/head·CI를 기록하며796d163의 성공을 재사용하지 않는다. 다른 G09/운영·27/29·전체 파기/재가입 gate는 유지한다.
