@@ -145,7 +145,7 @@ ALTER TABLE purchase_orders ADD CONSTRAINT batch_delivery_pair CHECK(num_nonnull
 ALTER TABLE exceptions ADD COLUMN read_operation_kind text;
 ALTER TABLE exceptions ADD CONSTRAINT collection_delayed_scope CHECK (
   (kind='collection_delayed' AND read_operation_kind IS NOT NULL AND read_operation_kind IN ('order.collect','claim.read','product.list')
-    AND cause_domain='connection' AND category='연결/실행기') OR (kind<>'collection_delayed' AND read_operation_kind IS NULL));
+    AND cause_domain='connection' AND category='연결·실행기') OR (kind<>'collection_delayed' AND read_operation_kind IS NULL));
 DROP INDEX exception_open_cause;
 CREATE UNIQUE INDEX exception_open_cause ON exceptions(seller_id,kind,cause_domain,cause_id)
   WHERE state IN ('열림','긴급','담당중','미룸') AND kind<>'collection_delayed';

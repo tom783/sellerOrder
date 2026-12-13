@@ -33,11 +33,11 @@
 | --- | --- |
 | H 불변 읽기 한계 | `job_input_snapshots.read_deadline_at`에 명시 기한 없는 서버 읽기의 **최초 scheduled_at+enqueue 당시 승인 종류 상한**을 enqueue transaction에서 한 번 저장. inputRevision/정책판/최초 예정 시각과 묶고 모든 attempt가 같은 판을 참조. R45의 order.collect 30분/claim.read 15분/product.list 60분은 신규 Job 생성의 서버 상수 한 곳이 원본. 이후 상수 변경·재시도·재인수로 과거 입력을 재계산/연장하지 않음 |
 | H 만료/인수 구분 | F-2는 잠근 Job의 입력 snapshot과 fresh DB now≥read_deadline_at으로 TRN-JOB-20/21 종결. snapshot 없으면 추정 인수/종결 금지. 실제 인수 jobs.not_after는 min(read_deadline_at, 적용 업무 창 끝), 창 비대상이면 read_deadline_at. 명시 업무 기한의 기존 경로 유지. jobs.not_after/recovery_epoch의 인수 전 NULL 동치와 attempt 비NULL·started_at<not_after를 보존. 가짜 인수/epoch·jobs 중복 deadline/숫자표 없음 |
-| 수집 지연 분기 | `kind=collection_delayed`, nullable `read_operation_kind`는 이 종류에서만 필수이며 승인3종만 허용. cause_domain=connection·category=`연결/실행기` CHECK. 다른 종류의 read_operation_kind는 NULL, 전체 kind를 닫힌 enum으로 바꾸지 않음 |
+| 수집 지연 분기 | `kind=collection_delayed`, nullable `read_operation_kind`는 이 종류에서만 필수이며 승인3종만 허용. cause_domain=connection·category=`연결·실행기` CHECK. 다른 종류의 read_operation_kind는 NULL, 전체 kind를 닫힌 enum으로 바꾸지 않음 |
 | 열린 중복 방지 | 열림/긴급/담당중/미룸의 seller+connection+read kind 전용 부분 UNIQUE. 기존 열린 원인 UNIQUE는 수집 지연만 제외하고 나머지 종류의 유일성을 그대로 유지. NULL로 기존 중복을 허용하지 않음 |
 | 근거 관계 | `exception_job_evidence(seller_id,exception_id,job_id,state_event_id,role)`: `opening_skip` 정확히 2행, `resolving_success` 해소 시 1행. opening은 서로 다른 Job·같은 seller/connection/kind·TRN-JOB-20/21·read_deadline_passed/system, resolving은 같은 연결/kind의 성공 사건. 같은 tenant/Job/exception 소속 FK와 지연 guard. 자유 JSON·원문·중복 counter 없음 |
 | F-2 원자성 | 연속은 같은 연결/kind의 최근 서로 다른 종결 Job 두 건이 모두 해당 skip인 경우. 판단은 F-2. 두 번째 skip+예외+opening 2행, 같은 범위 성공+resolving+자동 해소는 각각 같은 transaction. DB는 저장 무결성/카탈로그, 종결 실행·순서 판단은 풀스택 |
-| API 투영 | collection_delayed에서 `collectionScope={connectionId,readKind}` 필수, causeType=connection·causeId=그 connectionId·category=연결/실행기. 다른 예외 collectionScope=NULL. Connection.name+kind로 대상 표시, productId/salesOptionId/productName=NULL, optionName="", affectedCount=1. Job.decisionCode=read_deadline_passed·정책판/이유는 같은 사건에서 투영. 공개 event ID/원문/readDeadlineAt 추가 없음. 조회 Job.notAfter는 미발급 NULL, lease 응답은 비NULL |
+| API 투영 | collection_delayed에서 `collectionScope={connectionId,readKind}` 필수, causeType=connection·causeId=그 connectionId·category=연결·실행기. 다른 예외 collectionScope=NULL. Connection.name+kind로 대상 표시, productId/salesOptionId/productName=NULL, optionName="", affectedCount=1. Job.decisionCode=read_deadline_passed·정책판/이유는 같은 사건에서 투영. 공개 event ID/원문/readDeadlineAt 추가 없음. 조회 Job.notAfter는 미발급 NULL, lease 응답은 비NULL |
 
 [PR #24](https://github.com/tom783/sellerOrder/pull/24)는 gh 재조회로 MERGED, head `1b35df8d7215e83824af7d0b7d72ed52a7875fd2`, merge `ef070c7679d1a994a770fb60d19a980696784570`, mergedAt `2026-12-13T16:16:10Z`였다. 이 merge는 ed72fdef의 조상이다. RP:3548의 **TRN-EXC-12 담당중→자동해소됨**과 RP:6032 SCN-EXC-07, RF:682·854를 읽었다. 일반 전이이며 system의 원인 해소 감지+BR-014 재검증이 조건이다. 수집 지연 전용으로 제한하거나 담당중 진입을 막거나 수동 해결로 우회하지 않는다. 자동 해소 시각·이유는 일관된 사건 원본에서 투영한다. 알림 없음/열린 화면의 ‘이미 해소됐어요’는 API/F-2/UI 소비 조건이다.
 
@@ -115,3 +115,10 @@ RM:437~453은 열린 claim이면 시계를 보류하며, **종결 이행 시각�
 R49-5의 RM:9~12 **IMMUTABLE+Asia/Seoul 규칙 의존성**은 낮은 위험 관찰만 남긴다. timezone 규칙/DB 환경 변경 검토 때 재현성을 점검할 사항이며 이 작업에서 함수 성격·기간을 바꾸지 않는다. R49-6의 retention suite/verify-migrations CI 연결은 개발 총괄→DevOps 별도 소유이고 CI 파일은 수정하지 않는다.
 
 **유지 관문:** T277-27 공유 참조 분리/최소 증거 종료·전체 기록/계정 파기 `55000`, T277-29 물리 파기/객체/백업 잔존 실증, 후속34/36/35 분리와 전체 파기 증거 전 재가입 차단은 그대로다. R49-1/2를 수정해도 전체 파기가 열리지 않는다. G09-A~L 전체 완료/제외는 없으며 이번 문서 보존을 전체 task 완료로 보고하지 않는다.
+
+
+## PR32 후속 정합·통합 입력
+
+조정자 msg_5ff8ad3db3b8은 R47/R48 메모의 `연결/실행기`를 표기 오차로 정정하고 공식 API draft.5의 `연결·실행기`를 저장 CHECK/시험/DB 계약에 그대로 쓰도록 승인했다. 위 보존 표도 이 정정을 따른다. 별도 응답 변환 계약은 없다. 지정 base743ec5b를 정상 merge한15616eca6dac7958289f040ff58efc0c1c17a259는 DB 파일을 바꾸지 않았고 B/C의 일정·연락처·CAS·예외 schema/operation/확장 블록은 e98b253과 바이트 동일하다. 충돌은 위키 도구가 양쪽에 추가한 두 기록뿐으로 Git union merge에서 모두 보존했다. 상세 [고정 입력/블록 hash](evidence/T277-17-core-base-category-inputs.json)를 따른다. 공급가 API/CI 소유자 commit은 통합 입력이며 T277-36/39를 이번 구현 범위로 흡수하지 않는다.
+
+R57 msg_765f36720826/조정자 msg_92150183b9cf에 따라 BE 담당자의 시험 fixture 한정 commit을 author 보존 cherry-pick으로 같은 PR32에 받을 예정이다. DB worker는 server 파일을 직접 작성하지 않는다. category/base/BE patch를 합친 코드 판에서 최종 DB V2·BE 영향·동일 head CI를 확인하며 과거 V2와 BE15/16·adapter PREPARE를 최종 결과로 재사용하지 않는다. 이 문서 반영 시점에는 BE patch 수용/최종 검증 전이며 전체 T277-17/다른 G09·운영 gate는 유지한다.

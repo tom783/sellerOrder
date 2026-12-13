@@ -288,7 +288,8 @@ try {
     const second = await readJob();
     const e2 = await transition(a.seller, "jobs", "state", second, "job", "job_id", "TRN-JOB-20", "예약됨", "건너뜀", {}, { reason_code: "read_deadline_passed" });
     const e1 = await value("SELECT id v FROM state_events WHERE job_id=$1 AND transition_id='TRN-JOB-20'", [job]);
-    const base = { seller_id: a.seller, kind: "collection_delayed", cause_domain: "connection", cause_id: connection, category: "연결/실행기", read_operation_kind: "order.collect", immediate_action: false, state: "열림" };
+    const base = { seller_id: a.seller, kind: "collection_delayed", cause_domain: "connection", cause_id: connection, category: "연결·실행기", read_operation_kind: "order.collect", immediate_action: false, state: "열림" };
+    await rejects("23514", () => insert("exceptions", { ...base, category: "연결/실행기" }));
     await rejects("23514", async () => {
       const e = await insert("exceptions", base);
       await insert("exception_job_evidence", { seller_id: a.seller, exception_id: e, job_id: job, state_event_id: e1, role: "opening_skip" });

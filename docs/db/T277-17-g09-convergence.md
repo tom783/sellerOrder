@@ -141,7 +141,7 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 | 추가 입력 | 현재 수령한 의미/남은 실행 관문 |
 | --- | --- |
 | R48 논리 읽기 한계 | H `job_input_snapshots.read_deadline_at`에 enqueue 때 최초 scheduled_at+당시 승인 종류 상한을 불변 저장. inputRevision/정책판/최초 예정 시각을 보존, 재시도·상수 변경으로 재계산 금지. 만료는 이 입력으로 판단. 실제 인수 not_after는 이 한계와 유효 업무 창 끝의 최솟값, 미발급 not_after/epoch의 NULL 동치 유지. jobs 중복 deadline/숫자표·공개 readDeadlineAt 없음 |
-| R47 수집 지연 저장 | collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결/실행기. 열린 seller+connection+kind 전용 부분 UNIQUE와 기존 다른 예외 UNIQUE 보존. exception_job_evidence의 opening_skip 2행/해소 resolving_success 1행, 같은 seller/연결/kind/Job/사건·actor/reason을 FK/guard로 보장. counter/자유 JSON 없음 |
+| R47 수집 지연 저장 | collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결·실행기. 열린 seller+connection+kind 전용 부분 UNIQUE와 기존 다른 예외 UNIQUE 보존. exception_job_evidence의 opening_skip 2행/해소 resolving_success 1행, 같은 seller/연결/kind/Job/사건·actor/reason을 FK/guard로 보장. counter/자유 JSON 없음 |
 | R48 wire/책임 | collectionScope={connectionId,readKind}는 해당 분기에 필수·다른 예외 NULL. causeId=connectionId, 상품 ID/이름 임의 연결 없음. Job 판정값은 같은 사건 투영. 두 번째 skip+예외+opening 2행과 같은 범위 성공+resolving+자동 해소의 원자 실행/연속 판단은 F-2, DB는 무결성/카탈로그. 지정 API draft.4 파일 대조·실증은 아직 아님 |
 | PR24 일반 전이 | merge ef070c7679d1a994a770fb60d19a980696784570, head1b35df8d7215e83824af7d0b7d72ed52a7875fd2, MERGED. TRN-EXC-12 담당중→자동해소됨은 일반 전이·system 원인 해소+BR-014 재검증. 수집 지연 전용 제한/담당중 진입 차단/수동 해결 우회 없음. SCN-EXC-07의 시각/이유/무알림/열린 화면 처리는 API/F-2/UI |
 | PR14 병합·고정 추가 소스 | head19e1152dbee1f546b80afbae64bcc9e7d5d596a7, merge ed72fdef7e1e931ad4e5dfefacd13bdc01add6b6, mergedAt2026-12-13T16:27:05Z. gh로 MERGED 재조회. 원장 block은 유지. fetch한 origin/main61b82d2는 자동 소비하지 않고 브랜치 merge/구현 없음 |
@@ -339,3 +339,10 @@ DevOps 실행·중단·복구 인계: 승인한 exact PR head/checksum·26→1�
 - [x] 미연결·미상 금액·미보고 관측을 숨기거나 0/거짓 기본값으로 만들지 않는다(P6·P7).
 - [x] 공급처 일괄 차수/포털 회신은 유지하고 revision·입력 보존이 행별/한 옵션 원자성을 지원한다(P4·P8).
 - [x] 긴급/기한은 승인 BR-014 근거로 드러내며 새 마감 정책을 만들지 않는다(P5).
+
+
+## PR32 후속 정합·통합 입력
+
+조정자 msg_5ff8ad3db3b8은 R47/R48 메모의 `연결/실행기`를 표기 오차로 정정하고 공식 API draft.5의 `연결·실행기`를 저장 CHECK/시험/DB 계약에 그대로 쓰도록 승인했다. 위 보존 표도 이 정정을 따른다. 별도 응답 변환 계약은 없다. 지정 base743ec5b를 정상 merge한15616eca6dac7958289f040ff58efc0c1c17a259는 DB 파일을 바꾸지 않았고 B/C의 일정·연락처·CAS·예외 schema/operation/확장 블록은 e98b253과 바이트 동일하다. 충돌은 위키 도구가 양쪽에 추가한 두 기록뿐으로 Git union merge에서 모두 보존했다. 상세 [고정 입력/블록 hash](evidence/T277-17-core-base-category-inputs.json)를 따른다. 공급가 API/CI 소유자 commit은 통합 입력이며 T277-36/39를 이번 구현 범위로 흡수하지 않는다.
+
+R57 msg_765f36720826/조정자 msg_92150183b9cf에 따라 BE 담당자의 시험 fixture 한정 commit을 author 보존 cherry-pick으로 같은 PR32에 받을 예정이다. DB worker는 server 파일을 직접 작성하지 않는다. category/base/BE patch를 합친 코드 판에서 최종 DB V2·BE 영향·동일 head CI를 확인하며 과거 V2와 BE15/16·adapter PREPARE를 최종 결과로 재사용하지 않는다. 이 문서 반영 시점에는 BE patch 수용/최종 검증 전이며 전체 T277-17/다른 G09·운영 gate는 유지한다.

@@ -1528,7 +1528,7 @@ batch_preview_assets는 생성 기준 batch_revision·asset를 보존하며 생�
 
 ### 12.5 수집 지연과 일반 자동 해소
 
-collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결/실행기다. 열린4상태의 seller+connection+read kind 부분 UNIQUE와 그 외 기존 열린 원인 UNIQUE를 분리한다. 다른 예외 종류 전체를 닫힌 enum으로 바꾸지 않는다. wire collectionScope는 같은 connectionId/readKind에서 조립하며 가짜 상품에 귀속하지 않는다.
+collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결·실행기다. 지정 API draft.5 e98b253의 Exception enum/const와 저장 리터럴을 일치시키며, 조정자 msg_5ff8ad3db3b8에서 누적 메모의 슬래시는 표기 오차로 교정 승인했다. 별도 응답 투영은 없다. 열린4상태의 seller+connection+read kind 부분 UNIQUE와 그 외 기존 열린 원인 UNIQUE를 분리한다. 다른 예외 종류 전체를 닫힌 enum으로 바꾸지 않는다. wire collectionScope는 같은 connectionId/readKind에서 조립하며 가짜 상품에 귀속하지 않는다.
 
 exception_job_evidence는 같은 seller/exception/job/state_event·role의 typed 관계다. opening_skip 정확히2행(서로 다른 같은 연결/kind Job·JOB20/21·해당 reason/system), 자동 해소 시 resolving_success1행(같은 범위 성공 사건)을 요구한다. 두 번째 skip+예외+opening 근거와 이후 성공+해소 근거+자동 해소는 각 같은 transaction이다. DB counter/자유 JSON/원문은 두지 않는다. ‘최근 서로 다른 종결 Job2개가 연속 skip’ 계산과 원인 재검증은 F-2가 한다.
 

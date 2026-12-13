@@ -51,8 +51,17 @@ DB bytea fixture는 실제 암호화/복호화 증거가 아니다. DB로 외부
 
 추가 [BE 기초 통합 영향](evidence/T277-17-core-be-impact.log)은 **16개 중15개 통과·1개 실패, 실제 command exit1**이다. foundation.integration.test.ts:229의 snapshot 없는 order.collect autocommit이 `enqueue 입력/최초 예정 시각/정책판 누락·불일치`로 거부된다. 새 DB 제약은 유지하고 BE 소유 fixture를 같은 transaction의 typed enqueue로 바꿔야 한다. 이를 DB V2 통과로 덮거나 BE/운영 통합 완료로 보고하지 않는다.
 
-실제 wire 차이도 발견했다. R47/R48 보존 답은 category=연결/실행기이고 migration:148의 분기 CHECK가 이를 사용하지만, 지정 e98b253의 OpenAPI Exception:23914·24056은 enum/const가 **연결·실행기**다. 응답 투영을 임의 발명하거나 API 파일을 고치지 않고 조정자에게 저장 리터럴 정합 결정과 BE 소비자 인계를 묶어 요청한다. 질문 전까지 저장 모델은 누적 승인 문자열을 보존하며 이1차 PR을 ready로 선언하지 않는다.
+실제 wire 차이도 발견했다. R47/R48 보존 답은 category=연결/실행기이고 migration:148의 분기 CHECK가 이를 사용하지만, 지정 e98b253의 OpenAPI Exception:23914·24056은 enum/const가 **연결·실행기**다. 당시 저장 모델은 누적 승인 문자열을 보존했고 조정자에게 정합 결정을 요청했다. 아래 후속 승인으로 표기 오차를 교정하며 과거 증거는 그대로 보존한다.
 
 보관 CI fixture 한 곳은 최종 core V2 뒤 전역 SQL 치환을 제거하고 실제 TRN-ORD-07 INSERT만 typed 출처를 넣도록 좁혔다. 이 파일은 로컬 core V2 실행 대상이 아니며 [변경 전후 hash/실제 PG PREPARE 결과](evidence/T277-17-core-post-v2.json)를 별도로 보존했다. 최신 CI 보관 suite의 실행 결과와 혼동하지 않는다.
 
 PSQL 표 출력의 행 끝 공백은 diff 검사에 맞춰 정규화했다. [원본 commit/hash와 정규화 hash](evidence/T277-17-core-log-normalization.json)를 보존했으며 명령/값/오류/exit 판정은 바꾸지 않았다.
+
+
+## PR32 정합 교정과 지정 base 통합 후속
+
+조정자 msg_5ff8ad3db3b8은 공식 e98b253 YAML의 `연결·실행기`를 저장 원본으로 확인하고 메모의 슬래시를 표기 오차로 교정 승인했다. 신규 migration CHECK·정상 시험·DB.md를 같은 리터럴로 고치고 슬래시 입력23514 거부를 추가했다. 새 격리 PG17에 적용해 실제 catalog에서 schema/security/types를 재생성했고 DB typecheck·DB scripts lint도 종료0이다([재생성 기록](evidence/T277-17-core-category-build.log)). 이는 최종 합친 입력의 V2가 아니며 BE patch 수용 뒤 실행한다. 적용 이력이 있는 기존 migration3개는 바꾸지 않는다.
+
+지정 base743ec5ba6f59cfc734aeaadcd80e4abfc045d217를 정상 merge한 commit은15616eca6dac7958289f040ff58efc0c1c17a259다. 추가 공급가 PR30·CI PR31의 소유자 변경만 소비했으며 충돌 파일은 wiki/log.md 하나다. 양쪽의 도구 생성 T277-38/T277-39 말미 기록을 Git union merge로 각각1회 보존했다. DB/DB.md 차이0과 승인 B/C YAML 블록의 실제 바이트 동일·hash/기존 checksum은 [후속 입력 기록](evidence/T277-17-core-base-category-inputs.json)에 고정한다. 로컬 파일의 API 표제는 후속 draft.6이지만 B/C 의미의 승인 원본은 계속 API draft.5 e98b253이다.
+
+R57은 BE 작성자의 fixture 한정 독립 commit을 같은 PR32에 author 보존 cherry-pick하는 소비 경로 승인이다. BE patch 도착 전 server 파일을 직접 수정하지 않는다. 최종 합친 코드의 DB V2/BE/동일 head CI는 후속 실행하며 위4개 V2·adapter PREPARE·BE15/16/exit1·원격0개는 과거 판의 증거다. PR ready/검수/전체 완료는 아직 아니다.

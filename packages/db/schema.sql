@@ -2788,7 +2788,7 @@ CREATE TABLE public.exceptions (
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
     read_operation_kind text,
-    CONSTRAINT collection_delayed_scope CHECK ((((kind = 'collection_delayed'::text) AND (read_operation_kind IS NOT NULL) AND (read_operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])) AND (cause_domain = 'connection'::text) AND (category = '연결/실행기'::text)) OR ((kind <> 'collection_delayed'::text) AND (read_operation_kind IS NULL)))),
+    CONSTRAINT collection_delayed_scope CHECK ((((kind = 'collection_delayed'::text) AND (read_operation_kind IS NOT NULL) AND (read_operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])) AND (cause_domain = 'connection'::text) AND (category = '연결·실행기'::text)) OR ((kind <> 'collection_delayed'::text) AND (read_operation_kind IS NULL)))),
     CONSTRAINT exceptions_check CHECK (((snoozed_until IS NULL) OR (snoozed_until < urgent_at))),
     CONSTRAINT exceptions_state_check CHECK ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text, '해결됨'::text, '자동해소됨'::text]))),
     CONSTRAINT exceptions_version_check CHECK ((version >= 0))
