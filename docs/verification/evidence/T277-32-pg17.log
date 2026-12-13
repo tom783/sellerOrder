@@ -1,0 +1,11 @@
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+$ pnpm --filter @sellerorder/server integration
+$ vitest run --config vitest.integration.config.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/t277-32-server-foundation/packages/server
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  00:37:38
+   Duration  1.66s (tests 81%, import 12%, transform 7%)
