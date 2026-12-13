@@ -1,0 +1,259 @@
+출처: 고정 f45d5d6 + B/C 승인 e98b253, V2 2차(새 코드 원인: legacy 점검 NULL 순서·복구 ready 차단). 개발 V1의 함수 갱신 DB와 분리한 새 빈 DB.
+2026-12-13T18:08:54.487161+00:00
+대상 sellerorder_verifyg_vtwo_nyrtwhgg / TCP 없음 / socket /tmp/sellerorder-t27717-va7c7e4t/socket
+$ node --version
+v26.15.0
+
+종료: 0
+$ pnpm --version
+12.29.0
+
+종료: 0
+$ pg_dump --version
+pg_dump (PostgreSQL) 17.12
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec dbmate --version
+dbmate version 2.39.0
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/prepare-isolated.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-migrations.ts
+M05 대상 sellerorder_verifyg_vtwo_nyrtwhgg, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 373.875834ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.211459ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.231791ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.18625ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+
+Applied: 4
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+대상 sellerorder_verifyg_vtwo_nyrtwhgg, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 4개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+차단 확인: 데이터가 있는 최신 G09 revision의 down
+차단 확인: 빈 DB도 최신 G09 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+대상 sellerorder_verifyg_vtwo_nyrtwhgg, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09.ts
+G09 직접 DB 시험 PostgreSQL 17.12, TCP 없음
+통과 G09-1 A 상태 version과 업무 root 분리·자식 SKU 구성→옵션/상품/활성 판매 전파
+통과 G09-2 A 실제 기본 공급처 상속만 전파·동일 값/관측 시각 no-op
+통과 G09-3 A 직접 revision overwrite/감소/새 root 재초기화·안전 정수 넘침 거부
+통과 G09-4 B defaultTimes 요청 순서·동일 배열 no-op·순서 변경 증분·잘못된 배열 거부
+통과 G09-5 B stale CAS/빈 일정·잘못된 창 거부
+통과 G09-6 C 연락처 암호문 1:1·타 tenant FK·web SELECT 거부·DB 전파에 평문 복제 없음
+통과 G09-7 C 현재 연결 부분 UNIQUE·NULL 외부 ID·옛 scope 보존·확인분 범위
+통과 G09-8 B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기
+통과 G09-9 A 줄·결제 변경→item/공통 batch 판
+통과 G09-10 C 서버 발급 점검 순서·현재 device/key/epoch/scope·완료 결과·역전 거부
+통과 G09-11 H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale
+통과 G09-12 H 고정 기간/상태 정책·빈 상태 전체 의미·불변/예정 시각 연장 거부
+통과 G09-13 H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부
+통과 G09-14 H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장
+통과 G09-15 H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변
+통과 G09-16 R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각
+통과 G09-17 H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결
+통과 G09-18 R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소
+통과 G09-19 R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부
+통과 G09-20 R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단
+통과 G09-21 R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503
+통과 G09-22 tenant 직접 root 잠금/설정·공개 전체 파기 gate
+G09 DB 직접 제약 22개 완료, 자료 rollback. 별도 실제 로그인/경합 시험과 BE/운영 실증은 구분합니다.
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09-concurrency.ts
+통과 실제 cleanup 전용 non-superuser/NOINHERIT 로그인: GUC·SET ROLE·세션 권한·owner dispatcher/manual 경계, 정상 auto/payment
+통과 실제 app 로그인 수동 owner 폐기/재요청 사건1개
+통과 commit 이후 입력 child 추가 차단(실제 두 transaction)
+통과 공통/포함 연결 어느 CAS 충돌이든 슬롯·창·설정·모든 판 전체 rollback(HTTP412 증거와 구분)
+통과 두 실제 app 세션의 반대 순서 root 목록 정렬 잠금·대기 후 stale CAS·공통 정확히1회
+통과 동일 공통 배열+연결 행만 변경: 공통 무증분·해당 연결만 증분
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09-upgrade.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 366.889542ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.4865ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.990083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 71.164667ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+통과 sellerorder_verifyg_ceafdaabeabcb_upgrade: 선행3개→G09 upgrade·원 사건/NULL/참조/기존FK OID 및 동작 보존·미상 입력 인수 차단·재실행/schema/type 일치
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 329.534ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.267834ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 106.916ms
+Applying: 20261214021000_g09_core.sql
+Error: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록 조사 필요 (55000)
+통과 sellerorder_verifyg_efabff_invalid: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음
+
+종료: 0
+$ psql <격리 접속 환경> -X -v ON_ERROR_STOP=1 -f packages/db/scripts/preflight-g09.sql
+BEGIN
+               check_name               | violations
+----------------------------------------+------------
+ current_supplier_connection_duplicates |          0
+(1 row)
+
+           check_name            | violations
+---------------------------------+------------
+ terminal_clock_or_event_missing |          0
+(1 row)
+
+                 check_name                 | violations
+--------------------------------------------+------------
+ cancel_complete_active_fulfillment_missing |          0
+(1 row)
+
+       check_name       | violations
+------------------------+------------
+ cleanup_app_membership |          0
+(1 row)
+
+ROLLBACK
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/schema-snapshot.ts
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/generate-types.ts --check
+Kysely 타입 89개 테이블 일치
+
+종료: 0
+V2 2차(새 코드 원인: legacy 점검 NULL 순서·복구 ready 차단) 종료0. clean/history/checksum/drift/89개 RLS/types·G09 직접 제약22·실제 로그인/두 세션·선행3개 upgrade/부적합55000·재실행. BE/API/운영 미실행.

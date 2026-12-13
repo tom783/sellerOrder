@@ -2,7 +2,7 @@
 
 PostgreSQL → 마이그레이션 → web·worker 순서로 한 번에 실행한다. 이 절차는 Docker Desktop과 Node·pnpm이 이미 설치된 Mac용이다. PostgreSQL·psql·dbmate를 시스템에 설치할 필요가 없다.
 
-현재 앱은 개발 골격이다. web·worker의 `/health`를 확인할 수 있고, 판매자 업무 화면·스케줄러는 후속 구현 대상이다. `apps/local` Electron 실행기는 이 명령에서 띄우지 않는다.
+현재 앱은 개발 골격이다. web·worker의 `/health`를 확인할 수 있고, 판매자 업무 화면·스케줄러·실제 토스 호출은 후속 구현 대상이다. `apps/local` Electron 실행기는 이 명령에서 띄우지 않는다. 기본 외부 모드는 `mock`이며 합성 데이터만 사용한다.
 
 ## 새 클론에서 시작
 
@@ -83,13 +83,125 @@ pnpm dev:local
 | `POSTGRES_PORT` | `17432` | PostgreSQL 호스트 포트, `127.0.0.1`에만 바인딩 |
 | `DATABASE_URL` | `.env.example` 참고 | Compose 전용 DB·계정·포트. 로컬 명령에서 다른 접속 주소는 거부 |
 
-루트 `.env`를 읽어 두 앱과 dbmate·Compose에 전달한다. 셸에 이미 같은 변수가 있으면 셸 값이 우선하므로 뜻하지 않은 설정이 있으면 `unset`한다. `.env`는 Git에서 무시하며 예제에는 공개된 로컬 전용 자격만 있다. 외부 서비스 키·운영 자격은 필요 없다.
+루트 `.env`를 읽어 두 앱과 dbmate·Compose에 전달한다. 셸에 이미 같은 변수가 있으면 셸 값이 우선하므로 뜻하지 않은 설정이 있으면 `unset`한다. `.env`는 Git에서 무시하며 예제에는 공개된 로컬 전용 자격만 있다. 모의 실행에는 외부 서비스 키·운영 자격이 필요 없다. 토스 비밀 값은 `.env`·셸 환경변수에 넣지 않는다. web 자식 환경에는 비밀 파일 경로도 전달하지 않는다.
 
 PostgreSQL은 계약·기존 CI와 같은 공식 `postgres:17.7-alpine`을 사용한다. 체크아웃의 실제 경로에서 Compose 프로젝트 이름을 계산하므로 다른 클론·워크트리의 컨테이너·볼륨을 중지하지 않는다. 여러 체크아웃을 동시에 실행하려면 각각 빈 포트를 지정해야 한다. 폴더 이름을 바꾸거나 옮기기 전에는 원래 경로에서 `local:reset`으로 정리한다.
 
 dbmate는 `packages/db`에 잠긴 npm 의존성이다. 로컬 실행에서는 `--strict --migration-lock --no-dump-schema`로 적용한다. 로컬 기동 중 `schema.sql`을 다시 쓰지 않고 `pg_dump` 설치도 요구하지 않는다. 스키마 원본·마이그레이션 내용은 DB 작성자가 관리한다([DB 패키지](../packages/db/README.md)). [dbmate 옵션](https://github.com/amacneil/dbmate#command-line-options), [Compose healthy 대기](https://docs.docker.com/reference/cli/docker/compose/up/)를 따른다.
 
 첫 스키마의 역할 사전 조건을 지키기 위해 DB 이름은 `sellerorder_verify_local`이다. Compose가 만든 빈 DB에서만 DB 작성자의 `db:prepare:isolated`를 `DB_VERIFY_ISOLATED=1`로 실행해 NOLOGIN·NOSUPERUSER·NOBYPASSRLS 그룹 6개와 DB 소유자를 준비한다. 업무 테이블이 있으면 이 준비를 반복하지 않고 기존 `db:migrate`로 대기 마이그레이션만 적용한다. 준비 스크립트의 격리 검사·DB 역할·마이그레이션 내용은 변경하지 않는다. 과거 로컬 실행판의 `.env`를 쓰고 있다면 `.env.example`과 DB 이름을 맞춘다. 과거 볼륨이 필요 없을 때만 `pnpm local:reset` 후 재기동하며, 데이터가 필요하면 초기화하지 말고 DB 작성자에게 이관을 요청한다.
+
+## 로컬 비밀과 실데이터 사전 점검
+
+기준은 [INFRA 3-6·4절](contracts/INFRA.md#3-6-물리-pii로컬-사본-실증과-담당b1b3)이다. 실제 토스 키 입력·호출은 별도 승인된 PoC에서만 한다. 아래 준비와 거부 시험에는 빈 값·합성 값만 사용한다. 이 기능 자체는 토스에 접속하지 않는다.
+
+worker 전용 `SecretStore.getSecret(name): Promise<string>`와 로컬 JSON 구현은 `apps/worker/src/secrets.ts`에 있다. 운영에서는 같은 인터페이스를 구현하는 Secret Manager 어댑터로 교체한다. 비밀은 읽은 worker 메모리에만 반환하며 환경변수·Job·로그로 복사하지 않는다. worker 패키지는 외부 export를 제공하지 않고 ESLint가 다른 앱·공유 코드의 worker import/re-export·동적 우회를 차단한다. 같은 macOS 사용자 권한을 가진 임의 프로그램까지 차단하는 OS 샌드박스는 아니다.
+
+### 1. 저장 위치 준비
+
+저장소·Desktop/Documents·iCloud·Dropbox·OneDrive·Google Drive 등 동기화 폴더 밖의 **별도 마운트한 암호화 APFS 볼륨**을 준비한다. 시스템 볼륨의 FileVault만 켜진 상태는 통과하지 않는다. 기존 데이터가 없는 전용 볼륨을 권장한다. 새 볼륨이 필요하면 디스크 유틸리티에서 APFS 컨테이너에 **APFS(암호화) 볼륨 추가**를 사용한다. 기존 디스크를 지우거나 전역 Time Machine/iCloud 설정을 바꾸는 절차는 이 작업에 포함하지 않는다.
+
+아래 경로는 사용자가 준비한 볼륨으로 바꾼다. 볼륨 암호를 명령줄 인자에 적지 않는다.
+
+```sh
+export LOCAL_DATA_ROOT=/Volumes/sellerorder-local/sellerorder
+mkdir -m 700 "$LOCAL_DATA_ROOT"
+mkdir -m 700 "$LOCAL_DATA_ROOT/pgdata" "$LOCAL_DATA_ROOT/files" "$LOCAL_DATA_ROOT/exports" "$LOCAL_DATA_ROOT/temporary"
+```
+
+`pgdata`는 실제 PostgreSQL 저장 위치, `files`·`exports`는 향후 업무 파일·내보내기 위치, `temporary`는 앱의 `TMPDIR`이다. 후속 파일 기능도 이 경로 계약을 사용해야 하며 다른 곳에 사본을 만들면 점검 범위를 다시 확인한다. 기존 모의 DB를 복사하지 않는다. 실데이터 Compose는 [별도 override](../compose.real-data.yaml)로 이름 볼륨을 bind mount로 교체한다([Docker Compose 2.24.4 이상](https://docs.docker.com/reference/compose-file/merge/#replace-value)). `create_host_path: false`로 오타 경로를 자동 생성하지 않는다.
+
+### 2. 백업·동기화·과거 사본 확인
+
+시스템 설정 → 일반 → Time Machine → 옵션의 제외 목록에서 전용 볼륨과 데이터 경로의 제외를 확인한다. [제외 항목도 로컬 스냅샷에 남을 수 있으므로](https://support.apple.com/en-gb/guide/mac-help/-mh15622/mac) 이것만으로 완료하지 않는다. 다음은 읽기 전용 관측이다.
+
+```sh
+diskutil info -plist "$LOCAL_DATA_ROOT"
+tmutil isexcluded -X "$LOCAL_DATA_ROOT" "$LOCAL_DATA_ROOT/pgdata" "$LOCAL_DATA_ROOT/files" "$LOCAL_DATA_ROOT/exports" "$LOCAL_DATA_ROOT/temporary"
+diskutil apfs listSnapshots -plist /Volumes/sellerorder-local
+tmutil listlocalsnapshots /Volumes/sellerorder-local
+```
+
+스크립트는 볼륨 자체 암호화·실제 경로·권한·모든 경로의 Time Machine 제외·APFS와 Time Machine 스냅샷 0개를 검사한다. 명령 실패·권한 부족·알 수 없는 출력도 실패다. 이 작업은 스냅샷을 삭제하지 않는다.
+
+iCloud의 최근 삭제 항목, 다른 동기화 제품의 휴지통·버전 기록, 외장 백업, 과거 PGDATA·내보내기·임시본·복사본은 자동으로 전수 발견할 수 없다. 사용자가 해당 제품·기기의 실제 사본 목록과 복원 불가 여부를 확인하고 비밀·수취인 정보가 없는 근거 파일에 남겨야 한다. 과거 사본이 있으면 원 기한·실제 제거·복원 불가 확인 시각을 기록한다. 원 기한+7일을 넘겼거나 확인하지 못했으면 실데이터를 켜지 않는다. 설정·볼륨·사본 생성 경로가 바뀌면 기록을 갱신한다. 빈 목록이나 `true`를 근거 없이 채우지 않는다.
+
+### 3. 저장소 밖 비밀·inventory 작성
+
+전용 저장 루트에 다음 세 파일을 **로컬 편집기**로 만들고 파일 권한을 600으로 설정한다. 세 파일 모두 `.gitignore`로도 방어하지만, 실제 구현은 저장소 안 경로·심볼릭 링크·하드링크·다른 소유자·넓은 권한을 거부한다. 명령 인자·셸 히스토리·PR·스크린샷에는 비밀을 넣지 않는다.
+
+`sellerorder-local-secrets.json`의 이름 명세는 다음과 같다. 빈 값은 의도적으로 점검에 실패한다. 실제 키를 이 문서나 `.env`에 쓰지 않는다.
+
+```json
+{
+  "TOSS_ACCESS_KEY": "",
+  "TOSS_SECRET_KEY": ""
+}
+```
+
+`sellerorder-local-evidence.md`에는 확인자·확인 시각, 전용 볼륨의 이력, 동기화 제품과 외장 백업의 포함 여부, 과거 사본의 제거·복원 불가 근거를 적는다. 키·토큰·수취인 데이터는 적지 않는다.
+
+`sellerorder-local-inventory.json`은 다음 구조다. 경로·`volumeUUID`는 실제 `diskutil info` 결과와 맞추고, 검증을 마친 항목만 `true`로 바꾼다. `reviewedAt`은 ISO 8601 시각이다. `pastCopies: []`는 실제 과거 사본이 없음을 근거 파일에서 확인한 경우에만 쓴다.
+
+```json
+{
+  "version": 1,
+  "storageRoot": "/Volumes/sellerorder-local/sellerorder",
+  "volumeUUID": "",
+  "paths": {
+    "pgdata": "/Volumes/sellerorder-local/sellerorder/pgdata",
+    "files": "/Volumes/sellerorder-local/sellerorder/files",
+    "exports": "/Volumes/sellerorder-local/sellerorder/exports",
+    "temporary": "/Volumes/sellerorder-local/sellerorder/temporary"
+  },
+  "review": {
+    "reviewer": "",
+    "reviewedAt": "",
+    "syncExcluded": false,
+    "externalBackupsExcluded": false,
+    "pastCopiesUnrestorable": false,
+    "evidenceFile": "/Volumes/sellerorder-local/sellerorder/sellerorder-local-evidence.md"
+  },
+  "pastCopies": []
+}
+```
+
+과거 사본 한 건의 형태는 `{"originalDeadline":"","removedAt":"","restoreImpossibleVerifiedAt":""}`이며 실제 ISO 8601 시각을 넣는다. 이 기록 대조는 자동 물리 파기 실증이 아니다. INFRA의 전체 물리 실증·운영 전 조건은 별도 작업으로 남는다.
+
+```sh
+chmod 600 "$LOCAL_DATA_ROOT/sellerorder-local-secrets.json" "$LOCAL_DATA_ROOT/sellerorder-local-inventory.json" "$LOCAL_DATA_ROOT/sellerorder-local-evidence.md"
+```
+
+### 4. 점검하고 모드 선택
+
+루트 `.env`에는 다음 **설정 이름에 경로만** 넣는다. 키 이름은 `.env.example` 주석에만 있으며 비밀 값의 환경변수 전달은 거부한다.
+
+| 이름 | 용도 |
+| --- | --- |
+| `LOCAL_DATA_ROOT` | 위에서 준비한 실제 전용 저장 루트 |
+| `LOCAL_SECRET_FILE` | `sellerorder-local-secrets.json` 절대 경로 |
+| `LOCAL_DATA_INVENTORY` | `sellerorder-local-inventory.json` 절대 경로 |
+| `EXTERNAL_SERVICES_MODE` | 빈칸 또는 `mock`은 합성 데이터, `real`은 사전 점검 필수 |
+
+```sh
+WORKER_HOST=127.0.0.1 pnpm local:preflight
+```
+
+각 항목에 `통과`·`실패`와 이유가 나온다. 하나라도 실패하면 종료 코드 1과 `[LOCAL_REAL_DATA_REFUSED] 실데이터 모드 시작을 거부합니다.`가 표시된다. 파일 내용·키 값·원문 OS 오류는 출력하지 않는다. 이 독립 점검은 DB를 띄우지 않는다.
+
+승인된 실제 PoC에서만 `.env`의 `EXTERNAL_SERVICES_MODE=real`을 설정하고 `pnpm dev:local`을 실행한다. 로컬 명령은 **DB·앱 시작 전** 점검하며, worker도 **HTTP 포트를 열기 전** 재점검하고 실행 중 PostgreSQL의 실제 bind mount·loopback 포트가 이 체크아웃 설정과 일치하는지 확인한다. worker를 직접 실행할 때에도 이 검사를 우회할 수 없다. 관측 명령은 10초에 종료하며 실패로 처리한다. 모의 실행으로 돌아가려면 먼저 중지한 뒤 `mock`으로 바꾼다. 데이터 볼륨 경로·모드는 실행 중 바꾸지 않는다.
+
+`local:reset`은 모의 이름 볼륨을 삭제하는 기존 명령이다. 실데이터 bind 경로의 파일을 삭제하거나 파기 완료를 보장하지 않는다. 실데이터 정리·이관은 별도 승인된 절차로 진행한다.
+
+### 5. 실제 키 없이 거부 시험
+
+저장소 루트에서 다음을 실행한다. 실제 키·DB·토스 네트워크 호출은 필요 없다.
+
+```sh
+EXTERNAL_SERVICES_MODE=real NODE_ENV=development WORKER_HOST=127.0.0.1 LOCAL_DATA_ROOT= LOCAL_SECRET_FILE= LOCAL_DATA_INVENTORY= node apps/worker/src/main.ts
+```
+
+`[LOCAL_REAL_DATA_REFUSED]`와 누락 항목을 출력한 뒤 종료 코드 1로 끝나며 `worker started`는 나오지 않아야 한다. 자동 시험은 합성 파일·OS 관측으로 성공 조건을 대조하고 권한·심볼릭 링크·Time Machine 포함·스냅샷 잔존·명령 실패·Docker 이름 볼륨·포트 불일치·수동 근거 누락·D+7 초과·web import를 거부하는지 검사한다. 실제 macOS 볼륨의 성공 검증을 했다는 의미는 아니다. 기존 CI `static`의 gitleaks 검사는 비밀 탐지 시 값을 가리고 실패한다.
 
 ## 자주 나는 문제
 

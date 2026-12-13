@@ -1,0 +1,493 @@
+출처: 고정50800ca(CI Unix DSN 제한 로그인·SHA 지문 표현 교정)·DB draft.7/API B·C draft.5. 새 소유 PG17/합성 자료만 사용. 과거 V2/작성자 V1/운영 실증과 구분.
+2026-12-13T18:56:05.575265+00:00
+원 stdout/stderr는 commands.raw.json과 각 SHA로 보존. 이 표시 로그는 행끝 공백만 정규화한다.
+$ /tmp/sellerorder-t27716-pg/install/bin/initdb -D /tmp/sellerorder-t27726-g09-4xdot3gx/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-g09-4xdot3gx/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /tmp/sellerorder-t27726-g09-4xdot3gx/data -l logfile start
+종료: 0
+$ /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /tmp/sellerorder-t27726-g09-4xdot3gx/data -l /tmp/sellerorder-t27726-g09-4xdot3gx/postgres.log start
+waiting for server to start.... done
+server started
+종료: 0
+$ /tmp/sellerorder-t27716-pg/install/bin/createdb -h /tmp/sellerorder-t27726-g09-4xdot3gx/socket sellerorder_verifyg_final_core_ubiodvwc
+
+종료: 0
+$ /tmp/sellerorder-t27716-pg/install/bin/createdb -h /tmp/sellerorder-t27726-g09-4xdot3gx/socket sellerorder_verifyg_final_retention_ubiodvwc
+
+종료: 0
+$ node --version
+v26.15.0
+종료: 0
+$ pnpm --version
+12.29.0
+종료: 0
+$ pg_dump --version
+pg_dump (PostgreSQL) 17.12
+종료: 0
+$ pnpm --filter @sellerorder/db exec dbmate --version
+dbmate version 2.39.0
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/prepare-isolated.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-migrations.ts
+M05 대상 sellerorder_verifyg_final_core_ubiodvwc, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 344.877125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.19675ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 112.699125ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.937417ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+
+Applied: 4
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+대상 sellerorder_verifyg_final_core_ubiodvwc, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 4개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+차단 확인: 데이터가 있는 최신 G09 revision의 down
+차단 확인: 빈 DB도 최신 G09 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+대상 sellerorder_verifyg_final_core_ubiodvwc, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09.ts
+G09 직접 DB 시험 PostgreSQL 17.12, TCP 없음
+통과 G09-1 A 상태 version과 업무 root 분리·자식 SKU 구성→옵션/상품/활성 판매 전파
+통과 G09-2 A 실제 기본 공급처 상속만 전파·동일 값/관측 시각 no-op
+통과 G09-3 A 직접 revision overwrite/감소/새 root 재초기화·안전 정수 넘침 거부
+통과 G09-4 B defaultTimes 요청 순서·동일 배열 no-op·순서 변경 증분·잘못된 배열 거부
+통과 G09-5 B stale CAS/빈 일정·잘못된 창 거부
+통과 G09-6 C 연락처 암호문 1:1·타 tenant FK·web SELECT 거부·DB 전파에 평문 복제 없음
+통과 G09-7 C 현재 연결 부분 UNIQUE·NULL 외부 ID·옛 scope 보존·확인분 범위
+통과 G09-8 B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기
+통과 G09-9 A 줄·결제 변경→item/공통 batch 판
+통과 G09-10 C 서버 발급 점검 순서·현재 device/key/epoch/scope·완료 결과·역전 거부
+통과 G09-11 H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale
+통과 G09-12 H 고정 기간/상태 정책·빈 상태 전체 의미·불변/예정 시각 연장 거부
+통과 G09-13 H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부
+통과 G09-14 H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장
+통과 G09-15 H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변
+통과 G09-16 R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각
+통과 G09-17 H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결
+통과 G09-18 R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소
+통과 G09-19 R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부
+통과 G09-20 R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단
+통과 G09-21 R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503
+통과 G09-22 tenant 직접 root 잠금/설정·공개 전체 파기 gate
+G09 DB 직접 제약 22개 완료, 자료 rollback. 별도 실제 로그인/경합 시험과 BE/운영 실증은 구분합니다.
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09-concurrency.ts
+통과 실제 cleanup 전용 non-superuser/NOINHERIT 로그인: GUC·SET ROLE·세션 권한·owner dispatcher/manual 경계, 정상 auto/payment
+통과 실제 app 로그인 수동 owner 폐기/재요청 사건1개
+통과 commit 이후 입력 child 추가 차단(실제 두 transaction)
+통과 공통/포함 연결 어느 CAS 충돌이든 슬롯·창·설정·모든 판 전체 rollback(HTTP412 증거와 구분)
+통과 두 실제 app 세션의 반대 순서 root 목록 정렬 잠금·대기 후 stale CAS·공통 정확히1회
+통과 동일 공통 배열+연결 행만 변경: 공통 무증분·해당 연결만 증분
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09-concurrency.ts
+통과 실제 cleanup 전용 non-superuser/NOINHERIT 로그인: GUC·SET ROLE·세션 권한·owner dispatcher/manual 경계, 정상 auto/payment
+통과 실제 app 로그인 수동 owner 폐기/재요청 사건1개
+통과 commit 이후 입력 child 추가 차단(실제 두 transaction)
+통과 공통/포함 연결 어느 CAS 충돌이든 슬롯·창·설정·모든 판 전체 rollback(HTTP412 증거와 구분)
+통과 두 실제 app 세션의 반대 순서 root 목록 정렬 잠금·대기 후 stale CAS·공통 정확히1회
+통과 동일 공통 배열+연결 행만 변경: 공통 무증분·해당 연결만 증분
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g09-upgrade.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 360.311375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.941708ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.099292ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 70.527792ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+Kysely 타입 89개 테이블 일치
+통과 sellerorder_verifyg_ffabfedff_upgrade: 선행3개→G09 upgrade·원 사건/NULL/참조/기존FK OID 및 동작 보존·미상 입력 인수 차단·재실행/schema/type 일치
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 362.629959ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.429875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.078542ms
+Applying: 20261214021000_g09_core.sql
+Error: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록 조사 필요 (55000)
+통과 sellerorder_verifyg_ffffadaacfebdfcde_invalid: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/schema-snapshot.ts
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 4개 일치
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/generate-types.ts --check
+Kysely 타입 89개 테이블 일치
+종료: 0
+$ psql <격리 접속 환경> -X -A -t -v ON_ERROR_STOP=1 -f packages/db/scripts/preflight-g09.sql
+BEGIN
+current_supplier_connection_duplicates|0
+terminal_clock_or_event_missing|0
+cancel_complete_active_fulfillment_missing|0
+cleanup_app_membership|0
+ROLLBACK
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/prepare-isolated.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+종료: 0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 375.592166ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.263125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 128.916375ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.806042ms
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-retention.ts
+통과 1 기간: UTC/KST·DST 경과 168/720시간·한국 달력 윤일 5년
+통과 2 7일 >= / 입금 초과 >: 직전·정각·직후 및 확인된 결제대기 제외
+통과 3 만료 초안의 늦은 확인·구 writer·타 tenant·미도래 거부
+통과 4 지연 자동 폐기 원 기한·사건/outbox 1개·재실행 동일 identity·금액/행 유지
+통과 5 저장된 PII/5년 기한의 후보 조회: 직전 제외·정각/직후 포함
+통과 6 PII 제거 원자성·재실행·재기록 거부·원 시계 불변
+통과 7 폐기 후 늦은 AI/결제의 주문 INSERT를 DB에서 거부
+통과 8 수동 폐기는 DB 수용 시각·입금 지연 폐기는 원 payment_due_at+30일
+통과 9 객체 부분 실패는 locator 보존·재시도 완료·공용 원본 최솟값
+통과 10 불변 사건 임의 삭제/가짜 temp 우회 거부·GAP-11 실행 차단
+통과 11 명시 FK 밖 receipt 응답의 귀속 불명은 55000·대상 보존
+통과 12 5년 제한 파기: 순환 discard FK·불변 사건·outbox·PII 자식 제거/고아0
+통과 13 주문 가림은 원 이행 사건+30일·5년 시계·일반 writer의 기한 위조 거부
+통과 14 등록 주문 PII 원자 가림·TRN-ORD-33·재실행 최초 기준 유지
+통과 15 가림 뒤 PII 재취득/새 claim 시계가 최초 기록 5년을 재기산하지 않음
+통과 16 등록 접수 원본의 최초 PII 기한은 주문 재취득과 분리·직접 변경 차단
+통과 17 claim 보류가 과거 파일 기한을 이기며 DB PII 완료 세대만 객체 단계 개방
+통과 18 공유 JSON 귀속 불명은 55000·기한 위반 차단으로 기록하고 자식 삭제0
+통과 19 공유 참조가 미도래 주문 자식을 흡수하면 55000·중간 삭제 rollback
+통과 20 여러 주문을 포함한 활성 Job은 한 대상만 도래해도 55000·업무 참조 보존
+통과 21 늦은 DB 실패는 불변 사건/동결 차수 자식 삭제까지 rollback
+통과 22 명시 FK의 공유 차수: 도래한 자식만 제거·미도래 주문/동결 차수·마스터 보존
+보관·파기 22개 그룹 통과, 합성 자료 rollback
+종료: 0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-retention-concurrency.ts
+통과 1 동시 폐기: 실제 lock 대기·최초 event/outbox 하나·같은 identity
+통과 2 기한 전 확인이 잠금 선점: 대기하던 자동 폐기가 현재 상태를 재검사
+통과 3 기한 전 시작 transaction이 잠금 후 정각을 넘기면 fresh DB 시각으로 폐기
+통과 4 claim 생성과 가림 경합: 같은 부모 lock·열린 claim 재검사·PII 보존
+통과 5 최종 claim 종결 사건+720시간 재산정·지연 가림의 5년 기준 불변
+경합 5개 그룹 통과. 전용 격리 DB에만 합성 자료가 남으며 클러스터 폐기로 정리합니다.
+종료: 0
+$ pnpm --filter @sellerorder/server integration --reporter=verbose
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/server
+
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 실제 접속 역할은 NOBYPASSRLS·NOSUPERUSER이며 업무 중 sellerorder_app이다 6ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 같은 키 순차 재생은 최초 버전을 재검사하지 않고 결과 참조를 현재 권한으로 투영한다 64ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 동일 키 동시 재시도는 효과·receipt·사건·outbox를 한 번만 만든다 25ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 동일 키의 입력·최초 버전·의미 쿼리·대상 변경은 각각 409다 34ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 같은 키도 tenant마다 독립 접수되고 다른 tenant 명령·행은 보이지 않는다 16ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 같은 행에 서로 다른 키의 CAS 경합은 한 건만 적용하고 나머지는 412다 9ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > after-change: 실패 시 CAS·이력·outbox·receipt 전체가 롤백된다 14ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > outbox-error: 실패 시 CAS·이력·outbox·receipt 전체가 롤백된다 17ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > commit-error: 실패 시 CAS·이력·outbox·receipt 전체가 롤백된다 12ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > projection-error: 실패 시 CAS·이력·outbox·receipt 전체가 롤백된다 15ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 미제출 If-Match는 428, 알 수 없는 필드는 원문 없는 422이며 접수하지 않는다 14ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 동일 풀 연결을 커밋·롤백·다른 tenant에 재사용해도 seller/user/role이 잔류하지 않는다 13ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 세션 selector·seller 헤더는 권한을 만들지 않고 CSRF/Origin/회수는 매번 재검사된다 14ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > account_leases는 계정당 같은 행을 재사용하고 generation만 증가시킨다 11ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 기본 접수 응답도 계약 형식과 최초 상태 코드를 유지한다 7ms
+ ✓ test/foundation.integration.test.ts > PG17·실제 제한 앱 역할·HTTP 공통 기반 > 동기 200·201·204 접수도 최초 상태 코드로 재생한다 16ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  03:56:21
+   Duration  2.00s (tests 90%, import 9%, transform 1%)
+
+$ vitest run --config vitest.integration.config.ts --reporter=verbose
+종료: 0
+$ pnpm ci:contract
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-17-g09-convergence/packages/server
+
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > draft.6의 기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다 2ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=0를 허용한다 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=1를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9000를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9007199254740991를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=null를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 본문 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: null 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 배열 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 음수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 소수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 숫자 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 빈 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: boolean 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 안전 정수 초과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 추가 필드 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstValue 응답 예시와 판 증분/무변경을 검증한다 4ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 laterValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 cleared 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 unrecordedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 repeatedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 reenteredZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 전부 null은 실제 행 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 첫 실제 0원 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 후속 0원 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 실제 비움 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: amount 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: recordedAt 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: effectiveFrom 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 최초 소급 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 수치인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 음수 Money 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 원시 숫자 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 다른 통화 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비UTC 기록 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 시각 아님 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 이력 ID 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: cost revision 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 공통 서버 검사 구조에 맞춰 CSRF→키/본문→현재 권한→receipt→CAS→무변경 순이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 15ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 누락 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 UUID 형식 오류 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 깨진 JSON + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 본문 미제출/필드 검증 실패 + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대상 없음/다른 seller + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 다른 유효 본문 + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 최초 예상 판 변경/누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 누락 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 형식/범위 오류 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 오래된 판 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 이후 재입력이 있어도 원 비움 결과 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 최초 미입력 clear 후 값이 생겨도 원 무기록 결과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 새 키의 반복 clear는 재생 아님·현재 CAS 통과 시에만 기존 비움판 유지다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 최초판만 소급하고 이후 판의 서버 경계는 증가·불변이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T00:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:59:59.999Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:00:00Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:59:59.999Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:00:00Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:59:59.999Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T04:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T05:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 이력0행은 모름·최초0원도 소급·재입력0원은 비움 구간을 보존한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 오류 code와 HTTP status 전체가 승인 responses 정의와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 각 operation 오류의 상태가 공용 런타임 매핑과 같다 17ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Problem의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > FieldError의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Command의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > CommandReceipt의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 waiting를 서버 오류 응답에 투영한다 16ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 purgePending를 서버 오류 응답에 투영한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > accountClosure의 내부 필드와 required가 승인된 모양을 유지한다 1ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정 접수 누락·null·잘못된 모양과 다른 오류의 파기 시계를 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다 7ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 1ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > RowResult.revision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+
+ Test Files  2 passed (2)
+      Tests  117 passed (117)
+   Start at  03:56:23
+   Duration  493ms (import 86%, tests 11%, transform 2%, worker 1%)
+
+$ pnpm --filter @sellerorder/server contract
+$ vitest run --config vitest.contract.config.ts
+종료: 0
+$ pnpm --filter @sellerorder/db typecheck
+$ tsc --noEmit
+종료: 0
+$ pnpm --filter @sellerorder/server typecheck
+$ tsc --noEmit
+종료: 0
+$ pnpm exec eslint packages/db/scripts packages/server/test/foundation.integration.test.ts
+
+종료: 0
+$ git diff --check
+
+종료: 0
+$ /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /tmp/sellerorder-t27726-g09-4xdot3gx/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+종료: 0
+CI 원인 교정 source V2/BE/영향 검증 종료0. 원격 CI·서비스/F-2·운영 검증 아님.

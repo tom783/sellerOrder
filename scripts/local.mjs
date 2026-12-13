@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { externalMode, formatChecks, inspectLocalData } from "../apps/worker/src/local-safety.ts";
 
 const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 process.chdir(root);
@@ -24,6 +25,8 @@ try {
 const project = `sellerorder-local-${createHash("sha256").update(root).digest("hex").slice(0, 12)}`;
 const socketPath = join(tmpdir(), `${project}.sock`);
 const composeArgs = ["compose", "--project-name", project, "--env-file", join(root, ".env"), "-f", join(root, "compose.local.yaml")];
+const realData = externalMode(process.env) === "real";
+if (realData) composeArgs.push("-f", join(root, "compose.real-data.yaml"));
 const children = new Map();
 const abort = new AbortController();
 
@@ -141,6 +144,11 @@ async function healthy(port, service) {
 
 async function up() {
   const ports = localConfig();
+  if (realData) {
+    const checks = await inspectLocalData({ ...process.env, WORKER_HOST: "127.0.0.1" });
+    console.log(formatChecks(checks));
+    if (checks.some((check) => !check.ok)) throw new Error("[LOCAL_REAL_DATA_REFUSED] 실데이터 모드 시작을 거부합니다. PostgreSQL·앱은 시작하지 않았습니다.");
+  }
   let startedPostgres = false;
   const clients = new Set();
   const control = createServer({ allowHalfOpen: true }, (socket) => {
@@ -173,8 +181,11 @@ async function up() {
     abort.signal.throwIfAborted();
     await dbmate("status");
     abort.signal.throwIfAborted();
-    const web = launch("pnpm", ["--filter", "@sellerorder/web", "dev", "--hostname", "127.0.0.1", "--port", String(ports[0])]);
-    const worker = launch("pnpm", ["--filter", "@sellerorder/worker", "dev"], { env: { ...process.env, WORKER_HOST: "127.0.0.1" } });
+    const appEnv = { ...process.env, ...(realData ? { TMPDIR: join(process.env.LOCAL_DATA_ROOT, "temporary") } : {}) };
+    const webEnv = { ...appEnv };
+    for (const key of ["LOCAL_SECRET_FILE", "TOSS_ACCESS_KEY", "TOSS_SECRET_KEY"]) delete webEnv[key];
+    const web = launch("pnpm", ["--filter", "@sellerorder/web", "dev", "--hostname", "127.0.0.1", "--port", String(ports[0])], { env: webEnv });
+    const worker = launch("pnpm", ["--filter", "@sellerorder/worker", realData ? "start" : "dev"], { env: { ...appEnv, WORKER_HOST: "127.0.0.1" } });
     const runtime = Promise.race([
       web.then(() => { throw new Error("web이 예기치 않게 종료되었습니다."); }),
       worker.then(() => { throw new Error("worker가 예기치 않게 종료되었습니다."); }),

@@ -1,0 +1,37 @@
+[
+  {
+    "command": [
+      "/tmp/sellerorder-t27716-pg/install/bin/initdb",
+      "-D",
+      "/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "startedAt": "2026-12-13T18:41:00.576892+00:00",
+    "endedAt": "2026-12-13T18:41:01.187671+00:00",
+    "exit": 0,
+    "stdoutSHA256": "8da8886f2d744897a3ae919c4a17f0a720b0c520333c66df4a710f21ad2474d2",
+    "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "/tmp/sellerorder-t27716-pg/install/bin/pg_ctl",
+      "-D",
+      "/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data",
+      "-l",
+      "/var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/postgres.log",
+      "start"
+    ],
+    "startedAt": "2026-12-13T18:41:01.188601+00:00",
+    "endedAt": "2026-12-13T18:41:01.311121+00:00",
+    "exit": 1,
+    "stdoutSHA256": "acf6663bfb9ac711bf408caab8ba4de54161af5877454b1e1c4b3abca6050efd",
+    "stderrSHA256": "68163daf2e45c333e2188acee2a6e317ff4af1121a228b1eeb9fbb67c3988a50",
+    "stdout": "waiting for server to start.... stopped waiting\n",
+    "stderr": "pg_ctl: could not start server\nExamine the log output.\n"
+  }
+]

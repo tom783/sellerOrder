@@ -1,0 +1,344 @@
+$ node scripts/verify-retention-suite.ts
+V2 시작: PostgreSQL 17.12, TCP 없음, 기존 DB 재사용/삭제 없음
+
+검증 경로 clean
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+M05 대상 sellerorder_verify_retention_vtwo_fix_clean, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 365.72525ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.050042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 142.713542ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+
+Applied: 3
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+대상 sellerorder_verify_retention_vtwo_fix_clean, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 업무 부모 삭제는 RESTRICT
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 3개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+차단 확인: 데이터가 있는 보관 revision의 down
+차단 확인: 빈 DB도 보관 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+대상 sellerorder_verify_retention_vtwo_fix_clean, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 업무 부모 삭제는 RESTRICT
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+통과 1 기간: UTC/KST·DST 경과 168/720시간·한국 달력 윤일 5년
+통과 2 7일 >= / 입금 초과 >: 직전·정각·직후 및 확인된 결제대기 제외
+통과 3 만료 초안의 늦은 확인·구 writer·타 tenant·미도래 거부
+통과 4 지연 자동 폐기 원 기한·사건/outbox 1개·재실행 동일 identity·금액/행 유지
+통과 5 저장된 PII/5년 기한의 후보 조회: 직전 제외·정각/직후 포함
+통과 6 PII 제거 원자성·재실행·재기록 거부·원 시계 불변
+통과 7 폐기 후 늦은 AI/결제의 주문 INSERT를 DB에서 거부
+통과 8 수동 폐기는 DB 수용 시각·입금 지연 폐기는 원 payment_due_at+30일
+통과 9 객체 부분 실패는 locator 보존·재시도 완료·공용 원본 최솟값
+통과 10 불변 사건 임의 삭제/가짜 temp 우회 거부·GAP-11 실행 차단
+통과 11 명시 FK 밖 receipt 응답의 귀속 불명은 55000·대상 보존
+통과 12 5년 제한 파기: 순환 discard FK·불변 사건·outbox·PII 자식 제거/고아0
+통과 13 주문 가림은 원 이행 사건+30일·5년 시계·일반 writer의 기한 위조 거부
+통과 14 등록 주문 PII 원자 가림·TRN-ORD-33·재실행 최초 기준 유지
+통과 15 가림 뒤 PII 재취득/새 claim 시계가 최초 기록 5년을 재기산하지 않음
+통과 16 공유 JSON 귀속 불명은 55000·기한 위반 차단으로 기록하고 자식 삭제0
+통과 17 공유 참조가 미도래 주문 자식을 흡수하면 55000·중간 삭제 rollback
+통과 18 여러 주문을 포함한 활성 Job은 한 대상만 도래해도 55000·업무 참조 보존
+통과 19 늦은 DB 실패는 불변 사건/동결 차수 자식 삭제까지 rollback
+통과 20 명시 FK의 공유 차수: 도래한 자식만 제거·미도래 주문/동결 차수·마스터 보존
+보관·파기 20개 그룹 통과, 합성 자료 rollback
+통과 1 동시 폐기: 실제 lock 대기·최초 event/outbox 하나·같은 identity
+통과 2 기한 전 확인이 잠금 선점: 대기하던 자동 폐기가 현재 상태를 재검사
+통과 3 기한 전 시작 transaction이 잠금 후 정각을 넘기면 fresh DB 시각으로 폐기
+통과 4 claim 생성과 가림 경합: 같은 부모 lock·열린 claim 재검사·PII 보존
+통과 5 최종 claim 종결 사건+720시간 재산정·지연 가림의 5년 기준 불변
+경합 5개 그룹 통과. 전용 격리 DB에만 합성 자료가 남으며 클러스터 폐기로 정리합니다.
+auto 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.27,"Total Cost":58.97,"Plan Rows":50,"Plan Width":24,"Actual Startup Time":0.036,"Actual Total Time":0.069,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":92,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.27,"Total Cost":352.47,"Plan Rows":300,"Plan Width":24,"Actual Startup Time":0.035,"Actual Total Time":0.066,"Actual Rows":50,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid)","Shared Hit Blocks":92,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Index Only Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Scan Direction":"Forward","Index Name":"q21_seller_auto_discard","Relation Name":"intakes","Alias":"intakes","Startup Cost":0.27,"Total Cost":352.47,"Plan Rows":300,"Plan Width":24,"Actual Startup Time":0.033,"Actual Total Time":0.061,"Actual Rows":50,"Actual Loops":1,"Index Cond":"((seller_id = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid) AND (auto_discard_due_at <= '2026-12-14 00:15:27.075+09'::timestamp with time zone))","Rows Removed by Index Recheck":0,"Heap Fetches":96,"Shared Hit Blocks":92,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]},"Planning":{"Shared Hit Blocks":131,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.846,"Triggers":[],"Execution Time":0.08}]
+pii 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":250.94,"Total Cost":250.98,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.126,"Actual Total Time":0.13,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Sort","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":250.94,"Total Cost":250.98,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.125,"Actual Total Time":0.127,"Actual Rows":50,"Actual Loops":1,"Sort Key":["pii_purge_due_at","id"],"Sort Method":"top-N heapsort","Sort Space Used":31,"Sort Space Type":"Memory","Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":23.31,"Total Cost":250.65,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.028,"Actual Total Time":0.094,"Actual Rows":300,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid)","Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Heap Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Relation Name":"intakes","Alias":"intakes","Startup Cost":23.31,"Total Cost":250.65,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.026,"Actual Total Time":0.06,"Actual Rows":300,"Actual Loops":1,"Recheck Cond":"((seller_id = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid) AND (pii_purge_due_at <= '2026-12-14 00:15:27.075+09'::timestamp with time zone) AND (pii_purged_at IS NULL))","Rows Removed by Index Recheck":0,"Exact Heap Blocks":12,"Lossy Heap Blocks":0,"Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Index Name":"q21_intake_pii","Startup Cost":0,"Total Cost":23.29,"Plan Rows":302,"Plan Width":0,"Actual Startup Time":0.021,"Actual Total Time":0.021,"Actual Rows":300,"Actual Loops":1,"Index Cond":"((seller_id = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid) AND (pii_purge_due_at <= '2026-12-14 00:15:27.075+09'::timestamp with time zone))","Shared Hit Blocks":4,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]}]}]},"Planning":{"Shared Hit Blocks":6,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.081,"Triggers":[],"Execution Time":0.14}]
+record-gated 합성6000/대상300/제한50: [{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":251,"Total Cost":251.03,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.109,"Actual Total Time":0.114,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Sort","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":251,"Total Cost":251.03,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.109,"Actual Total Time":0.111,"Actual Rows":50,"Actual Loops":1,"Sort Key":["record_purge_due_at","id"],"Sort Method":"top-N heapsort","Sort Space Used":31,"Sort Space Type":"Memory","Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":23.29,"Total Cost":250.7,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.022,"Actual Total Time":0.078,"Actual Rows":300,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid)","Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Heap Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Relation Name":"intakes","Alias":"intakes","Startup Cost":23.29,"Total Cost":250.7,"Plan Rows":15,"Plan Width":24,"Actual Startup Time":0.02,"Actual Total Time":0.036,"Actual Rows":300,"Actual Loops":1,"Recheck Cond":"((seller_id = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid) AND (record_purge_due_at <= '2026-12-14 00:15:27.075+09'::timestamp with time zone))","Rows Removed by Index Recheck":0,"Exact Heap Blocks":12,"Lossy Heap Blocks":0,"Shared Hit Blocks":16,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Bitmap Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Index Name":"q21_intake_record","Startup Cost":0,"Total Cost":23.27,"Plan Rows":300,"Plan Width":0,"Actual Startup Time":0.014,"Actual Total Time":0.014,"Actual Rows":300,"Actual Loops":1,"Index Cond":"((seller_id = '1f390d71-a2b5-4486-931e-5c63a16170cc'::uuid) AND (record_purge_due_at <= '2026-12-14 00:15:27.075+09'::timestamp with time zone))","Shared Hit Blocks":4,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]}]}]},"Planning":{"Shared Hit Blocks":3,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.058,"Triggers":[],"Execution Time":0.121}]
+Q21 실제 tenant 후보 조회 3종의 자연 실행계획·BUFFERS 확인, 합성 자료 rollback. 운영 부하/지연 보장 아님.
+경로 clean 완료 7908ms
+
+검증 경로 initial
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+M05 대상 sellerorder_verify_retention_vtwo_fix_initial, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 376.781916ms
+차단 확인: 첫 revision의 데이터 있는 down
+Rolling back: 20261213133000_initial.sql
+Rolled back: 20261213133000_initial.sql in 196.950541ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 336.889583ms
+첫 revision up/down/up 완료, 기존 데이터/함수 ACL을 보존하는 upgrade 시작
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 2.267791ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 115.062417ms
+첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+
+Applied: 3
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+대상 sellerorder_verify_retention_vtwo_fix_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 업무 부모 삭제는 RESTRICT
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 3개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+차단 확인: 데이터가 있는 보관 revision의 down
+차단 확인: 빈 DB도 보관 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+대상 sellerorder_verify_retention_vtwo_fix_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 업무 부모 삭제는 RESTRICT
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 첫 revision up/down/up·upgrade·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+경로 initial 완료 4899ms
+
+검증 경로 upgrade
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 358.650458ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.675459ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 205.356292ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+Kysely 타입 78개 테이블 일치
+통과 직전 보안 revision의 원 사건→시계/정책 backfill·입금 초과 원 기한·사본 소속·NULL 금액/원 사건 bytes·기존 함수 보안 metadata·migration/writer 잠금 직렬화·재실행/history/schema/type 일치
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 3개 일치
+통과 PG17 pg_dump/pg_restore 실제 격리 복원→합성 비민감 ID 목록 대조→PII 실제 재제거/원 기한 유지·공개 기록 파기 55000·owner primitive의 복원된 만료 기록/이력 제거
+미실행: 최신 외부 원장·PITR/백업 잔존 설정·객체 모든 버전/실제 삭제/실행기 통합. 객체 단계는 미완료 그대로이며 실제 서비스 개방 근거가 아닙니다.
+경로 upgrade 완료 3452ms
+
+검증 경로 ambiguous
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 339.209584ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.637375ms
+통과 입금 초과 원 사건의 정각 모순은 임의 분류 없이 55000 차단·새 DDL/history/backfill 전부 rollback·원 자료 보존
+경로 ambiguous 완료 1504ms
+V2 완료: clean·initial up/down/up·직전 보안판 upgrade·부적합 원 사건 원자 차단·새 보관/경합/실행계획 및 기존 보안 회귀

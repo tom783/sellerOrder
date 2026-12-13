@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {},
   "scripts": {
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts",
@@ -10,6 +11,7 @@
     "unit": "vitest run"
   },
   "dependencies": {
+    "@sellerorder/server": "workspace:*",
     "@sellerorder/contracts": "workspace:*"
   }
 }

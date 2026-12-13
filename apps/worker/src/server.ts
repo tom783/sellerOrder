@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { healthBody } from "./health.ts";
+import { ApiError, problemResponse } from "@sellerorder/server";
 
 /** Health endpoint only. Scheduler, job runner and runner gateway come later. */
 export function createWorkerServer(): Server {
@@ -9,7 +10,8 @@ export function createWorkerServer(): Server {
       res.end(JSON.stringify(healthBody()));
       return;
     }
-    res.writeHead(404, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: "not_found" }));
+    const response = problemResponse(new ApiError("NOT_FOUND"));
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    void response.text().then(body => res.end(body));
   });
 }

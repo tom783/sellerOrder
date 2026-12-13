@@ -140,6 +140,13 @@ export interface AiTasksTable {
   state: "대기" | "제안도착" | "반영됨" | "폐기됨" | "만료";
 }
 
+export interface AssetIntakesTable {
+  id: Generated<string>;
+  seller_id: string;
+  asset_id: string;
+  intake_id: string;
+}
+
 export interface AssetOrderItemsTable {
   id: Generated<string>;
   seller_id: string;
@@ -147,6 +154,15 @@ export interface AssetOrderItemsTable {
   order_item_id: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export interface BatchPreviewAssetsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  batch_id: ColumnType<string, string, never>;
+  batch_revision: ColumnType<string, string, never>;
+  asset_id: ColumnType<string, string, never>;
+  created_at: ColumnType<Date, Date | undefined, never>;
 }
 
 export interface BrowserBudgetWindowsTable {
@@ -181,6 +197,7 @@ export interface ChannelConnectionsTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "미연결" | "확인중" | "연결됨" | "만료임박" | "재인증필요" | "연결실패" | "해제됨";
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface ClaimsTable {
@@ -239,6 +256,14 @@ export interface CommandReceiptsTable {
   expires_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export interface ConnectionCollectionSettingsTable {
+  id: Generated<string>;
+  seller_id: string;
+  connection_id: string;
+  optional_collection_enabled: Generated<boolean>;
+  optional_collection_minutes: string | null;
 }
 
 export interface ConnectionOperationsTable {
@@ -307,6 +332,15 @@ export interface DesktopPushSubscriptionsTable {
   updated_at: Generated<Date>;
 }
 
+export interface ExceptionJobEvidenceTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  exception_id: ColumnType<string, string, never>;
+  job_id: ColumnType<string, string, never>;
+  state_event_id: ColumnType<string, string, never>;
+  role: ColumnType<"opening_skip" | "resolving_success", "opening_skip" | "resolving_success", never>;
+}
+
 export interface ExceptionTargetsTable {
   id: Generated<string>;
   seller_id: string;
@@ -337,6 +371,7 @@ export interface ExceptionsTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "열림" | "긴급" | "담당중" | "미룸" | "해결됨" | "자동해소됨";
+  read_operation_kind: string | null;
 }
 
 export interface ExecutionScopesTable {
@@ -378,6 +413,7 @@ export interface FileAssetsTable {
   checked_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  retention_fixed_at: Date | null;
 }
 
 export interface FulfillmentRunsTable {
@@ -487,6 +523,14 @@ export interface IntakesTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "접수됨" | "확인필요" | "결제대기" | "등록됨" | "폐기됨";
+  auto_discard_due_at: ColumnType<Date, never, never>;
+  discarded_at: Date | null;
+  discard_event_id: string | null;
+  pii_purge_due_at: Date | null;
+  pii_purged_at: Date | null;
+  retention_base_at: Date | null;
+  record_purge_due_at: Date | null;
+  retention_policy_revision: Generated<string>;
 }
 
 export interface JobAttemptEventsTable {
@@ -501,6 +545,9 @@ export interface JobAttemptEventsTable {
   masked_evidence_asset_id: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  stage: string | null;
+  completed_items: number | null;
+  total_items: number | null;
 }
 
 export interface JobAttemptsTable {
@@ -517,6 +564,71 @@ export interface JobAttemptsTable {
   started_at: ColumnType<Date, Date, never>;
   created_at: ColumnType<Date, Date | undefined, never>;
   updated_at: ColumnType<Date, Date | undefined, never>;
+  input_revision: ColumnType<string | null, string | null | undefined, never>;
+}
+
+export interface JobInputSnapshotsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  job_id: ColumnType<string, string, never>;
+  input_revision: ColumnType<string, string, never>;
+  kind: ColumnType<"order.collect" | "order.ack" | "shipment.write" | "shipment.update" | "claim.read" | "product.list" | "supplier.upload" | "supplier.tracking", "order.collect" | "order.ack" | "shipment.write" | "shipment.update" | "claim.read" | "product.list" | "supplier.upload" | "supplier.tracking", never>;
+  policy_revision: ColumnType<string, string, never>;
+  initial_scheduled_at: ColumnType<Date, Date, never>;
+  read_deadline_at: ColumnType<Date | null, Date | null | undefined, never>;
+  enqueue_cause: ColumnType<"scheduled" | "accountWindow" | "selectedItems", "scheduled" | "accountWindow" | "selectedItems", never>;
+  query_start: ColumnType<Date | null, Date | null | undefined, never>;
+  query_end: ColumnType<Date | null, Date | null | undefined, never>;
+  status_policy_revision: ColumnType<string | null, string | null | undefined, never>;
+  query_scope: ColumnType<"accountWindow" | "selectedItems" | null, "accountWindow" | "selectedItems" | null | undefined, never>;
+  full_scan: ColumnType<boolean | null, boolean | null | undefined, never>;
+  batch_id: ColumnType<string | null, string | null | undefined, never>;
+  batch_revision: ColumnType<string | null, string | null | undefined, never>;
+  template_file_id: ColumnType<string | null, string | null | undefined, never>;
+  template_revision: ColumnType<string | null, string | null | undefined, never>;
+  frozen_at: ColumnType<Date | null, Date | null | undefined, never>;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  enqueue_transaction_id: ColumnType<string, undefined, never>;
+}
+
+export interface JobInputStatusesTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  job_id: ColumnType<string, string, never>;
+  input_revision: ColumnType<string, string, never>;
+  position: ColumnType<number, number, never>;
+  status: ColumnType<string, string, never>;
+}
+
+export interface JobInputTargetsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  job_id: ColumnType<string, string, never>;
+  input_revision: ColumnType<string, string, never>;
+  order_item_id: ColumnType<string, string, never>;
+  item_revision: ColumnType<string, string, never>;
+  fulfillment_id: ColumnType<string | null, string | null | undefined, never>;
+  shipment_id: ColumnType<string | null, string | null | undefined, never>;
+  batch_id: ColumnType<string | null, string | null | undefined, never>;
+}
+
+export interface JobTargetObservationsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  job_id: ColumnType<string, string, never>;
+  input_revision: ColumnType<string, string, never>;
+  attempt_id: ColumnType<string, string, never>;
+  target_id: ColumnType<string, string, never>;
+  stage: ColumnType<"preflight" | "result" | "reconcile", "preflight" | "result" | "reconcile", never>;
+  replay_key: ColumnType<string, string, never>;
+  request_digest: ColumnType<string, string, never>;
+  observed_at: ColumnType<Date, Date, never>;
+  recorded_at: ColumnType<Date, Date | undefined, never>;
+  external_state: ColumnType<string | null, string | null | undefined, never>;
+  carrier_code: ColumnType<string | null, string | null | undefined, never>;
+  tracking_number: ColumnType<string | null, string | null | undefined, never>;
+  result: ColumnType<"applied" | "not_applied" | "unknown", "applied" | "not_applied" | "unknown", never>;
+  evidence_asset_id: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface JobTargetsTable {
@@ -584,6 +696,8 @@ export interface JobsTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
+  enqueue_transaction_id: ColumnType<string | null, undefined, never>;
+  input_revision: string | null;
 }
 
 export interface KakaoConnectionsTable {
@@ -764,6 +878,12 @@ export interface OrderItemsTable {
   return_confirmed_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  retention_base_at: Date | null;
+  record_purge_due_at: Date | null;
+  retention_fixed_at: Date | null;
+  retention_basis: JsonValue | null;
+  retention_policy_revision: Generated<string>;
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface OrderRecipientsTable {
@@ -902,6 +1022,7 @@ export interface ProductsTable {
   retired_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface PurchaseOrdersTable {
@@ -923,6 +1044,28 @@ export interface PurchaseOrdersTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
+  delivered_at: Date | null;
+  delivery_evidence_event_id: string | null;
+  delivery_attempt_id: string | null;
+  confirmed_at: Date | null;
+  mutation_revision: ColumnType<string, undefined, never>;
+}
+
+export interface RetentionStepsTable {
+  id: Generated<string>;
+  seller_id: string;
+  target_kind: "intake" | "order_item" | "asset";
+  target_id: string;
+  stage: "pii_db" | "object" | "record_db";
+  basis_at: Date;
+  due_at: Date;
+  basis_event_key: string;
+  policy_revision: Generated<string>;
+  state: "pending" | "failed" | "completed";
+  attempts: Generated<number>;
+  error_code: string | null;
+  completed_at: Date | null;
+  restore_reapplied_at: Date | null;
 }
 
 export interface RunnerCommandsTable {
@@ -949,6 +1092,8 @@ export interface RunnerCommandsTable {
   effect_uncertain: boolean;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  check_sequence: ColumnType<string | null, undefined, never>;
+  session_check_state: "로그인됨" | "로그인필요" | "확인못함" | null;
 }
 
 export interface RunnerDevicesTable {
@@ -985,6 +1130,19 @@ export interface RunnerRegistrationsTable {
   state: "미등록" | "등록대기" | "연결됨" | "꺼짐" | "업데이트필요" | "회수됨";
 }
 
+export interface RunnerScopeLoginReportsTable {
+  id: Generated<string>;
+  seller_id: string;
+  scope_id: string;
+  device_id: string;
+  key_generation: string;
+  recovery_epoch: string;
+  command_id: string;
+  check_sequence: string;
+  state: "로그인됨" | "로그인필요" | "확인못함";
+  accepted_at: Generated<Date>;
+}
+
 export interface SaleOptionsTable {
   id: Generated<string>;
   seller_id: string;
@@ -995,6 +1153,7 @@ export interface SaleOptionsTable {
   retired_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface SalesListingsTable {
@@ -1016,6 +1175,7 @@ export interface SalesListingsTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   mapping_state: "발견됨" | "제안있음" | "연결됨" | "재확인필요";
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface SalesSourcesTable {
@@ -1028,6 +1188,14 @@ export interface SalesSourcesTable {
   updated_at: Generated<Date>;
 }
 
+export interface ScheduleDefaultSlotsTable {
+  id: Generated<string>;
+  seller_id: string;
+  settings_id: string;
+  position: number;
+  local_time: string;
+}
+
 export interface ScheduleOccurrencesTable {
   id: Generated<string>;
   seller_id: string;
@@ -1038,6 +1206,16 @@ export interface ScheduleOccurrencesTable {
   revision: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export interface ScheduleSettingsTable {
+  id: Generated<string>;
+  seller_id: string;
+  timezone: string;
+  start_local: string;
+  end_local: string;
+  ends_next_day: boolean;
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface ScheduleSlotsTable {
@@ -1180,6 +1358,7 @@ export interface StateEventsTable {
   updated_at: ColumnType<Date, Date | undefined, never>;
   transaction_id: ColumnType<string, string | undefined, never>;
   aggregate_version: ColumnType<string | null, string | null | undefined, never>;
+  terminal_time_source: ColumnType<"channel" | "collection_confirmation" | "shipment_confirmation" | null, "channel" | "collection_confirmation" | "shipment_confirmation" | null | undefined, never>;
 }
 
 export interface SupplierConnectionsTable {
@@ -1187,12 +1366,25 @@ export interface SupplierConnectionsTable {
   seller_id: string;
   supplier_id: string;
   platform_name: string;
-  external_account_id: string;
+  external_account_id: string | null;
   credential_ref: string | null;
   state: string;
   browser_profile_ref: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  method: "browser" | "manual" | null;
+  retired_at: Date | null;
+  mutation_revision: ColumnType<string, undefined, never>;
+}
+
+export interface SupplierContactsTable {
+  id: Generated<string>;
+  seller_id: string;
+  supplier_id: string;
+  encrypted_name: Buffer;
+  encrypted_phone: Buffer;
+  encrypted_email: Buffer | null;
+  key_reference: string;
 }
 
 export interface SupplierRepliesTable {
@@ -1234,6 +1426,8 @@ export interface SuppliersTable {
   last_room_fingerprint: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  confirmation_due_minutes: number | null;
+  mutation_revision: ColumnType<string, undefined, never>;
 }
 
 export interface TrackingReservationsTable {
@@ -1280,16 +1474,20 @@ export interface Database {
   ai_claims: AiClaimsTable;
   ai_submissions: AiSubmissionsTable;
   ai_tasks: AiTasksTable;
+  asset_intakes: AssetIntakesTable;
   asset_order_items: AssetOrderItemsTable;
+  batch_preview_assets: BatchPreviewAssetsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
   claims: ClaimsTable;
   collection_checkpoints: CollectionCheckpointsTable;
   command_receipts: CommandReceiptsTable;
+  connection_collection_settings: ConnectionCollectionSettingsTable;
   connection_operations: ConnectionOperationsTable;
   credential_secrets: CredentialSecretsTable;
   delivery_attempts: DeliveryAttemptsTable;
   desktop_push_subscriptions: DesktopPushSubscriptionsTable;
+  exception_job_evidence: ExceptionJobEvidenceTable;
   exception_targets: ExceptionTargetsTable;
   exceptions: ExceptionsTable;
   execution_scopes: ExecutionScopesTable;
@@ -1303,6 +1501,10 @@ export interface Database {
   intakes: IntakesTable;
   job_attempt_events: JobAttemptEventsTable;
   job_attempts: JobAttemptsTable;
+  job_input_snapshots: JobInputSnapshotsTable;
+  job_input_statuses: JobInputStatusesTable;
+  job_input_targets: JobInputTargetsTable;
+  job_target_observations: JobTargetObservationsTable;
   job_targets: JobTargetsTable;
   job_write_permits: JobWritePermitsTable;
   jobs: JobsTable;
@@ -1329,13 +1531,17 @@ export interface Database {
   product_schedules: ProductSchedulesTable;
   products: ProductsTable;
   purchase_orders: PurchaseOrdersTable;
+  retention_steps: RetentionStepsTable;
   runner_commands: RunnerCommandsTable;
   runner_devices: RunnerDevicesTable;
   runner_registrations: RunnerRegistrationsTable;
+  runner_scope_login_reports: RunnerScopeLoginReportsTable;
   sale_options: SaleOptionsTable;
   sales_listings: SalesListingsTable;
   sales_sources: SalesSourcesTable;
+  schedule_default_slots: ScheduleDefaultSlotsTable;
   schedule_occurrences: ScheduleOccurrencesTable;
+  schedule_settings: ScheduleSettingsTable;
   schedule_slots: ScheduleSlotsTable;
   seller_sessions: SellerSessionsTable;
   sellers: SellersTable;
@@ -1345,6 +1551,7 @@ export interface Database {
   skus: SkusTable;
   state_events: StateEventsTable;
   supplier_connections: SupplierConnectionsTable;
+  supplier_contacts: SupplierContactsTable;
   supplier_replies: SupplierRepliesTable;
   suppliers: SuppliersTable;
   tracking_reservations: TrackingReservationsTable;

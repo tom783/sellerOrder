@@ -1,0 +1,35 @@
+출처: category 표기 정합 승인 msg_5ff8ad3db3b8·지정 base 정상 merge15616eca6dac7958289f040ff58efc0c1c17a259. 새 격리 PG17의 schema/security/types 재생성·정적 검사이며 최종 V2/BE/CI 결과 아님.
+시각 2026-12-13T18:33:42.274657+00:00
+대상 sellerorder_verifyg_category_fhfaawpm / TCP 수신 없음
+$ pnpm --filter @sellerorder/db exec node scripts/prepare-isolated.ts
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+
+종료: 0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 339.094791ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.636291ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.251083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.188417ms
+
+종료: 0
+$ pnpm --filter @sellerorder/db db:schema:record
+schema.sql·역할/ACL·migration checksum snapshot 기록
+$ node scripts/schema-snapshot.ts --record
+
+종료: 0
+$ pnpm --filter @sellerorder/db db:types
+Kysely 타입 89개 테이블 생성
+$ node scripts/generate-types.ts
+
+종료: 0
+$ pnpm --filter @sellerorder/db typecheck
+$ tsc --noEmit
+
+종료: 0
+$ pnpm exec eslint packages/db/scripts
+
+종료: 0

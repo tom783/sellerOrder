@@ -119,7 +119,20 @@ Job 계약 종류는 ADR-0003 3-2 표를 그대로 쓴다: `order.collect`, `ord
 | **기기 인증 outbound HTTPS (원본)** | 작업 인수, 임대 갱신, 쓰기 시작 기록, 진행, 사람 확인, 결과, 남은 예산 조회, 가린 증거 업로드, 재접속 때 현재 상태 조회 | 요청마다 판매자·기기·기기 키 세대·허용 작업 범위를 검사. operation 이름·형식은 [API §5](../contracts/API.md) |
 | **WSS 하나 (신호만)** | 연결 상태(회수·업데이트 필요 알림 포함), 브라우저 Job 도착 신호 | 신호는 빠지거나 겹쳐도 된다. 빠지면 실행기가 HTTPS로 다시 조회해 복구. WSS 재연결이나 하트비트만으로 임대를 갖지 않음. **AI 실행 신호 금지**(ADR-0004 C4) |
 
-- Job에는 서버가 정한 `not_after`(UTC. 브라우저 Job은 업무 창 끝과 처리 기한 중 이른 값, API Job은 처리 기한), `idempotency_key`, `lease_id`, `attempt_id`, `lease_expires_at`을 둔다. 창 끝에 이미 시작한 한 건의 확인 조회는 `confirmation_until = not_after + 5분`[제안 — 임시값] 안에서만 한다. 넘으면 결과확인필요 + 그 계정 격리, 자동 재할당·재개 없음(3-4).
+- Job에는 서버가 정한 `not_after`(UTC. 명시 처리기한 경로 또는 아래 R45 최초 예약 기준 상한, 업무 창 제한 대상은 창 끝과도 비교한 이른 값), `idempotency_key`, `lease_id`, `attempt_id`, `lease_expires_at`을 둔다. 창 끝에 이미 시작한 한 건의 확인 조회는 `confirmation_until = not_after + 5분`[제안 — 임시값] 안에서만 한다. 넘으면 결과확인필요 + 그 계정 격리, 자동 재할당·재개 없음(3-4).
+
+R45 · 2026-12-14 개발 총괄 기술 결정(최종 지정 main 61b82d2, PR23/24 병합·R47/R48① 대조): 처리기한 없는 서버 읽기의 P3 시작 상한이다(API draft.4와 동일, 실제 worker 구현/실측은 후속).
+
+| 종류 | 상한 | enqueue 불변 기산점 |
+| --- | --- | --- |
+| `order.collect` |30분|최초 `jobs.scheduled_at`|
+| `claim.read` |15분|최초 `jobs.scheduled_at`|
+| `product.list` |60분|최초 `jobs.scheduled_at`|
+
+R45 규칙4·5: **승인 상한이 없는 읽기 종류는 인수 금지**다. 판매자는 설정으로 이 상한을 변경할 수 없다. 승인된 종류별 서버 정책만 신규 enqueue 상한의 원본이며 기존 Job의 저장 절대시각은 그대로 유지한다.
+
+R47/R48: 처리기한 없는 서버 읽기는 enqueue 당시 최초 scheduled_at+그때 승인 종류 상한을 job_input_snapshots.read_deadline_at에 불변 저장한다. 정책값이 바뀌어도 기존 Job은 저장 절대시각을 사용하며 누락값을 현재 상한으로 재계산/fallback하지 않는다. 인수 전 fresh DB now>=저장시각이면 PR23 TRN-JOB-20/21로 예약됨/재시도대기 서버 API 읽기3종만 system/read_deadline_passed·CAS/state_event/조건부 outbox 한 transaction 종결한다. 쓰기·실행중·에이전트대기 제외, 성공 checkpoint 유지·다음 기존 예약 이어받기다. 실제 인수 때만 not_after/recovery_epoch를 함께 고정하고 창 대상 not_after=min(저장 절대시각,현재 창 끝), 재인수/갱신으로 기한 연장 없음. 조회 Job.notAfter nullable/임대nonNULL을 유지하고 readDeadlineAt 공용 응답 필드는 추가하지 않는다. 명시기한·임대 TTL·쓰기 확인 유예는 별개다. 같은 seller/connection/readKind 실제 종결 Job 연속2건의 수집 지연 예외1은 같은 scope 다음 성공을 재검증해 해소하며 다른 scope·중복 재처리는 세지 않는다. PR24 TRN-EXC-12/SCN-EXC-07로 담당중도 자동해소·해소 시각/이유 표시·판매 알림0·조치 화면 유지, 이미 해소한 새 조치 효과0이다. 비공개 snapshot/FK·유일성·전이/예외 catalog와 F-2 transaction/UI 실행 시험은 후속이며 정책 승인으로 구현 완료를 주장하지 않는다. §4 의사코드는 이 필수 저장 상한 검사를 생략한 개략도이고 무기한 읽기 허가가 아니다. 향후 worker 종류별 상수 한 곳을 신규 enqueue의 원본으로 삼아 P3 실측으로 조정한다.
+
 - 쓰기는 **시작을 서버에 기록한 뒤** 한 번 실행한다. 응답이 불명확하면 결과확인필요로 보내고 재조회 먼저(BR-003). 같은 쓰기를 새 키로 다시 보내지 않는다.
 - 결과 반영은 `lease_generation`(임대 세대)·기기 키 세대·`recovery_epoch`·DB 시각 기준 만료·현재 상태를 함께 검사하고, 옛 세대 결과는 거절한다(fencing, [DB-TX-03](../contracts/DB.md)). 쓰기 결과가 불명확하면 `external_write_uncertain`을 세워 **그 계정에 새 쓰기를 주지 않고**, 실행 정지 확인·판매처 재조회 뒤에만 재개한다(DB-TX-04). fencing은 늦은 결과 반영만 막을 뿐, 이미 나간 외부 요청을 취소하지는 못한다.
 - 실행기 프로토콜에서 저장해야 할 것[제안→개발 총괄 결정] — 의미만 여기 적고 저장 모양은 [DB 계약](../contracts/DB.md) 보강 대상이다:

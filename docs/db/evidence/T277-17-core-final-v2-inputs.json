@@ -1,0 +1,679 @@
+{
+  "startedAt": "2026-12-13T18:41:33.570233+00:00",
+  "classification": "V2 최종 합친 코드1차: category/base/BE 작성자 patch. 같은 사유 재실행0회",
+  "sourceHead": "211c79b15214e26c50c2a870e8cf5e645f297cbc",
+  "baseMain": "f45d5d62a0105583c4fa93aabc37bb8c6fb49008",
+  "approvedBC": "e98b253d1a7473da973f60f2aeb9c08e7357ab33",
+  "integrationBase": "743ec5ba6f59cfc734aeaadcd80e4abfc045d217",
+  "beOriginalCommit": "b60b5210966a4f1276ca145e9dd132f94cfbc808",
+  "beConsumedCommit": "211c79b15214e26c50c2a870e8cf5e645f297cbc",
+  "bePatchByteEqual": true,
+  "setupRecovery": {
+    "attempt": 2,
+    "sameStartupReasonRetry": 1,
+    "previous": "T277-17-core-final-v2-startup-failed-inputs.json",
+    "cause": "macOS 기본 임시 경로의 Unix socket 길이103bytes 초과. /tmp 전용 경로로 수정, DB 시험 미시작"
+  },
+  "reason": "표기 오차 정합 승인+정상 base merge+BE author fixture 수용을 모은 최종 source. 앞선4판/BE15/16/adapter PREPARE와 구분",
+  "cluster": "/tmp/sellerorder-t27726-g09-i83q1tr9",
+  "tcpListener": "",
+  "sources": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "42b89d89029d6221708229f7108bd5c34978da50f1e40a0c2b5f17e67432251d"
+    },
+    {
+      "path": "package.json",
+      "sha256": "225d9e230fe2def5d01c9fabbdd73e32083790fab6cdd13c98ae58509d1266ca"
+    },
+    {
+      "path": "packages/contracts/package.json",
+      "sha256": "8c662a575e77958e37b754a8584d64b879a3afcc3ffaea0175740a9016e5ba99"
+    },
+    {
+      "path": "packages/contracts/src/http.ts",
+      "sha256": "0c95ce16896dbf75fa6cd067ed55685bac9225ae3c145cdeb8e81f542aefa0b6"
+    },
+    {
+      "path": "packages/contracts/src/index.test.ts",
+      "sha256": "23aa7ea87dc670cdc8827b38302481fba1e236a76f2e9bf63d8955442f868dbc"
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "sha256": "26ca9206e19e1f704f80a88cc86122e2b101775d9bf4a17e049776f03da62c5a"
+    },
+    {
+      "path": "packages/contracts/tsconfig.json",
+      "sha256": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a"
+    },
+    {
+      "path": "packages/db/README.md",
+      "sha256": "5dbc1cc9a037f8317ec618a067e3637944396096594c325b1cdfd3fcf44bea29"
+    },
+    {
+      "path": "packages/db/migrations/.gitkeep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/package.json",
+      "sha256": "d5ee30e21f51bb32b71da6bef000cf66cee090a0485a47c00ecc729a0e07cad6"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "sha256": "02099e45717a2f9d52d67ecc308d2193c34bd1b5e70129229e1e1284c288248f"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "sha256": "a14b071f90acd5d35bc194fe552ed97ae7df9595c20edb1c872745d95b090253"
+    },
+    {
+      "path": "packages/db/scripts/generate-types.ts",
+      "sha256": "a8b1fda7231f04987a02ac55dbcdbbd5caed9402e73f744493841b9f24aa4e5e"
+    },
+    {
+      "path": "packages/db/scripts/preflight-g09.sql",
+      "sha256": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9"
+    },
+    {
+      "path": "packages/db/scripts/prepare-isolated.ts",
+      "sha256": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c"
+    },
+    {
+      "path": "packages/db/scripts/schema-snapshot.ts",
+      "sha256": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f"
+    },
+    {
+      "path": "packages/db/scripts/verify-constraints.ts",
+      "sha256": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09-concurrency.ts",
+      "sha256": "83b1f98f00c34564a0c00e9e57c2c35c2d9dbde7b57da1d9a2ec55c389452031"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09-upgrade.ts",
+      "sha256": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09.ts",
+      "sha256": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f"
+    },
+    {
+      "path": "packages/db/scripts/verify-migrations.ts",
+      "sha256": "537da50d159d862e83a30c6eee5c98ce5ce40e65158c10f742ccb1386dab79f8"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-concurrency.ts",
+      "sha256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-plans.ts",
+      "sha256": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-restore.ts",
+      "sha256": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-suite.ts",
+      "sha256": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention-upgrade.ts",
+      "sha256": "d64f6f70fd7860dd0a19b47ed447939f996232eab7455303c16e654f3edf37b8"
+    },
+    {
+      "path": "packages/db/scripts/verify-retention.ts",
+      "sha256": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e"
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "sha256": "4da97ef7869da076d353f455ed258ebb5598ce56586367966a45144a0d0bc6f9"
+    },
+    {
+      "path": "packages/db/src/index.test.ts",
+      "sha256": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6"
+    },
+    {
+      "path": "packages/db/src/index.ts",
+      "sha256": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776"
+    },
+    {
+      "path": "packages/db/tsconfig.json",
+      "sha256": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+    },
+    {
+      "path": "packages/server/README.md",
+      "sha256": "a2c71ba8e8cd33f448346b5b2f268a53f3cfb9dd4fda2cbc6669a1c519f81aac"
+    },
+    {
+      "path": "packages/server/package.json",
+      "sha256": "1c456cf214e39b0ad9a5f1abf104e4b78097317a551261bdb7635b43a8e67203"
+    },
+    {
+      "path": "packages/server/src/account-leases.ts",
+      "sha256": "17ac108c04570b1f0ed82c935e7131dd955c991b1b943f098358ac0fb1ad45f3"
+    },
+    {
+      "path": "packages/server/src/auth.ts",
+      "sha256": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1"
+    },
+    {
+      "path": "packages/server/src/commands.ts",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+    },
+    {
+      "path": "packages/server/src/foundation.test.ts",
+      "sha256": "c2d93b06037cca6e3ed3636e72c4dc106f7b0cf240eda1e11b96b93d107a725d"
+    },
+    {
+      "path": "packages/server/src/index.ts",
+      "sha256": "37dd6ef24e1fe3b20242dea8930a28d9a05ee5ebd0742570f2d59ed658850cda"
+    },
+    {
+      "path": "packages/server/src/owner-api.ts",
+      "sha256": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc"
+    },
+    {
+      "path": "packages/server/src/problem.ts",
+      "sha256": "d64774dd6c7de446231f95c9bb2470762fc3d96e62c88863cbcb8daa7204eac4"
+    },
+    {
+      "path": "packages/server/src/routing.ts",
+      "sha256": "7d0884bf3807550abec5bb4573f42993565f5fc925589c8ac075e0d1e9735796"
+    },
+    {
+      "path": "packages/server/src/state-changes.ts",
+      "sha256": "661a00de6f329143f9817bc7d1bdac03514f8d26c912d31fe2ff32b6fcd5f02d"
+    },
+    {
+      "path": "packages/server/src/transaction.ts",
+      "sha256": "6e9aa8856647f087cdf1a70e9b4f1d5b8757312d255429025b6fda50685c7a57"
+    },
+    {
+      "path": "packages/server/test/foundation.integration.test.ts",
+      "sha256": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f"
+    },
+    {
+      "path": "packages/server/test/http.contract.test.ts",
+      "sha256": "c08547a18212cef170f6a3a37cb63062bbbeabc74418f3fd81da27480a5c9952"
+    },
+    {
+      "path": "packages/server/test/pg-fixture.ts",
+      "sha256": "beb6327c8de55f5edf890cb578dedf1d3bc637f865e9fe8dfed8bd675849b1e2"
+    },
+    {
+      "path": "packages/server/test/runtime-smoke.ts",
+      "sha256": "e485b601a184fa912dc3cadbc13d0970b10d6cf7646bbc1e491e9e29ae371d5f"
+    },
+    {
+      "path": "packages/server/test/supply-cost.contract.test.ts",
+      "sha256": "e8b772b47656db9698a5226ef514b45f803577ffd6477ab7455b5f3ee4da0023"
+    },
+    {
+      "path": "packages/server/tsconfig.json",
+      "sha256": "edf1bc0e5a14c2e1b9a988d8ef4d70804f9d5d6892eae8b06dfbcbc80411401a"
+    },
+    {
+      "path": "packages/server/vitest.config.ts",
+      "sha256": "ef37271d6e36a38ac90641cb406afb1ef6e919047e5b09d08b3e0c5108a8ebc8"
+    },
+    {
+      "path": "packages/server/vitest.contract.config.ts",
+      "sha256": "ea97bf2bf8f5e83ee49693bd7c7dae771cf622b0e3be3378d28afa2904fec160"
+    },
+    {
+      "path": "packages/server/vitest.integration.config.ts",
+      "sha256": "4959fd5504486ffdd82a1ed4a6337d0825283bbe92ad6b3a6c12575d60aaf20d"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "3baeb5470ea19ff1ebe7adde56f5c96b5958e740ee5bf37fab87fb29674277e1"
+    },
+    {
+      "path": "scripts/ci/caddy-fixture.py",
+      "sha256": "7305762a5d029c3dd4d0f72fafa4a0abdefa2a4188d5aa5bce9109f1daeb08aa"
+    },
+    {
+      "path": "scripts/ci/caddy.sh",
+      "sha256": "0a38f3d32a56f95e774030070d2866f4745bc018d0cf9e81d526e087469f87c8"
+    },
+    {
+      "path": "scripts/ci/check-planning.py",
+      "sha256": "27497b57415f60b666e957d324188fcf43ca0ed2bc86456e55de67f15e10cbd5"
+    },
+    {
+      "path": "scripts/ci/run-app-script.mjs",
+      "sha256": "a5811b766195e734be961803ede0e84d92837c8b8bd01cdf84a98ae0163c7122"
+    },
+    {
+      "path": "scripts/ci/scope.py",
+      "sha256": "b164da367957172b5e3b12aa33a89574720ff42669e232b51cf330f33c2f8025"
+    },
+    {
+      "path": "scripts/ci/server-image.sh",
+      "sha256": "83f0b77ff227e207fb927701daef18e70db03776c37d73280a131d5497a2fcc4"
+    },
+    {
+      "path": "scripts/ci/static.sh",
+      "sha256": "14d19c0ada5065a62d5a71a714b51c5317e195feed02fe5e54449168926295ba"
+    },
+    {
+      "path": "scripts/ci/test_scope.py",
+      "sha256": "cc825f364e32939322ecd35fa5658d14939a7883d45eca5c2a937096db3c5029"
+    },
+    {
+      "path": "scripts/ci/within-budget.sh",
+      "sha256": "72ee63dbfce8d13f592f3dfd135f4c9a0ef855f6533800a0aa18b5fd76f65b19"
+    }
+  ],
+  "commands": [
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/initdb",
+        "-D",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/data",
+        "--auth-local=trust",
+        "--auth-host=reject",
+        "--no-locale",
+        "--encoding=UTF8"
+      ],
+      "startedAt": "2026-12-13T18:41:33.571056+00:00",
+      "endedAt": "2026-12-13T18:41:34.167782+00:00",
+      "exit": 0,
+      "stdoutSHA256": "8812fccdebb1f408af720683df5adf6e9ba7b9045c91c4d97eadfddee58632a6",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/pg_ctl",
+        "-D",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/data",
+        "-l",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/postgres.log",
+        "start"
+      ],
+      "startedAt": "2026-12-13T18:41:34.168583+00:00",
+      "endedAt": "2026-12-13T18:41:34.292140+00:00",
+      "exit": 0,
+      "stdoutSHA256": "66afd0411ccc09366e99fdd99b85f21899c8d2d064f5835126859618802153ad",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/createdb",
+        "-h",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/socket",
+        "sellerorder_verifyg_final_core_bbqqmdgo"
+      ],
+      "startedAt": "2026-12-13T18:41:34.293252+00:00",
+      "endedAt": "2026-12-13T18:41:34.358733+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/createdb",
+        "-h",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/socket",
+        "sellerorder_verifyg_final_retention_bbqqmdgo"
+      ],
+      "startedAt": "2026-12-13T18:41:34.359601+00:00",
+      "endedAt": "2026-12-13T18:41:34.418066+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "node",
+        "--version"
+      ],
+      "startedAt": "2026-12-13T18:41:34.419014+00:00",
+      "endedAt": "2026-12-13T18:41:34.445241+00:00",
+      "exit": 0,
+      "stdoutSHA256": "f86fff12f8d232ea2b72dff7e0969053c83d5ccab4ddb5cbb892faa7ba3342e4",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--version"
+      ],
+      "startedAt": "2026-12-13T18:41:34.446004+00:00",
+      "endedAt": "2026-12-13T18:41:34.521593+00:00",
+      "exit": 0,
+      "stdoutSHA256": "416fffa4d02384ceb34f7d8dd65e94b8cb2623b37f1204f87216c65aa4846f91",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pg_dump",
+        "--version"
+      ],
+      "startedAt": "2026-12-13T18:41:34.522342+00:00",
+      "endedAt": "2026-12-13T18:41:34.528664+00:00",
+      "exit": 0,
+      "stdoutSHA256": "49996067d98b5a66effc8ddfe5baf59562aa2c6ae471dd7514fadde736a52c55",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "dbmate",
+        "--version"
+      ],
+      "startedAt": "2026-12-13T18:41:34.529266+00:00",
+      "endedAt": "2026-12-13T18:41:34.786429+00:00",
+      "exit": 0,
+      "stdoutSHA256": "71e38b4b21caf1fd207cb28af8383a6528955080d3831e635411482596e675e1",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/prepare-isolated.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:34.787446+00:00",
+      "endedAt": "2026-12-13T18:41:34.959260+00:00",
+      "exit": 0,
+      "stdoutSHA256": "4ad57f095630279e0a13efc5290f821181285e5700176860ab72e63869ac25e7",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-migrations.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:34.960151+00:00",
+      "endedAt": "2026-12-13T18:41:39.179558+00:00",
+      "exit": 0,
+      "stdoutSHA256": "b58bd380d50cab453174861ecaf7d1f3971ec8bbdba3c186252ccf31641a58a0",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-g09.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:39.181000+00:00",
+      "endedAt": "2026-12-13T18:41:42.777055+00:00",
+      "exit": 0,
+      "stdoutSHA256": "396a37e7be8f8b8589fe9a532dc4cea99737dcb0f546dd32082414a7ced98360",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-g09-concurrency.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:42.778204+00:00",
+      "endedAt": "2026-12-13T18:41:43.063449+00:00",
+      "exit": 0,
+      "stdoutSHA256": "f56d3f65833f6e9e7748de92edae4827ac26149851fc1d9cde8a8baee1486822",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-g09-upgrade.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:43.064629+00:00",
+      "endedAt": "2026-12-13T18:41:45.639120+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e5136c432a0129b3d7731e3bf74157b344819af3bef1fa74c81af40ee4283ad9",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/schema-snapshot.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:45.640807+00:00",
+      "endedAt": "2026-12-13T18:41:46.017508+00:00",
+      "exit": 0,
+      "stdoutSHA256": "3c4cad72c080746cf5b444d287a155255f8d5202a63bc07e95d8b63e18d982a6",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/generate-types.ts",
+        "--check"
+      ],
+      "startedAt": "2026-12-13T18:41:46.018699+00:00",
+      "endedAt": "2026-12-13T18:41:46.207308+00:00",
+      "exit": 0,
+      "stdoutSHA256": "c7c04e0a16526d4f393c8108b1950009f56f7737ba624ee0f5bb9c33b8591ce9",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "psql",
+        "<격리 접속 환경>",
+        "-X",
+        "-A",
+        "-t",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-f",
+        "packages/db/scripts/preflight-g09.sql"
+      ],
+      "startedAt": "2026-12-13T18:41:46.208622+00:00",
+      "endedAt": "2026-12-13T18:41:46.223109+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e05cc5b314be7195f4a4b9f594f3a2e64b6489f3165d8816e38289af16c9ed35",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/prepare-isolated.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:46.224128+00:00",
+      "endedAt": "2026-12-13T18:41:46.392887+00:00",
+      "exit": 0,
+      "stdoutSHA256": "4ad57f095630279e0a13efc5290f821181285e5700176860ab72e63869ac25e7",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "dbmate",
+        "--migrations-dir",
+        "./migrations",
+        "--no-dump-schema",
+        "--migration-lock",
+        "migrate",
+        "--strict"
+      ],
+      "startedAt": "2026-12-13T18:41:46.393904+00:00",
+      "endedAt": "2026-12-13T18:41:47.088110+00:00",
+      "exit": 0,
+      "stdoutSHA256": "569045412f47f91a8c9a485619f31ebc74b6b5ba2b61b0a2378dc0ba2d0628c1",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-retention.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:47.089123+00:00",
+      "endedAt": "2026-12-13T18:41:47.777878+00:00",
+      "exit": 0,
+      "stdoutSHA256": "79868ff2f1f1674350f977fabfecdbbe872ebbeee1986d0b28e8b578ca377c85",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-retention-concurrency.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:47.778917+00:00",
+      "endedAt": "2026-12-13T18:41:48.734188+00:00",
+      "exit": 0,
+      "stdoutSHA256": "c9d995b67defc9feea385a29ef7dc82265784fc49675593fd6ef0731227d2ae7",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/server",
+        "integration",
+        "--reporter=verbose"
+      ],
+      "startedAt": "2026-12-13T18:41:48.735494+00:00",
+      "endedAt": "2026-12-13T18:41:51.182366+00:00",
+      "exit": 0,
+      "stdoutSHA256": "2cc272216a5e533a8b7c0f1db14ce4031f86fbbb7c7f40b93379b214309c4b48",
+      "stderrSHA256": "09ff867469961c541d457afb7f05831a44bac5e12493950662e17f50481eb754"
+    },
+    {
+      "command": [
+        "pnpm",
+        "ci:contract"
+      ],
+      "startedAt": "2026-12-13T18:41:51.183480+00:00",
+      "endedAt": "2026-12-13T18:41:52.088421+00:00",
+      "exit": 0,
+      "stdoutSHA256": "05712bbfc2604fab6c33d88686c84777d1eb583fb950c59641e452d580919da2",
+      "stderrSHA256": "8a3659fdfce47109f06de46bb89ade508f2805d4da3a7020924d9f9dae5b3ff0"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "typecheck"
+      ],
+      "startedAt": "2026-12-13T18:41:52.089775+00:00",
+      "endedAt": "2026-12-13T18:41:53.033212+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/server",
+        "typecheck"
+      ],
+      "startedAt": "2026-12-13T18:41:53.034311+00:00",
+      "endedAt": "2026-12-13T18:41:54.532759+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92"
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "eslint",
+        "packages/db/scripts",
+        "packages/server/test/foundation.integration.test.ts"
+      ],
+      "startedAt": "2026-12-13T18:41:54.534068+00:00",
+      "endedAt": "2026-12-13T18:41:55.458386+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "startedAt": "2026-12-13T18:41:55.459647+00:00",
+      "endedAt": "2026-12-13T18:41:55.480876+00:00",
+      "exit": 0,
+      "stdoutSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/pg_ctl",
+        "-D",
+        "/tmp/sellerorder-t27726-g09-i83q1tr9/data",
+        "stop",
+        "-m",
+        "fast"
+      ],
+      "startedAt": "2026-12-13T18:41:55.486769+00:00",
+      "endedAt": "2026-12-13T18:41:55.593473+00:00",
+      "exit": 0,
+      "stdoutSHA256": "ca19178a35ab4153b75b494963b66ce8243e1b94c173107c87b44d09db23652d",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "sourceUnchanged": true,
+  "finishedAt": "2026-12-13T18:41:55.486736+00:00",
+  "exit": 0,
+  "clusterStopped": true,
+  "sourceFormat": "path-sha256-records"
+}

@@ -1,0 +1,17 @@
+{
+  "approval": "개발 총괄 R57 msg_765f36720826/조정자 msg_92150183b9cf·R56 인계 msg_2f0d2685d1aa",
+  "original": "b60b5210966a4f1276ca145e9dd132f94cfbc808",
+  "originalParent": "a969b33bfa9181309a0060ed824cc6be6732e28e",
+  "consumed": "211c79b15214e26c50c2a870e8cf5e645f297cbc",
+  "originalAuthor": "hellground <dlgudwns783@gmail.com> 2026-12-14T03:34:14+09:00",
+  "consumedAuthor": "hellground <dlgudwns783@gmail.com> 2026-12-14T03:34:14+09:00",
+  "files": [
+    "packages/server/test/foundation.integration.test.ts"
+  ],
+  "sourceByteEqual": true,
+  "patchId": "b2caa14bfef987a0dd1900852378e0868f5cbb5d",
+  "fileSHA256": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f",
+  "owner": "풀스택 작성 시험/fixture 전용. DB worker는 -x cherry-pick만 수행; 런타임 변경 없음",
+  "authorEvidence": "/Users/hellground/orca/artifacts/sellerOrder/T277-17-BE-fixture-20261214/report.md",
+  "authorValidationScope": "원본 a969b33 DB 기반 작성자 V1 16/16이며 최종 합친 DB source의 검증과 구분"
+}

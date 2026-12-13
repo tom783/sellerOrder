@@ -1,0 +1,7 @@
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+$ node test/runtime-smoke.ts
+통과: 빌드된 Next /v1/commands 실제 세션 조회 200, 계약 응답·no-store·trace
+통과: 인증 없음 401, Problem 계약
+통과: 다른 tenant 404, Problem 계약
+통과: 빌드된 Next에서 회수 세션 재검사 401
+통과: web의 worker 전용 경로 거부 404
