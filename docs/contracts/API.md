@@ -1,11 +1,11 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-03 · API 판 `0.1.0-draft.2` · 기획 **r7 `0e01ff75ca6d8bbd56484841d402bf4f07aa0088`** · P2 계약 초안
-> 작성/대조 2026-12-13T08:58:20Z · 문법 검증과 실제 서버·외부 연동 검증을 구분한다. 구현 전 T277-05 전체 수렴이 남는다.
+> 작업 T277-08 · API 판 `0.1.0-draft.3` · 기획 **r7 `ef00bb7051156b2a34153c28be37f4176d16d1c7`** · P2 계약 초안
+> 2026-12-13 · T277-05 조건부 수렴 후 API 조건 보강. 서버 및 외부 연동의 실행 검증은 P3에서 진행한다.
 
 ## 1. 근거·판·범위
 
-착수 때 원래 체크아웃과 전용 작업 공간 HEAD는 `f11711bb02daea0b95b93202c844e5a8c654d3f9`였다. 개발 총괄 R17의 후속 지정에 따라 `a3f702f` → `4a34b82` → **`0e01ff7`**의 지정 원본을 `git show`와 커밋 간 diff로 재대조했다. 작업 공간의 git 베이스는 f11711b 그대로이며, 아래 계약 내용은 지정 r7에서 읽었다. 원래 체크아웃·기획·동료 계약을 수정하지 않았다.
+착수 때 원래 체크아웃과 전용 작업 공간 HEAD는 `f11711bb02daea0b95b93202c844e5a8c654d3f9`였다. 개발 총괄 R17의 후속 지정에 따라 `a3f702f` → `4a34b82` → **`0e01ff7`**의 지정 원본을 `git show`와 커밋 간 diff로 재대조했다. 작업 공간의 git 베이스는 f11711b 그대로이며, 아래 계약 내용은 지정 r7에서 읽었다. 원래 체크아웃·기획·동료 계약을 수정하지 않았다. 이 문단은 draft.2의 착수 기록이다.
 
 원본은 `PROJECT.md`, `wiki/index.md`, `docs/CORE_VALUE.md`, `docs/FUNCTIONAL.md`, `docs/SERVICE_SPEC.md` 0~6절·부록 A~D, `docs/planning/index.json`, ADR-0001·0003·0004, 연구 `TOSS_AND_PRODUCT_SYNC.md`·`CHANNEL_INTEGRATION.md`다. 상태·전이 ID는 지정 커밋의 planning을 사용하고, r7 본문의 보강(기간·공급가·준비 수·직전 재조회 실패 선택·단일 공급처 세트·회수 링크)을 함께 적용했다. FUNCTIONAL의 남은 제안/미정 요약은 더 구체적인 r7 본문·확정 DEC로 판정했다. AI는 ADR-0004가 이전 ADR의 원격 MCP·API 키 선택안을 대체한다.
 
@@ -13,13 +13,15 @@
 
 기획의 확정 규칙과 **기술 수렴 제안**을 구분한다. API 경로·필드 형식은 이 초안의 제안 계약이며, `KG-*`가 붙은 저장/인증/수명 세부는 구현 승인 전 해소한다. YAML의 `x-known-gaps`, `x-db-source`, `x-db-status`, `x-state-transitions`, `x-screen-ids`, `x-fr-ids`가 동일 정보를 기계 판독 형태로 제공한다. 구현·타입/클라이언트 생성·mock·운영 계정/실데이터·커밋/push/PR은 수행하지 않았다.
 
+T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기존 r7에 BR-016 보강 `1dfd8ea` 및 SCR-11 보강 `ef00bb7`을 적용했다. TECH_REVIEW C-01·C-06~09를 반영한 이 판에서는 계약으로만 존재하던 실행기·AI JSON 필드를 camelCase로 통일하고, 실행기 신호를 축소했다. draft.2의 필드명과 신호 값은 새 생성 타입·계약 mock에서 교체한다. [TECH_REVIEW](../tech/TECH_REVIEW.md) · [TECH_SPEC](../tech/TECH_SPEC.md)
+
 ### 동료 계약 교환 판
 
 | 상대 | 읽은 절대경로·판 | 관찰 SHA-256·판정 |
 | --- | --- | --- |
 | DB R15/R26 | /Users/hellground/dev/sellerOrder/docs/contracts/DB.md · 0.1.0-draft.2 | 53e69f7b77ade276a3fe03b36dd25cd28619ce805fdd9d1e2acca9bd7edd1985 · §3·4·6·9·11.1 대조, DDL 실행 전 설계 |
 | 인프라 R16 | /Users/hellground/dev/sellerOrder/docs/contracts/INFRA.md · INFRA-draft-3 | 03a713a2cacf7fc745d409b247751e98a8e40f5b70430e5885eea096834988c7 · §2-2·3·4·5·6-3·9·12, 구축/실측 전 |
-| 기술 R17/R21 | /Users/hellground/orca/workspaces/sellerOrder/t277-01-tech-spec/docs/tech/TECH_SPEC.md | 057e533dff8c4579fc04fa16b3e73786b2b80a89d6d770546e9dae71d08a5b02 · 채택 전 r6 초안. HTTPS 원본/WSS 신호·창 단위 예산·진행 쓰기 drain은 후속 R21/R16 및 r7을 우선 반영 |
+| 기술 | [TECH_SPEC 0.2.0-p2](../tech/TECH_SPEC.md) · [TECH_REVIEW 1.0-p2](../tech/TECH_REVIEW.md) | TECH_REVIEW §2·3, TECH_SPEC §1-5~8·3-2~4를 대조했다. |
 
 R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성 실행기 한 대, 연결 해제/자격 변경/등록·교체·회수는 대표만. 이 내용은 현재 r7 BEH-DEVICE와 DB-OWNER로 재대조됐다. 회수는 새 선점을 먼저 막고 진행 쓰기 확인 및 DB 밖 원장 내구 기록까지 마친 뒤 완료한다.
 
@@ -35,7 +37,7 @@ R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성
 
 ### 멱등·부분 성공·완료의 의미
 
-상태 변경 요청마다 `Idempotency-Key` UUID가 필수다(외부 카카오 콜백은 공급자 이벤트 ID). 사용자 행동당 한 번 생성해 네트워크 재요청/오프라인 재전송에 재사용한다. 서버 범위는 인증된 seller+actor/grant/device+operationId+키, 지문은 경로 대상·의미 쿼리·입력·최초 버전·검증된 업로드 ID다. 인증 토큰/추적 ID는 의미 지문에 넣지 않는다. 같은 키/같은 지문은 최초 상태 코드·결과 참조 또는 동일 commandId, 다른 지문은 409 `IDEMPOTENCY_KEY_REUSED`다. 권한이 회수되거나 개인정보가 가려진 뒤 옛 PII 응답 본문을 재생하지 않고 현재 권한으로 참조를 투영한다.
+판매자·공급사·실행기·가입 대기 주체가 보내는 상태 변경 요청에는 `Idempotency-Key` UUID가 필요하다. 카카오 로그인 콜백은 브라우저에 묶인 일회용 `state`, 공유 웹훅은 공급자 이벤트 ID, 연결 해제 웹훅은 현재 카카오 연결에 대한 회수 처리 상태로 중복을 막는다. 사용자 행동당 한 번 생성해 네트워크 재요청/오프라인 재전송에 재사용한다. 서버 범위는 인증된 seller+actor/grant/device+operationId+키, 지문은 경로 대상·의미 쿼리·입력·최초 버전·검증된 업로드 ID다. 인증 토큰/추적 ID는 의미 지문에 넣지 않는다. 같은 키/같은 지문은 최초 상태 코드·결과 참조 또는 동일 commandId, 다른 지문은 409 `IDEMPOTENCY_KEY_REUSED`다. 권한이 회수되거나 개인정보가 가려진 뒤 옛 PII 응답 본문을 재생하지 않고 현재 권한으로 참조를 투영한다.
 
 `command_receipts` 접수·현재 상태/CAS·업무 변경·후속 Job·`state_events`·`outbox_events`는 한 DB transaction(DB-TX-01)이다. 외부 HTTP 중 DB 잠금을 길게 유지하지 않는다. outbox는 적어도 한 번 전달될 수 있어 event/topic/수신자/업무 효과 ID로 중복을 억제한다. 미완료·외부 결과 미확인 명령을 TTL로 잊지 않는다. 종료 명령·오프라인 재전송·PC 재생의 정확 TTL은 KG-05/06이다.
 
@@ -47,17 +49,35 @@ R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성
 
 | 호출자 | 인증·권한 | 거절/PII 경계 |
 | --- | --- | --- |
-| 대표 웹 | so_session Secure/HttpOnly/SameSite + 같은 출처 Origin + 쓰기 X-CSRF-Token. seller는 세션에서만. 역할은 대표 하나. | 대표 아닌 주체 403 OWNER_REQUIRED, 타 테넌트 대상 404. 가입/세션 발급 상세는 FR-013 후속. 쿠키·토큰/자격 응답 캐시 no-store. |
+| 대표 웹 | so_session Secure/HttpOnly/SameSite + 같은 출처 Origin + 쓰기 X-CSRF-Token. seller는 세션에서만. 역할은 대표 하나. | 가입을 마친 대표만 사용한다. 대표 아닌 주체 403 OWNER_REQUIRED, 타 테넌트 대상 404. 쿠키·토큰/자격 응답 캐시 no-store. |
 | Mac 실행기 | 대표의 1회 10분 코드 → Mac 키체인 키쌍/공개키 귀속 → nonce 서명 → 단기 token. seller/device/key generation/recovery epoch/scopes를 매 요청 검사. | 기본 5분 토큰·nonce/갱신 수치는 제안. 최소 버전은 새 인수에 검사, 유효 진행/확인 임대 결과는 수신. 회수/만료/옛 epoch/세대 결과는 업무 반영 거절. 비밀번호·쿠키·AI 자격 없음. |
 | 공급사 | 링크 capability(hash만 저장) + 등록 휴대폰 코드 확인 → so_portal 한정 cookie + X-Portal-CSRF-Token. | 발주 grant=seller/supplier/batch, 회수 grant=claim+item 하나. 인증 전 발주/수취인/전화 원문 없음. 사용자 입력 전화로 다른 사람 인증 못 함. OTP 비용/방식/TTL은 KG-01. |
 | 구매자 주문서 | 링크 fragment capability를 UI에서 제거한 뒤 Authorization bearer로 전송. form이 고른 상품/옵션만. | 결제/등록 권한 없음. 자기 제출 ID 접수만, 다른 제출 열람·판매자/공급사 API 접근 불가. |
-| 카카오 웹훅 | 공식 Authorization: KakaoAK 대표 어드민 키 + X-Kakao-Resource-ID, 현재 share_attempt 소속. | 서버 플랫폼 비밀로 상수 시간 비교, 헤더 원문 비기록. 본문 HMAC 또는 방 이름을 가정하지 않는다. |
+| 가입 대기 | so_signup 단기 쿠키 + 같은 출처 Origin + X-Signup-CSRF-Token. | 동의 제출 권한만 부여한다. SellerSession이 필요한 API에는 401이다. |
+| 카카오 웹훅 | 공식 Authorization: KakaoAK 대표 어드민 키. 공유는 X-Kakao-Resource-ID와 share_attempt, 연결 해제는 app_id와 user_id를 대조한다. | worker가 키를 상수 시간으로 비교하고 헤더 원문을 기록하지 않는다. |
 
 복구 중 승인도 별도 경계다. DB 밖 제어 원장에 회수·가림·만료와 복구 epoch를 내구 기록하고 DB 반영과 둘 다 확인한 뒤 완료한다. 복구 뒤 옛 credential/lease 세대가 유효해지지 않게 매 요청 검증한다. 원장 불가·복구 중은 503 `CONTROL_LEDGER_UNAVAILABLE`/`SERVER_RECOVERY_IN_PROGRESS`, 옛 epoch는 403 `RECOVERY_EPOCH_MISMATCH`. 제어 원장의 원자성·장애 보상·runtime 서명 직렬화는 KG-02이며 실제 보장을 시험했다고 주장하지 않는다.
 
+### 대표 카카오 로그인·가입·종료
+
+| 호출 | 성공 | 검사 및 실패 |
+| --- | --- | --- |
+| startKakaoLogin | 302 카카오 인가 화면으로 이동하고 로그인 거래 쿠키를 발급한다. | 공유와 같은 카카오 개발자 앱을 쓴다. 서버 설정의 콜백 주소와 동일 출처 화면만 리다이렉트에 사용한다. |
+| completeKakaoLogin | 303. 정상 가입 완료 계정은 새 so_session과 작업 홈, 첫 로그인·가입 미완료 계정은 so_signup과 가입 동의 화면을 받는다. | 서버가 거래 쿠키와 일회용 state를 대조한다. 만료·재생·잘못된 콜백은 400 KAKAO_CALLBACK_INVALID, 취소는 400 KAKAO_LOGIN_CANCELED, 토큰 검증 실패는 401 KAKAO_ID_TOKEN_INVALID다. 탈퇴 처리 중인 계정은 403 OWNER_REQUIRED다. |
+| submitSignupConsents | 204. 동의 기록과 대표 계정 활성화를 원자적으로 반영하고 so_session을 발급한다. 대기 세션은 폐기한다. | 가입 대기 쿠키·전용 CSRF·같은 출처 Origin·멱등 키가 필요하다. 필수 동의 하나라도 false면 422 SIGNUP_CONSENT_REQUIRED로 가입 미완료를 유지한다. 문서 판이 바뀌면 409 CONSENT_VERSION_CONFLICT로 최신 판을 다시 보여 준다. |
+| logoutSeller | 204. 현재 서버 세션을 폐기하고 so_session을 만료한다. | 대표 세션·CSRF·같은 출처 Origin·멱등 키가 필요하다. 카카오 계정 연결과 실행기 등록은 유지한다. |
+| requestAccountClosure | 202 AccountClosureReceipt. 대표가 서비스에서 요청한 연결 끊기 또는 탈퇴를 접수하고 so_session을 만료한다. | 대표 세션·CSRF·같은 출처 Origin·멱등 키가 필요하다. 접수와 동시에 모든 판매자 세션과 신규 작업·기기 등록을 차단한다. 접수 응답은 최종 완료와 구분한다. |
+| receiveKakaoUnlinkCallback | 200, 3초 안에 응답한다. | 카카오 대표 어드민 키와 app_id가 맞으면 user_id로 현재 연결을 찾아 회수·탈퇴 절차를 접수한다. 기존 연결이 없거나 동일 연결의 처리가 이미 시작됐으면 추가 상태 변경 없이 응답한다. 잘못된 요청이나 내부 오류도 카카오 명세에 따라 200으로 응답하며, 내부 오류는 재처리 대상으로 기록한다. |
+
+카카오에서 사용하는 프로필 정보는 **회원 식별자(sub)와 닉네임**이다. 인가 요청은 openid와 profile_nickname 범위를 사용한다. 회원 식별자는 문자열로 보존하고 users.auth_subject와 대조하며 닉네임은 표시용이다. 이메일·전화번호·프로필 사진 동의를 요청하거나 값을 저장하지 않는다. web이 같은 호스트의 인증된 내부 호출로 인가 코드 교환을 맡기면 worker가 카카오 토큰 서명, 발급자, 대상 앱, 만료, nonce를 확인하고 검증된 두 프로필 값만 web에 전달한다. 인가 코드·state·토큰·비밀 원문은 로그와 브라우저 응답 본문에 남기지 않는다. 로그인 거래·가입 대기 쿠키는 짧은 유효 기간과 Secure·HttpOnly·SameSite=Lax를 쓴다. 서버는 관리자 키·카카오 토큰을 브라우저에 전달하지 않는다. [카카오 인가 코드·토큰 명세](https://developers.kakao.com/docs/ko/kakaologin/rest-api) · [ID 토큰 검증](https://developers.kakao.com/docs/ko/kakaologin/utilize).
+
+첫 가입에서 이용약관과 개인정보 처리방침(구매자 정보 처리 위탁 포함)은 필수다. 새 기능 소식은 선택이며 생략은 미동의다. 두 문서와 선택 동의 안내의 판, 항목별 동의 여부, 서버 기록 시각을 저장한다(TECH_REVIEW C-04). 사용자가 판을 선택하거나 클라이언트 시각을 증거로 제출하지 않는다. 가입 화면에는 서버가 현재 판을 제공한다. 약관·처리방침 본문은 출시 전 오너 확인 대상이다.
+
+연결 끊기와 탈퇴는 같은 회수 절차를 사용한다. 카카오에서 먼저 끊은 경우에는 POST로 등록한 인증 웹훅으로 시작하고, 가입 미완료자라면 대기 세션만 폐기한다. sellerOrder에서 먼저 요청하면 worker가 카카오 연결 해제 API를 호출하고 그 결과를 확인한다. 이미 끊긴 상태도 확인한 뒤 같은 접수로 처리한다. 두 경로 모두 신규 선점을 즉시 차단하고 진행 중 쓰기는 BEH-DEVICE에 따라 확인 조회만 허용한다. 확인 유예를 넘긴 쓰기는 결과확인필요로 남기고 차단하며, 새 쓰기를 자동으로 재할당하지 않는다. DB 및 DB 밖 회수 원장에 기록한 뒤 토큰·임대·채널과 늦은 결과를 거절한다. 외부 응답 불명·원장 기록 실패 중에는 접근 차단을 유지한다. 보관·가림·백업 파기는 BR-009와 §8을 따르며 전량 즉시 삭제를 트리거하지 않는다. [카카오 연결 해제 웹훅](https://developers.kakao.com/docs/ko/kakaologin/callback).
+
 ## 4. 화면 → operationId
 
-대표 화면 공통은 `getSession`, `listProducts`(왼쪽 색인), `listNotifications`/`streamNotifications`, 관련 `getCommand`다. 이 목록은 YAML `x-screen-operations`와 정확히 같으며 보조 역할 호출은 해당 화면을 지원하는 실행기/포털 operation도 포함한다. GET은 화면 탐색이며 상태를 임의 변경하지 않는다. 예외 처리 시작은 `beginException`이다. 단순 상품→옵션 이동은 TRN-PRD-*의 표시 전이이지 서버 업무 mutation이 아니다.
+대표 화면 공통은 `getSession`, `listProducts`(왼쪽 색인), `listNotifications`/`streamNotifications`, 관련 `getCommand`다. 이 목록은 YAML `x-screen-operations`와 정확히 같으며 실행기·포털의 보조 호출도 포함한다. 화면 탐색 GET은 읽기 전용이다. 카카오 로그인 콜백 GET은 검증된 일회용 거래를 소비하고 세션을 발급한다. 예외 처리 시작은 `beginException`이다. 단순 상품→옵션 이동은 TRN-PRD-*의 표시 전이이지 서버 업무 mutation이 아니다.
 
 아래 표는 웹의 직접 호출과 화면을 지원하는 실행기·공급사 포털·공개 접수·카카오 콜백 operation을 함께 연결한 목록이다. 호출 주체별 권한은 §3과 §12의 actor, YAML의 `x-actor`·`security`를 따른다.
 
@@ -73,7 +93,7 @@ R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성
 | SCR-08 클레임 조회 | `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
 | SCR-09 사람 확인 | `claimJob`, `completeRunnerCommand`, `focusHumanCheck`, `getCommand`, `getHumanCheck`, `getJob`, `getManualAction`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `listHumanChecks`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markNotificationRead`, `openSupplierPlatformLogin`, `reconcileJob`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestHumanCheck`, `resolveHumanCheck`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadRunnerEvidence` |
 | SCR-10 직접·엑셀·SNS 접수 | `acceptAIProposal`, `commitImport`, `confirmIntake`, `confirmIntakePayment`, `correctImportRow`, `createImport`, `createIntake`, `createListing`, `createOrderForm`, `createProduct`, `createSalesOption`, `discardIntake`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getIntake`, `getPublicOrderForm`, `getSalesOption`, `getSession`, `listAIProposals`, `listDeliveryCompanies`, `listIntakes`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `markNotificationRead`, `registerDesktopSubscription`, `rejectAIProposal`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult`, `submitPublicOrderForm`, `updateIntake`, `uploadFile` |
-| SCR-11 연결된 기기 | `claimAITask`, `claimJob`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `revokeRunner`, `streamNotifications`, `uploadRunnerEvidence` |
+| SCR-11 연결된 기기 | `claimAITask`, `claimJob`, `completeKakaoLogin`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `logoutSeller`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `receiveKakaoUnlinkCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestAccountClosure`, `revokeRunner`, `startKakaoLogin`, `streamNotifications`, `submitSignupConsents`, `uploadRunnerEvidence` |
 | SCR-12 AI 연결 | `claimAITask`, `getAIStatus`, `getCommand`, `getSession`, `heartbeatRunner`, `listAIProposals`, `listAITasks`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `registerDesktopSubscription`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult` |
 | SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost` |
 
@@ -86,22 +106,24 @@ ADR-0003 §3의 종류는 `order.collect`, `order.ack`, `shipment.write`, `shipm
 | 호출 | 요청/응답 | 허용/실패 의미 |
 | --- | --- | --- |
 | claimJob | supportedKinds·절차 호환판·execute/reconcile → JobLease 또는 204 | 현재 seller/device/key/epoch, 최소 버전, 같은 계정 1·기기 1, 기한/업무 창/예산을 검사한 뒤 원자 선점. 토스 server Job은 실행기에 주지 않음. |
-| renewJobLease | lease_id·attempt_id·lease_generation·recovery_epoch + X-Lease-Token → JobLease | DB now 기준 만료 전 CAS만. WSS 재연결/heartbeat가 임대를 주지 않음. 종료된 임대를 되살리지 않음. |
-| startJobWrite | 현재 임대+targetRevision+직전 Observation → WritePermit | 쓰기 시작을 영속 접수한 뒤 한 번 실행. 응답 불명은 같은 키로 접수 확인. 새 permit/키로 외부 재송신 금지. 창 종료/not_after 뒤 새 쓰기 금지. |
+| renewJobLease | leaseId·attemptId·leaseGeneration·recoveryEpoch + X-Lease-Token → JobLease | DB now 기준 만료 전 CAS만. WSS 재연결/heartbeat가 임대를 주지 않음. 종료된 임대를 되살리지 않음. |
+| startJobWrite | 현재 임대+targetRevision+직전 Observation → WritePermit | 쓰기 시작을 영속 접수한 뒤 한 번 실행. 응답 불명은 같은 키로 접수 확인. 새 permit/키로 외부 재송신 금지. 창 종료/notAfter 뒤 새 쓰기 금지. |
 | reportJobProgress | sequence·stage·건수·발생 시각 → Job | 같은 seq 같은 내용 재생, 다른 내용 409. 자유 로그/PII 없음. stage만으로 업무 완료 아님. |
 | requestHumanCheck | 현재 임대+gate+가린 증거 → HumanCheck | 실행중→사람확인대기, PC 알림 outbox. 웹 resume 202→로컬 세션 재검증 성공 뒤만 실행중. 실패/시간 초과는 수동 경로. |
 | submitJobResult | 정규화 result·outcome·쓰기 뒤 Observation → 202 동일 commandId | 서버 schema 재검증·CAS. 외부 쓰기 성공은 조회 증거 대상/예상 상태·송장 일치가 필요. partial은 실패 대상만 후속. 임대 만료/회수/옛 세대 409/403. |
-| getJob/getRunnerBudgets/listRunnerCommands | 재접속 때 현재 서버 상태 조회 | Job.updatedAt=jobs.state_changed_at. heartbeat_at·lease_expires_at과 구분. 가용 신호 유실에도 서버 상태로 복구. |
+| getJob/getRunnerBudgets/listRunnerCommands | 재접속 때 현재 서버 상태 조회 | Job.updatedAt=jobs.state_changed_at. 하트비트 및 leaseExpiresAt과 구분. 가용 신호 유실에도 서버 상태로 복구. |
 
-`Job`에는 `idempotency_key`, 서버 발급 `not_after`, `attempt_id`, `updatedAt`가 있고, `JobLease`에는 `lease_id/lease_generation/lease_expires_at`, `runner_id`, 기기 키 세대·복구 epoch·runtime proof가 있다. DB 대응은 `jobs.id`, `job_attempts.id`, `account_leases.id` 및 동일 선점 generation이다. `not_after`는 브라우저 작업의 업무 창 끝과 `jobs.deadline_at` 중 이른 값이다(API 작업에는 업무 창을 적용하지 않음). 이미 쓰기 시작을 접수한 한 건은 별도의 `confirmation_until` 동안 **확인 조회만** 하고 새 쓰기를 시작하지 않는다. 확인 timeout·deadline 없는 읽기의 상한은 KG-02다.
+`Job`에는 `idempotency_key`, 서버 발급 `notAfter`, `attemptId`, `updatedAt`가 있고, `JobLease`에는 `leaseId/leaseGeneration/leaseExpiresAt`, `runnerId`, 기기 키 세대·복구 epoch·runtime proof가 있다. DB 대응은 `jobs.id`, `job_attempts.id`, `account_leases.id` 및 동일 선점 generation이다. `notAfter`는 브라우저 작업의 업무 창 끝과 `jobs.deadline_at` 중 이른 값이다(API 작업에는 업무 창을 적용하지 않음). 이미 쓰기 시작을 접수한 한 건은 별도의 `confirmationUntil` 동안 **확인 조회만** 한다. 유예는 notAfter + 5분을 초기 기본값으로 적용한다. 초과한 미확인 쓰기는 결과확인필요로 전환하고 그 연결의 새 쓰기를 막는다. 유예 실측과 읽기 시간 상한은 KG-02다.
+
+위 용어는 JSON 필드명이다. DB 열과 외부 공급자의 필드명은 각 원본에서 정의한다.
 
 임대 120초·heartbeat 30초·단기 토큰 300초·프록시 90초 이상은 R21/인프라의 **수렴·실측 전 제안**이다. 동적 Job 봉투는 worker runtime 키, 실행 절차는 분리된 release 키로 검증한다. runtime 봉투의 canonical 직렬화·알고리즘·교체·신뢰 키와 초기 pairing proof 형식은 KG-02다. 이 초안의 Ed25519 절차 표기도 기술 제안이며 확정 플랫폼 사실이 아니다. 임의 코드/셸/URL/AI 지시문을 Job으로 내려보내지 않는다. 웹의 연결 시험/파일 서명은 인증된 worker 내부 호출에서 seller/대상/목적을 검사하고 평문 자격을 되돌려 주지 않는다. 일반 복호화 도구도 없다(INFRA-draft-3).
 
-WSS 한 연결은 `RunnerHint`(브라우저 Job·제한 로컬 명령·PC 알림·회수/최소 버전 신호)만 전달한다. 작업 인수·임대·진행·쓰기 시작·사람 확인·결과·예산·파일과 재접속 복구의 원본은 **기기 인증 outbound HTTPS**다. 신호 중복/유실을 허용한다. AI 도착 신호/원격 시작은 없다.
+WSS의 RunnerHint는 브라우저 Job 도착(jobs_available)과 연결 상태 변경(credential_revoked, minimum_version_changed)을 전달한다. 인수·임대·진행·쓰기 시작·사람 확인·결과·예산·파일과 유실·중복 복구는 기기 인증 outbound HTTPS가 원본이다. 제한 로컬 명령은 listRunnerCommands에서 조회하고, PC 알림은 §8 전달 경로를 사용한다. AI 일감은 판매자가 시작한 로컬 실행이 HTTPS로 조회·인수한다.
 
 외부 쓰기 요청이 도달했는지 모호하거나 임대가 끊기면 결과확인필요다. `account_leases.external_write_uncertain`을 유지해 해당 계정 새 쓰기 선점을 막는다. DB fencing은 외부 사이트에서 옛 요청을 취소하지 못한다. 실행 정지 확인과 외부 재조회 뒤 이미 반영=완료, 미반영 확실+처음=동일 업무 키 1회 재실행, 여전히 모호=판매자 확인으로 간다. exactly-once 외부 효과를 보장하지 않는다(DB-TX-04). 최소 버전 미달은 새 인수만 거절하고 토큰/임대가 유효한 진행/확인 결과는 받는다. 회수·교체도 동일 drain 경계다.
 
-브라우저 업무 창은 KST [08:00,22:00), 익일 종료 지원·600회는 창 단위다. 창 밖 읽기/세션 점검은 건너뛰고 다음 기존 예약의 조회 창으로 이어받는다. 창 밖 쓰기는 다음 창 시작이 긴급 기준보다 앞이면 이월, 아니면 예정 시각에 판매자 직접 예외다. 서버 API/파일 해석/포털/가림/PC 알림은 이 창 제한을 받지 않는다. 카카오 Excel 공유 창·AI 로컬 실행의 업무 창과 일반 브라우저 예산 분류는 기술 수렴에서 분리한다.
+브라우저 기본 업무 창은 KST [08:00,22:00)다. 넓히기·좁히기·익일 종료를 지원하며 600회는 창 단위다. updateScheduleSettings는 시작=끝을 422 BUSINESS_WINDOW_START_EQUALS_END로 거절하고 기존 설정을 유지한다. 예정 브라우저 작업이 새 창 밖에 있으면 저장 후 200 ScheduleSettingsResult의 warnings에 BUSINESS_WINDOW_OUTSIDE_SCHEDULE을 담는다. 경고에는 점검·수집·전송 구분과 예정 시각이 포함되며 좁히기와 넓히기에 같은 경고를 사용한다. 변경한 업무 시간은 다음 창부터 적용하고 진행 중인 창의 사용량은 유지한다. 창 밖 읽기/세션 점검은 건너뛰고 다음 기존 예약의 조회 창으로 이어받는다. 창 밖 쓰기는 다음 창 시작이 긴급 기준보다 앞이면 이월, 아니면 예정 시각에 판매자 직접 예외다. 서버 API/파일 해석/포털/가림/PC 알림은 이 창 제한을 받지 않는다. 카카오 Excel 공유 창·AI 로컬 실행의 업무 창과 일반 브라우저 예산 분류는 기술 수렴에서 분리한다.
 
 ## 6. 공급사 링크·회신·오프라인
 
@@ -369,40 +391,40 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Job.revision | jobs.version (DB-STATE) | 대응/파생 |
 | Job.kind | jobs.kind | 대응/파생 |
 | Job.task | jobs.kind + job_targets 대상 + collection_checkpoints 조회 창으로 typed payload 조립 | 대응/파생 |
-| Job.connection_id | jobs.connection_id | 대응/파생 |
-| Job.supplier_id | jobs.supplier_connection_id → supplier_connections.supplier_id | 대응/파생 |
-| Job.execution_location | jobs.execution_location | 대응/파생 |
+| Job.connectionId | jobs.connection_id | 대응/파생 |
+| Job.supplierId | jobs.supplier_connection_id → supplier_connections.supplier_id | 대응/파생 |
+| Job.executionLocation | jobs.execution_location | 대응/파생 |
 | Job.method | jobs.method | 대응/파생 |
 | Job.state | jobs.state | 대응/파생 |
-| Job.idempotency_key | jobs.idempotency_key | 대응/파생 |
-| Job.not_after | 브라우저는 min(유효 execution_windows 창 끝, jobs.deadline_at); API는 창 제외 deadline_at. deadline NULL fallback은 KG-02 | 수렴 필요 |
-| Job.confirmation_until | 이미 시작한 1건 확인 timeout의 서버 계산; 정확 수치/저장은 KG-02 | 수렴 필요 |
-| Job.attempt_id | 현재 job_attempts.id | 대응/파생 |
-| Job.scheduled_at | jobs.scheduled_at | 대응/파생 |
-| Job.started_at | 현재 job_attempts.started_at | 대응/파생 |
-| Job.completed_at | jobs.finished_at | 대응/파생 |
-| Job.retry_at | jobs.available_at(재시도대기에서만) | 대응/파생 |
-| Job.replay_count | jobs.confirmed_absent_retry_count | 대응/파생 |
-| Job.result_code | 최신 job_attempt_events.result_code | 대응/파생 |
+| Job.idempotencyKey | jobs.idempotency_key | 대응/파생 |
+| Job.notAfter | 브라우저는 min(유효 execution_windows 창 끝, jobs.deadline_at); API는 창 제외 deadline_at. deadline NULL fallback은 KG-02 | 수렴 필요 |
+| Job.confirmationUntil | 이미 시작한 1건 확인 timeout의 서버 계산; 정확 수치/저장은 KG-02 | 수렴 필요 |
+| Job.attemptId | 현재 job_attempts.id | 대응/파생 |
+| Job.scheduledAt | jobs.scheduled_at | 대응/파생 |
+| Job.startedAt | 현재 job_attempts.started_at | 대응/파생 |
+| Job.completedAt | jobs.finished_at | 대응/파생 |
+| Job.retryAt | jobs.available_at(재시도대기에서만) | 대응/파생 |
+| Job.replayCount | jobs.confirmed_absent_retry_count | 대응/파생 |
+| Job.resultCode | 최신 job_attempt_events.result_code | 대응/파생 |
 | Job.updatedAt | jobs.state_changed_at (heartbeat·lease 연장과 구분) | 대응/파생 |
 | Job.decisionReason | state_events.reason_code + execution_windows·긴급 기준 판정 문구. 자유 로그 저장 아님. | 대응/파생 |
-| Job.supplier_connection_id | jobs.supplier_connection_id | 대응/파생 |
-| Job.resume_scheduled_at | 업무 창 이월 reason_code인 경우 jobs.available_at(재개 예정만), 실제 성공 시각 아님; 그 외 null | 대응/파생 |
-| Job.urgent_at | job_targets의 주문/차수/클레임과 exceptions.urgent_at 또는 BR-014 파생 | 대응/파생 |
-| Job.supplier_cutoff_at | 공급처 마감 설정의 정확 저장 열은 DB 미명시(KG-06); 확인 가능한 설정 없으면 null, Job 예정 시각으로 추정 금지 | 수렴 필요 |
+| Job.supplierConnectionId | jobs.supplier_connection_id | 대응/파생 |
+| Job.resumeScheduledAt | 업무 창 이월 reason_code인 경우 jobs.available_at(재개 예정만), 실제 성공 시각 아님; 그 외 null | 대응/파생 |
+| Job.urgentAt | job_targets의 주문/차수/클레임과 exceptions.urgent_at 또는 BR-014 파생 | 대응/파생 |
+| Job.supplierCutoffAt | 공급처 마감 설정의 정확 저장 열은 DB 미명시(KG-06); 확인 가능한 설정 없으면 null, Job 예정 시각으로 추정 금지 | 수렴 필요 |
 | JobLease.job | Job 투영 | 대응/파생 |
-| JobLease.lease_id | account_leases.id | 대응/파생 |
-| JobLease.attempt_id | job_attempts.id | 대응/파생 |
-| JobLease.lease_expires_at | jobs.lease_expires_at/account_leases.expires_at 동일 선점 transaction | 대응/파생 |
-| JobLease.lease_token | 서버 검증용 임대 capability, 평문 DB 저장 없음; 저장/검증 상세 KG-02 | 수렴 필요 |
+| JobLease.leaseId | account_leases.id | 대응/파생 |
+| JobLease.attemptId | job_attempts.id | 대응/파생 |
+| JobLease.leaseExpiresAt | jobs.lease_expires_at/account_leases.expires_at 동일 선점 transaction | 대응/파생 |
+| JobLease.leaseToken | 서버 검증용 임대 capability, 평문 DB 저장 없음; 저장/검증 상세 KG-02 | 수렴 필요 |
 | JobLease.mode | 현재 jobs.state/account_leases.external_write_uncertain로 execute/reconcile 파생 | 대응/파생 |
 | JobLease.procedure | jobs.procedure_version + 서명 절차 릴리스 저장소 | 대응/파생 |
 | JobLease.budget | browser_budget_windows + execution_windows | 대응/파생 |
-| JobLease.runner_id | jobs.runner_id / lease_owner 기기 소속 검사 | 대응/파생 |
-| JobLease.lease_generation | jobs.lease_generation = account_leases.generation = job_attempts.lease_generation | 대응/파생 |
-| JobLease.device_key_generation | runner_devices.key_generation | 대응/파생 |
-| JobLease.recovery_epoch | DB 밖 제어 원장 복구 epoch. DB 저장 상세 아님(KG-02) | 수렴 필요 |
-| JobLease.runtime_proof | worker 런타임 서명, DB 열 아님; 직렬화·키 교체 KG-02 | 수렴 필요 |
+| JobLease.runnerId | jobs.runner_id / lease_owner 기기 소속 검사 | 대응/파생 |
+| JobLease.leaseGeneration | jobs.lease_generation = account_leases.generation = job_attempts.lease_generation | 대응/파생 |
+| JobLease.deviceKeyGeneration | runner_devices.key_generation | 대응/파생 |
+| JobLease.recoveryEpoch | DB 밖 제어 원장 복구 epoch. DB 저장 상세 아님(KG-02) | 수렴 필요 |
+| JobLease.runtimeProof | worker 런타임 서명, DB 열 아님; 직렬화·키 교체 KG-02 | 수렴 필요 |
 | Runner.id | runner_devices.id | 대응/파생 |
 | Runner.revision | runner_devices.version (DB-STATE) | 대응/파생 |
 | Runner.name | runner_devices.device_name | 대응/파생 |
@@ -568,11 +590,11 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | SupplierPlatformConnection.externalUrl | 플랫폼 허용 origin registry로 생성; 임의 사용자 URL 금지 | 대응/파생 |
 | SupplierPlatformConnection.lastTrackingJobId | supplier_connection_id 같은 jobs.kind=supplier.tracking 최신 실제 Job.id | 대응/파생 |
 | SupplierPlatformConnection.lastTrackingState | 그 Job.state(건너뜀도 그대로) | 대응/파생 |
-| SupplierPlatformConnection.lastTrackingScheduledAt | 그 Job.scheduled_at, 결과 시각 아님 | 대응/파생 |
-| SupplierPlatformConnection.lastTrackingSuccessAt | 실제 성공 supplier.tracking Job.finished_at MAX, 없으면 null | 대응/파생 |
-| SupplierPlatformConnection.nextTrackingScheduledAt | 그 계정의 등록된 미래 supplier.tracking Job.scheduled_at MIN, 없으면 null | 대응/파생 |
+| SupplierPlatformConnection.lastTrackingScheduledAt | 그 Job.scheduledAt, 결과 시각 아님 | 대응/파생 |
+| SupplierPlatformConnection.lastTrackingSuccessAt | 실제 성공 supplier.tracking jobs.finished_at MAX, 없으면 null | 대응/파생 |
+| SupplierPlatformConnection.nextTrackingScheduledAt | 그 계정의 등록된 미래 supplier.tracking jobs.scheduled_at MIN, 없으면 null | 대응/파생 |
 | SupplierPlatformConnection.skipReason | 해당 Job state_events.reason_code 표시 문구 | 대응/파생 |
-| SupplierPlatformConnection.nextUploadScheduledAt | 현재 계정의 미래 supplier.upload Job.scheduled_at MIN, 없으면 null. 실행 성공과 구분 | 대응/파생 |
+| SupplierPlatformConnection.nextUploadScheduledAt | 현재 계정의 미래 supplier.upload jobs.scheduled_at MIN, 없으면 null. 실행 성공과 구분 | 대응/파생 |
 
 ## 10. Figma 승인 근거·상태/슬롯 대조
 
@@ -595,15 +617,15 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 | ID | 남은 사실/미정 | 영향 화면/operation | 담당 | 수렴 전 조건 |
 | --- | --- | --- | --- | --- |
-| KG-01 | 포털 OTP·휴대폰 확인 업체/비용·실제 본인 확인 강도·코드 시도/세션 TTL·오프라인 임시 입력 정리 | SCR-07; requestPortalChallenge/verifyPortalChallenge/포털 파일·회신 | 인프라·API | 링크·등록 번호·grant 범위는 확정. OTP 5분/5회 등은 제안으로만 유지. 업체/P3 권한·만료·offline 음성 시험. |
-| KG-02 | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout·deadline 없는 읽기 상한, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 수치 5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
-| KG-03 | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
-| KG-04 | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
-| KG-05 | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
-| KG-06 | 일부 DTO 저장 상세: 합성 ETag·전역 기본 설정·공급사 contact_ref·클레임 사유/회수 송장/환불 snapshot·관문/수동 표현·로그인/AI 상태 읽기·검증 import 집계/행 수정·공개 form 저장·파일 정제 표시명/거절 상세·공유 시도 만료/서식 | §9에서 수렴 필드 표시한 SCR-01~13; Import/HumanCheck/ShareAttempt 등 | API·DB·풀스택 | 실제 있는 열만 명시했다. 필요한 조회/원자성·목적별 저장 구조를 DB author와 수렴. 가상의 컬럼명을 확정하지 않음. 검사 상태/형식/바이트는 DB draft.2에서 해소. 업로드 상한은 기술 제안. |
-| KG-07 | AI 원자 인수 저장과 lease/device/attempt/generation/claim_expires_at, 로컬 IPC/설정 화면 열기·미확인 CLI 제약 | SCR-05/10/11/12; claimAITask/submitAIResult | API·DB·개발 총괄 | DB GAP-06의 미채택 제안. ai_submissions UUID 멱등과 원자 인수는 다름. 서버 AI 깨우기 없음, 최초 유효 결과만 제안. 합의 전 claimAITask는 구현 게이트. |
-| KG-08 | 폐기/미확인 초안 PII 정확 삭제 기한·주문 전체 보존 기간·공개 주문서 기본 만료 | SCR-10; discardIntake/createOrderForm | 서비스 기획 총괄·DB | R25에 기획 미정. 폐기+30일/확인 전 7일 자동 폐기 등 제안값을 규범 기본값으로 적용하지 않음. 48시간 미결제 폐기와 PII 파기는 구분. |
-| KG-09 | BR-016 시작=끝 의미·공급가 비우기 이력 | SCR-03/04/11/13; updateScheduleSettings/updateSupplyCost/기기 표현 | 디자인·서비스 기획·DB·개발 총괄 | 0e01ff7 우선, 시작=끝을 24시간으로 추정하지 않는다. 공급가 null clear는 DB의 amount>=0 이력에서 무공급가 구간 표현이 미정이라 POLICY_UNRESOLVED다. 보충 디자인 공백은 T236-63 r4에서 해소했다. |
+| KG-01 <a id="kg-01"></a> | 포털 OTP·휴대폰 확인 업체/비용·실제 본인 확인 강도·코드 시도/세션 TTL·오프라인 임시 입력 정리 | SCR-07; requestPortalChallenge/verifyPortalChallenge/포털 파일·회신 | 인프라·API | 링크·등록 번호·grant 범위는 확정. OTP 5분/5회 등은 제안으로만 유지. 업체/P3 권한·만료·offline 음성 시험. |
+| KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout·deadline 없는 읽기 상한, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 수치 5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
+| KG-03 <a id="kg-03"></a> | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
+| KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
+| KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
+| KG-06 <a id="kg-06"></a> | 일부 DTO 저장 상세: 합성 ETag·전역 기본 설정·공급사 contact_ref·클레임 사유/회수 송장/환불 snapshot·관문/수동 표현·가입 대기 세션·동의 판/시각 및 연결 해제 접수 저장(C-04)·AI 상태 읽기·검증 import 집계/행 수정·공개 form 저장·파일 정제 표시명/거절 상세·공유 시도 만료/서식 | §9의 수렴 필드 및 §3의 가입·연결 해제 | API·DB·풀스택 | 실제 있는 열만 명시했다. 필요한 조회/원자성·목적별 저장 구조를 DB author와 수렴. 가상의 컬럼명을 확정하지 않음. 검사 상태/형식/바이트는 DB draft.2에서 해소. 업로드 상한은 기술 제안. |
+| KG-07 <a id="kg-07"></a> | AI 원자 인수 저장, 로컬 IPC·설정 화면 열기·미확인 CLI 제약 | SCR-05/10/11/12; claimAITask/submitAIResult | API·DB·개발 총괄 | TECH_REVIEW X-4에서 claimAITask 원자 인수를 채택했다. 인수 기기·시도·세대·만료 저장 형태는 C-03 DB 보강 대상이다. 제출 UUID 멱등은 인수와 구분한다. |
+| KG-08 <a id="kg-08"></a> | 폐기/미확인 초안 PII 정확 삭제 기한·주문 전체 보존 기간·공개 주문서 기본 만료 | SCR-10; discardIntake/createOrderForm | 서비스 기획 총괄·DB | R25에 기획 미정. 폐기+30일/확인 전 7일 자동 폐기 등 제안값을 규범 기본값으로 적용하지 않음. 48시간 미결제 폐기와 PII 파기는 구분. |
+| KG-09 <a id="kg-09"></a> | 공급가 비우기 이력 | SCR-13; updateSupplyCost | API·DB·개발 총괄 | 공급가 null clear는 무공급가 구간 저장 표현이 정해질 때까지 409 POLICY_UNRESOLVED다. 업무 시간 시작=끝은 C-01에서 422로 확정해 이 항목에서 해소했다. |
 
 이전 r6의 DEC-034/BR-017 3판·TRN-CAN-06·기기 생애·DR-014·준비 수·회수 링크 공백은 지정 r7 커밋으로 해소됐다. 다중 주문 파일 보존의 INFRA KG-04도 4a34b82→0e01ff7 및 INFRA-draft-3에서 해소돼 다시 미정으로 남기지 않았다. 단일 공급처 세트/꺼짐→업데이트필요 TRN-DEV-11도 0e01ff7에서 반영했다. 실행 검증이 필요한 사항과 미정 정책을 구분한다.
 
@@ -615,6 +637,12 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 
 | operationId | method/path | actor | 요청 schema | 성공 응답 |
 | --- | --- | --- | --- | --- |
+| startKakaoLogin | GET /auth/kakao/start | public | 없음 | 302:본문 없음 |
+| completeKakaoLogin | GET /auth/kakao/callback | public | query + 로그인 거래 쿠키 | 303:본문 없음 |
+| logoutSeller | POST /auth/logout | owner | 없음 | 204:본문 없음 |
+| submitSignupConsents | POST /auth/signup/consents | signup | SignupConsentSubmission | 204:본문 없음 |
+| requestAccountClosure | POST /auth/account/closure | owner | AccountClosureRequest | 202:AccountClosureReceipt |
+| receiveKakaoUnlinkCallback | POST /webhooks/kakao/unlink | callback | KakaoUnlinkNotice | 200:본문 없음 |
 | getSession | GET /session | owner | 없음 | 200:Session |
 | getCommand | GET /commands/{commandId} | owner | 없음 | 200:Command |
 | getDashboard | GET /dashboard | owner | 없음 | 200:Dashboard |
@@ -643,7 +671,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | collectConnection | POST /connections/{connectionId}/collect | owner | 없음 | 202:CommandReceipt |
 | refreshProductList | POST /connections/{connectionId}/products/refresh | owner | 없음 | 202:CommandReceipt |
 | getScheduleSettings | GET /schedule-settings | owner | 없음 | 200:ScheduleSettings |
-| updateScheduleSettings | PUT /schedule-settings | owner | ScheduleSettings | 200:ScheduleSettings |
+| updateScheduleSettings | PUT /schedule-settings | owner | ScheduleSettings | 200:ScheduleSettingsResult |
 | listSuppliers | GET /suppliers | owner | 없음 | 200:SupplierPage |
 | createSupplier | POST /suppliers | owner | object | 201:Supplier |
 | updateSupplier | PUT /suppliers/{supplierId} | owner | object | 200:Supplier |
@@ -767,6 +795,11 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | --- | --- | --- | --- |
 | createProduct | 행/입력 판 또는 기술 멱등 | 판매자 상품 원장만 생성한다. 판매처에 상품을 등록하지 않는다. | 판매자 상품 원장만 생성한다. 판매처에 상품을 등록하지 않는다. |
 | createSalesOption | If-Match | 양수 구성 수량, 같은 판매자 SKU. 세트를 여러 공급처로 나누는 동작은 미정이며 CAPABILITY_UNAVAILABLE. | 양수 구성 수량, 같은 판매자 SKU. 세트를 여러 공급처로 나누는 동작은 미정이며 CAPABILITY_UNAVAILABLE. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
+| completeKakaoLogin | 일회용 state | 로그인 거래 소비 | 검증한 ID 토큰 및 가입 상태에 따라 대표 또는 가입 대기 세션 발급. |
+| logoutSeller | Idempotency-Key | 현재 세션 종료 | 대표·같은 출처 Origin·CSRF 검사. |
+| submitSignupConsents | Idempotency-Key | 가입 대기 → 가입 완료 | 필수 두 항목·현재 문서 판을 검증하고 동의 판/시각 저장. |
+| requestAccountClosure | Idempotency-Key | 탈퇴 접수 및 BEH-DEVICE 회수 | 판매자 접근과 새 선점을 차단하고 worker 카카오 연결 해제 및 BR-009 적용. |
+| receiveKakaoUnlinkCallback | 현재 연결의 회수 처리 상태 | 카카오 연결 해제 접수 및 BEH-DEVICE 회수 | 카카오 어드민 키·앱·회원 대조. 앱에 알려진 대상만 회수하고 중복 반영 방지. |
 | updateSupplyCost | If-Match | TRN-PRD-11 판매옵션상세→판매옵션상세 | 0 이상 원 정수. 최초는 과거 전체, 변경은 서버 기록 시각 뒤 결제부터 적용한다. 과거 이력은 유지한다. null로 비우는 입력은 허용 형식이지만 무공급가 구간의 저장 구조(KG-09) 수렴 전 409 POLICY_UNRESOLVED이며 변경하지 않는다. |
 | updateProductFulfillment | If-Match | 상품 기본값 변경. 이미 전송한 차수·주문의 스냅샷은 바꾸지 않는다. 옵션 override는 유지한다. | 상품 기본값 변경. 이미 전송한 차수·주문의 스냅샷은 바꾸지 않는다. 옵션 override는 유지한다. |
 | updateOptionFulfillment | If-Match | 상품 소속 옵션만. inheritProductDefaults=true는 DB NULL override로 상속하며 미입력과 구분한다. 발주된 스냅샷은 불변. | 상품 소속 옵션만. inheritProductDefaults=true는 DB NULL override로 상속하며 미입력과 구분한다. 발주된 스냅샷은 불변. |
@@ -781,7 +814,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | disconnectConnection | If-Match | TRN-CON-10 연결됨→해제됨; TRN-CON-11 재인증필요→해제됨 | 대표만. 진행 중 쓰기·결과 불명은 확인까지 drain, 신규 선점 즉시 금지. 완료 뒤 자격 파기·예약 취소, 주문 이력 유지. |
 | collectConnection | 행/입력 판 또는 기술 멱등 | TRN-JOB-01 예약됨→실행중; TRN-JOB-02 예약됨→건너뜀 | 같은 계정 동시 1, 정기 수집과 중복 창은 합친다. 토스 클레임 목록 15분 하한 준수. 건너뛴 조회 창은 다음 성공이 이어받는다. |
 | refreshProductList | 행/입력 판 또는 기술 멱등 | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. |
-| updateScheduleSettings | If-Match | 브라우저 창 KST 반열림·자정 넘김 지원. 시작=끝의 24시간 해석은 미정이라 422. 45분 선행/15분 하한을 완화하지 못한다. 기존 상품 스케줄을 일괄 덮지 않는다. | 브라우저 창 KST 반열림·자정 넘김 지원. 시작=끝의 24시간 해석은 미정이라 422. 45분 선행/15분 하한을 완화하지 못한다. 기존 상품 스케줄을 일괄 덮지 않는다. |
+| updateScheduleSettings | If-Match | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. |
 | createSupplier | 행/입력 판 또는 기술 멱등 | 대표만. 원 공급처 양식·해당 공급처 범위 검증. 플랫폼 비밀번호 입력 없음, 채널 업체 검증 전 conditional. | 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. |
 | updateSupplier | If-Match | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. |
 | recordTracking | If-Match | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. |
@@ -829,9 +862,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | revokeRunner | If-Match | TRN-DEV-07 연결됨→회수됨; TRN-DEV-09 꺼짐→회수됨; TRN-DEV-10 업데이트필요→회수됨 | 대표만. 즉시 새 선점 금지. 진행 쓰기는 확인 조회까지 기존 시도의 제한 권한만 유지한 뒤 회수 완료. 끊긴 쓰기 결과 불명은 서버 재조회, 회수 완료 뒤 토큰/채널/임대/늦은 결과 거절. Chrome 세션 접근/삭제 없음. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다. |
 | heartbeatRunner | 행/입력 판 또는 기술 멱등 | TRN-DEV-05 꺼짐→연결됨; TRN-DEV-06 연결됨→업데이트필요; TRN-DEV-08 업데이트필요→연결됨; TRN-DEV-11 꺼짐→업데이트필요 | heartbeat는 Job 상태 변경 시각이 아니다. 최소 버전 미달 새 작업 금지, 진행 1건 확인만 허용. 30초/꺼짐120초는 제안. 로컬 AI 설정은 읽기 보고만, 원격 시작 명령 없음. |
 | claimJob | 행/입력 판 또는 기술 멱등 | TRN-JOB-01 예약됨→실행중; TRN-JOB-04 에이전트대기→실행중; TRN-JOB-10 재시도대기→실행중 | 현재 등록/최소 버전/기기·계정 동시 1/DB 시각/기한/업무 창·예산 검사. 비밀 없는 Job. 불명 쓰기 계정은 reconcile 읽기만. 서버 API용 토스 Job은 실행기에 할당하지 않음. 없으면 204. 120초 lease/30초 갱신 제안. |
-| renewJobLease | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. not_after 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. not_after 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다. |
+| renewJobLease | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다. |
 | reportJobProgress | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | 현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. | 현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. |
-| startJobWrite | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/not_after/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/not_after/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. |
+| startJobWrite | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. |
 | submitJobResult | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | TRN-JOB-07 실행중→성공; TRN-JOB-08 실행중→부분성공; TRN-JOB-09 실행중→재시도대기; TRN-JOB-15 실행중→결과확인필요; TRN-JOB-16 결과확인필요→성공; TRN-JOB-17 결과확인필요→실행중; TRN-JOB-18 결과확인필요→실패; TRN-JOB-19 실행중→재시도대기 | 현재 임대/시도/세대/키 세대/기한/업무 상태 CAS, 만료/회수 결과 409 LEASE_LOST 또는 403 DEVICE_REVOKED. 서버 정규화 재검증. 결과 불명 시 계정 신규 쓰기 정지/재조회, 완료 클라이언트 주장만 믿지 않음. 동일 제출은 같은 commandId. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다. result.kind는 현재 Job.kind와 같아야 하며 쓰기 confirmed는 쓰기 뒤 재조회 증거가 필수다. |
 | requestHumanCheck | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | TRN-JOB-12 실행중→사람확인대기 | 캡챠·로그인·예상 밖 화면에서 즉시 멈춤. 가린 증거만, 비밀번호/OTP/쿠키 수집 없음. 중복 작업/관문은 같은 요청 반환, PC 알림 outbox 원자 등록. |
 | focusHumanCheck | If-Match | 자기 등록 Mac/작업/연결에 묶인 focus_browser 명령만. 임의 URL/입력 전달 없음. 실행기 오프라인이면 상태 안내, 서버에서 캡챠 풀이 없음. | 자기 등록 Mac/작업/연결에 묶인 focus_browser 명령만. 임의 URL/입력 전달 없음. 실행기 오프라인이면 상태 안내, 서버에서 캡챠 풀이 없음. |
@@ -839,7 +872,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | completeRunnerCommand | 행/입력 판 또는 기술 멱등 | 서버 발급 허용 명령만. 공유 창 실행 결과는 발송 확인 아님. 보냈어요 최종 기록 뒤 임시 본 정리, 진단 원문/PII 없음. | 서버 발급 허용 명령만. 공유 창 실행 결과는 발송 확인 아님. 보냈어요 최종 기록 뒤 임시 본 정리, 진단 원문/PII 없음. |
 | acceptAIProposal | If-Match | TRN-AI-03 제안도착→반영됨 | 서버가 현재 제안/후보/수량/상품 맥락 재검증. 상품 매핑은 동일 판매자 확인 규칙, 접수는 초안 칸에만. 수락으로 결제 확인·주문 등록·외부 쓰기 자동 실행하지 않음. |
 | rejectAIProposal | If-Match | TRN-AI-04 제안도착→폐기됨 | 제안도착에서만, 규칙 결과/빈칸 유지. 후보 거절 identity도 보존. |
-| claimAITask | 행/입력 판 또는 기술 멱등 | 판매자 시작 로컬 실행에만 원자 인수. 현재 DB는 제출 UUID 멱등만 확정 설계, 인수 저장(device/attempt/generation/만료)은 DB GAP-06 미채택. 이 operation은 P3 구현 승인 전 차단, 복수 기기/동시 중계 경합 시험 필요. | 판매자 시작 로컬 실행에만 원자 인수. 현재 DB는 제출 UUID 멱등만 확정 설계, 인수 저장(device/attempt/generation/만료)은 DB GAP-06 미채택. 이 operation은 P3 구현 승인 전 차단, 복수 기기/동시 중계 경합 시험 필요. |
+| claimAITask | 행/입력 판 또는 기술 멱등 | 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다. | 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다. |
 | submitAIResult | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | TRN-AI-01 대기→제안도착; TRN-AI-02 대기→대기 | seller/device/AI scope/일감 임대·만료/후보·가림·schema 검증. 제출 UUID 멱등과 인수 멱등 별개. 최초 검증 통과 1개만 제안, 다른 결과 409 AI_PROPOSAL_CONFLICT. 검증 실패 422 AI_RESULT_INVALID 대기 유지, 로컬 1회 재시도만. |
 | reportAIFailure | 행/입력 판 또는 기술 멱등 | TRN-AI-07 대기→대기 | 업무 상태는 대기 유지. 원문 출력/자격/추가 과금 전환 없음. 다음 판매자 시작 전 재호출 금지. 만료는 대기 생성+7일/제안도착+7일. |
 | requestPortalChallenge | 행/입력 판 또는 기술 멱등 | 링크 원 토큰 hash로 범위 조회. 사용자가 다른 전화번호를 지정하지 못하고 등록 번호로만 발송. 내용/수취인/발주 수 인증 전 노출 없음. OTP 5분/5회는 기술 제안. | 링크 원 토큰 hash로 범위 조회. 사용자가 다른 전화번호를 지정하지 못하고 등록 번호로만 발송. 내용/수취인/발주 수 인증 전 노출 없음. OTP 5분/5회는 기술 제안. |
@@ -936,11 +969,17 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | TaskSupplierUpload | **kind**: const supplier.upload, **input**: object |
 | TaskSupplierTracking | **kind**: const supplier.tracking, **input**: object |
 | JobTask | oneOf(TaskOrderCollect, TaskOrderAck, TaskShipmentWrite, TaskShipmentUpdate, TaskClaimRead, TaskProductList, TaskSupplierUpload, TaskSupplierTracking) |
-| Job | **id**: string, **revision**: integer, **task**: JobTask, **connection_id**: string/null, **supplier_id**: string/null, **execution_location**: string, **method**: string, **state**: JobState, **idempotency_key**: string, **not_after**: string, **confirmation_until**: string/null, **attempt_id**: string/null, **scheduled_at**: string, **started_at**: string/null, **completed_at**: string/null, **retry_at**: string/null, **replay_count**: integer, **result_code**: string/null, **kind**: string, **updatedAt**: string, **decisionReason**: string/null, **supplier_connection_id**: string/null, **resume_scheduled_at**: string/null, **urgent_at**: string/null, **supplier_cutoff_at**: string/null |
-| JobLease | **job**: Job, **lease_id**: string, **attempt_id**: string, **lease_expires_at**: string, **lease_token**: string, **mode**: string, **procedure**: SignedProcedure/null, **budget**: RunnerBudget/null, **runner_id**: string, **lease_generation**: integer, **device_key_generation**: integer, **recovery_epoch**: string, **runtime_proof**: RuntimeProof |
-| LeaseContext | **lease_id**: string, **attempt_id**: string, **lease_generation**: integer, **recovery_epoch**: string |
-| JobProgress | **lease_id**: string, **attempt_id**: string, **sequence**: integer, **stage**: string, **completedItems**: integer, **totalItems**: integer, **occurredAt**: string, **lease_generation**: integer, **recovery_epoch**: string |
-| WritePermit | **permitId**: string, **lease_id**: string, **attempt_id**: string, **guardRevision**: integer, **expiresAt**: string, **confirmationUntil**: string |
+| ScheduleSettingsResult | **settings**: ScheduleSettings, **warnings**: BusinessWindowWarning[] |
+| BusinessWindowWarning | **code**: 'BUSINESS_WINDOW_OUTSIDE_SCHEDULE', **phase**: string, **scheduledAt**: string |
+| SignupConsentSubmission | **termsVersion**: string, **termsAccepted**: boolean, **privacyPolicyVersion**: string, **privacyPolicyAccepted**: boolean, **productUpdatesNoticeVersion**: string, productUpdatesAccepted: boolean |
+| AccountClosureRequest | **reason**: string |
+| AccountClosureReceipt | **state**: 'accepted' |
+| KakaoUnlinkNotice | **app_id**: string, **user_id**: string, **referrer_type**: KakaoUnlinkReason, group_user_token: string |
+| Job | **id**: string, **revision**: integer, **task**: JobTask, **connectionId**: string/null, **supplierId**: string/null, **executionLocation**: string, **method**: string, **state**: JobState, **idempotencyKey**: string, **notAfter**: string, **confirmationUntil**: string/null, **attemptId**: string/null, **scheduledAt**: string, **startedAt**: string/null, **completedAt**: string/null, **retryAt**: string/null, **replayCount**: integer, **resultCode**: string/null, **kind**: string, **updatedAt**: string, **decisionReason**: string/null, **supplierConnectionId**: string/null, **resumeScheduledAt**: string/null, **urgentAt**: string/null, **supplierCutoffAt**: string/null |
+| JobLease | **job**: Job, **leaseId**: string, **attemptId**: string, **leaseExpiresAt**: string, **leaseToken**: string, **mode**: string, **procedure**: SignedProcedure/null, **budget**: RunnerBudget/null, **runnerId**: string, **leaseGeneration**: integer, **deviceKeyGeneration**: integer, **recoveryEpoch**: string, **runtimeProof**: RuntimeProof |
+| LeaseContext | **leaseId**: string, **attemptId**: string, **leaseGeneration**: integer, **recoveryEpoch**: string |
+| JobProgress | **leaseId**: string, **attemptId**: string, **sequence**: integer, **stage**: string, **completedItems**: integer, **totalItems**: integer, **occurredAt**: string, **leaseGeneration**: integer, **recoveryEpoch**: string |
+| WritePermit | **permitId**: string, **leaseId**: string, **attemptId**: string, **guardRevision**: integer, **expiresAt**: string, **confirmationUntil**: string |
 | Observation | **targetId**: string, **observedAt**: string, **externalState**: string, **carrierCode**: string/null, **trackingNumber**: string/null, **result**: string, **evidenceFileId**: string/null |
 | NormalizedOrder | **externalOrderProductId**: string, **externalOrderId**: string, **externalProductId**: string, **externalOptionId**: string/null, **productName**: string, **optionText**: string, **quantity**: integer, **rawState**: string, **orderedAt**: string, **paidAt**: string/null, **recipient**: Recipient, **deliveryMemo**: string/null, **shipmentDueAt**: string/null, **lineGrossAmount**: Money/null, **lineDiscountAmount**: Money/null, **orderType**: string, **originalExternalOrderProductId**: string/null, **externalExchangeClaimId**: string/null |
 | ClaimSnapshot | **externalClaimId**: string, **externalClaimGroupId**: string/null, **externalOrderProductId**: string, **kind**: string, **rawState**: string, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **isRefunded**: boolean/null |
@@ -954,14 +993,14 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | ResultSupplierUpload | **kind**: const supplier.upload, **items**: Observation[], **hasMore**: boolean, **nextCursor**: string/null |
 | ResultSupplierTracking | **kind**: const supplier.tracking, **items**: Tracking[], **hasMore**: boolean, **nextCursor**: string/null |
 | NormalizedResult | oneOf(ResultOrderCollect, ResultClaimRead, ResultProductList, ResultOrderAck, ResultShipmentWrite, ResultShipmentUpdate, ResultSupplierUpload, ResultSupplierTracking) |
-| JobResultSubmission | **lease_id**: string, **attempt_id**: string, **outcome**: string, **result**: NormalizedResult/null, **observations**: Observation[], **evidenceFileIds**: string[], **completedAt**: string, **lease_generation**: integer, **recovery_epoch**: string |
+| JobResultSubmission | **leaseId**: string, **attemptId**: string, **outcome**: string, **result**: NormalizedResult/null, **observations**: Observation[], **evidenceFileIds**: string[], **completedAt**: string, **leaseGeneration**: integer, **recoveryEpoch**: string |
 | HumanCheck | **id**: string, **revision**: integer, **jobId**: string, **runnerId**: string, **connectionId**: string/null, **gate**: string, **state**: string, **expiresAt**: string, **impact**: string, **evidenceFileId**: string/null, **supplierConnectionId**: string/null |
 | RunnerCommand | **id**: string, **kind**: string, **connectionId**: string/null, **jobId**: string/null, **shareAttemptId**: string/null, **notAfter**: string, **state**: string, **supplierConnectionId**: string/null |
 | RunnerHint | **eventId**: string, **type**: string, **occurredAt**: string |
 | AIStatus | **runnerId**: string/null, **enabledLocally**: boolean, **programs**: object[], **scheduledLocally**: boolean, **dailyLimit**: integer, **usedToday**: integer, **pendingCount**: integer, **oldestExpiresAt**: string/null, **lastProcessedAt**: string/null, **failureCode**: string/null |
 | AITask | **id**: string, **revision**: integer, **kind**: string, **kindVersion**: string, **state**: AiState, **maskedInput**: string, **candidates**: object[], **outputSchema**: object, **expiresAt**: string, **proposal**: object/null |
-| AILease | **task**: AITask, **lease_id**: string, **attempt_id**: string, **lease_expires_at**: string, **lease_token**: string, **lease_generation**: integer, **recovery_epoch**: string |
-| AIResult | **lease_id**: string, **attempt_id**: string, **output**: object, **provider**: string, **cliVersion**: string, **model**: string, **templateVersion**: string, **lease_generation**: integer, **recovery_epoch**: string |
+| AILease | **task**: AITask, **leaseId**: string, **attemptId**: string, **leaseExpiresAt**: string, **leaseToken**: string, **leaseGeneration**: integer, **recoveryEpoch**: string |
+| AIResult | **leaseId**: string, **attemptId**: string, **output**: object, **provider**: string, **cliVersion**: string, **model**: string, **templateVersion**: string, **leaseGeneration**: integer, **recoveryEpoch**: string |
 | OrderForm | **id**: string, **title**: string, **lines**: IntakeLine[], **publicUrl**: string, **expiresAt**: string/null |
 | PublicForm | **title**: string, **options**: object[], **expiresAt**: string/null |
 | PublicSubmission | **submissionId**: string, **state**: const 확인필요, **receivedAt**: string |
@@ -1005,33 +1044,12 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | docs/research/TOSS_AND_PRODUCT_SYNC.md | 6f53a27853a370e384471b91b0161ec700b7c2e8ab2128be7d84501a650979d9 |
 | docs/research/CHANNEL_INTEGRATION.md | 0eae199da1da74c83bd440a781834bb00fd9d1b721efbb510159744b116b905b |
 
-## 13. V1 검증·핵심 가치 확인
+## 13. 검증·핵심 가치 확인
 
-<!-- VALIDATION_START -->
-실행 시각 `2026-12-13T09:15:39Z` · **V1 로컬 문서 검증 통과**. 기획 `0e01ff75ca6d8bbd56484841d402bf4f07aa0088`, DB `0.1.0-draft.2` SHA `53e69f7b77ade276a3fe03b36dd25cd28619ce805fdd9d1e2acca9bd7edd1985`, INFRA-draft-3 SHA `03a713a2cacf7fc745d409b247751e98a8e40f5b70430e5885eea096834988c7`을 고정했다. 최종 YAML SHA-256은 `5bbb5e9b10287df95cca66a53e2b32980b438917a06245e2001a171eb418c6be`다.
+2026-12-13 18:40 KST · **로컬 계약 검증 통과**. TECH_REVIEW·TECH_SPEC의 지정 변경판, SCR-11과 BR-016 보강 판을 기준으로 대조했다.
 
-실제로 실행한 명령(작업 디렉터리는 이 전용 작업 공간):
-
-```sh
-/tmp/so-t27703-tools/bin/python -m openapi_spec_validator docs/contracts/openapi.yaml
-/tmp/so-t27703-tools/bin/python /tmp/so-t27703-verify.py
-/tmp/so-t27703-tools/bin/python /tmp/so-t27703-proofread-verify.py
-```
-
-첫 명령은 `docs/contracts/openapi.yaml: OK`, 종료 코드 0이다. 두 번째는 엄격 YAML 중복 키 0, 내부 참조 1809개 해석, operationId 143개 유일, 화면 13개, 공용 schema 127개, 기획 전이 참조 150개 원본 일치, 입력 경계 사례 56개 통과·종료 코드 0이다. 모든 schema의 JSON Schema 2020-12 유효성, 필수 필드 존재·중복, 요청/성공 응답/오류 헤더, 대표·실행기·공급사 인증, 문서 호출 목록과 YAML, KG 참조, DB 필드 출처도 검사했다. UTF-8 읽기와 두 파일의 줄 끝 공백 검사도 통과했다.
-
-세 번째는 이번 한국어 교정 전후의 별도 비교다. YAML 설명 값 262개의 변경은 공백뿐이며, operationId·스키마 구조·required·상태·전이 조건·인증·오류 코드 등 기계 계약 값은 동일하다. Markdown 표 863행의 행 수·열 구분, 전이 셀과 규범 schema 표도 유지했다. 화면 호출 주체 안내와 이 검증 기록을 제외한 본문은 공백 외 문자가 동일하다. §4는 웹의 직접 호출과 실행기·포털·공개 접수·콜백의 지원 operation을 구분해 읽도록 안내한다. 기존 V1 검사 스크립트와 형식 기준은 수정하지 않았다.
-
-경계 사례는 음수/정밀도 초과 금액, 수량 0 초안과 등록 필수성, 수취인 주소 누락, 이미 출고 시 송장 필수, 검수 이상 시 사진 필수, 회수 링크의 수취인 필드 추가 거절, 금지 클레임 쓰기 종류, 임대 세대 0, 대표 외 역할, 검사 전 파일 형식과 사용가능 상태, 접수와 등록 분리, 거절 행 오류 필수, ETag 0, 외부 쓰기 confirmed 재조회 증거, 신규 공급처 review 강제, 유형별 대기 수와 공급사 로그인 범위 XOR를 포함한다. 이는 스키마/문서 검사이며 HTTP 서버·DB transaction·브라우저·OS 알림·토스·카카오·부하·복구의 실행 시험이 아니다.
-
-검사 도구는 저장소 밖 `/tmp/so-t27703-tools`에 격리 설치했다: PyYAML 6.0.3, openapi-spec-validator 0.7.2, jsonschema 4.25.1. 보조 검사 스크립트도 `/tmp/so-t27703-verify.py`에 남겼으며 저장소 의존성·코드 생성물을 추가하지 않았다. 보충 r4 반영 후와 이번 한국어 교정 후에 같은 V1을 실행했다. 교정 전후 비교는 `/tmp/so-t27703-proofread-verify.py`에 별도로 남겼다. `git diff --no-index --check /dev/null <각 파일>`은 새 파일 차이 때문에 1을 반환하고 오류 출력은 없었으므로, 공백 판정은 별도 Python 검사로 확인했다.
-
-제출 파일은 다음 두 개뿐이며 미커밋 상태로 남긴다. 원장 완료 처리는 담당 풀스택 봇의 검증 뒤 수행한다.
-
-- `/Users/hellground/orca/workspaces/sellerOrder/sellerOrder-P2-API-계약/docs/contracts/API.md`
-- `/Users/hellground/orca/workspaces/sellerOrder/sellerOrder-P2-API-계약/docs/contracts/openapi.yaml`
-
-남은 수렴은 §11의 KG-01~09다. 특히 일부 실제 저장 구조·AI 원자 인수·runtime 서명/복구 원장/TTL은 확정·실행 완료로 올리지 않았다. 승인 흐름 06 및 보충 r4의 이전 화면 공백은 해소했다. 전체 P2 수렴은 T277-05, 실행 검증은 P3/P4다.
-<!-- VALIDATION_END -->
+- OpenAPI 3.1 문법 검사 결과는 docs/contracts/openapi.yaml: OK다. YAML 중복 키 0건, 내부 참조 1,856개, 고유 operationId 149개, 화면 13개, 공용 schema 134개, 기획 전이 참조 150개를 확인했다.
+- 기존 경계 검사를 draft.3 필드명으로 갱신하고 입력 사례 79개를 확인했다. 첫 가입 동의 요청의 필수 필드·선택 생략, 탈퇴 접수의 테넌트 필드 차단, 카카오 식별자의 문자열 보존, 제거한 WSS 신호와 옛 임대 필드 거절, 업무 창 경고 응답 형식을 포함한다. x-known-gaps의 링크 9개가 각각 §11의 해당 항목을 가리키는지 검사했다.
+- 422 동일 시각 판정, 필수 미동의 시 가입 대기 유지, 웹훅 후 실행기 회수와 실제 카카오 연결 해제는 operation의 계약을 대조했다. HTTP 서버·DB·카카오 실호출은 구현 단계에서 검증한다.
 
 핵심 가치 점검: 시작점 상품(listProducts)·계층 Product→SalesOption→Listing·모든 주문/예외/차수의 상품 맥락·본 자리 행동·판매처/공급처는 필터/묶기·미상 값 null/마지막 확인 시각·미연결 공개·공급처 일괄 전송 유지를 계약에 반영했다. 차액은 salesLessSupplyCost로 수수료/배송비 전임을 설명하고 이익/마진이라고 표시하지 않는다. 순이익/분석 API는 없다. 위 점검은 계약 대조이며 렌더 품질이나 실제 업무 완료 검증은 아니다.

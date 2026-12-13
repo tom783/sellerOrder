@@ -2,9 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.2
-  description: T277-03 P2 계약 초안. 기획 r7 0e01ff75ca6d8bbd56484841d402bf4f07aa0088. 두 문서의 API 의미/필드/required/오류는 이 OpenAPI가 원본이다.
-    기술 제안과 Known Gaps는 구현 전 T277-05 수렴 필요. 서버·외부 연동 실행 증거 아님.
+  version: 0.1.0-draft.3
+  description: T277-08 P2 보강 계약. TECH_REVIEW C-01·C-06~C-09와 SCR-11·BR-016을 반영했다. 경로·필드·필수 여부·오류의 원본은 이 OpenAPI다.
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -20,11 +19,13 @@ tags:
 - name: publicform
   description: 구매자 주문서 한정
 - name: callback
-  description: 공식 외부 공유 콜백
+  description: 공식 카카오 공유·연결 해제 콜백
+- name: auth
+  description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: P2 초안; 전체 수렴/구현 승인 전
-x-planning-commit: 0e01ff75ca6d8bbd56484841d402bf4f07aa0088
+x-contract-status: P2 조건부 채택 후 API 조건 반영. 실제 구현 검증 전.
+x-planning-commit: ef00bb7051156b2a34153c28be37f4176d16d1c7
 x-planning-revision: r7-draft-2026-12-12
 x-planning-policy-versions:
   BR-001: '1'
@@ -361,6 +362,7 @@ x-screen-operations:
   SCR-11:
   - claimAITask
   - claimJob
+  - completeKakaoLogin
   - createPairingCode
   - createRunnerChallenge
   - getAIStatus
@@ -382,16 +384,21 @@ x-screen-operations:
   - listNotifications
   - listProducts
   - listRunners
+  - logoutSeller
   - markNotificationRead
   - openRunnerHintChannel
   - openSupplierPlatformLogin
   - pairRunner
+  - receiveKakaoUnlinkCallback
   - registerDesktopSubscription
   - removeDesktopSubscription
   - renewJobLease
   - reportJobProgress
+  - requestAccountClosure
   - revokeRunner
+  - startKakaoLogin
   - streamNotifications
+  - submitSignupConsents
   - uploadRunnerEvidence
   SCR-12:
   - claimAITask
@@ -448,16 +455,16 @@ x-counterparts:
     version: INFRA-draft-3
     sha256: 03a713a2cacf7fc745d409b247751e98a8e40f5b70430e5885eea096834988c7
   tech:
-    path: /Users/hellground/orca/workspaces/sellerOrder/t277-01-tech-spec/docs/tech/TECH_SPEC.md
-    sha256: 057e533dff8c4579fc04fa16b3e73786b2b80a89d6d770546e9dae71d08a5b02
-    status: r6 기반 채택 전 초안, R21/R16 후속 경계를 이 계약에 반영
+    path: ../tech/TECH_SPEC.md
+    version: 0.2.0-p2
+    review: ../tech/TECH_REVIEW.md
 x-runner-channel:
-  status: R21/INFRA-draft-3 기술 수렴 제안
+  status: TECH_REVIEW C-07에서 결정한 신호 범위
   path: /runner/channel
   direction: 실행기에서 서버로 나가는 WSS 하나
   payloadSchema:
     $ref: '#/components/schemas/RunnerHint'
-  sourceOfTruth: 인수·임대·쓰기 시작·진행·결과·복구·예산은 기기 인증 HTTPS
+  sourceOfTruth: 인수·임대·쓰기 시작·진행·결과·복구·예산 및 로컬 명령 조회는 기기 인증 HTTPS
   aiWakeup: false
   heartbeatSeconds:
     proposal: 30
@@ -467,7 +474,415 @@ x-runner-channel:
     proposal: 300
 x-transaction: command_receipts + 상태/CAS + jobs + state_events + outbox 같은 DB transaction. 회수/가림은 DB 밖 제어 원장 내구 기록 확인까지 완료
   아님.
+x-known-gaps:
+  KG-01:
+    href: API.md#kg-01
+  KG-02:
+    href: API.md#kg-02
+  KG-03:
+    href: API.md#kg-03
+  KG-04:
+    href: API.md#kg-04
+  KG-05:
+    href: API.md#kg-05
+  KG-06:
+    href: API.md#kg-06
+  KG-07:
+    href: API.md#kg-07
+  KG-08:
+    href: API.md#kg-08
+  KG-09:
+    href: API.md#kg-09
 paths:
+  /auth/kakao/start:
+    get:
+      operationId: startKakaoLogin
+      summary: 카카오 로그인 시작
+      description: 공유와 동일한 카카오 개발자 앱에서 OIDC 인가 코드 흐름을 시작한다. 서버가 일회용 state·nonce를 만들고 브라우저에 묶는다. 설정된 콜백과 openid와 닉네임 제공에 필요한 profile_nickname만 요청한다. 자격 응답은 캐시하지 않는다.
+      tags:
+      - auth
+      security: []
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: public
+      x-state-changing: false
+      responses:
+        '302':
+          description: 카카오 인가 화면으로 이동한다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+            Location:
+              required: true
+              description: 고정 카카오 인가 주소. 사용자 입력으로 목적지를 변경하지 않는다.
+              schema:
+                type: string
+                format: uri-reference
+            Set-Cookie:
+              required: true
+              description: so_kakao_flow 로그인 거래 쿠키.
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-error-codes:
+        '429':
+        - RATE_LIMITED
+        '503':
+        - TEMPORARILY_UNAVAILABLE
+  /auth/kakao/callback:
+    get:
+      operationId: completeKakaoLogin
+      summary: 카카오 로그인 콜백
+      description: 서버가 로그인 거래 쿠키와 state를 검사하고 한 번만 소비한다. worker가 인가 코드를 교환하고 ID 토큰 서명·iss·aud·exp·nonce를 검증한다. 검증한 sub와 닉네임으로 대표를 식별한다. 가입 완료 계정에는 새
+        대표 세션, 첫 로그인 또는 가입 미완료에는 별도 가입 대기 세션만 발급한다.
+      tags:
+      - auth
+      security:
+      - KakaoLoginFlow: []
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: public
+      x-state-changing: true
+      responses:
+        '303':
+          description: 가입 완료 여부에 따라 동일 출처 화면으로 이동한다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+            Location:
+              required: true
+              description: 가입 완료는 작업 홈, 그 외는 가입 동의 화면.
+              schema:
+                type: string
+                format: uri-reference
+            Set-Cookie:
+              required: true
+              description: 가입 완료는 so_session, 가입 대기는 so_signup. 두 상태의 권한은 다르다.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-error-codes:
+        '400':
+        - KAKAO_CALLBACK_INVALID
+        - KAKAO_LOGIN_CANCELED
+        '401':
+        - KAKAO_ID_TOKEN_INVALID
+        '403':
+        - OWNER_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '503':
+        - TEMPORARILY_UNAVAILABLE
+      parameters:
+      - name: state
+        in: query
+        required: true
+        description: 로그인 시작에서 발급한 일회용 값.
+        schema:
+          type: string
+          minLength: 1
+      - name: code
+        in: query
+        required: false
+        description: 카카오 인가 코드. 성공 응답은 code만 전달한다.
+        schema:
+          type: string
+          minLength: 1
+      - name: error
+        in: query
+        required: false
+        description: 카카오 인가 오류. 실패 응답은 error만 전달한다.
+        schema:
+          type: string
+          minLength: 1
+      - name: error_description
+        in: query
+        required: false
+        description: 카카오 오류 부가 정보. 입력 검증 뒤 버리고 기록하거나 노출하지 않는다.
+        schema:
+          type: string
+          minLength: 1
+      x-guard: 유효한 state의 첫 처리만 인가 코드를 교환하고 세션을 발급한다. code와 error 중 하나만 받는다. 소비·만료된 거래에는 처음부터 다시 시작한다.
+      x-technical-effect: 유효한 state의 첫 처리만 인가 코드를 교환하고 세션을 발급한다. code와 error 중 하나만 받는다. 소비·만료된 거래에는 처음부터 다시 시작한다.
+      x-state-transitions: []
+      x-idempotency:
+        required: false
+        scope: 브라우저에 묶인 일회용 state
+  /auth/logout:
+    post:
+      operationId: logoutSeller
+      summary: 대표 로그아웃
+      description: 현재 sellerOrder 서버 세션을 폐기하고 대표 쿠키를 만료시킨다. 카카오 계정 연결과 실행기 등록은 유지한다.
+      tags:
+      - auth
+      security: &id002
+      - SellerSession: []
+        SellerCsrf: []
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: owner
+      x-state-changing: true
+      responses:
+        '204':
+          description: 현재 세션이 폐기됐다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+            Set-Cookie:
+              required: true
+              description: so_session 만료 쿠키.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-error-codes:
+        '400':
+        - IDEMPOTENCY_KEY_REQUIRED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - CSRF_INVALID
+        - OWNER_REQUIRED
+        '409':
+        - IDEMPOTENCY_KEY_REUSED
+        '503':
+        - TEMPORARILY_UNAVAILABLE
+      x-guard: 같은 출처 Origin·대표 세션 CSRF를 검사한 뒤 현재 세션을 폐기한다. 이미 폐기한 세션은 401이다.
+      x-technical-effect: 같은 출처 Origin·대표 세션 CSRF를 검사한 뒤 현재 세션을 폐기한다. 이미 폐기한 세션은 401이다.
+      x-state-transitions: []
+      x-idempotency:
+        required: true
+        scope: 대표·현재 세션·operationId·키
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+      parameters:
+      - &id001
+        $ref: '#/components/parameters/IdempotencyKey'
+  /auth/signup/consents:
+    post:
+      operationId: submitSignupConsents
+      summary: 첫 로그인 가입 동의 제출
+      description: 동의 화면에서 제시한 이용약관과 개인정보 처리방침의 현재 판 및 선택 동의 여부를 받는다. 유효한 두 필수 동의가 있어야 가입을 완료한다.
+      tags:
+      - auth
+      security:
+      - SignupSession: []
+        SignupCsrf: []
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: signup
+      x-state-changing: true
+      responses:
+        '204':
+          description: 가입 완료. getSession에서 대표 세션의 CSRF 토큰을 조회할 수 있다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+            Set-Cookie:
+              required: true
+              description: so_session 발급. 가입 대기 세션은 서버에서 폐기한다.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-error-codes:
+        '400':
+        - BAD_REQUEST
+        - IDEMPOTENCY_KEY_REQUIRED
+        '401':
+        - SIGNUP_SESSION_INVALID
+        '403':
+        - CSRF_INVALID
+        '409':
+        - IDEMPOTENCY_KEY_REUSED
+        - CONSENT_VERSION_CONFLICT
+        '422':
+        - VALIDATION_FAILED
+        - SIGNUP_CONSENT_REQUIRED
+        '429':
+        - RATE_LIMITED
+        '503':
+        - TEMPORARILY_UNAVAILABLE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupConsentSubmission'
+      x-known-gaps:
+      - KG-06
+      x-guard: 같은 출처 Origin과 가입 전용 CSRF를 확인한다. 필수 동의 거부는 422이고 대기 권한만 유지한다. 문서 판 변경은 409다. 문서 판·선택 동의 안내 판·항목별 동의 여부·서버 기록 시각을 계정 활성화와 원자적으로 반영한 뒤 대표 세션을 발급한다.
+      x-technical-effect: 같은 출처 Origin과 가입 전용 CSRF를 확인한다. 필수 동의 거부는 422이고 대기 권한만 유지한다. 문서 판 변경은 409다. 문서 판·선택 동의 안내 판·항목별 동의 여부·서버 기록 시각을 계정 활성화와 원자적으로 반영한 뒤 대표 세션을 발급한다.
+      x-state-transitions: []
+      x-idempotency:
+        required: true
+        scope: 가입 대기 주체·operationId·키
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+      parameters:
+      - *id001
+  /auth/account/closure:
+    post:
+      operationId: requestAccountClosure
+      summary: 카카오 연결 끊기 또는 탈퇴 접수
+      description: 대표의 연결 끊기·탈퇴를 접수한다. worker가 저장된 카카오 sub로 연결 해제를 요청한다. 공급자 호출 실패에도 서비스 접근 차단을 유지한다. 기기 회수 및 외부 확인·원장 기록이 끝나야 완료로 기록한다.
+      tags:
+      - auth
+      security: *id002
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: owner
+      x-state-changing: true
+      responses:
+        '202':
+          description: 연결 끊기 또는 탈퇴를 접수했다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+            Set-Cookie:
+              required: true
+              description: so_session 만료 쿠키.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountClosureReceipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-error-codes:
+        '400':
+        - BAD_REQUEST
+        - IDEMPOTENCY_KEY_REQUIRED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - CSRF_INVALID
+        - OWNER_REQUIRED
+        '409':
+        - IDEMPOTENCY_KEY_REUSED
+        '422':
+        - VALIDATION_FAILED
+        '503':
+        - TEMPORARILY_UNAVAILABLE
+        - CONTROL_LEDGER_UNAVAILABLE
+        - SERVER_RECOVERY_IN_PROGRESS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountClosureRequest'
+      x-known-gaps:
+      - KG-06
+      - KG-08
+      x-guard: 접수와 함께 판매자 세션, 신규 기기 등록·작업 선점을 막고 BEH-DEVICE의 확인 조회·회수 절차를 거친다. 연결 해제·탈퇴는 BR-009 보관·가림을 적용한다.
+      x-technical-effect: 접수와 함께 판매자 세션, 신규 기기 등록·작업 선점을 막고 BEH-DEVICE의 확인 조회·회수 절차를 거친다. 연결 해제·탈퇴는 BR-009 보관·가림을 적용한다.
+      x-state-transitions: []
+      x-idempotency:
+        required: true
+        scope: 대표·계정·operationId·키
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+      parameters:
+      - *id001
+  /webhooks/kakao/unlink:
+    post:
+      operationId: receiveKakaoUnlinkCallback
+      summary: 카카오 연결 해제 웹훅 수신
+      description: worker가 카카오 대표 어드민 키와 app_id를 검증하고 user_id로 현재 카카오 가입·연결을 찾는다. 카카오 개발자 앱에 이 웹훅을 POST로 등록한다. 같은 연결의 회수·탈퇴를 중복 처리하지 않는다. 카카오에는 3초 안에 200으로 응답한다. 응답은 업무 완료 증빙이 아니다.
+      tags:
+      - callback
+      security:
+      - KakaoAdminKey: []
+      x-fr-ids:
+      - FR-010
+      x-screen-ids:
+      - SCR-11
+      x-actor: callback
+      x-state-changing: true
+      responses:
+        '200':
+          description: 카카오 웹훅 수신 응답. 인증·앱 확인 실패, 해당 주체 없음, 내부 오류도 200으로 응답하고 임의의 주체에 반영하지 않는다.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/AuthNoStore'
+            Referrer-Policy:
+              $ref: '#/components/headers/AuthReferrerPolicy'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KakaoUnlinkNotice'
+      x-known-gaps:
+      - KG-06
+      - KG-08
+      x-guard: 접수와 함께 판매자 세션, 신규 기기 등록·작업 선점을 막고 BEH-DEVICE의 확인 조회·회수 절차를 거친다. 연결 해제·탈퇴는 BR-009 보관·가림을 적용한다.
+      x-technical-effect: 접수와 함께 판매자 세션, 신규 기기 등록·작업 선점을 막고 BEH-DEVICE의 확인 조회·회수 절차를 거친다. 연결 해제·탈퇴는 BR-009 보관·가림을 적용한다.
+      x-state-transitions: []
+      x-idempotency:
+        required: false
+        scope: 검증한 카카오 앱·회원과 현재 연결 상태
   /session:
     get:
       operationId: getSession
@@ -4039,7 +4454,7 @@ paths:
     put:
       operationId: updateScheduleSettings
       summary: 스케줄 기본값과 수집 주기 저장
-      description: 브라우저 창 KST 반열림·자정 넘김 지원. 시작=끝의 24시간 해석은 미정이라 422. 45분 선행/15분 하한을 완화하지 못한다. 기존 상품 스케줄을 일괄 덮지 않는다.
+      description: 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다.
       tags:
       - owner
       security:
@@ -4078,7 +4493,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScheduleSettings'
+                $ref: '#/components/schemas/ScheduleSettingsResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4117,8 +4532,8 @@ paths:
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
-      x-technical-effect: 브라우저 창 KST 반열림·자정 넘김 지원. 시작=끝의 24시간 해석은 미정이라 422. 45분 선행/15분 하한을 완화하지 못한다. 기존 상품 스케줄을 일괄 덮지 않는다.
-      x-guard: 브라우저 창 KST 반열림·자정 넘김 지원. 시작=끝의 24시간 해석은 미정이라 422. 45분 선행/15분 하한을 완화하지 못한다. 기존 상품 스케줄을 일괄 덮지 않는다.
+      x-technical-effect: 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다.
+      x-guard: 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -4152,6 +4567,7 @@ paths:
         - VERSION_CONFLICT
         '422':
         - VALIDATION_FAILED
+        - BUSINESS_WINDOW_START_EQUALS_END
         '428':
         - PRECONDITION_REQUIRED
         '429':
@@ -4163,7 +4579,7 @@ paths:
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
       x-known-gaps:
-      - KG-09
+      - KG-06
   /suppliers:
     get:
       operationId: listSuppliers
@@ -14296,9 +14712,8 @@ paths:
   /runner/channel:
     get:
       operationId: openRunnerHintChannel
-      summary: 기기 인증 WSS 가용 신호 연결
-      description: '제안: TLS Upgrade+Authorization 기기 토큰, 프록시 90초 이상은 실측 전 제안. RunnerHint만 보냄. 임대·결과의 원본은 HTTPS. 이 HTTP 101은
-        메시지 스키마 검증을 대신하지 않으며 x-runner-channel 참조.'
+      summary: 기기 인증 WSS 연결 상태·브라우저 Job 신호 연결
+      description: TLS 업그레이드와 기기 토큰이 필요하다. 연결 상태 및 브라우저 Job 도착 RunnerHint만 보낸다. 유실·중복 시 HTTPS로 현재 상태를 복구한다. 메시지 스키마는 x-runner-channel을 따른다.
       tags:
       - runner
       security:
@@ -14636,7 +15051,7 @@ paths:
     post:
       operationId: renewJobLease
       summary: 현재 임대와 확인 권한 연장
-      description: seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. not_after
+      description: seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter
         불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH,
         원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다.
       tags:
@@ -14720,8 +15135,8 @@ paths:
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
       x-technical-effect: seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음.
-        not_after 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지.
-      x-guard: seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. not_after 불변.
+        notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지.
+      x-guard: seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변.
         drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지.
       x-error-codes:
         '400':
@@ -14907,7 +15322,7 @@ paths:
     post:
       operationId: startJobWrite
       summary: 재조회·guard 확인 후 외부 쓰기 시작 접수
-      description: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/not_after/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실
+      description: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실
         같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다.
       tags:
       - runner
@@ -14986,20 +15401,20 @@ paths:
               type: object
               additionalProperties: false
               required:
-              - lease_id
-              - attempt_id
+              - leaseId
+              - attemptId
               - targetRevision
               - observations
               - shipmentRevision
-              - lease_generation
-              - recovery_epoch
+              - leaseGeneration
+              - recoveryEpoch
               properties:
-                lease_id:
+                leaseId:
                   type: string
                   minLength: 1
                   maxLength: 100
                   description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-                attempt_id:
+                attemptId:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -15020,10 +15435,10 @@ paths:
                     minimum: 0
                     description: 낙관적 잠금 버전(DB-STATE.version>=0). ETag는 큰따옴표로 감싼 이 숫자다.
                   - type: 'null'
-                lease_generation:
+                leaseGeneration:
                   type: integer
                   minimum: 1
-                recovery_epoch:
+                recoveryEpoch:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -15035,9 +15450,9 @@ paths:
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
-      x-technical-effect: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/not_after/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key.
+      x-technical-effect: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key.
         응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다.
-      x-guard: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/not_after/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은
+      x-guard: 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은
         키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다.
       x-error-codes:
         '400':
@@ -15360,19 +15775,19 @@ paths:
               type: object
               additionalProperties: false
               required:
-              - lease_id
-              - attempt_id
+              - leaseId
+              - attemptId
               - gate
               - evidenceFileId
-              - lease_generation
-              - recovery_epoch
+              - leaseGeneration
+              - recoveryEpoch
               properties:
-                lease_id:
+                leaseId:
                   type: string
                   minLength: 1
                   maxLength: 100
                   description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-                attempt_id:
+                attemptId:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -15391,10 +15806,10 @@ paths:
                     maxLength: 100
                     description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
                   - type: 'null'
-                lease_generation:
+                leaseGeneration:
                   type: integer
                   minimum: 1
-                recovery_epoch:
+                recoveryEpoch:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -15916,8 +16331,8 @@ paths:
   /runner/commands:
     get:
       operationId: listRunnerCommands
-      summary: 가용 신호 유실 후 제한 로컬 명령 조회
-      description: 가용 신호 유실 후 제한 로컬 명령 조회
+      summary: 기기 인증 HTTPS로 대기 중인 제한 로컬 명령 조회
+      description: 기기 인증 HTTPS로 대기 중인 제한 로컬 명령 조회
       tags:
       - runner
       security:
@@ -16656,9 +17071,8 @@ paths:
   /ai-tasks/{taskId}/claim:
     post:
       operationId: claimAITask
-      summary: AI 일감 한 건 원자 인수 제안
-      description: 판매자 시작 로컬 실행에만 원자 인수. 현재 DB는 제출 UUID 멱등만 확정 설계, 인수 저장(device/attempt/generation/만료)은 DB GAP-06 미채택. 이 operation은
-        P3 구현 승인 전 차단, 복수 기기/동시 중계 경합 시험 필요.
+      summary: AI 일감 한 건 원자 인수
+      description: 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다.
       tags:
       - runner
       security:
@@ -16760,10 +17174,8 @@ paths:
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
-      x-technical-effect: 판매자 시작 로컬 실행에만 원자 인수. 현재 DB는 제출 UUID 멱등만 확정 설계, 인수 저장(device/attempt/generation/만료)은 DB GAP-06 미채택.
-        이 operation은 P3 구현 승인 전 차단, 복수 기기/동시 중계 경합 시험 필요.
-      x-guard: 판매자 시작 로컬 실행에만 원자 인수. 현재 DB는 제출 UUID 멱등만 확정 설계, 인수 저장(device/attempt/generation/만료)은 DB GAP-06 미채택. 이 operation은
-        P3 구현 승인 전 차단, 복수 기기/동시 중계 경합 시험 필요.
+      x-technical-effect: 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다.
+      x-guard: 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -19719,7 +20131,31 @@ paths:
       - KG-04
       x-poll-operationId: getCommand
 components:
+  headers:
+    AuthNoStore:
+      schema:
+        type: string
+        const: no-store
+    AuthReferrerPolicy:
+      schema:
+        type: string
+        const: no-referrer
   securitySchemes:
+    KakaoLoginFlow:
+      type: apiKey
+      in: cookie
+      name: so_kakao_flow
+      description: Secure·HttpOnly·SameSite=Lax·Path=/v1/auth/kakao/callback 로그인 거래 쿠키. state와 nonce를 서버 거래에 묶는다.
+    SignupSession:
+      type: apiKey
+      in: cookie
+      name: so_signup
+      description: Secure·HttpOnly·SameSite=Lax 단기 가입 대기 세션. 판매자 업무·기기 권한을 부여하지 않는다.
+    SignupCsrf:
+      type: apiKey
+      in: header
+      name: X-Signup-CSRF-Token
+      description: 같은 출처의 가입 동의 화면이 받은 가입 대기 세션 전용 CSRF 토큰.
     SellerSession:
       type: apiKey
       in: cookie
@@ -19819,7 +20255,7 @@ components:
       description: 기간 끝(미포함). from과 함께 지정.
   responses:
     Error400:
-      description: '400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR'
+      description: '400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED'
       content:
         application/problem+json:
           schema:
@@ -19833,7 +20269,7 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error401:
-      description: '401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID'
+      description: '401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID, KAKAO_ID_TOKEN_INVALID, SIGNUP_SESSION_INVALID'
       content:
         application/problem+json:
           schema:
@@ -19878,7 +20314,7 @@ components:
       description: '409 오류: IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN,
         ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED,
         DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT,
-        POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED'
+        POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT'
       content:
         application/problem+json:
           schema:
@@ -19950,7 +20386,7 @@ components:
           description: 추적 ID
     Error422:
       description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID,
-        NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID'
+        NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END'
       content:
         application/problem+json:
           schema:
@@ -20025,6 +20461,127 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
   schemas:
+    ScheduleSettingsResult:
+      type: object
+      additionalProperties: false
+      required:
+      - settings
+      - warnings
+      properties:
+        settings:
+          $ref: '#/components/schemas/ScheduleSettings'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessWindowWarning'
+          description: 저장한 창의 범위를 벗어나는 브라우저 작업 예정 시각 목록. 해당 시각이 없으면 빈 배열.
+    BusinessWindowWarning:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - phase
+      - scheduledAt
+      properties:
+        code:
+          type: string
+          const: BUSINESS_WINDOW_OUTSIDE_SCHEDULE
+        phase:
+          type: string
+          enum:
+          - sessionCheck
+          - collection
+          - dispatch
+        scheduledAt:
+          type: string
+          format: date-time
+      description: KST 창의 시작은 포함하고 끝은 제외해 판정한다. 넓히거나 좁히는 경우에 같은 코드와 화면 경고를 쓴다.
+    SignupConsentSubmission:
+      type: object
+      additionalProperties: false
+      required:
+      - termsVersion
+      - termsAccepted
+      - privacyPolicyVersion
+      - privacyPolicyAccepted
+      - productUpdatesNoticeVersion
+      properties:
+        termsVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 동의 화면에서 실제로 본 약관 문서의 불투명한 판 식별자.
+        termsAccepted:
+          type: boolean
+        privacyPolicyVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 구매자 정보의 처리 위탁 조항을 포함한 개인정보 처리방침의 판 식별자.
+        privacyPolicyAccepted:
+          type: boolean
+        productUpdatesNoticeVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 가입 화면에 표시한 선택 동의 안내의 판 식별자.
+        productUpdatesAccepted:
+          type: boolean
+          default: false
+      description: 필수 항목을 false로 제출하면 가입이 완료되지 않는다. 새 기능 소식 동의는 생략할 수 있고 생략은 미동의다.
+    AccountClosureRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          enum:
+          - kakaoDisconnect
+          - withdrawal
+      description: 대표가 서비스에서 요청한 카카오 연결 끊기 또는 탈퇴. 두 경우 모두 판매자 접근을 닫고 실행기를 회수한다.
+    AccountClosureReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      properties:
+        state:
+          type: string
+          const: accepted
+      description: 접수 상태다. 판매자 세션이 폐기되므로 일반 명령 조회 권한을 발급하지 않는다.
+    KakaoUnlinkReason:
+      type: string
+      enum:
+      - ACCOUNT_DELETE
+      - FORCED_ACCOUNT_DELETE
+      - UNLINK_FROM_ADMIN
+      - UNLINK_FROM_APPS
+      - INCOMPLETE_SIGN_UP
+    KakaoUnlinkNotice:
+      type: object
+      additionalProperties: true
+      required:
+      - app_id
+      - user_id
+      - referrer_type
+      properties:
+        app_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 카카오 앱 ID. 서버 설정의 앱 ID와 대조한다.
+        user_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 카카오 회원번호. 문자열 그대로 검증한 sub로 조회한다.
+        referrer_type:
+          $ref: '#/components/schemas/KakaoUnlinkReason'
+        group_user_token:
+          type: string
+          description: 카카오 그룹 앱에서만 올 수 있는 값. 업무 처리와 저장에 사용하지 않는다.
     ConnectState:
       type: string
       enum:
@@ -20506,6 +21063,13 @@ components:
           - RATE_LIMITED
           - OTP_RATE_LIMITED
           - CLAIM_REFRESH_COOLDOWN
+          - KAKAO_CALLBACK_INVALID
+          - KAKAO_LOGIN_CANCELED
+          - KAKAO_ID_TOKEN_INVALID
+          - SIGNUP_SESSION_INVALID
+          - CONSENT_VERSION_CONFLICT
+          - SIGNUP_CONSENT_REQUIRED
+          - BUSINESS_WINDOW_START_EQUALS_END
           - TEMPORARILY_UNAVAILABLE
           - CONTROL_LEDGER_UNAVAILABLE
           - SERVER_RECOVERY_IN_PROGRESS
@@ -20566,7 +21130,7 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-      description: 1단계 판매자당 대표 계정 하나. 직원/초대/역할 편집 API 없음. 세션 발급·가입/결제 상세는 FR-013 후속 범위.
+      description: 가입을 마친 대표 계정의 세션이다. 판매자당 대표 계정은 하나다. 직원·초대·역할 편집은 FR-013 후속 범위다.
     CommandReceipt:
       type: object
       additionalProperties: false
@@ -21420,6 +21984,7 @@ components:
               pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
             endsNextDay:
               type: boolean
+          description: 시작과 끝은 달라야 한다. 끝이 시작보다 이르면 endsNextDay는 true이고 그 외에는 false다. 서버가 두 시각과 표기를 대조한다.
           x-db-source: execution_scopes→execution_windows(start_local,end_local,ends_next_day,timezone)
           x-db-status: 대응/파생
       description: 선택 주기 기본 꺼짐. 토스 클레임 확인 15분 하한. 브라우저 창은 KST 시작 포함/끝 미포함, 업무 창 한 번이 하루 600 예산 단위다. API에는 창 제한 없음.
@@ -24591,28 +25156,28 @@ components:
       - id
       - revision
       - task
-      - connection_id
-      - supplier_id
-      - execution_location
+      - connectionId
+      - supplierId
+      - executionLocation
       - method
       - state
-      - idempotency_key
-      - not_after
-      - confirmation_until
-      - attempt_id
-      - scheduled_at
-      - started_at
-      - completed_at
-      - retry_at
-      - replay_count
-      - result_code
+      - idempotencyKey
+      - notAfter
+      - confirmationUntil
+      - attemptId
+      - scheduledAt
+      - startedAt
+      - completedAt
+      - retryAt
+      - replayCount
+      - resultCode
       - kind
       - updatedAt
       - decisionReason
-      - supplier_connection_id
-      - resume_scheduled_at
-      - urgent_at
-      - supplier_cutoff_at
+      - supplierConnectionId
+      - resumeScheduledAt
+      - urgentAt
+      - supplierCutoffAt
       properties:
         id:
           type: string
@@ -24631,7 +25196,7 @@ components:
           $ref: '#/components/schemas/JobTask'
           x-db-source: jobs.kind + job_targets 대상 + collection_checkpoints 조회 창으로 typed payload 조립
           x-db-status: 대응/파생
-        connection_id:
+        connectionId:
           anyOf:
           - type: string
             minLength: 1
@@ -24640,7 +25205,7 @@ components:
           - type: 'null'
           x-db-source: jobs.connection_id
           x-db-status: 대응/파생
-        supplier_id:
+        supplierId:
           anyOf:
           - type: string
             minLength: 1
@@ -24649,7 +25214,7 @@ components:
           - type: 'null'
           x-db-source: jobs.supplier_connection_id → supplier_connections.supplier_id
           x-db-status: 대응/파생
-        execution_location:
+        executionLocation:
           type: string
           enum:
           - server
@@ -24670,21 +25235,21 @@ components:
           $ref: '#/components/schemas/JobState'
           x-db-source: jobs.state
           x-db-status: 대응/파생
-        idempotency_key:
+        idempotencyKey:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           x-db-source: jobs.idempotency_key
           x-db-status: 대응/파생
-        not_after:
+        notAfter:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           x-db-source: 브라우저는 min(유효 execution_windows 창 끝, jobs.deadline_at); API는 창 제외 deadline_at. deadline NULL fallback은
             KG-02
           x-db-status: 수렴 필요
-        confirmation_until:
+        confirmationUntil:
           anyOf:
           - type: string
             format: date-time
@@ -24692,7 +25257,7 @@ components:
           - type: 'null'
           x-db-source: 이미 시작한 1건 확인 timeout의 서버 계산; 정확 수치/저장은 KG-02
           x-db-status: 수렴 필요
-        attempt_id:
+        attemptId:
           anyOf:
           - type: string
             minLength: 1
@@ -24701,13 +25266,13 @@ components:
           - type: 'null'
           x-db-source: 현재 job_attempts.id
           x-db-status: 대응/파생
-        scheduled_at:
+        scheduledAt:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           x-db-source: jobs.scheduled_at
           x-db-status: 대응/파생
-        started_at:
+        startedAt:
           anyOf:
           - type: string
             format: date-time
@@ -24715,7 +25280,7 @@ components:
           - type: 'null'
           x-db-source: 현재 job_attempts.started_at
           x-db-status: 대응/파생
-        completed_at:
+        completedAt:
           anyOf:
           - type: string
             format: date-time
@@ -24723,7 +25288,7 @@ components:
           - type: 'null'
           x-db-source: jobs.finished_at
           x-db-status: 대응/파생
-        retry_at:
+        retryAt:
           anyOf:
           - type: string
             format: date-time
@@ -24731,13 +25296,13 @@ components:
           - type: 'null'
           x-db-source: jobs.available_at(재시도대기에서만)
           x-db-status: 대응/파생
-        replay_count:
+        replayCount:
           type: integer
           minimum: 0
           maximum: 1
           x-db-source: jobs.confirmed_absent_retry_count
           x-db-status: 대응/파생
-        result_code:
+        resultCode:
           anyOf:
           - type: string
             minLength: 1
@@ -24772,7 +25337,7 @@ components:
           - type: 'null'
           x-db-source: state_events.reason_code + execution_windows·긴급 기준 판정 문구. 자유 로그 저장 아님.
           x-db-status: 대응/파생
-        supplier_connection_id:
+        supplierConnectionId:
           anyOf:
           - type: string
             minLength: 1
@@ -24781,7 +25346,7 @@ components:
           - type: 'null'
           x-db-source: jobs.supplier_connection_id
           x-db-status: 대응/파생
-        resume_scheduled_at:
+        resumeScheduledAt:
           anyOf:
           - type: string
             format: date-time
@@ -24789,7 +25354,7 @@ components:
           - type: 'null'
           x-db-source: 업무 창 이월 reason_code인 경우 jobs.available_at(재개 예정만), 실제 성공 시각 아님; 그 외 null
           x-db-status: 대응/파생
-        urgent_at:
+        urgentAt:
           anyOf:
           - type: string
             format: date-time
@@ -24797,7 +25362,7 @@ components:
           - type: 'null'
           x-db-source: job_targets의 주문/차수/클레임과 exceptions.urgent_at 또는 BR-014 파생
           x-db-status: 대응/파생
-        supplier_cutoff_at:
+        supplierCutoffAt:
           anyOf:
           - type: string
             format: date-time
@@ -24805,7 +25370,7 @@ components:
           - type: 'null'
           x-db-source: 공급처 마감 설정의 정확 저장 열은 DB 미명시(KG-06); 확인 가능한 설정 없으면 null, Job 예정 시각으로 추정 금지
           x-db-status: 수렴 필요
-      description: 서버·실행기·수동 커넥터 공용. snake_case는 실행기 transport 형식. not_after 뒤 새 쓰기 불가, 이미 시작한 건 확인만 confirmation_until까지.
+      description: 서버·실행기·수동 커넥터 공용. 실행기와 웹이 같은 camelCase JSON 필드명을 쓴다. notAfter 뒤 새 쓰기 불가, 이미 시작한 건 확인만 confirmationUntil까지.
         AI는 이 Job 큐로 원격 시작하지 않는다.
       allOf:
       - if:
@@ -24909,44 +25474,44 @@ components:
       additionalProperties: false
       required:
       - job
-      - lease_id
-      - attempt_id
-      - lease_expires_at
-      - lease_token
+      - leaseId
+      - attemptId
+      - leaseExpiresAt
+      - leaseToken
       - mode
       - procedure
       - budget
-      - runner_id
-      - lease_generation
-      - device_key_generation
-      - recovery_epoch
-      - runtime_proof
+      - runnerId
+      - leaseGeneration
+      - deviceKeyGeneration
+      - recoveryEpoch
+      - runtimeProof
       properties:
         job:
           $ref: '#/components/schemas/Job'
           x-db-source: Job 투영
           x-db-status: 대응/파생
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           x-db-source: account_leases.id
           x-db-status: 대응/파생
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           x-db-source: job_attempts.id
           x-db-status: 대응/파생
-        lease_expires_at:
+        leaseExpiresAt:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           x-db-source: jobs.lease_expires_at/account_leases.expires_at 동일 선점 transaction
           x-db-status: 대응/파생
-        lease_token:
+        leaseToken:
           type: string
           minLength: 20
           maxLength: 256
@@ -24972,31 +25537,31 @@ components:
           - type: 'null'
           x-db-source: browser_budget_windows + execution_windows
           x-db-status: 대응/파생
-        runner_id:
+        runnerId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           x-db-source: jobs.runner_id / lease_owner 기기 소속 검사
           x-db-status: 대응/파생
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
           x-db-source: jobs.lease_generation = account_leases.generation = job_attempts.lease_generation
           x-db-status: 대응/파생
-        device_key_generation:
+        deviceKeyGeneration:
           type: integer
           minimum: 1
           x-db-source: runner_devices.key_generation
           x-db-status: 대응/파생
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           x-db-source: DB 밖 제어 원장 복구 epoch. DB 저장 상세 아님(KG-02)
           x-db-status: 수렴 필요
-        runtime_proof:
+        runtimeProof:
           $ref: '#/components/schemas/RuntimeProof'
           x-db-source: worker 런타임 서명, DB 열 아님; 직렬화·키 교체 KG-02
           x-db-status: 수렴 필요
@@ -25005,25 +25570,25 @@ components:
       type: object
       additionalProperties: false
       required:
-      - lease_id
-      - attempt_id
-      - lease_generation
-      - recovery_epoch
+      - leaseId
+      - attemptId
+      - leaseGeneration
+      - recoveryEpoch
       properties:
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
@@ -25033,22 +25598,22 @@ components:
       type: object
       additionalProperties: false
       required:
-      - lease_id
-      - attempt_id
+      - leaseId
+      - attemptId
       - sequence
       - stage
       - completedItems
       - totalItems
       - occurredAt
-      - lease_generation
-      - recovery_epoch
+      - leaseGeneration
+      - recoveryEpoch
       properties:
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
@@ -25076,10 +25641,10 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
@@ -25091,8 +25656,8 @@ components:
       additionalProperties: false
       required:
       - permitId
-      - lease_id
-      - attempt_id
+      - leaseId
+      - attemptId
       - guardRevision
       - expiresAt
       - confirmationUntil
@@ -25102,12 +25667,12 @@ components:
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
@@ -25613,22 +26178,22 @@ components:
       type: object
       additionalProperties: false
       required:
-      - lease_id
-      - attempt_id
+      - leaseId
+      - attemptId
       - outcome
       - result
       - observations
       - evidenceFileIds
       - completedAt
-      - lease_generation
-      - recovery_epoch
+      - leaseGeneration
+      - recoveryEpoch
       properties:
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
@@ -25664,10 +26229,10 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
@@ -25874,15 +26439,13 @@ components:
           type: string
           enum:
           - jobs_available
-          - commands_available
-          - notifications_available
           - credential_revoked
           - minimum_version_changed
         occurredAt:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-      description: 제안 WSS 도착 알림. 업무 데이터/lease/AI 일감 없음. 유실돼도 HTTPS 인수/목록으로 복구한다.
+      description: jobs_available은 브라우저 Job 도착만 뜻한다. credential_revoked와 minimum_version_changed는 연결 상태 신호다. 현재 업무 상태는 기기 인증 HTTPS로 조회한다.
     AIStatus:
       type: object
       additionalProperties: false
@@ -26112,38 +26675,38 @@ components:
       additionalProperties: false
       required:
       - task
-      - lease_id
-      - attempt_id
-      - lease_expires_at
-      - lease_token
-      - lease_generation
-      - recovery_epoch
+      - leaseId
+      - attemptId
+      - leaseExpiresAt
+      - leaseToken
+      - leaseGeneration
+      - recoveryEpoch
       properties:
         task:
           $ref: '#/components/schemas/AITask'
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        lease_expires_at:
+        leaseExpiresAt:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-        lease_token:
+        leaseToken:
           type: string
           minLength: 20
           maxLength: 256
           x-sensitive: true
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
@@ -26153,22 +26716,22 @@ components:
       type: object
       additionalProperties: false
       required:
-      - lease_id
-      - attempt_id
+      - leaseId
+      - attemptId
       - output
       - provider
       - cliVersion
       - model
       - templateVersion
-      - lease_generation
-      - recovery_epoch
+      - leaseGeneration
+      - recoveryEpoch
       properties:
-        lease_id:
+        leaseId:
           type: string
           minLength: 1
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-        attempt_id:
+        attemptId:
           type: string
           minLength: 1
           maxLength: 100
@@ -26228,10 +26791,10 @@ components:
           type: string
           minLength: 1
           maxLength: 50
-        lease_generation:
+        leaseGeneration:
           type: integer
           minimum: 1
-        recovery_epoch:
+        recoveryEpoch:
           type: string
           minLength: 1
           maxLength: 100
@@ -26853,7 +27416,7 @@ components:
           type: string
           minLength: 20
           maxLength: 2048
-      description: INFRA-draft-3 수렴 방향. worker 런타임 키는 절차 릴리스 키와 분리. 지정 기기·Job·허용 종류·lease/attempt/generation·recovery_epoch·not_after를
+      description: INFRA-draft-3 수렴 방향. worker 런타임 키는 절차 릴리스 키와 분리. 지정 기기·Job·허용 종류·임대·시도·임대 세대·recoveryEpoch·notAfter를
         봉인한다. 직렬화/알고리즘/회전·신뢰 키 규칙은 TECH_SPEC 미합의, 구현 전 고정 필요.
     RecipientDraft:
       type: object
@@ -27142,7 +27705,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 그 Job.scheduled_at, 결과 시각 아님
+          x-db-source: 그 Job.scheduledAt, 결과 시각 아님
           x-db-status: 대응/파생
         lastTrackingSuccessAt:
           anyOf:
@@ -27150,7 +27713,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 실제 성공 supplier.tracking Job.finished_at MAX, 없으면 null
+          x-db-source: 실제 성공 supplier.tracking jobs.finished_at MAX, 없으면 null
           x-db-status: 대응/파생
         nextTrackingScheduledAt:
           anyOf:
@@ -27158,7 +27721,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 그 계정의 등록된 미래 supplier.tracking Job.scheduled_at MIN, 없으면 null
+          x-db-source: 그 계정의 등록된 미래 supplier.tracking jobs.scheduled_at MIN, 없으면 null
           x-db-status: 대응/파생
         skipReason:
           anyOf:
@@ -27174,7 +27737,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 현재 계정의 미래 supplier.upload Job.scheduled_at MIN, 없으면 null. 실행 성공과 구분
+          x-db-source: 현재 계정의 미래 supplier.upload jobs.scheduled_at MIN, 없으면 null. 실행 성공과 구분
           x-db-status: 대응/파생
       description: 공급사 플랫폼 연결. 비밀번호/쿠키/로컬 프로필 경로 비노출. 예정/건너뜀과 실제 성공은 별개이며 실제 기록 없으면 null. API 방식은 PoC 확인 전 conditional.
     RunnerLoginState:
