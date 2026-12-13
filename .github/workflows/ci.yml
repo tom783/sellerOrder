@@ -209,8 +209,8 @@ jobs:
 
   build:
     needs: setup
-    # 비공개 저장소의 표준 2코어 ARM64: Free 포함 사용량에서 차감, 큰 러너 아님.
-    runs-on: ubuntu-24.04-arm
+    # INFRA draft-5의 E2(x86_64)와 같은 아키텍처에서 에뮬레이션 없이 검증한다.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
@@ -221,9 +221,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
         if: needs.setup.outputs.code == 'true'
-      - name: 네이티브 ARM64 확인
+      - name: 네이티브 amd64 확인
         if: needs.setup.outputs.code == 'true'
-        run: test "$(uname -m)" = aarch64
+        run: test "$(uname -m)" = x86_64
       - name: 앱 빌드
         if: needs.setup.outputs.code == 'true'
         run: bash scripts/ci/within-budget.sh pnpm build
