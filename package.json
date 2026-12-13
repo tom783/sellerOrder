@@ -7,6 +7,10 @@
     "node": ">=26.15.0 <27"
   },
   "scripts": {
+    "dev:local": "node scripts/local.mjs up",
+    "local:down": "node scripts/local.mjs down",
+    "local:reset": "node scripts/local.mjs reset",
+    "local:status": "node scripts/local.mjs status",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "unit": "pnpm -r --if-present unit",

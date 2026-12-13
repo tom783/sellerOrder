@@ -11,7 +11,7 @@
     "unit": "vitest run",
     "db:new": "dbmate --migrations-dir ./migrations new",
     "db:status": "dbmate --migrations-dir ./migrations status",
-    "db:migrate": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql --strict --migration-lock migrate",
+    "db:migrate": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock migrate --strict",
     "db:dump": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql dump"
   },
   "dependencies": {
