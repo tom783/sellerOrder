@@ -385,6 +385,7 @@ export interface FileAssetsTable {
   checked_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  retention_fixed_at: Date | null;
 }
 
 export interface FulfillmentRunsTable {
@@ -953,6 +954,7 @@ export interface RetentionStepsTable {
   stage: "pii_db" | "object" | "record_db";
   basis_at: Date;
   due_at: Date;
+  basis_event_key: string;
   policy_revision: Generated<string>;
   state: "pending" | "failed" | "completed";
   attempts: Generated<number>;

@@ -2,7 +2,7 @@
   "migrationChecksums": {
     "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
     "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
-    "20261213143000_order_retention.sql": "b5ff99cdd96a4440dd857c32219f0a7f979e00f66886e40d0b0bd5794b2dcb88"
+    "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
   },
   "schema": [
     {
@@ -1131,7 +1131,24 @@
   ],
   "functions": [
     {
+      "proname": "so_asset_has_targets",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_asset_intake_membership",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_asset_membership_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -1327,6 +1344,14 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_prepare_asset_purge_primitive",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

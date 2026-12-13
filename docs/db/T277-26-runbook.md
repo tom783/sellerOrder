@@ -13,7 +13,7 @@
 | 입금 기한 초과 | 같은 함수의 `payment`: 정확히 `DB 시각 > payment_due_at`, 유효 폐기 시각은 원 `payment_due_at` | 확인된 결제대기는 생성7일 폐기의 대상이 아님 |
 | 수동 폐기 | 같은 함수의 `manual`: 미도래 때 대표 user context와 DB 수용 시각 사용. 이미 미확인7일이 도래했으면 TRN-INT-10 원 기한/알림을 우선 적용 | API의 대표 인증·세션/대상 권한 확인 별도 |
 | 폐기+720시간 / 주문 가림 | `so_purge_pii(kind,id)`: DB 민감 값 제거·`pii_db` 단계 완료, 주문은 TRN-ORD-32/33 | 객체 단계는 별도이며 이 반환만으로 전체 PII 파기를 완료 처리하지 않음 |
-| 객체 원본/사본 | `so_prepare_asset_purge` → 외부 작업 → `so_finish_asset_purge` | 실행자는 모든 버전·미완료 업로드·복제·캐시·로컬 임시본의 실제 삭제 결과를 확인. 이번 시험은 합성 결과 전달만 검증 |
+| 객체 원본/사본 | DB PII 제거 transaction의 파일 기준 고정 → `so_prepare_asset_purge` → 외부 작업 → `so_finish_asset_purge` | PII 완료 세대가 아니면 공개 준비 함수는 `55000`. private 준비 primitive는 owner만 실행. 실행자는 모든 버전·미완료 업로드·복제·캐시·로컬 임시본의 실제 삭제 결과를 확인. 이번 시험은 합성 결과 전달만 검증 |
 | 기록5년 | 저장 시계와 `so_purge_record_primitive`를 검증하되 primitive는 owner 전용 | **T277-27의 공유 참조 분리·파기 증거 종료 계약 확정 전 기능 개방 차단**. cleanup의 공개 `so_purge_record`는 항상 `55000` |
 | 탈퇴 전체30일 | `so_purge_account`는 항상 `55000` | GAP-11 효력 사건·재가입 귀속 및 T277-27 선행. 요청/완료/withdrawn_at을 효력으로 치환하지 않음 |
 
@@ -51,7 +51,7 @@ AND NOT EXISTS (SELECT 1 FROM asset_intakes a WHERE a.seller_id=f.seller_id AND 
 
 `so_purge_record_primitive`는 owner만 실행할 수 있는 **격리 검증용 저장 primitive**다. 운영 실행 지시로 사용하지 않는다. 공개 gate를 임의 GUC·권한 변경·함수 직접 호출로 우회하지 않는다.
 
-1. 대상/정책/도래 기한을 검증하고 intake 또는 상품주문 부모를 잠근다.
+1. 별도 cleanup transaction에서 실행한다. 선행 지연 제약을 먼저 검사한 뒤 대상/정책/도래 기한을 검증하고 intake 또는 상품주문 부모를 잠근다. 미완성 앱 업무 쓰기와 같은 transaction으로 섞지 않는다.
 2. 실제 FK catalog에서 자식의 폐쇄 집합을 만든다. 모든 대상이 포함된 빈 order/차수/intake batch·독립 Job/예외·단일 결과 receipt만 부모 집합에 추가한다. 공유 차수의 미도래 line·현재 상품/옵션/공급처 마스터는 남긴다.
 3. 집합의 행을 안정 순서로 잠그고 미도래 주문 자식 흡수·등록 intake의 부분 행 귀속·활성/불명 효과·미분류 PII 자산·객체 단계·공유 JSON을 검사한다. source graph 밖의 비어 있지 않은 receipt 응답/outbox/share 본문이 같은 tenant에 있으면 **다른 업무의 본문일 수도 있어도** 추정 없이 `55000`으로 차단한다.
 4. outbox/알림 전달→알림→상태 이력/회신/assignment/line 등 자식→이행/송장/claim/recipient/접수 자식→도래 item/intake→빈 order 등의 순서로 제거한다. 삭제 확인된 자산 metadata는 모든 FK 소비자가 집합에 있을 때만 제거한다.
@@ -61,7 +61,9 @@ AND NOT EXISTS (SELECT 1 FROM asset_intakes a WHERE a.seller_id=f.seller_id AND 
 ## 객체·재실행·복구
 
 - DB PII 단계는 ciphertext 제거와 최소 `pii_db` 완료를 원자 반영한다. 파일 단계는 `pending/failed/completed`, 시도 수/제한 error code로 구분한다. 실패 시 locator를 보존하고 앱의 도래 파일 SELECT를 차단한다. NULL locator만으로 완료를 만들지 않는다. 함수의 외부 완료 인자는 실행자의 실제 삭제 결과 전달이며 DB가 외부 저장소를 확인한 것으로 보고하지 않는다.
-- 같은 target+stage+basis의 단계를 재사용한다. 늦은 실행·복원·파일 재시도는 원 due를 연장하지 않는다. PII 재취득 때 현재 PII 가림 기한은 새 claim 규칙으로 바뀔 수 있지만 `retention_fixed_at` 이후 최초 기록5년 시계/근거는 유지한다. 첫 PII 처리 때 기존 파일의 due도 고정한다.
+- 같은 target+stage+기준시각+원 사건 identity의 단계를 재사용한다. 주문 PII의 identity는 정렬한 원 이행/claim 종결 사건 ID 해시이며 같은 기한의 다른 사건은 구분한다. 접수 원본과 고정 파일은 재사용하지 않는 단일 lifecycle ID를 쓴다. 늦은 실행·복원·파일 재시도는 원 due를 연장하지 않는다. 등록 접수 원본의 첫 PII 기한도 저장해 이후 주문 재취득과 분리한다.
+- 첫 PII 처리 전의 파일 기한은 현재 원 사건/claim을 따른다. 열린 claim을 과거 저장 `delete_due_at`으로 우회하지 않는다. DB PII 제거와 파일 due/단계 고정은 같은 transaction이며 실패하면 함께 rollback한다. 고정 후 파일 원본/해시 교체와 새 대상 연결을 거부한다. 파일 생성 시각은 앱 INSERT 때 DB 시각이며 이후 변경할 수 없다.
+- PII 재취득 때 현재 가림 기한은 새 claim 규칙으로 바뀔 수 있지만 최초 기록5년 시계/근거와 이미 고정된 파일 원 기한은 유지한다. BE는 수취인/첨부 파일을 포함한 현재 PII 세대와 membership을 함께 기록해야 한다. 가림 완료 뒤 새 파일만 붙여 세대가 불명인 주문은 `55000`이며 임의 TTL을 만들지 않는다. 이미 파기한 접수 원본의 늦게 발견된 사본은 저장된 원 기한을 따른다. 실제 BE/첨부 writer 통합은 미실행이다.
 - 파기 전 실패는 writer를 닫은 채 원인 수정/원 자료 검토 뒤 같은 migration으로 재시작한다. 적용 완료 뒤 down은 항상 `55000`이다. 신 writer 전환 전이라도 확장 구조를 남기고 수정은 후속 migration으로 한다.
 - 파기 뒤 기본 복구는 roll-forward다. schema down/앱 rollback이 삭제된 PII를 복구하지 않는다. 실제 restore는 오너 승인·DevOps 책임이며, 격리 복원→최신 외부 원장/epoch 대조→원래 due 기준 실제 재파기→객체/백업 잔존 상한·자격·외부 효과 검증 전 웹/다운로드/outbox/스케줄러를 개방하지 않는다.
 - 이번 PG dump/restore 시험은 **합성 DB와 합성 비민감 ID 목록**만 사용했다. 복원된 PII를 실제 다시 제거했고, 공개 기록 gate는 닫힌 채 owner primitive의 만료 기록/자식 제거를 확인했다. 최신 외부 원장·실제 객체/실행기·PITR·D+7일 백업 잔존 통합 및 실환경 RPO/RTO는 미실행이다.

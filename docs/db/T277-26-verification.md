@@ -34,6 +34,8 @@
 
 V1에서 기존 보안/제약 52그룹, 변경 보관 시험 20그룹, 실제 두 연결 경합 5그룹, 직전판 upgrade·부적합 원 사건의 원자 차단과 Q21 계획을 확인했다. 데이터 있는 upgrade에서 지연 trigger가 남은 상태의 후속 ALTER/INDEX가 55006으로 거부되는 원인을 찾고 DML→제약 검사 완료→DDL 순서로 교정했다. 실패 때 DDL/backfill/history가 모두 rollback되는 것도 확인했다.
 
+추가 자가 검토로 파일의 과거 저장 기한이 열린 claim의 현재 보류를 우회할 수 있는 경로를 찾아, 현재 원 사건 검사→DB PII 제거와 파일 기준 고정→공개 객체 준비 순서로 교정했다. 고정된 파일의 원본 교체/새 대상 연결을 막고 삭제 완료 표시만 있는 과거 자료에도 객체 단계 확인을 요구한다. 동일 기한의 서로 다른 종결 사건은 PII 단계 identity를 구분하며, 등록 접수 원본의 첫 PII 기한은 주문 재취득과 분리한다. 이 판의 V1에서 보관22그룹·기존52그룹·실제 경합5그룹과 새 빈 직전판 upgrade/pg_dump·restore·schema/type 일치를 확인한 뒤 마지막 V2 입력을 동결한다.
+
 격리 dump/restore에서는 `platform_control`의 명시 owner-only table ACL이 pg_restore 후 기본 ACL(NULL)로 바뀌는 표현 차이를 발견했다. `schema-snapshot.ts`가 NULL table ACL을 `acldefault('r',owner)`로 정규화하도록 수정했다. 유효 권한은 같고 추가 grant를 생략하지 않으며, 실제 민감 테이블 SELECT/기본 PUBLIC EXECUTE drift 음성 시험을 계속 수행한다. 표현 차이를 권한 완화로 우회하지 않았다.
 
 ## 최종 V2 재현

@@ -87,3 +87,5 @@
 - 2026-12-13 · T277-21 · DevOps · 로컬 실행은 Docker Desktop의 compose PG 17.7 + pnpm dev:local 한 명령(포트 17430~17432), 시스템 설치 없음
 - 2026-12-13 · T277-23 · DevOps · DB integration CI는 migration 직전에 DB_VERIFY_ISOLATED=1 db:prepare:isolated로 격리 PG에만 NOLOGIN 그룹 역할 6개·owner를 준비한다(앱 역할 권한 확대 없음).
 - 2026-12-13 · T277-16 · 데이터베이스 설계 · 첫 DB 스키마는 DB draft.5 확정 모델만 구현했고 PG17 M05·46개 제약·동일 head CI 7잡을 검증했다. 격리 역할 준비는 migration 전에 실행하며 잔여 설계·정책은 후속 작업으로 분리한다(PR #6).
+- 2026-12-14 · T277-33 · DevOps · 로컬 실데이터는 전용 암호화 APFS·PGDATA bind·백업/스냅샷/동기화/과거 사본 점검 통과 후 worker를 시작하고 토스 비밀은 저장소 밖 600 파일에서 읽는다
+- 2026-12-14 · T277-32 · 풀스택 개발자 · 멱등 재생·409와 판매자 격리는 PG17 제한 앱 역할로 검증한다. 같은 연결을 커밋·롤백 뒤 재사용해도 트랜잭션 밖 판매자 설정이 남지 않는지 확인한다.

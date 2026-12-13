@@ -86,12 +86,15 @@ try {
   });
   const expired = await intake("2018-12-01T01:00Z");
   const pending = await intake(now.toISOString());
+  const sharedAsset = await insert("file_assets", { seller_id: a.seller, purpose: "intake", object_key: "synthetic-only", contains_pii: true, content_hash: "synthetic", inspection_state: "검사대기" });
+  for (const target of [expired, pending]) await insert("asset_intakes", { seller_id: a.seller, asset_id: sharedAsset, intake_id: target });
   await check("만료 초안의 늦은 확인·구 writer·타 tenant·미도래 거부", async () => {
     await reject("23514", () => db.query("UPDATE intakes SET seller_confirmed_at=clock_timestamp() WHERE id=$1", [expired]));
     await role("app", a.seller, async () => {
       await reject("42501", () => db.query("UPDATE intakes SET state='폐기됨',version=version+1 WHERE id=$1", [expired]));
       await reject("42501", () => db.query("DELETE FROM intakes WHERE id=$1", [expired]));
       await reject("42501", () => db.query("SELECT so_purge_record('intake',$1)", [expired]));
+      await reject("23514", () => db.query("UPDATE file_assets SET created_at='2010-01-01T00:00Z' WHERE id=$1", [sharedAsset]));
     });
     await role("cleanup", b.seller, () => reject("42501", () => db.query("SELECT so_discard_intake($1,'auto')", [expired])));
     await role("cleanup", a.seller, () => reject("23514", () => db.query("SELECT so_discard_intake($1,'auto')", [pending])));
@@ -125,6 +128,7 @@ try {
     await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('intake',$1)", [expired]); });
     await db.query("ROLLBACK TO SAVEPOINT partial_failure");
     assert.equal(await scalar("SELECT encrypted_original_text IS NOT NULL value FROM intakes WHERE id=$1", [expired]), true);
+    assert.equal(await scalar("SELECT retention_fixed_at IS NULL value FROM file_assets WHERE id=$1", [sharedAsset]), true);
     let step = "";
     await role("cleanup", a.seller, async () => {
       step = await scalar("SELECT so_purge_pii('intake',$1) value", [expired]);
@@ -133,7 +137,8 @@ try {
     await flush();
     assert.equal(await scalar("SELECT count(*)::integer value FROM intake_lines WHERE intake_id=$1 AND encrypted_recipient IS NOT NULL", [expired]), 0);
     await reject("23514", () => db.query("UPDATE intake_lines SET encrypted_recipient=decode('00','hex') WHERE intake_id=$1", [expired]));
-    await reject("23514", () => db.query("UPDATE intakes SET discarded_at=clock_timestamp() WHERE id=$1", [expired]));
+    await role("owner", a.seller, () => reject("23514", () => db.query("UPDATE intakes SET discarded_at=clock_timestamp() WHERE id=$1", [expired])));
+    await role("app", a.seller, () => reject("42501", () => db.query("UPDATE intakes SET pii_purged_at=NULL WHERE id=$1", [expired])));
   });
   await check("폐기 후 늦은 AI/결제의 주문 INSERT를 DB에서 거부", async () => {
     await reject("23514", () => insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: now, intake_id: expired }));
@@ -162,8 +167,7 @@ try {
     assert.equal((await scalar("SELECT pii_purge_due_at value FROM intakes WHERE id=$1", [payment]) as Date).toISOString(), "2020-02-02T00:00:00.000Z");
   });
   await check("객체 부분 실패는 locator 보존·재시도 완료·공용 원본 최솟값", async () => {
-    const asset = await insert("file_assets", { seller_id: a.seller, purpose: "intake", object_key: "synthetic-only", contains_pii: true, content_hash: "synthetic", inspection_state: "검사대기" });
-    for (const target of [expired, pending]) await insert("asset_intakes", { seller_id: a.seller, asset_id: asset, intake_id: target });
+    const asset = sharedAsset;
     await role("app", a.seller, async () => assert.equal(await scalar("SELECT count(*)::integer value FROM file_assets WHERE id=$1", [asset]), 0));
     await role("cleanup", a.seller, async () => {
       const step = await scalar("SELECT so_prepare_asset_purge($1) value", [asset]);
@@ -174,6 +178,24 @@ try {
       await db.query("SELECT so_finish_asset_purge($1,NULL)", [step]);
     });
     assert.equal(await scalar("SELECT object_key IS NULL AND deleted_at IS NOT NULL value FROM file_assets WHERE id=$1", [asset]), true);
+    const restoredCopy = await insert("file_assets", { seller_id: a.seller, purpose: "synthetic-copy", object_key: "synthetic-copy", contains_pii: true, content_hash: "synthetic-copy", inspection_state: "검사대기" });
+    await insert("asset_intakes", { seller_id: a.seller, asset_id: restoredCopy, intake_id: expired });
+    await role("cleanup", a.seller, async () => {
+      await db.query("SELECT so_purge_pii('intake',$1)", [expired]);
+      const step = await scalar("SELECT so_prepare_asset_purge($1) value", [restoredCopy]);
+      await db.query("SELECT so_finish_asset_purge($1,NULL)", [step]);
+    });
+    assert.equal((await scalar("SELECT delete_due_at value FROM file_assets WHERE id=$1", [restoredCopy]) as Date).toISOString(), "2019-01-07T01:00:00.000Z");
+    let legacyDeleted = "";
+    await role("owner", a.seller, async () => { legacyDeleted = await insert("file_assets", { seller_id: a.seller, purpose: "synthetic-legacy", contains_pii: true, content_hash: "synthetic-legacy", inspection_state: "파기됨", delete_due_at: "2019-01-07T01:00Z", deleted_at: "2019-01-08T01:00Z" }); });
+    await insert("asset_intakes", { seller_id: a.seller, asset_id: legacyDeleted, intake_id: expired });
+    await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('intake',$1)", [expired]); });
+    await role("owner", a.seller, () => reject("55000", () => db.query("SELECT so_purge_record_primitive('intake',$1)", [expired])));
+    await role("cleanup", a.seller, async () => {
+      const step = await scalar("SELECT so_prepare_asset_purge($1) value", [legacyDeleted]);
+      await db.query("SELECT so_finish_asset_purge($1,NULL)", [step]);
+    });
+    assert.equal((await scalar("SELECT deleted_at value FROM file_assets WHERE id=$1", [legacyDeleted]) as Date).toISOString(), "2019-01-08T01:00:00.000Z");
   });
   await check("불변 사건 임의 삭제/가짜 temp 우회 거부·GAP-11 실행 차단", async () => {
     await role("cleanup", a.seller, async () => {
@@ -259,10 +281,80 @@ try {
     await db.query("UPDATE claims SET return_state='고객철회됨',version=1,closed_at=$1 WHERE id=$2", [closed, claim]);
     await insert("state_events", { seller_id: a.seller, domain: "return", claim_id: claim, transition_id: "TRN-RET-15", from_state: "접수감지", to_state: "고객철회됨", actor_type: "system", occurred_at: closed, policy_revision: "새 PII 세대", correlation_id: id(), aggregate_version: 1 });
     await flush();
-    await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('order_item',$1)", [target.item]); });
+    let firstClaimStep = "";
+    await role("cleanup", a.seller, async () => { firstClaimStep = await scalar("SELECT so_purge_pii('order_item',$1) value", [target.item]); });
     await flush();
     assert.equal((await scalar("SELECT record_purge_due_at value FROM order_items WHERE id=$1", [target.item]) as Date).toISOString(), original.toISOString());
     assert.equal((await scalar("SELECT mask_due_at value FROM order_recipients WHERE order_item_id=$1", [target.item]) as Date).getTime(), closed.getTime() + 30 * 86400000);
+    const sameTimeClaim = await insert("claims", { seller_id: a.seller, order_item_id: target.item, sales_source_id: a.source, external_claim_key: id(), origin: "manual", kind: "return", external_status_raw: "SYNTHETIC", observed_at: now, return_state: "접수감지" });
+    await role("app", a.seller, async () => { await db.query("UPDATE order_recipients SET masked_at=NULL,encrypted_name=decode('00','hex'),privacy_state='보관' WHERE order_item_id=$1", [target.item]); });
+    await db.query("UPDATE claims SET return_state='고객철회됨',version=1,closed_at=$1 WHERE id=$2", [closed, sameTimeClaim]);
+    await insert("state_events", { seller_id: a.seller, domain: "return", claim_id: sameTimeClaim, transition_id: "TRN-RET-15", from_state: "접수감지", to_state: "고객철회됨", actor_type: "system", occurred_at: closed, policy_revision: "동일 시각 다른 원 사건", correlation_id: id(), aggregate_version: 1 });
+    await flush();
+    await role("cleanup", a.seller, async () => {
+      const nextStep = await scalar("SELECT so_purge_pii('order_item',$1) value", [target.item]);
+      assert.notEqual(nextStep, firstClaimStep, "같은 기한의 다른 원 사건은 별도 완료 identity");
+      assert.equal(await scalar("SELECT so_purge_pii('order_item',$1) value", [target.item]), nextStep);
+    });
+    assert.equal(await scalar("SELECT count(DISTINCT basis_event_key)::integer value FROM retention_steps WHERE target_kind='order_item' AND target_id=$1 AND basis_at=$2", [target.item, new Date(closed.getTime() + 30 * 86400000)]), 2);
+  });
+  await check("등록 접수 원본의 최초 PII 기한은 주문 재취득과 분리·직접 변경 차단", async () => {
+    const target = await orderRecord("2022-01-01T00:00Z");
+    const raw = await insert("intakes", { seller_id: a.seller, sales_source_id: a.source, intake_method: "paste", received_at: target.instant, created_at: target.instant, seller_confirmed_at: target.instant, payment_confirmed_at: target.instant, state: "접수됨", encrypted_original_text: Buffer.from("합성") });
+    await db.query("UPDATE orders SET intake_id=$1 WHERE id=$2", [raw, target.order]);
+    await db.query("UPDATE intakes SET registered_order_id=$1 WHERE id=$2", [target.order, raw]);
+    await event("intakes", raw, "intake", "intake_id", "TRN-INT-08", "접수됨", "등록됨", target.instant, 1);
+    await flush();
+    await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('order_item',$1)", [target.item]); });
+    const originalDue = await scalar("SELECT pii_purge_due_at value FROM intakes WHERE id=$1", [raw]) as Date;
+    assert.equal(originalDue.toISOString(), "2022-01-31T00:00:00.000Z");
+    const claim = await insert("claims", { seller_id: a.seller, order_item_id: target.item, sales_source_id: a.source, external_claim_key: id(), origin: "manual", kind: "return", external_status_raw: "SYNTHETIC", observed_at: now, return_state: "접수감지" });
+    await role("app", a.seller, async () => {
+      await db.query("UPDATE order_recipients SET masked_at=NULL,encrypted_name=decode('00','hex'),privacy_state='보관' WHERE order_item_id=$1", [target.item]);
+      await reject("42501", () => db.query("UPDATE intakes SET pii_purge_due_at=NULL,pii_purged_at=NULL WHERE id=$1", [raw]));
+    });
+    await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('intake',$1)", [raw]); });
+    assert.equal((await scalar("SELECT pii_purge_due_at value FROM intakes WHERE id=$1", [raw]) as Date).toISOString(), originalDue.toISOString());
+    await db.query("SAVEPOINT registered_open_claim");
+    await role("cleanup", a.seller, () => reject("23514", () => db.query("SELECT so_purge_pii('order_item',$1)", [target.item])));
+    await db.query("ROLLBACK TO SAVEPOINT registered_open_claim");
+    assert.equal(await scalar("SELECT closed_at IS NULL value FROM claims WHERE id=$1", [claim]), true);
+  });
+  await check("claim 보류가 과거 파일 기한을 이기며 DB PII 완료 세대만 객체 단계 개방", async () => {
+    const target = await orderRecord("2022-01-01T00:00Z");
+    const asset = await insert("file_assets", { seller_id: a.seller, purpose: "synthetic-claim", object_key: "synthetic-claim", contains_pii: true, content_hash: "synthetic-claim", inspection_state: "검사대기", delete_due_at: "2022-01-31T00:00Z" });
+    await insert("asset_order_items", { seller_id: a.seller, asset_id: asset, order_item_id: target.item });
+    await role("cleanup", a.seller, () => reject("42501", () => db.query("SELECT so_prepare_asset_purge_primitive($1)", [asset])));
+    await role("cleanup", a.seller, () => reject("55000", () => db.query("SELECT so_prepare_asset_purge($1)", [asset])));
+    const claim = await insert("claims", { seller_id: a.seller, order_item_id: target.item, sales_source_id: a.source, external_claim_key: id(), origin: "manual", kind: "return", external_status_raw: "SYNTHETIC", observed_at: now, return_state: "접수감지" });
+    await role("app", a.seller, async () => assert.equal(await scalar("SELECT count(*)::integer value FROM file_assets WHERE id=$1", [asset]), 1));
+    await role("cleanup", a.seller, () => reject("23514", () => db.query("SELECT so_purge_pii('order_item',$1)", [target.item])));
+    assert.equal(await scalar("SELECT count(*)::integer value FROM retention_steps WHERE target_kind='asset' AND target_id=$1", [asset]), 0);
+    const closed = new Date(now.getTime() - 31 * 86400000);
+    await db.query("UPDATE claims SET return_state='고객철회됨',version=1,closed_at=$1 WHERE id=$2", [closed, claim]);
+    await insert("state_events", { seller_id: a.seller, domain: "return", claim_id: claim, transition_id: "TRN-RET-15", from_state: "접수감지", to_state: "고객철회됨", actor_type: "system", occurred_at: closed, policy_revision: "파일 가림 근거", correlation_id: id(), aggregate_version: 1 });
+    await flush();
+    await role("cleanup", a.seller, async () => {
+      await db.query("SELECT so_purge_pii('order_item',$1)", [target.item]);
+      await db.query("SELECT so_prepare_asset_purge($1)", [asset]);
+    });
+    await flush();
+    assert.equal((await scalar("SELECT delete_due_at value FROM file_assets WHERE id=$1", [asset]) as Date).getTime(), closed.getTime() + 30 * 86400000);
+    assert.equal(await scalar("SELECT retention_fixed_at IS NOT NULL value FROM file_assets WHERE id=$1", [asset]), true);
+    await role("owner", a.seller, () => reject("23514", () => db.query("UPDATE file_assets SET object_key='synthetic-replacement' WHERE id=$1", [asset])));
+    await role("app", a.seller, async () => {
+      await reject("55000", () => insert("asset_intakes", { seller_id: a.seller, asset_id: asset, intake_id: pending }));
+      await db.query("INSERT INTO asset_order_items(seller_id,asset_id,order_item_id) VALUES($1,$2,$3) ON CONFLICT(seller_id,asset_id,order_item_id) DO NOTHING", [a.seller, asset, target.item]);
+    });
+    await db.query("SAVEPOINT late_generation");
+    let lateAsset = "";
+    await role("app", a.seller, async () => {
+      lateAsset = await insert("file_assets", { seller_id: a.seller, purpose: "synthetic-late", object_key: "synthetic-late", contains_pii: true, content_hash: "synthetic-late", inspection_state: "검사대기", created_at: "2010-01-01T00:00Z" });
+      await insert("asset_order_items", { seller_id: a.seller, asset_id: lateAsset, order_item_id: target.item });
+    });
+    assert((await scalar("SELECT created_at value FROM file_assets WHERE id=$1", [lateAsset]) as Date).getTime() > Date.parse("2010-01-01T00:00Z"));
+    await role("cleanup", a.seller, () => reject("55000", () => db.query("SELECT so_purge_pii('order_item',$1)", [target.item])));
+    await db.query("ROLLBACK TO SAVEPOINT late_generation");
   });
   const supplier = await insert("suppliers", { seller_id: a.seller, name: "합성", kind: "supplier", contact_ref: "합성", delivery_channel: "portal_notification", send_mode: "review", confirmed_batch_count: 0, confirmation_due_rule: "합성" });
   const batch = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: now, channel_snapshot: "portal_notification", mode_snapshot: "review", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
