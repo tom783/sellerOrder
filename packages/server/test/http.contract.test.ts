@@ -6,7 +6,7 @@ import { commandSchema, commandReceiptSchema, errorStatus, problemSchema, fieldE
 import { ApiError, problemResponse } from "../src/problem.ts";
 
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
-describe("API draft.5 실제 규범 대조", () => {
+describe("API 공통 규범 실제 대조", () => {
   it("오류 code와 HTTP status 전체가 승인 responses 정의와 같다", () => {
     const mapped: Record<string, number> = {};
     for (const [name, value] of Object.entries(api.components.responses) as [string, { description: string }][]) {
