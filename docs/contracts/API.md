@@ -803,18 +803,19 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 ### 공급가 비움·구간·집계의 외부 의미
 
-`PUT /sales-options/{salesOptionId}/supply-cost`는 body와 amountKrw가 필수다. `{ "amountKrw": null }`은 명시적 비움, `{ "amountKrw": 0 }`은 유효0원이다. 누락 body/키·음수·소수·문자·추가 필드는422, 깨진 JSON은400이다. 성공은 모든 결과에서 **200 `SalesOption`**, `application/json`, `Cache-Control:no-store`, `X-Request-ID`, `Idempotency-Replayed`를 반환한다. `supplyCost`는 해당 접수 결과의 `SupplyCostVersion` 투영이고, 현재 쓰기 판은 상위 `SalesOption.revision`이다. 이 판은 `sale_options.mutation_revision`이며 공급가 이력 ID·행 개수·시각·HTTP ETag가 아니다. 실제 새 공급가판 추가는 옵션 root를 같은 transaction에서 한 번 올리고, 아래 clear 무변경은 유지한다. 의존 root 전파는 기존 R42/R43 규칙을 따른다.
+`PUT /sales-options/{salesOptionId}/supply-cost`는 body와 amountKrw가 필수다. `{ "amountKrw": null }`은 명시적 비움, `{ "amountKrw": 0 }`은 유효0원이다. 누락 body/키·음수·소수·문자·추가 필드는422, 깨진 JSON은400이다. 성공은 모든 결과에서 **200 `SalesOption`**, `application/json`, `Cache-Control:no-store`, `X-Request-ID`, `Idempotency-Replayed`를 반환한다. `supplyCost`는 해당 접수 결과의 `SupplyCostVersion` 투영이고, 현재 쓰기 판은 상위 `SalesOption.revision`이다. 이 판은 `sale_options.mutation_revision`이며 공급가 이력 ID·행 개수·시각·HTTP ETag가 아니다. 실제 새 공급가판 추가는 옵션 root를 같은 transaction에서 한 번 올리고, 아래 같은 숫자 재입력·clear 무변경은 유지한다. 의존 root 전파는 기존 R42/R43 규칙을 따른다.
 
 | 결과(새 키·유효 CAS) | HTTP/본문 | supplyCost | revision·새 기록 | Idempotency-Replayed |
 | --- | --- | --- | --- | --- |
 | 최초 실제 숫자 기록(0원 포함) | 200 SalesOption | Money·T0·null | 옵션 판 +1·최초 수치판 추가 | false |
-| 후속 숫자 기록/비운 뒤 재입력 | 200 SalesOption | Money·Tn·Tn | 옵션 판 +1·수치판 추가 | false |
+| 후속 다른 숫자 기록/비운 뒤 재입력 | 200 SalesOption | Money·Tn·Tn | 옵션 판 +1·수치판 추가 | false |
+| 새 키로 현재 값과 같은 숫자를 다시 입력(0원 포함) | 200 SalesOption | 기존 Money·recordedAt·effectiveFrom 유지 | 옵션 판 유지·새 공급가판0·TRN-PRD-11 없음 | false |
 | 수치가 있던 값 실제 비움 | 200 SalesOption | null·Tc·Tc | 옵션 판 +1·비움판 추가 | false |
 | 처음부터 미입력인 값 비움 | 200 SalesOption | null·null·null | 판 유지·공급가 행0 유지 | false |
 | 이미 빈 값 다시 비움 | 200 SalesOption | 기존 null·Tc·Tc | 기존 판/시각 유지·추가 이력0 | false |
 | 동일 키/동일 지문 재생 | 원 결과200 SalesOption | 원 접수 결과 그대로 | 원 접수의 판·시각, 새 효과0 | true |
 
-새 키로 빈 값을 다시 비운 정상 무변경도 새 접수 결과를 남기므로 `Idempotency-Replayed:false`다. 같은 키/같은 본문만으로 지문 일치를 가정하지 않는다. 공통 지문에는 경로 대상·의미 쿼리·입력과 **최초 X-Expected-Revision**도 들어간다. 같은 키에 amountKrw나 최초 예상 판을 바꾸거나 헤더를 빠뜨리면409 `IDEMPOTENCY_KEY_REUSED`다. null과0은 서로 다른 입력이다.
+새 키로 현재 값과 같은 숫자를 다시 입력하거나 빈 값을 다시 비운 정상 무변경은 공급가판·recordedAt/effectiveFrom·옵션 revision을 유지하고 TRN-PRD-11 사건 없이 새 접수 결과만 남기므로 `Idempotency-Replayed:false`다(R67). 비운 뒤 비우기 전과 같은 숫자를 다시 입력하면 `cleared→value`의 실제 변경이므로 새 공급가판을 만들고 옵션 판을 올린다. 숫자0원도 이 규칙을 따르며 null과 구별한다. 같은 키/같은 본문만으로 지문 일치를 가정하지 않는다. 공통 지문에는 경로 대상·의미 쿼리·입력과 **최초 X-Expected-Revision**도 들어간다. 같은 키에 amountKrw나 최초 예상 판을 바꾸거나 헤더를 빠뜨리면409 `IDEMPOTENCY_KEY_REUSED`다. null과0은 서로 다른 입력이다.
 
 검사 순서는 공통 서버의 인증·CSRF·입력·현재 대상 권한·receipt·효과 구조에 맞춘다. 재생과 무변경도 현재 세션/대표·Origin/CSRF·대상 권한 검사를 생략하지 않는다. 아래 순서는 정상 서비스 상태의 요청 검사 우선순위이며 전역 429/503 제어의 새 우선순위를 정하지 않는다.
 
@@ -828,9 +829,9 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | 6 | 같은 키 다른 유효 지문 + CAS 누락·낡은 판 | 409 IDEMPOTENCY_KEY_REUSED / Problem |
 | 6 | 같은 키/동일 지문 + 이후 다른 요청이 변경한 현재 판 | 원200 SalesOption, CAS 재검사·새 효과 없음 |
 | 7 | 기존 receipt 없는 새 키: 예상 판 누락/형식·범위 오류/현재 판 불일치 | 428 PRECONDITION_REQUIRED / 400 BAD_REQUEST / 412 VERSION_CONFLICT / Problem |
-| 8 | CAS 통과 후 실제 변경 또는 빈 값 clear | 위 성공 표. 무변경 판정도 CAS 뒤 |
+| 8 | CAS 통과 후 실제 변경 또는 같은 숫자 재입력·빈 값 clear | 위 성공 표. 무변경 판정도 CAS 뒤 |
 
-Problem은 공통 필수 `type,title,status,code,traceId,retryable`와 허용 선택 필드만 사용한다. 412의 `currentRevision`은 권한 검증 후 제공 가능한 현재 옵션 root 판이며 새 키와 재조회 결과로 다시 사용자 행동을 시작한다. 이미 빈 상태여도 다른 새 키로 오래된 판을 보내면412이고200 무변경으로 숨기지 않는다. 같은 키/동일 지문의 원 결과 재생은 이후 최신값 조회가 아니다. 예를 들어 비움 접수 결과가 revision10·Tc이고 다른 요청으로0원·revision11·Tr가 됐더라도 원 키/본문/최초 판의 재생은 revision10·비움 Tc다. 최초 미입력 clear의 원 결과도 이후 값이 생겼다고 바꾸지 않는다. 최신 상태는 `getSalesOption`으로 별도 조회하고 웹은 과거 재생 판으로 최신 화면을 덮지 않도록 재조회한다. receipt에는 공통 상태/정제 결과 참조를 쓰되 원 판을 식별·복원할 수 있어야 하며 최신 SalesOption만 조회해 원 결과를 대체하지 않는다.
+Problem은 공통 필수 `type,title,status,code,traceId,retryable`와 허용 선택 필드만 사용한다. 412의 `currentRevision`은 권한 검증 후 제공 가능한 현재 옵션 root 판이며 새 키와 재조회 결과로 다시 사용자 행동을 시작한다. 현재와 같은 숫자이거나 이미 빈 상태여도 다른 새 키로 오래된 판을 보내면412이고200 무변경으로 숨기지 않는다. 같은 키/동일 지문의 원 결과 재생은 이후 최신값 조회가 아니다. 예를 들어 비움 접수 결과가 revision10·Tc이고 다른 요청으로0원·revision11·Tr가 됐더라도 원 키/본문/최초 판의 재생은 revision10·비움 Tc다. 최초 미입력 clear의 원 결과도 이후 값이 생겼다고 바꾸지 않는다. 최신 상태는 `getSalesOption`으로 별도 조회하고 웹은 과거 재생 판으로 최신 화면을 덮지 않도록 재조회한다. receipt에는 공통 상태/정제 결과 참조를 쓰되 원 판을 식별·복원할 수 있어야 하며 최신 SalesOption만 조회해 원 결과를 대체하지 않는다. MAP-3의 `commands` 정제 결과 참조에는 원 옵션 revision과 원 공급가판 ID(무기록은 NULL)를 보존한다.
 
 처음 실행의 옵션 잠금/CAS 뒤 fresh DB 시각으로 기존 경계보다 증가하는 새 경계를 정하고, 시각 충돌 시 과거 경계를 덮지 않는다. DB 시각·직렬화/증가 보장·충돌 처리는 T277-36 공동 저장 계약/검증 대상이다.
 
@@ -845,7 +846,7 @@ Problem은 공통 필수 `type,title,status,code,traceId,retryable`와 허용 �
 
 수치를 한 번도 적지 않은 옵션에만 최초 수치 소급을 허용한다. 행 없음/이미 비움에 clear를 반복하면200 무변경으로 amount/시각/판/revision을 유지하고 무의미한 비움판을 만들지 않는다. 같은 UUID/digest 재생도 새 판/시각을 만들지 않는다. 금액 기록 뒤 늦게 수집된 과거 결제도 해당 결제 구간을 고르며, 첫 실제 값이 늦게 입력됐을 때 기존 과거 주문 소급 책임을 유지한다. 과거 행과 cost_version_id를 최신값으로 일괄 교체하지 않는다.
 
-검증 사례는 YAML의 완전한 SalesOption 응답 예시 7종과 `x-supply-cost-contract`에 있다. T0 최초9000원 → T1 후속9500원 → Tc 비움 → Tr 0원 재입력의 결제 경계는 다음과 같다.
+검증 사례는 YAML의 완전한 SalesOption 응답 예시 8종과 `x-supply-cost-contract`에 있다. T0 최초9000원 → T1 후속9500원 → Tc 비움 → Tr 0원 재입력의 결제 경계는 다음과 같다.
 
 | 결제 시각 | 적용 공급가·검증 조건 |
 | --- | --- |
