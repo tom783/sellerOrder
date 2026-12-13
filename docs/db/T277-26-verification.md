@@ -49,7 +49,19 @@ pnpm build
 git diff --check
 ```
 
-V2 실행 결과·명령/버전·고정 파일 지문은 최종 증거에 기록한다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다. 저장소 전체 검사와 실제 DB 결과, PR head의 원격 CI 결과는 별도 판정이다.
+2026-12-14 00:06 KST **최종 V2 1회 통과·재실행0**. 입력 구현 head는 `b14e4528bfba360e469026b65179c1e50b4dbd2a`이며 이후 변경은 검증 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `8efb0850c0971cee8df58f189d0b5c823165166ac0fe3aff9c47049694551956`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다.
+
+| 실행 | 실제 결과·증거 |
+| --- | --- |
+| clean / 최초 revision | 78개 테이블/RLS FORCE, 3개 revision, clean 및 initial up/down/up→최신 upgrade. 기존 제약/보안52그룹을 down 거부 전/후, 두 경로에서 각각 실행해 **208그룹 통과**. DDL·민감 SELECT·함수 기본 PUBLIC ACL drift 탐지/원복, 최신 down 거부 후 정상/음성 경로와 schema/type 일치. [PG17 V2 로그](evidence/T277-26-v2.log) |
+| 보관 / 경합 | **20개 보관 그룹·5개 실제 두 연결 경합 그룹 통과**. 기간/정각 후보·tenant/권한·재실행·PII 재취득/5년 불변·고아/잔존·공유/활성 Job 차단·늦은 실패 rollback 포함. 같은 로그의 그룹 이름으로 범위를 구분 |
+| 직전 보안판 upgrade | 폐기302행(250개 내부 배치를 넘김)·주문/파일 원 사건 기반 이관, source event bytes/정책판·금액 NULL 보존, 대기 DDL 뒤 신규 writer 실제 lock 대기/전환 후 원 시계 보존. 자연 재실행과 schema/type/기존 함수 보안 metadata 일치 |
+| 부적합 원 사건 | 첫 스키마가 수용한 입금 초과 사건의 정각 모순을 후속이 55000 차단. 새 열/DDL/backfill 없음·history2 유지·원 자료 보존. 정상 파기 성공으로 세지 않음 |
+| 실제 격리 복원 | pg_dump/pg_restore로 되살아난 합성 PII를 실제 재제거하고 원 due 유지. 공개 기록 gate55000, owner primitive의 복원된 만료 접수/이력 제거, 객체 단계 미완료 유지. 복원 후 schema/security/checksum 차이0 |
+| Q21 / 분포 | 합성 intake6000/각 후보300/제한50, 실제 cleanup RLS/열 권한으로 auto·PII·기록 후보의 자연 계획/ANALYZE/BUFFERS 기록. `q21_seller_auto_discard`, `q21_intake_pii`, `q21_intake_record` 사용. small synthetic 표본이며 운영 성능 보장 아님 |
+| 저장소 전수 | Node26.15.0·pnpm12.29.0, lint/typecheck/unit(4파일·5개)/build·diff 공백 모두 종료0. [저장소 V2 로그](evidence/T277-26-static-v2.log). 실제 DB 시험/원격 CI와 별도 판정 |
+
+검증 경로의 하네스 벽시계는 clean7260ms, initial4581ms, upgrade/restore3320ms, 부적합 자료1462ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
 
 ## 시험의 판정 범위
 
