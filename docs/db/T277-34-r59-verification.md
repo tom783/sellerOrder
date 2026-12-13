@@ -18,7 +18,7 @@ R61의 작은 PR 우선 조건에 따라 R59/R60의 guard·시험·BE 책임 문
 | 4 CAN01 원 시각 | 새 후속 migration의 guard가 ce.occurred_at=NEW.occurred_at 검사. 기존 R51이 NEW.occurred_at=stopped_at 검사 | 정상 channel/fallback commit과, CAN01만 다른 시각/stop만 다른 시각 부정 시험 통과 |
 | 5/R60 모든 run | 같은 seller/item 모든 fulfillment와 전송/발송 사건·delivered_at·dispatched_confirmed_at을 조회 | 현재 run 전송·이전 run 전송/차수전달/발송4건 named guard 거부, 다른 item/seller 이력2건 정상 비간섭 |
 | 6 system 신뢰 | DB.md §12.8·migration 주석·runbook에 문자열≠인증, 시스템 요청/권한·직전 외부 사실·root/동결 batch 선잠금은 BE라고 명시 | 실제 app 역할로 저장 검사. 외부 진위·BE 잠금/HTTP 통합이 검증됐다고 보고하지 않음 |
-| 7 down 메시지 | verify-migrations.ts의 빈/데이터 있는 최신 down에 `(55000)`과 `매칭 전 취소 근거 보강은 roll-forward만 허용`을 모두 요구 | 최종 V2의 clean/초기판 upgrade 경로에서 실행 예정. 현재 이 항목의 실제 down 시험은 미실행 |
+| 7 down 메시지 | verify-migrations.ts의 빈/데이터 있는 최신 down에 `(55000)`과 `매칭 전 취소 근거 보강은 roll-forward만 허용`을 모두 요구 | V2-01의 clean/초기판 upgrade 경로에서 두 음성 조건 모두 확인. 해당 메시지가 없는 다른55000은 통과하지 못함 |
 
 R60 직접 과거 자료는 정상 승인 그래프로 만들 수 없는 조합이다. 격리 DB의 과거 구성에만 USER trigger를 잠시 중지하고 CHECK/UNIQUE/FK를 유지·flush한다. 모든 trigger의 전후 catalog 상태를 비교해 복원한 다음 **실제 app 역할**에서 새 ORD34와 목표 constraint를 실행한다. 런타임/운영에서 쓰는 진입점·fixture가 아니다.
 
@@ -32,9 +32,25 @@ R60 직접 과거 자료는 정상 승인 그래프로 만들 수 없는 조합�
 
 ## 최종 V2·CI 상태
 
-현재 최종 V2와 원격 CI는 **미실행**이다. 최종 source를 커밋으로 고정한 뒤 다음을 한 V2 묶음으로 수행할 계획이며, 결과와 실제 run headSha 링크를 이 절에 추가한다. 같은 사유 로컬 V2 재실행 상한2회를 유지한다.
+실행 source는 `bb9e25d948df13664f2f91c75ae0f9ea72275437`이며 [V2-01 전체 로그](evidence/T277-34-r59-v2-01.log)·[실제 명령/exit/출력](evidence/T277-34-r59-v2-01.json)에 고정했다. **로컬 최종 V2 첫 실행의 모든 명령 exit0**이며 같은 사유 전수 재실행은 하지 않았다. 이 뒤 결과 문서/로그를 추가하는 커밋은 DB/검증 코드 바이트를 바꾸지 않는다.
 
-검사 대상은 패키지의 전체 db:verify:migrations(clean·drift·down·기존 업그레이드·새 직전5 upgrade)·db:verify·retention:suite·초기판 --from-initial·schema/types, root lint/typecheck/unit/build, 실제 격리 BE integration/contract 소비자 회귀다. 전용 합성 DB/소켓만 사용한다. DB snapshot과 해당 head 필수 CI가 모두 녹색인지 별도로 확인한다. 운영 migrate/이미지·외부 판매처/카카오·실제 시스템 요청·연락처 키·파기·백업/물리 잔존·G11 기능은 미실행이다.
+표시용 log는 git 공백 검사를 위해 행 끝 공백25행만 정리했다. [정리 전후 SHA/행 번호](evidence/T277-34-r59-log-normalization.json)와 실제 stdout/stderr 원문 JSON을 함께 보존하며 시험 출력/판정을 삭제하지 않았다.
+
+| 실제 명령/대상 | 결과 |
+| --- | --- |
+| db:verify:migrations | 빈 구축·재실행·DDL/ACL/기본 ACL drift·빈/데이터 있는 down 코드/메시지·기존 G09/R58/직전5→6 upgrade 성공 |
+| db:verify | 기존 제약/권한·G09/경합·R59 정상4/부정16(목표 guard10) 성공 |
+| db:verify:retention:suite | 별도 빈 control DB의 clean·initial --from-initial·직전 보안판 upgrade·불명 원 사건 차단·보관/경합/계획·합성 논리 복원/재적용 성공 |
+| schema/types | 테스트 전후 실제 catalog와 고정 dump/security/types 차이0. 기존 파일5개, 함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행 보존 |
+| root lint/typecheck/unit/build | 전부 exit0, unit21건 성공, web/worker 로컬 빌드 성공 |
+| ci:integration / ci:contract | 실제 격리 PG17의 기존 BE16건 / 계약117건 성공. 앱/BE fixture 수정 없음 |
+| check-planning.py / CI scope 회귀 | 원장/투영 대조·7건 성공, 기획 원본 변경 없음 |
+
+실행 클러스터 `/tmp/sellerorder-t27726-t27734-r59-vtwo-8exau5vx`는 이 워커가 새로 만든 전용 경로다. 기존 retention 하네스의 안전 접두사를 유지하면서 T277-34 이름을 포함했다. 모든 DB/소켓은 이 클러스터 안에서 생성했고 TCP 수신은 없었으며 실행 뒤 전용 클러스터를 정상 종료했다. 다른 워커/공유/운영 환경은 사용하지 않았다.
+
+원격 CI 판정의 원본은 **이 작은 PR 본문의 headSha·필수 잡 결과·run 링크**다. 로컬 커밋을 CI 통과로 부르지 않는다. PR head에 결과 문서/로그만 추가됐어도 동일 head의 실제 필수 CI를 확인한 뒤 검수용 ready로 보고한다.
+
+합성 SQL/논리 복원 검증과 실제 운영 파기·백업 잔존 실증은 다르다. 운영 migrate/이미지·외부 판매처/카카오·실제 시스템 요청·연락처 키·실사용 파기·객체/물리 잔존·운영 백업/복원·G11 기능은 미실행이다.
 
 ## 남은 일·인수 경계
 
