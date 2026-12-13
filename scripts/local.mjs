@@ -99,8 +99,8 @@ function localConfig() {
 }
 
 async function assertFree(port) {
-  // macOS에서는 IPv6 바인딩만으로 IPv4 점유를 검출할 수 없어 각각 확인한다.
-  for (const host of ["0.0.0.0", "::"]) {
+  // macOS에서는 wildcard와 특정 주소가 함께 바인딩될 수 있어 loopback을 직접 확인한다.
+  for (const host of ["127.0.0.1", "::1"]) {
     await new Promise((resolve, reject) => {
       const server = createServer();
       server.once("error", () => reject(new Error(`포트 ${port}가 사용 중입니다. 소유 프로세스를 확인하고 .env의 포트를 바꾸세요. 다른 프로젝트는 종료하지 마세요.`)));
