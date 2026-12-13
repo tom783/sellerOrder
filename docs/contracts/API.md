@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-18 · API 판 `0.1.0-draft.4` · **계약 검토판, 구현 승인 아님**
-> 2026-12-14 · R38/R44 정책·R39·R42/R43 조건부 검토·R45·R47/R48 반영. 기획 PR #19·#22 병합과 지정 main 포함을 확인해 R40 순서로 PR 준비. 저장/HTTP/실제 카카오 검증은 별도.
+> 작업 T277-38 · API 판 `0.1.0-draft.5` · **계약 검토판, 구현 승인 아님**
+> 2026-12-14 · draft.4 승인 병합판에 R53 연결 일정 판·슬롯 순서·대표 연락처 조회 경계와 R52 잔여 설명을 반영. 저장/HTTP/worker 통합 검증은 후속 소비자 PR에서 수행.
 
 ## 1. 근거·판·범위
 
@@ -38,6 +38,20 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 
 위 T277-08 문단과 아래 동료 표는 **당시 입력 이력**이다. 그 뒤의 본문에서 새로 고친 세 GAP만 위 DB draft.6/R38/R39를 소비하며, 추가 지정한 A·B·C·H·I의 외부 계약만 교정하고 전체 G09 저장 구현(T277-17)·F-1/F-2·새 인프라 수렴을 완료로 주장하지 않는다.
 
+### T277-38 입력·호환성·후속 인계 (R53/R52)
+
+기준은 [PR #26](https://github.com/tom783/sellerOrder/pull/26) 병합 `f45d5d62a0105583c4fa93aabc37bb8c6fb49008`의 API/OpenAPI draft.4와 SERVICE_SPEC SCR-04·DEC-010, [DB 초안 `16fc8e8` §3-A~C](https://github.com/tom783/sellerOrder/blob/16fc8e8268a557c4a98f5dbfceeed6225d61ae1d/docs/db/T277-17-g09-convergence.md) 및 원장 R53/R52다. R53은 두 연결 DTO의 공통 root, 일정 전체 CAS·슬롯 순서, keyless web의 기존 worker 연락처 투영을 확정했다. R52의 구 ETag 설명 네 곳은 JSON 판 의미로 교정하며 기존 요청·응답 모델/상태 코드·검증/전이/멱등·재시도 규칙을 보존한다.
+
+호환성은 기존 wire 필드·경로·인증 방식의 의미 명확화다. defaultTimes의 정규 HH:MM 검증은 후행 개행도 422로 거절한다. 연락처 전용 공개 endpoint/인증 헤더·키 배포 방식은 추가하지 않는다. OpenAPI codegen과 일정/공급처 기능 타입·mock·업무 라우트는 기준판에 없다. 기존 `packages/server/test/http.contract.test.ts`에서 실제 OpenAPI와 공용 오류 계약을 대조하며, 이 차이의 스키마·권한 경계 회귀를 같은 계약 시험에 추가한다. 기존 F-1 헤더 파서의 draft.4 전환은 별도 소비자 작업이다.
+
+| 인계 대상 | 승인 계약을 소비한 뒤 실제로 검증할 항목 |
+| --- | --- |
+| T277-17 DB | `channel_connections.mutation_revision` 공유·실질 변경 전파/순수 관측 제외, `schedule_default_slots.position` 순서·1~24개/유일성, 공통 설정과 슬롯 전체 교체의 원자성·공통 root 단일 증분/no-op. 연락처 1:1·제한 권한·평문 event/receipt/outbox/log 미복제 |
+| 연결 시험·해제 / 일정 GET·PUT BE·웹 | 시험 결과/해제 접수·완료로 전제가 바뀐 뒤 옛 행 판412, 순수 관측은 무증분. 공통 헤더 또는 연결 행 충돌 시 전체 rollback 후 연결·일정 재조회, 동시 쓰기/receipt 재생·현재 소속 재인가, 입력 위치→저장 position→GET/PUT 순서 보존, 정규 배열422·다음 창/예약 snapshot 보존 |
+| 대표 Supplier 목록·생성·수정 BE·worker | 기존 비공개 resolve의 목적 제한 서비스 인증·현재 세션/대표·seller/supplier 재인가·ID 대응, 타 tenant/공개·포털·실행기 거절. 키/암호문/contact_ref의 web 미전달, 필수 투영 불가503·no-store·평문 log/trace/event/receipt/outbox/캐시 미복제, 재생 시 현재 권한으로 재투영 |
+
+이 PR의 계약 시험은 저장 트랜잭션·실제 복호화/서비스 인증·실제 소비자 통합의 증거가 아니다. 개발 총괄이 검수·승인한 PR 판을 관련 DB/소비자 PR 전에 지정·인계한다. DB/worker 실행·키·인프라·기획 정책·공급가 T277-39 및 R40 직렬 순서는 이번 범위에 포함하지 않는다.
+
 ### 동료 계약 교환 판
 
 | 상대 | 읽은 절대경로·판 | 관찰 SHA-256·판정 |
@@ -69,7 +83,9 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | 상품·옵션·판매 | 상품 기본 공급처/일정은 **실제 상속 옵션만** 전파. 옵션 SKU·수량·적용 슬롯/공급처·활성 mapping은 옵션과 그 판단에 의존하는 상품/판매 root 증가. listing 원문·가격·판매/매핑의 실제 변경도 반영 |
 | 주문·PortalLine | 수량·결제/기한·수취인 수정/가림·활성 이행/송장·claim·배정. 활성 이행을 바꾸어도 원 order-item root/ID 유지 |
 | 차수·PortalBatch·BatchLine | 포함/제외·배정/freeze·회신/잠금/송장·유효 전달 사실에 **공통 batch revision**. 포함↔제외 안정 줄 키=batchId+orderItemId. 미리보기 연결은 제외 |
-| 공급처/연결/일정 | 연락처·확인분·플랫폼/계정·명시 연결별 수집/자동발주확인·공통 첫 제안/업무 창 등 해당 설정 root. 실제 의존 root로만 전파 |
+| 공급처 | 연락처·확인분·플랫폼/계정 등 공급처 root와 실제 의존 root로만 전파 |
+| 연결·연결 일정 | `Connection.revision`과 `ConnectionScheduleSettings.revision`은 같은 `channel_connections.mutation_revision`. 선택 수집/해당 연결 order.ack·실제 구성/권한·계정/자격 세대·상태 변경을 함께 반영. 순수 시험 관측·heartbeat/관측시각은 제외 |
+| 공통 일정 | `schedule_settings.mutation_revision`. defaultTimes의 시각/순서 또는 업무 창의 실질 변경만, 설정과 슬롯 전체 교체 transaction에서 한 번 증분. 공통 설정 불변인 동일 배열 재입력·연결 행만 변경하면 공통 판은 유지 |
 
 전파 DAG/변경 열은 DB가 명시하며 순환/중복 증분을 막는다. 순수 읽기 집계·시간 경과·서명 URL·heartbeat/관측시각만의 변경은 판을 올리지 않는다. 현재 권한/가림/업무 진입 조건은 매 요청 따로 검사한다. 포털 회신은 item CAS와 현재 grant·소속·행 잠금, 차수 전송/전체 변경은 batch CAS다.
 
@@ -219,11 +235,19 @@ WSS의 RunnerHint는 브라우저 Job 도착(jobs_available)과 연결 상태 �
 
 브라우저 기본 업무 창은 KST [08:00,22:00)다. 넓히기·좁히기·익일 종료를 지원하며 600회는 창 단위다. updateScheduleSettings는 시작=끝을 422 BUSINESS_WINDOW_START_EQUALS_END로 거절하고 기존 설정을 유지한다. 예정 브라우저 작업이 새 창 밖에 있으면 저장 후 200 ScheduleSettingsResult의 warnings에 BUSINESS_WINDOW_OUTSIDE_SCHEDULE을 담는다. 경고에는 점검·수집·전송 구분과 예정 시각이 포함되며 좁히기와 넓히기에 같은 경고를 사용한다. 변경한 업무 시간은 다음 창부터 적용하고 진행 중인 창의 사용량은 유지한다. 창 밖 읽기/세션 점검은 건너뛰고 다음 기존 예약의 조회 창으로 이어받는다. 창 밖 쓰기는 다음 창 시작이 긴급 기준보다 앞이면 이월, 아니면 예정 시각에 판매자 직접 예외다. 서버 API/파일 해석/포털/가림/PC 알림은 이 창 제한을 받지 않는다. 카카오 Excel 공유 창·AI 로컬 실행의 업무 창과 일반 브라우저 예산 분류는 기술 수렴에서 분리한다.
 
-### 연결별 설정·공급처 연락처·로그인 관측 (R43/R44)
+### 연결별 설정·공급처 연락처·로그인 관측 (R43/R44·R53)
+
+`ScheduleSettings.revision`은 공통 `schedule_settings.mutation_revision`, `connections[].revision`(`ConnectionScheduleSettings`)과 `Connection.revision`은 같은 `channel_connections.mutation_revision`이다. 연결 전용 설정 판을 따로 만들지 않는다. 선택 수집·해당 연결 order.ack, 실제 연결 구성/권한·계정/자격 세대·상태의 변경은 같은 transaction에서 연결 root를 올린다. 시험 결과나 해제 접수/완료로 전제가 실제 달라진 뒤 옛 `connections[].expectedRevision`은 412 VERSION_CONFLICT다. 상태·세대가 그대로인 시험 관측·heartbeat·관측시각만의 갱신은 판을 올리지 않는다.
+
+`defaultTimes`는 KST(Asia/Seoul) 정규 `HH:MM` 1~24개의 중복 없는 배열이다. 요청 배열 위치를 `schedule_default_slots.position`에 저장하고 GET/PUT 결과는 position 오름차순으로 복원한다. 예를 들어 `["18:00", "09:00"]`는 그대로 응답하며 시각순 정렬·중복 제거를 하지 않는다. 빈 배열·25개 이상·중복·비정규 형식은 기존 422 VALIDATION_FAILED다. 시각/순서의 실질 변경은 공통 root를 한 번 올리고, 다른 공통 설정도 그대로인 동일 배열 재입력이나 연결 행만 변경하면 공통 root는 올리지 않는다. 공통 설정·슬롯 전체 교체·포함 연결 설정은 하나의 transaction이다. `PUT /v1/schedule-settings`는 공통 `X-Expected-Revision`과 포함 연결의 `expectedRevision`을 모두 검사하며, 하나라도 충돌하면 전체 변경 없이 412 후 연결·공통 일정을 재조회한다. 현재 권한/소속은 별도로 재검사하고 재인가 뒤 같은 receipt 재생을 CAS보다 먼저 처리한다. 정규10진 안전 정수·누락428/형식400 계약은 §2를 유지한다.
 
 `ScheduleSettings`의 공통 revision/defaultTimes/browserWindow와 `connections[]`의 connectionId/revision/선택 수집/autoOrderAck를 구별한다. defaultTimes는 **상품 첫 스케줄 설정의 미리 채우는 제안**이며 기존 상품/옵션·확정 발생분을 고치지 않는다. 선택 주기 수집은 연결별 명시 설정(신규 꺼짐, 켤 때15분 이상), 자동 발주확인은 연결별(신규 켬, 토스 P-11/12 조건)이다. 전역 상속/덮어쓰기는 없다. `ScheduleSettingsUpdate`는 공통 X-Expected-Revision과 각 connectionId/expectedRevision을 검사해 한 transaction으로 저장하고 미포함 연결은 유지한다. 신규 기본값만 승인됐으므로 구 값 추정 이관은 없다. 저장 후 새 예약에 그때 유효한 판을 쓰며 이미 예약/인수한 입력·시각을 조용히 바꾸지 않는다. 업무 창 변경은 다음 창부터, 진행 창/사용 예산 유지다.
 
 공급처의 confirmationDueMinutes는30~1440 정수 또는null이다. null은 **미설정 그대로 저장**하고 유효 전달 시각+120분을 조회/스케줄링에 적용한다. 카톡은 검증된 전달 웹훅/판매자 보냈어요 시각을 쓰며, 변경 시 아직 기한 전인 미확인 차수의 같은 전달 시각에 새 값을 적용한다. 이미 지난 기한의 판정을 되돌리지 않고 DEC-017 긴급 기준은 독립이다. contact_ref는 기존 불투명 참조이며 이름/등록 휴대폰/선택 이메일의 1:1 supplier_contacts 역할 분리 암호화는 T277-17 저장 후보다. 승인 출처 확인 전 기존 값을 형식/기본값으로 추정 이관하지 않는다.
+
+대표 웹은 기존 `GET /v1/suppliers`(`listSuppliers`)의 `SupplierPage/Supplier`에서 contactName·phone·email을 받는다. email은 미등록일 때만 null이며 필수 연락처 조회 실패를 null/빈 성공으로 바꾸지 않는다. web은 현재 대표 세션·가입/계정 상태를 확인하고 자신의 seller 범위에서 조회한 페이지의 supplier ID만 기존 worker 비공개 리스너 `POST /internal/v1/supplier-contacts/resolve`로 한정 전달한다. 기존 web→worker 서비스 인증에 **공급처 연락처 조회 목적·현재 actor/세션 참조·seller ID·요청 supplier IDs**를 결합한다. seller/역할을 브라우저 입력·헤더에서 받지 않는다. worker는 호출자/목적과 현재 세션·대표 권한, 동일 seller의 각 공급처·연락처 소속/조회 가능 상태를 다시 확인한 뒤 worker 전용 키로 해당 행만 복호화하여 **supplier ID별 이름·휴대폰·선택 이메일**만 내부 응답한다. web은 ID로 대응해 기존 Supplier DTO를 조립한다.
+
+내부 resolve는 Caddy·브라우저·공급사 포털·실행기에 공개하지 않는다. 키·암호문·contact_ref는 web에 전달하지 않고 필요한 평문은 응답 조립 메모리에서만 사용한다. 내부/대표 응답은 `Cache-Control: no-store`; 평문을 log/trace·event·receipt·outbox·캐시에 복제하지 않는다. 세션/대표·타 tenant 거절은 기존 401/403/404, worker/키 장애·필수 연락처 투영 불가는 기존 503 TEMPORARILY_UNAVAILABLE이다. 타 seller 존재 힌트와 contact_ref 추정 변환은 금지다. 기존 `createSupplier`/`updateSupplier`의 Supplier 응답과 접수 재생도 현재 권한을 다시 검사한 같은 제한 투영을 쓰며 receipt에는 상태/결과 참조만 둔다. 이 절은 기존 내부 서비스 인증의 의미 경계이며 새로운 wire 필드·인증 방식이나 worker 구현을 정의하지 않는다.
 
 플랫폼은 seller+supplier 현재 연결 한 개를 supplier CAS·부분 UNIQUE로 교체한다. 같은 계정·방식 업데이트는 내부 ID 유지, 다른 계정은 옛 이력을 보존한 새 scope다. browser/manual의 externalAccountId:null은 허용하며 manual은 자동 임대 없음, browser null은 외부 ID 미확인이다. 임의 계정/동작 권한으로 채우지 않고 등록 내부 scope·검증된 세션/커넥터 조건으로 판단한다. ID 확인 가능 여부는 어댑터 PoC, 현 NOT NULL DDL 변경은 T277-17 소유다.
 
@@ -384,7 +408,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Listing.suggestions | mapping_proposals(candidate_option_id, input_revision, status, origin, confidence) | 대응/파생 |
 | Listing.externalUrl | provider+external_product_id로 허용 판매처 URL 생성; 저장 열 아님 | 대응/파생 |
 | Connection.id | channel_connections.id | 대응/파생 |
-| Connection.revision | channel_connections.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
+| Connection.revision | channel_connections.mutation_revision, ConnectionScheduleSettings와 같은 root. HTTP validator 아님 | R53 수용·T277-17 저장/소비자 검증 선행 |
 | Connection.provider | channel_connections.provider → toss_shopping 직렬화 | 대응/파생 |
 | Connection.externalAccountId | channel_connections.external_account_id | 대응/파생 |
 | Connection.name | sales_sources.label | 대응/파생 |
@@ -403,9 +427,9 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Supplier.name | suppliers.name | 대응/파생 |
 | Supplier.type | suppliers.kind(supplier/self/3pl) 표시 변환 | 대응/파생 |
 | Supplier.channel | suppliers.delivery_channel | 대응/파생 |
-| Supplier.contactName | 불투명 contact_ref와 구분한1:1 역할 암호화 연락처 후보 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
-| Supplier.phone | 1:1 연락처의 등록 휴대폰 암호화 후보, 승인 출처 전 추정 이관 금지 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
-| Supplier.email | 1:1 연락처의 선택 이메일 암호화 후보 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
+| Supplier.contactName | 1:1 supplier_contacts의 worker 제한 복호화→ID 대응 대표 응답 투영, web에 키/contact_ref 없음 | R53 수용·T277-17 저장/worker·소비자 검증 선행 |
+| Supplier.phone | 같은 제한 경로의 등록 휴대폰. 승인 출처 전 추정 이관 금지 | R53 수용·T277-17 저장/worker·소비자 검증 선행 |
+| Supplier.email | 같은 제한 경로의 선택 이메일. 미등록일 때만 null, 투영 장애503 | R53 수용·T277-17 저장/worker·소비자 검증 선행 |
 | Supplier.mode | suppliers.send_mode | 대응/파생 |
 | Supplier.templateFileId | suppliers.template_asset_id | 대응/파생 |
 | Supplier.confirmationDueMinutes | 30~1440 또는null(미설정 유지), 유효 전달 시각+120분 파생 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
@@ -692,8 +716,9 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Preparation.readyProductCount | DB-INVARIANT-10: 활성 판매 상품 중 활성 옵션 모두 구성 SKU/동일 공급처/유효 스케줄이 있는 상품 COUNT | 대응/파생 |
 | Preparation.activeProductCount | 중지/삭제 제외, 직접/SNS 포함 상품 COUNT | 대응/파생 |
 | Preparation.asOf | DB 조회 스냅샷 시각 | 대응/파생 |
-| ScheduleSettings.revision | schedule_settings.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
-| ScheduleSettings.defaultTimes | schedule_slots.local_time 기본값 표시, 전역 저장 구조 KG-06 | 수렴 필요 |
+| ScheduleSettings.revision | schedule_settings.mutation_revision, 공통 설정·슬롯 전체 교체의 실질 변경에 단일 증분/no-op 유지. HTTP validator 아님 | R53 수용·T277-17 저장/소비자 검증 선행 |
+| ScheduleSettings.defaultTimes / ScheduleSettingsUpdate.defaultTimes | schedule_default_slots(seller_id,position,local_time). KST HH:MM 1~24개·중복 없음, 입력 위치 저장→position 오름차순 응답 | R53 수용·T277-17 저장/순서 검증 선행 |
+| ConnectionScheduleSettings.revision / ConnectionScheduleUpdate.expectedRevision | Connection.revision과 같은 channel_connections.mutation_revision. 실제 시험/해제 전제 변경 뒤 이전 판412, 순수 관측 제외 | R53 수용·T277-17 저장/소비자 검증 선행 |
 | ScheduleSettings.timezone | sellers.timezone=Asia/Seoul | 대응/파생 |
 | ScheduleSettings.collectLeadMinutes | BR-006 상수 45, schedule_occurrences.collect_at=scheduled_at−45분 | 대응/파생 |
 | ScheduleSettings.connections[].optionalCollectionEnabled | 명시 connectionId/해당 revision 범위의 값. 전역 상속/덮어쓰기 없음 | R44·T277-17 저장 선행 |
@@ -841,9 +866,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | refreshProductList | POST /connections/{connectionId}/products/refresh | owner | 없음 | 202:CommandReceipt |
 | getScheduleSettings | GET /schedule-settings | owner | 없음 | 200:ScheduleSettings |
 | updateScheduleSettings | PUT /schedule-settings | owner | ScheduleSettingsUpdate | 200:ScheduleSettingsResult |
-| listSuppliers | GET /suppliers | owner | 없음 | 200:SupplierPage |
-| createSupplier | POST /suppliers | owner | object | 201:Supplier |
-| updateSupplier | PUT /suppliers/{supplierId} | owner | object | 200:Supplier |
+| listSuppliers | GET /suppliers | owner | 없음 | 200:SupplierPage — 현재 대표·seller 범위의 worker 제한 연락처 투영 |
+| createSupplier | POST /suppliers | owner | object | 201:Supplier — 현재 권한 재검사·동일 제한 투영 |
+| updateSupplier | PUT /suppliers/{supplierId} | owner | object | 200:Supplier — 재생도 현재 권한 재검사·동일 제한 투영 |
 | listOrders | GET /orders | owner | 없음 | 200:OrderPage |
 | getOrder | GET /orders/{orderItemId} | owner | 없음 | 200:OrderItem |
 | recordTracking | PUT /orders/{orderItemId}/tracking | owner | object | 200:OrderItem |
@@ -984,7 +1009,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | disconnectConnection | X-Expected-Revision | TRN-CON-10 연결됨→해제됨; TRN-CON-11 재인증필요→해제됨 | 대표만. 진행 중 쓰기·결과 불명은 확인까지 drain, 신규 선점 즉시 금지. 완료 뒤 자격 파기·예약 취소, 주문 이력 유지. |
 | collectConnection | 행/입력 판 또는 기술 멱등 | TRN-JOB-01 예약됨→실행중; TRN-JOB-02 예약됨→건너뜀 | 같은 계정 동시 1, 정기 수집과 중복 창은 합친다. 토스 클레임 목록 15분 하한 준수. 건너뛴 조회 창은 다음 성공이 이어받는다. |
 | refreshProductList | 행/입력 판 또는 기술 멱등 | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. |
-| updateScheduleSettings | X-Expected-Revision | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. | 공통 X-Expected-Revision + connections 행별 expectedRevision. 첫 일정 제안·연결 명시 설정만, 다음 창 적용/진행 창·기존 예약 불변. |
+| updateScheduleSettings | X-Expected-Revision | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. | 공통 schedule_settings root의 X-Expected-Revision + connections 행별 공통 연결 root expectedRevision. 어느 판이든 충돌하면 전체412·재조회. 설정/슬롯 전체 교체 원자성·공통 단일 증분/no-op·position 순서. 첫 제안/다음 창 적용·진행 창/기존 예약 불변. |
 | createSupplier | 행/입력 판 또는 기술 멱등 | 대표만. 원 공급처 양식·해당 공급처 범위 검증. 플랫폼 비밀번호 입력 없음, 채널 업체 검증 전 conditional. | 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. |
 | updateSupplier | X-Expected-Revision | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. |
 | recordTracking | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. |

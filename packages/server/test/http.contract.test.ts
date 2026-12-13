@@ -6,7 +6,7 @@ import { commandSchema, commandReceiptSchema, errorStatus, problemSchema, fieldE
 import { ApiError, problemResponse } from "../src/problem.ts";
 
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
-describe("API draft.4 실제 규범 대조", () => {
+describe("API draft.5 실제 규범 대조", () => {
   it("오류 code와 HTTP status 전체가 승인 responses 정의와 같다", () => {
     const mapped: Record<string, number> = {};
     for (const [name, value] of Object.entries(api.components.responses) as [string, { description: string }][]) {
@@ -70,5 +70,162 @@ describe("API draft.4 실제 규범 대조", () => {
       expect(problemSchema.safeParse({ ...problem, code, accountClosure }).success).toBe(false);
       expect(problemSchema.safeParse({ ...problem, code }).success).toBe(true);
     }
+  });
+});
+
+
+// OpenAPI를 직접 읽는 계약 회귀다. DB CAS·worker 인증/복호화의 실행 시험은 각 소비자 PR에서 한다.
+describe("R53 연결 일정·대표 공급처 연락처 계약", () => {
+  const schemas = api.components.schemas;
+  const schedule = api.paths["/schedule-settings"];
+  const supplierOperations = [
+    api.paths["/suppliers"].get,
+    api.paths["/suppliers"].post,
+    api.paths["/suppliers/{supplierId}"].put,
+  ];
+
+  for (const name of ["ScheduleSettings", "ScheduleSettingsUpdate"]) {
+    const times = z.fromJSONSchema(schemas[name].properties.defaultTimes);
+    it(`${name}는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다`, () => {
+      const allHours = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
+      expect(times.parse(["00:00"])).toEqual(["00:00"]);
+      expect(times.parse(allHours)).toEqual(allHours);
+      expect(times.parse(["18:00", "09:00", "23:59"])).toEqual(["18:00", "09:00", "23:59"]);
+      for (const example of schemas[name].properties.defaultTimes.examples) {
+        expect(times.parse(example)).toEqual(example);
+      }
+    });
+    it.each([
+      ["빈 배열", []],
+      ["25개", Array.from({ length: 25 }, (_, minute) => `09:${String(minute).padStart(2, "0")}`)],
+      ["중복", ["09:00", "09:00"]],
+      ["24시", ["24:00"]],
+      ["60분", ["09:60"]],
+      ["시 앞자리 누락", ["9:00"]],
+      ["분 앞자리 누락", ["09:0"]],
+      ["초 포함", ["09:00:00"]],
+      ["오프셋 포함", ["09:00+09:00"]],
+      ["앞 공백", [" 09:00"]],
+      ["뒤 공백", ["09:00 "]],
+      ["후행 개행", ["09:00\n"]],
+      ["문자열 아닌 시각", [900]],
+      ["null", null],
+    ])(`${name}의 잘못된 값 거절: %s`, (_label, value) => {
+      expect(times.safeParse(value).success).toBe(false);
+    });
+  }
+
+  it("두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다", () => {
+    const source = schemas.Connection.properties.revision["x-db-proposed-source"];
+    expect(source).toBe("channel_connections.mutation_revision");
+    expect(schemas.ConnectionScheduleSettings.properties.revision["x-db-proposed-source"]).toBe(source);
+    expect(schemas.ConnectionScheduleUpdate.properties.expectedRevision["x-db-proposed-source"]).toBe(source);
+    expect(schemas.ScheduleSettings.properties.revision["x-db-proposed-source"]).toBe("schedule_settings.mutation_revision");
+    for (const field of [schemas.Connection.properties.revision, schemas.ConnectionScheduleSettings.properties.revision,
+      schemas.ConnectionScheduleUpdate.properties.expectedRevision, schemas.ScheduleSettings.properties.revision]) {
+      expect(field.$ref).toBe("#/components/schemas/Revision");
+    }
+    expect(schemas.ScheduleSettings.properties.connections.items.$ref).toBe("#/components/schemas/ConnectionScheduleSettings");
+    expect(schemas.ScheduleSettingsUpdate.properties.connections.items.$ref).toBe("#/components/schemas/ConnectionScheduleUpdate");
+    expect(schedule.put.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    expect(schedule.put.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/ScheduleSettingsUpdate");
+    expect(schedule.put.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/ScheduleSettingsResult");
+    expect(schemas.ScheduleSettingsResult.properties.settings.$ref).toBe(schedule.get.responses["200"].content["application/json"].schema.$ref);
+    expect(schedule.put["x-error-codes"]["412"]).toContain("VERSION_CONFLICT");
+    expect(schedule.put["x-error-codes"]["422"]).toContain("VALIDATION_FAILED");
+    expect(schedule.put["x-error-codes"]["428"]).toContain("PRECONDITION_REQUIRED");
+  });
+
+  it("연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다", () => {
+    const revision = z.fromJSONSchema(schemas.Revision);
+    const headerSchema = api.components.parameters.ExpectedRevision.schema;
+    // Zod는 type 없는 pattern 분기를 변환하지 않으므로 부모가 보장하는 string 타입을 명시한다.
+    const header = z.fromJSONSchema({ ...headerSchema,
+      allOf: headerSchema.allOf.map((constraint: object) => ({ type: headerSchema.type, ...constraint })),
+    });
+    for (const value of [0, 1, Number.MAX_SAFE_INTEGER]) {
+      expect(revision.safeParse(value).success).toBe(true);
+      expect(header.safeParse(String(value)).success).toBe(true);
+    }
+    for (const value of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, "1", null]) {
+      expect(revision.safeParse(value).success).toBe(false);
+    }
+    for (const value of ["", "01", "+1", "-1", "1.0", "1e0", '"1"', " 1", "1 ", "1\n", "9007199254740992"]) {
+      expect(header.safeParse(value).success).toBe(false);
+    }
+  });
+
+  it("연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다", () => {
+    // 응답이 감싼 DTO도 따라가서 공개/포털/실행기로의 간접 Supplier 노출을 탐지한다.
+    function reachesSupplier(value: unknown, seen = new Set<string>()): boolean {
+      if (!value || typeof value !== "object") return false;
+      const ref = (value as { $ref?: string }).$ref;
+      if (ref === "#/components/schemas/Supplier") return true;
+      if (ref && !seen.has(ref)) {
+        seen.add(ref);
+        const target = ref.slice(2).split("/").reduce((node, key) => node[key], api);
+        if (reachesSupplier(target, seen)) return true;
+      }
+      return Object.values(value).some(child => reachesSupplier(child, seen));
+    }
+    const exposed = [];
+    for (const path of Object.values(api.paths) as Record<string, { operationId: string; responses?: unknown }>[]) {
+      for (const operation of Object.values(path)) {
+        if (reachesSupplier(operation.responses)) exposed.push(operation.operationId);
+      }
+    }
+    expect(exposed.sort()).toEqual(supplierOperations.map(op => op.operationId).sort());
+    expect(api["x-supplier-contact-projection"].operations.slice().sort()).toEqual(exposed);
+    expect(Object.keys(api.paths).some(path => path.includes("/internal/") || path.includes("supplier-contacts"))).toBe(false);
+    for (const operation of supplierOperations) {
+      expect(operation["x-actor"]).toBe("owner");
+      expect(operation.security).toEqual(operation["x-state-changing"]
+        ? [{ SellerSession: [], SellerCsrf: [] }] : [{ SellerSession: [] }]);
+      expect(operation["x-contact-projection"]).toContain("x-supplier-contact-projection");
+      for (const status of ["401", "403", "404", "503"]) {
+        expect(operation.responses[status].$ref).toBe(`#/components/responses/Error${status}`);
+      }
+      expect(operation["x-error-codes"]["503"]).toContain("TEMPORARILY_UNAVAILABLE");
+      for (const [status, response] of Object.entries(operation.responses) as [string, { headers?: Record<string, { schema: { const: string } }> }][]) {
+        if (status.startsWith("2")) expect(response.headers?.["Cache-Control"]?.schema.const).toBe("no-store");
+      }
+    }
+  });
+
+  it("기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다", () => {
+    expect(schemas.Supplier.additionalProperties).toBe(false);
+    for (const field of ["contactName", "phone", "email"]) expect(schemas.Supplier.required).toContain(field);
+    const contactName = z.fromJSONSchema(schemas.Supplier.properties.contactName);
+    const phone = z.fromJSONSchema(schemas.Supplier.properties.phone);
+    const email = z.fromJSONSchema(schemas.Supplier.properties.email);
+    expect(contactName.safeParse("합성 담당자").success).toBe(true);
+    expect(phone.safeParse("01000000000").success).toBe(true);
+    for (const value of [null, ""]) {
+      expect(contactName.safeParse(value).success).toBe(false);
+      expect(phone.safeParse(value).success).toBe(false);
+    }
+    expect(email.safeParse(null).success).toBe(true);
+    expect(email.safeParse("fixture@example.invalid").success).toBe(true);
+    expect(email.safeParse("").success).toBe(false);
+    for (const field of ["key", "ciphertext", "contact_ref", "contactRef", "sellerId", "role"]) {
+      expect(schemas.Supplier.properties).not.toHaveProperty(field);
+    }
+    expect(schemas.SupplierPage.properties.items.items.$ref).toBe("#/components/schemas/Supplier");
+  });
+});
+
+describe("R52의 구 ETag 설명 네 곳", () => {
+  const startWrite = api.paths["/runner/jobs/{jobId}/write-start"].post.requestBody.content["application/json"].schema.properties;
+  const accept = api.paths["/ai/proposals/{taskId}/accept"].post.requestBody.content["application/json"].schema.properties;
+  it.each([
+    ["startJobWrite.targetRevision", startWrite.targetRevision],
+    ["startJobWrite.shipmentRevision", startWrite.shipmentRevision.anyOf[0]],
+    ["acceptAIProposal.proposalRevision", accept.proposalRevision],
+    ["RowResult.revision", api.components.schemas.RowResult.properties.revision.anyOf[0]],
+  ])("%s: 기존 검증 보존·HTTP validator와 쓰기 판 구별", (_name, schema) => {
+    const { description, ...validation } = schema;
+    expect(validation).toEqual({ type: "integer", minimum: 0 });
+    expect(description).toContain("X-Expected-Revision");
+    expect(description).not.toContain("ETag는 큰따옴표");
   });
 });
