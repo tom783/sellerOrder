@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be"
+      "sha256": "a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819"
     }
   },
   "stories": [
@@ -3543,6 +3543,19 @@
           "feedback": "“자동 해소”",
           "effects": "예약 취소",
           "policy_ids": []
+        },
+        {
+          "id": "TRN-EXC-12",
+          "from": "담당중",
+          "to": "자동해소됨",
+          "actor": "시스템",
+          "event": "원인 해소 감지(다음 수집 성공·공급사 확인 도착 등)",
+          "condition": "BR-014 원인 상태가 실제로 해소됨을 시스템이 재검증",
+          "feedback": "담당자가 보던 줄에 “자동 해소(시각·이유)” 표시를 남기고 목록에서 “자동 해소”로 이동",
+          "effects": "알림 없음. 판매자가 그 예외로 하던 조치 화면은 닫지 않고 “이미 해소됐어요”를 보임",
+          "policy_ids": [
+            "BR-014"
+          ]
         }
       ],
       "policy_ids": [
@@ -6016,6 +6029,27 @@
       ]
     },
     {
+      "id": "SCN-EXC-07",
+      "behavior_id": "BEH-EXC",
+      "kind": "boundary",
+      "given_state": "열림",
+      "steps": [
+        "TRN-EXC-01",
+        "TRN-EXC-12"
+      ],
+      "expected_state": "자동해소됨",
+      "expected": [
+        "판매자가 “수집 지연” 예외를 열어 담당중일 때 다음 수집이 성공하면 예외가 자동 해소되고 그 줄에 “자동 해소(시각·이유)”가 남는다",
+        "알림은 보내지 않고, 판매자가 보던 조치 화면에는 “이미 해소됐어요”가 보인다",
+        "금지: 담당중이라는 이유로 해소된 예외를 열린 채 둠"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-014"
+      ],
+      "nonvisual_reason": "예외함 자동 해소 표시는 SCN-EXC-01과 같은 화면"
+    },
+    {
       "id": "SCN-INT-01",
       "behavior_id": "BEH-INTAKE",
       "kind": "normal",
@@ -7998,6 +8032,13 @@
             "SCN-DEV-07"
           ],
           "outcome": "다시 연결·업데이트하면 작업이 이어지고, 연결을 끊으면 기기 키를 폐기"
+        },
+        {
+          "condition": "판매자가 열어 담당 중인 예외의 원인이 저절로 풀림",
+          "scenario_ids": [
+            "SCN-EXC-07"
+          ],
+          "outcome": "자동 해소로 닫히고 표시만 남음, 알림 없음"
         }
       ],
       "invariants": [
