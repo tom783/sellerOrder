@@ -78,3 +78,6 @@
 - 2026-12-13 · T277-13 · 데이터베이스 설계 · API draft.3의 134 DTO·inline을 DB draft.5와 대조했다. R29로 GAP-09 저장/CAS는 모듈 첫 스키마 PR 전, GAP-10 공개 주문서·GAP-11 인증은 타입 생성/구현 전 담당 수렴으로 확정했다.
 - 2026-12-13 · T236-64 · 서비스 기획 총괄 · 상태 전이를 더하면 같은 작업에서 수용 사례·정책 연결·여정 대안을 넣고 sync_spec 뒤 validate_plan --gate draft 0건을 확인한다(r7 실행기 기기 전이가 빠져 검사가 실패했음)
 - 2026-12-13 · T236-65 · 서비스 기획 총괄 · 오너 답으로 DEC-035(버린 주문 연락처 30일·초안 7일 자동 폐기·가린 기록 5년, 탈퇴 30일) 확정, TRN-INT-10·SCN-INT-10 추가, draft 검사 0건. main은 PR로만.
+- 2026-12-13 · T277-15 · 개발 총괄 · 저장소 골격 확정: pnpm 워크스페이스(apps/web·worker·local, packages/contracts·db), Node 26.15.0, ORM은 Kysely+dbmate(SQL 마이그레이션, push 금지)
+- 2026-12-13 · T277-11 · 작업자 · CI는 PR 7잡이 81초(잡 합 4.05분)로 돌고, 앱 스크립트(ci:integration·ci:contract·ci:image-smoke·ci:e2e-smoke)·서버 Dockerfile이 생기기 전까지는 경고로 보류한다. 월 예상 1200분으로 Free 포함분 안.
+- 2026-12-13 · T277-12 · DevOps · 승인 관문은 A안(Free 유지+대체 관문): main은 PR·head SHA 7잡 녹색 확인으로만, production은 배포마다 오너 승인 뒤 DevOps만 dispatch, 배포 OIDC는 불변 sub(계정·저장소 ID)+main+워크플로 파일로 묶음(CI_PLAN 4-1절)
