@@ -1,0 +1,25 @@
+{
+  "name": "@sellerorder/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "unit": "vitest run",
+    "db:new": "dbmate --migrations-dir ./migrations new",
+    "db:status": "dbmate --migrations-dir ./migrations status",
+    "db:migrate": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql --strict --migration-lock migrate",
+    "db:dump": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql dump"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "dbmate": "2.39.0"
+  }
+}

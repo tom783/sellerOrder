@@ -1,0 +1,15 @@
+{
+  "name": "@sellerorder/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "unit": "vitest run"
+  },
+  "dependencies": {
+    "@sellerorder/contracts": "workspace:*"
+  }
+}
