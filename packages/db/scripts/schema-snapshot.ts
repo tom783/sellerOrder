@@ -17,8 +17,8 @@ try {
   const versions = (await client.query<{ version: string }>("SELECT version FROM schema_migrations ORDER BY version")).rows.map((row) => row.version);
   const files = (await readdir(new URL("../migrations/", import.meta.url))).filter((file) => file.endsWith(".sql")).sort();
   assert.deepEqual(versions, files.map((file) => file.split("_")[0]), "적용 이력과 migration 파일 집합 불일치");
-  const checksums: Record<string, string> = {};
-  for (const file of files) checksums[file] = createHash("sha256").update(await readFile(new URL(`../migrations/${file}`, import.meta.url))).digest("hex");
+  const checksums: { file: string; sha256: string }[] = [];
+  for (const file of files) checksums.push({ file, sha256: createHash("sha256").update(await readFile(new URL(`../migrations/${file}`, import.meta.url))).digest("hex") });
   const roles = (await client.query("SELECT rolname,rolsuper,rolcanlogin,rolbypassrls,pg_has_role(oid,'sellerorder_owner','MEMBER') owner_member FROM pg_roles WHERE rolname LIKE 'sellerorder_%' ORDER BY rolname")).rows;
   const schema = (await client.query("SELECT nspname,pg_get_userbyid(nspowner) owner,(SELECT array_agg(x::text ORDER BY x::text) FROM unnest(nspacl) x) acl FROM pg_namespace WHERE nspname='public'")).rows;
   const tables = (await client.query(`SELECT c.relname,pg_get_userbyid(c.relowner) owner,c.relrowsecurity,c.relforcerowsecurity,

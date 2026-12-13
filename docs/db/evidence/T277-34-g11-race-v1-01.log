@@ -1,48 +1,171 @@
 출처: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-account-lifecycle@f77ef58d0d5015f5befde06509e9e9a8a77f0741 + 아래 개발 source
 분류 race-v1-01, 실제 PG17 전용 클러스터 /tmp/sellerorder-t27726-t27734-g11-p2dvk84g, 운영/실사용/외부 미실행
-{
-  "packages/db/scripts/g11-test-env.ts": "8309629f8e50d451307edd3ee718cc9dd487222852638211d803f604227c7feb",
-  "packages/db/scripts/verify-g11-concurrency.ts": "356081b80cf234f7bcb19565adf8e22dca853f0c6ef29013246c54728bcb5046",
-  "packages/db/README.md": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d",
-  "packages/db/migrations/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
-  "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
-  "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
-  "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
-  "packages/db/migrations/20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
-  "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
-  "packages/db/migrations/20261214063000_auth_lifecycle.sql": "db80aafa1579d40f488c340b1ddc747a165ac61609f62174b7e34cce8b32e332",
-  "packages/db/package.json": "e2f586d53cb28d1d393f92ceafc8e1060064e74de64581a3d73cd2b49d356fd2",
-  "packages/db/schema-security.json": "8c32a490b4b3889459ba5fc87f85b80338753209aaebca1c210be613a65b4634",
-  "packages/db/schema.sql": "0719e4cc7ff2dc106f9dad1af72170cc78600fe6cd659a48959e4ad6fb35a8b7",
-  "packages/db/scripts/fixtures/preflight-g09-before-r58.sql": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9",
-  "packages/db/scripts/g11-fixture.ts": "81375170bda7834a298199400ac0b7f49ff9c6c6c13836c4d8a0f27886cdd274",
-  "packages/db/scripts/generate-types.ts": "e72705552502c7af75f8509c17f8cf570136f9f08c73a7719cfa704aa64b02c5",
-  "packages/db/scripts/isolated-verification.ts": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d",
-  "packages/db/scripts/preflight-g09.sql": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df",
-  "packages/db/scripts/prepare-isolated.ts": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c",
-  "packages/db/scripts/schema-snapshot.ts": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f",
-  "packages/db/scripts/verify-constraints.ts": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c",
-  "packages/db/scripts/verify-g09-concurrency.ts": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518",
-  "packages/db/scripts/verify-g09-upgrade.ts": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63",
-  "packages/db/scripts/verify-g09.ts": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f",
-  "packages/db/scripts/verify-g11.ts": "cb1fbf7b160124c97924d7184106623b6d88aaef0b73d2267c96cf5ef5422913",
-  "packages/db/scripts/verify-migrations.ts": "0d0e4da6c924edc0cafd6d3919e6850310dd6dcbd14fa5a893d00e866f865ee1",
-  "packages/db/scripts/verify-r58-upgrade.ts": "17eb42b0c4fd2d754bf60a93fcd246131a95de8a679851c7b90557dea278eeb8",
-  "packages/db/scripts/verify-r58.ts": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f",
-  "packages/db/scripts/verify-r59-upgrade.ts": "81baa2c9f2b5b6ccc1acd4885f374c813713c34b1ac7152166ea856b70333460",
-  "packages/db/scripts/verify-r62.ts": "7dc5e7fa21d54a39e28e6551b1fcfef88cb627105dcecdb8388f1d01f5a7a250",
-  "packages/db/scripts/verify-retention-concurrency.ts": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e",
-  "packages/db/scripts/verify-retention-plans.ts": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178",
-  "packages/db/scripts/verify-retention-restore.ts": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63",
-  "packages/db/scripts/verify-retention-suite.ts": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730",
-  "packages/db/scripts/verify-retention-upgrade.ts": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468",
-  "packages/db/scripts/verify-retention.ts": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e",
-  "packages/db/src/database.ts": "7f2ce5694ae987e101a3dd9e1fc1f7888fcda8f10330e8ebd9847e8d97704bbd",
-  "packages/db/src/index.test.ts": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6",
-  "packages/db/src/index.ts": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776",
-  "packages/db/tsconfig.json": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
-}
+[
+  {
+    "path": "packages/db/scripts/g11-test-env.ts",
+    "sha256": "8309629f8e50d451307edd3ee718cc9dd487222852638211d803f604227c7feb"
+  },
+  {
+    "path": "packages/db/scripts/verify-g11-concurrency.ts",
+    "sha256": "356081b80cf234f7bcb19565adf8e22dca853f0c6ef29013246c54728bcb5046"
+  },
+  {
+    "path": "packages/db/README.md",
+    "sha256": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d"
+  },
+  {
+    "path": "packages/db/migrations/.gitkeep",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "packages/db/migrations/20261213133000_initial.sql",
+    "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+  },
+  {
+    "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+    "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+  },
+  {
+    "path": "packages/db/migrations/20261213143000_order_retention.sql",
+    "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+  },
+  {
+    "path": "packages/db/migrations/20261214021000_g09_core.sql",
+    "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+  },
+  {
+    "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+    "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+  },
+  {
+    "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+    "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+  },
+  {
+    "path": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+    "sha256": "db80aafa1579d40f488c340b1ddc747a165ac61609f62174b7e34cce8b32e332"
+  },
+  {
+    "path": "packages/db/package.json",
+    "sha256": "e2f586d53cb28d1d393f92ceafc8e1060064e74de64581a3d73cd2b49d356fd2"
+  },
+  {
+    "path": "packages/db/schema-security.json",
+    "sha256": "8c32a490b4b3889459ba5fc87f85b80338753209aaebca1c210be613a65b4634"
+  },
+  {
+    "path": "packages/db/schema.sql",
+    "sha256": "0719e4cc7ff2dc106f9dad1af72170cc78600fe6cd659a48959e4ad6fb35a8b7"
+  },
+  {
+    "path": "packages/db/scripts/fixtures/preflight-g09-before-r58.sql",
+    "sha256": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9"
+  },
+  {
+    "path": "packages/db/scripts/g11-fixture.ts",
+    "sha256": "81375170bda7834a298199400ac0b7f49ff9c6c6c13836c4d8a0f27886cdd274"
+  },
+  {
+    "path": "packages/db/scripts/generate-types.ts",
+    "sha256": "e72705552502c7af75f8509c17f8cf570136f9f08c73a7719cfa704aa64b02c5"
+  },
+  {
+    "path": "packages/db/scripts/isolated-verification.ts",
+    "sha256": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d"
+  },
+  {
+    "path": "packages/db/scripts/preflight-g09.sql",
+    "sha256": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df"
+  },
+  {
+    "path": "packages/db/scripts/prepare-isolated.ts",
+    "sha256": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c"
+  },
+  {
+    "path": "packages/db/scripts/schema-snapshot.ts",
+    "sha256": "c64ecc0cbe32f0d971646c76b3ef231bb59cdde91e60fb4aa0856d50b9716c2f"
+  },
+  {
+    "path": "packages/db/scripts/verify-constraints.ts",
+    "sha256": "b4f314bf2227eef74b820e7f91edf589405be9bf7df735e6a652e43d62c4058c"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09-concurrency.ts",
+    "sha256": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09-upgrade.ts",
+    "sha256": "37886a836c412b6b54793917b27a3d03ffe9dcbd6deb32ba6021cdfda9bc1a63"
+  },
+  {
+    "path": "packages/db/scripts/verify-g09.ts",
+    "sha256": "3e4caa525a4c3d77d74198fe357fa5d01b14c2376487efb5d0a75f8da118ae3f"
+  },
+  {
+    "path": "packages/db/scripts/verify-g11.ts",
+    "sha256": "cb1fbf7b160124c97924d7184106623b6d88aaef0b73d2267c96cf5ef5422913"
+  },
+  {
+    "path": "packages/db/scripts/verify-migrations.ts",
+    "sha256": "0d0e4da6c924edc0cafd6d3919e6850310dd6dcbd14fa5a893d00e866f865ee1"
+  },
+  {
+    "path": "packages/db/scripts/verify-r58-upgrade.ts",
+    "sha256": "17eb42b0c4fd2d754bf60a93fcd246131a95de8a679851c7b90557dea278eeb8"
+  },
+  {
+    "path": "packages/db/scripts/verify-r58.ts",
+    "sha256": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f"
+  },
+  {
+    "path": "packages/db/scripts/verify-r59-upgrade.ts",
+    "sha256": "81baa2c9f2b5b6ccc1acd4885f374c813713c34b1ac7152166ea856b70333460"
+  },
+  {
+    "path": "packages/db/scripts/verify-r62.ts",
+    "sha256": "7dc5e7fa21d54a39e28e6551b1fcfef88cb627105dcecdb8388f1d01f5a7a250"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-concurrency.ts",
+    "sha256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-plans.ts",
+    "sha256": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-restore.ts",
+    "sha256": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-suite.ts",
+    "sha256": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention-upgrade.ts",
+    "sha256": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468"
+  },
+  {
+    "path": "packages/db/scripts/verify-retention.ts",
+    "sha256": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e"
+  },
+  {
+    "path": "packages/db/src/database.ts",
+    "sha256": "7f2ce5694ae987e101a3dd9e1fc1f7888fcda8f10330e8ebd9847e8d97704bbd"
+  },
+  {
+    "path": "packages/db/src/index.test.ts",
+    "sha256": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6"
+  },
+  {
+    "path": "packages/db/src/index.ts",
+    "sha256": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776"
+  },
+  {
+    "path": "packages/db/tsconfig.json",
+    "sha256": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+  }
+]
 $ initdb -D /tmp/sellerorder-t27726-t27734-g11-p2dvk84g/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
 The files belonging to this database system will be owned by user "hellground".
 This user must also own the server process.

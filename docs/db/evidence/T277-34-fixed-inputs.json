@@ -3,13 +3,28 @@
   "worktree": "/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle",
   "branch": "tom783/T277-34-account-lifecycle",
   "merge_head": "f0c510cb829ceb6b36b7a41cbff23396cb052364",
-  "입력_커밋": {
-    "고정_main": "99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb",
-    "기획_API26_계보": "f45d5d62a0105583c4fa93aabc37bb8c6fb49008",
-    "API_draft5": "e98b253d1a7473da973f60f2aeb9c08e7357ab33",
-    "API_draft6": "8047184a819f2baaac3ace655fd5f374167e7457",
-    "기존_초안": "f83eed91c1ad17866203e2d40e3a205fb542d9c0"
-  },
+  "입력_커밋": [
+    {
+      "이름": "고정_main",
+      "commit": "99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb"
+    },
+    {
+      "이름": "기획_API26_계보",
+      "commit": "f45d5d62a0105583c4fa93aabc37bb8c6fb49008"
+    },
+    {
+      "이름": "API_draft5",
+      "commit": "e98b253d1a7473da973f60f2aeb9c08e7357ab33"
+    },
+    {
+      "이름": "API_draft6",
+      "commit": "8047184a819f2baaac3ace655fd5f374167e7457"
+    },
+    {
+      "이름": "기존_초안",
+      "commit": "f83eed91c1ad17866203e2d40e3a205fb542d9c0"
+    }
+  ],
   "고정main_조상": {
     "고정_main": true,
     "기획_API26_계보": true,

@@ -1,6 +1,6 @@
 # T277-34 G11 실제 검증·인수 기록
 
-출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · `tom783/T277-34-account-lifecycle` · 최종 실행 코드 **a8abc3f940f8da7cae0bc2f242b6f29eae83d072**. 최종 로컬 V2는 두 번째 실행의 **26명령 exit0**이며 이후 문서/wiki 추가는 [전체 실행 코드 SHA 동등성](evidence/T277-34-g11-final-source.json)으로 연결한다. 원격 CI/등급2 독립 검수/main 반영은 각각 별도 판정이다.
+출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle` · `tom783/T277-34-account-lifecycle` · 최종 실행 코드 **a8abc3f940f8da7cae0bc2f242b6f29eae83d072**. 최종 로컬 V2는 두 번째 실행의 **26명령 exit0**이며 인증/DB SQL·guard·schema.sql·타입/BE 실행 바이트는 [source SHA 증거](evidence/T277-34-g11-final-source.json)로 연결한다. 이후 checksum 출처 직렬화 비교 도구/메타데이터 두 파일의 예외 후보는7절에 분리했다. 원격 CI/등급2 독립 검수/main 반영은 각각 별도 판정이다.
 
 ## 1. 현재 결과와 입력
 
@@ -87,3 +87,13 @@ T277-40 원 commit **ff386d5112a6f8b95b87b8810b59fd1fbb6db7e3**의 유일 부모
 wiki-flush는 이 워크트리에 적용했다. 다음 판정은 초안 PR의 동일 head 필수7잡, 개발 총괄 등급2 독립 검수, 조정자의 main 반영이다. 이 ready 기록만으로 T277-34/항목301을 닫거나 AUTH-1 준비 완료라고 하지 않는다.
 
 미실행: 실제 외부 카카오/판매처·연락처 키·실제 서비스/운영 이미지·운영 DB·실제30일 경과·전체 파기/물리 잔존·백업/운영 복원·브라우저 시각 시험. CI의 amd64 모의 이미지/Caddy·보안 도구와 브라우저 보류 잡은 해당 원격 결과로만 판정하며 운영/시각 통과로 확대하지 않는다.
+
+## 7. 첫 원격 CI의 출처 digest 탐지와 후속 후보
+
+PR37 head1d14ba0의 [CI49174466358](https://github.com/tom783/sellerOrder/actions/runs/49174466358)은6잡 성공/static 실패다. gitleaks52건을 공식8.30.1 native 배포 checksum 대조 뒤 동일 source tree에서 재현했고, 모두 파일 SHA-256/Git commit 식별자임을 원 파일/행·Git 객체로 확인했다. [52건 분류/표기 이력](evidence/T277-34-gitleaks-provenance-format.json)에 남겼다. 실제 자격·비밀을 redaction/allowlist로 숨긴 것이 아니다.
+
+후보는 경로/판 이름을 JSON key로 두고 digest를 value로 붙이던 출처 표기를 명시 행(path 또는 file / sha256 또는 commit)으로 바꾼다. 로그는 출처 header만 재구성하며 stdout/stderr/exit 원문 JSON은 바꾸지 않는다. R61 고정 입력 원본은 d151726 Git 객체로 유지하고 현재 표시의 commit 값은 동일하다.
+
+DB 비교 도구 schema-snapshot.ts의 변경은 checksum list 직렬화2줄이며 SHA-256 계산·정렬·전체 비교/거부·ACL/역할/이력 검사와 보안 탐지 규칙은 유지했다. 실제 schema-security.json을 PG17 catalog에서 다시 생성했고, checksum7쌍/다른 metadata 전체·schema.sql이 이전 판과 같음을 정규형으로 대조했다. 고의 checksum drift 거부·타입/tsc/lint 등 [V1](evidence/T277-34-g11-checksum-format-v1-01.json)도 성공했고 [native gitleaks52→0](evidence/T277-34-checksum-format-review.json)을 확인했다.
+
+비교 도구 코드 바이트가 a8abc3f와 달라진 사실을 예외 표에 명시한다. 로컬 V2 상한2회를 소진했으므로 이 직렬화 전용 후보의 V1+동일 head CI 인수 여부를 조정자에게 요청하고 추가 전수는 실행하지 않았다. 현재 PR head의 static 실패를 성공/ready로 바꾸어 보고하지 않는다.
