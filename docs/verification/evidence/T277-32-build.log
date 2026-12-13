@@ -1,0 +1,27 @@
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+$ pnpm -r --if-present build
+apps/local build$ tsc -p tsconfig.build.json
+apps/web build$ next build
+apps/web build: ▲ Next.js 16.5.1 (Turbopack)
+apps/web build: ✓ Running next.config.ts took 94ms
+apps/local build: Done
+apps/web build:
+apps/web build:   Creating an optimized production build ...
+apps/web build: ✓ Compiled successfully in 354ms
+apps/web build:   Running TypeScript ...
+apps/web build:   Finished TypeScript in 1128ms ...
+apps/web build:   Collecting page data using 5 workers ...
+apps/web build:   Generating static pages using 5 workers (0/2) ...
+apps/web build: ✓ Generating static pages using 5 workers (2/2) in 57ms
+apps/web build:   Finalizing page optimization ...
+apps/web build:
+apps/web build: Route (app)
+apps/web build: ┌ ○ /_not-found
+apps/web build: ├ ƒ /health
+apps/web build: └ ƒ /v1/[...path]
+apps/web build:
+apps/web build:
+apps/web build: ○  (Static)   prerendered as static content
+apps/web build: ƒ  (Dynamic)  server-rendered on demand
+apps/web build:
+apps/web build: Done
