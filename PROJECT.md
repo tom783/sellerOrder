@@ -15,7 +15,7 @@
 | 디자인 | 디자인 총괄 | sellerOrder 디자인 채팅 | [목표] sellerOrder — 디자인 (#239) |
 
 ## 저장소·원본 문서
-- 로컬 경로: /Users/hellground/dev/sellerOrder · 원격: 없음
+- 로컬 경로: /Users/hellground/dev/sellerOrder · 원격: https://github.com/tom783/sellerOrder (비공개, 기본 브랜치 main)
 - 작업 규칙: 공용 스킬 `work-protocol`, 기획 `hellground-dev:product-plan`
 - 기획 원본:
   - **핵심 가치(상품이 기준, 오너 결정) — 먼저 읽는다. 디자인 착수·검수 기준**: [docs/CORE_VALUE.md](docs/CORE_VALUE.md)
