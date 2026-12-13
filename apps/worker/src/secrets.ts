@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const SECRET_NAMES = ["TOSS_ACCESS_KEY", "TOSS_SECRET_KEY"] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
@@ -22,6 +22,20 @@ export function isWithin(root: string, path: string): boolean {
   return part === "" || (part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part));
 }
 
+export async function assertOutsideGit(directory: string): Promise<void> {
+  for (;;) {
+    try {
+      await lstat(join(directory, ".git"));
+      throw new LocalSafetyError("LOCAL_REPOSITORY", "로컬 비밀·실데이터 위치는 다른 클론을 포함한 모든 Git 작업 트리 밖이어야 합니다.");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const parent = dirname(directory);
+    if (parent === directory) return;
+    directory = parent;
+  }
+}
+
 export async function canonicalDirectory(path: string): Promise<string> {
   if (!isAbsolute(path)) throw new LocalSafetyError("LOCAL_PATH", "저장 위치는 절대 경로여야 합니다.");
   const canonical = await realpath(path);
@@ -35,6 +49,7 @@ export async function canonicalDirectory(path: string): Promise<string> {
 export async function readPrivateFile(path: string, storageRoot: string, repository: string): Promise<string> {
   try {
     const canonical = await realpath(path);
+    await assertOutsideGit(dirname(canonical));
     const parent = await lstat(dirname(path));
     if (!isAbsolute(path) || canonical !== resolve(path) || !isWithin(storageRoot, canonical)
       || isWithin(repository, canonical) || parent.uid !== process.getuid?.() || (parent.mode & 0o777) !== 0o700) {

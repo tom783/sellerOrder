@@ -94,6 +94,8 @@ describe("로컬 비밀·실데이터 경계", () => {
     await writeFile(env.LOCAL_SECRET_FILE!, sentinel);
     await expect(store.getSecret("TOSS_ACCESS_KEY")).rejects.toThrow("LOCAL_SECRET_FORMAT");
     expect(formatChecks(await inspect())).not.toContain(sentinel);
+    await mkdir(join(folder, ".git"));
+    await expect(store.getSecret("TOSS_ACCESS_KEY")).rejects.toThrow("LOCAL_PRIVATE_FILE");
   });
 
   it("저장소 안 비밀·환경변수 비밀·검증 누락·D+7 초과를 거부한다", async () => {

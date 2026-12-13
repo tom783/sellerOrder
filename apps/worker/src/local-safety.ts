@@ -4,7 +4,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { canonicalDirectory, isWithin, localSecretStore, LocalSafetyError, readPrivateFile, SECRET_NAMES } from "./secrets.ts";
+import { assertOutsideGit, canonicalDirectory, isWithin, localSecretStore, LocalSafetyError, readPrivateFile, SECRET_NAMES } from "./secrets.ts";
 import type { SecretStore } from "./secrets.ts";
 
 const exec = promisify(execFile);
@@ -72,6 +72,7 @@ export async function inspectLocalData(env: Environment, options: { run?: Comman
   let volume: Record<string, unknown> = {};
   await check("전용 암호화 저장소", async () => {
     root = await canonicalDirectory(env.LOCAL_DATA_ROOT ?? "");
+    await assertOutsideGit(root);
     const rootStat = await lstat(root);
     require(rootStat.uid === process.getuid?.() && (rootStat.mode & 0o777) === 0o700, "LOCAL_STORAGE", "저장 루트는 현재 사용자 소유·700 권한이어야 합니다.");
     require(!isWithin(repo, root) && !isWithin(root, repo), "LOCAL_STORAGE", "저장 위치와 저장소는 서로 겹칠 수 없습니다.");
