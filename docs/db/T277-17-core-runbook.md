@@ -23,7 +23,7 @@ cleanup runtime 로그인은 cleanup만 상속/SET ROLE 가능하고 app/owner/a
 | 취소완료/발송완료 writer | 현재 유효 이행·claim·사건·원 시각과 typed 출처를 같은 transaction에 확정. 신규 최초 취소는 PR27의 판매처 시각 우선/없으면 확인 수집 시각. 보관 NULL 보류/현재 migration 시각 backfill 없음 |
 | 연락처 | 기존 opaque contact_ref 호환 원본과 신규 worker 암호문 write/resolve 책임을 BE가 명시. DB는 기존 NOT NULL 참조를 변환하지 않음. 현재 대표/세션/tenant 재인가·내부 서비스 인증/복호화·no-store·필수 투영 실패503은 실제 PO-1 통합에서 검증 |
 
-새 DB 제약을 소비하지 못하는 구 writer를 켜 둔 채 rollout하지 않는다. 특히 기존 F-1 `packages/server/test/foundation.integration.test.ts`의 order.collect 합성 enqueue도 같은 transaction의 입력 snapshot을 공급하도록 BE 소유 fixture를 전환해야 한다. DB 제약을 낮춰 통합 검사를 우회하지 않는다. 이 워커는 그 앱/BE 파일을 수정하지 않는다.
+새 DB 제약을 소비하지 못하는 구 writer를 켜 둔 채 rollout하지 않는다. 기존 F-1 `packages/server/test/foundation.integration.test.ts`의 order.collect 합성 enqueue는 풀스택 원본 b60b521을 author 보존 수용한211c79b에서 같은 transaction의 입력 snapshot을 공급하도록 전환했고 최종 BE16/16으로 영향 검증했다. 이 시험 fixture의 성공은 실제 신규 enqueue 소비자/F-2의 구현 완료가 아니다. DB worker는 앱/BE 파일을 직접 재작성하거나 제약을 낮추지 않았다.
 
 ## 적용·검증 명령 경계
 

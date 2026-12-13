@@ -1,0 +1,32 @@
+출처: 고정211c79b(category/base743ec5b/BE author b60b521 수용)·DB draft.7/API B·C draft.5. 새 소유 PG17/합성 자료만 사용. 과거 V2/작성자 V1/운영 실증과 구분.
+2026-12-13T18:41:00.576006+00:00
+원 stdout/stderr는 commands.raw.json과 각 SHA로 보존. 이 표시 로그는 행끝 공백만 정규화한다.
+$ /tmp/sellerorder-t27716-pg/install/bin/initdb -D /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data -l logfile start
+종료: 0
+$ /tmp/sellerorder-t27716-pg/install/bin/pg_ctl -D /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/data -l /var/folders/xz/8r25pmfx777b50z2z36_3wx00000gn/T/sellerorder-t27726-t27717-final-jhdub9lc/postgres.log start
+waiting for server to start.... stopped waiting
+pg_ctl: could not start server
+Examine the log output.
+종료: 1

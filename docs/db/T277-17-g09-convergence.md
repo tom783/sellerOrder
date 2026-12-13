@@ -346,3 +346,6 @@ DevOps 실행·중단·복구 인계: 승인한 exact PR head/checksum·26→1�
 조정자 msg_5ff8ad3db3b8은 R47/R48 메모의 `연결/실행기`를 표기 오차로 정정하고 공식 API draft.5의 `연결·실행기`를 저장 CHECK/시험/DB 계약에 그대로 쓰도록 승인했다. 위 보존 표도 이 정정을 따른다. 별도 응답 변환 계약은 없다. 지정 base743ec5b를 정상 merge한15616eca6dac7958289f040ff58efc0c1c17a259는 DB 파일을 바꾸지 않았고 B/C의 일정·연락처·CAS·예외 schema/operation/확장 블록은 e98b253과 바이트 동일하다. 충돌은 위키 도구가 양쪽에 추가한 두 기록뿐으로 Git union merge에서 모두 보존했다. 상세 [고정 입력/블록 hash](evidence/T277-17-core-base-category-inputs.json)를 따른다. 공급가 API/CI 소유자 commit은 통합 입력이며 T277-36/39를 이번 구현 범위로 흡수하지 않는다.
 
 R57 msg_765f36720826/조정자 msg_92150183b9cf에 따라 BE 담당자의 시험 fixture 한정 commit을 author 보존 cherry-pick으로 같은 PR32에 받을 예정이다. DB worker는 server 파일을 직접 작성하지 않는다. category/base/BE patch를 합친 코드 판에서 최종 DB V2·BE 영향·동일 head CI를 확인하며 과거 V2와 BE15/16·adapter PREPARE를 최종 결과로 재사용하지 않는다. 이 문서 반영 시점에는 BE patch 수용/최종 검증 전이며 전체 T277-17/다른 G09·운영 gate는 유지한다.
+
+
+후속 R56 msg_0a389d5db3ed/조정자 msg_2f0d2685d1aa: BE 원본 b60b521은211c79b로 author/patch를 보존해 수용했다. 합친 source의 실제 최종 DB V2·보관 영향/경합·BE16/16·계약117/117과 소스 지문 불변은 [최종 검증 기록](T277-17-core-verification.md)의 마지막 절에 고정한다. 앞 문단의 patch/최종 로컬 실행 대기는 이 결과로 해소됐고 원격 동일 head CI·리뷰/검수와 다른 G09·운영 gate는 계속 남는다.

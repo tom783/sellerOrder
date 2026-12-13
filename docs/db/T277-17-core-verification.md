@@ -2,7 +2,7 @@
 
 # T277-17 1차 저장 검증 기록
 
-대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+현재 최종 로컬 결과는 아래 **합친 source211c79b의 최종 V2**다. 그 앞의4개 V2·BE15/16·adapter PREPARE는 이전 코드 판의 증거로 보존한다. 대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
 
 ## 고정 입력·도구·실행 경계
 
@@ -45,9 +45,9 @@ DB bytea fixture는 실제 암호화/복호화 증거가 아니다. DB로 외부
 실행·중단/권한 전환·legacy 값 조사·roll-forward와 운영 미실행은 [runbook](T277-17-core-runbook.md)을 따른다. 공개 전체 기록/계정 파기는 여전히55000이고 실제 전체 파기 증거 전 재가입 차단을 유지한다.
 
 
-## 2026-12-14 최종 V2 코드 판별 실행과 실제 차단
+## 2026-12-14 이전4개 V2 코드 판과 당시 차단
 
-[V2 입력/출력 hash](evidence/T277-17-core-v2-inputs.json)·[전체 stdout/exit](evidence/T277-17-core-v2.log)에 최신 코드 판의 실행을 고정했다. **최신 DB V2 종료0**, 같은 사유 재실행0회다. 최초 판은 first, legacy 점검 NULL 순서/복구 ready를 보강한 판은 second 증거에 보존했다. 세 번째는 Job의 고정 계정/방식/명시 기한 및 알려진 kind별 read_write 우회를 보강한 새 코드 검증, 네 번째 최신 판은 전달/전체 확인 사건에서 대응 시각/시도를 누락하는 역방향을 보강한 검증이다. 네 판 모두 종료0이며 소스 hash가 다른 새 원인의 검증을 동결 반복과 구분한다. clean/history/checksum/drift/down·기존52개, 신규22개 직접 제약, 실제 로그인/두 세션 경합6묶음, 선행3개 자료 upgrade/기존FK OID·동작 보존/재실행·부적합55000 원자 rollback·사전 조사4항목0·89개 catalog/type 차이0을 실제 실행했다. 빈 DB와 upgrade/invalid DB는 모두 새로 만들었고 기존 운영/공유 DB는 접근하지 않았다.
+[V2 입력/출력 hash](evidence/T277-17-core-v2-inputs.json)·[전체 stdout/exit](evidence/T277-17-core-v2.log)에 최신 코드 판의 실행을 고정했다. **당시 DB V2 종료0**, 같은 사유 재실행0회다. 최초 판은 first, legacy 점검 NULL 순서/복구 ready를 보강한 판은 second 증거에 보존했다. 세 번째는 Job의 고정 계정/방식/명시 기한 및 알려진 kind별 read_write 우회를 보강한 새 코드 검증, 네 번째 최신 판은 전달/전체 확인 사건에서 대응 시각/시도를 누락하는 역방향을 보강한 검증이다. 네 판 모두 종료0이며 소스 hash가 다른 새 원인의 검증을 동결 반복과 구분한다. clean/history/checksum/drift/down·기존52개, 신규22개 직접 제약, 실제 로그인/두 세션 경합6묶음, 선행3개 자료 upgrade/기존FK OID·동작 보존/재실행·부적합55000 원자 rollback·사전 조사4항목0·89개 catalog/type 차이0을 실제 실행했다. 빈 DB와 upgrade/invalid DB는 모두 새로 만들었고 기존 운영/공유 DB는 접근하지 않았다.
 
 추가 [BE 기초 통합 영향](evidence/T277-17-core-be-impact.log)은 **16개 중15개 통과·1개 실패, 실제 command exit1**이다. foundation.integration.test.ts:229의 snapshot 없는 order.collect autocommit이 `enqueue 입력/최초 예정 시각/정책판 누락·불일치`로 거부된다. 새 DB 제약은 유지하고 BE 소유 fixture를 같은 transaction의 typed enqueue로 바꿔야 한다. 이를 DB V2 통과로 덮거나 BE/운영 통합 완료로 보고하지 않는다.
 
@@ -65,3 +65,27 @@ PSQL 표 출력의 행 끝 공백은 diff 검사에 맞춰 정규화했다. [원
 지정 base743ec5ba6f59cfc734aeaadcd80e4abfc045d217를 정상 merge한 commit은15616eca6dac7958289f040ff58efc0c1c17a259다. 추가 공급가 PR30·CI PR31의 소유자 변경만 소비했으며 충돌 파일은 wiki/log.md 하나다. 양쪽의 도구 생성 T277-38/T277-39 말미 기록을 Git union merge로 각각1회 보존했다. DB/DB.md 차이0과 승인 B/C YAML 블록의 실제 바이트 동일·hash/기존 checksum은 [후속 입력 기록](evidence/T277-17-core-base-category-inputs.json)에 고정한다. 로컬 파일의 API 표제는 후속 draft.6이지만 B/C 의미의 승인 원본은 계속 API draft.5 e98b253이다.
 
 R57은 BE 작성자의 fixture 한정 독립 commit을 같은 PR32에 author 보존 cherry-pick하는 소비 경로 승인이다. BE patch 도착 전 server 파일을 직접 수정하지 않는다. 최종 합친 코드의 DB V2/BE/동일 head CI는 후속 실행하며 위4개 V2·adapter PREPARE·BE15/16/exit1·원격0개는 과거 판의 증거다. PR ready/검수/전체 완료는 아직 아니다.
+
+
+## 합친 source211c79b의 최종 V2
+
+출처: category 정합6346484·지정 base merge15616ec·R57 승인에 따른 BE author patch 수용211c79b15214e26c50c2a870e8cf5e645f297cbc. [최종 입력/실행 명령·exit/소스 SHA](evidence/T277-17-core-final-v2-inputs.json), [stdout/exit 표시](evidence/T277-17-core-final-v2.log), [원 stdout/stderr JSON](evidence/T277-17-core-final-v2-commands.raw.json)에 고정한다. 실행 중 모든 대상 소스의 SHA가 동일했고 후속 증거/문서 commit은 이 지문을 바꾸지 않는다. 원격 CI는 push 후 최종 PR head에서 별도로 확인한다.
+
+| 실제 최종 실행 | 결과 |
+| --- | --- |
+| PG17.12 새 소유 환경, clean/history/checksum/재실행/drift/down | 종료0, 기존3개 checksum 보존·89개 실제 schema/ACL/types 일치 |
+| 기존 제약52·G09 직접 제약22·실제 로그인/경합6묶음 | 종료0. 공식 category 정상과 잘못된 슬래시23514, common 정확히1회/무증분·두 CAS 전체 rollback 포함 |
+| 선행3개 자료 upgrade/부적합 원 사건 | 종료0. 기존 값·FK OID/action·원 시각 보존, 부적합55000 전체 rollback·now backfill 없음 |
+| 사전 조사4항목 | 각각0 |
+| 변경 영향을 받는 보관/파기22·경합 adapter5묶음 | 종료0. 앞선 PREPARE만의 결과를 실제 새 DB 실행으로 보강. 과거 T277-26 동결 전수 suite 자체를 반복한 것은 아님 |
+| BE foundation integration | **16/16·exit0**, 제한 앱 역할의 같은 transaction enqueue와 기존 임대 행 재사용/generation2/ROW_LOCKED/행수1 유지 |
+| 통합 base 계약 회귀 | **117/117·exit0**. YAML/공통 응답 계약 시험이며 공급가/F-2 실제 기능 구현을 뜻하지 않음 |
+| DB/server typecheck·DB scripts/BE fixture ESLint·diff | 종료0 |
+
+기존 /tmp 경계를 요구하는 보관 adapter를 수정하지 않고 새 소유 `/tmp/sellerorder-t27726-g09-*` 데이터/socket에서 실행했다. 과거 T277-26 클러스터/DB는 재사용하지 않았다. TCP 수신은 없고 합성 데이터만 사용했으며 실행 뒤 소유 PG를 정상 정지했다.
+
+첫 준비 시 macOS 기본 tempfile 경로의 Unix socket이103bytes를 넘어 PG 시작에 실패했다. [시작 실패 입력/서버 로그](evidence/T277-17-core-final-v2-startup-failed-inputs.json)와 [실패 stdout/exit](evidence/T277-17-core-final-v2-startup-failed.log), [원문](evidence/T277-17-core-final-v2-startup-failed-commands.raw.json)을 보존했다. DB 시험은 시작되지 않았다. `/tmp`의 짧은 실제 전용 경로로 바로잡은 준비 재시도1회 후 위 검증이 모두 종료0이다. DB 시험의 같은 사유 반복은0회이며 무한/자동 재시도는 하지 않았다.
+
+BE [작성자/원 patch 보존 기록](evidence/T277-17-core-be-author-consumption.json): 풀스택 원본 b60b5210966a4f1276ca145e9dd132f94cfbc808을211c79b15214e26c50c2a870e8cf5e645f297cbc로 `cherry-pick -x`했다. author/작성 시각·파일 바이트·stable patch-id 동일, 변경은 foundation fixture1파일뿐이다. 작성자 V1의16/16과 이 최종 코드 판의16/16은 각각 별도 실행이다. DB worker가 server fixture를 재작성하거나 런타임·enqueue 제약을 바꾸지 않았다.
+
+G09-A/B/C/H의 이번 DB 저장/제약 범위와 해당 BE foundation 영향은 검증했다. D/E/F/G/I/J/K/L·다른 revision DTO, 실제 F-2 실행/연속 skip 판단/전체 페이지 checkpoint·연락처 서비스 인증/복호화/no-store/503·외부 API·운영/객체·백업/PITR·전체 파기/재가입은 미해소 또는 미실행이다. 동일 head 필수 CI/리뷰 전에는 PR ready/개발 총괄 검수 완료/전체 T277-17 완료를 선언하지 않는다.
