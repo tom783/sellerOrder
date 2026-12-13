@@ -11,6 +11,7 @@
     "unit": "vitest run"
   },
   "dependencies": {
+    "@sellerorder/server": "workspace:*",
     "@sellerorder/contracts": "workspace:*"
   }
 }

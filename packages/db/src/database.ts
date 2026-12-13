@@ -140,6 +140,13 @@ export interface AiTasksTable {
   state: "대기" | "제안도착" | "반영됨" | "폐기됨" | "만료";
 }
 
+export interface AssetIntakesTable {
+  id: Generated<string>;
+  seller_id: string;
+  asset_id: string;
+  intake_id: string;
+}
+
 export interface AssetOrderItemsTable {
   id: Generated<string>;
   seller_id: string;
@@ -378,6 +385,7 @@ export interface FileAssetsTable {
   checked_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  retention_fixed_at: Date | null;
 }
 
 export interface FulfillmentRunsTable {
@@ -487,6 +495,14 @@ export interface IntakesTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "접수됨" | "확인필요" | "결제대기" | "등록됨" | "폐기됨";
+  auto_discard_due_at: ColumnType<Date, never, never>;
+  discarded_at: Date | null;
+  discard_event_id: string | null;
+  pii_purge_due_at: Date | null;
+  pii_purged_at: Date | null;
+  retention_base_at: Date | null;
+  record_purge_due_at: Date | null;
+  retention_policy_revision: Generated<string>;
 }
 
 export interface JobAttemptEventsTable {
@@ -764,6 +780,11 @@ export interface OrderItemsTable {
   return_confirmed_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  retention_base_at: Date | null;
+  record_purge_due_at: Date | null;
+  retention_fixed_at: Date | null;
+  retention_basis: JsonValue | null;
+  retention_policy_revision: Generated<string>;
 }
 
 export interface OrderRecipientsTable {
@@ -923,6 +944,23 @@ export interface PurchaseOrdersTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
+}
+
+export interface RetentionStepsTable {
+  id: Generated<string>;
+  seller_id: string;
+  target_kind: "intake" | "order_item" | "asset";
+  target_id: string;
+  stage: "pii_db" | "object" | "record_db";
+  basis_at: Date;
+  due_at: Date;
+  basis_event_key: string;
+  policy_revision: Generated<string>;
+  state: "pending" | "failed" | "completed";
+  attempts: Generated<number>;
+  error_code: string | null;
+  completed_at: Date | null;
+  restore_reapplied_at: Date | null;
 }
 
 export interface RunnerCommandsTable {
@@ -1280,6 +1318,7 @@ export interface Database {
   ai_claims: AiClaimsTable;
   ai_submissions: AiSubmissionsTable;
   ai_tasks: AiTasksTable;
+  asset_intakes: AssetIntakesTable;
   asset_order_items: AssetOrderItemsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
@@ -1329,6 +1368,7 @@ export interface Database {
   product_schedules: ProductSchedulesTable;
   products: ProductsTable;
   purchase_orders: PurchaseOrdersTable;
+  retention_steps: RetentionStepsTable;
   runner_commands: RunnerCommandsTable;
   runner_devices: RunnerDevicesTable;
   runner_registrations: RunnerRegistrationsTable;
