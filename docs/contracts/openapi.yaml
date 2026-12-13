@@ -589,8 +589,8 @@ x-known-gaps:
     href: API.md#kg-12
 x-followup-provenance:
   task: T277-38
-  apiBaseCommit: f45d5d62a0105583c4fa93aabc37bb8c6fb49008
-  apiBasePullRequest: https://github.com/tom783/sellerOrder/pull/26
+  baseCommit: f45d5d62a0105583c4fa93aabc37bb8c6fb49008
+  basePullRequest: https://github.com/tom783/sellerOrder/pull/26
   dbDraftCommit: 16fc8e8268a557c4a98f5dbfceeed6225d61ae1d
   decisions: R53·R52, SERVICE_SPEC SCR-04·DEC-010
   scope: 계약·기존 계약 시험만. DB/worker 실행·키·인프라 변경/실제 통합 증거 없음.
