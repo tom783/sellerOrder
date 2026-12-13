@@ -3,7 +3,6 @@
   "stage": "등급 2 사전 검토용 읽기 전용 분석, 구현 승인 대기",
   "observedAt": "2026-12-14T08:31:13.999860+09:00",
   "inputCommit": "06089f3f15c24c6141c4a9de1c85f7f1525fdf39",
-  "approvedApiCommit": "8047184a819f2baaac3ace655fd5f374167e7457",
   "executionHead": "06089f3f15c24c6141c4a9de1c85f7f1525fdf39",
   "originalMigrations": [
     {
@@ -284,5 +283,6 @@
     "newMigrationFiles": 0,
     "proposalSha256Current": true,
     "databaseTestsExecuted": false
-  }
+  },
+  "approvedContractCommit": "8047184a819f2baaac3ace655fd5f374167e7457"
 }

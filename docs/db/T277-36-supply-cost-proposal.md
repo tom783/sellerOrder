@@ -2,10 +2,9 @@
 
 # T277-36 공급가 저장·결제 시점 조회 — 등급 2 사전 검토안
 
-작성·소유: 데이터베이스 설계. **제안이며 승인·구현·실제 DB 시험 완료가 아니다.**
+작성·소유: 데이터베이스 설계. 최초 검토판은 `90a37de`/SHA `df7b6c6`이며 이 판의 §3~6은 [R67](evidence/T277-36-r67-approved.md)에서 조건부 승인됐다. 이 문서는 승인 조건을 반영한 구현 인수 기준이며 최종 실행 판정은 [검증 기록](T277-36-supply-cost-verification.md)에서 구분한다.
 첫 줄은 `bash ~/.agents/skills/work-protocol/scripts/provenance.sh "$PWD"`의 관찰 결과를 그대로 고정했다.
-이 판에서는 이 문서와 [읽기 전용 조사 증거](evidence/T277-36-review-inputs.json)만 작성한다.
-DB.md·migration·schema·타입·DB 시험·API·BE·인프라·위키는 변경하지 않는다.
+최초 사전 검토 단계에서는 이 문서와 [읽기 전용 조사 증거](evidence/T277-36-review-inputs.json)만 작성했다. 승인 후에는 아래 DB 소유 범위만 구현한다. 최초 검토 바이트는 git `90a37de`에 보존한다.
 
 ## 1. 검토 대상과 고정 입력
 
@@ -46,7 +45,7 @@ DB.md·migration·schema·타입·DB 시험·API·BE·인프라·위키는 변�
 ## 3. 공급가 저장 제안
 
 추가할 migration 후보는 **8번째 `20261214090000_supply_cost_intervals.sql`** 하나다.
-아직 파일은 만들지 않았다. 번호가 선점되면 조정자에게 알리고 새 번호를 승인 기록에 연결한다.
+R67에서 이 번호로 구현을 승인했다. 기존 7개 파일은 그대로 보존한다.
 
 ### 3.1 값·비움·무기록과 기존 판 보존
 
@@ -75,7 +74,7 @@ CHECK에서 NULL/UNKNOWN 통과를 막도록 각 분기의 IS NULL/IS NOT NULL�
 ### 3.2 제한 쓰기·CAS·시각·직접 쓰기
 
 제안 진입점은 `so_write_option_cost(p_option uuid,p_expected bigint,p_amount bigint)`다.
-seller/user는 trusted transaction-local 문맥에서 얻고 같은 seller의 옵션·승인 대표 소속을 검사한다.
+seller는 trusted transaction-local 문맥에서 얻고 승인 대표는 그 seller의 owner_user_id에서 얻는다. **R67 조건: G11 so_auth_lock_user를 호출하거나 사용자 문맥을 owner로 주입하지 않는다.** 사용자 요청의 user 문맥·인증은 T277-37 소유다.
 반환은 원 접수 결과를 저장할 수 있는 `cost_version_id(nullable), mutation_revision, changed, amount/state, recorded/effective`다.
 HTTP·CSRF·receipt 재생·세션 검증을 이 저장 함수로 대신하지 않는다.
 
@@ -97,10 +96,9 @@ app의 이력 직접 INSERT는 회수하고 제한 함수만 허용한다. SECUR
 owner의 배포 능력은 신뢰 경계 예외지만 잘못된 새 행은 guard로 검사한다. 최초 자격/증가 시각/서버 시각은 일반 writer가 임의로 직접 지정할 수 없게 한다.
 기존 `so_event_guard`는 새 공급가판 없는 사건을 거부한다. 무변경에는 TRN-PRD-11 사건을 만들지 않고, 실제 변경의 사건/receipt 원자화는 BE가 기존 계약에 맞게 수행한다.
 
-**미확정 한 가지:** 승인 API의 표는 최초/반복 NULL clear와 동일 키 재생을 명시하지만,
-**새 키·같은 숫자**의 no-op 여부를 명시하지 않는다. 이를 임의로 확정하지 않는다.
-검토 질문은 “같은 숫자도 새 판0·시각/revision 유지”의 기술 제안을 기존 실질 변경 원칙으로 수용 가능한지,
-아니면 정책/API author 확인이 필요한지다. 답 전에는 이 분기를 구현하지 않는다.
+**R67 확정:** 새 키·같은 숫자는 실질 변경이 없어 새 판 0·시각/revision 유지·TRN-PRD-11 사건 없음이다.
+0원도 같으며 cleared→과거와 같은 숫자는 실제 변경이다. 새 키의 정상 무변경 receipt/Idempotency-Replayed:false는 BE가 남긴다.
+개발 총괄이 API 실질 변경 원칙으로 판정하고 API author에게 표 한 행 보강을 요청했다. 그 문서 PR은 DB 구현 선행이 아니다.
 
 ### 3.3 결제 시점 조회·최초 소급·pin
 
@@ -236,9 +234,8 @@ schema/types·workspace lint/typecheck/unit·계약·BE integration·build 및 �
 
 ## 8. 현재 판정과 승인 후 인계
 
-현재 판정은 **읽기 전용 대조·검토안 작성**이다. 로컬 PG 동작/V2·이 제안의 CI·승인/병합/운영은 미실행이다.
-관찰한 지정 main의 CI 녹색은 이 제안/후속 구현의 CI 통과를 뜻하지 않는다.
-검토 질문은 ① 위 저장/잠금·시각 충돌/조회·이관안의 유지 또는 수정 ② 새 키 동일 숫자 무변경의 승인 근거/정책 확인 필요 여부 두 가지로 모은다.
+사전 검토 두 질문은 R67에서 답변 완료됐다. 조정자 중단 알림 뒤 원장과 승인 입력 SHA를 직접 대조하고 유효한 승인이 있으므로 구현을 재개했다. 무응답을 승인으로 간주하지 않았다.
+실행판·V1/V2·동일 head CI·미실행 범위는 [검증 기록](T277-36-supply-cost-verification.md)을 따른다. C 단계 timeout은 runbook 제안값이며 운영 실행은 DevOps가 오너 승인 뒤 수행한다.
 
 승인 후 이 워커가 같은 브랜치에서 구현·V1·최종 V2·커밋/push·초안 PR·동일 head 필수 CI/검토 추적까지 담당한다.
 PR을 열 때 `~/.orca/work/work project wiki-flush sellerOrder --into <본인 워크트리>`로 대기 줄을 같은 PR에 넣는다.

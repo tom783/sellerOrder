@@ -1,0 +1,160 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27736-ro7i_kk7/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27736-ro7i_kk7/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27736-ro7i_kk7/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27736-ro7i_kk7/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27736-ro7i_kk7/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27736-ro7i_kk7/socket",
+      "sellerorder_verify_cost"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_cost?host=/tmp/sellerorder-t27726-t27736-ro7i_kk7/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 318.348708ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.471791ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 110.763875ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.766041ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.498583ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 779.292µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 31.912125ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.958792ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 320.649458ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.084791ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 111.115209ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 54.662583ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.001083ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 672.625µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.34175ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.351209ms\n통과 SC03/R67 미입력·반복 clear·동일 숫자(0원 포함) 무변경, 비움 뒤 같은 숫자는 새 판, 옵션 단일 증분\n통과 SC04/SC11 결제 µs 직전·정각·직후/과거 소급·비움·재입력·0원 및 같은 판매 부분집합 차액\n통과 SC09 오래된 clear도 CAS 먼저: 40001\n통과 SC10 음수: 23514\n통과 SC10 안전 정수 초과: 23514\n통과 SC10 타 seller 옵션: 42501\n통과 SC10 app 직접 INSERT: 42501\n통과 SC10 UPDATE 불변: 42501\n통과 SC10 app 내부 경계 함수 불가: 42501\n통과 SC08/SC09/SEC01 내부 동률·역행 거부·정밀 경계, 원 결과 참조 보존·원 무기록, owner 직접 우회 거부·문맥 소멸. HTTP/BE receipt 저장 미실행\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost-concurrency.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 364.70275ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.504625ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 121.056708ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 60.282458ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.049708ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 606.417µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.994583ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.271125ms\nSC06 실제 app 세션 PID 94040/94041\n통과 SC06 initial: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 initialrollback: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 clearfirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 valuefirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 noop: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC07 오래된 transaction 시작→실제 root 대기→잠금 뒤 fresh 서버 시각·증가 경계\n통과 SC06 영향 집합 경합: 실제 대기 중 mapping 추가→명명된40001/공급가0행→재시도/의존 판매판 단일 증분\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-migration-checksums.ts"
+    ],
+    "exit": 0,
+    "stdout": "통과 SUM01 file/sha256 배열 8개·실제 SQL 바이트 일치, 구 객체/중복/역순/경로/잘못된 digest 거부\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "typecheck"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "$ tsc --noEmit\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "packages/db/scripts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

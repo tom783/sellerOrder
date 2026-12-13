@@ -36,3 +36,9 @@
 - T277-40 독립 fixture ff386d5는 pg-fixture.ts 한 파일만 author를 보존해 인수한다. 원 보고는 실제16건 실행·15통과/1실패(skip0)이며 그 실패는 R64가 DB admission 경계에서 수정하도록 판정했다. 합쳐진 source의 실제16건 결과를 별도 기록하며 과거 실패를 성공으로 재분류하지 않는다.
 
 독립 fixture ff386d5의 author 보존 인수는0d02711이다. consumer-v1-01의 합산 실제 source에서 기존 테스트 본문을 수정하지 않고 BE16/16·skip0·exit0을 확인했다. 과거 setup 실패16건 skipped와 외부 작업자의15/16 결과는 해당 source의 실패 이력으로 유지한다. 최종 V2/동일 head CI는 별도다.
+
+## PR37 후속 인수(T277-36/R67)
+
+세 시험 공백은 G11-INBOX-GENERATION-CAS·G11-LOCK-OTHER-USER·G11-CLOSURE-USER-IMMUTABLE(첫 종료 참조 NULL 복귀/현재 연결 변경)로 명명하고 실제 PG의 표적 변이와 대조한다. [T277-36 검증 기록](T277-36-supply-cost-verification.md)이 현재 실행 근거이며 과거12변이9검출을 소급 변경하지 않는다.
+운영 LOGIN NOINHERIT·SET LOCAL ROLE과 owner 배포 신원 예외, checksum의 file/sha256 배열 소비는 [runbook 후속](T277-34-auth-runbook.md#pr37-후속-인수t277-36r67)에 명시한다.
+BE auth.ts→so_assert_auth_access·owner 요청 principal 및 지문 헤더 전환은 T277-37/AUTH-1이며 DB 작성자가 BE를 수정하지 않는다. 공급가 원 결과 참조 보존은 MAP-3 소비자 작업 인수 조건이다.

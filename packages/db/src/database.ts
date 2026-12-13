@@ -847,13 +847,15 @@ export interface OptionCostVersionsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
   sale_option_id: ColumnType<string, string, never>;
-  amount_krw: ColumnType<string, string, never>;
+  amount_krw: ColumnType<string | null, string | null | undefined, never>;
   recorded_at: ColumnType<Date, Date, never>;
   effective_from: ColumnType<Date | null, Date | null | undefined, never>;
   initial_backfill: ColumnType<boolean, boolean, never>;
   approved_by: ColumnType<string, string, never>;
   created_at: ColumnType<Date, Date | undefined, never>;
   updated_at: ColumnType<Date, Date | undefined, never>;
+  value_state: ColumnType<string, string | undefined, never>;
+  cost_contract_revision: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface OrderFormLinesTable {

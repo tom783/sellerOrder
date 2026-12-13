@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.9 검수용 구현판
+# sellerOrder DB 계약 — 0.1.0-draft.10 검수용 구현판
+
+> T277-36 R67 공급가 저장·조회 개발판이다. 지정 main `06089f3`의 기존 migration 7개 및 승인 API draft.6 `8047184`를 소비한다. 현재 공급가 계약은 §14, 승인·실행/미실행은 [R67](../db/evidence/T277-36-r67-approved.md)·[검증 기록](../db/T277-36-supply-cost-verification.md)이다. 아래 draft.9와 이전 기록은 역사 기준이다. BE AUTH-1/공급가 HTTP 및 운영 적용 완료를 뜻하지 않는다.
 
 > T277-34 G11/R61 구현 개발판이다. 지정 main f55ea11(migration6개)와 승인 설계 d151726을 소비한다. 현재 의미/저장·DB/BE 책임은 §13이다. 로컬 최종 V2는 a8abc3f에서 완료했고 실제/미실행은 별도 기록으로 구분한다. 원격 CI·독립 검수·main 반영은 별도이며 AUTH-1 준비 완료가 아니다. 아래 draft.8 및 이전 판은 역사 기준으로 보존한다.
 
@@ -140,7 +142,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 옵션 판매 수량×구성 수량으로 발주. 구성 SKU가 모두 같은 유효 공급처여야 준비됨. 공급처가 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
 | `sales_listings` | id, sales_source_id, source_listing_key, external_product_id?, external_option_id?, product_name_raw, option_text_raw, price_krw?, sale_status_raw?, observed_at?, missing_since?, mapping_state, retired_at? | `(seller_id,sales_source_id,source_listing_key)` UNIQUE. 외부 옵션 ID는 탐지 보조키. 매칭은 승인된 원문 3값을 따로 검사. 직접/SNS는 자체 listing key | DR-004·015·BR-007·017 |
 | `mapping_rules`, `mapping_proposals` | rule(listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at,retired_at?); proposal(listing_id,candidate_option_id,input_revision,status,origin,confidence?,rejected_at?) | 활성 규칙 `(seller_id,sales_source_id,external_product_id,option_text_exact)` 부분 UNIQUE·정확 비교. 수량 배수>0. 제안 거절 identity 보존, 같은 후보 반복 제안 금지 | BR-007·TRN-MAP-01~07·DR-004 |
-| `option_cost_versions` | id, sale_option_id, amount_krw, recorded_at, effective_from?, initial_backfill, approved_by | amount>=0, 최초 값은 과거 주문 전체 적용; 다음 값은 변경 이후 결제부터. 최초 버전과 이후 유효구간 중복 금지. 미입력은 0원 행을 만들지 않음 | TRN-PRD-11·12·BR-018 r7 보강 |
+| `option_cost_versions` | id, sale_option_id, amount_krw?, recorded_at, effective_from?, initial_backfill, approved_by, value_state, cost_contract_revision? | value는 amount>=0·비NULL, cleared는 amount=NULL·후속판만. 미입력 0행, 최초 숫자만 한 번 소급. R67 동일 숫자/반복 비움 무변경. 기존 판·참조·최초 UNIQUE 보존, 상세 §14 | TRN-PRD-11·12·BR-018·API6·R67 |
 | `suppliers` | id, name, kind(supplier/self/3pl), contact_ref, delivery_channel, send_mode, mode_enabled_at?, confirmed_batch_count, confirmation_due_rule, template_asset_id?, last_room_fingerprint? | 공급처도 seller 소속. 기본 검토 후 전송, 판매자가 자동 전환. 카톡 파일 공유는 방 식별값 NULL(시스템이 모름) | DR-005·DEC-007·011·029·030 |
 | `supplier_connections` | id, supplier_id, platform_name, external_account_id, credential_ref?, state, browser_profile_ref? | 비밀번호·쿠키 값 없음. 실행기 프로필의 로컬 참조는 비밀 값 아님. 공급사 플랫폼도 계정별 실행 범위 | BEH-PO·ADR-0003 supplier.upload/tracking·BR-011 |
 | `product_schedules`, `schedule_slots`, `schedule_occurrences` | schedule(id,product_id,timezone,enabled,revision); slot(id,schedule_id,local_time,day_rule); occurrence(id,schedule_id,slot_id,scheduled_at,collect_at,revision) | 일정 한 개에 하루 여러 시각 slot. `(seller_id,schedule_id,scheduled_at)` UNIQUE. collect_at=scheduled_at−45분. 옵션 override도 같은 상품 소속. 차수는 공급처+실제 발생 시각으로 묶음 | DEC-010·BR-006·008 |
@@ -232,7 +234,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | DB-INVARIANT-05 | 같은 송장번호가 다른 상품주문이면 정지. 판매자 간에는 조회·노출·유일성 공유 금지 | 원 입력은 shipments, 승인 가능 값은 tracking_reservations UNIQUE(seller,tracking_number_key). carrier+number 비유일 검색 인덱스 추가 | BR-010·DEC-016 |
 | DB-INVARIANT-06 | 교환 claim 하나당 재발송 하나. 외부 replacement가 먼저면 그것을 사용. 자체 발주 뒤 외부 건 도착은 자동 재발주 금지 | replacement_claim_id 부분 UNIQUE+원 claim 잠금. 자체 발주 전 교체는 종료/재연결을 한 transaction. 부모 연결이 없으면 추측 병합 금지 | BR-008 r7·BR-018 |
 | DB-INVARIANT-07 | 판매 금액=결제 확인 원 주문의 line 가격−line 할인. 취소/반품 확인 건은 원 결제일 기간에서 제외, replacement 제외 | 조회식이며 일별 장부를 새로 만들지 않음. 미상 금액·미연결·수집 지연 건수/시각 함께 반환 | BR-018·DR-015 |
-| DB-INVARIANT-08 | 공급가 차액=선택된 유효 공급가×판매 수량을 뺀 금액. 최초 값은 과거 전체, 변경 값은 변경 후 결제부터 | option_cost_versions 유효구간 사용. 과거 cost 값 덮어쓰기 금지, 없음은 차액 대상 제외 건수로 반환 | BR-018 r7·TRN-PRD-11 |
+| DB-INVARIANT-08 | 같은 판매 부분집합의 차액=판매 금액−유효 수치 공급가×수량. 최초 숫자는 과거 전체에 한 번, 후속 값/비움은 [서버 시각,다음 경계) | §14의 value/cleared·결제 resolver·옵션 CAS. 0원은 유효, 미입력/비움은 모름·제외 건수. 과거 판·핀 덮기 금지, 같은 숫자/반복 비움은 판·시각 유지 | BR-018·TRN-PRD-11·API6·R67 |
 | DB-INVARIANT-09 | 최근30일=[한국 날짜 29일 전00시, 내일00시). 직접/SNS paid_at=결제 확인 표시 시각 | UTC로 변환해 경계 저장/조회. 토스 paid_at은 외부 결제 시각 | BR-018 r7 |
 | DB-INVARIANT-10 | 준비 N=판매 중 상품 수(직접/SNS 포함), M=그중 판매 중 옵션의 SKU·공급처·스케줄이 모두 있는 상품 수. 세트의 구성SKU 유효 공급처도 모두 같아야 함 | 파생 조회. 대량 수정은 옵션 줄별 원자 저장·독립 성공, 한 줄의 세 칸은 같이 저장. 세트 공급처가 갈리면 매칭필요·“공급처를 하나로 정하기” | SCR-05 r7 보강·BR-008·R25 |
 | DB-INVARIANT-11 | 예외 category는 원인 도메인으로 판정. 취소 유래 공급사 무응답은 클레임, 발주 확인 무응답은 송장 | cause_domain+kind로 category 결정, 같은 문구를 category key로 쓰지 않음 | BEH-EXC r7 |
@@ -525,7 +527,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-PRD-08 | 클라이언트 view_context | 상품목록 → 연결필요목록 | “연결 필요”를 누름. BR-017 상품에 연결 안 된 판매처 상품·주문이 있음(BR-007) | 선택 상품/옵션·기간·필터·목록 cursor/위치. 업무 상태 DB 쓰기 없음 |
 | TRN-PRD-09 | 클라이언트 view_context | 연결필요목록 → 상품목록 | 연결(BEH-MAP)을 마치거나 뒤로. BR-017 연결은 판매자가 확인한 것만(BR-007) | 선택 상품/옵션·기간·필터·목록 cursor/위치. 업무 상태 DB 쓰기 없음 |
 | TRN-PRD-10 | 클라이언트 view_context | 상품목록 → 판매옵션상세 | 할 일 줄(취소 요청·발송 기한 등)을 누름. BR-017 할 일은 상품·판매 옵션 이름으로 시작 | 선택 상품/옵션·기간·필터·목록 cursor/위치. 업무 상태 DB 쓰기 없음 |
-| TRN-PRD-11 | option_cost_versions (화면 state는 그대로) | 판매옵션상세 → 판매옵션상세 | 공급가를 적거나 고침. BR-018 0 이상의 원 단위 금액 | 2절 CAS/허용전이·tenant + option_cost_versions 새 유효판·actor/시각 저장(0원 허용, NULL과 구분) |
+| TRN-PRD-11 | option_cost_versions (화면 state는 그대로) | 판매옵션상세 → 판매옵션상세 | 공급가를 적거나 고침/비움. 0 이상의 안전 원 정수 또는 NULL | §14: CAS 뒤 실질 변경만 새 판·의존 root 전파. 같은 숫자/반복 비움에는 사건·판·시각 변화 없음(R67) |
 | TRN-PRD-12 | 클라이언트 view_context | 판매옵션상세 → 판매옵션상세 | 음수·글자 등 잘못된 공급가를 저장. BR-018 저장할 수 없는 값 | DB 변경 없음. 음수/비숫자 입력은 오류 응답·UI 입력값 유지 |
 | TRN-PRD-13 | 클라이언트 view_context | 상품상세 → 상품상세 | 왼쪽 목록에서 다른 상품을 누름. BR-017 판매 옵션이 둘 이상인 상품 | 선택 상품/옵션·기간·필터·목록 cursor/위치. 업무 상태 DB 쓰기 없음 |
 | TRN-PRD-14 | 클라이언트 view_context | 판매옵션상세 → 상품상세 | 왼쪽 목록에서 다른 상품을 누름. BR-017 판매 옵션이 둘 이상인 상품 | 선택 상품/옵션·기간·필터·목록 cursor/위치. 업무 상태 DB 쓰기 없음 |
@@ -1353,7 +1355,7 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 | GAP-09 전체 대조·1차 저장 보강, 나머지/통합 잔여 | §11.2.2의 134 schema·inline DTO를 대조했고 G09-A~L에 실제 필드/쓰기·조회/CAS 잔여를 분리. Notification.occurredAt·AI claim/candidate·share/human/form·B1/B2/M1~M4 저장 보강은 잔여와 구별. R28의 현 YAML null/required·source/epoch 표현과 실행기 challenge도 추적 | **제안:** DB 저장/CAS는 DB 설계 주관+API author·BE 협업, **각 해당 모듈 첫 스키마 PR 전**. API 표현/신호·타입은 풀스택 주관, 관련 타입 생성/모듈 구현 전. 개발 총괄 확인/수렴 대기, 가상 열로 해소하지 않음 |
 | GAP-10 공개 form 표현 미수렴 | DB form/선택 목록/접수 FK는 있음. createOrderForm의 listingIds와 OrderForm.lines=IntakeLine의 구매 quantity/saleAmount가 모순이며 임의 수량1/금액0 금지(§11.2.2-e) | **제안:** API author(풀스택) 주관 선택 목록 DTO 또는 응답 의미 교정, DB 조회/FK 검토·BE 제출 경계 협업. **공개 form 모듈 타입 생성/구현 전**, API/YAML required/null·공개 제출 연결 재대조. 기본 만료는 GAP-02 유지 |
 | GAP-11 저장 보강됨·API/인증·정책/실행 잔여 | draft.4의 가입 전 receipt/세 판·decline·서버 시각/OIDC·두 세션/종료 단계·연결 판/inbox·재처리는 유지. G11-A~D에 signup-only 대비 제한 기존 receipt 재생·로그아웃 문구 차이, 활성 동의판 제공 경로, TTL/재가입 정책, callback 재연결 상관 한계와 실제 시험을 분리 | **제안:** API·BE 주관+DB 설계 검토, 정책은 기획/오너 경유 개발 총괄. **인증·동의·종료 모듈 구현 전** 계약/기술 TTL·경계 수렴, 활성 판 경로는 동의 타입 생성 전. 약관 본문 출시 전·운영 원장/보존 별도 관문 유지. 2회차 R27 검토 및 P3 실제 시험은 미통과 |
-| GAP-12 공급가 비우기 | API-KG-09: 공급가 NULL clear의 유효구간 이력 표현 미수렴 | API/DB/기획. 실제 0원과 미입력 구분·과거 금액 보존, 임의 삭제/0원화 없음 |
+| GAP-12 공급가 비우기 | R67/§14에서 value/cleared·제한 쓰기·결제 시점 조회 저장 계약 구현. 과거 draft.6의 미수렴 이력은 보존 | 공급가 HTTP/MAP-3·모든 reader 전환·원 접수 결과 참조 인수 후 개방. DB 구현이 소비자 완료/운영 적용을 대신하지 않음 |
 
 R27 최초 후속 관찰 이력(e72ddc7): 당시 C-01~05 유지 판정과 함께, main `84f88f4`의 `/Users/hellground/dev/sellerOrder/docs/contracts/API.md`(API `0.1.0-draft.3`, SHA-256 `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd`)·같은 폴더 `openapi.yaml`(SHA-256 `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b`)의 로그인 관련 6개 operation만 문서 대조해 GAP-11의 현재 사실을 교정했다. §11.1 고정 입력/SHA와 §11.2의 역사적 API draft.2 baseline 127행은 그대로 보존하며, 이번 교정은 API draft.3 전체 DTO 대조 완료를 뜻하지 않는다. 이는 e72ddc7 당시의 사실이며, 뒤이은 정정 검토(msg_8fe83e5ea1eb)가 C-04 유지 판정을 철회해 이번 draft.4에서 B1/B2·M1~M4를 보강했다. 당시에는 T277-13을 착수하지 않았다. **현재는 §11.2.2의 draft.3 전체 대조를 수행했으며**, 이 이력 문단의 제한 대조/판정과 구별한다.
 
@@ -1651,3 +1653,65 @@ T277-26의7일·30일 제한 정리 primitive를 전체 계정 파기로 취급�
 현재 타입·schema/권한 snapshot은 실제 PG17 catalog에서 투영한다. 기존 함수 중 so_session_guard는 새 발급 의미로 본문을 교체하고 OID/ACL은 보존하는 대상이며, 나머지 기존 보장/함수/trigger는 별도 upgrade 대조 대상이다. 모든 테이블 FORCE RLS·역할은 NOBYPASSRLS를 유지한다. 새 테이블3개를 포함한92개다. 영구 로그인/운영 secret·연락처 키는 만들지 않는다.
 
 V1 부분 결과·실패 로그, R61 각 조건/R62 추가3건과 향후 A01~12/V2 실행표는 [G11 검증 기록](../db/T277-34-g11-verification.md)에 연결한다. AUTH-1/T277-37의 [한 장 변경 목록](../db/T277-34-auth-handoff.md)과 [DevOps runbook](../db/T277-34-auth-runbook.md)을 소비자가 인수해야 한다. BE fixture는 R57 방식의 담당자 독립 commit만 받아 통합한다. 계약 파일/DB 로컬/BE 소비자/CI/독립 검수/main 병합을 각각 보고한다. 실제 외부/운영/파기/백업·브라우저 시각 검증은 미실행이다.
+
+PR37 후속 인수: 운영 로그인은 LOGIN NOINHERIT·NOSUPERUSER/NOBYPASSRLS·owner 비구성원이며 매 transaction에 SET LOCAL ROLE로 auth/app 등 최소 역할을 명시한다. 역할 membership만으로 실행하면 current_setting('role') 기반 검사가 적용되지 않을 수 있다. “활성화 함수 하나”는 auth/app 경계이며 owner는 DDL/직접 변경 능력이 있는 배포 신원 예외다. 기존 schema-security의 migrationChecksums는 `{file,sha256}[]` 배열이며 현재/향후 checker도 이 형식으로 검증 후 소비한다. 부정시험 세 범주·네 표적 변이는 §14와 검증 기록에 연결한다. auth.ts→so_assert_auth_access 및 사용자 요청 principal은 T277-37/AUTH-1에 유지한다.
+
+## 14. T277-36 R67 공급가 저장·결제 시점 조회
+
+### 14.1 입력·보존·제약
+
+지정 입력은 main `06089f3f15c24c6141c4a9de1c85f7f1525fdf39`의 7개 migration이다.
+승인 API draft.6 `8047184`의 §11·x-supply-cost-contract와 R38/R39의 최초 소급/비움 의미를 소비했다.
+개발 총괄 [R67 승인 원문](../db/evidence/T277-36-r67-approved.md)의 입력은 검토판 `90a37de`/proposal SHA `df7b6c6`다.
+새 SQL은 `20261214090000_supply_cost_intervals.sql`이며 기존 7개 바이트·PK/tenant 및 대표 FK·최초판 부분 UNIQUE·UPDATE/DELETE 불변을 보존한다.
+
+| 저장 상태 | amount_krw | 기록/효력·자격 |
+| --- | --- | --- |
+| 미입력 | 행 0개 | recorded/effective 모두 없음. 최초 NULL clear는 행을 만들지 않음 |
+| value | 비NULL·0 이상 | 최초 실제 수치(0원 포함)만 initial_backfill=true·effective_from=NULL. 이후는 서버 T에 recorded=effective |
+| cleared | NULL | 과거 수치가 있는 옵션의 후속판만. initial_backfill=false·recorded=effective=T |
+
+value_state 분기 CHECK는 IS NULL/IS NOT NULL을 명시한다. 기존 행은 상수 DEFAULT로 value가 되며 행별 UPDATE나 timestamp/revision 재기록을 하지 않는다.
+cost_contract_revision은 기존 행 NULL, 새 행은 guard가 SUPPLY-COST-1로 고정한다. legacy 기록/효력 시각 차이를 보존하고 신규 판에만 안전 정수 범위·유한 시각·후속 recorded=effective를 강제한다.
+비유한 시각·최초판 부재/모호한 첫 경계는 migration이 55000으로 전체 중단한다. 불명 사실의 보정/최초판 합성은 하지 않는다.
+과거 API 안전 정수 범위 밖 bigint는 자르지 않으며 소비 전환 전 별도 대조·차단한다.
+
+### 14.2 쓰기·CAS·시각·역할
+
+`so_write_option_cost(option,expected,amount)`만 app 공급가 INSERT를 수행한다. app 직접 INSERT는 회수한다.
+함수는 trusted app.seller_id로 옵션을 좁히고 해당 seller.owner_user_id를 승인 대표로 기록한다.
+**G11 so_auth_lock_user 호출·app.user_id owner 주입은 하지 않는다(R67).** 현재 owner 세션/user/CSRF·필수판·종료 검사는 BE AUTH-1의 책임이다.
+
+1. 기존 receipt는 현재 권한 확인 뒤 BE가 검사한다. 동일 지문 재생에는 함수를 다시 호출하지 않는다.
+2. 함수는 G09의 상품50→옵션60→연결 판매70 영향 집합을 순위·UUID 순으로 선잠금하고 다시 계산한다. 집합이 변하면 명명된40001·효과0으로 중단한다.
+3. 잠금 뒤 **옵션 mutation_revision**을 expected와 대조한다. 형식/범위23514, 현재 판 불일치40001(DETAIL=현재 판). 상태 version/이력 ID/행 수/ETag를 CAS로 쓰지 않는다.
+4. 동일 숫자(0원 포함)·미입력/이미 비움의 NULL은 정상 무변경이다. 판·recorded/effective·이력·TRN-PRD-11 사건을 유지한다. 무변경도 CAS 뒤 판정하며 새 키 receipt는 BE가 남긴다.
+5. 실제 변경은 모든 잠금 뒤 clock_timestamp()를 얻고 기존 모든 recorded/effective보다 큰 경계만 추가한다. 동률/역행은 별도 메시지의40001로 효과 없이 중단한다. +1µs 합성·과거 경계 덮기는 없다.
+6. 새 판 INSERT 한 번의 기존 G09 전파가 옵션과 의존 root를 한 번 올린다. 승인 대표·서버 사건 tuple은 owner 소유 transaction-local 임시 문맥으로 결합하며 app의 동명 임시표 위장은42501로 거부한다.
+
+40001의 CAS 불일치·영향 집합 변화·서버 시각 재시도는 메시지로 구분한다. BE는 승인된 전체 transaction을 bounded retry하고, 원 사용자 판 불일치는412로 투영한다. 지속 시각 역행은 writer를 열지 않고 운영 판단으로 넘긴다.
+반환은 공급가판 ID(nullable)·당시 옵션 판·changed·상태/금액·원 정밀도의 UTC Z 시각 문자열이다.
+신규 SD 함수는 고정 search_path·명시 public 참조·PUBLIC EXECUTE 회수·최소 app EXECUTE를 가진다. private 경계 함수/trigger는 app이 직접 호출할 수 없다.
+
+### 14.3 결제 시점 조회·집계·접수 결과
+
+`so_option_cost_at(option,paid_at)`는 seller/RLS 범위에서 `initial_backfill OR effective_from<=paid_at`, `effective_from DESC NULLS LAST LIMIT 1`을 고른다.
+paid_at=NULL은 결과0행·모름이다. 이력 없음도0행, 명시 비움은 ID/시각이 있는 cleared 행, 0원은 value 행이다.
+최초판만 음의 무한대부터 첫 후속 경계 전까지이며 이후 구간은 `[T,next_T)`다. cleared를 필터로 제거하거나 최신 숫자로 대체하지 않는다.
+모든 비교는 PG µs 정밀도다. 함수의 UTC Z 문자열을 JS Date로 절삭·재직렬화해 서로 다른 경계를 합치지 않는다.
+
+늦게 입력한 첫 수치와 늦게 수집한 과거 결제는 같은 resolver로 최초 소급한다. 기존 order_items.cost_version_id NULL도 resolver로 조회한다.
+기존 non-NULL pin과 FK/숫자/시각은 보존하고 최신값으로 일괄 바꾸지 않는다. 전환 전에 결제 구간 적합성까지 검사하며 불일치 자료는 개방을 중단하고 보고한다.
+missingCostSaleCount는 행 없음/cleared를 포함하고 유효0원은 제외한다. 비용·차액은 같은 유효 수치 판매 부분집합으로 계산한다. 취소/반품/replacement 제외와 제외 건수 표시를 유지한다.
+
+원 접수 결과에는 당시 옵션 판+공급가판 ID(무기록은NULL)를 보존해야 한다. command_receipts 정제 참조의 실제 BE 확장은 MAP-3 후속이며 최신 SalesOption 조회로 재생을 대체하지 않는다.
+같은 키의 원 clear/무기록 결과는 이후 재입력·최신 판이 있어도 원 결과다. owner-api의 If-Match→X-Expected-Revision 지문 전환은 T277-37 소유다.
+
+### 14.4 전환·검증·남은 개방 관문
+
+[전환/runbook](../db/T277-36-supply-cost-handoff.md) 순서로 구 writer drain→8번째 적용→모든 nullable/구간 reader 전환·기존 pin 대조→새 제한 writer 개방한다. dual-write를 하지 않는다.
+새 SQL down은55000/roll-forward다. migration 실패는 전체 transaction rollback이고 성공 후 구 writer는 직접 INSERT 권한이 없어 그대로 재개할 수 없다. 비움 발생 후 구 numeric reader 복귀는 금지한다.
+timeout 제안값/lock·CHECK scan·writer 차단·backup/restore의 운영 실행은 오너 승인 후 DevOps 소유다.
+PR37 후속은 G11-INBOX-GENERATION-CAS, G11-LOCK-OTHER-USER, G11-CLOSURE-USER-IMMUTABLE(NULL 복귀/현재 연결 변경)로 명명하고 각 표적 변이를 격리 PG에서 확인한다.
+checksum 배열 형식·기존7개 hash·빈 DB/7→8 upgrade·최초 소급/값0/비움/재입력·경합·same-head CI의 실제 상태는 [검증 기록](../db/T277-36-supply-cost-verification.md)이다.
+DB PR이 공급가 HTTP/웹·AUTH-1·실제 카카오·운영·전체 파기 검증을 대신하지 않는다. T277-27/29·전체 파기55000·실제 전체 파기 전 재가입 차단을 유지한다.

@@ -215,12 +215,15 @@ try {
     assert.equal((await client.query("SELECT 1 FROM products WHERE id=$1", [temporary])).rowCount, 0);
     assert.equal((await client.query("SELECT 1 FROM outbox_events WHERE id=$1", [outbox])).rowCount, 1);
   });
-  const cost = await insert("option_cost_versions", { seller_id: a.seller, sale_option_id: option, amount_krw: "0", recorded_at: now, initial_backfill: true, approved_by: a.user });
-  await test("V08 실제 0원 허용·NULL clear/음수·최초 판 중복 거부", async () => {
-    await rejects("23502", () => insert("option_cost_versions", { seller_id: a.seller, sale_option_id: option, amount_krw: null, recorded_at: now, initial_backfill: false, effective_from: later, approved_by: a.user }));
-    await rejects("23514", () => insert("option_cost_versions", { seller_id: a.seller, sale_option_id: option, amount_krw: "-1", recorded_at: now, initial_backfill: false, effective_from: later, approved_by: a.user }));
-    await rejects("23505", () => insert("option_cost_versions", { seller_id: a.seller, sale_option_id: option, amount_krw: "1", recorded_at: now, initial_backfill: true, approved_by: a.user }));
+  await client.query("SELECT set_config('app.seller_id',$1,true)", [a.seller]);
+  const costInput = (await client.query("SELECT mutation_revision FROM sale_options WHERE id=$1", [option])).rows[0].mutation_revision;
+  const cost = (await client.query("SELECT cost_version_id FROM so_write_option_cost($1,$2,0)", [option, costInput])).rows[0].cost_version_id;
+  await test("V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부", async () => {
+    await rejects("23514", () => client.query("SELECT * FROM so_write_option_cost($1,$2,-1)", [option, String(BigInt(costInput) + 1n)]));
+    await rejects("23514", () => insert("option_cost_versions", { seller_id: a.seller, sale_option_id: option, amount_krw: "1", recorded_at: now, initial_backfill: true, approved_by: a.user }));
     await rejects("23514", () => client.query("UPDATE option_cost_versions SET amount_krw=1 WHERE id=$1", [cost]));
+    const clear = (await client.query("SELECT * FROM so_write_option_cost($1,$2,NULL)", [option, String(BigInt(costInput) + 1n)])).rows[0];
+    assert.equal(clear.value_state, "cleared"); assert.equal(clear.amount_krw, null);
   });
   await test("V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용", async () => {
     const fields = { seller_id: a.seller, scope_id: scope, timezone: "Asia/Seoul", revision: "1", effective_from: now };

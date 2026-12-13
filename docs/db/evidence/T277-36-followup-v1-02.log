@@ -1,0 +1,612 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-36-supply-cost@tom783/T277-36-supply-cost:90a37de(dirty 22) · 커밋 2026-12-14 08:32 · 빌드 지정 안 함 · 관찰 2026-12-14 08:44 KST
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-36-supply-cost · tom783/T277-36-supply-cost@90a37de4fdec1a04c025a7e953e7de5342acc031 + 아래 개발 source
+분류 followup-v1-02, 실제 PG17 전용 클러스터 /tmp/sellerorder-t27726-t27736-6urfvcpi, 운영/실사용/외부 미실행
+[
+  {
+    "file": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+    "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+  },
+  {
+    "file": "packages/db/scripts/cost-test-fixture.ts",
+    "sha256": "1147465c48dccd638764fd44243cc129522dd2fde733617a3ab49ea3a67e17ef"
+  },
+  {
+    "file": "packages/db/scripts/migration-checksums.ts",
+    "sha256": "7db22813ebbc050602900b38d57530018b6041c644c0acaf7ec12443a38bc21b"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11-followup.ts",
+    "sha256": "b7de829ba37b6f3d3c1fcb45d0f1ebfd03cfce688016ee3b1e0f8d55f6b7038b"
+  },
+  {
+    "file": "packages/db/scripts/verify-migration-checksums.ts",
+    "sha256": "d7eaaab455d6d1a879d266f7fd6a535b89f74a1f3a94963d9295af2a736776af"
+  },
+  {
+    "file": "packages/db/scripts/verify-supply-cost-concurrency.ts",
+    "sha256": "f09c811dbab6fbaab28b775ae3ffbacb7b42abdabaf827e2f1ffc7380cf51bce"
+  },
+  {
+    "file": "packages/db/scripts/verify-supply-cost-upgrade.ts",
+    "sha256": "e86e4df263dd3180aadfddc315a9fea27d25eecc7c8e7ebbef715ddbf4120b95"
+  },
+  {
+    "file": "packages/db/scripts/verify-supply-cost.ts",
+    "sha256": "d45a28fae082c17ecb14f21f8ac439914e8758c62a17c0548ea9cdf0903bf47b"
+  },
+  {
+    "file": "apps/local/package.json",
+    "sha256": "02a2687ea55523277cf1b3e4d7303ac0a1dc537dc38787cab8ceca2c058c6e8f"
+  },
+  {
+    "file": "apps/local/src/main.ts",
+    "sha256": "9ca54b4fc087fad0cc76c143eeedbdba88534ed0891823106dc75f9c10db80c4"
+  },
+  {
+    "file": "apps/local/tsconfig.build.json",
+    "sha256": "e68d5baef834a55188870fa4675ffda4f58ad913911058e2944737d6f3c36139"
+  },
+  {
+    "file": "apps/local/tsconfig.json",
+    "sha256": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a"
+  },
+  {
+    "file": "apps/web/app/health/route.test.ts",
+    "sha256": "1bbdb561a6171147868c350df03f603b66dd7d72ae960bc2a84d60a8a91bf3b3"
+  },
+  {
+    "file": "apps/web/app/health/route.ts",
+    "sha256": "56099df4901b41f55a27380e1a50d990eb3c54e0b37659a05e7f9e5bdaa0e97f"
+  },
+  {
+    "file": "apps/web/app/v1/[...path]/route.ts",
+    "sha256": "c7a74a6c6875ad887864168ea15d5b50ed45c0692a79a3217e9722b1213a2265"
+  },
+  {
+    "file": "apps/web/next.config.ts",
+    "sha256": "606370bc03c08449e4836e658754757eeae526a60749979e065b44430ea705b4"
+  },
+  {
+    "file": "apps/web/package.json",
+    "sha256": "72c00178d6baf4379ec4e5b70ce8e2121433bc26afed90f9697b1a1f5f714857"
+  },
+  {
+    "file": "apps/web/tsconfig.json",
+    "sha256": "c9629c372e3e9ce8193b27480e94ccd3af74d82059936ccdf18dbe4137ea3bcd"
+  },
+  {
+    "file": "apps/worker/package.json",
+    "sha256": "f52c4d36172a0b9c2e34d941128cf585fd5c00bfa2976b5d0532213220cf2cd4"
+  },
+  {
+    "file": "apps/worker/src/health.ts",
+    "sha256": "624fe8733bdb3c59cf08709e990e2a58212ea72f3dae3aab56308fea5922919e"
+  },
+  {
+    "file": "apps/worker/src/local-safety.test.ts",
+    "sha256": "ca32a3b5e4d0b531e4d722df1ad34cae10c874b77207e80ddf6075165cd99a5c"
+  },
+  {
+    "file": "apps/worker/src/local-safety.ts",
+    "sha256": "a3eda77d8d211bae92945dfe0eec7b5253d7476b36a5e7ec4f42b22a95e2021b"
+  },
+  {
+    "file": "apps/worker/src/main.ts",
+    "sha256": "b151cc1cb9f774c8867ef98bbdc43973201b67735e396315f34e9a29f04b1e04"
+  },
+  {
+    "file": "apps/worker/src/secrets.ts",
+    "sha256": "d6a784641cc318ed89d10076aab255ff17889562dbe0253f8bdca765db4d8074"
+  },
+  {
+    "file": "apps/worker/src/server.test.ts",
+    "sha256": "b9de1c260c3cd1c93cba269782e8b149f1af8f4a13d4ce9d3c950ba9017bb0f1"
+  },
+  {
+    "file": "apps/worker/src/server.ts",
+    "sha256": "d563fe4ae86ec03269c5d9b37bba7d6da6c42dedd5a33a3345e25cd6a3e147b2"
+  },
+  {
+    "file": "apps/worker/tsconfig.json",
+    "sha256": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a"
+  },
+  {
+    "file": "package.json",
+    "sha256": "225d9e230fe2def5d01c9fabbdd73e32083790fab6cdd13c98ae58509d1266ca"
+  },
+  {
+    "file": "packages/contracts/package.json",
+    "sha256": "8c662a575e77958e37b754a8584d64b879a3afcc3ffaea0175740a9016e5ba99"
+  },
+  {
+    "file": "packages/contracts/src/http.ts",
+    "sha256": "0c95ce16896dbf75fa6cd067ed55685bac9225ae3c145cdeb8e81f542aefa0b6"
+  },
+  {
+    "file": "packages/contracts/src/index.test.ts",
+    "sha256": "23aa7ea87dc670cdc8827b38302481fba1e236a76f2e9bf63d8955442f868dbc"
+  },
+  {
+    "file": "packages/contracts/src/index.ts",
+    "sha256": "26ca9206e19e1f704f80a88cc86122e2b101775d9bf4a17e049776f03da62c5a"
+  },
+  {
+    "file": "packages/contracts/tsconfig.json",
+    "sha256": "8f6e85eeaa8025fe7b2f01763e03f32540d3e2869ae857490d685098460f4e3a"
+  },
+  {
+    "file": "packages/db/README.md",
+    "sha256": "7a975d638e9f35b8db73271e96fd5b8f468a89b534133e0af62d405f7d65be2d"
+  },
+  {
+    "file": "packages/db/migrations/.gitkeep",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "file": "packages/db/migrations/20261213133000_initial.sql",
+    "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+  },
+  {
+    "file": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+    "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+  },
+  {
+    "file": "packages/db/migrations/20261213143000_order_retention.sql",
+    "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+  },
+  {
+    "file": "packages/db/migrations/20261214021000_g09_core.sql",
+    "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+  },
+  {
+    "file": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+    "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+  },
+  {
+    "file": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+    "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+  },
+  {
+    "file": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+    "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+  },
+  {
+    "file": "packages/db/package.json",
+    "sha256": "cd51c3365aee0e98f76a81d4de310ff5584580daf12979992243adb4e8e5e053"
+  },
+  {
+    "file": "packages/db/schema-security.json",
+    "sha256": "a729cdd51b6508080fc2a1cda170c46d2669f5f84f0dd59d87e28c5c61fb03cb"
+  },
+  {
+    "file": "packages/db/schema.sql",
+    "sha256": "ea4ddd69dd79f97a15b618da58e79408caa83da2724af828d862b8890fb84bfa"
+  },
+  {
+    "file": "packages/db/scripts/fixtures/preflight-g09-before-r58.sql",
+    "sha256": "b210b242567cca5de6993bca409afe465234607317e6056dd3b6b6f5b618adb9"
+  },
+  {
+    "file": "packages/db/scripts/g11-fixture.ts",
+    "sha256": "55302a0146644aa659036389a267e26a95d57eb2db23a332d0a010d25922bc08"
+  },
+  {
+    "file": "packages/db/scripts/g11-test-env.ts",
+    "sha256": "8309629f8e50d451307edd3ee718cc9dd487222852638211d803f604227c7feb"
+  },
+  {
+    "file": "packages/db/scripts/generate-types.ts",
+    "sha256": "e72705552502c7af75f8509c17f8cf570136f9f08c73a7719cfa704aa64b02c5"
+  },
+  {
+    "file": "packages/db/scripts/isolated-verification.ts",
+    "sha256": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d"
+  },
+  {
+    "file": "packages/db/scripts/preflight-g09.sql",
+    "sha256": "5042732da6b4e97880feaa70f73d6370fb1b639cf4ff535af82ce7f64fc232df"
+  },
+  {
+    "file": "packages/db/scripts/prepare-isolated.ts",
+    "sha256": "2dc0fef9f8863d22d7a8b143d6946f016946c6fe3fd2bb2a327fcb7bd1ddb70c"
+  },
+  {
+    "file": "packages/db/scripts/schema-snapshot.ts",
+    "sha256": "f457a175a67e0a039b47e79ae2560b762aa54b1cf8f4062a591a6f8fdd3fbd1c"
+  },
+  {
+    "file": "packages/db/scripts/verify-constraints.ts",
+    "sha256": "25e6f56607706d55326cb4a0a13c657b58594f30f899d399114a7bb98483cdc8"
+  },
+  {
+    "file": "packages/db/scripts/verify-g09-concurrency.ts",
+    "sha256": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518"
+  },
+  {
+    "file": "packages/db/scripts/verify-g09-upgrade.ts",
+    "sha256": "467c0d8513d7e8ba7213299383a1ef763d66e8de99db38770e5c39fe2ae2188c"
+  },
+  {
+    "file": "packages/db/scripts/verify-g09.ts",
+    "sha256": "5ad51eab6bbffd3aac7ca23709562c15cc15b059ed36b42f041a4f952a765b9e"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11-admission.ts",
+    "sha256": "828c3a9862c0eff2ba90410c9c8f596fcd81e649e4338f2e745b02560011d5ec"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11-concurrency.ts",
+    "sha256": "df3f9996fe1b92aacb17b80225e03d514f46e29d905f3bbc0b65098d230133b4"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11-security.ts",
+    "sha256": "c355a7235c68338def3d8b80e93aa9f1efd0f7aedbdb84f9c05b8b66e3e555d9"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11-upgrade.ts",
+    "sha256": "d7309911a41d5be2cce7db20b40e340fc171469743aacf8bfceb8cfb39592b2c"
+  },
+  {
+    "file": "packages/db/scripts/verify-g11.ts",
+    "sha256": "cb1fbf7b160124c97924d7184106623b6d88aaef0b73d2267c96cf5ef5422913"
+  },
+  {
+    "file": "packages/db/scripts/verify-migrations.ts",
+    "sha256": "f984cb3b922c5a4937d313250f94ec97f56c2455fbf254038da11e480f7aa388"
+  },
+  {
+    "file": "packages/db/scripts/verify-r58-upgrade.ts",
+    "sha256": "4bba2748141d1de161f399b000509f4ebca9fa04911d857f2f3c1342e3494079"
+  },
+  {
+    "file": "packages/db/scripts/verify-r58.ts",
+    "sha256": "643b7c418325c854ae0413c1ace017e128acab3353802b114895de0eb5f8934f"
+  },
+  {
+    "file": "packages/db/scripts/verify-r59-upgrade.ts",
+    "sha256": "bece132c66ba48ad0d086f3e822ed6ed03606e84c6dbdab2ccd1f0f080944f38"
+  },
+  {
+    "file": "packages/db/scripts/verify-r62.ts",
+    "sha256": "7dc5e7fa21d54a39e28e6551b1fcfef88cb627105dcecdb8388f1d01f5a7a250"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention-concurrency.ts",
+    "sha256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention-plans.ts",
+    "sha256": "63302cbf59187e6668b40adbd4da14888bd21d17e40b6f0d107f2817ae7bd178"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention-restore.ts",
+    "sha256": "2c4688d7b23c6ebd2da9a8a66e08a9b9e44fc339e92208e478d01c1088f3aa63"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention-suite.ts",
+    "sha256": "52802cfeb8379e3222377ab4065e23a2d76e7aeb8906296cab2696bc1bc11730"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention-upgrade.ts",
+    "sha256": "6cd6b409afa46834bfa235bd36e9c4908f848d10c8251e91aa3f107533ab4468"
+  },
+  {
+    "file": "packages/db/scripts/verify-retention.ts",
+    "sha256": "575bf959b5ee9ecf21dce792f2adaa4cc672b4a3adb980f8ab01758fbc1a3d7e"
+  },
+  {
+    "file": "packages/db/src/database.ts",
+    "sha256": "2a95bf3fa8592aeb998a2bfe384c8f177192b45008dd1aeb72a6df5e7216a457"
+  },
+  {
+    "file": "packages/db/src/index.test.ts",
+    "sha256": "a3355d43c6e60f0bd47cd931681788363898c588ac8fe870ecd0100e18eef0c6"
+  },
+  {
+    "file": "packages/db/src/index.ts",
+    "sha256": "f5764cbd2eff8d39357b63838d81d452a2e61de500a80b49f09453d0411dc776"
+  },
+  {
+    "file": "packages/db/tsconfig.json",
+    "sha256": "c8883d83061cc25eeeff7a8f2ee64d0223786d6173a37a6813af94210e97c33f"
+  },
+  {
+    "file": "packages/server/README.md",
+    "sha256": "a2c71ba8e8cd33f448346b5b2f268a53f3cfb9dd4fda2cbc6669a1c519f81aac"
+  },
+  {
+    "file": "packages/server/package.json",
+    "sha256": "1c456cf214e39b0ad9a5f1abf104e4b78097317a551261bdb7635b43a8e67203"
+  },
+  {
+    "file": "packages/server/src/account-leases.ts",
+    "sha256": "17ac108c04570b1f0ed82c935e7131dd955c991b1b943f098358ac0fb1ad45f3"
+  },
+  {
+    "file": "packages/server/src/auth.ts",
+    "sha256": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1"
+  },
+  {
+    "file": "packages/server/src/commands.ts",
+    "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+  },
+  {
+    "file": "packages/server/src/foundation.test.ts",
+    "sha256": "c2d93b06037cca6e3ed3636e72c4dc106f7b0cf240eda1e11b96b93d107a725d"
+  },
+  {
+    "file": "packages/server/src/index.ts",
+    "sha256": "37dd6ef24e1fe3b20242dea8930a28d9a05ee5ebd0742570f2d59ed658850cda"
+  },
+  {
+    "file": "packages/server/src/owner-api.ts",
+    "sha256": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc"
+  },
+  {
+    "file": "packages/server/src/problem.ts",
+    "sha256": "d64774dd6c7de446231f95c9bb2470762fc3d96e62c88863cbcb8daa7204eac4"
+  },
+  {
+    "file": "packages/server/src/routing.ts",
+    "sha256": "7d0884bf3807550abec5bb4573f42993565f5fc925589c8ac075e0d1e9735796"
+  },
+  {
+    "file": "packages/server/src/state-changes.ts",
+    "sha256": "661a00de6f329143f9817bc7d1bdac03514f8d26c912d31fe2ff32b6fcd5f02d"
+  },
+  {
+    "file": "packages/server/src/transaction.ts",
+    "sha256": "6e9aa8856647f087cdf1a70e9b4f1d5b8757312d255429025b6fda50685c7a57"
+  },
+  {
+    "file": "packages/server/test/foundation.integration.test.ts",
+    "sha256": "8e3ea5ca24e3a7b4e514bcd6fe2cba8e0aa50b451620ed2067d9b5ac6659216f"
+  },
+  {
+    "file": "packages/server/test/http.contract.test.ts",
+    "sha256": "c08547a18212cef170f6a3a37cb63062bbbeabc74418f3fd81da27480a5c9952"
+  },
+  {
+    "file": "packages/server/test/pg-fixture.ts",
+    "sha256": "9ca6f0f94ba30dff587c6bada5455e3c1c0050f35ea8ec582aa4150d3672a808"
+  },
+  {
+    "file": "packages/server/test/runtime-smoke.ts",
+    "sha256": "e485b601a184fa912dc3cadbc13d0970b10d6cf7646bbc1e491e9e29ae371d5f"
+  },
+  {
+    "file": "packages/server/test/supply-cost.contract.test.ts",
+    "sha256": "e8b772b47656db9698a5226ef514b45f803577ffd6477ab7455b5f3ee4da0023"
+  },
+  {
+    "file": "packages/server/tsconfig.json",
+    "sha256": "edf1bc0e5a14c2e1b9a988d8ef4d70804f9d5d6892eae8b06dfbcbc80411401a"
+  },
+  {
+    "file": "packages/server/vitest.config.ts",
+    "sha256": "ef37271d6e36a38ac90641cb406afb1ef6e919047e5b09d08b3e0c5108a8ebc8"
+  },
+  {
+    "file": "packages/server/vitest.contract.config.ts",
+    "sha256": "ea97bf2bf8f5e83ee49693bd7c7dae771cf622b0e3be3378d28afa2904fec160"
+  },
+  {
+    "file": "packages/server/vitest.integration.config.ts",
+    "sha256": "4959fd5504486ffdd82a1ed4a6337d0825283bbe92ad6b3a6c12575d60aaf20d"
+  },
+  {
+    "file": "pnpm-lock.yaml",
+    "sha256": "3baeb5470ea19ff1ebe7adde56f5c96b5958e740ee5bf37fab87fb29674277e1"
+  },
+  {
+    "file": "pnpm-workspace.yaml",
+    "sha256": "253208fa7c1b64372c219b9e19cef15ed70ca93b66a4d5c4c4d2297a5aff8880"
+  },
+  {
+    "file": "scripts/ci/caddy-fixture.py",
+    "sha256": "7305762a5d029c3dd4d0f72fafa4a0abdefa2a4188d5aa5bce9109f1daeb08aa"
+  },
+  {
+    "file": "scripts/ci/caddy.sh",
+    "sha256": "0a38f3d32a56f95e774030070d2866f4745bc018d0cf9e81d526e087469f87c8"
+  },
+  {
+    "file": "scripts/ci/check-planning.py",
+    "sha256": "27497b57415f60b666e957d324188fcf43ca0ed2bc86456e55de67f15e10cbd5"
+  },
+  {
+    "file": "scripts/ci/run-app-script.mjs",
+    "sha256": "a5811b766195e734be961803ede0e84d92837c8b8bd01cdf84a98ae0163c7122"
+  },
+  {
+    "file": "scripts/ci/scope.py",
+    "sha256": "b164da367957172b5e3b12aa33a89574720ff42669e232b51cf330f33c2f8025"
+  },
+  {
+    "file": "scripts/ci/server-image.sh",
+    "sha256": "83f0b77ff227e207fb927701daef18e70db03776c37d73280a131d5497a2fcc4"
+  },
+  {
+    "file": "scripts/ci/static.sh",
+    "sha256": "14d19c0ada5065a62d5a71a714b51c5317e195feed02fe5e54449168926295ba"
+  },
+  {
+    "file": "scripts/ci/test_scope.py",
+    "sha256": "cc825f364e32939322ecd35fa5658d14939a7883d45eca5c2a937096db3c5029"
+  },
+  {
+    "file": "scripts/ci/within-budget.sh",
+    "sha256": "72ee63dbfce8d13f592f3dfd135f4c9a0ef855f6533800a0aa18b5fd76f65b19"
+  },
+  {
+    "file": "tsconfig.base.json",
+    "sha256": "f62c86308ada1440df3895eb9c91a63c95e1b5d7081f703bebe1f4466446c91b"
+  }
+]
+$ initdb -D /tmp/sellerorder-t27726-t27736-6urfvcpi/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27736-6urfvcpi/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27736-6urfvcpi/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27736-6urfvcpi/data -l /tmp/sellerorder-t27726-t27736-6urfvcpi/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27726-t27736-6urfvcpi/socket sellerorder_verify_cost
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_cost?host=/tmp/sellerorder-t27726-t27736-6urfvcpi/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 340.711459ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.187041ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.584125ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.525875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.113375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 621.542µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 33.494542ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.030958ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-g11-followup.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 347.301125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.38575ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.082416ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.527125ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.315208ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 652.041µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.825958ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.638541ms
+통과 G11-INBOX-GENERATION-CAS: 23514/so_auth_inbox_guard
+통과 G11-LOCK-OTHER-USER: 42501/so_auth_lock_user
+통과 G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id: 23514/so_auth_user_snapshot
+통과 G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id: 23514/so_auth_user_snapshot
+통과 PR37 대조군: 일치 generation 배정 및 같은 user 실제 auth INSERT 정상 commit
+통과 PR37 표적 변이 검출: G11-INBOX-GENERATION-CAS
+통과 PR37 표적 변이 검출: G11-LOCK-OTHER-USER
+통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id
+통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id
+통과 PR37 세 명명 범주·네 독립 표적 변이, 함수/OID/ACL/search_path·첫 종료 참조/연결/T/due 원상 보존
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-constraints.ts
+대상 sellerorder_verify_cost, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+
+exit=0
+$ pnpm --filter @sellerorder/db typecheck
+$ tsc --noEmit
+
+exit=0
+$ pnpm exec eslint packages/db/scripts
+
+exit=0
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0
