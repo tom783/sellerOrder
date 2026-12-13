@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "5ffa6a48ebd2098588771e6ad352efa38ef21d56690b60148bc40a22c4ec26d3"
+      "sha256": "dbb134dffa7513ed17733678f36140dc6580815f1138d83e4cba33e2672d14fa"
     }
   },
   "stories": [
@@ -7156,7 +7156,8 @@
       ],
       "visual_checks": [],
       "policy_ids": [
-        "BR-011"
+        "BR-011",
+        "BR-014"
       ],
       "nonvisual_reason": "SCN-JOB의 실행기 꺼짐 화면과 같음"
     },
@@ -7194,9 +7195,74 @@
       ],
       "visual_checks": [],
       "policy_ids": [
-        "BR-011"
+        "BR-011",
+        "BR-003"
       ],
       "nonvisual_reason": "서버 권한 검사"
+    },
+    {
+      "id": "SCN-DEV-05",
+      "behavior_id": "BEH-DEVICE",
+      "kind": "failure",
+      "given_state": "미등록",
+      "steps": [
+        "TRN-DEV-01",
+        "TRN-DEV-03"
+      ],
+      "expected_state": "미등록",
+      "expected": [
+        "등록 코드를 10분 안에 넣지 않으면 “코드가 만료됐어요 — 다시 받으세요”가 보이고 코드를 다시 받을 수 있다",
+        "금지: 만료된 코드로 기기 등록"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-011"
+      ],
+      "nonvisual_reason": "SCR-11 기기 목록은 흐름 확정 화면 밖. 화면 상태는 디자인 보충 장에서 확인"
+    },
+    {
+      "id": "SCN-DEV-06",
+      "behavior_id": "BEH-DEVICE",
+      "kind": "alternative",
+      "given_state": "연결됨",
+      "steps": [
+        "TRN-DEV-04",
+        "TRN-DEV-09"
+      ],
+      "expected_state": "회수됨",
+      "expected": [
+        "꺼져 있는 기기도 대표가 연결을 끊을 수 있고, 그 기기가 다시 접속하면 “이 기기 연결이 끊겼어요 — 다시 연결하려면 웹에서 등록 코드를 받으세요”가 보인다",
+        "금지: 회수된 기기 키로 작업 받기"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-011",
+        "BR-014"
+      ],
+      "nonvisual_reason": "SCR-11 기기 목록은 흐름 확정 화면 밖. 화면 상태는 디자인 보충 장에서 확인"
+    },
+    {
+      "id": "SCN-DEV-07",
+      "behavior_id": "BEH-DEVICE",
+      "kind": "boundary",
+      "given_state": "연결됨",
+      "steps": [
+        "TRN-DEV-04",
+        "TRN-DEV-11",
+        "TRN-DEV-10"
+      ],
+      "expected_state": "회수됨",
+      "expected": [
+        "꺼져 있던 실행기가 최소 버전보다 낮은 버전으로 다시 접속하면 “업데이트가 필요해요”가 보이고 새 작업을 받지 않는다",
+        "업데이트하지 않고 연결을 끊으면 기기 키가 폐기된다",
+        "금지: 최소 버전보다 낮은 실행기에 새 작업 주기"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-011",
+        "BR-014"
+      ],
+      "nonvisual_reason": "SCR-11 기기 목록은 흐름 확정 화면 밖. 화면 상태는 디자인 보충 장에서 확인"
     }
   ],
   "journeys": [
@@ -7371,6 +7437,15 @@
             "SCN-ORD-16"
           ],
           "outcome": "공급사 링크는 읽기 전용 → 만료, 수취인 정보는 기간 뒤 가림"
+        },
+        {
+          "condition": "PC 실행기가 필요한 작업(공급사 플랫폼 화면 등)을 쓰려고 기기를 등록하거나 바꿈",
+          "scenario_ids": [
+            "SCN-DEV-01",
+            "SCN-DEV-04",
+            "SCN-DEV-05"
+          ],
+          "outcome": "등록되면 연결됨, 바꾸면 이전 기기 회수, 만료된 코드는 다시 받음"
         }
       ],
       "invariants": [
@@ -7779,6 +7854,16 @@
             "SCN-EXC-06"
           ],
           "outcome": "자동 해소 또는 긴급 격상"
+        },
+        {
+          "condition": "PC 실행기가 꺼지거나 업데이트가 필요해 PC 작업이 멈춤",
+          "scenario_ids": [
+            "SCN-DEV-02",
+            "SCN-DEV-03",
+            "SCN-DEV-06",
+            "SCN-DEV-07"
+          ],
+          "outcome": "다시 연결·업데이트하면 작업이 이어지고, 연결을 끊으면 기기 키를 폐기"
         }
       ],
       "invariants": [
