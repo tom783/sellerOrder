@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.5
-  description: T277-38 API draft.5. R53 연결 공통 판·일정 순서/원자성·대표 연락처 제한 투영 및 R52 설명 교정. GAP-10~12 및 R42/R43 A·B·C·H·I, R45 읽기 상한을 반영한 계약 후보. 저장·F-1 파서/타입·F-2/실제 연동은 후속 소비자 PR 선행이며 구현 완료 아님.
+  version: 0.1.0-draft.6
+  description: T277-39 API draft.6. R38/R39/R50⑤ 공급가 성공200/SalesOption·무변경·재생/실패 순서 명확화. T277-38 API draft.5의 R53 연결 공통 판·일정 순서/원자성·대표 연락처 제한 투영 및 R52 설명 교정. GAP-10~12 및 R42/R43 A·B·C·H·I, R45 읽기 상한을 반영한 계약 후보. 저장·F-1 파서/타입·F-2/실제 연동은 후속 소비자 PR 선행이며 구현 완료 아님.
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -24,7 +24,7 @@ tags:
   description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: 계약 검토판. T277-38/R53/R52, 기준 PR26 병합 f45d5d6·DB 초안16fc8e8. 실제 DB/worker/소비자 구현 검증은 후속. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
+x-contract-status: 계약 검토판. T277-39 공급가 응답 계약, 기준 PR29 병합 e98b253. T277-36 저장·MAP-3 실제 소비자 구현 전. T277-38/R53/R52, 기준 PR26 병합 f45d5d6·DB 초안16fc8e8. 실제 DB/worker/소비자 구현 검증은 후속. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
 x-planning-commit: 61b82d2645371181517ad022b7b3dafad4dab32b
 x-input-provenance:
   mainCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
@@ -594,6 +594,184 @@ x-followup-provenance:
   dbDraftCommit: 16fc8e8268a557c4a98f5dbfceeed6225d61ae1d
   decisions: R53·R52, SERVICE_SPEC SCR-04·DEC-010
   scope: 계약·기존 계약 시험만. DB/worker 실행·키·인프라 변경/실제 통합 증거 없음.
+x-supply-cost-contract:
+  source: T277-39; R38/R39/R50⑤; PR19 BR-018·TRN-PRD-11/12; 기준 PR29 e98b253·PR26 f45d5d6
+  baseCommit: e98b253d1a7473da973f60f2aeb9c08e7357ab33
+  basePullRequest: https://github.com/tom783/sellerOrder/pull/29
+  priorCommit: f45d5d62a0105583c4fa93aabc37bb8c6fb49008
+  operationId: updateSupplyCost
+  responseSchema: '#/components/schemas/SalesOption'
+  currentRevision: SalesOption.revision (sale_options.mutation_revision), DB cost_version_id/이력 수/시각과 다름
+  successCases:
+  - case: firstValue
+    status: 200
+    example: firstValue
+    expectedRevision: 7
+    newVersion: true
+    revisionDelta: 1
+    replayed: false
+  - case: firstZero
+    status: 200
+    example: firstZero
+    expectedRevision: 7
+    newVersion: true
+    revisionDelta: 1
+    replayed: false
+  - case: laterValue
+    status: 200
+    example: laterValue
+    expectedRevision: 8
+    newVersion: true
+    revisionDelta: 1
+    replayed: false
+  - case: cleared
+    status: 200
+    example: cleared
+    expectedRevision: 9
+    newVersion: true
+    revisionDelta: 1
+    replayed: false
+  - case: unrecordedClear
+    status: 200
+    example: unrecordedClear
+    expectedRevision: 7
+    newVersion: false
+    revisionDelta: 0
+    replayed: false
+  - case: repeatedClear
+    status: 200
+    example: repeatedClear
+    expectedRevision: 10
+    newVersion: false
+    revisionDelta: 0
+    replayed: false
+  - case: reenteredZero
+    status: 200
+    example: reenteredZero
+    expectedRevision: 10
+    newVersion: true
+    revisionDelta: 1
+    replayed: false
+  evaluationOrder:
+  - session_owner
+  - origin_csrf
+  - idempotency_key
+  - body
+  - target_authorization
+  - receipt
+  - expected_revision
+  - effect
+  failureCases:
+  - case: 세션 무효 + CSRF/본문/판 오류
+    stage: session_owner
+    status: 401
+    code: UNAUTHENTICATED
+  - case: 대표 아님 + 기존 receipt
+    stage: session_owner
+    status: 403
+    code: OWNER_REQUIRED
+  - case: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판
+    stage: origin_csrf
+    status: 403
+    code: CSRF_INVALID
+  - case: 키 누락 + 본문/판 오류
+    stage: idempotency_key
+    status: 400
+    code: IDEMPOTENCY_KEY_REQUIRED
+  - case: 키 UUID 형식 오류 + 본문/판 오류
+    stage: idempotency_key
+    status: 400
+    code: BAD_REQUEST
+  - case: 깨진 JSON + 낡은 판
+    stage: body
+    status: 400
+    code: BAD_REQUEST
+  - case: 본문 미제출/필드 검증 실패 + 기존 receipt/낡은 판
+    stage: body
+    status: 422
+    code: VALIDATION_FAILED
+  - case: 대상 없음/다른 seller + 기존 receipt/낡은 판
+    stage: target_authorization
+    status: 404
+    code: NOT_FOUND
+  - case: 같은 키 다른 유효 본문 + 낡은 판
+    stage: receipt
+    status: 409
+    code: IDEMPOTENCY_KEY_REUSED
+  - case: 같은 키 최초 예상 판 변경/누락
+    stage: receipt
+    status: 409
+    code: IDEMPOTENCY_KEY_REUSED
+  - case: 새 키 예상 판 누락 + 이미 빈 값
+    stage: expected_revision
+    status: 428
+    code: PRECONDITION_REQUIRED
+  - case: 새 키 예상 판 형식/범위 오류 + 이미 빈 값
+    stage: expected_revision
+    status: 400
+    code: BAD_REQUEST
+  - case: 새 키 오래된 판 + 이미 빈 값
+    stage: expected_revision
+    status: 412
+    code: VERSION_CONFLICT
+  replayCases:
+  - case: '동일 키/본문/최초 판: 이후 재입력이 있어도 원 비움 결과'
+    originalExample: cleared
+    latestExample: reenteredZero
+    responseExample: cleared
+    status: 200
+    replayed: true
+    newVersion: false
+  - case: '동일 키/본문/최초 판: 최초 미입력 clear 후 값이 생겨도 원 무기록 결과'
+    originalExample: unrecordedClear
+    latestExample: firstValue
+    responseExample: unrecordedClear
+    status: 200
+    replayed: true
+    newVersion: false
+  history:
+  - amount:
+      currency: KRW
+      amount: 9000
+    recordedAt: '2026-12-14T01:00:00Z'
+    effectiveFrom: null
+  - amount:
+      currency: KRW
+      amount: 9500
+    recordedAt: '2026-12-14T02:00:00Z'
+    effectiveFrom: '2026-12-14T02:00:00Z'
+  - amount: null
+    recordedAt: '2026-12-14T03:00:00Z'
+    effectiveFrom: '2026-12-14T03:00:00Z'
+  - amount:
+      currency: KRW
+      amount: 0
+    recordedAt: '2026-12-14T04:00:00Z'
+    effectiveFrom: '2026-12-14T04:00:00Z'
+  paymentCases:
+  - paidAt: '2026-12-14T00:00:00Z'
+    amountKrw: 9000
+  - paidAt: '2026-12-14T01:00:00Z'
+    amountKrw: 9000
+  - paidAt: '2026-12-14T01:59:59.999Z'
+    amountKrw: 9000
+  - paidAt: '2026-12-14T02:00:00Z'
+    amountKrw: 9500
+  - paidAt: '2026-12-14T02:59:59.999Z'
+    amountKrw: 9500
+  - paidAt: '2026-12-14T03:00:00Z'
+    amountKrw: null
+  - paidAt: '2026-12-14T03:59:59.999Z'
+    amountKrw: null
+  - paidAt: '2026-12-14T04:00:00Z'
+    amountKrw: 0
+  - paidAt: '2026-12-14T05:00:00Z'
+    amountKrw: 0
+  storageHandoff: 'T277-36: R39 value/cleared·최초0행·제약/UNIQUE·불변 이력/FK·최초 실제 값의 늦은 소급 책임 유지. 옵션 잠금/CAS·동일 잠금 순서·서버 사건 시각/증가 경계·충돌 처리·동일null 무변경을 제한 쓰기 함수/guard와
+    공동 검증. 과거 cost_version_id를 최신으로 일괄 교체 금지. 구 비NULL reader 전환 뒤 새 writer 개방.'
+  consumerHandoff: 'MAP-3: 승인 저장 계약 뒤 실제 HTTP/DB/웹 검증. 원 접수 결과 참조의 당시 revision/supplyCost 재생·최신은 별도 GET. 새 키 clear도 CAS 우선. 미입력/비움은 모름, 유효0원 구별. 금액 차액의
+    같은 부분집합/제외 건수·TRN-PRD-12 입력 유지 검증.'
+  verificationBoundary: 선언·스키마/예시·계약 모델 사례 시험. 실제 supply-cost 라우트/DB 저장·동시성·웹 실행 증거 아님.
 x-revision-contract:
   source: R42 조건부 승인·R43 API/BE 답, T277-17 70dd826 §§3·7. 연결/일정은 R53·DB 초안16fc8e8 §3-A~C.
   numericRange:
@@ -2315,12 +2493,11 @@ paths:
   /sales-options/{salesOptionId}/supply-cost:
     put:
       operationId: updateSupplyCost
-      summary: 판매 옵션 공급가 기록
-      description: amountKrw 키 필수, null은 명시 비움이며 0원과 다르다. 0 이상 안전 정수·null만 받고 누락 body/키·음수·소수·문자·추가 필드는422. 옵션 잠금/X-Expected-Revision CAS 후 fresh DB 시각으로 증가하는 유효 경계를
-        정한다. 한 번도 수치를 적지 않은 옵션의 첫 수치만 effectiveFrom:null로 과거 전체 소급. 이후 수치·clear는 recordedAt=effectiveFrom=서버 시각. clear 정각 포함부터 다음 수치 정각 미포함까지 미상, 재입력 정각 포함부터
-        적용. 과거 판·이미 산정된 과거 구간을 덮거나 삭제하지 않는다. 한 번도 적지 않았거나 이미 비었으면 clear200 무변경(판/시각/revision 유지), 새 멱등 접수 결과만 기록. 같은 UUID/digest 재생은 현재 권한 검사 뒤 최초 정제 결과를
-        CAS 재검사보다 먼저 반환, 최초 X-Expected-Revision 누락428·낡음412, 다른 digest409. missingCostSaleCount는 행 없음과 비움 구간 모두 세며 0원은 포함하지 않는다. 공급가/차액은 유효한 동일 판매 부분집합만, 제외 사실을 함께 표시.
-        T277-36의 value_state=value/cleared 후보·0/NULL check·최초판 UNIQUE·구 reader 전환 뒤 새 writer 개방, 현 DB 구현 완료 아님.
+      summary: 판매 옵션 공급가 기록·비움
+      description: R38/R39/R50⑤. x-supply-cost-contract와 API.md §11 공급가를 따른다. 숫자(0원 포함) 기록·실제 비움·최초 미입력/이미 빈 값 clear 모두200 SalesOption. 실제 새 판은 상위 revision
+        단일 증분, 무변경은 판/시각/revision 유지. 최초 실제 수치만 한 번 소급하고 비움 [Tc,Tr)는 모름, 재입력은 Tr 포함부터 적용. 기존 판/참조를 수정·삭제하지 않는다. 현재 대표·Origin/CSRF·키/본문·대상 권한 검증 뒤 receipt를
+        CAS보다 먼저 검사한다. 같은 키/지문은 당시 revision/supplyCost를 정제 재생하고 이후 최신판으로 대체하지 않는다. 새 키의 빈 값 clear도 먼저 CAS를 검사하므로 오래된 판412. JSON 미제출은422, 깨진 JSON400. T277-36
+        저장/구 reader 전환·승인 계약 뒤 MAP-3 구현 전 writer 비개방.
       tags:
       - owner
       security:
@@ -2334,7 +2511,8 @@ paths:
       x-state-changing: true
       responses:
         '200':
-          description: 정상 결과. 빈 목록도 정상이다.
+          description: 숫자 기록(0원 포함)·실제 비움·빈 값 clear 무변경 모두 SalesOption. revision은 이 접수 결과의 옵션 root 판, supplyCost는 같은 접수의 판/무기록 투영. 최초 응답과 새 키 무변경은 Idempotency-Replayed:false,
+            동일 키/지문 재생만 true. 재생은 이후 요청이 만든 최신판을 반환하지 않는다.
           headers:
             Cache-Control:
               schema:
@@ -2355,6 +2533,253 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalesOption'
+              examples:
+                firstValue:
+                  summary: '최초 실제 수치: 과거 전체 소급'
+                  value:
+                    id: option-fixture
+                    revision: 8
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount:
+                        currency: KRW
+                        amount: 9000
+                      recordedAt: '2026-12-14T01:00:00Z'
+                      effectiveFrom: null
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T01:00:00Z'
+                      stale: false
+                    todoCount: 0
+                firstZero:
+                  summary: '최초 실제 0원도 유효 수치: 과거 전체 소급'
+                  value:
+                    id: option-fixture
+                    revision: 8
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount:
+                        currency: KRW
+                        amount: 0
+                      recordedAt: '2026-12-14T01:00:00Z'
+                      effectiveFrom: null
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T01:00:00Z'
+                      stale: false
+                    todoCount: 0
+                laterValue:
+                  summary: '후속 수치: 기록 시각부터 적용'
+                  value:
+                    id: option-fixture
+                    revision: 9
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount:
+                        currency: KRW
+                        amount: 9500
+                      recordedAt: '2026-12-14T02:00:00Z'
+                      effectiveFrom: '2026-12-14T02:00:00Z'
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T02:00:00Z'
+                      stale: false
+                    todoCount: 0
+                cleared:
+                  summary: '실제 비움: Tc부터 미상'
+                  value:
+                    id: option-fixture
+                    revision: 10
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount: null
+                      recordedAt: '2026-12-14T03:00:00Z'
+                      effectiveFrom: '2026-12-14T03:00:00Z'
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T03:00:00Z'
+                      stale: false
+                    todoCount: 0
+                unrecordedClear:
+                  summary: '최초 미입력 clear: 무기록·무변경'
+                  value:
+                    id: option-fixture
+                    revision: 7
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount: null
+                      recordedAt: null
+                      effectiveFrom: null
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T00:00:00Z'
+                      stale: false
+                    todoCount: 0
+                repeatedClear:
+                  summary: '이미 빈 값의 새 키 clear: 기존 비움판·시각·revision 유지'
+                  value:
+                    id: option-fixture
+                    revision: 10
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount: null
+                      recordedAt: '2026-12-14T03:00:00Z'
+                      effectiveFrom: '2026-12-14T03:00:00Z'
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T03:00:00Z'
+                      stale: false
+                    todoCount: 0
+                reenteredZero:
+                  summary: '비운 뒤 0원 재입력: Tr부터만 적용'
+                  value:
+                    id: option-fixture
+                    revision: 11
+                    productId: product-fixture
+                    name: 합성 옵션
+                    sku: null
+                    components: []
+                    fulfillment:
+                      supplierId: null
+                      scheduleTimes: []
+                      timezone: Asia/Seoul
+                      inheritProductDefaults: true
+                    supplyCost:
+                      amount:
+                        currency: KRW
+                        amount: 0
+                      recordedAt: '2026-12-14T04:00:00Z'
+                      effectiveFrom: '2026-12-14T04:00:00Z'
+                    revenue:
+                      period:
+                        from: '2026-12-01T15:00:00Z'
+                        to: '2026-12-31T15:00:00Z'
+                        timezone: Asia/Seoul
+                        basis: payment_confirmed_at
+                      salesAmount: null
+                      supplyCostAmount: null
+                      salesLessSupplyCost: null
+                      unknownAmountCount: 0
+                      missingCostSaleCount: 0
+                      cancelCount: 0
+                      returnCount: 0
+                      asOf: '2026-12-14T04:00:00Z'
+                      stale: false
+                    todoCount: 0
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -2402,23 +2827,34 @@ paths:
                     minimum: 0
                     maximum: 9007199254740991
                   - type: 'null'
+            examples:
+              value:
+                value:
+                  amountKrw: 9000
+              zero:
+                value:
+                  amountKrw: 0
+              clear:
+                value:
+                  amountKrw: null
       x-idempotency:
         required: true
         scope: seller + authenticated actor/grant/device + operationId + key
-        replay: 최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영
+        replay: 현재 세션/대표·Origin/CSRF·대상 권한 재검증 뒤 동일 키/지문이면200 SalesOption과 당시 revision/supplyCost 결과 참조를 정제 재생. 이후 최신판 재조회/대체 금지. Idempotency-Replayed:true.
+          최신 상태는 getSalesOption으로 별도 조회.
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
+        fingerprint: '공통 namespace/지문 유지: 경로 대상·의미 쿼리·amountKrw(명시null과0 구별)·최초 X-Expected-Revision. 같은 키에 본문 또는 최초 판 변경/누락은409 IDEMPOTENCY_KEY_REUSED.'
       x-state-transitions:
       - id: TRN-PRD-11
         behavior: BEH-PRODUCT
         from: 판매옵션상세
         to: 판매옵션상세
         condition: BR-018 0 이상의 원 단위 금액
-      x-guard: amountKrw 키 필수, null은 명시 비움이며 0원과 다르다. 0 이상 안전 정수·null만 받고 누락 body/키·음수·소수·문자·추가 필드는422. 옵션 잠금/X-Expected-Revision CAS 후 fresh DB 시각으로 증가하는 유효 경계를 정한다.
-        한 번도 수치를 적지 않은 옵션의 첫 수치만 effectiveFrom:null로 과거 전체 소급. 이후 수치·clear는 recordedAt=effectiveFrom=서버 시각. clear 정각 포함부터 다음 수치 정각 미포함까지 미상, 재입력 정각 포함부터 적용.
-        과거 판·이미 산정된 과거 구간을 덮거나 삭제하지 않는다. 한 번도 적지 않았거나 이미 비었으면 clear200 무변경(판/시각/revision 유지), 새 멱등 접수 결과만 기록. 같은 UUID/digest 재생은 현재 권한 검사 뒤 최초 정제 결과를 CAS
-        재검사보다 먼저 반환, 최초 X-Expected-Revision 누락428·낡음412, 다른 digest409. missingCostSaleCount는 행 없음과 비움 구간 모두 세며 0원은 포함하지 않는다. 공급가/차액은 유효한 동일 판매 부분집합만, 제외 사실을 함께 표시. T277-36의
-        value_state=value/cleared 후보·0/NULL check·최초판 UNIQUE·구 reader 전환 뒤 새 writer 개방, 현 DB 구현 완료 아님.
+      x-guard: R38/R39/R50⑤. x-supply-cost-contract와 API.md §11 공급가를 따른다. 숫자(0원 포함) 기록·실제 비움·최초 미입력/이미 빈 값 clear 모두200 SalesOption. 실제 새 판은 상위 revision 단일
+        증분, 무변경은 판/시각/revision 유지. 최초 실제 수치만 한 번 소급하고 비움 [Tc,Tr)는 모름, 재입력은 Tr 포함부터 적용. 기존 판/참조를 수정·삭제하지 않는다. 현재 대표·Origin/CSRF·키/본문·대상 권한 검증 뒤 receipt를 CAS보다
+        먼저 검사한다. 같은 키/지문은 당시 revision/supplyCost를 정제 재생하고 이후 최신판으로 대체하지 않는다. 새 키의 빈 값 clear도 먼저 CAS를 검사하므로 오래된 판412. JSON 미제출은422, 깨진 JSON400. T277-36 저장/구
+        reader 전환·승인 계약 뒤 MAP-3 구현 전 writer 비개방.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -2447,7 +2883,9 @@ paths:
       x-known-gaps:
       - KG-09
       - KG-12
-      x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
+      x-cas-contract: SalesOption.revision = sale_options.mutation_revision. 현재 권한 뒤 receipt 우선, 새 키는 X-Expected-Revision 누락428·형식/범위400·충돌412를 무변경 판정보다 먼저
+        검사. 새 공급가판 추가 시 옵션 root 한 번 증분, 빈 값 clear 무변경은 유지. receipt 재생은 당시 판을 반환하며 CAS 재검사/새 기록 없음.
+      x-supply-cost-contract: '#/x-supply-cost-contract'
   /products/{productId}/fulfillment:
     put:
       operationId: updateProductFulfillment
@@ -22332,6 +22770,113 @@ components:
           x-db-source: channel_connections.last_success_at/상태 + sales_listings.observed_at으로 파생
           x-db-status: 대응/파생
       description: 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다.
+    SupplyCostVersion:
+      type: object
+      additionalProperties: false
+      required:
+      - amount
+      - recordedAt
+      - effectiveFrom
+      properties:
+        amount:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+          x-db-status: R39 조건부 표현 동의, T277-36 저장 구현 대기
+        recordedAt:
+          anyOf:
+          - type: string
+            format: date-time
+            description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+          - type: 'null'
+          x-db-status: R39 조건부 표현 동의, T277-36 저장 구현 대기
+        effectiveFrom:
+          anyOf:
+          - type: string
+            format: date-time
+            description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+          - type: 'null'
+          x-db-status: R39 조건부 표현 동의, T277-36 저장 구현 대기
+      description: 현재 공급가 판의 투영. 기존 SupplyCost와 같은 세 필드이며 별도 이력 ID/쓰기 판을 노출하지 않는다. 세 키는 required nullable. 전부 null은 실제 기록이 없는 상태로 판/기록 시각을 만들지 않는다. 실제 수치/비움
+        기록은 recordedAt가 UTC Z 시각이다. 최초 실제 수치 한 번만 effectiveFrom:null로 과거 소급, 이후 수치/비움은 effectiveFrom=recordedAt. 두 시각의 동등성과 증가 경계는 T277-36/소비자가 검사하며 JSON Schema만으로
+        보장하지 않는다. CAS는 상위 SalesOption.revision, DB cost_version_id와 다르다. 재생은 원 접수가 확정한 판이고 이후 현재판으로 대체하지 않는다. R39 value/cleared 저장·구 reader 전환 전 writer 비개방.
+      oneOf:
+      - properties:
+          amount:
+            type: 'null'
+          recordedAt:
+            type: 'null'
+          effectiveFrom:
+            type: 'null'
+        type: object
+        required:
+        - amount
+        - recordedAt
+        - effectiveFrom
+        additionalProperties: false
+      - properties:
+          amount:
+            $ref: '#/components/schemas/Money'
+          recordedAt:
+            type: string
+            format: date-time
+            pattern: Z$
+            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
+          effectiveFrom:
+            anyOf:
+            - type: string
+              format: date-time
+              pattern: Z$
+              description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
+            - type: 'null'
+        type: object
+        required:
+        - amount
+        - recordedAt
+        - effectiveFrom
+        additionalProperties: false
+      - properties:
+          amount:
+            type: 'null'
+          recordedAt:
+            type: string
+            format: date-time
+            pattern: Z$
+            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
+          effectiveFrom:
+            type: string
+            format: date-time
+            pattern: Z$
+            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
+        type: object
+        required:
+        - amount
+        - recordedAt
+        - effectiveFrom
+        additionalProperties: false
+      x-time-invariants:
+        recorded: recordedAt != null
+        initialValue: amount != null AND effectiveFrom == null; 옵션의 최초 실제 수치 한 번
+        subsequent: effectiveFrom == recordedAt; 기존 경계보다 증가
+        interval: '[effectiveFrom, next effectiveFrom)'
+        absent: amount == null AND recordedAt == null AND effectiveFrom == null; 실제 행 없음
+      examples:
+      - amount: null
+        recordedAt: null
+        effectiveFrom: null
+      - amount:
+          currency: KRW
+          amount: 0
+        recordedAt: '2026-12-14T01:00:00Z'
+        effectiveFrom: null
+      - amount: null
+        recordedAt: '2026-12-14T03:00:00Z'
+        effectiveFrom: '2026-12-14T03:00:00Z'
+      - amount:
+          currency: KRW
+          amount: 0
+        recordedAt: '2026-12-14T04:00:00Z'
+        effectiveFrom: '2026-12-14T04:00:00Z'
     SupplyCost:
       type: object
       additionalProperties: false
@@ -22359,45 +22904,9 @@ components:
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
           x-db-status: R39 조건부 표현 동의, T277-36 저장 구현 대기
-      description: 세 키는 항상 존재한다. 행 없음={amount:null,recordedAt:null,effectiveFrom:null}. 최초 수치판={Money(0원 허용),서버 기록시각,null}; 이후 수치판={Money,서버시각,같은 서버시각}; 비움판={null,서버시각,같은
-        서버시각}. 처음 수치만 과거 소급, 비움 [시각,다음 수치 시각) 미상, 재입력은 그 시각부터. 과거 이력 핀, 빈 값 반복 clear는 무변경. R39 value_state=value/cleared 후보이며 현 DB amount 비NULL 가정으로 지원한다고 주장하지
-        않는다.
-      oneOf:
-      - properties:
-          amount:
-            type: 'null'
-          recordedAt:
-            type: 'null'
-          effectiveFrom:
-            type: 'null'
-      - properties:
-          amount:
-            $ref: '#/components/schemas/Money'
-          recordedAt:
-            type: string
-            format: date-time
-            pattern: Z$
-            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
-          effectiveFrom:
-            anyOf:
-            - type: string
-              format: date-time
-              pattern: Z$
-              description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
-            - type: 'null'
-      - properties:
-          amount:
-            type: 'null'
-          recordedAt:
-            type: string
-            format: date-time
-            pattern: Z$
-            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
-          effectiveFrom:
-            type: string
-            format: date-time
-            pattern: Z$
-            description: RFC 3339 UTC Z 표기. 서버가 정한 시각.
+      description: 기존 응답 이름을 유지한 SupplyCostVersion 투영. 실제 기록/무기록·nullable·시간·판 의미는 SupplyCostVersion과 같다.
+      allOf:
+      - $ref: '#/components/schemas/SupplyCostVersion'
     SalesOption:
       type: object
       additionalProperties: false
