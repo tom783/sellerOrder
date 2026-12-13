@@ -32,7 +32,12 @@ try {
   const functions = (await client.query(`SELECT p.proname,p.prosecdef,pg_get_userbyid(p.proowner) owner,
       (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(p.proacl) x) acl
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' ORDER BY p.proname`)).rows;
-  const snapshot = JSON.stringify({ migrationChecksums: checksums, schema, roles, tables, columns, functions }, null, 2) + "\n";
+  const defaultPrivileges = (await client.query(`SELECT pg_get_userbyid(d.defaclrole) owner,
+      coalesce(n.nspname,'*') schema,d.defaclobjtype,
+      (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(d.defaclacl) x) acl
+    FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
+    WHERE d.defaclrole='sellerorder_owner'::regrole ORDER BY schema,d.defaclobjtype`)).rows;
+  const snapshot = JSON.stringify({ migrationChecksums: checksums, schema, roles, tables, columns, functions, defaultPrivileges }, null, 2) + "\n";
   const dump = join(work, "schema.sql");
   await promisify(execFile)("dbmate", ["--migrations-dir", "./migrations", "--schema-file", dump, "dump"], { env: process.env });
   const actualSchema = await readFile(dump, "utf8");
