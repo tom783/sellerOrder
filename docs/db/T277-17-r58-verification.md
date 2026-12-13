@@ -35,3 +35,23 @@
 PR32의7SUCCESS/contract117/BE16은 이전4개 판 증거로만 [기존 기록](T277-17-core-verification.md) 마지막 절에 갱신했다. 새 후속의 head/run은 별도로 기록한다. G09 D/E/F/G/I/J/K/L·다른 revision DTO·27/29·전체 기록/계정 파기55000·실제 전체 파기 전 재가입 차단은 유지하며 전체 T277-17 완료/제외를 선언하지 않는다.
 
 핵심 가치 점검: 상품/옵션/판매 계층·금액 의미를 바꾸지 않는다. 연결 전 주문을 가짜로 매칭하거나 숨기지 않고 승인된 취소 사실/시계를 보존한다. 예외 영향 범위/자동 해소 실행은 BE 소비자에게 인계한다.
+
+
+## 최종 source c62a195의 V2 결과
+
+[고정 입력·source SHA/명령·exit](evidence/T277-17-r58-v2-inputs.json), [stdout/exit](evidence/T277-17-r58-v2.log), [원 stdout/stderr](evidence/T277-17-r58-v2-commands.raw.json)에 기록했다. 새 소유 PG17.12/Node26.15.0/pnpm12.29.0/dbmate2.39.0에서 **23개 상위 명령 모두exit0**이다. 부정 SQL/psql의 기대55000/42501/exit3는 별도 assertion으로 확인했으며 실패를 성공으로 치환하지 않았다.
+
+| 실제 최종 검증 | 결과 |
+| --- | --- |
+| clean/history5/기존4byte·checksum/재실행·DDL/ACL/default ACL drift·최신 down55000 | 종료0 |
+| 기존52/G09직접22·실제 최소 역할/두 세션 경합 | 종료0·새 trigger가 다른 전이를 바꾸지 않음 |
+| R58 정상 판매처/확인 수집 시각 commit·사건/출처/시각/run/actor/선행/전송 사실/tenant 부정 | 종료0·기존 app 권한 그룹에서 쓰기/현재 role 확인, 전체 DB 제약 유지 |
+| 실제 직전4revision→5와 비어 있지 않은 기존 사건 | 기존180개 catalog행·함수 OID/ACL/보안 metadata·원 사건 전필드 보존, 신규1행·schema/security/types89·재실행 일치 |
+| 다른 seller 위반/실제 non-superuser app·owner·cleanup | 구 app의 가짜0 재현. 새 script42501·전역55000/psql exit3·원 자료/LOCAL GUC rollback 보존 |
+| 기존 migration 내부 조사 | 해당5개 관계의 owner 정책이 전역 위반을 읽어R51 55000/history3·DDL rollback. 과거4개 파일은 수정하지 않음 |
+| 같은 최신5개 DB 정상 전역 preflight·schema/security/types |4항목0·전체 drift0 |
+| BE foundation/고정 API 계약 회귀·타입/lint/diff |16/16·117/117·정적 검사 종료0 |
+
+실행 전후 모든 대상 source SHA가 같고 후속 증거/문서 commit에서도 같은 지문을 확인한다. 새 후속의1차 V2이며 같은 사유 반복0회다. 테스트 LOGIN은 모두 제거했고 소유 PG를 정상 정지했다. 실제 운영/공유 DB·migrate 이미지/번들·LOGIN/secret·KEK·F-2/연락처 서비스/외부 API는 실행하지 않았다.
+
+새 PR의 필수 CI/headSha·실제 contract/integration 로그와 독립 검수는 push 후 확인하며 이전796d163의 성공으로 대신하지 않는다. 운영 runbook의 자산 배치/신원·writer 전환/roll-forward는 문서 계약이고 이미지 구현/배포 증거가 아니다. 전체 T277-17/다른G09·운영 파기/재가입 관문은 그대로다.
