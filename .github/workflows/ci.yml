@@ -24,6 +24,7 @@ jobs:
       code: ${{ steps.scope.outputs.code }}
       server: ${{ steps.scope.outputs.server }}
       local: ${{ steps.scope.outputs.local }}
+      contract: ${{ steps.scope.outputs.contract }}
       deadline: ${{ steps.budget.outputs.deadline }}
     steps:
       - name: 공통 실행 마감 설정
@@ -34,6 +35,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: 변경 경로 판정 회귀 시험
+        run: python3 -m unittest -v scripts/ci/test_scope.py
       - name: 변경 경로 판정
         id: scope
         env:
@@ -240,12 +243,13 @@ jobs:
           persist-credentials: false
       - name: 원장·투영 문서 읽기 전용 대조
         run: bash scripts/ci/within-budget.sh python3 scripts/ci/check-planning.py
+      # 코드 변경 또는 docs/contracts/openapi.yaml 변경(scope.py CONTRACT_INPUTS)에서 계약 시험을 돌린다.
       - uses: ./.github/actions/pnpm
-        if: needs.setup.outputs.code == 'true'
+        if: needs.setup.outputs.contract == 'true'
       - name: OpenAPI 문법·참조 검사
         run: bash scripts/ci/within-budget.sh npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
       - name: Job 계약 호환 시험
-        if: needs.setup.outputs.code == 'true'
+        if: needs.setup.outputs.contract == 'true'
         run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:contract
 
   build:

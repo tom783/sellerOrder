@@ -15,3 +15,5 @@ coverage/
 /.local-secrets/
 # next dev가 생성하는 앱별 에이전트 안내(프로젝트 지침은 루트 AGENTS.md)
 /apps/web/AGENTS.md
+__pycache__/
+*.pyc
