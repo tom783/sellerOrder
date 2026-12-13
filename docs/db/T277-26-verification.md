@@ -51,30 +51,30 @@ pnpm build
 git diff --check
 ```
 
-2026-12-14 00:15 KST **수정판 최종 V2 통과·수정 후 재실행1회**. 입력 구현 head는 `b708935cd9bbfb85c459c2e48d9349041a587836`이며 이후 변경은 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `b5ff99cdd96a4440dd857c32219f0a7f979e00f66886e40d0b0bd5794b2dcb88`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다.
+2026-12-14 01:12 KST **최종 V2 통과·수정 후 재실행2회(상한)**. 입력 구현 head는 `e1c0d49e6b50d75f341f7e40f776764d2f08dd26`이며 이후 변경은 문서/로그뿐이다. [DB 입력 SHA-256 manifest](evidence/T277-26-db-inputs.json)의 모든 packages/db 파일이 최종 PR에서도 같은지 대조한다. 새 migration SHA-256은 `c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a`다. 재실행 상한은 같은 사유 두 번까지이며 V1의 개별 수정 확인과 전수 V2를 구분한다. 추가 V2 재실행이 필요하면 조정자에게 원인/선택지를 보고하고 멈춘다.
 
-00:06의 [초회 V2](evidence/T277-26-v2-first.log)/[초회 입력](evidence/T277-26-db-inputs-first.json)은 당시 시험을 통과했지만, 자가 검토에서 기한 뒤 수동 폐기가 자동 폐기의 원 기한을 늦출 수 있는 미포착 경로를 발견했다. `manual` 요청에도 도래한 TRN-INT-10/원 기한/알림을 우선 적용하고 회귀 사례를 추가한 뒤 전체 DB·저장소 V2를 재검증했다. 초회 판정을 현재 코드의 판정으로 재사용하지 않는다. 총 V2 실행은 초회+수정판 두 번이며 수정 후 재실행은 허용 상한 안의 1회다.
+00:06의 [초회 V2](evidence/T277-26-v2-first.log)/[초회 입력](evidence/T277-26-db-inputs-first.json)은 당시 시험을 통과했지만, 자가 검토에서 기한 뒤 수동 폐기가 자동 폐기의 원 기한을 늦출 수 있는 미포착 경로를 발견했다. `manual` 요청에도 도래한 TRN-INT-10/원 기한/알림을 우선 적용하고 회귀 사례를 추가한 뒤 00:15에 [두 번째 V2](evidence/T277-26-v2-second.log)/[당시 입력](evidence/T277-26-db-inputs-second.json)을 통과했다. 이어 파일·PII 세대 경계를 V1으로 보강하고 위 동결 head로 마지막 V2를 수행했다. 앞선 두 판정을 현재 코드의 판정으로 재사용하지 않는다. 총 V2 실행은 초회+수정 후 두 번이며 재실행 상한을 소진했다.
 
 | 실행 | 실제 결과·증거 |
 | --- | --- |
 | clean / 최초 revision | 78개 테이블/RLS FORCE, 3개 revision, clean 및 initial up/down/up→최신 upgrade. 기존 제약/보안52그룹을 down 거부 전/후, 두 경로에서 각각 실행해 **208그룹 통과**. DDL·민감 SELECT·함수 기본 PUBLIC ACL drift 탐지/원복, 최신 down 거부 후 정상/음성 경로와 schema/type 일치. [PG17 V2 로그](evidence/T277-26-v2.log) |
-| 보관 / 경합 | **20개 보관 그룹·5개 실제 두 연결 경합 그룹 통과**. 기간/정각 후보·tenant/권한·재실행·PII 재취득/5년 불변·고아/잔존·공유/활성 Job 차단·늦은 실패 rollback 포함. 같은 로그의 그룹 이름으로 범위를 구분 |
+| 보관 / 경합 | **22개 보관 그룹·5개 실제 두 연결 경합 그룹 통과**. 기간/정각 후보·tenant/권한·재실행·PII 재취득/5년 불변·고아/잔존·공유/활성 Job 차단·늦은 실패 rollback 포함. 같은 시각 다른 원 사건의 단계 identity, 등록 원본의 첫 PII 기한, 열린 claim/파일 기준 고정·권한/원자성·원본 교체/새 소속 거부 포함. 같은 로그의 그룹 이름으로 범위를 구분 |
 | 직전 보안판 upgrade | 폐기302행(250개 내부 배치를 넘김)·주문/파일 원 사건 기반 이관, source event bytes/정책판·금액 NULL 보존, 대기 DDL 뒤 신규 writer 실제 lock 대기/전환 후 원 시계 보존. 자연 재실행과 schema/type/기존 함수 보안 metadata 일치 |
 | 부적합 원 사건 | 첫 스키마가 수용한 입금 초과 사건의 정각 모순을 후속이 55000 차단. 새 열/DDL/backfill 없음·history2 유지·원 자료 보존. 정상 파기 성공으로 세지 않음 |
 | 실제 격리 복원 | pg_dump/pg_restore로 되살아난 합성 PII를 실제 재제거하고 원 due 유지. 공개 기록 gate55000, owner primitive의 복원된 만료 접수/이력 제거, 객체 단계 미완료 유지. 복원 후 schema/security/checksum 차이0 |
 | Q21 / 분포 | 합성 intake6000/각 후보300/제한50, 실제 cleanup RLS/열 권한으로 auto·PII·기록 후보의 자연 계획/ANALYZE/BUFFERS 기록. `q21_seller_auto_discard`, `q21_intake_pii`, `q21_intake_record` 사용. small synthetic 표본이며 운영 성능 보장 아님 |
 | 저장소 전수 | Node26.15.0·pnpm12.29.0, lint/typecheck/unit(4파일·5개)/build·diff 공백 모두 종료0. [저장소 V2 로그](evidence/T277-26-static-v2.log). 실제 DB 시험/원격 CI와 별도 판정 |
 
-수정판 검증 경로의 하네스 벽시계는 clean7908ms, initial4899ms, upgrade/restore3452ms, 부적합 자료1504ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
+최종 검증 경로의 하네스 벽시계는 clean7741ms, initial4950ms, upgrade/restore3537ms, 부적합 자료1536ms다. 실환경 lock/WAL·용량·운영 batch/rate 예산으로 사용하지 않는다.
 
-추가 V1 계측은 동결된 upgrade 도구의 작업 전용 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL225.190ms, 해당 구간310ms, intake 전체 관계557056→745472bytes, WAL1996520bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 관측이며 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. DB 입력23개는 이후에도 manifest와 일치한다.
+추가 V1 계측은 당시 `b708935`의 upgrade 도구 사본 `/tmp/sellerorder-t27726-pg/measure-upgrade.ts`에 관측 SQL만 넣어 수행했다. 부모 lock 획득 뒤 migration 시작 직전에 `pg_current_wal_insert_lsn()`·`pg_total_relation_size('intakes')`를 읽고, migration 및 대기 metadata writer commit 뒤 LSN 차이/같은 크기와 경과 시간을 읽었다. [계측 로그](evidence/T277-26-upgrade-cost-v1.log): 후속 DDL225.190ms, 해당 구간310ms, intake 전체 관계557056→745472bytes, WAL1996520bytes. WAL에는 동시 metadata writer와 전용 클러스터 background 기록이 포함될 수 있다. 합성302행의 과거 판 관측이며 최종판 migration 단독 WAL 상한이나 운영 비용/성능 보장이 아니다. 실행 명령은 `pnpm --filter @sellerorder/db exec node /tmp/sellerorder-t27726-pg/measure-upgrade.ts`이며 연결 값은 환경 주입만 사용했다. 최종판의 upgrade/restore는 위 V2로 따로 확인했다.
 
 ## 시험의 판정 범위
 
 - 원 시계: 늦은 폐기/PII/복원으로 7일·30일·5년을 연장하지 않는다. 시간대 3종/DST 경과 시간·윤일5주년, 저장된 PII/기록 due의 후보 조회 직전/정각/직후를 검증했다. 실제 mutation은 fresh DB 시각을 사용하며 미도래 거부/도래 허용과 잠금 중 경계 통과를 시험했다. 시험용 현재 시각 인자를 공개 mutation에 넣지 않았다.
 - 경합: 동시 자동 폐기 event/outbox 하나, 기한 전 확인 선점, transaction 시작 후 잠금 대기 중 7일 도래, claim 생성 선점 시 가림 보류, 최종 claim 종결+720시간 재산정과 기록5년 불변을 실제 PG lock 대기로 확인했다. BE transaction 통합 시험은 아니다.
 - 단일/FK primitive: 순환 discard/event·이행/송장/claim/단계/알림/접수 자식 및 조건부 빈 부모 정리, 강제 늦은 실패의 전체 rollback, 재실행 no-op와 미도래 공유 자식/마스터 보존을 구분했다. 생성된 임시 삭제 집합은 owner 소유인지도 검사해 이름 가리기 우회를 거부한다.
-- 객체: 실패 때 locator 보존/앱 접근 차단, 합성 삭제 확인 결과의 재시도/완료 identity와 공용 파일 최소 기한을 검증했다. 실제 외부 객체 삭제/백업 잔존 시험으로 세지 않는다.
+- 객체: 실패 때 locator 보존/앱 접근 차단, 합성 삭제 확인 결과의 재시도/완료 identity와 공용 파일 최소 기한을 검증했다. 열린 claim의 현재 보류가 과거 파일 기한을 이기는지, DB PII 완료와 파일 기준/단계 고정의 rollback, 고정 뒤 원본 교체/새 대상 소속 차단, 과거 삭제 표시의 재확인과 최초 삭제 시각 보존을 확인했다. 실제 외부 객체 삭제/백업 잔존 시험으로 세지 않는다.
 - 복원: 실제 PG dump/restore로 PII가 되살아난 것을 확인한 뒤 합성 ID 목록·원 due로 DB 값을 실제 다시 제거했다. owner private primitive의 복원된 만료 기록/이력 제거와 cleanup 공개 gate 55000을 따로 확인했다. 최신 외부 원장이나 운영 개방 시험은 아니다.
 
 ## R35 차단 목록·미실행
