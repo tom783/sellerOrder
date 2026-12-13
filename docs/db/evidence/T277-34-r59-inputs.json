@@ -1,0 +1,129 @@
+{
+  "본것": {
+    "worktree": "/Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle",
+    "branch": "tom783/T277-34-r59-r60",
+    "base": "99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb",
+    "보존_설계브랜치": "tom783/T277-34-account-lifecycle",
+    "보존_설계commit": "d1517260023a32ff45a23c39696e59ec6fdb81dd",
+    "PR순서": "R61 조건에 따라 R59/R60 작은 PR만, G11은 병합 후 지정 입력에서 별도 구현"
+  },
+  "기존_migration": [
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    }
+  ],
+  "기획_sha256": "6f6f94c28b51456875ea6f49e65d64843f44bf17c501e1e6392e900751921838",
+  "R60_전이": [
+    {
+      "id": "TRN-ORD-02",
+      "from": "신규",
+      "to": "매칭필요",
+      "actor": "시스템",
+      "event": "매칭 규칙 없음(새 상품·옵션명 변경)",
+      "condition": "BR-007 판매처 상품 ID와 옵션 문자열이 일치하는 규칙 없음",
+      "feedback": "예외함 “상품 매칭 필요”와 영향 주문 수",
+      "effects": "발주 대상에서 제외, 미연결 상품으로 상품 연결 목록에 올림(BEH-MAP)",
+      "policy_ids": [
+        "BR-007"
+      ]
+    },
+    {
+      "id": "TRN-ORD-34",
+      "from": "매칭필요",
+      "to": "이행중단",
+      "actor": "시스템",
+      "event": "상품 연결 전에 판매처에서 취소 완료 확인(고객 즉시 취소)",
+      "condition": "판매처 상태=취소 완료 AND 발주 전송 전",
+      "feedback": "“취소 완료 — 발주 안 함”",
+      "effects": "이행 종료. 상품 연결 목록의 영향 주문 수에서 빼고, 그 (판매처·상품 ID·옵션)에 남은 매칭필요 주문이 없으면 “상품 매칭 필요” 예외를 자동 해소(TRN-EXC-04·07·11·12). 상품 연결 규칙 자체는 판매자가 나중에 만들 수 있다. 가림 시계는 BR-009 보관 시계의 시작과 같다",
+      "policy_ids": [
+        "BR-009",
+        "BR-014"
+      ]
+    },
+    {
+      "id": "TRN-ORD-18",
+      "from": "공급사불가",
+      "to": "발주대기",
+      "actor": "판매자",
+      "event": "대체 공급처 지정",
+      "condition": "BR-008 대체 공급처의 다음 차수로 이월",
+      "feedback": "“대체 공급처로 다음 차수 발주”",
+      "effects": "원 공급처 발주 종료 기록",
+      "policy_ids": [
+        "BR-008"
+      ]
+    },
+    {
+      "id": "TRN-ORD-29",
+      "from": "출고중지됨",
+      "to": "발주전송됨",
+      "actor": "시스템",
+      "event": "고객이 취소 요청 철회",
+      "condition": "BR-004 열린 클레임 없음",
+      "feedback": "“고객 철회 — 공급사에 출고 재개 요청”",
+      "effects": "같은 발주로 공급사에 출고 재개 요청(새 발주를 만들지 않음)",
+      "policy_ids": [
+        "BR-004"
+      ]
+    },
+    {
+      "id": "TRN-ORD-30",
+      "from": "출고중지요청",
+      "to": "발주전송됨",
+      "actor": "시스템",
+      "event": "공급사 회신 전 고객이 취소 요청 철회",
+      "condition": "BR-004 열린 클레임 없음",
+      "feedback": "“고객 철회 — 출고 중지 요청 철회함”",
+      "effects": "공급사에 출고 중지 요청 철회 알림",
+      "policy_ids": [
+        "BR-004",
+        "BR-009"
+      ]
+    },
+    {
+      "id": "TRN-MAP-07",
+      "from": "연결됨",
+      "to": "발견됨",
+      "actor": "판매자",
+      "event": "연결 해제",
+      "condition": "BR-007 해제 이력 보존",
+      "feedback": "“연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다”",
+      "effects": "이미 발주된 주문은 영향 없음",
+      "policy_ids": [
+        "BR-007"
+      ]
+    }
+  ],
+  "R59": {
+    "id": 7679942232,
+    "url": "https://github.com/tom783/sellerOrder/pull/35#issuecomment-7679942232",
+    "updated_at": "2026-12-13T20:38:43Z",
+    "body": "개발 총괄 병합 확인(G2): head f878694, [동일 head CI](https://github.com/tom783/sellerOrder/actions/runs/49159156717) 7잡 SUCCESS, main 최신 CI success.\n\n독립 검수: 막는 문제 없음. PG17.12 격리 클러스터에서 db:verify:migrations·db:verify·retention suite·typecheck·generate-types --check 모두 exit 0. 기존 migration 무변경, 기존 전이 180행·함수 OID/ACL 보존, 새 트리거 DEFERRABLE INITIALLY DEFERRED, SECURITY DEFINER search_path 고정·PUBLIC EXECUTE 회수, preflight 정책 신원 42501·전역 위반 55000 확인.\n\n후속(T277-17 다음 DB PR에서):\n1. verify-r58.ts 81행 \"저장된 전송 사실\" 부정 시험이 aggregate_version=0 CHECK에 먼저 걸려 새 guard 분기(migration 207–211행)를 시험하지 않음.\n2. 같은 파일 85행 \"타 seller CAN01\" 시험이 \"취소 사건 없음\"과 같은 내용. 다른 seller CAN-01 같은 트랜잭션 경우 미시험.\n3. 부정 시험이 SQLSTATE만 확인. 기대 guard 이름·메시지까지 확인 필요(10건 중 새 guard 거부 3건).\n4. channel 출처 ORD-34의 occurred_at/stopped_at이 같은 트랜잭션 CAN-01 시각과 묶이지 않음(과거 값 commit 확인). ce.occurred_at = NEW.occurred_at 검토.\n5. \"발주 전송 전\" 검사가 현재 run만 봄. 이전 run 발송 사례가 가능한지 기획 기준(item 단위인지) 확인.\n6. actor_type='system'은 앱 역할이 적는 값. BE 책임임을 문서에 명시.\n7. verify-migrations.ts 110·113행 down 차단 확인이 \"(55000)\"만 봄. 메시지까지 확인.\n"
+  },
+  "도구": {
+    "node": "26.15.0",
+    "pnpm": "12.29.0",
+    "pnpm_공식패키지_integrity": "sha512-3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ==",
+    "pnpm_darwin_arm64_integrity": "sha512-TORKHG9GItCv7/14kQ6zZXSn/bygexOmhQGQnGHNVMjOZnIGO//3tgyXFJGYUhsVCst9F3JllzvWfFikxpE9HA==",
+    "PG_도구": "/tmp/sellerorder-t27716-pg/install/bin",
+    "설치범위": "기존 기본 Node24·pnpm placeholder 실행 불가를 확인, 고정판을 작업 전용 /tmp 도구 경로에 준비하고 이 워크트리에만 frozen-lockfile 설치, 원본/공유 런타임 수정 없음"
+  }
+}

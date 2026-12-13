@@ -1,0 +1,128 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-34-account-lifecycle · tom783/T277-34-r59-r60@99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb + 작업중 source
+분류 v1-03: R59/R60 독립 보강, G11/외부/운영 미실행
+{
+  "packages/db/migrations/20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+  "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+  "packages/db/migrations/20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+  "packages/db/migrations/20261214021000_g09_core.sql": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+  "packages/db/migrations/20261214043600_unmatched_cancel.sql": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+  "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+  "packages/db/scripts/verify-r58.ts": "c849c822b7d66cc4a81a26fe760879ede0bebced06e42db2429668add147e7c1",
+  "packages/db/scripts/verify-migrations.ts": "0d0e4da6c924edc0cafd6d3919e6850310dd6dcbd14fa5a893d00e866f865ee1",
+  "packages/db/scripts/verify-r58-upgrade.ts": "17eb42b0c4fd2d754bf60a93fcd246131a95de8a679851c7b90557dea278eeb8",
+  "packages/db/scripts/verify-r59-upgrade.ts": "81baa2c9f2b5b6ccc1acd4885f374c813713c34b1ac7152166ea856b70333460",
+  "packages/db/package.json": "e2f586d53cb28d1d393f92ceafc8e1060064e74de64581a3d73cd2b49d356fd2",
+  "packages/db/schema.sql": "15a969206f521905eb4b8c5ccdde063dadba2c6372ea7a2cef5db8d38dc7a2d6",
+  "packages/db/schema-security.json": "9b32982316face6fe6da9f3d4f7925106a75e65bf30a677ad32dec4be96fd61f"
+}
+$ initdb -D /tmp/sellerorder-t27734-cancel-d59hyrly/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27734-cancel-d59hyrly/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27734-cancel-d59hyrly/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27734-cancel-d59hyrly/data -l /tmp/sellerorder-t27734-cancel-d59hyrly/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27734-cancel-d59hyrly/socket sellerorder_verify_cancel
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_cancel?host=/tmp/sellerorder-t27734-cancel-d59hyrly/socket&sslmode=disable -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 358.631125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.855291ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.371459ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.7145ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.159333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 636.041µs
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-r58.ts
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 같은 transaction의 다른 seller CAN01: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 event/fulfillment tenant 교차: 23503 / fk_190 / insert or update on table "state_events" violates foreign key constraint "fk_190"
+통과 R60 정상: 같은 seller 다른 item 과거 전송 이력 비간섭
+통과 R60 정상: 다른 seller 과거 전송 이력 비간섭
+통과 R59 정상: 제공 시각 없음의 CAN01 확인 수집 시각 commit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-r59-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 341.143292ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.9505ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.463083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.150292ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.027625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 2.079959ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 6개 일치
+Kysely 타입 89개 테이블 일치
+통과 R59 직전5→6 upgrade·기존 파일5개 hash·사실2행·함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행·재실행·schema/types 보존
+
+exit=0
+waiting for server to shut down.... done
+server stopped
+
+전용 클러스터 종료 exit=0

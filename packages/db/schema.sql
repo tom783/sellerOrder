@@ -2172,12 +2172,28 @@ BEGIN
    AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
    AND ce.transaction_id=NEW.transaction_id
  ) THEN
-  RAISE EXCEPTION '매칭 전 취소의 system/유효 이행/동일 transaction 판매처 취소완료 사건 필요' USING ERRCODE='23514';
+  RAISE EXCEPTION 'so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요' USING ERRCODE='23514';
  END IF;
- IF EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=NEW.seller_id AND e.fulfillment_id=f.id AND e.to_state='발주전송됨')
-  OR EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
-    WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=f.id AND p.delivered_at IS NOT NULL) THEN
-  RAISE EXCEPTION '이미 저장된 발주 전송 사실이 있는 매칭 전 취소 금지' USING ERRCODE='23514';
+ IF NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id AND ce.occurred_at=NEW.occurred_at
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치' USING ERRCODE='23514';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.to_state IN ('발주전송됨','발송처리완료')
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
+   JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND p.delivered_at IS NOT NULL
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND h.dispatched_confirmed_at IS NOT NULL
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지' USING ERRCODE='23514';
  END IF;
  RETURN NULL;
 END $$;
@@ -2187,7 +2203,7 @@ END $$;
 -- Name: FUNCTION so_unmatched_cancel_event(); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.so_unmatched_cancel_event() IS 'TRN-ORD-34 저장 근거만 검증; R51 typed 원 시각/교차축은 기존 guard, 판매처 직전 재조회와 선잠금/잔여 매칭 예외 해소는 BE';
+COMMENT ON FUNCTION public.so_unmatched_cancel_event() IS 'R59/R60: CAN01 동일 원 시각·같은 seller/item 전체 run 저장 이력. system 문자열 진위·현재 외부 사실·root/동결 batch 선잠금은 BE 책임';
 
 
 --
@@ -14576,4 +14592,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261213140000'),
     ('20261213143000'),
     ('20261214021000'),
-    ('20261214043600');
+    ('20261214043600'),
+    ('20261214060000');
