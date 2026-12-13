@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
 > 작업 T277-18 · API 판 `0.1.0-draft.4` · **로컬 계약 후보, 구현 승인 아님**
-> 2026-12-14 · R38/R44 정책·R39·R42/R43 조건부 검토·R45 반영. 기획 PR #19·#22 병합 확인 뒤 R40 순서로 PR 준비. 저장/HTTP/실제 카카오 검증은 별도.
+> 2026-12-14 · R38/R44 정책·R39·R42/R43 조건부 검토·R45·R47/R48 반영. 기획 PR #19·#22 병합 확인 뒤 R40 순서로 PR 준비. 저장/HTTP/실제 카카오 검증은 별도.
 
 ## 1. 근거·판·범위
 
@@ -17,7 +17,7 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 
 ### T277-18 현재 입력·호환성
 
-기준은 최신 `origin/main` **`52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5`**다. 사전 검토 기준 `982de666a3dab4eadb1359fc77346ab7619ed9f0`와 DB.md·API.md·OpenAPI는 바이트가 같고, 그 뒤 기획의 로컬 시험 포털 본인 확인 보강(PR #18)·인프라/CI·로컬 실데이터 비밀 경계(PR #20)·서버 기반 F-1(PR #21)·읽기 만료 기획(PR #23) 변경을 관찰했다. 계약 범위는 GAP-10 공개 선택 목록/제출, G11-A~D 가입·재동의·종료, GAP-12 공급가 비움과 추가 지정 R42/R43의 G09-A·B·C·H·I 및 R45 읽기 상한이다. T277-08의 r7 문자열만으로 내용판을 식별하지 않고 아래 소스 커밋과 파일 해시를 고정한다.
+기준은 최신 `origin/main` **`ef070c7679d1a994a770fb60d19a980696784570`**다. 사전 검토 기준 `982de666a3dab4eadb1359fc77346ab7619ed9f0`와 DB.md·API.md·OpenAPI는 바이트가 같고, 그 뒤 기획의 로컬 시험 포털 본인 확인 보강(PR #18)·인프라/CI·로컬 실데이터 비밀 경계(PR #20)·서버 기반 F-1(PR #21)·읽기 만료/담당중 자동해소 기획(PR #23·#24) 변경을 관찰했다. 계약 범위는 GAP-10 공개 선택 목록/제출, G11-A~D 가입·재동의·종료, GAP-12 공급가 비움과 추가 지정 R42/R43의 G09-A·B·C·H·I 및 R45·R47/R48의 enqueue 읽기 상한·수집 지연·담당중 자동해소다. T277-08의 r7 문자열만으로 내용판을 식별하지 않고 아래 소스 커밋과 파일 해시를 고정한다.
 
 | 입력 | 실제 판·소스 | 적용/검토 경계 |
 | --- | --- | --- |
@@ -237,19 +237,23 @@ Batch.deliveredAt/deliveryEvidence는 **같은 유효 전달 시도 성공 사�
 
 Job 조회 notAfter는 키 필수 nullable(첫 인수 전null), 임대 발급/갱신의 LeasedJob.notAfter/attemptId는 유한 비NULL이다. confirmationUntil은 현재 attempt의 **permit 저장값**, permit 전/읽기는null, WritePermit에서는 필수다. recoveryEpoch는 원장 원본·DB 적용 snapshot·자격 발급 snapshot을 구분하고 **1~9223372036854775807 정규10진 문자열**을 BigInt codec으로 검사한다. 선행0/부호/소수/지수/범위초과·JS Number 경유는 금지다.
 
-| 처리기한 없는 서버 읽기 | P3 종류 상한(R45) | 절대 기준 |
+| 처리기한 없는 서버 읽기 | enqueue 때 승인된 상한 | 불변 원본 |
 | --- | --- | --- |
-| order.collect |30분|최초 jobs.scheduled_at+30분|
-| claim.read |15분|최초 jobs.scheduled_at+15분|
-| product.list |60분|최초 jobs.scheduled_at+60분|
+| order.collect |30분|job_input_snapshots.read_deadline_at=최초 scheduled_at+30분|
+| claim.read |15분|job_input_snapshots.read_deadline_at=최초 scheduled_at+15분|
+| product.list |60분|job_input_snapshots.read_deadline_at=최초 scheduled_at+60분|
 
-인수 잠금 뒤 fresh DB now로 검사한다. 명시 처리기한 경로는 해당 기한, 기한 없으면 위 종류 상한, 업무 창 제한 대상이면 창 끝도 비교한 이른 값이다. **DB now==상한부터 인수 금지**, 미등록 종류·기한 없음도 차단한다. retry/재인수/임대 갱신으로 최초 예약 기준을 늘리지 않는다. 상한 도달 읽기의 승인 종결은 아래 R46 전이를 따르고 성공 cursor 미전진, 다음 기존 예약이 이어받는다. 임대 TTL·쓰기 확인 유예는 별개다. 향후 worker 종류별 상수 한 곳이 실제 원본이며 P3 실측으로 조정한다. R28/R43의 ‘인수시각+미정 상한’ 제안은 R45로 대체한다.
+**R47/R48 확정:** 위 상한은 enqueue 당시의 승인값으로 절대 시각을 한 번 저장한다. 정책 상한이 바뀌어도 이미 enqueue된 Job은 저장 read_deadline_at을 쓴다. 인수 전 fresh DB now>=저장 시각부터 인수 금지/만료 종결이다. 누락 저장값을 현재 상한으로 대체하거나 재기산하지 않는다. 명시 기한의 기존 경로는 보존한다. 현재 업무 창을 적용하는 종류의 인수 not_after는 min(저장 read_deadline_at,창 끝), 실제 인수 때만 not_after와 recovery_epoch를 함께 snapshot으로 고정하고 retry/재인수/갱신으로 기한을 늘리지 않는다. 조회 Job.notAfter는 키 필수 nullable인 **인수 snapshot**, JobLease.job.notAfter는 필수nonNULL이다. 공용 readDeadlineAt 응답 필드는 추가하지 않는다. 새 비공개 입력 snapshot/FK·누락값 차단은 DB/F-2 선행이며 조회/발급 snapshot만을 판정 원본으로 쓰지 않는다. 향후 종류별 상수 한 곳이 신규 enqueue의 승인값 원본이고 P3 실측으로 조정한다. R28/R43의 인수시각+상한 및 R46의 현재 정책 재계산 표현은 이 확정안으로 대체한다.
 
-**R46 정책 관문 해소:** [PR #23](https://github.com/tom783/sellerOrder/pull/23) 병합 `52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5`의 TRN-JOB-20(예약됨→건너뜀)·21(재시도대기→건너뜀), SCN-JOB-15·16을 지정 기획으로 소비했다. 서버 API 읽기 order.collect/claim.read/product.list에만 인수 시도·주기 정리에서 **현재 행의** 최초 scheduled_at·같은 R45 상한과 fresh DB now>=상한을 검사하고 CAS·state_event(actor=system, reason_code=read_deadline_passed)·조건부 outbox를 한 transaction에 저장한다. 쓰기·실행중·에이전트대기는 이 전이에서 제외한다. 성공 checkpoint 미전진, 다음 기존 예약이 이어받는다. TRN-JOB-05·실행중 lease/fencing은 기존 의미를 유지한다.
+**읽기 만료 정책 승인:** PR #23의 TRN-JOB-20(예약됨→건너뜀)·21(재시도대기→건너뜀), SCN-JOB-15·16을 소비한다. 서버 API 읽기3종에만 인수 시도·주기 정리에서 저장 read_deadline_at과 fresh DB now를 검사하고 system/read_deadline_passed·현재 Job CAS·state_event·조건부 outbox를 한 transaction에 저장한다. 쓰기·실행중·에이전트대기는 제외한다. 성공 checkpoint는 유지, 다음 기존 예약이 이어받는다. TRN-JOB-05·실행중 lease/fencing·명시 기한 경로는 기존 의미다. 정책 승인과 DB catalog/F-2 실제 구현/시험은 다르며 임시 런타임 우회를 허용하지 않는다.
 
-예약 조회 Job.notAfter:null은 무기한을 뜻하지 않는다. 인수 전에도 같은 최초 scheduled_at/종류·명시기한/창 경계에서 유한 결과를 계산하고, 발급 snapshot이나 조회 표현만을 판단 근거로 쓰지 않는다. 새 열·상한 연장/우회 예약 경로는 만들지 않는다. **정책은 승인됐지만 DB 전이 catalog·예외 registry/유일성·F-2 구현/경합 시험은 미완료**다. 이전 R46의 정책 승인 대기만 닫으며 임시 런타임 구현 허가로 해석하지 않는다.
+Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 사건의 code/판/표시 문구다. 이 종결은 read_deadline_passed·“건너뜀: 처리 시간 초과”이고 조회에서 가상 사건을 만들지 않는다. 같은 seller·connection·readKind의 서로 다른 실제 종결 Job이 이 사유로 연속2건이면 kind=collection_delayed·category=연결·실행기 예외 하나를 원자적으로 만든다. causeType=connection, causeId=collectionScope.connectionId, collectionScope는 {connectionId,readKind} 필수(다른 kind는null)다. 같은 scope의 다음 읽기 성공을 재검증한 뒤 자동 해소하며 다른 scope·중복 tick/동일 Job·이벤트 재처리는 횟수/해소에 영향이 없다. FK/유일성·연속 사건 근거/카탈로그는 R47 DB 선행이다.
 
-조회 Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 사건의 code/판/표시 문구다. 이 종결은 read_deadline_passed·“건너뜀: 처리 시간 초과”로 보이며 단순 조회에서 가상 사건을 만들지 않는다. 같은 seller·연결·읽기 종류에서 서로 다른 Job의 이 사유 종결이 **연속2건**이면 kind=collection_delayed(수집 지연)·category=연결·실행기 예외 **하나**를 연다. collectionScope(connectionId,readKind)와 causeId의 같은 연결을 유지하고 다음 **같은 scope 읽기 성공**으로 자동 해소한다. 다른 연결/종류, 같은 Job 중복 tick·receipt 재생은 횟수/해소에 넣지 않는다. 예외의 비민감 scope/안정 identity·조건부 알림도 F-2/DB 소유이며 상품을 임의 생성하지 않는다.
+수집 지연 대상은 기존 권한으로 읽는 연결명·읽기 종류로 표시한다. productId·salesOptionId·productName=null, optionName="", affectedCount=연결1개다. 다른 kind의 기존 비어 있지 않은 productName 제약은 유지하며 가상 상품으로 연결 예외를 채우지 않는다.
+
+**담당중 자동해소 정책 승인:** PR #24의 TRN-EXC-12·SCN-EXC-07에 따라 시스템이 BR-014 원인 해소를 실제로 재검증하면 담당중→자동해소됨이다. 조회 Exception.state/resolvedAt/resolutionReason은 같은 해소 사건의 상태·서버 시각·registry 이유를 투영한다. 담당자가 보던 줄에는 자동 해소 시각/이유를 남기며 **판매 알림을 만들거나 보내지 않는다**. 기존 업무 사건/조회 갱신을 소비하고 새 판매 알림용 outbox/Push를 만들지 않는다. 열린 조치 화면은 유지하고 “이미 해소됐어요”를 보여 준다. 실제 F-2 트랜잭션·UI 시험은 아직 없다.
+
+수동 조치/자동 해소는 같은 exception 잠금/CAS로 직렬화한다. 자동 해소가 먼저면 낡은 전제412 또는 현재 해소 상태의409 INVALID_TRANSITION이며 새 효과를 만들지 않는다. 기존 receipt 재생도 현재 권한/상태를 투영하고 외부 효과를 반복하지 않는다. 클라이언트는 기존 getException 재조회로 상태/시각/이유를 받아 조치 화면을 닫지 않고 표시한다. 수동 조치가 먼저 담당중을 만들었어도 같은 범위 수집 성공 후 재검증하면 TRN-EXC-12로 해소한다. 같은 범위/다른 범위 성공·중복/경합·알림0은 SCN-EXC-07과 연결한 DB catalog/F-2 시험 선행이다.
 
 ## 6. 공급사 링크·회신·오프라인
 
@@ -525,7 +529,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Job.method | jobs.method | 대응/파생 |
 | Job.state | jobs.state | 대응/파생 |
 | Job.idempotencyKey | jobs.idempotency_key | 대응/파생 |
-| Job.notAfter | 조회 nullable, 현재 attempt의 저장 상한. R45 최초 scheduled_at+종류 상한/명시기한·창 경계 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
+| Job.notAfter | 조회 nullable, 현재 attempt의 저장 상한. R47/R48 enqueue의 불변 read_deadline_at·실제 인수 창/명시기한 경계 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
 | Job.confirmationUntil | 현재 attempt의 permit.confirmation_until, permit 전/읽기null | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
 | Job.attemptId | 현재 job_attempts.id | 대응/파생 |
 | Job.scheduledAt | jobs.scheduled_at | 대응/파생 |
@@ -756,7 +760,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | KG-09 <a id="kg-09"></a> | 공급가 비움의 저장·reader 전환 대기 | SCR-13; updateSupplyCost/SupplyCost/Revenue | T277-36 DB, API·BE | R38 정책/R39 표현 동의 반영. null clear·0원·무변경/구간은 §11 공급가 절, API의 POLICY_UNRESOLVED 차단은 제거. value_state=value/cleared 후보와 제약·CAS·과거 핀·구 reader 비NULL 전환 전 새 writer 개방 금지. 현 DB 지원 완료 아님. |
 | KG-10 <a id="kg-10"></a> | G11-A~D API 표현 교정, 저장/경합·실제 카카오 대기 | SCR-11; 인증·문서·재동의·종료/callback | T277-34 DB, API·BE | 정확 TTL·원 source proof/receipt·최신 배포판 경쟁·불변 최초 유효 효력·재동의 별도 문맥/receipt/CAS·callback 귀속. AUTH-1 구현 병합 전, 기존 DDL이 충분하다고 가정하지 않음. T277-26/27 실제 파기·원장/복구 별도. |
 | KG-11 <a id="kg-11"></a> | 공개 목록 DTO/입력 표현 교정, 제출 원본 저장 대기 | SCR-10; create/get/submitOrderForm | T277-35 DB, API·BE | source_form_line_id 등 선택/form/접수/옵션을 묶는 복합 FK·UNIQUE·참조 불변 후보, 기존 선택 행 삭제/재연결 금지. 같은 제출 transaction의 현재 소속/판매 가능성 검사·receipt/intake/lines 원자성, 최초 판매자/입금 확인 둘 다NULL. 공개 제출 개방 전. |
-| KG-12 <a id="kg-12"></a> | R42/R43 A/B/C/H/I 외부 의미 교정, 저장/파서/F-2·전이 매핑 대기 | 전체 CAS·연결 설정/점검·Job | T277-17(DB), F-1/F-2 API·BE | 독립 mutation root/DAG·설정/연락처/순서 관측·고정 입력/target·미리보기 저장은 T277-17 1차. F-1의 헤더/지문·registry/타입/시험은 draft.4 승인 뒤 소비자 PR. I는 기존 bigint/attempt/permit 근거를 소비하며 새 같은 열 없음. R45 시간상한 정책은 PR23으로 승인, DB catalog·예외 kind/유일성·F-2 구현 시험은 개방 전 후속. 나머지 G09/F-2/M1 해소 승인 아님. |
+| KG-12 <a id="kg-12"></a> | R42/R43 A/B/C/H/I 외부 의미 교정, 저장/파서/F-2·전이 매핑 대기 | 전체 CAS·연결 설정/점검·Job | T277-17(DB), F-1/F-2 API·BE | 독립 mutation root/DAG·설정/연락처/순서 관측·고정 입력/target·미리보기 저장은 T277-17 1차. F-1의 헤더/지문·registry/타입/시험은 draft.4 승인 뒤 소비자 PR. I는 기존 bigint/attempt/permit 근거를 소비하며 새 같은 열 없음. R45 시간상한/담당중 자동해소 정책은 PR23/24로 승인. enqueue 불변 read_deadline_at·예외 FK/유일성·DB catalog·F-2 구현/UI 시험은 후속. 나머지 G09/F-2/M1 해소 승인 아님. |
 
 ### 공급가 비움·구간·집계의 외부 의미
 
@@ -1024,7 +1028,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | revokeRunner | X-Expected-Revision | TRN-DEV-07 연결됨→회수됨; TRN-DEV-09 꺼짐→회수됨; TRN-DEV-10 업데이트필요→회수됨 | 대표만. 즉시 새 선점 금지. 진행 쓰기는 확인 조회까지 기존 시도의 제한 권한만 유지한 뒤 회수 완료. 끊긴 쓰기 결과 불명은 서버 재조회, 회수 완료 뒤 토큰/채널/임대/늦은 결과 거절. Chrome 세션 접근/삭제 없음. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다. |
 | heartbeatRunner | 행/입력 판 또는 기술 멱등 | TRN-DEV-05 꺼짐→연결됨; TRN-DEV-06 연결됨→업데이트필요; TRN-DEV-08 업데이트필요→연결됨; TRN-DEV-11 꺼짐→업데이트필요 | heartbeat는 Job 상태 변경 시각이 아니다. 최소 버전 미달 새 작업 금지, 진행 1건 확인만 허용. 30초/꺼짐120초는 제안. 로컬 AI 설정은 읽기 보고만, 원격 시작 명령 없음. |
 | claimJob | 행/입력 판 또는 기술 멱등 | TRN-JOB-01 예약됨→실행중; TRN-JOB-04 에이전트대기→실행중; TRN-JOB-10 재시도대기→실행중 | R43 고정 inputRevision/target, LeasedJob 유한 notAfter. R45 최초 scheduled_at 상한 정각 인수금지·cursor 보존, 정책 PR23 승인·DB catalog/F-2 구현 대기 KG-12. |
-| renewJobLease | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. | inputRevision/attempt/세대·epoch/현재 만료 검사. R45 최초 scheduled_at 기준 상한 연장 없음. 발급 응답 LeasedJob nonNULL. |
+| renewJobLease | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대 재활성화 금지. | inputRevision/attempt/세대·epoch/현재 만료 검사. R47/R48 저장 read_deadline_at 기준·정책 변경/재시도로 연장 없음. 발급 응답 LeasedJob nonNULL. |
 | reportJobProgress | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | 현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. | 현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. |
 | startJobWrite | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. | 새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다. |
 | submitJobResult | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | TRN-JOB-07 실행중→성공; TRN-JOB-08 실행중→부분성공; TRN-JOB-09 실행중→재시도대기; TRN-JOB-15 실행중→결과확인필요; TRN-JOB-16 결과확인필요→성공; TRN-JOB-17 결과확인필요→실행중; TRN-JOB-18 결과확인필요→실패; TRN-JOB-19 실행중→재시도대기 | 고정 inputRevision·attempt·targetId로 결합, 다른판409. 전체 입력 페이지·검증·저장 전 성공 checkpoint 전진 금지. §5 H/I/R45. |
@@ -1121,7 +1125,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: string/null, **revision**: Revision |
 | Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
-| Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null |
+| Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string/null, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null, **resolvedAt**: string/null, **resolutionReason**: string/null |
 | Activity | **id**: string, **occurredAt**: string, **actorType**: string, **actorId**: string/null, **targetType**: string, **targetId**: string, **operationId**: string, **method**: string, **result**: string, **verificationAt**: string/null, **evidenceFileIds**: string[], **traceId**: string |
 | Notification | **id**: string, **eventId**: string, **kind**: string, **productId**: string/null, **productName**: string, **targetType**: string, **targetId**: string, **title**: string, **occurredAt**: string, **dueAt**: string/null, **readAt**: string/null, **resolvedAt**: string/null |
 | Dashboard | **connections**: Connection[], **preparation**: Preparation, **openBatches**: Batch[], **exceptionGroups**: object[], **urgentItems**: Exception[], **claimInProgressCount**: integer, **revenue**: Revenue, **asOf**: string |
@@ -1235,14 +1239,14 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 
 | 소스 | 파일 | 전체 SHA-256 |
 | --- | --- | --- |
-| main 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/FUNCTIONAL.md | `eeb117742bbfac0627d04a007ae3d02e8328e2ae3d1bd7818696767f94f3b958` |
-| main 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/SERVICE_SPEC.md | `8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be` |
-| main 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/planning/index.json | `877e1c7572afeeabbdf6de4804d225961147932e9dfcce81ad99ace0c96c0524` |
+| main ef070c7679d1a994a770fb60d19a980696784570 | docs/FUNCTIONAL.md | `eeb117742bbfac0627d04a007ae3d02e8328e2ae3d1bd7818696767f94f3b958` |
+| main ef070c7679d1a994a770fb60d19a980696784570 | docs/SERVICE_SPEC.md | `a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819` |
+| main ef070c7679d1a994a770fb60d19a980696784570 | docs/planning/index.json | `5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4` |
 | R38 PR19 d76072fa9059e7d7f89c6c933bd18c66a2acd172 | docs/SERVICE_SPEC.md | `0539aefb5ea84fcf77f9a19cf7842c05fa2d0aef26ad7b0c54cfbefee1969bb3` |
 | R38 PR19 d76072fa9059e7d7f89c6c933bd18c66a2acd172 | docs/planning/index.json | `9b4ef85f11213b4219bac51a02faa362eca415ffcf5be70813ab43d854d08e6b` |
-| DB draft.6 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/contracts/DB.md | `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68` |
-| API draft.3 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/contracts/API.md | `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd` |
-| OpenAPI draft.3 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/contracts/openapi.yaml | `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b` |
+| DB draft.6 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/DB.md | `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68` |
+| API draft.3 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/API.md | `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd` |
+| OpenAPI draft.3 ef070c7679d1a994a770fb60d19a980696784570 | docs/contracts/openapi.yaml | `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b` |
 
 ### R43/R44/R45 추가 고정 입력
 
@@ -1263,6 +1267,10 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 | 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/SERVICE_SPEC.md | `8cf1412e871b44be62502af1fb166cc31c53a3c7d1cdb04d148139612007e2be` |
 | 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5 | docs/planning/index.json | `877e1c7572afeeabbdf6de4804d225961147932e9dfcce81ad99ace0c96c0524` |
 | dcf9adc1cdc06d843df91202f1a52d2cace23d3b | docs/db/T277-17-g09-convergence.md | `6bdb35bcd753b5ed6f6ae4646cf64f992e27fcea387b27a9202477197bd50ff4` |
+
+### R47/R48 추가 지정 입력
+
+[PR #24](https://github.com/tom783/sellerOrder/pull/24) 병합 `ef070c7679d1a994a770fb60d19a980696784570` · TRN-EXC-12/SCN-EXC-07. 기획 원문/원장 SHA는 각각 `a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819` / `5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4`다. 비공개 enqueue 절대시각·수집 지연 DTO·경합/알림0은 R47/R48 확정 전달을 소비하며 실제 DB/F-2 완료가 아니다.
 
 ## 13. 검증·핵심 가치 확인
 
@@ -1291,13 +1299,15 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 | 연결별 설정·공급처 확인분 |전역 autoAck 거절·연결 ID/판 필수,30~1440/null120분 | schema 양끝/추가필드 거절·정책 대조 |
 | 점검 명령 순서 역전·heartbeat/client시각 |서버 명령 높은 순서만·미보고NULL·재전달 권위0 | typed 관측/null·추가시각 거절·guard 대조 |
 | 고정 입력/선택 빈 배열/송장 대상 |동일 inputRevision·선택 빈 전체확대0·targetId 결합 | 요청/결과 구 DTO 거절·metadata 대조 |
-| Job 조회null/임대nonNULL·permit 시각 |예약null은 무기한 아님, 인수 현재 행 재계산·발급은유한 | schema/발급 참조/계산 규칙 대조 |
-| R45 최초/재시도 동일30/15/60분·정각·미등록종류 |최초 scheduled_at 불변, now>=상한 인수0·명시기한/창min·무기한0 | UTC 계산/종류표·TECH_SPEC 대조 |
-| PR23 만료 종결/수집 지연 |TRN20/21·SCN15/16, 쓰기/실행중/에이전트 제외, 같은scope 연속2개 Job 예외1·다음 같은scope 성공 해소 | 승인 원장/상태 메타데이터 대조, DB catalog/F-2 실제 시험 미실행 |
+| Job 조회null/임대nonNULL·permit 시각 |예약null은 무기한 아님, enqueue 저장 절대시각 검사·발급은유한 | schema/발급 참조/계산 규칙 대조 |
+| R45 최초/재시도 동일30/15/60분·정각·미등록종류 |enqueue 절대시각 불변·정책값 변경에도 유지, now>=저장상한 인수0·명시기한/창min·무기한0 | UTC 계산/종류표·TECH_SPEC 대조 |
+| PR23/24 만료 종결·수집 지연/담당중 자동해소 |TRN20/21·SCN15/16, 쓰기/실행중/에이전트 제외, 같은scope 연속2개 Job 예외1·다음 같은scope 성공 해소·담당중도자동해소/알림0 | 승인 원장/상태 메타데이터 대조, DB catalog/F-2 실제 시험 미실행 |
+
+R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분으로 바뀌어도 원30분을 유지하고 저장값 누락은 현재값 fallback 없이 차단한다. 수집 지연의 상품null/빈옵션/연결1개·다른 예외의 상품명 제약·자동해소 상태의 서버 시각/이유 필수는 schema로 허용/거절한다. causeId=scope.connectionId·다른 범위 성공·중복/수동 조치 경합·알림0·조치 화면 유지의 실제 동작은 SCN-EXC-07/F-2 시험 선행이다.
 
 원격 CI 필수7잡은 현재 `.github/workflows/ci.yml`의 **setup·static·unit·integration·contract·build·e2e-smoke**다. PR #19·#22가 아직 열려 있어 이 후보를 push/PR하지 않았고 **현재 PR head CI 통과 판정은 없다**. 문서 변경은 scope상 code/server=false여서 CI의 일부 잡은 문서 전용 단계로 성공할 수 있으며 이를 DB/HTTP 시험 통과로 쓰지 않는다. PR 개방 후 그 정확한 headSha의7잡을 확인하고 리뷰/실패를 관리한다.
 
-2026-12-14 01:16 KST 로컬 결과: **정적 검증 통과**. YAML 중복키0·고유 operationId151/경로141·공용 schema152·전수 문서/참조/권한/오류 대조와 입력·응답 schema 경계186사례, 명세/UTC 계산16묶음을 포함한 보조 확인7,012개 실패0이다. Redocly2.91.0은 오류0·경고14이며 draft.3 baseline과 **rule/pointer14개가 동일**하다(기존 import 경로 모호성·리다이렉트/WSS의2xx 경고·기존 조건부 required/미사용 schema). 기획 검사·git diff --check는 종료0, TECH_SPEC §1-5 밖 바이트 불변이다. 검증 보조 도구의 QueryWindow fixture 키와 DELETE 메서드 인지 오류를 교정했으며 제품/DB 시험 실패로 분류하지 않는다. 마지막 검증 뒤에는 이 결과 문장만 추가했다. **HTTP·실제 DB/DDL/경합·OIDC/카카오 실호출·provider 재확인·운영 파기/원장/복원·F-1/F-2 새 소비자 실행은 하지 않았다.** R39/R42/R43 조건부 동의·PR23 정책 승인과 구현/운영 검증을 분리한다.
+2026-12-14 01:24 KST 로컬 결과: **정적 검증 통과**. 고유 operationId151/경로141·공용 schema152, 전체 필드/required/null·오류/권한/화면/전이·metadata 유일성 대조 및 입력·응답 경계196사례를 포함한 보조 확인7,031개 실패0이다. R47/R48의 불변 저장 시각·정책값 변경/누락 차단·연결 예외 상품null/기존 상품명 제약·자동해소 시각/이유를 추가 대조했다. Redocly2.91.0 오류0·경고14는 draft.3 baseline과 rule/pointer14개가 동일하다. 기획 검사·git diff --check 종료0, TECH_SPEC §1-5 밖 바이트 불변이다. 검증 도구의 QueryWindow fixture/DELETE 인지와 시스템 전이 metadata 중복을 교정한 뒤 최종 대조했으며 마지막에는 이 결과 문장만 추가했다. **HTTP·실제 DB/DDL/경합·OIDC/카카오 실호출·provider 재확인·운영 파기/원장/복원·F-1/F-2 새 소비자 실행은 하지 않았다.** R39/R42/R43 조건부 동의·PR23 정책 승인과 구현/운영 검증을 분리한다.
 
 ### T277-08 당시 실행 기록(현재 판정 아님)
 

@@ -24,10 +24,10 @@ tags:
   description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: 로컬 계약 후보. R39·R42/R43 조건부 검토·R44/R45·R46 PR23 반영. R40의 PR19·22 병합 확인 전 PR/push 보류, 저장/소비자 구현 승인 아님.
-x-planning-commit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+x-contract-status: 로컬 계약 후보. R39·R42/R43 조건부 검토·R44/R45·R47/R48 및 PR23/24 반영. R40의 PR19·22 병합 확인 전 PR/push 보류, 저장/소비자 구현 승인 아님.
+x-planning-commit: ef070c7679d1a994a770fb60d19a980696784570
 x-input-provenance:
-  mainCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+  mainCommit: ef070c7679d1a994a770fb60d19a980696784570
   planning:
     pr: https://github.com/tom783/sellerOrder/pull/19
     observedHead: 022d23beb459d42a013b16febc00b9b7d72b5d72
@@ -64,7 +64,7 @@ x-input-provenance:
     planningSha256: f40a226f0031c9443f498aed90d398a3a0d8dbb7b25fa2faca5ea83dc6d627c6
   r45:
     source: 개발 총괄 기술 결정, TECH_SPEC 0.2.1-p2 §1-5·FR-002·§4
-    baseCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+    baseCommit: 81c85b89de64c56b58eb9ee9f86a7325cbdba6ea
     minutesByKind:
       order.collect: 30
       claim.read: 15
@@ -83,6 +83,17 @@ x-input-provenance:
     scenarios:
     - SCN-JOB-15
     - SCN-JOB-16
+  r47r48:
+    status: 확정 추가 입력·구현 아님
+    readDeadlineSource: enqueue의 불변 job_input_snapshots.read_deadline_at, 정책값 변경 뒤에도 기존 Job은 저장 절대시각 유지. 저장/FK는 DB 선행.
+    exceptionAutoResolvePr: https://github.com/tom783/sellerOrder/pull/24
+    mergeCommit: ef070c7679d1a994a770fb60d19a980696784570
+    serviceSpecSha256: a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819
+    planningSha256: 5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4
+    transitions:
+    - TRN-EXC-12
+    scenarios:
+    - SCN-EXC-07
 x-planning-revision: r7-draft-2026-12-12
 x-planning-policy-versions:
   BR-001: '1'
@@ -509,7 +520,7 @@ x-counterparts:
     path: DB.md
     version: 0.1.0-draft.6
     sourceCommit: 39c1b2dfba34292514e32b6640624b641d7f14e9
-    observedMainCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+    observedMainCommit: ef070c7679d1a994a770fb60d19a980696784570
     sha256: 3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68
     status: §3.5·6.1·6.5·6.6·11.2.2-e·11.3 대조. R39 조건부 검토, 저장 구현 완료 아님.
   infra:
@@ -587,15 +598,15 @@ x-server-read-ceilings:
     order.collect: 30
     claim.read: 15
     product.list: 60
-  base: 최초 jobs.scheduled_at, 인수시각+상한 제안을 대체
-  rule: 명시 처리기한 있으면 그 경로, 없으면 최초 scheduled_at+종류 상한. 업무 창 제한 대상이면 창 끝도 비교해 이른 값. 인수 잠금 뒤 DB now<유효 상한만; 정각/초과 또는 미등록 종류·기한없음은 인수 금지. retry/재인수/lease 갱신으로
-    연장 없음.
-  expiredEffect: 'PR23/TRN-JOB-20·21 승인: 서버 API 읽기3종의 예약됨/재시도대기만 현재 행·fresh DB now>=최초 scheduled_at+상한으로 CAS 종결→건너뜀, actor=system/reason_code=read_deadline_passed.
+  base: enqueue 때 job_input_snapshots.read_deadline_at = 최초 jobs.scheduled_at + 그때 승인된 종류별 상한. 비공개 불변 입력 snapshot.
+  rule: 기한 없는 서버 API 읽기3종은 저장 read_deadline_at이 원본. 정책값 변경은 과거 enqueue에 적용하지 않음. 인수 전 fresh DB now>=저장시각이면 TRN-JOB-20/21 종결, 누락 저장값을 현재 상한으로 대체/재기산 금지.
+    명시기한 기존 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정, 창 제한 대상 min(저장시각,현재 창 끝). retry/재인수/갱신으로 기한 연장 없음.
+  expiredEffect: 'PR23/TRN-JOB-20·21 승인: 서버 API 읽기3종의 예약됨/재시도대기만 현재 행·fresh DB now>=저장 read_deadline_at으로 CAS 종결→건너뜀, actor=system/reason_code=read_deadline_passed.
     인수 시도·주기 정리는 이력·조건부 outbox와 한 transaction, 성공 checkpoint 미전진·다음 기존 예약 이어받기. 쓰기·실행중·에이전트대기 제외.'
   separate: lease TTL·쓰기 확인 유예·외부 쓰기 규칙과 독립. 향후 서버 종류별 상수 한 곳이 원본, 이 계약은 코드 구현 완료 아님.
-  preClaim: 예약 Job.notAfter:null은 무기한 아님. 인수/정리 전 같은 최초 scheduled_at·종류 상한/명시기한·창 경계를 현재 행에서 계산, 조회/발급 snapshot만으로 판단하지 않음. 새 열/연장 경로 없음.
+  preClaim: Job.notAfter는 키 필수 nullable 인수 snapshot, null 예약도 저장 read_deadline_at으로 유한 판정. 조회/발급 snapshot만을 판단 원본으로 삼지 않는다. readDeadlineAt 공용 응답 필드 없음.
   exception: 같은 연결+같은 읽기 종류의 이 사유 연속2개 서로 다른 Job에서 collection_delayed 하나(연결·실행기). 같은 scope의 다음 읽기 성공 자동 해소. 중복 tick/동일 Job 재생·다른 연결/종류는 세지 않음.
-  status: 정책 승인 완료(PR23), DB transition catalog·예외 kind/유일성·F-2 실제 구현/시험은 후속. 임시 런타임 우회 허용 아님.
+  status: R45·R47·R48 및 PR23/24 정책 승인. 불변 read_deadline_at·scope FK/유일성·전이/예외 catalog·F-2 실제 구현/시험은 DB/F-2 선행.
 x-if-match-policy: 실제 강한 GET validator 표상에만 If-Match를 사용한다. 현재 CAS는 X-Expected-Revision이고 동적 GET의 ETag는 생략한다. RFC 9110 §13.1.1.
 x-system-state-transitions:
 - id: TRN-JOB-20
@@ -610,6 +621,7 @@ x-system-state-transitions:
   - F-2 주기 정리
   atomicity: 현재 Job CAS + state_event + 조건부 outbox, 동일 Job 재생 효과1·성공 checkpoint 미전진
   sourceCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+  technicalGuard: enqueue의 불변 read_deadline_at과 fresh DB now>=저장시각. 누락값 현재 상한 fallback 금지, 쓰기/실행중/에이전트대기 제외.
 - id: TRN-JOB-21
   behavior: BEH-JOB
   from: 재시도대기
@@ -622,9 +634,20 @@ x-system-state-transitions:
   - F-2 주기 정리
   atomicity: 현재 Job CAS + state_event + 조건부 outbox, 동일 Job 재생 효과1·성공 checkpoint 미전진
   sourceCommit: 52dc400f5b6dea233363a9a20abd8bfd4e6f8fb5
+  technicalGuard: enqueue의 불변 read_deadline_at과 fresh DB now>=저장시각. 누락값 현재 상한 fallback 금지, 쓰기/실행중/에이전트대기 제외.
+- id: TRN-EXC-12
+  behavior: BEH-EXC
+  from: 담당중
+  to: 자동해소됨
+  condition: BR-014 원인 상태가 실제로 해소됨을 시스템이 재검증
+  actor: system
+  sourceCommit: ef070c7679d1a994a770fb60d19a980696784570
+  effect: 실제 원인 해소 재검증·같은 exception 잠금/CAS/state_event. resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전달 outbox0, 열린 조치 화면 유지·이미 해소됨 표시, 새 조치 효과0.
+  acceptanceScenario: SCN-EXC-07
 x-acceptance-scenarios:
 - SCN-JOB-15
 - SCN-JOB-16
+- SCN-EXC-07
 paths:
   /auth/kakao/start:
     get:
@@ -1463,9 +1486,14 @@ paths:
     get:
       operationId: getDashboard
       summary: 홈 할 일·발주·판매 현황 조회
-      description: '홈 할 일·발주·판매 현황 조회 R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부
-        outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2
-        구현 시험은 후속.'
+      description: '홈 할 일·발주·판매 현황 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로
+        fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창
+        끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결,
+        성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job
+        연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면
+        담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은
+        같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다.
+        DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9186,9 +9214,17 @@ paths:
     get:
       operationId: listExceptions
       summary: 원인별 할 일·긴급·미룸 조회
-      description: '원인별 할 일·긴급·미룸 조회 R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부
-        outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2
-        구현 시험은 후속.'
+      description: '원인별 할 일·긴급·미룸 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로
+        fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창
+        끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결,
+        성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job
+        연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면
+        담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은
+        같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다.
+        DB catalog/유일성·F-2 transaction/UI 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId.
+        연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason
+        제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION,
+        기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9316,15 +9352,24 @@ paths:
       x-state-projections:
       - TRN-JOB-20
       - TRN-JOB-21
+      - TRN-EXC-12
       x-known-gaps:
       - KG-12
   /exceptions/{exceptionId}:
     get:
       operationId: getException
       summary: 예외 원인과 재확인 결과 조회
-      description: '예외 원인과 재확인 결과 조회 R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부
-        outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2
-        구현 시험은 후속.'
+      description: '예외 원인과 재확인 결과 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로
+        fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창
+        끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결,
+        성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job
+        연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면
+        담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은
+        같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다.
+        DB catalog/유일성·F-2 transaction/UI 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId.
+        연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason
+        제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION,
+        기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9404,13 +9449,18 @@ paths:
       x-state-projections:
       - TRN-JOB-20
       - TRN-JOB-21
+      - TRN-EXC-12
       x-known-gaps:
       - KG-12
   /exceptions/{exceptionId}/begin:
     post:
       operationId: beginException
       summary: 예외 처리 시작
-      description: GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록.
+      description: 'GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1,
+        causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12
+        자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS;
+        새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2
+        transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9495,7 +9545,10 @@ paths:
         from: 긴급
         to: 담당중
         condition: 열람자 기록
-      x-guard: GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록.
+      x-guard: 'GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId.
+        연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason
+        제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION,
+        기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -9542,11 +9595,17 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-state-projections:
+      - TRN-EXC-12
   /exceptions/{exceptionId}/defer:
     post:
       operationId: deferException
       summary: 긴급 기준 이전까지 예외 미루기
-      description: 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다.
+      description: '열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결
+        Job 연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이
+        재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동
+        경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를
+        표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9640,7 +9699,11 @@ paths:
         from: 열림
         to: 미룸
         condition: BR-014 긴급 기준 시각 이전으로만 미룰 수 있음
-      x-guard: 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다.
+      x-guard: '열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job
+        연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면
+        담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은
+        같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다.
+        DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -9687,11 +9750,17 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-state-projections:
+      - TRN-EXC-12
   /exceptions/{exceptionId}/revalidate:
     post:
       operationId: revalidateException
       summary: 원인 재검증 후 해결 판정
-      description: 담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지.
+      description: '담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job
+        연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면
+        담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은
+        같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다.
+        DB catalog/유일성·F-2 transaction/UI 시험은 후속.'
       tags:
       - owner
       security:
@@ -9780,7 +9849,11 @@ paths:
         from: 담당중
         to: 열림
         condition: BR-014 원인 미해소
-      x-guard: 담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지.
+      x-guard: '담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로
+        예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도
+        TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception
+        잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2
+        transaction/UI 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -9829,6 +9902,8 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-state-projections:
+      - TRN-EXC-12
   /activities:
     get:
       operationId: listActivities
@@ -13600,9 +13675,10 @@ paths:
     get:
       operationId: listJobs
       summary: 공용 Job 실행 기록 조회
-      description: '공용 Job 실행 기록 조회 R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부
-        outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2
-        구현 시험은 후속.'
+      description: '공용 Job 실행 기록 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로
+        fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창
+        끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결,
+        성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - owner
       security:
@@ -13728,9 +13804,10 @@ paths:
     get:
       operationId: getJob
       summary: 접수한 Job의 업무 상태 조회
-      description: '접수한 Job의 업무 상태 조회 R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부
-        outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2
-        구현 시험은 후속.'
+      description: '접수한 Job의 업무 상태 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로
+        fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창
+        끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결,
+        성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - owner
       security:
@@ -15142,12 +15219,10 @@ paths:
       operationId: claimJob
       summary: 실행기 작업 원자 인수
       description: '현재 등록/최소 버전/기기·계정 동시 1/DB 시각/기한/업무 창·예산 검사. 비밀 없는 Job. 불명 쓰기 계정은 reconcile 읽기만. 서버 API용 토스 Job은 실행기에 할당하지 않음. 없으면 204. 120초 lease/30초
-        갱신 제안. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        갱신 제안. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값
+        변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대
+        nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기
+        제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - runner
       security:
@@ -15274,11 +15349,10 @@ paths:
         to: 실행중
         condition: 재시도 한도 안
       x-guard: '현재 등록/최소 버전/기기·계정 동시 1/DB 시각/기한/업무 창·예산 검사. 비밀 없는 Job. 불명 쓰기 계정은 reconcile 읽기만. 서버 API용 토스 Job은 실행기에 할당하지 않음. 없으면 204. 120초 lease/30초 갱신 제안.
-        R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창
-        제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신
-        LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과
-        별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction
-        종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+        R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로
+        연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며
+        공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기
+        제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -15341,11 +15415,10 @@ paths:
       summary: 현재 임대와 확인 권한 연장
       description: 'seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된
         임대 재활성화 금지. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태 갱신은 거절한다.
-        R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창
-        제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신
-        LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과
-        별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction
-        종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+        R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로
+        연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며
+        공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기
+        제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - runner
       security:
@@ -15427,19 +15500,15 @@ paths:
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
       x-technical-effect: 'seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건
-        확인만. 만료된 임대 재활성화 금지. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        확인만. 만료된 임대 재활성화 금지. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB
+        now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter
+        nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음
+        기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-guard: 'seller/job/owner/generation/attempt/key generation/DB now 만료 전 CAS. lease 연장은 새 외부 쓰기를 허용하지 않음. notAfter 불변. drain/창 종료는 진행 1건 확인만. 만료된 임대
-        재활성화 금지. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        재활성화 금지. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다.
+        정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter
+        nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음
+        기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -15495,12 +15564,10 @@ paths:
     post:
       operationId: reportJobProgress
       summary: Job 단계·진행 보고
-      description: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH.
-        R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로
-        원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기
-        확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의
-        시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서
-        수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+      description: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한
+        job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지,
+        명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의
+        예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - runner
       security:
@@ -15583,18 +15650,15 @@ paths:
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
-      x-technical-effect: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R43 입력판을 현재 attempt/target과 대조, 불일치409
-        JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수
-        금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을
-        사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기
-        서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류
-        연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
-      x-guard: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH.
-        R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로
-        원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기
-        확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의
-        시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서
-        수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+      x-technical-effect: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R47/R48: 기한 없는 서버 API 읽기는 enqueue
+        때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback
+        금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음.
+        PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제
+        시험은 후속.'
+      x-guard: '현재 임대+단조 sequence, 동일 seq 다른 내용 409 SEQUENCE_CONFLICT. 카운터 범위 검사. stage 보고만으로 성공/완료 판정하지 않음. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초
+        scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch
+        함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부
+        outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -15651,12 +15715,10 @@ paths:
       operationId: startJobWrite
       summary: 재조회·guard 확인 후 외부 쓰기 시작 접수
       description: '새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지
-        않는다. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        않는다. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값
+        변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대
+        nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기
+        제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - runner
       security:
@@ -15782,18 +15844,15 @@ paths:
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
       x-technical-effect: '새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로
-        읽지 않는다. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        읽지 않는다. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다.
+        정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter
+        nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음
+        기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-guard: '새 외부 쓰기 전 영속 기록과 계정 불명 잠금 준비. 현재 타깃/클레임·취소/기한/예산/notAfter/창/절차 검사. confirmed 미반영 재실행도 동일 업무 key. 응답 유실 같은 키 재요청, 허가를 새 외부 재전송 권한으로 읽지 않는다.
-        R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창
-        제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신
-        LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과
-        별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction
-        종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+        R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로
+        연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며
+        공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기
+        제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -15858,12 +15917,10 @@ paths:
       summary: 정규화 결과와 재조회 증거 제출
       description: '현재 임대/시도/세대/키 세대/기한/업무 상태 CAS, 만료/회수 결과 409 LEASE_LOST 또는 403 DEVICE_REVOKED. 서버 정규화 재검증. 결과 불명 시 계정 신규 쓰기 정지/재조회, 완료 클라이언트 주장만 믿지 않음.
         동일 제출은 같은 commandId. DB와 DB 밖 회수/가림 제어 원장 내구 기록을 모두 확인해야 완료다. 복구 epoch가 옛 값이면 403 RECOVERY_EPOCH_MISMATCH, 원장 확인 불가/복구 중이면 503. 만료/회수 뒤 결과의 업무 상태
-        갱신은 거절한다. result.kind는 현재 Job.kind와 같아야 하며 쓰기 confirmed는 쓰기 뒤 재조회 증거가 필수다. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45:
-        명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분, 창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로
-        원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable, 발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기
-        확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회 notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의
-        시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox 한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서
-        수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은 후속.'
+        갱신은 거절한다. result.kind는 현재 Job.kind와 같아야 하며 쓰기 confirmed는 쓰기 뒤 재조회 증거가 필수다. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초
+        scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch
+        함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부
+        outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       tags:
       - runner
       security:
@@ -15994,12 +16051,10 @@ paths:
         to: 재시도대기
         condition: BR-016 즉시 중단하고 이 계정의 간격을 늘려 재시도한다. 쓰기 작업은 BR-003 재조회를 먼저 한다
       x-guard: '현재 임대/시도/세대/키 세대/기한/업무 상태 CAS, 만료/회수 결과 409 LEASE_LOST 또는 403 DEVICE_REVOKED. 서버 정규화 재검증. 결과 불명 시 계정 신규 쓰기 정지/재조회, 완료 클라이언트 주장만 믿지 않음. 동일
-        제출은 같은 commandId. R43 입력판을 현재 attempt/target과 대조, 불일치409 JOB_INPUT_REVISION_MISMATCH. R45: 명시기한 없으면 최초 scheduledAt+order.collect30분/claim.read15분/product.list60분,
-        창 제한 대상은 창 끝과 min. 잠금 뒤 DB now>=상한은 새 인수 금지, 미등록 종류 무기한 금지, retry/재인수/갱신으로 원 상한 연장 없음. 성공 cursor 미전진·다음 기존 예약 이어받기. 조회 Job.notAfter는 키필수 nullable,
-        발급/갱신 LeasedJob는 유한 비NULL. 현재 permit confirmationUntil을 사용하고 lease TTL/쓰기 확인 유예와 구별. 정책 매핑은 PR23으로 승인됐고 DB catalog/F-2 구현은 KG-12 후속. R46/PR23: 조회
-        notAfter:null과 별개로 현재 최초 scheduled_at/종류 상한을 계산한다. 예약됨/재시도대기 서버 API 읽기3종의 시간 초과만 TRN-JOB-20/21로 actor=system·read_deadline_passed·CAS/이력/조건부 outbox
-        한 transaction 종결, 성공 checkpoint 미전진. 실행중/쓰기/에이전트대기 제외. 같은 연결/종류 연속2개 Job에서 수집 지연 예외1, 같은 scope 다음 읽기 성공 해소. 정책 승인 완료, DB catalog·예외 kind/F-2 구현 시험은
-        후속.'
+        제출은 같은 commandId. R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와
+        검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter
+        nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음
+        기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속.'
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -23754,6 +23809,8 @@ components:
       - reason
       - actions
       - collectionScope
+      - resolvedAt
+      - resolutionReason
       properties:
         id:
           type: string
@@ -23804,16 +23861,17 @@ components:
           x-db-source: exception_targets→order_items.sale_option_id
           x-db-status: 대응/파생
         productName:
-          type: string
-          minLength: 1
-          maxLength: 200
-          x-db-source: 대상 order_items/상품 스냅샷 표시명
-          x-db-status: 대응/파생
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          description: collection_delayed만null, 다른 kind의 기존 비어 있지 않은 상품명 제약은 유지한다.
         optionName:
           type: string
           minLength: 0
           maxLength: 500
-          x-db-source: 대상 order_items.option_snapshot
+          x-db-source: collection_delayed는 빈 문자열, 다른 kind는 기존 대상 order_items.option_snapshot.
           x-db-status: 대응/파생
         causeType:
           type: string
@@ -23831,7 +23889,7 @@ components:
         affectedCount:
           type: integer
           minimum: 1
-          x-db-source: exception_targets COUNT
+          x-db-source: collection_delayed는 collectionScope의 연결1개 파생. 다른 kind는 기존 exception_targets COUNT.
           x-db-status: 대응/파생
         dueAt:
           anyOf:
@@ -23881,9 +23939,27 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CollectionDelayScope'
           - type: 'null'
-      description: 취소/반품에서 생긴 무응답·카톡 미전달·취소 주문 출고는 클레임 칸. 취소 주문 출고는 immediate=true, dueAt=null. 같은 원인은 하나로 묶는다. collection_delayed(수집 지연)는 같은 연결/읽기 종류의 read_deadline_passed
+        resolvedAt:
+          anyOf:
+          - type: string
+            format: date-time
+            pattern: Z$
+          - type: 'null'
+          description: 현재 해소 전이의 state_event 서버 시각. 자동해소됨이면 비NULL, 열린 상태에서는null. 단순 조회 시각/updated_at으로 만들지 않는다.
+          x-db-status: 같은 실제 해소 state_event의 현재 상태 투영. DB catalog/F-2 인계·실제 경합 검증 선행.
+        resolutionReason:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 500
+          - type: 'null'
+          description: resolvedAt와 같은 실제 원인 해소 재검증 사건의 registry 표시 이유. 자동해소됨이면 비NULL, 열린 상태null. 자유 PII/추정 사유 없음.
+          x-db-status: 같은 실제 해소 state_event의 현재 상태 투영. DB catalog/F-2 인계·실제 경합 검증 선행.
+      description: '취소/반품에서 생긴 무응답·카톡 미전달·취소 주문 출고는 클레임 칸. 취소 주문 출고는 immediate=true, dueAt=null. 같은 원인은 하나로 묶는다. collection_delayed(수집 지연)는 같은 연결/읽기 종류의 read_deadline_passed
         종결이 연속2건일 때 하나. 같은 scope의 다음 읽기 성공만 자동 해소, 다른 연결/종류/중복 Job은 횟수/해소에 영향 없음. causeId는 같은 connectionId이며 상품을 임의 생성하지 않음. API 표현이며 DB 예외 registry/유일성·F-2
-        시험 선행.
+        시험 선행. R48 collection_delayed는 causeId=collectionScope.connectionId·권한 범위 연결명/읽기 종류로 표시, productId/salesOptionId/productName=null·optionName=""·affectedCount=1.
+        다른 kind의 상품명 제약은 유지. PR24 TRN-EXC-12: 담당중도 원인 실제 재검증 후 자동해소됨, 해소 시각/이유 제공·판매 알림 생성/발송0·조치 화면 유지. 이미 해소한 조치는 새 효과 없음. 수동/자동 경합은 같은 exception 잠금/CAS·receipt
+        재생/현재 상태 투영으로 처리, DB/F-2/UI 실제 검증은 후속.'
       allOf:
       - if:
           properties:
@@ -23899,10 +23975,57 @@ components:
               const: connection
             collectionScope:
               $ref: '#/components/schemas/CollectionDelayScope'
+            productId:
+              type: 'null'
+            salesOptionId:
+              type: 'null'
+            productName:
+              type: 'null'
+            optionName:
+              const: ''
+            affectedCount:
+              const: 1
         else:
           properties:
             collectionScope:
               type: 'null'
+            productName:
+              type: string
+              minLength: 1
+              maxLength: 200
+      - if:
+          properties:
+            state:
+              const: 자동해소됨
+          required:
+          - state
+        then:
+          properties:
+            resolvedAt:
+              type: string
+              format: date-time
+              pattern: Z$
+            resolutionReason:
+              type: string
+              minLength: 1
+              maxLength: 500
+        else:
+          if:
+            properties:
+              state:
+                enum:
+                - 열림
+                - 긴급
+                - 담당중
+                - 미룸
+            required:
+            - state
+          then:
+            properties:
+              resolvedAt:
+                type: 'null'
+              resolutionReason:
+                type: 'null'
     Activity:
       type: object
       additionalProperties: false
@@ -26192,8 +26315,9 @@ components:
             format: date-time
             pattern: Z$
           - type: 'null'
-          description: 조회 키 필수·첫 인수 전null, 인수 뒤 현재 attempt의 유한 저장 상한. 상한은 최초 scheduledAt+R45 종류별 한도(명시 기한 우선 경로)이며 retry/재인수/갱신으로 연장 없음. 예약 조회null은 무기한이 아니다.
-            인수/정리 전 현재 행의 최초 scheduled_at·종류·명시기한/창으로 같은 유한 상한을 다시 계산하며 조회/발급 snapshot만을 판단 근거로 삼지 않는다. 새 열/연장 경로 없음.
+          description: 조회 키 필수·값 nullable인 실제 인수 snapshot. 예약null은 무기한 아님. 기한 없는 서버 읽기는 enqueue의 불변 job_input_snapshots.read_deadline_at을 원본으로 검사하고 현재 상한 재계산/fallback
+            금지. 실제 인수 때만 not_after/recovery_epoch를 함께 고정, 현재 창 제한 대상은 min(저장 read_deadline_at,창 끝). 발급/갱신 LeasedJob는 유한 nonNULL, 재인수/갱신으로 원 기한 증가 없음. 명시기한 경로
+            유지, 공용 readDeadlineAt 필드 없음.
           x-db-source: jobs.not_after / 현재 job_attempts.not_after 발급 snapshot
         confirmationUntil:
           anyOf:
@@ -26336,7 +26460,9 @@ components:
             maxLength: 100
           - type: 'null'
           description: decisionCode와 같은 판정 사건의 정책판. 사건 없으면null, 현재 활성판으로 과거 사실을 재작성하지 않는다.
-      description: 서버·실행기·수동 커넥터 공용. 실행기와 웹이 같은 camelCase JSON 필드명을 쓴다. notAfter 뒤 새 쓰기 불가, 이미 시작한 건 확인만 confirmationUntil까지. AI는 이 Job 큐로 원격 시작하지 않는다.
+      description: '서버·실행기·수동 커넥터 공용. 실행기와 웹이 같은 camelCase JSON 필드명을 쓴다. notAfter 뒤 새 쓰기 불가, 이미 시작한 건 확인만 confirmationUntil까지. AI는 이 Job 큐로 원격 시작하지 않는다. R47/R48:
+        read_deadline_at은 enqueue 당시 최초 scheduled_at+승인 종류 상한의 비공개 불변 입력 snapshot. 정책 상한 변경이 과거 Job을 바꾸지 않으며 누락 저장값을 현재 상한으로 대체하지 않는다. 조회 notAfter나 발급 snapshot만을
+        판단 원본으로 쓰지 않는다.'
       allOf:
       - if:
           properties:
