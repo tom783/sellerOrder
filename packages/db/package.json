@@ -11,8 +11,15 @@
     "unit": "vitest run",
     "db:new": "dbmate --migrations-dir ./migrations new",
     "db:status": "dbmate --migrations-dir ./migrations status",
-    "db:migrate": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql --strict --migration-lock migrate",
-    "db:dump": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql dump"
+    "db:migrate": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock migrate --strict",
+    "db:dump": "dbmate --migrations-dir ./migrations --schema-file ./schema.sql dump",
+    "db:types": "node scripts/generate-types.ts",
+    "db:types:check": "node scripts/generate-types.ts --check",
+    "db:verify": "node scripts/verify-constraints.ts",
+    "db:schema:record": "node scripts/schema-snapshot.ts --record",
+    "db:schema:check": "node scripts/schema-snapshot.ts",
+    "db:prepare:isolated": "node scripts/prepare-isolated.ts",
+    "db:verify:migrations": "node scripts/verify-migrations.ts"
   },
   "dependencies": {
     "kysely": "0.29.9",
