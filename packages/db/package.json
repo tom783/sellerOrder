@@ -19,7 +19,12 @@
     "db:schema:record": "node scripts/schema-snapshot.ts --record",
     "db:schema:check": "node scripts/schema-snapshot.ts",
     "db:prepare:isolated": "node scripts/prepare-isolated.ts",
-    "db:verify:migrations": "node scripts/verify-migrations.ts"
+    "db:verify:migrations": "node scripts/verify-migrations.ts",
+    "db:verify:retention": "node scripts/verify-retention.ts",
+    "db:verify:retention:concurrency": "node scripts/verify-retention-concurrency.ts",
+    "db:verify:retention:upgrade": "node scripts/verify-retention-upgrade.ts",
+    "db:verify:retention:plans": "node scripts/verify-retention-plans.ts",
+    "db:verify:retention:suite": "node scripts/verify-retention-suite.ts"
   },
   "dependencies": {
     "kysely": "0.29.9",

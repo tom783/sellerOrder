@@ -8,5 +8,10 @@ coverage/
 .env.*
 !.env.example
 .DS_Store
+# 잘못 저장소 안에 만든 로컬 비밀도 차단한다. 실제 보관은 저장소 밖만 허용.
+**/sellerorder-local-secrets.json
+**/sellerorder-local-inventory.json
+**/sellerorder-local-evidence.md
+/.local-secrets/
 # next dev가 생성하는 앱별 에이전트 안내(프로젝트 지침은 루트 AGENTS.md)
 /apps/web/AGENTS.md

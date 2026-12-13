@@ -1,9 +1,9 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-4** · 작성: DevOps · T277-12(오너 승인 관문 결정 12-13: **A안**) · 확인일: 2026-12-13 KST
-> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-4**(`da827fb`, 기획 `1dfd8ea`) · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**(5-3 결정 3, 1-8 라우팅, 1-5·3-4 확인 유예) · [TECH_REVIEW](TECH_REVIEW.md) 2절 X-5·3절 C-11·C-13 · 원격 https://github.com/tom783/sellerOrder (`e9e40ac`)
-> 이전 판: draft-3(`b5d8d10`·`bb39390`, T277-10·11) · draft-2(`c67dd08`, INFRA-draft-3 기준) · draft-1(T277-06, INFRA-draft-1). 바뀐 것은 6절.
-> 상태: **P3 CI 작성·시험 PR 7잡 실행 완료**(T277-11, 1-1절). 미구현 앱 명령은 경고로 보류하며 실제 앱 시험 통과와 구분한다. 배포 경로·클라우드 자원은 아직 계획이다.
+> 판: **CI-PLAN-draft-5** · 작성: DevOps · **T277-30**(T277-22의 CI 수렴) · 확인일: **2026-12-14 KST**
+> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
+> 이전 판: draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
+> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
@@ -24,7 +24,7 @@
 - 비용 실측·월 추정은 1-1절에 둔다. 포함분 초과 시 경로 필터·빈도를 줄이거나 추가 결제를 오너에게 요청한다. 결제·플랜 변경은 하지 않는다. 사용량 예산 한도를 $0으로 두면 초과 시 실행이 멈춘다[설정 여부 미확인]. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 둔다. macOS는 4절처럼 태그·수동 실행에만 쓴다.
 - **플랜 제약이 바꾸는 것:** Free private에서는 (1) `main` 브랜치 보호(필수 검사·승인 1)를 걸 수 없고 (2) `production`·`release-mac` 환경의 오너 필수 검토를 걸 수 없다. 오너는 **A안(Free 유지 + 대체 관문)**을 골랐다(12-13). 내용은 4절 끝 "승인 관문"·4-1절.
 
-### 1-1. T277-11 시험 PR 실측·월 사용량 (2026-12-13)
+### 1-1. T277-11 시험 PR 실측(12-13 이력)·draft-5 월 사용량 추정(12-14)
 
 대상: [PR #2](https://github.com/tom783/sellerOrder/pull/2), 워크플로 판 `cab999d`, [7잡 성공 실행](https://github.com/tom783/sellerOrder/actions/runs/49114367603). **벽시계 78초(1분 18초)** — timing API `run_duration_ms=78000`, 22:17:26 KST 생성부터 마지막 잡 22:18:44 종료까지. 15분 이내다. 캐시 복원 성공 조건의 골격 기준 1표본이며 p95는 아직 산정하지 않는다.
 
@@ -41,19 +41,19 @@
 | e2e-smoke | Linux x64 | 31 | 0.517 | 1 | $0.006 |
 | **PR 1회 합계** | x64 6잡 + ARM64 1잡 | **242** | **4.033** | **7** | **$0.041** |
 
-기본 가정은 **월 코드 PR 50건 × PR당 1회 실행 + main push 50회**다. main 7잡은 같은 단가를 적용하며, 별도 main ARM64 이미지 잡은 Dockerfile이 없어 실측 대신 **잡 상한 10분/회($0.050)**를 예약한다. 따라서 PR당 7분, main당 17분이다. 추가 push·재실행은 별도로 더하고 문서 전용 생략에 따른 절감은 반영하지 않았다.
+위 실측은 **이전 ARM64 CI의 역사 기록**이다. draft-5의 예산은 같은 잡별 올림 분을 사용하되 7잡 모두 x64로 계산한다. 기본 가정은 **월 코드 PR 50건 × PR당 1회 실행 + main push 50회**다. CI 1회 7분은 $0.042, 별도 main amd64 이미지 잡은 Dockerfile이 없어 실측 대신 **잡 상한 10분/회($0.060)**를 예약한다. 따라서 PR당 7분, main당 17분이다. 추가 push·재실행은 별도로 더하고 문서 전용 생략에 따른 절감은 반영하지 않았다. amd64 전환 뒤 실측 비용으로 확정한 값은 아니다.
 
-| 월 시나리오 | PR CI 분 | main 7잡 분 | main ARM64 예약 분 | 월 합계 분 | 월 차감 추정 | Free 월 $12 대비 |
+| 월 시나리오 | PR CI 분 | main 7잡 분 | main amd64 예약 분 | 월 합계 분 | 월 차감 추정 | Free 월 $12 대비 |
 |---|---:|---:|---:|---:|---:|---:|
-| PR 20회 + main 20회 | 140 | 140 | 200 | 480 | $2.64 | 22% |
-| **PR 50회 + main 50회(가정)** | **350** | **350** | **500** | **1,200** | **$6.60** | **55%** |
-| PR 100회 + main 100회 | 700 | 700 | 1,000 | 2,400 | $13.20 | 110% — 현재 예산 밖 |
+| PR 20회 + main 20회 | 140 | 140 | 200 | 480 | $2.88 | 24% |
+| **PR 50회 + main 50회(가정)** | **350** | **350** | **500** | **1,200** | **$7.20** | **60%** |
+| PR 100회 + main 100회 | 700 | 700 | 1,000 | 2,400 | $14.40 | 120% — 현재 예산 밖 |
 
 Free는 월 고정 분 수 대신 **공유 compute $12**를 포함한다([공식 과금](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). x64만 쓰면 약 2,000분, ARM64만 쓰면 약 2,400분이며 다른 저장소·샌드박스 사용량과 공유한다. 계정 `plan`은 비어 있고 사용량 API는 `user` scope 부족으로 404라 **계정 잔여 포함분은 미확인**이다. 권한·예산·결제 설정은 바꾸지 않았다. 표는 이 저장소 추정이며 청구액 0을 보장하지 않는다. 아티팩트를 저장하지 않고 pnpm 캐시는 기본 10GB 범위만 사용한다.
 
-**검증 범위:** PG 17 컨테이너 기동·버전 조회, 기존 lint/typecheck/unit(5개)/build, OpenAPI 문법·참조, 기획 원장 대조와 Caddy 문법·HTTP·WebSocket 라우팅은 실행했다. `ci:integration`·`ci:contract`·`ci:image-smoke`·`ci:e2e-smoke`, 서버 Dockerfile·이미지 `web/worker/migrate`·DB 마이그레이션·health SHA/시각은 미구현이라 해당 시험은 경고로 보류했다. **7잡 녹색은 미구현 앱 시험 통과가 아니다.** 앱 명령 추가 후 다시 실측한다. 목록·Caddy 경로는 [구축 기록](CI_T277_11.md)에 있다.
+**T277-11 당시 검증 범위:** PG 17 컨테이너 기동·버전 조회, 기존 lint/typecheck/unit(5개)/build, OpenAPI 문법·참조, 기획 원장 대조와 Caddy 문법·HTTP·WebSocket 라우팅은 실행했다. `ci:integration`·`ci:contract`·`ci:image-smoke`·`ci:e2e-smoke`, 서버 Dockerfile·이미지 `web/worker/migrate`·DB 마이그레이션·health SHA/시각은 당시 미구현이라 해당 시험은 경고로 보류했다. 이후 DB 마이그레이션·3검사는 PR11/12에서 연결됐고 3절에 반영했다. **7잡 녹색은 미구현 앱 시험 통과가 아니다.** 앱 명령 추가 후 다시 실측한다. 목록·Caddy 경로는 [구축 기록](CI_T277_11.md)에 있다.
 
-**ARM 실행:** 위 [build 잡](https://github.com/tom783/sellerOrder/actions/runs/49114367603/job/151081294941)에서 `aarch64` 확인·web/local 빌드를 실제 실행했다. main 전용 `image-arm64.yml`은 PR에만 있어 수동 실행이 HTTP 404(`workflow not found on the default branch`)로 거절됐다. main 직접 push·병합은 하지 않았다. 서버 Dockerfile도 없어 실제 서버 이미지 빌드 자체는 후속이다.
+**이전 ARM 실행:** 위 [build 잡](https://github.com/tom783/sellerOrder/actions/runs/49114367603/job/151081294941)에서 `aarch64` 확인·web/local 빌드를 실행했다. 당시 main 전용 이미지 워크플로의 수동 실행은 default branch 미등록으로 HTTP404였다. draft-5는 그 파일을 `image-amd64.yml`로 바꾸고 PR의 `build`도 x64로 통일한다(3절). 서버 Dockerfile은 여전히 없어 실제 서버 이미지 빌드·기동은 후속이다.
 
 ## 2. 대상 구조 — apps/worker 결정 반영
 
@@ -61,12 +61,12 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 | 단위 | 내용 | CI·배포에서의 뜻 |
 |---|---|---|
-| `apps/web` | Next.js: 판매자 화면·공급사 포털·대표 HTTP API(`/v1/*` 중 아래 둘 빼고) | 서버 이미지의 `web` 명령. 비밀·IMDS 접근 없음, DB는 호스트가 주입한 제한 자격만 |
-| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. KMS·Secrets Manager(토스 키, 카카오 어드민·앱 키)·IMDS는 worker만(INFRA draft-4 4절). 토스 호출은 worker→EIP 출구만 |
+| `apps/web` | Next.js: 판매자 화면·공급사 포털·대표 HTTP API(`/v1/*` 중 아래 둘 빼고) | 서버 이미지의 `web` 명령. GCE metadata·Secret Manager·Cloud KMS 접근 없음, DB는 호스트가 주입한 제한 자격만 |
+| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. 플랫폼 비밀은 Secret Manager, 토스 자격의 KEK는 Cloud KMS. worker·PG/백업은 같은 VM 서비스 계정·권한 합집합을 공유(INFRA 2-2·4절). 토스 호출은 worker→예약 regional 외부 IPv4 출구만 |
 | `apps/local` | Electron 껍데기 + Playwright 엔진(Mac) | 서버 이미지와 따로 버전·서명·배포(4절). PR에선 TypeScript 빌드만 |
 | `packages/*` | Job 계약·정규화·스키마 | web·worker·local이 같이 쓴다. 바뀌면 세 앱 모두 검사 |
 | 앞단 | Caddy(TLS) 하나: `/v1/runner/*`·`/v1/webhooks/*` → worker, 나머지 → web | Caddy 설정은 저장소에 두고 CI에서 문법 검사·라우팅 시험(3절) |
-| DB | RDS PostgreSQL **17**, 작업 큐도 PG(`SKIP LOCKED`), Redis 없음 | CI 통합 시험의 서비스 컨테이너도 PG 17 |
+| DB | INFRA 제안 A는 같은 VM의 **PostgreSQL17+pgBackRest** 커스텀 이미지. 대안 B/C는 Cloud SQL. 작업 큐도 PG(`SKIP LOCKED`), Redis 없음 | CI 통합 시험은 PG **17.12** 고정. 운영 minor/digest·pgBackRest 판은 배포 전 핀·백업/복원/expire 일치 검증 |
 
 이미지 하나로 두는 이유: web·worker가 같은 커밋·같은 `packages/*`(Job 계약) 버전을 쓰게 되어 배포 단위와 계약 버전이 하나로 맞는다. 단일 호스트이므로 1단계는 **web 교체 때 짧은 중단을 허용하고 무중단을 약속하지 않는다**(INFRA 2-2, TECH_SPEC 5-3).
 
@@ -76,64 +76,66 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 ## 3. PR CI — **벽시계 15분 상한**
 
-목표: p95 12분 이내, 워크플로 전체 15분에서 강제 종료(`timeout-minutes`). 15분을 넘는 일은 PR CI에 두지 않는다.
+목표: p95 12분 이내, PR 15분 상한. Actions에는 워크플로 전체 timeout이 없으므로 setup 시작부터 870초 공유 마감을 긴 명령에 적용하고 각 잡의 `timeout-minutes`도 유지한다. 러너 대기/취소 지연은 별도로 관측한다. 15분을 넘는 일은 PR CI에 두지 않는다.
 
 | 잡(병렬) | 내용 | 잡 상한 | 비고 |
 |---|---|---:|---|
 | `setup` | pnpm 저장소 캐시 복원, `pnpm install --frozen-lockfile`, 변경 범위 계산(turbo `--filter=...[origin/main]` 또는 동등) | 4분 | 캐시 키: lockfile 해시. Node 버전은 `.nvmrc`/`packageManager` 고정(착수 시점 활성 LTS, TECH_SPEC 5-3) |
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
-| `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA draft-4 11-2). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
-| `integration` | **PG 17.12** 서비스 컨테이너로 마이그레이션 적용 → DB 검사 3단계(`db:verify`는 네트워크 없는 socket 전용 PG 17.12 격리 컨테이너, `db:schema:check`·`db:types:check`는 서비스 DB; T277-25) → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 11-3) |
+| `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
+| `integration` | **PG 17.12** 서비스 컨테이너로 마이그레이션 적용 → DB 검사 3단계(`db:verify`는 네트워크 없는 socket 전용 PG 17.12 격리 컨테이너, `db:schema:check`·`db:types:check`는 서비스 DB; T277-25) → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
-| `build` | 서버 이미지 **한 개** 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | 아래 ARM 메모 |
+| `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
 | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
 
 - 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`(Job 계약 호환)만 돈다. 문서만 바뀐 PR(`docs/**`, `design/**`, `wiki/**`)은 `contract`의 문서 검사만 돈다.
 - 같은 브랜치의 이전 실행은 `concurrency: cancel-in-progress`로 끊는다.
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
-- **web·worker 경계 시험의 자리:** "worker만 IMDS·복호화, web은 차단"(INFRA 2-2·11-1)은 실제 EC2 호스트 설정에서만 의미가 있어 **staging 배포 뒤 음성 시험**으로 둔다(4절). PR CI에서는 코드 수준 검사만 한다 — web 코드가 AWS SDK의 KMS·Secrets Manager 클라이언트를 import하지 않는지 lint 규칙으로 막는다[제안].
-- **ARM64 빌드:** 운영은 `t4g`(ARM64). QEMU 에뮬레이션 빌드는 Next.js 빌드가 몇 배 느려 15분을 넘길 위험이 크다. GitHub 호스팅 ARM Linux 러너를 private repo 플랜에서 쓸 수 있으면 그것으로 네이티브 빌드, 아니면 PR에선 amd64로 빌드 검증만 하고 ARM64 이미지는 main에서만 만든다[러너 가용성 미확인 — 저장소 생성 때 확인]. 둘 다 어려우면 INFRA 2-1의 `t3a.medium`(amd64, 월 약 +$3.80) 대안으로 간다(INFRA KG-06).
+- **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
+- **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. 기존 7잡·공유 870초 마감과 각 잡 timeout을 유지해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
 
 ## 4. main 이후·배포 경로
 
 | 단계 | 트리거 | 내용 | 승인 |
 |---|---|---|---|
-| main CI | main push | PR CI 전체 + ARM64 서버 이미지 **한 개** 빌드, 라벨(커밋 SHA·빌드 시각·Job 계약 버전 = build-info), SBOM | — |
-| 이미지 게시 | main CI 녹색 | ECR(서울)에 SHA 태그로 push, 태그 불변 설정 | GitHub OIDC → 게시 전용 IAM 역할(장기 AWS 키 없음) |
-| staging 배포 | 이미지 게시 후 자동(또는 수동) | SSM Run Command로 아래 **배포 순서** 실행 | staging은 DevOps 판단. SSH 미사용 |
-| staging 음성 시험 | staging 배포 뒤 | web 컨테이너에서 IMDS·KMS·Secrets Manager 접근 실패, worker는 성공 / web→worker 내부 호출의 인증·목적 검사 / 토스 테스트 앱 GET·미등록 경로 실패·**배포 뒤 출구 IP 유지**·토큰 재사용(INFRA 8·11-1·11-3) | 실호출은 staging EIP를 가진 worker에서만 |
+| main CI | main push | CI 7잡 + 별도 `image-amd64.yml`의 **linux/amd64** 이미지 한 개 빌드(push 없음). 라벨(커밋 SHA·빌드 시각·Job 계약 버전 = build-info), SBOM 생성은 후속 | — |
+| 이미지 게시(미구현) | **같은 SHA의 main CI 7잡 성공 확인 뒤** | 서울 Artifact Registry Docker 저장소에 SHA 태그 불변 게시, digest 기록. 경로는 `asia-northeast3-docker.pkg.dev/<PROJECT_ID>/<REPOSITORY>/<IMAGE>:<SHA>` | GitHub OIDC → WIF → 게시 전용 서비스 계정. 현재 push/인증 단계 없음 |
+| staging 배포(미구현) | 별도 자원·비용·시험 범위 승인 뒤 수동 | IAP TCP 터널+OS Login으로 대상 VM의 승인된 배포 절차 실행(아래 순서). 상주 staging은 0개 | 오너 승인 전 임시 VM/IP/키 생성·dispatch 금지 |
+| staging 음성 시험 | 승인된 임시 staging 배포 뒤 | web/Caddy의 metadata·Secret Manager·Cloud KMS 접근 거절, worker·PG/백업의 VM 공유 권한 확인, web→worker 내부 인증·목적 검사, 토스 테스트 앱 GET/미등록 거절·출구 IP 유지·토큰 재사용(INFRA 2-2·4·8·11절) | 실호출은 별도 키·예약 외부 IPv4를 가진 staging worker에서만 |
 | production 배포 | 수동(`workflow_dispatch`, 이미지 SHA 지정) | staging과 같은 이미지·같은 순서, 직전 이미지 SHA 기록 | **배포마다 오너 승인** — 관문 방식은 아래 "승인 관문"(Free private에선 Environment 필수 검토자 불가) |
 | 되돌리기 | 수동 | 직전 SHA 이미지로 같은 순서(web·worker 함께). DB는 되돌리기 메모가 있는 변경만 | 오너 승인 |
-| Mac 실행기 | 오너 단계: `apps/local` 로컬 빌드·**ad-hoc 서명**(무료, DEC-026). 외부 시범 4주 전부터: 태그 → macOS 러너에서 Developer ID 서명·공증·staple → **DMG(첫 설치)+ZIP(자동 업데이트)** → 독립 S3 배포 버킷(S3 기본 HTTPS 주소) | 서명 인증서·공증 API 키는 오너 검토 관문 뒤에만(아래 "승인 관문": Free private에선 `release-mac` 필수 검토자 불가). 절차 서명 KMS `kms:Sign`은 **릴리스 OIDC 역할에만**(서버 배포·게시 역할과 분리, INFRA 4절) | Apple 등록·결제는 오너 |
+| Mac 실행기 | 오너 단계: `apps/local` 로컬 빌드·**ad-hoc 서명**(무료, DEC-026). 외부 시범 4주 전부터: 승인된 Mac 로컬에서 Developer ID 서명·공증·staple → **DMG(첫 설치)+ZIP(자동 업데이트)** → 별도 private Cloud Storage 배포 버킷, 인증 feed/승인된 최초 다운로드 경로의 짧은 signed URL(INFRA 5·7절) | Apple 비밀은 CI에 두지 않음(G6). 절차/업데이트 메타데이터의 Cloud KMS `cloudkms.cryptoKeyVersions.useToSign`은 **release 서비스 계정만**, 런타임 Job 서명키와 분리 | Apple 등록·결제는 오너 |
 | Mac 되돌리기 | 수동 | downgrade 금지: 이전 코드를 **더 높은 새 버전**으로 재빌드·서명·공증해 재배포(INFRA 7절) | 오너 승인 |
 | 야간 | 매일 1회 | 전체 E2E, 의존성 취약점, (P4부터) 복구 리허설 일부 | — |
 
 **서버 배포 순서(staging·production 같음, INFRA 2-2):**
 
 1. 새 이미지 pull(SHA 지정), 이미지 라벨의 SHA·Job 계약 버전 확인.
-2. worker에 신규 Job 선점 중지 → 진행 Job drain(진행 중 쓰기는 확인 조회까지, 상한 `confirmation_until = not_after + 5분`, INFRA draft-4 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기고 **자동 재쓰기·재할당·재개 없이** 교체를 진행한다. 배포 공지의 최대 대기 = 진행 Job 중 가장 늦은 `confirmation_until`.
+2. worker에 신규 Job 선점 중지 → 진행 Job drain(진행 중 쓰기는 확인 조회까지, 상한 `confirmation_until = not_after + 5분`, INFRA 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기고 **자동 재쓰기·재할당·재개 없이** 교체를 진행한다. 배포 공지의 최대 대기 = 진행 Job 중 가장 늦은 `confirmation_until`.
 3. 같은 이미지의 일회성 `migrate` 컨테이너로 DB 설계가 넘긴 순서대로 마이그레이션.
 4. worker 교체 → web 교체(이때 짧은 중단 허용). Caddy는 재시작하지 않고, 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
 5. health 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info). 다르면 실패로 보고 직전 SHA로 되돌리기 판단.
-6. EIP는 재배포 때 해제하지 않는다(INFRA 8절).
+6. 예약 regional 외부 IPv4 자원은 재배포 때 해제하지 않는다. 같은 주소 유지/재연결과 worker의 실제 출구가 같으면 토스 재등록 불필요, 바뀌면 새 IP 등록·허용 GET·재조회·승인 후 재개(INFRA 8절).
 
 - main CI 실패는 Orca `github.ci_failed` 자동화로 DevOps가 받는다(R7). 브랜치 보호(필수 검사: static·unit·integration·contract·build, 승인 1)는 Free private에서 걸 수 없어(403) 아래 "승인 관문"의 오너 선택을 따른다(R8).
-- 비밀 주입: worker는 런타임 역할로 Secrets Manager·KMS를 읽는다. web의 제한 DB 자격만 호스트 bootstrap이 메모리/tmpfs로 주입한다(INFRA 2-2·4절). GitHub에는 AWS 장기 키를 두지 않고 OIDC 역할 ARN만 변수로 둔다. 역할은 셋으로 나눈다: 이미지 게시(ECR push), 배포(SSM Run Command), Mac 릴리스(배포 버킷 쓰기·절차 KMS Sign).
-- 환경 분리: staging은 축소(EC2 `t4g.small`+RDS `db.t4g.micro`)·별도 자격/버킷/DB/**별도 EIP**, 실데이터 복사 금지(INFRA 2-2·8절). staging 비용은 운영과 따로 승인(INFRA 10절).
-- OS 패치·재부팅도 같은 drain 순서로 SSM Patch Manager 유지보수 창에서 한다(INFRA 2-2). 창은 미정(KG-09).
+- 비밀 주입: worker의 플랫폼 비밀은 Secret Manager, 토스 암호문 KEK는 Cloud KMS. worker·PG/백업·호스트 bootstrap은 **VM 서비스 계정 하나의 권한 합집합**을 공유하며 컨테이너별 클라우드 신원이라고 부르지 않는다. web은 metadata·비밀·KEK에 직접 접근하지 않고 제한 DB 자격만 메모리/tmpfs로 받는다(INFRA 2-2·4절). 게시·staging 배포·production 배포·Mac 릴리스·복구/이관은 별도 외부 서비스 계정으로 분리한다. 장기 JSON 키를 GitHub에 두지 않는다.
+- **현재 차단:** 저장소에는 CI와 push 없는 main 이미지 빌드만 있다. `deploy-*.yml`·게시/서명 잡·`id-token: write`·GCP 인증은 추가하지 않는다. 따라서 이번 PR 병합이나 수동 이미지 빌드로 실제 게시/배포를 실행할 경로가 없다. 나중에 배포 구현 PR을 별도 검토하고 오너가 정확한 자원/비용/IAM과 배포를 승인한 뒤에만 활성화한다.
+- 환경 분리: **상주 staging 0개**, 필요한 시험 시간만 별도 오너 승인으로 임시 생성하며 운영과 다른 VM/DB·비밀·버킷·토스 키·예약 외부 IPv4를 쓴다. 실데이터 복사 금지. 도메인은 배포 직전에 정하고 DNS/TLS/WSS를 시험한다(INFRA 1-1·8·10절).
+- OS 패치·재부팅도 승인된 유지보수 창에서 IAP+OS Login 관리 경로로 같은 drain·기동/health·예약 따라잡기 순서를 쓴다. 관리 ingress는 IAP 범위만, 인터넷 직접 SSH는 차단(INFRA 2-2). 유지보수 창·당번/승인 대리는 OPS 후속이다.
+- **R36·최종 INFRA 보완판의 배포 전 차단:** VM 공동 신원의 백업 삭제/KEK 사용 위험 명시 인수, full/WAL/expire 동시 부하, PG/앱 로그 합성 PII 음성 시험, 사본별 원 D+7 실제 소멸과 격리 복원/재파기/새 백업 검증, 기술 RTO/승인 대기 구분, 세금 포함100 USD의 실제 KRW 원가/무료 적용·원화 기준 확정을 충족해야 한다(INFRA 3·9-3·10~12절). 보존 설정이나 CI 녹색만으로 운영 승인/물리 파기 성공을 선언하지 않는다. 통합 실증 배정 T277-29, 원화 기준 T277-28은 별도이며 이번에 계약을 고치지 않는다.
 
 **승인 관문 — Free private 플랜 제약(1절)에 따른 안 — 결정됨(오너 12-13): A안.** B·C는 기록으로 남기며, 다시 정할 때는 4-1절 끝 "다시 정하는 때"를 따른다.
 
 | 안 | `main` 필수 검사 | production·release-mac 오너 승인 | 비용 |
 |---|---|---|---|
-| **A. Free 유지 + 대체 관문(오너 선택, 1단계)** | 강제 못 함. 개발 총괄이 main 통합 전 PR 체크 녹색을 확인하는 규칙(dev-rules)으로 대신하고, main CI 실패는 R7 알림으로 잡는다 | production 배포는 `workflow_dispatch`이되 **DevOps가 오너 승인을 받은 뒤에만 실행**(Orca 질문 카드). 배포 OIDC 역할의 신뢰 조건을 저장소 + `refs/heads/main` + 해당 워크플로 파일로 묶는다(4-1절. 실제 `sub` 형식은 저장소 ID가 들어간 불변 형식). Mac 서명·공증은 외부 시범 전까지 CI에 비밀을 두지 않고, 그때 오너 Mac 로컬 서명 또는 B/C를 다시 정한다 | 0 |
+| **A. Free 유지 + 대체 관문(오너 선택, 1단계)** | 강제 못 함. 개발 총괄이 main 통합 전 PR 체크 녹색을 확인하는 규칙(dev-rules)으로 대신하고, main CI 실패는 R7 알림으로 잡는다 | production 배포 구현 시 `workflow_dispatch`만, **DevOps가 매번 오너 승인 뒤에만 실행**. WIF provider 조건으로 저장소/소유자 ID + `refs/heads/main` + 정확한 `workflow_ref`·이벤트를 제한하고 서비스 계정별 위임도 분리(4-1절). Mac 비밀은 CI에 두지 않고 승인된 오너 Mac 로컬 서명 또는 B/C 재검토 | 0 |
 | B. GitHub Pro(개인) | 브랜치 보호로 강제 | 필수 검토자는 여전히 **안 됨**(Enterprise만) — A의 대체 관문 유지 | 새 유료[요금 결제 화면에서 확인], **오너 승인** |
 | C. 저장소 공개 | 강제 가능 | 환경 필수 검토자 가능 | 0이지만 코드·계약 문서 공개 — 추천하지 않음 |
 
 GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격으로 움직이므로, A에서 "누가 dispatch하나"의 통제는 GitHub이 아니라 봇 규칙(오너 승인 없이 프로덕션 배포 안 함)에 기댄다. 이 한계를 문서에 남긴다.
 
-### 4-1. A안 적용 — 대체 규칙과 배포 OIDC 신뢰 조건 (T277-12)
+### 4-1. A안 적용 — 대체 규칙과 GCP WIF 신뢰 조건 (T277-12·30)
 
 **대체 규칙(GitHub이 강제하지 않는 것을 봇 규칙으로):**
 
@@ -142,39 +144,71 @@ GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격
 | G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | main CI 실패 알림(R7), 개발 총괄 통합 기록 |
 | G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)이 **녹색**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
 | G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
-| G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 production 워크플로를 실행하지 않는다 | DevOps | run 이름에 승인 링크, 아래 OIDC 조건, CloudTrail |
-| G5 | 배포 워크플로 파일(`deploy-*.yml`)과 OIDC 신뢰 정책을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급 2)한 뒤 합친다. 신뢰 조건을 넓히는 변경(와일드카드, 다른 ref·워크플로 허용)은 오너 승인(등급 3) | DevOps·개발 총괄 | PR 기록 |
+| G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA/digest를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 실행하지 않는다. 이 파일은 현재 미작성이며 명령은 향후 절차다 | DevOps | run 이름·비민감 배포 기록에 승인 링크, 아래 WIF 조건, Cloud Audit Logs |
+| G5 | 배포 워크플로(`deploy-*.yml`)와 WIF pool/provider·attribute mapping/condition·서비스 계정 위임을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급2)한 뒤 합친다. 와일드카드·다른 저장소/ref/워크플로/provider 허용 등 신뢰 범위 확대는 오너 승인(등급3) | DevOps·개발 총괄 | PR 기록 |
 | G6 | Mac 서명 인증서·공증 키는 외부 시범 전까지 GitHub 어디에도 두지 않는다 | DevOps | 저장소 secrets 목록 점검 |
 
 dev-rules에 G1~G3을 옮겨 적는 일은 개발 총괄 몫이다.
 
-**배포 OIDC 신뢰 조건 설계** (AWS 자원 생성 전 설계. 만드는 것은 P5에서 오너 승인 뒤):
+**WIF 설계(미적용):** GitHub OIDC → sellerOrder 전용 Workload Identity Pool/Provider → 용도별 서비스 계정의 단기 자격 → Artifact Registry 또는 IAP 관리 경로다. 프로젝트·pool/provider·IAM·서비스 계정은 생성하지 않는다. 아래 식별값은 전부 자리표시자이며 실제 번호·비밀·토큰을 저장소에 넣지 않는다.
 
-- 저장소의 OIDC `sub`는 지금 **불변 형식**이다: `gh api repos/tom783/sellerOrder/actions/oidc/customization/sub` → `use_immutable_subject: true`, 접두 `repo:tom783@22879869/sellerOrder@1494854130`(계정·저장소 ID 포함, 2026-12-13 확인). 그래서 이름만 쓴 `repo:tom783/sellerOrder:...`는 맞지 않는다. 이름이 바뀌거나 같은 이름으로 다시 만든 저장소는 ID가 달라 통과하지 못한다.
-- 워크플로 파일까지 묶으려고 저장소 `sub` 구성에 `job_workflow_ref`를 넣는다: `PUT repos/tom783/sellerOrder/actions/oidc/customization/sub` `{"use_default":false,"include_claim_keys":["repo","context","job_workflow_ref"]}`. 이 설정 변경은 역할을 만들 때 함께 한다(지금은 바꾸지 않았다). 그 뒤 실제 `sub` 문자열은 staging 시험 run에서 토큰의 `sub` 값만 출력해 확인하고(토큰 자체는 남기지 않음) 정책에 그대로 넣는다. 아래 예시의 정확한 모양은 [미확인 — 시험 run으로 확정].
-- production·staging 배포 잡에는 GitHub `environment:`를 쓰지 않는다. 쓰면 `context`가 `environment:<이름>`으로 바뀌어 `ref` 조건이 빠진다(Free private에선 필수 검토자도 없으므로 얻는 것이 없다).
+| 항목 | 제안값·제한 |
+|---|---|
+| pool/provider | `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/<POOL_ID>/providers/<PROVIDER_ID>`. 전용 pool의 provider 1개만 신뢰하며 추가 provider도 G5 검토 대상 |
+| issuer | `https://token.actions.githubusercontent.com` |
+| audience | provider `allowedAudiences`와 인증 액션의 `audience`를 **동일한** `https://iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/<POOL_ID>/providers/<PROVIDER_ID>`로 고정 |
+| 계정 | `<PUBLISH_SA>`, `<STAGING_DEPLOY_SA>`, `<PRODUCTION_DEPLOY_SA>`, `<RELEASE_SA>`, `<RECOVERY_SA>`를 분리. 계정 이메일은 `<SA_NAME>@<PROJECT_ID>.iam.gserviceaccount.com` 형식의 자리표시자만 사용 |
+| GitHub 권한 | 기본 `contents: read`. 향후 승인된 인증 잡에만 `id-token: write` 추가. 현재 CI/이미지 빌드에는 부여하지 않음 |
+| 수명·보관 | 서비스 계정 access token은 최대3600초, 필요한 최소 수명으로 요청. GitHub 원본 OIDC와 연합 자격의 만료는 각각 존중하고 인증을 사용 직전에 수행. JSON 장기 키·토큰 원문·생성 자격 파일의 커밋/아티팩트 저장 금지 |
 
-| 역할 | 허용 `sub`(StringEquals, 와일드카드 없음) | 권한 | 쓰는 워크플로 |
-|---|---|---|---|
-| 이미지 게시 | `<접두>:ref:refs/heads/main:job_workflow_ref:tom783/sellerOrder/.github/workflows/image-arm64.yml@refs/heads/main` | ECR 저장소 하나에 push(태그 불변) | `image-arm64.yml`(main push 뒤) |
-| staging 배포 | `…:job_workflow_ref:…/deploy-staging.yml@refs/heads/main` | staging 태그 인스턴스에 지정 SSM 문서만 `ssm:SendCommand` | `deploy-staging.yml` |
-| production 배포 | `…:job_workflow_ref:…/deploy-production.yml@refs/heads/main` | production 태그 인스턴스에 지정 SSM 문서만 `ssm:SendCommand`, ECR 읽기 | `deploy-production.yml`(`workflow_dispatch`만) |
-| Mac 릴리스 | 외부 시범 때 정함(G6) | 배포 버킷 쓰기·절차 KMS `kms:Sign` | 미작성 |
+근거: [GCP 배포 파이프라인 WIF](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines), [인증 액션의 audience·서비스 계정·수명](https://github.com/google-github-actions/auth), [GitHub OIDC claim](https://docs.github.com/en/actions/reference/security/oidc)(확인2026-12-14). 이름 재사용을 막기 위해 소유자·저장소 **숫자 ID**를 모두 조건에 넣는다. 현 저장소의 불변 `sub` 설정은 유지하며, `sub` 커스터마이즈 API를 호출하거나 문자열 모양을 추정해서 신뢰하지 않는다.
 
-모든 역할 공통: `token.actions.githubusercontent.com:aud` = `sts.amazonaws.com`, 세션 최대 1시간, 장기 AWS 키 없음, 역할 ARN만 저장소 변수로. production 워크플로는 첫 줄에서 `github.ref == 'refs/heads/main'`이고 입력 `image_sha`가 ECR에 있는 태그이며 `approval` 입력이 비어 있지 않을 때만 진행한다(이중 확인. 실제 막는 것은 IAM 조건).
+**attribute mapping 제안**(일반 워크플로 기준):
 
-예시(production, 정책 문서의 Condition만):
-
-```json
-{"StringEquals": {
-  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-  "token.actions.githubusercontent.com:sub": "repo:tom783@22879869/sellerOrder@1494854130:ref:refs/heads/main:job_workflow_ref:tom783/sellerOrder/.github/workflows/deploy-production.yml@refs/heads/main"
-}}
+```yaml
+google.subject: assertion.sub
+attribute.repository_id: assertion.repository_id
+attribute.repository_owner_id: assertion.repository_owner_id
+attribute.ref: assertion.ref
+attribute.workflow_ref: assertion.workflow_ref
+attribute.event_name: assertion.event_name
+attribute.pipeline: >-
+  assertion.workflow_ref == '<GITHUB_OWNER>/<GITHUB_REPOSITORY>/.github/workflows/image-amd64.yml@refs/heads/main' ? 'publish' :
+  assertion.workflow_ref == '<GITHUB_OWNER>/<GITHUB_REPOSITORY>/.github/workflows/deploy-staging.yml@refs/heads/main' ? 'staging' :
+  assertion.workflow_ref == '<GITHUB_OWNER>/<GITHUB_REPOSITORY>/.github/workflows/deploy-production.yml@refs/heads/main' ? 'production' : 'denied'
 ```
 
-**이 설계가 막는 것과 못 막는 것:** 다른 브랜치·PR·포크·다른 워크플로 파일에서는 production 역할을 받을 수 없다. 그러나 오너 계정 자격으로 움직이는 누구든 main의 `deploy-production.yml`을 dispatch하면 역할을 받는다. 이 마지막 단계의 통제는 G4(봇 규칙)와 사후 기록(run 이름의 승인 링크·CloudTrail)뿐이다.
+**provider attribute condition 제안(CEL):**
 
-**검증(역할을 만들 때 P5, 오너 승인 뒤):** 같은 역할을 (1) main의 배포 워크플로 → 성공, (2) 다른 브랜치에서 같은 파일 dispatch → `AssumeRoleWithWebIdentity` 거부, (3) main의 다른 워크플로에서 시도 → 거부. 세 결과를 이 절에 링크로 남긴다.
+```text
+attribute.repository_owner_id == '<GITHUB_OWNER_ID>' &&
+attribute.repository_id == '<GITHUB_REPOSITORY_ID>' &&
+attribute.ref == 'refs/heads/main' &&
+(
+  (attribute.pipeline == 'publish' && attribute.event_name in ['push', 'workflow_dispatch']) ||
+  (attribute.pipeline in ['staging', 'production'] && attribute.event_name == 'workflow_dispatch')
+)
+```
+
+- `attribute.pipeline`은 위의 **정확한 `workflow_ref` 비교로만** 산출한다. provider가 저장소/main만 통과시켜도 모든 계정을 빌릴 수 있는 구성은 금지한다. 각 서비스 계정의 `roles/iam.workloadIdentityUser` binding은 `principalSet://iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/<POOL_ID>/attribute.pipeline/<해당 pipeline>` 하나에만 준다. pool 전체 또는 저장소 ID만으로 서비스 계정 공통 위임을 주지 않는다. publish 자격으로 production 계정 위임도 거절해야 한다.
+- **일반 워크플로는 `workflow_ref`**, 재사용 워크플로에서만 `job_workflow_ref`가 제공된다. 향후 재사용을 도입하면 호출자 `workflow_ref` 조건을 유지하고 정확한 재사용 `job_workflow_ref`도 추가로 매핑·제한한다. 필요한 claim 누락은 실패로 처리하고 느슨한 대체 조건을 쓰지 않는다.
+- 현재 설계는 `environment:` 없이 **main ref + 워크플로 + 이벤트**로 제한한다. 나중에 environment를 도입하면 해당 claim 존재·정확한 환경 이름 조건을 추가하되 `ref` 조건을 빼지 않는다. 환경 지정만으로 Free private에 필수 검토자 승인이 생기는 것은 아니다.
+
+| 용도/pipeline | 서비스 계정의 자원 권한 후보 | 워크플로·현재 상태 |
+|---|---|---|
+| 이미지 게시 / `publish` | 지정 Artifact Registry 저장소 하나의 writer, 태그 불변. VM 관리·Secret/KEK·release Sign 없음 | `image-amd64.yml`. **현재 로컬 빌드만, 인증/push 없음**. 게시 구현 시 동일 SHA의 main CI7잡 성공을 먼저 확인 |
+| staging 배포 / `staging` | 승인된 staging VM만 IAP TCP22·OS Login 및 필요한 조회, 대상 VM 계정의 한정된 `serviceAccountUser`. 지정 배포 진입점만 호스트 권한 허용 | `deploy-staging.yml`, 미작성·수동 전용 |
+| production 배포 / `production` | production 대상만 위와 같은 관리 권한, staging과 계정 분리. 이미지 pull은 VM 계정의 지정 Registry reader로 수행 | `deploy-production.yml`, 미작성·`workflow_dispatch`만·G4 |
+| Mac 릴리스 | private 배포 버킷 쓰기·별도 절차 서명키 `useToSign`만. Apple 비밀/런타임 KEK/DB 백업 권한 없음 | 미작성. 위 mapping에 허용값 없음. 외부 시범 전에 G5/G6·오너 승인으로 정확한 경로/신뢰 조건 재검토 |
+| 복구/이관 | 승인된 복구·migration 범위만, 배포/게시 계정에 원장·IaC 상태·백업 범용 삭제 권한 없음 | CI pool에서 위임하지 않음. 별도 운영 승인 |
+
+관리 권한의 구체 최소 세트·일시 SSH 자격·호스트의 승인된 배포 진입점은 실제 VM에서 검증한다. 일반 root/무제한 sudo를 제한된 명령 실행으로 표현하지 않는다. 사람은 OS Login MFA, 서비스 계정에는 MFA가 강제되지 않는 한계를 기록한다([OS Login 역할·2FA](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin), [IAP 터널](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding), 확인2026-12-14). 인터넷 직접 SSH·저장소의 장기 SSH 개인키를 쓰지 않는다. 위 내용은 INFRA의 관리 경로를 구체화한 제안이며 권한 부여가 아니다.
+
+**배포 잡을 구현할 때의 추가 검사:** `github.ref == 'refs/heads/main'`, `workflow_dispatch`, 승인 입력이 가리키는 **실제 오너 승인**과 배포 대상·SHA/digest의 일치, 같은 SHA의 main CI7잡 성공, Registry의 불변 SHA→digest·아키텍처·라벨/계약 판을 모두 확인한다. 입력 문자열이 비어 있지 않다는 사실만으로 승인을 인정하지 않는다. 배포 실행은 환경별 concurrency로 직렬화하고 진행 중 배포를 새 dispatch로 취소하지 않는다.
+
+**통제 한계:** WIF 조건은 다른 저장소/포크·브랜치·PR·다른 워크플로의 production 계정 사용을 막는다. 오너 계정 권한으로 올바른 main 워크플로를 실행한 사람이 승인을 받았는지 WIF가 판단하지는 않는다. 이 부분은 G4/G5와 승인 링크·SHA/digest·GitHub run·Cloud Audit Logs의 비민감 기록에 의존한다. 필요한 Data Access 감사와 보존/원가 검증은 INFRA 4·9절을 따른다.
+
+**검증(향후 별도 자원/IAM 승인 뒤, 지금 미실행):** 지정 main 워크플로/해당 계정 성공과 함께 다른 branch·PR(`pull_request_target` 포함)·저장소/소유자 ID·workflow·audience·누락 claim·publish→production 계정 교차 위임은 STS 교환 또는 IAM 위임에서 거절되는지 시험한다. 승인 없는 배포도 관문에서 거절해야 한다. 토큰/비밀을 남기지 않고 run 링크·대상·결과 코드만 증거로 남긴다.
 
 **다시 정하는 때:** 외부 시범 4주 전(Mac 서명 비밀이 CI에 필요해질 때), 쓰기 권한자가 오너 말고 생길 때, 또는 G1~G4 위반이 한 번이라도 생길 때 B·C를 오너에게 다시 묻는다.
 
@@ -185,16 +219,26 @@ dev-rules에 G1~G3을 옮겨 적는 일은 개발 총괄 몫이다.
 | ~~GitHub 원격 생성·소유 계정~~ | — | — | **결정됨**(오너 12-13): tom783/sellerOrder private, 1절 |
 | ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **결정됨**(오너 12-13): A안, 4-1절 대체 규칙·OIDC 조건 |
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
-| 실제 도메인 | 오너(KG-09) | staging TLS·WSS 검증 | 그대로 |
-| ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA draft-4 KG-05, C-11): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
-| ~~ARM 러너 가용성~~ | — | — | **해소**: private `ubuntu-24.04-arm` 실제 PR build 성공(1-1절). 서버 이미지는 Dockerfile 후속 |
+| 실제 도메인 | 오너 | 배포 직전 DNS/TLS·WSS 검증 | INFRA 1-1·11절: 로컬 기간에 도메인 생성 없음 |
+| ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA 6-3): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
+| ~~서버 이미지 아키텍처~~ | — | — | **amd64 결정**: E2 x86_64와 일치. PR/main 빌드·플랫폼·inspect 모두 반영(3절). 서버 Dockerfile·이미지 smoke 구현은 후속 |
 | 마이그레이션·실행 명령 이름(`web`/`worker`/`migrate`)과 health 응답의 build-info 필드 | 개발 총괄(앱 코드) | 배포 순서 1·3·5단계 자동화 | **새로 추가** |
 | Caddy 설정 파일 위치·주인 | 개발 총괄(저장소 구조)·DevOps(내용) | `build` 잡의 라우팅 시험 | **새로 추가** |
-| ~~INFRA 2·6절에 라우팅(X-5) 반영~~ | — | — | **해소**: INFRA draft-4 2-2·6-3절, TECH_SPEC 1-8과 같음 |
+| ~~INFRA 2·6절에 라우팅(X-5) 반영~~ | — | — | **해소**: INFRA draft-5 2-2·6-3절에 동일 경로 유지 |
 | 운영 유지보수 창 | 오너(KG-09) | OS 패치 일정 | **새로 추가** |
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
+| GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 11~12절·R36/R37, T277-28·29. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-4 → draft-5 (T277-30)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리·2~4절 | INFRA draft-5의 GCP 서비스·공유 VM 신원·private 배포물·임시 staging·로컬 우선/도메인 시점·배포 전 증거 반영 | 병합 PR13 `e2dfe26`, R34 순서와 R36 최종 보완판 |
+| 1-1·3절·워크플로 | 서버 amd64 네이티브 결정, PR build와 main 이미지 워크플로·공통 Docker 플랫폼/inspect 일치. 7잡·15분 공유 마감 유지, 비용 추정 재계산 | INFRA 2-1의 E2 x86_64. ARM 실측은 역사로 구분 |
+| 4·4-1절 | WIF pool/provider·숫자 ID/ref/workflow/event 조건·계정별 위임·audience·음성 시험. G1~G6 유지, 실제 배포/게시/인증 잡 미작성으로 차단 | INFRA 2-2·4·11절, GCP/GitHub 공식 문서 |
+| 위키 | 기존 GCP 결정행에 amd64 CI와 게시/배포 미활성 상태 연결, 도구 대기 기록을 wiki-flush로 인수 | 이 작업의 명시 범위. 원본 체크아웃 변경 없음 |
 
 ### draft-3 → draft-4
 
@@ -224,4 +268,4 @@ dev-rules에 G1~G3을 옮겨 적는 일은 개발 총괄 몫이다.
 | 4절 | staging 음성 시험 단계, 배포 순서 6단계(drain 상한 초과 시 강제 종료 없음), web·worker 같은 SHA 대조, OIDC 역할 셋 분리, Mac ad-hoc→Developer ID·DMG+ZIP·downgrade 금지 | INFRA 2-2·4·6-3·7·8·11 |
 | 5절 | apps/worker 해소, 새 미정 5건 | — |
 
-이 판은 계획 문서 변경이며 CI 실행·보호 규칙 적용·배포 성공 증거가 아니다.
+이 판은 CI 아키텍처 설정과 배포 설계의 변경이다. 해당 PR head의 로컬 검증·CI 실행 결과는 PR에 남기며, 보호 규칙/WIF/IAM 적용·서버 이미지 기동·실제 배포 성공 증거와 구분한다. 핵심 가치 끝 점검: 상품/판매 옵션/판매처별 판매 구조·행동·금액 정책은 바꾸지 않았으며 앱·DB·API 계약은 수정하지 않는다.
