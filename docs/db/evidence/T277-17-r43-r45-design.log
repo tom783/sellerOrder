@@ -1,0 +1,35 @@
+본 것: T277-17 전용 워크트리, R43/R44/R45 문서 후속 대조
+관찰 UTC: 2026-12-13T15:59:57.833859+00:00
+문서 변경 전 head: fa5a65f81fc1d259cfaacb54bd975340d8426071
+최초 저장 기준: 178e9f367693c0603c8e20477b83419b06159d8f R45 기술 기준: 81c85b89de64c56b58eb9ee9f86a7325cbdba6ea 기획 PR22 head: f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a
+검증 구분: 정적 파일/PR 조회. PG17/BE/API/CI/운영 실행 없음.
+$ gh pr view 14 --json number,state,headRefOid,mergedAt,mergeCommit
+{"headRefOid":"181decda207107b542c11bb7e57796e4b7c93440","mergeCommit":null,"mergedAt":null,"number":14,"state":"OPEN"}
+종료: 0
+$ gh pr view 22 --json number,state,headRefOid,mergedAt,mergeCommit,reviewDecision,reviews
+{"headRefOid":"f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a","mergeCommit":null,"mergedAt":null,"number":22,"reviewDecision":"","reviews":[],"state":"OPEN"}
+종료: 0
+$ git rev-parse HEAD origin/main
+fa5a65f81fc1d259cfaacb54bd975340d8426071
+81c85b89de64c56b58eb9ee9f86a7325cbdba6ea
+종료: 0
+$ git diff 178e9f367693c0603c8e20477b83419b06159d8f 81c85b89de64c56b58eb9ee9f86a7325cbdba6ea -- docs/contracts/DB.md docs/contracts/API.md docs/contracts/openapi.yaml packages/db/schema.sql packages/db/migrations
+(출력 없음)
+종료: 0
+$ git show f6b0d730a0f057c62619ad5b920cfd03b4aa5b1a:docs/SERVICE_SPEC.md | shasum -a 256
+cfa46067c83b27b48ae59269f34768e9aaa9a4aa3c39b7c4d3ae964f1649191e
+$ git show 81c85b89de64c56b58eb9ee9f86a7325cbdba6ea:docs/tech/TECH_SPEC.md | shasum -a 256
+dd204486c5aa936f65cd0506a26fe2a7716d88343c30c610ec2f75830fe3e8d0
+전이 재현: schema.sql의 so_transition_rules에서 job/retry_wait 출발 행을 추출한다.
+TRN-JOB-02 예약됨 → 건너뜀
+TRN-JOB-05 에이전트대기 → 건너뜀
+TRN-JOB-10 재시도대기 → 실행중
+TRN-JOB-11 재시도대기 → 실패
+차이: 재시도대기→건너뜀 대응 없음. 새 전이/예약 미작성, F-2 계약 관문으로 문서 보존.
+정적 문서 검사: G09 12개 누락/중복0, 표 열수/로컬 링크 일치
+검토 문서 SHA-256: 6bdb35bcd753b5ed6f6ae4646cf64f992e27fcea387b27a9202477197bd50ff4
+변경 파일: docs/db/T277-17-g09-convergence.md, docs/db/evidence/T277-17-r43-r45-design.log
+$ git diff --check
+(출력 없음)
+종료: 0
+문서 후속 대조 종료0. 승인/병합 입력 대기를 실제 구현/시험 완료로 바꾸지 않음.
