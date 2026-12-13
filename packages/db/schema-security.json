@@ -2,7 +2,8 @@
   "migrationChecksums": {
     "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
     "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
-    "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    "20261213143000_order_retention.sql": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+    "20261214021000_g09_core.sql": "3059aa6039d42b44fd930d851d01abedc4919da4290a24fd12a3d8c566c58b04"
   },
   "schema": [
     {
@@ -146,6 +147,16 @@
       ]
     },
     {
+      "relname": "batch_preview_assets",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "browser_budget_windows",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -196,6 +207,16 @@
       ]
     },
     {
+      "relname": "connection_collection_settings",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "connection_operations",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -233,6 +254,16 @@
       "acl": [
         "sellerorder_app=aw/sellerorder_owner",
         "sellerorder_delivery=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "exception_job_evidence",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -364,6 +395,46 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "job_input_snapshots",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "job_input_statuses",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "job_input_targets",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "job_target_observations",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -668,6 +739,16 @@
       ]
     },
     {
+      "relname": "runner_scope_login_reports",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "sale_options",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -698,12 +779,32 @@
       ]
     },
     {
+      "relname": "schedule_default_slots",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "schedule_occurrences",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "schedule_settings",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -805,6 +906,16 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "supplier_contacts",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_connector=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1131,6 +1242,23 @@
   ],
   "functions": [
     {
+      "proname": "so_assert_mutation_revisions",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_assert_retention_account_boundary",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_asset_has_targets",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1173,7 +1301,31 @@
       ]
     },
     {
+      "proname": "so_attempt_input",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_batch_facts",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_closure_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_collection_evidence",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -1220,6 +1372,23 @@
       ]
     },
     {
+      "proname": "so_discard_intake_manual",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_discard_intake_owner",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_event_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -1253,6 +1422,14 @@
       ]
     },
     {
+      "proname": "so_g09_immutable",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_immutable_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1263,6 +1440,22 @@
     {
       "proname": "so_initial_state_guard",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_input_child_insert",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_input_referenced_value_guard",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
@@ -1318,6 +1511,95 @@
       ]
     },
     {
+      "proname": "so_job_enqueue_stamp",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_job_input_complete",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_job_input_identity",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_lock_mutation_roots",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_login_report_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_next",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_propagate",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_rank",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_revision_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_targets",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_observation_input",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_oidc_consume_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1356,6 +1638,14 @@
       ]
     },
     {
+      "proname": "so_preview_valid",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_purge_account",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1384,6 +1674,14 @@
     },
     {
       "proname": "so_purge_record_primitive",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_deadline_event",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -1485,6 +1783,22 @@
       ]
     },
     {
+      "proname": "so_schedule_revision_authorized",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_schedule_shape",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_seller_id",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1506,10 +1820,27 @@
       ]
     },
     {
+      "proname": "so_session_check_issue",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_session_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_set_schedule_defaults",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -1523,6 +1854,14 @@
     },
     {
       "proname": "so_signup_receipt_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_snapshot_enqueue_identity",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -1567,6 +1906,38 @@
       ]
     },
     {
+      "proname": "so_supplier_lease_method",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_supplier_scope_identity",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_terminal_integrity",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_terminal_integrity_trigger",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_transition_rules",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -1589,6 +1960,15 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_write_schedule_settings",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     }

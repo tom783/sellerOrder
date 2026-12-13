@@ -2,7 +2,7 @@
 
 # T277-17 G09-A~L 저장 설계 수렴 초안
 
-상태: **R42~48/PR23·24 승인 의미 수령, T277-26 PR14 병합 선행 해소. 지정 기획/API draft.4 실제 main 입력·개발 주관 resume 대기로 구현 block 유지**. R49는 문서 정적 대조만 재개한 지시다. 이 문서는 설계 문서이며 DB.md·schema·migration 확정판이 아니다. G09-A~L의 구현 해소/제외 판정은 아직 없다. 첫 구현 경계는 R40의 **A·B·C·H**다. 나머지 항목은 아래 대조표에서 계속 추적한다.
+상태: **고정 f45d5d6에서1차 A/B/C/H·R49/R51 구현 재개, B/C는 승인 API draft.5 e98b253/R53/R54까지 반영**. 현재 실제 모델은 DB draft.7 §12, 검증/미실행은 [1차 검증 기록](T277-17-core-verification.md)이다. 아래 과거 미정/대기 표현은 승인 이력으로 보존하며 §1.7이 현재 입력을 지정한다. 전체 G09-A~L 완료/제외는 없다. D/E/F/G/I/J/K/L과 다른 revision DTO의 첫 소비자 관문을 유지한다.
 
 ## 1. 입력 판·실제 파일·소비자
 
@@ -150,6 +150,14 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 
 **현재 구현 관문:** PR14와 EXC 기획 선행은 해소됐지만 지정 나머지 기획/API draft.4 실제 main 판·개발 주관 resume 전에는 DB.md/schema/migration/검증 코드/앱/API/CI 변경과 DB 시험을 하지 않는다. H/R47/R48/PR24 및 R49 후속 계획은 승인 입력일 뿐 실제 DB 적용/BE 통합 판정이 아니다. T277-27 공유 분리/증거 종료·55000 및 T277-29 물리 파기/백업 잔존 실증은 유지하고 후속34/36/35를 시작하지 않는다. 전체 G09 12개는 여전히 미해소다.
 
+### 1.7 1차 구현 재개와 API draft.5 확정
+
+개발 총괄 재개 msg_8f85b9027f78/msg_6c5f88f341f6·조정자 msg_00d969ef22a0로 앞선 전체 block을1차 승인 범위에서 해제했다. 고정 main f45d5d62a0105583c4fa93aabc37bb8c6fb49008의 선행14/기획19·22·23·24·27/API26/CI25·28을 읽고 기존 세 migration checksum을 확인한 뒤 같은 브랜치에 정상 반영했다. R51 msg_1a2610202f0c 및 최종 PR27/개발 총괄 msg_1ec745763c5d의 단일 원 시각·typed 출처·현재 run/양방향·교차 축 제약을 소비한다. 최초 취소 수집의 과거 NULL 보류 제안은 폐기됐고 원 확인 기록 없는 과거 NULL을 현재 시각으로 채우지 않는다.
+
+R53 msg_90598a27ec87/조정자 msg_4303bfa36685로 B/C의 동일 연결 root·defaultTimes 위치·keyless web 연락처 resolve 경계를 수령했다. 후속 API PR29의 승인 head443f98fbd65d5cb00a92ae8640af0a67317fb6b4/merge e98b253d1a7473da973f60f2aeb9c08e7357ab33(MERGED,2026-12-13T17:29:59Z)를 조정자 msg_9f86bc86391c로 받아 읽고 checkpoint9c3a956 뒤 반영했다. 이 API draft.5의 공통 일정은 **PUT의 공통 필드+slot 변경에 정확히1회, no-op/연결만 변경에는0회**다. 일반 A root 복수 증분과 다르며 DB 제한 쓰기 함수/권한/실제 경합 검사로 구분한다. API SHA f135560cf646e96285ce109f70b7c76377a673e5de0045e5c49f39f0182ff58f, YAML267c30f0048dfe97331c7128d294d808d81fd0ce669e175e5ed7e7b60d49f278을 고정했다.
+
+현재 저장은 DB draft.7 §12/20261214021000_g09_core.sql·89개 테이블 실제 catalog/type다. 신규 Job/입력의 원 transaction xid8·legacy 입력 미상 인수 차단, 서버 명령 순서/typed 결과, 연락처 제한 ACL, common 일정1회 경로, JOB20/21·EXC12/근거, R49 manual 권한/closure 보호·NO ACTION COMMENT·R51 원 사건 완결성을 구현한다. 실제 DB/CI 판정·실행 로그와 consumer 차이는 [검증](T277-17-core-verification.md), 실행/중단/roll-forward는 [runbook](T277-17-core-runbook.md)을 따른다. API/BE/암호화/운영 통합과 전체 G09 완료는 이 구현으로 승격하지 않는다.
+
 ## 2. G09-A~L 전체 대조표
 
 아래는 전체 설계 대조표다. A·B·C·H의 모델은 §1.1 R42 조건부 승인을 소비하며 나머지는 검토 대기다. 추가 migration의 필요 여부는 현재 파일과 제안 모델의 차이를 뜻하며 실제 적용/해소 판정이 아니다. 보존 영향에서 새 TTL·삭제 정책은 정하지 않는다.
@@ -190,7 +198,7 @@ R46 당시 후속 지정 판에는 예약 nullable 표현·인수 전 종결 조
 | supplier_connections.mutation_revision / channel_connections.mutation_revision | 플랫폼/계정·방식 구성 또는 판매처 이름/operation/capability 구성·연결 상태/세대 변경 | SupplierPlatformConnection/Connection. 관측만의 변경을 강한 GET ETag로 표현하는 문제는 아래 미정 사항 |
 | schedule_settings.mutation_revision | seller 전역 업무 창·첫 스케줄 제안 시각 child의 실제 변경 | R43대로 연결별 선택 수집/autoAck는 connection root 판. seller 전역 변경으로 기존 상품/옵션·연결 설정을 덮거나 무관한 판을 증가시키지 않음 |
 
-DB trigger/제한 함수가 선언된 자식 변경을 같은 transaction에서 root까지 전파하며, root revision 직접 덮어쓰기·감소/재초기화를 제한한다. 같은 transaction에서 여러 자식이 바뀌면 여러 번 증가해도 된다. API는 연속번호/요청 횟수로 해석하지 않는다. 일반 컬럼의 단순 `updated_at` 갱신은 의미 변경으로 세지 않는다. 메타 순환 증분을 피하도록 명시한 변경 열과 전파 DAG를 migration에 고정한다. 조회 SUM/MAX/hash를 expectedRevision으로 바꾸지 않는다.
+DB trigger/제한 함수가 선언된 자식 변경을 같은 transaction에서 root까지 전파하며, root revision 직접 덮어쓰기·감소/재초기화를 제한한다. 같은 transaction에서 여러 자식이 바뀌면 일반 A root는 여러 번 증가해도 된다. 단, 공통 일정 PUT은 후속 API draft.5/R54의 정확히1회/no-op0회가 이 제안을 대체한다(§1.7·DB §12.2). API는 연속번호/요청 횟수로 해석하지 않는다. 일반 컬럼의 단순 `updated_at` 갱신은 의미 변경으로 세지 않는다. 메타 순환 증분을 피하도록 명시한 변경 열과 전파 DAG를 migration에 고정한다. 조회 SUM/MAX/hash를 expectedRevision으로 바꾸지 않는다.
 
 BE는 receipt 재생 여부를 먼저 확인하고 인증/가림은 매번 재검사한다. 신규 쓰기는 영향 root를 정해 안정된 종류/UUID 순으로 잠그고 예상 revision을 확인한 뒤 업무 쓰기·사건·outbox를 commit한다. 배열은 행별 부분 성공, 같은 옵션 내부 구성/공급처/시각은 원자적이다. DB에 직접 들어오는 잘못된 writer도 제약·revision propagation을 피하지 못하게 하고, 경합 deadlock은 전체 transaction rollback/retry로 다룬다. 구 소비자가 새 mutation_revision을 모르는 상태에서 stale expectedRevision 쓰기를 허용하지 않는다.
 
@@ -283,11 +291,11 @@ P:87의 ‘한 번에 DB migration PR 하나’와 P:213~241의 순서를 소비
 | 후속 4 | L(RUN-1)·K(RUN-4) | F-2 뒤 실행기 병렬 트랙 착수 전 KG-02/auth 저장과 로컬 보고. 기존 task/claim 저장은 재작성 없음 |
 | 후속 5 | G(INT-1) | M5 접수 전. T277-35 선택 원본·26 시계/27 행 대응을 재대조하며 미승인 파기 문제를 자체 확정하지 않음 |
 
-후속 묶음 순서는 실제 소비자 착수에 맞춰 조정하되 **D·E·F·G·I·J·K·L은 전부 미해소**로 유지한다. 각 DB PR의 계약/검증 head가 소비자 첫 구현 PR보다 먼저 제공돼야 한다. 현재 전체를 한 번에 구현할 수 없는 이유는 R40 직렬 순서·지정 기획/API main 입력 및 개발 주관 resume 대기와 남은 모듈/저장 차이다. PR14 실제 병합은 해소됐지만 R43~48 의미 답 수령을 구현·소비자 반영 완료로 바꾸지 않는다.
+후속 묶음 순서는 실제 소비자 착수에 맞춰 조정하되 **D·E·F·G·I·J·K·L은 전부 미해소**로 유지한다. 각 DB PR의 계약/검증 head가 소비자 첫 구현 PR보다 먼저 제공돼야 한다. 현재1차 입력/resume는 §1.7에서 해소됐으며 전체를 한 번에 마칠 수 없는 이유는 R40 직렬 순서와 후속 모듈/소비자 차이다. PR14 실제 병합은 해소됐지만 R43~48 의미 답 수령을 구현·소비자 반영 완료로 바꾸지 않는다.
 
 ## 6. 승인 뒤 migration·V2·DevOps 인계 계획
 
-지금은 실행하지 않는다. PR14 병합은 확인했으며 지정 기획/API main 입력·개발 주관 resume 뒤 승인 기준에 맞춰 DB.md 다음 draft와 후속 파일을 만든다. 번호는 그때 migration 목록/실제 history를 대조해 배정하며 기존 두 파일 checksum과26 파일 checksum을 보존한다. version 날짜를 미리 예약하지 않는다. `schema.sql`, `schema-security.json`, `src/database.ts`는 실제 적용 catalog로 생성/검사한다. R49 영향별 후속 V2/권한/복구 계획은 [별도 문서 §3~7](T277-17-r49-followup-plan.md)에 둔다.
+과거 계획을 §1.7의 재개/고정 입력에 맞춰 실행한다. DB.md draft.7과 후속 migration을 만들었고 실제 V2/미실행은 별도 검증 기록에 고정한다. 번호는 그때 migration 목록/실제 history를 대조해 배정하며 기존 두 파일 checksum과26 파일 checksum을 보존한다. version 날짜를 미리 예약하지 않는다. `schema.sql`, `schema-security.json`, `src/database.ts`는 실제 적용 catalog로 생성/검사한다. R49 영향별 후속 V2/권한/복구 계획은 [별도 문서 §3~7](T277-17-r49-followup-plan.md)에 둔다.
 
 Expand/이전 데이터 방침: 신규 typed 관계·revision은 추가 방식으로 구현한다. 기존 텍스트 contact/rule·다른 계정별 설정·고정되지 않은 과거 Job 입력을 최신 값으로 추정 backfill하지 않는다. 전환 전 조사로 NULL/중복/소속/사용자/미완료 Job 건수를 확인하고 해석 불명은 차단 보고한다. 기존 P3 업무 writer 미구현이라는 사실은 운영 DB 데이터가 무조건 없다는 보장이 아니다. 새 writer를 켜기 전에 구 reader의 NOT NULL/old version 가정·새 자식 relation/권한을 확인하고 consumer 변경은 풀스택이 소유한다.
 

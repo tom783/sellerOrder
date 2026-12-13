@@ -1,9 +1,11 @@
-# sellerOrder DB 계약 — P2 초안
+# sellerOrder DB 계약 — 0.1.0-draft.7
 
-> 현재 물리 구현 경계(T277-26): 아래 draft.6의 정책/역사 기록은 유지한다. R35 승인에 따른 저장 시계·단일 대상/명시 FK 제한 primitive 및 **실제 개방 차단**은 §10.5에 기록했다. 공유 참조 분리·증거 종료는 T277-27, 탈퇴 효력/재가입은 GAP-11 관문이며 운영 실행 완료가 아니다.
+> 현재 계약은 draft.7(T277-17)이다. 고정 f45d5d6 + B/C 승인 API draft.5 e98b253와 누적 R42~54의 1차 A/B/C/H·R49/R51을 §12에 기록한다. 검증/인계는 §12 링크의 고정 결과를 따른다.
 
-> 출처: 이 작업 공간 `/Users/hellground/orca/workspaces/sellerOrder/T277-19-DB-retention` · 기획 PR [#4](https://github.com/tom783/sellerOrder/pull/4) 병합 `0776dbd003daa893ecd7e5cfa9039e180c916485` + 기존 기획/로그인/업무 시간 입력 · planning `r7-draft-2026-12-12` · 작성 데이터베이스 설계 · 작업 T277-02·07·13·19(항목 289) · 2026-12-13
-> 계약 판 `0.1.0-draft.6`. T277-19는 BR-009·DEC-035·TRN-INT-10의 보관·파기 **다음 계약판**이다. 정책은 확정됐으나 물리 구현/실제 DB 시험은 미완료다. 첫 스키마 T277-16의 draft.5 경계와 초기 migration을 소급 수정하지 않으며, 확정 revision 뒤 별도 후속 migration으로 적용한다(§10.4). draft.5의 API `0.1.0-draft.3` 134 schema 대조와 역사적 입력/검토 증거는 §11.1~11.2.2·11.4~11.6에 보존한다. 현재 보존 계약 입력/검증/인계는 §11.7, 잔여는 §11.3을 본다. 계약 수렴·개발 총괄 검수·구현/운영 실행 통과를 뜻하지 않는다.
+> 이전 물리 구현 경계(T277-26): 아래 draft.6의 정책/역사 기록은 유지한다. R35 승인에 따른 저장 시계·단일 대상/명시 FK 제한 primitive 및 **실제 개방 차단**은 §10.5에 기록했다. 공유 참조 분리·증거 종료는 T277-27, 탈퇴 효력/재가입은 GAP-11 관문이며 운영 실행 완료가 아니다.
+
+> draft.6 당시 출처: 이 작업 공간 `/Users/hellground/orca/workspaces/sellerOrder/T277-19-DB-retention` · 기획 PR [#4](https://github.com/tom783/sellerOrder/pull/4) 병합 `0776dbd003daa893ecd7e5cfa9039e180c916485` + 기존 기획/로그인/업무 시간 입력 · planning `r7-draft-2026-12-12` · 작성 데이터베이스 설계 · 작업 T277-02·07·13·19(항목 289) · 2026-12-13
+> 이전 계약 판 `0.1.0-draft.6`. T277-19는 BR-009·DEC-035·TRN-INT-10의 보관·파기 **다음 계약판**이다. 정책은 확정됐으나 물리 구현/실제 DB 시험은 미완료다. 첫 스키마 T277-16의 draft.5 경계와 초기 migration을 소급 수정하지 않으며, 확정 revision 뒤 별도 후속 migration으로 적용한다(§10.4). draft.5의 API `0.1.0-draft.3` 134 schema 대조와 역사적 입력/검토 증거는 §11.1~11.2.2·11.4~11.6에 보존한다. 현재 보존 계약 입력/검증/인계는 §11.7, 잔여는 §11.3을 본다. 계약 수렴·개발 총괄 검수·구현/운영 실행 통과를 뜻하지 않는다.
 
 기준 갱신: 개발 총괄 지정 `a3f702f`→보존 교정 `4a34b82`, 이어 서비스 기획 총괄의 R25 답으로 전달된 커밋 `0e01ff7`(세트 공급처·TRN-DEV-11)을 원문 대조해 반영했다. R13·R15·R20 답은 최초 공개판 draft.1·4a34b82에서 기록했고, draft.2의 수용 변경은 R25·R26 및 11절에 남겼다.
 
@@ -874,6 +876,8 @@ draft.2의 엔진 기술 참고 링크는 [PostgreSQL17 SELECT](https://www.post
 
 DB 직접 SQL/경합·격리 합성 dump/restore와 API/BE/객체/백업의 실제 통합은 구분한다. 최신 외부 원장·실제 객체 모든 버전/실행기·PITR/백업 잔존 상한·운영 실행은 미실행이다. 신규 writer 소비 revision과 실제 통합 검수, T277-27/GAP-11, 운영 승인을 이 DB PR의 제한 인수로 해소했다고 처리하지 않는다.
 
+draft.7/R49 교정: 보관 migration의 명시107개 FK는 지연 **NO ACTION**이다. 같은 transaction에서 부모를 삭제한 뒤 같은 키를 재삽입해 최종 FK가 유효하면 통과할 수 있으며 즉시 RESTRICT와 다르다. 과거 파일을 수정하거나 FK를 재생성하지 않고 후속 catalog COMMENT로 설명을 교정했다. 계정 종료 owner receipt는 집합에 이미 포함돼도55000으로 보호한다. 신규 권한/시각/소비자 인계는 §12.6을 따른다.
+
 ## 11. 계약 대조·Known Gaps·검증
 
 §11.1~11.2.1은 **T277-07 당시의 입력/대조·검토 증거**다. T277-13의 API draft.3 전체 대조는 §11.2.2, 당시 미정/검증은 §11.6에 보존한다. 보존 정책의 현재 입력/검증은 §11.7, 현재 잔여는 §11.3이다. 옛 판의 GAP-02 미정 문구·186개 전이 수는 당시 기록이며 이번 DEC-035/187개 전이 판정을 대체하지 않는다.
@@ -1298,15 +1302,15 @@ paths의 requestBody 및 성공 response의 inline object/allOf/중첩 입력과
 
 | 묶음·영향 모듈 | 실제 저장 근거 | 남은 필드·쓰기/조회/CAS 및 해소 산출물 |
 | --- | --- | --- |
-| G09-A 합성 revision | 공통 version(DB-STATE)·각 부모/자식 관계, DB-TX-01/06/07 | Product/SalesOption/OrderItem(활성 fulfillment 포함)/BatchLine/PortalLine/PortalBatch/ScheduleSettings 등의 revision·ETag가 어떤 자식 변경에 증가하는지 미수렴. update*·bulk expectedRevision/If-Match의 검사·증분을 동일 transaction으로 정하고 재생은 기존 receipt 확인 후 처리. 단일 부모 version이라고 꾸미거나 조회 합계로 CAS를 대체하지 않음 |
-| G09-B 일정/선택수집 | product_schedules·schedule_slots/occurrences·execution_windows·connection_operations.auto_ack_enabled/config_version | ScheduleSettings.defaultTimes/optionalCollectionEnabled/optionalCollectionMinutes·autoOrderAck 적용 범위/합성 revision의 전역 원본·설정 쓰기와 계정별 다음 Job 조회 미수렴. 상품별 일정과 전역 기본값을 같은 기존 행이라 가정하지 않음. 창 검증/경고 자체는 해소 |
-| G09-C 공급처/세션 점검 | suppliers.contact_ref/confirmation_due_rule, supplier_connections·execution_scopes, runner_commands.session_check | Supplier.contactName/phone/email·confirmationDueMinutes·platformMethod, configureSupplierPlatform(method·expectedSupplierRevision), Connection.loginState/failureCode·SupplierPlatformConnection.loginState/skipReason·RunnerLoginState(state/checkedAt)의 실제 연락처 대상/방식·보고 저장과 최신 조회/권한·관측 수명 미수렴. 계정 scope XOR·supplier 변경 CAS와 함께 확정. 암호/쿠키를 보고값으로 저장하지 않음 |
+| G09-A 합성 revision | draft.7 §12.1의 독립 mutation_revision·명시 source/root 경로·정렬 잠금 | 1차 root 저장/직접 대입 거부·coarse batch CAS를 구현. HTTP validator/BE 멱등·인가·잠금/codec 실제 통합은 별도. 다른 revision DTO 첫 소비자 전 대조 유지 |
+| G09-B 일정/선택수집 | §12.2 schedule_settings/default slots·connection별 설정/기존 autoAck 원본 | API draft.5/R53/R54의 순서·공통 단일 증분/no-op·포함 연결 CAS 원자성을 소비. 기존 진행 창/예산/확정 입력은 보존. 실제 HTTP412/스케줄러는 BE |
+| G09-C 공급처/세션 점검 | §12.3 worker 제한 supplier_contacts·확인분·현재 플랫폼1개·서버 발급 typed 점검 | DB의1:1/tenant/ACL·현재 기기/세대/epoch·순서/결과와 최신 보고를 구현. legacy 참조/방식 추정 변환 없음. 복호화/서비스 인증/재인가/no-store/503은 PO-1 통합 |
 | G09-D claim/회신 snapshot | claims의 원 상태/external_created_at?/observed_at·supplier_replies.result/reason/shipment/photo·replacement_run | Claim/ClaimSnapshot.reason, Claim.collectionTracking·refundRawState/refundAmount 및 ClaimSnapshot.isRefunded의 snapshot 구조·수집/회신 쓰기·조회·행 CAS 미수렴. occurredAt required 비NULL인데 외부 시각 부재 때 출처 표시 방식도 남음. SupplierFact.note/inspection/stopResult·복수 photoFileIds와 반품 handledAt/note의 typed 저장/투영을 정해야 함. 회수 송장을 기존 출고 current_shipment_id에 억지로 붙이거나 환불 계산하지 않음 |
 | G09-E 파일 검사 결과 | file_assets의 inspection_state/verified_media_type/verified_byte_size/content_hash/delete_due_at | File.name(정제 표시명)/errors[].path/code/message의 검사 쓰기/거절 후 조회 보존 형식 미수렴. object_key·원 파일명·원 입력 PII로 응답을 채우지 않음. 검증된 파일만 도메인 참조 |
 | G09-F import/행 수정/재생 | 주문 접수 일부 intake_batches/lines·file_assets, command_receipts/supplier_replies 대상별 결과 참조 | orders/products/tracking 모두 Import.id/revision/kind/state/fileId/ignoredColumns/집계와 ImportRow.rowId/rowNumber/revision/state/intakeId/values/errors 저장 미수렴. 수정 input의 누락/null 의미·If-Match와 commit expectedRevision을 연결하고 실패 입력/오류를 보존. 성공행은 최초 receipt/도메인 참조로 재생해 중복 상품/주문/송장 효과0, 파일 hash만으로 수정 revision을 동일 처리하지 않음. 조회 집계는 같은 반영 snapshot 기준, 포털 grant/행 잠금 포함 |
 | G09-G 접수 행/헤더 | intakes.intake_method/sales_source_id·intake_lines.sale_option_id/quantity/encrypted_recipient·등록 orders/items | IntakeLine/IntakeDraftLine.saleAmount/salesChannel, create/updateIntake.orderedAt의 초안 저장, Intake.recipient 헤더의 다행 수취인 선택·가림 투영 및 duplicateIntakeIds/duplicateDisposition 감사의 실제 원본 미수렴. saleAmount는 행 합계인지 등록 금액과 함께 고정, 미상 null 유지. 헤더 DTO를 별도 PII 복제본으로 만들지 않음 |
-| G09-H Job 입력/추가시각/관측 | jobs/targets·attempts/events·checkpoints, purchase_orders.template_revision, shipments.revision | TaskOrderCollect의 window/statuses·TaskClaimRead.window·TaskProductList.fullScan·송장/차수/양식 등 **이번 실행 고정 입력**과 가변 checkpoint의 경계 미수렴. Job.supplierCutoffAt/decisionReason/resumeScheduledAt/urgentAt, Batch.previewFileId/전달·확인 시각 선택, Observation의 externalState/carrier/번호/result 및 JobProgress 건수 metadata의 저장/조회 근거 확정 필요. job_targets의 대상/revision과 함께 인수·결과 CAS로 고정하고 현재 값으로 과거 입력을 재구성하지 않음. ResultSupplierTracking.items=Tracking[]에는 대상 item ID가 없어 batch 내 행 결합 근거도 API/BE 대조 필요 |
-| G09-I R28 API 표현 | draft.4의 jobs.not_after/recovery_epoch·attempt.not_after·account lease/permit/AI claim 및 platform_control bigint, §11.2.1 차이 표 | 현재 YAML Job.notAfter는 조회도 required 비NULL인데 합의는 조회 키 필수 nullable·인수 권한 비NULL. confirmationUntil source는 현재 attempt의 permit이며 허가 전/읽기 null로 API 정정 필요. recoveryEpoch는 원장 원본/DB 적용 snapshot/발급 고정값을 나누고 **정규 10진 양수 1~9223372036854775807** 범위를 JobLease/LeaseContext/JobProgress/JobResultSubmission/AILease/AIResult/RunnerCredential 등 문자열 소비에 명시해야 함. JS Number 변환 금지. 기한 없는 서버 읽기의 종류별 유한 상한 수치는 KG-02 확정 전 실행 금지. API 주관 표현 수정 시한은 관련 타입 생성·실행 모듈 구현 전이며 저장 설계/실제 시험 구분 |
+| G09-H Job 입력/추가시각/관측 | §12.4~12.6의8종 불변 입력/대상/attempt·관측/미리보기/전달·전체 확인/읽기 한계·JOB20/21·예외 근거 | targetId 없는 결과 결합 금지. legacy 입력 미상 Job 인수/추정 보강 차단. 연속 판단/스케줄러/전체 페이지 checkpoint·실제 결과 수용은 F-2. DB/BE 실증을 구분 |
+| G09-I R28 API 표현 | 기존 not_after/epoch/permit·draft.4/5 표현 수렴·§12.4 읽기 한계 | 공개 조회 nullable/lease nonNULL·현재 permit·bigint 문자열 입력은 읽었고 H 저장으로 연결. 실제 API codec/실제 인수·갱신/복구 통합은 F-2 전 미해소이며 완료/제외하지 않음 |
 | G09-J Activity/ManualAction | state_events.actor_type/actor_id/occurred_at/reason_code/correlation_id·job_attempt_events/evidence·jobs/도메인·안전 URL/파일 | Activity.actorType은 **state_events.actor_type**에서 공개 대표/공급사/서버/실행기로 투영(API §9의 actor_id 추정 source 정정). operationId/method/verificationAt/traceId와 ManualAction.reasonCode/reason/copyValues/dueAt의 생성·저장/가린 조회 원본·보존 범위 미수렴. 없는 metadata 열을 가정하거나 현재 actor ID 모양으로 타입을 추측하지 않음 |
 | G09-K 로컬 AI 상태 읽기 | runner_devices heartbeat·ai_tasks의 대기/만료·ai_submissions.recorded_at/provider/model 등 제출 사실 | heartbeat.aiStatus, Runner.aiStatus·AIStatus.enabledLocally/programs/scheduledLocally/dailyLimit/usedToday/failureCode 등 보고의 저장·최신 관측/만료/미보고 표시가 미수렴. lastProcessedAt도 어느 제출/성공 사실 기준인지 정의 필요. task 집계·claim/candidate 저장은 이미 있으므로 미보강으로 적지 않음. 원격 설정/서버 AI 예약 금지 |
 | G09-L 실행기 인증 challenge | runner_registrations의 code_hash/단일 소비·runner_devices.public_key/세대는 있음 | createRunnerChallenge/issueRunnerToken의 challengeId/nonce/만료·기기 귀속·1회 소비 CAS/응답 유실 재생의 저장 상세 없음(API-KG-02). nonce를 평문 로그/receipt로 보관하거나 oidc_login_transactions를 실행기 challenge 저장처라고 발명하지 않음. 인증 모듈 첫 스키마 PR 전 DB+API/BE, 형식/TTL은 기존 KG-02 관문 유지 |
@@ -1331,6 +1335,8 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 
 ### 11.3 Known Gaps·카드 밖 후속
 
+현재 T277-17 1차 상태는 §12가 지정 범위의 옛 미수렴 표현을 대체한다. GAP-10~12/34·36·35와 주문 파기 T277-27의 GAP-11 gate는 의미/소유가 다르며 흡수하지 않는다.
+
 | ID | 현재 사실·영향 | 담당·남은 수렴/실행 조건 |
 | --- | --- | --- |
 | GAP-01 | 토스 실호출0. 가격/할인 단가·합계, 날짜 필터, option ID 변경, 교환 원본 참조·재조회 확인 미완료 | 개발 총괄/커넥터 P-00~17. 미확인 금액/연결 추측 금지 |
@@ -1341,7 +1347,7 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 | GAP-06 일부 해소·구현 수렴 남음 | AI 인수 미채택·시작=끝 미정·복구/명령/permit 저장 공백은 C-01~03으로 해소. 명령/허가/AI의 실제 동작, hash-only 일회 자격 재수신, 임대/인수 TTL, deadline 없는 읽기 상한·human 대기 상한·PC cursor TTL/순서는 미검증/미수렴 | API/BE/인프라/DB. heartbeat30초·lease2분·token5분·confirmation +5분은 기술 시작값/실측 대상. API-KG-02/05/07 갱신·음성/경합/복구 시험 전 실제 보장 판정 금지 |
 | GAP-07 저장/운영 구현 남음 | DB 밖 회수/가림/파기 원장·epoch의 위치/가용성/장애 보상·각 파기+7일 백업/객체 상한·키 권한·카톡 임시본 실패 정리·실제 복원 재파기 미구현 | T277-20 새 인프라/DevOps/BE 수렴. R31에 따라 백업 보존 설정으로 상한 충족, 기능명 고정 없음. 원장/재파기/현재 세대 확인 전 개방 금지, KG-08 정책 해소와 실행 완료 구별 |
 | GAP-08 기존 디자인 전달 사실 | draft.2 작성 시 흐름06 확정 링크 대기였으며 API draft.2는 T236-63 r4까지 해소했다고 기록 | 이번은 DB 저장 보강만. 새 시각 검수/원본 Figma 관찰을 수행한 것으로 보고하지 않음 |
-| GAP-09 전체 대조 완료·저장/표현 미수렴 | §11.2.2의 134 schema·inline DTO를 대조했고 G09-A~L에 실제 필드/쓰기·조회/CAS 잔여를 분리. Notification.occurredAt·AI claim/candidate·share/human/form·B1/B2/M1~M4 저장 보강은 잔여와 구별. R28의 현 YAML null/required·source/epoch 표현과 실행기 challenge도 추적 | **제안:** DB 저장/CAS는 DB 설계 주관+API author·BE 협업, **각 해당 모듈 첫 스키마 PR 전**. API 표현/신호·타입은 풀스택 주관, 관련 타입 생성/모듈 구현 전. 개발 총괄 확인/수렴 대기, 가상 열로 해소하지 않음 |
+| GAP-09 전체 대조·1차 저장 보강, 나머지/통합 잔여 | §11.2.2의 134 schema·inline DTO를 대조했고 G09-A~L에 실제 필드/쓰기·조회/CAS 잔여를 분리. Notification.occurredAt·AI claim/candidate·share/human/form·B1/B2/M1~M4 저장 보강은 잔여와 구별. R28의 현 YAML null/required·source/epoch 표현과 실행기 challenge도 추적 | **제안:** DB 저장/CAS는 DB 설계 주관+API author·BE 협업, **각 해당 모듈 첫 스키마 PR 전**. API 표현/신호·타입은 풀스택 주관, 관련 타입 생성/모듈 구현 전. 개발 총괄 확인/수렴 대기, 가상 열로 해소하지 않음 |
 | GAP-10 공개 form 표현 미수렴 | DB form/선택 목록/접수 FK는 있음. createOrderForm의 listingIds와 OrderForm.lines=IntakeLine의 구매 quantity/saleAmount가 모순이며 임의 수량1/금액0 금지(§11.2.2-e) | **제안:** API author(풀스택) 주관 선택 목록 DTO 또는 응답 의미 교정, DB 조회/FK 검토·BE 제출 경계 협업. **공개 form 모듈 타입 생성/구현 전**, API/YAML required/null·공개 제출 연결 재대조. 기본 만료는 GAP-02 유지 |
 | GAP-11 저장 보강됨·API/인증·정책/실행 잔여 | draft.4의 가입 전 receipt/세 판·decline·서버 시각/OIDC·두 세션/종료 단계·연결 판/inbox·재처리는 유지. G11-A~D에 signup-only 대비 제한 기존 receipt 재생·로그아웃 문구 차이, 활성 동의판 제공 경로, TTL/재가입 정책, callback 재연결 상관 한계와 실제 시험을 분리 | **제안:** API·BE 주관+DB 설계 검토, 정책은 기획/오너 경유 개발 총괄. **인증·동의·종료 모듈 구현 전** 계약/기술 TTL·경계 수렴, 활성 판 경로는 동의 타입 생성 전. 약관 본문 출시 전·운영 원장/보존 별도 관문 유지. 2회차 R27 검토 및 P3 실제 시험은 미통과 |
 | GAP-12 공급가 비우기 | API-KG-09: 공급가 NULL clear의 유효구간 이력 표현 미수렴 | API/DB/기획. 실제 0원과 미입력 구분·과거 금액 보존, 임의 삭제/0원화 없음 |
@@ -1446,3 +1452,96 @@ PR의 동일 head 필수 CI 7잡은 run 링크와 headSha를 PR 댓글에 남긴
 **미실행/남은 일:** 실제 DB·DDL·마이그레이션·제약/경합·scheduler/repository/query/transaction·운영 삭제·API·외부 객체·백업 설정/restore 시험은 하지 않았다. §10.4 후속 구현과 GAP-11 수렴이 남으며, 이 PR을 병합하지 않는다. 원장 완료·검수/병합 요청·main 병합·인프라 KG-08 알림은 코디네이터가 담당한다. 계약 기준이 바뀌는 소비자는 API/BE/인프라/DevOps이며 각자의 계약/구현 revision을 맞춰야 한다.
 
 CORE_VALUE 끝 점검: 상품→판매 옵션→판매처별 판매 구조·상품별 주문 사실을 유지했다. 폐기 접수에 임의 주문/금액을 만들지 않았고, 미상 금액은 NULL이며 공급처 묶음을 상품 상위로 올리지 않았다. 새 화면/동선/환불 계산·임의 정책은 추가하지 않았다.
+
+## 12. draft.7 — T277-17 1차 G09-A·B·C·H와 R49/R51
+
+입력은 main `f45d5d62a0105583c4fa93aabc37bb8c6fb49008`의 DB draft.6·API draft.4·SERVICE_SPEC/planning과 R42~48·PR24·R49·R51/PR27이다. B/C는 지정 승인 merge `e98b253d1a7473da973f60f2aeb9c08e7357ab33`의 API/OpenAPI **draft.5**·R53/R54를 추가 소비한다. API SHA-256은 `f135560cf646e96285ce109f70b7c76377a673e5de0045e5c49f39f0182ff58f`, YAML은 `267c30f0048dfe97331c7128d294d808d81fd0ce669e175e5ed7e7b60d49f278`이다. 더 최신 main을 자동 승인 입력으로 쓰지 않는다.
+
+물리 원본은 `packages/db/migrations/20261214021000_g09_core.sql`, 적용 catalog 투영은 `schema.sql`·`schema-security.json`·`src/database.ts`다. [설계/승인 이력](../db/T277-17-g09-convergence.md), [R49 근거](../db/T277-17-r49-followup-plan.md), [실행/복구](../db/T277-17-core-runbook.md), [검증/미실행](../db/T277-17-core-verification.md)을 함께 소비한다. 기존3개 migration의 바이트를 보존하며 공개 API/repository·업무 transaction·키 서비스·CI/인프라는 이 DB 변경에 포함하지 않는다.
+
+### 12.1 A: 상태 version과 쓰기 전제 root
+
+`mutation_revision bigint NOT NULL DEFAULT 0 CHECK(0..9007199254740991)`는 schedule_settings/channel_connections/supplier_connections/suppliers/products/sale_options/sales_listings/order_items/purchase_orders에 있다. 새 root는0, 기존 상태 version은 그대로다. 직접 대입/감소/재초기화는 거부하고 범위 끝의 실제 증분 함수도 넘침을 거부한다. 상태 전이가 없는 상품 이름 변경에 허위 상태 사건을 만들지 않는다. DB bigint codec은 string이며 API 안전 정수 변환의 범위 검사/실패는 BE 소유다. recoveryEpoch의 양수 bigint 문자열과 다르다.
+
+| 명시 source 변경 | 증가시키는 root 집합 |
+| --- | --- |
+| 상품 이름/대표 그림/기본 공급처·일정/활성 | 상품, 기본값·활성 변경이면 실제 상속하는 활성 옵션과 그 활성 mapping 판매 |
+| 옵션 이름/공급처·일정 override/활성, SKU 구성/수량·SKU 공급처, 비용 판, 일정/slot, 활성 mapping 승인·변경·해제 | 해당 옵션·상품·관련 활성 판매, mapping 자체의 이전/새 판매 |
+| 판매의 실질 원문/판매 상태/가격/매핑 상태 | 해당 판매·활성 mapping 판단의 옵션/상품. observed_at만은 제외 |
+| 주문 수량/금액/상태/기한/매핑, orders 결제·주문시각·판매경로, 수취인 수정/가림, 이행/송장/claim/배정·줄 포함/제외/회신 | 같은 item root와 관련 차수. active fulfillment를 바꿔도 item root를 다시 만들지 않음 |
+| 차수 설정/상태/freeze/줄·유효 전달/확인/잠금 | 공통 batch root. PortalLine 행 회신은 item CAS+현재 grant/소속/잠금, 전체 전송/변경은 batch CAS |
+| 공급처 이름/종류/연락처/방식/확인분/양식/구성·확인 실적, 플랫폼 현재 연결/자격 변경 | supplier 및 해당 supplier_connection root |
+| 판매처 연결 계정/자격 세대·권한/상태, operation 구성·order.ack·선택 수집 설정, 판매 경로 이름, 자격 비밀 변경 | 같은 channel_connections root. ConnectionScheduleSettings와 Connection이 이를 공유 |
+
+source의 명시 변경 열→의존 root 집합→한 번 정렬한 counter UPDATE의 3단계다. counter-only UPDATE는 다시 source 전파하지 않아 순환 증분을 만들지 않는다. 변경 열/경로는 migration의 고정 목록이며 임의 테이블/GUC를 전파 규칙으로 삼지 않는다. 잠금 종류 순서는 **공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수**, 같은 종류는 UUID 오름차순이다. `so_lock_mutation_roots(text[],uuid[])`/`so_assert_mutation_revisions(text[],uuid[],bigint[])`는 현재 seller의 허용 root만 같은 순서로 잠그고 후자는 전제 집합을 검사한다. CAS 불일치는 SQLSTATE40001/constraint `so_mutation_cas`이며 HTTP412 변환은 BE가 한다.
+
+BE는 재인가→기존 receipt 재생 확인→**관련 전체 root 선잠금/CAS**→업무 쓰기/event/outbox를 같은 transaction으로 처리한다. 여러 source 행을 바꾸는 일반 A root는 여러 번 증가할 수 있고 요청 횟수/연속 번호가 아니다. 직접 DML의 PostgreSQL 선행 행 잠금과 충돌해 deadlock이 나면 전체 rollback/retry한다. trigger만으로 모든 앱 transaction의 잠금/인가/멱등이 구현됐다고 하지 않는다. 순수 읽기 집계·시간 경과·서명 URL·heartbeat/관측 시각은 제외하되 현재 권한/가림/진입 조건은 매 요청 재검사한다. 동적 GET의 약한 ETag/생략은 이 쓰기 CAS와 별개다.
+
+**공통 batch CAS를 1단계에 수용**한다. 줄 하나가 바뀌어도 차수 전체를 다시 읽는 비용을 받으며 줄별 CAS는 실사용 충돌 측정 뒤 별도 재검토한다. 미리보기 생성·asset 연결은 batch 판을 올리지 않는다. 다른 revision DTO의 첫 소비자 전 대조는 계속 필요하다.
+
+### 12.2 B: 공통 일정의 단일 증분과 연결별 원본
+
+| 관계 | 저장/제약·소비 |
+| --- | --- |
+| schedule_settings | seller당1개, KST·분 단위 start/end/익일 flag·독립 mutation_revision. 시작=끝 금지 |
+| schedule_default_slots | 같은 seller/settings FK, position1..24 연속·local_time 분 단위·중복 없음. 요청 위치를 그대로 저장하고 position순 HH:MM 배열로 투영. 첫 상품 스케줄 제안이며 기존 상품/옵션/발생분을 재작성하지 않음 |
+| connection_collection_settings | 같은 seller/connection 1:1 FK, enabled=false 신규 기본값, minutes nullable/15..안전정수. 켬이면 minutes 필수, 꺼짐 미설정은 NULL. 연결 root 판을 사용하며 전역 덮어쓰기 없음 |
+| connection_operations | 기존 연결별 order.ack.auto_ack_enabled 재사용. 새 연결의 켬 시작값/토스 P-11·12 개방 조건을 BE가 명시 초기화. 기존 불명 값을 추정 이관하지 않음 |
+
+app의 공통 설정/slot 직접 DML은 회수한다. `so_write_schedule_settings(settingsId?,expected,start,end,endsNextDay,times[])`가 공통 필드와 배열을 원자 교체하고 **실질 변경이면 호출당 공통 판을 정확히1회**, 동일 창/배열이면0회 증가시킨다. 신규 root는 NULL ID/expected0으로 명시 생성한다. `so_set_schedule_defaults`는 같은 제한 경로를 쓰는 배열 전용 helper다. 엄격한5-byte HH:MM(후행 개행 포함 거부),1~24개·중복/position을 검사하며 시각순으로 재정렬/중복 제거하지 않는다. 내부 단일 증분 권한은 owner 소유 transaction 임시 문맥으로만 주고 사용자 GUC로 부여하지 않는다.
+
+일정 PUT 한 번은 위 공통 쓰기 **한 번**과 포함한 연결들의 변경을 같은 BE transaction에서 수행한다. 공통 헤더와 **포함된 연결만** 각각 CAS하고 어느 하나라도 충돌하면 설정·slot·공통/연결 판을 전부 rollback한다. 연결 행만의 변경은 공통 판을 올리지 않는다. 실제 전제가 바뀐 시험/해제 뒤 옛 연결 판은412이고 순수 시험 관측 시각만이면 무증분이다. API HTTP/receipt 동작은 DB 직접 시험과 별도다. 업무 창은 다음 창부터, 진행 execution_windows/browser_budget_windows 예산과 이미 enqueue/인수한 입력은 유지한다.
+
+### 12.3 C: 공급처 연락처·플랫폼·서버 점검 결과
+
+`supplier_contacts`는 seller+supplier 1:1·복합 FK로 이름/등록 휴대폰/선택 email의 bytea와 key_reference만 보존한다. 키는 worker 전용 비밀 경계이며 이 테이블의 tenant RLS/SELECT·INSERT·UPDATE는 **sellerorder_connector**에만 준다. app/web에는 SELECT도 없다. 기존 contact_ref/confirmation_due_rule은 불투명 원 값 그대로며 자동 UUID/암호문 변환·기본값 이관을 하지 않는다. 연락처 미보강/필수 투영 불가는 BE가503으로 표현하고 빈 성공/가짜 값을 만들지 않는다. 기존 NOT NULL contact_ref를 소비할 신규 writer의 명시 원본/호환 입력도 BE 인계 대상이다.
+
+연락처 조회는 API draft.5의 기존 비공개 worker resolve와 현재 대표/세션·seller/supplier 재검증을 거쳐 기존 Supplier DTO를 조립한다. DB는 route/서비스 인증/복호화/no-store/재생 시 재인가를 구현하지 않는다. event/receipt/outbox를 생성하는 연락처 trigger는 없고 평문을 저장 열/부가 JSON에 복제하지 않는다. SQL 합성 bytea의 ACL/무복제 검증은 실제 암호화/로그 서비스 통합 증거가 아니다.
+
+confirmation_due_minutes는 NULL 또는 정수30..1440, NULL은 **유효 전달 시각+120분**으로 해석한다. 기존 text를 NULL/120으로 추정 치환하지 않는다. 변경 후 아직 기한 전인 미확인 차수만 원 전달 시각에서 재계산하는 실행·원자 CAS는 BE 소유다. 이미 기한 지난 차수/원 전달 시각을 현재 시각으로 늦추지 않는다.
+
+supplier_connections는 browser/manual의 external_account_id nullable, 신규 method 필수, seller+supplier 현재1개 부분 UNIQUE(retired_at IS NULL)다. 같은 계정/방식 수정은 ID 유지, 알려진 계정/방식 변경은 옛 scope를 보존한 새 연결이다. 미확인 NULL에서 실제 외부 ID 확인은 어댑터 PoC/BE 검증이며 가짜 ID/권한을 주지 않는다. legacy method는 추정 보강하지 않아 NULL 가능하지만 manual/NULL/과거 연결에는 자동 임대를 주지 않는다.
+
+session_check의 check_sequence는 DB sequence(안전 정수·NO CYCLE)가 신규 명령에 발급하고 직접 지정/재대입을 거부한다. legacy 명령의 발급 순서를 추정 backfill하지 않는다. 완료 명령에는 session_check_state typed 결과가 필요하고 완료 뒤 변경 불가다. runner_scope_login_reports는 seller/scope/device/key_generation/epoch에 귀속하며 완료 command의 같은 순서·상태·scope와 현재 미회수 기기/세대·epoch만 수용한다. 더 높은 순서만 최신에 반영하고 checkedAt은 그 서버 완료 시각이다. heartbeat/client checkedAt를 순서/권한 원본으로 쓰지 않고 새 TTL도 없다. 현재 기기/세대의 수용 보고가 없으면 확인못함/checkedAt:null이며 꺼짐/미보고/옛 보고를 현재 값으로 합치지 않는다.
+
+### 12.4 H: 8종 enqueue snapshot·typed 대상/관측
+
+job_input_snapshots는 seller/job/input_revision·kind·정책판·최초 scheduled_at·enqueue transaction을 한 번 고정한다. parent Job과 같은 enqueue transaction임을 xid8로 확인하고 계정/종류/read-write/방식/실행 위치/명시 기한도 입력 귀속과 함께 고정한다. 알려진8종의 읽기/쓰기 분류를 CHECK한다. 이후 child 추가·UPDATE/DELETE를 막는다. savepoint의 subtransaction xmin을 원 transaction 증거로 오인하지 않는다. 신규8종 Job은 enqueue 끝까지 입력이 필수이고 attempt는 같은 입력판 FK를 참조한다. legacy Job에 현재 설정으로 입력을 붙이거나 입력 미상인 Job을 인수하지 않는다.
+
+| kind | 불변 typed 입력/제약 |
+| --- | --- |
+| order.collect | query_start<query_end·상태 정책판·position을 갖는 job_input_statuses. 빈 배열은 고정 정책의 승인 상태 전체, 결과0과 다름 |
+| claim.read | 같은 query window·accountWindow/selectedItems·신뢰된 enqueue 원인. accountWindow는 대상0, selectedItems는1..100 item FK. 빈 선택을 전체로 확대하지 않음 |
+| product.list | full_scan 필수 boolean |
+| order.ack | 같은 연결의 고정 item1..100과 item_revision |
+| shipment.write/update | item1개·같은 item/fulfillment/shipment 복합 FK. 참조 shipment의 carrier/번호/판은 입력이 남아 있는 동안 변경 금지. 새 송장 판으로 처리 |
+| supplier.upload | 같은 supplier connection의 batch/freeze/batch_revision·template_file_id/template_revision. 사용 가능 양식 내용 identity 고정 |
+| supplier.tracking | 같은 batch의 고정 item1..5000·안정 target UUID·item_revision. 결과는 같은 inputRevision/attempt/target FK로만 결합. 배열 순서/번호로 매칭하지 않음 |
+
+R45/R48의 기한 없는 **서버 API 읽기** order.collect30분/claim.read15분/product.list60분은 **최초 scheduled_at+enqueue 당시 서버 상수**를 read_deadline_at에 저장한다. 수치의 런타임 원본은 API/BE 한 곳이며 DB 숫자표/설정/중복 deadline 열을 만들지 않는다. DB는 해당 종류의 유한 절대값·최초 시각/정책/판 불변을 검사한다. 서버의 숫자 선택·외부 업무 창 계산을 DB가 재구현한 것은 아니다. 인수 전 jobs.not_after/recovery_epoch NULL 쌍 유지, 실제 인수 때 min(read_deadline_at,적용 창 끝)·attempt 비NULL/시작<기한을 유지하고 재시도/갱신으로 확대하지 않는다.
+
+TRN-JOB-20 예약됨→건너뜀·21 재시도대기→건너뜀은 해당 서버 읽기와 고정 입력·fresh DB now≥한계·reason read_deadline_passed·system·같은 정책판에서만 수용한다. 쓰기/실행중/에이전트대기05는 이 전이가 아니다. 실제 SKIP LOCKED 인수/정리·연속 판단·성공 cursor/checkpoint 미전진·다음 기존 예약은 F-2 업무 transaction이다.
+
+job_target_observations는 같은 seller/job/input/attempt/target·단계·관측/수신 시각·외부 상태·nullable carrier/번호 쌍·applied/not_applied/unknown·검사된 증거를 보존한다. replay key/digest로 같은 결과 중복을 막으며 unknown을 not_applied로 바꾸지 않는다. job_attempt_events에 stage/completed_items/total_items를 추가하고 각 count>=0만 보장한다. 승인하지 않은 completed<=total 정책은 넣지 않는다. page cursor는 범위/필터/입력판에 한정하고 전체 페이지 검증/저장 완료 전 checkpoint 전진은 금지한다(BE 구현/시험 별도).
+
+batch_preview_assets는 생성 기준 batch_revision·asset를 보존하며 생성/연결로 batch 판을 올리지 않는다. 현재 판보다 낮으면 stale이고 현재 미리보기 응답은 사용 가능·현재 판 파일만 선택한다. 내용 identity를 바꾸지 않고 새 asset를 만든다. purchase_orders.delivered_at/delivery_evidence_event_id/delivery_attempt_id는 같은 seller/batch의 유효 전달 시도·성공 사건·동일 시각에 결합한다. confirmed_at은 TRN-PO-11/13 전체 확인 사건 시각을 한 번 기록하고 frozen line 전부의 명시 confirm/confirmed fact를 요구한다. 부분 회신/송장/최근 callback만으로 전체 확인을 만들지 않는다. 새 전달/전체 확인 사건만 기록하고 대응 시각/시도를 빼먹는 역방향 누락도 지연 검사로 거부한다.
+
+### 12.5 수집 지연과 일반 자동 해소
+
+collection_delayed에서만 read_operation_kind 승인3종 필수·cause_domain=connection·category=연결/실행기다. 열린4상태의 seller+connection+read kind 부분 UNIQUE와 그 외 기존 열린 원인 UNIQUE를 분리한다. 다른 예외 종류 전체를 닫힌 enum으로 바꾸지 않는다. wire collectionScope는 같은 connectionId/readKind에서 조립하며 가짜 상품에 귀속하지 않는다.
+
+exception_job_evidence는 같은 seller/exception/job/state_event·role의 typed 관계다. opening_skip 정확히2행(서로 다른 같은 연결/kind Job·JOB20/21·해당 reason/system), 자동 해소 시 resolving_success1행(같은 범위 성공 사건)을 요구한다. 두 번째 skip+예외+opening 근거와 이후 성공+해소 근거+자동 해소는 각 같은 transaction이다. DB counter/자유 JSON/원문은 두지 않는다. ‘최근 서로 다른 종결 Job2개가 연속 skip’ 계산과 원인 재검증은 F-2가 한다.
+
+TRN-EXC-12 담당중→자동해소됨은 **일반 전이**이며 system·BR-014 원인 재검증·사건과 같은 resolved_at/이유가 필요하다. 담당중 진입 차단/수동 해결 우회를 만들지 않는다. 알림 없음·열린 조치 화면의 이미 해소됐어요/SCN-EXC-07은 BE/UI 통합이다.
+
+### 12.6 R49/R51과 남는 개방 관문
+
+cleanup의 so_discard_intake는 auto/payment만 허용하고 manual은 상태/기한/재요청과 무관하게42501이다. 수동은 app 전용 so_discard_intake_manual이고 원 owner primitive에 app/cleanup/PUBLIC EXECUTE가 없다. 실행 역할 capability는 ACL/membership이며 사용자 GUC를 owner 권한으로 승격하지 않는다. 실제 최소 cleanup 로그인·SET ROLE 거부를 검사한다. 운영 로그인에 app/owner capability를 함께 주지 않는 것은 DevOps 인수 조건이다.
+
+receipt가 owner closure에서 참조되면 closure가 이미 후보에 들어왔어도55000이다. 계정 종료 부모/attempt를 주문 자식으로 재귀 흡수하지 않고 집합 밖 typed receipt 소비자도 차단한다. 고정 Job 입력 일부만 삭제하는 경우도 관계 분리 전55000이다. 이는 T277-27 공유 분리/최소 증거 종료를 대신 구현한 것이 아니다.
+
+PR27/R51에 따라 처음 수집 때 이미 취소된 주문도 CAN01/현재 유효 이행의 중단 사건을 같은 transaction에 기록한다. 종결 원 사건 occurred_at과 dispatched_confirmed_at/stopped_at은 양방향으로 일치해야 한다. 취소완료 claim commit에는 현재 active run의 이행중단이 필요하고 과거 run으로 대체할 수 없다. typed terminal_time_source는 channel/collection_confirmation/shipment_confirmation이다. 판매처 취소 완료 시각을 우선 선택하고 없으면 취소를 확인한 수집 시각을 선택하는 BE가 그 출처를 기록한다. fallback은 같은 CAN01/claim.observed_at과 일치해야 한다. DB는 외부 시각의 진위나 BE의 외부 응답 해석을 증명하지 않는다.
+
+기존 위반은 적용 전55000으로 중단하며 now/가짜 사건/새 기간으로 backfill하지 않는다. 기존 정상 종결의 원 사건/시각은 보존하고 새 typed 출처가 없는 과거 이력은 추정 분류하지 않는다. **신규 최초 취소 수집의 시계를 NULL 보류하거나 확인 필요 목록을 만들지 않는다.** 발송/중단 없는 별도 이행 종결은 없고 ended_at으로 우회할 수도 없다. 가림30일/가린 기록5년/열린 claim 보류·연장은 기존 정책 그대로다.
+
+G09-A/B/C/H는 이1차 DB 변경 범위이며 실제 DB/CI 판정은 검증 기록의 고정 head를 따른다. D/E/F/G/I/J/K/L·다른 revision DTO는 미해소/첫 소비자 전 후속 대조를 유지한다. I는 draft.4/5 표현 수렴을 읽었지만 실제 F-2/codec 소비 완료가 아니다. 별도34→36→35, T277-39 공급가 의미, T277-27/29 물리 파기·공유/백업 잔존 실증과 **공개 전체 기록/계정 파기 항상55000·실제 전체 파기 증거 전 재가입 차단**은 그대로다. 새 TTL/삭제 기간/공유 참조 분리/운영 파기를 이번 판으로 확정하지 않는다.

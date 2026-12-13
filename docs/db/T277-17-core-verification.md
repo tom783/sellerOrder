@@ -1,0 +1,56 @@
+출처: 고정 main f45d5d62a0105583c4fa93aabc37bb8c6fb49008·B/C 승인 API draft.5 e98b253d1a7473da973f60f2aeb9c08e7357ab33·R42~54/PR24·27·T277-17 전용 브랜치. DB 검증과 BE/API/운영 통합은 구분한다.
+
+# T277-17 1차 저장 검증 기록
+
+대상은 DB draft.7/추가 `20261214021000_g09_core.sql`과 그 실제 catalog 투영이다. 검증 등급은 **V2(공개 DB 계약·관계·권한·제약)**다. 전체 G09 완료 보고가 아니며 D/E/F/G/I/J/K/L·다른 revision DTO·후속34/36/35와27/29 gate는 유지한다.
+
+## 고정 입력·도구·실행 경계
+
+| 입력 | 고정 값 |
+| --- | --- |
+| 최초 구현 기준 | f45d5d62a0105583c4fa93aabc37bb8c6fb49008, DB draft.6/API draft.4·SERVICE_SPEC/planning·선행14/19/22/23/24/27·CI25/28 |
+| B/C 후속 승인 | e98b253d1a7473da973f60f2aeb9c08e7357ab33, API/OpenAPI draft.5·PR29·R53/R54. 정상 checkpoint9c3a956 뒤 반영 |
+| API SHA-256 | f135560cf646e96285ce109f70b7c76377a673e5de0045e5c49f39f0182ff58f |
+| OpenAPI SHA-256 | 267c30f0048dfe97331c7128d294d808d81fd0ce669e175e5ed7e7b60d49f278 |
+| initial checksum | 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939 |
+| 보안 checksum | 4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da |
+| 보관 checksum | c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a |
+| 도구 | PostgreSQL/pg_dump17.12, Node26.15.0, pnpm12.29.0, dbmate2.39.0, pg8.23.1. 바이너리는 기존 읽기 전용 경로를 재사용하고 새 데이터/socket만 이 작업이 소유 |
+
+운영/공유 DB·기존 다른 작업 DB·실사용 PII는 쓰지 않는다. `/tmp/sellerorder-t27717-*`의 새 PG17 데이터/socket, TCP 수신 없음, sellerorder_verify* 이름과 DB_VERIFY_ISOLATED=1을 확인했다. 원본 checkout은 수정하지 않았고 API/BE/CI 파일은 승인 merge로만 소비했다.
+
+## 검사와 판정 범위
+
+| 검사 | 실제 확인 항목/한계 |
+| --- | --- |
+| 설치/history/drift | clean install·선행3개 자료 upgrade·4개 history·기존3개 checksum·재실행·DDL/ACL/default ACL 부정 drift·최신 down55000·89개 테이블 RLS/FORCE RLS·catalog/type 일치 |
+| A | 상태 version 분리·source→옵션/상품/판매 및 item/batch 전파·실제 상속만·관측 no-op·직접 overwrite/감소/초기화·안전 정수 넘침 거부·고정 root/UUID 잠금 |
+| B | position 배열 순서/1~24/유일성·엄격 HH:MM·동일 창/배열0회·창+복수 slot 실질 변경 정확히1회·연결만 바뀌면 공통 판 유지·공통/포함 연결 어느 CAS든 전체 rollback·두 세션 경합 |
+| C | 연락처1:1/복합 FK/tenant·connector 제한과 app SELECT 거부·DB trigger의 event/outbox 무복제·legacy 원 값 보존·현재 연결 부분 UNIQUE/방식·외부 ID NULL·확인분 범위·서버 발급 순서/typed 점검/기기·key·epoch·scope 및 역전 거부 |
+| H | 8종 typed 입력·선택 빈값·정책/판/최초 시각·같은 enqueue transaction·commit 뒤 child 추가 거부·attempt/target/결과·중복/unknown·미리보기 무증분/stale·같은 유효 전달 시도/사건·전체 명시 확인·최초 확인 시각 불변 |
+| JOB/EXC | 실제 만료 시각을 지난 JOB20/21·쓰기/행위자/사유/미도래 거부, 수집 지연 근거 발생2/해소1·소속/중복·일반 EXC12의 담당중 자동 해소. 연속 순서 계산/BR-014 재검증 실행은 F-2 |
+| R49 | 실제 cleanup 전용 비-superuser/NOINHERIT 로그인으로 GUC·SET ROLE·session authorization·private/manual 호출 거부 및 auto/payment 정상. 실제 app 수동/재요청1사건. 공유 owner closure/attempt 재귀 진입 전55000·이미 포함된 부모도55000·rollback. 기존 FK OID/action/지연 속성 보존·실제 부모 동일 키 재삽입/누락23503 |
+| R51 | 중단 state/event만 있고 시각 NULL 또는 typed 출처가 없으면 거부·양방향 시각/사건·취소완료 current run·최초 취소 fallback·과거 run 대체 거부·정상 보관 시계. 기존 위반 자료 upgrade55000/DDL·history rollback/now backfill 없음 |
+
+DB bytea fixture는 실제 암호화/복호화 증거가 아니다. DB로 외부 이벤트의 진위·서버 상수 선택/업무 창 계산·HTTP428/412·재인가/receipt 재생·서비스 인증/no-store/503·실제 web/worker 동작을 통과 처리하지 않는다. 큐 실행/전체 페이지 checkpoint·연속2회 판단/자동 해소와 실제 외부 API·객체·백업/PITR/운영은 미실행이다.
+
+개발 V1에서 SQL CASE 괄호/공용 trigger의 서로 다른 NEW 필드 참조, savepoint의 subtransaction xmin 사용을 발견해 수정했다. enqueue transaction은 현재의 xid8 불변 값으로 검사한다. 기존 보안 fixture의 명령 완료 typed 결과와 보관 fixture의 수동 함수/종결 출처만 새 계약에 맞춰 보강했다. 기존 검사/정책을 삭제하거나 새로운 제약을 통과시키기 위해 낮추지 않았다. 과거 T277-26 동결 전수 suite는 별도 반복하지 않는다. 최신 CI의 보관 회귀 결과는 해당 head/run에 따로 기록한다.
+
+## 실행 기록·현재 잔여
+
+최종 V2의 명령·stdout/exit·엔진/입력/출력 hash와 재실행 사유는 `docs/db/evidence/T277-17-core-*`에 고정한다. 개발 단계 대상과 최종 V2의 새 빈 DB를 구분한다. 같은 사유 V2 재실행은2회까지만 하며 초과 필요는 조정자에게 묻는다. 최종 DB/원격 CI 판정은 아래 후속 기록에 쓴다.
+
+서비스 소비자 차이: 고정 main의 `packages/server/test/foundation.integration.test.ts:229`는 order.collect Job을 autocommit으로 만들고 불변 입력을 공급하지 않는다. 새 enqueue 제약을 소비하려면 BE 소유 fixture가 **같은 transaction**에서 typed snapshot을 넣어야 한다. 이 워커가 그 파일/API/업무 transaction을 수정하거나 DB 제약을 완화하지 않는다. 실제 동일 head CI에서 영향이 확인되면 파일/로그와 함께 조정자에게 인계한다.
+
+실행·중단/권한 전환·legacy 값 조사·roll-forward와 운영 미실행은 [runbook](T277-17-core-runbook.md)을 따른다. 공개 전체 기록/계정 파기는 여전히55000이고 실제 전체 파기 증거 전 재가입 차단을 유지한다.
+
+
+## 2026-12-14 최종 V2 코드 판별 실행과 실제 차단
+
+[V2 입력/출력 hash](evidence/T277-17-core-v2-inputs.json)·[전체 stdout/exit](evidence/T277-17-core-v2.log)에 최신 코드 판의 실행을 고정했다. **최신 DB V2 종료0**, 같은 사유 재실행0회다. 최초 판은 first, legacy 점검 NULL 순서/복구 ready를 보강한 판은 second 증거에 보존했다. 세 번째는 Job의 고정 계정/방식/명시 기한 및 알려진 kind별 read_write 우회를 보강한 새 코드 검증, 네 번째 최신 판은 전달/전체 확인 사건에서 대응 시각/시도를 누락하는 역방향을 보강한 검증이다. 네 판 모두 종료0이며 소스 hash가 다른 새 원인의 검증을 동결 반복과 구분한다. clean/history/checksum/drift/down·기존52개, 신규22개 직접 제약, 실제 로그인/두 세션 경합6묶음, 선행3개 자료 upgrade/기존FK OID·동작 보존/재실행·부적합55000 원자 rollback·사전 조사4항목0·89개 catalog/type 차이0을 실제 실행했다. 빈 DB와 upgrade/invalid DB는 모두 새로 만들었고 기존 운영/공유 DB는 접근하지 않았다.
+
+추가 [BE 기초 통합 영향](evidence/T277-17-core-be-impact.log)은 **16개 중15개 통과·1개 실패, 실제 command exit1**이다. foundation.integration.test.ts:229의 snapshot 없는 order.collect autocommit이 `enqueue 입력/최초 예정 시각/정책판 누락·불일치`로 거부된다. 새 DB 제약은 유지하고 BE 소유 fixture를 같은 transaction의 typed enqueue로 바꿔야 한다. 이를 DB V2 통과로 덮거나 BE/운영 통합 완료로 보고하지 않는다.
+
+실제 wire 차이도 발견했다. R47/R48 보존 답은 category=연결/실행기이고 migration:148의 분기 CHECK가 이를 사용하지만, 지정 e98b253의 OpenAPI Exception:23914·24056은 enum/const가 **연결·실행기**다. 응답 투영을 임의 발명하거나 API 파일을 고치지 않고 조정자에게 저장 리터럴 정합 결정과 BE 소비자 인계를 묶어 요청한다. 질문 전까지 저장 모델은 누적 승인 문자열을 보존하며 이1차 PR을 ready로 선언하지 않는다.
+
+보관 CI fixture 한 곳은 최종 core V2 뒤 전역 SQL 치환을 제거하고 실제 TRN-ORD-07 INSERT만 typed 출처를 넣도록 좁혔다. 이 파일은 로컬 core V2 실행 대상이 아니며 [변경 전후 hash/실제 PG PREPARE 결과](evidence/T277-17-core-post-v2.json)를 별도로 보존했다. 최신 CI 보관 suite의 실행 결과와 혼동하지 않는다.

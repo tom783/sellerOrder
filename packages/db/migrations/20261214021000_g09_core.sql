@@ -46,6 +46,7 @@ CREATE UNIQUE INDEX supplier_connection_current ON supplier_connections(seller_i
 CREATE SEQUENCE session_check_sequence AS bigint MINVALUE 1 MAXVALUE 9007199254740991 NO CYCLE;
 ALTER TABLE runner_commands ADD COLUMN check_sequence bigint
   CHECK(check_sequence BETWEEN 1 AND 9007199254740991);
+ALTER TABLE runner_commands ADD COLUMN session_check_state text CHECK(session_check_state IN ('로그인됨','로그인필요','확인못함'));
 ALTER TABLE runner_commands ADD CONSTRAINT session_check_sequence_unique UNIQUE(check_sequence);
 CREATE TABLE runner_scope_login_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, scope_id uuid NOT NULL,
@@ -59,6 +60,7 @@ CREATE TABLE runner_scope_login_reports (
 );
 
 -- 8종 입력만의 닫힌 discriminator다. 핵심 대상/필터는 child FK로 보존한다.
+ALTER TABLE jobs ADD COLUMN enqueue_transaction_id xid8;
 ALTER TABLE jobs ADD COLUMN input_revision bigint CHECK(input_revision BETWEEN 0 AND 9007199254740991);
 ALTER TABLE jobs ADD CONSTRAINT job_kind_identity UNIQUE(seller_id,id,kind);
 CREATE TABLE job_input_snapshots (
@@ -132,10 +134,13 @@ CREATE TABLE batch_preview_assets (
 );
 ALTER TABLE purchase_orders ADD COLUMN delivered_at timestamptz;
 ALTER TABLE purchase_orders ADD COLUMN delivery_evidence_event_id uuid;
+ALTER TABLE purchase_orders ADD COLUMN delivery_attempt_id uuid;
+ALTER TABLE delivery_attempts ADD CONSTRAINT delivery_attempt_batch_identity UNIQUE(seller_id,batch_id,id);
+ALTER TABLE purchase_orders ADD CONSTRAINT batch_delivery_attempt FOREIGN KEY(seller_id,id,delivery_attempt_id) REFERENCES delivery_attempts(seller_id,batch_id,id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE purchase_orders ADD COLUMN confirmed_at timestamptz;
 ALTER TABLE purchase_orders ADD CONSTRAINT batch_delivery_evidence FOREIGN KEY(seller_id,delivery_evidence_event_id)
   REFERENCES state_events(seller_id,id) DEFERRABLE INITIALLY DEFERRED;
-ALTER TABLE purchase_orders ADD CONSTRAINT batch_delivery_pair CHECK((delivered_at IS NULL)=(delivery_evidence_event_id IS NULL));
+ALTER TABLE purchase_orders ADD CONSTRAINT batch_delivery_pair CHECK(num_nonnulls(delivered_at,delivery_evidence_event_id,delivery_attempt_id) IN (0,3));
 
 ALTER TABLE exceptions ADD COLUMN read_operation_kind text;
 ALTER TABLE exceptions ADD CONSTRAINT collection_delayed_scope CHECK (
@@ -173,7 +178,6 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 GRANT DELETE ON schedule_default_slots TO sellerorder_app;
-GRANT USAGE ON SEQUENCE session_check_sequence TO sellerorder_app;
 
 
 -- A: 업무 source→의존 집합→정렬된 root 증분. revision UPDATE는 재전파하지 않는다.
@@ -198,10 +202,13 @@ CREATE FUNCTION so_mutation_revision_guard() RETURNS trigger LANGUAGE plpgsql SE
    IF NEW.mutation_revision<>0 THEN RAISE EXCEPTION '새 root 판은 0' USING ERRCODE='23514'; END IF;
  ELSE
    IF (NEW.id,NEW.seller_id) IS DISTINCT FROM (OLD.id,OLD.seller_id) THEN RAISE EXCEPTION 'root identity 변경 금지' USING ERRCODE='23514'; END IF;
-   IF NEW.mutation_revision IS DISTINCT FROM OLD.mutation_revision AND NOT (
-     current_user='sellerorder_owner' AND pg_trigger_depth()>1 AND NEW.mutation_revision=OLD.mutation_revision+1
-     AND (to_jsonb(NEW)-'mutation_revision')=(to_jsonb(OLD)-'mutation_revision')) THEN
-     RAISE EXCEPTION 'mutation_revision 직접 대입/감소/재초기화 금지' USING ERRCODE='23514'; END IF;
+   IF NEW.mutation_revision IS DISTINCT FROM OLD.mutation_revision THEN
+    IF current_user='sellerorder_owner' AND NEW.mutation_revision=OLD.mutation_revision+1 AND (to_jsonb(NEW)-'mutation_revision')=(to_jsonb(OLD)-'mutation_revision') THEN
+     IF pg_trigger_depth()>1 THEN RETURN NEW; END IF;
+     IF TG_TABLE_NAME='schedule_settings' AND so_schedule_revision_authorized(NEW.id,OLD.mutation_revision,NEW.mutation_revision) THEN RETURN NEW; END IF;
+    END IF;
+    RAISE EXCEPTION 'mutation_revision 직접 대입/감소/재초기화 금지' USING ERRCODE='23514';
+   END IF;
  END IF;
  RETURN NEW;
 END $$;
@@ -251,7 +258,7 @@ BEGIN
  WHEN 'purchase_orders' THEN
    batches:=ARRAY[rid]; SELECT coalesce(array_agg(order_item_id),'{}') INTO items FROM po_lines WHERE seller_id=s AND batch_id=rid;
  WHEN 'po_lines','po_assignments','po_exclusions' THEN items:=ARRAY[(j->>'order_item_id')::uuid]; batches:=ARRAY[(j->>'batch_id')::uuid];
- WHEN 'delivery_attempts' THEN batches:=ARRAY[(j->>'batch_id')::uuid];
+ WHEN 'delivery_attempts' THEN batches:=ARRAY[(j->>'batch_id')::uuid]; SELECT coalesce(array_agg(order_item_id),'{}') INTO items FROM claims WHERE seller_id=s AND id=(j->>'claim_id')::uuid;
  WHEN 'supplier_replies' THEN
    SELECT coalesce(array_agg(order_item_id),'{}'),coalesce(array_agg(batch_id),'{}') INTO items,batches FROM po_lines WHERE seller_id=s AND id=(j->>'line_id')::uuid;
    SELECT items||coalesce(array_agg(order_item_id),'{}') INTO items FROM claims WHERE seller_id=s AND id=(j->>'claim_id')::uuid;
@@ -301,7 +308,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON channel_
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON connection_operations FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('connection_id,operation_kind,method,execution_location,enabled,auto_ack_enabled,config_version');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON connection_collection_settings FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('connection_id,optional_collection_enabled,optional_collection_minutes');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON supplier_connections FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('supplier_id,platform_name,external_account_id,credential_ref,state,browser_profile_ref,method,retired_at');
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON suppliers FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('name,contact_ref,delivery_channel,send_mode,mode_enabled_at,confirmed_batch_count,confirmation_due_rule,confirmation_due_minutes,template_asset_id,last_room_fingerprint');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON suppliers FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('name,kind,contact_ref,delivery_channel,send_mode,mode_enabled_at,confirmed_batch_count,confirmation_due_rule,confirmation_due_minutes,template_asset_id,last_room_fingerprint');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON supplier_contacts FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('supplier_id,encrypted_name,encrypted_phone,encrypted_email,key_reference');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON products FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('name,default_supplier_id,default_schedule_id,representative_image_id,retired_at');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON sale_options FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('product_id,name,supplier_override_id,schedule_override_id,retired_at');
@@ -317,7 +324,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON order_it
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON order_recipients FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('order_item_id,encrypted_name,encrypted_phone,phone_kind,encrypted_address,encrypted_postcode,encrypted_memo,privacy_state,masked_at');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON fulfillment_runs FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('order_item_id,supplier_id,option_snapshot,components_snapshot,mapping_revision,replacement_claim_id,prior_run_id,dispatched_confirmed_at,stopped_at,ended_at,terminal_outcome,current_shipment_id,portal_locked_at,state');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON claims FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('order_item_id,external_status_raw,cancel_state,return_state,closed_at,deadline_at,replacement_run_id,supplier_reply_due_at');
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON purchase_orders FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,confirmed_at');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON purchase_orders FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON po_lines FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON po_assignments FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('order_item_id,fulfillment_id,batch_id,line_id');
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE OR DELETE ON po_exclusions FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('batch_id,order_item_id,reason,override_by,override_at');
@@ -363,24 +370,27 @@ GRANT EXECUTE ON FUNCTION so_set_schedule_defaults(uuid,bigint,text[]) TO seller
 -- C: 서버 발급 명령의 typed 완료만 관측 원본이다. heartbeat는 이 관계를 쓰지 않는다.
 CREATE FUNCTION so_session_check_issue() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
  IF TG_OP='INSERT' THEN
+  IF NEW.kind='session_check' AND NEW.state<>'pending' THEN RAISE EXCEPTION '점검 명령은 pending으로 발급' USING ERRCODE='23514'; END IF;
   IF NEW.check_sequence IS NOT NULL THEN RAISE EXCEPTION '점검 순서는 서버 DB 발급 전용' USING ERRCODE='23514'; END IF;
   NEW.check_sequence:=nextval('session_check_sequence');
  ELSIF (NEW.check_sequence,NEW.scope_id,NEW.kind) IS DISTINCT FROM (OLD.check_sequence,OLD.scope_id,OLD.kind) THEN
   RAISE EXCEPTION '명령 점검 순서/범위 불변' USING ERRCODE='23514';
  END IF;
+ IF TG_OP='UPDATE' AND OLD.state IN ('completed','failed') AND NEW.session_check_state IS DISTINCT FROM OLD.session_check_state THEN RAISE EXCEPTION '완료 점검 typed 결과 불변' USING ERRCODE='23514'; END IF;
+ IF NEW.kind='session_check' AND NEW.state='completed' AND (NEW.session_check_state IS NULL OR NEW.completed_at IS NULL) THEN RAISE EXCEPTION '완료 점검 typed 결과 필요' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER session_check_issue BEFORE INSERT OR UPDATE ON runner_commands FOR EACH ROW EXECUTE FUNCTION so_session_check_issue();
 CREATE FUNCTION so_login_report_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE c runner_commands; d runner_devices; epoch bigint; BEGIN
+SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE c runner_commands; d runner_devices; epoch bigint; ready boolean; BEGIN
  SELECT * INTO c FROM runner_commands WHERE seller_id=NEW.seller_id AND id=NEW.command_id FOR SHARE;
  SELECT * INTO d FROM runner_devices WHERE seller_id=NEW.seller_id AND id=NEW.device_id FOR SHARE;
- SELECT recovery_epoch INTO epoch FROM platform_control WHERE singleton_key='platform';
+ SELECT recovery_epoch,recovery_state='ready' INTO epoch,ready FROM platform_control WHERE singleton_key='platform';
  IF c.id IS NULL OR d.id IS NULL OR c.kind<>'session_check' OR c.state<>'completed' OR c.completed_at IS NULL
   OR c.scope_id IS DISTINCT FROM NEW.scope_id OR c.runner_device_id<>NEW.device_id OR c.device_key_generation<>NEW.key_generation
-  OR c.recovery_epoch<>NEW.recovery_epoch OR c.check_sequence<>NEW.check_sequence
+  OR c.recovery_epoch<>NEW.recovery_epoch OR c.check_sequence IS DISTINCT FROM NEW.check_sequence OR c.session_check_state IS DISTINCT FROM NEW.state
   OR d.key_generation<>NEW.key_generation OR d.revoked_at IS NOT NULL OR d.revoke_requested_at IS NOT NULL
-  OR epoch IS DISTINCT FROM NEW.recovery_epoch OR c.retired_at IS NOT NULL THEN
+  OR ready IS DISTINCT FROM true OR epoch IS DISTINCT FROM NEW.recovery_epoch OR c.retired_at IS NOT NULL THEN
   RAISE EXCEPTION '점검 명령/현재 기기·세대·epoch 불일치' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' AND ((NEW.seller_id,NEW.scope_id,NEW.device_id,NEW.key_generation,NEW.recovery_epoch) IS DISTINCT FROM
    (OLD.seller_id,OLD.scope_id,OLD.device_id,OLD.key_generation,OLD.recovery_epoch) OR NEW.check_sequence<=OLD.check_sequence) THEN
@@ -390,14 +400,14 @@ SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE c runner_commands; d run
 END $$;
 CREATE TRIGGER login_report_valid BEFORE INSERT OR UPDATE ON runner_scope_login_reports FOR EACH ROW EXECUTE FUNCTION so_login_report_guard();
 CREATE FUNCTION so_supplier_lease_method() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
- IF NEW.supplier_connection_id IS NOT NULL AND EXISTS(SELECT 1 FROM supplier_connections WHERE seller_id=NEW.seller_id AND id=NEW.supplier_connection_id AND (method='manual' OR retired_at IS NOT NULL)) THEN
+ IF NEW.supplier_connection_id IS NOT NULL AND EXISTS(SELECT 1 FROM supplier_connections WHERE seller_id=NEW.seller_id AND id=NEW.supplier_connection_id AND (method IS DISTINCT FROM 'browser' OR retired_at IS NOT NULL)) THEN
   RAISE EXCEPTION '수동/과거 공급처 연결의 자동 임대 금지' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER supplier_lease_method BEFORE INSERT OR UPDATE ON account_leases FOR EACH ROW EXECUTE FUNCTION so_supplier_lease_method();
 
-CREATE FUNCTION so_snapshot_enqueue_identity() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
- IF NEW.enqueue_transaction_id<>pg_current_xact_id() THEN RAISE EXCEPTION '입력 생성 transaction 위반' USING ERRCODE='23514'; END IF; RETURN NEW; END $$;
+CREATE FUNCTION so_snapshot_enqueue_identity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
+ IF NEW.enqueue_transaction_id<>pg_current_xact_id() OR NOT EXISTS(SELECT 1 FROM public.jobs WHERE seller_id=NEW.seller_id AND id=NEW.job_id AND enqueue_transaction_id=NEW.enqueue_transaction_id) THEN RAISE EXCEPTION '입력 생성 transaction 위반' USING ERRCODE='23514'; END IF; RETURN NEW; END $$;
 CREATE TRIGGER snapshot_enqueue_identity BEFORE INSERT ON job_input_snapshots FOR EACH ROW EXECUTE FUNCTION so_snapshot_enqueue_identity();
 -- H: enqueue 입력과 child는 그 transaction 이후 추가/수정/삭제로 바뀌지 않는다.
 CREATE FUNCTION so_input_child_insert() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
@@ -443,8 +453,9 @@ CREATE CONSTRAINT TRIGGER input_complete AFTER INSERT ON job_input_snapshots DEF
 CREATE CONSTRAINT TRIGGER input_targets_complete AFTER INSERT ON job_input_targets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_job_input_complete();
 CREATE CONSTRAINT TRIGGER input_statuses_complete AFTER INSERT ON job_input_statuses DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_job_input_complete();
 CREATE FUNCTION so_job_input_identity() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
- IF NEW.kind IN ('order.collect','order.ack','shipment.write','shipment.update','claim.read','product.list','supplier.upload','supplier.tracking') AND NEW.state='실행중' AND OLD.state<>'실행중' AND (NEW.not_after IS NULL OR NEW.recovery_epoch IS NULL OR NEW.not_after<=clock_timestamp()) THEN RAISE EXCEPTION '실제 인수의 유한 snapshot 필요' USING ERRCODE='23514'; END IF;
- IF OLD.input_revision IS NOT NULL AND (NEW.input_revision,NEW.scheduled_at,NEW.policy_revision,NEW.kind) IS DISTINCT FROM (OLD.input_revision,OLD.scheduled_at,OLD.policy_revision,OLD.kind) THEN
+ IF NEW.kind IN ('order.collect','order.ack','shipment.write','shipment.update','claim.read','product.list','supplier.upload','supplier.tracking') AND NEW.state='실행중' AND OLD.state<>'실행중' AND (NEW.input_revision IS NULL OR NEW.not_after IS NULL OR NEW.recovery_epoch IS NULL OR NEW.not_after<=clock_timestamp()) THEN RAISE EXCEPTION '실제 인수의 유한 snapshot 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.enqueue_transaction_id IS DISTINCT FROM OLD.enqueue_transaction_id THEN RAISE EXCEPTION 'Job enqueue transaction 불변' USING ERRCODE='23514'; END IF;
+ IF OLD.input_revision IS NOT NULL AND (NEW.input_revision,NEW.scheduled_at,NEW.policy_revision,NEW.kind,NEW.connection_id,NEW.supplier_connection_id,NEW.read_write,NEW.method,NEW.execution_location,NEW.deadline_at) IS DISTINCT FROM (OLD.input_revision,OLD.scheduled_at,OLD.policy_revision,OLD.kind,OLD.connection_id,OLD.supplier_connection_id,OLD.read_write,OLD.method,OLD.execution_location,OLD.deadline_at) THEN
   RAISE EXCEPTION 'Job 입력판/최초 예정 시각 불변' USING ERRCODE='23514'; END IF;
  IF NEW.input_revision IS NOT NULL AND EXISTS(SELECT 1 FROM job_input_snapshots x WHERE x.seller_id=NEW.seller_id AND x.job_id=NEW.id AND x.read_deadline_at IS NOT NULL AND NEW.not_after>x.read_deadline_at) THEN
   RAISE EXCEPTION '읽기 인수 한계 확대 금지' USING ERRCODE='23514'; END IF;
@@ -471,7 +482,7 @@ DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['job_input_snapshots','job_
 END LOOP; END $$;
 CREATE FUNCTION so_batch_facts() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE b purchase_orders; BEGIN
  SELECT * INTO b FROM purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.id;
- IF b.delivered_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=b.seller_id AND e.id=b.delivery_evidence_event_id AND e.batch_id=b.id AND e.to_state='전달됨' AND e.occurred_at=b.delivered_at) THEN
+ IF b.delivered_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=b.seller_id AND e.id=b.delivery_evidence_event_id AND e.batch_id=b.id AND e.to_state='전달됨' AND e.occurred_at=b.delivered_at AND EXISTS(SELECT 1 FROM delivery_attempts d JOIN sellers s ON s.id=d.seller_id WHERE d.seller_id=b.seller_id AND d.id=b.delivery_attempt_id AND d.batch_id=b.id AND d.confirmed_at=b.delivered_at AND d.failure_code IS NULL AND (d.provider_event_id IS NOT NULL OR d.confirmed_by=s.owner_user_id))) THEN
   RAISE EXCEPTION '유효 전달 사건/시각 불일치' USING ERRCODE='23514'; END IF;
  IF b.confirmed_at IS NOT NULL AND (NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=b.seller_id AND e.batch_id=b.id AND e.transition_id IN ('TRN-PO-11','TRN-PO-13') AND e.occurred_at=b.confirmed_at)
   OR b.frozen_at IS NULL OR NOT EXISTS(SELECT 1 FROM po_lines WHERE seller_id=b.seller_id AND batch_id=b.id)
@@ -689,6 +700,9 @@ CREATE TRIGGER input_file_value BEFORE UPDATE ON file_assets FOR EACH ROW EXECUT
 
 -- H/R47: 허용 전이의 조건은 실제 typed Job/입력과 사건에서 검사한다.
 CREATE FUNCTION so_read_deadline_event() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
+ IF NEW.domain='batch' AND NEW.to_state='전달됨' AND NOT EXISTS(SELECT 1 FROM purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id AND b.delivered_at=NEW.occurred_at AND b.delivery_evidence_event_id=NEW.id AND b.delivery_attempt_id IS NOT NULL) THEN RAISE EXCEPTION '전달 종결 사건의 원 시각/시도 기록 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id IN ('TRN-PO-11','TRN-PO-13') AND NOT EXISTS(SELECT 1 FROM purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id AND b.confirmed_at=NEW.occurred_at) THEN RAISE EXCEPTION '전체 확인 사건의 최초 시각 기록 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id='TRN-EXC-12' AND (NEW.actor_type<>'system' OR NEW.reason_code IS NULL OR length(NEW.reason_code)=0 OR NOT EXISTS(SELECT 1 FROM exceptions WHERE seller_id=NEW.seller_id AND id=NEW.exception_id AND resolved_at=NEW.occurred_at)) THEN RAISE EXCEPTION '일반 자동 해소의 system/이유/시각 근거 필요' USING ERRCODE='23514'; END IF;
  IF NEW.transition_id IN ('TRN-JOB-20','TRN-JOB-21') AND NOT EXISTS(
   SELECT 1 FROM jobs j JOIN job_input_snapshots x ON x.seller_id=j.seller_id AND x.job_id=j.id AND x.input_revision=j.input_revision
   WHERE j.seller_id=NEW.seller_id AND j.id=NEW.job_id AND j.read_write='read' AND j.method='api' AND j.execution_location='server'
@@ -716,7 +730,7 @@ DECLARE e exceptions; eid uuid; sid uuid; n integer; recovered integer; BEGIN
  IF TG_OP='INSERT' AND TG_TABLE_NAME='exceptions' AND NOT EXISTS(SELECT 1 FROM exception_job_evidence v JOIN state_events se ON se.seller_id=v.seller_id AND se.id=v.state_event_id
    WHERE v.seller_id=sid AND v.exception_id=eid AND v.role='opening_skip' AND se.transaction_id=pg_current_xact_id()) THEN
   RAISE EXCEPTION '두 번째 skip과 예외 발생은 같은 transaction' USING ERRCODE='23514'; END IF;
- IF TG_TABLE_NAME='exception_job_evidence' AND to_jsonb(NEW)->>'role'='resolving_success' AND NOT EXISTS(SELECT 1 FROM state_events WHERE seller_id=sid AND id=NEW.state_event_id AND transaction_id=pg_current_xact_id()) THEN
+ IF TG_TABLE_NAME='exception_job_evidence' AND to_jsonb(NEW)->>'role'='resolving_success' AND NOT EXISTS(SELECT 1 FROM state_events WHERE seller_id=sid AND id=(to_jsonb(NEW)->>'state_event_id')::uuid AND transaction_id=pg_current_xact_id()) THEN
   RAISE EXCEPTION '성공과 자동 해소 근거는 같은 transaction' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
@@ -967,6 +981,108 @@ BEGIN
   RETURN total;
 END $$;
 COMMENT ON FUNCTION so_purge_record_primitive(text,uuid) IS 'T277-17 R49: 기존 보관 migration의 명시107개 FK는 지연 NO ACTION이며 RESTRICT가 아니다. 같은 transaction의 부모 삭제/동일 키 재삽입은 최종 참조가 유효하면 허용된다. 비대상 RESTRICT는 유지. 계정 종료 receipt는 집합 포함 여부와 무관하게55000. 공개 전체 기록 파기는 T277-27 gate 유지.';
+
+-- draft.5/R54: 공통 일정 PUT의 필드+배열 변경은 정확히 한 번, no-op은 0번이다.
+REVOKE INSERT,UPDATE,DELETE ON schedule_settings,schedule_default_slots FROM sellerorder_app;
+DROP TRIGGER z_mutation_propagate ON schedule_settings;
+DROP TRIGGER z_mutation_propagate ON schedule_default_slots;
+CREATE FUNCTION so_schedule_revision_authorized(p_id uuid,p_old bigint,p_new bigint) RETURNS boolean LANGUAGE plpgsql
+SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
+ IF current_user<>'sellerorder_owner' OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('pg_temp.so_schedule_write_context') AND relowner='sellerorder_owner'::regrole) THEN RETURN false; END IF;
+ RETURN EXISTS(SELECT 1 FROM pg_temp.so_schedule_write_context WHERE root_id=p_id AND before_revision=p_old AND after_revision=p_new AND transaction_id=pg_current_xact_id());
+END $$;
+CREATE FUNCTION so_write_schedule_settings(p_settings uuid,p_expected bigint,p_start time,p_end time,p_next_day boolean,p_times text[]) RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE r schedule_settings; old_times text[]; BEGIN
+ IF p_expected IS NULL OR p_expected NOT BETWEEN 0 AND 9007199254740991 THEN RAISE EXCEPTION '공통 일정 CAS 판 필요' USING ERRCODE='40001'; END IF;
+ IF p_times IS NULL OR cardinality(p_times) NOT BETWEEN 1 AND 24 OR array_ndims(p_times)<>1
+  OR EXISTS(SELECT 1 FROM unnest(p_times) t WHERE t IS NULL OR octet_length(t)<>5 OR t !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+  OR (SELECT count(DISTINCT t) FROM unnest(p_times) t)<>cardinality(p_times) THEN
+  RAISE EXCEPTION '기본 시각 배열 형식/중복 위반' USING ERRCODE='23514'; END IF;
+ IF p_settings IS NULL THEN
+  IF p_expected<>0 THEN RAISE EXCEPTION '새 공통 일정 CAS 충돌' USING ERRCODE='40001'; END IF;
+  BEGIN
+   INSERT INTO schedule_settings(seller_id,timezone,start_local,end_local,ends_next_day)
+    VALUES(so_seller_id(),'Asia/Seoul',p_start,p_end,p_next_day) RETURNING * INTO r;
+  EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION '최초 공통 일정 CAS 충돌' USING ERRCODE='40001'; END;
+ ELSE
+  SELECT * INTO r FROM schedule_settings WHERE seller_id=so_seller_id() AND id=p_settings FOR UPDATE;
+  IF r.id IS NULL THEN RAISE EXCEPTION '일정 root 없음' USING ERRCODE='42501'; END IF;
+  IF r.mutation_revision<>p_expected THEN RAISE EXCEPTION '공통 일정 CAS 충돌' USING ERRCODE='40001'; END IF;
+ END IF;
+ SELECT array_agg(to_char(local_time,'HH24:MI') ORDER BY position) INTO old_times FROM schedule_default_slots WHERE seller_id=r.seller_id AND settings_id=r.id;
+ IF old_times IS NOT DISTINCT FROM p_times AND (r.start_local,r.end_local,r.ends_next_day) IS NOT DISTINCT FROM (p_start,p_end,p_next_day) THEN RETURN r.mutation_revision; END IF;
+ IF old_times IS DISTINCT FROM p_times THEN
+  DELETE FROM schedule_default_slots WHERE seller_id=r.seller_id AND settings_id=r.id;
+  INSERT INTO schedule_default_slots(seller_id,settings_id,position,local_time) SELECT r.seller_id,r.id,n,t::time FROM unnest(p_times) WITH ORDINALITY x(t,n);
+ END IF;
+ UPDATE schedule_settings SET start_local=p_start,end_local=p_end,ends_next_day=p_next_day WHERE id=r.id;
+ IF to_regclass('pg_temp.so_schedule_write_context') IS NULL THEN
+  CREATE TEMP TABLE so_schedule_write_context(root_id uuid PRIMARY KEY,before_revision bigint,after_revision bigint,transaction_id xid8) ON COMMIT DROP;
+ ELSIF NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=to_regclass('pg_temp.so_schedule_write_context') AND relowner='sellerorder_owner'::regrole) THEN
+  RAISE EXCEPTION '공통 일정 owner 쓰기 문맥 필요' USING ERRCODE='42501'; END IF;
+ INSERT INTO pg_temp.so_schedule_write_context VALUES(r.id,r.mutation_revision,so_mutation_next(r.mutation_revision),pg_current_xact_id());
+ UPDATE schedule_settings SET mutation_revision=so_mutation_next(mutation_revision) WHERE id=r.id;
+ DELETE FROM pg_temp.so_schedule_write_context WHERE root_id=r.id;
+ RETURN so_mutation_next(r.mutation_revision);
+END $$;
+CREATE OR REPLACE FUNCTION so_set_schedule_defaults(p_settings uuid,p_expected bigint,p_times text[]) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE r schedule_settings; BEGIN
+ SELECT * INTO r FROM schedule_settings WHERE seller_id=so_seller_id() AND id=p_settings FOR UPDATE;
+ IF r.id IS NULL THEN RAISE EXCEPTION '일정 root 없음' USING ERRCODE='42501'; END IF;
+ RETURN so_write_schedule_settings(r.id,p_expected,r.start_local,r.end_local,r.ends_next_day,p_times);
+END $$;
+GRANT EXECUTE ON FUNCTION so_write_schedule_settings(uuid,bigint,time,time,boolean,text[]) TO sellerorder_app;
+CREATE FUNCTION so_assert_mutation_revisions(p_tables text[],p_ids uuid[],p_expected bigint[]) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE r record; actual bigint; BEGIN
+ IF p_expected IS NULL OR cardinality(p_expected) IS DISTINCT FROM cardinality(p_ids) OR EXISTS(SELECT 1 FROM unnest(p_expected) v WHERE v IS NULL OR v NOT BETWEEN 0 AND 9007199254740991) THEN
+  RAISE EXCEPTION 'CAS 판 집합 위반' USING ERRCODE='23514'; END IF;
+ PERFORM so_lock_mutation_roots(p_tables,p_ids);
+ FOR r IN SELECT * FROM unnest(p_tables,p_ids,p_expected) x(t,id,v) LOOP
+  EXECUTE format('SELECT mutation_revision FROM public.%I WHERE seller_id=$1 AND id=$2',r.t) INTO actual USING so_seller_id(),r.id;
+  IF actual IS DISTINCT FROM r.v THEN RAISE EXCEPTION 'root CAS 충돌' USING ERRCODE='40001',CONSTRAINT='so_mutation_cas'; END IF;
+ END LOOP;
+END $$;
+GRANT EXECUTE ON FUNCTION so_assert_mutation_revisions(text[],uuid[],bigint[]) TO sellerorder_app;
+
+CREATE FUNCTION so_supplier_scope_identity() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN
+ IF TG_OP='INSERT' AND NEW.method IS NULL THEN RAISE EXCEPTION '신규 공급처 연결 방식 필요' USING ERRCODE='23514'; END IF;
+ IF TG_OP='UPDATE' AND (NEW.supplier_id<>OLD.supplier_id OR (OLD.method IS NOT NULL AND NEW.method IS DISTINCT FROM OLD.method)
+  OR (OLD.external_account_id IS NOT NULL AND NEW.external_account_id IS DISTINCT FROM OLD.external_account_id)) THEN
+  RAISE EXCEPTION '다른 계정/방식은 옛 scope를 보존한 새 연결' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER supplier_scope_identity BEFORE INSERT OR UPDATE ON supplier_connections FOR EACH ROW EXECUTE FUNCTION so_supplier_scope_identity();
+
+CREATE FUNCTION so_job_enqueue_stamp() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ NEW.enqueue_transaction_id:=pg_current_xact_id(); RETURN NEW;
+END $$;
+CREATE TRIGGER job_enqueue_stamp BEFORE INSERT ON jobs FOR EACH ROW EXECUTE FUNCTION so_job_enqueue_stamp();
+CREATE INDEX g09_target_item ON job_input_targets(seller_id,order_item_id);
+CREATE INDEX g09_target_shipment ON job_input_targets(seller_id,fulfillment_id,shipment_id);
+CREATE INDEX g09_evidence_job ON exception_job_evidence(seller_id,job_id,state_event_id);
+CREATE INDEX g09_report_command ON runner_scope_login_reports(seller_id,command_id);
+CREATE INDEX g09_preview_asset ON batch_preview_assets(seller_id,asset_id);
+
+CREATE FUNCTION so_g09_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$ DECLARE parent_ok boolean; BEGIN
+ IF TG_OP='DELETE' AND current_user='sellerorder_owner' AND so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN
+  IF TG_TABLE_NAME IN ('job_input_snapshots','job_input_statuses','job_input_targets','job_target_observations') THEN
+   SELECT EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope WHERE table_name='jobs' AND id=OLD.job_id) INTO parent_ok;
+   IF NOT parent_ok THEN RAISE EXCEPTION '공유 Job의 고정 입력 일부 삭제 금지: T277-27 관계 분리 필요' USING ERRCODE='55000'; END IF;
+  END IF;
+  RETURN OLD;
+ END IF;
+ RAISE EXCEPTION '불변 입력/근거 수정·삭제 금지' USING ERRCODE='23514';
+END $$;
+DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['job_input_snapshots','job_input_statuses','job_input_targets','job_target_observations','exception_job_evidence','batch_preview_assets'] LOOP
+ EXECUTE format('DROP TRIGGER immutable_g09 ON %I',t);
+ EXECUTE format('CREATE TRIGGER immutable_g09 BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION so_g09_immutable()',t);
+END LOOP; END $$;
+
+ALTER TABLE jobs ADD CONSTRAINT g09_kind_access CHECK(
+ (kind IN ('order.collect','claim.read','product.list','supplier.tracking') AND read_write='read') OR
+ (kind IN ('order.ack','shipment.write','shipment.update','supplier.upload') AND read_write='write') OR
+ kind NOT IN ('order.collect','claim.read','product.list','supplier.tracking','order.ack','shipment.write','shipment.update','supplier.upload'));
 
 -- migrate:down
 DO $$ BEGIN RAISE EXCEPTION 'G09 migration의 down 금지: 후속 roll-forward 필요' USING ERRCODE='55000'; END $$;

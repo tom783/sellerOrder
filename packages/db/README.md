@@ -10,7 +10,7 @@
 - 실행·역할 사전 조건·호환·중단·복구: [첫 마이그레이션 runbook](../../docs/db/first-migration-runbook.md)
 - 입력 판·M05·V01~V17 실행/미실행: [T277-16 검증 기록](../../docs/db/T277-16-verification.md)
 - 후속 판매자 검사·함수 기본 권한·down 거부: [T277-24 검증 기록](../../docs/db/T277-24-verification.md)
-- 보관 후속(draft.6, 현재 78개 테이블): [T277-26 검증 기록](../../docs/db/T277-26-verification.md) · [실행/복구·R35 차단 경로](../../docs/db/T277-26-runbook.md). 7일/30일 경로와 owner 전용 기록 primitive를 분리하며, 전체 기록 파기 개방은 T277-27 관문으로 차단한다.
+- 보관 후속(draft.6, 당시 78개 테이블): [T277-26 검증 기록](../../docs/db/T277-26-verification.md) · [실행/복구·R35 차단 경로](../../docs/db/T277-26-runbook.md). 7일/30일 경로와 owner 전용 기록 primitive를 분리하며, 전체 기록 파기 개방은 T277-27 관문으로 차단한다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.
@@ -20,3 +20,10 @@
 - `db:verify:retention:suite`: 이 작업 소유 `/tmp/sellerorder-t27726-*` socket의 빈 PG17 DB만 허용한다. clean/initial/직전 보안판 upgrade·부적합 사건·보관/경합/실행계획·실제 합성 dump/restore를 새 DB에서 검증한다. 기존 DB는 재사용하거나 삭제하지 않는다. `DB_VERIFY_ISOLATED=1`·`DB_VERIFY_DATABASE_URL`과 `dbmate`/`pg_dump`/`pg_restore` PATH가 필요하다. 전체 기록 primitive 시험은 owner 전용이며 운영 기능 개방이 아니다.
 
 앱 역할은 `so_insert_command_receipt(...)`로만 receipt를 삽입한다. 이 함수는 tenant/typed actor와 DB UNIQUE를 검사하며 HTTP 멱등 재생·인증·대상 권한·digest 충돌 응답은 BE가 처리한다. 상태 변경은 이전 `version` 조건을 쓰고 새 `version=이전+1` 및 같은 transaction의 `state_events`를 함께 기록한다. `so_transition_rules()`가 전이 ID·도메인·대상 열의 실제 대응표다. `transaction_id`/`aggregate_version`은 그 원자성 검사를 위한 DB 내부 증거이며 Product 등 합성 revision의 구현이 아니다.
+
+T277-17 draft.7의 현재 물리 경계는89개 테이블·추가 `20261214021000_g09_core.sql`이다. [실행/복구](../../docs/db/T277-17-core-runbook.md)·[고정 입력/검증/미실행](../../docs/db/T277-17-core-verification.md)을 소비한다. 상태 version과 업무 mutation_revision, 공통 일정 PUT의 정확히1회, worker 연락처 ACL, enqueue typed 입력과 원 사건 완결성을 구분한다.
+
+- `db:verify`는 기존52개와 G09 직접 제약/실제 로그인·경합 검사를 이어 실행한다.
+- `db:verify:g09`, `db:verify:g09:concurrency`는 명시된 격리 DB에서만 실행한다. 후자는 합성 자료를 commit하고 실제 임시 non-superuser 로그인을 만든 뒤 역할을 제거한다. 운영/공유 DB용이 아니다.
+- `db:verify:migrations`는 기존 clean/history/drift 뒤 선행3개 자료 upgrade/부적합 원 사건의 원자 차단을 새 격리 DB에서 검사한다. 과거3개 checksum을 보존한다.
+- 입력 snapshot/근거와 mutation_revision·DB 발급 순서는 생성 타입에서도 직접 갱신하지 못하게 투영한다. 실제 HTTP/서비스 인증/복호화/스케줄러/운영 보장은 각 소비자의 별도 인수다.

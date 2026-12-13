@@ -24,10 +24,10 @@ async function flush() { await db.query("SET CONSTRAINTS ALL IMMEDIATE; SET CONS
 async function check(label: string, run: () => Promise<void>) {
   await run(); await flush(); process.stdout.write(`통과 G09-${++passed} ${label}\n`);
 }
-async function rejects(code: string, run: () => Promise<unknown>) {
+async function rejects(code: string, run: () => Promise<unknown>, pattern?: RegExp) {
   await db.query("SAVEPOINT rejected");
   try { await run(); await flush(); }
-  catch (error) { await db.query("ROLLBACK TO SAVEPOINT rejected"); assert.equal((error as { code: string }).code, code, (error as Error).message); return; }
+  catch (error) { await db.query("ROLLBACK TO SAVEPOINT rejected"); assert.equal((error as { code: string }).code, code, (error as Error).message); if (pattern) assert.match((error as Error).message,pattern); return; }
   throw new Error(`SQLSTATE ${code} 거부가 필요합니다.`);
 }
 async function context(seller: string, user: string) {
@@ -97,12 +97,15 @@ try {
     const r = await rev("schedule_settings", settings);
     assert.equal(await value("SELECT so_set_schedule_defaults($1,$2,ARRAY['14:00','09:00']) v", [settings, r]), r);
     assert.deepEqual(await value("SELECT array_agg(to_char(local_time,'HH24:MI') ORDER BY position) v FROM schedule_default_slots WHERE settings_id=$1", [settings]), ["14:00", "09:00"]);
-    assert(BigInt(await value("SELECT so_set_schedule_defaults($1,$2,ARRAY['09:00','14:00']) v", [settings, r])) > BigInt(r));
+    assert.equal(BigInt(await value("SELECT so_set_schedule_defaults($1,$2,ARRAY['09:00','14:00']) v", [settings, r])), BigInt(r)+1n);
+    const one = await rev("schedule_settings", settings);
+    assert.equal(BigInt(await value("SELECT so_write_schedule_settings($1,$2,'10:00','19:00',false,ARRAY['15:00','10:00','17:00']) v", [settings,one])), BigInt(one)+1n);
     const current = await rev("schedule_settings", settings);
     for (const times of [[], ["09:00", "09:00"], ["9:00"], ["25:00"]]) await rejects("23514", () => db.query("SELECT so_set_schedule_defaults($1,$2,$3)", [settings, current, times]));
   });
   await check("B stale CAS/빈 일정·잘못된 창 거부", async () => {
     await rejects("40001", () => db.query("SELECT so_set_schedule_defaults($1,0,ARRAY['10:00'])", [settings]));
+    await rejects("40001", () => db.query("SELECT so_write_schedule_settings(NULL,0,'09:00','18:00',false,ARRAY['10:00'])"));
     await rejects("23514", () => insert("schedule_settings", { seller_id: b.seller, timezone: "Asia/Seoul", start_local: "09:00", end_local: "18:00", ends_next_day: false }));
     await rejects("23514", () => db.query("UPDATE schedule_settings SET ends_next_day=true WHERE id=$1", [settings]));
   });
@@ -142,10 +145,16 @@ try {
     await rejects("23514", () => db.query("UPDATE connection_collection_settings SET optional_collection_enabled=true WHERE id=$1", [c]));
     await db.query("UPDATE connection_collection_settings SET optional_collection_enabled=true,optional_collection_minutes=15 WHERE id=$1", [c]);
     assert(BigInt(await rev("channel_connections", connection)) > BigInt(r)); assert.equal(await rev("schedule_settings", settings), common);
+    await insert("connection_operations", { seller_id: a.seller, connection_id: connection, operation_kind: "order.ack", method: "api", execution_location: "server", auto_ack_enabled: true, enabled: false, config_version: 0 });
+    const old = await rev("channel_connections", connection);
+    await db.query("UPDATE channel_connections SET last_success_at=clock_timestamp() WHERE id=$1", [connection]);
+    assert.equal(await rev("channel_connections", connection), old);
+    await transition(a.seller, "channel_connections", "state", connection, "connection", "connection_id", "TRN-CON-01", "미연결", "확인중");
+    await rejects("40001", () => db.query("SELECT so_assert_mutation_revisions(ARRAY['channel_connections'],ARRAY[$1::uuid],ARRAY[$2::bigint])", [connection,old]));
   });
   const batch = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: now, channel_snapshot: "portal", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
   const line = await insert("po_lines", { seller_id: a.seller, batch_id: batch, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: supplier });
-  await check("A 줄·수취인·결제 변경→item/공통 batch 판·이행 교체 후 item 판 유지", async () => {
+  await check("A 줄·결제 변경→item/공통 batch 판", async () => {
     const i = await rev("order_items", item), b = await rev("purchase_orders", batch);
     await db.query("UPDATE po_lines SET quantity=2 WHERE id=$1", [line]);
     assert(BigInt(await rev("order_items", item)) > BigInt(i)); assert(BigInt(await rev("purchase_orders", batch)) > BigInt(b));
@@ -153,7 +162,7 @@ try {
     await db.query("UPDATE orders SET paid_at=$1 WHERE id=$2", [now, order]); assert(BigInt(await rev("order_items", item)) > BigInt(r));
   });
   async function readJob(kind = "order.collect", deadline = past) {
-    const scheduled = new Date(deadline.getTime() - 1_800_000);
+    const scheduled = new Date(deadline.getTime() - (kind === "product.list" ? 60 : 30) * 60_000);
     const job = await insert("jobs", { seller_id: a.seller, kind, read_write: "read", method: "api", execution_location: "server", connection_id: connection, scheduled_at: scheduled, available_at: scheduled, idempotency_key: id(), policy_revision: "G09", state: "예약됨", input_revision: 0 });
     await insert("job_input_snapshots", { seller_id: a.seller, job_id: job, kind, input_revision: 0, policy_revision: "G09", initial_scheduled_at: scheduled, read_deadline_at: deadline, enqueue_cause: "scheduled", ...(kind === "order.collect" ? { query_start: new Date(scheduled.getTime() - 3600000), query_end: scheduled, status_policy_revision: "G09 상태판" } : { full_scan: false }) });
     return job;
@@ -170,13 +179,18 @@ try {
     const first = await command();
     const row = { seller_id: a.seller, scope_id: scope, device_id: device, key_generation: 1, recovery_epoch: epoch, command_id: first.id, check_sequence: first.sequence, state: "로그인됨" };
     await rejects("23514", () => insert("runner_scope_login_reports", row));
-    await db.query("UPDATE runner_commands SET state='completed',completed_at=$1,result_code='SESSION_OK' WHERE id=$2", [now, first.id]);
+    await db.query("UPDATE runner_commands SET state='completed',completed_at=$1,result_code='SESSION_OK',session_check_state='로그인됨' WHERE id=$2", [now, first.id]);
     const report = await insert("runner_scope_login_reports", row);
-    const second = await command(); await db.query("UPDATE runner_commands SET state='completed',completed_at=$1,result_code='SESSION_REQUIRED' WHERE id=$2", [now, second.id]);
+    const second = await command(); await db.query("UPDATE runner_commands SET state='completed',completed_at=$1,result_code='SESSION_REQUIRED',session_check_state='로그인필요' WHERE id=$2", [now, second.id]);
     await db.query("UPDATE runner_scope_login_reports SET command_id=$1,check_sequence=$2,state='로그인필요' WHERE id=$3", [second.id, second.sequence, report]);
     await rejects("23514", () => db.query("UPDATE runner_scope_login_reports SET command_id=$1,check_sequence=$2 WHERE id=$3", [first.id, first.sequence, report]));
     await rejects("23514", () => db.query("UPDATE runner_commands SET check_sequence=check_sequence+100 WHERE id=$1", [first.id]));
     await rejects("23514", () => db.query("UPDATE runner_scope_login_reports SET key_generation=2 WHERE id=$1", [report]));
+    const third = await command(); await db.query("UPDATE runner_commands SET state='completed',completed_at=$1,session_check_state='로그인필요' WHERE id=$2",[now,third.id]);
+    await db.query("UPDATE platform_control SET recovery_state='recovering' WHERE singleton_key='platform'");
+    await rejects("23514",()=>db.query("UPDATE runner_scope_login_reports SET command_id=$1,check_sequence=$2 WHERE id=$3",[third.id,third.sequence,report]));
+    await db.query("UPDATE platform_control SET recovery_state='ready' WHERE singleton_key='platform'");
+    await db.query("UPDATE runner_scope_login_reports SET command_id=$1,check_sequence=$2 WHERE id=$3",[third.id,third.sequence,report]);
     const observed = await value("SELECT accepted_at v FROM runner_scope_login_reports WHERE id=$1", [report]);
     assert.equal((observed as Date).getTime(), now.getTime());
   });
@@ -216,6 +230,8 @@ try {
     await rejects("23514", () => db.query("UPDATE job_input_snapshots SET query_end=clock_timestamp() WHERE job_id=$1", [job]));
     await rejects("23514", () => db.query("UPDATE jobs SET scheduled_at=clock_timestamp() WHERE id=$1", [job]));
     await rejects("23514", () => db.query("UPDATE jobs SET input_revision=1 WHERE id=$1", [job]));
+    for (const clause of ["connection_id=NULL","read_write='write'","method='browser'","execution_location='runner'","deadline_at=clock_timestamp()+interval '1 day'"]) await rejects("23514",()=>db.query(`UPDATE jobs SET ${clause} WHERE id=$1`,[job]));
+
   });
   await check("H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부", async () => {
     const future = await readJob("product.list", new Date(now.getTime() + 3600000));
@@ -223,14 +239,120 @@ try {
     await rejects("23514", () => transition(a.seller, "jobs", "state", job, "job", "job_id", "TRN-JOB-20", "예약됨", "건너뜀", {}, { reason_code: "다른 사유" }));
     await transition(a.seller, "jobs", "state", job, "job", "job_id", "TRN-JOB-20", "예약됨", "건너뜀", {}, { reason_code: "read_deadline_passed" });
   });
+  await check("H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장", async () => {
+    const deadline = new Date(Date.now()+3000), retry = await readJob("product.list",deadline);
+    await transition(a.seller,"jobs","state",retry,"job","job_id","TRN-JOB-01","예약됨","실행중",{not_after:deadline,recovery_epoch:epoch});
+    await transition(a.seller,"jobs","state",retry,"job","job_id","TRN-JOB-09","실행중","재시도대기");
+    await db.query("SELECT pg_sleep(3.1)");
+    const at = await value("SELECT clock_timestamp() v");
+    await transition(a.seller,"jobs","state",retry,"job","job_id","TRN-JOB-21","재시도대기","건너뜀",{},{reason_code:"read_deadline_passed",occurred_at:at});
+    await rejects("23514",()=>db.query("UPDATE jobs SET not_after=clock_timestamp()+interval '1 hour' WHERE id=$1",[retry]));
+  });
+  await check("H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변", async () => {
+    for (const [code,from,to] of [["TRN-PO-01","차수열림","전송전확인"],["TRN-PO-02","전송전확인","검토대기"],["TRN-PO-04","검토대기","전송중"]]) await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id",code!,from!,to!);
+    const attempt = await insert("delivery_attempts",{seller_id:a.seller,batch_id:batch,channel:"portal",provider_app_ref:"합성",provider_event_id:id(),confirmation_kind:"webhook",confirmed_at:now});
+    await rejects("23514",()=>transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-06","전송중","전달됨"));
+    const delivered = await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-06","전송중","전달됨");
+    await db.query("UPDATE purchase_orders SET delivered_at=$1,delivery_evidence_event_id=$2,delivery_attempt_id=$3 WHERE id=$4",[now,delivered,attempt,batch]); await flush();
+    await rejects("23514",()=>transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-11","전달됨","확인완료",{confirmed_at:now}));
+    const key=id(),receipt=await value("SELECT so_insert_command_receipt('owner',$1,'recordSupplierFact',$2,'G09-complete') v",[a.user,key]);
+    await insert("supplier_replies",{seller_id:a.seller,batch_id:batch,line_id:line,order_item_id:item,receipt_id:receipt,reply_kind:"confirm",reply_source:"owner",actor_user_id:a.user,client_request_uuid:key,request_digest:"G09-complete",occurred_at:now,result:"confirmed"});
+    await rejects("23514",()=>transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-11","전달됨","확인완료"));
+    await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-11","전달됨","확인완료",{confirmed_at:now}); await flush();
+    await rejects("23514",()=>db.query("UPDATE purchase_orders SET confirmed_at=NULL WHERE id=$1",[batch]));
+  });
+
   await check("R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각", async () => {
     await transition(a.seller, "fulfillment_runs", "state", run, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류");
     await rejects("23514", () => transition(a.seller, "fulfillment_runs", "state", run, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", {}, { terminal_time_source: "channel" }));
+    await rejects("23514", () => transition(a.seller, "fulfillment_runs", "state", run, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: now }));
     await transition(a.seller, "fulfillment_runs", "state", run, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: now }, { terminal_time_source: "channel" });
     await flush();
     assert.equal((await value("SELECT retention_base_at v FROM order_items WHERE id=$1", [item]) as Date).getTime(), now.getTime() + 720 * 3600000);
     await rejects("23514", () => db.query("UPDATE fulfillment_runs SET stopped_at=$1 WHERE id=$2", [past, run]));
   });
+  await check("H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결", async () => {
+    const shipment = await insert("shipments", { seller_id: a.seller, fulfillment_id: run, revision: 1, carrier_code: "합성 택배", tracking_number_raw: "합성 번호", tracking_number_key: id(), validation_result: {}, submitted_by: a.user, source: "owner", observed_at: now });
+    for (const kind of ["order.ack", "shipment.write", "shipment.update", "claim.read"]) {
+      const build = async (empty: boolean) => {
+        const j = await insert("jobs", { seller_id: a.seller, kind, read_write: kind === "claim.read" ? "read" : "write", method: "api", execution_location: "server", connection_id: connection, state: "예약됨", input_revision: 0, scheduled_at: now, available_at: now, deadline_at: new Date(now.getTime() + 3600000), idempotency_key: id(), policy_revision: "G09" });
+        await insert("job_input_snapshots", { seller_id: a.seller, job_id: j, kind, input_revision: 0, policy_revision: "G09", initial_scheduled_at: now, enqueue_cause: "selectedItems", ...(kind === "claim.read" ? { query_start: past, query_end: now, query_scope: "selectedItems" } : {}) });
+        if (!empty) await insert("job_input_targets", { seller_id: a.seller, job_id: j, input_revision: 0, order_item_id: item, item_revision: await rev("order_items", item), ...(kind.startsWith("shipment.") ? { fulfillment_id: run, shipment_id: shipment } : {}) });
+      };
+      await rejects("23514", () => build(true)); await build(false); await flush();
+    }
+    await rejects("23514", () => db.query("UPDATE shipments SET tracking_number_raw='다른 값' WHERE id=$1", [shipment]));
+    await rejects("23514", () => insert("account_leases", { seller_id: a.seller, supplier_connection_id: sc, job_id: job, generation: 1, recovery_epoch: epoch, expires_at: new Date(now.getTime() + 3600000), external_write_uncertain: false }));
+  });
+  await check("R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소", async () => {
+    const second = await readJob();
+    const e2 = await transition(a.seller, "jobs", "state", second, "job", "job_id", "TRN-JOB-20", "예약됨", "건너뜀", {}, { reason_code: "read_deadline_passed" });
+    const e1 = await value("SELECT id v FROM state_events WHERE job_id=$1 AND transition_id='TRN-JOB-20'", [job]);
+    const base = { seller_id: a.seller, kind: "collection_delayed", cause_domain: "connection", cause_id: connection, category: "연결/실행기", read_operation_kind: "order.collect", immediate_action: false, state: "열림" };
+    await rejects("23514", async () => {
+      const e = await insert("exceptions", base);
+      await insert("exception_job_evidence", { seller_id: a.seller, exception_id: e, job_id: job, state_event_id: e1, role: "opening_skip" });
+    });
+    const exception = await insert("exceptions", base);
+    await insert("exception_job_evidence", { seller_id: a.seller, exception_id: exception, job_id: job, state_event_id: e1, role: "opening_skip" });
+    await insert("exception_job_evidence", { seller_id: a.seller, exception_id: exception, job_id: second, state_event_id: e2, role: "opening_skip" }); await flush();
+    await rejects("23505", () => insert("exceptions", base));
+    await rejects("23514", () => insert("exceptions", { ...base, read_operation_kind: "미승인" }));
+    await transition(a.seller, "exceptions", "state", exception, "exception", "exception_id", "TRN-EXC-01", "열림", "담당중");
+    await rejects("23514", () => transition(a.seller, "exceptions", "state", exception, "exception", "exception_id", "TRN-EXC-12", "담당중", "자동해소됨"));
+    const recovery = await readJob("order.collect", new Date(now.getTime() + 3600000));
+    await transition(a.seller, "jobs", "state", recovery, "job", "job_id", "TRN-JOB-01", "예약됨", "실행중", { not_after: new Date(now.getTime() + 1800000), recovery_epoch: epoch });
+    const success = await transition(a.seller, "jobs", "state", recovery, "job", "job_id", "TRN-JOB-07", "실행중", "성공");
+    await insert("exception_job_evidence", { seller_id: a.seller, exception_id: exception, job_id: recovery, state_event_id: success, role: "resolving_success" });
+    await transition(a.seller, "exceptions", "state", exception, "exception", "exception_id", "TRN-EXC-12", "담당중", "자동해소됨", { resolved_at: now }, { reason_code: "합성 원인 재검증 완료" });
+    const general = await insert("exceptions", { ...base, kind: "기존 연결 예외", read_operation_kind: null });
+    await transition(a.seller, "exceptions", "state", general, "exception", "exception_id", "TRN-EXC-01", "열림", "담당중");
+    await transition(a.seller, "exceptions", "state", general, "exception", "exception_id", "TRN-EXC-12", "담당중", "자동해소됨", { resolved_at: now }, { reason_code: "합성 일반 원인 해소" });
+  });
+  await check("R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부", async () => {
+    const other = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: channelSource, external_order_item_id: id(), quantity: 1, name_snapshot: "취소 합성", option_snapshot: "합성", external_status_raw: "CANCELLED", external_order_type: "SALE", external_observed_at: now });
+    const f = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: other, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
+    const claim = await insert("claims", { seller_id: a.seller, order_item_id: other, sales_source_id: channelSource, connection_id: connection, external_claim_key: id(), origin: "channel", kind: "cancel", external_status_raw: "CANCELLED", observed_at: now, cancel_state: "감지됨" });
+    await rejects("23514", () => transition(a.seller, "claims", "cancel_state", claim, "cancel", "claim_id", "TRN-CAN-01", "감지됨", "취소완료", { closed_at: now }));
+    await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류");
+    await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: now }, { terminal_time_source: "collection_confirmation" });
+    await transition(a.seller, "claims", "cancel_state", claim, "cancel", "claim_id", "TRN-CAN-01", "감지됨", "취소완료", { closed_at: now }); await flush();
+    assert.equal((await value("SELECT retention_base_at v FROM order_items WHERE id=$1", [other]) as Date).getTime(), now.getTime() + 720 * 3600000);
+    await rejects("23514", async () => {
+      await db.query("UPDATE fulfillment_runs SET ended_at=$1 WHERE id=$2", [now, f]);
+      await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: other, kind: "primary", state: "신규", prior_run_id: f, option_snapshot: {}, components_snapshot: [] });
+    });
+    const old = await rev("order_items", item);
+    await db.query("UPDATE fulfillment_runs SET ended_at=$1 WHERE id=$2", [now, run]);
+    await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, kind: "primary", state: "신규", prior_run_id: run, option_snapshot: {}, components_snapshot: [] });
+    assert(BigInt(await rev("order_items", item)) > BigInt(old));
+  });
+  await check("R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단", async () => {
+    const at = new Date("2018-12-01T01:00:00Z");
+    const o = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: at });
+    const i = await insert("order_items", { seller_id: a.seller, order_id: o, sales_source_id: a.source, external_order_item_id: id(), quantity: 1, name_snapshot: "기록 합성", option_snapshot: "합성", external_status_raw: "CANCELLED", external_order_type: "SALE", external_observed_at: at });
+    const f = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: i, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
+    await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류", {}, { occurred_at: at });
+    await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: at }, { occurred_at: at, terminal_time_source: "channel" });
+    const bt = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: at, channel_snapshot: "portal", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
+    const li = await insert("po_lines", { seller_id: a.seller, batch_id: bt, fulfillment_id: f, order_item_id: i, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: supplier });
+    const key = id(), receipt = await value("SELECT so_insert_command_receipt('owner',$1,'recordSupplierFact',$2,'G09-owner') v", [a.user, key]);
+    await insert("supplier_replies", { seller_id: a.seller, batch_id: bt, line_id: li, order_item_id: i, receipt_id: receipt, reply_kind: "confirm", reply_source: "owner", actor_user_id: a.user, client_request_uuid: key, request_digest: "G09-owner", occurred_at: at, result: "confirmed" });
+    const kakao = await insert("kakao_connections", { user_id: a.user, provider_app_ref: id(), generation: 1, state: "linked", linked_at: now });
+    const closure = await insert("account_closure_requests", { user_id: a.user, kakao_connection_id: kakao, connection_generation: 1, seller_id: a.seller, source: "owner", reason: "withdrawal", state: "accepted", device_revoke_state: "pending", provider_unlink_state: "pending", ledger_apply_state: "pending", owner_receipt_id: receipt, requested_at: now });
+    await insert("account_closure_attempts", { user_id: a.user, closure_request_id: closure, sequence: 1, stage: "provider", started_at: now, outcome: "running" }); await flush();
+    assert((await value("SELECT record_purge_due_at v FROM order_items WHERE id=$1", [i]) as Date) < now);
+    await db.query("SET LOCAL ROLE sellerorder_owner");
+    const count = await value("SELECT count(*) v FROM account_closure_requests");
+    await rejects("55000", () => db.query("SELECT so_purge_record_primitive('order_item',$1)", [i]), /계정 종료/);
+    assert.equal(await value("SELECT count(*) v FROM account_closure_requests"), count);
+    assert.equal(await value("SELECT count(*) v FROM order_items WHERE id=$1", [i]), "1");
+    await db.query("CREATE TEMP TABLE so_retention_delete_scope(table_name text,id uuid) ON COMMIT DROP");
+    await db.query("INSERT INTO pg_temp.so_retention_delete_scope VALUES('account_closure_requests',$1)", [closure]);
+    await rejects("55000", () => db.query("SELECT so_assert_retention_account_boundary($1)", [a.seller]), /계정 종료/);
+    await db.query("DROP TABLE pg_temp.so_retention_delete_scope; RESET ROLE");
+  });
+
   await check("R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503", async () => {
     assert.deepEqual((await db.query("SELECT confdeltype,condeferrable,condeferred FROM pg_constraint WHERE conrelid='order_items'::regclass AND conname='fk_071'")).rows[0], { confdeltype: "a", condeferrable: true, condeferred: true });
     const row = (await db.query("SELECT * FROM orders WHERE id=$1", [order])).rows[0];

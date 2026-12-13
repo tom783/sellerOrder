@@ -1,0 +1,12 @@
+{
+  "time": "2026-12-13T18:17:54.381098+00:00",
+  "path": "packages/db/scripts/verify-retention-concurrency.ts",
+  "beforeV2Fingerprint": "1bdca40bc810e0935bf05667cba776598a117048ac6b034bf84eb660afd9c472",
+  "afterSHA256": "1714e4344da5564e8ddef81642dac09837d68662f24588a520d9a87de2beb06e",
+  "change": "보관 회귀 fixture의 실제 종결 INSERT 한 곳에 typed 시각 출처 추가. 전역 치환으로 다른 INSERT 열/값 수를 바꾸던 초안을 제거",
+  "notExecutedByLocalCoreV2": true,
+  "verification": "바뀐 실제 INSERT를 PG17 PREPARE/DEALLOCATE. 의미/경합은 같은 head CI 보관 suite에서 검증",
+  "stdout": "PREPARE\nDEALLOCATE\n",
+  "stderr": "",
+  "exit": 0
+}

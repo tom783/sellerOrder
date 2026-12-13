@@ -20,6 +20,7 @@ const base = ["--migrations-dir", "./migrations", "--no-dump-schema", "--migrati
 const initial = "20261213133000_initial.sql";
 const initialHash = "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939";
 const securityHash = "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da";
+const retentionHash = "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a";
 const fromInitial = process.argv.includes("--from-initial");
 let baselineDirectory: string | undefined;
 async function run(command: string, args: string[]) {
@@ -53,6 +54,7 @@ try {
   process.stdout.write(`M05 대상 ${settings.name}, PostgreSQL ${settings.version}, TCP 수신 없음\n`);
   assert.equal(createHash("sha256").update(await readFile(`./migrations/${initial}`)).digest("hex"), initialHash, "병합한 initial 바이트 변경 금지");
   assert.equal(createHash("sha256").update(await readFile("./migrations/20261213140000_snapshot_context_and_function_defaults.sql")).digest("hex"), securityHash, "병합한 보안 revision 바이트 변경 금지");
+  assert.equal(createHash("sha256").update(await readFile("./migrations/20261213143000_order_retention.sql")).digest("hex"), retentionHash, "병합 보관 revision 바이트 변경 금지");
   process.stdout.write(`initial SHA-256 불변: ${initialHash}\n`);
   let beforeUpgrade;
   if (fromInitial) {
@@ -82,8 +84,8 @@ try {
     await client.query("DELETE FROM users WHERE auth_subject='격리-upgrade-보존'");
     process.stdout.write("첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존\n");
   }
-  assert.equal(await tableCount(), 78);
-  assert.equal(Number((await client.query("SELECT count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations' AND c.relrowsecurity AND c.relforcerowsecurity")).rows[0].n), 78);
+  assert.equal(await tableCount(), 89);
+  assert.equal(Number((await client.query("SELECT count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations' AND c.relrowsecurity AND c.relforcerowsecurity")).rows[0].n), 89);
   await run("dbmate", ["--migrations-dir", "./migrations", "status", "--strict", "--exit-code"]);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await run(process.execPath, ["scripts/generate-types.ts", "--check"]);
@@ -105,11 +107,11 @@ try {
   }
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-down-차단','격리 시험')");
-  await blocked("데이터가 있는 보관 revision의 down", "dbmate", [...base, "rollback", "--strict"], "보관 migration의 down 금지");
-  assert.equal(await tableCount(), 78);
+  await blocked("데이터가 있는 최신 G09 revision의 down", "dbmate", [...base, "rollback", "--strict"], "G09 migration의 down 금지");
+  assert.equal(await tableCount(), 89);
   await client.query("DELETE FROM users WHERE auth_subject='격리-down-차단'");
-  await blocked("빈 DB도 보관 revision의 down", "dbmate", [...base, "rollback", "--strict"], "보관 migration의 down 금지");
-  assert.equal(await tableCount(), 78);
+  await blocked("빈 DB도 최신 G09 revision의 down", "dbmate", [...base, "rollback", "--strict"], "G09 migration의 down 금지");
+  assert.equal(await tableCount(), 89);
   assert.equal(await historyCount(), expectedHistory);
   await run("dbmate", [...base, "migrate", "--strict"]);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
