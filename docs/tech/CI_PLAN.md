@@ -1,8 +1,8 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-3** · 작성: DevOps · T277-10 후속(TECH_REVIEW C-13, 오너 원격 결정 12-13) · 확인일: 2026-12-13 KST
+> 판: **CI-PLAN-draft-4** · 작성: DevOps · T277-12(오너 승인 관문 결정 12-13: **A안**) · 확인일: 2026-12-13 KST
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-4**(`da827fb`, 기획 `1dfd8ea`) · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**(5-3 결정 3, 1-8 라우팅, 1-5·3-4 확인 유예) · [TECH_REVIEW](TECH_REVIEW.md) 2절 X-5·3절 C-11·C-13 · 원격 https://github.com/tom783/sellerOrder (`e9e40ac`)
-> 이전 판: draft-2(`c67dd08`, INFRA-draft-3 기준) · draft-1(T277-06, INFRA-draft-1). 바뀐 것은 6절.
+> 이전 판: draft-3(`b5d8d10`·`bb39390`, T277-10·11) · draft-2(`c67dd08`, INFRA-draft-3 기준) · draft-1(T277-06, INFRA-draft-1). 바뀐 것은 6절.
 > 상태: **P3 CI 작성·시험 PR 7잡 실행 완료**(T277-11, 1-1절). 미구현 앱 명령은 경고로 보류하며 실제 앱 시험 통과와 구분한다. 배포 경로·클라우드 자원은 아직 계획이다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
@@ -22,7 +22,7 @@
 | 배포 환경의 필수 검토자 | Free·Pro·Team의 private 저장소에서는 **안 됨**(Enterprise만) | [배포 환경](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) |
 
 - 비용 실측·월 추정은 1-1절에 둔다. 포함분 초과 시 경로 필터·빈도를 줄이거나 추가 결제를 오너에게 요청한다. 결제·플랜 변경은 하지 않는다. 사용량 예산 한도를 $0으로 두면 초과 시 실행이 멈춘다[설정 여부 미확인]. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 둔다. macOS는 4절처럼 태그·수동 실행에만 쓴다.
-- **플랜 제약이 바꾸는 것:** Free private에서는 (1) `main` 브랜치 보호(필수 검사·승인 1)를 걸 수 없고 (2) `production`·`release-mac` 환경의 오너 필수 검토를 걸 수 없다. 대안과 오너 선택은 4절 끝 "승인 관문"에 둔다.
+- **플랜 제약이 바꾸는 것:** Free private에서는 (1) `main` 브랜치 보호(필수 검사·승인 1)를 걸 수 없고 (2) `production`·`release-mac` 환경의 오너 필수 검토를 걸 수 없다. 오너는 **A안(Free 유지 + 대체 관문)**을 골랐다(12-13). 내용은 4절 끝 "승인 관문"·4-1절.
 
 ### 1-1. T277-11 시험 PR 실측·월 사용량 (2026-12-13)
 
@@ -123,22 +123,67 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - 환경 분리: staging은 축소(EC2 `t4g.small`+RDS `db.t4g.micro`)·별도 자격/버킷/DB/**별도 EIP**, 실데이터 복사 금지(INFRA 2-2·8절). staging 비용은 운영과 따로 승인(INFRA 10절).
 - OS 패치·재부팅도 같은 drain 순서로 SSM Patch Manager 유지보수 창에서 한다(INFRA 2-2). 창은 미정(KG-09).
 
-**승인 관문 — Free private 플랜 제약(1절)에 따른 안(오너 선택):**
+**승인 관문 — Free private 플랜 제약(1절)에 따른 안 — 결정됨(오너 12-13): A안.** B·C는 기록으로 남기며, 다시 정할 때는 4-1절 끝 "다시 정하는 때"를 따른다.
 
 | 안 | `main` 필수 검사 | production·release-mac 오너 승인 | 비용 |
 |---|---|---|---|
-| **A. Free 유지 + 대체 관문(추천, 1단계)** | 강제 못 함. 개발 총괄이 main 통합 전 PR 체크 녹색을 확인하는 규칙(dev-rules)으로 대신하고, main CI 실패는 R7 알림으로 잡는다 | production 배포는 `workflow_dispatch`이되 **DevOps가 오너 승인을 받은 뒤에만 실행**(Orca 질문 카드). 배포 OIDC 역할의 신뢰 조건을 `repo:tom783/sellerOrder:ref:refs/heads/main` + 해당 워크플로로 묶는다. Mac 서명·공증은 외부 시범 전까지 CI에 비밀을 두지 않고, 그때 오너 Mac 로컬 서명 또는 B/C를 다시 정한다 | 0 |
+| **A. Free 유지 + 대체 관문(오너 선택, 1단계)** | 강제 못 함. 개발 총괄이 main 통합 전 PR 체크 녹색을 확인하는 규칙(dev-rules)으로 대신하고, main CI 실패는 R7 알림으로 잡는다 | production 배포는 `workflow_dispatch`이되 **DevOps가 오너 승인을 받은 뒤에만 실행**(Orca 질문 카드). 배포 OIDC 역할의 신뢰 조건을 저장소 + `refs/heads/main` + 해당 워크플로 파일로 묶는다(4-1절. 실제 `sub` 형식은 저장소 ID가 들어간 불변 형식). Mac 서명·공증은 외부 시범 전까지 CI에 비밀을 두지 않고, 그때 오너 Mac 로컬 서명 또는 B/C를 다시 정한다 | 0 |
 | B. GitHub Pro(개인) | 브랜치 보호로 강제 | 필수 검토자는 여전히 **안 됨**(Enterprise만) — A의 대체 관문 유지 | 새 유료[요금 결제 화면에서 확인], **오너 승인** |
 | C. 저장소 공개 | 강제 가능 | 환경 필수 검토자 가능 | 0이지만 코드·계약 문서 공개 — 추천하지 않음 |
 
 GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격으로 움직이므로, A에서 "누가 dispatch하나"의 통제는 GitHub이 아니라 봇 규칙(오너 승인 없이 프로덕션 배포 안 함)에 기댄다. 이 한계를 문서에 남긴다.
+
+### 4-1. A안 적용 — 대체 규칙과 배포 OIDC 신뢰 조건 (T277-12)
+
+**대체 규칙(GitHub이 강제하지 않는 것을 봇 규칙으로):**
+
+| # | 규칙 | 지키는 쪽 | 잡는 장치 |
+|---|---|---|---|
+| G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | main CI 실패 알림(R7), 개발 총괄 통합 기록 |
+| G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)이 **녹색**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
+| G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
+| G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 production 워크플로를 실행하지 않는다 | DevOps | run 이름에 승인 링크, 아래 OIDC 조건, CloudTrail |
+| G5 | 배포 워크플로 파일(`deploy-*.yml`)과 OIDC 신뢰 정책을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급 2)한 뒤 합친다. 신뢰 조건을 넓히는 변경(와일드카드, 다른 ref·워크플로 허용)은 오너 승인(등급 3) | DevOps·개발 총괄 | PR 기록 |
+| G6 | Mac 서명 인증서·공증 키는 외부 시범 전까지 GitHub 어디에도 두지 않는다 | DevOps | 저장소 secrets 목록 점검 |
+
+dev-rules에 G1~G3을 옮겨 적는 일은 개발 총괄 몫이다.
+
+**배포 OIDC 신뢰 조건 설계** (AWS 자원 생성 전 설계. 만드는 것은 P5에서 오너 승인 뒤):
+
+- 저장소의 OIDC `sub`는 지금 **불변 형식**이다: `gh api repos/tom783/sellerOrder/actions/oidc/customization/sub` → `use_immutable_subject: true`, 접두 `repo:tom783@22879869/sellerOrder@1494854130`(계정·저장소 ID 포함, 2026-12-13 확인). 그래서 이름만 쓴 `repo:tom783/sellerOrder:...`는 맞지 않는다. 이름이 바뀌거나 같은 이름으로 다시 만든 저장소는 ID가 달라 통과하지 못한다.
+- 워크플로 파일까지 묶으려고 저장소 `sub` 구성에 `job_workflow_ref`를 넣는다: `PUT repos/tom783/sellerOrder/actions/oidc/customization/sub` `{"use_default":false,"include_claim_keys":["repo","context","job_workflow_ref"]}`. 이 설정 변경은 역할을 만들 때 함께 한다(지금은 바꾸지 않았다). 그 뒤 실제 `sub` 문자열은 staging 시험 run에서 토큰의 `sub` 값만 출력해 확인하고(토큰 자체는 남기지 않음) 정책에 그대로 넣는다. 아래 예시의 정확한 모양은 [미확인 — 시험 run으로 확정].
+- production·staging 배포 잡에는 GitHub `environment:`를 쓰지 않는다. 쓰면 `context`가 `environment:<이름>`으로 바뀌어 `ref` 조건이 빠진다(Free private에선 필수 검토자도 없으므로 얻는 것이 없다).
+
+| 역할 | 허용 `sub`(StringEquals, 와일드카드 없음) | 권한 | 쓰는 워크플로 |
+|---|---|---|---|
+| 이미지 게시 | `<접두>:ref:refs/heads/main:job_workflow_ref:tom783/sellerOrder/.github/workflows/image-arm64.yml@refs/heads/main` | ECR 저장소 하나에 push(태그 불변) | `image-arm64.yml`(main push 뒤) |
+| staging 배포 | `…:job_workflow_ref:…/deploy-staging.yml@refs/heads/main` | staging 태그 인스턴스에 지정 SSM 문서만 `ssm:SendCommand` | `deploy-staging.yml` |
+| production 배포 | `…:job_workflow_ref:…/deploy-production.yml@refs/heads/main` | production 태그 인스턴스에 지정 SSM 문서만 `ssm:SendCommand`, ECR 읽기 | `deploy-production.yml`(`workflow_dispatch`만) |
+| Mac 릴리스 | 외부 시범 때 정함(G6) | 배포 버킷 쓰기·절차 KMS `kms:Sign` | 미작성 |
+
+모든 역할 공통: `token.actions.githubusercontent.com:aud` = `sts.amazonaws.com`, 세션 최대 1시간, 장기 AWS 키 없음, 역할 ARN만 저장소 변수로. production 워크플로는 첫 줄에서 `github.ref == 'refs/heads/main'`이고 입력 `image_sha`가 ECR에 있는 태그이며 `approval` 입력이 비어 있지 않을 때만 진행한다(이중 확인. 실제 막는 것은 IAM 조건).
+
+예시(production, 정책 문서의 Condition만):
+
+```json
+{"StringEquals": {
+  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+  "token.actions.githubusercontent.com:sub": "repo:tom783@22879869/sellerOrder@1494854130:ref:refs/heads/main:job_workflow_ref:tom783/sellerOrder/.github/workflows/deploy-production.yml@refs/heads/main"
+}}
+```
+
+**이 설계가 막는 것과 못 막는 것:** 다른 브랜치·PR·포크·다른 워크플로 파일에서는 production 역할을 받을 수 없다. 그러나 오너 계정 자격으로 움직이는 누구든 main의 `deploy-production.yml`을 dispatch하면 역할을 받는다. 이 마지막 단계의 통제는 G4(봇 규칙)와 사후 기록(run 이름의 승인 링크·CloudTrail)뿐이다.
+
+**검증(역할을 만들 때 P5, 오너 승인 뒤):** 같은 역할을 (1) main의 배포 워크플로 → 성공, (2) 다른 브랜치에서 같은 파일 dispatch → `AssumeRoleWithWebIdentity` 거부, (3) main의 다른 워크플로에서 시도 → 거부. 세 결과를 이 절에 링크로 남긴다.
+
+**다시 정하는 때:** 외부 시범 4주 전(Mac 서명 비밀이 CI에 필요해질 때), 쓰기 권한자가 오너 말고 생길 때, 또는 G1~G4 위반이 한 번이라도 생길 때 B·C를 오너에게 다시 묻는다.
 
 ## 5. 아직 정해지지 않은 것
 
 | 항목 | 누가 | 막는 것 | draft-1 대비 |
 |---|---|---|---|
 | ~~GitHub 원격 생성·소유 계정~~ | — | — | **결정됨**(오너 12-13): tom783/sellerOrder private, 1절 |
-| 브랜치 보호·배포 승인 관문의 플랜(Free 유지 / Pro / 공개 전환) | 오너 | `main` 필수 검사 강제, production·release-mac 오너 검토 | **새로 추가**(4절 승인 관문) |
+| ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **결정됨**(오너 12-13): A안, 4-1절 대체 규칙·OIDC 조건 |
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
 | 실제 도메인 | 오너(KG-09) | staging TLS·WSS 검증 | 그대로 |
 | ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA draft-4 KG-05, C-11): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
@@ -150,6 +195,14 @@ GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
 
 ## 6. 바뀐 것
+
+### draft-3 → draft-4
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리·1절 | 승인 관문 A안 결정 반영 | 오너 결정 12-13(T277-12) |
+| 4절 | A안 표시, 4-1절 대체 규칙 G1~G6·OIDC 역할별 신뢰 조건·검증 방법·다시 정하는 때 | 저장소 OIDC 설정 조회(불변 `sub` 형식), 플랜 제약 |
+| 5절 | 플랜 선택 해소 | — |
 
 ### draft-2 → draft-3
 
