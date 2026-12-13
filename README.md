@@ -14,6 +14,8 @@
 
 ## 개발 명령
 
+macOS에서 PostgreSQL·web·worker를 한 번에 실행하려면 [로컬 실행 안내](docs/LOCAL.md)를 따른다. Docker Desktop 준비 → `.env` 복사 → 의존성 설치 → `pnpm dev:local` 순서다. 중지는 `pnpm local:down`, 로컬 DB 데이터까지 삭제하는 초기화는 `pnpm local:reset`이다.
+
 Node 버전은 `.nvmrc`(활성 LTS), pnpm 버전은 `package.json`의 `packageManager`를 따른다.
 
 ```sh
