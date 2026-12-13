@@ -226,7 +226,18 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
   it("account_leases는 계정당 같은 행을 재사용하고 generation만 증가시킨다", async () => {
     const tenants = new TenantTransactions(pgFixture.db), leases = new AccountLeases();
     const target = await newTarget(b);
-    const job = (await pgFixture.setup.query("INSERT INTO jobs(seller_id,kind,read_write,method,execution_location,connection_id,scheduled_at,available_at,idempotency_key,policy_revision,state) VALUES($1,'order.collect','read','api','server',$2,clock_timestamp(),clock_timestamp(),$3,'r7','예약됨') RETURNING id", [b.sellerId, target, randomUUID()])).rows[0].id;
+    const job = await tenants.run({ sellerId: b.sellerId, actor: { type: "owner", id: b.userId } }, async context => {
+      const created = (await sql<{ id: string }>`INSERT INTO jobs
+        (seller_id,kind,read_write,method,execution_location,connection_id,scheduled_at,available_at,idempotency_key,policy_revision,state,input_revision)
+        VALUES (${context.sellerId}::uuid,'order.collect','read','api','server',${target}::uuid,clock_timestamp(),clock_timestamp(),${randomUUID()},'r7','예약됨',0)
+        RETURNING id`.execute(context.tx)).rows[0]!.id;
+      await sql`INSERT INTO job_input_snapshots
+        (seller_id,job_id,input_revision,kind,policy_revision,initial_scheduled_at,read_deadline_at,enqueue_cause,query_start,query_end,status_policy_revision)
+        SELECT seller_id,id,input_revision,kind,policy_revision,scheduled_at,scheduled_at+interval '30 minutes',
+          'scheduled',scheduled_at-interval '1 hour',scheduled_at,policy_revision
+        FROM jobs WHERE seller_id=${context.sellerId}::uuid AND id=${created}::uuid`.execute(context.tx);
+      return created;
+    });
     const acquire = (expiresAt: Date) => tenants.run({ sellerId: b.sellerId, actor: { type: "owner", id: b.userId } }, context => leases.reuse(context, { account: { kind: "connection", id: target }, jobId: job, recoveryEpoch: "1", expiresAt, tokenHash: null }));
     const first = await acquire(new Date(Date.now() - 1000)), second = await acquire(new Date(Date.now() + 60_000));
     expect(second).toEqual({ id: first.id, generation: "2" });
