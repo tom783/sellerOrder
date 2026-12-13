@@ -11,6 +11,7 @@
     "local:down": "node scripts/local.mjs down",
     "local:reset": "node scripts/local.mjs reset",
     "local:status": "node scripts/local.mjs status",
+    "local:preflight": "node --env-file-if-exists=.env scripts/check-local-data.ts",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "unit": "pnpm -r --if-present unit",
