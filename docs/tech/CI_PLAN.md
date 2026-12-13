@@ -51,7 +51,7 @@
 
 Free는 월 고정 분 수 대신 **공유 compute $12**를 포함한다([공식 과금](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). x64만 쓰면 약 2,000분, ARM64만 쓰면 약 2,400분이며 다른 저장소·샌드박스 사용량과 공유한다. 계정 `plan`은 비어 있고 사용량 API는 `user` scope 부족으로 404라 **계정 잔여 포함분은 미확인**이다. 권한·예산·결제 설정은 바꾸지 않았다. 표는 이 저장소 추정이며 청구액 0을 보장하지 않는다. 아티팩트를 저장하지 않고 pnpm 캐시는 기본 10GB 범위만 사용한다.
 
-**T277-11 당시 검증 범위:** PG 17 컨테이너 기동·버전 조회, 기존 lint/typecheck/unit(5개)/build, OpenAPI 문법·참조, 기획 원장 대조와 Caddy 문법·HTTP·WebSocket 라우팅은 실행했다. `ci:integration`·`ci:contract`·`ci:image-smoke`·`ci:e2e-smoke`, 서버 Dockerfile·이미지 `web/worker/migrate`·DB 마이그레이션·health SHA/시각은 당시 미구현이라 해당 시험은 경고로 보류했다. 이후 DB 마이그레이션·3검사는 PR11/12에서 연결됐고 3절에 반영했다. **7잡 녹색은 미구현 앱 시험 통과가 아니다.** 앱 명령 추가 후 다시 실측한다. 목록·Caddy 경로는 [구축 기록](CI_T277_11.md)에 있다.
+**T277-11 당시 검증 범위:** PG 17 컨테이너 기동·버전 조회, 기존 lint/typecheck/unit(5개)/build, OpenAPI 문법·참조, 기획 원장 대조와 Caddy 문법·HTTP·WebSocket 라우팅은 실행했다. `ci:integration`·`ci:contract`·`ci:image-smoke`·`ci:e2e-smoke`, 서버 Dockerfile·이미지 `web/worker/migrate`·DB 마이그레이션·health SHA/시각은 당시 미구현이라 해당 시험은 경고로 보류했다. 이후 DB 마이그레이션·3검사는 PR11/12에서 연결됐고 3절에 반영했다. **7잡 녹색은 미구현 앱 시험 통과가 아니다.** `e2e-smoke`의 보류 표시와 실패 전환은 3-1절. 앱 명령 추가 후 다시 실측한다. 목록·Caddy 경로는 [구축 기록](CI_T277_11.md)에 있다.
 
 **이전 ARM 실행:** 위 [build 잡](https://github.com/tom783/sellerOrder/actions/runs/49114367603/job/151081294941)에서 `aarch64` 확인·web/local 빌드를 실행했다. 당시 main 전용 이미지 워크플로의 수동 실행은 default branch 미등록으로 HTTP404였다. draft-5는 그 파일을 `image-amd64.yml`로 바꾸고 PR의 `build`도 x64로 통일한다(3절). 서버 Dockerfile은 여전히 없어 실제 서버 이미지 빌드·기동은 후속이다.
 
@@ -94,6 +94,28 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
 - **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. 기존 7잡·공유 870초 마감과 각 잡 timeout을 유지해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
+
+### 3-1. e2e-smoke 보류와 실패 전환
+
+`e2e-smoke`는 필수 7잡이고 체크 이름은 `e2e-smoke` 그대로다(4-1절 G2 목록과 같다). 웹 화면과 Playwright 설정이 생기기 전에는 실행할 브라우저 검사가 없다. 그래서 이 잡은 **보류**로 끝나고 결과는 success다. 이 녹색을 브라우저 검사 통과로 읽지 않게 아래처럼 드러내고, 전환 시점을 기계적으로 판정한다.
+
+**판정 단계(`.github/workflows/ci.yml`의 `e2e-smoke` → "브라우저 검사 상태 판정"):** 모든 PR·main 실행에서 checkout 직후 돈다. 변경 범위(server)와 상관없다.
+
+| 강제 신호(하나라도 있으면 강제 모드) | 판정 방법 |
+|---|---|
+| 루트 `package.json`의 `scripts["ci:e2e-smoke"]` | `package.json` 파싱 |
+| 추적 파일 `playwright.config.{ts,mts,cts,js,mjs,cjs}`(어느 경로든) | `git ls-files` |
+| 추적 `package.json`(루트·하위)의 `"@playwright/test"` 의존성 | `git ls-files` + 문자열 검사. `apps/local`의 `playwright-core`(수집용)는 신호가 아니다 |
+
+- **보류 모드(신호 0개, 지금 main):** 로그 첫 줄에 `브라우저 명령 미구현 — 검사 0건`을 쓰고, notice 주석 `e2e-smoke 보류(검사 0건)`와 요약 제목 `e2e-smoke: 보류 — 브라우저 명령 미구현 — 검사 0건`을 남긴다. 단계 목록에도 "보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)"이 보인다. 잡은 success다. 보고에서 이 잡의 녹색은 "보류(검사 0건)"로 적고 브라우저 검증으로 쓰지 않는다.
+- **강제 모드(신호 1개 이상):** 보류 분기를 쓰지 않는다. `server` 범위일 때 아래 중 하나면 **exit 1**이다.
+  1. 루트 `ci:e2e-smoke` 스크립트가 없다(설정·의존성만 들어온 경우).
+  2. `pnpm run ci:e2e-smoke`가 0이 아닌 코드로 끝난다.
+  3. Playwright JSON 결과 `e2e-smoke-report.json`(저장소 루트, 워크플로가 `PLAYWRIGHT_JSON_OUTPUT_FILE`로 넘긴다)이 없거나 비었다.
+  4. 결과의 `stats.expected + stats.unexpected + stats.flaky`(실행된 검사 수, skipped 제외)가 0이다.
+- **앱 쪽 계약:** `ci:e2e-smoke`는 Chromium 설치·앱 기동·2샤드 실행을 맡고(`PLAYWRIGHT_PROJECT`·`PLAYWRIGHT_SHARDS` 소비, [구축 기록](CI_T277_11.md)), 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
+- 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
+- **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
 
 ## 4. main 이후·배포 경로
 
@@ -230,6 +252,12 @@ attribute.ref == 'refs/heads/main' &&
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 11~12절·R36/R37, T277-28·29. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-5 보완 — e2e-smoke 보류 표시·실패 전환
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3-1절·`ci.yml` `e2e-smoke` | 보류(브라우저 명령 미구현)를 로그 첫 줄·notice·요약에 "검사 0건"으로 표시. 강제 신호(루트 `ci:e2e-smoke`·`playwright.config.*`·`@playwright/test`)가 생기면 명령 없음·결과 없음·실행 검사 0건을 실패로 판정. 체크 이름 `e2e-smoke` 유지 | 개발 총괄 지적(PR #29·#30 보고): 보류 success가 "필수 7잡 녹색"에 섞여 브라우저 검사 통과처럼 읽힘 |
 
 ### draft-4 → draft-5 (T277-30)
 
