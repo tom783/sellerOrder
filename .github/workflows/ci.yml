@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      server: ${{ steps.scope.outputs.server }}
+      local: ${{ steps.scope.outputs.local }}
+      deadline: ${{ steps.budget.outputs.deadline }}
+    steps:
+      - name: 공통 실행 마감 설정
+        id: budget
+        run: |
+          echo "deadline=$(( $(date +%s) + 870 ))" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 변경 경로 판정
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci/scope.py
+      - uses: ./.github/actions/pnpm
+        if: steps.scope.outputs.code == 'true'
+        env:
+          CI_DEADLINE: ${{ steps.budget.outputs.deadline }}
+      - name: 문서 전용 변경
+        if: steps.scope.outputs.code != 'true'
+        run: |
+          echo '문서 전용 변경이므로 의존성 설치와 무거운 검사를 건너뜁니다.' >> "$GITHUB_STEP_SUMMARY"
+
+  static:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.code == 'true'
+      - name: 정적 검사·보안 검사
+        if: needs.setup.outputs.code == 'true'
+        run: |
+          bash scripts/ci/within-budget.sh pnpm lint
+          bash scripts/ci/within-budget.sh pnpm typecheck
+          bash scripts/ci/within-budget.sh pnpm audit --audit-level high
+          bash scripts/ci/within-budget.sh bash scripts/ci/static.sh
+      - name: 문서 전용 변경
+        if: needs.setup.outputs.code != 'true'
+        run: |
+          echo '문서 전용 변경: static 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  unit:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true'
+      - name: 앱 단위 시험
+        if: needs.setup.outputs.server == 'true'
+        run: bash scripts/ci/within-budget.sh pnpm unit
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '서버·공유 코드 변경 없음: unit 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  integration:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      DATABASE_URL: postgres://sellerorder:ci-only@127.0.0.1:5432/sellerorder_ci?sslmode=disable
+      EXTERNAL_SERVICES_MODE: mock
+    services:
+      postgres:
+        image: ${{ needs.setup.outputs.server == 'true' && 'postgres:17.7-alpine' || '' }}
+        env:
+          POSTGRES_USER: sellerorder
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sellerorder_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sellerorder -d sellerorder_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true'
+      - name: PG 17 마이그레이션·모의 서버 통합 시험
+        if: needs.setup.outputs.server == 'true'
+        run: |
+          psql "$DATABASE_URL" -Atc 'SHOW server_version;' | tee /tmp/pg-version
+          test "$(cut -d. -f1 /tmp/pg-version)" = 17
+          if find packages/db/migrations -name '*.sql' -print -quit 2>/dev/null | grep -q .; then
+            bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:migrate
+          else
+            echo '::warning::DB 마이그레이션 파일이 없어 적용 시험을 보류합니다(DB 작성자 후속).'
+            echo '- 미구현: packages/db/migrations/*.sql — 마이그레이션 적용 시험 보류.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:integration
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '서버·공유 코드 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  contract:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: 원장·투영 문서 읽기 전용 대조
+        run: bash scripts/ci/within-budget.sh python3 scripts/ci/check-planning.py
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.code == 'true'
+      - name: OpenAPI 문법·참조 검사
+        run: bash scripts/ci/within-budget.sh npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
+      - name: Job 계약 호환 시험
+        if: needs.setup.outputs.code == 'true'
+        run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:contract
+
+  build:
+    needs: setup
+    # 비공개 저장소의 표준 2코어 ARM64: Free 포함 사용량에서 차감, 큰 러너 아님.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      EXTERNAL_SERVICES_MODE: mock
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.code == 'true'
+      - name: 네이티브 ARM64 확인
+        if: needs.setup.outputs.code == 'true'
+        run: test "$(uname -m)" = aarch64
+      - name: 앱 빌드
+        if: needs.setup.outputs.code == 'true'
+        run: bash scripts/ci/within-budget.sh pnpm build
+      - name: 같은 서버 이미지의 web·worker health
+        if: needs.setup.outputs.server == 'true'
+        run: bash scripts/ci/within-budget.sh bash scripts/ci/server-image.sh
+      - name: Caddy 문법·HTTP·WebSocket 라우팅
+        if: needs.setup.outputs.server == 'true'
+        run: bash scripts/ci/within-budget.sh bash scripts/ci/caddy.sh
+      - name: 문서 전용 변경
+        if: needs.setup.outputs.code != 'true'
+        run: |
+          echo '문서 전용 변경: 앱·이미지·Caddy 빌드 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-smoke:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      EXTERNAL_SERVICES_MODE: mock
+      PLAYWRIGHT_PROJECT: chromium
+      PLAYWRIGHT_SHARDS: '2'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true'
+      - name: Chromium 앱 스모크(앱 명령이 준비되면 브라우저 설치·2샤드 실행)
+        if: needs.setup.outputs.server == 'true'
+        run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:e2e-smoke
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '문서·local 전용 변경: e2e-smoke 검사 생략.' >> "$GITHUB_STEP_SUMMARY"

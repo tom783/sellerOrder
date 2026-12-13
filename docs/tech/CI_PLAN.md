@@ -3,12 +3,12 @@
 > 판: **CI-PLAN-draft-3** · 작성: DevOps · T277-10 후속(TECH_REVIEW C-13, 오너 원격 결정 12-13) · 확인일: 2026-12-13 KST
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-4**(`da827fb`, 기획 `1dfd8ea`) · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**(5-3 결정 3, 1-8 라우팅, 1-5·3-4 확인 유예) · [TECH_REVIEW](TECH_REVIEW.md) 2절 X-5·3절 C-11·C-13 · 원격 https://github.com/tom783/sellerOrder (`e9e40ac`)
 > 이전 판: draft-2(`c67dd08`, INFRA-draft-3 기준) · draft-1(T277-06, INFRA-draft-1). 바뀐 것은 6절.
-> 상태: **계획이며 실행 결과가 아니다.** 저장소 생성·워크플로 작성·클라우드 자원 생성은 하지 않았다. 숫자는 실측 전 목표다.
+> 상태: **P3 CI 작성·시험 PR 7잡 실행 완료**(T277-11, 1-1절). 미구현 앱 명령은 경고로 보류하며 실제 앱 시험 통과와 구분한다. 배포 경로·클라우드 자원은 아직 계획이다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
 - 저장소: https://github.com/tom783/sellerOrder · private · 개인 계정 소유 · 기본 브랜치 `main`. 로컬 main을 계약 커밋까지 그대로 push했고 원본 체크아웃의 `origin`이다(`PROJECT.md` `e9e40ac`).
-- 이제 GitHub Actions CI, PR 검수, `github.ci_failed` 실패 알림(R7), 이미지 빌드 출처(R8 build-info)를 세울 수 있다. 워크플로·보호 규칙은 아직 없다(P3 CI 작업).
+- GitHub Actions CI는 [PR #2](https://github.com/tom783/sellerOrder/pull/2)로 작성·시험했다(1-1절). 보호 규칙·배포 설정은 변경하지 않았다. `github.ci_failed` 실패 알림(R7)과 앱 build-info(R8)는 별도 후속이다.
 - 유료 추가 분·플랜 변경은 여전히 **오너 승인 대상**이다.
 - 저장소 생성 때 확인하기로 한 것(확인 2026-12-13, `gh api`와 GitHub 공식 문서):
 
@@ -16,13 +16,44 @@
 |---|---|---|
 | Actions 사용 | 켜져 있음(허용 액션: 전체). 자체 러너·environment 0개 | `gh api repos/tom783/sellerOrder/actions/permissions` |
 | 포함 러너 분량(Free) | 분이 아니라 **월 $12 상당 사용량**, 캐시 저장소당 10GB, 아티팩트 500MB. 표준 Linux x64 2코어 $0.006/분(≈2,000분), **Linux arm64 2코어 $0.005/분(≈2,400분)**, macOS $0.062/분 | [Actions 요금](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| 호스팅 ARM Linux 러너 | **사용 가능**: `ubuntu-24.04-arm` 등이 private 저장소 표준 러너 표에 있고 모든 플랜에서 위 사용량으로 과금 | [호스팅 러너](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) — 실제 첫 잡 실행은 [미확인] |
+| 호스팅 ARM Linux 러너 | **실행 확인**: private 표준 2코어 `ubuntu-24.04-arm`. 포함 사용량에서 차감하며 무제한 무료는 아님 | [호스팅 러너](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [ARM64 build 잡](https://github.com/tom783/sellerOrder/actions/runs/49114367603/job/151081294941) |
 | 계정 플랜 | API `plan` 값이 비어 있어 직접 확인 못 함. 브랜치 보호 403 응답으로 **Free**로 판단 | [미확인 — 오너 결제 화면] |
 | 브랜치 보호·rulesets | **안 됨**: "Upgrade to GitHub Pro or make this repository public" (HTTP 403) | `gh api repos/.../branches/main/protection`, `.../rulesets` |
 | 배포 환경의 필수 검토자 | Free·Pro·Team의 private 저장소에서는 **안 됨**(Enterprise만) | [배포 환경](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) |
 
-- 비용 추정: PR 한 번에 러너 약 15~20분(7잡 합, x64 기준 $0.09~0.12)이 들어 Free 포함분으로 **월 PR·push 약 100회**가 한계다. ARM 러너로 돌리면 약 20% 더 간다. 넘으면 (a) 경로 필터 강화 (b) 추가 사용량 결제(새 유료 → 오너 승인) 중 고른다. 사용량 예산 한도를 $0으로 두면 초과 시 결제 대신 실행이 멈춘다[설정 여부 미확인]. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 둔다. macOS는 x64의 약 10배라 4절처럼 태그·수동 실행에만 쓴다.
+- 비용 실측·월 추정은 1-1절에 둔다. 포함분 초과 시 경로 필터·빈도를 줄이거나 추가 결제를 오너에게 요청한다. 결제·플랜 변경은 하지 않는다. 사용량 예산 한도를 $0으로 두면 초과 시 실행이 멈춘다[설정 여부 미확인]. INFRA 10절도 GitHub 비용을 "별도 미산정"으로 둔다. macOS는 4절처럼 태그·수동 실행에만 쓴다.
 - **플랜 제약이 바꾸는 것:** Free private에서는 (1) `main` 브랜치 보호(필수 검사·승인 1)를 걸 수 없고 (2) `production`·`release-mac` 환경의 오너 필수 검토를 걸 수 없다. 대안과 오너 선택은 4절 끝 "승인 관문"에 둔다.
+
+### 1-1. T277-11 시험 PR 실측·월 사용량 (2026-12-13)
+
+대상: [PR #2](https://github.com/tom783/sellerOrder/pull/2), 워크플로 판 `cab999d`, [7잡 성공 실행](https://github.com/tom783/sellerOrder/actions/runs/49114367603). **벽시계 78초(1분 18초)** — timing API `run_duration_ms=78000`, 22:17:26 KST 생성부터 마지막 잡 22:18:44 종료까지. 15분 이내다. 캐시 복원 성공 조건의 골격 기준 1표본이며 p95는 아직 산정하지 않는다.
+
+러너 사용 시간은 `gh run view 49114367603 --json jobs`의 시작·종료 차이다. timing API의 `billable.total_ms`는 0으로 반환되어 실제 사용 시간 0으로 해석하지 않았다. **잡마다 분 단위 올림**한 예산용 분과 [공식 단가](https://docs.github.com/en/billing/reference/actions-runner-pricing)를 기록한다. 청구서 확정값은 아니다.
+
+| 잡 | 표준 러너 | 실측 초 | 실측 분 | 예산용 올림 분 | 포함 사용량 차감 추정 |
+|---|---|---:|---:|---:|---:|
+| setup | Linux x64 | 22 | 0.367 | 1 | $0.006 |
+| static | Linux x64 | 45 | 0.750 | 1 | $0.006 |
+| unit | Linux x64 | 27 | 0.450 | 1 | $0.006 |
+| integration | Linux x64 | 50 | 0.833 | 1 | $0.006 |
+| contract | Linux x64 | 24 | 0.400 | 1 | $0.006 |
+| build | Linux ARM64 | 43 | 0.717 | 1 | $0.005 |
+| e2e-smoke | Linux x64 | 31 | 0.517 | 1 | $0.006 |
+| **PR 1회 합계** | x64 6잡 + ARM64 1잡 | **242** | **4.033** | **7** | **$0.041** |
+
+기본 가정은 **월 코드 PR 50건 × PR당 1회 실행 + main push 50회**다. main 7잡은 같은 단가를 적용하며, 별도 main ARM64 이미지 잡은 Dockerfile이 없어 실측 대신 **잡 상한 10분/회($0.050)**를 예약한다. 따라서 PR당 7분, main당 17분이다. 추가 push·재실행은 별도로 더하고 문서 전용 생략에 따른 절감은 반영하지 않았다.
+
+| 월 시나리오 | PR CI 분 | main 7잡 분 | main ARM64 예약 분 | 월 합계 분 | 월 차감 추정 | Free 월 $12 대비 |
+|---|---:|---:|---:|---:|---:|---:|
+| PR 20회 + main 20회 | 140 | 140 | 200 | 480 | $2.64 | 22% |
+| **PR 50회 + main 50회(가정)** | **350** | **350** | **500** | **1,200** | **$6.60** | **55%** |
+| PR 100회 + main 100회 | 700 | 700 | 1,000 | 2,400 | $13.20 | 110% — 현재 예산 밖 |
+
+Free는 월 고정 분 수 대신 **공유 compute $12**를 포함한다([공식 과금](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). x64만 쓰면 약 2,000분, ARM64만 쓰면 약 2,400분이며 다른 저장소·샌드박스 사용량과 공유한다. 계정 `plan`은 비어 있고 사용량 API는 `user` scope 부족으로 404라 **계정 잔여 포함분은 미확인**이다. 권한·예산·결제 설정은 바꾸지 않았다. 표는 이 저장소 추정이며 청구액 0을 보장하지 않는다. 아티팩트를 저장하지 않고 pnpm 캐시는 기본 10GB 범위만 사용한다.
+
+**검증 범위:** PG 17 컨테이너 기동·버전 조회, 기존 lint/typecheck/unit(5개)/build, OpenAPI 문법·참조, 기획 원장 대조와 Caddy 문법·HTTP·WebSocket 라우팅은 실행했다. `ci:integration`·`ci:contract`·`ci:image-smoke`·`ci:e2e-smoke`, 서버 Dockerfile·이미지 `web/worker/migrate`·DB 마이그레이션·health SHA/시각은 미구현이라 해당 시험은 경고로 보류했다. **7잡 녹색은 미구현 앱 시험 통과가 아니다.** 앱 명령 추가 후 다시 실측한다. 목록·Caddy 경로는 [구축 기록](CI_T277_11.md)에 있다.
+
+**ARM 실행:** 위 [build 잡](https://github.com/tom783/sellerOrder/actions/runs/49114367603/job/151081294941)에서 `aarch64` 확인·web/local 빌드를 실제 실행했다. main 전용 `image-arm64.yml`은 PR에만 있어 수동 실행이 HTTP 404(`workflow not found on the default branch`)로 거절됐다. main 직접 push·병합은 하지 않았다. 서버 Dockerfile도 없어 실제 서버 이미지 빌드 자체는 후속이다.
 
 ## 2. 대상 구조 — apps/worker 결정 반영
 
@@ -111,7 +142,7 @@ GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
 | 실제 도메인 | 오너(KG-09) | staging TLS·WSS 검증 | 그대로 |
 | ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA draft-4 KG-05, C-11): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
-| ~~ARM 러너 가용성~~ | — | — | **해소**: 문서상 private에서 `ubuntu-24.04-arm` 사용 가능(1절). 첫 실행 확인은 P3 CI 작업 |
+| ~~ARM 러너 가용성~~ | — | — | **해소**: private `ubuntu-24.04-arm` 실제 PR build 성공(1-1절). 서버 이미지는 Dockerfile 후속 |
 | 마이그레이션·실행 명령 이름(`web`/`worker`/`migrate`)과 health 응답의 build-info 필드 | 개발 총괄(앱 코드) | 배포 순서 1·3·5단계 자동화 | **새로 추가** |
 | Caddy 설정 파일 위치·주인 | 개발 총괄(저장소 구조)·DevOps(내용) | `build` 잡의 라우팅 시험 | **새로 추가** |
 | ~~INFRA 2·6절에 라우팅(X-5) 반영~~ | — | — | **해소**: INFRA draft-4 2-2·6-3절, TECH_SPEC 1-8과 같음 |
