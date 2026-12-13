@@ -1,7 +1,7 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
 > 판: **CI-PLAN-draft-5** · 작성: DevOps · **T277-30**(T277-22의 CI 수렴) · 확인일: **2026-12-14 KST**
-> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.0-p2**의 이미지 하나/명령 둘·라우팅·확인 유예 계약. TECH_SPEC의 클라우드 표현 수렴은 T277-22에서 별도 진행하며 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
+> 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
 > 이전 판: draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
 > 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다.
 
