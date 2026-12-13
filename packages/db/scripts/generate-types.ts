@@ -1,0 +1,83 @@
+import { readFile, writeFile } from "node:fs/promises";
+import pg from "pg";
+
+// SQL 마이그레이션이 원본이다. 적용한 PostgreSQL catalog에서 Kysely 행 타입을 투영한다.
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+type Column = {
+  table_name: string;
+  column_name: string;
+  type_name: string;
+  not_null: boolean;
+  has_default: boolean;
+  checks: string[] | null;
+};
+const immutable = new Set([
+  "state_events", "user_consent_events", "option_cost_versions",
+  "job_attempts", "job_write_permits", "ai_submissions",
+]);
+const typeNames: Record<string, string> = {
+  uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",
+  int4: "number", bool: "boolean", timestamptz: "Date", time: "string",
+  bytea: "Buffer", jsonb: "JsonValue",
+};
+try {
+  await client.connect();
+  await client.query("BEGIN READ ONLY");
+  const { rows } = await client.query<Column>(`
+    SELECT c.relname AS table_name,a.attname AS column_name,t.typname AS type_name,
+      a.attnotnull AS not_null,a.atthasdef AS has_default,
+      (SELECT array_agg(pg_get_constraintdef(k.oid)) FROM pg_constraint k
+       WHERE k.conrelid=c.oid AND k.contype='c' AND k.conkey=ARRAY[a.attnum]) AS checks
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      JOIN pg_attribute a ON a.attrelid=c.oid JOIN pg_type t ON t.oid=a.atttypid
+    WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations'
+      AND a.attnum>0 AND NOT a.attisdropped ORDER BY c.relname,a.attnum
+  `);
+  if (rows.length === 0) throw new Error("적용한 업무 스키마가 없습니다.");
+  const groups = Map.groupBy(rows, (row) => row.table_name);
+  const lines = [
+    "// PostgreSQL catalog에서 생성. 수정: 마이그레이션 → db:types. 직접 편집하지 않는다.",
+    'import type { ColumnType, Generated } from "kysely";',
+    'import type { Buffer } from "node:buffer";',
+    "",
+    "export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };",
+    "// pg 기본 codec: bigint/numeric/xid8는 string, timestamptz는 Date. Number 변환 금지.",
+    "",
+  ];
+  const interfaceName = (name: string) => name.split("_").map((part) => part[0]!.toUpperCase() + part.slice(1)).join("") + "Table";
+  for (const [table, columns] of groups) {
+    lines.push(`export interface ${interfaceName(table)} {`);
+    for (const col of columns) {
+      let selected = typeNames[col.type_name];
+      if (!selected) throw new Error(`미지원 DB 타입: ${col.type_name}`);
+      if (col.type_name === "text") {
+        const enumCheck = col.checks?.find((check) => check.includes("ANY (ARRAY["));
+        if (enumCheck) {
+          const values = [...enumCheck.matchAll(/'((?:[^']|'')*)'::text/g)].map((match) => JSON.stringify(match[1]!.replaceAll("''", "'")));
+          if (values.length > 0) selected = values.join(" | ");
+        }
+      }
+      if (!col.not_null) selected += " | null";
+      if (immutable.has(table)) {
+        selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;
+      } else if (col.has_default) selected = `Generated<${selected}>`;
+      lines.push(`  ${col.column_name}: ${selected};`);
+    }
+    lines.push("}", "");
+  }
+  lines.push("export interface Database {");
+  for (const table of groups.keys()) lines.push(`  ${table}: ${interfaceName(table)};`);
+  lines.push("}", "");
+  const output = lines.join("\n");
+  const path = new URL("../src/database.ts", import.meta.url);
+  if (process.argv.includes("--check")) {
+    if (await readFile(path, "utf8") !== output) throw new Error("DB catalog와 Kysely 타입이 다릅니다. db:types로 갱신하세요.");
+    process.stdout.write(`Kysely 타입 ${groups.size}개 테이블 일치\n`);
+  } else {
+    await writeFile(path, output);
+    process.stdout.write(`Kysely 타입 ${groups.size}개 테이블 생성\n`);
+  }
+  await client.query("ROLLBACK");
+} finally {
+  await client.end();
+}
