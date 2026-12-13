@@ -8,7 +8,7 @@
 - `AccountLeases`: 계정 UNIQUE 충돌 때 만료·결과 불명확 아님을 검사하고 같은 행의 generation을 증가시킨다. Job 선택·선점·attempt 생성·회수/epoch 정책은 F-2 소유다.
 - `TenantTransactions`: 이미 인증·인가된 주체만 전달한다. `SET LOCAL ROLE sellerorder_app`과 `set_config('app.seller_id', ..., true)`를 transaction 안에서만 실행한다. 요청별 seller/actor/transaction은 객체에 보관하지 않는다.
 
-`OwnerSessions`는 기존 `so_session`을 매 요청 DB에서 확인한다. 쿠키 내부 형식은 `user UUID.32바이트 이상 난수의 base64url 표현`이다. user UUID는 auth RLS의 조회 selector일 뿐이며, **쿠키 전체의 SHA-256**, 세션 종류/만료/회수/교체, 소유자/가입 완료, 현재 카카오 연결, 필수 동의와 현재 연결의 종료 요청을 확인한 뒤에만 tenant를 얻는다. CSRF도 SHA-256으로 비교한다. 토큰 발급·로그인·신규 TTL·활성 약관판 registry는 AUTH-1 범위다. 시험 fixture 발급 코드는 패키지 export나 런타임 경로에서 가져오지 않는다.
+`OwnerSessions`는 기존 `so_session`을 매 요청 DB에서 확인한다. 쿠키 내부 형식은 `user UUID.base64url 난수 문자열`이며 난수 부분은 32자 이상을 받는다(시험 발급은 32바이트 난수). user UUID는 auth RLS의 조회 selector일 뿐이며, **쿠키 전체의 SHA-256**, 세션 종류/만료/회수/교체, 소유자/가입 완료, 현재 카카오 연결, 필수 동의와 현재 연결의 종료 요청을 확인한 뒤에만 tenant를 얻는다. CSRF도 SHA-256으로 비교한다. 토큰 발급·로그인·신규 TTL·활성 약관판 registry는 AUTH-1 범위다. 시험 fixture 발급 코드는 패키지 export나 런타임 경로에서 가져오지 않는다.
 
 DB 연결은 기존 `DATABASE_URL`을 사용한다. 접속 역할은 소유자/BYPASSRLS 권한 없이 `sellerorder_auth`와 `sellerorder_app`으로 전환할 수 있어야 한다. 일반 업무 쿼리는 app 역할, 인증 쿼리는 auth 역할의 기존 RLS를 사용한다. 이 PR은 운영 역할·권한을 설정하지 않는다.
 
