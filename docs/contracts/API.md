@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-38 · API 판 `0.1.0-draft.5` · **계약 검토판, 구현 승인 아님**
-> 2026-12-14 · draft.4 승인 병합판에 R53 연결 일정 판·슬롯 순서·대표 연락처 조회 경계와 R52 잔여 설명을 반영. 저장/HTTP/worker 통합 검증은 후속 소비자 PR에서 수행.
+> 작업 T277-39 · API 판 `0.1.0-draft.6` · **계약 검토판, 구현 승인 아님**
+> 2026-12-14 · draft.5 승인 병합판에 R38/R39/R50⑤의 공급가 기록·비움·무변경 응답과 멱등 재생/CAS 순서를 명시. T277-36 저장·MAP-3 실제 HTTP/웹 검증은 후속이다.
 
 ## 1. 근거·판·범위
 
@@ -51,6 +51,16 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 | 대표 Supplier 목록·생성·수정 BE·worker | 기존 비공개 resolve의 목적 제한 서비스 인증·현재 세션/대표·seller/supplier 재인가·ID 대응, 타 tenant/공개·포털·실행기 거절. 키/암호문/contact_ref의 web 미전달, 필수 투영 불가503·no-store·평문 log/trace/event/receipt/outbox/캐시 미복제, 재생 시 현재 권한으로 재투영 |
 
 이 PR의 계약 시험은 저장 트랜잭션·실제 복호화/서비스 인증·실제 소비자 통합의 증거가 아니다. 개발 총괄이 검수·승인한 PR 판을 관련 DB/소비자 PR 전에 지정·인계한다. DB/worker 실행·키·인프라·기획 정책·공급가 T277-39 및 R40 직렬 순서는 이번 범위에 포함하지 않는다.
+
+### T277-39 입력·호환성·후속 인계 (R38/R39/R50⑤)
+
+착수 기준 `origin/main`은 [PR #29](https://github.com/tom783/sellerOrder/pull/29) 병합 `e98b253d1a7473da973f60f2aeb9c08e7357ab33`이며 전용 워크트리 HEAD와 같다. [PR #26](https://github.com/tom783/sellerOrder/pull/26) 병합 `f45d5d62a0105583c4fa93aabc37bb8c6fb49008`과 두 선행 병합이 모두 작업 기반의 조상임을 확인했다. draft.4→5의 연결 일정·연락처 계약을 유지하고 공급가만 구체화한다. 정책 원본은 [PR #19](https://github.com/tom783/sellerOrder/pull/19)의 BR-018·TRN-PRD-11/12, 저장 입력은 R39의 DB draft.6 지정 `982de666a3dab4eadb1359fc77346ab7619ed9f0`·GAP-12와 원장 T277-36이다. R50⑤의 응답 코드/형태는 아래 §11에서 확정한다.
+
+기존 `200 SalesOption`·`SalesOption.supplyCost: SupplyCost`와 세 필드의 wire 형태를 유지한다. `SupplyCostVersion`은 같은 현재판/무기록 투영을 명명한 스키마이며 `SupplyCost`가 이를 함께 검증한다. 새 응답 envelope·이력 ID·valueState·독립 cost revision을 추가하지 않는다. 실제 기록·무기록의 의미를 구체화한 behavioral 계약이고 기존 0원·null 허용과 필수 필드를 보존한다. codegen/공급가 기능 타입·mock 생성기는 기준판에 없어 재생성 산출물은 없다. 기존 계약 시험 경로에 회귀를 추가하며 실제 라우트·DB·소비자는 바꾸지 않는다.
+
+대표 대안은 실제 기록201/무변경204 또는 공급가 전용 DTO/envelope다. 둘 다 기존 PUT의 `200 SalesOption` 소비를 바꾸고 무변경 뒤 옵션 쓰기 판을 별도로 얻어야 하므로 기존 형태를 선택했다. 멱등 재생은 공통 서버 스타일의 현재 재인가→기존 결과 참조→CAS 순서를 따르며, 공급가 참조는 **원 접수 당시 판**으로 고정한다. 현재 권한으로 정제한다는 말이 이후 최신 공급가/옵션 판 재조회를 뜻하지 않는다. F-1의 구 If-Match 파서/지문 전환은 여전히 소비자 후속이며 이 계약 시험이 해당 전환을 실행한 것은 아니다.
+
+T277-36에는 §11의 결과·실패·결제 경계 표와 OpenAPI `x-supply-cost-contract` 사례를 전달한다. R39의 최초0행·value/cleared 제약·최초판 UNIQUE·기존 행/금액/ID/FK·불변 이력, 최초 실제 값의 늦은 소급 책임을 유지한다. 옵션 잠금/CAS·동일 잠금 순서·서버 사건 시각/증가 경계·충돌 처리를 제한 쓰기 함수/guard와 공동 계약하고, 과거 cost_version_id를 최신으로 일괄 교체하지 않는다. 구 reader의 비NULL 가정을 전환한 뒤 새 writer를 연다. MAP-3는 승인 저장 계약 뒤 실제 HTTP/DB/웹에서 같은 사례와 원 결과 재생·최신 GET 분리를 검증한다. 저장·마이그레이션·정책의 새 의미는 이 PR에서 결정하지 않는다. 승인 문서 인계·리뷰 요청·병합·원장 완료는 조정자가 맡는다.
 
 ### 동료 계약 교환 판
 
@@ -793,7 +803,36 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 ### 공급가 비움·구간·집계의 외부 의미
 
-`PUT /sales-options/{salesOptionId}/supply-cost`는 body와 amountKrw가 필수다. `{ "amountKrw": null }`은 명시적 비움, `{ "amountKrw": 0 }`은 유효0원이다. 누락 body/키·음수·소수·문자·추가 필드는422, X-Expected-Revision 누락428·낡은 최초 판412, 같은 UUID 다른 digest409. 현재 권한 검사 뒤 동일 멱등 재생을 CAS보다 먼저 확인하며 같은 최초 정제 결과만 반환한다. 처음 실행의 옵션 잠금/CAS 뒤 fresh DB 시각으로 기존 경계보다 증가하는 새 경계를 정하고, 시각 충돌 시 과거 경계를 덮지 않는다. DB 시각·직렬화/증가 보장은 T277-36에서 구현한다.
+`PUT /sales-options/{salesOptionId}/supply-cost`는 body와 amountKrw가 필수다. `{ "amountKrw": null }`은 명시적 비움, `{ "amountKrw": 0 }`은 유효0원이다. 누락 body/키·음수·소수·문자·추가 필드는422, 깨진 JSON은400이다. 성공은 모든 결과에서 **200 `SalesOption`**, `application/json`, `Cache-Control:no-store`, `X-Request-ID`, `Idempotency-Replayed`를 반환한다. `supplyCost`는 해당 접수 결과의 `SupplyCostVersion` 투영이고, 현재 쓰기 판은 상위 `SalesOption.revision`이다. 이 판은 `sale_options.mutation_revision`이며 공급가 이력 ID·행 개수·시각·HTTP ETag가 아니다. 실제 새 공급가판 추가는 옵션 root를 같은 transaction에서 한 번 올리고, 아래 clear 무변경은 유지한다. 의존 root 전파는 기존 R42/R43 규칙을 따른다.
+
+| 결과(새 키·유효 CAS) | HTTP/본문 | supplyCost | revision·새 기록 | Idempotency-Replayed |
+| --- | --- | --- | --- | --- |
+| 최초 실제 숫자 기록(0원 포함) | 200 SalesOption | Money·T0·null | 옵션 판 +1·최초 수치판 추가 | false |
+| 후속 숫자 기록/비운 뒤 재입력 | 200 SalesOption | Money·Tn·Tn | 옵션 판 +1·수치판 추가 | false |
+| 수치가 있던 값 실제 비움 | 200 SalesOption | null·Tc·Tc | 옵션 판 +1·비움판 추가 | false |
+| 처음부터 미입력인 값 비움 | 200 SalesOption | null·null·null | 판 유지·공급가 행0 유지 | false |
+| 이미 빈 값 다시 비움 | 200 SalesOption | 기존 null·Tc·Tc | 기존 판/시각 유지·추가 이력0 | false |
+| 동일 키/동일 지문 재생 | 원 결과200 SalesOption | 원 접수 결과 그대로 | 원 접수의 판·시각, 새 효과0 | true |
+
+새 키로 빈 값을 다시 비운 정상 무변경도 새 접수 결과를 남기므로 `Idempotency-Replayed:false`다. 같은 키/같은 본문만으로 지문 일치를 가정하지 않는다. 공통 지문에는 경로 대상·의미 쿼리·입력과 **최초 X-Expected-Revision**도 들어간다. 같은 키에 amountKrw나 최초 예상 판을 바꾸거나 헤더를 빠뜨리면409 `IDEMPOTENCY_KEY_REUSED`다. null과0은 서로 다른 입력이다.
+
+검사 순서는 공통 서버의 인증·CSRF·입력·현재 대상 권한·receipt·효과 구조에 맞춘다. 재생과 무변경도 현재 세션/대표·Origin/CSRF·대상 권한 검사를 생략하지 않는다. 아래 순서는 정상 서비스 상태의 요청 검사 우선순위이며 전역 429/503 제어의 새 우선순위를 정하지 않는다.
+
+| 순서 | 조건·겹치는 실패 사례 | HTTP/code·본문 |
+| --- | --- | --- |
+| 1 | 세션 무효, 대표 아님 | 401 UNAUTHENTICATED 또는403 OWNER_REQUIRED / Problem |
+| 2 | Origin/CSRF 실패 + 기존 receipt·변조 키·낡은 판 | 403 CSRF_INVALID / Problem |
+| 3 | 멱등키 누락/UUID 형식 오류 + 본문·판 오류 | 400 IDEMPOTENCY_KEY_REQUIRED / BAD_REQUEST / Problem |
+| 4 | 깨진 JSON / 본문 미제출·스키마 실패 + 기존 receipt·낡은 판 | 400 BAD_REQUEST / 422 VALIDATION_FAILED / Problem |
+| 5 | 현재 대상 없음/타 seller + 기존 receipt·낡은 판 | 404 NOT_FOUND / Problem, 타 seller 존재 미노출 |
+| 6 | 같은 키 다른 유효 지문 + CAS 누락·낡은 판 | 409 IDEMPOTENCY_KEY_REUSED / Problem |
+| 6 | 같은 키/동일 지문 + 이후 다른 요청이 변경한 현재 판 | 원200 SalesOption, CAS 재검사·새 효과 없음 |
+| 7 | 기존 receipt 없는 새 키: 예상 판 누락/형식·범위 오류/현재 판 불일치 | 428 PRECONDITION_REQUIRED / 400 BAD_REQUEST / 412 VERSION_CONFLICT / Problem |
+| 8 | CAS 통과 후 실제 변경 또는 빈 값 clear | 위 성공 표. 무변경 판정도 CAS 뒤 |
+
+Problem은 공통 필수 `type,title,status,code,traceId,retryable`와 허용 선택 필드만 사용한다. 412의 `currentRevision`은 권한 검증 후 제공 가능한 현재 옵션 root 판이며 새 키와 재조회 결과로 다시 사용자 행동을 시작한다. 이미 빈 상태여도 다른 새 키로 오래된 판을 보내면412이고200 무변경으로 숨기지 않는다. 같은 키/동일 지문의 원 결과 재생은 이후 최신값 조회가 아니다. 예를 들어 비움 접수 결과가 revision10·Tc이고 다른 요청으로0원·revision11·Tr가 됐더라도 원 키/본문/최초 판의 재생은 revision10·비움 Tc다. 최초 미입력 clear의 원 결과도 이후 값이 생겼다고 바꾸지 않는다. 최신 상태는 `getSalesOption`으로 별도 조회하고 웹은 과거 재생 판으로 최신 화면을 덮지 않도록 재조회한다. receipt에는 공통 상태/정제 결과 참조를 쓰되 원 판을 식별·복원할 수 있어야 하며 최신 SalesOption만 조회해 원 결과를 대체하지 않는다.
+
+처음 실행의 옵션 잠금/CAS 뒤 fresh DB 시각으로 기존 경계보다 증가하는 새 경계를 정하고, 시각 충돌 시 과거 경계를 덮지 않는다. DB 시각·직렬화/증가 보장·충돌 처리는 T277-36 공동 저장 계약/검증 대상이다.
 
 | 상태 | amount | recordedAt | effectiveFrom |
 | --- | --- | --- | --- |
@@ -802,7 +841,22 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | 이후 수치/재입력판 | Money(0원 허용) | 서버 시각 Tn | 같은 Tn |
 | 비움판 | null | 서버 시각 Tc | 같은 Tc |
 
-세 키는 항상 required nullable이며 행 없음과 비움은 시각으로 구분한다. 수치를 한 번도 적지 않은 옵션에만 최초 수치 소급을 허용한다. 예: 최초9000원 T0 → 비움 Tc →0원 재입력 Tr이면 결제시각<Tc는9000원, **[Tc,Tr)는공급가 미상**, Tr 포함 이후는0원이다. 재입력값을 빈 구간이나 과거 숫자판에 소급하지 않는다. 행 없음/이미 비움에 clear를 반복하면200 무변경으로 amount/시각/판/revision을 유지하고 무의미한 비움판을 만들지 않는다. 같은 UUID/digest 재생도 새 판/시각을 만들지 않는다.
+`SupplyCostVersion`과 기존 이름 `SupplyCost`는 위 세 키를 항상 required nullable로 갖는다. `amount`가 수치이면 원시 정수가 아니라 `{currency:"KRW",amount:원단위안전정수}`다. 전부 null인 형태는 **실제 기록/판이 없음**이며 가짜 최초 비움판·시각을 뜻하지 않는다. 실제 기록은 recordedAt가 반드시 UTC Z 시각이고, effectiveFrom:null은 최초 실제 수치판에서만 허용한다. 이후 수치·비움은 effectiveFrom=recordedAt다. JSON Schema는 필드 조합을 검사하며 두 필드 동등성·최초판 자격/한 번·증가 경계는 별도 의미 불변식으로 T277-36/소비자가 보장한다. 이 DTO에는 이력 ID/revision이 없고 CAS는 상위 옵션 판을 쓴다.
+
+수치를 한 번도 적지 않은 옵션에만 최초 수치 소급을 허용한다. 행 없음/이미 비움에 clear를 반복하면200 무변경으로 amount/시각/판/revision을 유지하고 무의미한 비움판을 만들지 않는다. 같은 UUID/digest 재생도 새 판/시각을 만들지 않는다. 금액 기록 뒤 늦게 수집된 과거 결제도 해당 결제 구간을 고르며, 첫 실제 값이 늦게 입력됐을 때 기존 과거 주문 소급 책임을 유지한다. 과거 행과 cost_version_id를 최신값으로 일괄 교체하지 않는다.
+
+검증 사례는 YAML의 완전한 SalesOption 응답 예시 7종과 `x-supply-cost-contract`에 있다. T0 최초9000원 → T1 후속9500원 → Tc 비움 → Tr 0원 재입력의 결제 경계는 다음과 같다.
+
+| 결제 시각 | 적용 공급가·검증 조건 |
+| --- | --- |
+| 값 최초 입력 전, 아직 공급가 이력0행 | 모름. 최초/반복 미입력 clear는0행·null 시각 유지 |
+| 첫 실제 값 입력 후 결제<T0 또는 결제=T0 | 9000원. 첫 실제 값 한 번만 과거 소급 |
+| T0 이후~T1 직전 / 정확히 T1 | 9000원 / 9500원 |
+| T1 이후~Tc 직전 / 정확히 Tc | 9500원 / 모름 |
+| [Tc,Tr) / 정확히 Tr 및 이후 | 모름 / 유효0원, missingCostSaleCount에0원 제외 |
+| 최초 값 자체가0원인 별도 옵션 | 유효0원·최초판 소급. 모름과 구별 |
+
+재입력 Tr을 빈 구간/과거 수치판에 소급하지 않는다. 반복 clear·동일 키 재생은 Tc와 이력 수를 유지한다. TRN-PRD-12 검증 거절은 저장/판 변화 없이 필드 이유와 입력을 유지하는 소비자 사례다.
 
 `missingCostSaleCount`는 행 없음과 비움 구간의 판매 건수를 포함하고 유효0원은 제외한다. `supplyCostAmount`·`salesLessSupplyCost`는 유효 수치 공급가가 있는 같은 판매 부분집합만 계산한다. 전체 salesAmount에서 부분집합 비용을 빼 전체 차액처럼 표시하지 않으며 제외 건수를 함께 보인다. 숫자 이력·과거 결제구간 핀·취소/반품/교환 제외는 유지한다. 저장 제안은 R39의 value_state=value/cleared이며 물리 설계는 DB author가 확정한다. 현재 amount 비NULL DDL/구 reader가 이 뜻을 지원한다고 선언하지 않는다.
 
@@ -1139,7 +1193,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Command | **id**: string, **state**: string, **resourceId**: string/null, **jobIds**: string[], **acceptedAt**: string, **completedAt**: string/null, **errors**: FieldError[] |
 | FulfillmentSettings | **supplierId**: string/null, **scheduleTimes**: string[], **timezone**: string, **inheritProductDefaults**: boolean |
 | Product | **id**: string, **revision**: Revision, **name**: string, **thumbnailUrl**: string/null, **optionCount**: integer, **salesChannels**: string[], **todoCount**: integer, **urgentCount**: integer, **revenue**: Revenue, **fulfillment**: FulfillmentSettings, **lastCheckedAt**: string/null, **stale**: boolean |
-| SupplyCost | **amount**: Money/null, **recordedAt**: string/null, **effectiveFrom**: string/null |
+| SupplyCostVersion | **amount**: Money/null, **recordedAt**: string/null, **effectiveFrom**: string/null; 무기록/실제 기록의 허용 조합은 §11 |
+| SupplyCost | SupplyCostVersion과 같은 필드·검증, 기존 응답 이름 유지 |
 | SalesOption | **id**: string, **revision**: Revision, **productId**: string, **name**: string, **sku**: string/null, **components**: object[], **fulfillment**: FulfillmentSettings, **supplyCost**: SupplyCost, **revenue**: Revenue, **todoCount**: integer |
 | MappingSuggestion | **id**: string, **salesOptionId**: string, **source**: string, **confidence**: number, **reason**: string, **provider**: string/null, **createdAt**: string |
 | Listing | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **connectionId**: string/null, **salesChannel**: string, **externalProductId**: string/null, **externalOptionId**: string/null, **externalProductName**: string, **externalOptionText**: string, **mappingState**: MapState, **quantityMultiplier**: integer, **price**: Money/null, **rawSaleState**: string/null, **lastCheckedAt**: string/null, **stale**: boolean, **waitingOrderCount**: integer, **nextDispatchAt**: string/null, **suggestions**: MappingSuggestion[], **externalUrl**: string/null |
@@ -1304,6 +1359,22 @@ revision은 여전히 r7-draft-2026-12-12, 정책판은 원장의 BR별 version�
 [PR #24](https://github.com/tom783/sellerOrder/pull/24) 병합 `ef070c7679d1a994a770fb60d19a980696784570` · TRN-EXC-12/SCN-EXC-07. 기획 원문/원장 SHA는 각각 `a2636b5fdfbaac89b143c981eb272d2d7893cc182715e369d730b27092628819` / `5b29bd1bf37f5bb32d15850b96b3a7a35f185316eb19876c305f4f72c14127b4`다. 비공개 enqueue 절대시각·수집 지연 DTO·경합/알림0은 R47/R48 확정 전달을 소비하며 실제 DB/F-2 완료가 아니다.
 
 ## 13. 검증·핵심 가치 확인
+
+### T277-39 V2 공개 계약 검증
+
+검증 출처: T277-39 전용 워크트리 · 기준 main/PR29 병합 `e98b253d1a7473da973f60f2aeb9c08e7357ab33` · 선행 PR26 병합 `f45d5d62a0105583c4fa93aabc37bb8c6fb49008` · 실제 PR head/동일 head CI는 PR 본문에 고정한다. Node26.15.0·pnpm12.29.0의 작업 전용 실행 경로와 frozen lockfile을 사용했다. 전역 도구·lockfile·CI scope/워크플로는 바꾸지 않았다.
+
+| 검증 명령/범위 | 로컬 결과·해석 |
+| --- | --- |
+| `pnpm ci:contract` | 117건(기존48+공급가69). 실제 YAML 요청/완전한 SalesOption 응답7종·SupplyCostVersion의 required/null/Money/시각 조합·0원/미입력·무변경/재생/실패 선언·결제 경계 모델 검증. 13개 실패 사례는 공용 `problemResponse`를 실제 실행해 code/status/Problem 형태도 대조. 공급가 HTTP 라우트 실행은 아님 |
+| `python -m openapi_spec_validator docs/contracts/openapi.yaml` 및 JSON Schema2020-12/FormatChecker 보조 대조 | 전체 parser 성공. 중복키 거절·operationId151개 유일·schema153개 메타 검증, 요청/응답/스키마 예시14종, 기존 SupplyCost 허용 집합625개 경계 표본 동등. 다른 operation/schema·공통 오류/인증/헤더 불변, 선행 병합 조상 관계 포함 보조 확인793개 |
+| `npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal` | 전체 문법/참조 오류0·기존 경고14, 기준판과 rule/pointer 동일 |
+| `pnpm lint`, `pnpm typecheck`, `pnpm unit`, `pnpm build` | 정적 검사·전체 타입·단위21건·local/Next 빌드 통과. 원격 결과는 PR head 검증에 함께 고정 |
+| `python3 scripts/ci/check-planning.py`, `python3 -m unittest discover -s scripts/ci -p test_scope.py`, `git diff --check` | 기획 원장/투영/hash 일치·경로 판정7건·차이 공백 검사. 기획 변경 없음 |
+
+기존 CI는 `docs/contracts/openapi.yaml` 변경을 CONTRACT_INPUTS로 판정하고 새 계약 시험 파일도 코드 변경이므로 실제 contract 단계를 실행한다. 필수7잡 녹색만으로 실행 여부를 추정하지 않고 해당 PR head의 contract 로그에서 OpenAPI lint와117건 실행을 확인한다. 원격 기존 HTTP/PG 기반 통합과 DB 검증·브라우저 명령 미구현의 범위도 PR 본문에서 구분한다. 재생/CAS 우선순위는 계약 선언·사례 검증이며 실제 경쟁 요청·옵션 잠금·서버 사건 시각·불변 receipt 결과 참조/구 reader 전환·최초 늦은 소급·결제 FK 핀·MAP-3 화면은 승인 저장 계약 뒤 별도로 실행해야 한다.
+
+CORE_VALUE 끝 점검: 공급가는 상품→판매 옵션 안에서 기록하고 본 자리 응답을 유지한다. 미입력/비움 구간은 모름·null이며 유효0원을 누락으로 세지 않는다. 차액은 같은 판매 부분집합의 수수료·배송비 전 금액으로 유지하고 이익/마진으로 부르지 않는다. 상품/옵션/판매 계층·오너 결정·기획 정책·화면 구조를 변경하지 않았다. 위키는 `project wiki-flush sellerOrder --into <현재 워크트리>`로 대기 T277-38 한 줄만 반영했고 T277-39 원장을 닫지 않았다.
 
 ### R50 지정 수정·실제 소비자 검증
 
