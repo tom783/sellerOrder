@@ -2,7 +2,7 @@
 
 # T277-17 G09-A~L 저장 설계 수렴 초안
 
-상태: **개발 총괄 등급 2 사전 검토 전**. 이 문서는 새 설계 문서이며 DB.md·schema·migration 확정판이 아니다. G09-A~L의 해소/제외 승인은 아직 없다. 첫 구현 경계는 R40의 **A·B·C·H**다. 나머지 항목은 아래 대조표에서 계속 추적한다.
+상태: **R42 수정 조건부 모델 승인, R43·T277-26 실제 병합·API draft.4 지정 입력 대기**. 이 문서는 설계 문서이며 DB.md·schema·migration 확정판이 아니다. G09-A~L의 구현 해소/제외 판정은 아직 없다. 첫 구현 경계는 R40의 **A·B·C·H**다. 나머지 항목은 아래 대조표에서 계속 추적한다.
 
 ## 1. 입력 판·실제 파일·소비자
 
@@ -15,7 +15,7 @@
 | Y = `docs/contracts/openapi.yaml` | draft.3, `413502a4b1404d22c96ae938c265dab5a4eb913a2c515bc3ba1a0140535b526b` |
 | S = `packages/db/schema.sql` | PostgreSQL 17.12 dump, `5a085bab2cf0ba889d3a03db828a6fd78f64e47613d9549a3c3ae12d8f524710` |
 | P = `docs/tech/P3_PLAN.md` | p3-plan-1, 작성 commit `044eeb91ebe7f8db9a089dfd59c1628940fcd36a`, [PR #17](https://github.com/tom783/sellerOrder/pull/17)은 고정 main의 선행 병합 |
-| 初期 migration | `20261213133000_initial.sql` / `1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939` |
+| 초기 migration | `20261213133000_initial.sql` / `1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939` |
 | 보안 후속 migration | `20261213140000_snapshot_context_and_function_defaults.sql` / `4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da` |
 | 선행 실제 DB 증거 | [T277-16 M05](https://github.com/tom783/sellerOrder/blob/b2b61a90b8ed10f03746a6a63c419f5587d7f50a/docs/db/evidence/T277-16-m05.log), [T277-24](T277-24-verification.md). 기존 시험 결과이며 이번 변경의 실행 결과가 아니다. |
 
@@ -23,11 +23,25 @@
 
 `apps/`와 `packages/contracts/`를 검색한 고정 main에는 G09 모델을 소비하는 업무 repository/query가 없다. `packages/contracts/src/index.ts:1`은 Job 봉투가 이후 PR이라는 placeholder이고, `packages/db/src/index.ts:9`는 Kysely 연결만 제공한다. persistence 타입은 `packages/db/src/database.ts`, schema 생성/검사 소비자는 `packages/db/scripts/{generate-types,schema-snapshot,verify-constraints,verify-migrations}.ts`다. 미병합 다른 워크트리 코드로 소비자 구현을 추측하지 않는다. 향후 BE/타입/화면 소비자는 P의 F-2·CONN/COL/MAP/PO/POR/CLM/EXC/RUN/INT 표로 특정한다.
 
-추가 지시 R40(`msg_a58698c0cfc1`)와 원장 읽기(T277-34·35·36)로 확정된 **직렬 순서**는 T277-26 병합 → T277-17 1차 A·B·C·H 병합 → T277-34 계정 종료/재동의 → T277-36 공급가 비움 → T277-35 공개 선택 원본이다. 이는 모델 승인이 아니다. T277-34/35/36·API draft.4·기획 PR #19는 이번 구현에 흡수하지 않는다. 별도 [R39 정적 검토](T277-17-r39-review.md)는 비교 자료이며 그 문서의 미병합 기획을 본 초안의 승인 정책으로 사용하지 않는다.
+추가 지시 R40(`msg_a58698c0cfc1`)와 원장 읽기(T277-34·35·36)로 확정된 **직렬 순서**는 T277-26 병합 → T277-17 1차 A·B·C·H 병합 → T277-34 계정 종료/재동의 → T277-36 공급가 비움 → T277-35 공개 선택 원본이다. R40 자체는 모델 승인이 아니다. T277-34/35/36의 구현·API draft.4 작성·기획 PR #19 변경은 이번 작업에 흡수하지 않는다. 이후 지정되는 API draft.4는 §1.1의 소비 입력으로만 사용한다. 별도 [R39 정적 검토](T277-17-r39-review.md)는 비교 자료이며 그 문서의 미병합 기획을 본 초안의 승인 정책으로 사용하지 않는다.
+
+### 1.1 R42 승인 판과 남은 관문
+
+개발 총괄 R42 답 `msg_823fb1299ac5`를 조정자 전달 `msg_eeaf792d8853`으로 받았다. 검토 입력은 본 문서 **`70dd826fba151a9f68ce86d5fc51c0a52ecb72a6`의 §3~7**과 위 고정 main이다. 아래는 **정적 모델의 수정 조건부 승인**이며 실제 DB·CI·운영 판정이 아니다. 조정자 선행 조건 `msg_b4855a16330e`의 미리보기 입력판/파생 자산 구분도 H에 반영했다.70dd826의 원문과 기존 정적 대조 로그는 그 고정 commit에서 재현할 수 있다.
+
+| 대상 | 승인/수정 조건 | 아직 열려 있는 것 |
+| --- | --- | --- |
+| A | 상태 version 유지·별도 root mutation_revision, migration의 명시적 전파 DAG, 고정 root 종류 순서→UUID 오름차순 잠금, 직접 대입·감소·재초기화 DB 거부. Batch/PortalBatch/BatchLine 공통 batch CAS의 재조회 비용을 1단계에 수용. 동적 GET ETag는 별도로 약한 ETag 또는 생략 | API draft.4의 CAS/ETag 문구·numeric codec·R43 의미 답. 다른 revision DTO는 각 모듈 첫 구현 전 추가 대조하며 자동 제외 없음 |
+| B | schedule_settings/default slots와 기존 scope 실행 창 snapshot·진행 예산 보존 | defaultTimes·선택 수집·자동 확인 적용 범위는 API/기획 답 전 미정. 기본값 주입 금지 |
+| C | 연락처 암호문 키는 F-4a worker 전용 로컬 비밀 경계, web에는 키 없음. 현재 supplier_connection 선택 UNIQUE/부분 UNIQUE를 **1차 PR에서 확정**. contact_ref/confirmation_due_rule 조사 전 변환 금지 | 구체 현재 연결 선택 및 보고·연락처 의미 R43 답. V2에 평문 연락처의 event/receipt/outbox/log 유출 부재를 포함하되 실제 web/worker 암호화 통합은 별도 실증 |
+| H | enqueue 입력 snapshot 고정·attempt 참조. 미리보기 생성/asset 연결은 batch mutation_revision 증분에서 제외. 생성 기준 batch_revision보다 현재 판이 높으면 stale. supplier.upload 양식 판도 입력에 고정 | target 없는 supplier.tracking 결과는 결합 금지·API 수정 전 writer 차단. 다른 입력/시각 의미는 R43 답 |
+| PR·검증 | A·B·C·H 하나의 후속 migration PR, 추정 backfill 금지·§6 V2/DevOps 인계 승인. A 답이 늦으면 F-2용 H만 별도 PR로 먼저 낼 수 있음 | H 분리는 R40 직렬 순서/후속34·36·35 개방 승인이 아님. G09-I는 F-2 전 필수, D·E·F·G·I·J·K·L 미해소 유지 |
+
+의존 구현을 열기 전의 조건은 **R43 답·정책 미정 해소, T277-26 PR #14 실제 병합 뒤 main/새 checksum 고정, A·H 조건을 소비한 API draft.4 지정 판**이다. 조정자 전달 시 PR #14는 OPEN·미병합이었다. API draft.4가 없으면 A 쓰기 CAS/ETag를 구현하지 않는다. 현재는 문서만 수정하며 미병합26 파일·새 정책/기본값·후속34/36/35 구현을 가져오지 않는다.
 
 ## 2. G09-A~L 전체 대조표
 
-모든 행은 **설계 제안·검토 대기**다. 추가 migration의 필요 여부는 현재 파일과 제안 모델의 차이를 뜻하며 실제 적용/해소 판정이 아니다. 보존 영향에서 새 TTL·삭제 정책은 정하지 않는다.
+아래는 전체 설계 대조표다. A·B·C·H의 모델은 §1.1 R42 조건부 승인을 소비하며 나머지는 검토 대기다. 추가 migration의 필요 여부는 현재 파일과 제안 모델의 차이를 뜻하며 실제 적용/해소 판정이 아니다. 보존 영향에서 새 TTL·삭제 정책은 정하지 않는다.
 
 | ID·모듈/첫 소비자 | API DTO·쓰기/조회 | 현재 저장 근거(고정판) | 빠진 필드·관계·제약/제안 | 추가 migration | 기획·보관·tenant 영향/의존 |
 | --- | --- | --- | --- | --- | --- |
@@ -60,7 +74,7 @@
 | sale_options.mutation_revision | 이름/구성 SKU/수량, 공급처·일정 override, 상속 공급처·일정의 실제 변경, mapping 적용 및 공급가 이력 추가 | SalesOption/준비 행. 공급가 값/비움 구현 자체는36. 스케줄 slot·SKU 공급처 변경도 영향 옵션 root 전파 |
 | sales_listings.mutation_revision | 원문/판매 상태·가격 관측의 실제 값 변경, 활성 mapping 승인/대체/해제 | Listing/매핑 CAS. mapping_state 전이 version은 별도 유지 |
 | order_items.mutation_revision | 원 주문 상태·수량/연결/기한, 필요한 orders 결제/주문시각·판매경로 변경, recipient 가림/수정, 현재 이행의 변경/교체·송장/예약·claim·활성 차수 배정 | OrderItem/PortalLine. active run ID를 바꿔도 revision을 초기화하지 않음. 발송 snapshot과 현재 잠금/권한은 별도로 검사 |
-| purchase_orders.mutation_revision | 차수 설정/상태, 포함·제외·assignment/freeze, 해당 줄 item/이행의 회신/잠금/송장 변화, 유효 전달 사실/자산 미리보기 변경 | Batch/PortalBatch/BatchLine을 같은 보수적 batch CAS로 투영. 포함↔제외 때 다른 테이블의 같은 숫자로 revision이 되돌아오는 문제를 피한다. 줄 하나 변경도 전체 batch CAS를 무효화하는 비용을 API/BE가 확인 |
+| purchase_orders.mutation_revision | 차수 설정/상태, 포함·제외·assignment/freeze, 해당 줄 item/이행의 회신/잠금/송장 변화, 유효 전달 사실. **미리보기 생성/자산 연결은 증분하지 않음** | Batch/PortalBatch/BatchLine 공통 batch CAS의 재조회 비용을 R42가 1단계에 수용했다. 포함↔제외 때 다른 테이블의 같은 숫자로 revision이 되돌아오는 문제를 피한다. 줄 단위 CAS는 실사용 충돌 측정 뒤 별도 검토 |
 | suppliers.mutation_revision | 이름/연락처/채널·전송 모드/확인분/양식/플랫폼 구성 변경 및 자동 전환 자격에 쓰는 확인 실적 | Supplier·expectedSupplierRevision. 플랫폼 설정은 supplier를 먼저 잠그고 변경. 단순 heartbeat를 공급처 설정 CAS에 포함할지는 별도 확인 |
 | supplier_connections.mutation_revision / channel_connections.mutation_revision | 플랫폼/계정·방식 구성 또는 판매처 이름/operation/capability 구성·연결 상태/세대 변경 | SupplierPlatformConnection/Connection. 관측만의 변경을 강한 GET ETag로 표현하는 문제는 아래 미정 사항 |
 | schedule_settings.mutation_revision | 전역 설정과 그 기본 시각 child의 실제 변경 | ScheduleSettings. 상품별 일정 수정 때문에 무관한 전역 판을 증가시키지 않는 제안 |
@@ -69,7 +83,7 @@ DB trigger/제한 함수가 선언된 자식 변경을 같은 transaction에서 
 
 BE는 receipt 재생 여부를 먼저 확인하고 인증/가림은 매번 재검사한다. 신규 쓰기는 영향 root를 정해 안정된 종류/UUID 순으로 잠그고 예상 revision을 확인한 뒤 업무 쓰기·사건·outbox를 commit한다. 배열은 행별 부분 성공, 같은 옵션 내부 구성/공급처/시각은 원자적이다. DB에 직접 들어오는 잘못된 writer도 제약·revision propagation을 피하지 못하게 하고, 경합 deadlock은 전체 transaction rollback/retry로 다룬다. 구 소비자가 새 mutation_revision을 모르는 상태에서 stale expectedRevision 쓰기를 허용하지 않는다.
 
-**검토 필요:** Y 공통 Revision은 숫자와 강한 ETag를 같은 것으로 설명한다. Product의 기간별 revenue/todo·서명 URL·stale, PortalBatch의 grant·만료/권한에 따라 응답 표현이 달라진다. 이때 설정 CAS 숫자 하나를 전체 표현의 강한 ETag라고 주장할 수 없다. 추천은 쓰기 CAS 범위를 명시하고 동적 GET의 HTTP ETag를 분리/재정의하는 API 정정이다. 전체 표현 ETag까지 숫자와 일치시키려면 snapshot 식별/모든 변경 전파를 별도 설계해야 한다. **두 안 중 결정 전 A 해소로 보고하지 않는다.** 다른 revision-bearing DTO(Claim/Intake/Import/Runner/Job/HumanCheck/AITask/PortalReturn/RowResult)는 각 모듈 첫 구현 전에 쓰기 집합과 현재 state version 적합성을 추가 대조하며 자동 제외하지 않는다.
+**R42 판정/남은 API 관문:** Y 공통 Revision은 숫자와 강한 ETag를 같은 것으로 설명한다. Product의 기간별 revenue/todo·서명 URL·stale, PortalBatch의 grant·만료/권한에 따라 응답 표현이 달라진다. 이때 설정 CAS 숫자 하나를 전체 표현의 강한 ETag라고 주장할 수 없다. R42는 mutation_revision을 쓰기 전제 집합 CAS로, 동적 GET의 HTTP ETag를 별도 약한 ETag 또는 생략으로 정했다. 정확 문구/전송 표현은 풀스택 API draft.4가 소유하며 해당 판과 R43 답 전에는 구현하지 않는다. DB bigint 전체를 JSON 숫자에 손실 없이 담을 수 있다고 가정하지 않고, numeric revision의 범위/codec·상한 도달 처리를 API와 DB에서 맞춰야 한다. 이 쟁점은 G09-I recoveryEpoch의 정규10진 문자열 계약과 구분해 R43에서 확인한다. 다른 revision-bearing DTO(Claim/Intake/Import/Runner/Job/HumanCheck/AITask/PortalReturn/RowResult)는 각 모듈 첫 구현 전에 쓰기 집합과 현재 state version 적합성을 추가 대조하며 자동 제외하지 않는다.
 
 ### 3-B. 전역 일정 원본과 계정별 실행 snapshot
 
@@ -81,9 +95,9 @@ BE는 receipt 재생 여부를 먼저 확인하고 인증/가림은 매번 재�
 
 ### 3-C. 연락처·플랫폼 설정·관측을 구분
 
-제안하는 `supplier_contacts`는 `(seller_id,supplier_id)` PK·suppliers 복합 FK인 1:1 연락처다. 이름·휴대폰·선택 email은 역할 분리된 암호문이며 전달/본인확인에 필요한 검증된 phone 참조를 제공한다. 실제 연락처를 일반 event/receipt/outbox에 복제하지 않는다. 기존 `suppliers.contact_ref text NOT NULL`은 구 reader 호환만 유지하며 값의 실제 뜻을 조사하기 전 UUID/암호문으로 강제 변환하지 않는다. 임의 외부 주소록/공유 연락처 모델은 만들지 않는다.
+제안하는 `supplier_contacts`는 `(seller_id,supplier_id)` PK·suppliers 복합 FK인 1:1 연락처다. 이름·휴대폰·선택 email은 역할 분리된 암호문이며 전달/본인확인에 필요한 검증된 phone 참조를 제공한다. **R42 조건상 암호문 키는 F-4a의 worker 전용 로컬 비밀 경계에서만 읽고 web에는 키를 주지 않는다.** 실제 연락처를 일반 event/receipt/outbox/log에 복제하지 않는다. DB 저장/권한·유출 부재의 시험과 실제 web/worker 암호화 통합의 증거를 구분한다. 기존 `suppliers.contact_ref text NOT NULL`은 구 reader 호환만 유지하며 값의 실제 뜻을 조사하기 전 UUID/암호문으로 강제 변환하지 않는다. 임의 외부 주소록/공유 연락처 모델은 만들지 않는다.
 
-`suppliers.confirmation_due_minutes integer NULL CHECK (>0)`와 플랫폼의 명시적 method를 제안한다. 확인분 NULL은 아직 지정 근거 없음이고 +2시간 등 제안값으로 채우지 않는다. confirmation_due_rule 텍스트의 변환 가능한 값/불명 값과 API nullable externalAccountId ↔ 현재 S:2559 NOT NULL 차이를 조사하고 승인한다. 현 supplier_connections는 seller+supplier당 단일 행 UNIQUE가 없으므로(S:4536~4544) API의 단일 플랫폼 설정 조회와 맞는 현재 연결 선택/중복 방지 규칙도 확인해야 한다. 브라우저·수동 외 신규 API 능력을 추가하지 않는다. 외부 URL은 허용 registry에서 만들며 비밀번호·cookie 저장 열은 없다.
+`suppliers.confirmation_due_minutes integer NULL CHECK (>0)`와 플랫폼의 명시적 method를 제안한다. 확인분 NULL은 아직 지정 근거 없음이고 +2시간 등 제안값으로 채우지 않는다. confirmation_due_rule 텍스트의 변환 가능한 값/불명 값과 API nullable externalAccountId ↔ 현재 S:2559 NOT NULL 차이를 조사하고 승인한다. 현 supplier_connections는 seller+supplier당 단일 행 UNIQUE가 없으므로(S:4536~4544) API의 단일 플랫폼 설정 조회와 맞는 현재 연결 선택/중복 방지 규칙도 확인해야 한다. **R42 조건대로 UNIQUE 또는 부분 UNIQUE 선택을 1차 PR에서 확정하며 writer 개방 뒤로 미루지 않는다.** 브라우저·수동 외 신규 API 능력을 추가하지 않는다. 외부 URL은 허용 registry에서 만들며 비밀번호·cookie 저장 열은 없다.
 
 `runner_scope_login_reports`는 `(seller_id,runner_device_id,device_key_generation,scope_id)`의 최신 보고만 갖는다. runner/scope의 tenant FK, 현재 키·회수 상태와 동일 scope의 connection XOR를 검사한다. state는 기존 3종·checked_at nullable·received_at DB 시각이다. 원 기기 보고와 현재 기기 보고를 섞지 않는다. 서버 token의 인증된 기기·수신 시각으로 귀속하고 클라이언트 checkedAt로 권한/유효기간을 늘리지 않는다. 세션 점검 명령의 현재 scope와 대응하며 토스 연결의 loginState는 브라우저 보고에서 만들지 않고 해당없음으로 투영한다.
 
@@ -91,7 +105,7 @@ BE는 receipt 재생 여부를 먼저 확인하고 인증/가림은 매번 재�
 
 ### 3-H. 실행 고정 입력·관측·파일 관계
 
-이번 실행 입력과 이동 가능한 collection_checkpoints를 분리한다. `job_input_snapshots`는 `(seller_id,job_id,input_revision)` UNIQUE·kind/input schema 판/생성근거를 가진 불변 입력이다. kind별 최소 실제 컬럼/관계는 아래와 같다. 핵심 FK/집계 대상은 JSON 봉투로 저장하지 않는다. snapshot을 언제 확정할지(예약 생성 vs 최초 인수)는 BE의 실제 scheduler 기준으로 합의하되 **결과를 받기 전 반드시 확정**하고 이후 checkpoint/상품 현재값으로 재작성하지 않는다. 추천은 enqueue 때 의미 범위·대상을 고정하고 attempt는 그 입력을 참조하는 방식이다.
+이번 실행 입력과 이동 가능한 collection_checkpoints를 분리한다. `job_input_snapshots`는 `(seller_id,job_id,input_revision)` UNIQUE·kind/input schema 판/생성근거를 가진 불변 입력이다. kind별 최소 실제 컬럼/관계는 아래와 같다. 핵심 FK/집계 대상은 JSON 봉투로 저장하지 않는다. **R42 승인대로 enqueue 때 의미 범위·대상을 고정하고 attempt는 그 입력을 참조한다.** 이후 checkpoint/상품 현재값으로 입력을 재작성하지 않는다. retry/page cursor와 빈 필터의 구체 의미는 R43 답을 기다린다.
 
 | Task kind | 불변 입력의 typed 원본 제안 | 검증/재시도 경계 |
 | --- | --- | --- |
@@ -109,7 +123,17 @@ job_attempts는 확정 input_revision의 같은 job FK를 참조하고 관측/�
 
 JobProgress는 기존 attempt+progress_sequence UNIQUE·digest·event를 유지하고 stage/completed_items/total_items를 typed 저장한다. 기존 DTO의 각 count>=0을 보장한다. completed<=total처럼 아직 없는 정책을 DB CHECK로 추가하지 않는다. 입력 건수는 업무 완료 증거/외부 성공이 아니다.
 
-`batch_preview_assets(seller_id,batch_id,batch_revision,asset_id,created_at)`는 batch+작성 판의 파일 연결이며 같은 batch 판의 조회 대상 하나를 UNIQUE로 정하는 안이다. asset 목적=batch_export·사용가능·tenant 일치와 실제 파일 소속을 검사한다. generation 실패 때 옛 판의 미리보기를 현재 판이라고 응답하지 않는다. T277-26의 intake/주문 파일 membership·기한을 대체하지 않고 그 기한을 소비한다. 양식/미리보기는 H에서 연결을 만들되 표시명/검사 오류는 E가 필요하다.
+`batch_preview_assets(seller_id,batch_id,batch_revision,asset_id,created_at)`의 batch_revision은 **미리보기 생성에 사용한 불변 입력판**이다. 현재 purchase_orders.mutation_revision과 파생 자산의 식별/생성 근거를 구분한다. R42대로 생성 요청·파일 생성·자산 연결/완료만으로 mutation_revision을 증가시키지 않는다. 이 관계를 §3-A의 증분 DAG에서 제외해 ‘판 n으로 생성→연결 때문에 n+1→완료 직후 stale’ 순환을 막는다. input의 현재판을 참조하는 가변 FK 때문에 과거 생성근거가 무효화되지 않도록 batch 소속 FK와 불변 생성근거의 보장을 구분한다.
+
+같은 batch 입력판의 조회 대상 하나를 UNIQUE로 정하는 안과 재생성 결과 선택은 API/BE 의미 검토를 계속 받는다. 파생 asset ID/생성 근거를 쓰기 CAS 숫자와 합성하지 않는다. asset 목적=batch_export·사용가능·tenant 일치와 실제 파일 소속을 검사한다. 생성 기준 batch_revision이 현재 mutation_revision보다 낮으면 stale이며 현재판 미리보기로 응답하지 않는다. generation 실패 때 옛 판의 파일을 현재판이라고 채우지 않는다. T277-26의 intake/주문 파일 membership·기한을 대체하지 않고 그 기한을 소비한다. supplier.upload는 enqueue 입력 snapshot에 고정한 양식 파일 판을 쓰며 미리보기 파일의 완료/교체를 양식 판 변경으로 해석하지 않는다. 양식/미리보기는 H에서 연결을 만들되 표시명/검사 오류는 E가 필요하다.
+
+아래는 문서상 상태 추적으로 확인할 승인 조건이며 **실제 DB 시험 결과가 아니다**. 후속 V2 H가 동일 조건을 실행해야 한다.
+
+| 상황 | 입력판과 파생 결과 | 요구되는 판정 |
+| --- | --- | --- |
+| 생성 중 업무 입력 불변 | batch n → 입력 n의 asset A 연결 → batch n 유지 | A 연결 자체로 stale이 되지 않음 |
+| 생성 중 포함/제외 등 업무 입력 변경 | batch n으로 생성 시작 → batch n+1 → 입력 n의 A 완료 | 생성근거 n 보존·stale. 완료가 현재판을 n으로 되돌리거나 자동 n+2로 올리지 않음 |
+| 동일 입력의 재생성 | batch n → 입력 n의 A/B 생성 | 파생 결과 식별/선택만 처리. batch n 유지. 정확 재생/현재 결과 선택 규칙은 R43/후속 검토를 소비 |
 
 Job.decisionReason은 선택한 실제 state_event.reason_code와 판정판/등록된 문구에서, resumeScheduledAt은 해당 이월 이유가 있는 jobs.available_at에서 투영한다(A:410~414). urgentAt은 해당 결정 시 실제 order/claim/batch 기한과 BR-014 기준을 참조/고정한다. supplierCutoffAt의 현 기획/설정에 확인 가능한 원본은 없으므로 새 마감 정책을 만들지 않으며 unknown/null 유지 여부를 검토받는다. Batch.deliveredAt/deliveryEvidence는 현재 유효 시도의 confirmation_kind·confirmed_at을 함께 선택하고, confirmedAt은 유효한 행별 확인이 차수 전체를 충족한 시각을 기록/투영하는 안이다. 단순 MAX/최신 callback을 전체 확인으로 추측하지 않는다. 어떤 fact가 전체 확인을 구성하는지 기존 BEH-PO/부분 회신과 API의 단일 시각 의미를 함께 고정해야 한다.
 
@@ -133,7 +157,7 @@ P:87의 ‘한 번에 DB migration PR 하나’와 P:213~241의 순서를 소비
 | 경계 | 포함/첫 소비자 | 선행/계약 인계 |
 | --- | --- | --- |
 | 0: T277-26 | draft.6의 승인 보관·파기 파일/primitive | 이 워커는 PR/미병합 작업 내용을 가져오지 않는다. schema/DB.md/migration 번호 점유 없음. 실제 병합 head·로그를 조정자가 주면 origin/main을 재고정하고 새 증분과 교차 검토 |
-| 1: T277-17 1차 DB PR | **A·B·C·H** root CAS/전역 설정/공급처·관측/Job 입력·관측·자산 관계 + 각 제약·인계 | 본 초안 모델 사전 검토 + API/BE의 §7 답 +26 실제 병합. 모듈 순서는 H→F-2, A/B/C→CONN/COL/MAP/PO. 하나의 후속 migration으로 묶되 필요하면 조정자가 다시 경계 승인 |
+| 1: T277-17 1차 DB PR | **A·B·C·H** root CAS/전역 설정/공급처·관측/Job 입력·관측·자산 관계 + 각 제약·인계 | R42 조건 충족 + R43/API draft.4 지정 판 +26 실제 병합. 모듈 순서는 H→F-2, A/B/C→CONN/COL/MAP/PO. 하나의 후속 migration PR이 기본이며 R42는 A 답이 늦을 때 F-2용 H만 먼저 내는 세부 PR 분리를 허용. R40 직렬 순서는 유지 |
 | 별도 직렬 작업 | **T277-34 → T277-36 → T277-35** | 지정 API draft.4/기획판·R39를 각 새 작업이 소비. 이번 워커 미구현. 전체 파기 실증27 전 재가입 차단 유지 |
 | T277-17 후속 2 | I(API 표현), J(COL-2 활동), E(PO-2 파일) | I는 F-2 구현 전에 API 수정. J는 COL-2 활동 칸 전, E는 PO-2 전. 1차 PR이 M1 모든 화면을 무조건 개방하는 것은 아님 |
 | 후속 3 | D(CLM-1)·F(POR-2) | M2 첫 모듈 전, typed snapshot/회신·import/행 재생 각각 검토 가능한 DB PR로 직렬화 |
@@ -156,15 +180,17 @@ V2(공개 DB 계약/스키마 변경)는 PostgreSQL17 격리 Unix socket·합성
 | 이전 revision upgrade |26까지인 별도 DB에 대표 기존 supplier/일정/Job/관계 데이터를 넣어 후속 적용. 기존 ID/금액/상태·시각/PII·권한·과거 history가 유지되는지 비교. 의미 불명 기존 값은 조용히 변환하지 않는 실패 경로도 실행 |
 | schema/history/drift·재실행 | dump/ACL/기본 ACL/생성 타입·파일 checksum·history/status 대조. 동일 migrate 재실행 때 추가 history/업무 변경0. 임시 열/권한 drift의 실제 탐지·원복. 기존 도구를 재사용하고 변경 영향에 맞게만 확장 |
 | A | 부모/자식 각각 정상 증분·상태 version/event 분리, 포함/제외·active run 교체에도 옛 CAS 무효, rollback 때 revision도 rollback. 두 session 동일 root 경쟁의 성공/실패와 receipt 재생 무증분. tenant 교차/직접 revision 감소·임의 overwrite 거부 |
-| B/C | 선택 주기<15/동일 창/익일 flag·빈/중복 default slot 거부, 기존 진행 창/예산 보존. 타 supplier/scope/device 세대·회수·교차 tenant 보고 거부. 설정/연락처 CAS 원자성, NULL·불명 값의 승인 없는 변환 거부 |
-| H | 잘못된 kind 입력·다른 Job/attempt/target/supplier/batch/file/shipment revision 참조 거부. 정상8종/재시도 입력 고정, snapshot 수정 거부, mutable checkpoint 이동 뒤 과거 입력 불변. progress 같은 sequence/digest 재생·다른 digest/옛 세대 거부, counts 경계·관측 unknown 보존·미리보기 판 일치 |
+| B/C | 선택 주기<15/동일 창/익일 flag·빈/중복 default slot 거부, 기존 진행 창/예산 보존. 타 supplier/scope/device 세대·회수·교차 tenant 보고 거부. 설정/연락처 CAS 원자성, NULL·불명 값의 승인 없는 변환 거부. supplier별 현재 연결 UNIQUE/부분 UNIQUE 보장. R42의 연락처 event/receipt/outbox/log 평문 유출 부재를 확인하고 DB 수준 결과와 실제 web/worker 암호화 통합 미실행을 구분 |
+| H | 잘못된 kind 입력·다른 Job/attempt/target/supplier/batch/file/shipment revision 참조 거부. 정상8종/재시도 입력 고정, snapshot 수정 거부, mutable checkpoint 이동 뒤 과거 입력 불변. progress 같은 sequence/digest 재생·다른 digest/옛 세대 거부, counts 경계·관측 unknown 보존. enqueue 고정·미리보기 생성/연결의 batch 무증분·동시 입력 변경 시 stale 판정을 실제 실행 |
 | 변경 영향 | 기존52 제약/권한 그룹 중 영향 guard/ACL·파일/attempt/상태/event를 재실행하고 새 모듈 제약을 추가. 앱 없는 DB 검사로 BE/API/외부 쓰기·운영 통합을 통과시켰다고 하지 않음. 저장소 필수 CI는 작성 PR의 정확 head로 별도 확인 |
 
 같은 사유 V2 재실행은 2회까지만 하며 초과 필요 시 조정자에게 묻는다. 명령/입력/엔진 버전/stdout/종료코드/미실행은 `docs/db/evidence/`에 보존한다. 새 모델에 필요한 시험만 추가하고 구현을 그대로 다시 쓰는 미러 테스트는 만들지 않는다.
 
 DevOps 실행·중단·복구 인계: 승인한 exact PR head/checksum·26→1차 순서·migration 역할/기존 최소 ACL·lock/statement timeout을 먼저 확인한다. NULL/불명 backfill·FK/CHECK·history/drift 불일치·미완료 입력 미확정이면 writer/스케줄러를 열지 않는다. 적용 실패는 같은 dbmate transaction rollback 후 원인을 보고하고 무한 재시도하지 않는다. 성공 후 새 저장 계약을 소비하는 reader 검증→허용 writer 순서로 켠다. 이미 새 데이터가 생겼으면 down/drop으로 잃지 않고 writer 중지·이전 reader 호환 확인 뒤 승인한 후속 roll-forward를 기본으로 한다. DB restore/PITR·외부 효과 보상·실제 파기/백업+7일은 별도 승인/26·27·DevOps 경계이며 이 PR의 schema rollback으로 해결했다고 주장하지 않는다.
 
-## 7. 조정자에게 한 번에 전달할 사전 검토 안건
+## 7. 제출한 사전 검토 안건과 결과 추적
+
+아래 질문은 고정 초안70dd826에서 조정자에게 제출한 원래 안건이다. 개발 총괄 R42의 수정 조건부 답은 §1.1과 해당 모델 절에 기록했으며, 풀스택 R43/API·정책 의미 답은 아직 열려 있다. 문서 수정은 원 질문/승인 입력판을 소급 변경하지 않는다.
 
 **질문 1 — 개발 총괄 등급2:** 위 고정 DB draft.6/API draft.3과 R40 순서를 입력으로 §3의 A·B·C·H 모델/§5 첫 PR 경계를 검토해 달라. mutation_revision과 상태 version 분리, coarse batch CAS, 전역 원본+scope 실행 snapshot, 공급처 1:1 typed 연락처/설정+기기 관측, Job kind별 immutable 입력/attempt/observation/asset 관계를 승인할지·수정할지와 지정 입력 판/조건을 기록해 달라.26 실제 병합 전 공유 파일 구현을 하지 않는 조건을 유지한다. 후속 I/J/E 등은 제외하지 않는다.
 
