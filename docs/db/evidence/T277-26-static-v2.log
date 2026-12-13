@@ -24,47 +24,47 @@ apps/web typecheck: Done
 $ pnpm -r --if-present unit
 packages/contracts unit$ vitest run
 packages/db unit$ vitest run
-packages/db unit: 
+packages/db unit:
 packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration/packages/db
-packages/db unit: 
-packages/contracts unit: 
+packages/db unit:
+packages/contracts unit:
 packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration/packages/contracts
-packages/contracts unit: 
-packages/contracts unit: 
+packages/contracts unit:
+packages/contracts unit:
 packages/contracts unit:  Test Files  1 passed (1)
 packages/contracts unit:       Tests  1 passed (1)
 packages/contracts unit:    Start at  00:06:38
 packages/contracts unit:    Duration  200ms (import 61%, transform 32%, worker 4%, tests 3%)
-packages/contracts unit: 
+packages/contracts unit:
 packages/contracts unit: Done
 apps/web unit$ vitest run
 apps/worker unit$ vitest run
-packages/db unit: 
+packages/db unit:
 packages/db unit:  Test Files  1 passed (1)
 packages/db unit:       Tests  1 passed (1)
 packages/db unit:    Start at  00:06:38
 packages/db unit:    Duration  268ms (import 78%, transform 18%, worker 2%, tests 2%)
-packages/db unit: 
+packages/db unit:
 packages/db unit: Done
-apps/web unit: 
-apps/worker unit: 
+apps/web unit:
+apps/worker unit:
 apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration/apps/web
-apps/web unit: 
+apps/web unit:
 apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-26-retention-migration/apps/worker
-apps/worker unit: 
-apps/web unit: 
+apps/worker unit:
+apps/web unit:
 apps/web unit:  Test Files  1 passed (1)
 apps/web unit:       Tests  1 passed (1)
 apps/web unit:    Start at  00:06:39
 apps/web unit:    Duration  174ms (import 44%, transform 31%, tests 22%, worker 3%)
-apps/web unit: 
+apps/web unit:
 apps/web unit: Done
-apps/worker unit: 
+apps/worker unit:
 apps/worker unit:  Test Files  1 passed (1)
 apps/worker unit:       Tests  2 passed (2)
 apps/worker unit:    Start at  00:06:39
 apps/worker unit:    Duration  200ms (import 48%, transform 28%, tests 22%, worker 2%)
-apps/worker unit: 
+apps/worker unit:
 apps/worker unit: Done
 종료: 0
 명령: pnpm build
@@ -74,7 +74,7 @@ apps/local build$ tsc -p tsconfig.build.json
 apps/local build: Done
 apps/web build: ▲ Next.js 16.5.1 (Turbopack)
 apps/web build: ✓ Running next.config.ts took 2.1s
-apps/web build: 
+apps/web build:
 apps/web build:   Creating an optimized production build ...
 apps/web build: ✓ Compiled successfully in 1086ms
 apps/web build:   Running TypeScript ...
@@ -83,15 +83,15 @@ apps/web build:   Collecting page data using 4 workers ...
 apps/web build:   Generating static pages using 4 workers (0/2) ...
 apps/web build: ✓ Generating static pages using 4 workers (2/2) in 58ms
 apps/web build:   Finalizing page optimization ...
-apps/web build: 
+apps/web build:
 apps/web build: Route (app)
 apps/web build: ┌ ○ /_not-found
 apps/web build: └ ƒ /health
-apps/web build: 
-apps/web build: 
+apps/web build:
+apps/web build:
 apps/web build: ○  (Static)   prerendered as static content
 apps/web build: ƒ  (Dynamic)  server-rendered on demand
-apps/web build: 
+apps/web build:
 apps/web build: Done
 종료: 0
 명령: git diff --check
