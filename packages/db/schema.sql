@@ -359,6 +359,9 @@ CREATE FUNCTION public.so_snapshot_guard() RETURNS trigger
     AS $$
 DECLARE d record; a record; l record; t record; p record; instant timestamptz;
 BEGIN
+  IF NEW.seller_id IS NULL OR NEW.seller_id IS DISTINCT FROM public.so_seller_id() THEN
+    RAISE EXCEPTION 'snapshot 판매자 문맥 누락/불일치' USING ERRCODE='42501';
+  END IF;
   IF TG_TABLE_NAME IN ('ai_claims','runner_commands','job_attempts','human_checks','job_write_permits') THEN
     SELECT * INTO p FROM platform_control WHERE singleton_key='platform' FOR SHARE;
     instant:=clock_timestamp();
@@ -10904,4 +10907,5 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261213133000');
+    ('20261213133000'),
+    ('20261213140000');

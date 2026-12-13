@@ -1,6 +1,7 @@
 {
   "migrationChecksums": {
-    "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    "20261213133000_initial.sql": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+    "20261213140000_snapshot_context_and_function_defaults.sql": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
   },
   "schema": [
     {
@@ -1302,6 +1303,16 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    }
+  ],
+  "defaultPrivileges": [
+    {
+      "owner": "sellerorder_owner",
+      "schema": "*",
+      "defaclobjtype": "f",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     }

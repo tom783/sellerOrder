@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
 
@@ -13,6 +17,10 @@ const env = { ...process.env, DATABASE_URL: url };
 const client = new pg.Client({ connectionString: url });
 const execute = promisify(execFile);
 const base = ["--migrations-dir", "./migrations", "--no-dump-schema", "--migration-lock"];
+const initial = "20261213133000_initial.sql";
+const initialHash = "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939";
+const fromInitial = process.argv.includes("--from-initial");
+let baselineDirectory: string | undefined;
 async function run(command: string, args: string[]) {
   const result = await execute(command, args, { env, maxBuffer: 4 * 1024 * 1024 });
   process.stdout.write(result.stdout);
@@ -30,6 +38,11 @@ async function blocked(label: string, command: string, args: string[], expected:
   throw new Error(`차단되지 않음: ${label}`);
 }
 async function tableCount() { return Number((await client.query("SELECT count(*) n FROM pg_tables WHERE schemaname='public' AND tablename<>'schema_migrations'")).rows[0].n); }
+async function functionMetadata() {
+  return (await client.query(`SELECT proname,pg_get_userbyid(proowner) owner,proacl,proconfig,prosecdef
+    FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY proname`)).rows;
+}
+async function historyCount() { return (await client.query("SELECT count(*)::integer n FROM schema_migrations")).rows[0].n; }
 try {
   await client.connect();
   const settings = (await client.query("SELECT current_database() name,current_setting('server_version') version,current_setting('listen_addresses') listener")).rows[0];
@@ -37,7 +50,35 @@ try {
   assert.equal(settings.listener, "");
   assert.equal(await tableCount(), 0, "빈 DB만 허용합니다.");
   process.stdout.write(`M05 대상 ${settings.name}, PostgreSQL ${settings.version}, TCP 수신 없음\n`);
+  assert.equal(createHash("sha256").update(await readFile(`./migrations/${initial}`)).digest("hex"), initialHash, "병합한 initial 바이트 변경 금지");
+  process.stdout.write(`initial SHA-256 불변: ${initialHash}\n`);
+  let beforeUpgrade;
+  if (fromInitial) {
+    baselineDirectory = await mkdtemp(join(tmpdir(), "sellerorder-initial-"));
+    await copyFile(`./migrations/${initial}`, join(baselineDirectory, initial));
+    const baseline = ["--migrations-dir", baselineDirectory, "--no-dump-schema", "--migration-lock"];
+    await run("dbmate", [...baseline, "migrate", "--strict"]);
+    assert.equal(await historyCount(), 1);
+    await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-initial-down','격리 시험')");
+    await blocked("첫 revision의 데이터 있는 down", "dbmate", [...baseline, "rollback", "--strict"], "데이터 있는 DB의 down 금지");
+    await client.query("DELETE FROM users WHERE auth_subject='격리-initial-down'");
+    await run("dbmate", [...baseline, "rollback", "--strict"]);
+    assert.equal(await tableCount(), 0);
+    assert.equal(await historyCount(), 0);
+    await run("dbmate", [...baseline, "migrate", "--strict"]);
+    beforeUpgrade = await functionMetadata();
+    // 기존 public 스키마별 PUBLIC 가산 grant도 후속 up이 제거하는지 확인한다.
+    await client.query("ALTER DEFAULT PRIVILEGES FOR ROLE sellerorder_owner IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO PUBLIC");
+    await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-upgrade-보존','격리 시험')");
+    process.stdout.write("첫 revision up/down/up 완료, 기존 데이터/함수 ACL을 보존하는 upgrade 시작\n");
+  }
   await run("dbmate", [...base, "migrate", "--strict"]);
+  if (fromInitial) {
+    assert.deepEqual(await functionMetadata(), beforeUpgrade, "upgrade 함수 owner/ACL/search_path/보안 정의자 속성 변경");
+    assert.equal((await client.query("SELECT count(*)::integer n FROM users WHERE auth_subject='격리-upgrade-보존'")).rows[0].n, 1);
+    await client.query("DELETE FROM users WHERE auth_subject='격리-upgrade-보존'");
+    process.stdout.write("첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존\n");
+  }
   assert.equal(await tableCount(), 76);
   assert.equal(Number((await client.query("SELECT count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations' AND c.relrowsecurity AND c.relforcerowsecurity")).rows[0].n), 76);
   await run("dbmate", ["--migrations-dir", "./migrations", "status", "--strict", "--exit-code"]);
@@ -45,27 +86,34 @@ try {
   await run(process.execPath, ["scripts/generate-types.ts", "--check"]);
   await run(process.execPath, ["scripts/verify-constraints.ts"]);
   await run("dbmate", [...base, "migrate", "--strict"]);
-  assert.equal((await client.query("SELECT count(*)::integer n FROM schema_migrations")).rows[0].n, 1);
-  process.stdout.write("migration 재실행: 적용 이력 1개 유지\n");
+  const expectedHistory = (await readdir("./migrations")).filter((file) => file.endsWith(".sql")).length;
+  assert.equal(await historyCount(), expectedHistory);
+  process.stdout.write(`migration 재실행: 적용 이력 ${expectedHistory}개 유지\n`);
   await client.query("ALTER TABLE products ADD COLUMN drift_probe integer");
   await blocked("DDL drift", process.execPath, ["scripts/schema-snapshot.ts"], "schema dump drift 발견");
   await client.query("ALTER TABLE products DROP COLUMN drift_probe");
   await client.query("GRANT SELECT ON credential_secrets TO sellerorder_app");
   await blocked("민감 테이블 ACL drift", process.execPath, ["scripts/schema-snapshot.ts"], "역할/ACL/소유자/checksum drift 발견");
   await client.query("REVOKE SELECT ON credential_secrets FROM sellerorder_app");
+  for (const scope of ["", "IN SCHEMA public "]) {
+    await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE sellerorder_owner ${scope}GRANT EXECUTE ON FUNCTIONS TO PUBLIC`);
+    await blocked(`함수 기본 ACL drift (${scope || "전역"})`, process.execPath, ["scripts/schema-snapshot.ts"], "역할/ACL/소유자/checksum drift 발견");
+    await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE sellerorder_owner ${scope}REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`);
+  }
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-down-차단','격리 시험')");
-  await blocked("데이터가 있는 DB의 down", "dbmate", [...base, "rollback", "--strict"], "데이터 있는 DB의 down 금지");
+  await blocked("데이터가 있는 보안 revision의 down", "dbmate", [...base, "rollback", "--strict"], "보안 migration의 down 금지");
   assert.equal(await tableCount(), 76);
   await client.query("DELETE FROM users WHERE auth_subject='격리-down-차단'");
-  await run("dbmate", [...base, "rollback", "--strict"]);
-  assert.equal(await tableCount(), 0);
-  assert.equal((await client.query("SELECT count(*)::integer n FROM schema_migrations")).rows[0].n, 0);
-  process.stdout.write("빈 격리 DB down: 업무 테이블 0개·history 0개\n");
+  await blocked("빈 DB도 보안 revision의 down", "dbmate", [...base, "rollback", "--strict"], "보안 migration의 down 금지");
+  assert.equal(await tableCount(), 76);
+  assert.equal(await historyCount(), expectedHistory);
   await run("dbmate", [...base, "migrate", "--strict"]);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await run(process.execPath, ["scripts/generate-types.ts", "--check"]);
-  process.stdout.write("M05 clean install·history·재실행·DDL/ACL drift·down/up 완료, schema 차이 0\n");
+  await run(process.execPath, ["scripts/verify-constraints.ts"]);
+  process.stdout.write(`M05 ${fromInitial ? "첫 revision up/down/up·upgrade" : "clean install"}·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0\n`);
 } finally {
   await client.end();
+  if (baselineDirectory) await rm(baselineDirectory, { recursive: true });
 }

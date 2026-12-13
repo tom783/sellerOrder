@@ -1,6 +1,6 @@
 # 첫 DB 마이그레이션 실행·되돌리기 인계
 
-T277-16 · DB `0.1.0-draft.5`/R30 · 대상 PostgreSQL 17 · version `20261213133000`.
+T277-16 · DB `0.1.0-draft.5`/R30 · 대상 PostgreSQL 17 · 첫 version `20261213133000`, 보안 후속 version `20261213140000`(T277-24).
 검증 근거: [검증 기록](T277-16-verification.md), [SQL](../../packages/db/migrations/20261213133000_initial.sql), [dump](../../packages/db/schema.sql), [권한/checksum snapshot](../../packages/db/schema-security.json).
 
 ## 실행 경계와 사전 조건
@@ -52,7 +52,13 @@ pnpm --filter @sellerorder/db db:prepare:isolated
 pnpm --filter @sellerorder/db db:verify:migrations
 ```
 
-M05는 clean install→history/status→dump/ACL/checksum/type 대조→46개 직접 제약 시험(rollback)→migration 재실행→DDL/ACL drift 탐지→데이터가 있는 down 거부→빈 down→up→같은 schema를 확인한다. 과거 revision은 없으므로 version 0→첫 version만 시험했으며 임의 기존 DB upgrade를 통과한 것이 아니다. DB 직접 제약 검증은 BE·실행기·외부 통합 완료가 아니다.
+현재 M05는 clean install→history/status→dump/ACL/함수 기본 ACL/checksum/type 대조→52개 직접 시험(rollback)→재실행→DDL/ACL/기본 ACL drift 탐지→보안 revision의 down 거부→같은 schema/정상·거부 경로를 확인한다. 별도의 빈 격리 DB에서 `pnpm --filter @sellerorder/db exec node scripts/verify-migrations.ts --from-initial`을 실행하면 첫 revision의 데이터 있는 down 거부·빈 up/down/up 뒤 기존 데이터와 함수 owner/ACL/search_path를 보존하는 후속 upgrade도 시험한다. 임의의 운영 revision·HTTP·실행기·외부 통합 검증은 아니다. [T277-24 실제 결과](T277-24-verification.md).
+
+## 보안 후속 적용(T277-24)
+
+이미 병합한 initial은 수정하지 않는다. 빈 DB는 initial→`20261213140000_snapshot_context_and_function_defaults.sql`, 첫 revision DB는 후속 파일만 `db:migrate`로 적용한다. 같은 PostgreSQL 17·역할 사전 조건을 쓰며 데이터 재작성/삭제는 없다. `so_snapshot_guard`는 기존 조회보다 먼저 판매자 문맥을 검사한다. 교체된 함수의 owner·기존 EXECUTE ACL·`pg_catalog,public,pg_temp` 경로는 유지된다. 앱/실행기는 인증한 판매자를 transaction-local `app.seller_id`로 전달해야 한다. 이 문맥 전달의 앱 구현은 별도 BE 작업이다.
+
+실제 함수 생성 역할은 initial과 후속 SQL의 `SET LOCAL ROLE sellerorder_owner`다. 이 역할의 **현재 DB 전체** 신규 함수/프로시저 기본 `PUBLIC EXECUTE`를 회수하고, public 스키마의 별도 PUBLIC 가산 grant도 제거한다. PostgreSQL의 스키마별 기본 ACL은 전역 ACL에 더해지므로 `IN SCHEMA public REVOKE`만으로는 기본 허용을 없애지 못한다([PG17 공식 설명](https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html)). 다른 생성 역할에는 전파되지 않으며 다른 스키마에 별도로 더한 grant는 별도 검토 대상이다. 새 공개 함수는 같은 migration transaction에서 필요한 역할에만 명시적으로 grant한다. 기존 함수 ACL은 initial의 회수/명시 grant를 그대로 보존한다.
 
 CI의 격리 PostgreSQL에도 NOLOGIN 역할 사전 준비가 필요하다. `db:prepare:isolated`는 `sellerorder_ci`/`sellerorder_verify*`와 명시 플래그·로컬 주소를 확인한 후 역할 6개/DB owner를 준비하며 기존 역할 속성을 바꾸지 않는다. CI workflow 연결은 DevOps 변경 범위이며, R32의 별도 DevOps 커밋 5c806444ca236d9fca67f66abbacb3e7b8c4929f가 이 명령을 migration 앞에 연결했다. 일반 migration에 CREATEROLE 권한을 요구하거나 앱에 owner 권한을 주어 해결하지 않는다.
 
@@ -61,6 +67,8 @@ CI의 격리 PostgreSQL에도 NOLOGIN 역할 사전 준비가 필요하다. `db:
 엔진/역할/기존 schema/history 불일치, timeout, 제약 실패, schema/ACL drift, 회수·가림 원장 미적용이면 writer·스케줄러·외부 쓰기를 열지 않는다. 새 앱의 읽기 검증→읽기 수집→별도 허용된 외부 쓰기 순서다. 미수렴 경로와 deadline 없는 서버 읽기 상한을 임의 활성화하지 않는다.
 
 첫 SQL의 down은 **업무 테이블이 모두 비어 있는 격리 DB**에서만 실행되고 데이터가 있으면 먼저 차단한다. 알려진 FK와 테이블/함수만 역순으로 제거하며 CASCADE를 사용하지 않는다. 일반 운영 복구 명령은 패키지에 추가하지 않았다. 빈 격리 시험에서는 `dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock rollback --strict`를 사용했다.
+
+후속 version `20261213140000`의 down은 빈 DB에서도 SQLSTATE `55000`으로 거부한다. 판매자 검사 제거와 PUBLIC 기본 실행 허용은 보안 후퇴이며, 적용 전에 이미 회수됐던 권한/스키마별 가산 grant의 정확한 상태를 일괄 GRANT로 복원할 수 없기 때문이다. 실패한 dbmate transaction은 함수·기본 ACL·history를 유지한다. 따라서 최신 DB에서 rollback을 반복해 initial down으로 내려가지 않는다. 되돌리기는 writer 중지 후 기존 앱과의 문맥 호환을 확인하고, 승인한 후속 migration으로 수정한다. 최신 격리 DB의 완전 정리는 해당 작업 전용 클러스터를 종료/폐기하며 초기 down 시험은 initial만 적용한 별도 격리 단계에서 한다.
 
 down은 데이터 복구가 아니며 schema down/DB restore는 외부 발주·송장 반영을 취소하지 않는다. 운영 쓰기가 시작됐으면 drop/down 대신 writer 정지 후 roll-forward를 기본으로 검토한다. 데이터 손실을 수반하는 restore는 별도 승인·RPO/RTO·외부 사실 대조가 필요하다. down 뒤에도 사전 준비한 역할과 `public` CREATE 권한 제한은 유지한다.
 
