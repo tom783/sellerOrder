@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.8
 
-> 현재 계약은 draft.8(T277-17 R58 후속)이다. 고정 main a8fedb3의 기획 PR34 merge55086b6·CI_PLAN draft-6을 소비하며 매칭 전 취소 TRN-ORD-34·전역 preflight/실행 경계는 §12.7이다. draft.7의 1차 A/B/C/H·R49/R51과 입력/증거는 역사 원문으로 보존한다.
+> 현재 계약은 draft.8(T277-17 R58 후속) 및 T277-34의 R59/R60 근거 보강이다. R58의 매칭 전 취소·전역 preflight/실행 경계는 §12.7, 고정 main99aa982 이후의 모든 run·CAN01 원 시각 보강은 §12.8을 따른다. draft.7의 1차 A/B/C/H·R49/R51과 과거 입력/증거는 보존한다. G11 저장 모델은 이 작은 후속에 포함하지 않는다.
 
 > 이전 물리 구현 경계(T277-26): 아래 draft.6의 정책/역사 기록은 유지한다. R35 승인에 따른 저장 시계·단일 대상/명시 FK 제한 primitive 및 **실제 개방 차단**은 §10.5에 기록했다. 공유 참조 분리·증거 종료는 T277-27, 탈퇴 효력/재가입은 GAP-11 관문이며 운영 실행 완료가 아니다.
 
@@ -341,7 +341,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-31 | fulfillment_runs.state | 송장수령 → 이행중단 | 판매처에서 이미 취소 완료된 상품주문의 송장 수령. 판매처 상태=취소 완료(판매처 직접·자동 취소 뒤 출고된 경우) | 2절 CAS/허용전이·tenant + loss_risk 사유·immediate_action 긴급 예외, shipment.write 없음 |
 | TRN-ORD-32 | fulfillment_runs.state | 발송처리완료 → 수취인가림 | 발송처리 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음. 열린 클레임이 있으면 종결 뒤 같은 기간 경과 후 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리. 직전 이행 상태는 비민감 이력 보존 |
 | TRN-ORD-33 | fulfillment_runs.state | 이행중단 → 수취인가림 | 이행중단 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리 |
-| TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.7·TRN-CAN-01과 동일 transaction/현재 유효 run·R51 typed 원 시각. 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
+| TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.8·TRN-CAN-01과 동일 transaction/원 시각·현재 유효 run, 같은 seller/item의 어느 run에도 전송/전달/발송 이력 없음. 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
 
 부작용의 원문은 [SERVICE_SPEC 부록 A](../SERVICE_SPEC.md)와 원장 해당 전이 ID다. 3·4·6절의 관계/불변식과 같은 transaction으로 반영한다.
 
@@ -1565,3 +1565,19 @@ preflight-g09.sql은 READ ONLY + SET LOCAL row_security=off로 실행해 정책�
 실행은 [runbook](../db/T277-17-core-runbook.md)의 same-SHA migrate 이미지/변경 불가 snapshot·Node/pg/PG17 dump/상대경로 계약을 따른다. 운영 --record/isolated/fixture/reset/verify suite는 금지하고 types 검사는 같은 배포 SHA CI의 실제 실행 성공으로 대신한다. 운영 이미지/신원·LOGIN 명명과 checker 역할집계 정합·연락처 KEK는 소유자 후속이며 현재 운영 가능/실행 성공으로 판정하지 않는다. [별도 R58 검증](../db/T277-17-r58-verification.md)에 새 source·이전796d163 CI와 분리한 결과를 고정한다.
 
 G09 D/E/F/G/I/J/K/L·다른 revision DTO·27/29·공유 분리/증거 종료/전체 파기55000·전체 파기 증거 전 재가입 차단은 유지한다. 이 후속은 계정 T277-34 구현이나 전체 T277-17 완료가 아니다.
+
+### 12.8 T277-34 작은 후속: R59/R60의 취소 근거 보강
+
+입력은 고정 main `99aa982a496d1758a3ce2b0c4bfd7fb9b076bebb`의 draft.8·기획과 [R59 원문](https://github.com/tom783/sellerOrder/pull/35#issuecomment-7679942232), R60 개발 총괄/기획 확인이다. 이전 run 전송 뒤 같은 item이 매칭필요로 돌아오는 승인 경로는 없다. 매칭필요 진입은 ORD02뿐이며 ORD18은 발주대기, ORD29/30은 같은 발주 재사용, MAP07은 이미 발주된 주문에 영향 없음이다. 이 확인은 새 정책/기획 전이를 추가하지 않는다.
+
+새 `20261214060000_unmatched_cancel_evidence.sql`은 기존5개 migration을 보존하고 `so_unmatched_cancel_event()` 본문만 교체한다. 기존 함수 OID/owner/ACL/search_path·SECURITY DEFINER·deferred trigger·전이 카탈로그와 업무 행을 유지한다. §12.7의 “같은 run” 검사는 이 절의 **같은 seller/order item 전체 run** 검사로 보강된다.
+
+| 경계 | DB 보장 / BE 책임 |
+| --- | --- |
+| 현재 취소 근거 | ORD34는 system·현재 유효 run, 같은 seller/item의 channel cancel·system CAN01·같은 transaction을 요구한다 |
+| 원 시각 | channel을 포함해 CAN01.occurred_at=ORD34.occurred_at을 검사하고 R51의 ORD34.occurred_at=stopped_at을 함께 적용한다. 같은 transaction이라는 이유로 서로 다른 과거 시각을 허용하지 않음 |
+| 상품주문 전체 과거 이력 | 같은 seller/item의 **모든 run**에 발주전송됨/발송처리완료 사건, po_line 차수 delivered_at, dispatched_confirmed_at 중 하나라도 있으면 ORD34를23514로 거부. 메시지에 so_unmatched_cancel_event 이름/사유 명시. 다른 item/seller의 이력은 영향 없음 |
+| 신뢰·경합 | actor_type=system은 앱이 기록하는 문자열이며 DB 인증 증거가 아니다. 실제 시스템 요청/권한·직전 판매처 취소/외부 효과 판정·root 선잠금·동결 batch 판 잠금은 BE 책임이다. BE가 같은 전송 이력 검사를 중복 구현하지 않고 DB 거부를 데이터 오류로 처리한다 |
+| 부정 자료/시험 | 정상 그래프로 만들 수 없는 과거 이력은 R60이 허용한 격리 DB 직접 fixture다. CHECK/UNIQUE/FK는 유지하고 과거 자료 구성 중에만 user trigger를 잠시 중지·복원한 뒤 실제 app 역할로 목표 guard의23514/이름/메시지를 검사한다. 런타임 우회/운영 fixture가 아님 |
+
+실제 source/정상·부정·upgrade·down 메시지·checksum/CI는 [별도 검증 기록](../db/T277-34-r59-verification.md), 적용·중단/소비자 책임은 [runbook](../db/T277-34-r59-runbook.md)에 연결한다. 이 기록의 준비/부분검증/최종 V2/CI 상태를 구별한다. G11은 R61의 별도 계정 계약/후속 PR이며 전체 파기55000·T277-27/29·실제 전체 파기 증거 전 재가입 차단과 다른 G09는 유지한다.
