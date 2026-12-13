@@ -1,7 +1,7 @@
 # sellerOrder 1단계 인프라 계약
 
-> 판: **INFRA-draft-5** · 작성: 인프라 · 원장 **T277-20** · 상위 개발 #277 / 인프라 #291 · 확인일: **2026-12-13 KST**
-> 상태: **GCP 재설계 초안, 계약 수렴·구축 가능성 검토 대기**. 문서/가격 조사이며 자원 생성·결제·클라우드 API 변경·IAM/비밀 변경·배포·복구 시험은 0건이다. 기존 AWS 판의 조건부 검토를 GCP 승인으로 승계하지 않는다.
+> 판: **INFRA-draft-5** · 작성: 인프라 · 원장 **T277-20** · 상위 개발 #277 / 인프라 #291 · 확인일: **가격/기능 조사 2026-12-13 · R36/R37 보완 2026-12-14 KST**
+> 상태: **GCP 재설계 초안, R36 조건부 구축 가능 의견의 배포 전 보완·개발 총괄 검수 대기**. 문서/가격 조사이며 자원 생성·결제·클라우드 API 변경·IAM/비밀 변경·배포·복구 시험은 0건이다. 기존 AWS 판의 조건부 검토를 GCP 승인으로 승계하지 않는다.
 > 오너 결정(2026-12-13, T277-20 입력): **Google Cloud, 1단계 클라우드 월 세금 포함 100 USD 상한, 운영 전까지 로컬 기능 시험·오너 사용·고도화, 도메인은 배포 직전 확정**. 상한의 세금 포함은 인프라 항목296 질문e4542의 오너 답e4545로 확정됐다. VM·DB 방식·RTO/RPO는 제안이며 한국 청구지·실제 KRW 견적/환산은 배포 전 검증 조건이다.
 
 ## 1. 범위·입력 판·로컬 우선
@@ -24,11 +24,13 @@
 
 입력 파일 SHA256: INFRA draft-4 `89e51d056fc21ce003b2cf0e1f43fd26d892a961c97c99d900bab29bae9bfc8d`, TECH_SPEC `99650245aed73da25618df6f3a335c707dc884e8726a9a41f54e9b4ae717a73f`, CI_PLAN 최초 입력 `a7ea59b82b2fa5a5b3a9498352f3a2ee5249c08058976756c77a3604f634f6b6`·최신 승인 입력 `df30d1bd5f922b6606d8a3abb51883e62582c40e9860f27bd947980e52259ed2`, DB draft.6 `3d47bace18f4c69c4d8b2abdde99afee6df921e1f9083ca67126135bf4cfaa68`, API `8df6965f258bb6773fded384c8d25986cdc875aab4a6b44036b38a84e5f153bd`. 문서 본문의 **확정**은 기획/오너 결정, **추천/제안**은 인프라 설계, **가정**은 원가 계산 입력, **실측**은 실제 시험만 뜻한다.
 
+검토 입력은 PR13 고정 head **`c140fc87c0f1992283e5f58b445edd47a495255c`**와 DevOps **R36(문서 병합 차단 없음·조건부 구축 가능)**, DB 작성자의 **R37 유효 답(2026-12-13 23:48 KST)**이다. 이번 보완은 이 의견의 배포 전 조건을 설계에 연결하며 운영 승인·실증 완료를 뜻하지 않는다. 물리 통합 실증의 범위/담당/완료 기준 배정은 개발 총괄의 **T277-29(선행 T277-20)**, 원화 기준 결정은 **T277-28/인프라 항목297**에 연결한다. 번호가 등록됐다는 사실을 실증/오너 결정 완료로 해석하지 않는다.
+
 ### 1-1. 지금과 배포 직전의 단계
 
 | 단계 | 실행 위치·가능 범위 | 다음 단계 조건 |
 |---|---|---|
-| **현재: 로컬 시험·오너 사용·고도화** | 오너 Mac에 web·worker·PG17·로컬 파일/비밀 대체 구현, 실행기·설치된 Chrome. 같은 이미지/명령 계약을 시험한다. GCP 자원·예약 IP·도메인 생성 없음 | 합성 데이터로 기능·모의 연동을 먼저 확인. 실데이터 사용 때도 5절 보존/암호화·로컬 백업·삭제 적용. 잠자기/전원·공유기·인터넷 단절로 서버 예약과 외부 접근이 멈추므로 상시 서비스/SLA가 아님 |
+| **현재: 로컬 시험·오너 사용·고도화** | 오너 Mac에 web·worker·PG17·로컬 파일/비밀 대체 구현, 실행기·설치된 Chrome. 같은 이미지/명령 계약을 시험한다. GCP 자원·예약 IP·도메인 생성 없음 | 합성 데이터로 기능·모의 연동을 먼저 확인. 실데이터는 3-6절의 PGDATA·파일·로컬 사본 잔존 검증 뒤에만 사용하며, 미충족이면 합성 데이터만 사용. 잠자기/전원·공유기·인터넷 단절로 서버 예약과 외부 접근이 멈추므로 상시 서비스/SLA가 아님 |
 | 로컬 외부 기능 | 최신 기획 0절은 오너가 기존 인증 키로 토스 실호출을 의도함을 명시한다. **현재 로컬 출구 IP의 등록·성공은 미확인**이며, GCP 예약 IP라고 부르지 않는다. 실제 관찰 IPv4·토스 등록 상태·키 권한 확인 후에만 허용 GET, 쓰기는 별도 오너 승인. CI/미리보기는 모의 서버만 | 구매자 주문서 공개 링크는 이 기간 열지 않음. 공급사 포털/회수 링크는 **같은 Wi-Fi 휴대폰·시험 데이터만**, 실제 공급사는 배포 뒤. **1단계 공급사 알림은 판매자가 누르는 카카오톡 공유만**(DEC-007 개정). 알림톡/SMS/메일·포털 OTP 문자는 배포 전 재판단. 임의 터널/공개 도메인·업체 가입으로 우회하지 않음 |
 | **향후: 배포 준비** | DevOps가 이 판 구축 가능성 검토, 개발 총괄이 DB/API/TECH_SPEC/CI_PLAN을 수렴. 배포 직전 도메인/소유·DNS·TLS·원가·운영 담당/유지보수 창 확정 | 11절 성능·복구·보안·토스 IP/실호출 증거와 오너의 정확한 자원/비용/배포 승인. 문서 채택이 자원 생성 승인은 아님 |
 
@@ -40,7 +42,7 @@ DB 백업은 일별 독립 full 최대 10GiB×7=70GiB, WAL은 `archive_timeout=6
 
 ## 2. GCP 구성 후보·구성도·네트워크
 
-**조건부 추천 A: 서울 Compute Engine 1대에 앱+PostgreSQL17, 예약 외부 IPv4 1개, sellerOrder 전용 GCP 프로젝트.** 10절의 프로젝트별 상시 무료 로그/uptime 두 항목만 반영하고 한국 VAT10%를 포함한 총청구 모델은 **730h $94.68 / 744h $96.50**, 100달러 예비비는 각각 **$5.32 / $3.50**다. 실제 계정·KRW SKU/환산·전용 프로젝트 전체 사용량과 무료 적용을 배포 전에 검증하지 못하면 배포를 차단한다. 무료 차감 전 세전 A $92.52는 비교 기준이며 세금 포함 상한 충족액이 아니다. 운영자가 매일 백업을 확인하고 매월 복원 시험을 수행한다는 조건은 유지한다. 같은 두 무료분/과세 모델의 B는 **$95.79 / $97.63**이나 DB1.7GiB·공유 CPU·SLA 제외·작은 여유 때문에 부하 시험 없이 채택하지 않는다. 전용 코어 C는 **$129.97 / $132.46**로 초과다. 어느 안도 단일 앱 호스트의 고가용성을 제공하지 않는다.
+**조건부 추천 A: 서울 Compute Engine 1대에 앱+PostgreSQL17, 예약 외부 IPv4 1개, sellerOrder 전용 GCP 프로젝트.** 10절의 프로젝트별 상시 무료 로그/uptime 두 항목만 반영하고 한국 VAT10%를 포함한 총청구 모델은 **730h $95.78 / 744h $97.62**, 100달러 예비비는 각각 **$4.22 / $2.38**다. S2의 요청 예산을 상향한 값이며 물리 재작성/통합 실증의 비용은 아직 미확정이므로 최종 운영 비용의 상한 충족 판정은 아니다. 실제 계정·KRW SKU/환산·전용 프로젝트 전체 사용량과 무료 적용을 배포 전에 검증하지 못하면 배포를 차단한다. 무료 차감 전 세전 A $93.52는 비교 기준이며 세금 포함 상한 충족액이 아니다. 운영자가 매일 백업을 확인하고 매월 복원 시험을 수행한다는 조건은 유지한다. 같은 두 무료분/과세 모델의 B는 **$95.79 / $97.63**이나 DB1.7GiB·공유 CPU·SLA 제외·작은 여유 때문에 부하 시험 없이 채택하지 않는다. 전용 코어 C는 **$129.97 / $132.46**로 초과다. 어느 안도 단일 앱 호스트의 고가용성을 제공하지 않는다.
 
 ### 2-1. 읽는 순서와 실제 구성 요소
 
@@ -57,9 +59,9 @@ flowchart LR
   T[토스쇼핑 API<br/>등록된 출구만 허용 · 외부]
   subgraph G[향후 GCP 서울 asia-northeast3 · 모두 제안/미승인]
     IP[④ 예약 외부 IPv4 1개<br/>공개 TLS/토스 고정 출구 · 제안]
-    subgraph H[공동 장애 경계 · VM 1대 · zone a 후보]
+    subgraph H[공동 장애/신원 경계 · VM 1대 · 서비스 계정 1개 · 제안]
       W[③ 앱 서버 · 화면/예약/관문<br/>E2 x86 VM · Caddy/web/worker · 제안]
-      D[⑤ 업무 원본/Job<br/>같은 VM · PG17 1개/전용PD · 제안]
+      D[⑤ 업무 원본/백업<br/>PG17+pgBackRest 커스텀 이미지 1개 · 제안]
       W -->|SQL/Job · 내부 TCP5432| D
     end
     S[⑥ 파일/백업/회수 원장/상태<br/>Cloud Storage 5버킷 · 제안]
@@ -69,8 +71,9 @@ flowchart LR
     IP -->|요청/응답 · TCP443| W
     W -->|토스 요청 · 예약 IPv4로 송신| IP
     W -->|객체/암호문/원장 · HTTPS443| S
-    D -->|백업/WAL · 호스트 pgBackRest HTTPS443| S
-    W -->|비밀 접근/DEK 감싸기 · HTTPS443| K
+    D -->|백업/WAL/expire · PG 안 pgBackRest HTTPS443| S
+    W -->|비밀 접근/DEK 감싸기 · 공유 VM 신원 HTTPS443| K
+    D -.->|같은 VM 토큰 · 비밀/KMS 권한도 공유 HTTPS443| K
     W -->|가린 로그/지표 · HTTPS443| O
     O -.->|외부 health · 600s/실제 3 locations · HTTPS443| IP
     R -.->|SHA 이미지 pull/배포 · HTTPS443, IAP TCP22| W
@@ -84,7 +87,7 @@ flowchart LR
 | 번호·목적 | 제품·대수·소프트웨어·실행 위치 | 상태·멈출 때의 영향 |
 |---|---|---|
 | ①② 로컬 서비스/실행기 | 오너 Mac 1대의 별도 프로세스/개발 컨테이너, PG17·web·worker·실행기. 소프트웨어 버전은 lockfile/TECH_SPEC 소유 | 현재 단계. 기기 전원/수면 시 함께 멈춤. 로컬 파일·백업을 클라우드 복제로 오인하지 않음 |
-| ③⑤ 앱/DB | **Compute Engine `e2-standard-2` 1대**, x86_64/amd64, 비 Spot·온디맨드, **2 vCPU/8GiB**, `asia-northeast3-a` 후보. Ubuntu 24.04 LTS 일반 이미지(Pro 아님), Docker Engine/Compose + Caddy + 서버 이미지 하나·명령 둘(web/worker), PostgreSQL17 컨테이너 1개, pgBackRest·systemd timer. 부팅 `pd-standard` 20GiB + DB `pd-balanced` 30GiB 별도 1개, DB PD 자동 삭제 끔 | 제안. OS·VM·zone·디스크·메모리 고갈이 앱+DB를 함께 중단. 디스크를 나누어도 호스트 이중화 아님. 앱 총 3GiB·PG 3GiB·OS/백업 2GiB 예산은 실측 후 조정. PG exact minor/이미지 digest·Caddy/pgBackRest/호스트 패키지 판은 DevOps가 배포 시 핀 |
+| ③⑤ 앱/DB | **Compute Engine `e2-standard-2` 1대**, x86_64/amd64, 비 Spot·온디맨드, **2 vCPU/8GiB**, `asia-northeast3-a` 후보. Ubuntu 24.04 LTS 일반 이미지(Pro 아님), Docker Engine/Compose + Caddy + 서버 이미지 하나·명령 둘(web/worker), **PG17+pgBackRest 커스텀 이미지 컨테이너 1개**. 호스트 systemd timer가 그 안의 backup/expire를 실행하고 archive_command도 같은 이미지 안에서 실행한다(3-4절). 부팅 `pd-standard` 20GiB + DB `pd-balanced` 30GiB 별도 1개, DB PD 자동 삭제 끔 | 제안. OS·VM·zone·디스크·메모리 고갈이 앱+DB를 함께 중단. 디스크를 나누어도 호스트 이중화 아님. 앱 총 3GiB·PG 3GiB·OS/백업 2GiB 예산은 실측 후 조정. VM 서비스 계정은 하나이며 worker·PG/백업이 권한 합집합을 공유한다. PG exact minor/이미지 digest·Caddy/호스트 패키지는 구축 시 핀하고 pgBackRest 판은 backup/restore/expire에 일치시킨다 |
 | ④ 출구/진입 | 서울 **regional static external IPv4 1개**, Premium Tier, VM NIC에 직접 연결·기본 인터넷 경로 | 제안. VM 재배포 때 해제 금지. 도메인과 별개. NAT/LB/Cloud Armor/CDN/VPN은 0개 |
 | ⑥ 목적별 저장 | 서울 Standard regional Cloud Storage **5버킷**: 민감 파일, 실행기 배포물, DB 백업/WAL, 회수·가림 제어 원장, IaC 상태. flat namespace·객체 ID·역할별 권한 | 제안. VM/zone 밖 저장이나 서울 리전 밖 DR 아님. 제어 원장 없으면 복구 개방 금지, 상태 버킷은 런타임 접근 금지 |
 | ⑦ 비밀/키 | 서울 사용자 관리 복제 Secret Manager(4절 10개 비밀·활성 12버전 가정), Cloud KMS 서울 key ring 하나·SOFTWARE 키 2개·활성 최대 4버전 | 제안. KMS/IAM 불가면 복호화/새 연결 중단. Secret Manager 불가 시 캐시 만료/재시작 영향. 지역 장애를 키 복구로 해결할 수 없음 |
@@ -102,13 +105,18 @@ Caddy는 동일 출처에서 `/v1/runner/*` HTTPS/WSS 및 `/v1/webhooks/*`를 **
 | 사용자/실행기/외부 웹훅→④③, 외부가 시작 | TCP443 HTTPS/WSS, 공개 출처(앱 인증/제한 적용) | 웹·관문·웹훅. 80은 Caddy ACME HTTP 검증/HTTPS 이동용으로만 필요 여부 확인. 공개 worker/web/PG 포트 없음 |
 | Monitoring 외부 probe→④③, probe 시작 | TCP443 HTTPS `/health`만, 민감 응답 없음 | 9절 외부 검사. 관리 API가 아님 |
 | worker→④→토스, worker 시작 | TCP443 HTTPS IPv4 | 등록 출구만, IPv6/프록시 우회 금지(8절). 외부 목적지 IP가 변하면 무리한 고정 CIDR 추측 대신 커넥터 목적지/TLS 검사 |
-| 호스트/worker→⑥⑦⑧⑨, 해당 프로세스 시작 | TCP443 HTTPS Google APIs/Artifact Registry | 객체·키·비밀·로그·이미지. Google 관리 DNS/시간 서비스는 필요한 내부 경로만. 반환 트래픽은 stateful 허용 |
+| 호스트/worker/PG 백업→⑥⑦⑧⑨, 필요한 프로세스가 시작 | TCP443 HTTPS Google APIs/Artifact Registry | 객체·키·비밀·로그·이미지. Google 관리 DNS/시간 서비스는 필요한 내부 경로만. 반환 트래픽은 stateful 허용 |
 | web/worker→⑤, 앱 시작 | 내부 bridge TCP5432, DB 사용자별 권한+서버 인증 TLS | 같은 VM 내부만. VPC/공개 NIC에 5432 publish 금지. migration/복구는 별도 일회성 역할 |
 | web→worker, web 시작 | 전용 bridge 내부 HTTP, 서비스 포트는 배포 설정에서 고정 | 공용 Caddy 라우트 없음. non-root, docker socket·host network·NET_ADMIN 없음 |
 | DevOps/GitHub 배포→IAP→VM, 관리자가 시작 | 관리 클라이언트 HTTPS443, VM ingress TCP22 **`35.235.240.0/20`만** | OS Login·MFA(사람)·최소 권한/기간. 전체 인터넷 SSH 차단. IAP는 전용 LB를 요구하지 않는 TCP 관리 경로 |
+| worker·PG/백업→VM metadata, 해당 컨테이너 시작 | 고정 bridge/endpoint에서 `169.254.169.254:80` HTTP만 제안 | VM 서비스 계정 토큰 획득. web/Caddy 및 다른 컨테이너는 거절. 별도 프로세스 신원 아님 |
 | B/C의 앱→Cloud SQL, 앱 시작 | private IP의 TLS5432, 같은 서울 zone 후보 | 공개 DB IP 없음, private services access(PSA)·할당 내부 주소·VPC peering 설계. PSC 유료 endpoint나 NAT를 자동 추가하지 않음 |
 
-나머지 ingress는 차단한다. 컨테이너의 `169.254.169.254` 메타데이터 접근은 **worker만 허용**, web/Caddy/PG는 호스트 nftables/bridge 규칙과 SSRF 차단으로 거절한다. GCE는 VM에 연결한 서비스 계정의 권한을 공유하므로 IAM만으로 컨테이너가 격리된다고 쓰지 않는다. 호스트 bootstrap/백업/에이전트는 필요한 경로를 갖되 web의 제한 DB 자격만 tmpfs로 주입한다. root/호스트 침해는 공동 경계다. worker/host 권한과 복구·삭제 관리자 권한은 별도이며 음성 시험 전 격리를 보장하지 않는다([VM 서비스 계정](https://docs.cloud.google.com/compute/docs/access/create-enable-service-accounts-for-instances), [IAP 방화벽](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding), 확인 2026-12-13).
+나머지 ingress는 차단한다. **VM 서비스 계정은 하나**이며 metadata를 쓰는 worker와 PG/백업은 **같은 토큰/권한 합집합**을 얻는다. web/Caddy는 metadata·토큰 전달/범용 프록시를 거절하고 정상 처리용 제한 DB 자격만 tmpfs로 주입한다. 호스트 bootstrap/에이전트도 같은 VM 신원의 공동 경계다. 컨테이너별 별도 클라우드 신원이라고 표현하지 않는다([GCE 서비스 계정](https://docs.cloud.google.com/compute/docs/access/create-enable-service-accounts-for-instances), 확인 2026-12-13).
+
+**네트워크 제안(S1):** [Ubuntu 설치 기준](https://docs.docker.com/engine/install/ubuntu/)을 대조해 Ubuntu24.04에서 Docker **iptables backend + 지원되는 iptables-nft frontend**를 우선 후보로 두고, 고정된 전용 bridge/컨테이너 endpoint를 기준으로 metadata 허용 대상을 worker·PG로 한정한다. non-root·host network/docker socket 미노출·NET_ADMIN/NET_RAW 제거를 함께 검증한다. [Docker iptables](https://docs.docker.com/engine/network/firewall-iptables/)에서는 `DOCKER-USER`가 Docker FORWARD 규칙보다 먼저 처리되지만, [native nftables backend](https://docs.docker.com/engine/network/firewall-nftables/)에는 그 체인이 없다. native nftables를 쓰면 별도 table/base chain의 hook/priority와 Docker chain을 대조해야 한다(모두 확인 2026-12-13). 단순히 nftables 시스템이면 `DOCKER-USER`가 있다고 단정하지 않는다. 실제 Engine 판·backend·iptables frontend·bridge/NAT 경로를 고정해 재부팅/재생성·SSRF·다른 주소/IPv6·endpoint 재사용에서도 web/Caddy 거절, worker/PG 성공을 시험한다. 여기서는 실행 규칙을 만들거나 네트워크 설정을 바꾸지 않는다.
+
+**인수하지 않은 위험:** PG 토큰도 VM이 가진 KEK/Secret/서명 URL 위임 등의 권한을 갖고, worker도 백업 repository의 덮어쓰기/삭제 권한을 갖는다. worker/PG 침해는 백업 훼손·삭제와 키 사용으로 이어질 수 있으며 GCS 기본 암호화나 repository 암호화가 삭제를 막지 못한다. **오너가 이 공동 경계를 이미 승인한 것은 아니다.** 운영 배포 승인 때 명시적으로 인수해야 하며, 거절되면 별도 신원의 정리/백업 실행 자원과 추가 비용을 새 작업으로 재설계한다. 이번 P2 최소비용 A는 공동 신원을 드러내고 유지하며 Cloud Run/Scheduler 등 독립 자원은 미선정·미생성이다. IAP 관리·배포/릴리스·복구 담당의 외부 권한 분리는 이 VM 내부 프로세스 분리와 다르다([IAP 방화벽](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding), 확인 2026-12-13).
 
 배포는 **SHA 이미지 pull→새 Job 선점 정지·진행 drain→DB 작성자의 일회성 migrate→worker/web 교체→같은 SHA/Job 판 health 확인**이다. 5분 확인 유예 초과의 미확인 쓰기는 계정 격리·재조회하며 자동 재쓰기/재할당/재개하지 않는다(6절). 단일 호스트 교체/OS 패치에는 짧은 중단을 공지한다. Caddy 설정 변경만 `stream_close_delay` reload, 예약은 재부팅 후 PG 유일키로 따라잡는다. 관리 도구를 바꾸어도 이 순서는 유지한다.
 
@@ -120,9 +128,9 @@ WIF는 저장소 ID·소유자 ID·`refs/heads/main`·정확한 워크플로를 
 
 | 안 | 엔진·리전·tier·디스크 | 월 모델(10절)·장애/운영 | 전환 조건 |
 |---|---|---|---|
-| **A 추천: 같은 VM 자체 PG** | PG17 최신 보안 마이너/digest 핀, `asia-northeast3-a`의 E2 표준2·8GiB를 앱과 공유. PG 메모리 예산 3GiB·별도 balanced PD30GiB·실제 데이터10GiB | **세금 포함 $94.68/$96.50(730/744h)**, 프로젝트별 두 무료분 적용 조건(10-2절). VM/OS/메모리/zone 고장 때 앱·DB 동시 정지. DevOps가 패치·VACUUM/용량·일별 full/WAL·권한·매월 복원까지 운영. 자동 failover 없음 | 이 운영을 맡을 담당/당번이 없거나 복구/부하 시험 실패면 운영 배포 보류. B/C 또는 예산·서비스 목표를 오너에게 재설계 |
-| B: 관리형 최소 비교 | **Cloud SQL for PostgreSQL `POSTGRES_17`, `ENTERPRISE` 명시**, shared `db-g1-small`(공유 CPU/1.7GiB), **ZONAL** `asia-northeast3-a` 후보, SSD20GiB. 앱 E2 medium 1대/4GiB | **세금 포함 $95.79/$97.63(730/744h)**, A 대비730h **+$1.11**, 예비비 **$4.21/$2.37**(같은 프로젝트별 무료 조건). 앱 VM과 DB 하드웨어/패치가 분리되지만 같은 zone 장애는 함께 영향. **공유 코어는 SLA 제외**, HA라고 부르지 않음. 서비스가 자동백업/PITR·DB 패치를 맡아도 복원 개방/가림/외부 재조회는 DevOps 책임 | 연결·메모리·VACUUM/Job 부하가 1.7GiB에서 성립하고 좁은 예비비로 배포 가능함을 시험해야 함. 최소비만 보고 채택하지 않음 |
-| C: 관리형 전용 비교 | PG17 `ENTERPRISE`, general-purpose dedicated `db-custom-1-3840`(1vCPU/3.75GiB), ZONAL/서울 zone a, SSD20GiB. 앱 E2 medium 1대 | **세금 포함 $129.97/$132.46(730/744h)**, 상한보다 **+$29.97/+$32.46**, A보다730h +$35.28(같은 프로젝트별 무료 조건). DB 운영 부담 감소·호스트 장애 분리, zone 자동 failover 없음 | 월 상한 재승인 없이 생성 금지. 줄일 안은 B(730h 세금 포함 −$34.17) 또는 A(−$35.28)이며 각각 DB 자원/운영의 대가를 수용해야 함 |
+| **A 추천: 같은 VM 자체 PG** | PG17 최신 보안 마이너/digest 핀, `asia-northeast3-a`의 E2 표준2·8GiB를 앱과 공유. PG 메모리 예산 3GiB·별도 balanced PD30GiB·실제 데이터10GiB | **세금 포함 $95.78/$97.62(730/744h)**, 프로젝트별 두 무료분 적용 조건(10-2절). VM/OS/메모리/zone 고장 때 앱·DB 동시 정지. DevOps가 패치·VACUUM/용량·일별 full/WAL·권한·매월 복원까지 운영. 자동 failover 없음 | 이 운영을 맡을 담당/당번이 없거나 복구/부하 시험 실패면 운영 배포 보류. B/C 또는 예산·서비스 목표를 오너에게 재설계 |
+| B: 관리형 최소 비교 | **Cloud SQL for PostgreSQL `POSTGRES_17`, `ENTERPRISE` 명시**, shared `db-g1-small`(공유 CPU/1.7GiB), **ZONAL** `asia-northeast3-a` 후보, SSD20GiB. 앱 E2 medium 1대/4GiB | **세금 포함 $95.79/$97.63(730/744h)**, A 대비730h **약+$0.01**, 예비비 **$4.21/$2.37**(같은 프로젝트별 무료 조건). 앱 VM과 DB 하드웨어/패치가 분리되지만 같은 zone 장애는 함께 영향. **공유 코어는 SLA 제외**, HA라고 부르지 않음. 서비스가 자동백업/PITR·DB 패치를 맡아도 복원 개방/가림/외부 재조회는 DevOps 책임 | 연결·메모리·VACUUM/Job 부하가 1.7GiB에서 성립하고 좁은 예비비로 배포 가능함을 시험해야 함. 최소비만 보고 채택하지 않음 |
+| C: 관리형 전용 비교 | PG17 `ENTERPRISE`, general-purpose dedicated `db-custom-1-3840`(1vCPU/3.75GiB), ZONAL/서울 zone a, SSD20GiB. 앱 E2 medium 1대 | **세금 포함 $129.97/$132.46(730/744h)**, 상한보다 **+$29.97/+$32.46**, A보다730h +$34.18(같은 프로젝트별 무료 조건). DB 운영 부담 감소·호스트 장애 분리, zone 자동 failover 없음 | 월 상한 재승인 없이 생성 금지. 줄일 안은 B(730h 세금 포함 −$34.17) 또는 A(−$34.18)이며 각각 DB 자원/운영의 대가를 수용해야 함 |
 
 공식 확인(2026-12-13): [지원 버전](https://docs.cloud.google.com/sql/docs/postgres/db-versions)은 PG17을 지원하고, [설정](https://docs.cloud.google.com/sql/docs/postgres/instance-settings)·[edition](https://docs.cloud.google.com/sql/docs/postgres/editions-intro)은 PG17의 Enterprise 사용을 허용한다. PG17 기본 edition은 Enterprise Plus이므로 **생략 금지**, 엔진도 기본 최신 메이저를 따르지 않고 17 명시. [machine series](https://docs.cloud.google.com/sql/docs/postgres/machine-series-overview)·[머신 설정](https://docs.cloud.google.com/sql/docs/postgres/instance-settings)·[지역](https://docs.cloud.google.com/sql/docs/postgres/locations)·[가격표의 shared-core SLA 제외](https://cloud.google.com/sql/pricing)를 대조했다. exact minor·`db-custom-1-3840` 생성 가능 조합·extension/RLS 호환·zone 가용 용량은 배포 전 read-only 지원 목록/견적으로 다시 확인하며, 실제 생성 성공 증거는 없다.
 
@@ -132,13 +140,15 @@ WIF는 저장소 ID·소유자 ID·`refs/heads/main`·정확한 워크플로를 
 
 | 항목 | A 자체 운영 | B/C Cloud SQL |
 |---|---|---|
-| 백업/저장 위치 | 호스트 pgBackRest, **매일 독립 full + 연속 WAL archive**, archive_timeout60초·업로드 지연 감시. 서울 regional GCS 백업 버킷, VM/PD/단일 zone 밖 복제. 7일 이내 PITR 재료, 최대240GiB 가정 | **standard 자동백업 매일·최대7일**, WAL은 **6일 설정 제안**(일1회 purge 여유, 3-3절)·Cloud Storage 저장 명시. backup location 서울 명시(기본 다중 리전 방치 금지). 백업 사용량40GiB 가정, WAL 디스크 여유는 SSD20GiB 안에서 감시. Cloud Storage WAL에는 별도 인스턴스 요금이 없다는 공식 조건만 적용 |
-| 보존/삭제 | 개수만 7개 남기는 설정으로 7일을 보장하지 않는다. 백업 시작 시각 기준 **7일 절대 상한**을 만료 관리자가 검사하고 필요한 WAL/구 full까지 삭제. 일별 full 독립이라 구 체인을 연장하지 않음. GCS lifecycle은 보조, 정확 기한의 정리·미완료 multipart·soft delete/버전도 검사 | 성공 백업 개수/기본 보존만 믿지 않고 age·최종/수동/인스턴스 삭제 후 retained backup을 매일 검사. 수동/최종 백업은 기한·관리자 없으면 생성 금지. Cloud SQL의 무기한 on-demand 기본값을 그대로 사용하지 않음 |
-| 암호화/권한 | GCS 기본 저장 암호화 + pgBackRest repository 암호화, 복구 암호는 Secret Manager(4절). 백업 writer는 생성/필요 읽기만, 구 백업 삭제는 분리된 유지보수 역할/승인된 DevOps 작업. 호스트에 범용 버킷 삭제 권한 없음 | Google 관리 저장 암호화(초기 CMEK 추가 안 함), 앱의 envelope KEK는 별도. DB backup 삭제/복원 역할과 앱 SQL 역할 분리 |
+| 백업/저장 위치 | **PG 커스텀 이미지 안의 고정 pgBackRest**, 매일 독립 full + 연속 WAL archive(3-4절), archive_timeout60초·업로드 지연 감시. 서울 regional GCS 백업 버킷, VM/PD/단일 zone 밖 복제. 7일 이내 PITR 재료, 최대240GiB 가정 | **standard 자동백업 매일·최대7일**, WAL은 **6일 설정 제안**(일1회 purge 여유, 3-3절)·Cloud Storage 저장 명시. backup location 서울 명시(기본 다중 리전 방치 금지). 백업 사용량40GiB 가정, WAL 디스크 여유는 SSD20GiB 안에서 감시. Cloud Storage WAL에는 별도 인스턴스 요금이 없다는 공식 조건만 적용 |
+| 보존/삭제 | **count 후보+expire**와 별도 절대 나이/D+7 검사기를 구분한다(3-5절). time=7·count=7·lifecycle Age6 중 어느 하나도 실제7일 만료 보장이 아니다. 필요한 PITR 사슬을 보존하면서 더 이른 절대 기한을 만족하는지 배포 전 실증 | 성공 백업 개수/기본 보존만 믿지 않고 age·최종/수동/인스턴스 삭제 후 retained backup을 매일 검사. 수동/최종 백업은 기한·관리자 없으면 생성 금지. Cloud SQL의 무기한 on-demand 기본값을 그대로 사용하지 않음 |
+| 암호화/권한 | GCS 기본 저장 암호화 + pgBackRest repository 암호화, 복구 암호는 Secret Manager(4절). **같은 VM 신원**이 지정 repository prefix의 get/create/delete와 전용 버킷 list를 갖는 후보(4절). backup.info 덮어쓰기·expire에 삭제 권한이 필요하며 worker/PG 침해 시 백업 삭제 가능. 버킷 자체 삭제/IAM·업무 원장/상태 삭제 권한은 주지 않음 | Google 관리 저장 암호화(초기 CMEK 추가 안 함), 앱의 envelope KEK는 별도. DB backup 삭제/복원 역할과 앱 SQL 역할 분리 |
 | RPO 제안 | **5분**: archive_timeout+업로드 지연+복구 최신 WAL을 합쳐 검증. 업로드 실패/누락이면 달성 불가, 경보만으로 충족 아님 | **5분**: 실제 latest recovery time의 지연 포함 검증. 관리형 PITR 지원이 제품 RPO5분 승인 아님 |
-| RTO 제안 | **4시간**: 새 VM/PD→백업/PITR→키·원장/보존 재적용→외부 재조회→IP/health 검증→승인 재개 포함. 기존 2시간보다 직접 운영 여유 반영 | **2시간**: 새 private 인스턴스 PITR·연결 전환·앱/키·원장 대조·외부 재조회·승인 재개 포함. B의 느린 복원은 시험 결과로 상향/방식 재검토 |
+| RTO 제안 | **4시간**: 새 VM/PD→백업/PITR→키·원장/보존 재적용→외부 재조회→IP/health 검증을 마치고 **재개 승인 요청이 가능한 시점까지**의 기술 목표. 실제 승인 대기는 별도 | **2시간**: 새 private 인스턴스 PITR·연결 전환·앱/키·원장 대조·외부 재조회 후 **재개 승인 요청 준비까지**. 승인 대기 제외, B의 느린 복원은 시험으로 상향/재검토 |
 | 영역별 영향 | VM 고장: PD가 살아도 앱+DB 정지. zone 소실: 다른 서울 zone에 새 VM/PD를 만들고 GCS로 복원. 자동 failover 아님 | 앱 VM 고장: DB 유지 가능·앱 중단. DB 장애/zone 소실: ZONAL DB 재생성/PITR 수동 복구. shared-core/단일 zone을 HA로 표현하지 않음 |
 | 복원 시험/담당 | 운영 전 1회 이상·이후 **월1회 제안**, DevOps 실행·DB 작성자 무결성/마이그레이션 검토·API 담당 외부 쓰기 재조정·오너 재개 승인. 격리된 private 시험 VM4h를10절에 계상 | 같은 담당/주기. 새 Cloud SQL+시험 앱 VM4h 비용 계상. [PITR은 새 인스턴스를 만든다](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/pitr)(확인 2026-12-13) |
+
+**RTO 측정(S4):** 위4h/2h는 제안이며 새 서비스 SLO 승인이나 사람의 승인 시간을 보장하지 않는다. 전체 사용자 중단시간은 기술 복구·검증 구간과 **실제 승인 대기시간**을 함께 기록한다. 시작/요청 준비/승인/실제 개방 시각을 분리하고, 당번·승인 대리 규칙은 OPS에서 오너가 정한다. 원장 대조·재파기·사본 검증과 승인 전에는 읽기/쓰기 모두 개방하지 않는다. 승인 대기 동안 남는 시험 VM/clone의 추가 시간도 과금되므로 월4h 훈련 모델을 넘는 자원·시간은 실제 비용에 더한다.
 
 [pgBackRest GCS/복원/암호화](https://pgbackrest.org/user-guide.html#quickstart/configure-repository-encryption), [Cloud SQL backup 옵션/보존](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backup-options), [retained/최종 백업](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backups), [WAL 저장/추가비 조건](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/restore)(모두 확인 2026-12-13). 복구 파일·서비스 계정·repository 암호·KMS/옛 키 버전·원장 중 하나라도 없으면 데이터만 있어도 복원되지 않는다. 키 삭제는 데이터 가림의 대체 수단이 아니며 일반 행 삭제를 암호학적 파기로 부르지 않는다.
 
@@ -148,7 +158,7 @@ WIF는 저장소 ID·소유자 ID·`refs/heads/main`·정확한 워크플로를 
 
 ### 3-3. 유효 파기 기한+7일의 실제 잔존 설계·인수 사례
 
-DB draft.6 §9·9.4·10.4가 원본이다. 대상의 **유효 기한 D**는 정책상 PII/5년 기록 기한과 확정 탈퇴+30일 중 이른 값이며, 실제 늦게 처리한 시각이 아니다. 탈퇴 효력 사건/재가입 귀속은 **GAP-11** 미정으로 별도 유지한다. 배포 전 **T277-26(선행 T277-19·T277-24)**에서 물리 구현/실제 파기 시험을 인수한다. 여기서는 migration·백업 설정을 변경하지 않는다.
+DB draft.6 §9·9.4·10.4가 원본이다. 대상의 **유효 기한 D**는 정책상 PII/5년 기록 기한과 확정 탈퇴+30일 중 이른 값이며, 실제 늦게 처리한 시각이 아니다. 탈퇴 효력 사건/재가입 귀속은 **GAP-11** 미정으로 별도 유지한다. **R37 담당 경계:** T277-26은 7일 자동 폐기·30일 PII·5년 저장 시계와 제한 primitive의 격리 DB 검증/실행·복구 메모까지이고, T277-27은 공유 참조 분리·증거 종료 계약이다. 둘 다 전체 물리 재작성/pg_repack 도입/클라우드 백업 사슬 잔존 실증을 맡은 것으로 쓰지 않는다. **T277-29(개발 총괄, 선행 T277-20)**는 배포 전 별도 통합 실증의 범위·담당·완료 기준을 배정하는 후속이며 실증 완료가 아니다. 통합 증거가 없으면 실제 배포를 차단하되 이 제안 문서 병합의 선행으로 두지 않는다. 여기서는 schema/DDL·migration·백업 설정을 바꾸지 않는다.
 
 | 경로·공식 동작(확인 2026-12-13) | 설정/실제 소멸 증거를 연결할 계약 |
 |---|---|
@@ -163,26 +173,74 @@ DB draft.6 §9·9.4·10.4가 원본이다. 대상의 **유효 기한 D**는 정�
 
 새 기준본과 옛 사본이 잠시 겹치는 비용은 A의 최대240GiB 안에 포함되는지 재산정하고, 추가10GiB×24h/730×.023 ≈ **$0.0076**(요청 별도) 같은 격리 여유도 예비비에서 차감한다. B/C의 추가20GiB clone4h 저장은20×.221×4/730 ≈ **$0.0242**+compute이며10절 복원 훈련과 중복 계상하지 않는다. 실제 정리 지연이 저장/복원 시간을 늘리면10절 원가와 RTO를 다시 계산하고 승인 전 운영을 열지 않는다.
 
-DB 밖 제어 원장은 서울 별도 GCS 버킷에 비민감 대상 ID·세대/기한·가림/삭제 시각·정책 판·복구 epoch만 둔다. 원장 데이터는 DB PITR로 되돌리지 않는다. 현재 [DB 3.5·6절](DB.md)의 epoch 저장/발급 구분을 지키며 schema를 바꾸지 않는다. runtime은 제한 prefix의 append/read, 원장 변경/복원·삭제는 별도 역할이다. 회수/가림 완료는 DB 처리와 내구 원장 기록을 모두 확인한 뒤 알리고, 기록 실패면 접근을 차단한 채 재처리한다. 원장 검증 불가 시 운영을 열지 않는다. 정상 주문 PII는 운영원본 발송처리+30일·백업까지 최대+37일, 다른 파기 시점도 각각+7일 상한(5절)을 유지한다.
+DB 밖 제어 원장은 서울 별도 GCS 버킷에 비민감 대상 ID·세대/기한·가림/삭제 시각·정책 판·복구 epoch만 둔다. 원장 데이터는 DB PITR로 되돌리지 않는다. 현재 [DB 3.5·6절](DB.md)의 epoch 저장/발급 구분을 지키며 schema를 바꾸지 않는다. VM 공유 신원은 원장 제한 prefix의 append/read만 가지며, 백업 prefix의 delete 권한을 원장에 확장하지 않는다. 원장 변경/복원·삭제는 별도 운영 권한이다. 회수/가림 완료는 DB 처리와 내구 원장 기록을 모두 확인한 뒤 알리고, 기록 실패면 접근을 차단한 채 재처리한다. 원장 검증 불가 시 운영을 열지 않는다. 정상 주문 PII는 운영원본 발송처리+30일·백업까지 최대+37일, 다른 파기 시점도 각각+7일 상한(5절)을 유지한다.
+
+### 3-4. PG 안 백업 실행·동시 부하(S1·S3)
+
+PG17과 **pgBackRest 2.60.1**을 포함한 같은 커스텀 이미지/digest를 향후 backup·archive-push·restore·expire에 사용한다. 2.60.1은 [공식 안정 릴리스](https://pgbackrest.org/release.html)(확인 2026-12-13) 기준 후보이며 PG exact minor·의존 라이브러리와 함께 구축 시 고정한다. [PG17 archive_command](https://www.postgresql.org/docs/17/continuous-archiving.html)와 [pgBackRest archive 설정](https://pgbackrest.org/user-guide.html#quickstart/configure-archiving)에 따라 PG 프로세스가 같은 컨테이너 안의 pgBackRest를 호출한다. 호스트 timer는 그 컨테이너의 postgres 사용자로 backup/expire를 시작하고 restore는 같은 이미지의 격리된 일회성 컨테이너에서 수행하는 제안이다. 호스트 전용 바이너리만 설치하고 PG metadata를 막는 이전 경로는 사용하지 않는다. 실제 Dockerfile·timer·클라우드 설정은 이번 범위가 아니다.
+
+일별 full은 기본 업무 창을 고려한 **02~05 KST 후보**, `process-max=1`, `compress-type=gz`·`compress-level=1` 후보로 둔다. [공식 설정](https://pgbackrest.org/configuration.html#section-general/option-compress-level)은 gz의 허용 범위를 −1~9로 설명한다(확인 2026-12-13). 선택 판의 빌드/허용값과 CPU·압축률·소요·IOPS를 핀/실측하고 압축 절감으로 원가를 맞추지 않는다. 판매자가 업무 창을 바꿀 수 있으므로02시가 모두의 업무 밖이라는 보장은 없다. 앱/Job·WAL·full·만료 작업이 겹치는 최악 구간을 시험하며, 백업 지연으로 RPO/사본 만료를 깨지 않는다. 5분 RPO는 실제 archive 지연까지 포함한 제안이다.
+
+### 3-5. pgBackRest expire와 절대 잔존 상한(B2)
+
+[보존 설정](https://pgbackrest.org/configuration.html#section-repository/option-repo-retention-full-type)에서 `time`은 요청 일수만큼 오래된 기준 full을 유지할 수 있어 **time=7이 7일 절대 삭제를 뜻하지 않는다**. 후보는 일별 독립 full·`repo1-retention-full-type=count`·`repo1-retention-full=6`과 성공 백업 후/주기적 `expire`, `repo1-retention-history=0`이다. count는 성공 full 수 기준이므로 누락/실패하면 나이가 늘어난다. [expire 명령](https://pgbackrest.org/command.html#command-expire)은 보존 full과 종속 백업/WAL의 관계를 관리한다(모두 확인 2026-12-13). count6은 안전 여유 후보일 뿐 실제7일 또는 D+7 보장이 아니다. 정상 일별 full6개면 약5~6일의 재료가 남는 후보이고, 7일 전체 PITR을 보장하지 않는다. 누락/지연을 포함한 실제 복원 창을 시험으로 확정한다.
+
+별도 **절대 나이/D+7 검사기**는 백업 시작·포함 대상의 원 D·WAL/clone/snapshot/로컬본·재작성 전 사본·정리 실패·info/history의 만료를 inventory로 대조한다. 운영상 같은 VM/권한에서 도는 논리 작업이며 독립 신원이 아니다. 더 이른 기한 전에 정제 기준본을 확보하고 종속성을 해소해야 한다. 만료 때문에 필수 WAL을 먼저 지워 복구를 깨는 선택도, 복구를 위해 기한을 연장하는 선택도 허용하지 않으며 충족 못 하면 사용/배포를 차단해 재설계한다.
+
+DevOps의 **GCS lifecycle Age6일·backup/archive 본문만·info 제외**는 비동기 보조 후보다. [lifecycle 비동기 동작](https://docs.cloud.google.com/storage/docs/lifecycle)(확인 2026-12-13)상 Age6이7일 내 실제 삭제를 보장하지 않는다. [고정 판 경로 구성](https://github.com/pgbackrest/pgbackrest/blob/release/2.60.1/src/storage/helper.c)과 [backup.info 저장](https://github.com/pgbackrest/pgbackrest/blob/release/2.60.1/src/info/infoBackup.c)을 대조하면 repository 아래 `backup/<stanza>/...`, `archive/<stanza>/...`에 본문과 info가 함께 있고 WAL 이름에는 대문자16진수가 쓰인다. info가 별도 최상위 디렉터리에 있다는 가정이나 소문자 WAL 정규식으로 삭제 규칙을 만들지 않는다. 객체 목록·실제 info/.copy/history·선택 판의 만료/PITR 의존성·GCS가 지원하는 조건을 구축 시 확인하기 전에는 정확 matchesPrefix/suffix 규칙을 확정하지 않는다. 정보 파일 제외가 모든 사본 잔존의 면제도 아니다.
+
+### 3-6. 물리 PII·로컬 사본 실증과 담당(B1·B3)
+
+**배포 전 차단 조건:** SQL DELETE/일반 VACUUM은 삭제 바이트를 즉시 덮어쓰는 파기 증거가 아니다. 그렇다고 모든 VACUUM 뒤 모든 WAL full-page image(FPI)에 잔여가 계속 남는다고 단정하지 않는다. PG17의 [페이지 정리](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/storage/page/bufpage.c)와 [FPI 작성](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/access/transam/xloginsert.c)은 조건에 따라 `pd_lower~pd_upper` 빈 구간을 생략할 수 있다. 삭제 전/중 WAL·삭제된 행의 흔적이 남은 페이지·기존 full/clone이 안전하다는 보장도 아니므로 실제 배포 판의 경로를 시험한다. [full_page_writes](https://www.postgresql.org/docs/17/runtime-config-wal.html#GUC-FULL-PAGE-WRITES)를 끄는 것은 해결책이 아니다(모두 확인 2026-12-13).
+
+현재 스키마의 `order_recipients` 수취인 암호문은 이미 분리돼 있다. `intake_lines.encrypted_recipient`, `intakes.encrypted_original_text`, 파일/사진·TOAST·인덱스·재작성 임시/로그 테이블·복제본도 DB 작성자가 실제 위치와 키 의존성을 평가한다. 새 전담 테이블이 반드시 필요하거나 수취인 테이블 하나만 고치면 충분하다고 확정하지 않는다. 암호문과 복호화 키가 함께 남는 상태도 파기 완료가 아니다.
+
+후보 경로는 **민감 값 제거 → 관련 relation 재작성 또는 정제된 논리 snapshot으로 새 PGDATA 구성 → 오염 잔여를 다시 싣지 않는 독립 full → 원 D+7 안의 구 full/종속 백업·WAL·clone·snapshot/로컬본 종료**다. [VACUUM FULL](https://www.postgresql.org/docs/17/routine-vacuuming.html)과 [pg_repack](https://reorg.github.io/pg_repack/#details)은 잠금·추가 공간·임시본·WAL·실패/재개·RTO/비용이 다르다(확인 2026-12-13). 단일 명령을 해결책으로 승인하지 않는다. pg_repack 공식 추가 공간 예시는 대상+인덱스의 약2배여서 데이터10GiB·PD30GiB 모델은 WAL/임시 여유가 부족할 수 있다. 임시20GiB balanced PD24h는10절 단가로 약$0.0855 세전이지만 충분한 크기/실행 빈도라는 뜻은 아니다. 실제 임시 디스크·백업 중첩·복원 시간/횟수는 통합 실증 설계 뒤 재견적하며, 미확정 비용을0으로 간주하지 않는다.
+
+합성 PII와 그 실행에서 생성한 **실제 암호문**을 추적하고, 정상적으로 압축/암호화를 해제한 물리 자료·복원본에서 원 D/만료/실제 제거 시각을 검사한다. 평문 grep 미검출·재작성 명령 성공만으로 전체 파기/D+7 통과를 선언하지 않는다. 지연/복원/재시도는 원 기한을 초기화하지 않으며 최신 DB 밖 원장 대조·재파기 전 개방을 금지한다. **R35의 불명 공유55000 차단, 증거 종료 미수렴인 5년/탈퇴 전체파기 개방 차단, GAP-11 독립 보류**를 유지한다. 이것은 새 DB 구현/운영 지시가 아니다.
+
+| 담당 | 배포 전 증거의 소유 경계 |
+|---|---|
+| DB 작성자 | 저장 의미·제약·migration·DB 시험/실행 파일, 실제 PII relation/키 의존 평가 |
+| 인프라 | 백업/키·사본 수명·복구/용량/원가 설계 |
+| 풀스택 | 암호화/키 사용·사본 생성·스케줄러/DB 밖 원장 연계 |
+| DevOps | 승인된 배포 전 백업/복원/실제 제거 통합 증거와 승인된 운영 실행 |
+| 개발 총괄 | **T277-29**에서 별도 실행 작업의 범위·담당·완료 기준 배정. T277-26·27의 기존 범위에 전체 물리 실증을 끼워 넣지 않음 |
+
+**로컬 실데이터 전 조건:** PGDATA·파일·내보내기·임시본의 Time Machine/APFS local snapshot·iCloud/타 동기화·외장 백업을 inventory로 확인한다. [Apple의 Time Machine 제외 안내](https://support.apple.com/en-gb/guide/mac-help/-mh15622/mac)는 제외 항목도 local snapshot에 남을 수 있다고 설명하고, [iCloud Desktop/Documents 안내](https://support.apple.com/en-us/109344)는 삭제 후 Recently Deleted30일 경로를 설명한다(확인 2026-12-13). 제외 설정만 믿지 않고 전용 암호화 저장 위치·과거 사본·원 기한+7일 내 실제 만료/복원 불가를 검증한다. FileVault나 명령 한 번으로 과거 snapshot 전체가 제거됐다고 쓰지 않는다. **미충족이면 합성 데이터만** 사용한다. 이번 작업에서 전역 Time Machine/iCloud 설정은 바꾸지 않는다.
 
 ## 4. Secret Manager·Cloud KMS·접근·감사
 
-토스 자격은 업무 행 `credential_ref`, 격리 `credential_secrets`의 **애플리케이션 envelope ciphertext+wrapped DEK+KEK version** 구조를 유지한다. 평문 DEK는 worker 메모리에서만 사용하고 저장하지 않는다. GCP는 AWS encryption context 대신 **AES-GCM additionalAuthenticatedData에 판매자/연결 ID·용도·형식 판을 정규 직렬화**해 결합한다. AAD는 암호문에 자동 보관되지 않으므로 같은 값을 재현할 판/참조가 복구에 필요하며, 결합이 권한 검사를 대신하지 않는다([envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption), [AAD 복구 조건](https://docs.cloud.google.com/kms/docs/additional-authenticated-data), 확인 2026-12-13).
+토스 자격은 업무 행 `credential_ref`, 격리 `credential_secrets`의 **애플리케이션 envelope ciphertext+wrapped DEK+KEK version** 구조를 유지한다. 정상 처리의 평문 DEK는 worker 메모리에서만 사용하고 저장하지 않는다. GCP는 AWS encryption context 대신 **AES-GCM additionalAuthenticatedData에 판매자/연결 ID·용도·형식 판을 정규 직렬화**해 결합한다. AAD는 암호문에 자동 보관되지 않으므로 같은 값을 재현할 판/참조가 복구에 필요하며, 결합이 권한 검사를 대신하지 않는다([envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption), [AAD 복구 조건](https://docs.cloud.google.com/kms/docs/additional-authenticated-data), 확인 2026-12-13).
 
 | 정보/제품 | 리전·수량·권한 설계 | 회전·복구 의존성 |
 |---|---|---|
-| 토스 Access/Secret Key·Token | Cloud KMS **SOFTWARE 대칭 AES256 KEK 1개**(서울), worker에 해당 키 encrypt/decrypt만. web DB 역할은 암호문도 못 읽음. 성공 연결 시험 전 영속 저장 없음·Job/로그 평문 금지 | 활성 새 버전1 + 이전 복호화 버전1까지 예산. 판매처 해제는 generation 회수·암호문 삭제·외부 토큰 회수/키 회전 확인. 옛 백업 필요 기간의 KEK를 먼저 파기하지 않음 |
+| 토스 Access/Secret Key·Token | Cloud KMS **SOFTWARE 대칭 AES256 KEK 1개**(서울), VM 신원에 해당 키 encrypt/decrypt만. 정상 소비자는 worker이나 PG도 같은 권한을 얻음. web DB 역할은 암호문도 못 읽음. 성공 연결 시험 전 영속 저장 없음·Job/로그 평문 금지 | 활성 새 버전1 + 이전 복호화 버전1까지 예산. 판매처 해제는 generation 회수·암호문 삭제·외부 토큰 회수/키 회전 확인. 옛 백업 필요 기간의 KEK를 먼저 파기하지 않음 |
 | 절차/릴리스 서명 | **별도 SOFTWARE 비대칭 서명 키 1개**(서울, 알고리즘은 API/TECH_SPEC 호환 확정 후 핀). release 서비스 계정만 Sign, runtime은 public key/검증만 | 새/이전 검증용 총2버전 가정. Job 런타임 서명에 릴리스 Sign 권한을 빌리지 않음. 옛 공개키·서명된 artifact/신뢰 판 유지 |
 | 플랫폼 비밀 | Secret Manager **서울 한 곳 사용자 관리 복제**. 10개 가정: web DB·worker DB·migration DB 자격, VAPID private, 공급사 업체 키 슬롯, 카카오 어드민·앱 키, 동적 Job 서명키, PG backup repository 암호, 세션/내부 인증 비밀. 로컬은 동등 인터페이스의 로컬 비밀 보관 | 각각 현재1, 두 비밀 회전 겹침2를 더해 활성 **12버전**(disabled도 유료)·월 access10,000회 가정. 미선정 업체 슬롯은 생성하지 않으며 예산만 남김. worker 메모리 캐시/짧은 자격 주입, 최신/고정 version 선택·회전은 DevOps 승인 절차 |
-| 카카오 어드민·앱 키 | worker만 비밀 접근. `/v1/webhooks/*`의 `Authorization: KakaoAK` 확인 후 영속 접수. web/Caddy/local에는 키 없음 | 교체/외부 앱 권한은 오너 승인·영향/회수 시험. 헤더 원문 로그 금지 |
-| Job 동적 서명키 | worker 전용 Secret Manager 비밀, 기기/임대/만료/허용 종류 서명. 포맷·rotation·public key pin은 API 원본 | 임의 원격 코드/AI 지시문 승인 키 아님. 비밀 복구와 서버 신뢰 키 판을 함께 검증 |
+| 카카오 어드민·앱 키 | 정상 소비자는 worker이며 실제 비밀 accessor 권한은 PG와 공유하는 VM 신원에 있음. `/v1/webhooks/*`의 `Authorization: KakaoAK` 확인 후 영속 접수. web/Caddy/local에는 키 없음 | 교체/외부 앱 권한은 오너 승인·영향/회수 시험. 헤더 원문 로그 금지 |
+| Job 동적 서명키 | 기능상 worker가 쓰는 Secret Manager 비밀(VM 신원은 PG와 공유), 기기/임대/만료/허용 종류 서명. 포맷·rotation·public key pin은 API 원본 | 임의 원격 코드/AI 지시문 승인 키 아님. 비밀 복구와 서버 신뢰 키 판을 함께 검증 |
 | Mac 기기 키/판매처 로그인 | 기기 개인키는 Mac Keychain, public key만 서버. **판매처 비밀번호·OTP·쿠키·AI 토큰/폴더는 서버·백업에 없음** | 대표 회수/기기 등록 계약 유지. Mac 프로필과 AI 설정 폴더 진단 수집 금지 |
 
 서울 리전 지원과 비밀 복제/키 위치는 [Secret Manager 위치](https://docs.cloud.google.com/secret-manager/docs/locations)·[Cloud KMS 위치](https://docs.cloud.google.com/kms/docs/locations)(확인 2026-12-13)에 근거한다. 사용자 관리 복제는 한 곳당 버전 과금이며 자동 글로벌 복제를 서울 보관이라고 쓰지 않는다. 두 KMS 키·활성 최대4버전·월 암호화/복호화/서명 합계100,000회로 10절 계산. 키 자동 회전으로 늘어나는 이전 활성 버전은 청구/복구 의존성 목록에 반영한다. HSM·EKM·Autokey·서비스 CMEK 추가는 초기안에 없다.
 
-서비스 계정/최소 권한은 **설계만** 한다. runtime은 필요한 Secret Version accessor·해당 KEK encrypt/decrypt·객체 prefix·로그/지표 writer, release는 지정 artifact/배포 버킷+서명 키만, deploy는 대상 VM 관리 경로만, recovery/migration/prune은 별도 운영 역할이다. 짧은 객체 서명 URL은 전용 download signer 서비스 계정의 `iam.serviceAccounts.signBlob`만 worker에 허용하고 공개 범위/TTL/tenant를 검사한다([V4 서명 가이드](https://docs.cloud.google.com/storage/docs/access-control/signing-urls-with-helpers), 확인 2026-12-13). KMS key admin은 평문 사용 권한과 분리하고 runtime에 키 destroy·IAM 변경을 주지 않는다. 비밀값·서비스 계정 JSON 키는 읽거나 기록하지 않았다.
+서비스 계정/최소 권한은 **설계만** 한다. runtime은 필요한 Secret Version accessor·해당 KEK encrypt/decrypt·객체 prefix·로그/지표 writer, release는 지정 artifact/배포 버킷+서명 키만, deploy는 대상 VM 관리 경로만, recovery/migration과 업무 원장/상태 정리는 별도 운영 역할이다. **백업 repository의 expire/delete는 VM 공유 신원에 포함**되며 별도 프로세스 신원으로 격리되지 않는다. 짧은 객체 서명 URL은 전용 download signer 서비스 계정의 `iam.serviceAccounts.signBlob` 위임을 VM 신원에 한정하고(정상 소비자 worker·PG도 권한 공유) 공개 범위/TTL/tenant를 검사한다([V4 서명 가이드](https://docs.cloud.google.com/storage/docs/access-control/signing-urls-with-helpers), 확인 2026-12-13). KMS key admin은 평문 사용 권한과 분리하고 runtime에 키 destroy·IAM 변경을 주지 않는다. 비밀값·서비스 계정 JSON 키는 읽거나 기록하지 않았다.
 
-Cloud Audit Logs의 Admin Activity와 KMS/Secret Manager/Storage의 필요한 Data Access 감사를 켜는 설계다. 성공·거절 주체/대상·시간만 남기며 비밀 응답/서명 URL/수취인은 제외한다. audit 로그 유입량은 10절 로그5GiB에 포함, 개인정보 없는 운영 감사90일·일반14일, `_Required` 기본 보존/무과금은 제품 기본과 구분한다. 키의 비활성/삭제예약 알림·복구 권한 확인과 잘못된 tenant AAD 거절을 시험한다. 클라우드 키는 DB 덤프에 백업되지 않으며, 서울 KMS/비밀과 IAM이 복구되지 않으면 운영 복원 실패다.
+**백업 IAM 최소 후보(S1, 부여 아님):** [GCS 권한 목록](https://docs.cloud.google.com/storage/docs/access-control/iam-permissions)을 대조한다. [pgBackRest GCS auto 인증](https://pgbackrest.org/configuration.html#section-repository/option-repo-gcs-key-type)은 instance 서비스 계정을 사용한다. [GCS objects.insert](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/insert?hl=en)는 같은 이름을 덮어쓸 때 create 외에 delete도 요구한다(확인 2026-12-13). 따라서 backup.info/.copy 갱신·expire가 필요한 repository를 create-only writer로 설명하지 않는다.
+
+| 기능/실제 주체 | 최소 권한·범위 후보 | 공유하지 않을 경계 |
+|---|---|---|
+| PG 백업·worker / 같은 VM 서비스 계정1개 | 전용 백업 버킷의 지정 repository prefix(예: `repo/`)에 `storage.objects.get/create/delete`, 전용 버킷에 `storage.objects.list`. 실제 pgBackRest check/backup/archive/restore/expire가 필요한 추가 권한은 시험으로 입증 | 버킷 자체 delete·IAM/retention 변경 권한 없음. 다른 업무 파일/원장/상태로 이 delete 범위를 확장하지 않음 |
+| 업무 파일·원장 / 같은 VM 신원의 별도 범위 | 업무 파일의 승인된 API 접근, 원장의 제한 append/read는 기존5절 유지. 원장 덮어쓰기/삭제·상태 접근은 거절 | 백업용 delete 허용을 다른 버킷의 범용 삭제로 넓히지 않음. PG도 VM 권한을 공유함은 숨기지 않음 |
+| release/deploy/recovery·업무 정리 운영자 | 지정 업무에 필요한 별도 외부 신원/승인. KEK admin과 평문 사용 권한 분리 | runtime에 키 destroy·IAM 변경·release Sign 권한 없음 |
+
+[GCS IAM 조건](https://docs.cloud.google.com/storage/docs/access-control/iam)(확인 2026-12-13)에 따라 uniform bucket-level access와 object `resource.name` prefix 조건을 제안한다. 단, **list는 버킷 권한이라 같은 조건으로 목록을 prefix 일부에 제한할 수 없다**. 백업 전용 버킷에만 list를 주고 실제 요청은 repository prefix를 쓰며, unrelated 데이터는 넣지 않는다. `storage.googleapis.com/objectListPrefix`를 일반 IAM 조건에 잘못 넣지 않는다. 실제 음성 시험에서 다른 버킷/다른 object prefix의 get/create/delete가 거절되고 필요한 info 덮어쓰기·expire가 성공해야 한다. 같은 VM 신원이 악용되어 백업을 삭제할 수 있는 위험의 운영 인수 조건은2-2절을 따른다.
+
+Cloud Audit Logs는 Admin Activity와 KMS/Secret/민감 파일의 필요한 Data Access를 보존한다. **Storage Data Access를 백업 버킷만 직접 on/off하는 설정은 제안하지 않는다.** [감사 구성](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)은 프로젝트/상위 자원과 서비스·권한 유형 단위이며, [Storage 감사](https://docs.cloud.google.com/storage/docs/audit-logging)는 객체 삭제도 Data Access임을 설명한다(확인 2026-12-13).
+
+**저장 경로 후보(S2):** `storage.googleapis.com`의 필요한 Data Access를 생성하되, Log Router의 `_Default` 및 모든 관련 사용자/상위 sink에서 **백업 전용 버킷·확인된 repository prefix에 대한 정상 대량 PUT/GET/metadata 조회/목록 로그**만 저장 제외한다. 목록 로그는 object prefix가 없을 수 있어 실제 bucket/resourceName/method/status 필드를 시험하고, 확인되지 않은 정확 필터를 발명하지 않는다. **삭제·실패·권한 거절, Admin Activity, KMS/Secret/민감 파일 감사는 제외하지 않는다.** 별도의 비민감 backup/expire/파기 결과 요약(세대·건수·기한·완료/실패·시간)은 남긴다. [Log Router](https://docs.cloud.google.com/logging/docs/routing/overview)는 sink별 exclusion을 적용하며 API 수신/호출 quota 자체를 줄이는 기능은 아니다(확인 2026-12-13). 다른 sink에 복제 저장되면 그 비용/보존도 합산한다.
+
+필터·비밀 비노출·원본 PG로그 수집 제외·실제 저장/장기보존 bytes를 배포 전에 검증한다(9-3절). 저장 로그5GiB/월 안에는 위 감사·최소 결과·실패 증거가 모두 포함된다. 개인정보 없는 감사90일·일반14일과 감사30일 초과2GiB 비용을 유지하되 실제 양이 넘으면10절을 재견적한다. 키 비활성/삭제예약 알림·복구 권한·잘못된 tenant AAD 거절도 시험한다. 서울 KMS/비밀·IAM이 복구되지 않으면 데이터가 있어도 복원에 실패한다.
 
 ## 5. Cloud Storage 파일·개인정보·보존
 
@@ -192,7 +250,7 @@ Cloud Audit Logs의 Admin Activity와 KMS/Secret Manager/Storage의 필요한 Da
 - 업로드 제안 상한 유지: 이미지10MiB/20MP, 엑셀10MiB/10,000행/압축 해제100MiB, 작업60초·동시1. 위장 형식·압축 폭탄·손상/악성 파일 검사 후 연결. API 수렴/P3 시험 전 확정 처리량 아님.
 - 포털은 상품주문 송장반영중부터 해당 행 수정 금지, 차수 마지막 완료 뒤 읽기 전용·+7일 만료. 새 회수 링크는 단일 상품주문·수취인 없음·클레임 종결+7일, 닫힌 발주 링크를 되살리지 않음.
 - 운영 수취인은 발송처리+30일/열린 클레임 종결+30일/이행중단+30일 실제 삭제·가림. 사진/가린 증거·잔여 엑셀·파생 이미지도 그 시각까지 삭제. **다중 주문 파일은 가장 이른 가림 시각에 전체 삭제**, 가린 사본 재생성/접근만 차단한 보관 없음. 카톡 공급처 양식의 실행기 임시본은 판매자 발송 확인 직후, 중단/재부팅 잔여도 정리.
-- 최신 main **DEC-035·DB draft.6**을 인수한다: 확인 안 된 초안 생성+7일 자동 폐기, 폐기 직접/SNS 주문 구매자 PII 폐기+30일 삭제, 가린 주문 사실(상품·금액·날짜·처리 내역)은 **정책상 가림/PII 파기 기한부터 한국 달력5년 뒤 삭제**, 판매자 확정 탈퇴 효력+30일 전부 삭제, **각 유효 기한의 백업 잔존 최대+7일**. 7/30일은 기준 instant의24시간 단위, 5년은 같은 달력 시각(윤일은 대상 연도 말일)이며 실제 처리/복원으로 재기산하지 않는다. 탈퇴 효력 사건·재가입 귀속은 GAP-11 미정, DB/BE의 T277-26 물리 구현/시험은 미완료다. 인프라는 schema/정책을 바꾸지 않는다([DB §9](DB.md#9-보존-기간가림삭제), [SERVICE_SPEC BR-009](../SERVICE_SPEC.md#BR-009), [DEC-035 PR #4](https://github.com/tom783/sellerOrder/pull/4)).
+- 최신 main **DEC-035·DB draft.6**을 인수한다: 확인 안 된 초안 생성+7일 자동 폐기, 폐기 직접/SNS 주문 구매자 PII 폐기+30일 삭제, 가린 주문 사실(상품·금액·날짜·처리 내역)은 **정책상 가림/PII 파기 기한부터 한국 달력5년 뒤 삭제**, 판매자 확정 탈퇴 효력+30일 전부 삭제, **각 유효 기한의 백업 잔존 최대+7일**. 7/30일은 기준 instant의24시간 단위, 5년은 같은 달력 시각(윤일은 대상 연도 말일)이며 실제 처리/복원으로 재기산하지 않는다. 탈퇴 효력 사건·재가입 귀속은 GAP-11 미정, T277-26의 시계/제한 primitive와 T277-27의 공유 참조/증거 종료 계약 범위는3-3절을 따르며, 전체 물리 통합 실증은 T277-29에서 별도 실행 범위 배정이 필요하다. 인프라는 schema/정책을 바꾸지 않는다([DB §9](DB.md#9-보존-기간가림삭제), [SERVICE_SPEC BR-009](../SERVICE_SPEC.md#BR-009), [DEC-035 PR #4](https://github.com/tom783/sellerOrder/pull/4)).
 - **민감 파일/DB 백업 버킷은 Object Versioning 끔, soft delete 보존0(끔)**. GCS는 새 버킷에 soft delete7일이 기본이므로 단순 delete를 실제 파기로 착각하지 않는다. 변경 전 soft-deleted 객체에는 새 정책이 소급되지 않으므로 기존/이관 버킷의 잔존을 별도로 확인한다. 보존 잠금/Bucket Lock은 삭제 기한을 방해할 수 있어 초기 사용 금지([soft delete](https://docs.cloud.google.com/storage/docs/soft-delete), 확인 2026-12-13).
 - DB 밖 제어 원장/IaC 상태는 별도 보존 정책·generation 조건부 쓰기로 관리하며 업무 DB와 같이 롤백하지 않는다. 원장에 PII/비밀을 넣지 않는다. runtime에 상태 버킷 접근/원장 범용 덮어쓰기·삭제 권한 없음. 배포물은 현재+직전 복구 가능한 버전·서명 공개키를 보관하고 5GiB 초과 시 릴리스 보존 계획을 검토한다.
 
@@ -289,7 +347,7 @@ PG 알림 ID·대상·원인·발생/긴급 시각을 outbox로 전달한다. PC
 | 앱/예약·외부 쓰기 | 1분마다 tick/worker 살아있음, 2분 부재·due Job60초/수집+5분 지연·불명확 쓰기 즉시 | 계정 새 쓰기 중지/재조회·누락 예약·승인된 복구. 가림/파기/백업 경보는 비용 때문에 끄지 않음 |
 | 호스트/PG | 기본 GCE CPU/디스크 I/O, 선택 메모리/디스크/DB 연결·lock·가장 오래된 Job. 연결70%, 디스크70%/85%, 메모리80%10분 | 쿼리·동시성·VACUUM/아카이브 실패 근본 원인 확인. E2는 이전 AWS T계열 CPU credit 과금 신호를 쓰지 않음 |
 | 백업/원장/삭제 | full24시간 이상 지연·WAL 업로드/복구 시점5분 초과·기한 파기15분 초과·원장 기록 실패 | 접근/새 쓰기를 안전하게 제한하고 DevOps/DB 담당 조사. 원장 없는 복구 개방 금지 |
-| 비용/용량 | 세전88 USD 기준50/80/90/100% 및 예상100%, 세금 포함 총액/환율·월/일 사용량 초과 | 10-3절. 경보가 지출을 강제 차단하지 않음 |
+| 비용/용량 | 세전89 USD 기준50/80/90/100% 및 예상100%, 세금 포함 총액/환율·월/일 사용량 초과 | 10-3절. 경보가 지출을 강제 차단하지 않음 |
 
 uptime 기능 근거(확인2026-12-13): [REST UptimeCheckConfig](https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/projects.uptimeCheckConfigs)는 `period`를 **60s/300s/600s/900s**만 허용하고, `selectedRegions`는 최소3개 locations를 포함해야 한다. [공식 생성 가이드](https://docs.cloud.google.com/monitoring/uptime-checks?hl=en)에 따라 **`selectedRegions=[EUROPE,SOUTH_AMERICA,ASIA_PACIFIC]`**를 제안한다(각1개 checker location, 합계3). region 항목 수와 실제 location 수는 다르며 `USA` 하나도3개 locations를 포함한다. **빈 선택·`REGION_UNSPECIFIED`·콘솔 Global 기본값을 사용하지 않는다.** 구축 전에 [uptimeCheckIps 목록의 region/location](https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/uptimeCheckIps/list)과 실제 설정/발생 시계열을 대조해 distinct locations=3·URL/구성=1을 확인한다. IP 개수를 검사 위치 수로 세지 않는다. 위치가 N개로 바뀌면 **h×60÷주기(분)×N locations×대상 URL 수×$0.30/1,000**으로 원가를 다시 수렴하며 현재3배수를 유지한 채 설정을 넓히지 않는다. 실제 생성/검증은 하지 않았다. 이 외부 health 주기는 사용자 긴급 알림1분의 전달 계약과 별개다.
 
@@ -298,6 +356,10 @@ uptime 기능 근거(확인2026-12-13): [REST UptimeCheckConfig](https://docs.cl
 로그 필드: 가명 판매자 ID·request/trace/job/attempt ID·종류·시각·소요·결과 코드·이미지/실행기 판. 토큰·Cookie/Authorization·등록 코드·수취인·서명 URL·AI 원문·화면 원본은 제외한다. Caddy URI 경로 토큰·query는 직렬화 전에 안전한 route 이름으로 치환한다. SDK 재시도/프록시/오류/추적까지 합성 비밀 검출 음성 시험을 한다. 운영 감사90일을 주문 단계 기록5년 삭제의 근거로 사용하지 않는다.
 
 [Observability 단가/무료 구간/alerting 시행일](https://cloud.google.com/products/observability/pricing), [Caddy stream reload](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)(확인 2026-12-13). Alerting 유료화는 공식 페이지상 2027-09-01보다 이르지 않게 예정되어 이번 확인일에는 별도 참조료0으로 계산하며 배포 직전 재확인한다. 연락 채널/당번·수신자는 오너/DevOps OPS에서 확정한다.
+
+### 9-3. PG 오류·애플리케이션 전파의 PII 음성 시험(B3)
+
+[PG17 공식 로그 설정](https://www.postgresql.org/docs/17/runtime-config-logging.html)(확인 2026-12-13)에 근거해 `log_error_verbosity=terse`, `log_parameter_max_length_on_error=0`, `log_parameter_max_length=0`, `log_min_error_statement=panic`, `log_statement=none`, duration 기반 SQL 기록은 미사용을 후보로 둔다. terse는 DETAIL/HINT/QUERY/CONTEXT를 줄이고 panic은 실패 SQL 기록을 높은 수준으로 제한하지만 **설정 하나나 이 묶음만으로 모든 PII가 사라진다고 보장하지 않는다**. 유일키 오류 MESSAGE·extension/audit·서버/클라이언트 오류·바인드/SQL·앱 예외 직렬화·프록시/로그 재시도에 합성 PII/암호문을 넣어 음성 시험한다. 원본 PG stderr/csv/json/파일을 Ops Agent나 Docker 로그 glob으로 그대로 올리지 않고, 로컬 원본·rotation·Docker 로그도 사본 inventory와 원 D+7의 실제 만료/복원 불가 검증 대상에 넣는다. 실데이터 전 음성 시험을 통과해야 하며 비민감 SQLSTATE·종류·시각·건수만 allowlist 수집하는 경계를 검증한다. 오류/파기 실패 자체를 숨기는 수집 제외는 허용하지 않는다.
 
 ## 10. 서울 월 원가·예비비·한계
 
@@ -314,7 +376,7 @@ uptime 기능 근거(확인2026-12-13): [REST UptimeCheckConfig](https://docs.cl
 | 자체 PG 엔진 | [PostgreSQL17](https://www.postgresql.org/docs/17/continuous-archiving.html) | 같은 VM 자원, 별도 상용 라이선스/관리형 DB0 | 0 |
 | 백업 full/WAL | [Cloud Storage 가격](https://cloud.google.com/storage/pricing#storage-pricing): 서울 Standard **0.023/GiB월** | 1-2절 비압축240GiB×0.023 | 5.520000 |
 | 기타 객체 | [동일 Storage 가격](https://cloud.google.com/storage/pricing#storage-pricing) | 파일20+배포5+원장/상태/여유5=30GiB×0.023 | 0.690000 |
-| 객체 쓰기/목록·읽기 | [Storage operations](https://cloud.google.com/storage/pricing#operations-pricing): regional flat Standard A0.005/1,000, B0.0004/1,000 | **전체5버킷/백업/복원/원장** A100,000·B500,000: 100×.005+500×.0004 | 0.700000 |
+| 객체 쓰기/목록·읽기 | [Storage operations](https://cloud.google.com/storage/pricing#operations-pricing): regional flat Standard A0.005/1,000, B0.0004/1,000 | **A 전체5버킷/백업/복원/원장** Class A300,000·B500,000: 300×.005+500×.0004(10-1-1절) | 1.700000 |
 | 객체 직접 다운로드 | [Storage 인터넷 전송](https://cloud.google.com/storage/pricing#network-pricing): 한국 포함 아시아(중국 제외) **0.12/GiB** | 썸네일/배포물 등20GiB×0.12. 민감 파일은 VM 경유분에 포함 | 2.400000 |
 | VM 인터넷 egress | [Premium 네트워크 가격](https://cloud.google.com/vpc/network-pricing#internet_data_transfer): **서울 출발→한국/북미/유럽0.19/GiB**(첫10TiB), 일반아시아0.19(첫1TiB)·중국0.23(첫10TiB) | API/SSE/WSS·민감 다운로드·외부 요청 합계10GiB를 한국 요금으로 산정. Iowa 기본표의0.12를 서울에 적용하지 않음 | 1.900000 |
 | 같은 리전 데이터 이동 | [GCS 전송](https://cloud.google.com/storage/pricing#network-pricing)·[Artifact 전송](https://cloud.google.com/artifact-registry/pricing#data-transfer) | 서울 GCS↔VM·서울 레지스트리→VM은 동일 리전, 별도 과금0. 해외/교차리전/외부 CI pull은 포함 안 함 | 0 |
@@ -323,15 +385,15 @@ uptime 기능 근거(확인2026-12-13): [REST UptimeCheckConfig](https://docs.cl
 | 외부 uptime | [Monitoring 가격](https://cloud.google.com/products/observability/pricing):0.30/1,000 executions, [REST 기능](https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/projects.uptimeCheckConfigs)·9-2절의 실제3 locations | 730h×60÷10분×3 locations×URL1개÷1,000×.30 =13,140 executions | 3.942000 |
 | KMS | [Cloud KMS 가격](https://cloud.google.com/kms/pricing): SOFTWARE 활성 version0.06/월·operation0.03/10,000 | 키2개·활성4버전×.06 +100,000/10,000×.03 | 0.540000 |
 | Secret Manager | [비밀 가격](https://cloud.google.com/secret-manager/pricing): 활성 version/복제위치0.06/월·access0.03/10,000 | 서울1곳·12버전×.06 +10,000/10,000×.03, 자동rotation 알림0회 | 0.750000 |
-| 이미지 레지스트리 | [Artifact Registry 가격](https://cloud.google.com/artifact-registry/pricing#storage):0.10/GiB월 | 서울5GiB×.10, SHA 불변. Cloud Build/Artifact Analysis API 미사용, 기존 CI 정적 취약점 검사 유지 | 0.500000 |
+| 이미지 레지스트리 | [Artifact Registry 가격](https://cloud.google.com/artifact-registry/pricing#storage):0.10/GiB월 | 앱·PG 커스텀 이미지/복구용 고정 판 합계 서울5GiB×.10, SHA 불변. Cloud Build/Artifact Analysis API 미사용, 초과 시 재견적 | 0.500000 |
 | 월 복원 훈련 | 위 VM/PD 공식 단가 | 격리 VM1대×4h: .08596572×4 +(20×.052+30×.13)×4/730, 추가 외부IP0·Google API private access/IAP | 0.370931 |
 | OS·관리/기타 | [일반 이미지/유료 이미지](https://cloud.google.com/compute/disks-image-pricing), [IAM](https://cloud.google.com/iam/pricing), [IAP](https://cloud.google.com/iap/pricing) | 일반 Ubuntu·PG/Compose/Caddy, IAM/IAP TCP 자체0. **Cloud NAT/LB/CDN/DNS managed zone/GCS Autoclass/별도 snapshot/Cloud SQL/상주staging0개** | 0 |
-| **A 합계** | **중간행 반올림 전 합산** | **730시간 모델, 무료 차감 전** | **92.517907 ≈ $92.52** |
-| **A 무료 미적용 시 VAT10% 포함** | 한국 청구지 가정, 상한 초과·배포 차단 | 92.517906973×1.10 | **$101.77(초과 $1.77)** |
+| **A 합계** | **중간행 반올림 전 합산** | **730시간 모델, 무료 차감 전** | **93.517907 ≈ $93.52** |
+| **A 무료 미적용 시 VAT10% 포함** | 한국 청구지 가정, 상한 초과·배포 차단 | 93.517906973×1.10 | **$102.87(초과 $2.87)** |
 
 DB 백업은 pgBackRest full/WAL이고 **별도 PD snapshot은 초기 0개**다. 추가할 때 서울 Standard snapshot **$0.064/GiB월**([공식](https://cloud.google.com/compute/disks-image-pricing#disk), 같은 확인일)·전송·파기 상한을 다시 계산한다. 예시20GiB 상주면 +$1.28지만 백업 중복을 자동 생성하지 않는다. 아카이브/Coldline 최소 저장 기간·retrieval 과금을 피하려고 파일/7일 백업은 Standard다. 공개 배포 artifact 다운로드의 무제한 증가도 전송비다.
 
-**B/C 대체 계산**(동일 로그·객체·키·전송 가정, A 원가 중 VM/DB PD/자체 백업/훈련만 교체):
+**B/C 대체 계산**(동일 로그·키·전송 가정, A의 VM/DB PD/자체 백업/훈련과 자체 PG 요청 예산을 교체):
 
 | 변경 항목 | B 공유 코어 | C 전용 코어 | 공식 근거(확인 2026-12-13) |
 |---|---:|---:|---|
@@ -341,48 +403,57 @@ DB 백업은 pgBackRest full/WAL이고 **별도 PD snapshot은 초기 0개**다.
 | managed backup 사용40GiB | 40×.104 = **4.160000** | 동일 | [SQL backup 단가](https://cloud.google.com/sql/pricing#storage-networking-pricing), 증분 실사용은 아직 가정 |
 | WAL/PITR | Cloud Storage WAL 추가 인스턴스 비용 **0** 조건 | 동일 | [Cloud SQL restore/WAL](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/restore). 디스크 WAL/DB 증가를 SSD 할당 안에 감시 |
 | 월 복원 훈련4h | 앱(.04298286×4+1.04×4/730)+SQL(.0455×4+4.42×4/730) = **0.383849** | 앱 +SQL((.0537+3.75×.0091)×4+4.42×4/730) = **0.553149** | 위 compute/disk단가, private IP만·같은 zone·추가 public IP 없음 |
-| **B/C 무료 차감 전·세전 합계** | **$93.53** | **$124.59** | A에서62.754976+3.90+5.52+.370931 제외 후 이6행 추가(반올림 전) |
+| 객체 Class A/B 요청 | A의$1.70을 **.70**(Class A10만/B50만)으로 교체 | 동일 | 자체 PG WAL 요청은 managed backup 경로가 아니므로 중복 계상하지 않음. 실제 앱 객체 작업량은 별도 검증 |
+| **B/C 무료 차감 전·세전 합계** | **$93.53** | **$124.59** | A에서62.754976+3.90+5.52+.370931+1.70 제외 후 대체 비용/요청.70 추가(반올림 전) |
 
 Cloud SQL은 공개IP0·private IP+PSA만, 앱/DB 같은 zone으로 VM-DB 전송 별도0을 가정한다. [SQL 네트워크 표](https://cloud.google.com/sql/pricing#network-egress-pricing)(확인 2026-12-13)는 같은 리전 Compute Engine 전송 무과금 조건을 제시한다. 다른 zone/region·export·미연결 public IPv4·복제·HA·스토리지 auto-grow는 자동 무료가 아니며 도입 시 재계산한다. 서울 managed DB 전용안은 앱 medium을 small로 줄여도 약$15.69 절감에 그쳐 **무료 차감 전 세전 약$108.91**이고 아래 두 무료분/과세를 반영해도 상한을 초과하며 앱 RAM2GiB/공유0.5CPU 대가가 있어 추천하지 않는다.
 
+### 10-1-1. 백업 요청·감사·물리 정리 비용의 조건(S2)
+
+분당 WAL1개 가정은 30일43,200개, **730h43,800개·744h44,640개**다. A의 기존 Class A10만 회 예산을 **30만 회/730h**로 올린다. 산식은 WAL 정상 생성43,800 +재업로드/재시도·목록·metadata 쓰기를 위한 보수 여유131,400 +full/manifest/info·expire 목록·다른 버킷 작업124,800=300,000이다. 이는 pgBackRest가 세그먼트마다 반드시4회 청구한다는 실측이 아니다. [공식 GCS 과금 분류](https://cloud.google.com/storage/pricing#operations-pricing)(확인 2026-12-13)는 insert/patch/update/list를 Class A, get/metadata 조회를 Class B, delete를 무료로 구분하며 **단일 JSON resumable upload는 HTTP 요청이 여럿이어도 Class A1회**다. 따라서 metadata 읽기를 A로 바꾸거나 업로드 청크 수를 그대로 과금 횟수로 세지 않는다. Class B는50만 회/730h 후보를 유지하고 삭제도 실제 횟수/증거는 측정한다.
+
+이 변경으로 A만 세전 **+$1.00/730h**(20만÷1,000×.005), 무료 적용/VAT 포함 **+$1.10/730h·+$1.1211/744h**다. B/C는 자체 PG WAL을 직접 저장하지 않으므로 기존 앱 객체 요청 예산과 월 합계를 유지한다. 실제 pgBackRest 버전의 WAL/backup.info 갱신·full 파일 수·목록/페이지네이션·보존/재시도·복원 요청을 API/SKU별로 측정하고 전체5버킷의 실제 원가에 합산한다.
+
+감사 로그는4절의 저장 경로가 검증됐을 때만 전체5GiB/월·90일 추가 보존2GiB 가정을 유지한다. 필터 실패·다른 sink 복제·대량 실패/삭제·재작성으로 늘면 유입/상주 bytes를 재산정한다. 물리 재작성/새 PGDATA·백업 중첩·추가 WAL·임시 디스크/실행 횟수의 **통합 비용은 아직 미확정**이며 현재 모델을 최종 운영 청구로 확정하지 않는다. T277-29 이후 별도 실행 범위와 증거/비용이 정해져100달러 안에 들어오는지 확인할 때까지 실제 배포는 차단한다. 압축·감사 누락·보존 완화로 초과를 숨기지 않는다.
+
 ### 10-2. 세금 포함100달러·조건부 추천 청구 모델
 
-**상한 확정:** 인프라 항목296 질문e4542에 대한 오너 답e4545(2026-12-13)는 **세금 포함100 USD**다. R34 시점의 세금 범위 미정을 이 답으로 대체한다. 한국 청구지를 기준 가정으로 삼는다. [Cloud Billing South Korea](https://docs.cloud.google.com/billing/docs/resources/vat-overview)는 한국 사용료에 **VAT10%**, 공개 SKU 가격은 세금 별도임을 명시한다. [한국 청구 안내](https://support.google.com/cloud/answer/9334954?hl=en)는 한국 주소 계정의 **KRW 청구·10% VAT·지역통화 SKU/환산**을 설명한다(모두 확인2026-12-13). 따라서10%는 공식 세율이며, **실제 적용 계정/지역통화 SKU·환산·결제 수수료는 아직 미확인**이다. 아래 USD 모델을 실제 KRW 청구로 검산하고 총청구 환산액이100 USD 안인지 배포 전에 확인한다. 사후 환급/할인으로 최초 총청구액 초과를 상쇄하지 않는다.
+**상한 확정:** 인프라 항목296 질문e4542에 대한 오너 답e4545(2026-12-13)는 **세금 포함100 USD**다. R34 시점의 세금 범위 미정을 이 답으로 대체한다. 한국 청구지를 기준 가정으로 삼는다. [Cloud Billing South Korea](https://docs.cloud.google.com/billing/docs/resources/vat-overview)는 한국 사용료에 **VAT10%**, 공개 SKU 가격은 세금 별도임을 명시한다. [한국 청구 안내](https://support.google.com/cloud/answer/9334954?hl=en)는 한국 주소 계정의 **KRW 청구·10% VAT·지역통화 SKU/환산**을 설명한다(모두 확인2026-12-13). 따라서10%는 공식 세율이며, **실제 적용 계정/지역통화 SKU·환산·결제 수수료는 아직 미확인**이다. 아래 USD 모델을 실제 KRW 청구로 검산하고 총청구 환산액이100 USD 안인지 배포 전에 확인한다. 사후 환급/할인으로 최초 총청구액 초과를 상쇄하지 않는다. **원화 상한 기준은 T277-28/인프라 항목297에서 월초 기준환율로100 USD 환산 또는 고정14만원 중 선택 대기**다. 어느 쪽도 오너 확정으로 쓰지 않으며 제안 문서 병합은 막지 않는다. 실제 청구 통화/환산 기준·수수료·무료 적용·세금 포함 총액 검증이 끝날 때까지 실제 배포는 차단한다.
 
 **조건부 추천 청구 모델:** sellerOrder 전용 GCP 프로젝트1개를 제안하고, [Observability 공식 가격표](https://cloud.google.com/products/observability/pricing)(확인2026-12-13)의 **일반 Logging 유입 최초50GiB/프로젝트·월**, **uptime 최초100만 executions/프로젝트·월**만 차감한다. 프로젝트 전체(운영·감사·시험/복구·모든 sink/구성 포함)의 정상730h 로그5GiB·uptime13,140회, 보수744h 로그5×744/730≈5.096GiB·uptime13,392회가 각각 이 범위 안이라는 전제다. 로그 비용의 **감사30일 초과 보존2GiB×.01=$0.02**는 그대로 남긴다. 무료 대상이 다른 vended network logs는 초기 미사용이며, 일반 로그 무료분으로 덮지 않는다. 기본 무료분은 신규가입 크레딧/약정/Spot이 아니고 계정 공유 무료량과 구분한다.
 
 | 청구 모델(모두 USD) | 730h 계산·합계 | 744h 보수 계산·합계 | 세금 포함100달러 예비비(730/744h) |
 |---|---|---|---|
-| A 추천·세전 실제 청구 모델 | 92.517906973−로그유입2.50−uptime3.942 = **86.075906973** | 전체730h 모델×744/730 = **87.726677792** | 다음 행 |
-| **A +VAT10% 총청구 모델** | 86.075906973×1.10 = **$94.68** | 87.726677792×1.10 = **$96.50** | **$5.32 / $3.50** |
+| A 추천·세전 실제 청구 모델 | 93.517906973−로그유입2.50−uptime3.942 = **87.075906973** | 전체730h 모델×744/730 = **88.745855874** | 다음 행 |
+| **A +VAT10% 총청구 모델** | 87.075906973×1.10 = **$95.78** | 88.745855874×1.10 = **$97.62** | **$4.22 / $2.38** |
 | B 공유·같은 두 무료분+VAT | (93.528337048−6.442)×1.10 = **$95.79** | (93.528337048−6.442)×744/730×1.10 = **$97.63** | **$4.21 / $2.37** |
 | C 전용·같은 두 무료분+VAT | (124.594887048−6.442)×1.10 = **$129.97** | (124.594887048−6.442)×744/730×1.10 = **$132.46** | **초과 $29.97 / $32.46** |
-| A 무료 미적용+VAT(채택 불가) | 92.517906973×1.10 = **$101.77** | 92.517906973×744/730×1.10 = **$103.72** | **초과 $1.77 / $3.72** |
+| A 무료 미적용+VAT(채택 불가) | 93.517906973×1.10 = **$102.87** | 93.517906973×744/730×1.10 = **$104.84** | **초과 $2.87 / $4.84** |
 | B 무료 미적용+VAT(채택 불가) | 93.528337048×1.10 = **$102.88** | 93.528337048×744/730×1.10 = **$104.85** | **초과 $2.88 / $4.85** |
 
 744h는 VM/IP뿐 아니라 월1회4h 복원 훈련·상주 용량·호출까지 **모든730h 가정을744/730배** 확대하는 보수 비교이며 공급자의 월 단위 청구 규칙을 바꾼 것이 아니다. 프로젝트 무료 차감도744h는(2.50+3.942)×744/730=$6.565545205로 늘되 위 사용량이 무료 상한 이하다. 정상 감시10분/600s·실제3locations·직접 다운로드20GiB/730h(744h20.384GiB)는 유지한다. 무료 조건 적용을 확인하지 못하거나 프로젝트 전체 사용량을 증명하지 못하면 A/B는 상한 초과로 **실제 배포 차단**이다. 전용 프로젝트/무료 적용은 아직 생성·실측하지 않았으며, 첫 달 실제 SKU/무료 차감/세금/환산도 견적과 대조한다. 다른 프로젝트에서 반입하는 로그·복제 sink·기본 전체지역 감시를 자동 추가하지 않는다.
 
 계정 공유형 무료분은 추천 계산에 섞지 않는다. Secret Manager 활성6버전·access10,000회/계정, Artifact Registry0.5GiB/계정, Monitoring custom150MiB/계정·read백만 시계열/계정은 각 공식 가격표상 적용 가능하나 실제 공유량 미확인이므로 **유료 custom/API $1.34·비밀 $0.75·registry $0.50를 그대로 계상**한다. 수동 KEK를 Autokey 무료로 간주하지 않고 서울 VM/PD/GCS에 미국 한정 무료분을 적용하지 않는다.
 
-**무료 미적용 시 절감 대안 검토(추천 아님):** 지원되는15분(`period=900s`)·같은 실제3locations, 객체 직접 다운로드20→14GiB/730h로 줄이면 uptime730×60÷15×3=8,760회×.30/1,000=$2.628, 다운로드14×.12=$1.68다. A는92.517906973−3.942+2.628−(20−14)×.12=**$90.483906973 세전**, VAT10% 포함 **$99.53/730h**다. 744h는 세전×744/730=**$92.22**, VAT 포함 **$101.44**(다운로드14×744/730≈14.27GiB)로 초과하며730h도 여유$0.47뿐이므로 **100달러 충족안으로 채택하지 않는다**. 외부 탐지가 약30분 이상으로 느려지고 파일 허용량이 줄어드는 대가가 있다. 내부 생존/백업 경보는 유지하고 줄인 전송을 VM/다른 유료 경로로 옮겨 맞추지 않는다. 무료 조건 불성립 시 새 크기/용량·운영 대가를 재설계해 오너에게 다시 수렴한다.
+**무료 미적용 시 절감 대안 검토(추천 아님):** 지원되는15분(`period=900s`)·같은 실제3locations, 객체 직접 다운로드20→14GiB/730h로 줄이면 uptime730×60÷15×3=8,760회×.30/1,000=$2.628, 다운로드14×.12=$1.68다. A는93.517906973−3.942+2.628−(20−14)×.12=**$91.483906973 세전**, VAT10% 포함 **$100.63/730h**다. 744h는 세전×744/730=**$93.24**, VAT 포함 **$102.56**(다운로드14×744/730≈14.27GiB)로 초과하며730h도 상한을 초과하므로 **100달러 충족안으로 채택하지 않는다**. 외부 탐지가 약30분 이상으로 느려지고 파일 허용량이 줄어드는 대가가 있다. 내부 생존/백업 경보는 유지하고 줄인 전송을 VM/다른 유료 경로로 옮겨 맞추지 않는다. 무료 조건 불성립 시 새 크기/용량·운영 대가를 재설계해 오너에게 다시 수렴한다.
 
 - 클라우드 소계 밖: 기존 결정의 문자·알림톡·Apple·도메인 별도 원칙을 유지한다. GitHub Actions/macOS 초과/유료 플랜, 본인 확인/메일, 운영 인건비/온콜, Mac 전력·인터넷/로컬 백업도 외부 서비스 원가로 따로 수렴하며 미확정 단가를0으로 만들지 않는다. 서비스 AI 유료 API는0(판매자 구독은 외부 개인 비용)이다. **GCP 지원료/결제 수수료 등 추가 청구가 발생하면 총액/환율 예비비 안에 넣고 재승인**하며, 포함 의미 미정을 이유로100달러를 넘는 추천을 쓰지 않는다.
 - 상주 staging은 현재0이다. 배포 전 필요한 토스 시험 환경을 별도 키/IP로 격리해 **명시된 시간만** 승인한다. 동일 A급 임시 VM+PD+IP8h 예시는(.08596572+.005)×8+(1.04+3.90)×8/730≈**$0.78 세전/$0.86 VAT포함**+실제 객체/전송/로그이며 총액 예비비를 사용한다. IP 미연결은.01/h·디스크도 계속 과금된다. 생산 데이터 복사 금지. 반복 staging/더 긴 복원은 월 총청구를 다시 계산한다.
 
 ### 10-3. 예산 경보·사용량 통제·재설계
 
-Cloud Billing의 sellerOrder 전용 프로젝트 전체(모든 서비스·시험/복구 포함)에 **세전88 USD 상당 KRW alerts-only 월 예산**과50/80/90/100% 실비·예상100% 경보를 설계한다. 과세 전 수학상 한도100/1.10≈**90.91 USD**보다 낮게 두며, 경보의 세금/통화 포함 범위를 실제 계정에서 확인하고 **VAT 포함 총액·KRW 환산 예측을 별도로 대조**한다. 88×1.10=$96.80이며 환율/수수료·사용량 증가 여유도 이 안에서 관리한다. 경보는 결제를 막는 장치가 아니며 지연/누락 가능성이 있다([예산 문서](https://docs.cloud.google.com/billing/docs/how-to/budgets), 확인 2026-12-13). 이번 작업에서 설정하지 않았다. 무제한 사용에도100달러가 보장된다고 쓰지 않는다.
+S2 요청 예산 증가를 반영해 기존 세전88 USD 경보 제안을 **89 USD**로 조정한다. Cloud Billing의 sellerOrder 전용 프로젝트 전체(모든 서비스·시험/복구 포함)에 **세전89 USD 상당 KRW alerts-only 월 예산**과50/80/90/100% 실비·예상100% 경보를 설계한다. 과세 전 수학상 한도100/1.10≈**90.91 USD**보다 낮게 두며, 경보의 세금/통화 포함 범위를 실제 계정에서 확인하고 **VAT 포함 총액·KRW 환산 예측을 별도로 대조**한다. 89×1.10=$97.90이며 환율/수수료·사용량 증가 여유도 이 안에서 관리한다. 경보는 결제를 막는 장치가 아니며 지연/누락 가능성이 있다([예산 문서](https://docs.cloud.google.com/billing/docs/how-to/budgets), 확인 2026-12-13). 이번 작업에서 설정하지 않았다. 무제한 사용에도100달러가 보장된다고 쓰지 않는다.
 
 | 예산/용량 정책 제안 | 초과 때 조치·담당 |
 |---|---|
 | 고정 자원 VM1/IP1, 부팅20/DB30GiB, DB auto-grow/Cloud SQL/유료 API 자동 생성 없음 | DevOps/IaC diff·오너 승인으로만 변경. 런타임 IAM에 자원 생성/크기 변경 없음 |
 | DB 실제10GiB·디스크70% 경고/85% 차단 검토, 월 행·인덱스 증가와 **5년 보존 누적** 산정 | DB/개발 총괄이 쿼리/용량·보존 구현을 검토, 기록을 조기 삭제하지 않고 증설/DB 전환과 상한 재설계 |
-| 파일20/기타10/백업240GiB, 월 A10만/B50만 요청, 파일 상한·동시1·tenant quota·인증/다운로드 rate limit | 전체 월 합계+일별 증가 감시, 80%에 새 대용량 업로드/공개 배포 확대를 보류하고 예상 전송량 재계산. 업무 기한/개인정보 삭제/필수 백업을 비용 때문에 임의 중단하지 않음 |
+| 파일20/기타10/백업240GiB, 월 A Class A30만/B50만 요청(B/C는 A10만/B50만), 파일 상한·동시1·tenant quota·인증/다운로드 rate limit | 전체 월 합계+일별 증가 감시, 80%에 새 대용량 업로드/공개 배포 확대를 보류하고 예상 전송량 재계산. 업무 기한/개인정보 삭제/필수 백업을 비용 때문에 임의 중단하지 않음 |
 | VM egress10GiB·직접 객체20GiB, 중국 등 더 비싼 목적지는 별도 견적 | 불필요 재다운로드·봇/미인증 요청·큰 응답 근본 원인 수정. 공개 배포물도 제한/서비스 재설계 대상, 공격/급증 비용이 상한을 넘을 위험은 남음 |
 | 프로젝트 전체 로그5GiB/730h(744h5.096)·uptime13,140/13,392회, custom5MiB·cardinality/retention 상한, reg5GiB, KMS10만·secret1만 access·활성 버전 수 제한 | PII/감사/가림 실패 신호를 삭제해 숨기지 않음. 프로젝트별 두 무료분의 실제 적용/전체 사용량을 검증하고, 중복 sink/상세 debug·불필요 샘플·오래된 안전한 이미지부터 줄여 월견적 갱신 |
-| A는 세전88달러 예산의80%를 이미 넘으므로 **80%는 정상 예산 경고**다. 예상 세전88 초과/세금·환산 포함 총액98 초과/예비비$2 미만/기준 사용량20% 증가/무료 조건 변경 때 추가 재설계 | DevOps가 당일 개발 총괄/오너에게 비용 원인·줄일 안·운영 대가 보고. 무승인 자동 VM 정지/결제 해제로 업무·삭제를 중단하지 않음 |
+| A는 세전89달러 예산의80%를 이미 넘으므로 **80%는 정상 예산 경고**다. 예상 세전89 초과/세금·환산 포함 총액98 초과/예비비$2 미만/기준 사용량20% 증가/무료 조건 변경 때 추가 재설계 | DevOps가 당일 개발 총괄/오너에게 비용 원인·줄일 안·운영 대가 보고. 무승인 자동 VM 정지/결제 해제로 업무·삭제를 중단하지 않음 |
 
-RTO4시간·RPO5분 미달, 복구 담당 부재, WAL5분 지연 반복·백업240GiB 초과, 메모리80% 지속·예정 Job p95지연60초/수집+5분 반복, 실제 KRW 월견적/31일·VAT 포함 환산 총액100달러 초과 또는 무료 적용 미확인이면 배포/확대를 보류하고 A↔B/C·예산/가용성 목표를 재설계한다. 정상 유지보수도 복구 백업을 줄이는 방식으로 비용을 맞추지 않는다.
+기술 RTO4시간·RPO5분 미달, 복구 담당 부재, WAL5분 지연 반복·백업240GiB 초과, 메모리80% 지속·예정 Job p95지연60초/수집+5분 반복, 실제 KRW 월견적/31일·VAT 포함 환산 총액100달러 초과 또는 무료 적용 미확인이면 배포/확대를 보류하고 A↔B/C·예산/가용성 목표를 재설계한다. 정상 유지보수도 복구 백업을 줄이는 방식으로 비용을 맞추지 않는다.
 
 ## 11. 배포 전 확인할 증거·문서 검증
 
@@ -390,17 +461,17 @@ RTO4시간·RPO5분 미달, 복구 담당 부재, WAL5분 지연 반복·백업2
 
 1. 로컬 web/worker/PG17·Mac 실행기 기능, 동일 Job 계약·10초 tick·중복 선점/강제 종료·예약 따라잡기·쓰기 격리. 오너 사용 중 백업/삭제·키 비노출, 로컬 토스 출구 등록/허용 GET과 승인된 쓰기 범위를 별도 기록.
 2. amd64 이미지의 web/worker/migrate 기동·같은 SHA/계약 판 health, Caddy HTTP/WSS 경로·재연결·drain·OS 패치/재부팅. 기존 ARM CI 녹색으로 GCP amd64 배포 검증을 대신하지 않음.
-3. 실제 GCE에서 web/Caddy/PG의 메타데이터/비밀/KEK 접근 거절, worker 성공, 내부 호출 tenant/목적 검증, non-root/공개 포트/SSRF/로그 합성 비밀 검출. WIF는 main 지정 워크플로만 성공·다른 branch/PR/다른 workflow 거절.
+3. 실제 GCE에서 web/Caddy의 metadata/비밀/KEK 접근 거절, worker·PG의 같은 VM 신원/권한 합집합과 백업 prefix 덮어쓰기/expire 성공·다른 prefix/버킷 거절, 내부 호출 tenant/목적 검증, non-root/공개 포트/SSRF/로그 합성 비밀 검출. WIF는 main 지정 워크플로만 성공·다른 branch/PR/다른 workflow 거절.
 4. KST 창 경계·시작=끝422·창 밖 점검 없음·T−60 창 밖/T 창 안 한 번, `confirmation_until = not_after + 5분` 초과 후 결과확인필요/계정 격리·자동 재할당/재개 없음·로컬 AI 원격 실행 없음. 기존 정책/API/Job 필드는 유지.
-5. 대표 부하·메모리/CPU/IOPS·PG 연결/VACUUM·WAL 생성/업로드·파일 상한·수집+5분·접속 중 긴급 알림1분 실측. 모델10GiB/240GiB·호스트8GiB가 충분하지 않으면 재설계.
-6. 격리 복원에서 3절 전 과정과 실제 RPO/RTO·비용 측정. 원장 미가용 때 개방 거절·옛 generation/서명·속도 예산 보수 처리·가림/DEC-035/다중 파일/백업 잔존 파기·키 복원·외부 중복 쓰기 없음. 실패를 복구 성공으로 쓰지 않음.
-7. 도메인 확정·소유 확인·DNS/TLS/WSS·유지보수/당번·세금 포함100달러의 실제 KRW 견적/31일 원가/프로젝트별 무료 적용 확정. 토스 테스트 앱·staging/운영 각각 예약 IP 등록·GET/미등록 실패·재배포/정지/재생성 IP 유지·토큰 재사용·외부 판매자 계약. 자원/IAM·실데이터 이관·실호출/배포는 정확한 대상의 오너 승인 후 DevOps 수행.
+5. 대표 부하와 full/expire가 겹친 최악 구간의 메모리/CPU/IOPS·PG 연결·PG17/pgBackRest 고정 판·gz1/process-max1·WAL 생성/업로드·실제 GCS 과금 요청/목록/metadata·필터 후 로그 bytes·파일 상한·수집+5분·긴급 알림1분 실측. 모델10GiB/240GiB·호스트8GiB가 충분하지 않으면 재설계.
+6. 격리 복원에서 3절 전 과정과 기술 RTO/승인 대기/전체 중단시간·RPO·비용을 분리 측정. T277-29가 배정할 별도 통합 실증에서 원 D·물리 PII/암호문·새 full/WAL/clone·로컬 사본의 실제 종료를 확인하고, time/count/lifecycle 설정만으로 통과시키지 않음. 원장 미가용 때 개방 거절·옛 generation/서명·속도 예산 보수 처리·가림/DEC-035/다중 파일/백업 잔존 파기·키 복원·외부 중복 쓰기 없음. 실패를 복구 성공으로 쓰지 않음.
+7. 로컬 실데이터 전 3-6절 사본/실제 만료·9-3절 합성 PII 음성 시험, 공동 VM 신원의 백업 삭제/KMS 사용 위험에 대한 별도 운영 승인과 OPS 당번/승인 대리 규칙. 미인수이면 독립 신원/추가 비용 재설계. 도메인 확정·소유 확인·DNS/TLS/WSS·유지보수/당번·세금 포함100달러의 실제 KRW 견적/31일 원가/프로젝트별 무료 적용 확정. 토스 테스트 앱·staging/운영 각각 예약 IP 등록·GET/미등록 실패·재배포/정지/재생성 IP 유지·토큰 재사용·외부 판매자 계약. 자원/IAM·실데이터 이관·실호출/배포는 정확한 대상의 오너 승인 후 DevOps 수행.
 
-**검증 등급:** 최초 draft-5의 V1 링크·단가/수식·AWS 잔재·기획/Job 불변 검증은 이전 고정판의 기록이다. 이번 검토 수정은 **uptime 주기/실제 locations·관련 수식/그림·세금 포함 상한/프로젝트별 무료 조건·730/744h 총액/예비비·R34 순서와 위키 변경에 한정한 V1**이며 전수 재검증은 하지 않는다. 새 head의 기존 CI 7잡과 run headSha 일치를 확인한다. **병합 직전 V2 1회**는 개발 총괄이 CI_PLAN G2와 새 고정판 DevOps 구축 가능성/개발 총괄 검수를 확인하며, **TECH_SPEC·CI_PLAN·amd64 CI 수렴은 INFRA 제안판 병합 뒤 T277-22**로 분리한다. 문서 모드 CI 성공은 코드/이미지/DB/복구 시험 통과가 아니다. 결과·run URL/headSha는 PR 본문에 남긴다. 작업자는 병합/자원 생성/P5 실행을 하지 않는다.
+**검증 등급:** 최초 draft-5의 V1 링크·단가/수식·AWS 잔재·기획/Job 불변 검증은 이전 고정판의 기록이다. 이번 검토 수정은 **R36/R37의 공유 신원/백업 실행·권한/구성도·감사 저장/PG/로컬 PII·보존/물리 실증 담당·RTO/승인 대기·S2 수식/730·744h/원화 미정 문장에 한정한 V1**이며 전수 재검증은 하지 않는다. 새 head의 기존 CI 7잡과 run headSha 일치를 확인한다. **병합 직전 V2 1회**는 개발 총괄이 CI_PLAN G2와 고정 head c140fc8의 R36 판정과 이번 보완 diff/CI·개발 총괄 검수를 확인하며, **TECH_SPEC·CI_PLAN·amd64 CI 수렴은 INFRA 제안판 병합 뒤 T277-22**로 분리한다. 문서 모드 CI 성공은 코드/이미지/DB/복구 시험 통과가 아니다. 결과·run URL/headSha는 PR 본문에 남긴다. 작업자는 병합/자원 생성/P5 실행을 하지 않는다.
 
 ## 12. 입력 불일치·R34 순서·위키 반영
 
-**확정 순서(개발 총괄 R34,2026-12-13):** 이 INFRA draft-5 **제안판**의 새 고정 head를 DevOps가 구축 가능성 검토→그 head CI7잡 녹색·개발 총괄 검수/V2 확인→개발 총괄이 이 PR 병합→**T277-22에서 TECH_SPEC·CI_PLAN·amd64 CI 수렴**이다. 관련 계약을 먼저 모두 갱신해야 이 제안판을 병합할 수 있다는 순환 선행을 두지 않는다. 최신 오너 답e4545의 세금 포함100달러를 제안에 반영하며 실제 계정 견적/무료 적용 검증은 배포 전 조건이다. 이 제안 문서의 작성·검토·병합은 진행한다. 실제 자원 생성/배포는 로컬 기간 후 후속 수렴·운영 검증·오너의 별도 승인 전까지 금지한다.
+**확정 순서(개발 총괄 R34,2026-12-13):** 이 INFRA draft-5 **제안판**은 c140fc8의 R36 조건부 검토를 인수하고 이번 보완 diff와 새 head CI7잡 녹색·개발 총괄 검수/V2 확인→개발 총괄이 이 PR 병합→**T277-22에서 TECH_SPEC·CI_PLAN·amd64 CI 수렴**이다. 관련 계약을 먼저 모두 갱신해야 이 제안판을 병합할 수 있다는 순환 선행을 두지 않는다. 최신 오너 답e4545의 세금 포함100달러를 제안에 반영하며 실제 계정 견적/무료 적용 검증은 배포 전 조건이다. 이 제안 문서의 작성·검토·병합은 진행한다. 실제 자원 생성/배포는 로컬 기간 후 후속 수렴·운영 검증·오너의 별도 승인 전까지 금지한다.
 
 ### 12-1. 남의 파일 후속(직접 수정 없음)
 
@@ -408,22 +479,22 @@ RTO4시간·RPO5분 미달, 복구 담당 부재, WAL5분 지연 반복·백업2
 |---|---|---|
 | `TECH_SPEC.md` 5-1·5-2·5-3·5-4 / 개발 총괄 | AWS EIP→GCP 예약 regional IPv4, EC2→E2 amd64, RDS→A PG17/B·C Cloud SQL 선택, S3→GCS·Secrets/KMS→Google 제품, 배포 ECR/SSM→Artifact Registry/WIF/IAP. 이미지 하나/명령 둘·라우팅·PG Job·정책 유지, 원가/복구는 본 문서 링크 | **이 제안판 병합 뒤 T277-22**, 실제 자원/배포 전 |
 | `CI_PLAN.md` 2~4·4-1 / DevOps | ARM64만인 운영 build를 amd64 네이티브 또는 검증된 다중아키텍처로 교체, GCP 이미지 게시/배포/WIF attribute 조건·IAP 관리·Google Audit Logs·서비스 계정 권한·음성 시험. AWS audience/ARN/조건 JSON/SSM/IMDS 표현·별도 staging·도메인 시점 갱신, **일반 workflow_ref/재사용 job_workflow_ref** 구분, Free A안의 G1~G6 유지 | **이 제안판 병합 뒤 T277-22**. 워크플로 영향도 DevOps 별도 PR, 실제 자원/배포 전 |
-| `DB.md` 10.2~10.4 / DB 작성자·BE·DevOps | **draft.6의 정책 미정 해소/KG-08 해소를 인수 완료**. 과거 AWS 후보는 역사 표시됨. 새 자체 PG/Cloud SQL·RPO5분/RTO A4h B/C2h 제안과 §3-3 최종 잔존 설계를 수렴. 물리 구현/실제 파기는 T277-26(선행 T277-19·24), GAP-11은 독립 미정 | 해당 DB 구현/운영 승인 전 |
+| `DB.md` 10.2~10.4 / DB 작성자·BE·DevOps | **draft.6의 정책 미정 해소/KG-08 해소를 인수 완료**. 과거 AWS 후보는 역사 표시됨. 새 자체 PG/Cloud SQL·RPO5분/RTO A4h B/C2h 제안과 §3-3 최종 잔존 설계를 수렴. T277-26은 시계/제한 primitive·격리 DB 검증, T277-27은 공유 참조/증거 종료 계약. 전체 물리 실증은 T277-29가 별도 실행 범위/담당/기준을 배정, GAP-11은 독립 미정 | 해당 DB 구현/운영 승인 전 |
 | `API.md`·`openapi.yaml`의 로컬/파일 provider 표현 / API 작성자 | 제품에 노출되는 AWS 고유 표현이 있으면 provider 중립 의미 또는 GCP 실제 구현과 대조. 파일 DTO·TTL·Job 봉투·불명확 쓰기/외부 API 정책은 유지 | 이 제안판 병합 후 영향 수렴, 해당 API 구현·실제 자원/배포 전 |
-| `TECH_REVIEW.md` 인프라 조건 / 개발 총괄 | 이전 AWS draft-4/R24 검토는 역사. 이번 GCP draft-5 새 고정판의 DevOps 구축 가능성/개발 총괄 검수는 병합 전, 연관 계약 갱신/전체 수렴은 후속으로 구분 | **이 제안판 검수는 병합 전**, 다른 계약 갱신·수렴은 T277-22 |
+| `TECH_REVIEW.md` 인프라 조건 / 개발 총괄 | 이전 AWS draft-4/R24 검토는 역사. 이번 GCP draft-5는 c140fc8의 R36 판정·보완 diff/CI와 개발 총괄 검수를 병합 전에 확인, 연관 계약 갱신/전체 수렴은 후속으로 구분 | **이 제안판 검수는 병합 전**, 다른 계약 갱신·수렴은 T277-22 |
 | `wiki/decisions.md`·`wiki/log.md` / 페이지 주인 서비스 기획 총괄·원장 도구 | R34가 이 PR에 명시 허용한 인프라 결정행과 대기 위키줄만 반영(12-3절). 다른 정책/페이지는 수정하지 않음 | 같은 PR. T277-20 원장 종료는 병합 뒤 코디네이터 |
 
 ### 12-2. 미확인·검토 필요
 
-- **오너/개발 총괄:** **세금 포함100 USD는 항목296 오너 답e4545로 확정**. 남은 것은 실제 한국 계정/KRW SKU·환산·결제 수수료/GCP 지원료의 총청구 반영, 외부 서비스 원가 수렴, 복구/서비스 가용성 목표·유지보수 창/운영 담당이다. 전용 프로젝트의 두 무료분을 적용한 A도744h 여유$3.50로 작고 운영 부담이 큰 조건부 추천이다.
-- **DevOps/DB:** A 구축 가능성·사본별 원 기한+7일 실제 소멸·Cloud SQL 일별 purge·삭제 인스턴스/수동백업·repository 암호/KMS/원장 복원, exact software/minor/digest·CPU/디스크 성능·필요 custom metric bytes·DB/WAL/파일 5년 증가·프로젝트별 두 무료분 적용/전체 사용량·공유계정 무료 미차감·전용 프로젝트 실제 KRW 견적. **KG-08 정책 미정은 draft.6으로 해소**, 물리 구현/실제 재파기 시험은 T277-26에 남음. B/C 지원 tier/extension/zone 조합은 생성 전 재확인.
+- **오너/개발 총괄:** **세금 포함100 USD는 항목296 오너 답e4545로 확정**. 남은 것은 T277-28/항목297의 원화 환산 기준 선택(월초 기준환율로100 USD 또는 고정14만원, 둘 다 미확정), 실제 한국 계정/KRW SKU·환산·결제 수수료/GCP 지원료의 총청구 반영, 외부 서비스 원가 수렴, 복구/서비스 가용성 목표·유지보수 창/운영 담당이다. 전용 프로젝트의 두 무료분을 적용한 A도744h 여유$2.38로 작고 운영 부담이 큰 조건부 추천이다.
+- **DevOps/DB:** R36 조건부 구축 가능·R37 물리 실증 보류를 인수했으며, 실제 배포 전 A의 공동 VM 신원 인수/네트워크/pgBackRest 권한·로그·부하·사본 종료 검증·사본별 원 기한+7일 실제 소멸·Cloud SQL 일별 purge·삭제 인스턴스/수동백업·repository 암호/KMS/원장 복원, exact software/minor/digest·CPU/디스크 성능·필요 custom metric bytes·DB/WAL/파일 5년 증가·프로젝트별 두 무료분 적용/전체 사용량·공유계정 무료 미차감·전용 프로젝트 실제 KRW 견적. **KG-08 정책 미정은 draft.6으로 해소**, T277-26·27은 제한된 기존 범위이고 전체 물리 통합 실증은 T277-29의 별도 실행 범위 배정 뒤 배포 전 증거로 남음. B/C 지원 tier/extension/zone 조합은 생성 전 재확인.
 - **오너/커넥터:** 로컬 현재 출구 IP 등록 여부/실호출 증거, 토스 테스트 앱/IP 등록 수·변경 반영 시간·통합솔루션 계약, 쓰기 테스트 주문/권한. 최신 로컬 기획은 실호출 의도를 확정했지만 네트워크 성공을 증명하지 않는다.
 - **기획/API/DevOps:** PR #10으로 로컬 공급사 포털은 같은 Wi-Fi 시험만·1단계 공급사 알림은 카카오톡 공유만 확정. **배포 전 재판단**할 알림톡/SMS/메일·OTP 문자/본인 확인·업체 단가/발신/멱등·웹훅은 미정. 도메인은 배포 직전 확정. 미정 경로를 비용0의 완성 기능으로 보고하지 않음.
-- **개발 총괄:** 이전 협의 R12/R13/R14/R24·TECH_REVIEW C-01·C-10~12는 [draft-4 고정 이력](https://github.com/tom783/sellerOrder/blob/da827fb/docs/contracts/INFRA.md)에 남아 있다. 6·7절 정책/프로토콜은 인수했지만 **GCP·자체 PG·새 복구 제안에 대한 동료 검토는 아직 아니다**. DevOps 구축 가능성·DB/API 정합성 교차 검토 연결은 코디네이터 담당이다.
+- **개발 총괄:** 이전 협의 R12/R13/R14/R24·TECH_REVIEW C-01·C-10~12는 [draft-4 고정 이력](https://github.com/tom783/sellerOrder/blob/da827fb/docs/contracts/INFRA.md)에 남아 있다. 6·7절 정책/프로토콜은 인수했지만 **고정 head c140fc8에 대한 R36은 문서 병합 차단 없음·조건부 구축 가능**이며 이번 수정은 그 배포 전 조건의 반영이다. DevOps 구축 가능성·DB/API 정합성 교차 검토 연결은 코디네이터 담당이다.
 
 ### 12-3. wiki 결정 반영(R34 명시 추가 범위)
 
-`wiki/decisions.md`의 기존 실행 구조(DEC-003·020)·저장소(DEC-028) 행은 유지한다. 검토한 고정판에는 AWS/클라우드·상한·로컬 기간의 대응 행이 없으므로 기존 결정을 지어내지 않고 **Google Cloud·세금 포함 월100 USD·로컬 우선·도메인 배포 직전** 새 결정행 하나를 R34 명시 요청으로 같은 PR에 기록한다. 구체 VM/DB/복구는 제안이고 실제 KRW 환산/수수료·지원료는 배포 전 검증으로 적는다. 근거는 [PR13](https://github.com/tom783/sellerOrder/pull/13)·개발 항목277·R34 및 인프라 항목296 질문e4542/오너 답e4545(2026-12-13)다. 세금 미정 문구는 이 최신 답으로 대체한다. 페이지 주인은 서비스 기획 총괄이며 다른 위키 정책은 수정하지 않는다.
+`wiki/decisions.md`의 기존 실행 구조(DEC-003·020)·저장소(DEC-028) 행은 유지한다. 검토한 고정판에는 AWS/클라우드·상한·로컬 기간의 대응 행이 없으므로 기존 결정을 지어내지 않고 **Google Cloud·세금 포함 월100 USD·로컬 우선·도메인 배포 직전** 새 결정행 하나를 R34 명시 요청으로 같은 PR에 기록한다. 구체 VM/DB/복구는 제안이고 실제 KRW 환산/수수료·지원료는 배포 전 검증으로 적는다. 근거는 [PR13](https://github.com/tom783/sellerOrder/pull/13)·개발 항목277·R34 및 인프라 항목296 질문e4542/오너 답e4545(2026-12-13)다. 세금 미정 문구는 이 최신 답으로 대체한다. 원화 상한 기준은 T277-28/항목297에서 선택 대기로 구분한다. 페이지 주인은 서비스 기획 총괄이며 다른 위키 정책은 수정하지 않는다.
 
 `wiki/log.md`는 `/Users/hellground/.orca/work/work project wiki-flush sellerOrder --into /Users/hellground/orca/workspaces/sellerOrder/T277-20-GCP-infra`로만 원장 대기줄을 반영하고 생성 diff가 대기줄인지 확인한다. 수동으로 쓰거나 T277-20/#291을 닫지 않는다. 실행/대기줄/미커밋 결과는 PR 본문과 결과 보고에 남긴다.
 
