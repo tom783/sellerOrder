@@ -8,10 +8,13 @@ const cloudSettings = ["K_SERVICE", "K_REVISION", "CLOUD_RUN_JOB", "GOOGLE_CLOUD
 export interface VerifiedLocalSession { kind: SessionKind; token: string; expiresAt: Date }
 export interface LocalLoginService { login(label: string): Promise<VerifiedLocalSession> }
 
+export function localTestLoginConfigured(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === "development" && env.LOCAL_TEST_LOGIN_ENABLED === "true" && env.EXTERNAL_SERVICES_MODE === "mock"
+    && !cloudSettings.some(key => Boolean(env[key]));
+}
 export function localTestLoginEnabled(env: NodeJS.ProcessEnv, server: Server): boolean {
   const address = server.address();
-  return env.NODE_ENV === "development" && env.LOCAL_TEST_LOGIN_ENABLED === "true" && env.EXTERNAL_SERVICES_MODE === "mock"
-    && !cloudSettings.some(key => Boolean(env[key])) && server.listening && address !== null && typeof address !== "string"
+  return localTestLoginConfigured(env) && server.listening && address !== null && typeof address !== "string"
     && (address.address === "127.0.0.1" || address.address === "::1");
 }
 
