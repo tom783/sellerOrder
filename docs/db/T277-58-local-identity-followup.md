@@ -45,7 +45,10 @@
 | [V1-01 JSON](evidence/T277-58-v1-01.json) · [로그](evidence/T277-58-v1-01.log) | 종료 1. 시험 fixture UPDATE의 지연 FK 이벤트가 남아 트리거 재활성화 DDL이 55006으로 거부됐다. 재활성화는 전체 rollback에 맡기도록 교정했다. |
 | [V1-02 JSON](evidence/T277-58-v1-02.json) · [로그](evidence/T277-58-v1-02.log) | 종료 1. PUBLIC 변이의 정상 대조에서 관리자 RESET ROLE을 사용해 superuser가 실행됐다. NOINHERIT 제한 LOGIN 역할을 명시해 PUBLIC만의 권한으로 교정했다. 제품 권한 결함은 아니다. |
 | [V1-03 JSON](evidence/T277-58-v1-03.json) · [로그](evidence/T277-58-v1-03.log) | 종료 1. OID user INSERT의 같은 placeholder를 uuid/text로 따로 추론해 42P08. 명시적 uuid→text 변환으로 교정했다. 정확한 SQLSTATE 대조가 준비 오류를 검출했다. |
-| [V1-04 JSON](evidence/T277-58-v1-04.json) · [로그](evidence/T277-58-v1-04.log) | **13명령 모두 종료 0**. 기존 정상 경로·변이 16/16·후속 정상 행동·실제 경합·직전판 upgrade·클러스터 종료를 확인했다. 후속 시험은 db:verify에 연결했고 기존 mutation 진입점은 새 11개 변이도 실행한다. |
+| [V1-04 JSON](evidence/T277-58-v1-04.json) · [로그](evidence/T277-58-v1-04.log) | **13명령 모두 종료 0**. 기존 정상 경로·변이 16/16·후속 정상 행동·실제 경합·직전판 upgrade·클러스터 종료를 확인했다. 기존 mutation 진입점은 새 11개 변이도 실행한다. |
+| [V2-01 JSON](evidence/T277-58-v2-01.json) · [로그](evidence/T277-58-v2-01.log) | clean source `4aa1f78`에서 **31명령 모두 종료 0**, 변이 16/16. 전체 DB/이관/보관·schema/type·lint/typecheck/unit·integration/contract·build·기획/CI 분류·종료까지 확인했다. 아래 CI 호환 연결 교정 전 판이므로 최종판 V2와 구분한다. |
+
+CI 호환 연결: 기존 workflow의 db:verify 단계는 일반 PG 컨테이너의 pg_dump 래퍼를 사용하고, 격리 socket과 공유된 dump/restore 래퍼는 뒤 migration 검증 단계에서 준비한다. 따라서 새 실제 복원 시험을 db:verify에 추가하지 않는다. 승인된 다른 연결인 **V2 `--mutations` → `db:verify:local-identity:mutations` → 기존 변이 진입점 → 새 후속 11개**를 사용한다. workflow와 운영 설정을 바꾸지 않으며, 최종 V2에서 이 package 명령 자체를 실행해 연결을 확인한다.
 
 최종 clean source V2 `--mutations` 기록과 원격 CI head 대조는 최종 검증 뒤 아래에 추가한다. 원 PR52의 실행 기록은 이번 통과 근거에 합산하지 않는다. 범위 밖 HTTP·실제 카카오·브라우저·운영/스테이징·배포는 미실행이며 이 DB 시험 결과로 대체하지 않는다. `e2e-smoke`의 보류 확인은 실제 브라우저 통과로 부르지 않는다.
 

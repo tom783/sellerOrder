@@ -80,6 +80,8 @@ try:
     for script in scripts:
         if (repo / "packages/db/scripts" / script).exists():
             command = ["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script]
+            if args.v2 and script == "verify-local-identity-mutations.ts":
+                command = ["pnpm", "--filter", "@sellerorder/db", "db:verify:local-identity:mutations"]
             if args.mutations and script == "verify-local-identity.ts":
                 command.append("--mutations")
             run(command)
