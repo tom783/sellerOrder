@@ -76,6 +76,10 @@
     "sha256": "62eaec3804e5938e9e4798a7d690f716f646074376993073549f293325c86438"
   },
   {
+    "file": "docs/verification/evidence/T277-56/post-main-integration.log",
+    "sha256": "0f60e5259303ecd12f2dfa2fce54b536c465dfd80a07d74cd1e99a5b69382bd8"
+  },
+  {
     "file": "docs/verification/evidence/T277-56/v1-first-failed.log",
     "sha256": "e47919578976185fbc85f8ea0c785e5c92eabade281a4814f5a985b1b20f14fd"
   },
