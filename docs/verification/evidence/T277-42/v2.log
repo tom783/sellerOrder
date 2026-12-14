@@ -4,10 +4,10 @@ T277-42 AUTH-1 로컬 V2
 $ eslint .
 
 명령: pnpm typecheck
-apps/local typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
 tools/toss-poc typecheck$ tsc --noEmit
 packages/db typecheck$ tsc --noEmit
-packages/contracts typecheck$ tsc --noEmit
+apps/local typecheck$ tsc --noEmit
 apps/local typecheck: Done
 packages/contracts typecheck: Done
 tools/toss-poc typecheck: Done
@@ -21,70 +21,70 @@ apps/web typecheck: Done
 $ pnpm -r --if-present typecheck
 
 명령: pnpm unit
-tools/toss-poc unit$ vitest run
 packages/contracts unit$ vitest run
 packages/db unit$ vitest run
+tools/toss-poc unit$ vitest run
+packages/db unit: 
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/db
+packages/db unit: 
+tools/toss-poc unit: 
+tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/tools/toss-poc
 tools/toss-poc unit: 
 packages/contracts unit: 
 packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/contracts
-tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/tools/toss-poc
-packages/db unit: 
 packages/contracts unit: 
-packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/db
-tools/toss-poc unit: 
-packages/db unit: 
 packages/contracts unit: 
 packages/contracts unit:  Test Files  1 passed (1)
 packages/contracts unit:       Tests  1 passed (1)
-packages/contracts unit:    Start at  00:07:48
-packages/contracts unit:    Duration  247ms (import 64%, worker 26%, transform 7%, tests 2%)
+packages/contracts unit:    Start at  00:20:30
+packages/contracts unit:    Duration  236ms (import 72%, transform 18%, worker 6%, tests 3%)
 packages/contracts unit: 
 packages/contracts unit: Done
-tools/toss-poc unit: 
-tools/toss-poc unit:  Test Files  5 passed (5)
-tools/toss-poc unit:       Tests  82 passed (82)
-tools/toss-poc unit:    Start at  00:07:48
-tools/toss-poc unit:    Duration  260ms (tests 55%, import 27%, transform 13%, worker 6%)
-tools/toss-poc unit: 
-tools/toss-poc unit: Done
 packages/db unit: 
 packages/db unit:  Test Files  1 passed (1)
 packages/db unit:       Tests  1 passed (1)
-packages/db unit:    Start at  00:07:48
-packages/db unit:    Duration  280ms (import 84%, transform 12%, worker 2%, tests 2%)
+packages/db unit:    Start at  00:20:30
+packages/db unit:    Duration  272ms (import 85%, transform 8%, worker 6%, tests 2%)
 packages/db unit: 
 packages/db unit: Done
 packages/server unit$ vitest run --config vitest.config.ts
+tools/toss-poc unit: 
+tools/toss-poc unit:  Test Files  5 passed (5)
+tools/toss-poc unit:       Tests  82 passed (82)
+tools/toss-poc unit:    Start at  00:20:30
+tools/toss-poc unit:    Duration  291ms (tests 58%, import 27%, transform 11%, worker 4%)
+tools/toss-poc unit: 
+tools/toss-poc unit: Done
 packages/server unit: 
 packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/server
 packages/server unit: 
 packages/server unit: 
 packages/server unit:  Test Files  6 passed (6)
 packages/server unit:       Tests  29 passed (29)
-packages/server unit:    Start at  00:07:49
-packages/server unit:    Duration  330ms (import 66%, tests 21%, transform 10%, worker 3%)
+packages/server unit:    Start at  00:20:31
+packages/server unit:    Duration  350ms (import 64%, tests 19%, transform 14%, worker 2%)
 packages/server unit: 
 packages/server unit: Done
-apps/worker unit$ vitest run
 apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/web unit: 
 apps/worker unit: 
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/apps/web
+apps/web unit: 
 apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/apps/worker
 apps/worker unit: 
 apps/web unit: 
-apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/apps/web
-apps/web unit: 
-apps/web unit: 
 apps/web unit:  Test Files  1 passed (1)
 apps/web unit:       Tests  1 passed (1)
-apps/web unit:    Start at  00:07:49
-apps/web unit:    Duration  171ms (import 56%, tests 23%, transform 16%, worker 4%)
+apps/web unit:    Start at  00:20:32
+apps/web unit:    Duration  156ms (import 58%, tests 27%, transform 11%, worker 4%)
 apps/web unit: 
 apps/web unit: Done
 apps/worker unit: 
 apps/worker unit:  Test Files  2 passed (2)
 apps/worker unit:       Tests  13 passed (13)
-apps/worker unit:    Start at  00:07:49
-apps/worker unit:    Duration  2.12s (tests 92%, import 6%, transform 2%)
+apps/worker unit:    Start at  00:20:32
+apps/worker unit:    Duration  2.16s (tests 91%, import 6%, transform 2%)
 apps/worker unit: 
 apps/worker unit: Done
 $ pnpm -r --if-present unit
@@ -98,8 +98,8 @@ $ pnpm -r --if-present unit
 
  Test Files  7 passed (7)
       Tests  44 passed (44)
-   Start at  00:07:52
-   Duration  44.32s (tests 97%, import 2%)
+   Start at  00:20:34
+   Duration  43.77s (tests 98%, import 2%)
 
 $ pnpm --filter @sellerorder/server integration
 $ vitest run --config vitest.integration.config.ts
@@ -151,8 +151,8 @@ $ vitest run --config vitest.integration.config.ts
  ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 이력 ID 추가 0ms
  ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: cost revision 추가 0ms
  ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 공통 서버 검사 구조에 맞춰 CSRF→키/본문→현재 권한→receipt→CAS→무변경 순이다 0ms
- ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 18ms
- ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 15ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 0ms
  ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판 0ms
  ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 누락 + 본문/판 오류 0ms
  ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 UUID 형식 오류 + 본문/판 오류 0ms
@@ -221,7 +221,7 @@ $ vitest run --config vitest.integration.config.ts
  ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다 1ms
  ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다 1ms
  ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다 7ms
- ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 2ms
  ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
  ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
  ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
@@ -229,8 +229,8 @@ $ vitest run --config vitest.integration.config.ts
 
  Test Files  2 passed (2)
       Tests  118 passed (118)
-   Start at  00:08:36
-   Duration  606ms (import 77%, transform 12%, tests 10%, worker 1%)
+   Start at  00:21:18
+   Duration  518ms (import 86%, tests 11%, transform 3%, worker 1%)
 
 $ pnpm --filter @sellerorder/server contract
 $ vitest run --config vitest.contract.config.ts
@@ -239,16 +239,16 @@ $ vitest run --config vitest.contract.config.ts
 apps/web build$ next build
 apps/local build$ tsc -p tsconfig.build.json
 apps/web build: ▲ Next.js 16.5.1 (Turbopack)
-apps/web build: ✓ Running next.config.ts took 90ms
+apps/web build: ✓ Running next.config.ts took 29ms
 apps/local build: Done
 apps/web build: 
 apps/web build:   Creating an optimized production build ...
-apps/web build: ✓ Compiled successfully in 564ms
+apps/web build: ✓ Compiled successfully in 264ms
 apps/web build:   Running TypeScript ...
-apps/web build:   Finished TypeScript in 1617ms ...
+apps/web build:   Finished TypeScript in 1514ms ...
 apps/web build:   Collecting page data using 5 workers ...
 apps/web build:   Generating static pages using 5 workers (0/2) ...
-apps/web build: ✓ Generating static pages using 5 workers (2/2) in 57ms
+apps/web build: ✓ Generating static pages using 5 workers (2/2) in 53ms
 apps/web build:   Finalizing page optimization ...
 apps/web build: 
 apps/web build: Route (app)

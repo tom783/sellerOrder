@@ -1,13 +1,14 @@
 {
-  "observed_at": "2026-12-15 00:08 KST",
+  "observed_at": "2026-12-15 00:22 KST",
   "browser": "Chromium (Playwright CLI)",
-  "runtime_revision": "8aa1710",
-  "final_v2_revision": "6eca0c4",
+  "runtime_revision": "5daf2db",
+  "final_v2_revision": "5daf2db",
   "runtime_bytes_unchanged": true,
   "base": "http://127.0.0.1:52512",
   "steps": ["시험 계정 이름 입력", "시험 계정으로 로그인", "필수 두 동의 체크", "동의하고 시작", "대표 세션 표시", "세션 확인", "로그아웃", "owner 쿠키 삭제 확인"],
   "owner_cookie": {"httpOnly": true, "secure": true, "sameSite": "Lax", "path": "/v1"},
   "after_logout_owner_cookie_count": 0,
+  "after_logout_session_status": 401,
   "prior_form_failure": {"origin": "null", "forwarded_headers_present": false, "content_type": "application/x-www-form-urlencoded", "fixed_page_referrer_policy": "same-origin"},
   "design_approval": false,
   "tokens_or_credentials_recorded": false
