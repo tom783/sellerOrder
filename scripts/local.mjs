@@ -46,13 +46,21 @@ function launch(command, args, { capture = false, ...options } = {}) {
   return done;
 }
 
-const compose = (...args) => launch("docker", [...composeArguments(), ...args]);
+// 검사(observe)와 실제 실행이 같은 Docker CLI 설정·context·보간 값을 보도록 docker 호출은 한 환경만 쓴다.
+// COMPOSE_* 등 나머지 셸 변수는 넘기지 않는다. DOCKER_HOST·DOCKER_CONTEXT는 mock AUTH 경계에서 거부한다.
+const dockerEnvKeys = ["PATH", "HOME", "USER", "DOCKER_CONFIG", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY",
+  "POSTGRES_PORT", "LOCAL_DATA_ROOT"];
+function dockerEnv() {
+  return Object.fromEntries(dockerEnvKeys.filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]]));
+}
+const docker = (args, options = {}) => launch("docker", args, { ...options, env: dockerEnv() });
+const compose = (...args) => docker([...composeArguments(), ...args]);
 const dbmate = (command) => launch("pnpm", ["--filter", "@sellerorder/db", `db:${command}`, ...(command === "status" ? ["--strict"] : [])], {
   env: { ...process.env, DBMATE_NO_DUMP_SCHEMA: "true" },
 });
 
 async function prepareEmptyDatabase() {
-  const busy = await launch("docker", [...composeArguments(), "exec", "-T", "postgres", "psql", "-U", "sellerorder", "-d", "sellerorder_verify_local", "-Atc",
+  const busy = await docker([...composeArguments(), "exec", "-T", "postgres", "psql", "-U", "sellerorder", "-d", "sellerorder_verify_local", "-Atc",
     "SELECT EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename<>'schema_migrations');"], { capture: true });
   abort.signal.throwIfAborted();
   if (busy.trim() === "f") {
@@ -81,9 +89,21 @@ class LocalAuthError extends Error {
 function requireAuth(ok, code, message) {
   if (!ok) throw new LocalAuthError(code, message);
 }
+// T277-42 앱(localTestLoginConfigured)은 정확히 "true"만 켬으로 본다. 여기서는 그 해석과 어긋날 수 있는 값
+// ("TRUE"·"1"·"yes" 등: 사용자는 켰다고 생각하지만 앱은 끔)을 기동 전에 거부하고, 받아들이는 값은 앱과 같은 결과를 낸다.
+export function localTestLoginFlag(env) {
+  const value = env.LOCAL_TEST_LOGIN_ENABLED;
+  if (value === undefined || value === "" || value === "false") return false;
+  if (value === "true") return true;
+  throw new LocalAuthError("FLAG", "LOCAL_TEST_LOGIN_ENABLED는 빈 값·true·false 중 하나여야 합니다(소문자 그대로). 앱은 정확히 true만 켬으로 봅니다.");
+}
+
 const observe = (command, args) => launch(command, args, {
   capture: true, stdio: ["ignore", "pipe", "ignore"],
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, POSTGRES_PORT: process.env.POSTGRES_PORT },
+  env: command === "docker" ? dockerEnv() : { PATH: process.env.PATH, HOME: process.env.HOME },
+});
+const observeDocker = (args) => observe("docker", args).catch(() => {
+  throw new LocalAuthError("COMPOSE", "검사용 docker 명령이 실패했습니다. Docker 실행 상태와 DOCKER_CONFIG(실제 실행과 같은 설정을 씁니다)를 확인하세요.");
 });
 
 async function assertMockContext() {
@@ -95,9 +115,9 @@ async function assertMockContext() {
   localConfig();
   requireAuth(!process.env.DOCKER_HOST && !process.env.DOCKER_CONTEXT, "COMPOSE",
     "DOCKER_HOST·DOCKER_CONTEXT 재정의를 해제하고 로컬 Docker를 사용하세요.");
-  const endpoint = JSON.parse(await observe("docker", ["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"]));
+  const endpoint = JSON.parse(await observeDocker(["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"]));
   requireAuth(typeof endpoint === "string" && endpoint.startsWith("unix:///"), "COMPOSE", "로컬 Docker Unix socket만 허용합니다.");
-  const config = JSON.parse(await observe("docker", [...composeArguments(), "config", "--format", "json"]));
+  const config = JSON.parse(await observeDocker([...composeArguments(), "config", "--format", "json"]));
   const db = config.services?.postgres, port = portValue("POSTGRES_PORT");
   requireAuth(config.name === project && Object.keys(config.services).length === 1 && db?.image === "postgres:17.7-alpine"
     && db.environment?.POSTGRES_USER === "sellerorder" && db.environment?.POSTGRES_PASSWORD === "sellerorder-local-only"
@@ -106,6 +126,15 @@ async function assertMockContext() {
     && db.volumes?.length === 1 && db.volumes[0].type === "volume" && db.volumes[0].source === "postgres_data"
     && db.volumes[0].target === "/var/lib/postgresql/data" && config.volumes?.postgres_data?.name === `${project}_postgres_data`,
   "COMPOSE", "Compose 설정이 이 워크트리의 격리 mock PostgreSQL과 다릅니다.");
+}
+
+// 오류 본문·SQL·접속 문자열은 자격을 포함할 수 있어 출력하지 않는다. 코드 형식이 맞는 값만 남긴다.
+export function failureCode(error) {
+  const code = error?.code;
+  if (typeof code !== "string") return "";
+  if (/^[0-9A-Z]{5}$/.test(code)) return ` (SQLSTATE ${code})`;
+  if (/^E[A-Z0-9_]{2,30}$/.test(code)) return ` (${code})`;
+  return "";
 }
 
 // 앱의 명시 합성 준비 명령도 이 경계를 재사용한다. import만으로 .env 로드·기동·DB 쓰기를 하지 않는다.
@@ -144,7 +173,7 @@ export async function withMockLocalDatabase(callback) {
   } catch (error) {
     // 접속/SQL 오류와 callback 오류는 자격·SQL 본문을 포함할 수 있다.
     if (error instanceof LocalAuthError) throw error;
-    throw new LocalAuthError("DATABASE", "격리 DB 확인·명시 준비에 실패했습니다. Docker·DB 상태와 준비 설정을 확인하세요.");
+    throw new LocalAuthError("DATABASE", `격리 DB 확인·명시 준비에 실패했습니다${failureCode(error)}. Docker·DB 상태와 준비 설정을 확인하세요.`);
   } finally {
     await client?.end().catch(() => {});
   }
@@ -172,7 +201,7 @@ async function readAuthRecord(required = true) {
   try { await lstat(file); }
   catch (error) {
     if (error.code !== "ENOENT") throw new LocalAuthError("CONFIG", "자격 보관 파일을 확인할 수 없습니다.");
-    requireAuth(!required, "PREPARE", "먼저 EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth 를 실행하세요.");
+    requireAuth(!required, "PREPARE", "먼저 EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth 를 실행하세요. 이미 준비했는데 이 메시지가 나오면 자격 파일을 잃은 것입니다: docs/LOCAL.md '자격 파일 복구'.");
     return;
   }
   try {
@@ -214,8 +243,8 @@ async function assertWebRole(client) {
     admin_option: false, inherit_option: false, set_option: true }))), "ROLE", "웹 역할의 속성·멤버십·직접 권한이 제한 계약과 다릅니다. 자동 보정하지 않습니다.");
 }
 async function validateAuthRecord(client, target, record) {
-  requireAuth(record.systemId === target.systemId && record.databaseOid === target.databaseOid, "CONFIG",
-    "준비된 DB와 현재 DB가 다릅니다. 초기화·이관 여부와 사용자 자격 보관 파일을 확인하세요.");
+  requireAuth(record.systemId === target.systemId && record.databaseOid === target.databaseOid, "RECORD_STALE",
+    "준비된 DB와 현재 DB가 다릅니다. 초기화했다면 docs/LOCAL.md '자격 파일 복구'에 따라 자격 파일을 지우고 prepare-auth를 다시 실행하세요.");
   await assertWebRole(client);
   const web = new Client({ connectionString: restrictedUrl(record), connectionTimeoutMillis: 5000, query_timeout: 5000 });
   web.on("error", () => {});
@@ -251,13 +280,20 @@ async function prepareAuth() {
       await migrateDatabase();
       let record = await readAuthRecord(false);
       if (!record) {
-        record = { version: 1, ...target, login: webLogin, password: randomBytes(32).toString("hex") };
+        // 역할이 남은 채 파일만 잃었으면 새 비밀번호 파일을 쓰지 않는다. 쓰면 DB의 verifier와 어긋난 파일이 남아
+        // 다음 실행도 같은 불일치로 막힌다. 역할 비밀번호를 자동으로 바꾸지 않고 복구 절차를 안내한다.
         const { file } = await authStorage();
+        requireAuth(!(await client.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [webLogin])).rowCount, "RECORD_MISSING",
+          `웹 역할 ${webLogin}은 이 DB에 있지만 자격 파일(${file})이 없습니다. 새 비밀번호 파일을 만들지 않았습니다. `
+          + `복구: docs/LOCAL.md '자격 파일 복구'에 따라 Compose 프로젝트 ${project}에서 이 역할만 삭제한 뒤 prepare-auth를 다시 실행하세요. `
+          + "로컬 DB 데이터를 버려도 되면 pnpm local:reset 후 prepare-auth도 됩니다.");
+        record = { version: 1, ...target, login: webLogin, password: randomBytes(32).toString("hex") };
         const handle = await open(file, "wx", 0o600);
         try { await handle.writeFile(JSON.stringify(record)); await handle.sync(); }
         finally { await handle.close(); }
       }
-      requireAuth(record.systemId === target.systemId && record.databaseOid === target.databaseOid, "CONFIG", "준비 파일이 다른 DB에 속합니다. 기존 파일을 별도로 확인하세요.");
+      requireAuth(record.systemId === target.systemId && record.databaseOid === target.databaseOid, "RECORD_STALE",
+        "자격 파일이 다른(초기화 전) DB에 속합니다. local:reset 등으로 DB를 새로 만들었다면 docs/LOCAL.md '자격 파일 복구'에 따라 파일을 지우고 prepare-auth를 다시 실행하세요.");
       await client.query("BEGIN");
       try {
         await client.query("SELECT pg_advisory_xact_lock(277,48)");
@@ -350,7 +386,7 @@ async function healthy(port, service) {
 
 async function up() {
   const ports = localConfig();
-  const authEnabled = process.env.LOCAL_TEST_LOGIN_ENABLED === "true";
+  const authEnabled = localTestLoginFlag(process.env);
   const realData = externalMode(process.env) === "real";
   let authRecord;
   if (authEnabled) {
@@ -378,7 +414,7 @@ async function up() {
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, stop);
   abort.signal.addEventListener("abort", () => { void stopChildren(); }, { once: true });
   try {
-    await launch("docker", ["info", "--format", "Docker {{.ServerVersion}}"]);
+    await docker(["info", "--format", "Docker {{.ServerVersion}}"]);
     await Promise.all(ports.map(assertFree));
     abort.signal.throwIfAborted();
     startedPostgres = true;
