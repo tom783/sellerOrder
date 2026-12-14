@@ -7,9 +7,10 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function sessionCookie(request: Request, kind: SessionKind): { token: string; userId: string } | undefined {
   const name = `${sessionCookieNames[kind]}=`;
-  const values = (request.headers.get("cookie") ?? "").split(";").map(value => value.trim()).filter(value => value.startsWith(name));
+  const selector = new RegExp(`^${sessionCookieNames[kind]}(?:=|\\s|$)`);
+  const values = (request.headers.get("cookie") ?? "").split(";").map(value => value.trim()).filter(value => selector.test(value));
   if (!values.length) return undefined;
-  const token = values.length === 1 ? values[0]!.slice(name.length) : "";
+  const token = values.length === 1 && values[0]!.startsWith(name) ? values[0]!.slice(name.length) : "";
   const [userId, secret, extra] = token.split(".");
   if (!userId || !uuid.test(userId) || !secret || !/^[A-Za-z0-9_-]{32,256}$/.test(secret) || extra !== undefined) {
     throw new ApiError(kind === "signup" ? "SIGNUP_SESSION_INVALID" : kind === "reconsent" ? "CONSENT_SESSION_INVALID" : "UNAUTHENTICATED");

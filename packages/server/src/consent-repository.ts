@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql, type Selectable, type Transaction } from "kysely";
 import type { Database, SellerSessionsTable } from "@sellerorder/db";
-import { tokenHash } from "./auth.ts";
+import { authAccessError, tokenHash } from "./auth.ts";
 import { newSessionToken, sessionCsrf, type SessionKind } from "./auth-cookies.ts";
 import type { ConsentManifest, SignupConsent, Reconsent } from "./consent-manifest.ts";
 import { ApiError } from "./problem.ts";
@@ -14,9 +14,15 @@ export type SignupResult = { replayed: false; token: string; expiresAt: Date }
 
 function authFailure(error: unknown, fallback: "SIGNUP_SESSION_INVALID" | "CONSENT_SESSION_INVALID" = "SIGNUP_SESSION_INVALID"): never {
   const failure = error as { code?: string; message?: string };
-  if (failure.code === "42501") throw new ApiError(failure.message?.includes("현재 필수판") || failure.message?.includes("재동의 필요") ? "RECONSENT_REQUIRED" : fallback);
-  if (failure.code === "23514" && failure.message?.includes("동일 키 digest 불일치")) throw new ApiError("IDEMPOTENCY_KEY_REUSED");
-  throw error;
+  const mapped = authAccessError(error);
+  if (mapped instanceof ApiError) throw mapped.code === "UNAUTHENTICATED" ? new ApiError(fallback) : mapped;
+  if (failure.code === "42501") {
+    if (["so_confirm_consent_receipt: proof/현재 권한 무효", "so_confirm_consent_receipt: 잠금 후 proof TTL 무효"].includes(failure.message ?? "")) throw new ApiError(fallback);
+    if (["so_confirm_consent_receipt: 현재 owner 재동의 필요", "so_confirm_consent_receipt: 성공 재확인의 현재 필수판 불충족"].includes(failure.message ?? "")) throw new ApiError("RECONSENT_REQUIRED");
+    if (failure.message === "so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능") throw new ApiError("CONSENT_REPLAY_ONLY");
+  }
+  if (failure.code === "23514" && failure.message === "so_confirm_consent_receipt: 동일 키 digest 불일치") throw new ApiError("IDEMPOTENCY_KEY_REUSED");
+  throw mapped;
 }
 
 /** All methods run on one request transaction and the constrained auth role. */

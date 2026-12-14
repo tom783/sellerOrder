@@ -4,9 +4,10 @@ import { authFixture, syntheticManifest } from "./auth-fixture.ts";
 import { SellerAuthApi } from "../src/seller-auth-api.ts";
 import { ConsentRepository } from "../src/consent-repository.ts";
 import { OwnerApi } from "../src/owner-api.ts";
+import { OwnerSessions } from "../src/auth.ts";
 
 let pg: Awaited<ReturnType<typeof authFixture>>, api: SellerAuthApi;
-beforeAll(async () => { pg = await authFixture(); api = new SellerAuthApi(pg.db, pg.manifest); });
+beforeAll(async () => { pg = await authFixture(); api = new SellerAuthApi(pg.db, pg.manifest, new OwnerSessions(pg.manifest.digest, base)); });
 afterAll(async () => { await pg?.close(); });
 type Source = Awaited<ReturnType<typeof pg.signupSource>>;
 const base = "http://127.0.0.1:17430";
@@ -28,6 +29,18 @@ async function state(userId: string) {
 }
 
 describe("PG17 제한 역할 가입·동의·서버 세션", () => {
+  it("동시 최초 로그인도 고정 user·기존 연결 generation을 재사용하고 실제 local 원인과 DB 시각을 보존한다", async () => {
+    const label = randomUUID().replaceAll("-", "");
+    const [first, second] = await Promise.all([pg.login(label), pg.login(label)]);
+    expect(first.userId).toBe(second.userId); expect(first.token).not.toBe(second.token);
+    const row = (await pg.setup.query(`SELECT (SELECT count(*)::int FROM users WHERE id=$1) users,
+      (SELECT count(*)::int FROM kakao_connections WHERE user_id=$1) connections,
+      (SELECT count(*)::int FROM oidc_login_transactions WHERE verified_user_id=$1) oidc,
+      count(*)::int verifications,bool_and(v.provider_app_ref='local-test:auth-1' AND v.auth_subject='local-test:auth-1:'||v.user_id::text
+        AND v.connection_generation=1 AND v.verified_at=s.issued_at AND s.login_transaction_id IS NULL) exact
+      FROM local_identity_verifications v JOIN seller_sessions s ON s.local_identity_verification_id=v.id WHERE v.user_id=$1`, [first.userId])).rows[0];
+    expect(row).toEqual({ users: 1, connections: 1, oidc: 0, verifications: 2, exact: true });
+  });
   it("전용 문맥의 문서/CSRF 조회와 가입 성공은 한 번만 기록하고 owner/proof 재생은 쿠키를 복원하지 않는다", async () => {
     const source = await pg.signupSource(), key = randomUUID();
     const context = await api.getConsentDocuments(read("/v1/auth/consents", `so_signup=${source.token}`));
@@ -46,6 +59,7 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
     expect(await state(source.userId)).toEqual({ sellers: 1, owners: 1, receipts: 1, events: 3 });
     expect((await pg.setup.query("SELECT action FROM user_consent_events WHERE user_id=$1 AND consent_kind='feature_news'", [source.userId])).rows[0].action).toBe("decline");
     expect((await api.getConsentDocuments(read("/v1/auth/consents", `so_signup=${source.token}`))).status).toBe(401);
+    expect((await api.getSession(read("/v1/session", `so_session=${source.token}`))).status).toBe(401);
     expect((await api.getConsentDocuments(read("/v1/auth/consents", ownerCookie))).status).toBe(401);
     expect((await api.submitSignupConsents(submit(source))).status).toBe(403);
     expect((await api.submitSignupConsents(submit(source, key, { ...input(), termsAccepted: false }))).status).toBe(409);
@@ -79,7 +93,7 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
     expect((await api.submitSignupConsents(submit(source, randomUUID(), { ...input(), sellerId: randomUUID() }))).status).toBe(422);
     expect((await api.submitSignupConsents(submit(source, randomUUID(), input(), { cookie: `so_session=${source.token}`, "x-csrf-token": source.csrf }))).status).toBe(401);
     expect((await api.getSession(read("/v1/session", `so_session=${source.token}`))).status).toBe(401);
-    expect((await new OwnerApi(pg.db).getCommand(read("/v1/commands/x", `so_session=${source.token}`), "x")).status).toBe(401);
+    expect((await new OwnerApi(pg.db, new OwnerSessions(pg.manifest.digest, base)).getCommand(read("/v1/commands/x", `so_session=${source.token}`), "x")).status).toBe(401);
     expect(await state(source.userId)).toEqual({ sellers: 0, owners: 0, receipts: 0, events: 0 });
   });
 
@@ -90,7 +104,7 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
       }
     }
     const source = await pg.signupSource(), key = randomUUID();
-    const failing = new SellerAuthApi(pg.db, pg.manifest, undefined, new FailingConsents());
+    const failing = new SellerAuthApi(pg.db, pg.manifest, new OwnerSessions(pg.manifest.digest, base), new FailingConsents());
     expect((await failing.submitSignupConsents(submit(source, key))).status).toBe(503);
     expect(await state(source.userId)).toEqual({ sellers: 0, owners: 0, receipts: 0, events: 0 });
     expect((await pg.setup.query("SELECT replaced_at FROM seller_sessions WHERE id=$1", [source.sessionId])).rows[0].replaced_at).toBeNull();
@@ -107,18 +121,22 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
     expect((await api.getSession(read("/v1/session", cookie))).status).toBe(200);
     const response = await api.logoutSeller(logout()); expect(response.status).toBe(204); expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     expect((await api.getSession(read("/v1/session", cookie))).status).toBe(401);
-    expect((await new OwnerApi(pg.db).getCommand(read("/v1/commands/x", cookie), "x")).status).toBe(401);
+    expect((await new OwnerApi(pg.db, new OwnerSessions(pg.manifest.digest, base)).getCommand(read("/v1/commands/x", cookie), "x")).status).toBe(401);
     expect((await api.logoutSeller(logout())).status).toBe(401);
   });
 
   it("필수판 재동의는 기존 seller·가입시각·선택 이력을 유지하며 혼합 미동의와 성공을 별도 영수증으로 기록한다", async () => {
     const source = await pg.signupSource();
-    expect((await api.submitSignupConsents(submit(source))).status).toBe(204);
+    const signup = await api.submitSignupConsents(submit(source)); expect(signup.status).toBe(204);
+    const oldOwner = signup.headers.get("set-cookie")!.split(";")[0]!;
     const before = (await pg.setup.query("SELECT signup_completed_at,(SELECT id FROM sellers WHERE owner_user_id=$1) seller FROM users WHERE id=$1", [source.userId])).rows[0];
     const next = syntheticManifest("local-test-consent-v2");
     await pg.activate(next);
     try {
-      const proof = await pg.reconsentSource(source.userId, next), revised = new SellerAuthApi(pg.db, next);
+      const proof = await pg.reconsentSource(source.userId, next), revised = new SellerAuthApi(pg.db, next, new OwnerSessions(next.digest, base));
+      const denied = await revised.getSession(read("/v1/session", oldOwner));
+      expect(denied.status).toBe(403); expect(await denied.json()).toMatchObject({ code: "RECONSENT_REQUIRED" });
+      expect(proof.kind).toBe("reconsent");
       const body = { termsVersion: next.documents.terms.version, termsAccepted: true, privacyPolicyVersion: next.documents.privacyPolicy.version, privacyPolicyAccepted: true };
       const request = (input: object, key = randomUUID()) => new Request(`${base}/v1/auth/reconsents`, { method: "POST", headers: { cookie: `so_reconsent=${proof.token}`, origin: base,
         "x-reconsent-csrf-token": proof.csrf, "idempotency-key": key, "content-type": "application/json" }, body: JSON.stringify(input) });

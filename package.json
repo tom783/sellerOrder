@@ -11,6 +11,7 @@
     "local:down": "node scripts/local.mjs down",
     "local:reset": "node scripts/local.mjs reset",
     "local:status": "node scripts/local.mjs status",
+    "local:prepare-consents": "node scripts/local.mjs prepare-consents",
     "local:preflight": "node --env-file-if-exists=.env scripts/check-local-data.ts",
     "toss-poc:init": "node tools/toss-poc/src/cli.ts init",
     "toss-poc:check": "node tools/toss-poc/src/cli.ts check",

@@ -1,7 +1,7 @@
 /** A local diagnostic entry only; product screens remain owned by their feature PRs. */
 export function localTestPage(flow: string): string {
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>sellerOrder 시험용 로그인</title><style>body{font:16px/1.6 system-ui;max-width:680px;margin:48px auto;padding:0 24px}button,input{font:inherit}button{padding:8px 16px;cursor:pointer}label{display:block;margin:16px 0}pre{white-space:pre-wrap;padding:16px;background:#f4f5f6}#status{white-space:pre-wrap}</style>
+<title>sellerOrder 시험용 로그인</title>
 <h1>시험용 로그인</h1><p>이 컴퓨터의 격리된 합성 계정으로 시험합니다. 실제 카카오 계정이나 비밀번호는 사용하지 않습니다.</p>
 <form method="post" action="/v1/auth/local-test/login"><input type="hidden" name="flow" value="${flow}">
 <label>시험 계정 이름 <input name="label" value="seller" pattern="[a-z0-9_-]{1,32}" maxlength="32" required autocomplete="off"></label><button>시험 계정으로 로그인</button></form>
@@ -12,7 +12,12 @@ const status = document.querySelector('#status');
 const sessionView = document.querySelector('#session');
 const consentView = document.querySelector('#consents');
 let context, current, key;
-async function message(response) { const body = await response.json(); status.textContent = '처리 결과: ' + body.code; }
+async function message(response) {
+  const body = await response.json();
+  status.textContent = ({SIGNUP_CONSENT_REQUIRED:'필수 약관 두 항목을 확인해 주세요.', RECONSENT_CONSENT_REQUIRED:'변경된 필수 약관 두 항목을 확인해 주세요.',
+    CONSENT_VERSION_CONFLICT:'약관이 변경되었습니다. 페이지를 다시 열고 확인해 주세요.', CSRF_INVALID:'페이지를 다시 열고 시도해 주세요.',
+    RECONSENT_REQUIRED:'변경된 약관을 확인하려면 다시 로그인해 주세요.'})[body.code] ?? '요청을 처리하지 못했습니다. 다시 로그인한 뒤 시도해 주세요.';
+}
 async function refresh() {
   const response = await fetch('/v1/session', {cache:'no-store'});
   if (response.ok) { current = await response.json(); sessionView.hidden = false; consentView.hidden = true; document.querySelector('#session-detail').textContent = JSON.stringify({role:current.role, serverTime:current.serverTime}, null, 2); return; }

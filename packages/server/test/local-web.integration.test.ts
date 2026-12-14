@@ -15,12 +15,14 @@ describe("개발 전용 Node HTTP 경계", () => {
       const address = server.address(); if (!address || typeof address === "string") throw new Error("시험 포트 없음");
       const base = `http://127.0.0.1:${address.port}`, url = `${base}/v1/auth/local-test/login`;
       const page = await fetch(url); expect(page.status).toBe(200);
+      expect(page.headers.get("referrer-policy")).toBe("same-origin");
       const html = await page.text(), flow = /name="flow" value="([^"]+)"/.exec(html)![1]!;
       expect(html).toContain("시험 계정으로 로그인");
       const cookie = page.headers.getSetCookie()[0]!.split(";")[0]!;
       const submit = (origin: string, extra: Record<string, string> = {}) => fetch(url, { method: "POST", redirect: "manual",
         headers: { origin, cookie, ...extra }, body: new URLSearchParams({ flow, label: "seller" }) });
       expect((await submit("https://attacker.invalid")).status).toBe(403);
+      expect((await submit("null")).status).toBe(403);
       expect((await submit(base, { "x-forwarded-host": "127.0.0.1" })).status).toBe(403);
       expect((await submit(base, { "x-forwarded-for": "127.0.0.1" })).status).toBe(403);
       expect(logins).toBe(0);

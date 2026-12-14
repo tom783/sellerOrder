@@ -1,5 +1,6 @@
 import { sql, type Kysely } from "kysely";
 import type { Database } from "@sellerorder/db";
+import type pg from "pg";
 import { ConsentManifest } from "./consent-manifest.ts";
 import { localTestLoginConfigured } from "./local-test-login.ts";
 
@@ -24,28 +25,31 @@ export function localAuthDatabaseUrl(env: NodeJS.ProcessEnv): string {
 }
 
 /** Only the explicit local preparation command calls this deploy-role boundary. */
-export async function prepareLocalTestConsents(db: Kysely<Database>, manifest = localTestConsentManifest()): Promise<void> {
-  await db.transaction().execute(async tx => {
-    await sql`set local role sellerorder_owner`.execute(tx);
-    const database = (await sql<{ name: string }>`select current_database() name`.execute(tx)).rows[0]!.name;
+export async function prepareLocalTestConsents(client: Pick<pg.Client, "query">, manifest = localTestConsentManifest()): Promise<void> {
+  await client.query("BEGIN");
+  try {
+    await client.query("SET LOCAL ROLE sellerorder_owner");
+    const database = (await client.query<{ name: string }>("SELECT current_database() name")).rows[0]!.name;
     if (database !== "sellerorder_verify_local") throw new Error("합성 동의판은 명시한 격리 로컬 DB에서만 준비합니다.");
+    await client.query("SELECT so_register_local_identity_database(current_database()::name)");
     // Serialize the non-test check with every sanctioned snapshot activation.
-    await sql`lock table auth_consent_head in exclusive mode`.execute(tx);
-    const existing = (await sql<{ foreign_data: boolean }>`select exists(select 1 from users where auth_subject not like 'local-test:%')
+    await client.query("LOCK TABLE auth_consent_head IN EXCLUSIVE MODE");
+    const existing = (await client.query<{ foreign_data: boolean }>(`select exists(select 1 from users where auth_subject not like 'local-test:%')
       or exists(select 1 from kakao_connections where provider_app_ref not like 'local-test:%')
-      or exists(select 1 from auth_consent_snapshots where deployment_revision not like 'local-test:%') foreign_data`.execute(tx)).rows[0]!.foreign_data;
+      or exists(select 1 from auth_consent_snapshots where deployment_revision not like 'local-test:%') foreign_data`)).rows[0]!.foreign_data;
     if (existing || !manifest.revision.startsWith("local-test:")) throw new Error("시험용 namespace 밖의 신원·동의판이 있어 준비를 거부합니다.");
-    await sql`select so_activate_consent_snapshot(${manifest.revision},${manifest.digest},${manifest.documents.terms.version},
-      ${manifest.documents.privacyPolicy.version},${manifest.documents.productUpdates.version},
-      ${manifest.digests.terms},${manifest.digests.privacyPolicy},${manifest.digests.productUpdates})`.execute(tx);
-  });
+    await client.query("SELECT so_activate_consent_snapshot($1,$2,$3,$4,$5,$6,$7,$8)", [manifest.revision, manifest.digest,
+      manifest.documents.terms.version, manifest.documents.privacyPolicy.version, manifest.documents.productUpdates.version,
+      manifest.digests.terms, manifest.digests.privacyPolicy, manifest.digests.productUpdates]);
+    await client.query("COMMIT");
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
 }
 
 export async function assertLocalTestRuntime(db: Kysely<Database>, manifest: ConsentManifest): Promise<void> {
-  const role = (await sql<{ rolsuper: boolean; rolbypassrls: boolean; rolinherit: boolean; owner_member: boolean }>`
-    select rolsuper,rolbypassrls,rolinherit,pg_has_role(session_user,'sellerorder_owner','MEMBER') owner_member
+  const role = (await sql<{ rolcanlogin: boolean; rolsuper: boolean; rolbypassrls: boolean; rolinherit: boolean; rolcreatedb: boolean; rolcreaterole: boolean; owner_member: boolean }>`
+    select rolcanlogin,rolsuper,rolbypassrls,rolinherit,rolcreatedb,rolcreaterole,pg_has_role(session_user,'sellerorder_owner','MEMBER') owner_member
     from pg_roles where rolname=session_user`.execute(db)).rows[0];
-  if (!role || role.rolsuper || role.rolbypassrls || role.rolinherit || role.owner_member) {
+  if (!role || !role.rolcanlogin || role.rolsuper || role.rolbypassrls || role.rolinherit || role.rolcreatedb || role.rolcreaterole || role.owner_member) {
     throw new Error("웹에는 owner 권한 없는 제한 LOGIN NOINHERIT DATABASE_URL이 필요합니다.");
   }
   await db.transaction().execute(async tx => {

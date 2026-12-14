@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "node:http";
 import { ApiError, problemResponse } from "./problem.ts";
 import { serializeSessionCookie, expireSessionCookie, type SessionKind } from "./auth-cookies.ts";
+import { parseLocalTestLoginFlag } from "./local-test-flag.ts";
 
 export const localLoginPath = "/v1/auth/local-test/login";
 const cloudSettings = ["K_SERVICE", "K_REVISION", "CLOUD_RUN_JOB", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT", "GCP_PROJECT", "VERCEL", "FLY_APP_NAME", "AWS_LAMBDA_FUNCTION_NAME", "RENDER", "DYNO"];
@@ -9,8 +10,8 @@ export interface VerifiedLocalSession { kind: SessionKind; token: string; expire
 export interface LocalLoginService { login(label: string): Promise<VerifiedLocalSession> }
 
 export function localTestLoginConfigured(env: NodeJS.ProcessEnv): boolean {
-  return env.NODE_ENV === "development" && env.LOCAL_TEST_LOGIN_ENABLED === "true" && env.EXTERNAL_SERVICES_MODE === "mock"
-    && !cloudSettings.some(key => Boolean(env[key]));
+  try { return env.NODE_ENV === "development" && parseLocalTestLoginFlag(env.LOCAL_TEST_LOGIN_ENABLED) && env.EXTERNAL_SERVICES_MODE === "mock"
+    && !cloudSettings.some(key => Boolean(env[key])); } catch { return false; }
 }
 export function localTestLoginEnabled(env: NodeJS.ProcessEnv, server: Server): boolean {
   const address = server.address();
@@ -40,7 +41,9 @@ export class LocalTestLogin {
     if (request.method === "GET") {
       const nonce = `${Date.now()}.${randomBytes(32).toString("base64url")}`;
       const flow = `${nonce}.${this.sign(nonce)}`;
-      return new Response(this.page(flow), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer",
+      // A no-referrer form navigation emits Origin:null in Chromium. Keep same-origin
+      // referrers so the existing strict Origin check remains usable and unchanged.
+      return new Response(this.page(flow), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin",
         "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'",
         "set-cookie": `so_local_login=${flow}; Path=${localLoginPath}; HttpOnly; SameSite=Strict; Max-Age=600` } });
     }
