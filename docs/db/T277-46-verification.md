@@ -21,4 +21,6 @@
 
 테스트가 보장한 것은 SQL/FK/UNIQUE/CHECK/권한·불변 snapshot·문자값·KST 날짜·원자 제외/예외·빈 파일 차단이다. 실제 원본 두 xlsx의 스타일 파싱/보존·문자 셀/수식 없음·원 파일 미보관·외부 전송/업로드·HTTP/BE의 인증/재인가·공백 검사는 T277-47 인수이며 아직 이 결과로 검증하지 않았다. 다중 구성의 낱개 수량은 임의 합산하지 않고55000으로 닫는다. 운영/staging 실행·독립 검수/병합도 이 기록과 구분한다. DR-016은 T277-54라서 이번 검증 대상이 아니다.
 
-최종 V2·동일 PR head의 원격7잡 결과는 실행 뒤 여기에 추가한다. 현재 문서 작성 시 최종 V2/이번 PR CI/운영 실행은 미실행이다.
+최종 V2는 clean source `d10c44dfcd892da0222cb013f938a0b1e4f4f7b5`에서 **첫 실행 32명령 전부 종료0**이다. [실행 JSON](evidence/T277-46-v2-01.json)·[로그](evidence/T277-46-v2-01.log)·[최종 source 대조](evidence/T277-46-final-source.json)를 남겼다. 실제 PG17.12에서 양식 변이5/5·local identity 변이6/6, 전체 db:verify·migration/initial upgrade·보관/restore·schema/types·lint/typecheck/unit·서버 integration/contract·build·기획/CI 분류·클러스터 종료까지 성공했다. V2 재실행은0회이며 실행한 코드 136파일과 기존 SQL10개의 바이트가 최종 파일과 모두 같다.
+
+최신 main7eaa146의 공통 쓰기 경계 보강을 merge해 검증했고 앱/API/CI를 수기 수정하지 않았다. PR 전 지정 wiki-flush 도구로 대기1줄을 같은 브랜치에 반영했다. 실제 운영·xlsx writer는 미실행이며 독립 검수/병합은 개발 총괄 소유다. 원격7잡은 PR의 현재 head/headSha를 대조해 별도 추가한다.
