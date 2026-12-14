@@ -1,0 +1,105 @@
+{
+  "task": "T277-46",
+  "phase": "R87 구현 입력",
+  "recorded_at": "2026-12-14T14:44:51.540236+00:00",
+  "head_before_implementation": "3788c6c8eecbf7fe66af1f2b5ce6848aa27631bf",
+  "main": "91f236aee2d415f18e2f4706cbdee6c1439b326d",
+  "predecessor_pr52": {
+    "merge": "91f236aee2d415f18e2f4706cbdee6c1439b326d",
+    "head": "454ba306496548b49a463d2b8bb82ad598b5e710",
+    "merged_at": "2026-12-14T14:41:41Z"
+  },
+  "planning_pr49": {
+    "head": "8af5477fb29ae898e850632d1341d0609437e9f3",
+    "merge": "78619ca1e44305f80e814e6fdd1a8ac66d637ff3",
+    "merged_at": "2026-12-14T14:33:31Z"
+  },
+  "approval": "R79 저장 의미·R87 PG17 --mutations 및 재개",
+  "migrations_before": 10,
+  "files": [
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "path": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "path": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    },
+    {
+      "path": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "path": "packages/db/migrations/20261214140000_local_identity.sql",
+      "sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "sha256": "3137d95939f275097fbc7b44f2227cdf16ab96638eb106200eb2d2c6ae9a4278"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "sha256": "511aa74a11c6251850d3dc2efab6168257be23dd76b2731bc9d6aa0ed12eabc8"
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "sha256": "4db0e85790d710f12664b050dff398a4a14d46b8830c131063880f4a4d0a14b5"
+    },
+    {
+      "path": "packages/db/package.json",
+      "sha256": "7c6307dbe9576d85c47da2cf821fd33409a3897c99a0883ac417feee8af79497"
+    },
+    {
+      "path": "docs/contracts/DB.md",
+      "sha256": "8d3cc5dea2f5a583b4940d9bdedb3329daa4ee67446bd5a7efc6245321048705"
+    },
+    {
+      "path": "docs/contracts/API.md",
+      "sha256": "937d518ce36ec0d2137aa4191bb401abe8a8b95faf384b3afcf133a4f95a3008"
+    },
+    {
+      "path": "docs/contracts/openapi.yaml",
+      "sha256": "dfe481b2173b9870cb49c0c14f4d3dad1c9729e7b73eadd79a4c522c18ef71d7"
+    },
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "sha256": "3810fd8c19874a0bf03891d230e01cae37c818f59fc000c92bd7850bc4723c69"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "sha256": "477f6adeff675898d5dc8adbce1ed08570554081ea4eb558531d5e27b4cd3655"
+    },
+    {
+      "path": "docs/FUNCTIONAL.md",
+      "sha256": "127bae060449185ec57622613ace7747bf41079bcc6ab6022f7971bf2c8b4ec7"
+    },
+    {
+      "path": "docs/db/T277-46-template-codec-v1.md",
+      "sha256": "9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a"
+    }
+  ]
+}

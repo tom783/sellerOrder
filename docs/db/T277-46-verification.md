@@ -1,0 +1,24 @@
+# T277-46 공급처 양식 DB 검증 기록
+
+작성 데이터베이스 설계 · 2026-12-15. 승인 R79/R87, 구현 기준 main91f236a·PR52와 날짜 기획 PR49 병합판이다. [구현 입력](evidence/T277-46-implementation-inputs.json)·[codec 판1](T277-46-template-codec-v1.md)·[DB 계약 §16](../contracts/DB.md#16-공급처-양식판품목명생성freeze-저장t277-46r79r87)·[runbook](T277-46-runbook.md)을 함께 소비한다.
+
+| 실행 | 결과·판정 범위 |
+| --- | --- |
+| schema-v1-01 | 실제 PG17 migrate 성공 후 생성 타입의 미지원 date로 실패. DB 동작 실패와 구별하며 타입 생성기에 pg 기본 Date 타입/함수 전용 쓰기 경계를 추가했다. [기록](evidence/T277-46-schema-v1-01.json) |
+| schema-v1-02 | 빈 DB11개 revision·99표/schema/security/types 생성 종료0. [기록](evidence/T277-46-schema-v1-02.json) |
+| target-v1-01 | codec 정상/음성 뒤 snapshot SQL의 PL/pgSQL record 변수와 alias 충돌로 실패. 별도 loop 변수로 근본 충돌을 제거했다. [기록](evidence/T277-46-target-v1-01.json) |
+| target-v1-02 | 실제 제한 LOGIN의 양식/현재참조·생성/동결·별도 연결 경합·10→11 upgrade 종료0. [기록](evidence/T277-46-target-v1-02.json) |
+| target-v1-03 | Job bridge의 정상 경로에서 시험이 frozen_at을 JS Date로 절삭해 기존 정확 시각 guard에 거부됐다. DB 기준을 낮추지 않고 DB 시각 문자열로 보존해 전달했다. [기록](evidence/T277-46-target-v1-03.json) |
+| target-v1-04/05 | 정상 Job 연결·음성 codec16종·권한/RLS·불변판/동결·KST·표적변이5/5·10→11을 종료0으로 확인했다. [04](evidence/T277-46-target-v1-04.json)·[05](evidence/T277-46-target-v1-05.json) |
+| target-v1-06 | 제외 근거를 불변 양식판에 직접 연결하여 생성 불가 주문도 먼저 제외할 수 있게 했다. 같은 xid의 칸/예외/target·늦은 추가/override 거부, 일부 제외 정상 행만 생성·전부 제외 파일/freeze 거부까지 실제 commit으로 확인했다. 기존 생성/경합/upgrade·변이5/5도 종료0. [기록](evidence/T277-46-target-v1-06.json) |
+| upgrade-v1-01 | 10→11·T277-44 역사9→10·initial up/down/up·기존 데이터·52제약/DDL·ACL drift는 성공. 최신 down을 실제55000으로 막았으나 시험의 옛 메시지 기대값 때문에 실패했다. 기대 메시지만 이번 최신 revision에 맞췄다. [기록](evidence/T277-46-upgrade-v1-01.json) |
+
+| upgrade-v1-02 | 역사9→10·직전10→11·재실행·initial up/down/up·52제약·schema/type/DDL·ACL drift·새 down55000 확인 모두 종료0. [기록](evidence/T277-46-upgrade-v1-02.json) |
+
+위 V1의 일부 실행은 schema/type 생성으로 출력 파일이 바뀐 개발 중 기록이다. 최종 clean source·그때 실제 실행한 코드/SQL hash는 최종 V2 근거로 따로 고정한다. 이전 실패를 덮어쓰거나 최종 source의 성공으로 소급하지 않는다.
+
+격리 환경은 새 `/tmp/sellerorder-t27726-t27746-*`, PostgreSQL17.12·Unix socket·TCP listen 없음·host reject다. 실제 DB명/버전/주소를 isolated helper로 확인하고 합성 데이터만 넣었다. 제한 LOGIN은 NOINHERIT/NOSUPERUSER/NOBYPASSRLS/NOCREATEDB/NOCREATEROLE이며 transaction마다 최소 역할을 사용한다. 실제 pg_stat_activity/pg_blocking_pids로 저장 commit/rollback 경쟁, 생성 대기 뒤 최신판 선택, 정렬 root 잠금 freeze↔새 판 저장을 관찰했다. 함수 변이는 원 정의·OID/ACL을 복원하고 정상 대조를 다시 실행한다.
+
+테스트가 보장한 것은 SQL/FK/UNIQUE/CHECK/권한·불변 snapshot·문자값·KST 날짜·원자 제외/예외·빈 파일 차단이다. 실제 원본 두 xlsx의 스타일 파싱/보존·문자 셀/수식 없음·원 파일 미보관·외부 전송/업로드·HTTP/BE의 인증/재인가·공백 검사는 T277-47 인수이며 아직 이 결과로 검증하지 않았다. 다중 구성의 낱개 수량은 임의 합산하지 않고55000으로 닫는다. 운영/staging 실행·독립 검수/병합도 이 기록과 구분한다. DR-016은 T277-54라서 이번 검증 대상이 아니다.
+
+최종 V2·동일 PR head의 원격7잡 결과는 실행 뒤 여기에 추가한다. 현재 문서 작성 시 최종 V2/이번 PR CI/운영 실행은 미실행이다.

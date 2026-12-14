@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { environment } from "./g11-test-env.ts";
+import { fixture, snapshot, templateContext } from "./supplier-template-test.ts";
+import { id, insert } from "./g11-fixture.ts";
+const input = JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-46-implementation-inputs.json", import.meta.url), "utf8")) as { files: { path: string; sha256: string }[] };
+const work = await mkdtemp(join(tmpdir(), "sellerorder-template-ten-"));
+const e = await environment("templateupgrade");
+try {
+  const files = input.files.filter(x => x.path.startsWith("packages/db/migrations/")); assert.equal(files.length, 10);
+  for (const f of files) { const data = await readFile(new URL("../../../" + f.path, import.meta.url)); assert.equal(createHash("sha256").update(data).digest("hex"), f.sha256); await copyFile(new URL("../../../" + f.path, import.meta.url), join(work, f.path.split("/").at(-1)!)); }
+  await e.migrate(work); const db = await e.client(); await db.query("BEGIN"); const a = await fixture(db); await templateContext(db, a, "sellerorder_owner");
+  const legacyFile = await insert(db, "file_assets", { seller_id: a.seller, purpose: "supplier_template", object_key: id(), contains_pii: false, content_hash: "과거 원 값", inspection_state: "사용가능", verified_media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", verified_byte_size: 1, checked_at: new Date() });
+  await db.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [legacyFile, a.supplier]);
+  await db.query("UPDATE purchase_orders SET template_revision=74,frozen_at=clock_timestamp() WHERE id=$1", [a.batch]); await db.query("COMMIT");
+  const before = (await db.query("SELECT (SELECT to_jsonb(s) FROM suppliers s WHERE id=$1) supplier,(SELECT to_jsonb(b) FROM purchase_orders b WHERE id=$2) batch", [a.supplier, a.batch])).rows[0];
+  const functions = (await db.query("SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows;
+  await e.migrate(); await e.migrate();
+  const after = (await db.query("SELECT (SELECT to_jsonb(s)-'current_template_version_id' FROM suppliers s WHERE id=$1) supplier,(SELECT to_jsonb(b)-'template_snapshot_id' FROM purchase_orders b WHERE id=$2) batch", [a.supplier, a.batch])).rows[0]; assert.deepEqual(after, before);
+  assert.deepEqual((await db.query("SELECT current_template_version_id FROM suppliers WHERE id=$1", [a.supplier])).rows[0], { current_template_version_id: null });
+  assert.deepEqual((await db.query("SELECT template_snapshot_id FROM purchase_orders WHERE id=$1", [a.batch])).rows[0], { template_snapshot_id: null });
+  const current = (await db.query("SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows;
+  for (const f of functions) {
+    const actual = current.find(x => x.oid === f.oid); assert(actual);
+    if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");
+    assert.deepEqual(actual, f, f.proname);
+  }
+  assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 11);
+  // 기존 frozen 자료는 변경하지 않고, 새 생성 시 판을 추정할 수 없는 legacy 자산을 차단한다.
+  await db.query("BEGIN"); const open = await fixture(db); await templateContext(db, open, "sellerorder_owner");
+  const asset = await insert(db, "file_assets", { seller_id: open.seller, purpose: "supplier_template", object_key: id(), contains_pii: false, content_hash: "과거", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: new Date() });
+  await db.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [asset, open.supplier]);
+  await assert.rejects(snapshot(db, open), (x: unknown) => (x as { code: string }).code === "55000"); await db.query("ROLLBACK");
+  process.stdout.write("통과 FORM-UPGRADE 10→11·재실행·기존 자산/동결판/함수 OID/ACL/인가 그대로·새 판 출처 추정0·legacy 새 생성55000\n");
+} finally { await e.close(); await rm(work, { recursive: true }); }
