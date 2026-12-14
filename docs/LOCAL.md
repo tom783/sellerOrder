@@ -97,14 +97,76 @@ dbmate는 `packages/db`에 잠긴 npm 의존성이다. 로컬 실행에서는 `-
 
 ```sh
 EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth
-EXTERNAL_SERVICES_MODE=mock LOCAL_TEST_LOGIN_ENABLED=true pnpm dev:local
 ```
+
+이 명령은 DB 접속 준비만 한다. 합성 약관 준비와 실제 AUTH 기동은 아래 순서를 따른다.
 
 - `prepare-auth`는 이 체크아웃의 Compose DB가 꺼져 있으면 켜서 마이그레이션과 역할 준비·검증을 하고 다시 끈다. 데이터 볼륨은 보존한다. 다시 실행해도 같은 자격 파일·역할을 검증만 한다.
 - `LOCAL_TEST_LOGIN_ENABLED`는 빈 값·`true`·`false`만 받는다. 앱은 정확히 `true`만 켬으로 보므로 `TRUE`·`1`·`yes` 같은 값은 기동 전에 `[LOCAL_AUTH_FLAG]`로 거부한다.
 - 자격 파일: `~/.sellerorder-local-auth/sellerorder-local-<체크아웃 실제 경로 SHA-256 앞 12자리>.json`. 디렉터리 0700·파일 0600, 저장소 밖이다. 정확한 파일 이름은 `[LOCAL_AUTH_RECORD_MISSING]` 메시지나 `ls ~/.sellerorder-local-auth/`로 확인한다. 파일 내용(난수 비밀번호)을 출력·복사·공유하지 않는다.
 - 같은 macOS 사용자로 실행되는 다른 프로그램은 web 프로세스 환경변수(`DATABASE_URL`)에서 제한 비밀번호를 볼 수 있다. 로컬 합성 DB 전용 자격이라 허용하는 범위이며, 같은 사용자 권한까지 막는 격리는 아니다.
 - DB 오류는 자격·SQL 본문 없이 `[LOCAL_AUTH_DATABASE] ... (SQLSTATE 28P01)`처럼 코드만 표시한다.
+
+## 새 워크트리에서 시험용 로그인까지
+
+새 워크트리는 자체 `.env`·Compose DB·제한 접속 자격을 준비한다. 아래 순서에서는 합성 시험 계정과 합성 데이터만 사용한다. 카카오 실제 로그인과 redirect URI 등록은 배포 전 별도 작업이다.
+
+1. Orca에서 새 작업 공간을 열고 그 저장소 루트의 터미널을 연다. Git으로 직접 준비한다면 기존 체크아웃에서 다음과 같이 새 브랜치를 만든다. 이미 쓰는 브랜치·폴더 이름이면 새 이름을 고른다.
+
+   ```sh
+   git fetch origin
+   git worktree add -b local/auth-test ../sellerOrder-auth-test origin/main
+   cd ../sellerOrder-auth-test
+   nvm use
+   cp .env.example .env
+   ELECTRON_SKIP_BINARY_DOWNLOAD=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --frozen-lockfile
+   ```
+
+2. `.env`에서 `NODE_ENV=development`, `EXTERNAL_SERVICES_MODE=mock`을 설정한다. `LOCAL_TEST_LOGIN_ENABLED`는 비워 두거나 `false`로 둔다. 다른 작업 공간이 기본 포트를 사용 중이면 `WEB_PORT`·`WORKER_PORT`·`POSTGRES_PORT`를 빈 포트로 바꾸고 `DATABASE_URL`의 포트도 맞춘다. 첫 터미널에서 일반 mock DB와 앱을 켠다.
+
+   ```sh
+   pnpm dev:local
+   ```
+
+   `로컬 준비 완료`와 마이그레이션 `Pending: 0`을 확인한다. 이 일반 기동은 합성 약관·로컬 신원 gate를 활성화하지 않으며 시험 로그인 URL은 404다.
+
+3. 두 번째 터미널을 **같은 워크트리 루트**에서 열고 제한 DB 접속과 합성 약관을 차례로 명시 준비한다. 첫 터미널의 일반 mock 기동은 그대로 둔다.
+
+   ```sh
+   nvm use
+   EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth
+   LOCAL_TEST_LOGIN_ENABLED=true pnpm local:prepare-consents
+   ```
+
+   `prepare-consents`는 실제 Compose 프로젝트·워크트리·볼륨·loopback 포트와 접속 대상이 일치할 때만 동작한다. 합성 문서 snapshot과 DB의 로컬 신원 gate를 한 트랜잭션으로 준비한다. 같은 시험판을 다시 준비해도 중복 생성하지 않는다. 비시험 신원이나 약관판이 있으면 보존하고 거절하므로 DB 담당자에게 확인한다. 자격 파일 내용은 출력하지 않는다.
+
+4. 두 번째 터미널에서 일반 기동을 종료한 뒤, 첫 터미널에서 AUTH 모드를 켠다.
+
+   ```sh
+   pnpm local:down
+   ```
+
+   첫 번째 터미널에서 실행한다.
+
+   ```sh
+   LOCAL_TEST_LOGIN_ENABLED=true pnpm dev:local
+   ```
+
+   AUTH 모드만 개발 전용 `dev:auth`를 사용하며 web에 제한 `DATABASE_URL`을 전달한다. 시작할 때는 준비한 동의판을 읽기 확인만 한다. 플래그는 미설정·빈 값·`false`이면 꺼지고, 정확한 `true`만 켜진다. 나머지 값은 기동 전에 거절한다. 명시 `mock`·`development`·실제 loopback 바인딩을 모두 만족해야 한다.
+
+5. 브라우저에서 `http://127.0.0.1:17430/v1/auth/local-test/login`을 연다. `WEB_PORT`를 바꿨다면 그 포트를 사용한다. **시험 계정 이름**은 기본 `seller`를 쓰거나 영문 소문자·숫자·`_`·`-`로 1~32자를 입력하고 **시험 계정으로 로그인**을 누른다. 같은 이름은 같은 시험 계정으로 돌아온다.
+
+6. 처음이면 **가입 동의**에 합성 문서 세 개가 표시된다. 이용약관과 개인정보 처리방침을 읽고 필수 두 항목을 체크한다. 새 기능 소식은 선택이다. **동의하고 시작**을 누르면 **대표 세션**이 표시된다. **세션 확인**으로 대표 역할과 서버 시각을 확인한다. 상품 업무 화면은 해당 기능 개발에서 이어진다.
+
+7. **로그아웃**을 누르면 `로그아웃되었습니다`가 표시되고 대표 세션이 사라진다. 다시 같은 시험 계정 이름으로 로그인하면 기존 계정을 사용한다. 필수 문서판이 바뀐 경우에는 새 로그인에서 **필수 문서 재동의**를 거친다.
+
+8. 시험을 마치면 `Ctrl+C` 또는 `pnpm local:down`으로 이 워크트리의 앱·DB를 종료한다. 데이터 볼륨은 보존된다. 다음 일반 기동은 플래그를 생략하거나 `false`로 실행한다.
+
+   ```sh
+   LOCAL_TEST_LOGIN_ENABLED=false pnpm dev:local
+   ```
+
+운영 standalone 빌드는 활성 플래그가 들어가도 시험 로그인 경로가 404이며 쿠키를 발급하지 않는다. `pnpm ci:web-build-smoke`는 빌드된 웹에서 동일 Origin의 GET/POST로 이 차단을 검사한다. 위 화면은 기능 시험용이며 시각 디자인 완료를 뜻하지 않는다.
 
 ### 자격 파일 복구
 

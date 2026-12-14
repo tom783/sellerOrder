@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { externalMode, formatChecks, inspectLocalData } from "../apps/worker/src/local-safety.ts";
 import { assertOutsideGit, canonicalDirectory, isWithin, readPrivateFile } from "../apps/worker/src/secrets.ts";
+import { parseLocalTestLoginFlag } from "../packages/server/src/local-test-flag.ts";
+import { prepareLocalTestConsents } from "../packages/server/src/local-test-consents.ts";
 
 const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 const { Client } = createRequire(new URL("../packages/db/package.json", import.meta.url))("pg");
@@ -92,10 +94,8 @@ function requireAuth(ok, code, message) {
 // T277-42 앱(localTestLoginConfigured)은 정확히 "true"만 켬으로 본다. 여기서는 그 해석과 어긋날 수 있는 값
 // ("TRUE"·"1"·"yes" 등: 사용자는 켰다고 생각하지만 앱은 끔)을 기동 전에 거부하고, 받아들이는 값은 앱과 같은 결과를 낸다.
 export function localTestLoginFlag(env) {
-  const value = env.LOCAL_TEST_LOGIN_ENABLED;
-  if (value === undefined || value === "" || value === "false") return false;
-  if (value === "true") return true;
-  throw new LocalAuthError("FLAG", "LOCAL_TEST_LOGIN_ENABLED는 빈 값·true·false 중 하나여야 합니다(소문자 그대로). 앱은 정확히 true만 켬으로 봅니다.");
+  try { return parseLocalTestLoginFlag(env.LOCAL_TEST_LOGIN_ENABLED); }
+  catch { throw new LocalAuthError("FLAG", "LOCAL_TEST_LOGIN_ENABLED는 빈 값·true·false 중 하나여야 합니다(소문자 그대로)."); }
 }
 
 const observe = (command, args) => launch(command, args, {
@@ -435,7 +435,7 @@ async function up() {
     for (const key of ["LOCAL_SECRET_FILE", "TOSS_ACCESS_KEY", "TOSS_SECRET_KEY"]) delete webEnv[key];
     if (authEnabled) webEnv.DATABASE_URL = restrictedUrl(authRecord);
     // AUTH-1은 이 명령 선택만 dev:auth로 교체하며 동일한 hostname/port 인자를 사용한다.
-    const webCommand = "dev";
+    const webCommand = authEnabled ? "dev:auth" : "dev";
     const web = launch("pnpm", ["--filter", "@sellerorder/web", webCommand, "--hostname", "127.0.0.1", "--port", String(ports[0])], { env: webEnv });
     const worker = launch("pnpm", ["--filter", "@sellerorder/worker", realData ? "start" : "dev"], { env: { ...appEnv, WORKER_HOST: "127.0.0.1" } });
     const runtime = Promise.race([
@@ -468,13 +468,18 @@ async function up() {
 
 async function main() {
   const action = process.argv[2];
-  if (!["up", "down", "reset", "status", "prepare-auth"].includes(action)) {
-    throw new Error("사용법: node scripts/local.mjs up|down|reset|status|prepare-auth");
+  if (!["up", "down", "reset", "status", "prepare-auth", "prepare-consents"].includes(action)) {
+    throw new Error("사용법: node scripts/local.mjs up|down|reset|status|prepare-auth|prepare-consents");
   }
   try { process.loadEnvFile(join(root, ".env")); }
   catch { throw new Error("루트 .env가 필요합니다. cp .env.example .env 를 먼저 실행하세요."); }
   if (action === "up") await up();
   else if (action === "prepare-auth") await prepareAuth();
+  else if (action === "prepare-consents") {
+    if (!localTestLoginFlag(process.env)) throw new LocalAuthError("FLAG", "합성 약관 준비에는 명시 LOCAL_TEST_LOGIN_ENABLED=true가 필요합니다.");
+    await withMockLocalDatabase(client => prepareLocalTestConsents(client));
+    console.log("합성 시험용 동의판과 로컬 신원 gate 준비 완료. 운영 약관이 아닙니다.");
+  }
   else if (action === "status") {
     localConfig();
     await compose("ps");
