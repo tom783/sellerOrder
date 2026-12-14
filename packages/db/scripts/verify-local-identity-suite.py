@@ -9,6 +9,7 @@ import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument("label")
+parser.add_argument("--task", default="T277-44", choices=["T277-44", "T277-58"])
 parser.add_argument("--v2", action="store_true")
 parser.add_argument("--mutations", action="store_true")
 parser.add_argument("--record", action="store_true")
@@ -24,16 +25,18 @@ env = {**os.environ, "DATABASE_URL": url, "DB_VERIFY_DATABASE_URL": url,
        "DB_VERIFY_ISOLATED": "1", "EXTERNAL_SERVICES_MODE": "mock",
        "PGHOST": str(root / "socket"), "PGDATABASE": "sellerorder_verify_local"}
 evidence = repo / "docs/db/evidence"
-log = evidence / f"T277-44-{args.label}.log"
+log = evidence / f"{args.task}-{args.label}.log"
 record = log.with_suffix(".json")
 assert not log.exists(), "기존 검증 근거 덮어쓰기 금지"
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=repo, text=True).strip()
+dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip())
 if args.v2:
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(), "V2는 clean source만 허용"
 files = subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard", "packages", "apps", "scripts/ci", "package.json", "pnpm-lock.yaml"], cwd=repo, text=True).splitlines()
 source = [{"file": p, "sha256": hashlib.sha256((repo / p).read_bytes()).hexdigest()} for p in files if (repo / p).is_file()]
 records = []
-log.write_text(f"출처: {repo}@{head} · 분류 {args.label} · 전용 PG17 {root} · 운영/외부 미실행\n")
+log.write_text(f"출처: {repo}@{branch}:{head}({'dirty' if dirty else 'clean'}) · 분류 {args.label} · 전용 PG17 {root} · 운영/외부 미실행\n")
 
 
 def run(command, cwd=repo):
@@ -41,7 +44,7 @@ def run(command, cwd=repo):
     # URL은 격리된 로컬 socket 전용이어도 출력하지 않는다.
     output = (result.stdout + result.stderr).replace(url, "[격리 DB 연결]")
     records.append({"command": command, "exit": result.returncode, "output": output})
-    record.write_text(json.dumps({"head": head, "source": source, "commands": records}, ensure_ascii=False, indent=2) + "\n")
+    record.write_text(json.dumps({"workspace": str(repo), "branch": branch, "head": head, "dirty": dirty, "source": source, "commands": records}, ensure_ascii=False, indent=2) + "\n")
     with log.open("a") as stream:
         stream.write("$ " + " ".join(command) + "\n" + output + f"\nexit={result.returncode}\n")
     print("$ " + " ".join(command) + f" => {result.returncode}", flush=True)
@@ -73,7 +76,7 @@ try:
     if args.record:
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:record"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:types"])
-    scripts = (["verify-r58-upgrade.ts", "verify-r59-upgrade.ts", "verify-supply-cost-upgrade.ts", "verify-public-order-upgrade.ts", "verify-local-identity-upgrade.ts"] if args.upgrade_only else (["verify-local-identity-mutations.ts"] if args.v2 and args.mutations else ([] if args.v2 else ["verify-local-identity.ts", "verify-local-identity-concurrency.ts", "verify-local-identity-upgrade.ts"])))
+    scripts = (["verify-r58-upgrade.ts", "verify-r59-upgrade.ts", "verify-supply-cost-upgrade.ts", "verify-public-order-upgrade.ts", "verify-local-identity-upgrade.ts"] if args.upgrade_only else (["verify-local-identity-mutations.ts"] if args.v2 and args.mutations else ([] if args.v2 else ["verify-local-identity.ts", "verify-local-identity-followup.ts", "verify-local-identity-concurrency.ts", "verify-local-identity-upgrade.ts"])))
     for script in scripts:
         if (repo / "packages/db/scripts" / script).exists():
             command = ["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script]
