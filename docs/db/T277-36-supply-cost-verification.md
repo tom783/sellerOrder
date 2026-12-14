@@ -20,6 +20,7 @@
 | 실행 코드 보존 | [최종 source 증거](evidence/T277-36-final-source.json)에 실제 시험 파일 전체 SHA·기존7개 checksum·클러스터 종료0을 고정. 이후 실행 증거/문서/도구 위키 기록만 추가하며 SQL·DB 시험·BE 코드 바이트를 보존 |
 | native 보안 V1 | [최초 탐지25건](evidence/T277-36-security-v1-01.json)은 파일명 옆 출처 hash/API 커밋 필드의 generic-api-key 탐지. [정리 기록](evidence/T277-36-provenance-format.json)처럼 file/sha256 분리·계약 커밋 필드 명료화 후 [재검사0건](evidence/T277-36-security-v1-02.json). 실제 SQL/실행 stdout/stderr/검사 기준 불변, ignore/예외 추가 없음 |
 | 동일 head CI | PR의 현재 headSha와 일치하는 필수7잡 run을 별도 확인하여 PR 본문/댓글에 기록한다. 로컬 V2를 CI 성공으로 부르지 않는다. |
+| upstream 통합 V1 | [증거](evidence/T277-36-integration-v1-01.json): PR38의 승인된 API 문서 보강을 작성자 이력과 함께 통합한 뒤 계약118/118·OpenAPI·checksum 배열 검사 exit0. V2의 SQL/DB 시험/앱 실행 파일 SHA 전부 동일. [전체 준비판 native 보안 재확인](evidence/T277-36-security-v1-03.json) 탐지0 |
 
 모든 실제 PG 시험은 새 `/tmp/sellerorder-t27726-t27736-*` 작업 클러스터, 로컬 trust/host reject·TCP 수신 없음·전용 Unix socket·합성 데이터다.
 기존 보관 하네스의 전용 `/tmp/sellerorder-t27726-*` 허용 규칙을 유지하도록 경로 prefix를 사용한다.
@@ -43,6 +44,7 @@ auth.ts→so_assert_auth_access, owner 요청 principal·지문 헤더 전환은
 
 최신 main은 조사 뒤 `d4c664a`(PR38)로 이동했다. [지정 입력과의 실제 비교](evidence/T277-36-main-drift.json)는 API.md/OpenAPI의 R67 동일 숫자 무변경 명시와 wiki/log.md뿐이며 DB/BE/시험 코드 차이는0이다. 지정 DB 입력 `06089f3`·승인 의미를 유지한다.
 PR 준비 시 `work project wiki-flush sellerOrder --into <본인 워크트리>`가 T277-41 대기1줄을 추가했다. 수기 위키 편집·원장 done은 하지 않았다.
+이 줄과 최신 main의 T277-34 도구 기록이 같은 EOF에서 충돌하므로 일회성 Git union driver로 자동 병합했다. 양쪽 모든 줄·각 한 번 보존을 확인했고 저장소/전역 attribute 설정은 변경하지 않았다. API/OpenAPI·BE의 최종 PR 차이는0이며 지정 DB 입력을 교체하지 않았다. 원격 CI는 이 통합된 PR head를 기준으로 받는다.
 
 ## 검증 등급과 인수
 
