@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-39 · API 판 `0.1.0-draft.6` · **계약 검토판, 구현 승인 아님**
-> 2026-12-14 · draft.5 승인 병합판에 R38/R39/R50⑤의 공급가 기록·비움·무변경 응답과 멱등 재생/CAS 순서를 명시. T277-36 저장·MAP-3 실제 HTTP/웹 검증은 후속이다.
+> 작업 T277-47 · API 판 `0.1.0-draft.7` · **계약 검토판, 구현 승인 아님**
+> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49 및 R79 승인 DB 초안과 대조했다. 실제 DB 저장 적용판·migration/PG17 대조는 대기한다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
 
 ## 1. 근거·판·범위
 
@@ -62,6 +62,16 @@ T277-08은 TECH_REVIEW §2·3과 TECH_SPEC §1-5~1-8을 따른다. 기획은 기
 
 T277-36에는 §11의 결과·실패·결제 경계 표와 OpenAPI `x-supply-cost-contract` 사례를 전달한다. R39의 최초0행·value/cleared 제약·최초판 UNIQUE·기존 행/금액/ID/FK·불변 이력, 최초 실제 값의 늦은 소급 책임을 유지한다. 옵션 잠금/CAS·동일 잠금 순서·서버 사건 시각/증가 경계·충돌 처리를 제한 쓰기 함수/guard와 공동 계약하고, 과거 cost_version_id를 최신으로 일괄 교체하지 않는다. 구 reader의 비NULL 가정을 전환한 뒤 새 writer를 연다. MAP-3는 승인 저장 계약 뒤 실제 HTTP/DB/웹에서 같은 사례와 원 결과 재생·최신 GET 분리를 검증한다. 저장·마이그레이션·정책의 새 의미는 이 PR에서 결정하지 않는다. 승인 문서 인계·리뷰 요청·병합·원장 완료는 조정자가 맡는다.
 
+### T277-47 승인 입력·인계 범위
+
+전용 워크트리 `T277-47-supplier-template-api`에서 원격 main `4fb633b56dc6db52c094d3bf06e51b3be12588fc`를 조회·인수했다. 기획 [PR #44](https://github.com/tom783/sellerOrder/pull/44) 병합 `1e7df5605e7b594bd48bfb9ace5286bac8a5eda6`와 [PR #49](https://github.com/tom783/sellerOrder/pull/49) 병합 `78619ca1e44305f80e814e6fdd1a8ac66d637ff3`가 실제 기반 조상이다. BR-019·DEC-036·BEH-FORM·SCR-04~06·SCN-FORM-01~07·SCN-PO-17/18을 소비한다. 날짜는 차수 날짜(KST)·시각 없음·네 형식·후보 저장 후 적용·문자 셀로 고정한다.
+
+PR 개설 전 원격을 다시 조회하고 공통 쓰기 경계 후속 [PR #55](https://github.com/tom783/sellerOrder/pull/55) 병합 `7eaa146d62e1699119b9df3bd0eb97310c3468ee`까지 현재 워크트리에 인수했다. 기획/계약 원본의 변경은 없고 원본 체크아웃에는 쓰지 않았다.
+
+DB 작업공간의 `git show`로 승인 `c1051c06bb927726e751b0f70eef3c7303328739` §2~6과 `dce4f4a672500638075ed17dc3f7b22f4e9d8c8d`의 draft.2·codec 판1 및 원장 R79 답 전문을 읽었다. R87의 PR #52·#49 병합 인수를 확인했으나 **이 API 판은 승인 초안과의 의미 대조이며 T277-46 실제 저장 적용판·migration/PG17 증거 대조 완료가 아니다**. 후속 확인은 같은 API head를 기준으로 한다. DB 원본·서버/파서/writer·화면·시각 작업·DR-016/T277-54는 수정하지 않는다. 12/14 시각 작업 보류를 API 계약 보류로 넓히지 않는다.
+
+기존 operationId·공통 오류/권한/헤더·SupplyCost wire를 유지한다. 새 operation과 DTO의 추가, `supplier_template` 원본 자산 업로드 종료 및 공급처 자산 참조 쓰기 제한은 소비자 전환이 필요한 계약 변경이다. 엄격한 구 응답 검증기·실행기와 새 writer는 함께 개방하지 않고 지원판 확인 후 전환한다. 생성 타입/클라이언트·양식 mock 생성기는 기준 저장소에 없어 재생성 산출물은 없고, 기존 공통 타입과 계약 시험을 실행해 영향 범위를 확인한다.
+
 ### 동료 계약 교환 판
 
 | 상대 | 읽은 절대경로·판 | 관찰 SHA-256·판정 |
@@ -93,7 +103,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | 상품·옵션·판매 | 상품 기본 공급처/일정은 **실제 상속 옵션만** 전파. 옵션 SKU·수량·적용 슬롯/공급처·활성 mapping은 옵션과 그 판단에 의존하는 상품/판매 root 증가. listing 원문·가격·판매/매핑의 실제 변경도 반영 |
 | 주문·PortalLine | 수량·결제/기한·수취인 수정/가림·활성 이행/송장·claim·배정. 활성 이행을 바꾸어도 원 order-item root/ID 유지 |
 | 차수·PortalBatch·BatchLine | 포함/제외·배정/freeze·회신/잠금/송장·유효 전달 사실에 **공통 batch revision**. 포함↔제외 안정 줄 키=batchId+orderItemId. 미리보기 연결은 제외 |
-| 공급처 | 연락처·확인분·플랫폼/계정 등 공급처 root와 실제 의존 root로만 전파 |
+| 공급처 | 연락처·확인분·플랫폼/계정 및 저장한 현재 양식판 변경은 공급처 root와 실제 의존 root로만 전파. 비영속 후보 편집/합성 미리보기/취소는 무증분(§14) |
 | 연결·연결 일정 | `Connection.revision`과 `ConnectionScheduleSettings.revision`은 같은 `channel_connections.mutation_revision`. 선택 수집/해당 연결 order.ack·실제 구성/권한·계정/자격 세대·상태 변경을 함께 반영. 순수 시험 관측·heartbeat/관측시각은 제외 |
 | 공통 일정 | `schedule_settings.mutation_revision`. defaultTimes의 시각/순서 또는 업무 창의 실질 변경만, 설정과 슬롯 전체 교체 transaction에서 한 번 증분. 공통 설정 불변인 동일 배열 재입력·연결 행만 변경하면 공통 판은 유지 |
 
@@ -206,8 +216,8 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 | SCR-01 홈 | `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
-| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile` |
-| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile` |
+| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate` |
+| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName` |
 | SCR-06 차수 상세/전송 | `cancelBatch`, `completeRunnerCommand`, `confirmKakaoRoom`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markBatchDelivered`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `receiveKakaoShareCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
 | SCR-07 공급사 포털 | `commitPortalTrackingImport`, `correctPortalTrackingRow`, `createPortalTrackingImport`, `getPortalBatch`, `getPortalFile`, `getPortalFileContent`, `getPortalReturn`, `getPortalTrackingImport`, `listDeliveryCompanies`, `requestPortalChallenge`, `requestPortalRenewal`, `submitPortalReply`, `submitPortalReturnReply`, `uploadPortalFile`, `verifyPortalChallenge` |
 | SCR-08 클레임 조회 | `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
@@ -215,7 +225,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 | SCR-10 직접·엑셀·SNS 접수 | `acceptAIProposal`, `commitImport`, `confirmIntake`, `confirmIntakePayment`, `correctImportRow`, `createImport`, `createIntake`, `createListing`, `createOrderForm`, `createProduct`, `createSalesOption`, `discardIntake`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getIntake`, `getPublicOrderForm`, `getSalesOption`, `getSession`, `listAIProposals`, `listDeliveryCompanies`, `listIntakes`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `markNotificationRead`, `registerDesktopSubscription`, `rejectAIProposal`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult`, `submitPublicOrderForm`, `updateIntake`, `uploadFile` |
 | SCR-11 연결된 기기 | `claimAITask`, `claimJob`, `completeKakaoLogin`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getConsentDocuments`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `logoutSeller`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `receiveKakaoUnlinkCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestAccountClosure`, `revokeRunner`, `startKakaoLogin`, `streamNotifications`, `submitReconsents`, `submitSignupConsents`, `uploadRunnerEvidence` |
 | SCR-12 AI 연결 | `claimAITask`, `getAIStatus`, `getCommand`, `getSession`, `heartbeatRunner`, `listAIProposals`, `listAITasks`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `registerDesktopSubscription`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult` |
-| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost` |
+| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost`, `getSupplierItemName`, `saveSupplierItemName` |
 
 SCR-12의 AI 켜기/끄기·예약·프로그램 선택·가짜 견본 시험·AI로 채우기는 실행기 **로컬 제어**다. 웹은 상태/대기/제안과 설치 안내를 보여 주며, 서버가 CLI를 깨우는 endpoint나 원격 예약 설정을 만들지 않는다(ADR-0004). 로컬 IPC/앱 열기 방식·호환 버전은 KG-07에서 수렴한다. AI 없이 직접 입력·주문/발주가 끝나야 한다.
 
@@ -267,7 +277,7 @@ WSS의 RunnerHint는 브라우저 Job 도착(jobs_available)과 연결 상태 �
 
 enqueue 시 window/대상/양식·발주 freeze·정책/입력판을 불변 저장하고 `Job.inputRevision`으로 전달한다. 같은 Job의 retry/재인수는 같은 판, LeaseContext/JobProgress/JobResultSubmission도 같은 inputRevision을 요구한다. 다른 판은409 JOB_INPUT_REVISION_MISMATCH다. mutable checkpoint나 현재 상품/양식으로 과거 입력을 재구성하지 않는다. 페이지 cursor는 고정 범위·필터·판에 묶고 만료 시 같은 입력을 다시 읽어 업무키로 중복 억제한다. 실패/중단/부분 페이지로 계정 성공 checkpoint를 전진시키지 않으며 전체 고정 범위의 페이지·검증·저장 확정 뒤에만 이동한다.
 
-order.collect statuses:[]는 연결·기간에 고정 statusPolicyRevision으로 승인된 상태 전체(추가 필터 없음)다. claim.read는 queryScope=accountWindow/orderItemIds:[]일 때만 계정 기간의 예약/전체 조회이고 selectedItems는1개 이상이다. 빈 선택을 전체로 넓히지 않는다. 빈 결과는0건이다. supplier.tracking 입력은 batchId/batchRevision과 targets의 안정 targetId/orderItemId/orderItemRevision을 싣고 결과는 targetId+Tracking을 돌려준다. 서버는 같은 inputRevision·attempt·batch·줄에 검증한 항목만 반영하며 순서/송장번호로 결합하지 않는다. supplier.upload는 batchRevision·templateFileId/templateRevision을 enqueue에 고정한다.
+order.collect statuses:[]는 연결·기간에 고정 statusPolicyRevision으로 승인된 상태 전체(추가 필터 없음)다. claim.read는 queryScope=accountWindow/orderItemIds:[]일 때만 계정 기간의 예약/전체 조회이고 selectedItems는1개 이상이다. 빈 선택을 전체로 넓히지 않는다. 빈 결과는0건이다. supplier.tracking 입력은 batchId/batchRevision과 targets의 안정 targetId/orderItemId/orderItemRevision을 싣고 결과는 targetId+Tracking을 돌려준다. 서버는 같은 inputRevision·attempt·batch·줄에 검증한 항목만 반영하며 순서/송장번호로 결합하지 않는다. supplier.upload는 batchRevision·templateFileId/templateRevision을 enqueue에 고정한다. templateFileId는 실제 생성 파일 자산이며 양식판 ID가 아니다. BR-019 새 입력은 templateSelection으로 같은 차수/공급처/파일의 frozen snapshot·선택판을 함께 고정한다(§14).
 
 Batch.deliveredAt/deliveryEvidence는 **같은 유효 전달 시도 성공 사건**의 시각/근거를 함께 고른다. confirmedAt은 freeze 확인 대상의 명시적 발주 확인이 갖춰져 TRN-PO-11/13 전체 확인으로 전이한 기록 시각이다. 부분 회신/송장 수신/최근 callback으로 만들지 않는다. previewFileId는 사용 가능하고 현재 batch 판에 맞는 파일만, previewBatchRevision은 그 파일의 생성 판이며 stale/없음은 둘 다null이다. 미리보기 참조 생성은 batch 판을 올리지 않는다. Job.decisionReason은 실제 사건 code/정책 판·registry, resumeScheduledAt은 이월 사건 available_at, urgentAt은 대상 기한/BR-014 판정값, supplierCutoffAt은 승인 원본 없으면null이다.
 
@@ -441,7 +451,8 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Supplier.phone | 같은 제한 경로의 등록 휴대폰. 승인 출처 전 추정 이관 금지 | R53 수용·T277-17 저장/worker·소비자 검증 선행 |
 | Supplier.email | 같은 제한 경로의 선택 이메일. 미등록일 때만 null, 투영 장애503 | R53 수용·T277-17 저장/worker·소비자 검증 선행 |
 | Supplier.mode | suppliers.send_mode | 대응/파생 |
-| Supplier.templateFileId | suppliers.template_asset_id | 대응/파생 |
+| Supplier.templateFileId | suppliers.template_asset_id의 기존 파일 자산 참조, 양식판/새 원본 업로드 아님 | legacy 보존·새 쓰기 제한(§14) |
+| Supplier.currentTemplateVersionId | suppliers.current_template_version_id | R79 승인 초안·실제 저장판 대조 대기 |
 | Supplier.confirmationDueMinutes | 30~1440 또는null(미설정 유지), 유효 전달 시각+120분 파생 | R43/R44/R45 표현·해당 저장/소비자 후속 검증 선행 |
 | Supplier.platformName | supplier_connections.platform_name | 대응/파생 |
 | Supplier.platformMethod | supplier_connections→execution_scopes에 묶인 커넥터 방식(저장 상세 KG-06) | 수렴 필요 |
@@ -508,7 +519,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | BatchLine.optionName | po_lines.option_snapshot 표시명 | 대응/파생 |
 | BatchLine.quantity | po_lines.quantity | 대응/파생 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
-| BatchLine.exclusionReason | po_exclusions.reason 기계 코드 변환 | 대응/파생 |
+| BatchLine.exclusionReason | po_exclusions.reason의 기존 자유 문자열·불변 머리글 표시, 새 칸별 근거는 templateMissingColumns | 기존 사유 유지·BR-019 대조(§14) |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
 | Tracking.carrierCode | shipments.carrier_code | 대응/파생 |
 | Tracking.trackingNumber | shipments.tracking_number_raw(정규화 키는 비노출) | 대응/파생 |
@@ -962,6 +973,12 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | markNotificationRead | POST /notifications/{notificationId}/read | owner | 없음 | 200:Notification |
 | registerDesktopSubscription | POST /desktop-subscriptions | owner | object | 201:object |
 | removeDesktopSubscription | DELETE /desktop-subscriptions/{subscriptionId} | owner | 없음 | 204:본문 없음 |
+| getSupplierTemplate | GET /suppliers/{supplierId}/template | owner | 없음 | 200:SupplierTemplateSettings |
+| saveSupplierTemplate | PUT /suppliers/{supplierId}/template | owner | SupplierTemplateSaveRequest | 200:SupplierTemplateSaved |
+| inspectSupplierTemplate | POST /suppliers/{supplierId}/template/inspect | owner | object | 200:SupplierTemplateInspection |
+| previewSupplierTemplate | POST /suppliers/{supplierId}/template/preview | owner | SupplierTemplateDraft | 200:SupplierTemplatePreview |
+| getSupplierItemName | GET /sales-options/{salesOptionId}/supplier-item-names/{supplierId} | owner | 없음 | 200:SalesOptionSupplierItemName |
+| saveSupplierItemName | PUT /sales-options/{salesOptionId}/supplier-item-names/{supplierId} | owner | object | 200:SalesOptionSupplierItemName |
 | uploadFile | POST /files | owner | object | 201:File |
 | uploadPortalFile | POST /portal/files | portal | object | 201:File |
 | uploadRunnerEvidence | POST /runner/files | runner | object | 201:File |
@@ -1204,17 +1221,17 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Connection | **id**: string, **revision**: Revision, **provider**: string, **externalAccountId**: string, **name**: string, **state**: ConnectState, **capabilities**: Capability[], **credentialConfigured**: boolean, **credentialExpiresAt**: string/null, **lastSuccessAt**: string/null, **nextCollectionAt**: string/null, **loginState**: string, **disconnectPending**: boolean, **failureCode**: string/null, **helpUrl**: string/null |
 | ConnectionCapabilities | **provider**: string, **outboundIps**: string[], **capabilities**: Capability[], **notice**: string |
 | ScheduleSettings | **revision**: Revision, **defaultTimes**: string[], **timezone**: string, **collectLeadMinutes**: 45, **browserWindow**: object, **connections**: ConnectionScheduleSettings[] |
-| Supplier | **id**: string, **revision**: Revision, **name**: string, **type**: string, **channel**: string, **contactName**: string, **phone**: string, **email**: string/null, **mode**: string, **templateFileId**: string/null, **confirmationDueMinutes**: integer/null, **platformName**: string/null, **platformMethod**: string/null, **rememberedRoomReference**: string/null |
+| Supplier | **id**: string, **revision**: Revision, **name**: string, **type**: string, **channel**: string, **contactName**: string, **phone**: string, **email**: string/null, **mode**: string, **templateFileId**: string/null, **confirmationDueMinutes**: integer/null, **platformName**: string/null, **platformMethod**: string/null, **rememberedRoomReference**: string/null, currentTemplateVersionId: string/null (호환 optional, §14) |
 | Tracking | **carrierCode**: string, **trackingNumber**: string, **validationState**: string, **validationErrors**: FieldError[], **source**: string, **receivedAt**: string, **confirmedAt**: string/null |
 | OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null |
-| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: string/null, **revision**: Revision |
-| Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null |
+| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: string/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14) |
+| Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null, previewTemplateSelection: BatchTemplateSelection/null, frozenTemplateSelection: BatchTemplateSelection/null (호환 optional, §14) |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
 | Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string/null, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null, **resolvedAt**: string/null, **resolutionReason**: string/null |
 | Activity | **id**: string, **occurredAt**: string, **actorType**: string, **actorId**: string/null, **targetType**: string, **targetId**: string, **operationId**: string, **method**: string, **result**: string, **verificationAt**: string/null, **evidenceFileIds**: string[], **traceId**: string |
 | Notification | **id**: string, **eventId**: string, **kind**: string, **productId**: string/null, **productName**: string, **targetType**: string, **targetId**: string, **title**: string, **occurredAt**: string, **dueAt**: string/null, **readAt**: string/null, **resolvedAt**: string/null |
 | Dashboard | **connections**: Connection[], **preparation**: Preparation, **openBatches**: Batch[], **exceptionGroups**: object[], **urgentItems**: Exception[], **claimInProgressCount**: integer, **revenue**: Revenue, **asOf**: string |
-| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FieldError[] |
+| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FieldError[], templateSelection: BatchTemplateSelection (호환 optional, §14) |
 | ImportRow | **rowId**: string, **rowNumber**: integer, **revision**: Revision, **state**: string, **intakeId**: string/null, **errors**: FieldError[], **values**: ImportRowValues |
 | Import | **id**: string, **revision**: Revision, **kind**: string, **fileId**: string, **state**: string, **validRowCount**: integer, **invalidRowCount**: integer, **ignoredColumns**: string[], **rows**: ImportRow[] |
 | IntakeLine | **productId**: string, **salesOptionId**: string, **salesChannel**: string, **quantity**: integer, **saleAmount**: Money/null |
@@ -1431,3 +1448,143 @@ R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분
 - 422 동일 시각 판정, 필수 미동의 시 가입 대기 유지, 웹훅 후 실행기 회수와 실제 카카오 연결 해제는 operation의 계약을 대조했다. HTTP 서버·DB·카카오 실호출은 구현 단계에서 검증한다.
 
 핵심 가치 점검: 시작점 상품(listProducts)·계층 Product→SalesOption→Listing·모든 주문/예외/차수의 상품 맥락·본 자리 행동·판매처/공급처는 필터/묶기·미상 값 null/마지막 확인 시각·미연결 공개·공급처 일괄 전송 유지를 계약에 반영했다. 차액은 salesLessSupplyCost로 수수료/배송비 전임을 설명하고 이익/마진이라고 표시하지 않는다. 순이익/분석 API는 없다. 위 점검은 계약 대조이며 렌더 품질이나 실제 업무 완료 검증은 아니다.
+
+## 14. 공급처 양식 칸 연결 — T277-47 / BR-019
+
+### 경로·권한·저장 경계
+
+기준 경로는 §2의 `/v1`이다. 모든 새 경로는 현재 대표만 자신의 seller/공급처/판매 옵션 소속을 확인한 뒤 호출한다. seller/대표/확인자·생성 시각을 브라우저 입력으로 결정하지 않는다. 매 요청 동의·계정 종료·현재 권한을 다시 검사하고, 타 seller는 존재 힌트 없이404, 대표 아닌 접근403, 세션 없음401이다. 공급사 포털·공개 주문서·실행기에는 설정 고정값이나 편집/후보 권한을 주지 않는다. 성공/오류의 캐시·추적은 기존 no-store와 X-Request-ID 규칙을 따른다.
+
+| operationId | 경로 | 요청 경계 | 성공 | 오류 HTTP |
+| --- | --- | --- | --- | --- |
+| `getSupplierTemplate` | `GET /suppliers/{supplierId}/template` | 현재 대표 세션 | `200 SupplierTemplateSettings` | 400·401·403·404·429·503 |
+| `saveSupplierTemplate` | `PUT /suppliers/{supplierId}/template` | 현재 대표 세션+CSRF, 멱등 키, supplier root CAS | `200 SupplierTemplateSaved` | 400·401·403·404·409·412·422·428·429·503 |
+| `inspectSupplierTemplate` | `POST /suppliers/{supplierId}/template/inspect` | 현재 대표 세션+CSRF, 비영속 계산 | `200 SupplierTemplateInspection` | 400·401·403·404·413·415·422·429·503 |
+| `previewSupplierTemplate` | `POST /suppliers/{supplierId}/template/preview` | 현재 대표 세션+CSRF, 비영속 계산 | `200 SupplierTemplatePreview` | 400·401·403·404·422·429·503 |
+| `getSupplierItemName` | `GET /sales-options/{salesOptionId}/supplier-item-names/{supplierId}` | 현재 대표 세션 | `200 SalesOptionSupplierItemName` | 400·401·403·404·429·503 |
+| `saveSupplierItemName` | `PUT /sales-options/{salesOptionId}/supplier-item-names/{supplierId}` | 현재 대표 세션+CSRF, 멱등 키, salesOption root CAS | `200 SalesOptionSupplierItemName` | 400·401·403·404·409·412·422·428·429·503 |
+
+`inspectSupplierTemplate` 본문은 multipart의 `file`, `sheetIndex`, `headerRowNumber`가 모두 필수다. 시트/행은1부터의 기술 좌표이며 선택하지 않은 시트는 보관하지 않는다. xlsx만 읽는다(TRN-FORM-01/02). CSV·xls·xlsm은415 FILE_TYPE_UNSUPPORTED, 암호·손상·머리글 없음·불명/미지원 구조는422 VALIDATION_FAILED다. 상한 초과413 PAYLOAD_TOO_LARGE는 기존 인프라 파일 한도 계약을 따르며 이 작업에서 새 크기/TTL을 정하지 않는다. 읽기 성공은200 정제 구조와 후보이며 파일 자산/저장판/현재 참조 생성은0이다.
+
+서버는 요청 메모리에서 파싱하고 성공·실패 모두 원본을 폐기한다. 자료 줄·다른 시트·원 파일·원 파일명/시트명·수식/계산 캐시·임의 OOXML을 자산·초안·임시파일·로그/감사/trace/receipt·캐시에 넣지 않는다. 첫 자료 줄의 보내는 사람 같은 constant 칸만 후보 text로 메모리 투영할 수 있고, 전체 행·예시 수취인은 응답하지 않는다. 정제 양식 고정값에는 보내는 사람 개인정보가 있을 수 있어 설정 전체를 “개인정보 없음”으로 선언하지 않는다.
+
+후보와 편집 초안은 **클라이언트의 현재 편집 화면 메모리**에서만 유지한다. 서버 draft ID/초안 저장·재조회/자동 저장·별도 수명 TTL은 없다. 취소/화면 이탈 때 원본과 정제 후보를 폐기한다. 기존판 고치기를 취소하면 그 판을 계속 쓰고, 첫 등록 취소는 양식 없음 그대로다. 이 두 계산 POST는 영속 변경이 없으므로 Idempotency-Key/X-Expected-Revision/receipt를 만들지 않는다. CSRF와 현재 대표/소속 검사는 적용한다. 저장 PUT만 §2의 공통 멱등/CAS transaction이다.
+
+### 후보·판매자 확정·닫힌 codec
+
+머리글 기반 연결·날짜 형식은 제안이다. `candidates[].needsConfirmation`은 항상true이며 판매자 저장 없이 적용하지 않는다. 새 파일은 머리글 이름이 정확히 같고 중복 때문에 모호하지 않은 칸만 기존 연결을 **후보로** 이어받는다. 나머지는 origin=unresolved로 “확인 필요”다. 중복 머리글을 금지하거나 같은 값을 여러 칸에 연결하지 못하게 하지 않는다. 필수 표시는 판매자 확정값이며 노란색을 자동 필수 정책으로 만들지 않는다.
+
+허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 옵션 주문 개수, 낱개 수량은 그 개수×확정 구성 수량이다. “x 2”인 품목 1건은 주문 수량1·낱개2다. 여러 구성 SKU의 미정 총수량 해석을 임의 합산/자유 수식으로 만들지 않는다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
+
+공급처 품목명은 판매 옵션+공급처의 별도 확인값이다. SKU code/name과 동기화하지 않고 공급처 변경 시 옛 공급처 명칭을 가져오지 않는다. GET은 미입력에 null/확인 시각null, PUT은 공백 아닌 itemName과 **옵션 root** CAS로 현재 실효 공급처/구성 전제를 검사한다. 실제 변경은 option→product/listing root에 전파한다. 같은 이름 재저장은 무변경이다. SKU 이름/“x n” 추천은 기획의 제안 범위라 자동 저장·생성 시 대체하지 않는다. 삭제/비우기 정책은 추가하지 않는다.
+
+저장 body는 `definition`과 `confirmed:true`다. `SupplierTemplateDraft`는 불완전 연결을 편집/미리보기할 수 있고 `SupplierTemplateDefinition`만 저장한다. 저장된 칸은 required+blank 금지, constant는 required 여부와 무관하게 공백 아닌 문자열 필수, 그 밖 binding의 constantValue는null이다. purchase_order_date는 네 dateDisplay 중 하나 필수, 다른 binding은null이다. 키 누락/알 수 없는 키·숫자 강제변환은 모든 깊이에서 거부한다. 열 position=배열 위치(1부터), 최소 한 머리글은 공백이 아니며 숨긴 열도 위치를 차지한다. 원 열 순서·머리글·서식은 정제 구조대로 보존하고 편집은 연결·필수·고정값·허용 날짜를 대상으로 한다.
+
+API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→rule_format_version`, `layout→layout_spec`, `columns→column_specs`, `headerHeightPt/bodyHeightPt→header_height_pt/body_height_pt`, `widthChars→width_chars`, `constantValue→constant_value`, `dateDisplay→date_display`, `sizePt→size_pt`, `colorArgb/foregroundArgb/backgroundArgb→color_argb/foreground_argb/background_argb`, `wrapText/shrinkToFit/justifyLastLine/textRotation/readingOrder→wrap_text/shrink_to_fit/justify_last_line/text_rotation/reading_order`. 나머지 키는 그대로다. 모든 명세 key는 required이고 null을 허용한 곳만null이다.
+
+정적 서식은 header/body 각각 font·fill·border(left/right/top/bottom)·alignment 및 고정 행높이·열폭/숨김이다. ARGB는 대문자8자리, font 크기/행높이는양수, 폭은0 이상, indent는0~4294967295 정수·양수일 때 left/right/distributed, textRotation은0~180, readingOrder는0/1/2다. fill none은두색null, solid는전경색 필수·배경null, 나머지는두색 필수. border line none은색null이다. enum 전체는 OpenAPI의 닫힌 schema가 원본이다. 원 theme/style index는 해석된 정적 값으로 바꾸고 원 XML·계산식/스크립트·관계/외부 링크·다른 시트/자료를 숨겨 넣지 않는다.
+
+병합/다중 머리글·복수 본문 서식·gradient/조건부 서식·대각선 테두리·rich text/위아래첨자·그림/인쇄 배치·테이블 자동 스타일·outline/group·해석 불명/콘텐츠 의존 자동 크기처럼 codec 판1이 재현하지 못하는 선택 시트의 서식은422 TEMPLATE_STYLE_UNSUPPORTED 필드 오류로 거부한다. 조용히 버린 뒤 “양식 그대로”라고 응답하지 않는다. 원본 두 양식 전체 스타일의 실제 수용을 문서만으로 보장하지 않는다.
+
+발주 날짜 원본은 **차수 scheduledAt의 Asia/Seoul 날짜**이며 생성 now/UTC 날짜·클라이언트 날짜가 아니다. 시각 없이 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyyMMdd`, `yyyy/MM/dd`만 허용한다. 업로드 칸 서식이 정확히 넷 중 하나면 그것, 아니면 yyyy-MM-dd를 **후보로만** 제시하고 판매자 저장 때 적용한다. `2026-12-15`의 출력은 각각 `2026-12-15`, `2026.12.15`, `20261215`, `2026/12/15`다. 임의 numFmt/SQL·JS 표현식/대소문자 변환·시간 패턴은 허용하지 않는다. 머리글·수량·날짜·전화·우편번호를 포함한 모든 xlsx 셀은 문자열이다. 앞0을 보존하고 `=`, `+`, `-`, `@`로 시작한 글을 수식으로 실행하거나 임의 문자를 덧붙여 바꾸지 않는다.
+
+### 저장 오류·합성 미리보기
+
+필수 칸 미연결과 고정값 누락은 기존 **422 VALIDATION_FAILED + Problem.errors[]**로 문제 칸을 전부 반환한다. 별도 Problem key/새 전역 오류 enum을 만들지 않는다. path는 `/definition/columns/{0부터의 배열 인덱스}/binding` 또는 `/constantValue` 등 JSON Pointer, code는 `REQUIRED_BINDING_MISSING`, `CONSTANT_VALUE_REQUIRED`, `DATE_DISPLAY_REQUIRED`, `DATE_DISPLAY_INVALID`, `COLUMN_POSITION_INVALID`, `HEADER_REQUIRED`, `RULE_FORMAT_UNSUPPORTED` 등 기계 코드다. 파싱 실패도 `/file` 또는 시트/열 위치와 `TEMPLATE_UNREADABLE`, `TEMPLATE_ENCRYPTED`, `TEMPLATE_STYLE_UNSUPPORTED`로 표시한다. message/detail에는 누락한 실제 값/자료 원문·PII가 없다. 필수 예: 두 번째 칸이면 path=`/definition/columns/1/constantValue`, code=`CONSTANT_VALUE_REQUIRED`.
+
+최초 쓰기의 전제 누락428 PRECONDITION_REQUIRED, 정규10진 안전정수 위반400 BAD_REQUEST, supplier/option root 충돌412 VERSION_CONFLICT와 currentRevision, 다른 의미의 같은 키409 IDEMPOTENCY_KEY_REUSED다. 현재 재인가→원 지문/receipt 재생→최초 요청의 관련 전체 root 선잠금/CAS→업무 저장 순서다. 오류/취소는 양식판·현재 참조·root 증가0, 성공은 새 완성판/현재 참조를 원자로 저장하고 supplier root 실제 변경1회다. 같은 내용이어도 **새 저장 행동**은 새 판이고 같은 키 재생은 원 판이다. 결과 참조만 receipt에 두며 고정값 평문을 복제하지 않는다.
+
+`previewSupplierTemplate`는 실제 주문을 읽지 않고 합성 한 줄과 정적 모양을 반환한다. 불완전 연결/빈 고정값도 구조가 맞으면200 `errors[]`로 짚고 표본을 보여 준다. 구조/codec 오류는422다. 반환 `synthetic:true`, `rowCount:1`, `cells[].value`는 모두 문자열이며 미연결은 빈칸이다. 고정값·첫 자료 후보·저장된 공급처 품목명도 실제 값을 쓰지 않고 합성 표본으로 바꾼다. 실제 수취인/배송 요청/보내는 사람 개인정보가 행에 들어가지 않는다. `saveSupplierTemplate` 성공도 같은 합성 preview를 포함한다. 파일 자산/다운로드 원본·서버 초안·현재판 변경을 미리보기로 만들지 않는다. 실제 차수의 `getBatchPreview`는 기존 생성 파일을 조회하는 별도 기능이며 BR-009/감사/가림을 그대로 따른다.
+
+### 파일 자산·생성 선택·차수 동결·호환
+
+`Supplier.templateFileId`는 기존 파일 자산 ID 그대로이며 새 업로드 원본/양식판 ID가 아니다. 새 `Supplier.currentTemplateVersionId`와 `getSupplierTemplate.currentVersion.id`가 불변 양식판 ID다. 현재판이 없고 legacy asset만 있어도 새 양식 지원으로 추정하지 않는다. createSupplier는 호환 templateFileId 필드에null, updateSupplier는 기존 참조와 같은 값만 받는다. 새 지정/해제/판 UUID 대입은422다. 기존 `/files`, `/portal/files`, `/runner/files`는 operationId/기타 목적을 유지하되 `supplier_template` 새 원본 자산 저장을415로 거부한다. 과거 File.purpose enum/기존 자산은 보존하며 원본을 다시 열어 새 판으로 backfill하지 않는다.
+
+판은 다섯 개를 구별한다: supplier root CAS, option/batch root CAS, 공급처 안 templateRevision(양수 순번), ruleFormatVersion=1, 생성 snapshot ID. `BatchTemplateSelection`의 source는 판 출처 투영이며 새 업무 상태/DB enum을 확정하지 않는다. 필드null은 아직 미선택, source=default는 양식 없이 실제 생성한 기본 열 내려받기, supplier_template는 실제 선택한 지원판, legacy_unknown은 과거 판 증거 없음이다. default/legacy는 templateVersionId/templateRevision/ruleFormatVersion이 모두null, legacy는 snapshot/생성판/날짜/시각도null이다. default에 가짜 공급처 판을 만들지 않는다.
+
+**파일 생성 사건에서** 관련 전체 root를 선잠금한 뒤 현재 저장판·품목명·차수 날짜를 다시 읽어 선택한다. 파일마다 실제 선택 snapshot을 만들고 asset+batch+생성 batchRevision을 결합한다. `File.templateSelection`, `Batch.previewTemplateSelection`은 그 파일의 실제 선택 근거다. 공급처 현재판을 나중에 고쳐도 이미 만든 파일/선택판은 재작성하지 않는다. 파일 생성/미리보기 참조만으로 batch root를 올리지 않는 기존 계약을 유지한다. 주문 등으로 batch 판이 바뀌어 stale이면 previewFileId/previewBatchRevision/previewTemplateSelection은 모두null이며 과거 파일 자산 자체의 선택 근거는 유지한다.
+
+**freeze 사건에서는 실제 사용할 생성 snapshot을** `purchase_orders.template_snapshot_id`로 고정하고 Batch.frozenTemplateSelection에 투영한다. 파일 전 freeze가 필요한 경로는 그 transaction에서 판 선택을 완성한다. freeze 때 최신 supplier 현재판을 이미 만든 파일에 덮지 않는다. freeze 후 양식판/규칙판·옵션 품목명/수량 line snapshot·포함 목록은 불변이다. 기존 prepareBatches의202는 접수이며 실제 파일 생성·전송 완료는 command/batch/job을 재조회한다. getBatchPreview는 조회만 하고 파일 생성/freeze 명령으로 쓰지 않는다.
+
+선잠금 대상/순서는 **공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수**, 같은 종류 UUID 오름차순이다. 관련 전체 root 선잠금/CAS 후 영향 집합·현재판·실효 공급처/구성·취소/차수를 다시 검사한다. 잠금 후 집합/전제가 달라지면 효과0 rollback/기존 충돌 처리한다. 단순 SELECT→INSERT나 후행 trigger 잠금을 완결된 업무 경합 보장으로 주장하지 않는다.
+
+`TaskSupplierUpload.input.templateFileId`는 전송할 **생성 파일 자산**이다. BR-019 신규 입력의 templateSelection은 같은 seller/supplier/batch·파일 자산·batchRevision/frozen_at과 결합된 frozen snapshot이고 templateRevision과 같은 선택판 번호를 가진다. 재시도/재인수는 원 입력/snapshot을 쓰며 최신 현재판이나 mutable checkpoint로 바꾸지 않는다. 구 Job/구 응답의 새 필드 생략은 legacy 미상으로 읽고 현재판/default로 추정하지 않는다. 새 writer는 각 응답의 선택 근거를 모두 채워야 하지만 schema의 새 필드를 optional로 두어 구 응답 읽기 창을 보존한다. strict 구 소비자/구 실행기의 지원 확인 전 새 writer/자동 업로드를 열지 않고, 미지원/미확정 양식은409 PREFLIGHT_FAILED 또는422 RULE_FORMAT_UNSUPPORTED 필드 오류로 중단한다.
+
+양식이 없는 공급처는 기본 열 내려받기만 가능하고 카카오톡 엑셀 공유는 저장한 지원 양식판이 있어야 한다. 양식이 확정되지 않은 후보/legacy asset를 지원판으로 간주하지 않는다. 파일 생성 채널·외부 전송은 기존 승인 조건을 계속 검사한다. 신규 PDF/CSV 출력·별도 삭제/복구 정책·보관 연수는 추가하지 않는다.
+
+### 주문의 필수 값 누락·예외
+
+완성 양식 저장과 실제 주문 값 존재 검사는 다르다. 생성 시 required 칸에 값이 없는 상품주문은 이번 파일에서 빼고 기존 `exclusionReason`에 “양식 필수 칸 비어 있음: {칸 이름}”을 표시한다. `BatchLine.templateMissingColumns[]`는 snapshotId/양식판 ID·판 번호/position/header/binding/code의 **목록**이며 여러 칸을 reason 문자열 속 JSON으로 넣지 않는다. source 칸은 그 불변판의 required이고 blank/delivery_memo가 아니어야 한다. 값 자체/수취인/배송 요청 사본은 근거에 넣지 않는다. 구 exclusionReason은 자유 문자열로 유지한다.
+
+배송 메모는 required=true여도 주문에 없으면 빈칸으로 보내며 제외하지 않는다. 공급처 품목명 미입력도 required이면 누락이다. 원자 transaction으로 제외 근거와 같은 상품주문 예외함의 “양식 필수 칸 비어 있음”을 남기고 상품/옵션 맥락·해당 공급처 발주 시각의 긴급 기준(BR-014)을 유지한다. 나머지 정상 행은 그대로 보낸다. 전량 제외면 TRN-PO-15 “보낼 주문 없음”으로 차수를 취소하고 파일/전송 효과는0이다. 상품주문은 발주대기로 남아 값을 보완한 뒤 “지금 발주”할 수 있다. 예외만 수동 해소해 우회하지 않고 원인을 재검증한다. 값 공백/안심번호·배송메모 예외의 실제 판단과 전송 직전 취소 재조회는 BE 소유이며 DB FK나 문서만으로 완료하지 않는다.
+
+### DTO 필수값·DB 대응·시나리오
+
+아래 새 객체의 나열 필드는 **모두 required**다. `/null`만null 허용, 객체마다 additionalProperties:false다. 저장판은 완성 definition, inspect/미리보기 입력은 draft를 쓴다. 기존 Supplier·Batch·BatchLine·File·TaskSupplierUpload의 추가 필드만 호환 optional이며 위 신규 writer 의무를 따른다. 정확한 enum/조건부 required는 OpenAPI schema가 원본이다.
+
+| 새 DTO/닫힌 구조 | required 필드·타입 |
+| --- | --- |
+| `SupplierTemplateFont` | `name`: string, `sizePt`: number, `bold`: boolean, `italic`: boolean, `strike`: boolean, `underline`: string, `colorArgb`: SupplierTemplateArgb/null |
+| `SupplierTemplateFill` | `pattern`: string, `foregroundArgb`: SupplierTemplateArgb/null, `backgroundArgb`: SupplierTemplateArgb/null |
+| `SupplierTemplateBorderSide` | `line`: string, `colorArgb`: SupplierTemplateArgb/null |
+| `SupplierTemplateBorder` | `left`: SupplierTemplateBorderSide, `right`: SupplierTemplateBorderSide, `top`: SupplierTemplateBorderSide, `bottom`: SupplierTemplateBorderSide |
+| `SupplierTemplateAlignment` | `horizontal`: string, `vertical`: string, `wrapText`: boolean, `shrinkToFit`: boolean, `justifyLastLine`: boolean, `indent`: integer, `textRotation`: integer, `readingOrder`: integer |
+| `SupplierTemplateCellStyle` | `font`: SupplierTemplateFont, `fill`: SupplierTemplateFill, `border`: SupplierTemplateBorder, `alignment`: SupplierTemplateAlignment |
+| `SupplierTemplateLayout` | `headerHeightPt`: number, `bodyHeightPt`: number |
+| `SupplierTemplateDraftColumn` | `position`: integer, `header`: string, `hidden`: boolean, `widthChars`: number, `style`: object, `binding`: SupplierTemplateBinding, `required`: boolean, `constantValue`: string/null, `dateDisplay`: SupplierTemplateDateDisplay/null |
+| `SupplierTemplateColumn` | `position`: integer, `header`: string, `hidden`: boolean, `widthChars`: number, `style`: object, `binding`: SupplierTemplateBinding, `required`: boolean, `constantValue`: string/null, `dateDisplay`: SupplierTemplateDateDisplay/null |
+| `SupplierTemplateDraft` | `ruleFormatVersion`: 1, `layout`: SupplierTemplateLayout, `columns`: SupplierTemplateDraftColumn[] |
+| `SupplierTemplateDefinition` | `ruleFormatVersion`: 1, `layout`: SupplierTemplateLayout, `columns`: SupplierTemplateColumn[] |
+| `SupplierTemplateCandidate` | `position`: integer, `binding`: SupplierTemplateBinding, `constantValue`: string/null, `dateDisplay`: SupplierTemplateDateDisplay/null, `needsConfirmation`: true, `origin`: string |
+| `SupplierTemplateInspection` | `supplierId`: string, `supplierRevision`: Revision, `baseTemplateVersionId`: string/null, `draft`: SupplierTemplateDraft, `candidates`: SupplierTemplateCandidate[] |
+| `SupplierTemplateVersion` | `id`: string, `supplierId`: string, `templateRevision`: Revision, `previousVersionId`: string/null, `definition`: SupplierTemplateDefinition, `createdAt`: string |
+| `SupplierTemplateSettings` | `supplierId`: string, `supplierRevision`: Revision, `currentVersion`: SupplierTemplateVersion/null, `legacyTemplateFileId`: string/null |
+| `SupplierTemplateSaveRequest` | `definition`: SupplierTemplateDefinition, `confirmed`: true |
+| `SupplierTemplatePreviewCell` | `position`: integer, `header`: string, `hidden`: boolean, `widthChars`: number, `style`: object, `value`: string |
+| `SupplierTemplatePreview` | `synthetic`: true, `ruleFormatVersion`: 1, `layout`: SupplierTemplateLayout, `rowCount`: 1, `cells`: SupplierTemplatePreviewCell[], `errors`: FieldError[] |
+| `SupplierTemplateSaved` | `supplierId`: string, `supplierRevision`: Revision, `version`: SupplierTemplateVersion, `preview`: SupplierTemplatePreview |
+| `SalesOptionSupplierItemName` | `salesOptionId`: string, `supplierId`: string, `optionRevision`: Revision, `itemName`: string/null, `confirmedAt`: string/null |
+| `BatchTemplateSelection` | `snapshotId`: string/null, `source`: string, `templateVersionId`: string/null, `templateRevision`: Revision/null, `ruleFormatVersion`: 1/null, `generationBatchRevision`: Revision/null, `batchDate`: string/null, `generatedAt`: string/null |
+| `TemplateMissingColumn` | `snapshotId`: string, `templateVersionId`: string, `templateRevision`: Revision, `position`: integer, `header`: string, `binding`: string, `code`: "TEMPLATE_REQUIRED_VALUE_MISSING" |
+
+| 승인 DB 입력(R79 §2~6·draft.2/codec 판1) | API 대응·대조 |
+| --- | --- |
+| supplier_template_versions + suppliers.current_template_version_id | Version.id/templateRevision/previousVersionId/definition, Supplier.currentTemplateVersionId. 같은 seller/supplier 완성 불변판 원자 저장, supplier root CAS와 구별 |
+| column_specs/layout_spec·rule_format_version=1 | Definition/Draft와 12종 binding, 모든 깊이의 닫힌 서식 키·타입, camel↔snake 대응, 날짜4종/KST/문자 셀 |
+| sale_option_supplier_items | 옵션+공급처 itemName/확인 시각, 옵션 root CAS·실효 공급처 재검사·snapshot 보존 |
+| batch_template_snapshots·batch_preview_assets | BatchTemplateSelection·File/Batch.previewTemplateSelection, 실제 생성판/파일 자산·생성 batch 판·KST 날짜 결합 |
+| purchase_orders.template_snapshot_id·job_input_snapshots.template_snapshot_id | Batch.frozenTemplateSelection·TaskSupplierUpload.input.templateSelection, 실제 생성 선택→freeze 고정·재시도 불변 |
+| batch_template_line_snapshots | 생성에 사용한 옵션/공급처 품목명·주문/낱개 수량 text. 새 수취인 JSON 사본 없음 |
+| po_exclusions + typed 누락 근거·exception_cases | BatchLine.templateMissingColumns 목록·기존 자유 exclusionReason 보존·item 예외 원자 저장 |
+| 기존 template_asset_id/template_revision·legacy 자료 | 파일 자산 ID 의미 유지·새 판 미추정·default/legacy_unknown/미선택 구분 |
+
+SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 03은 칸별422 후 수정 저장, 04는 자료/다른 시트/원본 미보관과 실제 개인정보 없는 합성 한 줄, 05는 같은 머리글 후보/현재판 유지/새 파일부터 새 판, 06·07은 클라이언트 초안 폐기와 기존판 또는 양식 없음 유지다. SCN-PO-17은 필수 누락 제외 목록/예외·배송메모 예외·문자 셀/열 순서·숨김, 18은 전량 제외/파일·전송0/발주대기 후 재검증으로 대응한다. TRN-FORM-01~07·TRN-PO-15의 상태/부작용을 새 API 편의로 바꾸지 않는다.
+
+| 시나리오 | API·결과 대조 |
+| --- | --- |
+| SCN-FORM-01 | inspect 후보→명시 save200→합성 preview. 확인 전 적용 금지 |
+| SCN-FORM-02 | inspect415/422와 이유·저장 효과0 |
+| SCN-FORM-03 | save422 errors의 문제 칸 전체→수정 후 새 저장 요청 |
+| SCN-FORM-04 | 원본/자료/다른 시트 미보관·개인정보 없는 합성 한 줄 |
+| SCN-FORM-05 | 같은 머리글 연결 후보·저장 전 현재판 유지·기존 생성 파일 불변 |
+| SCN-FORM-06 | 기존판 편집 취소는 클라이언트 초안 폐기, 현재판 유지 |
+| SCN-FORM-07 | 첫 등록 취소는 초안 폐기, 양식판/자산/서버 초안0 |
+| SCN-PO-17 | 필수 누락 목록/예외 원자 저장·배송메모 예외·문자 셀/열 순서·숨김 |
+| SCN-PO-18 | 전량 제외 차수 취소·파일/전송0·주문 발주대기 후 재검증 |
+
+### 검증 범위와 남은 의존성
+
+검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/실제 DB 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·PG17/migration·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. 실제 T277-46 적용판이 확보되면 같은 API head로 DB 계약/신규 migration/PG17 증거·codec 검증 키/제약·revision 전파/선잠금·파일/동결/Job/누락 근거를 대조해 DTO 불일치0을 확인한 뒤 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
+
+| 실제 로컬 실행 | 결과·범위 |
+| --- | --- |
+| `pnpm ci:contract`(Node26.15.0·pnpm12.29.0) | 기존 회귀118건 통과. 공급가 시험이 전체 문서 draft.6을 고정하던 단언만 제거했고 공급가 필드·응답·CAS 검사는 유지했다 |
+| `python -m openapi_spec_validator docs/contracts/openapi.yaml` | OpenAPI3.1 파싱 성공 |
+| `npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal` | 오류0·기존 경고14. 추가 schema 예시와 조건부 제약을 포함해 검증 |
+| JSON Schema2020-12·FormatChecker 보조 대조 | 856개 확인: schema178개 메타, operationId157개 유일(신규6), 신규 schema25개, 경계/예시·범위 밖 경로/공통 오류·인증·헤더 불변·승인 codec/시나리오 대조. 실행 스크립트/출력은 PR 증거에 보존 |
+| `pnpm lint`, `pnpm typecheck` | 로컬 정적 검사·전체 타입 검사 통과 |
+| `python3 scripts/ci/check-planning.py`, `python3 -m unittest discover -s scripts/ci -p test_scope.py`, `git diff --check` | 기획 원장/투영/hash 일치·scope 회귀7건·공백 검사 통과 |
+
+원장 `project wiki-flush sellerOrder --into <이 워크트리>` 실행 결과 대기 줄은0이었다. 실제 저장/PG17과 동일 head 원격7잡 CI의 판정은 로컬 결과와 분리해 PR에 갱신한다.
+
+CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확인하고, 누락 주문/예외에 상품·옵션 맥락을 유지한다. 공급처별 한 번 전송은 보존하고 새 최상위 작업 구조/시각 흐름을 만들지 않는다. 금액·모름/0·차액 의미와 기존 판매처 정책은 바꾸지 않는다. 결정 변경이 없는 계약 작업이므로 결정 위키는 편집하지 않으며 PR 개설 시 원장 wiki-flush의 대기 줄만 현재 워크트리에 반영한다.

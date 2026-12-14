@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.6
-  description: T277-39 API draft.6. R38/R39/R50⑤ 공급가 성공200/SalesOption·무변경·재생/실패 순서 명확화. T277-38 API draft.5의 R53 연결 공통 판·일정 순서/원자성·대표 연락처 제한 투영 및 R52 설명 교정. GAP-10~12 및 R42/R43 A·B·C·H·I, R45 읽기 상한을 반영한 계약 후보. 저장·F-1 파서/타입·F-2/실제 연동은 후속 소비자 PR 선행이며 구현 완료 아님.
+  version: 0.1.0-draft.7
+  description: T277-47 API draft.7. BR-019 양식 비영속 읽기·확정 칸 연결·합성 행·실제 생성/동결판. R79 승인 초안 대조, 실제 DB 저장/BE 검증 대기. T277-39 API draft.6. R38/R39/R50⑤ 공급가 성공200/SalesOption·무변경·재생/실패 순서 명확화. T277-38 API draft.5의 R53 연결 공통 판·일정 순서/원자성·대표 연락처 제한 투영 및 R52 설명 교정. GAP-10~12 및 R42/R43 A·B·C·H·I, R45 읽기 상한을 반영한 계약 후보. 저장·F-1 파서/타입·F-2/실제 연동은 후속 소비자 PR 선행이며 구현 완료 아님.
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -24,7 +24,7 @@ tags:
   description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: 계약 검토판. T277-39 공급가 응답 계약, 기준 PR29 병합 e98b253. T277-36 저장·MAP-3 실제 소비자 구현 전. T277-38/R53/R52, 기준 PR26 병합 f45d5d6·DB 초안16fc8e8. 실제 DB/worker/소비자 구현 검증은 후속. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
+x-contract-status: T277-47 BR-019 계약 검토판. R79 승인 DB 초안/draft.2·codec 판1과 의미 대조, 실제 저장 적용판/PG17·BE 검증 대기. 계약 검토판. T277-39 공급가 응답 계약, 기준 PR29 병합 e98b253. T277-36 저장·MAP-3 실제 소비자 구현 전. T277-38/R53/R52, 기준 PR26 병합 f45d5d6·DB 초안16fc8e8. 실제 DB/worker/소비자 구현 검증은 후속. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
 x-planning-commit: 61b82d2645371181517ad022b7b3dafad4dab32b
 x-input-provenance:
   mainCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
@@ -5600,9 +5600,7 @@ paths:
       operationId: createSupplier
       x-contact-projection: x-supplier-contact-projection
       summary: 공급처·전달 채널 등록
-      description: 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. R44 확인분30~1440/null(기본120).
-        새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인
-        전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503.
+      description: 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
       tags:
       - owner
       security:
@@ -5719,11 +5717,8 @@ paths:
                   const: review
                 templateFileId:
                   anyOf:
-                  - type: string
-                    minLength: 1
-                    maxLength: 100
-                    description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
-                  - type: 'null'
+                  - type: "null"
+                  description: 호환 필드. 새 공급처에는null만 허용. 새 양식은 공급처 생성 뒤 전용 inspect/save로 등록한다.
                 confirmationDueMinutes:
                   anyOf:
                   - type: integer
@@ -5807,8 +5802,7 @@ paths:
       operationId: updateSupplier
       x-contact-projection: x-supplier-contact-projection
       summary: 공급처 전달 설정 저장
-      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터
-        재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503.
+      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
       tags:
       - owner
       security:
@@ -5942,6 +5936,7 @@ paths:
                     maxLength: 100
                     description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
                   - type: 'null'
+                  description: 호환 필드. 현재 기존 자산 ID와 같은 값(없으면null)만 허용. 새 참조 지정/해제/양식판 UUID 대입은422 VALIDATION_FAILED. 양식 현재판은 전용 저장만 바꾼다.
                 confirmationDueMinutes:
                   anyOf:
                   - type: integer
@@ -7193,7 +7188,7 @@ paths:
     post:
       operationId: prepareBatches
       summary: 선택 상품주문 지금 발주 준비
-      description: 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지.
+      description: "동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -7303,8 +7298,8 @@ paths:
         behavior: BEH-PO
         from: 전송전확인
         to: 취소됨
-        condition: BR-005 전부 클레임 보류
-      x-guard: 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지.
+        condition: BR-005 전부 클레임 보류, 또는 BR-019 필수 칸 값이 없어 전부 제외
+      x-guard: 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -7439,7 +7434,7 @@ paths:
     get:
       operationId: getBatchPreview
       summary: 공급처 원 양식 미리보기 파일 조회
-      description: 다운로드는 getFileContent로 감사 기록과 매 요청 권한 검사. 가장 이른 포함 주문 가림 시각 이후 410 FILE_EXPIRED.
+      description: 다운로드는 getFileContent로 감사 기록과 매 요청 권한 검사. 가장 이른 포함 주문 가림 시각 이후 410 FILE_EXPIRED. 기존 생성 파일 조회만 하며 생성/freeze 명령이 아니다. File.templateSelection은 그 파일의 실제 선택판. 미생성은409 FILE_NOT_READY, 사용 가능 파일이 없도록 batch가 바뀌면412 VERSION_CONFLICT(currentRevision), 가림/만료410 FILE_EXPIRED. 설정용 synthetic preview와 다르며 실제 주문 PII는 기존 BR-009·감사/가림을 따른다.
       tags:
       - owner
       security:
@@ -7482,6 +7477,12 @@ paths:
           $ref: '#/components/responses/Error429'
         '503':
           $ref: '#/components/responses/Error503'
+        "409":
+          $ref: "#/components/responses/Error409"
+        "410":
+          $ref: "#/components/responses/Error410"
+        "412":
+          $ref: "#/components/responses/Error412"
       parameters:
       - name: batchId
         in: path
@@ -7517,11 +7518,17 @@ paths:
         - CONTROL_LEDGER_UNAVAILABLE
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
+        "409":
+          - FILE_NOT_READY
+        "410":
+          - FILE_EXPIRED
+        "412":
+          - VERSION_CONFLICT
   /batches/{batchId}/dispatch:
     post:
       operationId: dispatchBatch
       summary: 차수 하나 전송 접수
-      description: 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님.
+      description: "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -7627,7 +7634,7 @@ paths:
         from: 전송중
         to: 판매자발송대기
         condition: DEC-029 공급처 채널이 카카오톡 파일 공유이고 Mac 실행기가 켜져 있음. 파일은 공급처가 준 양식 그대로 그 공급처 발주분만
-      x-guard: 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님.
+      x-guard: 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -7684,7 +7691,7 @@ paths:
     post:
       operationId: dispatchBatches
       summary: 보이는 열린 차수 이대로 보내기
-      description: 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사.
+      description: "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -7808,7 +7815,7 @@ paths:
         from: 전송중
         to: 판매자발송대기
         condition: DEC-029 공급처 채널이 카카오톡 파일 공유이고 Mac 실행기가 켜져 있음. 파일은 공급처가 준 양식 그대로 그 공급처 발주분만
-      x-guard: 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사.
+      x-guard: 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -8008,7 +8015,7 @@ paths:
     post:
       operationId: retryBatchDelivery
       summary: 확인된 전달 실패 대체 채널 전송
-      description: 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지.
+      description: "등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -8016,6 +8023,7 @@ paths:
         SellerCsrf: []
       x-fr-ids:
       - FR-006
+      - FR-005
       x-screen-ids:
       - SCR-01
       - SCR-06
@@ -8117,7 +8125,7 @@ paths:
         from: 무응답
         to: 전송중
         condition: BR-009 등록된 다른 채널
-      x-guard: 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지.
+      x-guard: 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -8171,7 +8179,7 @@ paths:
     post:
       operationId: prepareBatchShare
       summary: 판매자가 카카오 공유 창 열기 준비
-      description: 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만.
+      description: "판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -8179,6 +8187,7 @@ paths:
         SellerCsrf: []
       x-fr-ids:
       - FR-006
+      - FR-005
       x-screen-ids:
       - SCR-01
       - SCR-06
@@ -8248,7 +8257,7 @@ paths:
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
       x-technical-effect: 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만.
-      x-guard: 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만.
+      x-guard: 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -8300,7 +8309,7 @@ paths:
     post:
       operationId: markBatchDelivered
       summary: 판매자 직접 전달 기록
-      description: manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시.
+      description: "manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder."
       tags:
       - owner
       security:
@@ -8309,6 +8318,7 @@ paths:
       x-fr-ids:
       - FR-006
       - FR-012
+      - FR-005
       x-screen-ids:
       - SCR-01
       - SCR-06
@@ -8424,7 +8434,7 @@ paths:
         from: 판매자발송대기
         to: 전달됨
         condition: 카카오톡 파일 공유 채널은 보낸 방을 알 수 없어 판매자 표시를 전달 확인으로 봄(BR-003 예외)
-      x-guard: manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시.
+      x-guard: manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -11273,8 +11283,7 @@ paths:
     post:
       operationId: uploadFile
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라
-        제안값으로 수렴 대기.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
       tags:
       - owner
       security:
@@ -11363,7 +11372,6 @@ paths:
                   - order_import
                   - product_import
                   - tracking_import
-                  - supplier_template
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
@@ -11384,8 +11392,7 @@ paths:
       x-state-transitions: []
       x-technical-effect: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY.
         상한은 인프라 제안값으로 수렴 대기.
-      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로
-        수렴 대기.
+      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. 양식 원본 자산 저장 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -11440,8 +11447,7 @@ paths:
     post:
       operationId: uploadPortalFile
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라
-        제안값으로 수렴 대기.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
       tags:
       - portal
       security:
@@ -11526,7 +11532,6 @@ paths:
                   - order_import
                   - product_import
                   - tracking_import
-                  - supplier_template
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
@@ -11547,8 +11552,7 @@ paths:
       x-state-transitions: []
       x-technical-effect: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY.
         상한은 인프라 제안값으로 수렴 대기.
-      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로
-        수렴 대기.
+      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. 양식 원본 자산 저장 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -11603,8 +11607,7 @@ paths:
     post:
       operationId: uploadRunnerEvidence
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라
-        제안값으로 수렴 대기.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
       tags:
       - runner
       security:
@@ -11689,7 +11692,6 @@ paths:
                   - order_import
                   - product_import
                   - tracking_import
-                  - supplier_template
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
@@ -11710,8 +11712,7 @@ paths:
       x-state-transitions: []
       x-technical-effect: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY.
         상한은 인프라 제안값으로 수렴 대기.
-      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로
-        수렴 대기.
+      x-guard: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. 양식 원본 자산 저장 금지.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -21076,6 +21077,874 @@ paths:
       - KG-12
       x-poll-operationId: getCommand
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
+  /suppliers/{supplierId}/template:
+    get:
+      operationId: getSupplierTemplate
+      summary: 공급처 현재 양식판 조회
+      description: 현재 대표·동일 seller 공급처만. 저장판 없음은200 currentVersion:null, legacy 자산은 별도 필드로만 반환. 현재 root 판으로 편집을 시작한다. 취소는 클라이언트 메모리 폐기이므로 DELETE/서버 저장 효과 없음.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+      x-fr-ids:
+        - FR-005
+        - FR-006
+      x-screen-ids:
+        - SCR-04
+        - SCR-05
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+      responses:
+        "200":
+          description: 정상 결과. 미등록/빈 목록도 스키마대로 반환한다.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierTemplateSettings"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+    put:
+      operationId: saveSupplierTemplate
+      summary: 판매자가 확정한 칸 연결 새 판 저장
+      description: X-Expected-Revision은 Supplier.revision/supplierRevision이다. 세션의 현재 대표·seller/supplier 소속·동의/종료·codec/전체 칸을 검증한다. required+blank 또는 고정값 공백 등은422 VALIDATION_FAILED와 문제 칸 전부의 errors 목록. 오류는 저장/현재 참조/root 증가0. 성공은 완전한 새 불변판+현재 참조+기록자 확정을 한 transaction으로 저장하며 같은 내용의 명시 저장도 새 판이다. 저장 중 기존판을 계속 사용하고 성공 이후 아직 파일을 만들지 않은 차수부터 새 판. 이미 만든 파일/고정 snapshot은 재작성하지 않는다. 재생은 현재 권한으로 원 저장판을 투영한다.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+          SellerCsrf: []
+      x-fr-ids:
+        - FR-005
+        - FR-006
+      x-screen-ids:
+        - SCR-04
+        - SCR-05
+      x-actor: owner
+      x-state-changing: true
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ExpectedRevision"
+      responses:
+        "200":
+          description: 원자 저장 완료.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+            Idempotency-Replayed:
+              schema:
+                type: boolean
+              description: 최초 결과 참조 재생 여부
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierTemplateSaved"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "412":
+          $ref: "#/components/responses/Error412"
+        "422":
+          description: 422 VALIDATION_FAILED. errors는 비어 있지 않은 문제 칸/위치 목록이며 실제 값·PII가 없다.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+              example:
+                type: about:blank
+                title: 양식 칸 연결을 확인해 주세요
+                status: 422
+                code: VALIDATION_FAILED
+                traceId: synthetic-trace
+                retryable: false
+                errors:
+                  - path: /definition/columns/1/binding
+                    code: REQUIRED_BINDING_MISSING
+                    message: 필수 칸에 넣을 값을 연결해 주세요
+                  - path: /definition/columns/2/constantValue
+                    code: CONSTANT_VALUE_REQUIRED
+                    message: 고정값을 입력해 주세요
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
+        "428":
+          $ref: "#/components/responses/Error428"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - CSRF_INVALID
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "409":
+          - IDEMPOTENCY_KEY_REUSED
+          - PREFLIGHT_FAILED
+        "412":
+          - VERSION_CONFLICT
+        "422":
+          - VALIDATION_FAILED
+        "428":
+          - PRECONDITION_REQUIRED
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+      x-cas-root: supplier
+      x-idempotency:
+        required: true
+        scope: seller + authenticated owner + operationId + key
+        replay: 현재 재인가→동일 원 요청 지문/결과 참조 재생→최초 요청만 root 선잠금/CAS. 저장판은 원 판이며 최신판 재조회와 구별. 후보/원본/고정값 평문을 receipt에 복제하지 않는다.
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierTemplateSaveRequest"
+            example:
+              definition:
+                ruleFormatVersion: 1
+                layout:
+                  headerHeightPt: 20
+                  bodyHeightPt: 18
+                columns:
+                  - position: 1
+                    header: 우편번호
+                    hidden: false
+                    widthChars: 12
+                    style:
+                      header:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                      body:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                    binding: recipient_postal_code
+                    required: true
+                    constantValue: null
+                    dateDisplay: null
+                  - position: 2
+                    header: 발주일
+                    hidden: false
+                    widthChars: 12
+                    style:
+                      header:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                      body:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                    binding: purchase_order_date
+                    required: true
+                    constantValue: null
+                    dateDisplay: yyyy-MM-dd
+              confirmed: true
+  /suppliers/{supplierId}/template/inspect:
+    post:
+      operationId: inspectSupplierTemplate
+      summary: 양식 xlsx 비영속 읽기와 연결 후보 제시
+      description: BR-019·TRN-FORM-01/02/05. 읽을 수 있는 xlsx만(원장 조건), CSV/xls/xlsm은415. 암호·손상·머리글 없음/해석 불명·codec 판1 미지원 정적 서식은422 errors[].path/code로 위치/이유만 반환하고 아무것도 저장하지 않는다. 선택 시트의 머리글/열 순서/숨김/닫힌 정적 서식만 정제, 자료 줄/다른 시트/원 파일/원 파일명/시트명/수식·캐시·관계는 보관하지 않는다. 머리글 기반 연결과 날짜 네 형식 후보만 제시하고 판매자 저장 전 적용하지 않는다. 현재판 있으면 같은 머리글의 모호하지 않은 칸 연결만 후보로 이어받고 나머지는 확인 필요. 첫 자료 줄 고정값 후보는 sender constant 칸만 즉시 메모리 투영한다. 정제 결과/후보는 클라이언트 편집 화면 메모리에서만 유지하며 서버 draft/TTL/자산 ID 없음. 크기 상한은 기존 INFRA 파일 상한 수렴을 따르고 새 수치를 정하지 않는다.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+          SellerCsrf: []
+      x-fr-ids:
+        - FR-005
+        - FR-006
+      x-screen-ids:
+        - SCR-04
+        - SCR-05
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+      responses:
+        "200":
+          description: 정상 결과. 미등록/빈 목록도 스키마대로 반환한다.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierTemplateInspection"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "413":
+          $ref: "#/components/responses/Error413"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "422":
+          description: 422 VALIDATION_FAILED. errors는 비어 있지 않은 문제 칸/위치 목록이며 실제 값·PII가 없다.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - CSRF_INVALID
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "413":
+          - PAYLOAD_TOO_LARGE
+        "415":
+          - FILE_TYPE_UNSUPPORTED
+        "422":
+          - VALIDATION_FAILED
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+                - sheetIndex
+                - headerRowNumber
+              properties:
+                file:
+                  type: string
+                  format: binary
+                sheetIndex:
+                  type: integer
+                  minimum: 1
+                headerRowNumber:
+                  type: integer
+                  minimum: 1
+                  maximum: 1048576
+              description: 선택 시트/머리글 행은1부터의 기술 좌표이며 업로드 대상만 지정한다. 다른 시트는 읽어 반환/보관하지 않는다. 파일 이름/내용/좌표를 로그로 남기지 않는다.
+      x-transient-processing: "조회 계산 POST: 영속 변경/receipt/Idempotency-Key/X-Expected-Revision 없음. 같은 입력 재계산 가능, 원본은 요청 메모리에서 처리 후 성공/실패 모두 폐기. 캐시/로그/감사/임시파일/자산/서버 초안 금지."
+  /suppliers/{supplierId}/template/preview:
+    post:
+      operationId: previewSupplierTemplate
+      summary: 실제 주문 없는 합성 행 미리보기
+      description: BR-019·SCR-04. 저장 전/저장판의 편집 값을 받아 합성 한 줄만 메모리에서 렌더링한다. 실제 주문/수취인/배송메모/저장된 품목명 조회 없음, 입력 constantValue/첫 자료 후보도 출력에 쓰지 않고 합성 표본으로 대체. 모든 value는 text, 미연결은 빈 문자열. 구조/codec가 틀리면422, 구조가 맞고 필수 연결/고정값만 미완성이면200 errors로 문제 칸 전부와 가짜 한 줄을 반환한다. 영속 상태/현재판/파일 자산/root 판 변경 없음.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+          SellerCsrf: []
+      x-fr-ids:
+        - FR-005
+        - FR-006
+      x-screen-ids:
+        - SCR-04
+        - SCR-05
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+      responses:
+        "200":
+          description: 정상 결과. 미등록/빈 목록도 스키마대로 반환한다.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierTemplatePreview"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "422":
+          description: 422 VALIDATION_FAILED. errors는 비어 있지 않은 문제 칸/위치 목록이며 실제 값·PII가 없다.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - CSRF_INVALID
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "422":
+          - VALIDATION_FAILED
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierTemplateDraft"
+      x-transient-processing: "조회 계산 POST: 영속 변경/receipt/Idempotency-Key/X-Expected-Revision 없음. 같은 입력 재계산 가능, 원본은 요청 메모리에서 처리 후 성공/실패 모두 폐기. 캐시/로그/감사/임시파일/자산/서버 초안 금지."
+  /sales-options/{salesOptionId}/supplier-item-names/{supplierId}:
+    get:
+      operationId: getSupplierItemName
+      summary: 옵션별 공급처 품목명 조회
+      description: 같은 seller의 옵션·공급처 조합만 조회. 미입력은200 itemName:null/confirmedAt:null. SKU 이름/code를 값으로 자동 채우지 않는다. 과거 공급처 이름을 현재 다른 공급처 값으로 쓰지 않는다.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+      x-fr-ids:
+        - FR-002
+        - FR-005
+      x-screen-ids:
+        - SCR-05
+        - SCR-13
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+        - name: salesOptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+      responses:
+        "200":
+          description: 정상 결과. 미등록/빈 목록도 스키마대로 반환한다.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOptionSupplierItemName"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+    put:
+      operationId: saveSupplierItemName
+      summary: 판매자가 확인한 공급처 품목명 저장
+      description: X-Expected-Revision은 SalesOption.revision/optionRevision. 현재 실효 공급처와 확정 구성의 같은 공급처 전제를 선잠금 후 다시 검사하며 불일치409 PREFLIGHT_FAILED. 이름은 원문 문자열로 저장하고 대표 확인자/시각은 서버 확정. 빈 값422, 이 계약은 미정 삭제/비우기 동작을 추가하지 않는다. 실질 변경은 option→product/listing root 전파, 동일 값 재저장은 기존 값/판 유지. 기존 생성 line snapshot/파일은 변하지 않는다. SKU 이름 또는 x n 추천은 기획 제안이라 자동 저장·생성 시 대체하지 않는다.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+          SellerCsrf: []
+      x-fr-ids:
+        - FR-002
+        - FR-005
+      x-screen-ids:
+        - SCR-05
+        - SCR-13
+      x-actor: owner
+      x-state-changing: true
+      parameters:
+        - name: salesOptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        - name: supplierId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ExpectedRevision"
+      responses:
+        "200":
+          description: 원자 저장 완료.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 후보/고정값/권한별 응답·합성 미리보기를 저장 캐시하지 않는다.
+            X-Request-ID:
+              schema:
+                type: string
+              description: 추적 ID
+            Idempotency-Replayed:
+              schema:
+                type: boolean
+              description: 최초 결과 참조 재생 여부
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOptionSupplierItemName"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "412":
+          $ref: "#/components/responses/Error412"
+        "422":
+          description: 422 VALIDATION_FAILED. errors는 비어 있지 않은 문제 칸/위치 목록이며 실제 값·PII가 없다.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
+        "428":
+          $ref: "#/components/responses/Error428"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+        "401":
+          - UNAUTHENTICATED
+        "403":
+          - OWNER_REQUIRED
+          - SCOPE_FORBIDDEN
+          - CSRF_INVALID
+          - RECONSENT_REQUIRED
+          - ACCOUNT_CLOSURE_PENDING
+        "404":
+          - NOT_FOUND
+        "409":
+          - IDEMPOTENCY_KEY_REUSED
+          - PREFLIGHT_FAILED
+        "412":
+          - VERSION_CONFLICT
+        "422":
+          - VALIDATION_FAILED
+        "428":
+          - PRECONDITION_REQUIRED
+        "429":
+          - RATE_LIMITED
+        "503":
+          - TEMPORARILY_UNAVAILABLE
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+      x-cas-root: salesOption
+      x-idempotency:
+        required: true
+        scope: seller + authenticated owner + operationId + key
+        replay: 현재 재인가→동일 원 요청 지문/결과 참조 재생→최초 요청만 root 선잠금/CAS. 저장판은 원 판이며 최신판 재조회와 구별. 후보/원본/고정값 평문을 receipt에 복제하지 않는다.
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - itemName
+              properties:
+                itemName:
+                  type: string
+                  pattern: \S
 components:
   headers:
     AuthNoStore:
@@ -23623,6 +24492,7 @@ components:
           - type: 'null'
           x-db-source: suppliers.template_asset_id
           x-db-status: 대응/파생
+          description: 기존 suppliers.template_asset_id의 파일 자산 ID. 새 양식 원본 업로드를 보관하거나 양식판 ID로 바꾸지 않는다. 새 등록은null, 기존 참조는 보존한다.
         confirmationDueMinutes:
           anyOf:
           - type: integer
@@ -23657,6 +24527,15 @@ components:
           - type: 'null'
           x-db-source: suppliers.last_room_fingerprint(링크 공유만, 파일 공유 null)
           x-db-status: 대응/파생
+        currentTemplateVersionId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+          description: 새 양식판 현재 참조. null은 새 저장판 없음, 생략은 구 계약 응답으로 미상. templateFileId로 추정 금지.
+          x-db-proposed-source: suppliers.current_template_version_id (R79)
       description: contactName/phone/email은 x-supplier-contact-projection의 기존 worker 비공개 resolve 결과를 현재 대표/seller/supplier 재인가 뒤 ID로 대응한 투영. email은 미등록일 때만 null, 필수 투영 실패는503. web에 키/암호문/contact_ref 없음. no-store·평문 log/trace/event/receipt/outbox/캐시 복제 금지. 생성/수정 응답·재생도 동일. 신규 공급처 전송 모드 검토가 기본(DEC-011). 자동 전환 자격은 r7 기획 조건·기록으로 서버가 검사한다. 플랫폼 자격은 브라우저 직접 로그인 세션이며 비밀번호 필드 없음.
     Tracking:
       type: object
@@ -24055,7 +24934,25 @@ components:
           x-db-status: R42/R43 수용, T277-17 migration/검증 선행. 현 상태 version으로 대체하지 않음.
           x-db-proposed-source: purchase_orders.mutation_revision
           description: purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다.
+        templateMissingColumns:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateMissingColumn"
+          description: 신규 reader는 누락 없음에[]를 반환. 기존 자유 exclusionReason을 enum으로 좁히지 않고 칸별 기계 근거를 추가한다. 포함된 행에는[].
       description: 포함/제외와 무관한 안정 줄 키는 상위 batchId+orderItemId. revision은 상위 Batch/PortalBatch와 같은 purchase_orders root 판. 한 줄 실질 변경도 전체 batch CAS를 무효화한다.
+      allOf:
+        - if:
+            properties:
+              included:
+                const: true
+            required:
+              - included
+            additionalProperties: true
+          then:
+            properties:
+              templateMissingColumns:
+                maxItems: 0
+            additionalProperties: true
     Batch:
       type: object
       additionalProperties: false
@@ -24208,36 +25105,59 @@ components:
           - $ref: '#/components/schemas/Revision'
           - type: 'null'
           description: 반환한 미리보기 파일 생성 batch 판. 현재 사용 가능한 파일 없거나 stale이면null. previewFileId와 같이null 또는 같이현재판, 참조 생성으로 판을 올리지 않는다.
+        previewTemplateSelection:
+          anyOf:
+            - $ref: "#/components/schemas/BatchTemplateSelection"
+            - type: "null"
+          description: previewFileId 파일의 실제 생성 선택. 미선택/stale일 때 null. 파일을 만든 뒤 공급처 현재판이 바뀌어도 그 파일의 선택판은 그대로다.
+        frozenTemplateSelection:
+          anyOf:
+            - $ref: "#/components/schemas/BatchTemplateSelection"
+            - type: "null"
+          description: purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다.
       description: 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가.
       allOf:
       - if:
           properties:
             previewFileId:
-              type: 'null'
+              type: "null"
           required:
-          - previewFileId
+            - previewFileId
         then:
           properties:
             previewBatchRevision:
-              type: 'null'
+              type: "null"
         else:
           properties:
             previewBatchRevision:
-              $ref: '#/components/schemas/Revision'
+              $ref: "#/components/schemas/Revision"
       - if:
           properties:
             deliveredAt:
-              type: 'null'
+              type: "null"
           required:
-          - deliveredAt
+            - deliveredAt
         then:
           properties:
             deliveryEvidence:
-              type: 'null'
+              type: "null"
         else:
           properties:
             deliveryEvidence:
               type: string
+      - if:
+          required:
+            - previewTemplateSelection
+          properties:
+            previewFileId:
+              type: "null"
+            previewTemplateSelection: {}
+          additionalProperties: true
+        then:
+          properties:
+            previewTemplateSelection:
+              type: "null"
+          additionalProperties: true
     Claim:
       type: object
       additionalProperties: false
@@ -25039,6 +25959,9 @@ components:
           maxItems: 100
           x-db-source: 검사 거절 상세 보관 열 DB 미명시(KG-06)
           x-db-status: 수렴 필요
+        templateSelection:
+          $ref: "#/components/schemas/BatchTemplateSelection"
+          description: batch_export 생성 파일에 쓰인 snapshot/양식판. 새 생성 응답에는 필수로 투영하고 업로드 원본에는 만들지 않는다. 구 응답 생략은 legacy 미상이며 default로 추정 금지.
       description: 업로드 원본·증거는 비공개. 타입/매크로/수식/악성파일 검사 통과 전 업무에 연결하지 않는다. PII 사본 보관은 BR-009. 여러 주문 파일은 min(asset_order_items→order_recipients.mask_due_at)에
         파일 전체 실제 삭제, 가린 사본 재생성/접근 차단 보관 없음. 백업 상한 가림+7일. 삭제 뒤 410 FILE_EXPIRED.
       allOf:
@@ -25047,7 +25970,7 @@ components:
             state:
               const: 사용가능
           required:
-          - state
+            - state
         then:
           properties:
             mediaType:
@@ -25057,6 +25980,16 @@ components:
             sizeBytes:
               type: integer
               minimum: 0
+      - if:
+          required:
+            - templateSelection
+          properties:
+            templateSelection: {}
+        then:
+          properties:
+            purpose:
+              const: batch_export
+          additionalProperties: true
     ImportRow:
       type: object
       additionalProperties: false
@@ -26802,12 +27735,20 @@ components:
               type: string
               minLength: 1
               maxLength: 100
-              description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 기존 의미대로 실제 전송할 생성 파일의 file_assets ID. 원 업로드 파일·양식판 UUID가 아니다. 같은 batch/freeze/snapshot의 자산이어야 한다.
             batchRevision:
               $ref: '#/components/schemas/Revision'
             templateRevision:
               $ref: '#/components/schemas/Revision'
-      description: ' enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지.'
+              description: 기존 동결 template_revision. 새 typed 입력이면 templateSelection.templateRevision과 동일, 쓰기 CAS 판이 아니다. 과거 값을 최신판으로 해석하지 않는다.
+            templateSelection:
+              allOf:
+                - $ref: "#/components/schemas/BatchTemplateSelection"
+                - properties:
+                    source:
+                      const: supplier_template
+              description: BR-019 신규 supplier.upload에는 실제 frozen snapshot을 반드시 포함. 같은 batch/supplier·파일·generation 판·frozen_at과 대조한다. 구 입력의 생략은 legacy이며 지원 확인 없이 재작성·자동 재전송하지 않는다.
+      description: " enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. BR-019 새 입력의 templateSelection은 차수 고정 snapshot이고 재시도/재인수 때 최신 현재판을 읽지 않는다. 구 실행기의 지원 확인 전 새 writer를 열지 않는다."
     TaskSupplierTracking:
       type: object
       additionalProperties: false
@@ -29594,3 +30535,1361 @@ components:
               type: string
               format: date-time
               pattern: Z$
+    SupplierTemplateBinding:
+      type: string
+      enum:
+        - recipient_name
+        - recipient_phone
+        - recipient_postal_code
+        - recipient_address
+        - delivery_memo
+        - supplier_item_name
+        - order_quantity
+        - unit_quantity
+        - order_item_number
+        - purchase_order_date
+        - constant
+        - blank
+    SupplierTemplateDateDisplay:
+      type: string
+      enum:
+        - yyyy-MM-dd
+        - yyyy.MM.dd
+        - yyyyMMdd
+        - yyyy/MM/dd
+    SupplierTemplateArgb:
+      type: string
+      pattern: ^[0-9A-F]{8}$(?![\s\S])
+    SupplierTemplateFont:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - sizePt
+        - bold
+        - italic
+        - strike
+        - underline
+        - colorArgb
+      properties:
+        name:
+          type: string
+          pattern: ^(?=.*\S)[^\x00-\x1F\x7F<>/\\:]+$(?![\s\S])
+        sizePt:
+          type: number
+          exclusiveMinimum: 0
+        bold:
+          type: boolean
+        italic:
+          type: boolean
+        strike:
+          type: boolean
+        underline:
+          type: string
+          enum:
+            - none
+            - single
+            - double
+            - singleAccounting
+            - doubleAccounting
+        colorArgb:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateArgb"
+            - type: "null"
+      description: codec 판1 font. sizePt↔size_pt, colorArgb↔color_argb. 해석된 글꼴 이름/정적 값만, 외부 폰트·URL·원 style ID 없음.
+    SupplierTemplateFill:
+      type: object
+      additionalProperties: false
+      required:
+        - pattern
+        - foregroundArgb
+        - backgroundArgb
+      properties:
+        pattern:
+          type: string
+          enum:
+            - none
+            - solid
+            - mediumGray
+            - darkGray
+            - lightGray
+            - darkHorizontal
+            - darkVertical
+            - darkDown
+            - darkUp
+            - darkGrid
+            - darkTrellis
+            - lightHorizontal
+            - lightVertical
+            - lightDown
+            - lightUp
+            - lightGrid
+            - lightTrellis
+            - gray125
+            - gray0625
+        foregroundArgb:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateArgb"
+            - type: "null"
+        backgroundArgb:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateArgb"
+            - type: "null"
+      description: camelCase를 codec의 foreground_argb/background_argb로 무손실 변환.
+      allOf:
+        - if:
+            properties:
+              pattern:
+                const: none
+            required:
+              - pattern
+            additionalProperties: true
+          then:
+            properties:
+              foregroundArgb:
+                type: "null"
+              backgroundArgb:
+                type: "null"
+            additionalProperties: true
+        - if:
+            properties:
+              pattern:
+                const: solid
+            required:
+              - pattern
+            additionalProperties: true
+          then:
+            properties:
+              foregroundArgb:
+                $ref: "#/components/schemas/SupplierTemplateArgb"
+              backgroundArgb:
+                type: "null"
+            additionalProperties: true
+        - if:
+            properties:
+              pattern:
+                not:
+                  enum:
+                    - none
+                    - solid
+            required:
+              - pattern
+            additionalProperties: true
+          then:
+            properties:
+              foregroundArgb:
+                $ref: "#/components/schemas/SupplierTemplateArgb"
+              backgroundArgb:
+                $ref: "#/components/schemas/SupplierTemplateArgb"
+            additionalProperties: true
+    SupplierTemplateBorderSide:
+      type: object
+      additionalProperties: false
+      required:
+        - line
+        - colorArgb
+      properties:
+        line:
+          type: string
+          enum:
+            - none
+            - thin
+            - medium
+            - dashed
+            - dotted
+            - thick
+            - double
+            - hair
+            - mediumDashed
+            - dashDot
+            - mediumDashDot
+            - dashDotDot
+            - mediumDashDotDot
+            - slantDashDot
+        colorArgb:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateArgb"
+            - type: "null"
+      allOf:
+        - if:
+            properties:
+              line:
+                const: none
+            required:
+              - line
+            additionalProperties: true
+          then:
+            properties:
+              colorArgb:
+                type: "null"
+            additionalProperties: true
+    SupplierTemplateBorder:
+      type: object
+      additionalProperties: false
+      required:
+        - left
+        - right
+        - top
+        - bottom
+      properties:
+        left:
+          $ref: "#/components/schemas/SupplierTemplateBorderSide"
+        right:
+          $ref: "#/components/schemas/SupplierTemplateBorderSide"
+        top:
+          $ref: "#/components/schemas/SupplierTemplateBorderSide"
+        bottom:
+          $ref: "#/components/schemas/SupplierTemplateBorderSide"
+    SupplierTemplateAlignment:
+      type: object
+      additionalProperties: false
+      required:
+        - horizontal
+        - vertical
+        - wrapText
+        - shrinkToFit
+        - justifyLastLine
+        - indent
+        - textRotation
+        - readingOrder
+      properties:
+        horizontal:
+          type: string
+          enum:
+            - general
+            - left
+            - center
+            - right
+            - fill
+            - justify
+            - centerContinuous
+            - distributed
+        vertical:
+          type: string
+          enum:
+            - top
+            - center
+            - bottom
+            - justify
+            - distributed
+        wrapText:
+          type: boolean
+        shrinkToFit:
+          type: boolean
+        justifyLastLine:
+          type: boolean
+        indent:
+          type: integer
+          minimum: 0
+          maximum: 4294967295
+        textRotation:
+          type: integer
+          minimum: 0
+          maximum: 180
+        readingOrder:
+          type: integer
+          enum:
+            - 0
+            - 1
+            - 2
+      description: codec의 wrap_text/shrink_to_fit/justify_last_line/text_rotation/reading_order 대응.
+      allOf:
+        - if:
+            properties:
+              indent:
+                minimum: 1
+            required:
+              - indent
+            additionalProperties: true
+          then:
+            properties:
+              horizontal:
+                type: string
+                enum:
+                  - left
+                  - right
+                  - distributed
+            additionalProperties: true
+    SupplierTemplateCellStyle:
+      type: object
+      additionalProperties: false
+      required:
+        - font
+        - fill
+        - border
+        - alignment
+      properties:
+        font:
+          $ref: "#/components/schemas/SupplierTemplateFont"
+        fill:
+          $ref: "#/components/schemas/SupplierTemplateFill"
+        border:
+          $ref: "#/components/schemas/SupplierTemplateBorder"
+        alignment:
+          $ref: "#/components/schemas/SupplierTemplateAlignment"
+      description: 모든 깊이에서 닫힌 정적 서식. 원 OOXML·자료 값·수식/계산 캐시·매크로·링크·주석·다른 시트를 넣을 수 없다.
+    SupplierTemplateLayout:
+      type: object
+      additionalProperties: false
+      required:
+        - headerHeightPt
+        - bodyHeightPt
+      properties:
+        headerHeightPt:
+          type: number
+          exclusiveMinimum: 0
+        bodyHeightPt:
+          type: number
+          exclusiveMinimum: 0
+      description: header_height_pt/body_height_pt 대응. 출력 첫 행 머리글과 반복 본문의 고정 높이.
+    SupplierTemplateDraftColumn:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - header
+        - hidden
+        - widthChars
+        - style
+        - binding
+        - required
+        - constantValue
+        - dateDisplay
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        header:
+          type: string
+        hidden:
+          type: boolean
+        widthChars:
+          type: number
+          minimum: 0
+        style:
+          type: object
+          additionalProperties: false
+          required:
+            - header
+            - body
+          properties:
+            header:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+            body:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+        binding:
+          $ref: "#/components/schemas/SupplierTemplateBinding"
+        required:
+          type: boolean
+        constantValue:
+          anyOf:
+            - type: string
+            - type: "null"
+        dateDisplay:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateDateDisplay"
+            - type: "null"
+      description: 편집/합성 미리보기용. 모든 key 필수. 숨긴 열과 빈 머리글도 원 위치를 유지한다. position은 배열 위치(1부터), 전체 최소 한 머리글은 공백이 아니어야 한다. 중복 머리글/동일 binding 복수 열은 허용한다. 아직 미연결·고정값 미입력일 수 있고 저장 검증과 구별한다.
+    SupplierTemplateColumn:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - header
+        - hidden
+        - widthChars
+        - style
+        - binding
+        - required
+        - constantValue
+        - dateDisplay
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        header:
+          type: string
+        hidden:
+          type: boolean
+        widthChars:
+          type: number
+          minimum: 0
+        style:
+          type: object
+          additionalProperties: false
+          required:
+            - header
+            - body
+          properties:
+            header:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+            body:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+        binding:
+          $ref: "#/components/schemas/SupplierTemplateBinding"
+        required:
+          type: boolean
+        constantValue:
+          anyOf:
+            - type: string
+            - type: "null"
+        dateDisplay:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateDateDisplay"
+            - type: "null"
+      description: 저장된 완성 칸. codec 판1의 position/header/hidden/width_chars/style/binding/required/constant_value/date_display와 대응한다. delivery_memo의 required=true는 유효하며 주문에 메모가 없어도 제외하지 않는다.
+      allOf:
+        - if:
+            properties:
+              binding:
+                const: constant
+            required:
+              - binding
+            additionalProperties: true
+          then:
+            properties:
+              constantValue:
+                type: string
+                pattern: \S
+            additionalProperties: true
+          else:
+            properties:
+              constantValue:
+                type: "null"
+            additionalProperties: true
+        - if:
+            properties:
+              binding:
+                const: purchase_order_date
+            required:
+              - binding
+            additionalProperties: true
+          then:
+            properties:
+              dateDisplay:
+                $ref: "#/components/schemas/SupplierTemplateDateDisplay"
+            additionalProperties: true
+          else:
+            properties:
+              dateDisplay:
+                type: "null"
+            additionalProperties: true
+        - not:
+            properties:
+              required:
+                const: true
+              binding:
+                const: blank
+            required:
+              - required
+              - binding
+            additionalProperties: true
+    SupplierTemplateDraft:
+      type: object
+      additionalProperties: false
+      required:
+        - ruleFormatVersion
+        - layout
+        - columns
+      properties:
+        ruleFormatVersion:
+          type: integer
+          const: 1
+        layout:
+          $ref: "#/components/schemas/SupplierTemplateLayout"
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierTemplateDraftColumn"
+          minItems: 1
+          maxItems: 16384
+      description: 판매자 편집 중 비영속 값 객체. 열 16384는 XLSX 기술 상한이다. 미지원 codec은 VALIDATION_FAILED로 거부하며 임의 최신판 변환을 하지 않는다.
+    SupplierTemplateDefinition:
+      type: object
+      additionalProperties: false
+      required:
+        - ruleFormatVersion
+        - layout
+        - columns
+      properties:
+        ruleFormatVersion:
+          type: integer
+          const: 1
+        layout:
+          $ref: "#/components/schemas/SupplierTemplateLayout"
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierTemplateColumn"
+          minItems: 1
+          maxItems: 16384
+      description: 판매자가 확정한 완전한 양식. 열 position=배열 위치·머리글 최소 하나·원 열 순서/머리글/정적 서식 보존은 서버가 전체 검사한다. 폼 편집기는 연결/필수/고정값/허용 날짜만 바꾸며 열 구조 변경은 새 파일 검사로 시작한다.
+      examples:
+        - ruleFormatVersion: 1
+          layout:
+            headerHeightPt: 20
+            bodyHeightPt: 18
+          columns:
+            - position: 1
+              header: 우편번호
+              hidden: false
+              widthChars: 12
+              style:
+                header:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+                body:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+              binding: recipient_postal_code
+              required: true
+              constantValue: null
+              dateDisplay: null
+            - position: 2
+              header: 발주일
+              hidden: false
+              widthChars: 12
+              style:
+                header:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+                body:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+              binding: purchase_order_date
+              required: true
+              constantValue: null
+              dateDisplay: yyyy-MM-dd
+    SupplierTemplateCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - binding
+        - constantValue
+        - dateDisplay
+        - needsConfirmation
+        - origin
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        binding:
+          $ref: "#/components/schemas/SupplierTemplateBinding"
+        constantValue:
+          anyOf:
+            - type: string
+            - type: "null"
+        dateDisplay:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateDateDisplay"
+            - type: "null"
+        needsConfirmation:
+          const: true
+        origin:
+          type: string
+          enum:
+            - header
+            - same_header
+            - first_data_constant
+            - unresolved
+      description: 항상 미확정 제안. 새 파일의 이름이 정확히 일치하고 중복으로 모호하지 않은 칸만 기존 연결을 후보로 이어받는다. 나머지는 unresolved/확인 필요. 첫 자료 줄에서 읽은 고정값 후보는 보내는 사람처럼 constant로 제안된 칸 하나만 메모리에서 투영하고 전체 자료 줄/수취인 값은 반환하지 않는다. 후보를 draft에 복사한 것만으로 적용되지 않는다.
+    SupplierTemplateInspection:
+      type: object
+      additionalProperties: false
+      required:
+        - supplierId
+        - supplierRevision
+        - baseTemplateVersionId
+        - draft
+        - candidates
+      properties:
+        supplierId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        supplierRevision:
+          $ref: "#/components/schemas/Revision"
+        baseTemplateVersionId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+        draft:
+          $ref: "#/components/schemas/SupplierTemplateDraft"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierTemplateCandidate"
+          minItems: 1
+      description: 원본 fileId·서버 draftId·원 파일명·시트명·자료 줄 없음. 응답은 no-store이며 현재 편집 화면 메모리에서만 유지, 취소/화면 이탈 때 폐기한다. 서버 후보 저장/재조회·기간 TTL·자동 저장 없음. supplierRevision은 조회 시 관측값이며 저장 시 다시 CAS한다.
+    SupplierTemplateVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - supplierId
+        - templateRevision
+        - previousVersionId
+        - definition
+        - createdAt
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        supplierId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        templateRevision:
+          $ref: "#/components/schemas/Revision"
+          minimum: 1
+        previousVersionId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+        definition:
+          $ref: "#/components/schemas/SupplierTemplateDefinition"
+        createdAt:
+          type: string
+          format: date-time
+          pattern: Z$
+          description: RFC 3339 UTC Z 시각.
+      description: 불변 저장판. templateRevision은 공급처 내 양수 순번, supplier root 쓰기 판이 아니다. previousVersionId는 최초 null, 이후 직전 현재판. createdBy는 세션에서 서버가 확정하고 요청으로 받지 않는다.
+    SupplierTemplateSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - supplierId
+        - supplierRevision
+        - currentVersion
+        - legacyTemplateFileId
+      properties:
+        supplierId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        supplierRevision:
+          $ref: "#/components/schemas/Revision"
+        currentVersion:
+          anyOf:
+            - $ref: "#/components/schemas/SupplierTemplateVersion"
+            - type: "null"
+        legacyTemplateFileId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+      description: currentVersion=null은 새 저장판 없음. legacyTemplateFileId는 기존 파일 자산 참조이며 양식판·업로드 원본이 아니다. 존재해도 새 양식판/지원 여부를 추정하지 않는다.
+    SupplierTemplateSaveRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - definition
+        - confirmed
+      properties:
+        definition:
+          $ref: "#/components/schemas/SupplierTemplateDefinition"
+        confirmed:
+          const: true
+      description: 판매자의 명시 저장만 confirmed=true. 후보/날짜/필수 표시를 자동 승인하지 않는다. root 판은 X-Expected-Revision, templateRevision/current ID를 CAS 대신 받지 않는다.
+    SupplierTemplatePreviewCell:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - header
+        - hidden
+        - widthChars
+        - style
+        - value
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        header:
+          type: string
+        hidden:
+          type: boolean
+        widthChars:
+          type: number
+          minimum: 0
+        style:
+          type: object
+          additionalProperties: false
+          required:
+            - header
+            - body
+          properties:
+            header:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+            body:
+              $ref: "#/components/schemas/SupplierTemplateCellStyle"
+        value:
+          type: string
+      description: 반환 value는 문자열. 숨긴 열도 순서대로 포함. 실제 고정값·후보 값·수취인/배송 요청·품목명은 쓰지 않고 서버 합성 표본만 채운다.
+    SupplierTemplatePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - synthetic
+        - ruleFormatVersion
+        - layout
+        - rowCount
+        - cells
+        - errors
+      properties:
+        synthetic:
+          const: true
+        ruleFormatVersion:
+          type: integer
+          const: 1
+        layout:
+          $ref: "#/components/schemas/SupplierTemplateLayout"
+        rowCount:
+          type: integer
+          const: 1
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierTemplatePreviewCell"
+          minItems: 1
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+      description: 실제 주문 조회·파일 자산 생성 없는 합성 한 줄. binding=blank는 빈 문자열, constant도 합성 고정값 표본. 오류 목록은 편집 위치/코드만, 실제 값/PII 없음. 저장 가능 여부 검증과 동일하나 미완성 draft의 문제는200 errors로 표시한다.
+      examples:
+        - synthetic: true
+          ruleFormatVersion: 1
+          layout:
+            headerHeightPt: 20
+            bodyHeightPt: 18
+          rowCount: 1
+          cells:
+            - position: 1
+              header: 우편번호
+              hidden: false
+              widthChars: 12
+              style:
+                header:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+                body:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+              value: "00000"
+            - position: 2
+              header: 발주일
+              hidden: false
+              widthChars: 12
+              style:
+                header:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+                body:
+                  font:
+                    name: 맑은 고딕
+                    sizePt: 11
+                    bold: false
+                    italic: false
+                    strike: false
+                    underline: none
+                    colorArgb: null
+                  fill:
+                    pattern: none
+                    foregroundArgb: null
+                    backgroundArgb: null
+                  border:
+                    left:
+                      line: none
+                      colorArgb: null
+                    right:
+                      line: none
+                      colorArgb: null
+                    top:
+                      line: none
+                      colorArgb: null
+                    bottom:
+                      line: none
+                      colorArgb: null
+                  alignment:
+                    horizontal: general
+                    vertical: bottom
+                    wrapText: false
+                    shrinkToFit: false
+                    justifyLastLine: false
+                    indent: 0
+                    textRotation: 0
+                    readingOrder: 0
+              value: 2026-12-15
+          errors: []
+    SupplierTemplateSaved:
+      type: object
+      additionalProperties: false
+      required:
+        - supplierId
+        - supplierRevision
+        - version
+        - preview
+      properties:
+        supplierId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        supplierRevision:
+          $ref: "#/components/schemas/Revision"
+        version:
+          $ref: "#/components/schemas/SupplierTemplateVersion"
+        preview:
+          $ref: "#/components/schemas/SupplierTemplatePreview"
+      description: 원자 저장 완료200. 명시 저장마다 새 판과 현재 참조를 한 번 바꾸고 supplier root가 실제 변경 1회 증가. 같은 멱등 키 재생은 원 저장판 참조/당시 판을 현재 권한으로 투영하며 최신판으로 치환하지 않는다.
+    SalesOptionSupplierItemName:
+      type: object
+      additionalProperties: false
+      required:
+        - salesOptionId
+        - supplierId
+        - optionRevision
+        - itemName
+        - confirmedAt
+      properties:
+        salesOptionId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        supplierId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        optionRevision:
+          $ref: "#/components/schemas/Revision"
+        itemName:
+          anyOf:
+            - type: string
+              pattern: \S
+            - type: "null"
+        confirmedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: Z$
+              description: RFC 3339 UTC Z 시각.
+            - type: "null"
+      description: 옵션+공급처의 판매자 확인 품목명. 미입력은 itemName/confirmedAt 둘 다null(행 없음). SKU code/name과 별개이며 자동 대체·다른 공급처 이름 상속 없음.
+      allOf:
+        - if:
+            properties:
+              itemName:
+                type: "null"
+            required:
+              - itemName
+            additionalProperties: true
+          then:
+            properties:
+              confirmedAt:
+                type: "null"
+            additionalProperties: true
+          else:
+            properties:
+              confirmedAt:
+                type: string
+                format: date-time
+                pattern: Z$
+                description: RFC 3339 UTC Z 시각.
+            additionalProperties: true
+    BatchTemplateSelection:
+      type: object
+      additionalProperties: false
+      required:
+        - snapshotId
+        - source
+        - templateVersionId
+        - templateRevision
+        - ruleFormatVersion
+        - generationBatchRevision
+        - batchDate
+        - generatedAt
+      properties:
+        snapshotId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+        source:
+          type: string
+          enum:
+            - supplier_template
+            - default
+            - legacy_unknown
+        templateVersionId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 100
+              description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+            - type: "null"
+        templateRevision:
+          anyOf:
+            - $ref: "#/components/schemas/Revision"
+            - type: "null"
+        ruleFormatVersion:
+          anyOf:
+            - type: integer
+              const: 1
+            - type: "null"
+        generationBatchRevision:
+          anyOf:
+            - $ref: "#/components/schemas/Revision"
+            - type: "null"
+        batchDate:
+          anyOf:
+            - type: string
+              format: date
+              pattern: ^\d{4}-\d{2}-\d{2}$(?![\s\S])
+              description: 차수 scheduledAt의 Asia/Seoul 날짜. 생성 현재 날짜·시각을 넣지 않는다.
+            - type: "null"
+        generatedAt:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: Z$
+              description: RFC 3339 UTC Z 시각.
+            - type: "null"
+      description: 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다.
+      allOf:
+        - if:
+            properties:
+              source:
+                enum:
+                  - supplier_template
+                  - default
+            required:
+              - source
+            additionalProperties: true
+          then:
+            properties:
+              snapshotId:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+              generationBatchRevision:
+                $ref: "#/components/schemas/Revision"
+              batchDate:
+                type: string
+                format: date
+                pattern: ^\d{4}-\d{2}-\d{2}$(?![\s\S])
+                description: 차수 scheduledAt의 Asia/Seoul 날짜. 생성 현재 날짜·시각을 넣지 않는다.
+              generatedAt:
+                type: string
+                format: date-time
+                pattern: Z$
+                description: RFC 3339 UTC Z 시각.
+            additionalProperties: true
+        - if:
+            properties:
+              source:
+                const: supplier_template
+            required:
+              - source
+            additionalProperties: true
+          then:
+            properties:
+              templateVersionId:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+              templateRevision:
+                $ref: "#/components/schemas/Revision"
+                minimum: 1
+              ruleFormatVersion:
+                type: integer
+                const: 1
+            additionalProperties: true
+          else:
+            properties:
+              templateVersionId:
+                type: "null"
+              templateRevision:
+                type: "null"
+              ruleFormatVersion:
+                type: "null"
+            additionalProperties: true
+        - if:
+            properties:
+              source:
+                const: legacy_unknown
+            required:
+              - source
+            additionalProperties: true
+          then:
+            properties:
+              snapshotId:
+                type: "null"
+              generationBatchRevision:
+                type: "null"
+              batchDate:
+                type: "null"
+              generatedAt:
+                type: "null"
+            additionalProperties: true
+    TemplateMissingColumn:
+      type: object
+      additionalProperties: false
+      required:
+        - snapshotId
+        - templateVersionId
+        - templateRevision
+        - position
+        - header
+        - binding
+        - code
+      properties:
+        snapshotId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        templateVersionId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다.
+        templateRevision:
+          $ref: "#/components/schemas/Revision"
+          minimum: 1
+        position:
+          type: integer
+          minimum: 1
+        header:
+          type: string
+        binding:
+          type: string
+          enum:
+            - recipient_name
+            - recipient_phone
+            - recipient_postal_code
+            - recipient_address
+            - supplier_item_name
+            - order_quantity
+            - unit_quantity
+            - order_item_number
+            - purchase_order_date
+            - constant
+        code:
+          const: TEMPLATE_REQUIRED_VALUE_MISSING
+      description: 실제 생성판의 필수 칸 누락 근거. 값 자체/수취인 사본 없음. 해당 snapshot의 required 칸인지 서버/DB가 확인하고 이름은 불변 머리글에서 투영한다. 배송 메모 부재는 이 목록에 넣지 않는다.
+x-supplier-template-contract:
+  planning:
+    - pr: https://github.com/tom783/sellerOrder/pull/44
+      mergeCommit: 1e7df5605e7b594bd48bfb9ace5286bac8a5eda6
+    - pr: https://github.com/tom783/sellerOrder/pull/49
+      mergeCommit: 78619ca1e44305f80e814e6fdd1a8ac66d637ff3
+  baselineCommit: 4fb633b56dc6db52c094d3bf06e51b3be12588fc
+  db:
+    approval: R79 전문·c1051c0 §2~6
+    draftCommit: dce4f4a672500638075ed17dc3f7b22f4e9d8c8d
+    draft: docs/db/T277-46-supplier-template-draft.md draft.2
+    codec: docs/db/T277-46-template-codec-v1.md supplier-template/v1
+    actualStorage: T277-46 실제 저장 적용판·migration/PG17 증거 대기. 승인 초안 의미 대조와 적용 검증을 구분한다.
+  lockOrder:
+    - 공통 일정
+    - 판매처 연결
+    - 공급처 연결
+    - 공급처
+    - 상품
+    - 옵션
+    - 판매
+    - 상품주문
+    - 차수
+  locking: 관련 전체 root를 같은 종류 UUID 오름차순으로 선잠금→CAS→영향 집합/현재판·품목명/구성·취소/차수 다시 읽기. 집합/전제 변경은 효과0 rollback. 단순 SELECT 후 INSERT와 후행 trigger 잠금을 완료된 경합 보장으로 쓰지 않는다.
+  lifecycle: 파일 생성 때 실제 판 선택→asset+생성 snapshot 결합→freeze 때 그 실제 snapshot 고정. 이미 만든 파일 유지. 파일 전 freeze는 같은 transaction에서 선택 완료. batch root는 미리보기 참조만으로 증가하지 않는다.
+  revision: supplier root CAS / option root CAS / batch root CAS / 공급처 내 templateRevision / ruleFormatVersion=1 / 생성 snapshot ID는 서로 다르다.
+  draftLifecycle: 서버 초안 없음. inspect/preview는 비영속 계산 POST. 정제 후보/고정값은 편집 클라이언트 메모리만, 취소/이탈 폐기. 원본 파일·자료 줄·다른 시트·후보/원본 receipt/log/cache 저장 없음. 설정 고정값에는 sender PII가 있을 수 있어 현재 대표만 접근.
+  failures:
+    save: 422 VALIDATION_FAILED + errors[] 전부, 실패 시 새 판/현재 참조/root 효과0
+    fieldCodes:
+      - REQUIRED_BINDING_MISSING
+      - CONSTANT_VALUE_REQUIRED
+      - DATE_DISPLAY_REQUIRED
+      - DATE_DISPLAY_INVALID
+      - HEADER_REQUIRED
+      - TEMPLATE_UNREADABLE
+      - TEMPLATE_ENCRYPTED
+      - TEMPLATE_STYLE_UNSUPPORTED
+      - RULE_FORMAT_UNSUPPORTED
+      - COLUMN_POSITION_INVALID
+    missingOrderValue: TemplateMissingColumn + 자유 exclusionReason·같은 item 예외 원자 저장. delivery_memo 부재 제외 금지. 전부 제외 TRN-PO-15 파일/전송0, 주문 발주대기.
+  date: 차수 scheduledAt의 KST 날짜·시각 없음. yyyy-MM-dd·yyyy.MM.dd·yyyyMMdd·yyyy/MM/dd만. 원 서식 일치면 그 값, 아니면 yyyy-MM-dd를 후보로 제시하고 판매자 저장 뒤 적용.
+  values: 모든 xlsx 셀 문자열. 앞0 보존·= + - @를 수식으로 실행/원문 변형하지 않음. 수량은 주문 개수/주문 개수×확정 구성 수량. 다중 SKU 미정 합산을 계산식으로 발명하지 않는다.
+  compatibility: 기존 operationId·Problem/FieldError·공통 오류 매핑 유지. Supplier.templateFileId/Job.templateFileId는 file_assets ID. 기존 데이터/구 입력을 현재 양식판/default로 추정 backfill 금지. 새 필드는 구 응답/Job 읽기를 위해 optional이나 BR-019 새 writer는 모든 선택 근거를 채워야 한다. strict 구 소비자/실행기 지원 전 writer 비개방. 자산 업로드 supplier_template 제거 및 create/updateSupplier 자산 지정 제한은 behavioral 변경.
+  scenarios:
+    SCN-FORM-01: inspect→명시 save→합성 preview
+    SCN-FORM-02: 415/422·저장0
+    SCN-FORM-03: 422 errors[] 문제 칸 모두·수정 뒤 새 요청 저장
+    SCN-FORM-04: 자료/다른시트/원본 미보관·합성 한 줄
+    SCN-FORM-05: 같은 머리글 후보·현재판 유지·새 파일부터 새 판
+    SCN-FORM-06: 클라이언트 편집 폐기·기존 현재판 유지
+    SCN-FORM-07: 첫 편집 폐기·양식/자산/초안0
+    SCN-PO-17: 필수 누락 칸 근거/예외·메모 예외·문자 셀·순서/숨김
+    SCN-PO-18: 전량 제외·파일/전송0·발주대기 후 재검증
+  excluded: DR-016/T277-54·화면/시각·서버/파서/writer·DB/migration 구현은 제외. 실제 xlsx 해석/출력·원본 미보관 및 경쟁 transaction은 후속 BE 검증.
+  newWriterRequired:
+    Supplier:
+      - currentTemplateVersionId
+    Batch:
+      - previewTemplateSelection
+      - frozenTemplateSelection
+    BatchLine:
+      - templateMissingColumns
+    File(batch_export):
+      - templateSelection
+    TaskSupplierUpload.input:
+      - templateSelection
+  fieldErrorPaths:
+    save: /definition/columns/{zeroBasedIndex}/{binding|constantValue|dateDisplay}
+    preview: /columns/{zeroBasedIndex}/{binding|constantValue|dateDisplay}
+    inspect: /file 또는 선택 시트/행/열 위치
