@@ -29,10 +29,12 @@ try {
     assert.deepEqual(actual, f, f.proname);
   }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 11);
-  // 기존 frozen 자료는 변경하지 않고, 새 생성 시 판을 추정할 수 없는 legacy 자산을 차단한다.
+  // 기존 frozen 자료는 변경하지 않고, 새 생성은 예전 자산을 사용하지 않는 기본 열 경로다.
   await db.query("BEGIN"); const open = await fixture(db); await templateContext(db, open, "sellerorder_owner");
   const asset = await insert(db, "file_assets", { seller_id: open.seller, purpose: "supplier_template", object_key: id(), contains_pii: false, content_hash: "과거", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: new Date() });
   await db.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [asset, open.supplier]);
-  await assert.rejects(snapshot(db, open), (x: unknown) => (x as { code: string }).code === "55000"); await db.query("ROLLBACK");
-  process.stdout.write("통과 FORM-UPGRADE 10→11·재실행·기존 자산/동결판/함수 OID/ACL/인가 그대로·새 판 출처 추정0·legacy 새 생성55000\n");
+  const defaultSnapshot = await snapshot(db, open);
+  assert.deepEqual((await db.query("SELECT template_version_id,template_revision,rule_format_version FROM batch_template_snapshots WHERE id=$1", [defaultSnapshot])).rows[0], { template_version_id: null, template_revision: null, rule_format_version: null });
+  await db.query("COMMIT");
+  process.stdout.write("통과 FORM-UPGRADE 10→11·재실행·기존 자산/동결판/함수 OID/ACL/인가 그대로·새 판 출처 추정0·legacy 기본 열 생성\n");
 } finally { await e.close(); await rm(work, { recursive: true }); }

@@ -965,7 +965,7 @@ CREATE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expecte
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE b public.purchase_orders; t public.supplier_template_versions; sid uuid:=public.so_seller_id(); result uuid;
- root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_name boolean:=false; units numeric; component_count integer;
+ root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; component_count integer;
 BEGIN
  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=sid AND id=p_batch;
  IF b.id IS NULL THEN RAISE EXCEPTION '차수 범위 밖' USING ERRCODE='42501'; END IF;
@@ -987,10 +987,8 @@ BEGIN
    UNION SELECT 'products',o.product_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id WHERE l.seller_id=sid AND l.batch_id=b.id) q) r;
  IF (root_tables,root_ids) IS DISTINCT FROM (check_tables,check_ids) THEN RAISE EXCEPTION '생성 root 집합 변경' USING ERRCODE='40001'; END IF;
  SELECT v.* INTO t FROM public.suppliers s JOIN public.supplier_template_versions v ON v.seller_id=s.seller_id AND v.id=s.current_template_version_id WHERE s.seller_id=sid AND s.id=b.supplier_id;
- IF t.id IS NULL AND EXISTS(SELECT 1 FROM public.suppliers WHERE seller_id=sid AND id=b.supplier_id AND template_asset_id IS NOT NULL) THEN
-  RAISE EXCEPTION '과거 양식 자산의 판 출처 미상; 새 양식 등록 필요' USING ERRCODE='55000'; END IF;
  IF t.id IS NOT NULL THEN
-  SELECT coalesce(bool_or(value->>'binding'='unit_quantity'),false),coalesce(bool_or(value->>'binding'='supplier_item_name' AND (value->>'required')::boolean),false) INTO need_units,need_name FROM jsonb_array_elements(t.column_specs);
+  SELECT coalesce(bool_or(value->>'binding'='unit_quantity'),false),coalesce(bool_or(value->>'binding'='unit_quantity' AND (value->>'required')::boolean),false),coalesce(bool_or(value->>'binding'='supplier_item_name' AND (value->>'required')::boolean),false) INTO need_units,need_units_required,need_name FROM jsonb_array_elements(t.column_specs);
  END IF;
  INSERT INTO public.batch_template_snapshots(seller_id,batch_id,supplier_id,batch_revision,template_version_id,template_revision,rule_format_version,batch_date)
  VALUES(sid,b.id,b.supplier_id,b.mutation_revision,t.id,t.revision,t.rule_format_version,(b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date) RETURNING id INTO result;
@@ -999,6 +997,8 @@ BEGIN
  LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id LEFT JOIN public.products p ON p.seller_id=o.seller_id AND p.id=o.product_id
  LEFT JOIN public.sale_option_supplier_items n ON n.seller_id=o.seller_id AND n.sale_option_id=o.id AND n.supplier_id=b.supplier_id
  WHERE x.seller_id=sid AND x.batch_id=b.id AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) ORDER BY x.id LOOP
+  SELECT count(*)::integer,max(c.units)::numeric INTO component_count,units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
+  IF component_count=0 THEN RAISE EXCEPTION '구성 없는 주문은 MAPPING_INCOMPLETE로 먼저 제외 필요' USING ERRCODE='23514'; END IF;
   IF line_fact.effective_supplier IS DISTINCT FROM b.supplier_id THEN RAISE EXCEPTION '생성 행의 유효 공급처 불일치' USING ERRCODE='23514'; END IF;
   IF EXISTS(SELECT 1 FROM public.option_components c JOIN public.skus k ON k.seller_id=c.seller_id AND k.id=c.sku_id
    WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id AND k.supplier_id IS NOT NULL AND k.supplier_id<>b.supplier_id) THEN
@@ -1006,9 +1006,10 @@ BEGIN
   IF need_name AND line_fact.item_name IS NULL THEN RAISE EXCEPTION '양식 필수 공급처 품목명 누락: 먼저 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
   units:=NULL;
   IF need_units THEN
-   SELECT count(*)::integer,max(c.units)::numeric INTO component_count,units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
-   IF component_count<>1 THEN RAISE EXCEPTION '낱개 수량은 확정 단일 구성만 사용; 다중 구성 의미 인수 필요' USING ERRCODE='55000'; END IF;
-   units:=units*line_fact.quantity;
+   IF component_count=1 THEN
+    SELECT c.units::numeric*line_fact.quantity INTO units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
+   ELSE units:=NULL; END IF;
+   IF need_units_required AND units IS NULL THEN RAISE EXCEPTION '필수 낱개 수량 미정: 해당 주문 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
   END IF;
   INSERT INTO public.batch_template_line_snapshots(seller_id,batch_id,snapshot_id,line_id,order_item_id,sale_option_id,option_revision,supplier_item_name_text,order_quantity_text,unit_quantity_text)
   VALUES(sid,b.id,result,line_fact.line_id,line_fact.order_item_id,line_fact.sale_option_id,line_fact.mutation_revision,line_fact.item_name,line_fact.quantity::text,units::text);
@@ -3454,8 +3455,6 @@ DECLARE b public.purchase_orders; t public.supplier_template_versions; s public.
   PERFORM id FROM public.suppliers WHERE seller_id=NEW.seller_id AND id=b.supplier_id FOR SHARE;
   SELECT * INTO b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id FOR SHARE;
   SELECT v.* INTO t FROM public.suppliers p JOIN public.supplier_template_versions v ON v.seller_id=p.seller_id AND v.id=p.current_template_version_id WHERE p.seller_id=b.seller_id AND p.id=b.supplier_id;
-  IF t.id IS NULL AND EXISTS(SELECT 1 FROM public.suppliers WHERE seller_id=b.seller_id AND id=b.supplier_id AND template_asset_id IS NOT NULL) THEN
-   RAISE EXCEPTION '과거 양식 자산의 판 출처 미상; 새 양식 등록 필요' USING ERRCODE='55000'; END IF;
   IF b.id IS NULL OR b.seller_id IS DISTINCT FROM public.so_seller_id() OR b.frozen_at IS NOT NULL
    OR (NEW.supplier_id,NEW.batch_revision,NEW.template_version_id,NEW.template_revision,NEW.rule_format_version)
    IS DISTINCT FROM (b.supplier_id,b.mutation_revision,t.id,t.revision,t.rule_format_version) THEN

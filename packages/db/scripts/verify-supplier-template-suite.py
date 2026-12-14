@@ -74,7 +74,7 @@ try:
     if args.record:
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:record"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:types"])
-    scripts = ([] if args.schema_only else (["verify-local-identity-upgrade.ts", "verify-supplier-template-upgrade.ts"] if args.upgrade_only else (["verify-supplier-template.ts", "verify-supplier-template-concurrency.ts", "verify-supplier-template-upgrade.ts"] if not args.v2 else (["verify-supplier-template-mutations.ts", "verify-local-identity-mutations.ts"] if args.mutations else []))))
+    scripts = ([] if args.schema_only else (["verify-local-identity-upgrade.ts", "verify-supplier-template-upgrade.ts"] if args.upgrade_only else (["verify-supplier-template.ts", "verify-supplier-template-policy.ts", "verify-supplier-template-concurrency.ts", "verify-supplier-template-upgrade.ts"] if not args.v2 else (["verify-local-identity-mutations.ts"] if args.mutations else []))))
     if args.mutations and not args.v2: scripts.append("verify-supplier-template-mutations.ts")
     for script in scripts:
         if True:

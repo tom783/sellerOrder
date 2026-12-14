@@ -33,13 +33,13 @@ SELECT version FROM schema_migrations ORDER BY version;
 - 검증된 대표/user/seller·현재 세션/동의/Origin/CSRF를 공통 BE 경로에서 확인한 뒤 `so_publish_supplier_template`에 supplier root expected를 전달한다. 새 판과 현재 참조는 원자 저장한다. 후보/편집 취소/필수 오류는 primitive를 호출하지 않는다.
 - 품목명은 옵션+현재 유효 공급처 관계에 `so_set_supplier_item_name`으로 저장한다. SKU 이름은 자동 확정하지 않는다. 품목 코드와 동기화하지 않는다. 같은 이름은 no-op, NULL은 해당 관계 비움이다.
 - 파일을 준비할 때 필수 공백을 BE가 실제 값에서 검사한다. 배송 메모 미입력은 제외가 아니다. 필수 누락은 po_exclusions의 새 reason·동일 xid의 양식판/칸 근거·같은 item의 exception/target을 함께 저장한다. 제외 근거는 **양식판 직접 참조**라 생성 실패한 주문도 먼저 제외할 수 있다.
-- 그 뒤 `so_create_batch_template_snapshot`으로 정상 행의 판/문자 사실을 고정한다. 양식이 없고 과거 자산도 없는 경우만 기본 열이다. 과거 자산만 있고 판이 미상인 경우55000을 받아 판매자에게 새 양식 등록을 요청한다. snapshot만으로 구 양식의 출처를 합성하지 않는다.
+- 그 뒤 `so_create_batch_template_snapshot`으로 정상 행의 판/문자 사실을 고정한다. 새 양식판이 없으면 과거 자산 유무와 무관하게 기본 열이다(PR68·R100). 55000/LEGACY_TEMPLATE_UNRESOLVED로 내려받기를 막지 않는다. 예전 자산을 출력으로 재사용하지 않고 카카오 엑셀 공유는 고를 수 없으며, PR68 COPY.md의 예전 양식 안내를 보여 다시 올리도록 한다. snapshot만으로 구 양식의 출처를 합성하지 않는다.
 - caller도 기존 user 인증 잠금 뒤 supplier→product→option→listing→item→batch 순서와 UUID 정렬을 지킨다. snapshot primitive는 실제 root 집합을 잠그고 다시 읽는다. freeze caller도 전제 root를 먼저 잠근 뒤 실제 선택 snapshot/판으로 batch를 갱신한다. raw batch UPDATE 후 supplier를 역순으로 잠그는 코드를 만들지 않는다. 40001/40P01의 HTTP 투영과 원자 재시도는 BE 소유다.
 - 생성 파일은 snapshot의 비수취인 값과 현재 허용 원본 PII로 조립한다. 모든 셀은 문자이며 수식 요소/원 cache를 만들지 않는다. `=`, `+`, `-`, `@`와 앞0을 원문 그대로 보존한다. 날짜는 batch_date의 KST 연/월/일을 저장된 네 형식으로만 조립한다. 파일 생성 now() 날짜로 바꾸지 않는다.
 - preview에 같은 snapshot/실제 file_assets ID를 연결한다. 이미 만든 파일은 현재 설정 변경으로 재작성하지 않는다. freeze는 선택한 snapshot을 고정하고, supplier.upload의 snapshot/기존 template_file_id를 같은 생성 파일에 연결한다. frozen_at은 DB→DB INSERT SELECT 또는 마이크로초를 보존한 시각 문자열로 전달한다. JS Date 절삭값으로 재조립하지 않는다.
 - 일부 제외는 정상 행만 파일로 만들고, 전량 제외는 파일/공유/Job 전송을 만들지 않고 TRN-PO-15로 처리한다. DB는 빈 snapshot의 파일 연결/freeze를 거부한다. 예외 기한·알림·실제 값 공백/클레임 재조회·상태 전이는 BE가 소유한다.
 
-단일 SKU 구성의 낱개 수량은 주문 수×구성 units다. 여러 구성 SKU의 낱개 수량 binding은 원문 의미를 임의 합산하지 않고55000으로 닫는다. 이 경우 T277-47이 기획의 확정 의미를 먼저 인수해야 한다. 실제 XLSX writer·외부 전송/업로드·HTTP의 검증을 DB CHECK/합성 file_assets 시험과 혼동하지 않는다.
+구성1개의 낱개 수량은 주문 수×구성 units다. 구성2개 이상은 선택 칸이면 NULL→writer 문자 빈칸으로 보내고, 필수 칸이면 해당 주문만 필수 칸 누락 reason/칸 근거/exception/target을 같은 transaction에 저장해 제외한다. 사유 표시 문구는 PR68 COPY.md를 쓴다. 구성0개는 선택/필수와 무관하게 MAPPING_INCOMPLETE로 제외하고 상품 매칭 필요로 돌리며 빈칸으로 보내지 않는다(R100). BE는 기존 정렬 root를 잠그고 다시 읽은 실제 구성/값으로 행 단위 제외를 먼저 저장하고, 갱신된 batch mutation_revision으로 snapshot을 호출한다. 미제외 미정 행은 DB가23514로 차단하는 불변식 실패이며 UNIT_QUANTITY_UNRESOLVED 업무409/55000이 아니다. 나머지 정상 행은 같은 transaction에서 생성·파일 연결·freeze할 수 있다. 실제 XLSX writer·외부 전송/업로드·HTTP의 검증을 DB CHECK/합성 file_assets 시험과 혼동하지 않는다.
 
 ## 복귀와 보존
 

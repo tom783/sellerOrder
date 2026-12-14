@@ -1,0 +1,21 @@
+# T277-46 R97·R100 최종 소비 변경
+
+이 보고는 이전 `802aac3f9898e02630291a40e6544288cbaeeed4`와 종전 main1015 통합 보고를 대체하는 정책 변경 인계다. [R100 입력](evidence/T277-46-r100-inputs.json)은 PR68 head `5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd`의 SERVICE_SPEC·planning·COPY 바이트를 고정한다. 직접 조회 시 OPEN·mergedAt 없음이며 정책 답 확정과 main 병합 확인을 구분한다. 구성0개 동일 묶음 처리 권고는 R100 확정으로 폐기했다.
+
+| 입력/행 | 현재 DB 저장·소비 | API/BE 인수 차이 |
+| --- | --- | --- |
+| 새 양식판 없음·예전 자산만 존재 | 기본 열 생성 snapshot 허용, template_version_id/template_revision/rule_format_version은 모두NULL. 예전 asset은 보존하되 출력으로 재사용하지 않음 | LEGACY_TEMPLATE_UNRESOLVED 409/DB55000 분기 제거. 기본 열 내려받기 허용·카카오 엑셀 공유 불가·COPY 예전 양식 안내 |
+| 구성1개 | 주문 개수×구성 units를 문자값으로 snapshot | 기존 의미 유지 |
+| 구성2개 이상·낱개 수량 선택 칸 | unit_quantity_text=NULL | UNIT_QUANTITY_UNRESOLVED 409/DB55000 분기 제거. writer가 해당 칸을 문자 빈칸으로 출력 |
+| 구성2개 이상·낱개 수량 필수 칸 | 해당 상품주문만 기존 필수 누락 reason/column/exception/target으로 같은 transaction에 제외하고 정상 행 snapshot | R98의 exclusionReason 표현과 동일한 필수 누락. COPY의 묶음 상품 제외 사유 문구 사용. 차수 전체를 업무409로 멈추지 않음 |
+| 구성0개·선택/필수 모두 | MAPPING_INCOMPLETE로 해당 주문 제외·매칭 필요, 파일 행 없음 | 묶음 빈칸·필수 누락으로 분류하지 않음. 원래 발주대기 전 준비 검사에서 차단하며 생성 시에도 다시 확인 |
+
+공개 primitive 네 개의 signature/default/반환형, 노출 table/column 타입과 nullable 모양, codec 판1 키/enum/날짜4형식은 유지한다. 생성 함수의 정상/오류 조건과 line snapshot의 NULL 의미가 위와 같이 바뀌었다. DB23514는 미제외 미정 행을 강제로 생성하는 잘못된 writer의 불변식 실패로 남긴다. BE는 기존 정렬 root 잠금→실제 구성/필수 값 다시 읽기→해당 행 제외·필수 누락 예외 원자 저장→갱신 batch revision으로 snapshot 생성 순서를 지켜야 한다. 이23514를 새 LEGACY/UNIT_QUANTITY 업무409로 바꾸지 않는다. 실제 파일과 templateFileId는 계속 파일 자산 ID이며 양식판/snapshot ID와 구별한다.
+
+R97 변이 경로는 `db:verify`에 직접 연결한다. 정상 SQLSTATE와 실제 금지 효과/잘못된 저장값을 구분하며 준비 실패·다른 SQLSTATE·예상 외 예외를 변이 검출로 합산하지 않는다. 함수 본문/OID/ACL을 복원한 뒤 정상 대조를 다시 실행한다. 잠금 뒤 root 재확인은 실제 별도 연결의 supplier 잠금 대기 중 옵션을 다른 상품으로 이동시키고 batch CAS는 그대로임을 확인해 유일한40001 표적을 시험한다. 오래된 snapshot은 같은 KST 날짜 내 schedule 변경 뒤 app 직접 freeze로 시험한다. Job M08은 같은 차수의 다른 snapshot에 실제 연결된 유효 파일을 써 FK/기존 파일 검사로 가려지지 않게 한다. M17은 INSERT override와 유효 칸/예외/target을 함께 넣어 지연 검사까지 지난 금지 효과를 표적으로 한다.
+
+main1015의 역사SQL10개·신원 행동/restore/mutation·서버 테스트를 보존한다. 이번 PR 신규 migration은 기존 한 파일뿐이며 실제 PG17 catalog에서 schema/security/types를 재생성한다. 새5표 제한 파기 경로는 T277-27 메모의 선행 조건이며 불변 trigger/전체파기55000을 개방하지 않는다. 실제 xlsx writer/원본 미보관/카카오 UI·HTTP 검증은 T277-47이고 이번 SQL 시험으로 완료 처리하지 않는다.
+
+검증 원인은 최초 구현(2회, 공백교정 재실행1회), 종전 정책 main1015 통합(1회 성공), 새 R97/R100 정책/표적/실행 경로 변경으로 분리한다. 이전 성공과 실패 기록은 보존하고 새 소스는 새 V1 뒤 clean source V2로 검증한다.
+
+새 정책 V1 `r100-v1-04 --record --mutations`는16명령 모두 종료0, 정책 혼합 차수6종/legacy 기본 열·양식13/13 실제 변이·경합·upgrade·catalog 생성을 통과했다. 앞선 V1 세 실패는 준비/다른 guard/중복 fixture 오류로 구분해 보존했고 변이 검출 수에서 제외했다. [검증 기록](T277-46-verification.md)·[V1 JSON](evidence/T277-46-r100-v1-04.json).
