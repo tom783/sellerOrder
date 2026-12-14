@@ -20,10 +20,12 @@ repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
 root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-t27746-", dir="/tmp"))
 (root / "socket").mkdir()
-url = f"postgresql:///sellerorder_verify_local?host={root}/socket&sslmode=disable"
+# AUTH-1의 local-consents 시험이 만드는 sellerorder_verify_local과 겹치지 않는다.
+primary_database = "sellerorder_verify_templates"
+url = f"postgresql:///{primary_database}?host={root}/socket&sslmode=disable"
 env = {**os.environ, "DATABASE_URL": url, "DB_VERIFY_DATABASE_URL": url,
        "DB_VERIFY_ISOLATED": "1", "EXTERNAL_SERVICES_MODE": "mock",
-       "PGHOST": str(root / "socket"), "PGDATABASE": "sellerorder_verify_local"}
+       "PGHOST": str(root / "socket"), "PGDATABASE": primary_database}
 evidence = repo / "docs/db/evidence"
 log = evidence / f"T277-46-{args.label}.log"
 record = log.with_suffix(".json")
@@ -66,7 +68,7 @@ try:
         stream.write(f"\nlisten_addresses = ''\nunix_socket_directories = '{root}/socket'\n")
     run(["pg_ctl", "-D", str(root / "data"), "-l", str(root / "postgres.log"), "start"])
     started = True
-    fresh("sellerorder_verify_local")
+    fresh(primary_database)
     run(["node", "--version"])
     run(["pnpm", "--version"])
     run(["psql", "-X", "-Atc", "SELECT version()"])
