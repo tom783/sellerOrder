@@ -1,12 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "node:http";
 import { ApiError, problemResponse } from "./problem.ts";
-import { serializeSessionCookie, expireSessionCookie, type SessionKind } from "./auth-cookies.ts";
+import { serializeSessionCookie, expireSessionCookie, type IssuedSession } from "./auth-cookies.ts";
 import { parseLocalTestLoginFlag } from "./local-test-flag.ts";
 
 export const localLoginPath = "/v1/auth/local-test/login";
 const cloudSettings = ["K_SERVICE", "K_REVISION", "CLOUD_RUN_JOB", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT", "GCP_PROJECT", "VERCEL", "FLY_APP_NAME", "AWS_LAMBDA_FUNCTION_NAME", "RENDER", "DYNO"];
-export interface VerifiedLocalSession { kind: SessionKind; token: string; expiresAt: Date }
+export type VerifiedLocalSession = IssuedSession;
 export interface LocalLoginService { login(label: string): Promise<VerifiedLocalSession> }
 
 export function localTestLoginConfigured(env: NodeJS.ProcessEnv): boolean {

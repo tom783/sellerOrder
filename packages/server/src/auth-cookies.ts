@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { ApiError } from "./problem.ts";
 
 export type SessionKind = "signup" | "reconsent" | "owner";
+export interface IssuedSession { kind: SessionKind; token: string; expiresAt: Date }
 export const sessionCookieNames = { signup: "so_signup", reconsent: "so_reconsent", owner: "so_session" } as const;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
