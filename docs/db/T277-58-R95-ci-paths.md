@@ -47,7 +47,7 @@ V1 명령: `python3 packages/db/scripts/verify-local-identity-suite.py r95-ci-pa
 | [V1-02 JSON](evidence/T277-58-r95-ci-paths-v1-02.json) · [로그](evidence/T277-58-r95-ci-paths-v1-02.log) | 하네스 종료 0. 총 52명령 중 정상/준비 43개는 종료 0, 예상 실패 9개는 종료 1(실제 CI 경로 검출 7개·검출 수 제외 음성 대조 2개). 두 CI 명령은 각각 변이 전·복원 후 정상 종료 0이며, 추가 직접 회귀는 16/16이다. 자체 클러스터 종료 0. |
 | [현재 source 대조](evidence/T277-58-r95-source.json) | 실행 source 132개가 최종 파일과 모두 동일하다. migration 10개는 PR52 기준판과 바이트 동일·추가 0이며, origin/main 대비 migration·schema·DB src·server src·apps·workflow 차이 0을 확인했다. |
 
-기존 10개 migration·schema·DB src·API·운영 설정·CI workflow는 변경하지 않는다. 최신 승인 main `7eaa146`은 정상 merge로 인수했다. 원 PR52 기준과 새 main을 혼동하지 않으며, PR diff의 소유 변경은 DB 전용 시험·package 연결·보고뿐이다. 정책·상품 기준 핵심 가치의 변경은 없다.
+기존 10개 migration·schema·DB src·API·운영 설정·CI workflow는 변경하지 않는다. 승인 main `7eaa146`을 인수한 뒤, push 시점의 문서 main `3ec4143`도 정상 merge했다. 후자는 문서·위키만 바뀌었고 실행 source 132개는 V1과 바이트 동일하다. 위키 충돌은 양쪽 원문을 union한 후 완전히 동일한 중복 사본만 제거해 서로 다른 줄은 모두 보존했다. 원 PR52 기준과 새 main을 혼동하지 않으며, PR diff의 소유 변경은 DB 전용 시험·package 연결·보고뿐이다. 정책·상품 기준 핵심 가치의 변경은 없다.
 
 `wiki/log.md`의 다른 작업 세 줄(T277-59·T277-43·T236-71)은 이전 작업에서 **wiki-flush가 생성한 대기 기록**이다. 이번 검수 수정에서 임의 삭제·재작성하지 않고 그대로 유지한다. PR 본문에도 이 출처를 명시한다.
 

@@ -279,5 +279,7 @@
     "새 head 원격 CI 7잡 확인은 PR 본문 참조",
     "개발 총괄 R95 재검수·병합",
     "조정자 원장/항목 종료"
-  ]
+  ],
+  "post_verification_main": "3ec41430d8a7c124b10e75d512e7b752cb08dfe4",
+  "post_verification_merge": "문서·위키만 인수, 실행 source 132개 바이트 동일; 위키 union의 완전히 동일한 중복 사본만 제거해 서로 다른 원문 줄은 모두 보존"
 }
