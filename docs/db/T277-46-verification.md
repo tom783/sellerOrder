@@ -46,3 +46,11 @@ PR68은 c26897c로 병합됐고 b81a923에서 정상 merge했다. SERVICE_SPEC·
 새 정책 V2 재실행 `r100-v2-02`는 clean b043b5d에서 전체 DB/양식13변이/신원5+11변이·migration/initial·schema/types·보관/복원까지 성공했으나 G11 시각 교정 뒤 남긴 미사용 insert import로 lint가 실패했다. 해당 import를 제거한 전체 pnpm lint는 종료0이다. [두 번째 실패 근거](evidence/T277-46-r100-v2-02.json)를 보존하며 같은 원인 세 번째 V2 실행 전 질문 지시에 따라 추가 전수 실행은 중단한다. 원격65ec764의 CI49327561756은6잡 성공·static의 gitleaks1건 실패여서 탐지값을 노출하지 않고 근거를 조사한다.
 
 CI49327561756 static의1건은 main1015-inputs.json의 api_head_observed 메타데이터 키 뒤에 놓인 공개 GitHub commit SHA를 generic-api-key로 인식한 오탐이다. 값/출처 commit은 보존하고 키 이름만 consumer_head_observed로 명확히 했다. CI/allowlist/검사 규칙을 바꾸지 않았다. 공식 SHA-256 대조한 동일 버전 gitleaks8.30.1로 현재 추적/추가 파일 snapshot을 검사해0건·종료0을 확인했다. [근거](evidence/T277-46-r100-gitleaks-v1.json). 미사용 import 제거 후 전체 lint/typecheck/audit도 종료0이다. 새 정책 기준 V2는2회 시도·1회 재실행 모두 실패 근거가 남아 있으며, 현재 수정 소스의 전체 V2 성공은 아직 없다. 세 번째 실행 전 코디네이터에 허용을 묻는다.
+
+최종 R97/R100 V2 `r100-v2-03 --v2 --mutations`는 clean source `a4b56bba26beacf4bedafc3e0b4f03ec5ab6d489`에서 **31명령 모두 종료0**이다. [실행 JSON](evidence/T277-46-r100-v2-03.json)·[로그](evidence/T277-46-r100-v2-03.log)·[최종 source/정책 대조](evidence/T277-46-r100-final-source.json)를 근거로 한다. 실제 PG17의 양식13/13·신원5/5+11/11 변이/복원·전체 DB/제한 권한/별도 연결 경합·기존/initial upgrade·보관/복원·schema/types·정적 검사·서버 unit/integration/contract·빌드·기획 동기화를 성공했다. 실행 전후 소스162파일과 기존SQL10개 hash가 일치한다. 이 새 정책 원인의 실행은3회, 재실행은2회이며 앞선 DB 이름 충돌/미사용 import 실패 근거도 보존했다. 세 번째 실행 전 질문 후 직접 판단 인계(msg_5cc89f79ecc6)를 받아 추가1회를 선택했으며 독립 검수/병합은 위임받지 않았다. PR68 병합판의 정책3파일이 확정 head와 같고, API에 먼저 전달한65ec764와 저장 계약/DDL/schema/types/codec/runbook은 같은 바이트다. 이후 변경은 전용 DB 이름과 G11 시험 시각 계산뿐이다.
+
+핵심 가치: 구성 미정을 수량0으로 합성하지 않고 행별 빈칸/제외·매칭 필요로 구분하며 정상 상품의 주문은 같은 차수로 처리한다(P6·P7·P8). 상품 아래 옵션 귀속과 품목명 모델을 유지하고 운영·실제 writer·독립 검수·병합은 실행하지 않았다.
+
+R102는 이미 진행 중인 세 번째 실행을 마지막 허용 재실행으로 계상했다. 재시작/병행은 없었고 [실제 시작 확인·이전 근거·수신 뒤 대조](evidence/T277-46-r102-execution-authority.json)를 분리했다. 이번 성공으로 추가 전수 실행 없이 증거·새 head CI 결과를 R97에 인계한다.
+
+최종 V2 뒤 원격 main은 bf92551(PR69)로 진행했다. 차이는 로컬 로그인 테스트5파일과 문서/증거·위키뿐이며 runtime/DB SQL/공개계약 변경은 없고 merge-tree 실제 충돌0이다. R102 마지막 검증 source/mainc26897c를 고정하여 추가 코드 통합/전수 실행 없이 새 PR head CI와 독립 검수에 이 사실을 넘긴다. [관찰·충돌 대조](evidence/T277-46-r102-later-main.json).

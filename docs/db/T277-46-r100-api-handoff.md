@@ -27,3 +27,11 @@ main1015의 역사SQL10개·신원 행동/restore/mutation·서버 테스트를 
 환경 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
 
 현재 검증 상태: 새 정책 V2 두 시도는 각각 AUTH-1 전용 DB 이름 충돌과 미사용 import lint에서 실패했다. DB/양식13변이/신원5+11변이/upgrade/보관은 두 시도에서 성공했고, 이름 분리·단일 DB clock 교정 뒤 환경 V120명령도 성공했다. 이후 import 제거의 전체 lint/typecheck/audit와 commit SHA 메타데이터 오탐 교정의 gitleaks0건을 확인했다. 현재 수정본 전체 V2 성공은 아직 없으며 작업 지시의 같은 원인 세 번째 실행 전 질문 기준에 따라 승인 답을 기다린다. API에 전달한65ec764 대비 DB 계약/SQL/schema/types/codec/runbook의 바이트는 유지되고 검사 준비/증거만 추가됐다.
+
+최종 R97/R100 V2 `r100-v2-03 --v2 --mutations`는 clean source `a4b56bba26beacf4bedafc3e0b4f03ec5ab6d489`에서 **31명령 모두 종료0**이다. [실행 JSON](evidence/T277-46-r100-v2-03.json)·[로그](evidence/T277-46-r100-v2-03.log)·[최종 source/정책 대조](evidence/T277-46-r100-final-source.json)를 근거로 한다. 실제 PG17의 양식13/13·신원5/5+11/11 변이/복원·전체 DB/제한 권한/별도 연결 경합·기존/initial upgrade·보관/복원·schema/types·정적 검사·서버 unit/integration/contract·빌드·기획 동기화를 성공했다. 실행 전후 소스162파일과 기존SQL10개 hash가 일치한다. 이 새 정책 원인의 실행은3회, 재실행은2회이며 앞선 DB 이름 충돌/미사용 import 실패 근거도 보존했다. 세 번째 실행 전 질문 후 직접 판단 인계(msg_5cc89f79ecc6)를 받아 추가1회를 선택했으며 독립 검수/병합은 위임받지 않았다. PR68 병합판의 정책3파일이 확정 head와 같고, API에 먼저 전달한65ec764와 저장 계약/DDL/schema/types/codec/runbook은 같은 바이트다. 이후 변경은 전용 DB 이름과 G11 시험 시각 계산뿐이다.
+
+핵심 가치: 구성 미정을 수량0으로 합성하지 않고 행별 빈칸/제외·매칭 필요로 구분하며 정상 상품의 주문은 같은 차수로 처리한다(P6·P7·P8). 상품 아래 옵션 귀속과 품목명 모델을 유지하고 운영·실제 writer·독립 검수·병합은 실행하지 않았다.
+
+R102는 이미 진행 중인 세 번째 실행을 마지막 허용 재실행으로 계상했다. 재시작/병행은 없었고 [실제 시작 확인·이전 근거·수신 뒤 대조](evidence/T277-46-r102-execution-authority.json)를 분리했다. 이번 성공으로 추가 전수 실행 없이 증거·새 head CI 결과를 R97에 인계한다.
+
+최종 V2 뒤 원격 main은 bf92551(PR69)로 진행했다. 차이는 로컬 로그인 테스트5파일과 문서/증거·위키뿐이며 runtime/DB SQL/공개계약 변경은 없고 merge-tree 실제 충돌0이다. R102 마지막 검증 source/mainc26897c를 고정하여 추가 코드 통합/전수 실행 없이 새 PR head CI와 독립 검수에 이 사실을 넘긴다. [관찰·충돌 대조](evidence/T277-46-r102-later-main.json).

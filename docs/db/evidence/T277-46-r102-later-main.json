@@ -1,0 +1,31 @@
+{
+  "task": "T277-46",
+  "observed_at": "2026-12-14T16:14:37.066948+00:00",
+  "validated_main": "c26897c4dfae8e1be89835d0c1c1f374274db8c3",
+  "later_observed_main": "bf9255116e5703e70b61f7352783d513cff7542c",
+  "later_changes": [
+    "apps/web/app/development-server.test.ts",
+    "apps/web/app/v1/[...path]/route.test.ts",
+    "docs/LOCAL.md",
+    "docs/verification/T277-64.md",
+    "docs/verification/evidence/T277-64/22db909-login.png",
+    "docs/verification/evidence/T277-64/22db909-signup-consents.png",
+    "docs/verification/evidence/T277-64/browser.json",
+    "docs/verification/evidence/T277-64/lint.log",
+    "docs/verification/evidence/T277-64/local-results.json",
+    "docs/verification/evidence/T277-64/mutation-results.json",
+    "docs/verification/evidence/T277-64/typecheck.log",
+    "docs/verification/evidence/T277-64/unit.log",
+    "packages/server/src/local-test-consents.test.ts",
+    "packages/server/src/local-test-login.defenses.test.ts",
+    "packages/server/src/local-web-server.test.ts",
+    "wiki/log.md"
+  ],
+  "runtime_sql_public_contract_changes": false,
+  "merge_tree_check": {
+    "command": "git merge-tree --write-tree HEAD origin/main",
+    "exit": 0,
+    "conflicts": false
+  },
+  "decision": "R102 마지막 검증 source를 고정·후속 테스트/문서를 추가 통합하거나 전수검증 재실행하지 않음·PR 새 head의 CI와 R97 독립 검수에 관찰 사실 인계"
+}
