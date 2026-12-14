@@ -278,6 +278,7 @@ export interface CommandReceiptsTable {
   expires_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  submission_transaction_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface ConnectionCollectionSettingsTable {
@@ -523,6 +524,10 @@ export interface IntakeLinesTable {
   field_confidence: JsonValue;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  order_form_id: string | null;
+  source_form_line_id: string | null;
+  form_display_price_krw: string | null;
+  submission_transaction_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface IntakesTable {
@@ -553,6 +558,7 @@ export interface IntakesTable {
   retention_base_at: Date | null;
   record_purge_due_at: Date | null;
   retention_policy_revision: Generated<string>;
+  submission_transaction_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface JobAttemptEventsTable {
@@ -867,6 +873,10 @@ export interface OrderFormLinesTable {
   position: number;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  selected_mapping_rule_id: ColumnType<string | null, undefined, never>;
+  selected_mapping_revision: ColumnType<string | null, undefined, never>;
+  selected_quantity_multiplier: ColumnType<number | null, undefined, never>;
+  selected_product_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface OrderFormsTable {

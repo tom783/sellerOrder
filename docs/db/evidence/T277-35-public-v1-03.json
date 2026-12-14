@@ -1,0 +1,112 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-yz139yfb/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27735-yz139yfb/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27735-yz139yfb/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-yz139yfb/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27735-yz139yfb/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27735-yz139yfb/socket",
+      "sellerorder_verify_public"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_public?host=/tmp/sellerorder-t27726-t27735-yz139yfb/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 389.646875ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.952958ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.569333ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 58.509625ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.089584ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 620.042µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 33.128458ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 4.116292ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 9.936666ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-public-order-concurrency.ts"
+    ],
+    "exit": 1,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 343.422708ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.870334ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.762458ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 53.858542ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.021875ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 592.792µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.670084ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.947833ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 8.835ms\n통과 PO14-MAPPING-FIRST 같은 옵션으로 새 매핑 교체→root 실제 대기→재검사 거부·receipt/접수0행\n통과 PO14-SUBMISSION-FIRST 제출 root 보유→매핑 writer 실제 대기→접수 commit 뒤 현재 매핑 변경 허용·원본 snapshot 보존\n통과 PO15-RETRY 같은 key 실제 UNIQUE 대기·rollback 뒤 새 접수 인계\n통과 PO15-DUPLICATE 같은 key 실제 UNIQUE 대기·단일 효과/기존 결과 참조\n",
+    "stderr": "/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694\n          Error.captureStackTrace(err)\n                ^\n\nerror: cannot ALTER TABLE \"order_form_lines\" because it has pending trigger events\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-35-%EA%B3%B5%EA%B0%9C%EC%A3%BC%EB%AC%B8-%EC%84%A0%ED%83%9D%EC%9B%90%EB%B3%B8/packages/db/scripts/verify-public-order-concurrency.ts:50:7 {\n  length: 142,\n  severity: 'ERROR',\n  code: '55006',\n  detail: undefined,\n  hint: undefined,\n  position: undefined,\n  internalPosition: undefined,\n  internalQuery: undefined,\n  where: undefined,\n  schema: undefined,\n  table: undefined,\n  column: undefined,\n  dataType: undefined,\n  constraint: undefined,\n  file: 'tablecmds.c',\n  line: '4323',\n  routine: 'CheckTableNotInUse'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/packages/db\n\n"
+  }
+]

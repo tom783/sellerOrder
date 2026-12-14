@@ -53,7 +53,7 @@ try {
   const before = { facts: (await upgraded.query(facts)).rows, functions: (await upgraded.query(functions)).rows, trigger: (await upgraded.query(trigger)).rows, catalog: (await upgraded.query(catalog)).rows };
   const original = (await upgraded.query("SELECT prosrc FROM pg_proc WHERE oid='so_unmatched_cancel_event()'::regprocedure")).rows[0].prosrc;
   await run("./migrations");
-  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 8);
+  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
   assert.deepEqual((await upgraded.query(facts)).rows, before.facts);
   const oldFunctionIds = new Set(before.functions.map(row => row.oid));
   assert.deepEqual((await upgraded.query(functions)).rows.filter(row => oldFunctionIds.has(row.oid)), before.functions, "기존 함수 OID/ACL/owner/search_path/SECURITY DEFINER 변경");
@@ -63,13 +63,13 @@ try {
   assert.notEqual(changed, original, "보강 guard 본문 미적용");
   assert.equal((await upgraded.query("SELECT has_function_privilege('sellerorder_app','so_unmatched_cancel_event()','EXECUTE') allowed")).rows[0].allowed, false);
   await run("./migrations");
-  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 8);
+  assert.equal((await upgraded.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
   for (const script of ["schema-snapshot.ts", "generate-types.ts"]) {
     const args = script === "generate-types.ts" ? ["--check"] : [];
     const r = await execute(process.execPath, [`scripts/${script}`, ...args], { env });
     process.stdout.write(r.stdout);
   }
-  process.stdout.write(`통과 R59 직전5→8 upgrade·기존 파일5개 hash·사실2행·함수${before.functions.length}개 OID/ACL/owner/search_path·deferred trigger·전이${before.catalog.length}행·재실행·schema/types 보존\n`);
+  process.stdout.write(`통과 R59 직전5→9 upgrade·기존 파일5개 hash·사실2행·함수${before.functions.length}개 OID/ACL/owner/search_path·deferred trigger·전이${before.catalog.length}행·재실행·schema/types 보존\n`);
 } finally {
   await upgraded?.end();
   await db.end();

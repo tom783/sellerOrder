@@ -1,0 +1,113 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-qzvjleyi/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27735-qzvjleyi/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27735-qzvjleyi/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-qzvjleyi/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27735-qzvjleyi/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27735-qzvjleyi/socket",
+      "sellerorder_verify_public"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_public?host=/tmp/sellerorder-t27726-t27735-qzvjleyi/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 326.376667ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.007584ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.563083ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 57.834125ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.167041ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 643.125µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 31.720458ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.818708ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost-followup.ts",
+      "--mutations"
+    ],
+    "exit": 1,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 347.775542ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.169959ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 114.93625ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 66.631333ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.295667ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 673.625µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 25.2425ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.506917ms\n통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각\n변이 검출 SC07-LOCK-TIME: ifError got unwanted exception: 공급가 서버 시각 경계 재시도\n통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 405.190125ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.549417ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.870292ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 62.684291ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.051333ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 628.042µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.389708ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.410708ms\n통과 SC13-ROOT-BEFORE-OPTION root 보유 A→공급가 B 실제 대기→A 옵션 잠금→commit, 교차 경합 순서 역전 없음\n변이 검출 SC13-ROOT-BEFORE-OPTION: ifError got unwanted exception: deadlock detected\n통과 SC13-ROOT-BEFORE-OPTION root 보유 A→공급가 B 실제 대기→A 옵션 잠금→commit, 교차 경합 순서 역전 없음\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 437.278625ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.64425ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.302042ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 76.121417ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.041958ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 565.584µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.327625ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.315084ms\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부\n통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit\n변이 검출 SC14-INSERT-GUARD-AMOUNT: 예상한 so_option_cost_insert_guard 거부가 없음\n",
+    "stderr": "node:events:505\n    throw er; // Unhandled 'error' event\n    ^\n\nerror: terminating connection due to administrator command\n    at parseErrorMessage (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:306:11)\n    at Parser.handlePacket (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:143:27)\n    at Parser.parse (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:37:38)\n    at Socket.<anonymous> (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/index.js:12:42)\n    at Socket.emit (node:events:514:20)\n    at addChunk (node:internal/streams/readable:605:12)\n    at readableAddChunkPushByteMode (node:internal/streams/readable:556:3)\n    at Socket.push (node:internal/streams/readable:436:5)\n    at Pipe.onStreamRead (node:internal/stream_base_commons:194:23)\nEmitted 'error' event on Client instance at:\n    at Client._handleErrorEvent (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:422:10)\n    at Client._handleErrorMessage (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:433:12)\n    at Connection.emit (node:events:514:20)\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/connection.js:143:12\n    at Parser.parse (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/parser.js:38:17)\n    at Socket.<anonymous> (/Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/node_modules/.pnpm/pg-protocol@1.16.1/node_modules/pg-protocol/dist/index.js:12:42)\n    at Socket.emit (node:events:514:20)\n    at addChunk (node:internal/streams/readable:605:12)\n    at readableAddChunkPushByteMode (node:internal/streams/readable:556:3)\n    at Socket.push (node:internal/streams/readable:436:5) {\n  length: 116,\n  severity: 'FATAL',\n  code: '57P01',\n  detail: undefined,\n  hint: undefined,\n  position: undefined,\n  internalPosition: undefined,\n  internalQuery: undefined,\n  where: undefined,\n  schema: undefined,\n  table: undefined,\n  column: undefined,\n  dataType: undefined,\n  constraint: undefined,\n  file: 'postgres.c',\n  line: '3322',\n  routine: 'ProcessInterrupts'\n}\n\nNode.js v26.15.0\nError: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL\n\n  × \"pnpm recursive exec\" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/packages/db\n\n"
+  }
+]

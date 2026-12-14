@@ -200,7 +200,23 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `desktop_push_subscriptions` | id, seller_id, user_id, endpoint_hash, encrypted_endpoint, encrypted_p256dh, encrypted_auth, device_type=pc, consented_at, updated_at, revoked_at?, provider_invalidated_at? | UNIQUE(seller_id,user_id,endpoint_hash), user=대표 owner FK. 로그인한 대표의 동의 후 등록, endpoint는 HTTPS/허용 서비스 검증 후 저장. 비밀 열은 전달 역할만 읽고 로그/일반 DTO 노출 금지. 자기 구독 삭제·권한 철회·공급자 무효 응답은 전달 중지+민감 구독값 제거. 알림/업무 원본은 유지 | DEC-017·register/removeDesktopSubscription·C-04 |
 | `order_forms`, `order_form_lines` | form(id,created_by_user_id,title,token_hash,expires_at?,revoked_at?); line(form_id,listing_id,sale_option_id,position) | token_hash UNIQUE, `(seller_id,form_id,listing_id)` UNIQUE·상품/옵션/listing 같은 소속 FK. seller가 선택한 판매 목록만, product는 option에서 JOIN. publicUrl은 최초 capability 발급 응답이며 원 토큰/URL 비저장. 제목·선택 목록 조회는 인증된 seller, 공개 조회는 유효 capability+선택 목록만 | FR-015·BR-013·C-04 |
 
-공개 form의 NULL 만료는 미정 정책을 표현하며 임의 기본 TTL을 두지 않는다. 공개 제출은 `intakes.order_form_id/submission_receipt_id`로 연결하고 submissionId는 그 intake ID를 공개용 접수 ID로 투영한다. 기존 선택 목록의 현재 소속·판매 가능성·가격을 제출 때 서버가 재검증하며 구매자 금액을 신뢰하지 않는다. 공개 제출자는 결제/판매자 확인을 기록하거나 다른 제출을 읽을 수 없다. 링크 폐기/만료는 새 조회·제출 차단이고 이미 접수한 주문 삭제가 아니다(9절).
+공개 form의 NULL 만료는 미정 정책을 표현하며 임의 기본 TTL을 두지 않는다. 공개 제출은 `intakes.order_form_id/submission_receipt_id`로 연결하고 submissionId는 intake ID를 공개용 접수 ID로 투영한다. 링크 폐기/만료는 새 조회·제출 차단이며 이미 접수한 주문 삭제가 아니다(9절).
+
+#### T277-35/R69 공개 선택 원본 저장 후속
+
+고정 입력은 [PR39 병합판](https://github.com/tom783/sellerOrder/pull/39)(기존 SQL 8개), API draft.4 공개 선택 절과 바이트가 같은 현재 공개 계약이다. [승인 조건](../db/evidence/T277-35-r69-approved.md)·[입력/checksum](../db/evidence/T277-35-inputs.json)·[검증 기록](../db/T277-35-public-selection-verification.md)·[실행/BE 인계](../db/T277-35-public-selection-handoff.md)를 함께 소비한다. 9번째 `20261214103000_public_order_selection.sql`은 개방 전에만 적용한다. 기존 form 접수 또는 이 operation receipt가 있으면 출처를 추정하지 않고55000으로 DDL 전체를 중단한다. 기존 선택 행은 원 값을 보존하고 새 snapshot 네 값은NULL로 남긴다.
+
+| 저장 사실 | 물리 보장·경계 |
+| --- | --- |
+| 선택 생성 당시 원본 | `order_form_lines.selected_mapping_rule_id/selected_mapping_revision/selected_quantity_multiplier/selected_product_id`를 DB가 발급한다. seller 포함 mapping/product FK는 ID의 소속만 고정하며 현재 매핑 retirement/새 판 생성·옵션의 상품 이동을 막지 않는다. 선택 ID/seller/form/listing/option 및 네 snapshot은 UPDATE 불변이다. 기존 매핑 승인 판 자체의 불변 guard도 유지한다. |
+| 접수의 구매 선택 | `intake_lines.order_form_id/source_form_line_id`와 `(seller,intake,form)→intakes`, `(seller,form,source_form_line,option)→order_form_lines` 복합 FK. `(seller,intake,source_form_line)` UNIQUE로 같은 제출의 동일 선택 중복을 막는다. 같은 옵션의 다른 listing은 다른 선택 ID로 함께 저장한다. |
+| 서버 표시가 | `intake_lines.form_display_price_krw`는 제출 때 해당 listing의 서버 표시가와 NULL-safe 대조한 불변 snapshot이다. NULL은 미상,0은 실제0이다. 수량을 곱해 실구매액/입금으로 만들지 않는다. G09-G의 일반 행별 실구매액/source 정책·저장은 별도다. |
+| 최초 원자 접수 | `command_receipts/intakes/intake_lines.submission_transaction_id`는 DB가 발급하는 xid8다. deferred guard가 같은 xid·public_form/form/submitPublicOrderForm·성공 receipt의 intake 결과 참조·최소1행·최초 확인필요와 판매자/입금 확인 모두NULL을 검사한다. 기존 접수됨 INSERT→TRN-INT-01/같은 transaction 사건→확인필요 전이를 보존한다. processing receipt만 commit하거나 행·완료가 빠지면 실패한다. |
+| 원본 수명 | 접수/form/선택/option/receipt 참조와 최초 표시가는 불변이며 참조 FK는 RESTRICT다. 공개 접수/행/receipt의 원본 DELETE는55000으로 실제 파기 후속을 요구한다. PII 가림 및 이후 대표 확인/입금은 기존 전이/보관 guard 아래 가능하며 원 선택을 바꾸지 않는다. T277-27/29·전체파기55000·실제 전체 파기 전 재가입 차단을 유지한다. |
+
+DB 행 guard는 새 행 INSERT 시 현재 활성 mapping의 **ID·revision·quantity_multiplier·product ID 전부**와 선택 snapshot을 비교하고 listing/option/product retirement 및 서버 표시가를 검사한다. snapshot NULL인 옛 선택도 거부한다. 이 저장 오류와 현재 선택 변경은 BE가 기존409 `ORDER_FORM_SELECTION_CHANGED`로 투영하며 새 HTTP 오류를 만들지 않는다. form에서 얻은 seller 문맥만 사용하고 공개 actor에 G11 user/로그인 문맥·`so_auth_lock_user`를 요구하지 않는다.
+
+이 비교 자체가 동시 writer와의 직렬화를 대신하지 않는다. BE는 동일 제출 transaction에서 현재 capability/form 만료·회수, 현재 선택·매핑/상품/옵션 소속·판매 가능성·서버 표시가를 재검사한다. 영향 root 집합을 구해 기존 G09 순서(상품→옵션→listing, 같은 순위는UUID 정렬)로 잠그고 집합/현재값을 다시 읽어 변경 시 전체 rollback한다. raw 판매 상태 해석·capability 인증·재생 권한·복호화·HTTP는 BE 인수다. 접수 당시 값은 재생 시 최신값으로 바꾸지 않는다. DB 시험의 잠금 재현은 실제 BE transaction 인수 완료가 아니다.
 
 로그인한 `users.id`는 owner actor의 ID이며, `sellers.owner_user_id`가 해당 업무 tenant로 연결한다. `auth_subject`는 인증 제공자의 식별자라 actor_id·seller_id·external_account_id·카카오 공유 방 ID로 쓰지 않는다. 세션의 principalId는 users.id다. 필수 동의 전 제한 세션은 동의/로그아웃에만 쓰며 seller 업무 접근을 주지 않는다. 연결 끊기/탈퇴는 가입 완료의 과거 사실을 지우는 대신 현재 접근을 차단하고 세션·기기 회수와 연결한다(6.5). 닉네임·동의 이력의 별도 보존 기간은 정하지 않는다.
 
@@ -596,6 +612,8 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 actor_type별 존재·tenant 관계는 하나의 다형 FK로 보장할 수 없다. P3는 저장 함수/제약 트리거로 실제 users+seller 소유/portal_grants/runner_devices/order_forms를 검사하고 일반 역할의 직접 receipt 삽입을 막는다. 독립 UUID FK 두 개가 소속을 보장한다고 보지 않는다. system 작업은 업무 key+jobs/outbox로 중복을 막고 공개 Idempotency-Key의 actor로 위장하지 않는다.
 
 공개 form receipt의 actor scope는 **form ID + 제출 Idempotency-Key**이며 anonymous 구매자 계정을 가정하지 않는다. UNIQUE(seller_id,public_form,form_id,operationId,제출 키)는 동일 form의 같은 제출 재전송만 합친다. 다른 form은 같은 키라도 별개, 다른 제출은 새 키다. receipt를 안다고 다른 제출이나 PII를 조회할 권한은 없다.
+
+T277-35/R69에서 `public_form + submitPublicOrderForm` receipt는 DB 발급 xid8·같은 form의 성공 접수·최소1행과 원자 완료해야 한다(§3.5). 공개 processing receipt 단독 commit·원 결과/지문/키/actor 변경·다음 transaction에서 행 추가는 거부한다. 실패는 receipt까지 rollback한다. 동일 key의 UNIQUE 경쟁자는 승자 commit 뒤 기존 결과를 재조회하고 digest 충돌을 BE가409로 처리한다. 승자 rollback이면 다음 요청이 같은 key를 새로 접수한다. 현재 capability/조회 범위 재인가 후 기존 참조만 재생하며 최신 매핑/표시가로 원 결과를 덮지 않는다. 인증/namespace 잠금/지문 비교·실제 HTTP 응답은 BE 책임이다.
 
 포털 HTTP `Idempotency-Key = supplier_replies.client_request_uuid`는 요청 전체의 같은 UUID다. 여러 행 회신은 receipt 하나에 각 대상의 supplier_reply를 연결하며, 기존 draft.2의 `(seller,grant,UUID)` 한 행 UNIQUE를 그대로 쓰면 두 번째 정상 행이 막히므로 대상까지 포함한다. 구체적으로 발주 회신은 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id)`, 회수 회신은 `(seller_id,grant_id,client_request_uuid,reply_kind,claim_id,order_item_id)`의 부분 UNIQUE·NOT NULL/XOR를 둔다. 다른 operation에서 UUID가 겹쳐도 업무 fact가 같은 경우는 중복 효과를 만들지 않는다. 검증 실패·성공 행 참조/현재 판은 receipt의 비민감 결과 참조에 남기고 성공 행 재전송은 다시 반영하지 않는다. 정확 RowReceipt 재생 저장 형식은 11.3의 API-KG-06 수렴 대상이다.
 
@@ -1324,7 +1342,7 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 
 ##### 11.2.2-e GAP-10·11의 저장 보강/표현 차이/후속 관문
 
-**GAP-10 미수렴:** createOrderForm 입력은 listingIds 선택 목록인데 응답 OrderForm.lines는 IntakeLine[]라 quantity>=1와 saleAmount(키 필수·값 nullable)를 요구한다. DB의 order_forms/order_form_lines는 판매 목록/옵션/순서를 저장하며, 구매 수량/금액은 제출 intakes/lines의 사실이다. 구매가 없는 선택 목록에 수량1·금액0을 만들지 않는다. 선택 목록 DTO 분리 또는 응답 의미 교정은 **API author(풀스택) 주관**, DB 설계는 FK/조회 검토, BE는 공개 제출 경계 협업으로 제안한다. **공개 form 모듈 타입 생성/구현 전에** API/YAML의 필드/required·null 및 create/getPublic 응답·공개 제출 연결을 맞춰야 한다. form/선택 목록/접수 FK의 저장 공백은 해소됐으며 기본 만료·폐기 초안 PII는 기존 GAP-02/약관 관문을 유지한다.
+**GAP-10 현재 경계(T277-35/R69):** API draft.4의 `OrderFormListing`으로 선택 목록과 구매 입력이 분리됐다. 지정 공개 절은 현재 API draft.6과 바이트가 같다. 구매 없는 목록에 수량1/금액0을 만들지 않는다. §3.5의 후속 migration은 선택 생성 당시 매핑/상품 snapshot, 접수 행의 seller/form/선택/option 복합 FK·UNIQUE·참조/표시가 불변·원자 receipt/intake/lines·최초 두확인NULL을 구현한다. 옛 snapshot NULL/현재 매핑 네 항목 중 차이·판매 가능성 변화는 기존409 `ORDER_FORM_SELECTION_CHANGED`로 BE가 투영한다. 공개 제출을 열기 전 실제 BE 인증·G09 root 잠금 뒤 현재 소속/판매 가능성/서버 가격 재검사·재생/현재 권한·실패 transaction을 인수해야 한다. 저장 제약의 로컬 검증과 HTTP/공개 개방 완료를 구분한다. 기본 만료·공개 노출·T277-27/29는 기존 관문을 유지한다.
 
 **GAP-11 저장 설계 보강됨:** B1의 user 기준 가입 receipt와 동일키/digest/결과참조, B2의 세 판·세 boolean/명시 decline·서버 사건 시각, M4의 OIDC 단일 거래·signup/owner 발급/교체, M1의 연결 판·inbox·종료 하위 단계/attempt·재처리는 draft.4 §3.1·3.6·4·6.5·6.6에 있다. M2의 명령 stable identity·M3의 bigint 복구 세대도 유지한다. 이 저장 설계를 다시 미구현 계약 공백으로 쓰지 않으며, **2회차 R27 검토와 실제 DB/HTTP/OIDC/카카오·응답 유실/경합 시험은 아직 미통과**다.
 

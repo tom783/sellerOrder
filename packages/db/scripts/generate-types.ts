@@ -63,7 +63,7 @@ try {
       if (!col.not_null) selected += " | null";
       if (col.generated) {
         selected = `ColumnType<${selected}, never, never>`;
-      } else if (col.column_name === "mutation_revision" || col.column_name === "enqueue_transaction_id" || (table === "runner_commands" && col.column_name === "check_sequence")) {
+      } else if (col.column_name === "mutation_revision" || col.column_name === "submission_transaction_id" || (table === "order_form_lines" && col.column_name.startsWith("selected_")) || col.column_name === "enqueue_transaction_id" || (table === "runner_commands" && col.column_name === "check_sequence")) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if (immutable.has(table)) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;

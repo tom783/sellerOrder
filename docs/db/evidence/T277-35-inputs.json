@@ -1,0 +1,66 @@
+{
+  "inputCommit": "3d980e42d01d7d828dd8356c8de394d2f84377ef",
+  "branch": "tom783/T277-35-공개주문-선택원본",
+  "originalMigrations": [
+    {
+      "file": "20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "file": "20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "file": "20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "file": "20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "file": "20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "file": "20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "file": "20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "file": "20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    }
+  ],
+  "apiPublicSectionUnchangedFromDraft4": true,
+  "review": {
+    "url": "https://github.com/tom783/sellerOrder/pull/39#issuecomment-7683348859",
+    "body": "개발 총괄 병합 확인(G2): head 0b14a86, [동일 head CI](https://github.com/tom783/sellerOrder/actions/runs/49182299934) 7잡 SUCCESS.\n\n독립 검수: 막는 문제 없음. R67 조건과 구현 일치(so_write_option_cost는 so_auth_lock_user 미호출·seller 문맥과 승인 대표만 검사, G09 선잠금→영향 집합 재확인 40001→옵션 FOR UPDATE→CAS→잠금 뒤 clock_timestamp, 같은 숫자 무변경·비움 뒤 재입력 새 판·0/NULL 구분, so_option_cost_at 정렬·최초판 fallback·cleared 비필터·paid_at NULL 미상). app INSERT 회수·RLS FORCE·search_path 고정·PUBLIC EXECUTE 없음. 기존 7개 migration 무변경, API/OpenAPI·BE diff 0, schema/ACL/checksum 차이 0, history 8, 7→8·초기판 upgrade, down 55000. PR37 표적 변이 3종 모두 검출. PG17.12 격리 재실행 전부 exit 0, server integration 16/16, 변이 18종 중 15종 검출.\n\n후속(다음 DB PR):\n1. 잠금 뒤 시각 채택 시험 공백: SC07은 대기자가 승자 commit 뒤 진입해 \"잠금 전 시각\" 변이를 놓침. 대기자가 먼저 진입하고 승자가 나중에 시각을 잡는 순서로 보강.\n2. 옵션을 root보다 먼저 잠그는 순서 역전을 잡는 교차 경합 시험 추가.\n3. insert guard 값·시각 대조(owner 직접 INSERT) 시험 추가.\n4. TRN-PRD-11 사건·receipt 원자화는 BE(MAP-3) 인수 조건으로 유지.\n"
+  },
+  "inputFiles": [
+    {
+      "file": "docs/contracts/DB.md",
+      "sha256": "6d13443b2dc42ce15c194fe6bfc5b385fec796e37a453da4e0fb3cf962a3ca6b"
+    },
+    {
+      "file": "docs/contracts/API.md",
+      "sha256": "937d518ce36ec0d2137aa4191bb401abe8a8b95faf384b3afcf133a4f95a3008"
+    },
+    {
+      "file": "docs/contracts/openapi.yaml",
+      "sha256": "dfe481b2173b9870cb49c0c14f4d3dad1c9729e7b73eadd79a4c522c18ef71d7"
+    },
+    {
+      "file": "docs/CORE_VALUE.md",
+      "sha256": "1ca43f3ca778011d1edf65fa571323d06d132ebb125c8211e869d7df0ab75e1c"
+    },
+    {
+      "file": "docs/db/T277-17-r39-review.md",
+      "sha256": "444498d8c596b5cc347d58a16947820697bd58233235c98b1390be10f39b68da"
+    }
+  ],
+  "originalEightMatchSchemaSecurity": true
+}

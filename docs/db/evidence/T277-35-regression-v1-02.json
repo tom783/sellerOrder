@@ -1,0 +1,150 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-4_et84b1/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27735-4_et84b1/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27735-4_et84b1/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-4_et84b1/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27735-4_et84b1/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27735-4_et84b1/socket",
+      "sellerorder_verify_public"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_public?host=/tmp/sellerorder-t27726-t27735-4_et84b1/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 332.097459ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.786041ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 115.895125ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.274ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.114ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 663.167µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 148.92375ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 4.091083ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 8.663666ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27735-4_et84b1/socket",
+      "-O",
+      "sellerorder_owner",
+      "sellerorder_verify_migrations"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:verify:migrations"
+    ],
+    "exit": 0,
+    "stdout": "M05 대상 sellerorder_verify_migrations, PostgreSQL 17.12, TCP 수신 없음\ninitial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 334.468042ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.621625ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.839917ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 54.342042ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.066458ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 640µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 22.388875ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.277667ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 8.46025ms\n[X] 20261213133000_initial.sql\n[X] 20261213140000_snapshot_context_and_function_defaults.sql\n[X] 20261213143000_order_retention.sql\n[X] 20261214021000_g09_core.sql\n[X] 20261214043600_unmatched_cancel.sql\n[X] 20261214060000_unmatched_cancel_evidence.sql\n[X] 20261214063000_auth_lifecycle.sql\n[X] 20261214090000_supply_cost_intervals.sql\n[X] 20261214103000_public_order_selection.sql\n\nApplied: 9\nPending: 0\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\nKysely 타입 92개 테이블 일치\n대상 sellerorder_verify_migrations, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부\n통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부\n통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant\n통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부\n통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부\n통과 07 V01 음수 수량 CHECK 거부\n통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존\n통과 09 V01 음수 금액과 bigint 범위 초과 거부\n통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립\n통과 11 V02 상품주문 활성 이행 하나\n통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부\n통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능\n통과 14 V03 송장과 다른 상품주문 소속 연결 거부\n통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부\n통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부\n통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용\n통과 18 V05 타 판매자 owner actor 거부\n통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부\n통과 20 V05 receipt scope UNIQUE와 operation 분리\n통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부\n통과 22 V08 사건 없는 허용 전이도 commit 시 거부\n통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영\n통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가\n통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback\n통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부\n통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용\n통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부\n통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부\n통과 30 V04 판매자당 미회수 기기 하나\n통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부\n통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부\n통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부\n통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로\n통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증\n통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존\n통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용\n통과 38 V12 필수 동의 없는 가입 완료 거부\n통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부\n통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합\n통과 41 V13 공개 form에는 구매 수량/금액 열이 없음\n통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부\n통과 43 V06 회신 line/item과 receipt UUID 불일치 거부\n통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음\n통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부\n통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립\n통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치\n통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부\n통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부\n통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부\n통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용\n통과 52 V01 최종 부모 없는 참조는 FK 거부\n최종 52개 통과, 전체 검증 데이터 rollback\nmigration 재실행: 적용 이력 9개 유지\n차단 확인: DDL drift\n차단 확인: 민감 테이블 ACL drift\n차단 확인: 함수 기본 ACL drift (전역)\n차단 확인: 함수 기본 ACL drift (IN SCHEMA public )\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\n차단 확인: 데이터가 있는 최신 추가 revision의 down\n차단 확인: 빈 DB도 최신 추가 revision의 down\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\nKysely 타입 92개 테이블 일치\n대상 sellerorder_verify_migrations, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부\n통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부\n통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant\n통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부\n통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부\n통과 07 V01 음수 수량 CHECK 거부\n통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존\n통과 09 V01 음수 금액과 bigint 범위 초과 거부\n통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립\n통과 11 V02 상품주문 활성 이행 하나\n통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부\n통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능\n통과 14 V03 송장과 다른 상품주문 소속 연결 거부\n통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부\n통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부\n통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용\n통과 18 V05 타 판매자 owner actor 거부\n통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부\n통과 20 V05 receipt scope UNIQUE와 operation 분리\n통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부\n통과 22 V08 사건 없는 허용 전이도 commit 시 거부\n통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영\n통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가\n통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback\n통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부\n통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용\n통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부\n통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부\n통과 30 V04 판매자당 미회수 기기 하나\n통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부\n통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부\n통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부\n통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로\n통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증\n통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존\n통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용\n통과 38 V12 필수 동의 없는 가입 완료 거부\n통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부\n통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합\n통과 41 V13 공개 form에는 구매 수량/금액 열이 없음\n통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부\n통과 43 V06 회신 line/item과 receipt UUID 불일치 거부\n통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음\n통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부\n통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립\n통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치\n통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부\n통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부\n통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부\n통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용\n통과 52 V01 최종 부모 없는 참조는 FK 거부\n최종 52개 통과, 전체 검증 데이터 rollback\nM05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0\n격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 333.410167ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.815208ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 115.672458ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 63.441625ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.51075ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 1.2645ms\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 24.420417ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.518166ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 9.026542ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\nKysely 타입 92개 테이블 일치\n통과 sellerorder_verifyg_aefeaaaedffc_upgrade: 선행3개→G09 upgrade·원 사건/NULL/참조/기존FK OID 및 동작 보존·미상 입력 인수 차단·재실행/schema/type 일치\n격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 341.526875ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.661667ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 113.29775ms\nApplying: 20261214021000_g09_core.sql\nError: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록 조사 필요 (55000)\n통과 sellerorder_verifyg_ededeecbbdbcdae_invalid: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 336.267791ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.657166ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.084791ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.497292ms\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 345.505334ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.755084ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 119.603208ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 4.321792ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 894.5µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 25.847333ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.8865ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 9.016667ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\nKysely 타입 92개 테이블 일치\n통과 R58 직전4revision→9 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types\n통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구\n통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구\n통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존\n통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 350.049541ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.534417ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 112.939ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 54.985833ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.219791ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 2.556292ms\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 25.403375ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.827791ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 9.686375ms\nschema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 9개 일치\nKysely 타입 92개 테이블 일치\n통과 R59 직전5→9 upgrade·기존 파일5개 hash·사실2행·함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행·재실행·schema/types 보존\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 348.485375ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.633208ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 121.069958ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 53.97225ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 1.977917ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 571.208µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 38.067625ms\n통과 A01 실제6→7 upgrade·기존6개 checksum·과거 TTL/사실 보존·함수86개 OID/ACL(세션 guard 본문 교체만)·기존FK/지연 trigger·권한 의도변경3표·재실행·legacy 회수\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 342.084917ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.428625ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 115.277084ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 54.610084ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.069958ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 554µs\nApplying: 20261214063000_auth_lifecycle.sql\n\nError: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)\n통과 A12 실제 불명 최초T closure:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 378.593708ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.305833ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 126.903834ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.9385ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.073041ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 614.083µs\nApplying: 20261214063000_auth_lifecycle.sql\n\nError: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)\n통과 A12 실제 불명 최초T marker:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 367.003334ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.963375ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 146.038542ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.014959ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.126917ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 676.791µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 22.936417ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 6.818542ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 9.553167ms\n통과 SC01/02/05/12 지정7→9 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 346.070958ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.894125ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 121.832667ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.184ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.12475ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 654µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 24.822667ms\n통과 SC02 사전점검 최초판 부재 55000·7개 이력/원 사실 보존·전체 DDL rollback\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 364.899125ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.920667ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 124.687916ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.65175ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.016333ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 584.792µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 25.486125ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.563709ms\nApplying: 20261214103000_public_order_selection.sql\nApplied: 20261214103000_public_order_selection.sql in 12.557208ms\n통과 PO17-UPGRADE 지정8→9·재실행/history9·기존 선택/함수 본문/OID/ACL/search_path 보존·옛 snapshot NULL/제출 거부(HTTP409 BE 인수)\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 372.205833ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.370833ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 125.022708ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.525542ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.466333ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 995.833µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 24.885083ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 4.19125ms\n통과 PO17-PREFLIGHT 기존 form 접수/receipt55000·원 사실/history8·DDL 전체 rollback·추정 보정0\n",
+    "stderr": "$ node scripts/verify-migrations.ts && node scripts/verify-g09-upgrade.ts && node scripts/verify-r58-upgrade.ts && node scripts/verify-r59-upgrade.ts && node scripts/verify-g11-upgrade.ts && node scripts/verify-supply-cost-upgrade.ts && node scripts/verify-public-order-upgrade.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "ci:integration"
+    ],
+    "exit": 0,
+    "stdout": "\n RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-35-공개주문-선택원본/packages/server\n\n\n Test Files  1 passed (1)\n      Tests  16 passed (16)\n   Start at  09:39:17\n   Duration  2.76s (tests 89%, import 8%, transform 3%)\n\n",
+    "stderr": "$ pnpm --filter @sellerorder/server integration\n$ vitest run --config vitest.integration.config.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "lint"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "$ eslint .\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "typecheck"
+    ],
+    "exit": 0,
+    "stdout": "apps/local typecheck$ tsc --noEmit\npackages/db typecheck$ tsc --noEmit\npackages/contracts typecheck$ tsc --noEmit\napps/local typecheck: Done\npackages/contracts typecheck: Done\npackages/db typecheck: Done\npackages/server typecheck$ tsc --noEmit\npackages/server typecheck: Done\napps/web typecheck$ tsc --noEmit\napps/worker typecheck$ tsc --noEmit\napps/web typecheck: Done\napps/worker typecheck: Done\n",
+    "stderr": "$ pnpm -r --if-present typecheck\n"
+  }
+]
