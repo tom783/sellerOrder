@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -77,6 +77,20 @@ describe("키 파일 읽기", () => {
     const linkedDir = join(folder, "linked");
     await symlink(directory, linkedDir);
     await expect(readKeyFile(join(linkedDir, "toss-poc-keys.json"))).rejects.toThrow("심볼릭 링크");
+  });
+
+  it("하드링크(링크 수 2 이상)는 원래 이름·다른 이름 모두 거부하고 오류에 값·경로가 없다", async () => {
+    await fill();
+    const alias = join(directory, "hardlink.json");
+    await link(file, alias);
+    for (const path of [file, alias]) {
+      const error = await readKeyFile(path).then(() => new Error("성공하면 안 됨"), (e: unknown) => e as Error);
+      expect(error.message).toContain("링크 1개");
+      expect(error.message).not.toContain(sentinel);
+      expect(error.message).not.toContain(folder);
+    }
+    await rm(alias);
+    expect((await readKeyFile(file)).credentials?.accessKey).toBe(sentinel);
   });
 
   it("상대 경로·JSON 이 아닌 본문을 거부한다", async () => {

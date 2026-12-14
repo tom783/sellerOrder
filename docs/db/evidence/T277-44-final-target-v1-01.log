@@ -1,0 +1,365 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-44-local-identity-db@756171b403bb81379434167fc12ec527a5382c19 · 분류 final-target-v1-01 · 전용 PG17 /tmp/sellerorder-t27726-t27744-i2ps7b_e · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t27744-i2ps7b_e/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27744-i2ps7b_e/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27744-i2ps7b_e/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27744-i2ps7b_e/data -l /tmp/sellerorder-t27726-t27744-i2ps7b_e/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_local
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 385.076167ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 9.189916ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 127.05075ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.681834ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.440583ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 776.791µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 56.4195ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.899625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.575ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.615666ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-local-identity.ts --mutations
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 401.564167ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.210584ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.885417ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.855584ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.350333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 710.542µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.756875ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.724583ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.869583ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.437667ms
+통과 L02 기본 비활성 user 생성: 42501/so_lock_local_identity_gate
+통과 L02 GUC·임시 gate 위장: 42501/so_lock_local_identity_gate
+통과 L01 runtime 등록 함수: 42501/권한·제약
+통과 L01 runtime gate 쓰기: 42501/권한·제약
+통과 L02 다른 이름의 등록: 42501/so_register_local_identity_database
+통과 L05 동의 전 업무 접근: 42501/so_assert_auth_access
+통과 L05 제한 세션 로그아웃: 42501/so_assert_auth_access
+통과 L04 원인 없음: 23514/권한·제약
+통과 L04 사건만 commit: 23503/권한·제약
+통과 L01 서버 시각 직접 입력: 42501/권한·제약
+통과 L04 확인 사건 UPDATE: 42501/권한·제약
+통과 L04 세션 원인 변경: 23514/so_local_identity_session_guard
+통과 L03 비정규 접두 LOCAL-TEST:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local-test:AUTH-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local-test: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두  local-test:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local_test:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 localtest:: 23514/so_local_identity_namespace_guard
+통과 L03 local user 일반 provider: 23514/so_local_identity_namespace_guard
+통과 L03 local app OIDC: 23514/so_local_identity_oidc_guard
+통과 L03 일반 OIDC의 local verified user: 23514/so_local_identity_oidc_guard
+통과 L04 다른 user 확인 사건: 42501/so_auth_lock_user
+통과 L04 연결판 snapshot 혼용: 23514/so_local_identity_verification_guard
+통과 L04 다른 결과 세션 및 회수 위장: 23514/so_local_identity_session_guard
+통과 L07 제한 세션 상한: 23514/so_auth_session_snapshot
+통과 L07 정각 만료 새 세션: 23514/so_auth_session_snapshot
+통과 L05  교체된 signup 접근: 42501/so_assert_auth_access
+통과 L05 같은 키 다른 digest: 23514/so_confirm_consent_receipt
+통과 L04 다음 transaction proof 재사용: 23514/so_local_identity_session_guard
+통과 L06 판 교체 뒤 기존 owner: 42501/so_assert_auth_access
+통과 L06 동의 없는 새 owner: 23514/so_session_guard
+통과 L06 reconsent 업무 거부: 42501/so_assert_auth_access
+통과 L02 해제 뒤 기존 local owner: 42501/so_lock_local_identity_gate
+통과 L02 해제 뒤 local 발급: 42501/so_lock_local_identity_gate
+통과 L03 일반 user local provider: 23514/so_local_identity_namespace_guard
+통과 L03 일반 user local 확인 사건: 23514/so_local_identity_verification_guard
+통과 L04 두 발급 원인: 23514/권한·제약
+통과 L04 확인 시각과 발급 시각 분리: 23514/so_local_identity_session_guard
+통과 L07 로그아웃 뒤 local owner: 42501/so_assert_auth_access
+통과 L01 sellerorder_app 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_app 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_app owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_connector 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_connector 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_connector owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery owner 역할 상승 거부: 42501/권한·제약
+L01~L07 실제 제한 LOGIN·가입/owner/재동의 공통 경로·gate 없는 기존 OIDC 성공
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 360.780791ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.020875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 115.291625ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.148709ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.028375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 596.458µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.795458ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.451459ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.786667ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.993625ms
+통과 변이 gate 비활성 접근: 42501/so_lock_local_identity_gate
+변이 검출 LOCAL-GATE: 변이 gate 비활성 접근: 거부되지 않음
+통과 변이 gate 비활성 접근: 42501/so_lock_local_identity_gate
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 375.940125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.697625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 112.444375ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.030833ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.086625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 625.625µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.305208ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.290834ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.761291ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.254791ms
+통과 변이 namespace 교차: 23514/so_local_identity_namespace_guard
+변이 검출 LOCAL-NAMESPACE: 변이 namespace 교차: 거부되지 않음
+통과 변이 namespace 교차: 23514/so_local_identity_namespace_guard
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 382.791834ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 8.043666ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 127.53975ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.208292ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.03325ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 615µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.41825ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.454ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.409375ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.163917ms
+통과 변이 OIDC local app: 23514/so_local_identity_oidc_guard
+변이 검출 LOCAL-OIDC: 변이 OIDC local app: 거부되지 않음
+통과 변이 OIDC local app: 23514/so_local_identity_oidc_guard
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 427.197666ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 17.404542ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 124.198042ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 69.450417ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.8915ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 830.875µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.890583ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.039458ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.165875ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.764541ms
+통과 변이 다음 transaction 재사용: 23514/so_local_identity_session_guard
+변이 검출 LOCAL-XID: duplicate key value violates unique constraint "seller_sessions_pkey"
+통과 변이 다음 transaction 재사용: 23514/so_local_identity_session_guard
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 460.249667ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 8.172958ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 178.09325ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 71.946417ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.371125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 725µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.96475ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.749416ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.678292ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 12.270083ms
+통과 변이 결과 역참조: 23514/so_local_identity_result_guard
+변이 검출 LOCAL-RESULT: 변이 결과 역참조: 거부되지 않음
+통과 변이 결과 역참조: 23514/so_local_identity_result_guard
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 701.607ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 11.442209ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.466833ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 86.438208ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.843416ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 918.208µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 30.7375ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.526167ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.957667ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 13.397041ms
+통과 변이 현재 접근 gate: 42501/so_lock_local_identity_gate
+변이 검출 LOCAL-CURRENT-GATE: 변이 현재 접근 gate: 거부되지 않음
+통과 변이 현재 접근 gate: 42501/so_lock_local_identity_gate
+통과 L01~L04 회귀 변이 6/6 검출·함수 OID/ACL 복원
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-local-identity-concurrency.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 495.938917ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 9.786834ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 151.197ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 82.42525ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.364042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 998.208µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 34.930125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 5.692125ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 13.550166ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 13.878833ms
+통과 L08 gate 공유→해제 배타 실제 대기·해제 뒤 기존 owner 거부
+통과 L08 두 제한 LOGIN의 동일 확인 ID 경합·결과1개
+통과 L08 fence 활성화→발급 실제 대기·낡은 manifest 거부·공통 재동의 성공
+통과 L07 마지막 fence 잠금 대기 후 local 발급 만료 거부
+통과 L08 최초 종료→local 발급 실제 user 잠금 직렬화·신규 효과0
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-local-identity-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 709.626708ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 11.880875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 141.430916ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 80.991417ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.401542ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 811.25µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 29.633833ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.051333ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.893583ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 15.710708ms
+통과 L10 직전9→10 normal: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 466.154333ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 15.818333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 163.731459ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 74.84475ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.424625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 710.959µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 28.447625ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.996375ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 12.963333ms
+통과 L10 직전9→10 polluted: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27744-i2ps7b_e/data stop -m fast
+waiting for server to shut down..... done
+server stopped
+
+exit=0

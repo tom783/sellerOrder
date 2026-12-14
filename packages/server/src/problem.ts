@@ -13,8 +13,17 @@ export class ApiError extends Error {
 
 export function requestId(): string { return randomUUID(); }
 
+/** Allowlisted categories only: never serialize an Error, SQLSTATE, stack or input. */
+function unexpectedCategory(error: unknown): string {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (code === "57014" || code === "25P03") return "database_timeout";
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return "database_failure";
+  return "internal_failure";
+}
+
 /** Never send database messages, request values, cookies or stack traces to clients. */
 export function problemResponse(error: unknown, traceId = requestId()): Response {
+  if (!(error instanceof ApiError)) console.error(JSON.stringify({ event: "request_failed", traceId, category: unexpectedCategory(error) }));
   const failure = error instanceof ApiError ? error : new ApiError("TEMPORARILY_UNAVAILABLE");
   const status = errorStatus[failure.code];
   const retryAfterSeconds = status === 429 ? (failure.options.retryAfterSeconds ?? 1) : failure.options.retryAfterSeconds;

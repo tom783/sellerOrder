@@ -21,7 +21,7 @@ try {
   const port = address.port; await new Promise<void>(resolve => reservation.close(() => resolve()));
   const base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [fileURLToPath(new URL("../../../apps/web/.next/standalone/apps/web/server.js", import.meta.url))], {
-    env: { ...process.env, DATABASE_URL: test.appUrl, HOSTNAME: "127.0.0.1", PORT: String(port) }, stdio: "pipe",
+    env: { ...process.env, DATABASE_URL: test.appUrl, CONSENT_MANIFEST_DIGEST: test.manifestDigest, HOSTNAME: "127.0.0.1", PORT: String(port) }, stdio: "pipe",
   });
   let ready = false;
   for (let count = 0; count < 100; count++) {
@@ -45,6 +45,8 @@ try {
   process.stdout.write("통과: 빌드된 Next에서 회수 세션 재검사 401\n");
   assert.equal((await fetch(`${base}/v1/runner/jobs`)).status, 404);
   process.stdout.write("통과: web의 worker 전용 경로 거부 404\n");
+  assert.equal((await fetch(`${base}/v1/fixture`, { method: "POST", body: "{}" })).status, 404);
+  process.stdout.write("통과: 운영 빌드에 쓰기 검증 전용 route 없음 404\n");
 } finally {
   if (child && child.exitCode === null) { child.kill("SIGTERM"); await once(child, "exit"); }
   await test.close();

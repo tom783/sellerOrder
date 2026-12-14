@@ -9,6 +9,7 @@ import pg from "pg";
 import type { Database } from "@sellerorder/db";
 import { commandSchema, commandReceiptSchema, problemSchema } from "@sellerorder/contracts";
 import { fixture } from "./pg-fixture.ts";
+import { OwnerSessions } from "../src/auth.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { StateChanges, expectedRevision } from "../src/state-changes.ts";
 import { TenantTransactions } from "../src/transaction.ts";
@@ -22,13 +23,15 @@ let a: Owner, b: Owner, api: OwnerApi, server: Server, base: string;
 let executions = 0, projection = "현재 가림 결과";
 let effectGate: { enter: () => void; held: Promise<void> } | undefined;
 const previousDatabaseUrl = process.env.DATABASE_URL;
+const previousManifest = process.env.CONSENT_MANIFEST_DIGEST;
 const changes = new StateChanges();
 const writeSchema = z.strictObject({ label: z.string(), mode: z.enum(["normal", "after-change", "outbox-error", "commit-error", "projection-error"]).default("normal") });
 
 beforeAll(async () => {
   pgFixture = await fixture(); a = await pgFixture.owner("합성 판매자 A"); b = await pgFixture.owner("합성 판매자 B");
-  api = new OwnerApi(pgFixture.db);
+  api = new OwnerApi(pgFixture.db, new OwnerSessions(pgFixture.manifestDigest, base));
   process.env.DATABASE_URL = pgFixture.appUrl;
+  process.env.CONSENT_MANIFEST_DIGEST = pgFixture.manifestDigest;
   server = createServer(async (incoming, outgoing) => {
     const chunks = []; for await (const chunk of incoming) chunks.push(chunk);
     const request = new Request(`${base}${incoming.url}`, { method: incoming.method, headers: incoming.headers as Record<string, string>,
@@ -47,7 +50,7 @@ beforeAll(async () => {
         if (input.mode === "commit-error") {
           await context.tx.updateTable("channel_connections").set({ state: "확인중", version: "1" }).where("id", "=", target).execute();
         } else {
-          await changes.transition(context, { targetId: target, expectedRevision: expectedRevision(request.headers.get("if-match")),
+          await changes.transition(context, { targetId: target, expectedRevision: expectedRevision(request.headers.get("x-expected-revision")),
             transitionId: "TRN-CON-01", policyRevision: "r7", correlationId: commandId,
             outbox: [{ topic: "fixture.changed", payloadVersion: "1", payload: { connectionId: target } }] });
         }
@@ -64,12 +67,14 @@ beforeAll(async () => {
     outgoing.writeHead(response.status, Object.fromEntries(response.headers)); outgoing.end(await response.text());
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  api = new OwnerApi(pgFixture.db, new OwnerSessions(pgFixture.manifestDigest, base));
 });
 afterAll(async () => {
   if (server) await new Promise<void>(resolve => server.close(() => resolve()));
   const services = globalThis as typeof globalThis & { sellerOrderOwnerApi?: OwnerApi };
   await services.sellerOrderOwnerApi?.db.destroy(); delete services.sellerOrderOwnerApi;
   if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previousDatabaseUrl;
+  if (previousManifest === undefined) delete process.env.CONSENT_MANIFEST_DIGEST; else process.env.CONSENT_MANIFEST_DIGEST = previousManifest;
   await pgFixture?.close();
 });
 
@@ -80,7 +85,7 @@ async function newTarget(owner = a): Promise<string> {
 function write(target: string, key: string, owner = a, mode = "normal", extra: { body?: object; headers?: Record<string, string>; query?: string } = {}) {
   return fetch(`${base}/v1/fixture/${target}${extra.query ?? ""}`, { method: "POST", headers: {
     cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf,
-    "idempotency-key": key, "if-match": '"0"', "content-type": "application/json", ...extra.headers,
+    "idempotency-key": key, "x-expected-revision": '0', "content-type": "application/json", ...extra.headers,
   }, body: JSON.stringify(extra.body ?? { label: "합성 입력", mode }) });
 }
 function get(id: string, owner = a) { return fetch(`${base}/v1/commands/${id}`, { headers: { cookie: `so_session=${owner.token}` } }); }
@@ -128,7 +133,7 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
     try {
       let waiting = false;
       for (let attempt = 0; attempt < 200; attempt++) {
-        waiting = (await pgFixture.setup.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event='advisory') waiting", [pgFixture.login])).rows[0].waiting;
+        waiting = (await pgFixture.setup.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND wait_event_type='Lock') waiting", [pgFixture.login])).rows[0].waiting;
         if (waiting) break;
         await new Promise(resolve => setTimeout(resolve, 5));
       }
@@ -144,11 +149,23 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
   it("동일 키의 입력·최초 버전·의미 쿼리·대상 변경은 각각 409다", async () => {
     const target = await newTarget(), other = await newTarget(), key = randomUUID();
     expect((await write(target, key)).status).toBe(202);
-    for (const [id, extra] of [[target, { body: { label: "다른 입력" } }], [target, { headers: { "if-match": '"1"' } }], [target, { query: "?scope=other" }], [other, {}]] as const) {
+    for (const [id, extra] of [[target, { body: { label: "다른 입력" } }], [target, { headers: { "x-expected-revision": '1' } }], [target, { query: "?scope=other" }], [other, {}]] as const) {
       const response = await write(id, key, a, "normal", extra);
       expect(response.status).toBe(409); expect(problemSchema.parse(await response.json()).code).toBe("IDEMPOTENCY_KEY_REUSED");
     }
     expect(await snapshot(other)).toMatchObject({ version: "0", receipts: 0 });
+  });
+  it("최초 예상 판의 재생·다른 예상 판409·새 키 오래된 판412를 실제 저장 효과로 구별한다", async () => {
+    const target = await newTarget(), key = randomUUID();
+    const first = await write(target, key); expect(first.status).toBe(202);
+    const replay = await write(target, key, a, "normal", { headers: { "if-match": '"999"' } });
+    expect(replay.status).toBe(202); expect(replay.headers.get("idempotency-replayed")).toBe("true");
+    expect(replay.headers.get("location")).toBe(first.headers.get("location"));
+    const different = await write(target, key, a, "normal", { headers: { "x-expected-revision": "1" } });
+    expect(different.status).toBe(409); expect((await different.json()).code).toBe("IDEMPOTENCY_KEY_REUSED");
+    const stale = await write(target, randomUUID());
+    expect(stale.status).toBe(412); expect(await stale.json()).toMatchObject({ code: "VERSION_CONFLICT", currentRevision: 1 });
+    expect(await snapshot(target)).toEqual({ state: "확인중", version: "1", events: 1, outbox: 1, receipts: 1 });
   });
   it("같은 키도 tenant마다 독립 접수되고 다른 tenant 명령·행은 보이지 않는다", async () => {
     const targetA = await newTarget(), targetB = await newTarget(b), key = randomUUID();
@@ -182,9 +199,9 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
       expect((await write(target, key)).status).toBe(202);
     });
   }
-  it("미제출 If-Match는 428, 알 수 없는 필드는 원문 없는 422이며 접수하지 않는다", async () => {
+  it("미제출 X-Expected-Revision는 428, 알 수 없는 필드는 원문 없는 422이며 접수하지 않는다", async () => {
     const target = await newTarget();
-    expect((await write(target, randomUUID(), a, "normal", { headers: { "if-match": "" } })).status).toBe(400);
+    expect((await write(target, randomUUID(), a, "normal", { headers: { "x-expected-revision": "" } })).status).toBe(400);
     const missing = new Request(`${base}/v1/fixture/${target}`, { method: "POST", headers: { cookie: `so_session=${a.token}`, origin: base, "x-csrf-token": a.csrf, "idempotency-key": randomUUID() }, body: JSON.stringify({ label: "합성" }) });
     const response = await fetch(missing); expect(response.status).toBe(428);
     const invalid = await write(target, randomUUID(), a, "normal", { body: { label: "합성", injectedSeller: b.sellerId } });
@@ -206,7 +223,7 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
         await expect(tenants.run({ sellerId: owner.sellerId, actor: { type: "owner", id: owner.userId } }, async () => { throw new Error("롤백"); })).rejects.toThrow("롤백");
         expect(await probe()).toEqual({ seller: null, user_id: null, role: pgFixture.login, pid: before.pid });
       }
-      const ownerApi = new OwnerApi(db);
+      const ownerApi = new OwnerApi(db, new OwnerSessions(pgFixture.manifestDigest, base));
       expect((await ownerApi.getCommand(new Request(`${base}/v1/commands/${randomUUID()}`, { headers: { cookie: `so_session=${a.token}` } }), randomUUID())).status).toBe(404);
       expect(await probe()).toEqual({ seller: null, user_id: null, role: pgFixture.login, pid: before.pid });
       expect((await ownerApi.getCommand(new Request(`${base}/v1/commands/x`, { headers: { cookie: `so_session=${a.userId}.${"x".repeat(43)}` } }), "x")).status).toBe(401);

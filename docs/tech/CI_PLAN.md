@@ -1,10 +1,11 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-6** · 작성: DevOps · **T277-30**(T277-22의 CI 수렴) · 확인일: **2026-12-14 KST**
+> 판: **CI-PLAN-draft-7** · 작성: DevOps · **T277-50**(R75·R76 배포 전 조건 수렴, draft-6까지는 T277-30) · 확인일: **2026-12-14 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
-> 이전 판: draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
-> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다.
+> draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
+> 이전 판: draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
+> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
@@ -136,17 +137,18 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 1. 새 이미지 pull(SHA 지정), 이미지 라벨의 SHA·Job 계약 버전 확인.
 2. worker 신규 Job 선점과 신규 쓰기 유입(웹훅 포함)을 막고, **web의 쓰기 경로도 Caddy 점검 503 또는 web 정지로 닫는다**. 이미 시작한 web 쓰기의 종료를 확인하고, worker 진행 Job은 확인 조회까지 drain한다(상한 `confirmation_until = not_after + 5분`, INFRA 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기며 **자동 재쓰기·재할당·재개하지 않는다**. 배포 공지의 최대 drain 대기 = 진행 Job 중 가장 늦은 `confirmation_until`. drain·상한 처리를 마친 **구 web·worker와 그 밖의 구 writer를 모두 정지하고 남은 쓰기 transaction이 없음을 확인한 뒤에만** 3단계로 간다.
-3. 쓰기 차단을 유지한 채 같은 SHA 이미지의 일회성 `migrate` 컨테이너로 아래 적용 전 검사 → 적용 → 적용 뒤 검사를 수행한다. 실패하면 구 writer를 재기동하지 않고 아래 중단·복구 절차를 따른다.
-4. migrate·검사 성공 뒤 **web·worker를 같은 SHA로 함께 기동**한다. 외부 쓰기 차단과 신규 선점 중지는 5단계 확인까지 유지한다. Caddy는 재시작하지 않고, 점검 전환·해제 등 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
+3. 쓰기 차단을 유지한 채 같은 SHA 이미지의 일회성 `migrate` 컨테이너로 아래 적용 전 검사 → 적용 → 적용 뒤 검사를 수행한다. 적용할 migration과 그 앞뒤 확인은 4-3절 순서표를 따른다. 실패하면 구 writer를 재기동하지 않고 아래 중단·복구 절차를 따른다.
+3a. **동의판 fence 활성화와 true 확인(T277-34, [G11 런북](../db/T277-34-auth-runbook.md) 3·4단계).** web·worker가 모두 멈춘 상태를 유지한 채 별도 승인된 배포 신원(`SET LOCAL ROLE sellerorder_owner`)으로 `so_activate_consent_snapshot(...)` 하나만 호출해 이번 배포 snapshot의 revision·세 version·세 본문 digest·manifest digest를 등록/활성화한다. 입력은 4-2절의 **배포 입력 기록 한 곳**에서 읽고 손으로 다시 적지 않는다. 이어서 런북의 확인 SQL을 실행해 `ready`가 **정확히 true**이고 두 `must_be_false`가 **정확히 false**인지 본다. `expected_manifest_digest`는 web에 넣을 `CONSENT_MANIFEST_DIGEST`와 **같은 기록의 같은 값**이다. false·NULL·조회 실패·기록과 불일치 중 하나라도 있으면 4단계로 가지 않고 쓰기 차단을 유지한 채 중단한다(직전 이미지 자동 복귀 없음). 활성화는 본문을 DB에 넣지 않으며, 약관 본문 출시 전 오너 확인은 별도다. 같은 manifest를 다시 배포할 때도 확인 SQL은 매번 실행한다.
+4. migrate·검사와 3a의 fence true 확인이 모두 성공한 뒤에만 **web·worker를 같은 SHA로 함께 기동**한다. web은 4-2절의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST`를 비밀 아닌 환경 설정으로 받고, 기동 전 형식 검사에 실패하면 기동하지 않는다. 외부 쓰기 차단과 신규 선점 중지는 5단계 확인까지 유지한다. Caddy는 재시작하지 않고, 점검 전환·해제 등 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
 5. health·자료 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info)하고 DB 인계의 history·자료 확인 결과를 확인한다. 일치·정상이면 쓰기 경로와 신규 선점을 재개하되 결과확인필요 계정의 쓰기 중지는 유지한다. 불일치·이상은 writer를 중지하고 아래 절차로 판단하며 직전 이미지로 자동 복귀하지 않는다.
 6. 예약 regional 외부 IPv4 자원은 재배포 때 해제하지 않는다. 같은 주소 유지/재연결과 worker의 실제 출구가 같으면 토스 재등록 불필요, 바뀌면 새 IP 등록·허용 GET·재조회·승인 후 재개(INFRA 8절).
 
-**일회성 `migrate` 컨테이너의 운영 범위(구현 전 제안):** 같은 SHA 서버 이미지의 DB 실행 자산은 **dbmate·migrations·schema.sql·`scripts/preflight-g09.sql`·번들된 schema-snapshot 검사(대조용 snapshot 포함)만** 넣는다. pnpm·저장소 소스 트리와 `db:prepare:isolated`·verify 계열·fixture·reset·seed의 구현 파일은 이미지에 넣지 않아 **운영에서 실행할 수 없게 한다**. 아래 단계는 컨테이너의 `migrate` 진입점이 DB 작업 디렉터리에서 실행하며, `./migrations`·`./schema.sql`은 이미지에 배치된 자산 경로다. `db:status`·`db:migrate`·`db:schema:check`는 로컬/CI의 대응 이름이며 운영 진입점은 pnpm 없이 dbmate와 검사 번들을 직접 실행한다.
+**일회성 `migrate` 컨테이너의 운영 범위(구현 전 제안):** 같은 SHA 서버 이미지의 DB 실행 자산은 **dbmate·migrations·schema.sql·schema-security.json·`scripts/preflight-g09.sql`·번들된 `scripts/schema-snapshot.mjs`(대조용 snapshot 포함)만** 넣는다(배치·의존은 [T277-17 런북](../db/T277-17-core-runbook.md)의 same-SHA migrate 이미지 배치 계약). pnpm·저장소 소스 트리와 `db:prepare:isolated`·verify 계열·fixture·reset·seed의 구현 파일은 이미지에 넣지 않아 **운영에서 실행할 수 없게 한다**. 아래 단계는 컨테이너의 `migrate` 진입점이 DB 작업 디렉터리에서 실행하며, `./migrations`·`./schema.sql`은 이미지에 배치된 자산 경로다. `db:status`·`db:migrate`·`db:schema:check`는 로컬/CI의 대응 이름이며 운영 진입점은 pnpm 없이 dbmate와 검사 번들을 직접 실행한다.
 
-1. **적용 전 상태 확인(`db:status` 대응):** 승인 환경·대상 DB·PG17 exact minor·이미지 SHA를 대조한다. `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock status`로 선행 history와 적용 예정 파일을 확인하고, 선행 migration의 checksum을 DB 인계의 고정 기록과 이미지 바이트로 대조한다. 해당 1차 적용의 선행 history는 3개다. history·checksum·예상 revision/역할이 다르면 중단한다.
+1. **적용 전 상태 확인(`db:status` 대응):** 승인 환경·대상 DB·PG17 exact minor·이미지 SHA를 대조한다. `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock status`로 선행 history와 적용 예정 파일을 확인하고, 선행 migration의 checksum을 DB 인계의 고정 기록과 이미지 바이트로 대조한다. 선행 history와 이번에 적용할 파일은 **4-3절 순서표의 대상 history 행**으로 정한다(draft-6의 "선행 3개"는 T277-17 1차 적용 당시 값이다). history·checksum·예상 revision/역할이 다르면 중단한다. 4-3절의 해당 migration 사전 조사도 이 단계에서 함께 실행한다.
 2. **preflight:** `scripts/preflight-g09.sql`을 승인된 읽기 전용 범위에서 실행한다. 현재 플랫폼 중복·종결/취소 원 사건 위반·cleanup→app membership 등 **위반이 1건이라도 있으면 적용하지 않고** 원 기록·소유자를 조사한다. 실행 신원은 5절의 DB 답 대기다.
-3. **적용(`db:migrate` 대응):** DB 설계가 넘긴 순서로 `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock migrate --strict`를 실행한다. 상태 확인과 같은 migrations 디렉터리·migration lock 옵션을 쓴다. **migration 파일당 transaction 하나**, migration 안의 `lock_timeout = 5s`·`statement_timeout = 60s`를 유지한다. 대기·timeout·위반이면 해당 transaction 전체 rollback과 **history 미전진**을 확인하고 중단한다(이 1차 적용에서는 선행 3개 history 보존). 실패를 통과시키려고 행을 지우거나 불명 값을 추정해 채우지 않는다.
-4. **적용 뒤 schema-snapshot 검사(`db:schema:check` 대응):** `migrate` 진입점에서 같은 SHA의 번들된 schema-snapshot 검사를 직접 실행해 schema·역할/ACL·checksum drift 0과 기대 history를 대조한다(이 1차 적용 성공 뒤 4개). pnpm 스크립트나 저장소 소스 경로로 실행하지 않는다. 이어서 서버 배포 4~5단계의 같은 판 기동·health·자료 확인으로 간다. `db:types:check`는 운영에서 실행하지 않고 **같은 SHA의 CI에서 해당 검사를 실제 실행해 통과한 결과로 대신한다 — DB 설계 확인 대기**. 문서 전용 생략이나 검사 0건의 녹색은 이 근거가 아니다.
+3. **적용(`db:migrate` 대응):** DB 설계가 넘긴 순서로 `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict`를 실행한다. 상태 확인과 같은 migrations 디렉터리·migration lock 옵션을 쓴다. `--no-dump-schema`는 변경 불가 대조 원본 `schema.sql`을 migrate가 덮어써 4단계 검사가 헛통과하는 것을 막는다(T277-17 런북과 같게 draft-7에서 고침). **migration 파일당 transaction 하나**, migration 안의 `lock_timeout = 5s`·`statement_timeout = 60s`를 유지한다. 대기·timeout·위반이면 해당 transaction 전체 rollback과 **history 미전진**을 확인하고 중단한다(실패한 파일 직전까지의 history 보존). 실패를 통과시키려고 행을 지우거나 불명 값을 추정해 채우지 않는다.
+4. **적용 뒤 schema-snapshot 검사(`db:schema:check` 대응):** `migrate` 진입점에서 같은 SHA의 번들된 schema-snapshot 검사를 직접 실행해 schema·역할/ACL·checksum drift 0과 기대 history를 대조한다(현재 main 기준 성공 뒤 9개, 4-3절). 실행은 `node ./scripts/schema-snapshot.mjs`의 검사 모드뿐이며 pnpm 스크립트나 저장소 소스 경로로 실행하지 않는다. 이어서 서버 배포 3a단계의 fence 활성화·true 확인, 4~5단계의 같은 판 기동·health·자료 확인으로 간다. `db:types:check`는 운영에서 실행하지 않고 **같은 SHA의 CI에서 해당 검사를 실제 실행해 통과한 결과로 대신한다 — DB 설계 확인 대기**. 문서 전용 생략이나 검사 0건의 녹색은 이 근거가 아니다.
 
 **중단·되돌리기:** 스키마가 바뀐 배포는 **writer 중지 → 마지막 정상 head·실제 history·비민감 대상 ID/코드·영향 건수 수집 → 오너 승인 → 후속 migration으로 roll-forward**가 기본이다. 적용 전/중 실패도 transaction rollback·history 미전진과 중단 원인·재개할 판을 남긴다. 성공한 새 판의 **down은 항상 SQLSTATE `55000`**이며 이전 migration의 down·수정으로 우회하지 않는다. 원 사건·연락처·입력을 추정 재작성하지 않는다.
 
@@ -157,7 +159,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **현재 차단:** 저장소에는 CI와 push 없는 main 이미지 빌드만 있다. `deploy-*.yml`·게시/서명 잡·`id-token: write`·GCP 인증은 추가하지 않는다. 따라서 이번 PR 병합이나 수동 이미지 빌드로 실제 게시/배포를 실행할 경로가 없다. 나중에 배포 구현 PR을 별도 검토하고 오너가 정확한 자원/비용/IAM과 배포를 승인한 뒤에만 활성화한다.
 - 환경 분리: **상주 staging 0개**, 필요한 시험 시간만 별도 오너 승인으로 임시 생성하며 운영과 다른 VM/DB·비밀·버킷·토스 키·예약 외부 IPv4를 쓴다. 실데이터 복사 금지. 도메인은 배포 직전에 정하고 DNS/TLS/WSS를 시험한다(INFRA 1-1·8·10절).
 - OS 패치·재부팅도 승인된 유지보수 창에서 IAP+OS Login 관리 경로로 같은 drain·기동/health·예약 따라잡기 순서를 쓴다. 관리 ingress는 IAP 범위만, 인터넷 직접 SSH는 차단(INFRA 2-2). 유지보수 창·당번/승인 대리는 OPS 후속이다.
-- **R36·최종 INFRA 보완판의 배포 전 차단:** VM 공동 신원의 백업 삭제/KEK 사용 위험 명시 인수, full/WAL/expire 동시 부하, PG/앱 로그 합성 PII 음성 시험, 사본별 원 D+7 실제 소멸과 격리 복원/재파기/새 백업 검증, 기술 RTO/승인 대기 구분, 세금 포함100 USD의 실제 KRW 원가/무료 적용·원화 기준 확정을 충족해야 한다(INFRA 3·9-3·10~12절). 보존 설정이나 CI 녹색만으로 운영 승인/물리 파기 성공을 선언하지 않는다. 통합 실증 배정 T277-29, 원화 기준 T277-28은 별도이며 이번에 계약을 고치지 않는다.
+- **R36·최종 INFRA 보완판의 배포 전 차단:** VM 공동 신원의 백업 삭제/KEK 사용 위험 명시 인수, full/WAL/expire 동시 부하, PG/앱 로그 합성 PII 음성 시험, 사본별 원 D+7 실제 소멸과 격리 복원/재파기/새 백업 검증, 기술 RTO/승인 대기 구분, 세금 포함 100 USD의 실제 KRW 원가/무료 적용과 사용월별 원화 예산 기록을 충족해야 한다(INFRA 3·9-3·10~12절). 원화 기준은 **오너 결정 2026-12-14, item:297**으로 확정됐다. **사용월 첫날의 직전 영업일 한국은행 ECOS 원/미국달러 매매기준율 R(원/USD)**을 확인하고 **100×R원**을 그 사용월의 **세금 포함 원화 예산 상한**으로 고정한다. 기준 날짜·출처·R·산출 상한은 [INFRA 10-2절 양식](../contracts/INFRA.md#10-2-세금-포함100달러조건부-추천-청구-모델)에 기록한다. 자료 미확인 시 임의 환율로 판정하지 않고 **배포 보류**하며, 이 값은 예산 비교 기준으로 **Google의 원화 청구 단가를 바꾸지 않는다**. 현재 실제 사용월·환율·원화 상한은 미확인이다. 보존 설정이나 CI 녹색만으로 운영 승인/물리 파기 성공을 선언하지 않는다. 통합 실증 배정 T277-29는 별도이며, 원화 결정 T277-28의 문서 반영은 T277-49다.
 
 **승인 관문 — Free private 플랜 제약(1절)에 따른 안 — 결정됨(오너 12-13): A안.** B·C는 기록으로 남기며, 다시 정할 때는 4-1절 끝 "다시 정하는 때"를 따른다.
 
@@ -246,6 +248,59 @@ attribute.ref == 'refs/heads/main' &&
 
 **다시 정하는 때:** 외부 시범 4주 전(Mac 서명 비밀이 CI에 필요해질 때), 쓰기 권한자가 오너 말고 생길 때, 또는 G1~G4 위반이 한 번이라도 생길 때 B·C를 오너에게 다시 묻는다.
 
+### 4-2. web 신뢰 설정값 — `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` (T277-50, R75·R76)
+
+[PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37)는 owner 쓰기의 신뢰 입력 둘을 요청 헤더나 DB head가 아니라 **배포가 준 값**에서만 읽는다(`new OwnerSessions(manifestDigest, publicOrigin)`의 기본값 = 프로세스의 `CONSENT_MANIFEST_DIGEST`·`PUBLIC_ORIGIN`). 이 절은 그 값을 배포가 어떻게 주는지 정한다. **두 값은 비밀이 아니다.** Secret Manager·Cloud KMS에 넣지 않고 web의 일반 환경 설정으로 준다. 그래도 web만 받는다: worker는 seller 문맥으로 동작하고 owner manifest를 쓰지 않는다(PR #45 관찰). 이미지 안에 굽지 않는다(같은 이미지를 staging·production에 쓰기 때문).
+
+| 설정 | 뜻(PR #45 기준) | 값의 출처 | 지금 값 |
+|---|---|---|---|
+| `PUBLIC_ORIGIN` | 경로 없는 정규 공개 Origin. CSRF 검사에서 요청 `Origin` 헤더와 정확히 같아야 한다. TLS 종단 뒤 Next 내부 URL·포트나 `X-Forwarded-*`로 대신하지 않는다 | **환경별 고정값 하나.** 도메인 확정 뒤 staging·production 각각 정하고 배포 입력 기록(아래)에 환경 이름과 함께 둔다. 배포마다 새로 적지 않고, 도메인이 바뀔 때만 G5 검토로 바꾼다. staging·production은 `https://`만 허용한다 | **[미확인 — 도메인 미확정]**(INFRA 1-1: 도메인은 배포 직전 확정). 로컬 기간 값은 로컬 시험 설정에만 두고 이 문서에 적지 않는다 |
+| `CONSENT_MANIFEST_DIGEST` | 이번 배포 snapshot(약관·개인정보·뉴스의 판과 본문 digest 묶음) manifest의 SHA-256, 소문자 hex 64자. owner 요청 transaction의 `app.consent_manifest_digest`로 들어가 DB fence와 대조된다 | **배포 입력 기록 한 곳**(아래). 오너 승인 카드·3a단계 fence 활성화/확인·web 환경 설정이 모두 이 기록을 읽는다 | 배포 snapshot 자체가 아직 없다(실제 약관 본문·출시 전 오너 확인은 별도) |
+
+**한 출처 규칙(digest):**
+
+1. 배포 snapshot manifest 파일에서 digest를 **도구로 한 번 계산**해 비민감 배포 입력 기록에 이미지 SHA/digest·환경·`PUBLIC_ORIGIN`·fence 활성화 인자(revision·세 version·세 본문 digest)와 함께 적는다. 기록 형식·위치·계산 도구는 배포 구현 PR에서 정한다[제안 — 미구현].
+2. 오너 승인 카드(G4)는 그 기록의 링크와 digest를 **기록에서 그대로 옮겨 보여 준다.** 오너는 이미지 SHA/digest와 manifest digest를 같은 카드에서 승인한다.
+3. 배포 진입점은 같은 기록을 읽어 3a단계의 `expected_manifest_digest`·`so_activate_consent_snapshot` 인자와 web의 `CONSENT_MANIFEST_DIGEST`를 채운다. **사람이 같은 값을 두 곳 이상에 손으로 적지 않는다.** dispatch 입력은 기록을 가리키는 값(승인 링크·기록 식별자)만 받고 digest 문자열을 직접 받지 않는다.
+4. 배포 진입점은 기동 전에 기록의 digest를 manifest 파일로 다시 계산해 같은지 보고, 승인 카드가 가리키는 기록과 실제로 읽은 기록이 같은지 본다. 다르면 3a단계로 가지 않는다.
+
+**없거나 틀리면 닫는다(fail-closed):**
+
+| 경우 | 닫히는 곳 | 근거 |
+|---|---|---|
+| `CONSENT_MANIFEST_DIGEST` 없음·64자 소문자 hex 아님 | owner 요청 인증 전에 예외 → 503 `TEMPORARILY_UNAVAILABLE`, DB 쓰기 0 | PR #45 `packages/server/src/auth.ts` `OwnerSessions.authenticate` |
+| digest가 DB의 현재 fence와 다름 | 옛 manifest는 503, 새 manifest로 바뀐 뒤 기존 owner는 403 `RECONSENT_REQUIRED`, 추가 효과 0 | PR #45 [검증 보고서](https://github.com/tom783/sellerOrder/blob/388259cbd8b0692bcc18210716ed3b10cbb81dfe/docs/verification/T277-37.md)(A06 실제 두 세션 활성화→제출) |
+| `PUBLIC_ORIGIN` 없음·경로 포함·형식 오류 | 쓰기 요청마다 예외 → 503, 쓰기 0 | PR #45 `OwnerSessions.verifyWrite`, 단위 시험 "공개 Origin은 서버 설정으로만 정하며 누락·잘못된 설정은 닫힌 상태다" |
+| 요청 `Origin`이 `PUBLIC_ORIGIN`과 다름·전달 헤더 위장 | 403 `CSRF_INVALID` | PR #45 실제 Next·로컬 TLS 종단 시험(정상 202·위장 403) |
+| **기동 거부** | PR #45는 요청 단위로 닫고 **프로세스 기동은 막지 않는다.** 그래서 배포 진입점이 web 기동 전에 두 값의 존재·형식(digest 64자 hex, Origin `https://` 정규형)·기록 일치를 검사하고 실패하면 web을 띄우지 않는다. 3a단계 fence true 확인도 같은 값으로 한다 | 이 절의 배포 절차[제안 — 미구현]. 앱 자체의 기동 시 검사는 BE 후속 제안(5절) |
+
+- **배포 전 조건이다. PR 병합 조건이 아니다.** 값이 없는 지금도 PR #45와 이후 PR은 CI 7잡으로 병합할 수 있고, 값이 없는 web은 쓰기를 닫은 채로 남는다. 값의 공급·대조는 staging·production 배포 때 DevOps가 확인한다.
+- PR #45는 확인 시점에 **미병합**(head `388259c`)이다. 병합판의 읽기 방식·거부 코드가 바뀌면 이 절을 다시 대조한다.
+- 둘 다 비밀이 아니지만 배포 기록·로그에는 digest와 Origin만 남기고 DB 접속 문자열·자격은 남기지 않는다.
+
+### 4-3. migration 적용 순서표 — 현재 main 9개 기준 (T277-50)
+
+T277-17·T277-34 런북과 T277-35·T277-36 인계를 **현재 main `7088796`의 migration 9개** 순서 하나로 합쳤다. 서버 배포 순서 2~5단계 안에서 쓴다. **빈 DB**는 1~9를 한 번의 `migrate`로 적용하고(첫 migration은 빈 `public` 스키마만 허용, [첫 migration 인계](../db/first-migration-runbook.md)), **이미 적용된 DB**는 실제 history 다음 파일부터 적용한다. dbmate는 남은 파일을 한 번에 적용하므로 각 행의 "적용 전 확인"은 3단계 migrate **전에 모두** 실행한다(7·9번은 SQL 안에서도 55000으로 스스로 멈춘다). 모든 파일은 파일당 transaction 하나·`lock_timeout 5s`·`statement_timeout 60s`이고, 성공한 판의 down은 55000이며 기본 복구는 writer 정지 → 원 자료·실제 history 보존 → 승인 후속 migration(roll-forward)이다.
+
+| # | migration 파일 | 성공 뒤 history | 적용 전 확인(3단계 전) | 적용 뒤 확인(3단계 4항·3a·5단계) | 되돌리기 메모 출처 |
+|---:|---|---:|---|---|---|
+| 1 | `20261213133000_initial.sql` | 1 | 빈 `public` 스키마, PG17 exact minor, NOLOGIN 그룹 6개를 bootstrap이 미리 준비(migration은 역할·LOGIN을 만들지 않음) | 역할/ACL·FORCE RLS drift 0 | [첫 migration 인계](../db/first-migration-runbook.md)(T277-16) |
+| 2 | `20261213140000_snapshot_context_and_function_defaults.sql` | 2 | 1번 checksum 일치 | 함수 기본 권한 drift 0 | [첫 migration 인계](../db/first-migration-runbook.md)(T277-24 보안 후속) |
+| 3 | `20261213143000_order_retention.sql` | 3 | 1·2번 SHA-256 일치 | 보관 함수·권한 drift 0 | [T277-26 보관 후속 메모](../db/T277-26-runbook.md) |
+| 4 | `20261214021000_g09_core.sql` | 4 | 전역 조회 가능한 승인 신원으로 `preflight-g09.sql`(READ ONLY·`row_security=off`, 위반 1건 이상이면 55000) | schema-snapshot drift 0 | [T277-17 런북](../db/T277-17-core-runbook.md) "중단·roll-forward" |
+| 5 | `20261214043600_unmatched_cancel.sql` | 5 | 선행 4개 byte/checksum([R58 검증](../db/T277-17-r58-verification.md)) | 같음 | [T277-17 런북](../db/T277-17-core-runbook.md)(R58 후속) |
+| 6 | `20261214060000_unmatched_cancel_evidence.sql` | 6 | 선행 5개 checksum([R59 검증](../db/T277-34-r59-verification.md)) | 기존 함수 OID/권한/search_path 보존 | [T277-34 R59 런북](../db/T277-34-r59-runbook.md) "적용·검사·복구"(down 55000) |
+| 7 | `20261214063000_auth_lifecycle.sql` | 7 | `account_closure_requests` 0행, `withdrawn_at`·`disabled_at`·`kakao_disconnected_at` 표식 0행(아니면 SQL이 55000, now로 채우지 않음) | **3a단계 fence 활성화·true 확인**, `sellerorder_auth`의 head UPDATE·활성화 함수 EXECUTE 둘 다 false | [T277-34 G11 런북](../db/T277-34-auth-runbook.md) 7항(down 55000 `G11 인증 생애 계약은 roll-forward만 허용`) |
+| 8 | `20261214090000_supply_cost_intervals.sql` | 8 | 공급가 reader/writer·수집 worker 목록화와 구 공급가 writer 차단, 인계의 읽기 전용 조사 3개(initial_backfill≠1·비유한 시각·안전 정수 초과가 모두 0) | app 직접 INSERT false·`so_write_option_cost` EXECUTE true. 5단계에서 **새 reader를 먼저 열고** 구 numeric-only reader·구 직접 INSERT writer가 없을 때만 새 writer를 연다 | [T277-36 인계](../db/T277-36-supply-cost-handoff.md) "실패·rollback"(down 55000, 구 앱 재기동으로 복귀 불가) |
+| 9 | `20261214103000_public_order_selection.sql` | 9 | **공개 입구 닫힘·실사용 form 접수 0**: 인계의 두 `must_be_zero` 조회가 0(아니면 SQL이 55000) | history 9개·checksum 배열·schema/ACL/RLS drift 0, 테이블 92개 FORCE RLS, 새 trigger 함수 5개 owner 소유 | [T277-35 인계](../db/T277-35-public-selection-handoff.md) "중단·되돌리기"(down 55000, 구 공개 writer로 복귀 불가) |
+| 10 | _(빈 자리 — T277-44 시험용 신원 세션 발급 근거 migration, 미병합)_ | | | | |
+| 11 | _(빈 자리 — T277-46 공급처 양식 판·칸 연결 migration, 미병합)_ | | | | |
+
+- 10·11행은 두 작업의 migration이 main에 병합될 때 **실제 파일 이름 순서대로** 채운다. 병합 순서가 바뀌면 행 순서도 따른다. 각 인계의 적용 전/뒤 확인과 되돌리기 메모를 같은 칸에 옮긴다. T277-44는 R74 조건상 운영 기동 전 local 발급 gate·예약 local user/연결/확인 사건 0행 확인이 붙을 예정이다(카드 메모 기준, 미확정).
+- 공통(모든 행): 실행 신원·대상 DB·PG17 exact minor·이미지 SHA/digest·실제 history가 승인 입력과 같아야 한다. 운영 LOGIN은 `NOINHERIT·NOSUPERUSER·NOBYPASSRLS`·owner 비구성원이고 요청마다 `SET LOCAL ROLE`을 쓴다([T277-36 인계](../db/T277-36-supply-cost-handoff.md) "역할·배포 신원"). `schema-security.json`의 checksum은 정렬된 `{file,sha256}[]` 배열로 소비한다. 비밀 URL·PII를 출력하지 않고 `set -x`를 쓰지 않는다.
+- **연락처(`supplier_contacts`) 키 위치: 인프라 결정 전 미정.** 토스 KEK에 AAD만 달리할지 별도 KEK를 둘지 정해지지 않았다(5절). 그 전에는 연락처 암호문 writer/resolve와 관련 키 설정을 **열지 않는다** — 이 문서는 그 절차·값·자원을 적지 않는다. 4번 migration이 만든 표와 connector 전용 권한은 그대로 두고 데이터를 넣지 않는다([T277-17 런북](../db/T277-17-core-runbook.md) "중단·roll-forward" 끝 문단과 같은 조건).
+- 이 표는 배포 절차의 순서 정리이며 운영 적용 승인·실행 기록이 아니다. 운영 DB에 적용된 migration은 0개다.
+
 ## 5. 아직 정해지지 않은 것
 
 | 항목 | 누가 | 막는 것 | draft-1 대비 |
@@ -263,10 +318,32 @@ attribute.ref == 'refs/heads/main' &&
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
 | preflight 실행 신원 | DB 설계 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | migration 로그인으로 `READ ONLY` 실행 제안. DB 답 대기 |
 | cleanup 전용 `NOINHERIT` 로그인 비밀 슬롯·로그인/membership 생성 주체 | DB 설계·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | cleanup 역할만 SET ROLE 가능하고 app/owner/admin capability가 없는 로그인 전제. 비밀 슬롯·생성 책임은 DB·인프라 답 대기, 이 문서에서 생성/부여하지 않음 |
-| `supplier_contacts` 키 위치 | BE·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | 토스 KEK에 AAD만 달리할지, 별도 KEK를 쓸지 BE·인프라 답 대기 |
-| GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 11~12절·R36/R37, T277-28·29. 계획/CI 성공으로 해소하지 않음 |
+| `supplier_contacts` 키 위치 | BE·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | **인프라 결정 전 미정**(draft-7 재확인). 토스 KEK에 AAD만 달리할지, 별도 KEK를 쓸지 BE·인프라 답 대기. 결정 전에는 연락처 writer/resolve·관련 키 설정을 열지 않고 절차·값·자원을 이 문서에 쓰지 않는다(4-3절) |
+| `PUBLIC_ORIGIN` 환경별 값 | 오너(도메인)·DevOps | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. [미확인 — 도메인 미확정]. 도메인 확정 뒤 staging·production 각각 고정(4-2절) |
+| 배포 snapshot manifest와 배포 입력 기록의 형식·위치·digest 계산 도구 | BE·기획(약관 본문)·DevOps(기록·진입점) | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. 한 출처 규칙은 4-2절. 배포 구현 PR에서 정한다 |
+| web 앱의 기동 시 신뢰 설정 검사 | BE(T277-37 후속 제안) | 차단 아님(배포 진입점 검사로 대신) | **새로 추가(draft-7)**. PR #45는 요청 단위로 닫고 기동은 막지 않는다. 앱이 기동 시 두 값을 검사해 종료할지 BE 확인 필요 |
+| T277-44·T277-46 migration의 순서표 자리 | DB 설계 | 해당 migration 운영 적용 | **새로 추가(draft-7)**. 병합 뒤 4-3절 10·11행을 채운다 |
+| GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### 원화 예산 기준 확정 반영 (T277-49)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 4·5절 비용·배포 전 조건 | 세금 포함 월 100 USD 유지, 사용월 첫날의 직전 영업일 ECOS 원/미국달러 매매기준율 R(원/USD)·세금 포함 원화 상한 100×R원 고정과 자료 미확인 시 배포 보류 반영. 사용월별 기록은 INFRA 10-2절에 둔다 | 오너 결정 2026-12-14, item:297. 실제 사용월·환율 미확인, CI 설정 변경 없음 |
+
+### draft-6 → draft-7 (T277-50)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리 | 판 draft-7, 근거에 현재 main `7088796`의 DB 런북·인계 5개와 PR #45 head `388259c`(미병합) | R75·R76, 원장 T277-50 |
+| 4절 서버 배포 순서 | 3단계는 4-3절 순서표를 따름. **3a단계 신설**: web·worker 정지 상태에서 `so_activate_consent_snapshot` 활성화 → `ready` true·권한 둘 false 확인, 실패면 기동하지 않음. 4단계는 3a 성공 뒤에만, web에 4-2절 두 설정 공급 | [T277-34 G11 런북](../db/T277-34-auth-runbook.md) 3·4항 |
+| 4절 migrate 운영 범위 | 선행 history "3개"·성공 뒤 "4개"를 4-3절 순서표 기준(현재 9개)으로. 적용 명령을 `--no-dump-schema`로 고쳐 T277-17 런북과 맞춤(draft-6은 `--schema-file ./schema.sql`로 대조 원본을 덮어쓸 수 있었음). 자산에 `schema-security.json`·`schema-snapshot.mjs` 명시 | [T277-17 런북](../db/T277-17-core-runbook.md) same-SHA migrate 배치 계약 |
+| 4-2절 신설 | `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST`를 비밀 아닌 web 환경 설정으로 공급. digest는 배포 입력 기록 한 곳(승인 카드·fence·web이 같이 읽음), Origin은 도메인 확정 뒤 환경별 고정([미확인]), 없거나 틀리면 쓰기 거부(PR #45)·기동 거부(배포 진입점). 배포 전 조건이며 PR 병합 조건 아님 | PR #45 `auth.ts`·단위/통합 시험·검증 보고서, 개발 총괄 R75·R76 |
+| 4-3절 신설 | migration 9개 적용 순서표(파일·history·적용 전/뒤 확인·되돌리기 메모 출처), T277-44·T277-46 빈 자리, 연락처 키 미정과 writer/resolve 미개방 | T277-16·24·26·17·34(R59·G11)·35·36 런북/인계 |
+| 5절 | 연락처 키 "인프라 결정 전 미정" 재확인, `PUBLIC_ORIGIN` 값·배포 입력 기록·앱 기동 시 검사·순서표 빈 자리 4건 추가 | — |
+| 위키 | 변경 없음: wiki-flush 실행 결과 대기 줄 0. 결정 행 변경 없음(두 값을 배포 전 조건으로 둔 것은 개발 총괄 R75·R76이며 기존 결정을 바꾸지 않음) | 작업 범위 |
 
 ### draft-5 → draft-6
 
