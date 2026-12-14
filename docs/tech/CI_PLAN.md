@@ -1,11 +1,12 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-7** · 작성: DevOps · **T277-50**(R75·R76 배포 전 조건 수렴, draft-6까지는 T277-30) · 확인일: **2026-12-14 KST**
+> 판: **CI-PLAN-draft-8** · 작성: DevOps · **T277-62**(연락처 KEK 결정 반영; draft-7은 T277-50, draft-6까지는 T277-30) · 확인일: **2026-12-15 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-5**([PR #13](https://github.com/tom783/sellerOrder/pull/13), 파일 `e8210f9`, 병합 `e2dfe26`) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 INFRA draft-5를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
-> 이전 판: draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
-> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시).
+> draft-8 연락처 KEK 근거: main `c18a1d7`([PR #60](https://github.com/tom783/sellerOrder/pull/60) 병합)의 **INFRA-draft-6** [4-1절 `CONTACT-KEK-1`](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전)·[결정 근거](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/decisions/SUPPLIER_CONTACTS_KEK.md)·[12-5절 소유자별 인계](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#12-5-draft-6-연락처-kek-인계미승인-조건). 4절 비밀 주입·4-3절 연락처 메모·5절에 합쳤다. 설계 채택이며 키 생성·IAM·비용·실회전 승인이 아니다.
+> 이전 판: draft-7(`7088796` 기준, T277-50·보완 T277-55·T277-59) · draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
+> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시). draft-8(T277-62)은 연락처 전용 KEK 결정(INFRA 4-1절)을 비밀 주입·4-3·5절에 반영한다. 키 생성·IAM·KMS 호출·회전은 하지 않았고 연락처 writer/resolve는 계속 닫혀 있다.
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
@@ -64,7 +65,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | 단위 | 내용 | CI·배포에서의 뜻 |
 |---|---|---|
 | `apps/web` | Next.js: 판매자 화면·공급사 포털·대표 HTTP API(`/v1/*` 중 아래 둘 빼고) | 서버 이미지의 `web` 명령. GCE metadata·Secret Manager·Cloud KMS 접근 없음, DB는 호스트가 주입한 제한 자격만 |
-| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. 플랫폼 비밀은 Secret Manager, 토스 자격의 KEK는 Cloud KMS. worker·PG/백업은 같은 VM 서비스 계정·권한 합집합을 공유(INFRA 2-2·4절). 토스 호출은 worker→예약 regional 외부 IPv4 출구만 |
+| `apps/worker` | Node 상주: 스케줄러(10초 tick)·작업자·실행기 창구(`/v1/runner/*` HTTPS·WSS)·웹훅(`/v1/webhooks/*`) | 같은 이미지의 `worker` 명령. 플랫폼 비밀은 Secret Manager, 토스 자격의 KEK와 공급처 연락처 전용 KEK(서로 다른 키, 4절)는 Cloud KMS. worker·PG/백업은 같은 VM 서비스 계정·권한 합집합을 공유(INFRA 2-2·4절). 토스 호출은 worker→예약 regional 외부 IPv4 출구만 |
 | `apps/local` | Electron 껍데기 + Playwright 엔진(Mac) | 서버 이미지와 따로 버전·서명·배포(4절). PR에선 TypeScript 빌드만 |
 | `packages/*` | Job 계약·정규화·스키마 | web·worker·local이 같이 쓴다. 바뀌면 세 앱 모두 검사 |
 | 앞단 | Caddy(TLS) 하나: `/v1/runner/*`·`/v1/webhooks/*` → worker, 나머지 → web | Caddy 설정은 저장소에 두고 CI에서 문법 검사·라우팅 시험(3절) |
@@ -155,7 +156,9 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 직전 이미지 복귀는 **새 DB와의 호환 조합이 확인된 경우만** 오너 승인 뒤 같은 쓰기 차단·drain 절차로 web·worker 함께 수행한다. **백업 복원은 schema 되돌리기와 다른 절차**이며 T277-29의 외부 원장·회수/가림/재파기·객체/백업 잔존 상한 검수 조건을 따른다. 이미지 복귀나 CI 성공으로 복원·물리 파기 조건을 대신하지 않는다.
 
 - main CI 실패는 Orca `github.ci_failed` 자동화로 DevOps가 받는다(R7). 브랜치 보호(필수 검사: static·unit·integration·contract·build, 승인 1)는 Free private에서 걸 수 없어(403) 아래 "승인 관문"의 오너 선택을 따른다(R8).
-- 비밀 주입: worker의 플랫폼 비밀은 Secret Manager, 토스 암호문 KEK는 Cloud KMS. worker·PG/백업·호스트 bootstrap은 **VM 서비스 계정 하나의 권한 합집합**을 공유하며 컨테이너별 클라우드 신원이라고 부르지 않는다. web은 metadata·비밀·KEK에 직접 접근하지 않고 제한 DB 자격만 메모리/tmpfs로 받는다(INFRA 2-2·4절). 게시·staging 배포·production 배포·Mac 릴리스·복구/이관은 별도 외부 서비스 계정으로 분리한다. 장기 JSON 키를 GitHub에 두지 않는다.
+- 비밀 주입: worker의 플랫폼 비밀은 Secret Manager, 토스 암호문 KEK는 Cloud KMS. worker·PG/백업·호스트 bootstrap은 **VM 서비스 계정 하나의 권한 합집합**을 공유하며 컨테이너별 클라우드 신원이라고 부르지 않는다. web은 metadata·비밀·KEK에 직접 접근하지 않고 제한 DB 자격만 메모리/tmpfs로 받는다(INFRA 2-2·4절).
+  - **공급처 연락처 전용 KEK([INFRA 4-1절 `CONTACT-KEK-1`](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전)):** 토스·릴리스와 다른 서울 Cloud KMS **SOFTWARE 대칭 키 하나**(`ENCRYPT_DECRYPT`). 토스 KEK를 공유하지 않고 Secret Manager에 연락처 슬롯을 만들지 않는다(10개/12버전 가정 그대로). **worker에만** 연락처 키 참조를 주입하고 복호화는 worker만 한다. **web에는 이 키·`key_reference`·연락처 암호문을 주입하지 않는다**(DB도 `sellerorder_connector`만 연락처 읽기/쓰기, web SELECT 없음). 클라우드 `key_reference`는 비밀 아닌 불변 CryptoKeyVersion 전체 이름(`projects/<PROJECT_ID>/locations/asia-northeast3/keyRings/<KEY_RING>/cryptoKeys/<CONTACT_KEY>/cryptoKeyVersions/<VERSION>` 자리표시)이며 `latest`·alias로 대신하지 않는다. 실제 프로젝트·키 이름·IAM은 오너 승인 뒤 정한다. 권한 설계: runtime(VM 신원)은 이 키의 encrypt/decrypt만, 키 생성·primary 변경·disable·destroy·IAM은 별도 운영 주체. VM 신원을 PG/백업이 공유하는 한계는 위와 같다. 로컬은 worker SecretStore의 별도 식별자(예 `SUPPLIER_CONTACTS_KEK_V1`, `local-secret://supplier-contacts/kek/v1`)이며 **신규 구현 필요**, 운영 키와 복사·공유하지 않는다.
+  - **연락처 KEK 회전(운영 단계 요약, 상세·조건은 [INFRA 4-1절](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전)):** 90일마다 검토하고 승인된 창에서 수동 회전 → 새 버전 고정 → 모든 현재 행 재암호화 → 마지막 구 writer 차단·구버전 행 0의 `T_clean` 기록 → 이전 버전은 **T_clean+7일과 실제 복원 의존 사본 종료를 모두 충족할 때까지 ENABLED** → 승인 disable → 7일 관찰 → 별도 승인 destroy 예약(기본 30일 유예). T_clean부터 파기까지 최소 44일. 자동 회전·시간 경과만으로 disable하지 않는다. 각 단계 실행은 DevOps가 오너 승인 뒤에 한다. 게시·staging 배포·production 배포·Mac 릴리스·복구/이관은 별도 외부 서비스 계정으로 분리한다. 장기 JSON 키를 GitHub에 두지 않는다.
 - **현재 차단:** 저장소에는 CI와 push 없는 main 이미지 빌드만 있다. `deploy-*.yml`·게시/서명 잡·`id-token: write`·GCP 인증은 추가하지 않는다. 따라서 이번 PR 병합이나 수동 이미지 빌드로 실제 게시/배포를 실행할 경로가 없다. 나중에 배포 구현 PR을 별도 검토하고 오너가 정확한 자원/비용/IAM과 배포를 승인한 뒤에만 활성화한다.
 - 환경 분리: **상주 staging 0개**, 필요한 시험 시간만 별도 오너 승인으로 임시 생성하며 운영과 다른 VM/DB·비밀·버킷·토스 키·예약 외부 IPv4를 쓴다. 실데이터 복사 금지. 도메인은 배포 직전에 정하고 DNS/TLS/WSS를 시험한다(INFRA 1-1·8·10절).
 - OS 패치·재부팅도 승인된 유지보수 창에서 IAP+OS Login 관리 경로로 같은 drain·기동/health·예약 따라잡기 순서를 쓴다. 관리 ingress는 IAP 범위만, 인터넷 직접 SSH는 차단(INFRA 2-2). 유지보수 창·당번/승인 대리는 OPS 후속이다.
@@ -315,7 +318,7 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
   - 뒤 판 차이(인용 아님): 같은 인계의 main판(`454ba30`, PR #52로 병합)은 이 검사 앞에 "적용 전에 DevOps는 INFRA의 T277-53 배제 계약과 실제 DB 이름·실제 연결 대상을 대조한다"는 문장과 `current_database() !~ '^sellerorder_verify[a-z_]*$' AS database_name_not_reserved` 한 줄을 더한다. 운영 적용 때는 main판을 원본으로 쓰며, 그 대조 위치는 4절 migrate 1단계다. [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 4항에 따라 위 6값 검사는 그 이름 배제·DB 대상 대조로 대신하지 않는다.
 - 11행은 T277-46 migration이 main에 병합될 때 **실제 파일 이름 순서대로** 채운다. 병합 순서가 바뀌면 행 순서도 따른다. 인계의 적용 전/뒤 확인과 되돌리기 메모를 같은 칸에 옮긴다.
 - 공통(모든 행): 실행 신원·대상 DB·PG17 exact minor·이미지 SHA/digest·실제 history가 승인 입력과 같아야 한다. 운영 LOGIN은 `NOINHERIT·NOSUPERUSER·NOBYPASSRLS`·owner 비구성원이고 요청마다 `SET LOCAL ROLE`을 쓴다([T277-36 인계](../db/T277-36-supply-cost-handoff.md) "역할·배포 신원"). `schema-security.json`의 checksum은 정렬된 `{file,sha256}[]` 배열로 소비한다. 비밀 URL·PII를 출력하지 않고 `set -x`를 쓰지 않는다.
-- **연락처(`supplier_contacts`) 키 위치: 인프라 결정 전 미정.** 토스 KEK에 AAD만 달리할지 별도 KEK를 둘지 정해지지 않았다(5절). 그 전에는 연락처 암호문 writer/resolve와 관련 키 설정을 **열지 않는다** — 이 문서는 그 절차·값·자원을 적지 않는다. 4번 migration이 만든 표와 connector 전용 권한은 그대로 두고 데이터를 넣지 않는다([T277-17 런북](../db/T277-17-core-runbook.md) "중단·roll-forward" 끝 문단과 같은 조건).
+- **연락처(`supplier_contacts`) 키 위치: 결정됨(B안, [INFRA 4-1절 `CONTACT-KEK-1`](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전), T277-52).** 연락처 전용 서울 SOFTWARE 대칭 KEK 하나, 토스 KEK 공유 없음, Secret Manager 연락처 슬롯 없음, 복호화는 worker만(4절 비밀 주입). 이 표의 migration은 **추가 DDL 없이** 이 결정과 호환이다(DB R82). 그래도 연락처 암호문 writer/resolve와 키 설정은 **계속 열지 않는다**: 풀스택의 인증 envelope·AAD 정규 포맷·어댑터·쓰기/회전/실패·동시 편집/복원 시험이 끝나고 오너가 정확한 키 자원·IAM·비용·실행을 승인하기 전까지다. 이 문서는 실제 키 이름·IAM·값을 적지 않는다. 4번 migration이 만든 표와 connector 전용 권한은 그대로 두고 데이터를 넣지 않는다([T277-17 런북](../db/T277-17-core-runbook.md) "중단·roll-forward" 끝 문단과 같은 조건).
 - 이 표는 배포 절차의 순서 정리이며 운영 적용 승인·실행 기록이 아니다. 운영 DB에 적용된 migration은 0개다.
 
 ## 5. 아직 정해지지 않은 것
@@ -335,7 +338,7 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | Mac 업데이트 라이브러리·패키지 형식 고정 | TECH_SPEC·DevOps(KG-07) | 외부 시범 릴리스 워크플로 | **새로 추가** |
 | preflight 실행 신원 | DB 설계 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | migration 로그인으로 `READ ONLY` 실행 제안. DB 답 대기 |
 | cleanup 전용 `NOINHERIT` 로그인 비밀 슬롯·로그인/membership 생성 주체 | DB 설계·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | cleanup 역할만 SET ROLE 가능하고 app/owner/admin capability가 없는 로그인 전제. 비밀 슬롯·생성 책임은 DB·인프라 답 대기, 이 문서에서 생성/부여하지 않음 |
-| `supplier_contacts` 키 위치 | BE·인프라 | **실제 배포 차단**, 문서 PR 병합 차단 아님 | **인프라 결정 전 미정**(draft-7 재확인). 토스 KEK에 AAD만 달리할지, 별도 KEK를 쓸지 BE·인프라 답 대기. 결정 전에는 연락처 writer/resolve·관련 키 설정을 열지 않고 절차·값·자원을 이 문서에 쓰지 않는다(4-3절) |
+| `supplier_contacts` 키 — 생성·IAM·KMS 호출 실측·실제 회전 | 오너(승인)·DevOps(승인 뒤 실행)·풀스택(포맷·어댑터·시험) | **실제 배포 차단**, 문서 PR 병합 차단 아님 | **결정됨(draft-8, T277-62)**: B안 연락처 전용 KEK([INFRA 4-1절](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전)·[결정 근거](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/decisions/SUPPLIER_CONTACTS_KEK.md)). 남은 것은 **오너 승인 대기**: 실제 키·키링 생성과 이름, runtime encrypt/decrypt·운영 주체 IAM 부여, 연락처 KMS 호출이 기존 월 100,000회 예산 안에 드는지 실측(미실측), 실제 회전 실행, 실제 KRW 총액(월 약 0.13 USD 증분, 3키·과금 6버전). 승인 뒤 DevOps가 실행한다. 그 전과 풀스택 포맷·어댑터·시험 완료 전에는 연락처 writer/resolve·키 설정을 열지 않는다(4-3절) |
 | `PUBLIC_ORIGIN` 환경별 값 | 오너(도메인)·DevOps | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. [미확인 — 도메인 미확정]. 도메인 확정 뒤 staging·production 각각 고정(4-2절) |
 | 배포 snapshot manifest와 배포 입력 기록의 형식·위치·digest 계산 도구 | BE·기획(약관 본문)·DevOps(기록·진입점) | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. 한 출처 규칙은 4-2절. 배포 구현 PR에서 정한다 |
 | web 앱의 기동 시 신뢰 설정 검사 | BE(T277-37 후속 제안) | 차단 아님(배포 진입점 검사로 대신) | **새로 추가(draft-7)**. PR #45는 요청 단위로 닫고 기동은 막지 않는다. 앱이 기동 시 두 값을 검사해 종료할지 BE 확인 필요 |
@@ -344,6 +347,17 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-7 → draft-8 — 연락처 KEK 결정 반영 (T277-62)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 머리 | 판 draft-8·T277-62, 연락처 KEK 근거 줄(INFRA-draft-6 4-1·12-5절, 결정 근거, main `c18a1d7`) | [PR #60](https://github.com/tom783/sellerOrder/pull/60) 병합 `c18a1d7` |
+| 2절 worker 행 | KMS에 연락처 전용 KEK(토스와 다른 키) 추가 | [INFRA 4-1절](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전) |
+| 4절 비밀 주입 | 연락처 전용 SOFTWARE 대칭 KEK·worker 전용 주입/복호화·web 미주입·불변 CryptoKeyVersion 참조(자리표시만)·runtime/운영 권한 분리·로컬 SecretStore 신규 요구, 회전 운영 단계 요약과 INFRA 4-1절 링크 | 같음, [결정 근거](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/decisions/SUPPLIER_CONTACTS_KEK.md) |
+| 4-3절 연락처 메모 | "인프라 결정 전 미정" → 결정됨(B안). writer/resolve·키 설정은 풀스택 포맷·어댑터·시험과 오너 승인 전까지 계속 닫음 | [INFRA 12-5절](https://github.com/tom783/sellerOrder/blob/c18a1d72a3bfeca90f7166e09ce3cd5384cd39b1/docs/contracts/INFRA.md#12-5-draft-6-연락처-kek-인계미승인-조건) DevOps 행 |
+| 5절 | 연락처 키 행을 "결정됨, 생성·IAM·KMS 호출 실측·실제 회전은 오너 승인 대기(승인 뒤 DevOps 실행)"로. 실제 배포 차단 유지 | 같음 |
+| 범위 | 문서만. 키·키링·IAM·비밀·KMS 호출·회전·CI 설정 변경 없음 | 작업 범위 |
 
 ### draft-7 보완 — 4-3절 10행 채움 (T277-59)
 
