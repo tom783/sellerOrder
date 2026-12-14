@@ -3,6 +3,7 @@ import type { Database } from "@sellerorder/db";
 import type pg from "pg";
 import { ConsentManifest } from "./consent-manifest.ts";
 import { localTestLoginConfigured } from "./local-test-login.ts";
+import { limitTransaction } from "./transaction.ts";
 
 export function localTestConsentManifest(version = "local-test-v1"): ConsentManifest {
   return new ConsentManifest(`local-test:${version}`, {
@@ -53,6 +54,7 @@ export async function assertLocalTestRuntime(db: Kysely<Database>, manifest: Con
     throw new Error("웹에는 owner 권한 없는 제한 LOGIN NOINHERIT DATABASE_URL이 필요합니다.");
   }
   await db.transaction().execute(async tx => {
+    await limitTransaction(tx);
     await sql`set local role sellerorder_auth`.execute(tx);
     await sql`select so_lock_consent_fence(${manifest.digest})`.execute(tx);
   });
