@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-47 · API 판 `0.1.0-draft.7` · **계약 검토판, 구현 승인 아님**
-> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49·R79 승인 초안 및 DB PR #64 고정 head의 최종 PG17 V2·source/migration 증거를 대조했다. DB 독립 판정/병합과 운영 적용은 별도다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
+> 작업 T277-47 · API 판 `0.1.0-draft.8` · **계약 검토판, 구현 승인 아님**
+> 2026-12-15 · R98 조건부 수정·기획 PR #68 고정 5e526fcb 반영. 기존 제외 enum+TEMPLATE_REQUIRED_EMPTY, 일반 업로드 목적422, legacy 기본 열 허용, 구성0개 매칭 필요/복수 구성 주문별 필수 누락. 기획 병합 c26897c·DB65ec764의 DTO/정책 대조 완료. DB 최종 V2·독립 검수/소비자 전환 대기이며 구현 승인 아님.
 
 ## 1. 근거·판·범위
 
@@ -70,7 +70,7 @@ PR 개설 전 원격을 다시 조회하고 공통 쓰기 경계 후속 [PR #55]
 
 DB 작업공간의 `git show`로 승인 `c1051c06bb927726e751b0f70eef3c7303328739` §2~6과 `dce4f4a672500638075ed17dc3f7b22f4e9d8c8d`의 draft.2·codec 판1 및 원장 R79 답 전문을 읽었다. R87의 PR #52·#49 병합 인수를 확인했으며 최초 초안 공개 시점에는 승인 초안 의미만 대조했다. 이후 실제 개발판 대조는 아래 추가 기록과 구별하고, 최종 확인도 같은 API head를 기준으로 한다. DB 원본·서버/파서/writer·화면·시각 작업·DR-016/T277-54는 수정하지 않는다. 12/14 시각 작업 보류를 API 계약 보류로 넓히지 않는다.
 
-지정된 저장 비교 대상은 [DB 초안 PR #64](https://github.com/tom783/sellerOrder/pull/64)의 확인된 head `f45c2f8af20abefbdd413f544bfdda63df0274a5`다. [DB draft.12 §16](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/contracts/DB.md)·[runbook](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/T277-46-runbook.md)·새 migration `20261214160000_supplier_templates.sql`과 [최종 source JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-final-source.json)·[V2 JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-v2-01.json)을 직접 읽었다. clean source `d10c44d`에서 실제 격리 PG17.12 V2 --mutations 32명령 종료0·136파일 source·양식 변이5/5를 확인했고, 기존 API `0e89d55`의 codec/DTO·root 선잠금·생성/freeze/Job·직접 누락 근거·미선택/default/legacy/다중 구성 실패와 재대조해 의미 불일치0이다. API/DB PR은 조회 시점에 모두 초안이며 DB 독립 판정/병합·운영 적용은 이 증거와 구별한다. 이후 PR 재조회에서 공백 보강 head `802aac3f9898e02630291a40e6544288cbaeeed4`를 확인해 [새 최종 source](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-final-source-v2-02.json)·[V2-02](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-v2-02.json)도317개 확인으로 별도 대조했다. clean source `ec21ba3`에서32명령·136파일·양식 변이5/5가 다시 성공했으며 전체 V2는2회, 코드 교정에 따른 재실행은1회다. 새 migration hash는 `68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7`로 첫 판과 구별한다. API의 기존 고정값/품목명 공백 거부·DTO 의미는 그대로이며 최신판 대조도 불일치0이다.
+다음은 **이전 API24de887의 검증 이력**이다. R98/기획68 이후 현재 상태는 §15의 병합 기획/DB65ec764 대조이며 이전 V2 성공을 새 정책 최종 V2로 사용하지 않는다. 지정된 저장 비교 대상은 [DB 초안 PR #64](https://github.com/tom783/sellerOrder/pull/64)의 확인된 head `f45c2f8af20abefbdd413f544bfdda63df0274a5`다. [DB draft.12 §16](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/contracts/DB.md)·[runbook](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/T277-46-runbook.md)·새 migration `20261214160000_supplier_templates.sql`과 [최종 source JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-final-source.json)·[V2 JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-v2-01.json)을 직접 읽었다. clean source `d10c44d`에서 실제 격리 PG17.12 V2 --mutations 32명령 종료0·136파일 source·양식 변이5/5를 확인했고, 기존 API `0e89d55`의 codec/DTO·root 선잠금·생성/freeze/Job·직접 누락 근거·미선택/default/legacy/다중 구성 실패와 재대조해 의미 불일치0이다. API/DB PR은 조회 시점에 모두 초안이며 DB 독립 판정/병합·운영 적용은 이 증거와 구별한다. 이후 PR 재조회에서 공백 보강 head `802aac3f9898e02630291a40e6544288cbaeeed4`를 확인해 [새 최종 source](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-final-source-v2-02.json)·[V2-02](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-v2-02.json)도317개 확인으로 별도 대조했다. clean source `ec21ba3`에서32명령·136파일·양식 변이5/5가 다시 성공했으며 전체 V2는2회, 코드 교정에 따른 재실행은1회다. 새 migration hash는 `68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7`로 첫 판과 구별한다. API의 기존 고정값/품목명 공백 거부·DTO 의미는 그대로이며 최신판 대조도 불일치0이다.
 
 기존 operationId·공통 오류/권한/헤더·SupplyCost wire를 유지한다. 새 operation과 DTO의 추가, `supplier_template` 원본 자산 업로드 종료 및 공급처 자산 참조 쓰기 제한은 소비자 전환이 필요한 계약 변경이다. 엄격한 구 응답 검증기·실행기와 새 writer는 함께 개방하지 않고 지원판 확인 후 전환한다. 생성 타입/클라이언트·양식 mock 생성기는 기준 저장소에 없어 재생성 산출물은 없고, 기존 공통 타입과 계약 시험을 실행해 영향 범위를 확인한다.
 
@@ -521,7 +521,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | BatchLine.optionName | po_lines.option_snapshot 표시명 | 대응/파생 |
 | BatchLine.quantity | po_lines.quantity | 대응/파생 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
-| BatchLine.exclusionReason | po_exclusions.reason의 기존 자유 문자열·불변 머리글 표시, 새 칸별 근거는 templateMissingColumns | 기존 사유 유지·BR-019 대조(§14) |
+| BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 기존5개 유지·신규 enum/소비자 전환 gate(§15) |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
 | Tracking.carrierCode | shipments.carrier_code | 대응/파생 |
 | Tracking.trackingNumber | shipments.tracking_number_raw(정규화 키는 비노출) | 대응/파생 |
@@ -1226,7 +1226,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Supplier | **id**: string, **revision**: Revision, **name**: string, **type**: string, **channel**: string, **contactName**: string, **phone**: string, **email**: string/null, **mode**: string, **templateFileId**: string/null, **confirmationDueMinutes**: integer/null, **platformName**: string/null, **platformMethod**: string/null, **rememberedRoomReference**: string/null, currentTemplateVersionId: string/null (호환 optional, §14) |
 | Tracking | **carrierCode**: string, **trackingNumber**: string, **validationState**: string, **validationErrors**: FieldError[], **source**: string, **receivedAt**: string, **confirmedAt**: string/null |
 | OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null |
-| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: string/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14) |
+| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14) |
 | Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null, previewTemplateSelection: BatchTemplateSelection/null, frozenTemplateSelection: BatchTemplateSelection/null (호환 optional, §14) |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
 | Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string/null, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null, **resolvedAt**: string/null, **resolutionReason**: string/null |
@@ -1476,7 +1476,7 @@ R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분
 
 머리글 기반 연결·날짜 형식은 제안이다. `candidates[].needsConfirmation`은 항상true이며 판매자 저장 없이 적용하지 않는다. 새 파일은 머리글 이름이 정확히 같고 중복 때문에 모호하지 않은 칸만 기존 연결을 **후보로** 이어받는다. 나머지는 origin=unresolved로 “확인 필요”다. 중복 머리글을 금지하거나 같은 값을 여러 칸에 연결하지 못하게 하지 않는다. 필수 표시는 판매자 확정값이며 노란색을 자동 필수 정책으로 만들지 않는다.
 
-허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 옵션 주문 개수, 낱개 수량은 그 개수×확정 구성 수량이다. “x 2”인 품목 1건은 주문 수량1·낱개2다. 여러 구성 SKU의 미정 총수량 해석을 임의 합산/자유 수식으로 만들지 않는다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
+허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 옵션 주문 개수, 낱개 수량은 구성이 정확히1개일 때 그 주문 개수×구성 수량이다. 구성0개는 필수/선택/미사용 모두 MAPPING_INCOMPLETE로 해당 주문만 제외한다. 구성2개 이상은 선택 낱개 수량 셀만 비우고 필수이면 그 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외로 제외한다. 나머지 유효 주문은 보낸다. 임의 합산/자유 수식은 없다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
 
 공급처 품목명은 판매 옵션+공급처의 별도 확인값이다. SKU code/name과 동기화하지 않고 공급처 변경 시 옛 공급처 명칭을 가져오지 않는다. GET은 미입력에 null/확인 시각null, PUT은 공백 아닌 itemName과 **옵션 root** CAS로 현재 실효 공급처/구성 전제를 검사한다. 실제 변경은 option→product/listing root에 전파한다. 같은 이름 재저장은 무변경이다. SKU 이름/“x n” 추천은 기획의 제안 범위라 자동 저장·생성 시 대체하지 않는다. 삭제/비우기 정책은 추가하지 않는다.
 
@@ -1500,7 +1500,7 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 
 ### 파일 자산·생성 선택·차수 동결·호환
 
-`Supplier.templateFileId`는 기존 파일 자산 ID 그대로이며 새 업로드 원본/양식판 ID가 아니다. 새 `Supplier.currentTemplateVersionId`와 `getSupplierTemplate.currentVersion.id`가 불변 양식판 ID다. 현재판이 없고 legacy asset만 있어도 새 양식 지원으로 추정하지 않는다. createSupplier는 호환 templateFileId 필드에null, updateSupplier는 기존 참조와 같은 값만 받는다. 새 지정/해제/판 UUID 대입은422다. 기존 `/files`, `/portal/files`, `/runner/files`는 operationId/기타 목적을 유지하되 `supplier_template` 새 원본 자산 저장을415로 거부한다. 과거 File.purpose enum/기존 자산은 보존하며 원본을 다시 열어 새 판으로 backfill하지 않는다.
+`Supplier.templateFileId`는 기존 파일 자산 ID 그대로이며 새 업로드 원본/양식판 ID가 아니다. 새 `Supplier.currentTemplateVersionId`와 `getSupplierTemplate.currentVersion.id`가 불변 양식판 ID다. 현재판이 없고 legacy asset만 있어도 새 양식 지원으로 추정하지 않는다. createSupplier는 호환 templateFileId 필드에null, updateSupplier는 기존 참조와 같은 값만 받는다. 새 지정/해제/판 UUID 대입은422다. 기존 `/files`, `/portal/files`, `/runner/files`는 operationId/기타 목적을 유지하되 enum 밖 `purpose=supplier_template`은422 VALIDATION_FAILED로 거부하고 대표 전용 `/suppliers/{supplierId}/template/inspect`를 안내한다. 실제 파일 형식 오류의415 FILE_TYPE_UNSUPPORTED는 유지한다. 과거 File.purpose enum/기존 자산은 보존하며 원본을 다시 열어 새 판으로 backfill하지 않는다.
 
 판은 다섯 개를 구별한다: supplier root CAS, option/batch root CAS, 공급처 안 templateRevision(양수 순번), ruleFormatVersion=1, 생성 snapshot ID. `BatchTemplateSelection`의 source는 판 출처 투영이며 새 업무 상태/DB enum을 확정하지 않는다. 필드null은 아직 미선택, source=default는 양식 없이 실제 생성한 기본 열 내려받기, supplier_template는 실제 선택한 지원판, legacy_unknown은 과거 판 증거 없음이다. default/legacy는 templateVersionId/templateRevision/ruleFormatVersion이 모두null, legacy는 snapshot/생성판/날짜/시각도null이다. default에 가짜 공급처 판을 만들지 않는다.
 
@@ -1512,11 +1512,11 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 
 `TaskSupplierUpload.input.templateFileId`는 전송할 **생성 파일 자산**이다. BR-019 신규 입력의 templateSelection은 같은 seller/supplier/batch·파일 자산·batchRevision/frozen_at과 결합된 frozen snapshot이고 templateRevision과 같은 선택판 번호를 가진다. 재시도/재인수는 원 입력/snapshot을 쓰며 최신 현재판이나 mutable checkpoint로 바꾸지 않는다. 구 Job/구 응답의 새 필드 생략은 legacy 미상으로 읽고 현재판/default로 추정하지 않는다. 새 writer는 각 응답의 선택 근거를 모두 채워야 하지만 schema의 새 필드를 optional로 두어 구 응답 읽기 창을 보존한다. strict 구 소비자/구 실행기의 지원 확인 전 새 writer/자동 업로드를 열지 않고, 미지원/미확정 양식은409 PREFLIGHT_FAILED 또는422 RULE_FORMAT_UNSUPPORTED 필드 오류로 중단한다.
 
-양식판과 legacy 자산이 모두 없는 공급처는 기본 열 내려받기만 가능하고 카카오톡 엑셀 공유는 저장한 지원 양식판이 있어야 한다. 과거 templateFileId 자산만 있고 새 판이 없는 경우에는 새 기본 파일도 만들지 않고409 PREFLIGHT_FAILED와 `LEGACY_TEMPLATE_UNRESOLVED` 필드 오류로 새 양식 등록을 요청한다(DB55000의 투영). 다중 SKU 구성에서 unit_quantity 연결의 확정 계산 의미가 없으면409 PREFLIGHT_FAILED/`UNIT_QUANTITY_UNRESOLVED`로 중단하며 임의 합산하지 않는다. 이 두 값은 errors의 필드 코드이며 새 전역 Problem code가 아니다. 양식이 확정되지 않은 후보/legacy asset를 지원판으로 간주하지 않는다. 파일 생성 채널·외부 전송은 기존 승인 조건을 계속 검사한다. 신규 PDF/CSV 출력·별도 삭제/복구 정책·보관 연수는 추가하지 않는다.
+새 양식판이 없으면 과거 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일로 새 발주 파일을 만들지 않고 카카오톡 엑셀 공유를 금지한다. 예전 파일만 있는 공급처에는 기획 COPY.md의 “예전 양식 안내”를 보여 다시 올리기를 안내한다. 구성0개는 BR-007 매칭 필요이므로 낱개 수량 칸이 필수·선택·미사용 모두 그 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 구성2개 이상은 선택 칸이면 해당 셀만 빈 문자열, 필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 이 두 정책을 차수 전체409로 바꾸지 않는다. 기존 DB802aac3/07dd3dd의55000 거부는 이전판 이력이며 현재 API 오류 매핑으로 사용하지 않는다. 기획 PR68 병합 c26897c와 DB65ec764에서 이 분기 제거를 확인했다. 최종 V2/독립 판정과 소비자 인수 전 writer는 열지 않는다.
 
 ### 주문의 필수 값 누락·예외
 
-완성 양식 저장과 실제 주문 값 존재 검사는 다르다. 생성 시 required 칸에 값이 없는 상품주문은 이번 파일에서 빼고 기존 `exclusionReason`에 “양식 필수 칸 비어 있음: {칸 이름}”을 표시한다. `BatchLine.templateMissingColumns[]`는 양식판 ID·판 번호/position/header/binding/code의 **목록**이며 여러 칸을 reason 문자열 속 JSON으로 넣지 않는다. 생성 snapshot 전에 제외해야 하므로 snapshotId를 필수로 요구하지 않는다. source 칸은 직접 참조한 불변판의 required이고 blank/delivery_memo가 아니어야 한다. 값 자체/수취인/배송 요청 사본은 근거에 넣지 않는다. 구 exclusionReason은 자유 문자열로 유지한다. 저장 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`이며 같은 order_item 대상/target으로 연결한다.
+완성 양식 저장과 실제 주문 값 존재 검사는 다르다. 필수 값이 없는 상품주문은 이번 파일에서 빼고 공개 `BatchLine.exclusionReason=TEMPLATE_REQUIRED_EMPTY`를 반환한다. 기존 CLAIM_OPEN·ORDER_CANCELED·MAPPING_INCOMPLETE·PREFLIGHT_FAILED·EXCHANGE_DUPLICATE_SUSPECTED는 유지하며 **닫힌 enum**을 자유 문자열로 바꾸지 않는다. 새 코드일 때 `templateMissingColumns[]`는 필수·최소1개이고 각 원소는 양식판 ID·판 번호/position/header/binding/code를 모두 가진다. 표시 문장 “양식 필수 칸 비어 있음: {칸 이름}”은 이 구조화 목록의 header로 조립하며 unit_quantity 누락에만 COPY.md 묶음 상품 문구를 쓴다. 구성0개는 기존 MAPPING_INCOMPLETE와 “상품 매칭 필요”이며 새 코드·묶음 문구로 분류하지 않는다. 포함 행/다른 제외 사유의 목록은 없거나[]다. 생성 snapshot 전에 제외하므로 snapshotId를 선행 필수로 요구하지 않고 값/수취인 사본은 근거에 넣지 않는다. DB 저장 reason과 공개 enum·화면 문구를 구별하며 저장의 template_required_missing 예외/같은 item target은 DB65ec764의 직접 양식판 FK·같은 xid 지연 검사와 대조했다.
 
 배송 메모는 required=true여도 주문에 없으면 빈칸으로 보내며 제외하지 않는다. 공급처 품목명 미입력도 required이면 누락이다. 원자 transaction으로 제외 근거와 같은 상품주문 예외함의 “양식 필수 칸 비어 있음”을 남기고 상품/옵션 맥락·해당 공급처 발주 시각의 긴급 기준(BR-014)을 유지한다. 나머지 정상 행은 그대로 보낸다. 전량 제외면 TRN-PO-15 “보낼 주문 없음”으로 차수를 취소하고 파일/전송 효과는0이다. 상품주문은 발주대기로 남아 값을 보완한 뒤 “지금 발주”할 수 있다. 예외만 수동 해소해 우회하지 않고 원인을 재검증한다. 값 공백/안심번호·배송메모 예외의 실제 판단과 전송 직전 취소 재조회는 BE 소유이며 DB FK나 문서만으로 완료하지 않는다.
 
@@ -1557,7 +1557,7 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 | batch_template_snapshots·batch_preview_assets | BatchTemplateSelection·File/Batch.previewTemplateSelection, 실제 생성판/파일 자산·생성 batch 판·KST 날짜 결합 |
 | purchase_orders.template_snapshot_id·job_input_snapshots.template_snapshot_id | Batch.frozenTemplateSelection·TaskSupplierUpload.input.templateSelection, 실제 생성 선택→freeze 고정·재시도 불변 |
 | batch_template_line_snapshots | 생성에 사용한 옵션/공급처 품목명·주문/낱개 수량 text. 새 수취인 JSON 사본 없음 |
-| po_exclusions + typed 누락 근거·exceptions | 생성 snapshot 없이 불변 양식판 직접 참조의 BatchLine.templateMissingColumns 목록·기존 자유 exclusionReason 보존·template_required_missing/item target 원자 저장 |
+| po_exclusions + typed 누락 근거·exceptions | 생성 snapshot 없이 불변 양식판 직접 참조의 BatchLine.templateMissingColumns 목록·공개 닫힌 enum+구조화 빠진 칸 목록·template_required_missing/item target 원자 저장 |
 | 기존 template_asset_id/template_revision·legacy 자료 | 파일 자산 ID 의미 유지·새 판 미추정·default/legacy_unknown/미선택 구분 |
 
 SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 03은 칸별422 후 수정 저장, 04는 자료/다른 시트/원본 미보관과 실제 개인정보 없는 합성 한 줄, 05는 같은 머리글 후보/현재판 유지/새 파일부터 새 판, 06·07은 클라이언트 초안 폐기와 기존판 또는 양식 없음 유지다. SCN-PO-17은 필수 누락 제외 목록/예외·배송메모 예외·문자 셀/열 순서·숨김, 18은 전량 제외/파일·전송0/발주대기 후 재검증으로 대응한다. TRN-FORM-01~07·TRN-PO-15의 상태/부작용을 새 API 편의로 바꾸지 않는다.
@@ -1576,7 +1576,7 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 
 ### 검증 범위와 남은 의존성
 
-검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/개발 중 실제 DB/최종 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. 기존 API0e89d55에서 DB PR64의 지정 f45c2f8 source/SQL·PG17 V2를314개, 공백 보강802aac3의 최종 V2-02를317개 확인으로 대조해 DTO 의미 불일치0을 확인했다. 계약의 요청·응답·권한·헤더 의미를 유지한 최종 API head에서도 같은 대조를 실행하며 API CI 결과·DB 독립 판정/병합과 분리해 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
+검증 등급 V1이다. 다음 표와 서식 정리 문단은 **R98 이전 API24de887의 검증 이력**이다. 당시 API0e89d55/24de887와 DB f45c2f8/802aac3를 대조한 결과이며 정책이 바뀐 현재판의 성공으로 소급하지 않는다. 현재 시험·DB65ec764 대조는 §15와 PR의 같은 head 증거를 따른다. 파서/writer·원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. API/DB CI·독립 판정·병합은 각각 구분하며 이 PR은 초안으로 둔다.
 
 | 실제 로컬 실행 | 결과·범위 |
 | --- | --- |
@@ -1592,3 +1592,81 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 원장 `project wiki-flush sellerOrder --into <이 워크트리>` 실행 결과 대기 줄은0이었다. 최종 DB V2 증거 대조와 동일 API head 원격7잡 CI 판정은 분리해 PR에 갱신한다. YAML 비교에서 요청·응답·헤더·권한의 의미 변경0을 확인했고 Batch/File 기존 조건문의 따옴표·배열 들여쓰기8줄만 원 서식으로 복원했다. 기존 노드의 불필요한 위치 이동은 없으며 큰 삭제/추가 묶음은 반복 구조에 따른 diff 표시로 구분한다.
 
 CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확인하고, 누락 주문/예외에 상품·옵션 맥락을 유지한다. 공급처별 한 번 전송은 보존하고 새 최상위 작업 구조/시각 흐름을 만들지 않는다. 금액·모름/0·차액 의미와 기존 판매처 정책은 바꾸지 않는다. 결정 변경이 없는 계약 작업이므로 결정 위키는 편집하지 않으며 PR 개설 시 원장 wiki-flush의 대기 줄만 현재 워크트리에 반영한다.
+
+## 15. R98 조건부 수정·기획 PR68 인수
+
+최신 정책 입력은 [기획 PR #68](https://github.com/tom783/sellerOrder/pull/68)의 고정 head `5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd`와 개발 총괄의 즉시 정정이다. 직접 읽은 BR-019·BR-007·[COPY.md](https://github.com/tom783/sellerOrder/blob/5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd/docs/COPY.md)를 적용한다. 입력 고정 당시 OPEN이던 PR68은 실제 병합 `c26897c4dfae8e1be89835d0c1c1f374274db8c3`·mergedAt `2026-12-14T15:54:31Z`를 직접 재조회했다. 원격 main에 포함된 BR-007/BR-019·시나리오/COPY 원문 바이트를 고정 head와 대조했다. 앞선 답 대기 두 건은 이 병합 정책으로 대체했으며 중복 질문하지 않는다. DB64는 충돌 해소/정책 반영 head `65ec764ca71b8a5aff853b05d46066a340a5f5e9`를 읽었고 최종 V2·독립 판정/병합은 별도 gate다.
+
+### 제외 코드·구조화 목록·소비자 호환
+
+| 공개 제외 enum | 뜻/표시 자료 |
+| --- | --- |
+| CLAIM_OPEN | 기존 열린 클레임 사유 유지 |
+| ORDER_CANCELED | 기존 취소 사유 유지 |
+| MAPPING_INCOMPLETE | 기존 매칭 필요. 구성0개도 낱개 수량 칸의 사용 여부와 무관하게 이 코드와 “상품 매칭 필요” |
+| PREFLIGHT_FAILED | 기존 사전 조건 실패 사유 유지 |
+| EXCHANGE_DUPLICATE_SUSPECTED | 기존 교환 중복 의심 사유 유지 |
+| TEMPLATE_REQUIRED_EMPTY | 신규 양식 필수 값 누락. templateMissingColumns 최소1개 필수, included=false |
+
+화면 문구를 exclusionReason 안에 넣거나 enum을 자유 문장으로 넓히지 않는다. `templateMissingColumns`의 기존 필드가 칸 이름과 binding을 담으므로 별도 표시 문자열/빈 사유 필드를 추가하지 않는다. 각 원소는 `templateVersionId`, `templateRevision`, `position`, `header`, `binding`, `code`가 모두 필수다. 원 머리글이 빈 사용 열은 header를 바꾸지 않고 기존 position으로 “열 {position}”을 표시한다. binding=unit_quantity의 이 사유는 구성2개 이상에만 해당하므로 묶음 문구를 고를 수 있다. 구성0개는 별도 기존 코드라 묶음으로 잘못 표시하지 않는다. 실제 양식판의 required 칸인지·제외/예외 원자 저장은 BE/DB 인수 사항이다.
+
+새 enum·비어 있지 않은 목록 수용과 알 수 없는 사유의 안전한 표시가 **실제 소비자에서 검증되기 전 새 값을 발행하지 않는다**. 알 수 없는 제외 사유는 “알 수 없는 제외 사유”로 표시하고 자동 포함·해제·재전송하지 않는다. 생산 스키마는 닫힌 enum을 유지하며 이 fallback 선언/계약 시험을 실제 웹·실행기 전환 증거로 대신하지 않는다.
+
+### 기획68의 주문별 처리
+
+| 구성 수·낱개 수량 칸 | 해당 주문 | 유효한 나머지 주문 |
+| --- | --- | --- |
+| 0개·필수 | MAPPING_INCOMPLETE, “상품 매칭 필요”, 파일 행 없음 | 보냄 |
+| 0개·선택 | MAPPING_INCOMPLETE, “상품 매칭 필요”, 빈칸/수량0 행으로 보내지 않음 | 보냄 |
+| 0개·미사용 | MAPPING_INCOMPLETE, “상품 매칭 필요”, TEMPLATE_REQUIRED_EMPTY/묶음 문구 금지 | 보냄 |
+| 정확히1개 | 주문 수×구성 수량을 문자열 셀로 넣음 | 보냄 |
+| 2개 이상·선택 | 그 셀만 빈 문자열로 두고 보냄 | 보냄 |
+| 2개 이상·필수 | TEMPLATE_REQUIRED_EMPTY+빠진 칸·예외함, COPY.md 묶음 사유 | 보냄 |
+| 전부 제외 | 빈 파일/전송 없음(TRN-PO-15) | 보낼 줄0 |
+
+예전 파일 자산만 있는 공급처는 양식 없음으로 보고 기본 열 내려받기를 허용한다. 과거 파일 재사용과 카카오 엑셀 공유는 금지하며 COPY.md의 “예전 양식 안내”를 사용한다. 이 경우와 복수 구성의 미정 낱개 수량을 차수 전체409로 막지 않는다.
+
+### 일반 업로드·미리보기 호환·업무 조건 매핑
+
+| operation/조건 | 현재 계약 |
+| --- | --- |
+| uploadFile/uploadPortalFile/uploadRunnerEvidence의 enum 밖 purpose=supplier_template | 422 VALIDATION_FAILED, errors.path=/purpose. 새 양식은 대표 전용 inspect 안내, portal/runner 권한 확대 없음 |
+| 위 일반 업로드의 실제 파일 형식/미디어 오류 | 기존415 FILE_TYPE_UNSUPPORTED 유지 |
+| inspectSupplierTemplate의 실제 비xlsx 형식 | 기존415 유지. enum 밖 목적422와 별개 |
+| getBatchPreview GET 미생성/가림·만료/stale | 409 FILE_NOT_READY / 410 FILE_EXPIRED / 412 VERSION_CONFLICT. 기존200 File과 operationId를 유지하는 오류 응답 추가이므로 소비자 호환 표에 포함 |
+| 생성 대상 구성 SKU의 공급처가 차수 공급처와 다름 | 재인가/같은 seller 소속 확인→관련 root 선잠금/CAS→구성 다시 읽기로 확인한 업무 조건에서 prepareBatches/dispatchBatch/dispatchBatches/retryBatchDelivery/prepareBatchShare의409 PREFLIGHT_FAILED |
+| saveSupplierItemName에서 현재 실효 공급처와 요청 supplierId 불일치 | 같은 seller/권한 확인 후 supplier→product→option 잠금·다시 읽기로 확인한 해당 조건의409 PREFLIGHT_FAILED |
+
+이미202로 접수된 command/행은 같은 승인 code를 기존 비동기 결과로 보고하며 나중에 HTTP409 응답을 보내지 않는다. 교차 tenant는 존재 힌트 없는404, 현재 권한 실패403을 유지한다. 23514·42501 전체를409로 낮추지 않는다.
+
+현재 대조한 DB head는 **`65ec764ca71b8a5aff853b05d46066a340a5f5e9`**다. [R100 인수](https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/T277-46-r100-api-handoff.md)·[소비 diff/hash](https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/evidence/T277-46-r100-consumer-diff.json)·[DB 계약 §16](https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/contracts/DB.md)·[runbook](https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/T277-46-runbook.md)·실제 migration을 읽기 전용으로 확인했다. 예전 자산/미정 낱개 수량의 종전55000 두 분기는 제거됐으며 현재 API의 차수 전체409가 아니다.
+
+| DB 고정 입력 | 현재 API 대응·대조 결과 |
+| --- | --- |
+| 공개 primitive4개 | signature/default/반환형·실행 권한 유지. 양식 저장 supplier CAS·품목명 option CAS·snapshot batch CAS·날짜4형식 동일 |
+| 공개 컬럼/codec 판1 | snake↔camel key·required/null·enum·수치·문자/date 의미 유지. codec SHA-256 `9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a` |
+| 변경 함수2개 | so_template_snapshot_guard/so_create_batch_template_snapshot의 legacy 허용·구성0/1/복수 조건 변경을 DTO 모양 유지와 구분해 대조 |
+| 제외·생성/freeze/Job | 인가·같은 seller 확인→정렬 root 선잠금→CAS/실제 구성·현재판·필수 값 재검사→주문별 제외·필수 누락 칸/예외/같은 item target 원자 저장→**갱신 batch revision**으로 정상 행 snapshot 생성→실제 자산 연결→그 snapshot freeze. templateFileId는 파일 자산 ID, 재시도는 동결판 유지 |
+| 양식판 직접 누락 근거 | snapshot 생성 전에 불변 양식판/position을 직접 참조하고 같은 xid의 예외/target을 검사. 구성0은 기존 MAPPING_INCOMPLETE이며 template_required_missing으로 바꾸지 않음 |
+| DB 정책 V1 | [r100-v1-04 JSON](https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/evidence/T277-46-r100-v1-04.json)의 PG17.12·16명령 종료0·혼합 차수6종/legacy·양식 변이13/13 확인. SQL/양식 검증 코드는 현재판과 같음 |
+| 최종 PG17 V2/CI | V1 뒤 AUTH-1 통합으로140 source 중8개 변경. V1을 최종 clean V2로 대신하지 않으며 최종 source/JSON·같은 DB head CI·독립 검수/병합 대기 |
+
+현재 migration SHA-256은 `18759b542a2194173292e5b3fb67a6b2e7a5c6e39391ab4a5f000e7f3e5a52dc`다. 이전802aac3의 공개 signature/권한/컬럼/codec이 유지된 사실과 정책 동작 변경을 직접 확인했으며 현재 API의 DTO/승인 정책 의미 불일치는0이다. DB 독립 승인·운영 적용·최종 V2 성공을 뜻하지 않는다.
+
+현재 SQL의 혼합/실효 공급처23514에는 안정 CONSTRAINT/DETAIL/HINT 식별자가 없고 RAISE의 ERRCODE와 자연어 message만 있다. SQLSTATE만으로 분류하거나 메시지 문자열을 안정 식별자로 발명하지 않는다. 위 업무 조건을 잠금 뒤 선행 검사하고, DB 거부를 매핑할 때도 확인 가능한 명명 조건/진단이 필요하다. 근거가 없으면 다른 사유로 추정해 공개하지 않고 기존 공통 서버 오류 경로로 처리한다. 이 부족분은 조정자에게 보고했고 DB 파일은 수정하지 않는다. **미제외 구성0개·필수 복수 구성 미정 행을 강제로 snapshot에 넣을 때의23514는 잘못된 writer의 DB 불변식 실패**이며 새 차수 전체 업무409로 바꾸지 않는다.
+
+### 시험·남은 BE 인수
+
+새6개 operation의 실제 OpenAPI 요청/완전한 성공 응답·필드 required/null·추가 필드 거부·조건부 필수·오류 payload·헤더/권한·상태를 contract 시험에서 검증한다. 기존 공급가 전역판 고정 실패 단언은 `0.1.0-draft.N` 형식 단언으로 복원하고 공급가 응답·CAS 단언을 유지한다. Zod 변환기가 if/then/else를 지원하지 않아 시험 전용 Ajv2020+formats를 사용하며 런타임 의존성은 추가하지 않는다. 실제 HTTP/DB/화면 실행 증거는 아니다.
+
+| R98 실제 로컬 실행 | 결과·한계 |
+| --- | --- |
+| `pnpm ci:contract` | 243건/3파일 통과(기존118+신규125). 새6개 operation·enum/필수 목록·0개 필수/선택/미사용·나머지 정상 주문·legacy 기본 열·업로드422/형식415의 긍정/부정 사례 |
+| OpenAPI3.1 parser / Redocly2.91.0 minimal | 파싱 성공·오류0·기준과 같은14경고 |
+| `pnpm lint`, `pnpm typecheck` | 전체 정적/타입 검사 통과 |
+| 고정 기획 병합판·DB65ec764 보조 소스 대조 | 242개 확인·DTO/정책 의미 불일치0. SQL/codec·함수4개 signature/권한·변경 본문2개·기존 SQL10개·V1 source/실행 기록 대조. DB 실행을 이 작업에서 반복한 것은 아님 |
+| 기획 투영·CI scope 회귀·공백 | 기존 검사 명령으로 확인하며 PR에 실제 종료 결과를 기록 |
+
+YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노드와 새 사례/인수 근거만 추가했다. 계약/시험 수정 외 DB·앱·화면 코드는 바꾸지 않는다. 동일 API head 원격7잡·contract 실제 실행 수는 PR 본문에 별도 고정하며 이전 head 녹색을 현재 성공으로 옮기지 않는다.
+
+미결 BE 인수는 ① Excel 소문자 mm·내장 날짜 numFmt를 네 날짜 후보로 해석하는 정확한 규칙과 대표 파일 확인 ② 시트 이름이 없는 inspect에서 사용자가 sheetIndex를 고르고 실제 workbook 순서/숨김 시트와 대응하는 절차다. 이 PR은 첫 시트 자동선택이나 추가 날짜 패턴 정책을 확정하지 않는다. 기획68 병합판/DB65ec764 정책·DTO 대조는 완료했고 DB 최종 clean V2·같은 DB/API head CI·독립 검수·새 enum 소비자 전환을 구분해 R98 최종 판정을 받는다. 승인·병합·원장 종료는 조정자가 맡는다.

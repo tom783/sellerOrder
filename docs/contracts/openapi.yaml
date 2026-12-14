@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.7
-  description: T277-47 API draft.7. BR-019 양식 비영속 읽기·확정 칸 연결·합성 행·실제 생성/동결판. R79 승인 초안·DB PR64 최종 V2 증거 대조, DB 독립 판정/병합·BE 검증 별도. T277-39 API draft.6. R38/R39/R50⑤ 공급가 성공200/SalesOption·무변경·재생/실패 순서 명확화. T277-38 API draft.5의 R53 연결 공통 판·일정 순서/원자성·대표 연락처 제한 투영 및 R52 설명 교정. GAP-10~12 및 R42/R43 A·B·C·H·I, R45 읽기 상한을 반영한 계약 후보. 저장·F-1 파서/타입·F-2/실제 연동은 후속 소비자 PR 선행이며 구현 완료 아님.
+  version: 0.1.0-draft.8
+  description: "T277-47 API draft.8. R98 수정·기획 PR68 병합c26897c/DB65ec764 대조: 제외 enum/구조화 근거, 일반 업로드 목적422, legacy 기본 열 허용, 구성0개 매칭 필요/복수 구성 주문별 누락, 신규6개 operation 계약 시험. DB 최종 V2/독립 검수·소비자 전환 전 새 writer 비개방. 이전판 입력 이력은 x-supplier-template-contract에 보존."
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -24,7 +24,7 @@ tags:
   description: 대표 카카오 로그인과 가입
 security:
 - SellerSession: []
-x-contract-status: T277-47 BR-019 계약 검토판. R79 승인 초안·codec 판1 및 DB PR64 지정 f45c2f8 및 공백 보강802aac3의 실제 격리 PG17 V2 증거 대조. 독립 DB 판정/병합·BE 구현은 별도. 계약 검토판. T277-39 공급가 응답 계약, 기준 PR29 병합 e98b253. T277-36 저장·MAP-3 실제 소비자 구현 전. T277-38/R53/R52, 기준 PR26 병합 f45d5d6·DB 초안16fc8e8. 실제 DB/worker/소비자 구현 검증은 후속. R39·R42/R43 조건부 검토·R44/R45·R46·R47/R48① 반영. PR19/22/14/23/24의 병합 및 지정 main 포함 확인. 저장/소비자 구현 승인 아님.
+x-contract-status: R98 조건부 수정판. 기획 PR68 병합c26897c와 DB65ec764의 DTO/승인 정책 의미 대조 완료. DB 정책 V1 16명령/변이13종과 최종 clean PG17 V2 대기를 구분. DB/API 같은 head CI·독립 검수·소비자 전환 대기. 서버/화면/DB 구현 승인 아님.
 x-planning-commit: 61b82d2645371181517ad022b7b3dafad4dab32b
 x-input-provenance:
   mainCommit: 61b82d2645371181517ad022b7b3dafad4dab32b
@@ -7188,7 +7188,7 @@ paths:
     post:
       operationId: prepareBatches
       summary: 선택 상품주문 지금 발주 준비
-      description: "동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -7529,7 +7529,7 @@ paths:
     post:
       operationId: dispatchBatch
       summary: 차수 하나 전송 접수
-      description: "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -7692,7 +7692,7 @@ paths:
     post:
       operationId: dispatchBatches
       summary: 보이는 열린 차수 이대로 보내기
-      description: "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -8016,7 +8016,7 @@ paths:
     post:
       operationId: retryBatchDelivery
       summary: 확인된 전달 실패 대체 채널 전송
-      description: "등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -8181,7 +8181,7 @@ paths:
     post:
       operationId: prepareBatchShare
       summary: 판매자가 카카오 공유 창 열기 준비
-      description: "판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -8312,7 +8312,7 @@ paths:
     post:
       operationId: markBatchDelivered
       summary: 판매자 직접 전달 기록
-      description: "manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시. BR-019: 실제 파일 생성 때 현재 저장판을 선택하고 파일/snapshot을 결합한다. 이미 만든 파일은 그 선택을 유지하며 freeze 때 실제 사용할 snapshot을 고정한다. 파일 전 freeze 경로는 같은 transaction에서 선택을 완성한다. 전송 직전 취소 재조회·필수 누락 제외/예외 원자 저장, 배송 메모 부재는 빈 문자열. 전량 제외는 TRN-PO-15 보낼 주문 없음·파일/전송 효과0·주문은 발주대기. 설정 변경/보완 뒤 재검증한다. 양식 미등록은 기본 열 파일 내려받기만, kakao_excel에는 지원 저장판 필수. 전제 잠금은 x-supplier-template-contract.lockOrder. legacy 자산만 있고 새 판이 없는 경우 새 기본 파일 생성도409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED로 중단하고 새 양식 등록을 요청한다. 다중 구성의 미확정 unit_quantity 계산도409 PREFLIGHT_FAILED/UNIT_QUANTITY_UNRESOLVED로 중단한다. 오류 위치 목록은 기존 errors를 쓰며 새 전역 Problem code가 아니다."
+      description: "manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시. BR-019/R98: 실제 생성 파일·동결 snapshot의 근거를 유지하며 현재 양식/품목명으로 재생성하지 않는다. 새 양식판이 없고 예전 파일만 있어도 기본 열 내려받기는 허용하되 과거 자산 재사용/카카오 엑셀 공유는 금지한다. 구성0개 매칭 필요와 복수 구성 필수 누락의 주문별 제외·정상 나머지 처리·전량 제외0효과는 생성 단계의 계약이며 전달 표시에서 동결 행을 다시 계산하거나 새 차수 전체409를 만들지 않는다."
       tags:
       - owner
       security:
@@ -11287,7 +11287,7 @@ paths:
     post:
       operationId: uploadFile
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. enum 밖 purpose=supplier_template은422 VALIDATION_FAILED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다. 실제 파일 형식/미디어 오류만 기존415 FILE_TYPE_UNSUPPORTED다. 공급처 새 양식은 현재 대표가 /suppliers/{supplierId}/template/inspect에서 비영속으로 읽는다. portal/runner의 대표 전용 경로 권한은 열지 않는다.
       tags:
       - owner
       security:
@@ -11329,7 +11329,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/File'
+                allOf:
+                  - $ref: "#/components/schemas/File"
+                  - type: object
+                    properties:
+                      purpose:
+                        type: string
+                        enum:
+                          - order_import
+                          - product_import
+                          - tracking_import
+                          - inspection_photo
+                          - redacted_evidence
+                          - batch_export
+                    additionalProperties: true
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -11349,7 +11362,45 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
         '422':
-          $ref: '#/components/responses/Error422'
+          description: "422 VALIDATION_FAILED: enum 밖 purpose 등 요청 필드 오류. 실제 파일 형식 오류415와 구별한다."
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+              example:
+                type: about:blank
+                title: 업로드 목적을 확인해 주세요
+                status: 422
+                code: VALIDATION_FAILED
+                traceId: synthetic-trace
+                retryable: false
+                errors:
+                  - path: /purpose
+                    code: VALIDATION_FAILED
+                    message: 공급처 양식은 대표 전용 양식 읽기 경로를 사용해 주세요
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
         '428':
           $ref: '#/components/responses/Error428'
         '429':
@@ -11379,6 +11430,7 @@ paths:
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
+                  description: 이 enum 밖 목적은422 VALIDATION_FAILED. supplier_template은 자산 업로드 목적이 아니며 대표 전용 inspect를 안내한다.
                 targetId:
                   type: string
                   minLength: 1
@@ -11447,11 +11499,20 @@ paths:
         - TEMPORARILY_UNAVAILABLE
       x-known-gaps:
       - KG-06
+      x-request-validation:
+        purposeOutsideEnum:
+          status: 422
+          code: VALIDATION_FAILED
+          path: /purpose
+        actualFileType:
+          status: 415
+          code: FILE_TYPE_UNSUPPORTED
+        supplierTemplateRoute: /suppliers/{supplierId}/template/inspect
   /portal/files:
     post:
       operationId: uploadPortalFile
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. enum 밖 purpose=supplier_template은422 VALIDATION_FAILED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다. 실제 파일 형식/미디어 오류만 기존415 FILE_TYPE_UNSUPPORTED다. 공급처 새 양식은 현재 대표가 /suppliers/{supplierId}/template/inspect에서 비영속으로 읽는다. portal/runner의 대표 전용 경로 권한은 열지 않는다.
       tags:
       - portal
       security:
@@ -11489,7 +11550,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/File'
+                allOf:
+                  - $ref: "#/components/schemas/File"
+                  - type: object
+                    properties:
+                      purpose:
+                        type: string
+                        enum:
+                          - order_import
+                          - product_import
+                          - tracking_import
+                          - inspection_photo
+                          - redacted_evidence
+                          - batch_export
+                    additionalProperties: true
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -11509,7 +11583,45 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
         '422':
-          $ref: '#/components/responses/Error422'
+          description: "422 VALIDATION_FAILED: enum 밖 purpose 등 요청 필드 오류. 실제 파일 형식 오류415와 구별한다."
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+              example:
+                type: about:blank
+                title: 업로드 목적을 확인해 주세요
+                status: 422
+                code: VALIDATION_FAILED
+                traceId: synthetic-trace
+                retryable: false
+                errors:
+                  - path: /purpose
+                    code: VALIDATION_FAILED
+                    message: 공급처 양식은 대표 전용 양식 읽기 경로를 사용해 주세요
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
         '428':
           $ref: '#/components/responses/Error428'
         '429':
@@ -11539,6 +11651,7 @@ paths:
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
+                  description: 이 enum 밖 목적은422 VALIDATION_FAILED. supplier_template은 자산 업로드 목적이 아니며 대표 전용 inspect를 안내한다.
                 targetId:
                   type: string
                   minLength: 1
@@ -11607,11 +11720,20 @@ paths:
         - TEMPORARILY_UNAVAILABLE
       x-known-gaps:
       - KG-06
+      x-request-validation:
+        purposeOutsideEnum:
+          status: 422
+          code: VALIDATION_FAILED
+          path: /purpose
+        actualFileType:
+          status: 415
+          code: FILE_TYPE_UNSUPPORTED
+        supplierTemplateRoute: /suppliers/{supplierId}/template/inspect
   /runner/files:
     post:
       operationId: uploadRunnerEvidence
       summary: 권한 범위의 파일 격리 업로드
-      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. purpose=supplier_template은415 FILE_TYPE_UNSUPPORTED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다.
+      description: 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. BR-019 양식 원본은 이 자산 업로드로 받지 않는다. enum 밖 purpose=supplier_template은422 VALIDATION_FAILED, 전용 inspect의 비영속 파싱을 사용한다. 과거 File.purpose 값/기존 자산 조회를 삭제하거나 양식판으로 이관하지 않는다. 실제 파일 형식/미디어 오류만 기존415 FILE_TYPE_UNSUPPORTED다. 공급처 새 양식은 현재 대표가 /suppliers/{supplierId}/template/inspect에서 비영속으로 읽는다. portal/runner의 대표 전용 경로 권한은 열지 않는다.
       tags:
       - runner
       security:
@@ -11649,7 +11771,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/File'
+                allOf:
+                  - $ref: "#/components/schemas/File"
+                  - type: object
+                    properties:
+                      purpose:
+                        type: string
+                        enum:
+                          - order_import
+                          - product_import
+                          - tracking_import
+                          - inspection_photo
+                          - redacted_evidence
+                          - batch_export
+                    additionalProperties: true
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -11669,7 +11804,45 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
         '422':
-          $ref: '#/components/responses/Error422'
+          description: "422 VALIDATION_FAILED: enum 밖 purpose 등 요청 필드 오류. 실제 파일 형식 오류415와 구별한다."
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - type: object
+                    required:
+                      - errors
+                    properties:
+                      code:
+                        const: VALIDATION_FAILED
+                      status:
+                        const: 422
+                      errors:
+                        type: array
+                        minItems: 1
+                        items:
+                          $ref: "#/components/schemas/FieldError"
+                    additionalProperties: true
+              example:
+                type: about:blank
+                title: 업로드 목적을 확인해 주세요
+                status: 422
+                code: VALIDATION_FAILED
+                traceId: synthetic-trace
+                retryable: false
+                errors:
+                  - path: /purpose
+                    code: VALIDATION_FAILED
+                    message: 공급처 양식은 대표 전용 양식 읽기 경로를 사용해 주세요
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
         '428':
           $ref: '#/components/responses/Error428'
         '429':
@@ -11699,6 +11872,7 @@ paths:
                   - inspection_photo
                   - redacted_evidence
                   - batch_export
+                  description: 이 enum 밖 목적은422 VALIDATION_FAILED. supplier_template은 자산 업로드 목적이 아니며 대표 전용 inspect를 안내한다.
                 targetId:
                   type: string
                   minLength: 1
@@ -11768,6 +11942,15 @@ paths:
         - TEMPORARILY_UNAVAILABLE
       x-known-gaps:
       - KG-06
+      x-request-validation:
+        purposeOutsideEnum:
+          status: 422
+          code: VALIDATION_FAILED
+          path: /purpose
+        actualFileType:
+          status: 415
+          code: FILE_TYPE_UNSUPPORTED
+        supplierTemplateRoute: /suppliers/{supplierId}/template/inspect
   /files/{fileId}:
     get:
       operationId: getFile
@@ -21123,6 +21306,180 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierTemplateSettings"
+              example:
+                supplierId: supplier-example
+                supplierRevision: 7
+                currentVersion:
+                  id: version-example
+                  supplierId: supplier-example
+                  templateRevision: 1
+                  previousVersionId: null
+                  definition:
+                    ruleFormatVersion: 1
+                    layout:
+                      headerHeightPt: 20
+                      bodyHeightPt: 18
+                    columns:
+                      - position: 1
+                        header: 우편번호
+                        hidden: false
+                        widthChars: 12
+                        style:
+                          header:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                          body:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                        binding: recipient_postal_code
+                        required: true
+                        constantValue: null
+                        dateDisplay: null
+                      - position: 2
+                        header: 발주일
+                        hidden: false
+                        widthChars: 12
+                        style:
+                          header:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                          body:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                        binding: purchase_order_date
+                        required: true
+                        constantValue: null
+                        dateDisplay: yyyy-MM-dd
+                  createdAt: 2026-12-15T00:00:00Z
+                legacyTemplateFileId: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21201,6 +21558,340 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierTemplateSaved"
+              example:
+                supplierId: supplier-example
+                supplierRevision: 8
+                version:
+                  id: version-example
+                  supplierId: supplier-example
+                  templateRevision: 1
+                  previousVersionId: null
+                  definition:
+                    ruleFormatVersion: 1
+                    layout:
+                      headerHeightPt: 20
+                      bodyHeightPt: 18
+                    columns:
+                      - position: 1
+                        header: 우편번호
+                        hidden: false
+                        widthChars: 12
+                        style:
+                          header:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                          body:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                        binding: recipient_postal_code
+                        required: true
+                        constantValue: null
+                        dateDisplay: null
+                      - position: 2
+                        header: 발주일
+                        hidden: false
+                        widthChars: 12
+                        style:
+                          header:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                          body:
+                            font:
+                              name: 맑은 고딕
+                              sizePt: 11
+                              bold: false
+                              italic: false
+                              strike: false
+                              underline: none
+                              colorArgb: null
+                            fill:
+                              pattern: none
+                              foregroundArgb: null
+                              backgroundArgb: null
+                            border:
+                              left:
+                                line: none
+                                colorArgb: null
+                              right:
+                                line: none
+                                colorArgb: null
+                              top:
+                                line: none
+                                colorArgb: null
+                              bottom:
+                                line: none
+                                colorArgb: null
+                            alignment:
+                              horizontal: general
+                              vertical: bottom
+                              wrapText: false
+                              shrinkToFit: false
+                              justifyLastLine: false
+                              indent: 0
+                              textRotation: 0
+                              readingOrder: 0
+                        binding: purchase_order_date
+                        required: true
+                        constantValue: null
+                        dateDisplay: yyyy-MM-dd
+                  createdAt: 2026-12-15T00:00:00Z
+                preview:
+                  synthetic: true
+                  ruleFormatVersion: 1
+                  layout:
+                    headerHeightPt: 20
+                    bodyHeightPt: 18
+                  rowCount: 1
+                  cells:
+                    - position: 1
+                      header: 우편번호
+                      hidden: false
+                      widthChars: 12
+                      style:
+                        header:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                        body:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                      value: "00000"
+                    - position: 2
+                      header: 발주일
+                      hidden: false
+                      widthChars: 12
+                      style:
+                        header:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                        body:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                      value: 2026-12-15
+                  errors: []
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21512,6 +22203,187 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierTemplateInspection"
+              example:
+                supplierId: supplier-example
+                supplierRevision: 7
+                baseTemplateVersionId: null
+                draft:
+                  ruleFormatVersion: 1
+                  layout:
+                    headerHeightPt: 20
+                    bodyHeightPt: 18
+                  columns:
+                    - position: 1
+                      header: 우편번호
+                      hidden: false
+                      widthChars: 12
+                      style:
+                        header:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                        body:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                      binding: recipient_postal_code
+                      required: true
+                      constantValue: null
+                      dateDisplay: null
+                    - position: 2
+                      header: 발주일
+                      hidden: false
+                      widthChars: 12
+                      style:
+                        header:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                        body:
+                          font:
+                            name: 맑은 고딕
+                            sizePt: 11
+                            bold: false
+                            italic: false
+                            strike: false
+                            underline: none
+                            colorArgb: null
+                          fill:
+                            pattern: none
+                            foregroundArgb: null
+                            backgroundArgb: null
+                          border:
+                            left:
+                              line: none
+                              colorArgb: null
+                            right:
+                              line: none
+                              colorArgb: null
+                            top:
+                              line: none
+                              colorArgb: null
+                            bottom:
+                              line: none
+                              colorArgb: null
+                          alignment:
+                            horizontal: general
+                            vertical: bottom
+                            wrapText: false
+                            shrinkToFit: false
+                            justifyLastLine: false
+                            indent: 0
+                            textRotation: 0
+                            readingOrder: 0
+                      binding: purchase_order_date
+                      required: true
+                      constantValue: null
+                      dateDisplay: yyyy-MM-dd
+                candidates:
+                  - position: 1
+                    binding: recipient_postal_code
+                    constantValue: null
+                    dateDisplay: null
+                    needsConfirmation: true
+                    origin: header
+                  - position: 2
+                    binding: purchase_order_date
+                    constantValue: null
+                    dateDisplay: yyyy-MM-dd
+                    needsConfirmation: true
+                    origin: header
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21605,6 +22477,10 @@ paths:
                   minimum: 1
                   maximum: 1048576
               description: 선택 시트/머리글 행은1부터의 기술 좌표이며 업로드 대상만 지정한다. 다른 시트는 읽어 반환/보관하지 않는다. 파일 이름/내용/좌표를 로그로 남기지 않는다.
+            example:
+              file: 합성 XLSX 파일 바이트
+              sheetIndex: 1
+              headerRowNumber: 1
       x-transient-processing: "조회 계산 POST: 영속 변경/receipt/Idempotency-Key/X-Expected-Revision 없음. 같은 입력 재계산 가능, 원본은 요청 메모리에서 처리 후 성공/실패 모두 폐기. 캐시/로그/감사/임시파일/자산/서버 초안 금지."
   /suppliers/{supplierId}/template/preview:
     post:
@@ -21649,6 +22525,167 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierTemplatePreview"
+              example:
+                synthetic: true
+                ruleFormatVersion: 1
+                layout:
+                  headerHeightPt: 20
+                  bodyHeightPt: 18
+                rowCount: 1
+                cells:
+                  - position: 1
+                    header: 우편번호
+                    hidden: false
+                    widthChars: 12
+                    style:
+                      header:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                      body:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                    value: "00000"
+                  - position: 2
+                    header: 발주일
+                    hidden: false
+                    widthChars: 12
+                    style:
+                      header:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                      body:
+                        font:
+                          name: 맑은 고딕
+                          sizePt: 11
+                          bold: false
+                          italic: false
+                          strike: false
+                          underline: none
+                          colorArgb: null
+                        fill:
+                          pattern: none
+                          foregroundArgb: null
+                          backgroundArgb: null
+                        border:
+                          left:
+                            line: none
+                            colorArgb: null
+                          right:
+                            line: none
+                            colorArgb: null
+                          top:
+                            line: none
+                            colorArgb: null
+                          bottom:
+                            line: none
+                            colorArgb: null
+                        alignment:
+                          horizontal: general
+                          vertical: bottom
+                          wrapText: false
+                          shrinkToFit: false
+                          justifyLastLine: false
+                          indent: 0
+                          textRotation: 0
+                          readingOrder: 0
+                    value: 2026-12-15
+                errors: []
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21717,6 +22754,170 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SupplierTemplateDraft"
+            example:
+              ruleFormatVersion: 1
+              layout:
+                headerHeightPt: 20
+                bodyHeightPt: 18
+              columns:
+                - position: 1
+                  header: 우편번호
+                  hidden: false
+                  widthChars: 12
+                  style:
+                    header:
+                      font:
+                        name: 맑은 고딕
+                        sizePt: 11
+                        bold: false
+                        italic: false
+                        strike: false
+                        underline: none
+                        colorArgb: null
+                      fill:
+                        pattern: none
+                        foregroundArgb: null
+                        backgroundArgb: null
+                      border:
+                        left:
+                          line: none
+                          colorArgb: null
+                        right:
+                          line: none
+                          colorArgb: null
+                        top:
+                          line: none
+                          colorArgb: null
+                        bottom:
+                          line: none
+                          colorArgb: null
+                      alignment:
+                        horizontal: general
+                        vertical: bottom
+                        wrapText: false
+                        shrinkToFit: false
+                        justifyLastLine: false
+                        indent: 0
+                        textRotation: 0
+                        readingOrder: 0
+                    body:
+                      font:
+                        name: 맑은 고딕
+                        sizePt: 11
+                        bold: false
+                        italic: false
+                        strike: false
+                        underline: none
+                        colorArgb: null
+                      fill:
+                        pattern: none
+                        foregroundArgb: null
+                        backgroundArgb: null
+                      border:
+                        left:
+                          line: none
+                          colorArgb: null
+                        right:
+                          line: none
+                          colorArgb: null
+                        top:
+                          line: none
+                          colorArgb: null
+                        bottom:
+                          line: none
+                          colorArgb: null
+                      alignment:
+                        horizontal: general
+                        vertical: bottom
+                        wrapText: false
+                        shrinkToFit: false
+                        justifyLastLine: false
+                        indent: 0
+                        textRotation: 0
+                        readingOrder: 0
+                  binding: recipient_postal_code
+                  required: true
+                  constantValue: null
+                  dateDisplay: null
+                - position: 2
+                  header: 발주일
+                  hidden: false
+                  widthChars: 12
+                  style:
+                    header:
+                      font:
+                        name: 맑은 고딕
+                        sizePt: 11
+                        bold: false
+                        italic: false
+                        strike: false
+                        underline: none
+                        colorArgb: null
+                      fill:
+                        pattern: none
+                        foregroundArgb: null
+                        backgroundArgb: null
+                      border:
+                        left:
+                          line: none
+                          colorArgb: null
+                        right:
+                          line: none
+                          colorArgb: null
+                        top:
+                          line: none
+                          colorArgb: null
+                        bottom:
+                          line: none
+                          colorArgb: null
+                      alignment:
+                        horizontal: general
+                        vertical: bottom
+                        wrapText: false
+                        shrinkToFit: false
+                        justifyLastLine: false
+                        indent: 0
+                        textRotation: 0
+                        readingOrder: 0
+                    body:
+                      font:
+                        name: 맑은 고딕
+                        sizePt: 11
+                        bold: false
+                        italic: false
+                        strike: false
+                        underline: none
+                        colorArgb: null
+                      fill:
+                        pattern: none
+                        foregroundArgb: null
+                        backgroundArgb: null
+                      border:
+                        left:
+                          line: none
+                          colorArgb: null
+                        right:
+                          line: none
+                          colorArgb: null
+                        top:
+                          line: none
+                          colorArgb: null
+                        bottom:
+                          line: none
+                          colorArgb: null
+                      alignment:
+                        horizontal: general
+                        vertical: bottom
+                        wrapText: false
+                        shrinkToFit: false
+                        justifyLastLine: false
+                        indent: 0
+                        textRotation: 0
+                        readingOrder: 0
+                  binding: purchase_order_date
+                  required: true
+                  constantValue: null
+                  dateDisplay: yyyy-MM-dd
       x-transient-processing: "조회 계산 POST: 영속 변경/receipt/Idempotency-Key/X-Expected-Revision 없음. 같은 입력 재계산 가능, 원본은 요청 메모리에서 처리 후 성공/실패 모두 폐기. 캐시/로그/감사/임시파일/자산/서버 초안 금지."
   /sales-options/{salesOptionId}/supplier-item-names/{supplierId}:
     get:
@@ -21768,6 +22969,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesOptionSupplierItemName"
+              example:
+                salesOptionId: option-example
+                supplierId: supplier-example
+                optionRevision: 7
+                itemName: null
+                confirmedAt: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21801,7 +23008,7 @@ paths:
     put:
       operationId: saveSupplierItemName
       summary: 판매자가 확인한 공급처 품목명 저장
-      description: X-Expected-Revision은 SalesOption.revision/optionRevision. 현재 실효 공급처와 확정 구성의 같은 공급처 전제를 선잠금 후 다시 검사하며 불일치409 PREFLIGHT_FAILED. 이름은 원문 문자열로 저장하고 대표 확인자/시각은 서버 확정. 빈 값422, 이 계약은 미정 삭제/비우기 동작을 추가하지 않는다. 실질 변경은 option→product/listing root 전파, 동일 값 재저장은 기존 값/판 유지. 기존 생성 line snapshot/파일은 변하지 않는다. SKU 이름 또는 x n 추천은 기획 제안이라 자동 저장·생성 시 대체하지 않는다.
+      description: X-Expected-Revision은 SalesOption.revision/optionRevision. 현재 실효 공급처와 확정 구성의 같은 공급처 전제를 선잠금 후 다시 검사하며 불일치409 PREFLIGHT_FAILED. 이름은 원문 문자열로 저장하고 대표 확인자/시각은 서버 확정. 빈 값422, 이 계약은 미정 삭제/비우기 동작을 추가하지 않는다. 실질 변경은 option→product/listing root 전파, 동일 값 재저장은 기존 값/판 유지. 기존 생성 line snapshot/파일은 변하지 않는다. SKU 이름 또는 x n 추천은 기획 제안이라 자동 저장·생성 시 대체하지 않는다. 잠금 뒤 현재 옵션의 실효 공급처(coalesce(옵션 override,상품 기본))와 요청 supplierId가 다른 업무 조건만409 PREFLIGHT_FAILED로 분류한다. SQLSTATE23514 전체를 같은 사유로 바꾸지 않으며 확인 가능한 명명 진단이 없으면 DB 오류 원문으로 추정하지 않는다. 현재 seller 소속 확인이 먼저이며 교차 tenant는404/현재 권한 실패403을 유지한다.
       tags:
         - owner
       security:
@@ -21854,6 +23061,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesOptionSupplierItemName"
+              example:
+                salesOptionId: option-example
+                supplierId: supplier-example
+                optionRevision: 7
+                itemName: 예시 품목
+                confirmedAt: 2026-12-15T00:00:00Z
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -21949,6 +23162,8 @@ paths:
                 itemName:
                   type: string
                   pattern: \S
+            example:
+              itemName: 예시 품목
 components:
   headers:
     AuthNoStore:
@@ -24925,14 +26140,16 @@ components:
           anyOf:
           - type: string
             enum:
-            - CLAIM_OPEN
-            - ORDER_CANCELED
-            - MAPPING_INCOMPLETE
-            - PREFLIGHT_FAILED
-            - EXCHANGE_DUPLICATE_SUSPECTED
+              - CLAIM_OPEN
+              - ORDER_CANCELED
+              - MAPPING_INCOMPLETE
+              - PREFLIGHT_FAILED
+              - EXCHANGE_DUPLICATE_SUSPECTED
+              - TEMPLATE_REQUIRED_EMPTY
           - type: 'null'
-          x-db-source: po_exclusions.reason 기계 코드 변환
+          x-db-source: po_exclusions.reason → 기존 공개 코드 변환, 양식 필수 칸 비어 있음 → TEMPLATE_REQUIRED_EMPTY
           x-db-status: 대응/파생
+          description: 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지.
         revision:
           $ref: '#/components/schemas/Revision'
           x-db-status: R42/R43 수용, T277-17 migration/검증 선행. 현 상태 version으로 대체하지 않음.
@@ -24942,7 +26159,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateMissingColumn"
-          description: 신규 reader는 누락 없음에[]를 반환. 기존 자유 exclusionReason을 enum으로 좁히지 않고 칸별 기계 근거를 추가한다. 포함된 행에는[].
+          description: TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다.
       description: 포함/제외와 무관한 안정 줄 키는 상위 batchId+orderItemId. revision은 상위 Batch/PortalBatch와 같은 purchase_orders root 판. 한 줄 실질 변경도 전체 batch CAS를 무효화한다.
       allOf:
         - if:
@@ -24952,11 +26169,79 @@ components:
             required:
               - included
             additionalProperties: true
+            type: object
           then:
+            type: object
+            properties:
+              exclusionReason:
+                type: "null"
+              templateMissingColumns:
+                maxItems: 0
+            additionalProperties: true
+        - if:
+            type: object
+            properties:
+              exclusionReason:
+                const: TEMPLATE_REQUIRED_EMPTY
+            additionalProperties: true
+            required:
+              - exclusionReason
+          then:
+            type: object
+            properties:
+              included:
+                const: false
+              templateMissingColumns:
+                type: array
+                minItems: 1
+                items:
+                  $ref: "#/components/schemas/TemplateMissingColumn"
+            additionalProperties: true
+            required:
+              - templateMissingColumns
+          else:
+            type: object
             properties:
               templateMissingColumns:
                 maxItems: 0
             additionalProperties: true
+      examples:
+        - orderItemId: order-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+        - orderItemId: missing-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: TEMPLATE_REQUIRED_EMPTY
+          revision: 7
+          templateMissingColumns:
+            - templateVersionId: version-example
+              templateRevision: 1
+              position: 1
+              header: 낱개 수량
+              binding: unit_quantity
+              code: TEMPLATE_REQUIRED_VALUE_MISSING
+        - orderItemId: unmapped-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: MAPPING_INCOMPLETE
+          revision: 7
+          templateMissingColumns: []
     Batch:
       type: object
       additionalProperties: false
@@ -31819,7 +33104,7 @@ components:
             - constant
         code:
           const: TEMPLATE_REQUIRED_VALUE_MISSING
-      description: 실제 선택한 불변 양식판의 필수 칸 누락 근거. 생성 snapshot 이전에도 제외해야 하므로 snapshotId를 선행 필수로 요구하지 않는다. 값 자체/수취인 사본 없음. required이며 blank/delivery_memo가 아닌 칸인지 확인하고 머리글은 불변판에서 투영한다.
+      description: TEMPLATE_REQUIRED_EMPTY의 기계 판독 가능한 불변 양식판/필수 칸 근거. header로 표시 문장을 만들며 binding=unit_quantity 누락은 구성2개 이상일 때만 묶음 문구를 덧붙인다. 구성0개는 MAPPING_INCOMPLETE라 이 목록에 넣지 않는다. 생성 snapshot 없이 먼저 제외 가능, 값/수취인 사본 없음.
 x-supplier-template-contract:
   planning:
     - pr: https://github.com/tom783/sellerOrder/pull/44
@@ -31848,7 +33133,7 @@ x-supplier-template-contract:
         allExitZero: true
         templateMutations: 5/5
         v2Reruns: 1
-      status: 지정 f45c2f8 314개와 조회 시점 최신802aac3 317개를 같은 API 의미 계약에 대조·불일치0. 후자는 공백 보강과 clean ec21ba3 V2 재실행1회 증거. DB PR 초안·독립 판정/병합·운영 적용과 별도.
+      status: 이전 API24de887의 지정 f45c2f8 314개/802aac3 317개 대조 이력. R98·기획68 병합판/DB65ec764의 현재 대조는 currentConvergence이며 이전 V2 성공을 새 정책 최종 V2로 사용하지 않음.
       pr: https://github.com/tom783/sellerOrder/pull/64
       v2SourceCommit: ec21ba33dc6b34443f807838786316c47c578a90
       requestedInput:
@@ -31856,6 +33141,37 @@ x-supplier-template-contract:
         v2Source: d10c44dfcd892da0222cb013f938a0b1e4f4f7b5
         migrationSha256: 14d7d5d342f091a1764f00dd49e3974a43b96398e85b94a0fe3df09107cbafb2
         result: 지정 입력314개 대조·불일치0, 이후 새 SQL 판과 구분
+    currentConvergence:
+      checkedHead: 65ec764ca71b8a5aff853b05d46066a340a5f5e9
+      policyPlanningMerge: c26897c4dfae8e1be89835d0c1c1f374274db8c3
+      handoff: https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/T277-46-r100-api-handoff.md
+      consumerDiff: https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/evidence/T277-46-r100-consumer-diff.json
+      contract: https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/contracts/DB.md
+      runbook: https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/T277-46-runbook.md
+      migration: packages/db/migrations/20261214160000_supplier_templates.sql
+      migrationSha256: 18759b542a2194173292e5b3fb67a6b2e7a5c6e39391ab4a5f000e7f3e5a52dc
+      codecSha256: 9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a
+      status: 기획68 실제 병합판과 DB65ec764의 codec/DTO·권한·잠금·생성/freeze/Job·주문별 제외 의미 대조 완료. 공개 primitive4개의 signature/default/반환·권한·컬럼/codec 유지, 변경 함수2개의 정상/오류 의미를 별도로 대조. DTO/승인 정책 불일치0. DB 최종 clean PG17 V2·같은 head CI·독립 검수/병합은 별도 대기.
+      publicPrimitivesUnchanged:
+        - so_publish_supplier_template
+        - so_set_supplier_item_name
+        - so_create_batch_template_snapshot
+        - so_template_date_text
+      changedFunctionBodies:
+        - so_template_snapshot_guard
+        - so_create_batch_template_snapshot
+      differences: []
+      stableNamedDiagnostics: false
+      diagnosticEvidence: 현재 SQL RAISE는 ERRCODE와 원문 message만, 혼합/실효 공급처23514에 CONSTRAINT/DETAIL/HINT의 안정 원인 식별자 없음. SQLSTATE나 자연어 메시지만으로 매핑 금지. 미제외 구성0/필수 복수 구성23514는 writer 불변식 실패이며 새 업무409가 아님.
+      pg17Evidence:
+        v1: https://github.com/tom783/sellerOrder/blob/65ec764ca71b8a5aff853b05d46066a340a5f5e9/docs/db/evidence/T277-46-r100-v1-04.json
+        v1Source: 3e2088915d350106aafe07e805fe19f1ddf04973
+        postgresVersion: "17.12"
+        commands: 16
+        allExitZero: true
+        templateMutations: 13/13
+        boundary: 개발 중 기록 V1. SQL/양식 검증 코드는65ec764와 같으나 이후 AUTH-1 통합으로140개 source 중8개 변경. 최종 clean source V2 성공으로 대신하지 않음.
+        finalV2: 실행 중·최종 source/JSON 미수신
   lockOrder:
     - 공통 일정
     - 판매처 연결
@@ -31883,12 +33199,10 @@ x-supplier-template-contract:
       - TEMPLATE_STYLE_UNSUPPORTED
       - RULE_FORMAT_UNSUPPORTED
       - COLUMN_POSITION_INVALID
-      - LEGACY_TEMPLATE_UNRESOLVED
-      - UNIT_QUANTITY_UNRESOLVED
-    missingOrderValue: 불변 양식판 직접 FK의 TemplateMissingColumn + 자유 exclusionReason. 생성 snapshot 없이 먼저 제외/같은 xid의 template_required_missing 예외와 같은 item target을 원자 저장. delivery_memo 부재 제외 금지. 전부 제외는 파일/전송0·발주대기.
+    missingOrderValue: 공개 BatchLine.exclusionReason=TEMPLATE_REQUIRED_EMPTY + 최소1개의 templateMissingColumns. 표시 문장은 header/binding에서 조립한다. 구성0개는 MAPPING_INCOMPLETE와 상품 매칭 필요, 배송메모 부재는 제외 금지. 같은 xid의 제외/예외 원자 저장·정상 나머지 전송·전량 제외0효과.
   date: 차수 scheduledAt의 KST 날짜·시각 없음. yyyy-MM-dd·yyyy.MM.dd·yyyyMMdd·yyyy/MM/dd만. 원 서식 일치면 그 값, 아니면 yyyy-MM-dd를 후보로 제시하고 판매자 저장 뒤 적용.
-  values: 모든 xlsx 셀 문자열. 앞0 보존·= + - @를 수식으로 실행/원문 변형하지 않음. 수량은 주문 개수/주문 개수×확정 구성 수량. 다중 SKU 미정 합산을 계산식으로 발명하지 않는다. 다중 SKU에서 unit_quantity 연결의 확정 계산 의미가 없으면 DB55000/HTTP409 PREFLIGHT_FAILED로 중단하고 UNIT_QUANTITY_UNRESOLVED를 표시한다. 임의 합산하지 않는다.
-  compatibility: 기존 operationId·Problem/FieldError·공통 오류 매핑 유지. Supplier.templateFileId/Job.templateFileId는 file_assets ID. 기존 데이터/구 입력을 현재 양식판/default로 추정 backfill 금지. 새 필드는 구 응답/Job 읽기를 위해 optional이나 BR-019 새 writer는 모든 선택 근거를 채워야 한다. strict 구 소비자/실행기 지원 전 writer 비개방. 자산 업로드 supplier_template 제거 및 create/updateSupplier 자산 지정 제한은 behavioral 변경. 과거 template_asset_id만 있고 새 판이 없으면 새 default 생성을 허용하지 않는다. 새 등록이 필요하며 DB55000을409 PREFLIGHT_FAILED/LEGACY_TEMPLATE_UNRESOLVED 필드 오류로 투영한다.
+  values: 모든 출력 셀은 문자열이며 앞0/수식 비실행을 보존한다. 구성0개는 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE로 제외. 구성 정확히1개는 주문 수×구성 수량. 구성2개 이상은 선택 낱개 수량 셀만 빈 문자열, 필수이면 해당 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외. 나머지 유효 주문은 전송하고0줄이면 전송하지 않는다.
+  compatibility: 기존 operationId·공통 오류/헤더·파일 자산 ID 의미 유지. exclusionReason은 기존5개 enum+TEMPLATE_REQUIRED_EMPTY이며 자유 문장이 아니다. 새 enum/구조화 목록과 알 수 없는 사유의 안전한 표시를 검증한 소비자 전환 전 새 값 실제 발행 금지. 새 양식판 없는 예전 파일 자산은 양식 없음으로 보아 기본 열 다운로드 허용, 과거 파일 재사용/카카오 공유 금지. 일반 업로드의 enum 밖 목적422/실제 형식415, getBatchPreview GET409/410/412를 호환 변경으로 기록한다.
   scenarios:
     SCN-FORM-01: inspect→명시 save→합성 preview
     SCN-FORM-02: 415/422·저장0
@@ -31897,8 +33211,8 @@ x-supplier-template-contract:
     SCN-FORM-05: 같은 머리글 후보·현재판 유지·새 파일부터 새 판
     SCN-FORM-06: 클라이언트 편집 폐기·기존 현재판 유지
     SCN-FORM-07: 첫 편집 폐기·양식/자산/초안0
-    SCN-PO-17: 필수 누락 칸 근거/예외·메모 예외·문자 셀·순서/숨김
-    SCN-PO-18: 전량 제외·파일/전송0·발주대기 후 재검증
+    SCN-PO-17: TEMPLATE_REQUIRED_EMPTY+최소1개 빠진 칸·배송메모 예외·문자 셀·구성0개 MAPPING_INCOMPLETE·복수 구성 선택/필수와 정상 나머지 주문 처리
+    SCN-PO-18: 보낼 유효 줄0이면 빈 파일/전송0, 전체 차수409로 정상 나머지를 막지 않음
   excluded: DR-016/T277-54·화면/시각·서버/파서/writer·DB/migration 구현은 제외. 실제 xlsx 해석/출력·원본 미보관 및 경쟁 transaction은 후속 BE 검증.
   newWriterRequired:
     Supplier:
@@ -31916,3 +33230,278 @@ x-supplier-template-contract:
     save: /definition/columns/{zeroBasedIndex}/{binding|constantValue|dateDisplay}
     preview: /columns/{zeroBasedIndex}/{binding|constantValue|dateDisplay}
     inspect: /file 또는 선택 시트/행/열 위치
+  currentPlanning:
+    pr: https://github.com/tom783/sellerOrder/pull/68
+    head: 5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd
+    observedState: MERGED
+    mergeConfirmed: true
+    source: 기획 원문 BR-019/COPY.md와 개발 총괄 즉시 정정
+    zeroComponents: BR-007 매칭 필요·세 칸 사용 상태 모두 주문별 MAPPING_INCOMPLETE
+    mergeCommit: c26897c4dfae8e1be89835d0c1c1f374274db8c3
+  consumerGate:
+    newReason: TEMPLATE_REQUIRED_EMPTY
+    emissionEnabled: false
+    requiredChecks:
+      - 새 enum과 비어 있지 않은 빠진 칸 목록 수용
+      - 알 수 없는 제외 사유는 알 수 없는 제외 사유로 표시하고 자동 포함/해제/재전송하지 않음
+    status: 소비자 전환 검증 전 새 enum 발행 금지·이 PR은 소비자 실행 증거 아님
+  reasonPresentation:
+    TEMPLATE_REQUIRED_EMPTY: "양식 필수 칸 비어 있음: {templateMissingColumns.header 목록}"
+    unitQuantityMultiple: "양식 필수 칸 비어 있음: {칸 이름} (묶음 상품은 낱개 수량을 하나로 정할 수 없어요)"
+    MAPPING_INCOMPLETE: 상품 매칭 필요
+    unknown: 알 수 없는 제외 사유
+    source: docs/COPY.md·기획 PR68. 구성0개에 묶음 문구 금지.
+    emptyHeaderFallback: 열 {position}
+  dbErrorMapping:
+    selector: 현재 인가/seller 소속→전체 root 선잠금/CAS→실효 공급처/구성을 다시 읽은 업무 조건. DB 거부는 확인 가능한 명명 조건/진단이 있는 때만 같은 조건과 대조. SQLSTATE 전체/자연어 message만으로 원인 추정 금지.
+    conditions:
+      - name: mixed_supplier
+        operations:
+          - prepareBatches
+          - dispatchBatch
+          - dispatchBatches
+          - retryBatchDelivery
+          - prepareBatchShare
+        businessCondition: 생성 대상 옵션 구성의 SKU 공급처가 현재 차수 공급처와 다름
+        observedSqlState: "23514"
+        status: 409
+        code: PREFLIGHT_FAILED
+      - name: effective_supplier_changed
+        operations:
+          - saveSupplierItemName
+        businessCondition: 잠금 뒤 옵션의 coalesce(supplier_override_id,product.default_supplier_id)가 요청 supplierId와 다름
+        observedSqlState: "23514"
+        status: 409
+        code: PREFLIGHT_FAILED
+    tenantBoundary: 교차 tenant404·현재 권한 실패403 유지, 23514/42501을 일괄409로 낮추지 않음.
+    asyncResult: 이미202로 접수된 bulk/Job은 기존 command/행 결과의 같은 승인 code로 보고하며 나중에 HTTP409 응답을 보내지 않음.
+    stableDiagnosticsAvailable: false
+    writerInvariant: 미제외 구성0개·필수 복수 구성 미정 행을 강제 생성할 때의23514는 DB 불변식 실패. 잠금 후 선행 검사·주문별 제외로 처리하며 새로운 차수 전체409를 만들지 않음.
+  beOpenItems:
+    - Excel 소문자 mm·내장 날짜 numFmt를 네 날짜 후보로 해석하는 정확한 규칙/대표 파일 인수는 BE 수렴 필요. API의 네 형식/기본 후보 정책을 추가 확정하지 않음.
+    - 시트 이름 없는 inspect에서 사용자가 sheetIndex를 고르고 실제 workbook 순서/숨김 시트와 대응하는 절차를 BE/호출자 인수에서 확정. API가 첫 시트 자동선택 정책을 정하지 않음.
+    - DB64 최종 clean PG17 V2/source·같은 head CI·독립 검수/병합과 새 enum 실제 소비자 전환을 대조. 기획68 병합판/DB65ec764 정책·DTO 대조는 완료.
+  generationCases:
+    - name: zero_required
+      componentCount: 0
+      unitColumn: required
+      lines:
+        - orderItemId: zero-component
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: MAPPING_INCOMPLETE
+          revision: 7
+          templateMissingColumns: []
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - valid-rest
+      unitQuantityText: null
+      displayReason: 상품 매칭 필요
+    - name: zero_optional
+      componentCount: 0
+      unitColumn: optional
+      lines:
+        - orderItemId: zero-component
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: MAPPING_INCOMPLETE
+          revision: 7
+          templateMissingColumns: []
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - valid-rest
+      unitQuantityText: null
+      displayReason: 상품 매칭 필요
+    - name: zero_unused
+      componentCount: 0
+      unitColumn: unused
+      lines:
+        - orderItemId: zero-component
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: MAPPING_INCOMPLETE
+          revision: 7
+          templateMissingColumns: []
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - valid-rest
+      unitQuantityText: null
+      displayReason: 상품 매칭 필요
+    - name: single_required
+      componentCount: 1
+      unitColumn: required
+      orderQuantity: 2
+      componentUnits: 3
+      lines:
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - valid-rest
+      unitQuantityText: "6"
+      displayReason: null
+    - name: multiple_optional
+      componentCount: 2
+      unitColumn: optional
+      lines:
+        - orderItemId: order-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - order-example
+        - valid-rest
+      unitQuantityText: ""
+      displayReason: null
+    - name: multiple_required
+      componentCount: 2
+      unitColumn: required
+      lines:
+        - orderItemId: order-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: TEMPLATE_REQUIRED_EMPTY
+          revision: 7
+          templateMissingColumns:
+            - templateVersionId: version-example
+              templateRevision: 1
+              position: 1
+              header: 낱개 수량
+              binding: unit_quantity
+              code: TEMPLATE_REQUIRED_VALUE_MISSING
+        - orderItemId: valid-rest
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: true
+          exclusionReason: null
+          revision: 7
+          templateMissingColumns: []
+      renderedOrderItemIds:
+        - valid-rest
+      unitQuantityText: null
+      displayReason: "양식 필수 칸 비어 있음: 낱개 수량 (묶음 상품은 낱개 수량을 하나로 정할 수 없어요)"
+    - name: all_required_missing
+      componentCount: 2
+      unitColumn: required
+      lines:
+        - orderItemId: order-example
+          productId: product-example
+          salesOptionId: option-example
+          productName: 예시 상품
+          optionName: 예시 옵션
+          quantity: 1
+          included: false
+          exclusionReason: TEMPLATE_REQUIRED_EMPTY
+          revision: 7
+          templateMissingColumns:
+            - templateVersionId: version-example
+              templateRevision: 1
+              position: 1
+              header: 낱개 수량
+              binding: unit_quantity
+              code: TEMPLATE_REQUIRED_VALUE_MISSING
+      renderedOrderItemIds: []
+      unitQuantityText: null
+      displayReason: "양식 필수 칸 비어 있음: 낱개 수량"
+      fileGenerated: false
+      sent: false
+  exclusionTransaction: 현재 인가/seller 소속 확인→정렬 root 선잠금→CAS/실제 구성·현재판·필수 값 재검사→주문별 제외와 필수 누락 칸/예외/같은 item target을 같은 transaction에 저장→갱신 batch revision으로 정상 행 snapshot 생성→실제 파일 자산 결합→동일 snapshot freeze. 구성0은 기존 매칭 사유/예외를 유지하고 template_required_missing으로 바꾸지 않음.0줄은 파일/전송 효과0.
+  legacyTemplateCase:
+    currentVersion: null
+    legacyTemplateFileId: legacy-file-example
+    templateSelection:
+      snapshotId: default-snapshot-example
+      source: default
+      templateVersionId: null
+      templateRevision: null
+      ruleFormatVersion: null
+      generationBatchRevision: 7
+      batchDate: 2026-12-15
+      generatedAt: 2026-12-15T00:00:00Z
+    defaultDownloadAllowed: true
+    legacyAssetReused: false
+    kakaoExcelAllowed: false
+    noticeCopy: 예전 양식 안내
+x-r98-review:
+  status: 기획68 병합·DB 새 정책 head·R98 최종 판정·소비자 전환 대기
+  baseApiHead: 24de88799bc09ac26caf72d323cd796634a3febf
+  generalUploadPurpose: 422 VALIDATION_FAILED
+  batchPreviewGet:
+    addedStatuses:
+      - 409
+      - 410
+      - 412
+    codes:
+      - FILE_NOT_READY
+      - FILE_EXPIRED
+      - VERSION_CONFLICT
+  testScope: 신규6 operation의 실제 OpenAPI 요청/응답/오류/헤더·조건부 필수성과 기획 사례. 실제 HTTP/DB/화면 실행 아님.
