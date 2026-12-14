@@ -9,7 +9,7 @@
 
 검토 입력은 **DB R82의 [main70e8801 DB draft.10 §12.3](https://github.com/tom783/sellerOrder/blob/70e8801043c03875eb2b541ea79bb40e432bc05c/docs/contracts/DB.md#L1518)·SQL**, **풀스택 R83의 [main240cb9f API 연락처 절](https://github.com/tom783/sellerOrder/blob/240cb9fe5d9d825b172345516576d13836a7cbf2/docs/contracts/API.md#L258)**, **기획 R84의 연락처 결정행 하나·도구 위키 기록 반영 합의**다. 최신 main DB draft.11은 시험용 신원 §15를 추가했으며 R82의 §12.3 의미는 동일하고, R83 이후 API 파일 차이는 없다. 이는 새 암호화/회전 구현 검증이 아니다.
 
-조사 r3는 항목318 최신 첨부 `600e26ca-57ce-422b-91d6-909c36320f12/설계-조사.md`(SHA256 `3f6eca412ddd09f8eaaad81fc59fcbcb0962f76dbdfdf2553beaf265f8d198d9`)와 `/tmp/sellerorder-kek-318.6wZrRA/설계-조사.md`(SHA256 `10bf8cc60cfc986cd372edcdddcf9fdb94cd21ffdde7d020c13b1a8caa5a25ba`)를 대조했다. 내용 차이는 최종 회신 대상을 새 DevOps 질문 `msg_08a305c92c17`로 바꾼 인계 문단 하나이며 설계·검토·가격은 같다. 이 저장소 문서가 조사 결정을 영속 보존한다. 아래 파일 해시는 **편집 전 입력 바이트**이며 산출물의 최종 SHA/CI는 PR에 기록한다.
+조사 r3의 설계·검토·가격은 이 저장소 결정 문서와 [INFRA-draft-6](../contracts/INFRA.md#4-1-공급처-연락처-전용-kek로컬-참조회전)에 영속 보존한다. 아래 파일 해시는 **편집 전 입력 바이트**이며 산출물의 최종 SHA/CI는 PR에 기록한다.
 
 | 입력 파일(아래 고정 main) | 판·대조 범위 | SHA256 |
 |---|---|---|
