@@ -25,4 +25,8 @@
 
 최신 main7eaa146의 공통 쓰기 경계 보강을 merge해 검증했고 앱/API/CI를 수기 수정하지 않았다. PR 전 지정 wiki-flush 도구로 대기1줄을 같은 브랜치에 반영했다. 실제 운영·xlsx writer는 미실행이며 독립 검수/병합은 개발 총괄 소유다. 원격7잡은 PR의 현재 head/headSha를 대조해 별도 추가한다.
 
-공백 보강 V1: 첫 V2 뒤 자체 점검에서 btrim이 탭/줄바꿈만인 값을 놓치는 것을 발견해 nonblank 판정을 공통화했다. 명세의 공백 아닌 글을 구현한 교정으로, 고정값/전체 머리글/품목명 음성을 추가했다. [whitespace-v1-01](evidence/T277-46-whitespace-v1-01.json)의 정상/codec18음성·경합·업그레이드·변이5/5·schema/type 생성 모두 종료0이다. 이 새 코드의 최종 V2 재실행은1회로 계획하며 기존 성공/실패 근거를 보존한다.
+공백 보강 V1: 첫 V2 뒤 자체 점검에서 btrim이 탭/줄바꿈만인 값을 놓치는 것을 발견해 nonblank 판정을 공통화했다. 명세의 공백 아닌 글을 구현한 교정으로, 고정값/전체 머리글/품목명 음성을 추가했다. [whitespace-v1-01](evidence/T277-46-whitespace-v1-01.json)의 정상/codec18음성·경합·업그레이드·변이5/5·schema/type 생성 모두 종료0이다. 이 새 코드로 아래 최종 V2를1회 재실행했고 기존 성공/실패 근거를 보존한다.
+
+최종 V2 `v2-02 --v2 --mutations`는 clean source `ec21ba33dc6b34443f807838786316c47c578a90`에서 **32명령 모두 종료0**이다. [실행 JSON](evidence/T277-46-v2-02.json)·[로그](evidence/T277-46-v2-02.log)·[최종 source 대조](evidence/T277-46-final-source-v2-02.json)를 근거로 한다. 실제 PG17.12의 전체 DB/권한·별도 연결 경합·원자 제외/예외·불변 snapshot·KST 문자 날짜·10→11/initial 업그레이드·보관/복원·양식 변이5/5·local identity 변이6/6·schema/types·서버 integration/contract·정적 검사·빌드를 다시 통과했다. 실행 전후 코드136파일과 기존 migration10개의 hash가 일치하며, 신규 migration은1개다. 전체 V2는2회, 첫 성공 이후 코드 교정에 따른 재실행은1회다.
+
+핵심 가치 점검: 품목명은 상품 아래 판매 옵션+공급처에 귀속되고, 상품/옵션 root revision을 전파해 발주 대상 변경을 탐지한다. 상품별 주문 line을 snapshot으로 보존하며 보내기는 기존 공급처 차수 단위를 유지한다(P3·P8). 미확인 품목명·legacy 양식판·다중 구성 수량을 추정하지 않는다(P6). 화면·금액 표현은 변경하지 않았다.
