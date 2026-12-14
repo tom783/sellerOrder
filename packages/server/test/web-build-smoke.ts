@@ -10,7 +10,7 @@ await access(entry);
 for (const [label, configuration] of [
   ["기본 비활성", { LOCAL_TEST_LOGIN_ENABLED: "", EXTERNAL_SERVICES_MODE: "mock" }],
   ["production 명시 활성화", { LOCAL_TEST_LOGIN_ENABLED: "true", EXTERNAL_SERVICES_MODE: "mock" }],
-  ["클라우드 명시 활성화", { LOCAL_TEST_LOGIN_ENABLED: "true", EXTERNAL_SERVICES_MODE: "mock", K_SERVICE: "synthetic-build-check" }],
+  ["standalone 클라우드 표식", { LOCAL_TEST_LOGIN_ENABLED: "true", EXTERNAL_SERVICES_MODE: "mock", K_SERVICE: "synthetic-build-check" }],
 ] as const) {
   const reservation = createServer();
   reservation.listen({ port: 0, host: "127.0.0.1", exclusive: true });
@@ -38,11 +38,14 @@ for (const [label, configuration] of [
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert(ready, "standalone health 준비 시간이 초과됐습니다.");
-    for (const method of ["GET", "POST"] as const) {
-      const response = await fetch(`${base}/v1/auth/local-test/login`, { method, redirect: "manual", signal: AbortSignal.timeout(5000),
-        headers: { origin: base, "x-forwarded-host": "localhost", "x-forwarded-for": "127.0.0.1" } });
-      assert.equal(response.status, 404, `${label}: ${method} 시험 로그인 경로는 404여야 합니다.`);
-      assert.equal(response.headers.get("set-cookie"), null);
+    for (const forwarded of [false, true]) {
+      for (const method of ["GET", "POST"] as const) {
+        const headers = new Headers({ origin: base });
+        if (forwarded) { headers.set("x-forwarded-host", "localhost"); headers.set("x-forwarded-for", "127.0.0.1"); }
+        const response = await fetch(`${base}/v1/auth/local-test/login`, { method, redirect: "manual", signal: AbortSignal.timeout(5000), headers });
+        assert.equal(response.status, 404, `${label}: ${method} 전달 헤더=${forwarded} 시험 로그인 경로는 404여야 합니다.`);
+        assert.equal(response.headers.get("set-cookie"), null);
+      }
     }
     process.stdout.write(`통과: standalone ${label} health200·시험 로그인 GET/POST404·쿠키 발급0\n`);
   } finally {
