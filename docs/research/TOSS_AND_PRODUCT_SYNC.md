@@ -72,7 +72,7 @@
 |---|---|---|---|
 | 상품준비중 취소 | 개발 가이드: 승인·거절 필요 | 운영 가이드: 11-27부터 바로 취소 | P-11 |
 | 판매자 취소·취소 승인 API | API 목록에 있음 | FAQ: API로 제공 안 됨 | 1단계는 안 씀 |
-| 토큰 요청 본문 이름 | 표: `clientId`·`clientSecret` | curl·OpenAPI: `client_id`·`client_secret` | P-01 (OpenAPI 쪽으로 시도) |
+| 토큰 요청 본문 이름 | 표: `clientId`·`clientSecret` | curl·OpenAPI: `client_id`·`client_secret` | **`client_id`로 확정**(2026-12-14 실호출: `clientId`는 HTTP 400 `invalid_client`). 단 `client_id`도 `invalid_scope`로 토큰 미발급 → [TOSS_POC_READ](TOSS_POC_READ.md) 6절 |
 | 한도 초과 응답 | 사용 방법: `ErrorType` | FAQ: `errorCode` | 응답 본문 둘 다 검사하도록 구현 |
 
 ### 1-2. 1단계 흐름에 붙이면 (토스쇼핑)

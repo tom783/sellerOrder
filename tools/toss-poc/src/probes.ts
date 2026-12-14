@@ -124,12 +124,12 @@ export async function runProbes(client: Client, options: { clock: Clock; now?: n
 
   await probe("P-01", "토큰 발급", async (lines) => {
     const token = await client.issueToken();
-    lines.push(`받아들여진 요청 본문 이름: ${token.bodyStyle === "client_id" ? "client_id·client_secret(OpenAPI 쪽)" : "clientId·clientSecret(표 쪽)"}`);
-    lines.push(`시도: ${token.attempts.map((a) => `${a.style} → HTTP ${a.status} ${a.code}`).join(" / ")}`);
+    lines.push("요청 형식: 문서(인증 API OpenAPI·curl) — form-urlencoded, grant_type·client_id·client_secret·scope=toss-shopping-fep:write, 1회");
+    lines.push(`결과: HTTP ${token.status} · 응답 scope 에 toss-shopping-fep:write ${token.scopeGranted ? "있음" : "없음"}`);
     lines.push(`응답 칸: ${token.fields.join(", ")}`);
     lines.push(`token_type 형식: ${token.tokenType} · expires_in ≈ ${token.expiresInDays ?? "없음"}일`);
     lines.push("토큰은 이 실행의 메모리에만 있고 출력·저장하지 않음");
-    facts.token = token.bodyStyle;
+    facts.token = "client_id 문서 형식";
     return "통과";
   });
 
