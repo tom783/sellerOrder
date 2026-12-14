@@ -82,6 +82,22 @@ describe("시험 판정(모의)", () => {
     expect(transport.requests.length).toBe(0);
   });
 
+  it("TOKEN_FAILED: 응답이 키를 되돌려줘도 보고서 원문(가림 그물 전)에 비밀값이 0개다", async () => {
+    const echo = (request: { body?: string }) => {
+      const form = new URLSearchParams(request.body ?? "");
+      return `client ${form.get("client_id") ?? form.get("clientId")} secret ${form.get("client_secret") ?? form.get("clientSecret")}`;
+    };
+    for (const status of [400, 401, 500]) {
+      const client = createClient({ environment: "prod", credentials, limiter: new RateLimiter(5, clock()), transport: async (request) => ({ status, body: { error: "invalid_client", error_description: echo(request), errorCode: echo(request), access_token: "" } }) });
+      const report = await runProbes(client, { clock: clock(), now });
+      const raw = renderReport(report, ["# 시험"]);
+      expect(report.stopped).toBe("TOKEN_FAILED");
+      expect(raw).toContain("[TOKEN_FAILED]");
+      for (const secret of [credentials.accessKey, credentials.secretKey, SYNTHETIC_TOKEN, "error_description"]) expect(raw, `${status} ${secret}`).not.toContain(secret);
+      expect(redact(raw, client.sensitiveValues()).hits).toBe(0);
+    }
+  });
+
   it("한국 날짜로 바꿔 비교한다", () => {
     expect(kstDateOf("2026-12-13T16:00:00Z")).toBe("2026-12-14");
     expect(kstDateOf("2026-12-14")).toBe("2026-12-14");

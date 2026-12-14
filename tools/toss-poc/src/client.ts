@@ -82,8 +82,9 @@ export function errorCode(body: unknown): string | undefined {
   return undefined;
 }
 
-export function isRateLimited(body: unknown): boolean {
-  return errorCode(body) === "TOO_MANY_REQUEST";
+/** 한도 응답: 문서대로 HTTP 200 + TOO_MANY_REQUEST, 또는 본문 코드가 없더라도 HTTP 429. 둘 다 즉시 멈춘다. */
+export function isRateLimited(response: HttpResponse): boolean {
+  return response.status === 429 || errorCode(response.body) === "TOO_MANY_REQUEST";
 }
 
 export type TokenReport = { bodyStyle: "client_id" | "clientId"; fields: string[]; tokenType: string; expiresInDays: number | null; attempts: { style: string; status: number; code: string }[] };
@@ -160,7 +161,7 @@ export function createClient(options: ClientOptions): Client {
       for (const style of ["client_id", "clientId"] as const) {
         const { response, body, code } = await tryToken(style);
         attempts.push({ style, status: response.status, code });
-        if (isRateLimited(body)) { limiter.backoff(); throw new PocError("TOO_MANY_REQUEST", "토큰 발급에서 한도 응답을 받아 멈춥니다."); }
+        if (isRateLimited(response)) { limiter.backoff(); throw new PocError("TOO_MANY_REQUEST", "토큰 발급에서 한도 응답을 받아 멈춥니다."); }
         if (response.status === 200 && typeof body.access_token === "string" && body.access_token) {
           token = body.access_token;
           const expires = typeof body.expires_in === "number" ? Math.round(body.expires_in / 86_400) : null;
@@ -183,9 +184,9 @@ export function createClient(options: ClientOptions): Client {
       for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
       if (!NO_PARTNER_NAME.some((pattern) => pattern.test(path))) url.searchParams.set("partnerName", "sellerOrder");
       const response = await send({ method: "GET", url: url.toString(), headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-      if (isRateLimited(response.body)) {
+      if (isRateLimited(response)) {
         limiter.backoff();
-        throw new PocError("TOO_MANY_REQUEST", "한도 응답(TOO_MANY_REQUEST)을 받아 실행을 멈추고 간격을 늘립니다.");
+        throw new PocError("TOO_MANY_REQUEST", "한도 응답(TOO_MANY_REQUEST 또는 HTTP 429)을 받아 실행을 멈추고 간격을 늘립니다.");
       }
       if (response.status === 401) throw new PocError("UNAUTHORIZED", "토큰이 거절됐습니다(HTTP 401).");
       const body = response.body && typeof response.body === "object" ? response.body as Record<string, unknown> : undefined;
