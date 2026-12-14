@@ -1,0 +1,218 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T15:38:22.715874+00:00",
+  "old_pr_head": "802aac3f9898e02630291a40e6544288cbaeeed4",
+  "integrated_main": "1015cdf2be8d139cdf02091e14f9a22e0315589a",
+  "integration_source_commit": "7e59a71bbf6f9c8e5acadbd6aca253451396e58a",
+  "api_pr": "https://github.com/tom783/sellerOrder/pull/63",
+  "api_head_observed": "24de88799bc09ac26caf72d323cd796634a3febf",
+  "comparison": "DB 소비 의미 불변·API317개 대조 결과 자체는 풀스택 소유",
+  "db_section_16_sha256": "9afb4f810e0b5396bb1f99c31ae66d38798313073c9e79791b8f60cb908365df",
+  "unchanged_consumed_files": [
+    {
+      "path": "docs/contracts/DB.md",
+      "old_sha256": "9eaed4d391f5e482a617b3653ca14c35ae006d4ee09cda1a671113cc8c75c26e",
+      "integrated_sha256": "9eaed4d391f5e482a617b3653ca14c35ae006d4ee09cda1a671113cc8c75c26e",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/contracts/DB.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/contracts/DB.md"
+    },
+    {
+      "path": "packages/db/migrations/20261214160000_supplier_templates.sql",
+      "old_sha256": "68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7",
+      "integrated_sha256": "68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/packages/db/migrations/20261214160000_supplier_templates.sql",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/packages/db/migrations/20261214160000_supplier_templates.sql"
+    },
+    {
+      "path": "docs/db/T277-46-template-codec-v1.md",
+      "old_sha256": "9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a",
+      "integrated_sha256": "9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/T277-46-template-codec-v1.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/db/T277-46-template-codec-v1.md"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "old_sha256": "82ab0926e8ea130b9eb2d65831eaa3a6da5e12aa5e0a691d3aff88034008a91c",
+      "integrated_sha256": "82ab0926e8ea130b9eb2d65831eaa3a6da5e12aa5e0a691d3aff88034008a91c",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/packages/db/schema.sql",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/packages/db/schema.sql"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "old_sha256": "a72d7764f6bd2fe63d26ebd4678b3e3276ee5d7d65b572807faaba48162b5c5e",
+      "integrated_sha256": "a72d7764f6bd2fe63d26ebd4678b3e3276ee5d7d65b572807faaba48162b5c5e",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/packages/db/schema-security.json",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/packages/db/schema-security.json"
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "old_sha256": "a8021b6fb9b9003dc6276af115622b0c63d9aabe5ce3767bdf448c34adc82f21",
+      "integrated_sha256": "a8021b6fb9b9003dc6276af115622b0c63d9aabe5ce3767bdf448c34adc82f21",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/packages/db/src/database.ts",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/packages/db/src/database.ts"
+    },
+    {
+      "path": "packages/db/scripts/generate-types.ts",
+      "old_sha256": "9fe7e26006f9e25a43138b9dbd3b37426b04dbe78d02ee7205bc09fd1c06b65f",
+      "integrated_sha256": "9fe7e26006f9e25a43138b9dbd3b37426b04dbe78d02ee7205bc09fd1c06b65f",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/packages/db/scripts/generate-types.ts",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/packages/db/scripts/generate-types.ts"
+    },
+    {
+      "path": "docs/db/T277-46-runbook.md",
+      "old_sha256": "fc88522cab272910c3faeecf69c31a15596cda20e3f025cd22d4dc0de2c0558b",
+      "integrated_sha256": "fc88522cab272910c3faeecf69c31a15596cda20e3f025cd22d4dc0de2c0558b",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/T277-46-runbook.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/db/T277-46-runbook.md"
+    },
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "old_sha256": "81765d3835fda0293e69f85fe366e8816bf7748968e82f57a6e6203771fbc558",
+      "integrated_sha256": "81765d3835fda0293e69f85fe366e8816bf7748968e82f57a6e6203771fbc558",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/SERVICE_SPEC.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/SERVICE_SPEC.md"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "old_sha256": "609b498622b6644259316fafa97fb92dff6ccdc8640e34369300fa212c160b3c",
+      "integrated_sha256": "609b498622b6644259316fafa97fb92dff6ccdc8640e34369300fa212c160b3c",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/planning/index.json",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/planning/index.json"
+    },
+    {
+      "path": "docs/FUNCTIONAL.md",
+      "old_sha256": "127bae060449185ec57622613ace7747bf41079bcc6ab6022f7971bf2c8b4ec7",
+      "integrated_sha256": "127bae060449185ec57622613ace7747bf41079bcc6ab6022f7971bf2c8b4ec7",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/FUNCTIONAL.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/FUNCTIONAL.md"
+    },
+    {
+      "path": "docs/research/SUPPLIER_FORMS.md",
+      "old_sha256": "d900f45f775546728e8a142ee14af5077379965ad426c08dc48a5576da70ff38",
+      "integrated_sha256": "d900f45f775546728e8a142ee14af5077379965ad426c08dc48a5576da70ff38",
+      "equal": true,
+      "old_blob": "https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/research/SUPPLIER_FORMS.md",
+      "integrated_blob": "https://github.com/tom783/sellerOrder/blob/7e59a71bbf6f9c8e5acadbd6aca253451396e58a/docs/research/SUPPLIER_FORMS.md"
+    }
+  ],
+  "exposed_primitives_unchanged": [
+    "so_publish_supplier_template(uuid,bigint,jsonb,jsonb,integer)",
+    "so_set_supplier_item_name(uuid,uuid,bigint,text)",
+    "so_create_batch_template_snapshot(uuid,bigint)",
+    "so_template_date_text(date,text)"
+  ],
+  "sqlstates_unchanged": [
+    "23514",
+    "40001",
+    "42501",
+    "55000"
+  ],
+  "handoff_unchanged": [
+    "templateFileId=파일 자산 ID·판/생성 snapshot ID와 구별",
+    "생성 때 판 선택·freeze 실제 선택 고정",
+    "same seller/supplier 현재 참조·legacy 무추정",
+    "BE 전제 잠금 순서/다시 읽기·필수 공백/개인정보 값 검사·제외/예외 원자 저장",
+    "날짜4형식·KST 차수 날짜·판매자 저장·문자 셀",
+    "실제 xlsx/HTTP 검증은 T277-47·진단 T277-54 제외"
+  ],
+  "original_main_migrations_unchanged": [
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "path": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "path": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    },
+    {
+      "path": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "path": "packages/db/migrations/20261214140000_local_identity.sql",
+      "sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67"
+    }
+  ],
+  "new_migration_count": 1,
+  "main_executable_files_preserved": [
+    {
+      "path": "packages/db/scripts/local-identity-ci-mutation.ts",
+      "sha256": "2a3ab25a6b1c6b5b818a9550737d5315c9dc57bf0e64919c3d790af3dedd8d39"
+    },
+    {
+      "path": "packages/db/scripts/local-identity-followup.ts",
+      "sha256": "2e3e728aa6f5b9eb60254a15ebba0b45209da2180a41a6d60a02c235e0eff544"
+    },
+    {
+      "path": "packages/db/scripts/local-identity-test.ts",
+      "sha256": "0fb3cf05676d03570a340f86e0548c3b3d77bcf855c90b86fdd3edfde9ba727c"
+    },
+    {
+      "path": "packages/db/scripts/verify-local-identity-followup.ts",
+      "sha256": "209d2eae645638181e8c1b120ab4fd8e533eb1c02b5fcfe514463500d9f5e912"
+    },
+    {
+      "path": "packages/db/scripts/verify-local-identity-mutations.ts",
+      "sha256": "25c149a3183c22fc4f9706c33efe272836bd3284d6d513deb918f826145243d3"
+    },
+    {
+      "path": "packages/db/scripts/verify-local-identity-suite.py",
+      "sha256": "9f48ee80bb6ba08d71cd5675d21a0f691ce0daf35a034c72f45244ee52b7c202"
+    },
+    {
+      "path": "packages/db/scripts/verify-local-identity.ts",
+      "sha256": "ef9c9c36d5c3b02b4991b589c861de317350ed481ad6c6d540241fd612180e61"
+    },
+    {
+      "path": "packages/server/src/write-boundary.test.ts",
+      "sha256": "8c9b0b485bd37f556f151d47b1e563d32acbfe3cd723ee336b486503b235dfc9"
+    }
+  ],
+  "package_resolution": "main의 followup --constraints/--restore·mutation 명령과 T277-46 정상/경합/upgrade 명령 모두 보존",
+  "wiki_resolution": "자동 merge·양쪽 기존 원장 줄의 집합 포함 확인·원문 작성/교정 없음",
+  "verification_cause": "main1015 통합으로 신원 행동/변이 및 서버 테스트·package 명령이 변경됨",
+  "prior_v2_runs": 2,
+  "prior_whitespace_reruns": 1,
+  "main1015_v2_attempt_planned": 1,
+  "same_cause_reruns": 0,
+  "v1": "docs/db/evidence/T277-46-main1015-v1-01.json",
+  "v1_source_state": "802aac3에서 main merge 해결 중 dirty 입력·실제139파일 해시를 기록, catalog 재생성 후 바이트 불변",
+  "v1_command_count": 26,
+  "v1_source_file_count": 139,
+  "v1_source_matches_after_catalog_generation": true
+}
