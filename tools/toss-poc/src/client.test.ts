@@ -1,5 +1,7 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { assertReadOnly, createClient, errorCode, PocError, RateLimiter } from "./client.ts";
+import { assertReadOnly, createClient, errorCode, fetchTransport, PocError, RateLimiter } from "./client.ts";
 import type { Clock } from "./client.ts";
 import { API_PREFIX, ENVIRONMENTS } from "./endpoints.ts";
 import { mockTransport } from "./mock.ts";
@@ -102,6 +104,28 @@ describe("P-17 한도 응답", () => {
     expect(report.sections.find((s) => s.id === "P-17")!.lines.join()).toContain("한도 응답을 받아 멈춤");
   });
 
+  it("본문 코드 없는 HTTP 429 도 같은 한도 응답으로 멈추고 간격을 2배로 늘린다", async () => {
+    const now = Date.parse("2026-12-14T03:00:00Z");
+    const transport = mockTransport({ now, rateLimitFrom: 3, rateLimitField: "http429" });
+    const limiter = new RateLimiter(5, fakeClock());
+    const client = createClient({ environment: "prod", transport, credentials, limiter });
+    const report = await runProbes(client, { clock: fakeClock(), now });
+    expect(report.stopped).toBe("TOO_MANY_REQUEST");
+    expect(limiter.intervalMs).toBe(400);
+    expect(transport.requests.length).toBe(1 + 3); // 429 뒤 재시도·추가 호출 없음
+    expect(report.sections.find((s) => s.id === "P-17")!.lines.join()).toContain("한도 응답을 받아 멈춤");
+  });
+
+  it("토큰 발급이 HTTP 429 면 다른 본문 이름으로 다시 보내지 않고 멈춘다", async () => {
+    const sent: string[] = [];
+    const limiter = new RateLimiter(5, fakeClock());
+    const client = createClient({ environment: "prod", credentials, limiter, transport: async (request) => { sent.push(request.url); return { status: 429, body: null }; } });
+    const error = await client.issueToken().then(() => new Error("성공하면 안 됨"), (e: unknown) => e as PocError);
+    expect((error as PocError).code).toBe("TOO_MANY_REQUEST");
+    expect(sent).toEqual([ENVIRONMENTS.prod.token]);
+    expect(limiter.intervalMs).toBe(400);
+  });
+
   it("간격은 5초에서 더 늘지 않는다", () => {
     const limiter = new RateLimiter(5, fakeClock());
     for (let i = 0; i < 10; i += 1) limiter.backoff();
@@ -134,5 +158,35 @@ describe("P-01 토큰", () => {
     const error = await client.issueToken().then(() => new Error("성공하면 안 됨"), (e: unknown) => e as Error);
     expect(error.message).toContain("NETWORK");
     expect(error.message).not.toContain(credentials.secretKey);
+  });
+});
+
+describe("실제 전송(fetchTransport) — 리디렉트를 따라가지 않는다", () => {
+  it("3xx 를 받으면 오류로 멈추고 리디렉트 대상에는 요청이 가지 않는다", async () => {
+    // 이 컴퓨터 안(127.0.0.1)의 시험 서버 둘만 쓴다. 토스 주소로는 보내지 않는다.
+    let targetHits = 0;
+    const target = createServer((_req, res) => { targetHits += 1; res.writeHead(200, { "Content-Type": "application/json" }).end('{"resultType":"SUCCESS","success":{}}'); });
+    await new Promise<void>((resolve) => target.listen(0, "127.0.0.1", resolve));
+    const targetUrl = `http://127.0.0.1:${(target.address() as AddressInfo).port}/elsewhere`;
+    const origin = createServer((_req, res) => { res.writeHead(302, { Location: targetUrl }).end(); });
+    await new Promise<void>((resolve) => origin.listen(0, "127.0.0.1", resolve));
+    const originUrl = `http://127.0.0.1:${(origin.address() as AddressInfo).port}/api/v3/shopping-fep/orders/v2`;
+    try {
+      for (const method of ["GET", "POST"] as const) {
+        await expect(fetchTransport({ method, url: originUrl, headers: { Accept: "application/json" }, body: method === "POST" ? "a=1" : undefined })).rejects.toThrow();
+      }
+      expect(targetHits).toBe(0);
+    } finally {
+      await new Promise((resolve) => origin.close(resolve));
+      await new Promise((resolve) => target.close(resolve));
+    }
+  });
+
+  it("client 를 거치면 리디렉트 오류는 원문 없이 NETWORK 로 바뀐다", async () => {
+    const client = createClient({ environment: "prod", credentials, limiter: new RateLimiter(5, fakeClock()), transport: async () => { throw new TypeError(`fetch failed: redirect mode is set to error ${credentials.secretKey}`); } });
+    const error = await client.issueToken().then(() => new Error("성공하면 안 됨"), (e: unknown) => e as Error);
+    expect(error.message).toMatch(/^\[NETWORK\] /);
+    expect(error.message).not.toContain(credentials.secretKey);
+    expect(error.message).not.toContain("redirect");
   });
 });

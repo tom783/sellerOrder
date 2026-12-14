@@ -1,6 +1,6 @@
 # 토스쇼핑 읽기 PoC(CONN-0) — 도구·안전 장치·가린 결과 기록
 
-> 작성: 개발 총괄 · 2026-12-14 · 원장 T277-43 · 티켓 #277 · 검증 등급 V1
+> 작성: 개발 총괄 · 2026-12-14 · 원장 T277-43 · 티켓 #277 · 검증 등급 V1 · 보강: PR #43 병합 전 확인 후속 5건(2026-12-14)
 > 입력: [TOSS 조사](TOSS_AND_PRODUCT_SYNC.md) 6절 · [P3_PLAN](../tech/P3_PLAN.md) CONN-0 · [TECH_SPEC](../tech/TECH_SPEC.md) 4-2·11-1 · [INFRA](../contracts/INFRA.md) 3-6·4·8절 · [LOCAL](../LOCAL.md) 실데이터 사전 점검
 > 오너 결정(2026-12-14): 첫 읽기 시험은 암호화 볼륨·백업 제외 준비 없이 진행한다. 대신 응답을 **디스크·DB·로그에 저장하지 않고 메모리에서만** 처리하는 단독 스크립트로 한다. worker 실데이터 모드·`EXTERNAL_SERVICES_MODE=real`은 켜지 않는다.
 > 이 문서에는 칸 이름·형식·건수만 적는다. 키·토큰·원 응답·개인정보(이름·주소·전화)는 어디에도 없다.
@@ -9,7 +9,7 @@
 
 | 단계 | 상태 | 근거 |
 |---|---|---|
-| 도구·안전 장치 | 완료 | `tools/toss-poc/` · 단위 시험 54개(`pnpm --filter @sellerorder/toss-poc unit`) |
+| 도구·안전 장치 | 완료 | `tools/toss-poc/` · 단위 시험 73개(`pnpm --filter @sellerorder/toss-poc unit`) |
 | 모의 응답 시험 | 완료(합성 fixture) | 2절 |
 | 실제 토스 1회 실행 | **미실행** — 오너가 키 파일을 채운 뒤 개발 총괄이 따로 지시 | 3절 칸이 비어 있음 |
 
@@ -21,10 +21,19 @@
 |---|---|---|
 | 읽기만(P-00~P-08·P-15·P-17), 쓰기 경로 0 | 전송 전 `assertReadOnly`: 정해진 토큰 주소 POST 1개 + 읽기 경로 7개 GET만 통과(`endpoints.ts`). 메서드 타입 자체가 `GET \| POST`. 발주확인·송장·클레임 처리·상품 수정 경로는 소스에 없음 | `client.test.ts` 쓰기 경로 13종 거절·모의 전체 실행의 요청이 토큰 POST 1회 + 허용 GET뿐 · `static.test.ts` 소스에 PUT·PATCH·DELETE·쓰기 경로 문자열 0, POST는 토큰 한 곳 |
 | 저장 0(디스크·DB·로그) | 응답은 `runProbes` 메모리에서 요약 후 버림. 파일 쓰기는 빈 키 파일 생성(`O_EXCL`) 한 곳. DB·server·worker 모듈을 가져오지 않음 | `static.test.ts` fs 사용은 `keys.ts`만·쓰기 1곳·console은 `cli.ts`만·DB/worker import 0 |
-| 출력에 값·토큰·PII 0 | 보고는 칸 경로·형식(날짜는 숫자를 9로 가린 모양)·건수·문서 enum 개수만. 값이 키인 객체는 `<키>`로 접음. 출력 직전 **가림 그물**: 키·토큰·응답에서 본 문자열이 섞였으면 ■로 바꾸고 곳 수를 표시. 오류는 고정 문구·코드만(원문·경로 없음) | `probes.test.ts` 보고서에 키·토큰·합성 PII·fixture 값 0(그물 전에도 0) |
-| 키 파일: 저장소 밖 600, 소유자 확인, 심볼릭 링크 거부 | `~/.sellerorder/toss-poc-keys.json`(디렉터리 700·파일 600). 경로 모든 단계 링크 거부·`O_NOFOLLOW`·링크 수 1·현재 사용자 소유·Git 작업 트리 밖·64KiB 이하. 환경변수 `TOSS_ACCESS_KEY`·`TOSS_SECRET_KEY`가 있으면 거부 | `keys.test.ts` 9개 |
+| 출력에 값·토큰·PII 0 | 보고는 칸 경로·형식(날짜는 숫자를 9로 가린 모양)·건수·문서 enum 개수만. 값이 키인 객체는 `<키>`로 접음. 출력 직전 **가림 그물**: 키·토큰·응답에서 본 문자열이 섞였으면 ■로 바꾸고 곳 수를 표시. 오류는 고정 문구·코드만(원문·경로·stack 없음). 화면 출력은 `runCli` 한 곳(입출력을 바꿔 끼워 시험) | `probes.test.ts` 보고서에 키·토큰·합성 PII·fixture 값 0(그물 전에도 0) · TOKEN_FAILED(400·401·500, 응답이 키를 되돌려줘도) 원문 보고서에 비밀값 0 · `cli.test.ts` read·check·init 화면에 키·토큰·임시 경로·stack 0, 키 파일 오류는 고정 문구 한 줄(본문 없음), 우리 코드 밖 예외는 `[INTERNAL]` 한 줄 |
+| 키 파일: 저장소 밖 600, 소유자 확인, 심볼릭 링크 거부 | `~/.sellerorder/toss-poc-keys.json`(디렉터리 700·파일 600). 경로 모든 단계 링크 거부·`O_NOFOLLOW`·링크 수 1·현재 사용자 소유·Git 작업 트리 밖·64KiB 이하. 환경변수 `TOSS_ACCESS_KEY`·`TOSS_SECRET_KEY`가 있으면 거부 | `keys.test.ts` 10개(하드링크: 원래 이름·다른 이름 모두 거부) |
 | 초당 5회 이하 | 직렬 대기열, 호출 간 최소 200ms(토큰 포함). 초당 5 초과 설정은 생성 불가. 한 실행 호출 상한 600 | `client.test.ts` 어떤 1초 구간에도 5회 이하(대기열·모의 전체 실행 둘 다) |
-| P-17 한도 응답 | HTTP 200 + `errorCode` 또는 `ErrorType` = `TOO_MANY_REQUEST` → 즉시 멈춤(재시도 없음)·간격 2배(상한 5초) | `client.test.ts` 두 이름 모두·멈춘 뒤 추가 호출 0 |
+| P-17 한도 응답 | HTTP 200 + `errorCode` 또는 `ErrorType` = `TOO_MANY_REQUEST`, **또는 본문 코드 없는 HTTP 429** → 즉시 멈춤(재시도 없음)·간격 2배(상한 5초). 토큰 발급이 한도 응답이면 다른 본문 이름으로 다시 보내지 않음 | `client.test.ts` 두 이름·HTTP 429(조회·토큰) 모두·멈춘 뒤 추가 호출 0 |
+| 리디렉트 안 따라감 | 실제 전송 `redirect: "error"` — 허용 주소 밖으로 나가지 않음. 전송 오류는 원문 없이 `NETWORK` | `client.test.ts` 이 컴퓨터 안 시험 서버 둘(302 → 다른 서버)로 GET·POST 모두 오류, 리디렉트 대상 요청 0 |
+
+### 토큰 scope — 읽기 전용 scope 없음(위험 기록)
+
+공식 문서(2026-12-14 다시 읽음, [인증 API](https://shopping-docs.toss.im/dev/api-2/auth) OpenAPI·[토큰 발급](https://shopping-docs.toss.im/dev/api-1/token)·[통합솔루션사 토큰](https://shopping-docs.toss.im/dev/api-1/integration-solution)·[API 사용 방법](https://shopping-docs.toss.im/dev/api-intro)·[연동 키](https://shopping-docs.toss.im/support/solution-api)·[FAQ](https://shopping-docs.toss.im/dev/faq))에서 `scope`는 요청·응답 모두 "`toss-shopping-fep:write` 고정"이다. 이 문서들에 다른 scope 값은 없다. 직접 연동 키 발급 입력은 업체명·IP 주소 두 칸뿐이라 읽기 전용 키를 고를 수도 없다[문서 확인]. 그래서 scope는 그대로 둔다.
+
+- 위험: PoC가 받는 토큰은 **쓰기(발주확인·송장·클레임 처리·상품 수정)까지 할 수 있는 토큰**이다. 토스 쪽에는 읽기만 허용하는 장치가 없고, "읽기만"을 지키는 것은 **이 도구의 클라이언트 허용 목록(`assertReadOnly` + `READ_PATHS`) 하나뿐**이다. 정적 시험(`static.test.ts`)이 소스에 쓰기 경로·PUT·PATCH·DELETE가 없음을 고정하지만, 이것도 같은 저장소 안의 장치다.
+- 줄이는 방법[제안]: 토큰은 메모리에만 두고 실행이 끝나면 버린다(저장·출력 0, 가림 그물). 허용 목록·정적 시험을 고치는 변경은 개발 총괄 검수를 거친다. 실제 실행은 오너 PC 한 곳, 오너가 지켜보는 1회로 한다. 키 파일은 시험이 끝나면 지우거나(오너 결정) Secret Manager로 옮긴다.
+- 남는 위험: 이 도구 밖에서 같은 키로 토큰을 받으면 쓰기가 가능하다. 키 노출 자체가 쓰기 권한 노출이다.
 
 호출 계획(실제 1회): 토큰 1(거절되면 `clientId`로 1회 더) · 주문 31일 쪽 수 · 주문 7일 쪽 수 · 단건 3 · 택배사 1 · 클레임 6조합 쪽 수 · 상품 목록·옵션 목록 쪽 수 · 상품 상세 3. 오너 상점 규모(주문 수백 건 이하)면 약 30~60회, 초당 5회로 15초 안팎[계산].
 
