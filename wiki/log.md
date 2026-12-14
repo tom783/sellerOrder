@@ -119,3 +119,9 @@
 - 2026-12-14 · T236-67 · 웹디자이너 · 흐름 01 보충 r1은 21 작업에서 디자인 검수 중이다. 편집 두 안은 전체 22칸 중 8칸씩 보여 주고, 차수 상세와 예외함은 같은 주문의 빠진 칸 이름을 쓴다.
 - 2026-12-14 · T236-70 · 웹디자이너 · 공급처 추가 경로는 새 공급처의 빈 양식과 발주 준비 복귀 위치를 함께 표시한다. 날짜 형식은 양식 2의 빈 S열 메모1에서 예시한다.
 - 2026-12-14 · T277-57 · DevOps · 로컬 웹 DB 자격 파일 분실·reset 뒤 남은 파일은 새로 쓰지 않고 LOCAL_AUTH_RECORD_MISSING·RECORD_STALE로 거부하며, 복구 절차는 docs/LOCAL.md에 있다
+- 2026-12-14 · T277-50 · DevOps · CI_PLAN draft-7: web 신뢰 설정값 PUBLIC_ORIGIN·CONSENT_MANIFEST_DIGEST는 비밀 아닌 배포 전 조건(digest 한 출처), migrate 뒤 fence true 확인 전 web·worker 기동 금지, migration 9개 적용 순서표(PR #48)
+- 2026-12-14 · T277-37 · 풀스택 개발자 · 공통 쓰기는 DB 트랜잭션 전에 본문을 제한하고, 트랜잭션 안에서 검증된 owner 문맥과 활성 동의판을 대조한다. 멱등 지문에는 최초 정규 X-Expected-Revision을 포함한다.
+- 2026-12-14 · T277-48 · 작업자 · 로컬 AUTH web은 prepare-auth로 만든 제한 LOGIN NOINHERIT 역할 URL만 받고 관리 URL은 dbmate·준비 경계에 둔다. 앱 DB 준비는 withMockLocalDatabase로 Compose DB를 입증한 뒤 쓴다.
+- 2026-12-14 · T236-68 · 웹디자이너 · 공급처 양식 연결 r2는 첫 등록 필수 0칸에서 시작하며, 편집 22행과 원본 열 순서 미리보기를 디자인 재검수에 올렸다.
+- 2026-12-14 · T277-49 · 인프라 · 원화 예산은 사용월 첫날 직전 영업일 ECOS 매매기준율 R의 100×R원으로 고정한다. INFRA 10-2에 기준일·출처·환율·상한 기록 양식을 두고 관련 네 문서를 맞췄으며, 자료 미확인 시 배포 보류를 유지한다.
+- 2026-12-14 · T277-51 · 인프라 · 연락처 전용 SOFTWARE KEK(B)는 DB R82·API R83과 호환, 회전도 mutation_revision/CAS 영향을 받는다. 키/비용 승인은 별도이며 INFRA 반영은 예산→명명 계약 병합 뒤 T277-52다.
