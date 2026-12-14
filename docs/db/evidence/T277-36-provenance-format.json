@@ -1,0 +1,47 @@
+{
+  "reason": "native gitleaks V1이 출처 파일명/해시와 API 커밋 메타데이터를 generic-api-key로 탐지. 데이터·검사 기준·실행 stdout/stderr는 보존하고 의미별 필드로 분리.",
+  "changes": [
+    {
+      "file": "docs/db/evidence/T277-36-followup-v1-01.log",
+      "beforeSha256": "adcb36db495f3b69bee6b9ceea5acdddff470f0b5840d16bc4d1083602d68fa0",
+      "afterSha256": "a4f230045f0c09cd4d7c88aa865da84d83d8259bbe46bb4094cd7d9caa37efcd",
+      "commandTailSha256Unchanged": "08c5a98885720ab44895195c4c2a3066d2f6622b3b5b4c996ea7daee8e7e3cd6"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-followup-v1-02.log",
+      "beforeSha256": "ff863713a0932ba092e9a21906d064b9c89d586c2189ace42f0d99a57c1d458b",
+      "afterSha256": "700aff656266970851edf950a6909e0f8bb0a4f843263ff0a6c09c86ce77abda",
+      "commandTailSha256Unchanged": "2d43666ef6078b2ca983d88ca3f75ce74223f08e49aa0d946e615cd5a108dda8"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-reader-v1-01.log",
+      "beforeSha256": "f235ca2ca3d65b3c4112ccb782c6153bc4cd8be28449faf2cc85d2616ee32d99",
+      "afterSha256": "b8311c8d65d59dc8f744aa6099e8464d127cb7a1b8f8c1c9799667222036e2bf",
+      "commandTailSha256Unchanged": "c4a27389598fcd102dd28c13ebf47eb9a862d4722c80c1869c2cf17f2b2b7b46"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-strengthened-v1-01.log",
+      "beforeSha256": "4a4e0333a40cfd2dd9b8acfc62e91a2934e047b47d33ed577066208247cd0f78",
+      "afterSha256": "db6bdf3d0bd31b5b2d48f3a4ae474e3a6e6a25e2aea3edc2b17b4ce974fea261",
+      "commandTailSha256Unchanged": "619ee7c9165bcd2d05907768d2554143c2ed193da094a5ae565178d34db0c236"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-supply-v1-01.log",
+      "beforeSha256": "50b5a8bb834c58a5a2d22201c9c4018c26c1eb53fa58a01dc0fb3b79d1c29695",
+      "afterSha256": "7f02318844d170c517dcb327ce751e02fbe3ea71684d238169e9a1dc03bb3fbe",
+      "commandTailSha256Unchanged": "3840f8486052ad89a967d714f2e229d3e7280c59c94fd532ecd7834866c2e540"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-upgrade-v1-01.log",
+      "beforeSha256": "f46e76b5dcd20d5ca99f53c3484e7a25e252d786a421b687ef991a9d6b76b562",
+      "afterSha256": "c17f76e7894e9c447a0b926bf812a1819ba811c7b114647beea3dd87fa1f117c",
+      "commandTailSha256Unchanged": "2de09d0ac0e43954387bf4024c933128f8670475bcf5f2a65a7904e9c9d02aaa"
+    },
+    {
+      "file": "docs/db/evidence/T277-36-review-inputs.json",
+      "beforeSha256": "462d0705ab2ce1f422ae6385f0083771977882c3670f4b21f7d7916a878cebae",
+      "afterSha256": "c4c1c9e8591226aacf7ed1b5077e88e5e2d8f4688f180ded781ef7e8eb79b511",
+      "change": "승인 계약 커밋 필드 이름 정리, 값 보존"
+    }
+  ]
+}

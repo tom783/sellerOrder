@@ -13,6 +13,8 @@ DevOps가 별도로 준비할 NOLOGIN/NOSUPERUSER/NOBYPASSRLS 그룹은 `sellero
 
 앱·auth·connector·delivery·cleanup 역할은 테이블 소유자와 분리한다. 업무 행은 tenant RLS, 가입/세션/종료 행은 user RLS, OIDC 거래는 state/cookie hash 문맥, platform_control은 일반 역할 차단이다. FORCE RLS와 명시적 owner 정책을 함께 쓴다. trusted 서버가 인증을 검증한 뒤 transaction 범위 `app.seller_id`, `app.user_id`, OIDC 경로의 `app.oidc_state_hash`/`app.oidc_cookie_hash`를 설정한다. 클라이언트가 이 값이나 SQL 접속 자격을 정하지 않는다. context 설정 자체는 인증을 대신하지 않는다.
 
+PR37 후속(T277-36/R67): 런타임 LOGIN은 **NOINHERIT·NOSUPERUSER/NOBYPASSRLS**이며 owner 직접/간접 비구성원이다. 매 transaction에 **SET LOCAL ROLE**로 auth/app/해당 최소 역할을 명시하고 종료 뒤 pool 문맥 소멸을 확인한다. schema-security.json의 migrationChecksums는 현재 정렬된 **file/sha256 배열**이며 기존/향후 checker도 검증 후 이 형식을 소비한다. [공급가 후속 전환/runbook](T277-36-supply-cost-handoff.md)을 함께 인수한다.
+
 connector만 credential 암호문을 읽고 delivery만 Push 비밀을 읽는다. 앱의 Push 조회는 안전 열만 허용한다. cleanup은 tenant 내 PII/파일 참조/AI 본문에 제한된 UPDATE만 할 수 있으며 전량 DELETE 권한이 없다. 공급사 grant·차수/행·기기 현재 세대의 요청 권한 재검사는 BE 책임이다.
 
 ## M01~M04 실행

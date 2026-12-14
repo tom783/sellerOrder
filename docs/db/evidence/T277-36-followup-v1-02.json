@@ -1,0 +1,147 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27736-6urfvcpi/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27736-6urfvcpi/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27736-6urfvcpi/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27736-6urfvcpi/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27736-6urfvcpi/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27736-6urfvcpi/socket",
+      "sellerorder_verify_cost"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_cost?host=/tmp/sellerorder-t27726-t27736-6urfvcpi/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 340.711459ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.187041ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.584125ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 59.525875ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.113375ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 621.542µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 33.494542ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 4.030958ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-g11-followup.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 347.301125ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.38575ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 118.082416ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 57.527125ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.315208ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 652.041µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.825958ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.638541ms\n통과 G11-INBOX-GENERATION-CAS: 23514/so_auth_inbox_guard\n통과 G11-LOCK-OTHER-USER: 42501/so_auth_lock_user\n통과 G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id: 23514/so_auth_user_snapshot\n통과 G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id: 23514/so_auth_user_snapshot\n통과 PR37 대조군: 일치 generation 배정 및 같은 user 실제 auth INSERT 정상 commit\n통과 PR37 표적 변이 검출: G11-INBOX-GENERATION-CAS\n통과 PR37 표적 변이 검출: G11-LOCK-OTHER-USER\n통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id\n통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id\n통과 PR37 세 명명 범주·네 독립 표적 변이, 함수/OID/ACL/search_path·첫 종료 참조/연결/T/due 원상 보존\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-constraints.ts"
+    ],
+    "exit": 0,
+    "stdout": "대상 sellerorder_verify_cost, PostgreSQL 17.12, TCP 수신 없음\n통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부\n통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부\n통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부\n통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant\n통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부\n통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부\n통과 07 V01 음수 수량 CHECK 거부\n통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존\n통과 09 V01 음수 금액과 bigint 범위 초과 거부\n통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립\n통과 11 V02 상품주문 활성 이행 하나\n통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부\n통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능\n통과 14 V03 송장과 다른 상품주문 소속 연결 거부\n통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부\n통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부\n통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용\n통과 18 V05 타 판매자 owner actor 거부\n통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부\n통과 20 V05 receipt scope UNIQUE와 operation 분리\n통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부\n통과 22 V08 사건 없는 허용 전이도 commit 시 거부\n통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영\n통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가\n통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback\n통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부\n통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용\n통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부\n통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부\n통과 30 V04 판매자당 미회수 기기 하나\n통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부\n통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부\n통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부\n통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로\n통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증\n통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존\n통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용\n통과 38 V12 필수 동의 없는 가입 완료 거부\n통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부\n통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합\n통과 41 V13 공개 form에는 구매 수량/금액 열이 없음\n통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부\n통과 43 V06 회신 line/item과 receipt UUID 불일치 거부\n통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음\n통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부\n통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립\n통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치\n통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부\n통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부\n통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부\n통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용\n통과 52 V01 최종 부모 없는 참조는 FK 거부\n최종 52개 통과, 전체 검증 데이터 rollback\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "typecheck"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "$ tsc --noEmit\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "packages/db/scripts"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

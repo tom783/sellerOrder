@@ -15,11 +15,15 @@ const old = [
   ["20261214060000_unmatched_cancel_evidence.sql", "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"],
 ] as const;
 const work = await mkdtemp(join(tmpdir(), "sellerorder-g11-six-"));
+const seven = await mkdtemp(join(tmpdir(), "sellerorder-g11-seven-"));
 try {
   for (const [file, expected] of old) {
     const bytes = await readFile(`migrations/${file}`); assert.equal(createHash("sha256").update(bytes).digest("hex"), expected, file);
     await copyFile(`migrations/${file}`, join(work, file));
+    await copyFile(`migrations/${file}`, join(seven, file));
   }
+  // Preserve the original G11 6→7 test boundary independently of later migrations.
+  await copyFile("migrations/20261214063000_auth_lifecycle.sql", join(seven, "20261214063000_auth_lifecycle.sql"));
   for (const mode of ["clean", "closure", "marker"] as const) {
     const unknownT = mode !== "clean";
     const e = await environment(unknownT ? "authupbad" : "authupgood");
@@ -47,7 +51,7 @@ try {
       const tables = "SELECT oid,relname,relowner,relacl,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' ORDER BY oid";
       const before = { facts: (await db.query(facts)).rows, functions: (await db.query(functions)).rows, triggers: (await db.query(triggers)).rows, fks: (await db.query(fks)).rows, tables: (await db.query(tables)).rows };
       if (unknownT) {
-        await assert.rejects(e.migrate(), (error: unknown) => {
+        await assert.rejects(e.migrate(seven), (error: unknown) => {
           const failed = error as { stdout?: string; stderr?: string }; const output = failed.stdout + "\n" + failed.stderr; process.stdout.write(output);
           return output.includes("55000") && output.includes("G11 사전점검: 기존 종료의 최초 유효 T 미확인");
         });
@@ -57,7 +61,7 @@ try {
         assert.deepEqual((await db.query(functions)).rows, before.functions); assert.deepEqual((await db.query(triggers)).rows, before.triggers);
         process.stdout.write(`통과 A12 실제 불명 최초T ${mode}:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0\n`);
       } else {
-        await e.migrate(); await e.migrate();
+        await e.migrate(seven); await e.migrate(seven);
         assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 7);
         assert.deepEqual((await db.query(facts)).rows, before.facts);
         const after = (await db.query(functions)).rows;
@@ -88,4 +92,4 @@ try {
       }
     } finally { await e.close(); }
   }
-} finally { await rm(work, { recursive: true }); }
+} finally { await rm(work, { recursive: true }); await rm(seven, { recursive: true }); }

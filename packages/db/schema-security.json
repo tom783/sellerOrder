@@ -27,6 +27,10 @@
     {
       "file": "20261214063000_auth_lifecycle.sql",
       "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "file": "20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
     }
   ],
   "schema": [
@@ -600,7 +604,7 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_app=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1659,6 +1663,14 @@
       ]
     },
     {
+      "proname": "so_cost_boundary",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_discard_evidence_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -1942,6 +1954,23 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_option_cost_at",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_option_cost_insert_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -2301,6 +2330,15 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_write_option_cost",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

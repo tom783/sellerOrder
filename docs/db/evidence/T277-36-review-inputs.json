@@ -1,0 +1,288 @@
+{
+  "provenance": "본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-36-supply-cost@tom783/T277-36-supply-cost:06089f3(clean) · 커밋 2026-12-14 08:18 · 빌드 지정 안 함 · 관찰 2026-12-14 08:25 KST",
+  "stage": "등급 2 사전 검토용 읽기 전용 분석, 구현 승인 대기",
+  "observedAt": "2026-12-14T08:31:13.999860+09:00",
+  "inputCommit": "06089f3f15c24c6141c4a9de1c85f7f1525fdf39",
+  "executionHead": "06089f3f15c24c6141c4a9de1c85f7f1525fdf39",
+  "originalMigrations": [
+    {
+      "file": "20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "baseSha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "baseSha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "baseSha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "baseSha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "baseSha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "baseSha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "matchesBaseAndSnapshot": true
+    },
+    {
+      "file": "20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "baseSha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "matchesBaseAndSnapshot": true
+    }
+  ],
+  "inputFiles": [
+    {
+      "file": "docs/contracts/API.md",
+      "sha256": "7bbe147e6a1a5b28e2a7d7bd7affde6ccb4fb13e249b149e1c75be500006deb2",
+      "matchesDesignatedInput": true,
+      "matchesApprovedApiDraft6": true
+    },
+    {
+      "file": "docs/contracts/openapi.yaml",
+      "sha256": "8fb5bd0ec18a08cf1931abff0d272967f0a095860a7d2b3dc37532f6411aa497",
+      "matchesDesignatedInput": true,
+      "matchesApprovedApiDraft6": true
+    },
+    {
+      "file": "docs/contracts/DB.md",
+      "sha256": "098e2d6cbb8d872d5f46ce2b13e0a8d7a04ad42c7d453b50c3c3ecfc5d43ae6a",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "docs/SERVICE_SPEC.md",
+      "sha256": "6bb55036ba2867a375da2c12b0f1753ee1ab293d89571a0c1f5787aa426e7e4d",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "docs/planning/index.json",
+      "sha256": "6f6f94c28b51456875ea6f49e65d64843f44bf17c501e1e6392e900751921838",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "docs/db/T277-17-r39-review.md",
+      "sha256": "444498d8c596b5cc347d58a16947820697bd58233235c98b1390be10f39b68da",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "docs/db/T277-34-auth-handoff.md",
+      "sha256": "a4b66a8381fcf65fec50dd380eace0739efb8d7af46da95d9fce8fc02345e971",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "docs/db/T277-34-auth-runbook.md",
+      "sha256": "a021060c63468d50695dd9c0e8da7b802372bbf5f62b4ce8a7cdfa4dc76f523d",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "packages/db/scripts/schema-snapshot.ts",
+      "sha256": "d34c651388f07e11b32be0b2f636e43c061a99e890fd215f1dacdc20206791b1",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "packages/db/scripts/verify-g11-security.ts",
+      "sha256": "c355a7235c68338def3d8b80e93aa9f1efd0f7aedbdb84f9c05b8b66e3e555d9",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "packages/server/src/auth.ts",
+      "sha256": "1c1b6d2da6b42d753bf19a2f2920c7e7824173e2545247fcb1dcbfb8b3c8f0e1",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "packages/server/src/owner-api.ts",
+      "sha256": "de0e4463767e95c188ddc0c519773d59bd68b9b5db6ce3a6b361fe9a68822bfc",
+      "matchesDesignatedInput": true
+    },
+    {
+      "file": "packages/server/src/commands.ts",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01",
+      "matchesDesignatedInput": true
+    }
+  ],
+  "proposal": {
+    "file": "docs/db/T277-36-supply-cost-proposal.md",
+    "sha256": "df7b6c6ec4cf4079dc9ef9b385e999c159a7c4146641347571530e31925929e5"
+  },
+  "commands": [
+    {
+      "command": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit": 0,
+      "stdout": "06089f3f15c24c6141c4a9de1c85f7f1525fdf39\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "api",
+        "repos/tom783/sellerOrder/branches/main",
+        "--jq",
+        "{name,sha:.commit.sha}"
+      ],
+      "exit": 0,
+      "stdout": "{\"name\":\"main\",\"sha\":\"06089f3f15c24c6141c4a9de1c85f7f1525fdf39\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "api",
+        "repos/tom783/sellerOrder/issues/comments/7682434275",
+        "--jq",
+        "{id,html_url,created_at,updated_at,body}"
+      ],
+      "exit": 0,
+      "stdout": "{\"body\":\"개발 총괄 병합 확인(G2): head 1c2c15b, [동일 head CI](https://github.com/tom783/sellerOrder/actions/runs/49175998836) 7잡 SUCCESS, main 최신 CI success. 61dfafa(직렬화 V1)와 1c2c15b의 docs 밖 차이 0.\\n\\n독립 검수: 막는 문제 없음. 새 SECURITY DEFINER 함수 search_path 고정·PUBLIC/app EXECUTE 없음(fence 공유 잠금만 auth·app), 새 표 3개 RLS ENABLE/FORCE, fence 교체는 활성화 함수로만(auth·app 42501, digest 불일치 23514/55000), TTL 상한·만료 연장/되살리기 거부, 재동의 혼합 422·owner 미발급, admission guard seller 문맥+FOR SHARE(두 세션 직렬화 확인), BE 변경은 pg-fixture.ts 하나·integration 16/16. 기존 6개 migration 무변경, schema/ACL/checksum 차이 0, history 7, 6→7·초기판 upgrade·down 55000. PG17.12 격리 재실행 전부 exit 0. 변이 시험 12종 중 9종 검출.\\n\\n후속:\\n1. 시험 공백 3건(변이로 놓침): inbox 배정 generation CAS, so_auth_lock_user 다른 user 검사, users.first_effective_closure_request_id 불변(종료 뒤 NULL 복귀·current_kakao_connection_id 변경). 각각 이름 지정 부정 시험 추가.\\n2. BE `auth.ts`는 아직 DB guard(so_assert_auth_access)를 쓰지 않고 \\\"마지막 동의 agree\\\"만 확인함. 현재 필수판·fence·ambiguous·첫 종료 효력 미반영 → T277-37/AUTH-1에서 so_assert_auth_access 사용으로 전환(이 전환 전에는 약관 판 교체가 기존 owner 세션에 반영되지 않음).\\n3. 역할 판정이 current_setting('role')에 기댐 → runbook에 운영 LOGIN NOINHERIT·SET LOCAL ROLE 필수 명시.\\n4. head guard는 owner(배포 신원)를 막지 않음 → \\\"함수 하나로만\\\"은 auth·app 기준이라고 문서에 명시.\\n5. schema-security.json checksum 형식(배열) 변경 → 이 파일을 읽는 운영 번들/checker가 생기면 새 형식 사용.\\n\",\"created_at\":\"2026-12-13T23:18:18Z\",\"html_url\":\"https://github.com/tom783/sellerOrder/pull/37#issuecomment-7682434275\",\"id\":7682434275,\"updated_at\":\"2026-12-13T23:18:18Z\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "pr",
+        "view",
+        "19",
+        "--repo",
+        "tom783/sellerOrder",
+        "--json",
+        "number,url,state,mergeCommit,headRefOid"
+      ],
+      "exit": 0,
+      "stdout": "{\"headRefOid\":\"170dc325725aa2c38045b619aca654f23c880cd5\",\"mergeCommit\":{\"oid\":\"b4ed7ae0a58c6b3aa95292a8df0574c9f0e010ab\"},\"number\":19,\"state\":\"MERGED\",\"url\":\"https://github.com/tom783/sellerOrder/pull/19\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "gh",
+        "pr",
+        "view",
+        "30",
+        "--repo",
+        "tom783/sellerOrder",
+        "--json",
+        "number,url,state,mergeCommit,headRefOid"
+      ],
+      "exit": 0,
+      "stdout": "{\"headRefOid\":\"6b66ea59f351bc0c69a3e7f0821a794227fa4aa9\",\"mergeCommit\":{\"oid\":\"8047184a819f2baaac3ace655fd5f374167e7457\"},\"number\":30,\"state\":\"MERGED\",\"url\":\"https://github.com/tom783/sellerOrder/pull/30\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/postgres",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "postgres (PostgreSQL) 17.12\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27716-pg/install/bin/pg_dump",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "pg_dump (PostgreSQL) 17.12\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/node-v26.15.0-darwin-arm64/bin/node",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "v26.15.0\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/sellerorder-t27734-tools-6aca_avc/bin/pnpm",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "12.29.0\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "node",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "v24.13.0\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "pnpm",
+        "--version"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": " ERROR  Failed to switch pnpm to v12.29.0. Looks like pnpm CLI is missing at \"/Users/hellground/Library/pnpm/.tools/@pnpm+exe/12.29.0/bin\" or is incorrect\nspawnSync /Users/hellground/Library/pnpm/.tools/@pnpm+exe/12.29.0/bin/pnpm Unknown system error -8\n"
+    }
+  ],
+  "provenanceAtCapture": {
+    "command": [
+      "bash",
+      "/Users/hellground/.agents/skills/work-protocol/scripts/provenance.sh",
+      "/Users/hellground/orca/workspaces/sellerOrder/T277-36-supply-cost"
+    ],
+    "exit": 0,
+    "stdout": "본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-36-supply-cost@tom783/T277-36-supply-cost:06089f3(dirty 1) · 커밋 2026-12-14 08:18 · 빌드 지정 안 함 · 관찰 2026-12-14 08:31 KST\n- 원격 추적 브랜치 없음 (push 전)\n- CI(06089f3): 통과(모든 워크플로 녹색)\n  · main amd64 이미지 completed/success https://github.com/tom783/sellerOrder/actions/runs/49177881452\n  · CI completed/success https://github.com/tom783/sellerOrder/actions/runs/49177881424\n",
+    "stderr": ""
+  },
+  "executed": [
+    "지정 git blob/현재 SQL/schema-security 배열의 7개 checksum 대조",
+    "지정 API 두 파일과 승인 draft.6의 바이트 일치",
+    "PR37 검수 원문 직접 조회",
+    "main/PR19/PR30 상태 직접 조회",
+    "로컬 고정 도구 버전 확인"
+  ],
+  "notExecuted": [
+    "dependency install",
+    "initdb/DB 연결/DDL",
+    "후속 migration/schema/타입/시험 구현",
+    "PG 동작/경합/부정시험",
+    "V1 DB 실행/V2",
+    "제안판/구현판 원격 CI",
+    "push/PR/병합/배포/운영",
+    "작업 원장 done"
+  ],
+  "baselineEnvironment": {
+    "defaultNode": "v24.13.0",
+    "defaultPnpm": "12.29.0 전환 오류, 원문 보존",
+    "nodeModulesPresent": false,
+    "targetPostgres": "17.12",
+    "targetNode": "26.15.0",
+    "targetPnpm": "12.29.0"
+  },
+  "staticReview": {
+    "localMarkdownLinksExist": true,
+    "originalSevenMigrationsUnchanged": true,
+    "implementationFilesChanged": false,
+    "newMigrationFiles": 0,
+    "proposalSha256Current": true,
+    "databaseTestsExecuted": false
+  },
+  "approvedContractCommit": "8047184a819f2baaac3ace655fd5f374167e7457"
+}

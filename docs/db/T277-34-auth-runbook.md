@@ -24,6 +24,14 @@ DevOps 인수 항목은 같은 SHA의 fence 활성화 함수/ACL/search_path, �
 
 R63의 혼합 동의는 값별 agree/decline+422이고 새 권한은 없다. R64의 seller background는 app.seller_id/RLS·users FOR SHARE를 소비하며 user 주입/BE helper 변경이 선행이 아니다. 사용자 요청의 user 검사·잠금 순서는 유지한다. 실제 actor별 일반 principal 인수는 T277-37에 분리된다.
 
+### PR37 후속 인수(T277-36/R67)
+
+운영 런타임은 **LOGIN NOINHERIT·NOSUPERUSER/NOBYPASSRLS·owner 직접/간접 비구성원**이어야 한다. 모든 transaction에 **SET LOCAL ROLE sellerorder_auth / sellerorder_app / 해당 최소 역할**을 명시한다. membership만으로 실행하면 current_setting('role') 기반 검사의 의미가 달라진다. pool의 COMMIT/ROLLBACK 뒤 문맥 소멸도 확인한다.
+
+“head 활성화 함수 하나”는 **auth/app 기준**이며 owner는 DDL·직접 변경 능력이 있는 신뢰된 배포 신원 예외다. 일반 사용자 요청 principal에 owner를 주입하지 않는다. auth.ts→so_assert_auth_access 및 owner 요청 principal은 T277-37/AUTH-1에 남긴다.
+
+schema-security.json의 migrationChecksums는 정렬된 **`{file,sha256}[]` 배열**이다. 기존 schema-snapshot.ts와 향후 운영 checker도 배열을 검증 후 소비한다. 과거 파일명→digest 객체로 가정하거나 DB history가 SQL checksum을 저장했다고 해석하지 않는다. [현재 인수/runbook](T277-36-supply-cost-handoff.md)·[후속 세 명명 시험/변이 증거](T277-36-supply-cost-verification.md)를 함께 인수하며 새 운영 번들은 이 작업에서 만들지 않는다.
+
 배포자가 인수할 사전점검/활성화 SQL의 형태는 다음과 같다. 검증된 같은 배포 manifest의 변수만 사용하며 이 문서 작성 중 운영에 실행하지 않았다.
 
 ```sql

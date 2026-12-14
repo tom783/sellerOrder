@@ -24,10 +24,10 @@ export async function activate(db: pg.Client, revision: string, terms = revision
   return { id: key, manifest, terms, privacy, news, revision };
 }
 // 과거 가입/선택 동의 사실의 직접 합성 자료다. 런타임 endpoint를 대신하지 않는다.
-export async function subject(db: pg.Client, policy: Policy, completed = true): Promise<Subject> {
+export async function subject(db: pg.Client, policy: Policy, completed = true, generation = 1): Promise<Subject> {
   await db.query("SET LOCAL ROLE sellerorder_owner");
   const user = await insert(db, "users", { auth_subject: id(), display_name: "G11 합성" });
-  const connection = await insert(db, "kakao_connections", { user_id: user, provider_app_ref: "G11-합성", generation: "1", state: "linked", linked_at: new Date() });
+  const connection = await insert(db, "kakao_connections", { user_id: user, provider_app_ref: "G11-합성", generation: String(generation), state: "linked", linked_at: new Date() });
   await db.query("UPDATE users SET current_kakao_connection_id=$1 WHERE id=$2", [connection, user]);
   let seller: string | null = null;
   if (completed) {

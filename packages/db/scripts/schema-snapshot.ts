@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
+import { migrationChecksums } from "./migration-checksums.ts";
 
 // dbmate dump는 ACL을 생략하므로 역할/소유자/테이블·열·함수 권한을 별도로 대조한다.
 const record = process.argv.includes("--record");
@@ -19,6 +20,11 @@ try {
   assert.deepEqual(versions, files.map((file) => file.split("_")[0]), "적용 이력과 migration 파일 집합 불일치");
   const checksums: { file: string; sha256: string }[] = [];
   for (const file of files) checksums.push({ file, sha256: createHash("sha256").update(await readFile(new URL(`../migrations/${file}`, import.meta.url))).digest("hex") });
+  migrationChecksums(checksums);
+  if (!record) {
+    const baseline = JSON.parse(await readFile(new URL("../schema-security.json", import.meta.url), "utf8")) as { migrationChecksums: unknown };
+    migrationChecksums(baseline.migrationChecksums);
+  }
   const roles = (await client.query("SELECT rolname,rolsuper,rolcanlogin,rolbypassrls,pg_has_role(oid,'sellerorder_owner','MEMBER') owner_member FROM pg_roles WHERE rolname LIKE 'sellerorder_%' ORDER BY rolname")).rows;
   const schema = (await client.query("SELECT nspname,pg_get_userbyid(nspowner) owner,(SELECT array_agg(x::text ORDER BY x::text) FROM unnest(nspacl) x) acl FROM pg_namespace WHERE nspname='public'")).rows;
   const tables = (await client.query(`SELECT c.relname,pg_get_userbyid(c.relowner) owner,c.relrowsecurity,c.relforcerowsecurity,
