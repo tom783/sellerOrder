@@ -1,5 +1,7 @@
 출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-58-identity-db-tests` · 브랜치 `db/t277-58-identity-followups` · 최종 V2 source `ceaa8626c020180891fd3121c55d76565bff641c`(clean) · PG17.12 · 2026-12-14 23:57 KST. 최종 문서/증거 추가 후 소스 바이트 대조는 [기록](evidence/T277-58-final-source.json)에 남겼다.
 
+**과거 기록:** 위 출처와 아래 V2 결과는 PR61 초기 head `e75f72e`의 기록이다. R95에서 CI 경로 누락이 확인돼 초기 head는 병합 금지 판정을 받았다. 현재 수정·검증은 [R95 CI 경로 복구 보고](T277-58-R95-ci-paths.md)를 따른다. 과거 V2를 수정 후 소스의 검증으로 재사용하지 않는다.
+
 # T277-58 시험용 신원 DB 후속 검증
 
 입력은 [개발 총괄 PR52 병합 코멘트의 후속 1~5](https://github.com/tom783/sellerOrder/pull/52#issuecomment-7702762664)이며, [PR52 병합판](https://github.com/tom783/sellerOrder/commit/91f236aee2d415f18e2f4706cbdee6c1439b326d)에서 새 브랜치를 만들었다. 원격 main을 fetch해 이 기준판의 포함을 확인했다. 기존 10개 migration·schema·타입·앱·서버·workflow는 변경하지 않았다. 새 migration도 없다. 정책·저장 의미·핵심 가치에 대한 변경은 없다.
@@ -49,7 +51,7 @@
 | [V2-01 JSON](evidence/T277-58-v2-01.json) · [로그](evidence/T277-58-v2-01.log) | clean source `4aa1f78`에서 **31명령 모두 종료 0**, 변이 16/16. 전체 DB/이관/보관·schema/type·lint/typecheck/unit·integration/contract·build·기획/CI 분류·종료까지 확인했다. 아래 CI 호환 연결 교정 전 판이므로 최종판 V2와 구분한다. |
 | [최종 V2-02 JSON](evidence/T277-58-v2-02.json) · [로그](evidence/T277-58-v2-02.log) | clean source `ceaa862`에서 **31명령 모두 종료 0**. V2의 package 명령 연결·변이 16/16·전체 DB/이관/보관·schema/type·lint/typecheck/unit·integration/contract·build·기획/CI 분류·자체 클러스터 종료를 확인했다. integration 27/27, contract 118/118이다. |
 
-CI 호환 연결: 기존 workflow의 db:verify 단계는 일반 PG 컨테이너의 pg_dump 래퍼를 사용하고, 격리 socket과 공유된 dump/restore 래퍼는 뒤 migration 검증 단계에서 준비한다. 따라서 새 실제 복원 시험을 db:verify에 추가하지 않는다. 승인된 다른 연결인 **V2 `--mutations` → `db:verify:local-identity:mutations` → 기존 변이 진입점 → 새 후속 11개**를 사용한다. workflow와 운영 설정을 바꾸지 않으며, 최종 V2에서 이 package 명령 자체를 실행해 연결을 확인한다.
+초기 연결의 한계(R95에서 교정): 당시에는 V2 `--mutations`에만 연결해 실제 CI가 후속 시험을 실행하지 않았다. 현재는 **db:verify → layered·TEMPLATE**, **db:verify:migrations → 실제 dump/restore**로 나눠 연결했다. 복원 시험은 `tmpdir()`를 사용해 후자 단계의 공유 TMPDIR와 pg_dump/pg_restore 래퍼를 소비한다. workflow와 운영 설정은 변경하지 않는다. 초기 head의 7잡 성공도 이 누락을 해소한 증거가 아니다.
 
 최종 명령: `python3 packages/db/scripts/verify-local-identity-suite.py v2-02 --task T277-58 --v2 --mutations`. 첫 V2 뒤 연결 교정과 승인 main `4fb633b`를 정상 merge로 인수해 V2를 한 번 재실행했다. 최종 실행 이후 DB/앱/검증 소스는 수정하지 않았으며, 기존 10개 migration·schema·타입은 기준판과 바이트 동일하다. JSON의 원 출력은 보존하고 텍스트 로그는 줄끝 공백만 정리했다.
 

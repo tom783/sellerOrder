@@ -40,7 +40,10 @@ for(const [i,test] of cases.entries()){
     const changed=test.mutate(original.definition);assert.notEqual(changed,original.definition);
     await admin.query("SET ROLE sellerorder_owner");await admin.query(changed);await admin.query("RESET ROLE");
     let detected=false;
-    try{await test.probe(probe);}catch(error){detected=true;process.stdout.write(`변이 검출 ${test.name}: ${(error as Error).message.split("\n")[0]}\n`);}
+    try{await test.probe(probe);}catch(error){
+      if (!(error instanceof assert.AssertionError) || !error.message.endsWith("거부되지 않음")) throw error;
+      detected=true;process.stdout.write(`변이 검출 ${test.name}: ${error.message.split("\n")[0]}\n`);
+    }
     finally{
       await auth.query("ROLLBACK");await admin.query("SET ROLE sellerorder_owner");await admin.query(original.definition);await admin.query("RESET ROLE");assert.deepEqual(await catalog(),original);
     }

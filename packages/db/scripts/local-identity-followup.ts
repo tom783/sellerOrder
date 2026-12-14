@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import pg from "pg";
 import { activate, context, flush, id, submit, type Policy, type Subject } from "./g11-fixture.ts";
 import { environment, guard, outcome } from "./g11-test-env.ts";
 import { localLogin, localUser, negative, sessionFrom, verification } from "./local-identity-test.ts";
+import { FollowupFailure, withCiMutation } from "./local-identity-ci-mutation.ts";
 
 type Fixture = { who: Subject; p: Policy; proof: string; session: string; receipt: string; owner: string; publicLogin?: string };
 type Probe = {
@@ -18,7 +20,7 @@ type Probe = {
   role?: string;
 };
 const owner = (db: pg.Client) => db.query("SET LOCAL ROLE sellerorder_owner");
-const drop = (table: string, constraint: string) => (db: pg.Client) => db.query(`ALTER TABLE ${table} DROP CONSTRAINT ${constraint}`);
+const drop = (table: string, constraint: string) => (db: pg.Client) => db.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}`);
 const disable = (table: string, trigger: string) => (db: pg.Client) => db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${trigger}`);
 async function rewrite(db: pg.Client, signature: string, before: string, after: string) {
   const source = (await db.query("SELECT pg_get_functiondef($1::regprocedure) definition", [signature])).rows[0].definition as string;
@@ -39,6 +41,7 @@ async function state(db: pg.Client) {
 // 변이는 예외가 났다는 이유로 검출하지 않고, 모든 지연 제약을 통과한 금지 효과로 증명한다.
 async function trial(db: pg.Client, f: Fixture, test: Probe, mutated: boolean) {
   const before = await state(db);
+  let stage: "prepare" | "behavior" = "prepare";
   await db.query("BEGIN");
   try {
     await owner(db);
@@ -50,14 +53,15 @@ async function trial(db: pg.Client, f: Fixture, test: Probe, mutated: boolean) {
     }
     else await context(db, f.who, f.p, test.role ?? "sellerorder_auth");
     await db.query("SAVEPOINT behavior");
+    stage = "behavior";
     const result = await outcome((async () => { await test.run(db); await flush(db); })());
     if (mutated) {
       assert.ifError(result.error);
       await owner(db); await test.effect(db);
       process.stdout.write(`변이 검출 ${test.name}: 금지 효과 확인·지연 제약 통과\n`);
     } else {
-      assert(result.error, `${test.name}: 거부되지 않음`);
-      assert.equal(result.error.code, test.code, result.error.message);
+      if (!result.error) throw new FollowupFailure({ stage, probe: test.name, reason: "allowed", expectedCode: test.code });
+      if (result.error.code !== test.code) throw new FollowupFailure({ stage, probe: test.name, reason: "unexpected_sqlstate", expectedCode: test.code, actualCode: result.error.code });
       if (test.guard) guard(result.error, test.code, test.guard, "");
       if (test.constraint) assert.equal((result.error as pg.DatabaseError).constraint, test.constraint);
       if (test.name.startsWith("UNREGISTER")) assert.match(result.error.message, /permission denied for function so_unregister_local_identity_database/);
@@ -69,6 +73,9 @@ async function trial(db: pg.Client, f: Fixture, test: Probe, mutated: boolean) {
       assert.deepEqual(after.gate, before.gate);
       process.stdout.write(`통과 ${test.name}: ${test.code}/${test.guard ?? test.constraint ?? "함수 실행 권한"}·거부 효과 0\n`);
     }
+  } catch (error) {
+    if (error instanceof FollowupFailure) throw error;
+    throw new FollowupFailure({ stage, probe: test.name, reason: "unexpected_failure", actualCode: (error as pg.DatabaseError).code });
   } finally { await db.query("ROLLBACK"); }
   assert.deepEqual(await state(db), before, `${test.name}: 함수 OID/ACL·제약·트리거·행 복원 실패`);
 }
@@ -91,12 +98,13 @@ async function rowCount(db: pg.Client, sql: string, parameters: string[], expect
   assert.equal((await db.query(sql, parameters)).rows[0].n, expected);
 }
 
-async function layered(mutations: boolean) {
+export async function layered(mutations = false) {
   const e = await environment("localfollowup");
   try {
     await e.migrate(); const db = await e.client(); const f = await fixture(db);
     const publicOnly = await e.client("sellerorder_auth");
     f.publicLogin = (await publicOnly.query("SELECT session_user login")).rows[0].login as string;
+    await withCiMutation(db, "layered", async () => {
     const target = id(); assert.notEqual(target, f.session);
     const cases: Probe[] = [
       { name: "LOCAL-XID", code: "23514", guard: "so_local_identity_session_guard",
@@ -141,6 +149,13 @@ async function layered(mutations: boolean) {
       },
     ];
     for (const test of cases) await check(db, f, test, mutations);
+    for (const grantee of ["sellerorder_auth", "PUBLIC"]) {
+      const test: Probe = { name: `UNREGISTER-GRANT-${grantee}`, code: "42501", role: grantee === "PUBLIC" ? "none" : "sellerorder_auth",
+        mutate: db => db.query(`GRANT EXECUTE ON FUNCTION so_unregister_local_identity_database(name) TO ${grantee}`),
+        run: db => db.query("SELECT so_unregister_local_identity_database(current_database()::name)"),
+        effect: db => rowCount(db, "SELECT count(*)::int n FROM auth_local_test_gate", [], 0) };
+      await check(db, f, test, mutations);
+    }
     // 실제 제한 LOGIN은 NOINHERIT·비superuser·비owner다. RESET ROLE은 PUBLIC만 시험한다.
     for (const role of ["sellerorder_auth", "sellerorder_app", "sellerorder_cleanup", "sellerorder_connector", "sellerorder_delivery"] as const) {
       const limited = await e.client(role);
@@ -161,19 +176,13 @@ async function layered(mutations: boolean) {
         assert.deepEqual(await state(db), before);
       }
     }
-    for (const grantee of ["sellerorder_auth", "PUBLIC"]) {
-      const test: Probe = { name: `UNREGISTER-GRANT-${grantee}`, code: "42501", role: grantee === "PUBLIC" ? "none" : "sellerorder_auth",
-        mutate: db => db.query(`GRANT EXECUTE ON FUNCTION so_unregister_local_identity_database(name) TO ${grantee}`),
-        run: db => db.query("SELECT so_unregister_local_identity_database(current_database()::name)"),
-        effect: db => rowCount(db, "SELECT count(*)::int n FROM auth_local_test_gate", [], 0) };
-      await check(db, f, test, mutations);
-    }
+    });
   } finally { await e.close(); }
 }
 
-async function copiedGate(method: "template" | "restore", mutations: boolean) {
+export async function copiedGate(method: "template" | "restore", mutations = false) {
   const e = await environment(`localoid${method}`);
-  const work = await mkdtemp("/tmp/sellerorder-t27758-dump-");
+  const work = await mkdtemp(join(tmpdir(), "sellerorder-t27758-dump-"));
   try {
     await e.migrate();
     const source = new pg.Client({ connectionString: e.target.toString() }); await source.connect();
@@ -187,6 +196,7 @@ async function copiedGate(method: "template" | "restore", mutations: boolean) {
     await e.control.query(`CREATE DATABASE ${name} OWNER sellerorder_owner${method === "template" ? ` TEMPLATE ${archived}` : ""}`);
     if (method === "restore") await promisify(execFile)("pg_restore", ["--host", socket, "--dbname", name, "--exit-on-error", archive]);
     const db = await e.client();
+    await withCiMutation(db, "copied", async () => {
     const identity = (await db.query("SELECT current_database() name,g.database_name registered_name,g.database_oid registered_oid,d.oid actual_oid FROM auth_local_test_gate g JOIN pg_database d ON d.datname=current_database()" )).rows[0];
     assert.equal(identity.name, identity.registered_name); assert.notEqual(identity.actual_oid, identity.registered_oid);
     process.stdout.write(`실제 ${method}: 같은 DB 이름·복사된 gate·다른 OID 확인\n`);
@@ -204,6 +214,7 @@ async function copiedGate(method: "template" | "restore", mutations: boolean) {
       },
     ];
     for (const test of cases) await check(db, f, test, mutations);
+    });
   } finally { await e.close(); await rm(work, { recursive: true }); }
 }
 export async function followups(mutations = false) {

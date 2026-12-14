@@ -1,0 +1,283 @@
+{
+  "workspace": "/Users/hellground/orca/workspaces/sellerOrder/T277-58-identity-db-tests",
+  "branch": "db/t277-58-identity-followups",
+  "verification": "R95 V1 실제 CI 명령 경로·전체 로컬 V2 추가 실행 없음",
+  "execution_head": "0bdb4e8410bb38c106effe15fbd4618b9ca1b7b0",
+  "execution_dirty": true,
+  "observed_at": "2026-12-14T15:19:32.162849+00:00",
+  "source_record": "docs/db/evidence/T277-58-r95-ci-paths-v1-02.json",
+  "source_record_sha256": "e9d560702f844234fe9263da58d8b17b8bcb00b354e2ddabf083b881ea824c5b",
+  "source_files_checked": 132,
+  "source_mismatches": [],
+  "commands": 52,
+  "normal_exit_zero": 43,
+  "expected_exit_one": 9,
+  "normal_ci_commands": [
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ],
+      "exit": 0
+    }
+  ],
+  "ci_mutations": [
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "mutation": "xid",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "LOCAL-XID",
+        "reason": "allowed",
+        "expectedCode": "23514"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "mutation": "oid-register",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "OID-REGISTER-template",
+        "reason": "allowed",
+        "expectedCode": "42501"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "mutation": "oid-lock",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "OID-LOCK-template",
+        "reason": "allowed",
+        "expectedCode": "42501"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "mutation": "unregister-auth",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "UNREGISTER-GRANT-sellerorder_auth",
+        "reason": "allowed",
+        "expectedCode": "42501"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ],
+      "mutation": "oid-register",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "OID-REGISTER-restore",
+        "reason": "allowed",
+        "expectedCode": "42501"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ],
+      "mutation": "oid-lock",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "OID-LOCK-restore",
+        "reason": "allowed",
+        "expectedCode": "42501"
+      },
+      "classification": "CI 경로 변이 검출"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "mutation": "proof-unique",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "LOCAL-PROOF-UNIQUE",
+        "reason": "allowed",
+        "expectedCode": "23505"
+      },
+      "classification": "CI 경로 변이 검출"
+    }
+  ],
+  "negative_controls_excluded": [
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-local-identity-followup.ts",
+        "--constraints"
+      ],
+      "mutation": "prepare-error",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "prepare",
+        "probe": "prepare-error",
+        "reason": "mutation_setup",
+        "actualCode": "22012"
+      },
+      "classification": "음성 대조 검증 실패·검출 수 제외"
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "node",
+        "scripts/verify-local-identity-followup.ts",
+        "--constraints"
+      ],
+      "mutation": "unexpected-sqlstate",
+      "exit": 1,
+      "expected_failure": {
+        "stage": "behavior",
+        "probe": "LOCAL-XID",
+        "reason": "unexpected_sqlstate",
+        "expectedCode": "23514",
+        "actualCode": "22023"
+      },
+      "classification": "음성 대조 검증 실패·검출 수 제외"
+    }
+  ],
+  "additional_direct_mutations": 16,
+  "migration_count": 10,
+  "migrations_added": 0,
+  "migrations": [
+    {
+      "file": "packages/db/migrations/20261213133000_initial.sql",
+      "baseline_sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "current_sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "file": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "baseline_sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "current_sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "file": "packages/db/migrations/20261213143000_order_retention.sql",
+      "baseline_sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "current_sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "file": "packages/db/migrations/20261214021000_g09_core.sql",
+      "baseline_sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "current_sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "file": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "baseline_sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "current_sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "file": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "baseline_sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "current_sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "file": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "baseline_sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "current_sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "file": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "baseline_sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050",
+      "current_sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    },
+    {
+      "file": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "baseline_sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc",
+      "current_sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "file": "packages/db/migrations/20261214140000_local_identity.sql",
+      "baseline_sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67",
+      "current_sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67"
+    }
+  ],
+  "scope_check": "origin/main 대비 migration·schema·DB src·server src·apps·workflow 차이 0",
+  "wiki_flush_rows_preserved": [
+    "T277-59",
+    "T277-43",
+    "T236-71"
+  ],
+  "pending": [
+    "새 head 원격 CI 7잡 확인은 PR 본문 참조",
+    "개발 총괄 R95 재검수·병합",
+    "조정자 원장/항목 종료"
+  ]
+}
