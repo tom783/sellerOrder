@@ -1,4 +1,4 @@
-출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-58-identity-db-tests` · 브랜치 `db/t277-58-identity-followups` · V1 기준 `91f236aee2d415f18e2f4706cbdee6c1439b326d` + dirty 작업 파일(각 실행 JSON의 source SHA-256) · 2026-12-14.
+출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-58-identity-db-tests` · 브랜치 `db/t277-58-identity-followups` · 최종 V2 source `ceaa8626c020180891fd3121c55d76565bff641c`(clean) · PG17.12 · 2026-12-14 23:57 KST. 최종 문서/증거 추가 후 소스 바이트 대조는 [기록](evidence/T277-58-final-source.json)에 남겼다.
 
 # T277-58 시험용 신원 DB 후속 검증
 
@@ -8,7 +8,7 @@
 
 정상판은 표의 SQLSTATE와 가드/제약을 정확히 확인하고 거부 후 행 수와 gate가 그대로인지 검사한다. 변이판은 예외를 검출 근거로 삼지 않고, 금지된 쓰기가 **실제로 성공하고 SET CONSTRAINTS ALL IMMEDIATE까지 통과**하는지 검사한다. 각 변이 뒤 transaction 전체를 rollback한 후 함수 OID/ACL/본문·제약·트리거·행 수·gate를 원판과 대조하고 정상판의 거부를 다시 확인한다.
 
-| 후속 | 행동 시험 | 제거한 방어/변이 | 정상판의 정확한 거부 | V1 실제 검출 |
+| 후속 | 행동 시험 | 제거한 방어/변이 | 정상판의 정확한 거부 | V1·최종 V2 실제 검출 |
 | --- | --- | --- | --- | --- |
 | 1 | 실제 TEMPLATE 복제 후 원 DB를 다른 이름으로 보존하고 복제 DB에 원래 이름 부여. gate 이름은 같고 실제 OID만 다름을 조회 | 등록 함수의 `AND database_oid=db_oid` 삭제(:62) | 42501 / `so_register_local_identity_database` | OID-REGISTER-template: 잘못된 gate로 등록 성공, 검출 |
 | 1 | 위 복제 DB에서 제한 auth 역할로 새 local user 삽입 | lock 함수의 OID 비교를 false로 교체(:77) | 42501 / `so_lock_local_identity_gate` | OID-LOCK-template: user 1행 생성, 검출 |
@@ -47,9 +47,12 @@
 | [V1-03 JSON](evidence/T277-58-v1-03.json) · [로그](evidence/T277-58-v1-03.log) | 종료 1. OID user INSERT의 같은 placeholder를 uuid/text로 따로 추론해 42P08. 명시적 uuid→text 변환으로 교정했다. 정확한 SQLSTATE 대조가 준비 오류를 검출했다. |
 | [V1-04 JSON](evidence/T277-58-v1-04.json) · [로그](evidence/T277-58-v1-04.log) | **13명령 모두 종료 0**. 기존 정상 경로·변이 16/16·후속 정상 행동·실제 경합·직전판 upgrade·클러스터 종료를 확인했다. 기존 mutation 진입점은 새 11개 변이도 실행한다. |
 | [V2-01 JSON](evidence/T277-58-v2-01.json) · [로그](evidence/T277-58-v2-01.log) | clean source `4aa1f78`에서 **31명령 모두 종료 0**, 변이 16/16. 전체 DB/이관/보관·schema/type·lint/typecheck/unit·integration/contract·build·기획/CI 분류·종료까지 확인했다. 아래 CI 호환 연결 교정 전 판이므로 최종판 V2와 구분한다. |
+| [최종 V2-02 JSON](evidence/T277-58-v2-02.json) · [로그](evidence/T277-58-v2-02.log) | clean source `ceaa862`에서 **31명령 모두 종료 0**. V2의 package 명령 연결·변이 16/16·전체 DB/이관/보관·schema/type·lint/typecheck/unit·integration/contract·build·기획/CI 분류·자체 클러스터 종료를 확인했다. integration 27/27, contract 118/118이다. |
 
 CI 호환 연결: 기존 workflow의 db:verify 단계는 일반 PG 컨테이너의 pg_dump 래퍼를 사용하고, 격리 socket과 공유된 dump/restore 래퍼는 뒤 migration 검증 단계에서 준비한다. 따라서 새 실제 복원 시험을 db:verify에 추가하지 않는다. 승인된 다른 연결인 **V2 `--mutations` → `db:verify:local-identity:mutations` → 기존 변이 진입점 → 새 후속 11개**를 사용한다. workflow와 운영 설정을 바꾸지 않으며, 최종 V2에서 이 package 명령 자체를 실행해 연결을 확인한다.
 
-최종 clean source V2 `--mutations` 기록과 원격 CI head 대조는 최종 검증 뒤 아래에 추가한다. 원 PR52의 실행 기록은 이번 통과 근거에 합산하지 않는다. 범위 밖 HTTP·실제 카카오·브라우저·운영/스테이징·배포는 미실행이며 이 DB 시험 결과로 대체하지 않는다. `e2e-smoke`의 보류 확인은 실제 브라우저 통과로 부르지 않는다.
+최종 명령: `python3 packages/db/scripts/verify-local-identity-suite.py v2-02 --task T277-58 --v2 --mutations`. 첫 V2 뒤 연결 교정과 승인 main `4fb633b`를 정상 merge로 인수해 V2를 한 번 재실행했다. 최종 실행 이후 DB/앱/검증 소스는 수정하지 않았으며, 기존 10개 migration·schema·타입은 기준판과 바이트 동일하다. JSON의 원 출력은 보존하고 텍스트 로그는 줄끝 공백만 정리했다.
+
+원격 CI는 PR 본문에 최종 head·run headSha·7잡 상태를 조회해 연결하며, 로컬 V2를 CI 성공이라고 부르지 않는다. 개발 총괄 독립 검수와 병합은 조정자에게 인계한다. 원 PR52의 실행 기록은 이번 통과 근거에 합산하지 않는다. 이번 후속의 별도 앱 HTTP·실제 카카오·브라우저·운영/스테이징·배포 검증은 미실행이다. V2에 포함된 기존 서버 HTTP 회귀 결과는 다섯 DB 후속의 행동 증거로 대신 쓰지 않는다. `e2e-smoke`의 보류 확인은 실제 브라우저 통과로 부르지 않는다.
 
 위키 한 줄 제안: 시험용 신원 DB의 OID 귀속은 같은 이름의 TEMPLATE·dump/restore에서 행동으로 검증하며, 겹 방어는 다른 가드를 격리하고 정확한 SQLSTATE·제약/가드와 변이의 실제 허용 효과를 함께 확인한다.
