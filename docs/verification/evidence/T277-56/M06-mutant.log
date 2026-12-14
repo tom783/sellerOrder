@@ -1,0 +1,31 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
+ ❯ src/write-boundary.test.ts (15 tests | 1 failed | 14 skipped) 25ms
+   ❯ DB 전 본문·쿠키·경로 경계 (7)
+     × 작은 본문은 인증 전에 받은 만큼만 저장하고 빈 청크는 저장량을 늘리지 않는다 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/write-boundary.test.ts > DB 전 본문·쿠키·경로 경계 > 작은 본문은 인증 전에 받은 만큼만 저장하고 빈 청크는 저장량을 늘리지 않는다
+AssertionError: expected [ 1048576 ] to include 1
+ ❯ src/write-boundary.test.ts:80:36
+     78|       expect((await new OwnerApi(db as unknown as Kysely<Database>, se…
+     79|       expect(authenticate).toHaveBeenCalledOnce();
+     80|       expect(beforeAuthentication).toContain(1);
+       |                                    ^
+     81|       expect(Math.max(...beforeAuthentication)).toBeLessThanOrEqual(by…
+     82|       expect(beforeAuthentication).not.toContain(bodyLimits.maxBytes);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 skipped (15)
+   Start at  23:38:37
+   Duration  264ms (import 64%, transform 19%, tests 15%, worker 2%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+

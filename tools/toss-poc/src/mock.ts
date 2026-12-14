@@ -78,8 +78,11 @@ export type MockOptions = {
   environment?: EnvironmentName;
   /** 주문 목록 날짜 필터 기준: 주문일(기본) 또는 상태 변경일. */
   dateBasis?: "ordered" | "changed";
-  /** 토큰 요청 본문 이름 중 받아들일 쪽. */
-  tokenStyle?: "client_id" | "clientId";
+  /**
+   * 이 키(client)에 허용된 scope. 기본은 토스쇼핑 scope 하나.
+   * 2026-12-14 실제 실행처럼 키는 맞지만 토스쇼핑 scope 가 없는 키를 흉내 낼 때 다른 값을 준다.
+   */
+  tokenScopes?: string[];
   /** 이 순번(1부터)의 API GET 부터 한도 응답. */
   rateLimitFrom?: number;
   /** 한도 응답 모양: HTTP 200 + errorCode/ErrorType, 또는 본문 코드 없는 HTTP 429. */
@@ -110,11 +113,16 @@ export function mockTransport(options: MockOptions): Transport & { requests: Htt
   const transport = (async (request: HttpRequest) => {
     requests.push(request);
     if (request.method === "POST" && request.url === env.token) {
+      // OAuth2 서버 흉내(RFC 6749 4.4·5.2): 키 인증 → grant_type → scope 순으로 본다.
+      // 2026-12-14 실제 응답과 같게: clientId 이름이면 invalid_client, 키는 맞고 scope 가 허용 밖이면 invalid_scope.
+      if (request.headers["Content-Type"] !== "application/x-www-form-urlencoded") return { status: 400, body: { error: "invalid_request" } };
       const form = new URLSearchParams(request.body ?? "");
-      const style = options.tokenStyle ?? "client_id";
-      const id = form.get(style === "client_id" ? "client_id" : "clientId");
-      if (!id) return { status: 400, body: { error: "invalid_request" } };
-      return { status: 200, body: { access_token: SYNTHETIC_TOKEN, token_type: "Bearer", scope: "toss-shopping-fep:write", expires_in: 31_535_999 } };
+      if (!form.get("client_id") || !form.get("client_secret")) return { status: 400, body: { error: "invalid_client" } };
+      if (form.get("grant_type") !== "client_credentials") return { status: 400, body: { error: "unsupported_grant_type" } };
+      const allowed = options.tokenScopes ?? ["toss-shopping-fep:write"];
+      const requested = form.get("scope");
+      if (requested !== null && !requested.split(" ").every((scope) => allowed.includes(scope))) return { status: 400, body: { error: "invalid_scope" } };
+      return { status: 200, body: { access_token: SYNTHETIC_TOKEN, token_type: "Bearer", scope: requested ?? allowed.join(" "), expires_in: 31_535_999 } };
     }
     if (request.method !== "GET") return { status: 405, body: null };
     if (request.headers.Authorization !== `Bearer ${SYNTHETIC_TOKEN}`) return { status: 401, body: null };

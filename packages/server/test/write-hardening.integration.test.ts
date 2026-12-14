@@ -8,6 +8,8 @@ import { fixture } from "./pg-fixture.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions, tokenHash } from "../src/auth.ts";
 import { limitTransaction, TenantTransactions } from "../src/transaction.ts";
+import { ApiError } from "../src/problem.ts";
+import { StateChanges } from "../src/state-changes.ts";
 import { closeAccount, type Context } from "../../db/scripts/g11-fixture.ts";
 
 let test: Awaited<ReturnType<typeof fixture>>;
@@ -36,6 +38,90 @@ async function waitForBlock(blocker: number) {
 }
 
 describe("PG17 쓰기 경계·G11 실제 역할", () => {
+  it("성공 뒤 합성 자원 권한을 회수하면 같은 키·입력의 결과를 재생하지 않고 쓰기를 늘리지 않는다", async () => {
+    const who = await test.owner("자원 권한 회수 합성");
+    // Feature authorization is supplied by the route contract; model only its revocable grant.
+    const grants = new Set<string>([who.channelId]);
+    const original = new Request(request(who), { body: JSON.stringify({ targetId: who.channelId }) });
+    const retry = original.clone();
+    const effect = vi.fn(async (context: Parameters<StateChanges["transition"]>[0], input: { targetId: string }, commandId: string) => {
+      await new StateChanges().transition(context, { targetId: input.targetId, expectedRevision: "0", transitionId: "TRN-CON-01",
+        policyRevision: "r7", correlationId: commandId, outbox: [{ topic: "fixture.changed", payloadVersion: "1", payload: {} }] });
+      return { ...result, resourceId: input.targetId };
+    });
+    const protectedOperation = { ...operation, schema: z.strictObject({ targetId: z.uuid() }), effect,
+      authorize: async (context: Parameters<StateChanges["transition"]>[0], input: { targetId: string }) => {
+        expect(context.sellerId).toBe(who.sellerId); expect(context.actor).toEqual({ type: "owner", id: who.userId });
+        if (!grants.has(input.targetId)) throw new ApiError("NOT_FOUND");
+      } };
+    const snapshot = async () => (await test.setup.query(`SELECT state,version,
+      (SELECT count(*)::int FROM state_events WHERE connection_id=$1) events,
+      (SELECT count(*)::int FROM outbox_events WHERE seller_id=$2) outbox,
+      (SELECT count(*)::int FROM command_receipts WHERE seller_id=$2) receipts
+      FROM channel_connections WHERE id=$1`, [who.channelId, who.sellerId])).rows[0];
+    const first = await api().command(original, protectedOperation);
+    expect(first.status).toBe(202); expect(first.headers.get("idempotency-replayed")).toBe("false");
+    const before = await snapshot();
+    expect(before).toEqual({ state: "확인중", version: "1", events: 1, outbox: 1, receipts: 1 });
+    grants.delete(who.channelId);
+    const response = await api().command(retry, protectedOperation);
+    expect(response.status).toBe(404); expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+    expect(response.headers.get("idempotency-replayed")).not.toBe("true");
+    expect(effect).toHaveBeenCalledOnce(); expect(await snapshot()).toEqual(before);
+  });
+  it.each(["", "not-a-sha256-digest"])("배포 digest %j는 503이며 인가·효과·receipt 쓰기가 없다", async digest => {
+    const who = await test.owner(`배포 digest ${digest.length} 오류 합성`);
+    const authorize = vi.fn(async () => {}), effect = vi.fn(async () => result);
+    const response = await api(digest).command(request(who), { ...operation, authorize, effect });
+    expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+    expect(authorize).not.toHaveBeenCalled(); expect(effect).not.toHaveBeenCalled();
+    expect((await test.setup.query("SELECT count(*)::int n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(0);
+  });
+  it.each(["statement", "idle"])("TenantTransactions의 %s timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다", async mode => {
+    const who = await test.owner(`백그라운드 ${mode} 기한 합성`);
+    const errors: string[] = [];
+    const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
+    pool.on("connect", client => client.on("error", error => errors.push((error as { code?: string }).code ?? "closed")));
+    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    const tenant = new TenantTransactions(db), identity = { sellerId: who.sellerId, actor: { type: "runner_device" as const, id: randomUUID() } };
+    const probe = async () => (await sql<{ pid: number; role: string; seller: string | null; statement: string; idle: string }>`select pg_backend_pid() pid,current_user role,
+      nullif(current_setting('app.seller_id',true),'') seller,current_setting('statement_timeout') statement,
+      current_setting('idle_in_transaction_session_timeout') idle`.execute(db)).rows[0]!;
+    try {
+      const before = await probe();
+      const pending = tenant.run(identity, async context => {
+        expect((await sql`select current_setting('statement_timeout') statement,
+          current_setting('idle_in_transaction_session_timeout') idle`.execute(context.tx)).rows[0]).toEqual({ statement: "10s", idle: "5s" });
+        await context.tx.insertInto("runner_devices").values({ seller_id: who.sellerId, public_key: randomUUID(), key_generation: "1",
+          device_name: "시간 초과로 롤백", os: "mac", app_version: "1", min_version_seen: "1", state: "연결됨" }).execute();
+        if (mode === "statement") await sql`select pg_sleep(11)`.execute(context.tx);
+        else { await new Promise(resolve => setTimeout(resolve, 5300)); await sql`select 1`.execute(context.tx); }
+      });
+      if (mode === "statement") await expect(pending).rejects.toMatchObject({ code: "57014" });
+      else { await expect(pending).rejects.toBeDefined(); expect(errors).toContain("25P03"); }
+      expect((await test.setup.query("SELECT count(*)::int n FROM runner_devices WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(0);
+      const after = await probe();
+      expect(after).toMatchObject({ ...before, pid: expect.any(Number) });
+      if (mode === "statement") expect(after).toEqual(before);
+      else expect(after!.pid).not.toBe(before!.pid);
+      await tenant.run(identity, async context => {
+        expect((await sql`select current_user role,so_seller_id() seller,so_user_id() uid`.execute(context.tx)).rows[0])
+          .toEqual({ role: "sellerorder_app", seller: who.sellerId, uid: null });
+      });
+      expect(await probe()).toEqual(after);
+    } finally { await db.destroy(); }
+  }, 20_000);
+  it("운영 HTTP 공개 Origin은 실제 owner 요청에서 503·쓰기 0이다", async () => {
+    const who = await test.owner("운영 HTTP Origin 합성"), effect = vi.fn(async () => result);
+    const original = request(who); original.headers.set("origin", "http://seller.invalid");
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const response = await new OwnerApi(test.db, new OwnerSessions(test.manifestDigest, "http://seller.invalid")).command(original, { ...operation, effect });
+      expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+      expect(effect).not.toHaveBeenCalled();
+      expect((await test.setup.query("SELECT count(*)::int n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(0);
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("owner user·seller·manifest와 제한 role, 두 timeout은 transaction-local이다", async () => {
     const response = await api().command(request(), { ...operation, effect: async context => {
       expect((await sql`select current_user role,so_user_id() uid,so_seller_id() seller,
@@ -201,7 +287,11 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       await test.setup.query("COMMIT");
       const before = (await test.setup.query("SELECT count(*) n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n;
       const effect = vi.fn(async () => result);
-      for (const req of [retry, request(who)]) expect([401, 403]).toContain((await api().command(req, { ...operation, effect })).status);
+      for (const req of [retry, request(who)]) {
+        const response = await api().command(req, { ...operation, effect });
+        expect(response.status).toBe(mode === "ambiguous" ? 403 : 401);
+        expect(await response.json()).toMatchObject({ code: mode === "ambiguous" ? "OWNER_REQUIRED" : "UNAUTHENTICATED" });
+      }
       expect(effect).not.toHaveBeenCalled();
       expect((await test.setup.query("SELECT count(*) n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(before);
     }

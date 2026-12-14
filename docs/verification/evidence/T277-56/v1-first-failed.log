@@ -1,0 +1,28 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-write-boundary-followup/packages/server
+
+ ❯ test/write-hardening.integration.test.ts (15 tests | 1 failed) 18519ms
+   ❯ PG17 쓰기 경계·G11 실제 역할 (15)
+     × 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다
+error: duplicate key value violates unique constraint "users_auth_subject_key"
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:64:9
+
+ ❯ test/write-hardening.integration.test.ts:73:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 passed (15)
+   Start at  23:29:00
+   Duration  18.95s (tests 98%, import 1%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-write-boundary-followup/packages/server
+

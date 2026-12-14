@@ -87,10 +87,37 @@ export function isRateLimited(response: HttpResponse): boolean {
   return response.status === 429 || errorCode(response.body) === "TOO_MANY_REQUEST";
 }
 
-export type TokenReport = { bodyStyle: "client_id" | "clientId"; fields: string[]; tokenType: string; expiresInDays: number | null; attempts: { style: string; status: number; code: string }[] };
+export type TokenReport = { fields: string[]; tokenType: string; expiresInDays: number | null; scopeGranted: boolean; status: number };
+
+/** 문서의 scope 값. 인증 API OpenAPI·토큰 발급 가이드 모두 "toss-shopping-fep:write 고정"(2026-12-14 확인). */
+export const TOKEN_SCOPE = "toss-shopping-fep:write";
+
+/**
+ * 토큰 요청 본문. 문서 curl 과 같은 모양: grant_type·client_id·client_secret·scope, form-urlencoded.
+ * 키 값만 인코딩하고 scope 는 문서 그대로 쓴다(콜론을 %3A 로 바꾸지 않음).
+ * 표의 clientId·clientSecret 은 2026-12-14 실제 실행에서 HTTP 400 invalid_client 로 거절돼 쓰지 않는다.
+ */
+export function tokenRequestBody(credentials: Credentials, options: { scope: boolean } = { scope: true }): string {
+  const parts = [`grant_type=client_credentials`, `client_id=${encodeURIComponent(credentials.accessKey)}`, `client_secret=${encodeURIComponent(credentials.secretKey)}`];
+  if (options.scope) parts.push(`scope=${TOKEN_SCOPE}`);
+  return parts.join("&");
+}
+
+/** OAuth 오류 코드별 고정 안내(RFC 6749 5.2). 응답 문장은 쓰지 않는다. */
+export const TOKEN_HINTS: Record<string, string> = {
+  invalid_scope: "키 쌍은 받아들여졌고 scope 만 거절된 것으로 보임 — 이 키가 토스쇼핑 API(Direct API) 키인지, 운영(prod) 키인지 확인",
+  invalid_client: "키 쌍이 거절됨 — Access Key·Secret Key 값과 환경(prod/alpha) 확인",
+  invalid_request: "요청 형식이 거절됨 — 본문 칸 이름 확인",
+  unauthorized_client: "이 키에 client_credentials 발급 권한이 없음 — 키 종류 확인",
+  invalid_grant: "grant 가 거절됨 — 키 상태(삭제·재발급) 확인",
+};
+
+export type TokenDiagnosis = { attempts: { form: "문서 형식" | "scope 생략"; status: number; code: string; scopeGranted?: boolean; scopeCount?: number }[] };
 
 export type Client = {
   issueToken(): Promise<TokenReport>;
+  /** 진단 전용(read 와 따로): 문서 형식 1회, invalid_scope 면 scope 생략 1회. 받은 토큰은 쓰지 않고 버린다. */
+  diagnoseToken(): Promise<TokenDiagnosis>;
   get(path: string, query?: Record<string, string | number | undefined>): Promise<unknown>;
   readonly calls: number;
   readonly limiter: RateLimiter;
@@ -123,6 +150,7 @@ export function createClient(options: ClientOptions): Client {
   const target = ENVIRONMENTS[environment];
   const observed = new Set<string>();
   let token: string | undefined;
+  const discarded = new Set<string>();
   let calls = 0;
 
   async function send(request: HttpRequest): Promise<HttpResponse> {
@@ -138,44 +166,53 @@ export function createClient(options: ClientOptions): Client {
     }
   }
 
-  async function tryToken(style: "client_id" | "clientId") {
-    const form = new URLSearchParams(style === "client_id"
-      ? { grant_type: "client_credentials", client_id: credentials.accessKey, client_secret: credentials.secretKey, scope: "toss-shopping-fep:write" }
-      : { grant_type: "client_credentials", clientId: credentials.accessKey, clientSecret: credentials.secretKey, scope: "toss-shopping-fep:write" });
-    const response = await send({ method: "POST", url: target.token, headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: form.toString() });
-    const body = response.body && typeof response.body === "object" ? response.body as Record<string, unknown> : {};
-    const oauthError = typeof body.error === "string" && CODE.test(body.error) ? body.error : undefined;
-    return { response, body, code: errorCode(body) ?? oauthError ?? "-" };
+  async function requestToken(withScope: boolean) {
+    const body = tokenRequestBody(credentials, { scope: withScope });
+    const response = await send({ method: "POST", url: target.token, headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body });
+    const parsed = response.body && typeof response.body === "object" ? response.body as Record<string, unknown> : {};
+    const oauthError = typeof parsed.error === "string" && CODE.test(parsed.error) ? parsed.error : undefined;
+    const accessToken = response.status === 200 && typeof parsed.access_token === "string" && parsed.access_token ? parsed.access_token : undefined;
+    const scopes = typeof parsed.scope === "string" ? parsed.scope.split(/\s+/).filter(Boolean) : [];
+    if (isRateLimited(response)) { limiter.backoff(); throw new PocError("TOO_MANY_REQUEST", "토큰 발급에서 한도 응답을 받아 멈춥니다."); }
+    return { response, body: parsed, accessToken, scopes, code: errorCode(parsed) ?? oauthError ?? "-" };
+  }
+
+  function tokenFailure(status: number, code: string): PocError {
+    const hint = TOKEN_HINTS[code];
+    return new PocError("TOKEN_FAILED", `토큰 발급 실패(문서 형식 1회: HTTP ${status} ${code})${hint ? ` — ${hint}` : ""}.`);
   }
 
   return {
     get calls() { return calls; },
     limiter,
     sensitiveValues() {
-      return { secrets: [credentials.accessKey, credentials.secretKey, ...(token ? [token] : [])], observed };
+      return { secrets: [credentials.accessKey, credentials.secretKey, ...(token ? [token] : []), ...discarded], observed };
     },
 
     async issueToken() {
-      const attempts: TokenReport["attempts"] = [];
-      // 문서 확인: OpenAPI·curl 은 client_id, 표는 clientId(TOSS 1-1). OpenAPI 쪽을 먼저 쓰고 거절될 때만 한 번 바꿔 본다.
-      for (const style of ["client_id", "clientId"] as const) {
-        const { response, body, code } = await tryToken(style);
-        attempts.push({ style, status: response.status, code });
-        if (isRateLimited(response)) { limiter.backoff(); throw new PocError("TOO_MANY_REQUEST", "토큰 발급에서 한도 응답을 받아 멈춥니다."); }
-        if (response.status === 200 && typeof body.access_token === "string" && body.access_token) {
-          token = body.access_token;
-          const expires = typeof body.expires_in === "number" ? Math.round(body.expires_in / 86_400) : null;
-          return {
-            bodyStyle: style,
-            fields: Object.keys(body).filter((key) => FIELD.test(key)).sort(),
-            tokenType: typeof body.token_type === "string" && CODE.test(body.token_type) ? body.token_type : "형식 다름",
-            expiresInDays: expires,
-            attempts,
-          };
-        }
-        if (response.status >= 500) break;
+      // 문서가 정한 형식 하나로 한 번만 보낸다(본문 이름을 바꿔 다시 보내지 않음).
+      const { response, body, accessToken, scopes, code } = await requestToken(true);
+      if (!accessToken) throw tokenFailure(response.status, code);
+      token = accessToken;
+      return {
+        status: response.status,
+        fields: Object.keys(body).filter((key) => FIELD.test(key)).sort(),
+        tokenType: typeof body.token_type === "string" && CODE.test(body.token_type) ? body.token_type : "형식 다름",
+        expiresInDays: typeof body.expires_in === "number" ? Math.round(body.expires_in / 86_400) : null,
+        scopeGranted: scopes.includes(TOKEN_SCOPE),
+      };
+    },
+
+    async diagnoseToken() {
+      const attempts: TokenDiagnosis["attempts"] = [];
+      for (const withScope of [true, false]) {
+        const { response, accessToken, scopes, code } = await requestToken(withScope);
+        // 진단에서 받은 토큰은 조회에 쓰지 않는다. 가림 그물에만 넣고 버린다.
+        if (accessToken) discarded.add(accessToken);
+        attempts.push({ form: withScope ? "문서 형식" : "scope 생략", status: response.status, code, ...(accessToken ? { scopeGranted: scopes.includes(TOKEN_SCOPE), scopeCount: scopes.length } : {}) });
+        if (!withScope || code !== "invalid_scope") break;
       }
-      throw new PocError("TOKEN_FAILED", `토큰 발급 실패(시도: ${attempts.map((a) => `${a.style} HTTP ${a.status} ${a.code}`).join(", ")}).`);
+      return { attempts };
     },
 
     async get(path, query = {}) {

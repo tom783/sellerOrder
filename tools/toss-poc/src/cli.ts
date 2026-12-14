@@ -1,6 +1,6 @@
 // 토스쇼핑 읽기 전용 PoC(CONN-0). 응답은 메모리에서만 요약하고 화면에는 칸 이름·형식·건수만 낸다.
-// 사용: pnpm toss-poc:init | pnpm toss-poc:check | pnpm toss-poc:mock | pnpm toss-poc:read [--alpha]
-import { createClient, fetchTransport, PocError, RateLimiter, systemClock } from "./client.ts";
+// 사용: pnpm toss-poc:init | pnpm toss-poc:check | pnpm toss-poc:mock | pnpm toss-poc:read [--alpha] | pnpm toss-poc:token-check [--alpha]
+import { createClient, fetchTransport, PocError, RateLimiter, systemClock, TOKEN_HINTS } from "./client.ts";
 import type { Clock, Credentials, Transport } from "./client.ts";
 import type { EnvironmentName } from "./endpoints.ts";
 import { DEFAULT_KEY_FILE, DISPLAY_KEY_FILE, initKeyFile, readKeyFile } from "./keys.ts";
@@ -43,6 +43,29 @@ async function run(io: CliIo, transport: Transport, credentials: Credentials, en
   return hits ? `${text}\n\n가림 그물: 응답 값과 같은 문자열 ${hits}곳을 ■로 가림` : text;
 }
 
+/**
+ * 토큰 진단(조회 없음, 토스 호출 1~2회). 문서 형식이 invalid_scope 일 때만 scope 를 뺀 요청을 한 번 더 보내
+ * "키가 토스쇼핑 scope 를 가졌는지"를 가린다. 출력은 HTTP 상태·오류 코드·scope 포함 여부·개수뿐이다.
+ */
+async function tokenCheck(io: CliIo, credentials: Credentials, environment: EnvironmentName): Promise<string> {
+  const client = createClient({ environment, transport: io.transport, credentials, limiter: new RateLimiter(5, io.clock), maxCalls: 2 });
+  const { attempts } = await client.diagnoseToken();
+  const lines = [
+    `# 토스 토큰 진단 — 환경 ${environment} · 토큰 POST만 · 조회 0회 · 받은 토큰은 쓰지 않고 버림`,
+    ...attempts.map((a, index) => `${index + 1}. ${a.form} → HTTP ${a.status} ${a.code}${a.scopeGranted === undefined ? "" : ` · 받은 scope ${a.scopeCount}개, toss-shopping-fep:write ${a.scopeGranted ? "있음" : "없음"}`}${TOKEN_HINTS[a.code] ? ` — ${TOKEN_HINTS[a.code]}` : ""}`),
+    `총 호출 ${client.calls}회`,
+    "",
+    "읽는 법",
+    "- 1이 HTTP 200: 문서 형식으로 발급됨 → pnpm toss-poc:read 로 진행",
+    "- 1이 invalid_client: 키 값 또는 환경(prod/alpha)이 틀림 → 판매자센터에서 키·환경 확인",
+    "- 1이 invalid_scope, 2가 HTTP 200·toss-shopping-fep:write 없음: 키는 맞지만 토스쇼핑 API 키가 아님(다른 키 종류) → Direct API 키로 다시 발급",
+    "- 1이 invalid_scope, 2가 HTTP 200·toss-shopping-fep:write 있음: scope 이름은 맞고 요청 모양 문제 → 개발 총괄에게 결과 전달",
+    "- 1이 invalid_scope, 2도 실패: 키에 허용된 scope 가 없음 → 토스쇼핑 연동/개발 문의에 키 상태 확인 요청(키 값은 보내지 않음)",
+  ];
+  const { text, hits } = redact(lines.join("\n"), client.sensitiveValues());
+  return hits ? `${text}\n\n가림 그물: 응답 값과 같은 문자열 ${hits}곳을 ■로 가림` : text;
+}
+
 async function main(argv: string[], io: CliIo): Promise<number> {
   const [command = "help", ...rest] = argv;
   const environment: EnvironmentName = rest.includes("--alpha") ? "alpha" : "prod";
@@ -74,8 +97,13 @@ async function main(argv: string[], io: CliIo): Promise<number> {
       io.out(await run(io, io.transport, credentials!, environment, "실제 토스 응답", `${DISPLAY_KEY_FILE} 권한 통과·두 칸 채움(값 출력 없음)`));
       return 0;
     }
+    case "token-check": {
+      const { credentials } = await readKeyFile(io.keyFile);
+      io.out(await tokenCheck(io, credentials!, environment));
+      return 0;
+    }
     default:
-      io.out("사용: pnpm toss-poc:init | toss-poc:check | toss-poc:mock | toss-poc:read [--alpha]");
+      io.out("사용: pnpm toss-poc:init | toss-poc:check | toss-poc:mock | toss-poc:read [--alpha] | toss-poc:token-check [--alpha]");
       return command === "help" ? 0 : 1;
   }
 }
