@@ -1,0 +1,12 @@
+$ pnpm --filter @sellerorder/server integration
+$ vitest run --config vitest.integration.config.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-write-boundary-followup/packages/server
+
+통과: 실제 Next·로컬 TLS 종단: HTTPS Origin202·동일 접수 재생202·잘못된 Origin/forwarded 위장/CSRF403·청크 초과413·저장 효과1
+
+ Test Files  3 passed (3)
+      Tests  33 passed (33)
+   Start at  23:43:21
+   Duration  32.46s (tests 98%, import 1%)
+
