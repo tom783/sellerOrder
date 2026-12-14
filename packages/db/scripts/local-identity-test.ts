@@ -5,14 +5,15 @@ import { guard, outcome } from "./g11-test-env.ts";
 
 export const provider = "local-test:auth-1";
 export const localSubject = (user: string) => `${provider}:${user}`;
-export async function negative(db: pg.Client, label: string, code: string, run: () => Promise<unknown>, name?: string) {
+export async function negative(db: pg.Client, label: string, code: string, run: () => Promise<unknown>, name?: string, constraint?: string) {
   await db.query("SAVEPOINT local_negative");
   const result = await outcome((async () => { await run(); await flush(db); })());
   await db.query("ROLLBACK TO SAVEPOINT local_negative");
   assert(result.error, `${label}: 거부되지 않음`);
   if (name) guard(result.error, code, name, "");
   else assert.equal(result.error.code, code, result.error.message);
-  process.stdout.write(`통과 ${label}: ${code}/${name ?? "권한·제약"}\n`);
+  if (constraint) assert.equal((result.error as pg.DatabaseError).constraint, constraint);
+  process.stdout.write(`통과 ${label}: ${code}/${name ?? constraint ?? "권한·제약"}\n`);
 }
 export async function localUser(db: pg.Client, p: Policy): Promise<Subject> {
   const who = { user: id(), seller: null, connection: id() };

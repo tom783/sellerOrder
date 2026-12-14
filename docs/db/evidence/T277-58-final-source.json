@@ -1,0 +1,104 @@
+{
+  "workspace": "/Users/hellground/orca/workspaces/sellerOrder/T277-58-identity-db-tests",
+  "branch": "db/t277-58-identity-followups",
+  "verification_head": "ceaa8626c020180891fd3121c55d76565bff641c",
+  "verification_dirty": false,
+  "observed_at": "2026-12-14T14:57:51.542084+00:00",
+  "source_record": "docs/db/evidence/T277-58-v2-02.json",
+  "source_record_sha256": "99b298cb8e880d03e1270dc4f821871bf342913a6846b76c99521b7b8d3bc370",
+  "source_files_checked": 131,
+  "source_mismatches": [],
+  "commands": 31,
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "mutation_detections": 16,
+  "migration_baseline": "91f236aee2d415f18e2f4706cbdee6c1439b326d",
+  "migrations": [
+    {
+      "file": "packages/db/migrations/20261213133000_initial.sql",
+      "baseline_sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "current_sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "file": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "baseline_sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "current_sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "file": "packages/db/migrations/20261213143000_order_retention.sql",
+      "baseline_sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "current_sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "file": "packages/db/migrations/20261214021000_g09_core.sql",
+      "baseline_sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "current_sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "file": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "baseline_sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "current_sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "file": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "baseline_sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "current_sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "file": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "baseline_sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "current_sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "file": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "baseline_sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050",
+      "current_sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    },
+    {
+      "file": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "baseline_sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc",
+      "current_sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "file": "packages/db/migrations/20261214140000_local_identity.sql",
+      "baseline_sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67",
+      "current_sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67"
+    }
+  ],
+  "unexecuted": [
+    "원격 CI 결과는 PR 본문 참조",
+    "개발 총괄 검수·병합",
+    "이번 DB 후속의 별도 앱 HTTP·실제 카카오·브라우저·운영·스테이징·배포 검증"
+  ]
+}

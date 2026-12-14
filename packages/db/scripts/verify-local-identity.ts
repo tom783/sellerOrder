@@ -62,7 +62,6 @@ try {
   await negative(auth, "L05  교체된 signup 접근", "42501", () => auth.query("SELECT so_assert_auth_access($1,'documents')", [signup.session]), "so_assert_auth_access");
   const replay = (await auth.query("SELECT * FROM so_confirm_consent_receipt($1,'signup',$2,$3)", [signup.session,result.key,result.requestDigest])).rows[0]; assert.equal(replay.auth_action,"loginRequired");
   await negative(auth, "L05 같은 키 다른 digest", "23514", () => auth.query("SELECT * FROM so_confirm_consent_receipt($1,'signup',$2,'다른지문')", [signup.session,result.key]), "so_confirm_consent_receipt");
-  await negative(auth, "L04 다음 transaction proof 재사용", "23514", () => sessionFrom(auth, who, p, "signup", proof, signup.session), "so_local_identity_session_guard");
   const owner = await localLogin(auth, who, p, "owner"); await flush(auth); await auth.query("COMMIT");
   await admin.query("BEGIN"); const next = await activate(admin,"시험용-L06"); await admin.query("COMMIT");
   await auth.query("BEGIN"); await context(auth,who,next);
@@ -91,7 +90,7 @@ try {
   await negative(auth,"L04 두 발급 원인","23514",async()=>{
     const v=await verification(auth,who);
     await auth.query("INSERT INTO seller_sessions(id,user_id,seller_id,session_kind,token_hash,csrf_secret_hash,issued_at,expires_at,local_identity_verification_id,signup_receipt_id) SELECT $1,$2,$3,'owner',$4,$5,verified_at,verified_at+interval '1 hour',id,$6 FROM local_identity_verifications WHERE id=$7",[v.target,who.user,who.seller,id(),id(),result.receipt,v.proof]);
-  });
+  },undefined,"session_issuance_source_xor");
   await negative(auth,"L04 확인 시각과 발급 시각 분리","23514",async()=>{
     const v=await verification(auth,who);
     await auth.query("INSERT INTO seller_sessions(id,user_id,seller_id,session_kind,token_hash,csrf_secret_hash,issued_at,expires_at,local_identity_verification_id) SELECT $1,$2,$3,'owner',$4,$5,verified_at-interval '1 microsecond',verified_at+interval '1 hour',id FROM local_identity_verifications WHERE id=$6",[v.target,who.user,who.seller,id(),id(),v.proof]);

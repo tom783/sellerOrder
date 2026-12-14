@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import type { Kysely } from "kysely";
+import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from "kysely";
 import type { Database } from "@sellerorder/db";
 import { readJsonBody, bodyLimits } from "./request-body.ts";
 import { OwnerApi } from "./owner-api.ts";
@@ -16,6 +16,21 @@ function streamRequest(chunks: Uint8Array[], extra: RequestInit = {}) {
   return new Request("https://seller.invalid/v1/fixture", { method: "POST", headers, body: new ReadableStream({
     start(controller) { for (const chunk of chunks) controller.enqueue(chunk); controller.close(); },
   }), duplex: "half", ...extra } as RequestInit);
+}
+async function observeBodyAllocations(request: Request, maxBytes: number) {
+  // Build the request/chunks before observing only the body reader's numeric allocations.
+  const NativeArray = Uint8Array;
+  const allocations: number[] = [];
+  vi.stubGlobal("Uint8Array", new Proxy(NativeArray, {
+    construct(target, args) {
+      if (typeof args[0] === "number") allocations.push(args[0]);
+      return Reflect.construct(target, args);
+    },
+  }));
+  try {
+    const body = await readJsonBody(request, { maxBytes, readTimeoutMs: bodyLimits.readTimeoutMs });
+    return { body, allocations };
+  } finally { vi.unstubAllGlobals(); }
 }
 const operation = { operationId: "fixtureBoundary", schema: z.strictObject({}), authorize: async () => {},
   effect: async () => ({ httpStatus: 202 as const, state: "accepted" as const, resourceId: null, jobIds: [], errors: [] }) };
@@ -82,6 +97,28 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
       expect(beforeAuthentication).not.toContain(bodyLimits.maxBytes);
     } finally { vi.unstubAllGlobals(); limit.mockRestore(); authenticate.mockRestore(); }
   });
+  it.each([1024, 16384])("1바이트 청크 %i개의 버퍼 할당 횟수는 로그 상한 이하다", async byteLength => {
+    const value = "a".repeat(byteLength - 2);
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    const request = streamRequest(Array.from(bytes, byte => Uint8Array.of(byte)));
+    const { body, allocations } = await observeBodyAllocations(request, byteLength);
+    expect(body).toBe(value);
+    const growths = allocations.filter(size => size > 0);
+    expect(growths.length).toBeGreaterThan(0);
+    expect(growths.length).toBeLessThanOrEqual(Math.ceil(Math.log2(byteLength)) + 1);
+  });
+  it("유효한 본문의 두 배 성장도 최대 할당량은 maxBytes 이하다", async () => {
+    const bytes = new TextEncoder().encode('"1234567"');
+    const maxBytes = 10;
+    const split = 6;
+    expect(bytes.byteLength).toBeLessThanOrEqual(maxBytes);
+    expect(split * 2).toBeGreaterThan(maxBytes);
+    const request = streamRequest([bytes.subarray(0, split), bytes.subarray(split)]);
+    const { body, allocations } = await observeBodyAllocations(request, maxBytes);
+    expect(body).toBe("1234567");
+    expect(allocations.filter(size => size > 0).length).toBeGreaterThan(1);
+    expect(Math.max(...allocations)).toBeLessThanOrEqual(maxBytes);
+  });
   it("청크마다 진행해도 총 읽기 기한을 갱신하지 않는다", async () => {
     let timer: ReturnType<typeof setInterval>;
     const stream = new ReadableStream<Uint8Array>({ start(c) { timer = setInterval(() => c.enqueue(new Uint8Array([32])), 5); }, cancel() { clearInterval(timer); } });
@@ -109,6 +146,33 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
 });
 
 describe("안전한 오류 분류", () => {
+  it("잘못된 manifest digest는 실제 인증의 세션 DB 조회 전에 503으로 닫힌다", async () => {
+    const db = new Kysely<Database>({ dialect: {
+      createAdapter: () => new PostgresAdapter(), createDriver: () => new DummyDriver(),
+      createIntrospector: database => new PostgresIntrospector(database), createQueryCompiler: () => new PostgresQueryCompiler(),
+    } });
+    const credential = ownerCredential(new Request("https://seller.invalid", { headers: { cookie } }));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await db.transaction().execute(async tx => {
+        const lookup = vi.spyOn(tx, "selectFrom");
+        try {
+          // A valid digest reaches the real session query; the mock DB has no session.
+          await expect(new OwnerSessions("a".repeat(64)).authenticate(tx, credential)).rejects.toThrow("UNAUTHENTICATED");
+          expect(lookup).toHaveBeenCalledExactlyOnceWith("seller_sessions as session");
+          for (const digest of ["", "a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64), "not-a-digest"]) {
+            lookup.mockClear();
+            const failure = await new OwnerSessions(digest).authenticate(tx, credential).catch((error: unknown) => error);
+            expect(lookup).not.toHaveBeenCalled();
+            expect(failure).toEqual(new Error("동의 배포 snapshot 설정이 필요합니다."));
+            const response = problemResponse(failure);
+            expect(response.status).toBe(503);
+            expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+          }
+        } finally { lookup.mockRestore(); }
+      });
+    } finally { log.mockRestore(); await db.destroy(); }
+  });
   it("공개 Origin은 서버 설정으로만 정하며 누락·잘못된 설정은 닫힌 상태다", () => {
     const request = new Request("http://upstream.invalid:8080", { headers: { origin: "https://seller.invalid", "x-csrf-token": "synthetic", "x-forwarded-host": "seller.invalid", "x-forwarded-proto": "https" } });
     expect(() => new OwnerSessions("a".repeat(64), "https://seller.invalid").verifyWrite(request, tokenHash("synthetic"))).not.toThrow();
