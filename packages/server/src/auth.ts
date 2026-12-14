@@ -63,7 +63,8 @@ export class OwnerSessions {
   verifyWrite(request: Request, csrfHash: string): void {
     // Next's internal request URL can use the upstream HTTP port behind TLS termination.
     // Compare a deployment-supplied canonical origin, never caller forwarding headers.
-    if (!this.origin || !/^https?:\/\//.test(this.origin) || new URL(this.origin).origin !== this.origin) throw new Error("공개 Origin 설정이 필요합니다.");
+    if (!this.origin || !/^https?:\/\//.test(this.origin) || new URL(this.origin).origin !== this.origin ||
+      (process.env.NODE_ENV === "production" && !this.origin.startsWith("https://"))) throw new Error("공개 Origin 설정이 필요합니다.");
     const origin = request.headers.get("origin");
     const token = request.headers.get("x-csrf-token");
     if (origin !== this.origin || !token || token.length > 256 ||

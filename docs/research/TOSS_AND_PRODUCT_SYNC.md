@@ -32,7 +32,8 @@
 
 - 저장소(/Users/hellground/dev/sellerOrder) 안에 `.env`나 키 파일은 **없다**(2026-12-12 확인). 규칙대로 홈 폴더는 찾지 않았다.
 - 그래서 **실호출 칸은 모두 [미확인]**이다. 6절 PoC의 P-00(키 위치·IP 등록) 뒤에 읽기 시험부터 한다.
-- **2026-12-14 갱신(T277-43)**: 읽기 PoC 도구 `tools/toss-poc`를 만들었다(GET 허용 목록 + 토큰 POST만, 응답은 메모리에서만, 초당 5회 이하, 키는 `~/.sellerorder/toss-poc-keys.json` 600). 모의 응답 시험까지 했고 **실호출은 여전히 0건**이다. 도구·안전 장치·가린 결과 기록과 공식 OpenAPI에서 새로 확인한 파라미터·필드 이름은 [TOSS_POC_READ](TOSS_POC_READ.md)에 있다. 오너 확인(KG-21, 2026-12-14): 토스 키는 오너 PC(집) IP로 등록돼 있다.
+- **2026-12-14 갱신(T277-43)**: 읽기 PoC 도구 `tools/toss-poc`를 만들었다(GET 허용 목록 + 토큰 POST만, 응답은 메모리에서만, 초당 5회 이하, 키는 `~/.sellerorder/toss-poc-keys.json` 600). 모의 응답 시험까지 했고 그때 실호출은 0건이었다. 도구·안전 장치·가린 결과 기록과 공식 OpenAPI에서 새로 확인한 파라미터·필드 이름은 [TOSS_POC_READ](TOSS_POC_READ.md)에 있다. 오너 확인(KG-21, 2026-12-14): 토스 키는 오너 PC(집) IP로 등록돼 있다.
+- **2026-12-14 실호출(T277-43 마무리)**: 직접 연동 키로 오너 PC·prod에서 읽기 1회(호출 19회) 통과. 첫 시도는 제휴 솔루션 키라 `invalid_scope`였다. 결과는 6-1절과 [TOSS_POC_READ](TOSS_POC_READ.md) 3절. 아래 1절 표의 실호출 칸 중 읽기 항목은 이 실행으로 채웠다.
 - 주의(문서 확인): 토큰 발급의 `scope`는 `toss-shopping-fep:write` **고정**이다. 읽기 전용 토큰이 없다. 그래서 "읽기만 한다"는 약속은 **우리 코드가 지켜야** 한다 — PoC 스크립트는 GET 경로 허용 목록만 부르게 만든다(쓰기 경로는 코드에 넣지 않는다).
 
 ## 1. 토스쇼핑 작업별 가능 여부
@@ -41,23 +42,23 @@
 
 | 작업 | 방식 | 확인한 사실 | 근거 | 실호출 |
 |---|---|---|---|---|
-| **인증** | API | Access Key·Secret Key → `POST https://oauth2.cert.toss.im/token`(테스트: `oauth2-alpha.cert.toss.im`), `grant_type=client_credentials`, `scope=toss-shopping-fep:write` 고정. 응답 예시 `expires_in` 31,535,999초(약 1년). 만료 토큰은 401. **호출할 때마다 새로 발급하면 이용 제한 가능** → 발급한 토큰을 만료 전까지 재사용. 키는 판매자 어드민 "자체 개발"(연동 관리)에서 발급, **발급할 때 등록한 IP에서만 호출 가능**. 토스페이 청약 전에는 키 발급 불가 | 문서 확인 [토큰](https://shopping-docs.toss.im/dev/api-1/token) · [인증 API](https://shopping-docs.toss.im/dev/api-2/auth) · [연동 키](https://shopping-docs.toss.im/support/solution-api) | [미확인] |
-| **주문 수집** | API | `GET /orders/v2?startDate&endDate[&status][&nextCursor][&limit]`. 기간 최대 **31일**, `limit` 최대 50, 커서 페이지. `status` 생략 시 전체 상태. 상품주문 단위 식별자 `orderProductId`(주문 `orderId` 아래 여러 개). 응답에 `productId`·`productItemId`(옵션 ID, 일부 과거 주문은 null)·`productName`·`optionName`·`quantity`·가격·할인, 수취인 이름·주소·우편번호·배송메모, `orderProductStatus`(결제완료~구매확정 + 클레임 상태 20종), 택배사·송장번호·`dispatchedAt`, 판매자 `productManagementCode`·`productItemManagementCode`, `orderType`(`NORMAL`/`EXCHANGE_REPLACEMENT`). 단건: `GET /orders/products/{orderProductId}`. **웹훅 없음 → 폴링**(FAQ 예시: 10분 배치로 `PAID` 수집) | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [FAQ](https://shopping-docs.toss.im/dev/faq) | [미확인] |
+| **인증** | API | Access Key·Secret Key → `POST https://oauth2.cert.toss.im/token`(테스트: `oauth2-alpha.cert.toss.im`), `grant_type=client_credentials`, `scope=toss-shopping-fep:write` 고정. 응답 예시 `expires_in` 31,535,999초(약 1년). 만료 토큰은 401. **호출할 때마다 새로 발급하면 이용 제한 가능** → 발급한 토큰을 만료 전까지 재사용. 키는 판매자 어드민 "자체 개발"(연동 관리)에서 발급, **발급할 때 등록한 IP에서만 호출 가능**. 토스페이 청약 전에는 키 발급 불가 | 문서 확인 [토큰](https://shopping-docs.toss.im/dev/api-1/token) · [인증 API](https://shopping-docs.toss.im/dev/api-2/auth) · [연동 키](https://shopping-docs.toss.im/support/solution-api) | 확인(2026-12-14): `client_id` 형식·직접 연동 키로 200. 제휴 솔루션 키는 `invalid_scope`. `expires_in`은 12시간 미만으로 옴(문서 예시와 다름) |
+| **주문 수집** | API | `GET /orders/v2?startDate&endDate[&status][&nextCursor][&limit]`. 기간 최대 **31일**, `limit` 최대 50, 커서 페이지. `status` 생략 시 전체 상태. 상품주문 단위 식별자 `orderProductId`(주문 `orderId` 아래 여러 개). 응답에 `productId`·`productItemId`(옵션 ID, 일부 과거 주문은 null)·`productName`·`optionName`·`quantity`·가격·할인, 수취인 이름·주소·우편번호·배송메모, `orderProductStatus`(결제완료~구매확정 + 클레임 상태 20종), 택배사·송장번호·`dispatchedAt`, 판매자 `productManagementCode`·`productItemManagementCode`, `orderType`(`NORMAL`/`EXCHANGE_REPLACEMENT`). 단건: `GET /orders/products/{orderProductId}`. **웹훅 없음 → 폴링**(FAQ 예시: 10분 배치로 `PAID` 수집) | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [FAQ](https://shopping-docs.toss.im/dev/faq) | 확인(2026-12-14): 31일 2쪽 87건, 칸 46개, `productItemId` null 0. 결제 시각 칸 없음 |
 | 주문 수집 — 결제완료만? | API | `status=PAID`로 결제완료만 받을 수 있다. 무통장 입금 미지원이라 "입금 대기" 주문은 없다 | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [FAQ](https://shopping-docs.toss.im/dev/faq) | [미확인] |
-| 주문 수집 — 연락처 | API | `ordererPhone`·`receiverPhone`은 **안심번호(기본)**. `ordererRealPhone`·`receiverRealPhone`은 실번호이며 nullable, **제공은 토스와 별도 협의**. 안심번호는 구매확정·취소 전까지 유효 → DEC-008(안심번호 우선)과 맞는다 | 문서 확인 [FAQ](https://shopping-docs.toss.im/dev/faq) | [미확인] 실번호가 null로 오는지 |
-| 주문 수집 — 날짜 기준 | — | `startDate`·`endDate`가 **주문일 기준인지 상태 변경일 기준인지** 문서에 없다. "변경된 것만" 조회하는 파라미터도 없다 → 취소·클레임 변화를 놓치지 않으려면 열린 주문이 걸친 기간을 다시 훑어야 한다 | 문서 확인(없음) | [미확인] |
+| 주문 수집 — 연락처 | API | `ordererPhone`·`receiverPhone`은 **안심번호(기본)**. `ordererRealPhone`·`receiverRealPhone`은 실번호이며 nullable, **제공은 토스와 별도 협의**. 안심번호는 구매확정·취소 전까지 유효 → DEC-008(안심번호 우선)과 맞는다 | 문서 확인 [FAQ](https://shopping-docs.toss.im/dev/faq) | 확인(2026-12-14): 실번호 87/87 null |
+| 주문 수집 — 날짜 기준 | — | `startDate`·`endDate`가 **주문일 기준인지 상태 변경일 기준인지** 문서에 없다. "변경된 것만" 조회하는 파라미터도 없다 → 취소·클레임 변화를 놓치지 않으려면 열린 주문이 걸친 기간을 다시 훑어야 한다 | 문서 확인(없음) | 확인(2026-12-14): **주문일(`orderedAt`) 기준**. 변경된 옛 주문은 창에 안 나옴 → 열린 주문 기간 다시 훑기 필요 |
 | **발주확인** | API | 토스의 발주확인 = 결제완료 → **상품준비중**. `PUT /orders/products/status` `{orderProductIds(최대 100), status: "PREPARING_PRODUCT"}`. 일부 실패해도 성공 건은 바뀜(`failedCount`·`failedReasons`). 상품준비중이 되면 구매자에게 안내 알림이 간다. 같은 API로 발송지연(주문당 1회)·결제취소도 가능 | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [주문 관리](https://shopping-docs.toss.im/shopping-operations/order/management) | [미확인] (쓰기, 오너 승인 필요) |
 | 발주확인 뒤 고객 취소 (DEC-009) | — | **문서끼리 다르다.** 개발 가이드: 상품준비중·발송지연 취소는 판매자 승인·거절 필요. 운영 가이드: **2026-11-27(예정)부터 상품준비중·발송지연 취소도 승인 없이 바로 취소·환불**, 판매자에게 "즉시 출고 중단 알림", 취소된 주문은 송장 등록 불가, 이미 출고했으면 판매자가 직접 회수(비용 판매자). 송장 등록(배송중)부터는 구매자가 바로 취소 못 함. 도착보장 상품은 제외 | 문서 확인 [취소 처리(개발)](https://shopping-docs.toss.im/dev/api-1/claim/cancel) · [취소·교환·반품 관리(운영)](https://shopping-docs.toss.im/shopping-operations/order/cancel_management) | [미확인] 지금 실제로 어느 쪽인지 |
 | 배송지 변경 | — | 운영 가이드(11-27 예정): 결제완료 주문은 **주소가 그 자리에서 바뀜**, 상품준비중 주문은 **원 주문 취소 + 새 주문 생성** | 문서 확인 [취소·교환·반품 관리](https://shopping-docs.toss.im/shopping-operations/order/cancel_management) | [미확인] |
 | **송장 입력** | API | `PUT /orders/products/delivery` `{orderProductId, deliveryCompany, trackingNumber}`. **상품준비중일 때만** 등록 가능(등록하면 자동으로 배송중) → API 흐름은 결제완료 → 발주확인 → 송장. 진행 중 취소 요청이 있으면 실패. 택배사별 송장 형식이 틀리면 실패, 하이픈 자동 제거. **송장번호 중복 검증은 없다**(같은 번호를 여러 주문에 넣을 수 있음 → DEC-016 "같은 송장 다른 주문이면 멈춤"은 우리 쪽에서 해야 함). 상품주문 단위라 아이템별 다른 송장 가능, 수량 분할 발송 불가 | 문서 확인 [배송 API](https://shopping-docs.toss.im/dev/api-2/delivery) · [FAQ](https://shopping-docs.toss.im/dev/faq) | [미확인] (쓰기, 오너 승인 필요) |
 | **송장 수정** | API | 같은 `PUT /orders/products/delivery`를 **배송중** 상태에서 부르면 배송정보만 수정. 수정해도 `dispatchedAt`(첫 발송처리 시각)은 유지 | 문서 확인 [배송 API](https://shopping-docs.toss.im/dev/api-2/delivery) · [주문 API](https://shopping-docs.toss.im/dev/api-2/order) | [미확인] (쓰기) |
-| 택배사 코드 | API | 코드가 **한글 택배사 이름 문자열**(예: `CJ대한통운`, `우체국택배`, `직접전달`, 80여 종). `GET /orders/delivery-companies`로 목록 조회 | 문서 확인 [배송 API](https://shopping-docs.toss.im/dev/api-2/delivery) | [미확인] |
+| 택배사 코드 | API | 코드가 **한글 택배사 이름 문자열**(예: `CJ대한통운`, `우체국택배`, `직접전달`, 80여 종). `GET /orders/delivery-companies`로 목록 조회 | 문서 확인 [배송 API](https://shopping-docs.toss.im/dev/api-2/delivery) | 확인(2026-12-14): 89개 |
 | 송장 반영 재조회 (BR-003) | API | 단건 조회 응답에 `deliveryCompanyCode`·`shippingTrackingNumber`·`dispatchedAt`·`orderProductStatus`가 있어 쓰기 뒤 재조회 확인이 가능하다 | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) | [미확인] |
-| **클레임 조회** | API | `GET /claim-groups`(묶음 단위, 문서 권장) · `GET /claims`(상품 단위) · `GET /claim-groups/{id}`(상세). 필터 `type`(CANCEL/EXCHANGE/RETURN)+`status`(REQUESTED/REVOKED_REQUEST/COLLECTING)는 **둘 다 주거나 둘 다 생략**. REQUESTED·REVOKED는 기간 최대 **7일**(기본 최근 7일), COLLECTING은 기간 없이 전부. 상품별 상태 9종(REQUESTED·REVOKED_REQUEST·REJECTED_REQUEST·COLLECTING·COLLECTED·REJECTED·DELIVERING·COMPLETED·CANCELLED_ORDER), `isRefunded`·`refundedDt`, 회수·재배송 송장. 페이지에 빈 `items`인데 `hasNext=true`일 수 있음, 같은 묶음 중복 가능 → `claimGroupId`로 중복 제거 | 문서 확인 [클레임 API](https://shopping-docs.toss.im/dev/api-2/claim) · [클레임 처리](https://shopping-docs.toss.im/dev/api-1/claim) | [미확인] |
+| **클레임 조회** | API | `GET /claim-groups`(묶음 단위, 문서 권장) · `GET /claims`(상품 단위) · `GET /claim-groups/{id}`(상세). 필터 `type`(CANCEL/EXCHANGE/RETURN)+`status`(REQUESTED/REVOKED_REQUEST/COLLECTING)는 **둘 다 주거나 둘 다 생략**. REQUESTED·REVOKED는 기간 최대 **7일**(기본 최근 7일), COLLECTING은 기간 없이 전부. 상품별 상태 9종(REQUESTED·REVOKED_REQUEST·REJECTED_REQUEST·COLLECTING·COLLECTED·REJECTED·DELIVERING·COMPLETED·CANCELLED_ORDER), `isRefunded`·`refundedDt`, 회수·재배송 송장. 페이지에 빈 `items`인데 `hasNext=true`일 수 있음, 같은 묶음 중복 가능 → `claimGroupId`로 중복 제거 | 문서 확인 [클레임 API](https://shopping-docs.toss.im/dev/api-2/claim) · [클레임 처리](https://shopping-docs.toss.im/dev/api-1/claim) | 확인(2026-12-14): 필터 없음 90묶음, 중복·빈 쪽 hasNext 0, 문서 밖 상태 0, EXCHANGE 0건 |
 | 클레임 — 잡히지 않는 취소 | — | **결제완료 상태의 구매자 취소와 판매자 직접 취소는 클레임으로 잡히지 않는다**(주문 상태가 바로 결제취소). 11-27 정책이 적용됐다면 상품준비중 취소도 클레임 요청 없이 바로 취소일 수 있다 → **취소 감지는 클레임 API가 아니라 주문 상태(`CANCELED_PAYMENT`·`canceledAt`)로 해야 한다** | 문서 확인 [클레임 API](https://shopping-docs.toss.im/dev/api-2/claim) · [취소 처리](https://shopping-docs.toss.im/dev/api-1/claim/cancel) | [미확인] |
 | 클레임 — 판매자가 토스에서 처리한 결과 반영 (DEC-014) | API | 처리 결과는 주문 상태(`COMPLETED_RETURN` 등)와 클레임 상세의 상품별 상태로 볼 수 있다. **반영 시차는 문서에 없다.** 빠른 반품(10만 원 미만·사진 첨부, 접수 15분 뒤 자동 환불, 2026-10-27~)과 빠른 교환(교환 상품이 결제 없는 **새 주문 `EXCHANGE_REPLACEMENT`**으로 생김, 11-27 예정)이 있다 → 빠른 교환 주문은 **발주가 필요한 새 주문**이다 | 문서 확인 [주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [취소·교환·반품 관리](https://shopping-docs.toss.im/shopping-operations/order/cancel_management) | [미확인] 시차 |
 | 클레임 처리(쓰기) | API | 취소 승인·거절, 반품·교환 승인·거절·수거완료·반려·완료, 교환 재배송·송장 변경, 판매자 취소 API가 목록에 있다. 단 FAQ에는 "판매자 취소·취소 거부·승인은 API로 제공되지 않음"이라는 상반된 문장이 있다. **1단계는 조회만(DEC-014)이라 쓰지 않는다** | 문서 확인 [클레임 API](https://shopping-docs.toss.im/dev/api-2/claim) · [FAQ](https://shopping-docs.toss.im/dev/faq) | 하지 않음 |
-| **상품 목록 조회** | API | 상품: `GET /products/v2`(등록일 기간·상품 ID 필터, 커서). 옵션: `GET /product-items/grouped-by-products`(상품 단위로 옵션 묶음, 상품명 부분 검색·상태·관리코드 필터, 최대 50) · `GET /products/{productId}/product-items` · 상세 `GET /products/{productId}/v3`(옵션별 `salesOptions` = 옵션 이름·값). 옵션 필드: `itemId`, `itemName`, `itemManagementCode`, 정상가·판매가, 재고, 상태(판매중·품절 등). 상품 ID·옵션 ID는 정수 | 문서 확인 [상품 API](https://shopping-docs.toss.im/dev/api-2/product) | [미확인] |
+| **상품 목록 조회** | API | 상품: `GET /products/v2`(등록일 기간·상품 ID 필터, 커서). 옵션: `GET /product-items/grouped-by-products`(상품 단위로 옵션 묶음, 상품명 부분 검색·상태·관리코드 필터, 최대 50) · `GET /products/{productId}/product-items` · 상세 `GET /products/{productId}/v3`(옵션별 `salesOptions` = 옵션 이름·값). 옵션 필드: `itemId`, `itemName`, `itemManagementCode`, 정상가·판매가, 재고, 상태(판매중·품절 등). 상품 ID·옵션 ID는 정수 | 문서 확인 [상품 API](https://shopping-docs.toss.im/dev/api-2/product) | 확인(2026-12-14): 상품 3·옵션 6, 주문 옵션 ID 연결 87/87 |
 | 상품 — 변경 감지 | — | 응답에 **수정 시각 필드가 없다**(등록 시각 `regTs`만). 변경 감지는 전체 다시 읽기 + 비교로 한다. API 상품은 단독형(옵션 단위) 최대 300옵션 | 문서 확인 [상품 API](https://shopping-docs.toss.im/dev/api-2/product) · [FAQ](https://shopping-docs.toss.im/dev/faq) | [미확인] |
 | 상품 — 파일 | 파일 | 판매자 어드민 "상품 목록 다운로드"(xlsx, 많으면 zip, 1주일간 재다운로드) | 문서 확인 [상품 일괄 수정](https://shopping-docs.toss.im/products/edit/bulk_upload) | — |
 | **요청 한도** | — | 셀러당 **쓰기 초당 30회, 읽기 초당 50회**(토큰 버킷, 버킷 100). 키는 셀러 × API × IP, 실제 적용은 전체 쓰기/전체 읽기 기준. 넘으면 **HTTP 200 + `TOO_MANY_REQUEST`** (HTTP 429가 아님 → 본문으로 판정). 클레임 목록은 **10~60분 주기 폴링 권장, 10분 이하 주기는 이용 제한될 수 있음**. 토큰 과다 재발급도 제한 대상. 응답 필드·오류 코드는 예고 없이 추가·변경될 수 있음(모르는 필드·값을 견디게 만들어야 함) | 문서 확인 [API 사용 방법](https://shopping-docs.toss.im/dev/api-intro) · [FAQ](https://shopping-docs.toss.im/dev/faq) · [클레임 처리](https://shopping-docs.toss.im/dev/api-1/claim) | 한도 시험은 하지 않음 |
@@ -72,7 +73,7 @@
 |---|---|---|---|
 | 상품준비중 취소 | 개발 가이드: 승인·거절 필요 | 운영 가이드: 11-27부터 바로 취소 | P-11 |
 | 판매자 취소·취소 승인 API | API 목록에 있음 | FAQ: API로 제공 안 됨 | 1단계는 안 씀 |
-| 토큰 요청 본문 이름 | 표: `clientId`·`clientSecret` | curl·OpenAPI: `client_id`·`client_secret` | **`client_id`로 확정**(2026-12-14 실호출: `clientId`는 HTTP 400 `invalid_client`). 단 `client_id`도 `invalid_scope`로 토큰 미발급 → [TOSS_POC_READ](TOSS_POC_READ.md) 6절 |
+| 토큰 요청 본문 이름 | 표: `clientId`·`clientSecret` | curl·OpenAPI: `client_id`·`client_secret` | **`client_id`로 확정**(2026-12-14 실호출: `clientId`는 HTTP 400 `invalid_client`). `invalid_scope`는 제휴 솔루션 키 때문이었고 직접 연동 키로 발급됨 → [TOSS_POC_READ](TOSS_POC_READ.md) 3-1·6-7 |
 | 한도 초과 응답 | 사용 방법: `ErrorType` | FAQ: `errorCode` | 응답 본문 둘 다 검사하도록 구현 |
 
 ### 1-2. 1단계 흐름에 붙이면 (토스쇼핑)
@@ -290,6 +291,47 @@ curl "https://shopping-fep.toss.im/api/v3/shopping-fep/claim-groups?type=CANCEL&
 | P-16 | 매칭 정확도 | 3절의 측정(토스 + 다른 판매처 엑셀 또는 상품 시트) | 규칙만으로 3위 안 적중 90% 이상(제안 기준) | **판매처 2곳 상품 목록 파일 제공, 정답 묶음 한 번 확인** |
 | P-17 | 한도 응답 처리 | **실서버로 한도를 넘기지 않는다.** 코드에서 `TOO_MANY_REQUEST` 본문을 받으면 멈추고 간격을 늘리는지 단위 테스트로 | 단위 테스트 통과 | — |
 
+### 6-1. 읽기 PoC 결과 — GAP-01·KG-06 (2026-12-14 실호출)
+
+오너 PC·prod·직접 연동 키로 `read` 1회(호출 19회) 통과. 출력 원문을 옮긴 기록과 가격 관계 건수는 [TOSS_POC_READ](TOSS_POC_READ.md) 3절, 호출 종류·오류 형식은 7절.
+
+**GAP-01 읽기 항목**
+
+| 항목 | 시험 | 결과 | 상태 |
+|---|---|---|---|
+| 가격/할인 단가·합계 | P-02 | `price`는 **줄 총액**(판매가 × 수량, 87/87 수량으로 나누어떨어짐)이고 토스 할인 전 값. `totalDiscountPrice` = `tossShoppingDiscount` + `tossPayDiscount`(87/87), `tossPayPoint`는 **별도**(더하면 57/87). `originPrice` − `price` ≠ `totalDiscountPrice`(0/87) | **해소**(KG-06 아래) |
+| 날짜 필터 기준 | P-03 | **주문일(`orderedAt`)**. 창 앞 주문이 창 안 상태 변경(취소·발송·구매확정, 판별 후보 28건)으로 나온 것 0 | **해소** |
+| 주문 옵션 ID ↔ 상품 옵션 연결 | P-08 | `productItemId` → 옵션 `itemId` **87/87(100%)**, null 0. `optionName`은 **공백을 무시하면 `itemName`과 같다**(그대로 0/87, 공백 무시 87/87, v3 `salesOptions` 조합 87/87) | **해소** |
+| 옵션명 바꿔도 옵션 ID 유지 | P-14 ★ | 쓰기 시험 | 미해소 — M2, 오너 승인 |
+| 교환 원본 참조 | P-02·P-06 | `fastExchange` 칸 있음·87/87 null, 교환 클레임 0 | 미해소 — 실데이터에 교환 없음 |
+| 재조회 확인 | P-04 | 단건 = 목록(칸·값 138/138) | 읽기 해소, 쓰기 뒤 반영은 P-09·P-10 |
+
+**KG-06 가격·할인 칸 뜻**
+
+| 칸 | 뜻(실호출로 가림) | 근거(87건 중 성립) |
+|---|---|---|
+| `price` | 판매가 × 수량(줄 총액), 토스 할인 전 | 수량으로 나누어떨어짐 87 · `price` − `totalDiscountPrice` ≥ 0 87 |
+| `originPrice` | 정상가 × 수량(줄 총액) | `originPrice` ≥ `price` 87 |
+| `totalDiscountPrice` | `tossShoppingDiscount` + `tossPayDiscount` | 87 |
+| `tossPayPoint` | 포인트 사용액, `totalDiscountPrice` 밖 | 더하면 57(포인트 0인 건만 성립) |
+| `originPrice` − `price` | 정상가와 판매가의 차이. 토스 할인이 아니다 | `= totalDiscountPrice` 0 |
+| 배송비 칸(`deliveryFee`·배송비 할인 3칸) | 배송비 묶음 단위(문서 확인). 이번 관계 시험에 넣지 않음 | — |
+
+**MAP-3 계산식 후보 [제안 — 확정은 개발 총괄]**
+
+토스쇼핑 상품주문 한 줄의 판매 금액(BR-018의 "가격에서 할인을 뺀" 값):
+
+- 후보 A(추천): `판매 금액 = price − totalDiscountPrice` — `price`가 이미 줄 총액이므로 수량을 곱하지 않는다. 토스쇼핑 할인·토스페이 할인을 빼고, **포인트(`tossPayPoint`)는 결제 수단이라 빼지 않는다.** 정상가(`originPrice`)는 쓰지 않는다. 87/87에서 0 이상이다.
+- 후보 B: `판매 금액 = price` — 토스 할인을 토스가 부담하는 판촉으로 보고 판매가 기준으로 센다. BR-018 사례(15,900원 × 10건)는 판매가 기준이라 할인 없는 줄에서는 A·B가 같다.
+- 공통: 배송비 칸은 더하지 않는다(BR-018이 상품 판매 금액만 다룸). `orderType=EXCHANGE_REPLACEMENT` 줄은 더하지 않는다(BR-018). 날짜는 BR-018이 결제일 기준인데 **토스 주문 응답에 결제 시각 칸이 없다** → `orderedAt`을 결제 시각으로 쓸지 기획 확인(아래 기획 확인 2).
+- A와 B 중 무엇이 "할인을 뺀"에 맞는지(토스 할인을 판매자 매출에서 빼는지)는 정산 API를 읽지 않아 이번 PoC로 가릴 수 없다. 개발 총괄이 정하고, 정책 문장이 필요하면 기획에 올린다.
+
+**기획 확인이 필요한 사실(정책은 바꾸지 않음)**
+
+1. `ordererRealPhone`·`receiverRealPhone`(실번호)이 **87/87 null**이다(문서: 실번호 제공은 토스와 별도 협의). 토스 주문에는 안심번호(`ordererPhone`·`receiverPhone`)만 온다. BR-009 "안심번호 먼저, 없으면 일반 번호"에서 토스는 일반 번호로 넘어갈 수 없고, 안심번호는 구매확정·취소 전까지만 유효하다(문서 확인, 1절).
+2. 결제 시각 칸이 없다(날짜 칸은 `orderedAt`·`canceledAt`·`confirmedAt`·`dispatchedAt`·`shippingDeadlineAt`). BR-018 "토스쇼핑은 판매처 결제 시각"을 `orderedAt`으로 읽을지.
+3. 클레임 `type`에 **EXCHANGE가 0건**이었다(CANCEL 76·RETURN 14). 교환 흐름(교환 원본 참조·빠른 교환 `EXCHANGE_REPLACEMENT`)은 실데이터로 확인하지 못했고 테스트 환경이나 실제 교환이 생길 때 다시 본다.
+
 ## 7. 기획 검토 요청 (정책은 바꾸지 않음)
 
 1. **DEC-009 발주확인 자동**: 11-27 정책이 적용됐다면 토스에서는 발주확인(상품준비중)을 해도 고객 취소를 막지 못한다. 대신 상품준비중에서의 배송지 변경은 "취소 + 새 주문"으로 보여서, 결제완료 상태에서 주소가 조용히 바뀌는 것보다 감지가 쉽다. 그리고 송장 등록 API는 상품준비중에서만 된다. → 토스는 "발주 차수에 넣을 때 발주확인"이 기술적으로 맞아 보인다. P-11·P-12 결과로 확정.
@@ -301,9 +343,10 @@ curl "https://shopping-fep.toss.im/api/v3/shopping-fep/claim-groups?type=CANCEL&
 
 ## 8. 남은 [미확인]
 
-- 모든 실호출 칸(P-00 이후). 읽기 도구는 준비됨(2026-12-14, [TOSS_POC_READ](TOSS_POC_READ.md)), 오너 키 파일 채움 뒤 1회 실행 대기.
+- 쓰기 실호출 칸(P-09~P-12·P-14, 오너 승인)과 P-13 반영 시차. 읽기 시험(P-01~P-08·P-15·P-17)은 2026-12-14 통과(6-1절).
+- 교환 원본 참조(`fastExchange`)·교환 클레임 — 실데이터에 교환 0건.
 - 11-27 바로 취소·배송지 변경 정책이 지금 실제로 적용됐는지, "출고 중단 알림"이 어떤 경로로 오는지(앱 알림·문자·메일인지, API로 알 수 있는지).
-- 주문 조회 날짜가 무엇 기준인지, 판매자 처리 결과의 반영 시차.
+- 판매자 처리 결과의 반영 시차(날짜 기준은 주문일로 확인, 6-1절).
 - 옵션명 수정 시 옵션 ID 유지 여부.
 - 판매자의 직연동 키를 제3자 서비스가 받아 쓰는 것이 토스 약관상 되는지.
 - 한국어 상품명·옵션 매칭의 정확도(공개 수치 없음).
