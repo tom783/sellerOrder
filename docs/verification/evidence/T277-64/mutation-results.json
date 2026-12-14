@@ -1,0 +1,167 @@
+{
+  "기준": "PR #67 병합 main 22db90998ecc329f1f22a331842d31ac02d7196a",
+  "실행": "소켓·실서버·DB·외부 네트워크 없이 단일 인프로세스 단위시험만 실행",
+  "결과": [
+    {
+      "defense": "flow-10-minute-boundary",
+      "file": "packages/server/src/local-test-login.ts",
+      "test": "src/local-test-login.defenses.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "시험 로그인 flow·쿠키 방어 계약(인프로세스) 발급 후 600000 ms에서 상태 403이며 10분 경계부터 발급하지 않는다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "cookie-flow-match",
+      "file": "packages/server/src/local-test-login.ts",
+      "test": "src/local-test-login.defenses.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "시험 로그인 flow·쿠키 방어 계약(인프로세스) 같이 서명된 다른 flow의 쿠키도 폼 flow와 다르면 발급 전에 거부한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "expire-other-cookies",
+      "file": "packages/server/src/local-test-login.ts",
+      "test": "src/local-test-login.defenses.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "시험 로그인 flow·쿠키 방어 계약(인프로세스) signup 발급 성공 뒤 다른 두 종류의 쿠키를 만료한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "host-match",
+      "file": "packages/server/src/local-web-server.ts",
+      "test": "src/local-web-server.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "로컬 HTTP 진입 방어(인프로세스) 소켓 주소와 다른 Host는 폼 쿠키도 신원 호출도 없이 차단한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "owner-membership",
+      "file": "packages/server/src/local-test-consents.ts",
+      "test": "src/local-test-consents.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "명시 합성 동의판 준비 경계 owner_member 역할은 동의 트랜잭션을 열기 전에 거부한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "server-active-gate",
+      "file": "packages/server/src/local-web-server.ts",
+      "test": "src/local-web-server.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "로컬 HTTP 진입 방어(인프로세스) 서버 활성 게이트는 생성 후 꺼진 설정도 매 요청에 확인한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    },
+    {
+      "defense": "development-node-env",
+      "file": "apps/web/development-server.ts",
+      "test": "app/development-server.test.ts",
+      "baseline": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "mutated": {
+        "exit": 1,
+        "passed": 0,
+        "failed": [
+          "개발 웹 기동 환경 경계(인프로세스) NODE_ENV=production이면 Next 생성 전에 거부한다"
+        ]
+      },
+      "restored": {
+        "exit": 0,
+        "passed": 1,
+        "failed": []
+      },
+      "source_restored": true
+    }
+  ]
+}
