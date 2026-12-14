@@ -1,0 +1,22 @@
+{
+  "reason": "generic-api-key가 auth/token 관련 파일명 뒤의 실제 source SHA-256 6개를 탐지하여 파일명 키 사전을 file/sha256 배열로 직렬화했다.",
+  "beforeSha256": "ade33c8bb6c75d18df8c1feee6afa3966e55370e6f193861f33ccd1a91d508ab",
+  "afterSha256": "e5ae1d52ff5b50cb05e5b042916101ee9411a5d26eef98ceb6bd92f7b080abd4",
+  "entryCount": 129,
+  "allFileAndHashPairsPreserved": true,
+  "codeOrTestChanges": false,
+  "finalStaticFirstScan": {
+    "exit": 1,
+    "rule": "generic-api-key",
+    "findings": 6,
+    "file": "T277-37-v2-inputs.json",
+    "lines": [
+      32,
+      36,
+      38,
+      54,
+      108,
+      112
+    ]
+  }
+}

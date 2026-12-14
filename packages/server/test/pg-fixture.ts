@@ -83,13 +83,13 @@ export async function fixture() {
         const completed = await setup.query("UPDATE oidc_login_transactions SET state='completed',result_session_id=$1 WHERE id=$2 AND state='exchanging' AND verified_user_id=$3", [sessionId, oidcId, userId]);
         assert.equal(completed.rowCount, 1, "OIDC 결과는 같은 사용자 세션으로 완결해야 합니다.");
         await setup.query("COMMIT");
-        return { userId, sellerId, token, csrf, sessionId, channelId };
+        return { userId, sellerId, token, csrf, sessionId, channelId, connectionId };
       } catch (error) {
         await setup.query("ROLLBACK");
         throw error;
       }
     }
-    return { db, pool, setup, owner, appUrl: appUrl.toString(), login, async close() {
+    return { db, pool, setup, owner, manifestDigest, policyVersion, adminUrl: databaseUrl, appUrl: appUrl.toString(), login, async close() {
       await db.destroy(); await setup.end();
       await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
       await admin.query(`DROP ROLE ${login}`); await admin.end();
