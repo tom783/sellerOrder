@@ -93,7 +93,7 @@ dbmate는 `packages/db`에 잠긴 npm 의존성이다. 로컬 실행에서는 `-
 
 ## 로컬 비밀과 실데이터 사전 점검
 
-기준은 [INFRA 3-6·4절](contracts/INFRA.md#3-6-물리-pii로컬-사본-실증과-담당b1b3)이다. 실제 토스 키 입력·호출은 별도 승인된 PoC에서만 한다. 아래 준비와 거부 시험에는 빈 값·합성 값만 사용한다. 이 기능 자체는 토스에 접속하지 않는다.
+기준은 [INFRA 3-6·4절](contracts/INFRA.md#3-6-물리-pii로컬-사본-실증과-담당b1b3)이다. 실제 토스 키 입력·호출은 별도 승인된 PoC에서만 한다. 첫 읽기 PoC(CONN-0)는 오너 결정(2026-12-14)으로 이 사전 점검 없이 응답을 메모리에서만 다루는 단독 도구 `pnpm toss-poc:*`로 한다. 키 파일은 `~/.sellerorder/toss-poc-keys.json`(이 절의 worker 비밀 파일과 별개), 절차는 [TOSS_POC_READ](research/TOSS_POC_READ.md) 5절. 아래 준비와 거부 시험에는 빈 값·합성 값만 사용한다. 이 기능 자체는 토스에 접속하지 않는다.
 
 worker 전용 `SecretStore.getSecret(name): Promise<string>`와 로컬 JSON 구현은 `apps/worker/src/secrets.ts`에 있다. 운영에서는 같은 인터페이스를 구현하는 Secret Manager 어댑터로 교체한다. 비밀은 읽은 worker 메모리에만 반환하며 환경변수·Job·로그로 복사하지 않는다. worker 패키지는 외부 export를 제공하지 않고 ESLint가 다른 앱·공유 코드의 worker import/re-export·동적 우회를 차단한다. 같은 macOS 사용자 권한을 가진 임의 프로그램까지 차단하는 OS 샌드박스는 아니다.
 

@@ -1,0 +1,11 @@
+{
+  "name": "@sellerorder/toss-poc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "unit": "vitest run"
+  }
+}
