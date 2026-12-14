@@ -1,0 +1,38 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
+ ❯ test/write-hardening.integration.test.ts (15 tests | 1 failed | 14 skipped) 1075ms
+   ❯ PG17 쓰기 경계·G11 실제 역할 (15)
+     × 불명 연결·첫 종료 효력은 기존 owner의 신규 업무와 receipt 재생을 차단한다 58ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 불명 연결·첫 종료 효력은 기존 owner의 신규 업무와 receipt 재생을 차단한다
+AssertionError: expected 401 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 401
+
+ ❯ test/write-hardening.integration.test.ts:292:33
+    290|       for (const req of [retry, request(who)]) {
+    291|         const response = await api().command(req, { ...operation, effe…
+    292|         expect(response.status).toBe(mode === "ambiguous" ? 403 : 401);
+       |                                 ^
+    293|         expect(await response.json()).toMatchObject({ code: mode === "…
+    294|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 skipped (15)
+   Start at  23:38:34
+   Duration  1.32s (tests 88%, import 9%, transform 3%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
