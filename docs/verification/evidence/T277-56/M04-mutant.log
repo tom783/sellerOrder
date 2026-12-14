@@ -1,0 +1,65 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
+ ❯ test/write-hardening.integration.test.ts (15 tests | 2 failed | 13 skipped) 1099ms
+   ❯ PG17 쓰기 경계·G11 실제 역할 (15)
+     × TenantTransactions의 statement timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다 18ms
+     × TenantTransactions의 idle timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > TenantTransactions의 statement timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다
+AssertionError: expected AssertionError: expected { statement: '0'… { …(4) } to match object { code: '57014' }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+- {
+-   "code": "57014",
++ AssertionError {
++   "message": "expected { statement: '0', idle: '0' } to deeply equal { statement: '10s', idle: '5s' }",
++   "actual": {
++     "idle": "0",
++     "statement": "0",
++   },
++   "expected": {
++     "idle": "5s",
++     "statement": "10s",
++   },
++   "showDiff": true,
++   "operator": "deepStrictEqual",
+  }
+
+ ❯ test/write-hardening.integration.test.ts:100:54
+     98|         else { await new Promise(resolve => setTimeout(resolve, 5300))…
+     99|       });
+    100|       if (mode === "statement") await expect(pending).rejects.toMatchO…
+       |                                                      ^
+    101|       else { await expect(pending).rejects.toBeDefined(); expect(error…
+    102|       expect((await test.setup.query("SELECT count(*)::int n FROM runn…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > TenantTransactions의 idle timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다
+AssertionError: expected [] to include '25P03'
+ ❯ test/write-hardening.integration.test.ts:101:74
+     99|       });
+    100|       if (mode === "statement") await expect(pending).rejects.toMatchO…
+    101|       else { await expect(pending).rejects.toBeDefined(); expect(error…
+       |                                                                          ^
+    102|       expect((await test.setup.query("SELECT count(*)::int n FROM runn…
+    103|       const after = await probe();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 skipped (15)
+   Start at  23:38:31
+   Duration  1.38s (tests 86%, import 11%, transform 3%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+

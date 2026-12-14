@@ -1,0 +1,41 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
+stderr | src/write-boundary.test.ts > 안전한 오류 분류 > G11 42501 / so_assert_auth_access: 잠금 후 TTL 무효는 정확한 401 문제 코드로 응답한다
+{"event":"request_failed","traceId":"29c2c603-9816-461e-b26b-7ef038d7b803","category":"database_failure"}
+
+ ❯ src/write-boundary.test.ts (15 tests | 1 failed | 14 skipped) 21ms
+   ❯ 안전한 오류 분류 (8)
+     × G11 42501 / so_assert_auth_access: 잠금 후 TTL 무효는 정확한 401 문제 코드로 응답한다 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/write-boundary.test.ts > 안전한 오류 분류 > G11 42501 / so_assert_auth_access: 잠금 후 TTL 무효는 정확한 401 문제 코드로 응답한다
+AssertionError: expected 503 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 503
+
+ ❯ src/write-boundary.test.ts:130:29
+    128|   ])("G11 %s / %s는 정확한 %s 문제 코드로 응답한다", async (sqlState, message, stat…
+    129|     const response = problemResponse(authAccessError({ code: sqlState,…
+    130|     expect(response.status).toBe(status);
+       |                             ^
+    131|     expect(await response.json()).toMatchObject({ status, code });
+    132|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 14 skipped (15)
+   Start at  23:38:09
+   Duration  426ms (import 63%, transform 24%, tests 12%, worker 1%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+

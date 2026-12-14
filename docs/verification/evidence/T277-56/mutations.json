@@ -1,0 +1,455 @@
+{
+  "head": "f594374e4b54dab840c213b74da60b479668b839",
+  "results": [
+    {
+      "id": "M01",
+      "item": 1,
+      "description": "재생 전 현재 자원 인가 생략",
+      "file": "packages/server/src/owner-api.ts",
+      "baseline": {
+        "label": "M01-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "성공 뒤 합성 자원 권한"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 5.796,
+        "log": "docs/verification/evidence/T277-56/M01-baseline.log"
+      },
+      "mutant": {
+        "label": "M01-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "성공 뒤 합성 자원 권한"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 1.922,
+        "log": "docs/verification/evidence/T277-56/M01-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "8efa4c1f1d0ae8eb4b7cee8f2b47f1b25deb2f731de871c5d73b9ba748f8c83e",
+      "mutantSha256": "24c4b7944c15ee5d09c1e1362fa7059649497d9de3f818aaa60af7c72729925c",
+      "restored": true
+    },
+    {
+      "id": "M02a",
+      "item": 2,
+      "description": "현재 세션·TTL 401 매핑 제거",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M02a-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 목적"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 0.839,
+        "log": "docs/verification/evidence/T277-56/M02a-baseline.log"
+      },
+      "mutant": {
+        "label": "M02a-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 목적"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 0.651,
+        "log": "docs/verification/evidence/T277-56/M02a-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "073c65b67b3a9f50abfc48447238a7bf98db6f9f5900575bd270b019af7dfb89",
+      "restored": true
+    },
+    {
+      "id": "M02b",
+      "item": 2,
+      "description": "잠금 후 TTL 401 매핑 제거",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M02b-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 잠금"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 0.623,
+        "log": "docs/verification/evidence/T277-56/M02b-baseline.log"
+      },
+      "mutant": {
+        "label": "M02b-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 잠금"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 0.74,
+        "log": "docs/verification/evidence/T277-56/M02b-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "b5a53b0c155f63e56aedfe1d2edd01fd868e403d2edddd71b5fbd68e9890f64f",
+      "restored": true
+    },
+    {
+      "id": "M02c",
+      "item": 2,
+      "description": "재동의 403 매핑 제거",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M02c-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 현재"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 0.549,
+        "log": "docs/verification/evidence/T277-56/M02c-baseline.log"
+      },
+      "mutant": {
+        "label": "M02c-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "G11 42501 / so_assert_auth_access: 현재"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 0.578,
+        "log": "docs/verification/evidence/T277-56/M02c-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "078f3d0e27573281ef52764c10878a80a672ef898339491897ce2d2904d354fd",
+      "restored": true
+    },
+    {
+      "id": "M03",
+      "item": 3,
+      "description": "빈·오형 digest를 DB 현재 head로 대체",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M03-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "배포 digest"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 1.518,
+        "log": "docs/verification/evidence/T277-56/M03-baseline.log"
+      },
+      "mutant": {
+        "label": "M03-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "배포 digest"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 1.723,
+        "log": "docs/verification/evidence/T277-56/M03-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "8a848d5e4815e3ad9b658f3e5af07eb7b6fa8b7a9b0f6976f0d93ace5d1136c8",
+      "restored": true
+    },
+    {
+      "id": "M04",
+      "item": 4,
+      "description": "TenantTransactions의 공통 timeout 적용 제거",
+      "file": "packages/server/src/transaction.ts",
+      "baseline": {
+        "label": "M04-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "TenantTransactions의"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 16.898,
+        "log": "docs/verification/evidence/T277-56/M04-baseline.log"
+      },
+      "mutant": {
+        "label": "M04-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "TenantTransactions의"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 1.817,
+        "log": "docs/verification/evidence/T277-56/M04-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "1cc8cb7a4de322760344b5fafe098658cc5c4c1e5a0dea00858f720d734f6849",
+      "mutantSha256": "c716e2a9c4ee2086273318aabe10e69a462ea65b3abee7297b8b0cc5c5f2e33c",
+      "restored": true
+    },
+    {
+      "id": "M05",
+      "item": 5,
+      "description": "명명된 23514를 403 대신 401로 매핑",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M05-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "불명 연결·첫 종료"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 1.685,
+        "log": "docs/verification/evidence/T277-56/M05-baseline.log"
+      },
+      "mutant": {
+        "label": "M05-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "불명 연결·첫 종료"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 1.646,
+        "log": "docs/verification/evidence/T277-56/M05-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "3f4cc1275198a3a895342e4d873cbf096e69f910bd832a816bcb5f596f862a42",
+      "restored": true
+    },
+    {
+      "id": "M06",
+      "item": 6,
+      "description": "인증 전 1MiB 저장 선할당 재도입",
+      "file": "packages/server/src/request-body.ts",
+      "baseline": {
+        "label": "M06-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "작은 본문은 인증 전에"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 0.586,
+        "log": "docs/verification/evidence/T277-56/M06-baseline.log"
+      },
+      "mutant": {
+        "label": "M06-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.config.ts",
+          "src/write-boundary.test.ts",
+          "-t",
+          "작은 본문은 인증 전에"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 0.593,
+        "log": "docs/verification/evidence/T277-56/M06-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "bfe85b5211ae655af6b66f332fdb2b8d4b8fb447f1e4c8bbfad91600ea65d6c6",
+      "mutantSha256": "f18be7906b450efa5b69fc0f7095404c1b054bff28b06ac2b94ecaccf9e79551",
+      "restored": true
+    },
+    {
+      "id": "M07",
+      "item": 7,
+      "description": "운영 HTTP Origin 허용",
+      "file": "packages/server/src/auth.ts",
+      "baseline": {
+        "label": "M07-baseline",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "운영 HTTP 공개 Origin"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 0,
+        "seconds": 1.714,
+        "log": "docs/verification/evidence/T277-56/M07-baseline.log"
+      },
+      "mutant": {
+        "label": "M07-mutant",
+        "command": [
+          "pnpm",
+          "--filter",
+          "@sellerorder/server",
+          "exec",
+          "vitest",
+          "run",
+          "--config",
+          "vitest.integration.config.ts",
+          "test/write-hardening.integration.test.ts",
+          "-t",
+          "운영 HTTP 공개 Origin"
+        ],
+        "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+        "exit": 1,
+        "seconds": 1.585,
+        "log": "docs/verification/evidence/T277-56/M07-mutant.log"
+      },
+      "detected": true,
+      "beforeSha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29",
+      "mutantSha256": "70721243083d914145054103517bfa9e733b8e50fc8b0fddb922e80801ca6bd6",
+      "restored": true
+    }
+  ]
+}

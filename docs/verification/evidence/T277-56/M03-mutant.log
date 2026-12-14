@@ -1,0 +1,40 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
+ ❯ test/write-hardening.integration.test.ts (15 tests | 2 failed | 13 skipped) 1017ms
+   ❯ PG17 쓰기 경계·G11 실제 역할 (15)
+     × 배포 digest ""는 503이며 인가·효과·receipt 쓰기가 없다 52ms
+     × 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 digest ""는 503이며 인가·효과·receipt 쓰기가 없다
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다
+AssertionError: expected 202 to be 503 // Object.is equality
+
+- Expected
++ Received
+
+- 503
++ 202
+
+ ❯ test/write-hardening.integration.test.ts:76:29
+     74|     const authorize = vi.fn(async () => {}), effect = vi.fn(async () =…
+     75|     const response = await api(digest).command(request(who), { ...oper…
+     76|     expect(response.status).toBe(503); expect(await response.json()).t…
+       |                             ^
+     77|     expect(authorize).not.toHaveBeenCalled(); expect(effect).not.toHav…
+     78|     expect((await test.setup.query("SELECT count(*)::int n FROM comman…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 skipped (15)
+   Start at  23:38:12
+   Duration  1.41s (tests 87%, import 10%, transform 3%)
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-56-validation/packages/server
+
