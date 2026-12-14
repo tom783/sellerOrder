@@ -9,7 +9,12 @@ import { environment } from "./g11-test-env.ts";
 
 const input = JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-36-review-inputs.json", import.meta.url), "utf8")) as { originalMigrations: { file: string; sha256: string }[] };
 const work = await mkdtemp(join(tmpdir(), "sellerorder-cost-seven-"));
+const nine = await mkdtemp(join(tmpdir(), "sellerorder-cost-nine-"));
 try {
+  // 과거7→9 보존 시험의 목표 revision을 고정한다. 최신9→10은 전용 시험이 소유한다.
+  const target=JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-44-inputs.json",import.meta.url),"utf8")) as {migrationChecksums:{file:string;sha256:string}[]};
+  assert.equal(target.migrationChecksums.length,9);
+  for(const row of target.migrationChecksums){const bytes=await readFile(`migrations/${row.file}`);assert.equal(createHash("sha256").update(bytes).digest("hex"),row.sha256);await copyFile(`migrations/${row.file}`,join(nine,row.file));}
   assert.equal(input.originalMigrations.length, 7);
   for (const row of input.originalMigrations) {
     const bytes = await readFile(`migrations/${row.file}`); assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
@@ -29,13 +34,13 @@ try {
       const previous = (await db.query(facts)).rows;
       const constraints = (await db.query("SELECT oid,conname,pg_get_constraintdef(oid) def FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY oid")).rows;
       if (invalid) {
-        await assert.rejects(e.migrate(), (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /공급가 사전점검/.test(r.stdout + r.stderr); });
+        await assert.rejects(e.migrate(nine), (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /공급가 사전점검/.test(r.stdout + r.stderr); });
         assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 7);
         assert.deepEqual((await db.query(facts)).rows, previous);
         assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name='option_cost_versions' AND column_name='value_state'")).rows[0].n, 0);
         process.stdout.write("통과 SC02 사전점검 최초판 부재 55000·7개 이력/원 사실 보존·전체 DDL rollback\n");
       } else {
-        await e.migrate(); await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
+        await e.migrate(nine); await e.migrate(nine); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
         assert.deepEqual((await db.query(facts)).rows, previous);
         const after = (await db.query("SELECT oid,conname,pg_get_constraintdef(oid) def FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY oid")).rows;
         for (const row of constraints) assert.deepEqual(after.find(r => r.oid === row.oid), row);
@@ -48,11 +53,11 @@ try {
         await db.query("COMMIT");
         await assert.rejects(async () => {
           const { execFile } = await import("node:child_process"), { promisify } = await import("node:util");
-          await promisify(execFile)("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "rollback", "--strict"], { env: e.env });
+          await promisify(execFile)("dbmate", ["--migrations-dir", nine, "--no-dump-schema", "rollback", "--strict"], { env: e.env });
         }, (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /공개 선택 원본 계약/.test(r.stdout + r.stderr); });
         assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
         process.stdout.write("통과 SC01/02/05/12 지정7→9 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000\n");
       }
     } finally { await e.close(); }
   }
-} finally { await rm(work, { recursive: true }); }
+} finally { await rm(work, { recursive: true }); await rm(nine,{recursive:true}); }

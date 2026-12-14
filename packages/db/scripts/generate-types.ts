@@ -17,11 +17,12 @@ const immutable = new Set([
   "job_attempts", "job_write_permits", "ai_submissions",
   "job_input_snapshots", "job_input_statuses", "job_input_targets", "job_target_observations", "exception_job_evidence", "batch_preview_assets",
   "auth_consent_snapshots", "auth_consent_head",
+  "local_identity_verifications",
 ]);
 const typeNames: Record<string, string> = {
   uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",
   int4: "number", bool: "boolean", timestamptz: "Date", time: "string",
-  bytea: "Buffer", jsonb: "JsonValue",
+  bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number",
 };
 try {
   await client.connect();
@@ -64,6 +65,8 @@ try {
       if (col.generated) {
         selected = `ColumnType<${selected}, never, never>`;
       } else if (col.column_name === "mutation_revision" || col.column_name === "submission_transaction_id" || (table === "order_form_lines" && col.column_name.startsWith("selected_")) || col.column_name === "enqueue_transaction_id" || (table === "runner_commands" && col.column_name === "check_sequence")) {
+        selected = `ColumnType<${selected}, undefined, never>`;
+      } else if (table === "local_identity_verifications" && ["verified_at", "consumed_at", "transaction_id", "verification_revision"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if (immutable.has(table)) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;

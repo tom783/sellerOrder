@@ -178,6 +178,15 @@ export interface AuthConsentSnapshotsTable {
   registered_at: ColumnType<Date, Date | undefined, never>;
 }
 
+export interface AuthLocalTestGateTable {
+  singleton: Generated<boolean>;
+  database_name: string;
+  database_oid: number;
+  registered_at: Generated<Date>;
+  registered_by: Generated<string>;
+  gate_revision: Generated<string>;
+}
+
 export interface BatchPreviewAssetsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
@@ -763,6 +772,20 @@ export interface KakaoUnlinkInboxTable {
   verification_revision: string | null;
 }
 
+export interface LocalIdentityVerificationsTable {
+  id: ColumnType<string, string | undefined, never>;
+  user_id: ColumnType<string, string, never>;
+  provider_app_ref: ColumnType<string, string, never>;
+  auth_subject: ColumnType<string, string, never>;
+  connection_id: ColumnType<string, string, never>;
+  connection_generation: ColumnType<string, string, never>;
+  verified_at: ColumnType<Date, undefined, never>;
+  consumed_at: ColumnType<Date, undefined, never>;
+  transaction_id: ColumnType<string, undefined, never>;
+  result_session_id: ColumnType<string, string, never>;
+  verification_revision: ColumnType<string, undefined, never>;
+}
+
 export interface MappingProposalsTable {
   id: Generated<string>;
   seller_id: string;
@@ -1307,6 +1330,7 @@ export interface SellerSessionsTable {
   connection_generation: string | null;
   reconsent_receipt_id: string | null;
   auth_contract_revision: Generated<string | null>;
+  local_identity_verification_id: string | null;
 }
 
 export interface SellersTable {
@@ -1544,6 +1568,7 @@ export interface Database {
   asset_order_items: AssetOrderItemsTable;
   auth_consent_head: AuthConsentHeadTable;
   auth_consent_snapshots: AuthConsentSnapshotsTable;
+  auth_local_test_gate: AuthLocalTestGateTable;
   batch_preview_assets: BatchPreviewAssetsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
@@ -1578,6 +1603,7 @@ export interface Database {
   jobs: JobsTable;
   kakao_connections: KakaoConnectionsTable;
   kakao_unlink_inbox: KakaoUnlinkInboxTable;
+  local_identity_verifications: LocalIdentityVerificationsTable;
   mapping_proposals: MappingProposalsTable;
   mapping_rules: MappingRulesTable;
   notification_deliveries: NotificationDeliveriesTable;
