@@ -1,19 +1,20 @@
 # T277-44 시험용 신원 DB 소비·이관 인계
 
-기준: R74(2026-12-14), 승인 입력 `756171b`의 [조사 §1~8](../tech/T277-44-local-identity-db-review.md). 새 revision `20261214140000_local_identity.sql`, 기존9개 바이트는 [입력 checksum](evidence/T277-44-inputs.json)으로 고정했다. 이 문서는 앱/운영 실행 승인이 아니다.
+기준: R74·R78·R80(2026-12-14), 저장 의미의 승인 입력 `756171b`의 [조사 §1~8](../tech/T277-44-local-identity-db-review.md). 새 revision `20261214140000_local_identity.sql`, 기존9개 바이트는 [입력 checksum](evidence/T277-44-inputs.json)으로 고정했다. R78/R80의 후속 판정은 [전달 근거](evidence/T277-44-r78-r80.md)를 따른다. 이 문서는 앱/운영 실행 승인이 아니다.
 
 ## 상태와 인수 경계
 
 DB는 신원 확인 사건과 같은 user·연결·단일 결과 세션의 원자성을 보장한다. 실제 loopback·production/cloud404·Origin/CSRF·서버 selector·쿠키 발급·HTTP 오류 투영은 T277-42/45가 소유한다. T277-37의 일반 요청 인증은 같은 `so_assert_auth_access`를 소비한다. 별도 동의/세션 교체 서비스는 만들지 않는다.
 
-R74 조건②의 실제 이름 대조는 **미충족**이다. 조사한 `PROJECT.md`, `docs/contracts/INFRA.md` §2-1/2-2/10/11에는 운영·스테이징의 PostgreSQL database_name이 없다. INFRA §10은 상주 staging0 및 필요 시 승인된 임시 시험만 명시한다. 조정자에게 이 부재를 알렸으며 확인되지 않은 이름을 만들지 않았다.
+R80은 R74 조건②를 **운영·임시 staging·복구 DB 이름에서 로컬 예약 패턴을 배제하는 계약**으로 충족하도록 조정했다. 운영 이름 미정, 배제 규칙은 T277-53이다. 실제 DB 이름은 만들지 않으며 현재 실제 환경의 비중복 대조를 실행했다는 뜻이 아니다. INFRA가 규칙의 원본이고 CI_PLAN은 실행 위치만 참조한다. T277-53은 T277-49 뒤에 반영하며 T277-44는 그 병합을 기다리지 않는다. T277-55는 그 병합판을 참조할 DevOps 문서 후속이고 이 작업의 선행이 아니다.
 
 | 구분 | 실제 원본의 이름 | `^sellerorder_verify[a-z_]*$`와 대조 |
 | --- | --- | --- |
 | 격리 로컬 | `sellerorder_verify_local` (`docs/LOCAL.md:92`) | 허용 |
 | DB 격리 검증 | `sellerorder_verify`와 소문자/밑줄 접미 (기존 isolated-verification.ts) | 허용 |
-| 클라우드 운영 | INFRA/PROJECT에 미기재 | **확인 대기, 비중복 증명 아님** |
-| 클라우드 staging | INFRA/PROJECT에 미기재·상주0 | **확인 대기, 비중복 증명 아님** |
+| 클라우드 운영 | 미정 유지(R80) | 예약 패턴 배제 계약 T277-53, 실제 적용 전 DevOps 대조 |
+| 임시 staging | 미정 유지(R80) | 같은 배제 계약, 실제 적용 전 DevOps 대조 |
+| 복구 DB | 미정 유지(R80) | 같은 배제 계약, 실제 적용 전 DevOps 대조 |
 
 ## 역할과 기본 차단
 
@@ -64,9 +65,10 @@ signup/reconsent 최대15분·owner 최대12시간과 현재 동의판·연결·
 
 ## 운영 기동 전 필수 차단 검사
 
-운영 승인 번들의 DB에서 아래 결과가 모두 true여야 한다. 실행 신원 비구성원/함수 권한도 별도로 확인한다. 검사 중 조회 실패는 writer 기동 차단이다. 지금 이 작업에서 운영 접속/실행은 하지 않았다.
+운영·임시 staging·복구에 적용하기 전에 DevOps는 INFRA의 T277-53 배제 계약과 **실제 DB 이름·실제 연결 대상**을 대조한다. DB 이름만 보고 다른 인스턴스/연결에 적용하지 않는다. 아래 결과는 모두 true여야 하며 실행 신원 비구성원/함수 권한도 별도로 확인한다. 검사 중 조회 실패는 writer 기동 차단이다. 지금 이 작업에서 실제 환경 접속/실행은 하지 않았다.
 
 ```sql
+SELECT current_database() !~ '^sellerorder_verify[a-z_]*$' AS database_name_not_reserved;
 SELECT NOT EXISTS(SELECT 1 FROM public.auth_local_test_gate) AS gate_empty,
        NOT EXISTS(SELECT 1 FROM public.users WHERE public.so_is_local_identity(auth_subject)) AS local_users_empty,
        NOT EXISTS(SELECT 1 FROM public.kakao_connections WHERE public.so_is_local_identity(provider_app_ref)) AS local_connections_empty,
@@ -80,7 +82,7 @@ dump/restore가 허용 행을 운영으로 활성 이관하지 않도록 한다.
 
 ## migration·보존·복구
 
-선행 [T277-37 PR45](https://github.com/tom783/sellerOrder/pull/45)가 병합된 실제 main을 반영한 뒤 PR을 연다. 현재 후속 조회는 open/head `388259c`이며 이 DB PR은 열지 않았다. 새 열은 NULL 확장, 두 새 표는 빈 상태다. 예약 namespace 오염 preflight 실패는 자료 보정 없이 새 DDL/history 전체를 rollback한다. 원인 CHECK는 같은 transaction 안에서 네 원인 XOR로 교체하며 기존 세 원인 행은 변형하지 않는다. writer drain·5초 lock_timeout/60초 statement_timeout을 따른다.
+선행 [T277-37 PR45](https://github.com/tom783/sellerOrder/pull/45)의 MERGED·mergeCommit `70e8801043c03875eb2b541ea79bb40e432bc05c`·2026-12-14T14:19:53Z를 원격에서 확인했다(R78). 이를 포함한 최신 main `2e43d07`을 정상 merge했다. 이후 변경은 PR47의 로컬 제한 DB 로그인 준비와 PR50의 원화 예산/인프라 문서이며 DB SQL/생성 catalog는 바뀌지 않았다. 새 열은 NULL 확장, 두 새 표는 빈 상태다. 예약 namespace 오염 preflight 실패는 자료 보정 없이 새 DDL/history 전체를 rollback한다. 원인 CHECK는 같은 transaction 안에서 네 원인 XOR로 교체하며 기존 세 원인 행은 변형하지 않는다. writer drain·5초 lock_timeout/60초 statement_timeout을 따른다.
 
 확인 사건은 세션/receipt의 FK 근거이므로 TTL로 삭제하지 않는다. 새 기간을 만들지 않고 DB §9·13.5의 동일 user 인증/동의 증거와 계정 종료·전체 파기 관문을 따른다. 현재 전체 계정 파기는55000으로 닫혀 있으며 source만 먼저 지우는 새 cleanup 권한은 없다. 해제 가능한 gate는 로컬 실행 설정이며 신원 확인 이력과 구분한다. down은55000, 실패 근거 보존 후 후속 migration으로 교정한다.
 

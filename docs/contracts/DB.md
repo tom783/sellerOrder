@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.11 검수용 구현판
 
-> T277-44/R74 시험용 신원 발급 근거 구현판이다. 지정 조사 `756171b` §1~8의 A안을 승인받아 기존9개 migration을 보존하고 한 revision을 추가한다. 현재 추가 의미는 §15, 실제 시험/미실행·소비 순서는 [인계](../db/T277-44-local-identity-handoff.md)와 [검증 기록](../db/T277-44-local-identity-verification.md)이다. 운영 DB·앱 HTTP·선행 T277-37·현재 PR head CI/병합의 완료를 뜻하지 않는다. 기존 §1~14의 비시험용 의미는 유지한다.
+> T277-44/R74 시험용 신원 발급 근거 구현판이다. 지정 조사 `756171b` §1~8의 A안을 승인받아 기존9개 migration을 보존하고 한 revision을 추가한다. 현재 추가 의미는 §15, 실제 시험/미실행·소비 순서는 [인계](../db/T277-44-local-identity-handoff.md)와 [검증 기록](../db/T277-44-local-identity-verification.md)이다. R78로 선행 T277-37 병합을 인수했고 이름 배제 책임은 R80을 따른다. 운영 DB·앱 HTTP·현재 PR head CI/병합의 완료를 뜻하지 않는다. 기존 §1~14의 비시험용 의미는 유지한다.
 
 > T277-36 R67 공급가 저장·조회 개발판이다. 지정 main `06089f3`의 기존 migration 7개 및 승인 API draft.6 `8047184`를 소비한다. 현재 공급가 계약은 §14, 승인·실행/미실행은 [R67](../db/evidence/T277-36-r67-approved.md)·[검증 기록](../db/T277-36-supply-cost-verification.md)이다. 아래 draft.9와 이전 기록은 역사 기준이다. BE AUTH-1/공급가 HTTP 및 운영 적용 완료를 뜻하지 않는다.
 
@@ -1753,6 +1753,6 @@ R74는 `756171b` [조사 §1~8](../tech/T277-44-local-identity-db-review.md)의 
 
 local user/연결 생성과 local 현재 연결 확인에서만 gate를 검사한다. local gate 공유 잠금은 user→연결 뒤에 추가되며 세션→fence의 기존 상대 순서를 바꾸지 않는다. 해제는 gate만 배타 잠그고 다른 자원을 잠그지 않는다. 해제 commit 뒤 local 세션/receipt 사용과 새 발급은 차단되지만 실제 카카오 분기는 gate 없이 동일하게 동작한다. DB gate는 앱 loopback·production/cloud404·Origin/CSRF·외부 진위 검증을 대체하지 않는다.
 
-운영 허용 행은 만들지 않는다. 운영 기동 전 gate0·예약 local user0·연결0·확인 사건0·runtime 등록/owner 권한0을 검사한다. INFRA/PROJECT에는 운영/staging의 실제 DB 이름이 없어 허용 정규식과의 실제 비중복 대조는 현재 미해결이며 조정자의 사실 확인이 필요하다. 미정 이름을 만들어 검증했다고 하지 않는다.
+운영 허용 행은 만들지 않는다. 운영 기동 전 gate0·예약 local user0·연결0·확인 사건0·runtime 등록/owner 권한0을 검사한다. R80에 따라 **운영 이름 미정, 배제 규칙은 T277-53**이다. 운영·임시 staging·복구에서 `^sellerorder_verify[a-z_]*$` 사용을 배제하는 규칙은 INFRA가 원본이고 CI_PLAN은 실행 위치만 참조한다. DevOps가 적용 전에 실제 이름·실제 연결 대상을 대조하며 T277-55가 실행 문서 후속을 맡는다. R74②는 이 배제 계약으로 충족하도록 조정됐고 T277-44는 T277-53 병합을 기다리지 않는다. 실제 이름을 지어내거나 실제 환경 비중복 대조를 실행했다고 하지 않는다. 선행 T277-37은 R78/[PR45](https://github.com/tom783/sellerOrder/pull/45)의70e8801 병합으로 해소됐다.
 
 새 표는 빈 상태·기존 source 열은NULL 확장이다. 예약 namespace 오염은 전역 preflight55000/새 DDL·history 전체 rollback이며 보정/backfill하지 않는다. 확인 사건은 기존 user 인증/동의/세션 근거의 보존·계정 종료/전체 파기 관문(§9·13.5)을 따르고 TTL 삭제나 독립 cleanup 기간/권한을 추가하지 않는다. 전체 계정 파기55000은 유지한다. 새 down은55000·roll-forward만 허용한다. 실제 PG17 catalog로 schema-security·DDL·Kysely 타입을 생성한다.

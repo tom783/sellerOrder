@@ -13,6 +13,7 @@ parser.add_argument("--v2", action="store_true")
 parser.add_argument("--mutations", action="store_true")
 parser.add_argument("--record", action="store_true")
 parser.add_argument("--upgrade-only", action="store_true")
+parser.add_argument("--main-integration", action="store_true")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
@@ -82,6 +83,12 @@ try:
     if args.upgrade_only:
         fresh("sellerorder_verify_initial")
         run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/verify-migrations.ts", "--from-initial"])
+    if args.main_integration:
+        run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/verify-local-identity-consumer.ts"])
+        for script in ["verify-g11-security.ts", "verify-g11-concurrency.ts"]:
+            run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/"+script])
+        for command in [["pnpm", "--filter", "@sellerorder/db", "db:schema:check"], ["pnpm", "--filter", "@sellerorder/db", "db:types:check"], ["pnpm", "--filter", "@sellerorder/db", "typecheck"], ["pnpm", "--filter", "@sellerorder/server", "typecheck"], ["pnpm", "--filter", "@sellerorder/server", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["git", "diff", "--check"]]:
+            run(command)
     if args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])
