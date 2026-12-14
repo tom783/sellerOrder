@@ -1,0 +1,11 @@
+{
+  "head": "44b66d717599971a0ab8d89d483fd1a8dab3abc3",
+  "commandsExecuted": 33,
+  "passed": 33,
+  "failed": 0,
+  "sourceDrift": false,
+  "pending": [
+    "서버 이미지 미구현: 실제 이미지 검사0",
+    "브라우저 e2e 명령 미구현: 검사0"
+  ]
+}
