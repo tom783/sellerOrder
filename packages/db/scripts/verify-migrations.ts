@@ -108,10 +108,10 @@ try {
   }
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-down-차단','격리 시험')");
-  await blocked("데이터가 있는 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "공급가 이력 계약은 roll-forward만 허용"]);
+  await blocked("데이터가 있는 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "공개 선택 원본 계약은 roll-forward만 허용"]);
   assert.equal(await tableCount(), 92);
   await client.query("DELETE FROM users WHERE auth_subject='격리-down-차단'");
-  await blocked("빈 DB도 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "공급가 이력 계약은 roll-forward만 허용"]);
+  await blocked("빈 DB도 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "공개 선택 원본 계약은 roll-forward만 허용"]);
   assert.equal(await tableCount(), 92);
   assert.equal(await historyCount(), expectedHistory);
   await run("dbmate", [...base, "migrate", "--strict"]);

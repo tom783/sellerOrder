@@ -1,0 +1,137 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-mlex0gos/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "stdout": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27726-t27735-mlex0gos/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27726-t27735-mlex0gos/data -l logfile start\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27735-mlex0gos/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27735-mlex0gos/postgres.log",
+      "start"
+    ],
+    "exit": 0,
+    "stdout": "waiting for server to start.... done\nserver started\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27735-mlex0gos/socket",
+      "sellerorder_verify_public"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.15.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "12.29.0\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_public?host=/tmp/sellerorder-t27726-t27735-mlex0gos/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version()"
+    ],
+    "exit": 0,
+    "stdout": "PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "stdout": "격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료\n",
+    "stderr": "$ node scripts/prepare-isolated.ts\n"
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 431.389459ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.567834ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 120.331542ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 67.4715ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.136333ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 598.917µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 166.631542ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 4.788125ms\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost-followup.ts",
+      "--mutations"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 427.624ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.749542ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 121.64275ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 71.150583ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.136ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 641.25µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 26.678084ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.892917ms\n통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각\n변이 검출 SC07-LOCK-TIME: ifError got unwanted exception: 공급가 서버 시각 경계 재시도\n통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 431.65725ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.506792ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 121.642542ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 63.812ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 1.987042ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 585.333µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 23.9075ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.423875ms\n통과 SC13-ROOT-BEFORE-OPTION root 보유 A→공급가 B 실제 대기→A 옵션 잠금→commit, 교차 경합 순서 역전 없음\n변이 검출 SC13-ROOT-BEFORE-OPTION: ifError got unwanted exception: deadlock detected\n통과 SC13-ROOT-BEFORE-OPTION root 보유 A→공급가 B 실제 대기→A 옵션 잠금→commit, 교차 경합 순서 역전 없음\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 373.897292ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.529291ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 114.5695ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 57.935666ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.096083ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 613.209µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.992917ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.367625ms\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부\n통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit\n변이 검출 SC14-INSERT-GUARD-AMOUNT: 예상한 so_option_cost_insert_guard 거부가 없음\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부\n통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit\nApplying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 332.107167ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.6255ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 117.192ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 55.3805ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.310666ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 698.542µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.687542ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.28625ms\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부\n통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n변이 검출 SC14-INSERT-GUARD-TIME: 예상한 so_option_cost_insert_guard 거부가 없음\n통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부\n통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부\n통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost-concurrency.ts"
+    ],
+    "exit": 0,
+    "stdout": "Applying: 20261213133000_initial.sql\nApplied: 20261213133000_initial.sql in 336.822458ms\nApplying: 20261213140000_snapshot_context_and_function_defaults.sql\nApplied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.916583ms\nApplying: 20261213143000_order_retention.sql\nApplied: 20261213143000_order_retention.sql in 116.232875ms\nApplying: 20261214021000_g09_core.sql\nApplied: 20261214021000_g09_core.sql in 56.233708ms\nApplying: 20261214043600_unmatched_cancel.sql\nApplied: 20261214043600_unmatched_cancel.sql in 2.179375ms\nApplying: 20261214060000_unmatched_cancel_evidence.sql\nApplied: 20261214060000_unmatched_cancel_evidence.sql in 625.959µs\nApplying: 20261214063000_auth_lifecycle.sql\nApplied: 20261214063000_auth_lifecycle.sql in 21.432542ms\nApplying: 20261214090000_supply_cost_intervals.sql\nApplied: 20261214090000_supply_cost_intervals.sql in 3.302209ms\nSC06 실제 app 세션 PID 9269/9270\n통과 SC06 initial: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 initialrollback: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 clearfirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 valuefirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC06 noop: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각\n통과 SC06 영향 집합 경합: 실제 대기 중 mapping 추가→명명된40001/공급가0행→재시도/의존 판매판 단일 증분\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "typecheck"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "$ tsc --noEmit\n"
+  }
+]

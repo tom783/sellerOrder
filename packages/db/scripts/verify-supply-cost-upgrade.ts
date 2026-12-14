@@ -35,7 +35,7 @@ try {
         assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name='option_cost_versions' AND column_name='value_state'")).rows[0].n, 0);
         process.stdout.write("통과 SC02 사전점검 최초판 부재 55000·7개 이력/원 사실 보존·전체 DDL rollback\n");
       } else {
-        await e.migrate(); await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 8);
+        await e.migrate(); await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
         assert.deepEqual((await db.query(facts)).rows, previous);
         const after = (await db.query("SELECT oid,conname,pg_get_constraintdef(oid) def FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY oid")).rows;
         for (const row of constraints) assert.deepEqual(after.find(r => r.oid === row.oid), row);
@@ -49,9 +49,9 @@ try {
         await assert.rejects(async () => {
           const { execFile } = await import("node:child_process"), { promisify } = await import("node:util");
           await promisify(execFile)("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "rollback", "--strict"], { env: e.env });
-        }, (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /공급가 이력 계약/.test(r.stdout + r.stderr); });
-        assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 8);
-        process.stdout.write("통과 SC01/02/05/12 지정7→8 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000\n");
+        }, (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /공개 선택 원본 계약/.test(r.stdout + r.stderr); });
+        assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
+        process.stdout.write("통과 SC01/02/05/12 지정7→9 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000\n");
       }
     } finally { await e.close(); }
   }

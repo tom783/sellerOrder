@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { costContext, costSubject, revision, writeCost } from "./cost-test-fixture.ts";
 import { environment, blocked, guard, outcome } from "./g11-test-env.ts";
 import { id, insert } from "./g11-fixture.ts";
+import { verifyCostLockTime } from "./supply-cost-followup-fixture.ts";
 
 const e = await environment("costrace");
 try {
@@ -27,17 +28,7 @@ try {
     if (mode === "noop") assert.equal(first.changed, false);
     process.stdout.write(`통과 SC06 ${mode}: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회\n`);
   }
-  // Start the waiting transaction first, then advance the history behind its root lock.
-  await root.query("BEGIN"); const who = await costSubject(root); await root.query("COMMIT");
-  await right.query("BEGIN"); await costContext(right, who);
-  const began = (await right.query("SELECT transaction_timestamp()::text at")).rows[0].at;
-  await left.query("BEGIN"); await costContext(left, who);
-  const first = await writeCost(left, who.option, await revision(left, who.option), 100);
-  const waiting = outcome(writeCost(right, who.option, first.mutation_revision, 200)); await blocked(e.control, rp, lp);
-  await left.query("COMMIT"); const result = await waiting; assert.ifError(result.error); await right.query("COMMIT");
-  const times = (await root.query("SELECT $1::timestamptz>$2::timestamptz fresh,$1::timestamptz>$3::timestamptz increasing", [result.value!.recorded_at, began, first.recorded_at])).rows[0];
-  assert.deepEqual(times, { fresh: true, increasing: true });
-  process.stdout.write("통과 SC07 오래된 transaction 시작→실제 root 대기→잠금 뒤 fresh 서버 시각·증가 경계\n");
+  await verifyCostLockTime(e);
   await root.query("BEGIN"); const mapped = await costSubject(root);
   const source = await insert(root, "sales_sources", { seller_id: mapped.seller, kind: "manual", label: "합성" });
   const listing = await insert(root, "sales_listings", { seller_id: mapped.seller, sales_source_id: source, source_listing_key: id(), external_product_id: "합성", product_name_raw: "합성", option_text_raw: "합성", mapping_state: "발견됨" });

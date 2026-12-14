@@ -1,0 +1,112 @@
+{
+  "classification": "T277-35 저장 제약 변경 최종 V2 1회, 동일 사유 재실행2회 한도",
+  "inputCommit": "3d980e42d01d7d828dd8356c8de394d2f84377ef",
+  "approval": "R69",
+  "commands": [
+    [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:verify"
+    ],
+    {
+      "fresh": "migrations",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ]
+    },
+    {
+      "fresh": "retention",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:retention:suite"
+      ]
+    },
+    [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:schema:check"
+    ],
+    [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:types:check"
+    ],
+    [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "node",
+      "scripts/verify-supply-cost-followup.ts",
+      "--mutations"
+    ],
+    [
+      "pnpm",
+      "lint"
+    ],
+    [
+      "pnpm",
+      "typecheck"
+    ],
+    [
+      "pnpm",
+      "unit"
+    ],
+    [
+      "pnpm",
+      "ci:integration"
+    ],
+    [
+      "pnpm",
+      "ci:contract"
+    ],
+    [
+      "pnpm",
+      "build"
+    ],
+    [
+      "python3",
+      "scripts/ci/check-planning.py"
+    ],
+    [
+      "python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "scripts/ci",
+      "-p",
+      "test_*.py"
+    ],
+    [
+      "pnpm",
+      "audit",
+      "--audit-level",
+      "high"
+    ],
+    [
+      "npx",
+      "--yes",
+      "@redocly/cli@2.91.0",
+      "lint",
+      "docs/contracts/openapi.yaml",
+      "--extends",
+      "minimal"
+    ],
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "notExecuted": "실제 공개 HTTP/웹·BE 인수/운영/외부/backup/PITR/물리파기/배포·Docker native 도구는 동일 head CI와 구분",
+  "attempt": "첫 실행 보관 하네스의 후속 ALTER/writer 교차 대기55P03 보존, DB 하네스 V1 뒤 첫 재실행(전체 실행2번째)"
+}
