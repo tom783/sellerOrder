@@ -85,7 +85,7 @@ describe("시험 판정(모의)", () => {
   it("TOKEN_FAILED: 응답이 키를 되돌려줘도 보고서 원문(가림 그물 전)에 비밀값이 0개다", async () => {
     const echo = (request: { body?: string }) => {
       const form = new URLSearchParams(request.body ?? "");
-      return `client ${form.get("client_id") ?? form.get("clientId")} secret ${form.get("client_secret") ?? form.get("clientSecret")}`;
+      return `client ${form.get("client_id")} secret ${form.get("client_secret")}`;
     };
     for (const status of [400, 401, 500]) {
       const client = createClient({ environment: "prod", credentials, limiter: new RateLimiter(5, clock()), transport: async (request) => ({ status, body: { error: "invalid_client", error_description: echo(request), errorCode: echo(request), access_token: "" } }) });

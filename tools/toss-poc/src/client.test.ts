@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { assertReadOnly, createClient, errorCode, fetchTransport, PocError, RateLimiter } from "./client.ts";
+import { assertReadOnly, createClient, errorCode, fetchTransport, PocError, RateLimiter, tokenRequestBody } from "./client.ts";
 import type { Clock } from "./client.ts";
 import { API_PREFIX, ENVIRONMENTS } from "./endpoints.ts";
-import { mockTransport } from "./mock.ts";
+import { mockTransport, SYNTHETIC_TOKEN } from "./mock.ts";
 import { runProbes } from "./probes.ts";
 
 const api = (path: string) => `${ENVIRONMENTS.prod.api}${API_PREFIX}${path}`;
@@ -143,14 +143,76 @@ describe("P-17 한도 응답", () => {
 });
 
 describe("P-01 토큰", () => {
-  it("client_id 가 거절되면 clientId 로 한 번만 다시 시도한다", async () => {
+  it("본문은 문서 curl 모양 하나다: grant_type·client_id·client_secret·scope(콜론 그대로)", () => {
+    expect(tokenRequestBody(credentials)).toBe("grant_type=client_credentials&client_id=synthetic-access-key&client_secret=synthetic-secret-key&scope=toss-shopping-fep:write");
+    expect(tokenRequestBody({ accessKey: "a+b/c=", secretKey: "s&t" })).toBe("grant_type=client_credentials&client_id=a%2Bb%2Fc%3D&client_secret=s%26t&scope=toss-shopping-fep:write");
+    expect(tokenRequestBody(credentials, { scope: false })).not.toContain("scope");
+    expect(tokenRequestBody(credentials)).not.toMatch(/clientId|clientSecret/);
+  });
+
+  it("문서 형식 한 번에 발급되면 form-urlencoded POST 1회이고 응답 scope 를 확인한다", async () => {
     const now = Date.parse("2026-12-14T03:00:00Z");
-    const transport = mockTransport({ now, tokenStyle: "clientId" });
+    const transport = mockTransport({ now });
     const client = createClient({ environment: "prod", transport, credentials, limiter: new RateLimiter(5, fakeClock()) });
     const token = await client.issueToken();
-    expect(token.bodyStyle).toBe("clientId");
-    expect(token.attempts.map((a) => a.style)).toEqual(["client_id", "clientId"]);
-    expect(JSON.stringify(token)).not.toContain("synthetic-access-token");
+    expect(token).toMatchObject({ status: 200, scopeGranted: true, tokenType: "Bearer", expiresInDays: 365 });
+    expect(transport.requests.map((r) => [r.method, r.url, r.headers["Content-Type"]])).toEqual([["POST", ENVIRONMENTS.prod.token, "application/x-www-form-urlencoded"]]);
+    expect(transport.requests[0]!.body).toBe(tokenRequestBody(credentials));
+    expect(JSON.stringify(token)).not.toContain(SYNTHETIC_TOKEN);
+  });
+
+  it("invalid_scope(키는 맞고 토스쇼핑 scope 없음)이면 다른 형식으로 다시 보내지 않고 상태·코드만 낸다", async () => {
+    const now = Date.parse("2026-12-14T03:00:00Z");
+    const transport = mockTransport({ now, tokenScopes: ["other-product:read"] });
+    const client = createClient({ environment: "prod", transport, credentials, limiter: new RateLimiter(5, fakeClock()) });
+    const error = await client.issueToken().then(() => new Error("성공하면 안 됨"), (e: unknown) => e as PocError);
+    expect((error as PocError).code).toBe("TOKEN_FAILED");
+    expect(error.message).toContain("HTTP 400 invalid_scope");
+    expect(error.message).toContain("Direct API");
+    expect(transport.requests.length).toBe(1);
+    for (const secret of [credentials.accessKey, credentials.secretKey]) expect(error.message).not.toContain(secret);
+  });
+
+  it("invalid_client 도 1회로 끝나고 키 값을 내지 않는다", async () => {
+    const sent: string[] = [];
+    const client = createClient({ environment: "prod", credentials, limiter: new RateLimiter(5, fakeClock()), transport: async (request) => { sent.push(request.body ?? ""); return { status: 400, body: { error: "invalid_client", error_description: `bad ${credentials.secretKey}` } }; } });
+    const error = await client.issueToken().then(() => new Error("성공하면 안 됨"), (e: unknown) => e as Error);
+    expect(error.message).toContain("HTTP 400 invalid_client");
+    expect(error.message).not.toContain(credentials.secretKey);
+    expect(sent.length).toBe(1);
+  });
+});
+
+describe("토큰 진단(diagnoseToken) — 토큰 POST 1~2회, 조회 0", () => {
+  const now = Date.parse("2026-12-14T03:00:00Z");
+
+  it("문서 형식이 통과하면 1회로 끝난다", async () => {
+    const transport = mockTransport({ now });
+    const client = createClient({ environment: "prod", transport, credentials, limiter: new RateLimiter(5, fakeClock()) });
+    const { attempts } = await client.diagnoseToken();
+    expect(attempts).toEqual([{ form: "문서 형식", status: 200, code: "-", scopeGranted: true, scopeCount: 1 }]);
+    expect(transport.requests.length).toBe(1);
+  });
+
+  it("invalid_scope 면 scope 를 뺀 요청 1회만 더 보내고, 받은 토큰은 조회에 쓰지 않는다", async () => {
+    const transport = mockTransport({ now, tokenScopes: ["other-product:read"] });
+    const client = createClient({ environment: "prod", transport, credentials, limiter: new RateLimiter(5, fakeClock()) });
+    const { attempts } = await client.diagnoseToken();
+    expect(attempts).toEqual([
+      { form: "문서 형식", status: 400, code: "invalid_scope" },
+      { form: "scope 생략", status: 200, code: "-", scopeGranted: false, scopeCount: 1 },
+    ]);
+    expect(transport.requests.map((r) => r.method)).toEqual(["POST", "POST"]);
+    expect(transport.requests[1]!.body).toBe(tokenRequestBody(credentials, { scope: false }));
+    await expect(client.get("/orders/v2")).rejects.toThrow("NO_TOKEN");
+    expect([...client.sensitiveValues().secrets]).toContain(SYNTHETIC_TOKEN);
+    expect(JSON.stringify(attempts)).not.toContain(SYNTHETIC_TOKEN);
+  });
+
+  it("invalid_client 면 1회로 끝난다(scope 생략으로 다시 보내지 않음)", async () => {
+    const client = createClient({ environment: "prod", credentials, limiter: new RateLimiter(5, fakeClock()), transport: async () => ({ status: 400, body: { error: "invalid_client" } }) });
+    expect((await client.diagnoseToken()).attempts).toEqual([{ form: "문서 형식", status: 400, code: "invalid_client" }]);
+    expect(client.calls).toBe(1);
   });
 
   it("전송 오류 원문을 메시지에 넣지 않는다", async () => {

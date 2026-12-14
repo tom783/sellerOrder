@@ -65,12 +65,44 @@ describe("cli read", () => {
     await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
     const transport: Transport = async (request) => {
       const form = new URLSearchParams(request.body ?? "");
-      return { status: 401, body: { error: "invalid_client", error_description: `bad client ${form.get("client_id") ?? form.get("clientId")} ${form.get("client_secret") ?? form.get("clientSecret")}` } };
+      return { status: 401, body: { error: "invalid_client", error_description: `bad client ${form.get("client_id")} ${form.get("client_secret")}` } };
     };
     const result = await cli(["read"], { transport });
     expect(result.code).toBe(0);
     expect(result.all).toContain("TOKEN_FAILED");
     expect(result.all).not.toContain("가림 그물");
+    expectClean(result.all);
+  });
+
+  it("read: 2026-12-14 처럼 invalid_scope 면 토큰 POST 1회로 멈추고 상태·코드만 낸다", async () => {
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const transport = mockTransport({ now, tokenScopes: ["other-product:read"] });
+    const result = await cli(["read"], { transport });
+    expect(result.all).toContain("HTTP 400 invalid_scope");
+    expect(transport.requests.map((r) => r.method)).toEqual(["POST"]);
+    expectClean(result.all);
+  });
+
+  it("token-check: invalid_scope 면 scope 생략 1회를 더 보내고 상태·코드·scope 포함 여부만 낸다", async () => {
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const transport = mockTransport({ now, tokenScopes: ["other-product:read"] });
+    const result = await cli(["token-check"], { transport });
+    expect(result.code).toBe(0);
+    expect(result.all).toContain("1. 문서 형식 → HTTP 400 invalid_scope");
+    expect(result.all).toContain("2. scope 생략 → HTTP 200 - · 받은 scope 1개, toss-shopping-fep:write 없음");
+    expect(result.all).toContain("총 호출 2회");
+    expect(result.all).not.toContain("other-product");
+    expect(transport.requests.every((r) => r.method === "POST")).toBe(true);
+    expectClean(result.all);
+  });
+
+  it("token-check: 문서 형식이 통과하면 1회로 끝난다", async () => {
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const transport = mockTransport({ now });
+    const result = await cli(["token-check"], { transport });
+    expect(result.all).toContain("1. 문서 형식 → HTTP 200");
+    expect(result.all).toContain("총 호출 1회");
+    expect(transport.requests.length).toBe(1);
     expectClean(result.all);
   });
 
