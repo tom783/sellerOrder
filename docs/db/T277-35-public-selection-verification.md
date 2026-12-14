@@ -21,7 +21,7 @@ Node26.15.0·pnpm12.29.0·PostgreSQL/pg_dump17.12·frozen lockfile을 사용한�
 | public-v1-04 | [로그](evidence/T277-35-public-v1-04.log). PO14~17 경합/8→9 upgrade/preflight 성공. DB typecheck가 오류 객체의 constraint 필수형 단언을 거부해 optional형으로 교정했다. |
 | 영향 회귀 | [regression-v1-01](evidence/T277-35-regression-v1-01.log): 전체 DB 제약/권한·G09/G11/공급가/공개 성공. migration 시험을 이미 적용된 DB에 요청해 빈 DB guard가 거부했다. 새 빈 대상에서 [regression-v1-02](evidence/T277-35-regression-v1-02.log)로 clean/history/drift·기존판 upgrade·8→9·BE integration16/16·lint/typecheck 모두 exit0. |
 | 실제 COMMIT 실패 | [atomic-v1-01](evidence/T277-35-atomic-v1-01.log): 완료 누락의 deferred COMMIT23514→전체 rollback→같은 key 대기자 인계·효과1회, 나머지 경합·DB typecheck exit0. |
-| 보안 V1 | [native gitleaks](evidence/T277-35-security-v1-01.json) 탐지0. Docker actionlint/hadolint 등은 동일 head 원격 CI로 구분한다. |
+| 보안 V1 | [native gitleaks](evidence/T277-35-security-v1-01.json) 및 [최종 전체 자료 재검사](evidence/T277-35-security-final-v1-01.json) 탐지0. Docker actionlint/hadolint 등은 동일 head 원격 CI로 구분한다. |
 
 ## 이름 지정 시험
 
@@ -42,6 +42,8 @@ Node26.15.0·pnpm12.29.0·PostgreSQL/pg_dump17.12·frozen lockfile을 사용한�
 
 ## 최종 V2·동일 head CI
 
-저장 제약 변경의 최종 V2는 구현 코드를 clean commit으로 고정한 뒤1회 실행한다. 첫 V2는 고정 구현판에서 DB 제약/clean·history·drift·업그레이드까지 성공한 뒤 보관 upgrade 하네스의 writer/후속 ALTER 교차 대기로55P03 중단됐다([원 로그](evidence/T277-35-v2-01.log)·[JSON](evidence/T277-35-v2-01.json)). 하네스가 보관판 적용 뒤 신규 writer를 commit하고 이후9번째까지 별도 적용하도록 단계 경계를 고쳤다. SQL8개/신규 SQL·저장 의미는 그대로다. 수정한 [보관 하네스 V1](evidence/T277-35-retention-harness-v1-01.log)에서 보관 전 경로·합성 restore·정적 검사가 성공했다. [9번째 ALTER 잠금 V1](evidence/T277-35-migration-lock-v1-01.log)은 기존 선택 writer의 실제 lock 대기→해제 뒤8→9·원본/함수 보존·재실행 성공을 별도로 확인한다. 성공·실패 모두 V2 횟수에 기록하고 첫 재실행을 진행한다. 같은 사유의 V2 재실행2회 한도를 유지한다. CI는 PR의 headRefOid와 run headSha가 같고 필수7잡 SUCCESS인 경우만 통과로 보고한다. e2e-smoke의 브라우저 미구현 표시 성공은 실제 브라우저 시험 성공이 아니다.
+저장 제약 변경 V2는 clean commit으로 고정해 실행했다. **전체2회: 첫 실패1회·첫 재실행 성공1회**, 추가 재실행 없음이다. 첫 V2는 고정 구현판에서 DB 제약/clean·history·drift·업그레이드까지 성공한 뒤 보관 upgrade 하네스의 writer/후속 ALTER 교차 대기로55P03 중단됐다([원 로그](evidence/T277-35-v2-01.log)·[JSON](evidence/T277-35-v2-01.json)). 하네스가 보관판 적용 뒤 신규 writer를 commit하고 이후9번째까지 별도 적용하도록 단계 경계를 고쳤다. SQL8개/신규 SQL·저장 의미는 그대로다. 수정한 [보관 하네스 V1](evidence/T277-35-retention-harness-v1-01.log)에서 보관 전 경로·합성 restore·정적 검사가 성공했다. [9번째 ALTER 잠금 V1](evidence/T277-35-migration-lock-v1-01.log)은 기존 선택 writer의 실제 lock 대기→해제 뒤8→9·원본/함수 보존·재실행 성공을 별도로 확인한다. 성공·실패 모두 V2 횟수에 기록했으며 첫 재실행의 성공 결과는 아래와 같다. [성공 V2 로그](evidence/T277-35-v2-02.log)·[27개 실제 명령 JSON](evidence/T277-35-v2-02.json)·[최종 source/checksum 보존](evidence/T277-35-final-source.json): **27/27 exit0**, 실행 commit `f54de4e`는 clean이었다. DB 전체/경합/clean·initial·기존판/8→9 upgrade·history/drift/ACL/RLS/down·보관/합성 restore,4변이, lint/typecheck·단위/BE통합/계약·build·기획 투영·CI Python·audit·OpenAPI가 성공했다. 단위21건·BE integration16/16 skip0·계약118/118이며 schema/types 차이0·기존8개 불변·본인 클러스터 종료0이다. 실행 뒤 SQL/DB 시험·생성 타입·앱 실행 source 바이트를 보존하고 검증 증거/문서만 추가한다. [표시 로그 형식 기록](evidence/T277-35-log-format.json)처럼 줄 끝 공백만 제거했고 원 stdout/stderr는 실행 JSON에 그대로 보존했다.
+
+같은 사유의 V2 재실행2회 한도를 유지한다. CI는 PR의 headRefOid와 run headSha가 같고 필수7잡 SUCCESS인 경우만 통과로 보고한다. e2e-smoke의 브라우저 미구현 표시 성공은 실제 브라우저 시험 성공이 아니다.
 
 핵심 가치 끝 점검: 상품→판매 옵션→listing 관계를 보존하고 선택된 listing을 옵션만으로 합치지 않았다. 상품 ID는 선택 당시 원본으로 남고 변경을 숨기지 않는다. 미상 표시가NULL과 실제0을 구분하며 표시가를 실구매액/입금/이익으로 만들지 않았다. 화면/사용자 흐름은 변경하지 않았다.

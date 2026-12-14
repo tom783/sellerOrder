@@ -1,0 +1,21 @@
+{
+  "change": "V2 표시 로그의 줄 끝 공백만 제거, 시험 stdout/stderr 원문은 JSON 보존, 실행 source·명령·판정 불변",
+  "before": [
+    {
+      "file": "docs/db/evidence/T277-35-v2-02.log",
+      "sha256": "cc3d1faea190b5201e8ed783af1968374c5dea13b0f9603e3a40fc2fa4c66a4b"
+    }
+  ],
+  "after": [
+    {
+      "file": "docs/db/evidence/T277-35-v2-02.log",
+      "sha256": "dafc1fbebb299c543b9fc4331ebc7567cad30a45b48ef98373c0a7ec61c3eb1f"
+    }
+  ],
+  "raw": [
+    {
+      "file": "docs/db/evidence/T277-35-v2-02.json",
+      "sha256": "3a24a47deb79ac4682d75689e7e9d55881ab540c67b04b3da723dba8eb09d912"
+    }
+  ]
+}
