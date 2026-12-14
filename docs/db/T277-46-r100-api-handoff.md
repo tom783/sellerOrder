@@ -1,6 +1,6 @@
 # T277-46 R97·R100 최종 소비 변경
 
-이 보고는 이전 `802aac3f9898e02630291a40e6544288cbaeeed4`와 종전 main1015 통합 보고를 대체하는 정책 변경 인계다. [R100 입력](evidence/T277-46-r100-inputs.json)은 PR68 head `5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd`의 SERVICE_SPEC·planning·COPY 바이트를 고정한다. 직접 조회 시 OPEN·mergedAt 없음이며 정책 답 확정과 main 병합 확인을 구분한다. 구성0개 동일 묶음 처리 권고는 R100 확정으로 폐기했다.
+이 보고는 이전 `802aac3f9898e02630291a40e6544288cbaeeed4`와 종전 main1015 통합 보고를 대체하는 정책 변경 인계다. [R100 입력](evidence/T277-46-r100-inputs.json)은 PR68 head `5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd`의 SERVICE_SPEC·planning·COPY 바이트를 고정한다. 처음 입력 고정 시 OPEN·mergedAt 없음이었다. 이후 PR68은 c26897c4dfae8e1be89835d0c1c1f374274db8c3로 병합됐고 최종 head의 정책3파일과 바이트가 같음을 확인해 정상 merge했다. 최초 관찰과 최종 병합 사실을 구분한다. 구성0개 동일 묶음 처리 권고는 R100 확정으로 폐기했다.
 
 | 입력/행 | 현재 DB 저장·소비 | API/BE 인수 차이 |
 | --- | --- | --- |
@@ -21,3 +21,7 @@ main1015의 역사SQL10개·신원 행동/restore/mutation·서버 테스트를 
 새 정책 V1 `r100-v1-04 --record --mutations`는16명령 모두 종료0, 정책 혼합 차수6종/legacy 기본 열·양식13/13 실제 변이·경합·upgrade·catalog 생성을 통과했다. 앞선 V1 세 실패는 준비/다른 guard/중복 fixture 오류로 구분해 보존했고 변이 검출 수에서 제외했다. [검증 기록](T277-46-verification.md)·[V1 JSON](evidence/T277-46-r100-v1-04.json).
 
 최종 V2 전 추가 인수 main은 `22db90998ecc329f1f22a331842d31ac02d7196a`(AUTH-1 포함), 정상 merge는 `a31c56bddeb67d83e394cd857d5a9286d24be41f`다. main 실행 파일37개와 package의 기존 검증 사슬을 보존했다. [802aac3 대비 실제 소비 diff/hash](evidence/T277-46-r100-consumer-diff.json)에 변경 함수2개·같은 공개 signature/권한·같은 DB 컬럼 타입/codec·변경 문서와 SQL의 immutable blob을 고정했다. 새 정책에서 타입 모양은 같아도 정상/오류 의미가 달라 API PR63의 새 head 대조가 필요하다.
+
+최종 재검증 환경: 본 suite DB 이름은 sellerorder_verify_templates로 분리해 AUTH-1이 직접 소유하는 sellerorder_verify_local과 겹치지 않게 했다. 환경 V1에서 드러난 기존 G11 OIDC 시험의 JS Date 두 번 읽기10분+1ms 경계는 DB 전용 시험의 단일 DB clock으로 교정했으며 역사 SQL·TTL 상한/거부·실제 잠금 대기 사례는 유지했다. 이 교정 뒤 같은 새 정책 원인 V2를1회 재실행하고 실패/성공 소스는 별도로 남긴다.
+
+環境 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
