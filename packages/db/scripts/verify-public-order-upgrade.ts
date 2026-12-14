@@ -36,7 +36,16 @@ try {
         assert.equal((await db.query("SELECT count(*)::int n FROM intakes WHERE intake_method='form'")).rows[0].n, 1);
         process.stdout.write("통과 PO17-PREFLIGHT 기존 form 접수/receipt55000·원 사실/history8·DDL 전체 rollback·추정 보정0\n");
       } else {
-        await e.migrate(); await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
+        await db.query("BEGIN"); await db.query("SELECT id FROM order_form_lines WHERE id=$1 FOR UPDATE", [legacy]);
+        const migrating = outcome(e.migrate()); let waited = false;
+        for (let n = 0; n < 200; n++) {
+          waited = (await db.query("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='order_form_lines'::regclass AND mode='AccessExclusiveLock' AND NOT granted) waiting")).rows[0].waiting;
+          if (waited) break;
+          await db.query("SELECT pg_sleep(0.01)");
+        }
+        await db.query("COMMIT"); const migrated = await migrating; assert.ifError(migrated.error);
+        assert(waited, "9번째 ALTER의 실제 table lock 대기 필요");
+        await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
         assert.deepEqual((await db.query(facts)).rows, before.facts);
         const after = (await db.query(functions)).rows;
         for (const old of before.functions) assert.deepEqual(after.find(r => r.oid === old.oid), old);
@@ -44,7 +53,7 @@ try {
         await db.query("BEGIN"); await costContext(db, who, "sellerorder_owner");
         const result = await outcome((async () => { const s = await startSubmission(db, who); await publicLine(db, who, s, 0); })()); await db.query("ROLLBACK");
         guard(result.error, "23514", "so_public_line_guard", "주문서 선택 변경");
-        process.stdout.write("통과 PO17-UPGRADE 지정8→9·재실행/history9·기존 선택/함수 본문/OID/ACL/search_path 보존·옛 snapshot NULL/제출 거부(HTTP409 BE 인수)\n");
+        process.stdout.write("통과 PO17-UPGRADE 지정8→9 실제 ALTER/writer 잠금 대기·재실행/history9·기존 선택/함수 본문/OID/ACL/search_path 보존·옛 snapshot NULL/제출 거부(HTTP409 BE 인수)\n");
       }
       assert.deepEqual((await db.query(facts)).rows, before.facts);
     } finally { await e.close(); }

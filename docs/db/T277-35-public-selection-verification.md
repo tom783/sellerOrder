@@ -42,6 +42,6 @@ Node26.15.0·pnpm12.29.0·PostgreSQL/pg_dump17.12·frozen lockfile을 사용한�
 
 ## 최종 V2·동일 head CI
 
-저장 제약 변경의 최종 V2는 구현 코드를 clean commit으로 고정한 뒤1회 실행한다. 이 문서를 작성한 시점의 V2는0회이며 이후 결과·동일 head CI 링크를 추가한다. 같은 사유의 V2 재실행2회 한도를 유지한다. CI는 PR의 headRefOid와 run headSha가 같고 필수7잡 SUCCESS인 경우만 통과로 보고한다. e2e-smoke의 브라우저 미구현 표시 성공은 실제 브라우저 시험 성공이 아니다.
+저장 제약 변경의 최종 V2는 구현 코드를 clean commit으로 고정한 뒤1회 실행한다. 첫 V2는 고정 구현판에서 DB 제약/clean·history·drift·업그레이드까지 성공한 뒤 보관 upgrade 하네스의 writer/후속 ALTER 교차 대기로55P03 중단됐다([원 로그](evidence/T277-35-v2-01.log)·[JSON](evidence/T277-35-v2-01.json)). 하네스가 보관판 적용 뒤 신규 writer를 commit하고 이후9번째까지 별도 적용하도록 단계 경계를 고쳤다. SQL8개/신규 SQL·저장 의미는 그대로다. 수정한 [보관 하네스 V1](evidence/T277-35-retention-harness-v1-01.log)에서 보관 전 경로·합성 restore·정적 검사가 성공했다. [9번째 ALTER 잠금 V1](evidence/T277-35-migration-lock-v1-01.log)은 기존 선택 writer의 실제 lock 대기→해제 뒤8→9·원본/함수 보존·재실행 성공을 별도로 확인한다. 성공·실패 모두 V2 횟수에 기록하고 첫 재실행을 진행한다. 같은 사유의 V2 재실행2회 한도를 유지한다. CI는 PR의 headRefOid와 run headSha가 같고 필수7잡 SUCCESS인 경우만 통과로 보고한다. e2e-smoke의 브라우저 미구현 표시 성공은 실제 브라우저 시험 성공이 아니다.
 
 핵심 가치 끝 점검: 상품→판매 옵션→listing 관계를 보존하고 선택된 listing을 옵션만으로 합치지 않았다. 상품 ID는 선택 당시 원본으로 남고 변경을 숨기지 않는다. 미상 표시가NULL과 실제0을 구분하며 표시가를 실구매액/입금/이익으로 만들지 않았다. 화면/사용자 흐름은 변경하지 않았다.

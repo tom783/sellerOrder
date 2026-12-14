@@ -18,6 +18,7 @@ const execute = promisify(execFile);
 const db = new pg.Client({ connectionString: url });
 const writer = new pg.Client({ connectionString: url });
 const baseline = await mkdtemp(join(tmpdir(), "sellerorder-t27726-baseline-"));
+const retentionOnly = await mkdtemp(join(tmpdir(), "sellerorder-t27726-through-retention-"));
 const bad = process.argv.includes("--ambiguous");
 const initial = "20261213133000_initial.sql", security = "20261213140000_snapshot_context_and_function_defaults.sql";
 const id = randomUUID;
@@ -37,7 +38,9 @@ try {
   for (const [file, checksum] of [[initial, "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"], [security, "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"]] as const) {
     assert.equal(createHash("sha256").update(await readFile(`migrations/${file}`)).digest("hex"), checksum);
     await copyFile(`migrations/${file}`, join(baseline, file));
+    await copyFile(`migrations/${file}`, join(retentionOnly, file));
   }
+  await copyFile("migrations/20261213143000_order_retention.sql", join(retentionOnly, "20261213143000_order_retention.sql"));
   await command("dbmate", ["--migrations-dir", baseline, "--no-dump-schema", "migrate", "--strict"]);
   const metadataSql = "SELECT proname,proacl,prosecdef,proconfig,pg_get_userbyid(proowner) owner FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY proname";
   const beforeFunctions = (await db.query(metadataSql)).rows;
@@ -83,7 +86,8 @@ try {
   } else {
     await db.query("BEGIN");
     await db.query("SELECT id FROM intakes WHERE id=$1 FOR UPDATE", [manual]);
-    const migrating = command("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"]);
+    // 이 잠금 시험은 보관 revision의 DDL/writer 경계다. 후속 ALTER는 writer commit 뒤 적용한다.
+    const migrating = command("dbmate", ["--migrations-dir", retentionOnly, "--no-dump-schema", "migrate", "--strict"]);
     let waiting = false;
     for (let count = 0; count < 200; count++) {
       waiting = (await db.query("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='intakes'::regclass AND mode='AccessExclusiveLock' AND NOT granted) waiting")).rows[0].waiting;
@@ -105,6 +109,7 @@ try {
     assert(writerWaiting, "대기 DDL 뒤 신규 writer의 실제 table lock 대기 확인 필요");
     await db.query("COMMIT");
     await migrating; await writing; await writer.query("COMMIT");
+    await command("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"]);
     const manualRow = (await db.query("SELECT discarded_at,pii_purge_due_at,record_purge_due_at,discard_event_id FROM intakes WHERE id=$1", [manual])).rows[0];
     assert.equal(manualRow.discarded_at.toISOString(), "2018-12-08T01:00:00.000Z");
     assert.equal(manualRow.record_purge_due_at.toISOString(), "2024-01-07T01:00:00.000Z");
@@ -124,4 +129,4 @@ try {
     await command(process.execPath, ["scripts/generate-types.ts", "--check"]);
     process.stdout.write("통과 직전 보안 revision의 원 사건→시계/정책 backfill·입금 초과 원 기한·사본 소속·NULL 금액/원 사건 bytes·기존 함수 보안 metadata·migration/writer 잠금 직렬화·재실행/history/schema/type 일치\n");
   }
-} finally { await writer.end(); await db.end(); await rm(baseline, { recursive: true }); }
+} finally { await writer.end(); await db.end(); await rm(baseline, { recursive: true }); await rm(retentionOnly, { recursive: true }); }
