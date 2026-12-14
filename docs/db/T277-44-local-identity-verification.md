@@ -1,0 +1,19 @@
+# T277-44 시험용 신원 DB 검증 기록
+
+승인: 개발 총괄 R74, 조사 입력 `756171b` §1~8. 기존9개 migration checksum은 [입력](evidence/T277-44-inputs.json)에 고정했다. 현재 새 migration은 `20261214140000_local_identity.sql` 하나이며 다른 작업 공간/운영 DB는 수정하거나 접속하지 않았다.
+
+| 구분 | 실제 결과 |
+| --- | --- |
+| 스키마 V1 | [schema-v1-01](evidence/T277-44-schema-v1-01.json): 실제 PG17.12, 빈 DB10개 revision 적용·94개 table/schema/권한 snapshot·catalog 타입 생성 성공 |
+| 첫 영향 시험 실패 | [identity-v1-01](evidence/T277-44-identity-v1-01.json): 사건만 남긴 시험의 기대23514보다 지연 FK23503이 먼저 실행되어 assertion 실패. DB 제약은 거부했고 시험의 실제 제약 순서/기존 digest23514 기대를 정정했다. 실패 기록을 보존한다. |
+| 영향 시험 | [identity-v1-02](evidence/T277-44-identity-v1-02.json): 제한 LOGIN signup/owner/reconsent·동의/교체·실제 두 세션 gate/동일 확인/fence/종료 경합·직전9→10 upgrade/오염 preflight 모두 종료0 |
+| 표적 변이 V1 | [mutation-v1-01](evidence/T277-44-mutation-v1-01.json): gate·namespace·OIDC 교차·같은 xid·결과 역참조·현재 접근 gate의6개 변이 각각 검출, 원 함수/OID/ACL 복원 후 정상 대조 재확인 |
+| 마지막 영향 범위 | [final-target-v1-01](evidence/T277-44-final-target-v1-01.json): 추가 역할/로그아웃/두 원인/발급 시각 시험의 실행 결과는 해당 명령별 exit을 기준으로 판단 |
+| 최종 V2 | 아직 실행 전. clean source에서 실제 PG17·제한 LOGIN·`--mutations`·전체 DB/보관·bootstrap/initial/직전판 upgrade·생성물 대조·정적/서버 회귀를 한 번 계획한다. 동일 사유 재실행2회 상한 유지 |
+| PR/CI/병합 | 선행 T277-37은 진행 중이며 현 조사에서 열린 해당 PR이 아직 관찰되지 않았다. PR을 열지 않았고 이번 source CI/main 적용은 미실행 |
+
+검증 환경은 매번 새 `/tmp/sellerorder-t27726-t27744-*` 클러스터·Unix socket 전용·TCP listen 없음·host reject·합성 데이터다. 실제 DB 이름/서버17버전/Unix 접속을 기존 isolated-verification helper가 확인한다. 제한 LOGIN은 NOINHERIT·NOSUPERUSER·NOBYPASSRLS·NOCREATEDB·NOCREATEROLE이며 매 transaction SET LOCAL ROLE을 쓴다. 각 실행 finally에서 자기 클러스터만 fast 종료하고 exit을 남긴다. 연결 문자열/secret을 로그에 출력하지 않는다.
+
+L01~L10 대응은 [승인 입력 시험표](../tech/T277-44-local-identity-db-review.md#6-pg17-검증-계획--현재-전부-미실행)를 역사 입력으로 보존한다. 현재 구현의 gate는 local 분기에만 추가되며 upgrade 시험은 기존 함수 전체 OID/ACL/본문을 대조하고 `so_auth_current_connection`의 한 local 분기를 제거하면 기존 본문과 바이트가 같은지 확인한다. 기존 OIDC는 gate 없는 DB에서 성공한다. 기존 공급가/공개 주문·가입/재동의 본문은 수정하지 않았다.
+
+운영·staging 실제 DB 이름은 INFRA/PROJECT에 없어 R74②의 실제 비중복 대조가 미해결이다. [인계 문서](T277-44-local-identity-handoff.md)에 허용 정규식/실제 원본 부재와 운영 기동 전 local user·연결·확인 사건0 검사까지 기록했다. 앱 HTTP·실제 카카오·production/cloud404/loopback·운영·전체 파기/백업 잔존은 이 DB 시험 결과가 아니다.

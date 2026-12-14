@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.10 검수용 구현판
+# sellerOrder DB 계약 — 0.1.0-draft.11 검수용 구현판
+
+> T277-44/R74 시험용 신원 발급 근거 구현판이다. 지정 조사 `756171b` §1~8의 A안을 승인받아 기존9개 migration을 보존하고 한 revision을 추가한다. 현재 추가 의미는 §15, 실제 시험/미실행·소비 순서는 [인계](../db/T277-44-local-identity-handoff.md)와 [검증 기록](../db/T277-44-local-identity-verification.md)이다. 운영 DB·앱 HTTP·선행 T277-37·현재 PR head CI/병합의 완료를 뜻하지 않는다. 기존 §1~14의 비시험용 의미는 유지한다.
 
 > T277-36 R67 공급가 저장·조회 개발판이다. 지정 main `06089f3`의 기존 migration 7개 및 승인 API draft.6 `8047184`를 소비한다. 현재 공급가 계약은 §14, 승인·실행/미실행은 [R67](../db/evidence/T277-36-r67-approved.md)·[검증 기록](../db/T277-36-supply-cost-verification.md)이다. 아래 draft.9와 이전 기록은 역사 기준이다. BE AUTH-1/공급가 HTTP 및 운영 적용 완료를 뜻하지 않는다.
 
@@ -1733,3 +1735,24 @@ timeout 제안값/lock·CHECK scan·writer 차단·backup/restore의 운영 실�
 PR37 후속은 G11-INBOX-GENERATION-CAS, G11-LOCK-OTHER-USER, G11-CLOSURE-USER-IMMUTABLE(NULL 복귀/현재 연결 변경)로 명명하고 각 표적 변이를 격리 PG에서 확인한다.
 checksum 배열 형식·기존7개 hash·빈 DB/7→8 upgrade·최초 소급/값0/비움/재입력·경합·same-head CI의 실제 상태는 [검증 기록](../db/T277-36-supply-cost-verification.md)이다.
 DB PR이 공급가 HTTP/웹·AUTH-1·실제 카카오·운영·전체 파기 검증을 대신하지 않는다. T277-27/29·전체 파기55000·실제 전체 파기 전 재가입 차단을 유지한다.
+
+## 15. T277-44/R74 시험용 신원 확인 사건
+
+R74는 `756171b` [조사 §1~8](../tech/T277-44-local-identity-db-review.md)의 A안을 승인했다. 물리 revision은 `20261214140000_local_identity.sql` 하나다. 기존9개 SQL/checksum, 일반 OIDC·signup/reconsent receipt·공급가/공개 주문 함수의 본문은 보존한다. 기존 `so_auth_current_connection`에는 아래 local 분기만 추가한다. [PG17 검증/미실행](../db/T277-44-local-identity-verification.md)·[소비/이관 runbook](../db/T277-44-local-identity-handoff.md)을 함께 인수한다.
+
+| 객체 | 추가 저장 계약 |
+| --- | --- |
+| users/연결 namespace | provider는 정확히 `local-test:auth-1`, subject는 `local-test:auth-1:<users.id 정규 UUID>`다. 예약 접두의 대소문자·공백·밑줄/구분자 생략 등 비정규 변형도 예약으로 판정해 정규형 외에는 거부한다. subject 불변·UNIQUE를 유지하며 같은 user의 subject/provider 시험용 여부가 양방향 일치해야 한다. 실제 카카오 sub를 시험용으로 재표현하지 않는다. |
+| `local_identity_verifications` | id PK·user FK·고정 provider/subject snapshot·현재 connection/generation 복합 FK·DB verified_at=consumed_at·현재 xid8·고정 LOCAL-TEST-1·단일 result_session. 같은 user/result 복합 지연 FK와 결과 세션의 역참조를 요구하고 UPDATE/DELETE 불변이다. 독립 pending proof·새 TTL/보존 기간은 없다. |
+| seller_sessions | nullable UNIQUE `local_identity_verification_id`, 같은 user의 사건 복합 지연 FK. 기존 세 원인과 새 원인 네 개 중 정확히 하나다. 새로운 source는 같은 xid/user/현재 연결/정확한 결과 UUID 및 issued_at=verified_at에 결합하며 source 이동은 금지한다. 회수/교체 조기 반환 전 독립 BEFORE guard가 이 검사를 보장한다. |
+| 공통 가입/재동의 | local 첫 신원 확인만 새 원인이다. 뒤의 signup/reconsent receipt·동의 사건·seller/owner·교체·제한 재생은 기존 경로이며 결과 owner는 기존 receipt 원인만 갖는다. signup/reconsent15분·owner12시간·현재판 agree·종료/불명·연결/generation·fresh 시각을 유지한다. |
+| OIDC 분리 | 예약 app의 OIDC 생성과 local verified_user로의 전환/완료를 추가 guard가 거부한다. 일반 OIDC 거래·CAS/TTL·완료 결과의 기존 코드와 검증은 그대로다. |
+| `auth_local_test_gate` | owner 관리 singleton의 DB 이름/OID·등록 시각/신원·고정 revision. migration에는 행0, auth/app/PUBLIC/다른 runtime에는 DML/등록 권한0이다. 이름 `^sellerorder_verify[a-z_]*$`와 실제 DB 이름/OID가 같은 별도 로컬 owner 등록만 허용한다. 조회 부재/실패·잘못된 복사·이름/OID 불일치는42501이다. |
+
+두 새 표는 owner 소유·ENABLE/FORCE RLS다. auth는 자기 user의 확인 사건 SELECT와 입력 열 INSERT만 갖고 DB 생성 시각/xid/revision 쓰기·UPDATE/DELETE·gate 권한은 없다. 고정 search_path와 public 명시 테이블을 사용해 임시표 위장을 거부하고 PUBLIC EXECUTE를 열지 않는다. 런타임 LOGIN은 NOINHERIT/비owner이며 transaction마다 최소 역할을 명시한다.
+
+local user/연결 생성과 local 현재 연결 확인에서만 gate를 검사한다. local gate 공유 잠금은 user→연결 뒤에 추가되며 세션→fence의 기존 상대 순서를 바꾸지 않는다. 해제는 gate만 배타 잠그고 다른 자원을 잠그지 않는다. 해제 commit 뒤 local 세션/receipt 사용과 새 발급은 차단되지만 실제 카카오 분기는 gate 없이 동일하게 동작한다. DB gate는 앱 loopback·production/cloud404·Origin/CSRF·외부 진위 검증을 대체하지 않는다.
+
+운영 허용 행은 만들지 않는다. 운영 기동 전 gate0·예약 local user0·연결0·확인 사건0·runtime 등록/owner 권한0을 검사한다. INFRA/PROJECT에는 운영/staging의 실제 DB 이름이 없어 허용 정규식과의 실제 비중복 대조는 현재 미해결이며 조정자의 사실 확인이 필요하다. 미정 이름을 만들어 검증했다고 하지 않는다.
+
+새 표는 빈 상태·기존 source 열은NULL 확장이다. 예약 namespace 오염은 전역 preflight55000/새 DDL·history 전체 rollback이며 보정/backfill하지 않는다. 확인 사건은 기존 user 인증/동의/세션 근거의 보존·계정 종료/전체 파기 관문(§9·13.5)을 따르고 TTL 삭제나 독립 cleanup 기간/권한을 추가하지 않는다. 전체 계정 파기55000은 유지한다. 새 down은55000·roll-forward만 허용한다. 실제 PG17 catalog로 schema-security·DDL·Kysely 타입을 생성한다.
