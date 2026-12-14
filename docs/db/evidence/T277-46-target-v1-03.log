@@ -1,0 +1,179 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db@3788c6c8eecbf7fe66af1f2b5ce6848aa27631bf · 분류 target-v1-03 · 전용 PG17 /tmp/sellerorder-t27726-t27746-bqptzggj · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t27746-bqptzggj/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27746-bqptzggj/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27746-bqptzggj/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27746-bqptzggj/data -l /tmp/sellerorder-t27726-t27746-bqptzggj/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_local
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 316.688625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.143583ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 113.698167ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 65.082167ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 3.14875ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 1.0745ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 31.69275ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.75175ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.87325ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.521542ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 29.384416ms
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:record
+schema.sql·역할/ACL·migration checksum snapshot 기록
+$ node scripts/schema-snapshot.ts --record
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types
+Kysely 타입 99개 테이블 생성
+$ node scripts/generate-types.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-supplier-template.ts --mutations
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 327.054709ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.410084ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 105.947625ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.246834ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.238208ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 804.958µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.923875ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.280625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.708292ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.676042ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.023792ms
+통과 FORM01 오래된 supplier CAS: 40001
+통과 FORM02 app 판 직접 INSERT: 42501
+통과 FORM02 app 과거 판 변경: 42501
+통과 FORM02 현재 참조 제거: 23514
+통과 FORM03 다른 공급처 현재 참조: 23514
+통과 CODEC 빈 필수: 23514
+통과 CODEC 빈 고정값: 23514
+통과 CODEC 다른 연결 고정값: 23514
+통과 CODEC 알 수 없는 연결: 23514
+통과 CODEC 열 순서 구멍: 23514
+통과 CODEC 숨김 문자열: 23514
+통과 CODEC 중첩 payload: 23514
+통과 CODEC 숫자 글꼴: 23514
+통과 CODEC NULL 밑줄: 23514
+통과 CODEC CSS 색: 23514
+통과 CODEC 위험 폰트 참조: 23514
+통과 CODEC 날짜 null: 23514
+통과 CODEC 날짜 시각: 23514
+통과 CODEC 날짜 대소문자: 23514
+통과 CODEC 날짜 개행: 23514
+통과 CODEC 다른 binding 날짜: 23514
+통과 CODEC 미지원 판: 23514
+통과 FORM04 필수 품목명 미입력: 23514
+통과 FORM04 유효하지 않은 공급처 이름: 23514
+통과 FORM05 동결 snapshot 교체: 23514
+통과 FORM05 동결 포함 줄 변경: 23514
+통과 FORM05 생성 자식 직접 추가: 42501
+통과 FORM05 Job 동결 snapshot 누락: 23514
+통과 FORM05 Job 다른 파일 자산: 23514
+/Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: 입력 공급처/동결 차수 판 불일치
+    at /Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async flush (file:///Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db/packages/db/scripts/g11-fixture.ts:14:46)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db/packages/db/scripts/verify-supplier-template.ts:59:41 {
+  length: 166,
+  severity: 'ERROR',
+  code: '23514',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function so_job_input_complete() line 27 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3927',
+  routine: 'exec_stmt_raise'
+}
+
+Node.js v26.15.0
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db/packages/db
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27726-t27746-bqptzggj/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

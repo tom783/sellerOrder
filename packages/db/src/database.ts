@@ -194,6 +194,35 @@ export interface BatchPreviewAssetsTable {
   batch_revision: ColumnType<string, string, never>;
   asset_id: ColumnType<string, string, never>;
   created_at: ColumnType<Date, Date | undefined, never>;
+  template_snapshot_id: ColumnType<string | null, string | null | undefined, never>;
+}
+
+export interface BatchTemplateLineSnapshotsTable {
+  id: ColumnType<string, never, never>;
+  seller_id: ColumnType<string, never, never>;
+  batch_id: ColumnType<string, never, never>;
+  snapshot_id: ColumnType<string, never, never>;
+  line_id: ColumnType<string, never, never>;
+  order_item_id: ColumnType<string, never, never>;
+  sale_option_id: ColumnType<string | null, never, never>;
+  option_revision: ColumnType<string | null, never, never>;
+  supplier_item_name_text: ColumnType<string | null, never, never>;
+  order_quantity_text: ColumnType<string, never, never>;
+  unit_quantity_text: ColumnType<string | null, never, never>;
+}
+
+export interface BatchTemplateSnapshotsTable {
+  id: ColumnType<string, never, never>;
+  seller_id: ColumnType<string, never, never>;
+  batch_id: ColumnType<string, never, never>;
+  supplier_id: ColumnType<string, never, never>;
+  batch_revision: ColumnType<string, never, never>;
+  template_version_id: ColumnType<string | null, never, never>;
+  template_revision: ColumnType<string | null, never, never>;
+  rule_format_version: ColumnType<number | null, never, never>;
+  batch_date: ColumnType<Date, never, never>;
+  created_at: ColumnType<Date, never, never>;
+  generation_transaction_id: ColumnType<string, never, never>;
 }
 
 export interface BrowserBudgetWindowsTable {
@@ -626,6 +655,7 @@ export interface JobInputSnapshotsTable {
   frozen_at: ColumnType<Date | null, Date | null | undefined, never>;
   created_at: ColumnType<Date, Date | undefined, never>;
   enqueue_transaction_id: ColumnType<string, undefined, never>;
+  template_snapshot_id: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface JobInputStatusesTable {
@@ -1014,6 +1044,17 @@ export interface PoAssignmentsTable {
   updated_at: Generated<Date>;
 }
 
+export interface PoExclusionTemplateColumnsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  exclusion_id: ColumnType<string, string, never>;
+  batch_id: ColumnType<string, string, never>;
+  supplier_id: ColumnType<string, string, never>;
+  template_version_id: ColumnType<string, string, never>;
+  exception_id: ColumnType<string, string, never>;
+  column_position: ColumnType<number, number, never>;
+}
+
 export interface PoExclusionsTable {
   id: Generated<string>;
   seller_id: string;
@@ -1025,6 +1066,7 @@ export interface PoExclusionsTable {
   override_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  template_transaction_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface PoLinesTable {
@@ -1109,6 +1151,7 @@ export interface PurchaseOrdersTable {
   delivery_attempt_id: string | null;
   confirmed_at: Date | null;
   mutation_revision: ColumnType<string, undefined, never>;
+  template_snapshot_id: string | null;
 }
 
 export interface ReconsentCommandReceiptsTable {
@@ -1222,6 +1265,16 @@ export interface RunnerScopeLoginReportsTable {
   check_sequence: string;
   state: "로그인됨" | "로그인필요" | "확인못함";
   accepted_at: Generated<Date>;
+}
+
+export interface SaleOptionSupplierItemsTable {
+  id: ColumnType<string, never, never>;
+  seller_id: ColumnType<string, never, never>;
+  sale_option_id: ColumnType<string, never, never>;
+  supplier_id: ColumnType<string, never, never>;
+  item_name: ColumnType<string, never, never>;
+  confirmed_by_user_id: ColumnType<string, never, never>;
+  confirmed_at: ColumnType<Date, never, never>;
 }
 
 export interface SaleOptionsTable {
@@ -1499,6 +1552,20 @@ export interface SupplierRepliesTable {
   updated_at: Generated<Date>;
 }
 
+export interface SupplierTemplateVersionsTable {
+  id: ColumnType<string, never, never>;
+  seller_id: ColumnType<string, never, never>;
+  supplier_id: ColumnType<string, never, never>;
+  revision: ColumnType<string, never, never>;
+  previous_version_id: ColumnType<string | null, never, never>;
+  rule_format_version: ColumnType<number, never, never>;
+  layout_spec: ColumnType<JsonValue, never, never>;
+  column_specs: ColumnType<JsonValue, never, never>;
+  created_by_user_id: ColumnType<string, never, never>;
+  created_at: ColumnType<Date, never, never>;
+  publish_transaction_id: ColumnType<string, never, never>;
+}
+
 export interface SuppliersTable {
   id: Generated<string>;
   seller_id: string;
@@ -1516,6 +1583,7 @@ export interface SuppliersTable {
   updated_at: Generated<Date>;
   confirmation_due_minutes: number | null;
   mutation_revision: ColumnType<string, undefined, never>;
+  current_template_version_id: string | null;
 }
 
 export interface TrackingReservationsTable {
@@ -1570,6 +1638,8 @@ export interface Database {
   auth_consent_snapshots: AuthConsentSnapshotsTable;
   auth_local_test_gate: AuthLocalTestGateTable;
   batch_preview_assets: BatchPreviewAssetsTable;
+  batch_template_line_snapshots: BatchTemplateLineSnapshotsTable;
+  batch_template_snapshots: BatchTemplateSnapshotsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
   claims: ClaimsTable;
@@ -1619,6 +1689,7 @@ export interface Database {
   outbox_events: OutboxEventsTable;
   platform_control: PlatformControlTable;
   po_assignments: PoAssignmentsTable;
+  po_exclusion_template_columns: PoExclusionTemplateColumnsTable;
   po_exclusions: PoExclusionsTable;
   po_lines: PoLinesTable;
   portal_grants: PortalGrantsTable;
@@ -1631,6 +1702,7 @@ export interface Database {
   runner_devices: RunnerDevicesTable;
   runner_registrations: RunnerRegistrationsTable;
   runner_scope_login_reports: RunnerScopeLoginReportsTable;
+  sale_option_supplier_items: SaleOptionSupplierItemsTable;
   sale_options: SaleOptionsTable;
   sales_listings: SalesListingsTable;
   sales_sources: SalesSourcesTable;
@@ -1648,6 +1720,7 @@ export interface Database {
   supplier_connections: SupplierConnectionsTable;
   supplier_contacts: SupplierContactsTable;
   supplier_replies: SupplierRepliesTable;
+  supplier_template_versions: SupplierTemplateVersionsTable;
   suppliers: SuppliersTable;
   tracking_reservations: TrackingReservationsTable;
   user_consent_events: UserConsentEventsTable;

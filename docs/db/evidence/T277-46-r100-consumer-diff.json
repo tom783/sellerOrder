@@ -1,0 +1,175 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T15:52:35.294030+00:00",
+  "old_head": "802aac3f9898e02630291a40e6544288cbaeeed4",
+  "integrated_main": "22db90998ecc329f1f22a331842d31ac02d7196a",
+  "integration_source_commit": "a31c56bddeb67d83e394cd857d5a9286d24be41f",
+  "policy_input": "docs/db/evidence/T277-46-r100-inputs.json",
+  "changed_functions": [
+    "so_template_snapshot_guard",
+    "so_create_batch_template_snapshot"
+  ],
+  "public_primitives": [
+    {
+      "name": "so_publish_supplier_template",
+      "signature": "CREATE FUNCTION public.so_publish_supplier_template(p_supplier uuid,p_expected bigint,p_layout jsonb,p_columns jsonb,p_format integer DEFAULT 1) RETURNS uuid",
+      "signature_equal": true,
+      "body_equal": true
+    },
+    {
+      "name": "so_set_supplier_item_name",
+      "signature": "CREATE FUNCTION public.so_set_supplier_item_name(p_option uuid,p_supplier uuid,p_expected bigint,p_name text) RETURNS void",
+      "signature_equal": true,
+      "body_equal": true
+    },
+    {
+      "name": "so_create_batch_template_snapshot",
+      "signature": "CREATE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid,p_expected bigint) RETURNS uuid",
+      "signature_equal": true,
+      "body_equal": false
+    },
+    {
+      "name": "so_template_date_text",
+      "signature": "CREATE FUNCTION public.so_template_date_text(d date, f text) RETURNS text",
+      "signature_equal": true,
+      "body_equal": true
+    }
+  ],
+  "public_execute_grants_equal": true,
+  "table_column_types_equal": true,
+  "unchanged_files": [
+    {
+      "path": "docs/db/T277-46-template-codec-v1.md",
+      "sha256": "9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a",
+      "equal_to_802aac3": true
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "sha256": "a8021b6fb9b9003dc6276af115622b0c63d9aabe5ce3767bdf448c34adc82f21",
+      "equal_to_802aac3": true
+    },
+    {
+      "path": "packages/db/scripts/generate-types.ts",
+      "sha256": "9fe7e26006f9e25a43138b9dbd3b37426b04dbe78d02ee7205bc09fd1c06b65f",
+      "equal_to_802aac3": true
+    }
+  ],
+  "changed_consumed_files": [
+    {
+      "path": "docs/contracts/DB.md",
+      "old_sha256": "9eaed4d391f5e482a617b3653ca14c35ae006d4ee09cda1a671113cc8c75c26e",
+      "new_sha256": "6e9f087a6713a41090615721c97263f2ebcea53355f2173cb09f755879e0fd93",
+      "blob": "https://github.com/tom783/sellerOrder/blob/a31c56bddeb67d83e394cd857d5a9286d24be41f/docs/contracts/DB.md"
+    },
+    {
+      "path": "packages/db/migrations/20261214160000_supplier_templates.sql",
+      "old_sha256": "68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7",
+      "new_sha256": "18759b542a2194173292e5b3fb67a6b2e7a5c6e39391ab4a5f000e7f3e5a52dc",
+      "blob": "https://github.com/tom783/sellerOrder/blob/a31c56bddeb67d83e394cd857d5a9286d24be41f/packages/db/migrations/20261214160000_supplier_templates.sql"
+    },
+    {
+      "path": "docs/db/T277-46-runbook.md",
+      "old_sha256": "fc88522cab272910c3faeecf69c31a15596cda20e3f025cd22d4dc0de2c0558b",
+      "new_sha256": "b0cdde26e262678c9483992a5044497f18d3a8a9c3222d96c45bae4beb35eac0",
+      "blob": "https://github.com/tom783/sellerOrder/blob/a31c56bddeb67d83e394cd857d5a9286d24be41f/docs/db/T277-46-runbook.md"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "old_sha256": "82ab0926e8ea130b9eb2d65831eaa3a6da5e12aa5e0a691d3aff88034008a91c",
+      "new_sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3",
+      "blob": "https://github.com/tom783/sellerOrder/blob/a31c56bddeb67d83e394cd857d5a9286d24be41f/packages/db/schema.sql"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "old_sha256": "a72d7764f6bd2fe63d26ebd4678b3e3276ee5d7d65b572807faaba48162b5c5e",
+      "new_sha256": "bb2df858d0d35c265109a26b8eb1ab32b93bd1df68672e6e63e0b2dace90e1bf",
+      "blob": "https://github.com/tom783/sellerOrder/blob/a31c56bddeb67d83e394cd857d5a9286d24be41f/packages/db/schema-security.json"
+    }
+  ],
+  "main_historical_migrations": [
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7"
+    },
+    {
+      "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28"
+    },
+    {
+      "path": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f"
+    },
+    {
+      "path": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050"
+    },
+    {
+      "path": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "path": "packages/db/migrations/20261214140000_local_identity.sql",
+      "sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67"
+    }
+  ],
+  "new_migration_count": 1,
+  "main_executable_files_preserved": [
+    "apps/web/app/v1/[...path]/route.ts",
+    "apps/web/dev-server.ts",
+    "apps/web/development-server.ts",
+    "apps/web/package.json",
+    "apps/web/tsconfig.json",
+    "package.json",
+    "packages/db/scripts/local-identity-ci-mutation.ts",
+    "packages/db/scripts/local-identity-followup.ts",
+    "packages/db/scripts/local-identity-test.ts",
+    "packages/db/scripts/verify-local-identity-followup.ts",
+    "packages/db/scripts/verify-local-identity-mutations.ts",
+    "packages/db/scripts/verify-local-identity-suite.py",
+    "packages/db/scripts/verify-local-identity.ts",
+    "packages/server/src/auth-cookies.test.ts",
+    "packages/server/src/auth-cookies.ts",
+    "packages/server/src/consent-manifest.ts",
+    "packages/server/src/consent-repository.ts",
+    "packages/server/src/identity-sessions.ts",
+    "packages/server/src/index.ts",
+    "packages/server/src/local-identity.ts",
+    "packages/server/src/local-test-consents.test.ts",
+    "packages/server/src/local-test-consents.ts",
+    "packages/server/src/local-test-flag.test.ts",
+    "packages/server/src/local-test-flag.ts",
+    "packages/server/src/local-test-login.test.ts",
+    "packages/server/src/local-test-login.ts",
+    "packages/server/src/local-test-page.ts",
+    "packages/server/src/local-web-server.ts",
+    "packages/server/src/seller-auth-api.ts",
+    "packages/server/src/write-boundary.test.ts",
+    "packages/server/test/auth-fixture.ts",
+    "packages/server/test/auth.integration.test.ts",
+    "packages/server/test/local-consents.integration.test.ts",
+    "packages/server/test/local-next.integration.test.ts",
+    "packages/server/test/local-web.integration.test.ts",
+    "packages/server/test/pg-fixture.ts",
+    "scripts/local.mjs"
+  ],
+  "main_package_subcommands_preserved": true,
+  "new_same_cause_v2_attempt": 1,
+  "new_same_cause_v2_reruns": 0,
+  "xlsx_http_production": "미검증·미실행"
+}

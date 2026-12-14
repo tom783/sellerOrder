@@ -1,0 +1,164 @@
+{
+  "task": "T277-46",
+  "phase": "R79 승인 반영·SQL 전 codec 기술 명세",
+  "recorded_at": "2026-12-14T14:23:06.516789+00:00",
+  "branch": "tom783/T277-46-supplier-template-db",
+  "parent_document_commit": "c1051c06bb927726e751b0f70eef3c7303328739",
+  "schema_baseline_commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+  "observed_origin_main": "2e43d07b320387ad97e43c971bfa717a73e6434f",
+  "scope": {
+    "included": [
+      "불변 양식판·동일 공급처 현재 참조",
+      "옵션+공급처 품목명",
+      "파일 생성판 선택·차수 freeze snapshot",
+      "필수 누락 제외 근거",
+      "닫힌 정적 서식·날짜 codec 판1"
+    ],
+    "excluded": {
+      "task": "T277-54",
+      "work": "DR-016 진단 테이블·보관·전용 시험",
+      "state": "보류"
+    }
+  },
+  "approval": {
+    "review": "R79",
+    "reviewer": "개발 총괄",
+    "approved_commit": "c1051c06bb927726e751b0f70eef3c7303328739",
+    "approved_sections": "2~6",
+    "source": "원장 T277-46과 코디네이터 전달 승인 조건",
+    "messages": [
+      "msg_87815fba6467",
+      "msg_8f3a57ca5ebb"
+    ],
+    "codec_new_review_required": false,
+    "consumer_owner_task": "T277-47",
+    "consumer_conditions": [
+      "파일 자산 ID와 양식판 ID 구분",
+      "전제 잠금 순서·다시 읽기",
+      "제외·예외 원자 저장",
+      "실제 값 공백 검사는 BE"
+    ]
+  },
+  "planning_pr49": {
+    "url": "https://github.com/tom783/sellerOrder/pull/49",
+    "number": 49,
+    "head": "b2f455e56e333b6d2c0eea9fc74adf9fcd7dbe3f",
+    "state_observed": "OPEN",
+    "merged_at_observed": null,
+    "source": "gh pr view 49 및 gh pr diff 49 직접 조회",
+    "files": [
+      {
+        "path": "docs/FUNCTIONAL.md",
+        "commit": "b2f455e56e333b6d2c0eea9fc74adf9fcd7dbe3f",
+        "sha256": "127bae060449185ec57622613ace7747bf41079bcc6ab6022f7971bf2c8b4ec7",
+        "bytes": 42318,
+        "git_blob": "73baca7d66e9f6f53fcf79d25f1589bd35e74648"
+      },
+      {
+        "path": "docs/SERVICE_SPEC.md",
+        "commit": "b2f455e56e333b6d2c0eea9fc74adf9fcd7dbe3f",
+        "sha256": "3810fd8c19874a0bf03891d230e01cae37c818f59fc000c92bd7850bc4723c69",
+        "bytes": 297535,
+        "git_blob": "f5ebffa6a0874ff423cdd8e4bda427c7dea3f350"
+      },
+      {
+        "path": "docs/planning/index.json",
+        "commit": "b2f455e56e333b6d2c0eea9fc74adf9fcd7dbe3f",
+        "sha256": "477f6adeff675898d5dc8adbce1ed08570554081ea4eb558531d5e27b4cd3655",
+        "bytes": 346365,
+        "git_blob": "1259d24fcb86ece8b595f487487511f90f73e314"
+      }
+    ],
+    "requires_main_merge_and_same_content_recheck": true
+  },
+  "date_codec": {
+    "version": 1,
+    "allowed_formats": [
+      "yyyy-MM-dd",
+      "yyyy.MM.dd",
+      "yyyyMMdd",
+      "yyyy/MM/dd"
+    ],
+    "business_source": "purchase_orders.scheduled_at의 Asia/Seoul 날짜",
+    "source_instant": "차수 날짜; 파일 생성 now() 아님",
+    "time_component": false,
+    "xlsx_cell_type": "문자열",
+    "candidate": "원 칸 서식이 네 값 중 하나면 그 값, 아니면 yyyy-MM-dd; 판매자 저장 뒤 적용",
+    "old_empty_allowlist_fallback": "기획 답 이전의 역사 조건이며 현재 적용 안 함"
+  },
+  "predecessor": {
+    "task": "T277-44",
+    "ledger_state": "막힘",
+    "main_merge_confirmed": false,
+    "requires_coordinator_main_commit_handoff": true
+  },
+  "current_policy_files": [
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+      "sha256": "969deab118d3c02a4daacbd02f176c8fbeb3c25f29951256c65af88113f90e54",
+      "git_blob": "c16e3dab3db52e14cde9b9713a64327fa13b1fe1"
+    },
+    {
+      "path": "docs/FUNCTIONAL.md",
+      "commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+      "sha256": "6ecadea419d2c9ef5a0ac45f5c21cbbca01138328a4b0c27d8787172a723bbcc",
+      "git_blob": "d9eaa190d6ce310b47282f766d3bd0c6d9ec8523"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+      "sha256": "8d90a2ad3ad4c219c61c3adbcd65cca279895b4d40d766cce46a919248e7a2b2",
+      "git_blob": "393e4faffe884f4a78a04a9b80b30b9556db9a6a"
+    },
+    {
+      "path": "docs/research/SUPPLIER_FORMS.md",
+      "commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+      "sha256": "d900f45f775546728e8a142ee14af5077379965ad426c08dc48a5576da70ff38",
+      "git_blob": "53640abe8d67a8acc93dfb7b45b3b99aa8e7f9ce"
+    },
+    {
+      "path": "docs/contracts/DB.md",
+      "commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+      "sha256": "dd9445f15e79a4564720951e14c675c36fae0931440e0032e4b26e8d7a4e0a7c",
+      "git_blob": "44cd3e9e92448b679d0694bd7b4577080ec0b19e"
+    }
+  ],
+  "documents": [
+    {
+      "path": "docs/db/T277-46-supplier-template-draft.md",
+      "sha256": "74609b7f832b9ea0c6c0cd7fb29a818680e52fd19166a00164d136969c354e2a",
+      "bytes": 30467
+    },
+    {
+      "path": "docs/db/T277-46-template-codec-v1.md",
+      "sha256": "9bb9051c540eb864fe27157916919a7f2bc1e59a0582111a03c6554ff6fa428a",
+      "bytes": 19826
+    }
+  ],
+  "implementation": {
+    "migration_added": 0,
+    "db_contract_changed": false,
+    "schema_or_app_changed": false,
+    "v2_runs": 0,
+    "pg17_run": false,
+    "remote_ci_run": false
+  },
+  "verification": "문서/출처/링크/목록 대조만; 실제 DB 시험 아님",
+  "document_v1_review": {
+    "result": "로컬 문서 대조 완료",
+    "checks": [
+      "초안/codec 문서 SHA-256 일치",
+      "문서 상대 링크 대상 존재",
+      "PR49 지정 head의 세 기획 파일 SHA-256 일치",
+      "날짜 네 값의 기획 원문/codec 일치",
+      "CODEC-01~15 중복 없이 존재",
+      "DB/앱/API/CI 구현 변경 없음"
+    ],
+    "not_run": [
+      "PG17 불변식",
+      "V2",
+      "원격 CI"
+    ]
+  }
+}

@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.11 검수용 구현판
+# sellerOrder DB 계약 — 0.1.0-draft.13 검수용 구현판
+
+> T277-46/R79·R87 공급처 양식판 저장 구현판이다. 지정 main91f236a(PR52·기획 PR49 병합 포함)의 기존 SQL10개를 보존하고 `20261214160000_supplier_templates.sql` 하나를 추가한다. 현재 저장 계약은 §16, SQL 전 codec 원본은 [판1 명세](../db/T277-46-template-codec-v1.md), 실제 검증과 미실행은 [검증 기록](../db/T277-46-verification.md), 실행/BE 인수는 [runbook](../db/T277-46-runbook.md)을 따른다. DR-016은 별도 T277-54이며 이번 구현에 없다. 운영 실행·실제 xlsx writer·API/BE 통합 완료를 뜻하지 않는다.
 
 > T277-44/R74 시험용 신원 발급 근거 구현판이다. 지정 조사 `756171b` §1~8의 A안을 승인받아 기존9개 migration을 보존하고 한 revision을 추가한다. 현재 추가 의미는 §15, 실제 시험/미실행·소비 순서는 [인계](../db/T277-44-local-identity-handoff.md)와 [검증 기록](../db/T277-44-local-identity-verification.md)이다. R78로 선행 T277-37 병합을 인수했고 이름 배제 책임은 R80을 따른다. 운영 DB·앱 HTTP·현재 PR head CI/병합의 완료를 뜻하지 않는다. 기존 §1~14의 비시험용 의미는 유지한다.
 
@@ -1756,3 +1758,53 @@ local user/연결 생성과 local 현재 연결 확인에서만 gate를 검사�
 운영 허용 행은 만들지 않는다. 운영 기동 전 gate0·예약 local user0·연결0·확인 사건0·runtime 등록/owner 권한0을 검사한다. R80에 따라 **운영 이름 미정, 배제 규칙은 T277-53**이다. 운영·임시 staging·복구에서 `^sellerorder_verify[a-z_]*$` 사용을 배제하는 규칙은 INFRA가 원본이고 CI_PLAN은 실행 위치만 참조한다. DevOps가 적용 전에 실제 이름·실제 연결 대상을 대조하며 T277-55가 실행 문서 후속을 맡는다. R74②는 이 배제 계약으로 충족하도록 조정됐고 T277-44는 T277-53 병합을 기다리지 않는다. 실제 이름을 지어내거나 실제 환경 비중복 대조를 실행했다고 하지 않는다. 선행 T277-37은 R78/[PR45](https://github.com/tom783/sellerOrder/pull/45)의70e8801 병합으로 해소됐다.
 
 새 표는 빈 상태·기존 source 열은NULL 확장이다. 예약 namespace 오염은 전역 preflight55000/새 DDL·history 전체 rollback이며 보정/backfill하지 않는다. 확인 사건은 기존 user 인증/동의/세션 근거의 보존·계정 종료/전체 파기 관문(§9·13.5)을 따르고 TTL 삭제나 독립 cleanup 기간/권한을 추가하지 않는다. 전체 계정 파기55000은 유지한다. 새 down은55000·roll-forward만 허용한다. 실제 PG17 catalog로 schema-security·DDL·Kysely 타입을 생성한다.
+
+## 16. 공급처 양식판·품목명·생성/freeze 저장(T277-46/R79·R87)
+
+### 16.1 입력과 불변 단위
+
+[구현 입력](../db/evidence/T277-46-implementation-inputs.json)은 main91f236a의 SQL10개와 기획 PR49 최종 head8af5477/병합78619ca의 날짜 의미를 고정한다. R79는 c1051c0 §2~6, R87은 dce4f4a의 닫힌 서식 codec 판1과 실제 PG17/변이 검증을 소비한다. 두 초안의 당시 미구현/미병합 문구는 역사 입력이다. 후속 R97·R100과 [PR68 정책 입력](../db/evidence/T277-46-r100-inputs.json)의 head5e526fc를 소비한다. 정책 답은 확정됐고 입력 고정 시 PR68은 OPEN·미병합이다. 이번 절이 현재 계약이며 종전55000 경계는 아래 새 정책으로 대체됐다.
+
+| 모델 | 실제 저장·제약 |
+| --- | --- |
+| `supplier_template_versions` | seller/supplier/id·공급처별 양수 revision UNIQUE, 직전판 FK, rule_format_version=codec 판1, layout_spec/column_specs의 닫힌 CHECK, 대표 복합 FK·DB 시각/xid. 완성행 INSERT 뒤 UPDATE/DELETE 불가. 지연 완료 검사가 현재 참조의 판 계보에 없는 단독 INSERT를 거부 |
+| `suppliers.current_template_version_id` | `(seller,id,current)→versions(seller,supplier,id)` 복합 FK. 같은 저장 xid에서 직전 현재판을 잇는 새 판만 지목. NULL 제거·과거판 재지정·다른 공급처 판 거부. 기존 template_asset_id/과거 자료는 그대로 보존 |
+| `sale_option_supplier_items` | seller+option+supplier UNIQUE·각 FK, 공백 아닌 text 품목명·확인 대표·시각. `skus.supplier_item_code`와 독립. 상속/override로 정해진 현재 공급처에만 저장하며 공급처 변경으로 다른 공급처 이름을 재사용하지 않음 |
+| `batch_template_snapshots` | seller/batch/supplier·생성 기준 batch_revision·선택 version/revision/rule format의 복합 FK·차수 KST batch_date·DB 시각/xid. 판 NULL 묶음은 새 양식 없음의 기본 열 경로다. 예전 파일 자산만 있어도 기본 열 생성이 가능하며 자산을 판으로 추정하거나 출력으로 재사용하지 않음. 원 양식 JSON을 새로 복제하지 않고 불변판을 참조 |
+| `batch_template_line_snapshots` | 같은 seller/batch/snapshot/po_line/order_item FK, 당시 옵션/판·공급처 품목명 text·주문/낱개 수량 text. 같은 생성 xid의 원 사실만 INSERT. 이후 UPDATE/DELETE·늦은 자식 추가 거부. 수취인/배송 메모 사본 없음 |
+| `po_exclusion_template_columns` | 같은 seller/batch/supplier의 **불변 양식판과 column_position 직접 참조**, exclusion·exception FK. 생성 snapshot을 선행으로 요구하지 않아 필수 품목명이 없어도 먼저 제외 가능. required이며 blank/delivery_memo가 아닌 칸만. 제외 최초 xid와 같은 transaction에서 저장하고 칸 근거·해당 item 예외/target 누락 commit 거부 |
+
+`layout_spec`은 정적 행 높이, `column_specs`는 원 위치·머리글·숨김·폭·header/body 서식·BR-019의 우리 값10종/constant/blank·필수·문자 고정값·날짜 표시다. 모든 깊이의 추가 key/타입/enum·자유 수식/스크립트·원 XML/payload를 거부한다. 머리글·binding 중복은 허용하고 열 위치는 연속이다. `delivery_memo`는 필수 표시가 가능하지만 미입력 제외 근거가 될 수 없다. 원본 업로드/다른 시트/자료 줄은 저장 입력이 아니다. 원본 파서와 실제 xlsx 재현 검증은 T277-47 인수다.
+
+### 16.2 제한 쓰기·판과 잠금
+
+app은 새 양식판/품목명/생성 snapshot의 직접 DML 권한이 없고 tenant RLS SELECT만 갖는다. 세 primitive는 고정 search_path의 owner 정의자로 실행하며 현재 seller 범위를 먼저 검사한다. 다른 역할/PUBLIC에는 실행·고정값 SELECT를 부여하지 않는다. 양식 저장/품목명 저장은 현재 대표 FK와 G11 `so_auth_current_connection`으로 user/연결/종료/local gate를 검사·잠근다. 세션·현재 필수 동의판/Origin/CSRF는 기존 공통 BE 인증 transaction의 책임이며 별도 owner 세션을 합성하지 않는다.
+
+| primitive | 의미 |
+| --- | --- |
+| `so_publish_supplier_template(supplier,expected,layout,columns,format=1)→uuid` | supplier root를 잠근 뒤 expected mutation_revision CAS, 새 불변판+현재 참조 원자 저장. 실제 supplier root 정확히1 증가. 저장 실패/충돌 전체 rollback. 편집 후보/취소는 호출하지 않음 |
+| `so_set_supplier_item_name(option,supplier,expected,name?)` | supplier→product→option root 정렬 잠금·소속 다시 읽기·option CAS. NULL은 해당 관계 삭제, 같은 문자값은 무변경. 실제 변경은 기존 option→product/listing root 전파 |
+| `so_create_batch_template_snapshot(batch,expected)→uuid` | supplier/product/option/item/batch의 정렬 root 집합 잠금 후 집합·batch CAS 재확인. 생성 때의 현재 양식판과 비수취인 행 사실을 고정. 제외된 행은 출력 snapshot에 넣지 않음. 생성 자체는 batch 판을 올리지 않음 |
+| `so_template_date_text(date,format)→text` | 승인된 날짜 네 형식만 고정 분기로 반환. 사용자 format을 SQL formatter로 실행하지 않음 |
+
+전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 단일 구성의 낱개 수량은 주문 수×units를 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 기존 주문 수×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다. 다른 공급처 SKU가 섞인 구성은23514다.
+
+### 16.3 생성 파일·freeze·Job과 제외
+
+양식판은 **파일 생성 시각**에 선택한다. 출력 날짜는 그 시각의 now()가 아니라 `purchase_orders.scheduled_at`의 Asia/Seoul 날짜다. DB가 batch_date를 발급하며 시각은 출력하지 않는다. date_display는 정확히 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyyMMdd`, `yyyy/MM/dd`이고 날짜 binding에서 필수·다른 binding에서는NULL이다. 업로드 칸과 일치하는 형식/기본 yyyy-MM-dd는 후보이며 판매자가 저장해야 적용한다. 전화·우편번호·수량·날짜·`=`로 시작하는 글도 모두 문자 셀로 쓰는 것은 writer 인수다.
+
+`batch_preview_assets.template_snapshot_id`는 같은 batch/생성 판을 참조하고 snapshot당 파일 한 개다. 생성 전제의 batch/option 판이 바뀌면 새 파일 연결을40001로 거부한다. 이미 만든 파일과 snapshot은 현재 양식/품목명을 바꿔도 유지한다. freeze의 `purchase_orders.template_snapshot_id`는 실제 선택한 생성판이며 기존 template_revision과도 일치해야 한다. freeze 뒤 선택 FK 변경은 거부한다. 전량 제외 snapshot은 파일 연결·freeze를23514로 거부하고 BE가 TRN-PO-15로 취소한다.
+
+`job_input_snapshots.template_snapshot_id`는 동결 차수와 같아야 하고 `template_file_id`는 그 snapshot에 연결된 실제 file_assets ID다. 기존 파일ID를 양식판 UUID로 바꾸지 않는다. 기존 batch/freeze/template_revision 검사를 유지하며 시각은 INSERT SELECT 등으로 DB 마이크로초까지 보존한다. JS Date 왕복으로 frozen_at을 절삭해 재조립하지 않는다. Job 재시도/재인수는 원 snapshot을 유지한다.
+
+새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 기존 다른 reason/kind를 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 MAPPING_INCOMPLETE로 제외한다.
+
+freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그고 다시 읽은 뒤 batch를 갱신한다. 단순 BEFORE trigger의 SELECT만으로 서비스 전체 잠금 순서를 보장했다고 하지 않는다. 실제 제한 연결 경합은 DB 시험으로 재현하고 HTTP/파일 I/O transaction 인수는 T277-47이 소유한다.
+
+### 16.4 보존·기존판·개방
+
+기존10개 SQL은 수정하지 않고 새5개 테이블·nullable FK를 확장한다. 과거 양식 asset/판 숫자를 현재판으로 backfill하지 않는다. 기존 NULL snapshot은 미상으로 남고 새 default snapshot의 NULL 판과 구별한다. 새 판이 없는 공급처는 예전 asset 존재와 무관하게 기본 열 내려받기만 허용하며 예전 자산을 읽어 출력하지 않는다. 카카오 엑셀 공유 차단과 COPY.md의 예전 양식 안내는 API/BE 인수다. 원본 파일을 다시 열어 변환하지 않는다. 정제 고정값에 보내는 사람 개인정보가 있을 수 있어 PII 없음으로 일괄 선언하지 않는다. 생성 파일은 BR-009의 기존 membership/가림 시계, 설정/역사판은 기존 참조·계정 전체 파기 관문을 따르며 임의 독립 보관 기간은 추가하지 않는다. 전체파기55000·T277-27/29 경계를 유지한다. DR-016은 별도 T277-54다.
+
+실제 PG17 catalog에서 schema/security/types를 생성하고 기존 역사 upgrade는 당시10개 범위에 고정해 보존한다. 새 down은55000·roll-forward만 허용한다. API/BE의 원본 미보관·미지원 서식 거부·정적 속성 출력·문자 셀·재인가·제외 원자 저장을 인수하기 전 새 writer를 개방하지 않는다. 운영 실행/독립 검수/병합은 별도다.
+
+R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 실행한다. root 집합 재확인·오래된 snapshot 직접 동결·날짜 다섯 번째 값·묶음 빈칸/필수 제외·구성0개·다른 snapshot 미리보기 Job 연결(M08)·INSERT override(M17)를 실제 PG17에서 정상→변이→복원 정상으로 확인한다. 새5표의 불변 trigger를 우회하는 제한 파기 경로는 T277-27 선행이며 이번 migration에서 개방하지 않는다.

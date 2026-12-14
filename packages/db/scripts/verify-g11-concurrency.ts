@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
-import { activate, closeAccount, context, flush, id, insert, login, subject, submit, type Context, type Policy, type Subject } from "./g11-fixture.ts";
+import { activate, closeAccount, context, flush, id, login, subject, submit, type Context, type Policy, type Subject } from "./g11-fixture.ts";
 import { blocked, environment, guard, outcome } from "./g11-test-env.ts";
 
 const e = await environment("authrace");
@@ -92,7 +92,11 @@ try {
     const { p, u } = await seed(`oidc-${expiresDuringWait}`);
     await root.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
     const state = id(), cookie = id();
-    const tx = await insert(root, "oidc_login_transactions", { provider_app_ref: "합성", state_hash: state, nonce_hash: id(), login_cookie_hash: cookie, issued_at: new Date(), expires_at: new Date(Date.now() + (expiresDuringWait ? 1800 : 600000)), state: "pending" });
+    // 같은 DB 시각에서 두 경계를 계산한다. JS 시계 두 번 읽기의 +1ms가 TTL 상한을 넘기지 않는다.
+    const tx = (await root.query(`WITH tick AS MATERIALIZED (SELECT clock_timestamp() at)
+      INSERT INTO oidc_login_transactions(provider_app_ref,state_hash,nonce_hash,login_cookie_hash,issued_at,expires_at,state)
+      SELECT '합성',$1,$2,$3,at,at+$4::interval,'pending' FROM tick RETURNING id`,
+    [state, id(), cookie, expiresDuringWait ? "1800 milliseconds" : "10 minutes"])).rows[0].id as string;
     await root.query("COMMIT");
     for (const c of [left, right]) {
       await begin(c, u, p); await c.query("SELECT set_config('app.oidc_state_hash',$1,true),set_config('app.oidc_cookie_hash',$2,true)", [state, cookie]);

@@ -1,0 +1,245 @@
+{
+  "task": "T277-46",
+  "phase": "저장 계약 초안",
+  "recorded_at": "2026-12-14T14:10:29.071141+00:00",
+  "checkout": "/Users/hellground/orca/workspaces/sellerOrder/T277-46-supplier-template-db",
+  "branch": "tom783/T277-46-supplier-template-db",
+  "baseline_commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+  "remote_main": "70887965d022ee527b320b2a3be5c8bf7c3035c0",
+  "planning_pr": {
+    "number": 44,
+    "url": "https://github.com/tom783/sellerOrder/pull/44",
+    "state": "MERGED",
+    "head": "7d70c0507c4df8289343a93c1edad32e9d5c8e4b",
+    "merge_commit": "1e7df5605e7b594bd48bfb9ace5286bac8a5eda6",
+    "merged_at": "2026-12-14T14:01:06Z"
+  },
+  "planning_version": "r7-draft-2026-12-12",
+  "db_contract_heading": "# sellerOrder DB 계약 — 0.1.0-draft.10 검수용 구현판",
+  "predecessor": {
+    "task": "T277-44",
+    "ledger_state": "진행 중",
+    "r74_source": "work show T277-44의 메모와 R74 답 요약",
+    "r74_review_commit": "756171b403bb81379434167fc12ec527a5382c19",
+    "scope": "T277-44 저장안 승인만 확인; T277-46 승인 아님",
+    "main_merge_confirmed": false,
+    "r74_review_file": {
+      "path": "docs/tech/T277-44-local-identity-db-review.md",
+      "commit": "756171b403bb81379434167fc12ec527a5382c19",
+      "sha256": "271e9c1d1137ac0377e2a6430bd65736028cc530d486968d73f118a858959c65",
+      "bytes": 25028,
+      "git_blob": "43e48bd7766cf2f01ea93766aeed9b150bb1f528",
+      "sections_read": "1~8"
+    }
+  },
+  "policy_gaps": [
+    "DR-016 30일 뒤 삭제는 제안 상태이며 시계 원점/백업 경계 미정",
+    "발주 날짜 표시 형식의 구체 허용 표현 미정",
+    "진단 기계 식별자 구체 허용 정의 미정"
+  ],
+  "migration_count": 9,
+  "scope": "초안·변경표·제약·검증 계획만; migration 및 확정 DB 계약 미수정",
+  "verification": "입력 대조만 실행; PG17/V2/원격 CI 미실행",
+  "files": [
+    {
+      "path": "PROJECT.md",
+      "sha256": "62bae3b943d52e83daae629e2b954700d1052a168162ce151be7b9c0e357e354",
+      "bytes": 3244,
+      "git_blob": "dd054910e301c4a28555ce10a1d36c4e9979ea9f"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "88a2284c89cc712c7944c92f827cbd9c5f236b048d448164bea050b83d9e4833",
+      "bytes": 741,
+      "git_blob": "5e003a8f0f0619d8bc1da957e8ac05148e1005f7"
+    },
+    {
+      "path": "wiki/index.md",
+      "sha256": "3fdc9bf52f4e757fc82976e5ed72810b377a6dc7d97370f5e62bd58d8debb0b4",
+      "bytes": 5205,
+      "git_blob": "2e94af122b4140ffc227a8a4a156cfe28b2a0378"
+    },
+    {
+      "path": "docs/CORE_VALUE.md",
+      "sha256": "1ca43f3ca778011d1edf65fa571323d06d132ebb125c8211e869d7df0ab75e1c",
+      "bytes": 6350,
+      "git_blob": "05034ab8409eebe1ec63f0e699614f80a1971011"
+    },
+    {
+      "path": "docs/FUNCTIONAL.md",
+      "sha256": "6ecadea419d2c9ef5a0ac45f5c21cbbca01138328a4b0c27d8787172a723bbcc",
+      "bytes": 42136,
+      "git_blob": "d9eaa190d6ce310b47282f766d3bd0c6d9ec8523"
+    },
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "sha256": "969deab118d3c02a4daacbd02f176c8fbeb3c25f29951256c65af88113f90e54",
+      "bytes": 296941,
+      "git_blob": "c16e3dab3db52e14cde9b9713a64327fa13b1fe1"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "sha256": "8d90a2ad3ad4c219c61c3adbcd65cca279895b4d40d766cce46a919248e7a2b2",
+      "bytes": 346151,
+      "git_blob": "393e4faffe884f4a78a04a9b80b30b9556db9a6a"
+    },
+    {
+      "path": "docs/research/SUPPLIER_FORMS.md",
+      "sha256": "d900f45f775546728e8a142ee14af5077379965ad426c08dc48a5576da70ff38",
+      "bytes": 3206,
+      "git_blob": "53640abe8d67a8acc93dfb7b45b3b99aa8e7f9ce"
+    },
+    {
+      "path": "docs/contracts/DB.md",
+      "sha256": "dd9445f15e79a4564720951e14c675c36fae0931440e0032e4b26e8d7a4e0a7c",
+      "bytes": 402690,
+      "git_blob": "44cd3e9e92448b679d0694bd7b4577080ec0b19e"
+    },
+    {
+      "path": "docs/contracts/API.md",
+      "sha256": "937d518ce36ec0d2137aa4191bb401abe8a8b95faf384b3afcf133a4f95a3008",
+      "bytes": 249434,
+      "git_blob": "1c810167616f6ef28a8e3526bfdeca2bcd06ac09"
+    },
+    {
+      "path": "docs/contracts/openapi.yaml",
+      "sha256": "dfe481b2173b9870cb49c0c14f4d3dad1c9729e7b73eadd79a4c522c18ef71d7",
+      "bytes": 1043956,
+      "git_blob": "b0441a844b7a6e46f5c344046b880bc598eccda0"
+    },
+    {
+      "path": "packages/db/schema.sql",
+      "sha256": "3633d50ffa2f4b2336ebcdb14661fd8db082b8a7e1026239bf60c4261821ca99",
+      "bytes": 654795,
+      "git_blob": "e32f6c6c70315d0132c297537fe21386d60fe9af"
+    },
+    {
+      "path": "packages/db/schema-security.json",
+      "sha256": "eb3b48687748c89487f25db4a0d8ba68852b027e87fc9dcfd89e54a384ca901b",
+      "bytes": 62362,
+      "git_blob": "557ee6ecb08764d6b10b8c9287bd0738c2838283"
+    },
+    {
+      "path": "packages/db/src/database.ts",
+      "sha256": "a897916e760c95bb21af660ed3c7cf33950565c169a0710123768dea05278394",
+      "bytes": 52859,
+      "git_blob": "891e7a42f20a7a3cb2ab7efeabe342c95d22db5a"
+    },
+    {
+      "path": "packages/db/package.json",
+      "sha256": "3ab83b0cb4b61a88439cc348ce2da96406a78957b57d3f932b82486abffebb9b",
+      "bytes": 2457,
+      "git_blob": "2749c011f95688cdde99452d0310f47c6cefe730"
+    },
+    {
+      "path": "packages/db/scripts/isolated-verification.ts",
+      "sha256": "35ddecc95ce43589aab033df8b7b3e2efe1be6ed981d70a5a91de88228172a0d",
+      "bytes": 1363,
+      "git_blob": "44771d1121ec5c4277b300e2c1763fee8c11d22d"
+    },
+    {
+      "path": "packages/db/scripts/verify-migrations.ts",
+      "sha256": "3ee4197d0fb6732cca0a4f8c74a62278ae55eddd71cc3b6f8861b389408608de",
+      "bytes": 9333,
+      "git_blob": "9df8421ffcef9cd5566ec5e961a692b7cd8f7dda"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09.ts",
+      "sha256": "5ad51eab6bbffd3aac7ca23709562c15cc15b059ed36b42f041a4f952a765b9e",
+      "bytes": 42973,
+      "git_blob": "a818984c9e3e50831e3c9de81f5a495bb4343e6d"
+    },
+    {
+      "path": "packages/db/scripts/verify-g09-concurrency.ts",
+      "sha256": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518",
+      "bytes": 12971,
+      "git_blob": "f15b7699a7661d6617990881dae8a1e7f18da2c2"
+    },
+    {
+      "path": "tools/toss-poc/src/client.ts",
+      "sha256": "922cb2f0c45c8b7458cc9f7214db24c0b29f64e9597806c7fb5489e1e58913a3",
+      "bytes": 10848,
+      "git_blob": "09ea26d143b2383b80ca9ea834654c1a1cc351f1"
+    },
+    {
+      "path": "tools/toss-poc/src/shape.ts",
+      "sha256": "0196eef8e09c4df4ac636af7fedb24271de13318f36546bdd7168e71078eed0f",
+      "bytes": 4444,
+      "git_blob": "9db0d65816f6d8b0459fe60edac5d64480eacd9e"
+    },
+    {
+      "path": "docs/tech/CI_PLAN.md",
+      "sha256": "c30578d13d5161caf53348cf38caf98b8354eb45fde7cf03e5da13898db46cae",
+      "bytes": 50102,
+      "git_blob": "b72442b38a6eca9571a37a5430b43a71364a52ce"
+    },
+    {
+      "path": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "bytes": 245815,
+      "git_blob": "a7850ffb2823dedaff51e7ed7981e8b721b5a131"
+    },
+    {
+      "path": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "bytes": 4763,
+      "git_blob": "7a59567e1f15da033d84754dcdb669e7d99649f9"
+    },
+    {
+      "path": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "bytes": 108077,
+      "git_blob": "651d335c77f9dc1b51fc3170ab50ff9a9276aa6a"
+    },
+    {
+      "path": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "bytes": 109700,
+      "git_blob": "05f15bc67fb9688b559e1d276daae04739c49743"
+    },
+    {
+      "path": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "bytes": 19638,
+      "git_blob": "772f96ae0122eb24623ea057a55cd5ec2b3b0fc0"
+    },
+    {
+      "path": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "bytes": 3168,
+      "git_blob": "e47b17e0f99673b4252d054d03b260480da0f9c2"
+    },
+    {
+      "path": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "bytes": 52492,
+      "git_blob": "eb4a07272d92cf71ca0b43e8bf186c86e1c60470"
+    },
+    {
+      "path": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050",
+      "bytes": 9520,
+      "git_blob": "7b8e5f684f91c9a408bffb5369d8f0699bd2504a"
+    },
+    {
+      "path": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc",
+      "bytes": 15586,
+      "git_blob": "882ae3d75d3cc52c4b9ec7210ae899bdb649b754"
+    }
+  ],
+  "draft_static_review": {
+    "result": "로컬 문서 대조 완료",
+    "checks": [
+      "고정 입력 31개 SHA-256 일치",
+      "기획 전이/수용 사례 ID 존재",
+      "초안 상대 링크 대상 존재"
+    ],
+    "not_run": [
+      "PG17 실제 DB 시험",
+      "V2",
+      "원격 CI"
+    ],
+    "implementation_changed": false
+  }
+}

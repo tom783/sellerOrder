@@ -1,0 +1,51 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T15:47:41.857393+00:00",
+  "authority": "개발 총괄의 PR68 정책 지시·R97 조건부 수정·R100 구성0개 확정",
+  "main_consumed": "1015cdf2be8d139cdf02091e14f9a22e0315589a",
+  "planning_pr": "https://github.com/tom783/sellerOrder/pull/68",
+  "planning_head": "5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd",
+  "planning_observed_state": "OPEN",
+  "planning_observed_merged_at": null,
+  "policy_confirmed": true,
+  "main_merge_confirmed": false,
+  "files": [
+    {
+      "path": "docs/SERVICE_SPEC.md",
+      "sha256": "9e2605931759ec89ea11c6ded5c1df94f0b4d57bf4a66aba0e02a89c8459c61d",
+      "blob": "https://github.com/tom783/sellerOrder/blob/5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd/docs/SERVICE_SPEC.md"
+    },
+    {
+      "path": "docs/planning/index.json",
+      "sha256": "e659c84e567ab69e382b8491546f2553be2efb037d11b26b9aabd1e832dcd036",
+      "blob": "https://github.com/tom783/sellerOrder/blob/5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd/docs/planning/index.json"
+    },
+    {
+      "path": "docs/COPY.md",
+      "sha256": "36616ca633569265e4be997661a8a7be64e0541dd8df5d92683cc36e279e3ae7",
+      "blob": "https://github.com/tom783/sellerOrder/blob/5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd/docs/COPY.md"
+    }
+  ],
+  "zero_components": "R100 확정·MAPPING_INCOMPLETE·필수 여부 무관 해당 주문 제외/매칭 필요·빈칸 전송 금지",
+  "one_component": "주문 개수×구성 수량",
+  "multiple_components": "선택 칸 NULL→writer 문자 빈칸·필수 칸 해당 주문 제외/예외 원자 저장",
+  "legacy": "새 양식판 없음이면 기본 열·예전 자산 미사용·카카오 엑셀 공유 불가·COPY 예전 양식 안내",
+  "prior_provisional_zero_advice": "동일 묶음 처리 권고는 R100 확정으로 폐기·구현 기준으로 사용하지 않음",
+  "v2_cause": "R100 정책과 R97 실제 표적 변이/CI 경로 반영",
+  "prior_runs": [
+    {
+      "cause": "최초 구현",
+      "attempts": 2,
+      "reruns": 1,
+      "correction": "탭/줄바꿈 nonblank"
+    },
+    {
+      "cause": "main1015 검증 실행 코드 통합·종전 정책",
+      "attempts": 1,
+      "reruns": 0,
+      "result": "32명령 종료0·새 정책 결과로 사용하지 않음"
+    }
+  ],
+  "new_cause_v2_attempts_planned": 1,
+  "same_cause_reruns": 0
+}
