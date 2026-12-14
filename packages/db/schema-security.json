@@ -42,7 +42,7 @@
     },
     {
       "file": "20261214160000_supplier_templates.sql",
-      "sha256": "14d7d5d342f091a1764f00dd49e3974a43b96398e85b94a0fe3df09107cbafb2"
+      "sha256": "68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7"
     }
   ],
   "schema": [
@@ -2612,6 +2612,14 @@
     },
     {
       "proname": "so_template_keys",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_template_nonblank",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [

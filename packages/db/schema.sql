@@ -3220,11 +3220,11 @@ DECLARE c jsonb; pos bigint:=0; header_found boolean:=false; k text; binding tex
   OR NOT public.so_template_number(c->'width_chars',0) OR jsonb_typeof(c->'binding') IS DISTINCT FROM 'string'
   OR NOT coalesce(public.so_template_keys(c->'style',ARRAY['header','body']),false) THEN RETURN false; END IF;
   IF NOT public.so_template_style_valid(c->'style'->'header') OR NOT public.so_template_style_valid(c->'style'->'body') THEN RETURN false; END IF;
-  header_found:=header_found OR btrim(c->>'header')<>''; binding:=c->>'binding';
+  header_found:=header_found OR public.so_template_nonblank(c->>'header'); binding:=c->>'binding';
   IF binding NOT IN ('recipient_name','recipient_phone','recipient_postal_code','recipient_address','delivery_memo','supplier_item_name','order_quantity','unit_quantity','order_item_number','purchase_order_date','constant','blank') THEN RETURN false; END IF;
   IF binding='blank' AND (c->>'required')::boolean THEN RETURN false; END IF;
   IF binding='constant' THEN
-   IF jsonb_typeof(c->'constant_value') IS DISTINCT FROM 'string' OR btrim(c->>'constant_value')='' THEN RETURN false; END IF;
+   IF jsonb_typeof(c->'constant_value') IS DISTINCT FROM 'string' OR NOT public.so_template_nonblank(c->>'constant_value') THEN RETURN false; END IF;
   ELSIF c->'constant_value'<>'null'::jsonb THEN RETURN false; END IF;
   IF binding='purchase_order_date' THEN
    IF jsonb_typeof(c->'date_display') IS DISTINCT FROM 'string' OR (c->>'date_display') NOT IN ('yyyy-MM-dd','yyyy.MM.dd','yyyyMMdd','yyyy/MM/dd') THEN RETURN false; END IF;
@@ -3345,6 +3345,16 @@ CREATE FUNCTION public.so_template_keys(p jsonb, names text[]) RETURNS boolean
  SELECT jsonb_typeof(p)='object' AND (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(p)='object' THEN p ELSE '{}'::jsonb END) k)
   =(SELECT array_agg(n ORDER BY n) FROM unnest(names) n)
 $$;
+
+
+--
+-- Name: so_template_nonblank(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_template_nonblank(p text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog'
+    AS $$ SELECT coalesce(p ~ '[^[:space:]]',false) $$;
 
 
 --
@@ -3478,7 +3488,7 @@ DECLARE f jsonb; v jsonb; b jsonb; a jsonb; side jsonb; k text; BEGIN
  IF NOT coalesce(public.so_template_keys(p,ARRAY['font','fill','border','alignment']),false) THEN RETURN false; END IF;
  f:=p->'font'; v:=p->'fill'; b:=p->'border'; a:=p->'alignment';
  IF NOT coalesce(public.so_template_keys(f,ARRAY['name','size_pt','bold','italic','strike','underline','color_argb']),false)
- OR jsonb_typeof(f->'name') IS DISTINCT FROM 'string' OR btrim(f->>'name')=''
+ OR jsonb_typeof(f->'name') IS DISTINCT FROM 'string' OR NOT public.so_template_nonblank(f->>'name')
  OR (f->>'name') ~ '[[:cntrl:]<>/\\:]' OR NOT public.so_template_number(f->'size_pt',0) OR (f->>'size_pt')::numeric=0
  OR jsonb_typeof(f->'underline') IS DISTINCT FROM 'string' OR (f->>'underline') NOT IN ('none','single','double','singleAccounting','doubleAccounting')
  OR NOT coalesce(public.so_template_color(f->'color_argb'),false) THEN RETURN false; END IF;
@@ -5953,7 +5963,7 @@ CREATE TABLE public.sale_option_supplier_items (
     item_name text NOT NULL,
     confirmed_by_user_id uuid NOT NULL,
     confirmed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT sale_option_supplier_items_item_name_check CHECK ((btrim(item_name) <> ''::text))
+    CONSTRAINT sale_option_supplier_items_item_name_check CHECK (public.so_template_nonblank(item_name))
 );
 
 ALTER TABLE ONLY public.sale_option_supplier_items FORCE ROW LEVEL SECURITY;

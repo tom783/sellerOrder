@@ -4,6 +4,8 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
 -- supplier-template/v1: SQL 전에 고정한 T277-46-template-codec-v1.md의 닫힌 표현.
+CREATE FUNCTION public.so_template_nonblank(p text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$ SELECT coalesce(p ~ '[^[:space:]]',false) $$;
 CREATE FUNCTION public.so_template_keys(p jsonb, names text[]) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT jsonb_typeof(p)='object' AND (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(p)='object' THEN p ELSE '{}'::jsonb END) k)
@@ -25,7 +27,7 @@ DECLARE f jsonb; v jsonb; b jsonb; a jsonb; side jsonb; k text; BEGIN
  IF NOT coalesce(public.so_template_keys(p,ARRAY['font','fill','border','alignment']),false) THEN RETURN false; END IF;
  f:=p->'font'; v:=p->'fill'; b:=p->'border'; a:=p->'alignment';
  IF NOT coalesce(public.so_template_keys(f,ARRAY['name','size_pt','bold','italic','strike','underline','color_argb']),false)
- OR jsonb_typeof(f->'name') IS DISTINCT FROM 'string' OR btrim(f->>'name')=''
+ OR jsonb_typeof(f->'name') IS DISTINCT FROM 'string' OR NOT public.so_template_nonblank(f->>'name')
  OR (f->>'name') ~ '[[:cntrl:]<>/\\:]' OR NOT public.so_template_number(f->'size_pt',0) OR (f->>'size_pt')::numeric=0
  OR jsonb_typeof(f->'underline') IS DISTINCT FROM 'string' OR (f->>'underline') NOT IN ('none','single','double','singleAccounting','doubleAccounting')
  OR NOT coalesce(public.so_template_color(f->'color_argb'),false) THEN RETURN false; END IF;
@@ -73,11 +75,11 @@ DECLARE c jsonb; pos bigint:=0; header_found boolean:=false; k text; binding tex
   OR NOT public.so_template_number(c->'width_chars',0) OR jsonb_typeof(c->'binding') IS DISTINCT FROM 'string'
   OR NOT coalesce(public.so_template_keys(c->'style',ARRAY['header','body']),false) THEN RETURN false; END IF;
   IF NOT public.so_template_style_valid(c->'style'->'header') OR NOT public.so_template_style_valid(c->'style'->'body') THEN RETURN false; END IF;
-  header_found:=header_found OR btrim(c->>'header')<>''; binding:=c->>'binding';
+  header_found:=header_found OR public.so_template_nonblank(c->>'header'); binding:=c->>'binding';
   IF binding NOT IN ('recipient_name','recipient_phone','recipient_postal_code','recipient_address','delivery_memo','supplier_item_name','order_quantity','unit_quantity','order_item_number','purchase_order_date','constant','blank') THEN RETURN false; END IF;
   IF binding='blank' AND (c->>'required')::boolean THEN RETURN false; END IF;
   IF binding='constant' THEN
-   IF jsonb_typeof(c->'constant_value') IS DISTINCT FROM 'string' OR btrim(c->>'constant_value')='' THEN RETURN false; END IF;
+   IF jsonb_typeof(c->'constant_value') IS DISTINCT FROM 'string' OR NOT public.so_template_nonblank(c->>'constant_value') THEN RETURN false; END IF;
   ELSIF c->'constant_value'<>'null'::jsonb THEN RETURN false; END IF;
   IF binding='purchase_order_date' THEN
    IF jsonb_typeof(c->'date_display') IS DISTINCT FROM 'string' OR (c->>'date_display') NOT IN ('yyyy-MM-dd','yyyy.MM.dd','yyyyMMdd','yyyy/MM/dd') THEN RETURN false; END IF;
@@ -114,7 +116,7 @@ CREATE INDEX supplier_current_template_fk ON public.suppliers(seller_id,id,curre
 
 CREATE TABLE public.sale_option_supplier_items (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, sale_option_id uuid NOT NULL, supplier_id uuid NOT NULL,
- item_name text NOT NULL CHECK(btrim(item_name)<>''), confirmed_by_user_id uuid NOT NULL, confirmed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ item_name text NOT NULL CHECK(public.so_template_nonblank(item_name)), confirmed_by_user_id uuid NOT NULL, confirmed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(seller_id,id), UNIQUE(seller_id,sale_option_id,supplier_id),
  FOREIGN KEY(seller_id,sale_option_id) REFERENCES public.sale_options(seller_id,id),
  FOREIGN KEY(seller_id,supplier_id) REFERENCES public.suppliers(seller_id,id),
@@ -438,7 +440,7 @@ END LOOP; END $$;
 GRANT INSERT ON public.po_exclusion_template_columns TO sellerorder_app;
 -- 검증/생성 helper의 PUBLIC 실행을 열지 않고 런타임 진입점만 app에 준다.
 DO $$ DECLARE r record; BEGIN FOR r IN SELECT oid::regprocedure sig FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN
- ('so_template_keys','so_template_number','so_template_color','so_template_style_valid','so_template_codec_valid','so_template_date_text','so_template_immutable','so_template_owner','so_template_version_guard','so_template_pointer_guard','so_template_publish_complete','so_template_snapshot_guard','so_template_snapshot_complete','so_publish_supplier_template','so_set_supplier_item_name','so_create_batch_template_snapshot','so_template_binding_guard','so_template_exclusion_guard','so_template_exclusion_complete','so_template_exclusion_identity') LOOP
+ ('so_template_nonblank','so_template_keys','so_template_number','so_template_color','so_template_style_valid','so_template_codec_valid','so_template_date_text','so_template_immutable','so_template_owner','so_template_version_guard','so_template_pointer_guard','so_template_publish_complete','so_template_snapshot_guard','so_template_snapshot_complete','so_publish_supplier_template','so_set_supplier_item_name','so_create_batch_template_snapshot','so_template_binding_guard','so_template_exclusion_guard','so_template_exclusion_complete','so_template_exclusion_identity') LOOP
  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,sellerorder_auth,sellerorder_app,sellerorder_cleanup,sellerorder_connector,sellerorder_delivery',r.sig);
 END LOOP; END $$;
 GRANT EXECUTE ON FUNCTION public.so_publish_supplier_template(uuid,bigint,jsonb,jsonb,integer),public.so_set_supplier_item_name(uuid,uuid,bigint,text),public.so_create_batch_template_snapshot(uuid,bigint),public.so_template_date_text(date,text) TO sellerorder_app;

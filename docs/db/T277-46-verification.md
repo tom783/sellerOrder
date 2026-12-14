@@ -21,6 +21,8 @@
 
 테스트가 보장한 것은 SQL/FK/UNIQUE/CHECK/권한·불변 snapshot·문자값·KST 날짜·원자 제외/예외·빈 파일 차단이다. 실제 원본 두 xlsx의 스타일 파싱/보존·문자 셀/수식 없음·원 파일 미보관·외부 전송/업로드·HTTP/BE의 인증/재인가·공백 검사는 T277-47 인수이며 아직 이 결과로 검증하지 않았다. 다중 구성의 낱개 수량은 임의 합산하지 않고55000으로 닫는다. 운영/staging 실행·독립 검수/병합도 이 기록과 구분한다. DR-016은 T277-54라서 이번 검증 대상이 아니다.
 
-최종 V2는 clean source `d10c44dfcd892da0222cb013f938a0b1e4f4f7b5`에서 **첫 실행 32명령 전부 종료0**이다. [실행 JSON](evidence/T277-46-v2-01.json)·[로그](evidence/T277-46-v2-01.log)·[최종 source 대조](evidence/T277-46-final-source.json)를 남겼다. 실제 PG17.12에서 양식 변이5/5·local identity 변이6/6, 전체 db:verify·migration/initial upgrade·보관/restore·schema/types·lint/typecheck/unit·서버 integration/contract·build·기획/CI 분류·클러스터 종료까지 성공했다. V2 재실행은0회이며 실행한 코드 136파일과 기존 SQL10개의 바이트가 최종 파일과 모두 같다.
+첫 V2는 clean source `d10c44dfcd892da0222cb013f938a0b1e4f4f7b5`에서 **첫 실행 32명령 전부 종료0**이다. [실행 JSON](evidence/T277-46-v2-01.json)·[로그](evidence/T277-46-v2-01.log)·[최종 source 대조](evidence/T277-46-final-source.json)를 남겼다. 실제 PG17.12에서 양식 변이5/5·local identity 변이6/6, 전체 db:verify·migration/initial upgrade·보관/restore·schema/types·lint/typecheck/unit·서버 integration/contract·build·기획/CI 분류·클러스터 종료까지 성공했다. 이 실행 당시 재실행은0회였으며 코드136파일/기존SQL10개를 대조했다. 이후 아래 공백 보강으로 새 소스 검증이 필요해졌다.
 
 최신 main7eaa146의 공통 쓰기 경계 보강을 merge해 검증했고 앱/API/CI를 수기 수정하지 않았다. PR 전 지정 wiki-flush 도구로 대기1줄을 같은 브랜치에 반영했다. 실제 운영·xlsx writer는 미실행이며 독립 검수/병합은 개발 총괄 소유다. 원격7잡은 PR의 현재 head/headSha를 대조해 별도 추가한다.
+
+공백 보강 V1: 첫 V2 뒤 자체 점검에서 btrim이 탭/줄바꿈만인 값을 놓치는 것을 발견해 nonblank 판정을 공통화했다. 명세의 공백 아닌 글을 구현한 교정으로, 고정값/전체 머리글/품목명 음성을 추가했다. [whitespace-v1-01](evidence/T277-46-whitespace-v1-01.json)의 정상/codec18음성·경합·업그레이드·변이5/5·schema/type 생성 모두 종료0이다. 이 새 코드의 최종 V2 재실행은1회로 계획하며 기존 성공/실패 근거를 보존한다.

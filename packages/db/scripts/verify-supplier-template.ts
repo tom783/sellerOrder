@@ -18,6 +18,7 @@ try {
   await reject(db, "FORM03 다른 공급처 현재 참조", "23514", () => db.query("UPDATE suppliers SET current_template_version_id=$1 WHERE id=$2", [v1, a.secondSupplier]));
   const invalid: [string, (x: ReturnType<typeof columns>) => void][] = [
     ["빈 필수", x => { x[0]!.binding = "blank"; }], ["빈 고정값", x => { x[4]!.constant_value = "  "; }],
+    ["탭/줄바꿈만인 고정값", x => { x[4]!.constant_value = " \t\n"; }], ["공백뿐인 전체 머리글", x => { for (const c of x) c.header = " \t\n"; }],
     ["다른 연결 고정값", x => { x[0]!.constant_value = "원문 은닉"; }], ["알 수 없는 연결", x => { x[0]!.binding = "script"; }],
     ["열 순서 구멍", x => { x[0]!.position = 2; }], ["숨김 문자열", x => { (x[0] as unknown as Record<string, unknown>).hidden = "true"; }],
     ["중첩 payload", x => { Object.assign(x[0]!.style.body, { raw_xml: "<원본/>" }); }],
@@ -34,6 +35,7 @@ try {
   assert.equal((await db.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [a.supplier])).rows[0].n, 1);
   await reject(db, "FORM04 필수 품목명 미입력", "23514", () => snapshot(db, a));
   const optionBefore = await revision(db, "sale_options", a.option); await name(db, a, "000품목 x 2");
+  await reject(db, "FORM04 공백뿐인 품목명", "23514", () => name(db, a, " \t\n"));
   assert(BigInt(await revision(db, "sale_options", a.option)) > BigInt(optionBefore));
   const noOp = await revision(db, "sale_options", a.option); await name(db, a, "000품목 x 2"); assert.equal(await revision(db, "sale_options", a.option), noOp);
   await reject(db, "FORM04 유효하지 않은 공급처 이름", "23514", () => db.query("SELECT so_set_supplier_item_name($1,$2,$3,'잘못된 이름')", [a.option, a.secondSupplier, noOp]));
@@ -118,6 +120,6 @@ try {
   await reject(root, "FORM08 전부 제외 빈 파일 금지", "23514", () => preview(root, c, empty));
   await reject(root, "FORM08 전부 제외 동결 금지", "23514", () => root.query("UPDATE purchase_orders SET template_snapshot_id=$1,template_revision=1,frozen_at=clock_timestamp() WHERE id=$2", [empty, c.batch]));
   await root.query("COMMIT");
-  process.stdout.write(`통과 FORM01~08·CODEC 타입/키16음성·날짜4종·KST·제한 LOGIN/RLS·불변판/현재참조/문자 snapshot, 진단 미구현·실제 writer 미검증\n`);
+  process.stdout.write(`통과 FORM01~08·CODEC 타입/키18음성·날짜4종·KST·제한 LOGIN/RLS·불변판/현재참조/문자 snapshot, 진단 미구현·실제 writer 미검증\n`);
   assert(v2);
 } finally { await e.close(); }
