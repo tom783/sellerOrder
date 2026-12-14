@@ -17,6 +17,7 @@
     "unit": "pnpm -r --if-present unit",
     "ci:integration": "pnpm --filter @sellerorder/server integration",
     "ci:contract": "pnpm --filter @sellerorder/server contract",
+    "ci:web-build-smoke": "pnpm --filter @sellerorder/server web-build-smoke",
     "test": "pnpm unit",
     "build": "pnpm -r --if-present build"
   },
