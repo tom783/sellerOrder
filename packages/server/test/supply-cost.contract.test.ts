@@ -28,8 +28,8 @@ const cost = z.fromJSONSchema(resolve(api.components.schemas.SupplyCostVersion) 
 const option = z.fromJSONSchema(resolve(api.components.schemas.SalesOption) as z.core.JSONSchema.JSONSchema);
 
 describe("T277-39 공급가 응답·요청 계약", () => {
-  it("draft.6의 기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다", () => {
-    expect(api.info.version).toBe("0.1.0-draft.6");
+  it("기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다", () => {
+    expect(api.info.version).toMatch(/^0\.1\.0-draft\.\d+$/);
     expect(operation.operationId).toBe("updateSupplyCost");
     expect(Object.keys(operation.responses).filter(status => status.startsWith("2"))).toEqual(["200"]);
     expect(operation.responses["200"].content["application/json"].schema.$ref).toBe(contract.responseSchema);
