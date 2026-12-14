@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
 > 작업 T277-47 · API 판 `0.1.0-draft.7` · **계약 검토판, 구현 승인 아님**
-> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49·R79 승인 초안 및 개발 중 DB draft.12/실제 migration·PG17 V1 증거를 대조했다. 최종 clean V2·DB 승인 적용판 확인은 대기한다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
+> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49·R79 승인 초안 및 DB PR #64 고정 head의 최종 PG17 V2·source/migration 증거를 대조했다. DB 독립 판정/병합과 운영 적용은 별도다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
 
 ## 1. 근거·판·범위
 
@@ -70,7 +70,7 @@ PR 개설 전 원격을 다시 조회하고 공통 쓰기 경계 후속 [PR #55]
 
 DB 작업공간의 `git show`로 승인 `c1051c06bb927726e751b0f70eef3c7303328739` §2~6과 `dce4f4a672500638075ed17dc3f7b22f4e9d8c8d`의 draft.2·codec 판1 및 원장 R79 답 전문을 읽었다. R87의 PR #52·#49 병합 인수를 확인했으며 최초 초안 공개 시점에는 승인 초안 의미만 대조했다. 이후 실제 개발판 대조는 아래 추가 기록과 구별하고, 최종 확인도 같은 API head를 기준으로 한다. DB 원본·서버/파서/writer·화면·시각 작업·DR-016/T277-54는 수정하지 않는다. 12/14 시각 작업 보류를 API 계약 보류로 넓히지 않는다.
 
-초안 PR 공개 후 실제 구현 `5a4f8172ea08e7fd5dc2ea865da01965206b274f`·통합판 `d10c44d`를 읽기 전용으로 추가 대조했다. 개발 중 [DB draft.12 §16](https://github.com/tom783/sellerOrder/blob/5a4f8172ea08e7fd5dc2ea865da01965206b274f/docs/contracts/DB.md)과 새 migration `20261214160000_supplier_templates.sql`, target-v1-06·upgrade-v1-02의 PG17 종료0 증거를 소비한다. 누락 칸 근거는 생성 전에 제외할 수 있도록 **생성 snapshot 없이 불변 양식판에 직접 연결**하며, legacy 자산만 있을 때 새 default 생성을 막는 실제 저장 경계를 계약에 맞췄다. 이는 개발 중 실제 저장판 대조이며 최종 clean V2·DB PR CI/독립 검수·승인 적용 완료와 구별한다.
+지정된 저장 비교 대상은 [DB 초안 PR #64](https://github.com/tom783/sellerOrder/pull/64)의 확인된 head `f45c2f8af20abefbdd413f544bfdda63df0274a5`다. [DB draft.12 §16](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/contracts/DB.md)·[runbook](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/T277-46-runbook.md)·새 migration `20261214160000_supplier_templates.sql`과 [최종 source JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-final-source.json)·[V2 JSON](https://github.com/tom783/sellerOrder/blob/f45c2f8af20abefbdd413f544bfdda63df0274a5/docs/db/evidence/T277-46-v2-01.json)을 직접 읽었다. clean source `d10c44d`에서 실제 격리 PG17.12 V2 --mutations 32명령 종료0·136파일 source·양식 변이5/5를 확인했고, 기존 API `0e89d55`의 codec/DTO·root 선잠금·생성/freeze/Job·직접 누락 근거·미선택/default/legacy/다중 구성 실패와 재대조해 의미 불일치0이다. API/DB PR은 조회 시점에 모두 초안이며 DB 독립 판정/병합·운영 적용은 이 증거와 구별한다. 이후 PR 재조회에서 공백 보강 head `802aac3f9898e02630291a40e6544288cbaeeed4`를 확인해 [새 최종 source](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-final-source-v2-02.json)·[V2-02](https://github.com/tom783/sellerOrder/blob/802aac3f9898e02630291a40e6544288cbaeeed4/docs/db/evidence/T277-46-v2-02.json)도317개 확인으로 별도 대조했다. clean source `ec21ba3`에서32명령·136파일·양식 변이5/5가 다시 성공했으며 전체 V2는2회, 코드 교정에 따른 재실행은1회다. 새 migration hash는 `68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7`로 첫 판과 구별한다. API의 기존 고정값/품목명 공백 거부·DTO 의미는 그대로이며 최신판 대조도 불일치0이다.
 
 기존 operationId·공통 오류/권한/헤더·SupplyCost wire를 유지한다. 새 operation과 DTO의 추가, `supplier_template` 원본 자산 업로드 종료 및 공급처 자산 참조 쓰기 제한은 소비자 전환이 필요한 계약 변경이다. 엄격한 구 응답 검증기·실행기와 새 writer는 함께 개방하지 않고 지원판 확인 후 전환한다. 생성 타입/클라이언트·양식 mock 생성기는 기준 저장소에 없어 재생성 산출물은 없고, 기존 공통 타입과 계약 시험을 실행해 영향 범위를 확인한다.
 
@@ -1576,7 +1576,7 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 
 ### 검증 범위와 남은 의존성
 
-검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/개발 중 실제 DB/최종 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. d10c44d의 실제 저장 계약/SQL·개발 중 PG17 V1 증거와는 아래34개 확인으로 DTO 의미 불일치0을 대조했다. 최종 T277-46 clean V2·같은 DB PR head CI·독립 검수판이 확보되면 **동일 API head**에서 다시 대조한 뒤 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
+검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/개발 중 실제 DB/최종 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. 기존 API0e89d55에서 DB PR64의 지정 f45c2f8 source/SQL·PG17 V2를314개, 공백 보강802aac3의 최종 V2-02를317개 확인으로 대조해 DTO 의미 불일치0을 확인했다. 계약의 요청·응답·권한·헤더 의미를 유지한 최종 API head에서도 같은 대조를 실행하며 API CI 결과·DB 독립 판정/병합과 분리해 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
 
 | 실제 로컬 실행 | 결과·범위 |
 | --- | --- |
@@ -1584,10 +1584,11 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 | `python -m openapi_spec_validator docs/contracts/openapi.yaml` | OpenAPI3.1 파싱 성공 |
 | `npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal` | 오류0·기존 경고14. 추가 schema 예시와 조건부 제약을 포함해 검증 |
 | JSON Schema2020-12·FormatChecker 보조 대조 | 856개 확인: schema178개 메타, operationId157개 유일(신규6), 신규 schema25개, 경계/예시·범위 밖 경로/공통 오류·인증·헤더 불변·승인 codec/시나리오 대조. 실행 스크립트/출력은 PR 증거에 보존 |
-| 실제 DB 개발판 대조 보조 스크립트 | d10c44d의 DB draft.12 §16·migration과34개 확인, DTO 의미 불일치0. target-v1-06(15명령)·upgrade-v1-02(16명령)의 종료0과 SQL SHA-256 `14d7d5d342f091a1764f00dd49e3974a43b96398e85b94a0fe3df09107cbafb2`가 실제 커밋 SQL과 일치. 동료의 개발 중 PG17 V1 증거를 읽은 것이며 최종 clean V2/운영 적용 완료가 아님 |
+| 최종 DB V2/source 대조 보조 스크립트 | 고정 PR64 head f45c2f8, clean 실행 d10c44d의 PG17.12 V2 --mutations32명령 종료0·136파일 source를314개 확인으로 대조, DTO 의미 불일치0. SQL SHA-256 `14d7d5d342f091a1764f00dd49e3974a43b96398e85b94a0fe3df09107cbafb2`·codec·기존 SQL10개 바이트 일치. 동료의 실제 격리 실행 증거 대조이며 독립 DB 판정/병합·운영 적용과 별도 |
+| 조회 시점 최신 DB source 대조 | 802aac3·clean ec21ba3의 V2-02 32명령 종료0·136파일·양식 변이5/5를317개 확인으로 대조, 불일치0. 공백만인 고정값/머리글/품목명 거부 보강이며 새 SQL hash는 `68db950f8e0b74c3aa5a38495c56cff99511880cf7d6a0917ff9cce7581144e7`. API 기존 공백 거부 규칙과 일치, 독립 DB 승인/병합 별도 |
 | `pnpm lint`, `pnpm typecheck` | 로컬 정적 검사·전체 타입 검사 통과 |
 | `python3 scripts/ci/check-planning.py`, `python3 -m unittest discover -s scripts/ci -p test_scope.py`, `git diff --check` | 기획 원장/투영/hash 일치·scope 회귀7건·공백 검사 통과 |
 
-원장 `project wiki-flush sellerOrder --into <이 워크트리>` 실행 결과 대기 줄은0이었다. 실제 저장/PG17과 동일 head 원격7잡 CI의 판정은 로컬 결과와 분리해 PR에 갱신한다.
+원장 `project wiki-flush sellerOrder --into <이 워크트리>` 실행 결과 대기 줄은0이었다. 최종 DB V2 증거 대조와 동일 API head 원격7잡 CI 판정은 분리해 PR에 갱신한다. YAML 비교에서 요청·응답·헤더·권한의 의미 변경0을 확인했고 Batch/File 기존 조건문의 따옴표·배열 들여쓰기8줄만 원 서식으로 복원했다. 기존 노드의 불필요한 위치 이동은 없으며 큰 삭제/추가 묶음은 반복 구조에 따른 diff 표시로 구분한다.
 
 CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확인하고, 누락 주문/예외에 상품·옵션 맥락을 유지한다. 공급처별 한 번 전송은 보존하고 새 최상위 작업 구조/시각 흐름을 만들지 않는다. 금액·모름/0·차액 의미와 기존 판매처 정책은 바꾸지 않는다. 결정 변경이 없는 계약 작업이므로 결정 위키는 편집하지 않으며 PR 개설 시 원장 wiki-flush의 대기 줄만 현재 워크트리에 반영한다.
