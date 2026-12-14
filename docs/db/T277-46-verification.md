@@ -30,3 +30,5 @@
 최종 V2 `v2-02 --v2 --mutations`는 clean source `ec21ba33dc6b34443f807838786316c47c578a90`에서 **32명령 모두 종료0**이다. [실행 JSON](evidence/T277-46-v2-02.json)·[로그](evidence/T277-46-v2-02.log)·[최종 source 대조](evidence/T277-46-final-source-v2-02.json)를 근거로 한다. 실제 PG17.12의 전체 DB/권한·별도 연결 경합·원자 제외/예외·불변 snapshot·KST 문자 날짜·10→11/initial 업그레이드·보관/복원·양식 변이5/5·local identity 변이6/6·schema/types·서버 integration/contract·정적 검사·빌드를 다시 통과했다. 실행 전후 코드136파일과 기존 migration10개의 hash가 일치하며, 신규 migration은1개다. 전체 V2는2회, 첫 성공 이후 코드 교정에 따른 재실행은1회다.
 
 핵심 가치 점검: 품목명은 상품 아래 판매 옵션+공급처에 귀속되고, 상품/옵션 root revision을 전파해 발주 대상 변경을 탐지한다. 상품별 주문 line을 snapshot으로 보존하며 보내기는 기존 공급처 차수 단위를 유지한다(P3·P8). 미확인 품목명·legacy 양식판·다중 구성 수량을 추정하지 않는다(P6). 화면·금액 표현은 변경하지 않았다.
+
+PR 갱신 때 최신 main `3ec41430d8a7c124b10e75d512e7b752cb08dfe4`의 문서8개를 인수했다. 유일 충돌인 도구 위키 기록은 git union 병합으로 양쪽 원문을 보존했다. BR-019·BEH-FORM은 이전 main과 같은 바이트이고, 토스 연락처 미제공 시 기존 필수칸 누락 처리라는 새 설명은 BE 인수 사항이다. 실행 코드/SQL/워크플로136파일은 최종 V2 소스와 모두 같아 전체 V2를 추가 반복하지 않았으며 기획 동기화·CI 분류 검사와 diff 검사를 종료0으로 재확인했다. [문서 통합 대조](evidence/T277-46-main-document-integration.json).

@@ -1,0 +1,60 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T15:22:33.248288+00:00",
+  "integration_commit": "7ab1a5d426fb7c17436fdf1b549c179f5b8a8e0d",
+  "integrated_main": "3ec41430d8a7c124b10e75d512e7b752cb08dfe4",
+  "previous_main": "7eaa146d62e1699119b9df3bd0eb97310c3468ee",
+  "changes": "main 문서8개만 인수·wiki/log.md 유일 충돌은 git merge-file --union으로 양쪽 기존 줄 보존",
+  "code_matches_v2_source": "ec21ba33dc6b34443f807838786316c47c578a90",
+  "source_file_count": 136,
+  "all_source_hashes_unchanged": true,
+  "policy_sections": [
+    {
+      "section": "### BEH-FORM",
+      "sha256": "7e7568691f1d4d103a80cc852fa4105f17fe054577b05c2a7a1f5bc7a701f55d",
+      "unchanged": true
+    },
+    {
+      "section": "<a id=\"BR-019\"",
+      "sha256": "c3b0a60bd3aac4880b997620ab5fd9e07eeea30feba8b8824b1ca6e33fc34bd2",
+      "unchanged": true
+    }
+  ],
+  "latest_policy": "토스 연락처는 판매처 제공 안심번호만 사용·없으면 BR-019 필수칸 누락 처리(BE 소유). DB 칸 허용 목록/날짜4형식/저장 의미 변경 없음",
+  "v2_reruns": 1,
+  "additional_full_v2": false,
+  "reason": "실행 코드/SQL/워크플로136파일 바이트가 최종 V2와 일치하므로 문서 통합 뒤 기획 동기화·CI 분류 검사만 재확인",
+  "commands": [
+    {
+      "command": [
+        "python3",
+        "scripts/ci/check-planning.py"
+      ],
+      "exit": 0,
+      "output": "기획 원장·부록·원본 hash 일치(파일 변경 없음).\n"
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/ci",
+        "-p",
+        "test_*.py"
+      ],
+      "exit": 0,
+      "output": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.436s\n\nOK\n"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "output": ""
+    }
+  ]
+}
