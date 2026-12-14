@@ -8,8 +8,10 @@
 | 첫 영향 시험 실패 | [identity-v1-01](evidence/T277-44-identity-v1-01.json): 사건만 남긴 시험의 기대23514보다 지연 FK23503이 먼저 실행되어 assertion 실패. DB 제약은 거부했고 시험의 실제 제약 순서/기존 digest23514 기대를 정정했다. 실패 기록을 보존한다. |
 | 영향 시험 | [identity-v1-02](evidence/T277-44-identity-v1-02.json): 제한 LOGIN signup/owner/reconsent·동의/교체·실제 두 세션 gate/동일 확인/fence/종료 경합·직전9→10 upgrade/오염 preflight 모두 종료0 |
 | 표적 변이 V1 | [mutation-v1-01](evidence/T277-44-mutation-v1-01.json): gate·namespace·OIDC 교차·같은 xid·결과 역참조·현재 접근 gate의6개 변이 각각 검출, 원 함수/OID/ACL 복원 후 정상 대조 재확인 |
-| 마지막 영향 범위 | [final-target-v1-01](evidence/T277-44-final-target-v1-01.json): 추가 역할/로그아웃/두 원인/발급 시각 시험의 실행 결과는 해당 명령별 exit을 기준으로 판단 |
-| 최종 V2 | 아직 실행 전. clean source에서 실제 PG17·제한 LOGIN·`--mutations`·전체 DB/보관·bootstrap/initial/직전판 upgrade·생성물 대조·정적/서버 회귀를 한 번 계획한다. 동일 사유 재실행2회 상한 유지 |
+| 마지막 영향 범위 | [final-target-v1-01](evidence/T277-44-final-target-v1-01.json): 추가 역할/로그아웃/두 원인/발급 시각·변이·경합·9→10 upgrade까지 모두 종료0 |
+| 첫 V2 실패 | [v2-01](evidence/T277-44-v2-01.json), source `62f4f79`: 변이6/6·전체 db:verify·schema/type 대조는 종료0. db:verify:migrations의 기존 R58 최신 이력9 고정 assertion에서 실제10과 불일치해 종료1. 이후 보관/정적/서버/빌드는 미실행이며 전수 통과가 아니다. 클러스터 종료0 |
+| 이관 기대값 교정 V1 | [upgrade-v1-01](evidence/T277-44-upgrade-v1-01.json): R58/R59의 전체 최신 history는 실제 파일 수로, 과거 공급가7→9/공개8→9는 원래9개 checksum 대상에 고정했다. 기존 보존 assertion은 유지하며9→10 추가는 전용 시험으로 검증한다. 교정4시험+local upgrade+initial up/down/up/자료 upgrade·schema/type 모두 종료0 |
+| 최종 V2 재실행 | clean source에서 두 번째 V2를 실행할 예정이며 실제 결과를 별도 기록한다. 동일 사유 재실행2회 상한 유지 |
 | PR/CI/병합 | 선행 T277-37은 진행 중이며 현 조사에서 열린 해당 PR이 아직 관찰되지 않았다. PR을 열지 않았고 이번 source CI/main 적용은 미실행 |
 
 검증 환경은 매번 새 `/tmp/sellerorder-t27726-t27744-*` 클러스터·Unix socket 전용·TCP listen 없음·host reject·합성 데이터다. 실제 DB 이름/서버17버전/Unix 접속을 기존 isolated-verification helper가 확인한다. 제한 LOGIN은 NOINHERIT·NOSUPERUSER·NOBYPASSRLS·NOCREATEDB·NOCREATEROLE이며 매 transaction SET LOCAL ROLE을 쓴다. 각 실행 finally에서 자기 클러스터만 fast 종료하고 exit을 남긴다. 연결 문자열/secret을 로그에 출력하지 않는다.

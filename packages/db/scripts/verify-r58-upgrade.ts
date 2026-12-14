@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -17,6 +17,7 @@ const old = [
   ["20261213143000_order_retention.sql", "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a"],
   ["20261214021000_g09_core.sql", "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187"],
 ] as const;
+const latestHistory=(await readdir("./migrations")).filter(file=>file.endsWith(".sql")).length;
 const four = await mkdtemp(join(tmpdir(), "sellerorder-r58-four-")), three = await mkdtemp(join(tmpdir(), "sellerorder-r58-three-"));
 const clients: pg.Client[] = [], logins: string[] = [];
 const id = randomUUID;
@@ -82,10 +83,10 @@ try {
   assert.deepEqual(after.filter(r => r.transition_id !== "TRN-ORD-34"), before);
   assert.deepEqual((await good.query(functionSql)).rows[0], functionBefore);
   assert.deepEqual((await good.query("SELECT row_to_json(e) original FROM state_events e ORDER BY id")).rows, eventsBefore);
-  assert.equal((await good.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
+  assert.equal((await good.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, latestHistory);
   await good.query(preflight); await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   await run([process.execPath, "scripts/schema-snapshot.ts"], goodUrl); await run([process.execPath, "scripts/generate-types.ts", "--check"], goodUrl);
-  process.stdout.write(`통과 R58 직전4revision→9 upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·신규1행·schema/security/types\n`);
+  process.stdout.write(`통과 R58 직전4revision→${latestHistory} upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·신규1행·schema/security/types\n`);
   const a = await seed(bad, false); await seed(bad, true);
   assert.equal((await bad.query("SELECT count(*)::int n FROM fulfillment_runs WHERE state='이행중단' AND stopped_at IS NULL")).rows[0].n, 1);
   const checkedTables = ["claims", "fulfillment_runs", "order_items", "state_events", "supplier_connections"];

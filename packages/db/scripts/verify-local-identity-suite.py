@@ -12,6 +12,7 @@ parser.add_argument("label")
 parser.add_argument("--v2", action="store_true")
 parser.add_argument("--mutations", action="store_true")
 parser.add_argument("--record", action="store_true")
+parser.add_argument("--upgrade-only", action="store_true")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
@@ -71,13 +72,16 @@ try:
     if args.record:
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:record"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:types"])
-    scripts = ["verify-local-identity-mutations.ts"] if args.v2 and args.mutations else ([] if args.v2 else ["verify-local-identity.ts", "verify-local-identity-concurrency.ts", "verify-local-identity-upgrade.ts"])
+    scripts = (["verify-r58-upgrade.ts", "verify-r59-upgrade.ts", "verify-supply-cost-upgrade.ts", "verify-public-order-upgrade.ts", "verify-local-identity-upgrade.ts"] if args.upgrade_only else (["verify-local-identity-mutations.ts"] if args.v2 and args.mutations else ([] if args.v2 else ["verify-local-identity.ts", "verify-local-identity-concurrency.ts", "verify-local-identity-upgrade.ts"])))
     for script in scripts:
         if (repo / "packages/db/scripts" / script).exists():
             command = ["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script]
             if args.mutations and script == "verify-local-identity.ts":
                 command.append("--mutations")
             run(command)
+    if args.upgrade_only:
+        fresh("sellerorder_verify_initial")
+        run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/verify-migrations.ts", "--from-initial"])
     if args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])

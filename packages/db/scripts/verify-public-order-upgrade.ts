@@ -10,7 +10,12 @@ import { publicSubject, startSubmission, publicLine } from "./public-order-fixtu
 
 const input = JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-35-inputs.json", import.meta.url), "utf8")) as { originalMigrations: { file: string; sha256: string }[] };
 const work = await mkdtemp(join(tmpdir(), "sellerorder-public-eight-"));
+const nine = await mkdtemp(join(tmpdir(), "sellerorder-public-nine-"));
 try {
+  // 8→9의 기존 함수/제약 보존 기준은 유지한다. 최신 추가는9→10 시험으로 검증한다.
+  const target=JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-44-inputs.json",import.meta.url),"utf8")) as {migrationChecksums:{file:string;sha256:string}[]};
+  assert.equal(target.migrationChecksums.length,9);
+  for(const row of target.migrationChecksums){const bytes=await readFile(`migrations/${row.file}`);assert.equal(createHash("sha256").update(bytes).digest("hex"),row.sha256);await copyFile(`migrations/${row.file}`,join(nine,row.file));}
   assert.equal(input.originalMigrations.length, 8);
   for (const row of input.originalMigrations) {
     const bytes = await readFile(`migrations/${row.file}`); assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
@@ -29,7 +34,7 @@ try {
       const functions = "SELECT oid,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
       const before = { facts: (await db.query(facts)).rows, functions: (await db.query(functions)).rows };
       if (invalid) {
-        await assert.rejects(e.migrate(), (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /기존 form 접수/.test(r.stdout + r.stderr); });
+        await assert.rejects(e.migrate(nine), (error: unknown) => { const r = error as { stdout: string; stderr: string }; return /55000/.test(r.stdout + r.stderr) && /기존 form 접수/.test(r.stdout + r.stderr); });
         assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 8);
         assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_name='order_form_lines' AND column_name='selected_product_id'")).rows[0].n, 0);
         assert.deepEqual((await db.query(functions)).rows, before.functions);
@@ -37,7 +42,7 @@ try {
         process.stdout.write("통과 PO17-PREFLIGHT 기존 form 접수/receipt55000·원 사실/history8·DDL 전체 rollback·추정 보정0\n");
       } else {
         await db.query("BEGIN"); await db.query("SELECT id FROM order_form_lines WHERE id=$1 FOR UPDATE", [legacy]);
-        const migrating = outcome(e.migrate()); let waited = false;
+        const migrating = outcome(e.migrate(nine)); let waited = false;
         for (let n = 0; n < 200; n++) {
           waited = (await db.query("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='order_form_lines'::regclass AND mode='AccessExclusiveLock' AND NOT granted) waiting")).rows[0].waiting;
           if (waited) break;
@@ -45,7 +50,7 @@ try {
         }
         await db.query("COMMIT"); const migrated = await migrating; assert.ifError(migrated.error);
         assert(waited, "9번째 ALTER의 실제 table lock 대기 필요");
-        await e.migrate(); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
+        await e.migrate(nine); assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 9);
         assert.deepEqual((await db.query(facts)).rows, before.facts);
         const after = (await db.query(functions)).rows;
         for (const old of before.functions) assert.deepEqual(after.find(r => r.oid === old.oid), old);
@@ -58,4 +63,4 @@ try {
       assert.deepEqual((await db.query(facts)).rows, before.facts);
     } finally { await e.close(); }
   }
-} finally { await rm(work, { recursive: true }); }
+} finally { await rm(work, { recursive: true }); await rm(nine,{recursive:true}); }
