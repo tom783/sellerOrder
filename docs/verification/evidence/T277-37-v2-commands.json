@@ -1,0 +1,323 @@
+[
+  {
+    "command": [
+      "initdb",
+      "-D",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/data",
+      "--auth-local=trust",
+      "--auth-host=reject",
+      "--no-locale",
+      "--encoding=UTF8"
+    ],
+    "exit": 0,
+    "seconds": 0.624
+  },
+  {
+    "command": [
+      "pg_ctl",
+      "-D",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/data",
+      "-l",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/postgres.log",
+      "-o",
+      "-c listen_addresses= -c unix_socket_directories=/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/socket",
+      "start"
+    ],
+    "exit": 0,
+    "seconds": 0.115
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/socket",
+      "sellerorder_verify_be"
+    ],
+    "exit": 0,
+    "seconds": 0.088
+  },
+  {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "seconds": 0.079
+  },
+  {
+    "command": [
+      "pnpm",
+      "--version"
+    ],
+    "exit": 0,
+    "seconds": 0.026
+  },
+  {
+    "command": [
+      "psql",
+      "postgresql:///sellerorder_verify_be?host=/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/socket&sslmode=disable",
+      "-X",
+      "-Atc",
+      "SELECT version(),current_setting('listen_addresses'),inet_server_addr()"
+    ],
+    "exit": 0,
+    "seconds": 0.017
+  },
+  {
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "scripts/ci/test_scope.py"
+    ],
+    "exit": 0,
+    "seconds": 0.531
+  },
+  {
+    "command": [
+      "python3",
+      "scripts/ci/check-planning.py"
+    ],
+    "exit": 0,
+    "seconds": 0.052
+  },
+  {
+    "command": [
+      "pnpm",
+      "lint"
+    ],
+    "exit": 0,
+    "seconds": 1.622
+  },
+  {
+    "command": [
+      "pnpm",
+      "typecheck"
+    ],
+    "exit": 0,
+    "seconds": 3.961
+  },
+  {
+    "command": [
+      "pnpm",
+      "unit"
+    ],
+    "exit": 0,
+    "seconds": 5.765
+  },
+  {
+    "command": [
+      "pnpm",
+      "ci:contract"
+    ],
+    "exit": 0,
+    "seconds": 0.923
+  },
+  {
+    "command": [
+      "npx",
+      "--yes",
+      "@redocly/cli@2.91.0",
+      "lint",
+      "docs/contracts/openapi.yaml",
+      "--extends",
+      "minimal"
+    ],
+    "exit": 0,
+    "seconds": 2.964
+  },
+  {
+    "command": [
+      "pnpm",
+      "audit",
+      "--audit-level",
+      "high"
+    ],
+    "exit": 0,
+    "seconds": 0.248
+  },
+  {
+    "command": [
+      "pnpm",
+      "build"
+    ],
+    "exit": 0,
+    "seconds": 3.023
+  },
+  {
+    "command": [
+      "pnpm",
+      "ci:web-build-smoke"
+    ],
+    "exit": 0,
+    "seconds": 4.239
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/server",
+      "runtime:smoke"
+    ],
+    "exit": 0,
+    "seconds": 2.759
+  },
+  {
+    "command": [
+      "pnpm",
+      "ci:integration"
+    ],
+    "exit": 0,
+    "seconds": 14.857
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "seconds": 0.169
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "exec",
+      "dbmate",
+      "--migrations-dir",
+      "./migrations",
+      "--no-dump-schema",
+      "--migration-lock",
+      "migrate",
+      "--strict"
+    ],
+    "exit": 0,
+    "seconds": 0.752
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:verify"
+    ],
+    "exit": 0,
+    "seconds": 31.226
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:schema:check"
+    ],
+    "exit": 0,
+    "seconds": 0.525
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:types:check"
+    ],
+    "exit": 0,
+    "seconds": 0.201
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/socket",
+      "sellerorder_verify_migrations"
+    ],
+    "exit": 0,
+    "seconds": 0.12
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:prepare:isolated"
+    ],
+    "exit": 0,
+    "seconds": 0.197
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:verify:migrations"
+    ],
+    "exit": 0,
+    "seconds": 21.197
+  },
+  {
+    "command": [
+      "createdb",
+      "-h",
+      "/tmp/sellerorder-t27726-t27737-vtwo-z_5_2hbq/socket",
+      "sellerorder_verify_suite"
+    ],
+    "exit": 0,
+    "seconds": 0.148
+  },
+  {
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/db",
+      "db:verify:retention:suite"
+    ],
+    "exit": 0,
+    "seconds": 21.076
+  },
+  {
+    "command": [
+      "bash",
+      "scripts/ci/static.sh"
+    ],
+    "exit": 0,
+    "seconds": 2.985
+  },
+  {
+    "command": [
+      "bash",
+      "scripts/ci/server-image.sh"
+    ],
+    "exit": 0,
+    "seconds": 0.006
+  },
+  {
+    "command": [
+      "bash",
+      "scripts/ci/caddy.sh"
+    ],
+    "exit": 0,
+    "seconds": 2.724
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--exit-code"
+    ],
+    "exit": 0,
+    "seconds": 0.077
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.102
+  }
+]

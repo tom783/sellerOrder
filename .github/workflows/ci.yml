@@ -272,6 +272,11 @@ jobs:
       - name: 앱 빌드
         if: needs.setup.outputs.code == 'true'
         run: bash scripts/ci/within-budget.sh pnpm build
+      # AUTH-1: 활성 플래그가 잘못 켜진 운영 standalone도 health 200·시험 로그인 진입점 404여야 한다.
+      # 플래그·mock 환경과 127.0.0.1 임시 포트(OS 할당)는 스크립트가 직접 정한다. 실패하면 잡이 실패한다.
+      - name: 운영 빌드 시험 로그인 404 스모크
+        if: needs.setup.outputs.code == 'true'
+        run: bash scripts/ci/within-budget.sh pnpm ci:web-build-smoke
       - name: 같은 서버 이미지의 web·worker health
         if: needs.setup.outputs.server == 'true'
         run: bash scripts/ci/within-budget.sh bash scripts/ci/server-image.sh

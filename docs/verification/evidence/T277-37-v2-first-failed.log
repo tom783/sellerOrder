@@ -1,0 +1,530 @@
+$ initdb -D /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/data -l /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/postgres.log -o -c listen_addresses= -c unix_socket_directories=/tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/socket start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb -h /tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/socket sellerorder_verify_be
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql postgresql:///sellerorder_verify_be?host=/tmp/sellerorder-t27726-t27737-vtwo-xy60wyib/socket&sslmode=disable -X -Atc SELECT version(),current_setting('listen_addresses'),inet_server_addr()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit||
+
+exit=0
+$ python3 -m unittest -v scripts/ci/test_scope.py
+test_openapi_only_output (scripts.ci.test_scope.ScopeOutputTest.test_openapi_only_output) ... ok
+test_other_docs_only_output (scripts.ci.test_scope.ScopeOutputTest.test_other_docs_only_output) ... ok
+test_existing_code_judgements_unchanged (scripts.ci.test_scope.ScopeTest.test_existing_code_judgements_unchanged) ... ok
+test_openapi_lookalike_paths_stay_docs_only (scripts.ci.test_scope.ScopeTest.test_openapi_lookalike_paths_stay_docs_only) ... ok
+test_openapi_only_runs_contract (scripts.ci.test_scope.ScopeTest.test_openapi_only_runs_contract) ... ok
+test_openapi_with_other_docs_runs_contract (scripts.ci.test_scope.ScopeTest.test_openapi_with_other_docs_runs_contract) ... ok
+test_other_docs_only_stays_docs_only (scripts.ci.test_scope.ScopeTest.test_other_docs_only_stays_docs_only) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.446s
+
+OK
+
+exit=0
+$ python3 scripts/ci/check-planning.py
+기획 원장·부록·원본 hash 일치(파일 변경 없음).
+
+exit=0
+$ pnpm lint
+$ eslint .
+
+exit=0
+$ pnpm typecheck
+apps/local typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/worker typecheck$ tsc --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done
+$ pnpm -r --if-present typecheck
+
+exit=0
+$ pnpm unit
+packages/contracts unit$ vitest run
+packages/db unit$ vitest run
+packages/db unit: 
+packages/contracts unit: 
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/packages/db
+packages/db unit: 
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/packages/contracts
+packages/contracts unit: 
+packages/contracts unit: 
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  22:54:39
+packages/contracts unit:    Duration  171ms (import 83%, transform 9%, worker 4%, tests 3%)
+packages/contracts unit: 
+packages/contracts unit: Done
+packages/db unit: 
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  22:54:39
+packages/db unit:    Duration  230ms (import 90%, transform 5%, worker 3%, tests 2%)
+packages/db unit: 
+packages/db unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+packages/server unit: 
+packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/packages/server
+packages/server unit: 
+packages/server unit: 
+packages/server unit:  Test Files  2 passed (2)
+packages/server unit:       Tests  14 passed (14)
+packages/server unit:    Start at  22:54:40
+packages/server unit:    Duration  294ms (import 59%, tests 32%, transform 7%, worker 2%)
+packages/server unit: 
+packages/server unit: Done
+apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/worker unit: 
+apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/apps/worker
+apps/worker unit: 
+apps/web unit: 
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/apps/web
+apps/web unit: 
+apps/web unit: 
+apps/web unit:  Test Files  1 passed (1)
+apps/web unit:       Tests  1 passed (1)
+apps/web unit:    Start at  22:54:40
+apps/web unit:    Duration  189ms (import 41%, transform 39%, tests 17%, worker 3%)
+apps/web unit: 
+apps/web unit: Done
+apps/worker unit: 
+apps/worker unit:  Test Files  2 passed (2)
+apps/worker unit:       Tests  13 passed (13)
+apps/worker unit:    Start at  22:54:40
+apps/worker unit:    Duration  2.19s (tests 89%, transform 6%, import 5%)
+apps/worker unit: 
+apps/worker unit: Done
+$ pnpm -r --if-present unit
+
+exit=0
+$ pnpm ci:contract
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/packages/server
+
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > draft.6의 기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다 2ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=0를 허용한다 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=1를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9000를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9007199254740991를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=null를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 본문 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: null 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 배열 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 음수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 소수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 숫자 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 빈 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: boolean 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 안전 정수 초과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 추가 필드 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstValue 응답 예시와 판 증분/무변경을 검증한다 5ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 laterValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 sameValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 cleared 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 unrecordedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 repeatedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 reenteredZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 전부 null은 실제 행 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 첫 실제 0원 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 후속 0원 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 실제 비움 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: amount 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: recordedAt 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: effectiveFrom 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 최초 소급 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 수치인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 음수 Money 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 원시 숫자 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 다른 통화 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비UTC 기록 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 시각 아님 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 이력 ID 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: cost revision 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 공통 서버 검사 구조에 맞춰 CSRF→키/본문→현재 권한→receipt→CAS→무변경 순이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 15ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 누락 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 UUID 형식 오류 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 깨진 JSON + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 본문 미제출/필드 검증 실패 + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대상 없음/다른 seller + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 다른 유효 본문 + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 최초 예상 판 변경/누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 누락 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 형식/범위 오류 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 오래된 판 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 이후 재입력이 있어도 원 비움 결과 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 최초 미입력 clear 후 값이 생겨도 원 무기록 결과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 새 키의 반복 clear는 재생 아님·현재 CAS 통과 시에만 기존 비움판 유지다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 최초판만 소급하고 이후 판의 서버 경계는 증가·불변이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T00:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:59:59.999Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:00:00Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:59:59.999Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:00:00Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:59:59.999Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T04:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T05:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 이력0행은 모름·최초0원도 소급·재입력0원은 비움 구간을 보존한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 오류 code와 HTTP status 전체가 승인 responses 정의와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 각 operation 오류의 상태가 공용 런타임 매핑과 같다 17ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Problem의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 2ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > FieldError의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Command의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > CommandReceipt의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 waiting를 서버 오류 응답에 투영한다 16ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 purgePending를 서버 오류 응답에 투영한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > accountClosure의 내부 필드와 required가 승인된 모양을 유지한다 1ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정 접수 누락·null·잘못된 모양과 다른 오류의 파기 시계를 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다 7ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 1ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > RowResult.revision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+
+ Test Files  2 passed (2)
+      Tests  118 passed (118)
+   Start at  22:54:43
+   Duration  589ms (import 80%, transform 10%, tests 9%, worker 1%)
+
+$ pnpm --filter @sellerorder/server contract
+$ vitest run --config vitest.contract.config.ts
+
+exit=0
+$ npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
+[1] docs/contracts/openapi.yaml:12852:3 at #/paths/~1imports~1templates~1{templateKind}
+
+Paths should resolve unambiguously. Found two ambiguous paths: `/imports/{importId}/commit` and `/imports/templates/{templateKind}`.
+
+12850 |     x-known-gaps:
+12851 |     - KG-12
+12852 | /imports/templates/{templateKind}:
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12853 |   get:
+12854 |     operationId: getImportTemplate
+
+Warning was generated by the no-ambiguous-paths rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-ambiguous-paths
+
+
+[2] docs/contracts/openapi.yaml:905:7 at #/paths/~1auth~1kakao~1start/get/responses
+
+Operation must have at least one `2XX` response.
+
+903 | x-actor: public
+904 | x-state-changing: false
+905 | responses:
+    | ^^^^^^^^^
+906 |   '302':
+907 |     description: 카카오 인가 화면으로 이동한다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[3] docs/contracts/openapi.yaml:952:7 at #/paths/~1auth~1kakao~1callback/get/responses
+
+Operation must have at least one `2XX` response.
+
+950 | x-actor: public
+951 | x-state-changing: true
+952 | responses:
+    | ^^^^^^^^^
+953 |   '303':
+954 |     description: 현재 검증한 상태에 따라 작업 홈·첫 가입·필수 재동의의 동일 출처 화면으로 이동한다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[4] docs/contracts/openapi.yaml:25511:13 at #/components/schemas/SupplierFact/allOf/0/then/required/0
+
+Required property 'reason' is not defined.
+
+25509 |   then:
+25510 |     required:
+25511 |     - reason
+      |       ^^^^^^
+25512 | - if:
+25513 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[5] docs/contracts/openapi.yaml:25520:13 at #/components/schemas/SupplierFact/allOf/1/then/required/0
+
+Required property 'reason' is not defined.
+
+25518 |   then:
+25519 |     required:
+25520 |     - reason
+      |       ^^^^^^
+25521 | - if:
+25522 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[6] docs/contracts/openapi.yaml:25529:13 at #/components/schemas/SupplierFact/allOf/2/then/required/0
+
+Required property 'tracking' is not defined.
+
+25527 |   then:
+25528 |     required:
+25529 |     - tracking
+      |       ^^^^^^^^
+25530 | - if:
+25531 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[7] docs/contracts/openapi.yaml:25538:13 at #/components/schemas/SupplierFact/allOf/3/then/required/0
+
+Required property 'stopResult' is not defined.
+
+25536 |   then:
+25537 |     required:
+25538 |     - stopResult
+      |       ^^^^^^^^^^
+25539 | - if:
+25540 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[8] docs/contracts/openapi.yaml:25547:13 at #/components/schemas/SupplierFact/allOf/4/then/required/0
+
+Required property 'inspection' is not defined.
+
+25545 |   then:
+25546 |     required:
+25547 |     - inspection
+      |       ^^^^^^^^^^
+25548 | - if:
+25549 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[9] docs/contracts/openapi.yaml:25559:13 at #/components/schemas/SupplierFact/allOf/5/then/required/0
+
+Required property 'tracking' is not defined.
+
+25557 |   then:
+25558 |     required:
+25559 |     - tracking
+      |       ^^^^^^^^
+25560 | - if:
+25561 |     properties:
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[10] docs/contracts/openapi.yaml:13129:21 at #/paths/~1intakes/post/requestBody/content/application~1json/schema/allOf/0/then/required/0
+
+Required property 'conversation' is not defined.
+
+13127 |           then:
+13128 |             required:
+13129 |             - conversation
+      |               ^^^^^^^^^^^^
+13130 | x-idempotency:
+13131 |   required: true
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[11] docs/contracts/openapi.yaml:13401:21 at #/paths/~1intakes~1{intakeId}/put/requestBody/content/application~1json/schema/allOf/0/then/required/0
+
+Required property 'conversation' is not defined.
+
+13399 |           then:
+13400 |             required:
+13401 |             - conversation
+      |               ^^^^^^^^^^^^
+13402 | x-idempotency:
+13403 |   required: true
+
+Warning was generated by the no-required-schema-properties-undefined rule.
+
+Reference: https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined
+
+
+[12] docs/contracts/openapi.yaml:15630:7 at #/paths/~1runner~1channel/get/responses
+
+Operation must have at least one `2XX` response.
+
+15628 | x-actor: runner
+15629 | x-state-changing: false
+15630 | responses:
+      | ^^^^^^^^^
+15631 |   '101':
+15632 |     description: 정상 결과. 빈 목록도 정상이다.
+
+Warning was generated by the operation-2xx-response rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/operation-2xx-response
+
+
+[13] docs/contracts/openapi.yaml:22135:5 at #/components/schemas/ProductState
+
+Component: "ProductState" is never used.
+
+22133 |   - 폐기됨
+22134 |   - 만료
+22135 | ProductState:
+      | ^^^^^^^^^^^^
+22136 |   type: string
+22137 |   enum:
+
+Warning was generated by the no-unused-components rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-unused-components
+
+
+[14] docs/contracts/openapi.yaml:28180:5 at #/components/schemas/RunnerHint
+
+Component: "RunnerHint" is never used.
+
+28178 |         checkSequence:
+28179 |           type: 'null'
+28180 | RunnerHint:
+      | ^^^^^^^^^^
+28181 |   type: object
+28182 |   additionalProperties: false
+
+Warning was generated by the no-unused-components rule.
+
+Reference: https://redocly.com/docs/cli/rules/oas/no-unused-components
+
+
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+validating docs/contracts/openapi.yaml...
+docs/contracts/openapi.yaml: validated in 206ms
+
+Woohoo! Your API description is valid. 🎉
+You have 14 warnings.
+
+
+exit=0
+$ pnpm audit --audit-level high
+No known vulnerabilities found
+
+exit=0
+$ pnpm build
+apps/web build$ next build
+apps/local build$ tsc -p tsconfig.build.json
+apps/web build: /bin/sh: next: command not found
+apps/web build: Failed
+[ELIFECYCLE] Command failed with exit code 127.
+apps/local build: Failed
+[ELIFECYCLE] Command failed with signal SIGTERM.
+$ pnpm -r --if-present build
+Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+
+  × "pnpm recursive run" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-37-BE-write-hardening/apps/web
+
+[ELIFECYCLE] Command failed with exit code 1.
+
+exit=1

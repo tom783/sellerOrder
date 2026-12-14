@@ -1,10 +1,12 @@
 import type { z } from "zod";
 import type { Kysely } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
-import { OwnerSessions } from "./auth.ts";
+import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
-import { inTenant, type TenantContext } from "./transaction.ts";
+import { inTenant, limitTransaction, type TenantContext } from "./transaction.ts";
 import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts";
+import { readJsonBody } from "./request-body.ts";
+import { expectedRevision } from "./state-changes.ts";
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
@@ -14,9 +16,10 @@ export class OwnerApi {
     this.db = db; this.sessions = sessions; this.commands = commands;
   }
 
-  private authenticated<T>(request: Request, write: boolean, work: (context: TenantContext) => Promise<T>): Promise<T> {
+  private authenticated<T>(request: Request, credential: ReturnType<typeof ownerCredential>, write: boolean, work: (context: TenantContext) => Promise<T>): Promise<T> {
     return this.db.transaction().execute(async tx => {
-      const principal = await this.sessions.authenticate(tx, request);
+      await limitTransaction(tx);
+      const principal = await this.sessions.authenticate(tx, credential);
       if (write) this.sessions.verifyWrite(request, principal.csrfHash);
       return inTenant(tx, principal.sellerId, principal.actor, work);
     });
@@ -25,7 +28,7 @@ export class OwnerApi {
   async getCommand(request: Request, id: string): Promise<Response> {
     const traceId = requestId();
     try {
-      const command = await this.authenticated(request, false, context => this.commands.get(context, id));
+      const command = await this.authenticated(request, ownerCredential(request), false, context => this.commands.get(context, id));
       return jsonResponse(command, traceId);
     } catch (error) { return problemResponse(error, traceId); }
   }
@@ -39,21 +42,22 @@ export class OwnerApi {
   }): Promise<Response> {
     const traceId = requestId();
     try {
-      const result = await this.authenticated(request, true, async context => {
-        const key = idempotencyKey(request);
-        let body: unknown;
-        try { body = await request.json(); } catch { throw new ApiError("BAD_REQUEST"); }
-        const parsed = operation.schema.safeParse(body);
-        if (!parsed.success) throw new ApiError("VALIDATION_FAILED", { errors: parsed.error.issues.slice(0, 100).map(issue => ({
-          path: `/${issue.path.map(part => String(part).replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`.slice(0, 200),
-          code: "VALIDATION_FAILED", message: "입력 형식을 확인해 주세요.",
-        })) });
+      const credential = ownerCredential(request);
+      const key = idempotencyKey(request);
+      const header = request.headers.get("x-expected-revision");
+      const initialRevision = header === null ? null : expectedRevision(header);
+      const parsed = operation.schema.safeParse(await readJsonBody(request));
+      if (!parsed.success) throw new ApiError("VALIDATION_FAILED", { errors: parsed.error.issues.slice(0, 100).map(issue => ({
+        path: `/${issue.path.map(part => String(part).replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`.slice(0, 200),
+        code: "VALIDATION_FAILED", message: "입력 형식을 확인해 주세요.",
+      })) });
+      const result = await this.authenticated(request, credential, true, async context => {
         // Current resource authorization always precedes replay, including after revocation/redaction.
         await operation.authorize(context, parsed.data);
         const stored = await this.commands.execute(context, {
           operationId: operation.operationId, key,
           digest: requestFingerprint({ target: new URL(request.url).pathname, query: operation.semanticQuery ?? null,
-            input: parsed.data, initialRevision: request.headers.get("if-match"), uploadIds: operation.verifiedUploadIds ?? [] }),
+            input: parsed.data, initialRevision, uploadIds: operation.verifiedUploadIds ?? [] }),
         }, id => operation.effect(context, parsed.data, id));
         const response = operation.project ? await operation.project(context, stored.reference, parsed.data) : stored.receipt;
         return { ...stored, response };
