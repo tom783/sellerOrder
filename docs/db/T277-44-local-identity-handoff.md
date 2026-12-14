@@ -80,7 +80,7 @@ dump/restore가 허용 행을 운영으로 활성 이관하지 않도록 한다.
 
 ## migration·보존·복구
 
-선행 T277-37이 병합된 실제 main을 반영한 뒤 PR을 연다. 새 열은 NULL 확장, 두 새 표는 빈 상태다. 예약 namespace 오염 preflight 실패는 자료 보정 없이 새 DDL/history 전체를 rollback한다. 원인 CHECK는 같은 transaction 안에서 네 원인 XOR로 교체하며 기존 세 원인 행은 변형하지 않는다. writer drain·5초 lock_timeout/60초 statement_timeout을 따른다.
+선행 [T277-37 PR45](https://github.com/tom783/sellerOrder/pull/45)가 병합된 실제 main을 반영한 뒤 PR을 연다. 현재 후속 조회는 open/head `388259c`이며 이 DB PR은 열지 않았다. 새 열은 NULL 확장, 두 새 표는 빈 상태다. 예약 namespace 오염 preflight 실패는 자료 보정 없이 새 DDL/history 전체를 rollback한다. 원인 CHECK는 같은 transaction 안에서 네 원인 XOR로 교체하며 기존 세 원인 행은 변형하지 않는다. writer drain·5초 lock_timeout/60초 statement_timeout을 따른다.
 
 확인 사건은 세션/receipt의 FK 근거이므로 TTL로 삭제하지 않는다. 새 기간을 만들지 않고 DB §9·13.5의 동일 user 인증/동의 증거와 계정 종료·전체 파기 관문을 따른다. 현재 전체 계정 파기는55000으로 닫혀 있으며 source만 먼저 지우는 새 cleanup 권한은 없다. 해제 가능한 gate는 로컬 실행 설정이며 신원 확인 이력과 구분한다. down은55000, 실패 근거 보존 후 후속 migration으로 교정한다.
 
