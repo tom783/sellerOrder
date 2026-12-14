@@ -33493,7 +33493,7 @@ x-supplier-template-contract:
     noticeCopy: 예전 양식 안내
 x-r98-review:
   status: 기획68 병합·DB 새 정책 head·R98 최종 판정·소비자 전환 대기
-  baseApiHead: 24de88799bc09ac26caf72d323cd796634a3febf
+  baselineContractCommit: 24de88799bc09ac26caf72d323cd796634a3febf
   generalUploadPurpose: 422 VALIDATION_FAILED
   batchPreviewGet:
     addedStatuses:
