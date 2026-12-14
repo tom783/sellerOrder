@@ -1,0 +1,436 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-44-local-identity-db@62f4f79f1a4eab1242b390bf72f7f855eebc2413 · 분류 upgrade-v1-01 · 전용 PG17 /tmp/sellerorder-t27726-t27744-k35xsdmg · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t27744-k35xsdmg/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27744-k35xsdmg/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27744-k35xsdmg/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27744-k35xsdmg/data -l /tmp/sellerorder-t27726-t27744-k35xsdmg/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_local
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ node --version
+v26.15.0
+
+exit=0
+$ pnpm --version
+12.29.0
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 on aarch64-apple-darwin25.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 393.403833ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.906083ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.880792ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.155875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 6.278417ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 1.101916ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 54.732208ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.637291ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.754041ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.649458ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-r58-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 355.282333ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.209834ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.593125ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.118917ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 367.896ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.797125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 124.102459ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 6.141833ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 9.207791ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 56.496667ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 5.798708ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.495625ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.373583ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 10개 일치
+Kysely 타입 94개 테이블 일치
+통과 R58 직전4revision→10 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types
+통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구
+통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존
+통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-r59-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 377.093167ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 9.360333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 131.350458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.436833ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.344834ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 2.3015ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.289166ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.894833ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.507041ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.177375ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 10개 일치
+Kysely 타입 94개 테이블 일치
+통과 R59 직전5→10 upgrade·기존 파일5개 hash·사실2행·함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행·재실행·schema/types 보존
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-supply-cost-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 363.437666ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.558875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 120.778291ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.627875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.116125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 679.916µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.866916ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 6.711625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.205084ms
+통과 SC01/02/05/12 지정7→9 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 352.491083ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 10.316625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.933375ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.452459ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.566666ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 921.459µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.059958ms
+통과 SC02 사전점검 최초판 부재 55000·7개 이력/원 사실 보존·전체 DDL rollback
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-public-order-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 369.622875ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 11.312667ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.829458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.375875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.222167ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 658.333µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.112833ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.899166ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 15.420042ms
+통과 PO17-UPGRADE 지정8→9 실제 ALTER/writer 잠금 대기·재실행/history9·기존 선택/함수 본문/OID/ACL/search_path 보존·옛 snapshot NULL/제출 거부(HTTP409 BE 인수)
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 334.002417ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 11.770125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.352875ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 75.032584ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.172292ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 639.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.897958ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.260375ms
+통과 PO17-PREFLIGHT 기존 form 접수/receipt55000·원 사실/history8·DDL 전체 rollback·추정 보정0
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-local-identity-upgrade.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 377.674125ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 11.321042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 181.517ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.2235ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.466125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 745.084µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.079333ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.994708ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.956459ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 14.894167ms
+통과 L10 직전9→10 normal: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 383.868208ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 12.772916ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 161.932417ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.683ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.378042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 660.334µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.250417ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.946708ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.560292ms
+통과 L10 직전9→10 polluted: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+
+exit=0
+$ createdb sellerorder_verify_initial
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-migrations.ts --from-initial
+M05 대상 sellerorder_verify_initial, PostgreSQL 17.12, TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 358.601375ms
+차단 확인: 첫 revision의 데이터 있는 down
+Rolling back: 20261213133000_initial.sql
+Rolled back: 20261213133000_initial.sql in 232.723791ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 423.406708ms
+첫 revision up/down/up 완료, 기존 데이터/함수 ACL을 보존하는 upgrade 시작
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 2.1615ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.802334ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 62.0765ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.544292ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 896.084µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.974125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.202791ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.924375ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.289042ms
+첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+[X] 20261214043600_unmatched_cancel.sql
+[X] 20261214060000_unmatched_cancel_evidence.sql
+[X] 20261214063000_auth_lifecycle.sql
+[X] 20261214090000_supply_cost_intervals.sql
+[X] 20261214103000_public_order_selection.sql
+[X] 20261214140000_local_identity.sql
+
+Applied: 10
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 10개 일치
+Kysely 타입 94개 테이블 일치
+대상 sellerorder_verify_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 10개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 10개 일치
+차단 확인: 데이터가 있는 최신 추가 revision의 down
+차단 확인: 빈 DB도 최신 추가 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 10개 일치
+Kysely 타입 94개 테이블 일치
+대상 sellerorder_verify_initial, PostgreSQL 17.12, TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 첫 revision up/down/up·upgrade·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27744-k35xsdmg/data stop -m fast
+waiting for server to shut down..... done
+server stopped
+
+exit=0

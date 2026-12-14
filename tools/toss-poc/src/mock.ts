@@ -82,7 +82,8 @@ export type MockOptions = {
   tokenStyle?: "client_id" | "clientId";
   /** 이 순번(1부터)의 API GET 부터 한도 응답. */
   rateLimitFrom?: number;
-  rateLimitField?: "errorCode" | "ErrorType";
+  /** 한도 응답 모양: HTTP 200 + errorCode/ErrorType, 또는 본문 코드 없는 HTTP 429. */
+  rateLimitField?: "errorCode" | "ErrorType" | "http429";
   pageSize?: number;
 };
 
@@ -119,6 +120,7 @@ export function mockTransport(options: MockOptions): Transport & { requests: Htt
     if (request.headers.Authorization !== `Bearer ${SYNTHETIC_TOKEN}`) return { status: 401, body: null };
     gets += 1;
     if (options.rateLimitFrom && gets >= options.rateLimitFrom) {
+      if (options.rateLimitField === "http429") return { status: 429, body: null };
       return options.rateLimitField === "ErrorType" ? { status: 200, body: { resultType: "FAIL", error: { ErrorType: "TOO_MANY_REQUEST" } } } : failBody("TOO_MANY_REQUEST");
     }
     const url = new URL(request.url);

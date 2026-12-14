@@ -15,7 +15,7 @@ export async function environment(label: string) {
   await control.query(`CREATE DATABASE ${target.pathname.slice(1)} OWNER sellerorder_owner`);
   const env = { ...process.env, DATABASE_URL: target.toString(), DB_VERIFY_DATABASE_URL: target.toString() };
   const clients: pg.Client[] = [], roles: string[] = [];
-  async function client(role?: "sellerorder_auth" | "sellerorder_app" | "sellerorder_cleanup") {
+  async function client(role?: "sellerorder_auth" | "sellerorder_app" | "sellerorder_cleanup" | "sellerorder_connector" | "sellerorder_delivery") {
     const url = new URL(target);
     if (role) {
       const login = `g11_${id().replaceAll("-", "")}`; roles.push(login);

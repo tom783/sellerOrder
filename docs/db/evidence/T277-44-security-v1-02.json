@@ -1,0 +1,17 @@
+{
+  "command": [
+    "/tmp/sellerorder-t27734-tools-6aca_avc/gitleaks/gitleaks",
+    "dir",
+    "/tmp/sellerorder-t27744-scan-kuvh9ppq",
+    "--redact",
+    "--no-banner",
+    "--report-format",
+    "json",
+    "--report-path",
+    "/tmp/sellerorder-t27744-scan-kuvh9ppq/findings.json"
+  ],
+  "exit": 0,
+  "findings": [],
+  "stdout": "",
+  "stderr": "11:08PM INF scanned ~10958934 bytes (10.96 MB) in 406ms\n11:08PM INF no leaks found\n"
+}
