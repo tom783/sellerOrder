@@ -1,0 +1,29 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T16:05:14.639022+00:00",
+  "planning_main": "c26897c4dfae8e1be89835d0c1c1f374274db8c3",
+  "policy_pr68_head": "5e526fcb5dbf9ed2ed5bfab8cd4835267aa6d9bd",
+  "contract_same_as_announced_head": "65ec764ca71b8a5aff853b05d46066a340a5f5e9",
+  "v1_static": {
+    "pnpm lint": 0,
+    "pnpm typecheck": 0,
+    "pnpm audit --audit-level high": 0,
+    "gitleaks8.30.1 dir/redact": 0
+  },
+  "current_full_v2_success": false,
+  "r100_v2_attempts": 2,
+  "r100_v2_reruns": 1,
+  "r100_v2_failures": [
+    "AUTH-1 전용 DB명과 suite DB명 충돌·서버 integration",
+    "DB clock 교정 뒤 미사용 import·lint"
+  ],
+  "corrections": [
+    "suite DB명을 sellerorder_verify_templates로 분리",
+    "기존 DB 전용 OIDC 경합 시험의 두 시각을 단일 DB clock으로 계산·상한 동일",
+    "미사용 import 제거",
+    "공개 commit SHA 오탐의 메타데이터 키만 변경·값/CI/규칙 보존"
+  ],
+  "next_action": "같은 원인 세 번째 V2 --mutations 실행 전 코디네이터에게 질문",
+  "schema_migration_boundary": "역사SQL10개 보존·신규1개·실제PG catalog생성·운영 미실행",
+  "consumed_contract_files_match_announced_head": true
+}

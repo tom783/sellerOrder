@@ -1,0 +1,12 @@
+{
+  "task": "T277-46",
+  "recorded_at": "2026-12-14T16:04:00.664309+00:00",
+  "tool": "공식 checksum 확인 gitleaks8.30.1 darwin_arm64",
+  "scope": "현재 추적/추가 파일 snapshot·node_modules/git 제외·CI와 같은 dir/redact 기본 규칙",
+  "file_count": 687,
+  "exit": 0,
+  "findings": 0,
+  "old_ci_run": "https://github.com/tom783/sellerOrder/actions/runs/49327561756",
+  "old_finding": "docs/db/evidence/T277-46-main1015-inputs.json의 api_head_observed 키+공개 GitHub commit SHA generic-api-key 오탐",
+  "correction": "값/commit SHA 보존·키 이름 consumer_head_observed로 명확화·CI/allowlist/규칙 변경 없음"
+}

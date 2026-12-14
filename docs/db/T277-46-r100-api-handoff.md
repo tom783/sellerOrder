@@ -24,4 +24,6 @@ main1015의 역사SQL10개·신원 행동/restore/mutation·서버 테스트를 
 
 최종 재검증 환경: 본 suite DB 이름은 sellerorder_verify_templates로 분리해 AUTH-1이 직접 소유하는 sellerorder_verify_local과 겹치지 않게 했다. 환경 V1에서 드러난 기존 G11 OIDC 시험의 JS Date 두 번 읽기10분+1ms 경계는 DB 전용 시험의 단일 DB clock으로 교정했으며 역사 SQL·TTL 상한/거부·실제 잠금 대기 사례는 유지했다. 이 교정 뒤 같은 새 정책 원인 V2를1회 재실행하고 실패/성공 소스는 별도로 남긴다.
 
-環境 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
+환경 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
+
+현재 검증 상태: 새 정책 V2 두 시도는 각각 AUTH-1 전용 DB 이름 충돌과 미사용 import lint에서 실패했다. DB/양식13변이/신원5+11변이/upgrade/보관은 두 시도에서 성공했고, 이름 분리·단일 DB clock 교정 뒤 환경 V120명령도 성공했다. 이후 import 제거의 전체 lint/typecheck/audit와 commit SHA 메타데이터 오탐 교정의 gitleaks0건을 확인했다. 현재 수정본 전체 V2 성공은 아직 없으며 작업 지시의 같은 원인 세 번째 실행 전 질문 기준에 따라 승인 답을 기다린다. API에 전달한65ec764 대비 DB 계약/SQL/schema/types/codec/runbook의 바이트는 유지되고 검사 준비/증거만 추가됐다.

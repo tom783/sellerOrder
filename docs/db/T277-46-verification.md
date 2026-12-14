@@ -41,4 +41,8 @@ R97·R100 새 정책의 현재 계약은 [최종 정책/API 인수](T277-46-r100
 
 PR68은 c26897c로 병합됐고 b81a923에서 정상 merge했다. SERVICE_SPEC·planning/index.json·COPY.md는 확정 head5e526fc와 같은 바이트이며 위키 양쪽 원문을 보존했다. 환경 V1 `r100-env-v1-01`은 G11 OIDC 준비의 별도 JS Date 읽기가 정확10분 상한을1ms 넘겨 실패했다. DB 전용 verify-g11-concurrency.ts에서만 단일 DB clock으로 같은1800ms/10분 경계를 계산해 시각 원점을 일치시켰고 SQL·앱·공유 fixture·실제 대기/거부 기준은 유지했다. [실패 기록](evidence/T277-46-r100-env-v1-01.json).
 
-環境 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
+환경 교정 V1 `r100-env-v1-02 --schema-only --main-integration`는20명령 모두 종료0이다. G11 실제 두 연결 경합·신원 소비/제한 권한·schema/types·DB/서버 타입·서버 unit·AUTH-1 포함 integration/contract를 확인했고 소스162파일 hash가 일치했다. [실행 JSON](evidence/T277-46-r100-env-v1-02.json). 새 정책 원인의 다음 V2는 재실행1회다.
+
+새 정책 V2 재실행 `r100-v2-02`는 clean b043b5d에서 전체 DB/양식13변이/신원5+11변이·migration/initial·schema/types·보관/복원까지 성공했으나 G11 시각 교정 뒤 남긴 미사용 insert import로 lint가 실패했다. 해당 import를 제거한 전체 pnpm lint는 종료0이다. [두 번째 실패 근거](evidence/T277-46-r100-v2-02.json)를 보존하며 같은 원인 세 번째 V2 실행 전 질문 지시에 따라 추가 전수 실행은 중단한다. 원격65ec764의 CI49327561756은6잡 성공·static의 gitleaks1건 실패여서 탐지값을 노출하지 않고 근거를 조사한다.
+
+CI49327561756 static의1건은 main1015-inputs.json의 api_head_observed 메타데이터 키 뒤에 놓인 공개 GitHub commit SHA를 generic-api-key로 인식한 오탐이다. 값/출처 commit은 보존하고 키 이름만 consumer_head_observed로 명확히 했다. CI/allowlist/검사 규칙을 바꾸지 않았다. 공식 SHA-256 대조한 동일 버전 gitleaks8.30.1로 현재 추적/추가 파일 snapshot을 검사해0건·종료0을 확인했다. [근거](evidence/T277-46-r100-gitleaks-v1.json). 미사용 import 제거 후 전체 lint/typecheck/audit도 종료0이다. 새 정책 기준 V2는2회 시도·1회 재실행 모두 실패 근거가 남아 있으며, 현재 수정 소스의 전체 V2 성공은 아직 없다. 세 번째 실행 전 코디네이터에 허용을 묻는다.

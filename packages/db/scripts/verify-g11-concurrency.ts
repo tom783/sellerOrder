@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
-import { activate, closeAccount, context, flush, id, insert, login, subject, submit, type Context, type Policy, type Subject } from "./g11-fixture.ts";
+import { activate, closeAccount, context, flush, id, login, subject, submit, type Context, type Policy, type Subject } from "./g11-fixture.ts";
 import { blocked, environment, guard, outcome } from "./g11-test-env.ts";
 
 const e = await environment("authrace");

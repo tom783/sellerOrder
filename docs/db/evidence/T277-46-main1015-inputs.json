@@ -5,7 +5,6 @@
   "integrated_main": "1015cdf2be8d139cdf02091e14f9a22e0315589a",
   "integration_source_commit": "7e59a71bbf6f9c8e5acadbd6aca253451396e58a",
   "api_pr": "https://github.com/tom783/sellerOrder/pull/63",
-  "api_head_observed": "24de88799bc09ac26caf72d323cd796634a3febf",
   "comparison": "DB 소비 의미 불변·API317개 대조 결과 자체는 풀스택 소유",
   "db_section_16_sha256": "9afb4f810e0b5396bb1f99c31ae66d38798313073c9e79791b8f60cb908365df",
   "unchanged_consumed_files": [
@@ -214,5 +213,6 @@
   "v1_source_state": "802aac3에서 main merge 해결 중 dirty 입력·실제139파일 해시를 기록, catalog 재생성 후 바이트 불변",
   "v1_command_count": 26,
   "v1_source_file_count": 139,
-  "v1_source_matches_after_catalog_generation": true
+  "v1_source_matches_after_catalog_generation": true,
+  "consumer_head_observed": "24de88799bc09ac26caf72d323cd796634a3febf"
 }
