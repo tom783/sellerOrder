@@ -91,6 +91,43 @@ dbmate는 `packages/db`에 잠긴 npm 의존성이다. 로컬 실행에서는 `-
 
 첫 스키마의 역할 사전 조건을 지키기 위해 DB 이름은 `sellerorder_verify_local`이다. Compose가 만든 빈 DB에서만 DB 작성자의 `db:prepare:isolated`를 `DB_VERIFY_ISOLATED=1`로 실행해 NOLOGIN·NOSUPERUSER·NOBYPASSRLS 그룹 6개와 DB 소유자를 준비한다. 업무 테이블이 있으면 이 준비를 반복하지 않고 기존 `db:migrate`로 대기 마이그레이션만 적용한다. 준비 스크립트의 격리 검사·DB 역할·마이그레이션 내용은 변경하지 않는다. 과거 로컬 실행판의 `.env`를 쓰고 있다면 `.env.example`과 DB 이름을 맞춘다. 과거 볼륨이 필요 없을 때만 `pnpm local:reset` 후 재기동하며, 데이터가 필요하면 초기화하지 말고 DB 작성자에게 이관을 요청한다.
 
+## 시험용 로그인 웹의 제한 DB 접속(prepare-auth)
+
+시험용 로그인(`LOCAL_TEST_LOGIN_ENABLED=true`)으로 기동할 때 web은 Compose 관리자 계정이 아니라 제한 로그인 `sellerorder_local_web`으로 DB에 접속한다. 이 로그인은 한 번 명시적으로 준비한다. mock 합성 데이터에서만 쓴다.
+
+```sh
+EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth
+EXTERNAL_SERVICES_MODE=mock LOCAL_TEST_LOGIN_ENABLED=true pnpm dev:local
+```
+
+- `prepare-auth`는 이 체크아웃의 Compose DB가 꺼져 있으면 켜서 마이그레이션과 역할 준비·검증을 하고 다시 끈다. 데이터 볼륨은 보존한다. 다시 실행해도 같은 자격 파일·역할을 검증만 한다.
+- `LOCAL_TEST_LOGIN_ENABLED`는 빈 값·`true`·`false`만 받는다. 앱은 정확히 `true`만 켬으로 보므로 `TRUE`·`1`·`yes` 같은 값은 기동 전에 `[LOCAL_AUTH_FLAG]`로 거부한다.
+- 자격 파일: `~/.sellerorder-local-auth/sellerorder-local-<체크아웃 실제 경로 SHA-256 앞 12자리>.json`. 디렉터리 0700·파일 0600, 저장소 밖이다. 정확한 파일 이름은 `[LOCAL_AUTH_RECORD_MISSING]` 메시지나 `ls ~/.sellerorder-local-auth/`로 확인한다. 파일 내용(난수 비밀번호)을 출력·복사·공유하지 않는다.
+- 같은 macOS 사용자로 실행되는 다른 프로그램은 web 프로세스 환경변수(`DATABASE_URL`)에서 제한 비밀번호를 볼 수 있다. 로컬 합성 DB 전용 자격이라 허용하는 범위이며, 같은 사용자 권한까지 막는 격리는 아니다.
+- DB 오류는 자격·SQL 본문 없이 `[LOCAL_AUTH_DATABASE] ... (SQLSTATE 28P01)`처럼 코드만 표시한다.
+
+### 자격 파일 복구
+
+| 메시지 | 상황 | 복구 |
+| --- | --- | --- |
+| `[LOCAL_AUTH_PREPARE]` | 준비한 적 없음(또는 파일을 잃음) | `prepare-auth` 실행. 역할이 이미 있으면 아래 `RECORD_MISSING`으로 넘어간다 |
+| `[LOCAL_AUTH_RECORD_MISSING]` | DB에 웹 역할은 있는데 자격 파일이 없음. 새 비밀번호 파일을 만들지 않고 멈춘다 | 아래 역할 삭제 후 `prepare-auth`. 로컬 데이터를 버려도 되면 `pnpm local:reset` 후 `prepare-auth`도 된다 |
+| `[LOCAL_AUTH_RECORD_STALE]` | 파일이 초기화 전 DB에 속함(`local:reset`·볼륨 재생성 뒤) | 메시지의 Compose 프로젝트·포트가 이 체크아웃인지 확인 → 그 파일 하나만 `rm` → `prepare-auth` |
+
+`RECORD_MISSING`에서 역할만 지우는 방법이다. 메시지에 나온 Compose 프로젝트 이름(`sellerorder-local-…`)을 넣는다. 웹 역할은 다른 객체를 소유하지 않으므로 DB 연결 권한만 회수하고 지운다. 업무 데이터는 그대로다.
+
+```sh
+P=sellerorder-local-<메시지의 12자리>
+docker compose --project-name "$P" --env-file .env -f compose.local.yaml up --detach --wait
+docker compose --project-name "$P" --env-file .env -f compose.local.yaml exec -T postgres \
+  psql -X -v ON_ERROR_STOP=1 -U sellerorder -d sellerorder_verify_local \
+  -c "REVOKE CONNECT ON DATABASE sellerorder_verify_local FROM sellerorder_local_web" -c "DROP ROLE sellerorder_local_web"
+docker compose --project-name "$P" --env-file .env -f compose.local.yaml down
+EXTERNAL_SERVICES_MODE=mock node scripts/local.mjs prepare-auth
+```
+
+`[LOCAL_AUTH_ROLE]`(역할 속성·멤버십이 제한 계약과 다름)은 자동 보정하지 않는다. 누가 바꿨는지 조사한 뒤 위 역할 삭제로 다시 준비한다.
+
 ## 로컬 비밀과 실데이터 사전 점검
 
 기준은 [INFRA 3-6·4절](contracts/INFRA.md#3-6-물리-pii로컬-사본-실증과-담당b1b3)이다. 실제 토스 키 입력·호출은 별도 승인된 PoC에서만 한다. 첫 읽기 PoC(CONN-0)는 오너 결정(2026-12-14)으로 이 사전 점검 없이 응답을 메모리에서만 다루는 단독 도구 `pnpm toss-poc:*`로 한다. 키 파일은 `~/.sellerorder/toss-poc-keys.json`(이 절의 worker 비밀 파일과 별개), 절차는 [TOSS_POC_READ](research/TOSS_POC_READ.md) 5절. 아래 준비와 거부 시험에는 빈 값·합성 값만 사용한다. 이 기능 자체는 토스에 접속하지 않는다.
