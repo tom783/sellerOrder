@@ -74,7 +74,8 @@ export async function fixture() {
         await setup.query("SET LOCAL ROLE sellerorder_auth");
         const stateHash = tokenHash(randomUUID()), cookieHash = tokenHash(randomUUID());
         await setup.query("SELECT set_config('app.oidc_state_hash',$1,true),set_config('app.oidc_cookie_hash',$2,true)", [stateHash, cookieHash]);
-        const issuedAt = new Date();
+        // Use the database clock without a host-clock skew or microsecond round trip.
+        const issuedAt = (await setup.query<{ now: string }>("SELECT clock_timestamp()::text now")).rows[0]!.now;
         await setup.query("INSERT INTO oidc_login_transactions(id,provider_app_ref,state_hash,nonce_hash,login_cookie_hash,issued_at,expires_at,state) VALUES($1,'격리시험',$2,$3,$4,$5::timestamptz,$5::timestamptz+interval '10 minutes','pending')", [oidcId, stateHash, tokenHash(randomUUID()), cookieHash, issuedAt]);
         const consumed = await setup.query("UPDATE oidc_login_transactions SET state='exchanging',consumed_at=clock_timestamp(),verified_user_id=$1 WHERE id=$2 AND state='pending' AND consumed_at IS NULL AND expires_at>clock_timestamp()", [userId, oidcId]);
         assert.equal(consumed.rowCount, 1, "OIDC 거래는 만료 전에 한 번 소비해야 합니다.");

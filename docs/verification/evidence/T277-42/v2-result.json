@@ -1,0 +1,47 @@
+{
+  "source_revision": "5daf2dba2406fd16742b6a7c8ea334a14159d171",
+  "started_at": "2026-12-14T15:20:24.186Z",
+  "commands": [
+    {
+      "command": "pnpm lint",
+      "status": 0,
+      "seconds": 1.8
+    },
+    {
+      "command": "pnpm typecheck",
+      "status": 0,
+      "seconds": 4.6
+    },
+    {
+      "command": "pnpm unit",
+      "status": 0,
+      "seconds": 3.6
+    },
+    {
+      "command": "pnpm ci:integration",
+      "status": 0,
+      "seconds": 44.1
+    },
+    {
+      "command": "pnpm ci:contract",
+      "status": 0,
+      "seconds": 0.9
+    },
+    {
+      "command": "pnpm build",
+      "status": 0,
+      "seconds": 2.9
+    },
+    {
+      "command": "pnpm ci:web-build-smoke",
+      "status": 0,
+      "seconds": 1.2
+    },
+    {
+      "command": "pnpm audit --audit-level high",
+      "status": 0,
+      "seconds": 0.3
+    }
+  ],
+  "finished_at": "2026-12-14T15:22:58.979Z"
+}

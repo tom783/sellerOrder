@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "dev:auth": "node dev-server.ts",
     "build": "next build",
     "start": "node .next/standalone/apps/web/server.js",
     "typecheck": "tsc --noEmit",
