@@ -1,0 +1,27 @@
+{
+  "source_revision": "8aa1710e11a303bf27e8725a09ffb2d61a98ae84",
+  "started_at": "2026-12-14T15:05:02.828Z",
+  "commands": [
+    {
+      "command": "pnpm lint",
+      "status": 0,
+      "seconds": 1.9
+    },
+    {
+      "command": "pnpm typecheck",
+      "status": 0,
+      "seconds": 5
+    },
+    {
+      "command": "pnpm unit",
+      "status": 0,
+      "seconds": 4.1
+    },
+    {
+      "command": "pnpm ci:integration",
+      "status": 1,
+      "seconds": 28
+    }
+  ],
+  "finished_at": "2026-12-14T15:05:41.744Z"
+}

@@ -1,0 +1,210 @@
+T277-42 AUTH-1 로컬 V2
+
+명령: pnpm lint
+$ eslint .
+
+명령: pnpm typecheck
+packages/db typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
+tools/toss-poc typecheck$ tsc --noEmit
+apps/local typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+tools/toss-poc typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done
+$ pnpm -r --if-present typecheck
+
+명령: pnpm unit
+packages/contracts unit$ vitest run
+packages/db unit$ vitest run
+tools/toss-poc unit$ vitest run
+packages/contracts unit: 
+packages/db unit: 
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/db
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/contracts
+packages/db unit: 
+packages/contracts unit: 
+tools/toss-poc unit: 
+tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/tools/toss-poc
+tools/toss-poc unit: 
+tools/toss-poc unit: 
+tools/toss-poc unit:  Test Files  5 passed (5)
+tools/toss-poc unit:       Tests  82 passed (82)
+tools/toss-poc unit:    Start at  00:05:09
+tools/toss-poc unit:    Duration  398ms (transform 65%, tests 20%, import 12%, worker 4%)
+tools/toss-poc unit: 
+tools/toss-poc unit: Done
+packages/contracts unit: 
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  00:05:09
+packages/contracts unit:    Duration  478ms (import 65%, transform 32%, worker 2%, tests 1%)
+packages/contracts unit: 
+packages/contracts unit: Done
+packages/db unit: 
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  00:05:09
+packages/db unit:    Duration  696ms (import 81%, transform 18%, worker 1%)
+packages/db unit: 
+packages/db unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+packages/server unit: 
+packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/server
+packages/server unit: 
+packages/server unit: 
+packages/server unit:  Test Files  6 passed (6)
+packages/server unit:       Tests  29 passed (29)
+packages/server unit:    Start at  00:05:10
+packages/server unit:    Duration  377ms (import 47%, transform 36%, tests 15%, worker 2%)
+packages/server unit: 
+packages/server unit: Done
+apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/web unit: 
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/apps/web
+apps/web unit: 
+apps/worker unit: 
+apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/apps/worker
+apps/worker unit: 
+apps/web unit: 
+apps/web unit:  Test Files  1 passed (1)
+apps/web unit:       Tests  1 passed (1)
+apps/web unit:    Start at  00:05:11
+apps/web unit:    Duration  188ms (import 42%, transform 36%, tests 19%, worker 3%)
+apps/web unit: 
+apps/web unit: Done
+apps/worker unit: 
+apps/worker unit:  Test Files  2 passed (2)
+apps/worker unit:       Tests  13 passed (13)
+apps/worker unit:    Start at  00:05:11
+apps/worker unit:    Duration  2.12s (tests 88%, transform 6%, import 6%)
+apps/worker unit: 
+apps/worker unit: Done
+$ pnpm -r --if-present unit
+
+명령: pnpm ci:integration
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/server
+
+ ❯ test/write-hardening.integration.test.ts (15 tests | 11 failed) 2127ms
+   ❯ PG17 쓰기 경계·G11 실제 역할 (15)
+     × 성공 뒤 합성 자원 권한을 회수하면 같은 키·입력의 결과를 재생하지 않고 쓰기를 늘리지 않는다 17ms
+     × 배포 digest ""는 503이며 인가·효과·receipt 쓰기가 없다 10ms
+     × 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다 9ms
+     × TenantTransactions의 statement timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다 10ms
+     × TenantTransactions의 idle timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다 7ms
+     × 운영 HTTP 공개 Origin은 실제 owner 요청에서 503·쓰기 0이다 13ms
+     × statement timeout 후 rollback·commit·다른 owner에 같은 연결을 안전하게 재사용한다 55ms
+     × owner 인증을 유지한 동안 판매자 행 갱신이 진행되고 세션 회수는 세션 잠금을 기다린다 9ms
+     × scheduler·worker·기기는 seller 문맥과 내부 user FOR SHARE만 사용하고 owner principal이 없다 8ms
+     × 불명 연결·첫 종료 효력은 기존 owner의 신규 업무와 receipt 재생을 차단한다 8ms
+     × 배포 fence 교체는 진행 중 요청을 기다리며 새판 뒤 기존 owner는 재동의 403·효과 0이다 9ms
+통과: 실제 Next HTTP 로그인303·문서200·Origin/CSRF403·가입204·재생200/쿠키0·owner200·로그아웃204/이후401·local 원인1/OIDC0
+통과: 실제 Next·로컬 TLS 종단: HTTPS Origin202·동일 접수 재생202·잘못된 Origin/forwarded 위장/CSRF403·청크 초과413·저장 효과1
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  11 failed | 33 passed (44)
+   Start at  00:05:14
+   Duration  27.68s (tests 96%, import 3%, transform 1%)
+
+$ pnpm --filter @sellerorder/server integration
+$ vitest run --config vitest.integration.config.ts
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 성공 뒤 합성 자원 권한을 회수하면 같은 키·입력의 결과를 재생하지 않고 쓰기를 늘리지 않는다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:42:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 digest ""는 503이며 인가·효과·receipt 쓰기가 없다
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 digest "not-a-sha256-digest"는 503이며 인가·효과·receipt 쓰기가 없다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:73:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > TenantTransactions의 statement timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > TenantTransactions의 idle timeout은 scheduler·worker 공통 경로에서 실제 취소·복구한다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:81:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 운영 HTTP 공개 Origin은 실제 owner 요청에서 503·쓰기 0이다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:115:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > statement timeout 후 rollback·commit·다른 owner에 같은 연결을 안전하게 재사용한다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:163:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > owner 인증을 유지한 동안 판매자 행 갱신이 진행되고 세션 회수는 세션 잠금을 기다린다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:219:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > scheduler·worker·기기는 seller 문맥과 내부 user FOR SHARE만 사용하고 owner principal이 없다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:247:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 불명 연결·첫 종료 효력은 기존 owner의 신규 업무와 receipt 재생을 차단한다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:277:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  test/write-hardening.integration.test.ts > PG17 쓰기 경계·G11 실제 역할 > 배포 fence 교체는 진행 중 요청을 기다리며 새판 뒤 기존 owner는 재동의 403·효과 0이다
+error: so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ Object.owner test/pg-fixture.ts:78:9
+
+ ❯ test/write-hardening.integration.test.ts:300:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+[ELIFECYCLE] Command failed with exit code 1.
+Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+
+  × "pnpm recursive run" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-42-AUTH-1/packages/server
+
+[ELIFECYCLE] Command failed with exit code 1.
