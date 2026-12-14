@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
 > 작업 T277-47 · API 판 `0.1.0-draft.7` · **계약 검토판, 구현 승인 아님**
-> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49 및 R79 승인 DB 초안과 대조했다. 실제 DB 저장 적용판·migration/PG17 대조는 대기한다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
+> 2026-12-15 · BR-019 양식 읽기·확정 칸 연결·합성 행·생성/동결판 계약. 기획 PR #44·#49·R79 승인 초안 및 개발 중 DB draft.12/실제 migration·PG17 V1 증거를 대조했다. 최종 clean V2·DB 승인 적용판 확인은 대기한다. 기존 판의 기록은 이력이며 양식 관련 현재 규범은 §14와 YAML `x-supplier-template-contract`다.
 
 ## 1. 근거·판·범위
 
@@ -68,7 +68,9 @@ T277-36에는 §11의 결과·실패·결제 경계 표와 OpenAPI `x-supply-cos
 
 PR 개설 전 원격을 다시 조회하고 공통 쓰기 경계 후속 [PR #55](https://github.com/tom783/sellerOrder/pull/55) 병합 `7eaa146d62e1699119b9df3bd0eb97310c3468ee`까지 현재 워크트리에 인수했다. 기획/계약 원본의 변경은 없고 원본 체크아웃에는 쓰지 않았다.
 
-DB 작업공간의 `git show`로 승인 `c1051c06bb927726e751b0f70eef3c7303328739` §2~6과 `dce4f4a672500638075ed17dc3f7b22f4e9d8c8d`의 draft.2·codec 판1 및 원장 R79 답 전문을 읽었다. R87의 PR #52·#49 병합 인수를 확인했으나 **이 API 판은 승인 초안과의 의미 대조이며 T277-46 실제 저장 적용판·migration/PG17 증거 대조 완료가 아니다**. 후속 확인은 같은 API head를 기준으로 한다. DB 원본·서버/파서/writer·화면·시각 작업·DR-016/T277-54는 수정하지 않는다. 12/14 시각 작업 보류를 API 계약 보류로 넓히지 않는다.
+DB 작업공간의 `git show`로 승인 `c1051c06bb927726e751b0f70eef3c7303328739` §2~6과 `dce4f4a672500638075ed17dc3f7b22f4e9d8c8d`의 draft.2·codec 판1 및 원장 R79 답 전문을 읽었다. R87의 PR #52·#49 병합 인수를 확인했으며 최초 초안 공개 시점에는 승인 초안 의미만 대조했다. 이후 실제 개발판 대조는 아래 추가 기록과 구별하고, 최종 확인도 같은 API head를 기준으로 한다. DB 원본·서버/파서/writer·화면·시각 작업·DR-016/T277-54는 수정하지 않는다. 12/14 시각 작업 보류를 API 계약 보류로 넓히지 않는다.
+
+초안 PR 공개 후 실제 구현 `5a4f8172ea08e7fd5dc2ea865da01965206b274f`·통합판 `d10c44d`를 읽기 전용으로 추가 대조했다. 개발 중 [DB draft.12 §16](https://github.com/tom783/sellerOrder/blob/5a4f8172ea08e7fd5dc2ea865da01965206b274f/docs/contracts/DB.md)과 새 migration `20261214160000_supplier_templates.sql`, target-v1-06·upgrade-v1-02의 PG17 종료0 증거를 소비한다. 누락 칸 근거는 생성 전에 제외할 수 있도록 **생성 snapshot 없이 불변 양식판에 직접 연결**하며, legacy 자산만 있을 때 새 default 생성을 막는 실제 저장 경계를 계약에 맞췄다. 이는 개발 중 실제 저장판 대조이며 최종 clean V2·DB PR CI/독립 검수·승인 적용 완료와 구별한다.
 
 기존 operationId·공통 오류/권한/헤더·SupplyCost wire를 유지한다. 새 operation과 DTO의 추가, `supplier_template` 원본 자산 업로드 종료 및 공급처 자산 참조 쓰기 제한은 소비자 전환이 필요한 계약 변경이다. 엄격한 구 응답 검증기·실행기와 새 writer는 함께 개방하지 않고 지원판 확인 후 전환한다. 생성 타입/클라이언트·양식 mock 생성기는 기준 저장소에 없어 재생성 산출물은 없고, 기존 공통 타입과 계약 시험을 실행해 영향 범위를 확인한다.
 
@@ -1510,11 +1512,11 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 
 `TaskSupplierUpload.input.templateFileId`는 전송할 **생성 파일 자산**이다. BR-019 신규 입력의 templateSelection은 같은 seller/supplier/batch·파일 자산·batchRevision/frozen_at과 결합된 frozen snapshot이고 templateRevision과 같은 선택판 번호를 가진다. 재시도/재인수는 원 입력/snapshot을 쓰며 최신 현재판이나 mutable checkpoint로 바꾸지 않는다. 구 Job/구 응답의 새 필드 생략은 legacy 미상으로 읽고 현재판/default로 추정하지 않는다. 새 writer는 각 응답의 선택 근거를 모두 채워야 하지만 schema의 새 필드를 optional로 두어 구 응답 읽기 창을 보존한다. strict 구 소비자/구 실행기의 지원 확인 전 새 writer/자동 업로드를 열지 않고, 미지원/미확정 양식은409 PREFLIGHT_FAILED 또는422 RULE_FORMAT_UNSUPPORTED 필드 오류로 중단한다.
 
-양식이 없는 공급처는 기본 열 내려받기만 가능하고 카카오톡 엑셀 공유는 저장한 지원 양식판이 있어야 한다. 양식이 확정되지 않은 후보/legacy asset를 지원판으로 간주하지 않는다. 파일 생성 채널·외부 전송은 기존 승인 조건을 계속 검사한다. 신규 PDF/CSV 출력·별도 삭제/복구 정책·보관 연수는 추가하지 않는다.
+양식판과 legacy 자산이 모두 없는 공급처는 기본 열 내려받기만 가능하고 카카오톡 엑셀 공유는 저장한 지원 양식판이 있어야 한다. 과거 templateFileId 자산만 있고 새 판이 없는 경우에는 새 기본 파일도 만들지 않고409 PREFLIGHT_FAILED와 `LEGACY_TEMPLATE_UNRESOLVED` 필드 오류로 새 양식 등록을 요청한다(DB55000의 투영). 다중 SKU 구성에서 unit_quantity 연결의 확정 계산 의미가 없으면409 PREFLIGHT_FAILED/`UNIT_QUANTITY_UNRESOLVED`로 중단하며 임의 합산하지 않는다. 이 두 값은 errors의 필드 코드이며 새 전역 Problem code가 아니다. 양식이 확정되지 않은 후보/legacy asset를 지원판으로 간주하지 않는다. 파일 생성 채널·외부 전송은 기존 승인 조건을 계속 검사한다. 신규 PDF/CSV 출력·별도 삭제/복구 정책·보관 연수는 추가하지 않는다.
 
 ### 주문의 필수 값 누락·예외
 
-완성 양식 저장과 실제 주문 값 존재 검사는 다르다. 생성 시 required 칸에 값이 없는 상품주문은 이번 파일에서 빼고 기존 `exclusionReason`에 “양식 필수 칸 비어 있음: {칸 이름}”을 표시한다. `BatchLine.templateMissingColumns[]`는 snapshotId/양식판 ID·판 번호/position/header/binding/code의 **목록**이며 여러 칸을 reason 문자열 속 JSON으로 넣지 않는다. source 칸은 그 불변판의 required이고 blank/delivery_memo가 아니어야 한다. 값 자체/수취인/배송 요청 사본은 근거에 넣지 않는다. 구 exclusionReason은 자유 문자열로 유지한다.
+완성 양식 저장과 실제 주문 값 존재 검사는 다르다. 생성 시 required 칸에 값이 없는 상품주문은 이번 파일에서 빼고 기존 `exclusionReason`에 “양식 필수 칸 비어 있음: {칸 이름}”을 표시한다. `BatchLine.templateMissingColumns[]`는 양식판 ID·판 번호/position/header/binding/code의 **목록**이며 여러 칸을 reason 문자열 속 JSON으로 넣지 않는다. 생성 snapshot 전에 제외해야 하므로 snapshotId를 필수로 요구하지 않는다. source 칸은 직접 참조한 불변판의 required이고 blank/delivery_memo가 아니어야 한다. 값 자체/수취인/배송 요청 사본은 근거에 넣지 않는다. 구 exclusionReason은 자유 문자열로 유지한다. 저장 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`이며 같은 order_item 대상/target으로 연결한다.
 
 배송 메모는 required=true여도 주문에 없으면 빈칸으로 보내며 제외하지 않는다. 공급처 품목명 미입력도 required이면 누락이다. 원자 transaction으로 제외 근거와 같은 상품주문 예외함의 “양식 필수 칸 비어 있음”을 남기고 상품/옵션 맥락·해당 공급처 발주 시각의 긴급 기준(BR-014)을 유지한다. 나머지 정상 행은 그대로 보낸다. 전량 제외면 TRN-PO-15 “보낼 주문 없음”으로 차수를 취소하고 파일/전송 효과는0이다. 상품주문은 발주대기로 남아 값을 보완한 뒤 “지금 발주”할 수 있다. 예외만 수동 해소해 우회하지 않고 원인을 재검증한다. 값 공백/안심번호·배송메모 예외의 실제 판단과 전송 직전 취소 재조회는 BE 소유이며 DB FK나 문서만으로 완료하지 않는다.
 
@@ -1545,7 +1547,7 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 | `SupplierTemplateSaved` | `supplierId`: string, `supplierRevision`: Revision, `version`: SupplierTemplateVersion, `preview`: SupplierTemplatePreview |
 | `SalesOptionSupplierItemName` | `salesOptionId`: string, `supplierId`: string, `optionRevision`: Revision, `itemName`: string/null, `confirmedAt`: string/null |
 | `BatchTemplateSelection` | `snapshotId`: string/null, `source`: string, `templateVersionId`: string/null, `templateRevision`: Revision/null, `ruleFormatVersion`: 1/null, `generationBatchRevision`: Revision/null, `batchDate`: string/null, `generatedAt`: string/null |
-| `TemplateMissingColumn` | `snapshotId`: string, `templateVersionId`: string, `templateRevision`: Revision, `position`: integer, `header`: string, `binding`: string, `code`: "TEMPLATE_REQUIRED_VALUE_MISSING" |
+| `TemplateMissingColumn` | `templateVersionId`: string, `templateRevision`: Revision, `position`: integer, `header`: string, `binding`: string, `code`: "TEMPLATE_REQUIRED_VALUE_MISSING" |
 
 | 승인 DB 입력(R79 §2~6·draft.2/codec 판1) | API 대응·대조 |
 | --- | --- |
@@ -1555,7 +1557,7 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 | batch_template_snapshots·batch_preview_assets | BatchTemplateSelection·File/Batch.previewTemplateSelection, 실제 생성판/파일 자산·생성 batch 판·KST 날짜 결합 |
 | purchase_orders.template_snapshot_id·job_input_snapshots.template_snapshot_id | Batch.frozenTemplateSelection·TaskSupplierUpload.input.templateSelection, 실제 생성 선택→freeze 고정·재시도 불변 |
 | batch_template_line_snapshots | 생성에 사용한 옵션/공급처 품목명·주문/낱개 수량 text. 새 수취인 JSON 사본 없음 |
-| po_exclusions + typed 누락 근거·exception_cases | BatchLine.templateMissingColumns 목록·기존 자유 exclusionReason 보존·item 예외 원자 저장 |
+| po_exclusions + typed 누락 근거·exceptions | 생성 snapshot 없이 불변 양식판 직접 참조의 BatchLine.templateMissingColumns 목록·기존 자유 exclusionReason 보존·template_required_missing/item target 원자 저장 |
 | 기존 template_asset_id/template_revision·legacy 자료 | 파일 자산 ID 의미 유지·새 판 미추정·default/legacy_unknown/미선택 구분 |
 
 SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 03은 칸별422 후 수정 저장, 04는 자료/다른 시트/원본 미보관과 실제 개인정보 없는 합성 한 줄, 05는 같은 머리글 후보/현재판 유지/새 파일부터 새 판, 06·07은 클라이언트 초안 폐기와 기존판 또는 양식 없음 유지다. SCN-PO-17은 필수 누락 제외 목록/예외·배송메모 예외·문자 셀/열 순서·숨김, 18은 전량 제외/파일·전송0/발주대기 후 재검증으로 대응한다. TRN-FORM-01~07·TRN-PO-15의 상태/부작용을 새 API 편의로 바꾸지 않는다.
@@ -1574,7 +1576,7 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 
 ### 검증 범위와 남은 의존성
 
-검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/실제 DB 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·PG17/migration·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. 실제 T277-46 적용판이 확보되면 같은 API head로 DB 계약/신규 migration/PG17 증거·codec 검증 키/제약·revision 전파/선잠금·파일/동결/Job/누락 근거를 대조해 DTO 불일치0을 확인한 뒤 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
+검증 등급 V1이다. 실행한 명령/결과·API head·동일 head CI 및 승인 초안/개발 중 실제 DB/최종 적용판 대조 구분은 이 PR 본문에 남긴다. 정적 OpenAPI 파싱/lint·기존 계약 회귀와 새 schema/오류/권한/헤더/필수성/시나리오 대조를 수행한다. 파서/writer·실제 원본 미보관·xlsx 문자 셀/서식 재현·대표 확인·동시 transaction·웹 화면 실행의 증거를 문서 검증으로 대신하지 않는다. d10c44d의 실제 저장 계약/SQL·개발 중 PG17 V1 증거와는 아래34개 확인으로 DTO 의미 불일치0을 대조했다. 최종 T277-46 clean V2·같은 DB PR head CI·독립 검수판이 확보되면 **동일 API head**에서 다시 대조한 뒤 개발 총괄에게 인계한다. 그 전은 초안 PR이며 병합하지 않는다.
 
 | 실제 로컬 실행 | 결과·범위 |
 | --- | --- |
@@ -1582,6 +1584,7 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 | `python -m openapi_spec_validator docs/contracts/openapi.yaml` | OpenAPI3.1 파싱 성공 |
 | `npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal` | 오류0·기존 경고14. 추가 schema 예시와 조건부 제약을 포함해 검증 |
 | JSON Schema2020-12·FormatChecker 보조 대조 | 856개 확인: schema178개 메타, operationId157개 유일(신규6), 신규 schema25개, 경계/예시·범위 밖 경로/공통 오류·인증·헤더 불변·승인 codec/시나리오 대조. 실행 스크립트/출력은 PR 증거에 보존 |
+| 실제 DB 개발판 대조 보조 스크립트 | d10c44d의 DB draft.12 §16·migration과34개 확인, DTO 의미 불일치0. target-v1-06(15명령)·upgrade-v1-02(16명령)의 종료0과 SQL SHA-256 `14d7d5d342f091a1764f00dd49e3974a43b96398e85b94a0fe3df09107cbafb2`가 실제 커밋 SQL과 일치. 동료의 개발 중 PG17 V1 증거를 읽은 것이며 최종 clean V2/운영 적용 완료가 아님 |
 | `pnpm lint`, `pnpm typecheck` | 로컬 정적 검사·전체 타입 검사 통과 |
 | `python3 scripts/ci/check-planning.py`, `python3 -m unittest discover -s scripts/ci -p test_scope.py`, `git diff --check` | 기획 원장/투영/hash 일치·scope 회귀7건·공백 검사 통과 |
 
