@@ -8,6 +8,7 @@ import { OwnerApi } from "./owner-api.ts";
 import { authAccessError, ownerCredential, OwnerSessions, tokenHash } from "./auth.ts";
 import { ApiError, problemResponse } from "./problem.ts";
 import { routeWebApi } from "./routing.ts";
+import * as transactions from "./transaction.ts";
 
 const cookie = `so_session=${randomUUID()}.${"x".repeat(43)}`;
 const headers = { cookie, "idempotency-key": randomUUID() };
@@ -54,6 +55,33 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
       if (mode !== "error") expect(cancelled).toHaveBeenCalledOnce();
     }
   });
+  it("작은 본문은 인증 전에 받은 만큼만 저장하고 빈 청크는 저장량을 늘리지 않는다", async () => {
+    const bytes = new TextEncoder().encode("{}");
+    const request = streamRequest([new Uint8Array(0), bytes.subarray(0, 1), new Uint8Array(0), bytes.subarray(1)]);
+    const NativeArray = Uint8Array;
+    const allocations: number[] = [];
+    vi.stubGlobal("Uint8Array", new Proxy(NativeArray, {
+      construct(target, args) {
+        if (typeof args[0] === "number") allocations.push(args[0]);
+        return Reflect.construct(target, args);
+      },
+    }));
+    const limit = vi.spyOn(transactions, "limitTransaction").mockResolvedValue();
+    const sessions = new OwnerSessions("a".repeat(64), "https://seller.invalid");
+    let beforeAuthentication: number[] = [];
+    const authenticate = vi.spyOn(sessions, "authenticate").mockImplementation(async () => {
+      beforeAuthentication = [...allocations];
+      throw new ApiError("UNAUTHENTICATED");
+    });
+    const db = { transaction: () => ({ execute: async (work: (tx: unknown) => Promise<unknown>) => work({}) }) };
+    try {
+      expect((await new OwnerApi(db as unknown as Kysely<Database>, sessions).command(request, operation)).status).toBe(401);
+      expect(authenticate).toHaveBeenCalledOnce();
+      expect(beforeAuthentication).toContain(1);
+      expect(Math.max(...beforeAuthentication)).toBeLessThanOrEqual(bytes.byteLength * 2);
+      expect(beforeAuthentication).not.toContain(bodyLimits.maxBytes);
+    } finally { vi.unstubAllGlobals(); limit.mockRestore(); authenticate.mockRestore(); }
+  });
   it("청크마다 진행해도 총 읽기 기한을 갱신하지 않는다", async () => {
     let timer: ReturnType<typeof setInterval>;
     const stream = new ReadableStream<Uint8Array>({ start(c) { timer = setInterval(() => c.enqueue(new Uint8Array([32])), 5); }, cancel() { clearInterval(timer); } });
@@ -91,6 +119,39 @@ describe("안전한 오류 분류", () => {
   it("명명된 G11 재동의만 변환하고 같은 SQLSTATE의 다른 거부는 보존한다", () => {
     expect(authAccessError({ code: "42501", message: "so_assert_auth_access: 현재 필수판 재동의 필요" })).toMatchObject({ code: "RECONSENT_REQUIRED" });
     for (const error of [{ code: "42501", message: "permission denied" }, { code: "23514", message: "so_assert_auth_access: 현재 필수판 재동의 필요" }, { code: "55000", message: "fence" }]) expect(authAccessError(error)).toBe(error);
+  });
+  it.each([
+    ["42501", "so_assert_auth_access: 목적/현재 세션/TTL 무효", 401, "UNAUTHENTICATED"],
+    ["42501", "so_assert_auth_access: 잠금 후 TTL 무효", 401, "UNAUTHENTICATED"],
+    ["42501", "so_assert_auth_access: 현재 필수판 재동의 필요", 403, "RECONSENT_REQUIRED"],
+    ["23514", "so_auth_current_connection: 종료/연결 불명 또는 무효", 403, "OWNER_REQUIRED"],
+  ])("G11 %s / %s는 정확한 %s 문제 코드로 응답한다", async (sqlState, message, status, code) => {
+    const response = problemResponse(authAccessError({ code: sqlState, message }));
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ status, code });
+  });
+  it("운영 Origin은 정규 HTTPS만 허용하고 development·test의 로컬 HTTP는 유지한다", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const environment of ["production", "development", "test"]) {
+        vi.stubEnv("NODE_ENV", environment);
+        for (const origin of ["http://127.0.0.1:23456", "https://seller.invalid"]) {
+          const request = new Request("http://internal.invalid", { headers: { origin, "x-csrf-token": "synthetic" } });
+          const verify = () => new OwnerSessions("a".repeat(64), origin).verifyWrite(request, tokenHash("synthetic"));
+          if (environment === "production" && origin.startsWith("http:")) {
+            let failure: unknown;
+            try { verify(); } catch (error) { failure = error; }
+            expect(failure).toBeInstanceOf(Error);
+            const response = problemResponse(failure);
+            expect(response.status).toBe(503);
+            expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+          } else expect(verify).not.toThrow();
+        }
+        for (const origin of ["https://seller.invalid/", "https://user@seller.invalid", "https://seller.invalid?x=1", "https://SELLER.invalid", "https://seller.invalid:443", "https://seller.invalid#fragment"]) {
+          expect(() => new OwnerSessions("a".repeat(64), origin).verifyWrite(new Request("https://seller.invalid"), "")).toThrow("공개 Origin");
+        }
+      }
+    } finally { vi.unstubAllEnvs(); log.mockRestore(); }
   });
   it("예상 밖 오류는 traceId와 허용 분류만 로그로 남긴다", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

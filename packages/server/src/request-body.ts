@@ -21,13 +21,18 @@ export async function readJsonBody(request: Request, limits = bodyLimits): Promi
       if (!/^(0|[1-9][0-9]*)$/.test(length)) throw new ApiError("BAD_REQUEST");
       if (BigInt(length) > BigInt(limits.maxBytes)) throw new ApiError("PAYLOAD_TOO_LARGE");
     }
-    // Fixed storage also bounds overhead from arbitrarily many tiny/empty chunks.
-    const buffer = new Uint8Array(limits.maxBytes);
+    // Grow only on received bytes; geometric growth bounds copies and tiny-chunk overhead.
+    let buffer = new Uint8Array(0);
     let bytes = 0;
     for (;;) {
       const chunk = await Promise.race([reader.read(), interrupted]);
       if (chunk.done) { complete = true; break; }
       if (bytes + chunk.value.byteLength > limits.maxBytes) throw new ApiError("PAYLOAD_TOO_LARGE");
+      if (bytes + chunk.value.byteLength > buffer.byteLength) {
+        const next = new Uint8Array(Math.min(limits.maxBytes, Math.max(bytes + chunk.value.byteLength, buffer.byteLength * 2)));
+        next.set(buffer);
+        buffer = next;
+      }
       buffer.set(chunk.value, bytes);
       bytes += chunk.value.byteLength;
     }

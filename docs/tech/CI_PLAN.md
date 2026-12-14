@@ -5,7 +5,7 @@
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
 > 이전 판: draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
-> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다.
+> 상태: CI 7잡 구조를 유지하고 서버 빌드를 **네이티브 Linux amd64**로 변경한다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시).
 
 ## 1. 원격 저장소 — **결정됨(오너 12-13): GitHub 비공개 저장소**
 
@@ -139,16 +139,16 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 2. worker 신규 Job 선점과 신규 쓰기 유입(웹훅 포함)을 막고, **web의 쓰기 경로도 Caddy 점검 503 또는 web 정지로 닫는다**. 이미 시작한 web 쓰기의 종료를 확인하고, worker 진행 Job은 확인 조회까지 drain한다(상한 `confirmation_until = not_after + 5분`, INFRA 6-3). 상한을 넘긴 미확인 쓰기는 결과확인필요 + 해당 계정 새 쓰기 중지로 남기며 **자동 재쓰기·재할당·재개하지 않는다**. 배포 공지의 최대 drain 대기 = 진행 Job 중 가장 늦은 `confirmation_until`. drain·상한 처리를 마친 **구 web·worker와 그 밖의 구 writer를 모두 정지하고 남은 쓰기 transaction이 없음을 확인한 뒤에만** 3단계로 간다.
 3. 쓰기 차단을 유지한 채 같은 SHA 이미지의 일회성 `migrate` 컨테이너로 아래 적용 전 검사 → 적용 → 적용 뒤 검사를 수행한다. 적용할 migration과 그 앞뒤 확인은 4-3절 순서표를 따른다. 실패하면 구 writer를 재기동하지 않고 아래 중단·복구 절차를 따른다.
 3a. **동의판 fence 활성화와 true 확인(T277-34, [G11 런북](../db/T277-34-auth-runbook.md) 3·4단계).** web·worker가 모두 멈춘 상태를 유지한 채 별도 승인된 배포 신원(`SET LOCAL ROLE sellerorder_owner`)으로 `so_activate_consent_snapshot(...)` 하나만 호출해 이번 배포 snapshot의 revision·세 version·세 본문 digest·manifest digest를 등록/활성화한다. 입력은 4-2절의 **배포 입력 기록 한 곳**에서 읽고 손으로 다시 적지 않는다. 이어서 런북의 확인 SQL을 실행해 `ready`가 **정확히 true**이고 두 `must_be_false`가 **정확히 false**인지 본다. `expected_manifest_digest`는 web에 넣을 `CONSENT_MANIFEST_DIGEST`와 **같은 기록의 같은 값**이다. false·NULL·조회 실패·기록과 불일치 중 하나라도 있으면 4단계로 가지 않고 쓰기 차단을 유지한 채 중단한다(직전 이미지 자동 복귀 없음). 활성화는 본문을 DB에 넣지 않으며, 약관 본문 출시 전 오너 확인은 별도다. 같은 manifest를 다시 배포할 때도 확인 SQL은 매번 실행한다.
-4. migrate·검사와 3a의 fence true 확인이 모두 성공한 뒤에만 **web·worker를 같은 SHA로 함께 기동**한다. web은 4-2절의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST`를 비밀 아닌 환경 설정으로 받고, 기동 전 형식 검사에 실패하면 기동하지 않는다. 외부 쓰기 차단과 신규 선점 중지는 5단계 확인까지 유지한다. Caddy는 재시작하지 않고, 점검 전환·해제 등 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
+4. migrate 1단계의 DB 대상 대조 통과(아래 "일회성 `migrate` 컨테이너의 운영 범위" 1단계), migrate·검사와 3a의 fence true 확인이 모두 성공한 뒤에만 **web·worker를 같은 SHA로 함께 기동**한다. web은 4-2절의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST`를 비밀 아닌 환경 설정으로 받고, 기동 전 형식 검사에 실패하면 기동하지 않는다. 외부 쓰기 차단과 신규 선점 중지는 5단계 확인까지 유지한다. Caddy는 재시작하지 않고, 점검 전환·해제 등 설정이 바뀐 경우만 `stream_close_delay`를 둔 reload로 실행기 재연결을 분산한다(INFRA 6-3).
 5. health·자료 확인: web·worker가 **같은 SHA·같은 Job 계약 버전**을 내보내는지 대조(R8 build-info)하고 DB 인계의 history·자료 확인 결과를 확인한다. 일치·정상이면 쓰기 경로와 신규 선점을 재개하되 결과확인필요 계정의 쓰기 중지는 유지한다. 불일치·이상은 writer를 중지하고 아래 절차로 판단하며 직전 이미지로 자동 복귀하지 않는다.
 6. 예약 regional 외부 IPv4 자원은 재배포 때 해제하지 않는다. 같은 주소 유지/재연결과 worker의 실제 출구가 같으면 토스 재등록 불필요, 바뀌면 새 IP 등록·허용 GET·재조회·승인 후 재개(INFRA 8절).
 
 **일회성 `migrate` 컨테이너의 운영 범위(구현 전 제안):** 같은 SHA 서버 이미지의 DB 실행 자산은 **dbmate·migrations·schema.sql·schema-security.json·`scripts/preflight-g09.sql`·번들된 `scripts/schema-snapshot.mjs`(대조용 snapshot 포함)만** 넣는다(배치·의존은 [T277-17 런북](../db/T277-17-core-runbook.md)의 same-SHA migrate 이미지 배치 계약). pnpm·저장소 소스 트리와 `db:prepare:isolated`·verify 계열·fixture·reset·seed의 구현 파일은 이미지에 넣지 않아 **운영에서 실행할 수 없게 한다**. 아래 단계는 컨테이너의 `migrate` 진입점이 DB 작업 디렉터리에서 실행하며, `./migrations`·`./schema.sql`은 이미지에 배치된 자산 경로다. `db:status`·`db:migrate`·`db:schema:check`는 로컬/CI의 대응 이름이며 운영 진입점은 pnpm 없이 dbmate와 검사 번들을 직접 실행한다.
 
-1. **적용 전 상태 확인(`db:status` 대응):** 승인 환경·대상 DB·PG17 exact minor·이미지 SHA를 대조한다. `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock status`로 선행 history와 적용 예정 파일을 확인하고, 선행 migration의 checksum을 DB 인계의 고정 기록과 이미지 바이트로 대조한다. 선행 history와 이번에 적용할 파일은 **4-3절 순서표의 대상 history 행**으로 정한다(draft-6의 "선행 3개"는 T277-17 1차 적용 당시 값이다). history·checksum·예상 revision/역할이 다르면 중단한다. 4-3절의 해당 migration 사전 조사도 이 단계에서 함께 실행한다.
+1. **적용 전 상태 확인(`db:status` 대응):** 승인 환경·대상 DB·PG17 exact minor·이미지 SHA를 대조한다. **DB 대상 대조(첫 DB 쓰기 전, 책임 DevOps, T277-55):** 규칙 원본은 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조)(하위 계약판 `T277-53-namespace-1`, 병합판 `b802af8`)이며 예약 패턴·배제 규칙을 이 문서에 다시 적지 않는다. 승인된 환경별 실제 DB 이름·연결 대상(환경 식별)과 **연결 뒤 조회한 DB 이름/OID**가 4-2절 배포 입력 기록 한 곳의 대상과 같은지, 예약 패턴과 겹치지 않는지, 로컬/격리검증 경로로 연결되지 않았는지 대조한다. 이름·URL 표기만 보고 끝내지 않는다. 미확인·조회 실패·불일치·예약 패턴 중첩·검증 경로 연결 중 하나라도 있으면 migrate 적용·3a fence 활성화·4단계 web·worker 기동을 모두 하지 않고 쓰기 차단을 유지한 채 중단한다. 증거 기록 항목은 INFRA 2-3절 1항을 따르고 자격증명·접속 URL의 비밀은 남기지 않는다. 이어서 `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock status`로 선행 history와 적용 예정 파일을 확인하고, 선행 migration의 checksum을 DB 인계의 고정 기록과 이미지 바이트로 대조한다. 선행 history와 이번에 적용할 파일은 **4-3절 순서표의 대상 history 행**으로 정한다(draft-6의 "선행 3개"는 T277-17 1차 적용 당시 값이다). history·checksum·예상 revision/역할이 다르면 중단한다. 4-3절의 해당 migration 사전 조사도 이 단계에서 함께 실행한다.
 2. **preflight:** `scripts/preflight-g09.sql`을 승인된 읽기 전용 범위에서 실행한다. 현재 플랫폼 중복·종결/취소 원 사건 위반·cleanup→app membership 등 **위반이 1건이라도 있으면 적용하지 않고** 원 기록·소유자를 조사한다. 실행 신원은 5절의 DB 답 대기다.
 3. **적용(`db:migrate` 대응):** DB 설계가 넘긴 순서로 `migrate` 진입점에서 `dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict`를 실행한다. 상태 확인과 같은 migrations 디렉터리·migration lock 옵션을 쓴다. `--no-dump-schema`는 변경 불가 대조 원본 `schema.sql`을 migrate가 덮어써 4단계 검사가 헛통과하는 것을 막는다(T277-17 런북과 같게 draft-7에서 고침). **migration 파일당 transaction 하나**, migration 안의 `lock_timeout = 5s`·`statement_timeout = 60s`를 유지한다. 대기·timeout·위반이면 해당 transaction 전체 rollback과 **history 미전진**을 확인하고 중단한다(실패한 파일 직전까지의 history 보존). 실패를 통과시키려고 행을 지우거나 불명 값을 추정해 채우지 않는다.
-4. **적용 뒤 schema-snapshot 검사(`db:schema:check` 대응):** `migrate` 진입점에서 같은 SHA의 번들된 schema-snapshot 검사를 직접 실행해 schema·역할/ACL·checksum drift 0과 기대 history를 대조한다(현재 main 기준 성공 뒤 9개, 4-3절). 실행은 `node ./scripts/schema-snapshot.mjs`의 검사 모드뿐이며 pnpm 스크립트나 저장소 소스 경로로 실행하지 않는다. 이어서 서버 배포 3a단계의 fence 활성화·true 확인, 4~5단계의 같은 판 기동·health·자료 확인으로 간다. `db:types:check`는 운영에서 실행하지 않고 **같은 SHA의 CI에서 해당 검사를 실제 실행해 통과한 결과로 대신한다 — DB 설계 확인 대기**. 문서 전용 생략이나 검사 0건의 녹색은 이 근거가 아니다.
+4. **적용 뒤 schema-snapshot 검사(`db:schema:check` 대응):** `migrate` 진입점에서 같은 SHA의 번들된 schema-snapshot 검사를 직접 실행해 schema·역할/ACL·checksum drift 0과 기대 history를 대조한다(현재 main 기준 성공 뒤 10개, 4-3절). 실행은 `node ./scripts/schema-snapshot.mjs`의 검사 모드뿐이며 pnpm 스크립트나 저장소 소스 경로로 실행하지 않는다. 이어서 서버 배포 3a단계의 fence 활성화·true 확인, 4~5단계의 같은 판 기동·health·자료 확인으로 간다. `db:types:check`는 운영에서 실행하지 않고 **같은 SHA의 CI에서 해당 검사를 실제 실행해 통과한 결과로 대신한다 — DB 설계 확인 대기**. 문서 전용 생략이나 검사 0건의 녹색은 이 근거가 아니다.
 
 **중단·되돌리기:** 스키마가 바뀐 배포는 **writer 중지 → 마지막 정상 head·실제 history·비민감 대상 ID/코드·영향 건수 수집 → 오너 승인 → 후속 migration으로 roll-forward**가 기본이다. 적용 전/중 실패도 transaction rollback·history 미전진과 중단 원인·재개할 판을 남긴다. 성공한 새 판의 **down은 항상 SQLSTATE `55000`**이며 이전 migration의 down·수정으로 우회하지 않는다. 원 사건·연락처·입력을 추정 재작성하지 않는다.
 
@@ -278,9 +278,9 @@ attribute.ref == 'refs/heads/main' &&
 - PR #45는 확인 시점에 **미병합**(head `388259c`)이다. 병합판의 읽기 방식·거부 코드가 바뀌면 이 절을 다시 대조한다.
 - 둘 다 비밀이 아니지만 배포 기록·로그에는 digest와 Origin만 남기고 DB 접속 문자열·자격은 남기지 않는다.
 
-### 4-3. migration 적용 순서표 — 현재 main 9개 기준 (T277-50)
+### 4-3. migration 적용 순서표 — 현재 main 10개 기준 (T277-50, 10행 T277-59)
 
-T277-17·T277-34 런북과 T277-35·T277-36 인계를 **현재 main `7088796`의 migration 9개** 순서 하나로 합쳤다. 서버 배포 순서 2~5단계 안에서 쓴다. **빈 DB**는 1~9를 한 번의 `migrate`로 적용하고(첫 migration은 빈 `public` 스키마만 허용, [첫 migration 인계](../db/first-migration-runbook.md)), **이미 적용된 DB**는 실제 history 다음 파일부터 적용한다. dbmate는 남은 파일을 한 번에 적용하므로 각 행의 "적용 전 확인"은 3단계 migrate **전에 모두** 실행한다(7·9번은 SQL 안에서도 55000으로 스스로 멈춘다). 모든 파일은 파일당 transaction 하나·`lock_timeout 5s`·`statement_timeout 60s`이고, 성공한 판의 down은 55000이며 기본 복구는 writer 정지 → 원 자료·실제 history 보존 → 승인 후속 migration(roll-forward)이다.
+T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migration 9개** 순서 하나로 합쳤고, T277-59에서 [PR #52](https://github.com/tom783/sellerOrder/pull/52)(병합 `91f236a`)로 들어온 T277-44 migration을 10행에 채웠다(현재 main `bb51e4c`의 `packages/db/migrations/` 10개). 서버 배포 순서 2~5단계 안에서 쓴다. **빈 DB**는 1~10을 한 번의 `migrate`로 적용하고(첫 migration은 빈 `public` 스키마만 허용, [첫 migration 인계](../db/first-migration-runbook.md)), **이미 적용된 DB**는 실제 history 다음 파일부터 적용한다. dbmate는 남은 파일을 한 번에 적용하므로 각 행의 "적용 전 확인"은 3단계 migrate **전에 모두** 실행한다(7·9번은 SQL 안에서도 55000으로 스스로 멈추고, 10번은 예약 namespace 오염이면 새 DDL/history 전체를 rollback한다). 모든 파일은 파일당 transaction 하나·`lock_timeout 5s`·`statement_timeout 60s`이고, 성공한 판의 down은 55000이며 기본 복구는 writer 정지 → 원 자료·실제 history 보존 → 승인 후속 migration(roll-forward)이다.
 
 | # | migration 파일 | 성공 뒤 history | 적용 전 확인(3단계 전) | 적용 뒤 확인(3단계 4항·3a·5단계) | 되돌리기 메모 출처 |
 |---:|---|---:|---|---|---|
@@ -293,10 +293,27 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **현재 main `7088796`의
 | 7 | `20261214063000_auth_lifecycle.sql` | 7 | `account_closure_requests` 0행, `withdrawn_at`·`disabled_at`·`kakao_disconnected_at` 표식 0행(아니면 SQL이 55000, now로 채우지 않음) | **3a단계 fence 활성화·true 확인**, `sellerorder_auth`의 head UPDATE·활성화 함수 EXECUTE 둘 다 false | [T277-34 G11 런북](../db/T277-34-auth-runbook.md) 7항(down 55000 `G11 인증 생애 계약은 roll-forward만 허용`) |
 | 8 | `20261214090000_supply_cost_intervals.sql` | 8 | 공급가 reader/writer·수집 worker 목록화와 구 공급가 writer 차단, 인계의 읽기 전용 조사 3개(initial_backfill≠1·비유한 시각·안전 정수 초과가 모두 0) | app 직접 INSERT false·`so_write_option_cost` EXECUTE true. 5단계에서 **새 reader를 먼저 열고** 구 numeric-only reader·구 직접 INSERT writer가 없을 때만 새 writer를 연다 | [T277-36 인계](../db/T277-36-supply-cost-handoff.md) "실패·rollback"(down 55000, 구 앱 재기동으로 복귀 불가) |
 | 9 | `20261214103000_public_order_selection.sql` | 9 | **공개 입구 닫힘·실사용 form 접수 0**: 인계의 두 `must_be_zero` 조회가 0(아니면 SQL이 55000) | history 9개·checksum 배열·schema/ACL/RLS drift 0, 테이블 92개 FORCE RLS, 새 trigger 함수 5개 owner 소유 | [T277-35 인계](../db/T277-35-public-selection-handoff.md) "중단·되돌리기"(down 55000, 구 공개 writer로 복귀 불가) |
-| 10 | _(빈 자리 — T277-44 시험용 신원 세션 발급 근거 migration, 미병합)_ | | | | |
+| 10 | `20261214140000_local_identity.sql` | 10 | 선행 9개 바이트가 [입력 checksum](../db/evidence/T277-44-inputs.json)과 같음. 예약 namespace 오염 preflight(실패면 자료 보정 없이 새 DDL/history 전체 rollback). writer drain — 아래 "10행 메모" | 운영 기동 전 필수 차단 검사 6값 모두 true(local gate·예약 local user/연결/확인 사건 0행, `sellerorder_auth`의 gate 등록 EXECUTE·gate INSERT 없음), 실행 신원 비구성원/함수 권한 별도 확인, 조회 실패면 writer 기동 차단 — 아래 "10행 메모" | [T277-44 인계](../db/T277-44-local-identity-handoff.md) "migration·보존·복구"(down 55000, 실패 근거 보존 후 후속 migration으로 교정). 옮긴 출처: [`3f54209`판](https://github.com/tom783/sellerOrder/blob/3f5420905f00adcf00dbca8e259d817d8d730415/docs/db/T277-44-local-identity-handoff.md) |
 | 11 | _(빈 자리 — T277-46 공급처 양식 판·칸 연결 migration, 미병합)_ | | | | |
 
-- 10·11행은 두 작업의 migration이 main에 병합될 때 **실제 파일 이름 순서대로** 채운다. 병합 순서가 바뀌면 행 순서도 따른다. 각 인계의 적용 전/뒤 확인과 되돌리기 메모를 같은 칸에 옮긴다. T277-44는 R74 조건상 운영 기동 전 local 발급 gate·예약 local user/연결/확인 사건 0행 확인이 붙을 예정이다(카드 메모 기준, 미확정).
+- **10행 메모 (T277-44)** — 아래 인용은 [T277-44 인계 `3f54209`판](https://github.com/tom783/sellerOrder/blob/3f5420905f00adcf00dbca8e259d817d8d730415/docs/db/T277-44-local-identity-handoff.md)에서 문장을 바꾸지 않고 옮겼다(T277-59). 파일 이름은 main `bb51e4c`의 `git ls-files packages/db/migrations`로 확인했다.
+  - 적용 전(같은 인계 머리·"migration·보존·복구"): "새 revision `20261214140000_local_identity.sql`, 기존9개 바이트는 [입력 checksum](../db/evidence/T277-44-inputs.json)으로 고정했다." / "새 열은 NULL 확장, 두 새 표는 빈 상태다. 예약 namespace 오염 preflight 실패는 자료 보정 없이 새 DDL/history 전체를 rollback한다. 원인 CHECK는 같은 transaction 안에서 네 원인 XOR로 교체하며 기존 세 원인 행은 변형하지 않는다. writer drain·5초 lock_timeout/60초 statement_timeout을 따른다."
+  - 적용 뒤("운영 기동 전 필수 차단 검사"): "운영 승인 번들의 DB에서 아래 결과가 모두 true여야 한다. 실행 신원 비구성원/함수 권한도 별도로 확인한다. 검사 중 조회 실패는 writer 기동 차단이다."
+
+    ```sql
+    SELECT NOT EXISTS(SELECT 1 FROM public.auth_local_test_gate) AS gate_empty,
+           NOT EXISTS(SELECT 1 FROM public.users WHERE public.so_is_local_identity(auth_subject)) AS local_users_empty,
+           NOT EXISTS(SELECT 1 FROM public.kakao_connections WHERE public.so_is_local_identity(provider_app_ref)) AS local_connections_empty,
+           NOT EXISTS(SELECT 1 FROM public.local_identity_verifications) AS local_verifications_empty;
+    SELECT NOT has_function_privilege('sellerorder_auth',
+             'public.so_register_local_identity_database(name)','EXECUTE') AS runtime_cannot_enable,
+           NOT has_table_privilege('sellerorder_auth','public.auth_local_test_gate','INSERT') AS runtime_cannot_write_gate;
+    ```
+
+    "dump/restore가 허용 행을 운영으로 활성 이관하지 않도록 한다."
+  - 되돌리기("migration·보존·복구"): "확인 사건은 세션/receipt의 FK 근거이므로 TTL로 삭제하지 않는다." / "down은55000, 실패 근거 보존 후 후속 migration으로 교정한다."
+  - 뒤 판 차이(인용 아님): 같은 인계의 main판(`454ba30`, PR #52로 병합)은 이 검사 앞에 "적용 전에 DevOps는 INFRA의 T277-53 배제 계약과 실제 DB 이름·실제 연결 대상을 대조한다"는 문장과 `current_database() !~ '^sellerorder_verify[a-z_]*$' AS database_name_not_reserved` 한 줄을 더한다. 운영 적용 때는 main판을 원본으로 쓰며, 그 대조 위치는 4절 migrate 1단계다. [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 4항에 따라 위 6값 검사는 그 이름 배제·DB 대상 대조로 대신하지 않는다.
+- 11행은 T277-46 migration이 main에 병합될 때 **실제 파일 이름 순서대로** 채운다. 병합 순서가 바뀌면 행 순서도 따른다. 인계의 적용 전/뒤 확인과 되돌리기 메모를 같은 칸에 옮긴다.
 - 공통(모든 행): 실행 신원·대상 DB·PG17 exact minor·이미지 SHA/digest·실제 history가 승인 입력과 같아야 한다. 운영 LOGIN은 `NOINHERIT·NOSUPERUSER·NOBYPASSRLS`·owner 비구성원이고 요청마다 `SET LOCAL ROLE`을 쓴다([T277-36 인계](../db/T277-36-supply-cost-handoff.md) "역할·배포 신원"). `schema-security.json`의 checksum은 정렬된 `{file,sha256}[]` 배열로 소비한다. 비밀 URL·PII를 출력하지 않고 `set -x`를 쓰지 않는다.
 - **연락처(`supplier_contacts`) 키 위치: 인프라 결정 전 미정.** 토스 KEK에 AAD만 달리할지 별도 KEK를 둘지 정해지지 않았다(5절). 그 전에는 연락처 암호문 writer/resolve와 관련 키 설정을 **열지 않는다** — 이 문서는 그 절차·값·자원을 적지 않는다. 4번 migration이 만든 표와 connector 전용 권한은 그대로 두고 데이터를 넣지 않는다([T277-17 런북](../db/T277-17-core-runbook.md) "중단·roll-forward" 끝 문단과 같은 조건).
 - 이 표는 배포 절차의 순서 정리이며 운영 적용 승인·실행 기록이 아니다. 운영 DB에 적용된 migration은 0개다.
@@ -322,10 +339,28 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **현재 main `7088796`의
 | `PUBLIC_ORIGIN` 환경별 값 | 오너(도메인)·DevOps | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. [미확인 — 도메인 미확정]. 도메인 확정 뒤 staging·production 각각 고정(4-2절) |
 | 배포 snapshot manifest와 배포 입력 기록의 형식·위치·digest 계산 도구 | BE·기획(약관 본문)·DevOps(기록·진입점) | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(draft-7)**. 한 출처 규칙은 4-2절. 배포 구현 PR에서 정한다 |
 | web 앱의 기동 시 신뢰 설정 검사 | BE(T277-37 후속 제안) | 차단 아님(배포 진입점 검사로 대신) | **새로 추가(draft-7)**. PR #45는 요청 단위로 닫고 기동은 막지 않는다. 앱이 기동 시 두 값을 검사해 종료할지 BE 확인 필요 |
-| T277-44·T277-46 migration의 순서표 자리 | DB 설계 | 해당 migration 운영 적용 | **새로 추가(draft-7)**. 병합 뒤 4-3절 10·11행을 채운다 |
+| 실제 환경별 DB 이름·연결 대상 | 오너(환경 승인)·DevOps(대조) | **실제 배포 차단**, PR 병합 차단 아님 | **새로 추가(T277-55)**. 운영·임시 staging·복구 DB 이름과 연결 대상 미정. migrate 1단계 대조 실행과 실패 시 차단 동작 시험 미실시(규칙 원본 INFRA 2-3절) |
+| T277-46 migration의 순서표 자리 | DB 설계 | 해당 migration 운영 적용 | **새로 추가(draft-7)**. 병합 뒤 4-3절 11행을 채운다. T277-44 10행은 T277-59에서 채움 |
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-7 보완 — 4-3절 10행 채움 (T277-59)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 4-3절 머리·10행 | 10행을 `20261214140000_local_identity.sql`(history 10)로 채우고 빈 DB 적용 범위를 1~10으로. 적용 전/뒤 확인·되돌리기는 인계 문장을 바꾸지 않고 표 아래 "10행 메모"로 옮김. 인계 main판(`454ba30`)이 더한 이름 대조 한 줄은 인용과 구분해 적음 | [PR #52](https://github.com/tom783/sellerOrder/pull/52) 병합 `91f236a`, main `bb51e4c`의 `git ls-files`, [T277-44 인계 `3f54209`](https://github.com/tom783/sellerOrder/blob/3f5420905f00adcf00dbca8e259d817d8d730415/docs/db/T277-44-local-identity-handoff.md) |
+| 4절 migrate 4항 | 성공 뒤 기대 history 9개 → 10개 | 같음 |
+| 5절 | 순서표 빈 자리를 T277-46 11행 하나로 | 같음 |
+
+### draft-7 보완 — DB 이름·연결 대상 대조 위치 (T277-55)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 4절 migrate 운영 범위 1단계 | 첫 DB 쓰기 전 DB 대상 대조(실제 이름·연결 대상·연결 뒤 이름/OID ↔ 4-2절 배포 입력 기록, 예약 패턴 비중첩, 검증 경로 비연결)를 한 곳에 두고, 실패·미확인이면 migrate·3a·4단계 기동 없이 중단. 규칙은 INFRA 2-3절 참조만 하고 복제하지 않음 | 개발 총괄 R80, 인프라 R88 인수 답, [PR #51](https://github.com/tom783/sellerOrder/pull/51) 병합 `b802af8`([INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조), `T277-53-namespace-1`) |
+| 4절 서버 배포 순서 4단계 | 기동 전제에 "migrate 1단계의 DB 대상 대조 통과"를 넣어 같은 대조를 가리킴(별도 정의 없음) | 같음 |
+| 4-3절 10행 메모 | T277-44 운영 기동 전 0행·권한 부재 검사를 "미확정" 대신 [T277-44 인계 `3f54209`](https://github.com/tom783/sellerOrder/blob/3f5420905f00adcf00dbca8e259d817d8d730415/docs/db/T277-44-local-identity-handoff.md#운영-기동-전-필수-차단-검사)·INFRA 2-3절 4항 근거로 적고, 이름 배제가 이를 대신하지 않음을 명시. 행 자체는 병합 때 채우는 규칙 유지 | 같음 |
+| 5절 | 실제 환경별 DB 이름·연결 대상 미정, 대조 실행·차단 동작 시험 미실시 한 줄 | INFRA 2-3절 "계약상 비중첩 근거" |
 
 ### 원화 예산 기준 확정 반영 (T277-49)
 

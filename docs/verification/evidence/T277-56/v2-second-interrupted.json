@@ -1,0 +1,328 @@
+{
+  "head": "f594374e4b54dab840c213b74da60b479668b839",
+  "commands": 23,
+  "failed": 1,
+  "complete": false,
+  "cleanAfter": true,
+  "filesUnchanged": true,
+  "finishedAt": "2026-12-14T14:36:25.135706+00:00",
+  "deferred": [
+    "서버 Dockerfile·이미지 실행 미구현",
+    "Playwright 브라우저 E2E 명령 미구현: 검사 0건"
+  ],
+  "results": [
+    {
+      "label": "v2-node-version",
+      "command": [
+        "node",
+        "--version"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.027,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-node-version"
+    },
+    {
+      "label": "v2-pnpm-version",
+      "command": [
+        "pnpm",
+        "--version"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.018,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-pnpm-version"
+    },
+    {
+      "label": "v2-pg-version",
+      "command": [
+        "psql",
+        "postgresql:///sellerorder_verify_be?host=%2Ftmp%2Fsellerorder-t27726-t27756-yy7fa9h4%2Fsocket&port=51023&sslmode=disable",
+        "-XAtc",
+        "SELECT version(),current_setting('listen_addresses'),inet_server_addr(),current_setting('port')"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.012,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-pg-version"
+    },
+    {
+      "label": "v2-scope",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "scripts/ci/test_scope.py"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.794,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-scope"
+    },
+    {
+      "label": "v2-planning",
+      "command": [
+        "python3",
+        "scripts/ci/check-planning.py"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.05,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-planning"
+    },
+    {
+      "label": "v2-lint",
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 3.105,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-lint"
+    },
+    {
+      "label": "v2-typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 5.804,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-typecheck"
+    },
+    {
+      "label": "v2-unit",
+      "command": [
+        "pnpm",
+        "unit"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 5.786,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-unit"
+    },
+    {
+      "label": "v2-contract",
+      "command": [
+        "pnpm",
+        "ci:contract"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.992,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-contract"
+    },
+    {
+      "label": "v2-openapi",
+      "command": [
+        "npx",
+        "--yes",
+        "@redocly/cli@2.91.0",
+        "lint",
+        "docs/contracts/openapi.yaml",
+        "--extends",
+        "minimal"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 2.771,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-openapi"
+    },
+    {
+      "label": "v2-audit",
+      "command": [
+        "pnpm",
+        "audit",
+        "--audit-level",
+        "high"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.315,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-audit"
+    },
+    {
+      "label": "v2-build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 3.951,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-build"
+    },
+    {
+      "label": "v2-web-build-smoke",
+      "command": [
+        "pnpm",
+        "ci:web-build-smoke"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 1.48,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-web-build-smoke"
+    },
+    {
+      "label": "v2-runtime-smoke",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/server",
+        "runtime:smoke"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 2.166,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-runtime-smoke"
+    },
+    {
+      "label": "v2-integration",
+      "command": [
+        "pnpm",
+        "ci:integration"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 30.76,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-integration"
+    },
+    {
+      "label": "v2-db-prepare",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:prepare:isolated"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.198,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-prepare"
+    },
+    {
+      "label": "v2-db-migrate",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "exec",
+        "dbmate",
+        "--migrations-dir",
+        "./migrations",
+        "--no-dump-schema",
+        "--migration-lock",
+        "migrate",
+        "--strict"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.809,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-migrate"
+    },
+    {
+      "label": "v2-db-verify",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 31.979,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-verify"
+    },
+    {
+      "label": "v2-db-schema",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:schema:check"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.443,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-schema"
+    },
+    {
+      "label": "v2-db-types",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:types:check"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.205,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-types"
+    },
+    {
+      "label": "v2-migration-prepare",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:prepare:isolated"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 0.192,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-migration-prepare"
+    },
+    {
+      "label": "v2-db-migrations",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:migrations"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 0,
+      "seconds": 21.605,
+      "log": "docs/verification/evidence/T277-56/v2.log",
+      "section": "v2-db-migrations"
+    },
+    {
+      "label": "v2-db-retention",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@sellerorder/db",
+        "db:verify:retention:suite"
+      ],
+      "cwd": "/Users/hellground/orca/workspaces/sellerOrder/T277-56-validation",
+      "exit": 1,
+      "seconds": 17.77,
+      "log": "docs/verification/evidence/T277-56/v2-second-interrupted.log",
+      "section": "v2-db-retention"
+    }
+  ]
+}
