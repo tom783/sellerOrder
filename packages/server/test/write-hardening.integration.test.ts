@@ -1,0 +1,239 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql, Kysely, PostgresDialect } from "kysely";
+import pg from "pg";
+import { z } from "zod";
+import { createDb, type Database } from "@sellerorder/db";
+import { fixture } from "./pg-fixture.ts";
+import { OwnerApi } from "../src/owner-api.ts";
+import { OwnerSessions, tokenHash } from "../src/auth.ts";
+import { limitTransaction, TenantTransactions } from "../src/transaction.ts";
+import { closeAccount, type Context } from "../../db/scripts/g11-fixture.ts";
+
+let test: Awaited<ReturnType<typeof fixture>>;
+type Owner = Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
+let owner: Owner;
+beforeAll(async () => { test = await fixture(); owner = await test.owner("경계 합성 판매자"); });
+afterAll(async () => { await test?.close(); });
+function request(who = owner) {
+  return new Request("https://seller.invalid/v1/fixture", { method: "POST", headers: { cookie: `so_session=${who.token}`,
+    origin: "https://seller.invalid", "x-csrf-token": who.csrf, "idempotency-key": randomUUID() }, body: "{}" });
+}
+const result = { httpStatus: 202 as const, state: "accepted" as const, resourceId: null, jobIds: [], errors: [] };
+const operation = { operationId: "fixtureHardening", schema: z.strictObject({}), authorize: async () => {}, effect: async () => result };
+const api = (digest = test.manifestDigest, db = test.db) => new OwnerApi(db, new OwnerSessions(digest, "https://seller.invalid"));
+const gate = () => {
+  let release!: () => void; let enter!: () => void;
+  return { held: new Promise<void>(r => { release = r; }), entered: new Promise<void>(r => { enter = r; }), release: () => release(), enter: () => enter() };
+};
+async function waitForBlock(blocker: number) {
+  for (let i = 0; i < 200; i++) {
+    const rows = (await test.setup.query("SELECT pid FROM pg_stat_activity WHERE usename=$1 AND $2=ANY(pg_blocking_pids(pid))", [test.login, blocker])).rows;
+    if (rows.length) return rows[0].pid as number;
+    await new Promise(r => setTimeout(r, 5));
+  }
+  throw new Error("지정한 연결의 잠금 대기가 관찰되지 않았습니다.");
+}
+
+describe("PG17 쓰기 경계·G11 실제 역할", () => {
+  it("owner user·seller·manifest와 제한 role, 두 timeout은 transaction-local이다", async () => {
+    const response = await api().command(request(), { ...operation, effect: async context => {
+      expect((await sql`select current_user role,so_user_id() uid,so_seller_id() seller,
+        current_setting('app.consent_manifest_digest') manifest,current_setting('statement_timeout') statement,
+        current_setting('idle_in_transaction_session_timeout') idle`.execute(context.tx)).rows[0]).toEqual({ role: "sellerorder_app", uid: owner.userId, seller: owner.sellerId, manifest: test.manifestDigest, statement: "10s", idle: "5s" });
+      return result;
+    } });
+    expect(response.status).toBe(202);
+    const flags = (await test.setup.query("SELECT rolsuper,rolbypassrls,rolinherit,pg_has_role($1,'sellerorder_owner','MEMBER') owner FROM pg_roles WHERE rolname=$1", [test.login])).rows[0];
+    expect(flags).toEqual({ rolsuper: false, rolbypassrls: false, rolinherit: false, owner: false });
+  });
+  it("실제 DB 오류에서도 요청값·PII·SQL 원문 없이 응답과 같은 traceId만 기록한다", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const req = request(); req.headers.set("x-personal-data", "synthetic-010-1234-5678");
+      const response = await api().command(req, { ...operation, effect: async c => {
+        await sql`select ${"합성 개인정보 010-1234-5678"}::integer`.execute(c.tx); return result;
+      } });
+      expect(response.status).toBe(503);
+      const problem = await response.json();
+      expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ event: "request_failed", traceId: problem.traceId, category: "database_failure" }));
+      expect(response.headers.get("x-request-id")).toBe(problem.traceId);
+    } finally { log.mockRestore(); }
+  });
+  it("statement timeout 후 rollback·commit·다른 owner에 같은 연결을 안전하게 재사용한다", async () => {
+    const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
+    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    const probe = async () => (await sql`select pg_backend_pid() pid,current_user role,
+      nullif(current_setting('app.user_id',true),'') uid,nullif(current_setting('app.seller_id',true),'') seller,
+      nullif(current_setting('app.consent_manifest_digest',true),'') manifest,current_setting('statement_timeout') statement,
+      current_setting('idle_in_transaction_session_timeout') idle`.execute(db)).rows[0];
+    try {
+      const before = await probe();
+      await expect(db.transaction().execute(async tx => {
+        await limitTransaction(tx, { statementMs: 30, idleMs: 1000 });
+        await sql`select pg_sleep(0.2)`.execute(tx);
+      })).rejects.toMatchObject({ code: "57014" });
+      expect(await probe()).toEqual(before);
+      for (const who of [owner, await test.owner("연결 재사용 판매자")]) {
+        expect((await api(test.manifestDigest, db).command(request(who), operation)).status).toBe(202);
+        expect(await probe()).toEqual(before);
+        expect((await api(test.manifestDigest, db).command(request(who), { ...operation, effect: async () => { throw new Error("합성 실패"); } })).status).toBe(503);
+        expect(await probe()).toEqual(before);
+      }
+    } finally { await db.destroy(); }
+    // Exercise the production pool factory too: no test-only client error listener.
+    const production = createDb(test.appUrl);
+    try {
+      await expect(production.transaction().execute(async tx => {
+        await limitTransaction(tx, { statementMs: 1000, idleMs: 40 });
+        await new Promise(r => setTimeout(r, 120)); await sql`select 1`.execute(tx);
+      })).rejects.toBeDefined();
+      expect((await api(test.manifestDigest, production).command(request(), operation)).status).toBe(202);
+    } finally { await production.destroy(); }
+  });
+  it("idle timeout은 PG가 세션을 종료하고 풀은 죽은 연결을 버리고 다시 연결한다", async () => {
+    const errors: string[] = [];
+    const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
+    pool.on("connect", c => c.on("error", error => errors.push((error as { code?: string }).code ?? "closed")));
+    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    try {
+      const before = (await sql`select pg_backend_pid() pid`.execute(db)).rows[0];
+      await expect(db.transaction().execute(async tx => {
+        await limitTransaction(tx, { statementMs: 1000, idleMs: 40 });
+        await new Promise(r => setTimeout(r, 120));
+        await sql`select 1`.execute(tx);
+      })).rejects.toBeDefined();
+      expect(errors).toContain("25P03");
+      expect((await sql`select pg_backend_pid() pid`.execute(db)).rows[0]).not.toEqual(before);
+      expect((await api(test.manifestDigest, db).command(request(), operation)).status).toBe(202);
+    } finally { await db.destroy(); }
+  });
+  it("user를 기다리는 인증은 연결·세션·fence를 선점하지 않는다", async () => {
+    const blocker = new pg.Client({ connectionString: test.appUrl }); await blocker.connect();
+    const observer = new pg.Client({ connectionString: test.appUrl }); await observer.connect();
+    let pending: Promise<Response> | undefined;
+    try {
+      await blocker.query("BEGIN; SET LOCAL ROLE sellerorder_auth");
+      await blocker.query("SELECT set_config('app.user_id',$1,true)", [owner.userId]);
+      await blocker.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner.userId]);
+      const pid = (await blocker.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+      pending = api().command(request(), operation); await waitForBlock(pid);
+      await observer.query("BEGIN; SET LOCAL ROLE sellerorder_auth");
+      await observer.query("SELECT set_config('app.user_id',$1,true)", [owner.userId]);
+      await observer.query("SELECT id FROM kakao_connections WHERE id=$1 FOR UPDATE NOWAIT", [owner.connectionId]);
+      await observer.query("SELECT id FROM seller_sessions WHERE id=$1 FOR UPDATE NOWAIT", [owner.sessionId]);
+      await observer.query("ROLLBACK");
+      await test.setup.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+      await test.setup.query("SELECT singleton FROM auth_consent_head FOR UPDATE NOWAIT");
+      await test.setup.query("ROLLBACK");
+      await blocker.query("COMMIT"); expect((await pending).status).toBe(202);
+    } finally { await blocker.query("ROLLBACK"); await observer.query("ROLLBACK"); await blocker.end(); await observer.end(); await pending; }
+  });
+  it("owner 인증을 유지한 동안 판매자 행 갱신이 진행되고 세션 회수는 세션 잠금을 기다린다", async () => {
+    const who = await test.owner("판매자 갱신 경합"), barrier = gate();
+    const first = api().command(request(who), { ...operation, effect: async context => {
+      barrier.enter(); await barrier.held;
+      await sql`set local role sellerorder_auth`.execute(context.tx);
+      await context.tx.updateTable("sellers").set({ name: "정상 쓰기" }).where("id", "=", who.sellerId).execute();
+      await sql`set local role sellerorder_app`.execute(context.tx);
+      return result;
+    } });
+    await barrier.entered;
+    const revoker = new pg.Client({ connectionString: test.appUrl }); await revoker.connect();
+    try {
+      // No FOR SHARE on sellers from the authentication JOIN: this update must finish now.
+      await test.setup.query("BEGIN; SET LOCAL lock_timeout='300ms'");
+      await test.setup.query("UPDATE sellers SET name='동시 판매자 갱신' WHERE id=$1", [who.sellerId]); await test.setup.query("COMMIT");
+      await revoker.query("BEGIN; SET LOCAL ROLE sellerorder_auth");
+      await revoker.query("SELECT set_config('app.user_id',$1,true)", [who.userId]);
+      const pid = (await revoker.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+      const revoked = revoker.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [who.sessionId]);
+      for (let i = 0; i < 200; i++) {
+        if ((await test.setup.query("SELECT cardinality(pg_blocking_pids($1))>0 waiting", [pid])).rows[0].waiting) break;
+        if (i === 199) throw new Error("회수의 세션 대기 없음");
+        await new Promise(r => setTimeout(r, 5));
+      }
+      barrier.release(); expect((await first).status).toBe(202); await revoked; await revoker.query("COMMIT");
+      expect((await api().command(request(who), operation)).status).toBe(401);
+    } finally { barrier.release(); await first; await test.setup.query("ROLLBACK"); await revoker.query("ROLLBACK"); await revoker.end(); }
+  });
+  it("scheduler·worker·기기는 seller 문맥과 내부 user FOR SHARE만 사용하고 owner principal이 없다", async () => {
+    const who = await test.owner("백그라운드 합성"), barrier = gate();
+    const tenant = new TenantTransactions(test.db);
+    const first = tenant.run({ sellerId: who.sellerId, actor: { type: "runner_device", id: randomUUID() } }, async c => {
+      await c.tx.insertInto("runner_devices").values({ seller_id: who.sellerId, public_key: randomUUID(), key_generation: "1", device_name: "합성", os: "mac", app_version: "1", min_version_seen: "1", state: "연결됨" }).execute();
+      expect((await sql`select so_user_id() uid,nullif(current_setting('app.consent_manifest_digest',true),'') manifest`.execute(c.tx)).rows[0]).toEqual({ uid: null, manifest: null });
+      barrier.enter(); await barrier.held;
+    });
+    await barrier.entered;
+    try {
+      // A second worker can acquire the same SHARE and commit before the first finishes.
+      await tenant.run({ sellerId: who.sellerId, actor: { type: "runner_device", id: randomUUID() } }, async c => {
+        await sql`set local lock_timeout='300ms'`.execute(c.tx);
+        const job = (await sql<{ id: string }>`insert into jobs
+          (seller_id,kind,read_write,method,execution_location,connection_id,scheduled_at,available_at,idempotency_key,policy_revision,state,input_revision)
+          values (${who.sellerId}::uuid,'order.collect','read','api','server',${who.channelId}::uuid,clock_timestamp(),clock_timestamp(),${randomUUID()},'r7','예약됨',0) returning id`.execute(c.tx)).rows[0]!.id;
+        await sql`insert into job_input_snapshots
+          (seller_id,job_id,input_revision,kind,policy_revision,initial_scheduled_at,read_deadline_at,enqueue_cause,query_start,query_end,status_policy_revision)
+          select seller_id,id,0,kind,policy_revision,scheduled_at,scheduled_at+interval '30 minutes','scheduled',scheduled_at-interval '1 hour',scheduled_at,policy_revision
+          from jobs where id=${job}::uuid`.execute(c.tx);
+        await sql`insert into account_leases(seller_id,connection_id,job_id,generation,recovery_epoch,expires_at,external_write_uncertain)
+          values (${who.sellerId}::uuid,${who.channelId}::uuid,${job}::uuid,1,1,clock_timestamp()+interval '1 minute',false)`.execute(c.tx);
+        expect((await sql`select so_user_id() uid`.execute(c.tx)).rows[0]).toEqual({ uid: null });
+      });
+      await test.setup.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+      await expect(test.setup.query("SELECT id FROM users WHERE id=$1 FOR UPDATE NOWAIT", [who.userId])).rejects.toMatchObject({ code: "55P03" });
+      await test.setup.query("ROLLBACK");
+    } finally { barrier.release(); await first; await test.setup.query("ROLLBACK"); }
+  });
+  it("불명 연결·첫 종료 효력은 기존 owner의 신규 업무와 receipt 재생을 차단한다", async () => {
+    for (const mode of ["ambiguous", "closure"]) {
+      const who = await test.owner(`합성 ${mode}`), original = request(who), retry = original.clone();
+      expect((await api().command(original, operation)).status).toBe(202);
+      await test.setup.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+      if (mode === "ambiguous") {
+        await test.setup.query("INSERT INTO kakao_unlink_inbox(user_id,provider_app_ref,observed_connection_id,observed_generation,referrer_type,first_received_at,last_received_at) VALUES($1,'격리시험',$2,1,'UNLINK_FROM_APPS',clock_timestamp(),clock_timestamp())", [who.userId, who.connectionId]);
+      } else {
+        const source = { user: who.userId, seller: who.sellerId, connection: who.connectionId, session: who.sessionId,
+          kind: "owner", policy: { manifest: test.manifestDigest } } as Context;
+        await closeAccount(test.setup, source);
+      }
+      await test.setup.query("COMMIT");
+      const before = (await test.setup.query("SELECT count(*) n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n;
+      const effect = vi.fn(async () => result);
+      for (const req of [retry, request(who)]) expect([401, 403]).toContain((await api().command(req, { ...operation, effect })).status);
+      expect(effect).not.toHaveBeenCalled();
+      expect((await test.setup.query("SELECT count(*) n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(before);
+    }
+  });
+  it("배포 fence 교체는 진행 중 요청을 기다리며 새판 뒤 기존 owner는 재동의 403·효과 0이다", async () => {
+    const who = await test.owner("동의판 교체 합성"), barrier = gate();
+    const original = request(who), retry = original.clone();
+    const first = api().command(original, { ...operation, effect: async () => { barrier.enter(); await barrier.held; return result; } });
+    await barrier.entered;
+    const deploy = new pg.Client({ connectionString: test.adminUrl });
+    // Deployment uses the isolated administrator connection, never the limited app login.
+    await deploy.connect();
+    const nextDigest = tokenHash("교체된 배포 snapshot");
+    try {
+      await deploy.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+      const activation = deploy.query("SELECT so_activate_consent_snapshot($1,$2,$3,$3,$3,$4,$5,$6)", ["합성-r8", nextDigest, "시험-r8", tokenHash("r8terms"), tokenHash("r8privacy"), tokenHash("r8news")]);
+      const pid = (await test.setup.query("SELECT pid FROM pg_stat_activity WHERE query LIKE 'SELECT so_activate_consent_snapshot%' AND wait_event_type='Lock'" )).rows[0]?.pid;
+      // Observe the head lock, rather than assuming a sleep proves serialization.
+      let waiting = Boolean(pid);
+      for (let i = 0; !waiting && i < 200; i++) {
+        waiting = (await test.setup.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE query LIKE 'SELECT so_activate_consent_snapshot%' AND wait_event_type='Lock') waiting")).rows[0].waiting;
+        if (!waiting) await new Promise(r => setTimeout(r, 5));
+      }
+      expect(waiting).toBe(true); barrier.release(); expect((await first).status).toBe(202); await activation; await deploy.query("COMMIT");
+      const effect = vi.fn(async () => result), nextApi = api(nextDigest);
+      for (const req of [retry, request(who)]) {
+        const response = await nextApi.command(req, { ...operation, effect });
+        expect(response.status).toBe(403); expect((await response.json()).code).toBe("RECONSENT_REQUIRED");
+      }
+      expect((await api().command(request(who), { ...operation, effect })).status).toBe(503);
+      expect(effect).not.toHaveBeenCalled();
+      expect((await test.setup.query("SELECT count(*)::int n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(1);
+    } finally { barrier.release(); await first; await deploy.query("ROLLBACK"); await deploy.end(); }
+  });
+});

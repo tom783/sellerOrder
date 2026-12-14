@@ -6,10 +6,8 @@ import type { TenantContext } from "./transaction.ts";
 const maxRevision = BigInt(Number.MAX_SAFE_INTEGER);
 export function expectedRevision(header: string | null): string {
   if (header === null) throw new ApiError("PRECONDITION_REQUIRED");
-  if (!/^"(0|[1-9][0-9]*)"$/.test(header)) throw new ApiError("BAD_REQUEST");
-  const revision = header.slice(1, -1);
-  if (BigInt(revision) >= maxRevision) throw new ApiError("BAD_REQUEST");
-  return revision;
+  if (!/^(0|[1-9][0-9]*)$/.test(header) || BigInt(header) > maxRevision) throw new ApiError("BAD_REQUEST");
+  return header;
 }
 
 export interface TransitionInput {

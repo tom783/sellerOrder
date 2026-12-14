@@ -20,10 +20,11 @@ describe("공통 전송 경계", () => {
     expect(response.headers.get("retry-after")).toBe("12");
     expect((await response.json()).retryAfterSeconds).toBe(12);
   });
-  it("강한 최초 버전만 받고 미제출과 잘못된 값을 구분한다", () => {
-    expect(expectedRevision('"0"')).toBe("0");
+  it("정규 최초 예상 판과 안전 정수 최댓값을 받고 미제출·잘못된 값을 구분한다", () => {
+    expect(expectedRevision("0")).toBe("0");
+    expect(expectedRevision("9007199254740991")).toBe("9007199254740991");
     expect(() => expectedRevision(null)).toThrow("PRECONDITION_REQUIRED");
-    for (const value of ['W/"1"', '"01"', "1", '"9007199254740991"', '"-1"']) {
+    for (const value of ['W/"1"', '"01"', '"1"', "01", "-1", "9007199254740992", "1\n", "1, 1"]) {
       expect(() => expectedRevision(value)).toThrow("BAD_REQUEST");
     }
   });
