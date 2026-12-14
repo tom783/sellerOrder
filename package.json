@@ -16,6 +16,7 @@
     "toss-poc:check": "node tools/toss-poc/src/cli.ts check",
     "toss-poc:mock": "node tools/toss-poc/src/cli.ts mock",
     "toss-poc:read": "node tools/toss-poc/src/cli.ts read",
+    "toss-poc:token-check": "node tools/toss-poc/src/cli.ts token-check",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "unit": "pnpm -r --if-present unit",
