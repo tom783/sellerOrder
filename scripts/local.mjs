@@ -206,6 +206,9 @@ async function assertWebRole(client) {
     OR EXISTS(SELECT 1 FROM pg_shdepend WHERE refclassid='pg_authid'::regclass
       AND refobjid=(SELECT oid FROM pg_roles WHERE rolname=$1)
       AND NOT(classid='pg_database'::regclass AND objid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND deptype='a'))
+    OR EXISTS(SELECT 1 FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a
+      WHERE a.grantee=(SELECT oid FROM pg_roles WHERE rolname=$1)
+      AND (d.datname<>current_database() OR a.privilege_type<>'CONNECT' OR a.is_grantable))
     OR EXISTS(SELECT 1 FROM pg_db_role_setting WHERE setrole=(SELECT oid FROM pg_roles WHERE rolname=$1)) AS found`, [webLogin, webRoles])).rows[0];
   requireAuth(role?.ok && groups.ok && !extras.found && JSON.stringify(memberships) === JSON.stringify(webRoles.map(rolname => ({ rolname,
     admin_option: false, inherit_option: false, set_option: true }))), "ROLE", "웹 역할의 속성·멤버십·직접 권한이 제한 계약과 다릅니다. 자동 보정하지 않습니다.");
