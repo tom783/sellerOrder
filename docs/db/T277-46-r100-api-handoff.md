@@ -19,3 +19,5 @@ main1015의 역사SQL10개·신원 행동/restore/mutation·서버 테스트를 
 검증 원인은 최초 구현(2회, 공백교정 재실행1회), 종전 정책 main1015 통합(1회 성공), 새 R97/R100 정책/표적/실행 경로 변경으로 분리한다. 이전 성공과 실패 기록은 보존하고 새 소스는 새 V1 뒤 clean source V2로 검증한다.
 
 새 정책 V1 `r100-v1-04 --record --mutations`는16명령 모두 종료0, 정책 혼합 차수6종/legacy 기본 열·양식13/13 실제 변이·경합·upgrade·catalog 생성을 통과했다. 앞선 V1 세 실패는 준비/다른 guard/중복 fixture 오류로 구분해 보존했고 변이 검출 수에서 제외했다. [검증 기록](T277-46-verification.md)·[V1 JSON](evidence/T277-46-r100-v1-04.json).
+
+최종 V2 전 추가 인수 main은 `22db90998ecc329f1f22a331842d31ac02d7196a`(AUTH-1 포함), 정상 merge는 `a31c56bddeb67d83e394cd857d5a9286d24be41f`다. main 실행 파일37개와 package의 기존 검증 사슬을 보존했다. [802aac3 대비 실제 소비 diff/hash](evidence/T277-46-r100-consumer-diff.json)에 변경 함수2개·같은 공개 signature/권한·같은 DB 컬럼 타입/codec·변경 문서와 SQL의 immutable blob을 고정했다. 새 정책에서 타입 모양은 같아도 정상/오류 의미가 달라 API PR63의 새 head 대조가 필요하다.
