@@ -3,7 +3,7 @@
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
 - 주인: 디자인 총괄 · 마지막 정리: 2026-12-13
-- 지금 판: 방향 A 상품 색인 + B 팔레트 확정(2026-12-13, F-015). 흐름 01~06 오너 통과(F-027). [개발 인계 목차](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=351-10039). 홈은 하나(흐름 04 04.1 지금 할 일)
+- 지금 판은 대표 세 장 r2다. 오너가 2026-12-15 큰 숫자 세 칸 D와 발주서 양식 오른쪽 편집 칸 B를 확정했다. [개발 토큰표](../03_outputs/T236-75/토큰-개발표.md) · [오너 피드백 F-029](feedback.md)
 
 ## 읽는 순서
 
@@ -12,7 +12,7 @@
 
 ## 지금 상태
 
-- 오너가 A 상품 색인을 고르고 색은 B의 주색 노랑 #FFD60A·보조색 자주 갈색 #462C3C로 바꿈(F-015). [4안 Figma](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=169-608)
+- 이전 판(12월 13일)에서 오너가 A 상품 색인을 고르고 색은 B의 주색 노랑 #FFD60A·보조색 자주 갈색 #462C3C로 바꿈(F-015). [4안 Figma](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=169-608)
 - 기준 이미지와 기반 굳히기 통과(2026-12-13): [A 홈의 블록 조립과 좁은 폭 검증](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=191-2126). 흐름 01 첫 발주 설정·흐름 02 정상 발주·흐름 03 취소 차단·흐름 04 예외 확인·흐름 05 반품·교환은 오너 통과(2026-12-13). 흐름 06 직접·SNS 주문도 오너 통과(F-027).
 - 개발 인계(2026-12-13): 22 확정은 구조 점검 0·색·글자 변수 100%. 보충 상태 10장(업무 시간 경고·공급처 송장 건너뜀·발주 미룸·판매자 직접 처리·실행기 기기 5상태) 기획 대조 다름 0, 인계 문서 [03_outputs/T236-63/개발-인계.md](../03_outputs/T236-63/개발-인계.md). 브라우저 판매처 업무 시간은 2단계 참고로 21에만. 부품으로 안 바꾼 예외 30장·흐름 06 간격 예외는 [T236-60 인계](../03_outputs/T236-60/개발-인계.md)
 - 통과한 흐름: 흐름 01 첫 발주 설정([r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=205-6292), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=212-8983)) · 흐름 02 정상 발주([r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=216-12087) + [카톡 공유 r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=219-11567), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=228-6579)) · 흐름 03 취소 차단([r7](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=266-28314), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=269-4718)) · 흐름 04 예외 확인([r6](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=293-31800), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=296-11718), 흐름 03 홈은 r9로 바뀜) · 흐름 05 반품·교환([r6](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=320-1928), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=324-14395), 흐름 03·04 펼치는 줄도 카드·좌우 24로 교체) · 흐름 06 직접·SNS 주문([r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=345-4268), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=350-7976))
