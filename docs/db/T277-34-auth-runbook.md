@@ -30,6 +30,14 @@ R63의 혼합 동의는 값별 agree/decline+422이고 새 권한은 없다. R64
 
 “head 활성화 함수 하나”는 **auth/app 기준**이며 owner는 DDL·직접 변경 능력이 있는 신뢰된 배포 신원 예외다. 일반 사용자 요청 principal에 owner를 주입하지 않는다. auth.ts→so_assert_auth_access 및 owner 요청 principal은 T277-37/AUTH-1에 남긴다.
 
+### 승인 배포 LOGIN의 owner membership 조건(T277-67)
+
+[승인 CI_PLAN draft-9 4절 3a단계](https://github.com/tom783/sellerOrder/blob/12f55e7f599f25cc7477c3cf4139ad75773fea6e/docs/tech/CI_PLAN.md)의 **별도 승인된 배포 LOGIN**은 동일 migration LOGIN을 사용할 수 있다. migration·활성화 전에 실제 `sellerorder_owner` membership의 **`INHERIT FALSE`·`SET TRUE`**를 확인한다(`pg_auth_members`의 `inherit_option`·`set_option`). 다른 직접·간접 membership 경로로 owner 권한이 전환 전에 상속되지 않는지도 함께 확인한다. LOGIN의 `NOINHERIT` 속성만으로 통과시키지 않는다. **SET TRUE는 owner로 전환할 수 있는 조건, INHERIT FALSE는 전환 전에 owner 권한을 상속하지 않는 조건**이다([PG17 SET ROLE](https://www.postgresql.org/docs/17/sql-set-role.html)·[membership](https://www.postgresql.org/docs/17/role-membership.html)).
+
+writer drain과 DB 대상 대조를 확인한 뒤 활성화는 migrate와 분리된 **별도 transaction의 `SET LOCAL ROLE sellerorder_owner`**로 아래 기존 함수를 호출하고 COMMIT한다. 이어서 같은 배포 manifest로 `ready`가 정확히 true·두 `must_be_false`가 정확히 false·digest 일치인지 확인한 뒤에만 기동한다. 이 LOGIN의 자격·owner 전환 권한·연결 풀은 일반 런타임(web·worker·cleanup)과 공유하지 않는다. membership 미확인·조회 실패·불일치면 migration/활성화·writer 기동을 진행하지 않는다.
+
+이 조건은 문서 인수 조건의 보강이며 실제 LOGIN/membership의 발급·변경 승인이나 실행 완료가 아니다. preflight의 전역 읽기 능력은 이 membership·owner 전환·READ ONLY로 보장되지 않는다. [G09 사전점검](T277-17-core-runbook.md#실행-신원과-사전점검)과 [T277-46의 배포 차단 조건](T277-46-runbook.md#운영-같은-sha의-migrate-이미지)을 유지하며, 전용 전역 읽기 신원의 선정·발급·격리 실증은 별도 인프라/DevOps 후속으로 남는다.
+
 schema-security.json의 migrationChecksums는 정렬된 **`{file,sha256}[]` 배열**이다. 기존 schema-snapshot.ts와 향후 운영 checker도 배열을 검증 후 소비한다. 과거 파일명→digest 객체로 가정하거나 DB history가 SQL checksum을 저장했다고 해석하지 않는다. [현재 인수/runbook](T277-36-supply-cost-handoff.md)·[후속 세 명명 시험/변이 증거](T277-36-supply-cost-verification.md)를 함께 인수하며 새 운영 번들은 이 작업에서 만들지 않는다.
 
 배포자가 인수할 사전점검/활성화 SQL의 형태는 다음과 같다. 검증된 같은 배포 manifest의 변수만 사용하며 이 문서 작성 중 운영에 실행하지 않았다.

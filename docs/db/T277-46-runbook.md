@@ -21,11 +21,52 @@ SELECT version FROM schema_migrations ORDER BY version;
 
 ## 적용과 중단
 
-승인된 배포 도구/연결에서 기존 `pnpm --filter @sellerorder/db db:migrate`를 사용한다. migration 내부는 owner 역할·lock_timeout5초·statement_timeout60초의 단일 transaction이다. SQL 도중 실패하면 DDL/history 전체가 rollback되어야 한다. lock 대기·권한·FK/CHECK·hash/drift·history 불일치가 있으면 재실행으로 밀어붙이지 않는다.
+### 운영: 같은 SHA의 migrate 이미지
 
-적용 뒤 history11개·신규5표/전체99표와 ENABLE/FORCE RLS·함수 PUBLIC 권한 회수·현재 참조 FK·codec CHECK·불변 trigger를 승인 artifact와 비교한다. 실제 운영 테이블 수가 다르면 임의로99를 정답 처리하지 않고 배포 기준판을 먼저 맞춘다. `db:schema:check`와 `db:types:check`는 해당 승인 파일과 대조한다. `db:verify*`는 합성 자료를 넣는 **격리 시험 전용**이므로 운영에서 실행하지 않는다.
+T277-67 문서 정정 기준은 [승인 CI_PLAN draft-9](https://github.com/tom783/sellerOrder/blob/12f55e7f599f25cc7477c3cf4139ad75773fea6e/docs/tech/CI_PLAN.md) 4절·4-3절과 [G09 런북의 same-SHA migrate 이미지 배치 계약](T277-17-core-runbook.md#same-sha-migrate-이미지의-배치-계약)이다. [draft-10 대조판](https://github.com/tom783/sellerOrder/blob/eb8c75c66825b1c05887fcbe941b24b7f105db01/docs/tech/CI_PLAN.md)의 preflight 신원 미확정·배포 차단 명시와도 대조했다. 운영은 승인된 같은 SHA 이미지의 진입점이 **고정 DBROOT**에서 아래 순서로 실행한다. 같은 SHA의 dbmate·migrations·schema.sql·schema-security.json·preflight SQL·번들 `scripts/schema-snapshot.mjs`와 그 runtime 의존/PG17 도구 배치를 함께 인수한다. 운영 이미지에 pnpm·저장소 소스 트리·격리 시험 도구를 요구하지 않는다. 이미지/진입점의 실제 구현·검수와 운영 실행 승인은 별도이며 이 문서 정정으로 완료 처리하지 않는다.
+
+1. writer drain·DB 대상 대조·승인 SHA/파일 checksum 확인 뒤 선행 history와 적용 예정 파일을 확인한다.
+
+   ```sh
+   dbmate --migrations-dir ./migrations --schema-file ./schema.sql --migration-lock status
+   ```
+
+2. **migrate 전에** [G09 실행 신원과 사전점검](T277-17-core-runbook.md#실행-신원과-사전점검)을 충족한 승인 신원으로 같은 SHA의 preflight를 실행한다. 다음 명령의 `DATABASE_URL`은 이 단계에 승인된 실제 전역 검사 신원의 연결이어야 한다. migration LOGIN의 연결로 자동 대체하지 않는다.
+
+   ```sh
+   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f ./scripts/preflight-g09.sql
+   ```
+
+   현재 실행 역할은 검사 대상 **모든 seller를 가림 없이 읽을 실제 능력과 필요한 SELECT**를 갖춰야 한다. migration LOGIN·READ ONLY·owner 전환만으로 전역 읽기가 보장되지 않는다. `row_security=off`는 RLS 우회 권한을 주지 않으며 FORCE RLS 아래 owner의 `USING(true)` 정책만으로도 이 조건을 충족하지 못한다. 고정 6그룹에 BYPASSRLS를 추가하거나 preflight의 `row_security=off`를 완화하지 않는다.
+
+   **전용 전역 읽기 신원의 선정·발급·실증은 미완료이고 별도 인프라/DevOps 후속이다.** 분리 권고안은 확정된 권한 계약이 아니다. 승인된 실제 신원으로 정상 자료의 4검사 0건·다른 seller에만 둔 합성 위반 탐지·RLS/SELECT 권한 부족 실패·프로세스 비정상 종료 전달을 격리 실증하기 전까지 **실제 배포 차단을 유지한다**. 기존 SQL의 READ ONLY/ROLLBACK과 `psql -X -v ON_ERROR_STOP=1`을 유지하고 진입점은 `set -eu` 또는 동등한 실패 전달로 하나라도 실패하면 다음 단계로 가지 않는다. 신원 제공·단계별 연결 선택을 문서 예시만으로 완료했다고 간주하지 않는다.
+
+3. preflight 성공 후 승인된 migration 연결로 적용하고, 같은 SHA의 번들 checker를 검사 모드로 실행한다.
+
+   ```sh
+   dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+   node ./scripts/schema-snapshot.mjs
+   ```
+
+`--no-dump-schema`로 변경 불가 대조 원본을 보존하며 checker에 `--record`를 쓰지 않는다. migration 내부는 owner 역할·lock_timeout5초·statement_timeout60초의 단일 transaction이다. SQL 도중 실패하면 실패한 파일의 DDL/history 전체가 rollback되어야 한다(그 전에 성공한 파일의 history는 보존). lock 대기·권한·FK/CHECK·hash/drift·history 불일치가 있으면 재실행으로 밀어붙이지 않는다.
+
+적용 뒤 history11개·신규5표/전체99표와 ENABLE/FORCE RLS·함수 PUBLIC 권한 회수·현재 참조 FK·codec CHECK·불변 trigger를 승인 artifact와 비교한다. 실제 운영 테이블 수가 다르면 임의로99를 정답 처리하지 않고 배포 기준판을 먼저 맞춘다. schema·역할/ACL·checksum drift 0과 기대 history를 번들 checker로 대조하고, G11 활성화·local gate·같은 SHA 기동/health의 공통 관문을 모두 유지한다.
 
 런타임은 owner 직접/간접 비구성원·NOSUPERUSER·NOBYPASSRLS여야 한다. 신규 불변판/품목명/생성 snapshot 직접 DML은 주지 않고 승인 primitive만 쓴다. 다른 역할에 고정값 읽기를 추가하지 않는다. local identity 표/gate/세션·동의 권한을 이번 적용에서 열지 않는다.
+
+### 로컬/CI 대응 명령과 types 인수
+
+다음 pnpm 명령은 소스 트리와 고정 도구를 갖춘 **로컬/CI 환경의 대응 이름**이다. 운영 진입점의 실행 명령으로 사용하지 않는다.
+
+```sh
+pnpm --filter @sellerorder/db db:status
+pnpm --filter @sellerorder/db db:migrate
+pnpm --filter @sellerorder/db db:status
+pnpm --filter @sellerorder/db db:schema:check
+pnpm --filter @sellerorder/db db:types:check
+```
+
+`db:types:check`는 운영에서 실행하지 않고 **해당 배포 SHA의 CI가 검사를 실제 실행해 성공한 근거**를 인수한다. run의 headSha와 배포 SHA, 실제 DB/types 검사 단계·결과를 대조하며 **문서 전용 생략이나 검사 0건의 녹색은 실제 DB/types 검사 성공 근거가 아니다**. `db:verify*`·아래 suite는 합성 자료를 넣는 격리 시험 전용으로 운영 이미지/실행에서 제외한다.
 
 ## 새 소비자의 순서
 

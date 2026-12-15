@@ -11,6 +11,12 @@ T277-16 · DB `0.1.0-draft.5`/R30 · 대상 PostgreSQL 17 · 첫 version `202612
 
 DevOps가 별도로 준비할 NOLOGIN/NOSUPERUSER/NOBYPASSRLS 그룹은 `sellerorder_owner`, `sellerorder_app`, `sellerorder_auth`, `sellerorder_connector`, `sellerorder_delivery`, `sellerorder_cleanup`이다. DB 소유자는 `sellerorder_owner`로 두며 migration 접속자는 이 역할로 전환하고 history 소유권을 넘길 수 있어야 한다. 런타임 로그인 역할은 owner의 직접/간접 구성원이면 안 된다. migration은 역할을 생성하거나 로그인 자격을 발급하지 않는다.
 
+**승인 배포 LOGIN 조건(T277-67):** [승인 CI_PLAN draft-9 4절 3a단계](https://github.com/tom783/sellerOrder/blob/12f55e7f599f25cc7477c3cf4139ad75773fea6e/docs/tech/CI_PLAN.md)에 따라 동일 migration LOGIN을 동의판 활성화에도 사용할 수 있다. migration/활성화 전에 실제 `sellerorder_owner` membership이 **`INHERIT FALSE`·`SET TRUE`**인지 `pg_auth_members`의 `inherit_option`·`set_option`으로 확인하고, 다른 직접·간접 membership 경로로 전환 전에 owner 권한을 상속하지 않는지도 확인한다. LOGIN의 `NOINHERIT` 속성만으로 통과시키지 않는다. **SET TRUE는 owner 전환 가능 조건, INHERIT FALSE는 전환 전 owner 권한 비상속 조건**이다([PG17 SET ROLE](https://www.postgresql.org/docs/17/sql-set-role.html)·[membership](https://www.postgresql.org/docs/17/role-membership.html)). 미확인·조회 실패·불일치면 migration/활성화·writer 기동을 중단한다.
+
+활성화는 writer drain·DB 대상 대조 뒤 migrate와 분리된 **별도 transaction에서 `SET LOCAL ROLE sellerorder_owner`**로 수행한다. [G11 런북](T277-34-auth-runbook.md#승인-배포-login의-owner-membership-조건t277-67)의 기존 활성화 함수·COMMIT·ready/권한/digest 확인 순서를 따른다. 이 LOGIN의 자격·owner 전환 권한·연결 풀은 일반 런타임(web·worker·cleanup)과 공유하지 않는다. 이 문서 보강은 실제 LOGIN/membership의 발급·변경을 승인하거나 실행 완료한 기록이 아니며 새 권한 부여 SQL을 추가하지 않는다.
+
+preflight는 승인된 실제 실행 역할의 **모든 seller를 가림 없이 읽을 능력과 필요한 SELECT**를 따로 요구한다. migration LOGIN·READ ONLY·owner 전환만으로 충족되지 않으며 `row_security=off`는 RLS 우회 권한을 주지 않는다. [G09 사전점검](T277-17-core-runbook.md#실행-신원과-사전점검)과 [T277-46의 배포 차단 조건](T277-46-runbook.md#운영-같은-sha의-migrate-이미지)을 유지한다. 전용 전역 읽기 신원의 선정·발급·실증은 별도 인프라/DevOps 후속이며, 승인된 실제 신원으로 정상 4검사 0건·다른 seller 합성 위반 탐지·권한 부족 실패·프로세스 실패 전달을 격리 실증하기 전까지 실제 배포 차단은 유지된다. 고정 6그룹의 NOBYPASSRLS와 preflight SQL은 바꾸지 않는다.
+
 앱·auth·connector·delivery·cleanup 역할은 테이블 소유자와 분리한다. 업무 행은 tenant RLS, 가입/세션/종료 행은 user RLS, OIDC 거래는 state/cookie hash 문맥, platform_control은 일반 역할 차단이다. FORCE RLS와 명시적 owner 정책을 함께 쓴다. trusted 서버가 인증을 검증한 뒤 transaction 범위 `app.seller_id`, `app.user_id`, OIDC 경로의 `app.oidc_state_hash`/`app.oidc_cookie_hash`를 설정한다. 클라이언트가 이 값이나 SQL 접속 자격을 정하지 않는다. context 설정 자체는 인증을 대신하지 않는다.
 
 PR37 후속(T277-36/R67): 런타임 LOGIN은 **NOINHERIT·NOSUPERUSER/NOBYPASSRLS**이며 owner 직접/간접 비구성원이다. 매 transaction에 **SET LOCAL ROLE**로 auth/app/해당 최소 역할을 명시하고 종료 뒤 pool 문맥 소멸을 확인한다. schema-security.json의 migrationChecksums는 현재 정렬된 **file/sha256 배열**이며 기존/향후 checker도 검증 후 이 형식을 소비한다. [공급가 후속 전환/runbook](T277-36-supply-cost-handoff.md)을 함께 인수한다.
@@ -26,8 +32,10 @@ connector만 credential 암호문을 읽고 delivery만 Push 비밀을 읽는다
 3. M03: 주문/PII·이행·발주·송장/클레임·접수/form·AI·예외.
 4. M04: Job/임대/시도/허가·명령/사람 확인/공유·receipt/event/outbox/알림·파일 소속, 전체 복합 FK·인덱스·전이 guard·RLS·최소 권한.
 
+다음은 소스 트리와 고정 도구를 갖춘 **로컬/CI의 대응 명령**이다. 운영은 [G09 same-SHA migrate 배치 계약](T277-17-core-runbook.md#same-sha-migrate-이미지의-배치-계약)과 [T277-46 운영 순서](T277-46-runbook.md#운영-같은-sha의-migrate-이미지)의 dbmate·번들 checker를 사용한다. types는 해당 배포 SHA CI의 실제 검사 실행·성공 근거로 인수하며 문서 전용 생략/검사 0건 녹색으로 대신하지 않는다.
+
 ```sh
-# 승인된 대상의 환경변수로 주입한다. 연결 문자열을 출력/커밋하지 않는다.
+# 로컬/CI 대상의 환경변수로 주입한다. 연결 문자열을 출력/커밋하지 않는다.
 pnpm --filter @sellerorder/db db:status
 pnpm --filter @sellerorder/db db:migrate
 pnpm --filter @sellerorder/db db:status
