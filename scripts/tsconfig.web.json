@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "lib": ["es2024", "dom", "dom.iterable"], "jsx": "react-jsx" },
+  "include": ["web-tokens.ts", "web-api-types.ts", "e2e-smoke.ts", "../playwright.config.ts", "../tests/e2e/**/*.ts", "../apps/web/smoke-server.ts"]
+}

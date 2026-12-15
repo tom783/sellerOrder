@@ -17,3 +17,6 @@ coverage/
 /apps/web/AGENTS.md
 __pycache__/
 *.pyc
+.e2e-output/
+e2e-smoke-report.json
+playwright-report/

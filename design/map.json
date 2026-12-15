@@ -21,7 +21,16 @@
           "비활성"
         ]
       },
-      "code": null
+      "code": {
+        "path": "apps/web/app/_shell/product-selector.tsx",
+        "export": "ProductIndexRow",
+        "props": {
+          "product": "IndexProduct (OpenAPI Product 읽기 투영)",
+          "selected": "boolean",
+          "href": "string",
+          "onSelect": "() => void"
+        }
+      }
     },
     "work-notice": {
       "figma": {
@@ -304,6 +313,57 @@
         ]
       },
       "code": null
+    }
+  },
+  "patterns": {
+    "work-shell": {
+      "figma": {
+        "node": "394:60248",
+        "type": "FRAME"
+      },
+      "code": {
+        "path": "apps/web/app/_shell/work-shell.tsx",
+        "export": "WorkShell",
+        "props": {
+          "children": "ReactNode · 업무 화면 슬롯"
+        }
+      }
+    },
+    "product-selector": {
+      "figma": {
+        "node": "394:60259",
+        "type": "FRAME"
+      },
+      "code": {
+        "path": "apps/web/app/_shell/product-selector.tsx",
+        "export": "ProductSelector",
+        "props": {
+          "state": "ReadState<IndexPage>",
+          "query": "string",
+          "selectedId": "string | null",
+          "productHref": "(id: string) => string",
+          "onSearch": "(value: string) => void",
+          "onRetry": "() => void",
+          "onLoadMore": "() => void",
+          "pageStatus": "{ loading: boolean; error?: ReadFailure }"
+        }
+      }
+    },
+    "metric-header": {
+      "figma": {
+        "node": "394:60266",
+        "type": "FRAME"
+      },
+      "code": {
+        "path": "apps/web/app/_shell/metric-header.tsx",
+        "export": "MetricHeader",
+        "props": {
+          "label": "string",
+          "value": "number | null · 실제 텍스트",
+          "unit": "string",
+          "highlighted": "boolean (기본 false)"
+        }
+      }
     }
   }
 }
