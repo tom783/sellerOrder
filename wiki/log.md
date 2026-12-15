@@ -146,3 +146,4 @@
 - 2026-12-15 · T277-46 · 데이터베이스 설계 · 공급처 양식은 불변판·동일 공급처 현재 참조·생성/동결 snapshot으로 보존한다. 예전 파일만 있으면 기본 열, 다중 구성 낱개 수량은 선택 빈칸·필수 주문 제외, 구성0개는 매칭 필요로 처리한다(PR64).
 - 2026-12-15 · T277-47 · 풀스택 개발자 · BR-019 양식판·파일 자산 ID를 구분하고 실제 생성판을 차수에 고정한다. 예전 양식만 있으면 기본 열을 내려받고, 구성 0개는 상품 매칭 필요, 복수 구성은 선택 칸 비움·필수 칸이면 해당 주문만 제외한다.
 - 2026-12-15 · T277-66 · DevOps · 동의판 활성화는 migration LOGIN을 써도 되지만 owner membership이 INHERIT FALSE·SET TRUE여야 하고 런타임과 자격을 나누며, 빈 DB는 migration 11개(99표)를 적용하되 새 양식 writer는 API/BE·파서·파일 writer 인수 전까지 닫는다(CI_PLAN draft-9, PR #70)
+- 2026-12-15 · T277-69 · DevOps · preflight-g09의 row_security=off는 RLS 우회 권한이 아니므로 migration LOGIN READ ONLY로 신원을 확정하지 않고, 전역 읽기 신원은 인프라 설계 뒤 DevOps가 격리 실증해야 배포가 열린다(CI_PLAN draft-10, PR #71)
