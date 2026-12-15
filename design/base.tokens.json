@@ -1,7 +1,31 @@
 {
-  "$description": "sellerOrder 상품 색인과 B 팔레트. 승인된 기준 이미지 및 디자인 총괄 검수 r1에 따른 밝은 화면의 토큰 원본.",
+  "$description": "sellerOrder 대표 화면 r2의 확정 역할 토큰. 2026-12-15 오너 결정.",
   "primitive": {
     "color": {
+      "226247": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.13333333,
+            0.38431373,
+            0.27843137
+          ],
+          "hex": "#226247"
+        }
+      },
+      "845006": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.51764706,
+            0.31372549,
+            0.02352941
+          ],
+          "hex": "#845006"
+        }
+      },
       "white": {
         "$type": "color",
         "$value": {
@@ -289,6 +313,102 @@
           ],
           "hex": "#746872"
         }
+      },
+      "1b2030": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.10588235,
+            0.1254902,
+            0.18823529
+          ],
+          "hex": "#1B2030"
+        }
+      },
+      "505a70": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.31372549,
+            0.35294118,
+            0.43921569
+          ],
+          "hex": "#505A70"
+        }
+      },
+      "1c44cf": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.10980392,
+            0.26666667,
+            0.81176471
+          ],
+          "hex": "#1C44CF"
+        }
+      },
+      "eef2ff": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.93333333,
+            0.94901961,
+            1
+          ],
+          "hex": "#EEF2FF"
+        }
+      },
+      "d9dfee": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.85098039,
+            0.8745098,
+            0.93333333
+          ],
+          "hex": "#D9DFEE"
+        }
+      },
+      "808ba5": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.50196078,
+            0.54509804,
+            0.64705882
+          ],
+          "hex": "#808BA5"
+        }
+      },
+      "b03936": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.69019608,
+            0.22352941,
+            0.21176471
+          ],
+          "hex": "#B03936"
+        }
+      },
+      "222e54": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.13333333,
+            0.18039216,
+            0.32941176
+          ],
+          "hex": "#222E54"
+        }
       }
     },
     "size": {
@@ -448,6 +568,84 @@
         "$type": "number",
         "$value": 0.35
       }
+    },
+    "shadow": {
+      "metric": {
+        "$type": "shadow",
+        "$value": [
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [
+                0.13333333,
+                0.18039216,
+                0.32941176
+              ],
+              "hex": "#222E54",
+              "alpha": 0.04
+            },
+            "offsetX": {
+              "value": 0,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 1,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 2,
+              "unit": "px"
+            },
+            "spread": {
+              "value": 0,
+              "unit": "px"
+            }
+          },
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [
+                0.13333333,
+                0.18039216,
+                0.32941176
+              ],
+              "hex": "#222E54",
+              "alpha": 0.06
+            },
+            "offsetX": {
+              "value": 0,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 8,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 24,
+              "unit": "px"
+            },
+            "spread": {
+              "value": 0,
+              "unit": "px"
+            }
+          }
+        ]
+      }
+    },
+    "gradient": {
+      "metric": {
+        "$type": "gradient",
+        "$value": [
+          {
+            "color": "{color.bg.selected}",
+            "position": 0
+          },
+          {
+            "color": "{color.gradient.metric-end}",
+            "position": 1
+          }
+        ]
+      }
     }
   },
   "color": {
@@ -469,8 +667,8 @@
       },
       "panel": {
         "$type": "color",
-        "$value": "{primitive.color.paper}",
-        "$description": "상품 색인과 표 머리의 브랜드 중립면"
+        "$value": "{primitive.color.white}",
+        "$description": "흰 카드와 기본 면"
       },
       "placeholder": {
         "$type": "color",
@@ -484,19 +682,19 @@
       },
       "selected": {
         "$type": "color",
-        "$value": "{primitive.color.yellow-50}",
-        "$description": "선택 상품의 전체 행. 진한 글자와 대비 14.41 대 1."
+        "$value": "{primitive.color.eef2ff}",
+        "$description": "선택 행과 표 머리"
       }
     },
     "action": {
       "primary-bg": {
         "$type": "color",
-        "$value": "{primitive.color.yellow-500}",
+        "$value": "{primitive.color.1c44cf}",
         "$description": "주 행동과 선택 메뉴의 면 전용"
       },
       "primary-fg": {
         "$type": "color",
-        "$value": "{primitive.color.ink}",
+        "$value": "{primitive.color.white}",
         "$description": "주 행동 및 선택 메뉴 글자와 아이콘",
         "$extensions": {
           "orca.contrast": {
@@ -509,7 +707,7 @@
     "text": {
       "primary": {
         "$type": "color",
-        "$value": "{primitive.color.ink}",
+        "$value": "{primitive.color.1b2030}",
         "$description": "본문·상품 이름·수치",
         "$extensions": {
           "orca.contrast": {
@@ -520,7 +718,7 @@
       },
       "secondary": {
         "$type": "color",
-        "$value": "{primitive.color.muted}",
+        "$value": "{primitive.color.505a70}",
         "$description": "판매 정보와 부가 설명",
         "$extensions": {
           "orca.contrast": {
@@ -531,8 +729,8 @@
       },
       "selected": {
         "$type": "color",
-        "$value": "{primitive.color.ink}",
-        "$description": "선택 상품의 이름과 체크. 노랑 50 위 대비 14.41 대 1.",
+        "$value": "{primitive.color.1c44cf}",
+        "$description": "선택 상품·선택 메뉴·행동 링크",
         "$extensions": {
           "orca.contrast": {
             "on": "color.bg.selected",
@@ -561,17 +759,28 @@
             "min": 4.5
           }
         }
+      },
+      "heading": {
+        "$type": "color",
+        "$description": "큰 제목과 상단 메뉴",
+        "$extensions": {
+          "orca.contrast": {
+            "on": "color.bg.canvas",
+            "min": 4.5
+          }
+        },
+        "$value": "{primitive.color.222e54}"
       }
     },
     "line": {
       "subtle": {
         "$type": "color",
-        "$value": "{primitive.color.hairline}",
+        "$value": "{primitive.color.d9dfee}",
         "$description": "장식 구분선과 사진 칸 외곽"
       },
       "control": {
         "$type": "color",
-        "$value": "{primitive.color.control}",
+        "$value": "{primitive.color.808ba5}",
         "$description": "입력과 버튼의 조작 경계",
         "$extensions": {
           "orca.contrast": {
@@ -615,7 +824,7 @@
       },
       "urgent": {
         "$type": "color",
-        "$value": "{primitive.color.danger}",
+        "$value": "{primitive.color.b03936}",
         "$description": "긴급 삼각형·건수·상태 이름",
         "$extensions": {
           "orca.contrast": {
@@ -626,7 +835,7 @@
       },
       "warning": {
         "$type": "color",
-        "$value": "{primitive.color.warning}",
+        "$value": "{primitive.color.845006}",
         "$description": "주의 마름모와 수집 멈춤 문구",
         "$extensions": {
           "orca.contrast": {
@@ -648,7 +857,7 @@
       },
       "success": {
         "$type": "color",
-        "$value": "{primitive.color.success}",
+        "$value": "{primitive.color.226247}",
         "$description": "실제 완료 결과",
         "$extensions": {
           "orca.contrast": {
@@ -656,6 +865,18 @@
             "min": 4.5
           }
         }
+      }
+    },
+    "gradient": {
+      "metric-end": {
+        "$type": "color",
+        "$value": "{primitive.color.white}",
+        "$description": "첫 머리 그라디언트의 끝 색"
+      },
+      "metric-header": {
+        "$type": "gradient",
+        "$value": "{primitive.gradient.metric}",
+        "$description": "먼저 확인할 일 머리의 선형 채우기"
       }
     }
   },
@@ -699,7 +920,7 @@
   "radius": {
     "surface": {
       "$type": "dimension",
-      "$value": "{primitive.size.4}",
+      "$value": "{primitive.size.12}",
       "$description": "섹션과 사진 칸"
     },
     "control": {
@@ -762,9 +983,9 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.15}",
+        "fontSize": "{primitive.size.16}",
         "fontWeight": 400,
-        "lineHeight": 1.4666666666666666,
+        "lineHeight": 1.5,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
@@ -781,9 +1002,9 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.15}",
+        "fontSize": "{primitive.size.16}",
         "fontWeight": 600,
-        "lineHeight": 1.4666666666666666,
+        "lineHeight": 1.5,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
@@ -802,7 +1023,7 @@
         "fontFamily": "{primitive.font.sans}",
         "fontSize": "{primitive.size.13}",
         "fontWeight": 400,
-        "lineHeight": 1.3846153846153846,
+        "lineHeight": 1.5384615384615385,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
@@ -819,9 +1040,9 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.14}",
+        "fontSize": "{primitive.size.13}",
         "fontWeight": 600,
-        "lineHeight": 1.4285714285714286,
+        "lineHeight": 1.5384615384615385,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
@@ -838,18 +1059,21 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.20}",
-        "fontWeight": 700,
-        "lineHeight": 1.4,
+        "fontSize": {
+          "value": 26,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "lineHeight": 1.3076923076923077,
         "letterSpacing": {
-          "value": 0,
+          "value": -0.26,
           "unit": "px"
         }
       },
       "$description": "발주 요약과 판매 현황 제목",
       "$extensions": {
         "orca.figma": {
-          "fontStyle": "Bold"
+          "fontStyle": "SemiBold"
         }
       }
     },
@@ -857,11 +1081,11 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.27}",
+        "fontSize": "{primitive.size.48}",
         "fontWeight": 700,
-        "lineHeight": 1.2592592592592593,
+        "lineHeight": 1.2083333333333333,
         "letterSpacing": {
-          "value": 0,
+          "value": -0.96,
           "unit": "px"
         }
       },
@@ -890,6 +1114,82 @@
           "fontStyle": "Bold"
         }
       }
+    },
+    "metric-head": {
+      "$type": "typography",
+      "$description": "홈 세 칸의 머리 수량",
+      "$value": {
+        "fontFamily": "{primitive.font.sans}",
+        "fontSize": "{primitive.size.72}",
+        "fontWeight": 800,
+        "lineHeight": 1.1111111111111112,
+        "letterSpacing": {
+          "value": -2.16,
+          "unit": "px"
+        }
+      },
+      "$extensions": {
+        "orca.figma": {
+          "fontStyle": "ExtraBold"
+        }
+      }
+    },
+    "metric-label": {
+      "$type": "typography",
+      "$description": "세 칸 제목",
+      "$value": {
+        "fontFamily": "{primitive.font.sans}",
+        "fontSize": "{primitive.size.28}",
+        "fontWeight": 700,
+        "lineHeight": 1.2857142857142858,
+        "letterSpacing": {
+          "value": -0.28,
+          "unit": "px"
+        }
+      },
+      "$extensions": {
+        "orca.figma": {
+          "fontStyle": "Bold"
+        }
+      }
+    },
+    "metric-unit": {
+      "$type": "typography",
+      "$description": "큰 수량 옆 단위",
+      "$value": {
+        "fontFamily": "{primitive.font.sans}",
+        "fontSize": "{primitive.size.22}",
+        "fontWeight": 700,
+        "lineHeight": 1.2727272727272727,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$extensions": {
+        "orca.figma": {
+          "fontStyle": "Bold"
+        }
+      }
+    },
+    "list-number": {
+      "$type": "typography",
+      "$description": "표와 목록에서 변하는 숫자",
+      "$value": {
+        "fontFamily": "{primitive.font.sans}",
+        "fontSize": "{primitive.size.16}",
+        "fontWeight": 700,
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$extensions": {
+        "orca.figma": {
+          "fontStyle": "Bold"
+        }
+      }
     }
   },
   "opacity": {
@@ -897,6 +1197,13 @@
       "$type": "number",
       "$value": "{primitive.opacity.muted}",
       "$description": "비활성 행의 상품 사진과 빈자리 상자에 적용하는 불투명도."
+    }
+  },
+  "effect": {
+    "metric-card": {
+      "$type": "shadow",
+      "$value": "{primitive.shadow.metric}",
+      "$description": "머리 카드의 한 단계 그림자"
     }
   }
 }
