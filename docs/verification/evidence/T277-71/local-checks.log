@@ -1,0 +1,201 @@
+정적 검사
+$ eslint .
+
+전체 타입 검사
+$ pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.web.json
+apps/local typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/contracts typecheck$ tsc --noEmit
+tools/toss-poc typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+tools/toss-poc typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done
+
+전체 단위 시험
+$ pnpm -r --if-present unit
+packages/contracts unit$ vitest run
+packages/db unit$ vitest run
+tools/toss-poc unit$ vitest run
+packages/db unit:
+packages/contracts unit:
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/packages/db
+packages/db unit:
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/packages/contracts
+packages/contracts unit:
+tools/toss-poc unit:
+tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/tools/toss-poc
+tools/toss-poc unit:
+packages/contracts unit:
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  00:23:02
+packages/contracts unit:    Duration  297ms (transform 52%, import 43%, worker 3%, tests 2%)
+packages/contracts unit:
+packages/db unit:
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  00:23:02
+packages/db unit:    Duration  323ms (import 68%, transform 27%, worker 3%, tests 2%)
+packages/db unit:
+packages/db unit: Done
+packages/contracts unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+tools/toss-poc unit:
+tools/toss-poc unit:  Test Files  5 passed (5)
+tools/toss-poc unit:       Tests  82 passed (82)
+tools/toss-poc unit:    Start at  00:23:02
+tools/toss-poc unit:    Duration  388ms (transform 53%, tests 31%, import 15%, worker 2%)
+tools/toss-poc unit:
+tools/toss-poc unit: Done
+packages/server unit:
+packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/packages/server
+packages/server unit:
+packages/server unit:
+packages/server unit:  Test Files  8 passed (8)
+packages/server unit:       Tests  44 passed (44)
+packages/server unit:    Start at  00:23:02
+packages/server unit:    Duration  463ms (import 52%, transform 31%, tests 15%, worker 2%)
+packages/server unit:
+packages/server unit: Done
+apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/worker unit:
+apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/apps/worker
+apps/worker unit:
+apps/web unit:
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-71-shared-shell/apps/web
+apps/web unit:
+apps/web unit:
+apps/web unit:  Test Files  4 passed (4)
+apps/web unit:       Tests  20 passed (20)
+apps/web unit:    Start at  00:23:03
+apps/web unit:    Duration  700ms (import 45%, tests 39%, transform 15%, worker 2%)
+apps/web unit:
+apps/web unit: Done
+apps/worker unit:
+apps/worker unit:  Test Files  2 passed (2)
+apps/worker unit:       Tests  13 passed (13)
+apps/worker unit:    Start at  00:23:03
+apps/worker unit:    Duration  2.67s (tests 83%, transform 10%, import 6%)
+apps/worker unit:
+apps/worker unit: Done
+
+전체 빌드
+$ pnpm -r --if-present build
+apps/local build$ tsc -p tsconfig.build.json
+apps/web build$ next build
+apps/web build: ▲ Next.js 16.5.1 (Turbopack)
+apps/web build: ✓ Running next.config.ts took 24ms
+apps/local build: Done
+apps/web build:
+apps/web build:   Creating an optimized production build ...
+apps/web build: ✓ Compiled successfully in 155ms
+apps/web build:   Running TypeScript ...
+apps/web build:   Finished TypeScript in 1152ms ...
+apps/web build:   Collecting page data using 9 workers ...
+apps/web build:   Generating static pages using 9 workers (0/8) ...
+apps/web build:   Generating static pages using 9 workers (2/8)
+apps/web build:   Generating static pages using 9 workers (4/8)
+apps/web build:   Generating static pages using 9 workers (6/8)
+apps/web build: ✓ Generating static pages using 9 workers (8/8) in 119ms
+apps/web build:   Finalizing page optimization ...
+apps/web build:
+apps/web build: Route (app)
+apps/web build: ┌ ○ /
+apps/web build: ├ ○ /_not-found
+apps/web build: ├ ○ /connections
+apps/web build: ├ ƒ /health
+apps/web build: ├ ○ /orders
+apps/web build: ├ ○ /products
+apps/web build: ├ ƒ /products/[id]
+apps/web build: ├ ○ /purchases
+apps/web build: ├ ○ /shop
+apps/web build: └ ƒ /v1/[...path]
+apps/web build:
+apps/web build:
+apps/web build: ○  (Static)   prerendered as static content
+apps/web build: ƒ  (Dynamic)  server-rendered on demand
+apps/web build:
+apps/web build: Done
+
+운영 시험 로그인 차단
+$ pnpm --filter @sellerorder/server web-build-smoke
+$ node test/web-build-smoke.ts
+통과: standalone 기본 비활성 health200·시험 로그인 GET/POST404·쿠키 발급0
+통과: standalone production 명시 활성화 health200·시험 로그인 GET/POST404·쿠키 발급0
+통과: standalone standalone 클라우드 표식 health200·시험 로그인 GET/POST404·쿠키 발급0
+
+최종 브라우저 smoke
+$ node scripts/e2e-smoke.ts
+$ next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 121ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 234ms
+  Running TypeScript ...
+  Finished TypeScript in 1278ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/8) ...
+  Generating static pages using 9 workers (2/8)
+  Generating static pages using 9 workers (4/8)
+  Generating static pages using 9 workers (6/8)
+✓ Generating static pages using 9 workers (8/8) in 128ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /connections
+├ ƒ /health
+├ ○ /orders
+├ ○ /products
+├ ƒ /products/[id]
+├ ○ /purchases
+├ ○ /shop
+└ ƒ /v1/[...path]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Running 9 tests using 1 worker, shard 2 of 2
+
+
+Running 9 tests using 1 worker, shard 1 of 2
+
+(node:15799) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:15800) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › tests/e2e/shell.spec.ts:121:3 › 403 API 실패를 표시하고 재시도로 회복한다 (637ms)
+  ✓  1 [chromium] › tests/e2e/shell.spec.ts:14:1 › 여섯 메뉴가 공통 셸과 현재 위치를 유지한다 (953ms)
+  ✓  2 [chromium] › tests/e2e/shell.spec.ts:121:3 › 404 API 실패를 표시하고 재시도로 회복한다 (354ms)
+  ✓  2 [chromium] › tests/e2e/shell.spec.ts:24:1 › 머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 승인 색을 쓴다 (282ms)
+  ✓  3 [chromium] › tests/e2e/shell.spec.ts:121:3 › 503 API 실패를 표시하고 재시도로 회복한다 (415ms)
+  ✓  3 [chromium] › tests/e2e/shell.spec.ts:43:1 › 상품 선택·상단 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다 (1.4s)
+  ✓  4 [chromium] › tests/e2e/shell.spec.ts:63:1 › 상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다 (417ms)
+  ✓  4 [chromium] › tests/e2e/shell.spec.ts:132:1 › 호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다 (1.6s)
+  ✓  5 [chromium] › tests/e2e/shell.spec.ts:76:1 › 키보드로 선택기를 열고 닫으면 초점이 원래 버튼으로 돌아간다 (338ms)
+  ✓  5 [chromium] › tests/e2e/shell.spec.ts:141:1 › 다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다 (412ms)
+  ✓  6 [chromium] › tests/e2e/shell.spec.ts:154:1 › 정보 없는 금액과 늦은 수집을 숨기지 않는다 (316ms)
+  ✓  6 [chromium] › tests/e2e/shell.spec.ts:88:1 › 검색을 URL에 저장하고 직접 접속한 상품을 표시한다 (511ms)
+  ✓  7 [chromium] › tests/e2e/shell.spec.ts:99:1 › 등록된 상품 없음과 검색 결과 없음을 구분한다 (367ms)
+  ✓  8 [chromium] › tests/e2e/shell.spec.ts:109:1 › 느린 응답 동안 수치를 0으로 만들지 않는다 (291ms)
+  ✓  7 [chromium] › tests/e2e/shell.spec.ts:162:1 › 검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다 (882ms)
+  ✓  9 [chromium] › tests/e2e/shell.spec.ts:121:3 › 401 API 실패를 표시하고 재시도로 회복한다 (350ms)
+
+  9 passed (5.6s)
+  ✓  8 [chromium] › tests/e2e/shell.spec.ts:179:1 › 데스크톱과 390·320 모바일에서 넘침 없이 실제 렌더를 캡처한다 (787ms)
+  ✓  9 [chromium] › tests/e2e/shell.spec.ts:205:1 › 실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다 (327ms)
+
+  9 passed (6.5s)
+브라우저 smoke 실행 18건 · 성공 18 · 실패 0 · 불안정 0 · 건너뜀 0
