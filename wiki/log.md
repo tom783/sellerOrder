@@ -147,3 +147,4 @@
 - 2026-12-15 · T277-47 · 풀스택 개발자 · BR-019 양식판·파일 자산 ID를 구분하고 실제 생성판을 차수에 고정한다. 예전 양식만 있으면 기본 열을 내려받고, 구성 0개는 상품 매칭 필요, 복수 구성은 선택 칸 비움·필수 칸이면 해당 주문만 제외한다.
 - 2026-12-15 · T277-66 · DevOps · 동의판 활성화는 migration LOGIN을 써도 되지만 owner membership이 INHERIT FALSE·SET TRUE여야 하고 런타임과 자격을 나누며, 빈 DB는 migration 11개(99표)를 적용하되 새 양식 writer는 API/BE·파서·파일 writer 인수 전까지 닫는다(CI_PLAN draft-9, PR #70)
 - 2026-12-15 · T277-69 · DevOps · preflight-g09의 row_security=off는 RLS 우회 권한이 아니므로 migration LOGIN READ ONLY로 신원을 확정하지 않고, 전역 읽기 신원은 인프라 설계 뒤 DevOps가 격리 실증해야 배포가 열린다(CI_PLAN draft-10, PR #71)
+- 2026-12-15 · T236 · 서비스 기획 총괄 · 오너가 홈 D안(큰 숫자 세 칸)을 골라 DEC-037 신설: 상품 목록은 위쪽 상품 선택기, 페이지 이동은 위쪽 메뉴. DEC-032 ①·DEC-034 ①을 바꾸고 공통 뼈대·SCR-01·SCR-13·BR-017·CORE_VALUE·UX_CRITERIA U2를 맞춤. 세 숫자 겹쳐 세지 않기·모르는 값 0 금지·판매처 상태 홈 유지를 정함.
