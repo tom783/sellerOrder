@@ -9,6 +9,6 @@
     "incremental": true,
     "plugins": [{ "name": "next" }]
   },
-  "include": ["app", "next.config.ts", "development-server.ts", "dev-server.ts"],
+  "include": ["app", "next.config.ts", "development-server.ts", "dev-server.ts", "smoke-server.ts"],
   "exclude": ["node_modules"]
 }
