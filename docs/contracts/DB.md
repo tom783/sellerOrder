@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.13 검수용 구현판
+# sellerOrder DB 계약 — 0.1.0-draft.14 SCR-05 조회 보강판
+
+> T277-75/R110(2026-12-16)은 draft.13 기준 main `1810f1103fc046dedfe3054a8aa3c711717239b8`에서 §3.2·Q03의 연결 필요 표시줄 조회 의미만 보강한다. 기획 입력은 [PR #77 고정판 SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256/docs/SERVICE_SPEC.md)의 공통 뼈대 “연결 필요 n개”·BR-007과 R110 확인 답이다. 이 고정판은 작성 시 main 미반영이다. 기존 `Listing.id`·저장 UNIQUE·스키마·migration·데이터는 바꾸지 않는다. 아래 저장 모델의 미충족 사항과 문서 정적 대조는 실제 조회·연결 구현/DB 시험·API 수렴·개발 총괄 검수 완료를 뜻하지 않는다.
 
 > T277-46/R79·R87 공급처 양식판 저장 구현판이다. 지정 main91f236a(PR52·기획 PR49 병합 포함)의 기존 SQL10개를 보존하고 `20261214160000_supplier_templates.sql` 하나를 추가한다. 현재 저장 계약은 §16, SQL 전 codec 원본은 [판1 명세](../db/T277-46-template-codec-v1.md), 실제 검증과 미실행은 [검증 기록](../db/T277-46-verification.md), 실행/BE 인수는 [runbook](../db/T277-46-runbook.md)을 따른다. DR-016은 별도 T277-54이며 이번 구현에 없다. 운영 실행·실제 xlsx writer·API/BE 통합 완료를 뜻하지 않는다.
 
@@ -144,8 +146,8 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `products` | id, name, default_supplier_id?, default_schedule_id?, representative_image_id?, retired_at? | 상품은 최상위 묶음. 공급처/스케줄 NULL이면 준비 미완료 | DEC-031·BR-017·DR-003·015 |
 | `sale_options` | id, product_id, name, supplier_override_id?, schedule_override_id?, retired_at? | 옵션은 상품 하나 소속. NULL override는 상품 기본값 상속, 미상과 구별 | CORE_VALUE 세 층·DEC-010·DR-003 |
 | `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 옵션 판매 수량×구성 수량으로 발주. 구성 SKU가 모두 같은 유효 공급처여야 준비됨. 공급처가 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
-| `sales_listings` | id, sales_source_id, source_listing_key, external_product_id?, external_option_id?, product_name_raw, option_text_raw, price_krw?, sale_status_raw?, observed_at?, missing_since?, mapping_state, retired_at? | `(seller_id,sales_source_id,source_listing_key)` UNIQUE. 외부 옵션 ID는 탐지 보조키. 매칭은 승인된 원문 3값을 따로 검사. 직접/SNS는 자체 listing key | DR-004·015·BR-007·017 |
-| `mapping_rules`, `mapping_proposals` | rule(listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at,retired_at?); proposal(listing_id,candidate_option_id,input_revision,status,origin,confidence?,rejected_at?) | 활성 규칙 `(seller_id,sales_source_id,external_product_id,option_text_exact)` 부분 UNIQUE·정확 비교. 수량 배수>0. 제안 거절 identity 보존, 같은 후보 반복 제안 금지 | BR-007·TRN-MAP-01~07·DR-004 |
+| `sales_listings` | id, sales_source_id, source_listing_key, external_product_id?, external_option_id?, product_name_raw, option_text_raw, price_krw?, sale_status_raw?, observed_at?, missing_since?, mapping_state, retired_at? | `(seller_id,sales_source_id,source_listing_key)` UNIQUE는 저장행 식별이며 SCR-05 표시줄의 유일성을 보장하지 않음. 외부 옵션 ID는 탐지 보조키. 표시줄의 원문 정확값 대응은 아래 R110 계약을 따름. 직접/SNS의 자체 listing key와 표시줄 키가 같다고 가정하지 않음 | DR-004·015·BR-007·017·R110 |
+| `mapping_rules`, `mapping_proposals` | rule(listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at,retired_at?); proposal(listing_id,candidate_option_id,input_revision,status,origin,confidence?,rejected_at?) | 활성 규칙 `(seller_id,sales_source_id,external_product_id,option_text_exact)` 부분 UNIQUE·정확 비교. 저장행/표시줄 단일성을 대신하지 않음. 수량 배수>0. 제안 거절 identity 보존, 같은 후보 반복 제안 금지. R110과 현재 저장 모델의 차이는 아래에 명시 | BR-007·TRN-MAP-01~07·DR-004·R110 |
 | `option_cost_versions` | id, sale_option_id, amount_krw?, recorded_at, effective_from?, initial_backfill, approved_by, value_state, cost_contract_revision? | value는 amount>=0·비NULL, cleared는 amount=NULL·후속판만. 미입력 0행, 최초 숫자만 한 번 소급. R67 동일 숫자/반복 비움 무변경. 기존 판·참조·최초 UNIQUE 보존, 상세 §14 | TRN-PRD-11·12·BR-018·API6·R67 |
 | `suppliers` | id, name, kind(supplier/self/3pl), contact_ref, delivery_channel, send_mode, mode_enabled_at?, confirmed_batch_count, confirmation_due_rule, template_asset_id?, last_room_fingerprint? | 공급처도 seller 소속. 기본 검토 후 전송, 판매자가 자동 전환. 카톡 파일 공유는 방 식별값 NULL(시스템이 모름) | DR-005·DEC-007·011·029·030 |
 | `supplier_connections` | id, supplier_id, platform_name, external_account_id, credential_ref?, state, browser_profile_ref? | 비밀번호·쿠키 값 없음. 실행기 프로필의 로컬 참조는 비밀 값 아님. 공급사 플랫폼도 계정별 실행 범위 | BEH-PO·ADR-0003 supplier.upload/tracking·BR-011 |
@@ -154,6 +156,23 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `execution_windows`, `browser_budget_windows` | window(scope_id,start_local,end_local,ends_next_day,timezone,revision,effective_from); budget(scope_id,window_started_at,window_ends_at,page_count,minute_count,hour_count,blocked_until?,signal_count) | start_local<>end_local CHECK, ends_next_day=(end_local<start_local), timezone=Asia/Seoul. 반열림·자정 넘김·넓히기/좁히기 허용. 새 설정은 다음 창부터, 진행 창의 시작/끝 snapshot·사용량 유지. 하루=창 한 번이며 자정/재시작에 초기화 안 함. API는 창 제한 제외 | BR-016 1dfd8ea·C-01·TECH_SPEC §3 |
 
 대표 이미지는 `image_assets`의 썸네일 저장 참조와 원본 주소를 함께 쓴다(8절). 상품이나 옵션을 보관 처리해도 이미 발주한 주문의 연결·구성 snapshot은 바꾸지 않는다. 옵션명·상품명·판매상태 변경 시 규칙을 ID만 보고 자동 승계하지 않고 `mapping_state=재확인필요`로 만든다. 토스 `productItemId`가 유지돼도 P-14 뒤 별도 정책 변경 없이 원문 일치 조건을 완화하지 않는다.
+
+#### SCR-05 표시줄과 저장행의 대응 — T277-75/R110
+
+표시줄은 조회에서 묶은 단위이며 `sales_listings` 저장행 하나와 같지 않을 수 있다. 기획의 판매처는 인증 계정 UUID나 표시 이름이 아니라 해당 판매자의 `sales_source_id`로 대응한다(§3.1). 직접 입력·SNS도 판매 경로이고, 엑셀은 접수 방식이므로 엑셀이라는 이유로 별도 판매처를 만들거나 다른 판매처의 줄을 합치지 않는다.
+
+| 식별 영역 | 한 표시줄을 정하는 저장 열의 정확값 | 제외되는 식별 근거 |
+| --- | --- | --- |
+| 외부 상품 ID 있음 (`external_product_id IS NOT NULL`) | `(seller_id, sales_source_id, external_product_id, option_text_raw)` | `product_name_raw`는 표시/변경 탐지 원문이며 이 영역의 표시줄 키가 아님. `external_option_id`, `source_listing_key`, 저장행 `id`가 달라도 위 값이 같으면 한 줄 |
+| 외부 상품 ID 없음 (`external_product_id IS NULL`: 직접 입력·SNS·엑셀 등의 경로) | `(seller_id, sales_source_id, product_name_raw, option_text_raw)` | 상품명 원문·옵션 원문이 모두 같으면 저장행/`source_listing_key`가 달라도 한 줄. 유사 상품명이나 정규화한 문자열로 묶지 않음 |
+
+두 영역은 구분하여 비교한다. 예컨대 외부 ID `감귤`과 외부 ID 없는 상품명 `감귤`은 같은 옵션이어도 다른 줄이다. 이 구분은 논리적 비교 영역이며 새 저장 열이나 합성 ID를 정의하지 않는다. ID 없음은 NULL을 뜻하며 임의의 빈 문자열·상품명으로 외부 ID를 채우지 않는다.
+
+기획의 상품명 원문은 `sales_listings.product_name_raw text NOT NULL`, 옵션 문자열은 `option_text_raw text NOT NULL`에 대응한다. 원문 정확 비교는 띄어쓰기·대소문자를 포함한 차이를 보존하고 trim·대소문자 변환·유사도 비교로 같게 만들지 않는다. 외부 ID도 원 식별자 그대로 비교하며, 빈 옵션 문자열은 그대로 하나의 정확값이다. 기본 collation이 정확값 동치를 넓히지 않도록 조회 비교 의미를 지켜야 한다. 현재 `source_listing_key` 생성 규약이 이 원문 동치와 같다는 근거는 없으므로 저장 UNIQUE만으로 표시줄 중복 제거를 대체하지 않는다.
+
+한 표시줄을 연결하면 그 키에 속한 대상 저장행 **전부**에 적용해야 한다(상태/대상 집합은 Q03). 대표 저장행 한 개만 연결하고 나머지를 남기는 의미가 아니다. 같은 정확값으로 이후에 들어오는 주문에도 승인 규칙을 자동 적용한다(BR-007). 기존 API `Listing.id`는 계속 `sales_listings.id`인 저장행 UUID이며, 표시줄 키나 그룹 ID로 의미를 바꾸지 않는다. 표시줄 식별·구성행의 API 표현, DTO/경로와 연결 트랜잭션 구현은 API/BE 담당과의 후속 대조 대상이다.
+
+**현 저장 모델의 미충족 사항·별도 후속:** 조회 키의 원문 열은 있지만, `mapping_rules.external_product_id`는 현재 NOT NULL이고 상품명 원문 기반 식별 영역/정확값을 저장하는 계약이 없다. 따라서 외부 ID 없는 줄의 이후 자동 연결이 이미 보장된다고 할 수 없다. 외부 ID가 있는 경우도 `mapping_exact_active`는 같은 정확키의 활성 규칙 하나만 허용하고 각 규칙은 `listing_id` 하나를 참조한다. `order_items`의 `fk_277`은 `(seller_id,mapping_rule_id,listing_id,sale_option_id)`를 그 규칙에 맞추므로 다른 listing의 주문이 같은 규칙을 그대로 참조할 수 없고, listing마다 같은 정확키의 활성 규칙을 복제할 수도 없다. 이는 [현 스키마 고정판](https://github.com/tom783/sellerOrder/blob/1810f1103fc046dedfe3054a8aa3c711717239b8/packages/db/schema.sql)의 열·UNIQUE·FK 정적 대조 결과다. R110의 두 식별 영역에 대한 승인 규칙 저장과 복수 listing 적용/주문 참조를 DB·API/BE가 별도 계약 작업에서 수렴해야 한다. 이번 조회 보강은 이 차이를 해결한 것으로 판정하지 않으며 새 UNIQUE·병합·DDL·migration을 추가하지 않는다.
 
 ### 3.3 주문·이행·발주·송장·클레임
 
@@ -705,7 +724,7 @@ KakaoUnlinkNotice에는 app_id/user_id/referrer_type만 필수이며 provider ev
 | --- | --- | --- | --- |
 | Q01 왼쪽 상품 색인·상품 홈 | seller, 활성상품, 검색/판매처/공급처, 긴급 먼저·상품명·id, keyset | products(seller_id,retired_at,name,id), sale_options(seller_id,product_id,id), exception_targets의 item→product JOIN. 임의 부분검색은 측정 뒤 별도 결정 | SCR-13·DEC-034·BR-017 |
 | Q02 상품→옵션→판매처 판매 | seller+product/option, source, 마지막 관측 | sale_options(seller_id,product_id,id), mapping_rules(seller_id,sale_option_id) 활성 부분, listings(seller_id,sales_source_id,id) | FR-016·DR-015 |
-| Q03 연결 필요·옵션명 변경 | seller,mapping_state,observed_at,id / exact rule lookup | listings(seller_id,mapping_state,observed_at,id), 활성 rule의 exact 업무 UNIQUE. raw 정확 비교와 유사검색 별개 | BR-007·SCR-05 |
+| Q03 연결 필요·옵션명 변경 | 동일 권한·활성 조건·조회 snapshot → §3.2의 두 식별 영역별 표시줄 → 발견됨/제안있음 존재 판정 → 표시줄 정렬·페이지/전체 수 | 기존 listings(seller_id,mapping_state,observed_at,id)는 저장행 탐색용이며 표시줄 집계 보장 아님. 활성 rule exact UNIQUE와 raw 유사검색도 구분. 상세·정적 사례는 아래 Q03 보강 | BR-007·SCR-05·R110 |
 | Q04 기간 판매 금액·취소/반품 | seller+paid_at 범위, product/option/source JOIN | orders(seller_id,paid_at,id), items(seller_id,order_id,id), items(seller_id,sale_option_id,order_id). 교환제외·미상 개수 파생 | BR-018·SCR-01·13 |
 | Q05 통합 주문함·오늘 기한 | seller,source,이행상태/클레임,dispatch_due_at,id | items(seller_id,dispatch_due_at,id), fulfillment(seller_id,state,order_item_id), claims(seller_id,order_item_id,closed_at). 조합별 실행계획 비교 | SCR-02·FR-003 |
 | Q06 차수 준비·상세 | seller,supplier,scheduled_at,state / batch별 lines·exclusions | batch(seller_id,supplier_id,scheduled_at) UNIQUE, lines(seller_id,batch_id,id), exclusions(seller_id,batch_id,reason) | SCR-06·BR-008 |
@@ -724,6 +743,31 @@ KakaoUnlinkNotice에는 app_id/user_id/referrer_type만 필수이며 provider ev
 | Q19 가입 전 멱등·세션/OIDC | user+operation+UUID / token·state hash / 거래 만료·미소비 | signup_command_receipts 업무 UNIQUE·(user_id,received_at,id), seller_sessions(token_hash) UNIQUE·(user_id,session_kind,expires_at), oidc state_hash UNIQUE·(expires_at,id) 미소비 부분 | B1·B2·M4 |
 | Q20 계정 종료·콜백 재처리 | user+연결 판 / state·next_retry_at / inbox 배정·중복 key | closure(user_id,kakao_connection_id) UNIQUE·(state,next_retry_at,id), attempts(request_id,sequence) UNIQUE, inbox 수신 key UNIQUE·(assignment_state,next_retry_at,id), kakao_connections(user_id,generation) | M1 |
 | Q21 미확인 자동 폐기·폐기 PII·비민감 기록 파기 | 통제된 tenant 선점, state/완료 여부, auto_discard_due_at/pii_purge_due_at/record_purge_due_at<=검사 시각, due_at+id의 안정 순서 | 후속 migration에서 각 기한+id 미완료 부분 index와 seller별 추적 index 비교. 여러 기한을 한 updated_at 시계로 대체하지 않음. 실제 분포/lock/정리량은 미측정 | DEC-035·§9·10.4 |
+
+#### Q03 연결 필요 집합·페이지·전체 수 — T277-75/R110
+
+1. 같은 판매자 권한·판매 경로/저장행의 기존 활성 조건(`retired_at` 등)과 조회 snapshot을 적용한 대상 저장행 집합을 정한다. 판매처 표시 이름이 같아도 다른 `sales_source_id`의 행을 섞지 않는다.
+2. 그 집합을 §3.2의 외부 ID 있음/없음 영역과 정확값 키로 묶는다. `mapping_state`로 먼저 잘라 구성행을 잃거나 `source_listing_key`별로 페이지를 나누지 않는다.
+3. 구성행 중 `mapping_state IN ('발견됨','제안있음')`인 행이 **하나라도 있는 표시줄**을 연결 필요 집합으로 정한다. 연결됨·재확인필요 행이 함께 있어도 그 줄은 한 번 센다. 재확인필요만 있는 줄, 연결됨만 있는 줄, 둘만 섞인 줄은 제외한다. 재확인필요의 기존 상품 아래 노출·매칭 필요 주문의 할 일은 유지한다.
+4. SCR-05 연결 필요 목록·그 목록의 페이지·공통 뼈대의 “연결 필요 n개”는 이 동일한 표시줄 집합을 사용한다. 전체 수는 페이지를 자르기 **전**의 표시줄 개수다. 저장행 수·주문 수·현재 페이지 길이·활성 규칙 수로 대신하지 않는다. 주문 수는 표시줄의 영향 주문 수로 별도 표시한다.
+5. 페이지는 표시줄 단위로 정렬·분할하며 같은 줄의 저장행이 여러 페이지로 갈라져 중복되거나 빠지면 안 된다. 목록·cursor·전체 수의 권한/활성 조건·필터·정렬·snapshot 기준은 같아야 한다. 연결 처리는 발견됨/제안있음 행이나 페이지에 표시한 대표 행만이 아니라 해당 기준에서 그 키에 속한 대상 저장행 전부를 의미한다. snapshot 유지·동시 갱신 검증·API 표현·연결 트랜잭션의 구체 구현은 API/BE 담당이 수렴한다.
+
+아래는 지정 기획·저장 열·키·상태를 **문서로 정적 대조한 수용 사례**다. 실제 SQL 실행, DDL 변경, DB 시험이나 실행계획/성능 측정 결과가 아니다. 별도 표기가 없으면 같은 권한·활성 조건·snapshot이며 `발견됨`인 저장행을 전제한다.
+
+| 대조 사례 | 기대되는 표시줄·전체 수/연결 의미 | 정적 대조 근거 |
+| --- | --- | --- |
+| 같은 seller/source·외부 상품 ID·옵션, `source_listing_key`만 다른 저장행 2개 | 1줄·전체 수 1, 연결 대상은 2행 모두 | 저장행 UNIQUE가 허용하는 복수 행을 §3.2 정확키로 묶음. 활성 규칙 UNIQUE가 저장행을 하나로 만들지 않음 |
+| 외부 ID NULL인 직접/SNS/엑셀, 상품명 원문·옵션 정확값이 같은 저장행 2개와 다른 listing key | 1줄·전체 수 1, 이후 같은 정확값도 승인 연결 적용 대상 | 원문 두 열은 보존됨. 자동 재적용의 저장 모델 미충족은 §3.2 별도 후속 |
+| 외부 ID NULL, 상품명 `감귤`/`감 귤` 또는 `ABC`/`abc`, 같은 옵션 | 각각 2줄·전체 수 2 | 상품명 원문 정확값을 정규화하지 않음 |
+| 같은 식별 영역·상품 식별값, 옵션 `블랙/L`/`블랙 / L` 또는 `L`/`l` | 각각 2줄·전체 수 2 | 옵션 문자열 정확값 차이. 빈 옵션 `''`끼리는 같은 정확값 |
+| 같은 키의 발견됨·제안있음·연결됨·재확인필요 4행 | 1줄·전체 수 1, 연결 대상은 4행 모두 | 구성행을 보존한 뒤 발견됨/제안있음 존재로 판정. 실제 연결 가능 여부는 저장 후속과 구분 |
+| 같은 키의 재확인필요 행들만 있음; 또는 연결됨과 재확인필요만 있음 | 각 집합 0줄·전체 수 0 | 연결 필요 상태의 존재 조건 불충족. 기존 상품의 할 일 의미 유지 |
+| 같은 상품 식별값·옵션이지만 seller가 다르거나 같은 seller의 source가 다름 | 서로 다른 줄. 다른 seller는 현재 권한 집합에 들어오지 않으며, 권한 내 다른 source는 각각 1줄 | seller/source 경계가 키와 조회 집합 모두에 있음. 같은 label로 합치지 않음 |
+| 외부 ID `감귤`인 행과 외부 ID NULL·상품명 `감귤`인 행, 같은 seller/source·옵션 | 2줄·전체 수 2 | 외부 ID 영역과 상품명 원문 영역의 문자열 충돌을 분리 |
+| 연결 필요 키 A/B/C에 각각 저장행 3/2/1개, 페이지 크기 2줄 | 첫 페이지 2줄·다음 페이지 1줄, 전체 수는 두 페이지 모두 3 | 6행을 세거나 페이지를 먼저 자르지 않음. 한 키의 구성행이 다른 페이지로 갈라지지 않음 |
+| 같은 키의 발견됨 행은 권한/활성 조건 밖이고 대상 집합 안에는 재확인필요만 있음 | 0줄·전체 수 0 | 대상 저장행 집합을 먼저 정한 뒤 그룹·상태 존재 판정. 목록/전체 수가 같은 조건·snapshot 사용 |
+
+표시줄 조회는 기존 원문 열을 소비할 수 있지만 원문 그룹화 인덱스 적합성·실제 부하와 전체 연결 저장은 미검증이다. 새 인덱스·제약·데이터 이관 필요성은 별도 작업에서 판단한다. 핵심 가치 끝 점검: 상품에 연결되지 않은 판매를 “연결 필요”로 보이고 그 자리에서 연결하는 P7을 따른다. 상품/판매 옵션/판매처별 판매의 구조와 금액 정책은 바꾸지 않는다.
 
 FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초기에는 파티션·샤딩·별도 Redis·영구 집계 테이블을 넣지 않는다. DR-010 보존량·실제 일별 행 증가·VACUUM/삭제 부하를 확인한 뒤 분할 여부를 판단한다. 파티션을 도입할 때 전역 유일성과 FK가 깨지는지 별도로 검토한다.
 
