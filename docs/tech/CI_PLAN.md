@@ -128,7 +128,12 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 위치를 `contract`로 정한 이유는 `docs/contracts/openapi.yaml`만 바뀌어도 `scope.py`의 `CONTRACT_INPUTS`에 따라 `contract=true`여서 이 단계가 실행되기 때문이다. `scripts/web-api-types.ts`·`apps/web/app/_shell/api.generated.ts`는 코드 경로라 각각 단독 변경에서도 `code=true`·`contract=true`다. 경로 판정 변경은 필요 없다. `tokens:check`는 추가하지 않는다. `unit`의 `apps/web/app/_shell/contracts.test.ts`가 같은 `tokenCss()`로 토큰 원본 전체와 생성 CSS 바이트를 이미 대조하고, 토큰 원본 단독 변경도 전체 검사 대상으로 보장돼 중복이다(3절 T277-76).
 
-실패·성공 원격 증거와 단계·전체 소요 시간은 시험 실행 뒤 이 절에 기록한다. 실패 시험은 별도 draft PR에서만 수행하고 원복·종료하며 작업 PR의 최종 변경에는 시험용 계약·생성물 변경을 남기지 않는다.
+| 원격 증거 | 실행·대상 | 결과·소요 시간 |
+|---|---|---|
+| 불일치 차단 | 별도 draft [시험 PR #89](https://github.com/tom783/sellerOrder/pull/89), head `9f7359df6fb501e04467c03bf4a952eca1b02249`의 [실패 run](https://github.com/tom783/sellerOrder/actions/runs/49831173843) | `ProductPage` 설명 한 줄만 바꾸고 생성물은 유지. setup 의존성·static·unit 본 검사는 생략돼도 `contract`의 재현 단계는 실행돼 **1초**, “웹 읽기 타입이 OpenAPI 원본과 다릅니다.”·종료 코드 1로 실패. 생성 시각부터 마지막 잡 종료까지 **41초**, setup 시작부터 **38초** |
+| 원본 일치 | 작업 [PR #88](https://github.com/tom783/sellerOrder/pull/88), 구현 head `4e029d7ad506abcffa128a18aa11026fbc9f5a9e`의 [성공 단계 run](https://github.com/tom783/sellerOrder/actions/runs/49831013239) | 재현 단계 **1초**(00:20:16~00:20:17 KST), `contract` 성공. 최종 문서 반영 head의 전체 CI 결과는 PR 최신 체크와 대조한다 |
+
+실패 시험은 `67e433f29237d8104b9fe702072b32b9b9cc60fa`에서 원복했고 시험 PR을 닫았다. 시험 브랜치와 작업 브랜치의 파일 차이가 0임을 확인했으며 작업 PR에는 시험용 계약·생성물 변경이 없다. 단계 시간은 Actions jobs API의 시작·종료 차이로 측정한 정수 초다. 위 성공 단계 run 뒤의 문서·위키 반영은 검사 입력·워크플로를 바꾸지 않으며, 병합 전에는 항상 작업 PR 최종 head와 run `headSha`를 일치시켜 전체 7잡을 확인한다(G2).
 
 ## 4. main 이후·배포 경로
 
