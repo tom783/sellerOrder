@@ -1,9 +1,9 @@
 # T277-79 V1 정적 대조·검토 기록
 
-본 것: [PR #86 최초 검토판 0834a4c](https://github.com/tom783/sellerOrder/commit/0834a4ceefb3a9a4a2e8d58530e65cee60a3604f) · base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 최초 관찰 2026-12-16 23:47 KST · R114/R115 및 기획 #87 지정판 추가 대조 2026-12-17.
+본 것: [PR #86 R116 검토판 2a0e81e](https://github.com/tom783/sellerOrder/commit/2a0e81e45d5834b941d5003d04e65faf158856f6) · [기획 main 병합판38cbcbaf](https://github.com/tom783/sellerOrder/commit/38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
 
-판: 제안 2 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
-최초 입력·R110~112는 [초안 1 입력 증거](evidence/T277-79-inputs.json), 최초 스키마 대조는 [초안 1 결과](evidence/T277-79-static-review.json)로 보존한다. 이번 회신/추가 정책·API 판과 정적 검사는 [초안 2 증거](evidence/T277-79-review-inputs.json)다. DB 실행 성공·최종 수렴 승인은 아니다.
+판: 제안 3 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
+최초 입력은 [초안 1 증거](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json), R114/R115 당시 대조는 [초안 2 증거](evidence/T277-79-review-inputs.json)로 보존한다. 현재 R116·기획 main 동일 blob·기존 baseline CI·정적 검사는 [초안 3 증거](evidence/T277-79-r116-inputs.json)다. 신규 모델 실행·최종 수렴 승인은 아니다.
 
 ## 지정판과 base provenance
 
@@ -16,8 +16,9 @@
 | 지정 schema | `1810f1103fc046dedfe3054a8aa3c711717239b8:packages/db/schema.sql` = base = 작업 파일. Git blob `c0c267c2e297ce28dec57b893fa3a8c23d9e540b`, SHA-256은 입력 JSON. 최신 파일만 보고 지정판 생략하지 않음 |
 | 원문 답 | 원장 `T277-75` R110/R111/R112 answered 원문·시각을 읽기 전용으로 확보. 원장 상태 변경·신규 카드/질문 생성·완료 처리 없음 |
 | R114·R115 | 검토 대상은 #86 head 0834a4ceefb3a9a4a2e8d58530e65cee60a3604f. R114 조건부 동의·R115 방향 유지/5조건 원문·답한 시각을 초안 2 증거에 보존. #87까지 검토한 최종 답으로 확대하지 않음 |
-| 추가 기획 #87 | [고정 SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/08dd634a6ff562becd585a15f4059ccc17d35e60/docs/SERVICE_SPEC.md)·같은 판 planning/index.json의 BR-007/TRN-MAP-05·07·08/SCN-MAP-06~08 직접 대조. head 08dd634a6ff562becd585a15f4059ccc17d35e60, 조회 시 OPEN·미병합. 작업 base와 달라졌으므로 승인 정책의 변경분을 별도 소비 |
-| R114 지정 API | main 0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba의 draft.8 쓰기·#83 a1fd7158624715c2bf32f7643b3bc01b7c9e5c14의 draft.10 §16 읽기. 지정 파일 blob/hash를 초안 2 증거에 고정. #83은 OPEN이며 최신 head가 달라도 R114 입력으로 바꿔치기하지 않음 |
+| 추가 기획 #87 | [main SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668/docs/SERVICE_SPEC.md)와 planning/index.json의 blob은 지정 head08dd634와 각각 동일. 현재 MERGED·merge38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668 확인. 종전 OPEN은 초안 2 당시 상태로만 남김 |
+| R116 지정 API | draft.8 main0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba·#83 draft.10 a1fd7158624715c2bf32f7643b3bc01b7c9e5c14의 지정 파일 blob/hash 고정. #83 86dcc2e도 SCR-05 쓰기 경계 유지가 확인됐지만 신규 그룹 쓰기는 별도 API 개정판 필요 |
+| R116 원문 | DB 검토 head2a0e81e45d5834b941d5003d04e65faf158856f6의 V1 조건부 동의. 원장 answered 원문/시각을 직접 확보. P2-NEW 신규 listing의 다중 이름 근거 재사용 한 건 미결·개방 금지, 전체 잠금 구현은 실제 PG17 검증 전 |
 
 DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사실에 맞춰 정리했다. 기존 draft.14의 조회 의미는 유지하고, draft.15 §17과 변경안은 제안/검토 대기로 구분했다.
 
@@ -34,13 +35,13 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 ## V1 정상·음성 수용 대조표
 
-아래의 “기대”는 기획/제안의 논리 대조다. 실제 SQL·제약 거부·race·성능 시험은 이 워커에서 미실행이다. P1~P3 정책 답은 #87로 확정됐지만 아직 main 미반영·API 재검토/최종 수렴 전이다.
+아래의 “기대”는 기획/제안의 논리 대조다. **신규 parent/child 모델과 잠금의 실제 SQL·음성·race·성능 시험은 미실행**이다. 기획 #87은 main 반영됐고 R116은 조건부 동의이며 P2-NEW 한 건과 최종 검수가 남았다. 이전 head CI에서 실제 실행된 기존 DB baseline 회귀와 신규 제안 검증을 구분한다.
 
 | 사례 | 조회/저장·주문 기대 | 현행→C안·판정 |
 | --- | --- | --- |
 | 같은 seller/source·외부 ID·옵션, listing A/B·각 주문 존재 | 표시줄 1, 승인 parent 1, child A/B 2, 주문은 각각 자신의 child 참조 | 현행 UNIQUE+fk_277 미충족, 제안 §3~4가 대응 |
 | 외부 ID NULL·같은 상품명/옵션·다른 자체 key 2개 | 표시줄 1, raw_name parent 1·child 2, 주문마다 올바른 child | 현행 NOT NULL/원문 규칙 부재, C안 shape+부분 UNIQUE 제안 |
-| 승인 뒤 같은 K·승인 이름 근거와 일치하는 신규 listing C/주문 | 현재 parent·입증된 불변 이름 snapshot을 검사하고 C child 확보·주문 C가 참조. 새 사람 승인·parent 복제 없음 | 현행 미충족. 생성 origin/근거 검사를 제안하며 자동 child로 승인 이름 집합을 넓히지 않음. 최종 수렴 전 자동 생성 닫힘 |
+| 승인 뒤 같은 K·단일 승인 이름 근거의 신규 listing/주문 | BR-007의 같은 값 자동 적용 계획은 유지. 현재 parent/승인 근거·자기 child를 검사 | 다중 이름 재사용은 아래 P2-NEW 별도 차단. 전체 자동 생성 writer는 최종 계약/별도 구현 전 개방하지 않음 |
 | 외부 ID 문자열 `감귤` vs ID NULL·상품명 `감귤` | 같은 옵션이어도 2줄·다른 parent 영역 | discriminator+shape로 문자열 충돌 분리 |
 | 상품명 `ABC`/`abc`, `감귤`/`감 귤`(ID 없음) | 각각 2줄·서로 다른 승인 K | 정규화 금지·C 비교 제안 |
 | 옵션 `블랙/L`/`블랙 / L`, `L`/`l`, `''`/공백 | 모두 서로 다른 정확값. 빈 옵션끼리는 같음 | 같은 비교를 그룹/UNIQUE/조회/자동 적용이 공유해야 함 |
@@ -52,15 +53,21 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | 주문 A가 B listing child 또는 다른 옵션/배수 parent를 참조 | 관계 불일치 거부, 단순 UUID 존재 확인만으로 통과 불가 | fk_277 유지+parent 복합 FK. 실제 음성 INSERT는 후속 |
 | rule 참조가 있으나 listing/option이 NULL | NOT VALID CHECK 설치 후 새/변경 쓰기부터 거부, 기존 위반 확인·승인된 보정 전 VALIDATE/개방 불가 | NOT VALID→기존 검증→VALIDATE 제안. 실제 engine 거부/upgrade 시험 후속 |
 | ID·옵션 동일, 새 listing 상품명만 다름 | 승인 당시 frozen 근거와 다르면 자동 중지·재확인필요/새 주문 매칭 필요·기존 연결 유지·기발주 불변 | P2·TRN-MAP-05/SCN-MAP-07. 현재 대표행/이관 시점 이름을 과거 근거로 쓰지 않음 |
-| 기존 listing 이름 A→B, 같은 parent의 다른 listing에 B가 이미 승인됨 | 자신의 승인판 A와 비교하므로 변경 중지. 다른 listing 근거를 빌려 자동 승계하지 않음 | P2 snapshot 집합 기술안의 음성 사례·한정 재검토 대상 |
+| 기존 listing 이름 A→B, 같은 parent의 다른 listing에 B가 이미 승인됨 | 자신의 승인판 A와 비교하므로 변경 중지. 다른 listing 근거를 빌려 자동 승계하지 않음 | R116이 수용한 확정 중지 사례. 이를 다시 정책 질문으로 올리지 않고 신규 별도 B의 재사용만 확인 |
+| 같은 K의 A/B를 각각 실제 확인한 뒤 처음 나타난 별도 listing B | **P2-NEW 기획 확인 한 건:** B 근거 재사용 허용은 확정하지 않음. 그 자동 적용/child 생성은 닫힘 | 기존 A→B 중지와 구분하여 두 사례/영향을 기획에 확인. 대표 이름으로 일부 근거를 자의적으로 고르지 않음 |
+| UI에는 대표 A만 보였는데 구성행 B도 seller_confirmed로 저장 | 거부. 해당 승인에 실제 표시/확인한 원문만 허용 | R116 조건. legacy_verified는 같은 승인판의 당시 원문만, 현재/automatic_copy/새 parent로 옛 근거 자동 승계 거부 |
 | ID 없는 경로에서 이름/옵션 정확값 변경 | 새 K의 발견됨 줄+이전 연결 제안, 이전 규칙 자동 적용 없음 | P2의 ID 없음 분기, exact 키/표시줄 동치 유지 |
 | 같은 K를 동시에 같은/다른 옵션으로 승인 | 활성 승인 1, 현재 listing child 1. stale 승인 충돌/전체 무변경 | source 잠금+UNIQUE+CAS 제안. 실제 race 미검증 |
 | 표시줄 조회 뒤 새 구성원 추가/원문 변경 | 구성 집합 재검사, 예상 밖 행을 조용히 포함하거나 누락하지 않음 | 집합 변경 시 무변경 충돌 제안, API 표현/잠금 순서 수렴 대기 |
+| 확인 때 미발주 주문 {O1,O2}, 실행 때 {O1,O3}로 바뀌었지만 수는 2건 | 영향 주문 **ID 집합/관련 판** 전제 불일치, 전체 무변경·재조회 | P1 서버 쓰기 전제는 seller/권한/K/대상 옵션·배수/전체 구성/원문/상태/현재 적용판/영향 ID·판을 포함. 누락428/불일치412 경계/확인 응답은 API author |
+| source 입력 순서가 반대인 일괄 요청·잠금 대기 뒤 구성 변경 | seller의 모든 source ID순 잠금, 대기 뒤 별도 문장에서 최신 집합 열거·영향 root 전부 rank/UUID 선잠금·재대조 | R116 문서 수용 순서. 실제 FK/부모·지연 제약·trigger·공개/발주/취소 모드/호출·PG17 경합은 후속 |
+| root 선잠금 뒤 재대조에서 새 root가 필요 | 중간에 root를 추가하지 않고 쓰기를 끝내 처음부터 집합/순서를 다시 잡음 | source/FK 부모 역진입 거부·제한 횟수 전체 재시도. 새 경로 실제 시험은 후속 |
 | commit 전 중간 실패 또는 commit 뒤 응답 유실·구성 변경 후 재시도 | 업무/receipt 전체 rollback 또는 현재 권한에서 원 승인/적용판 결과 재생. 최신 Listing·낡은 CAS로 재거절/결과 변경 없음 | R114 receipt 잠금/digest·원 정제 참조 조건 반영. 실제 race/transaction 시험 후속 |
 | 기발주/동결 이행 및 공개 주문서의 옛 고정 선택판 | 새 승인으로 snapshot/UUID 소급 교체 없음 | 공개 제출의 옛 선택판 변경 감지는 유지. 소비자 시험 후속 |
 | legacy 승인 당시 이름 근거 없음·한 listing 다중 활성 | 이름을 지어내지 않음·자동 적용 차단, 중복은 자동 병합 없이 이관 중단 | 실제 데이터 미조사. 보존 backfill/재시작/중단 시험 후속 |
-| `applyFuture=false` 또는 한 listing만 해제 요청 | 1단계 false/개별 해제는 허용하지 않음. true로 몰래 바꾸지 않고 API 제거/true 고정·구 client 거부/전환 수렴 필요 | P3·SCN-MAP-08. listing별 제외/별도 미래 적용 열 없음. 기존 단일 응답 의미의 무단 확대 금지 |
-| 줄 전체 해제 뒤 같은 K 신규 listing/주문 | parent/현재 child 전체 퇴역, 과거 주문 참조·기발주 보존. 이후 자동 child/연결 없이 연결 필요 | P3·TRN-MAP-07. 해제 writer/자동 생성은 API 재검토·최종 수렴 전 닫힘 |
+| 새 그룹 최초 요청에 applyFuture=false 또는 새 구버전 단일 쓰기 | 새 그룹 필드 제거·최초 false422 VALIDATION_FAILED. 신규 구버전 쓰기는 전환 안내 포함 명시 오류. true로 고치지 않음 | 유효한 과거 접수만 구 200 Listing/RowReceipt 원 응답으로 재생. 새 그룹 결과/일괄 원자성 단위와 API/client 전환이 별도 개정 필요 |
+| 연결 완료라 연결 필요 목록에 없는 줄의 해제 | 인가된 연결 상세에서 현재 승인판/쓰기 대상을 확인 후 parent+전체 현재 child 원자 퇴역 | 목록 포함 여부를 쓰기 권한으로 삼지 않고 읽기 snapshot ID만으로 쓰지 않음 |
+| 줄 전체 해제 뒤 같은 K 신규 listing/주문 | 과거 주문 참조·기발주 보존, 이후 자동 child/연결 없이 연결 필요. **해제만으로 기존 미발주 주문 일괄 재지정 없음** | P3·TRN-MAP-07/R116. 최종 계약·새 API/DB 준비 전 해제/자동 생성 개방 금지 |
 
 ## 실행한 로컬 절차·미실행
 
@@ -76,15 +83,15 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | `git diff --check` | 공백 오류 없음 |
 | `work project wiki-flush sellerOrder --into <작업 브랜치>` | 초안 1 실행 시 대기0줄. 코디네이터가 T277-73 기존 flush 소유 유지·복사/재대기 금지를 확정해 반영. `wiki/log.md` 직접 편집 없음 |
 
-추가한 문서/증거를 포함한 영향 판정은 code/server/local/contract=false다. CI의 문서 분기는 코드 lint/typecheck/unit/integration/build/e2e 실제 단계를 생략할 수 있다. 로컬 Node는 v24.13.0이며 프로젝트 요구 Node >=26.15 <27의 앱 시험 환경을 충족한다고 하지 않는다. 이번에는 정적 Python·문서 lint만 실행했다. 실제 PG17 구축·DDL/migration/backfill·데이터 조사/변경·RLS/FK 음성 실행·경합·성능·운영 적용·앱 HTTP는 미실행이다.
+로컬 문서 경로 판정은 code/server/local/contract=false지만 이를 원격 실제 실행 여부로 대체하지 않는다. **head2a0e81e의 run49830062281은 실제 기존 PG17 migration/db:verify/checksum/retention/schema/types 회귀를 실행해 성공했으며 문서 분기가 아니다.** 아래 CI 근거와 새 head를 구분한다. 로컬 Node v24.13.0에서는 정적 Python·문서 lint만 실행했고, 신규 parent/child DDL·backfill·신규 FK/잠금 race·성능·운영·HTTP는 미실행이다.
 
 ## 승인과 후속 경계
 
 이번 변경은 DB.md 머리말/§3.2 인계/§17과 docs/db 문서·증거로 한정한다. API.md/OpenAPI·repository/query/transaction·seed/fixture·schema/DDL/migration·CI는 변경하지 않았다. 정책 원본·다른 주인 위키도 바꾸지 않았다.
 
-R114/R115와 #87의 반영·두 번째 API 한정 검토안·후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. R114는 이전 0834a4c의 조건부 동의, R115는 같은 판 방향 유지/수정 조건이다. #87을 소비한 API 한정 회신 및 #87 main 반영 확인 뒤 모든 조건이 반영된 같은 head로 개발 총괄 최종 검수해야 한다. 그 전 계약 결론/후속 범위 확정·원장 완료·의존 구현·해제 writer/자동 child 생성 개방은 하지 않는다.
+R116 조건과 main38cbcbaf 반영·P2-NEW 단일 기획 질문/두 사례·후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. 코디네이터가 API 두 회 검토 후 남은 이 한 건과 같은 head의 개발 총괄 최종 검수를 묶어 요청한다. C안/FK를 다시 묻거나 이 워커가 추가 원장/대외 질문을 만들지 않는다. 답한 판/조건을 반영하기 전 계약 확정·원장 완료·병합·DDL·writer/자동 child 개방은 하지 않는다.
 
-## 제안 2의 수정 조건별 정적 대조
+## 제안 2 당시의 수정 조건별 정적 대조 — 역사 기록
 
 | 조건·출처 | 이번 결과·실행 경계 |
 | --- | --- |
@@ -100,4 +107,18 @@ R114/R115와 #87의 반영·두 번째 API 한정 검토안·후속 카드는 [�
 | 추가 정책의 지정판 검사 | #87 원장→SERVICE_SPEC 투영/hash와 TRN/SCN 원문, 지정 API 파일/스키마 바이트·입력판 hash 대조를 초안 2 증거로 보존. 정책 파일은 작업 브랜치에서 수정하지 않음 |
 | 제안 2 로컬 절차 | `python3 /tmp/t27779-review-v1.py`로 지정판·원장 답·#87 투영/hash·수정 조건 14항목·문서 scope를 대조. `python3 scripts/ci/check-planning.py`는 작업 base 원장/부록 일치도 별도로 확인. `git diff --check` 성공. 모두 V1이며 정책/DDL/CI 파일 변경 없음 |
 
-초안 1 head 0834a4c의 [CI run 49825947733](https://github.com/tom783/sellerOrder/actions/runs/49825947733)은 이 워커가 head 일치·7잡 success와 integration의 db:verify/db:verify:migrations skipped를 직접 재조회했다. 새 문서 head CI 결과와 구분한다. 이번 V1은 문서·제약만의 대조이며 후속 카드에 요구한 실제 DB 시험을 실행한 것이 아니다.
+초안 1 head0834a4c의 run49825947733이 문서 분기였다는 기록은 그 실행에 한정한다. 후속 head2a0e81e의 CI는 아래 실제 baseline 실행으로 정정/추가하며, 현재 제안 모델 시험으로 확대하지 않는다.
+
+## 제안 3 R116·기획 병합판·baseline CI 대조
+
+| 근거 | 이번 확인/남은 경계 |
+| --- | --- |
+| #87 merge38cbcbaf 대 head08dd634 | SERVICE_SPEC blob763dd8bd70a5b49f3427c022a2500e733f2cb41d, planning blobcbf3e00748890a34f9df5af2c4ef2ae66cb1a05e 각각 동일·바이트/hash도 대조. 원격 MERGED 확인. 종전 OPEN을 현재 상태로 쓰지 않음 |
+| R116 원문·API | 검토 DB head2a0e81e의 조건부 동의 answered 원문/시각 보존. 지정 API draft.8/10 및86dcc2e 쓰기 operation/응답 경계 대조를 증거에 연결. 신규 그룹 API·client 개정은 미작성/별도 author 범위 |
+| P1·P3 | 영향 주문 ID 집합/관련 판·같은 수 다른ID 거부·불투명 쓰기 전제/428·412·연결 상세 대상 확인·그룹 applyFuture 제거/최초 false422·과거 접수만 구 응답 재생·새 구 경로 차단·그룹 결과/원자성·해제만으로 미발주 재지정 없음 명시 |
+| P2 근거/미결 | 실제 표시/확인한 원문·같은 승인판 legacy 근거만, 대표 이름 외 자동 승인/자동 근거 추가/새 판에 옛 근거 승계 금지. 기존 A→B는 확정 중지. 처음 나타난 별도 B의 다중 이름 근거 재사용은 P2-NEW 한 건 대기·자동 적용 닫힘 |
+| 잠금·재생 | seller 모든 source ID순·대기 뒤 별도 문장·전체 root rank/UUID·새 root면 쓰기 재시작·root 뒤 고정 테이블/ID순·FOR NO KEY UPDATE 후보/별도 충돌 검증·현재 인가 뒤 구성/CAS/확인 만료 전 원 접수 재생을 반영 |
+| 모드/호출 검증 | 현재 Commands.execute의 advisory 접수 잠금/receipt INSERT 위치와 so_lock_mutation_roots FOR UPDATE는 코드로 대조. 실제 FK/지연 제약/trigger/공개/발주/취소의 전체 모드 표와 PG17 경합 검증은 후속 구현이 채워야 함. [PG17 행 잠금 문서](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS)로 KEY SHARE/NO KEY UPDATE 호환만 확인 |
+| CI run49830062281 | [실행 링크](https://github.com/tom783/sellerOrder/actions/runs/49830062281), head2a0e81e45d5834b941d5003d04e65faf158856f6 일치·completed/success·7잡SUCCESS를 직접 재조회. integration의 PG17 migration/db:verify/db:verify:migrations/retention/schema/types 단계 각각 success, 실행 범위 밖 단계 skipped 확인. 실제 기존 baseline 회귀 성공이며 문서 분기 아님 |
+| 새 제안 검증 | 새 parent/child·shape·생성 근거/잠금 DDL이 없으므로 위 baseline CI가 신규 모델을 시험한 것은 아님. 이번 문서 V1과 후속 실제 DB V2/표적 변이/보안·파기 graph 검증을 구분 |
+| 제안 3 로컬 절차 | `python3 /tmp/t27779-r116-v1.py`의 지정판/원장/병합 blob·투영/hash·세 쓰기 operation 경계·수정조건17항목 정적 대조 성공. `python3 scripts/ci/check-planning.py`는 작업 base도 별도로 검사해 성공, `python3 -m unittest -v scripts/ci/test_scope.py` 7개 성공·`git diff --check` 공백 오류 없음. 결과는 초안3 증거 JSON이며 제품/신규 DB 실행 시험이 아님 |
