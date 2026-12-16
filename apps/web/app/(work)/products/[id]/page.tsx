@@ -1,1 +1,4 @@
-export default function ProductPage() { return <div data-content-slot="product" />; }
+import { ProductDetail } from "../../../_shell/product-detail.tsx";
+export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+  return <ProductDetail productId={(await params).id} />;
+}

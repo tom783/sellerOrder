@@ -6,7 +6,7 @@ import addFormats from "ajv-formats";
 import { tokenCss } from "../../../../scripts/web-tokens.ts";
 import { dashboard, productPage } from "../../../../tests/e2e/fixtures.ts";
 import { headerMetrics, projectDashboard, projectProductPage } from "./api.ts";
-import { indexQuery, workHref } from "./navigation.ts";
+import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "./navigation.ts";
 
 const root = new URL("../../../../", import.meta.url);
 describe("승인 토큰과 읽기 계약", () => {
@@ -40,12 +40,24 @@ describe("승인 토큰과 읽기 계약", () => {
     const metrics = headerMetrics({ ...projectDashboard(dashboard), asOf: "2026-12-14T15:01:00Z", openBatches: [{ scheduledAt: "2026-12-14T14:59:00Z", includedCount: 999 }, { scheduledAt: "2026-12-14T15:00:00Z", includedCount: 7 }] });
     expect(metrics[1]?.value).toBe(7);
   });
-  it("상단 이동은 기간·거르기·상품을 보존하고 요청 cursor는 넘기지 않는다", () => {
+  it("메뉴 이동은 기간·거르기·상품을 보존하고 요청 cursor는 넘기지 않는다", () => {
     const query = new URLSearchParams("q=사과&salesChannel=토스쇼핑&groupBy=supplier&from=2026-12-01&cursor=old");
     const href = workHref("/orders", query, "product-2");
     expect(new URL(href, "http://test").searchParams.get("product")).toBe("product-2");
     expect(href).not.toContain("cursor");
     expect(indexQuery(query).get("sort")).toBe("urgent_first");
     expect(indexQuery(query).get("from")).toBe("2026-12-01");
+  });
+  it("상품 관리 경로와 상세 ID를 구분하고 상품별 바로가기에 실제 필터를 붙인다", () => {
+    for (const page of sectionPages.products) expect(workRoute(page.href).productId).toBeNull();
+    expect(workRoute("/products/%EC%83%81%ED%92%88%201/sales")).toMatchObject({ section: "products", productId: "상품 1", title: "판매 금액" });
+    const query = new URLSearchParams("q=사과&productId=old&cursor=old");
+    const selected = workHref("/products/product-2", query, "product-2");
+    expect(new URL(selected, "http://test").searchParams.has("productId")).toBe(false);
+    expect(new URL(workHref("/products/mapping", query, "product-2"), "http://test").searchParams.get("product")).toBe("product-2");
+    const target = new URL(productWorkHref("/sales/orders", query, "product-2"), "http://test");
+    expect(target.searchParams.get("productId")).toBe("product-2");
+    expect(target.searchParams.has("cursor")).toBe(false);
+    expect(target.searchParams.get("q")).toBe("사과");
   });
 });

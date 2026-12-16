@@ -22,13 +22,12 @@
         ]
       },
       "code": {
-        "path": "apps/web/app/_shell/product-selector.tsx",
+        "path": "apps/web/app/_shell/product-index.tsx",
         "export": "ProductIndexRow",
         "props": {
           "product": "IndexProduct (OpenAPI Product 읽기 투영)",
           "selected": "boolean",
-          "href": "string",
-          "onSelect": "() => void"
+          "href": "string"
         }
       }
     },
@@ -335,8 +334,8 @@
         "type": "FRAME"
       },
       "code": {
-        "path": "apps/web/app/_shell/product-selector.tsx",
-        "export": "ProductSelector",
+        "path": "apps/web/app/_shell/product-index.tsx",
+        "export": "ProductIndex",
         "props": {
           "state": "ReadState<IndexPage>",
           "query": "string",
@@ -345,7 +344,8 @@
           "onSearch": "(value: string) => void",
           "onRetry": "() => void",
           "onLoadMore": "() => void",
-          "pageStatus": "{ loading: boolean; error?: ReadFailure }"
+          "pageStatus": "{ loading: boolean; error?: ReadFailure }",
+          "visible": "boolean · 제품 메뉴에서 가운데 목록 표시"
         }
       }
     },

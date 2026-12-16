@@ -30,6 +30,11 @@ export function problem(code: string, status: number, retryable = false) {
   return { type: "about:blank", title: code, code, status, retryable, traceId: "synthetic-shell-smoke" };
 }
 export async function fixtureApi(page: Page) {
+  await page.route("**/v1/products/*", route => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!);
+    const product = products.find(item => item.id === id);
+    return route.fulfill(product ? { json: product } : { status: 404, json: problem("NOT_FOUND", 404) });
+  });
   await page.route("**/v1/products?*", async route => {
     const query = new URL(route.request().url()).searchParams.get("q");
     const items = query ? products.filter(item => item.name.includes(query)) : products;

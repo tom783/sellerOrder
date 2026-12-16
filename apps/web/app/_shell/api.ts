@@ -7,10 +7,15 @@ export type ProductPage = components["schemas"]["ProductPage"];
 export type Dashboard = components["schemas"]["Dashboard"];
 const count = z.number().int().nonnegative().safe();
 // Validate the consumed projection while preserving generated source types.
-const productSchema = z.object({
+export const productSchema = z.object({
   id: z.string().min(1).max(100), name: z.string().min(1).max(200), thumbnailUrl: z.url().nullable(),
   optionCount: count, salesChannels: z.array(z.string()), todoCount: count, urgentCount: count,
-  revenue: z.object({ salesAmount: z.object({ currency: z.literal("KRW"), amount: count }).nullable(), stale: z.boolean() }), stale: z.boolean(), lastCheckedAt: z.iso.datetime().nullable(),
+  revenue: z.object({
+    salesAmount: z.object({ currency: z.literal("KRW"), amount: count }).nullable(),
+    salesLessSupplyCost: z.object({ currency: z.literal("KRW"), amount: z.number().int().safe() }).nullable(),
+    unknownAmountCount: count, missingCostSaleCount: count, cancelCount: count, returnCount: count,
+    asOf: z.iso.datetime(), stale: z.boolean(),
+  }), stale: z.boolean(), lastCheckedAt: z.iso.datetime().nullable(),
 });
 export const productPageSchema = z.object({ items: z.array(productSchema).max(100), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() }).refine(page => page.hasMore === (page.nextCursor !== null), "다음 목록 정보가 일치하지 않습니다.");
 export type IndexProduct = z.infer<typeof productSchema>;
