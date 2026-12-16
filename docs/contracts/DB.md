@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.14 SCR-05 조회 보강판
+# sellerOrder DB 계약 — 0.1.0-draft.15 승인 규칙 저장 검토안
 
-> T277-75/R110(2026-12-16)은 draft.13 기준 main `1810f1103fc046dedfe3054a8aa3c711717239b8`에서 §3.2·Q03의 연결 필요 표시줄 조회 의미만 보강한다. 기획 입력은 [PR #77 고정판 SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256/docs/SERVICE_SPEC.md)의 공통 뼈대 “연결 필요 n개”·BR-007과 R110 확인 답이다. 이 고정판은 작성 시 main 미반영이다. 기존 `Listing.id`·저장 UNIQUE·스키마·migration·데이터는 바꾸지 않는다. 아래 저장 모델의 미충족 사항과 문서 정적 대조는 실제 조회·연결 구현/DB 시험·API 수렴·개발 총괄 검수 완료를 뜻하지 않는다.
+> T277-79의 §17은 **제안·등급 2 검토 대기**다. 작업 base는 PR #81 병합 `ac2efdbad3a214260686272da5108018274114d1`이며, 기획 #77은 `bdd5e3b5d8e515d587f9dd90b45284e74168157f`로 선행 병합됐다. 지정 schema `1810f1103fc046dedfe3054a8aa3c711717239b8`과 base의 schema.sql은 동일한 Git blob이다. 입력·V1 증거는 [검토 기록](../db/T277-79-mapping-verification.md), 모델·호환 제안은 [변경안](../db/T277-79-mapping-approval-draft.md)에 둔다. 실제 DDL·데이터·API/BE는 변경하지 않았다. §17을 승인된 구현 계약으로 소비하지 않는다.
+
+> T277-75/R110(2026-12-16)은 draft.13 기준 main `1810f1103fc046dedfe3054a8aa3c711717239b8`에서 §3.2·Q03의 연결 필요 표시줄 조회 의미를 보강했다. 기획 입력은 [PR #77 고정판 SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256/docs/SERVICE_SPEC.md)의 공통 뼈대 “연결 필요 n개”·BR-007과 R110 답이다. #77·#81의 main 병합은 [R112 검수](https://github.com/tom783/sellerOrder/pull/81#issuecomment-7774590987)로 확인했다. 기존 `Listing.id`·저장 UNIQUE·스키마·migration·데이터는 유지된다. 조회 문서 검수는 연결 writer·실제 DB/앱 시험 완료를 뜻하지 않는다.
 
 > T277-46/R79·R87 공급처 양식판 저장 구현판이다. 지정 main91f236a(PR52·기획 PR49 병합 포함)의 기존 SQL10개를 보존하고 `20261214160000_supplier_templates.sql` 하나를 추가한다. 현재 저장 계약은 §16, SQL 전 codec 원본은 [판1 명세](../db/T277-46-template-codec-v1.md), 실제 검증과 미실행은 [검증 기록](../db/T277-46-verification.md), 실행/BE 인수는 [runbook](../db/T277-46-runbook.md)을 따른다. DR-016은 별도 T277-54이며 이번 구현에 없다. 운영 실행·실제 xlsx writer·API/BE 통합 완료를 뜻하지 않는다.
 
@@ -173,6 +175,8 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 한 표시줄을 연결하면 그 키에 속한 대상 저장행 **전부**에 적용해야 한다(상태/대상 집합은 Q03). 대표 저장행 한 개만 연결하고 나머지를 남기는 의미가 아니다. 같은 정확값으로 이후에 들어오는 주문에도 승인 규칙을 자동 적용한다(BR-007). 기존 API `Listing.id`는 계속 `sales_listings.id`인 저장행 UUID이며, 표시줄 키나 그룹 ID로 의미를 바꾸지 않는다. 표시줄 식별·구성행의 API 표현, DTO/경로와 연결 트랜잭션 구현은 API/BE 담당과의 후속 대조 대상이다.
 
 **현 저장 모델의 미충족 사항·별도 후속:** 조회 키의 원문 열은 있지만, `mapping_rules.external_product_id`는 현재 NOT NULL이고 상품명 원문 기반 식별 영역/정확값을 저장하는 계약이 없다. 따라서 외부 ID 없는 줄의 이후 자동 연결이 이미 보장된다고 할 수 없다. 외부 ID가 있는 경우도 `mapping_exact_active`는 같은 정확키의 활성 규칙 하나만 허용하고 각 규칙은 `listing_id` 하나를 참조한다. `order_items`의 `fk_277`은 `(seller_id,mapping_rule_id,listing_id,sale_option_id)`를 그 규칙에 맞추므로 다른 listing의 주문이 같은 규칙을 그대로 참조할 수 없고, listing마다 같은 정확키의 활성 규칙을 복제할 수도 없다. 이는 [현 스키마 고정판](https://github.com/tom783/sellerOrder/blob/1810f1103fc046dedfe3054a8aa3c711717239b8/packages/db/schema.sql)의 열·UNIQUE·FK 정적 대조 결과다. R110의 두 식별 영역에 대한 승인 규칙 저장과 복수 listing 적용/주문 참조를 DB·API/BE가 별도 계약 작업에서 수렴해야 한다. 이번 조회 보강은 이 차이를 해결한 것으로 판정하지 않으며 새 UNIQUE·병합·DDL·migration을 추가하지 않는다.
+
+현재 미충족을 해결할 T277-79의 **저장 제안·검토 대기**는 §17을 따른다. 위 표는 현 물리 기준이며, §17의 parent/child 구분을 실제 schema에 이미 적용한 것으로 읽지 않는다.
 
 ### 3.3 주문·이행·발주·송장·클레임
 
@@ -1852,3 +1856,35 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 실제 PG17 catalog에서 schema/security/types를 생성하고 기존 역사 upgrade는 당시10개 범위에 고정해 보존한다. 새 down은55000·roll-forward만 허용한다. API/BE의 원본 미보관·미지원 서식 거부·정적 속성 출력·문자 셀·재인가·제외 원자 저장을 인수하기 전 새 writer를 개방하지 않는다. 운영 실행/독립 검수/병합은 별도다.
 
 R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 실행한다. root 집합 재확인·오래된 snapshot 직접 동결·날짜 다섯 번째 값·묶음 빈칸/필수 제외·구성0개·다른 snapshot 미리보기 Job 연결(M08)·INSERT override(M17)를 실제 PG17에서 정상→변이→복원 정상으로 확인한다. 새5표의 불변 trigger를 우회하는 제한 파기 경로는 T277-27 선행이며 이번 migration에서 개방하지 않는다.
+
+## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
+
+### 17.1 입력·상태
+
+이번 판은 §3.2·Q03의 승인된 조회 동치를 저장 모델에 대응하는 **계약 제안**이다. 확정 의미는 기획 #77 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`의 BR-007/공통 뼈대와 T277-75 R110이다. R111은 기존 Listing.id와 그룹 읽기 표현 분리, R112는 저장 후속·collation·혼합 재확인 상태 확인을 지정했다. 작업 base `ac2efdbad3a214260686272da5108018274114d1`과 지정 schema `1810f1103fc046dedfe3054a8aa3c711717239b8`의 동일 여부·승인 증거는 [V1 기록](../db/T277-79-mapping-verification.md)에 고정한다. 현재 schema는 그대로이며 §3.2의 저장 미충족은 아직 해소되지 않았다.
+
+### 17.2 모델·DB 불변식 제안
+
+최소 대안 A/B/C와 선택 이유의 원본은 [변경안 §2~4](../db/T277-79-mapping-approval-draft.md)다. 추천 C는 표시줄의 불변 승인 `mapping_approvals`와 listing별 적용인 기존 `mapping_rules`를 1:N으로 연결한다. parent 식별은 외부 ID 있음/없음 두 영역의 §3.2 정확키이며, 활성 정확키별 승인 하나를 parent의 부분 UNIQUE로 보장한다. child는 listing별 활성 적용 하나와 parent의 seller/source/판매 옵션/배수 일치를 보장하고 승인 당시 원문·판을 보존한다. 새 열·제약 이름은 제안이며 DDL은 후속이다.
+
+주문은 **자신의 listing에 적용된 child rule UUID**를 참조한다. 기존 `fk_273`(rule→listing의 seller/source), `fk_276`(order item→listing의 seller/source), `fk_277`(order item→rule의 seller/listing/sale_option)을 유지한다. `mapping_rule_id` 비NULL일 때 listing/option 비NULL CHECK를 추가 제안해 부분 NULL에 의한 FK 우회를 막는다. 공통 parent UUID를 주문의 기존 mapping_rule_id에 넣거나 fk_277을 삭제하지 않는다. 과거 child/parent는 퇴역 후에도 역사 참조로 남고, 과거 주문·기발주 이행 snapshot은 바꾸지 않는다.
+
+`mapping_exact_active`는 새 parent UNIQUE와 전환 검증 뒤에만 대체한다. 단순 UNIQUE 삭제·대표 listing 선택은 대안이 아니다. listing 원문·승인 키·정확값 비교는 `pg_catalog."C"` 동치로 통일할 것을 제안하며, 지정 schema에서 listing 원문 열의 명시 collation이 없는 사실과 실제 DB 기본 collation 미조사를 구분한다. 구체 제약/조회 비교·Unicode·NULL·공백 사례는 변경안 §5와 V1 표를 따른다.
+
+### 17.3 전체 적용·후속 자동 적용·경합
+
+같은 권한·활성 조건·승인 대상 snapshot의 K 구성행 전부를 원자 처리한다. 새 주문/새 listing은 현재 승인 parent를 K로 찾고 자신의 child를 확보한다. BR-007 변경 중지·재확인 상태·취소 보류는 그대로 검사한다. DB는 관계/유일성/원문 일치를 강제하고 BE는 승인 대상 집합 재검사·현재 권한/CAS·상태 사건·receipt를 같은 transaction에 결합한다. source 잠금으로 새 구성행 삽입까지 직렬화하는 초안과 기존 mutation 잠금 순서의 **수렴 대기**는 변경안 §6을 따른다. 멱등 재생은 기존 결과 참조·같은 digest를 우선하고 사건·root revision을 중복 생성하지 않는다.
+
+### 17.4 정책·호환·후속 관문
+
+**P1 미정:** 재확인필요/연결됨이 섞인 줄을 다른 옵션으로 연결할 때 기존 연결 변경을 판매자가 어떤 범위로 확인하는가. **P2 미정:** 외부 ID 영역의 서로 다른 상품명/새 listing에 BR-007 변경 중지 조건을 적용하는 기준. **P3 미정:** `applyFuture=false` 및 listing별 해제가 표시줄의 이후 자동 적용에 미치는 범위. 이 조건들은 승인된 사실로 쓰거나 구현하지 않는다. 구성행 일부만 연결하여 해결한 것으로 표시하지 않는다.
+
+신구 소비자·보존 backfill·공개 주문서 선택판·mutation 전파·중단/전진 복구는 변경안 §7, 별도 구현 카드의 제목·입력·산출·완료 기준·선행은 [협의 인계](../db/T277-79-mapping-handoff.md)에 둔다. 과거 rule UUID/승인 사실을 보존하며 당시 상품명 근거가 없으면 미상으로 남긴다. 구 writer 차단 및 신규 parent를 우회하는 쓰기 방지 전에는 ID 없는 적용·복수 listing 기능을 열지 않는다.
+
+현재 검증은 지정 문서/제약 V1 정적 대조뿐이다. 실제 DDL·데이터·API/OpenAPI·repository/query/transaction·seed/fixture·CI를 수정하지 않았다. API/BE 회신·기획 고정판·개발 총괄 등급 2 검수와 이 계약의 main 병합 전 의존 구현에 착수하지 않는다. 실제 DB 구현·PG17 시험·운영 실행은 별도다.
+
+### 17.5 회신 반영·끝 점검
+
+제안 1의 API/BE 회신·개발 총괄 검수·추가 기획 답은 아직 없다. 코디네이터가 [묶음 질문](../db/T277-79-mapping-handoff.md)을 전달하고, 같은 워커/브랜치에서 답한 입력 head·판정·조건 충족 여부를 여기에 연결한다. 이 절의 검토 대기는 작업 완료나 최종 수렴 판정이 아니다.
+
+핵심 가치 점검: 상품→판매 옵션→판매처별 판매 구조 유지(P1/P2), 승인 대상은 판매자 상품의 옵션(P3), 연결 필요에서 전체 연결과 다음 동일값 적용으로 반복 작업을 줄임(P4/P7), 권한 없는 기존 연결 변경 정책은 기획에 반환, 금액/손익 정책 변경 없음(P6), 기발주 묶음 내역·snapshot 보존(P8).
