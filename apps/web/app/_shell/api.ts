@@ -21,6 +21,7 @@ export const productPageSchema = z.object({ items: z.array(productSchema).max(10
 export type IndexProduct = z.infer<typeof productSchema>;
 export type IndexPage = z.infer<typeof productPageSchema>;
 export const dashboardSchema = z.object({
+  connections: z.array(z.object({ id: z.string(), name: z.string(), state: z.enum(["미연결", "확인중", "연결됨", "만료임박", "재인증필요", "연결실패", "해제됨"]), lastSuccessAt: z.iso.datetime().nullable() })),
   urgentItems: z.array(z.object({ id: z.string() })),
   openBatches: z.array(z.object({ scheduledAt: z.iso.datetime(), includedCount: count })),
   exceptionGroups: z.array(z.object({ count })), asOf: z.iso.datetime(),

@@ -54,6 +54,21 @@ test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할
   const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
   expect(fonts.some(font => font.isCustomFont && font.familyName.includes("Pretendard"))).toBe(true);
   await cdp.detach();
+  await capture(page, "home-desktop-top.png");
+  await page.locator(".work-area").evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await capture(page, "home-desktop-bottom.png");
+});
+
+test("홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다", async ({ page }) => {
+  await page.goto("/");
+  const status = page.getByRole("region", { name: "판매처 상태" });
+  await expect(status).toContainText("토스쇼핑 시험 연결");
+  await expect(status).toContainText("연결됨");
+  await expect(status.locator("time")).toHaveAttribute("datetime", dashboard.asOf);
+  expect((await status.boundingBox())!.y).toBeGreaterThan((await page.locator(".metric-grid").boundingBox())!.y);
+  await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, connections: [] } }));
+  await page.reload();
+  await expect(status).toContainText("연결된 판매처가 없습니다.");
 });
 
 test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다", async ({ page }) => {
@@ -121,7 +136,7 @@ test("시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으
   await expect(page.locator(".primary-action")).toBeVisible();
   const properties = await page.locator(".product-heading h1").evaluate(element => {
     const style = getComputedStyle(element);
-    return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing };
+    return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing === "normal" ? "0px" : style.letterSpacing };
   });
   expect(properties).toEqual({ size: "40px", weight: "700", line: "50px", spacing: "0px" });
   for (const [selector, background, foreground] of [

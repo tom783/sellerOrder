@@ -81,4 +81,9 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .metric-label { color: var(--color-text-heading); font-size: var(--typography-metric-label-font-size); font-weight: var(--typography-metric-label-font-weight); line-height: var(--typography-metric-label-line-height); letter-spacing: var(--typography-metric-label-letter-spacing); }
 .metric-unknown { font-size: var(--typography-section-font-size); }
 .as-of { margin-top: var(--space-group); color: var(--color-text-secondary); font-size: var(--typography-caption-font-size); line-height: var(--typography-caption-line-height); }
+.connection-status { margin-top: var(--primitive-size-48); }
+.connection-status h2 { margin-bottom: var(--space-group); }
+.connection-status ul { list-style: none; padding: 0; margin: 0 0 var(--space-cell); }
+.connection-status li { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-cell); padding: var(--space-cell) 0; border-bottom: var(--stroke-rule) solid var(--color-line-subtle); }
+.connection-status li > span:last-child { margin-left: auto; color: var(--color-text-secondary); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -20,7 +20,7 @@ const urgentItem = {
   reason: "취소된 주문 출고", actions: [], collectionScope: null, resolvedAt: null, resolutionReason: null,
 } satisfies components["schemas"]["Exception"];
 export const dashboard = {
-  connections: [], preparation: { readyProductCount: 11, activeProductCount: 12, asOf },
+  connections: [{ id: "connection-1", revision: 1, provider: "toss_shopping", externalAccountId: "synthetic-account", name: "토스쇼핑 시험 연결", state: "연결됨", capabilities: [], credentialConfigured: true, credentialExpiresAt: null, lastSuccessAt: asOf, nextCollectionAt: null, loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }], preparation: { readyProductCount: 11, activeProductCount: 12, asOf },
   openBatches: [{ id: "batch-1", revision: 1, supplierId: "supplier-1", supplierName: "합성 공급처", scheduledAt: asOf, state: "차수열림", channel: "manual", includedCount: 120, excludedCount: 0, lines: [], confirmationDueAt: null, deliveredAt: null, confirmedAt: null, lockedAt: null, expiresAt: null, previewFileId: null, deliveryEvidence: null, previewBatchRevision: null }],
   exceptionGroups: [{ category: "발주·상품", count: 11, urgentCount: 3, earliestDueAt: null }],
   urgentItems: [urgentItem, { ...urgentItem, id: "exception-2" }, { ...urgentItem, id: "exception-3" }], claimInProgressCount: 0, revenue, asOf,
