@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/apps/web
+
+
+ Test Files  4 passed (4)
+      Tests  23 passed (23)
+   Start at  23:48:56
+   Duration  965ms (import 49%, tests 31%, transform 18%, worker 1%)
+
