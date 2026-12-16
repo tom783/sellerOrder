@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.8
-  description: "T277-47 API draft.8. R98 수정·기획 PR68 병합c26897c/DB65ec764 대조: 제외 enum/구조화 근거, 일반 업로드 목적422, legacy 기본 열 허용, 구성0개 매칭 필요/복수 구성 주문별 누락, 신규6개 operation 계약 시험. DB 최종 V2/독립 검수·소비자 전환 전 새 writer 비개방. 이전판 입력 이력은 x-supplier-template-contract에 보존."
+  version: 0.1.0-draft.9
+  description: "T277-74 API draft.9. DEC-038 상품 정렬·snapshot/다음 발주·홈 전체 수량·현재 권한 검색의 가산 조회 초안. 기획77 main 대조·T277-75 DB 표시줄 계약 선행 대기, x-work-read-contract 참조. draft.8 공급처 양식·제외 enum·소비자 개방 조건은 x-supplier-template-contract에 보존. 실제 공급자/DB/화면 구현 승인 아님."
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -1873,6 +1873,8 @@ paths:
           $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
+        '410':
+          $ref: '#/components/responses/Error410'
         '429':
           $ref: '#/components/responses/Error429'
         '503':
@@ -1889,7 +1891,7 @@ paths:
           type: string
           minLength: 1
           maxLength: 200
-        description: 상품명 검색, 화면 표시 지원용 기술 제안
+        description: 현재 seller의 상품명만 검색. 앞뒤 공백 제거→NFC→Unicode 기본 소문자 변환 뒤 리터럴 부분 문자열 비교. 와일드카드·정규식 없음. 빈 정규화 결과400 BAD_REQUEST. 주문 검색과는 listOrders q로 별도 페이지를 읽는다.
       - name: salesChannel
         in: query
         required: false
@@ -1915,7 +1917,8 @@ paths:
           enum:
           - urgent_first
           - registered
-        description: 기본 긴급 우선·등록 시각·id 안정 정렬
+          - work_priority
+        description: 기존 생략/urgent_first의 긴급 우선·등록 시각·id 안정 정렬과 registered의 등록 시각·id 정렬은 유지한다. work_priority만 DEC-038 긴급→할 일 있음→나머지, 각 묶음 최근30일 확인 판매 금액 내림차순→이름→id 오름차순, 전액 미상은 묶음 끝 이름→id를 선택한다. 이름은 NFC Unicode scalar 순서, 부분 금액은 확인 합과 미확인 건수 보존. 표시 from/to와 정렬30일을 혼용하지 않는다. ProductPage.workSort와 x-work-read-contract 참조.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -1934,6 +1937,8 @@ paths:
         - SCOPE_FORBIDDEN
         '404':
         - NOT_FOUND
+        '410':
+        - CURSOR_EXPIRED
         '429':
         - CLAIM_REFRESH_COOLDOWN
         - OTP_RATE_LIMITED
@@ -6060,6 +6065,8 @@ paths:
           $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
+        '410':
+          $ref: '#/components/responses/Error410'
         '429':
           $ref: '#/components/responses/Error429'
         '503':
@@ -6067,6 +6074,14 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description: 주문번호(externalOrderId/externalOrderProductId) 또는 지금 열람 가능한 RecipientView.name의 OR 검색. 상품명은 listProducts q, 구매자 이름은 1단계 제외. 앞뒤 공백 제거→NFC→Unicode 기본 소문자 변환 뒤 리터럴 부분 문자열, 와일드카드/정규식 없음. 빈 정규화 결과400 BAD_REQUEST. 현재 seller/권한/가림을 먼저 적용하며 숨긴 원문/가린 이름/다른 seller는 결과 존재·cursor·건수에도 영향 없음. 다른 필터와 AND, cursor는 정규화 q/권한/필터/정렬/snapshot에 결합. query·cursor·원문을 로그/추적/오류/URL 이력에 기록하지 않는다.
       - name: productId
         in: query
         required: false
@@ -6139,6 +6154,8 @@ paths:
         - SCOPE_FORBIDDEN
         '404':
         - NOT_FOUND
+        '410':
+        - CURSOR_EXPIRED
         '429':
         - CLAIM_REFRESH_COOLDOWN
         - OTP_RATE_LIMITED
@@ -24889,6 +24906,12 @@ components:
           $ref: '#/components/schemas/FulfillmentSettings'
           x-db-source: products.default_supplier_id/default_schedule_id → product_schedules/schedule_slots
           x-db-status: 대응/파생
+        nextDispatch:
+          $ref: '#/components/schemas/NextDispatch'
+          description: getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다.
+        workSortRevenue:
+          $ref: '#/components/schemas/Revenue'
+          description: listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다.
         lastCheckedAt:
           anyOf:
           - type: string
@@ -27108,6 +27131,9 @@ components:
           maxItems: 100
         preparation:
           $ref: '#/components/schemas/Preparation'
+        counts:
+          $ref: '#/components/schemas/DashboardCounts'
+          description: 홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다.
         openBatches:
           type: array
           items:
@@ -27161,7 +27187,7 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-      description: 왼쪽 상품 목록은 listProducts로 독립 조회. 긴급/할 일은 상품명과 함께 홈 위에 모인다. 기본 정렬 긴급→열림→미룸·동순위 기한→id.
+      description: 상품 목록은 listProducts로 독립 조회. 긴급/할 일은 상품명과 함께 홈 위에 모인다. 기본 정렬 긴급→열림→미룸·동순위 기한→id. urgentItems/openBatches는 최대100개의 표시용 부분 목록이며 전체 수가 아니다. 기존 exceptionGroups.count/urgentCount는 유지하고 새 counts.otherTodos만 긴급 중복을 제거한다. from/to는 revenue 표시 기간이며 counts의 오늘/전체 범위를 바꾸지 않는다.
     File:
       type: object
       additionalProperties: false
@@ -30863,6 +30889,128 @@ components:
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
       description: 단순 접수. 등록/결제완료를 표시하지 않는다. 다른 제출·개인정보 조회 경로 없음.
+    NextDispatch:
+      type: object
+      additionalProperties: false
+      required: [state, at, asOf]
+      properties:
+        state:
+          type: string
+          enum: [scheduled, none, unknown]
+        at:
+          type: [string, 'null']
+          format: date-time
+          description: scheduled일 때만 RFC3339 UTC Z. none은 예정 없음, unknown은 전체 집합 판정 불가다.
+        asOf:
+          type: string
+          format: date-time
+          pattern: Z$
+      allOf:
+      - if:
+          properties:
+            state: {const: scheduled}
+          required: [state]
+        then:
+          properties:
+            at: {type: string, format: date-time, pattern: 'Z$'}
+        else:
+          properties:
+            at: {type: 'null'}
+      description: Listing.nextDispatchAt의 유효 옵션 일정→발생분 MIN을 상품 전체로 확장한다. 보관되지 않은 모든 sale_options에서 schedule_override_id가 있으면 그것을, NULL이면 products.default_schedule_id를 사용한다. 현재 유효·enabled 일정판의 schedule_occurrences 중 scheduled_at>=asOf의 MIN, 판매가 없는 옵션도 포함한다. 확인된 옵션0개/일정 없음/disabled/예정 발생분 없음은 none. 필요한 옵션·일정·발생분 집합을 완전히 판정할 수 없으면 unknown이며 알려진 일부의 MIN을 내보내지 않는다. 활성 일정의 발생분 전개 미완료를 예정 없음으로 취급하지 않는다. 기존 발생분/시간대 정책을 재사용하며 새 일정 생성·HH:MM 로컬 계산·주문 유무 조건을 추가하지 않는다.
+      x-db-source: sale_options(product_id,retired_at,schedule_override_id) → products.default_schedule_id → product_schedules/schedule_occurrences의 현재 유효판. 읽기 파생, 저장 열 추가 없음.
+      x-db-status: 기존 DB §3.2의 상속/발생분 계약 재사용. 공급자 쿼리/성능 검증은 후속.
+    ProductWorkSort:
+      type: object
+      additionalProperties: false
+      required: [sort, period]
+      properties:
+        sort:
+          const: work_priority
+        period:
+          $ref: '#/components/schemas/Period'
+      description: 첫 페이지 asOf의 KST 날짜 기준 [29일 전00:00, 다음날00:00). 후속 cursor가 자정을 넘어도 같은 기간·asOf·정렬 키를 사용한다. 각 Product.workSortRevenue.period와 같으며 Product.revenue의 자유 표시 기간과 다를 수 있다.
+    CountObservation:
+      type: object
+      additionalProperties: false
+      required: [value, state, asOf, stale]
+      properties:
+        value:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+        state:
+          type: string
+          enum: [known, uncollected]
+        asOf:
+          type: [string, 'null']
+          format: date-time
+          pattern: Z$
+        stale:
+          type: boolean
+      allOf:
+      - if:
+          properties:
+            state: {const: known}
+          required: [state]
+        then:
+          properties:
+            value: {type: integer}
+            asOf: {type: string}
+        else:
+          properties:
+            value: {type: 'null'}
+            asOf: {type: 'null'}
+            stale: {const: true}
+      description: knownの0だけ確認された0。必要な対象範囲の収集/完全な集計が未確認ならuncollected・value/asOf=null・stale=true。確認済みの過去snapshotはknown・stale=true・実際のasOfで表し現在値と呼ばない。Dashboard.asOfは応答評価時刻であり収集成功時刻の代用ではない。新しい鮮度閾値は作らず既存の接続状態/最終成功・収集範囲を再利用する。
+    TodayDispatchCounts:
+      type: object
+      additionalProperties: false
+      required: [date, total, toSend, sent, state, asOf, stale]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Dashboard.asOfのAsia/Seoul日付。表示期間from/toとは独立。
+        total: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991}
+        toSend: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991}
+        sent: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991}
+        state: {type: string, enum: [known, uncollected]}
+        asOf: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        stale: {type: boolean}
+      allOf:
+      - if:
+          properties:
+            state: {const: known}
+          required: [state]
+        then:
+          properties:
+            total: {type: integer}
+            toSend: {type: integer}
+            sent: {type: integer}
+            asOf: {type: string}
+        else:
+          properties:
+            total: {type: 'null'}
+            toSend: {type: 'null'}
+            sent: {type: 'null'}
+            asOf: {type: 'null'}
+            stale: {const: true}
+      description: CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다.
+      x-db-source: purchase_orders.scheduled_at/state + po_lines/po_assignments/po_exclusions + 현재 유효한 delivery_attempt 성공 사실. 기존 DB 범위에서 파생.
+    DashboardCounts:
+      type: object
+      additionalProperties: false
+      required: [urgent, todayDispatch, otherTodos]
+      properties:
+        urgent:
+          $ref: '#/components/schemas/CountObservation'
+          description: 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 모든 화면 홈 배지와 홈이 이 값을 공유한다.
+        todayDispatch:
+          $ref: '#/components/schemas/TodayDispatchCounts'
+        otherTodos:
+          $ref: '#/components/schemas/CountObservation'
+          description: 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다.
+      description: 표시용 최대100개 배열과 독립인 전체 집계. 같은 응답 평가snapshot에서 비중복 할 일 집합을 만든다. exceptionGroups의 기존 count/urgentCount 의미는 보존하며 otherTodos를 그 합으로 추정하지 않는다. 날짜·범위별 수집 미확인을 0으로 숨기지 않고 connections의 상태·마지막 수집도 함께 반환한다.
     ProductPage:
       type: object
       additionalProperties: false
@@ -30886,11 +31034,14 @@ components:
           - type: 'null'
         hasMore:
           type: boolean
+        workSort:
+          $ref: '#/components/schemas/ProductWorkSort'
+          description: work_priority 요청의 첫/후속 페이지에서 필수. 기존 sort 응답은 생략 가능. 기준 기간/정렬 키/이름을 cursor의 동일 snapshot에 고정한다.
         asOf:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-      description: 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다.
+      description: 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. 같은 cursor 연속 페이지는 asOf와 정렬 기준 기간/키를 유지하고 시간 경과·매출/할 일 변경만으로 자리를 바꾸지 않는다. 새 조회는 cursor 없이 명시 새로고침. 잘못된 cursor400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재동기화. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다.
     OptionPage:
       type: object
       additionalProperties: false
@@ -33505,3 +33656,52 @@ x-r98-review:
       - FILE_EXPIRED
       - VERSION_CONFLICT
   testScope: 신규6 operation의 실제 OpenAPI 요청/응답/오류/헤더·조건부 필수성과 기획 사례. 실제 HTTP/DB/화면 실행 아님.
+x-work-read-contract:
+  task: T277-74
+  revision: 1
+  status: 기획77 main 반영 대조·T277-75 DB 표시줄 계약 선행 대기인 초안
+  planning:
+    pr: https://github.com/tom783/sellerOrder/pull/77
+    head: e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256
+    observedState: OPEN
+    replies: [R105, R108, R110]
+  newWriterRequired:
+    listProducts(work_priority): [ProductPage.workSort, Product.workSortRevenue]
+    getProduct: [Product.nextDispatch]
+    getDashboard: [Dashboard.counts]
+  productSort:
+    enum: work_priority
+    legacy: [urgent_first, registered]
+    priority: [urgent, todo, rest]
+    amount: known_desc_null_last
+    partialAmount: confirmed_sum_preserve_unknown_count
+    tieBreakers: [name_nfc_unicode_scalar_asc, id_unicode_scalar_asc]
+    period: first_page_asOf_kst_today_inclusive_30_days
+    snapshot: cursor_bound_no_reorder
+  nextDispatch:
+    scope: all_nonretired_product_options_including_without_listings
+    schedule: option_override_else_product_default
+    occurrence: current_enabled_schedule_revision_scheduled_at_gte_asOf_min
+    states: [scheduled, none, unknown]
+  dashboard:
+    urgentUnit: distinct_actionable_unresolved_urgent_exception_id
+    otherTodos: actionable_exception_ids_minus_urgent_ids
+    todayUnit: distinct_order_item_per_batch_kst_scheduled_date
+    todayTotal: toSend_plus_sent
+    sent: current_valid_delivery_success_fact
+    excludes: [canceled_batch, moved_to_next_batch, excluded_order]
+    observationStates: [known, uncollected]
+    arrayLengthIsTotal: false
+  search:
+    operations: [listProducts, listOrders]
+    productFields: [name]
+    orderFields: [externalOrderId, externalOrderProductId, recipient.name]
+    excludedFields: [buyerName, hidden_original, masked_name, other_seller]
+    match: trim_nfc_default_lowercase_literal_substring
+    filters: and
+    authorization: current_seller_role_retention_mask_before_match_on_every_page
+    cursor: opaque_normalized_query_scope_filters_sort_snapshot_no_pii_copy
+    logs: no_query_cursor_original_or_match_snippet
+  pending:
+    unlinkedListingCount: T277-75 main의 SCR-05 표시줄·상태·연결 대상/동일 집합 수렴 전 필드와 저장 대응 확정 금지. 기존 Listing.id 유지.
+  scope: 공개 읽기 계약·생성 타입·fixture 검증만. 실제 HTTP/DB/검색/집계/일정/성능·화면 구현 검증 아님.

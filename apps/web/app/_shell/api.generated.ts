@@ -1,13 +1,156 @@
-// docs/contracts/openapi.yaml의 읽기 모델. pnpm api:web-types로 재생성합니다.
-export type paths = Record<string, never>;
+// docs/contracts/openapi.yaml의 읽기 계약. pnpm api:web-types로 재생성합니다.
+export interface paths {
+    "/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공통 왼쪽 상품 색인 조회
+         * @description 공통 왼쪽 상품 색인 조회
+         */
+        get: operations["listProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 상품 머리·기본 발주 조건 조회
+         * @description 상품 머리·기본 발주 조건 조회
+         */
+        get: operations["getProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 홈 할 일·발주·판매 현황 조회
+         * @description 홈 할 일·발주·판매 현황 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 통합 상품주문 조회
+         * @description 통합 상품주문 조회
+         */
+        get: operations["listOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공급처별 차수·상품 내역 조회
+         * @description 공급처별 차수·상품 내역 조회
+         */
+        get: operations["listBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 원인별 할 일·긴급·미룸 조회
+         * @description 원인별 할 일·긴급·미룸 조회 R47/R48: 기한 없는 서버 API 읽기는 enqueue 때 불변 저장한 job_input_snapshots.read_deadline_at(최초 scheduled_at+당시 승인30/15/60분)을 원본으로 fresh DB now와 검사한다. 정책값 변경/재인수/갱신으로 연장 없음, 저장값 누락은 차단·현재 상한 fallback 금지, 명시기한 경로 유지. 실제 인수 때만 not_after/recovery_epoch 함께 고정하고 창 대상은 min(저장 절대시각,창 끝). 조회 Job.notAfter nullable·임대 nonNULL이며 공용 readDeadlineAt 필드 추가 없음. PR23의 예약됨/재시도대기 서버 읽기3종만 system/read_deadline_passed·CAS/이력/조건부 outbox 원자 종결, 성공 checkpoint 미전진·다음 기존 예약. 쓰기/실행중/에이전트대기 제외. DB 저장/catalog 및 F-2 실제 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속. R48/PR24: collection_delayed는 동일 seller/connection/readKind의 실제 종결 Job 연속2건으로 예외1, causeId=collectionScope.connectionId. 연결명/읽기 종류로 표시·상품 ID/옵션 ID/상품명null·옵션명빈문자열·영향 연결1, 다른 kind 상품명 제약 유지. 같은 scope 다음 읽기 성공을 시스템이 재검증하면 담당중도 TRN-EXC-12 자동해소, resolvedAt/같은 resolutionReason 제공. 판매 알림 생성/전송0·조치 화면 유지. 다른 scope/중복 tick·이벤트 재처리로 횟수/해소 영향 없음. 이미 해소한 조치 새 효과0, 수동/자동 경합은 같은 exception 잠금/CAS; 새 요청은 낡은 판412 또는 현재 해소 상태409 INVALID_TRANSITION, 기존 receipt 재생은 현재 권한/상태 투영 후 효과 재실행 없음. getException 재조회로 이미 해소됨/시각/이유를 표시한다. DB catalog/유일성·F-2 transaction/UI 시험은 후속.
+         */
+        get: operations["listExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 연결 필요와 판매처별 판매 조회
+         * @description 연결 필요와 판매처별 판매 조회
+         */
+        get: operations["listListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. 같은 cursor 연속 페이지는 asOf와 정렬 기준 기간/키를 유지하고 시간 경과·매출/할 일 변경만으로 자리를 바꾸지 않는다. 새 조회는 cursor 없이 명시 새로고침. 잘못된 cursor400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재동기화. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다. */
         ProductPage: {
             items: components["schemas"]["Product"][];
             nextCursor: string | null;
             hasMore: boolean;
+            /** @description work_priority 요청의 첫/후속 페이지에서 필수. 기존 sort 응답은 생략 가능. 기준 기간/정렬 키/이름을 cursor의 동일 snapshot에 고정한다. */
+            workSort?: components["schemas"]["ProductWorkSort"];
             /**
              * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
@@ -28,6 +171,10 @@ export interface components {
             urgentCount: number;
             revenue: components["schemas"]["Revenue"];
             fulfillment: components["schemas"]["FulfillmentSettings"];
+            /** @description getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다. */
+            nextDispatch?: components["schemas"]["NextDispatch"];
+            /** @description listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다. */
+            workSortRevenue?: components["schemas"]["Revenue"];
             lastCheckedAt: string | null;
             stale: boolean;
         };
@@ -86,10 +233,68 @@ export interface components {
             timezone: "Asia/Seoul";
             inheritProductDefaults: boolean;
         };
-        /** @description 왼쪽 상품 목록은 listProducts로 독립 조회. 긴급/할 일은 상품명과 함께 홈 위에 모인다. 기본 정렬 긴급→열림→미룸·동순위 기한→id. */
+        /** @description Listing.nextDispatchAt의 유효 옵션 일정→발생분 MIN을 상품 전체로 확장한다. 보관되지 않은 모든 sale_options에서 schedule_override_id가 있으면 그것을, NULL이면 products.default_schedule_id를 사용한다. 현재 유효·enabled 일정판의 schedule_occurrences 중 scheduled_at>=asOf의 MIN, 판매가 없는 옵션도 포함한다. 확인된 옵션0개/일정 없음/disabled/예정 발생분 없음은 none. 필요한 옵션·일정·발생분 집합을 완전히 판정할 수 없으면 unknown이며 알려진 일부의 MIN을 내보내지 않는다. 활성 일정의 발생분 전개 미완료를 예정 없음으로 취급하지 않는다. 기존 발생분/시간대 정책을 재사용하며 새 일정 생성·HH:MM 로컬 계산·주문 유무 조건을 추가하지 않는다. */
+        NextDispatch: {
+            /** @enum {string} */
+            state: "scheduled" | "none" | "unknown";
+            /**
+             * Format: date-time
+             * @description scheduled일 때만 RFC3339 UTC Z. none은 예정 없음, unknown은 전체 집합 판정 불가다.
+             */
+            at: string | null;
+            /** Format: date-time */
+            asOf: string;
+        } & unknown;
+        /** @description 첫 페이지 asOf의 KST 날짜 기준 [29일 전00:00, 다음날00:00). 후속 cursor가 자정을 넘어도 같은 기간·asOf·정렬 키를 사용한다. 각 Product.workSortRevenue.period와 같으며 Product.revenue의 자유 표시 기간과 다를 수 있다. */
+        ProductWorkSort: {
+            /** @constant */
+            sort: "work_priority";
+            period: components["schemas"]["Period"];
+        };
+        /** @description application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다. */
+        Problem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            /** @enum {string} */
+            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED";
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            traceId: string;
+            retryable: boolean;
+            detail?: string;
+            currentRevision?: components["schemas"]["Revision"];
+            retryAfterSeconds?: number;
+            errors?: components["schemas"]["FieldError"][];
+            accountClosure?: components["schemas"]["AccountClosureStatus"];
+        } & unknown;
+        /** @description path는 JSON Pointer 또는 엑셀 행/열 위치. 입력 원문·PII는 오류 message에 넣지 않는다. */
+        FieldError: {
+            path: string;
+            code: string;
+            message: string;
+        };
+        /** @description OIDC 신원 확인 후 확실히 귀속된 최초 유효 접수만 투영. waiting은 기한 전, purgePending은 기한 도래 후 실제 전체 파기 증거 대기. 날짜 경과는 재가입 허가가 아니다. 불명 callback에는 만들지 않는다. */
+        AccountClosureStatus: {
+            /** @enum {string} */
+            state: "waiting" | "purgePending";
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC Z 표기. 서버가 정한 시각.
+             */
+            acceptedAt: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC Z 표기. 서버가 정한 시각.
+             */
+            purgeDueAt: string;
+        };
+        /** @description 상품 목록은 listProducts로 독립 조회. 긴급/할 일은 상품명과 함께 홈 위에 모인다. 기본 정렬 긴급→열림→미룸·동순위 기한→id. urgentItems/openBatches는 최대100개의 표시용 부분 목록이며 전체 수가 아니다. 기존 exceptionGroups.count/urgentCount는 유지하고 새 counts.otherTodos만 긴급 중복을 제거한다. from/to는 revenue 표시 기간이며 counts의 오늘/전체 범위를 바꾸지 않는다. */
         Dashboard: {
             connections: components["schemas"]["Connection"][];
             preparation: components["schemas"]["Preparation"];
+            /** @description 홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다. */
+            counts?: components["schemas"]["DashboardCounts"];
             openBatches: components["schemas"]["Batch"][];
             exceptionGroups: {
                 /** @enum {string} */
@@ -155,6 +360,39 @@ export interface components {
              */
             asOf: string;
         };
+        /** @description 표시용 최대100개 배열과 독립인 전체 집계. 같은 응답 평가snapshot에서 비중복 할 일 집합을 만든다. exceptionGroups의 기존 count/urgentCount 의미는 보존하며 otherTodos를 그 합으로 추정하지 않는다. 날짜·범위별 수집 미확인을 0으로 숨기지 않고 connections의 상태·마지막 수집도 함께 반환한다. */
+        DashboardCounts: {
+            /** @description 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 모든 화면 홈 배지와 홈이 이 값을 공유한다. */
+            urgent: components["schemas"]["CountObservation"];
+            todayDispatch: components["schemas"]["TodayDispatchCounts"];
+            /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
+            otherTodos: components["schemas"]["CountObservation"];
+        };
+        /** @description knownの0だけ確認された0。必要な対象範囲の収集/完全な集計が未確認ならuncollected・value/asOf=null・stale=true。確認済みの過去snapshotはknown・stale=true・実際のasOfで表し現在値と呼ばない。Dashboard.asOfは応答評価時刻であり収集成功時刻の代用ではない。新しい鮮度閾値は作らず既存の接続状態/最終成功・収集範囲を再利用する。 */
+        CountObservation: {
+            value: number | null;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            stale: boolean;
+        } & unknown;
+        /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
+        TodayDispatchCounts: {
+            /**
+             * Format: date
+             * @description Dashboard.asOfのAsia/Seoul日付。表示期間from/toとは独立。
+             */
+            date: string;
+            total: number | null;
+            toSend: number | null;
+            sent: number | null;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            stale: boolean;
+        } & unknown;
         /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -318,12 +556,535 @@ export interface components {
             /** @enum {string} */
             readKind: "order.collect" | "claim.read" | "product.list";
         };
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
+        OrderPage: {
+            items: components["schemas"]["OrderItem"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            asOf: string;
+        };
+        /** @description 판매처 원 상태·이행·클레임은 별도 축. 교환 원 연결 ID가 없으면 추측 병합하지 않고 중복 의심으로 자동 발주를 멈춘다. */
+        OrderItem: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            /** @description order_items의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            productId: string | null;
+            salesOptionId: string | null;
+            listingId: string | null;
+            productName: string;
+            optionName: string;
+            connectionId: string | null;
+            salesChannel: string;
+            externalOrderId: string | null;
+            externalOrderProductId: string | null;
+            rawState: string;
+            stateRecognized: boolean;
+            fulfillmentState: components["schemas"]["OrderState"];
+            claimIds: string[];
+            quantity: number;
+            paidAt: string | null;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            orderedAt: string;
+            shipmentDueAt: string | null;
+            recipient: components["schemas"]["RecipientView"];
+            deliveryMemo: string | null;
+            supplierId: string | null;
+            batchId: string | null;
+            tracking: components["schemas"]["Tracking"] | null;
+            automationBlockReasons: string[];
+            isExchangeReplacement: boolean;
+            replacementOfOrderItemId: string | null;
+            exchangeClaimId: string | null;
+            lastCheckedAt: string | null;
+            externalUrl: string | null;
+        };
+        /** @enum {string} */
+        OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
+        /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. */
+        RecipientView: {
+            masked: boolean;
+            name: string | null;
+            phone: string | null;
+            phoneKind: ("안심번호" | "일반번호") | null;
+            postalCode: string | null;
+            address1: string | null;
+            address2: string | null;
+            maskAt: string | null;
+        };
+        /** @description 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
+        Tracking: {
+            carrierCode: string;
+            trackingNumber: string;
+            /** @enum {string} */
+            validationState: "미검증" | "통과" | "오류";
+            validationErrors: components["schemas"]["FieldError"][];
+            /** @enum {string} */
+            source: "portal" | "seller" | "file" | "platform";
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            receivedAt: string;
+            confirmedAt: string | null;
+        };
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
+        BatchPage: {
+            items: components["schemas"]["Batch"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            asOf: string;
+        };
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
+        ExceptionPage: {
+            items: components["schemas"]["Exception"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            asOf: string;
+        };
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
+        ListingPage: {
+            items: components["schemas"]["Listing"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            asOf: string;
+        };
+        /** @description 연결 안 된 항목도 숨기지 않는다. 토스 옵션 ID는 보조 값이며 문자열 변경을 자동 확정하지 않는다(P-14). */
+        Listing: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            /** @description sales_listings의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            productId: string | null;
+            salesOptionId: string | null;
+            connectionId: string | null;
+            salesChannel: string;
+            externalProductId: string | null;
+            externalOptionId: string | null;
+            externalProductName: string;
+            externalOptionText: string;
+            mappingState: components["schemas"]["MapState"];
+            quantityMultiplier: number;
+            price: components["schemas"]["Money"] | null;
+            rawSaleState: string | null;
+            lastCheckedAt: string | null;
+            stale: boolean;
+            waitingOrderCount: number;
+            nextDispatchAt: string | null;
+            suggestions: components["schemas"]["MappingSuggestion"][];
+            externalUrl: string | null;
+        };
+        /** @enum {string} */
+        MapState: "발견됨" | "제안있음" | "연결됨" | "재확인필요";
+        MappingSuggestion: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            salesOptionId: string;
+            /** @enum {string} */
+            source: "규칙" | "문자열유사도" | "AI";
+            confidence: number;
+            reason: string;
+            provider: string | null;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            createdAt: string;
+        };
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
+        Error400: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID, KAKAO_ID_TOKEN_INVALID, SIGNUP_SESSION_INVALID, CONSENT_SESSION_INVALID */
+        Error401: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 403 오류: OWNER_REQUIRED, SCOPE_FORBIDDEN, DEVICE_REVOKED, CSRF_INVALID, RECOVERY_EPOCH_MISMATCH, ACCOUNT_CLOSURE_PENDING, CONSENT_REPLAY_ONLY, KAKAO_LINK_UNCONFIRMED, RECONSENT_REQUIRED */
+        Error403: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 404 오류: NOT_FOUND */
+        Error404: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 410 오류: LINK_EXPIRED, PAIRING_CODE_EXPIRED, CHALLENGE_EXPIRED, TASK_EXPIRED, FILE_EXPIRED, CURSOR_EXPIRED, NOT_AFTER_EXCEEDED */
+        Error410: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 429 오류: RATE_LIMITED, OTP_RATE_LIMITED, CLAIM_REFRESH_COOLDOWN */
+        Error429: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 503 오류: TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS */
+        Error503: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+        Cursor: string;
+        Limit: number;
+        /** @description 기간 시작(포함). to와 함께 지정. 생략은 KST 오늘 포함 최근 30일. */
+        From: string;
+        /** @description 기간 끝(미포함). from과 함께 지정. */
+        To: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    listProducts: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description 기간 시작(포함). to와 함께 지정. 생략은 KST 오늘 포함 최근 30일. */
+                from?: components["parameters"]["From"];
+                /** @description 기간 끝(미포함). from과 함께 지정. */
+                to?: components["parameters"]["To"];
+                /** @description 현재 seller의 상품명만 검색. 앞뒤 공백 제거→NFC→Unicode 기본 소문자 변환 뒤 리터럴 부분 문자열 비교. 와일드카드·정규식 없음. 빈 정규화 결과400 BAD_REQUEST. 주문 검색과는 listOrders q로 별도 페이지를 읽는다. */
+                q?: string;
+                salesChannel?: string;
+                groupBy?: "product" | "supplier";
+                /** @description 기존 생략/urgent_first의 긴급 우선·등록 시각·id 안정 정렬과 registered의 등록 시각·id 정렬은 유지한다. work_priority만 DEC-038 긴급→할 일 있음→나머지, 각 묶음 최근30일 확인 판매 금액 내림차순→이름→id 오름차순, 전액 미상은 묶음 끝 이름→id를 선택한다. 이름은 NFC Unicode scalar 순서, 부분 금액은 확인 합과 미확인 건수 보존. 표시 from/to와 정렬30일을 혼용하지 않는다. ProductPage.workSort와 x-work-read-contract 참조. */
+                sort?: "urgent_first" | "registered" | "work_priority";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: {
+                /** @description 기간 시작(포함). to와 함께 지정. 생략은 KST 오늘 포함 최근 30일. */
+                from?: components["parameters"]["From"];
+                /** @description 기간 끝(미포함). from과 함께 지정. */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                /** @description 기간 시작(포함). to와 함께 지정. 생략은 KST 오늘 포함 최근 30일. */
+                from?: components["parameters"]["From"];
+                /** @description 기간 끝(미포함). from과 함께 지정. */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listOrders: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description 주문번호(externalOrderId/externalOrderProductId) 또는 지금 열람 가능한 RecipientView.name의 OR 검색. 상품명은 listProducts q, 구매자 이름은 1단계 제외. 앞뒤 공백 제거→NFC→Unicode 기본 소문자 변환 뒤 리터럴 부분 문자열, 와일드카드/정규식 없음. 빈 정규화 결과400 BAD_REQUEST. 현재 seller/권한/가림을 먼저 적용하며 숨긴 원문/가린 이름/다른 seller는 결과 존재·cursor·건수에도 영향 없음. 다른 필터와 AND, cursor는 정규화 q/권한/필터/정렬/snapshot에 결합. query·cursor·원문을 로그/추적/오류/URL 이력에 기록하지 않는다. */
+                q?: string;
+                productId?: string;
+                salesOptionId?: string;
+                connectionId?: string;
+                supplierId?: string;
+                fulfillmentState?: components["schemas"]["OrderState"];
+                hasClaim?: boolean;
+                dueToday?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listBatches: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                productId?: string;
+                salesOptionId?: string;
+                connectionId?: string;
+                supplierId?: string;
+                state?: components["schemas"]["PoState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listExceptions: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                productId?: string;
+                salesOptionId?: string;
+                connectionId?: string;
+                supplierId?: string;
+                category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+                state?: components["schemas"]["ExcState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listListings: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                productId?: string;
+                salesOptionId?: string;
+                connectionId?: string;
+                supplierId?: string;
+                mappingState?: components["schemas"]["MapState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+}

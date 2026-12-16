@@ -1,0 +1,204 @@
+{
+  "task": "T277-74",
+  "status": "독립 초안 로컬 확인·최종 V2/원격 CI/검수 아님",
+  "observedAt": "2026-12-16T14:38:22.942678+00:00",
+  "worktree": "/Users/hellground/orca/workspaces/sellerOrder/T277-74-work-read-contract",
+  "branch": "tom783/T277-74-work-read-contract",
+  "baseCommit": "1810f1103fc046dedfe3054a8aa3c711717239b8",
+  "environment": {
+    "node": "26.15.0",
+    "pnpm": "12.29.0"
+  },
+  "planning": {
+    "pr": "https://github.com/tom783/sellerOrder/pull/77",
+    "head": "e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256",
+    "state": "OPEN",
+    "replies": [
+      "R105",
+      "R108",
+      "R110"
+    ]
+  },
+  "sourceSha256": {
+    "docs/contracts/API.md": "6430fa2ef1e497896508d7271ad34870ae46636448652a664ad5090b39a9f8e1",
+    "docs/contracts/openapi.yaml": "c45f8938f1a59145198d91fd949724a7e98dfd5d5dd8f66b4517f6889d465f71",
+    "scripts/web-api-types.ts": "ba912de062b20cec6069e3867a14a5f96174d1fd8f01e8cef11cfeaec6d42653",
+    "apps/web/app/_shell/api.generated.ts": "c09949051c276b071dcb1704b53121ab31bad3d451754ab18388125826297c4b",
+    "packages/server/test/fixtures/work-read.ts": "fc98981ae76f87528b3193b490c9ebed251a5f7c23f4fdd298018e5a4ea36ba3",
+    "packages/server/test/work-read.contract.test.ts": "d4f80514ea9ca6fe44dd65a23f8c40e91b6058adad0c41c2ce66001b689807f5"
+  },
+  "commands": {
+    "contract": {
+      "logSha256": "2481d9f17fd51d2aeb4745040e20c9b0aa6aae01d35d87ab2edee611c3d8c1da",
+      "summary": [
+        " ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms",
+        " ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms",
+        " ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms",
+        " ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > RowResult.revision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms",
+        " Test Files  4 passed (4)",
+        "      Tests  283 passed (283)",
+        "   Duration  2.59s (import 74%, tests 19%, transform 6%)"
+      ],
+      "exitCode": 0
+    },
+    "unit": {
+      "logSha256": "fbd99d33aed24b4217e17e94d806cb8fabadf6331950aab225f2f77a59d44d20",
+      "summary": [
+        "packages/contracts unit:  Test Files  1 passed (1)",
+        "packages/contracts unit:       Tests  1 passed (1)",
+        "packages/contracts unit:    Duration  990ms (import 51%, transform 45%, worker 3%, tests 1%)",
+        "packages/contracts unit: Done",
+        "packages/db unit:  Test Files  1 passed (1)",
+        "packages/db unit:       Tests  1 passed (1)",
+        "packages/db unit:    Duration  1.16s (import 82%, transform 16%, worker 1%, tests 1%)",
+        "packages/db unit: Done",
+        "tools/toss-poc unit: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯",
+        "tools/toss-poc unit:  Test Files  1 failed | 4 passed (5)",
+        "tools/toss-poc unit:       Tests  1 failed | 81 passed (82)",
+        "tools/toss-poc unit:    Duration  1.39s (transform 52%, tests 31%, import 15%, worker 1%)",
+        "[ELIFECYCLE] Command failed with exit code 1.",
+        "[ELIFECYCLE] Command failed with signal SIGTERM.",
+        "Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL",
+        "[ELIFECYCLE] Command failed with exit code 1."
+      ],
+      "exitCode": 1
+    },
+    "web-unit": {
+      "logSha256": "6bd449a0e700d64549aedd92fb49260eeddd2b2b5c2fe93a85d3c5f9c0e997f1",
+      "summary": [
+        " Test Files  4 passed (4)",
+        "      Tests  20 passed (20)",
+        "   Duration  654ms (tests 37%, import 34%, transform 27%, worker 1%)"
+      ],
+      "exitCode": 0
+    },
+    "server-unit": {
+      "logSha256": "00dbb2ed7bf1e3ea91a578e5b0776a77041a23bc2407d045066e1a2479a6f0e2",
+      "summary": [
+        " Test Files  8 passed (8)",
+        "      Tests  44 passed (44)",
+        "   Duration  466ms (import 54%, transform 30%, tests 15%, worker 2%)"
+      ],
+      "exitCode": 0
+    },
+    "lint": {
+      "logSha256": "050c69da23536758722729aeda55a8d0fb9d557495ef6d33d70873a3b64a71c1",
+      "summary": [],
+      "exitCode": 0
+    },
+    "typecheck": {
+      "logSha256": "aeae82c12f37efa33851e6845f092f2fef96e6e8d3dbe733e8ad7533202b113a",
+      "summary": [
+        "apps/local typecheck: Done",
+        "packages/contracts typecheck: Done",
+        "tools/toss-poc typecheck: Done",
+        "packages/db typecheck: Done",
+        "packages/server typecheck: Done",
+        "apps/worker typecheck: Done",
+        "apps/web typecheck: Done"
+      ],
+      "exitCode": 0
+    },
+    "build": {
+      "logSha256": "0377fbf1f6c9f39a42701ca9c7d78d59c7c0e378880724a7990fa6843e6f7c6c",
+      "summary": [
+        "apps/local build: Done",
+        "apps/web build: Done"
+      ],
+      "exitCode": 0
+    },
+    "openapi": {
+      "logSha256": "0c04d31e3e859003d3187de9200c9c5b7c700bcff4e0004d073320c4257fed8e",
+      "summary": [
+        "validating docs/contracts/openapi.yaml...",
+        "docs/contracts/openapi.yaml: validated in 269ms",
+        "You have 14 warnings."
+      ],
+      "exitCode": 0
+    }
+  },
+  "additionalChecks": {
+    "pnpm api:web-types then api:web-types:check": 0,
+    "python3 scripts/ci/check-planning.py": 0,
+    "python3 -m unittest -v scripts/ci/test_scope.py": {
+      "exitCode": 0,
+      "tests": 7
+    },
+    "git diff --check": 0
+  },
+  "openapiWarnings": {
+    "baselineCount": 14,
+    "currentCount": 14,
+    "identicalRuleAndPointer": true,
+    "warnings": [
+      {
+        "pointer": "#/paths/~1imports~1templates~1{templateKind}",
+        "rule": "no-ambiguous-paths"
+      },
+      {
+        "pointer": "#/paths/~1auth~1kakao~1start/get/responses",
+        "rule": "operation-2xx-response"
+      },
+      {
+        "pointer": "#/paths/~1auth~1kakao~1callback/get/responses",
+        "rule": "operation-2xx-response"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/0/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/1/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/2/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/3/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/4/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/components/schemas/SupplierFact/allOf/5/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/paths/~1intakes/post/requestBody/content/application~1json/schema/allOf/0/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/paths/~1intakes~1{intakeId}/put/requestBody/content/application~1json/schema/allOf/0/then/required/0",
+        "rule": "no-required-schema-properties-undefined"
+      },
+      {
+        "pointer": "#/paths/~1runner~1channel/get/responses",
+        "rule": "operation-2xx-response"
+      },
+      {
+        "pointer": "#/components/schemas/ProductState",
+        "rule": "no-unused-components"
+      },
+      {
+        "pointer": "#/components/schemas/RunnerHint",
+        "rule": "no-unused-components"
+      }
+    ]
+  },
+  "knownBlockers": [
+    "T277-75 DB 표시줄/목록/전체 집합 main 수렴",
+    "기획77 main 반영 대조",
+    "T277-77 기존 CLI 날짜 충돌로 전체 unit 실패"
+  ],
+  "notExecuted": [
+    "실제 공개 조회 공급자/DB/검색/복호화/성능 시험",
+    "브라우저 신규 기능 검증",
+    "새 PR 동일 head 원격7잡",
+    "독립 최종 검수/병합"
+  ],
+  "scopeNote": "생성 타입·fixture·contract만 변경. 소스 기능 검사 이후 기획 출처 metadata/사람용 문서만 갱신했고 codegen 바이트 검사를 재확인했다. 실제 서버/DB 구현 통과 아님."
+}
