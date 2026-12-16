@@ -1,9 +1,9 @@
 # T277-79 V1 정적 대조·검토 기록
 
-본 것: [PR #86 R117 검토판 d682985](https://github.com/tom783/sellerOrder/commit/d6829856b4b066ce17ff7535e31d208673c991e0) · [최신 지정 기획5bc1f66](https://github.com/tom783/sellerOrder/blob/5bc1f66eed1d0bf1e0c4a51eae10d428435a0380/docs/SERVICE_SPEC.md) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
+본 것: [PR #86 직전 문서판 fe78c926](https://github.com/tom783/sellerOrder/commit/fe78c9268125c9a249714937169b2a7caf7226c8) · [최신 지정 기획df2157c8](https://github.com/tom783/sellerOrder/blob/df2157c82bb3a5295fa279adf1c39f885fcb95f5/docs/SERVICE_SPEC.md) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
 
-판: 제안 4 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
-최초/이전 회차의 [입력](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json)·[제안2](evidence/T277-79-review-inputs.json)·[제안3](evidence/T277-79-r116-inputs.json)은 당시 근거로 보존한다. 현재 R117·이름/해제 최신 정책·이름 목록/이력 저장·개인 경로 제거·정적 대조는 [제안4 증거](evidence/T277-79-r117-inputs.json)다. 신규 모델 실행/최종 수렴 승인은 아니다.
+판: 제안 5 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
+최초/이전 회차의 [입력](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json)·[제안2](evidence/T277-79-review-inputs.json)·[제안3](evidence/T277-79-r116-inputs.json)·[제안4](evidence/T277-79-r117-inputs.json)는 당시 근거로 보존한다. 현재 두 원본 메모 해소·지정df2157c8/투영/hash·상태/사례 대조는 [제안5 증거](evidence/T277-79-policy-convergence-inputs.json)다. 신규 모델 실행/최종 수렴 승인은 아니다.
 
 ## 지정판과 base provenance
 
@@ -20,7 +20,8 @@
 | R116 지정 API | draft.8 main0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba·#83 draft.10 a1fd7158624715c2bf32f7643b3bc01b7c9e5c14의 지정 파일 blob/hash 고정. #83 86dcc2e도 SCR-05 쓰기 경계 유지가 확인됐지만 신규 그룹 쓰기는 별도 API 개정판 필요 |
 | R116 원문 | DB 검토 head2a0e81e45d5834b941d5003d04e65faf158856f6의 V1 조건부 동의. 원장 answered 원문/시각을 직접 확보. P2-NEW 신규 listing의 다중 이름 근거 재사용 한 건 미결·개방 금지, 전체 잠금 구현은 실제 PG17 검증 전 |
 | R117/최신 전달 | DB headd682985의 조건부 최종 검수. 지난 7지적·C안/FK·P1/P3·잠금/소비자·V2 범위 유지, 이름 목록·해제 효과·개인 경로 3건 보완. R116의 미발주 유지 제안을 기획 확정으로 쓴 오류는 R117이 미정으로 정정했고 후속 지정5bc1f66이 복귀/제외/보호를 확정 |
-| #90 두 지정판 | 이름 목록 지정7f7ed64271a51bc67d0e7bc9206151b5c1f0b368과 최신5bc1f66eed1d0bf1e0c4a51eae10d428435a0380을 각각 읽음. 현재 원본은5bc1f66의 BR-007③④/TRN-MAP-02·05·06·07/SCN-MAP-09·10. #90 관찰 시 OPEN·미병합, 7f7ed642는 최신 해제 답 대용 아님 |
+| #90 이전 두 지정판 | 이름 목록7f7ed64271a51bc67d0e7bc9206151b5c1f0b368과 해제 효과5bc1f66eed1d0bf1e0c4a51eae10d428435a0380을 각각 읽고 제안4에 반영. 두 메모를 남겼던 당시 원본이며 현재 해소 근거로 대신하지 않음 |
+| #90 최신 지정판 | df2157c82bb3a5295fa279adf1c39f885fcb95f5의 SERVICE_SPEC/planning 원본·투영·hash 직접 대조. TRN-ORD-35/36·SCN-ORD-18/19 추가와 TRN-MAP-05 신규/기존 비교 범위로 두 메모 해소. SCN-MAP-09/10은 이전5bc1f66과 동일. 원격 관찰 시 #90 OPEN·미병합 |
 
 DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사실에 맞춰 정리했다. 기존 draft.14의 조회 의미는 유지하고, draft.15 §17과 변경안은 제안/검토 대기로 구분했다.
 
@@ -37,7 +38,7 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 ## V1 정상·음성 수용 대조표
 
-아래는 최신5bc1f66과 저장 제안의 V1 대조다. 신규 parent/child/이름 목록/해제 이력·잠금의 실제 SQL/음성/race/성능 시험은 미실행이다. P2-NEW는 이름 목록 정책으로 해소됐고 해제 효과도 최신 답으로 확정됐으나 #90 main·현 head CI/최종 검수는 남았다. 이전 baseline CI와 신규 제안 검증을 구분한다.
+아래는 지정df2157c8과 저장 제안의 V1 대조다. 신규 parent/child/이름 목록/해제 이력·잠금의 실제 SQL/음성/race/성능 시험은 미실행이다. P2-NEW·해제 효과와 두 원본 메모는 정책 답으로 해소됐으나 #90 main·현 head CI/최종 검수는 남았다. 이전 baseline CI와 신규 제안 검증을 구분한다.
 
 | 사례 | 조회/저장·주문 기대 | 현행→C안·판정 |
 | --- | --- | --- |
@@ -54,8 +55,8 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | 같은 label·다른 source 또는 다른 seller | 서로 다른 K. 다른 seller는 권한 집합에서 제외 | parent/child/주문 복합 FK+RLS 제안/기존 보장 유지 |
 | 주문 A가 B listing child 또는 다른 옵션/배수 parent를 참조 | 관계 불일치 거부, 단순 UUID 존재 확인만으로 통과 불가 | fk_277 유지+parent 복합 FK. 실제 음성 INSERT는 후속 |
 | rule 참조가 있으나 listing/option이 NULL | NOT VALID CHECK 설치 후 새/변경 쓰기부터 거부, 기존 위반 확인·승인된 보정 전 VALIDATE/개방 불가 | NOT VALID→기존 검증→VALIDATE 제안. 실제 engine 거부/upgrade 시험 후속 |
-| ID·옵션 동일, 새 listing 상품명만 다름 | 승인 당시 frozen 근거와 다르면 자동 중지·재확인필요/새 주문 매칭 필요·기존 연결 유지·기발주 불변 | P2·TRN-MAP-05/SCN-MAP-07. 현재 대표행/이관 시점 이름을 과거 근거로 쓰지 않음 |
-| 기존 listing 이름 A→B, 같은 parent의 다른 listing에 B가 이미 승인됨 | 자신의 승인판 A와 비교하므로 변경 중지. 다른 listing 근거를 빌려 자동 승계하지 않음 | R116이 수용한 확정 중지 사례. 이를 다시 정책 질문으로 올리지 않고 신규 별도 B의 재사용만 확인 |
+| ID·옵션 동일, 처음 오는 listing 이름 C가 확인 목록에 없음 | 저장행은 재확인필요로 시작·새 주문 TRN-ORD-02 매칭필요. 줄 연결됨/현재 parent·다른 구성원의 연결 유지, 별도 초기 전이 불필요 | 지정df2157c8 TRN-MAP-05·SCN-MAP-09. Q03은 재확인필요만 있는 줄 제외. 현 listing_initial/제한 생성·상태 사건 경로 소비는 후속 DB 검증 |
+| 기존 listing 이름 A→B, 같은 parent의 다른 listing에 B가 이미 승인됨 | 자신의 원문 변화로 중지·재확인필요/새 주문 매칭필요·기존 연결 유지. 목록 B로 자동 우회 불가 | 지정df2157c8 TRN-MAP-05가 명시. 처음 오는 별도 B만 목록 재사용 허용, 신규/기존 범위 충돌 메모 해소 |
 | 같은 K의 원문 A/B가 있는데 UI는 대표 A만 표시 | 전체 이름 표시/확인 전제 불충족. B를 확인 이름으로 자동 채우지 않음 | 최신 연결 계약은 전체 원문 집합을 표시·잠금 후 재대조·정확값 저장해야 함. 대표 displayProductName 하나는 승인 증거가 아님 |
 | 처음 본 이름 C, TRN-MAP-06 명시 확인 전/후 | 전에는 재확인필요/새 주문 매칭 필요, 후에는 같은 parent 이름 목록에 append·필요한 child/사건/receipt 원자 저장 | 부모 출력 승인 불변, 추가 sequence/actor/시각/receipt·tenant/parent 귀속. K/옵션 변화는 이름 추가로 우회하지 않음 |
 | 같은 이름/같은 접수 반복·현재/automatic_copy로 이름 추가 | 기존 멤버십의 actor/시각 불변·무중복 재생, 자동 추가 거부 | name_exact/C UNIQUE·명시 추가 경로·동일 이름 재확인 event 분리. 퇴역 parent 추가/자동 적용·옛 목록 새 parent 자동 승계 거부 |
@@ -71,6 +72,8 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | 새 그룹 최초 요청에 applyFuture=false 또는 새 구버전 단일 쓰기 | 새 그룹 필드 제거·최초 false422 VALIDATION_FAILED. 신규 구버전 쓰기는 전환 안내 포함 명시 오류. true로 고치지 않음 | 유효한 과거 접수만 구 200 Listing/RowReceipt 원 응답으로 재생. 새 그룹 결과/일괄 원자성 단위와 API/client 전환이 별도 개정 필요 |
 | 연결 완료라 연결 필요 목록에 없는 줄의 해제 | 인가된 연결 상세에서 현재 승인판/쓰기 대상을 확인 후 parent+전체 현재 child 원자 퇴역 | 목록 포함 여부를 쓰기 권한으로 삼지 않고 읽기 snapshot ID만으로 쓰지 않음 |
 | 연결 X의 미발주5건·열린 차수 포함 해제 확인/취소 | 먼저 영향 n건/기발주 유지 확인. 취소 무변경, 확인 후 매칭 필요·열린 line 종료/assignment 해제·제외 사유 매칭 필요. 옛 X로 발주 안 함 | 최신 SCN-MAP-10. 현재 rule/옵션 NULL·원 주문/listing 식별 유지·이전 연결 typed event FK 보존 제안, 사건/receipt/공유 root 단일 commit |
+| 발주대기 주문의 해제·재연결 | TRN-ORD-35로 매칭필요·열린 차수 제외/사유 매칭 필요, 재연결 TRN-ORD-03 발주대기 | SCN-ORD-18. 전송 시작 차수/기발주는 제외. 현 schema 전이 미등록·실제 guard/차수 보호 경합은 후속 |
+| 발주보류 주문 해제 뒤 클레임 종료 또는 재연결 | TRN-ORD-36으로 매칭필요·클레임 보류 함께 표시. 클레임 종료만으로 발주 재개 불가. TRN-ORD-03 재연결 시 열린 클레임 있으면 발주보류, 없으면 발주대기 | SCN-ORD-19/새 TRN-ORD-36 효과. 해제/클레임 종료/재연결 경합·표시/사건·보호 판 대조 후속 V2 |
 | 전송 시작 차수/기발주가 섞이거나 확인 뒤 전송 상태 변화 | 보호 주문의 FK/membership/이행·차수 snapshot 유지. ID집합/전송 판 변화는 무변경·재확인 | 단순 미발주 판정으로 보호 대상 변경 금지. 실원본 필드/전이/Job 판 인수와 전송/해제 경합 시험 필요 |
 | 퇴역 parent/child를 참조하는 보호 주문 vs 해제 대상 NULL shape | 보호 주문 fk_277 유지, 해제 대상 rule/옵션 함께 NULL·이전 tuple은 새 typed event FK 참조 | 현 state_events에 그 detail은 아직 없음. 귀속 guard·기존 이벤트 NULL 유지·새 FK/retention 파기 graph·변이 시험 후속 |
 
@@ -128,7 +131,7 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | 새 제안 검증 | 새 parent/child·shape·생성 근거/잠금 DDL이 없으므로 위 baseline CI가 신규 모델을 시험한 것은 아님. 이번 문서 V1과 후속 실제 DB V2/표적 변이/보안·파기 graph 검증을 구분 |
 | 제안 3 로컬 절차 | `python3 /tmp/t27779-r116-v1.py`의 지정판/원장/병합 blob·투영/hash·세 쓰기 operation 경계·수정조건17항목 정적 대조 성공. `python3 scripts/ci/check-planning.py`는 작업 base도 별도로 검사해 성공, `python3 -m unittest -v scripts/ci/test_scope.py` 7개 성공·`git diff --check` 공백 오류 없음. 결과는 초안3 증거 JSON이며 제품/신규 DB 실행 시험이 아님 |
 
-## 제안 4 최신 두 정책·저장/해제 대조
+## 제안 4 당시 두 정책·저장/해제 대조
 
 | 범위 | 판정·한계 |
 | --- | --- |
@@ -136,7 +139,24 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | 최소 관계/이력 | mapping_approval_names의 exact UNIQUE·tenant/parent·승인 actor/시각/receipt/출처·sequence·불변 append·child-name FK 제안. 같은 이름 재확인은 멤버십 수정 없이 event/receipt, parent 출력 승인 불변. legacy_unknown·퇴역·자동 확장 금지와 API 전체 표시/TRN-MAP-06 소비 연결 |
 | 해제 오류 정정 | 제안3의 기존 미발주 유지/재지정 없음은 R116 제안이지 기획 확정이 아니었음. R117의 미정 정정 뒤 최신5bc1f66 SCN-MAP-10이 매칭 필요 복귀·열린 차수 제외/전송 시작·기발주 보호를 확정. 현재 계약은 최신 답이며 중간 미정/추천안을 채택한 것으로 쓰지 않음 |
 | FK/NULL/보호 | 대상 현재 rule/옵션 함께 NULL·식별 유지·현재 이행 매칭 필요·열린 차수 제외와 이전 연결 typed event FK 보존은 저장 제안. 보호 주문은 퇴역 child를 기존 fk_277로 참조. 새 typed detail은 현재 schema에 없으며 실제 전이/SQL/retention 인수가 필요 |
-| 원본 대조 차이 | TRN-MAP-05의 확인 이름 전체 비교 일반 문구와 R117의 기존 A→B 보호 범위를 인계. SCN-MAP-10의 복귀 효과와 달리 BEH-ORDER에는 현재 발주대기/보류→매칭필요 전이가 없고 신규 unknown-name 초기/전이 경로도 DB guard 인수 필요. 임의 전이 ID/guard 우회나 기획 파일 수정 없음 |
+| 당시 원본 대조 차이 | 5bc1f66에서 주문 복귀 전이 부재·이름 목록의 신규/기존 범위 메모를 남김. 현재는 아래 지정df2157c8의 TRN-ORD-35/36·TRN-MAP-05로 둘 다 해소했으며 정책 미정이 아님. 당시 증거 JSON은 역사 원문으로 보존 |
 | 개인 경로 제거 | 최초 inputs.json의 workspace/flush 위치를 PR·고정판/작업 참조로 대체. source blob/hash·R110~112 원문/당시 schema 비교는 보존. 제안4 증거에도 개인 로컬 경로 없음 |
 | CI 경계 | d682985 run49834434290은 계정 결제/지출 한도 관련 setup 시작 전 실패·다른6잡 skipped. T277-81/기존 질문으로 처리 중이며 이전2a0e81e 실제 baseline 성공은 현 head 성공 대체가 아님. 새 문서 head CI는 별도·신규 모델 실검증 미실행 |
 | 제안4 로컬 절차 | `python3 /tmp/t27779-r117-v1.py`의 R117 원문·5bc1f66 투영/hash·이전7f7 구분·지정 schema·수정조건20항목·개인 경로 제거/이전 source 근거 보존·로컬 scope 대조 성공. `python3 scripts/ci/check-planning.py` 작업 base 검사·`python3 -m unittest -v scripts/ci/test_scope.py` 7개·`git diff --check` 성공. 원본 대조 차이는 위 인계 메모로 보존하며 신규 DB 실행 성공으로 판정하지 않음 |
+
+## 제안 5 지정df2157c8 — 두 원본 메모 해소
+
+출처는 직전 문서판fe78c926·기획 #90 지정df2157c8, 개발 총괄 원본 인계msg_faec558193f8·전달msg_767b6819dd87이다. 이전 제안4/5bc1f66의 두 메모를 현재 미정으로 남기지 않는다. 새 [증거 JSON](evidence/T277-79-policy-convergence-inputs.json)에 지정판별 Git blob/SHA-256·원장 전이/사례 원문·판정과 관찰 시각을 보존한다.
+
+| 대조·절차 | 결과·후속 경계 |
+| --- | --- |
+| 지정판/원장 투영 | `git show df2157c8:docs/SERVICE_SPEC.md`와 같은 판 planning/index.json의 부록 A~D 투영·service_spec SHA-256 일치. 이전5bc1f66/7f7ed642도 각각 투영/hash를 확인하여 입력을 혼용하지 않음 |
+| 주문 전이 메모 해소 | TRN-ORD-35(발주대기→매칭필요)·TRN-ORD-36(발주보류→매칭필요), SCN-ORD-18/19가 추가됨. 열린 차수 제외·매칭 필요 사유, 전송 시작 차수/기발주 보호. 열린 클레임/보류 표시 유지·클레임 종료만으로 발주 재개 금지·재연결 TRN-ORD-03의 열린 클레임 유무별 보류/대기 대조 |
+| 이름 비교 범위 메모 해소 | TRN-MAP-05 목록 비교는 같은 줄에 처음 오는 판매만. 기존 A→B는 목록 B로 우회 불가. 신규 unknown-name은 저장행 재확인필요 시작·새 주문 TRN-ORD-02 매칭필요·줄 연결됨/현재 parent 유지, 별도 초기 전이 불필요. Q03의 재확인필요만 있는 줄 제외 유지 |
+| 대안·불변식 범위 | C안의 논리 열/관계 표·기존 FK·확인 이름 목록·잠금/소비자·V2 기본 범위는 유지. SCN-MAP-07/09/10은 이전5bc1f66과 동일 원문. 현 schema는 지정1810f11=base=직전fe78c926=작업 파일이며 TRN-ORD-35/36·새 모델은 미구현 |
+| V1 실행 | `python3 /tmp/t27779-policy-convergence-v1.py`가 지정판/투영/hash·전이/사례 의미·문서 경계·기존 증거 불변·문서 영향/로컬 링크를 정적 대조해 19항목 성공·로컬 문서 링크84개 누락0을 확인. 일회성 조사 도구이며 제품 시험 아님. 재현 원본/조건은 증거 JSON의 latest_policy_sources·policy_transitions/scenarios·static_checks에 고정 |
+| 저장소 로컬 절차 | `python3 scripts/ci/check-planning.py`는 작업 base 기획의 원장/부록/hash 검사, `python3 -m unittest -v scripts/ci/test_scope.py`는 영향 판정 회귀7개, `git diff --check`는 공백 검사. 세 명령 종료0, 영향 판정 회귀7개 성공. 새 지정판 검사는 바로 위 별도 git show 원본으로 수행 |
+| 후속 실제 인수 | 현 DB에는 두 주문 전이가 없고 listing_initial은 발견됨만 허용. TRN-ORD-35/36·클레임/재연결·TRN-MAP-05 저장행 시작 의미를 제한 경로/guard·사건·mutation/fixture가 소비하도록 후속 구현하고 V2 경합/음성 시험을 공식 체인에서 실행해야 함. 별도 초기 전이 ID나 guard 우회로 대체하지 않음 |
+| CI·최종 관문 | 직전fe78c926의 run49839718257은 계정 결제/한도 annotation으로 setup steps0 failure·나머지6잡 skipped. 이전2a0e81e baseline 실제 성공도 새 head 성공 대체가 아님. 새 문서 head CI는 PR 보고에 별도 관찰하고 계정/예산/CI 변경·무의미 재실행은 하지 않음 |
+
+#90은 관찰 시 OPEN·미병합이다. 지정df2157c8를 포함한 #90 main 반영·계정/CI 해소 뒤 같은 현 head 필수7잡 실제 성공·개발 총괄 최종 검수는 남는다. 이번 V1을 DDL/데이터·앱/API·잠금/성능·운영 실행 검증이나 원장 완료/병합/개방 승인으로 확대하지 않는다.
