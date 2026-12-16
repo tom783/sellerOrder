@@ -1,0 +1,98 @@
+{
+  "branch": "tom783/T277-71-shared-shell",
+  "sourceCommit": "ed0cb8258b554c1826b83bb5f352933aae1f6ac6",
+  "baselineCommit": "7c417531a5fa1574b24254833758608dc1d2040a",
+  "approval": "DEC-037 ④",
+  "figma": "https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=394-60247",
+  "runtime": "production standalone / Chromium / fixture HTTP boundary except state-real-api-error.png",
+  "captures": [
+    {
+      "file": "desktop-bottom.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "06c27607410734597250c53a30599651bf07bacb4bb70a71388ae6b2aac94a93"
+    },
+    {
+      "file": "desktop-picker.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "af5d1e408c1133432d6c0a457c14e9abf93be1fbea8bf582988e924edeccc742"
+    },
+    {
+      "file": "desktop-top.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "510c9e2af46b41015ae5fb16d9ae9fa83cbd99abad4de3dac830f68d428156eb"
+    },
+    {
+      "file": "mobile-320-top.png",
+      "viewport": {
+        "width": 320,
+        "height": 844
+      },
+      "sha256": "e04c225b411d02f97451b7a491a1a01dfb2dba4acc6daae379451f2073755b34"
+    },
+    {
+      "file": "mobile-390-bottom.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "e2efa4f34ac511c9bc02fd74f168f68164b4da30ac82cf92562a2a4f25b75c65"
+    },
+    {
+      "file": "mobile-390-top.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "8388e823f88324a0c5b520fca5695077d041a8dcaf50b8e4a4f1a84fe65159d3"
+    },
+    {
+      "file": "mobile-picker.png",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "962108d15359342c16afc4588991feea12a22cb101f73d65aa0cf09aa0bcf5e4"
+    },
+    {
+      "file": "state-empty.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "a949b423ceec2eb1233a20b0a18d7e66420e8708481d8c0be14c73870a7455ff"
+    },
+    {
+      "file": "state-error-503.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "cb504d60045a64d8ddfe9070c2e3536049113bcf9bf703f04745ccc44a1825eb"
+    },
+    {
+      "file": "state-loading.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "73fa4194bbc6eea5ac0371b951af75b09181f4d631cd57086f3016854a4975e0"
+    },
+    {
+      "file": "state-real-api-error.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "sha256": "9a966f6c4730413b394d841f2a068ab6eea6e02aecbead341cbf25a6c2a547ba"
+    }
+  ]
+}
