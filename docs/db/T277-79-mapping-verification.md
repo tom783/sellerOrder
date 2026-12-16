@@ -1,9 +1,9 @@
 # T277-79 V1 정적 대조·검토 기록
 
-본 것: [PR #86 R116 검토판 2a0e81e](https://github.com/tom783/sellerOrder/commit/2a0e81e45d5834b941d5003d04e65faf158856f6) · [기획 main 병합판38cbcbaf](https://github.com/tom783/sellerOrder/commit/38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
+본 것: [PR #86 R117 검토판 d682985](https://github.com/tom783/sellerOrder/commit/d6829856b4b066ce17ff7535e31d208673c991e0) · [최신 지정 기획5bc1f66](https://github.com/tom783/sellerOrder/blob/5bc1f66eed1d0bf1e0c4a51eae10d428435a0380/docs/SERVICE_SPEC.md) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
 
-판: 제안 3 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
-최초 입력은 [초안 1 증거](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json), R114/R115 당시 대조는 [초안 2 증거](evidence/T277-79-review-inputs.json)로 보존한다. 현재 R116·기획 main 동일 blob·기존 baseline CI·정적 검사는 [초안 3 증거](evidence/T277-79-r116-inputs.json)다. 신규 모델 실행·최종 수렴 승인은 아니다.
+판: 제안 4 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
+최초/이전 회차의 [입력](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json)·[제안2](evidence/T277-79-review-inputs.json)·[제안3](evidence/T277-79-r116-inputs.json)은 당시 근거로 보존한다. 현재 R117·이름/해제 최신 정책·이름 목록/이력 저장·개인 경로 제거·정적 대조는 [제안4 증거](evidence/T277-79-r117-inputs.json)다. 신규 모델 실행/최종 수렴 승인은 아니다.
 
 ## 지정판과 base provenance
 
@@ -19,6 +19,8 @@
 | 추가 기획 #87 | [main SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668/docs/SERVICE_SPEC.md)와 planning/index.json의 blob은 지정 head08dd634와 각각 동일. 현재 MERGED·merge38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668 확인. 종전 OPEN은 초안 2 당시 상태로만 남김 |
 | R116 지정 API | draft.8 main0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba·#83 draft.10 a1fd7158624715c2bf32f7643b3bc01b7c9e5c14의 지정 파일 blob/hash 고정. #83 86dcc2e도 SCR-05 쓰기 경계 유지가 확인됐지만 신규 그룹 쓰기는 별도 API 개정판 필요 |
 | R116 원문 | DB 검토 head2a0e81e45d5834b941d5003d04e65faf158856f6의 V1 조건부 동의. 원장 answered 원문/시각을 직접 확보. P2-NEW 신규 listing의 다중 이름 근거 재사용 한 건 미결·개방 금지, 전체 잠금 구현은 실제 PG17 검증 전 |
+| R117/최신 전달 | DB headd682985의 조건부 최종 검수. 지난 7지적·C안/FK·P1/P3·잠금/소비자·V2 범위 유지, 이름 목록·해제 효과·개인 경로 3건 보완. R116의 미발주 유지 제안을 기획 확정으로 쓴 오류는 R117이 미정으로 정정했고 후속 지정5bc1f66이 복귀/제외/보호를 확정 |
+| #90 두 지정판 | 이름 목록 지정7f7ed64271a51bc67d0e7bc9206151b5c1f0b368과 최신5bc1f66eed1d0bf1e0c4a51eae10d428435a0380을 각각 읽음. 현재 원본은5bc1f66의 BR-007③④/TRN-MAP-02·05·06·07/SCN-MAP-09·10. #90 관찰 시 OPEN·미병합, 7f7ed642는 최신 해제 답 대용 아님 |
 
 DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사실에 맞춰 정리했다. 기존 draft.14의 조회 의미는 유지하고, draft.15 §17과 변경안은 제안/검토 대기로 구분했다.
 
@@ -35,13 +37,13 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 ## V1 정상·음성 수용 대조표
 
-아래의 “기대”는 기획/제안의 논리 대조다. **신규 parent/child 모델과 잠금의 실제 SQL·음성·race·성능 시험은 미실행**이다. 기획 #87은 main 반영됐고 R116은 조건부 동의이며 P2-NEW 한 건과 최종 검수가 남았다. 이전 head CI에서 실제 실행된 기존 DB baseline 회귀와 신규 제안 검증을 구분한다.
+아래는 최신5bc1f66과 저장 제안의 V1 대조다. 신규 parent/child/이름 목록/해제 이력·잠금의 실제 SQL/음성/race/성능 시험은 미실행이다. P2-NEW는 이름 목록 정책으로 해소됐고 해제 효과도 최신 답으로 확정됐으나 #90 main·현 head CI/최종 검수는 남았다. 이전 baseline CI와 신규 제안 검증을 구분한다.
 
 | 사례 | 조회/저장·주문 기대 | 현행→C안·판정 |
 | --- | --- | --- |
 | 같은 seller/source·외부 ID·옵션, listing A/B·각 주문 존재 | 표시줄 1, 승인 parent 1, child A/B 2, 주문은 각각 자신의 child 참조 | 현행 UNIQUE+fk_277 미충족, 제안 §3~4가 대응 |
 | 외부 ID NULL·같은 상품명/옵션·다른 자체 key 2개 | 표시줄 1, raw_name parent 1·child 2, 주문마다 올바른 child | 현행 NOT NULL/원문 규칙 부재, C안 shape+부분 UNIQUE 제안 |
-| 승인 뒤 같은 K·단일 승인 이름 근거의 신규 listing/주문 | BR-007의 같은 값 자동 적용 계획은 유지. 현재 parent/승인 근거·자기 child를 검사 | 다중 이름 재사용은 아래 P2-NEW 별도 차단. 전체 자동 생성 writer는 최종 계약/별도 구현 전 개방하지 않음 |
+| 승인 뒤 같은 K·목록의 이름 B로 처음 들어온 listing | 활성 parent의 확인한 이름 목록 B 정확값을 참조해 자기 child 생성/자동 적용 | SCN-MAP-09로 허용 답. child의 tenant/parent/name ID/원문 FK, 그룹 수를 이름 행 수로 늘리지 않음. 최종 계약/실제 구현 전 개방하지 않음 |
 | 외부 ID 문자열 `감귤` vs ID NULL·상품명 `감귤` | 같은 옵션이어도 2줄·다른 parent 영역 | discriminator+shape로 문자열 충돌 분리 |
 | 상품명 `ABC`/`abc`, `감귤`/`감 귤`(ID 없음) | 각각 2줄·서로 다른 승인 K | 정규화 금지·C 비교 제안 |
 | 옵션 `블랙/L`/`블랙 / L`, `L`/`l`, `''`/공백 | 모두 서로 다른 정확값. 빈 옵션끼리는 같음 | 같은 비교를 그룹/UNIQUE/조회/자동 적용이 공유해야 함 |
@@ -54,8 +56,9 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | rule 참조가 있으나 listing/option이 NULL | NOT VALID CHECK 설치 후 새/변경 쓰기부터 거부, 기존 위반 확인·승인된 보정 전 VALIDATE/개방 불가 | NOT VALID→기존 검증→VALIDATE 제안. 실제 engine 거부/upgrade 시험 후속 |
 | ID·옵션 동일, 새 listing 상품명만 다름 | 승인 당시 frozen 근거와 다르면 자동 중지·재확인필요/새 주문 매칭 필요·기존 연결 유지·기발주 불변 | P2·TRN-MAP-05/SCN-MAP-07. 현재 대표행/이관 시점 이름을 과거 근거로 쓰지 않음 |
 | 기존 listing 이름 A→B, 같은 parent의 다른 listing에 B가 이미 승인됨 | 자신의 승인판 A와 비교하므로 변경 중지. 다른 listing 근거를 빌려 자동 승계하지 않음 | R116이 수용한 확정 중지 사례. 이를 다시 정책 질문으로 올리지 않고 신규 별도 B의 재사용만 확인 |
-| 같은 K의 A/B를 각각 실제 확인한 뒤 처음 나타난 별도 listing B | **P2-NEW 기획 확인 한 건:** B 근거 재사용 허용은 확정하지 않음. 그 자동 적용/child 생성은 닫힘 | 기존 A→B 중지와 구분하여 두 사례/영향을 기획에 확인. 대표 이름으로 일부 근거를 자의적으로 고르지 않음 |
-| UI에는 대표 A만 보였는데 구성행 B도 seller_confirmed로 저장 | 거부. 해당 승인에 실제 표시/확인한 원문만 허용 | R116 조건. legacy_verified는 같은 승인판의 당시 원문만, 현재/automatic_copy/새 parent로 옛 근거 자동 승계 거부 |
+| 같은 K의 원문 A/B가 있는데 UI는 대표 A만 표시 | 전체 이름 표시/확인 전제 불충족. B를 확인 이름으로 자동 채우지 않음 | 최신 연결 계약은 전체 원문 집합을 표시·잠금 후 재대조·정확값 저장해야 함. 대표 displayProductName 하나는 승인 증거가 아님 |
+| 처음 본 이름 C, TRN-MAP-06 명시 확인 전/후 | 전에는 재확인필요/새 주문 매칭 필요, 후에는 같은 parent 이름 목록에 append·필요한 child/사건/receipt 원자 저장 | 부모 출력 승인 불변, 추가 sequence/actor/시각/receipt·tenant/parent 귀속. K/옵션 변화는 이름 추가로 우회하지 않음 |
+| 같은 이름/같은 접수 반복·현재/automatic_copy로 이름 추가 | 기존 멤버십의 actor/시각 불변·무중복 재생, 자동 추가 거부 | name_exact/C UNIQUE·명시 추가 경로·동일 이름 재확인 event 분리. 퇴역 parent 추가/자동 적용·옛 목록 새 parent 자동 승계 거부 |
 | ID 없는 경로에서 이름/옵션 정확값 변경 | 새 K의 발견됨 줄+이전 연결 제안, 이전 규칙 자동 적용 없음 | P2의 ID 없음 분기, exact 키/표시줄 동치 유지 |
 | 같은 K를 동시에 같은/다른 옵션으로 승인 | 활성 승인 1, 현재 listing child 1. stale 승인 충돌/전체 무변경 | source 잠금+UNIQUE+CAS 제안. 실제 race 미검증 |
 | 표시줄 조회 뒤 새 구성원 추가/원문 변경 | 구성 집합 재검사, 예상 밖 행을 조용히 포함하거나 누락하지 않음 | 집합 변경 시 무변경 충돌 제안, API 표현/잠금 순서 수렴 대기 |
@@ -67,7 +70,9 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | legacy 승인 당시 이름 근거 없음·한 listing 다중 활성 | 이름을 지어내지 않음·자동 적용 차단, 중복은 자동 병합 없이 이관 중단 | 실제 데이터 미조사. 보존 backfill/재시작/중단 시험 후속 |
 | 새 그룹 최초 요청에 applyFuture=false 또는 새 구버전 단일 쓰기 | 새 그룹 필드 제거·최초 false422 VALIDATION_FAILED. 신규 구버전 쓰기는 전환 안내 포함 명시 오류. true로 고치지 않음 | 유효한 과거 접수만 구 200 Listing/RowReceipt 원 응답으로 재생. 새 그룹 결과/일괄 원자성 단위와 API/client 전환이 별도 개정 필요 |
 | 연결 완료라 연결 필요 목록에 없는 줄의 해제 | 인가된 연결 상세에서 현재 승인판/쓰기 대상을 확인 후 parent+전체 현재 child 원자 퇴역 | 목록 포함 여부를 쓰기 권한으로 삼지 않고 읽기 snapshot ID만으로 쓰지 않음 |
-| 줄 전체 해제 뒤 같은 K 신규 listing/주문 | 과거 주문 참조·기발주 보존, 이후 자동 child/연결 없이 연결 필요. **해제만으로 기존 미발주 주문 일괄 재지정 없음** | P3·TRN-MAP-07/R116. 최종 계약·새 API/DB 준비 전 해제/자동 생성 개방 금지 |
+| 연결 X의 미발주5건·열린 차수 포함 해제 확인/취소 | 먼저 영향 n건/기발주 유지 확인. 취소 무변경, 확인 후 매칭 필요·열린 line 종료/assignment 해제·제외 사유 매칭 필요. 옛 X로 발주 안 함 | 최신 SCN-MAP-10. 현재 rule/옵션 NULL·원 주문/listing 식별 유지·이전 연결 typed event FK 보존 제안, 사건/receipt/공유 root 단일 commit |
+| 전송 시작 차수/기발주가 섞이거나 확인 뒤 전송 상태 변화 | 보호 주문의 FK/membership/이행·차수 snapshot 유지. ID집합/전송 판 변화는 무변경·재확인 | 단순 미발주 판정으로 보호 대상 변경 금지. 실원본 필드/전이/Job 판 인수와 전송/해제 경합 시험 필요 |
+| 퇴역 parent/child를 참조하는 보호 주문 vs 해제 대상 NULL shape | 보호 주문 fk_277 유지, 해제 대상 rule/옵션 함께 NULL·이전 tuple은 새 typed event FK 참조 | 현 state_events에 그 detail은 아직 없음. 귀속 guard·기존 이벤트 NULL 유지·새 FK/retention 파기 graph·변이 시험 후속 |
 
 ## 실행한 로컬 절차·미실행
 
@@ -89,7 +94,7 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 이번 변경은 DB.md 머리말/§3.2 인계/§17과 docs/db 문서·증거로 한정한다. API.md/OpenAPI·repository/query/transaction·seed/fixture·schema/DDL/migration·CI는 변경하지 않았다. 정책 원본·다른 주인 위키도 바꾸지 않았다.
 
-R116 조건과 main38cbcbaf 반영·P2-NEW 단일 기획 질문/두 사례·후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. 코디네이터가 API 두 회 검토 후 남은 이 한 건과 같은 head의 개발 총괄 최종 검수를 묶어 요청한다. C안/FK를 다시 묻거나 이 워커가 추가 원장/대외 질문을 만들지 않는다. 답한 판/조건을 반영하기 전 계약 확정·원장 완료·병합·DDL·writer/자동 child 개방은 하지 않는다.
+R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. 이미 답한 이름/해제 정책·C안/FK/충분 판정 범위를 다시 묻지 않는다. #90 두 정책 main·현 head 필수CI7잡 실제 성공·같은 head 개발 총괄 최종 검수 전 계약 확정·원장 완료·병합·DDL·개방은 하지 않는다. 계정 차단은 T277-81/기존 질문에서 처리하며 결제·예산/CI 우회·무의미 재실행을 하지 않는다.
 
 ## 제안 2 당시의 수정 조건별 정적 대조 — 역사 기록
 
@@ -109,7 +114,7 @@ R116 조건과 main38cbcbaf 반영·P2-NEW 단일 기획 질문/두 사례·후�
 
 초안 1 head0834a4c의 run49825947733이 문서 분기였다는 기록은 그 실행에 한정한다. 후속 head2a0e81e의 CI는 아래 실제 baseline 실행으로 정정/추가하며, 현재 제안 모델 시험으로 확대하지 않는다.
 
-## 제안 3 R116·기획 병합판·baseline CI 대조
+## 제안 3 당시 R116·기획 병합판·baseline CI 대조 — 역사 기록
 
 | 근거 | 이번 확인/남은 경계 |
 | --- | --- |
@@ -122,3 +127,16 @@ R116 조건과 main38cbcbaf 반영·P2-NEW 단일 기획 질문/두 사례·후�
 | CI run49830062281 | [실행 링크](https://github.com/tom783/sellerOrder/actions/runs/49830062281), head2a0e81e45d5834b941d5003d04e65faf158856f6 일치·completed/success·7잡SUCCESS를 직접 재조회. integration의 PG17 migration/db:verify/db:verify:migrations/retention/schema/types 단계 각각 success, 실행 범위 밖 단계 skipped 확인. 실제 기존 baseline 회귀 성공이며 문서 분기 아님 |
 | 새 제안 검증 | 새 parent/child·shape·생성 근거/잠금 DDL이 없으므로 위 baseline CI가 신규 모델을 시험한 것은 아님. 이번 문서 V1과 후속 실제 DB V2/표적 변이/보안·파기 graph 검증을 구분 |
 | 제안 3 로컬 절차 | `python3 /tmp/t27779-r116-v1.py`의 지정판/원장/병합 blob·투영/hash·세 쓰기 operation 경계·수정조건17항목 정적 대조 성공. `python3 scripts/ci/check-planning.py`는 작업 base도 별도로 검사해 성공, `python3 -m unittest -v scripts/ci/test_scope.py` 7개 성공·`git diff --check` 공백 오류 없음. 결과는 초안3 증거 JSON이며 제품/신규 DB 실행 시험이 아님 |
+
+## 제안 4 최신 두 정책·저장/해제 대조
+
+| 범위 | 판정·한계 |
+| --- | --- |
+| 이름 정책 해소 | #90 최신5bc1f66에 초기 전체 이름 표시/확인·새 known-name 자동·unknown 재확인/명시 추가가 있음. P2-NEW 미정/다중 이름 재사용 금지 표시는 제안3 당시 기록으로만 보존 |
+| 최소 관계/이력 | mapping_approval_names의 exact UNIQUE·tenant/parent·승인 actor/시각/receipt/출처·sequence·불변 append·child-name FK 제안. 같은 이름 재확인은 멤버십 수정 없이 event/receipt, parent 출력 승인 불변. legacy_unknown·퇴역·자동 확장 금지와 API 전체 표시/TRN-MAP-06 소비 연결 |
+| 해제 오류 정정 | 제안3의 기존 미발주 유지/재지정 없음은 R116 제안이지 기획 확정이 아니었음. R117의 미정 정정 뒤 최신5bc1f66 SCN-MAP-10이 매칭 필요 복귀·열린 차수 제외/전송 시작·기발주 보호를 확정. 현재 계약은 최신 답이며 중간 미정/추천안을 채택한 것으로 쓰지 않음 |
+| FK/NULL/보호 | 대상 현재 rule/옵션 함께 NULL·식별 유지·현재 이행 매칭 필요·열린 차수 제외와 이전 연결 typed event FK 보존은 저장 제안. 보호 주문은 퇴역 child를 기존 fk_277로 참조. 새 typed detail은 현재 schema에 없으며 실제 전이/SQL/retention 인수가 필요 |
+| 원본 대조 차이 | TRN-MAP-05의 확인 이름 전체 비교 일반 문구와 R117의 기존 A→B 보호 범위를 인계. SCN-MAP-10의 복귀 효과와 달리 BEH-ORDER에는 현재 발주대기/보류→매칭필요 전이가 없고 신규 unknown-name 초기/전이 경로도 DB guard 인수 필요. 임의 전이 ID/guard 우회나 기획 파일 수정 없음 |
+| 개인 경로 제거 | 최초 inputs.json의 workspace/flush 위치를 PR·고정판/작업 참조로 대체. source blob/hash·R110~112 원문/당시 schema 비교는 보존. 제안4 증거에도 개인 로컬 경로 없음 |
+| CI 경계 | d682985 run49834434290은 계정 결제/지출 한도 관련 setup 시작 전 실패·다른6잡 skipped. T277-81/기존 질문으로 처리 중이며 이전2a0e81e 실제 baseline 성공은 현 head 성공 대체가 아님. 새 문서 head CI는 별도·신규 모델 실검증 미실행 |
+| 제안4 로컬 절차 | `python3 /tmp/t27779-r117-v1.py`의 R117 원문·5bc1f66 투영/hash·이전7f7 구분·지정 schema·수정조건20항목·개인 경로 제거/이전 source 근거 보존·로컬 scope 대조 성공. `python3 scripts/ci/check-planning.py` 작업 base 검사·`python3 -m unittest -v scripts/ci/test_scope.py` 7개·`git diff --check` 성공. 원본 대조 차이는 위 인계 메모로 보존하며 신규 DB 실행 성공으로 판정하지 않음 |

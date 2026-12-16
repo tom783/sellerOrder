@@ -1,6 +1,5 @@
 {
   "observed_at": "2026-12-16T14:56:03.772681+00:00",
-  "workspace": "/Users/hellground/orca/workspaces/sellerOrder/T277-79-mapping-contract",
   "branch": "tom783/T277-79-mapping-contract",
   "base": "ac2efdbad3a214260686272da5108018274114d1",
   "specified_schema": {
@@ -82,7 +81,12 @@
       "who": "데이터베이스 설계",
       "text": "SCR-05는 외부 ID가 있으면 판매처·상품 ID·옵션 원문, 없으면 판매처·상품명·옵션 원문 정확값으로 표시줄을 묶고 목록·전체 수가 같은 집합을 쓴다. 승인 규칙 저장은 후속 계약 대상(PR #81).",
       "flushed_at": "2026-12-16T14:48:59Z",
-      "flushed_into": "~/orca/workspaces/sellerOrder/T277-73-work-shell"
+      "flush_owner_reference": "T277-73 기존 flush 소유, PR86에 중복 수록하지 않는 코디네이터 지시"
     }
-  ]
+  ],
+  "artifact_reference": {
+    "pr": "https://github.com/tom783/sellerOrder/pull/86",
+    "initial_review_head": "0834a4ceefb3a9a4a2e8d58530e65cee60a3604f",
+    "location_note": "R117 조건에 따라 개인 경로 대신 PR·고정판으로 식별하며 source blob/hash와 비교 근거는 보존"
+  }
 }
