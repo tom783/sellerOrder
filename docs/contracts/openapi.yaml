@@ -30864,7 +30864,6 @@ components:
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
       description: 단순 접수. 등록/결제완료를 표시하지 않는다. 다른 제출·개인정보 조회 경로 없음.
     ProductPage:
-      description: T277-80 생성 타입 불일치 탐지 시험용 설명. 이 변경은 병합하지 않는다.
       type: object
       additionalProperties: false
       required:
@@ -30891,7 +30890,7 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-      description: 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다.
+      description: 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. T277-80 생성 타입 불일치 탐지 시험이며 병합하지 않는다.
     OptionPage:
       type: object
       additionalProperties: false
