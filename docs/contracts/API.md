@@ -1693,6 +1693,8 @@ YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노
 - 새 `listProducts(sort=work_priority)` 공급자는 `ProductPage.workSort`와 각 행 `Product.workSortRevenue`를 반드시 제공한다. 기존 sort 응답에서는 생략할 수 있다.
 - 새 `listProducts` 공급자는 sort·검색·페이지와 무관하게 `ProductPage.connectionSummary`를 제공한다. SCR-05 전용 `listListingConnectionRows`는 별도 읽기 모델을 반환하며 기존 `listListings`를 바꾸지 않는다.
 - 새 `getProduct` 공급자는 `Product.nextDispatch`, 새 `getDashboard` 공급자는 `Dashboard.counts`를 반드시 제공한다. 목록의 상품 응답에 nextDispatch를 강제하지 않는다.
+- `listProducts`와 `listOrders`는 cursor의 기존 보존 창이 만료되면 `410 CURSOR_EXPIRED`를 반환하는 계약을 포함한다. 잘못된 cursor의 `400 INVALID_CURSOR`와 구분하며, 만료 뒤에는 목록 전체를 재동기화한다.
+- 상품 검색 `listProducts.q`가 공백뿐이어서 앞뒤 공백 제거·정규화 뒤 빈 값이 되면 `400 BAD_REQUEST`다. q를 생략해 기존 목록을 읽는 경우와 구분한다.
 - 엄격한 구 응답 검증기는 가산 필드에도 실패할 수 있다. 현재 웹은 Zod 소비 projection으로 새 필드를 허용하며 기존 컴파일/fixture 회귀로 확인한다. 새 UI 기능은 생성 타입이 있다는 이유만으로 개방하지 않고 새 공급자 지원을 확인한다.
 
 ### 상품 목록과 고정 정렬 snapshot

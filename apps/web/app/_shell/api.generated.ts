@@ -399,7 +399,7 @@ export interface components {
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
             otherTodos: components["schemas"]["CountObservation"];
         };
-        /** @description knownの0だけ確認された0。必要な対象範囲の収集/完全な集計が未確認ならuncollected・value/asOf=null・stale=true。確認済みの過去snapshotはknown・stale=true・実際のasOfで表し現在値と呼ばない。Dashboard.asOfは応答評価時刻であり収集成功時刻の代用ではない。新しい鮮度閾値は作らず既存の接続状態/最終成功・収集範囲を再利用する。 */
+        /** @description known의 0만 확인된 0이다. 필요한 대상 범위의 수집/완전한 집계가 미확인이면 uncollected·value/asOf=null·stale=true다. 확인된 과거 snapshot은 known·stale=true·실제 asOf로 표현하며 현재값이라고 부르지 않는다. Dashboard.asOf는 응답 평가 시각이며 수집 성공 시각의 대용이 아니다. 새로운 신선도 임계값을 만들지 않고 기존 연결 상태/최종 성공·수집 범위를 재사용한다. */
         CountObservation: {
             value: number | null;
             /** @enum {string} */
@@ -412,7 +412,7 @@ export interface components {
         TodayDispatchCounts: {
             /**
              * Format: date
-             * @description Dashboard.asOfのAsia/Seoul日付。表示期間from/toとは独立。
+             * @description Dashboard.asOf의 Asia/Seoul 날짜. 표시 기간 from/to와 독립이다.
              */
             date: string;
             total: number | null;
