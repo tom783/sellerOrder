@@ -2,17 +2,17 @@
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clock, Transport } from "./client.ts";
 import { runCli } from "./cli.ts";
 import type { CliIo } from "./cli.ts";
 import { initKeyFile } from "./keys.ts";
-import { mockTransport, SYNTHETIC_TOKEN } from "./mock.ts";
+import { buildFixture, mockTransport, SYNTHETIC_PII, SYNTHETIC_TOKEN } from "./mock.ts";
 
 const now = Date.parse("2026-12-14T03:00:00Z");
 const accessSentinel = ["synthetic", "cli", "access", "sentinel"].join("-");
 const secretSentinel = ["synthetic", "cli", "secret", "sentinel"].join("-");
-const fakeClock = (): Clock => { let t = now; return { now: () => t, sleep: async (ms) => { t += ms; } }; };
+const fakeClock = (start = now): Clock => { let t = start; return { now: () => t, sleep: async (ms) => { t += ms; } }; };
 
 let folder: string;
 let file: string;
@@ -21,7 +21,7 @@ beforeEach(async () => {
   folder = await realpath(await mkdtemp(join(tmpdir(), "sellerorder-toss-cli-")));
   file = join(folder, ".sellerorder", "toss-poc-keys.json");
 });
-afterEach(async () => { await rm(folder, { recursive: true, force: true }); });
+afterEach(async () => { vi.useRealTimers(); await rm(folder, { recursive: true, force: true }); });
 
 /** cli 를 임시 키 파일·모의 전송·가짜 시계로 돌리고 화면에 나간 줄을 모은다. */
 async function cli(argv: string[], overrides: Partial<CliIo> = {}) {
@@ -43,7 +43,7 @@ const fill = (document: unknown) => writeFile(file, typeof document === "string"
 
 /** 화면에 나간 글에 키·토큰·임시 경로·stack 이 없는지. */
 function expectClean(all: string) {
-  for (const secret of [accessSentinel, secretSentinel, SYNTHETIC_TOKEN, folder]) expect(all).not.toContain(secret);
+  for (const secret of [accessSentinel, secretSentinel, SYNTHETIC_TOKEN, ...SYNTHETIC_PII, folder]) expect(all).not.toContain(secret);
   expect(all).not.toMatch(/\n\s+at |Error:|\.ts:\d+/);
 }
 
@@ -58,6 +58,82 @@ describe("cli read", () => {
     expect(result.all).toContain("# 토스 읽기 PoC 결과 — 실제 토스 응답");
     expect(result.all).toContain("총 호출 21회");
     expect(result.all).not.toContain("가림 그물");
+    expectClean(result.all);
+  });
+
+  it("실행일은 실제 날짜와 달라도 주입 시계의 시작일이며 조회 중 자정이 지나도 바뀌지 않는다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2035-01-01T00:00:00Z"));
+    const start = Date.parse("2026-12-14T23:59:59Z");
+    const clock = fakeClock(start);
+    const transport = mockTransport({ now: start });
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const result = await cli(["read"], { clock, transport });
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([]);
+    expect(clock.now()).toBeGreaterThan(Date.parse("2026-12-15T00:00:00Z"));
+    expect(result.all).toContain("- 실행: 2026-12-14 · 환경 prod");
+    expect(result.all).toContain("최근 31일(2026-11-15~2026-12-15");
+    expect(result.all).not.toContain("2035-01-01");
+    expect(result.all).not.toContain("가림 그물");
+    expectClean(result.all);
+  });
+
+  it("합성 배송일이 실행일과 같아도 실행일·조회 기간은 가리지 않고 응답 날짜는 형식만 낸다", async () => {
+    const fixtureNow = now - 2 * 86_400_000;
+    const runDate = new Date(now).toISOString().slice(0, 10);
+    expect(buildFixture(fixtureNow).orders[0]!.shippingDeadlineAt).toBe(runDate);
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const result = await cli(["read"], { transport: mockTransport({ now: fixtureNow }) });
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([]);
+    expect(result.all).toContain(`- 실행: ${runDate} · 환경 prod`);
+    expect(result.all).toContain(`최근 31일(2026-11-14~${runDate}`);
+    expect(result.all).toContain(`날짜 기준(최근 7일 2026-12-08~${runDate}`);
+    expect(result.all).toContain("shippingDeadlineAt: 문자열 · 5건 · null 0 형식 9999-99-99");
+    expect(result.all).toContain("총 호출 21회");
+    expect(result.all).not.toContain("가림 그물");
+    expectClean(result.all);
+  });
+
+  it("응답값이 필드 이름에도 섞이면 결과 본문에서 계속 가린다", async () => {
+    const privateValue = "syntheticPrivateName";
+    const mock = mockTransport({ now });
+    const transport: Transport = async (request) => {
+      const response = await mock(request);
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith("/orders/v2")) {
+        const body = response.body as { success: { results: Record<string, unknown>[] } };
+        for (const row of body.success.results) row[privateValue] = privateValue;
+      }
+      return response;
+    };
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+    const result = await cli(["read"], { transport });
+    expect(result.code).toBe(0);
+    expect(result.all).not.toContain(privateValue);
+    expect(result.all).toContain("results[].■: 문자열");
+    expect(result.all).toContain("가림 그물");
+    expectClean(result.all);
+  });
+
+  it.each(["TOSS_ACCESS_KEY", "TOSS_SECRET_KEY", "access_token"])("%s가 실행일과 같으면 실행일도 비밀값으로 가린다", async (field) => {
+    const runDate = new Date(now).toISOString().slice(0, 10);
+    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel, ...(field !== "access_token" ? { [field]: runDate } : {}) });
+    const mock = mockTransport({ now });
+    const transport: Transport = async (request) => {
+      const response = await mock(field === "access_token" && request.method === "GET"
+        ? { ...request, headers: { ...request.headers, Authorization: `Bearer ${SYNTHETIC_TOKEN}` } }
+        : request);
+      if (field === "access_token" && request.method === "POST") {
+        (response.body as Record<string, unknown>).access_token = runDate;
+      }
+      return response;
+    };
+    const result = await cli(["read"], { transport });
+    expect(result.code).toBe(0);
+    expect(result.all).toContain("- 실행: ■ · 환경 prod");
+    expect(result.all).not.toContain(runDate);
+    expect(result.all).toContain("가림 그물");
     expectClean(result.all);
   });
 
@@ -121,6 +197,26 @@ describe("cli read", () => {
     expect(result.err[0]).toContain(message);
     expectClean(result.all);
     expect(result.all).not.toContain("4242424242");
+  });
+});
+
+describe("cli mock", () => {
+  it("합성 자료와 보고서·조회 창이 같은 주입 시계를 쓰며 키 파일·외부 전송을 쓰지 않는다", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2035-01-01T00:00:00Z"));
+    const transport = vi.fn<Transport>(async () => { throw new Error("외부 전송 금지"); });
+    const clock: Clock = { now: vi.fn<Clock["now"]>().mockReturnValueOnce(now).mockReturnValue(now + 86_400_000), sleep: async () => {} };
+    const result = await cli(["mock"], { transport, clock });
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([]);
+    expect(transport).not.toHaveBeenCalled();
+    expect(result.all).toContain("- 실행: 2026-12-14 · 환경 prod");
+    expect(result.all).toContain("모의 — 키 파일 읽지 않음");
+    expect(result.all).toContain("최근 31일(2026-11-14~2026-12-14");
+    expect(result.all).toContain("쪽 3 · 상품주문 5건");
+    expect(result.all).toContain("총 호출 21회");
+    expect(result.all).not.toContain("가림 그물");
+    expectClean(result.all);
   });
 });
 

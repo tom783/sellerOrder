@@ -329,12 +329,13 @@ export async function runProbes(client: Client, options: { clock: Clock; now?: n
   return { sections, gap01, calls: client.calls, intervalMs: client.limiter.intervalMs, stopped };
 }
 
-export function renderReport(report: Report, header: string[]): string {
+/** 실행 정보·조회 조건은 내부 메타데이터다. 응답에서 만든 결과 줄·표는 합치기 전에 별도로 가린다. */
+export function renderReport(report: Report, header: string[], sanitizeResult: (text: string) => string = (text) => text): string {
   const out = [...header, ""];
   for (const section of report.sections) {
-    out.push(`## ${section.id} ${section.title} — ${section.status}`, ...section.lines.map((line) => `- ${line}`), "");
+    out.push(`## ${section.id} ${section.title} — ${section.status}`, ...section.lines.map((line) => `- ${sanitizeResult(line)}`), "");
   }
-  out.push("## GAP-01 읽기 항목 해소 표", "| 항목 | 시험 | 결과 |", "|---|---|---|", ...report.gap01.map((row) => `| ${row.join(" | ")} |`), "");
+  out.push("## GAP-01 읽기 항목 해소 표", "| 항목 | 시험 | 결과 |", "|---|---|---|", ...report.gap01.map((row) => `| ${sanitizeResult(row.join(" | "))} |`), "");
   out.push(`총 호출 ${report.calls}회 · 마지막 호출 간격 ${report.intervalMs}ms${report.stopped ? ` · 멈춤: ${report.stopped}` : ""}`);
   return out.join("\n");
 }
