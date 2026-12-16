@@ -93,7 +93,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
 | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
 
-- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`(Job 계약 호환)만 돈다. 문서만 바뀐 PR(`docs/**`, `design/**`, `wiki/**`)은 `contract`의 문서 검사만 돈다.
+- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`(Job 계약 호환)만 돈다. 문서만 바뀐 PR(`docs/**`, `design/**`, `wiki/**`)은 `contract`의 문서 검사만 돈다. **문서 폴더 안의 코드 입력(T277-76):** 판정 원본은 `scripts/ci/scope.py`다. ① `docs/contracts/openapi.yaml`(`CONTRACT_INPUTS`)만 바뀌면 `contract`만 돈다. ② `design/base.tokens.json`(`CODE_INPUTS`)은 문서로 보지 않고 코드 변경으로 판정해 setup 의존성 설치·`static`·`unit` 등 전체 검사를 돈다. 근거는 실제로 읽는 곳이다: `scripts/web-tokens.ts`(`pnpm tokens:generate`)가 design/ 파일 중 이 하나만 읽어 `apps/web/app/tokens.css`를 만들고, `apps/web/app/_shell/contracts.test.ts`(unit)가 같은 파일로 생성 결과와 `tokens.css` 일치를 검사한다. `scripts/ci/test_scope.py`가 문서 폴더 밖 코드가 문자열로 읽는 `design/` 파일 집합과 `CODE_INPUTS`를 대조하므로, 코드가 다른 design/ 파일을 읽게 되면 목록을 고치기 전까지 setup이 실패한다. 그 밖의 `design/**`(README·feedback·map.json·blocks)·`docs/**`·`wiki/**`·`*.md`는 그대로 문서 전용이다. 발단: [PR #78](https://github.com/tom783/sellerOrder/pull/78)이 토큰 원본을 바꿨는데 문서 전용으로 분류돼 static·unit이 생략됐다([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)). 증명: 토큰 원본만 바꾼 시험 [PR #79](https://github.com/tom783/sellerOrder/pull/79)(main `0dfacb5` 반영) [run 49826767214](https://github.com/tom783/sellerOrder/actions/runs/49826767214)은 7잡 모두 성공이다. setup·static의 문서 전용 단계는 skipped, setup 의존성 설치·static 정적 검사 실행, unit에서 apps/web vitest 4파일 20건 통과(`app/_shell/contracts.test.ts` 4건, 웹 토큰 동기화 포함). (첫 run [49820886632](https://github.com/tom783/sellerOrder/actions/runs/49820886632)는 `tools/toss-poc` 시계 의존 실패로 apps/web vitest가 중단됐고 T277-78/[PR #84](https://github.com/tom783/sellerOrder/pull/84)로 고쳐졌다.) 순수 문서(`design/README.md`)만 바꾼 대조 [PR #80](https://github.com/tom783/sellerOrder/pull/80) [run](https://github.com/tom783/sellerOrder/actions/runs/49820910459)은 문서 전용 단계로 생략.
 - 같은 브랜치의 이전 실행은 `concurrency: cancel-in-progress`로 끊는다.
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
@@ -358,6 +358,12 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-10 보완 — 토큰 원본 문서 전용 제외 (T277-76)
+
+| 위치 | 바뀐 것 | 근거 |
+|---|---|---|
+| 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | `design/base.tokens.json`을 `CODE_INPUTS`로 두어 문서 전용에서 제외(코드 변경과 같은 전체 검사). 코드가 읽는 design/ 파일과 목록 대조 시험 추가. 다른 문서 전용 동작은 그대로 | PR #78 문서 전용 오분류([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)), 시험 PR #79 run 49826767214·#80 run 49820910459(3절) |
 
 ### draft-9 → draft-10 — preflight 실행 신원 상태 구분 (T277-69)
 
