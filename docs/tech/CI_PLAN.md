@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 확인일: **2026-12-15 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -89,7 +89,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
 | `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
 | `integration` | **PG 17.12** 서비스 컨테이너로 마이그레이션 적용 → DB 검사 5단계(`db:verify`·`db:verify:migrations`(병합 migration SHA-256·clean install·drift·보관 revision down 거부)·`db:verify:retention:suite`(보관 22그룹·경합 5그룹·upgrade·격리 복원·55000 차단)는 네트워크 없는 socket 전용 PG 17.12 격리 컨테이너에서 각각 새 빈 DB로, `db:schema:check`·`db:types:check`는 서비스 DB; T277-25) → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 8·11절) |
-| `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
+| `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
 | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
 
@@ -121,6 +121,19 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **앱 쪽 계약:** `ci:e2e-smoke`는 Chromium 설치·앱 기동·2샤드 실행을 맡고(`PLAYWRIGHT_PROJECT`·`PLAYWRIGHT_SHARDS` 소비, [구축 기록](CI_T277_11.md)), 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
 - 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
 - **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
+
+### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
+
+`contract` 잡의 의존성 설치 뒤에 `pnpm api:web-types:check`를 독립 단계로 실행한다. `scripts/web-api-types.ts`가 OpenAPI의 읽기 모델로 재생성한 바이트와 `apps/web/app/_shell/api.generated.ts`를 읽기 전용으로 대조하며, 다르면 실패한다. 기존 `within-budget.sh`의 공유 870초 마감과 잡 상한 4분을 그대로 적용한다.
+
+위치를 `contract`로 정한 이유는 `docs/contracts/openapi.yaml`만 바뀌어도 `scope.py`의 `CONTRACT_INPUTS`에 따라 `contract=true`여서 이 단계가 실행되기 때문이다. `scripts/web-api-types.ts`·`apps/web/app/_shell/api.generated.ts`는 코드 경로라 각각 단독 변경에서도 `code=true`·`contract=true`다. 경로 판정 변경은 필요 없다. `tokens:check`는 추가하지 않는다. `unit`의 `apps/web/app/_shell/contracts.test.ts`가 같은 `tokenCss()`로 토큰 원본 전체와 생성 CSS 바이트를 이미 대조하고, 토큰 원본 단독 변경도 전체 검사 대상으로 보장돼 중복이다(3절 T277-76).
+
+| 원격 증거 | 실행·대상 | 결과·소요 시간 |
+|---|---|---|
+| 불일치 차단 | 별도 draft [시험 PR #89](https://github.com/tom783/sellerOrder/pull/89), head `9f7359df6fb501e04467c03bf4a952eca1b02249`의 [실패 run](https://github.com/tom783/sellerOrder/actions/runs/49831173843) | `ProductPage` 설명 한 줄만 바꾸고 생성물은 유지. setup 의존성·static·unit 본 검사는 생략돼도 `contract`의 재현 단계는 실행돼 **1초**, “웹 읽기 타입이 OpenAPI 원본과 다릅니다.”·종료 코드 1로 실패. 생성 시각부터 마지막 잡 종료까지 **41초**, setup 시작부터 **38초** |
+| 원본 일치 | 작업 [PR #88](https://github.com/tom783/sellerOrder/pull/88), 구현 head `4e029d7ad506abcffa128a18aa11026fbc9f5a9e`의 [성공 단계 run](https://github.com/tom783/sellerOrder/actions/runs/49831013239) | 재현 단계 **1초**(00:20:16~00:20:17 KST), `contract` 성공. 최종 문서 반영 head의 전체 CI 결과는 PR 최신 체크와 대조한다 |
+
+실패 시험은 `67e433f29237d8104b9fe702072b32b9b9cc60fa`에서 원복했고 시험 PR을 닫았다. 시험 브랜치와 작업 브랜치의 파일 차이가 0임을 확인했으며 작업 PR에는 시험용 계약·생성물 변경이 없다. 단계 시간은 Actions jobs API의 시작·종료 차이로 측정한 정수 초다. 위 성공 단계 run 뒤의 문서·위키 반영은 검사 입력·워크플로를 바꾸지 않으며, 병합 전에는 항상 작업 PR 최종 head와 run `headSha`를 일치시켜 전체 7잡을 확인한다(G2).
 
 ## 4. main 이후·배포 경로
 
@@ -358,6 +371,12 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-10 보완 — 웹 API 생성 타입 재현 검사 (T277-80)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3절·3-2절·`ci.yml` `contract` | 웹 API 생성 타입 재현을 기존 계약 실행 범위에서 독립 단계로 추가. 경로 판정·토큰 검사는 기존 보장을 재사용하고 7잡·15분 상한 유지 | PR #83 독립 검수의 생성물 불일치 탐지 누락; 실패·성공 원격 증거는 3-2절 |
 
 ### draft-10 보완 — 토큰 원본 문서 전용 제외 (T277-76)
 

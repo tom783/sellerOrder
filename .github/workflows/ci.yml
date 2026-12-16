@@ -246,6 +246,9 @@ jobs:
       # 코드 변경 또는 docs/contracts/openapi.yaml 변경(scope.py CONTRACT_INPUTS)에서 계약 시험을 돌린다.
       - uses: ./.github/actions/pnpm
         if: needs.setup.outputs.contract == 'true'
+      - name: 웹 API 생성 타입 재현 검사
+        if: needs.setup.outputs.contract == 'true'
+        run: bash scripts/ci/within-budget.sh pnpm api:web-types:check
       - name: OpenAPI 문법·참조 검사
         run: bash scripts/ci/within-budget.sh npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
       - name: Job 계약 호환 시험
