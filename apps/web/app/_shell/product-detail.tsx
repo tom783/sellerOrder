@@ -23,6 +23,7 @@ export function ProductDetail({ productId, view = "overview" }: { productId: str
       <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외 <span aria-hidden="true">↗</span></Link>
       <Link href={workHref(`/products/${encodeURIComponent(productId)}/sales`, params, productId)} scroll={false}>판매 금액 <strong>{product.revenue.salesAmount === null ? "정보 없음" : `${product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원`}</strong></Link>
     </nav>
+    {product.todoCount > 0 && <Link className="primary-action" href={productWorkHref("/sales/exceptions", params, productId)}>예외 확인</Link>}
     <nav className="product-sections" aria-label="상품 관리">
       <Link href={workHref(`/products/${encodeURIComponent(productId)}`, params, productId)} scroll={false}>상품 상세</Link>
       <Link href={workHref(`/products/${encodeURIComponent(productId)}/fulfillment`, params, productId)} scroll={false}>상품별 발주 설정</Link>

@@ -35,7 +35,7 @@ export function WorkShell({ children }: { children: ReactNode }) {
           router.push(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
         }} onRetry={products.retry} onLoadMore={products.loadMore} pageStatus={products.pageStatus} />
       <main id="work-content" className={`work-area work-area-${route.section}`} tabIndex={-1}>
-        <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label}{route.section !== "home" && <> / {route.title}</>}</p></div>
+        {!route.productId && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label}{route.section !== "home" && <> / {route.title}</>}</p></div>}
         {!route.productId && <h1>{route.title}</h1>}
         {selected && route.section === "sales" && <p className="product-context">선택 상품 · <Link href={href(`/products/${encodeURIComponent(selected.id)}`)}>{selected.name}</Link></p>}
         <div className="work-content">{children}</div>

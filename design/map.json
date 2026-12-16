@@ -317,7 +317,7 @@
   "patterns": {
     "work-shell": {
       "figma": {
-        "node": "394:60248",
+        "node": "418:66213",
         "type": "FRAME"
       },
       "code": {
@@ -325,27 +325,6 @@
         "export": "WorkShell",
         "props": {
           "children": "ReactNode · 업무 화면 슬롯"
-        }
-      }
-    },
-    "product-selector": {
-      "figma": {
-        "node": "394:60259",
-        "type": "FRAME"
-      },
-      "code": {
-        "path": "apps/web/app/_shell/product-index.tsx",
-        "export": "ProductIndex",
-        "props": {
-          "state": "ReadState<IndexPage>",
-          "query": "string",
-          "selectedId": "string | null",
-          "productHref": "(id: string) => string",
-          "onSearch": "(value: string) => void",
-          "onRetry": "() => void",
-          "onLoadMore": "() => void",
-          "pageStatus": "{ loading: boolean; error?: ReadFailure }",
-          "visible": "boolean · 제품 메뉴에서 가운데 목록 표시"
         }
       }
     },
@@ -362,6 +341,27 @@
           "value": "number | null · 실제 텍스트",
           "unit": "string",
           "highlighted": "boolean (기본 false)"
+        }
+      }
+    },
+    "product-index": {
+      "figma": {
+        "node": "418:66233",
+        "type": "FRAME"
+      },
+      "code": {
+        "path": "apps/web/app/_shell/product-index.tsx",
+        "export": "ProductIndex",
+        "props": {
+          "state": "ReadState<IndexPage>",
+          "query": "string",
+          "selectedId": "string | null",
+          "productHref": "(id: string) => string",
+          "onSearch": "(value: string) => void",
+          "onRetry": "() => void",
+          "onLoadMore": "() => void",
+          "pageStatus": "{ loading: boolean; error?: ReadFailure }",
+          "visible": "boolean · 제품 메뉴에서 가운데 목록 표시"
         }
       }
     }

@@ -10,7 +10,7 @@ import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "
 
 const root = new URL("../../../../", import.meta.url);
 describe("승인 토큰과 읽기 계약", () => {
-  it("웹 CSS가 토큰 원본 전체와 같고 신규 8개·이전 역할을 보존한다", () => {
+  it("웹 토큰 동기화: 승인 원본과 $root 제목·제품 제목·홈 그라디언트·상태색을 보존한다", () => {
     const tokens = JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
     const css = readFileSync(new URL("apps/web/app/tokens.css", root), "utf8");
     expect(css).toBe(tokenCss(tokens));
@@ -18,6 +18,34 @@ describe("승인 토큰과 읽기 계약", () => {
       expect(css).toContain(`--${role}${role.startsWith("typography") ? "-font-family" : ""}:`);
     for (const role of ["bg-hover", "bg-pressed", "bg-canvas", "bg-panel", "bg-placeholder", "bg-nav", "bg-selected", "action-primary-bg", "action-primary-fg", "text-primary", "text-secondary", "text-selected", "text-on-nav", "text-disabled", "line-subtle", "line-control", "focus-ring", "icon-placeholder", "status-urgent-bg", "status-urgent", "status-warning", "status-info", "status-success"])
       expect(css).toContain(`--color-${role}:`);
+    for (const declaration of [
+      "--typography-title-font-size: var(--primitive-size-48);", "--typography-title-font-weight: 700;", "--typography-title-line-height: 58px;", "--typography-title-letter-spacing: -0.96px;",
+      "--typography-title-product-font-size: var(--primitive-size-40);", "--typography-title-product-font-weight: 700;", "--typography-title-product-line-height: 50px;", "--typography-title-product-letter-spacing: 0px;",
+      "--typography-list-title-font-size: var(--primitive-size-15);", "--typography-body-line-height: 22px;", "--typography-caption-line-height: 20px;",
+      "--layout-menu-width: var(--primitive-size-232);", "--layout-menu-icon: var(--primitive-size-20);", "--layout-menu-label: var(--primitive-size-15);",
+      "--primitive-color-e9f12b: #E9F12B;", "--primitive-color-f8fad9: #F8FAD9;", "--primitive-color-4b5012: #4B5012;",
+      "--color-gradient-metric-start: var(--primitive-color-eef2ff);", "--color-gradient-metric-end: var(--primitive-color-white);",
+      "--color-gradient-metric-header: linear-gradient(90deg, var(--color-gradient-metric-start) 0%, var(--color-gradient-metric-end) 100%);",
+      "--color-status-urgent: var(--primitive-color-b03936);", "--color-status-warning: var(--primitive-color-845006);", "--color-status-success: var(--primitive-color-226247);",
+      "--primitive-color-b03936: #B03936;", "--primitive-color-845006: #845006;", "--primitive-color-226247: #226247;",
+    ]) expect(css).toContain(declaration);
+    expect(css).not.toContain("$root");
+    expect(css.toUpperCase()).not.toContain("#1C44CF");
+  });
+  it("$root와 자식 글자 토큰의 별칭을 부모 변수 이름과 함께 출력한다", () => {
+    const font = { $type: "fontFamily", $value: ["Pretendard", "sans-serif"] };
+    const title = { $type: "typography", $value: { fontFamily: "{font}", fontSize: { value: 40, unit: "px" }, fontWeight: 700, lineHeight: 1.25, letterSpacing: { value: 0, unit: "px" } } };
+    const css = tokenCss({ font, title: { $root: title, product: { $type: "typography", $value: "{title}" } } });
+    expect(css).toContain("--title-line-height: 50px;");
+    expect(css).toContain("--title-product-font-family: var(--font);");
+    expect(css).toContain("--title-product-line-height: 50px;");
+    expect(css).not.toContain("$root");
+  });
+  it("없는 별칭과 복합 값 안의 순환·CSS 변수 중복을 오류로 거절한다", () => {
+    expect(() => tokenCss({ a: { $type: "color", $value: "{missing}" } })).toThrow("토큰 참조 없음");
+    expect(() => tokenCss({ a: { $type: "shadow", $value: { color: "{b}" } }, b: { $type: "color", $value: "{a}" } })).toThrow("토큰 순환 참조");
+    expect(() => tokenCss({ "a-b": { $type: "number", $value: 1 }, a: { b: { $type: "number", $value: 2 } } })).toThrow("CSS 변수 이름 중복");
+    expect(() => tokenCss({ a: { $type: "number", $value: 1, $root: { $type: "number", $value: 2 } } })).toThrow("토큰과 그룹 경로 중복");
   });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));

@@ -6,11 +6,36 @@ type Token = { $type: string; $value: Value };
 export function tokenCss(source: object): string {
   const tokens = new Map<string, Token>();
   function visit(node: object, path: string[]) {
-    if ("$value" in node) { tokens.set(path.join("."), node as Token); return; }
-    for (const [name, child] of Object.entries(node)) if (!name.startsWith("$")) visit(child, [...path, name]);
+    if (!node || typeof node !== "object" || Array.isArray(node)) throw new Error(`토큰 그룹 형식 오류: ${path.join(".")}`);
+    if ("$value" in node) {
+      const key = path.join(".");
+      if (Object.keys(node).some(name => !name.startsWith("$") || name === "$root")) throw new Error(`토큰과 그룹 경로 중복: ${key}`);
+      if (!key || tokens.has(key)) throw new Error(`토큰 경로 중복: ${key}`);
+      if (!("$type" in node) || typeof node.$type !== "string") throw new Error(`토큰 형식 없음: ${key}`);
+      tokens.set(key, node as Token);
+      return;
+    }
+    for (const [name, child] of Object.entries(node)) {
+      if (name === "$root") {
+        if (!child || typeof child !== "object" || !("$value" in child)) throw new Error(`$root 토큰 형식 오류: ${path.join(".")}`);
+        visit(child, path);
+      } else if (!name.startsWith("$")) visit(child, [...path, name]);
+    }
   }
   visit(source, []);
   const variable = (path: string) => `--${path.replaceAll(".", "-")}`;
+  function validateReferences(value: Value, chain: string[]) {
+    if (typeof value === "string" && /^\{[^}]+\}$/.test(value)) {
+      const path = value.slice(1, -1);
+      const token = tokens.get(path);
+      if (!token) throw new Error(`토큰 참조 없음: ${value}`);
+      if (chain.includes(path)) throw new Error(`토큰 순환 참조: ${[...chain, path].join(" → ")}`);
+      validateReferences(token.$value, [...chain, path]);
+    } else if (value && typeof value === "object") {
+      for (const field of Object.values(value)) validateReferences(field, chain);
+    }
+  }
+  for (const [path, token] of tokens) validateReferences(token.$value, [path]);
   function resolve(value: Value): Value {
     if (typeof value === "string" && /^\{[^}]+\}$/.test(value)) {
       const token = tokens.get(value.slice(1, -1));
@@ -31,6 +56,12 @@ export function tokenCss(source: object): string {
     throw new Error(`지원하지 않는 토큰: ${JSON.stringify(value)}`);
   }
   const lines: string[] = [];
+  const emitted = new Set<string>();
+  function emit(name: string, value: string) {
+    if (emitted.has(name)) throw new Error(`CSS 변수 이름 중복: ${name}`);
+    emitted.add(name);
+    lines.push(`  ${name}: ${value};`);
+  }
   for (const [path, token] of tokens) {
     const name = variable(path);
     const value = resolve(token.$value);
@@ -38,17 +69,17 @@ export function tokenCss(source: object): string {
       for (const [property, field] of Object.entries(value as Record<string, Value>)) {
         const suffix = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
         const size = resolve((value as Record<string, Value>).fontSize!) as { value: number };
-        lines.push(`  ${name}-${suffix}: ${property === "lineHeight" ? `${Number((Number(field) * size.value).toFixed(6))}px` : css(field)};`);
+        emit(`${name}-${suffix}`, property === "lineHeight" ? `${Number((Number(resolve(field)) * size.value).toFixed(6))}px` : css(field));
       }
     } else if (token.$type === "fontFamily") {
-      lines.push(`  ${name}: ${(value as string[]).map(font => font === "sans-serif" ? font : JSON.stringify(font)).join(", ")};`);
+      emit(name, (value as string[]).map(font => font === "sans-serif" ? font : JSON.stringify(font)).join(", "));
     } else if (token.$type === "shadow") {
       const shadows = (Array.isArray(value) ? value : [value]) as Record<string, Value>[];
-      lines.push(`  ${name}: ${shadows.map(shadow => ["offsetX", "offsetY", "blur", "spread", "color"].map(key => css(shadow[key]!)).join(" ")).join(", ")};`);
+      emit(name, shadows.map(shadow => ["offsetX", "offsetY", "blur", "spread", "color"].map(key => css(shadow[key]!)).join(" ")).join(", "));
     } else if (token.$type === "gradient") {
       const stops = value as Record<string, Value>[];
-      lines.push(`  ${name}: linear-gradient(90deg, ${stops.map(stop => `${css(stop.color!)} ${Number(stop.position) * 100}%`).join(", ")});`);
-    } else lines.push(`  ${name}: ${css(token.$value)};`);
+      emit(name, `linear-gradient(90deg, ${stops.map(stop => `${css(stop.color!)} ${Number(stop.position) * 100}%`).join(", ")})`);
+    } else emit(name, css(token.$value));
   }
   return `/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */\n:root {\n${lines.join("\n")}\n}\n`;
 }

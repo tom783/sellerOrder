@@ -1,4 +1,5 @@
 declare module "*.svg" {
-  const image: import("next/image").StaticImageData;
+  import type { StaticImageData } from "next/image";
+  const image: StaticImageData;
   export default image;
 }

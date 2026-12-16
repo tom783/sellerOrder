@@ -106,13 +106,39 @@ test("승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표�
       const style = getComputedStyle(element);
       return { mask: style.maskImage, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
     });
-    expect(properties).toMatchObject({ width: 18, height: 18 });
+    expect(properties).toMatchObject({ width: 20, height: 20 });
     const source = properties.mask.match(/url\("?([^")]+)/)?.[1];
     expect(source).toBeTruthy();
     const response = await page.request.get(source!);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("image/svg+xml");
     expect((await response.body()).length).toBeGreaterThan(0);
+  }
+});
+
+test("시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다", async ({ page }) => {
+  await page.goto("/products/product-1");
+  await expect(page.locator(".primary-action")).toBeVisible();
+  const properties = await page.locator(".product-heading h1").evaluate(element => {
+    const style = getComputedStyle(element);
+    return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing };
+  });
+  expect(properties).toEqual({ size: "40px", weight: "700", line: "50px", spacing: "0px" });
+  for (const [selector, background, foreground] of [
+    [".primary-action", "--color-action-primary-bg", "--color-action-primary-fg"],
+    [".menu-link[aria-current]", "--color-bg-selected", "--color-text-selected"],
+    [".product-index-row[aria-current]", "--color-bg-selected", "--color-text-selected"],
+  ]) {
+    const colors = await page.locator(selector!).evaluate((element, roles) => {
+      const normalize = (name: string) => {
+        const probe = document.createElement("span"); probe.style.color = `var(${name})`; element.append(probe);
+        const color = getComputedStyle(probe).color; probe.remove(); return color;
+      };
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, foreground: style.color, expectedBackground: normalize(roles[0]!), expectedForeground: normalize(roles[1]!) };
+    }, [background!, foreground!]);
+    expect(colors.background).toBe(colors.expectedBackground);
+    expect(colors.foreground).toBe(colors.expectedForeground);
   }
 });
 
