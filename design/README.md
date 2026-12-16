@@ -50,3 +50,4 @@
 ## 점검
 
 `python3 -I ~/.claude/skills/design-charter/scripts/ds_check.py <이 폴더> --root <프로젝트 폴더>`(Codex는 ~/.agents/skills/…) — 흐름을 검수에 올리기 전과 티켓을 닫을 때 돌리고 결과 한 줄을 메모 카드·완료 기록에 적는다. Figma 감사는 흐름 섹션 id를 ROOT_ID로 넣어 잰다(글자 스타일 묶임 흐름 95% 이상, 22 확정 100%).
+
