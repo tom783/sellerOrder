@@ -1,0 +1,93 @@
+{
+  "passed": true,
+  "image": "docs/verification/evidence/T277-71/desktop-top.png",
+  "width": 1440,
+  "height": 900,
+  "edgeGuard": 1,
+  "results": [
+    {
+      "label": "큰 수량",
+      "passed": true,
+      "fontSize": 72,
+      "shownSize": 72,
+      "fontWeight": 800,
+      "required": 3,
+      "box": [
+        64,
+        215,
+        111,
+        295
+      ],
+      "medRatio": 6.82,
+      "worstCellMed": 6.82,
+      "worstP15": 6.82,
+      "lastLineMed": 6.83,
+      "lastLineP20": 6.82,
+      "bgStd": 0,
+      "bgMedRgb": [
+        239,
+        243,
+        255
+      ],
+      "usedAllPixels": false,
+      "edgeGuardApplied": true,
+      "reasons": []
+    },
+    {
+      "label": "머리 이름",
+      "passed": true,
+      "fontSize": 28,
+      "shownSize": 28,
+      "fontWeight": 700,
+      "required": 3,
+      "box": [
+        64,
+        307,
+        236,
+        343
+      ],
+      "medRatio": 12.15,
+      "worstCellMed": 11.95,
+      "worstP15": 11.95,
+      "lastLineMed": 12.15,
+      "lastLineP20": 12.03,
+      "bgStd": 0.01,
+      "bgMedRgb": [
+        242,
+        245,
+        255
+      ],
+      "usedAllPixels": false,
+      "edgeGuardApplied": true,
+      "reasons": []
+    },
+    {
+      "label": "마지막 확인",
+      "passed": true,
+      "fontSize": 13,
+      "shownSize": 13,
+      "fontWeight": 400,
+      "required": 4.5,
+      "box": [
+        48,
+        389,
+        240,
+        409
+      ],
+      "medRatio": 6.91,
+      "worstCellMed": 6.91,
+      "worstP15": 6.91,
+      "lastLineMed": 6.91,
+      "lastLineP20": 6.91,
+      "bgStd": 0.12,
+      "bgMedRgb": [
+        255,
+        255,
+        255
+      ],
+      "usedAllPixels": false,
+      "edgeGuardApplied": true,
+      "reasons": []
+    }
+  ]
+}

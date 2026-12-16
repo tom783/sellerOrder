@@ -19,20 +19,30 @@
     "toss-poc:read": "node tools/toss-poc/src/cli.ts read",
     "toss-poc:token-check": "node tools/toss-poc/src/cli.ts token-check",
     "lint": "eslint .",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.web.json",
     "unit": "pnpm -r --if-present unit",
     "ci:integration": "pnpm --filter @sellerorder/server integration",
     "ci:contract": "pnpm --filter @sellerorder/server contract",
     "ci:web-build-smoke": "pnpm --filter @sellerorder/server web-build-smoke",
     "test": "pnpm unit",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "tokens:generate": "node scripts/web-tokens.ts",
+    "tokens:check": "node scripts/web-tokens.ts --check",
+    "api:web-types": "node scripts/web-api-types.ts",
+    "api:web-types:check": "node scripts/web-api-types.ts --check",
+    "ci:e2e-smoke": "node scripts/e2e-smoke.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "eslint": "10.17.0",
+    "openapi-typescript": "7.13.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }
