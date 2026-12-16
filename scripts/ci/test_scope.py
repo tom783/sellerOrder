@@ -1,5 +1,6 @@
 """scope.py 판정 회귀 시험. CI setup 잡에서 `python3 -m unittest -v scripts/ci/test_scope.py`로 실행한다."""
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -7,7 +8,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scope import classify  # noqa: E402
+from scope import CODE_INPUTS, classify  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 
 DOCS_ONLY = {'code': False, 'server': False, 'local': False, 'contract': False}
 
@@ -35,6 +38,32 @@ class ScopeTest(unittest.TestCase):
         for path in ('docs/contracts/openapi.yaml.bak', 'docs/openapi.yaml', 'docs/contracts/old/openapi.yaml'):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]), DOCS_ONLY)
+
+    def test_web_token_source_is_code(self):
+        # scripts/web-tokens.ts 입력이 바뀌면 static·unit(웹 토큰 동기화 시험)이 돌아야 한다.
+        full = {'code': True, 'server': True, 'local': True, 'contract': True}
+        self.assertEqual(classify(['design/base.tokens.json']), full)
+        self.assertEqual(classify(['design/base.tokens.json', 'design/README.md', 'wiki/log.md']), full)
+
+    def test_web_token_lookalike_paths_stay_docs_only(self):
+        for path in ('design/base.tokens.json.bak', 'design/blocks/base.tokens.json', 'docs/base.tokens.json',
+                     'design/map.json', 'design/README.md'):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), DOCS_ONLY)
+
+    def test_code_inputs_match_design_files_read_by_code(self):
+        # 코드(문서 폴더 밖)가 문자열로 읽는 design/ 파일 = CODE_INPUTS. 글롭(design/**)은 읽기가 아니므로 뺀다.
+        listed = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().strip('\0').split('\0')
+        pattern = re.compile(r'''["'`](design/[^"'`*]+)["'`]''')
+        read = set()
+        for path in listed:
+            if (path.startswith(('docs/', 'design/', 'wiki/', '03_outputs/', 'scripts/ci/'))
+                    or not re.search(r'\.(ts|tsx|mts|js|mjs|cjs|py|sh)$', path)):
+                continue
+            file = ROOT / path
+            if file.is_file():
+                read.update(pattern.findall(file.read_text(errors='ignore')))
+        self.assertEqual(read, set(CODE_INPUTS))
 
     def test_existing_code_judgements_unchanged(self):
         self.assertEqual(classify(['packages/server/src/http.ts']),
@@ -70,6 +99,10 @@ class ScopeOutputTest(unittest.TestCase):
     def test_openapi_only_output(self):
         self.assertEqual(self.run_scope(['docs/contracts/openapi.yaml']),
                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'true'})
+
+    def test_web_token_source_output(self):
+        self.assertEqual(self.run_scope(['design/base.tokens.json']),
+                         {'code': 'true', 'server': 'true', 'local': 'true', 'contract': 'true'})
 
     def test_other_docs_only_output(self):
         self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/API.md']),

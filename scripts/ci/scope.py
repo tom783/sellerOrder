@@ -7,8 +7,16 @@ from pathlib import PurePosixPath
 # packages/server/test/http.contract.test.ts가 이 파일을 읽어 packages/contracts와 비교한다.
 CONTRACT_INPUTS = ('docs/contracts/openapi.yaml',)
 
+# 디자인 폴더에 있지만 코드 입력인 파일. 바뀌면 문서 전용이 아니라 코드 변경으로 본다.
+# 근거(실제로 읽는 곳): scripts/web-tokens.ts가 이 파일 하나만 읽어 apps/web/app/tokens.css를 생성하고,
+# apps/web/app/_shell/contracts.test.ts(unit)가 같은 파일로 생성 결과와 tokens.css 일치를 검사한다.
+# 코드가 design/의 다른 파일을 읽게 되면 여기에 더한다. test_scope.py가 코드의 design/ 참조와 이 목록을 대조한다.
+CODE_INPUTS = ('design/base.tokens.json',)
+
 
 def document(path):
+    if path in CODE_INPUTS:
+        return False
     return (path.startswith(('docs/', 'design/', 'wiki/', '03_outputs/'))
             or PurePosixPath(path).suffix == '.md')
 
