@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
 > 작업 T277-74 · API 판 `0.1.0-draft.10` · **계약 검토판, 구현 승인 아님**
-> 2026-12-16 · DEC-038 조회·SCR-05 표시줄 보강은 §16. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판 내용 일치와 인수를 확인했다. 공통 unit 수정 인수 후 최종 V2·동일 head 원격 CI 대기다. 그룹 연결 writer/자동 적용은 별도 T277-79 선행이며 draft.8 공급처 양식 개방 조건도 유지한다.
+> 2026-12-17 · DEC-038 조회·SCR-05 표시줄 보강은 §16. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판과 공통 unit 수정84의 main0dfacb5를 인수했다. 최종 로컬 V2·동일 head 원격7잡은 [검증 기준/결과 위치](../verification/T277-74-v2.md)에 따라 PR83 증거로 판정한다. 그룹 연결 writer/자동 적용은 별도 T277-79 선행이며 draft.8 공급처 양식 개방 조건도 유지한다.
 
 ## 1. 근거·판·범위
 
@@ -1685,7 +1685,7 @@ YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노
 
 ### 입력과 호환성
 
-착수 워크트리 `T277-74-work-read-contract`의 HEAD와 fetch한 `origin/main`은 `1810f1103fc046dedfe3054a8aa3c711717239b8`다. [DEC-038 기획 PR #73](https://github.com/tom783/sellerOrder/pull/73)의 병합판과 읽기 전용 조사 `/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/T277-73-contract-audit.md`를 입력으로 삼았다. 조사 문서는 T277-73 워크트리의 읽기 전용 입력이며, 이번 검증 근거는 별도 [T277-74 기록](../verification/T277-74-read-contract.md)에 남긴다. R105/R108/R110의 정책 원문은 [기획 PR #77](https://github.com/tom783/sellerOrder/pull/77) 고정 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`다. 초기에는 OPEN으로 읽었고 이후 기획 병합 `bdd5e3b5d8e515d587f9dd90b45284e74168157f`의 main 내용이 이 고정판과 같음을 확인했다. R107 뒤 받은 DB 조회 초안은 [PR #81](https://github.com/tom783/sellerOrder/pull/81) 고정 head `1e42442fe28c33a9417a6bcff8cdd529c00542f5`의 §3.2/Q03이다. 이 판도 최초 대조 때는 OPEN이었고 DB 병합 `ac2efdbad3a214260686272da5108018274114d1`의 main 내용 일치를 확인·인수했다. R111은 읽기 집합 대조와 그룹 쓰기 저장 미충족을 구분한다. 아래 별도 읽기 표현은 승인 기획/DB의 읽기 의미를 소비하며 공통 unit 수정의 main 인수 뒤 최종 V2와 같은 head 원격7잡을 확인한다. Listing.id/저장 키와 기존 쓰기 의미는 바꾸지 않는다.
+착수 워크트리 `T277-74-work-read-contract`의 HEAD와 fetch한 `origin/main`은 `1810f1103fc046dedfe3054a8aa3c711717239b8`다. [DEC-038 기획 PR #73](https://github.com/tom783/sellerOrder/pull/73)의 병합판과 읽기 전용 조사 `/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/T277-73-contract-audit.md`를 입력으로 삼았다. 조사 문서는 T277-73 워크트리의 읽기 전용 입력이며, 이번 검증 근거는 별도 [T277-74 기록](../verification/T277-74-read-contract.md)에 남긴다. R105/R108/R110의 정책 원문은 [기획 PR #77](https://github.com/tom783/sellerOrder/pull/77) 고정 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`다. 초기에는 OPEN으로 읽었고 이후 기획 병합 `bdd5e3b5d8e515d587f9dd90b45284e74168157f`의 main 내용이 이 고정판과 같음을 확인했다. R107 뒤 받은 DB 조회 초안은 [PR #81](https://github.com/tom783/sellerOrder/pull/81) 고정 head `1e42442fe28c33a9417a6bcff8cdd529c00542f5`의 §3.2/Q03이다. 이 판도 최초 대조 때는 OPEN이었고 DB 병합 `ac2efdbad3a214260686272da5108018274114d1`의 main 내용 일치를 확인·인수했다. R111은 읽기 집합 대조와 그룹 쓰기 저장 미충족을 구분한다. 아래 별도 읽기 표현은 승인 기획/DB의 읽기 의미를 소비한다. 공통 unit PR84의 main `0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba`도 인수했으며 최종 V2와 같은 head 원격7잡은 해당 PR83 검증 증거로 판정한다. Listing.id/저장 키와 기존 쓰기 의미는 바꾸지 않는다.
 
 기존 operationId·SellerSession·오류 형태·Revenue 계산식과 `listOrders`/`listBatches`/`listExceptions`의 `productId` 필터를 재사용한다. 상품 주문·발주·예외 전용 endpoint, 판매 금액의 새 정의, DB 열·일정/발주 정책은 만들지 않는다. 새 query enum/필터와 응답 필드는 가산 변경이며 다음 조건을 구분한다.
 
@@ -1730,7 +1730,7 @@ DB81의 §3.2/Q03과 같은 순서로 집합을 만든다. 먼저 현재 seller 
 
 새 목록에는 제품 검색/거르기 query를 추가하지 않는다. cursor·limit(기존 기본50/최대100)·snapshot만 받으므로 전체 수가 다른 검색 집합의 수로 바뀌지 않는다. 기존 cursor 보존 창과400 INVALID_CURSOR·410 CURSOR_EXPIRED 뒤 전체 재동기화를 재사용하고 새 TTL을 만들지 않는다. 현재 권한은 매 요청 재검사한다. 권한 범위가 달라진 snapshot은400으로 무효화해 낡은 전체 수와 축소된 행을 섞지 않는다. 최초 인증/인가 실패는 기존401/403이다. token에 원문 키/PII를 평문·가역 사본으로 넣거나 일반 로그/오류에 복제하지 않는다.
 
-**R111 저장/쓰기 경계:** 현재 mapping_rules의 외부 ID NOT NULL, 같은 정확키 활성 UNIQUE와 단일 listing_id, order_items.fk_277은 한 그룹의 전체 구성행 연결과 외부 ID 없는 그룹의 후속 자동 적용을 보장하지 않는다. T277-79가 이 저장 계약을 수렴한다. 이번 응답은 그룹 연결 지원·기존 writer의 의미 변경·새 쓰기 endpoint/동작을 승인하지 않는다. 읽기/전체 수의 계약 검증과 실제 그룹 연결/자동 적용 검증을 구분한다. 두 고정 입력의 main 병합 내용은 재대조했고 공통 unit 수정/최종 V2가 남아 있다. 읽기 계약 검수는 그룹 writer의 저장 미충족 해소로 간주하지 않는다.
+**R111 저장/쓰기 경계:** 현재 mapping_rules의 외부 ID NOT NULL, 같은 정확키 활성 UNIQUE와 단일 listing_id, order_items.fk_277은 한 그룹의 전체 구성행 연결과 외부 ID 없는 그룹의 후속 자동 적용을 보장하지 않는다. T277-79가 이 저장 계약을 수렴한다. 이번 응답은 그룹 연결 지원·기존 writer의 의미 변경·새 쓰기 endpoint/동작을 승인하지 않는다. 읽기/전체 수의 계약 검증과 실제 그룹 연결/자동 적용 검증을 구분한다. 두 고정 입력과 공통 unit 수정의 main 병합판을 인수·재대조했다. 최종 검증의 source/head와 실행 결과는 PR83 증거로 고정한다. 읽기 계약 검수는 그룹 writer의 저장 미충족 해소로 간주하지 않는다.
 
 ### 상품 전체 다음 발주
 

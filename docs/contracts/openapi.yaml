@@ -3,7 +3,7 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
   version: 0.1.0-draft.10
-  description: "T277-74 API draft.10. DEC-038 조회·SCR-05 연결 필요 표시줄/전체 수의 가산 읽기 초안. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판 내용 일치를 확인했다. 공통 unit 수정 인수와 최종 V2 대기다. 기존 Listing.id/쓰기 API는 보존하고 그룹 연결/후속 자동 적용은 T277-79 선행, x-work-read-contract 참조. 실제 공급자/DB/화면 구현 승인 아님."
+  description: "T277-74 API draft.10. DEC-038 조회·SCR-05 연결 필요 표시줄/전체 수의 가산 읽기 계약 검토판. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판과 공통 unit 수정84의 main0dfacb5를 인수했다. 최종 검증은 이 계약 source와 같은 PR head의 로컬 V2/원격7잡 증거로 판정한다. 기존 Listing.id/쓰기 API는 보존하고 그룹 연결/후속 자동 적용은 T277-79 선행, x-work-read-contract 참조. 실제 공급자/DB/화면 구현 승인 아님."
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -33885,8 +33885,8 @@ x-r98-review:
   testScope: 신규6 operation의 실제 OpenAPI 요청/응답/오류/헤더·조건부 필수성과 기획 사례. 실제 HTTP/DB/화면 실행 아님.
 x-work-read-contract:
   task: T277-74
-  revision: 2
-  status: 기획77·DB81 main 병합판 내용 대조·인수 완료, 공통 unit 수정과 최종 V2/원격7잡 대기. 그룹 연결 writer는 T277-79 선행.
+  revision: 3
+  status: 기획77·DB81·공통 unit 수정84의 main 인수·내용 대조 완료. 조회 계약 검토판의 로컬 V2/같은 head 원격7잡은 PR83 증거로 판정하며 그룹 연결 writer는 T277-79 선행.
   planning:
     pr: https://github.com/tom783/sellerOrder/pull/77
     head: e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256
@@ -33900,6 +33900,10 @@ x-work-read-contract:
     mergeCommit: ac2efdbad3a214260686272da5108018274114d1
     sections: ["3.2", Q03]
     review: R111
+  unitRegression:
+    pr: https://github.com/tom783/sellerOrder/pull/84
+    observedState: MERGED
+    mergeCommit: 0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba
   newWriterRequired:
     listProducts: [ProductPage.connectionSummary]
     listProducts(work_priority): [ProductPage.workSort, Product.workSortRevenue]
@@ -33957,5 +33961,5 @@ x-work-read-contract:
     groupWritesEnabled: false
     groupWriteGate: T277-79의 두 식별 영역 승인 규칙·복수 listing 적용·order_items.fk_277 참조 수렴 전 쓰기 API/그룹 연결 지원 추가 금지.
   pending:
-    mainInputs: 기획77·DB81 고정판/병합판 내용 일치 확인 완료. 공통 unit 수정의 main 인수 뒤 최종 V2/같은 head 원격7잡 확인.
+    independentReview: 최종 로컬 V2/같은 head 원격7잡 증거를 PR83에 고정한 뒤 개발 총괄이 검수·병합한다. T277-79 그룹 writer는 별도 선행.
   scope: 공개 읽기 계약·생성 타입·fixture 검증만. 실제 HTTP/DB/검색/집계/일정/성능·화면 구현 검증 아님.
