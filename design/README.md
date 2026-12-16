@@ -2,8 +2,8 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-13
-- 지금 판은 대표 세 장 r2다. 오너가 2026-12-15 큰 숫자 세 칸 D와 발주서 양식 오른쪽 편집 칸 B를 확정했다. [개발 토큰표](../03_outputs/T236-75/토큰-개발표.md) · [오너 피드백 F-029](feedback.md)
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-16
+- 지금 판은 함께 정하기 1~3회의 세 칸 뼈대·글자 B·아이콘과 글자 메뉴·시트론이다. [03-시트론 기준판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=418-65882) · [오너 원문 F-030~032](feedback.md) · [현재 토큰 인계](../03_outputs/T236-82/토큰-인계.md)
 
 ## 읽는 순서
 
@@ -12,10 +12,18 @@
 
 ## 지금 상태
 
-- 이전 판(12월 13일)에서 오너가 A 상품 색인을 고르고 색은 B의 주색 노랑 #FFD60A·보조색 자주 갈색 #462C3C로 바꿈(F-015). [4안 Figma](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=169-608)
+- 12월 16일 확정: 왼쪽 메뉴·가운데 제품 목록·오른쪽 상세. 상세에서 가장 큰 글자는 제품명이다. 글자·메뉴·색 값은 `base.tokens.json`을 따른다. 원문 e5340과 답 e5351·e5366·e5380은 F-030~032에 말줄임 없이 기록했다.
+- 홈 큰 숫자 세 칸 D와 발주서 양식 오른쪽 편집 칸 B는 12월 15일 확정했다(F-029). [이전 개발표](../03_outputs/T236-75/토큰-개발표.md)는 홈 전용 역할의 근거다. 홈 화면은 다음 회에 함께 정하며 기존 홈 수치·효과 역할은 유지한다.
 - 기준 이미지와 기반 굳히기 통과(2026-12-13): [A 홈의 블록 조립과 좁은 폭 검증](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=191-2126). 흐름 01 첫 발주 설정·흐름 02 정상 발주·흐름 03 취소 차단·흐름 04 예외 확인·흐름 05 반품·교환은 오너 통과(2026-12-13). 흐름 06 직접·SNS 주문도 오너 통과(F-027).
 - 개발 인계(2026-12-13): 22 확정은 구조 점검 0·색·글자 변수 100%. 보충 상태 10장(업무 시간 경고·공급처 송장 건너뜀·발주 미룸·판매자 직접 처리·실행기 기기 5상태) 기획 대조 다름 0, 인계 문서 [03_outputs/T236-63/개발-인계.md](../03_outputs/T236-63/개발-인계.md). 브라우저 판매처 업무 시간은 2단계 참고로 21에만. 부품으로 안 바꾼 예외 30장·흐름 06 간격 예외는 [T236-60 인계](../03_outputs/T236-60/개발-인계.md)
 - 통과한 흐름: 흐름 01 첫 발주 설정([r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=205-6292), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=212-8983)) · 흐름 02 정상 발주([r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=216-12087) + [카톡 공유 r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=219-11567), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=228-6579)) · 흐름 03 취소 차단([r7](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=266-28314), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=269-4718)) · 흐름 04 예외 확인([r6](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=293-31800), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=296-11718), 흐름 03 홈은 r9로 바뀜) · 흐름 05 반품·교환([r6](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=320-1928), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=324-14395), 흐름 03·04 펼치는 줄도 카드·좌우 24로 교체) · 흐름 06 직접·SNS 주문([r3](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=345-4268), [22 디자인 확정](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=350-7976))
+
+## 색·글자·뼈대
+
+- 색: 시트론 `color.action.primary-bg`는 주 버튼 채움에만 쓴다. 그 위 글자는 `color.action.primary-fg`, 지금 위치·선택 줄은 `color.bg.selected`와 `color.text.selected`다. 흰 메뉴의 기본 글자·아이콘은 `color.text.on-nav`. 흰 바탕 위 링크·포커스는 별도 진한 `color.text.link`·`color.focus.ring`이다. 시트론을 흰 바탕 위 글자·선·링크에 쓰지 않는다.
+- 글자: 상세 제품명 `typography.title.product`, 목록 이름 `typography.list-title`, 본문 `typography.body`, 보조 `typography.caption`. Figma 이름은 점을 슬래시로 바꾼 같은 경로다. 기존 `typography.title`은 `$root`에 보존하며 생성기의 호환 처리는 개발 이관 사항이다.
+- 뼈대: 메뉴 폭 `layout.menu-width`, 메뉴 아이콘 `layout.menu-icon`, 메뉴 글자 `layout.menu-label`. 칸 사이 선은 `stroke.rule`·`color.line.subtle`이다. 마케팅·분석 메뉴는 기획대로 1단계에 숨긴다.
+- 유지: `typography.metric-head` 등 홈 역할과 상태색은 바꾸지 않는다. 옅은 파랑은 선택색에서 빼고 기존 홈의 `color.gradient.metric-start`에만 남긴다.
 
 ## 파일
 
