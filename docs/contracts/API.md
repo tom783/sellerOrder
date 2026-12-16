@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-74 · API 판 `0.1.0-draft.9` · **계약 검토판, 구현 승인 아님**
-> 2026-12-16 · DEC-038 조회 보강은 §16. 기획 PR #77의 R105/R108 회신을 소비한 초안이며 main 반영 대조와 T277-75 DB 표시줄 계약 수렴 전 최종 승인·병합 검수 요청 금지. draft.8의 공급처 양식/소비자 개방 조건은 유지한다.
+> 작업 T277-74 · API 판 `0.1.0-draft.10` · **계약 검토판, 구현 승인 아님**
+> 2026-12-16 · DEC-038 조회·SCR-05 표시줄 보강은 §16. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판 내용 일치와 인수를 확인했다. 공통 unit 수정 인수 후 최종 V2·동일 head 원격 CI 대기다. 그룹 연결 writer/자동 적용은 별도 T277-79 선행이며 draft.8 공급처 양식 개방 조건도 유지한다.
 
 ## 1. 근거·판·범위
 
@@ -219,7 +219,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
 | SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate` |
-| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName` |
+| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName` |
 | SCR-06 차수 상세/전송 | `cancelBatch`, `completeRunnerCommand`, `confirmKakaoRoom`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markBatchDelivered`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `receiveKakaoShareCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
 | SCR-07 공급사 포털 | `commitPortalTrackingImport`, `correctPortalTrackingRow`, `createPortalTrackingImport`, `getPortalBatch`, `getPortalFile`, `getPortalFileContent`, `getPortalReturn`, `getPortalTrackingImport`, `listDeliveryCompanies`, `requestPortalChallenge`, `requestPortalRenewal`, `submitPortalReply`, `submitPortalReturnReply`, `uploadPortalFile`, `verifyPortalChallenge` |
 | SCR-08 클레임 조회 | `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
@@ -227,7 +227,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 | SCR-10 직접·엑셀·SNS 접수 | `acceptAIProposal`, `commitImport`, `confirmIntake`, `confirmIntakePayment`, `correctImportRow`, `createImport`, `createIntake`, `createListing`, `createOrderForm`, `createProduct`, `createSalesOption`, `discardIntake`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getIntake`, `getPublicOrderForm`, `getSalesOption`, `getSession`, `listAIProposals`, `listDeliveryCompanies`, `listIntakes`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `markNotificationRead`, `registerDesktopSubscription`, `rejectAIProposal`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult`, `submitPublicOrderForm`, `updateIntake`, `uploadFile` |
 | SCR-11 연결된 기기 | `claimAITask`, `claimJob`, `completeKakaoLogin`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getConsentDocuments`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `logoutSeller`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `receiveKakaoUnlinkCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestAccountClosure`, `revokeRunner`, `startKakaoLogin`, `streamNotifications`, `submitReconsents`, `submitSignupConsents`, `uploadRunnerEvidence` |
 | SCR-12 AI 연결 | `claimAITask`, `getAIStatus`, `getCommand`, `getSession`, `heartbeatRunner`, `listAIProposals`, `listAITasks`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `registerDesktopSubscription`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult` |
-| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost`, `getSupplierItemName`, `saveSupplierItemName` |
+| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost`, `getSupplierItemName`, `saveSupplierItemName` |
 
 SCR-12의 AI 켜기/끄기·예약·프로그램 선택·가짜 견본 시험·AI로 채우기는 실행기 **로컬 제어**다. 웹은 상태/대기/제안과 설치 안내를 보여 주며, 서버가 CLI를 깨우는 endpoint나 원격 예약 설정을 만들지 않는다(ADR-0004). 로컬 IPC/앱 열기 방식·호환 버전은 KG-07에서 수렴한다. AI 없이 직접 입력·주문/발주가 끝나야 한다.
 
@@ -917,6 +917,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | updateSupplyCost | PUT /sales-options/{salesOptionId}/supply-cost | owner | object | 200:SalesOption |
 | updateProductFulfillment | PUT /products/{productId}/fulfillment | owner | FulfillmentSettings | 200:Product |
 | updateOptionFulfillment | PUT /sales-options/{salesOptionId}/fulfillment | owner | FulfillmentSettings | 200:SalesOption |
+| listListingConnectionRows | GET /listing-connection-rows | owner | 없음 | 200:ListingConnectionRowPage · 그룹 쓰기 없음(§16) |
 | listListings | GET /listings | owner | 없음 | 200:ListingPage |
 | createListing | POST /listings | owner | object | 201:Listing |
 | updateMapping | PUT /listings/{listingId}/mapping | owner | object | 200:Listing |
@@ -1217,6 +1218,10 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | CountObservation | **value**: integer/null, **state**: known/uncollected, **asOf**: string/null, **stale**: boolean; 확인0과 미확인 구별, §16 |
 | TodayDispatchCounts | **date**: date, **total**/**toSend**/**sent**: integer/null, **state**: known/uncollected, **asOf**: string/null, **stale**: boolean |
 | DashboardCounts | **urgent**: CountObservation, **todayDispatch**: TodayDispatchCounts, **otherTodos**: CountObservation |
+| ListingConnectionIdentity | **kind**: external_product_id/product_name, **externalProductId**: string/null, **productNameRaw**: string/null, **optionText**: string; 두 식별 영역의 정확값(§16) |
+| ListingConnectionRow | **id**: 불투명 읽기 ID, **salesSourceId**: string, **salesChannel**: string, **identity**: ListingConnectionIdentity, **displayProductName**: string, **memberCount**: integer, **mappingStates**: MapState[], **waitingOrderCount**: integer; 쓰기 대상 아님 |
+| ListingConnectionSummary | **totalCount**: integer, **asOf**: string, **snapshot**: 불투명 읽기 token |
+| ListingConnectionRowPage | **items**: ListingConnectionRow[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string, **connectionSummary**: ListingConnectionSummary |
 | Product | **id**: string, **revision**: Revision, **name**: string, **thumbnailUrl**: string/null, **optionCount**: integer, **salesChannels**: string[], **todoCount**: integer, **urgentCount**: integer, **revenue**: Revenue, **fulfillment**: FulfillmentSettings, **lastCheckedAt**: string/null, **stale**: boolean, nextDispatch: NextDispatch, workSortRevenue: Revenue (호환 optional, 신규 공급자 조건은 §16) |
 | SupplyCostVersion | **amount**: Money/null, **recordedAt**: string/null, **effectiveFrom**: string/null; 무기록/실제 기록의 허용 조합은 §11 |
 | SupplyCost | SupplyCostVersion과 같은 필드·검증, 기존 응답 이름 유지 |
@@ -1298,7 +1303,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | OrderForm | **id**: string, **title**: string, **lines**: OrderFormListing[], **publicUrl**: string/null, **expiresAt**: string/null |
 | PublicForm | **title**: string, **options**: OrderFormListing[], **expiresAt**: string/null |
 | PublicSubmission | **submissionId**: string, **state**: '확인필요', **receivedAt**: string |
-| ProductPage | **items**: Product[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string, workSort: ProductWorkSort (호환 optional, work_priority는 필수, §16) |
+| ProductPage | **items**: Product[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string, workSort: ProductWorkSort (호환 optional, work_priority는 필수, §16), connectionSummary: ListingConnectionSummary (호환 optional, 새 공급자는 모든 요청에서 필수, §16) |
 | OptionPage | **items**: SalesOption[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string |
 | ListingPage | **items**: Listing[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string |
 | ConnectionPage | **items**: Connection[], **nextCursor**: string/null, **hasMore**: boolean, **asOf**: string |
@@ -1680,12 +1685,13 @@ YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노
 
 ### 입력과 호환성
 
-착수 워크트리 `T277-74-work-read-contract`의 HEAD와 fetch한 `origin/main`은 `1810f1103fc046dedfe3054a8aa3c711717239b8`다. [DEC-038 기획 PR #73](https://github.com/tom783/sellerOrder/pull/73)의 병합판과 읽기 전용 조사 `/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/T277-73-contract-audit.md`를 입력으로 삼았다. 조사 문서는 T277-73 워크트리의 읽기 전용 입력이며, 이번 검증 근거는 별도 [T277-74 기록](../verification/T277-74-read-contract.md)에 남긴다. R105/R108/R110의 정책 원문은 [기획 PR #77](https://github.com/tom783/sellerOrder/pull/77) 고정 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`다. 현재 OPEN으로 읽었으므로 main 반영·동일 내용 대조 전 이 절은 최종 승인판이 아니다. R107에서 저장 키와 표시줄 키의 비동치가 확인돼 연결 필요 집계의 확정은 선행 T277-75 DB 조회 계약 대기다. Listing.id/저장 키는 이 API 작업에서 바꾸지 않는다.
+착수 워크트리 `T277-74-work-read-contract`의 HEAD와 fetch한 `origin/main`은 `1810f1103fc046dedfe3054a8aa3c711717239b8`다. [DEC-038 기획 PR #73](https://github.com/tom783/sellerOrder/pull/73)의 병합판과 읽기 전용 조사 `/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/T277-73-contract-audit.md`를 입력으로 삼았다. 조사 문서는 T277-73 워크트리의 읽기 전용 입력이며, 이번 검증 근거는 별도 [T277-74 기록](../verification/T277-74-read-contract.md)에 남긴다. R105/R108/R110의 정책 원문은 [기획 PR #77](https://github.com/tom783/sellerOrder/pull/77) 고정 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`다. 초기에는 OPEN으로 읽었고 이후 기획 병합 `bdd5e3b5d8e515d587f9dd90b45284e74168157f`의 main 내용이 이 고정판과 같음을 확인했다. R107 뒤 받은 DB 조회 초안은 [PR #81](https://github.com/tom783/sellerOrder/pull/81) 고정 head `1e42442fe28c33a9417a6bcff8cdd529c00542f5`의 §3.2/Q03이다. 이 판도 최초 대조 때는 OPEN이었고 DB 병합 `ac2efdbad3a214260686272da5108018274114d1`의 main 내용 일치를 확인·인수했다. R111은 읽기 집합 대조와 그룹 쓰기 저장 미충족을 구분한다. 아래 별도 읽기 표현은 승인 기획/DB의 읽기 의미를 소비하며 공통 unit 수정의 main 인수 뒤 최종 V2와 같은 head 원격7잡을 확인한다. Listing.id/저장 키와 기존 쓰기 의미는 바꾸지 않는다.
 
 기존 operationId·SellerSession·오류 형태·Revenue 계산식과 `listOrders`/`listBatches`/`listExceptions`의 `productId` 필터를 재사용한다. 상품 주문·발주·예외 전용 endpoint, 판매 금액의 새 정의, DB 열·일정/발주 정책은 만들지 않는다. 새 query enum/필터와 응답 필드는 가산 변경이며 다음 조건을 구분한다.
 
 - 구 공급자 응답은 새 optional 필드 없이도 검증된다. 생략은 미지원이며 null·0·예정 없음으로 해석하지 않는다.
 - 새 `listProducts(sort=work_priority)` 공급자는 `ProductPage.workSort`와 각 행 `Product.workSortRevenue`를 반드시 제공한다. 기존 sort 응답에서는 생략할 수 있다.
+- 새 `listProducts` 공급자는 sort·검색·페이지와 무관하게 `ProductPage.connectionSummary`를 제공한다. SCR-05 전용 `listListingConnectionRows`는 별도 읽기 모델을 반환하며 기존 `listListings`를 바꾸지 않는다.
 - 새 `getProduct` 공급자는 `Product.nextDispatch`, 새 `getDashboard` 공급자는 `Dashboard.counts`를 반드시 제공한다. 목록의 상품 응답에 nextDispatch를 강제하지 않는다.
 - 엄격한 구 응답 검증기는 가산 필드에도 실패할 수 있다. 현재 웹은 Zod 소비 projection으로 새 필드를 허용하며 기존 컴파일/fixture 회귀로 확인한다. 새 UI 기능은 생성 타입이 있다는 이유만으로 개방하지 않고 새 공급자 지원을 확인한다.
 
@@ -1700,6 +1706,31 @@ YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노
 정렬 기간은 첫 페이지 `asOf`의 KST 날짜 기준 `[29일 전00:00, 다음날00:00)`이며 `Revenue.period`의 기존 기간 규칙과 같다. 결제 기준은 기존 BR-018대로 토스 `orderedAt`, 직접/SNS 결제 확인 시각이고 확인된 취소·반품/교환 재발송 제외·부분 금액 규칙을 재사용한다. `ProductPage.workSort.period`와 각 행 `workSortRevenue.period`는 같다. 표시용 `Product.revenue`는 요청 `from/to`를 사용하므로 자유 기간과 정렬30일은 다를 수 있다. 같은 판매처 필터가 적용되는 기존 Revenue 범위를 재사용하며 새 금액 집계 정책을 추가하지 않는다.
 
 cursor는 seller/현재 권한·정규화 q·표시 from/to·salesChannel·groupBy·sort·snapshot에 묶인다. 후속 페이지는 `asOf`, 기간, 이름·할 일·금액 정렬 키를 그대로 유지한다. 매출/할 일 변경이나 KST 자정 통과로 재정렬하지 않는다. cursor 없이 명시 새로고침할 때 새 snapshot을 받는다. 보존 창은 기존 계약을 재사용하며 새 TTL은 정하지 않는다. 잘못된 cursor는400 `INVALID_CURSOR`, 기존 보존 창 만료는410 `CURSOR_EXPIRED` 뒤 전체 재동기화다. 매 페이지 현재 권한/가림은 다시 검사하고 사라진 권한을 snapshot으로 되살리지 않는다.
+
+### SCR-05 연결 필요 표시줄과 제품 뼈대 전체 수
+
+`GET /listing-connection-rows`의 `listListingConnectionRows`는 `ListingConnectionRowPage`를 반환하는 **읽기 전용** 가산 endpoint다. 기존 `/listings`·`listListings`·`Listing.id=sales_listings.id` 저장행 UUID와 모든 쓰기 operation/요청/응답은 그대로다. `ListingConnectionRow.id`는 snapshot 안에서 안정적인 별도 불투명 표시줄 ID이며 저장행 UUID·규칙 ID·쓰기 capability가 아니다. 소비자는 이 ID나 표시용 대표 원문을 기존 `updateMapping`/`savePreparationRows` 등에 전달해 그룹 연결을 수행하지 않는다.
+
+DB81의 §3.2/Q03과 같은 순서로 집합을 만든다. 먼저 현재 seller 권한·sales_source/저장행의 기존 활성 조건(retired_at 등)·snapshot을 적용한다. 그 뒤 같은 seller/source 안에서 다음 두 영역을 구분해 묶는다.
+
+| 영역 | 그룹 정확값 | 그룹화에 쓰지 않는 값 |
+| --- | --- | --- |
+| 외부 상품 ID IS NOT NULL | source + external_product_id + option_text_raw | 상품명·외부 옵션 ID·source_listing_key·Listing.id |
+| 외부 상품 ID IS NULL | source + product_name_raw + option_text_raw | source_listing_key·Listing.id·비슷한 상품명 |
+
+외부 ID `감귤`과 ID 없는 상품명 `감귤`은 별개 영역이다. trim·NFC·대소문자·띄어쓰기·유사도 정규화를 하지 않는다. 빈 옵션은 정확값이며 빈 문자열을 NULL로 치환하지 않는다. 판매처는 `salesSourceId=sales_sources.id`로 구분하고 같은 표시 이름/계정처럼 보인다는 이유로 다른 source를 합치지 않는다. 직접/SNS도 자기 source를 사용하고 엑셀은 접수 방식이라 별도 판매처를 만들지 않는다. 주문에서 처음 발견된 판매도 같은 원문 집합에 들어온다.
+
+전체 구성행으로 그룹을 만든 뒤 `발견됨` 또는 `제안있음`이 하나라도 있으면 연결 필요 집합에 넣는다. `연결됨`·`재확인필요` 구성행이 함께 있어도 하나의 표시줄로 세고 `mappingStates`에 모든 상태를 보존한다. 상태를 먼저 필터링하거나 단일 대표 상태로 축약하지 않는다. 재확인필요만 있거나 연결됨/재확인필요만 섞인 그룹은 제외한다. 재확인필요의 기존 상품 아래 노출과 새 매칭 필요 주문의 상품 할 일/홈 발주·상품 할 일은 기존 계약을 유지한다.
+
+`memberCount`는 대상 저장행 전체 수다. 구성행은 페이지로 쪼개지지 않으며 응답에 일부 저장행 UUID를 연결 대상으로 제공하지 않는다. `displayProductName`은 snapshot 구성행의 저장행 ID Unicode scalar 순 첫 행의 상품명 원문으로 결정한다. 이 선택은 화면 표시를 결정적으로 만들기 위한 것이고 대표 연결 대상을 정하는 정책이 아니다. 외부 ID가 있는 그룹의 서로 다른 상품명도 그대로 같은 집합에 속한다. `waitingOrderCount`는 기존 Listing.waitingOrderCount의 매칭필요/발주대기 범위를 구성행 전체에 적용해 고유 order_item_id를 센 별도 영향 주문 수다. 표시줄 수나 주문 수량과 혼동하지 않는다.
+
+목록은 source ID→식별 영역→상품 식별 원문→옵션 원문→최종 표시줄 ID의 Unicode scalar 순서로 고정한다. 같은 그룹의 행들을 먼저 페이지로 자르거나 source_listing_key별로 분할하지 않는다. `connectionSummary.totalCount`는 이 전체 그룹 집합을 페이지 절단 전에 센 수다. `ProductPage.connectionSummary`도 정확히 같은 정의를 사용한다. 제품 검색 q·표시 기간·판매처 필터·선택 상품·정렬·페이지와 무관한 seller 전체 SCR-05 집합이다. 확인된0은 현재 조회 snapshot에 표시줄이 없다는 뜻이며 판매처의 미수집 자료까지0이라고 주장하지 않는다. 집계 불가를0으로 반환하지 않고 기존503을 사용한다.
+
+`connectionSummary`는 `{totalCount,asOf,snapshot}`이고 snapshot은 불투명 읽기 token이다. 제품 목록 첫 응답에 결합한 요약 token을 같은 제품 cursor의 후속 페이지에도 유지한다. SCR-05 목록을 열 때 이 token을 새 `snapshot` query로 전달하면 같은 그룹/구성행·상태·영향 수·순서·전체 수를 읽는다. SCR-05를 직접 열어 token을 생략하면 새 집합을 고정한다. 이어지는 cursor는 token에 결합되며, token도 함께 보냈으면 일치해야 한다. 페이지의 asOf와 요약 asOf도 같아야 한다. `hasMore`는 `nextCursor!=null`과 일치한다.
+
+새 목록에는 제품 검색/거르기 query를 추가하지 않는다. cursor·limit(기존 기본50/최대100)·snapshot만 받으므로 전체 수가 다른 검색 집합의 수로 바뀌지 않는다. 기존 cursor 보존 창과400 INVALID_CURSOR·410 CURSOR_EXPIRED 뒤 전체 재동기화를 재사용하고 새 TTL을 만들지 않는다. 현재 권한은 매 요청 재검사한다. 권한 범위가 달라진 snapshot은400으로 무효화해 낡은 전체 수와 축소된 행을 섞지 않는다. 최초 인증/인가 실패는 기존401/403이다. token에 원문 키/PII를 평문·가역 사본으로 넣거나 일반 로그/오류에 복제하지 않는다.
+
+**R111 저장/쓰기 경계:** 현재 mapping_rules의 외부 ID NOT NULL, 같은 정확키 활성 UNIQUE와 단일 listing_id, order_items.fk_277은 한 그룹의 전체 구성행 연결과 외부 ID 없는 그룹의 후속 자동 적용을 보장하지 않는다. T277-79가 이 저장 계약을 수렴한다. 이번 응답은 그룹 연결 지원·기존 writer의 의미 변경·새 쓰기 endpoint/동작을 승인하지 않는다. 읽기/전체 수의 계약 검증과 실제 그룹 연결/자동 적용 검증을 구분한다. 두 고정 입력의 main 병합 내용은 재대조했고 공통 unit 수정/최종 V2가 남아 있다. 읽기 계약 검수는 그룹 writer의 저장 미충족 해소로 간주하지 않는다.
 
 ### 상품 전체 다음 발주
 
@@ -1737,6 +1768,6 @@ cursor는 정규화 q·seller/권한·필터·정렬·snapshot에 묶인 불투�
 
 ### 생성물·인수와 검증 범위
 
-OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일에 일곱 읽기 operation(`listProducts`, `getProduct`, `getDashboard`, `listOrders`, `listBatches`, `listExceptions`, `listListings`)의 요청/응답 및 모든 참조 스키마를 재귀 생성한다. 쿼리 enum·q·productId를 수기 타입으로 복제하지 않는다. `pnpm api:web-types:check`는 같은 생성 결과와의 바이트 일치를 검사한다. 현재 웹 projection·단위 fixture는 기존 동작을 유지하고 T277-73이 새 필드를 소비한다. 공급자 라우트/DB·화면 코드는 이번 범위 밖이다.
+OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일에 여덟 읽기 operation(`listProducts`, `getProduct`, `getDashboard`, `listOrders`, `listBatches`, `listExceptions`, `listListings`, `listListingConnectionRows`)의 요청/응답 및 모든 참조 스키마를 재귀 생성한다. 쿼리 enum·q·productId를 수기 타입으로 복제하지 않는다. `pnpm api:web-types:check`는 같은 생성 결과와의 바이트 일치를 검사한다. 현재 웹 projection·단위 fixture는 기존 동작을 유지하고 T277-73이 새 필드를 소비한다. 공급자 라우트/DB·화면 코드는 이번 범위 밖이다.
 
-계약 fixture는 부분 금액/미상/0·자정 경계·동명 최종ID·옵션 override/상속/예정 없음/미상·표시 배열100개 초과 전체 수·보낼/보냄·미수집/확인0·가린 이름/다른 seller 검색을 다룬다. 구조/참조/계약 사례 검증이며 실제 DB 검색·복호화·전체집계·성능·화면 검증이라고 주장하지 않는다. 원격 동일 head7잡과 기존14개 OpenAPI 경고 대조는 별도 검증 기록/PR에서 고정한다. 검수/병합·원장 종료는 조정자가 맡는다.
+계약 fixture는 부분 금액/미상/0·자정 경계·동명 최종ID·옵션 override/상속/예정 없음/미상·표시 배열100개 초과 전체 수·보낼/보냄·미수집/확인0·가린 이름/다른 seller 검색을 다룬다. SCR-05의 두 식별 영역·원문/상태·권한/활성·같은 페이지 전 전체 수와 기존 목록/쓰기 지문 회귀는 [표시줄 보강 검증](../verification/T277-74-connection-rows.md)에 기록한다. 구조/참조/계약 사례 검증이며 실제 DB 검색·복호화·전체집계·성능·화면 검증이라고 주장하지 않는다. 원격 동일 head7잡과 기존14개 OpenAPI 경고 대조는 별도 검증 기록/PR에서 고정한다. 검수/병합·원장 종료는 조정자가 맡는다.

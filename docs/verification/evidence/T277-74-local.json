@@ -19,14 +19,32 @@
       "R110"
     ]
   },
-  "sourceSha256": {
-    "docs/contracts/API.md": "6430fa2ef1e497896508d7271ad34870ae46636448652a664ad5090b39a9f8e1",
-    "docs/contracts/openapi.yaml": "c45f8938f1a59145198d91fd949724a7e98dfd5d5dd8f66b4517f6889d465f71",
-    "scripts/web-api-types.ts": "ba912de062b20cec6069e3867a14a5f96174d1fd8f01e8cef11cfeaec6d42653",
-    "apps/web/app/_shell/api.generated.ts": "c09949051c276b071dcb1704b53121ab31bad3d451754ab18388125826297c4b",
-    "packages/server/test/fixtures/work-read.ts": "fc98981ae76f87528b3193b490c9ebed251a5f7c23f4fdd298018e5a4ea36ba3",
-    "packages/server/test/work-read.contract.test.ts": "d4f80514ea9ca6fe44dd65a23f8c40e91b6058adad0c41c2ce66001b689807f5"
-  },
+  "sourceSha256": [
+    {
+      "sha256": "6430fa2ef1e497896508d7271ad34870ae46636448652a664ad5090b39a9f8e1",
+      "file": "docs/contracts/API.md"
+    },
+    {
+      "sha256": "c45f8938f1a59145198d91fd949724a7e98dfd5d5dd8f66b4517f6889d465f71",
+      "file": "docs/contracts/openapi.yaml"
+    },
+    {
+      "sha256": "ba912de062b20cec6069e3867a14a5f96174d1fd8f01e8cef11cfeaec6d42653",
+      "file": "scripts/web-api-types.ts"
+    },
+    {
+      "sha256": "c09949051c276b071dcb1704b53121ab31bad3d451754ab18388125826297c4b",
+      "file": "apps/web/app/_shell/api.generated.ts"
+    },
+    {
+      "sha256": "fc98981ae76f87528b3193b490c9ebed251a5f7c23f4fdd298018e5a4ea36ba3",
+      "file": "packages/server/test/fixtures/work-read.ts"
+    },
+    {
+      "sha256": "d4f80514ea9ca6fe44dd65a23f8c40e91b6058adad0c41c2ce66001b689807f5",
+      "file": "packages/server/test/work-read.contract.test.ts"
+    }
+  ],
   "commands": {
     "contract": {
       "logSha256": "2481d9f17fd51d2aeb4745040e20c9b0aa6aae01d35d87ab2edee611c3d8c1da",

@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.9
-  description: "T277-74 API draft.9. DEC-038 상품 정렬·snapshot/다음 발주·홈 전체 수량·현재 권한 검색의 가산 조회 초안. 기획77 main 대조·T277-75 DB 표시줄 계약 선행 대기, x-work-read-contract 참조. draft.8 공급처 양식·제외 enum·소비자 개방 조건은 x-supplier-template-contract에 보존. 실제 공급자/DB/화면 구현 승인 아님."
+  version: 0.1.0-draft.10
+  description: "T277-74 API draft.10. DEC-038 조회·SCR-05 연결 필요 표시줄/전체 수의 가산 읽기 초안. 기획77 e35fbd4·DB81 1e42442 §3.2/Q03의 main 병합판 내용 일치를 확인했다. 공통 unit 수정 인수와 최종 V2 대기다. 기존 Listing.id/쓰기 API는 보존하고 그룹 연결/후속 자동 적용은 T277-79 선행, x-work-read-contract 참조. 실제 공급자/DB/화면 구현 승인 아님."
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -275,6 +275,7 @@ x-screen-operations:
   - getScheduleSettings
   - getSession
   - listAIProposals
+  - listListingConnectionRows
   - listListings
   - listNotifications
   - listProductOptions
@@ -513,6 +514,7 @@ x-screen-operations:
   - listBatches
   - listClaims
   - listExceptions
+  - listListingConnectionRows
   - listListings
   - listNotifications
   - listOrders
@@ -3208,6 +3210,104 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+  /listing-connection-rows:
+    get:
+      operationId: listListingConnectionRows
+      summary: SCR-05 연결 필요 표시줄과 전체 수 조회
+      description: 저장행 listListings와 별개인 읽기 표현. DB PR81 1e42442 §3.2/Q03의 같은
+        seller/source 권한·활성·snapshot 집합을 원문 정확값으로 묶은 뒤 발견됨/제안있음 존재로 포함한다.
+        목록·페이지·페이지 절단 전 전체 수와 ProductPage.connectionSummary가 같은 집합을 공유한다. 그룹 연결/자동
+        적용 쓰기를 지원하지 않으며 기존 Listing.id/쓰기 API를 재사용해 이 행을 연결하지 않는다.
+      tags:
+        - owner
+      security:
+        - SellerSession: []
+      x-fr-ids:
+        - FR-004
+        - FR-016
+      x-screen-ids:
+        - SCR-05
+        - SCR-13
+      x-actor: owner
+      x-state-changing: false
+      responses:
+        "200":
+          description: 정상 결과. 빈 목록도 정상이다.
+          headers:
+            Cache-Control:
+              schema:
+                const: no-store
+              description: 개인정보·권한별 응답은 저장 캐시 금지.
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+              description: 추적 ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingConnectionRowPage"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "410":
+          $ref: "#/components/responses/Error410"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: snapshot
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+          description: ProductPage.connectionSummary.snapshot 또는 이 목록의 첫 응답 token. 생략한 첫
+            요청은 새 seller 전체 집합을 고정한다. 후속 cursor는 같은 token에 결합되며 token을 함께 보내면 일치해야
+            한다. 잘못됨/권한 범위 변경/다른 snapshot 조합400 INVALID_CURSOR, 기존 보존 창 만료410
+            CURSOR_EXPIRED 후 token/cursor 없이 전체 재조회. 제품 q/from/to/판매처 필터를 전달하거나 목록
+            집합을 줄이지 않는다.
+      x-error-codes:
+        "400":
+          - BAD_REQUEST
+          - IDEMPOTENCY_KEY_REQUIRED
+          - INVALID_CURSOR
+        "401":
+          - CALLBACK_AUTH_INVALID
+          - DEVICE_TOKEN_INVALID
+          - OTP_INVALID
+          - UNAUTHENTICATED
+        "403":
+          - CSRF_INVALID
+          - DEVICE_REVOKED
+          - OWNER_REQUIRED
+          - RECOVERY_EPOCH_MISMATCH
+          - SCOPE_FORBIDDEN
+        "404":
+          - NOT_FOUND
+        "410":
+          - CURSOR_EXPIRED
+        "429":
+          - CLAIM_REFRESH_COOLDOWN
+          - OTP_RATE_LIMITED
+          - RATE_LIMITED
+        "503":
+          - CONTROL_LEDGER_UNAVAILABLE
+          - SERVER_RECOVERY_IN_PROGRESS
+          - TEMPORARILY_UNAVAILABLE
+      x-db-source: 기획77 e35fbd4·DB81 1e42442 §3.2/Q03. 같은 집합·전체 수 snapshot을 재사용하는 읽기 계약.
+
   /listings:
     get:
       operationId: listListings
@@ -31011,6 +31111,130 @@ components:
           $ref: '#/components/schemas/CountObservation'
           description: 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다.
       description: 표시용 최대100개 배열과 독립인 전체 집계. 같은 응답 평가snapshot에서 비중복 할 일 집합을 만든다. exceptionGroups의 기존 count/urgentCount 의미는 보존하며 otherTodos를 그 합으로 추정하지 않는다. 날짜·범위별 수집 미확인을 0으로 숨기지 않고 connections의 상태·마지막 수집도 함께 반환한다.
+    ListingConnectionIdentity:
+      type: object
+      additionalProperties: false
+      required: [kind, externalProductId, productNameRaw, optionText]
+      properties:
+        kind:
+          type: string
+          enum: [external_product_id, product_name]
+        externalProductId:
+          type: [string, 'null']
+          maxLength: 100
+        productNameRaw:
+          type: [string, 'null']
+          maxLength: 200
+        optionText:
+          type: string
+          maxLength: 500
+      allOf:
+      - if:
+          properties:
+            kind: {const: external_product_id}
+          required: [kind]
+        then:
+          properties:
+            externalProductId: {type: string}
+            productNameRaw: {type: 'null'}
+        else:
+          properties:
+            externalProductId: {type: 'null'}
+            productNameRaw: {type: string}
+      description: seller/salesSourceId 안에서 비교하는 두 식별 영역. external_product_id는 외부ID IS NOT NULL, product_name은 외부ID IS NULL일 때만 사용한다. ID 또는 상품명과 옵션 원문을 정확 비교하며 trim/NFC/대소문자 변환/유사도 비교를 하지 않는다. 빈 옵션은 유효한 정확값이고 빈 문자열을 NULL로 바꾸지 않는다. 외부ID 영역의 productNameRaw=null은 상품명이 없다는 뜻이 아니라 그룹 키에 상품명을 쓰지 않는다는 뜻이다.
+    ListingConnectionRow:
+      type: object
+      additionalProperties: false
+      required: [id, salesSourceId, salesChannel, identity, displayProductName, memberCount, mappingStates, waitingOrderCount]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: 같은 snapshot에서 같은 표시줄을 가리키는 불투명 읽기 ID. Listing.id/UUID·mapping rule·쓰기 대상 ID가 아니며 기존 쓰기 경로에 전달하지 않는다. 새 snapshot에서 같다는 보장은 없다.
+        salesSourceId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 현재 seller의 sales_sources.id. 같은 label/인증 계정처럼 보여도 다른 source는 묶지 않는다. 엑셀은 접수 방식이며 별도 source를 합성하지 않는다.
+        salesChannel:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: 표시용 sales_sources.label이며 그룹 키가 아니다.
+        identity:
+          $ref: '#/components/schemas/ListingConnectionIdentity'
+        displayProductName:
+          type: string
+          maxLength: 200
+          description: snapshot 구성행 중 저장행 id Unicode scalar 오름차순 첫 행의 product_name_raw. 표시용 결정적 선택일 뿐 대표 연결 대상/규칙이 아니다. 외부ID 영역은 다른 상품명 원문도 같은 그룹에 포함할 수 있다.
+        memberCount:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: 권한·활성·snapshot 조건을 적용한 뒤 같은 키에 속한 저장행 전체 수. 발견됨/제안있음 행만 센 값이 아니다.
+        mappingStates:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapState'
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          contains:
+            enum: [발견됨, 제안있음]
+          description: 모든 구성행 상태의 고유 집합. MapState 선언 순서로 반환한다. 발견됨/제안있음 중 하나 이상이며 연결됨·재확인필요가 함께 있어도 보존한다. 단일 대표 상태로 축약하지 않는다.
+        waitingOrderCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 구성행 전체에 연결된 현재 매칭필요/발주대기 상품주문의 고유 order_item_id 수. 기존 Listing.waitingOrderCount의 상태 범위를 재사용하고 표시줄 수·주문 수량과 구별한다.
+      description: SCR-05 연결 필요 표시줄 전용 읽기 표현. 먼저 같은 seller의 권한·판매 경로/저장행 활성·snapshot을 적용한 뒤 두 식별 영역으로 묶고, 발견됨/제안있음 존재로 포함한다. 상태를 먼저 잘라 구성행을 잃지 않는다. 주문에서 처음 발견된 판매도 같은 대상이다. 구성행 전체 연결과 이후 자동 적용은 T277-79 저장/쓰기 수렴 전 지원하지 않는다.
+      x-db-source: DB PR81 1e42442 §3.2/Q03의 sales_listings/sales_sources 원문 그룹화와 order_items/fulfillment_runs 조회 파생. 저장 열/ID 변경 없음.
+      x-db-status: 기획77·DB81 main 병합판의 읽기 의미 대조 완료. 실제 쿼리/성능 미검증이며 그룹 writer는 T277-79 선행.
+    ListingConnectionSummary:
+      type: object
+      additionalProperties: false
+      required: [totalCount, asOf, snapshot]
+      properties:
+        totalCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 동일 권한·활성·snapshot의 연결 필요 표시줄을 페이지 절단 전에 센 수. 저장행/주문 수나 페이지 길이가 아니다. 제품 q/from/to/salesChannel/groupBy/sort와 독립인 seller 전체 값이다.
+        asOf:
+          type: string
+          format: date-time
+          pattern: Z$
+        snapshot:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: 전체 집합·행 ID/순서·구성행·상태·영향 주문 수와 totalCount를 고정하는 불투명 읽기 token. listListingConnectionRows의 snapshot query로 재사용한다. 원문 키/PII를 평문·가역 사본으로 담지 않으며 쓰기 capability가 아니다.
+      description: ProductPage.connectionSummary와 ListingConnectionRowPage.connectionSummary가 같은 token/asOf에서 같은 전체 집합을 공유한다. count0은 그 DB 조회 집합에 줄이 없다는 뜻이며 판매처 전체 수집 완료를 증명하지 않는다. 집계 불가를0으로 대체하지 않고503으로 반환한다. 구 ProductPage에서 생략되면 미지원이다.
+    ListingConnectionRowPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, hasMore, asOf, connectionSummary]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListingConnectionRow'
+          minItems: 0
+          maxItems: 100
+        nextCursor:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 2048
+        hasMore:
+          type: boolean
+        asOf:
+          type: string
+          format: date-time
+          pattern: Z$
+        connectionSummary:
+          $ref: '#/components/schemas/ListingConnectionSummary'
+      description: 표시줄 단위 페이지이며 같은 키의 구성행을 페이지로 나누지 않는다. asOf=connectionSummary.asOf, 전체 수와 snapshot은 모든 페이지에서 동일하다. seller/source·식별 영역·상품 식별 원문·옵션 원문 Unicode scalar 오름차순과 최종 불투명 행 ID로 순서를 고정한다. 기존 cursor 보존 창을 재사용하며 신규 TTL 없음. hasMore와 nextCursor 유무가 일치한다. 현재 권한을 매 요청 재검사하며 권한 범위가 달라지면 전체 snapshot을 무효화해400 INVALID_CURSOR로 재조회하고 낡은 count와 축소한 행을 섞지 않는다.
     ProductPage:
       type: object
       additionalProperties: false
@@ -31037,6 +31261,9 @@ components:
         workSort:
           $ref: '#/components/schemas/ProductWorkSort'
           description: work_priority 요청의 첫/후속 페이지에서 필수. 기존 sort 응답은 생략 가능. 기준 기간/정렬 키/이름을 cursor의 동일 snapshot에 고정한다.
+        connectionSummary:
+          $ref: '#/components/schemas/ListingConnectionSummary'
+          description: 새 listProducts 공급자는 모든 sort/검색/페이지에서 필수로 제공한다. 제품 필터와 무관한 seller 전체 SCR-05 연결 필요 집합이다. 첫 페이지에 결합한 요약 snapshot을 제품 cursor의 후속 페이지에도 유지한다.
         asOf:
           type: string
           format: date-time
@@ -33658,14 +33885,23 @@ x-r98-review:
   testScope: 신규6 operation의 실제 OpenAPI 요청/응답/오류/헤더·조건부 필수성과 기획 사례. 실제 HTTP/DB/화면 실행 아님.
 x-work-read-contract:
   task: T277-74
-  revision: 1
-  status: 기획77 main 반영 대조·T277-75 DB 표시줄 계약 선행 대기인 초안
+  revision: 2
+  status: 기획77·DB81 main 병합판 내용 대조·인수 완료, 공통 unit 수정과 최종 V2/원격7잡 대기. 그룹 연결 writer는 T277-79 선행.
   planning:
     pr: https://github.com/tom783/sellerOrder/pull/77
     head: e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256
-    observedState: OPEN
+    observedState: MERGED
+    mergeCommit: bdd5e3b5d8e515d587f9dd90b45284e74168157f
     replies: [R105, R108, R110]
+  db:
+    pr: https://github.com/tom783/sellerOrder/pull/81
+    head: 1e42442fe28c33a9417a6bcff8cdd529c00542f5
+    observedState: MERGED
+    mergeCommit: ac2efdbad3a214260686272da5108018274114d1
+    sections: ["3.2", Q03]
+    review: R111
   newWriterRequired:
+    listProducts: [ProductPage.connectionSummary]
     listProducts(work_priority): [ProductPage.workSort, Product.workSortRevenue]
     getProduct: [Product.nextDispatch]
     getDashboard: [Dashboard.counts]
@@ -33702,6 +33938,24 @@ x-work-read-contract:
     authorization: current_seller_role_retention_mask_before_match_on_every_page
     cursor: opaque_normalized_query_scope_filters_sort_snapshot_no_pii_copy
     logs: no_query_cursor_original_or_match_snippet
+  listingConnectionRows:
+    operation: listListingConnectionRows
+    path: /listing-connection-rows
+    identityScope: seller_id_sales_source_id
+    domains:
+      external_product_id: [external_product_id, option_text_raw]
+      product_name: [product_name_raw, option_text_raw]
+    equality: raw_exact_no_trim_nfc_casefold_similarity
+    pipeline: current_authorization_active_snapshot_then_group_then_any_discovered_or_suggested_then_sort_then_page
+    statesPreserved: all_member_states_including_connected_and_recheck
+    total: group_count_before_pagination
+    productSummary: ProductPage.connectionSummary
+    productFiltersAffectTotal: false
+    sharedSnapshot: summary_snapshot_token_with_same_asOf_total_and_rows
+    listListingsPreserved: true
+    listingIdMeaning: sales_listings_id_storage_uuid
+    groupWritesEnabled: false
+    groupWriteGate: T277-79의 두 식별 영역 승인 규칙·복수 listing 적용·order_items.fk_277 참조 수렴 전 쓰기 API/그룹 연결 지원 추가 금지.
   pending:
-    unlinkedListingCount: T277-75 main의 SCR-05 표시줄·상태·연결 대상/동일 집합 수렴 전 필드와 저장 대응 확정 금지. 기존 Listing.id 유지.
+    mainInputs: 기획77·DB81 고정판/병합판 내용 일치 확인 완료. 공통 unit 수정의 main 인수 뒤 최종 V2/같은 head 원격7잡 확인.
   scope: 공개 읽기 계약·생성 타입·fixture 검증만. 실제 HTTP/DB/검색/집계/일정/성능·화면 구현 검증 아님.

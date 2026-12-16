@@ -140,6 +140,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/listing-connection-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCR-05 연결 필요 표시줄과 전체 수 조회
+         * @description 저장행 listListings와 별개인 읽기 표현. DB PR81 1e42442 §3.2/Q03의 같은 seller/source 권한·활성·snapshot 집합을 원문 정확값으로 묶은 뒤 발견됨/제안있음 존재로 포함한다. 목록·페이지·페이지 절단 전 전체 수와 ProductPage.connectionSummary가 같은 집합을 공유한다. 그룹 연결/자동 적용 쓰기를 지원하지 않으며 기존 Listing.id/쓰기 API를 재사용해 이 행을 연결하지 않는다.
+         */
+        get: operations["listListingConnectionRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -151,6 +171,8 @@ export interface components {
             hasMore: boolean;
             /** @description work_priority 요청의 첫/후속 페이지에서 필수. 기존 sort 응답은 생략 가능. 기준 기간/정렬 키/이름을 cursor의 동일 snapshot에 고정한다. */
             workSort?: components["schemas"]["ProductWorkSort"];
+            /** @description 새 listProducts 공급자는 모든 sort/검색/페이지에서 필수로 제공한다. 제품 필터와 무관한 seller 전체 SCR-05 연결 필요 집합이다. 첫 페이지에 결합한 요약 snapshot을 제품 cursor의 후속 페이지에도 유지한다. */
+            connectionSummary?: components["schemas"]["ListingConnectionSummary"];
             /**
              * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
@@ -250,6 +272,15 @@ export interface components {
             /** @constant */
             sort: "work_priority";
             period: components["schemas"]["Period"];
+        };
+        /** @description ProductPage.connectionSummary와 ListingConnectionRowPage.connectionSummary가 같은 token/asOf에서 같은 전체 집합을 공유한다. count0은 그 DB 조회 집합에 줄이 없다는 뜻이며 판매처 전체 수집 완료를 증명하지 않는다. 집계 불가를0으로 대체하지 않고503으로 반환한다. 구 ProductPage에서 생략되면 미지원이다. */
+        ListingConnectionSummary: {
+            /** @description 동일 권한·활성·snapshot의 연결 필요 표시줄을 페이지 절단 전에 센 수. 저장행/주문 수나 페이지 길이가 아니다. 제품 q/from/to/salesChannel/groupBy/sort와 독립인 seller 전체 값이다. */
+            totalCount: number;
+            /** Format: date-time */
+            asOf: string;
+            /** @description 전체 집합·행 ID/순서·구성행·상태·영향 주문 수와 totalCount를 고정하는 불투명 읽기 token. listListingConnectionRows의 snapshot query로 재사용한다. 원문 키/PII를 평문·가역 사본으로 담지 않으며 쓰기 capability가 아니다. */
+            snapshot: string;
         };
         /** @description application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다. */
         Problem: {
@@ -711,6 +742,41 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description 표시줄 단위 페이지이며 같은 키의 구성행을 페이지로 나누지 않는다. asOf=connectionSummary.asOf, 전체 수와 snapshot은 모든 페이지에서 동일하다. seller/source·식별 영역·상품 식별 원문·옵션 원문 Unicode scalar 오름차순과 최종 불투명 행 ID로 순서를 고정한다. 기존 cursor 보존 창을 재사용하며 신규 TTL 없음. hasMore와 nextCursor 유무가 일치한다. 현재 권한을 매 요청 재검사하며 권한 범위가 달라지면 전체 snapshot을 무효화해400 INVALID_CURSOR로 재조회하고 낡은 count와 축소한 행을 섞지 않는다. */
+        ListingConnectionRowPage: {
+            items: components["schemas"]["ListingConnectionRow"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /** Format: date-time */
+            asOf: string;
+            connectionSummary: components["schemas"]["ListingConnectionSummary"];
+        };
+        /** @description SCR-05 연결 필요 표시줄 전용 읽기 표현. 먼저 같은 seller의 권한·판매 경로/저장행 활성·snapshot을 적용한 뒤 두 식별 영역으로 묶고, 발견됨/제안있음 존재로 포함한다. 상태를 먼저 잘라 구성행을 잃지 않는다. 주문에서 처음 발견된 판매도 같은 대상이다. 구성행 전체 연결과 이후 자동 적용은 T277-79 저장/쓰기 수렴 전 지원하지 않는다. */
+        ListingConnectionRow: {
+            /** @description 같은 snapshot에서 같은 표시줄을 가리키는 불투명 읽기 ID. Listing.id/UUID·mapping rule·쓰기 대상 ID가 아니며 기존 쓰기 경로에 전달하지 않는다. 새 snapshot에서 같다는 보장은 없다. */
+            id: string;
+            /** @description 현재 seller의 sales_sources.id. 같은 label/인증 계정처럼 보여도 다른 source는 묶지 않는다. 엑셀은 접수 방식이며 별도 source를 합성하지 않는다. */
+            salesSourceId: string;
+            /** @description 표시용 sales_sources.label이며 그룹 키가 아니다. */
+            salesChannel: string;
+            identity: components["schemas"]["ListingConnectionIdentity"];
+            /** @description snapshot 구성행 중 저장행 id Unicode scalar 오름차순 첫 행의 product_name_raw. 표시용 결정적 선택일 뿐 대표 연결 대상/규칙이 아니다. 외부ID 영역은 다른 상품명 원문도 같은 그룹에 포함할 수 있다. */
+            displayProductName: string;
+            /** @description 권한·활성·snapshot 조건을 적용한 뒤 같은 키에 속한 저장행 전체 수. 발견됨/제안있음 행만 센 값이 아니다. */
+            memberCount: number;
+            /** @description 모든 구성행 상태의 고유 집합. MapState 선언 순서로 반환한다. 발견됨/제안있음 중 하나 이상이며 연결됨·재확인필요가 함께 있어도 보존한다. 단일 대표 상태로 축약하지 않는다. */
+            mappingStates: components["schemas"]["MapState"][];
+            /** @description 구성행 전체에 연결된 현재 매칭필요/발주대기 상품주문의 고유 order_item_id 수. 기존 Listing.waitingOrderCount의 상태 범위를 재사용하고 표시줄 수·주문 수량과 구별한다. */
+            waitingOrderCount: number;
+        };
+        /** @description seller/salesSourceId 안에서 비교하는 두 식별 영역. external_product_id는 외부ID IS NOT NULL, product_name은 외부ID IS NULL일 때만 사용한다. ID 또는 상품명과 옵션 원문을 정확 비교하며 trim/NFC/대소문자 변환/유사도 비교를 하지 않는다. 빈 옵션은 유효한 정확값이고 빈 문자열을 NULL로 바꾸지 않는다. 외부ID 영역의 productNameRaw=null은 상품명이 없다는 뜻이 아니라 그룹 키에 상품명을 쓰지 않는다는 뜻이다. */
+        ListingConnectionIdentity: {
+            /** @enum {string} */
+            kind: "external_product_id" | "product_name";
+            externalProductId: string | null;
+            productNameRaw: string | null;
+            optionText: string;
+        } & unknown;
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -1083,6 +1149,43 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listListingConnectionRows: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description ProductPage.connectionSummary.snapshot 또는 이 목록의 첫 응답 token. 생략한 첫 요청은 새 seller 전체 집합을 고정한다. 후속 cursor는 같은 token에 결합되며 token을 함께 보내면 일치해야 한다. 잘못됨/권한 범위 변경/다른 snapshot 조합400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 token/cursor 없이 전체 재조회. 제품 q/from/to/판매처 필터를 전달하거나 목록 집합을 줄이지 않는다. */
+                snapshot?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingConnectionRowPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
