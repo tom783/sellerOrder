@@ -29,17 +29,26 @@ const defaultIo: CliIo = {
   clock: systemClock,
 };
 
-async function run(io: CliIo, transport: Transport, credentials: Credentials, environment: EnvironmentName, label: string, keyLine: string): Promise<string> {
+async function run(io: CliIo, transport: Transport, credentials: Credentials, environment: EnvironmentName, label: string, keyLine: string, now = io.clock.now()): Promise<string> {
   const limiter = new RateLimiter(5, io.clock);
   const client = createClient({ environment, transport, credentials, limiter });
-  const report = await runProbes(client, { clock: io.clock });
+  const report = await runProbes(client, { clock: io.clock, now });
   const header = [
     `# 토스 읽기 PoC 결과 — ${label}`,
-    `- 실행: ${new Date().toISOString().slice(0, 10)} · 환경 ${environment} · 읽기만(GET 허용 목록 + 토큰 POST) · 초당 5회 이하`,
+    `- 실행: ${new Date(now).toISOString().slice(0, 10)} · 환경 ${environment} · 읽기만(GET 허용 목록 + 토큰 POST) · 초당 5회 이하`,
     `- P-00 준비: ${keyLine}`,
     "- 저장: 없음(응답·토큰은 메모리에서만, 이 출력에는 칸 이름·형식·건수만)",
   ];
-  const { text, hits } = redact(renderReport(report, header), client.sensitiveValues());
+  const values = client.sensitiveValues();
+  let resultHits = 0;
+  const rendered = renderReport(report, header, (line) => {
+    const safe = redact(line, values);
+    resultHits += safe.hits;
+    return safe.text;
+  });
+  // 응답값은 결과 부분, 키·토큰은 실행 정보를 포함한 출력 전체에서 검사한다.
+  const { text, hits: secretHits } = redact(rendered, { secrets: values.secrets, observed: [] });
+  const hits = resultHits + secretHits;
   return hits ? `${text}\n\n가림 그물: 응답 값과 같은 문자열 ${hits}곳을 ■로 가림` : text;
 }
 
@@ -88,8 +97,8 @@ async function main(argv: string[], io: CliIo): Promise<number> {
       return ready ? 0 : 1;
     }
     case "mock": {
-      const now = Date.now();
-      io.out(await run(io, mockTransport({ now, environment }), { accessKey: "synthetic-access-key", secretKey: "synthetic-secret-key" }, environment, "모의 응답(합성 fixture)", "모의 — 키 파일 읽지 않음"));
+      const now = io.clock.now();
+      io.out(await run(io, mockTransport({ now, environment }), { accessKey: "synthetic-access-key", secretKey: "synthetic-secret-key" }, environment, "모의 응답(합성 fixture)", "모의 — 키 파일 읽지 않음", now));
       return 0;
     }
     case "read": {
