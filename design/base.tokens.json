@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 디자인 역할 토큰. 2026-12-17 오너 결정: 세 칸 뼈대·글자 B·메뉴 아이콘과 글자·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕. 홈 전용 글자·수치·그림자는 기존 값을 유지한다.",
+  "$description": "sellerOrder 디자인 역할 토큰. 2026-12-17 오너 결정: 세 칸 뼈대·글자 B·메뉴 아이콘과 글자·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕. 홈 전용 글자·수치·그림자는 기존 값을 유지한다. 좁은 화면 A는 메뉴를 접고 hover·초점으로 전체 메뉴를 겹쳐 펼친다(F-035).",
   "primitive": {
     "color": {
       "226247": {
@@ -570,6 +570,27 @@
           "value": 232,
           "unit": "px"
         }
+      },
+      "1182": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1182,
+          "unit": "px"
+        }
+      },
+      "366": {
+        "$type": "dimension",
+        "$value": {
+          "value": 366,
+          "unit": "px"
+        }
+      },
+      "584": {
+        "$type": "dimension",
+        "$value": {
+          "value": 584,
+          "unit": "px"
+        }
       }
     },
     "font": {
@@ -649,6 +670,39 @@
             }
           }
         ]
+      },
+      "menu-overlay": {
+        "$type": "shadow",
+        "$value": [
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [
+                0.10588235294117647,
+                0.12549019607843137,
+                0.18823529411764706
+              ],
+              "hex": "#1B2030",
+              "alpha": 0.16
+            },
+            "offsetX": {
+              "value": 4,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 0,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 16,
+              "unit": "px"
+            },
+            "spread": {
+              "value": 0,
+              "unit": "px"
+            }
+          }
+        ]
       }
     },
     "gradient": {
@@ -663,6 +717,47 @@
             "color": "{color.gradient.metric-end}",
             "position": 1
           }
+        ]
+      }
+    },
+    "duration": {
+      "100": {
+        "$type": "duration",
+        "$value": {
+          "value": 100,
+          "unit": "ms"
+        }
+      },
+      "200": {
+        "$type": "duration",
+        "$value": {
+          "value": 200,
+          "unit": "ms"
+        }
+      },
+      "180": {
+        "$type": "duration",
+        "$value": {
+          "value": 180,
+          "unit": "ms"
+        }
+      },
+      "0": {
+        "$type": "duration",
+        "$value": {
+          "value": 0,
+          "unit": "ms"
+        }
+      }
+    },
+    "easing": {
+      "ease-out": {
+        "$type": "cubicBezier",
+        "$value": [
+          0,
+          0,
+          0.58,
+          1
         ]
       }
     }
@@ -1275,13 +1370,18 @@
       "$type": "shadow",
       "$value": "{primitive.shadow.metric}",
       "$description": "머리 카드의 한 단계 그림자"
+    },
+    "menu-overlay": {
+      "$type": "shadow",
+      "$value": "{primitive.shadow.menu-overlay}",
+      "$description": "좁은 화면 A에서 목록 위를 덮는 전체 메뉴의 그림자. 메뉴 기본 상태와 목록·표에는 쓰지 않는다."
     }
   },
   "layout": {
     "menu-width": {
       "$type": "dimension",
       "$value": "{primitive.size.232}",
-      "$description": "세 칸 뼈대의 왼쪽 메뉴 고정 폭. 아이콘과 글자를 함께 표시한다."
+      "$description": "기본 메뉴와 좁은 화면의 떠 있는 전체 메뉴 폭. 좁은 화면에서는 상품 목록을 밀지 않는 불투명 겹침 면이다."
     },
     "menu-icon": {
       "$type": "dimension",
@@ -1292,6 +1392,53 @@
       "$type": "dimension",
       "$value": "{primitive.size.15}",
       "$description": "왼쪽 메뉴 항목 글자 크기. 본문과 같은 크기를 쓰며 지금 위치는 색과 굵기로 구분한다."
+    },
+    "menu-collapse-below": {
+      "$type": "dimension",
+      "$value": "{primitive.size.1182}",
+      "$description": "이 폭 미만에서 메뉴를 접는다. 기본 메뉴 + 제품 목록 + 상세 최소 폭의 합이며 경계 폭에서는 기본 메뉴를 유지한다."
+    },
+    "menu-collapsed-width": {
+      "$type": "dimension",
+      "$value": "{primitive.size.72}",
+      "$description": "좁은 화면 메뉴 예약 폭. 홈 현재 위치는 선택 면으로 표시한다. 떠 있는 메뉴가 열려도 이 예약 폭은 바뀌지 않는다."
+    },
+    "product-list-width": {
+      "$type": "dimension",
+      "$value": "{primitive.size.366}",
+      "$description": "좁은 화면 A의 가운데 제품 목록 고정 폭. 한 칸 보기 검증 폭에서는 남은 가용 폭에 맞춘다."
+    },
+    "detail-min-width": {
+      "$type": "dimension",
+      "$value": "{primitive.size.584}",
+      "$description": "기본 세 칸 메뉴를 유지할 수 있는 상세 최소 폭. 접힘 경계 계산에 사용한다."
+    }
+  },
+  "motion": {
+    "menu-open-delay": {
+      "$type": "duration",
+      "$value": "{primitive.duration.100}",
+      "$description": "접힌 메뉴의 새 hover 또는 외부에서 진입한 키보드 초점의 열기 지연. 움직임 줄이기에서는 motion.reduced-duration을 쓴다."
+    },
+    "menu-close-delay": {
+      "$type": "duration",
+      "$value": "{primitive.duration.200}",
+      "$description": "포인터와 초점이 모두 메뉴를 벗어났을 때 닫기 지연. Escape는 이 지연 없이 즉시 닫으며 새 진입 전까지 닫힘을 유지한다."
+    },
+    "menu-transition": {
+      "$type": "duration",
+      "$value": "{primitive.duration.180}",
+      "$description": "전체 메뉴 공개 영역과 이름의 펼침·접힘 전환. 레이아웃 열 폭은 바꾸지 않는다."
+    },
+    "menu-easing": {
+      "$type": "cubicBezier",
+      "$value": "{primitive.easing.ease-out}",
+      "$description": "메뉴 전환의 CSS ease-out과 같은 곡선."
+    },
+    "reduced-duration": {
+      "$type": "duration",
+      "$value": "{primitive.duration.0}",
+      "$description": "prefers-reduced-motion: reduce일 때 메뉴 열기·닫기 지연과 모든 전환을 끈다."
     }
   }
 }

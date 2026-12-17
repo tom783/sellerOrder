@@ -1,0 +1,123 @@
+{
+  "html": {
+    "file": "좁은-화면-A.html",
+    "sha256": "9c7f1c4e004004da39ebc8f15f8020cd3d97a230dca60ada8a459d86983fb93f"
+  },
+  "browser": "Chromium 159.0.8154.107",
+  "observations": 19,
+  "pageErrors": [],
+  "captures": [
+    {
+      "file": "브라우저-1024-접힘.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "4aa174b33880068ea1d57e72f6ebe69c577729cf9bd2c65c177357522052daf8"
+    },
+    {
+      "file": "브라우저-1024-hover-펼침.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "7c864dd5b302642a7c33b572a7ca2f02638444472c05b6b64e51b6450c460566"
+    },
+    {
+      "file": "브라우저-1024-hover-Escape.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "24fc8ca432cf316997d2ea7a6f75fdc01307898644ffa50cc9f7d498539bb793"
+    },
+    {
+      "file": "브라우저-1024-focus-펼침.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "f4b02b23619c750e2ed4e7355937365069913e2d7249f25bd7013862b7127ec0"
+    },
+    {
+      "file": "브라우저-1024-focus-Escape.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "97f4658bb590963651971f500c3b6914f2d29c77f79a637faa527e123638b543"
+    },
+    {
+      "file": "브라우저-1024-reduced-motion.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "aaf7df863fcfe946fcb97d3b2453325d8e6d6bf064fe5d734f4cdc9e20e1f7ac"
+    },
+    {
+      "file": "브라우저-1024-제품선택.png",
+      "size": [
+        1024,
+        768
+      ],
+      "sha256": "724a4f0a0f006062ef7c2dcd36c8e23e6acfb648fa411bb5de8742b589f27aa9"
+    },
+    {
+      "file": "브라우저-1181-접힘.png",
+      "size": [
+        1181,
+        768
+      ],
+      "sha256": "34beef0080c3fa810125c0fc12004c7a46da6663ad979475638eea4775737256"
+    },
+    {
+      "file": "브라우저-1182-기본.png",
+      "size": [
+        1182,
+        768
+      ],
+      "sha256": "a05904936c28018d825e2e05e7140fb982f366f9ecca55038aa1b82d990d963f"
+    },
+    {
+      "file": "브라우저-1440-기본.png",
+      "size": [
+        1440,
+        900
+      ],
+      "sha256": "cc11e25232910c74642aa5610f53a136de51380cf65b89d45f4097f3cfa6b0f2"
+    },
+    {
+      "file": "브라우저-390-접힘.png",
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "cd94f41d38fb39113e7dd10cb08138a3d0eb4046fba7fc9784e68c877d298bc6"
+    },
+    {
+      "file": "브라우저-320-접힘.png",
+      "size": [
+        320,
+        568
+      ],
+      "sha256": "4d4d8f75d34d4dc4ae4de68254c2b3c49dee7f78566c2003972aad074e7db94e"
+    },
+    {
+      "file": "브라우저-320-제품선택.png",
+      "size": [
+        320,
+        568
+      ],
+      "sha256": "517c73aa627d2f059e47b50edcbab3109ce5145daa376218c56a27cf5e1d67ad"
+    },
+    {
+      "file": "브라우저-320-펼침.png",
+      "size": [
+        320,
+        568
+      ],
+      "sha256": "ed721df5810c62eeb532d84b09ba936fab6d8ac229b5ce464279f6599f89e326"
+    }
+  ]
+}

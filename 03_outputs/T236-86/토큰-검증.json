@@ -1,0 +1,110 @@
+{
+  "baseline": "3a914ffb101cc8d8d60b79001446c57225e2609c",
+  "tokensIncludingRoot": 142,
+  "added": [
+    "effect.menu-overlay",
+    "layout.detail-min-width",
+    "layout.menu-collapse-below",
+    "layout.menu-collapsed-width",
+    "layout.product-list-width",
+    "motion.menu-close-delay",
+    "motion.menu-easing",
+    "motion.menu-open-delay",
+    "motion.menu-transition",
+    "motion.reduced-duration",
+    "primitive.duration.0",
+    "primitive.duration.100",
+    "primitive.duration.180",
+    "primitive.duration.200",
+    "primitive.easing.ease-out",
+    "primitive.shadow.menu-overlay",
+    "primitive.size.1182",
+    "primitive.size.366",
+    "primitive.size.584"
+  ],
+  "changedValues": [],
+  "removed": [],
+  "aliasErrors": 0,
+  "resolvedShell": {
+    "effect.menu-overlay": [
+      {
+        "color": {
+          "colorSpace": "srgb",
+          "components": [
+            0.10588235294117647,
+            0.12549019607843137,
+            0.18823529411764706
+          ],
+          "hex": "#1B2030",
+          "alpha": 0.16
+        },
+        "offsetX": {
+          "value": 4,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 0,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 16,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    ],
+    "layout.menu-width": {
+      "value": 232,
+      "unit": "px"
+    },
+    "layout.menu-icon": {
+      "value": 20,
+      "unit": "px"
+    },
+    "layout.menu-label": {
+      "value": 15,
+      "unit": "px"
+    },
+    "layout.menu-collapse-below": {
+      "value": 1182,
+      "unit": "px"
+    },
+    "layout.menu-collapsed-width": {
+      "value": 72,
+      "unit": "px"
+    },
+    "layout.product-list-width": {
+      "value": 366,
+      "unit": "px"
+    },
+    "layout.detail-min-width": {
+      "value": 584,
+      "unit": "px"
+    },
+    "motion.menu-open-delay": {
+      "value": 100,
+      "unit": "ms"
+    },
+    "motion.menu-close-delay": {
+      "value": 200,
+      "unit": "ms"
+    },
+    "motion.menu-transition": {
+      "value": 180,
+      "unit": "ms"
+    },
+    "motion.menu-easing": [
+      0,
+      0,
+      0.58,
+      1
+    ],
+    "motion.reduced-duration": {
+      "value": 0,
+      "unit": "ms"
+    }
+  }
+}

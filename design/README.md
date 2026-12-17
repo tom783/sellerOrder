@@ -3,7 +3,7 @@
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
 - 주인: 디자인 총괄 · 마지막 정리: 2026-12-17
-- 지금 판은 함께 정하기 1~5회의 세 칸 뼈대·글자 B·아이콘과 글자 메뉴·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕이다. [색·글자 기준판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=418-65882) · [오너 원문 F-030~034](feedback.md) · [현재 토큰 인계](../03_outputs/T236-85/토큰-문서-인계.md)
+- 지금 판은 함께 정하기 1~6회의 세 칸 뼈대·글자 B·아이콘과 글자 메뉴·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕이다. [색·글자 기준판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=418-65882) · [오너 원문 F-030~035](feedback.md) · [현재 좁은 화면 인계](../03_outputs/T236-86/개발-인계.md) · [홈 흰 면 토큰 인계](../03_outputs/T236-85/토큰-문서-인계.md)
 
 ## 읽는 순서
 
@@ -23,6 +23,7 @@
 - 색: 시트론 `color.action.primary-bg`는 주 버튼 채움에만 쓴다. 그 위 글자는 `color.action.primary-fg`, 메뉴 위치·고른 줄·누른 숫자 칸·거르기 띠(고른 상태)는 `color.bg.selected`와 `color.text.selected`다. 흰 메뉴의 기본 글자·아이콘은 `color.text.on-nav`. 흰 바탕 위 링크·포커스는 별도 진한 `color.text.link`·`color.focus.ring`이다. 시트론을 흰 바탕 위 글자·선·링크에 쓰지 않는다.
 - 선택 면은 주 행동·메뉴 위치·고른 줄·누른 숫자 칸·거르기 띠(고른 상태). 고르지 않은 숫자 칸과 거르기 띠는 흰 면을 기본으로 한다(F-034).
 - 글자: 상세 제품명 `typography.title.product`, 목록 이름 `typography.list-title`, 본문 `typography.body`, 보조 `typography.caption`. Figma 이름은 점을 슬래시로 바꾼 같은 경로다. 기존 `typography.title`은 `$root`에 보존하며 생성기의 호환 처리는 개발 이관 사항이다.
+- 좁은 화면 A(F-035): `layout.menu-collapse-below` 미만에서 `layout.menu-collapsed-width`로 접는다. hover·외부 초점 진입 시 메뉴 전체를 `layout.menu-width`의 불투명 면으로 목록 위에 덮고 좌표를 유지한다. `motion.*`·`effect.menu-overlay`를 쓰고 Escape 뒤 새 진입 전까지 닫힘을 유지한다. 움직임 줄이기에서는 지연·전환 모두 0이다.
 - 뼈대: 메뉴 폭 `layout.menu-width`, 메뉴 아이콘 `layout.menu-icon`, 메뉴 글자 `layout.menu-label`. 칸 사이 선은 `stroke.rule`·`color.line.subtle`이다. 마케팅·분석 메뉴는 기획대로 1단계에 숨긴다.
 - 유지: `typography.metric-head` 등 홈 글자·수치·그림자 역할과 상태색은 바꾸지 않는다. `color.gradient.metric-start`와 전용 옅은 파랑 원색은 삭제했다. 기존 `color.gradient.metric-header`는 양 끝이 흰색인 호환 채우기로 남기며 선택 면을 참조하지 않는다.
 

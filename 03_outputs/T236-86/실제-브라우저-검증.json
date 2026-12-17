@@ -1,0 +1,358 @@
+{
+  "engine": "Playwright CLI · 실제 Chromium",
+  "browser": "159.0.8154.107",
+  "results": {
+    "1024 접힘": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 438,
+        "bottom": 768,
+        "left": 72
+      },
+      "columns": "366px 586px",
+      "overflow": 0
+    },
+    "hover 펼침": {
+      "open": "true",
+      "focus": null,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 438,
+        "bottom": 768,
+        "left": 72
+      },
+      "columns": "366px 586px",
+      "overflow": 0
+    },
+    "hover Escape 유지": "포인터를 메뉴에 유지하거나 내부 아이콘으로 이동해도 닫힘 유지",
+    "hover 재진입": "밖으로 나간 뒤 새 진입 시 열림",
+    "실제 타이밍 관찰": [
+      {
+        "event": "pointerenter",
+        "ms": 0,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 61,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 122,
+        "open": "true",
+        "clip": "inset(0px 132.436px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 172,
+        "open": "true",
+        "clip": "inset(0px 61.4992px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 232,
+        "open": "true",
+        "clip": "inset(0px -5.62194px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 356,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 456,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 0,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 62,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 123,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 171,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 234,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 355,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 452,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 0,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 62,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 121,
+        "open": "true",
+        "clip": "inset(0px 132.417px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 172,
+        "open": "true",
+        "clip": "inset(0px 61.484px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 231,
+        "open": "true",
+        "clip": "inset(0px 7.52315px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 351,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerenter",
+        "ms": 455,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 1,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 63,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 123,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 173,
+        "open": "true",
+        "clip": "inset(0px -24px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 234,
+        "open": "false",
+        "clip": "inset(0px 28.8861px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 352,
+        "open": "false",
+        "clip": "inset(0px 151.803px 0px 0px)"
+      },
+      {
+        "event": "pointerleave",
+        "ms": 454,
+        "open": "false",
+        "clip": "inset(0px 160px 0px 0px)"
+      }
+    ],
+    "키보드 초점 펼침": {
+      "open": "true",
+      "focus": "홈",
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 438,
+        "bottom": 768,
+        "left": 72
+      },
+      "columns": "366px 586px",
+      "overflow": 0
+    },
+    "focus Escape 유지": "초점이 남아 있고 내부 Tab 이동 후에도 닫힘 유지",
+    "focus 재진입": "외부 초점에서 메뉴로 재진입하면 열림",
+    "hover·focus 교차": "포인터가 남으면 초점이 떠나도 열림 유지",
+    "reduced motion 값": {
+      "matches": true,
+      "openDelay": "0ms",
+      "closeDelay": "0ms",
+      "duration": "0s",
+      "allTransitions": 0
+    },
+    "reduced motion 동작": "hover·focus 즉시 열기와 Escape 닫기, 모든 지연·전환 0",
+    "제주 감귤 선택": {
+      "selected": "true",
+      "title": "제주 감귤 3kg",
+      "visible": true,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 438,
+        "bottom": 768,
+        "left": 72
+      },
+      "remainingLines": 1,
+      "remainingFits": true
+    },
+    "1181 폭": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 438,
+        "bottom": 768,
+        "left": 72
+      },
+      "columns": "366px 743px",
+      "overflow": 0
+    },
+    "1182 폭": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "top": 0,
+        "right": 598,
+        "bottom": 768,
+        "left": 232
+      },
+      "columns": "366px 584px",
+      "overflow": 0
+    },
+    "1440 폭": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 900,
+        "top": 0,
+        "right": 598,
+        "bottom": 900,
+        "left": 232
+      },
+      "columns": "366px 842px",
+      "overflow": 0
+    },
+    "390 폭": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 318,
+        "height": 1141,
+        "top": 0,
+        "right": 390,
+        "bottom": 1141,
+        "left": 72
+      },
+      "columns": "366px minmax(0px, 1fr)",
+      "overflow": 0
+    },
+    "320 폭": {
+      "open": "false",
+      "focus": null,
+      "list": {
+        "x": 72,
+        "y": 0,
+        "width": 248,
+        "height": 1141,
+        "top": 0,
+        "right": 320,
+        "bottom": 1141,
+        "left": 72
+      },
+      "columns": "366px minmax(0px, 1fr)",
+      "overflow": 0
+    },
+    "320 제품 선택": {
+      "selected": "true",
+      "listVisible": false,
+      "detailVisible": true,
+      "overflow": 0
+    },
+    "320 목록 복귀": "정상 복귀"
+  },
+  "captures": [
+    "브라우저-1024-접힘.png",
+    "브라우저-1024-hover-펼침.png",
+    "브라우저-1024-hover-Escape.png",
+    "브라우저-1024-focus-펼침.png",
+    "브라우저-1024-focus-Escape.png",
+    "브라우저-1024-reduced-motion.png",
+    "브라우저-1024-제품선택.png",
+    "브라우저-1181-접힘.png",
+    "브라우저-1182-기본.png",
+    "브라우저-1440-기본.png",
+    "브라우저-390-접힘.png",
+    "브라우저-320-접힘.png",
+    "브라우저-320-제품선택.png",
+    "브라우저-320-펼침.png"
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,6 @@
+화면 검사 http://127.0.0.1:6186/%EC%A2%81%EC%9D%80-%ED%99%94%EB%A9%B4-A.html (업무 화면) · 폭 1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.metrics>button.metric>span.caption h2 위 13px 머리글 "긴급 제품만 보기" · 4절 가
+[경고] W1 div.overview>section.channel>p.caption h2 위 13px 머리글 "마지막 수집 오늘 08:45" · 4절 가
+[경고] W5 div.metrics>button.metric>span.metric-number 히어로 아래 큰 숫자 3개 한 줄: 2건 · 3건 · 6건 · 2절 히어로
+규칙별: W1 2 · W5 1
+검사: FAIL 0 · 경고 3 · 예외 0

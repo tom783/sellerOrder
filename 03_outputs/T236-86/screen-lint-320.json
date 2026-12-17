@@ -1,0 +1,94 @@
+{
+ "url": "http://127.0.0.1:6186/%EC%A2%81%EC%9D%80-%ED%99%94%EB%A9%B4-A.html",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "fonts": [
+    {
+     "fams": [
+      "Pretendard"
+     ],
+     "chars": 580
+    }
+   ],
+   "sizes": [
+    {
+     "px": 72,
+     "members": [
+      72
+     ],
+     "chars": 3,
+     "els": 3
+    },
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 3,
+     "els": 3
+    },
+    {
+     "px": 15,
+     "members": [
+      15
+     ],
+     "chars": 183,
+     "els": 17
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 598,
+     "els": 57
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 6,
+    "unreadSheets": [],
+    "sample": [
+     "transition transform"
+    ]
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 9,
+    "firstScreen": 0
+   },
+   "overflow": 0,
+   "causes": []
+  }
+ },
+ "findings": [
+  {
+   "id": "W1",
+   "sel": "span#remaining-tasks",
+   "value": "h2 위 13px 머리글 \"송장 3·연결·실행기 2·클레…\"",
+   "allowed": false,
+   "vp": "320"
+  },
+  {
+   "id": "W1",
+   "sel": "div.overview>section.channel>p.caption",
+   "value": "h2 위 13px 머리글 \"마지막 수집 오늘 08:45\"",
+   "allowed": false,
+   "vp": "320"
+  },
+  {
+   "id": "W6",
+   "sel": "tbody#sales-rows>tr",
+   "value": "1440×900 첫 화면 표 행 0개(6개 미만)",
+   "allowed": false,
+   "vp": "320"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 3,
+  "ALLOW": 0
+ }
+}

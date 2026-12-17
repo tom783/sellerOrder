@@ -1,0 +1,94 @@
+{
+ "url": "http://127.0.0.1:6186/%EC%A2%81%EC%9D%80-%ED%99%94%EB%A9%B4-A.html",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "1024": {
+   "fonts": [
+    {
+     "fams": [
+      "Pretendard"
+     ],
+     "chars": 570
+    }
+   ],
+   "sizes": [
+    {
+     "px": 72,
+     "members": [
+      72
+     ],
+     "chars": 3,
+     "els": 3
+    },
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 3,
+     "els": 3
+    },
+    {
+     "px": 15,
+     "members": [
+      15
+     ],
+     "chars": 394,
+     "els": 43
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 375,
+     "els": 30
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 6,
+    "unreadSheets": [],
+    "sample": [
+     "transition transform"
+    ]
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 9,
+    "firstScreen": 6
+   },
+   "overflow": 0,
+   "causes": []
+  }
+ },
+ "findings": [
+  {
+   "id": "W1",
+   "sel": "div.metrics>button.metric>span.caption",
+   "value": "h2 위 13px 머리글 \"긴급 제품만 보기\"",
+   "allowed": false,
+   "vp": "1024"
+  },
+  {
+   "id": "W1",
+   "sel": "div.overview>section.channel>p.caption",
+   "value": "h2 위 13px 머리글 \"마지막 수집 오늘 08:45\"",
+   "allowed": false,
+   "vp": "1024"
+  },
+  {
+   "id": "W5",
+   "sel": "div.metrics>button.metric>span.metric-number",
+   "value": "히어로 아래 큰 숫자 3개 한 줄: 2건 · 3건 · 6건",
+   "allowed": false,
+   "vp": "1024"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 3,
+  "ALLOW": 0
+ }
+}
