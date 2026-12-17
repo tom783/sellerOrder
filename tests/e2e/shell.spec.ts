@@ -21,6 +21,8 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
     await menu.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
     await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    if (path === "/" || path === "/products") await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
+    else await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
   for (const [label, items] of [
     ["제품", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
