@@ -1,0 +1,226 @@
+[
+  {
+    "path": "api-types-generate.log",
+    "sha256": "44e01760377c834265084de309db590f1f71e307924f1cb4edfc13487d913deb"
+  },
+  {
+    "path": "api-types.log",
+    "sha256": "145630340b16f3fe8dd736af5718f13401508620cf4fa0d6484eaeb5d802dc21"
+  },
+  {
+    "path": "build-source.json",
+    "sha256": "6bf938d526530405f24781f20d3697fd30f96d6e5fa8e3acf1ee4677e4f71363"
+  },
+  {
+    "path": "build.log",
+    "sha256": "9417c16c81eafd213f350c0f400dc2fd5af34e55790947b22fafc8a88ed9527c"
+  },
+  {
+    "path": "checks.json",
+    "sha256": "fa9bb90898a51b8de65f9e2a6a256e052dcb143e58bc2b2a6b9f36d8bb68db02"
+  },
+  {
+    "path": "contracts.log",
+    "sha256": "72e02c3851936258585c66701eb3ff3cacef7fcccbf50f80c17375ea91f6c474"
+  },
+  {
+    "path": "contrast/1440x900_bottom.png",
+    "sha256": "af315db6489df68b7afc06b51a765a51a269b194616c3dd390c7e256d0796aff"
+  },
+  {
+    "path": "contrast/1440x900_bottom_boxes.json",
+    "sha256": "3518b08433b278db5e8fa864534d98305ee058acd839a5cc058a2fdd47e0675b"
+  },
+  {
+    "path": "contrast/1440x900_top.png",
+    "sha256": "af315db6489df68b7afc06b51a765a51a269b194616c3dd390c7e256d0796aff"
+  },
+  {
+    "path": "contrast/1440x900_top_boxes.json",
+    "sha256": "3518b08433b278db5e8fa864534d98305ee058acd839a5cc058a2fdd47e0675b"
+  },
+  {
+    "path": "contrast/390x844_bottom.png",
+    "sha256": "015e06a5b4ac8e1a31609da4edf0fd3fb26da846a50380893a71c24ca81218fb"
+  },
+  {
+    "path": "contrast/390x844_bottom_boxes.json",
+    "sha256": "eb0ea232ee30b80dd6a816d9685d954fe6b9daa469b0ac586d28a8a5bbc86fdf"
+  },
+  {
+    "path": "contrast/390x844_top.png",
+    "sha256": "015e06a5b4ac8e1a31609da4edf0fd3fb26da846a50380893a71c24ca81218fb"
+  },
+  {
+    "path": "contrast/390x844_top_boxes.json",
+    "sha256": "eb0ea232ee30b80dd6a816d9685d954fe6b9daa469b0ac586d28a8a5bbc86fdf"
+  },
+  {
+    "path": "contrast/report.json",
+    "sha256": "0bb9c69e4e214a0998157b97482caa2ed6e6f26ae89c44f97e090484624e4ec1"
+  },
+  {
+    "path": "e2e-smoke-report.json",
+    "sha256": "0032a69a18fa85128291c3a80688dfe49a067e5e1c092ef469d4f663093a7a6d"
+  },
+  {
+    "path": "e2e-smoke.log",
+    "sha256": "1e309f71266e4e841c57bdda3a78fcf5e7cc8505c9322409c6bd2c6dad66ae61"
+  },
+  {
+    "path": "fixture-requests.json",
+    "sha256": "2d319683fc4ce8dda57c6c8072e4fbf41da816a19ef7dca7c69d5b5e6aa2981a"
+  },
+  {
+    "path": "home-1024x768-right.png",
+    "sha256": "3700b9a95c8ed39b8e318c1556654bb68c88de8559790812c9f5f57a14c27921"
+  },
+  {
+    "path": "home-1024x768.png",
+    "sha256": "e24bbf82cf01061d48cd524bca0b804907824638e52ec1b05e7cc96741b65249"
+  },
+  {
+    "path": "home-1440x900-bottom.png",
+    "sha256": "258f657b8025b69b82e8f8a8c365ed7691d5532699a2b2e3e624f12e1b2a4302"
+  },
+  {
+    "path": "home-1440x900.png",
+    "sha256": "258f657b8025b69b82e8f8a8c365ed7691d5532699a2b2e3e624f12e1b2a4302"
+  },
+  {
+    "path": "home-320x568-right.png",
+    "sha256": "00864c622bbcb0ab4d014295263a0b4d7c031056ab4c3edbdf283ea7c2bbc093"
+  },
+  {
+    "path": "home-320x568.png",
+    "sha256": "eccc7d46ccad9b709a1a07330984d0b196e5bcbf69f3761db81d5b660318ae77"
+  },
+  {
+    "path": "home-390x844.png",
+    "sha256": "38d217fa2c3d7a14b5c42998991cb4402d6aea3e1c194031f4f433a55bc109d1"
+  },
+  {
+    "path": "home-contrast.log",
+    "sha256": "7a83ea5446b02704ac9fba375a31b02b288d6617a2648cce6b0dfa4ccfb38e83"
+  },
+  {
+    "path": "home-lint.json",
+    "sha256": "b19803a37cc48f962c10a6478b27d4cb27c96d8f97807c52eb7ea1b448556fb6"
+  },
+  {
+    "path": "home-lint.log",
+    "sha256": "ba3d2d501c6bbb3cef98c9656a449447105aff285fe35630e07771b9713d4951"
+  },
+  {
+    "path": "lint.log",
+    "sha256": "050c69da23536758722729aeda55a8d0fb9d557495ef6d33d70873a3b64a71c1"
+  },
+  {
+    "path": "planning.log",
+    "sha256": "9d040bb7d1c25b43d5f7363a6fd6ca1f1a32b911707cd05d02cc728cc605df0c"
+  },
+  {
+    "path": "product-detail-1024x768-right.png",
+    "sha256": "d417f542eb937f89acdfa28670048fd4f475a91b54ed279ded3341b29168769d"
+  },
+  {
+    "path": "product-detail-1024x768.png",
+    "sha256": "4a2a62302f450e4928371be457db558f2850211ed5c90fe584d8c19cc85cb1b7"
+  },
+  {
+    "path": "product-detail-1440x900-bottom.png",
+    "sha256": "d02fc6be0394c531e2a4315af78729e8e61d5a981e6d705fcd4511e9618e7307"
+  },
+  {
+    "path": "product-detail-1440x900.png",
+    "sha256": "d02fc6be0394c531e2a4315af78729e8e61d5a981e6d705fcd4511e9618e7307"
+  },
+  {
+    "path": "product-detail-320x568-right.png",
+    "sha256": "f9b82734e7cc907dc64a1ffc07a132b1b824d327dcba07433ee33d902d30f48c"
+  },
+  {
+    "path": "product-detail-320x568.png",
+    "sha256": "f981135a279fa15a53f099f77dd931ca7ccbd67673f6745c19ffbfbf4dc09a5a"
+  },
+  {
+    "path": "product-detail-390x844.png",
+    "sha256": "90154224e6827373dc3069c8abfd93365ae78283c936996d24b15290c711946f"
+  },
+  {
+    "path": "product-detail-lint.json",
+    "sha256": "b6843314919d1434c11b8d7ba9cd9ee74ddece0f10355c97ea3b0119367e18d3"
+  },
+  {
+    "path": "product-detail-lint.log",
+    "sha256": "486f90792a113608021bca84e2555a822682e07ec5b4ac726eec09170b131801"
+  },
+  {
+    "path": "production-smoke.log",
+    "sha256": "c44217cb3ed3eb18ac2aaf2e8c95a7d54957a56bd87271e4d305b557db81ef3c"
+  },
+  {
+    "path": "products-1024x768.png",
+    "sha256": "bf6d11689f82294aec41b97082a35c19b4ebc828582b18e57fb3fc39371e47fd"
+  },
+  {
+    "path": "products-1440x900-bottom.png",
+    "sha256": "1eb4649da563a96c5821088a19c1e363c18db73477dde837d3e12508d40f80fe"
+  },
+  {
+    "path": "products-1440x900.png",
+    "sha256": "a13a5bece6b8eb7a9c9edbc8e944ee2893c4e857c68e3e06cf9150c347900fb6"
+  },
+  {
+    "path": "products-320x568.png",
+    "sha256": "4e62aa4e30c273787d841ccd86ebf57245210c72cf79b7ad102ddaf7b8067580"
+  },
+  {
+    "path": "products-390x844.png",
+    "sha256": "a7297e5ccadb6c49f8a7ae997bf2bbd7b9597c7a8314ca94f3021919d5e27486"
+  },
+  {
+    "path": "products-lint.json",
+    "sha256": "f6d01924ff09e72babe5ec80474c5660f451be6d26d933e4613eb75bf2ab01be"
+  },
+  {
+    "path": "products-lint.log",
+    "sha256": "b49cfa7c3bf43ea8163680c300e7e71b03deaee5694dab652ceab711c0ec310f"
+  },
+  {
+    "path": "scope-output.txt",
+    "sha256": "99e6cc76d3897be7820266d8f586e3ebdb791770ec65f55cefb13cbaa8033b97"
+  },
+  {
+    "path": "scope-summary.md",
+    "sha256": "02b726948f658facc1e9da9d03aa8af43b02b41399c1ff5da029bf355e7b48c7"
+  },
+  {
+    "path": "scope-tests.log",
+    "sha256": "5c157205dcc4e83b444ff584bf127652e69340156b3458d271280aff6fb296dd"
+  },
+  {
+    "path": "screen-evidence-runner.ts",
+    "sha256": "d8e88befed70df1bae2dc7ad7acaf30a3ef36a87bd9a83148fe25f4f8c3f7883"
+  },
+  {
+    "path": "source.json",
+    "sha256": "1c45ac19f11c2f75f62bff5e00225ba14764360ceb4f7181fa95d7cf1abe43cb"
+  },
+  {
+    "path": "tokens-generate.log",
+    "sha256": "54b8cc41e3cce3c5b9a01204da23f4cd4a8abf0aa46adb062b9a98db77a20ca8"
+  },
+  {
+    "path": "tokens.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "types.log",
+    "sha256": "c3c818c1c7ea0c06e29b39f96486966e1f398dd13449ce79c4d9e0fd133e55c2"
+  },
+  {
+    "path": "unit-all.log",
+    "sha256": "08852f01ff41ca196431d6aa320b5edfe5239cbec7ab1fcb8f081e2f9391c2ad"
+  }
+]

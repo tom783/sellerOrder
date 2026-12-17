@@ -1,0 +1,217 @@
+{
+  "recordedAt": "2026-12-17T14:12:25.231032+00:00",
+  "counts": {
+    "FAIL": 12,
+    "WARN": 5,
+    "ALLOW": 0
+  },
+  "rules": {
+    "F12": 9,
+    "W1": 1,
+    "W5": 1,
+    "W6": 3,
+    "F10": 3
+  },
+  "routes": [
+    {
+      "name": "home",
+      "url": "http://127.0.0.1:50620/",
+      "counts": {
+        "FAIL": 3,
+        "WARN": 3,
+        "ALLOW": 0
+      }
+    },
+    {
+      "name": "products",
+      "url": "http://127.0.0.1:50620/products",
+      "counts": {
+        "FAIL": 3,
+        "WARN": 1,
+        "ALLOW": 0
+      }
+    },
+    {
+      "name": "product-detail",
+      "url": "http://127.0.0.1:50620/products/product-1",
+      "counts": {
+        "FAIL": 6,
+        "WARN": 1,
+        "ALLOW": 0
+      }
+    }
+  ],
+  "images": [
+    {
+      "file": "home-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "bedcb337dd8acf98cefbfa3f1156e4766a4a1253e25a3e45b6c3cabe5364fba2",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "home-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "1ff4c72f1759339b24623b20b6c7839d870ded65d779f7e6d1b29a3b5bb88a6c",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "home-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "43d89289282099df13e180e313a7a5f9e856936ab643e69e935283e9abf7deaa",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "home-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "4a3a65448ade9b381ec00391d470caa65fd6dd47f49f3ce8ce32280dada048ec",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "product-detail-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "da7b16d5d43f2bdaa803e71e8454f923cfc25419c7afa85d033130bb287dcf6b",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "product-detail-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "561ed7ff6bbbaea62b141b6bcffac7d320e4978a46564b87a2784cc3884550fa",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "product-detail-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "c975aa4ac17efc109fdf62d2253e51cd57407beaf6799555dbf350ff28564f6c",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "product-detail-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "f981135a279fa15a53f099f77dd931ca7ccbd67673f6745c19ffbfbf4dc09a5a",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "products-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "bf6d11689f82294aec41b97082a35c19b4ebc828582b18e57fb3fc39371e47fd",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "products-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a13a5bece6b8eb7a9c9edbc8e944ee2893c4e857c68e3e06cf9150c347900fb6",
+      "openedAtOriginalSize": true
+    },
+    {
+      "file": "products-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "4e62aa4e30c273787d841ccd86ebf57245210c72cf79b7ad102ddaf7b8067580",
+      "openedAtOriginalSize": true
+    }
+  ],
+  "files": [
+    {
+      "file": "fixture-requests.json",
+      "sha256": "6e34b47aba70448a7f8d6ca5eee8a44878651eb240478a2c5ee435d5d9088051"
+    },
+    {
+      "file": "home-1024x768.png",
+      "sha256": "bedcb337dd8acf98cefbfa3f1156e4766a4a1253e25a3e45b6c3cabe5364fba2"
+    },
+    {
+      "file": "home-1440x900.png",
+      "sha256": "1ff4c72f1759339b24623b20b6c7839d870ded65d779f7e6d1b29a3b5bb88a6c"
+    },
+    {
+      "file": "home-320x568-right.png",
+      "sha256": "43d89289282099df13e180e313a7a5f9e856936ab643e69e935283e9abf7deaa"
+    },
+    {
+      "file": "home-320x568.png",
+      "sha256": "4a3a65448ade9b381ec00391d470caa65fd6dd47f49f3ce8ce32280dada048ec"
+    },
+    {
+      "file": "home-lint.json",
+      "sha256": "50698d8d0227b3bf9d837e137e1ff8e0b1bbc9c3eed029a30eeaf0153960fa62"
+    },
+    {
+      "file": "home-lint.log",
+      "sha256": "2e3984699fea8f39be14c51566f5635c07a5ed3e6c9eeff8b606db2c75d12aa8"
+    },
+    {
+      "file": "ledger-note.txt",
+      "sha256": "1720b8464b784e116b3e020c306dbf6660ab1b11eeca4ec7a62c3bceae800d31"
+    },
+    {
+      "file": "pr-78-metadata.json",
+      "sha256": "7fbe5a5c92ce6618e695a6f60655f813354b3463ac084ad56759a2c9901c865c"
+    },
+    {
+      "file": "pr-85-metadata.json",
+      "sha256": "d3afee2172b7a406a85d53bc95406edbd24cb17f1716dbc232cad2f0acb86bed"
+    },
+    {
+      "file": "product-detail-1024x768.png",
+      "sha256": "da7b16d5d43f2bdaa803e71e8454f923cfc25419c7afa85d033130bb287dcf6b"
+    },
+    {
+      "file": "product-detail-1440x900.png",
+      "sha256": "561ed7ff6bbbaea62b141b6bcffac7d320e4978a46564b87a2784cc3884550fa"
+    },
+    {
+      "file": "product-detail-320x568-right.png",
+      "sha256": "c975aa4ac17efc109fdf62d2253e51cd57407beaf6799555dbf350ff28564f6c"
+    },
+    {
+      "file": "product-detail-320x568.png",
+      "sha256": "f981135a279fa15a53f099f77dd931ca7ccbd67673f6745c19ffbfbf4dc09a5a"
+    },
+    {
+      "file": "product-detail-lint.json",
+      "sha256": "feed3753b16b6c5a794b34b4bdc0fa89e3ce4bc9530dac9984b0c79bfa76b927"
+    },
+    {
+      "file": "product-detail-lint.log",
+      "sha256": "b3eddbe6137f5240f8ab1c6e1dc67af6899f76dc81e4ee55df88549300348299"
+    },
+    {
+      "file": "products-1024x768.png",
+      "sha256": "bf6d11689f82294aec41b97082a35c19b4ebc828582b18e57fb3fc39371e47fd"
+    },
+    {
+      "file": "products-1440x900.png",
+      "sha256": "a13a5bece6b8eb7a9c9edbc8e944ee2893c4e857c68e3e06cf9150c347900fb6"
+    },
+    {
+      "file": "products-320x568.png",
+      "sha256": "4e62aa4e30c273787d841ccd86ebf57245210c72cf79b7ad102ddaf7b8067580"
+    },
+    {
+      "file": "products-lint.json",
+      "sha256": "e459a1c3ef7a1e40d7ecd531c418c9c4b0a4f94666bace657fd9bf8d088dc7a8"
+    },
+    {
+      "file": "products-lint.log",
+      "sha256": "d912b68c114d99861f19b9ba9fb82ad286a0935fd1230a35d8c6560d342a1764"
+    },
+    {
+      "file": "screen-evidence-runner.ts",
+      "sha256": "9f0e593ec66d3db0e70b8078d18b69b413c5e1213415f0ca982a09c955b07d34"
+    },
+    {
+      "file": "source.json",
+      "sha256": "a7cc81fc08de344f17b1fd5d75de00349528032dc8eb3141302edf4e783f648c"
+    }
+  ]
+}

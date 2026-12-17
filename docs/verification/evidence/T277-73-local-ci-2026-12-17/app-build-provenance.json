@@ -1,0 +1,81 @@
+{
+  "head": "84fc29f18134fc96be2059a55b4c6835f5e354d4",
+  "incomingMain": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+  "preparedTree": "c0be1595be080187efdad83c3159c76b7779288b",
+  "branch": "tom783/T277-73-work-shell",
+  "mergeCommitted": false,
+  "databaseConfigured": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v26.15.0",
+  "builtAt": "2026-12-17T11:20:20.876Z",
+  "buildId": "R1gQiF-5Z6dOPVg87guZ3",
+  "observedAt": "2026-12-17T11:21:47.915Z",
+  "url": "http://127.0.0.1:63468",
+  "widths": [
+    {
+      "viewport": 1440,
+      "menu": 232,
+      "list": 366,
+      "detail": 842,
+      "shell": 1440,
+      "shellMinimum": "1182px",
+      "detailMinimum": "584px",
+      "scrollWidth": 1440
+    },
+    {
+      "viewport": 1280,
+      "menu": 232,
+      "list": 366,
+      "detail": 682,
+      "shell": 1280,
+      "shellMinimum": "1182px",
+      "detailMinimum": "584px",
+      "scrollWidth": 1280
+    },
+    {
+      "viewport": 390,
+      "menu": 232,
+      "list": 366,
+      "detail": 584,
+      "shell": 1182,
+      "shellMinimum": "1182px",
+      "detailMinimum": "584px",
+      "scrollWidth": 1182
+    }
+  ],
+  "menu": [
+    "검색",
+    "홈",
+    "제품",
+    "판매",
+    "설정"
+  ],
+  "cssPath": "/_next/static/chunks/1t73z5zj0dsc0.css",
+  "serverCssSha256": "eff3fbe88d80cc6e92750fc6bcce8697711463ae919205f23dd60abc45dc8787",
+  "buildCssSha256": "eff3fbe88d80cc6e92750fc6bcce8697711463ae919205f23dd60abc45dc8787",
+  "generated": [
+    {
+      "path": "apps/web/app/tokens.css",
+      "actualBlob": "1cf428ef3481039d5dcac726c82ddac296274446",
+      "preparedBlob": "1cf428ef3481039d5dcac726c82ddac296274446",
+      "sha256": "89f0a3966af94168e2ee9339022fcfda41c4d9439dac8eed2937968be7c6e762",
+      "unchanged": true
+    },
+    {
+      "path": "apps/web/app/_shell/api.generated.ts",
+      "actualBlob": "a4f4d9b8a9450e5328ba171803a8b27818e7b878",
+      "preparedBlob": "a4f4d9b8a9450e5328ba171803a8b27818e7b878",
+      "sha256": "d47079e4d116d04bd62fde96bd055c7451c96f998745a5f91338e269aaa99942",
+      "unchanged": true
+    },
+    {
+      "path": "docs/contracts/openapi.yaml",
+      "actualBlob": "43f599647277092175ca3b38661f98dfde2968bf",
+      "preparedBlob": "43f599647277092175ca3b38661f98dfde2968bf",
+      "sha256": "3a9738b164a730ea46d34048c43e5d5ad90ebb09f4e43b8e396dcda6783c7e4e",
+      "unchanged": true
+    }
+  ],
+  "stampedAt": "2026-12-17T11:21:46.514Z"
+}

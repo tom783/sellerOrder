@@ -1,0 +1,4 @@
+code=true
+server=true
+local=true
+contract=true

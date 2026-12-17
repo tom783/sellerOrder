@@ -1,0 +1,48 @@
+{
+  "wholeUnit": {
+    "command": "pnpm -r --if-present unit --reporter=verbose",
+    "packages": [
+      {
+        "package": "packages/contracts",
+        "passed": 1,
+        "total": 1
+      },
+      {
+        "package": "packages/db",
+        "passed": 1,
+        "total": 1
+      },
+      {
+        "package": "tools/toss-poc",
+        "passed": 89,
+        "total": 89
+      },
+      {
+        "package": "packages/server",
+        "passed": 44,
+        "total": 44
+      },
+      {
+        "package": "apps/web",
+        "passed": 23,
+        "total": 23
+      },
+      {
+        "package": "apps/worker",
+        "passed": 13,
+        "total": 13
+      }
+    ],
+    "passed": 171,
+    "total": 171,
+    "tokenSyncTest": "apps/web unit:  ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 웹 토큰 동기화: 승인 원본과 $root 제목·제품 제목·홈 그라디언트·상태색을 보존한다 7ms",
+    "webContractCases": 7
+  },
+  "chromium": {
+    "executed": 23,
+    "passed": 23,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0
+  }
+}

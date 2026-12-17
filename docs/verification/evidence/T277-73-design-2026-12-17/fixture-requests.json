@@ -1,0 +1,152 @@
+[
+  {
+    "path": "/v1/dashboard",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/dashboard",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/dashboard",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/dashboard",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/dashboard",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products/product-1",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products/product-1",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products/product-1",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products/product-1",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products/product-1",
+    "query": "",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  },
+  {
+    "path": "/v1/products",
+    "query": "?sort=urgent_first&limit=100",
+    "status": 200,
+    "source": "기존 tests/e2e/fixtures.ts"
+  }
+]

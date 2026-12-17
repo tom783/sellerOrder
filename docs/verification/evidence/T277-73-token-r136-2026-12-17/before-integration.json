@@ -1,0 +1,118 @@
+{
+  "recordedAt": "2026-12-17T14:19:50.174444+00:00",
+  "head": "84fc29f18134fc96be2059a55b4c6835f5e354d4",
+  "pendingMain": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+  "preparedTree": "c0be1595be080187efdad83c3159c76b7779288b",
+  "oldEvidence": [
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/fixture-requests.json",
+      "sha256": "6e34b47aba70448a7f8d6ca5eee8a44878651eb240478a2c5ee435d5d9088051"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-1024x768.png",
+      "sha256": "bedcb337dd8acf98cefbfa3f1156e4766a4a1253e25a3e45b6c3cabe5364fba2"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-1440x900.png",
+      "sha256": "1ff4c72f1759339b24623b20b6c7839d870ded65d779f7e6d1b29a3b5bb88a6c"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-320x568-right.png",
+      "sha256": "43d89289282099df13e180e313a7a5f9e856936ab643e69e935283e9abf7deaa"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-320x568.png",
+      "sha256": "4a3a65448ade9b381ec00391d470caa65fd6dd47f49f3ce8ce32280dada048ec"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-lint.json",
+      "sha256": "50698d8d0227b3bf9d837e137e1ff8e0b1bbc9c3eed029a30eeaf0153960fa62"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/home-lint.log",
+      "sha256": "2e3984699fea8f39be14c51566f5635c07a5ed3e6c9eeff8b606db2c75d12aa8"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/ledger-note.txt",
+      "sha256": "1720b8464b784e116b3e020c306dbf6660ab1b11eeca4ec7a62c3bceae800d31"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/manifest.json",
+      "sha256": "497c3c48cf13d9c6b669adc35cad5ddf469691d86895f4501daeec283f131779"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/pr-78-metadata.json",
+      "sha256": "7fbe5a5c92ce6618e695a6f60655f813354b3463ac084ad56759a2c9901c865c"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/pr-85-metadata.json",
+      "sha256": "d3afee2172b7a406a85d53bc95406edbd24cb17f1716dbc232cad2f0acb86bed"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-1024x768.png",
+      "sha256": "da7b16d5d43f2bdaa803e71e8454f923cfc25419c7afa85d033130bb287dcf6b"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-1440x900.png",
+      "sha256": "561ed7ff6bbbaea62b141b6bcffac7d320e4978a46564b87a2784cc3884550fa"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-320x568-right.png",
+      "sha256": "c975aa4ac17efc109fdf62d2253e51cd57407beaf6799555dbf350ff28564f6c"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-320x568.png",
+      "sha256": "f981135a279fa15a53f099f77dd931ca7ccbd67673f6745c19ffbfbf4dc09a5a"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-lint.json",
+      "sha256": "feed3753b16b6c5a794b34b4bdc0fa89e3ce4bc9530dac9984b0c79bfa76b927"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-lint.log",
+      "sha256": "b3eddbe6137f5240f8ab1c6e1dc67af6899f76dc81e4ee55df88549300348299"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/products-1024x768.png",
+      "sha256": "bf6d11689f82294aec41b97082a35c19b4ebc828582b18e57fb3fc39371e47fd"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/products-1440x900.png",
+      "sha256": "a13a5bece6b8eb7a9c9edbc8e944ee2893c4e857c68e3e06cf9150c347900fb6"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/products-320x568.png",
+      "sha256": "4e62aa4e30c273787d841ccd86ebf57245210c72cf79b7ad102ddaf7b8067580"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/products-lint.json",
+      "sha256": "e459a1c3ef7a1e40d7ecd531c418c9c4b0a4f94666bace657fd9bf8d088dc7a8"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/products-lint.log",
+      "sha256": "d912b68c114d99861f19b9ba9fb82ad286a0935fd1230a35d8c6560d342a1764"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/screen-evidence-runner.ts",
+      "sha256": "9f0e593ec66d3db0e70b8078d18b69b413c5e1213415f0ca982a09c955b07d34"
+    },
+    {
+      "path": "docs/verification/evidence/T277-73-design-2026-12-17/source.json",
+      "sha256": "a7cc81fc08de344f17b1fd5d75de00349528032dc8eb3141302edf4e783f648c"
+    },
+    {
+      "path": "docs/verification/T277-73-design-evidence-2026-12-17.md",
+      "sha256": "4f139f6ce6ad4981d980fa865faaca01b4866cb13c49266b511bb5814860c605"
+    },
+    {
+      "path": "docs/verification/T277-73-next-pr-design-copy.md",
+      "sha256": "6d3bf6c4844127c15f61c371d2ec2dbb65f5a9a02900f80d3523c73ee7152030"
+    },
+    {
+      "path": "docs/verification/T277-73-local-ci-2026-12-17.md",
+      "sha256": "d3c760a942a391ea3903f2a7558f48e1a328e84a9478ac45189a23cb9226b45e"
+    }
+  ],
+  "approvedDesign": "d19e5e5419dc6f16188fb53f91a5c37c736fd89b",
+  "priorDesign": "7295f5494361d1d08139400470ec576d33aba8e9"
+}

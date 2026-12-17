@@ -1,0 +1,144 @@
+{
+ "url": "http://127.0.0.1:51794/",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 862,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 862,
+     "allowed": true,
+     "text": "홈지금 할 일3개먼저 확인할 …"
+    }
+   ]
+  },
+  "390": {
+   "overflow": 792,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 792,
+     "allowed": true,
+     "text": "홈지금 할 일3개먼저 확인할 …"
+    }
+   ]
+  },
+  "1024": {
+   "overflow": 158,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 158,
+     "allowed": true,
+     "text": "홈지금 할 일3개먼저 확인할 …"
+    }
+   ]
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 110
+    }
+   ],
+   "sizes": [
+    {
+     "px": 72,
+     "members": [
+      72
+     ],
+     "chars": 6,
+     "els": 3
+    },
+    {
+     "px": 28,
+     "members": [
+      28
+     ],
+     "chars": 20,
+     "els": 3
+    },
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 20,
+     "els": 5
+    },
+    {
+     "px": 15,
+     "members": [
+      15
+     ],
+     "chars": 64,
+     "els": 12
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 0,
+    "firstScreen": 0
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "390에서 792px 넘침 · 원인 main#work-content +792px \"홈지금 할 일3개먼저 확인할 …\"",
+   "allowed": true,
+   "vp": "390"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "320에서 862px 넘침 · 원인 main#work-content +862px \"홈지금 할 일3개먼저 확인할 …\"",
+   "allowed": true,
+   "vp": "320"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "1024에서 158px 넘침 · 원인 main#work-content +158px \"홈지금 할 일3개먼저 확인할 …\"",
+   "allowed": true,
+   "vp": "1024"
+  },
+  {
+   "id": "W1",
+   "sel": "main#work-content>div.work-content>p.as-of",
+   "value": "h2 위 13px 머리글 \"마지막 확인\"",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W5",
+   "sel": "section.metric-header.metric-highlighted>div.metric-quantity>span.metric-value",
+   "value": "히어로 아래 큰 숫자 3개 한 줄: 3 · 120 · 11",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W6",
+   "sel": "document",
+   "value": "표 행을 찾지 못함(tbody tr·role=row 없음)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 3,
+  "ALLOW": 3
+ }
+}

@@ -1,0 +1,33 @@
+
+Running 24 tests using 1 worker
+
+  ✓   1 [chromium] › tests/e2e/shell.spec.ts:14:1 › 왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다 (1.5s)
+  ✓   2 [chromium] › tests/e2e/shell.spec.ts:41:1 › 머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다 (246ms)
+  ✓   3 [chromium] › tests/e2e/shell.spec.ts:64:1 › 홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다 (419ms)
+  ✓   4 [chromium] › tests/e2e/shell.spec.ts:76:1 › 상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다 (1.3s)
+  ✓   5 [chromium] › tests/e2e/shell.spec.ts:95:1 › 상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다 (368ms)
+  ✓   6 [chromium] › tests/e2e/shell.spec.ts:107:1 › 키보드로 상품을 선택하고 본문으로 이동한다 (315ms)
+  ✓   7 [chromium] › tests/e2e/shell.spec.ts:117:1 › 승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다 (257ms)
+  ✓   8 [chromium] › tests/e2e/shell.spec.ts:136:1 › 시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다 (261ms)
+  ✓   9 [chromium] › tests/e2e/shell.spec.ts:162:1 › 검색을 URL에 저장하고 직접 접속한 상품을 표시한다 (387ms)
+  ✓  10 [chromium] › tests/e2e/shell.spec.ts:173:1 › 등록된 상품 없음과 검색 결과 없음을 구분한다 (246ms)
+  ✓  11 [chromium] › tests/e2e/shell.spec.ts:183:1 › 느린 응답 동안 수치를 0으로 만들지 않는다 (213ms)
+  ✓  12 [chromium] › tests/e2e/shell.spec.ts:195:3 › 401 API 실패를 표시하고 재시도로 회복한다 (338ms)
+  ✓  13 [chromium] › tests/e2e/shell.spec.ts:195:3 › 403 API 실패를 표시하고 재시도로 회복한다 (326ms)
+  ✓  14 [chromium] › tests/e2e/shell.spec.ts:195:3 › 404 API 실패를 표시하고 재시도로 회복한다 (317ms)
+  ✓  15 [chromium] › tests/e2e/shell.spec.ts:195:3 › 503 API 실패를 표시하고 재시도로 회복한다 (332ms)
+  ✓  16 [chromium] › tests/e2e/shell.spec.ts:206:1 › 호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다 (1.6s)
+  ✓  17 [chromium] › tests/e2e/shell.spec.ts:215:1 › 다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다 (336ms)
+  ✓  18 [chromium] › tests/e2e/shell.spec.ts:228:1 › 정보 없는 금액과 늦은 수집을 숨기지 않는다 (224ms)
+  ✓  19 [chromium] › tests/e2e/shell.spec.ts:236:1 › 검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다 (764ms)
+  ✓  20 [chromium] › tests/e2e/shell.spec.ts:253:1 › 데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다 (371ms)
+  ✓  21 [chromium] › tests/e2e/shell.spec.ts:279:1 › 기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다 (709ms)
+  ✓  22 [chromium] › tests/e2e/shell.spec.ts:289:1 › 1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다 (699ms)
+  ✓  23 [chromium] › tests/e2e/shell.spec.ts:324:1 › 검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다 (319ms)
+  ✓  24 [chromium] › tests/e2e/shell.spec.ts:340:1 › 실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다 (253ms)
+
+  24 passed (12.7s)
+
+[stderr]
+(node:82920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)

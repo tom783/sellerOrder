@@ -1,0 +1,158 @@
+{
+  "codeHead": "568e294d0dc4b115017a87a4f0eb6a199426807f",
+  "runtimeFingerprint": "09477711a8de3ff118a72d845b25c926b099812d06e79bff4a2388e52eff446e",
+  "recordedAt": "2026-12-17T14:30:14.183993+00:00",
+  "node": "v26.15.0",
+  "lintExit": 0,
+  "typecheckExit": 0,
+  "tokensGenerateExit": 0,
+  "tokensCheckExit": 0,
+  "apiTypesGenerateExit": 0,
+  "apiTypesCheckExit": 0,
+  "unitExit": 0,
+  "unitCount": 171,
+  "webUnitCount": 23,
+  "tokenContractsCount": 7,
+  "tokenSyncCount": 1,
+  "tokenSyncName": "웹 토큰 동기화: 승인 원본과 $root 제목·제품 제목·홈 흰 면 호환·상태색을 보존한다",
+  "scopeTestsCount": 11,
+  "contractCount": 243,
+  "contractExit": 0,
+  "productionSmokeExit": 0,
+  "e2eStats": {
+    "startTime": "2026-12-17T14:29:17.236Z",
+    "duration": 12706.048999999999,
+    "expected": 24,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "screenLint": {
+    "FAIL": 0,
+    "WARN": 5,
+    "ALLOW": 9
+  },
+  "rules": {
+    "F12": 9,
+    "W1": 1,
+    "W5": 1,
+    "W6": 3
+  },
+  "captureCount": 19,
+  "images": [
+    {
+      "file": "home-1024x768-right.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "3700b9a95c8ed39b8e318c1556654bb68c88de8559790812c9f5f57a14c27921"
+    },
+    {
+      "file": "home-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "e24bbf82cf01061d48cd524bca0b804907824638e52ec1b05e7cc96741b65249"
+    },
+    {
+      "file": "home-1440x900-bottom.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "258f657b8025b69b82e8f8a8c365ed7691d5532699a2b2e3e624f12e1b2a4302"
+    },
+    {
+      "file": "home-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "258f657b8025b69b82e8f8a8c365ed7691d5532699a2b2e3e624f12e1b2a4302"
+    },
+    {
+      "file": "home-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "00864c622bbcb0ab4d014295263a0b4d7c031056ab4c3edbdf283ea7c2bbc093"
+    },
+    {
+      "file": "home-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "eccc7d46ccad9b709a1a07330984d0b196e5bcbf69f3761db81d5b660318ae77"
+    },
+    {
+      "file": "home-390x844.png",
+      "width": 390,
+      "height": 844,
+      "sha256": "38d217fa2c3d7a14b5c42998991cb4402d6aea3e1c194031f4f433a55bc109d1"
+    },
+    {
+      "file": "product-detail-1024x768-right.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "d417f542eb937f89acdfa28670048fd4f475a91b54ed279ded3341b29168769d"
+    },
+    {
+      "file": "product-detail-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "4a2a62302f450e4928371be457db558f2850211ed5c90fe584d8c19cc85cb1b7"
+    },
+    {
+      "file": "product-detail-1440x900-bottom.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d02fc6be0394c531e2a4315af78729e8e61d5a981e6d705fcd4511e9618e7307"
+    },
+    {
+      "file": "product-detail-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d02fc6be0394c531e2a4315af78729e8e61d5a981e6d705fcd4511e9618e7307"
+    },
+    {
+      "file": "product-detail-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "f9b82734e7cc907dc64a1ffc07a132b1b824d327dcba07433ee33d902d30f48c"
+    },
+    {
+      "file": "product-detail-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "f981135a279fa15a53f099f77dd931ca7ccbd67673f6745c19ffbfbf4dc09a5a"
+    },
+    {
+      "file": "product-detail-390x844.png",
+      "width": 390,
+      "height": 844,
+      "sha256": "90154224e6827373dc3069c8abfd93365ae78283c936996d24b15290c711946f"
+    },
+    {
+      "file": "products-1024x768.png",
+      "width": 1024,
+      "height": 768,
+      "sha256": "bf6d11689f82294aec41b97082a35c19b4ebc828582b18e57fb3fc39371e47fd"
+    },
+    {
+      "file": "products-1440x900-bottom.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "1eb4649da563a96c5821088a19c1e363c18db73477dde837d3e12508d40f80fe"
+    },
+    {
+      "file": "products-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "a13a5bece6b8eb7a9c9edbc8e944ee2893c4e857c68e3e06cf9150c347900fb6"
+    },
+    {
+      "file": "products-320x568.png",
+      "width": 320,
+      "height": 568,
+      "sha256": "4e62aa4e30c273787d841ccd86ebf57245210c72cf79b7ad102ddaf7b8067580"
+    },
+    {
+      "file": "products-390x844.png",
+      "width": 390,
+      "height": 844,
+      "sha256": "a7297e5ccadb6c49f8a7ae997bf2bbd7b9597c7a8314ca94f3021919d5e27486"
+    }
+  ]
+}

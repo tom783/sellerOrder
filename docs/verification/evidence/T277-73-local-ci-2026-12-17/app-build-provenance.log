@@ -1,0 +1,5 @@
+(node:99590) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///private/tmp/T277-73-local-provenance.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /private/tmp/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+로컬 준비 트리·빌드·메뉴·폭·서버 CSS 대조 통과: c0be1595be080187efdad83c3159c76b7779288b

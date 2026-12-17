@@ -1,0 +1,630 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index e0ecb83..6d8f37c 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -246,6 +246,9 @@ jobs:
+       # 코드 변경 또는 docs/contracts/openapi.yaml 변경(scope.py CONTRACT_INPUTS)에서 계약 시험을 돌린다.
+       - uses: ./.github/actions/pnpm
+         if: needs.setup.outputs.contract == 'true'
++      - name: 웹 API 생성 타입 재현 검사
++        if: needs.setup.outputs.contract == 'true'
++        run: bash scripts/ci/within-budget.sh pnpm api:web-types:check
+       - name: OpenAPI 문법·참조 검사
+         run: bash scripts/ci/within-budget.sh npx --yes @redocly/cli@2.91.0 lint docs/contracts/openapi.yaml --extends minimal
+       - name: Job 계약 호환 시험
+diff --git a/docs/SERVICE_SPEC.md b/docs/SERVICE_SPEC.md
+index 02cb52e..763dd8b 100644
+--- a/docs/SERVICE_SPEC.md
++++ b/docs/SERVICE_SPEC.md
+@@ -246,7 +246,7 @@
+ 
+ <a id="BR-006"></a>**BR-006 수집 시각·조회 창.** 수집은 계속 돌지 않고 상품 스케줄 시각 직전·“지금 수집”·판매자가 켠 선택 주기에 돈다(DEC-010). “스케줄 시각 직전”은 발주 스케줄 45분 전이다(긴급 기준 30분 전보다 먼저 매칭 필요가 보이게)(2026-12-13 개발 기술 설계 질문 답). 조회 시작은 “마지막 성공 시각 − 겹침”. 건너뛴 수집이 있어도 다음 작업이 넓은 창으로 이어받으므로 주문이 빠지지 않는다. 겹친 구간의 중복은 상품주문번호로 막는다. 로그인 필요(세션 점검 실패)·실행기 꺼짐·속도 예산 소진도 같은 방식으로 건너뛴다. 세션을 살려 두려고 주기적으로 접속하지는 않는다. 토스쇼핑은 웹훅이 없어 조회로만 수집하고 조회 창이 31일이라 건너뛴 구간을 이어받기 쉽다.
+ 
+-<a id="BR-007"></a>**BR-007 상품 매칭.** 느슨한 자동 매칭은 다른 옵션을 발주하게 만든다. 완전 일치(판매처·판매처 상품 ID·옵션 문자열)만 자동, 비슷한 문자열은 제안만. 판매자가 상품 시트·화면에서 직접 묶은 행도 같은 규칙으로 저장되어 같은 값이 다시 오면 자동 적용된다. 판매처 상품 ID가 없는 경로(직접 입력·SNS·엑셀)는 판매처 안의 상품명 원문·옵션 문자열 정확값이 ID 자리를 대신한다(2026-12-16). 상품 목록에는 주문에서 처음 나온 항목이 자동으로 올라온다. 사례: “블랙/L” → “블랙 / L”로 판매자가 옵션명을 고치면 새 규칙이 필요하다(제안으로 이전 규칙을 보여 줌). 1단계 서버는 임베딩·AI 모델을 쓰지 않는다(AI 후보는 BR-015).
++<a id="BR-007"></a>**BR-007 상품 매칭.** 느슨한 자동 매칭은 다른 옵션을 발주하게 만든다. 완전 일치(판매처·판매처 상품 ID·옵션 문자열)만 자동, 비슷한 문자열은 제안만. 판매자가 상품 시트·화면에서 직접 묶은 행도 같은 규칙으로 저장되어 같은 값이 다시 오면 자동 적용된다. 판매처 상품 ID가 없는 경로(직접 입력·SNS·엑셀)는 판매처 안의 상품명 원문·옵션 문자열 정확값이 ID 자리를 대신한다(2026-12-16). **연결 규칙의 단위(2026-12-17 개발 질문 답):** 연결은 줄(판매처·상품 ID·옵션 정확값) 하나에 규칙 하나다. 연결하면 늘 앞으로 같은 값에도 적용되고 “이번만” 연결은 없다. ① 이미 연결이 있는 줄을 다른 상품·옵션으로 바꾸면 바뀌는 연결과 아직 발주 안 된 주문 수를 보여 주고 한 번 더 확인받는다(TRN-MAP-08). ② 상품 ID가 같아도 상품명 원문이나 옵션 원문이 정확값으로 다르면 자동 적용을 멈추고 재확인필요로 둔다(TRN-MAP-05). ③ 연결 해제는 줄 전체에 적용되고, 그 뒤 같은 값은 연결 필요로 간다(TRN-MAP-07). 어느 경우에도 이미 발주된 주문은 바뀌지 않는다. 상품 목록에는 주문에서 처음 나온 항목이 자동으로 올라온다. 사례: “블랙/L” → “블랙 / L”로 판매자가 옵션명을 고치면 새 규칙이 필요하다(제안으로 이전 규칙을 보여 줌). 1단계 서버는 임베딩·AI 모델을 쓰지 않는다(AI 후보는 BR-015).
+ 
+ <a id="BR-008"></a>**BR-008 발주 차수.** 같은 공급처에서 같은 스케줄 시각에 걸린 상품주문을 묶는다(스케줄은 상품별, DEC-010). 같은 상품주문은 동시에 한 차수에만. 대체 공급처 재발주는 원 발주 종료 기록 뒤에만. 판매자 보유 상품은 판매자 본인이 공급처다. 1단계에서 상품주문 하나는 공급처 하나·차수 하나로 간다. 세트 상품은 여러 SKU로 풀리지만 구성 SKU가 모두 같은 공급처여야 “발주 준비됨”이 되고, 공급처가 갈리는 세트는 발주 준비에서 빠진 줄(공급처를 하나로 정하기)로 남는다. 한 상품주문을 공급처별로 나눠 보내는 것은 1단계 범위 밖이다(2026-12-13 DB 계약 질문 답). 판매처가 교환 재발송용으로 새로 만든 주문(토스쇼핑 EXCHANGE_REPLACEMENT)은 신규 주문처럼 발주 대상이다. 교환 한 건에 재발송은 한 번이다. 교환 승인을 확인할 때 판매처의 재발송 주문(원 상품주문번호·교환 클레임으로 이어진 것)이 있으면 그것을 재발송 건으로 쓰고 자체 재발송 건을 만들지 않는다. 없으면 자체 재발송 건을 만든다. 그 뒤에 같은 교환으로 이어진 판매처 재발송 주문이 오면, 자체 건이 아직 발주 전이면 자체 건을 닫고 판매처 주문으로 바꾸고, 이미 발주했으면 자동 발주하지 않고 “교환 재발송 중복 의심” 예외로 판매자가 고른다. 원 주문과 이어지는 값이 없으면 같은 구매자·판매 옵션·수량이라도 의심 표시만 하고 자동으로 합치거나 버리지 않는다. 토스쇼핑이 원 주문을 이어 주는지는 PoC로 확인한다(2026-12-13 API 계약 질문 답).
+ 
+@@ -492,7 +492,7 @@
+ 
+ 단계·대안·불변식의 구조 원본은 index.json `journeys`.
+ 
+-- **JRN-001 손대지 않은 주문이 발송처리까지.** 연결(SCN-CON-01) → 수집(SCN-JOB-01) → 발주 차수 전달·확인(SCN-PO-01) → 송장 수령·판매처 반영 확인(SCN-ORD-01). 인계마다 넘기는 맥락: 판매처 계정·조회 창 → 상품주문·SKU·공급처·발송 기한 → 차수 ID·송장 입력 링크. 대안: 상품 연결 필요·목록 가져오기·옵션명 변경(SCN-MAP-01~05), 품절, 송장 오류, 반영 불명, 전달 실패·무응답·캡챠, 카톡 단체방 공급처(판매자 발송·다른 방·웹훅 미수신), 차수 취소, 연결 실패, 차단 신호(SCN-JOB-13·14), 발송처리 뒤 링크 읽기 전용·만료·수취인 가림(SCN-PO-14, SCN-ORD-15·16).
++- **JRN-001 손대지 않은 주문이 발송처리까지.** 연결(SCN-CON-01) → 수집(SCN-JOB-01) → 발주 차수 전달·확인(SCN-PO-01) → 송장 수령·판매처 반영 확인(SCN-ORD-01). 인계마다 넘기는 맥락: 판매처 계정·조회 창 → 상품주문·SKU·공급처·발송 기한 → 차수 ID·송장 입력 링크. 대안: 상품 연결 필요·목록 가져오기·옵션명 변경(SCN-MAP-01~05), 연결 바꾸기·상품명 변경·해제(SCN-MAP-06~08), 품절, 송장 오류, 반영 불명, 전달 실패·무응답·캡챠, 카톡 단체방 공급처(판매자 발송·다른 방·웹훅 미수신), 차수 취소, 연결 실패, 차단 신호(SCN-JOB-13·14), 발송처리 뒤 링크 읽기 전용·만료·수취인 가림(SCN-PO-14, SCN-ORD-15·16).
+ - **JRN-002 취소 요청을 출고 전에.** 수집에서 클레임 감지(SCN-JOB-01) → 공급사 출고 중지 확인과 판매자 처리(SCN-CAN-03) → 이행 중단(SCN-ORD-05). 대안: 발주 전 즉시 취소·취소 요청(판매자가 판매처에서 승인), 전송 직전 감지 후 철회, 이미 출고(판매처에서 거부 후 발송처리, 조회로 확인), 공급사 무응답, 고객 철회, 차수 전원 보류.
+ - **JRN-003 반품·교환.** 회수 진행 → 공급사 검수 → 판매자가 판매처에서 처리 → 조회로 확인(SCN-RET-01). 대안: 교환 재발송·재고 없음, 검수 이상 거부, 회수 지연, 철회.
+ - **JRN-004 예외와 사람 확인.** 사람 확인 대기 초과로 실패(SCN-JOB-03) → 예외 처리와 재검증(SCN-EXC-01). 대안: 즉시 해결, 일시 오류·건너뜀·실행기 오프라인, 연결 만료·재인증·해제, 자동 해소·미루기·긴급, 로그인 풀림 사전 점검(SCN-CON-07), 차단 신호(SCN-JOB-13·14).
+@@ -762,9 +762,10 @@
+ | TRN-MAP-02 | 발견됨 → 연결됨 | 판매자: 묶기 화면에서 내 상품(SKU)·수량·공급처를 지정(새 내 상품 만들기 포함) | BR-007 지정 완료. 같은 (판매처·상품 ID·옵션)만 앞으로 자동 적용 | “연결됨 — 대기 중 n건이 다음 차수에 들어갑니다” | 같은 항목의 매칭필요 주문을 발주대기로(BEH-ORDER TRN-ORD-03) |
+ | TRN-MAP-03 | 제안있음 → 연결됨 | 판매자: 제안 수락(수정해서 수락 가능) | BR-007 판매자 확인 뒤에만 연결 | “연결됨 — 대기 중 n건이 다음 차수에 들어갑니다” | 같은 항목의 매칭필요 주문을 발주대기로 |
+ | TRN-MAP-04 | 제안있음 → 발견됨 | 판매자: 제안 거절 | BR-007 거절한 제안은 같은 후보로 다시 제안하지 않음 | “제안을 거절했어요 — 직접 묶을 수 있어요” | 거절 기록 유지 |
+-| TRN-MAP-05 | 연결됨 → 재확인필요 | 시스템: 판매처에서 같은 상품 ID의 상품명·옵션 문자열이 바뀌거나 상품이 삭제·판매중지됨, 또는 연결된 내 상품이 삭제됨 | BR-007 바뀐 문자열은 자동 적용하지 않음 | “연결이 맞는지 확인하세요” | 이 항목의 새 주문은 매칭필요(BEH-ORDER TRN-ORD-02)로 가고 기존 연결은 유지 |
++| TRN-MAP-05 | 연결됨 → 재확인필요 | 시스템: 판매처에서 같은 상품 ID의 상품명·옵션 문자열이 바뀌거나 상품이 삭제·판매중지됨, 또는 연결된 내 상품이 삭제됨 | BR-007 바뀐 문자열은 자동 적용하지 않음. 판매처 상품 ID가 같아도 상품명 원문이나 옵션 문자열 원문이 정확값으로 하나라도 다르면 멈춘다(띄어쓰기·대소문자 차이 포함). 판매처 상품 ID가 없는 경로는 상품명·옵션 정확값이 줄의 열쇠라서 바뀐 값은 새 줄(발견됨)로 들어오고 예전 연결을 제안으로 보인다 | “연결이 맞는지 확인하세요” | 이 항목의 새 주문은 매칭필요(BEH-ORDER TRN-ORD-02)로 가고 기존 연결은 유지 |
+ | TRN-MAP-06 | 재확인필요 → 연결됨 | 판매자: 그대로 유지하거나 수정해 확인 | BR-007 판매자 확인 | “연결 유지(확인됨)” | 새 문자열이 규칙으로 저장됨 |
+-| TRN-MAP-07 | 연결됨 → 발견됨 | 판매자: 연결 해제 | BR-007 해제 이력 보존 | “연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다” | 이미 발주된 주문은 영향 없음 |
++| TRN-MAP-07 | 연결됨 → 발견됨 | 판매자: 연결 해제 | BR-007 해제 이력 보존. 해제는 줄(판매처·상품 ID·옵션 정확값) 전체 규칙에 적용되고 저장 행 하나만 따로 풀지 않는다. 해제 뒤 같은 정확값으로 들어오는 판매는 자동 적용되지 않고 연결 필요로 간다 | “연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다” | 이미 발주된 주문은 영향 없음 |
++| TRN-MAP-08 | 연결됨 → 연결됨 | 판매자: 이미 연결된 줄(또는 재확인필요가 섞인 줄)을 다른 상품·옵션에 연결 | BR-007 기존 연결을 바꾸면 바뀌는 연결(지금 연결된 상품·옵션 → 새 상품·옵션)과 영향 받는 아직 발주 안 된 주문 수를 보여 주고 판매자가 한 번 더 확인해야 바뀐다. 발견됨 행만 있는 줄은 확인 없이 연결. 바뀌면 줄 전체가 새 연결 하나가 된다 | 확인 창 “지금 {X}에 연결돼 있어요. {Y}로 바꾸면 아직 발주 안 된 {n}건도 {Y}로 갑니다” → “연결을 바꿨어요 — 대기 중 {n}건이 {Y}로 다음 차수에 들어갑니다” | 줄의 모든 저장 행과 미발주 주문이 새 연결을 따른다. 이미 발주된 주문은 그대로. 확인을 취소하면 아무것도 바뀌지 않는다 |
+ 
+ ### BEH-AI — FR-015
+ 
+@@ -948,6 +949,9 @@
+ | SCN-AI-03 | boundary | 대기 → 만료 | TRN-AI-05 | 판매자가 AI로 채우기를 누르지 않았고 예약도 꺼져 있거나 PC가 꺼져 있어 처리되지 않은 일감은 7일 뒤 만료되고 칸은 규칙 결과·빈 칸으로 남아 판매자가 직접 채운다; 금지: AI가 없다는 이유로 주문 처리를 멈춤 | 비대상: 배경 작업 — SCN-INT-05와 같은 화면 |
+ | SCN-AI-04 | boundary | 대기 → 만료 | TRN-AI-01 → TRN-AI-06 | 제안이 7일 안에 확인되지 않으면 폐기되고 칸은 규칙 결과·빈 칸으로 돌아온다 | 비대상: 배경 작업 |
+ | SCN-MAP-05 | recovery | 연결됨 → 발견됨 | TRN-MAP-07 | 연결을 해제하면 이미 발주된 주문은 그대로이고 이 상품의 새 주문은 매칭 필요가 된다 | 비대상: SCN-MAP-01과 같은 화면의 해제 버튼 |
++| SCN-MAP-06 | alternative | 연결됨 → 연결됨 | TRN-MAP-08 | 같은 줄에 발견됨·재확인필요(X에 연결)·연결됨이 섞여 있을 때 Y에 연결하면, 바뀌는 연결 X → Y와 아직 발주 안 된 주문 수를 보이는 확인 창이 먼저 뜬다; 확인하면 줄 전체와 미발주 주문이 Y를 따르고, 이미 발주된 주문은 그대로다; 취소하면 아무것도 바뀌지 않는다 | 비대상: SCN-MAP-01과 같은 연결 화면의 확인 창 |
++| SCN-MAP-07 | recovery | 연결됨 → 재확인필요 | TRN-MAP-05 | 판매처 상품 ID와 옵션은 같고 상품명 원문만 바뀐 판매가 들어오면 자동 적용을 멈추고 재확인필요가 된다; 그 판매의 새 주문은 매칭 필요로 가고 기존 연결은 남는다; 판매처 상품 ID가 없는 경로에서 상품명이 바뀌면 새 줄(발견됨)로 들어오고 예전 연결이 제안으로 보인다 | 비대상: SCN-MAP-03과 같은 재확인필요 표시 |
++| SCN-MAP-08 | recovery | 연결됨 → 발견됨 | TRN-MAP-07 | 연결을 해제하면 줄 전체 규칙이 풀리고 저장 행 하나만 풀리지 않는다; 해제 뒤 같은 정확값으로 들어오는 판매는 자동 적용되지 않고 연결 필요에 보인다; 연결에는 “앞으로 자동 적용 안 함” 선택이 없다(연결은 늘 규칙이다) | 비대상: SCN-MAP-01과 같은 화면의 해제 버튼 |
+ | SCN-PO-15 | alternative | 차수열림 → 확인완료 | TRN-PO-01 → TRN-PO-02 → TRN-PO-04 → TRN-PO-28 → TRN-PO-29 → TRN-PO-11 | 카톡으로 엑셀을 받는 공급처는 공급처가 준 양식 그대로 그 공급처 발주분만 채운 엑셀이 만들어진다; 판매자가 “카톡으로 보내기”를 누르면 Mac 공유 창이 뜨고, 판매자가 방을 골라 보낸 뒤 “보냈어요”를 누르면 전달됨(판매자 표시)이 된다; 보낸 뒤 실행기 임시 파일이 지워진다; 금지: sellerOrder 임의 양식, 다른 공급처 주문 포함, 카톡 앱 자동 조작 | SCN-PO-15/desktop(interactive) |
+ | SCN-PO-16 | failure | 차수열림 → 확인완료 | TRN-PO-01 → TRN-PO-02 → TRN-PO-04 → TRN-PO-28 → TRN-PO-23 → TRN-PO-25 → TRN-PO-11 | 발주 마감 기준 시각까지 판매자가 “보냈어요”를 누르지 않으면 “전달 미확인” 긴급 예외가 올라온다; 판매자가 “카톡으로 보냈어요”를 누르면 전달됨(판매자 직접 표시)으로 표시되고 감사 기록이 남는다 | SCN-PO-16/desktop(interactive) |
+ | SCN-CAN-13 | alternative | 감지됨 → 취소완료 | TRN-CAN-23 → TRN-CAN-24 → TRN-CAN-25 → TRN-CAN-09 | 카톡 엑셀 공급처 발주 뒤 취소 요청이 오면 예외함에 “출고 중지 요청 보내기” 한 줄이 뜨고, 판매자가 공유 창으로 보낸 뒤 “보냈어요”를 누르면 그 줄이 사라진다; 공급처가 카톡으로 중지했다고 답하면 판매자가 기록하고, 판매처에서 승인할 수 있다고 안내된다; 판매자가 판매처에서 승인한 것이 조회로 확인되면 취소 완료; 금지: 요청 문구에 수취인 이름·연락처·주소 | SCN-CAN-13/desktop(interactive) |
+diff --git a/docs/planning/index.json b/docs/planning/index.json
+index 4cb697e..cbf3e00 100644
+--- a/docs/planning/index.json
++++ b/docs/planning/index.json
+@@ -183,7 +183,7 @@
+     },
+     "service_spec": {
+       "path": "docs/SERVICE_SPEC.md",
+-      "sha256": "a203712b7b4a9517ee02ddb77f8247a81c6d79dbf097f47f8eae1389a84a5b98"
++      "sha256": "f32b0c2c0989ac99190683f9b147aa3994d565bbafc021a228e7b829e0f9235b"
+     }
+   },
+   "stories": [
+@@ -3906,7 +3906,7 @@
+           "to": "재확인필요",
+           "actor": "시스템",
+           "event": "판매처에서 같은 상품 ID의 상품명·옵션 문자열이 바뀌거나 상품이 삭제·판매중지됨, 또는 연결된 내 상품이 삭제됨",
+-          "condition": "BR-007 바뀐 문자열은 자동 적용하지 않음",
++          "condition": "BR-007 바뀐 문자열은 자동 적용하지 않음. 판매처 상품 ID가 같아도 상품명 원문이나 옵션 문자열 원문이 정확값으로 하나라도 다르면 멈춘다(띄어쓰기·대소문자 차이 포함). 판매처 상품 ID가 없는 경로는 상품명·옵션 정확값이 줄의 열쇠라서 바뀐 값은 새 줄(발견됨)로 들어오고 예전 연결을 제안으로 보인다",
+           "feedback": "“연결이 맞는지 확인하세요”",
+           "effects": "이 항목의 새 주문은 매칭필요(BEH-ORDER TRN-ORD-02)로 가고 기존 연결은 유지",
+           "policy_ids": [
+@@ -3932,12 +3932,25 @@
+           "to": "발견됨",
+           "actor": "판매자",
+           "event": "연결 해제",
+-          "condition": "BR-007 해제 이력 보존",
++          "condition": "BR-007 해제 이력 보존. 해제는 줄(판매처·상품 ID·옵션 정확값) 전체 규칙에 적용되고 저장 행 하나만 따로 풀지 않는다. 해제 뒤 같은 정확값으로 들어오는 판매는 자동 적용되지 않고 연결 필요로 간다",
+           "feedback": "“연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다”",
+           "effects": "이미 발주된 주문은 영향 없음",
+           "policy_ids": [
+             "BR-007"
+           ]
++        },
++        {
++          "id": "TRN-MAP-08",
++          "from": "연결됨",
++          "to": "연결됨",
++          "actor": "판매자",
++          "event": "이미 연결된 줄(또는 재확인필요가 섞인 줄)을 다른 상품·옵션에 연결",
++          "condition": "BR-007 기존 연결을 바꾸면 바뀌는 연결(지금 연결된 상품·옵션 → 새 상품·옵션)과 영향 받는 아직 발주 안 된 주문 수를 보여 주고 판매자가 한 번 더 확인해야 바뀐다. 발견됨 행만 있는 줄은 확인 없이 연결. 바뀌면 줄 전체가 새 연결 하나가 된다",
++          "feedback": "확인 창 “지금 {X}에 연결돼 있어요. {Y}로 바꾸면 아직 발주 안 된 {n}건도 {Y}로 갑니다” → “연결을 바꿨어요 — 대기 중 {n}건이 {Y}로 다음 차수에 들어갑니다”",
++          "effects": "줄의 모든 저장 행과 미발주 주문이 새 연결을 따른다. 이미 발주된 주문은 그대로. 확인을 취소하면 아무것도 바뀌지 않는다",
++          "policy_ids": [
++            "BR-007"
++          ]
+         }
+       ],
+       "policy_ids": [
+@@ -7015,6 +7028,66 @@
+       ],
+       "nonvisual_reason": "SCN-MAP-01과 같은 화면의 해제 버튼"
+     },
++    {
++      "id": "SCN-MAP-06",
++      "behavior_id": "BEH-MAP",
++      "kind": "alternative",
++      "given_state": "연결됨",
++      "steps": [
++        "TRN-MAP-08"
++      ],
++      "expected_state": "연결됨",
++      "expected": [
++        "같은 줄에 발견됨·재확인필요(X에 연결)·연결됨이 섞여 있을 때 Y에 연결하면, 바뀌는 연결 X → Y와 아직 발주 안 된 주문 수를 보이는 확인 창이 먼저 뜬다",
++        "확인하면 줄 전체와 미발주 주문이 Y를 따르고, 이미 발주된 주문은 그대로다",
++        "취소하면 아무것도 바뀌지 않는다"
++      ],
++      "visual_checks": [],
++      "policy_ids": [
++        "BR-007"
++      ],
++      "nonvisual_reason": "SCN-MAP-01과 같은 연결 화면의 확인 창"
++    },
++    {
++      "id": "SCN-MAP-07",
++      "behavior_id": "BEH-MAP",
++      "kind": "recovery",
++      "given_state": "연결됨",
++      "steps": [
++        "TRN-MAP-05"
++      ],
++      "expected_state": "재확인필요",
++      "expected": [
++        "판매처 상품 ID와 옵션은 같고 상품명 원문만 바뀐 판매가 들어오면 자동 적용을 멈추고 재확인필요가 된다",
++        "그 판매의 새 주문은 매칭 필요로 가고 기존 연결은 남는다",
++        "판매처 상품 ID가 없는 경로에서 상품명이 바뀌면 새 줄(발견됨)로 들어오고 예전 연결이 제안으로 보인다"
++      ],
++      "visual_checks": [],
++      "policy_ids": [
++        "BR-007"
++      ],
++      "nonvisual_reason": "SCN-MAP-03과 같은 재확인필요 표시"
++    },
++    {
++      "id": "SCN-MAP-08",
++      "behavior_id": "BEH-MAP",
++      "kind": "recovery",
++      "given_state": "연결됨",
++      "steps": [
++        "TRN-MAP-07"
++      ],
++      "expected_state": "발견됨",
++      "expected": [
++        "연결을 해제하면 줄 전체 규칙이 풀리고 저장 행 하나만 풀리지 않는다",
++        "해제 뒤 같은 정확값으로 들어오는 판매는 자동 적용되지 않고 연결 필요에 보인다",
++        "연결에는 “앞으로 자동 적용 안 함” 선택이 없다(연결은 늘 규칙이다)"
++      ],
++      "visual_checks": [],
++      "policy_ids": [
++        "BR-007"
++      ],
++      "nonvisual_reason": "SCN-MAP-01과 같은 화면의 해제 버튼"
++    },
+     {
+       "id": "SCN-PO-15",
+       "behavior_id": "BEH-PO",
+@@ -8050,6 +8123,15 @@
+           ],
+           "outcome": "재확인 배지, 새 주문은 매칭 필요로 가고 판매자 확인 뒤 규칙 저장"
+         },
++        {
++          "condition": "이미 연결된 줄을 바꾸거나 풀거나, 상품명이 바뀐 판매가 들어옴",
++          "scenario_ids": [
++            "SCN-MAP-06",
++            "SCN-MAP-07",
++            "SCN-MAP-08"
++          ],
++          "outcome": "바꾸기는 미발주 주문 수를 보이고 확인 뒤에만, 상품명 변경은 재확인필요, 해제는 줄 전체로 이후 같은 값은 연결 필요. 이미 발주된 주문은 그대로"
++        },
+         {
+           "condition": "브라우저 방식 작업에서 판매처가 차단 신호를 보냄",
+           "scenario_ids": [
+diff --git a/docs/tech/CI_PLAN.md b/docs/tech/CI_PLAN.md
+index 1ab9b82..3b80991 100644
+--- a/docs/tech/CI_PLAN.md
++++ b/docs/tech/CI_PLAN.md
+@@ -1,6 +1,6 @@
+ # sellerOrder CI·배포 계획 (P2 초안)
+ 
+-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 확인일: **2026-12-15 KST**
++> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사) · 확인일: **2026-12-17 KST**
+ > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
+ > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
+ > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
+@@ -89,11 +89,11 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`
+ | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
+ | `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
+ | `integration` | **PG 17.12** 서비스 컨테이너로 마이그레이션 적용 → DB 검사 5단계(`db:verify`·`db:verify:migrations`(병합 migration SHA-256·clean install·drift·보관 revision down 거부)·`db:verify:retention:suite`(보관 22그룹·경합 5그룹·upgrade·격리 복원·55000 차단)는 네트워크 없는 socket 전용 PG 17.12 격리 컨테이너에서 각각 새 빈 DB로, `db:schema:check`·`db:types:check`는 서비스 DB; T277-25) → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 8·11절) |
+-| `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
++| `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
+ | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
+ | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
+ 
+-- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`(Job 계약 호환)만 돈다. 문서만 바뀐 PR(`docs/**`, `design/**`, `wiki/**`)은 `contract`의 문서 검사만 돈다.
++- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`(Job 계약 호환)만 돈다. 문서만 바뀐 PR(`docs/**`, `design/**`, `wiki/**`)은 `contract`의 문서 검사만 돈다. **문서 폴더 안의 코드 입력(T277-76):** 판정 원본은 `scripts/ci/scope.py`다. ① `docs/contracts/openapi.yaml`(`CONTRACT_INPUTS`)만 바뀌면 `contract`만 돈다. ② `design/base.tokens.json`(`CODE_INPUTS`)은 문서로 보지 않고 코드 변경으로 판정해 setup 의존성 설치·`static`·`unit` 등 전체 검사를 돈다. 근거는 실제로 읽는 곳이다: `scripts/web-tokens.ts`(`pnpm tokens:generate`)가 design/ 파일 중 이 하나만 읽어 `apps/web/app/tokens.css`를 만들고, `apps/web/app/_shell/contracts.test.ts`(unit)가 같은 파일로 생성 결과와 `tokens.css` 일치를 검사한다. `scripts/ci/test_scope.py`가 문서 폴더 밖 코드가 문자열로 읽는 `design/` 파일 집합과 `CODE_INPUTS`를 대조하므로, 코드가 다른 design/ 파일을 읽게 되면 목록을 고치기 전까지 setup이 실패한다. 그 밖의 `design/**`(README·feedback·map.json·blocks)·`docs/**`·`wiki/**`·`*.md`는 그대로 문서 전용이다. 발단: [PR #78](https://github.com/tom783/sellerOrder/pull/78)이 토큰 원본을 바꿨는데 문서 전용으로 분류돼 static·unit이 생략됐다([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)). 증명: 토큰 원본만 바꾼 시험 [PR #79](https://github.com/tom783/sellerOrder/pull/79)(main `0dfacb5` 반영) [run 49826767214](https://github.com/tom783/sellerOrder/actions/runs/49826767214)은 7잡 모두 성공이다. setup·static의 문서 전용 단계는 skipped, setup 의존성 설치·static 정적 검사 실행, unit에서 apps/web vitest 4파일 20건 통과(`app/_shell/contracts.test.ts` 4건, 웹 토큰 동기화 포함). (첫 run [49820886632](https://github.com/tom783/sellerOrder/actions/runs/49820886632)는 `tools/toss-poc` 시계 의존 실패로 apps/web vitest가 중단됐고 T277-78/[PR #84](https://github.com/tom783/sellerOrder/pull/84)로 고쳐졌다.) 순수 문서(`design/README.md`)만 바꾼 대조 [PR #80](https://github.com/tom783/sellerOrder/pull/80) [run](https://github.com/tom783/sellerOrder/actions/runs/49820910459)은 문서 전용 단계로 생략.
+ - 같은 브랜치의 이전 실행은 `concurrency: cancel-in-progress`로 끊는다.
+ - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
+ - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
+@@ -122,6 +122,19 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`
+ - 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
+ - **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
+ 
++### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
++
++`contract` 잡의 의존성 설치 뒤에 `pnpm api:web-types:check`를 독립 단계로 실행한다. `scripts/web-api-types.ts`가 OpenAPI의 읽기 모델로 재생성한 바이트와 `apps/web/app/_shell/api.generated.ts`를 읽기 전용으로 대조하며, 다르면 실패한다. 기존 `within-budget.sh`의 공유 870초 마감과 잡 상한 4분을 그대로 적용한다.
++
++위치를 `contract`로 정한 이유는 `docs/contracts/openapi.yaml`만 바뀌어도 `scope.py`의 `CONTRACT_INPUTS`에 따라 `contract=true`여서 이 단계가 실행되기 때문이다. `scripts/web-api-types.ts`·`apps/web/app/_shell/api.generated.ts`는 코드 경로라 각각 단독 변경에서도 `code=true`·`contract=true`다. 경로 판정 변경은 필요 없다. `tokens:check`는 추가하지 않는다. `unit`의 `apps/web/app/_shell/contracts.test.ts`가 같은 `tokenCss()`로 토큰 원본 전체와 생성 CSS 바이트를 이미 대조하고, 토큰 원본 단독 변경도 전체 검사 대상으로 보장돼 중복이다(3절 T277-76).
++
++| 원격 증거 | 실행·대상 | 결과·소요 시간 |
++|---|---|---|
++| 불일치 차단 | 별도 draft [시험 PR #89](https://github.com/tom783/sellerOrder/pull/89), head `9f7359df6fb501e04467c03bf4a952eca1b02249`의 [실패 run](https://github.com/tom783/sellerOrder/actions/runs/49831173843) | `ProductPage` 설명 한 줄만 바꾸고 생성물은 유지. setup 의존성·static·unit 본 검사는 생략돼도 `contract`의 재현 단계는 실행돼 **1초**, “웹 읽기 타입이 OpenAPI 원본과 다릅니다.”·종료 코드 1로 실패. 생성 시각부터 마지막 잡 종료까지 **41초**, setup 시작부터 **38초** |
++| 원본 일치 | 작업 [PR #88](https://github.com/tom783/sellerOrder/pull/88), 구현 head `4e029d7ad506abcffa128a18aa11026fbc9f5a9e`의 [성공 단계 run](https://github.com/tom783/sellerOrder/actions/runs/49831013239) | 재현 단계 **1초**(00:20:16~00:20:17 KST), `contract` 성공. 최종 문서 반영 head의 전체 CI 결과는 PR 최신 체크와 대조한다 |
++
++실패 시험은 `67e433f29237d8104b9fe702072b32b9b9cc60fa`에서 원복했고 시험 PR을 닫았다. 시험 브랜치와 작업 브랜치의 파일 차이가 0임을 확인했으며 작업 PR에는 시험용 계약·생성물 변경이 없다. 단계 시간은 Actions jobs API의 시작·종료 차이로 측정한 정수 초다. 위 성공 단계 run 뒤의 문서·위키 반영은 검사 입력·워크플로를 바꾸지 않으며, 병합 전에는 항상 작업 PR 최종 head와 run `headSha`를 일치시켜 전체 7잡을 확인한다(G2).
++
+ ## 4. main 이후·배포 경로
+ 
+ | 단계 | 트리거 | 내용 | 승인 |
+@@ -359,6 +372,18 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
+ 
+ ## 6. 바뀐 것
+ 
++### draft-10 보완 — 웹 API 생성 타입 재현 검사 (T277-80)
++
++| 위치 | 바뀐 점 | 근거 |
++|---|---|---|
++| 3절·3-2절·`ci.yml` `contract` | 웹 API 생성 타입 재현을 기존 계약 실행 범위에서 독립 단계로 추가. 경로 판정·토큰 검사는 기존 보장을 재사용하고 7잡·15분 상한 유지 | PR #83 독립 검수의 생성물 불일치 탐지 누락; 실패·성공 원격 증거는 3-2절 |
++
++### draft-10 보완 — 토큰 원본 문서 전용 제외 (T277-76)
++
++| 위치 | 바뀐 것 | 근거 |
++|---|---|---|
++| 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | `design/base.tokens.json`을 `CODE_INPUTS`로 두어 문서 전용에서 제외(코드 변경과 같은 전체 검사). 코드가 읽는 design/ 파일과 목록 대조 시험 추가. 다른 문서 전용 동작은 그대로 | PR #78 문서 전용 오분류([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)), 시험 PR #79 run 49826767214·#80 run 49820910459(3절) |
++
+ ### draft-9 → draft-10 — preflight 실행 신원 상태 구분 (T277-69)
+ 
+ | 위치 | 바뀐 점 | 근거 |
+diff --git a/docs/verification/T277-77-toss-clock.md b/docs/verification/T277-77-toss-clock.md
+new file mode 100644
+index 0000000..4f4994b
+--- /dev/null
++++ b/docs/verification/T277-77-toss-clock.md
+@@ -0,0 +1,50 @@
++# T277-77 토스 PoC CLI 날짜 충돌 회귀 검증
++
++기준: 원격 main `1810f1103fc046dedfe3054a8aa3c711717239b8`와 같은 작업 브랜치에서 시작 · 검증 등급 V1.
++
++## 변경 전 재현
++
++- `git fetch origin main` 뒤 HEAD와 origin/main이 같음을 확인했다. 조회 API 변경 없이 재현했으며 원본 체크아웃·T277-73·T277-74 작업 공간은 수정하지 않았다.
++- Node 26.15.0·pnpm 12.29.0·고정 lockfile 설치 후 `pnpm --filter @sellerorder/toss-poc exec vitest run src/cli.test.ts` 실행: **성공 15건·실패 1건·건너뜀 0건**. 로그: `/tmp/T277-77-baseline-cli.log`.
++- 기존 `cli.test.ts:60`의 `가림 그물` 부재 검증이 실패했다. 출력은 `- 실행: ■`와 `응답 값과 같은 문자열 1곳을 ■로 가림`이었다. 주입 시계는 2026-12-14이고 합성 배송일은 이틀 뒤 2026-12-16인데, `cli.ts`가 실행일을 실제 `new Date()`로 만들어 2026-12-16과 충돌했다.
++- `runProbes`는 이미 Clock을 사용한다. CLI의 보고서 실행일과 mock 명령의 fixture 생성은 시스템 날짜를 직접 사용하며, `redact`는 완성된 보고서에서 응답값과 같은 모든 문자열을 가린다. 시계 주입만 고쳐도 응답 배송일과 실행일을 의도적으로 같게 하면 실행일·조회 기간에 같은 오탐이 생긴다.
++- 모든 키 파일은 시험이 만든 임시 합성 파일이며 토스 전송은 mock이다. 실제 키 파일 접근·실제 토스 호출은 없다.
++
++## 결정적 회귀 재현
++
++실제 날짜에 의존하지 않는 시험 7건을 기존 CLI 시험에 추가했다. 원래 구현에서 실행한 `/tmp/T277-77-regression-red.log`는 **성공 19건·실패 4건·건너뜀 0건**이었다(기존 1건 + 실행 시계·의도적 배송일 충돌·mock 시계 3건 실패).
++
++시계 참조만 수정한 중간 구현에서 `vitest run src/cli.test.ts -t '합성 배송일이 실행일과 같아도'`를 실행했다. `/tmp/T277-77-clock-only-red.log`는 **성공 0건·실패 1건·선택 제외 22건**이다. 주입 실행일 2026-12-14, fixture 기준일 2026-12-12, 배송일 2026-12-14를 명시적으로 같게 했으며 실행일·31일 조회 끝일·7일 조회 끝일이 모두 `■`가 됐다. `가림 그물`은 3곳을 가렸다고 출력했다. fixture 날짜를 우연히 다르게 두는 것으로 해결할 수 없음을 확인했다.
++
++## 수정 경계
++
++- `run` 진입 시 주입 Clock의 시각 하나를 캡처해 보고서 실행일(기존 UTC 날짜 형식)과 조회 창에 함께 쓴다. mock 명령도 fixture·보고서·조회 창에 같은 시각을 전달한다. 제품의 기본 Clock은 기존 `systemClock` 그대로다.
++- 보고서의 내부 실행 정보·조회 조건과 응답으로 만든 결과를 합치기 전에 구분한다. 결과 줄과 GAP-01 표에는 기존 `redact`를 그대로 적용한다. 이후 키·토큰은 메타데이터를 포함한 보고서 전체에서 다시 검사한다. `shape.ts`의 가림 조건·관측값 수집·날짜 형식 마스킹은 변경하지 않았다.
++- API·DB·토큰 계약·CI 설정은 이 변경에 포함하지 않는다. CI의 기존 경로 판정은 `tools/toss-poc/src/*`를 코드·서버 범위로 인식하므로 원격 `unit` 잡에서 실제 `pnpm unit`을 실행한다.
++
++## 최종 로컬 V1
++
++환경: Node 26.15.0·pnpm 12.29.0. 최초 기본 셸의 Node 24 안내를 확인한 뒤 저장소 `.nvmrc`와 같은 기존 Node 26.15.0 경로로 모든 시험·정적 검사를 실행했다.
++
++| 검사 | 실제 결과 |
++| --- | --- |
++| `pnpm --filter @sellerorder/toss-poc unit` | 5파일·성공 **89건**·실패 **0건**·건너뜀 **0건** |
++| `pnpm --filter @sellerorder/toss-poc typecheck` | 성공 |
++| `pnpm exec eslint tools/toss-poc/src/cli.ts tools/toss-poc/src/cli.test.ts tools/toss-poc/src/probes.ts` | 성공·오류 0건 |
++| `git diff --check` | 성공 |
++
++회귀 7건은 다음을 검증한다.
++
++1. 실제 날짜를 2035-01-01로 고정해도 주입 시계의 2026-12-14가 실행일이며, 실행 중 UTC 자정이 지나도 시작일을 유지한다.
++2. 배송일과 실행일이 의도적으로 같은 조건에서도 실행일·조회 기간은 보존되고, 응답 배송일은 `9999-99-99` 형식만 출력하며 가림 그물 오탐은 없다.
++3. 응답의 합성 비공개 값이 허용 형식의 필드 이름에도 섞이면 결과 본문에서 `■`로 가린다.
++4. 접근 키·비밀 키·토큰이 각각 실행일과 같으면 메타데이터의 실행일까지 가린다(매개변수 시험 3건).
++5. mock 명령은 실제 시스템 날짜 및 첫 캡처 뒤 하루 진행한 Clock에서도 같은 캡처 시각으로 자료·실행일·조회 창을 구성한다. 키 파일이 없는 임시 경로에서도 성공하며 주입 외부 전송은 호출하지 않는다.
++
++기존 청결 검증에 합성 개인정보 전체도 포함했다. 전체 토스 시험의 실제 호출은 mock 또는 로컬 HTTP 시험뿐이며 실제 키 파일·실제 토스 API는 사용하지 않았다.
++
++로그는 `/tmp/T277-77-toss-unit.log`, `/tmp/T277-77-typecheck.log`, `/tmp/T277-77-lint.log`다. 영속 근거는 이 문서와 커밋된 회귀 시험이며, 최종 PR head·원격 run/head 대조·실제 unit 단계 링크·원격 건수는 PR 검증 댓글에 남긴다. 로컬 성공을 원격 CI 성공이나 개발 총괄 검수·병합으로 간주하지 않는다.
++
++핵심 가치 끝 점검: 상품 기준 화면·상품/옵션/판매처 계층·금액 해석을 바꾸지 않는 PoC 출력 회귀 수정이다. 실행 기준일을 정확하게 보여 주고 응답 원문은 가려 검증 자료의 신뢰성을 유지한다. 화면 변경이 없어 시각 검수 대상은 없다.
++
++위키 전달 한 줄: 토스 PoC는 주입 Clock의 한 시각으로 실행일·조회 창·합성 자료를 만들고, 응답값은 결과에서 가리되 키·토큰은 실행 정보를 포함한 전체 출력에서 가린다. 원장 종료와 위키 대기열 기록은 조정자가 수행한다.
+diff --git a/scripts/ci/scope.py b/scripts/ci/scope.py
+index 3d68f38..833e4c7 100644
+--- a/scripts/ci/scope.py
++++ b/scripts/ci/scope.py
+@@ -7,8 +7,16 @@ from pathlib import PurePosixPath
+ # packages/server/test/http.contract.test.ts가 이 파일을 읽어 packages/contracts와 비교한다.
+ CONTRACT_INPUTS = ('docs/contracts/openapi.yaml',)
+ 
++# 디자인 폴더에 있지만 코드 입력인 파일. 바뀌면 문서 전용이 아니라 코드 변경으로 본다.
++# 근거(실제로 읽는 곳): scripts/web-tokens.ts가 이 파일 하나만 읽어 apps/web/app/tokens.css를 생성하고,
++# apps/web/app/_shell/contracts.test.ts(unit)가 같은 파일로 생성 결과와 tokens.css 일치를 검사한다.
++# 코드가 design/의 다른 파일을 읽게 되면 여기에 더한다. test_scope.py가 코드의 design/ 참조와 이 목록을 대조한다.
++CODE_INPUTS = ('design/base.tokens.json',)
++
+ 
+ def document(path):
++    if path in CODE_INPUTS:
++        return False
+     return (path.startswith(('docs/', 'design/', 'wiki/', '03_outputs/'))
+             or PurePosixPath(path).suffix == '.md')
+ 
+diff --git a/scripts/ci/test_scope.py b/scripts/ci/test_scope.py
+index 18594fa..e471b2b 100644
+--- a/scripts/ci/test_scope.py
++++ b/scripts/ci/test_scope.py
+@@ -1,5 +1,6 @@
+ """scope.py 판정 회귀 시험. CI setup 잡에서 `python3 -m unittest -v scripts/ci/test_scope.py`로 실행한다."""
+ import os
++import re
+ import subprocess
+ import sys
+ import tempfile
+@@ -7,7 +8,9 @@ import unittest
+ from pathlib import Path
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+-from scope import classify  # noqa: E402
++from scope import CODE_INPUTS, classify  # noqa: E402
++
++ROOT = Path(__file__).resolve().parents[2]
+ 
+ DOCS_ONLY = {'code': False, 'server': False, 'local': False, 'contract': False}
+ 
+@@ -36,6 +39,32 @@ class ScopeTest(unittest.TestCase):
+             with self.subTest(path=path):
+                 self.assertEqual(classify([path]), DOCS_ONLY)
+ 
++    def test_web_token_source_is_code(self):
++        # scripts/web-tokens.ts 입력이 바뀌면 static·unit(웹 토큰 동기화 시험)이 돌아야 한다.
++        full = {'code': True, 'server': True, 'local': True, 'contract': True}
++        self.assertEqual(classify(['design/base.tokens.json']), full)
++        self.assertEqual(classify(['design/base.tokens.json', 'design/README.md', 'wiki/log.md']), full)
++
++    def test_web_token_lookalike_paths_stay_docs_only(self):
++        for path in ('design/base.tokens.json.bak', 'design/blocks/base.tokens.json', 'docs/base.tokens.json',
++                     'design/map.json', 'design/README.md'):
++            with self.subTest(path=path):
++                self.assertEqual(classify([path]), DOCS_ONLY)
++
++    def test_code_inputs_match_design_files_read_by_code(self):
++        # 코드(문서 폴더 밖)가 문자열로 읽는 design/ 파일 = CODE_INPUTS. 글롭(design/**)은 읽기가 아니므로 뺀다.
++        listed = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().strip('\0').split('\0')
++        pattern = re.compile(r'''["'`](design/[^"'`*]+)["'`]''')
++        read = set()
++        for path in listed:
++            if (path.startswith(('docs/', 'design/', 'wiki/', '03_outputs/', 'scripts/ci/'))
++                    or not re.search(r'\.(ts|tsx|mts|js|mjs|cjs|py|sh)$', path)):
++                continue
++            file = ROOT / path
++            if file.is_file():
++                read.update(pattern.findall(file.read_text(errors='ignore')))
++        self.assertEqual(read, set(CODE_INPUTS))
++
+     def test_existing_code_judgements_unchanged(self):
+         self.assertEqual(classify(['packages/server/src/http.ts']),
+                          {'code': True, 'server': True, 'local': True, 'contract': True})
+@@ -71,6 +100,10 @@ class ScopeOutputTest(unittest.TestCase):
+         self.assertEqual(self.run_scope(['docs/contracts/openapi.yaml']),
+                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'true'})
+ 
++    def test_web_token_source_output(self):
++        self.assertEqual(self.run_scope(['design/base.tokens.json']),
++                         {'code': 'true', 'server': 'true', 'local': 'true', 'contract': 'true'})
++
+     def test_other_docs_only_output(self):
+         self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/API.md']),
+                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
+diff --git a/tools/toss-poc/src/cli.test.ts b/tools/toss-poc/src/cli.test.ts
+index e3d8c6f..f5b1f8c 100644
+--- a/tools/toss-poc/src/cli.test.ts
++++ b/tools/toss-poc/src/cli.test.ts
+@@ -2,17 +2,17 @@
+ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+-import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import type { Clock, Transport } from "./client.ts";
+ import { runCli } from "./cli.ts";
+ import type { CliIo } from "./cli.ts";
+ import { initKeyFile } from "./keys.ts";
+-import { mockTransport, SYNTHETIC_TOKEN } from "./mock.ts";
++import { buildFixture, mockTransport, SYNTHETIC_PII, SYNTHETIC_TOKEN } from "./mock.ts";
+ 
+ const now = Date.parse("2026-12-14T03:00:00Z");
+ const accessSentinel = ["synthetic", "cli", "access", "sentinel"].join("-");
+ const secretSentinel = ["synthetic", "cli", "secret", "sentinel"].join("-");
+-const fakeClock = (): Clock => { let t = now; return { now: () => t, sleep: async (ms) => { t += ms; } }; };
++const fakeClock = (start = now): Clock => { let t = start; return { now: () => t, sleep: async (ms) => { t += ms; } }; };
+ 
+ let folder: string;
+ let file: string;
+@@ -21,7 +21,7 @@ beforeEach(async () => {
+   folder = await realpath(await mkdtemp(join(tmpdir(), "sellerorder-toss-cli-")));
+   file = join(folder, ".sellerorder", "toss-poc-keys.json");
+ });
+-afterEach(async () => { await rm(folder, { recursive: true, force: true }); });
++afterEach(async () => { vi.useRealTimers(); await rm(folder, { recursive: true, force: true }); });
+ 
+ /** cli 를 임시 키 파일·모의 전송·가짜 시계로 돌리고 화면에 나간 줄을 모은다. */
+ async function cli(argv: string[], overrides: Partial<CliIo> = {}) {
+@@ -43,7 +43,7 @@ const fill = (document: unknown) => writeFile(file, typeof document === "string"
+ 
+ /** 화면에 나간 글에 키·토큰·임시 경로·stack 이 없는지. */
+ function expectClean(all: string) {
+-  for (const secret of [accessSentinel, secretSentinel, SYNTHETIC_TOKEN, folder]) expect(all).not.toContain(secret);
++  for (const secret of [accessSentinel, secretSentinel, SYNTHETIC_TOKEN, ...SYNTHETIC_PII, folder]) expect(all).not.toContain(secret);
+   expect(all).not.toMatch(/\n\s+at |Error:|\.ts:\d+/);
+ }
+ 
+@@ -61,6 +61,82 @@ describe("cli read", () => {
+     expectClean(result.all);
+   });
+ 
++  it("실행일은 실제 날짜와 달라도 주입 시계의 시작일이며 조회 중 자정이 지나도 바뀌지 않는다", async () => {
++    vi.useFakeTimers({ toFake: ["Date"] });
++    vi.setSystemTime(Date.parse("2035-01-01T00:00:00Z"));
++    const start = Date.parse("2026-12-14T23:59:59Z");
++    const clock = fakeClock(start);
++    const transport = mockTransport({ now: start });
++    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
++    const result = await cli(["read"], { clock, transport });
++    expect(result.code).toBe(0);
++    expect(result.err).toEqual([]);
++    expect(clock.now()).toBeGreaterThan(Date.parse("2026-12-15T00:00:00Z"));
++    expect(result.all).toContain("- 실행: 2026-12-14 · 환경 prod");
++    expect(result.all).toContain("최근 31일(2026-11-15~2026-12-15");
++    expect(result.all).not.toContain("2035-01-01");
++    expect(result.all).not.toContain("가림 그물");
++    expectClean(result.all);
++  });
++
++  it("합성 배송일이 실행일과 같아도 실행일·조회 기간은 가리지 않고 응답 날짜는 형식만 낸다", async () => {
++    const fixtureNow = now - 2 * 86_400_000;
++    const runDate = new Date(now).toISOString().slice(0, 10);
++    expect(buildFixture(fixtureNow).orders[0]!.shippingDeadlineAt).toBe(runDate);
++    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
++    const result = await cli(["read"], { transport: mockTransport({ now: fixtureNow }) });
++    expect(result.code).toBe(0);
++    expect(result.err).toEqual([]);
++    expect(result.all).toContain(`- 실행: ${runDate} · 환경 prod`);
++    expect(result.all).toContain(`최근 31일(2026-11-14~${runDate}`);
++    expect(result.all).toContain(`날짜 기준(최근 7일 2026-12-08~${runDate}`);
++    expect(result.all).toContain("shippingDeadlineAt: 문자열 · 5건 · null 0 형식 9999-99-99");
++    expect(result.all).toContain("총 호출 21회");
++    expect(result.all).not.toContain("가림 그물");
++    expectClean(result.all);
++  });
++
++  it("응답값이 필드 이름에도 섞이면 결과 본문에서 계속 가린다", async () => {
++    const privateValue = "syntheticPrivateName";
++    const mock = mockTransport({ now });
++    const transport: Transport = async (request) => {
++      const response = await mock(request);
++      if (request.method === "GET" && new URL(request.url).pathname.endsWith("/orders/v2")) {
++        const body = response.body as { success: { results: Record<string, unknown>[] } };
++        for (const row of body.success.results) row[privateValue] = privateValue;
++      }
++      return response;
++    };
++    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
++    const result = await cli(["read"], { transport });
++    expect(result.code).toBe(0);
++    expect(result.all).not.toContain(privateValue);
++    expect(result.all).toContain("results[].■: 문자열");
++    expect(result.all).toContain("가림 그물");
++    expectClean(result.all);
++  });
++
++  it.each(["TOSS_ACCESS_KEY", "TOSS_SECRET_KEY", "access_token"])("%s가 실행일과 같으면 실행일도 비밀값으로 가린다", async (field) => {
++    const runDate = new Date(now).toISOString().slice(0, 10);
++    await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel, ...(field !== "access_token" ? { [field]: runDate } : {}) });
++    const mock = mockTransport({ now });
++    const transport: Transport = async (request) => {
++      const response = await mock(field === "access_token" && request.method === "GET"
++        ? { ...request, headers: { ...request.headers, Authorization: `Bearer ${SYNTHETIC_TOKEN}` } }
++        : request);
++      if (field === "access_token" && request.method === "POST") {
++        (response.body as Record<string, unknown>).access_token = runDate;
++      }
++      return response;
++    };
++    const result = await cli(["read"], { transport });
++    expect(result.code).toBe(0);
++    expect(result.all).toContain("- 실행: ■ · 환경 prod");
++    expect(result.all).not.toContain(runDate);
++    expect(result.all).toContain("가림 그물");
++    expectClean(result.all);
++  });
++
+   it("토큰이 거절되면(TOKEN_FAILED) 응답이 키를 되돌려줘도 화면에 키가 없다", async () => {
+     await fill({ TOSS_ACCESS_KEY: accessSentinel, TOSS_SECRET_KEY: secretSentinel });
+     const transport: Transport = async (request) => {
+@@ -124,6 +200,26 @@ describe("cli read", () => {
+   });
+ });
+ 
++describe("cli mock", () => {
++  it("합성 자료와 보고서·조회 창이 같은 주입 시계를 쓰며 키 파일·외부 전송을 쓰지 않는다", async () => {
++    vi.useFakeTimers({ toFake: ["Date"] });
++    vi.setSystemTime(Date.parse("2035-01-01T00:00:00Z"));
++    const transport = vi.fn<Transport>(async () => { throw new Error("외부 전송 금지"); });
++    const clock: Clock = { now: vi.fn<Clock["now"]>().mockReturnValueOnce(now).mockReturnValue(now + 86_400_000), sleep: async () => {} };
++    const result = await cli(["mock"], { transport, clock });
++    expect(result.code).toBe(0);
++    expect(result.err).toEqual([]);
++    expect(transport).not.toHaveBeenCalled();
++    expect(result.all).toContain("- 실행: 2026-12-14 · 환경 prod");
++    expect(result.all).toContain("모의 — 키 파일 읽지 않음");
++    expect(result.all).toContain("최근 31일(2026-11-14~2026-12-14");
++    expect(result.all).toContain("쪽 3 · 상품주문 5건");
++    expect(result.all).toContain("총 호출 21회");
++    expect(result.all).not.toContain("가림 그물");
++    expectClean(result.all);
++  });
++});
++
+ describe("cli check", () => {
+   it("두 칸을 채우면 준비됨, 화면에 값 없음", async () => {
+     await initKeyFile(file);
+diff --git a/tools/toss-poc/src/cli.ts b/tools/toss-poc/src/cli.ts
+index a49c45e..3ea09e3 100644
+--- a/tools/toss-poc/src/cli.ts
++++ b/tools/toss-poc/src/cli.ts
+@@ -29,17 +29,26 @@ const defaultIo: CliIo = {
+   clock: systemClock,
+ };
+ 
+-async function run(io: CliIo, transport: Transport, credentials: Credentials, environment: EnvironmentName, label: string, keyLine: string): Promise<string> {
++async function run(io: CliIo, transport: Transport, credentials: Credentials, environment: EnvironmentName, label: string, keyLine: string, now = io.clock.now()): Promise<string> {
+   const limiter = new RateLimiter(5, io.clock);
+   const client = createClient({ environment, transport, credentials, limiter });
+-  const report = await runProbes(client, { clock: io.clock });
++  const report = await runProbes(client, { clock: io.clock, now });
+   const header = [
+     `# 토스 읽기 PoC 결과 — ${label}`,
+-    `- 실행: ${new Date().toISOString().slice(0, 10)} · 환경 ${environment} · 읽기만(GET 허용 목록 + 토큰 POST) · 초당 5회 이하`,
++    `- 실행: ${new Date(now).toISOString().slice(0, 10)} · 환경 ${environment} · 읽기만(GET 허용 목록 + 토큰 POST) · 초당 5회 이하`,
+     `- P-00 준비: ${keyLine}`,
+     "- 저장: 없음(응답·토큰은 메모리에서만, 이 출력에는 칸 이름·형식·건수만)",
+   ];
+-  const { text, hits } = redact(renderReport(report, header), client.sensitiveValues());
++  const values = client.sensitiveValues();
++  let resultHits = 0;
++  const rendered = renderReport(report, header, (line) => {
++    const safe = redact(line, values);
++    resultHits += safe.hits;
++    return safe.text;
++  });
++  // 응답값은 결과 부분, 키·토큰은 실행 정보를 포함한 출력 전체에서 검사한다.
++  const { text, hits: secretHits } = redact(rendered, { secrets: values.secrets, observed: [] });
++  const hits = resultHits + secretHits;
+   return hits ? `${text}\n\n가림 그물: 응답 값과 같은 문자열 ${hits}곳을 ■로 가림` : text;
+ }
+ 
+@@ -88,8 +97,8 @@ async function main(argv: string[], io: CliIo): Promise<number> {
+       return ready ? 0 : 1;
+     }
+     case "mock": {
+-      const now = Date.now();
+-      io.out(await run(io, mockTransport({ now, environment }), { accessKey: "synthetic-access-key", secretKey: "synthetic-secret-key" }, environment, "모의 응답(합성 fixture)", "모의 — 키 파일 읽지 않음"));
++      const now = io.clock.now();
++      io.out(await run(io, mockTransport({ now, environment }), { accessKey: "synthetic-access-key", secretKey: "synthetic-secret-key" }, environment, "모의 응답(합성 fixture)", "모의 — 키 파일 읽지 않음", now));
+       return 0;
+     }
+     case "read": {
+diff --git a/tools/toss-poc/src/probes.ts b/tools/toss-poc/src/probes.ts
+index e9d235a..574c5a5 100644
+--- a/tools/toss-poc/src/probes.ts
++++ b/tools/toss-poc/src/probes.ts
+@@ -329,12 +329,13 @@ export async function runProbes(client: Client, options: { clock: Clock; now?: n
+   return { sections, gap01, calls: client.calls, intervalMs: client.limiter.intervalMs, stopped };
+ }
+ 
+-export function renderReport(report: Report, header: string[]): string {
++/** 실행 정보·조회 조건은 내부 메타데이터다. 응답에서 만든 결과 줄·표는 합치기 전에 별도로 가린다. */
++export function renderReport(report: Report, header: string[], sanitizeResult: (text: string) => string = (text) => text): string {
+   const out = [...header, ""];
+   for (const section of report.sections) {
+-    out.push(`## ${section.id} ${section.title} — ${section.status}`, ...section.lines.map((line) => `- ${line}`), "");
++    out.push(`## ${section.id} ${section.title} — ${section.status}`, ...section.lines.map((line) => `- ${sanitizeResult(line)}`), "");
+   }
+-  out.push("## GAP-01 읽기 항목 해소 표", "| 항목 | 시험 | 결과 |", "|---|---|---|", ...report.gap01.map((row) => `| ${row.join(" | ")} |`), "");
++  out.push("## GAP-01 읽기 항목 해소 표", "| 항목 | 시험 | 결과 |", "|---|---|---|", ...report.gap01.map((row) => `| ${sanitizeResult(row.join(" | "))} |`), "");
+   out.push(`총 호출 ${report.calls}회 · 마지막 호출 간격 ${report.intervalMs}ms${report.stopped ? ` · 멈춤: ${report.stopped}` : ""}`);
+   return out.join("\n");
+ }
+diff --git a/wiki/log.md b/wiki/log.md
+index 769f23f..20f6334 100644
+--- a/wiki/log.md
++++ b/wiki/log.md
+@@ -166,3 +166,6 @@
+ - 2026-12-16 · T277-74 · 서비스 기획 총괄 · “연결 필요 n개”는 SCR-05 연결 필요 줄 수(판매처·상품 ID·옵션 하나에 한 번, 발견됨·제안있음만, 재확인필요는 그 상품의 할 일로). 홈 “오늘 발주”는 오늘 날짜 차수의 포함 상품주문 수로 열린·보낸 차수를 모두 세고 “보낼 n · 보냄 m”으로 나눔.
+ - 2026-12-16 · T277-74 · 서비스 기획 총괄 · 1단계 검색은 상품명·주문번호·수취인 이름(볼 권한 있을 때)이고 구매자 이름은 넣지 않음. 30일 판매 금액이 일부만 확인된 상품은 확인 금액으로 정렬하고 “미확인 n건 제외” 표시.
+ - 2026-12-16 · T277-75 · 서비스 기획 총괄 · 판매처 상품 ID가 없는 경로는 판매처 안 상품명 원문·옵션 문자열 정확값이 ID 자리를 대신해 같은 값이면 같은 연결 필요 줄·연결 뒤 자동 적용, 비슷한 문자열은 합치지 않음.
++- 2026-12-17 · T277-78 · 풀스택 개발자 · 토스 PoC 날짜 회귀 수정은 병합된 main의 unit 잡에서 앱 단위 시험이 실제 실행되고 토스 PoC·웹 시험이 모두 통과함을 로그로 확인했다.
++- 2026-12-17 · T277-76 · DevOps · design/base.tokens.json은 CI 문서 전용 판정에서 코드 입력으로 본다(scripts/ci/scope.py CODE_INPUTS, 코드가 읽는 design/ 파일 집합 대조 시험으로 갱신 강제)
++- 2026-12-17 · T277-79 · 서비스 기획 총괄 · 상품 연결은 줄 하나에 규칙 하나: 기존 연결을 바꾸면 바뀌는 연결·미발주 주문 수를 보이고 확인(TRN-MAP-08 신설), 상품명·옵션 원문이 정확값으로 다르면 재확인필요, 해제는 줄 전체이고 “이번만 연결”은 없음. SCN-MAP-06~08.

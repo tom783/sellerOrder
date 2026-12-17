@@ -1,0 +1,167 @@
+{
+ "url": "http://127.0.0.1:50620/products/product-1",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 862,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 862,
+     "allowed": false,
+     "text": "해남 꿀고구마2개 판매 옵션 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 278,
+     "allowed": false,
+     "text": "제품검색해남 꿀고구마2개 옵션…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 277,
+     "allowed": false,
+     "text": "제품"
+    }
+   ]
+  },
+  "390": {
+   "overflow": 792,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 792,
+     "allowed": false,
+     "text": "해남 꿀고구마2개 판매 옵션 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 208,
+     "allowed": false,
+     "text": "제품검색해남 꿀고구마2개 옵션…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 207,
+     "allowed": false,
+     "text": "제품"
+    }
+   ]
+  },
+  "1024": {
+   "overflow": 158,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 158,
+     "allowed": false,
+     "text": "해남 꿀고구마2개 판매 옵션 …"
+    }
+   ]
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 398
+    }
+   ],
+   "sizes": [
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 18,
+     "els": 3
+    },
+    {
+     "px": 15,
+     "members": [
+      15
+     ],
+     "chars": 270,
+     "els": 40
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 254,
+     "els": 16
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 0,
+    "firstScreen": 0
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "F10",
+   "sel": "div.work-content>nav.product-shortcuts>a",
+   "value": "글자 끝 화살표 \"이 상품의 주문 ↗\"",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "F10",
+   "sel": "div.work-content>nav.product-shortcuts>a",
+   "value": "글자 끝 화살표 \"발주 내역과 다음 발주 ↗\"",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "F10",
+   "sel": "div.work-content>nav.product-shortcuts>a",
+   "value": "글자 끝 화살표 \"이 상품의 예외 ↗\"",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "390에서 792px 넘침 · 원인 main#work-content +792px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +208px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +207px \"제품\"",
+   "allowed": false,
+   "vp": "390"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "320에서 862px 넘침 · 원인 main#work-content +862px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +278px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +277px \"제품\"",
+   "allowed": false,
+   "vp": "320"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "1024에서 158px 넘침 · 원인 main#work-content +158px \"해남 꿀고구마2개 판매 옵션 …\"",
+   "allowed": false,
+   "vp": "1024"
+  },
+  {
+   "id": "W6",
+   "sel": "document",
+   "value": "표 행을 찾지 못함(tbody tr·role=row 없음)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "counts": {
+  "FAIL": 6,
+  "WARN": 1,
+  "ALLOW": 0
+ }
+}

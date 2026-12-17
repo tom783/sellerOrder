@@ -1,0 +1,134 @@
+{
+  "startedAt": "2026-12-17T14:07:44.705Z",
+  "head": "84fc29f18134fc96be2059a55b4c6835f5e354d4",
+  "incomingMain": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+  "fetchedMain": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+  "preparedTree": "c0be1595be080187efdad83c3159c76b7779288b",
+  "buildId": "R1gQiF-5Z6dOPVg87guZ3",
+  "priorBuildMarker": {
+    "head": "84fc29f18134fc96be2059a55b4c6835f5e354d4",
+    "incomingMain": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+    "preparedTree": "c0be1595be080187efdad83c3159c76b7779288b",
+    "branch": "tom783/T277-73-work-shell",
+    "mergeCommitted": false,
+    "databaseConfigured": false,
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v26.15.0",
+    "builtAt": "2026-12-17T11:20:20.876Z",
+    "buildId": "R1gQiF-5Z6dOPVg87guZ3",
+    "stampedAt": "2026-12-17T11:21:46.514Z"
+  },
+  "remotePr": {
+    "base": "ac2efdbad3a214260686272da5108018274114d1",
+    "draft": true,
+    "head": "84fc29f18134fc96be2059a55b4c6835f5e354d4",
+    "html_url": "https://github.com/tom783/sellerOrder/pull/85",
+    "number": 85,
+    "state": "open"
+  },
+  "fixtureSha256": "34c474c701617d055258f134fc28ad749d429967536660dd3d0eea6fa4fa40b5",
+  "lintSha256": "d222e8b44098ac2c9a2a6514e67cd0ccd5c34550b64ffec47c9de5db041e7a81",
+  "rulesSha256": "2053142f00ad8f3dea287e1ab00d612d10e07ec79ee1f557526ca0126e55801f",
+  "allowText": [],
+  "qaAllowAdded": false,
+  "databaseConfigured": false,
+  "dataset": {
+    "products": 12,
+    "urgentItems": 3,
+    "connections": 1,
+    "revenue": "기존 fixture의 null 유지"
+  },
+  "standaloneUrl": "http://127.0.0.1:50613",
+  "fixtureProxyUrl": "http://127.0.0.1:50620",
+  "finishedAt": "2026-12-17T14:08:18.581Z",
+  "readiness": [
+    {
+      "name": "home",
+      "url": "http://127.0.0.1:50620/",
+      "status": 200,
+      "h1": "지금 할 일",
+      "loaded": true,
+      "businessState": "홈\n\n지금 할 일\n3\n개\n먼저 확인할 일\n120\n건\n오늘 발주\n11\n개\n종류별 할 일\n\n마지막 확인 12월 15일 10:00\n\n판매처 상태\n토스쇼핑 시험 연결\n연결됨\n마지막 수집 2026. 12. 15. 오전 10:00\n판매처 연결",
+      "productsInDom": 12,
+      "amountsAreUnknownFixture": false
+    },
+    {
+      "name": "products",
+      "url": "http://127.0.0.1:50620/products",
+      "status": 200,
+      "h1": "상품 목록",
+      "loaded": true,
+      "businessState": "제품 / 상품 목록\n\n상품 목록\n\n상품 목록에서 작업할 상품을 선택해 주세요.",
+      "productsInDom": 12,
+      "amountsAreUnknownFixture": false
+    },
+    {
+      "name": "product-detail",
+      "url": "http://127.0.0.1:50620/products/product-1",
+      "status": 200,
+      "h1": "해남 꿀고구마",
+      "loaded": true,
+      "businessState": "해남 꿀고구마\n\n2개 판매 옵션 · 토스쇼핑\n\n이 상품의 주문\n↗\n발주 내역과 다음 발주\n↗\n이 상품의 예외\n↗\n판매 금액\n정보 없음\n예외 확인\n상품 상세\n상품별 발주 설정\n판매 금액\n판매 금액\n정보 없음\n판매 금액 − 공급가\n정보 없음\n\n수수료·배송비 빼기 전\n\n미확인 1건 제외\n\n공급가 모름 1건\n\n취소 0건 · 반품 0건\n\n마지막 확인 2026. 12. 15. 오전 10:00",
+      "productsInDom": 12,
+      "amountsAreUnknownFixture": true
+    }
+  ],
+  "runs": [
+    {
+      "name": "home",
+      "url": "http://127.0.0.1:50620/",
+      "command": [
+        "/Users/hellground/.nvm/versions/node/v26.15.0/bin/node",
+        "/Users/hellground/.agents/skills/design-charter/scripts/screen-lint/lint.mjs",
+        "--url",
+        "http://127.0.0.1:50620/",
+        "--work",
+        "--json",
+        "docs/verification/evidence/T277-73-design-2026-12-17/home-lint.json",
+        "--max-lines",
+        "0"
+      ],
+      "exitCode": 1,
+      "stdout": "화면 검사 http://127.0.0.1:50620/ (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md\n[FAIL] F12 main#work-content 390에서 792px 넘침 · 원인 main#work-content +792px \"홈지금 할 일3개먼저 확인할 …\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 320에서 862px 넘침 · 원인 main#work-content +862px \"홈지금 할 일3개먼저 확인할 …\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 1024에서 158px 넘침 · 원인 main#work-content +158px \"홈지금 할 일3개먼저 확인할 …\" · 5절 2단계(가로 넘침)\n[경고] W1 main#work-content>div.work-content>p.as-of h2 위 13px 머리글 \"마지막 확인\" · 4절 가\n[경고] W5 section.metric-header.metric-highlighted>div.metric-quantity>span.metric-value 히어로 아래 큰 숫자 3개 한 줄: 3 · 120 · 11 · 2절 히어로\n[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면\n규칙별: F12 3 · W1 1 · W5 1 · W6 1\n검사: FAIL 3 · 경고 3 · 예외 0\n",
+      "stderr": ""
+    },
+    {
+      "name": "products",
+      "url": "http://127.0.0.1:50620/products",
+      "command": [
+        "/Users/hellground/.nvm/versions/node/v26.15.0/bin/node",
+        "/Users/hellground/.agents/skills/design-charter/scripts/screen-lint/lint.mjs",
+        "--url",
+        "http://127.0.0.1:50620/products",
+        "--work",
+        "--json",
+        "docs/verification/evidence/T277-73-design-2026-12-17/products-lint.json",
+        "--max-lines",
+        "0"
+      ],
+      "exitCode": 1,
+      "stdout": "화면 검사 http://127.0.0.1:50620/products (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md\n[FAIL] F12 main#work-content 390에서 792px 넘침 · 원인 main#work-content +792px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +208px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +207px \"제품\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 320에서 862px 넘침 · 원인 main#work-content +862px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +278px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +277px \"제품\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 1024에서 158px 넘침 · 원인 main#work-content +158px \"제품 / 상품 목록상품 목록상…\" · 5절 2단계(가로 넘침)\n[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면\n규칙별: F12 3 · W6 1\n검사: FAIL 3 · 경고 1 · 예외 0\n",
+      "stderr": ""
+    },
+    {
+      "name": "product-detail",
+      "url": "http://127.0.0.1:50620/products/product-1",
+      "command": [
+        "/Users/hellground/.nvm/versions/node/v26.15.0/bin/node",
+        "/Users/hellground/.agents/skills/design-charter/scripts/screen-lint/lint.mjs",
+        "--url",
+        "http://127.0.0.1:50620/products/product-1",
+        "--work",
+        "--json",
+        "docs/verification/evidence/T277-73-design-2026-12-17/product-detail-lint.json",
+        "--max-lines",
+        "0"
+      ],
+      "exitCode": 1,
+      "stdout": "화면 검사 http://127.0.0.1:50620/products/product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md\n[FAIL] F10 div.work-content>nav.product-shortcuts>a 글자 끝 화살표 \"이 상품의 주문 ↗\" · 4절 나\n[FAIL] F10 div.work-content>nav.product-shortcuts>a 글자 끝 화살표 \"발주 내역과 다음 발주 ↗\" · 4절 나\n[FAIL] F10 div.work-content>nav.product-shortcuts>a 글자 끝 화살표 \"이 상품의 예외 ↗\" · 4절 나\n[FAIL] F12 main#work-content 390에서 792px 넘침 · 원인 main#work-content +792px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +208px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +207px \"제품\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 320에서 862px 넘침 · 원인 main#work-content +862px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +278px \"제품검색해남 꿀고구마2개 옵션…\", div.work-shell>section.product-index>div.index-heading +277px \"제품\" · 5절 2단계(가로 넘침)\n[FAIL] F12 main#work-content 1024에서 158px 넘침 · 원인 main#work-content +158px \"해남 꿀고구마2개 판매 옵션 …\" · 5절 2단계(가로 넘침)\n[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면\n규칙별: F10 3 · F12 3 · W6 1\n검사: FAIL 6 · 경고 1 · 예외 0\n",
+      "stderr": ""
+    }
+  ],
+  "apiRequestCount": 25
+}
