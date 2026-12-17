@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 디자인 역할 토큰. 2026-12-16 오너 결정: 세 칸 뼈대·글자 B·메뉴 아이콘과 글자·시트론. 홈 전용 역할은 12월 15일 값을 유지한다.",
+  "$description": "sellerOrder 디자인 역할 토큰. 2026-12-17 오너 결정: 세 칸 뼈대·글자 B·메뉴 아이콘과 글자·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕. 홈 전용 글자·수치·그림자는 기존 값을 유지한다.",
   "primitive": {
     "color": {
       "226247": {
@@ -338,19 +338,6 @@
           "hex": "#505A70"
         }
       },
-      "eef2ff": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.93333333,
-            0.94901961,
-            1
-          ],
-          "hex": "#EEF2FF"
-        },
-        "$description": "홈 첫 머리 그라디언트 시작색으로만 유지. 주 행동·현재 위치·선택 면에는 쓰지 않는다. 홈은 다음 회에 검토한다."
-      },
       "d9dfee": {
         "$type": "color",
         "$value": {
@@ -669,7 +656,7 @@
         "$type": "gradient",
         "$value": [
           {
-            "color": "{color.gradient.metric-start}",
+            "color": "{color.bg.panel}",
             "position": 0
           },
           {
@@ -715,7 +702,7 @@
       "selected": {
         "$type": "color",
         "$value": "{primitive.color.f8fad9}",
-        "$description": "메뉴의 지금 위치와 목록에서 고른 줄의 전체 면. 한쪽 테두리 막대로 표시하지 않는다. 표 머리 전용색으로 쓰지 않는다."
+        "$description": "메뉴의 지금 위치·목록에서 고른 줄·누른 숫자 칸·거르기 띠(고른 상태)의 전체 면. 기본 숫자 칸은 흰 면이며 주 행동 채움은 color.action.primary-bg를 쓴다. 한쪽 테두리 막대로 표시하지 않는다. 표 머리 전용색으로 쓰지 않는다."
       }
     },
     "action": {
@@ -762,7 +749,7 @@
       "selected": {
         "$type": "color",
         "$value": "{primitive.color.4b5012}",
-        "$description": "메뉴의 지금 위치와 선택 줄의 글자·아이콘. color.bg.selected 위 대비 8.01:1. 행동 링크와 구분한다.",
+        "$description": "메뉴의 지금 위치·고른 줄·누른 숫자 칸·거르기 띠(고른 상태)의 글자·아이콘. color.bg.selected 위 대비 8.01:1. 행동 링크와 구분한다.",
         "$extensions": {
           "orca.contrast": {
             "on": "color.bg.selected",
@@ -914,17 +901,12 @@
       "metric-end": {
         "$type": "color",
         "$value": "{primitive.color.white}",
-        "$description": "첫 머리 그라디언트의 끝 색"
+        "$description": "홈 첫 숫자 칸의 흰 면을 유지하는 호환 그라디언트의 끝 색"
       },
       "metric-header": {
         "$type": "gradient",
         "$value": "{primitive.gradient.metric}",
-        "$description": "홈 먼저 확인할 일 머리의 기존 선형 채우기. 시트론 선택면과 독립적으로 유지하며 홈은 다음 회에 검토한다."
-      },
-      "metric-start": {
-        "$type": "color",
-        "$value": "{primitive.color.eef2ff}",
-        "$description": "홈 먼저 확인할 일 머리 그라디언트의 기존 시작색. 선택·주 행동 역할과 분리해 유지하며 홈은 다음 회에 검토한다."
+        "$description": "홈 첫 숫자 칸의 기존 소비자를 위한 호환 채우기. 양 끝을 흰색으로 해 기본 면을 흰 바탕으로 유지한다(F-034). 누른 숫자 칸은 color.bg.selected를 쓴다."
       }
     }
   },
