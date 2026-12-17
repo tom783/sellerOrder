@@ -100,7 +100,7 @@
 
 열기·닫기·전환은 `motion.menu-open-delay`·`motion.menu-close-delay`·`motion.menu-transition`·`motion.menu-easing`을 따른다. 포인터와 초점이 모두 떠나야 닫기 지연이 시작된다. Escape는 대기 중인 타이머를 취소하고 즉시 닫는다. 포인터나 초점이 메뉴에 남아 있거나 내부 메뉴 사이로 초점만 옮겨도 다시 열지 않고, 새 포인터 진입 또는 외부에서 들어오는 초점으로만 연다. 움직임 줄이기 설정이면 모든 메뉴 지연과 전환은 `motion.reduced-duration`이다.
 
-한 칸 보기 검증 폭에서는 목록을 가용 폭에 맞추고, 제품 선택 시 상세와 목록 복귀 동작을 확인한다. 이 보정은 320px 가로 넘침 검증용이며 새로운 모바일 정보 구조에 대한 오너 확정을 뜻하지 않는다. [움직임 시안·개발 인계](03_outputs/T236-86/개발-인계.md)와 [Figma 세 상태](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=437-66043)를 함께 본다.
+800px 미만의 한 칸 보기는 가로 넘침과 제품 선택·목록 복귀를 확인하기 위한 **시안 보정이며 확정안이 아니다**. T277-84의 개발 범위는 1182px 미만에서 메뉴를 접는 공통 셸 규칙까지이며, 390px·320px은 R136 예외를 유지한다. HTML의 한 칸 보기를 제품의 모바일 정보 구조나 개발 요구로 확장하지 않는다. [움직임 시안·개발 인계](03_outputs/T236-86/개발-인계.md)와 [Figma 세 상태](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=437-66043)를 함께 본다.
 
 ### 3-2. 요소마다 다른 여백
 

@@ -39,37 +39,37 @@
     "실제 타이밍 관찰": [
       {
         "event": "pointerenter",
-        "ms": 0,
+        "ms": 1,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 61,
+        "ms": 63,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 122,
+        "ms": 121,
         "open": "true",
-        "clip": "inset(0px 132.436px 0px 0px)"
+        "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 172,
+        "ms": 171,
         "open": "true",
-        "clip": "inset(0px 61.4992px 0px 0px)"
+        "clip": "inset(0px 83.4354px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 232,
+        "ms": 233,
         "open": "true",
-        "clip": "inset(0px -5.62194px 0px 0px)"
+        "clip": "inset(0px 7.55729px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 356,
+        "ms": 355,
         "open": "true",
         "clip": "inset(0px -24px 0px 0px)"
       },
@@ -81,13 +81,13 @@
       },
       {
         "event": "pointerleave",
-        "ms": 0,
+        "ms": 1,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerleave",
-        "ms": 62,
+        "ms": 63,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
@@ -99,13 +99,13 @@
       },
       {
         "event": "pointerleave",
-        "ms": 171,
+        "ms": 173,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerleave",
-        "ms": 234,
+        "ms": 231,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
@@ -129,7 +129,7 @@
       },
       {
         "event": "pointerenter",
-        "ms": 62,
+        "ms": 63,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       },
@@ -137,29 +137,29 @@
         "event": "pointerenter",
         "ms": 121,
         "open": "true",
-        "clip": "inset(0px 132.417px 0px 0px)"
+        "clip": "inset(0px 160px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 172,
+        "ms": 171,
         "open": "true",
-        "clip": "inset(0px 61.484px 0px 0px)"
+        "clip": "inset(0px 61.5156px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 231,
+        "ms": 232,
         "open": "true",
-        "clip": "inset(0px 7.52315px 0px 0px)"
+        "clip": "inset(0px -5.65947px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 351,
+        "ms": 354,
         "open": "true",
         "clip": "inset(0px -24px 0px 0px)"
       },
       {
         "event": "pointerenter",
-        "ms": 455,
+        "ms": 452,
         "open": "true",
         "clip": "inset(0px -24px 0px 0px)"
       },
@@ -177,7 +177,7 @@
       },
       {
         "event": "pointerleave",
-        "ms": 123,
+        "ms": 121,
         "open": "true",
         "clip": "inset(0px -24px 0px 0px)"
       },
@@ -189,19 +189,19 @@
       },
       {
         "event": "pointerleave",
-        "ms": 234,
+        "ms": 232,
         "open": "false",
-        "clip": "inset(0px 28.8861px 0px 0px)"
+        "clip": "inset(0px 28.8699px 0px 0px)"
       },
       {
         "event": "pointerleave",
-        "ms": 352,
+        "ms": 351,
         "open": "false",
-        "clip": "inset(0px 151.803px 0px 0px)"
+        "clip": "inset(0px 151.773px 0px 0px)"
       },
       {
         "event": "pointerleave",
-        "ms": 454,
+        "ms": 455,
         "open": "false",
         "clip": "inset(0px 160px 0px 0px)"
       }
@@ -248,7 +248,11 @@
         "left": 72
       },
       "remainingLines": 1,
-      "remainingFits": true
+      "remainingFits": true,
+      "remainingText": "송장 3 · 연결·실행기 2 · 클레임 1",
+      "remainingLetterSpacing": "-0.75px",
+      "remainingAvailableWidth": 164,
+      "remainingCardWidth": 190.265625
     },
     "1181 폭": {
       "open": "false",
@@ -352,7 +356,38 @@
     "브라우저-390-접힘.png",
     "브라우저-320-접힘.png",
     "브라우저-320-제품선택.png",
-    "브라우저-320-펼침.png"
+    "브라우저-320-펼침.png",
+    "브라우저-320-남은할일.png"
   ],
-  "pageErrors": []
+  "pageErrors": [],
+  "reviewCorrection": [
+    {
+      "viewport": 1024,
+      "text": "송장 3 · 연결·실행기 2 · 클레임 1",
+      "fontSize": "13px",
+      "letterSpacing": "-0.75px",
+      "lineHeight": "20px",
+      "height": 20,
+      "textWidth": 151.8125,
+      "availableWidth": 164,
+      "scrollWidth": 164,
+      "cardWidth": 190.265625,
+      "textOverflow": "clip",
+      "overflow": 0
+    },
+    {
+      "viewport": 320,
+      "text": "송장 3 · 연결·실행기 2 · 클레임 1",
+      "fontSize": "13px",
+      "letterSpacing": "-0.75px",
+      "lineHeight": "20px",
+      "height": 20,
+      "textWidth": 151.8125,
+      "availableWidth": 198,
+      "scrollWidth": 198,
+      "cardWidth": 224,
+      "textOverflow": "clip",
+      "overflow": 0
+    }
+  ]
 }

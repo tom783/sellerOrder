@@ -42,7 +42,7 @@
      "members": [
       13
      ],
-     "chars": 598,
+     "chars": 602,
      "els": 57
     }
    ],
@@ -67,7 +67,7 @@
   {
    "id": "W1",
    "sel": "span#remaining-tasks",
-   "value": "h2 위 13px 머리글 \"송장 3·연결·실행기 2·클레…\"",
+   "value": "h2 위 13px 머리글 \"송장 3 · 연결·실행기 2 …\"",
    "allowed": false,
    "vp": "320"
   },

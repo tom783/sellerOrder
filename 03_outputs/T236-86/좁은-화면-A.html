@@ -72,6 +72,7 @@ h2 { font-size:15px; line-height:22px; font-weight:600; }
 .metric:first-child .metric-number { color:var(--urgent); }
 .metric strong { margin-top:2px; font-weight:600; }
 .metric .caption { margin-top:2px; white-space:nowrap; letter-spacing:-.15px; }
+#remaining-tasks { letter-spacing:-.75px; }
 .channel { margin-top:20px; }
 .channel-row { display:flex; gap:16px; border-top:1px solid var(--line); padding:8px 0 12px; margin-top:4px; }
 .channel .caption { margin-top:0; }
@@ -272,7 +273,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div class="metrics" aria-label="지금 할 일 요약">
           <button class="metric" aria-pressed="false" data-filter="urgent"><span class="metric-number">2<small>건</small></span><strong>먼저 확인할 일</strong><span class="caption">긴급 제품만 보기</span></button>
           <button class="metric" aria-pressed="false" data-filter="today"><span class="metric-number">3<small>건</small></span><strong>오늘 발주</strong><span class="caption">보낼 3 · 보냄 0</span></button>
-          <button class="metric" aria-pressed="false" data-filter="tasks"><span class="metric-number">6<small>건</small></span><strong>남은 할 일</strong><span class="caption" id="remaining-tasks">송장 3·연결·실행기 2·클레임 1</span></button>
+          <button class="metric" aria-pressed="false" data-filter="tasks"><span class="metric-number">6<small>건</small></span><strong>남은 할 일</strong><span class="caption" id="remaining-tasks">송장 3 · 연결·실행기 2 · 클레임 1</span></button>
         </div>
       </div>
       <div class="overview">
