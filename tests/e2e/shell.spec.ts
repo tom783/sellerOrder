@@ -284,6 +284,41 @@ test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", a
   }
 });
 
+test("1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const path of ["/", "/products/product-1"]) {
+    await page.goto(path);
+    await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 3 : 1);
+    await expect(page.locator("[data-qa-allow]")).toHaveCount(1);
+    await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
+    if (path === "/") {
+      for (const metric of await page.locator(".metric-header").all()) {
+        const style = await metric.evaluate(element => {
+          const value = getComputedStyle(element);
+          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
+        });
+        expect(style.background).not.toContain("238, 242, 255");
+        expect(style.background).toMatch(/rgb\(255, 255, 255\)/);
+        expect(style.borders).toEqual(["1px", "1px", "1px", "1px"]);
+      }
+    } else {
+      const links = page.locator(".product-shortcuts a");
+      await expect(links).toHaveText(["이 상품의 주문", "발주 내역과 다음 발주", "이 상품의 예외", "판매 금액 정보 없음"]);
+    }
+    await page.mouse.move(900, 400);
+    await page.mouse.wheel(2000, 0);
+    await expect.poll(() => page.evaluate(() => window.scrollX)).toBeGreaterThan(0);
+    for (const selector of path === "/" ? [".metric-header:last-child"] : [".product-heading h1", ".product-shortcuts a:last-child", ".revenue-detail dd"]) {
+      for (const element of await page.locator(selector).all()) {
+        const box = await element.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
+      }
+    }
+    expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
 test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다", async ({ page }) => {
   await page.goto("/products/product-1?q=사과");
   await expect(page.locator(".product-index-row")).toHaveCount(2);

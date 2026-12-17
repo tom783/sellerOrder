@@ -18,9 +18,9 @@ export function ProductDetail({ productId, view = "overview" }: { productId: str
   return <>
     <header className="product-heading"><ProductPhoto url={product.thumbnailUrl} detail /><div><h1>{product.name}</h1><p>{product.optionCount}개 판매 옵션 · {product.salesChannels.join(" · ") || "판매처 정보 없음"}</p></div></header>
     <nav className="product-shortcuts" aria-label="이 상품 바로가기">
-      <Link href={productWorkHref("/sales/orders", params, productId)}>이 상품의 주문 <span aria-hidden="true">↗</span></Link>
-      <Link href={productWorkHref("/sales/batches", params, productId)}>발주 내역과 다음 발주 <span aria-hidden="true">↗</span></Link>
-      <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외 <span aria-hidden="true">↗</span></Link>
+      <Link href={productWorkHref("/sales/orders", params, productId)}>이 상품의 주문</Link>
+      <Link href={productWorkHref("/sales/batches", params, productId)}>발주 내역과 다음 발주</Link>
+      <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외</Link>
       <Link href={workHref(`/products/${encodeURIComponent(productId)}/sales`, params, productId)} scroll={false}>판매 금액 <strong>{product.revenue.salesAmount === null ? "정보 없음" : `${product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원`}</strong></Link>
     </nav>
     {product.todoCount > 0 && <Link className="primary-action" href={productWorkHref("/sales/exceptions", params, productId)}>예외 확인</Link>}

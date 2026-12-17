@@ -28,7 +28,6 @@
   --primitive-color-inactive: #746872;
   --primitive-color-1b2030: #1B2030;
   --primitive-color-505a70: #505A70;
-  --primitive-color-eef2ff: #EEF2FF;
   --primitive-color-d9dfee: #D9DFEE;
   --primitive-color-808ba5: #808BA5;
   --primitive-color-b03936: #B03936;
@@ -60,7 +59,7 @@
   --primitive-font-sans: "Pretendard", "Apple SD Gothic Neo", sans-serif;
   --primitive-opacity-muted: 0.35;
   --primitive-shadow-metric: 0px 1px 2px 0px color-mix(in srgb, #222E54 4%, transparent), 0px 8px 24px 0px color-mix(in srgb, #222E54 6%, transparent);
-  --primitive-gradient-metric: linear-gradient(90deg, var(--color-gradient-metric-start) 0%, var(--color-gradient-metric-end) 100%);
+  --primitive-gradient-metric: linear-gradient(90deg, var(--color-bg-panel) 0%, var(--color-gradient-metric-end) 100%);
   --color-bg-hover: var(--primitive-color-paper-hover);
   --color-bg-pressed: var(--primitive-color-yellow-100);
   --color-bg-canvas: var(--primitive-color-white);
@@ -87,8 +86,7 @@
   --color-status-info: var(--primitive-color-info);
   --color-status-success: var(--primitive-color-226247);
   --color-gradient-metric-end: var(--primitive-color-white);
-  --color-gradient-metric-header: linear-gradient(90deg, var(--color-gradient-metric-start) 0%, var(--color-gradient-metric-end) 100%);
-  --color-gradient-metric-start: var(--primitive-color-eef2ff);
+  --color-gradient-metric-header: linear-gradient(90deg, var(--color-bg-panel) 0%, var(--color-gradient-metric-end) 100%);
   --space-tight: var(--primitive-size-4);
   --space-related: var(--primitive-size-8);
   --space-row-gap: var(--primitive-size-12);

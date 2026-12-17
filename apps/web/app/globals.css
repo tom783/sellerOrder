@@ -73,7 +73,7 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .revenue-detail dd { margin: 0; font-weight: 600; }
 .read-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-cell); padding: var(--space-group) 0; color: var(--color-text-secondary); }
 .metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-group); }
-.metric-header { min-width: 0; min-height: 168px; padding: var(--space-cell); border-top: calc(3 * var(--stroke-rule)) solid var(--color-text-heading); border-radius: 0 0 var(--radius-surface) var(--radius-surface); box-shadow: var(--effect-metric-card); background: var(--color-bg-panel); }
+.metric-header { min-width: 0; min-height: 168px; padding: var(--space-cell); border: var(--stroke-rule) solid var(--color-line-subtle); border-radius: 0 0 var(--radius-surface) var(--radius-surface); box-shadow: var(--effect-metric-card); background: var(--color-bg-panel); }
 .metric-highlighted { background: var(--color-gradient-metric-header); }
 .metric-quantity { display: flex; align-items: baseline; gap: var(--space-tight); min-height: 92px; padding-bottom: var(--space-row-gap); color: var(--color-text-primary); }
 .metric-value { font-size: var(--typography-metric-head-font-size); font-weight: var(--typography-metric-head-font-weight); line-height: var(--typography-metric-head-line-height); letter-spacing: var(--typography-metric-head-letter-spacing); }
