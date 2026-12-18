@@ -117,7 +117,7 @@ test("홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 �
   await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toContainText("보낼 63 · 보냄 62");
   for (const name of ["제품", "판매", "설정", "검색", "홈"]) {
-    await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
+    await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true }).click();
     await expect(page.locator("#home-badge")).toContainText("103");
   }
   expect(reads).toBe(1);

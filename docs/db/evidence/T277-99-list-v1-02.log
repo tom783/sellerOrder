@@ -1,0 +1,133 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-99-product-list-snapshot · head f3262ba6b47b74fdef12523322e9785657d58c05 · 전용 PG17 /tmp/sellerorder-t27726-t277-99-pjxamkpm · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t277-99-pjxamkpm/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t277-99-pjxamkpm/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t277-99-pjxamkpm/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-99-pjxamkpm/data -l /tmp/sellerorder-t27726-t277-99-pjxamkpm/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_read
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 331.762834ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.280333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 111.916875ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.239209ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 5.898042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 1.023209ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.4795ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.32625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.850833ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.587ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.060583ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 25.480125ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.447542ms
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 2.360583ms
+Applying: 20261219050000_product_list_snapshots.sql
+Applied: 20261219050000_product_list_snapshots.sql in 7.80375ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-product-list-snapshot.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 330.844708ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.735458ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.209208ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.183083ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.061583ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 584.125µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.770083ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.140083ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.851333ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.499666ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.468416ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 25.159167ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.402375ms
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 2.258459ms
+Applying: 20261219050000_product_list_snapshots.sql
+Applied: 20261219050000_product_list_snapshots.sql in 14.76125ms
+통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행
+통과 PL02 단일 RR·최초 기간·900초/+24시간·정렬/표시 매출·미상null·닫힌 payload·tenant FK/중복
+통과 PL02-SUMMARY 독립 SCR 최초 token/asOf/count·다른 판/종류/visibility 거부·동일asOf 다른build_xid 거부·partial은NULL·미완결commit 전체거부
+통과 PL03 늦은 payload 추가/갱신 거부·최초 query binding·scope/종류/actor/tenant·app 권한
+통과 PL04 주문 추가/확인취소·예외 추가/해결/긴급도 변경 뒤 최초 두 count·순번·매출 불변·새 root 변경 반영(실제 HTTP 미검증)
+통과 PL05 home 표시매출 저장금지·home root 삭제/cleanup 뒤 일반 root/payload/수명 독립
+통과 PL06 fresh clock 경계·열람/lock 비연장·cleanup SKIP LOCKED/tenant·최소 tombstone/솔트·생략 복원·410/변경400/+24h400
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 15개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 108개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-99-pjxamkpm/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0
+PG 서버 로그 원문 표식 검사: {"sha256": "71b9007b387a9554ba6b68bbda890ecc0d8445740c94d68efdd3df1547f321e5", "bytes": 15181, "identity_marker_occurrences": 0}

@@ -1,0 +1,127 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-96-snapshot-identity · head 4635a2c451cd2f6d76bebbd8efb487cf50d53794 · 전용 PG17 /tmp/sellerorder-t27726-t277-96-6v_qflmf · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t277-96-6v_qflmf/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t277-96-6v_qflmf/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t277-96-6v_qflmf/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-96-6v_qflmf/data -l /tmp/sellerorder-t27726-t277-96-6v_qflmf/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_read
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 362.646459ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.641875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.967125ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 63.916667ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.217625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 711.041µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.160958ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.456583ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.793042ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.93375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.22025ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.098375ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.649208ms
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 2.245375ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-read-snapshot-identity.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 338.814ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.016166ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 107.209209ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 49.667584ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.170708ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 598.541µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 19.793583ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.066667ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.715125ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.07625ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 23.67825ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 25.132125ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 12.902959ms
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 4.727125ms
+통과 ID01 기존13판 checksum 불변·12판/13판 기존 snapshot 단계 upgrade·원문 backfill0·기존 값/비변경 함수 OID/본문/ACL 불변·14판 반복 적용
+통과 ID02 최초 원천 대조·누락/가짜/정규화/영역 불일치 거부·원천 ID/옵션/이름 변경 뒤 같은 snapshot 고정·owner/app 수정 거부·다른 seller/actor RLS와 가시성 거부
+통과 ID03 옵션 빈값/공백/전후공백/NFC·NFD/대소문자 원문 분리·외부ID NULL/빈값/공백/상품명 영역 분리·옵션 새 열 불필요
+통과 ID04 실제 PG 오류 33건 message/detail/where 등 원문 노출0·CHECK/NOT NULL 사전 거부·잘못된 구성 UUID 오류 정제·UNIQUE 상세는 비민감 키뿐
+통과 ID05 신규/기존12·13판 payload 같은 만료 규칙 정리·원문 제거·tombstone 무원문·최초900초/+24h 유지·binding6열/솔트 보존·다른 live snapshot 보존
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 14개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 107개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-96-6v_qflmf/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0
+PG 서버 로그 원문 표식 검사: {"sha256": "6994d3f1208dcce0e2a1263503979421654d636508b7d4fec06a468f6f54d8a7", "bytes": 18003, "identity_marker_occurrences": 0}

@@ -14,13 +14,13 @@ test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다", async ({ page }) => {
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
-  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name, exact: true })).toHaveCount(1);
+  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true })).toHaveCount(1);
   await expect(menu.getByText("마케팅", { exact: true })).toHaveCount(0);
   await expect(menu.getByText("분석", { exact: true })).toHaveCount(0);
   for (const [label, path] of [["검색", "/search"], ["제품", "/products"], ["판매", "/sales/orders"], ["설정", "/settings/connections"], ["홈", "/"]]) {
-    await menu.getByRole("link", { name: label, exact: true }).click();
+    await menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
-    await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
   for (const [label, items] of [
@@ -344,13 +344,20 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
   await expect(page.getByText("수수료·배송비 빼기 전", { exact: true })).toBeVisible();
 });
 
-test("실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다", async ({ page }) => {
+test("DB가 없는 실제 읽기 API는503과 기존 오류 표시를 반환하고 허위 숫자를 만들지 않는다", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
   await expect(page.locator(".work-content > .read-status[role=alert]").filter({ hasText: "지금 할 일" })).toContainText("지금 할 일");
   await expect(page.locator(".metric-value")).toHaveCount(0);
 
+  // The smoke runner deliberately clears DATABASE_URL. An implemented owner route
+  // therefore fails closed with503, while the dedicated PG HTTP suite covers200.
+  const response = page.waitForResponse(response => new URL(response.url()).pathname === "/v1/products");
   await page.goto("/products");
-  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert")).toContainText("불러올 수 없습니다");
+  const unavailable = await response;
+  expect(unavailable.status()).toBe(503);
+  expect(await unavailable.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert")).toContainText("정보를 불러오지 못했습니다.");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("button", { name: "다시 시도" })).toBeVisible();
   await capture(page, "state-real-api-error.png");
 });

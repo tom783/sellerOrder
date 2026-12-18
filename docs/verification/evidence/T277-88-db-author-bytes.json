@@ -1,0 +1,114 @@
+{
+  "source": "T277-99 저자 9efad7e 및 DB.md 저자 해결 blob2285ee0f 대조",
+  "observed_head": "96328d59edca3eedffe3678b4f7abf5546710f05",
+  "original_12_migrations_equal_101": true,
+  "db_md_blob": "2285ee0f8dc642d4b74c3501ddda29e8402b87d9",
+  "db_md_sha256": "27b857906ff2df932aa14219997b1ead76f4cf6ea57bbbf97893a93e04dab3ab",
+  "files": [
+    {
+      "file": "packages/db/schema.sql",
+      "sha256": "d3ab7df36d488d34973d9e279b4d726482d4e34f26c7b019184e65dd08c8ae2e",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/schema-security.json",
+      "sha256": "1eb8d4651b3efcc0eef5bbe133fd39a454f4c2a0906e277e94036e154c81b54a",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/src/database.ts",
+      "sha256": "1a01842abdeae1b169b152770fb0683b492e809520582a27b0b580be79ec5acb",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/scripts/generate-types.ts",
+      "sha256": "7f4517be9c2f25a08a04785beac289fc4db50b5525269278a6cf592802ff89a4",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/package.json",
+      "sha256": "3ab6fa0a8e8b86a0f8c50f5aac01b580e5a47b3c9c854fce5a176ce9966a8ff6",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/scripts/verify-product-list-snapshot.ts",
+      "sha256": "b51cad38075bfcc21f6618f6ea9fba06eaf6a9df40bfb773b576a85dfd224b83",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261213133000_initial.sql",
+      "sha256": "1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261213140000_snapshot_context_and_function_defaults.sql",
+      "sha256": "4dd9b292a94368c797d89aa0801cff426b50e88504b6b77fa6af2dc42eb938da",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261213143000_order_retention.sql",
+      "sha256": "c070122fd40c005b856214e7e4c8f09fa8a885b323800f92c9212aaffe93543a",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214021000_g09_core.sql",
+      "sha256": "5a5fc3d443f7a0babaef1aa579d02fbd6c6b807440980d5e8aa8b88734f64187",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214043600_unmatched_cancel.sql",
+      "sha256": "dbab15553033d14f1c861422b3276a1302e6de824596e32e527e9b0098110bc7",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214060000_unmatched_cancel_evidence.sql",
+      "sha256": "3e0979d7957d847245f09a70a6a2ff96bb2afc95ff5c1f98c8c13e2d92ac4f28",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214063000_auth_lifecycle.sql",
+      "sha256": "32e3e81e61bddd7bf67b86b4b43e378d1f895b1710942b2dd1cb6033179ad76f",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214090000_supply_cost_intervals.sql",
+      "sha256": "6beb418c0138b13265227ebd1a42e415a7d14618047708afd1d5c8dbe8dbb050",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214140000_local_identity.sql",
+      "sha256": "e762b5692f65a7c47a578fb23b852ea71320ed231bd65eccc8f68171ec4d8f67",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261214160000_supplier_templates.sql",
+      "sha256": "18759b542a2194173292e5b3fb67a6b2e7a5c6e39391ab4a5f000e7f3e5a52dc",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261219010000_read_snapshots.sql",
+      "sha256": "71a8aa8eea9e804d2000793cda92de8e584c4f9fc66801165062f730e38f1eaf",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261219030000_read_snapshot_fingerprint_salt.sql",
+      "sha256": "48ca349b729d93c22b74766b745d7a3e0d39f929588e4d89c927adf17e509f94",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261219040000_read_snapshot_connection_identity.sql",
+      "sha256": "e1f1aef631d8143a274938e31a4695ace3d651de13cc269f0d505c8dccd2abd4",
+      "author_ref_equal": true
+    },
+    {
+      "file": "packages/db/migrations/20261219050000_product_list_snapshots.sql",
+      "sha256": "4613430c394fd46ea6de296f17f5a588aa62c5747c8e1c0d30718c54cee5cf1d",
+      "author_ref_equal": true
+    }
+  ]
+}

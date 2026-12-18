@@ -1,0 +1,93 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider · head 96328d59edca3eedffe3678b4f7abf5546710f05 · 전용 PG17 /tmp/sellerorder-t27788-4ex_out5 · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-4ex_out5/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-4ex_out5/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-4ex_out5/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-4ex_out5/data -l /tmp/sellerorder-t27788-4ex_out5/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/read-provider.integration.test.ts test/read-snapshot.integration.test.ts test/read-retention.integration.test.ts test/read-identity.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+ ❯ test/read-snapshot.integration.test.ts (12 tests | 1 failed) 2604ms
+   ❯ T277-88 상품 snapshot 실제 HTTP (12)
+     × 현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다 29ms
+ ❯ test/read-retention.integration.test.ts (6 tests | 1 failed) 3565ms
+   ❯ T277-94 실제 HTTP의 salt/보존 인수 (6)
+     × 독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다 58ms
+
+ Test Files  2 failed | 2 passed (4)
+      Tests  2 failed | 29 passed (31)
+   Start at  04:13:58
+   Duration  9.74s (tests 93%, import 6%, transform 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다
+AssertionError: expected [ { …(5) }, { …(5) }, { …(5) }, …(2) ] to have a length of 4 but got 5
+
+- Expected
++ Received
+
+- 4
++ 5
+
+ ❯ test/read-retention.integration.test.ts:75:18
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/read-snapshot.integration.test.ts > T277-88 상품 snapshot 실제 HTTP > 현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다
+error: 최초 상태/버전 위반
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ test/read-snapshot.integration.test.ts:194:20
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-4ex_out5/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

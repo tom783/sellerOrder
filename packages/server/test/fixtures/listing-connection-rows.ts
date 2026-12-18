@@ -17,6 +17,26 @@ export const connectionProductPage = { ...legacyPage, connectionSummary } satisf
 export const emptyConnectionPage = { items: [], nextCursor: null, hasMore: false, asOf, connectionSummary: { ...connectionSummary, totalCount: 0 } } satisfies Schema["ListingConnectionRowPage"];
 export const connectionQuery = { limit: 2, snapshot: connectionSummary.snapshot } satisfies NonNullable<operations["listListingConnectionRows"]["parameters"]["query"]>;
 
+// R153의 독립 수명 계약 입력이며 실제 저장/정리 구현이 아니다. 시간은 최초 DB asOf부터 센다.
+export const connectionRetention = {
+  review: "R153", basis: "initial_db_asOf", lifetimeSeconds: 900,
+  extendsOnRead: false, extendsOnPage: false, extendsOnReplay: false,
+  tombstoneSecondsAfterExpiry: 86400,
+  homeShared: ["initial_db_asOf"],
+  lifetimeIndependent: true, expirationEvidenceIndependent: true, cleanupIndependent: true,
+  scopeMismatch: { status: 400, code: "INVALID_CURSOR" },
+  knownExpired: { status: 410, code: "CURSOR_EXPIRED" },
+  unknownAfterTombstone: { status: 400, code: "INVALID_CURSOR" },
+};
+export const connectionRetentionCases = [
+  { name: "만료 직전 읽기", elapsedMs: 899_999, issued: true, expected: { status: 200 } },
+  { name: "최초 asOf+900초 경계", elapsedMs: 900_000, issued: true, expected: { status: 410, code: "CURSOR_EXPIRED" } },
+  { name: "판별 기록 마지막 밀리초", elapsedMs: 87_299_999, issued: true, expected: { status: 410, code: "CURSOR_EXPIRED" } },
+  { name: "expires_at+24시간 경계", elapsedMs: 87_300_000, issued: true, expected: { status: 400, code: "INVALID_CURSOR" } },
+  { name: "판별 기록 종료 이후", elapsedMs: 87_300_001, issued: true, expected: { status: 400, code: "INVALID_CURSOR" } },
+  { name: "발급 근거 없는 token", elapsedMs: 900_000, issued: false, expected: { status: 400, code: "INVALID_CURSOR" } },
+];
+
 // DB Q03의 문서 수용 사례 입력. 실제 저장행/SQL/연결 명령을 실행하지 않는다.
 export type ListingFact = {
   id: string; seller: string; source: string; label: string; active: boolean; permitted: boolean;

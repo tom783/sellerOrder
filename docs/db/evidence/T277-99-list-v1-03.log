@@ -1,0 +1,136 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-99-product-list-snapshot · head f3262ba6b47b74fdef12523322e9785657d58c05 · 전용 PG17 /tmp/sellerorder-t27726-t277-99-knkxpwaq · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t277-99-knkxpwaq/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t277-99-knkxpwaq/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t277-99-knkxpwaq/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-99-knkxpwaq/data -l /tmp/sellerorder-t27726-t277-99-knkxpwaq/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_read
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 320.677625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.934958ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 112.565209ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 83.377666ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.190334ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 610.708µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.33675ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.319875ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.133791ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.714375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.808917ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 26.204042ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.7965ms
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 2.709667ms
+Applying: 20261219050000_product_list_snapshots.sql
+Applied: 20261219050000_product_list_snapshots.sql in 9.232875ms
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-product-list-snapshot.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 309.415333ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.796333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 106.56025ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 50.332667ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.944292ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 628.375µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.138416ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.086208ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.817292ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.237041ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.992042ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 25.682542ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.471834ms
+CATALOG-030000: {"history":["20261213133000","20261213140000","20261213143000","20261214021000","20261214043600","20261214060000","20261214063000","20261214090000","20261214103000","20261214140000","20261214160000","20261219010000","20261219030000"],"tableCount":107,"tables":["account_closure_attempts","account_closure_requests","account_leases","ai_claims","ai_submissions","ai_tasks","asset_intakes","asset_order_items","auth_consent_head","auth_consent_snapshots","auth_local_test_gate","batch_preview_assets","batch_template_line_snapshots","batch_template_snapshots","browser_budget_windows","channel_connections","claims","collection_checkpoints","command_receipts","connection_collection_settings","connection_operations","credential_secrets","delivery_attempts","desktop_push_subscriptions","exception_job_evidence","exception_targets","exceptions","execution_scopes","execution_windows","file_assets","fulfillment_runs","human_checks","image_assets","intake_batches","intake_lines","intakes","job_attempt_events","job_attempts","job_input_snapshots","job_input_statuses","job_input_targets","job_target_observations","job_targets","job_write_permits","jobs","kakao_connections","kakao_unlink_inbox","local_identity_verifications","mapping_proposals","mapping_rules","notification_deliveries","notifications","oidc_login_transactions","option_components","option_cost_versions","order_form_lines","order_forms","order_items","order_recipients","orders","outbox_events","platform_control","po_assignments","po_exclusion_template_columns","po_exclusions","po_lines","portal_grants","product_schedules","products","purchase_orders","read_snapshot_connection_rows","read_snapshot_coverage","read_snapshot_dispatch_items","read_snapshot_dispatches","read_snapshot_products","read_snapshot_tasks","read_snapshot_tokens","read_snapshots","reconsent_command_receipts","retention_steps","runner_commands","runner_devices","runner_registrations","runner_scope_login_reports","sale_option_supplier_items","sale_options","sales_listings","sales_sources","schedule_default_slots","schedule_occurrences","schedule_settings","schedule_slots","seller_sessions","sellers","share_attempts","shipments","signup_command_receipts","skus","state_events","supplier_connections","supplier_contacts","supplier_replies","supplier_template_versions","suppliers","tracking_reservations","user_consent_events","users"],"readTables":[{"relname":"read_snapshot_connection_rows","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_coverage","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatch_items","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatches","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_products","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tasks","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tokens","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=a/sellerorder_owner}"},{"relname":"read_snapshots","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"}],"functions":[{"proname":"so_cleanup_read_snapshots","args":"p_limit integer","result":"integer","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_cleanup=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"922c698e09136d9a89e6ec1641cf7f6f622b323ef37ff1465d2264cbd6baabf3"},{"proname":"so_lock_read_snapshot","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea, p_request_digest bytea","result":"TABLE(snapshot_id uuid, as_of timestamp with time zone, expires_at timestamp with time zone, after_position bigint)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"bdf82c1a39bf547afbc73b321cf728c987b076f8c5242621e950ce52a1d72d9e"},{"proname":"so_read_cursor_binding","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea","result":"TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text, request_fingerprint_salt bytea, request_fingerprint_version integer)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"83b1a5559273bfa81a64e860638cdc72100223121fd053a67e2b8db326349eda"},{"proname":"so_read_snapshot_complete","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":false,"body_sha256":"754b07d2ac0d56fc13dcc36a945d2f601223236258a662ea79ae37d1a5a29e0f"},{"proname":"so_read_snapshot_guard","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"dadf13dec7eb34303bccccb7c41122d2dd6edd57f529f2eeb137fa51762d1c18"}]}
+Applying: 20261219040000_read_snapshot_connection_identity.sql
+Applied: 20261219040000_read_snapshot_connection_identity.sql in 4.406958ms
+CATALOG-040000: {"history":["20261213133000","20261213140000","20261213143000","20261214021000","20261214043600","20261214060000","20261214063000","20261214090000","20261214103000","20261214140000","20261214160000","20261219010000","20261219030000","20261219040000"],"tableCount":107,"tables":["account_closure_attempts","account_closure_requests","account_leases","ai_claims","ai_submissions","ai_tasks","asset_intakes","asset_order_items","auth_consent_head","auth_consent_snapshots","auth_local_test_gate","batch_preview_assets","batch_template_line_snapshots","batch_template_snapshots","browser_budget_windows","channel_connections","claims","collection_checkpoints","command_receipts","connection_collection_settings","connection_operations","credential_secrets","delivery_attempts","desktop_push_subscriptions","exception_job_evidence","exception_targets","exceptions","execution_scopes","execution_windows","file_assets","fulfillment_runs","human_checks","image_assets","intake_batches","intake_lines","intakes","job_attempt_events","job_attempts","job_input_snapshots","job_input_statuses","job_input_targets","job_target_observations","job_targets","job_write_permits","jobs","kakao_connections","kakao_unlink_inbox","local_identity_verifications","mapping_proposals","mapping_rules","notification_deliveries","notifications","oidc_login_transactions","option_components","option_cost_versions","order_form_lines","order_forms","order_items","order_recipients","orders","outbox_events","platform_control","po_assignments","po_exclusion_template_columns","po_exclusions","po_lines","portal_grants","product_schedules","products","purchase_orders","read_snapshot_connection_rows","read_snapshot_coverage","read_snapshot_dispatch_items","read_snapshot_dispatches","read_snapshot_products","read_snapshot_tasks","read_snapshot_tokens","read_snapshots","reconsent_command_receipts","retention_steps","runner_commands","runner_devices","runner_registrations","runner_scope_login_reports","sale_option_supplier_items","sale_options","sales_listings","sales_sources","schedule_default_slots","schedule_occurrences","schedule_settings","schedule_slots","seller_sessions","sellers","share_attempts","shipments","signup_command_receipts","skus","state_events","supplier_connections","supplier_contacts","supplier_replies","supplier_template_versions","suppliers","tracking_reservations","user_consent_events","users"],"readTables":[{"relname":"read_snapshot_connection_rows","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_coverage","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatch_items","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatches","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_products","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tasks","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tokens","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=a/sellerorder_owner}"},{"relname":"read_snapshots","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"}],"functions":[{"proname":"so_cleanup_read_snapshots","args":"p_limit integer","result":"integer","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_cleanup=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"922c698e09136d9a89e6ec1641cf7f6f622b323ef37ff1465d2264cbd6baabf3"},{"proname":"so_lock_read_snapshot","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea, p_request_digest bytea","result":"TABLE(snapshot_id uuid, as_of timestamp with time zone, expires_at timestamp with time zone, after_position bigint)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"bdf82c1a39bf547afbc73b321cf728c987b076f8c5242621e950ce52a1d72d9e"},{"proname":"so_read_cursor_binding","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea","result":"TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text, request_fingerprint_salt bytea, request_fingerprint_version integer)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"83b1a5559273bfa81a64e860638cdc72100223121fd053a67e2b8db326349eda"},{"proname":"so_read_snapshot_complete","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":false,"body_sha256":"754b07d2ac0d56fc13dcc36a945d2f601223236258a662ea79ae37d1a5a29e0f"},{"proname":"so_read_snapshot_guard","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"fcf35db63f02f99751943add1301ad0df18620d0d7f599a3310f55768acf638a"}]}
+Applying: 20261219050000_product_list_snapshots.sql
+Applied: 20261219050000_product_list_snapshots.sql in 12.114834ms
+CATALOG-050000: {"history":["20261213133000","20261213140000","20261213143000","20261214021000","20261214043600","20261214060000","20261214063000","20261214090000","20261214103000","20261214140000","20261214160000","20261219010000","20261219030000","20261219040000","20261219050000"],"tableCount":108,"tables":["account_closure_attempts","account_closure_requests","account_leases","ai_claims","ai_submissions","ai_tasks","asset_intakes","asset_order_items","auth_consent_head","auth_consent_snapshots","auth_local_test_gate","batch_preview_assets","batch_template_line_snapshots","batch_template_snapshots","browser_budget_windows","channel_connections","claims","collection_checkpoints","command_receipts","connection_collection_settings","connection_operations","credential_secrets","delivery_attempts","desktop_push_subscriptions","exception_job_evidence","exception_targets","exceptions","execution_scopes","execution_windows","file_assets","fulfillment_runs","human_checks","image_assets","intake_batches","intake_lines","intakes","job_attempt_events","job_attempts","job_input_snapshots","job_input_statuses","job_input_targets","job_target_observations","job_targets","job_write_permits","jobs","kakao_connections","kakao_unlink_inbox","local_identity_verifications","mapping_proposals","mapping_rules","notification_deliveries","notifications","oidc_login_transactions","option_components","option_cost_versions","order_form_lines","order_forms","order_items","order_recipients","orders","outbox_events","platform_control","po_assignments","po_exclusion_template_columns","po_exclusions","po_lines","portal_grants","product_schedules","products","purchase_orders","read_snapshot_connection_rows","read_snapshot_coverage","read_snapshot_dispatch_items","read_snapshot_dispatches","read_snapshot_product_list_items","read_snapshot_products","read_snapshot_tasks","read_snapshot_tokens","read_snapshots","reconsent_command_receipts","retention_steps","runner_commands","runner_devices","runner_registrations","runner_scope_login_reports","sale_option_supplier_items","sale_options","sales_listings","sales_sources","schedule_default_slots","schedule_occurrences","schedule_settings","schedule_slots","seller_sessions","sellers","share_attempts","shipments","signup_command_receipts","skus","state_events","supplier_connections","supplier_contacts","supplier_replies","supplier_template_versions","suppliers","tracking_reservations","user_consent_events","users"],"readTables":[{"relname":"read_snapshot_connection_rows","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_coverage","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatch_items","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_dispatches","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_product_list_items","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_products","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tasks","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"},{"relname":"read_snapshot_tokens","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=a/sellerorder_owner}"},{"relname":"read_snapshots","relrowsecurity":true,"relforcerowsecurity":true,"owner":"sellerorder_owner","relacl":"{sellerorder_owner=arwdDxtm/sellerorder_owner,sellerorder_app=ar/sellerorder_owner}"}],"functions":[{"proname":"so_cleanup_read_snapshots","args":"p_limit integer","result":"integer","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_cleanup=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"99d1daf6136d5857e1ba4abc5b580b7b27c3bcd725d957c245ae69d48869c8a3"},{"proname":"so_lock_read_snapshot","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea, p_request_digest bytea","result":"TABLE(snapshot_id uuid, as_of timestamp with time zone, expires_at timestamp with time zone, after_position bigint)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"bdf82c1a39bf547afbc73b321cf728c987b076f8c5242621e950ce52a1d72d9e"},{"proname":"so_read_cursor_binding","args":"p_token_id uuid, p_kind text, p_visibility_digest bytea","result":"TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text, request_fingerprint_salt bytea, request_fingerprint_version integer)","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner,sellerorder_app=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"83b1a5559273bfa81a64e860638cdc72100223121fd053a67e2b8db326349eda"},{"proname":"so_read_snapshot_complete","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":false,"body_sha256":"5c37c8ac49cfea3f945a50e0b02013599d199da9e895cd68e8a56e6d471a7d2d"},{"proname":"so_read_snapshot_guard","args":"","result":"trigger","owner":"sellerorder_owner","proacl":"{sellerorder_owner=X/sellerorder_owner}","proconfig":["search_path=pg_catalog, public"],"prosecdef":true,"body_sha256":"ae3afd5af1d1a5d3cff3c5d8121eec9b32725310d9120098fe6ccf7afbe7d372"}]}
+통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행
+통과 PL02 단일 RR·최초 기간·900초/+24시간·정렬/표시 매출·미상null·닫힌 payload·tenant FK/중복
+통과 PL02-SUMMARY 독립 SCR 최초 token/asOf/count·다른 판/종류/visibility 거부·동일asOf 다른build_xid 거부·partial은NULL·미완결commit 전체거부
+통과 PL03 늦은 payload 추가/갱신 거부·최초 query binding·scope/종류/actor/tenant·app 권한
+통과 PL04 주문 추가/확인취소·예외 추가/해결/긴급도 변경 뒤 최초 두 count·순번·매출 불변·새 root 변경 반영(실제 HTTP 미검증)
+통과 PL05 home 표시매출 저장금지·home root 삭제/cleanup 뒤 일반 root/payload/수명 독립
+통과 PL06 fresh clock 경계·열람/lock 비연장·cleanup SKIP LOCKED/tenant·최소 tombstone/솔트·생략 복원·410/변경400/+24h400
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 15개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 108개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-99-knkxpwaq/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0
+PG 서버 로그 원문 표식 검사: {"sha256": "ca7509adb0a8fa2a753f702d5dc7b17dee728363fe2ac3df4563848752c5eac6", "bytes": 15263, "identity_marker_occurrences": 0}

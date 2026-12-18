@@ -1,0 +1,26 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db · head 65dc14e5f8af097ce86ac8aa992ddca99a0fc416 · 전용 PG17 /tmp/sellerorder-t27726-t27789-iekab2jq · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t27789-iekab2jq/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8 -L /opt/homebrew/Cellar/postgresql@17/17.12/share/postgresql
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27789-iekab2jq/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 25
+selecting default "shared_buffers" ... 400kB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... 2026-12-18 16:19:45.528 GMT [27373] LOG:  could not open directory "/opt/homebrew/share/postgresql@17/timezone": No such file or directory
+2026-12-18 16:19:45.528 GMT [27373] LOG:  invalid value for parameter "log_timezone": "Asia/Seoul"
+2026-12-18 16:19:45.528 GMT [27373] LOG:  could not open directory "/opt/homebrew/share/postgresql@17/timezone": No such file or directory
+2026-12-18 16:19:45.528 GMT [27373] LOG:  invalid value for parameter "TimeZone": "Asia/Seoul"
+2026-12-18 16:19:45.529 GMT [27373] FATAL:  configuration file "/tmp/sellerorder-t27726-t27789-iekab2jq/data/postgresql.conf" contains errors
+child process exited with exit code 1
+initdb: removing data directory "/tmp/sellerorder-t27726-t27789-iekab2jq/data"
+
+exit=1
