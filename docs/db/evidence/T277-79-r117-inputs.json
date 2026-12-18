@@ -1,0 +1,263 @@
+{
+  "observed_at": "2026-12-16T15:56:27.536550+00:00",
+  "artifact_reference": {
+    "pr": "https://github.com/tom783/sellerOrder/pull/86",
+    "reviewed_head": "d6829856b4b066ce17ff7535e31d208673c991e0",
+    "base": "ac2efdbad3a214260686272da5108018274114d1"
+  },
+  "level": "V1 지정 문서/제약 정적 대조·신규 모델 실행 아님",
+  "R117": {
+    "id": "R117",
+    "task": "T277-79",
+    "question": "[등급 2·최종 수렴 요청] R115/R114/R116 조건과 기획 main38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668을 반영한 PR #86 고정 head d6829856b4b066ce17ff7535e31d208673c991e0 https://github.com/tom783/sellerOrder/pull/86 . 구체 질문·후속 카드 https://github.com/tom783/sellerOrder/blob/d6829856b4b066ce17ff7535e31d208673c991e0/docs/db/T277-79-mapping-handoff.md , V1 증거 같은 head의 mapping-verification.md 및 evidence/T277-79-r116-inputs.json이다. 이미 합의한 C안/FK는 재질문하지 않는다. ① R116 두 번째 API 검토에서 단 한 건 남은 정책을 기획에 확인해 달라. 같은 seller/source·외부ID P100·옵션3kg에서 이름 A=감귤3kg인 L1과 B=제주감귤3kg인 L2를 판매자가 각각 실제 보고 함께 확인했다. 기존 L1이 A→B로 변하면 L2의 B 근거와 무관하게 중지·재확인하는 것은 확정이다. L1/L2가 그대로인 채 처음 나타난 별도 L3(B)가 같은 승인 parent의 입증된 B 근거를 재사용할 수 있는지만 미명시다. 허용/신규별 재확인 중 기획 수용 사례·고정판으로 정해 달라. 현재 다중 이름 재사용 자동 child는 닫혀 있으며 대표 이름만 보인 경우 다른 이름을 승인했다고 기록하지 않는다. 정책 답과 조건을 반영한 같은 최종 head를 검수하고 수렴 결론·별도 DB 구현 카드 범위를 확정해 달라. ② R115의 D안 기각/정렬 collation·shape NOT VALID→검증→VALIDATE/시험 체인·표적 변이·보안/파기 graph, R116의 P1 영향 주문ID집합·P3 false422/과거 접수만 재생·향후 해제/구 writer 차단, source→전체 영향 root→비root 고정순서 및 실제 FK/잠금모드 인수·DB/fixture 전환을 반영했다. 후속 V2 구현 카드의 migration/schema/types·보존 backfill·실제 PG17 정상/음성/경합/변이·같은 head CI 실행 증거 범위를 함께 검수해 달라. 최신 CI run49834434290은 이 head 일치하지만 runner 배정 전 setup 실패·steps0·6잡skipped다. annotation은 결제 실패 또는 spending limit 원인이며 정확한 계정 원인은 미확인이다. 별도 T277-81을 DevOps 담당으로 등록했으니 배정/진행을 부탁한다. 계정 조치/예산변경/무의미 재실행은 안 했다. 정적 검수는 가능하나 현 head CI 성공 전 병합·원장 완료하지 않는다. 이전2a0e81e run49830062281 실제 baseline DB/앱 회귀7잡성공은 역사 근거이며 최신CI 대체가 아니다. 실제 DDL·데이터·제안모델 DB검증·writer 개방은 없다.",
+    "answer": "PR #86 최종 head d682985 독립 DB 재검수: 조건부. 지난 지적 7건(D안 기각, collation 서술·정렬/cursor COLLATE \"C\", shape NOT VALID→VALIDATE, db:verify 체인·같은 head CI 증거, 표적 변이, 보안/파기 graph, P3 모델)은 모두 반영됐고 P1 영향 주문 ID 집합·P3 false 422·구 writer 차단·잠금 순서/모드 분리·DB/fixture 전환은 유지입니다. V2 구현 카드 범위(handoff 46-55줄)도 충분합니다. 고칠 것 3건: ① 기획 답(L3): 자동 적용 허용. 기획 PR #90 고정판 https://github.com/tom783/sellerOrder/blob/7f7ed64271a51bc67d0e7bc9206151b5c1f0b368/docs/SERVICE_SPEC.md (BR-007 ④, TRN-MAP-02·05, SCN-MAP-09). 한 줄에 상품명 원문이 여럿이면 연결 화면에 모두 보이고, 연결 순간 그 줄의 상품명 원문들을 \"확인한 이름 목록\"으로 정확값 저장, 새 listing 이름이 목록 중 하나와 정확히 같으면 자동 적용·처음 보는 이름이면 재확인필요, 재확인필요를 판매자가 확인하면(TRN-MAP-06) 그 이름을 목록에 추가합니다. 이를 parent 저장 모델(확인한 이름 목록)과 자동 child 생성 조건으로 반영하고 P2-NEW 미정 표기를 해소하세요. ② 막는 결함: draft 19·81줄과 DB.md 1890줄이 \"해제만으로 기존 미발주 주문을 재지정하지 않는다\"를 기획 확정처럼 적었지만 기획은 해제 시점의 미발주 주문 처리를 정하지 않았습니다. 미정·해제 writer 닫힘으로 고치세요. 이 건은 제가 서비스 기획 총괄에게 질문으로 보냈고(추천: 매칭 필요로 돌려 차수에서 빼고 확인 창에 건수 표시) 답이 오면 전달합니다. 확정되면 수용 사례를 handoff 52줄 V2 시험에 추가하세요. ③ docs/db/evidence/T277-79-inputs.json 3·85줄 로컬 작업 공간 경로를 지우세요. 참고: source 전체 잠금은 판매자 단위 직렬화라 성능은 V2 경합 시험에서 판단합니다. CI: 결제 정지는 T277-81(DevOps)로 배정했고, 오너 결제 확인 질문은 풀스택 항목에 이미 있어 따로 올리지 않습니다. 현 head CI 7잡 성공 전 병합·원장 완료하지 않는 조건 유지입니다. 기획 #90과 해제 정책 답이 main에 들어가고 위 3건을 반영한 새 head의 CI가 돌면 최종 검수·병합합니다.",
+    "status": "answered",
+    "answered_at": "2026-12-16T15:41:23Z"
+  },
+  "latest_policy_handoff": {
+    "message": "msg_1519090a9e53",
+    "source_message": "msg_91ffc1537db8",
+    "revision": "5bc1f66eed1d0bf1e0c4a51eae10d428435a0380",
+    "scope": "이름 목록과 해제 미발주/열린 차수 제외·전송 시작/기발주 보호"
+  },
+  "old_name_policy_sources": [
+    {
+      "revision": "7f7ed64271a51bc67d0e7bc9206151b5c1f0b368",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "d900c43b0cd3f9848072fbdaa458bdcf4d979469",
+      "sha256": "c8dc7846bbe33b7d5ab7e5f78a77bf57ed0c77fc36df45b6a83c101917266a5c"
+    },
+    {
+      "revision": "7f7ed64271a51bc67d0e7bc9206151b5c1f0b368",
+      "path": "docs/planning/index.json",
+      "blob": "0e0a4b043808829d73dac941d8648f54038e5913",
+      "sha256": "67241d3ef2dd9e75feacb0f91826557b002e93a6f3e68a6b9a11cdeda322897f"
+    }
+  ],
+  "latest_two_policy_sources": [
+    {
+      "revision": "5bc1f66eed1d0bf1e0c4a51eae10d428435a0380",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "8c2fbd2cb4fb3946b1331301ff6ea39fdb4a16f4",
+      "sha256": "b98c01bb0b0916aed8ca06ff1d88d8bc727d0fb0c3304dfbe241b5b624fc03a5"
+    },
+    {
+      "revision": "5bc1f66eed1d0bf1e0c4a51eae10d428435a0380",
+      "path": "docs/planning/index.json",
+      "blob": "7b587e237955f656605e43743621a27e05069975",
+      "sha256": "e271355c7bc4b8be5c60e5e5bc2318878d5f60226caec822db5e6e4e2bf7b081"
+    }
+  ],
+  "pr90_observed_status": {
+    "headRefOid": "5bc1f66eed1d0bf1e0c4a51eae10d428435a0380",
+    "mergeCommit": null,
+    "state": "OPEN",
+    "url": "https://github.com/tom783/sellerOrder/pull/90"
+  },
+  "policy_examples": [
+    {
+      "id": "SCN-MAP-09",
+      "behavior_id": "BEH-MAP",
+      "kind": "alternative",
+      "given_state": "발견됨",
+      "steps": [
+        "TRN-MAP-02"
+      ],
+      "expected_state": "연결됨",
+      "expected": [
+        "같은 판매처·상품 ID P100·옵션 “3kg” 줄에 “감귤3kg”과 “제주감귤3kg” 두 이름이 있으면 연결 화면에 두 이름이 모두 보이고, 연결하면 두 이름이 확인한 이름이 된다",
+        "그 뒤 처음 들어온 판매가 “제주감귤3kg”이면 Y 연결이 자동 적용된다",
+        "처음 보는 이름(예: “제주 감귤 3kg”)이면 자동 적용하지 않고 재확인필요가 된다"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-007"
+      ],
+      "nonvisual_reason": "SCN-MAP-01과 같은 연결 화면의 이름 목록"
+    },
+    {
+      "id": "SCN-MAP-10",
+      "behavior_id": "BEH-MAP",
+      "kind": "recovery",
+      "given_state": "연결됨",
+      "steps": [
+        "TRN-MAP-07"
+      ],
+      "expected_state": "발견됨",
+      "expected": [
+        "옵션 X에 연결된 줄에 아직 발주 안 된 주문 5건이 다음 차수를 기다릴 때 해제를 누르면 “아직 발주 안 된 주문 5건이 매칭 필요로 돌아갑니다”를 보이는 확인 창이 먼저 뜬다",
+        "확인하면 5건은 매칭 필요가 되어 차수에서 빠지고 옛 연결 X로 발주되지 않는다",
+        "전송이 시작된 차수의 주문과 이미 발주된 주문은 그대로다"
+      ],
+      "visual_checks": [],
+      "policy_ids": [
+        "BR-007"
+      ],
+      "nonvisual_reason": "SCN-MAP-01과 같은 화면의 해제 확인 창"
+    }
+  ],
+  "policy_transitions": [
+    {
+      "id": "TRN-MAP-02",
+      "from": "발견됨",
+      "to": "연결됨",
+      "actor": "판매자",
+      "event": "묶기 화면에서 내 상품(SKU)·수량·공급처를 지정(새 내 상품 만들기 포함)",
+      "condition": "BR-007 지정 완료. 같은 (판매처·상품 ID·옵션)만 앞으로 자동 적용. 줄 안에 상품명 원문이 여럿이면 연결 화면에 모두 보이고, 연결할 때 보인 이름들이 확인한 이름으로 저장된다. 이후 같은 줄에 확인한 이름 중 하나로 들어오는 판매는 처음 들어와도 자동 적용되고, 확인한 적 없는 이름이면 재확인필요(TRN-MAP-05)",
+      "feedback": "“연결됨 — 대기 중 n건이 다음 차수에 들어갑니다”",
+      "effects": "같은 항목의 매칭필요 주문을 발주대기로(BEH-ORDER TRN-ORD-03)",
+      "policy_ids": [
+        "BR-007"
+      ]
+    },
+    {
+      "id": "TRN-MAP-05",
+      "from": "연결됨",
+      "to": "재확인필요",
+      "actor": "시스템",
+      "event": "판매처에서 같은 상품 ID의 상품명·옵션 문자열이 바뀌거나 상품이 삭제·판매중지됨, 또는 연결된 내 상품이 삭제됨",
+      "condition": "BR-007 바뀐 문자열은 자동 적용하지 않음. 판매처 상품 ID가 같아도 상품명 원문이나 옵션 문자열 원문이 정확값으로 하나라도 다르면 멈춘다(띄어쓰기·대소문자 차이 포함). 판매처 상품 ID가 없는 경로는 상품명·옵션 정확값이 줄의 열쇠라서 바뀐 값은 새 줄(발견됨)로 들어오고 예전 연결을 제안으로 보인다. 비교 대상은 그 줄에서 판매자가 확인한 이름들 전체다. 확인한 이름 중 하나와 정확히 같으면 멈추지 않는다",
+      "feedback": "“연결이 맞는지 확인하세요”",
+      "effects": "이 항목의 새 주문은 매칭필요(BEH-ORDER TRN-ORD-02)로 가고 기존 연결은 유지",
+      "policy_ids": [
+        "BR-007"
+      ]
+    },
+    {
+      "id": "TRN-MAP-06",
+      "from": "재확인필요",
+      "to": "연결됨",
+      "actor": "판매자",
+      "event": "그대로 유지하거나 수정해 확인",
+      "condition": "BR-007 판매자 확인",
+      "feedback": "“연결 유지(확인됨)”",
+      "effects": "새 문자열이 규칙으로 저장됨",
+      "policy_ids": [
+        "BR-007"
+      ]
+    },
+    {
+      "id": "TRN-MAP-07",
+      "from": "연결됨",
+      "to": "발견됨",
+      "actor": "판매자",
+      "event": "연결 해제",
+      "condition": "BR-007 해제 이력 보존. 해제는 줄(판매처·상품 ID·옵션 정확값) 전체 규칙에 적용되고 저장 행 하나만 따로 풀지 않는다. 해제 뒤 같은 정확값으로 들어오는 판매는 자동 적용되지 않고 연결 필요로 간다. 해제할 때 그 연결을 따르던 아직 발주 안 된 주문 수를 확인 창에 보이고 판매자가 확인해야 풀린다",
+      "feedback": "확인 창 “아직 발주 안 된 주문 {n}건이 매칭 필요로 돌아갑니다. 이미 발주된 주문은 그대로예요” → “연결을 해제했어요 — 이 상품의 새 주문은 매칭 필요가 됩니다”",
+      "effects": "그 연결을 따르던 아직 발주 안 된 주문(열린 차수에 들어 있던 것 포함)은 매칭 필요로 돌아가 차수에서 빠진다(제외 사유 “매칭 필요”). 전송이 시작된 차수의 주문과 이미 발주된 주문은 영향 없음",
+      "policy_ids": [
+        "BR-007"
+      ]
+    }
+  ],
+  "source_convergence_notes": {
+    "order_return_edges_in_BEH_ORDER": [],
+    "order_return_effect": "TRN-MAP-07/SCN-MAP-10은 복귀를 확정했지만 발주대기/보류→매칭필요 구조 전이는 없으므로 원장/DB guard 소비 인수가 필요",
+    "existing_vs_new_name_scope": "TRN-MAP-05의 확인 이름 전체 비교 일반 문구와 R117의 기존 A→B 보호 조건의 신규/기존 범위를 최종 원본 대조에 인계; 정책을 자가 변경하지 않음"
+  },
+  "privacy_redaction": {
+    "current_file": "docs/db/evidence/T277-79-inputs.json",
+    "source_fields_preserved": [
+      "base",
+      "specified_schema",
+      "base_schema",
+      "planning_inputs",
+      "previous_db",
+      "ledger_answers"
+    ],
+    "comparison_to_reviewed_input": true,
+    "location_replaced_with_PR_revision": true
+  },
+  "static_checks": {
+    "R117_지정판_원문보존": true,
+    "최신5bc1f66_투영_hash_두정책존재": true,
+    "이전7f7ed642_이름답과_최신해제답_구분": true,
+    "지정schema_base_작업파일동일_신규관계미구현": true,
+    "이름목록_유일원본_최소추가관계": true,
+    "이름_exact_UNIQUE_부모tenant_승인사실_receipt출처": true,
+    "부모출력불변_이름append_동일이름재확인이력분리": true,
+    "신규known_name자동_unknown중지_TRN06명시추가": true,
+    "자동목록확장_옛목록승계_퇴역append거부_legacy차단": true,
+    "child_name_정확값_FK_이름집합판_CAS": true,
+    "최신해제_확인_대상복귀_열린차수제외": true,
+    "전송시작_기발주_보호_단순미발주변경금지": true,
+    "현재연결NULL_이전연결typed_FK_이력보존": true,
+    "최신두정책_모든현재문서일치": true,
+    "API_전체이름표시_TRN06_해제영향_인계": true,
+    "V2_체인변이보안파기_두정책사례보강": true,
+    "원장전이_이름비교범위_차이투명인계": true,
+    "개인경로제거_승인판해시_원문보존": true,
+    "미발주유지오류_미정중간판_최신답으로정정": true,
+    "CI차단_이전baseline분리_계정우회없음": true
+  },
+  "changed_paths": [
+    "docs/contracts/DB.md",
+    "docs/db/T277-79-mapping-approval-draft.md",
+    "docs/db/T277-79-mapping-handoff.md",
+    "docs/db/T277-79-mapping-verification.md",
+    "docs/db/evidence/T277-79-inputs.json",
+    "docs/db/evidence/T277-79-r116-inputs.json",
+    "docs/db/evidence/T277-79-r117-inputs.json",
+    "docs/db/evidence/T277-79-review-inputs.json",
+    "docs/db/evidence/T277-79-static-review.json"
+  ],
+  "local_scope_not_remote_execution_claim": {
+    "code": false,
+    "server": false,
+    "local": false,
+    "contract": false
+  },
+  "previous_head_ci": {
+    "head": "d6829856b4b066ce17ff7535e31d208673c991e0",
+    "url": "https://github.com/tom783/sellerOrder/actions/runs/49834434290",
+    "status": "completed",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "name": "setup",
+        "conclusion": "failure"
+      },
+      {
+        "name": "build",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "integration",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "unit",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "static",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "contract",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "e2e-smoke",
+        "conclusion": "skipped"
+      }
+    ],
+    "check_annotations": [
+      {
+        "path": ".github",
+        "blob_href": "https://github.com/tom783/sellerOrder/blob/d6829856b4b066ce17ff7535e31d208673c991e0/.github",
+        "start_line": 1,
+        "start_column": null,
+        "end_line": 1,
+        "end_column": null,
+        "annotation_level": "failure",
+        "title": "",
+        "message": "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings",
+        "raw_details": ""
+      }
+    ],
+    "same_as_new_head_success": false
+  },
+  "worker_executed_new_DDL_data_API": false,
+  "final_convergence_or_opening": false
+}

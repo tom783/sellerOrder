@@ -1,0 +1,516 @@
+{
+  "observed_at": "2026-12-16T15:33:13.644985+00:00",
+  "level": "V1 지정 문서/회신/제약 정적 대조",
+  "reviewed_db_head": "2a0e81e45d5834b941d5003d04e65faf158856f6",
+  "R116": {
+    "id": "R116",
+    "task": "T277-79",
+    "question": "[등급 2·두 번째 한정 검토] R114 조건과 기획 P1~P3를 반영한 PR #86 고정 head 2a0e81e45d5834b941d5003d04e65faf158856f6 https://github.com/tom783/sellerOrder/pull/86 , 상세 질문 https://github.com/tom783/sellerOrder/blob/2a0e81e45d5834b941d5003d04e65faf158856f6/docs/db/T277-79-mapping-handoff.md . 추가 정책은 #87 08dd634a6ff562becd585a15f4059ccc17d35e60(현재 OPEN), 비교 API는 R114의 draft.8 main0dfacb5 및 #83 a1fd715이며 최신 #83 86dcc2e를 자동 승인 입력으로 바꾸지 않았다. 이미 유지한 C안·기존 FK·조회 K 동치는 재질문하지 않는다. ① P1 혼합 기존 연결은 X→Y·미발주 주문 수 추가 확인 뒤 전체 원자 변경/취소 무변경, P3 연결은 항상 규칙·해제는 줄 전체 parent 퇴역에 맞춰 기존 false 허용·listing별 해제·단일 Listing/RowReceipt 의미와 구 client 전환을 어떻게 별도 API 계약으로 고정할지 판정해 달라. false를 true로 묵시 승격하거나 읽기 snapshot 표시줄 ID를 쓰기 권한으로 쓰지 않는다. P2 저장 기술안도 대조해 달라: parent에 귀속한 child.product_name_snapshot·name_evidence_origin의 seller_confirmed/automatic_copy/legacy_verified/legacy_unknown. 기존 listing은 자기 승인 원문, 새 listing은 같은 parent의 판매자가 실제 확인한/역사 증명된 불변 snapshot 집합과만 비교하고 자동 child로 집합을 넓히지 않는다. 같은 K에서 여러 이름을 실제 확인한 경우 각 근거를 보존하는 방식의 유지/수정·추가 기획 확인 필요 차이를 알려 달라. ② 권한/fence→접수별 잠금/digest→최초 요청만 모든 source ID순→잠금 뒤 최신 구성 재조회·영향 root 전부 rank/UUID 선잠금/CAS→단일 commit과 실제 FK/부모 잠금 포함 순서를 확인해 달라. 같은 접수 재생은 원 승인/적용판 참조이며 최신 Listing/낡은 CAS로 바꾸지 않는다. DML 우회 차단·공통 root 단일 증분·fixture/구 writer 소비 전환 및 실제 PG17 수용 기준의 남은 충족 조건과 최종 API 고정 입력 판을 두 질문에 한 번에 답해 달라. 문서 V1 정적 대조이며 실제 DDL·DB·앱은 미실행, writer 개방/구현은 계약 최종 검수·기획 main 반영·별도 DB 검증 이후다.",
+    "answer": "출처는 PR #86 고정판 2a0e81e45d5834b941d5003d04e65faf158856f6의 DB draft.15 §17·변경안 §§3~7입니다. 기획 #87이 main 38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668로 병합됐고, SERVICE_SPEC.md와 planning/index.json은 검토한 #87 head 08dd634a6ff562becd585a15f4059ccc17d35e60과 같은 blob입니다. 이번 검토의 API 고정 입력은 기존 쓰기 draft.8 0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba와 #83 읽기 draft.10 a1fd7158624715c2bf32f7643b3bc01b7c9e5c14 §16입니다. #83의 86dcc2e3b1aeef76844446c9407684cff6f6612a도 비교했으며 SCR-05 쓰기 경계는 유지됩니다. 새 쓰기 API는 별도 개정판이 필요합니다. https://github.com/tom783/sellerOrder/pull/86 · https://github.com/tom783/sellerOrder/commit/38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668 ① P1은 별도 그룹 쓰기로 수용합니다. X→Y 사전 확인 응답에 현재·새 연결과 영향 미발주 상품주문 수를 제시하고, 서버가 발급한 불투명한 쓰기 전제에 현재 판매자/권한·K·대상 옵션과 배수·전체 구성원/원문/상태/현재 적용판·영향 주문 ID 집합과 관련 판을 결합합니다. 읽기 snapshot ID만으로 접수할 수 없습니다. 명시적으로 확인한 요청만 적용하며, 같은 수라도 영향 주문이 바뀌면 잠금 아래 전제 불일치로 전체 무변경·재조회합니다. 누락·불일치는 기존 428/412 경계를 쓰고 추가 확인 요구와 응답 필드는 새 OpenAPI에서 명시합니다. 취소는 업무 변경 없이 끝나고, 확인 성공은 전체 구성원과 여전히 대상인 미발주 주문을 한 번에 변경합니다. 취소 보류·기발주·공개 고정 선택판은 보존합니다. 기존 연결 변경이 없는 새 연결의 판매자 확인은 기존 전이대로 소비합니다. ① P3 호환 판정입니다. 새 그룹 요청에서는 applyFuture를 제거하고 항상 규칙을 저장합니다. 최초 요청에 들어온 false는 필드 검증 오류 422 VALIDATION_FAILED로 명시하고 true로 고쳐 처리하지 않습니다. 해제는 현재 승인판을 확인한 뒤 parent와 줄 전체의 현재 적용을 원자적으로 퇴역시켜 이후 같은 K가 연결 필요로 돌아가게 합니다. 연결 필요 목록에 없는 연결 완료 줄도 인가된 연결 상세에서 쓰기 대상을 조회할 수 있어야 합니다. 기존 TRN-MAP-07 표현대로 이후 주문에 효력을 적용하며 기존 미발주 주문을 해제만으로 일괄 재지정하는 동작은 추가하지 않습니다. 기존 단일 PUT/DELETE의 200 Listing과 bulk의 RowReceipt는 구 계약 응답입니다. 전환 시 유효한 구 접수의 재생만 원 응답 형태로 지원하고, 새 구버전 쓰기 요청은 전환 안내가 포함된 명시 오류로 닫습니다. 새 계약은 그룹 단위 결과를 반환합니다. 일괄 기능이 연결을 계속 받는다면 그룹이 한 결과·원자성의 단위이고, 구 listing별 RowReceipt를 그대로 확대하지 않습니다. API.md·OpenAPI·생성 타입·웹/가져오기 client를 함께 전환하고 구 경로 차단을 확인한 뒤 개방합니다. ① P2 이름 근거는 조건부 유지합니다. seller_confirmed는 승인 transaction에서 실제 표시하고 확인한 원문만, legacy_verified는 같은 승인판의 당시 원문을 입증한 제한 이관만 허용합니다. 현재 상품명이나 automatic_copy는 다른 listing의 승인 이름 근거를 추가할 수 없습니다. 같은 parent의 불변 근거를 보존하고 새 판에 이전 이름을 자동 승계하지 않습니다. 기존 listing은 자기 적용판의 승인 원문을 비교합니다. A→B로 바뀐 기존 listing은 다른 구성원의 승인 이름 B와 같아도 재확인필요이고, 새 주문만 매칭 필요로 보냅니다. 기존 연결은 보존합니다. legacy_unknown은 재승인 전 자동 적용을 막고, ID 없는 경로의 이름·옵션 변화는 새 발견 줄과 이전 연결 제안으로 처리합니다. #87은 변경된 기존 listing을 명확히 다루지만, 같은 K의 A·B를 판매자가 각각 직접 확인한 뒤 실제로 처음 나타난 별도 listing B도 B 근거를 재사용할 수 있는지는 명시하지 않습니다. 두 사례를 기획 수용 사례로 대조해 확인이 필요한 지점은 이 신규 listing의 다중 이름 재사용 한 건입니다. 그 전에는 다중 이름 재사용을 개방하지 않고, 승인 화면에 대표 이름만 나왔다면 다른 구성원 이름을 seller_confirmed로 저장하지 않습니다. ② 잠금·재생은 §6의 순서를 수용합니다. 권한/fence → 접수별 잠금·digest → 최초 실행만 seller 범위의 모든 source를 ID 순으로 선잠금 → 대기 뒤 별도 문장에서 최신 집합 열거 → 영향 root 전체를 rank/UUID 순으로 선잠금 → 전체 구성과 판을 다시 대조 → 단일 commit입니다. 재대조에서 아직 잠그지 않은 root가 필요해지면 해당 쓰기를 끝내고 처음부터 집합과 순서를 다시 잡습니다. source 행의 비키 변경·직렬화에는 FOR NO KEY UPDATE를 우선 검토할 수 있습니다. 같은 잠금끼리 직렬화하면서 FK의 KEY SHARE와 호환되지만 키 변경·삭제와 현재 root의 FOR UPDATE는 별도 충돌을 확인해야 합니다. 모든 root를 잡은 뒤 기존 승인 parent·적용 child·비root 주문/이행 행은 고정된 테이블/ID 순으로 잠그는 안입니다. 접수·source·옵션·listing·주문의 FK와 지연 제약, trigger, 공개 주문서·발주·취소 경로까지 실제 호출과 잠금 모드로 표를 채워 PG17에서 검증해야 전체 순서를 확정할 수 있습니다. root나 FK 부모를 선점한 채 source로 역진입하는 경로는 없어야 합니다. https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS ② 원 접수 재생은 현재 인가 뒤 구성/CAS/확인 만료보다 먼저 처리합니다. 지문에는 대상 K를 복원할 참조·최초 전제·확인과 요청값을 넣고, 원 승인/적용판의 정제 결과 참조에서 최초 결과를 복원합니다. 현재 Listing을 다시 읽어 원 결과를 바꾸지 않고, 키 재사용으로 지문이 다르면 기존 409입니다. 적용·사건·outbox·결과 참조는 같은 transaction이며 공유 root는 그룹의 실질 변경당 한 번만 증분합니다. 제한 앱 역할의 승인·적용·원문/상태·주문 연결 관련 직접 쓰기를 막고 수집·수기/엑셀·해제·자동 적용이 모두 공통 경계에 참여해야 합니다. 기존 공개 선택·FK·이관과 이력 조회를 보존하면서 직접 rule을 만드는 public-order-fixture.ts, verify-public-order-concurrency.ts, verify-g09.ts, verify-supply-cost-concurrency.ts와 생성 타입을 전환합니다. 남은 PG17 수용 기준은 같은 수의 주문 교체를 포함한 낡은 확인, source를 역순 입력한 일괄 경합, 승인/해제 전후 새 listing, 자동 이름 근거 확대 거부, 출고·취소와의 경합, 동일 접수 재생과 중간 실패 전체 롤백, 제한 역할 직접 DML, 구 writer 차단·이관 재시작·역사 보존, 공유 root 단일 증분과 동일 head CI입니다. 이번 판정은 V1 정적 조건부 동의입니다. 정책 main 반영은 확인했고, 새 쓰기 API 계약과 DB 최종 검수·병합 및 별도 PG17 검증은 남았습니다. DDL·DB·앱은 실행하지 않았습니다.",
+    "status": "answered",
+    "answered_at": "2026-12-16T15:20:46Z"
+  },
+  "policy_pr87": {
+    "headRefOid": "08dd634a6ff562becd585a15f4059ccc17d35e60",
+    "mergeCommit": {
+      "oid": "38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668"
+    },
+    "state": "MERGED",
+    "url": "https://github.com/tom783/sellerOrder/pull/87"
+  },
+  "policy_head_sources": [
+    {
+      "revision": "08dd634a6ff562becd585a15f4059ccc17d35e60",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "763dd8bd70a5b49f3427c022a2500e733f2cb41d",
+      "sha256": "f32b0c2c0989ac99190683f9b147aa3994d565bbafc021a228e7b829e0f9235b"
+    },
+    {
+      "revision": "08dd634a6ff562becd585a15f4059ccc17d35e60",
+      "path": "docs/planning/index.json",
+      "blob": "cbf3e00748890a34f9df5af2c4ef2ae66cb1a05e",
+      "sha256": "cdc792da7c94d77ecee7a23a2a1a269387c9a8a85dc237c4ea3cf5b85c7c1d8e"
+    }
+  ],
+  "policy_merge_sources": [
+    {
+      "revision": "38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "763dd8bd70a5b49f3427c022a2500e733f2cb41d",
+      "sha256": "f32b0c2c0989ac99190683f9b147aa3994d565bbafc021a228e7b829e0f9235b"
+    },
+    {
+      "revision": "38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668",
+      "path": "docs/planning/index.json",
+      "blob": "cbf3e00748890a34f9df5af2c4ef2ae66cb1a05e",
+      "sha256": "cdc792da7c94d77ecee7a23a2a1a269387c9a8a85dc237c4ea3cf5b85c7c1d8e"
+    }
+  ],
+  "policy_head_merge_equal": {
+    "docs/SERVICE_SPEC.md": true,
+    "docs/planning/index.json": true
+  },
+  "api_sources": [
+    {
+      "revision": "0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba",
+      "path": "docs/contracts/API.md",
+      "blob": "e0ceaa2b0140e62a9c191d3bf27c48866e0411c9",
+      "sha256": "fc1bf40aeb4dcd35374e62b448dd55c553d803e0f6ecebcf293d72a4eeecd282"
+    },
+    {
+      "revision": "0dfacb5b0ee89cfdd94bc8c2d86a3ec05cb893ba",
+      "path": "docs/contracts/openapi.yaml",
+      "blob": "43f599647277092175ca3b38661f98dfde2968bf",
+      "sha256": "3a9738b164a730ea46d34048c43e5d5ad90ebb09f4e43b8e396dcda6783c7e4e"
+    },
+    {
+      "revision": "a1fd7158624715c2bf32f7643b3bc01b7c9e5c14",
+      "path": "docs/contracts/API.md",
+      "blob": "b85355a7ffd83e7af05a77f09ec07f64881ad596",
+      "sha256": "a1866fbf5aa7b944581b5eb477269013a28a627ba751ebb213852bdd12f792c0"
+    },
+    {
+      "revision": "a1fd7158624715c2bf32f7643b3bc01b7c9e5c14",
+      "path": "docs/contracts/openapi.yaml",
+      "blob": "aadb44b8748726679ec44812892d82ebd5e07424",
+      "sha256": "ba10b3b03f69beedd34583ee68d6cae2647b741ae14098a9a54e1e59cad51d23"
+    },
+    {
+      "revision": "86dcc2e3b1aeef76844446c9407684cff6f6612a",
+      "path": "docs/contracts/API.md",
+      "blob": "2701eb8a3a2815a746aca9ae459362ecf470b0d4",
+      "sha256": "3203731bdf4543d771b2600b4d7bbf2688205b197cb795d26503ffc6d64620f8"
+    },
+    {
+      "revision": "86dcc2e3b1aeef76844446c9407684cff6f6612a",
+      "path": "docs/contracts/openapi.yaml",
+      "blob": "be7549f14f400dc7fd2e8c0959f04791638575b7",
+      "sha256": "f35fc9dc387c9ef2d2455fc3049746e8979486740465dbedb25e7f7433eb7764"
+    }
+  ],
+  "api_write_boundaries": {
+    "updateMapping": {
+      "path": "/listings/{listingId}/mapping",
+      "unchanged_between_a1fd715_and_86dcc2e": true,
+      "block_sha256": "70ccd8d60266dd509343f9fe8fe87eee7f9200e53822a93eb5dda217721c73b6"
+    },
+    "unlinkMapping": {
+      "path": "/listings/{listingId}/mapping",
+      "unchanged_between_a1fd715_and_86dcc2e": true,
+      "block_sha256": "70ccd8d60266dd509343f9fe8fe87eee7f9200e53822a93eb5dda217721c73b6"
+    },
+    "savePreparationRows": {
+      "path": "/mappings/bulk",
+      "unchanged_between_a1fd715_and_86dcc2e": true,
+      "block_sha256": "cea2afeeb892bc533b49f54b96586e05266684cee352d473c7dcac1a7f539330"
+    }
+  },
+  "baseline_ci": {
+    "head": "2a0e81e45d5834b941d5003d04e65faf158856f6",
+    "url": "https://github.com/tom783/sellerOrder/actions/runs/49830062281",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "setup",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "공통 실행 마감 설정",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "변경 경로 판정 회귀 시험",
+            "conclusion": "success"
+          },
+          {
+            "name": "변경 경로 판정",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "문서 전용 변경",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "integration",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Initialize containers",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "PG 17 마이그레이션",
+            "conclusion": "success"
+          },
+          {
+            "name": "DB 제약 시험(db:verify)",
+            "conclusion": "success"
+          },
+          {
+            "name": "migration checksum 검사(db:verify:migrations)",
+            "conclusion": "success"
+          },
+          {
+            "name": "보관·파기 검증(db:verify:retention:suite)",
+            "conclusion": "success"
+          },
+          {
+            "name": "스키마 차이 검사(db:schema:check)",
+            "conclusion": "success"
+          },
+          {
+            "name": "DB 타입 차이 검사(db:types:check)",
+            "conclusion": "success"
+          },
+          {
+            "name": "모의 서버 통합 시험",
+            "conclusion": "success"
+          },
+          {
+            "name": "격리 검증 PG 정리",
+            "conclusion": "success"
+          },
+          {
+            "name": "실행 범위 밖",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Stop containers",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "e2e-smoke",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "브라우저 검사 상태 판정(보류·강제)",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)",
+            "conclusion": "success"
+          },
+          {
+            "name": "보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "실행 범위 밖",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "build",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "네이티브 amd64 확인",
+            "conclusion": "success"
+          },
+          {
+            "name": "앱 빌드",
+            "conclusion": "success"
+          },
+          {
+            "name": "운영 빌드 시험 로그인 404 스모크",
+            "conclusion": "success"
+          },
+          {
+            "name": "같은 서버 이미지의 web·worker health",
+            "conclusion": "success"
+          },
+          {
+            "name": "Caddy 문법·HTTP·WebSocket 라우팅",
+            "conclusion": "success"
+          },
+          {
+            "name": "문서 전용 변경",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "contract",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "원장·투영 문서 읽기 전용 대조",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "OpenAPI 문법·참조 검사",
+            "conclusion": "success"
+          },
+          {
+            "name": "Job 계약 호환 시험",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "unit",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "앱 단위 시험",
+            "conclusion": "success"
+          },
+          {
+            "name": "실행 범위 밖",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "name": "static",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Set up job",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "정적 검사·보안 검사",
+            "conclusion": "success"
+          },
+          {
+            "name": "문서 전용 변경",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Post Run ./.github/actions/pnpm",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ],
+    "existing_PG17_regression_actually_executed": true,
+    "integration_log_sha256": "833f44e3c956621b963b68bd74cc9ee943fbaa821151ac6aa08c5a7d4ba17028",
+    "actual_log_markers": {
+      "17.12": true,
+      "verify-constraints.ts": true,
+      "verify-migrations.ts": true,
+      "verify-retention-suite.ts": true
+    },
+    "proposal_parent_child_or_new_lock_verified": false
+  },
+  "locking_source": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS",
+  "current_call_sources": [
+    {
+      "revision": "2a0e81e45d5834b941d5003d04e65faf158856f6",
+      "path": "packages/server/src/commands.ts",
+      "blob": "e875c8db7a0a20a9a19150a207d11bb0d8a4c1fd",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+    },
+    {
+      "revision": "2a0e81e45d5834b941d5003d04e65faf158856f6",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    }
+  ],
+  "static_checks": {
+    "기획_head_main_두파일_blob_바이트_일치": true,
+    "기획_main_MERGED_투영_hash_일치": true,
+    "R116_지정head_원문_answered_확보": true,
+    "API_지정입력_86dcc2e_세쓰기경계_동일": true,
+    "지정_schema_작업base_작업파일_동일": true,
+    "P1_주문ID집합_같은수다른ID_불일치": true,
+    "P3_새필드제거_false422_해제미발주재지정없음": true,
+    "구접수만원응답재생_새구경로차단_그룹원자": true,
+    "P2_실제표시확인원문_같은판legacy_옛근거승계금지": true,
+    "P2_NEW_미결_다중이름재사용차단_모든문서일치": true,
+    "기획질문_기존변경_신규별도_두사례_영향": true,
+    "모든seller_source_ID순_대기뒤별도문장_새root재시작": true,
+    "모드표_NO_KEY_UPDATE_KEY_SHARE_FK_후속PG검증": true,
+    "재생_인가뒤_구성CAS확인만료앞_공유root단일": true,
+    "후속_V2_공식시험체인_변이_보안파기_추가경합": true,
+    "기존CI_실행성공_문서분기아님_신규제안검증아님": true,
+    "검증md_로컬홈경로없음": true
+  },
+  "changed_paths": [
+    "docs/contracts/DB.md",
+    "docs/db/T277-79-mapping-approval-draft.md",
+    "docs/db/T277-79-mapping-handoff.md",
+    "docs/db/T277-79-mapping-verification.md",
+    "docs/db/evidence/T277-79-inputs.json",
+    "docs/db/evidence/T277-79-r116-inputs.json",
+    "docs/db/evidence/T277-79-review-inputs.json",
+    "docs/db/evidence/T277-79-static-review.json"
+  ],
+  "local_scope_classification_not_remote_execution_claim": {
+    "code": false,
+    "server": false,
+    "local": false,
+    "contract": false
+  },
+  "unresolved_policy": "P2-NEW: 같은 K의 A/B를 각각 실제 표시/확인한 뒤 처음 들어온 별도 listing B의 다중 이름 근거 재사용 허용 여부; 자동 적용 닫힘",
+  "worker_executed_new_model_DDL_data_HTTP": false,
+  "final_convergence_or_implementation_approval": false
+}
