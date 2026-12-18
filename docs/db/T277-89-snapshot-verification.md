@@ -39,7 +39,22 @@ Node26.15.0·pnpm12.29.0·PostgreSQL17.12(Homebrew), 작업 소유 `/tmp` Unix s
 
 ## 전체 V2·원격 CI·남은 관문
 
-전체 V2 실행 전. 현재 head 원격7잡/PR도 아직 없으며 독립 DB 검수·API 개정판 소비·T277-88 실제 HTTP/정본 JOIN/현재 권한·가림·coverage/부하 인수·기존 cleanup 운영 연결·배포/운영 실행은 별도다. fileKind는 R146 임시 연결별 한 줄 한계이며 T277-91 선행을 충족하지 않았다. Job 원천 없는 기존 예외의 결손도 채우지 않았다.
+로컬 전체 V2는 clean commit `5cd9b13abf462716c0df51df3fd50a337bd95400`에서 **1회 실행·32개 명령 모두 종료0**이다. [명령/exit/source SHA](evidence/T277-89-v2-01.json)·[전체 로그](evidence/T277-89-v2-01.log)를 고정했다. 종료 후 기록된 모든 packages/apps/scripts·공개 계약 source hash를 현재 파일과 다시 대조해 차이0을 확인했다. 이후 변경은 검증/PR 기록뿐이다. 같은 사유 V2 재실행은0회다.
+
+| 로컬 전체 명령 | 실제 결과 |
+| --- | --- |
+| db:verify | 기존 제약·역할/ACL·G09/G11·공급가·공개선택·시험신원·양식과 신규 RS01~06 실제 실행 성공 |
+| db:schema:check / db:types:check | 실제107표·history12·역할/ACL/SQL checksum·dump/타입 차이0 |
+| db:verify:migrations / --from-initial | clean·직전판/initial upgrade·drift 음성 시험·재실행·down55000·이전 함수/자료 보존 성공 |
+| db:verify:retention:suite | 기존 보존 clean/initial/직전판/부적합 원자거부·실제 경합/계획/격리 restore 성공 |
+| lint/typecheck·tokens:check·api:web-types:check | 전체 성공·기존 생성물 차이0 |
+| audit / static.sh | 알려진 취약점 없음·actionlint 성공·gitleaks 탐지0. 기존 루트 Dockerfile 부재의 lint 보류는 그대로 |
+| unit / ci:integration / ci:contract | 전체 성공·실제 PG 앱 통합44건·계약362건 실패/건너뜀0 |
+| build / planning / CI scope unittest / diff check | 전체 성공·기획 동기화/경로7건 성공 |
+
+최종 head의 원격7잡/PR은 다음 인계에서 별도로 대조한다. 관찰한 최신 main은 PR96 병합 `ef31899`이며 착수/로컬 V2 기준 `d7b4b75` 이후의 독립 UI 변경은 이 DB 작업에서 수정하지 않았다. PR의 mergeability/충돌과 같은 head 원격 결과로 현재 base와의 통합 상태를 구분한다.
+
+독립 DB 검수·API 개정판 소비·T277-88 실제 새 조회 HTTP/정본 JOIN/현재 권한·가림·coverage/운영 분포 부하 인수·기존 cleanup 운영 연결·배포/운영 실행은 별도다. 기존 앱 통합44건은 신규 공급자 지원 증거가 아니다. fileKind는 R146 임시 연결별 한 줄 한계이며 T277-91 선행을 충족하지 않았다. Job 원천 없는 기존 예외의 결손도 채우지 않았다.
 
 핵심 가치 점검: 상품→옵션→판매처 구조·모든 관련 상품을 유지하고(P1/P2/P3), 긴급·미연결 판매를 숨기지 않으며(P5/P7), 미수집/미상 값을0으로 바꾸지 않고 같은 판매 부분집합의 공급가 차액을 보존한다(P6). 도메인 쓰기/현재 행동·공급처 묶음 처리 정책은 변경하지 않는다(P4/P8).
 
