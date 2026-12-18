@@ -1,0 +1,36 @@
+{
+  "fixtureUrl": "http://127.0.0.1:61261",
+  "realUrl": "http://127.0.0.1:61255",
+  "pid": 93091,
+  "buildId": "BiGaBYcnMD-ZUK6Y2bYHR",
+  "startedAt": "2026-12-18T15:29:32.698Z",
+  "sourceHead": "323bee4ee59d590bc600d55473f90faa7d920f19",
+  "base": "6639f08657305acafb72adf3860a77277d453f56",
+  "fixtureSource": "tests/e2e/fixtures.ts (합성 fixture, 실제 공급자 읽기 아님)",
+  "observedAt": "2026-12-18T15:30:49.526Z",
+  "buildCompletedAt": "2026-12-18T15:29:31.827582+00:00",
+  "longFixture": {
+    "fixtureUrl": "http://127.0.0.1:61273",
+    "realUrl": "http://127.0.0.1:61267",
+    "pid": 93290,
+    "buildId": "BiGaBYcnMD-ZUK6Y2bYHR",
+    "startedAt": "2026-12-18T15:30:21.581Z"
+  },
+  "boundary": "제품 기본·sales·fulfillment ID 구간만 검사하는 Proxy와 서버 notFound 경계",
+  "fixture": "합성 데이터와 긴 수량 경계값, 실제 읽기 공급자 성공을 뜻하지 않음",
+  "runtimeSourceComparison": {
+    "sourceRevision": "323bee4ee59d590bc600d55473f90faa7d920f19",
+    "comparedRevision": "323bee4ee59d590bc600d55473f90faa7d920f19",
+    "paths": [
+      "apps/web",
+      "packages/contracts",
+      "packages/db",
+      "packages/server",
+      "tests/e2e/fixtures.ts",
+      "design/base.tokens.json",
+      "package.json",
+      "pnpm-lock.yaml"
+    ],
+    "differingPaths": []
+  }
+}

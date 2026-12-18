@@ -1,0 +1,27 @@
+import { createServer, request } from 'node:http';
+import { writeFile, readFile } from 'node:fs/promises';
+import { startSmokeWeb } from '../apps/web/smoke-server.ts';
+import { dashboard, productPage, products, connectionRows, connectionSummary, r138ProductExceptions } from '../tests/e2e/fixtures.ts';
+const web = await startSmokeWeb();
+const longProfile = process.env.T27783_FIXTURE_METRICS === 'long';
+const maximum = Number.MAX_SAFE_INTEGER;
+const fixtureDashboard = longProfile ? {...dashboard,counts:{urgent:{...dashboard.counts.urgent,value:maximum},otherTodos:{...dashboard.counts.otherTodos,value:maximum},todayDispatch:{...dashboard.counts.todayDispatch,total:maximum,toSend:maximum,sent:0}}} : dashboard;
+const preview = createServer((req, res) => {
+  const url = new URL(req.url!, 'http://localhost');
+  let fixture: unknown;
+  if (url.pathname === '/v1/dashboard') fixture = fixtureDashboard;
+  if (url.pathname === '/v1/products') { const query = url.searchParams.get('q'); fixture = { ...productPage, items: query ? products.filter(item => item.name.includes(query)) : products }; }
+  if (url.pathname.startsWith('/v1/products/')) fixture = products.find(item => item.id === decodeURIComponent(url.pathname.split('/').at(-1)!));
+  if (url.pathname === '/v1/exceptions') { const id = url.searchParams.get('productId') ?? 'product-1'; fixture = { items: r138ProductExceptions.map(row => ({ ...row, productId: id, productName: products.find(product => product.id === id)?.name ?? row.productName })), asOf: dashboard.asOf, nextCursor: null, hasMore: false }; }
+  if (url.pathname === '/v1/listing-connection-rows') fixture = { items: connectionRows, connectionSummary, r138ProductExceptions, asOf: connectionSummary.asOf, hasMore: false, nextCursor: null };
+  if (fixture) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(fixture)); return; }
+  const upstream = request(new URL(req.url!, web.url), { method: req.method, headers: { ...req.headers, host: new URL(web.url).host } }, upstream => { res.writeHead(upstream.statusCode!, upstream.headers); upstream.pipe(res); });
+  upstream.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(upstream);
+});
+preview.listen({ host: '127.0.0.1', port: 0, exclusive: true }, async () => {
+  const address = preview.address(); if (!address || typeof address === 'string') throw new Error('preview address');
+  const source = { fixtureUrl: `http://127.0.0.1:${address.port}`, realUrl: web.url, pid: process.pid, buildId: (await readFile('apps/web/.next/BUILD_ID', 'utf8')).trim(), startedAt: new Date().toISOString() };
+  await writeFile(longProfile ? '.e2e-output/r139-long-source.json' : '.e2e-output/t27783-source.json', JSON.stringify(source, null, 2)); process.stdout.write(JSON.stringify(source) + '\n');
+});
+const close = async () => { preview.closeAllConnections(); preview.close(); await web.close(); process.exit(); };
+process.on('SIGTERM', close); process.on('SIGINT', close);

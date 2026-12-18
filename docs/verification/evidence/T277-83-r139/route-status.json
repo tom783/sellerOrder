@@ -1,0 +1,14 @@
+[
+  {
+    "path": "/products/%E0%A4%A",
+    "status": 404
+  },
+  {
+    "path": "/products/%E0%A4%A/sales",
+    "status": 404
+  },
+  {
+    "path": "/products/%E0%A4%A/fulfillment",
+    "status": 404
+  }
+]
