@@ -99,8 +99,8 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .home-selection { display: flex; align-items: baseline; gap: var(--space-related); color: var(--color-text-secondary); }
 .home-product-detail .product-heading { min-height: 0; gap: var(--space-cell); }
 .home-product-detail .product-photo-detail { width: var(--primitive-size-72); height: var(--primitive-size-72); }
-@media (max-width: 1280px) {
-  .work-area-home { padding-right: var(--space-group); padding-left: var(--space-group); }
+@media (max-width: 1288px) {
+  .work-area-home { padding-right: var(--space-row-gap); padding-left: var(--space-row-gap); }
   .work-area-home .metric-header { padding: var(--space-related); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

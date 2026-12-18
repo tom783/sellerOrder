@@ -176,7 +176,7 @@ test("홈 연결 필요와 명시적 상세 이동은 각 화면의 메뉴·조�
 });
 
 test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이고 새 내부 넘침을 만들지 않는다", async ({ page }) => {
-  for (const width of [1440, 1024, 390, 320]) {
+  for (const width of [1440, 1289, 1288, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: width > 1000 ? 768 : 844 });
     await page.goto("/");
     await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
