@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.15 승인 규칙 저장 검토안
 
-> T277-79의 §17은 **제안 5·최종 수렴 전**이다. R117(검토 DB headd682985) 방향을 유지하고 기획 #90 지정df2157c8의 주문 전이·이름 비교 범위로 두 원본 메모를 해소했다. #90은 아직 main 미반영이며 현 head CI7잡 실제 성공·개발 총괄 최종 검수가 남았다. 작업 base는 #81 병합 ac2efdb, 지정 schema1810f11과 base/작업 schema.sql은 동일하다. [검토 기록](../db/T277-79-mapping-verification.md)과 [변경안](../db/T277-79-mapping-approval-draft.md)에 근거를 둔다. DDL·데이터·API/BE 변경과 기능 개방은 없다.
+> T277-79의 §17은 **제안 6·최종 수렴 전**이다. 기획 #90 지정df2157c8와 기존 C안/FK 방향을 유지하고 독립 검수 e01af5a8의 이름 NULL shape·raw_name 강제·writer 전체 잠금/성능 관문·병합 API 대조 네 조건을 보완했다. #90은 아직 main 미반영이며 현 head CI7잡 실제 성공·개발 총괄 최종 검수가 남았다. 작업 base는 #81 병합 ac2efdb, 지정 schema1810f11과 base/작업 schema.sql은 동일하다. [검토 기록](../db/T277-79-mapping-verification.md)과 [변경안](../db/T277-79-mapping-approval-draft.md)에 근거를 둔다. DDL·데이터·API/BE 변경과 기능 개방은 없다.
 
 > T277-75/R110(2026-12-16)은 draft.13 기준 main `1810f1103fc046dedfe3054a8aa3c711717239b8`에서 §3.2·Q03의 연결 필요 표시줄 조회 의미를 보강했다. 기획 입력은 [PR #77 고정판 SERVICE_SPEC](https://github.com/tom783/sellerOrder/blob/e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256/docs/SERVICE_SPEC.md)의 공통 뼈대 “연결 필요 n개”·BR-007과 R110 답이다. #77·#81의 main 병합은 [R112 검수](https://github.com/tom783/sellerOrder/pull/81#issuecomment-7774590987)로 확인했다. 기존 `Listing.id`·저장 UNIQUE·스키마·migration·데이터는 유지된다. 조회 문서 검수는 연결 writer·실제 DB/앱 시험 완료를 뜻하지 않는다.
 
@@ -1863,7 +1863,7 @@ R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 �
 
 이번 판은 §3.2·Q03의 승인된 조회 동치를 저장 모델에 대응하는 **계약 제안**이다. 확정 의미는 기획 #77 head `e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256`의 BR-007/공통 뼈대와 T277-75 R110이다. R111은 기존 Listing.id와 그룹 읽기 표현 분리, R112는 저장 후속·collation·혼합 재확인 상태 확인을 지정했다. 작업 base `ac2efdbad3a214260686272da5108018274114d1`과 지정 schema `1810f1103fc046dedfe3054a8aa3c711717239b8`의 동일 여부·승인 증거는 [V1 기록](../db/T277-79-mapping-verification.md)에 고정한다. 현재 schema는 그대로이며 §3.2의 저장 미충족은 아직 해소되지 않았다.
 
-추가 정책 #87은 main38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668로 병합됐고 SERVICE_SPEC.md/planning/index.json은 지정 head08dd634와 같은 blob이다. R116은 DB head2a0e81e에 대한 V1 조건부 동의이며 [원문·병합판 증거](../db/evidence/T277-79-r116-inputs.json)로 연결한다. 비교 API는 draft.8 main0dfacb5·#83 draft.10 a1fd715이고 #83 86dcc2e의 쓰기 경계도 대조됐으나 새 그룹 쓰기 API는 별도 개정판이 필요하다.
+추가 정책 #87은 main38cbcbaffc4b1b189488aa7fc7a3f75ecbce9668로 병합됐고 SERVICE_SPEC.md/planning/index.json은 지정 head08dd634와 같은 blob이다. R116은 DB head2a0e81e에 대한 V1 조건부 동의이며 [원문·병합판 증거](../db/evidence/T277-79-r116-inputs.json)로 연결한다. R114/R116의 당시 지정 draft.8 main0dfacb5·a1fd715는 역사 증거로 보존한다. **현재 비교 API는 PR #83 병합 main288d6a72c26f12711eb656fae9173e4d6443e566의 API/OpenAPI draft.10**이다. #83 headb0057d46와 병합판 파일을 직접 대조했으며 신규 그룹 쓰기는 다음 API 개정판이 필요하다.
 
 현재 입력은 [기획 #90 df2157c8](https://github.com/tom783/sellerOrder/blob/df2157c82bb3a5295fa279adf1c39f885fcb95f5/docs/SERVICE_SPEC.md)의 BR-007③④·TRN-MAP-02/05/06/07·TRN-ORD-35/36·SCN-MAP-09/10·SCN-ORD-18/19와 [새 지정판 대조 증거](../db/evidence/T277-79-policy-convergence-inputs.json)다. 이름 답7f7ed642와 해제 효과5bc1f66은 [이전 증거](../db/evidence/T277-79-r117-inputs.json)로 보존하며 두 메모 해소의 근거로 대신하지 않는다. 원격 #90은 OPEN·미병합이며 정책 답/현재 main 상태/최종 구현 승인을 구분한다.
 
@@ -1875,7 +1875,7 @@ R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 �
 
 `mapping_exact_active`는 새 parent UNIQUE와 전환 검증 뒤에만 대체한다. PG17의 DB 기본 text `=`/UNIQUE는 deterministic한 바이트 정확값 동치다. listing 원문 열의 명시 C 부재를 동치 결함으로 설명한 제안 1을 정정했다. **cursor·정렬·범위·tie-break에는 명시 C 필수**, listing 열 collation 변경은 선택이다. 공식 PG17 근거·리뷰어 임시 시험과 이 워커 미실행의 구분은 변경안 §5에 있다.
 
-**확인한 이름 목록:** 부모의 키/출력/원 승인 사실은 불변이고 `mapping_approval_names`가 parent별 확인한 이름의 유일 원본과 불변 최초 추가 이력을 겸한다. (seller,parent,name_exact/C) UNIQUE·추가 sequence·승인 actor/시각·receipt/출처·기록 시각·같은 tenant 귀속을 보장한다. child는 확인 이름 ID/원문을 같은 parent의 정확값 복합 FK로 참조한다. JSON 배열 덮기나 child에서 현재 이름을 자동 수집하는 안은 쓰지 않는다.
+**확인한 이름 목록:** 부모의 키/출력/원 승인 사실은 불변이고 `mapping_approval_names`가 parent별 확인한 이름의 유일 원본과 불변 최초 추가 이력을 겸한다. (seller,parent,name_exact/C) UNIQUE·추가 sequence·승인 actor/시각·receipt/출처·기록 시각·같은 tenant 귀속을 보장한다. child는 확인 이름 ID/원문을 같은 parent의 정확값 복합 FK로 참조한다. JSON 배열 덮기나 child에서 현재 이름을 자동 수집하는 안은 쓰지 않는다. child의 confirmed_name_id/product_name_snapshot은 **모두 값인 known 또는 모두 NULL인 legacy_unknown만** 허용하고 근거 출처 비NULL/허용값과 별도 shape CHECK로 결합한다. MATCH SIMPLE만으로 부분 NULL을 막지 못하므로 id만NULL·snapshot만NULL·known둘다NULL은 거부한다. 진리표·기존 데이터 검사/NOT VALID→VALIDATE·유일 방어 표적 변이는 변경안 §3.1을 따른다. raw_name membership.name_exact=parent.product_name_exact는 테이블 간 비교이므로 독립 CHECK/FK가 아닌 생성/추가 제한 경로 및 부모 잠금 아래 trigger로 강제한다. 확인 목록은 raw_name 부모 원문 하나뿐이며 external_id의 명시 복수 이름과 구분한다. 부모/기존 이름 불변·퇴역 추가 거부·정상/음성/trigger 변이도 후속 인수다.
 
 연결 화면은 줄의 모든 상품명 원문을 표시/확인하고 그 집합을 정확값 저장한다. 새 listing은 활성 parent 목록 중 하나와 이름이 같으면 자동 적용, 처음 본 이름은 재확인필요다. TRN-MAP-06 명시 확인만 이름 append를 허용하며 기존 행의 actor/시각을 덮지 않는다. 같은 이름 재확인은 원 멤버십 재사용+event/receipt 기록, 부모 출력 변경은 새 parent로 처리한다. 자동 child/현재 이름/옛 목록의 새 판 자동 승계는 승인 근거가 아니며 legacy_unknown은 입증 전 차단한다. 퇴역 parent는 역사 참조만 남고 이름 추가/자동 적용을 거부한다. P2-NEW 미정은 SCN-MAP-09로 해소됐다.
 
@@ -1885,7 +1885,7 @@ R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 �
 
 P1/P3 서버 쓰기 전제는 seller/권한·K·옵션/배수·전체 구성원/원문/상태/현재 적용판·영향 주문 ID 집합/관련 판·차수/전송 상태·표시/확인 이름 집합과 목록 판을 묶는다. 같은 수라도 ID/전송 상태가 바뀌면 전체 무변경·재확인이다. P1 현재/새 연결, P3 미발주 복귀 n건/기발주 유지 영향을 먼저 보이고 취소는 업무 변경 없음이다. 누락428/불일치412/새 확인 응답은 API author 소유다.
 
-순서는 현재 권한/fence→접수별 잠금/digest→최초 실행만 seller의 모든 source ID순→대기 뒤 별도 문장으로 최신 집합 열거→영향 root 전체 rank/UUID 선잠금→모든 root 뒤 parent/child/비root 주문·이행의 고정 테이블/ID순→집합/판 재대조→단일 commit이다. 새 root가 필요하면 중간에 추가하지 않고 쓰기를 끝내 처음부터 잡는다. source 비키 직렬화는 FOR NO KEY UPDATE 우선 검토, 키 변경/삭제/root FOR UPDATE는 별도 충돌 확인이다. 실제 호출·FK/부모·지연 제약·trigger·공개/발주/취소의 모드 표와 PG17 경합 검증 전에는 전체 잠금 구현이 확정되지 않는다.
+승인·해제·수집·주문 연결·자동 적용 writer **모두**의 순서는 현재 권한/fence→접수별 잠금/digest→최초 실행만 seller의 모든 source ID순→대기 뒤 별도 문장으로 최신 집합 열거→영향 root 전체 rank/UUID 선잠금→모든 root 뒤 parent/child/비root 주문·이행의 고정 테이블/ID순→집합/판 재대조→단일 commit이다. 새 root가 필요하면 중간에 추가하지 않고 쓰기를 끝내 처음부터 잡는다. source 비키 직렬화는 FOR NO KEY UPDATE 우선 검토, 키 변경/삭제/root FOR UPDATE는 별도 충돌 확인이다. 실제 호출·FK/부모·지연 제약·trigger·공개/발주/취소의 모드 표와 PG17 경합 검증 전에는 전체 잠금 구현이 확정되지 않는다. [writer 인수표](../db/T277-79-writer-handoff.md)에 현재 Commands/StateChanges·직접 DML·root 선잠금 함수·공개 선택/발주/취소·수기/엑셀·unknown-name/주문 전이·시험 fixture의 실제 순서와 미구현 경로, 공통 source 경계로 옮길 정렬 방법·우회 차단을 구분한다. writer 목록/역진입 해소 계획/기존 NFR·lock 예산에 연결한 성능 관문 정의를 인수하기 전 후속 schema PR에 착수하지 않는다. seller 모든 source 직렬화의 성능은 후속 V2 실측이며 현재 보장하지 않는다.
 
 읽기 snapshot ID를 쓰기 capability로 사용하지 않는다. 같은 접수 재생은 현재 인가 뒤 구성/CAS/확인 만료보다 먼저 원 결과판을 복원하고 다른 지문 동일키409다. parent/child/이름 append·대상 주문/차수 제외·사건/outbox/결과는 같은 transaction, 공유 root는 그룹 실질 변경당 한 번 증분한다. 직접 DML·자동 이름 승인/추가·모든 수집/수기/엑셀/해제/자동 적용의 공통 경계 우회를 차단한다. 현재 모델의 실제 race/DB/성능 검증은 후속이다.
 
@@ -1897,7 +1897,16 @@ P1/P3 서버 쓰기 전제는 seller/권한·K·옵션/배수·전체 구성원/
 
 지정df2157c8는 TRN-ORD-35(발주대기→매칭필요)·TRN-ORD-36(발주보류→매칭필요)과 SCN-ORD-18/19를 등록해 이전 주문 전이 부재 메모를 해소했다. 열린 차수 제외·사유 매칭 필요와 전송 시작 차수/기발주 보호를 같은 해제 경계로 소비한다. 클레임 보류는 함께 표시하고 클레임 종료만으로 발주대기에 보내지 않는다. 재연결은 TRN-ORD-03을 소비하되 열린 클레임이 있으면 발주보류로 돌아간다. 현재 schema에는 TRN-ORD-35/36이 없으므로 실제 등록/guard·사건·클레임/차수 보호 경합은 후속 V2 대상이며 이번 문서가 구현 완료를 뜻하지 않는다.
 
-새 그룹 applyFuture 제거/최초 false422·연결 완료 상세의 인가된 대상 확인·과거 접수만 구 응답 재생/새 구 경로 차단·그룹 결과/원자성은 유지한다. API author는 이름 전체/목록 판 표시·TRN-MAP-06 명시 이름 추가·해제 영향 n건/전송 보호 전제를 API/OpenAPI/타입/웹·가져오기 client에 개정해야 한다. #90 main·최종 검수·새 API/실제 DB 준비 전 해제/자동 적용/이름 추가 writer는 닫는다.
+현재 API와 필요한 개정의 공백은 다음과 같다. 정책의 요구가 main API에 구현된 것으로 읽지 않는다.
+
+| 비교 항목 | 병합 main288d6a72 API/OpenAPI draft.10 | 별도 API author 개정/개방 선행 |
+| --- | --- | --- |
+| updateMapping | PUT 단일 listing·applyFuture 필수 boolean·200 Listing | 새 그룹 연결은 applyFuture 필드 제거, 최초 false422·그룹 결과/원자성·확인 전제/이름 전체 표시 정의 |
+| unlinkMapping | DELETE 단일 listing·200 Listing, API 효과 문구는 새 주문만 매칭 필요 | 줄 전체 parent/현재 child 퇴역·미발주 복귀/차수 제외·보호 확인과 새 결과. 이전 접수 원 응답 재생만 보존 |
+| savePreparationRows·구 client | applyFuture를 담는 listing별 RowReceipt 경계 | 그룹 단위 일괄 결과·API/OpenAPI/생성 타입/웹·가져오기 client 동시 전환, 신규 구 writer 명시 오류 차단 |
+| listListingConnectionRows | snapshot 안의 불투명 표시줄 ID인 읽기 전용 가산 계약 | 읽기 ID를 쓰기 capability로 쓰지 않고 인가된 전체 구성/판 복원 및 별도 그룹 쓰기 계약 필요 |
+
+새 그룹 applyFuture 제거/최초 false422·연결 완료 상세의 인가된 대상 확인·과거 접수만 구 응답 재생/새 구 경로 차단·그룹 결과/원자성은 그 별도 API 개정판에 요구한다. API author는 이름 전체/목록 판 표시·TRN-MAP-06 명시 이름 추가·해제 영향 n건/전송 보호 전제를 API/OpenAPI/타입/웹·가져오기 client에 개정해야 한다. #90 main·최종 검수·새 API/실제 DB 준비 전 해제/자동 적용/이름 추가 writer는 닫는다.
 
 신구 소비자·보존 backfill·공개 주문서 선택판·mutation 전파·중단/전진 복구는 변경안 §7, 별도 구현 카드의 제목·입력·산출·완료 기준·선행은 [협의 인계](../db/T277-79-mapping-handoff.md)에 둔다. 과거 rule UUID/승인 사실을 보존하며 당시 상품명 근거가 없으면 미상으로 남긴다. 구 writer 차단 및 신규 parent를 우회하는 쓰기 방지 전에는 ID 없는 적용·복수 listing 기능을 열지 않는다.
 
@@ -1905,6 +1914,6 @@ P1/P3 서버 쓰기 전제는 seller/권한·K·옵션/배수·전체 구성원/
 
 ### 17.5 회신 반영·끝 점검
 
-제안5는 제안4의 R117/두 정책 저장안을 유지하고 지정df2157c8로 두 원본 대조 메모를 해소했다. 이름 목록/해제 정책을 재질문하거나 이미 합의한 C안/FK/7지적을 재설계하지 않는다. 남은 선행은 지정df2157c8를 포함한 #90 main 반영·후속 DB 소비 인수·현 head 필수CI7잡 실제 성공·개발 총괄 최종 검수다. source 전체 잠금 성능은 후속 V2 실측 대상이다. T277-81/기존 결제 질문을 중복하지 않고 결제/예산·CI 우회·무의미 재실행도 하지 않는다. 같은 브랜치에서 회신을 반영하며 원장 완료·병합·DDL·개방은 하지 않는다.
+제안6은 지정df2157c8·기존 저장안을 유지하며 e01af5a8 독립 검수의 네 조건을 반영했다. 수정 대응·정상/음성·지정판 증거는 V1 기록에 연결한다. 이름 목록/해제 정책을 재질문하거나 이미 합의한 C안/FK/7지적을 재설계하지 않는다. 남은 선행은 지정df2157c8를 포함한 #90 main 반영·후속 DB 소비 인수·현 head 필수CI7잡 실제 성공·개발 총괄 최종 검수다. source 전체 잠금 성능은 후속 V2 실측 대상이다. 과거 계정 차단은 해소됐고 직전 e01af5a8의 CI attempt2는7잡 실제 성공이다. 이를 수정 후 head에 승계하지 않는다. 정상 자동 CI와 필요한 같은 head 재실행만 기존 권한 안에서 확인하며 workflow/예산/결제 설정은 바꾸지 않는다. 같은 브랜치에서 회신을 반영하며 원장 완료·병합·DDL·개방은 하지 않는다.
 
 핵심 가치 점검: 상품→판매 옵션→판매처별 판매 구조 유지(P1/P2), 승인 대상은 판매자 상품의 옵션(P3), 연결 필요에서 전체 연결과 다음 동일값 적용으로 반복 작업을 줄임(P4/P7), 권한 없는 기존 연결 변경 정책은 기획에 반환, 금액/손익 정책 변경 없음(P6), 기발주 묶음 내역·snapshot 보존(P8).

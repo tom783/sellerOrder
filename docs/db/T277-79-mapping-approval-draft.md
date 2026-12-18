@@ -1,6 +1,6 @@
 # T277-79 표시줄 승인·listing별 적용 저장 변경안
 
-판: 제안 5 · 주인: 데이터베이스 설계 · 상태: R117 및 기획 #90 지정df2157c8로 두 메모 해소, #90 main·현 head CI·개발 총괄 최종 검수 대기.
+판: 제안 6 · 주인: 데이터베이스 설계 · 상태: 독립 검수 e01af5a8의 네 조건 반영, #90 main·현 head CI·개발 총괄 최종 검수 대기.
 승인 입력은 DB.md §17과 [검토 기록](T277-79-mapping-verification.md), 질문·후속 카드는 [협의 인계](T277-79-mapping-handoff.md)를 따른다. 이 문서는 실행 SQL이 아니다.
 
 ## 1. 확정 정책 입력과 남은 수렴
@@ -54,13 +54,35 @@ erDiagram
 | `mapping_rules` | 기존 id/listing_id/source/option/output/배수/revision/승인 사실 유지. approval_id·confirmed_name_id?·product_name_snapshot?·적용 출처 추가 제안. 신규 적용은 확인한 이름 FK/원문 필수. legacy_unknown만 근거/원문 미상 허용·자동 적용 차단. child 출처 automatic_copy는 적용 사실일 뿐 이름 승인 권한 아님 |
 | `mapping_approval_names` | id, seller_id, approval_id, name_exact text/C, add_sequence>0, approved_by, approved_at, source_receipt_id?, source_kind(initial_link/reconfirm/legacy_verified), legacy_proof_ref?, recorded_at. parent 귀속 확인 이름의 **유일 원본**이자 불변 최초 추가 사실. 기존 행 수정/덮기·일반 삭제 금지 |
 | 이름 UNIQUE/FK·출처 shape | UNIQUE(seller,approval_id,name_exact/C), UNIQUE(seller,approval_id,add_sequence). parent/receipt/승인 actor는 같은 tenant 귀속으로 강제. initial_link/reconfirm은 유효한 같은 tenant receipt 필수·legacy는 같은 승인판 당시 근거 필수, 없는 receipt/승인 시각을 이관 때 만들지 않음 |
-| 이름↔child 정확값 | child의 (seller,approval_id,confirmed_name_id,product_name_snapshot)가 이름 관계의 같은 tuple을 복합 FK로 참조하도록 대상 UNIQUE를 둠. 다른 parent/tenant 이름이나 다른 원문으로 자동 child 작성 거부. raw_name 영역의 이름도 parent의 product_name_exact와 같아야 함 |
+| 이름↔child 정확값 | child의 (seller,approval_id,confirmed_name_id,product_name_snapshot)가 이름 관계의 같은 tuple을 복합 FK로 참조하도록 대상 UNIQUE를 둠. 이름 근거 출처는 비NULL·허용값만, 두 이름 열은 모두 비NULL인 known 또는 모두 NULL인 legacy_unknown만 허용하는 별도 행 shape CHECK. MATCH SIMPLE만으로 부분 NULL을 막았다고 하지 않음 |
+| raw_name 이름 일치 | membership.name_exact=parent.product_name_exact는 테이블 간 비교. 같은 tenant/parent FK·정확값 UNIQUE와 별개로 생성/추가 제한 경로 및 부모 잠금 아래 trigger에서 강제. raw_name의 확인 이름은 parent 원문 하나뿐이며 다른 이름 append 금지 |
 | child UNIQUE | (seller,listing_id) 활성 적용 하나. 같은 승인+listing의 유효 적용 중복도 이 제약으로 막는다. 같은 listing의 과거 retired 판은 여러 개 보존. parent의 키 UNIQUE가 설치·검증된 뒤 기존 `mapping_exact_active`를 대체 |
 | parent-child FK | parent에 UNIQUE(seller,id,source,sale_option_id,quantity_multiplier)를 두고 child의 같은 열+approval_id로 복합 참조. tenant·판매 경로·판매 옵션·배수가 따로 존재하기만 하는 오류를 거부 |
 | listing·order FK | child의 `fk_273`(seller,source,listing)와 order의 `fk_275/276/277` 유지. `fk_277`의 rule ID는 parent ID로 바꾸지 않음. 주문마다 자신의 listing에 해당하는 child ID를 참조 |
 | nullable 주문 shape | `mapping_rule_id IS NOT NULL`이면 listing_id·sale_option_id 모두 비NULL인 CHECK 추가 제안. NOT VALID로 설치→기존 데이터 검사/승인된 보정→VALIDATE 순서. NOT VALID여도 새/변경 행에는 적용되므로 신구 writer 전환과 함께 검증. MATCH SIMPLE의 부분 NULL 우회 차단, rule 없는 수동/미연결 경로는 조사 후 보존 |
 | 해제 전 참조 이력 | 대상 주문의 현재 연결을 비우기 전에 fulfillment의 state_events에 이전 rule/listing/판매 옵션을 보존할 nullable typed detail 확장 제안. 세 값은 전부 NULL 또는 전부 비NULL, 이전 tuple→mapping_rules의 fk_277과 같은 복합 FK로 참조. 기존 이벤트는 NULL 유지. 기존 state_events에는 이 detail이 없으므로 이미 저장되는 이력이라고 주장하지 않음 |
 | 감사·접수 | 새 parent의 사람 승인은 기존 seller·actor·operation·key 범위 `command_receipts`에 귀속. 같은 seller receipt FK와 승인 actor 소속 검증. 자동 child 생성은 parent 승인 사실을 상속하며 현재 자동 실행을 새 사람 승인으로 기록하지 않음. 실제 적용 시각은 created_at·처리 사건으로 구분 |
+
+### 3.1 child 이름 근거 shape와 테이블 간 일치
+
+이름 근거 출처 discriminator 자체도 비NULL·허용값이어야 한다. known은 판매자가 실제 확인한 근거 또는 같은 승인판의 legacy_verified 근거를 참조하는 적용이며, automatic_copy도 유효한 확인 이름 FK가 필요한 known 적용이다. 자동 적용이 이름을 승인하는 것은 아니다. 다음은 **행 shape CHECK의 진리표**이며 엔진 실행 결과가 아니다.
+
+| child 근거 | confirmed_name_id | product_name_snapshot | 판정 |
+| --- | --- | --- | --- |
+| known | 값 | 값 | shape 허용 뒤 tenant/parent/정확값 복합 FK로 실제 근거 검사 |
+| known | NULL | 값 | 거부: id만 NULL인 부분 NULL |
+| known | 값 | NULL | 거부: snapshot만 NULL인 부분 NULL |
+| known | NULL | NULL | 거부: known 근거 누락 |
+| legacy_unknown | NULL | NULL | 역사 보존용만 허용·자동 적용 차단 |
+| legacy_unknown | NULL | 값 | 거부: id만 NULL인 부분 NULL |
+| legacy_unknown | 값 | NULL | 거부: snapshot만 NULL인 부분 NULL |
+| legacy_unknown | 값 | 값 | 거부: 미상 출처와 입증된 근거의 shape 불일치 |
+
+FK의 MATCH SIMPLE은 참조 열 일부가 NULL이면 존재 검사를 생략할 수 있으므로 위 별도 CHECK와 출처 shape를 결합해야 한다. 전체 복합 FK에 MATCH FULL만 붙이면 항상 값인 seller/parent와 legacy_unknown의 NULL 쌍도 충돌하므로 이 예외를 대체하지 못한다. 신규/기존 child 모두 id만NULL·snapshot만NULL·known둘다NULL·미상인데값존재·다른 tenant/parent·다른 정확값을 검사한다. CHECK는 NOT VALID 설치→기존 데이터 검사/승인된 보정→VALIDATE 순서이며 미상 이름을 현재 이름으로 채우지 않는다. 후속 표적 변이는 이름 shape 방어만 제거한 뒤 각 음성 입력이 수용되면 시험이 실패하도록 하고 복원 후 정상/음성을 재검사한다.
+
+raw_name의 parent.product_name_exact와 membership.name_exact는 서로 다른 테이블의 열이다. **독립 CHECK/FK만으로 그 등식을 강제하지 않는다.** 생성·추가 제한 함수와 INSERT/허용된 이관의 trigger가 부모의 tenant/identity_kind/활성 상태를 같은 잠금 아래 읽고 C 정확값 일치를 검사한다. raw_name의 확인 목록은 그 parent 원문 하나뿐(확인된 신규 승인에는 한 이름, 입증 불가 legacy_unknown은 확인 목록을 지어내지 않고 차단)이며 external_id에서만 여러 원문을 명시 확인·추가할 수 있다. 다른 raw 이름은 새 K이지 같은 parent의 목록 확장이 아니다.
+
+parent 식별/원문과 기존 membership은 불변이므로 이후 UPDATE로 비교를 깨는 것도 거부하며 퇴역 뒤 추가는 닫고 역사 FK는 보존한다. 후속 정상은 raw 이름 동일·external_id의 명시 복수 이름, 음성은 raw 이름 불일치·다른 parent/tenant·원문/영역 변경·퇴역 추가다. parent FK와 UNIQUE가 정상이어도 raw 등식만 깨진 입력을 거부해야 한다. 이 비교의 유일 방어 trigger 조건만 표적 변이하고 제한 경로/직접 DML 거부·backfill 기존 행 대조·복원 후 정상까지 공식 시험 체인에 넣는다. [PG17 CHECK와 FK 문서](https://www.postgresql.org/docs/17/ddl-constraints.html)는 CHECK의 다른 행/테이블 참조 한계와 NULL 참조 예외를 설명하며 이번에는 정적 대조만 했다.
 
 `mapping_rules.revision`은 해당 parent 승인 판을 상속한다. child ID는 listing마다 다르다. 재승인 시 기존 parent/child 출력 열을 UPDATE하지 않고 retire+새 판으로 생성한다. 과거 주문/공개 주문서가 참조한 UUID·revision·배수는 남는다. 기술적 backfill은 새 판매자 승인으로 간주하지 않는다.
 
@@ -82,7 +104,7 @@ legacy_unknown은 현재 이름으로 채우지 않고, 같은 승인판 당시 
 | MAP-I2 parent-child-listing 일관성 | 복합 FK+신규 child 생성 시 제한 함수/제약 트리거가 child exact 값=parent K=해당 listing의 현재 원문 K, 승인 revision/actor/time 일치를 검사. parent+listing 잠금으로 동시 변경 방지 | 현재 권한·기기/복구 차단·판매자 승인 대상/원문을 재조회해 검증 |
 | MAP-I3 한 listing의 현재 적용 하나 | 활성 child UNIQUE. child 출력·parent 귀속은 불변, retire만 허용하고 퇴역 판 재활성화 금지. parent retirement 뒤 새 자동 child 생성 거부 | 승인 교체는 같은 transaction에서 현재 child 정리·새 child 생성·상태 사건 기록. legacy 한 listing 다중 활성은 이관 중단 |
 | MAP-I4 주문 참조는 자신의 적용판 | 기존 fk_277과 fk_273/276·주문 shape CHECK. 다른 tenant/source/listing/옵션 child 참조 거부. 퇴역 child도 과거 주문/이력 FK로 참조 가능 | 새 주문은 K→활성 parent→확인한 이름→자기 child. 해제 대상 주문은 현 rule/옵션을 함께 NULL로 하고 listing/source/원주문 식별은 유지, 이전 연결은 typed event detail에 보존 |
-| MAP-I5 이름 목록·변경 중지 | name_exact/C UNIQUE·parent/receipt/actor 귀속·불변 추가 row·child 이름 FK·제한 append 함수/생성 trigger. 자동/현재 이름으로 멤버십 추가·새 판에 옛 이름 자동 승계 금지 | 최초 전체 이름 표시/확인, 새 listing은 목록 정확값만 자동. 처음 본 이름은 중지·TRN-MAP-06 명시 확인 후 추가. 기존 A→B 보호는 별도 검사, legacy_unknown 차단 |
+| MAP-I5 이름 목록·변경 중지 | name_exact/C UNIQUE·parent/receipt/actor 귀속·불변 추가 row·child 이름 FK+별도 NULL/출처 CHECK·제한 append 함수/생성 trigger. raw_name 등식은 부모 잠금 아래 제한 경로/trigger의 테이블 간 검사. 자동/현재 이름으로 멤버십 추가·새 판에 옛 이름 자동 승계 금지 | 최초 전체 이름 표시/확인, 새 listing은 목록 정확값만 자동. 처음 본 이름은 중지·TRN-MAP-06 명시 확인 후 추가. 기존 A→B 보호는 별도 검사, legacy_unknown 차단 |
 | MAP-I6 줄 전체 원자성 | 모든 child·주문 재지정 대상·state_events·receipt가 한 transaction에. 일부 성공 금지. FK만으로 행 전체 열거/phantom 해결 주장하지 않음 | 아래 잠금·구성 집합 검증, 취소 보류·기발주 불변·기획이 정한 기존 주문 변경 경계 |
 | MAP-I7 이력·삭제 | parent/child는 업무 참조 RESTRICT·retire, seller RLS·FORCE RLS·기존 제한 역할. 불변 snapshot guard의 신규 nullable 열 처리 포함 | BR-009 보존/파기·복구 절차 연계. PII 원 payload나 응답 전문 복사 없음 |
 | MAP-I8 이름 추가의 원자성 | 같은 parent 잠금→멤버십 정확값 UNIQUE/sequence→이름 추가·child·TRN-MAP-06 사건·receipt commit. 퇴역 parent append 거부. 동일 key 재생/기존 이름 재확인은 원 멤버십을 수정하지 않음 | 이름 집합 판/표시 집합/확인 전제 재대조. 부모 출력 승인 revision과 이름 추가 sequence를 혼동하지 않음 |
@@ -120,7 +142,7 @@ trim/lower/공백 축약·Unicode NFC/NFD 정규화를 적용하지 않는다. `
 
 ## 6. 트랜잭션·경합·재시도 제안
 
-R116의 수용 순서는 접수별 잠금 이후 **seller 범위의 모든 source를 ID 순으로 먼저 잠금**이다. 현 `so_mutation_rank`에는 sales_sources가 없어 source는 별도 선행 계층이다. source 비키 변경/직렬화에는 FOR NO KEY UPDATE를 우선 검토하되 키 변경/삭제와 root FOR UPDATE의 충돌은 별도 검증한다. 수집·수기/엑셀·승인·해제·원문/상태·주문 연결·자동 적용은 공통 경계에 참여해야 하며 제한 역할의 직접 DML 우회를 차단한다. 이것은 문서 수용 순서이지 실제 호출/FK/지연 제약까지 구현 검증한 순서가 아니다.
+승인·해제뿐 아니라 수집·주문 연결·자동 적용 writer 모두의 수용 순서는 접수별 잠금 이후 **seller 범위의 모든 source를 ID 순으로 먼저 잠금**이다. 현 `so_mutation_rank`에는 sales_sources가 없어 source는 별도 선행 계층이다. source 비키 변경/직렬화에는 FOR NO KEY UPDATE를 우선 검토하되 키 변경/삭제와 root FOR UPDATE의 충돌은 별도 검증한다. 수집·수기/엑셀·승인·해제·원문/상태·주문 연결·자동 적용은 공통 경계에 참여해야 하며 제한 역할의 직접 DML 우회를 차단한다. 이것은 문서 수용 순서이지 실제 호출/FK/지연 제약까지 구현 검증한 순서가 아니다.
 
 1. 현재 권한/fence→같은 접수 namespace 잠금/digest. **현재 인가 뒤 구성/CAS/확인 만료보다 먼저** 유효한 동일 접수를 재생한다. 지문은 K 복원 참조·최초 전제·확인/요청값을 포함한다. 같은 key/지문은 원 승인/적용판의 정제 결과 참조를 복원하며 최신 Listing으로 원 결과를 바꾸지 않는다. 다른 지문의 동일 key는 기존 409다.
 2. 최초 실행만 seller 범위 모든 source를 ID 순으로 선잠금한다. **잠금 대기 뒤 별도 문장**에서 최신 집합을 열거한다. 이전/새 연결과 준비 변경의 영향 root 전체를 모아 `so_lock_mutation_roots`의 rank/UUID 순서로 선잠금한다. root/FK 부모를 선점한 채 source로 역진입하지 않는다.
@@ -138,7 +160,9 @@ R116의 수용 순서는 접수별 잠금 이후 **seller 범위의 모든 sourc
 | `so_lock_mutation_roots` | 현 함수는 DISTINCT root를 rank/UUID 순 FOR UPDATE. source 후 영향 root 전부를 한 번에 선잠금 | 수집·수기/엑셀·공개 주문서·발주·취소·해제 호출별 root 집합/SQL과 trigger 전파를 추적. 재대조에서 새 root면 전체 쓰기 재시작 |
 | parent/child·비root 주문/이행 | 모든 root 뒤 고정 테이블/ID 순으로 변경 대상 잠금 제안 | 후속 구현에서 테이블 우선순위·SQL·FOR UPDATE/다른 모드 선택을 명시하고 order_items처럼 root인 행은 앞 단계에서 획득했음을 대조 |
 | `fk_273/276/277` 및 신규 FK·지연 제약 | 부모 키 존재 검사/commit 시 지연 제약의 추가 잠금은 실제 시점·모드 확인 대상 | 제약별 부모·자식·현재 모드·트리거 호출·충돌 대상을 표로 완성. root/FK 부모 선점 후 source 역진입 거부 |
-| `so_domain_integrity`·공개 선택/발주/취소 guard | 현재 DB 소비자로 확인. 새 source 경계와 parent/근거 검사 참여는 아직 미구현 | 실제 service→제한 함수→trigger→지연 제약까지 호출 trace/모드 표와 PG17 경합으로 전체 순서를 인수. 현재 문서/기존 CI로 완료 처리하지 않음 |
+| `so_relational_guard`·공개 선택/발주/취소 guard | 현재 DB 소비자로 확인. 새 source 경계와 parent/근거 검사 참여는 아직 미구현 | 실제 service→제한 함수→trigger→지연 제약까지 호출 trace/모드 표와 PG17 경합으로 전체 순서를 인수. 현재 문서/기존 CI로 완료 처리하지 않음 |
+
+실제 writer/guard/fixture의 현재 순서와 역진입 해소 인수표·성능 관문은 [writer 인수](T277-79-writer-handoff.md)에 고정한다. **그 목록·공통 경계로 옮길 정렬 계획·성능 관문 정의를 DB/BE가 인수하기 전에는 후속 schema PR에 착수하지 않는다.** 실제 V2 race/성능 실행은 구현 뒤 관문이며 현재 계획과 구분한다. parent 퇴역/해제의 관계 순회는 seller+approval_id로 활성 child 전체를 찾으므로 `(seller,approval_id) WHERE retired_at IS NULL` 비유일 부분 인덱스를 후보로 둔다. listing별 활성 UNIQUE는 이 parent별 탐색을 대신하지 않으며 index DDL/대표 분포 EXPLAIN·쓰기 비용 검증은 후속이다.
 
 동시 동일 승인: partial UNIQUE가 마지막 방어이며 충돌 시 성공인 척 결과를 합치지 않는다. 동시에 다른 옵션을 승인하면 직렬화 후 stale 조건을 충돌로 처리한다. deadlock/serialization failure는 전체 transaction을 제한 횟수로 재시도하고 재인가·멱등 확인 뒤 최초 접수인 경우만 현재 CAS를 검사한다. UNIQUE 위반은 무조건 retry하지 않고 기존 승인 결과와 digest/출력을 대조한다. 최초 업무 내용과 receipt는 함께 rollback하고 응답 유실 뒤 재생은 parent/child/사건/root 증분을 늘리지 않는다. 재시도 한도/지연은 BE 계약에서 확정한다.
 
@@ -161,11 +185,11 @@ backfill은 원 rule→parent를 안정적으로 기록하여 재시작해도 �
 
 현 `so_snapshot_immutable`은 `to_jsonb`로 비교하므로 새 nullable 열의 NULL→backfill 값도 그대로는 거부한다. 이관 revision의 제한된 backfill 경로에서 **새 열만 최초 1회** 채우도록 guard를 보강하고, 기존 id/listing/원문 키/출력/배수/revision/승인 actor·시각은 전후 바이트/값 동일을 검사해야 한다. 전역 trigger 비활성화·일반 앱 역할의 이관 예외는 허용하지 않는다. backfill 뒤에는 parent 귀속과 snapshot을 포함해 불변으로 닫고 이 guard 전환/재시작을 실제 upgrade 시험에 포함한다.
 
-R114는 고정 main의 앱에서 직접 mapping_rules reader/writer를 찾지 못했다고 보고했다. 존재하지 않는 앱 소비자를 단정하지 않는다. exact 키→단일 rule 방식의 소비자가 추가 조사에서 발견되면 K→유효 parent→자기 listing child로 전환한다. 실제 DB 소비자는 `so_form_selection_guard`·`so_public_line_guard`·`so_domain_integrity`·`so_mutation_targets/so_mutation_propagate`이며 활성 child·parent 효력·P2 근거·root 중복 증분/잠금 순서를 후속 검증한다. `public-order-fixture.ts`, `verify-public-order-concurrency.ts`, `verify-g09.ts`, `verify-supply-cost-concurrency.ts`의 직접 rule 작성과 `packages/db/src/database.ts` 생성 타입도 전환 대상이다. 신규 선택은 현재 유효 child, 역사 조회는 저장된 child UUID를 소비한다. 이번에는 소비자를 수정하지 않았다.
+R114는 고정 main의 앱에서 직접 mapping_rules reader/writer를 찾지 못했다고 보고했다. 존재하지 않는 앱 소비자를 단정하지 않는다. exact 키→단일 rule 방식의 소비자가 추가 조사에서 발견되면 K→유효 parent→자기 listing child로 전환한다. 실제 DB 소비자는 `so_form_selection_guard`·`so_public_line_guard`·`so_relational_guard`·`so_mutation_targets/so_mutation_propagate`이며 활성 child·parent 효력·P2 근거·root 중복 증분/잠금 순서를 후속 검증한다. `public-order-fixture.ts`, `verify-public-order-concurrency.ts`, `verify-g09.ts`, `verify-supply-cost-concurrency.ts`의 직접 rule 작성과 `packages/db/src/database.ts` 생성 타입도 전환 대상이다. 신규 선택은 현재 유효 child, 역사 조회는 저장된 child UUID를 소비한다. 이번에는 소비자를 수정하지 않았다.
 
-기존 API 호환 결론의 별도 그룹 쓰기·applyFuture 제거/최초 false422·과거 접수만 구 응답 재생은 유지한다. 해제 주문 효과만 R116 당시 제안에서 최신 SCN-MAP-10으로 대체했다. 연결 완료 줄의 인가된 상세에서도 현재 승인판·영향 주문 ID/판·열린/전송 상태와 해제 확인 내용을 조회할 수 있어야 한다.
+현재 비교 기준은 [병합 main288d6a72 API/OpenAPI draft.10](https://github.com/tom783/sellerOrder/blob/288d6a72c26f12711eb656fae9173e4d6443e566/docs/contracts/API.md)이다. R114/R116 당시 지정 a1fd715·draft.8은 역사 증거로 그대로 보존한다. main updateMapping은 아직 applyFuture 필수 boolean·단일 200 Listing이고 unlinkMapping/savePreparationRows도 이전 쓰기다. 별도 그룹 쓰기의 필드 제거/최초 false422·과거 접수만 구 응답 재생·구 client 전환은 **다음 API 개정판의 요구**이며 이미 main에 반영된 동작이 아니다. 해제 주문 효과만 R116 당시 제안에서 최신 SCN-MAP-10으로 대체했다. 연결 완료 줄의 인가된 상세에서도 현재 승인판·영향 주문 ID/판·열린/전송 상태와 해제 확인 내용을 조회할 수 있어야 한다.
 
-구 단일 PUT/DELETE의 200 Listing과 bulk RowReceipt는 **유효한 과거 접수의 원 응답 재생만** 지원한다. 신규 구버전 쓰기는 전환 안내가 담긴 명시 오류로 닫는다. 새 결과/원자성 단위는 그룹이고 일괄 연결도 listing별 RowReceipt 확장이 아니다. API.md/OpenAPI·생성 타입·웹/가져오기 client를 같은 별도 API 개정판으로 전환하고 구 경로 차단을 확인해야 개방할 수 있다. 이 DB 워커는 DTO/경로/새 확인 응답을 정하거나 해당 파일을 수정하지 않는다.
+후속 API 전환에서 구 단일 PUT/DELETE의 200 Listing과 bulk RowReceipt는 **유효한 과거 접수의 원 응답 재생만** 지원하도록 요구한다. 신규 구버전 쓰기는 전환 안내가 담긴 명시 오류로 닫는다. 새 결과/원자성 단위는 그룹이고 일괄 연결도 listing별 RowReceipt 확장이 아니다. API.md/OpenAPI·생성 타입·웹/가져오기 client를 같은 별도 API 개정판으로 전환하고 구 경로 차단을 확인해야 개방할 수 있다. 이 DB 워커는 DTO/경로/새 확인 응답을 정하거나 해당 파일을 수정하지 않는다.
 
 이름 정책의 API 인계는 줄의 **모든 상품명 원문과 확인한 이름 목록/판** 표시, 처음 연결 시 전체 표시 집합 확인, 재확인 시 TRN-MAP-06 이름 추가의 명시 사용자 행동/receipt, 해제 영향 건수·전송/기발주 보호 전제다. 기존 v10의 단일 대표 displayProductName은 화면 표시 기준일 뿐 전체 이름 승인 증거가 아니다. 새 API/웹·가져오기 client가 전체 이름 표시/명시 추가를 소비하기 전 이름 승인/추가 writer를 열지 않는다.
 
@@ -173,4 +197,4 @@ R114는 고정 main의 앱에서 직접 mapping_rules reader/writer를 찾지 �
 
 ## 8. 수렴에 필요한 남은 근거
 
-R117은 headd682985의 조건부 최종 검수로 지난 7지적·P1/P3·잠금/소비자·V2 카드 방향을 유지했다. 이름 재사용은 #90 7f7ed642, 해제 효과는5bc1f66, 두 원본 메모 해소는df2157c8로 답이 왔다. 현재 입력은df2157c8이며 #90은 main 미반영이다. 남은 선행은 지정df2157c8를 포함한 #90 main 반영·후속 DB 소비 인수·이 조건을 반영한 같은 최종 head CI7잡 실제 성공·개발 총괄 최종 검수다. source 전체 잠금은 seller 단위 직렬화이므로 성능은 후속 V2 실측에서 판단하며 현재 보장하지 않는다. 계정 차단은 T277-81/기존 질문에서 처리 중이며 결제/예산/CI 우회·무의미 재실행·추가 정책 질문·원장 완료/병합/개방은 하지 않는다.
+R117은 headd682985의 조건부 최종 검수로 지난 7지적·P1/P3·잠금/소비자·V2 카드 방향을 유지했다. 이름 재사용은 #90 7f7ed642, 해제 효과는5bc1f66, 두 원본 메모 해소는df2157c8로 답이 왔다. 현재 입력은df2157c8이며 #90은 main 미반영이다. 남은 선행은 지정df2157c8를 포함한 #90 main 반영·후속 DB 소비 인수·이 조건을 반영한 같은 최종 head CI7잡 실제 성공·개발 총괄 최종 검수다. source 전체 잠금은 seller 단위 직렬화이므로 성능은 후속 V2 실측에서 판단하며 현재 보장하지 않는다. 계정 차단은 DevOps 항목358 Done 및 직전 e01af5a8 run49843440353 attempt2의 실제7잡 성공으로 해소 확인했다. 그 결과는 수정 후 새 head의 성공이 아니며 결제/예산/CI 우회·무의미 재실행·추가 정책 질문·원장 완료/병합/개방은 하지 않는다.

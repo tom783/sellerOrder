@@ -1,0 +1,1121 @@
+{
+  "observed_at": "2026-12-18T13:51:24.355335+00:00",
+  "artifact_reference": {
+    "pr": "https://github.com/tom783/sellerOrder/pull/86",
+    "reviewed_head": "e01af5a816057d117fe64765f28a81913211b3d7",
+    "base": "ac2efdbad3a214260686272da5108018274114d1",
+    "repository": {
+      "default_branch": "main",
+      "id": 1494854130,
+      "node_id": "R_kgDOWRmp8g"
+    }
+  },
+  "level": "V1 지정 문서/API/제약/호출 정적 대조, 신규 모델 실행 아님",
+  "conditional_review_input": {
+    "source_message": "msg_8232ca5d537e",
+    "forwarded_message": "msg_e1e3d6a0a6ad",
+    "reviewed_head": "e01af5a816057d117fe64765f28a81913211b3d7",
+    "decision": "조건부 승인",
+    "required_changes": [
+      "child 복합 이름 FK의 부분 NULL/known 근거 누락 차단",
+      "raw_name 테이블 간 등식을 제한 경로/trigger로 강제",
+      "모든 writer의 공통 잠금 순서·실제 목록/역진입 전환·성능 착수 관문",
+      "병합된 main288d6a72 API/OpenAPI draft.10과 현재 쓰기 호환 공백 대조"
+    ],
+    "preserved_agreements": "C안/FK·확인 이름 목록·기획 주문 전이/해제·V2 기본 범위"
+  },
+  "current_api_sources": [
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "docs/contracts/API.md",
+      "blob": "467372c73ed2bb6c3390f901f70a58157baadae4",
+      "sha256": "17a8edf16960a1b8c993e0f09ad53800d2eba7bd9e6205451c174352a14c274c"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "docs/contracts/openapi.yaml",
+      "blob": "ef672cb7e2a7aa53e1da441aeb6bf3d4bd205184",
+      "sha256": "a82f04ee7369dbd756ac6f82f09713298605ec03570c8625abb1d21658ab1f9f"
+    },
+    {
+      "revision": "b0057d4603727cbecf1591cb66d393239024fc69",
+      "path": "docs/contracts/API.md",
+      "blob": "467372c73ed2bb6c3390f901f70a58157baadae4",
+      "sha256": "17a8edf16960a1b8c993e0f09ad53800d2eba7bd9e6205451c174352a14c274c"
+    },
+    {
+      "revision": "b0057d4603727cbecf1591cb66d393239024fc69",
+      "path": "docs/contracts/openapi.yaml",
+      "blob": "ef672cb7e2a7aa53e1da441aeb6bf3d4bd205184",
+      "sha256": "a82f04ee7369dbd756ac6f82f09713298605ec03570c8625abb1d21658ab1f9f"
+    }
+  ],
+  "api83_observed_status": {
+    "headRefOid": "b0057d4603727cbecf1591cb66d393239024fc69",
+    "mergeCommit": {
+      "oid": "288d6a72c26f12711eb656fae9173e4d6443e566"
+    },
+    "state": "MERGED",
+    "url": "https://github.com/tom783/sellerOrder/pull/83"
+  },
+  "current_api_observations": {
+    "draft10": true,
+    "updateMapping_applyFuture_required": true,
+    "applyFuture_type_boolean": true,
+    "single_200_Listing": true,
+    "read_snapshot_not_write_capability": true,
+    "parse_scope": "지정 operation 요청 YAML 블록의 정적 추출, 전체 OpenAPI 검증 아님"
+  },
+  "policy_sources": [
+    {
+      "revision": "df2157c82bb3a5295fa279adf1c39f885fcb95f5",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "c33b821040f3d7fda24b2fd3d6269931754c057c",
+      "sha256": "812daca76f44768968aae47f70317938ba7ad32cabda35a283c7f027c0cce5fe"
+    },
+    {
+      "revision": "df2157c82bb3a5295fa279adf1c39f885fcb95f5",
+      "path": "docs/planning/index.json",
+      "blob": "404a3d103efbf3c7c8cb81c71141d02285853b77",
+      "sha256": "cd391f39a637593aa81006804c5f4a4ad296a55bb67b6897d05ce99cc2bdb32c"
+    }
+  ],
+  "pr90_observed_status": {
+    "headRefOid": "df2157c82bb3a5295fa279adf1c39f885fcb95f5",
+    "mergeCommit": null,
+    "state": "OPEN",
+    "url": "https://github.com/tom783/sellerOrder/pull/90"
+  },
+  "child_name_shape_truth_table": [
+    {
+      "kind": "known",
+      "confirmed_name_id": "값",
+      "product_name_snapshot": "값",
+      "verdict": "shape 허용 뒤 tenant/parent/정확값 복합 FK로 실제 근거 검사"
+    },
+    {
+      "kind": "known",
+      "confirmed_name_id": "NULL",
+      "product_name_snapshot": "값",
+      "verdict": "거부: id만 NULL인 부분 NULL"
+    },
+    {
+      "kind": "known",
+      "confirmed_name_id": "값",
+      "product_name_snapshot": "NULL",
+      "verdict": "거부: snapshot만 NULL인 부분 NULL"
+    },
+    {
+      "kind": "known",
+      "confirmed_name_id": "NULL",
+      "product_name_snapshot": "NULL",
+      "verdict": "거부: known 근거 누락"
+    },
+    {
+      "kind": "legacy_unknown",
+      "confirmed_name_id": "NULL",
+      "product_name_snapshot": "NULL",
+      "verdict": "역사 보존용만 허용·자동 적용 차단"
+    },
+    {
+      "kind": "legacy_unknown",
+      "confirmed_name_id": "NULL",
+      "product_name_snapshot": "값",
+      "verdict": "거부: id만 NULL인 부분 NULL"
+    },
+    {
+      "kind": "legacy_unknown",
+      "confirmed_name_id": "값",
+      "product_name_snapshot": "NULL",
+      "verdict": "거부: snapshot만 NULL인 부분 NULL"
+    },
+    {
+      "kind": "legacy_unknown",
+      "confirmed_name_id": "값",
+      "product_name_snapshot": "값",
+      "verdict": "거부: 미상 출처와 입증된 근거의 shape 불일치"
+    }
+  ],
+  "raw_name_invariant": "테이블 간 비교: 제한 생성/추가 경로 및 부모 잠금 아래 trigger. raw_name 확인 목록은 부모 정확값 하나뿐, external_id의 명시 복수 이름과 구분",
+  "writer_sources": [
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/server/src/owner-api.ts",
+      "blob": "c48adb6ad8afaec0e36297b6272f9ee53ce6cb44",
+      "sha256": "8efa4c1f1d0ae8eb4b7cee8f2b47f1b25deb2f731de871c5d73b9ba748f8c83e"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/server/src/commands.ts",
+      "blob": "e875c8db7a0a20a9a19150a207d11bb0d8a4c1fd",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/server/src/state-changes.ts",
+      "blob": "d0bf39991b7264ea4dce5df39b59eb8ef69f2718",
+      "sha256": "bbe3fc05cd20a94c621cf704f48c6a0ec4a67d5e43aec6f3b12af4525778f318"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/server/src/transaction.ts",
+      "blob": "9b8304b343cee933862bcaf8ecf9543866ee6273",
+      "sha256": "1cc8cb7a4de322760344b5fafe098658cc5c4c1e5a0dea00858f720d734f6849"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/schema-security.json",
+      "blob": "5ccf9e13f0efe0e25f2d52cba26688b6c1283c64",
+      "sha256": "bb2df858d0d35c265109a26b8eb1ab32b93bd1df68672e6e63e0b2dace90e1bf"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/scripts/public-order-fixture.ts",
+      "blob": "47cdc4c7efea599fd614449129430694947bd6e1",
+      "sha256": "baf66c4184701c28969a464a6b96de0575d6dfa865a3b35e3380ee29d806eace"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/scripts/verify-public-order-concurrency.ts",
+      "blob": "ad2d348132e99dc6bc30c0590de715a6d924fddc",
+      "sha256": "1747652b53c93ab968dace2a2f9654ec1b4ddc787ab448722cb53d479af583d9"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/scripts/verify-g09.ts",
+      "blob": "a818984c9e3e50831e3c9de81f5a495bb4343e6d",
+      "sha256": "5ad51eab6bbffd3aac7ca23709562c15cc15b059ed36b42f041a4f952a765b9e"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/scripts/verify-supply-cost-concurrency.ts",
+      "blob": "2cc621fc897f66588f674598a9e63d609dff4489",
+      "sha256": "1f6503fec4501461caa97857df7bff7b900dbd0c7543e22dfce713285c042d89"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/migrations/20261214103000_public_order_selection.sql",
+      "blob": "882ae3d75d3cc52c4b9ec7210ae899bdb649b754",
+      "sha256": "1fca1515db4f88778363094be0219819b386d963a559f461606e5ae99538f6bc"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "docs/FUNCTIONAL.md",
+      "blob": "73baca7d66e9f6f53fcf79d25f1589bd35e74648",
+      "sha256": "127bae060449185ec57622613ace7747bf41079bcc6ab6022f7971bf2c8b4ec7"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "docs/tech/TECH_SPEC.md",
+      "blob": "e4d03dc8cb24ee907e12403beb458bfd23fee86d",
+      "sha256": "9ee40e6672ce2a6ab80cd957ba8dcc12fc5f45eff953e08c297e330a16f49747"
+    }
+  ],
+  "writer_functions": {
+    "so_insert_command_receipt": {
+      "schema_line": 1350,
+      "body_sha256": "1357a8da6d0dc3a7fbb205d30b42751439528603f0d556f3ac63e79f9d722205",
+      "lock_or_write_excerpts": [
+        "INSERT INTO command_receipts(seller_id,actor_type,actor_id,operation_kind,idempotency_key,request_digest,status,received_at)"
+      ]
+    },
+    "so_lock_mutation_roots": {
+      "schema_line": 1713,
+      "body_sha256": "b0a6e5f7bcd6f74356898d6bb37ba0151629c04a3a305ce6053e5d11cc171c11",
+      "lock_or_write_excerpts": [
+        "EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2 FOR UPDATE',r.t) INTO found_id USING so_seller_id(),r.id;"
+      ]
+    },
+    "so_mutation_propagate": {
+      "schema_line": 1780,
+      "body_sha256": "7060f029e5bb22f51b8a5ea4d3a5bcef3508b6c57f0febaa1df33aed7c602d18",
+      "lock_or_write_excerpts": [
+        "EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2 FOR UPDATE',r.root_table) USING coalesce((b->>'seller_id')::uuid,(a->>'seller_id')::uuid),r.root_id;",
+        "EXECUTE format('UPDATE public.%I SET mutation_revision=so_mutation_next(mutation_revision) WHERE seller_id=$1 AND id=$2',r.root_table) USING coalesce((b->>'seller_id')::uuid,(a->>'seller_id')::uuid),r.root_id;"
+      ]
+    },
+    "so_relational_guard": {
+      "schema_line": 2613,
+      "body_sha256": "da1902950fa027ad3b295dec9eab1e0826d2dec48b9c5e370a49741d88f5435e",
+      "lock_or_write_excerpts": []
+    },
+    "so_form_selection_guard": {
+      "schema_line": 1218,
+      "body_sha256": "14dab30be675216891c6edbae3200bd539735f2f763805afbafbf633d460bd26",
+      "lock_or_write_excerpts": []
+    },
+    "so_public_line_guard": {
+      "schema_line": 2082,
+      "body_sha256": "e5ce6e050c13a4358b09c9d9c24c3cc08ac5672db59d26e9cde4df1cd0a90724",
+      "lock_or_write_excerpts": []
+    },
+    "so_create_batch_template_snapshot": {
+      "schema_line": 963,
+      "body_sha256": "bf0ce8cb154e23d6a764d0aeb88b76320a25de36173a8e70048a34fc41f11e29",
+      "lock_or_write_excerpts": [
+        "PERFORM public.so_lock_mutation_roots(root_tables,root_ids);"
+      ]
+    },
+    "so_set_supplier_item_name": {
+      "schema_line": 2915,
+      "body_sha256": "927115058d33b4b974a318a04d08ddffc605345391d16291c1f1a60662219d2d",
+      "lock_or_write_excerpts": [
+        "PERFORM public.so_lock_mutation_roots(ARRAY['suppliers','products','sale_options'],ARRAY[p_supplier,pid,p_option]);"
+      ]
+    },
+    "so_write_option_cost": {
+      "schema_line": 3863,
+      "body_sha256": "643136e6888c985a44026f2d9f434c10bb74745739e2875e50e25a5ae69cf96b",
+      "lock_or_write_excerpts": [
+        "PERFORM public.so_lock_mutation_roots(tables_before,ids_before);",
+        "SELECT * INTO o FROM public.sale_options x WHERE x.seller_id=sid AND x.id=p_option FOR UPDATE;"
+      ]
+    }
+  },
+  "production_writer_search": {
+    "paths": [
+      "apps/worker/src/health.ts",
+      "apps/worker/src/local-safety.ts",
+      "apps/worker/src/main.ts",
+      "apps/worker/src/secrets.ts",
+      "apps/worker/src/server.ts",
+      "packages/server/src/account-leases.ts",
+      "packages/server/src/auth-cookies.ts",
+      "packages/server/src/auth.ts",
+      "packages/server/src/commands.ts",
+      "packages/server/src/consent-manifest.ts",
+      "packages/server/src/consent-repository.ts",
+      "packages/server/src/identity-sessions.ts",
+      "packages/server/src/index.ts",
+      "packages/server/src/local-identity.ts",
+      "packages/server/src/local-test-consents.ts",
+      "packages/server/src/local-test-flag.ts",
+      "packages/server/src/local-test-login.ts",
+      "packages/server/src/local-test-page.ts",
+      "packages/server/src/local-web-server.ts",
+      "packages/server/src/owner-api.ts",
+      "packages/server/src/problem.ts",
+      "packages/server/src/request-body.ts",
+      "packages/server/src/routing.ts",
+      "packages/server/src/seller-auth-api.ts",
+      "packages/server/src/state-changes.ts",
+      "packages/server/src/transaction.ts"
+    ],
+    "terms": [
+      "mapping_rules",
+      "sales_listings",
+      "order_items"
+    ],
+    "matching_lines": {},
+    "scope": "고정 main의 apps/worker/src·packages/server/src, .test.ts 제외, 동적 generic 상태 변경은 별도 인수"
+  },
+  "actual_app_table_privileges": [
+    {
+      "relname": "mapping_rules",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "order_items",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "sales_listings",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    }
+  ],
+  "schema_sources": [
+    {
+      "revision": "1810f1103fc046dedfe3054a8aa3c711717239b8",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    },
+    {
+      "revision": "ac2efdbad3a214260686272da5108018274114d1",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    },
+    {
+      "revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    }
+  ],
+  "schema_bytes_identical": true,
+  "prior_evidence_unchanged": true,
+  "static_checks": {
+    "승인입력_e01_네조건_범위고정": true,
+    "병합_API83_mainhead_바이트동일": true,
+    "draft10_필수applyFuture_구경로_그룹공백": true,
+    "기획지정판_원장투영hash_유지": true,
+    "child이름_진리표8조합_정상과거부": true,
+    "NULL별도CHECK_출처NULL차단_MATCHSIMPLE구분": true,
+    "raw이름_테이블간_제한경로_trigger_부모잠금": true,
+    "raw_external구분_부모귀속불변_퇴역거부_변이": true,
+    "DB네조건_세부문서인계_색인근거": true,
+    "현재Commands순서_미구현source경계_관찰": true,
+    "현재상태DML_루트후행_근거확인": true,
+    "전용제품writer부재_실제보안권한관찰": true,
+    "writer인수목록_기존현재순서_전환직접DML차단": true,
+    "writer목록과정렬계획_성능관문_착수선행": true,
+    "실제함수명정정_역사원문보존": true,
+    "지정schema_base_main_작업동일_새DDL없음": true,
+    "직전CI복구_attempt2_실제7잡구분": true,
+    "문서허용6경로_제품파일불변_scope구분": true,
+    "로컬링크_누락없음": true,
+    "개인경로_외국어문자없음": true
+  },
+  "static_check_count": 20,
+  "local_links_checked": 95,
+  "missing_links": [],
+  "changed_paths": [
+    "docs/contracts/DB.md",
+    "docs/db/T277-79-mapping-approval-draft.md",
+    "docs/db/T277-79-mapping-handoff.md",
+    "docs/db/T277-79-mapping-verification.md",
+    "docs/db/T277-79-writer-handoff.md",
+    "docs/db/evidence/T277-79-independent-review-inputs.json"
+  ],
+  "local_scope_not_remote_execution_claim": {
+    "code": false,
+    "server": false,
+    "local": false,
+    "contract": false
+  },
+  "previous_head_ci_recovered": {
+    "attempt": 2,
+    "conclusion": "success",
+    "headSha": "e01af5a816057d117fe64765f28a81913211b3d7",
+    "jobs": [
+      {
+        "completedAt": "2026-12-18T12:33:14Z",
+        "conclusion": "success",
+        "databaseId": 155137890658,
+        "name": "setup",
+        "startedAt": "2026-12-18T12:32:57Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:32:58Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:32:58Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:32:58Z",
+            "conclusion": "success",
+            "name": "공통 실행 마감 설정",
+            "number": 2,
+            "startedAt": "2026-12-18T12:32:58Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:00Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 3,
+            "startedAt": "2026-12-18T12:32:58Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:00Z",
+            "conclusion": "success",
+            "name": "변경 경로 판정 회귀 시험",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:00Z",
+            "conclusion": "success",
+            "name": "변경 경로 판정",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:13Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 6,
+            "startedAt": "2026-12-18T12:33:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:13Z",
+            "conclusion": "skipped",
+            "name": "문서 전용 변경",
+            "number": 7,
+            "startedAt": "2026-12-18T12:33:13Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:13Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 13,
+            "startedAt": "2026-12-18T12:33:13Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:13Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 14,
+            "startedAt": "2026-12-18T12:33:13Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:13Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 15,
+            "startedAt": "2026-12-18T12:33:13Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155137890658"
+      },
+      {
+        "completedAt": "2026-12-18T12:33:46Z",
+        "conclusion": "success",
+        "databaseId": 155138076180,
+        "name": "contract",
+        "startedAt": "2026-12-18T12:33:17Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:19Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:22Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:22Z",
+            "conclusion": "success",
+            "name": "원장·투영 문서 읽기 전용 대조",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:38Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:39Z",
+            "conclusion": "success",
+            "name": "웹 API 생성 타입 재현 검사",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:38Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:41Z",
+            "conclusion": "success",
+            "name": "OpenAPI 문법·참조 검사",
+            "number": 6,
+            "startedAt": "2026-12-18T12:33:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:43Z",
+            "conclusion": "success",
+            "name": "Job 계약 호환 시험",
+            "number": 7,
+            "startedAt": "2026-12-18T12:33:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 13,
+            "startedAt": "2026-12-18T12:33:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 14,
+            "startedAt": "2026-12-18T12:33:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 15,
+            "startedAt": "2026-12-18T12:33:44Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138076180"
+      },
+      {
+        "completedAt": "2026-12-18T12:38:23Z",
+        "conclusion": "success",
+        "databaseId": 155138076216,
+        "name": "integration",
+        "startedAt": "2026-12-18T12:33:17Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:19Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:29Z",
+            "conclusion": "success",
+            "name": "Initialize containers",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:30Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:29Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:47Z",
+            "conclusion": "success",
+            "name": "PG 17 마이그레이션",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:35:51Z",
+            "conclusion": "success",
+            "name": "DB 제약 시험(db:verify)",
+            "number": 6,
+            "startedAt": "2026-12-18T12:33:47Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:36:45Z",
+            "conclusion": "success",
+            "name": "migration checksum 검사(db:verify:migrations)",
+            "number": 7,
+            "startedAt": "2026-12-18T12:35:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:37:27Z",
+            "conclusion": "success",
+            "name": "보관·파기 검증(db:verify:retention:suite)",
+            "number": 8,
+            "startedAt": "2026-12-18T12:36:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:37:28Z",
+            "conclusion": "success",
+            "name": "스키마 차이 검사(db:schema:check)",
+            "number": 9,
+            "startedAt": "2026-12-18T12:37:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:37:28Z",
+            "conclusion": "success",
+            "name": "DB 타입 차이 검사(db:types:check)",
+            "number": 10,
+            "startedAt": "2026-12-18T12:37:28Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:21Z",
+            "conclusion": "success",
+            "name": "모의 서버 통합 시험",
+            "number": 11,
+            "startedAt": "2026-12-18T12:37:28Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:21Z",
+            "conclusion": "success",
+            "name": "격리 검증 PG 정리",
+            "number": 12,
+            "startedAt": "2026-12-18T12:38:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:21Z",
+            "conclusion": "skipped",
+            "name": "실행 범위 밖",
+            "number": 13,
+            "startedAt": "2026-12-18T12:38:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:21Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 24,
+            "startedAt": "2026-12-18T12:38:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:21Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 25,
+            "startedAt": "2026-12-18T12:38:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:22Z",
+            "conclusion": "success",
+            "name": "Stop containers",
+            "number": 26,
+            "startedAt": "2026-12-18T12:38:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:38:22Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 27,
+            "startedAt": "2026-12-18T12:38:22Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138076216"
+      },
+      {
+        "completedAt": "2026-12-18T12:34:21Z",
+        "conclusion": "success",
+        "databaseId": 155138076218,
+        "name": "e2e-smoke",
+        "startedAt": "2026-12-18T12:33:18Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:19Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:20Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:20Z",
+            "conclusion": "success",
+            "name": "브라우저 검사 상태 판정(보류·강제)",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:35Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "success",
+            "name": "Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "skipped",
+            "name": "보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)",
+            "number": 6,
+            "startedAt": "2026-12-18T12:34:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "skipped",
+            "name": "실행 범위 밖",
+            "number": 7,
+            "startedAt": "2026-12-18T12:34:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 13,
+            "startedAt": "2026-12-18T12:34:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 14,
+            "startedAt": "2026-12-18T12:34:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:18Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 15,
+            "startedAt": "2026-12-18T12:34:18Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138076218"
+      },
+      {
+        "completedAt": "2026-12-18T12:33:48Z",
+        "conclusion": "success",
+        "databaseId": 155138076274,
+        "name": "unit",
+        "startedAt": "2026-12-18T12:33:18Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:21Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:24Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:40Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "success",
+            "name": "앱 단위 시험",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:44Z",
+            "conclusion": "skipped",
+            "name": "실행 범위 밖",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:45Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 9,
+            "startedAt": "2026-12-18T12:33:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:45Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 10,
+            "startedAt": "2026-12-18T12:33:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:45Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "startedAt": "2026-12-18T12:33:45Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138076274"
+      },
+      {
+        "completedAt": "2026-12-18T12:34:12Z",
+        "conclusion": "success",
+        "databaseId": 155138076436,
+        "name": "static",
+        "startedAt": "2026-12-18T12:33:18Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:20Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:21Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:37Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:08Z",
+            "conclusion": "success",
+            "name": "정적 검사·보안 검사",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:37Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:08Z",
+            "conclusion": "skipped",
+            "name": "문서 전용 변경",
+            "number": 5,
+            "startedAt": "2026-12-18T12:34:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:09Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 9,
+            "startedAt": "2026-12-18T12:34:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:09Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 10,
+            "startedAt": "2026-12-18T12:34:09Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:34:09Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "startedAt": "2026-12-18T12:34:09Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138076436"
+      },
+      {
+        "completedAt": "2026-12-18T12:33:53Z",
+        "conclusion": "success",
+        "databaseId": 155138077685,
+        "name": "build",
+        "startedAt": "2026-12-18T12:33:18Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T12:33:19Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T12:33:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:20Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-12-18T12:33:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:31Z",
+            "conclusion": "success",
+            "name": "Run ./.github/actions/pnpm",
+            "number": 3,
+            "startedAt": "2026-12-18T12:33:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:31Z",
+            "conclusion": "success",
+            "name": "네이티브 amd64 확인",
+            "number": 4,
+            "startedAt": "2026-12-18T12:33:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:38Z",
+            "conclusion": "success",
+            "name": "앱 빌드",
+            "number": 5,
+            "startedAt": "2026-12-18T12:33:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:39Z",
+            "conclusion": "success",
+            "name": "운영 빌드 시험 로그인 404 스모크",
+            "number": 6,
+            "startedAt": "2026-12-18T12:33:38Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:39Z",
+            "conclusion": "success",
+            "name": "같은 서버 이미지의 web·worker health",
+            "number": 7,
+            "startedAt": "2026-12-18T12:33:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:51Z",
+            "conclusion": "success",
+            "name": "Caddy 문법·HTTP·WebSocket 라우팅",
+            "number": 8,
+            "startedAt": "2026-12-18T12:33:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:51Z",
+            "conclusion": "skipped",
+            "name": "문서 전용 변경",
+            "number": 9,
+            "startedAt": "2026-12-18T12:33:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:51Z",
+            "conclusion": "success",
+            "name": "Post Run ./.github/actions/pnpm",
+            "number": 17,
+            "startedAt": "2026-12-18T12:33:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:51Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 18,
+            "startedAt": "2026-12-18T12:33:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T12:33:51Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "startedAt": "2026-12-18T12:33:51Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353/job/155138077685"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/tom783/sellerOrder/actions/runs/49843440353"
+  },
+  "previous_attempt1_blockage_is_current": false,
+  "same_as_new_head_success": false,
+  "new_head_ci": "push 뒤 같은 head의 run/headSha·7잡·실행 단계를 별도 보고",
+  "repository_checks": [
+    {
+      "command": "python3 scripts/ci/check-planning.py",
+      "exit_code": 0,
+      "result": "작업 base 원장/투영/hash 일치"
+    },
+    {
+      "command": "python3 -m unittest -v scripts/ci/test_scope.py",
+      "exit_code": 0,
+      "tests_run": 7,
+      "result": "OK"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "공백 오류 없음"
+    }
+  ],
+  "worker_executed_new_DDL_data_API": false,
+  "new_model_race_performance_or_operating_validation": false,
+  "final_convergence_or_opening": false
+}
