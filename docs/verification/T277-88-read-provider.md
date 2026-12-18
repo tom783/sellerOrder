@@ -60,12 +60,13 @@ T277-72와 T277-87은 `packages/server/test/pg-fixture.ts`의 `fixture()`→`own
 | [general-http-03](evidence/T277-88-general-http-03.log) |31건 성공·실패0·건너뜀0 | 일반 최초 집계·두 count 고정, 양방향 root400, native count CHECK23514/상세 있는 PG 오류 비노출, 일반 410/400/정리와 부분 SCR503 |
 | [general-http-04](evidence/T277-88-general-http-04.log) |상품 snapshot13건 성공·실패0·건너뜀0 | 위 범위+일반 최초 업무 순번/새 root 변경, 명시/생략 기간·q/판매처/groupBy/정렬 변경400, 현재 세션 회수401 |
 | [v2-final-01](evidence/T277-88-v2-final-01.log) | DB 적용·db:verify·schema/type·전체 migration·initial upgrade 성공 뒤 보관 하네스 진입 실패 | 기존 `/tmp/sellerorder-t27726-*` 안전 경로 조건을 실행기가 충족하지 못한 실패. DB 검증 스크립트는 그대로 두고 V2 전용 새 임시 경로를 맞췄다. 전체 V2 성공으로 판정하지 않음 |
+| [v2-final-02 원본](evidence/T277-88-v2-final-02.json) · [표시 로그](evidence/T277-88-v2-final-02.log) | clean c72547c의 전수 명령35개 모두 exit0 | 단위192·통합76(이 공급자 실제 HTTP32 포함)·계약387·기존 Chromium smoke77건 성공, 실패0·건너뜀0. DB 적용/제약·schema/type·migration/initial·보관4경로·정적/보안·빌드·운영/runtime smoke·기획/CI 범위 검사 포함 |
 
 초기 salt-home-01/retention-01은 homeSnapshot 단독 요청을 허용한 parser 빈칸을 발견하기 전 이력이다. 승인 HomeSnapshot parameter의 homeFilter 동반 조건을 parser/fixture에 반영했고 현재 판정에는 승계하지 않는다. retention-02/진단 실행은 실제 오늘 차수의 scheduled_at/delivered_at이 JS Date에서 밀리초로 잘려 DB guard23514가 난 실패 원본이다. writer를 INSERT SELECT로 바꿔 원천 시각을 DB 안에서 그대로 복사했고 등록순서도 native 마이크로초 비교를 보존했다. JSON에는 원 stdout/stderr, 표시 로그에는 줄 말미 공백만 정리한다.
 
 R168의 실제 count CHECK는 app RLS에서 tuple DETAIL을 숨긴다. 제약 이름/SQLSTATE를 확인하고 같은 정상 인증 HTTP에서 상세를 가진 PostgreSQL23502 fault도 발생시켜 응답과 일반 로그가 payload를 복사하지 않음을 구분해 확인했다. DB 오류 메시지/DETAIL/SQL 인자는 판정과 로그에 쓰지 않는다.
 
-전체 V2·PR 현재 head와 같은 CI7잡·공동 독립 DB/API/BE 인수는 아래 최종 기록으로 추가한다. 국소 검증이나 기존 e2e-smoke를 T277-72의 최종 상품 Chromium 검증으로 확대하지 않는다.
+전체 V2는 성공했다. [최종 소스 대조](evidence/T277-88-final-source-check.json)는 실행 시작의 소스 SHA256 전부와 종료 후 파일이 같고 DB 작성 트리 바이트도 보존됨을 확인한다. 이후 커밋은 이 실행 증거와 검증 문서만 추가한다. 최종 PR head와 같은 원격 CI7잡·공동 독립 DB/API/BE 인수는 아직 별도 조건이며, run headSha와 PR head가 같은지는 PR 본문/조정자 인수 기록에서 최종 대조한다. 기존 e2e-smoke는 T277-72의 최종 상품 Chromium 검증으로 확대하지 않는다.
 
 중간 head7996917의 [CI 실행](https://github.com/tom783/sellerOrder/actions/runs/50369810597)은 계약 설명의 조사 차이로 contract386성공/1실패였다. 기존400/410 재동기화 의미를 유지하며 “같은 필터로 첫 페이지” 문구와 생성 주석을 맞춘 뒤 국소 계약387건 성공을 확인했다. 이 중간 head의 Chromium smoke77건 성공·실패0·건너뜀0은 기존 DB 없는 앱 오류/탐색 시험이며 실제 상품 브라우저 인수의 대체가 아니다.
 

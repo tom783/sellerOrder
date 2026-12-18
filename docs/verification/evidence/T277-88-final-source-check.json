@@ -1,0 +1,24 @@
+{
+  "source_head": "c72547c4201e12b19cacb131b5b4d03266ae0b84",
+  "source_files": 274,
+  "source_hash_mismatches": [],
+  "commands": 35,
+  "exit_zero": 35,
+  "failed": 0,
+  "skipped_commands": 0,
+  "unit_tests": 192,
+  "integration_tests": 76,
+  "provider_http_cases": 32,
+  "contract_tests": 387,
+  "e2e_smoke_tests": 77,
+  "test_failures": 0,
+  "test_skips": 0,
+  "db_author_tree_equal": true,
+  "main_included": true,
+  "remaining": [
+    "최종 증거 커밋과 PR head가 일치하는 원격 CI7잡",
+    "개발 총괄을 통한 독립 BE/DB/API 공동 인수",
+    "T277-95 확인 금액 producer/reader 후속",
+    "T277-87 홈 네 HTTP/화면과 T277-72 최종 실제 상품 Chromium 인수"
+  ]
+}
