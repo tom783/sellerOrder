@@ -1,0 +1,2 @@
+$ node scripts/web-api-types.ts --check
+$ node scripts/web-tokens.ts --check

@@ -1,0 +1,5 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell@tom783/T277-83-home-product-shell:5b2dd54(dirty 1) · 커밋 2026-12-19 00:02 · 빌드 2026-12-19 00:03 · 관찰 2026-12-19 00:03 KST
+- 원격 origin/tom783/T277-83-home-product-shell: 앞섬 13 / 뒤처짐 0 (원격 기준이 아니면 fetch 후 다시)
+- 빌드 apps/web/.next: 2026-12-19 00:03 · build-info sha 2b1f2ea(HEAD와 다름 → 옛 빌드)
+- CI(5b2dd54): 이 sha의 원격 run 없음 → 'CI 통과'라고 쓰지 않는다
+- 포트 59577: 이 작업 폴더의 서버(pid 84716)
