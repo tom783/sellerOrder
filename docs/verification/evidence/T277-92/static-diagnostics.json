@@ -1,0 +1,38 @@
+[
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 25,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  },
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 26,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  },
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 45,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  },
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 58,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  },
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 62,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  },
+  {
+    "RuleID": "generic-api-key",
+    "File": "/repo/docs/verification/evidence/T277-92/source.json",
+    "StartLine": 63,
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations."
+  }
+]

@@ -40,9 +40,11 @@ Node 26.15.0·pnpm 12.29.0에서 실행했다. 첫 후보의 전체 검사 후 �
 | production·standalone | [전체 production 빌드](evidence/T277-92/build.log) · [production 시험 로그인 비활성 3상태](evidence/T277-92/build-smoke.log) 성공 |
 | 생성물·기획 | [토큰·API 타입 재현](evidence/T277-92/generated.log) · [기획 원장·부록 일치](evidence/T277-92/planning.log) |
 | 문서·OpenAPI | [디자인 오류 0·경고 0](evidence/T277-92/design-check.log) · [OpenAPI 유효·기존 경고 14](evidence/T277-92/openapi.log) |
-| 정적·보안 | [audit 취약점 0](evidence/T277-92/audit.log) · [CI scope 회귀](evidence/T277-92/ci-scope.log). 최종 증거 커밋의 actionlint·Gitleaks는 PR 본문에 별도 기록 |
+| 정적·보안 | [audit 취약점 0](evidence/T277-92/audit.log) · [CI scope 회귀](evidence/T277-92/ci-scope.log) · [actionlint 성공·Gitleaks 탐지 0](evidence/T277-92/static.log). `bash scripts/ci/static.sh`를 증거 포함 커밋 f8cbb51에서 실행. [Dockerfile 미구현 보류](evidence/T277-92/static-summary.md) 유지 |
 
 메뉴 회귀는 마우스 hover 지연·교차 포인터/초점·Escape 후 내부 Tab·외부 재진입, 터치 버튼 Enter/Space·토글·바깥 탭·항목 선택·Escape 후 정상 첫 탭, 배지 양수/0/미지원·이름·색·위치, 경계·동작 줄이기와 모든 셸 소비자를 포함한다. 브라우저 시험과 캡처는 **Chromium 모의**이며 실제 터치 기기·실제 화면 낭독기 시험은 수행하지 않았다. 접근 가능한 이름·상태·설명 연결은 브라우저 DOM과 역할 조회로 확인했다.
+
+초기 정적 검사에서는 API 관련 파일 이름 바로 옆의 SHA-256 지문 6개가 generic-api-key로 탐지됐다. [탐지 위치](evidence/T277-92/static-diagnostics.json)를 보존하고 source manifest를 `{path, sha256}` 배열로 바꿔 경로와 지문을 별도 줄에 두었다. 값과 캡처는 동일하며 검사 예외·시크릿 값·중복 지문 보고서를 추가하지 않았다. 재검사 탐지 0이다.
 
 ## 화면 메모 카드
 
