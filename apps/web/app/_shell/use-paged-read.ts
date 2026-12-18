@@ -5,8 +5,7 @@ import { readApi, ReadFailure } from "./api.ts";
 import type { ReadState } from "./use-api-read.ts";
 
 type Page = { items: { id: string }[]; nextCursor: string | null; hasMore: boolean; asOf: string };
-const sameAsOf = <T extends Page>(a: T, b: T) => a.asOf === b.asOf;
-export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, sameSnapshot: (a: T, b: T) => boolean = sameAsOf, onExpire?: () => void) {
+export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: () => void) {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState("");
   const key = `${url}|${version}`;
@@ -36,7 +35,7 @@ export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, 
     try {
       const page = await readApi(`${next.pathname}${next.search}`, schema, signal);
       if (signal.aborted) return;
-      if (!sameSnapshot(state.data, page)) throw new ReadFailure("목록 기준이 바뀌었습니다.", true, 0, true);
+      if (sameSnapshot && !sameSnapshot(state.data, page)) throw new ReadFailure("목록 기준이 바뀌었습니다.", true, 0, true);
       const seen = new Set(state.data.items.map(item => item.id));
       setResult({ key, state: { status: "ready", data: { ...state.data, nextCursor: page.nextCursor, hasMore: page.hasMore, items: [...state.data.items, ...page.items.filter(item => !seen.has(item.id))] } } });
       setPageStatus({ key, loading: false });
