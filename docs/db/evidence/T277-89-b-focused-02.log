@@ -1,0 +1,147 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db · head d7b4b75ec46d0804bb5921711f32bad4b96c55b6 · 전용 PG17 /tmp/sellerorder-t27726-t27789-szg2op7m · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t27789-szg2op7m/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t27789-szg2op7m/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t27789-szg2op7m/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t27789-szg2op7m/data -l /tmp/sellerorder-t27726-t27789-szg2op7m/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_read
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 381.987667ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.376292ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 113.326417ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 72.970958ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.195917ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 631.125µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.255917ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.43425ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.744959ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.069833ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.8665ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.744959ms
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:record
+schema.sql·역할/ACL·migration checksum snapshot 기록
+$ node scripts/schema-snapshot.ts --record
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types
+Kysely 타입 107개 테이블 생성
+$ node scripts/generate-types.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db exec node scripts/verify-read-snapshots.ts
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 410.100833ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.272166ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.731291ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 63.678916ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.082375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 649.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.699042ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.146459ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.741958ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.759416ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.90375ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 27.573667ms
+/Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: record "new" has no field "checkpoint_id"
+    at /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async insert (file:///Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/db/scripts/g11-fixture.ts:12:11)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/db/scripts/verify-read-snapshots.ts:59:3 {
+  length: 268,
+  severity: 'ERROR',
+  code: '42703',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: `SQL expression "TG_TABLE_NAME='read_snapshot_coverage' AND NEW.checkpoint_id IS NOT NULL"\n` +
+    'PL/pgSQL function so_read_snapshot_guard() line 39 at IF',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '5641',
+  routine: 'plpgsql_exec_get_datum_type_info'
+}
+
+Node.js v26.15.0
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/db
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27726-t27789-szg2op7m/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

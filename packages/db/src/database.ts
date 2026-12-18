@@ -1154,6 +1154,128 @@ export interface PurchaseOrdersTable {
   template_snapshot_id: string | null;
 }
 
+export interface ReadSnapshotConnectionRowsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  sales_source_id: ColumnType<string, string, never>;
+  key_domain: ColumnType<"external_id" | "raw_name", "external_id" | "raw_name", never>;
+  key_digest: ColumnType<Buffer, undefined, never>;
+  representative_listing_id: ColumnType<string, string, never>;
+  display_product_name: ColumnType<string, string, never>;
+  option_text: ColumnType<string, string, never>;
+  position: ColumnType<string, string, never>;
+  waiting_order_count: ColumnType<string, string, never>;
+  members: ColumnType<JsonValue, JsonValue, never>;
+}
+
+export interface ReadSnapshotCoverageTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  dataset: ColumnType<"products" | "tasks" | "dispatches" | "sales" | "connection_rows", "products" | "tasks" | "dispatches" | "sales" | "connection_rows", never>;
+  state: ColumnType<"complete" | "partial" | "uncollected", "complete" | "partial" | "uncollected", never>;
+  observed_as_of: ColumnType<Date | null, Date | null | undefined, never>;
+  stale: ColumnType<boolean, boolean, never>;
+  checkpoint_id: ColumnType<string | null, string | null | undefined, never>;
+  scope_id: ColumnType<string | null, string | null | undefined, never>;
+  operation_kind: ColumnType<string | null, string | null | undefined, never>;
+  last_complete_until: ColumnType<Date | null, Date | null | undefined, never>;
+  last_success_at: ColumnType<Date | null, Date | null | undefined, never>;
+}
+
+export interface ReadSnapshotDispatchItemsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  batch_id: ColumnType<string, string, never>;
+  order_item_id: ColumnType<string, string, never>;
+  product_id: ColumnType<string | null, string | null | undefined, never>;
+  sale_option_id: ColumnType<string | null, string | null | undefined, never>;
+}
+
+export interface ReadSnapshotDispatchesTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  batch_id: ColumnType<string, string, never>;
+  scheduled_at: ColumnType<Date, Date, never>;
+  batch_state: ColumnType<string, string, never>;
+  sent: ColumnType<boolean, boolean, never>;
+  delivery_attempt_id: ColumnType<string | null, string | null | undefined, never>;
+  delivery_event_id: ColumnType<string | null, string | null | undefined, never>;
+  delivered_at: ColumnType<Date | null, Date | null | undefined, never>;
+}
+
+export interface ReadSnapshotProductsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  product_id: ColumnType<string, string, never>;
+  product_name: ColumnType<string, string, never>;
+  normalized_name: ColumnType<string, string, never>;
+  last_checked_at: ColumnType<Date | null, Date | null | undefined, never>;
+  registered_position: ColumnType<string, string, never>;
+  urgent_position: ColumnType<string, string, never>;
+  work_position: ColumnType<string, string, never>;
+  work_revenue: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
+  display_revenue: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
+}
+
+export interface ReadSnapshotTasksTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  action_key: ColumnType<string, string, never>;
+  target_kind: ColumnType<"mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope", "mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope", never>;
+  target_id: ColumnType<string | null, string | null | undefined, never>;
+  target_key: ColumnType<Buffer, undefined, never>;
+  operation_kind: ColumnType<string | null, string | null | undefined, never>;
+  category: ColumnType<"발주·상품" | "송장" | "연결·실행기" | "클레임", "발주·상품" | "송장" | "연결·실행기" | "클레임", never>;
+  relation: ColumnType<"product" | "unlinked_sale" | "unrelated", "product" | "unlinked_sale" | "unrelated", never>;
+  urgent: ColumnType<boolean, boolean, never>;
+  due_at: ColumnType<Date | null, Date | null | undefined, never>;
+  position: ColumnType<string, string, never>;
+  product_ids: ColumnType<string[], string[] | undefined, never>;
+  exception_ids: ColumnType<string[], string[] | undefined, never>;
+  listing_ids: ColumnType<string[], string[] | undefined, never>;
+  job_ids: ColumnType<string[], string[] | undefined, never>;
+}
+
+export interface ReadSnapshotTokensTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string | null, string | null | undefined, never>;
+  kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
+  expires_at: ColumnType<Date, undefined, never>;
+  forget_at: ColumnType<Date, undefined, never>;
+  scope_digest: ColumnType<Buffer, undefined, never>;
+  scope_token_id: ColumnType<string | null, string | null | undefined, never>;
+  request_digest: ColumnType<Buffer | null, Buffer | null | undefined, never>;
+  period_from: ColumnType<Date | null, Date | null | undefined, never>;
+  period_to: ColumnType<Date | null, Date | null | undefined, never>;
+  sort: ColumnType<"urgent_first" | "registered" | "work_priority" | null, "urgent_first" | "registered" | "work_priority" | null | undefined, never>;
+  after_position: ColumnType<string | null, string | null | undefined, never>;
+}
+
+export interface ReadSnapshotsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  actor_user_id: ColumnType<string, string, never>;
+  kind: ColumnType<"home" | "sales" | "connection_rows", "home" | "sales" | "connection_rows", never>;
+  visibility_digest: ColumnType<Buffer, Buffer, never>;
+  as_of: ColumnType<Date, undefined, never>;
+  expires_at: ColumnType<Date, undefined, never>;
+  work_from: ColumnType<Date, undefined, never>;
+  work_to: ColumnType<Date, undefined, never>;
+  display_from: ColumnType<Date | null, Date | null | undefined, never>;
+  display_to: ColumnType<Date | null, Date | null | undefined, never>;
+  connection_token_id: ColumnType<string | null, string | null | undefined, never>;
+  connection_row_count: ColumnType<string | null, undefined, never>;
+  build_xid: ColumnType<string, undefined, never>;
+  mvcc_snapshot: ColumnType<string, undefined, never>;
+}
+
 export interface ReconsentCommandReceiptsTable {
   id: Generated<string>;
   user_id: string;
@@ -1696,6 +1818,14 @@ export interface Database {
   product_schedules: ProductSchedulesTable;
   products: ProductsTable;
   purchase_orders: PurchaseOrdersTable;
+  read_snapshot_connection_rows: ReadSnapshotConnectionRowsTable;
+  read_snapshot_coverage: ReadSnapshotCoverageTable;
+  read_snapshot_dispatch_items: ReadSnapshotDispatchItemsTable;
+  read_snapshot_dispatches: ReadSnapshotDispatchesTable;
+  read_snapshot_products: ReadSnapshotProductsTable;
+  read_snapshot_tasks: ReadSnapshotTasksTable;
+  read_snapshot_tokens: ReadSnapshotTokensTable;
+  read_snapshots: ReadSnapshotsTable;
   reconsent_command_receipts: ReconsentCommandReceiptsTable;
   retention_steps: RetentionStepsTable;
   runner_commands: RunnerCommandsTable;

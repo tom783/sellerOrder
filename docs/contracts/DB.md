@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.15 승인 규칙 저장 검토안
+# sellerOrder DB 계약 — 0.1.0-draft.17 조회 snapshot 독립 수명 교정판
+
+> T277-89/R146·R147·R152·R153의 현재 조회 저장 계약은 **§18**이다. SCR-05의900초·24시간은 R153의 **새 독립 규칙**이며 기존값 재사용이 아니다. B안·생성 재시도·범위 검사 교정과 실제 DB/CI·독립 검수·운영 적용은 [검증 기록](../db/T277-89-snapshot-verification.md)에서 구분한다. 기존 §1~17의 정책·저장 원본을 소급 변경하지 않는다.
 
 > T277-79의 §17은 **제안 7·최종 수렴 전**이다. 기존 C안/FK·필수4건을 유지하고 남은 잠금 순서 충돌은 R130 정본을 따르는 안으로 수정했다. #90은 main20e70fdb로 병합됐으며 관련 정책/전이/사례는 이전 지정df2157c8와 같다. 새 수정 head CI7잡 실제 성공·개발 총괄 재검수가 남았다. 작업 base는 #81 병합 ac2efdb, 지정 schema1810f11과 base/작업 schema.sql은 동일하다. [검토 기록](../db/T277-79-mapping-verification.md)과 [변경안](../db/T277-79-mapping-approval-draft.md)에 근거를 둔다. DDL·데이터·API/BE 변경과 기능 개방은 없다.
 
@@ -1923,3 +1925,70 @@ R114/R116의 source→root 제안은 역사 회신으로 보존하되 현재 계
 제안7은 검수89e5ba9e의 필수4건/C안/FK를 유지하고 남은 잠금 순서 한 건을 R130 정본으로 일원화했다. #90 main20e70fdb와 지정df2157c8의 관련 정책 동치도 대조했다. 남은 선행은 새 수정 head 필수CI7잡 실제 성공·개발 총괄 같은 head 재검수·후속 DB/BE 소비 인수다. 직전89e5ba9e run50309062731의 실제7잡 성공은 새 head에 승계하지 않는다. 실제 PG17 신규 모델/잠금·seller 직렬화 성능은 후속 V2 대상이며 정본/공유 helper·계정/workflow/예산/결제는 바꾸지 않는다. 같은 브랜치에서 회신을 반영하고 원장 완료·병합·DDL·개방은 하지 않는다.
 
 핵심 가치 점검: 상품→판매 옵션→판매처별 판매 구조 유지(P1/P2), 승인 대상은 판매자 상품의 옵션(P3), 연결 필요에서 전체 연결과 다음 동일값 적용으로 반복 작업을 줄임(P4/P7), 권한 없는 기존 연결 변경 정책은 기획에 반환, 금액/손익 정책 변경 없음(P6), 기발주 묶음 내역·snapshot 보존(P8).
+
+<a id="18-t277-89-홈목록-snapshot-저장--r146r147"></a>
+
+## 18. T277-89 홈·목록 snapshot 저장 — R146·R147·R152·R153
+
+### 18.1 입력·승인·소비 선행
+
+지정 API [#83](https://github.com/tom783/sellerOrder/pull/83)·[#95](https://github.com/tom783/sellerOrder/pull/95)의 §16·17과 Q01/Q03/Q04/Q06/Q08, G09 H행/§12.4~5를 소비한다. R144 처리 대상은 [#97](https://github.com/tom783/sellerOrder/pull/97) 병합 `d7b4b75`와 직접 대조했다. R146은 B안·최초900초 비연장·서명키 없음·기존 cleanup·읽기 종류/Job 원천 및 fileKind 분리를 승인했다. R147은 만료+24시간까지410, 그 뒤 확인 불가 UUID400을 승인했다. 이 기술 승인은 오너의 정책/운영 DB 실행 승인으로 확대하지 않는다.
+
+R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지만 조건부 승인이다. [API #98](https://github.com/tom783/sellerOrder/pull/98) 병합 `a9aed1dd995363e8c2081285a4533387159f54f6`는900초·24시간을 home/sales에만 적용했다. [SCR-05 조사](../db/T277-89-r152-scr05-retention-findings.md)에서 별도 승인값/기존 저장이 없음을 확인했고, **R153이 SCR-05 최초 DB asOf+900초 비연장·만료 이력+24시간 안410/뒤 확인 불가400을 새 독립 규칙으로 승인했다.** API에서 home과 공유하는 것은 최초 DB asOf 시각뿐이고 payload/token/cursor의 root·물리 수명·판별 근거·정리는 분리한다. 이 DB 구현의 단일 RR transaction/build_xid/MVCC 진단은 같은 최초 자료를 만들기 위한 내부 경계이며 새 공개 식별자/공통 MVCC API 조건이 아니다. 일반 cursor는 이번 대상이 아니다. API author의 [R153 API102](https://github.com/tom783/sellerOrder/pull/102) head `0c169c0d89449b0c35676c9043c88b6617b24f01`·병합 `f664be4698f27263828ce212fac05f92f10e2168`을 인수했다. §16/17·OpenAPI snapshotRetention·검증 기록을 직접 대조했으며 해당 head의 원격7잡 [50348490374](https://github.com/tom783/sellerOrder/actions/runs/50348490374)은 성공했다. API 선병합 조건은 충족했고 이 PR의 새 head 독립 변경분 재검수는 별도다.
+
+**공유 경계:** homeSnapshot은 전체 처리 줄·오늘 차수·상품 구성원과 정렬 순서를 고정한다. 그 token을 들고 임의 from/to로 `listProducts`를 호출할 때 **표시 매출은 그 요청 transaction의 현재 읽기**이고 응답 asOf는 그 시각이다. 최초 home MVCC로 소급하지 않고, 새 매출 읽기로 원 snapshot의 만료를 연장하지 않는다. work_priority의 고정30일 정렬 근거·순서는 최초판을 유지한다. **salesSnapshot은 첫 요청의 표시 기간·전체 상품 행과 합계**를 같은 별도 읽기 경계에 고정한다. API.md의 이 구분과24시간 끝단 명시는 T277-90/API author 소유이며 그 개정판과 저장판을 대조한 뒤 T277-88 공급자가 소비한다. 이번 PR은 API·repository·HTTP·seed/fixture·CI를 구현하지 않는다.
+
+### 18.2 최소 저장과 원본 경계
+
+물리 원본은 `20261219010000_read_snapshots.sql`이다. 기존11개 migration을 보존하고 새8개 표를 확장한다. A안의 전체 결제 fact·원 주문 본문·수취인·암호문·q·임의 예외 JSON은 저장하지 않는다. 필요한 상품 카탈로그 표시/검색·정렬 근거와 UUID 구성원, 닫힌 숫자 집계만 보존한다. 새 키/서명·큐·cron·외부 저장소는 없다.
+
+| 저장 | 고정 값과 불변식 | 소비/보장 경계 |
+| --- | --- | --- |
+| `read_snapshots` | seller/actor·visibility digest·home/sales/connection_rows의 독립 root·DB as_of/expires_at·KST 정렬30일·sales 표시기간·build_xid/MVCC 표식 | REPEATABLE READ 또는 SERIALIZABLE에서 생성. DB가 각 root의900초를 발급, 후속 UPDATE 금지. home은 최초 동일 asOf/xid/actor의 SCR token UUID와 확인된 전체 수 요약만 복사하고 FK로 연결하지 않음. source가 불완전하면 요약 수는NULL·필수 응답 조립은 기존503. as_of는 transaction 기준시각이며 MVCC 표식은 재사용 가능한 exported snapshot이 아님 |
+| `read_snapshot_tokens` | 독립 home/SCR-05/product_sales UUID, cursor operation/원 token 참조·요청 지문·최초 기간/정렬·순번·scope_digest | 같은 최초 경계의 **서로 다른 root**에 발급하고 자기 root의 만료 비연장. parent 삭제 뒤 payload FK/순번만 제거. actor/visibility/요청의 비가역 검증값, 원 token UUID 복사·요청 digest·비민감 기간/정렬은24시간 안 범위 검사/생략 복원을 위해 보존. 원 token 참조에도 FK를 두지 않아 정리 순서를 결박하지 않음 |
+| `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
+| `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번 | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
+| `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
+| `read_snapshot_connection_rows` | source/두 식별영역·정확키 digest·표시/옵션 원문·순번·영향 주문 수·전체 listing ID/당시 mapping_state | members는 허용 두 키만 갖는 닫힌 JSON. source/정확값/상태·중복·연결 필요 존재를 DB 대조. 원문 key를 token에 넣지 않음. 전체 대상 누락 여부·대표 최종 ID 선택·실제 검색/정렬 codec은 BE 인수 |
+| `read_snapshot_coverage` | dataset별 complete/partial/uncollected·실제 기준시각/stale·선택 checkpoint/scope/operation/완료범위/성공시각 | 같은 seller FK·당시 checkpoint 값 일치. 현재 조회시각을 수집 성공시각으로 복사하지 않음. 근거 없는 complete/known0을 자동 생성하지 않으며 모든 source의 완전성 판정은 BE 책임 |
+
+집계 JSON은 `sales_amount/supply_cost_amount/sales_less_supply_cost/unknown_amount_count/missing_cost_sale_count/cancel_count/return_count/stale`만 허용한다. 금액은 KRW 안전 정수·차액만 음수 허용, NULL은 미상이고0은 수치다. 공급가/차액의 nullable 쌍은 일치한다. 차액을 전체 매출−일부 공급가로 재계산하지 않으며 §14의 결제시점 resolver로 같은 판매 부분집합의 차액을 먼저 계산해 저장한다. 기간/asOf는 root를 재사용한다. 행과 전체 합계의 안전정수 초과 처리·null 합산·coverage는 기존 API 의미대로 공급자가 검증한다.
+
+root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commit 시 해당 root의 namespace/coverage가 없으면 전체 거부한다. SCR root/payload/coverage/token을 먼저 완성한 뒤 home이 동일 최초 경계의 token/전체 수만 복사한다. 복사 뒤 집합이 달라져 전체 수가 바뀌면 commit을 거부한다. home↔SCR에는 FK/CASCADE가 없고 각 root의 삭제는 자기 payload/token만 처리한다. 이는 원천 전체를 빠짐없이 읽었다는 증명과 다르다. 기존 domain root/mutation_revision·사건/outbox를 변경하지 않는 임시 read model이며 읽기 UUID는 쓰기 capability가 아니다. 모든 표 FORCE RLS·app은 현재 seller/actor의 SELECT/INSERT만, UPDATE/DELETE는 없다. 현재 인증/필수 동의/종료/fence·활성/가림 digest의 원천 계산은 BE 공통 경계다. GUC는 그 신뢰된 서버 문맥을 전달할 뿐 인증이 아니다.
+
+**R152 생성 경합/재시도 인수:** §12.1 정본의 writer rank/UUID 순서(상품→옵션→판매→상품주문→차수 등)는 유지한다. 생성 INSERT의 FK 검사 KEY SHARE는 상품·item 등 여러 원천을 그 반대 순서로 잡을 수 있어 writer FOR UPDATE와40P01이 나고, 고정 RR에서 참조 root가 갱신되면40001이 날 수 있다. 읽기 생성의 전체 구간에 한해 두 코드는 실패로 rollback 후 **최초 포함 최대3회(자동 재시도2회)** 새 transaction/새 MVCC에서 현재 인가부터 home/SCR 또는 sales 전체를 다시 구축한다. 같은 깨진 transaction/savepoint에 INSERT를 이어가거나 부분 집합을 재사용하지 않는다. 실패 attempt의 root·payload·token은 모두 rollback되고 commit 전 UUID/부분 응답을 발급하지 않는다. 기존 statement10초·idle5초 제한 및 HTTP 요청의 총 시간 예산을 넓히지 않으며 먼저 소진된 예산/횟수에서 기존503 TEMPORARILY_UNAVAILABLE(retryable=true)로 끝낸다. 이 상한은 snapshot 생성 전용 인수 계약이고 Job의1/2/4분·3회 제안과 다르다. 다른 제약/인가/만료 오류나 원 사용자 CAS40001→412를 이 자동 재시도로 삼지 않는다. BE 구현은 T277-88 소유이며 DB 검증은 두 코드의 실제 root 갱신 경합·전체 rollback·새 MVCC 재구축을 증명한다.
+
+### 18.3 보존·오류·정리 결정표
+
+| 대상/시점 | 확정 기준 | DB/BE 경계 |
+| --- | --- | --- |
+| 최초 집합·날짜 | DB transaction as_of·그 KST 날짜, 같은 MVCC 자료 | KST 자정/매출/할 일 갱신으로 후속 membership·순번·work30일을 다시 만들지 않음 |
+| 유효 창 | home/sales는 R146, 독립 SCR-05는 **새 R153**의 `expires_at=각 최초 as_of+900초`, 연장 없음 | 현재 인가 먼저, 같은 seller/actor/namespace·visibility 및 cursor 요청지문 대조. 만료 전후 모두 범위 변경/위변조/잘못된 UUID는400 INVALID_CURSOR |
+| 만료 | fresh DB clock `>=expires_at`이고 `<expires_at+86400초` | 알고 있는 같은 seller/종류의 발급 UUID는410 CURSOR_EXPIRED. cursor/snapshot 모두 전체 재조회. 임의 미발급 UUID를410으로 만들지 않음 |
+| tombstone 끝 | fresh DB clock `>=expires_at+86400초` | row가 아직 남아 있어도400 INVALID_CURSOR. 유한 기록 제거 뒤 과거 발급과 미발급을 구별하지 못하는24시간 재동기화 한계이며 무기한410 보장이 아님 |
+| payload 정리 | 현재 seller·만료 parent만, `(seller_id,expires_at,id)` 색인·FOR UPDATE SKIP LOCKED·호출당 parent1..1000 | home/SCR/sales를 각자 삭제→자기 고정 자식 CASCADE→자기 token의 parent FK/순번 제거를 원자 처리. scope 검증/생략 복원의 비민감 binding만 남기고 domain 자료/backfill/예외는 삭제하지 않음 |
+| tombstone 정리 | parent 없는 token 중 forget_at 도래분만 `(seller_id,forget_at,id)` 부분 색인·별도1..1000 상한 | 늦은 정리가24시간 계약을 늘리지 않음. app/일반 공개 호출에는 정리 EXECUTE 없음 |
+| 읽기/정리 경합 | `so_lock_read_snapshot`이 parent FOR SHARE 후 fresh clock 재검사, 전체 페이지를 같은 transaction에서 조립 | parent 먼저 잠그는 순서를 공유. 읽기 우선이면 정리가 skip, 정리 우선의40001은 전체 읽기 rollback/retry 후410/400 재판정. 부분 목록/합계 반환 금지 |
+
+`so_lock_read_snapshot(uuid,kind,visibilityDigest,requestDigest?)`는 저장 경계 primitive다. SQLSTATE22023은 token/범위 불일치, P0002는 올바른 범위의 기록 창 안 만료이며 HTTP 투영은 BE가 한다. 현재 세션401/403과 요청 문법을 먼저 적용한다. cursor의 request_digest에는 operation·정규화 q·from/to·salesChannel·groupBy·sort·homeFilter/task filter/scope/category·원 snapshot을 canonical하게 묶고 limit는 제외한다. sales token 자체도 첫 표시기간/정렬 지문에 결박한다. 발급 때 actor UUID/visibility/요청지문의 고정32byte SHA-256 검증값을 scope_digest로 만들며 payload 삭제 뒤에도 **범위 검증→fresh clock/만료 판정** 순서다. 새 서명키는 없고 tombstone에 원 actor UUID·visibility·q 원문을 복제하지 않는다. 요청 지문은 원문이 아닌32byte hash다.
+
+기간/snapshot query 생략을 최초 값으로 복원해야 하므로 `so_read_cursor_binding(uuid,kind,currentVisibility)`가 현재 actor/visibility를 검증한 뒤 원 token UUID·첫 기간·정렬만 내부 BE에 제공한다. 이것은 payload/목록/성공 응답이나 새 HTTP operation이 아니다. caller는 생략된 binding을 복원하고 명시 query를 반영해 현재 지문을 다시 계산한 뒤 `so_lock_read_snapshot`을 호출한다. 바뀐 q/기간/정렬/snapshot은 만료 후에도400, 원 binding은410이며24시간 도달 후에는 binding helper 자체도400이다. 명시 query를 저장값으로 덮어쓰거나 저장된 원 요청 hash를 그대로 재전달해 범위 검사를 우회하지 않는다. 함께 보낸 token도 원 scope와 대조한다. 비민감 binding은 같은 forget_at에 삭제하므로 보존 창/수명 연장은 없다. q/token/PII를 일반 로그/이력/Referer/오류에 남기지 않는 조건과 일반 목록 cursor의 범위 제외는 유지한다.
+
+### 18.4 Q01/Q03/Q04/Q06/Q08 조회 키 대응
+
+| 원천/키 | 조회 조립 | 동치/결손 경계 |
+| --- | --- | --- |
+| Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
+| Q03 `sales_listings`의 seller/source·외부ID 유무별 원문 정확키 | 전체 구성원→발견됨/제안있음 존재→전체 표시줄/수·순번, 최초 경계만 home과 같은 독립 SCR-05 root/token | 재확인필요-only는 SCR-05 수에서 제외하되 홈 처리 줄은 현재 처리 근거에 따라 포함. 저장행수/페이지길이를 전체 줄수로 쓰지 않음 |
+| Q04 `orders.paid_at/ordered_at`, item의 원 매출/확정취소·반품·재발송·§14 공급가 resolver | home listProducts 표시기간은 현재 읽기. sales root는 최초 기간 전체 상품별 Revenue와 전체 totals 고정 | 미연결/현재 목록 밖 거래는 Dashboard seller 합계와 sales totals 범위가 다를 수 있음. 원 거래 사본·최신 공급가 소급 없음 |
+| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→오늘 KST membership | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지 |
+| Q08 typed cause+모든 `exception_targets`→item→option→product | R144 차수(무응답·카톡 전달·업로드 사람확인초과), item(품절·필수칸·송장·반영·취소출고), claim의 현재 행동 한 줄 | 같은 action+target 하나, 전체 근거의 상품 합집합·긴급 하나라도 그 줄 전체 긴급. 기존 getDashboard는 예외ID 수를 그대로 사용하며 Home 처리줄 수로 덮어쓰지 않음 |
+| 수집지연 `exceptions.cause_domain=connection/cause_id/read_operation_kind` | 정확 enum `order.collect/claim.read/product.list`; 열린 UNIQUE(seller,connection,readKind), Job opening2/resolving1 근거, execution_scopes.connection_id→checkpoint(scope,operation) | 기존 §12.5 저장을 재사용. 상품에 가짜 귀속 없음·connection×readKind마다 한 줄. Job 성공 한 건/현재시각만으로 전체 수집 complete를 주장하지 않음 |
+| 연결×작업 종류 | 해당 예외의 typed Job 원천→jobs.connection_id/kind. 저장 task는 source job/예외의 결박을 대조 | 원천 없는 기존 예외의 종류를 최근 Job/설정 첫 값으로 추정하거나 backfill/삭제하지 않음. 근거 부족은 coverage 결손으로 기록. 업로드 차수 대상과 판매처 작업 종류 대상을 혼동하지 않음 |
+| 파일 양식 변경 | **R146의 임시 한계: 연결 단위 한 줄**. 기존 예외 연결 원천만 사용 | R144 목표는 연결×fileKind이나 정본 enum/parser 매핑 없음. file_assets.purpose/Import.kind/파일UUID로 대신하지 않음. 새 fileKind DDL은 없고 T277-91(본 PR 병합 뒤)에서 정책/정본/저장 수렴 |
+
+### 18.5 비용·호환·이관·검증
+
+저장량은 전체 거래 이력 수에 비례하지 않고 상품·처리 줄·그 전체 근거 ID·차수 포함 item·SCR-05 구성원·요청한 sales 상품 수에 비례한다. 작은 배열은 별도 source/product link 표 세 개와 단독 cursor/tombstone 표를 줄인 비민감 불변 projection이며, mutable 도메인의 원본 관계를 대체하지 않는다. 요청별 재사용·cursor 발급 수에 따른 tombstone24시간 증가와 인덱스/WAL·VACUUM 비용은 여전히 있다. 실측은 [검증](../db/T277-89-snapshot-verification.md), 대안/가정은 [설계](../db/T277-89-snapshot-design.md)에서 분리한다. 전체 도메인 쿼리/운영 분포 성능은 T277-88 인수다.
+
+이전11판 데이터·함수 OID/ACL·schema history를 보존하는 expand다. 과거 cursor/예외/Job/fileKind를 추정 이관하지 않고 새 기능의 첫 발급부터 적용한다. 신구 앱 공존은 구 reader가 새 표를 사용하지 않는 범위에서 가능하다. 같은 SHA migration/schema/type·DB 검증 후 API author 개정판 대조→T277-88 공급자/기존 cleanup 소비→현재 권한/가림/경합/HTTP 검증→기능 개방 순서다. guard만 먼저 병합하고 실제 저장을 후속에 미루지 않는다. down은55000으로 거부하며 소비 중지/구 reader 복귀와 forward 교정으로 복구한다. 운영 credential·배포·DB 실행은 별도 승인 뒤 DevOps 소유이며 이번 작업에서 하지 않는다.

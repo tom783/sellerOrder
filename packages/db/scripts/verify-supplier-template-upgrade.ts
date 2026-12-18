@@ -28,7 +28,7 @@ try {
     if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");
     assert.deepEqual(actual, f, f.proname);
   }
-  assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 11);
+  assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 12);
   // 기존 frozen 자료는 변경하지 않고, 새 생성은 예전 자산을 사용하지 않는 기본 열 경로다.
   await db.query("BEGIN"); const open = await fixture(db); await templateContext(db, open, "sellerorder_owner");
   const asset = await insert(db, "file_assets", { seller_id: open.seller, purpose: "supplier_template", object_key: id(), contains_pii: false, content_hash: "과거", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: new Date() });

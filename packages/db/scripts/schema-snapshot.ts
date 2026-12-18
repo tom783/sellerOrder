@@ -47,7 +47,8 @@ try {
   const snapshot = JSON.stringify({ migrationChecksums: checksums, schema, roles, tables, columns, functions, defaultPrivileges }, null, 2) + "\n";
   const dump = join(work, "schema.sql");
   await promisify(execFile)("dbmate", ["--migrations-dir", "./migrations", "--schema-file", dump, "dump"], { env: process.env });
-  const actualSchema = await readFile(dump, "utf8");
+  // 동일 PG patch의 배포판 표기는 물리 schema 차이가 아니다. 엔진/덤프 숫자판은 보존한다.
+  const actualSchema = (await readFile(dump, "utf8")).replace(/^(-- Dumped (?:from database|by pg_dump) version \d+\.\d+) \(Homebrew\)$/gm, "$1");
   if (record) {
     await writeFile(new URL("../schema.sql", import.meta.url), actualSchema);
     await writeFile(new URL("../schema-security.json", import.meta.url), snapshot);

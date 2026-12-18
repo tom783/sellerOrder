@@ -782,6 +782,23 @@ END $$;
 
 
 --
+-- Name: so_cleanup_read_snapshots(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_cleanup_read_snapshots(p_limit integer) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ DECLARE n integer; m integer; t timestamptz:=clock_timestamp(); BEGIN
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 1000 OR public.so_seller_id() IS NULL THEN RAISE EXCEPTION '읽기 snapshot 정리 seller/제한 필요' USING ERRCODE='22023'; END IF;
+ WITH doomed AS (SELECT id FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND expires_at<=t ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit),
+ removed AS (DELETE FROM public.read_snapshots s USING doomed d WHERE s.id=d.id RETURNING s.id) SELECT count(*)::integer INTO n FROM removed;
+ WITH forgotten AS (SELECT id FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND snapshot_id IS NULL AND forget_at<=t ORDER BY forget_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit),
+ removed AS (DELETE FROM public.read_snapshot_tokens s USING forgotten f WHERE s.id=f.id RETURNING s.id) SELECT count(*)::integer INTO m FROM removed;
+ RETURN n+m;
+END $$;
+
+
+--
 -- Name: so_closure_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1724,6 +1741,34 @@ END $_$;
 
 
 --
+-- Name: so_lock_read_snapshot(uuid, text, bytea, bytea); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_lock_read_snapshot(p_token_id uuid, p_kind text, p_visibility_digest bytea, p_request_digest bytea DEFAULT NULL::bytea) RETURNS TABLE(snapshot_id uuid, as_of timestamp with time zone, expires_at timestamp with time zone, after_position bigint)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ DECLARE tok public.read_snapshot_tokens; s public.read_snapshots; t timestamptz; BEGIN
+ SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND id=p_token_id;
+ t:=clock_timestamp();
+ IF NOT FOUND OR tok.kind IS DISTINCT FROM p_kind OR tok.scope_digest IS DISTINCT FROM public.so_read_scope_digest(public.so_user_id(),p_visibility_digest,p_request_digest) OR t>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ IF t>=tok.expires_at THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+ SELECT * INTO s FROM public.read_snapshots WHERE seller_id=tok.seller_id AND id=tok.snapshot_id FOR SHARE;
+ IF NOT FOUND THEN
+  -- token 확인과 parent 잠금 사이 정리가 선행한 READ COMMITTED 경합. RR은40001로 전체 재시도한다.
+  SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND id=p_token_id;
+  t:=clock_timestamp();
+  IF FOUND AND tok.kind=p_kind AND tok.scope_digest=public.so_read_scope_digest(public.so_user_id(),p_visibility_digest,p_request_digest) AND t>=tok.expires_at AND t<tok.forget_at THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+  RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023';
+ END IF;
+ IF s.actor_user_id IS DISTINCT FROM public.so_user_id() OR s.visibility_digest IS DISTINCT FROM p_visibility_digest OR tok.request_digest IS DISTINCT FROM p_request_digest THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ t:=clock_timestamp();
+ IF t>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ IF t>=s.expires_at THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+ RETURN QUERY SELECT s.id,s.as_of,s.expires_at,tok.after_position;
+END $$;
+
+
+--
 -- Name: so_login_report_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2488,6 +2533,22 @@ COMMENT ON FUNCTION public.so_purge_record_primitive(p_kind text, p_id uuid) IS 
 
 
 --
+-- Name: so_read_cursor_binding(uuid, text, bytea); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_cursor_binding(p_token_id uuid, p_kind text, p_visibility_digest bytea) RETURNS TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ DECLARE tok public.read_snapshot_tokens; BEGIN
+ SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND id=p_token_id;
+ IF NOT FOUND OR tok.kind IS DISTINCT FROM p_kind OR tok.request_digest IS NULL
+  OR tok.scope_digest IS DISTINCT FROM public.so_read_scope_digest(public.so_user_id(),p_visibility_digest,tok.request_digest)
+  OR clock_timestamp()>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ RETURN QUERY SELECT coalesce(tok.scope_token_id,tok.id),tok.period_from,tok.period_to,tok.sort;
+END $$;
+
+
+--
 -- Name: so_read_deadline_event(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2506,6 +2567,201 @@ CREATE FUNCTION public.so_read_deadline_event() RETURNS trigger
   RAISE EXCEPTION '읽기 만료 종결의 입력/기한/행위자/사유 위반' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
+
+
+--
+-- Name: so_read_ids_valid(uuid, text, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_ids_valid(sid uuid, t text, ids uuid[]) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public'
+    AS $_$ DECLARE n bigint; BEGIN
+ IF t NOT IN ('products','exceptions','sales_listings','jobs') OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL OR cardinality(ids)<>(SELECT count(DISTINCT x) FROM unnest(ids) x) THEN RETURN false; END IF;
+ EXECUTE format('SELECT count(*) FROM public.%I WHERE seller_id=$1 AND id=ANY($2)',t) INTO n USING sid,ids;
+ RETURN n=cardinality(ids);
+END $_$;
+
+
+--
+-- Name: so_read_revenue_valid(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_revenue_valid(v jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO 'pg_catalog'
+    AS $$ DECLARE k text; n numeric; BEGIN
+ IF v IS NULL THEN RETURN true; END IF;
+ IF jsonb_typeof(v)<>'object' OR (SELECT array_agg(x ORDER BY x) FROM jsonb_object_keys(v) x) IS DISTINCT FROM
+  ARRAY['cancel_count','missing_cost_sale_count','return_count','sales_amount','sales_less_supply_cost','stale','supply_cost_amount','unknown_amount_count'] THEN RETURN false; END IF;
+ FOR k IN SELECT jsonb_object_keys(v) LOOP
+  IF k='stale' THEN IF jsonb_typeof(v->k)<>'boolean' THEN RETURN false; END IF;
+  ELSIF v->k='null'::jsonb THEN IF k NOT IN ('sales_amount','supply_cost_amount','sales_less_supply_cost') THEN RETURN false; END IF;
+  ELSE
+   IF jsonb_typeof(v->k)<>'number' THEN RETURN false; END IF;
+   n:=(v->>k)::numeric;
+   IF trunc(n)<>n OR abs(n)>9007199254740991 OR (k<>'sales_less_supply_cost' AND n<0) THEN RETURN false; END IF;
+  END IF;
+ END LOOP;
+ RETURN (v->'supply_cost_amount'='null'::jsonb)=(v->'sales_less_supply_cost'='null'::jsonb);
+EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RETURN false;
+END $$;
+
+
+--
+-- Name: so_read_scope_digest(uuid, bytea, bytea); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_scope_digest(actor uuid, visibility bytea, request bytea) RETURNS bytea
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+ SELECT CASE WHEN actor IS NULL OR octet_length(visibility) IS DISTINCT FROM 32 OR (request IS NOT NULL AND octet_length(request)<>32) THEN NULL
+ ELSE sha256(convert_to(jsonb_build_array(actor,encode(visibility,'hex'),CASE WHEN request IS NULL THEN NULL ELSE encode(request,'hex') END)::text,'UTF8')) END
+$$;
+
+
+--
+-- Name: so_read_snapshot_complete(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_complete() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$ DECLARE sid uuid; n bigint; BEGIN
+ IF (SELECT count(*) FROM public.read_snapshot_tokens WHERE seller_id=NEW.seller_id AND snapshot_id=NEW.id AND kind IN ('home','listing_connection_rows','product_sales'))<>1
+  OR EXISTS(SELECT 1 FROM unnest(CASE NEW.kind WHEN 'home' THEN ARRAY['products','tasks','dispatches'] WHEN 'sales' THEN ARRAY['products','sales'] ELSE ARRAY['connection_rows'] END) d WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=NEW.id AND c.dataset=d)) THEN RAISE EXCEPTION '읽기 snapshot 이름공간/coverage 완결 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.kind='home' THEN
+  SELECT c.id INTO sid FROM public.read_snapshot_tokens t JOIN public.read_snapshots c ON c.seller_id=t.seller_id AND c.id=t.snapshot_id
+   WHERE t.seller_id=NEW.seller_id AND t.id=NEW.connection_token_id AND t.kind='listing_connection_rows' AND c.kind='connection_rows' AND c.as_of=NEW.as_of AND c.build_xid=NEW.build_xid AND c.actor_user_id=NEW.actor_user_id AND c.visibility_digest=NEW.visibility_digest;
+  IF NOT FOUND THEN RAISE EXCEPTION '독립 SCR-05 생성 경계 누락' USING ERRCODE='23514'; END IF;
+  IF EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=sid AND c.dataset='connection_rows')
+   AND NOT EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=sid AND c.dataset='connection_rows' AND c.state<>'complete') THEN
+   SELECT count(*) INTO n FROM public.read_snapshot_connection_rows r WHERE r.seller_id=NEW.seller_id AND r.snapshot_id=sid;
+  END IF;
+  IF NEW.connection_row_count IS DISTINCT FROM n THEN RAISE EXCEPTION '생성 뒤 SCR-05 요약 집합 변경 금지' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_read_snapshot_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $_$
+DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF TG_TABLE_NAME='read_snapshot_tokens' THEN
+  IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NULL
+   AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.expires_at,NEW.forget_at,NEW.scope_digest,NEW.scope_token_id,NEW.request_digest,NEW.period_from,NEW.period_to,NEW.sort) IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.expires_at,OLD.forget_at,OLD.scope_digest,OLD.scope_token_id,OLD.request_digest,OLD.period_from,OLD.period_to,OLD.sort) THEN
+   NEW.after_position:=NULL; RETURN NEW;
+  END IF;
+  END IF;
+  RAISE EXCEPTION '읽기 snapshot 변경 금지' USING ERRCODE='23514';
+ END IF;
+ IF NEW.seller_id IS DISTINCT FROM public.so_seller_id() THEN RAISE EXCEPTION '현재 seller snapshot 필요' USING ERRCODE='42501'; END IF;
+ IF TG_TABLE_NAME='read_snapshots' THEN
+  IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION '읽기 snapshot은 고정 MVCC transaction 필요' USING ERRCODE='25001'; END IF;
+  NEW.as_of:=transaction_timestamp(); NEW.expires_at:=NEW.as_of+interval '900 seconds';
+  NEW.work_from:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date-29)::timestamp AT TIME ZONE 'Asia/Seoul';
+  NEW.work_to:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date+1)::timestamp AT TIME ZONE 'Asia/Seoul';
+  IF NEW.kind='sales' AND NEW.display_from IS NULL AND NEW.display_to IS NULL THEN NEW.display_from:=NEW.work_from; NEW.display_to:=NEW.work_to; END IF;
+  NEW.build_xid:=pg_current_xact_id(); NEW.mvcc_snapshot:=pg_current_snapshot()::text;
+  IF NEW.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '생성 중 읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+  IF NEW.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
+  IF NEW.kind='home' THEN
+   -- 생성 때의 논리 연결만 복사한다. FK/CASCADE로 두 root의 물리 수명을 묶지 않는다.
+   SELECT c.* INTO sc FROM public.read_snapshot_tokens t JOIN public.read_snapshots c ON c.seller_id=t.seller_id AND c.id=t.snapshot_id
+    WHERE t.seller_id=NEW.seller_id AND t.id=NEW.connection_token_id AND t.kind='listing_connection_rows';
+   IF NOT FOUND OR sc.kind<>'connection_rows' OR sc.actor_user_id IS DISTINCT FROM NEW.actor_user_id OR sc.visibility_digest IS DISTINCT FROM NEW.visibility_digest OR sc.as_of IS DISTINCT FROM NEW.as_of OR sc.build_xid IS DISTINCT FROM NEW.build_xid THEN RAISE EXCEPTION '같은 최초 읽기 경계의 독립 SCR-05 원천 필요' USING ERRCODE='23514'; END IF;
+   NEW.connection_row_count:=NULL;
+   IF EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=sc.id AND c.dataset='connection_rows')
+    AND NOT EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=sc.id AND c.dataset='connection_rows' AND c.state<>'complete') THEN
+    SELECT count(*) INTO NEW.connection_row_count FROM public.read_snapshot_connection_rows r WHERE r.seller_id=NEW.seller_id AND r.snapshot_id=sc.id;
+   END IF;
+  END IF;
+  RETURN NEW;
+ END IF;
+ SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION '같은 seller snapshot 필요' USING ERRCODE='23503'; END IF;
+ IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
+ IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+ IF TG_TABLE_NAME='read_snapshot_tokens' THEN
+  NEW.expires_at:=s.expires_at; NEW.forget_at:=s.expires_at+interval '86400 seconds';
+  IF NEW.kind='product_sales' THEN NEW.period_from:=s.display_from; NEW.period_to:=s.display_to; END IF;
+  NEW.scope_digest:=public.so_read_scope_digest(s.actor_user_id,s.visibility_digest,NEW.request_digest);
+  IF NEW.kind IN ('home','listing_connection_rows','product_sales') THEN
+   IF s.build_xid<>pg_current_xact_id() OR NEW.kind IS DISTINCT FROM (CASE s.kind WHEN 'home' THEN 'home' WHEN 'sales' THEN 'product_sales' ELSE 'listing_connection_rows' END) THEN RAISE EXCEPTION 'snapshot 이름공간/생성판 불일치' USING ERRCODE='23514'; END IF;
+  ELSE
+   SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=NEW.seller_id AND id=NEW.scope_token_id;
+   IF NOT FOUND OR tok.snapshot_id IS DISTINCT FROM NEW.snapshot_id OR tok.kind IS DISTINCT FROM (CASE NEW.kind WHEN 'listListingConnectionRows' THEN 'listing_connection_rows' WHEN 'listHomeProductSales' THEN 'product_sales' ELSE 'home' END) THEN RAISE EXCEPTION 'cursor 원 snapshot/operation 불일치' USING ERRCODE='23514'; END IF;
+   IF NEW.kind='listHomeProductSales' AND ROW(NEW.period_from,NEW.period_to,NEW.sort) IS DISTINCT FROM ROW(s.display_from,s.display_to,tok.sort) THEN RAISE EXCEPTION 'sales cursor 최초 표시기간/정렬 불일치' USING ERRCODE='23514'; END IF;
+  END IF;
+  RETURN NEW;
+ END IF;
+ IF s.build_xid<>pg_current_xact_id() THEN RAISE EXCEPTION 'snapshot 자식의 늦은 추가 금지' USING ERRCODE='23514'; END IF;
+ IF TG_TABLE_NAME='read_snapshot_products' THEN
+  IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
+ ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
+  IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
+   OR NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)
+   OR EXISTS(SELECT 1 FROM unnest(NEW.product_ids) p WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=p)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  IF NEW.target_kind<>'mapping_group' THEN
+   tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' ELSE 'channel_connections' END;
+   EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
+   IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
+   NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
+  ELSE
+   IF cardinality(NEW.listing_ids)=0 THEN RAISE EXCEPTION '연결 처리 줄의 정확키 원천 필요' USING ERRCODE='23514'; END IF;
+   SELECT * INTO STRICT l FROM public.sales_listings WHERE seller_id=NEW.seller_id AND id=NEW.listing_ids[1];
+   IF EXISTS(SELECT 1 FROM public.sales_listings m WHERE m.seller_id=NEW.seller_id AND m.id=ANY(NEW.listing_ids)
+     AND (m.sales_source_id IS DISTINCT FROM l.sales_source_id OR m.option_text_raw IS DISTINCT FROM l.option_text_raw
+       OR (l.external_product_id IS NOT NULL AND m.external_product_id IS DISTINCT FROM l.external_product_id)
+       OR (l.external_product_id IS NULL AND (m.external_product_id IS NOT NULL OR m.product_name_raw IS DISTINCT FROM l.product_name_raw)))) THEN RAISE EXCEPTION '연결 처리 줄 정확키 불일치' USING ERRCODE='23514'; END IF;
+   NEW.target_key:=sha256(convert_to(jsonb_build_array(l.sales_source_id,CASE WHEN l.external_product_id IS NULL THEN 'raw_name' ELSE 'external_id' END,coalesce(l.external_product_id,l.product_name_raw),l.option_text_raw)::text,'UTF8'));
+  END IF;
+  IF NEW.target_kind IN ('collection_scope','operation_scope') AND cardinality(NEW.exception_ids)=0 THEN RAISE EXCEPTION '연결 종류의 예외 원천 필요' USING ERRCODE='23514'; END IF;
+  FOR ex IN SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids) LOOP
+   IF ex.kind='collection_delayed' AND (NEW.target_kind<>'collection_scope' OR NEW.target_id IS DISTINCT FROM ex.cause_id OR NEW.operation_kind IS DISTINCT FROM ex.read_operation_kind OR NEW.relation<>'unrelated' OR NEW.category<>'연결·실행기') THEN RAISE EXCEPTION '예외 원본의 읽기 범위 불일치' USING ERRCODE='23514'; END IF;
+   IF NEW.target_kind='collection_scope' AND ex.kind<>'collection_delayed' THEN RAISE EXCEPTION '수집 지연의 읽기 원천 필요' USING ERRCODE='23514'; END IF;
+   IF NEW.target_kind='operation_scope' AND (ex.cause_domain<>'job' OR NOT ex.cause_id=ANY(NEW.job_ids)) THEN RAISE EXCEPTION '예외에 결박된 작업 원천 필요' USING ERRCODE='23514'; END IF;
+  END LOOP;
+  IF NEW.target_kind='operation_scope' AND (cardinality(NEW.job_ids)=0 OR EXISTS(SELECT 1 FROM public.jobs j WHERE j.seller_id=NEW.seller_id AND j.id=ANY(NEW.job_ids) AND (j.connection_id IS DISTINCT FROM NEW.target_id OR j.kind IS DISTINCT FROM NEW.operation_kind))) THEN RAISE EXCEPTION '현재 작업 종류/연결 원천 필요' USING ERRCODE='23514'; END IF;
+ ELSIF TG_TABLE_NAME='read_snapshot_dispatches' THEN
+  SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
+  IF s.kind<>'home' OR ROW(NEW.scheduled_at,NEW.batch_state) IS DISTINCT FROM ROW(b.scheduled_at,b.state) OR NEW.sent IS DISTINCT FROM (b.delivered_at IS NOT NULL)
+   OR (NEW.sent AND ROW(NEW.delivery_attempt_id,NEW.delivery_event_id,NEW.delivered_at) IS DISTINCT FROM ROW(b.delivery_attempt_id,b.delivery_evidence_event_id,b.delivered_at)) THEN RAISE EXCEPTION '현재 차수 전달 근거 불일치' USING ERRCODE='23514'; END IF;
+ ELSIF TG_TABLE_NAME='read_snapshot_dispatch_items' THEN
+  IF NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id) THEN RAISE EXCEPTION '포함 상품주문 tenant 불일치' USING ERRCODE='23503'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.po_lines pl JOIN public.order_items i ON i.seller_id=pl.seller_id AND i.id=pl.order_item_id LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
+    WHERE pl.seller_id=NEW.seller_id AND pl.batch_id=NEW.batch_id AND pl.order_item_id=NEW.order_item_id AND i.sale_option_id IS NOT DISTINCT FROM NEW.sale_option_id AND o.product_id IS NOT DISTINCT FROM NEW.product_id) THEN RAISE EXCEPTION '차수 포함/상품옵션 원천 불일치' USING ERRCODE='23514'; END IF;
+ ELSIF TG_TABLE_NAME='read_snapshot_connection_rows' THEN
+  SELECT * INTO STRICT l FROM public.sales_listings WHERE seller_id=NEW.seller_id AND id=NEW.representative_listing_id;
+  IF s.kind<>'connection_rows' OR l.sales_source_id IS DISTINCT FROM NEW.sales_source_id OR (l.external_product_id IS NULL)<>(NEW.key_domain='raw_name') OR NEW.display_product_name IS DISTINCT FROM l.product_name_raw OR NEW.option_text IS DISTINCT FROM l.option_text_raw
+   OR jsonb_typeof(NEW.members)<>'array' OR jsonb_array_length(NEW.members)=0 THEN RAISE EXCEPTION 'SCR-05 원천/구성 필요' USING ERRCODE='23514'; END IF;
+  ids:='{}';
+  FOR member IN SELECT value FROM jsonb_array_elements(NEW.members) LOOP
+   IF jsonb_typeof(member)<>'object' OR (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(member) k) IS DISTINCT FROM ARRAY['listing_id','mapping_state']
+    OR NOT EXISTS(SELECT 1 FROM public.sales_listings m WHERE m.seller_id=NEW.seller_id AND m.id=(member->>'listing_id')::uuid AND m.sales_source_id=l.sales_source_id AND m.mapping_state=member->>'mapping_state' AND m.option_text_raw=l.option_text_raw
+     AND ((l.external_product_id IS NOT NULL AND m.external_product_id=l.external_product_id) OR (l.external_product_id IS NULL AND m.external_product_id IS NULL AND m.product_name_raw=l.product_name_raw))) THEN RAISE EXCEPTION 'SCR-05 정확키/구성 상태 불일치' USING ERRCODE='23514'; END IF;
+   ids:=array_append(ids,(member->>'listing_id')::uuid);
+  END LOOP;
+  IF NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',ids) OR NOT NEW.representative_listing_id=ANY(ids) OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(NEW.members) m WHERE m->>'mapping_state' IN ('발견됨','제안있음')) THEN RAISE EXCEPTION 'SCR-05 전체 구성/연결 필요 근거 필요' USING ERRCODE='23514'; END IF;
+  IF NEW.representative_listing_id::text IS DISTINCT FROM (SELECT min(x::text) FROM unnest(ids) x) THEN RAISE EXCEPTION 'SCR-05 대표 최종ID 불일치' USING ERRCODE='23514'; END IF;
+  NEW.key_digest:=sha256(convert_to(jsonb_build_array(l.sales_source_id,NEW.key_domain,coalesce(l.external_product_id,l.product_name_raw),l.option_text_raw)::text,'UTF8'));
+ ELSIF TG_TABLE_NAME='read_snapshot_coverage' THEN
+ IF NOT ((s.kind='home' AND NEW.dataset IN ('products','tasks','dispatches')) OR (s.kind='sales' AND NEW.dataset IN ('products','sales')) OR (s.kind='connection_rows' AND NEW.dataset='connection_rows')) THEN RAISE EXCEPTION '독립 snapshot의 coverage 범위 불일치' USING ERRCODE='23514'; END IF;
+ IF NEW.checkpoint_id IS NOT NULL THEN
+  SELECT * INTO STRICT cp FROM public.collection_checkpoints WHERE seller_id=NEW.seller_id AND id=NEW.checkpoint_id;
+  IF ROW(NEW.scope_id,NEW.operation_kind,NEW.last_complete_until,NEW.last_success_at) IS DISTINCT FROM ROW(cp.scope_id,cp.operation_kind,cp.last_complete_until,cp.last_success_at) THEN RAISE EXCEPTION '수집 coverage 근거 불일치' USING ERRCODE='23514'; END IF;
+ END IF;
+ END IF;
+ RETURN NEW;
+END $_$;
 
 
 --
@@ -5766,6 +6022,220 @@ ALTER TABLE ONLY public.purchase_orders FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: read_snapshot_connection_rows; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_connection_rows (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    sales_source_id uuid NOT NULL,
+    key_domain text NOT NULL,
+    key_digest bytea NOT NULL,
+    representative_listing_id uuid NOT NULL,
+    display_product_name text NOT NULL,
+    option_text text NOT NULL,
+    "position" bigint NOT NULL,
+    waiting_order_count bigint NOT NULL,
+    members jsonb NOT NULL,
+    CONSTRAINT read_snapshot_connection_rows_key_digest_check CHECK ((octet_length(key_digest) = 32)),
+    CONSTRAINT read_snapshot_connection_rows_key_domain_check CHECK ((key_domain = ANY (ARRAY['external_id'::text, 'raw_name'::text]))),
+    CONSTRAINT read_snapshot_connection_rows_position_check CHECK (("position" > 0)),
+    CONSTRAINT read_snapshot_connection_rows_waiting_order_count_check CHECK ((waiting_order_count >= 0))
+);
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_coverage; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_coverage (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    dataset text NOT NULL,
+    state text NOT NULL,
+    observed_as_of timestamp with time zone,
+    stale boolean NOT NULL,
+    checkpoint_id uuid,
+    scope_id uuid,
+    operation_kind text,
+    last_complete_until timestamp with time zone,
+    last_success_at timestamp with time zone,
+    CONSTRAINT read_snapshot_coverage_check CHECK ((((checkpoint_id IS NULL) AND (num_nonnulls(scope_id, operation_kind, last_complete_until, last_success_at) = 0)) OR ((checkpoint_id IS NOT NULL) AND (scope_id IS NOT NULL) AND (operation_kind IS NOT NULL)))),
+    CONSTRAINT read_snapshot_coverage_check1 CHECK ((((state = 'uncollected'::text) AND (observed_as_of IS NULL) AND stale) OR ((state <> 'uncollected'::text) AND (observed_as_of IS NOT NULL)))),
+    CONSTRAINT read_snapshot_coverage_dataset_check CHECK ((dataset = ANY (ARRAY['products'::text, 'tasks'::text, 'dispatches'::text, 'sales'::text, 'connection_rows'::text]))),
+    CONSTRAINT read_snapshot_coverage_state_check CHECK ((state = ANY (ARRAY['complete'::text, 'partial'::text, 'uncollected'::text])))
+);
+
+ALTER TABLE ONLY public.read_snapshot_coverage FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_dispatch_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_dispatch_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    batch_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    product_id uuid,
+    sale_option_id uuid
+);
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_dispatches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_dispatches (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    batch_id uuid NOT NULL,
+    scheduled_at timestamp with time zone NOT NULL,
+    batch_state text NOT NULL,
+    sent boolean NOT NULL,
+    delivery_attempt_id uuid,
+    delivery_event_id uuid,
+    delivered_at timestamp with time zone,
+    CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
+);
+
+ALTER TABLE ONLY public.read_snapshot_dispatches FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_products; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_products (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    product_name text NOT NULL,
+    normalized_name text NOT NULL,
+    last_checked_at timestamp with time zone,
+    registered_position bigint NOT NULL,
+    urgent_position bigint NOT NULL,
+    work_position bigint NOT NULL,
+    work_revenue jsonb,
+    display_revenue jsonb,
+    CONSTRAINT read_snapshot_products_display_revenue_check CHECK (public.so_read_revenue_valid(display_revenue)),
+    CONSTRAINT read_snapshot_products_registered_position_check CHECK ((registered_position > 0)),
+    CONSTRAINT read_snapshot_products_urgent_position_check CHECK ((urgent_position > 0)),
+    CONSTRAINT read_snapshot_products_work_position_check CHECK ((work_position > 0)),
+    CONSTRAINT read_snapshot_products_work_revenue_check CHECK (public.so_read_revenue_valid(work_revenue))
+);
+
+ALTER TABLE ONLY public.read_snapshot_products FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_tasks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_tasks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    action_key text NOT NULL,
+    target_kind text NOT NULL,
+    target_id uuid,
+    target_key bytea NOT NULL,
+    operation_kind text,
+    category text NOT NULL,
+    relation text NOT NULL,
+    urgent boolean NOT NULL,
+    due_at timestamp with time zone,
+    "position" bigint NOT NULL,
+    product_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    exception_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    listing_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    job_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT read_snapshot_tasks_action_key_check CHECK ((action_key ~ '^[a-z][a-z0-9_.:-]{0,99}$'::text)),
+    CONSTRAINT read_snapshot_tasks_category_check CHECK ((category = ANY (ARRAY['발주·상품'::text, '송장'::text, '연결·실행기'::text, '클레임'::text]))),
+    CONSTRAINT read_snapshot_tasks_check CHECK (((cardinality(exception_ids) + cardinality(listing_ids)) > 0)),
+    CONSTRAINT read_snapshot_tasks_check1 CHECK (((relation = 'product'::text) = (cardinality(product_ids) > 0))),
+    CONSTRAINT read_snapshot_tasks_check2 CHECK ((((target_kind = ANY (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NOT NULL)) OR ((target_kind <> ALL (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NULL)))),
+    CONSTRAINT read_snapshot_tasks_check3 CHECK (((target_kind <> 'collection_scope'::text) OR (operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])))),
+    CONSTRAINT read_snapshot_tasks_position_check CHECK (("position" > 0)),
+    CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unrelated'::text]))),
+    CONSTRAINT read_snapshot_tasks_target_key_check CHECK ((octet_length(target_key) = 32)),
+    CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text])))
+);
+
+ALTER TABLE ONLY public.read_snapshot_tasks FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshot_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_tokens (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid,
+    kind text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    forget_at timestamp with time zone NOT NULL,
+    scope_digest bytea NOT NULL,
+    scope_token_id uuid,
+    request_digest bytea,
+    period_from timestamp with time zone,
+    period_to timestamp with time zone,
+    sort text,
+    after_position bigint,
+    CONSTRAINT read_snapshot_tokens_check CHECK ((isfinite(expires_at) AND (forget_at = (expires_at + '24:00:00'::interval)))),
+    CONSTRAINT read_snapshot_tokens_check1 CHECK ((((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text])) AND (num_nonnulls(scope_token_id, request_digest, period_from, period_to, sort, after_position) = 0)) OR ((kind = 'product_sales'::text) AND (num_nonnulls(scope_token_id, after_position) = 0) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text])) AND (scope_token_id IS NOT NULL) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (((snapshot_id IS NULL) AND (after_position IS NULL)) OR ((snapshot_id IS NOT NULL) AND (after_position >= 0) AND (after_position IS NOT NULL))) AND (((kind = ANY (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 0)))))),
+    CONSTRAINT read_snapshot_tokens_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'listProducts'::text, 'listListingConnectionRows'::text, 'listHomeTasks'::text, 'listHomeDispatches'::text, 'listHomeProductSales'::text]))),
+    CONSTRAINT read_snapshot_tokens_scope_digest_check CHECK ((octet_length(scope_digest) = 32)),
+    CONSTRAINT read_snapshot_tokens_sort_check CHECK ((sort = ANY (ARRAY['urgent_first'::text, 'registered'::text, 'work_priority'::text])))
+);
+
+ALTER TABLE ONLY public.read_snapshot_tokens FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: read_snapshots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    actor_user_id uuid NOT NULL,
+    kind text NOT NULL,
+    visibility_digest bytea NOT NULL,
+    as_of timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    work_from timestamp with time zone NOT NULL,
+    work_to timestamp with time zone NOT NULL,
+    display_from timestamp with time zone,
+    display_to timestamp with time zone,
+    connection_token_id uuid,
+    connection_row_count bigint,
+    build_xid xid8 NOT NULL,
+    mvcc_snapshot text NOT NULL,
+    CONSTRAINT read_snapshots_check CHECK ((isfinite(as_of) AND (expires_at = (as_of + '00:15:00'::interval)))),
+    CONSTRAINT read_snapshots_check1 CHECK ((work_from < work_to)),
+    CONSTRAINT read_snapshots_check2 CHECK ((((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = 'sales'::text) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to)))),
+    CONSTRAINT read_snapshots_check3 CHECK ((((kind = 'home'::text) AND (connection_token_id IS NOT NULL)) OR ((kind <> 'home'::text) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))),
+    CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
+    CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text]))),
+    CONSTRAINT read_snapshots_visibility_digest_check CHECK ((octet_length(visibility_digest) = 32))
+);
+
+ALTER TABLE ONLY public.read_snapshots FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: reconsent_command_receipts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8309,6 +8779,198 @@ ALTER TABLE ONLY public.purchase_orders
 
 ALTER TABLE ONLY public.purchase_orders
     ADD CONSTRAINT purchase_orders_seller_id_supplier_id_scheduled_at_key UNIQUE (seller_id, supplier_id, scheduled_at);
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_snapshot_id_positio_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_snapshot_id_positio_key UNIQUE (seller_id, snapshot_id, "position");
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_snapshot_id_sales_s_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_snapshot_id_sales_s_key UNIQUE (seller_id, snapshot_id, sales_source_id, key_domain, key_digest);
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_coverage_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_coverage
+    ADD CONSTRAINT read_snapshot_coverage_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_snapshot_id_batch_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_snapshot_id_batch_id_key UNIQUE (seller_id, snapshot_id, batch_id, order_item_id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_snapshot_id_batch_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_snapshot_id_batch_id_key UNIQUE (seller_id, snapshot_id, batch_id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_product_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_product_id_key UNIQUE (seller_id, snapshot_id, product_id);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_registered_pos_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_registered_pos_key UNIQUE (seller_id, snapshot_id, registered_position);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_urgent_positio_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_urgent_positio_key UNIQUE (seller_id, snapshot_id, urgent_position);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_work_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_work_position_key UNIQUE (seller_id, snapshot_id, work_position);
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_action_key_target_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_action_key_target_key UNIQUE (seller_id, snapshot_id, action_key, target_kind, target_key);
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_position_key UNIQUE (seller_id, snapshot_id, "position");
+
+
+--
+-- Name: read_snapshot_tokens read_snapshot_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tokens
+    ADD CONSTRAINT read_snapshot_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_tokens read_snapshot_tokens_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tokens
+    ADD CONSTRAINT read_snapshot_tokens_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: read_snapshots read_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshots
+    ADD CONSTRAINT read_snapshots_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshots read_snapshots_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshots
+    ADD CONSTRAINT read_snapshots_seller_id_id_key UNIQUE (seller_id, id);
 
 
 --
@@ -10873,6 +11535,48 @@ CREATE INDEX q21_steps ON public.retention_steps USING btree (seller_id, due_at,
 
 
 --
+-- Name: read_snapshot_coverage_parent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_coverage_parent ON public.read_snapshot_coverage USING btree (seller_id, snapshot_id, dataset);
+
+
+--
+-- Name: read_snapshot_namespace; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX read_snapshot_namespace ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id, kind) WHERE (kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text]));
+
+
+--
+-- Name: read_snapshot_tokens_forget; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_tokens_forget ON public.read_snapshot_tokens USING btree (seller_id, forget_at, id) WHERE (snapshot_id IS NULL);
+
+
+--
+-- Name: read_snapshot_tokens_parent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_tokens_parent ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id);
+
+
+--
+-- Name: read_snapshots_actor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshots_actor ON public.read_snapshots USING btree (actor_user_id, seller_id);
+
+
+--
+-- Name: read_snapshots_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshots_expiry ON public.read_snapshots USING btree (seller_id, expires_at, id);
+
+
+--
 -- Name: reconsent_event_once; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12039,6 +12743,69 @@ CREATE TRIGGER purchase_orders_immutable_snapshot BEFORE UPDATE ON public.purcha
 --
 
 CREATE CONSTRAINT TRIGGER read_deadline_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_read_deadline_event();
+
+
+--
+-- Name: read_snapshots read_snapshot_complete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER read_snapshot_complete AFTER INSERT ON public.read_snapshots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_complete();
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_connection_rows FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_coverage FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_dispatch_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_dispatches FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_products read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_products FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_tasks FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_tokens read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_tokens FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshots read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
 
 
 --
@@ -15553,6 +16320,158 @@ ALTER TABLE ONLY public.batch_preview_assets
 
 
 --
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_representative_lis_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_representative_lis_fkey FOREIGN KEY (seller_id, representative_listing_id) REFERENCES public.sales_listings(seller_id, id);
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_sales_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_sales_source_id_fkey FOREIGN KEY (seller_id, sales_source_id) REFERENCES public.sales_sources(seller_id, id);
+
+
+--
+-- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_connection_rows
+    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_coverage_seller_id_checkpoint_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_coverage
+    ADD CONSTRAINT read_snapshot_coverage_seller_id_checkpoint_id_fkey FOREIGN KEY (seller_id, checkpoint_id) REFERENCES public.collection_checkpoints(seller_id, id);
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_coverage_seller_id_scope_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_coverage
+    ADD CONSTRAINT read_snapshot_coverage_seller_id_scope_id_fkey FOREIGN KEY (seller_id, scope_id) REFERENCES public.execution_scopes(seller_id, id);
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_coverage_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_coverage
+    ADD CONSTRAINT read_snapshot_coverage_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_order_item_id_fkey FOREIGN KEY (seller_id, order_item_id) REFERENCES public.order_items(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_sale_option_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_sale_option_id_fkey FOREIGN KEY (seller_id, sale_option_id) REFERENCES public.sale_options(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_snapshot_id_batch_i_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatch_items
+    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_snapshot_id_batch_i_fkey FOREIGN KEY (seller_id, snapshot_id, batch_id) REFERENCES public.read_snapshot_dispatches(seller_id, snapshot_id, batch_id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_batch_id_fkey FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_delivery_attempt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_delivery_attempt_id_fkey FOREIGN KEY (seller_id, delivery_attempt_id) REFERENCES public.delivery_attempts(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_delivery_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_delivery_event_id_fkey FOREIGN KEY (seller_id, delivery_event_id) REFERENCES public.state_events(seller_id, id);
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_dispatches
+    ADD CONSTRAINT read_snapshot_dispatches_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
+
+
+--
+-- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_products
+    ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_tokens read_snapshot_tokens_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tokens
+    ADD CONSTRAINT read_snapshot_tokens_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE SET NULL (snapshot_id);
+
+
+--
+-- Name: read_snapshots read_snapshots_actor_user_id_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshots
+    ADD CONSTRAINT read_snapshots_actor_user_id_seller_id_fkey FOREIGN KEY (actor_user_id, seller_id) REFERENCES public.sellers(owner_user_id, id);
+
+
+--
 -- Name: reconsent_command_receipts reconsent_command_receipts_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -16653,6 +17572,62 @@ CREATE POLICY migration_owner ON public.purchase_orders TO sellerorder_owner USI
 
 
 --
+-- Name: read_snapshot_connection_rows migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_connection_rows TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_coverage migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_coverage TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_dispatch_items migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_dispatch_items TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_dispatches migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_dispatches TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_products migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_products TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_tasks migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_tasks TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshot_tokens migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_tokens TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: read_snapshots migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshots TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: reconsent_command_receipts migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -16969,6 +17944,54 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: read_snapshot_connection_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_connection_rows ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_coverage; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_coverage ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_dispatch_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_dispatch_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_dispatches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_dispatches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_products; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_products ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_tasks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_tasks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshots; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshots ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: reconsent_command_receipts; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -17151,6 +18174,76 @@ ALTER TABLE public.supplier_template_versions ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: read_snapshot_connection_rows tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_connection_rows TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_connection_rows.seller_id) AND (s.id = read_snapshot_connection_rows.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_coverage tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_coverage TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_coverage.seller_id) AND (s.id = read_snapshot_coverage.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_dispatch_items tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_dispatch_items TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_dispatch_items.seller_id) AND (s.id = read_snapshot_dispatch_items.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_dispatches tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_dispatches TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_dispatches.seller_id) AND (s.id = read_snapshot_dispatches.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_products tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_products TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_products.seller_id) AND (s.id = read_snapshot_products.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_tasks tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_tasks TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_tasks.seller_id) AND (s.id = read_snapshot_tasks.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_tokens tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_tokens TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_tokens.seller_id) AND (s.id = read_snapshot_tokens.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshots tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshots TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (actor_user_id = public.so_user_id()))) WITH CHECK (((seller_id = public.so_seller_id()) AND (actor_user_id = public.so_user_id())));
+
 
 --
 -- Name: account_leases tenant_scope; Type: POLICY; Schema: public; Owner: -
@@ -17822,4 +18915,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261214090000'),
     ('20261214103000'),
     ('20261214140000'),
-    ('20261214160000');
+    ('20261214160000'),
+    ('20261219010000');
