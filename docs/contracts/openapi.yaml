@@ -2,8 +2,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: sellerOrder 웹·실행기·공급사 API 계약
-  version: 0.1.0-draft.11
-  description: "T277-85 API draft.11. R138/기획94 병합6639f08의 DEC-039 홈 상품 단일 거르기·처리 줄 전체 요약/목록·오늘 차수 조회를 가산한다. 기존 T277-74 draft.10의 기본 요청/응답·Dashboard.counts·Listing.id/쓰기 API를 보존한다. x-home-filter-contract와 x-work-read-contract 참조. 로컬 계약 V2/같은 head 원격7잡·독립 검수를 구분하며 실제 공급자/DB/화면 구현 승인이 아니다."
+  version: 0.1.0-draft.12
+  description: "T277-85 API draft.12. R138/기획94 병합6639f08의 DEC-039 홈 단일 거르기·처리 줄/오늘 차수 조회와 R139의 BR-018 기본 홈 상품별 판매 금액·공급가 차감 읽기를 가산한다. 기존 기본 요청/응답·Dashboard.counts·Revenue·Listing.id/쓰기 API를 보존한다. x-home-filter-contract와 x-home-product-sales-contract 참조. 로컬 계약 V2/같은 head 원격7잡·독립 검수를 구분하며 실제 공급자/DB/화면 구현 승인이 아니다."
 servers:
 - url: https://sellerorder.invalid/v1
   description: 계약용 자리표시 주소, 실제 배포/계정 없음
@@ -129,6 +129,7 @@ x-planning-policy-versions:
   BR-018: '1'
 x-screen-operations:
   SCR-01:
+  - listHomeProductSales
   - getHomeSummary
   - listHomeTasks
   - listHomeDispatches
@@ -1858,6 +1859,53 @@ paths:
         '410': [CURSOR_EXPIRED]
         '429': [RATE_LIMITED]
         '503': [TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS]
+  /home/product-sales:
+    get:
+      operationId: listHomeProductSales
+      summary: 기본 홈의 상품별 판매 금액과 공급가 차감 조회
+      description: DEC-039 기본·무선택·숫자 무필터 상태의 BR-018 읽기. 기존 listProducts의 현재 인가/활성 상품 전체와 getProduct의 Revenue 의미를 재사용한다. 행과 totals는 같은 상품 집합·표시 기간·snapshot이며 현재 페이지나 Dashboard.revenue에서 역산하지 않는다. 표 모양·새 분석 지표·새 정렬 정책을 확정하지 않는다. API.md §17의 R139 보강 참조.
+      tags: [owner]
+      security: [{SellerSession: []}]
+      x-fr-ids: [FR-016]
+      x-screen-ids: [SCR-01]
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [urgent_first, registered, work_priority]}
+        description: 기존 listProducts와 동일. 생략/urgent_first는 기존 긴급 우선·등록 시각·id, registered는 등록 시각·id, work_priority는 기존 고정30일 금액·NFC 이름·id 정렬이다. 표시 기간으로 급한 순 금액을 바꾸지 않는다. 신규 정렬을 만들지 않는다.
+      - $ref: '#/components/parameters/ProductSalesSnapshot'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 상품별 판매 페이지와 페이지 절단 전 동일 상품 집합의 판매 합계.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HomeProductSalesPage'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '410': {$ref: '#/components/responses/Error410'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+      x-error-codes:
+        '400': [BAD_REQUEST, INVALID_CURSOR]
+        '401': [UNAUTHENTICATED]
+        '403': [OWNER_REQUIRED, SCOPE_FORBIDDEN]
+        '410': [CURSOR_EXPIRED]
+        '422': [VALIDATION_FAILED]
+        '429': [RATE_LIMITED]
+        '503': [TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS]
+      x-db-source: 기존 DB Q01의 현재 인가/활성 상품 집합 + Q04/DB-INVARIANT-07~09와 §14의 결제시각 공급가 resolver. 새 저장 구조 없음. 실제 전체 JOIN/일관 snapshot 공급자 검증 선행.
   /dashboard:
     get:
       operationId: getDashboard
@@ -23502,6 +23550,12 @@ components:
       name: X-Reconsent-CSRF-Token
       description: 재동의 제한 문맥과 같은 출처 Origin에 묶인 전용 CSRF.
   parameters:
+    ProductSalesSnapshot:
+      name: salesSnapshot
+      in: query
+      required: false
+      schema: {type: string, minLength: 1, maxLength: 2048}
+      description: 상품별 판매 읽기 전용 불투명 snapshot token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 첫 요청은 현재 권한/활성 상품·결제/클레임·유효 공급가·기간·기존 정렬 키·행/합계를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간, 둘 다 생략하면 첫 snapshot.asOf의 KST 오늘 포함30일이다. 이후 token/cursor에서 기간 생략은 기존 고정 기간을 유지하며 명시한 기간/정렬이 다르면400 INVALID_CURSOR다. 현재 인가/가림/활성은 매 요청 재검사하고 범위 변경/잘못된 token400, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재조회다. 신규 TTL/PII 사본/일반 로그 복제 없음.
     HomeSnapshot:
       name: homeSnapshot
       in: query
@@ -31374,6 +31428,74 @@ components:
         connectionSummary:
           $ref: '#/components/schemas/ListingConnectionSummary'
       description: 표시줄 단위 페이지이며 같은 키의 구성행을 페이지로 나누지 않는다. asOf=connectionSummary.asOf, 전체 수와 snapshot은 모든 페이지에서 동일하다. seller/source·식별 영역·상품 식별 원문·옵션 원문 Unicode scalar 오름차순과 최종 불투명 행 ID로 순서를 고정한다. 기존 cursor 보존 창을 재사용하며 신규 TTL 없음. hasMore와 nextCursor 유무가 일치한다. 현재 권한을 매 요청 재검사하며 권한 범위가 달라지면 전체 snapshot을 무효화해400 INVALID_CURSOR로 재조회하고 낡은 count와 축소한 행을 섞지 않는다.
+    HomeProductSalesRow:
+      type: object
+      additionalProperties: false
+      required: [productId, productName, coverage, revenue, lastCheckedAt]
+      properties:
+        productId: {type: string, minLength: 1, maxLength: 100}
+        productName: {type: string, minLength: 1, maxLength: 200}
+        coverage: {$ref: '#/components/schemas/HomeCoverage'}
+        revenue:
+          anyOf:
+          - {$ref: '#/components/schemas/Revenue'}
+          - {type: 'null'}
+        lastCheckedAt: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        workSortRevenue:
+          $ref: '#/components/schemas/Revenue'
+          description: work_priority 응답에서 필수인 기존 고정30일 정렬 근거. 표시 revenue.period와 독립이며 페이지 workSort.period와 같다.
+      allOf:
+      - if:
+          required: [coverage]
+          properties: {coverage: {const: uncollected}}
+        then:
+          properties: {revenue: {type: 'null'}}
+        else:
+          properties: {revenue: {$ref: '#/components/schemas/Revenue'}}
+      description: 동일 현재 상품 집합의 상품당 한 행. revenue는 같은 상품·기간을 요청한 기존 getProduct.revenue와 같은 계산이다. coverage는 판매 자료 모집단 수집 범위이며 금액 필드 확인 여부와 별개다. complete라도 unknownAmountCount 또는 missingCostSaleCount가 있으면 해당 금액은 부분 확인이다. partial은 관측한 부분만, uncollected는 revenue=null이다. lastCheckedAt은 기존 Product.lastCheckedAt의 실제 확인 시각이며 응답 평가시각으로 채우지 않는다. 옵션 수/판매처 열 등 기획의 제안 표를 필수 화면으로 만들지 않는다.
+    HomeProductSalesPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, hasMore, asOf, snapshot, scope, period, sort, productCount, coverage, totals]
+      properties:
+        items: {type: array, minItems: 0, maxItems: 100, items: {$ref: '#/components/schemas/HomeProductSalesRow'}}
+        nextCursor: {type: [string, 'null'], minLength: 1, maxLength: 2048}
+        hasMore: {type: boolean}
+        asOf: {type: string, format: date-time, pattern: 'Z$'}
+        snapshot: {type: string, minLength: 1, maxLength: 2048}
+        scope: {type: string, const: visible_products}
+        period: {$ref: '#/components/schemas/Period'}
+        sort: {type: string, enum: [urgent_first, registered, work_priority]}
+        workSort: {$ref: '#/components/schemas/ProductWorkSort'}
+        productCount:
+          $ref: '#/components/schemas/CountObservation'
+          description: 현재 권한/활성 조건을 적용한 전체 고유 상품 수. 판매자료 coverage와 별개인 상품 모집단 확인 수이며 페이지 수/판매 수가 아니다. 상품 집합 자체가 미확인이면 null이다.
+        coverage: {$ref: '#/components/schemas/HomeCoverage'}
+        totals:
+          anyOf:
+          - {$ref: '#/components/schemas/Revenue'}
+          - {type: 'null'}
+      allOf:
+      - if:
+          required: [coverage]
+          properties: {coverage: {const: uncollected}}
+        then:
+          properties: {totals: {type: 'null'}}
+        else:
+          properties: {totals: {$ref: '#/components/schemas/Revenue'}}
+      - if:
+          required: [sort]
+          properties: {sort: {const: work_priority}}
+        then:
+          required: [workSort]
+          properties:
+            workSort: {$ref: '#/components/schemas/ProductWorkSort'}
+            items:
+              items:
+                required: [workSortRevenue]
+                properties:
+                  workSortRevenue: {$ref: '#/components/schemas/Revenue'}
+      description: 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 행/합계 period=페이지 period, Revenue.asOf와 snapshot의 평가 경계가 같고 수집 시각으로 오인하지 않는다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다.
     HomeFilter:
       type: string
       enum: [urgent, today_dispatch, remaining_todos]
@@ -34382,3 +34504,19 @@ x-home-filter-contract:
   categories: [발주·상품, 송장, 연결·실행기, 클레임]
   unknown: partial/uncollected의 정확한 전체 수는 null이며 빈 페이지/관측 부분 합을 확인된0으로 사용하지 않음. 완전한 과거 snapshot은 known/stale=true/실제asOf.
   providerGate: 처리 화면 action/대상 registry·모든 원인 JOIN·집합 일관 snapshot의 실제 공급자/DB 검증 선행. 이 PR은 런타임/DB/writer 구현이나 개방을 승인하지 않음.
+
+x-home-product-sales-contract:
+  task: T277-85
+  review: R139
+  inputCommit: 6639f08657305acafb72adf3860a77277d453f56
+  operation: listHomeProductSales
+  state: DEC-039 기본·상품 무선택·숫자 무필터. 표현 방식은 기획의 제안 표를 필수 화면으로 승격하지 않음.
+  productScope: 기존 listProducts/Q01의 현재 seller 인가/활성 전체 상품. q/선택 상품/homeFilter/가운데 페이지와 독립. 상품마다 한 번.
+  reuse: [Revenue, Period, Money, SignedMoney, ProductWorkSort, CountObservation, HomeCoverage]
+  calculation: BR-018/DB-INVARIANT-07~09·기존 getProduct.revenue·§14 결제시각 공급가 resolver. 가격/할인/취소/반품/확인된 교환 재발송·최초 수치 소급/후속 값/비움/0원 유지.
+  totals: 페이지 절단 전 동일 상품 집합·기간·권한·snapshot. salesAmount/supplyCostAmount/차액/미확인/누락/취소/반품은 전체 행의 같은 부분집합 집계. null은0으로 합하지 않음.
+  difference: 유효 수치 공급가와 판매 금액이 있는 같은 판매 부분집합의 차액. 전체 판매 금액에서 일부 공급가를 빼거나 이익/마진으로 부르지 않음.
+  ordering: 기존 listProducts의 생략/urgent_first/registered/work_priority 그대로. work_priority 고정30일과 표시 기간 분리, 새 분석 정렬 없음.
+  observation: 수집 coverage·Revenue의 금액/공급가 부분 확인과 실제 확인시각·집계 snapshot 시각을 구분. 미수집 null/확인된0/과거 stale 보존.
+  compatibility: 기존 operation/응답/schema 수정 없이 새 읽기와 생성 타입만 가산. 새 공급자 확인 전 Dashboard 총계나 일부 상품 페이지로 대체하지 않음.
+  providerGate: 실제 전체 상품/결제/클레임/공급가 JOIN·동일 snapshot/행-합계 동치·권한/성능/금액 resolver 인수 전 개방 금지. DB 구조·런타임·UI 구현 아님.

@@ -1,6 +1,6 @@
 출처: `/Users/hellground/orca/workspaces/sellerOrder/T277-85-home-filter-contract` · 브랜치 `tom783/T277-85-home-filter-contract` · 인수 head/main `6639f08657305acafb72adf3860a77277d453f56`+계약 변경(아래 source SHA 고정) · 기준 R138 기획94 병합판·T236-85 · 관찰 2026-12-19 00:11 KST.
 
-**계약 변경의 로컬 V2 통과**다. 실제 새 읽기 HTTP/DB/화면 실증·원격 CI 통과·독립 검수·병합 판정과 구분한다. 원격 검사는 계약 PR의 현재 head와 run.headSha를 대조해 PR에 기록하며, 이 문서가 미래 head의 CI 성공을 뜻하지 않는다.
+이 문서는 **초기 PR head 7080b60의 로컬 V2 이력**이다. R139로 기본 홈 상품별 판매 읽기를 포함한 현재 계약·V2·원격 잡 판정은 [R139 보강 기록](T277-85-home-product-sales.md)을 따른다. 실제 새 읽기 HTTP/DB/화면 실증·원격 CI 통과·독립 검수·병합 판정과 구분하며 이 문서가 미래 head의 CI 성공을 뜻하지 않는다.
 
 ## 고정 입력
 

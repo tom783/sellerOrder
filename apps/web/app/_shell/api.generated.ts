@@ -220,6 +220,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/product-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 기본 홈의 상품별 판매 금액과 공급가 차감 조회
+         * @description DEC-039 기본·무선택·숫자 무필터 상태의 BR-018 읽기. 기존 listProducts의 현재 인가/활성 상품 전체와 getProduct의 Revenue 의미를 재사용한다. 행과 totals는 같은 상품 집합·표시 기간·snapshot이며 현재 페이지나 Dashboard.revenue에서 역산하지 않는다. 표 모양·새 분석 지표·새 정렬 정책을 확정하지 않는다. API.md §17의 R139 보강 참조.
+         */
+        get: operations["listHomeProductSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -961,6 +981,36 @@ export interface components {
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
         };
+        /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 행/합계 period=페이지 period, Revenue.asOf와 snapshot의 평가 경계가 같고 수집 시각으로 오인하지 않는다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
+        HomeProductSalesPage: {
+            items: components["schemas"]["HomeProductSalesRow"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /** Format: date-time */
+            asOf: string;
+            snapshot: string;
+            /** @constant */
+            scope: "visible_products";
+            period: components["schemas"]["Period"];
+            /** @enum {string} */
+            sort: "urgent_first" | "registered" | "work_priority";
+            workSort?: components["schemas"]["ProductWorkSort"];
+            /** @description 현재 권한/활성 조건을 적용한 전체 고유 상품 수. 판매자료 coverage와 별개인 상품 모집단 확인 수이며 페이지 수/판매 수가 아니다. 상품 집합 자체가 미확인이면 null이다. */
+            productCount: components["schemas"]["CountObservation"];
+            coverage: components["schemas"]["HomeCoverage"];
+            totals: components["schemas"]["Revenue"] | null;
+        } & (unknown & unknown);
+        /** @description 동일 현재 상품 집합의 상품당 한 행. revenue는 같은 상품·기간을 요청한 기존 getProduct.revenue와 같은 계산이다. coverage는 판매 자료 모집단 수집 범위이며 금액 필드 확인 여부와 별개다. complete라도 unknownAmountCount 또는 missingCostSaleCount가 있으면 해당 금액은 부분 확인이다. partial은 관측한 부분만, uncollected는 revenue=null이다. lastCheckedAt은 기존 Product.lastCheckedAt의 실제 확인 시각이며 응답 평가시각으로 채우지 않는다. 옵션 수/판매처 열 등 기획의 제안 표를 필수 화면으로 만들지 않는다. */
+        HomeProductSalesRow: {
+            productId: string;
+            productName: string;
+            coverage: components["schemas"]["HomeCoverage"];
+            revenue: components["schemas"]["Revenue"] | null;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            /** @description work_priority 응답에서 필수인 기존 고정30일 정렬 근거. 표시 revenue.period와 독립이며 페이지 workSort.period와 같다. */
+            workSortRevenue?: components["schemas"]["Revenue"];
+        } & unknown;
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -1042,6 +1092,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED */
+        Error422: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
@@ -1053,6 +1114,8 @@ export interface components {
         From: string;
         /** @description 기간 끝(미포함). from과 함께 지정. */
         To: string;
+        /** @description 상품별 판매 읽기 전용 불투명 snapshot token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 첫 요청은 현재 권한/활성 상품·결제/클레임·유효 공급가·기간·기존 정렬 키·행/합계를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간, 둘 다 생략하면 첫 snapshot.asOf의 KST 오늘 포함30일이다. 이후 token/cursor에서 기간 생략은 기존 고정 기간을 유지하며 명시한 기간/정렬이 다르면400 INVALID_CURSOR다. 현재 인가/가림/활성은 매 요청 재검사하고 범위 변경/잘못된 token400, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재조회다. 신규 TTL/PII 사본/일반 로그 복제 없음. */
+        ProductSalesSnapshot: string;
     };
     requestBodies: never;
     headers: never;
@@ -1481,6 +1544,47 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listHomeProductSales: {
+        parameters: {
+            query?: {
+                /** @description 기간 시작(포함). to와 함께 지정. 생략은 KST 오늘 포함 최근 30일. */
+                from?: components["parameters"]["From"];
+                /** @description 기간 끝(미포함). from과 함께 지정. */
+                to?: components["parameters"]["To"];
+                /** @description 기존 listProducts와 동일. 생략/urgent_first는 기존 긴급 우선·등록 시각·id, registered는 등록 시각·id, work_priority는 기존 고정30일 금액·NFC 이름·id 정렬이다. 표시 기간으로 급한 순 금액을 바꾸지 않는다. 신규 정렬을 만들지 않는다. */
+                sort?: "urgent_first" | "registered" | "work_priority";
+                /** @description 상품별 판매 읽기 전용 불투명 snapshot token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 첫 요청은 현재 권한/활성 상품·결제/클레임·유효 공급가·기간·기존 정렬 키·행/합계를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간, 둘 다 생략하면 첫 snapshot.asOf의 KST 오늘 포함30일이다. 이후 token/cursor에서 기간 생략은 기존 고정 기간을 유지하며 명시한 기간/정렬이 다르면400 INVALID_CURSOR다. 현재 인가/가림/활성은 매 요청 재검사하고 범위 변경/잘못된 token400, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재조회다. 신규 TTL/PII 사본/일반 로그 복제 없음. */
+                salesSnapshot?: components["parameters"]["ProductSalesSnapshot"];
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 상품별 판매 페이지와 페이지 절단 전 동일 상품 집합의 판매 합계. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeProductSalesPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            410: components["responses"]["Error410"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

@@ -1,0 +1,7 @@
+{
+  "gitTree": "a23fcf55163eedfff9954829175d88c76c71d1c8",
+  "scanner": "gitleaks v8.30.1",
+  "exitCode": 0,
+  "findings": [],
+  "scope": "현재 staged tree 전체, 검사 예외/설정 변경 없음"
+}

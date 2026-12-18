@@ -1,0 +1,35 @@
+{
+  "head": "7080b6015f1767e0b6fe48c5e6d6c2b21fa5ef49",
+  "run": "https://github.com/tom783/sellerOrder/actions/runs/50324103651",
+  "findings": [
+    {
+      "RuleID": "generic-api-key",
+      "File": "/repo/docs/verification/evidence/T277-85/v2.json",
+      "StartLine": 154,
+      "EndLine": 154,
+      "Fingerprint": "/repo/docs/verification/evidence/T277-85/v2.json:generic-api-key:154"
+    },
+    {
+      "RuleID": "generic-api-key",
+      "File": "/repo/docs/verification/evidence/T277-85/v2.json",
+      "StartLine": 155,
+      "EndLine": 155,
+      "Fingerprint": "/repo/docs/verification/evidence/T277-85/v2.json:generic-api-key:155"
+    },
+    {
+      "RuleID": "generic-api-key",
+      "File": "/repo/docs/verification/evidence/T277-85/v2.json",
+      "StartLine": 156,
+      "EndLine": 156,
+      "Fingerprint": "/repo/docs/verification/evidence/T277-85/v2.json:generic-api-key:156"
+    },
+    {
+      "RuleID": "generic-api-key",
+      "File": "/repo/docs/verification/evidence/T277-85/v2.json",
+      "StartLine": 157,
+      "EndLine": 157,
+      "Fingerprint": "/repo/docs/verification/evidence/T277-85/v2.json:generic-api-key:157"
+    }
+  ],
+  "cause": "원본 파일 SHA-256과 API 경로를 한 줄에 둔 source provenance 오탐; 경로와 해시 필드 분리, 예외 추가 없음"
+}

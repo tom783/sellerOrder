@@ -1,7 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-85 · API 판 `0.1.0-draft.11` · **계약 검토판, 구현 승인 아님**
-> 2026-12-19 · DEC-039 홈 단일 거르기·처리 줄 요약/목록은 §17. R138 기획94 병합6639f08을 인수했고 기존 draft.10의 기본 상품/홈·Dashboard.counts 의미는 보존한다. 이번 [검증 기록](../verification/T277-85-home-filter-contract.md)과 같은 계약 PR head의 원격 CI를 대조한다. 이전 DEC-038/표시줄 §16·PR83 검증과 그룹 writer T277-79·draft.8 공급처 양식 개방 조건은 그대로 유지한다.
+> 작업 T277-85 · API 판 `0.1.0-draft.12` · **계약 검토판, 구현 승인 아님**
+> 2026-12-19 · DEC-039 홈 거르기와 R139 BR-018 기본 홈 상품별 판매 금액·공급가 차감 읽기는 §17. R138 기획94 병합6639f08·R139 원장 결정을 소비하고 기존 기본 상품/홈·Dashboard.counts·Revenue 의미를 보존한다. 현재 [R139 포함 검증 기록](../verification/T277-85-home-product-sales.md)과 같은 PR head의 원격 CI를 대조한다. 이전 DEC-038/표시줄 §16·PR83 검증과 그룹 writer T277-79·공급처 양식 개방 조건은 유지한다.
 
 ## 1. 근거·판·범위
 
@@ -1813,7 +1813,7 @@ OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일�
 
 상품명 q와 숫자 조건은 가운데 상품 목록에 함께 적용한다. 예를 들어 q=사과+urgent의 `homeSelection.total`은 사과인 긴급 상품 전체 수다. 정렬은 기존 요청 sort를 그대로 사용하며 DEC-039 소비자는 `work_priority`를 명시한다. 부분 확인 판매 금액·전액 미상·확인0·NFC 이름/최종ID·고정30일 순서는 §16 그대로다. homeFilter 해제는 해당 query를 생략하고 cursor 없이 새 조회다. 새 조건과 old cursor를 조합하면400 INVALID_CURSOR다.
 
-**오른쪽 요약/관련 목록·상단 수량·종류 나눔·무관 작업 수/목록은 검색·선택 상품·표시 기간·상품 판매처 필터와 독립인 현재 권한 내 seller 전체다.** 오른쪽 세 읽기는 q/productId/from/to/salesChannel query를 제공하지 않는다. 상품 선택 시 오른쪽 아래를 상품 상세로 바꾸는 기존 규칙과 `getProduct`·상품별 기존 목록을 재사용하고, 전체 요약에 선택 상품 필터를 끼워 넣지 않는다.
+**오른쪽 작업 요약/관련 목록·상단 수량·종류 나눔·무관 작업 수/목록은 검색·선택 상품·표시 기간·상품 판매처 필터와 독립인 현재 권한 내 seller 전체다.** 위 작업용 세 읽기는 q/productId/from/to/salesChannel query를 제공하지 않는다. 상품 선택 시 오른쪽 아래를 상품 상세로 바꾸는 기존 규칙과 `getProduct`·상품별 기존 목록을 재사용하고, 전체 작업 요약에 선택 상품 필터를 끼워 넣지 않는다. 아래 R139 기본 판매 현황은 BR-018의 표시 기간을 따르는 별도 읽기다.
 
 `relation=unrelated`는 판매처 연결 끊김·실행기 꺼짐처럼 상품 없이 처리하는 일이다. `productId=null`을 일괄 분류하는 규칙이 아니다. 미연결 판매는 `unlinked_sale`, 상품에 연관된 작업은 `product`다. 미연결 판매의 처리 줄은 전체 처리 줄 집계에는 한 번 포함되며 별도의 항상 보이는 기존 “연결 필요 n개” 줄이 맡는다. 무관 작업 줄에 중복 귀속하지 않는다. “연결 필요 n개”는 숫자 조건/q와 무관한 기존 전체 수다.
 
@@ -1833,4 +1833,28 @@ KST 자정·판매 금액/할 일 변경만으로 후속 페이지의 집합·�
 
 기존 CountObservation/TodayDispatchCounts의 known/uncollected·null·실제 asOf/stale를 재사용한다. `HomeCoverage`는 complete/partial/uncollected로 필요한 모집단의 확인 상태를 별도로 표시한다. partial/uncollected에서는 정확한 전체 수를 null로 제공한다. 관측한 부분 합이나 빈 페이지는 확인된0이 아니다. 같은 taskCoverage의 urgent/remaining/종류별/무관 집계는 동일 확인 상태를 사용한다. 오늘은 독립 dispatchCoverage를 사용한다. 완전했던 과거 집합은 complete와 known/stale=true·그 집합의 실제 asOf로만 표시하며 응답 평가시각을 수집 성공시각으로 복사하지 않는다. 전날 snapshot을 오늘 확인0으로 바꾸지 않는다. 새 수집 주기·신선도 임계값을 정하지 않는다.
 
-기존 생성기에 세 읽기 path만 추가했고 같은 OpenAPI의 참조 스키마/요청/응답을 재귀 생성한다. 기존 operation 타입과 새 타입을 fixture에서 함께 소비한다. 구 기본 상품/홈 타입은 그대로 유효하며, 새 homeFilter 요청에서만 homeSelection 필수 의미를 인수한다. 로컬 계약 검증은125상품·긴급127/남은128 처리 줄·125차수의 전체 순회, 연결 줄5개 예외·같은 상품 두 필터·배타 종류 합계·KST 경계·보낼63/보냄62·검색과 독립 무관 값·cursor 범위/권한·부분/null/확인0/오래됨을 다룬다. 이는 합성 fixture/mock의 계약 증거이며 실제 HTTP·DB JOIN/성능/원인 registry·화면 동작 실증이 아니다. 최종 명령/출처/같은 head 원격 CI는 [검증 기록](../verification/T277-85-home-filter-contract.md)과 계약 PR에 남긴다.
+숫자 작업용 세 읽기 path와 아래 R139 판매 읽기 path를 기존 생성기에 추가해 같은 OpenAPI의 참조 스키마/요청/응답을 재귀 생성한다. 기존 operation 타입과 새 타입을 fixture에서 함께 소비한다. 구 기본 상품/홈 타입은 그대로 유효하며, 새 homeFilter 요청에서만 homeSelection 필수 의미를 인수한다. 숫자 계약 검증은125상품·긴급127/남은128 처리 줄·125차수의 전체 순회, 연결 줄5개 예외·같은 상품 두 필터·배타 종류 합계·KST 경계·보낼63/보냄62·검색과 독립 무관 값·cursor 범위/권한·부분/null/확인0/오래됨을 다룬다. 이는 합성 fixture/mock의 계약 증거이며 실제 HTTP·DB JOIN/성능/원인 registry·화면 동작 실증이 아니다. 초기 [검증 이력](../verification/T277-85-home-filter-contract.md)과 현재 [R139 포함 V2 기록](../verification/T277-85-home-product-sales.md)을 구분하고 같은 head 원격 CI를 계약 PR에 남긴다.
+
+### 기본 홈의 상품별 판매 현황 — R139
+
+R139 원장 완료 기준에 따라 **숫자 무필터·상품 무선택인 기본 홈**의 BR-018 상품별 판매 금액과 “판매 금액 − 공급가(수수료·배송비 빼기 전)”를 `GET /home/product-sales` / `listHomeProductSales`로 읽는다. 오른쪽의 판매처 상태는 기존 `getDashboard.connections`를 사용한다. 상품/옵션/판매처 열의 표 모양·행동·판매 수량·분석 지표를 새 필수 화면으로 정하지 않는다. 상품 선택 시 기존 상품 상세로 대체하고 숫자 조건에서는 위 작업별 읽기를 사용한다. 이 operation은 새 공급자 기능이며 구 Dashboard.revenue/일부 listProducts 페이지에서 상품별 값이나 합계를 추정해 대체하지 않는다.
+
+`from/to`·cursor/limit과 기존 `sort` enum을 재사용하며 `salesSnapshot`만 별도 읽기 token으로 추가한다. q/productId/homeFilter/salesChannel/groupBy를 받지 않는다. 가운데 검색·선택 상품·숫자 조건·가운데 페이지는 오른쪽 기본 판매 현황 모집단을 줄이지 않는다. **상품 집합은 기존 listProducts/Q01의 현재 seller 인가·활성 조건을 통과한 전체 상품**이다. 판매가 없는 상품도 한 번 반환하며 미연결 판매를 임의 상품에 귀속하거나 가상 합계 상품을 만들지 않는다. 행의 `revenue`는 동일 상품·표시 기간의 기존 `getProduct.revenue` 의미 그대로다. 현재 옵션 수/판매처 표시 배열로 과거 거래를 잘라내지 않고 기존 Revenue의 상품 귀속·원 결제 이력 범위를 재사용한다.
+
+`HomeProductSalesPage.items`는 상품당 한 행(`productId,productName,coverage,revenue,lastCheckedAt`)이고 `productCount`는 페이지 절단 전 해당 상품 집합의 고유 상품 수다. `totals: Revenue|null`은 **같은 전체 상품 집합·권한·기간·snapshot**에서 산출한 합계다. 모든 페이지에서 productCount/period/totals가 같고 `hasMore=nextCursor!=null`이다. 현재 items 합이나 앞100개·Dashboard.revenue를 가져다 합계로 쓰지 않는다. Dashboard의 seller 전체 거래에는 미연결 판매/현재 목록 밖 상품이 있을 수 있으므로 새 totals와 범위가 다를 수 있다. 새로운 전체 매출 정책으로 맞추거나 차이를0으로 숨기지 않는다.
+
+행/합계는 기존 `Revenue`, `Period`, `Money`, `SignedMoney`를 그대로 참조한다. 판매 금액은 결제가 확인된 상품주문 줄의 가격−할인이고 토스 price는 이미 줄 총액이므로 수량을 다시 곱하지 않는다. `totalDiscountPrice`는 빼고 토스페이 포인트는 결제 수단이라 빼지 않는다. 현재 확인된 취소·반품은 원 결제일이 속한 기간에서 제외하고 기존 cancelCount/returnCount를 따로 제공한다. 기존에 확인된 교환 재발송은 제외하며 원 주문 연결/근거가 미확인인 외부 상태를 추정해 새 판매에서 빼지 않는다. 기존 BR-018의 확정 사실 범위를 넘지 않는다.
+
+`salesAmount`는 금액이 확인된 판매의 부분 합이고 `unknownAmountCount`를 보존한다. `supplyCostAmount`와 `salesLessSupplyCost`는 **판매 금액과 유효 수치 공급가가 모두 확인된 동일 판매 부분집합**에서 계산한다. 공급가×수량과 차액의 부호·KRW 안전 정수 범위를 유지한다. 예를 들어 전체 확인 매출15,000원 중 공급가가 있는 판매는10,000원이고 그 비용이6,000원이면 차액은4,000원이다. 전체15,000−일부6,000=9,000원으로 바꾸지 않는다. 누락 공급가 판매 수를 함께 표시하며 차액을 이익/마진으로 부르지 않는다. totals의 차액도 각 상품의 같은 부분집합을 합친 값이고 전체 salesAmount−부분 공급가를 계산한 값이 아니다.
+
+공급가는 기존 §11·DB §14의 **결제 시점 resolver**를 사용한다. 첫 실제 수치는 과거 전체에 한 번 소급, 후속 수치/비움은 서버 기록 시각부터 다음 경계 전까지다. 비움·미입력 구간은 공급가 모름으로 차액에서 제외하고 missingCostSaleCount에 보존하며 유효0원은 비용0·누락 아님이다. 과거 핀/숫자 이력을 최신 값으로 바꾸지 않는다. 이 조회가 새 공급가 저장 규칙이나 writer 개방을 승인하지 않는다.
+
+from/to는 기존처럼 둘 다 지정하거나 모두 생략한다. 명시 구간은 UTC Z의 `from<to`, from 포함/to 미포함이며 잘못된 쌍/구간은400 BAD_REQUEST다. 기본은 첫 snapshot.asOf의 KST 오늘을 포함한30일(`[29일 전00:00,다음날00:00)`)이다. 토스는 orderedAt, 직접/SNS는 결제 확인 표시 시각을 사용한다. 행/합계의 Revenue.period는 페이지 period와 같다. 기존 sort 생략/urgent_first·registered·work_priority를 그대로 사용하고 새 매출/분석 순서를 만들지 않는다. work_priority를 선택하면 기존 `ProductWorkSort`와 각 행의 `workSortRevenue`를 제공하며 **정렬용 고정30일과 표시용 자유 기간을 분리**한다. 기존 부분 확인 금액·전액 미상·NFC 이름/최종ID 동률과 snapshot 동안 재정렬 금지를 유지한다.
+
+coverage는 **판매 자료 모집단의 수집 범위**다. complete라도 관측한 주문의 금액 미상/공급가 누락이 있으면 기존 unknownAmountCount/missingCostSaleCount에 따라 해당 금액은 부분 확인이다. partial에서는 확인한 부분의 Revenue만 제공하며 건수도 관측한 부분의 수이지 미수집 주문 수의 추정이 아니다. 전혀 확인하지 못했으면 행 revenue/합계 totals를 null로 제공한다. 상품 목록 자체는 확인돼 productCount가 known이어도 판매자료가 미수집일 수 있다. 반대로 상품 집합 자체가 확인되지 않으면 productCount는 uncollected/null이며 관측한 행 수를 전체 수로 만들지 않는다. 확인된 전체0은 필요한 수집 범위가 complete이고 해당 미확인/누락이 없는 실제 빈 판매 집합의0이다. 부분 확인0을 표시할 때는 coverage·제외 건수를 붙이고 전체 확인0으로 읽지 않는다. null을0으로 더하지 않는다.
+
+Revenue.asOf는 기존 **집계 DB snapshot 시각**이고 수집 성공시각이 아니다. 행 lastCheckedAt은 기존 Product.lastCheckedAt, 판매처 연결/최근 성공은 기존 Dashboard.connections로 보며 가짜 시각으로 채우지 않는다. 오래된 확인 자료는 실제 기준시각·stale=true를 유지하고 새로운 신선도 임계값을 만들지 않는다. 한 snapshot의 행/합계에서 현재 자료와 과거 합계를 섞지 않는다.
+
+salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이다. 현재 인가/활성 상품 집합, 결제/클레임·공급가 판, 표시 기간·기존 정렬 키와 행/합계를 같은 경계에 고정한다. 이어지는 cursor는 operation/seller/현재 권한·가림/활성/salesSnapshot/기간/sort에 결합한다. token/cursor 뒤 기간 생략은 첫 확정 기간을 유지하므로 KST 자정 통과로 바뀌지 않는다. 명시 기간/정렬 변경이나 잘못된 token·범위 변경은400 INVALID_CURSOR, 보존 창 만료는 기존410 CURSOR_EXPIRED 후 전체 재조회다. 인증/인가401/403·잘못된 입력422·429/503·no-store와 로그/PII 규범을 재사용한다. 새 TTL/권한/보관/색인을 정하지 않는다.
+
+생성기에 이 path를 추가해 이전 세 읽기와 함께 재생성하고 기존 기본 요청/응답·생성 타입을 보존한다. fixture는125상품의 페이지 후반 양수 매출·개별 상품/전체 합계·서로 다른 Dashboard 범위·할인/포인트·원 결제 기간의 취소/반품·확인된 재발송·공급가 부분집합/비움/0원/음수 차액·KST/기간·30일 정렬 분리·null/부분/stale·권한/커서를 대조한다. 실제 전체 상품/거래 JOIN, 기존 결제 시점 resolver, 동일 snapshot에서 행/합계의 동치와 관측 범위·권한/성능은 **공급자 인수 선행**이다. 현실 데이터·DB 구조·라우트·화면 구현은 이 계약 PR 범위 밖이며 #93 화면/워크트리는 수정하지 않는다. 현재 판의 V2·같은 head 원격 잡은 [R139 포함 검증 기록](../verification/T277-85-home-product-sales.md)에 남기고 #93 병합 전에는 독립 검수·병합을 요청하지 않는다.
