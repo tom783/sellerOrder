@@ -1,8 +1,8 @@
-본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-96-snapshot-identity@tom783/T277-96-snapshot-identity · 입력 PR101 6946765a20c040e533083a799685237d3c819174 / R159 · 선행 T277-94 4635a2c451cd2f6d76bebbd8efb487cf50d53794 · 이 작성판의 최종 검증 커밋은 아래 최종 증거에서 고정한다.
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-96-snapshot-identity@tom783/T277-96-snapshot-identity:93162be981d1bf869682c1f14323f385a6451724(clean V2 소스) · 입력 PR101 6946765a20c040e533083a799685237d3c819174 / R159 · 선행 T277-94 4635a2c451cd2f6d76bebbd8efb487cf50d53794 · 최종 원격 기록 head는 worker_done에서 고정한다.
 
 # T277-96 SCR-05 외부 상품 ID 원문 저장·PG 검증·BE 인계
 
-이 문서는 DB 작성/로컬 검증 증거다. 원장 T277-96·항목377의 done, 공동 PR 최종 승인, 운영 실행·병합·배포를 뜻하지 않는다. 원본 checkout과 다른 BE 작업 공간·repository·서비스 transaction·API.md·앱 fixture/seed·HTTP 회귀·CI/인프라는 수정하지 않았다. 최종 응답 모양은 승인 API §16을 유지하므로 API author 수정은 현재 필요하지 않으며, BE가 응답 필드/설명 변경을 발견하면 같은 공동 PR에서 API author 수정과 독립 API 검수를 받아야 한다.
+현재 상태는 DB 파일 구현·로컬 최종 V2 32명령 성공이다. 이 문서는 DB 작성/로컬 검증 증거다. 원장 T277-96·항목377의 done, 공동 PR 최종 승인, 운영 실행·병합·배포를 뜻하지 않는다. 원본 checkout과 다른 BE 작업 공간·repository·서비스 transaction·API.md·앱 fixture/seed·HTTP 회귀·CI/인프라는 수정하지 않았다. 최종 응답 모양은 승인 API §16을 유지하므로 API author 수정은 현재 필요하지 않으며, BE가 응답 필드/설명 변경을 발견하면 같은 공동 PR에서 API author 수정과 독립 API 검수를 받아야 한다.
 
 ## 입력·원인·DB 판단
 
@@ -74,4 +74,22 @@ ALTER TABLE lock5초/statement60초와 transaction을 사용한다. timeout/hist
 
 clean `8d3999d65946ea6962f1b97c50e6ae6837c89ee8`에서 [V2-01 JSON](evidence/T277-96-identity-v2-01.json)·[로그](evidence/T277-96-identity-v2-01.log)를 남겼다. 13명령 중 db:verify:migrations가 실패했다. 전체 DB 제약/새 identity·솔트·schema/type은 성공했고 M05의14판/history/107표·drift 검증도 성공한 뒤, down의 실제55000 문구가 기존 `읽기 snapshot은 roll-forward만 허용` 접두어 단언과 달라 중단됐다. down 자체는 거부됐으며 데이터 손실/부분 이관은 없었다. 새14판의 down 문구만 기존 snapshot 범주와 일치시켰고 up/guard/보존 정책은 바꾸지 않았다. 원본13판은 그대로다.
 
-의미 있는 실패 뒤 전체 V2부터 반복하지 않고 `identity-v1-04 --task T277-96 --migrations-only --record --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`로 해당 빈DB 이관/보안 down 검증을 먼저 실행했다. [JSON](evidence/T277-96-identity-v1-04.json)·[로그](evidence/T277-96-identity-v1-04.log)의14명령 모두0, history14/107표·빈/자료 있는 down 거부·DDL/ACL drift 탐지/복원·schema/type 일치를 확인했다. source와 checksum을 새 커밋에 고정한 뒤 최종 V2를 재실행1회 한다. 같은 사유 V2 재실행 한도2회는 유지하며 필요 시 조정자에게 보고한다.
+의미 있는 실패 뒤 전체 V2부터 반복하지 않고 `identity-v1-04 --task T277-96 --migrations-only --record --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`로 해당 빈DB 이관/보안 down 검증을 먼저 실행했다. [JSON](evidence/T277-96-identity-v1-04.json)·[로그](evidence/T277-96-identity-v1-04.log)의14명령 모두0, history14/107표·빈/자료 있는 down 거부·DDL/ACL drift 탐지/복원·schema/type 일치를 확인했다. source와 checksum을 새 커밋에 고정한 뒤 아래 최종 V2로 재실행1회를 완료했다. 같은 사유 V2 재실행 한도2회는 유지하며 필요 시 조정자에게 보고한다.
+
+## 최종 V2·고정 소비 순서
+
+최종 검증 소스는 clean `93162be981d1bf869682c1f14323f385a6451724`다. `PATH=/Users/hellground/.nvm/versions/node/v26.15.0/bin:$PATH python3 packages/db/scripts/verify-read-snapshot-suite.py identity-v2-02 --task T277-96 --v2 --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`의 [32명령/원출력 JSON](evidence/T277-96-identity-v2-02.json)·[로그](evidence/T277-96-identity-v2-02.log)는 **모두 exit0**이다. [최종 소스/기존13판 대조](evidence/T277-96-final-source-check.json)의 source256개 차이0·기존 SQL13개 차이0이며 history14/업무107표·schema/security/type 일치를 확인했다. 전체 실행2회/같은 사유 재실행1회다. 마지막 실패 뒤 down만 표준 문구로 교정하고 관련 M05부터 확인한 후 clean 소스를 고정했으며 V2 성공 뒤 제품·검증 소스 변경은 없다.
+
+새 identity ID01~05와 기존 RS/SALT·제약/경합, 빈 DB/기존12·13판/initial upgrade, 보존/restore·drift 검증 및 lint/typecheck·token/API 타입·audit/static·unit·통합44·계약387·build·기획/CI scope 검사가 모두 로컬 성공이다. PostgreSQL 서버 로그1106631바이트에서 합성 원문 표식0도 별도 기록했다. 원 서버 로그를 일반 증거로 복제하지 않았다. 이 실행은 실제 새 격리 PostgreSQL17.12이며 mock DB 성공이 아니다. 다만 저장소의 통합/계약 검사는 아직 BE가 새 writer/reader를 소비하기 전 승인 main 코드의 회귀이므로 T277-96 실제 HTTP 인수 성공으로 확대하지 않는다.
+
+최종 원격 소비 ref는 `refs/heads/tom783/T277-96-snapshot-identity` / `origin/tom783/T277-96-snapshot-identity`다. 아래 선행 작성4개를 포함한 계보이고, T277-96 작성분만 가져가려면 그 뒤 자체 작성3개(마지막은 이 문서/최종 V2 증거 전용 head)를 순서대로 cherry-pick한다. 정확한 마지막 기록 커밋 SHA·원격 HEAD 일치는 최종 worker_done에서 제공한다. 기록 커밋을 코드 검증 SHA와 혼동하지 않는다.
+
+| 구분 | 적용 순서·커밋 |
+| --- | --- |
+| 선행 T277-94 | 1. `e9a0f24e7f23f5d1e2120bdff28dae532afb4423` → 2. `c08110611fc1e7de9f8a2b379abe71d628ab8ecd` → 3. `5918d3df276711c8ca3577ee9c4fd810903eb069` → 4. `4635a2c451cd2f6d76bebbd8efb487cf50d53794` |
+| 자체 T277-96 | 5. `8d3999d65946ea6962f1b97c50e6ae6837c89ee8`(DB 계약/14판/catalog/type/identity 회귀) → 6. `93162be981d1bf869682c1f14323f385a6451724`(down 공통 진단 형식과 V1 수정 확인/첫 V2 실패 근거) → 7. 최종 기록 전용 head(이 문서/성공 V2/소스 대조) |
+| 다음 T277-99 | 위 최종 원격 head에서 `20261219050000` 증분 작성. R165 원장 답변은 조정자 소유 |
+
+최종14판 파일은 `packages/db/migrations/20261219040000_read_snapshot_connection_identity.sql`, SHA-256은 **`e1f1aef631d8143a274938e31a4695ace3d651de13cc269f0d505c8dccd2abd4`**다. 선행13판 `20261219030000_read_snapshot_fingerprint_salt.sql` SHA-256 **`48ca349b729d93c22b74766b745d7a3e0d39f929588e4d89c927adf17e509f94`**를 유지한다. 다음 author는14판 guard 전체에서 이어받고 source exact 비교/원문 불변·오류 상세 정제와13판 salt/binding/lock/cleanup/scrub/forget 동작을 유지한다. 실제 PG catalog에서 schema/security/type을 재생성하되 root actor/visibility SELECT nullable·INSERT 필수, salt SELECT nullable·INSERT Buffer 필수, 새 payload 외부 ID SELECT nullable·INSERT string|null 명시·UPDATE never 특례를 보존한다.
+
+현재 남은 작업은 BE의 동일 공동 PR 소비와 실제 HTTP/legacy 전환 회귀, 개발 총괄 독립 DB 검수, 그 공동 PR **최종 같은 head 원격7잡**이다. 로컬 작성 브랜치의 V2를 최종 공동 head CI로 대신하지 않는다. 별도 PR·운영 실행·main 직접 push·병합·배포·원장 T277-96/항목377 done은 하지 않았다.
