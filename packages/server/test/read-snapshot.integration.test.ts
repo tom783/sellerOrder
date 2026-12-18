@@ -9,15 +9,22 @@ import { readQuery, kstPeriod } from "../src/read-request.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
 import { inTenant } from "../src/transaction.ts";
 import { storedRevenue } from "../src/read-model.ts";
+import { sql } from "kysely";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 let data: Awaited<ReturnType<typeof seedReadProvider>>;
-let rejectedRoots: string[] = [], rejectedCode: string | undefined, detailHeldName = false;
+let rejectedRoots: string[] = [], rejectedCode: string | undefined, rejectedConstraint: string | undefined;
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("snapshot 합성 판매자"); data = await seedReadProvider(pg, owner, 125);
   await seedTodayDispatch(pg, owner, data);
   http = await readProviderHttp(pg, new ReadProvider(), async (request, api) => {
+    if (new URL(request.url).pathname === "/v1/invalid-detail-probe") return api.read(request, "listProducts", async context => {
+      const product = await context.tx.selectFrom("products").select("name").executeTakeFirstOrThrow();
+      await sql`select set_config('test.private_error',${JSON.stringify({ product: product.name, revenue: { unknown_amount_count: 2 } })},true)`.execute(context.tx);
+      // A native PostgreSQL fault with real seeded payload; no Response/Error mock.
+      await sql`DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='23502',MESSAGE=current_setting('test.private_error'),DETAIL=current_setting('test.private_error'); END $$`.execute(context.tx);
+    });
     if (new URL(request.url).pathname !== "/v1/invalid-count-probe") return undefined;
     return api.read(request, "listProducts", async (context, query) => {
       const { facts } = await api.reads.current(context), connection = await api.reads.snapshots.connectionRows(context, facts);
@@ -31,7 +38,7 @@ beforeAll(async () => {
           product_name: product.name, normalized_name: product.name.normalize("NFC").toLowerCase(), registered_position: "1", urgent_position: "1", work_position: "1",
           todo_count: "-1", urgent_count: "0", work_revenue: storedRevenue(product.workRevenue!), display_revenue: storedRevenue(display) }).execute();
       } catch (error) {
-        const e = error as { code: string; detail?: string }; rejectedCode = e.code; detailHeldName = e.detail?.includes(product.name) ?? false; throw error;
+        const e = error as { code: string; constraint?: string }; rejectedCode = e.code; rejectedConstraint = e.constraint; throw error;
       }
       await api.reads.snapshots.coverage(context, root, "products", facts.coverage.products); await api.reads.snapshots.coverage(context, root, "sales", facts.coverage.sales);
       const token = await api.reads.snapshots.namespace(context, root, query), selection = { root, token, period, sort: query.sort ?? "urgent_first" as const, after: 0 };
@@ -64,6 +71,8 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
   });
   it("일반 cursor는 페이지 사이 주문·확인 취소·긴급 예외가 바뀌어도 최초 표시 집계와 두 할 일 수를 유지한다", async () => {
     const first = await body("/products?sort=registered&limit=1");
+    const work = await body("/products?sort=work_priority&limit=1");
+    const previousWork = await body(`/products?sort=work_priority&limit=100&cursor=${work.nextCursor}`);
     const path = `/products?sort=registered&limit=1&cursor=${first.nextCursor}`;
     const before = await body(path), id = before.items[0]!.id;
     const target = (await pg.setup.query("SELECT i.id,i.order_id FROM order_items i JOIN sale_options o ON o.id=i.sale_option_id WHERE o.product_id=$1 ORDER BY i.id LIMIT 1", [id])).rows[0];
@@ -76,6 +85,9 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     expect(changed.items[0]!.todoCount).toBe(0); expect(changed.items[0]!.urgentCount).toBe(0);
     const fresh = await body(`/products?q=${encodeURIComponent(before.items[0]!.name)}`);
     expect(fresh.items[0]!.revenue.unknownAmountCount).toBe(1); expect(fresh.items[0]!.todoCount).toBe(1); expect(fresh.items[0]!.urgentCount).toBe(1);
+    const oldWork = await body(`/products?sort=work_priority&limit=100&cursor=${work.nextCursor}`);
+    expect(oldWork.items).toEqual(previousWork.items); expect(oldWork.asOf).toBe(work.asOf);
+    expect((await body("/products?sort=work_priority&limit=1")).items[0]!.id).toBe(id);
     await pg.setup.query("UPDATE order_items SET cancel_confirmed_at=clock_timestamp() WHERE id=$1", [target.id]);
     const canceled = await body(path); expect(canceled.items[0]!.revenue).toEqual(before.items[0]!.revenue); expect(canceled.asOf).toBe(first.asOf);
   });
@@ -83,7 +95,12 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     const first = await body("/products?q=%20가%20&limit=1");
     expect(first.items).toHaveLength(1);
     const next = await get(`/products?q=가&cursor=${first.nextCursor}&limit=100`); expect(next.status).toBe(200);
-    for (const suffix of [`q=다름&cursor=${first.nextCursor}`, `q=가&cursor=${first.nextCursor}&sort=registered`, `q=가&cursor=${first.nextCursor}&homeFilter=urgent`, `cursor=${randomUUID()}`, `homeFilter=urgent&homeSnapshot=${first.connectionSummary.snapshot}`]) {
+    const period = first.items[0]!.revenue.period;
+    expect((await get(`/products?q=가&cursor=${first.nextCursor}&from=${period.from}&to=${period.to}&sort=urgent_first`)).status).toBe(200);
+    for (const suffix of [`q=다름&cursor=${first.nextCursor}`, `cursor=${first.nextCursor}`, `q=가&cursor=${first.nextCursor}&sort=registered`,
+      `q=가&cursor=${first.nextCursor}&salesChannel=바뀐판매처`, `q=가&cursor=${first.nextCursor}&groupBy=product`,
+      `q=가&cursor=${first.nextCursor}&from=2020-01-01T00:00:00Z&to=2020-02-01T00:00:00Z`,
+      `q=가&cursor=${first.nextCursor}&homeFilter=urgent`, `cursor=${randomUUID()}`, `homeFilter=urgent&homeSnapshot=${first.connectionSummary.snapshot}`]) {
       const response = await get(`/products?${suffix}`); expect(response.status).toBe(400); expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
     }
     expect((await body("/products?q=%25")).items).toEqual([]);
@@ -141,18 +158,46 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
       const response = await get(path); expect(response.status).toBe(400); expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
     }
   });
-  it("R168의 실제 CHECK23514 DETAIL에 담긴 상품명/집계 행을 HTTP와 일반 로그에 복사하지 않는다", async () => {
+  it("R168의 실제 count CHECK23514를 안전하게 매핑하고 상품명/집계 행을 HTTP와 로그에 복사하지 않는다", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const response = await get("/invalid-count-probe"); expect(response.status).toBe(503);
-      expect(rejectedCode).toBe("23514"); expect(detailHeldName).toBe(true);
+      expect(rejectedCode).toBe("23514"); expect(rejectedConstraint).toBe("read_snapshot_product_list_items_todo_count_check");
       expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE id=ANY($1::uuid[])", [rejectedRoots])).rows[0].n).toBe(0);
       const text = await response.text(); expect(JSON.parse(text)).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
       for (const output of [text, JSON.stringify(errors.mock.calls)]) {
         expect(output).not.toContain("가 합성"); expect(output).not.toContain("변경된 현재 이름"); expect(output).not.toContain("sales_amount"); expect(output).not.toContain("Failing row");
       }
       expect(errors).toHaveBeenCalledTimes(1);
+      const detailed = await get("/invalid-detail-probe"); expect(detailed.status).toBe(503);
+      expect(await detailed.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+      expect(JSON.stringify(errors.mock.calls)).not.toContain("unknown_amount_count");
+      expect(JSON.stringify(errors.mock.calls)).not.toContain("가 합성"); expect(JSON.stringify(errors.mock.calls)).not.toContain("변경된 현재 이름");
+      expect(errors).toHaveBeenCalledTimes(2);
     } finally { errors.mockRestore(); }
+  });
+  it("부분·미수집 SCR 요약을 가진 일반/홈 root는 확인된0 대신 기존503을 반환한다", async () => {
+    for (const state of ["partial", "uncollected"] as const) for (const products of [true, false]) {
+      const queryString = products ? "q=없는상품&sort=registered" : "homeFilter=urgent&sort=registered";
+      const token = await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+        const request = new Request(`https://seller.invalid/products?${queryString}`, { headers: { cookie: `so_session=${owner.token}` } });
+        const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+        return inTenant(tx, principal.sellerId, principal.actor, async context => {
+          const reads = http.api.reads, { facts } = await reads.current(context), query = readQuery(request, "listProducts");
+          const scr = await reads.snapshots.createRoot(context, facts, "connection_rows");
+          await reads.snapshots.coverage(context, scr, "connection_rows", { state, asOf: state === "uncollected" ? null : facts.asOf, stale: true });
+          const scrToken = await reads.snapshots.namespace(context, scr), period = kstPeriod(facts.asOf);
+          const root = await reads.snapshots.createRoot(context, facts, products ? "products" : "home", scrToken, period);
+          await reads.snapshots.coverage(context, root, "products", facts.coverage.products);
+          if (products) await reads.snapshots.coverage(context, root, "sales", facts.coverage.sales);
+          else { await reads.snapshots.coverage(context, root, "tasks", facts.coverage.tasks); await reads.snapshots.coverage(context, root, "dispatches", facts.coverage.dispatches); }
+          const namespace = await reads.snapshots.namespace(context, root, query);
+          return products ? reads.snapshots.cursor(context, { root, token: namespace, period, sort: "registered", after: 0 }, query, 0) : namespace;
+        });
+      });
+      const response = await get(`/products?${queryString}&${products ? "cursor" : "homeSnapshot"}=${token}`);
+      expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+    }
   });
   it("현재 활성 범위가 바뀌면 이미 발급한 cursor를 차단한다", async () => {
     const first = await body("/products?limit=1");
@@ -162,8 +207,21 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
   });
   it("현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다", async () => {
     const first = await body("/products?limit=1");
-    const item = (await pg.setup.query("SELECT id FROM order_items WHERE sale_option_id=$1 LIMIT 1", [data.optionIds[0]])).rows[0].id;
-    await pg.setup.query("INSERT INTO order_recipients(seller_id,order_item_id,privacy_state,masked_at) VALUES($1,$2,'가림',clock_timestamp())", [owner.sellerId, item]);
+    const item = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
+    // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+      await pg.setup.query("INSERT INTO order_recipients(seller_id,order_item_id,privacy_state) VALUES($1,$2,'보관')", [owner.sellerId, item]);
+      const run = (await pg.setup.query("INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,state,option_snapshot,components_snapshot) VALUES($1,$2,'primary','신규','{}','[]') RETURNING id", [owner.sellerId, item])).rows[0].id;
+      for (const [version, transition, from, to] of [[1,"TRN-ORD-04","신규","발주보류"],[2,"TRN-ORD-07","발주보류","이행중단"]] as const) {
+        await pg.setup.query("UPDATE fulfillment_runs SET state=$1,version=$2 WHERE id=$3", [to, version, run]);
+        await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version,terminal_time_source) VALUES($1,'fulfillment',$2,$3,$4,$5,'system','2025-01-01T00:00:00Z','격리 가림 원 사건',$6,$7,$8)", [owner.sellerId, run, transition, from, to, randomUUID(), version, version === 2 ? "channel" : null]);
+      }
+      await pg.setup.query("UPDATE fulfillment_runs SET stopped_at='2025-01-01T00:00:00Z' WHERE id=$1", [run]);
+      await pg.setup.query("SELECT so_purge_pii('order_item',$1)", [item]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
     const response = await get(`/products?cursor=${first.nextCursor}`); expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
   });
@@ -174,5 +232,11 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결')", [owner.sellerId, source, randomUUID()]);
     const response = await get(`/products?cursor=${first.nextCursor}`); expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  });
+  it("기존 상품 cursor도 현재 세션이 회수되면 매 호출 인증에서 차단한다", async () => {
+    const first = await body("/products?limit=1");
+    await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [owner.sessionId]);
+    const response = await get(`/products?cursor=${first.nextCursor}`); expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: "UNAUTHENTICATED" });
   });
 });

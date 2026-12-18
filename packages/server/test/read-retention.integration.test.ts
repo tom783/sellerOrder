@@ -46,9 +46,32 @@ async function expectCode(query: string, status: number, code: string) {
   const response = await get(query); expect(response.status).toBe(status); expect(await response.json()).toMatchObject({ code });
 }
 describe("T277-94 실제 HTTP의 salt/보존 인수", () => {
+  it("일반 products도 독립 SCR을 유지하며 900초·410 보존·forget400과 전용 payload 정리를 따른다", async () => {
+    const firstResponse = await http.get("/products?q=가&sort=registered&limit=1", owner.token); expect(firstResponse.status).toBe(200);
+    const first = await firstResponse.json(), cursor = first.nextCursor as string;
+    const root = (await pg.setup.query("SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1", [cursor])).rows[0].snapshot_id as string;
+    const path = `/products?q=가&cursor=${cursor}`;
+    const lifetime = (await pg.setup.query("SELECT kind,expires_at-as_of ttl,forget_at-expires_at memory FROM read_snapshots WHERE id=$1", [root])).rows[0];
+    expect(lifetime).toMatchObject({ kind: "products", ttl: { minutes: 15 }, memory: { days: 1 } });
+    expect((await http.get(path, owner.token)).status).toBe(200);
+    await move(root, -1);
+    for (const purged of [false, true]) {
+      if (purged) await cleanup.run(owner.sellerId, 100);
+      expect((await http.get(path, owner.token)).status).toBe(410);
+      expect((await http.get(`/products?q=다름&cursor=${cursor}`, owner.token)).status).toBe(400);
+      expect((await http.get(`/listing-connection-rows?snapshot=${first.connectionSummary.snapshot}`, owner.token)).status).toBe(200);
+    }
+    expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshot_product_list_items WHERE snapshot_id=$1", [root])).rows[0].n).toBe(0);
+    await move(root, -86401);
+    expect((await http.get(path, owner.token)).status).toBe(400);
+    expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE id=$1", [root])).rows[0].n).toBe(1);
+    await cleanup.run(owner.sellerId, 100);
+    expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE id=$1", [root])).rows[0].n).toBe(0);
+    expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshot_tokens WHERE id=$1", [cursor])).rows[0].n).toBe(0);
+  });
   it("독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다", async () => {
     const a = await homeCursor(), b = await homeCursor();
-    const rows = (await pg.setup.query("SELECT id,request_fingerprint_salt,request_fingerprint_version,expires_at-as_of lifetime,forget_at-expires_at memory FROM read_snapshots WHERE seller_id=$1 ORDER BY id", [owner.sellerId])).rows;
+    const rows = (await pg.setup.query("SELECT id,request_fingerprint_salt,request_fingerprint_version,expires_at-as_of lifetime,forget_at-expires_at memory FROM read_snapshots WHERE id=ANY($1::uuid[]) OR id IN(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=ANY($2::uuid[])) ORDER BY id", [[a.root, b.root], [a.scr, b.scr]])).rows;
     expect(rows).toHaveLength(4);
     expect(new Set(rows.map(r => (r.request_fingerprint_salt as Buffer).toString("hex"))).size).toBe(4);
     expect(rows.every(r => r.request_fingerprint_version === 2 && r.request_fingerprint_salt.length === 32 && r.lifetime.minutes === 15 && r.memory.days === 1)).toBe(true);
