@@ -126,10 +126,10 @@ export class ReadSnapshotRepository {
     const root = await this.createRoot(context, facts, "products", connection.token, period);
     await this.source.workRevenue(context, facts, query.salesChannel);
     const display = await this.source.revenue(context, facts, period, facts.products.map(p => p.id), query.salesChannel);
-    const registered = orderedProducts(facts.products, "registered"), urgent = orderedProducts(facts.products, "urgent_first"), work = orderedProducts(facts.products, "work_priority");
     // Freeze the original request population; a later mapping/channel change cannot
     // apply a current filter to the fixed initial page population.
     const population = facts.products.filter(p => (!query.q || p.name.normalize("NFC").toLowerCase().includes(query.q)) && (!query.salesChannel || p.channels.includes(query.salesChannel)));
+    const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
     if (population.length) await sql`insert into read_snapshot_product_list_items(seller_id,snapshot_id,product_id,product_name,normalized_name,last_checked_at,
         registered_position,urgent_position,work_position,work_revenue,display_revenue,todo_count,urgent_count) values ${sql.join(population.map(p => sql`(
           ${context.sellerId}::uuid,${root.id}::uuid,${p.id}::uuid,${p.name},${p.name.normalize("NFC").toLowerCase()},${p.lastCheckedAt}::timestamptz,
@@ -174,12 +174,14 @@ export class ReadSnapshotRepository {
       const request = readFingerprint(query, binding.request_fingerprint_salt!, sales && !query.cursor ? null : token, hasPeriod ? period : null, hasPeriod ? sort : null);
       ({ root, after } = await this.lock(context, query.cursor ?? token, kind, facts, request));
     } else if (token) {
-      ({ root } = await this.lock(context, token, namespaceKind as TokenKind, facts));
+      ({ root } = await this.lock(context, token, namespaceKind, facts));
     } else {
       const created = sales ? await this.newSales(context, facts, query) : rows ? await this.connectionRows(context, facts) : products ? await this.newProducts(context, facts, query) : await this.newHome(context, facts);
       root = created.root; token = created.token;
       if (!query.from) period = kstPeriod(root.as_of.toISOString());
     }
+    const expectedKind = sales ? "sales" : rows ? "connection_rows" : products ? "products" : "home";
+    if (root.kind !== expectedKind) throw new ApiError("INVALID_CURSOR");
     return { root, token, after, period, sort };
   }
 

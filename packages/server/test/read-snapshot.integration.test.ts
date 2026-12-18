@@ -1,17 +1,44 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
+import { ReadProvider } from "../src/read-provider.ts";
+import { readQuery, kstPeriod } from "../src/read-request.ts";
+import { OwnerSessions, ownerCredential } from "../src/auth.ts";
+import { inTenant } from "../src/transaction.ts";
+import { storedRevenue } from "../src/read-model.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 let data: Awaited<ReturnType<typeof seedReadProvider>>;
+let rejectedRoots: string[] = [], rejectedCode: string | undefined, detailHeldName = false;
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("snapshot 합성 판매자"); data = await seedReadProvider(pg, owner, 125);
   await seedTodayDispatch(pg, owner, data);
-  http = await readProviderHttp(pg);
+  http = await readProviderHttp(pg, new ReadProvider(), async (request, api) => {
+    if (new URL(request.url).pathname !== "/v1/invalid-count-probe") return undefined;
+    return api.read(request, "listProducts", async (context, query) => {
+      const { facts } = await api.reads.current(context), connection = await api.reads.snapshots.connectionRows(context, facts);
+      const root = await api.reads.snapshots.createRoot(context, facts, "products", connection.token);
+      rejectedRoots = [root.id, connection.root.id];
+      await api.reads.source.workRevenue(context, facts);
+      const product = facts.products[0]!, period = kstPeriod(root.as_of.toISOString());
+      const display = (await api.reads.source.revenue(context, facts, period, [product.id])).get(product.id)!;
+      try {
+        await context.tx.insertInto("read_snapshot_product_list_items").values({ seller_id: owner.sellerId, snapshot_id: root.id, product_id: product.id,
+          product_name: product.name, normalized_name: product.name.normalize("NFC").toLowerCase(), registered_position: "1", urgent_position: "1", work_position: "1",
+          todo_count: "-1", urgent_count: "0", work_revenue: storedRevenue(product.workRevenue!), display_revenue: storedRevenue(display) }).execute();
+      } catch (error) {
+        const e = error as { code: string; detail?: string }; rejectedCode = e.code; detailHeldName = e.detail?.includes(product.name) ?? false; throw error;
+      }
+      await api.reads.snapshots.coverage(context, root, "products", facts.coverage.products); await api.reads.snapshots.coverage(context, root, "sales", facts.coverage.sales);
+      const token = await api.reads.snapshots.namespace(context, root, query), selection = { root, token, period, sort: query.sort ?? "urgent_first" as const, after: 0 };
+      const cursor = await api.reads.snapshots.cursor(context, selection, query, 0);
+      return api.reads.listProducts(context, { ...query, cursor });
+    });
+  });
 });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 const get = (path: string, token = owner.token) => http.get(path, token);
@@ -32,6 +59,8 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     expect(second.connectionSummary).toEqual(first.connectionSummary);
     expect(second.workSort).toEqual(first.workSort);
     expect(second.asOf).toBe(first.asOf);
+    const positions = (await pg.setup.query("SELECT count(*)::int n,min(registered_position)::int first,max(registered_position)::int last,count(DISTINCT registered_position)::int distinct_count FROM read_snapshot_product_list_items WHERE snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1)", [first.nextCursor])).rows[0];
+    expect(positions).toEqual({ n: 125, first: 1, last: 125, distinct_count: 125 });
   });
   it("일반 cursor는 페이지 사이 주문·확인 취소·긴급 예외가 바뀌어도 최초 표시 집계와 두 할 일 수를 유지한다", async () => {
     const first = await body("/products?sort=registered&limit=1");
@@ -93,6 +122,37 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     await seedReadProvider(pg, other, 3);
     const response = await get(`/products?cursor=${first.nextCursor}`, other.token); expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  });
+  it("R168은 같은 listProducts operation의 양방향 root 교환을 payload 조회 전에400으로 거부한다", async () => {
+    async function crossCursor(productsRoot: boolean) {
+      return pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+        const request = new Request(`https://seller.invalid/products?sort=registered${productsRoot ? "&homeFilter=today_dispatch" : ""}`, { headers: { cookie: `so_session=${owner.token}` } });
+        const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+        return inTenant(tx, principal.sellerId, principal.actor, async context => {
+          const { facts } = await http.api.reads.current(context), query = readQuery(request, "listProducts");
+          const created = productsRoot ? await http.api.reads.snapshots.newProducts(context, facts, query) : await http.api.reads.snapshots.newHome(context, facts);
+          const selection = { ...created, period: kstPeriod(created.root.as_of.toISOString()), sort: "registered" as const, after: 0 };
+          return http.api.reads.snapshots.cursor(context, selection, query, 0);
+        });
+      });
+    }
+    const homeAsNormal = await crossCursor(false), productsAsHome = await crossCursor(true);
+    for (const path of [`/products?sort=registered&cursor=${homeAsNormal}`, `/products?homeFilter=today_dispatch&sort=registered&cursor=${productsAsHome}`]) {
+      const response = await get(path); expect(response.status).toBe(400); expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    }
+  });
+  it("R168의 실제 CHECK23514 DETAIL에 담긴 상품명/집계 행을 HTTP와 일반 로그에 복사하지 않는다", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await get("/invalid-count-probe"); expect(response.status).toBe(503);
+      expect(rejectedCode).toBe("23514"); expect(detailHeldName).toBe(true);
+      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE id=ANY($1::uuid[])", [rejectedRoots])).rows[0].n).toBe(0);
+      const text = await response.text(); expect(JSON.parse(text)).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+      for (const output of [text, JSON.stringify(errors.mock.calls)]) {
+        expect(output).not.toContain("가 합성"); expect(output).not.toContain("변경된 현재 이름"); expect(output).not.toContain("sales_amount"); expect(output).not.toContain("Failing row");
+      }
+      expect(errors).toHaveBeenCalledTimes(1);
+    } finally { errors.mockRestore(); }
   });
   it("현재 활성 범위가 바뀌면 이미 발급한 cursor를 차단한다", async () => {
     const first = await body("/products?limit=1");
