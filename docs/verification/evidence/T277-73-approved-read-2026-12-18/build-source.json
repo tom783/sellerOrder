@@ -1023,11 +1023,20 @@
     "7295f5494361d1d08139400470ec576d33aba8e9",
     "d19e5e5419dc6f16188fb53f91a5c37c736fd89b"
   ],
-  "contractInputs": {
-    "docs/contracts/API.md": "17a8edf16960a1b8c993e0f09ad53800d2eba7bd9e6205451c174352a14c274c",
-    "docs/contracts/openapi.yaml": "a82f04ee7369dbd756ac6f82f09713298605ec03570c8625abb1d21658ab1f9f",
-    "apps/web/app/_shell/api.generated.ts": "be0640120c8ee80065881c6603c30061cec71505f2f6bbed1ff92156b61f85f9"
-  },
+  "contractInputs": [
+    {
+      "path": "docs/contracts/API.md",
+      "sha256": "17a8edf16960a1b8c993e0f09ad53800d2eba7bd9e6205451c174352a14c274c"
+    },
+    {
+      "path": "docs/contracts/openapi.yaml",
+      "sha256": "a82f04ee7369dbd756ac6f82f09713298605ec03570c8625abb1d21658ab1f9f"
+    },
+    {
+      "path": "apps/web/app/_shell/api.generated.ts",
+      "sha256": "be0640120c8ee80065881c6603c30061cec71505f2f6bbed1ff92156b61f85f9"
+    }
+  ],
   "databaseConfigured": false,
   "standaloneSha256": "4a6f964450547f33d28ba29ac9e7bf5f90f75ad6c22558c29d74fa284accf1c8"
 }
