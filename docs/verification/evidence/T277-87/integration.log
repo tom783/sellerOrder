@@ -10,4 +10,3 @@ $ vitest run --config vitest.integration.config.ts
       Tests  44 passed (44)
    Start at  01:23:37
    Duration  52.84s (tests 97%, import 3%, transform 1%)
-

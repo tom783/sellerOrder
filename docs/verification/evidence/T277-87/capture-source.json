@@ -1,0 +1,246 @@
+{
+  "fixtureUrl": "http://127.0.0.1:53589",
+  "realUrl": "http://127.0.0.1:53582",
+  "pid": 49720,
+  "buildId": "z4xrbCWKZbtPWrnr00v0X",
+  "startedAt": "2026-12-18T16:37:25.046Z",
+  "fixture": "승인 #95 전체 모집단 fixture. 상품명은 기존 e2e 이름을 대입하고 같은 상품의 Product.revenue를 R139 salesRows의 동일 기간 값과 맞춤. 명시7일 표시 기간과 정렬30일 분리. 실제 DB/HTTP 공급자 실증 아님",
+  "sourceHead": "61892dd36993dbb72a3dedcc45320c64429d10e8",
+  "base": "ef3189910b2d78ca88f386d5acfeef4897a96593",
+  "observedAt": "2026-12-18T16:39:46.486068+00:00",
+  "captures": [
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-1440x900-top.png",
+      "sha256": "0670c7d4615c3e66cdd25bbc992bbc87af4d5c769d75c1061dcdf298fae5a01b",
+      "observedAt": "2026-12-18T16:37:40.512051+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-1440x900-bottom.png",
+      "sha256": "ab5e90a8d8d1786d5f4c5bea1c3bcb961aaf2c74026f70edfd4419ed68b12b04",
+      "observedAt": "2026-12-18T16:37:41.166352+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-1440x900-top.png",
+      "sha256": "dcd190e65c5cd790c0f58b91938dd2423fdac33b903a3bc25cebfa73966f7f55",
+      "observedAt": "2026-12-18T16:37:45.994686+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-1440x900-bottom.png",
+      "sha256": "37fcd8735770be072c6516c2704e8bee6c3901529541731e00ad5d6c5a288417",
+      "observedAt": "2026-12-18T16:37:46.614320+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-1440x900-top.png",
+      "sha256": "5e0a02cf75b11c71ec4876666ce6641f470cd3f02c458fc195647ecfd03e9f7a",
+      "observedAt": "2026-12-18T16:37:51.393062+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-1440x900-bottom.png",
+      "sha256": "91d08ea0040fcce8722170058ec64d730068dfcf7c3a9127db6a4d568b9bde16",
+      "observedAt": "2026-12-18T16:37:51.988648+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-390x844-top.png",
+      "sha256": "a6d24ec9799f422f0e90ba778c521c965b49eefce41891ec183fbec4aa048c02",
+      "observedAt": "2026-12-18T16:37:58.289995+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-390x844-right.png",
+      "sha256": "7bcb64e8219566744b00604c7e5fa216f1c9e3171319a238464e648af5078193",
+      "observedAt": "2026-12-18T16:37:58.869304+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-390x844-bottom.png",
+      "sha256": "e389ee2fa4a7ba0aa801bb7bec2bc38bd277fede68ac7a987f5dab2c95543611",
+      "observedAt": "2026-12-18T16:38:00.066204+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-390x844-top.png",
+      "sha256": "fb4b988329a6116bc3d853868673375f5fec673037c794296d4b485e933bdd20",
+      "observedAt": "2026-12-18T16:38:02.990620+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-390x844-right.png",
+      "sha256": "26404e13f204fbe073ce73d93f843ff76872c573144206f095173088d2d73d83",
+      "observedAt": "2026-12-18T16:38:03.588438+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-390x844-bottom.png",
+      "sha256": "692da666e80192af04d13443e4f9ae4684dfac8e1f8eba12baf70aaf6c19382f",
+      "observedAt": "2026-12-18T16:38:06.144663+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-390x844-top.png",
+      "sha256": "97f3299654358b0033dde956ef47da3b54476de3e9f05687510849d0a07420fd",
+      "observedAt": "2026-12-18T16:38:09.047952+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-390x844-right.png",
+      "sha256": "378969e37601a56226d0ee9ae8aa1740d28b8a57499f6d944e3b9adc4e63c548",
+      "observedAt": "2026-12-18T16:38:09.667342+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-390x844-bottom.png",
+      "sha256": "f8b76c17b48f162f161d414492991d8d6aa9b1b3f97e372dbdbcce41aa4dc623",
+      "observedAt": "2026-12-18T16:38:12.282951+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-1024x768-top.png",
+      "sha256": "daaafc6b76c5f759b7db52c4b34bf4789554ce4bd857c2e2e7b0d02e7a730463",
+      "observedAt": "2026-12-18T16:38:18.301733+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-1024x768-right.png",
+      "sha256": "daaafc6b76c5f759b7db52c4b34bf4789554ce4bd857c2e2e7b0d02e7a730463",
+      "observedAt": "2026-12-18T16:38:19.050777+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-1024x768-top.png",
+      "sha256": "e3501ca6f9dfebe790cd208f67e93fdae6c5d268e3e20e94742c3a3517dcfd25",
+      "observedAt": "2026-12-18T16:38:23.804762+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-1024x768-right.png",
+      "sha256": "e3501ca6f9dfebe790cd208f67e93fdae6c5d268e3e20e94742c3a3517dcfd25",
+      "observedAt": "2026-12-18T16:38:24.366521+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-1024x768-top.png",
+      "sha256": "75ddbdd02d772aad6c0a539620804b86bc1edc957f9fd8aa90fd11d7592f8834",
+      "observedAt": "2026-12-18T16:38:28.860981+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-1024x768-right.png",
+      "sha256": "75ddbdd02d772aad6c0a539620804b86bc1edc957f9fd8aa90fd11d7592f8834",
+      "observedAt": "2026-12-18T16:38:29.415857+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-320x568-top.png",
+      "sha256": "222c26dfcaf9210a045a2dda8f59ffa9717b925a20c263bc26489b26ef1b409d",
+      "observedAt": "2026-12-18T16:38:32.244805+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-320x568-right.png",
+      "sha256": "e718c7eb7b052cae5937dccab6e63fc64bca415cde1c7e5085d25df1ed6b0e22",
+      "observedAt": "2026-12-18T16:38:32.659933+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-320x568-top.png",
+      "sha256": "ea9da8c3835a7348d0cf4e6891e9d5acd6095da43ed2a02b5dc751ccd0bebf7f",
+      "observedAt": "2026-12-18T16:38:35.011303+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-320x568-right.png",
+      "sha256": "19b80c0cd61932f182802f3b9daa14c09b1a788c7de39d43476a7949a8272eba",
+      "observedAt": "2026-12-18T16:38:35.442805+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-320x568-top.png",
+      "sha256": "e0bcdd3f33a1e07b9c8bee5f51c603edfdf60f9476238f9f78fa431b274f0a36",
+      "observedAt": "2026-12-18T16:38:37.560978+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-320x568-right.png",
+      "sha256": "3020a9ed54b827a1b3cab82a30ac2652ddf370f8ecdbbe6233416630156dfdc4",
+      "observedAt": "2026-12-18T16:38:37.991180+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/today-1440x900-top.png",
+      "sha256": "656a0263bc38285486295ace919c2854254c308102b30696c87f4c28c7e86e3b",
+      "observedAt": "2026-12-18T16:38:42.046654+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/remaining-1440x900-top.png",
+      "sha256": "1b52fc63f119f1c2d8be6656be62e40464e419693edeecd68a2c1da64959615d",
+      "observedAt": "2026-12-18T16:38:45.895684+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-390x844-detail-left.png",
+      "sha256": "123c650baaaebe80948583e995352061b44ab94e9e99e3ab67ba15b56752198f",
+      "observedAt": "2026-12-18T16:39:25.464250+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-390x844-detail-left.png",
+      "sha256": "6a0afeb1164711cfc6669b47c4c226a484a5fad2f412ffb8c9c273cfd1914540",
+      "observedAt": "2026-12-18T16:39:29.636300+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-390x844-detail-left.png",
+      "sha256": "fd8bc61012c48ad2e8f5b95c729dffa39e82b1f06bbc7407fb0ffa8f44df8f27",
+      "observedAt": "2026-12-18T16:39:33.717210+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/default-320x568-detail-left.png",
+      "sha256": "c9553ff0e4ff93592918c634b883099cfb421c6ffb1cb43a654c957e5e65c191",
+      "observedAt": "2026-12-18T16:39:37.923600+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/urgent-320x568-detail-left.png",
+      "sha256": "741f1ab2012431aa8ca81b166014f98ee19c1f13941b005d07105b294dedf8ee",
+      "observedAt": "2026-12-18T16:39:42.241433+00:00"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/render/product-320x568-detail-left.png",
+      "sha256": "705b1216f30be1a54969403451532fb64c6219828a0641672ea6d1f01ac006a0",
+      "observedAt": "2026-12-18T16:39:46.286218+00:00"
+    }
+  ],
+  "viewportMode": "Orca desktop browser의 고정 CSS viewport. 390/320은 실제 기기 에뮬레이션 아님. --mobile 옵션은 visualViewport를 최소 문서 폭으로 확장하여 오른쪽 스크롤이 불가능해 제외하고 innerWidth가 지정 폭임을 확인함.",
+  "status": "#96 병합 main ef31899를 일반 통합한 준비판. T277-89·90·88 실제 읽기 공급자 인수 전이며 합성 fixture 시각 증거다.",
+  "detailGeometry": [
+    {
+      "state": "default",
+      "width": 390,
+      "height": 844,
+      "measurement": {
+        "result": "{\"innerWidth\":390,\"rootScroll\":1022,\"rootWidth\":390,\"scrollX\":438,\"visual\":390}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z"
+      }
+    },
+    {
+      "state": "urgent",
+      "width": 390,
+      "height": 844,
+      "measurement": {
+        "result": "{\"innerWidth\":390,\"rootScroll\":1022,\"rootWidth\":390,\"scrollX\":438,\"visual\":390}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z&homeFilter=urgent"
+      }
+    },
+    {
+      "state": "product",
+      "width": 390,
+      "height": 844,
+      "measurement": {
+        "result": "{\"innerWidth\":390,\"rootScroll\":1022,\"rootWidth\":390,\"scrollX\":438,\"visual\":390}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z&product=p000"
+      }
+    },
+    {
+      "state": "default",
+      "width": 320,
+      "height": 568,
+      "measurement": {
+        "result": "{\"innerWidth\":320,\"rootScroll\":1022,\"rootWidth\":320,\"scrollX\":438,\"visual\":320}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z"
+      }
+    },
+    {
+      "state": "urgent",
+      "width": 320,
+      "height": 568,
+      "measurement": {
+        "result": "{\"innerWidth\":320,\"rootScroll\":1022,\"rootWidth\":320,\"scrollX\":438,\"visual\":320}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z&homeFilter=urgent"
+      }
+    },
+    {
+      "state": "product",
+      "width": 320,
+      "height": 568,
+      "measurement": {
+        "result": "{\"innerWidth\":320,\"rootScroll\":1022,\"rootWidth\":320,\"scrollX\":438,\"visual\":320}",
+        "origin": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z&product=p000"
+      }
+    }
+  ]
+}

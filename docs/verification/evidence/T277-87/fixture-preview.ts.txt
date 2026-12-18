@@ -1,0 +1,30 @@
+import { createServer, request } from 'node:http';
+import { writeFile, readFile } from 'node:fs/promises';
+import { startSmokeWeb } from '../apps/web/smoke-server.ts';
+import { dashboard, products as names } from '../tests/e2e/fixtures.ts';
+import { allProducts, productPage, summary, taskPage, dispatchPage } from '../packages/server/test/fixtures/home-filter.ts';
+import { salesPage, salesRows, period as salesPeriod } from '../packages/server/test/fixtures/home-product-sales.ts';
+const web = await startSmokeWeb();
+const label = (id: string) => names[Number(id.replace('p', '')) % names.length]!.name;
+const previewProducts = allProducts.map(product => ({ ...product, name: label(product.id), revenue: salesRows.find(row => row.productId === product.id)!.revenue ?? { ...product.revenue, period: salesPeriod, salesAmount: null, supplyCostAmount: null, salesLessSupplyCost: null, unknownAmountCount: 0, missingCostSaleCount: 0, stale: true } }));
+const preview = createServer((req, res) => {
+  const url = new URL(req.url!, 'http://localhost');
+  let fixture: unknown;
+  if (url.pathname === '/v1/dashboard') fixture = dashboard;
+  if (url.pathname === '/v1/home/summary') fixture = summary;
+  if (url.pathname === '/v1/home/tasks') { const p=taskPage(url.searchParams.get('filter') === 'urgent' ? 'urgent' : 'remaining_todos',url.searchParams.has('cursor')?100:0,url.searchParams.get('scope')==='unrelated'?'unrelated':'all'); fixture={...p,items:p.items.map(row=>({...row,products:row.products.map(product=>({...product,productName:label(product.productId)}))}))}; }
+  if (url.pathname === '/v1/home/dispatches') fixture = dispatchPage(url.searchParams.has('cursor')?100:0);
+  if (url.pathname === '/v1/home/product-sales') {const p=salesPage(url.searchParams.has('cursor')?100:0); fixture={...p,items:p.items.map(row=>({...row,productName:label(row.productId)}))};}
+  if (url.pathname === '/v1/products') { const q=url.searchParams.get('q'); const filter=url.searchParams.get('homeFilter')==='today_dispatch'?'today_dispatch':url.searchParams.get('homeFilter')==='remaining_todos'?'remaining_todos':'urgent'; const p=productPage(filter,url.searchParams.has('cursor')?100:0); fixture={...p,homeSelection:url.searchParams.has('homeFilter')?p.homeSelection:undefined,items:p.items.map(row=>previewProducts.find(product=>product.id===row.id)!).filter(row=>!q||row.name.includes(q))};}
+  if (url.pathname.startsWith('/v1/products/')) {const p=previewProducts.find(row=>row.id===decodeURIComponent(url.pathname.split('/').at(-1)!)); if(p)fixture={...p,name:label(p.id)};}
+  if (fixture) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(fixture)); return; }
+  const upstream = request(new URL(req.url!, web.url), { method: req.method, headers: { ...req.headers, host: new URL(web.url).host } }, upstream => { res.writeHead(upstream.statusCode!, upstream.headers); upstream.pipe(res); });
+  upstream.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(upstream);
+});
+preview.listen({ host: '127.0.0.1', port: 0, exclusive: true }, async () => {
+  const address = preview.address(); if (!address || typeof address === 'string') throw new Error('preview address');
+  const source = { fixtureUrl: `http://127.0.0.1:${address.port}`, realUrl: web.url, pid: process.pid, buildId: (await readFile('apps/web/.next/BUILD_ID', 'utf8')).trim(), startedAt: new Date().toISOString(), fixture: '승인 #95 전체 모집단 fixture. 상품명은 기존 e2e 이름을 대입하고 같은 상품의 Product.revenue를 R139 salesRows의 동일 기간 값과 맞춤. 명시7일 표시 기간과 정렬30일 분리. 실제 DB/HTTP 공급자 실증 아님' };
+  await writeFile('.e2e-output/t27787-source.json', JSON.stringify(source, null, 2)); process.stdout.write(JSON.stringify(source) + '\n');
+});
+const close = async () => { preview.closeAllConnections(); preview.close(); await web.close(); process.exit(); };
+process.on('SIGTERM', close); process.on('SIGINT', close);

@@ -1,0 +1,39 @@
+{
+  "realUrl": "http://127.0.0.1:53582",
+  "buildId": "z4xrbCWKZbtPWrnr00v0X",
+  "sourceHead": "61892dd36993dbb72a3dedcc45320c64429d10e8",
+  "observedAt": "2026-12-18T16:42:52.190406+00:00",
+  "boundary": "합성 proxy를 거치지 않는 실제 production Next. 읽기 공급자 부재로 기존 NOT_FOUND, 성공으로 판정하지 않음",
+  "observations": [
+    {
+      "path": "/v1/products",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/home/tasks?filter=urgent",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/home/dispatches",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 404,
+      "code": "NOT_FOUND"
+    }
+  ]
+}
