@@ -1,7 +1,7 @@
-export type MetricHeaderProps = { label: string; value: number | null; unit: string; highlighted?: boolean; status?: "known" | "uncollected" | "unsupported"; asOf?: string | null; stale?: boolean; note?: string };
+export type MetricHeaderProps = { label: string; value: number | null; unit: string; highlighted?: boolean; status?: "known" | "uncollected" | "unsupported" | "loading" | "error"; asOf?: string | null; stale?: boolean; note?: string };
 export function MetricHeader({ label, value, unit, highlighted = false, status, asOf, stale, note }: MetricHeaderProps) {
   return <section className={`metric-header${highlighted ? " metric-highlighted" : ""}`} aria-label={label}>
-    <div className="metric-quantity">{value === null ? <span className="metric-unknown">{status === "unsupported" ? "미지원" : status === "uncollected" ? "확인 중" : "정보 없음"}</span> : <>
+    <div className="metric-quantity">{value === null ? <span className="metric-unknown">{status === "unsupported" ? "미지원" : status === "uncollected" || status === "loading" ? "확인 중" : status === "error" ? "확인 불가" : "정보 없음"}</span> : <>
       <span className="metric-value">{value.toLocaleString("ko-KR")}</span><span className="metric-unit">{unit}</span>
     </>}</div>
     <h2 className="metric-label">{label}</h2>
