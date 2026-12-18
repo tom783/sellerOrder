@@ -39,7 +39,7 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
   for (const key of ["from", "to"] as const) {
     const value = params.get(key);
     if (value !== null) {
-      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value) || !Number.isFinite(Date.parse(value))) throw new ApiError("BAD_REQUEST");
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) || !Number.isFinite(Date.parse(value))) throw new ApiError("BAD_REQUEST");
       result[key] = new Date(value).toISOString();
       if (value.slice(0, 19) !== result[key].slice(0, 19)) throw new ApiError("BAD_REQUEST");
     }
@@ -69,6 +69,7 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     if (!result.filter) throw new ApiError("BAD_REQUEST");
     result.scope ??= "all";
   }
+  if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
   return result;
 }
 export const digest = (value: unknown): Buffer => createHash("sha256").update(JSON.stringify(value)).digest();

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { fixture } from "./pg-fixture.ts";
-import { seedReadProvider } from "./fixtures/read-provider.ts";
+import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
 
@@ -10,6 +10,7 @@ let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 let data: Awaited<ReturnType<typeof seedReadProvider>>;
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("snapshot 합성 판매자"); data = await seedReadProvider(pg, owner, 125);
+  await seedTodayDispatch(pg, owner, data);
   http = await readProviderHttp(pg);
 });
 afterAll(async () => { await http?.close(); await pg?.close(); });
@@ -32,11 +33,28 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     expect(second.workSort).toEqual(first.workSort);
     expect(second.asOf).toBe(first.asOf);
   });
+  it("일반 cursor는 페이지 사이 주문·확인 취소·긴급 예외가 바뀌어도 최초 표시 집계와 두 할 일 수를 유지한다", async () => {
+    const first = await body("/products?sort=registered&limit=1");
+    const path = `/products?sort=registered&limit=1&cursor=${first.nextCursor}`;
+    const before = await body(path), id = before.items[0]!.id;
+    const target = (await pg.setup.query("SELECT i.id,i.order_id FROM order_items i JOIN sale_options o ON o.id=i.sale_option_id WHERE o.product_id=$1 ORDER BY i.id LIMIT 1", [id])).rows[0];
+    expect(before.items[0]!.todoCount).toBe(0); expect(before.items[0]!.urgentCount).toBe(0);
+    await pg.setup.query("UPDATE orders SET paid_at=clock_timestamp(),seller_confirmed_at=clock_timestamp(),payment_confirmed_by=$2 WHERE id=$1", [target.order_id, owner.userId]);
+    const e = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing','order_item',$2,'발주',true,'열림') RETURNING id", [owner.sellerId, target.id])).rows[0].id;
+    await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [owner.sellerId, e, target.id]);
+    const changed = await body(path);
+    expect(changed.asOf).toBe(first.asOf); expect(changed.items[0]!.revenue).toEqual(before.items[0]!.revenue);
+    expect(changed.items[0]!.todoCount).toBe(0); expect(changed.items[0]!.urgentCount).toBe(0);
+    const fresh = await body(`/products?q=${encodeURIComponent(before.items[0]!.name)}`);
+    expect(fresh.items[0]!.revenue.unknownAmountCount).toBe(1); expect(fresh.items[0]!.todoCount).toBe(1); expect(fresh.items[0]!.urgentCount).toBe(1);
+    await pg.setup.query("UPDATE order_items SET cancel_confirmed_at=clock_timestamp() WHERE id=$1", [target.id]);
+    const canceled = await body(path); expect(canceled.items[0]!.revenue).toEqual(before.items[0]!.revenue); expect(canceled.asOf).toBe(first.asOf);
+  });
   it("리터럴 검색·정규화 q·cursor 범위와 token 이름 공간을 검사한다", async () => {
     const first = await body("/products?q=%20가%20&limit=1");
     expect(first.items).toHaveLength(1);
     const next = await get(`/products?q=가&cursor=${first.nextCursor}&limit=100`); expect(next.status).toBe(200);
-    for (const suffix of [`q=다름&cursor=${first.nextCursor}`, `q=가&cursor=${first.nextCursor}&sort=registered`, `q=가&cursor=${first.nextCursor}&homeFilter=urgent`, `cursor=${randomUUID()}`, `homeSnapshot=${first.connectionSummary.snapshot}`]) {
+    for (const suffix of [`q=다름&cursor=${first.nextCursor}`, `q=가&cursor=${first.nextCursor}&sort=registered`, `q=가&cursor=${first.nextCursor}&homeFilter=urgent`, `cursor=${randomUUID()}`, `homeFilter=urgent&homeSnapshot=${first.connectionSummary.snapshot}`]) {
       const response = await get(`/products?${suffix}`); expect(response.status).toBe(400); expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
     }
     expect((await body("/products?q=%25")).items).toEqual([]);
@@ -44,11 +62,11 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
   it("home snapshot의 카탈로그·구성·순서를 지키면서 표시 기간은 현재 요청으로 읽는다", async () => {
     const home = await body("/products?homeFilter=urgent&sort=registered&limit=1");
     const token = home.homeSelection.snapshot;
-    const before = await body(`/products?homeSnapshot=${token}&sort=registered&limit=100`);
+    const before = await body(`/products?homeFilter=today_dispatch&homeSnapshot=${token}&sort=registered&limit=100`);
     const firstId = before.items[0]!.id, oldName = before.items[0]!.name;
     await pg.setup.query("UPDATE products SET name='변경된 현재 이름' WHERE id=$1", [firstId]);
     await pg.setup.query("INSERT INTO products(seller_id,name) VALUES($1,'나중에 생긴 상품')", [owner.sellerId]);
-    const after = await body(`/products?homeSnapshot=${token}&sort=registered&limit=100&from=2025-01-01T00:00:00Z&to=2025-02-01T00:00:00Z`);
+    const after = await body(`/products?homeFilter=today_dispatch&homeSnapshot=${token}&sort=registered&limit=100&from=2025-01-01T00:00:00Z&to=2025-02-01T00:00:00Z`);
     expect(after.items.map(p => p.id)).toEqual(before.items.map(p => p.id));
     expect(after.items.find(p => p.id === firstId)!.name).toBe(oldName);
     expect(after.items[0]!.revenue.period.from).toBe("2025-01-01T00:00:00.000Z");

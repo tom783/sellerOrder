@@ -200,13 +200,17 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     expect(retention.cleanupIndependent).toBe(true);
     expect(result(900_000, true, false)).toEqual({ status: 400, code: "INVALID_CURSOR" });
   });
-  it("기존 wire·일반 cursor·공통400/410의 의미와 식별자를 보존한다", () => {
+  it("R163의 상품 전용 정책 변경을 분리하고 기존 wire·다른 일반 cursor·공통400/410을 보존한다", () => {
     const before = JSON.parse(readFileSync(new URL("./fixtures/listing-connection-retention-baseline.json", import.meta.url), "utf8"));
     const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
     const withoutDescriptions = (value: unknown): unknown => Array.isArray(value) ? value.map(withoutDescriptions) : value && typeof value === "object"
       ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, child]) => [key, withoutDescriptions(child)])) : value;
     const compatible = structuredClone(api);
     delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
+    expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
+      tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });
+    delete compatible["x-product-list-snapshot-contract"];
+    compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     expect(digest(withoutDescriptions(compatible))).toBe(before.contractWithoutDescriptions);
     expect(digest(api.components.parameters.Cursor)).toBe(before.cursor);

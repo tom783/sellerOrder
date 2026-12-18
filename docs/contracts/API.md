@@ -1,6 +1,7 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-90 · API 판 `0.1.0-draft.13` · **계약 검토판, 구현 승인 아님**
+> 작업 T277-88 · API 판 `0.1.0-draft.14` · **R163 일반 상품 cursor 보강, 공동 구현·독립 검수는 별도**
+> R163 후속: 일반 listProducts는 최초 표시 집계·asOf를 독립 snapshot에 고정하고 최초900초/만료 판별24시간을 적용한다. homeFilter/homeSnapshot의 현재 표시 읽기와 구별한다. 근거와 실제 검증은 [공동 PR #103](https://github.com/tom783/sellerOrder/pull/103)·[공급자 기록](../verification/T277-88-read-provider.md)을 따른다.
 > R153 후속: SCR-05 snapshot·token의 독립 보존은 §16·17과 [후속 검증 기록](../verification/T277-90-scr05-snapshot-contract.md)을 따른다. 이 계약 PR을 먼저 병합하고 DB #101을 그 뒤에 병합한다.
 > 2026-12-19 · R145/R146 연결 read/job 범위·R141 보정 및 R146/R147 홈/판매 스냅샷 경계는 §17과 [현재 검증 기록](../verification/T277-90-home-task-target-scope.md)을 따른다. DEC-039 홈 거르기와 R139 BR-018 기본 홈 상품별 판매 금액·공급가 차감 읽기는 §17. R138 기획94 병합6639f08·R139 원장 결정을 소비하고 기존 기본 상품/홈·Dashboard.counts·Revenue 의미를 보존한다. 현재 [R139 포함 검증 기록](../verification/T277-85-home-product-sales.md)과 같은 PR head의 원격 CI를 대조한다. 이전 DEC-038/표시줄 §16·PR83 검증과 그룹 writer T277-79·공급처 양식 개방 조건은 유지한다.
 
@@ -1708,7 +1709,7 @@ YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노
 
 정렬 기간은 첫 페이지 `asOf`의 KST 날짜 기준 `[29일 전00:00, 다음날00:00)`이며 `Revenue.period`의 기존 기간 규칙과 같다. 결제 기준은 기존 BR-018대로 토스 `orderedAt`, 직접/SNS 결제 확인 시각이고 확인된 취소·반품/교환 재발송 제외·부분 금액 규칙을 재사용한다. `ProductPage.workSort.period`와 각 행 `workSortRevenue.period`는 같다. 표시용 `Product.revenue`는 요청 `from/to`를 사용하므로 자유 기간과 정렬30일은 다를 수 있다. 같은 판매처 필터가 적용되는 기존 Revenue 범위를 재사용하며 새 금액 집계 정책을 추가하지 않는다.
 
-cursor는 seller/현재 권한·정규화 q·표시 from/to·salesChannel·groupBy·sort·snapshot에 묶인다. 후속 페이지는 `asOf`, 기간, 이름·할 일·금액 정렬 키를 그대로 유지한다. 매출/할 일 변경이나 KST 자정 통과로 재정렬하지 않는다. cursor 없이 명시 새로고침할 때 새 snapshot을 받는다. 보존 창은 기존 계약을 재사용하며 새 TTL은 정하지 않는다. 잘못된 cursor는400 `INVALID_CURSOR`, 기존 보존 창 만료는410 `CURSOR_EXPIRED` 뒤 전체 재동기화다. 매 페이지 현재 권한/가림은 다시 검사하고 사라진 권한을 snapshot으로 되살리지 않는다.
+cursor는 seller/현재 권한·정규화 q·표시 from/to·salesChannel·groupBy·sort·snapshot에 묶인다. **R163의 일반 상품 조회(homeFilter/homeSnapshot 없이 시작)는 최초 MVCC의 전체 상품 집합·순서·정렬 키와 요청 표시기간의 Product.revenue·unknownAmountCount/취소·반품 집계를 독립 snapshot에 고정한다.** 후속 페이지는 최초 `asOf`, 기간, 이름·할 일·금액 정렬 키와 표시 집계를 그대로 유지한다. 중간에 주문·취소가 추가되거나 KST 자정을 지나도 현재 집계를 최초 asOf에 붙이거나 재정렬하지 않는다. cursor 없이 명시 새로고침할 때 새 snapshot을 받는다. 일반 상품 cursor는 **최초 DB asOf+900초**에 만료되며 요청·후속 페이지로 연장하지 않는다. 만료 판별용 비민감 기록은 `expires_at+24시간`까지 보존하여 범위를 통과한 정당한 만료는410 `CURSOR_EXPIRED`, 그 뒤 발급 여부를 확인할 수 없으면400 `INVALID_CURSOR`다. 범위 밖은 만료 전후 모두400이고, 두 오류 모두 token/cursor를 버리고 같은 필터의 첫 페이지부터 새 조회한다. 현재 인증/인가·가림·활성·coverage는 매 호출 재검사한다. 일반 상품 snapshot은 home/SCR-05와 FK·CASCADE·수명을 결합하지 않는다. §17의 homeFilter/homeSnapshot은 구성·순서만 고정하고 표시 매출/asOf는 현재 요청에서 읽는 별도 경계다. 이 결정은 상품 이외의 일반 cursor 보존 시간을 변경하지 않는다.
 
 ### SCR-05 연결 필요 표시줄과 제품 뼈대 전체 수
 

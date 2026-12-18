@@ -1,0 +1,162 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider · head 9ead6ffbf282d14b6ab5e452102d29caf7cf37f6 · 전용 PG17 /tmp/sellerorder-t27788-ly28bf2y · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-ly28bf2y/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-ly28bf2y/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-ly28bf2y/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-ly28bf2y/data -l /tmp/sellerorder-t27788-ly28bf2y/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/read-retention.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+ ❯ test/read-retention.integration.test.ts (4 tests | 4 failed) 1279ms
+   ❯ T277-94 실제 HTTP의 salt/보존 인수 (4)
+     × 독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다 78ms
+     × 정당 만료410·변경 범위400을 payload 정리 전후에 유지하고 SCR을 독립 보존한다 15ms
+     × forget_at 뒤 물리 행이 남아도400이며 정리 후 솔트와 모든 token을 공동 삭제한다 12ms
+     × 잠긴 만료 root는 cleanup이 건너뛰며 웹 LOGIN은 cleanup 역할로 전환하지 못한다 11ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  03:32:43
+   Duration  1.60s (tests 86%, import 11%, transform 3%)
+
+stderr | test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다
+{"event":"request_failed","traceId":"6668fe75-e45b-44a2-9fa4-0a3445eaa048","category":"database_failure"}
+
+stderr | test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 정당 만료410·변경 범위400을 payload 정리 전후에 유지하고 SCR을 독립 보존한다
+{"event":"request_failed","traceId":"d41c2500-ef22-45f9-8fe8-d2d15f53a768","category":"database_failure"}
+
+stderr | test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > forget_at 뒤 물리 행이 남아도400이며 정리 후 솔트와 모든 token을 공동 삭제한다
+{"event":"request_failed","traceId":"951387dc-f536-4e84-ad4e-59851dfcb17d","category":"database_failure"}
+
+stderr | test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 잠긴 만료 root는 cleanup이 건너뛰며 웹 LOGIN은 cleanup 역할로 전환하지 못한다
+{"event":"request_failed","traceId":"147fe296-9484-4421-8d9e-adc78af67ebb","category":"database_failure"}
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 독립 home/SCR root마다 솔트가 다르고 후속 페이지가 수명·솔트를 연장하지 않는다
+AssertionError: expected 503 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 503
+
+ ❯ homeCursor test/read-retention.integration.test.ts:21:58
+     19| const get = (query: string) => http.get(`/products?homeFilter=today_di…
+     20| async function homeCursor() {
+     21|   const home = await get("limit=1"); expect(home.status).toBe(200);
+       |                                                          ^
+     22|   const initial = await home.json();
+     23|   const token = initial.homeSelection.snapshot as string;
+ ❯ test/read-retention.integration.test.ts:47:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 정당 만료410·변경 범위400을 payload 정리 전후에 유지하고 SCR을 독립 보존한다
+AssertionError: expected 503 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 503
+
+ ❯ homeCursor test/read-retention.integration.test.ts:21:58
+     19| const get = (query: string) => http.get(`/products?homeFilter=today_di…
+     20| async function homeCursor() {
+     21|   const home = await get("limit=1"); expect(home.status).toBe(200);
+       |                                                          ^
+     22|   const initial = await home.json();
+     23|   const token = initial.homeSelection.snapshot as string;
+ ❯ test/read-retention.integration.test.ts:58:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > forget_at 뒤 물리 행이 남아도400이며 정리 후 솔트와 모든 token을 공동 삭제한다
+AssertionError: expected 503 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 503
+
+ ❯ homeCursor test/read-retention.integration.test.ts:21:58
+     19| const get = (query: string) => http.get(`/products?homeFilter=today_di…
+     20| async function homeCursor() {
+     21|   const home = await get("limit=1"); expect(home.status).toBe(200);
+       |                                                          ^
+     22|   const initial = await home.json();
+     23|   const token = initial.homeSelection.snapshot as string;
+ ❯ test/read-retention.integration.test.ts:70:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/read-retention.integration.test.ts > T277-94 실제 HTTP의 salt/보존 인수 > 잠긴 만료 root는 cleanup이 건너뛰며 웹 LOGIN은 cleanup 역할로 전환하지 못한다
+AssertionError: expected 503 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 503
+
+ ❯ homeCursor test/read-retention.integration.test.ts:21:58
+     19| const get = (query: string) => http.get(`/products?homeFilter=today_di…
+     20| async function homeCursor() {
+     21|   const home = await get("limit=1"); expect(home.status).toBe(200);
+       |                                                          ^
+     22|   const initial = await home.json();
+     23|   const token = initial.homeSelection.snapshot as string;
+ ❯ test/read-retention.integration.test.ts:80:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-ly28bf2y/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

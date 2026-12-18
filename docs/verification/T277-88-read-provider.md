@@ -23,7 +23,8 @@
 - **R157 금액:** 현재 `price_basis`는 nullable 자유 text이며 승인된 저장값/producer가 없다. gross/discount/basis non-NULL을 확인 근거로 사용하지 않는다. 적격 거래는 금액 미상 개수에 포함하고 합계·공급가 부분집합·차액에서 제외한다. 전액 미상은 null, 확인된 빈 모집단만0이다. 토스 가격 산식 자체의 승인과 각 거래 저장값의 입증을 구별한다. 실제 확인 금액·확인된0원 거래·판매처별 원 work 순서를 여는 producer/reader/저장은 T277-95 후속이다.
 - **coverage:** 판매 경로별 기존 checkpoint의 last_complete_until/window_to/last_success_at과 연결 상태를 사용한다. 새 신선도 시간 임계값을 만들지 않는다. 과거 완료는 known/stale로, 미완료 모집단은 partial/uncollected·정확 전체 수 null로 둔다. SCR-05 complete는 현재 DB의 전체 행 집합을 뜻하며 판매처 원격 수집 완료를 뜻하지 않는다.
 - **홈 처리 줄:** 원문 매핑 그룹의 발견/제안/재확인, 입증된 현재 차수·이행·클레임 상태, typed 연결 재인증, collection_delayed의 readKind, 실제 Job 연결/kind가 있는 사람 확인 초과를 소비한다. typed 원천/현재 action/전체 상품 연관이 부족한 행은 `gaps`와 partial coverage로 남긴다. 로그인·접근 제한·실행기·파일 양식 원인의 세부 producer/현재 상태 대응은 근거 확보 전 임의 기본 action으로 묶지 않는다.
-- **DB 인수 대기:** T277-94 솔트32바이트/판2 root·binding·guard·forget_at 공동 정리 작성 커밋과 독립 검수. SCR-05 외부 상품 ID를 원 snapshot에 고정할 최소 저장 보강도 DB 담당에게 요청했다. 그 전에는 이 초안을 ready로 전환하지 않는다.
+- **DB 인수:** T277-94의 작성4커밋과 runbook 기록을 원 순서로 인수했다. R164 독립 DB 소스 승인은 작성자 판에 대한 승인이고 공동 최종 head 승인이 아니다. 후속 T277-96 외부 ID 고정 payload와 R163/T277-99 일반 상품 전용 snapshot·두 count·최초 SCR 요약 저장은 별도 작성 증분으로 인수한다. 그 전에는 이 초안을 ready로 전환하지 않는다.
+- **R163 일반 상품:** home root의 현재 표시 읽기를 일반 cursor에 확대하지 않는다. API draft14·생성 주석은 최초 표시 집계/unknownAmountCount/취소·반품·todoCount/urgentCount·asOf 고정과 독립900초/24시간을 명시한다. DB99 전용 items/namespace 인수 전에는 이 경계를 구현 완료로 표시하지 않는다.
 
 ## 합성 데이터·실행 절차
 
@@ -48,6 +49,11 @@ T277-72와 T277-87은 `packages/server/test/pg-fixture.ts`의 `fixture()`→`own
 | [source-02](evidence/T277-88-source-02.log) | DB 원천2건 성공 | 당시 non-NULL 금액 가설의 역사 증거. R157로 폐기한 확인 금액 판정은 현재 결과에 승계하지 않음 |
 | [http-source-03](evidence/T277-88-http-source-03.log) | DB/정상 HTTP3건 성공·실패0·건너뜀0 | R157 금액 미상·대시보드 정상/401/400 |
 | [http-source-04](evidence/T277-88-http-source-04.log) |5건 성공·실패0·건너뜀0 | 위 경계+Q03 정확키 전체 그룹6개·실제 HTTP의 예외107건/표시100개 독립 집계 |
+| [source-and-retention-01](evidence/T277-88-source-and-retention-01.log) |14건 성공·실패0·건너뜀0 | 현재 세션 회수/다른 seller·미수집·PG40001/40P01의3회 상한·typed 근거 합침·마이크로초 등록순서·salt/보존4건 |
+| [salt-home-02](evidence/T277-88-salt-home-02.log) | 홈 현재 읽기1건 선택 실행 성공, 일반 목록7건 선택 제외 |125상품의 오늘 차수 회원/고정 이름·순서·임의 표시기간. 일반 목록은 DB99 대기로 실행하지 않은 국소 확인 |
+| [salt-retention-03](evidence/T277-88-salt-retention-03.log) |4건 성공·실패0·건너뜀0 | home/SCR 독립 솔트·만료/변경범위·정리 후410/400·forget 물리 공동삭제·잠금 skip·web 정리 권한 거부 |
+
+초기 salt-home-01/retention-01은 homeSnapshot 단독 요청을 허용한 parser 빈칸을 발견하기 전 이력이다. 승인 HomeSnapshot parameter의 homeFilter 동반 조건을 parser/fixture에 반영했고 현재 판정에는 승계하지 않는다. retention-02/진단 실행은 실제 오늘 차수의 scheduled_at/delivered_at이 JS Date에서 밀리초로 잘려 DB guard23514가 난 실패 원본이다. writer를 INSERT SELECT로 바꿔 원천 시각을 DB 안에서 그대로 복사했고 등록순서도 native 마이크로초 비교를 보존했다. JSON에는 원 stdout/stderr, 표시 로그에는 줄 말미 공백만 정리한다.
 
 최종 상품 snapshot/cursor·인가/가림/활성·만료/망각·SCR 독립 수명/경합·저장 지문 대체 방어·전체 V2·PR 현재 head와 같은 CI7잡은 DB 작성 커밋을 인수한 뒤 이 문서에 추가한다. 현재 국소 검증을 전체 공급자/최종 브라우저 검증으로 확대하지 않는다.
 

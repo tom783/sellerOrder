@@ -12,10 +12,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument("label")
 parser.add_argument("--v2", action="store_true")
 parser.add_argument("--pg-source")
+parser.add_argument("--file", action="append", help="국소 검증 파일. 생략하면 실제 원천/HTTP 시험")
+parser.add_argument("--test-name", help="국소 검증 이름. 전체 V2에서는 허용하지 않음")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
 assert args.label and all(c.isalnum() or c == "-" for c in args.label)
 if args.v2:
+    assert not args.file and not args.test_name
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(), "V2는 clean source만 허용"
 root = Path(tempfile.mkdtemp(prefix="sellerorder-t27788-", dir="/tmp"))
 (root / "socket").mkdir()
@@ -46,13 +49,19 @@ url = ""
 log.write_text(f"출처: {repo} · head {head} · 전용 PG17 {root} · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음\n")
 
 
-def run(command):
-    result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+def run(command, without_database=False):
+    command_env = dict(env)
+    if without_database:
+        for key in ["DATABASE_URL", "DB_VERIFY_DATABASE_URL"]:
+            command_env.pop(key, None)
+    result = subprocess.run(command, cwd=repo, env=command_env, capture_output=True, text=True)
     output = (result.stdout + result.stderr).replace(url, "[작업 전용 DB]") if url else result.stdout + result.stderr
     records.append({"command": command, "exit": result.returncode, "output": output})
     record.write_text(json.dumps({"head": head, "source": source, "commands": records}, ensure_ascii=False, indent=2) + "\n")
     with log.open("a") as stream:
-        stream.write("$ " + " ".join(command) + "\n" + output + f"\nexit={result.returncode}\n")
+        # JSON keeps the original stdout/stderr; the display log normalizes line endings.
+        display = "\n".join(line.rstrip() for line in output.splitlines()) + "\n"
+        stream.write("$ " + " ".join(command) + "\n" + display + f"\nexit={result.returncode}\n")
     print("$ " + " ".join(command) + f" => {result.returncode}", flush=True)
     if result.returncode:
         print(output[-7000:], flush=True)
@@ -77,6 +86,7 @@ try:
     fresh("sellerorder_verify_readprovider")
     primary = url
     if args.v2:
+        run(["pnpm", "--filter", "@sellerorder/db", "exec", "dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "--migration-lock", "migrate", "--strict"])
         for command in [["pnpm", "--filter", "@sellerorder/db", "db:verify"], ["pnpm", "--filter", "@sellerorder/db", "db:schema:check"], ["pnpm", "--filter", "@sellerorder/db", "db:types:check"]]:
             run(command)
         for name, command in [("migrations", ["pnpm", "--filter", "@sellerorder/db", "db:verify:migrations"]), ("initial", ["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/verify-migrations.ts", "--from-initial"]), ("retention", ["pnpm", "--filter", "@sellerorder/db", "db:verify:retention:suite"])]:
@@ -84,10 +94,11 @@ try:
             run(command)
         url = primary
         env.update(DATABASE_URL=url, DB_VERIFY_DATABASE_URL=url, PGDATABASE="sellerorder_verify_readprovider")
-        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "tokens:check"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["pnpm", "build"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
+        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "tokens:check"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["npx", "--yes", "@redocly/cli@2.91.0", "lint", "docs/contracts/openapi.yaml", "--extends", "minimal"], ["pnpm", "build"], ["pnpm", "ci:web-build-smoke"], ["pnpm", "--filter", "@sellerorder/server", "runtime:smoke"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
             run(command)
+        run(["pnpm", "ci:e2e-smoke"], without_database=True)
     else:
-        run(["pnpm", "--filter", "@sellerorder/server", "exec", "vitest", "run", "--config", "vitest.integration.config.ts", "test/read-provider.integration.test.ts"])
+        run(["pnpm", "--filter", "@sellerorder/server", "exec", "vitest", "run", "--config", "vitest.integration.config.ts", *(args.file or ["test/read-provider.integration.test.ts"]), *(["--testNamePattern", args.test_name] if args.test_name else [])])
 finally:
     if started:
         run(["pg_ctl", "-D", str(root / "data"), "stop", "-m", "fast"])

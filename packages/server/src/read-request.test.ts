@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { kstPeriod, readFingerprint, readQuery, scalarCompare } from "./read-request.ts";
 import { orderedProducts, type ProductFact } from "./read-model.ts";
 
@@ -19,6 +20,9 @@ describe("승인 조회 요청·지문 경계", () => {
   it("잘못된 UUID와 원문 검색이 들어 있는 cursor를400으로 거부한다", () => {
     expect(() => readQuery(request("?cursor=검색원문"), "listProducts")).toThrow("INVALID_CURSOR");
   });
+  it("상품 homeSnapshot은 승인된 homeFilter와 함께만 받는다", () => {
+    expect(() => readQuery(request(`?homeSnapshot=${randomUUID()}`), "listProducts")).toThrow("BAD_REQUEST");
+  });
   it("KST 자정 앞뒤의 고정30일 기간을 구분한다", () => {
     expect(kstPeriod("2026-12-18T14:59:59Z").to).toBe("2026-12-18T15:00:00.000Z");
     expect(kstPeriod("2026-12-18T15:00:00Z")).toMatchObject({ from: "2026-11-19T15:00:00.000Z", to: "2026-12-19T15:00:00.000Z" });
@@ -28,6 +32,11 @@ describe("승인 조회 요청·지문 경계", () => {
     const query = readQuery(request("?q=%20가%20"), "listProducts");
     expect(readFingerprint(query, Buffer.from(Array.from({ length: 32 }, (_, i) => i)), "11111111-1111-1111-1111-111111111111",
       kstPeriod("2026-12-18T15:00:00Z"), "registered").toString("hex")).toBe("6bb77e962df48e2518a5d921858c51b59245a222001f37d524def7b80eebbd5a");
+  });
+  it("T277-94 작성자의 독립 codec 벡터와 같은 바이트를 만든다", () => {
+    const vector = JSON.parse(readFileSync(new URL("../../../docs/db/evidence/T277-94-codec-vector.json", import.meta.url), "utf8"));
+    const query = readQuery(request("?q=사과&from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&sort=work_priority&homeFilter=urgent"), "listProducts");
+    expect(readFingerprint(query, Buffer.from(vector.saltHex, "hex"), "00000000-0000-4000-8000-000000000001", { from: query.from!, to: query.to! }, query.sort!).toString("hex")).toBe(vector.requestDigestHex);
   });
 });
 describe("Q01 정렬의 고정 순서", () => {

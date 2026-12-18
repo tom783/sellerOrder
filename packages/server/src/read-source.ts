@@ -22,7 +22,8 @@ export class ReadSourceRepository {
   async load(context: TenantContext): Promise<SourceFacts> {
     const { tx } = context;
     const asOf = (await sql<{ now: Date }>`select transaction_timestamp() as now`.execute(tx)).rows[0]!.now.toISOString();
-    const products = await tx.selectFrom("products").selectAll().orderBy("id").execute();
+    const products = await tx.selectFrom("products").selectAll()
+      .select(sql<string>`to_char(products.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as("registered_sort_at")).orderBy("id").execute();
     const options = await tx.selectFrom("sale_options").selectAll().orderBy("id").execute();
     const listings = await tx.selectFrom("sales_listings").selectAll().orderBy("id").execute();
     const sources = await tx.selectFrom("sales_sources").selectAll().orderBy("id").execute();
@@ -78,7 +79,7 @@ export class ReadSourceRepository {
       const ownListings = activeListings.filter(l => activeMappings.some(m => m.listing_id === l.id && ownIds.has(m.sale_option_id)));
       const ownExceptions = exceptions.filter(e => targets.some(t => t.exception_id === e.id && t.order_item_id && itemProduct.get(t.order_item_id) === p.id));
       const definition = definitions.find(d => d.id === p.default_schedule_id && d.enabled);
-      return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.created_at.toISOString(),
+      return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.registered_sort_at,
         lastCheckedAt: ownListings.some(l => l.observed_at) ? new Date(Math.min(...ownListings.flatMap(l => l.observed_at ? [l.observed_at.getTime()] : []))).toISOString() : null,
         optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => activeSources.find(s => s.id === l.sales_source_id)!.label))].sort(scalarCompare),
         supplierId: p.default_supplier_id, scheduleTimes: definition ? schedule.filter(s => s.schedule_id === definition.id).map(s => s.local_time.slice(0, 5)).sort() : [],

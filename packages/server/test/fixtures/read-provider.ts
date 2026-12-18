@@ -27,3 +27,24 @@ export async function seedReadProvider(pg: Fixture, owner: Owner, count = 1) {
     return { sourceId, productIds, optionIds };
   } catch (e) { await pg.setup.query("ROLLBACK"); throw e; }
 }
+
+/** Q06: one open batch, one distinct item for every product; assignments are canonical. */
+export async function seedTodayDispatch(pg: Fixture, owner: Owner, data: Awaited<ReturnType<typeof seedReadProvider>>) {
+  const supplier = randomUUID(), batch = randomUUID();
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,$2,'합성 공급처','supplier','합성 불투명 참조','manual','manual','기존 규칙')", [supplier, owner.sellerId]);
+    await pg.setup.query("INSERT INTO purchase_orders(id,seller_id,supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,send_idempotency_key,state) VALUES($1,$2,$3,clock_timestamp(),'manual','manual',0,$4,'차수열림')", [batch, owner.sellerId, supplier, randomUUID()]);
+    for (const option of data.optionIds) {
+      const order = randomUUID(), item = randomUUID(), run = randomUUID(), line = randomUUID();
+      await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) VALUES($1::uuid,$2,$3,$1::text,'manual',clock_timestamp())", [order, owner.sellerId, data.sourceId]);
+      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'가 합성 상품','기본 옵션','합성','SALE',clock_timestamp())", [item, owner.sellerId, order, data.sourceId, option]);
+      await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,supplier_id,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary',$4,'{}','[]','신규')", [run, owner.sellerId, item, supplier]);
+      await pg.setup.query("INSERT INTO po_lines(id,seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id) VALUES($1,$2,$3,$4,$5,'가 합성 상품','기본 옵션','[]',1,$6)", [line, owner.sellerId, batch, run, item, supplier]);
+      await pg.setup.query("INSERT INTO po_assignments(seller_id,order_item_id,fulfillment_id,batch_id,line_id) VALUES($1,$2,$3,$4,$5)", [owner.sellerId, item, run, batch, line]);
+    }
+    await pg.setup.query("COMMIT"); return { supplier, batch };
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}

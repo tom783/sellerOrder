@@ -244,7 +244,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. homeFilter 없는 기존 cursor 연속 페이지의 asOf·정렬 기준 기간/키는 유지한다. homeFilter가 있으면 homeSnapshot은 집합·순서만 고정하고 표시 매출과 이 페이지의 asOf는 요청 시점의 현재 읽기이며 homeSelection.asOf로 소급하지 않는다. 현재 표시 매출 변경으로 고정 순서를 바꾸지 않는다. 같은 homeSnapshot의 새 from/to는 cursor 없이 첫 페이지부터 읽는다. 홈 snapshot/cursor는 최초 DB asOf+900초 비연장, expires_at+24시간까지 확인되는 만료410·그 뒤 확인 불가400이며 두 경우 token/cursor를 버리고 같은 필터로 첫 페이지를 다시 읽는다. 홈 범위 밖400과 일반 cursor의 기존 보존 시간은 유지한다. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다. */
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false는 정상 빈 결과다. cursor는 현재 seller/권한·정규화 q·from/to·salesChannel·groupBy·sort·snapshot에 묶인다. R163 일반 상품 조회는 최초 MVCC의 상품 구성·순서·정렬 키·표시기간 Revenue와 unknownAmountCount/취소·반품 집계를 독립 snapshot에 고정한다. 다음 페이지 사이 주문·취소가 변해도 최초 asOf·기간·표시 결과를 유지한다. homeFilter/homeSnapshot은 구성·순서만 고정하고 표시 매출과 ProductPage.asOf는 현재 요청에서 읽으며 homeSelection.asOf로 소급하지 않는다. 같은 homeSnapshot의 다른 표시기간은 cursor 없이 첫 페이지부터 읽는다. 일반 상품과 홈 상품의 각 snapshot/cursor는 최초 DB asOf+900초 비연장, expires_at+24시간 안 범위가 같은 만료410·이후 확인 불가400이며 두 경우 첫 페이지부터 새 조회한다. 일반 상품 root와 home/SCR-05의 payload·수명·정리는 독립이다. 현재 인가·가림·활성·coverage를 매 호출 재검사하고 범위 변경은400으로 차단한다. 상품 이외의 일반 cursor 보존은 바꾸지 않는다. */
         ProductPage: {
             /** @description homeFilter 지정 시 새 공급자에서 필수이며 q/기존 필터 적용 뒤 고유 상품 전체 수·같은 home snapshot을 반환한다. 기존 요청/구 응답은 생략을 유지한다. connectionSummary는 homeFilter와 무관한 기존 전체 연결 필요 표시줄 수를 그대로 제공한다. */
             homeSelection?: components["schemas"]["HomeProductSelection"];
@@ -257,7 +257,7 @@ export interface components {
             connectionSummary?: components["schemas"]["ListingConnectionSummary"];
             /**
              * Format: date-time
-             * @description RFC 3339 UTC Z. homeFilter가 있으면 표시 매출을 읽은 현재 요청 시각이며 homeSelection.asOf의 최초 시각과 다를 수 있다. 일반 목록의 기존 snapshot 의미는 유지한다.
+             * @description RFC 3339 UTC Z. 일반 상품 cursor는 최초 표시 snapshot의 시각을 모든 페이지에 유지한다. homeFilter/homeSnapshot의 상품 조회는 표시 매출을 읽은 현재 요청 시각이며 homeSelection.asOf와 다를 수 있다.
              */
             asOf: string;
         };
@@ -1349,12 +1349,12 @@ export interface operations {
                     "application/json": components["schemas"]["ProductPage"];
                 };
             };
-            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
+            /** @description BAD_REQUEST 입력 오류는 유지한다. R163 일반 상품 cursor와 홈에 결합한 상품 cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는400 INVALID_CURSOR다. token/cursor를 버리고 같은 필터의 첫 페이지부터 새 조회한다. 현재 인증/인가401/403을 우선 적용한다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            /** @description 일반 cursor의 기존 만료 의미는 유지한다. 다음 수치는 homeSnapshot에 결합된 경우만 적용한다. 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
+            /** @description R163 일반 상품 cursor와 R146 홈에 결합한 상품 cursor는 각 최초 DB asOf+900초에 만료되고 요청·페이지로 연장되지 않는다. expires_at+24시간까지 범위가 같은 기록으로 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 확인 불가는400 INVALID_CURSOR다. token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 두 snapshot의 payload·수명·정리는 독립이다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

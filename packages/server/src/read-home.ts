@@ -1,4 +1,4 @@
-import type { Selectable } from "kysely";
+import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import { category, isUrgent, type SourceFacts } from "./read-source.ts";
@@ -23,9 +23,12 @@ export class HomeReadRepository {
     const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at"]).execute();
     const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at"]).execute();
     const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
-    const lines = await tx.selectFrom("po_lines").select(["batch_id", "order_item_id", "ended_at"]).execute();
+    const lines = await tx.selectFrom("po_lines as l").innerJoin("purchase_orders as b", "b.id", "l.batch_id")
+      .select(["l.batch_id", "l.order_item_id", "l.ended_at"])
+      .select(sql<boolean>`l.ended_at is null or (b.frozen_at is not null and l.ended_at>b.frozen_at)`.as("included_at_freeze")).execute();
     const assignments = await tx.selectFrom("po_assignments").select(["batch_id", "order_item_id"]).execute();
-    const exclusions = await tx.selectFrom("po_exclusions").select(["batch_id", "order_item_id"]).execute();
+    const exclusions = await tx.selectFrom("po_exclusions as e").innerJoin("purchase_orders as b", "b.id", "e.batch_id")
+      .select(["e.batch_id", "e.order_item_id"]).select(sql<boolean>`b.frozen_at is null or e.checked_at<=b.frozen_at`.as("applies_to_membership")).execute();
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
     const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
     const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "cancel_state", "return_state"]).execute();
@@ -122,10 +125,9 @@ export class HomeReadRepository {
     const included: HomeFacts["items"] = [];
     for (const batch of dispatches) for (const line of lines.filter(l => l.batch_id === batch.id)) {
       if (included.some(i => i.batch_id === batch.id && i.order_item_id === line.order_item_id)) continue;
-      if (exclusions.some(e => e.batch_id === batch.id && e.order_item_id === line.order_item_id)) continue;
+      if (exclusions.some(e => e.batch_id === batch.id && e.order_item_id === line.order_item_id && e.applies_to_membership)) continue;
       const assignment = assignments.find(a => a.order_item_id === line.order_item_id);
-      if (assignment && assignment.batch_id !== batch.id) continue;
-      if (line.ended_at !== null || (batch.frozen_at === null && (!assignment || assignment.batch_id !== batch.id))) continue;
+      if (batch.frozen_at !== null ? !line.included_at_freeze : line.ended_at !== null || !assignment || assignment.batch_id !== batch.id) continue;
       const item = items.find(i => i.id === line.order_item_id), option = facts.options.find(o => o.id === item?.sale_option_id);
       included.push({ batch_id: batch.id, order_item_id: line.order_item_id, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null });
     }

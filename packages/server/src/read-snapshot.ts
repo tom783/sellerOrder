@@ -91,9 +91,11 @@ export class ReadSnapshotRepository {
     if (details.tasks.length) await context.tx.insertInto("read_snapshot_tasks").values(details.tasks.map((t, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
       action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
       urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }))).execute();
-    if (details.dispatches.length) await context.tx.insertInto("read_snapshot_dispatches").values(details.dispatches.map(b => ({ seller_id: context.sellerId, snapshot_id: root.id,
-      batch_id: b.id, scheduled_at: b.scheduled_at, batch_state: b.state, sent: b.delivered_at !== null, delivered_at: b.delivered_at,
-      delivery_attempt_id: b.delivery_attempt_id, delivery_event_id: b.delivery_evidence_event_id }))).execute();
+    // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
+    // truncates them and breaks the equality with the original delivery facts.
+    if (details.dispatches.length) await sql`insert into read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent,delivered_at,delivery_attempt_id,delivery_event_id)
+      select b.seller_id,${root.id}::uuid,b.id,b.scheduled_at,b.state,b.delivered_at is not null,b.delivered_at,b.delivery_attempt_id,b.delivery_evidence_event_id
+      from purchase_orders b where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
     if (details.items.length) await context.tx.insertInto("read_snapshot_dispatch_items").values(details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }))).execute();
     await this.coverage(context, root, "products", facts.coverage.products);
     const taskCoverage: Coverage = details.gaps.length ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;

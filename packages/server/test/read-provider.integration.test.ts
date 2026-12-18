@@ -14,6 +14,7 @@ import { seedReadProvider } from "./fixtures/read-provider.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { routeWebApi } from "../src/routing.ts";
 import { HomeReadRepository } from "../src/read-home.ts";
+import { orderedProducts } from "../src/read-model.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 let product: string, option: string, sourceId: string;
@@ -159,6 +160,16 @@ describe("T277-88 실제 PG17 조회 원천", () => {
         expect(home.tasks.find(t => t.urgent)!.exceptions).toHaveLength(2);
         expect(new Set(home.tasks.flatMap(t => t.products))).toEqual(new Set(data.productIds));
       });
+    });
+  });
+  it("등록 순서에서 PostgreSQL 마이크로초를 Date 밀리초로 잘라 UUID 동률로 바꾸지 않는다", async () => {
+    const early = "aaaaaaaa-0000-4000-8000-000000000001", late = "11111111-0000-4000-8000-000000000002";
+    await seed(async () => {
+      await pg.setup.query("INSERT INTO products(id,seller_id,name,created_at) VALUES($1,$2,'정밀도 앞','2026-12-18T00:00:00.000001Z'),($3,$2,'정밀도 뒤','2026-12-18T00:00:00.000002Z')", [early, owner.sellerId, late]);
+    });
+    await read(async context => {
+      const facts = await new ReadSourceRepository().load(context);
+      expect(orderedProducts(facts.products.filter(p => p.name.startsWith("정밀도")), "registered").map(p => p.id)).toEqual([early, late]);
     });
   });
 });
