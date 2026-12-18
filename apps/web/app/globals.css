@@ -163,6 +163,6 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .home-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-related); }
 .home-dispatches > ul > li { padding: var(--space-cell) 0; border-bottom: var(--stroke-rule) solid var(--color-line-subtle); }
 .home-dispatches h3 { margin: 0; font-size: var(--typography-body-font-size); }
-@media (max-width: 1200px) { .metric-choice { padding: var(--space-related); } }
+@media (max-width: 1288px) { .metric-choice { padding: var(--space-related) var(--space-tight); } }
 
 .home-sales h2, .home-task-list h2, .home-dispatches h2 { font-size: var(--typography-body-strong-font-size); font-weight: var(--typography-body-strong-font-weight); line-height: var(--typography-body-strong-line-height); }

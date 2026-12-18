@@ -1,3 +1,5 @@
+> 이 문서는 공급자 인수 전 초안의 이력이다. 실제 조회 통합판은 [T277-87-read-integration.md](T277-87-read-integration.md)를 따른다.
+
 검증 입력: 전용 작업 공간 `T277-87-home-filters-sales` · 브랜치 `tom783/T277-87-home-filters-sales` · 소스 `61892dd36993dbb72a3dedcc45320c64429d10e8` · production 빌드 `z4xrbCWKZbtPWrnr00v0X` · 기준 main `ef3189910b2d78ca88f386d5acfeef4897a96593`/승인 #95·R144·DEC-039 · 관찰 2026-12-19 01:37~01:43 KST.
 
 # 홈 숫자 거르기·상품별 판매 현황 — 구현 준비판

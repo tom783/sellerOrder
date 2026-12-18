@@ -1,0 +1,50 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales · head 4edd5c8d2a60f6ef9dccb9170170beaaa5c2c677 · 전용 PG17 /tmp/sellerorder-t27788-zen507n3 · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-zen507n3/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-zen507n3/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-zen507n3/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-zen507n3/data -l /tmp/sellerorder-t27788-zen507n3/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ node .e2e-output/t27787-real-browser.ts
+{"checks":["실제 Next·OwnerApi·PG17 기본 요약과 판매 50행","가운데 검색과 오른쪽 전체125상품/미상2건의 독립","세 조건·Enter선택·Space해제·오늘 발주 차수125주문·연결 필요 유지","실제 salesSnapshot 다음 페이지와 전체 합계 유지","screen-lint default exit=0","screen-lint urgent exit=0"],"captures":18,"http":41,"failed":[]}
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-zen507n3/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

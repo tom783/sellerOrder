@@ -57,7 +57,7 @@ export function queryString<Q extends object>(value: Q) {
   return result.toString();
 }
 export function sameProductSnapshot(a: IndexPage, b: IndexPage) {
-  return a.asOf === b.asOf && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary) && JSON.stringify(a.homeSelection) === JSON.stringify(b.homeSelection);
+  return (a.homeSelection && b.homeSelection ? true : a.asOf === b.asOf) && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary) && JSON.stringify(a.homeSelection) === JSON.stringify(b.homeSelection);
 }
 export const kstDay = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 export function headerMetrics(data?: HeaderDashboard) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HomeReadModel, type HomeReadInput } from "./home-read-model.ts";
+import { orderCollectionDelayed, claimReadDelayed } from "../test/fixtures/home-task-target-scope.ts";
 import { asOf } from "../test/fixtures/work-read.ts";
 import { connectionSummary, dispatchFacts, dispatchPage, partialSummary, snapshot, summary, taskFacts, urgentTasks } from "../test/fixtures/home-filter.ts";
 
@@ -19,6 +20,13 @@ describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", (
     for (const filter of ["urgent", "remaining_todos", "today_dispatch"] as const) expect(model.productMembership(filter).size).toBe(125);
     expect(model.productMembership("urgent").has("p000")).toBe(true);
     expect(model.productMembership("remaining_todos").has("p000")).toBe(true);
+  });
+  it("같은 연결과 동작도 승인 read 범위가 다르면 서로 다른 처리 줄이다", () => {
+    const data = input();
+    data.tasks = [orderCollectionDelayed, claimReadDelayed].map(task => ({ task, affectedIds: [task.id] }));
+    const model = new HomeReadModel(data);
+    expect(model.summary().unrelatedRemaining.value).toBe(2);
+    expect(model.taskRows("remaining_todos", "unrelated")).toHaveLength(2);
   });
   it("상품 옵션별 연관은 각각 보존하고 같은 옵션의 반복 근거만 합친다", () => {
     const data = input(); const first = data.tasks.find(row => row.task.id === urgentTasks[0]!.id)!;

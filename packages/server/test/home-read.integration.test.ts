@@ -1,0 +1,187 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fixture } from "./pg-fixture.ts";
+import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { seedCollectionDelay, advanceHomeConnection } from "./fixtures/home-read.ts";
+import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import type { S } from "../src/read-model.ts";
+import { homeSummarySchema, homeTaskPageSchema, homeDispatchPageSchema, homeProductSalesPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+
+let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
+let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>, data: Awaited<ReturnType<typeof seedReadProvider>>;
+let batch: string, item: string;
+const contract = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+const validator = new Ajv2020({ strict: false, allErrors: true, coerceTypes: false, useDefaults: false, removeAdditional: false });
+(createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(validator);
+validator.addSchema({ ...contract, $id: "https://sellerorder.invalid/home-http", $schema: "https://json-schema.org/draft/2020-12/schema" });
+beforeAll(async () => {
+  pg = await fixture(); owner = await pg.owner("홈 실제 조회 판매자"); data = await seedReadProvider(pg, owner, 125);
+  ({ batch } = await seedTodayDispatch(pg, owner, data));
+  item = (await pg.setup.query("SELECT i.id FROM order_items i JOIN po_lines l ON l.order_item_id=i.id WHERE i.sale_option_id=$1 LIMIT 1", [data.optionIds[0]])).rows[0].id;
+  const run = (await pg.setup.query("SELECT id FROM fulfillment_runs WHERE order_item_id=$1", [item])).rows[0].id;
+  // Multiple missing cells/evidence are one processing action on the same order item.
+  for (const [domain, id, urgent] of [["order_item", item, true], ["fulfillment", run, false]] as const) await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing',$2,$3,'발주',$4,'열림')", [owner.sellerId, domain, id, urgent]);
+  await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'home-unlinked','external-home','연결 전 합성 판매','','발견됨')", [owner.sellerId, data.sourceId]);
+  http = await readProviderHttp(pg);
+});
+afterAll(async () => { await http?.close(); await pg?.close(); });
+const get = (path: string, token = owner.token) => http.get(path, token);
+async function body<T>(path: string, token = owner.token): Promise<T> { const r = await get(path, token); expect(r.status, await r.clone().text()).toBe(200); return r.json(); }
+const summary = (token?: string) => body<S["HomeSummary"]>(`/home/summary${token ? `?homeSnapshot=${token}` : ""}`);
+// Only a synthetic privileged clock seed moves expiry; the runtime guard is unchanged.
+async function expire(token: string, seconds: number) {
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("ALTER TABLE read_snapshots DISABLE TRIGGER read_snapshot_guard");
+    await pg.setup.query("ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
+    await pg.setup.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()+$2*interval '1 second' expiry) UPDATE read_snapshots SET as_of=t.expiry-interval '900 seconds',expires_at=t.expiry,forget_at=t.expiry+interval '86400 seconds' FROM t WHERE id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1)", [token, seconds]);
+    await pg.setup.query("UPDATE read_snapshot_tokens t SET expires_at=s.expires_at,forget_at=s.forget_at FROM read_snapshots s WHERE t.snapshot_id=s.id AND s.id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1)", [token]);
+    await pg.setup.query("ALTER TABLE read_snapshots ENABLE TRIGGER read_snapshot_guard");
+    await pg.setup.query("ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard");
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
+
+describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("네 공개 라우트가 no-store·401·입력400과 최종 소비 계약을 지킨다", async () => {
+    for (const [path, schema, schemaName] of [["/home/summary", homeSummarySchema, "HomeSummary"], ["/home/tasks?filter=urgent", homeTaskPageSchema, "HomeTaskPage"], ["/home/dispatches", homeDispatchPageSchema, "HomeDispatchPage"], ["/home/product-sales", homeProductSalesPageSchema, "HomeProductSalesPage"]] as const) {
+      const r = await get(path); expect(r.status).toBe(200); expect(r.headers.get("cache-control")).toBe("no-store"); const value = await r.json(); expect(schema.safeParse(value).success).toBe(true);
+      const valid = validator.compile({ $ref: `https://sellerorder.invalid/home-http#/components/schemas/${schemaName}` });
+      expect(valid(value), JSON.stringify(valid.errors?.slice(0, 3))).toBe(true);
+      expect((await get(path, "")).status).toBe(401); expect((await get(`${path}${path.includes("?") ? "&" : "?"}q=금지`)).status).toBe(400);
+    }
+    expect((await get("/home/tasks")).status).toBe(400);
+    expect((await get("/home/product-sales?from=2026-01-01T00:00:00Z")).status).toBe(400);
+  });
+  it("긴급 근거 중복과 여러 필수 칸을 한 처리 줄로 세고 기존 예외 ID 수를 보존한다", async () => {
+    const s = await summary(); expect(s.urgent.value).toBe(1); expect(s.remainingTodos.value).toBe(1);
+    expect(s.remainingByCategory.preparation.value).toBe(1); expect(s.connectionSummary.totalCount).toBe(1);
+    const rows = await body<S["HomeTaskPage"]>(`/home/tasks?filter=urgent&homeSnapshot=${s.snapshot}`);
+    expect(rows.items).toHaveLength(1); expect(rows.items[0]!.affectedCount).toBe(1); expect(rows.items[0]).toMatchObject({ processingAction: "template_input", target: { kind: "order_item", id: item }, relation: "product", urgent: true });
+    expect(rows.items[0]!.products.map(p => p.productId)).toEqual([data.productIds[0]]);
+    const legacy = await body<S["Dashboard"]>("/dashboard"); expect(legacy.counts!.urgent.value).toBe(1); expect(legacy.counts!.otherTodos.value).toBe(1);
+  });
+  it("오늘 발주의125상품 집합·상품주문 수는limit·검색·오른쪽 페이지에 좌우되지 않는다", async () => {
+    const s = await summary(); expect(s.todayDispatch.total).toBe(125);
+    const first = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&sort=registered&limit=1`);
+    expect(first.items).toHaveLength(1); expect(first.homeSelection!.total.value).toBe(125); expect(first.homeSelection!.unrelatedTodos).toBeNull();
+    const rest = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
+    expect(rest.items).toHaveLength(100); expect(rest.homeSelection).toEqual(first.homeSelection);
+    const searched = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&q=없는상품&limit=1`);
+    expect(searched.items).toEqual([]); expect(searched.homeSelection!.total.value).toBe(0); expect(searched.connectionSummary).toEqual(s.connectionSummary);
+    const dispatch = await body<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${s.snapshot}&limit=1`);
+    expect(dispatch.total.value).toBe(1); expect(dispatch.todayDispatch).toEqual(s.todayDispatch); expect(dispatch.items[0]!.includedOrderCount).toBe(125); expect(dispatch.items[0]!.batch.id).toBe(batch);
+    expect(await summary(s.snapshot)).toEqual(s);
+  });
+  it("세 homeFilter와 해제의 모집단 및 독립 SCR 이름 공간을 유지한다", async () => {
+    const s = await summary();
+    for (const [filter, total] of [["urgent", 1], ["remaining_todos", 0], ["today_dispatch", 125]] as const) {
+      const p = await body<S["ProductPage"]>(`/products?homeFilter=${filter}&homeSnapshot=${s.snapshot}&limit=1`);
+      expect(p.homeSelection!.total.value).toBe(total); expect(p.connectionSummary).toEqual(s.connectionSummary);
+    }
+    const normal = await body<S["ProductPage"]>("/products?limit=1"); expect(normal.homeSelection).toBeUndefined(); expect(normal.hasMore).toBe(true);
+    expect((await get(`/home/summary?homeSnapshot=${s.connectionSummary.snapshot}`)).status).toBe(400);
+    expect((await get(`/home/product-sales?salesSnapshot=${s.snapshot}`)).status).toBe(400);
+    expect((await get(`/listing-connection-rows?snapshot=${s.connectionSummary.snapshot}`)).status).toBe(200);
+  });
+  it("salesSnapshot은125상품과 합계를 고정해 현재DB 변경을 다음 페이지에 섞지 않는다", async () => {
+    const first = await body<S["HomeProductSalesPage"]>("/home/product-sales?sort=registered&limit=1");
+    expect(first.productCount.value).toBe(125); expect(first.items).toHaveLength(1); expect(first.totals!.unknownAmountCount).toBe(2); expect(first.totals!.salesAmount).toBeNull();
+    expect(first.items[0]!.revenue).toMatchObject({ salesAmount: null, unknownAmountCount: 2 });
+    const prior = await body<S["HomeProductSalesPage"]>(`/home/product-sales?salesSnapshot=${first.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
+    await pg.setup.query("UPDATE orders SET paid_at=clock_timestamp(),seller_confirmed_at=clock_timestamp(),payment_confirmed_by=$2 WHERE id=(SELECT order_id FROM order_items WHERE sale_option_id=$1 ORDER BY id LIMIT 1)", [data.optionIds[1], owner.userId]);
+    const next = await body<S["HomeProductSalesPage"]>(`/home/product-sales?salesSnapshot=${first.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
+    expect({ ...next, nextCursor: null }).toEqual({ ...prior, nextCursor: null }); expect(next.totals).toEqual(first.totals); expect(next.items[0]!.revenue!.salesAmount).toEqual({ amount: 0, currency: "KRW" });
+    const fresh = await body<S["HomeProductSalesPage"]>("/home/product-sales?sort=registered&limit=2"); expect(fresh.totals!.unknownAmountCount).toBe(3);
+    expect((await get(`/home/product-sales?salesSnapshot=${first.snapshot}&sort=work_priority&cursor=${first.nextCursor}`)).status).toBe(400);
+  });
+  it("homeSnapshot은 처리 집합과 순서를 고정하고 표시기간 매출과asOf는 현재 읽는다", async () => {
+    const s = await summary(), path = `/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&sort=registered&limit=1`;
+    const before = await body<S["ProductPage"]>(path);
+    const old = await body<S["ProductPage"]>(`${path}&from=2020-01-01T00:00:00Z&to=2020-02-01T00:00:00Z`);
+    expect(old.items[0]!.id).toBe(before.items[0]!.id); expect(old.items[0]!.revenue.salesAmount).toEqual({ amount: 0, currency: "KRW" });
+    expect(Date.parse(old.asOf)).toBeGreaterThan(Date.parse(before.asOf)); expect(old.homeSelection).toEqual(before.homeSelection);
+    const changed = await body<S["ProductPage"]>(`${path}&cursor=${before.nextCursor}`); expect(changed.homeSelection).toEqual(before.homeSelection);
+  });
+  it("각home namespace의900초 비연장·만료410·24시간후400과 같은 조건 재동기화를 지킨다", async () => {
+    const s = await summary(), tasks = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${s.snapshot}`);
+    const sales = await body<S["HomeProductSalesPage"]>("/home/product-sales?limit=1");
+    const before = (await pg.setup.query("SELECT expires_at-as_of ttl,forget_at-expires_at memory FROM read_snapshots WHERE id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1)", [s.snapshot])).rows[0];
+    expect(before).toEqual({ ttl: { minutes: 15 }, memory: { days: 1 } }); expect(tasks.snapshot).toBe(s.snapshot);
+    await expire(s.snapshot, -1); await expire(sales.snapshot, -1);
+    const paths = [`/home/summary?homeSnapshot=${s.snapshot}`, `/home/tasks?filter=urgent&homeSnapshot=${s.snapshot}`, `/home/dispatches?homeSnapshot=${s.snapshot}`, `/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}`, `/home/product-sales?salesSnapshot=${sales.snapshot}`];
+    for (const path of paths) expect((await get(path)).status).toBe(410);
+    expect((await get(`/home/product-sales?salesSnapshot=${sales.snapshot}&sort=registered`)).status).toBe(400);
+    await expire(s.snapshot, -86401); await expire(sales.snapshot, -86401);
+    for (const path of paths) expect((await get(path)).status).toBe(400);
+    const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot); expect(fresh.todayDispatch.total).toBe(125);
+  });
+  it("실제 수집 근거의 미수집·부분·완전 빈 판매0과 읽기 종류별 무관 줄을 구분한다", async () => {
+    const remote = await pg.owner("수집 상태 홈 판매자");
+    await pg.setup.query("INSERT INTO products(seller_id,name) VALUES($1,'수집 대상 합성 상품')", [remote.sellerId]);
+    const uncollected = await body<S["HomeProductSalesPage"]>("/home/product-sales", remote.token);
+    expect(uncollected.coverage).toBe("uncollected"); expect(uncollected.totals).toBeNull(); expect(uncollected.items[0]!.revenue).toBeNull();
+    const scope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [remote.sellerId, remote.channelId])).rows[0].id;
+    await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,window_to) VALUES($1,$2,'order.collect',clock_timestamp(),clock_timestamp())", [remote.sellerId, scope]);
+    const partial = await body<S["HomeProductSalesPage"]>("/home/product-sales", remote.token);
+    expect(partial.coverage).toBe("partial"); expect(partial.totals!.salesAmount).toBeNull(); expect(partial.totals!.stale).toBe(true);
+    for (const operation of ["order.collect", "claim.read", "product.list"]) await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_complete_until,window_to) VALUES($1,$2,$3,clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day') ON CONFLICT(seller_id,scope_id,operation_kind) DO UPDATE SET last_success_at=excluded.last_success_at,last_complete_until=excluded.last_complete_until,window_to=excluded.window_to", [remote.sellerId, scope, operation]);
+    const empty = await body<S["HomeProductSalesPage"]>("/home/product-sales", remote.token);
+    expect(empty.coverage).toBe("complete"); expect(empty.totals!.salesAmount).toEqual({ amount: 0, currency: "KRW" }); expect(empty.totals!.unknownAmountCount).toBe(0);
+    for (const operation of ["order.collect", "claim.read"] as const) await seedCollectionDelay(pg, remote, operation);
+    const s = await body<S["HomeSummary"]>("/home/summary", remote.token);
+    expect(s.unrelatedRemaining.value).toBe(2); expect(s.remainingTodos.value).toBe(2);
+    const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&scope=unrelated&homeSnapshot=${s.snapshot}&limit=1`, remote.token);
+    const next = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&scope=unrelated&homeSnapshot=${s.snapshot}&cursor=${tasks.nextCursor}&limit=1`, remote.token);
+    expect(tasks.total.value).toBe(2); expect(next.total).toEqual(tasks.total);
+    expect(new Set([...tasks.items, ...next.items].map(t => t.target.scope?.kind === "read" ? t.target.scope.readKind : null))).toEqual(new Set(["order.collect", "claim.read"]));
+    expect(tasks.items[0]!.processingAction).toBe(next.items[0]!.processingAction); expect(tasks.items[0]!.target.id).toBe(remote.channelId);
+    expect(tasks.items[0]!.id < next.items[0]!.id).toBe(true);
+    const products = await body<S["ProductPage"]>(`/products?homeFilter=remaining_todos&homeSnapshot=${s.snapshot}`, remote.token);
+    expect(products.homeSelection!.unrelatedTodos).toEqual(s.unrelatedRemaining);
+    await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,state,immediate_action) VALUES($1,'미정의 합성 연결 원인','connection',$2,'연결·실행기','열림',false)", [remote.sellerId, remote.channelId]);
+    await advanceHomeConnection(pg, remote, "미연결", "확인중", "TRN-CON-01");
+    await advanceHomeConnection(pg, remote, "확인중", "연결됨", "TRN-CON-02");
+    for (const [from, state, transition] of [["연결됨", "만료임박", "TRN-CON-05"], ["만료임박", "재인증필요", "TRN-CON-07"]]) {
+      await advanceHomeConnection(pg, remote, from!, state!, transition!);
+      const gap = await body<S["HomeSummary"]>("/home/summary", remote.token);
+      expect(gap.taskCoverage).toBe("partial"); expect(gap.remainingTodos.value).toBeNull();
+      const observed = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${gap.snapshot}`, remote.token);
+      expect(observed.items).toHaveLength(2); expect(observed.total.value).toBeNull();
+      expect(observed.items.every(row => row.processingAction === "collection_retry")).toBe(true);
+    }
+
+  });
+  it("현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다", async () => {
+    const s = await summary(), other = await pg.owner("다른 홈 판매자");
+    expect((await get(`/home/summary?homeSnapshot=${s.snapshot}`, other.token)).status).toBe(400);
+    await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[124]]);
+    for (const path of [`/home/summary?homeSnapshot=${s.snapshot}`, `/home/tasks?filter=urgent&homeSnapshot=${s.snapshot}`, `/home/dispatches?homeSnapshot=${s.snapshot}`]) expect((await get(path)).status).toBe(400);
+    const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot);
+    const sales = await body<S["HomeProductSalesPage"]>("/home/product-sales?limit=1");
+    const maskItem = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
+    // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+      await pg.setup.query("INSERT INTO order_recipients(seller_id,order_item_id,privacy_state) VALUES($1,$2,'보관')", [owner.sellerId, maskItem]);
+      const run = (await pg.setup.query("INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,state,option_snapshot,components_snapshot) VALUES($1,$2,'primary','신규','{}','[]') RETURNING id", [owner.sellerId, maskItem])).rows[0].id;
+      for (const [version, transition, from, to] of [[1,"TRN-ORD-04","신규","발주보류"],[2,"TRN-ORD-07","발주보류","이행중단"]] as const) {
+        await pg.setup.query("UPDATE fulfillment_runs SET state=$1,version=$2 WHERE id=$3", [to, version, run]);
+        await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version,terminal_time_source) VALUES($1,'fulfillment',$2,$3,$4,$5,'system','2025-01-01T00:00:00Z','격리 가림 원 사건',$6,$7,$8)", [owner.sellerId, run, transition, from, to, randomUUID(), version, version === 2 ? "channel" : null]);
+      }
+      await pg.setup.query("UPDATE fulfillment_runs SET stopped_at='2025-01-01T00:00:00Z' WHERE id=$1", [run]);
+      await pg.setup.query("SELECT so_purge_pii('order_item',$1)", [maskItem]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    expect((await get(`/home/summary?homeSnapshot=${fresh.snapshot}`)).status).toBe(400);
+    expect((await get(`/home/product-sales?salesSnapshot=${sales.snapshot}`)).status).toBe(400);
+    await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [owner.sessionId]);
+    expect((await get("/home/summary")).status).toBe(401);
+  });
+});

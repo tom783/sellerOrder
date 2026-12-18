@@ -35,14 +35,14 @@ export const unicodeScalarCompare = (a: string, b: string) => {
 const kstDate = (at: string) => new Date(Date.parse(at) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const targetIdentity = (target: S["HomeTaskTarget"]) => target.kind === "listing_connection"
   ? [target.kind, target.salesSourceId, target.listingIdentity?.kind, target.listingIdentity?.externalProductId, target.listingIdentity?.productNameRaw, target.listingIdentity?.optionText]
-  : [target.kind, target.id];
+  : [target.kind, target.id, target.scope?.kind, target.scope?.kind === "read" ? target.scope.readKind : target.scope?.jobKind];
 const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | null, stale: boolean): S["CountObservation"] => {
   if (coverage !== "complete") return { state: "uncollected", value: null, asOf: null, stale: true };
   if (asOf === null) throw new ApiError("TEMPORARILY_UNAVAILABLE");
   return { state: "known", value, asOf, stale };
 };
 
-/** Pure read projection. The future provider supplies the *whole* authorized snapshot.
+/** Pure read projection. The common provider supplies the *whole* authorized snapshot.
  * Passing a UI page, unresolved action registry or current-only revenue is not supported.
  */
 export class HomeReadModel {

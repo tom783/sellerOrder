@@ -19,12 +19,14 @@ export type HomeSummary = z.infer<typeof homeSummarySchema>;
 const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable() });
 const target = z.object({ kind: z.enum(["listing_connection", "order_item", "claim", "batch", "connection", "device", "intake", "job", "ai_task", "fulfillment"]),
   id: z.string().min(1).nullable(), salesSourceId: z.string().min(1).nullable(),
+  scope: z.discriminatedUnion("kind", [z.object({ kind: z.literal("read"), readKind: z.enum(["order.collect", "claim.read", "product.list"]) }), z.object({ kind: z.literal("job"), jobKind: z.enum(["order.collect", "order.ack", "shipment.write", "shipment.update", "claim.read", "product.list", "supplier.upload", "supplier.tracking"]) })]).optional(),
   listingIdentity: z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() }).nullable(),
-}).refine(value => value.kind === "listing_connection" ? value.id === null && value.salesSourceId !== null && value.listingIdentity !== null : value.id !== null && value.salesSourceId === null && value.listingIdentity === null);
+}).refine(value => !value.scope || value.kind === "connection").refine(value => value.kind === "listing_connection" ? value.id === null && value.salesSourceId !== null && value.listingIdentity !== null : value.id !== null && value.salesSourceId === null && value.listingIdentity === null);
 export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction: z.string().min(1), target, category, urgent: z.boolean(),
   relation: z.enum(["product", "unlinked_sale", "unrelated"]), products: z.array(taskProduct), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
   dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()),
 }).refine(value => (value.relation === "product") === (value.products.length > 0))
+  .refine(value => value.relation !== "unrelated" || value.category === "연결·실행기" && ["connection", "device"].includes(value.target.kind))
   .refine(value => value.relation !== "unlinked_sale" || value.target.kind === "listing_connection")
   .refine(value => !["listing_connection", "intake"].includes(value.target.kind) || value.category === "발주·상품")
   .refine(value => !["connection", "device"].includes(value.target.kind) || value.category === "연결·실행기")

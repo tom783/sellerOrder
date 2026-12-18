@@ -10,6 +10,9 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(productPageSchema.safeParse(legacyPage).success).toBe(true);
     const first = productPageSchema.parse(productPage("urgent"));
     expect(first.homeSelection?.total.value).toBe(125);
+    expect(sameProductSnapshot(first, { ...first, asOf: "2026-12-19T12:00:00Z" })).toBe(true);
+    const normal = productPageSchema.parse(legacyPage);
+    expect(sameProductSnapshot(normal, { ...normal, asOf: "2026-12-19T12:00:00Z" })).toBe(false);
     expect(sameProductSnapshot(first, productPageSchema.parse(productPage("remaining_todos")))).toBe(false);
     expect(productPageSchema.safeParse({ ...productPage("today_dispatch"), homeSelection: { ...productPage("today_dispatch").homeSelection, unrelatedTodos: summary.unrelatedUrgent } }).success).toBe(false);
   });

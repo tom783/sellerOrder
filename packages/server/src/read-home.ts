@@ -103,7 +103,7 @@ export class HomeReadRepository {
             : current?.state === "송장오류" ? "tracking_input" : current?.state === "반영확인필요" ? "tracking_confirmation"
             : item?.cancel_confirmed_at && cat === "클레임" && current?.state === "발송처리완료" ? "canceled_shipment" : undefined;
           if (!action || !products.length) { complete = false; continue; }
-          add({ ...base, action, kind: "order_item", target: id, relation: "product", products });
+          add({ ...base, urgent: action === "canceled_shipment" || base.urgent, action, kind: "order_item", target: id, relation: "product", products });
         }
         if (!complete) fail("상품주문별 현재 처리 action/상품 연관");
         continue;
@@ -114,10 +114,8 @@ export class HomeReadRepository {
       if (job?.connection_id && e.kind === "human_check_timeout") {
         add({ ...base, action: "job_confirmation", kind: "operation_scope", target: job.connection_id, operation: job.kind, category: "연결·실행기", relation: "unrelated", products: [], jobs: [job.id] }); continue;
       }
-      const connection = e.cause_domain === "connection" ? facts.connections.find(c => c.id === e.cause_id && c.revoked_at === null) : undefined;
-      if (connection && ["만료임박", "재인증필요"].includes(connection.state)) {
-        add({ ...base, action: "connection_authentication", kind: "connection", target: connection.id, category: "연결·실행기", relation: "unrelated", products: [] }); continue;
-      }
+      // A connection state alone cannot distinguish authentication, login, access
+      // restriction or template changes. Unknown stored kinds remain coverage gaps.
       fail("typed 대상과 현재 처리 action 원천");
     }
     const period = kstPeriod(facts.asOf), dayFrom = Date.parse(period.to) - 86_400_000, dayTo = Date.parse(period.to);

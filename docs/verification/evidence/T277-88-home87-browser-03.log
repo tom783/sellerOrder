@@ -1,0 +1,99 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales · head 4edd5c8d2a60f6ef9dccb9170170beaaa5c2c677 · 전용 PG17 /tmp/sellerorder-t27788-xp1fgcm6 · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-xp1fgcm6/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-xp1fgcm6/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-xp1fgcm6/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-xp1fgcm6/data -l /tmp/sellerorder-t27788-xp1fgcm6/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ node .e2e-output/t27787-real-browser.ts
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+ExpectError: expect(locator).toHaveText(expected) failed
+
+Locator:  locator('.home-badge')
+Expected: "125"
+Received: "먼저 확인할 일 125"
+Timeout:  5000ms
+
+Call log:
+  - Expect "toHaveText" locator('.home-badge') with timeout 5000ms
+  - waiting for locator('.home-badge')
+    14 × locator resolved to <span id="home-badge" class="home-badge menu-label">…</span>
+       - unexpected value "먼저 확인할 일 125"
+
+    at captureRawStack (/Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/node_modules/.pnpm/playwright-core@1.66.0/node_modules/playwright-core/lib/coreBundle.js:9650:17)
+    at callMatcherAsStep (/Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/node_modules/.pnpm/playwright@1.66.0/node_modules/playwright/lib/matchers/expect.js:13346:57)
+    at Object.toHaveText (/Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/node_modules/.pnpm/playwright@1.66.0/node_modules/playwright/lib/matchers/expect.js:13338:23)
+    at /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/.e2e-output/t27787-real-browser.ts:27:344 {
+  matcherResult: {
+    name: 'toHaveText',
+    expected: '125',
+    message: 'expect(locator).toHaveText(expected) failed\n' +
+      '\n' +
+      "Locator:  locator('.home-badge')\n" +
+      'Expected: "125"\n' +
+      'Received: "먼저 확인할 일 125"\n' +
+      'Timeout:  5000ms\n' +
+      '\n' +
+      'Call log:\n' +
+      `  - Expect "toHaveText" locator('.home-badge') with timeout 5000ms\n` +
+      "  - waiting for locator('.home-badge')\n" +
+      '    14 × locator resolved to <span id="home-badge" class="home-badge menu-label">…</span>\n' +
+      '       - unexpected value "먼저 확인할 일 125"\n',
+    pass: false,
+    actual: '먼저 확인할 일 125',
+    log: [
+      `  - Expect "toHaveText" locator('.home-badge') with timeout 5000ms`,
+      "  - waiting for locator('.home-badge')",
+      '    14 × locator resolved to <span id="home-badge" class="home-badge menu-label">…</span>',
+      '       - unexpected value "먼저 확인할 일 125"'
+    ],
+    timeout: 5000,
+    ariaSnapshot: '- text: 먼저 확인할 일 125'
+  }
+}
+
+Node.js v26.15.0
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-xp1fgcm6/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

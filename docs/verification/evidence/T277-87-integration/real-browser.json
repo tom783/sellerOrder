@@ -1,0 +1,383 @@
+{
+  "head": "4edd5c8d2a60f6ef9dccb9170170beaaa5c2c677",
+  "buildId": "YLl3SIHa0g-gJdhTEnXr6",
+  "observedAt": "2026-12-18T19:57:19.386Z",
+  "source": "fixture()->owner()·seedReadProvider125·seedTodayDispatch·normal so_session·Next production·실제 PG17, HTTP 대체 없음",
+  "browser": "160.0.8195.19",
+  "checks": [
+    "실제 Next·OwnerApi·PG17 기본 요약과 판매 50행",
+    "가운데 검색과 오른쪽 전체125상품/미상2건의 독립",
+    "세 조건·Enter선택·Space해제·오늘 발주 차수125주문·연결 필요 유지",
+    "실제 salesSnapshot 다음 페이지와 전체 합계 유지",
+    "screen-lint default exit=0",
+    "screen-lint urgent exit=0"
+  ],
+  "http": [
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/dispatches",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    }
+  ],
+  "fonts": {
+    "font": "",
+    "loaded": true
+  },
+  "captures": [
+    {
+      "file": "default-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "932a47520fb5a87db52ec71b8c742cac408da3538e6b7d10c518b2c7c8e01dc2"
+    },
+    {
+      "file": "default-1440x900-lower.png",
+      "width": 1440,
+      "height": 900,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "file": "urgent-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "c4766d9163a419062e2a32396dc14de31a3263c72b636fde18e77c909d47a2d4"
+    },
+    {
+      "file": "urgent-1440x900-lower.png",
+      "width": 1440,
+      "height": 900,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "file": "default-1024x768-top.png",
+      "width": 1024,
+      "height": 768,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "482b8d98a0b29950965b51d31d8cb7f91566378fdf9334c2ea17a563b262ca2e"
+    },
+    {
+      "file": "urgent-1024x768-top.png",
+      "width": 1024,
+      "height": 768,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "ab7fd6a1bdb631c61cce0e47561dcdf003663ce30cfb47de48c5f19d07ef898c"
+    },
+    {
+      "file": "default-390x844-left.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "db12ee2f9d6719c25e9128b7a8fedfc846129763236a3320e6c1d700126b23ad"
+    },
+    {
+      "file": "default-390x844-detail.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0
+      },
+      "sha256": "882d9087a493864fee7c7ad9393e0615bcae2f65b62fb551c95cdd9a2e877398"
+    },
+    {
+      "file": "default-390x844-right.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 632,
+        "y": 0
+      },
+      "sha256": "85d5e7d81fa3778a76dc726904f04f4abd9bd73d5778955ef4c3a41e18caa6db"
+    },
+    {
+      "file": "urgent-390x844-left.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "a0b8a914af19d77ad4a32138d8fd847ab2b9e93d2df2d386ee4bad9afbf8ee8c"
+    },
+    {
+      "file": "urgent-390x844-detail.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0
+      },
+      "sha256": "9835e08593944a564c6d66c9f7bd8ccf58e1abf4c99ac1e61c0950b71aa1ad0a"
+    },
+    {
+      "file": "urgent-390x844-right.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 632,
+        "y": 0
+      },
+      "sha256": "0ee43c1c61407332731d20648ca45058064f7236013aa20d49216f560497fef2"
+    },
+    {
+      "file": "default-320x568-left.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "74358af1ef1c2dbcc44352b9091fedc73d5b09bb5e88cab70800d77c943fe14f"
+    },
+    {
+      "file": "default-320x568-detail.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0
+      },
+      "sha256": "2306c1812a2096b1a7e589a66ffac7d8ded2c58518299334b83da0e495185aa5"
+    },
+    {
+      "file": "default-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 702,
+        "y": 0
+      },
+      "sha256": "1bd783bab8fb20750d3c9c2c35a528899a6dcdb8c3a5bf2eb23a56c920fd39eb"
+    },
+    {
+      "file": "urgent-320x568-left.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0
+      },
+      "sha256": "3a5514c21b92a9d5317a700d3df9a615ff94818f6be2a5e3b74962db852498fc"
+    },
+    {
+      "file": "urgent-320x568-detail.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0
+      },
+      "sha256": "883dab9bba8fb2d569acfcb6f2b66e99bbf063d6e1c31d28c10c8acb662fb5bd"
+    },
+    {
+      "file": "urgent-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 702,
+        "y": 0
+      },
+      "sha256": "9a71cc9ca645bea7512027891a1bfe8e511545ec19f999772641694feeecce48"
+    }
+  ]
+}

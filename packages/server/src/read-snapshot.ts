@@ -5,7 +5,7 @@ import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
-import { kstPeriod, readFingerprint, type ProductSort, type ReadQuery } from "./read-request.ts";
+import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
 import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
 
 type TokenKind = Selectable<Database["read_snapshot_tokens"]>["kind"];
@@ -95,7 +95,10 @@ export class ReadSnapshotRepository {
     const root = await this.createRoot(context, facts, "home", connection.token);
     await this.source.workRevenue(context, facts);
     await this.products(context, root, facts);
-    if (details.tasks.length) await context.tx.insertInto("read_snapshot_tasks").values(details.tasks.map((t, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
+    const tasks = details.tasks.map(t => ({ ...t, id: randomUUID() }));
+    const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => facts.exceptions.find(e => e.id === id)?.state === "미룸") ? 2 : 1;
+    tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));
+    if (tasks.length) await context.tx.insertInto("read_snapshot_tasks").values(tasks.map((t, index) => ({ id: t.id, seller_id: context.sellerId, snapshot_id: root.id,
       action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
       urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }))).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
