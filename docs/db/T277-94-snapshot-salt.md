@@ -22,6 +22,8 @@
 | 경합 | parent 선잠금 유지. 잠금 후 payload가 제거됐으면 fresh clock/만료를 raw actor NULL 검사보다 먼저 판정해 정당410 유지 |
 | 적용 | 구/new 조회 writer 혼합 발급 불가. 조회 발급/cleanup drain→13판→catalog/type→같은 묶음 BE HTTP 인수→개방/cleanup 재개 |
 
+기존 행의 `forget_at`을 채우기 위한 트리거 일시 해제는 버전이 부여된 `20261219030000_read_snapshot_fingerprint_salt.sql` 내부에서만 사용하며, 앱 실행·일반 정리·마이그레이션 외 수동 작업에서는 사용하지 않는다.
+
 솔트는 비밀 키가 아니다. snapshot별 사전 계산/같은 검색어의 공통 지문 사용을 분리하지만 salt+hash를 모두 읽은 공격자의 개별 사전 대입 방지까지 보장하지 않는다. DB는 전달받은 request hash가 현재 HTTP에서 계산됐는지 판별하지 못한다. BE의 실제 소비/HTTP 회귀가 보안 인수다.
 
 ## 승인 API의 operation별 codec 대조
