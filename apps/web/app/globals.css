@@ -93,6 +93,7 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .work-area-home .metric-grid { gap: var(--space-row-gap); }
 .work-area-home .metric-label { font-size: var(--typography-body-strong-font-size); line-height: var(--typography-body-strong-line-height); font-weight: var(--typography-body-strong-font-weight); }
 .work-area-home .metric-header > p { color: var(--color-text-secondary); font-size: var(--typography-caption-font-size); line-height: var(--typography-caption-line-height); }
+.work-area-home .metric-header:first-child .metric-value, .work-area-home .metric-header:first-child .metric-unit { color: var(--color-status-urgent); }
 .work-area-home .metric-quantity { overflow-x: auto; }
 .work-area-home .metric-value, .work-area-home .metric-unit { flex-shrink: 0; white-space: nowrap; }
 .home-product-detail { margin-top: var(--space-section); }

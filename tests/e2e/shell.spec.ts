@@ -44,7 +44,7 @@ test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".metric-value").first().evaluate(element => {
     const style = getComputedStyle(element);
-    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-text-primary").trim() };
+    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-status-urgent").trim() };
   });
   expect(metrics).toMatchObject({ tag: "SPAN", children: 0, size: "72px", weight: "800", line: "80px", spacing: "-2.16px" });
   expect(metrics.font).toContain("pretendard");
