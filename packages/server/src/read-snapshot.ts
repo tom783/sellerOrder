@@ -1,0 +1,174 @@
+import { randomBytes } from "node:crypto";
+import { sql, type Selectable } from "kysely";
+import type { Database, JsonValue } from "@sellerorder/db";
+import type { TenantContext } from "./transaction.ts";
+import { ApiError } from "./problem.ts";
+import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
+import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
+import { kstPeriod, readFingerprint, type ProductSort, type ReadQuery } from "./read-request.ts";
+import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
+
+type TokenKind = Selectable<Database["read_snapshot_tokens"]>["kind"];
+type Dataset = Selectable<Database["read_snapshot_coverage"]>["dataset"];
+export interface ReadRoot {
+  id: string; kind: "home" | "sales" | "connection_rows"; as_of: Date; expires_at: Date; work_from: Date; work_to: Date;
+  display_from: Date | null; display_to: Date | null; connection_token_id: string | null; connection_row_count: string | null;
+  request_fingerprint_salt: Buffer; request_fingerprint_version: number;
+}
+interface CursorBinding {
+  scope_token_id: string; period_from: Date | null; period_to: Date | null; sort: ProductSort | null;
+  request_fingerprint_salt: Buffer | null; request_fingerprint_version: number;
+}
+export interface SnapshotSelection {
+  root: ReadRoot; token: string; after: number; period: S["Period"]; sort: ProductSort;
+}
+
+function snapshotError(error: unknown): never {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (code === "22023") throw new ApiError("INVALID_CURSOR");
+  if (code === "P0002") throw new ApiError("CURSOR_EXPIRED");
+  throw error;
+}
+
+/** Internal reusable writer/reader. Only closed public projections may leave this boundary. */
+export class ReadSnapshotRepository {
+  readonly source: ReadSourceRepository;
+  readonly homeSource: HomeReadRepository;
+  constructor(source = new ReadSourceRepository(), homeSource = new HomeReadRepository()) { this.source = source; this.homeSource = homeSource; }
+
+  async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"]): Promise<ReadRoot> {
+    // T277-94 v2: independently generated once for every root, including SCR-05.
+    const salt = randomBytes(32);
+    return (await sql<ReadRoot>`insert into read_snapshots(seller_id,actor_user_id,kind,visibility_digest,connection_token_id,display_from,display_to,request_fingerprint_salt)
+      values(${context.sellerId}::uuid,${context.actor.id}::uuid,${kind},${facts.visibility},${connectionToken}::uuid,
+        ${kind === "sales" ? period?.from ?? null : null}::timestamptz,${kind === "sales" ? period?.to ?? null : null}::timestamptz,${salt}) returning *`.execute(context.tx)).rows[0]!;
+  }
+
+  async coverage(context: TenantContext, root: ReadRoot, dataset: Dataset, coverage: Coverage): Promise<void> {
+    await context.tx.insertInto("read_snapshot_coverage").values({ seller_id: context.sellerId, snapshot_id: root.id, dataset, state: coverage.state,
+      observed_as_of: coverage.asOf === null ? null : new Date(coverage.asOf), stale: coverage.stale }).execute();
+  }
+
+  async namespace(context: TenantContext, root: ReadRoot, query?: ReadQuery): Promise<string> {
+    const period = root.kind === "sales" ? { ...kstPeriod(root.as_of.toISOString()), from: root.display_from!.toISOString(), to: root.display_to!.toISOString() } : null;
+    const request = root.kind === "sales" ? readFingerprint(query!, root.request_fingerprint_salt, null, period, query!.sort ?? "urgent_first") : null;
+    return (await context.tx.insertInto("read_snapshot_tokens").values({ seller_id: context.sellerId, snapshot_id: root.id,
+      kind: root.kind === "home" ? "home" : root.kind === "sales" ? "product_sales" : "listing_connection_rows", request_digest: request,
+      ...(root.kind === "sales" ? { sort: query!.sort ?? "urgent_first" } : {}) }).returning("id").executeTakeFirstOrThrow()).id;
+  }
+
+  async connectionRows(context: TenantContext, facts: SourceFacts): Promise<{ root: ReadRoot; token: string }> {
+    const root = await this.createRoot(context, facts, "connection_rows");
+    const groups = this.source.connectionRows(facts);
+    const waiting = await context.tx.selectFrom("order_items as i").innerJoin("fulfillment_runs as f", "f.order_item_id", "i.id")
+      .select(["i.id", "i.listing_id"]).where("f.ended_at", "is", null).where("f.state", "in", ["매칭필요", "발주대기"]).execute();
+    if (groups.length) await context.tx.insertInto("read_snapshot_connection_rows").values(groups.map((g, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
+      sales_source_id: g.source.id, key_domain: g.identity.kind === "external_product_id" ? "external_id" as const : "raw_name" as const,
+      representative_listing_id: g.members[0]!.id, display_product_name: g.members[0]!.product_name_raw, option_text: g.identity.optionText, position: String(index + 1),
+      waiting_order_count: String(new Set(waiting.filter(i => g.members.some(m => m.id === i.listing_id)).map(i => i.id)).size),
+      members: sql<JsonValue>`${JSON.stringify(g.members.map(m => ({ listing_id: m.id, mapping_state: m.mapping_state })))}::jsonb` }))).execute();
+    // This covers the complete current DB group population, not uncollected remote data.
+    await this.coverage(context, root, "connection_rows", { state: "complete", asOf: facts.asOf, stale: false });
+    return { root, token: await this.namespace(context, root) };
+  }
+
+  async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>): Promise<void> {
+    if (!facts.products.length) return;
+    const registered = orderedProducts(facts.products, "registered"), urgent = orderedProducts(facts.products, "urgent_first"), work = orderedProducts(facts.products, "work_priority");
+    await context.tx.insertInto("read_snapshot_products").values(facts.products.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
+      product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
+      registered_position: String(registered.findIndex(v => v.id === p.id) + 1), urgent_position: String(urgent.findIndex(v => v.id === p.id) + 1),
+      work_position: String(work.findIndex(v => v.id === p.id) + 1), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
+      ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }))).execute();
+  }
+
+  async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
+    const details = home ?? await this.homeSource.load(context, facts);
+    const connection = await this.connectionRows(context, facts);
+    const root = await this.createRoot(context, facts, "home", connection.token);
+    await this.source.workRevenue(context, facts);
+    await this.products(context, root, facts);
+    if (details.tasks.length) await context.tx.insertInto("read_snapshot_tasks").values(details.tasks.map((t, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
+      action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
+      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }))).execute();
+    if (details.dispatches.length) await context.tx.insertInto("read_snapshot_dispatches").values(details.dispatches.map(b => ({ seller_id: context.sellerId, snapshot_id: root.id,
+      batch_id: b.id, scheduled_at: b.scheduled_at, batch_state: b.state, sent: b.delivered_at !== null, delivered_at: b.delivered_at,
+      delivery_attempt_id: b.delivery_attempt_id, delivery_event_id: b.delivery_evidence_event_id }))).execute();
+    if (details.items.length) await context.tx.insertInto("read_snapshot_dispatch_items").values(details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }))).execute();
+    await this.coverage(context, root, "products", facts.coverage.products);
+    const taskCoverage: Coverage = details.gaps.length ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
+    await this.coverage(context, root, "tasks", taskCoverage);
+    await this.coverage(context, root, "dispatches", facts.coverage.dispatches);
+    return { root, token: await this.namespace(context, root) };
+  }
+
+  async newSales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<{ root: ReadRoot; token: string }> {
+    const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
+    const root = await this.createRoot(context, facts, "sales", null, period);
+    await this.source.workRevenue(context, facts);
+    await this.products(context, root, facts, await this.source.revenue(context, facts, period));
+    await this.coverage(context, root, "products", facts.coverage.products); await this.coverage(context, root, "sales", facts.coverage.sales);
+    return { root, token: await this.namespace(context, root, query) };
+  }
+
+  async binding(context: TenantContext, token: string, kind: TokenKind, visibility: Buffer): Promise<CursorBinding> {
+    try {
+      const binding = (await sql<CursorBinding>`select * from so_read_cursor_binding(${token}::uuid,${kind},${visibility})`.execute(context.tx)).rows[0]!;
+      // There was no deployed v1 request codec. Never guess it or replay the stored hash.
+      if (binding.request_fingerprint_version !== 2 || binding.request_fingerprint_salt?.length !== 32) throw new ApiError("INVALID_CURSOR");
+      return binding;
+    } catch (error) { return snapshotError(error); }
+  }
+
+  async lock(context: TenantContext, token: string, kind: TokenKind, facts: SourceFacts, request: Buffer | null = null): Promise<{ root: ReadRoot; after: number }> {
+    try {
+      const locked = (await sql<{ snapshot_id: string; after_position: string | null }>`select * from so_lock_read_snapshot(${token}::uuid,${kind},${facts.visibility},${request})`.execute(context.tx)).rows[0]!;
+      const root = (await sql<ReadRoot>`select * from read_snapshots where id=${locked.snapshot_id}::uuid`.execute(context.tx)).rows[0]!;
+      if (!root || root.request_fingerprint_version !== 2 || root.request_fingerprint_salt?.length !== 32) throw new ApiError("INVALID_CURSOR");
+      return { root, after: locked.after_position === null ? 0 : safeInteger(locked.after_position) };
+    } catch (error) { return snapshotError(error); }
+  }
+
+  async select(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<SnapshotSelection> {
+    const sales = query.operation === "listHomeProductSales", rows = query.operation === "listListingConnectionRows";
+    const namespaceKind = sales ? "product_sales" : rows ? "listing_connection_rows" : "home";
+    let token = query.snapshot, after = 0, root: ReadRoot;
+    let period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) }, sort = query.sort ?? "urgent_first";
+    if (query.cursor || (sales && token)) {
+      const kind = query.cursor ? query.operation as TokenKind : "product_sales";
+      const binding = await this.binding(context, query.cursor ?? token!, kind, facts.visibility);
+      if (token && token !== binding.scope_token_id) throw new ApiError("INVALID_CURSOR");
+      token = binding.scope_token_id;
+      if (!query.from && binding.period_from && binding.period_to) period = { ...period, from: binding.period_from.toISOString(), to: binding.period_to.toISOString() };
+      if (!query.sort && binding.sort) sort = binding.sort;
+      const hasPeriod = query.operation === "listProducts" || sales;
+      const request = readFingerprint(query, binding.request_fingerprint_salt!, sales && !query.cursor ? null : token, hasPeriod ? period : null, hasPeriod ? sort : null);
+      ({ root, after } = await this.lock(context, query.cursor ?? token, kind, facts, request));
+    } else if (token) {
+      ({ root } = await this.lock(context, token, namespaceKind, facts));
+    } else {
+      const created = sales ? await this.newSales(context, facts, query) : rows ? await this.connectionRows(context, facts) : await this.newHome(context, facts);
+      root = created.root; token = created.token;
+      if (!query.from) period = kstPeriod(root.as_of.toISOString());
+    }
+    return { root, token, after, period, sort };
+  }
+
+  async cursor(context: TenantContext, selection: SnapshotSelection, query: ReadQuery, after: number): Promise<string> {
+    const hasPeriod = query.operation === "listProducts" || query.operation === "listHomeProductSales";
+    const request = readFingerprint(query, selection.root.request_fingerprint_salt, selection.token, hasPeriod ? selection.period : null, hasPeriod ? selection.sort : null);
+    return (await context.tx.insertInto("read_snapshot_tokens").values({ seller_id: context.sellerId, snapshot_id: selection.root.id,
+      kind: query.operation as TokenKind, scope_token_id: selection.token, request_digest: request, after_position: String(after),
+      ...(hasPeriod ? { period_from: new Date(selection.period.from), period_to: new Date(selection.period.to), sort: selection.sort } : {}) }).returning("id").executeTakeFirstOrThrow()).id;
+  }
+
+  async connectionSummary(context: TenantContext, root: ReadRoot): Promise<S["ListingConnectionSummary"]> {
+    if (root.kind === "home") {
+      if (root.connection_row_count === null || root.connection_token_id === null) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      return { totalCount: safeInteger(root.connection_row_count), snapshot: root.connection_token_id, asOf: root.as_of.toISOString() };
+    }
+    const token = await context.tx.selectFrom("read_snapshot_tokens").select("id").where("snapshot_id", "=", root.id).where("kind", "=", "listing_connection_rows").executeTakeFirstOrThrow();
+    const count = await context.tx.selectFrom("read_snapshot_connection_rows").select(eb => eb.fn.countAll<string>().as("n")).where("snapshot_id", "=", root.id).executeTakeFirstOrThrow();
+    return { totalCount: safeInteger(count.n), snapshot: token.id, asOf: root.as_of.toISOString() };
+  }
+}

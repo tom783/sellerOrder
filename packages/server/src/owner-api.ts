@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
@@ -7,13 +7,16 @@ import { inTenant, limitTransaction, type TenantContext } from "./transaction.ts
 import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts";
 import { readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
+import { ReadProvider } from "./read-provider.ts";
+import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
   readonly sessions: OwnerSessions;
   readonly commands: Commands;
-  constructor(db: Kysely<Database>, sessions = new OwnerSessions(), commands = new Commands()) {
-    this.db = db; this.sessions = sessions; this.commands = commands;
+  readonly reads: ReadProvider;
+  constructor(db: Kysely<Database>, sessions = new OwnerSessions(), commands = new Commands(), reads = new ReadProvider()) {
+    this.db = db; this.sessions = sessions; this.commands = commands; this.reads = reads;
   }
 
   private authenticated<T>(request: Request, credential: ReturnType<typeof ownerCredential>, write: boolean, work: (context: TenantContext) => Promise<T>): Promise<T> {
@@ -31,6 +34,45 @@ export class OwnerApi {
       const command = await this.authenticated(request, ownerCredential(request), false, context => this.commands.get(context, id));
       return jsonResponse(command, traceId);
     } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  /** All read retries start at current authentication in a new MVCC transaction. */
+  async read(request: Request, operation: ReadOperation, work: (context: TenantContext, query: ReadQuery) => Promise<unknown>): Promise<Response> {
+    const traceId = requestId(), deadline = Date.now() + 10_000;
+    try {
+      const credential = ownerCredential(request);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          if (request.signal.aborted || Date.now() >= deadline) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+          const response = await this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+            await limitTransaction(tx, { statementMs: Math.max(1, deadline - Date.now()), idleMs: 5_000 });
+            await sql`select set_config('transaction_timeout',${String(Math.max(1, deadline - Date.now()))},true)`.execute(tx);
+            const principal = await this.sessions.authenticate(tx, credential);
+            const value = await inTenant(tx, principal.sellerId, principal.actor, context => work(context, readQuery(request, operation)));
+            if (request.signal.aborted || Date.now() >= deadline) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+            return value;
+          });
+          return jsonResponse(response, traceId);
+        } catch (error) {
+          const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+          if ((code === "40001" || code === "40P01") && attempt < 2 && Date.now() < deadline && !request.signal.aborted) continue;
+          throw error;
+        }
+      }
+      throw new ApiError("TEMPORARILY_UNAVAILABLE");
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async getDashboard(request: Request): Promise<Response> {
+    return this.read(request, "getDashboard", (context, query) => this.reads.dashboard.get(context, query));
+  }
+
+  async listProducts(request: Request): Promise<Response> {
+    return this.read(request, "listProducts", (context, query) => this.reads.listProducts(context, query));
+  }
+
+  async listConnectionRows(request: Request): Promise<Response> {
+    return this.read(request, "listListingConnectionRows", (context, query) => this.reads.listConnectionRows(context, query));
   }
 
   /** Feature routes supply their runtime schema, current authorization and response projection. */

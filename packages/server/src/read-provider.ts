@@ -1,0 +1,87 @@
+import type { TenantContext } from "./transaction.ts";
+import { ApiError } from "./problem.ts";
+import { digest, kstPeriod, type ReadQuery } from "./read-request.ts";
+import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
+import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
+import { ReadSnapshotRepository } from "./read-snapshot.ts";
+import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
+import { DashboardReader } from "./read-dashboard.ts";
+
+/** One composition for the existing owner entry point and future home HTTP handlers. */
+export class ReadProvider {
+  readonly source: ReadSourceRepository;
+  readonly home: HomeReadRepository;
+  readonly snapshots: ReadSnapshotRepository;
+  readonly dashboard: DashboardReader;
+  constructor(source = new ReadSourceRepository(), home = new HomeReadRepository(), snapshots = new ReadSnapshotRepository(source, home)) {
+    this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source, home);
+  }
+  async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
+    const facts = await this.source.load(context), home = await this.home.load(context, facts);
+    if (home.gaps.length) facts.coverage.tasks = { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true };
+    facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    return { facts, home };
+  }
+
+  async listProducts(context: TenantContext, query: ReadQuery): Promise<S["ProductPage"]> {
+    const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
+    const position = selection.sort === "registered" ? "registered_position" : selection.sort === "work_priority" ? "work_position" : "urgent_position";
+    let candidates = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
+    const tasks = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).execute();
+    const dispatches = await context.tx.selectFrom("read_snapshot_dispatch_items").select(["product_id"]).where("snapshot_id", "=", selection.root.id).execute();
+    if (query.q) candidates = candidates.filter(p => p.normalized_name.includes(query.q!));
+    if (query.salesChannel) candidates = candidates.filter(p => facts.products.find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
+    if (query.homeFilter) {
+      const ids = query.homeFilter === "today_dispatch" ? new Set(dispatches.flatMap(d => d.product_id ? [d.product_id] : []))
+        : new Set(tasks.filter(t => query.homeFilter === "urgent" ? t.urgent : !t.urgent).flatMap(t => t.product_ids));
+      candidates = candidates.filter(p => ids.has(p.product_id));
+    }
+    const total = candidates.length, page = candidates.filter(p => safeInteger(p[position]) > selection.after).slice(0, query.limit + 1), hasMore = page.length > query.limit;
+    const visible = page.slice(0, query.limit);
+    const revenue = await this.source.revenue(context, facts, selection.period, visible.map(p => p.product_id), query.salesChannel);
+    const workPeriod = { ...kstPeriod(selection.root.as_of.toISOString()), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
+    const items: S["Product"][] = visible.map(row => {
+      const current = facts.products.find(p => p.id === row.product_id);
+      if (!current) throw new ApiError("INVALID_CURSOR");
+      return { id: row.product_id, revision: current.revision, name: row.product_name, thumbnailUrl: null, optionCount: current.optionCount,
+        salesChannels: current.channels, todoCount: current.todoCount, urgentCount: current.urgentCount,
+        revenue: revenue.get(row.product_id)!, fulfillment: { supplierId: current.supplierId, scheduleTimes: current.scheduleTimes, timezone: "Asia/Seoul", inheritProductDefaults: false },
+        lastCheckedAt: row.last_checked_at?.toISOString() ?? null, stale: facts.coverage.products.stale,
+        ...(selection.sort === "work_priority" ? { workSortRevenue: restoredRevenue(row.work_revenue, workPeriod, selection.root.as_of.toISOString()) } : {}) };
+    });
+    const result: S["ProductPage"] = { items, asOf: facts.asOf, hasMore,
+      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)![position])) : null,
+      connectionSummary: await this.snapshots.connectionSummary(context, selection.root),
+      ...(selection.sort === "work_priority" ? { workSort: { sort: "work_priority", period: workPeriod } } : {}) };
+    if (query.homeFilter) {
+      const dataset = query.homeFilter === "today_dispatch" ? "dispatches" : "tasks";
+      const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).execute();
+      const complete = records.every(r => r.state === "complete"), any = records.some(r => r.state !== "uncollected");
+      const coverage: Coverage = { state: complete ? "complete" : any ? "partial" : "uncollected", asOf: complete ? selection.root.as_of.toISOString() : null, stale: records.some(r => r.stale) || !complete };
+      const unrelated = tasks.filter(t => t.relation === "unrelated" && (query.homeFilter === "urgent" ? t.urgent : !t.urgent)).length;
+      result.homeSelection = { filter: query.homeFilter, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), date: new Date(selection.root.as_of.getTime() + 9 * 3_600_000).toISOString().slice(0, 10),
+        coverage: coverage.state, total: observed(total, coverage), unrelatedTodos: query.homeFilter === "today_dispatch" ? null : observed(unrelated, coverage) };
+    }
+    return result;
+  }
+
+  async listConnectionRows(context: TenantContext, query: ReadQuery): Promise<S["ListingConnectionRowPage"]> {
+    const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
+    const page = await context.tx.selectFrom("read_snapshot_connection_rows").selectAll().where("snapshot_id", "=", selection.root.id)
+      .where("position", ">", String(selection.after)).orderBy("position").limit(query.limit + 1).execute();
+    const hasMore = page.length > query.limit, visible = page.slice(0, query.limit), order = ["발견됨", "제안있음", "연결됨", "재확인필요"] as const;
+    const items: S["ListingConnectionRow"][] = visible.map(row => {
+      const representative = facts.listings.find(l => l.id === row.representative_listing_id), source = facts.sources.find(s => s.id === row.sales_source_id);
+      if (!representative || !source) throw new ApiError("INVALID_CURSOR");
+      // The DB author is resolving the missing frozen external ID payload. Never use
+      // the representative listing's mutable current ID as historical snapshot data.
+      if (row.key_domain === "external_id") throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      const members = row.members as { listing_id: string; mapping_state: S["MapState"] }[];
+      return { id: row.id, salesSourceId: row.sales_source_id, salesChannel: source.label, displayProductName: row.display_product_name,
+        identity: { kind: "product_name", externalProductId: null, productNameRaw: row.display_product_name, optionText: row.option_text },
+        memberCount: members.length, mappingStates: order.filter(state => members.some(m => m.mapping_state === state)), waitingOrderCount: safeInteger(row.waiting_order_count) };
+    });
+    return { items, asOf: selection.root.as_of.toISOString(), connectionSummary: await this.snapshots.connectionSummary(context, selection.root), hasMore,
+      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)!.position)) : null };
+  }
+}
