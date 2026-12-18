@@ -1,0 +1,45 @@
+
+Running 7 tests using 1 worker
+
+(node:4156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › tests/e2e/work-menu.spec.ts:23:1 › 1024에서 72·366·586을 유지하고 전체 메뉴가 불투명 겹침 면으로 열린다 (1.0s)
+  ✘  2 [chromium] › tests/e2e/work-menu.spec.ts:39:1 › hover의 100·200ms 지연과 Escape 대기 취소·새 외부 진입을 지킨다 (315ms)
+(node:4172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [chromium] › tests/e2e/work-menu.spec.ts:66:1 › 외부 focus-visible로 열고 Escape 뒤 내부 Tab은 닫힘·포커스·링크를 보존한다 (869ms)
+  ✓  4 [chromium] › tests/e2e/work-menu.spec.ts:99:1 › 포인터·초점 중 하나라도 남으면 유지하고 교차 진입이 닫기 타이머를 취소한다 (341ms)
+  ✓  5 [chromium] › tests/e2e/work-menu.spec.ts:123:1 › 1181·1182 경계 변경과 연속 진입·이탈에서 이전 열기·닫기 타이머를 버린다 (516ms)
+  ✓  6 [chromium] › tests/e2e/work-menu.spec.ts:153:1 › 동작 줄이기는 지연·전환을 0으로 만들고 진행 중 열기 요청도 즉시 끝낸다 (359ms)
+  ✓  7 [chromium] › tests/e2e/work-menu.spec.ts:173:1 › 공통 셸 소비 경로와 R136 두 폭만 보존하며 내부 메뉴도 초점·이동을 유지한다 (2.0s)
+
+
+  1) [chromium] › tests/e2e/work-menu.spec.ts:39:1 › hover의 100·200ms 지연과 Escape 대기 취소·새 외부 진입을 지킨다 
+
+    Error: clock.pauseAt: Error: Cannot fast-forward to the past
+        at ClockController._innerFastForwardTo (eval at evaluate (:377:30), <anonymous>:206:13)
+        at ClockController.pauseAt (eval at evaluate (:377:30), <anonymous>:132:16)
+        at async <anonymous>:388:23
+        at ClockController._innerFastForwardTo (eval at evaluate (:377:30), <anonymous>:206:13)
+        at ClockController.pauseAt (eval at evaluate (:377:30), <anonymous>:132:16)
+        at async <anonymous>:388:23
+        at freezeTimers (/Users/hellground/orca/workspaces/sellerOrder/T277-84-collapsible-work-menu/tests/e2e/work-menu.spec.ts:14:20)
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-84-collapsible-work-menu/tests/e2e/work-menu.spec.ts:40:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/work-menu-hover의-100·200ms-지연과-Escape-대기-취소·새-외부-진입을-지킨다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/work-menu-hover의-100·200ms-지연과-Escape-대기-취소·새-외부-진입을-지킨다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/work-menu-hover의-100·200ms-지연과-Escape-대기-취소·새-외부-진입을-지킨다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/work-menu-hover의-100·200ms-지연과-Escape-대기-취소·새-외부-진입을-지킨다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/work-menu.spec.ts:39:1 › hover의 100·200ms 지연과 Escape 대기 취소·새 외부 진입을 지킨다 ─
+  6 passed (6.5s)

@@ -1,0 +1,27 @@
+{
+  "baseline": "164894f0da3c5e7c0e02800e836c2ff424c4ab3f",
+  "approved": "0f77ffcf3e0ebee3e34ade735c5c9dfde4c4bd79",
+  "existingUnchanged": 123,
+  "approvedAdditions": 19,
+  "paths": [
+    "primitive.size.1182",
+    "primitive.size.366",
+    "primitive.size.584",
+    "primitive.shadow.menu-overlay",
+    "primitive.duration.100",
+    "primitive.duration.200",
+    "primitive.duration.180",
+    "primitive.duration.0",
+    "primitive.easing.ease-out",
+    "effect.menu-overlay",
+    "layout.menu-collapse-below",
+    "layout.menu-collapsed-width",
+    "layout.product-list-width",
+    "layout.detail-min-width",
+    "motion.menu-open-delay",
+    "motion.menu-close-delay",
+    "motion.menu-transition",
+    "motion.menu-easing",
+    "motion.reduced-duration"
+  ]
+}
