@@ -1,0 +1,351 @@
+npm warn Unknown user config "always-auth". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+validating ../../../../../../tmp/t277-85-baseline.yaml...
+{
+  "totals": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "version": "2.91.0",
+  "problems": [
+    {
+      "ruleId": "no-ambiguous-paths",
+      "severity": "warn",
+      "message": "Paths should resolve unambiguously. Found two ambiguous paths: `/imports/{importId}/commit` and `/imports/templates/{templateKind}`.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1imports~1templates~1{templateKind}",
+          "reportOnKey": true,
+          "start": {
+            "line": 13157,
+            "col": 3
+          },
+          "end": {
+            "line": 13157,
+            "col": 36
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/no-ambiguous-paths",
+      "suggest": []
+    },
+    {
+      "ruleId": "operation-2xx-response",
+      "severity": "warn",
+      "message": "Operation must have at least one `2XX` response.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1auth~1kakao~1start/get/responses",
+          "reportOnKey": true,
+          "start": {
+            "line": 907,
+            "col": 7
+          },
+          "end": {
+            "line": 907,
+            "col": 16
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/operation-2xx-response",
+      "suggest": []
+    },
+    {
+      "ruleId": "operation-2xx-response",
+      "severity": "warn",
+      "message": "Operation must have at least one `2XX` response.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1auth~1kakao~1callback/get/responses",
+          "reportOnKey": true,
+          "start": {
+            "line": 954,
+            "col": 7
+          },
+          "end": {
+            "line": 954,
+            "col": 16
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/operation-2xx-response",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'reason' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/0/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27859,
+            "col": 13
+          },
+          "end": {
+            "line": 27859,
+            "col": 19
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'reason' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/1/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27868,
+            "col": 13
+          },
+          "end": {
+            "line": 27868,
+            "col": 19
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'tracking' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/2/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27877,
+            "col": 13
+          },
+          "end": {
+            "line": 27877,
+            "col": 21
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'stopResult' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/3/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27886,
+            "col": 13
+          },
+          "end": {
+            "line": 27886,
+            "col": 23
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'inspection' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/4/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27895,
+            "col": 13
+          },
+          "end": {
+            "line": 27895,
+            "col": 23
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'tracking' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/SupplierFact/allOf/5/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 27907,
+            "col": 13
+          },
+          "end": {
+            "line": 27907,
+            "col": 21
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'conversation' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1intakes/post/requestBody/content/application~1json/schema/allOf/0/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 13434,
+            "col": 21
+          },
+          "end": {
+            "line": 13434,
+            "col": 33
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-required-schema-properties-undefined",
+      "severity": "warn",
+      "message": "Required property 'conversation' is not defined.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1intakes~1{intakeId}/put/requestBody/content/application~1json/schema/allOf/0/then/required/0",
+          "reportOnKey": false,
+          "start": {
+            "line": 13706,
+            "col": 21
+          },
+          "end": {
+            "line": 13706,
+            "col": 33
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/common/no-required-schema-properties-undefined",
+      "suggest": []
+    },
+    {
+      "ruleId": "operation-2xx-response",
+      "severity": "warn",
+      "message": "Operation must have at least one `2XX` response.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/paths/~1runner~1channel/get/responses",
+          "reportOnKey": true,
+          "start": {
+            "line": 15935,
+            "col": 7
+          },
+          "end": {
+            "line": 15935,
+            "col": 16
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/operation-2xx-response",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-unused-components",
+      "severity": "warn",
+      "message": "Component: \"ProductState\" is never used.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/ProductState",
+          "reportOnKey": true,
+          "start": {
+            "line": 24340,
+            "col": 5
+          },
+          "end": {
+            "line": 24340,
+            "col": 17
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/no-unused-components",
+      "suggest": []
+    },
+    {
+      "ruleId": "no-unused-components",
+      "severity": "warn",
+      "message": "Component: \"RunnerHint\" is never used.",
+      "location": [
+        {
+          "source": {
+            "ref": "../../../../../../tmp/t277-85-baseline.yaml"
+          },
+          "pointer": "#/components/schemas/RunnerHint",
+          "reportOnKey": true,
+          "start": {
+            "line": 30536,
+            "col": 5
+          },
+          "end": {
+            "line": 30536,
+            "col": 15
+          }
+        }
+      ],
+      "reference": "https://redocly.com/docs/cli/rules/oas/no-unused-components",
+      "suggest": []
+    }
+  ]
+}../../../../../../tmp/t277-85-baseline.yaml: validated in 270ms
+
+Woohoo! Your API description is valid. 🎉
+You have 14 warnings.

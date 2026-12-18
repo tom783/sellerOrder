@@ -1,0 +1,3 @@
+$ node scripts/web-api-types.ts
+$ node scripts/web-api-types.ts --check
+삭제/재생성·재실행 바이트 일치 b11dedd10daec362620e3e6a7a5911d00cfad78b21737bae2ebebed1e51e5cc1

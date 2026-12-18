@@ -23,6 +23,8 @@ function include(value: unknown) {
 }
 const paths = Object.fromEntries([
   "/products", "/products/{productId}", "/dashboard", "/orders", "/batches", "/exceptions", "/listings", "/listing-connection-rows",
+  "/home/summary", "/home/tasks", "/home/dispatches",
+  "/home/product-sales",
 ].map(path => {
   const get = source.paths[path]?.get;
   if (!get) throw new Error(`읽기 operation 없음: GET ${path}`);
