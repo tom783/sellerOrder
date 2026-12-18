@@ -58,9 +58,10 @@ test("연결 필요는 seller 전체 수이며 같은 snapshot의 읽기 목록�
   await page.getByRole("button", { name: "연결 필요 37개", exact: true }).click();
   const list = page.getByRole("region", { name: "연결 필요 결과" });
   await expect(list.getByRole("heading", { name: "연결 필요 37개", exact: true })).toBeVisible();
-  await expect(list).toContainText("제안있음 · 연결됨");
+  await expect(list).toContainText("제안있음 · 재확인필요");
   await page.getByRole("button", { name: "연결 필요 더 보기", exact: true }).click();
   await expect(list.locator("li")).toHaveCount(37);
+  await expect(list).toContainText("제안있음 · 연결됨");
   expect(seen.every(url => url.searchParams.get("snapshot") === connectionSummary.snapshot && !url.searchParams.has("q") && !url.searchParams.has("productId") && !url.searchParams.has("from"))).toBe(true);
   expect(new URL(page.url()).searchParams.has("snapshot")).toBe(false);
   expect(writes).toEqual([]);

@@ -1,0 +1,67 @@
+$ pnpm -r --if-present unit
+packages/contracts unit$ vitest run
+tools/toss-poc unit$ vitest run
+packages/db unit$ vitest run
+tools/toss-poc unit: 
+tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/tools/toss-poc
+tools/toss-poc unit: 
+packages/contracts unit: 
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/packages/contracts
+packages/contracts unit: 
+packages/db unit: 
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/packages/db
+packages/db unit: 
+packages/contracts unit: 
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  00:01:21
+packages/contracts unit:    Duration  225ms (import 74%, transform 18%, worker 4%, tests 3%)
+packages/contracts unit: 
+packages/contracts unit: Done
+packages/db unit: 
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  00:01:21
+packages/db unit:    Duration  307ms (import 88%, transform 8%, worker 2%, tests 2%)
+packages/db unit: 
+packages/db unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+tools/toss-poc unit: 
+tools/toss-poc unit:  Test Files  5 passed (5)
+tools/toss-poc unit:       Tests  89 passed (89)
+tools/toss-poc unit:    Start at  00:01:21
+tools/toss-poc unit:    Duration  328ms (tests 66%, import 21%, transform 9%, worker 3%)
+tools/toss-poc unit: 
+tools/toss-poc unit: Done
+packages/server unit: 
+packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/packages/server
+packages/server unit: 
+packages/server unit: 
+packages/server unit:  Test Files  8 passed (8)
+packages/server unit:       Tests  44 passed (44)
+packages/server unit:    Start at  00:01:22
+packages/server unit:    Duration  389ms (import 63%, tests 19%, transform 15%, worker 3%)
+packages/server unit: 
+packages/server unit: Done
+apps/web unit$ vitest run
+apps/worker unit$ vitest run
+apps/worker unit: 
+apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/apps/worker
+apps/worker unit: 
+apps/web unit: 
+apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/apps/web
+apps/web unit: 
+apps/web unit: 
+apps/web unit:  Test Files  4 passed (4)
+apps/web unit:       Tests  24 passed (24)
+apps/web unit:    Start at  00:01:22
+apps/web unit:    Duration  669ms (tests 48%, import 42%, transform 9%, worker 1%)
+apps/web unit: 
+apps/web unit: Done
+apps/worker unit: 
+apps/worker unit:  Test Files  2 passed (2)
+apps/worker unit:       Tests  13 passed (13)
+apps/worker unit:    Start at  00:01:22
+apps/worker unit:    Duration  2.27s (tests 91%, import 6%, transform 2%)
+apps/worker unit: 
+apps/worker unit: Done

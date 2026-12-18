@@ -53,16 +53,16 @@ export function sameProductSnapshot(a: IndexPage, b: IndexPage) {
   return a.asOf === b.asOf && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary);
 }
 export const kstDay = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
-export function headerMetrics(data: HeaderDashboard) {
-  const counts = data.counts;
+export function headerMetrics(data?: HeaderDashboard) {
+  const counts = data?.counts;
   const metric = (label: string, value: z.infer<typeof observation> | undefined, unit: string) => ({ label, unit, value: value?.state === "known" ? value.value : null,
     status: !value ? "unsupported" as const : value.state, asOf: value?.asOf ?? null, stale: value?.stale ?? false });
   const dispatch = counts?.todayDispatch;
-  const oldDate = dispatch && (dispatch.date !== kstDay(data.asOf) || (dispatch.asOf && kstDay(dispatch.asOf) !== dispatch.date));
-  return [metric("먼저 확인할 일", counts?.urgent, "개"),
+  const oldDate = dispatch && data && (dispatch.date !== kstDay(data.asOf) || (dispatch.asOf && kstDay(dispatch.asOf) !== dispatch.date));
+  return [metric("먼저 확인할 일", counts?.urgent, "건"),
     { ...metric(oldDate ? "발주 (이전 기준)" : "오늘 발주", dispatch ? { ...dispatch, value: dispatch.total } : undefined, "건"),
       note: dispatch?.state === "known" ? `보낼 ${dispatch.toSend} · 보냄 ${dispatch.sent}${oldDate ? ` · ${dispatch.date} 기준` : ""}` : undefined },
-    metric("종류별 할 일", counts?.otherTodos, "개")];
+    metric("남은 할 일", counts?.otherTodos, "건")];
 }
 
 export class ReadFailure extends Error {

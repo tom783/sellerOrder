@@ -1,0 +1,83 @@
+import { chromium } from '@playwright/test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fixtureApi, dashboard, problem, r138ProductExceptions } from '../tests/e2e/fixtures.ts';
+const source = JSON.parse(await readFile('.e2e-output/t27783-source.json', 'utf8'));
+const out = 'docs/verification/evidence/T277-83-r139'; await mkdir(out + '/render', { recursive: true });
+const browser = await chromium.launch({ headless: true }); const page = await browser.newPage();
+await fixtureApi(page);
+const records: unknown[] = []; const hashes: Record<string, string> = {};
+async function shot(name: string) { const path = `${out}/render/${name}.png`; await page.screenshot({ path }); hashes[name + '.png'] = createHash('sha256').update(await readFile(path)).digest('hex'); }
+for (const [width, height] of [[1440,900],[1440,1024],[1024,768],[390,844],[320,568]]) {
+  await page.setViewportSize({ width, height });
+  for (const state of ['default','selected']) {
+    await page.goto(source.realUrl + (state === 'selected' ? '/?product=product-1' : '/'));
+    await page.locator('.metric-value').last().waitFor(); if (state === 'selected') await page.locator('.product-heading h1').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const name = `home-${state}-${width}x${height}`;
+    await shot(name + '-top');
+    const geometry = await page.evaluate(() => {
+      const rect = (selector: string) => { const element = document.querySelector(selector)!; const rect = element.getBoundingClientRect(); return { x:rect.x, y:rect.y, width:rect.width, height:rect.height, overflow:element.scrollWidth-element.clientWidth }; };
+      return { viewport: { width:innerWidth,height:innerHeight }, scrollWidth:document.documentElement.scrollWidth, menu:rect('.work-menu'), index:rect('.product-index'), work:rect('.work-area'), metrics:[...document.querySelectorAll('.metric-header')].map(element => { const style = getComputedStyle(element); return { width:element.getBoundingClientRect().width, height:element.getBoundingClientRect().height, background:style.backgroundColor,border:style.borderTopWidth,valueHeight:element.querySelector('.metric-value')!.getBoundingClientRect().height }; }), selected:document.querySelector('.product-index-row[aria-current]')?.textContent, homeCurrent:document.querySelector('.menu-link[aria-label="홈"]')?.getAttribute('aria-current') };
+    });
+    await page.locator('.work-area').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await page.locator('.product-results').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await shot(name + '-bottom');
+    if (width < 1182) {
+      await page.locator('.work-area').evaluate(element => { element.scrollTop = 0; });
+      await page.locator('.product-results').evaluate(element => { element.scrollTop = 0; });
+      await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0));
+      await shot(name + '-right');
+      await page.locator('.work-area').evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await shot(name + '-right-bottom');
+    }
+    records.push({state,...geometry});
+  }
+}
+await page.setViewportSize({width:1440,height:900});
+for (const variant of ['zero','unknown','stale','legacy','error','denied','detail-error','list-empty','loading']) {
+  await page.unrouteAll(); await fixtureApi(page);
+  if (variant === 'zero') await page.route('**/v1/dashboard?*', route => route.fulfill({json:{...dashboard,counts:{urgent:{...dashboard.counts.urgent,value:0},otherTodos:{...dashboard.counts.otherTodos,value:0},todayDispatch:{...dashboard.counts.todayDispatch,total:0,toSend:0,sent:0}}}}));
+  if (variant === 'unknown') await page.route('**/v1/dashboard?*', route => route.fulfill({json:{...dashboard,counts:{urgent:{value:null,state:'uncollected',asOf:null,stale:true},otherTodos:{value:null,state:'uncollected',asOf:null,stale:true},todayDispatch:{...dashboard.counts.todayDispatch,total:null,toSend:null,sent:null,state:'uncollected',asOf:null,stale:true}}}}));
+  if (variant === 'stale') await page.route('**/v1/dashboard?*', route => route.fulfill({json:{...dashboard,asOf:'2026-12-16T01:00:00Z',counts:{...dashboard.counts,todayDispatch:{...dashboard.counts.todayDispatch,stale:true}}}}));
+  if (variant === 'legacy') await page.route('**/v1/dashboard?*', route => route.fulfill({json:{...dashboard,counts:undefined}}));
+  if (variant === 'error' || variant === 'denied') await page.route('**/v1/dashboard?*', route => route.fulfill({status:variant==='error'?503:403,json:problem(variant==='error'?'UNAVAILABLE':'SCOPE_FORBIDDEN',variant==='error'?503:403)}));
+  if (variant === 'detail-error') await page.route('**/v1/products/product-1*', route => route.fulfill({status:403,json:problem('SCOPE_FORBIDDEN',403)}));
+  if (variant === 'list-empty') await page.route('**/v1/products?*', route => route.fulfill({json:{items:[],hasMore:false,nextCursor:null,asOf:dashboard.asOf}}));
+  let release: (()=>void)|undefined;
+  if (variant === 'loading') {const pending = new Promise<void>(resolve => {release=resolve;}); await page.route('**/v1/dashboard?*', async route => {await pending;await route.fulfill({json:dashboard}).catch(()=>{});});}
+  await page.goto(source.realUrl + (variant === 'detail-error' ? '/?product=product-1' : '/'));
+  await page.locator(variant === 'zero' || variant === 'stale' || variant === 'list-empty' || variant === 'detail-error' ? '.metric-value' : '.metric-unknown').last().waitFor();
+  if (variant === 'detail-error') await page.locator('.home-product-detail [role=alert]').waitFor();
+  await page.evaluate(() => document.fonts.ready);await shot('state-' + variant);release?.();
+}
+await page.unrouteAll(); await fixtureApi(page);
+await page.route('**/v1/exceptions?*', route => route.fulfill({json:{items:r138ProductExceptions,asOf:dashboard.asOf,hasMore:false,nextCursor:null}}));
+await page.goto(source.realUrl + '/?product=product-1');await page.locator('.product-heading h1').waitFor();
+const search = page.getByRole('searchbox',{name:'상품명 검색',exact:true});await search.fill('사과');await search.press('Enter');await page.locator('.product-index-row').nth(1).waitFor();await shot('r138-home-search-selected');
+await page.getByRole('link',{name:'이 상품의 예외',exact:true}).click();await page.getByRole('region',{name:'예외 결과',exact:true}).locator('li').nth(2).waitFor();await shot('r138-product-todos');
+await page.getByRole('navigation',{name:'주 메뉴',exact:true}).getByRole('link',{name:'홈',exact:true}).click();await page.getByRole('button',{name:'연결 필요 37개',exact:true}).click();await page.getByRole('region',{name:'연결 필요 결과',exact:true}).locator('li').nth(0).waitFor();await shot('r138-connection-recheck');
+await page.unrouteAll();await fixtureApi(page);
+const maxCount = Number.MAX_SAFE_INTEGER;
+await page.route('**/v1/dashboard?*',route=>route.fulfill({json:{...dashboard,counts:{urgent:{...dashboard.counts.urgent,value:maxCount},otherTodos:{...dashboard.counts.otherTodos,value:maxCount},todayDispatch:{...dashboard.counts.todayDispatch,total:maxCount,toSend:maxCount,sent:0}}}}));
+const longGeometry: unknown[]=[];
+for(const [width,height] of [[1440,900],[1024,768],[320,568]]) {
+ await page.setViewportSize({width,height});await page.goto(source.realUrl);await page.locator('.metric-value').last().waitFor();await page.evaluate(()=>document.fonts.ready);
+ if(width<1182) await page.evaluate(()=>window.scrollTo(document.documentElement.scrollWidth,0));
+ await shot(`r139-long-${width}x${height}${width<1182?'-right':''}`);
+ longGeometry.push({width,height,values:await page.locator('.metric-quantity').evaluateAll(elements=>elements.map(element=>({text:element.textContent,width:element.clientWidth,overflow:element.scrollWidth-element.clientWidth,fontSize:getComputedStyle(element.querySelector('.metric-value')!).fontSize})))});
+}
+await writeFile(out+'/metric-long-geometry.json',JSON.stringify(longGeometry,null,2));
+await page.unrouteAll();await page.setViewportSize({width:1440,height:900});
+const routeStatus: unknown[]=[];
+for(const [name,view] of [['overview',''],['sales','/sales'],['fulfillment','/fulfillment']]) {
+ const response=await page.goto(source.realUrl+'/products/%E0%A4%A'+view);await page.getByRole('heading',{level:1,name:'404',exact:true}).waitFor();
+ routeStatus.push({path:'/products/%E0%A4%A'+view,status:response!.status()});await shot('r139-not-found-'+name);
+}
+await writeFile(out+'/route-status.json',JSON.stringify(routeStatus,null,2));
+await page.unrouteAll(); await page.goto(source.realUrl); await page.locator('.work-content [role=alert]').waitFor(); await shot('state-real-read-unimplemented');
+await writeFile(out + '/capture-source.json', JSON.stringify({...source,sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),base:'6639f08657305acafb72adf3860a77277d453f56',fixtureSource:'tests/e2e/fixtures.ts (합성 fixture, 실제 공급자 읽기 아님)',observedAt:new Date().toISOString()},null,2));
+await writeFile(out + '/render-geometry.json', JSON.stringify(records,null,2));
+await writeFile(out + '/capture-sha256.json', JSON.stringify(hashes,null,2));
+process.stdout.write(`캡처 ${Object.keys(hashes).length}장 · ${records.length}화면 실측 완료\n`);await browser.close();

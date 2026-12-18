@@ -1,0 +1,47 @@
+
+Running 1 test using 1 worker
+
+(node:84589) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [chromium] › tests/e2e/home-products.spec.ts:191:1 › R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다 (9.0s)
+
+
+  1) [chromium] › tests/e2e/home-products.spec.ts:191:1 › R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: '예외 결과', exact: true }).locator('li').first().getByText('발주·상품', { exact: true })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: '예외 결과', exact: true }).locator('li').first().getByText('발주·상품', { exact: true }) with timeout 8000ms
+      - waiting for getByRole('region', { name: '예외 결과', exact: true }).locator('li').first().getByText('발주·상품', { exact: true })
+
+
+      208 |   const list = page.getByRole("region", { name: "예외 결과", exact: true });
+      209 |   await expect(list.locator("li")).toHaveCount(3);
+    > 210 |   for (const row of await list.locator("li").all()) await expect(row.getByText("발주·상품", { exact: true })).toBeVisible();
+          |                                                                                                           ^
+      211 |   for (const text of ["상품 연결 필요", "판매 옵션 재확인 · 재확인필요", "상품 매칭 필요"]) await expect(list).toContainText(text);
+      212 |   await expect(list).not.toContainText("연결·실행기");
+      213 |   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "홈", exact: true }).click();
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/tests/e2e/home-products.spec.ts:210:107
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/home-products-R138-상품-연결-일-90ed1-검색·선택에서도-전체-연결-필요와-수량을-유지한다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/home-products-R138-상품-연결-일-90ed1-검색·선택에서도-전체-연결-필요와-수량을-유지한다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/home-products-R138-상품-연결-일-90ed1-검색·선택에서도-전체-연결-필요와-수량을-유지한다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/home-products-R138-상품-연결-일-90ed1-검색·선택에서도-전체-연결-필요와-수량을-유지한다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/home-products.spec.ts:191:1 › R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다 

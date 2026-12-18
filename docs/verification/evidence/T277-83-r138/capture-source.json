@@ -1,0 +1,34 @@
+{
+  "fixtureUrl": "http://127.0.0.1:59577",
+  "realUrl": "http://127.0.0.1:59571",
+  "pid": 84716,
+  "buildId": "NxTdLG2ECfytzSDSlTz9w",
+  "startedAt": "2026-12-18T15:00:56.364Z",
+  "sourceHead": "2b1f2ea30bcb3471e9d393fb0bdddce29837828f",
+  "base": "6639f08657305acafb72adf3860a77277d453f56",
+  "fixtureSource": "tests/e2e/fixtures.ts (합성 fixture, 실제 공급자 읽기 아님)",
+  "observedAt": "2026-12-18T15:01:45.757Z",
+  "testSource": "5b2dd548ae2670c9829971d290f3372728d66f4a",
+  "buildCompletedAt": "2026-12-18T15:00:55.499388+00:00",
+  "runtimeSourceComparison": {
+    "sourceRevision": "2b1f2ea30bcb3471e9d393fb0bdddce29837828f",
+    "comparedRevision": "5b2dd548ae2670c9829971d290f3372728d66f4a",
+    "paths": [
+      "apps/web",
+      "packages/contracts",
+      "packages/db",
+      "packages/server",
+      "tests/e2e/fixtures.ts",
+      "design/base.tokens.json",
+      "package.json",
+      "pnpm-lock.yaml"
+    ],
+    "differingPaths": []
+  },
+  "r138": {
+    "planningMerge": "6639f08657305acafb72adf3860a77277d453f56",
+    "productMappingCategory": "발주·상품",
+    "unsupported": "종류별 집계·상품과 무관한 행·숫자 필터는 새로 만들지 않음",
+    "fixture": "Exception synthetic_product_mapping 처리 줄3개. registry/provider 실행 자료 아님."
+  }
+}

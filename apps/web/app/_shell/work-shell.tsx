@@ -46,14 +46,14 @@ export function WorkShell({ children }: { children: ReactNode }) {
           {route.section === item.id && subpages.length > 0 && <nav className="section-menu" aria-label={`${item.label} 메뉴`}>{subpages.map(page => <Link key={page.href} onClick={() => { if (page.href === "/products/mapping") setConnectionSnapshot(undefined); }} href={href(page.href)} aria-current={pathname === page.href ? "page" : undefined}>{page.label}</Link>)}</nav>}
         </div>)}</nav>
       </aside>
-      <ProductIndex state={products.state} query={productQuery} selectedId={selectedId} visible={route.section === "products"} notice={products.notice}
+      <ProductIndex state={products.state} query={productQuery} selectedId={selectedId} visible={route.section === "home" || route.section === "products"} notice={products.notice}
         onConnections={snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); }}
-        productHref={id => href(`/products/${encodeURIComponent(id)}`)} onSearch={value => {
+        productHref={id => route.section === "home" ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`)} onSearch={value => {
           setProductQuery(value);
         }} onRetry={products.retry} onLoadMore={products.loadMore} pageStatus={products.pageStatus} />
       <main id="work-content" className={`work-area work-area-${route.section}`} tabIndex={-1}>
-        {!route.productId && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label}{route.section !== "home" && <> / {route.title}</>}</p></div>}
-        {!route.productId && <h1>{route.title}</h1>}
+        {!route.productId && route.section !== "home" && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label} / {route.title}</p></div>}
+        {!route.productId && route.section !== "home" && <h1>{route.title}</h1>}
         {selected && route.section === "sales" && <p className="product-context">선택 상품 · <Link href={href(`/products/${encodeURIComponent(selected.id)}`)}>{selected.name}</Link></p>}
         <div className="work-content">{children}</div>
       </main>
