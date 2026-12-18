@@ -1,0 +1,321 @@
+{
+  "observed_at": "2026-12-18T14:12:43.800412+00:00",
+  "artifact_reference": {
+    "pr": "https://github.com/tom783/sellerOrder/pull/86",
+    "reviewed_head": "89e5ba9e6e1c37e0d17fd7536ed565a210dda161",
+    "request_message": "msg_9cda2bc87153"
+  },
+  "level": "V1 남은 잠금 충돌 한 건의 정적 대조",
+  "selected_option": "정본을 따르는 안",
+  "unselected_option": "source 강도가 모든 경로에서 FK KEY SHARE보다 약하다는 경로별 대안 증명",
+  "single_domain_lock_order": "seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행",
+  "R130": {
+    "id": "R130",
+    "task": "T277-17",
+    "status": "answered",
+    "answered_at": "2026-12-17T01:59:31Z",
+    "basis_revision": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+    "answer_sha256": "91c5396977ae0212b8a83bfb406d43cc03325f5919cf556b3d48e1e902c1ab20",
+    "consumed_lock_answer_verbatim": "1. 잠금 DAG 정본 — 앞의 해석(기존 9 root 선잠금 유지)으로 확정. 내 R129 문구를 바로잡는다.\n- 정본: (1) 경로가 건드릴 기존 order_items를 포함한 root를 so_lock_mutation_roots로 rank 순 선잠금 → (2) Intake → (3) line·보호 source → (4) order_recipients 등 아직 안 잠근 종속 행. R129의 끝 \"item\"은 이미 선잠근 order_items가 아니라 (4)의 종속 행을 뜻한다. 같은 transaction에서 이미 잡은 행을 다시 잠그는 것은 새 잠금 단계로 세지 않는다.\n- R129의 \"현재 item 정리도 Intake를 먼저 잡게 바꾼다\"는 철회한다. purge('order_item')는 root 80인 order_items(p_id)를 먼저 잡고 refresh에서 recipient, 그다음 line/Intake 순이므로 이미 정본과 같다. purge와 so_refresh_order_retention, recipient guard는 바꾸지 않는다.\n- 실제 규칙은 반대편 경로에 건다: Intake를 잡은 뒤 기존 order_items를 처음 잠그는 경로를 금지한다. owner·등록·폐기·자동 INT06/10·AI 등 기존 item을 건드리는 신규 writer는 Intake를 잡기 전에 그 order_items UUID를 root 입력에 넣어 선잠근다. 공유 helper가 아니라 각 entry 호출 경계에서 맞춘다.\n- 행별 정리: 기존 order_items는 항상 (1). 신규 order_items INSERT(등록)는 Intake 아래에서 해도 된다. commit 전 다른 transaction이 볼 수 없어 선잠금이 필요 없다. 신규 order_recipients·input·source INSERT도 같다. 기존 order_recipients는 (4)이고, recipient guard가 order_items를 다시 잠그는 것은 이미 잡은 행이라 문제가 아니다.\n- fulfillment/claim의 retention refresh는 메모 표 기준으로 item→recipient만 잠그고 Intake에 닿지 않으므로 그대로 둔다. 구현 대조 중 그 경로가 Intake·line에 닿는 것이 확인되면 바꾸기 전에 나에게 알린다.\n- PR 본문의 잠금 DAG 표는 이 4단계와 entry별 root 입력 목록으로 쓴다. deadlock-free는 교차 경합 시험(purge 대 owner·등록·폐기 경로) 통과 뒤에만 주장한다.",
+    "other_scope": "xid/타 작업 구현은 이번 소비 범위 아님"
+  },
+  "linked_R129_source": {
+    "reference": "T277-17 R130에 연결된 r129-implementation-notes.md",
+    "line_count": 55,
+    "sha256": "b76621de0cbc87ed00858642f57e8f7a1bd703828ced93ddaf1f794daf5ef57e",
+    "consumed_root_observation": " 실제 root와 끝 item의 중복/모호성\n\nS=packages/db/schema.sql. so_mutation_rank(S:1807~1814)의 목록은 정확히 다음9개다.\n\n| rank | relation |\n|---|---|\n| 10 | schedule_settings |\n| 20 | channel_connections |\n| 30 | supplier_connections |\n| 40 | suppliers |\n| 50 | products |\n| 60 | sale_options |\n| 70 | sales_listings |\n| 80 | **order_items** |\n| 90 | purchase_orders |\n\nso_lock_mutation_roots(S:1713~1723)는 전달된 실제 (table,id)만 DISTINCT/rank/UUID 순으로 잠근다. 전9종의 모든 행을 무조건 잠그는 함수가 아니다. **order_items의 해당 UUID가 이미 root 입력에 있으면 그 행은 Intake보다 앞서 잠긴다.**\n\nR129 정본 표기는 그대로 **기존9 root→Intake→line/보호 source→item**이다. 다만 현재 SQL에서 item이라는 대상은 서로 구별해야 한다.\n\n| 현재 경로/행 | 고정 파일:줄 | 정적 관찰 |\n|---|---|---|\n| so_purge_pii('order_item',p_id)의 대상 | S:2231 | order_items의 seller/p_id 행 FOR UPDATE. root80과 같은 relation/UUID일 수 있음 |\n| 이어지는 refresh 내부 | S:2233→2554~2556 | 같은 order_items 재잠금 후 order_recipients의 해당 order_item_id 행 FOR UPDATE |\n| recipient UPDATE의 BEFORE guard | S:2269→2515~2521 | order_recipients 행 변경 중 다시 order_items를 잠금 |\n| item 정리 후 접수 사본 | S:2279~2282·1379~1387 | line UPDATE가 Intake를 잠그고 마지막 Intake UPDATE. 현재 item→Intake 순서가 실제 존재 |\n| 공유 보관 원 사건 trigger | S:2756~2763·2770~2783 | fulfillment/claim 경로도 so_refresh_order_retention 호출. helper 수정이 다른 domain에 미칠 수 있음 |\n\n끝 item을 **동일한 기존 order_items**로 해석하면 root80에서 선잠근 행을 마지막에 다시 잠그는 표기가 된다. 같은 transaction/같은 행의 재잠금을 새로운 최초 잠금 단계로 세어서는 안 된다. 반대로 끝 item이 order_recipients 등 종속 행 또는 아직 생성되지 않은 item을 가리키는지는 승인 원문만으로 확정할 수 없다. 신규 item INSERT와 기존 item 선잠금도 다른 경우다.\n\n**조정자에게 넘길 구체 대조점:** root80 order_items(p_id)를 선잠그는 경우와 R129의 “현재 item 정리도 Intake 먼저” 문구의 최초 잠금 순서가 겹친다. 끝 item의 정확 relation/row 및 “Intake 먼저”의 적용 범위를 구현 전 정본 DAG에 명시할 필요가 있다. order_items를 root9에서 임의 제외/후순위로 옮기거나 끝 item을 order_recipients로 재해석하지 않는다. 이미 승인된 구조를 재질문하는 것이 아니라 실제 중복 대상/호출 경로의 구체화 문제다.\n\nso_refresh_order_retention을 바꾸면 공유 trigger 경로가 달라질 수 있으므로 **수정 전에 개발 총괄 알림** 조건을 유지한다. 현재 메모는 경합/교착 발생의 실행 증거가 아니며 deadlock-free도 주장하지 않는다.\n\n"
+  },
+  "canonical_DB_source": {
+    "revision": "89e5ba9e6e1c37e0d17fd7536ed565a210dda161",
+    "path": "docs/contracts/DB.md",
+    "original_lines": [
+      1551,
+      1553
+    ],
+    "root_section_sha256_before": "17c006a0b29ff90ce885b1f2948cecb4ddeb2ef0eb9983224d42d0a635d3702c",
+    "root_section_sha256_after": "17c006a0b29ff90ce885b1f2948cecb4ddeb2ef0eb9983224d42d0a635d3702c",
+    "bytes_identical": true
+  },
+  "canonical_code_source": {
+    "revision": "754655d40b889f00b8a067f1d9b3436e44041ae4",
+    "path": "packages/db/schema.sql",
+    "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+    "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+  },
+  "current_code_sources": [
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "packages/server/src/commands.ts",
+      "blob": "e875c8db7a0a20a9a19150a207d11bb0d8a4c1fd",
+      "sha256": "9c9838dd9c4b9f914edaa325ce2378a1310c651480ad6d584180bd3818042a01"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "packages/server/src/state-changes.ts",
+      "blob": "d0bf39991b7264ea4dce5df39b59eb8ef69f2718",
+      "sha256": "bbe3fc05cd20a94c621cf704f48c6a0ec4a67d5e43aec6f3b12af4525778f318"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "packages/server/src/owner-api.ts",
+      "blob": "c48adb6ad8afaec0e36297b6272f9ee53ce6cb44",
+      "sha256": "8efa4c1f1d0ae8eb4b7cee8f2b47f1b25deb2f731de871c5d73b9ba748f8c83e"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "packages/server/src/transaction.ts",
+      "blob": "9b8304b343cee933862bcaf8ecf9543866ee6273",
+      "sha256": "1cc8cb7a4de322760344b5fafe098658cc5c4c1e5a0dea00858f720d734f6849"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "packages/db/schema.sql",
+      "blob": "c0c267c2e297ce28dec57b893fa3a8c23d9e540b",
+      "sha256": "b4852166d7285cee0060149c34021228a72867e678d273b84d7d1b139e8659f3"
+    }
+  ],
+  "previous_code_comparison_revision": "288d6a72c26f12711eb656fae9173e4d6443e566",
+  "code_bytes_identical_to_previous_comparison": {
+    "packages/server/src/commands.ts": true,
+    "packages/server/src/state-changes.ts": true,
+    "packages/server/src/owner-api.ts": true,
+    "packages/server/src/transaction.ts": true,
+    "packages/db/schema.sql": true
+  },
+  "policy_sources": [
+    {
+      "revision": "df2157c82bb3a5295fa279adf1c39f885fcb95f5",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "c33b821040f3d7fda24b2fd3d6269931754c057c",
+      "sha256": "812daca76f44768968aae47f70317938ba7ad32cabda35a283c7f027c0cce5fe"
+    },
+    {
+      "revision": "df2157c82bb3a5295fa279adf1c39f885fcb95f5",
+      "path": "docs/planning/index.json",
+      "blob": "404a3d103efbf3c7c8cb81c71141d02285853b77",
+      "sha256": "cd391f39a637593aa81006804c5f4a4ad296a55bb67b6897d05ce99cc2bdb32c"
+    },
+    {
+      "revision": "938ec3190c22f03b0124e0824a5b2a345971b641",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "0fced1dc53011e6b1fdb5b3d77aa7129c56a1017",
+      "sha256": "775391885ef776d462cb7b11d0458c0b4d0c00d981d08fcc714a955e83d7a323"
+    },
+    {
+      "revision": "938ec3190c22f03b0124e0824a5b2a345971b641",
+      "path": "docs/planning/index.json",
+      "blob": "1be416ad2aa57685ad53b336b9b0faa462ea15e1",
+      "sha256": "c6d0370ed159fb7f911581a2137363ed9d33514e02507dbfca20fc08a33f5e32"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "docs/SERVICE_SPEC.md",
+      "blob": "0fced1dc53011e6b1fdb5b3d77aa7129c56a1017",
+      "sha256": "775391885ef776d462cb7b11d0458c0b4d0c00d981d08fcc714a955e83d7a323"
+    },
+    {
+      "revision": "20e70fdba420c5b8edbd7857becee149d55f9278",
+      "path": "docs/planning/index.json",
+      "blob": "1be416ad2aa57685ad53b336b9b0faa462ea15e1",
+      "sha256": "c6d0370ed159fb7f911581a2137363ed9d33514e02507dbfca20fc08a33f5e32"
+    }
+  ],
+  "pr90_observed_status": {
+    "headRefOid": "938ec3190c22f03b0124e0824a5b2a345971b641",
+    "mergeCommit": {
+      "oid": "20e70fdba420c5b8edbd7857becee149d55f9278"
+    },
+    "mergedAt": "2026-12-18T14:00:47Z",
+    "state": "MERGED",
+    "url": "https://github.com/tom783/sellerOrder/pull/90"
+  },
+  "projection_and_hash_checks": {
+    "20e70fdba420c5b8edbd7857becee149d55f9278": {
+      "projection_equal": true,
+      "source_hash_equal": true
+    },
+    "938ec3190c22f03b0124e0824a5b2a345971b641": {
+      "projection_equal": true,
+      "source_hash_equal": true
+    },
+    "df2157c82bb3a5295fa279adf1c39f885fcb95f5": {
+      "projection_equal": true,
+      "source_hash_equal": true
+    }
+  },
+  "policy_comparison": {
+    "planning_except_source_hash_identical": true,
+    "spec_added_paragraphs_outside_mapping_scope": [
+      "- **빠진 값 채우는 곳(2026-12-16, 기획 결정):** 예외함의 그 줄을 펼치면 빠진 칸만 입력 칸으로 보인다(예: 받는분우편번호). 판매처 주문 원문 값(빈 값 포함)을 옆에 보인다. 판매자가 적은 값은 그 상품주문의 발주 파일에만 쓰고 판매처에는 보내지 않으며 “판매자 입력”으로 기록한다. 저장하면 예외가 풀리고 그 상품주문은 발주대기로 남아 그 공급처의 다음 발주 차수에 함께 간다(“다음 발주 {시각}에 함께 보내요”). 다음 수집에서 판매처 값이 채워져 오면 판매자 입력 없이 자동으로 풀린다. 직접·SNS 주문은 주문 입력(SCR-10)에서 고친다. 공급처 품목명이 빠진 경우는 상품별 발주 설정에서 고친다(상품 단위 값이므로).",
+      "- **고정값 칸이 비어 있을 때:** “항상 같은 값”을 고르고 값을 적지 않은 칸은 꼭 채울 칸이 아니어도 저장을 막고 고칠 칸으로 센다. 비워 보내려면 “비워 두기”를 고른다. 새 파일로 바꿀 때 같은 제목의 칸은 고정값도 그대로 이어받고, 새 파일을 올리면 양식 판 번호가 하나 올라간다."
+    ],
+    "removed_lines": [],
+    "scope": "연결 정책/전이/사례 동치만 소비, 발주 양식 두 문단을 추가 승인으로 확대하지 않음"
+  },
+  "prior_evidence_bytes_unchanged": true,
+  "static_checks": {
+    "R130소속_T27717_answered_기준판고정": true,
+    "연결원본55줄_hash_기존root80_실제helper대조": true,
+    "DB기존정본본문_지정줄1551_1553_불변": true,
+    "정본선택_현재5문서_단일순서동일": true,
+    "source선행현재문구제거_대안증명미선택": true,
+    "seller_scope_root첫잠금_모드참여미구현구분": true,
+    "기존item_root선행_신규재잠금_새root재열거": true,
+    "Intake_line_source_종속행_모든source단계고정": true,
+    "접수논리보존_물리FK부모모드표_미완표시": true,
+    "영향writer전체_참여필요현재구분_제한entry개방": true,
+    "R130_purge공유helper유지_상대신규entry입력": true,
+    "성능착수관문유지_실제V2미실행": true,
+    "기획90MERGED_head_main_파일동일": true,
+    "기획이전지정판_현재병합판_투영hash_관련정책동일": true,
+    "기획차이2문단_소비범위구분": true,
+    "기존C_FK_필수4건_논리모델불변": true,
+    "이전회신JSON원문보존_현재대체표시": true,
+    "현재코드원본_정본기준병합판_schema_불변": true,
+    "문서6경로_scope_링크_개인경로없음": true
+  },
+  "static_check_count": 19,
+  "current_document_line_anchors_before_commit": {
+    "docs/contracts/DB.md": [
+      {
+        "line": 1888,
+        "text": "**선택안: 정본을 따르는 안.** §12.1의 기존 rank/UUID·전체 root 선잠금 규약은 바꾸지 않고 T277-17 R130(기준 main754655d)의 도메인 DAG를 소비한다. 단일 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. seller 직렬화가 필요한 모든 관련 writer는 같은 seller 범위 잠금을 root 단계 첫 잠금으로 같은 방식으로 취득해야 한다. 구체 수단/모드는 BE·DB 인수와 실제 PG17 검증 대상이며 현재 코드가 이미 참여한다고 쓰지 않는다. 승인·재확인/이름 추가·해제·자동 적용·수집·주문 연결·수기/엑셀·공개/발주/취소의 참여 필요·현재 미참여/역진입 미해소는 [writer 인수표](../db/T277-79-writer-handoff.md)에 구분한다."
+      },
+      {
+        "line": 1890,
+        "text": "권한/fence→접수별 멱등 잠금/digest·원 결과 재생이라는 논리 경계는 보존한다. 최초 업무 실행에서는 위 도메인 순서를 따른다. seller 범위 잠금을 기다렸다면 별도 문장의 최신 집합에서 영향 root를 열거하고, 기존 order_items UUID를 포함한 전체 root를 정본 rank/UUID로 선잠근 뒤 Intake·line/source·아직 안 잡은 종속 행으로 간다. seller의 모든 source가 필요해도 **line/source 단계**에서 정본 순으로 잡는다. root 앞 source FOR UPDATE/NO KEY UPDATE 제안은 철회했고 FK KEY SHARE보다 약하다는 경로별 대안 증명은 선택하지 않는다."
+      },
+      {
+        "line": 1923,
+        "text": "제안7은 검수89e5ba9e의 필수4건/C안/FK를 유지하고 남은 잠금 순서 한 건을 R130 정본으로 일원화했다. #90 main20e70fdb와 지정df2157c8의 관련 정책 동치도 대조했다. 남은 선행은 새 수정 head 필수CI7잡 실제 성공·개발 총괄 같은 head 재검수·후속 DB/BE 소비 인수다. 직전89e5ba9e run50309062731의 실제7잡 성공은 새 head에 승계하지 않는다. 실제 PG17 신규 모델/잠금·seller 직렬화 성능은 후속 V2 대상이며 정본/공유 helper·계정/workflow/예산/결제는 바꾸지 않는다. 같은 브랜치에서 회신을 반영하고 원장 완료·병합·DDL·개방은 하지 않는다."
+      }
+    ],
+    "docs/db/T277-79-mapping-approval-draft.md": [
+      {
+        "line": 143,
+        "text": "## 6. 트랜잭션·경합·재시도 제안"
+      },
+      {
+        "line": 148,
+        "text": "2. 최초 실행의 도메인 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. seller 직렬화가 필요한 관련 writer 모두 같은 seller 범위 잠금을 같은 방식으로 먼저 취득한다. 수단/모드는 BE/DB 인수·PG17 검증 대상이다. 잠금 대기 뒤 별도 문장으로 최신 집합을 읽고 기존 order_items UUID를 포함한 영향 root 전체를 so_lock_mutation_roots의 rank/UUID로 선잠근다."
+      },
+      {
+        "line": 156,
+        "text": "| 권한/fence·Commands 접수 | namespace advisory→receipt 조회/생성→effect는 현재 논리 순서. so_command_actor_guard는 seller/actor 부모 존재를 SELECT, receipt fk_186은 sellers 참조·DEFERRABLE INITIALLY DEFERRED | receipt INSERT/SET CONSTRAINTS·guard/commit의 실제 부모 행/모드/시점을 기록. 논리 접수 때문에 domain root/Intake/line-source 순서를 바꾸지 않으며 충돌 배치면 제한 entry 경계를 인수하기 전 개방하지 않음 |"
+      }
+    ],
+    "docs/db/T277-79-writer-handoff.md": [
+      {
+        "line": 6,
+        "text": "## 선택안과 단일 도메인 잠금 순서"
+      },
+      {
+        "line": 10,
+        "text": "권한/fence·접수 namespace 멱등 잠금/digest·원 결과 재생의 논리 경계는 보존한다. 그 뒤 최초 업무 실행의 단일 도메인 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. seller 직렬화가 필요한 모든 관련 writer는 같은 방식으로 root 단계 첫 잠금을 공유해야 한다. 구현 수단/모드는 BE/DB 인수·실제 PG17 검증 대상이며 현재 참여 완료로 쓰지 않는다."
+      },
+      {
+        "line": 24,
+        "text": "## 현재 호출/물리 부모 잠금과 정본 전환 인수표"
+      }
+    ],
+    "docs/db/T277-79-mapping-handoff.md": [
+      {
+        "line": 40,
+        "text": "P1/P3의 428/412·확인/집합 CAS·접수 재생 논리는 유지한다. 단일 도메인 잠금 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. seller의 모든 source가 필요해도 line/source 단계에서 취득하며 이전 source→root는 철회된 제안이다. 관련 writer의 같은 seller 범위 수단 참여·receipt FK 물리 부모 잠금·현재 역진입 미해소는 writer 인수표로 구분한다. seller 단위 직렬화의 성능은 후속 V2이며 보장하지 않는다. 새 그룹 applyFuture 제거/최초 false422·과거 접수만 구 200 Listing/RowReceipt 재생·새 구 경로 차단·그룹 결과/원자성은 별도 API author 개정/인수 조건이다."
+      },
+      {
+        "line": 62,
+        "text": "| 착수 관문 | [writer 인수표](T277-79-writer-handoff.md)의 실제 현재 경로/미구현 목록·필요 시 seller 범위 root 첫 잠금과 전체 root→Intake→line/source→나머지 종속 행으로 옮길 정렬/역진입 해소 계획·역할별 직접 DML 우회 차단·기존 NFR/lock 예산에 연결한 성능 관문 정의를 BE/DB/총괄이 인수하기 전 후속 schema PR 착수 금지. 실제 V2 실행은 구현 뒤 별도 |"
+      },
+      {
+        "line": 70,
+        "text": "| 정본 V2 보강 | 관련 seller 범위 동일 수단/참여·기존 item root80/Intake/line-source/종속 행 최초 잠금 trace, receipt FK/SET CONSTRAINTS·역순 source/root·공개/발주/취소·수집/자동 적용/수기·엑셀·이름 추가·purge 대 owner/등록/폐기 교차 경합. 신규 INSERT/같은 행 재잠금 구분·새 root 재열거/재시도. 현재 실제 실행 증거 아님 |"
+      }
+    ],
+    "docs/db/T277-79-mapping-verification.md": [
+      {
+        "line": 183,
+        "text": "## 제안 7 남은 잠금 충돌 — 정본을 따르는 안"
+      },
+      {
+        "line": 187,
+        "text": "**선택안은 정본을 따르는 안**이다. DB.md 기존 §12.1의 rank/UUID/전체 root 선잠금 본문은 검수89e5ba9e와 바이트 동일하게 보존한다. 단일 도메인 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. root 앞 source 행 잠금은 철회했고 FK KEY SHARE보다 약하다는 경로별 대안 증명은 선택하지 않았다. R114/R116 등 회신 JSON은 당시 원문 그대로지만 현재 해석은 이 정본으로 대체한다."
+      }
+    ]
+  },
+  "local_links_checked": 99,
+  "missing_links": [],
+  "changed_paths": [
+    "docs/contracts/DB.md",
+    "docs/db/T277-79-mapping-approval-draft.md",
+    "docs/db/T277-79-mapping-handoff.md",
+    "docs/db/T277-79-mapping-verification.md",
+    "docs/db/T277-79-writer-handoff.md",
+    "docs/db/evidence/T277-79-lock-canonical-inputs.json"
+  ],
+  "local_scope_not_remote_execution_claim": {
+    "code": false,
+    "server": false,
+    "local": false,
+    "contract": false
+  },
+  "previous_head_ci": {
+    "head": "89e5ba9e6e1c37e0d17fd7536ed565a210dda161",
+    "url": "https://github.com/tom783/sellerOrder/actions/runs/50309062731",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "setup",
+        "conclusion": "success"
+      },
+      {
+        "name": "static",
+        "conclusion": "success"
+      },
+      {
+        "name": "e2e-smoke",
+        "conclusion": "success"
+      },
+      {
+        "name": "integration",
+        "conclusion": "success"
+      },
+      {
+        "name": "contract",
+        "conclusion": "success"
+      },
+      {
+        "name": "build",
+        "conclusion": "success"
+      },
+      {
+        "name": "unit",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "same_as_new_head_success": false,
+  "new_head_ci": "push 뒤 같은 수정 head의 run/headSha·7잡·실제 단계를 별도 보고",
+  "repository_checks": [
+    {
+      "command": "python3 scripts/ci/check-planning.py",
+      "exit_code": 0,
+      "result": "작업 base 기획 원장/투영/hash 일치"
+    },
+    {
+      "command": "python3 -m unittest -v scripts/ci/test_scope.py",
+      "exit_code": 0,
+      "tests_run": 7,
+      "result": "OK"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "공백 오류 없음"
+    }
+  ],
+  "worker_executed_new_DDL_data_API_lock_race_performance": false,
+  "canonical_rules_helpers_changed": false,
+  "final_convergence_or_opening": false
+}

@@ -1,0 +1,33 @@
+{
+  "level": "V1 문서·제약 정적 대조",
+  "schema_checks": {
+    "schema_specified_base_workspace_equal": true,
+    "mapping_external_id_not_null_C": true,
+    "mapping_option_exact_not_null_C": true,
+    "mapping_single_listing_not_null": true,
+    "mapping_exact_active": true,
+    "fk_277_rule_listing_option": true,
+    "fk_273_rule_source_listing": true,
+    "fk_276_order_source_listing": true,
+    "listing_identity_columns_no_explicit_collation": true,
+    "mapping_immutable": true
+  },
+  "changed_paths_at_check": [
+    "docs/contracts/DB.md",
+    "docs/db/T277-79-mapping-approval-draft.md",
+    "docs/db/T277-79-mapping-handoff.md",
+    "docs/db/T277-79-mapping-verification.md",
+    "docs/db/evidence/T277-79-inputs.json",
+    "docs/db/evidence/T277-79-static-review.json"
+  ],
+  "scope_classification": {
+    "code": false,
+    "server": false,
+    "local": false,
+    "contract": false
+  },
+  "실제_DB_접속_DDL_데이터_실행": false,
+  "설계_승인": false,
+  "API_BE_구현": false,
+  "검사_해석": "기존 스키마의 미충족·승인 입력 일치를 확인했다. 제안 제약이나 경합의 실제 엔진 동작을 검증하지 않았다."
+}
