@@ -1,0 +1,22 @@
+[
+  {
+    "name": "home",
+    "code": 0,
+    "summary": "검사: FAIL 0 · 경고 2 · 예외 2"
+  },
+  {
+    "name": "home-selected",
+    "code": 0,
+    "summary": "검사: FAIL 0 · 경고 1 · 예외 2"
+  },
+  {
+    "name": "products",
+    "code": 0,
+    "summary": "검사: FAIL 0 · 경고 1 · 예외 2"
+  },
+  {
+    "name": "product-detail",
+    "code": 0,
+    "summary": "검사: FAIL 0 · 경고 1 · 예외 2"
+  }
+]
