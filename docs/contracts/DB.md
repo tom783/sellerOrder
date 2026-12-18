@@ -1932,6 +1932,8 @@ R114/R116의 source→root 제안은 역사 회신으로 보존하되 현재 계
 
 ## 18. 홈·목록 snapshot 저장 — T277-89/R146·R147·R152·R153 및 T277-94/R154
 
+일반 목록의 후속 저장/보존은 §18.8의 R163/T277-99가 추가한다. 아래 T277-89 당시의 일반 cursor 제외는 §18.8 적용 후 일반 목록의 보존 근거로 재사용하지 않는다.
+
 ### 18.1 입력·승인·소비 선행
 
 지정 API [#83](https://github.com/tom783/sellerOrder/pull/83)·[#95](https://github.com/tom783/sellerOrder/pull/95)의 §16·17과 Q01/Q03/Q04/Q06/Q08, G09 H행/§12.4~5를 소비한다. R144 처리 대상은 [#97](https://github.com/tom783/sellerOrder/pull/97) 병합 `d7b4b75`와 직접 대조했다. R146은 B안·최초900초 비연장·서명키 없음·기존 cleanup·읽기 종류/Job 원천 및 fileKind 분리를 승인했다. R147은 만료+24시간까지410, 그 뒤 확인 불가 UUID400을 승인했다. 이 기술 승인은 오너의 정책/운영 DB 실행 승인으로 확대하지 않는다.
@@ -2088,3 +2090,18 @@ SCR-05의 잘못된 INSERT에서 PostgreSQL CHECK/NOT NULL의 실패 tuple 상�
 기존 행은 **backfill하지 않는다**. 기존 external_id payload의 NULL을 현재 원천값으로 채우거나 빈값·raw_name으로 해석하지 않는다. 신규 producer는 이 열을 반드시 채운다. 운영 순서는 SCR-05 발급 drain·중단 → 14판 적용 → 새 writer/reader 배포 → 살아 있는 snapshot 중 key_domain='external_id' AND external_product_id IS NULL이0건인지 승인된 전역 읽기 신원·개방 scope로 확인(남으면 최초900초 자연 만료와 기존 cleanup 뒤 다시 확인) → reader 개방이다. 14판 적용 뒤 원문 없는 구 writer INSERT는23514로 실패하므로 구 writer 발급을 다시 열지 않고0건 관문 전 신규 reader도 개방하지 않는다. 실제 원문 미조회 SQL·RLS/신원·scope·출력 해석·운영 미실행 증거는 [운영0건 관문](../db/T277-96-snapshot-identity.md#c1-운영0건-관문--실제-운영-미실행)에 둔다. 만료/forget 시각을 당기거나 연장하지 않고, 만료 token의 기존410/그 뒤400을 유지한다. raw_name 기존 payload의 NULL은 정상이나 전체 snapshot에 원문 없는 external_id 행이 있으면 새 reader에 부분 인수하지 않는다. 이 전환 조건과 HTTP 회귀는 BE/DevOps 인수이며 DB가 새 공개 오류 응답을 정하지 않는다.
 
 공동 PR 인수는 T277-94 네 작성 커밋 → 이14판/같은 schema·security·type → 후속050000의040000 SCR-05/UPDATE 사슬·생성 타입/identity 검증 보존 → 같은 최종 head의 BE C2/C3 HTTP·원격7잡 성공 → 독립 DB 판정 최종 인수 순서이며 실제 운영 실행과 구별한다. 승인된 운영 적용/개방은 위 R167의 drain·중단 → 14판 적용 → 새 writer/reader 배포 → 살아 있는 원문 누락0건 확인 → reader 개방 순서로 한다. 별도 guard 선병합·독립 DB PR 병합은 하지 않는다. 후속 T277-99는 이 최종 고정판 다음 `20261219050000`에서 이어받으며14판을 재작성하지 않는다. 열 추가는 nullable/default 없음·무보충이지만 ALTER TABLE 잠금은 필요하다. lock5초/statement60초와 transaction 원자성을 유지하며 history/checksum/원천/ACL drift 또는 timeout이면 rollback 후 발급 중단 상태로 원인을 조사한다. down은55000으로 거부하고 확장 schema 유지·공급자 중단·새 versioned forward 교정으로 복구한다. 운영 실행/backup restore/병합/배포는 이번 작성 범위가 아니다.
+
+
+### 18.8 T277-99 일반 상품 목록 최초판 고정 — R163
+
+입력은 승인 main6946765·API §16 f664be4, R146/R153/R163, T277-94 최종4635a2c 및 T277-96 최종 원격f3262ba다. 조정자가 정한 순서대로 기존14개 migration을 보존하고 `20261219050000_product_list_snapshots.sql`을 추가한다. API §16 일반 cursor의 “기존 보존 창 재사용/새 TTL 없음” 교정과 실제 reader/HTTP는 풀스택 소유이며 같은 공동 PR103에서 인수한다.
+
+일반 `listProducts`는 `read_snapshots.kind=products`의 별도 root를 쓴다. 최초 같은 REPEATABLE READ/SERIALIZABLE에서 상품 집합·세 sort의 전역 순번·이름·work30일 매출·긴급/할 일 수·요청 from/to 표시 매출을 `read_snapshot_product_list_items`에 고정한다. `todo_count/urgent_count`는 bigint NOT NULL·비음수, pg/TS SELECT는 string이고 Kysely는 ColumnType<string,string,never>다. 두 수를 현재 예외 집계로 보충하지 않는다. `work_revenue/display_revenue`는 NOT NULL·기존 닫힌8키 집계 JSON이며 미상null·unknown_amount_count와 부분 금액 의미를 유지한다. 모든 고정 자식은 root와 같은 build_xid에서만 추가되고 UPDATE/늦은 추가를 거부한다. 같은 seller product FK·root FK CASCADE·상품/각 순번 UNIQUE·FORCE RLS·app SELECT/INSERT만 허용한다. 기존 home/sales의 payload에0을 추정 보충하지 않는다.
+
+products root도 home과 같은 최초 SCR 검증 분기를 사용한다. 먼저 완성한 독립 connection_rows root/token의 seller·actor·visibility·as_of·build_xid와 종류를 대조하고, connection_rows coverage가 모두 complete일 때 전체 줄 수를 복사한다. 불완전 근거는 NULL이며0을 만들지 않고 BE는 기존503으로 조립 실패를 처리한다. commit에서 원천 token/coverage/전체 수를 재대조한다. `connection_token_id uuid`와 `connection_row_count bigint`는 같은 최초판 요약만 복사하고 SCR/home과 FK를 두지 않는다. 일반 root의 payload scrub 때 두 열도 삭제한다. 후속 일반 cursor는 root의 이 요약 token/asOf/수를 그대로 사용한다. 홈은 기존 현재 요청 표시 매출 계약을 유지한다.
+
+namespace는 내부 `product_list`, cursor operation은 기존 `listProducts`다. namespace UUID를 먼저 만들고 canonical scope에 그 UUID를 넣은 최초 salted 요청 digest를 namespace와 cursor에 결합한다. DB는 일반 cursor의 원 namespace/root·최초 기간·sort·digest를 대조하고 다른 operation/범위 변경을 거부한다. home cursor의 기존 home namespace와 요청시점 표시 매출은 바꾸지 않는다. 생략 query는 기존 binding6열로 복원한 뒤 현재 명시 query를 유지해 재해시하고 lock4열 primitive를 호출한다. 전용 payload의 허용 sort별 position>after ORDER BY position LIMIT limit+1을 같은 transaction에서 선택하며 새 stored page 함수는 없다. 자세한 서명/순서는 [인계](../db/T277-99-product-list-snapshot.md)에 있다.
+
+일반 root/token/cursor의 수명은 최초 DB as_of+정확히900초·무연장이다. expires_at부터 forget_at=expires_at+86400초 미만의 올바른 범위는410(P0002), 범위 변경은400(22023), forget_at 이상은 row 잔존 여부와 무관하게400이다. 기존 salt32/판2·현재 actor/visibility·binding·범위 먼저/parent FOR SHARE/fresh clock·cleanup SKIP LOCKED/상한·scrub/forget CASCADE를 유지하고 전용 payload만 purge에 추가한다. home root 삭제/정리·새 매출 읽기·페이지/lock으로 일반 root 수명이나 payload를 바꾸지 않는다.
+
+신규15판/업무108표의 빈 DB·직전040000판 이관·실제 PG 불변식/권한·수명/정리·home 독립·두 count/표시 매출/요약 안정성을 검증하고 schema/security/type을 PG17 catalog에서 생성한다. 구14판 source/guard의 SCR 원문 정확 비교·오류 정제와 type generator 특례는 보존한다. API/BE 실제 주문/예외 변경 사이 페이지·summary 회귀, 독립 DB/API 검수·동일 head 원격7잡은 별도 인수다. guard만 먼저 병합하지 않는다. 적용/실패 중단/되돌리기 및 실제 실행 결과는 같은 인계 문서의 최종 기록을 따른다. 운영 DB 실행·병합·배포는 하지 않는다.
