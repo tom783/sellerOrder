@@ -142,4 +142,4 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
 END $$;
 
 -- migrate:down
-DO $$ BEGIN RAISE EXCEPTION '읽기 identity는 roll-forward만 허용: 원문 고정 보존' USING ERRCODE='55000'; END $$;
+DO $$ BEGIN RAISE EXCEPTION '읽기 snapshot은 roll-forward만 허용: identity 원문 고정 보존' USING ERRCODE='55000'; END $$;
