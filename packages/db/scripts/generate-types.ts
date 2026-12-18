@@ -62,9 +62,9 @@ try {
         }
       }
       if (!col.not_null) selected += " | null";
-      if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "build_xid", "mvcc_snapshot"].includes(col.column_name)) {
+      if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;
-      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at"].includes(col.column_name)) || (table === "read_snapshot_tasks" && col.column_name === "target_key") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
+      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest"].includes(col.column_name)) || (table === "read_snapshot_tasks" && col.column_name === "target_key") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if (table.startsWith("read_snapshot")) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;

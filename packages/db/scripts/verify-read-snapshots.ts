@@ -7,9 +7,13 @@ import { id, insert } from "./g11-fixture.ts";
 const e = await environment("readsnapshot");
 const hash = (v: string) => createHash("sha256").update(v).digest();
 const revenue = (amount: number | null, cost: number | null = null) => ({ sales_amount: amount, supply_cost_amount: cost, sales_less_supply_cost: cost === null || amount === null ? null : amount - cost, unknown_amount_count: amount === null ? 1 : 0, missing_cost_sale_count: cost === null ? 1 : 0, cancel_count: 0, return_count: 0, stale: false });
+const salesFingerprint = (from: Date, to: Date, sort: string) => hash(JSON.stringify({ operation: "listHomeProductSales", from: from.toISOString(), to: to.toISOString(), sort }));
 try {
   await e.migrate();
   const db = await e.client(), app = await e.client("sellerorder_app"), cleanup = await e.client("sellerorder_cleanup");
+  const cleanupIndexes = (await db.query("SELECT indexname,indexdef FROM pg_indexes WHERE indexname IN ('read_snapshots_expiry','read_snapshot_tokens_forget') ORDER BY indexname")).rows;
+  assert.match(cleanupIndexes.find(x => x.indexname === "read_snapshots_expiry")!.indexdef, /\(seller_id, expires_at, id\)/);
+  assert.match(cleanupIndexes.find(x => x.indexname === "read_snapshot_tokens_forget")!.indexdef, /\(seller_id, forget_at, id\)/);
   const appPid = (await app.query("SELECT pg_backend_pid() pid")).rows[0].pid as number;
   const controlPid = (await db.query("SELECT pg_backend_pid() pid")).rows[0].pid as number;
   await db.query("BEGIN"); const a = await fixture(db), b = await fixture(db); await templateContext(db, a, "sellerorder_owner");
@@ -40,27 +44,40 @@ try {
     assert.equal(result.error?.code, code, result.error?.message ?? "거부가 없음"); await app.query("ROLLBACK TO SAVEPOINT rejected");
   }
   async function header(kind = "home", period: Record<string, unknown> = {}) {
-    return insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind, visibility_digest: hash("인가판"), ...period });
+    let connectionToken: string | undefined;
+    if (kind === "home") {
+      const source = await insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind: "connection_rows", visibility_digest: hash("인가판") });
+      connectionToken = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: source, kind: "listing_connection_rows" });
+      await insert(app, "read_snapshot_coverage", { seller_id: a.seller, snapshot_id: source, dataset: "connection_rows", state: "uncollected", stale: true });
+    }
+    return insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind, visibility_digest: hash("인가판"), connection_token_id: connectionToken, ...period });
   }
   async function complete(snapshot: string, sales = false) {
     const tokens: Record<string, string> = {};
-    for (const kind of sales ? ["product_sales"] : ["home", "listing_connection_rows"])
-      tokens[kind] = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind });
-    for (const dataset of sales ? ["products", "sales"] : ["products", "tasks", "dispatches", "connection_rows"])
+    for (const kind of sales ? ["product_sales"] : ["home"]) {
+      const period = sales ? (await app.query("SELECT display_from,display_to FROM read_snapshots WHERE id=$1", [snapshot])).rows[0] : null;
+      tokens[kind] = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind, ...(period ? { request_digest: salesFingerprint(period.display_from, period.display_to, "urgent_first"), sort: "urgent_first" } : {}) });
+    }
+    if (!sales) tokens.listing_connection_rows = (await app.query("SELECT connection_token_id FROM read_snapshots WHERE id=$1", [snapshot])).rows[0].connection_token_id;
+    for (const dataset of sales ? ["products", "sales"] : ["products", "tasks", "dispatches"])
       await insert(app, "read_snapshot_coverage", { seller_id: a.seller, snapshot_id: snapshot, dataset, state: "uncollected", stale: true });
     return tokens;
   }
   const lock = (token: string, kind = "home", visibility = hash("인가판"), request: Buffer | null = null) => app.query("SELECT * FROM so_lock_read_snapshot($1,$2,$3,$4)", [token, kind, visibility, request]);
   const productRow = (snapshot: string, extra: Record<string, unknown> = {}) => ({ seller_id: a.seller, snapshot_id: snapshot, product_id: a.product, product_name: "공급가 상품", normalized_name: "공급가 상품", registered_position: 1, urgent_position: 1, work_position: 1, work_revenue: revenue(0, 0), ...extra });
   // 격리 owner만 합성 과거 시각을 만든다. 런타임에 TTL override/테스트 우회 함수는 없다.
-  async function clockBoundary(snapshot: string, secondsUntilExpiry: number) {
+  async function clockBoundary(snapshot: string | string[], secondsUntilExpiry: number) {
+    const roots = Array.isArray(snapshot) ? snapshot : [snapshot];
     await db.query("BEGIN"); await db.query("ALTER TABLE read_snapshots DISABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
-    await db.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()+$2*interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '900 seconds',expires_at=t.v FROM t WHERE id=$1", [snapshot, secondsUntilExpiry]);
-    await db.query("UPDATE read_snapshot_tokens t SET expires_at=s.expires_at,forget_at=s.expires_at+interval '86400 seconds' FROM read_snapshots s WHERE s.id=$1 AND t.snapshot_id=s.id", [snapshot]);
+    await db.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()+$2*interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '900 seconds',expires_at=t.v FROM t WHERE id=ANY($1::uuid[])", [roots, secondsUntilExpiry]);
+    await db.query("UPDATE read_snapshot_tokens t SET expires_at=s.expires_at,forget_at=s.expires_at+interval '86400 seconds' FROM read_snapshots s WHERE s.id=ANY($1::uuid[]) AND t.snapshot_id=s.id", [roots]);
     await db.query("ALTER TABLE read_snapshots ENABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard"); await db.query("COMMIT");
   }
   await app.query("BEGIN"); await templateContext(app, a); await negative("25001", () => header()); await app.query("ROLLBACK");
   await begin(); const snapshot = await header(); const tokens = await complete(snapshot);
+  const connectionSnapshot = (await app.query("SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1", [tokens.listing_connection_rows])).rows[0].snapshot_id as string;
+  assert.notEqual(connectionSnapshot, snapshot);
+  assert.deepEqual((await app.query("SELECT count(DISTINCT as_of)::int n,count(DISTINCT build_xid)::int x FROM read_snapshots WHERE id=ANY($1::uuid[])", [[snapshot, connectionSnapshot]])).rows[0], { n: 1, x: 1 });
   await insert(app, "read_snapshot_products", productRow(snapshot));
   await app.query("INSERT INTO read_snapshot_products(seller_id,snapshot_id,product_id,product_name,normalized_name,registered_position,urgent_position,work_position,work_revenue) SELECT $1,$2,p.id,p.name,p.name,1+row_number() OVER(ORDER BY p.id),1+row_number() OVER(ORDER BY p.id),1+row_number() OVER(ORDER BY p.id),$4 FROM products p WHERE p.id=ANY($3::uuid[])", [a.seller, snapshot, bulk, revenue(0, 0)]);
   await negative("23503", () => insert(app, "read_snapshot_products", productRow(snapshot, { product_id: b.product, registered_position: 2000, urgent_position: 2000, work_position: 2000 })));
@@ -82,7 +99,7 @@ try {
   await insert(app, "read_snapshot_dispatch_items", member);
   await negative("23505", () => insert(app, "read_snapshot_dispatch_items", member));
   await negative("23503", () => insert(app, "read_snapshot_dispatch_items", { ...member, order_item_id: b.item }));
-  const group = { seller_id: a.seller, snapshot_id: snapshot, sales_source_id: a.source, key_domain: "raw_name", key_digest: hash("source/상품/빈옵션"), representative_listing_id: listing, display_product_name: "상품", option_text: "", position: 1, waiting_order_count: 0, members: [{ listing_id: listing, mapping_state: "발견됨" }] };
+  const group = { seller_id: a.seller, snapshot_id: connectionSnapshot, sales_source_id: a.source, key_domain: "raw_name", key_digest: hash("source/상품/빈옵션"), representative_listing_id: listing, display_product_name: "상품", option_text: "", position: 1, waiting_order_count: 0, members: [{ listing_id: listing, mapping_state: "발견됨" }] };
   await insert(app, "read_snapshot_connection_rows", { ...group, members: JSON.stringify(group.members) });
   await negative("23514", () => insert(app, "read_snapshot_connection_rows", { ...group, key_digest: hash("잘못된 구성"), position: 2, members: JSON.stringify([{ ...group.members[0], recipient: "원문 금지" }]) }));
   await app.query("COMMIT");
@@ -94,8 +111,13 @@ try {
   process.stdout.write("통과 RS01 MVCC·tenant FK/배열 소속·중복·home 매출 비복제·정확키/닫힌 구성 JSON\n");
 
   await begin(); await negative("23514", () => insert(app, "read_snapshot_products", productRow(snapshot)));
-  const request = hash("q/필터/기간/정렬/homeFilter/operation");
-  const cursor = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind: "listProducts", scope_token_id: tokens.home, request_digest: request, after_position: 1 });
+  const requestFrom = new Date("2026-11-01T00:00:00Z"), requestTo = new Date("2026-12-01T00:00:00Z");
+  const fingerprint = (scope: string, from: Date, to: Date, q = "상품") => hash(JSON.stringify({ operation: "listProducts", scope, from: from.toISOString(), to: to.toISOString(), q, sort: "work_priority", homeFilter: "urgent" }));
+  const request = fingerprint(tokens.home!, requestFrom, requestTo);
+  const cursor = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind: "listProducts", scope_token_id: tokens.home, request_digest: request, period_from: requestFrom, period_to: requestTo, sort: "work_priority", after_position: 1 });
+  const scrRequest = hash(`SCR-05/${tokens.listing_connection_rows}`);
+  const scrCursor = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: connectionSnapshot, kind: "listListingConnectionRows", scope_token_id: tokens.listing_connection_rows, request_digest: scrRequest, after_position: 1 });
+  assert.equal((await lock(scrCursor, "listListingConnectionRows", hash("인가판"), scrRequest)).rows[0].snapshot_id, connectionSnapshot);
   const original = (await lock(tokens.home!)).rows[0];
   assert.equal(original.expires_at.getTime() - original.as_of.getTime(), 900000);
   const period = (await app.query("SELECT extract(epoch FROM work_to-work_from)::int seconds,to_char(work_from AT TIME ZONE 'Asia/Seoul','HH24:MI:SS') local_start FROM read_snapshots WHERE id=$1", [snapshot])).rows[0];
@@ -119,18 +141,51 @@ try {
   await begin();
   assert.equal((await app.query("SELECT product_name FROM read_snapshot_products WHERE snapshot_id=$1", [snapshot])).rows[0].product_name, "공급가 상품");
   assert.equal((await app.query("SELECT sum((display_revenue->>'sales_less_supply_cost')::numeric)::text n FROM read_snapshot_products WHERE snapshot_id=$1", [sales])).rows[0].n, "4000");
-  await lock(salesTokens.product_sales!, "product_sales"); assert.equal((await lock(tokens.home!)).rows[0].expires_at.getTime(), original.expires_at.getTime()); await app.query("ROLLBACK");
+  const firstSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
+  await lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(firstSales.period_from, firstSales.period_to, firstSales.sort)); assert.equal((await lock(tokens.home!)).rows[0].expires_at.getTime(), original.expires_at.getTime()); await app.query("ROLLBACK");
   process.stdout.write("통과 RS03 완결 누락 commit 원자 거부·요청 기간 sales 행/합계 고정·home 순서와 별도 읽기 시계\n");
 
-  await clockBoundary(snapshot, 1); await begin(); const live = (await lock(tokens.home!)).rows[0];
+  await begin();
+  const standalone = await header("connection_rows");
+  await insert(app, "read_snapshot_connection_rows", { ...group, snapshot_id: standalone, members: JSON.stringify(group.members) });
+  await app.query("INSERT INTO read_snapshot_coverage(seller_id,snapshot_id,dataset,state,observed_as_of,stale) VALUES($1,$2,'connection_rows','complete',transaction_timestamp(),false)", [a.seller, standalone]);
+  const standaloneToken = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: standalone, kind: "listing_connection_rows" });
+  await negative("23514", () => insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind: "home", visibility_digest: hash("다른 가림판"), connection_token_id: standaloneToken }));
+  const pairedHome = await insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind: "home", visibility_digest: hash("인가판"), connection_token_id: standaloneToken });
+  await complete(pairedHome);
+  assert.equal((await app.query("SELECT connection_row_count FROM read_snapshots WHERE id=$1", [pairedHome])).rows[0].connection_row_count, "1");
+  await app.query("COMMIT");
+  await begin();
+  await negative("23514", () => insert(app, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind: "home", visibility_digest: hash("인가판"), connection_token_id: standaloneToken }));
+  await app.query("ROLLBACK");
+  process.stdout.write("통과 RS03-SCR 독립 SRC payload/token·같은 최초 asOf/MVCC의 home 요약 복사·다른 생성판 연결 거부\n");
+
+  await clockBoundary([snapshot, connectionSnapshot], 1); await begin(); const live = (await lock(tokens.listing_connection_rows!, "listing_connection_rows")).rows[0];
   await db.query("SELECT pg_sleep(greatest(0,extract(epoch FROM $1::timestamptz-clock_timestamp()))+0.02)", [live.expires_at]);
-  await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(10) n")).rows[0].n, 0); await cleanup.query("COMMIT"); await app.query("COMMIT");
-  await begin(); await negative("P0002", () => lock(tokens.home!)); await app.query("ROLLBACK");
+  await negative("22023", () => lock(tokens.home!, "home", hash("정리 전 만료 범위 변경")));
+  await negative("22023", () => lock(cursor, "listProducts", hash("인가판"), hash("정리 전 다른 q")));
   await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(1) n")).rows[0].n, 1); await cleanup.query("COMMIT");
-  const tombstone = (await db.query("SELECT snapshot_id,scope_token_id,request_digest,after_position FROM read_snapshot_tokens WHERE id=$1", [cursor])).rows[0];
-  assert.deepEqual(tombstone, { snapshot_id: null, scope_token_id: null, request_digest: null, after_position: null });
-  await begin(); await negative("P0002", () => lock(tokens.home!)); await negative("P0002", () => lock(cursor, "listProducts")); await negative("22023", () => lock(id())); await app.query("ROLLBACK");
-  process.stdout.write("통과 RS04 만료 fresh clock·읽기중 cleanup skip·원자 cascade/tombstone·미발급400/만료410 구분\n");
+  assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_products WHERE snapshot_id=$1", [snapshot])).rows[0].n, 0);
+  assert.equal((await app.query("SELECT count(*)::int n FROM read_snapshot_connection_rows WHERE snapshot_id=$1", [connectionSnapshot])).rows[0].n, 1);
+  assert.equal((await db.query("SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1", [scrCursor])).rows[0].snapshot_id, connectionSnapshot);
+  await app.query("COMMIT");
+  await begin(); await negative("P0002", () => lock(tokens.home!));
+  await negative("22023", () => lock(tokens.home!, "home", hash("만료 뒤 가림 변경")));
+  await negative("22023", () => lock(cursor, "listProducts", hash("인가판"), hash("만료 뒤 다른 q"))); await app.query("ROLLBACK");
+  await begin(); await app.query("SELECT set_config('app.user_id',$1,true)", [b.user]); await negative("22023", () => lock(tokens.home!)); await app.query("ROLLBACK");
+  await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(1) n")).rows[0].n, 1); await cleanup.query("COMMIT");
+  const tombstone = (await db.query("SELECT snapshot_id,scope_token_id,request_digest,period_from,period_to,sort,after_position,octet_length(scope_digest) digest_bytes FROM read_snapshot_tokens WHERE id=$1", [cursor])).rows[0];
+  assert.deepEqual(tombstone, { snapshot_id: null, scope_token_id: tokens.home, request_digest: request, period_from: requestFrom, period_to: requestTo, sort: "work_priority", after_position: null, digest_bytes: 32 });
+  await begin();
+  const binding = (await app.query("SELECT * FROM so_read_cursor_binding($1,'listProducts',$2)", [cursor, hash("인가판")])).rows[0];
+  const restored = fingerprint(binding.scope_token_id, binding.period_from, binding.period_to);
+  assert.deepEqual(restored, request);
+  await negative("P0002", () => lock(tokens.home!)); await negative("P0002", () => lock(cursor, "listProducts", hash("인가판"), restored));
+  await negative("22023", () => lock(cursor, "listProducts", hash("인가판"), fingerprint(binding.scope_token_id, binding.period_from, binding.period_to, "바뀐 상품 검색")));
+  await negative("22023", () => app.query("SELECT * FROM so_read_cursor_binding($1,'listProducts',$2)", [cursor, hash("가림 변경")]));
+  await negative("P0002", () => lock(scrCursor, "listListingConnectionRows", hash("인가판"), scrRequest));
+  await negative("22023", () => lock(id())); await app.query("ROLLBACK");
+  process.stdout.write("통과 RS04 SCR-05 별도 root/asOf 공유·home 삭제와 SCR pin/독립 정리·만료 전 범위400·올바른 범위410\n");
 
   // 24시간 끝단의 바로 전후를 DB clock으로 검증. 정리 지연이 계약을 늘리지 않는다.
   await db.query("BEGIN; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
@@ -138,7 +193,7 @@ try {
   await db.query("ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard; COMMIT");
   await begin(); await negative("P0002", () => lock(tokens.home!)); await app.query("ROLLBACK");
   await db.query("SELECT pg_sleep(greatest(0,extract(epoch FROM forget_at-clock_timestamp()))+0.01) FROM read_snapshot_tokens WHERE id=$1", [tokens.home]);
-  await begin(); await negative("22023", () => lock(tokens.home!)); await negative("22023", () => lock(cursor, "listProducts")); await app.query("ROLLBACK");
+  await begin(); await negative("22023", () => lock(tokens.home!)); await negative("22023", () => lock(cursor, "listProducts", hash("인가판"), request)); await app.query("ROLLBACK");
   await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(10) n")).rows[0].n, 2); await cleanup.query("COMMIT");
   assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_tokens WHERE id=ANY($1::uuid[])", [[tokens.home, cursor]])).rows[0].n, 0);
   process.stdout.write("통과 RS05 expires+24h 직전410/도달후400·남은 tombstone도400·제한 물리 정리\n");
@@ -158,6 +213,57 @@ try {
     await begin(); await negative("P0002", () => lock(raceTokens.home!)); await app.query("ROLLBACK");
   }
   process.stdout.write("통과 RS06 실제 정리 우선 잠금 경합·READ COMMITTED410/RR40001·전체 재시도 뒤410\n");
+
+  // R152: 실제 writer의 rank/UUID 순서와 FK KEY SHARE가 충돌한 생성은 전체 rollback한다.
+  const writer = await e.client(); const writerPid = (await writer.query("SELECT pg_backend_pid() pid")).rows[0].pid as number;
+  const roots = bulk.slice().sort().slice(0, 2); assert.equal(roots.length, 2);
+  for (const failure of ["40001", "40P01"]) {
+    await writer.query("BEGIN; SET LOCAL deadlock_timeout='10s'"); await templateContext(writer, a, "sellerorder_owner");
+    await writer.query("SELECT id FROM products WHERE id=$1 FOR UPDATE", [roots[0]]);
+    const currentName = `동시 root 갱신 ${failure}`;
+    await writer.query("UPDATE products SET name=$2 WHERE id=$1", [roots[0], currentName]);
+    await begin(); const failed = await header();
+    const failedRoots = (await app.query("SELECT id FROM read_snapshots WHERE build_xid=pg_current_xact_id() AND seller_id=$1", [a.seller])).rows.map(x => x.id as string);
+    const failedTokens = (await app.query("SELECT id FROM read_snapshot_tokens WHERE snapshot_id=ANY($1::uuid[])", [failedRoots])).rows.map(x => x.id as string);
+    let failedInsert;
+    if (failure === "40P01") {
+      await insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[1], registered_position: 2, urgent_position: 2, work_position: 2 }));
+      const writerWait = outcome(writer.query("SELECT id FROM products WHERE id=$1 FOR UPDATE", [roots[1]]));
+      await blocked(e.control, writerPid, appPid);
+      failedInsert = await outcome(insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[0] })));
+      assert.equal(failedInsert.error?.code, failure, failedInsert.error?.message);
+      await app.query("ROLLBACK"); const resumed = await writerWait; assert.equal(resumed.error, undefined); await writer.query("COMMIT");
+    } else {
+      const generating = outcome(insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[0] })));
+      await blocked(e.control, appPid, writerPid); await writer.query("COMMIT");
+      failedInsert = await generating; assert.equal(failedInsert.error?.code, failure, failedInsert.error?.message); await app.query("ROLLBACK");
+    }
+    assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshots WHERE id=ANY($1::uuid[])", [failedRoots])).rows[0].n, 0);
+    assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_tokens WHERE id=ANY($1::uuid[])", [failedTokens])).rows[0].n, 0);
+    await begin(); const rebuilt = await header(); const rebuiltTokens = await complete(rebuilt);
+    assert.notEqual(rebuilt, failed);
+    assert.equal((await app.query("SELECT name FROM products WHERE id=$1", [roots[0]])).rows[0].name, currentName);
+    await insert(app, "read_snapshot_products", productRow(rebuilt, { product_id: roots[0], product_name: currentName, normalized_name: currentName }));
+    await app.query("COMMIT");
+    await begin(); assert.equal((await lock(rebuiltTokens.home!)).rows[0].snapshot_id, rebuilt);
+    await negative("22023", () => lock(failedTokens[0]!, "listing_connection_rows")); await app.query("ROLLBACK");
+    process.stdout.write(`통과 RS07-${failure} 동시 root 갱신/생성 충돌·home/SCR 전체 rollback·실패 UUID 미발급·새 MVCC 재구축\n`);
+  }
+  await clockBoundary(sales, -1);
+  await begin();
+  const expiredSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
+  const salesRequest = salesFingerprint(expiredSales.period_from, expiredSales.period_to, expiredSales.sort);
+  await negative("P0002", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesRequest));
+  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(expiredSales.period_from, expiredSales.period_to, "registered")));
+  await app.query("ROLLBACK");
+  await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(1) n")).rows[0].n, 1); await cleanup.query("COMMIT");
+  await begin();
+  const retiredSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
+  assert.equal(retiredSales.period_from.getTime(), expiredSales.period_from.getTime());
+  await negative("P0002", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(retiredSales.period_from, retiredSales.period_to, retiredSales.sort)));
+  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(new Date("2026-10-01T00:00:00Z"), retiredSales.period_to, retiredSales.sort)));
+  await app.query("ROLLBACK");
+  process.stdout.write("통과 RS08 sales token 만료 전후 범위 우선·payload 정리 뒤 최초 기간/정렬 생략 복원·변경400/정상410\n");
   const sizes = (await db.query("SELECT count(*)::int rows,pg_total_relation_size('read_snapshot_products')::text bytes FROM read_snapshot_products")).rows[0];
   process.stdout.write(`참고 합성 소형 크기: ${JSON.stringify(sizes)}; 운영 성능/분포 보장 아님\n`);
 } finally { await e.close(); }

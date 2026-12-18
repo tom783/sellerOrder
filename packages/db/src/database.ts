@@ -1249,8 +1249,12 @@ export interface ReadSnapshotTokensTable {
   kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
   expires_at: ColumnType<Date, undefined, never>;
   forget_at: ColumnType<Date, undefined, never>;
+  scope_digest: ColumnType<Buffer, undefined, never>;
   scope_token_id: ColumnType<string | null, string | null | undefined, never>;
   request_digest: ColumnType<Buffer | null, Buffer | null | undefined, never>;
+  period_from: ColumnType<Date | null, Date | null | undefined, never>;
+  period_to: ColumnType<Date | null, Date | null | undefined, never>;
+  sort: ColumnType<"urgent_first" | "registered" | "work_priority" | null, "urgent_first" | "registered" | "work_priority" | null | undefined, never>;
   after_position: ColumnType<string | null, string | null | undefined, never>;
 }
 
@@ -1258,7 +1262,7 @@ export interface ReadSnapshotsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
   actor_user_id: ColumnType<string, string, never>;
-  kind: ColumnType<"home" | "sales", "home" | "sales", never>;
+  kind: ColumnType<"home" | "sales" | "connection_rows", "home" | "sales" | "connection_rows", never>;
   visibility_digest: ColumnType<Buffer, Buffer, never>;
   as_of: ColumnType<Date, undefined, never>;
   expires_at: ColumnType<Date, undefined, never>;
@@ -1266,6 +1270,8 @@ export interface ReadSnapshotsTable {
   work_to: ColumnType<Date, undefined, never>;
   display_from: ColumnType<Date | null, Date | null | undefined, never>;
   display_to: ColumnType<Date | null, Date | null | undefined, never>;
+  connection_token_id: ColumnType<string | null, string | null | undefined, never>;
+  connection_row_count: ColumnType<string | null, undefined, never>;
   build_xid: ColumnType<string, undefined, never>;
   mvcc_snapshot: ColumnType<string, undefined, never>;
 }

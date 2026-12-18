@@ -46,7 +46,7 @@
     },
     {
       "file": "20261219010000_read_snapshots.sql",
-      "sha256": "b40bb0aa793ec0d4c784ad6a856852e9960f4ab25854a1aa9f757bf556668c6e"
+      "sha256": "71a8aa8eea9e804d2000793cda92de8e584c4f9fc66801165062f730e38f1eaf"
     }
   ],
   "schema": [
@@ -2390,6 +2390,15 @@
       ]
     },
     {
+      "proname": "so_read_cursor_binding",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_read_deadline_event",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2411,6 +2420,14 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_scope_digest",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

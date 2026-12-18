@@ -1,8 +1,8 @@
-출처: 전용 워크트리 `/Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db` · 브랜치 `tom783/T277-89-snapshot-db` · 기준 `d7b4b75ec46d0804bb5921711f32bad4b96c55b6`（#95·#97 포함）· R146/R147 승인 B안 · 실행 head/소스는 [검증 기록](T277-89-snapshot-verification.md) · 2026-12-19 KST.
+출처: 전용 워크트리 `/Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db` · 브랜치 `tom783/T277-89-snapshot-db` · 검수 기준 `2562656c44d6824607d18099794afccd6b0d3c89` · API98 병합 `a9aed1d` · R146/R147 승인 B안·R152 수정·R153 새 독립 SCR-05 규칙 · 실행 head/소스는 [검증 기록](T277-89-snapshot-verification.md) · 2026-12-19 KST.
 
 # T277-89 최소 조회 저장 설계
 
-현재 계약은 [DB §18](../contracts/DB.md#18-t277-89-홈목록-snapshot-저장--r146r147)이고 실제 DDL은 [12번째 migration](../../packages/db/migrations/20261219010000_read_snapshots.sql)이다. 최초 검토 후보 A의13표·모든 결제 이력 복제는 채택하지 않았다. 개발 총괄이 R146으로 승인한 B안을 구현하고 R147의 유한 만료 기록을 반영한다. 초기 후보는 조정자가 `/Users/hellground/orca/artifacts/sellerOrder/T277-89-design-review-20261219-c1`에 동결했다.
+현재 계약은 [DB §18](../contracts/DB.md#18-t277-89-홈목록-snapshot-저장--r146r147)이고 실제 DDL은 [12번째 migration](../../packages/db/migrations/20261219010000_read_snapshots.sql)이다. 최초 검토 후보 A의13표·모든 결제 이력 복제는 채택하지 않았다. 개발 총괄이 R146으로 승인한 B안·R147의 유한 만료 기록을 유지하고 R152 필수3건/참고1건과 R153의 새 독립 SCR-05 보존 규칙을 반영한다. 초기 후보는 조정자가 `/Users/hellground/orca/artifacts/sellerOrder/T277-89-design-review-20261219-c1`에 동결했다.
 
 ## 선택과 범위
 
@@ -19,20 +19,24 @@
 
 ## 같은 token에서 무엇이 고정되는가
 
-- home: seller/actor·현재 인가/활성/가림 digest, 전체 상품·처리줄/차수/연결필요 구성원·수량·순번, KST 날짜/정렬30일 근거가 고정된다. `listProducts` 표시 매출은 현재 요청의 읽기이며 응답 asOf도 그 시각이다. 새로운 표시 매출이 원 home expires_at을 늘리지 않는다.
-- SCR-05: home과 같은 root의 별도 무작위 token이다. 정확키·전체 listing/상태·영향주문 수·순번과 전체 수를 그대로 읽는다. 재확인필요-only와 home 처리줄의 차이는 유지한다.
+- home: seller/actor·현재 인가/활성/가림 digest, 전체 상품·처리줄/차수 구성원·수량·순번 및 최초 SCR token UUID/확인된 수 요약, KST 날짜/정렬30일 근거가 고정된다. `listProducts` 표시 매출은 현재 요청의 읽기이며 응답 asOf도 그 시각이다. 새로운 표시 매출이 원 home expires_at을 늘리지 않는다.
+- SCR-05: 공개 공유값은 home과 같은 최초 DB asOf 시각뿐인 **독립 connection_rows root·payload·무작위 token·해당 페이지 cursor**다. 정확키·전체 listing/상태·영향주문 수·순번과 전체 수를 그대로 읽는다. home은 최초 token UUID/전체 수 요약만 복사하며 FK/CASCADE가 없다. 각 root를 독립 정리하므로 home 삭제가 SCR payload/token/cursor 수명을 결정하지 않는다. SCR만 직접 발급하는 경로도 있다. 재확인필요-only와 home 처리줄의 차이는 유지한다.
 - sales: home/SCR token과 별도 root·token이다. 첫 기간(생략 시 해당 asOf의 KST30일)·전체 현재 상품 행의 숫자 집계가 고정된다. 합계는 같은 전체 행에서 산출하며 페이지 합/기존 Dashboard 합계를 가져오지 않는다. 정렬30일과 표시기간은 별도다.
 - getDashboard: 공개 예외ID 수를 처리줄 수로 덮어쓰지 않는다. 같은 현재 read boundary의 정본 predicate/전체 원천으로 구 필드를 만들고 표시는 기존 API를 유지한다.
 
-API.md 수정은 T277-90 소유다. API author의 asOf/24시간 문구 개정과 DB판 대조는 소비 선행이며 이 DB PR이 API/HTTP 지원 완료를 의미하지 않는다.
+API.md 수정은 T277-90 소유다. API98이 제외했던 SCR 보존은 **API102 head0c169c0·병합f664be4**의 새 R153 규칙으로 대조했다. API 선병합 조건을 충족했다. 같은 RR/MVCC/build_xid는 이 DB의 내부 구현이며 API에 새 공통 MVCC 식별자/조건을 요구하지 않는다. API author의 asOf/보존 문구 개정과 DB판 대조는 소비 선행이며 이 DB PR이 API/HTTP 지원 완료를 의미하지 않는다.
 
 ## 보존/오류/정리
 
-R146: 최초 DB asOf+900초, 연장 없음. 현재 인증401/403을 먼저 적용한 뒤 유효 token의 seller/actor/namespace·visibility·cursor 요청 지문을 대조한다. 범위 변경400, 만료410이다. cursor는 operation·정규화 q·기간·필터·sort·homeFilter/task 범위·원 snapshot에 결박되며 limit는 모집단을 바꾸지 않는다. q/token/PII를 일반 로그에 남기지 않는다.
+home/sales는 R146, SCR-05는 **기존값 재사용이 아닌 새 R153**의 최초 DB asOf+900초, 연장 없음. 일반 cursor는 이번 보존 대상이 아니다. 현재 인증401/403을 먼저 적용한 뒤 유효 token의 seller/actor/namespace·visibility·cursor 요청 지문을 대조한다. 범위 변경400, 만료410이다. cursor는 operation·정규화 q·기간·필터·sort·homeFilter/task 범위·원 snapshot에 결박되며 limit는 모집단을 바꾸지 않는다. q/token/PII를 일반 로그에 남기지 않는다.
 
-R147: 만료+86400초 전까지만 비민감 발급 이력을 유지한다. 그 안의 같은 seller/종류 만료 UUID는410이고 미발급은400이다. 기한에 도달하면 row가 남아 있어도400이다. 이 유한 기억 이후에는 과거 발급/미발급을 구별하지 못하며 API가 이를 명시해야 한다. 무기한 tombstone이나 미발급 UUID의410 처리는 없다.
+R147: 만료+86400초 전까지만 비민감 발급 이력을 유지한다. 그 안의 같은 seller/actor/종류/visibility/요청 범위를 통과한 만료 UUID는410이고 미발급은400이다. 기한에 도달하면 row가 남아 있어도400이다. 이 유한 기억 이후에는 과거 발급/미발급을 구별하지 못하며 API가 이를 명시해야 한다. 무기한 tombstone이나 미발급 UUID의410 처리는 없다.
 
-cleanup은 기존 실행기의 현재 seller 문맥으로 parent 만료분만1..1000개씩 FOR UPDATE SKIP LOCKED로 삭제한다. payload CASCADE와 token의 parent/요청지문/순번 제거는 원자적이다. 같은 호출에서 parent 없는 tombstone의 forget_at 도래분을 별도 동일 상한으로 지운다. 읽기는 parent를 먼저 FOR SHARE하고 fresh clock을 재검사한다. 잠금 순서는 cleanup과 같으며40001은 BE의 전체 읽기 재시도 대상이다. 새 스케줄러/운영 실행은 없다.
+cleanup은 기존 실행기의 현재 seller 문맥으로 parent 만료분만1..1000개씩 FOR UPDATE SKIP LOCKED로 삭제한다. 각 독립 root의 payload CASCADE와 자기 token의 parent FK/순번 제거는 원자적이다. `(seller_id,expires_at,id)`·`(seller_id,forget_at,id)`의 seller 선두 색인을 사용한다. tombstone에는 범위 검증 hash·요청 digest와 원 token UUID·첫 기간/정렬의 비민감 binding을 forget_at까지 남긴다. 원 token 참조에도 FK가 없고 원 actor/visibility/q 원문을 복제하지 않는다. 기간/snapshot query 생략은 내부 so_read_cursor_binding에서 복원한 뒤 명시 query를 유지해 현재 지문을 재계산한다. 저장 요청 hash를 그대로 재전달하지 않는다. 정리 전후 모두 범위 불일치는400, 같은 범위 만료는410이다. 같은 호출에서 parent 없는 tombstone의 forget_at 도래분을 별도 동일 상한으로 지운다. 읽기는 parent를 먼저 FOR SHARE하고 fresh clock을 재검사한다. 잠금 순서는 cleanup과 같으며40001은 BE의 전체 읽기 재시도 대상이다. 새 스케줄러/운영 실행은 없다.
+
+## 생성 충돌의 인수 경계
+
+정본 writer rank/UUID 잠금 순서는 유지한다. FK KEY SHARE 생성과 실제 root 갱신의40P01/40001은 생성 transaction 전체 rollback 후 **최초 포함 최대3회(자동2회)** 새 MVCC에서 현재 인가/source부터 재구축한다. 기존 HTTP 총 시간·statement10초/idle5초 예산 중 먼저 소진된 한도를 지킨다. 실패 UUID/부분 결과는 발급하지 않고 한도 소진은 기존503 TEMPORARILY_UNAVAILABLE(retryable=true)다. BE의 횟수/503 구현은 T277-88 소유이며 실제 DB 경합 증거는 RS07이다.
 
 ## 원천 키와 남은 결손
 

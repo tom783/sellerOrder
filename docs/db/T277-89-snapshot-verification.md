@@ -1,8 +1,27 @@
-출처: 워크트리 `/Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db` · 브랜치 `tom783/T277-89-snapshot-db` · 기준 main `d7b4b75ec46d0804bb5921711f32bad4b96c55b6` · 작업 T277-89/R146/R147 · 현재 실행 source/명령은 아래 근거 JSON · 2026-12-19 KST.
+출처: 워크트리 `/Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db` · 브랜치 `tom783/T277-89-snapshot-db` · 검수 기준 `2562656c44d6824607d18099794afccd6b0d3c89` · 인수 API98 병합 `a9aed1dd995363e8c2081285a4533387159f54f6` · 작업 T277-89/R146/R147/R152/R153 · 현재 실행 source/명령은 아래 근거 JSON · 2026-12-19 KST.
 
 # T277-89 DB 검증·독립 검수 인계
 
 현재 계약은 [DB §18](../contracts/DB.md#18-t277-89-홈목록-snapshot-저장--r146r147), 선택 근거는 [설계](T277-89-snapshot-design.md), 적용/중단/되돌리기 순서는 [runbook](T277-89-snapshot-runbook.md)이다. 원본 체크아웃·API/repository·seed/fixture·CI/인프라를 수정하지 않았다. 원장/항목 done·병합·배포·운영 DB 실행은 하지 않는다.
+
+## R152 변경분·R153 현재 인수 상태
+
+**PR101은 조건부 검수의 수정 후보이며 최종 승인/병합이 아니다.** 입력 head2562656의 CI [50343670086](https://github.com/tom783/sellerOrder/actions/runs/50343670086)은7잡 성공이다. 이 결과와 아래 과거 V2는 새 판 성공으로 승계하지 않는다. [API102](https://github.com/tom783/sellerOrder/pull/102)는 MERGED·head0c169c0d89449b0c35676c9043c88b6617b24f01·병합f664be4698f27263828ce212fac05f92f10e2168이고 같은 head [CI50348490374](https://github.com/tom783/sellerOrder/actions/runs/50348490374)의7잡이 성공했다. 직접 diff/API §16·17·OpenAPI snapshotRetention·API 검증 기록을 대조하고 최신 main으로 인수했다. 공개 공유값은 최초 DB asOf 시각뿐이며 새 MVCC API 식별자/조건을 요구하지 않는다. API 선병합 조건은 충족했고 이 DB 변경분의 새 head 독립 재검수는 별도다.
+
+| R152 항목 | 검수 입력2562656의 동작 | 수정판·실제 증거 |
+| --- | --- | --- |
+| 필수1 SCR-05 보존 | home parent가 payload/token/cursor를 함께 퇴역 | 별도 승인 근거 부재를 조사한 뒤 **새 R153 규칙**을 승인받음. connection_rows 독립 root·payload·token·cursor, 각 최초900초/만료 이력24시간. API 공유값은 최초 DB asOf 시각뿐이고 같은 RR/MVCC·seller/actor/visibility 검사는 내부 구현 경계다. home은 token UUID/확인된 전체 수 요약만 복사하고 FK/CASCADE 없음. RS03-SCR/RS04에서 SCR 단독 생성·다른 생성판/가림 거부·SCR FOR SHARE 중 home만 정리·SCR payload/cursor 존속·이후 SCR 자체 정리 확인 |
+| 필수2 생성 충돌 | FK KEY SHARE와 writer의 반대 순서/동시 갱신 실패 경계가 문서에서 빠짐 | DB §18.2/runbook에40P01/40001 전체 rollback·새 MVCC 전면 재구축·최초 포함3회/자동2회·기존 총 시간/statement10초·idle5초 예산·소진503·commit 전 UUID 미발급 명시. RS07은 실제 writer root UPDATE/FOR UPDATE 경합으로 두 코드를 각각 재현하고 실패 root/token0·새 transaction 최신값 관측/재구축commit을 확인. BE 재시도 코드는 T277-88 소유 |
+| 필수3 정리 색인 | expires/forget 선두 | `(seller_id,expires_at,id)`·`(seller_id,forget_at,id)`로 변경. 실제 PG catalog indexdef를 assertion으로 확인, seller 격리/상한/잠금 skip 회귀 유지 |
+| 참고1 범위/만료 우선순위 | 만료부터 검사해 범위가 다른 만료 요청도410 가능 | scope 검증을 clock 판정 앞에 둠. payload 정리 뒤에도 actor/visibility/request의 비가역 검증 hash와 원 token UUID·기간/정렬의 비민감 binding을 같은 forget_at까지 보존. 내부 binding helper로 생략값만 복원하고 현재 query를 재해시. RS04/RS08에서 정리 전후 정당 만료410·다른 q/기간/정렬/actor/visibility400 확인. 원문 q/actor/visibility·서명키 추가 없음 |
+
+8표/107표/12판을 유지하며 결제 fact 복제·새 fileKind·환경변수·인프라는 추가하지 않는다. 기존11 SQL은 기존 checksum manifest와 일치한다. home의 표시 매출/응답 asOf는 요청시점 읽기, sales의 첫 기간/행/합계 고정·home900초 비연장도 유지한다. 일반 cursor는 이번 보존 대상이 아니다.
+
+### 이번 수정 국소 V1
+
+`python3 packages/db/scripts/verify-read-snapshot-suite.py r152-v1-06 --record --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`의 [명령/exit/source SHA](evidence/T277-89-r152-v1-06.json)·[로그](evidence/T277-89-r152-v1-06.log)는 **13명령 모두0**이다. 빈 DB12판·RS01~08·직전11판→12판/재실행·원천/함수/ACL 불변·generated schema/security/type 차이0을 실제 격리 PG17.12에서 확인했다. 특히 RS07은 실제 경합이며 mock 성공이 아니다. V1-06의 migration·검증/타입 생성 코드 SHA는 최종 파일과 같고, --record로 생성된 schema/security는 그 뒤 같은 DB의 check가 대조했다. JSON source 목록은 생성 전 채집이므로 두 생성 파일의 시작 SHA를 최종 생성물 SHA로 주장하지 않는다. clean commit 전체 V2가 최종 생성물까지 고정한다.
+
+R152의 V1-01~06은 단계별 교정/보강 뒤 각각 새 label·새 격리 DB에서 실행했고 모두13명령 종료0이다. 전체 V2 실행으로 세지 않는다. 01~03은 당시 미공개 merge head4b1762c, 04도 같은 head이며, merge 메시지를 한국어로 교정한 뒤05/06의 기준 head는d3553a0이다. 각 실행의 실제 변경 source는 JSON SHA가 원본이다.
 
 ## 변경과 고정 입력
 
@@ -39,7 +58,7 @@ Node26.15.0·pnpm12.29.0·PostgreSQL17.12(Homebrew), 작업 소유 `/tmp` Unix s
 
 ## 전체 V2·원격 CI·남은 관문
 
-로컬 전체 V2는 clean commit `5cd9b13abf462716c0df51df3fd50a337bd95400`에서 **1회 실행·32개 명령 모두 종료0**이다. [명령/exit/source SHA](evidence/T277-89-v2-01.json)·[전체 로그](evidence/T277-89-v2-01.log)를 고정했다. 종료 후 기록된 모든 packages/apps/scripts·공개 계약 source hash를 현재 파일과 다시 대조해 차이0을 확인했다. 이후 변경은 검증/PR 기록뿐이다. 같은 사유 V2 재실행은0회다.
+로컬 전체 V2는 clean commit `5cd9b13abf462716c0df51df3fd50a337bd95400`에서 **1회 실행·32개 명령 모두 종료0**이다. [명령/exit/source SHA](evidence/T277-89-v2-01.json)·[전체 로그](evidence/T277-89-v2-01.log)를 고정했다. 해당 실행 직후 기록된 source hash와 당시2562656판을 대조해 차이0이었다. R152/R153의 현재 source에는 적용하지 않는 **과거1회 성공**이며 당시 같은 사유 재실행은0회였다. 이번 수정의 전체 V2는 별도로 기록한다.
 
 | 로컬 전체 명령 | 실제 결과 |
 | --- | --- |
@@ -52,10 +71,10 @@ Node26.15.0·pnpm12.29.0·PostgreSQL17.12(Homebrew), 작업 소유 `/tmp` Unix s
 | unit / ci:integration / ci:contract | 전체 성공·실제 PG 앱 통합44건·계약362건 실패/건너뜀0 |
 | build / planning / CI scope unittest / diff check | 전체 성공·기획 동기화/경로7건 성공 |
 
-최종 head의 원격7잡/PR은 다음 인계에서 별도로 대조한다. 관찰한 최신 main은 PR96 병합 `ef31899`이며 착수/로컬 V2 기준 `d7b4b75` 이후의 독립 UI 변경은 이 DB 작업에서 수정하지 않았다. PR의 mergeability/충돌과 같은 head 원격 결과로 현재 base와의 통합 상태를 구분한다.
+입력2562656의 원격7잡은 성공했다. 이번 수정 중 main의 API98 병합 a9aed1d를 충돌 없이 인수했다. API/독립 UI 파일은 merge로 인수했으며 수동 작성하지 않았다. 이번 최종 head의 원격7잡/PR은 별도 대조한다. PR의 mergeability/충돌과 같은 head 원격 결과로 현재 base와의 통합 상태를 구분한다.
 
 독립 DB 검수·API 개정판 소비·T277-88 실제 새 조회 HTTP/정본 JOIN/현재 권한·가림·coverage/운영 분포 부하 인수·기존 cleanup 운영 연결·배포/운영 실행은 별도다. 기존 앱 통합44건은 신규 공급자 지원 증거가 아니다. fileKind는 R146 임시 연결별 한 줄 한계이며 T277-91 선행을 충족하지 않았다. Job 원천 없는 기존 예외의 결손도 채우지 않았다.
 
 핵심 가치 점검: 상품→옵션→판매처 구조·모든 관련 상품을 유지하고(P1/P2/P3), 긴급·미연결 판매를 숨기지 않으며(P5/P7), 미수집/미상 값을0으로 바꾸지 않고 같은 판매 부분집합의 공급가 차액을 보존한다(P6). 도메인 쓰기/현재 행동·공급처 묶음 처리 정책은 변경하지 않는다(P4/P8).
 
-위키 `decisions.md`의 페이지 주인은 서비스 기획 총괄이므로 수정하지 않았다. 조정자에게 전달할 수정 제안: “2026-12-19 개발 총괄 R146/R147: home은 집합/순서만 고정하고 표시 매출은 요청시점 현재 읽기, sales는 첫 표시기간 행/합계를 고정;900초 비연장·만료 이력24시간 안410/뒤400·fileKind는 T277-91까지 연결별 한 줄 — 근거 DB §18/본 PR.” PR 전 wiki-flush는 대기0·변경0이었다.
+위키 `decisions.md`의 페이지 주인은 서비스 기획 총괄이므로 수정하지 않았다. 조정자에게 전달할 수정 제안: “2026-12-19 개발 총괄 R146/R147/R153: 독립 SCR-05는 새900초 비연장·만료 이력24시간 안410/뒤400이고 home과 최초DB asOf 시각만 공개 공유; home은 집합/순서만 고정하고 표시 매출은 요청시점 현재 읽기, sales는 첫 표시기간 행/합계를 고정;900초 비연장·만료 이력24시간 안410/뒤400·fileKind는 T277-91까지 연결별 한 줄 — 근거 DB §18/본 PR.” 초기 PR 전 wiki-flush는 대기0이었다. R152 수정 PR 갱신 전에는 도구가 대기1줄(T277-92 완료 요약)을 이 전용 위키에 붙였다. 원본 위키·decisions 페이지는 수정하지 않았다.
