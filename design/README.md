@@ -24,6 +24,7 @@
 - 선택 면은 주 행동·메뉴 위치·고른 줄·누른 숫자 칸·거르기 띠(고른 상태). 고르지 않은 숫자 칸과 거르기 띠는 흰 면을 기본으로 한다(F-034).
 - 글자: 상세 제품명 `typography.title.product`, 목록 이름 `typography.list-title`, 본문 `typography.body`, 보조 `typography.caption`. Figma 이름은 점을 슬래시로 바꾼 같은 경로다. 기존 `typography.title`은 `$root`에 보존하며 생성기의 호환 처리는 개발 이관 사항이다.
 - 뼈대: 메뉴 폭 `layout.menu-width`, 메뉴 아이콘 `layout.menu-icon`, 메뉴 글자 `layout.menu-label`. 칸 사이 선은 `stroke.rule`·`color.line.subtle`이다. 마케팅·분석 메뉴는 기획대로 1단계에 숨긴다.
+- 좁은 메뉴(F-035): [DESIGN 3-1절](../DESIGN.md#3-1-좁은-화면-a의-공통-셸f-035)의 `layout.*`·`motion.*`·`effect.menu-overlay`를 소비한다. [승인 인계 보정판](https://github.com/tom783/sellerOrder/blob/0f77ffcf3e0ebee3e34ade735c5c9dfde4c4bd79/03_outputs/T236-86/개발-인계.md)의 공통 셸 규칙만 반영하며 한 칸 보기는 미확정이다.
 - 유지: `typography.metric-head` 등 홈 글자·수치·그림자 역할과 상태색은 바꾸지 않는다. `color.gradient.metric-start`와 전용 옅은 파랑 원색은 삭제했다. 기존 `color.gradient.metric-header`는 양 끝이 흰색인 호환 채우기로 남기며 선택 면을 참조하지 않는다.
 
 ## 파일

@@ -1,0 +1,5 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-84-collapsible-work-menu@tom783/T277-84-collapsible-work-menu:70fb4f5(dirty 1) · 커밋 2026-12-19 01:17 · 빌드 2026-12-19 01:17 · 관찰 2026-12-19 01:20 KST
+- 원격 origin/tom783/T277-84-collapsible-work-menu: 앞섬 7 / 뒤처짐 0 (원격 기준이 아니면 fetch 후 다시)
+- 빌드 apps/web/.next/BUILD_ID: 2026-12-19 01:17
+- CI(70fb4f5): 이 sha의 원격 run 없음 → 'CI 통과'라고 쓰지 않는다
+- 포트 50176: 이 작업 폴더의 서버(pid 26802)
