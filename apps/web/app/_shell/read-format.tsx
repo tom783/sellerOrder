@@ -1,4 +1,5 @@
 import type { components } from "./api.generated.ts";
+export const observationLabel = (value: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
 export function periodLabel(period: components["schemas"]["Period"]) {
   const date = (value: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).format(new Date(value));
   return `${date(period.from)}부터 ${date(period.to)} 전까지`;

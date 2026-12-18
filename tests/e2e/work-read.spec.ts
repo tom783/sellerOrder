@@ -70,10 +70,12 @@ test("연결 snapshot 만료는 낡은 전체 수와 섞지 않고 token 없이 
   let expired = false;
   await page.route("**/v1/listing-connection-rows?*", route => {
     if (new URL(route.request().url()).searchParams.has("snapshot")) { expired = true; return route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }); }
-    return route.fulfill({ json: { items: [], asOf: connectionSummary.asOf, connectionSummary: { ...connectionSummary, snapshot: "fresh", totalCount: 0 }, nextCursor: null, hasMore: false } });
+    return route.fulfill({ json: { items: [], asOf: "2026-12-15T01:01:00Z", connectionSummary: { ...connectionSummary, asOf: "2026-12-15T01:01:00Z", snapshot: "fresh", totalCount: 0 }, nextCursor: null, hasMore: false } });
   });
   await page.goto("/products"); await page.getByRole("button", { name: "연결 필요 37개", exact: true }).click();
   await expect(page.getByRole("region", { name: "연결 필요 결과" })).toContainText("연결 필요 0개");
+  await expect(page.getByRole("region", { name: "연결 필요 결과" }).locator("time")).toHaveAttribute("datetime", "2026-12-15T01:01:00Z");
+  await expect(page.locator("#connection-summary-time time")).toHaveAttribute("datetime", connectionSummary.asOf);
   expect(expired).toBe(true);
 });
 

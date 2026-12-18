@@ -5,7 +5,7 @@ import type { IndexPage, IndexProduct, ReadFailure } from "./api.ts";
 import { ReadStatus } from "./read-status.tsx";
 import type { ReadState } from "./use-api-read.ts";
 import { normalizeSearch } from "./api.ts";
-import { RevenueSummary, periodLabel } from "./read-format.tsx";
+import { RevenueSummary, periodLabel, observationLabel } from "./read-format.tsx";
 
 export function ProductPhoto({ url, detail = false }: { url: string | null; detail?: boolean }) {
   return <span className={`product-photo${detail ? " product-photo-detail" : ""}`} aria-hidden="true">{url ? <img src={url} alt="" /> : <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10" stroke="currentColor" strokeWidth="1.5" /></svg>}</span>;
@@ -51,7 +51,7 @@ export function ProductIndex(props: ProductIndexProps) {
     <div className="index-heading"><h2>제품</h2></div>
     <div className="index-search"><ProductSearch query={props.query} onSearch={props.onSearch} /></div>
     {props.state.status === "ready" && <div className="index-summary">
-      {props.state.data.connectionSummary ? <button type="button" onClick={() => props.onConnections(props.state.status === "ready" ? props.state.data.connectionSummary!.snapshot : "")}>연결 필요 {props.state.data.connectionSummary.totalCount}개</button> : <p>연결 필요 수 미지원</p>}
+      {props.state.data.connectionSummary ? <button type="button" aria-label={`연결 필요 ${props.state.data.connectionSummary.totalCount}개`} aria-describedby="connection-summary-time" onClick={() => props.onConnections(props.state.status === "ready" ? props.state.data.connectionSummary!.snapshot : "")}>연결 필요 {props.state.data.connectionSummary.totalCount}개<span id="connection-summary-time"> · <time dateTime={props.state.data.connectionSummary.asOf}>{observationLabel(props.state.data.connectionSummary.asOf)}</time> 기준</span></button> : <p>연결 필요 수 미지원</p>}
       {props.state.data.workSort && items.every(item => item.workSortRevenue) ? <p>정렬 30일 · {periodLabel(props.state.data.workSort.period)}</p> : <p>작업 우선 정렬 정보 미지원</p>}
       {items[0] && <p>표시 기간 · {periodLabel(items[0].revenue.period)}</p>}
     </div>}

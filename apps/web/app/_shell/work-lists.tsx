@@ -9,7 +9,7 @@ import { useProductIndex } from "./use-product-index.ts";
 import { useWorkData } from "./work-data.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { indexQuery, workHref } from "./navigation.ts";
-import { RevenueSummary } from "./read-format.tsx";
+import { RevenueSummary, observationLabel } from "./read-format.tsx";
 import { NextDispatchRead } from "./next-dispatch.tsx";
 
 const count = z.number().int().nonnegative().safe();
@@ -75,7 +75,7 @@ export function ListingConnectionsRead() {
   if (read.state.status !== "ready") return <ReadStatus label="연결 필요 목록" error={read.state.status === "error" ? read.state.error : undefined} onRetry={() => { clearSnapshot(); read.retry(); }} />;
   const data = read.state.data;
   if (connectionSnapshot && data.connectionSummary.snapshot !== connectionSnapshot) return <ReadStatus label="연결 필요 목록" error={new ReadFailure("목록 기준이 일치하지 않습니다.", true)} onRetry={clearSnapshot} />;
-  return <section className="read-list" aria-label="연결 필요 결과"><h2>연결 필요 {data.connectionSummary.totalCount}개</h2><p>전체 조회 집합 기준이며 미수집 자료의 연결 완료를 뜻하지 않습니다.</p><p>묶음 연결은 아직 할 수 없습니다.</p>
+  return <section className="read-list" aria-label="연결 필요 결과"><h2>연결 필요 {data.connectionSummary.totalCount}개</h2><p>목록 기준 <time dateTime={data.connectionSummary.asOf}>{observationLabel(data.connectionSummary.asOf)}</time></p><p>전체 조회 집합 기준이며 미수집 자료의 연결 완료를 뜻하지 않습니다.</p><p>묶음 연결은 아직 할 수 없습니다.</p>
     {data.items.length === 0 ? <p>이 조회 기준에 연결이 필요한 항목이 없습니다.</p> : <ul>{data.items.map(row => <li key={row.id}><strong>{row.displayProductName}</strong><p>{row.salesChannel} · {row.identity.optionText || "옵션 없음"}</p><p>{row.mappingStates.join(" · ")}</p><p>구성 판매 {row.memberCount}개 · 영향 주문 {row.waitingOrderCount}건</p></li>)}</ul>}
     {data.hasMore && <button disabled={read.pageStatus.loading} onClick={read.loadMore}>연결 필요 더 보기</button>}<PageStatus read={read} label="다음 연결 필요" /></section>;
 }
