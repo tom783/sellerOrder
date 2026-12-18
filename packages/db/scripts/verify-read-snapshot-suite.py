@@ -90,7 +90,7 @@ try:
     if args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
     else:
-        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts"] if args.task == "T277-94" else []):
+        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts", "verify-supplier-template-upgrade.ts"] if args.task == "T277-94" else []):
             run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script])
     run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])
     run(["pnpm", "--filter", "@sellerorder/db", "db:types:check"])

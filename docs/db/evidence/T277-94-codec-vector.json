@@ -1,0 +1,6 @@
+{
+  "설명": "BE 상호운용 대조용 합성 벡터이며 발급에 쓰는 고정 솔트가 아님",
+  "saltHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "canonical": "[\"sellerOrder.read-request\",2,\"listProducts\",\"00000000-0000-4000-8000-000000000001\",\"사과\",\"2026-11-01T00:00:00.000Z\",\"2026-12-01T00:00:00.000Z\",null,null,\"work_priority\",\"urgent\",null,null,null]",
+  "requestDigestHex": "37deec7d66ec91b29f84b38b14ab6c40785b7af156d9b4ceffe40f898a4f3d45"
+}

@@ -4,7 +4,7 @@
 
 기준은 PR101 병합 `6946765a20c040e533083a799685237d3c819174`, [R154 최종 승인 원문](https://github.com/tom783/sellerOrder/pull/101#issuecomment-7848772658), T277-94/T277-88 카드와 R155 공동 브랜치 합의다. R154 전문을 한 번 요청했고 처음에는 조정자 중단 알림에 따라 승인 코멘트 범위의 조사/작성만 이어갔다. 후속 R156 전달 전문을 받은 뒤 정확한 길이/형식은 DB 작성 제안·독립 검수 대상이고900초/24시간/400·410 불변임을 확인했다.
 
-현재 상태는 **DB 작성·V1 로컬 검증**, 전체 V2 실행 전이다. 운영 실행·BE 실제 HTTP·공동 PR/최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
+현재 상태는 **DB 작성·V1 로컬 검증**, 첫 전체 V2에서 DB 전수는 성공했으나 기존 양식 upgrade 시험의 고정 이력12개 단언에서 중단해 해당 검증을 교정 중이다. 최종 전수 성공 전이다. 운영 실행·BE 실제 HTTP·공동 PR/최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
 
 ## 변경·원인과 계약
 
@@ -38,12 +38,14 @@
 
 operation은 HTTP operationId이고 DB token kind와 구분한다. home/SCR namespace 자체는 기존대로 request=NULL이다. 일반 목록 cursor의 보존 시간은 이 변경으로 승인/변경하지 않는다. limit는 지문에서 빼며 함께 보낸 UUID/명시 기간·sort·q를 저장값으로 덮어쓰지 않는다. 날짜 기본/최초 binding 복원은 DB.md의 순서를 따른다.
 
+BE가 같은 바이트를 계산하는지 비교할 [고정 합성 벡터](evidence/T277-94-codec-vector.json)를 Node26.15.0의 crypto로 계산해 남겼다. saltHex는 원시32바이트로 decode해서 사용하며 실제 발급에서 이 고정 솔트를 재사용하지 않는다.
+
 ## 로컬 환경과 실행
 
 - 격리 실제 PostgreSQL17.12(Homebrew 원본 실행 파일을 task 임시 디렉터리로 재배치), Node26.15.0, pnpm12.29.0, dbmate2.39.0.
 - 매 실행 `/tmp/sellerorder-t27726-t277-94-*`의 새 cluster·Unix socket, `listen_addresses=''`, TCP 미수신. 다른 DB/포트/컨테이너 종료·재사용 없음. 각 실행 종료 후 자기 pg_ctl stop 결과를 기록했다.
 - 생성 catalog는107개 업무 표·history13판이다. pg bytea=Buffer, bigint/xid8=string, timestamptz=Date를 유지한다. root actor/visibility의 SELECT nullable과 신규 INSERT 필수 타입을 분리했다.
-- 작업 중 V1만 실행했고 전체 V2는 clean 작성 커밋에서 한 번 실행한다. V2 재실행 한도는 같은 사유2회까지이며 V1/환경 사전 점검과 구분한다.
+- 작업 중 V1만 실행했고 전체 V2 첫 실행 뒤 검증 이력의 고정값 원인을 교정했고 clean 검증 코드 커밋에서 재실행한다. V2 재실행 한도는 같은 사유2회까지이며 V1/환경 사전 점검과 구분한다.
 
 실행 명령은 Node26.15.0 PATH에서 `python3 packages/db/scripts/verify-read-snapshot-suite.py <label> --task T277-94 [--record|--v2] --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`다. `--record`는 격리 catalog에서 생성 파일을 기록하며 운영 실행 옵션이 아니다.
 
@@ -53,8 +55,10 @@ operation은 HTTP operationId이고 DB token kind와 구분한다. home/SCR name
 | [V1-02 JSON](evidence/T277-94-salt-v1-02.json) · [로그](evidence/T277-94-salt-v1-02.log) | 14명령 모두0. 초기 솔트/판1 이관·권한·보존 시험. 이후 forget 후보의 SKIP LOCKED와 독립 루트/복수 cursor 시험을 보강 |
 | [V1-03 JSON](evidence/T277-94-salt-v1-03.json) · [로그](evidence/T277-94-salt-v1-03.log) | 14명령 모두0. forget 잠금 먼저 건 root를 건너뛰고 다른 root 삭제, 여러 cursor 공동 삭제 포함. 이후 원 기존 시험의 입력을 고정14칸 codec과 맞추고 비변경 함수 OID/ACL·정리 상한 assertion 추가 |
 | [V1-04 JSON](evidence/T277-94-salt-v1-04.json) · [로그](evidence/T277-94-salt-v1-04.log) | 최종 작성 파일에서12명령 모두0, 기존12판 checksum·PG17.12 upgrade·제약/경합/정리·schema/권한/type 차이0 |
+| [V1-05 JSON](evidence/T277-94-salt-v1-05.json) · [로그](evidence/T277-94-salt-v1-05.log) | 고정12개 이력 단언을 현재 파일/version 집합 대조로 교정 후13명령 모두0. 양식 upgrade의 기존 자산/동결판/함수 보존과 신규13판 및 schema/type 일치 |
 | 정적 사전 확인 | 변경 DB TS eslint·DB typecheck 성공. 최초 workspace typecheck는 연결되지 않은 package symlink로 실패했고 frozen-lockfile 설치 후 성공, lockfile 변경0. 사용하지 않는 시험 import도 제거했다 |
-| 전체 V2 | 아직 미실행. 기존 프로젝트 전수 runner의32명령을 같은 clean 작성 커밋에서 실행 예정 |
+| [전체 V2-01 JSON](evidence/T277-94-salt-v2-01.json) · [로그](evidence/T277-94-salt-v2-01.log) | clean e9a0f24에서13명령 중 db:verify:migrations 실패. 전체 DB 제약/신규 솔트·schema/type 성공 뒤 verify-supplier-template-upgrade.ts의 하드코딩12와 실제13이 불일치. 제품 SQL/이관은 정상. 현재 적용 파일의 정렬된 version 집합과 history를 정확히 대조하도록 교정하고 V1에도 해당 upgrade를 추가. 실패 원출력 보존 |
+| 전체 V2 재실행 | 최종 검증 코드 커밋에서1회 재실행 예정(첫 실행1·재실행1 예정, 같은 사유 재실행2회 한도 이내) |
 
 DB 회귀 SALT01은 PR101 12판 checksum·live/분리 tombstone upgrade와 기존 요청 hash/기간/forget 무변경, 이관 재실행·판1 현재 요청 재검사, 기존 비변경 함수 OID/본문/ACL 보존을 확인한다. SALT02는 crypto32바이트64개와 같은 요청의 서로 다른 지문·SQL/Node 바이트 동치, 누락/NULL/0/31/33바이트·솔트 재사용·신규판1·불변 변경·앱 hash SELECT 거부를 확인한다. SALT03은 정리 전/후 범위400/정당410·payload/actor/가림 제거·RLS/helper 가시성·다른 actor/tenant·forget 논리400/물리 공동 삭제·잠금 skip·기존 orphan 정리를 확인한다. 기존 RS01~08의 최초900초·SCR/home 독립·제약/완결성·생성40P01/40001 전체 rollback과 읽기/정리 경합도 함께 실행했다.
 

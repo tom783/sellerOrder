@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +28,8 @@ try {
     if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");
     assert.deepEqual(actual, f, f.proname);
   }
-  assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, 12);
+  const versions = (await readdir(new URL("../migrations/", import.meta.url))).filter(file => file.endsWith(".sql")).sort().map(file => file.split("_")[0]);
+  assert.deepEqual((await db.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(row => row.version), versions);
   // 기존 frozen 자료는 변경하지 않고, 새 생성은 예전 자산을 사용하지 않는 기본 열 경로다.
   await db.query("BEGIN"); const open = await fixture(db); await templateContext(db, open, "sellerorder_owner");
   const asset = await insert(db, "file_assets", { seller_id: open.seller, purpose: "supplier_template", object_key: id(), contains_pii: false, content_hash: "과거", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: new Date() });
