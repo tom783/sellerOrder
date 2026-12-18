@@ -1,10 +1,10 @@
-본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt@tom783/T277-94-snapshot-salt:c081106(dirty 2) · 커밋 2026-12-19 03:17 · 빌드 지정 안 함 · 관찰 2026-12-19 03:21 KST
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt@tom783/T277-94-snapshot-salt:5918d3d(clean) · 커밋 2026-12-19 03:22 · 빌드 지정 안 함 · 관찰 2026-12-19 03:22 KST
 
 # T277-94 조회 snapshot 솔트·정리 검증과 BE 인계
 
 기준은 PR101 병합 `6946765a20c040e533083a799685237d3c819174`, [R154 최종 승인 원문](https://github.com/tom783/sellerOrder/pull/101#issuecomment-7848772658), T277-94/T277-88 카드와 R155 공동 브랜치 합의다. R154 전문을 한 번 요청했고 처음에는 조정자 중단 알림에 따라 승인 코멘트 범위의 조사/작성만 이어갔다. 후속 R156 전달 전문을 받은 뒤 정확한 길이/형식은 DB 작성 제안·독립 검수 대상이고900초/24시간/400·410 불변임을 확인했다.
 
-현재 상태는 **DB 파일 구현·로컬 전체 V2 성공**이다. clean 검증 코드 `c08110611fc1e7de9f8a2b379abe71d628ab8ecd`에서32명령 모두0이며 실행 후 [소스 SHA/기존12판 대조](evidence/T277-94-final-source-check.json)의 차이는0이다. 첫 전수는 검증의 고정12개 이력 단언에서 실패했고 관련 검증만 교정한 뒤 재실행1회에 성공했다. 운영 실행·BE 실제 HTTP·공동 PR URL/최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
+현재 상태는 **DB 파일 구현·로컬 전체 V2 성공**이다. clean 검증 코드 `c08110611fc1e7de9f8a2b379abe71d628ab8ecd`에서32명령 모두0이며 실행 후 [소스 SHA/기존12판 대조](evidence/T277-94-final-source-check.json)의 차이는0이다. 첫 전수는 검증의 고정12개 이력 단언에서 실패했고 관련 검증만 교정한 뒤 재실행1회에 성공했다. 공동 [PR #103](https://github.com/tom783/sellerOrder/pull/103)은 12/19 03:22 KST에 초안/head `960daf660e6cd01d65a1262762e11af577214aca`로 확인했다. 운영 실행·BE 실제 HTTP 인수·DB 증분을 넣은 최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
 
 ## 변경·원인과 계약
 
@@ -78,7 +78,7 @@ DB 회귀 SALT01은 PR101 12판 checksum·live/분리 tombstone upgrade와 기�
 
 ## 미실행·한계·최종 전달
 
-운영 migration·도메인/기존 snapshot 원문 재구성·운영 분포 부하/backup restore·실제 HTTP/브라우저·공동 PR CI·개발 총괄 독립 DB 검수는 이번 DB 시험의 결과가 아니다. 합성64개 무중복은 통계적 무작위성 증명이 아니며 생성 책임과 DB 제약을 함께 소비한다. 공개 API·일반 cursor의 새 보존 규칙을 만들지 않았다.
+운영 migration·도메인/기존 snapshot 원문 재구성·운영 분포 부하/backup restore·실제 HTTP/브라우저·공동 PR의 최종 head CI·개발 총괄 독립 DB 검수는 이번 DB 시험의 결과가 아니다. 합성64개 무중복은 통계적 무작위성 증명이 아니며 생성 책임과 DB 제약을 함께 소비한다. 공개 API·일반 cursor의 새 보존 규칙을 만들지 않았다.
 
 R155에 따라 이 전용 브랜치를 일반 push하고 BE가 작성자 커밋을 순서대로 cherry-pick한다. 별도 PR을 열거나 공동 BE 브랜치/폴더를 수정하지 않는다. 최종 ref·정확한 작성 커밋 순서와 V2 결과는 작업 종료 보고에서 고정한다. 원장 종료/차단·최종 독립 검수·병합은 조정자 소유다. SCR-05 외부 상품 ID 원문 payload는 별도 승인된 T277-96 신규 증분이며 이 솔트 migration에 넣지 않았다.
 
@@ -91,6 +91,7 @@ R155에 따라 이 전용 브랜치를 일반 push하고 BE가 작성자 커밋�
 
 1. `e9a0f24e7f23f5d1e2120bdff28dae532afb4423` — DB.md §18.6·새13판 SQL·catalog/schema/type·솔트 및 기존 snapshot DB 회귀/V1 근거.
 2. `c08110611fc1e7de9f8a2b379abe71d628ab8ecd` — 양식 upgrade 검증의 고정12개 단언을 정렬된 실제 version 집합 대조로 교정, V1 추가·첫 V2 실패 원출력·BE codec 합성 벡터.
-3. 이 보고서와 최종 V2-02/소스 대조를 추가하는 기록 전용 후속 커밋 — 정확한 SHA는 최종 worker_done의 push ref/head와 함께 전달한다. 검증 소스/SQL은 c081106과 동일하다.
+3. `5918d3df276711c8ca3577ee9c4fd810903eb069` — 최종 V2-02 성공/원출력·소스 대조와 BE 인수 보고를 추가한 기록 전용 커밋.
+4. 공동 PR #103 관찰·이 인계 순서만 갱신하는 기록 전용 최종 커밋 — 정확한 SHA는 최종 worker_done의 push ref/head와 함께 전달한다. 3·4의 검증 소스/SQL은 c081106과 동일하다.
 
 공동 PR의 최종 head는 BE 인수·별도 증분 뒤 달라지므로 이 로컬 V2 성공을 그 head의 CI 성공으로 대신하지 않는다. BE 실제 HTTP/DB 회귀·개발 총괄 독립 DB 검수·최종 head7잡 성공 후 최종 공동 인수한다.

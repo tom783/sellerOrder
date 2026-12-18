@@ -14,8 +14,15 @@
   "같은사유재실행": 1,
   "한계": [
     "BE 실제 HTTP/DB 인수 미실행",
-    "공동 PR URL/최종 head CI7잡 미완료",
+    "공동 PR #103 최종 head CI7잡 미완료",
     "개발 총괄 독립 DB 검수 미완료",
     "운영 실행 미실행"
-  ]
+  ],
+  "공동PR관찰": {
+    "url": "https://github.com/tom783/sellerOrder/pull/103",
+    "head": "960daf660e6cd01d65a1262762e11af577214aca",
+    "draft": true,
+    "시각": "2026-12-19 03:22 KST",
+    "상태": "DB 작성 커밋 반영/최종 인수 전"
+  }
 }
