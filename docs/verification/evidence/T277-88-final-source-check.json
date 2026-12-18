@@ -8,7 +8,6 @@
   "skipped_commands": 0,
   "unit_tests": 192,
   "integration_tests": 76,
-  "provider_http_cases": 32,
   "contract_tests": 387,
   "e2e_smoke_tests": 77,
   "test_failures": 0,
@@ -20,5 +19,8 @@
     "개발 총괄을 통한 독립 BE/DB/API 공동 인수",
     "T277-95 확인 금액 producer/reader 후속",
     "T277-87 홈 네 HTTP/화면과 T277-72 최종 실제 상품 Chromium 인수"
-  ]
+  ],
+  "provider_regression_cases": 32,
+  "provider_actual_http_cases": 27,
+  "provider_db_only_cases": 5
 }
