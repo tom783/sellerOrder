@@ -1,0 +1,81 @@
+{
+  "failedHead": "6963106aafbe58c23f3283342460c41f61e83226",
+  "job": "155266808319",
+  "count": 12,
+  "verifiedSourceHead": "1a2bffcaf68bf746762cb8be2bd177927abe045d",
+  "verifiedFiles": 72,
+  "findings": [
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 24,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 25,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 44,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 57,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 71,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/capture-source.json",
+      "lineAtFailedHead": 72,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 25,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 26,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 45,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 58,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 72,
+      "classification": "코드 파일의 SHA-256 목록"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "docs/verification/evidence/T277-84/observations.json",
+      "lineAtFailedHead": 73,
+      "classification": "코드 파일의 SHA-256 목록"
+    }
+  ]
+}

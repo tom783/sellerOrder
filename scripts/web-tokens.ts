@@ -71,6 +71,13 @@ export function tokenCss(source: object): string {
         const size = resolve((value as Record<string, Value>).fontSize!) as { value: number };
         emit(`${name}-${suffix}`, property === "lineHeight" ? `${Number((Number(resolve(field)) * size.value).toFixed(6))}px` : css(field));
       }
+    } else if (token.$type === "duration") {
+      const duration = value as Record<string, Value>;
+      if (!duration || Array.isArray(duration) || !["ms", "s"].includes(String(duration.unit)) || typeof duration.value !== "number" || !Number.isFinite(duration.value) || duration.value < 0) throw new Error(`duration 형식 오류: ${path}`);
+      emit(name, css(token.$value));
+    } else if (token.$type === "cubicBezier") {
+      if (!Array.isArray(value) || value.length !== 4 || !value.every(field => typeof field === "number" && Number.isFinite(field)) || [value[0], value[2]].some(field => Number(field) < 0 || Number(field) > 1)) throw new Error(`cubicBezier 형식 오류: ${path}`);
+      emit(name, typeof token.$value === "string" ? css(token.$value) : `cubic-bezier(${value.join(", ")})`);
     } else if (token.$type === "fontFamily") {
       emit(name, (value as string[]).map(font => font === "sans-serif" ? font : JSON.stringify(font)).join(", "));
     } else if (token.$type === "shadow") {
@@ -81,7 +88,10 @@ export function tokenCss(source: object): string {
       emit(name, `linear-gradient(90deg, ${stops.map(stop => `${css(stop.color!)} ${Number(stop.position) * 100}%`).join(", ")})`);
     } else emit(name, css(token.$value));
   }
-  return `/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */\n:root {\n${lines.join("\n")}\n}\n`;
+  // CSS 미디어 조건에는 var()를 쓸 수 없으므로 승인된 경계 별칭을 여기서 해석한다.
+  const boundary = tokens.get("layout.menu-collapse-below");
+  const responsive = boundary ? `@media (width < ${css(resolve(boundary.$value))}) {\n  .work-shell {\n    --work-menu-reserved-width: var(--layout-menu-collapsed-width);\n    --work-menu-label-opacity: 0;\n    --work-menu-label-shift: -6px;\n    --work-menu-link-margin: var(--space-related);\n    --work-menu-link-padding: 18px;\n    --work-menu-submenu-visibility: hidden;\n    --work-menu-shadow: var(--effect-menu-overlay);\n    --work-menu-duration: var(--motion-menu-transition);\n    --work-menu-short-opacity: 1;\n  }\n}\n` : "";
+  return `/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */\n:root {\n${lines.join("\n")}\n}\n${responsive}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

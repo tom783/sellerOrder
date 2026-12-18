@@ -21,8 +21,7 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
     await menu.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
     await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
-    if (path === "/" || path === "/products") await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
-    else await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
+    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
   for (const [label, items] of [
     ["제품", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
@@ -252,24 +251,28 @@ test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다
   await expect(page.locator(".product-index-row")).toHaveCount(2);
 });
 
-test("데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다", async ({ page }) => {
+test("메뉴는 좁은 폭에서 접고 390·320의 기존 세 칸 가로 스크롤만 유지한다", async ({ page }) => {
   await page.goto("/products/product-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.evaluate(() => document.fonts.ready);
   await capture(page, "desktop-top.png");
-  for (const width of [1440, 1280, 390, 320]) {
+  for (const width of [1440, 1280, 1182, 1181, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
-    expect(await page.locator(".work-menu").evaluate(element => element.getBoundingClientRect().width)).toBe(232);
+    expect(await page.locator(".work-menu-slot").evaluate(element => element.getBoundingClientRect().width)).toBe(width < 1182 ? 72 : 232);
     expect(await page.locator(".product-index").evaluate(element => element.getBoundingClientRect().width)).toBe(366);
     expect(await page.locator(".work-area").evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(584);
     expect(await page.locator("h1").evaluate(element => getComputedStyle(element).fontSize)).toBe("40px");
-    if (width < 1182) {
+    if (width < 1024) {
+      await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
       expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture(page, `mobile-${width}-top.png`);
       await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0));
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
       await capture(page, `mobile-${width}-detail.png`);
+    } else {
+      await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -288,13 +291,12 @@ test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", a
   }
 });
 
-test("1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
+test("1024에서 가로 스크롤 없이 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   for (const path of ["/", "/products/product-1"]) {
     await page.goto(path);
     await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 3 : 1);
-    await expect(page.locator("[data-qa-allow]")).toHaveCount(1);
-    await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
+    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
     if (path === "/") {
       for (const metric of await page.locator(".metric-header").all()) {
         const style = await metric.evaluate(element => {
@@ -311,7 +313,8 @@ test("1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른�
     }
     await page.mouse.move(900, 400);
     await page.mouse.wheel(2000, 0);
-    await expect.poll(() => page.evaluate(() => window.scrollX)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
     for (const selector of path === "/" ? [".metric-header:last-child"] : [".product-heading h1", ".product-shortcuts a:last-child", ".revenue-detail dd"]) {
       for (const element of await page.locator(selector).all()) {
         const box = await element.boundingBox();

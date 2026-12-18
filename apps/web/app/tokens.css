@@ -56,10 +56,19 @@
   --primitive-size-72: 72px;
   --primitive-size-76: 76px;
   --primitive-size-232: 232px;
+  --primitive-size-366: 366px;
+  --primitive-size-584: 584px;
+  --primitive-size-1182: 1182px;
   --primitive-font-sans: "Pretendard", "Apple SD Gothic Neo", sans-serif;
   --primitive-opacity-muted: 0.35;
   --primitive-shadow-metric: 0px 1px 2px 0px color-mix(in srgb, #222E54 4%, transparent), 0px 8px 24px 0px color-mix(in srgb, #222E54 6%, transparent);
+  --primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);
   --primitive-gradient-metric: linear-gradient(90deg, var(--color-bg-panel) 0%, var(--color-gradient-metric-end) 100%);
+  --primitive-duration-0: 0ms;
+  --primitive-duration-100: 100ms;
+  --primitive-duration-180: 180ms;
+  --primitive-duration-200: 200ms;
+  --primitive-easing-ease-out: cubic-bezier(0, 0, 0.58, 1);
   --color-bg-hover: var(--primitive-color-paper-hover);
   --color-bg-pressed: var(--primitive-color-yellow-100);
   --color-bg-canvas: var(--primitive-color-white);
@@ -172,7 +181,30 @@
   --typography-list-title-letter-spacing: 0px;
   --opacity-disabledPhoto: var(--primitive-opacity-muted);
   --effect-metric-card: 0px 1px 2px 0px color-mix(in srgb, #222E54 4%, transparent), 0px 8px 24px 0px color-mix(in srgb, #222E54 6%, transparent);
+  --effect-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);
   --layout-menu-width: var(--primitive-size-232);
   --layout-menu-icon: var(--primitive-size-20);
   --layout-menu-label: var(--primitive-size-15);
+  --layout-menu-collapse-below: var(--primitive-size-1182);
+  --layout-menu-collapsed-width: var(--primitive-size-72);
+  --layout-product-list-width: var(--primitive-size-366);
+  --layout-detail-min-width: var(--primitive-size-584);
+  --motion-menu-open-delay: var(--primitive-duration-100);
+  --motion-menu-close-delay: var(--primitive-duration-200);
+  --motion-menu-transition: var(--primitive-duration-180);
+  --motion-menu-easing: var(--primitive-easing-ease-out);
+  --motion-reduced-duration: var(--primitive-duration-0);
+}
+@media (width < 1182px) {
+  .work-shell {
+    --work-menu-reserved-width: var(--layout-menu-collapsed-width);
+    --work-menu-label-opacity: 0;
+    --work-menu-label-shift: -6px;
+    --work-menu-link-margin: var(--space-related);
+    --work-menu-link-padding: 18px;
+    --work-menu-submenu-visibility: hidden;
+    --work-menu-shadow: var(--effect-menu-overlay);
+    --work-menu-duration: var(--motion-menu-transition);
+    --work-menu-short-opacity: 1;
+  }
 }
