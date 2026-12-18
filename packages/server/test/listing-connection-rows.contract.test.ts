@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import { errorStatus } from "@sellerorder/contracts";
+import { connectionLastPage, connectionPage, connectionProductPage, connectionQuery, connectionRows, connectionSummary, emptyConnectionPage, groupCases, listingFact, type ListingFact } from "./fixtures/listing-connection-rows.ts";
+import { legacyPage } from "./fixtures/work-read.ts";
+
+// 승인 전 공개 읽기 계약/합성 인수 oracle이며 실제 DB/조회/그룹 연결 실행 증거가 아니다.
+const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+const baseline = JSON.parse(readFileSync(new URL("./fixtures/listing-operations-baseline.json", import.meta.url), "utf8")) as {
+  sourceCommit: string; baseline: { sha256: string; operationId?: string; path?: string; method?: string; schema?: string }[];
+};
+const root = "https://sellerorder.invalid/listing-connection-contract";
+const ajv = new Ajv2020({ strict: false, allErrors: true, coerceTypes: false, useDefaults: false, removeAdditional: false });
+const addFormats = createRequire(import.meta.url)("ajv-formats") as FormatsPlugin;
+addFormats(ajv);
+ajv.addSchema({ ...api, $id: root, $schema: "https://json-schema.org/draft/2020-12/schema" });
+const operation = api.paths["/listing-connection-rows"].get;
+const contract = api["x-work-read-contract"].listingConnectionRows;
+function check(name: string, value: unknown, expected = true) {
+  const validate = ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  expect(validate(value), JSON.stringify(validate.errors)).toBe(expected);
+}
+// DB Q03의 순서를 그대로 인수 oracle로 표현한다. 생산용 조회/매핑 구현으로 내보내지 않는다.
+function groupFacts(facts: ListingFact[]) {
+  const groups = new Map<string, ListingFact[]>();
+  for (const fact of facts) {
+    if (fact.seller !== "seller-current" || !fact.active || !fact.permitted) continue;
+    const key = JSON.stringify([fact.seller, fact.source, fact.externalId === null ? "name" : "external", fact.externalId ?? fact.name, fact.option]);
+    const members = groups.get(key) ?? [];
+    members.push(fact);
+    groups.set(key, members);
+  }
+  return [...groups.values()].filter(members => members.some(fact => fact.state === "발견됨" || fact.state === "제안있음"));
+}
+
+describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
+  it("새 ID·대표 권한·화면 추적·읽기 전용과 공통 성공 헤더를 명시한다", () => {
+    expect(operation.operationId).toBe("listListingConnectionRows");
+    expect(operation.security).toEqual([{ SellerSession: [] }]);
+    expect(operation["x-state-changing"]).toBe(false);
+    expect(operation["x-fr-ids"]).toEqual(["FR-004", "FR-016"]);
+    expect(operation["x-screen-ids"]).toEqual(["SCR-05", "SCR-13"]);
+    for (const screen of operation["x-screen-ids"]) expect(api["x-screen-operations"][screen]).toContain("listListingConnectionRows");
+    expect(operation.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    expect(operation.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/ListingConnectionRowPage");
+    expect(Object.keys(api.paths["/listing-connection-rows"])).toEqual(["get"]);
+  });
+  for (const entry of baseline.baseline) it(`고정 d69b546의 ${entry.operationId ?? entry.schema}를 그대로 보존한다`, () => {
+    const value = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!];
+    expect(createHash("sha256").update(JSON.stringify(value)).digest("hex")).toBe(entry.sha256);
+    expect(baseline.sourceCommit).toBe("d69b546ed308a16971b23157eb55e3fcb0a13b90");
+  });
+  it("Listing.id는 저장행 UUID이며 그룹 ID를 쓰기에 연결하지 않는다", () => {
+    expect(api.components.schemas.Listing.properties.id["x-db-source"]).toBe("sales_listings.id");
+    expect(api.components.schemas.ListingPage.properties.items.items.$ref).toBe("#/components/schemas/Listing");
+    expect(contract.listListingsPreserved).toBe(true);
+    expect(contract.groupWritesEnabled).toBe(false);
+    expect(contract.groupWriteGate).toContain("T277-79");
+    expect(contract.groupWriteGate).toContain("fk_277");
+    check("ListingConnectionRow", { ...connectionRows[0], actions: ["updateMapping"] }, false);
+    check("ListingConnectionRow", { ...connectionRows[0], revision: 1 }, false);
+  });
+  it("cursor/limit/snapshot만 받고 제품 필터를 목록에 섞지 않는다", () => {
+    expect(operation.parameters.map((value: { name?: string; $ref?: string }) => value.name ?? value.$ref)).toEqual([
+      "#/components/parameters/Cursor", "#/components/parameters/Limit", "snapshot",
+    ]);
+    const validate = ajv.compile(operation.parameters[2].schema);
+    expect(validate(connectionQuery.snapshot)).toBe(true);
+    expect(validate("")).toBe(false);
+    expect(validate("x".repeat(2049))).toBe(false);
+    expect(api.components.parameters.Limit.schema).toMatchObject({ default: 50, maximum: 100 });
+  });
+  for (const [status, code] of [["400", "INVALID_CURSOR"], ["410", "CURSOR_EXPIRED"], ["503", "TEMPORARILY_UNAVAILABLE"]] as const) {
+    it(`${status} ${code}를 공통 오류/상태와 재사용한다`, () => {
+      expect(operation.responses[status].$ref).toBe(`#/components/responses/Error${status}`);
+      expect(operation["x-error-codes"][status]).toContain(code);
+      expect(errorStatus[code]).toBe(Number(status));
+    });
+  }
+});
+
+describe("DB81 Q03 표시줄 원문·영역·상태 인수 사례", () => {
+  for (const scenario of groupCases) it(scenario.name, () => {
+    const groups = groupFacts(scenario.facts);
+    expect(groups).toHaveLength(scenario.total);
+    expect(groups.map(group => group.length).sort()).toEqual(scenario.members);
+  });
+  it("혼합 상태와 영향 주문 수는 구성행 전체를 보존하고 고유 상품주문을 센다", () => {
+    const groups = groupFacts([
+      listingFact({ orderIds: ["order-1", "order-2"] }),
+      listingFact({ id: "listing-2", state: "연결됨", orderIds: ["order-2", "order-3"] }),
+      listingFact({ id: "listing-3", state: "재확인필요", orderIds: ["order-4"] }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(new Set(groups[0]!.map(fact => fact.state))).toEqual(new Set(connectionRows[0]!.mappingStates));
+    expect(new Set(groups[0]!.flatMap(fact => fact.orderIds)).size).toBe(connectionRows[0]!.waitingOrderCount);
+    expect(groups[0]!.length).toBe(connectionRows[0]!.memberCount);
+    expect(contract.pipeline).toBe("current_authorization_active_snapshot_then_group_then_any_discovered_or_suggested_then_sort_then_page");
+  });
+  for (const row of connectionRows) it(`표시줄 ${row.id}의 실제 OpenAPI 스키마를 검증한다`, () => check("ListingConnectionRow", row));
+  for (const identity of [
+    { kind: "external_product_id", externalProductId: null, productNameRaw: null, optionText: "" },
+    { kind: "external_product_id", externalProductId: "same", productNameRaw: "same", optionText: "" },
+    { kind: "product_name", externalProductId: "same", productNameRaw: "same", optionText: "" },
+    { kind: "product_name", externalProductId: null, productNameRaw: null, optionText: "" },
+  ]) it(`잘못된 식별 영역 조합 ${JSON.stringify(identity)}를 거절한다`, () => check("ListingConnectionIdentity", identity, false));
+  for (const states of [["재확인필요"], ["연결됨", "재확인필요"], [], ["발견됨", "발견됨"]]) {
+    it(`연결 필요 존재/고유 상태 조건 ${JSON.stringify(states)}를 검증한다`, () => check("ListingConnectionRow", { ...connectionRows[0], mappingStates: states }, false));
+  }
+  it("빈 옵션·빈 외부ID 원문을 NULL로 바꾸지 않고 별개 영역을 유지한다", () => {
+    check("ListingConnectionIdentity", { kind: "external_product_id", externalProductId: "", productNameRaw: null, optionText: "" });
+    check("ListingConnectionIdentity", { kind: "product_name", externalProductId: null, productNameRaw: "", optionText: "" });
+    expect(groupFacts([listingFact({ externalId: "" }), listingFact({ externalId: null, name: "" })])).toHaveLength(2);
+  });
+});
+
+describe("동일 snapshot의 목록·페이지·제품 뼈대 전체 수", () => {
+  it("6개 저장행을3줄로 묶고2줄/1줄 페이지와 전체 수3을 일치시킨다", () => {
+    check("ListingConnectionRowPage", connectionPage);
+    check("ListingConnectionRowPage", connectionLastPage);
+    check("ProductPage", connectionProductPage);
+    const allRows = [...connectionPage.items, ...connectionLastPage.items];
+    expect(new Set(allRows.map(row => row.id)).size).toBe(connectionSummary.totalCount);
+    expect(allRows.reduce((sum, row) => sum + row.memberCount, 0)).toBe(6);
+    expect(connectionPage.connectionSummary).toEqual(connectionLastPage.connectionSummary);
+    expect(connectionProductPage.connectionSummary).toEqual(connectionPage.connectionSummary);
+    expect(connectionPage.asOf).toBe(connectionPage.connectionSummary.asOf);
+    expect(connectionLastPage.hasMore).toBe(connectionLastPage.nextCursor !== null);
+  });
+  it("제품 검색 결과0/표시 기간/페이지와 무관하게 seller 전체 요약을 보존한다", () => {
+    check("ProductPage", { ...connectionProductPage, items: [] });
+    expect(connectionProductPage.connectionSummary.totalCount).toBe(3);
+    expect(contract.productFiltersAffectTotal).toBe(false);
+    expect(contract.sharedSnapshot).toBe("summary_snapshot_token_with_same_asOf_total_and_rows");
+    expect(api["x-work-read-contract"].newWriterRequired.listProducts).toEqual(["ProductPage.connectionSummary"]);
+    check("ProductPage", legacyPage); // 구 응답의 생략은 미지원이며0으로 소급하지 않는다.
+  });
+  it("빈 전체 집합과 음수/안전 정수 초과 전체 수를 구별한다", () => {
+    check("ListingConnectionRowPage", emptyConnectionPage);
+    check("ListingConnectionSummary", { ...connectionSummary, totalCount: -1 }, false);
+    check("ListingConnectionSummary", { ...connectionSummary, totalCount: Number.MAX_SAFE_INTEGER + 1 }, false);
+    check("ListingConnectionSummary", { ...connectionSummary, snapshot: "" }, false);
+    check("ListingConnectionRow", { ...connectionRows[0], memberCount: 0 }, false);
+  });
+  it("초안 입력과 읽기/그룹 쓰기의 별도 승인 경계를 기록한다", () => {
+    expect(api["x-work-read-contract"].db).toMatchObject({ head: "1e42442fe28c33a9417a6bcff8cdd529c00542f5", observedState: "MERGED", mergeCommit: "ac2efdbad3a214260686272da5108018274114d1", review: "R111" });
+    expect(api["x-work-read-contract"].planning).toMatchObject({ head: "e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256", observedState: "MERGED", mergeCommit: "bdd5e3b5d8e515d587f9dd90b45284e74168157f" });
+    expect(contract.listingIdMeaning).toBe("sales_listings_id_storage_uuid");
+  });
+});
