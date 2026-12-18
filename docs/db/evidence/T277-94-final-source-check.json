@@ -1,0 +1,21 @@
+{
+  "검증코드": "c08110611fc1e7de9f8a2b379abe71d628ab8ecd",
+  "V2기록": "T277-94-salt-v2-02.json",
+  "명령수": 32,
+  "실패": 0,
+  "엔진": "PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit",
+  "소스파일수": 254,
+  "소스차이": [],
+  "승인migration수": 12,
+  "승인migration차이": [],
+  "신규migration": "20261219030000_read_snapshot_fingerprint_salt.sql",
+  "신규migrationSHA256": "48ca349b729d93c22b74766b745d7a3e0d39f929588e4d89c927adf17e509f94",
+  "전체V2실행": 2,
+  "같은사유재실행": 1,
+  "한계": [
+    "BE 실제 HTTP/DB 인수 미실행",
+    "공동 PR URL/최종 head CI7잡 미완료",
+    "개발 총괄 독립 DB 검수 미완료",
+    "운영 실행 미실행"
+  ]
+}
