@@ -279,6 +279,14 @@ test("터치 1024에서 버튼 토글·바깥 탭·선택·Esc 뒤 첫 아이콘
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await touch.keyboard.press("Tab");
+    await touch.keyboard.press("Tab");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await touch.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await touch.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await menu(touch).getByRole("link", { name: "홈, 긴급 103건", exact: true }).tap();
     await expect(touch).toHaveURL(/\/$/);
     await expect(menu(touch)).toHaveAttribute("data-open", "false");
