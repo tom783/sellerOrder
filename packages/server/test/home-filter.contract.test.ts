@@ -10,6 +10,8 @@ import { errorStatus } from "@sellerorder/contracts";
 import { allProducts, connectionSummary, date, dispatchFacts, dispatchPage, expectedProductIds, fact, mappingTarget, partialSummary, productPage, queries, remainingTasks, snapshot, summary, taskFacts, taskPage, urgentTasks, zeroSummary, type TaskFact } from "./fixtures/home-filter.ts";
 import { asOf, known, legacyPage, uncollected } from "./fixtures/work-read.ts";
 import { claimReadDelayed, jobConfirmationTimedOut, orderCollectionDelayed, readScopeFacts, unscopedConnection } from "./fixtures/home-task-target-scope.ts";
+import { snapshotFailure, snapshotTimes } from "./fixtures/home-snapshot.ts";
+import { beforeSnapshotResponses } from "./fixtures/home-snapshot-compatibility.ts";
 
 // 공개 계약의 호환 대조다. 실제 라우트·DB·화면 검증을 대신하지 않는다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -233,18 +235,24 @@ describe("관측 상태와 schema 경계", () => {
 type ProductQuery = NonNullable<operations["listProducts"]["parameters"]["query"]>;
 // 불투명 cursor의 서버 registry를 흉내 낸 계약 mock. token에 query/PII를 인코딩하지 않는다.
 function productMock() {
-  const cursors = new Map<string, { scope: string; offset: number }>();
+  const cursors = new Map<string, { scope: string; offset: number; snapshot: string }>();
+  const snapshots = new Map([[snapshot, asOf]]);
   let serial = 0;
-  return (query: ProductQuery, auth: "owner" | "none" | "denied" = "owner", permission = "current", expired = false) => {
+  return (query: ProductQuery, auth: "owner" | "none" | "denied" = "owner", permission = "current", expired = false, readAt = asOf, currentAmount = 900): { status: number; code?: string; page?: S["ProductPage"] } => {
     if (auth === "none") return { status: 401, code: "UNAUTHENTICATED" };
     if (auth === "denied") return { status: 403, code: "OWNER_REQUIRED" };
     const q = query.q?.trim().normalize("NFC").toLowerCase();
     if (q === "" || query.homeSnapshot && !query.homeFilter) return { status: 400, code: "BAD_REQUEST" };
-    if (expired) return { status: 410, code: "CURSOR_EXPIRED" };
-    if (query.homeSnapshot !== undefined && query.homeSnapshot !== snapshot) return { status: 400, code: "INVALID_CURSOR" };
-    const scope = JSON.stringify([permission, q, query.homeFilter, query.sort, query.salesChannel, query.groupBy, query.from, query.to, snapshot]);
     const cursor = query.cursor ? cursors.get(query.cursor) : null;
+    if (query.cursor && !cursor || query.homeSnapshot && !snapshots.has(query.homeSnapshot) || cursor && query.homeSnapshot && cursor.snapshot !== query.homeSnapshot) return { status: 400, code: "INVALID_CURSOR" };
+    const token = query.homeSnapshot ?? cursor?.snapshot ?? `opaque-home-${++serial}`;
+    const initialAsOf = snapshots.get(token) ?? readAt;
+    snapshots.set(token, initialAsOf);
+    const scope = JSON.stringify([permission, q, query.homeFilter, query.sort, query.salesChannel, query.groupBy, query.from, query.to, token]);
     if (query.cursor && (!cursor || cursor.scope !== scope)) return { status: 400, code: "INVALID_CURSOR" };
+    const failure = snapshotFailure(readAt, initialAsOf);
+    if (failure) return failure;
+    if (expired) return { status: 410, code: "CURSOR_EXPIRED" };
     const memberIds = query.homeFilter === "today_dispatch"
       ? new Set(todayRows().flatMap(row => row.orders.filter(order => order.included && !order.moved).map(order => order.productId)))
       : new Set(normalized.filter(row => row.urgent === (query.homeFilter === "urgent")).flatMap(row => row.products.map(product => product.productId)));
@@ -252,14 +260,42 @@ function productMock() {
     const offset = cursor?.offset ?? 0, limit = query.limit ?? 50;
     const hasMore = offset + limit < rows.length;
     const nextCursor = hasMore ? `opaque-page-${++serial}` : null;
-    if (nextCursor) cursors.set(nextCursor, { scope, offset: offset + limit });
-    const page = { ...productPage(query.homeFilter!), items: rows.slice(offset, offset + limit), nextCursor, hasMore };
-    page.homeSelection!.total = known(rows.length);
+    if (nextCursor) cursors.set(nextCursor, { scope, offset: offset + limit, snapshot: token });
+    const items = rows.slice(offset, offset + limit).map(row => ({ ...row, revenue: { ...row.revenue, asOf: readAt, salesAmount: { amount: currentAmount, currency: "KRW" as const }, period: query.from ? { ...row.revenue.period, from: query.from, to: query.to! } : row.revenue.period } }));
+    const page = { ...productPage(query.homeFilter!), asOf: readAt, items, nextCursor, hasMore };
+    page.homeSelection = { ...page.homeSelection!, snapshot: token, asOf: initialAsOf, date: kstDate(initialAsOf), total: { ...known(rows.length), asOf: initialAsOf } };
     return { status: 200, page };
   };
 }
 
 describe("검색+단일 조건+cursor 계약 mock", () => {
+  it("R146 같은 homeSnapshot의 임의 기간 매출·응답 시각은 현재 읽기이고 집합·순서·homeSelection 기준은 고정한다", () => {
+    const read = productMock(), first = read(queries.products);
+    const currentQuery = { ...queries.products, from: "2026-12-01T00:00:00Z", to: "2026-12-02T00:00:00Z" };
+    const current = read(currentQuery, "owner", "current", false, snapshotTimes.current, 7000);
+    check("ProductPage", current.page);
+    expect(current.page!.items.map(row => row.id)).toEqual(first.page!.items.map(row => row.id));
+    expect(current.page!.workSort).toEqual(first.page!.workSort);
+    expect(current.page!.homeSelection).toEqual(first.page!.homeSelection);
+    expect(current.page!.asOf).toBe(snapshotTimes.current);
+    expect(current.page!.homeSelection!.asOf).toBe(asOf);
+    expect(current.page!.items[0]!.revenue.salesAmount!.amount).toBe(7000);
+    expect(first.page!.items[0]!.revenue.salesAmount!.amount).toBe(900);
+    expect(current.page!.items[0]!.revenue.period.from).toBe(currentQuery.from);
+    expect(current.page!.items[0]!.revenue.asOf).toBe(snapshotTimes.current);
+    const next = read({ ...currentQuery, cursor: current.page!.nextCursor! }, "owner", "current", false, snapshotTimes.beforeExpiry, 8000);
+    expect(next.page!.asOf).toBe(snapshotTimes.beforeExpiry);
+    expect(next.page!.homeSelection!.asOf).toBe(asOf);
+    expect(read({ ...currentQuery, cursor: next.page!.nextCursor ?? current.page!.nextCursor! }, "owner", "current", false, snapshotTimes.expiry)).toEqual({ status: 410, code: "CURSOR_EXPIRED" });
+    expect(read(currentQuery, "owner", "current", false, snapshotTimes.beforeTombstoneEnd)).toEqual({ status: 410, code: "CURSOR_EXPIRED" });
+    expect(read(currentQuery, "owner", "current", false, snapshotTimes.afterTombstone)).toEqual({ status: 400, code: "INVALID_CURSOR" });
+    expect(read({ ...currentQuery, homeSnapshot: "never-issued" }, "owner", "current", false, snapshotTimes.expiry)).toEqual({ status: 400, code: "INVALID_CURSOR" });
+    const restarted = read({ ...currentQuery, homeSnapshot: undefined }, "owner", "current", false, snapshotTimes.afterTombstone, 9000);
+    expect(restarted.status).toBe(200);
+    expect(restarted.page!.homeSelection!.snapshot).not.toBe(snapshot);
+    expect(restarted.page!.homeSelection!.asOf).toBe(snapshotTimes.afterTombstone);
+    expect(restarted.page!.items[0]!.revenue.salesAmount!.amount).toBe(9000);
+  });
   for (const homeFilter of ["urgent", "today_dispatch", "remaining_todos"] as const) it(`${homeFilter}의125상품을 급한 순·동률 ID·부분금액 순서로 끝까지 읽는다`, () => {
     const read = productMock();
     const query: ProductQuery = { ...queries.products, homeFilter };
@@ -318,7 +354,7 @@ describe("T277-85 기존 홈·상품 공개 계약 호환", () => {
       const value = operation.parameters.find((parameter: { $ref?: string; name?: string }) => (parameter.$ref ?? parameter.name) === entry.key);
       expect(digest(value), entry.key).toBe(entry.sha256);
     }
-    expect(digest(operation.responses)).toBe(baseline.productResponse);
+    expect(digest(beforeSnapshotResponses(operation.responses))).toBe(baseline.productResponse);
     expect(api.components.schemas.ProductPage.required).toEqual(baseline.productRequired);
   });
 });
@@ -356,6 +392,21 @@ describe("R141 대상의 종류 제약과 상품 옵션 중복 의미", () => {
 });
 
 describe("R145 연결 대상 범위와 이전 응답 호환", () => {
+  it("R146 파일 양식 변경은 연결당 한 줄이며 file 분기·필드·schema를 제공하지 않는다", () => {
+    const base = { ...orderCollectionDelayed, target: unscopedConnection, processingAction: "connection_file_format", reason: "판매처 파일 양식 변경" };
+    const rows = normalize([
+      fact(base, { evidenceId: "format-evidence-first", normalizedCause: "file_format_changed" }),
+      fact(base, { evidenceId: "format-evidence-second", normalizedCause: "file_format_changed" }),
+    ]);
+    expect(rows).toHaveLength(1);
+    check("HomeTask", rows[0]);
+    expect(rows[0]!.target).not.toHaveProperty("scope");
+    expect(api.components.schemas.HomeTaskConnectionScope.oneOf.map((branch: { properties: { kind: { const: string } } }) => branch.properties.kind.const)).toEqual(["read", "job"]);
+    expect(api.components.schemas.HomeTaskTarget.properties.fileKind).toBeUndefined();
+    expect(api.components.schemas.HomeTaskFileScope).toBeUndefined();
+    check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "file", fileKind: "order_import" } }, false);
+    expect(normalize([fact(base), fact({ ...base, target: { ...unscopedConnection, id: "connection-other" } })])).toHaveLength(2);
+  });
   it("같은 연결의 주문 수집 지연과 클레임 조회 지연을 두 줄로 유지하고 같은 범위 근거만 합친다", () => {
     const rows = normalize(readScopeFacts);
     expect(rows).toEqual([orderCollectionDelayed, claimReadDelayed]);

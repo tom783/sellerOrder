@@ -244,7 +244,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. 같은 cursor 연속 페이지는 asOf와 정렬 기준 기간/키를 유지하고 시간 경과·매출/할 일 변경만으로 자리를 바꾸지 않는다. 새 조회는 cursor 없이 명시 새로고침. 잘못된 cursor400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재동기화. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다. */
+        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. homeFilter 없는 기존 cursor 연속 페이지의 asOf·정렬 기준 기간/키는 유지한다. homeFilter가 있으면 homeSnapshot은 집합·순서만 고정하고 표시 매출과 이 페이지의 asOf는 요청 시점의 현재 읽기이며 homeSelection.asOf로 소급하지 않는다. 현재 표시 매출 변경으로 고정 순서를 바꾸지 않는다. 같은 homeSnapshot의 새 from/to는 cursor 없이 첫 페이지부터 읽는다. 홈 snapshot/cursor는 최초 DB asOf+900초 비연장, expires_at+24시간까지 확인되는 만료410·그 뒤 확인 불가400이며 두 경우 token/cursor를 버리고 같은 필터로 첫 페이지를 다시 읽는다. 홈 범위 밖400과 일반 cursor의 기존 보존 시간은 유지한다. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다. */
         ProductPage: {
             /** @description homeFilter 지정 시 새 공급자에서 필수이며 q/기존 필터 적용 뒤 고유 상품 전체 수·같은 home snapshot을 반환한다. 기존 요청/구 응답은 생략을 유지한다. connectionSummary는 homeFilter와 무관한 기존 전체 연결 필요 표시줄 수를 그대로 제공한다. */
             homeSelection?: components["schemas"]["HomeProductSelection"];
@@ -257,11 +257,11 @@ export interface components {
             connectionSummary?: components["schemas"]["ListingConnectionSummary"];
             /**
              * Format: date-time
-             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             * @description RFC 3339 UTC Z. homeFilter가 있으면 표시 매출을 읽은 현재 요청 시각이며 homeSelection.asOf의 최초 시각과 다를 수 있다. 일반 목록의 기존 snapshot 의미는 유지한다.
              */
             asOf: string;
         };
-        /** @description homeFilter 지정 시 새 공급자에서 필수. total은 검색 q와 기존 상품 필터를 AND 적용한 조건 안의 중복 없는 상품 수이며 처리 줄 수·영향 주문 수와 다르다. unrelatedTodos는 검색과 독립인 summary의 해당 seller 전체 값이고 today_dispatch에서는 비표시이므로 null이다. 확인된 0의 줄만 숨기며 미확인을 0으로 숨기지 않는다. date는 첫 home snapshot의 KST 날짜로 표시 from/to와 독립이다. 구 응답의 필드 생략은 미지원이며 빈 결과가 아니다. */
+        /** @description homeFilter 지정 시 새 공급자에서 필수. total은 검색 q와 기존 상품 필터를 AND 적용한 조건 안의 중복 없는 상품 수이며 처리 줄 수·영향 주문 수와 다르다. unrelatedTodos는 검색과 독립인 summary의 해당 seller 전체 값이고 today_dispatch에서는 비표시이므로 null이다. 확인된 0의 줄만 숨기며 미확인을 0으로 숨기지 않는다. date와 이 객체의 asOf는 최초 home snapshot 기준으로 표시 from/to와 독립이다. listProducts의 표시 매출·ProductPage.asOf는 현재 요청의 읽기이며 여기의 asOf로 소급하지 않는다. 구 응답의 필드 생략은 미지원이며 빈 결과가 아니다. */
         HomeProductSelection: {
             filter: components["schemas"]["HomeFilter"];
             snapshot: string;
@@ -908,7 +908,7 @@ export interface components {
             claim: components["schemas"]["CountObservation"];
         };
         /**
-         * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이며 연결·실행기는 판매처 연결과 실행기 일에만 쓴다.
+         * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이다. R144 발주서 업로드 사람 확인 초과는 batch 정본·상품 연관을 유지하면서 연결·실행기에 속한다. 복수 업무 정본 대상을 임의 한 category로 고정하지 않는다.
          * @enum {string}
          */
         HomeTaskCategory: "발주·상품" | "송장" | "연결·실행기" | "클레임";
@@ -955,7 +955,7 @@ export interface components {
             listingIdentity: components["schemas"]["ListingConnectionIdentity"] | null;
             scope?: components["schemas"]["HomeTaskConnectionScope"];
         } & (unknown & unknown);
-        /** @description 연결 대상의 종류별 범위. 수집 지연은 read, 판매처 작업 사람 확인 대기 초과는 job이다. 정확히 한 종류만 허용한다. file 분기는 승인 파일 종류와 저장 원천이 없는 현재 초안에서 미확정이며 T277-89 수렴 전 이 보강을 완결된 계약으로 인수하지 않는다. */
+        /** @description R146 연결 범위. 수집 지연은 read, 기존 Job.kind와 connection 근거가 있는 판매처 작업 사람 확인 초과는 job이다. 정확히 한 종류만 허용한다. 파일 양식 변경은 연결당 한 줄로 세고 scope를 생략한다. file 분기와 fileKind는 T277-91 정본 후속이며 제공하지 않는다. */
         HomeTaskConnectionScope: {
             /** @constant */
             kind: "read";
@@ -996,7 +996,7 @@ export interface components {
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
         };
-        /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 행/합계 period=페이지 period, Revenue.asOf와 snapshot의 평가 경계가 같고 수집 시각으로 오인하지 않는다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
+        /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {
             items: components["schemas"]["HomeProductSalesRow"][];
             nextCursor: string | null;
@@ -1109,7 +1109,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+        /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다. */
         HomeSnapshot: string;
         /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
         Cursor: string;
@@ -1118,7 +1118,7 @@ export interface components {
         From: string;
         /** @description 기간 끝(미포함). from과 함께 지정. */
         To: string;
-        /** @description 상품별 판매 읽기 전용 불투명 snapshot token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 첫 요청은 현재 권한/활성 상품·결제/클레임·유효 공급가·기간·기존 정렬 키·행/합계를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간, 둘 다 생략하면 첫 snapshot.asOf의 KST 오늘 포함30일이다. 이후 token/cursor에서 기간 생략은 기존 고정 기간을 유지하며 명시한 기간/정렬이 다르면400 INVALID_CURSOR다. 현재 인가/가림/활성은 매 요청 재검사하고 범위 변경/잘못된 token400, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재조회다. 신규 TTL/PII 사본/일반 로그 복제 없음. */
+        /** @description R146/R147 판매 읽기 전용 불투명 token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 처음 표시한 기간의 상품·결제/클레임·유효 공급가·정렬·행·합계·asOf를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간이며 생략은 첫 asOf의 KST 오늘 포함30일이다. 후속 기간 생략은 고정 기간을 유지하고 다른 기간/정렬·현재 인가/가림/활성 범위·token/cursor 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초 만료이며 요청·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·PII/일반 로그 규범은 바꾸지 않는다. */
         ProductSalesSnapshot: string;
     };
     requestBodies: never;
@@ -1132,7 +1132,7 @@ export interface operations {
             query?: {
                 /** @description DEC-039 단일 조건. q·기존 상품 필터와 AND 적용하고 전체 모집단에서 고유 상품을 고른 뒤 기존 sort로 정렬·페이지화한다. 생략은 기존 동작이며 해제/조건 변경 시 cursor 없이 다시 요청한다. 긴급·남은 할 일은 HomeTask 처리 줄의 전체 상품 연관, 오늘 발주는 KST 오늘 차수의 포함 상품주문(보낼·보냄 모두)에 근거한다. 표시 배열100개/현재 페이지/집계 숫자로 상품 집합을 역산하지 않는다. */
                 homeFilter?: components["schemas"]["HomeFilter"];
-                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1167,10 +1167,12 @@ export interface operations {
                     "application/json": components["schemas"]["ProductPage"];
                 };
             };
+            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -1450,7 +1452,7 @@ export interface operations {
     getHomeSummary: {
         parameters: {
             query?: {
-                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
             };
             header?: never;
@@ -1470,9 +1472,11 @@ export interface operations {
                     "application/json": components["schemas"]["HomeSummary"];
                 };
             };
+            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -1487,7 +1491,7 @@ export interface operations {
                 scope?: "all" | "unrelated";
                 /** @description 종류별 칸을 열 때 사용한다. 각 처리 줄은 정확히 한 종류에 속한다. */
                 category?: components["schemas"]["HomeTaskCategory"];
-                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1510,9 +1514,11 @@ export interface operations {
                     "application/json": components["schemas"]["HomeTaskPage"];
                 };
             };
+            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -1521,7 +1527,7 @@ export interface operations {
     listHomeDispatches: {
         parameters: {
             query?: {
-                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1544,9 +1550,11 @@ export interface operations {
                     "application/json": components["schemas"]["HomeDispatchPage"];
                 };
             };
+            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -1561,7 +1569,7 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 기존 listProducts와 동일. 생략/urgent_first는 기존 긴급 우선·등록 시각·id, registered는 등록 시각·id, work_priority는 기존 고정30일 금액·NFC 이름·id 정렬이다. 표시 기간으로 급한 순 금액을 바꾸지 않는다. 신규 정렬을 만들지 않는다. */
                 sort?: "urgent_first" | "registered" | "work_priority";
-                /** @description 상품별 판매 읽기 전용 불투명 snapshot token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 첫 요청은 현재 권한/활성 상품·결제/클레임·유효 공급가·기간·기존 정렬 키·행/합계를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간, 둘 다 생략하면 첫 snapshot.asOf의 KST 오늘 포함30일이다. 이후 token/cursor에서 기간 생략은 기존 고정 기간을 유지하며 명시한 기간/정렬이 다르면400 INVALID_CURSOR다. 현재 인가/가림/활성은 매 요청 재검사하고 범위 변경/잘못된 token400, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재조회다. 신규 TTL/PII 사본/일반 로그 복제 없음. */
+                /** @description R146/R147 판매 읽기 전용 불투명 token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 처음 표시한 기간의 상품·결제/클레임·유효 공급가·정렬·행·합계·asOf를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간이며 생략은 첫 asOf의 KST 오늘 포함30일이다. 후속 기간 생략은 고정 기간을 유지하고 다른 기간/정렬·현재 인가/가림/활성 범위·token/cursor 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초 만료이며 요청·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·PII/일반 로그 규범은 바꾸지 않는다. */
                 salesSnapshot?: components["parameters"]["ProductSalesSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1584,9 +1592,11 @@ export interface operations {
                     "application/json": components["schemas"]["HomeProductSalesPage"];
                 };
             };
+            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
