@@ -13,12 +13,13 @@ parser.add_argument("label")
 parser.add_argument("--record", action="store_true")
 parser.add_argument("--v2", action="store_true")
 parser.add_argument("--pg-source", help="깨진 전역 경로 대신 이 PG17 설치의 task 전용 사본 사용")
+parser.add_argument("--task", choices=["T277-89", "T277-94"], default="T277-89")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
 if args.v2:
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(), "V2는 clean source만 허용"
-root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-t27789-", dir="/tmp"))
+root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-" + args.task.lower() + "-", dir="/tmp"))
 (root / "socket").mkdir()
 env = {**os.environ, "DB_VERIFY_ISOLATED": "1", "EXTERNAL_SERVICES_MODE": "mock", "PGHOST": str(root / "socket")}
 env["GITHUB_STEP_SUMMARY"] = str(root / "static-summary.md")
@@ -38,7 +39,7 @@ if args.pg_source:
     actual_share = subprocess.check_output([str(target_bin / "pg_config"), "--sharedir"], text=True).strip()
     assert Path(actual_share, "postgres.bki").exists(), "task 전용 PG 재배치 실패"
     env["PATH"] = str(target_bin) + os.pathsep + env["PATH"]
-log = repo / f"docs/db/evidence/T277-89-{args.label}.log"
+log = repo / f"docs/db/evidence/{args.task}-{args.label}.log"
 record = log.with_suffix(".json")
 assert not log.exists(), "기존 증거 덮어쓰기 금지"
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
@@ -89,7 +90,7 @@ try:
     if args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
     else:
-        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"]:
+        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts"] if args.task == "T277-94" else []):
             run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script])
     run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])
     run(["pnpm", "--filter", "@sellerorder/db", "db:types:check"])

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { environment, outcome, blocked } from "./g11-test-env.ts";
 import { fixture, templateContext } from "./supplier-template-test.ts";
-import { id, insert } from "./g11-fixture.ts";
+import { id, insert as baseInsert } from "./g11-fixture.ts";
 
 const e = await environment("readsnapshot");
+const insert: typeof baseInsert = (db, table, values) => baseInsert(db, table, table === "read_snapshots" ? { request_fingerprint_salt: randomBytes(32), ...values } : values);
+const saltedHash = (salt: Buffer, value: string) => createHash("sha256").update("sellerOrder.read-request.v2\0").update(salt).update(value, "utf8").digest();
 const hash = (v: string) => createHash("sha256").update(v).digest();
 const revenue = (amount: number | null, cost: number | null = null) => ({ sales_amount: amount, supply_cost_amount: cost, sales_less_supply_cost: cost === null || amount === null ? null : amount - cost, unknown_amount_count: amount === null ? 1 : 0, missing_cost_sale_count: cost === null ? 1 : 0, cancel_count: 0, return_count: 0, stale: false });
-const salesFingerprint = (from: Date, to: Date, sort: string) => hash(JSON.stringify({ operation: "listHomeProductSales", from: from.toISOString(), to: to.toISOString(), sort }));
+const salesFingerprint = (from: Date, to: Date, sort: string, salt: Buffer) => saltedHash(salt,JSON.stringify(["sellerOrder.read-request", 2, "listHomeProductSales", null, null, from.toISOString(), to.toISOString(), null, null, sort, null, null, null, null]));
 try {
   await e.migrate();
   const db = await e.client(), app = await e.client("sellerorder_app"), cleanup = await e.client("sellerorder_cleanup");
@@ -55,8 +57,8 @@ try {
   async function complete(snapshot: string, sales = false) {
     const tokens: Record<string, string> = {};
     for (const kind of sales ? ["product_sales"] : ["home"]) {
-      const period = sales ? (await app.query("SELECT display_from,display_to FROM read_snapshots WHERE id=$1", [snapshot])).rows[0] : null;
-      tokens[kind] = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind, ...(period ? { request_digest: salesFingerprint(period.display_from, period.display_to, "urgent_first"), sort: "urgent_first" } : {}) });
+      const period = sales ? (await app.query("SELECT display_from,display_to,request_fingerprint_salt FROM read_snapshots WHERE id=$1", [snapshot])).rows[0] : null;
+      tokens[kind] = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind, ...(period ? { request_digest: salesFingerprint(period.display_from, period.display_to, "urgent_first", period.request_fingerprint_salt), sort: "urgent_first" } : {}) });
     }
     if (!sales) tokens.listing_connection_rows = (await app.query("SELECT connection_token_id FROM read_snapshots WHERE id=$1", [snapshot])).rows[0].connection_token_id;
     for (const dataset of sales ? ["products", "sales"] : ["products", "tasks", "dispatches"])
@@ -69,7 +71,7 @@ try {
   async function clockBoundary(snapshot: string | string[], secondsUntilExpiry: number) {
     const roots = Array.isArray(snapshot) ? snapshot : [snapshot];
     await db.query("BEGIN"); await db.query("ALTER TABLE read_snapshots DISABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
-    await db.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()+$2*interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '900 seconds',expires_at=t.v FROM t WHERE id=ANY($1::uuid[])", [roots, secondsUntilExpiry]);
+    await db.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()+$2*interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '900 seconds',expires_at=t.v,forget_at=t.v+interval '86400 seconds' FROM t WHERE id=ANY($1::uuid[])", [roots, secondsUntilExpiry]);
     await db.query("UPDATE read_snapshot_tokens t SET expires_at=s.expires_at,forget_at=s.expires_at+interval '86400 seconds' FROM read_snapshots s WHERE s.id=ANY($1::uuid[]) AND t.snapshot_id=s.id", [roots]);
     await db.query("ALTER TABLE read_snapshots ENABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard"); await db.query("COMMIT");
   }
@@ -112,10 +114,12 @@ try {
 
   await begin(); await negative("23514", () => insert(app, "read_snapshot_products", productRow(snapshot)));
   const requestFrom = new Date("2026-11-01T00:00:00Z"), requestTo = new Date("2026-12-01T00:00:00Z");
-  const fingerprint = (scope: string, from: Date, to: Date, q = "상품") => hash(JSON.stringify({ operation: "listProducts", scope, from: from.toISOString(), to: to.toISOString(), q, sort: "work_priority", homeFilter: "urgent" }));
+  const requestSalt = (await app.query("SELECT request_fingerprint_salt FROM read_snapshots WHERE id=$1", [snapshot])).rows[0].request_fingerprint_salt as Buffer;
+  const fingerprint = (scope: string, from: Date, to: Date, q = "상품") => saltedHash(requestSalt, JSON.stringify(["sellerOrder.read-request", 2, "listProducts", scope, q, from.toISOString(), to.toISOString(), null, null, "work_priority", "urgent", null, null, null]));
   const request = fingerprint(tokens.home!, requestFrom, requestTo);
   const cursor = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: snapshot, kind: "listProducts", scope_token_id: tokens.home, request_digest: request, period_from: requestFrom, period_to: requestTo, sort: "work_priority", after_position: 1 });
-  const scrRequest = hash(`SCR-05/${tokens.listing_connection_rows}`);
+  const scrSalt = (await app.query("SELECT request_fingerprint_salt FROM read_snapshots WHERE id=$1", [connectionSnapshot])).rows[0].request_fingerprint_salt as Buffer;
+  const scrRequest = saltedHash(scrSalt, JSON.stringify(["sellerOrder.read-request", 2, "listListingConnectionRows", tokens.listing_connection_rows, null, null, null, null, null, null, null, null, null, null]));
   const scrCursor = await insert(app, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: connectionSnapshot, kind: "listListingConnectionRows", scope_token_id: tokens.listing_connection_rows, request_digest: scrRequest, after_position: 1 });
   assert.equal((await lock(scrCursor, "listListingConnectionRows", hash("인가판"), scrRequest)).rows[0].snapshot_id, connectionSnapshot);
   const original = (await lock(tokens.home!)).rows[0];
@@ -142,7 +146,7 @@ try {
   assert.equal((await app.query("SELECT product_name FROM read_snapshot_products WHERE snapshot_id=$1", [snapshot])).rows[0].product_name, "공급가 상품");
   assert.equal((await app.query("SELECT sum((display_revenue->>'sales_less_supply_cost')::numeric)::text n FROM read_snapshot_products WHERE snapshot_id=$1", [sales])).rows[0].n, "4000");
   const firstSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
-  await lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(firstSales.period_from, firstSales.period_to, firstSales.sort)); assert.equal((await lock(tokens.home!)).rows[0].expires_at.getTime(), original.expires_at.getTime()); await app.query("ROLLBACK");
+  await lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(firstSales.period_from, firstSales.period_to, firstSales.sort, firstSales.request_fingerprint_salt)); assert.equal((await lock(tokens.home!)).rows[0].expires_at.getTime(), original.expires_at.getTime()); await app.query("ROLLBACK");
   process.stdout.write("통과 RS03 완결 누락 commit 원자 거부·요청 기간 sales 행/합계 고정·home 순서와 별도 읽기 시계\n");
 
   await begin();
@@ -175,7 +179,7 @@ try {
   await begin(); await app.query("SELECT set_config('app.user_id',$1,true)", [b.user]); await negative("22023", () => lock(tokens.home!)); await app.query("ROLLBACK");
   await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(1) n")).rows[0].n, 1); await cleanup.query("COMMIT");
   const tombstone = (await db.query("SELECT snapshot_id,scope_token_id,request_digest,period_from,period_to,sort,after_position,octet_length(scope_digest) digest_bytes FROM read_snapshot_tokens WHERE id=$1", [cursor])).rows[0];
-  assert.deepEqual(tombstone, { snapshot_id: null, scope_token_id: tokens.home, request_digest: request, period_from: requestFrom, period_to: requestTo, sort: "work_priority", after_position: null, digest_bytes: 32 });
+  assert.deepEqual(tombstone, { snapshot_id: snapshot, scope_token_id: tokens.home, request_digest: request, period_from: requestFrom, period_to: requestTo, sort: "work_priority", after_position: null, digest_bytes: 32 });
   await begin();
   const binding = (await app.query("SELECT * FROM so_read_cursor_binding($1,'listProducts',$2)", [cursor, hash("인가판")])).rows[0];
   const restored = fingerprint(binding.scope_token_id, binding.period_from, binding.period_to);
@@ -185,16 +189,17 @@ try {
   await negative("22023", () => app.query("SELECT * FROM so_read_cursor_binding($1,'listProducts',$2)", [cursor, hash("가림 변경")]));
   await negative("P0002", () => lock(scrCursor, "listListingConnectionRows", hash("인가판"), scrRequest));
   await negative("22023", () => lock(id())); await app.query("ROLLBACK");
-  process.stdout.write("통과 RS04 SCR-05 별도 root/asOf 공유·home 삭제와 SCR pin/독립 정리·만료 전 범위400·올바른 범위410\n");
+  process.stdout.write("통과 RS04 SCR-05 별도 root/asOf 공유·home payload 정리와 SCR pin/독립 정리·만료 전 범위400·올바른 범위410\n");
 
   // 24시간 끝단의 바로 전후를 DB clock으로 검증. 정리 지연이 계약을 늘리지 않는다.
-  await db.query("BEGIN; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
-  await db.query("UPDATE read_snapshot_tokens SET expires_at=statement_timestamp()-interval '86400 seconds'+interval '1 second',forget_at=statement_timestamp()+interval '1 second' WHERE id=ANY($1::uuid[])", [[tokens.home, cursor]]);
-  await db.query("ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard; COMMIT");
+  await db.query("BEGIN; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshots DISABLE TRIGGER read_snapshot_guard");
+  await db.query("WITH t AS MATERIALIZED(SELECT statement_timestamp()+interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '87300 seconds',expires_at=t.v-interval '86400 seconds',forget_at=t.v FROM t WHERE id=$1", [snapshot]);
+  await db.query("UPDATE read_snapshot_tokens t SET expires_at=s.expires_at,forget_at=s.forget_at FROM read_snapshots s WHERE s.id=$1 AND t.snapshot_id=s.id", [snapshot]);
+  await db.query("ALTER TABLE read_snapshot_tokens ENABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshots ENABLE TRIGGER read_snapshot_guard; COMMIT");
   await begin(); await negative("P0002", () => lock(tokens.home!)); await app.query("ROLLBACK");
   await db.query("SELECT pg_sleep(greatest(0,extract(epoch FROM forget_at-clock_timestamp()))+0.01) FROM read_snapshot_tokens WHERE id=$1", [tokens.home]);
   await begin(); await negative("22023", () => lock(tokens.home!)); await negative("22023", () => lock(cursor, "listProducts", hash("인가판"), request)); await app.query("ROLLBACK");
-  await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(10) n")).rows[0].n, 2); await cleanup.query("COMMIT");
+  await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(10) n")).rows[0].n, 1); await cleanup.query("COMMIT");
   assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_tokens WHERE id=ANY($1::uuid[])", [[tokens.home, cursor]])).rows[0].n, 0);
   process.stdout.write("통과 RS05 expires+24h 직전410/도달후400·남은 tombstone도400·제한 물리 정리\n");
 
@@ -252,16 +257,16 @@ try {
   await clockBoundary(sales, -1);
   await begin();
   const expiredSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
-  const salesRequest = salesFingerprint(expiredSales.period_from, expiredSales.period_to, expiredSales.sort);
+  const salesRequest = salesFingerprint(expiredSales.period_from, expiredSales.period_to, expiredSales.sort, expiredSales.request_fingerprint_salt);
   await negative("P0002", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesRequest));
-  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(expiredSales.period_from, expiredSales.period_to, "registered")));
+  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(expiredSales.period_from, expiredSales.period_to, "registered", expiredSales.request_fingerprint_salt)));
   await app.query("ROLLBACK");
   await begin(cleanup, "sellerorder_cleanup"); assert.equal((await cleanup.query("SELECT so_cleanup_read_snapshots(1) n")).rows[0].n, 1); await cleanup.query("COMMIT");
   await begin();
   const retiredSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
   assert.equal(retiredSales.period_from.getTime(), expiredSales.period_from.getTime());
-  await negative("P0002", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(retiredSales.period_from, retiredSales.period_to, retiredSales.sort)));
-  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(new Date("2026-10-01T00:00:00Z"), retiredSales.period_to, retiredSales.sort)));
+  await negative("P0002", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(retiredSales.period_from, retiredSales.period_to, retiredSales.sort, retiredSales.request_fingerprint_salt)));
+  await negative("22023", () => lock(salesTokens.product_sales!, "product_sales", hash("인가판"), salesFingerprint(new Date("2026-10-01T00:00:00Z"), retiredSales.period_to, retiredSales.sort, retiredSales.request_fingerprint_salt)));
   await app.query("ROLLBACK");
   process.stdout.write("통과 RS08 sales token 만료 전후 범위 우선·payload 정리 뒤 최초 기간/정렬 생략 복원·변경400/정상410\n");
   const sizes = (await db.query("SELECT count(*)::int rows,pg_total_relation_size('read_snapshot_products')::text bytes FROM read_snapshot_products")).rows[0];

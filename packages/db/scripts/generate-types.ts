@@ -62,10 +62,14 @@ try {
         }
       }
       if (!col.not_null) selected += " | null";
-      if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot"].includes(col.column_name)) {
+      if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot", "forget_at", "payload_purged_at", "request_fingerprint_version"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;
-      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest"].includes(col.column_name)) || (table === "read_snapshot_tasks" && col.column_name === "target_key") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
+      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest", "request_fingerprint_version"].includes(col.column_name)) || (table === "read_snapshot_tasks" && col.column_name === "target_key") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
         selected = `ColumnType<${selected}, undefined, never>`;
+      } else if (table === "read_snapshots" && ["actor_user_id", "visibility_digest"].includes(col.column_name)) {
+        selected = `ColumnType<${selected}, ${col.column_name === "actor_user_id" ? "string" : "Buffer"}, never>`;
+      } else if (table === "read_snapshots" && col.column_name === "request_fingerprint_salt") {
+        selected = `ColumnType<${selected}, Buffer, never>`;
       } else if (table.startsWith("read_snapshot")) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;
       } else if (["supplier_template_versions", "sale_option_supplier_items", "batch_template_snapshots", "batch_template_line_snapshots"].includes(table)) {

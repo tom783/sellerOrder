@@ -788,12 +788,31 @@ END $$;
 CREATE FUNCTION public.so_cleanup_read_snapshots(p_limit integer) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
-    AS $$ DECLARE n integer; m integer; t timestamptz:=clock_timestamp(); BEGIN
+    AS $$
+DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; BEGIN
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 1000 OR public.so_seller_id() IS NULL THEN RAISE EXCEPTION '읽기 snapshot 정리 seller/제한 필요' USING ERRCODE='22023'; END IF;
- WITH doomed AS (SELECT id FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND expires_at<=t ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit),
- removed AS (DELETE FROM public.read_snapshots s USING doomed d WHERE s.id=d.id RETURNING s.id) SELECT count(*)::integer INTO n FROM removed;
- WITH forgotten AS (SELECT id FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND snapshot_id IS NULL AND forget_at<=t ORDER BY forget_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit),
- removed AS (DELETE FROM public.read_snapshot_tokens s USING forgotten f WHERE s.id=f.id RETURNING s.id) SELECT count(*)::integer INTO m FROM removed;
+ FOR r IN SELECT id FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND expires_at<=t AND payload_purged_at IS NULL ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit LOOP
+  DELETE FROM public.read_snapshot_dispatches WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  DELETE FROM public.read_snapshot_tasks WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  DELETE FROM public.read_snapshot_products WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  DELETE FROM public.read_snapshot_connection_rows WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  DELETE FROM public.read_snapshot_coverage WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  UPDATE public.read_snapshot_tokens SET after_position=NULL WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  UPDATE public.read_snapshots SET payload_purged_at=t,actor_user_id=NULL,visibility_digest=NULL,work_from=NULL,work_to=NULL,
+   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL
+   WHERE seller_id=public.so_seller_id() AND id=r.id;
+  n:=n+1;
+ END LOOP;
+ -- 이관 전 이미 parent를 잃은 판1 token도 같은 끝단에서 지운다. 후보 전체 중 최대 p_limit건.
+ FOR r IN WITH roots AS MATERIALIZED(
+   SELECT id,forget_at,false AS legacy FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND forget_at<=t AND payload_purged_at IS NOT NULL ORDER BY forget_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit),
+  orphans AS MATERIALIZED(
+   SELECT id,forget_at,true AS legacy FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND snapshot_id IS NULL AND forget_at<=t ORDER BY forget_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit)
+  SELECT * FROM (SELECT * FROM roots UNION ALL SELECT * FROM orphans) candidates ORDER BY forget_at,id LIMIT p_limit LOOP
+  IF r.legacy THEN DELETE FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND id=r.id;
+  ELSE DELETE FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND id=r.id; END IF;
+  m:=m+1;
+ END LOOP;
  RETURN n+m;
 END $$;
 
@@ -1760,10 +1779,10 @@ CREATE FUNCTION public.so_lock_read_snapshot(p_token_id uuid, p_kind text, p_vis
   IF FOUND AND tok.kind=p_kind AND tok.scope_digest=public.so_read_scope_digest(public.so_user_id(),p_visibility_digest,p_request_digest) AND t>=tok.expires_at AND t<tok.forget_at THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
   RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023';
  END IF;
- IF s.actor_user_id IS DISTINCT FROM public.so_user_id() OR s.visibility_digest IS DISTINCT FROM p_visibility_digest OR tok.request_digest IS DISTINCT FROM p_request_digest THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
  t:=clock_timestamp();
  IF t>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
  IF t>=s.expires_at THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+ IF s.actor_user_id IS DISTINCT FROM public.so_user_id() OR s.visibility_digest IS DISTINCT FROM p_visibility_digest OR tok.request_digest IS DISTINCT FROM p_request_digest THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
  RETURN QUERY SELECT s.id,s.as_of,s.expires_at,tok.after_position;
 END $$;
 
@@ -2536,15 +2555,21 @@ COMMENT ON FUNCTION public.so_purge_record_primitive(p_kind text, p_id uuid) IS 
 -- Name: so_read_cursor_binding(uuid, text, bytea); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.so_read_cursor_binding(p_token_id uuid, p_kind text, p_visibility_digest bytea) RETURNS TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text)
+CREATE FUNCTION public.so_read_cursor_binding(p_token_id uuid, p_kind text, p_visibility_digest bytea) RETURNS TABLE(scope_token_id uuid, period_from timestamp with time zone, period_to timestamp with time zone, sort text, request_fingerprint_salt bytea, request_fingerprint_version integer)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
-    AS $$ DECLARE tok public.read_snapshot_tokens; BEGIN
+    AS $$
+DECLARE tok public.read_snapshot_tokens; s public.read_snapshots; BEGIN
  SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=public.so_seller_id() AND id=p_token_id;
- IF NOT FOUND OR tok.kind IS DISTINCT FROM p_kind OR tok.request_digest IS NULL
+ IF NOT FOUND OR tok.kind IS DISTINCT FROM p_kind
   OR tok.scope_digest IS DISTINCT FROM public.so_read_scope_digest(public.so_user_id(),p_visibility_digest,tok.request_digest)
   OR clock_timestamp()>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
- RETURN QUERY SELECT coalesce(tok.scope_token_id,tok.id),tok.period_from,tok.period_to,tok.sort;
+ IF tok.snapshot_id IS NOT NULL THEN
+  SELECT * INTO s FROM public.read_snapshots WHERE seller_id=tok.seller_id AND id=tok.snapshot_id;
+ END IF;
+ IF tok.request_fingerprint_version=2 AND (s.id IS NULL OR s.request_fingerprint_version<>2 OR octet_length(s.request_fingerprint_salt) IS DISTINCT FROM 32) THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ IF clock_timestamp()>=tok.forget_at THEN RAISE EXCEPTION '읽기 token 범위 불일치' USING ERRCODE='22023'; END IF;
+ RETURN QUERY SELECT coalesce(tok.scope_token_id,tok.id),tok.period_from,tok.period_to,tok.sort,s.request_fingerprint_salt,tok.request_fingerprint_version;
 END $$;
 
 
@@ -2656,17 +2681,25 @@ CREATE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
 DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
  IF TG_OP='UPDATE' THEN
   IF TG_TABLE_NAME='read_snapshot_tokens' THEN
-  IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NULL
-   AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.expires_at,NEW.forget_at,NEW.scope_digest,NEW.scope_token_id,NEW.request_digest,NEW.period_from,NEW.period_to,NEW.sort) IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.expires_at,OLD.forget_at,OLD.scope_digest,OLD.scope_token_id,OLD.request_digest,OLD.period_from,OLD.period_to,OLD.sort) THEN
+  IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NOT DISTINCT FROM OLD.snapshot_id AND NEW.after_position IS NULL
+   AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.expires_at,NEW.forget_at,NEW.scope_digest,NEW.scope_token_id,NEW.request_digest,NEW.period_from,NEW.period_to,NEW.sort,NEW.request_fingerprint_version) IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.expires_at,OLD.forget_at,OLD.scope_digest,OLD.scope_token_id,OLD.request_digest,OLD.period_from,OLD.period_to,OLD.sort,OLD.request_fingerprint_version) THEN
    NEW.after_position:=NULL; RETURN NEW;
   END IF;
+  END IF;
+  IF TG_TABLE_NAME='read_snapshots' THEN
+  IF OLD.payload_purged_at IS NULL AND OLD.expires_at<=clock_timestamp()
+   AND NEW.payload_purged_at IS NOT NULL AND NEW.payload_purged_at>=OLD.expires_at AND NEW.payload_purged_at<=clock_timestamp()
+   AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.as_of,NEW.expires_at,NEW.forget_at,NEW.request_fingerprint_salt,NEW.request_fingerprint_version)
+    IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.as_of,OLD.expires_at,OLD.forget_at,OLD.request_fingerprint_salt,OLD.request_fingerprint_version)
+   AND num_nonnulls(NEW.actor_user_id,NEW.visibility_digest,NEW.work_from,NEW.work_to,NEW.display_from,NEW.display_to,NEW.connection_token_id,NEW.connection_row_count,NEW.build_xid,NEW.mvcc_snapshot)=0 THEN RETURN NEW; END IF;
   END IF;
   RAISE EXCEPTION '읽기 snapshot 변경 금지' USING ERRCODE='23514';
  END IF;
  IF NEW.seller_id IS DISTINCT FROM public.so_seller_id() THEN RAISE EXCEPTION '현재 seller snapshot 필요' USING ERRCODE='42501'; END IF;
  IF TG_TABLE_NAME='read_snapshots' THEN
+  IF NEW.request_fingerprint_version IS DISTINCT FROM 2 OR NEW.request_fingerprint_salt IS NULL OR octet_length(NEW.request_fingerprint_salt)<>32 OR NEW.payload_purged_at IS NOT NULL THEN RAISE EXCEPTION '신규 snapshot은 불변 32바이트 솔트 판2 필요' USING ERRCODE='23514'; END IF;
   IF current_setting('transaction_isolation') NOT IN ('repeatable read','serializable') THEN RAISE EXCEPTION '읽기 snapshot은 고정 MVCC transaction 필요' USING ERRCODE='25001'; END IF;
-  NEW.as_of:=transaction_timestamp(); NEW.expires_at:=NEW.as_of+interval '900 seconds';
+  NEW.as_of:=transaction_timestamp(); NEW.expires_at:=NEW.as_of+interval '900 seconds'; NEW.forget_at:=NEW.expires_at+interval '86400 seconds';
   NEW.work_from:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date-29)::timestamp AT TIME ZONE 'Asia/Seoul';
   NEW.work_to:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date+1)::timestamp AT TIME ZONE 'Asia/Seoul';
   IF NEW.kind='sales' AND NEW.display_from IS NULL AND NEW.display_to IS NULL THEN NEW.display_from:=NEW.work_from; NEW.display_to:=NEW.work_to; END IF;
@@ -2691,6 +2724,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
  IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
  IF TG_TABLE_NAME='read_snapshot_tokens' THEN
+  IF NEW.kind NOT IN ('home','listing_connection_rows','product_sales') AND NEW.after_position IS NULL THEN RAISE EXCEPTION '신규 cursor 순번 필요' USING ERRCODE='23514'; END IF;
+  NEW.request_fingerprint_version:=s.request_fingerprint_version;
   NEW.expires_at:=s.expires_at; NEW.forget_at:=s.expires_at+interval '86400 seconds';
   IF NEW.kind='product_sales' THEN NEW.period_from:=s.display_from; NEW.period_to:=s.display_to; END IF;
   NEW.scope_digest:=public.so_read_scope_digest(s.actor_user_id,s.visibility_digest,NEW.request_digest);
@@ -6193,8 +6228,10 @@ CREATE TABLE public.read_snapshot_tokens (
     period_to timestamp with time zone,
     sort text,
     after_position bigint,
+    request_fingerprint_version integer DEFAULT 1 NOT NULL,
+    CONSTRAINT read_snapshot_tokens_binding CHECK ((((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text])) AND (num_nonnulls(scope_token_id, request_digest, period_from, period_to, sort, after_position) = 0)) OR ((kind = 'product_sales'::text) AND (num_nonnulls(scope_token_id, after_position) = 0) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text])) AND (scope_token_id IS NOT NULL) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (((snapshot_id IS NULL) AND (after_position IS NULL)) OR ((snapshot_id IS NOT NULL) AND ((after_position IS NULL) OR (after_position >= 0)))) AND (((kind = ANY (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 0)))))),
     CONSTRAINT read_snapshot_tokens_check CHECK ((isfinite(expires_at) AND (forget_at = (expires_at + '24:00:00'::interval)))),
-    CONSTRAINT read_snapshot_tokens_check1 CHECK ((((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text])) AND (num_nonnulls(scope_token_id, request_digest, period_from, period_to, sort, after_position) = 0)) OR ((kind = 'product_sales'::text) AND (num_nonnulls(scope_token_id, after_position) = 0) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text])) AND (scope_token_id IS NOT NULL) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (((snapshot_id IS NULL) AND (after_position IS NULL)) OR ((snapshot_id IS NOT NULL) AND (after_position >= 0) AND (after_position IS NOT NULL))) AND (((kind = ANY (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 0)))))),
+    CONSTRAINT read_snapshot_tokens_fingerprint CHECK ((request_fingerprint_version = ANY (ARRAY[1, 2]))),
     CONSTRAINT read_snapshot_tokens_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'listProducts'::text, 'listListingConnectionRows'::text, 'listHomeTasks'::text, 'listHomeDispatches'::text, 'listHomeProductSales'::text]))),
     CONSTRAINT read_snapshot_tokens_scope_digest_check CHECK ((octet_length(scope_digest) = 32)),
     CONSTRAINT read_snapshot_tokens_sort_check CHECK ((sort = ANY (ARRAY['urgent_first'::text, 'registered'::text, 'work_priority'::text])))
@@ -6210,25 +6247,30 @@ ALTER TABLE ONLY public.read_snapshot_tokens FORCE ROW LEVEL SECURITY;
 CREATE TABLE public.read_snapshots (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     seller_id uuid NOT NULL,
-    actor_user_id uuid NOT NULL,
+    actor_user_id uuid,
     kind text NOT NULL,
-    visibility_digest bytea NOT NULL,
+    visibility_digest bytea,
     as_of timestamp with time zone NOT NULL,
     expires_at timestamp with time zone NOT NULL,
-    work_from timestamp with time zone NOT NULL,
-    work_to timestamp with time zone NOT NULL,
+    work_from timestamp with time zone,
+    work_to timestamp with time zone,
     display_from timestamp with time zone,
     display_to timestamp with time zone,
     connection_token_id uuid,
     connection_row_count bigint,
-    build_xid xid8 NOT NULL,
-    mvcc_snapshot text NOT NULL,
+    build_xid xid8,
+    mvcc_snapshot text,
+    request_fingerprint_salt bytea,
+    request_fingerprint_version integer DEFAULT 2 NOT NULL,
+    forget_at timestamp with time zone NOT NULL,
+    payload_purged_at timestamp with time zone,
     CONSTRAINT read_snapshots_check CHECK ((isfinite(as_of) AND (expires_at = (as_of + '00:15:00'::interval)))),
     CONSTRAINT read_snapshots_check1 CHECK ((work_from < work_to)),
-    CONSTRAINT read_snapshots_check2 CHECK ((((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = 'sales'::text) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to)))),
-    CONSTRAINT read_snapshots_check3 CHECK ((((kind = 'home'::text) AND (connection_token_id IS NOT NULL)) OR ((kind <> 'home'::text) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))),
     CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
+    CONSTRAINT read_snapshots_fingerprint CHECK ((((request_fingerprint_version = 1) AND (request_fingerprint_salt IS NULL)) OR ((request_fingerprint_version = 2) AND (request_fingerprint_salt IS NOT NULL) AND (octet_length(request_fingerprint_salt) = 32)))),
+    CONSTRAINT read_snapshots_forget CHECK ((forget_at = (expires_at + '24:00:00'::interval))),
     CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text]))),
+    CONSTRAINT read_snapshots_payload_boundary CHECK ((((payload_purged_at IS NULL) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, build_xid, mvcc_snapshot) = 6) AND (((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = 'sales'::text) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to))) AND (((kind = 'home'::text) AND (connection_token_id IS NOT NULL)) OR ((kind <> 'home'::text) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))) OR ((payload_purged_at IS NOT NULL) AND isfinite(payload_purged_at) AND (payload_purged_at >= expires_at) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, display_from, display_to, connection_token_id, connection_row_count, build_xid, mvcc_snapshot) = 0)))),
     CONSTRAINT read_snapshots_visibility_digest_check CHECK ((octet_length(visibility_digest) = 32))
 );
 
@@ -11573,7 +11615,21 @@ CREATE INDEX read_snapshots_actor ON public.read_snapshots USING btree (actor_us
 -- Name: read_snapshots_expiry; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX read_snapshots_expiry ON public.read_snapshots USING btree (seller_id, expires_at, id);
+CREATE INDEX read_snapshots_expiry ON public.read_snapshots USING btree (seller_id, expires_at, id) WHERE (payload_purged_at IS NULL);
+
+
+--
+-- Name: read_snapshots_fingerprint_salt; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX read_snapshots_fingerprint_salt ON public.read_snapshots USING btree (request_fingerprint_salt) WHERE (request_fingerprint_salt IS NOT NULL);
+
+
+--
+-- Name: read_snapshots_forget; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshots_forget ON public.read_snapshots USING btree (seller_id, forget_at, id) WHERE (payload_purged_at IS NOT NULL);
 
 
 --
@@ -16456,11 +16512,11 @@ ALTER TABLE ONLY public.read_snapshot_tasks
 
 
 --
--- Name: read_snapshot_tokens read_snapshot_tokens_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: read_snapshot_tokens read_snapshot_tokens_root; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.read_snapshot_tokens
-    ADD CONSTRAINT read_snapshot_tokens_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE SET NULL (snapshot_id);
+    ADD CONSTRAINT read_snapshot_tokens_root FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
 
 
 --
@@ -18916,4 +18972,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261214103000'),
     ('20261214140000'),
     ('20261214160000'),
-    ('20261219010000');
+    ('20261219010000'),
+    ('20261219030000');
