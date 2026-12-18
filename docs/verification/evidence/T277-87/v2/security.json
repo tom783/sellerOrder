@@ -1,0 +1,7 @@
+{
+  "scanner": "gitleaks8.30.1",
+  "sourceTree": "cdbfce555fd33a57d90e38448a214781c3c51794",
+  "observedAt": "2026-12-18T16:43:39.096073+00:00",
+  "exitCode": 0,
+  "scope": "현재 staged 전체 tree export. CI 설정/예외 수정 없음"
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dashboard, fixtureApi, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
+import { dashboard, homeSummary, fixtureApi, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -16,7 +16,7 @@ test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가
   expect(await rows.allTextContents()).toEqual(productText);
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ });
   const metrics = page.locator(".metric-grid");
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   const quantities = await metrics.innerText();
   const position = await home.boundingBox();
   await rows.first().focus(); await page.keyboard.press("Enter");
@@ -27,7 +27,8 @@ test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가
   expect(await home.boundingBox()).toEqual(position);
   expect(await metrics.innerText()).toBe(quantities);
   await expect(page.getByRole("region", { name: "판매처 상태", exact: true })).toHaveCount(0);
-  await expect(metrics.locator("a, button, input, [tabindex], [role=button], [role=link]")).toHaveCount(0);
+  await expect(metrics.getByRole("button")).toHaveCount(3);
+  await expect(metrics.getByRole("button", { pressed: true })).toHaveCount(0);
   expect(await metrics.locator("section").evaluateAll(elements => elements.map(element => getComputedStyle(element).cursor))).toEqual(["auto", "auto", "auto"]);
   await expect(page.getByRole("region", { name: "먼저 확인할 일", exact: true }).locator(".metric-unit")).toHaveText("건");
   await expect(page.getByRole("region", { name: "남은 할 일", exact: true }).locator(".metric-unit")).toHaveText("건");
@@ -58,7 +59,7 @@ test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환�
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
   await expect(search).toHaveValue("사과");
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await page.locator(".product-index-row").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "제품", exact: true }).click();
@@ -85,16 +86,16 @@ test("홈 상세의 늦은 응답과 선택 풀기는 최신 선택이나 기본
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   release(); await finished;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
   await expect(page.getByRole("region", { name: "판매처 상태", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "선택한 제품", exact: true })).toHaveCount(0);
 });
 
-test("홈 선택 상세는 대시보드 실패와 독립이고 세 숫자 자리와 재시도를 유지한다", async ({ page }) => {
+test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리와 재시도를 유지한다", async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/v1/dashboard?*", async route => { await pending; await route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) }); });
+  await page.route("**/v1/home/summary", async route => { await pending; await route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) }); });
   await page.goto("/?product=product-1");
   await expect(page.locator(".metric-header")).toHaveCount(3);
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중"]);
@@ -102,9 +103,9 @@ test("홈 선택 상세는 대시보드 실패와 독립이고 세 숫자 자리
   release();
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 불가", "확인 불가", "확인 불가"]);
   await expect(page.locator(".work-content > [role=alert]")).toContainText("지금 할 일");
-  await page.route("**/v1/dashboard?*", route => route.fulfill({ json: dashboard }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
   await page.locator(".work-content > [role=alert]").getByRole("button", { name: "다시 시도", exact: true }).click();
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
 });
 
@@ -127,7 +128,7 @@ test("홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량
     await search.fill(String(status)); await search.press("Enter");
     await expect(list.getByRole("alert")).toContainText(message);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
-    await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+    await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   }
   await page.route("**/v1/products?*", route => route.fulfill({ json: { ...productPage, items: [] } }));
   await search.fill(""); await search.press("Enter");
@@ -156,7 +157,7 @@ for (const invalid of [400, 410, "snapshot"] as const) test(`홈 목록은 정�
   await expect(page.locator(".product-index")).toContainText("처음부터 다시 확인");
   await expect(search).toHaveValue("사과");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   expect(seen.filter(url => url.searchParams.has("cursor")).every(url => url.searchParams.get("q") === "사과" && url.searchParams.get("sort") === "work_priority")).toBe(true);
 });
 
@@ -179,7 +180,7 @@ test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이�
   for (const width of [1440, 1289, 1288, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: width > 1000 ? 768 : 844 });
     await page.goto("/");
-    await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+    await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
     await page.evaluate(() => document.fonts.ready);
     const values = await page.locator(".metric-value").evaluateAll(elements => elements.map(element => ({ height: element.getBoundingClientRect().height, fontSize: getComputedStyle(element).fontSize })));
     expect(values).toEqual(Array.from({ length: 3 }, () => ({ height: 80, fontSize: "72px" })));
@@ -203,7 +204,7 @@ test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서
   await expect(connection).toBeVisible();
   await page.locator(".product-index-row").first().click();
   await expect(connection).toBeVisible();
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await page.getByRole("link", { name: "이 상품의 예외", exact: true }).click();
   const list = page.getByRole("region", { name: "예외 결과", exact: true });
   await expect(list.locator("li")).toHaveCount(3);
@@ -212,7 +213,7 @@ test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서
   await expect(list).not.toContainText("연결·실행기");
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ }).click();
   await expect(connection).toBeVisible();
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
   await expect(connection).toBeVisible();
   await expect(page.locator(".work-content")).not.toContainText("상품과 무관한 할 일");
@@ -223,17 +224,18 @@ test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 �
     const element = document.createElement("span"); element.style.color = getComputedStyle(document.body).getPropertyValue(name); document.body.append(element);
     const result = getComputedStyle(element).color; element.remove(); return result;
   }, token);
-  await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: { ...dashboard.counts, urgent: { ...dashboard.counts.urgent, value: 0 } } } }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, urgent: { ...homeSummary.urgent, value: 0 } } }));
   await page.goto("/");
   await expect(page.locator(".metric-value").first()).toHaveText("0");
   expect(await page.locator(".metric-value").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-text-primary"));
   expect(await page.locator(".metric-unit").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-text-primary"));
   const observations: object[] = [];
   for (const value of [1000, Number.MAX_SAFE_INTEGER]) {
-    await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: {
-      urgent: { ...dashboard.counts.urgent, value }, otherTodos: { ...dashboard.counts.otherTodos, value },
-      todayDispatch: { ...dashboard.counts.todayDispatch, total: value, toSend: value, sent: 0 },
-    } } }));
+    await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary,
+      urgent: { ...homeSummary.urgent, value }, remainingTodos: { ...homeSummary.remainingTodos, value },
+      remainingByCategory: { preparation: { ...homeSummary.remainingTodos, value }, tracking: { ...homeSummary.remainingTodos, value: 0 }, connection: { ...homeSummary.remainingTodos, value: 0 }, claim: { ...homeSummary.remainingTodos, value: 0 } },
+      todayDispatch: { ...homeSummary.todayDispatch, total: value, toSend: value, sent: 0 },
+    } }));
     for (const width of [1440, 1024, 390, 320]) {
       await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
       await page.goto("/"); await page.evaluate(() => document.fonts.ready);
@@ -246,9 +248,9 @@ test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 �
       expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
       expect(await page.locator(".metric-value").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-status-urgent"));
       await page.locator(".product-index-row").last().focus(); await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "판매처 연결", exact: true })).toBeFocused();
-      await expect(page.locator(".metric-grid [tabindex], .metric-grid a, .metric-grid button")).toHaveCount(0);
-      observations.push({ width, value, measured, tabTarget: "판매처 연결" });
+      await expect(page.getByRole("button", { name: "먼저 확인할 일로 상품 거르기", exact: true })).toBeFocused();
+      await expect(page.locator(".metric-grid [tabindex], .metric-grid a, .metric-grid button")).toHaveCount(3);
+      observations.push({ width, value, measured, tabTarget: "먼저 확인할 일로 상품 거르기" });
     }
   }
   await info.attach("수량 0 색상·긴 수량·탭 순서 실측", { body: JSON.stringify(observations), contentType: "application/json" });

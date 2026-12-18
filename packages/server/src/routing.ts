@@ -16,6 +16,15 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
     try { return await (url.pathname === "/v1/products" ? api().listProducts(request) : api().listConnectionRows(request)); }
     catch (error) { return problemResponse(error); }
   }
+  const homeRoute = {
+    "/v1/home/summary": "getHomeSummary", "/v1/home/tasks": "listHomeTasks",
+    "/v1/home/dispatches": "listHomeDispatches", "/v1/home/product-sales": "listHomeProductSales",
+  } as const;
+  const homeMethod = homeRoute[url.pathname as keyof typeof homeRoute];
+  if (request.method === "GET" && homeMethod) {
+    try { return await api()[homeMethod](request); }
+    catch (error) { return problemResponse(error); }
+  }
   const command = /^\/v1\/commands\/([^/]+)$/.exec(url.pathname);
   if (request.method === "GET" && command) {
     let id: string;

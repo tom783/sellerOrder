@@ -63,6 +63,19 @@ export class OwnerApi {
     } catch (error) { return problemResponse(error, traceId); }
   }
 
+  async getHomeSummary(request: Request): Promise<Response> {
+    return this.read(request, "getHomeSummary", (context, query) => this.reads.getHomeSummary(context, query));
+  }
+  async listHomeTasks(request: Request): Promise<Response> {
+    return this.read(request, "listHomeTasks", (context, query) => this.reads.listHomeTasks(context, query));
+  }
+  async listHomeDispatches(request: Request): Promise<Response> {
+    return this.read(request, "listHomeDispatches", (context, query) => this.reads.listHomeDispatches(context, query));
+  }
+  async listHomeProductSales(request: Request): Promise<Response> {
+    return this.read(request, "listHomeProductSales", (context, query) => this.reads.listHomeProductSales(context, query));
+  }
+
   async getDashboard(request: Request): Promise<Response> {
     return this.read(request, "getDashboard", (context, query) => this.reads.dashboard.get(context, query));
   }

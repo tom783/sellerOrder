@@ -1,0 +1,211 @@
+{
+ "url": "http://127.0.0.1:53589/?from=2026-12-02T15%3A00%3A00Z&to=2026-12-09T15%3A00%3A00Z&homeFilter=urgent",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 702,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 702,
+     "allowed": true,
+     "text": "지금 할 일응답 기준 12월 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 118,
+     "allowed": true,
+     "text": "제품검색연결 필요 1개 · 1…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 117,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "390": {
+   "overflow": 632,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 632,
+     "allowed": true,
+     "text": "지금 할 일응답 기준 12월 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 48,
+     "allowed": true,
+     "text": "제품검색연결 필요 1개 · 1…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 47,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "1024": {
+   "overflow": 0,
+   "causes": []
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 7261
+    }
+   ],
+   "sizes": [
+    {
+     "px": 72,
+     "members": [
+      72
+     ],
+     "chars": 9,
+     "els": 3
+    },
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 16,
+     "els": 5
+    },
+    {
+     "px": 15,
+     "members": [
+      16,
+      15
+     ],
+     "chars": 3393,
+     "els": 418
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 7364,
+     "els": 610
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 0,
+    "firstScreen": 0
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "390에서 632px 넘침 · 원인 main#work-content +632px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 1개 · 1…\", div.work-shell>section.product-index>div.index-heading +47px \"제품\"",
+   "allowed": true,
+   "vp": "390"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "320에서 702px 넘침 · 원인 main#work-content +702px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 1개 · 1…\", div.work-shell>section.product-index>div.index-heading +117px \"제품\"",
+   "allowed": true,
+   "vp": "320"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "section.home-task-list>ul>li",
+   "value": "줄 폭 50.8em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W5",
+   "sel": "button.metric-choice>span.metric-quantity>span.metric-value",
+   "value": "히어로 아래 큰 숫자 3개 한 줄: 127 · 125 · 128",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W6",
+   "sel": "document",
+   "value": "표 행을 찾지 못함(tbody tr·role=row 없음)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 11,
+  "ALLOW": 2
+ }
+}

@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema } from "./home-api.ts";
+import { productPageSchema, sameProductSnapshot } from "./api.ts";
+import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
+import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
+import { legacyPage } from "../../../../packages/server/test/fixtures/work-read.ts";
+
+describe("홈 읽기 projection과 확인 상태", () => {
+  it("기존 상품 응답을 보존하면서 선택 필터와 공유 snapshot을 검증한다", () => {
+    expect(productPageSchema.safeParse(legacyPage).success).toBe(true);
+    const first = productPageSchema.parse(productPage("urgent"));
+    expect(first.homeSelection?.total.value).toBe(125);
+    expect(sameProductSnapshot(first, { ...first, asOf: "2026-12-19T12:00:00Z" })).toBe(true);
+    const normal = productPageSchema.parse(legacyPage);
+    expect(sameProductSnapshot(normal, { ...normal, asOf: "2026-12-19T12:00:00Z" })).toBe(false);
+    expect(sameProductSnapshot(first, productPageSchema.parse(productPage("remaining_todos")))).toBe(false);
+    expect(productPageSchema.safeParse({ ...productPage("today_dispatch"), homeSelection: { ...productPage("today_dispatch").homeSelection, unrelatedTodos: summary.unrelatedUrgent } }).success).toBe(false);
+  });
+  it("세 숫자는 기존 Dashboard 대신 처리 줄 요약을 쓰고 긴급·종류 합계 경계를 지킨다", () => {
+    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([127, 125, 128]);
+    expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.value)).toEqual([0, 0, 0]);
+    expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, 125, null]);
+    expect(homeSummarySchema.safeParse({ ...summary, remainingTodos: { ...summary.remainingTodos, value: 129 } }).success).toBe(false);
+    expect(homeSummarySchema.safeParse({ ...partialSummary, urgent: zeroSummary.urgent }).success).toBe(false);
+  });
+  it("할 일·차수의 전체 범위와 filter/scope 응답을 검증한다", () => {
+    expect(homeTaskPageSchema.parse(taskPage("urgent")).total.value).toBe(127);
+    expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), filter: "remaining_todos" }).success).toBe(false);
+    expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), scope: "unrelated" }).success).toBe(false);
+    expect(homeDispatchPageSchema.parse(dispatchPage()).items[0]!.id).toBe("batch-000");
+  });
+  it("판매 총계는 전체 응답 값을 보존하고 확인0·null·부분 공급가를 구분한다", () => {
+    const page = homeProductSalesPageSchema.parse(salesPage());
+    expect(page.totals!.salesAmount!.amount).toBe(204100);
+    expect(page.items.reduce((sum, row) => sum + (row.revenue?.salesAmount?.amount ?? 0), 0)).not.toBe(page.totals!.salesAmount!.amount);
+    expect(homeProductSalesPageSchema.safeParse({ ...salesPage(), coverage: "uncollected" }).success).toBe(false);
+    const row = page.items.find(row => row.revenue?.salesAmount?.amount === 0)!;
+    expect(row.revenue!.salesAmount!.amount).toBe(0);
+    expect(page.items.some(row => row.revenue?.salesAmount === null)).toBe(true);
+  });
+});

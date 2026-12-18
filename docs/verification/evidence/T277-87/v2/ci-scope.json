@@ -1,0 +1,43 @@
+{
+  "base": "ef3189910b2d78ca88f386d5acfeef4897a96593",
+  "sourceHead": "61892dd36993dbb72a3dedcc45320c64429d10e8",
+  "scope": {
+    "code": true,
+    "server": true,
+    "local": true,
+    "contract": true
+  },
+  "paths": [
+    "apps/web/app/_shell/api.ts",
+    "apps/web/app/_shell/dashboard-header.tsx",
+    "apps/web/app/_shell/home-api.test.ts",
+    "apps/web/app/_shell/home-api.ts",
+    "apps/web/app/_shell/home-reads.tsx",
+    "apps/web/app/_shell/metric-header.tsx",
+    "apps/web/app/_shell/navigation.ts",
+    "apps/web/app/_shell/product-index.tsx",
+    "apps/web/app/_shell/use-api-read.ts",
+    "apps/web/app/_shell/use-paged-read.ts",
+    "apps/web/app/_shell/use-product-index.ts",
+    "apps/web/app/_shell/work-data.tsx",
+    "apps/web/app/_shell/work-shell.tsx",
+    "apps/web/app/globals.css",
+    "design/map.json",
+    "docs/verification/T277-87-home-filters-sales.md",
+    "docs/verification/evidence/T277-87/approval/default.png",
+    "docs/verification/evidence/T277-87/approval/source.json",
+    "docs/verification/evidence/T277-87/approval/urgent.png",
+    "docs/verification/evidence/T277-87/diagnostics/e2e-initial.log",
+    "docs/verification/evidence/T277-87/diagnostics/e2e-second.log",
+    "docs/verification/evidence/T277-87/e2e.log",
+    "docs/verification/evidence/T277-87/integration-source.json",
+    "docs/verification/evidence/T277-87/integration.log",
+    "packages/server/src/home-read-model.test.ts",
+    "packages/server/src/home-read-model.ts",
+    "tests/e2e/fixtures.ts",
+    "tests/e2e/home-filters.spec.ts",
+    "tests/e2e/home-products.spec.ts",
+    "tests/e2e/shell.spec.ts",
+    "tests/e2e/work-read.spec.ts"
+  ]
+}

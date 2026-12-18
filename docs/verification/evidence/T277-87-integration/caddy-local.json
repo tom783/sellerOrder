@@ -1,0 +1,8 @@
+{
+  "head": "3c8e931cbad6898d34f2d0d7c5602dee8a5f47b1",
+  "observedAt": "2026-12-18T20:17:25.152995+00:00",
+  "command": "GITHUB_RUN_ID=<새 전용 값> GITHUB_JOB=caddy-proof GITHUB_STEP_SUMMARY=<전용 파일> bash scripts/ci/caddy.sh",
+  "exit": 0,
+  "logSha256": "08bcfa68b1dc1f2559bcfe52136005e6443fae93380f4a1c620c5b5557c83c89",
+  "scope": "기존 Caddy·합성 web/worker·임의 loopback 포트·전용 Docker network, CI 설정 변경 없음"
+}

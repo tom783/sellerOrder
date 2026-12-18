@@ -1,0 +1,74 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales · head 4edd5c8d2a60f6ef9dccb9170170beaaa5c2c677 · 전용 PG17 /tmp/sellerorder-t27788-w6z47gg1 · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-w6z47gg1/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-w6z47gg1/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-w6z47gg1/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-w6z47gg1/data -l /tmp/sellerorder-t27788-w6z47gg1/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/home-read.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/packages/server
+
+ ❯ test/home-read.integration.test.ts (8 tests | 8 skipped) 1702ms
+
+ Test Files  1 failed (1)
+      Tests  8 skipped (8)
+   Start at  04:48:14
+   Duration  2.12s (tests 85%, import 9%, transform 6%)
+
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/home-read.integration.test.ts [ test/home-read.integration.test.ts ]
+error: duplicate key value violates unique constraint "exception_open_cause"
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ test/home-read.integration.test.ts:17:31
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/packages/server
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-w6z47gg1/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

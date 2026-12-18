@@ -5,7 +5,7 @@ import { readApi, ReadFailure } from "./api.ts";
 import type { ReadState } from "./use-api-read.ts";
 
 type Page = { items: { id: string }[]; nextCursor: string | null; hasMore: boolean; asOf: string };
-export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: () => void) {
+export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: () => void) {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState("");
   const key = `${url}|${version}`;
@@ -14,10 +14,11 @@ export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, 
   const active = useRef<AbortController | null>(null);
   const loadingMore = useRef(false);
   useEffect(() => {
+    if (url === null) return;
     const controller = new AbortController(); active.current = controller; loadingMore.current = false;
     readApi(url, schema, controller.signal).then(data => setResult({ key, state: { status: "ready", data } })).catch(error => {
       if (!controller.signal.aborted) {
-        if (error instanceof ReadFailure && error.restartList && onExpire && new URL(url, "http://local.invalid").searchParams.has("snapshot")) {
+        if (error instanceof ReadFailure && error.restartList && onExpire && ["snapshot", "homeSnapshot", "salesSnapshot"].some(name => new URL(url, "http://local.invalid").searchParams.has(name))) {
           onExpire(); setVersion(value => value + 1); setNotice(error.code === "CURSOR_EXPIRED" ? "목록 기준이 만료되어 처음부터 다시 확인합니다." : "목록 기준이 바뀌어 처음부터 다시 확인합니다.");
         } else setResult({ key, state: { status: "error", error } });
       }
@@ -27,7 +28,7 @@ export function usePagedRead<T extends Page>(url: string, schema: z.ZodType<T>, 
   const state: ReadState<T> = result.key === key ? result.state : { status: "loading" };
   const retry = useCallback(() => setVersion(value => value + 1), []);
   const loadMore = useCallback(async () => {
-    if (state.status !== "ready" || !state.data.hasMore || !state.data.nextCursor || active.current?.signal.aborted || loadingMore.current) return;
+    if (url === null || state.status !== "ready" || !state.data.hasMore || !state.data.nextCursor || active.current?.signal.aborted || loadingMore.current) return;
     loadingMore.current = true;
     const signal = active.current!.signal;
     const next = new URL(url, "http://local.invalid"); next.searchParams.set("cursor", state.data.nextCursor);

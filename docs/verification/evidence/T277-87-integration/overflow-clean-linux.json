@@ -1,0 +1,1330 @@
+{
+  "head": "3c8e931cbad6898d34f2d0d7c5602dee8a5f47b1",
+  "buildId": "TpvjPsVRcsQwXcsDKxT1x",
+  "browser": "160.0.8195.19",
+  "platform": "linux",
+  "observedAt": "2026-12-18T20:14:08.619Z",
+  "test": "tests/e2e/home-products.spec.ts 동일 fixture/viewport/document.fonts.ready",
+  "rows": [
+    {
+      "width": 1440,
+      "height": 768,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 212,
+          "client": 212,
+          "overflow": 0,
+          "rect": {
+            "x": 655,
+            "y": 129,
+            "width": 212,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 655,
+              "y": 129,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 797.53125,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 212,
+          "client": 212,
+          "overflow": 0,
+          "rect": {
+            "x": 913,
+            "y": 129,
+            "width": 212,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 913,
+              "y": 129,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 1054.53125,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 212,
+          "client": 212,
+          "overflow": 0,
+          "rect": {
+            "x": 1171,
+            "y": 129,
+            "width": 212,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 1171,
+              "y": 129,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 1311.53125,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "width": 1289,
+      "height": 768,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 162,
+          "client": 162,
+          "overflow": 0,
+          "rect": {
+            "x": 655,
+            "y": 129,
+            "width": 161.65625,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 655,
+              "y": 129,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 797.53125,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 162,
+          "client": 162,
+          "overflow": 0,
+          "rect": {
+            "x": 862.65625,
+            "y": 129,
+            "width": 161.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 862.65625,
+              "y": 129,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 1004.1875,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 162,
+          "client": 162,
+          "overflow": 0,
+          "rect": {
+            "x": 1070.328125,
+            "y": 129,
+            "width": 161.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 1070.328125,
+              "y": 129,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 1210.859375,
+              "y": 173,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "width": 1288,
+      "height": 768,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 204,
+          "client": 204,
+          "overflow": 0,
+          "rect": {
+            "x": 615,
+            "y": 121,
+            "width": 204,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 615,
+              "y": 121,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 757.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 204,
+          "client": 204,
+          "overflow": 0,
+          "rect": {
+            "x": 841,
+            "y": 121,
+            "width": 204,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 841,
+              "y": 121,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 982.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 204,
+          "client": 204,
+          "overflow": 0,
+          "rect": {
+            "x": 1067,
+            "y": 121,
+            "width": 204,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 1067,
+              "y": 121,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 1207.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 455,
+            "y": 121,
+            "width": 169.328125,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 455,
+              "y": 121,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 597.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 646.328125,
+            "y": 121,
+            "width": 169.328125,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 646.328125,
+              "y": 121,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 787.859375,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 837.65625,
+            "y": 121,
+            "width": 169.328125,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 837.65625,
+              "y": 121,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 978.1875,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 455,
+            "y": 121,
+            "width": 168.65625,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 455,
+              "y": 121,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 597.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 645.65625,
+            "y": 121,
+            "width": 168.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 645.65625,
+              "y": 121,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 787.1875,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 836.328125,
+            "y": 121,
+            "width": 168.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 836.328125,
+              "y": 121,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 976.859375,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "width": 320,
+      "height": 844,
+      "metrics": [
+        {
+          "text": "127건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 455,
+            "y": 121,
+            "width": 168.65625,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 455,
+              "y": 121,
+              "width": 138.53125,
+              "height": 80
+            },
+            "scroll": 139,
+            "client": 139,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 597.53125,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "125건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 645.65625,
+            "y": 121,
+            "width": 168.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 645.65625,
+              "y": 121,
+              "width": 137.53125,
+              "height": 80
+            },
+            "scroll": 138,
+            "client": 138,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 787.1875,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        },
+        {
+          "text": "128건",
+          "scroll": 169,
+          "client": 169,
+          "overflow": 0,
+          "rect": {
+            "x": 836.328125,
+            "y": 121,
+            "width": 168.671875,
+            "height": 92
+          },
+          "value": {
+            "rect": {
+              "x": 836.328125,
+              "y": 121,
+              "width": 136.53125,
+              "height": 80
+            },
+            "scroll": 137,
+            "client": 137,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "72px",
+              "fontWeight": "800",
+              "lineHeight": "80px",
+              "letterSpacing": "-2.16px",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "unit": {
+            "rect": {
+              "x": 976.859375,
+              "y": 165,
+              "width": 19,
+              "height": 28
+            },
+            "scroll": 19,
+            "client": 19,
+            "style": {
+              "font": "",
+              "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+              "fontSize": "22px",
+              "fontWeight": "700",
+              "lineHeight": "28px",
+              "letterSpacing": "normal",
+              "padding": "0px",
+              "gap": "normal",
+              "boxSizing": "border-box",
+              "flexShrink": "0"
+            }
+          },
+          "style": {
+            "font": "",
+            "fontFamily": "pretendard, \"pretendard Fallback\", Pretendard, \"Apple SD Gothic Neo\", sans-serif",
+            "fontSize": "15px",
+            "fontWeight": "400",
+            "lineHeight": "22px",
+            "letterSpacing": "normal",
+            "padding": "0px 0px 12px",
+            "gap": "4px",
+            "boxSizing": "border-box",
+            "flexShrink": "1"
+          }
+        }
+      ],
+      "fonts": {
+        "fonts": [
+          {
+            "familyName": "Pretendard Variable",
+            "postScriptName": "PretendardVariable-Regular",
+            "isCustomFont": true,
+            "glyphCount": 3
+          }
+        ]
+      }
+    }
+  ]
+}

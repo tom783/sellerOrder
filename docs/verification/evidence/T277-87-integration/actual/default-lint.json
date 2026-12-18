@@ -1,0 +1,148 @@
+{
+ "url": "http://127.0.0.1:64755/",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 702,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 702,
+     "allowed": true,
+     "text": "지금 할 일응답 기준 12월 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 118,
+     "allowed": true,
+     "text": "제품검색연결 필요 1개 · 1…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 117,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "390": {
+   "overflow": 632,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 632,
+     "allowed": true,
+     "text": "지금 할 일응답 기준 12월 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 48,
+     "allowed": true,
+     "text": "제품검색연결 필요 1개 · 1…"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 47,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "1024": {
+   "overflow": 0,
+   "causes": []
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 4592
+    }
+   ],
+   "sizes": [
+    {
+     "px": 72,
+     "members": [
+      72
+     ],
+     "chars": 7,
+     "els": 3
+    },
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 22,
+     "els": 6
+    },
+    {
+     "px": 15,
+     "members": [
+      16,
+      15
+     ],
+     "chars": 2201,
+     "els": 276
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 4274,
+     "els": 413
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 50,
+    "firstScreen": 3
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "390에서 632px 넘침 · 원인 main#work-content +632px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 1개 · 1…\", div.work-shell>section.product-index>div.index-heading +47px \"제품\"",
+   "allowed": true,
+   "vp": "390"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "320에서 702px 넘침 · 원인 main#work-content +702px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 1개 · 1…\", div.work-shell>section.product-index>div.index-heading +117px \"제품\"",
+   "allowed": true,
+   "vp": "320"
+  },
+  {
+   "id": "W5",
+   "sel": "button.metric-choice>span.metric-quantity>span.metric-value",
+   "value": "히어로 아래 큰 숫자 3개 한 줄: 125 · 125 · 1",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W6",
+   "sel": "table>tbody>tr",
+   "value": "1440×900 첫 화면 표 행 3개(6개 미만)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 2,
+  "ALLOW": 2
+ }
+}

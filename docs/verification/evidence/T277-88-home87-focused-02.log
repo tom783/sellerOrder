@@ -1,0 +1,107 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales · head 4edd5c8d2a60f6ef9dccb9170170beaaa5c2c677 · 전용 PG17 /tmp/sellerorder-t27788-t_czaq5k · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-t_czaq5k/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-t_czaq5k/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-t_czaq5k/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-t_czaq5k/data -l /tmp/sellerorder-t27788-t_czaq5k/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/home-read.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/packages/server
+
+ ❯ test/home-read.integration.test.ts (8 tests | 2 failed) 2999ms
+   ❯ T277-87 정상 인증 HTTP·격리 PG17 홈 조회 (8)
+     × salesSnapshotは全125商品と合計を固定し現在DB変更を次ページへ混ぜない 82ms
+     × 현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다 197ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  04:48:54
+   Duration  3.31s (tests 94%, import 4%, transform 2%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/home-read.integration.test.ts > T277-87 정상 인증 HTTP·격리 PG17 홈 조회 > salesSnapshotは全125商品と合計を固定し現在DB変更を次ページへ混ぜない
+AssertionError: expected { …(11) } to deeply equal { …(11) }
+
+- Expected
++ Received
+
+@@ -2602,11 +2602,11 @@
+          "supplyCostAmount": null,
+          "unknownAmountCount": 0,
+        },
+      },
+    ],
+-   "nextCursor": "df999b34-0351-498e-a9c1-29446baa0008",
++   "nextCursor": "8e09f9d3-5b35-479a-b492-a721350431f9",
+    "period": {
+      "basis": "payment_confirmed_at",
+      "from": "2026-11-19T15:00:00.000Z",
+      "timezone": "Asia/Seoul",
+      "to": "2026-12-19T15:00:00.000Z",
+
+ ❯ test/home-read.integration.test.ts:86:18
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/home-read.integration.test.ts > T277-87 정상 인증 HTTP·격리 PG17 홈 조회 > 현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다
+error: 미도래 가림 완료 금지
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ test/home-read.integration.test.ts:118:5
+    116|     const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.s…
+    117|     const sales = await body<S["HomeProductSalesPage"]>("/home/product…
+    118|     await pg.setup.query("INSERT INTO order_recipients(seller_id,order…
+       |     ^
+    119|     expect((await get(`/home/summary?homeSnapshot=${fresh.snapshot}`))…
+    120|     expect((await get(`/home/product-sales?salesSnapshot=${sales.snaps…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-87-home-filters-sales/packages/server
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-t_czaq5k/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

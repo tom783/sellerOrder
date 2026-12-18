@@ -5,6 +5,7 @@ import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { ReadSnapshotRepository } from "./read-snapshot.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
+import { HomeReader } from "./home-reader.ts";
 import { DashboardReader } from "./read-dashboard.ts";
 import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
@@ -17,8 +18,9 @@ export class ReadProvider {
   readonly home: HomeReadRepository;
   readonly snapshots: ReadSnapshotRepository;
   readonly dashboard: DashboardReader;
+  readonly homePages: HomeReader;
   constructor(source = new ReadSourceRepository(), home = new HomeReadRepository(), snapshots = new ReadSnapshotRepository(source, home)) {
-    this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source, home);
+    this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source, home); this.homePages = new HomeReader(snapshots, this.dashboard);
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
@@ -26,6 +28,11 @@ export class ReadProvider {
     facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
     return { facts, home };
   }
+
+  async getHomeSummary(context: TenantContext, query: ReadQuery) { return this.homePages.summary(context, (await this.current(context)).facts, query); }
+  async listHomeTasks(context: TenantContext, query: ReadQuery) { return this.homePages.tasks(context, (await this.current(context)).facts, query); }
+  async listHomeDispatches(context: TenantContext, query: ReadQuery) { return this.homePages.dispatches(context, (await this.current(context)).facts, query); }
+  async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, (await this.current(context)).facts, query); }
 
   async listProducts(context: TenantContext, query: ReadQuery): Promise<S["ProductPage"]> {
     const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
@@ -65,9 +72,11 @@ export class ReadProvider {
       const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).execute();
       const complete = records.every(r => r.state === "complete"), any = records.some(r => r.state !== "uncollected");
       const coverage: Coverage = { state: complete ? "complete" : any ? "partial" : "uncollected", asOf: complete ? selection.root.as_of.toISOString() : null, stale: records.some(r => r.stale) || !complete };
+      const taskRecord = records.find(r => r.dataset === "tasks");
+      const taskCoverage: Coverage = taskRecord ? { state: taskRecord.state, asOf: taskRecord.observed_as_of?.toISOString() ?? null, stale: taskRecord.stale } : coverage;
       const unrelated = tasks.filter(t => t.relation === "unrelated" && (query.homeFilter === "urgent" ? t.urgent : !t.urgent)).length;
       result.homeSelection = { filter: query.homeFilter, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), date: new Date(selection.root.as_of.getTime() + 9 * 3_600_000).toISOString().slice(0, 10),
-        coverage: coverage.state, total: observed(total, coverage), unrelatedTodos: query.homeFilter === "today_dispatch" ? null : observed(unrelated, coverage) };
+        coverage: coverage.state, total: observed(total, coverage), unrelatedTodos: query.homeFilter === "today_dispatch" ? null : observed(unrelated, taskCoverage) };
     }
     return result;
   }

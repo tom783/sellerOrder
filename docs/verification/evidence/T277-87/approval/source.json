@@ -1,0 +1,17 @@
+{
+  "source": "PR93 직접 대조한 T236-85 승인 PNG, 원본 체크아웃은 읽기/복사만 수행",
+  "figma": "https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=427-65881",
+  "observation": "2026-12-19 KST Figma get_design_context의 지정427:65881 노드 없음 오류 재현",
+  "figmaDebugUuid": "6326c904-4352-4cfc-ba5d-7eaf67c3cbfe",
+  "limitation": "PNG snapshot 대조이며 현재 Figma 레이어/Auto Layout 감사 판정 아님; 합성 수량/문구는 정책 근거 아님",
+  "files": [
+    {
+      "path": "docs/verification/evidence/T277-87/approval/default.png",
+      "sha256": "ec71180990560138c8dfb17b094f2eac95b617ff09b0f36c42d539e56ee1a3a6"
+    },
+    {
+      "path": "docs/verification/evidence/T277-87/approval/urgent.png",
+      "sha256": "858cc78208dff08c6e4dde10bd80a44c79771b694b3efedd9209e4c2681f41f9"
+    }
+  ]
+}

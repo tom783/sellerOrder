@@ -1,0 +1,492 @@
+{
+  "head": "3c8e931cbad6898d34f2d0d7c5602dee8a5f47b1",
+  "buildId": "TpvjPsVRcsQwXcsDKxT1x",
+  "observedAt": "2026-12-18T20:15:40.401Z",
+  "productionDiff": "",
+  "source": "fixture()->owner()·seedReadProvider125·seedTodayDispatch·normal so_session·Next production·실제 PG17, HTTP 대체 없음",
+  "browser": "160.0.8195.19",
+  "checks": [
+    "실제 Next·OwnerApi·PG17 기본 요약과 판매 50행",
+    "가운데 검색과 오른쪽 전체125상품/미상2건의 독립",
+    "세 조건·Enter선택·Space해제·오늘 발주 차수125주문·연결 필요 유지",
+    "실제 salesSnapshot 다음 페이지와 전체 합계 유지",
+    "screen-lint default exit=0",
+    "screen-lint urgent exit=0"
+  ],
+  "http": [
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/dispatches",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/product-sales",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/summary",
+      "status": 200
+    },
+    {
+      "path": "/v1/dashboard",
+      "status": 200
+    },
+    {
+      "path": "/v1/home/tasks",
+      "status": 200
+    },
+    {
+      "path": "/v1/products",
+      "status": 200
+    }
+  ],
+  "fonts": {
+    "fonts": [
+      {
+        "familyName": "Pretendard Variable",
+        "postScriptName": "PretendardVariable-ExtraBold",
+        "isCustomFont": true,
+        "glyphCount": 3
+      }
+    ]
+  },
+  "captures": [
+    {
+      "file": "default-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "974b83ef868404073532d0d0f7da9e24bad2fd59c7fb5635b2c34b8865dee760"
+    },
+    {
+      "file": "default-1440x900-lower.png",
+      "width": 1440,
+      "height": 900,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 2729
+      }
+    },
+    {
+      "file": "urgent-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "e297018ea725f4fd135e06cba4e0b1bf093c7e1e527c9d146b8e6b442232ebec"
+    },
+    {
+      "file": "urgent-1440x900-lower.png",
+      "width": 1440,
+      "height": 900,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 3702
+      }
+    },
+    {
+      "file": "default-1024x768-top.png",
+      "width": 1024,
+      "height": 768,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "08fe2cc3440f4518489eaa8881be8bc2cf29af6db6576c57a78d471861f0bb4e"
+    },
+    {
+      "file": "urgent-1024x768-top.png",
+      "width": 1024,
+      "height": 768,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "f1a5af844aea438bef8e35c42386f9332a1651dc8746594431cb6a1ea9f328f2"
+    },
+    {
+      "file": "default-390x844-left.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "a8d52ece2e29488f03a80eaeac3faa943de88e87fbbdf0b004f45a783a7d4f03"
+    },
+    {
+      "file": "default-390x844-detail.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "882d9087a493864fee7c7ad9393e0615bcae2f65b62fb551c95cdd9a2e877398"
+    },
+    {
+      "file": "default-390x844-right.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 632,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "df1967f4fa022cce7d77b499f0d8f5ce86a358bc773da51eef0dbbeded991d52"
+    },
+    {
+      "file": "default-390x844-detail-lower.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 2789
+      }
+    },
+    {
+      "file": "default-390x844-right-lower.png",
+      "width": 390,
+      "height": 844,
+      "state": "default",
+      "scroll": {
+        "x": 632,
+        "y": 0,
+        "mainY": 2789
+      }
+    },
+    {
+      "file": "urgent-390x844-left.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "c5e4e89ca55b1c9f53af6fc97caf827119425baf32abf4105f0eaea2532aa2c2"
+    },
+    {
+      "file": "urgent-390x844-detail.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "24258d88015aceb5e7126c7795602e19f7b7b998fb29b133c3c1b572ac1e5451"
+    },
+    {
+      "file": "urgent-390x844-right.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 632,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "b64eebce46b8e9028c49b5635483327199e12f1a6e27b1ee32bd0c0b39523223"
+    },
+    {
+      "file": "urgent-390x844-detail-lower.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 3762
+      }
+    },
+    {
+      "file": "urgent-390x844-right-lower.png",
+      "width": 390,
+      "height": 844,
+      "state": "urgent",
+      "scroll": {
+        "x": 632,
+        "y": 0,
+        "mainY": 3762
+      }
+    },
+    {
+      "file": "default-320x568-left.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "18ffd7ac5c907775eb67788e69579d84bec0bb408643acae2420b8376c9c5c2e"
+    },
+    {
+      "file": "default-320x568-detail.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "2306c1812a2096b1a7e589a66ffac7d8ded2c58518299334b83da0e495185aa5"
+    },
+    {
+      "file": "default-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 702,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "8006cde6cf6544fec00ba0972208f5fcd6295425078e4de7220a3ccb33776668"
+    },
+    {
+      "file": "default-320x568-detail-lower.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 3065
+      }
+    },
+    {
+      "file": "default-320x568-right-lower.png",
+      "width": 320,
+      "height": 568,
+      "state": "default",
+      "scroll": {
+        "x": 702,
+        "y": 0,
+        "mainY": 3065
+      }
+    },
+    {
+      "file": "urgent-320x568-left.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "7ddb545906078aae549b5ae1c90c184b8beb0a339807d1df8d4a8eff48dbf3c2"
+    },
+    {
+      "file": "urgent-320x568-detail.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "b520b4f4cb17c87cd9581c6c6881a0491b917807dd01744a71e1d0de111426e3"
+    },
+    {
+      "file": "urgent-320x568-right.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 702,
+        "y": 0,
+        "mainY": 0
+      },
+      "sha256": "bc00d9127689c22cfa86eaa77397ea3edb11c894183aa0b4c1e57e3abcc9120b"
+    },
+    {
+      "file": "urgent-320x568-detail-lower.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 438,
+        "y": 0,
+        "mainY": 4038
+      }
+    },
+    {
+      "file": "urgent-320x568-right-lower.png",
+      "width": 320,
+      "height": 568,
+      "state": "urgent",
+      "scroll": {
+        "x": 702,
+        "y": 0,
+        "mainY": 4038
+      }
+    }
+  ]
+}
