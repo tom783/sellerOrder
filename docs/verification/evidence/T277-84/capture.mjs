@@ -6,7 +6,8 @@ import { execFileSync } from "node:child_process";
 import { fixtureApi } from "../../../../tests/e2e/fixtures.ts";
 const output = new URL("./", import.meta.url);
 const source = JSON.parse(await readFile(new URL("../../../../apps/web/.next/T277-84-source.json", import.meta.url), "utf8"));
-for (const [path, sha] of Object.entries(source.files)) {
+const { files, ...build } = source;
+for (const [path, sha] of Object.entries(files)) {
   if (createHash("sha256").update(await readFile(new URL(`../../../../${path}`, import.meta.url))).digest("hex") !== sha) throw new Error(`동결 판과 다른 파일: ${path}`);
 }
 const browser = await chromium.launch();
@@ -53,7 +54,7 @@ await page.mouse.move(900,10);await wait(450);await record("both-leave");
 await page.emulateMedia({reducedMotion:"reduce"});await load();await page.mouse.move(35,126);await record("reduced-hover");await page.keyboard.press("Escape");await record("reduced-escape");await page.mouse.move(900,10);await page.keyboard.press("Tab");await page.keyboard.press("Tab");await record("reduced-focus");
 await page.emulateMedia({reducedMotion:"no-preference"});
 for (const path of ["/sales/orders","/settings/connections","/search"]) { await page.setViewportSize({width:1024,height:768});await load(path);await record(`consumer-${path.split("/").at(-1)}`); }
-await writeFile(new URL("observations.json",output),JSON.stringify({source, browser:browser.version(),observedAt:new Date().toISOString(),errors,observations},null,2)+"\n");
+await writeFile(new URL("observations.json",output),JSON.stringify({source:build, browser:browser.version(),observedAt:new Date().toISOString(),errors,observations},null,2)+"\n");
 await writeFile(new URL("capture-sha256.json",output),JSON.stringify(hashes,null,2)+"\n");
-await writeFile(new URL("capture-source.json",output),JSON.stringify({...source,url:process.argv[2],browser:browser.version(),observedAt:new Date().toISOString(),head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),captures:Object.keys(hashes).length},null,2)+"\n");
+await writeFile(new URL("capture-source.json",output),JSON.stringify({...build,url:process.argv[2],browser:browser.version(),observedAt:new Date().toISOString(),head:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),captures:Object.keys(hashes).length},null,2)+"\n");
 await browser.close();
