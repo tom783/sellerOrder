@@ -6,8 +6,9 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { errorStatus } from "@sellerorder/contracts";
-import { connectionLastPage, connectionPage, connectionProductPage, connectionQuery, connectionRows, connectionSummary, emptyConnectionPage, groupCases, listingFact, type ListingFact } from "./fixtures/listing-connection-rows.ts";
+import { connectionLastPage, connectionPage, connectionProductPage, connectionQuery, connectionRetention, connectionRetentionCases, connectionRows, connectionSummary, emptyConnectionPage, groupCases, listingFact, type ListingFact } from "./fixtures/listing-connection-rows.ts";
 import { legacyPage } from "./fixtures/work-read.ts";
+import { summary as homeSummary } from "./fixtures/home-filter.ts";
 
 // 승인 전 공개 읽기 계약/합성 인수 oracle이며 실제 DB/조회/그룹 연결 실행 증거가 아니다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -151,5 +152,64 @@ describe("동일 snapshot의 목록·페이지·제품 뼈대 전체 수", () =>
     expect(api["x-work-read-contract"].db).toMatchObject({ head: "1e42442fe28c33a9417a6bcff8cdd529c00542f5", observedState: "MERGED", mergeCommit: "ac2efdbad3a214260686272da5108018274114d1", review: "R111" });
     expect(api["x-work-read-contract"].planning).toMatchObject({ head: "e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256", observedState: "MERGED", mergeCommit: "bdd5e3b5d8e515d587f9dd90b45284e74168157f" });
     expect(contract.listingIdMeaning).toBe("sales_listings_id_storage_uuid");
+  });
+});
+
+describe("R153 SCR-05 독립 snapshot·token 보존", () => {
+  const retention = contract.snapshotRetention;
+  it("최초 DB asOf·900초·비연장·만료 판별24시간을 SCR-05에 명시한다", () => {
+    expect(retention).toEqual(connectionRetention);
+    for (const description of [operation.parameters[2].description, api.components.schemas.ListingConnectionSummary.properties.snapshot.description, api.components.schemas.ListingConnectionRowPage.description]) {
+      for (const term of ["최초 DB asOf", "900초", "expires_at+24시간", "410 CURSOR_EXPIRED", "400 INVALID_CURSOR"]) expect(description).toContain(term);
+      expect(description).not.toMatch(/기존 보존 창|신규 TTL 없음/);
+    }
+    const homeDescription = api.components.parameters.HomeSnapshot.description;
+    expect(homeDescription).toContain("SCR-05");
+    expect(homeDescription).toContain("최초 DB asOf 시각만 공유");
+    expect(homeDescription).toContain("만료·수명·판별 근거·정리는 독립");
+  });
+  // 공개 수치를 합성 시간표에 대입하는 인수 oracle이다. HTTP/DB 만료 시험이 아니다.
+  function result(elapsedMs: number, issued = true, inScope = true) {
+    if (!issued || !inScope) return retention.scopeMismatch;
+    if (elapsedMs >= (retention.lifetimeSeconds + retention.tombstoneSecondsAfterExpiry) * 1000) return retention.unknownAfterTombstone;
+    if (elapsedMs >= retention.lifetimeSeconds * 1000) return retention.knownExpired;
+    return { status: 200 };
+  }
+  for (const scenario of connectionRetentionCases) it(scenario.name, () => {
+    expect(result(scenario.elapsedMs, scenario.issued)).toEqual(scenario.expected);
+  });
+  for (const query of [{ snapshot: connectionSummary.snapshot }, { cursor: connectionPage.nextCursor }]) it(`${Object.keys(query)[0]}의 읽기·페이지·재생으로 수명을 연장하지 않는다`, () => {
+    const parameter = query.snapshot ? operation.parameters[2] : api.components.parameters.Cursor;
+    expect(ajv.compile(parameter.schema)(query.snapshot ?? query.cursor)).toBe(true);
+    const initialAsOf = Date.parse(connectionSummary.asOf);
+    for (const action of ["read", "page", "replay"] as const) {
+      const extendsLifetime = { read: retention.extendsOnRead, page: retention.extendsOnPage, replay: retention.extendsOnReplay }[action];
+      const lateRead = initialAsOf + 899_999;
+      const basis = extendsLifetime ? lateRead : initialAsOf;
+      expect(result(lateRead - basis)).toEqual({ status: 200 });
+      expect(result(initialAsOf + 900_000 - basis)).toEqual({ status: 410, code: "CURSOR_EXPIRED" });
+    }
+  });
+  it("최초 asOf가 같은 홈 응답에서도 별도 token·수명·판별 근거·정리를 명시한다", () => {
+    check("HomeSummary", homeSummary);
+    expect(homeSummary.asOf).toBe(homeSummary.connectionSummary.asOf);
+    expect(homeSummary.snapshot).not.toBe(homeSummary.connectionSummary.snapshot);
+    expect(retention.homeShared).toEqual(["initial_db_asOf"]);
+    expect(retention.lifetimeIndependent).toBe(true);
+    expect(retention.expirationEvidenceIndependent).toBe(true);
+    expect(retention.cleanupIndependent).toBe(true);
+    expect(result(900_000, true, false)).toEqual({ status: 400, code: "INVALID_CURSOR" });
+  });
+  it("기존 wire·일반 cursor·공통400/410의 의미와 식별자를 보존한다", () => {
+    const before = JSON.parse(readFileSync(new URL("./fixtures/listing-connection-retention-baseline.json", import.meta.url), "utf8"));
+    const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    const withoutDescriptions = (value: unknown): unknown => Array.isArray(value) ? value.map(withoutDescriptions) : value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, child]) => [key, withoutDescriptions(child)])) : value;
+    const compatible = structuredClone(api);
+    delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
+    expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
+    expect(digest(withoutDescriptions(compatible))).toBe(before.contractWithoutDescriptions);
+    expect(digest(api.components.parameters.Cursor)).toBe(before.cursor);
+    for (const status of ["400", "410"]) expect(digest(api.components.responses[`Error${status}`])).toBe(before[`error${status}`]);
   });
 });

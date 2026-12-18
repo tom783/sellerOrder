@@ -1,0 +1,5 @@
+$ pnpm --filter @sellerorder/server web-build-smoke
+$ node test/web-build-smoke.ts
+통과: standalone 기본 비활성 health200·시험 로그인 GET/POST404·쿠키 발급0
+통과: standalone production 명시 활성화 health200·시험 로그인 GET/POST404·쿠키 발급0
+통과: standalone standalone 클라우드 표식 health200·시험 로그인 GET/POST404·쿠키 발급0

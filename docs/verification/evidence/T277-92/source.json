@@ -1,0 +1,1482 @@
+{
+  "head": "2a67dad6ad960f65c782f6ddc2a23d31c51f54a4",
+  "base": "ef3189910b2d78ca88f386d5acfeef4897a96593",
+  "buildId": "kQF24reHCLKDYQuVr1qTI",
+  "buildAt": "2026-12-18T16:46:34.701Z",
+  "startedAt": "2026-12-18T16:47:22.751Z",
+  "files": [
+    {
+      "path": "apps/web/app/(work)/connections/page.tsx",
+      "sha256": "9fd57bfd73ca42a1c78dce99005fc31b5f80fbfd23194e555761a3851c1cd1fa"
+    },
+    {
+      "path": "apps/web/app/(work)/layout.tsx",
+      "sha256": "94838f0be0d1457a04029cdfe9658eb5b871e947b9e6d58a0dc19130d5749a63"
+    },
+    {
+      "path": "apps/web/app/(work)/orders/page.tsx",
+      "sha256": "f1964fec4d655d39d813e4a568d5ff508413cd96870e75aecec6bb3c171c9b20"
+    },
+    {
+      "path": "apps/web/app/(work)/page.tsx",
+      "sha256": "7bb4e4d18ea0a54bf666143ed1a0434ba6cc97bae007eecd83651ea7fa65dcb0"
+    },
+    {
+      "path": "apps/web/app/(work)/products/[id]/fulfillment/page.tsx",
+      "sha256": "bcb9b057117bcf04ba4492579614cfe43da4bd152aaf0fa348e3a6b83a6aa4b6"
+    },
+    {
+      "path": "apps/web/app/(work)/products/[id]/page.tsx",
+      "sha256": "9484e023e474842a1f25526d2d64edc56ca3e7195825cdd8927384d35e05be8b"
+    },
+    {
+      "path": "apps/web/app/(work)/products/[id]/sales/page.tsx",
+      "sha256": "643c0bffd5ab54b8533b6008e1c69634fa8252394a6229a33e03fccfbe608f8c"
+    },
+    {
+      "path": "apps/web/app/(work)/products/fulfillment/page.tsx",
+      "sha256": "d74066c2e3685e6899719605fb033fcf71059b4988b7132b78f764c16f4f882e"
+    },
+    {
+      "path": "apps/web/app/(work)/products/mapping/page.tsx",
+      "sha256": "c2786e119a4da4f989062cf3c8534be0c2ae36b15a4f26893f99acf78cafeeea"
+    },
+    {
+      "path": "apps/web/app/(work)/products/page.tsx",
+      "sha256": "81ae15a2e2f098ad96c4452bd280794d4e40c86a6b1d36a391a69d6e861d12cd"
+    },
+    {
+      "path": "apps/web/app/(work)/products/suppliers/page.tsx",
+      "sha256": "ea882e4ec26ab455dc9ba87e1b94f1beeeab026bd0a0515986128973fe505a16"
+    },
+    {
+      "path": "apps/web/app/(work)/products/templates/page.tsx",
+      "sha256": "070f10876734a4ee464fb396b6e159726e1d845cca4e06deb607050a14c243ef"
+    },
+    {
+      "path": "apps/web/app/(work)/purchases/page.tsx",
+      "sha256": "19a30cf8d5998b24c4dc7e44e05d1c6825ebfe811e528f3dfb25118323b4f9a1"
+    },
+    {
+      "path": "apps/web/app/(work)/sales/[[...view]]/page.tsx",
+      "sha256": "cebeacf7ac672a9c075ab90d8810e65dceaf2e7f1f309df1c5c034a5b6b66d94"
+    },
+    {
+      "path": "apps/web/app/(work)/search/page.tsx",
+      "sha256": "75296919105f817b07bf81343425d946c9859c7ed621674af69931d102344e12"
+    },
+    {
+      "path": "apps/web/app/(work)/settings/[[...view]]/page.tsx",
+      "sha256": "fbc57899ca52a972067e0f029e1ff34c9005adc789ea18feceebe087e05432ff"
+    },
+    {
+      "path": "apps/web/app/(work)/shop/page.tsx",
+      "sha256": "72d0265eee991ef3957614c5eb8c0795ee5b4054aa28ccea04462f21b4d73f7c"
+    },
+    {
+      "path": "apps/web/app/_shell/api.generated.ts",
+      "sha256": "d57b5e860585d88543e8c2126ed00895c83fd38b375c52ddcff230bc668cd52e"
+    },
+    {
+      "path": "apps/web/app/_shell/api.ts",
+      "sha256": "43ae8b8f215cece1fa01ddae5d056f1fb5ba7da668345e537bef3b14ccf575af"
+    },
+    {
+      "path": "apps/web/app/_shell/contracts.test.ts",
+      "sha256": "90d0533be4c512fd2538ddb727ca09ba562904f2177f175a9fa072a1bff53497"
+    },
+    {
+      "path": "apps/web/app/_shell/dashboard-header.tsx",
+      "sha256": "6259491887bfe58709e4796bb466b64eca4f6b1208b3bb58d48e660ae68c980a"
+    },
+    {
+      "path": "apps/web/app/_shell/icons/home.svg",
+      "sha256": "77e4d29f639467f5054c798f71f99fb54c8ae153c28b2ade859581f1e201b391"
+    },
+    {
+      "path": "apps/web/app/_shell/icons/products.svg",
+      "sha256": "31694d9f79790d4028f0c5a5cb9692a3120388b6a7b78a95a9e5df26cdb88375"
+    },
+    {
+      "path": "apps/web/app/_shell/icons/sales.svg",
+      "sha256": "29346ee057af63b7ba19f0118626e6a3d3d93b7f38a5675c7317acc2eef2597a"
+    },
+    {
+      "path": "apps/web/app/_shell/icons/search.svg",
+      "sha256": "5002c883b59c3c078cc16ceb5e12baa4e7c5d0eb03d144dcf9e359850c72da8b"
+    },
+    {
+      "path": "apps/web/app/_shell/icons/settings.svg",
+      "sha256": "153d2787322d439682b96c7e4e4280c9e8051a133823cd9066ceccecfc18bdb8"
+    },
+    {
+      "path": "apps/web/app/_shell/legacy-route.ts",
+      "sha256": "258075fb9e37233ccbae27a041c78f758396bd7cb178eeefc9f967054751888a"
+    },
+    {
+      "path": "apps/web/app/_shell/menu-icon.tsx",
+      "sha256": "75b0bf60df600f2c232cdacc04e4e759de7aeeb021aaa8c191eadcd1aa68ade2"
+    },
+    {
+      "path": "apps/web/app/_shell/metric-header.tsx",
+      "sha256": "0b21b67db266f9a2ab855db863ac969f29a43d02956b664a67010f10056c6aea"
+    },
+    {
+      "path": "apps/web/app/_shell/navigation.ts",
+      "sha256": "872cb044dd4aeeb0a6d8a4bf7b7360852c95286b4b0e045d51c84dcece6637fa"
+    },
+    {
+      "path": "apps/web/app/_shell/next-dispatch.tsx",
+      "sha256": "607da3d9920ca1a54e4551356fd99ebd2a743e93634b7c7b7087e310b11673c7"
+    },
+    {
+      "path": "apps/web/app/_shell/product-detail.tsx",
+      "sha256": "344b0d5e31da8d8eba109a079faf4b7cb70904dfc0ec57a330890c5f4bd79dd7"
+    },
+    {
+      "path": "apps/web/app/_shell/product-id.ts",
+      "sha256": "310f2f776d1a862b5a1acaa0cb167358d263f0a0d1b3668e2bd5f7df11813d92"
+    },
+    {
+      "path": "apps/web/app/_shell/product-index.tsx",
+      "sha256": "6a365e448c5b0b7484770d9ef2e433d69fee85b8556eb811f25481f2f996833f"
+    },
+    {
+      "path": "apps/web/app/_shell/product-route.ts",
+      "sha256": "78213f2ee4caedd3fd0fe24b3b47193f75851126d81eac2fb12f3e687bf72cd2"
+    },
+    {
+      "path": "apps/web/app/_shell/read-format.tsx",
+      "sha256": "bc9f207658d29d2bcb1bb7d613ee534927eb16cd7340a420b9566f1f15acd099"
+    },
+    {
+      "path": "apps/web/app/_shell/read-status.tsx",
+      "sha256": "b0b12fb1d81ed4b2db5818a966ef9c8a8c6b56a0957cfba935158bcdc1c30889"
+    },
+    {
+      "path": "apps/web/app/_shell/use-api-read.ts",
+      "sha256": "a8475c866b219d551b57f2c3ec8eae1989cf779682e84285672c3938abd3057e"
+    },
+    {
+      "path": "apps/web/app/_shell/use-paged-read.ts",
+      "sha256": "7e0194906f0e6aa88153443f3e8f794462e58609f4bd33433ec1b89c90c93da5"
+    },
+    {
+      "path": "apps/web/app/_shell/use-product-index.ts",
+      "sha256": "373db50553ba8e76383c6934f17cc578d01b61534d7309239ec7980c92aac000"
+    },
+    {
+      "path": "apps/web/app/_shell/use-work-menu.ts",
+      "sha256": "1c1a95171696230895a8bfc49ee107edb7d313d8535441a258f935ad956dbde0"
+    },
+    {
+      "path": "apps/web/app/_shell/work-data.tsx",
+      "sha256": "a9afbcb9d8b2a2c27144594d862c7bf1e1eddae736352c6c6d7903c3bdcf9110"
+    },
+    {
+      "path": "apps/web/app/_shell/work-lists.tsx",
+      "sha256": "68ca6995edf6d6847fb25ac4e4d95731f4b90f9bf1cf885ecb48035079571868"
+    },
+    {
+      "path": "apps/web/app/_shell/work-shell.tsx",
+      "sha256": "2f94393bda0dd6df24d89ecdbb7b078b32ad78c1d3073dba960645430ca8eaa3"
+    },
+    {
+      "path": "apps/web/app/assets.d.ts",
+      "sha256": "159460a7cad3faf6099282afe8568a6172a6bd7fc52401bf888d16507a80e045"
+    },
+    {
+      "path": "apps/web/app/development-server.test.ts",
+      "sha256": "67abe6bacf80e8673e3130ed27cc33aa6e8d256cb6bc405f121373db28cf061e"
+    },
+    {
+      "path": "apps/web/app/globals.css",
+      "sha256": "01a18653725a7ce3e10497d0de16be442c6736cde6d9073d9875b348dd6f14ed"
+    },
+    {
+      "path": "apps/web/app/health/route.test.ts",
+      "sha256": "1bbdb561a6171147868c350df03f603b66dd7d72ae960bc2a84d60a8a91bf3b3"
+    },
+    {
+      "path": "apps/web/app/health/route.ts",
+      "sha256": "56099df4901b41f55a27380e1a50d990eb3c54e0b37659a05e7f9e5bdaa0e97f"
+    },
+    {
+      "path": "apps/web/app/layout.tsx",
+      "sha256": "c407b3a8e1f45c35a7bc3fc78fd2154ea5aab9abcab4a615485bb435f4bd58f1"
+    },
+    {
+      "path": "apps/web/app/tokens.css",
+      "sha256": "94962ef4588754405512231c17fea098acec441d14f22e9e31207661fe763614"
+    },
+    {
+      "path": "apps/web/app/v1/[...path]/route.test.ts",
+      "sha256": "60809b958e36e90c0d6c0e57ae644b3f07d0d07ad481bedf0039b635c7b4692d"
+    },
+    {
+      "path": "apps/web/app/v1/[...path]/route.ts",
+      "sha256": "a699e53cbee3d39548ba54ed416790da80aaf9c1d65fc5d3322554ba93e08627"
+    },
+    {
+      "path": "apps/web/app/work-menu-compact.css",
+      "sha256": "1480b121d8a11da6bcdd3598c3709ad77c14cac2721fd2e8cbc5b5d448b12fab"
+    },
+    {
+      "path": "design/base.tokens.json",
+      "sha256": "74eca456fe8a68fd85d116a56705724b15eec55d7c4560a12bab757a89fe7824"
+    },
+    {
+      "path": "scripts/web-tokens.ts",
+      "sha256": "da88b7b21f3dc3868267a284e8adcda7f06c1ff02b2dbba2a4896b58a5cdcd34"
+    },
+    {
+      "path": "tests/e2e/fixtures.ts",
+      "sha256": "c70fa257b023df5e1b6c71f593e9d44f066914be4984c0ff3f8c94bb86503c6d"
+    },
+    {
+      "path": "tests/e2e/home-products.spec.ts",
+      "sha256": "0b27f77363cfac35c29b2a523ad37abca3213c40bd2b0b05408af540c013a25a"
+    },
+    {
+      "path": "tests/e2e/review-followup.spec.ts",
+      "sha256": "afaca76575080bef835fa6911d164159ab04a4a694b71ee578374c00ef54c823"
+    },
+    {
+      "path": "tests/e2e/shell.spec.ts",
+      "sha256": "ce9b44d6bb20b9605eb6117bc4024a76b8598839819a286faf60bffec048f609"
+    },
+    {
+      "path": "tests/e2e/work-menu.spec.ts",
+      "sha256": "1c9b69db6b5a16f4681934317abe095fa55bbefdff6e4819805d8e3c145f4a72"
+    },
+    {
+      "path": "tests/e2e/work-read.spec.ts",
+      "sha256": "726ef2cb8e284ea5aac06a2df4ab33a41e456e47d828d62f6d698174edf2e7a5"
+    }
+  ],
+  "browser": "160.0.8195.19",
+  "device": "Chromium의 마우스·터치 모의, 실제 기기 시험 아님",
+  "observedAt": "2026-12-18T16:47:33.340Z",
+  "errors": [],
+  "observations": [
+    {
+      "name": "home-1024-mouse-collapsed",
+      "at": "2026-12-18T16:47:24.240Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-mouse-open",
+      "at": "2026-12-18T16:47:24.681Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-mouse-escape",
+      "at": "2026-12-18T16:47:24.970Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-keyboard",
+      "at": "2026-12-18T16:47:25.844Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1181-mouse",
+      "at": "2026-12-18T16:47:26.353Z",
+      "width": 1181,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 743,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1181,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1182-mouse",
+      "at": "2026-12-18T16:47:26.860Z",
+      "width": 1182,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 584,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px)",
+      "transition": "0s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1182,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-375-mouse",
+      "at": "2026-12-18T16:47:27.354Z",
+      "width": 375,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-800-mouse",
+      "at": "2026-12-18T16:47:27.836Z",
+      "width": 800,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1440-top",
+      "at": "2026-12-18T16:47:28.331Z",
+      "width": 1440,
+      "height": 900,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 900
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 842,
+        "height": 900
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px)",
+      "transition": "0s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1440,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1440-bottom",
+      "at": "2026-12-18T16:47:28.408Z",
+      "width": 1440,
+      "height": 900,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 900
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 842,
+        "height": 900
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px)",
+      "transition": "0s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1440,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "consumer-product",
+      "at": "2026-12-18T16:47:28.984Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "dot": null,
+      "badgeColor": "rgb(80, 90, 112)"
+    },
+    {
+      "name": "consumer-settings",
+      "at": "2026-12-18T16:47:29.471Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": false,
+      "hoverNone": false,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "detail": {
+        "x": 72,
+        "y": 0,
+        "width": 952,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(80, 90, 112)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(80, 90, 112)"
+    },
+    {
+      "name": "home-1024-touch-collapsed",
+      "at": "2026-12-18T16:47:30.025Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-touch-open",
+      "at": "2026-12-18T16:47:30.354Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-touch-outside",
+      "at": "2026-12-18T16:47:30.630Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-touch-reduced",
+      "at": "2026-12-18T16:47:30.751Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-320-touch-collapsed",
+      "at": "2026-12-18T16:47:31.682Z",
+      "width": 320,
+      "height": 568,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 568
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 568
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 568
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 568
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": "F12",
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-320-touch-open",
+      "at": "2026-12-18T16:47:31.987Z",
+      "width": 320,
+      "height": 568,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 568
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 568
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 568
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 568
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": "F12",
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-390-touch-collapsed",
+      "at": "2026-12-18T16:47:32.463Z",
+      "width": 390,
+      "height": 844,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 844
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 844
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 844
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 844
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": "F12",
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 42,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "visible",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-390-touch-open",
+      "at": "2026-12-18T16:47:32.787Z",
+      "width": 390,
+      "height": 844,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "true",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 844
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 844
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 844
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 844
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px -24px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1022,
+      "exception": "F12",
+      "homeName": "홈, 긴급 103건",
+      "title": "홈, 긴급 103건",
+      "dot": {
+        "rect": {
+          "x": 44,
+          "y": 166,
+          "width": 8,
+          "height": 8
+        },
+        "color": "rgb(75, 80, 18)",
+        "visibility": "hidden",
+        "text": ""
+      },
+      "badgeColor": "rgb(75, 80, 18)"
+    },
+    {
+      "name": "home-1024-touch-zero",
+      "at": "2026-12-18T16:47:33.274Z",
+      "width": 1024,
+      "height": 768,
+      "pointerCoarse": true,
+      "hoverNone": true,
+      "open": "false",
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768
+      },
+      "menu": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768
+      },
+      "button": {
+        "x": 14,
+        "y": 28,
+        "width": 44,
+        "height": 44
+      },
+      "clip": "inset(0px 160px 0px 0px)",
+      "transition": "0.18s",
+      "easing": "cubic-bezier(0, 0, 0.58, 1)",
+      "scrollWidth": 1024,
+      "exception": null,
+      "homeName": "홈",
+      "title": "홈",
+      "dot": null,
+      "badgeColor": "rgb(75, 80, 18)"
+    }
+  ],
+  "captures": {
+    "home-1024-mouse-collapsed.png": "a9087665ef2cfffc1edc2cca37a985839f8f4dece979d8d23added509a7a4d77",
+    "home-1024-mouse-open.png": "384c49b6f60252ab26307b278f4273438ac7e0688d40b51639913b3f32efcf55",
+    "home-1024-mouse-escape.png": "7dddfd079cecb6818278fa29b31b50fb6bba0349ce4ee7e4bbe67267d83fa4a3",
+    "home-1024-keyboard.png": "537054b03a665f81f275bf57695d98cbe386dc924d85f585e0018eefdc11fdc1",
+    "home-1181-mouse.png": "b92789350f5762e7841380583a3c91f2f452af517510825c2bf73d77d015cba6",
+    "home-1182-mouse.png": "8c8ff6d51a2c41b98fa34da310e5110f32d209da1aa1624da7482a85b745da7d",
+    "home-375-mouse.png": "7df07609393abc76a418576a359c984639d4b2225eb0a91e215f2d084349e2d2",
+    "home-800-mouse.png": "a0ec3065d57ed53150d490134a01084432f9fc224ac53fe10d7f108191ed2cc0",
+    "home-1440-top.png": "e7dd085a14aec29f1dd68afc8d2f6d49a143778da2e0ce7482e50b37ee29ff55",
+    "home-1440-bottom.png": "3d48e201401b5867dd2dea2b8a2a6c381afcb0fe7e709b298bf22a504fea850d",
+    "consumer-product.png": "ab6b8a9f78b6e1353714e6692f85a61cd1a008af7c574da81c6733fa1b43ce59",
+    "consumer-settings.png": "7ac3a66a512d63ab08ddf1593fe9bfefdc461eef6ca86ec037195b83a9e0aa8b",
+    "home-1024-touch-collapsed.png": "674a1b98623951c4fc5da645ae93663ca4dbe0f0f5e2335343ef8c2ce9401e41",
+    "home-1024-touch-open.png": "4fba972384153a97486641ee487538ef69df5addc70a3ea68468b96b242b0171",
+    "home-1024-touch-outside.png": "58b7b51df13553517f528c38b0251023edd9bd6cbc8f4c55664393e07d576ba6",
+    "home-1024-touch-reduced.png": "87fab7bee65540bfbaa0d122080b517ec1b10f582e2b4aff69941ea3e3b43607",
+    "home-320-touch-collapsed.png": "5f5c7830d734556090f5c4c2d84c2f9519353a741ca961d3bf5cb98b86e3ac22",
+    "home-320-touch-open.png": "9e1585bcef214408e408fd745335c60a57dbd310612127d330f440ddc953c0ec",
+    "home-390-touch-collapsed.png": "486c7457877da34c63add60d69d4f43b252a9430ff6d300cb6c60ee7ad69dd8f",
+    "home-390-touch-open.png": "8085e0d35bb8e9c99ffa34beeca74036b8034f1a7bb2891f81a226bad6a9f4ab",
+    "home-1024-touch-zero.png": "d501119393e7341966d0f834d9b14a844cebf4368d4d62510fa924749c5736c0"
+  }
+}

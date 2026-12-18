@@ -61,9 +61,10 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(() => tokenCss({ easing: { $type: "cubicBezier", $value: [0, 0, 2, 1] } })).toThrow("cubicBezier 형식 오류");
     const tokens = JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
     expect(tokenCss(tokens)).toContain("--primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);");
-    expect(tokenCss(tokens)).toContain("@media (width < 1182px)");
+    expect(tokenCss(tokens)).toContain('@import "./work-menu-compact.css" (width < 1182px);');
+    expect(tokenCss(tokens)).not.toContain(".work-shell");
     tokens.primitive.size["1182"].$value.value = 1200;
-    expect(tokenCss(tokens)).toContain("@media (width < 1200px)");
+    expect(tokenCss(tokens)).toContain('@import "./work-menu-compact.css" (width < 1200px);');
   });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));

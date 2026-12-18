@@ -14,13 +14,13 @@ test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다", async ({ page }) => {
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
-  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name, exact: true })).toHaveCount(1);
+  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true })).toHaveCount(1);
   await expect(menu.getByText("마케팅", { exact: true })).toHaveCount(0);
   await expect(menu.getByText("분석", { exact: true })).toHaveCount(0);
   for (const [label, path] of [["검색", "/search"], ["제품", "/products"], ["판매", "/sales/orders"], ["설정", "/settings/connections"], ["홈", "/"]]) {
-    await menu.getByRole("link", { name: label, exact: true }).click();
+    await menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
-    await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
   for (const [label, items] of [
