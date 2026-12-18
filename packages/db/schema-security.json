@@ -51,6 +51,10 @@
     {
       "file": "20261219030000_read_snapshot_fingerprint_salt.sql",
       "sha256": "48ca349b729d93c22b74766b745d7a3e0d39f929588e4d89c927adf17e509f94"
+    },
+    {
+      "file": "20261219040000_read_snapshot_connection_identity.sql",
+      "sha256": "dc453a8c843ce9028eab00105409b69f4de29c07716e96a9bf25d97aafbf6fe6"
     }
   ],
   "schema": [

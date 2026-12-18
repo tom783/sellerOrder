@@ -1167,6 +1167,7 @@ export interface ReadSnapshotConnectionRowsTable {
   position: ColumnType<string, string, never>;
   waiting_order_count: ColumnType<string, string, never>;
   members: ColumnType<JsonValue, JsonValue, never>;
+  external_product_id: ColumnType<string | null, string | null, never>;
 }
 
 export interface ReadSnapshotCoverageTable {

@@ -1951,7 +1951,7 @@ R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지�
 | `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
 | `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번 | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
 | `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
-| `read_snapshot_connection_rows` | source/두 식별영역·정확키 digest·표시/옵션 원문·순번·영향 주문 수·전체 listing ID/당시 mapping_state | members는 허용 두 키만 갖는 닫힌 JSON. source/정확값/상태·중복·연결 필요 존재를 DB 대조. 원문 key를 token에 넣지 않음. 전체 대상 누락 여부·대표 최종 ID 선택·실제 검색/정렬 codec은 BE 인수 |
+| `read_snapshot_connection_rows` | source/두 식별영역·정확키 digest·표시/옵션 원문·external_id 영역의 최초 external_product_id 원문(§18.7)·순번·영향 주문 수·전체 listing ID/당시 mapping_state | members는 허용 두 키만 갖는 닫힌 JSON. source/정확값/상태·중복·연결 필요 존재를 DB 대조. 원문 key를 token에 넣지 않음. 전체 대상 누락 여부·대표 최종 ID 선택·실제 검색/정렬 codec은 BE 인수 |
 | `read_snapshot_coverage` | dataset별 complete/partial/uncollected·실제 기준시각/stale·선택 checkpoint/scope/operation/완료범위/성공시각 | 같은 seller FK·당시 checkpoint 값 일치. 현재 조회시각을 수집 성공시각으로 복사하지 않음. 근거 없는 complete/known0을 자동 생성하지 않으며 모든 source의 완전성 판정은 BE 책임 |
 
 집계 JSON은 `sales_amount/supply_cost_amount/sales_less_supply_cost/unknown_amount_count/missing_cost_sale_count/cancel_count/return_count/stale`만 허용한다. 금액은 KRW 안전 정수·차액만 음수 허용, NULL은 미상이고0은 수치다. 공급가/차액의 nullable 쌍은 일치한다. 차액을 전체 매출−일부 공급가로 재계산하지 않으며 §14의 결제시점 resolver로 같은 판매 부분집합의 차액을 먼저 계산해 저장한다. 기간/asOf는 root를 재사용한다. 행과 전체 합계의 안전정수 초과 처리·null 합산·coverage는 기존 API 의미대로 공급자가 검증한다.
@@ -2066,3 +2066,25 @@ BE는 같은 transaction에서 **현재 인증/동의/종료·인가와 요청 �
 13판은 같은 transaction의 열 추가/기존 root forget_at 계산·제약 validation·색인/FK/함수/ACL 교정이다. ALTER TABLE lock과 root UPDATE/색인 비용이 있고 무잠금 이관이 아니다. lock5초/statement60초, timeout/잘못된 기존 행/checksum·history/ACL drift면 전체 rollback·발급 중단 유지·조사한다. 실패한13판을 부분 적용으로 기록하거나 병합된 SQL을 고치지 않는다. down은55000으로 거부한다. 개방 뒤 오류는 조회 공급자 닫기→확장 schema 유지→새 versioned 교정으로 복구하며 솔트·기록 수동 삭제/재생성으로 우회하지 않는다. 운영 실행은 오너 승인 후 DevOps 소유다.
 
 구현·명령·실패 이력·DB/HTTP 경계는 [T277-94 검증 및 BE 인계](../db/T277-94-snapshot-salt.md)에 기록한다. 공동 PR의 같은 head CI7잡과 개발 총괄 독립 DB 검수는 별도 최종 관문이다.
+
+### 18.7 T277-96 SCR-05 identity 원문 고정 — R159
+
+승인 입력은 PR101 병합 `6946765a20c040e533083a799685237d3c819174`의 API §16 `ListingConnectionIdentity`와 R159 다섯 조건이다. 선행 작성판은 T277-94 `4635a2c451cd2f6d76bebbd8efb487cf50d53794`이고, 원본13판을 보존한 별도14판 `20261219040000_read_snapshot_connection_identity.sql`로 확장한다. 정책·응답 필드·두 식별 영역·최초900초와 만료+24시간을 바꾸지 않는다. 저장·DB 시험 결과와 BE 인수 경계는 [T277-96 검증 및 인계](../db/T277-96-snapshot-identity.md)에 둔다.
+
+| 값 | 신규 producer 입력·저장 | 동일 snapshot reader |
+| --- | --- | --- |
+| `key_domain=external_id` | `read_snapshot_connection_rows.external_product_id text COLLATE "C"`에 최초 transaction의 대표 listing 원문을 그대로 명시 입력. NULL/누락·가짜 값·trim/NFC/대소문자 변경을 guard가 거부 | `identity.kind=external_product_id`, `externalProductId`는 이 payload 열, `productNameRaw=null`. 현재 listing을 JOIN해 원문을 복원하지 않음 |
+| `key_domain=raw_name` | 같은 새 열에 NULL. 기존 `display_product_name`에 대표 listing 상품명 원문을 보존 | `identity.kind=product_name`, `externalProductId=null`, `productNameRaw=display_product_name` |
+| 옵션 | 기존 `option_text text NOT NULL` 그대로. 최초 원천 대조와 구성원 정확키 검사를 유지하며 새 열은 만들지 않음 | `optionText=option_text`. 현재 `option_text_raw`를 읽지 않음 |
+
+새 열의 SELECT는 `string|null`이다. 기존 external_id 행은 원문이 없고 raw_name은 정상적으로 NULL이므로 nullability를 숨기지 않는다. INSERT persistence 타입은 `string|null` 명시 입력, UPDATE는 `never`이며 DB guard도 변경/늦은 추가를 거부한다. 신규 external_id에는 빈 문자열·공백도 원천에 실제 있으면 유효한 원문이다. 외부 ID NULL과 빈 문자열을 합치지 않는다. 옵션 NULL은 거부하고 빈 문자열·공백·대소문자·NFC/NFD를 분리한다. raw_name 상품명과 external_id 원문이 같아도 별개 영역이며 source도 분리한다. 바이트 정확 대조를 위해 SCR-05 원천/구성원 문자열 비교에 C collation을 명시한다. API에 새 정규화 규칙을 만들지 않는다.
+
+최초 root와 payload는 기존 build_xid/RR 또는 SERIALIZABLE 경계에서 생성한다. producer는 같은 transaction에서 인가된 전체 구성원·최종 대표 listing을 읽고 원문을 입력하며, guard가 대표/모든 구성원의 source·domain·원문·옵션·mapping_state를 대조하고 key_digest를 직접 계산한다. 원천 external_product_id/option_text_raw/product_name_raw가 나중에 바뀌어도 payload와 snapshot 순서는 수정하지 않는다. 대표 FK는 원문 고정의 대체물이 아니다.
+
+원문은 이 payload의 external_id 영역에만 추가한다. root·token·scope/request digest·tombstone·members에 원문 사본을 추가하지 않는다. 기존 RLS/현재 seller·actor 및 lock의 현재 visibility 검사와 SELECT/INSERT 권한을 유지한다. 만료 cleanup의 기존 payload DELETE가 새 원문 열도 제거하며 최소 root의 salt/판과 비민감 token 이력만 forget_at까지 남는다. binding6열·lock4열 서명/잠금/신선한 시각 판정·salt 발급/판·scrub 허용 UPDATE·forget CASCADE는13판과 같다.
+
+SCR-05의 잘못된 INSERT에서 PostgreSQL CHECK/NOT NULL의 실패 tuple 상세가 새 원문을 복제하지 않도록 id/domain/position/waiting count·구성 JSON 형태를 BEFORE guard에서 먼저 거부한다. 구성원 UUID cast 등 그 분기의 예외는 SQLSTATE를 유지한 일반 메시지로 다시 던져 원 입력 상세를 제거한다. 기존 PK/UNIQUE/FK에는 외부 원문 열을 넣지 않는다. 이 조치는 arbitrary SQL 구문/typed parameter 변환 이전 오류나 애플리케이션의 SQL/parameter 로깅을 가려 주지 않는다. BE는 parameterized query를 사용하고 원문/DB error 객체/detail/parameter를 일반 로그나 HTTP 오류에 복사하지 않는다.
+
+기존 행은 **backfill하지 않는다**. 기존 external_id payload의 NULL을 현재 원천값으로 채우거나 빈값·raw_name으로 해석하지 않는다. 신규 producer는 이 열을 반드시 채운다. 새 reader 개방 전에는 이전 발급 writer를 drain하고 기존 external_id/새 열NULL의 살아 있는 snapshot이0인지 비민감 건수로 확인한다. 남아 있으면 최초 만료까지 자연 경과(잔여 최대900초)를 기다려 기존 cleanup으로 정리한다. 만료/forget 시각을 당기거나 연장하지 않고, 만료 token의 기존410/그 뒤400을 유지한다. raw_name 기존 payload의 NULL은 정상이나 전체 snapshot에 원문 없는 external_id 행이 있으면 새 reader에 부분 인수하지 않는다. 이 전환 조건과 HTTP 회귀는 BE/DevOps 인수이며 DB가 새 공개 오류 응답을 정하지 않는다.
+
+적용 순서는 T277-94 네 작성 커밋 → 이14판/같은 schema·security·type → BE producer/reader 동시 소비·legacy 경계 및 HTTP 회귀 → 독립 DB 검수/공동 PR 같은 head CI7 → 기존 절차의 개방이다. 별도 guard 선병합·독립 DB PR 병합은 하지 않는다. 후속 T277-99는 이 최종 고정판 다음 `20261219050000`에서 이어받으며14판을 재작성하지 않는다. 열 추가는 nullable/default 없음·무보충이지만 ALTER TABLE 잠금은 필요하다. lock5초/statement60초와 transaction 원자성을 유지하며 history/checksum/원천/ACL drift 또는 timeout이면 rollback 후 발급 중단 상태로 원인을 조사한다. down은55000으로 거부하고 확장 schema 유지·공급자 중단·새 versioned forward 교정으로 복구한다. 운영 실행/backup restore/병합/배포는 이번 작성 범위가 아니다.
