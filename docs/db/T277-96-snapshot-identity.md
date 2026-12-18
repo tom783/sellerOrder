@@ -69,3 +69,9 @@ BE repository/writer 소비·실제 HTTP 통합·개발 총괄 독립 DB 검수�
 ALTER TABLE lock5초/statement60초와 transaction을 사용한다. timeout/history/checksum/ACL/원천 drift면 전체 rollback하고 발급 중단을 유지한다. down은55000으로 거부한다. 오류 시 공급자를 닫고 확장 schema를 보존한 채 새 versioned forward 교정을 수행하며 원문·salt/tombstone 수동 변경으로 우회하지 않는다. 이전 writer는 외부 원문을 주지 않으므로 신규 외부 그룹 발급에 사용할 수 없다. 운영 migration/backup restore·부하·배포·HTTP/UI·독립 검수·최종 CI는 미실행이다.
 
 핵심 가치 점검: 상품→판매 옵션→판매처별 판매 구조와 연결 필요 노출·상품별 행동을 유지하고, 표시줄의 최초 상품 식별/옵션을 정확히 재생하도록 저장을 보강했다. 화면·상품 귀속·수량·금액·모르는 값 표현·묶음 처리 정책은 바꾸지 않았다.
+
+## V2 첫 실패·수정 확인
+
+clean `8d3999d65946ea6962f1b97c50e6ae6837c89ee8`에서 [V2-01 JSON](evidence/T277-96-identity-v2-01.json)·[로그](evidence/T277-96-identity-v2-01.log)를 남겼다. 13명령 중 db:verify:migrations가 실패했다. 전체 DB 제약/새 identity·솔트·schema/type은 성공했고 M05의14판/history/107표·drift 검증도 성공한 뒤, down의 실제55000 문구가 기존 `읽기 snapshot은 roll-forward만 허용` 접두어 단언과 달라 중단됐다. down 자체는 거부됐으며 데이터 손실/부분 이관은 없었다. 새14판의 down 문구만 기존 snapshot 범주와 일치시켰고 up/guard/보존 정책은 바꾸지 않았다. 원본13판은 그대로다.
+
+의미 있는 실패 뒤 전체 V2부터 반복하지 않고 `identity-v1-04 --task T277-96 --migrations-only --record --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`로 해당 빈DB 이관/보안 down 검증을 먼저 실행했다. [JSON](evidence/T277-96-identity-v1-04.json)·[로그](evidence/T277-96-identity-v1-04.log)의14명령 모두0, history14/107표·빈/자료 있는 down 거부·DDL/ACL drift 탐지/복원·schema/type 일치를 확인했다. source와 checksum을 새 커밋에 고정한 뒤 최종 V2를 재실행1회 한다. 같은 사유 V2 재실행 한도2회는 유지하며 필요 시 조정자에게 보고한다.
