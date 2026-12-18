@@ -340,7 +340,11 @@
           "label": "string",
           "value": "number | null · 실제 텍스트",
           "unit": "string",
-          "highlighted": "boolean (기본 false)"
+          "highlighted": "boolean (기본 false)",
+          "status": "known | uncollected | unsupported · 전체 집계 확인 상태",
+          "asOf": "string | null · 해당 집계의 확인 기준",
+          "stale": "boolean · 이전 확인 값",
+          "note": "string | undefined · 보낼/보냄과 날짜 안내"
         }
       }
     },
