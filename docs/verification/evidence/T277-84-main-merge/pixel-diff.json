@@ -1,0 +1,24 @@
+[
+  {
+    "name": "home-1440-collapsed.png",
+    "pixelsDifferent": 9,
+    "bounds": [
+      28,
+      154,
+      203,
+      205
+    ],
+    "maxChannelDifference": 3
+  },
+  {
+    "name": "home-1440-bottom.png",
+    "pixelsDifferent": 9,
+    "bounds": [
+      28,
+      154,
+      203,
+      205
+    ],
+    "maxChannelDifference": 3
+  }
+]

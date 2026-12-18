@@ -1,0 +1,23 @@
+{
+  "sourceHead": "70fb4f528f490c4b78866f1170a23a230a8c0332",
+  "parents": [
+    "ee278171e6782f07f04eec5ad810deccc6bbf0ca",
+    "d7b4b75ec46d0804bb5921711f32bad4b96c55b6"
+  ],
+  "mainHead": "d7b4b75ec46d0804bb5921711f32bad4b96c55b6",
+  "mainInputsByteIdentical": [
+    "apps/web/app/_shell/api.generated.ts",
+    "scripts/web-api-types.ts",
+    "docs/SERVICE_SPEC.md",
+    "docs/planning/index.json",
+    "docs/contracts/API.md",
+    "docs/contracts/openapi.yaml"
+  ],
+  "onlyWebDesignE2eDifference": [
+    "apps/web/app/_shell/api.generated.ts"
+  ],
+  "allWikiParentLinesPreserved": true,
+  "appendedWikiDuplicates": 0,
+  "priorScreenshotsPreserved": 53,
+  "priorCaptureSource": "1a2bffcaf68bf746762cb8be2bd177927abe045d"
+}

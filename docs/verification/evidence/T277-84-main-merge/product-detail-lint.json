@@ -1,0 +1,132 @@
+{
+ "url": "http://127.0.0.1:50317/products/product-1",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 702,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 702,
+     "allowed": true,
+     "text": "해남 꿀고구마2개 판매 옵션 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 118,
+     "allowed": true,
+     "text": "제품검색연결 필요 37개 · …"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 117,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "390": {
+   "overflow": 632,
+   "causes": [
+    {
+     "sel": "main#work-content",
+     "over": 632,
+     "allowed": true,
+     "text": "해남 꿀고구마2개 판매 옵션 …"
+    },
+    {
+     "sel": "body>div.work-shell>section.product-index",
+     "over": 48,
+     "allowed": true,
+     "text": "제품검색연결 필요 37개 · …"
+    },
+    {
+     "sel": "div.work-shell>section.product-index>div.index-heading",
+     "over": 47,
+     "allowed": true,
+     "text": "제품"
+    }
+   ]
+  },
+  "1024": {
+   "overflow": 0,
+   "causes": []
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 853
+    }
+   ],
+   "sizes": [
+    {
+     "px": 22,
+     "members": [
+      22
+     ],
+     "chars": 23,
+     "els": 4
+    },
+    {
+     "px": 15,
+     "members": [
+      15
+     ],
+     "chars": 319,
+     "els": 44
+    },
+    {
+     "px": 13,
+     "members": [
+      13
+     ],
+     "chars": 862,
+     "els": 45
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 0,
+    "firstScreen": 0
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "390에서 632px 넘침 · 원인 main#work-content +632px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>div.index-heading +47px \"제품\"",
+   "allowed": true,
+   "vp": "390"
+  },
+  {
+   "id": "F12",
+   "sel": "main#work-content",
+   "value": "320에서 702px 넘침 · 원인 main#work-content +702px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>div.index-heading +117px \"제품\"",
+   "allowed": true,
+   "vp": "320"
+  },
+  {
+   "id": "W6",
+   "sel": "document",
+   "value": "표 행을 찾지 못함(tbody tr·role=row 없음)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "counts": {
+  "FAIL": 0,
+  "WARN": 1,
+  "ALLOW": 2
+ }
+}

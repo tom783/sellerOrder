@@ -1,0 +1,82 @@
+[
+  {
+    "capture": "home-1024-collapsed.png",
+    "priorCapture": "home-1024-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-1024-escape.png",
+    "priorCapture": "home-1024-escape.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-1024-hover.png",
+    "priorCapture": "home-1024-hover.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-1181-collapsed.png",
+    "priorCapture": "home-1181-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-1182-collapsed.png",
+    "priorCapture": "home-1182-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-1440-bottom.png",
+    "priorCapture": "home-1440-bottom.png",
+    "identicalPngBytes": false
+  },
+  {
+    "capture": "home-1440-collapsed.png",
+    "priorCapture": "home-1440-collapsed.png",
+    "identicalPngBytes": false
+  },
+  {
+    "capture": "home-320-collapsed.png",
+    "priorCapture": "home-320-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-320-escape.png",
+    "priorCapture": "home-320-escape.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-320-hover.png",
+    "priorCapture": "home-320-hover.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "home-390-collapsed.png",
+    "priorCapture": "home-390-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "keyboard-escape.png",
+    "priorCapture": "keyboard-escape.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "keyboard-focus.png",
+    "priorCapture": "keyboard-focus-open.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "product-1024-collapsed.png",
+    "priorCapture": "product-1024-collapsed.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "product-1024-hover.png",
+    "priorCapture": "product-1024-hover.png",
+    "identicalPngBytes": true
+  },
+  {
+    "capture": "settings-1024-collapsed.png",
+    "priorCapture": "consumer-connections.png",
+    "identicalPngBytes": true
+  }
+]

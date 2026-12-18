@@ -1,0 +1,4 @@
+검사 대상 커밋: 54dd77e8271b8a06e9c7dc2e4e7a210ffb481ed7
+명령: bash scripts/ci/static.sh
+4:08PM INF scanned ~23618037 bytes (23.62 MB) in 3.42s
+4:08PM INF no leaks found
