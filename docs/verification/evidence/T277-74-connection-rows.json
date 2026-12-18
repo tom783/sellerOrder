@@ -1,0 +1,194 @@
+{
+  "task": "T277-74",
+  "round": 2,
+  "status": "읽기 보강·변경 범위 회귀 완료, 공통 unit main 인수 전 최종 V2/새 head 원격 판정 대기",
+  "observedAt": "2026-12-16T14:55:28.763967+00:00",
+  "comparisonCommit": "d69b546ed308a16971b23157eb55e3fcb0a13b90",
+  "currentMergeCommit": "3cd30c1",
+  "planning": {
+    "commit": "e35fbd4f1cc63f3c91a637bc51e8b9c46f8a2256",
+    "mergeCommit": "bdd5e3b5d8e515d587f9dd90b45284e74168157f",
+    "state": "MERGED",
+    "fixedVsMainDiff": 0
+  },
+  "db": {
+    "commit": "1e42442fe28c33a9417a6bcff8cdd529c00542f5",
+    "mergeCommit": "ac2efdbad3a214260686272da5108018274114d1",
+    "state": "MERGED",
+    "fixedVsMainDiff": 0,
+    "sections": [
+      "3.2",
+      "Q03"
+    ],
+    "review": "R111"
+  },
+  "sourceFiles": [
+    {
+      "sha256": "a1866fbf5aa7b944581b5eb477269013a28a627ba751ebb213852bdd12f792c0",
+      "file": "docs/contracts/API.md"
+    },
+    {
+      "sha256": "ba10b3b03f69beedd34583ee68d6cae2647b741ae14098a9a54e1e59cad51d23",
+      "file": "docs/contracts/openapi.yaml"
+    },
+    {
+      "sha256": "57e7670aa316bb610120c0a8cc99ee433a6e58953453cf518ea193104dfce58f",
+      "file": "scripts/web-api-types.ts"
+    },
+    {
+      "sha256": "c72434fff12c988423ad3992cd14a8606aaea3c296f2ec36aa993efad07ab24f",
+      "file": "apps/web/app/_shell/api.generated.ts"
+    },
+    {
+      "sha256": "455197faf6bcc0f74a6f9fb1a69fe1b891631d2f0d73d8b66fed0ebe8c41afce",
+      "file": "packages/server/test/listing-connection-rows.contract.test.ts"
+    },
+    {
+      "sha256": "779159061444faca30f4671c0b08a40d8ce4f3a569dbd9399ff320c78b747bdd",
+      "file": "packages/server/test/fixtures/listing-connection-rows.ts"
+    },
+    {
+      "sha256": "8b54db56051d66f5f6d449a998e16cdf1ca497440aae2192d4fc4078d0261450",
+      "file": "packages/server/test/fixtures/listing-operations-baseline.json"
+    }
+  ],
+  "commands": [
+    {
+      "name": "contract",
+      "exitCode": 0,
+      "summary": [
+        " Test Files  5 passed (5)",
+        "      Tests  329 passed (329)",
+        "   Duration  1.48s (import 70%, tests 27%, transform 3%)"
+      ]
+    },
+    {
+      "name": "lint",
+      "exitCode": 0,
+      "summary": []
+    },
+    {
+      "name": "typecheck",
+      "exitCode": 0,
+      "summary": [
+        "apps/local typecheck: Done",
+        "packages/contracts typecheck: Done",
+        "tools/toss-poc typecheck: Done",
+        "packages/db typecheck: Done",
+        "packages/server typecheck: Done",
+        "apps/worker typecheck: Done",
+        "apps/web typecheck: Done"
+      ]
+    },
+    {
+      "name": "web-unit",
+      "exitCode": 0,
+      "summary": [
+        " Test Files  4 passed (4)",
+        "      Tests  20 passed (20)",
+        "   Duration  1.80s (import 42%, tests 39%, transform 18%, worker 1%)"
+      ]
+    },
+    {
+      "name": "server-unit",
+      "exitCode": 0,
+      "summary": [
+        " Test Files  8 passed (8)",
+        "      Tests  44 passed (44)",
+        "   Duration  510ms (import 57%, transform 26%, tests 14%, worker 2%)"
+      ]
+    },
+    {
+      "name": "openapi",
+      "exitCode": 0,
+      "summary": [
+        "docs/contracts/openapi.yaml: validated in 417ms",
+        "You have 14 warnings."
+      ]
+    }
+  ],
+  "additionalChecks": {
+    "pnpm api:web-types then api:web-types:check": 0,
+    "python3 scripts/ci/check-planning.py": 0,
+    "git diff --check": 0
+  },
+  "security": {
+    "scanner": "gitleaks8.30.1",
+    "priorFindings": 4,
+    "priorFile": "docs/verification/evidence/T277-74-local.json",
+    "priorRule": "generic-api-key",
+    "cause": "API 파일 경로와 SHA-256을 대응한 지문 사전의 오탐",
+    "fix": "원 지문을 유지한 sha256/file 배열 표현, 보안 예외/규칙 변경 없음",
+    "sourceFilesChecked": 767,
+    "findingsAfterFix": 0,
+    "exitCode": 0
+  },
+  "priorRemoteRun": {
+    "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964",
+    "headSha": "d69b546ed308a16971b23157eb55e3fcb0a13b90",
+    "status": "completed",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "name": "setup",
+        "conclusion": "success",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508185523"
+      },
+      {
+        "name": "contract",
+        "conclusion": "success",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508636920"
+      },
+      {
+        "name": "integration",
+        "conclusion": "success",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508637040"
+      },
+      {
+        "name": "build",
+        "conclusion": "success",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508637078"
+      },
+      {
+        "name": "static",
+        "conclusion": "failure",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508637121"
+      },
+      {
+        "name": "unit",
+        "conclusion": "failure",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508637160"
+      },
+      {
+        "name": "e2e-smoke",
+        "conclusion": "success",
+        "url": "https://github.com/tom783/sellerOrder/actions/runs/49822423964/job/153508637409"
+      }
+    ]
+  },
+  "remaining": [
+    "T277-77/PR84의 main 인수",
+    "최종 V2·동일 새 head 원격7잡",
+    "개발 총괄 검수/병합·원장 종료"
+  ],
+  "groupWrites": {
+    "enabled": false,
+    "separateGate": "T277-79",
+    "storageGaps": [
+      "external_product_id_NOT_NULL",
+      "mapping_exact_active_UNIQUE_single_listing_id",
+      "order_items_fk_277"
+    ]
+  },
+  "notExecuted": [
+    "실제 SQL/조회/그룹 연결/후속 자동 적용/성능",
+    "이 회차 전체 unit·build·최종 V2",
+    "새 head CI 최종 판정"
+  ],
+  "note": "sourceFiles는 현재 읽기 코드/계약의 지문이다. 앞 회차 JSON은 내용 지문을 보존한 채 보안 오탐 없는 배열 형식으로만 변경했다.",
+  "openapiWarnings": {
+    "baselineCount": 14,
+    "currentCount": 14,
+    "sameRuleAndPointer": true
+  }
+}
