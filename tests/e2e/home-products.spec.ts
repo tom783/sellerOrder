@@ -174,3 +174,16 @@ test("홈 연결 필요와 명시적 상세 이동은 각 화면의 메뉴·조�
   await expect(page).toHaveURL(url => url.pathname === "/products/mapping");
   await expect(page.getByRole("region", { name: "연결 필요 결과", exact: true })).toContainText("연결 필요 37개");
 });
+
+test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이고 새 내부 넘침을 만들지 않는다", async ({ page }) => {
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: width > 1000 ? 768 : 844 });
+    await page.goto("/");
+    await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+    await page.evaluate(() => document.fonts.ready);
+    const values = await page.locator(".metric-value").evaluateAll(elements => elements.map(element => ({ height: element.getBoundingClientRect().height, fontSize: getComputedStyle(element).fontSize })));
+    expect(values).toEqual(Array.from({ length: 3 }, () => ({ height: 80, fontSize: "72px" })));
+    expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+    expect(await page.locator(".metric-quantity").evaluateAll(elements => elements.map(element => element.scrollWidth - element.clientWidth))).toEqual([0, 0, 0]);
+  }
+});
