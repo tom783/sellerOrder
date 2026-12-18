@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { environment } from "./g11-test-env.ts";
+import { fixture } from "./supplier-template-test.ts";
+const e = await environment("readupgrade");
+const directory = await mkdtemp(join(tmpdir(), "sellerorder-read-eleven-"));
+try {
+  const baseline = JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-89-inputs.json", import.meta.url), "utf8")) as { migrations: { file: string; sha256: string }[] };
+  assert.equal(baseline.migrations.length, 11);
+  for (const row of baseline.migrations) {
+    const file = new URL("../migrations/" + row.file, import.meta.url);
+    assert.equal(createHash("sha256").update(await readFile(file)).digest("hex"), row.sha256);
+    await copyFile(file, join(directory, row.file));
+  }
+  await e.migrate(directory);
+  const db = await e.client(); await db.query("BEGIN"); const who = await fixture(db); await db.query("COMMIT");
+  const sources = ["products", "sale_options", "order_items", "purchase_orders", "po_lines", "collection_checkpoints", "exceptions"];
+  async function facts() {
+    const result: Record<string, unknown> = {};
+    for (const table of sources) result[table] = (await db.query(`SELECT * FROM ${table} ORDER BY id`)).rows;
+    return result;
+  }
+  const original = await facts();
+  const functionQuery = "SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
+  const functions = (await db.query(functionQuery)).rows;
+  await e.migrate(); await e.migrate();
+  assert.deepEqual(await facts(), original);
+  const current = (await db.query(functionQuery)).rows;
+  for (const fn of functions) assert.deepEqual(current.find(x => x.oid === fn.oid), fn, fn.proname);
+  assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, (await readdir(new URL("../migrations/", import.meta.url))).filter(x => x.endsWith(".sql")).length);
+  assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshots")).rows[0].n, 0);
+  assert.equal((await db.query("SELECT name FROM products WHERE id=$1", [who.product])).rows[0].name, "공급가 상품");
+  process.stdout.write("통과 RS-UPGRADE 직전11판 자료 보존·12판 재실행·기존 함수 OID/본문/ACL 그대로·과거 snapshot/보존값 추정0\n");
+} finally { await e.close(); await rm(directory, { recursive: true }); }
