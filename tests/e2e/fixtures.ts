@@ -26,6 +26,11 @@ const urgentItem = {
   causeType: "order", causeId: "order-1", affectedCount: 1, dueAt: null, urgentAt: asOf, immediate: true, deferredUntil: null,
   reason: "취소된 주문 출고", actions: [], collectionScope: null, resolvedAt: null, resolutionReason: null,
 } satisfies components["schemas"]["Exception"];
+// R138: 상품 연결에서 생긴 처리 줄의 분류 예시. 실제 registry/provider 실행 자료가 아니다.
+export const r138ProductExceptions = ["상품 연결 필요", "판매 옵션 재확인 · 재확인필요", "상품 매칭 필요"].map((reason, index) => ({
+  ...urgentItem, id: `synthetic-r138-product-${index + 1}`, category: "발주·상품", kind: "synthetic_product_mapping",
+  state: "열림", urgentAt: null, immediate: false, reason, affectedCount: 5,
+} satisfies components["schemas"]["Exception"]));
 const observation = (value: number) => ({ value, state: "known" as const, asOf, stale: false });
 export const dashboard = {
   counts: { urgent: observation(103), otherTodos: observation(210), todayDispatch: { date: "2026-12-15", total: 250, toSend: 170, sent: 80, state: "known", asOf, stale: false } },
@@ -47,7 +52,7 @@ export const orders = products.slice(0, 2).map((product, index) => ({
 export const batches = [{ ...dashboard.openBatches[0]!, lines: products.slice(0, 2).map((product, index) => ({ orderItemId: orders[index]!.id, productId: product.id, salesOptionId: `option-${index + 1}`, productName: product.name, optionName: "3kg", quantity: 1, included: true, exclusionReason: null, revision: 1 })) }] satisfies components["schemas"]["Batch"][];
 export const connectionRows = Array.from({ length: 37 }, (_, index) => ({ id: `read-group-${index}`, salesSourceId: "synthetic-source", salesChannel: "토스쇼핑",
   identity: { kind: "external_product_id", externalProductId: `external-${index}`, productNameRaw: null, optionText: "3kg" }, displayProductName: `합성 연결 상품 ${index + 1}`,
-  memberCount: 2, mappingStates: ["제안있음", "연결됨"], waitingOrderCount: 3,
+  memberCount: 2, mappingStates: index === 0 ? ["제안있음", "재확인필요"] : ["제안있음", "연결됨"], waitingOrderCount: 3,
 } satisfies components["schemas"]["ListingConnectionRow"]));
 
 export function problem(code: string, status: number, retryable = false) {

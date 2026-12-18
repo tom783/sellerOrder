@@ -20,7 +20,7 @@ const order = z.object({ id: z.string(), productId: z.string().nullable(), produ
 const orderPage = z.object({ ...fields, items: z.array(order).max(100) }).refine(validPage);
 const batchPage = z.object({ ...fields, items: z.array(z.object({ id: z.string(), supplierName: z.string(), state: z.string(), scheduledAt: z.iso.datetime(), includedCount: count,
   lines: z.array(z.object({ orderItemId: z.string(), productId: z.string().nullable(), productName: z.string(), optionName: z.string(), quantity: count, included: z.boolean() })) })).max(100) }).refine(validPage);
-const exceptionPage = z.object({ ...fields, items: z.array(z.object({ id: z.string(), productId: z.string().nullable(), productName: z.string().nullable(), optionName: z.string(), state: z.string(), reason: z.string(), affectedCount: count })).max(100) }).refine(validPage);
+const exceptionPage = z.object({ ...fields, items: z.array(z.object({ id: z.string(), productId: z.string().nullable(), productName: z.string().nullable(), optionName: z.string(), category: z.enum(["발주·상품", "송장", "연결·실행기", "클레임"]), state: z.string(), reason: z.string(), affectedCount: count })).max(100) }).refine(validPage);
 const connectionPage = z.object({ ...fields, connectionSummary: connectionSummarySchema, items: z.array(z.object({ id: z.string(), displayProductName: z.string(), salesChannel: z.string(), mappingStates: z.array(z.string()), memberCount: count, waitingOrderCount: count,
   identity: z.object({ optionText: z.string() }) })).max(100) }).refine(validPage).refine(value => value.asOf === value.connectionSummary.asOf);
 const sameConnections = (a: z.infer<typeof connectionPage>, b: z.infer<typeof connectionPage>) => a.asOf === b.asOf && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary);
@@ -64,7 +64,7 @@ export function ExceptionsRead() {
   if (read.state.status !== "ready") return <ReadStatus label="예외 목록" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} />;
   const data = read.state.data;
   if (params.has("productId") && data.items.some(row => row.productId !== params.get("productId"))) return <ReadStatus label="상품 예외" error={new ReadFailure("상품 범위의 응답을 확인하지 못했습니다.", true)} onRetry={read.retry} />;
-  return <section className="read-list" aria-label="예외 결과"><h2>예외</h2>{data.items.length === 0 ? <p>조건에 맞는 예외가 없습니다.</p> : <ul>{data.items.map(row => <li key={row.id}><strong>{row.productName ?? "상품 정보 없음"}</strong><p>{row.optionName} · {row.state} · 영향 주문 {row.affectedCount}건</p><p>{row.reason}</p></li>)}</ul>}{data.hasMore && <button disabled={read.pageStatus.loading} onClick={read.loadMore}>예외 더 보기</button>}<PageStatus read={read} label="다음 예외" /></section>;
+  return <section className="read-list" aria-label="예외 결과"><h2>예외</h2>{data.items.length === 0 ? <p>조건에 맞는 예외가 없습니다.</p> : <ul>{data.items.map(row => <li key={row.id}><strong>{row.productName ?? "상품 정보 없음"}</strong><p>{row.category}</p><p>{row.optionName} · {row.state} · 영향 주문 {row.affectedCount}건</p><p>{row.reason}</p></li>)}</ul>}{data.hasMore && <button disabled={read.pageStatus.loading} onClick={read.loadMore}>예외 더 보기</button>}<PageStatus read={read} label="다음 예외" /></section>;
 }
 export function ListingConnectionsRead() {
   const { connectionSnapshot, setConnectionSnapshot } = useWorkData();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dashboard, fixtureApi, problem, productPage, products } from "./fixtures.ts";
+import { dashboard, fixtureApi, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -186,4 +186,34 @@ test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이�
     expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
     expect(await page.locator(".metric-quantity").evaluateAll(elements => elements.map(element => element.scrollWidth - element.clientWidth))).toEqual([0, 0, 0]);
   }
+});
+
+test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다", async ({ page }) => {
+  await page.route("**/v1/exceptions?*", route => {
+    const productId = new URL(route.request().url()).searchParams.get("productId") ?? "product-1";
+    const product = products.find(row => row.id === productId)!;
+    return route.fulfill({ json: { items: r138ProductExceptions.map(row => ({ ...row, productId, productName: product.name })), asOf: dashboard.asOf, hasMore: false, nextCursor: null } });
+  });
+  await page.goto("/");
+  const connection = page.getByRole("button", { name: "연결 필요 37개", exact: true });
+  await expect(connection).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
+  await search.fill("사과"); await search.press("Enter");
+  await expect(page.locator(".product-index-row")).toHaveCount(2);
+  await expect(connection).toBeVisible();
+  await page.locator(".product-index-row").first().click();
+  await expect(connection).toBeVisible();
+  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await page.getByRole("link", { name: "이 상품의 예외", exact: true }).click();
+  const list = page.getByRole("region", { name: "예외 결과", exact: true });
+  await expect(list.locator("li")).toHaveCount(3);
+  for (const row of await list.locator("li").all()) await expect(row.getByText("발주·상품", { exact: true })).toBeVisible();
+  for (const text of ["상품 연결 필요", "판매 옵션 재확인 · 재확인필요", "상품 매칭 필요"]) await expect(list).toContainText(text);
+  await expect(list).not.toContainText("연결·실행기");
+  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "홈", exact: true }).click();
+  await expect(connection).toBeVisible();
+  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
+  await expect(connection).toBeVisible();
+  await expect(page.locator(".work-content")).not.toContainText("상품과 무관한 할 일");
 });
