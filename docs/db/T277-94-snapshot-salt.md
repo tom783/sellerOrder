@@ -1,10 +1,10 @@
-본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt@tom783/T277-94-snapshot-salt:6946765(dirty 19) · 커밋 2026-12-19 02:51 · 빌드 지정 안 함 · 관찰 2026-12-19 03:12 KST
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt@tom783/T277-94-snapshot-salt:c081106(dirty 2) · 커밋 2026-12-19 03:17 · 빌드 지정 안 함 · 관찰 2026-12-19 03:21 KST
 
 # T277-94 조회 snapshot 솔트·정리 검증과 BE 인계
 
 기준은 PR101 병합 `6946765a20c040e533083a799685237d3c819174`, [R154 최종 승인 원문](https://github.com/tom783/sellerOrder/pull/101#issuecomment-7848772658), T277-94/T277-88 카드와 R155 공동 브랜치 합의다. R154 전문을 한 번 요청했고 처음에는 조정자 중단 알림에 따라 승인 코멘트 범위의 조사/작성만 이어갔다. 후속 R156 전달 전문을 받은 뒤 정확한 길이/형식은 DB 작성 제안·독립 검수 대상이고900초/24시간/400·410 불변임을 확인했다.
 
-현재 상태는 **DB 작성·V1 로컬 검증**, 첫 전체 V2에서 DB 전수는 성공했으나 기존 양식 upgrade 시험의 고정 이력12개 단언에서 중단해 해당 검증을 교정 중이다. 최종 전수 성공 전이다. 운영 실행·BE 실제 HTTP·공동 PR/최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
+현재 상태는 **DB 파일 구현·로컬 전체 V2 성공**이다. clean 검증 코드 `c08110611fc1e7de9f8a2b379abe71d628ab8ecd`에서32명령 모두0이며 실행 후 [소스 SHA/기존12판 대조](evidence/T277-94-final-source-check.json)의 차이는0이다. 첫 전수는 검증의 고정12개 이력 단언에서 실패했고 관련 검증만 교정한 뒤 재실행1회에 성공했다. 운영 실행·BE 실제 HTTP·공동 PR URL/최종 head CI7잡·개발 총괄 독립 DB 검수는 미완료다. 지정 원본 checkout/BE 작업 공간·API DTO/서비스/repository/writer/fixture·CI/인프라·wiki는 수정하지 않았다. DB 검증 파일 안의 합성 자료만 변경했다.
 
 ## 변경·원인과 계약
 
@@ -45,7 +45,7 @@ BE가 같은 바이트를 계산하는지 비교할 [고정 합성 벡터](evide
 - 격리 실제 PostgreSQL17.12(Homebrew 원본 실행 파일을 task 임시 디렉터리로 재배치), Node26.15.0, pnpm12.29.0, dbmate2.39.0.
 - 매 실행 `/tmp/sellerorder-t27726-t277-94-*`의 새 cluster·Unix socket, `listen_addresses=''`, TCP 미수신. 다른 DB/포트/컨테이너 종료·재사용 없음. 각 실행 종료 후 자기 pg_ctl stop 결과를 기록했다.
 - 생성 catalog는107개 업무 표·history13판이다. pg bytea=Buffer, bigint/xid8=string, timestamptz=Date를 유지한다. root actor/visibility의 SELECT nullable과 신규 INSERT 필수 타입을 분리했다.
-- 작업 중 V1만 실행했고 전체 V2 첫 실행 뒤 검증 이력의 고정값 원인을 교정했고 clean 검증 코드 커밋에서 재실행한다. V2 재실행 한도는 같은 사유2회까지이며 V1/환경 사전 점검과 구분한다.
+- 작업 중 V1만 실행했고 전체 V2 첫 실행 뒤 검증 이력의 고정값 원인을 교정했고 clean c081106에서 재실행1회·32명령 모두0이다. V2 재실행 한도는 같은 사유2회까지이며 V1/환경 사전 점검과 구분한다.
 
 실행 명령은 Node26.15.0 PATH에서 `python3 packages/db/scripts/verify-read-snapshot-suite.py <label> --task T277-94 [--record|--v2] --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`다. `--record`는 격리 catalog에서 생성 파일을 기록하며 운영 실행 옵션이 아니다.
 
@@ -58,7 +58,9 @@ BE가 같은 바이트를 계산하는지 비교할 [고정 합성 벡터](evide
 | [V1-05 JSON](evidence/T277-94-salt-v1-05.json) · [로그](evidence/T277-94-salt-v1-05.log) | 고정12개 이력 단언을 현재 파일/version 집합 대조로 교정 후13명령 모두0. 양식 upgrade의 기존 자산/동결판/함수 보존과 신규13판 및 schema/type 일치 |
 | 정적 사전 확인 | 변경 DB TS eslint·DB typecheck 성공. 최초 workspace typecheck는 연결되지 않은 package symlink로 실패했고 frozen-lockfile 설치 후 성공, lockfile 변경0. 사용하지 않는 시험 import도 제거했다 |
 | [전체 V2-01 JSON](evidence/T277-94-salt-v2-01.json) · [로그](evidence/T277-94-salt-v2-01.log) | clean e9a0f24에서13명령 중 db:verify:migrations 실패. 전체 DB 제약/신규 솔트·schema/type 성공 뒤 verify-supplier-template-upgrade.ts의 하드코딩12와 실제13이 불일치. 제품 SQL/이관은 정상. 현재 적용 파일의 정렬된 version 집합과 history를 정확히 대조하도록 교정하고 V1에도 해당 upgrade를 추가. 실패 원출력 보존 |
-| 전체 V2 재실행 | 최종 검증 코드 커밋에서1회 재실행 예정(첫 실행1·재실행1 예정, 같은 사유 재실행2회 한도 이내) |
+| [전체 V2-02 JSON](evidence/T277-94-salt-v2-02.json) · [로그](evidence/T277-94-salt-v2-02.log) | clean c081106에서32명령 모두0. 빈DB/직전12판·initial upgrade·제약/경합/기존 보존 restore·DDL/ACL drift·107표/history13·schema/type·lint/typecheck·audit/static·unit173·통합44·계약387·build·기획/CI scope 성공. 실행 후 source SHA 차이0; 전체 실행2회/같은 사유 재실행1회 |
+
+V2-02 JSON의 명령별 원출력/종료코드는 그대로 보존했다. 커밋용 표시 로그는 pnpm/빌드가 붙인 줄 말미 공백만 제거했고, 새 증거까지 포함한 staged diff --check를 따로 확인했다. 검증 소스/판정은 바꾸지 않았다.
 
 DB 회귀 SALT01은 PR101 12판 checksum·live/분리 tombstone upgrade와 기존 요청 hash/기간/forget 무변경, 이관 재실행·판1 현재 요청 재검사, 기존 비변경 함수 OID/본문/ACL 보존을 확인한다. SALT02는 crypto32바이트64개와 같은 요청의 서로 다른 지문·SQL/Node 바이트 동치, 누락/NULL/0/31/33바이트·솔트 재사용·신규판1·불변 변경·앱 hash SELECT 거부를 확인한다. SALT03은 정리 전/후 범위400/정당410·payload/actor/가림 제거·RLS/helper 가시성·다른 actor/tenant·forget 논리400/물리 공동 삭제·잠금 skip·기존 orphan 정리를 확인한다. 기존 RS01~08의 최초900초·SCR/home 독립·제약/완결성·생성40P01/40001 전체 rollback과 읽기/정리 경합도 함께 실행했다.
 
@@ -78,6 +80,17 @@ DB 회귀 SALT01은 PR101 12판 checksum·live/분리 tombstone upgrade와 기�
 
 운영 migration·도메인/기존 snapshot 원문 재구성·운영 분포 부하/backup restore·실제 HTTP/브라우저·공동 PR CI·개발 총괄 독립 DB 검수는 이번 DB 시험의 결과가 아니다. 합성64개 무중복은 통계적 무작위성 증명이 아니며 생성 책임과 DB 제약을 함께 소비한다. 공개 API·일반 cursor의 새 보존 규칙을 만들지 않았다.
 
-R155에 따라 이 전용 브랜치를 일반 push하고 BE가 작성자 커밋을 순서대로 cherry-pick한다. 별도 PR을 열거나 공동 BE 브랜치/폴더를 수정하지 않는다. 최종 ref·정확한 작성 커밋 순서와 V2 결과는 작업 종료 보고에서 고정한다. 원장 종료/차단·최종 독립 검수·병합은 조정자 소유다.
+R155에 따라 이 전용 브랜치를 일반 push하고 BE가 작성자 커밋을 순서대로 cherry-pick한다. 별도 PR을 열거나 공동 BE 브랜치/폴더를 수정하지 않는다. 최종 ref·정확한 작성 커밋 순서와 V2 결과는 작업 종료 보고에서 고정한다. 원장 종료/차단·최종 독립 검수·병합은 조정자 소유다. SCR-05 외부 상품 ID 원문 payload는 별도 승인된 T277-96 신규 증분이며 이 솔트 migration에 넣지 않았다.
 
 핵심 가치 점검: 상품 중심 목록·상품/옵션/판매처 관계·상품별 행동·모르는 금액 표현·원 예외 집계는 변경하지 않았고 조회 저장/판별만 보강했다. 화면·기획 정책 변경은 없다.
+
+
+## 가져갈 작성 커밋 순서
+
+원격 ref는 `refs/heads/tom783/T277-94-snapshot-salt`다. BE가 아래 순서로 cherry-pick하고 DB 파일 충돌이 있으면 DB 작성자에게 제안/해결을 요청한다. 별도 DB PR은 열지 않는다.
+
+1. `e9a0f24e7f23f5d1e2120bdff28dae532afb4423` — DB.md §18.6·새13판 SQL·catalog/schema/type·솔트 및 기존 snapshot DB 회귀/V1 근거.
+2. `c08110611fc1e7de9f8a2b379abe71d628ab8ecd` — 양식 upgrade 검증의 고정12개 단언을 정렬된 실제 version 집합 대조로 교정, V1 추가·첫 V2 실패 원출력·BE codec 합성 벡터.
+3. 이 보고서와 최종 V2-02/소스 대조를 추가하는 기록 전용 후속 커밋 — 정확한 SHA는 최종 worker_done의 push ref/head와 함께 전달한다. 검증 소스/SQL은 c081106과 동일하다.
+
+공동 PR의 최종 head는 BE 인수·별도 증분 뒤 달라지므로 이 로컬 V2 성공을 그 head의 CI 성공으로 대신하지 않는다. BE 실제 HTTP/DB 회귀·개발 총괄 독립 DB 검수·최종 head7잡 성공 후 최종 공동 인수한다.
