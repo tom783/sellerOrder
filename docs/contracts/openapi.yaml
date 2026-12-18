@@ -2059,7 +2059,7 @@ paths:
                 $ref: '#/components/schemas/ProductPage'
         '400':
           $ref: '#/components/responses/Error400'
-          description: BAD_REQUEST 입력 오류는 유지한다. R163 일반 상품 cursor와 홈에 결합한 상품 cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는400 INVALID_CURSOR다. token/cursor를 버리고 같은 필터의 첫 페이지부터 새 조회한다. 현재 인증/인가401/403을 우선 적용한다.
+          description: BAD_REQUEST 입력 오류는 유지한다. R163 일반 상품 cursor와 홈에 결합한 상품 cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는400 INVALID_CURSOR다. token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 현재 인증/인가401/403을 우선 적용한다.
         '401':
           $ref: '#/components/responses/Error401'
         '403':

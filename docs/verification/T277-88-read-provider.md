@@ -28,7 +28,7 @@
 
 ## 합성 데이터·실행 절차
 
-Node26.15.0·pnpm12.29.0·PG17.12를 사용한다. 공유 인스턴스를 재사용하지 않는다. 다음 runner는 새 `/tmp/sellerorder-t27788-*`에 PG cluster/socket/출력 디렉터리를 만들고 TCP 수신을 끄며, 서버 HTTP 포트는 `listen(0, 127.0.0.1)`로만 할당한다. 마지막에는 자기가 띄운 PG만 종료한다. fixture는 별도 DB와 NOSUPERUSER/NOBYPASSRLS LOGIN을 만들고 새 DB에 정본 migration을 적용한다.
+Node26.15.0·pnpm12.29.0·PG17.12를 사용한다. 공유 인스턴스를 재사용하지 않는다. 다음 runner는 새 `/tmp/sellerorder-t27788-*`(V2는 기존 보관 하네스의 안전 경로를 충족하는 `/tmp/sellerorder-t27726-t27788-*`)에 PG cluster/socket/출력 디렉터리를 만들고 TCP 수신을 끄며, 서버 HTTP 포트는 `listen(0, 127.0.0.1)`로만 할당한다. 마지막에는 자기가 띄운 PG만 종료한다. fixture는 별도 DB와 NOSUPERUSER/NOBYPASSRLS LOGIN을 만들고 새 DB에 정본 migration을 적용한다.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -59,11 +59,14 @@ T277-72와 T277-87은 `packages/server/test/pg-fixture.ts`의 `fixture()`→`own
 | [general-http-02](evidence/T277-88-general-http-02.log) |29건 성공·2건 실패·건너뜀0 | 신규 이행 최초 상태/버전 제약을 반영하고 salt 비교를 해당 시험 root로 제한 |
 | [general-http-03](evidence/T277-88-general-http-03.log) |31건 성공·실패0·건너뜀0 | 일반 최초 집계·두 count 고정, 양방향 root400, native count CHECK23514/상세 있는 PG 오류 비노출, 일반 410/400/정리와 부분 SCR503 |
 | [general-http-04](evidence/T277-88-general-http-04.log) |상품 snapshot13건 성공·실패0·건너뜀0 | 위 범위+일반 최초 업무 순번/새 root 변경, 명시/생략 기간·q/판매처/groupBy/정렬 변경400, 현재 세션 회수401 |
+| [v2-final-01](evidence/T277-88-v2-final-01.log) | DB 적용·db:verify·schema/type·전체 migration·initial upgrade 성공 뒤 보관 하네스 진입 실패 | 기존 `/tmp/sellerorder-t27726-*` 안전 경로 조건을 실행기가 충족하지 못한 실패. DB 검증 스크립트는 그대로 두고 V2 전용 새 임시 경로를 맞췄다. 전체 V2 성공으로 판정하지 않음 |
 
 초기 salt-home-01/retention-01은 homeSnapshot 단독 요청을 허용한 parser 빈칸을 발견하기 전 이력이다. 승인 HomeSnapshot parameter의 homeFilter 동반 조건을 parser/fixture에 반영했고 현재 판정에는 승계하지 않는다. retention-02/진단 실행은 실제 오늘 차수의 scheduled_at/delivered_at이 JS Date에서 밀리초로 잘려 DB guard23514가 난 실패 원본이다. writer를 INSERT SELECT로 바꿔 원천 시각을 DB 안에서 그대로 복사했고 등록순서도 native 마이크로초 비교를 보존했다. JSON에는 원 stdout/stderr, 표시 로그에는 줄 말미 공백만 정리한다.
 
 R168의 실제 count CHECK는 app RLS에서 tuple DETAIL을 숨긴다. 제약 이름/SQLSTATE를 확인하고 같은 정상 인증 HTTP에서 상세를 가진 PostgreSQL23502 fault도 발생시켜 응답과 일반 로그가 payload를 복사하지 않음을 구분해 확인했다. DB 오류 메시지/DETAIL/SQL 인자는 판정과 로그에 쓰지 않는다.
 
 전체 V2·PR 현재 head와 같은 CI7잡·공동 독립 DB/API/BE 인수는 아래 최종 기록으로 추가한다. 국소 검증이나 기존 e2e-smoke를 T277-72의 최종 상품 Chromium 검증으로 확대하지 않는다.
+
+중간 head7996917의 [CI 실행](https://github.com/tom783/sellerOrder/actions/runs/50369810597)은 계약 설명의 조사 차이로 contract386성공/1실패였다. 기존400/410 재동기화 의미를 유지하며 “같은 필터로 첫 페이지” 문구와 생성 주석을 맞춘 뒤 국소 계약387건 성공을 확인했다. 이 중간 head의 Chromium smoke77건 성공·실패0·건너뜀0은 기존 DB 없는 앱 오류/탐색 시험이며 실제 상품 브라우저 인수의 대체가 아니다.
 
 핵심 가치 점검: 상품→판매 옵션→판매처 판매 구조를 유지하고, 미연결 판매를 독립 SCR-05 전체 집합으로 보존한다. 금액 미상을0으로 바꾸지 않고 차액을 이익이라 부르지 않는다. 별도 화면/동작 정책을 만들지 않는다.

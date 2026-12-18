@@ -20,7 +20,9 @@ assert args.label and all(c.isalnum() or c == "-" for c in args.label)
 if args.v2:
     assert not args.file and not args.test_name
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(), "V2는 clean source만 허용"
-root = Path(tempfile.mkdtemp(prefix="sellerorder-t27788-", dir="/tmp"))
+# The approved retention suite requires its historical safety prefix. Keep the
+# task marker and a fresh random suffix; do not loosen the DB-owned guard.
+root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-t27788-" if args.v2 else "sellerorder-t27788-", dir="/tmp"))
 (root / "socket").mkdir()
 env = {**os.environ, "DB_VERIFY_ISOLATED": "1", "EXTERNAL_SERVICES_MODE": "mock", "PGHOST": str(root / "socket"), "GITHUB_STEP_SUMMARY": str(root / "static-summary.md")}
 if args.pg_source:
