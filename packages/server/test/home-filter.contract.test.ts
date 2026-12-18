@@ -9,6 +9,7 @@ import type { components, operations } from "../../../apps/web/app/_shell/api.ge
 import { errorStatus } from "@sellerorder/contracts";
 import { allProducts, connectionSummary, date, dispatchFacts, dispatchPage, expectedProductIds, fact, mappingTarget, partialSummary, productPage, queries, remainingTasks, snapshot, summary, taskFacts, taskPage, urgentTasks, zeroSummary, type TaskFact } from "./fixtures/home-filter.ts";
 import { asOf, known, legacyPage, uncollected } from "./fixtures/work-read.ts";
+import { claimReadDelayed, jobConfirmationTimedOut, orderCollectionDelayed, readScopeFacts, unscopedConnection } from "./fixtures/home-task-target-scope.ts";
 
 // 공개 계약의 호환 대조다. 실제 라우트·DB·화면 검증을 대신하지 않는다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -45,7 +46,9 @@ function normalize(facts: TaskFact[]) {
     const identity = target.kind === "listing_connection"
       ? [target.kind, target.salesSourceId, target.listingIdentity!.kind, target.listingIdentity!.externalProductId, target.listingIdentity!.productNameRaw, target.listingIdentity!.optionText]
       : [target.kind, target.id];
-    const key = JSON.stringify([task.processingAction, identity]);
+    const scope = target.scope;
+    const scopeKey = scope === undefined ? null : scope.kind === "read" ? [scope.kind, scope.readKind] : [scope.kind, scope.jobKind];
+    const key = JSON.stringify([task.processingAction, row.normalizedCause ?? task.processingAction, identity, scopeKey]);
     const prior = groups.get(key);
     if (!prior) groups.set(key, structuredClone(task));
     else {
@@ -317,5 +320,97 @@ describe("T277-85 기존 홈·상품 공개 계약 호환", () => {
     }
     expect(digest(operation.responses)).toBe(baseline.productResponse);
     expect(api.components.schemas.ProductPage.required).toEqual(baseline.productRequired);
+  });
+});
+
+
+describe("R141 대상의 종류 제약과 상품 옵션 중복 의미", () => {
+  it("명확한 단일 업무 대상은 잘못된 종류를 거부하며 batch/order_item은 복수 업무를 유지한다", () => {
+    const base = urgentTasks[1]!;
+    for (const [kind, category] of [["connection", "연결·실행기"], ["device", "연결·실행기"], ["claim", "클레임"], ["intake", "발주·상품"]] as const) {
+      const row = { ...base, target: { kind, id: "typed-target", salesSourceId: null, listingIdentity: null }, category };
+      check("HomeTask", row);
+      check("HomeTask", { ...row, category: category === "클레임" ? "송장" : "클레임" }, false);
+    }
+    for (const kind of ["batch", "order_item", "job", "ai_task", "fulfillment"]) {
+      for (const category of ["발주·상품", "송장", "연결·실행기", "클레임"]) check("HomeTask", { ...base, target: { kind, id: "multi-purpose-target", salesSourceId: null, listingIdentity: null }, category });
+    }
+    const uploadTimeout = { ...base, target: { kind: "batch", id: "batch-upload", salesSourceId: null, listingIdentity: null }, category: "연결·실행기", relation: "product", products: [base.products[0]!, remainingTasks[2]!.products[0]!] };
+    check("HomeTask", uploadTimeout);
+    expect(uploadTimeout.products.map(row => row.productId)).toEqual(["p001", "p002"]);
+  });
+  it("같은 상품의 다른 옵션은 허용하고 완전히 같은 연관 행의 반복은 거부한다", () => {
+    const base = urgentTasks[0]!, option = base.products[0]!;
+    check("HomeTask", { ...base, products: [option, { ...option, salesOptionId: "other-option", optionName: "5kg" }] });
+    check("HomeTask", { ...base, products: [option, option] }, false);
+    expect(api.components.schemas.HomeTaskProduct.description).toContain("(productId, salesOptionId)");
+    const nullOption = { ...option, salesOptionId: null, optionName: null };
+    const joined = normalize([
+      fact({ ...base, products: [option, nullOption] }),
+      fact({ ...base, products: [{ ...option, productName: "별도 근거의 표시명" }, { ...option, salesOptionId: "other-option", optionName: "5kg" }, nullOption] }),
+    ]);
+    expect(joined).toHaveLength(1);
+    expect(joined[0]!.products.map(row => [row.productId, row.salesOptionId])).toEqual([[option.productId, option.salesOptionId], [option.productId, null], [option.productId, "other-option"]]);
+    check("HomeTask", joined[0]);
+  });
+});
+
+describe("R145 연결 대상 범위와 이전 응답 호환", () => {
+  it("같은 연결의 주문 수집 지연과 클레임 조회 지연을 두 줄로 유지하고 같은 범위 근거만 합친다", () => {
+    const rows = normalize(readScopeFacts);
+    expect(rows).toEqual([orderCollectionDelayed, claimReadDelayed]);
+    expect(new Set(rows.map(row => row.target.id))).toEqual(new Set(["connection-same"]));
+    expect(new Set(rows.map(row => row.processingAction))).toEqual(new Set(["connection_collection"]));
+    for (const row of rows) check("HomeTask", row);
+    check("HomeTask", jobConfirmationTimedOut);
+    expect(normalize([
+      fact(orderCollectionDelayed, { normalizedCause: "collection_delayed" }),
+      fact({ ...orderCollectionDelayed, id: "different-cause" }, { normalizedCause: "human_confirmation_timed_out" }),
+      fact({ ...orderCollectionDelayed, id: "different-connection", target: { ...orderCollectionDelayed.target, id: "connection-other" } }, { normalizedCause: "collection_delayed" }),
+    ])).toHaveLength(3);
+  });
+  it("연결 만료 임박과 재인증 필요는 기존의 같은 정규화 원인·동작으로 한 줄을 유지한다", () => {
+    const base = { ...orderCollectionDelayed, target: unscopedConnection, processingAction: "connection_authentication" };
+    const rows = normalize([
+      fact({ ...base, reason: "연결 만료 임박" }, { evidenceId: "connection-expiring", normalizedCause: "connection_authentication" }),
+      fact({ ...base, reason: "재인증 필요" }, { evidenceId: "connection-reauth-required", normalizedCause: "connection_authentication" }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.target).toEqual(unscopedConnection);
+    expect(rows[0]!.target).not.toHaveProperty("scope");
+  });
+  it("readKind는 기존 필드 ref이고 jobKind는 승인 DB 분류와 같으며 ID를 대신 받지 않는다", () => {
+    const [read, job] = api.components.schemas.HomeTaskConnectionScope.oneOf;
+    expect(read.properties.readKind).toEqual({ $ref: "#/components/schemas/CollectionDelayScope/properties/readKind" });
+    expect(job.properties.jobKind.enum).toEqual(api.components.schemas.Job.properties.kind.enum);
+    const migration = readFileSync(new URL("../../db/migrations/20261214021000_g09_core.sql", import.meta.url), "utf8");
+    const storedKinds = /kind text NOT NULL CHECK\(kind IN \(([^)]+)\)\)/.exec(migration)?.[1]?.split(",").map(value => value.replaceAll("'", ""));
+    expect(job.properties.jobKind.enum).toEqual(storedKinds);
+    for (const readKind of api.components.schemas.CollectionDelayScope.properties.readKind.enum) check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "read", readKind } });
+    for (const jobKind of job.properties.jobKind.enum) check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "job", jobKind } });
+  });
+  it("null·공백·빈 범위·겹친 판별·종류와 필드 교차·ID 합성·추가 속성을 거부한다", () => {
+    for (const scope of [null, {}, "", { kind: "read" }, { kind: "job" }, { kind: ["read", "job"], readKind: "order.collect" },
+      { kind: "read", jobKind: "order.collect" }, { kind: "job", readKind: "order.collect" },
+      { kind: "read", readKind: "order.collect", jobKind: "order.collect" }, { kind: "job", jobKind: "shipment.write", fileKind: "orders" },
+      { kind: "read", readKind: "supplier.upload" }, { kind: "read", readKind: " " }, { kind: "job", jobKind: "" },
+      { kind: "job", jobKind: "connection-same:shipment.write" }, { kind: "job", jobKind: "job-id" },
+      { kind: "read", readKind: "order.collect", connectionId: "connection-same" }]) {
+      check("HomeTaskTarget", { ...unscopedConnection, scope }, false);
+    }
+  });
+  it("scope는 연결에만 허용하며 기존 필수 필드와 모든 무범위 대상 모양을 보존한다", () => {
+    expect(api.components.schemas.HomeTaskTarget.required).toEqual(["kind", "id", "salesSourceId", "listingIdentity"]);
+    for (const kind of api.components.schemas.HomeTaskTarget.properties.kind.enum) {
+      const target = kind === "listing_connection" ? mappingTarget : { ...unscopedConnection, kind };
+      check("HomeTaskTarget", target);
+      expect(target).not.toHaveProperty("scope");
+      if (kind !== "connection") check("HomeTaskTarget", { ...target, scope: { kind: "read", readKind: "order.collect" } }, false);
+      for (const required of api.components.schemas.HomeTaskTarget.required) {
+        const missing = { ...target } as Record<string, unknown>;
+        delete missing[required];
+        check("HomeTaskTarget", missing, false);
+      }
+    }
   });
 });

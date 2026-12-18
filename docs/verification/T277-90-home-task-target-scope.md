@@ -1,0 +1,33 @@
+# T277-90 홈 할 일 연결 범위 계약 초안
+
+작업 공간: `T277-90-home-task-target-scope` · 브랜치: `tom783/T277-90-home-task-target-scope` · 기준: #95 병합 `65dc14e5f8af097ce86ac8aa992ddca99a0fc416`와 #97 병합 `d7b4b75ec46d0804bb5921711f32bad4b96c55b6` · 검증 판과 관찰 시각은 PR의 head별 기록을 따른다.
+
+## 승인 입력과 변경 범위
+
+- [R141 독립 API 검수와 비차단 세 건](https://github.com/tom783/sellerOrder/pull/95#issuecomment-7845773967), [R144 BEH-EXC 정본 대상](https://github.com/tom783/sellerOrder/pull/97), 작업 원장 T277-90의 R145 답을 소비했다.
+- T277-87의 `R141-notes.md`·`R141-contract.patch` 중 API/OpenAPI·시험만 이 작업 공간에 적용했다. 이전 생성 파일과 시험 결과는 사용하지 않았다.
+- 기존 생성 명령 `pnpm api:web-types`로 생성 타입을 재현한다. `CollectionDelayScope/properties/readKind` 참조를 지원하도록 생성기의 기존 component 탐색에 하위 JSON pointer를 허용했다. 별도 생성기는 추가하지 않았다.
+- API 문서/OpenAPI·생성 타입·계약 fixture/시험·이 검증 기록만 바꾼다. 실제 라우트·UI·DB·마이그레이션·인덱스·CI는 이 작업의 변경 범위 밖이다.
+
+## 확정된 독립 변경과 미완료 경계
+
+`HomeTaskTarget`의 기존 필드 네 개·required·정본 연결 ID는 유지하며 `scope` 하나만 선택 필드로 추가했다. `read`는 기존 `CollectionDelayScope.readKind`의 `$ref`, `job`은 승인된 `Job.kind` 및 DB `job_input_snapshots.kind`의 8종이다. 후자의 원천은 [승인 DB G09 migration](../../packages/db/migrations/20261214021000_g09_core.sql)의 `job_input_snapshots` CHECK이며 계약 시험이 실제 저장 열거값과 OpenAPI 값을 대조한다. 범위가 필요한 연결 원인만 사용하고 나머지는 생략한다. 일반 대상에 scope를 붙이거나 null·교차 필드·겹친 판별·ID 합성값을 전달하면 schema 검증이 실패한다.
+
+**file 분기는 미완료다.** 현재 기준의 `file_assets`에는 `purpose`만 있고 판매처 파일 양식의 정본 종류·연결별 범위 열거값은 없다. `File.purpose` 7종은 자산 용도이며 `Import.kind` 3종은 접수 분류다. 둘을 R144의 판매처 연결×파일 종류와 같다고 볼 승인 근거가 없다. 조정자는 이 결손을 T277-89 DB 설계 담당에게 전달했다. 필요한 결과는 연결별 파일 양식 변경 예외의 정본 `fileKind` 저장 원천과 승인 enum이며, 해당 source를 받은 판에서만 `file` 분기와 fixture를 추가한다. 현재 두 분기를 R145의 세 분기 계약 완료로 보고하거나 홈 실제 소비자의 선행 인수로 넘기지 않는다.
+
+## 계약 회귀
+
+- 같은 연결·동작·정규화 원인의 `read/order.collect`와 `read/claim.read`를 독립 기대 응답 두 줄로 고정했다. 같은 범위의 반복 근거만 한 줄로 합치고 JSON 속성 순서는 영향을 주지 않는다. 기존 만료 임박·재인증 필요의 정규화 및 `processingAction` 의미를 보존한다.
+- 모든 기존 대상의 무범위 응답과 필수 필드를 대조한다. 선택 필드 가산이며 이전 응답은 같은 모양이다. 새 범위 응답을 소비하는 쪽은 재생성한 계약을 사용해야 한다. 이전의 `additionalProperties: false` 검증기가 새 범위 응답까지 수용한다고 주장하지 않는다.
+- R141: 본문 없는 `listHomeProductSales`의 422만 제거한다. 기존 From/To·sort·limit 형식400, cursor/snapshot400·만료410 경계를 시험하며 실제 HTTP 라우트의 검증 성공으로 간주하지 않는다.
+- 단일 적합 대상인 listing_connection/intake, connection/device, claim의 category만 제약한다. order_item/batch/job/ai_task/fulfillment의 복수 업무 가능성은 보존한다. R144의 업로드 사람 확인 초과는 `batch`·연결/실행기·상품 연관으로 검증한다.
+- 상품 연관은 `(productId, salesOptionId)`로 중복 제외한다. 같은 상품의 다른 옵션과 null 옵션 하나를 보존하고 표시명 차이로 같은 키를 반복하지 않는다. JSON Schema `uniqueItems`는 완전히 같은 행의 중복을 거부하며 키 단위 의미는 합성 정규화 fixture가 별도로 대조한다.
+- 기존 계약 지문 파일을 고치지 않는다. R141의 세 추가 조건만 분리해 이전 HomeTask 지문을 대조하고 다른 모델·기존 operation을 보존한다.
+
+## V2와 실제 공급자 경계
+
+이 판은 공개 API·생성 계약 변경이므로 V2 대상이다. clean head에서 생성 삭제/재생성 바이트 일치, 전체 lint/typecheck·unit·contract·build, 기획 원장/CI scope, audit·정적 보안, OpenAPI 기존 경고 대조와 승인 변경 외 계약 동치를 실행하고 **명령·결과·source·시각은 같은 head의 PR 기록에 보존**한다. 원격 setup/static/unit/integration/contract/build/e2e-smoke는 run.headSha와 PR head가 일치할 때만 그 판의 결과로 판정한다.
+
+이 시험의 새 사례는 합성 계약·OpenAPI schema·생성 타입 대조다. 실제 DB 전체 JOIN·원인 registry·HTTP 라우트·현재 인가·snapshot 일관성·성능을 검증하지 않았다. file 원천, T277-89 저장 수렴과 T277-88 공통 조회, 개발 총괄 독립 API 검수는 별도 관문이다. 직접 승인·병합·배포는 하지 않는다.
+
+핵심 가치 끝 점검: 상품·옵션 연관을 모든 근거에서 보존하고 상품 연관 차수를 무관 작업으로 숨기지 않는다. 처리 행동은 같은 대상에 연결하며 상품별 금액·정렬·시각·정책은 바꾸지 않는다.

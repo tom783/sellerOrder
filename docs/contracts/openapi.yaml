@@ -1894,7 +1894,6 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '410': {$ref: '#/components/responses/Error410'}
-        '422': {$ref: '#/components/responses/Error422'}
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
       x-error-codes:
@@ -1902,10 +1901,10 @@ paths:
         '401': [UNAUTHENTICATED]
         '403': [OWNER_REQUIRED, SCOPE_FORBIDDEN]
         '410': [CURSOR_EXPIRED]
-        '422': [VALIDATION_FAILED]
         '429': [RATE_LIMITED]
         '503': [TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS]
       x-db-source: 기존 DB Q01의 현재 인가/활성 상품 집합 + Q04/DB-INVARIANT-07~09와 §14의 결제시각 공급가 resolver. 새 저장 구조 없음. 실제 전체 JOIN/일관 snapshot 공급자 검증 선행.
+      x-validation-contract: 본문 없는 GET. from/to 쌍·시각 형식·기간 역전·sort/limit 오류는400 BAD_REQUEST, snapshot/cursor 결합 불일치는400 INVALID_CURSOR, 보존 창 만료는410 CURSOR_EXPIRED다. 의미 검증 입력이나422 경계는 없다. 실제 라우트의 검증 구현은 공급자 인수 대상이다.
   /dashboard:
     get:
       operationId: getDashboard
@@ -31570,6 +31569,27 @@ components:
         else:
           properties: {todayDispatch: {properties: {state: {const: uncollected}}}}
       description: DEC-039 전용 처리 줄 전체 집계. 기존 Dashboard.counts의 예외 ID 단위는 보존한다. urgent/remainingTodos는 처리 줄 ID 단위로 배타적이며 무관 작업과 미연결 판매도 각 처리 줄을 한 번만 센다. unrelated는 그중 상품 없이 처리하는 부분집합이다. todayDispatch는 기존 KST/성공 사실 정의를 재사용한다. q·선택 상품·from/to·salesChannel로 seller 전체를 줄이지 않는다. connectionSummary는 숫자 조건/검색과 무관한 기존 SCR-05 전체이며 home token과 이름 공간이 다른 기존 snapshot token을 갖는다.
+    HomeTaskConnectionScope:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [kind, readKind]
+        properties:
+          kind: {type: string, const: read}
+          readKind: {$ref: '#/components/schemas/CollectionDelayScope/properties/readKind'}
+      - type: object
+        additionalProperties: false
+        required: [kind, jobKind]
+        properties:
+          kind: {type: string, const: job}
+          jobKind:
+            type: string
+            enum: [order.collect, order.ack, shipment.write, shipment.update, claim.read, product.list, supplier.upload, supplier.tracking]
+            description: DB §3.5/§13의 jobs.kind 및 job_input_snapshots.kind와 같은 승인 작업 종류. 파일·연결·Job ID가 아니다.
+            x-db-source: jobs.kind / job_input_snapshots.kind
+      discriminator:
+        propertyName: kind
+      description: 연결 대상의 종류별 범위. 수집 지연은 read, 판매처 작업 사람 확인 대기 초과는 job이다. 정확히 한 종류만 허용한다. file 분기는 승인 파일 종류와 저장 원천이 없는 현재 초안에서 미확정이며 T277-89 수렴 전 이 보강을 완결된 계약으로 인수하지 않는다.
     HomeTaskTarget:
       type: object
       additionalProperties: false
@@ -31584,6 +31604,7 @@ components:
           anyOf:
           - {$ref: '#/components/schemas/ListingConnectionIdentity'}
           - {type: 'null'}
+        scope: {$ref: '#/components/schemas/HomeTaskConnectionScope'}
       allOf:
       - if:
           required: [kind]
@@ -31598,7 +31619,13 @@ components:
             id: {type: string}
             salesSourceId: {type: 'null'}
             listingIdentity: {type: 'null'}
-      description: 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. 처리 action과 함께 기존 처리 화면의 한 줄을 식별한다. 새 영속 테이블이나 쓰기 capability가 아니다.
+      - if:
+          required: [scope]
+          properties:
+            scope: {$ref: '#/components/schemas/HomeTaskConnectionScope'}
+        then:
+          properties: {kind: {const: connection}}
+      description: 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다.
     HomeTaskProduct:
       type: object
       additionalProperties: false
@@ -31608,7 +31635,7 @@ components:
         productName: {type: string, minLength: 1, maxLength: 200}
         salesOptionId: {type: [string, 'null'], minLength: 1, maxLength: 100}
         optionName: {type: [string, 'null'], maxLength: 500}
-      description: 현재 seller의 열람 가능한 상품·판매 옵션. 전체 근거의 연관을 중복 없이 보존하며 첫 예외 행의 productId 하나로 축약하지 않는다.
+      description: 현재 seller의 열람 가능한 상품·판매 옵션. 중복 제거 키는 (productId, salesOptionId)이며 같은 상품의 서로 다른 옵션은 각각 보존한다. 옵션을 특정하지 않는 연관은 salesOptionId=null로 한 번 보존한다. 처리 줄/category 집계의 배타성과 별개이며 이 배열 길이를 처리 줄 수로 세지 않는다. 첫 예외 행의 productId 하나로 축약하지 않는다.
     HomeTask:
       type: object
       additionalProperties: false
@@ -31639,6 +31666,30 @@ components:
             target:
               required: [kind]
               properties: {kind: {const: listing_connection}}
+        then:
+          properties: {category: {const: 발주·상품}}
+      - if:
+          required: [target]
+          properties:
+            target:
+              required: [kind]
+              properties: {kind: {enum: [connection, device]}}
+        then:
+          properties: {category: {const: 연결·실행기}}
+      - if:
+          required: [target]
+          properties:
+            target:
+              required: [kind]
+              properties: {kind: {const: claim}}
+        then:
+          properties: {category: {const: 클레임}}
+      - if:
+          required: [target]
+          properties:
+            target:
+              required: [kind]
+              properties: {kind: {const: intake}}
         then:
           properties: {category: {const: 발주·상품}}
       - if:

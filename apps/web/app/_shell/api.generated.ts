@@ -945,16 +945,31 @@ export interface components {
             reason: string;
             affectedCount: number;
             actions: string[];
-        } & (unknown & unknown & unknown);
-        /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. 처리 action과 함께 기존 처리 화면의 한 줄을 식별한다. 새 영속 테이블이나 쓰기 capability가 아니다. */
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
             kind: "listing_connection" | "order_item" | "claim" | "batch" | "connection" | "device" | "intake" | "job" | "ai_task" | "fulfillment";
             id: string | null;
             salesSourceId: string | null;
             listingIdentity: components["schemas"]["ListingConnectionIdentity"] | null;
-        } & unknown;
-        /** @description 현재 seller의 열람 가능한 상품·판매 옵션. 전체 근거의 연관을 중복 없이 보존하며 첫 예외 행의 productId 하나로 축약하지 않는다. */
+            scope?: components["schemas"]["HomeTaskConnectionScope"];
+        } & (unknown & unknown);
+        /** @description 연결 대상의 종류별 범위. 수집 지연은 read, 판매처 작업 사람 확인 대기 초과는 job이다. 정확히 한 종류만 허용한다. file 분기는 승인 파일 종류와 저장 원천이 없는 현재 초안에서 미확정이며 T277-89 수렴 전 이 보강을 완결된 계약으로 인수하지 않는다. */
+        HomeTaskConnectionScope: {
+            /** @constant */
+            kind: "read";
+            readKind: components["schemas"]["CollectionDelayScope"]["readKind"];
+        } | {
+            /** @constant */
+            kind: "job";
+            /**
+             * @description DB §3.5/§13의 jobs.kind 및 job_input_snapshots.kind와 같은 승인 작업 종류. 파일·연결·Job ID가 아니다.
+             * @enum {string}
+             */
+            jobKind: "order.collect" | "order.ack" | "shipment.write" | "shipment.update" | "claim.read" | "product.list" | "supplier.upload" | "supplier.tracking";
+        };
+        /** @description 현재 seller의 열람 가능한 상품·판매 옵션. 중복 제거 키는 (productId, salesOptionId)이며 같은 상품의 서로 다른 옵션은 각각 보존한다. 옵션을 특정하지 않는 연관은 salesOptionId=null로 한 번 보존한다. 처리 줄/category 집계의 배타성과 별개이며 이 배열 길이를 처리 줄 수로 세지 않는다. 첫 예외 행의 productId 하나로 축약하지 않는다. */
         HomeTaskProduct: {
             productId: string;
             productName: string;
@@ -1083,17 +1098,6 @@ export interface components {
         };
         /** @description 503 오류: TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS */
         Error503: {
-            headers: {
-                /** @description 추적 ID */
-                "X-Request-ID"?: string;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED */
-        Error422: {
             headers: {
                 /** @description 추적 ID */
                 "X-Request-ID"?: string;
@@ -1584,7 +1588,6 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             410: components["responses"]["Error410"];
-            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

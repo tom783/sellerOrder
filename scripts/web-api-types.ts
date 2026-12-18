@@ -10,7 +10,7 @@ function include(value: unknown) {
   if (!value || typeof value !== "object") return;
   for (const [key, child] of Object.entries(value)) {
     if (key === "$ref" && typeof child === "string") {
-      const match = /^#\/components\/([^/]+)\/([^/]+)$/.exec(child);
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
       if (!match) throw new Error(`읽기 계약 외 참조: ${child}`);
       const section = match[1]!;
       const name = match[2]!;

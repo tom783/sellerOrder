@@ -59,6 +59,19 @@ describe("R139 기본 홈 판매 읽기·기존 공급자 호환", () => {
     }
     expect(Object.keys(api.paths["/home/product-sales"])).toEqual(["get"]);
   });
+  it("본문 없는 판매 GET은 입력 오류400만 선언하고 근거 없는422를 제거한다", () => {
+    expect(operation.responses[422]).toBeUndefined();
+    expect(operation["x-error-codes"][422]).toBeUndefined();
+    expect(operation["x-error-codes"][400]).toEqual(["BAD_REQUEST", "INVALID_CURSOR"]);
+    expect(operation.requestBody).toBeUndefined();
+    expect(operation["x-validation-contract"]).toContain("422 경계는 없다");
+  });
+  it("공통 from/to·sort·limit 스키마는 실제 입력 형식 경계와 일치한다", () => {
+    const parameters = operation.parameters.map((parameter: { $ref?: string; name?: string; schema?: unknown }) => parameter.$ref ? api.components.parameters[parameter.$ref.split("/").at(-1)!] : parameter);
+    const validate = ajv.compile({ type: "object", properties: Object.fromEntries(parameters.map((parameter: { name: string; schema: unknown }) => [parameter.name, parameter.schema])), additionalProperties: false });
+    for (const input of [{ from: "not-a-date" }, { to: "2026-99-99T01:00:00Z" }, { sort: "not-approved" }, { limit: 0 }, { limit: 101 }, { limit: 1.5 }]) expect(validate(input), JSON.stringify(input)).toBe(false);
+    expect(validate({ from: period.from, to: period.to, sort: "registered", limit: 100 })).toBe(true);
+  });
   it("정렬은 기존 enum만 재사용하고 q·상품 선택·숫자 조건·제안 표 열을 필수로 만들지 않는다", () => {
     const parameters = operation.parameters.map((p: { name?: string; $ref?: string }) => p.name ?? p.$ref);
     expect(parameters).toEqual(["#/components/parameters/From", "#/components/parameters/To", "sort", "#/components/parameters/ProductSalesSnapshot", "#/components/parameters/Cursor", "#/components/parameters/Limit"]);
@@ -72,7 +85,13 @@ describe("R139 기본 홈 판매 읽기·기존 공급자 호환", () => {
     const baseline = JSON.parse(readFileSync(new URL("./fixtures/home-product-sales-baseline.json", import.meta.url), "utf8")) as { sourceCommit: string; entries: { schema?: string; path?: string; sha256: string }[] };
     expect(baseline.sourceCommit).toBe("7080b6015f1767e0b6fe48c5e6d6c2b21fa5ef49");
     for (const entry of baseline.entries) {
-      const value = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!].get;
+      const current = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!].get;
+      // 승인된 R141 대상/category 제약만 분리하고 이전 조건의 지문은 보존한다.
+      const approvedKinds = ["connection", "device", "claim", "intake"];
+      const value = entry.schema === "HomeTask" ? { ...current, allOf: current.allOf.filter((clause: { if?: { properties?: { target?: { properties?: { kind?: { const?: string; enum?: string[] } } } } } }) => {
+        const kind = clause.if?.properties?.target?.properties?.kind;
+        return !kind || !(kind.const ? approvedKinds.includes(kind.const) : kind.enum?.every(value => approvedKinds.includes(value)));
+      }) } : current;
       expect(createHash("sha256").update(JSON.stringify(value)).digest("hex"), entry.schema ?? entry.path).toBe(entry.sha256);
     }
   });
