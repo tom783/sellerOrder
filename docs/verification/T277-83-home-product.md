@@ -49,9 +49,9 @@
 
 좁은 수량 줄바꿈을 실물에서 발견해 회귀를 추가했다. 최초 숫자 두 줄 문제를 보정한 뒤 단위 8px 잘림이 새 시험에서 실패해 여백을 다시 맞췄다. [수정 전](evidence/T277-83/diagnostics/numeric-wrap-before.png)·[단위 잘림 실패 원문](evidence/T277-83/diagnostics/numeric-unit-before.log)과 최종 실측을 분리한다. 최종 1440·1289·1288·1024·390·320 폭에서 숫자는 72px/80px 한 줄, 수량·작업면 내부 넘침 0이다. 더 긴 수량은 숫자를 분절하거나 자르지 않고 해당 수량 줄에서 가로 이동해 읽는다.
 
-로컬 DB 통합·Docker 정적/이미지 검사는 실행하지 않았다. 이 부분과 저장소의 전수 게이트는 PR 동일 head 원격 CI 7잡에서 별도로 확인한다.
+로컬 DB 통합·Docker Actionlint·이미지 검사는 실행하지 않았다. 이 부분과 저장소의 전수 게이트는 PR 동일 head 원격 CI 7잡에서 별도로 확인한다.
 
-첫 PR head의 원격 static은 Gitleaks `generic-api-key` 12건으로 실패했다. 같은 시험 병합의 전체 tracked snapshot을 기존 Gitleaks v8.30.1 `dir --redact` 설정으로 재현했고, 모두 `capture-source.json`에 자동 생성한 소스 파일 검증 해시였다. 실제 파일로 12건을 대조해 자격 증명이 아님을 확인했다. 불필요한 파일별 해시 목록은 제거하고 고정 sourceHead·빌드ID·git diff 경로 대조로 추적성을 유지했다. [값을 뺀 규칙·파일·줄·분류 기록](evidence/T277-83/static-finding-summary.json)을 남겼으며 검사 예외·비활성화·강제 push는 하지 않았다. 후속 head의 원격 결과는 PR 본문에서 구분한다.
+첫 PR head의 원격 static은 Gitleaks `generic-api-key` 12건으로 실패했다. 같은 시험 병합의 전체 tracked snapshot을 기존 Gitleaks v8.30.1 `dir --redact` 설정으로 재현했고, 모두 `capture-source.json`에 자동 생성한 소스 파일 검증 해시였다. 실제 파일로 12건을 대조해 자격 증명이 아님을 확인했다. 불필요한 파일별 해시 목록은 제거하고 고정 sourceHead·빌드ID·git diff 경로 대조로 추적성을 유지했다. 수정된 같은 전체 입력의 로컬 재검사는 탐지0·종료0이었다. [값을 뺀 규칙·파일·줄·분류 기록](evidence/T277-83/static-finding-summary.json)을 남겼으며 검사 예외·비활성화·강제 push는 하지 않았다. 후속 head의 원격 결과는 PR 본문에서 구분한다.
 
 ## 메모 네 줄과 렌더 대조
 
