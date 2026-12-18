@@ -23,6 +23,19 @@
 
 R152의 V1-01~06은 단계별 교정/보강 뒤 각각 새 label·새 격리 DB에서 실행했고 모두13명령 종료0이다. 전체 V2 실행으로 세지 않는다. 01~03은 당시 미공개 merge head4b1762c, 04도 같은 head이며, merge 메시지를 한국어로 교정한 뒤05/06의 기준 head는d3553a0이다. 각 실행의 실제 변경 source는 JSON SHA가 원본이다.
 
+### 이번 수정 전체 V2와 재검수 경계
+
+최종 코드/공개 계약·생성물을 clean commit **`c632324ae1a79888fda9b866f506ad7d92c52e2a`**에 고정하고 `python3 packages/db/scripts/verify-read-snapshot-suite.py r152-v2-01 --v2 --pg-source /opt/homebrew/Cellar/postgresql@17/17.12`를 실행했다. [32명령/exit/source SHA](evidence/T277-89-r152-v2-01.json)·[전체 로그](evidence/T277-89-r152-v2-01.log)의 **32개 명령 모두0**이며 완료 뒤 기록된 모든 packages/apps/scripts·공개 계약 SHA와 현재 파일 차이0을 확인했다.
+
+- 실제 PG17.12: db:verify의 RS01~08·역할/ACL/FORCE RLS·G09/G11·공급가/템플릿 등, 빈 DB12판·직전11판/initial upgrade·재실행/음성 drift/down55000·기존 보존의 경합/격리 restore 모두 성공했다. 기존11 SQL checksum과 기존 원천/함수 본문·OID/ACL을 유지했다.
+- generated schema/security/type은 실제107표/12판 catalog와 차이0이다. lint/typecheck·tokens/API 생성 대조·audit(알려진 취약점0)·actionlint/gitleaks(탐지0)·build·기획/CI scope 검증이 성공했다. 기존 루트 Dockerfile lint 보류는 변경하지 않았다.
+- unit173건, 실제 PG 앱 integration44건, 계약387건 모두 성공했다. 이 앱 회귀는 신규 조회 공급자/HTTP 재시도 구현 완료 증거가 아니다. 이번 RS07은 별도 실제 DB 생성 경합 증거다.
+- 전체 V2는 과거 기준판1회 + R152/R153 새 변경 사유1회 = **누적2회**이며 이번 사유의 재실행0회다. V1-01~06은 전체 V2가 아니다. 과거 성공을 새 판에 승계하지 않았고 실패 원인 없이 반복 실행하지 않았다.
+
+새 PR head는 위 코드에 이 검증 기록/원 로그만 추가한다. 원격 필수7잡은 **그 새 headSha**와 대조해 PR101 본문/후속 코멘트에 run URL·각 상태를 기록한다. 진행 중은 성공으로 쓰지 않는다. 변경분 독립 DB 재검수·T277-88 인수·병합·운영 실행은 별도다.
+
+검수 기준2562656 대비 검토할 작성 파일은 DB.md §18, 본 설계/조사/검증/runbook·evidence, 신규12번째 SQL, schema.sql/schema-security.json/src/database.ts와 generate-types.ts/verify-read-snapshots.ts이다. `git diff 2562656..<새-head> -- docs/contracts/DB.md docs/db packages/db`로 작성 범위를 분리해 볼 수 있다. API98/102와 UI96/100은 승인된 main을 merge로 인수한 변경이며 이 DB 작업자의 수동 수정이 아니다. 충돌/미해결 thread·최종 CI 상태는 PR 현재 판으로 따로 확인한다.
+
 ## 변경과 고정 입력
 
 기존11개 migration의 [checksum manifest](evidence/T277-89-inputs.json)를 보존한다. R146/R147을 소비해12번째 SQL 하나에 실제 저장8표·tenant/행위자/불변/만료 guard·읽기 잠금/정리 primitive를 포함한다. 같은 catalog에서 schema.sql/schema-security.json/Kysely 타입을 재생성한다. DB 검증 연결만 package.json의 db:verify/db:verify:migrations에 추가하고107표/12판/down55000 기준을 갱신한다. 구 양식 upgrade 시험은 여전히 구10판의 자료/함수를 대조하며 최종 최신12판 개수만 갱신했다.
