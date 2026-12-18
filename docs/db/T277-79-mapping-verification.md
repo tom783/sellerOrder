@@ -1,9 +1,9 @@
 # T277-79 V1 정적 대조·검토 기록
 
-본 것: [PR #86 직전 문서판 fe78c926](https://github.com/tom783/sellerOrder/commit/fe78c9268125c9a249714937169b2a7caf7226c8) · [최신 지정 기획df2157c8](https://github.com/tom783/sellerOrder/blob/df2157c82bb3a5295fa279adf1c39f885fcb95f5/docs/SERVICE_SPEC.md) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-17.
+본 것: [PR #86 검수판89e5ba9e](https://github.com/tom783/sellerOrder/commit/89e5ba9e6e1c37e0d17fd7536ed565a210dda161) · [기획 #90 병합main20e70fdb](https://github.com/tom783/sellerOrder/blob/20e70fdba420c5b8edbd7857becee149d55f9278/docs/SERVICE_SPEC.md) · 작업 base [#81 병합 ac2efdb](https://github.com/tom783/sellerOrder/commit/ac2efdbad3a214260686272da5108018274114d1) · 관찰 2026-12-18.
 
-판: 제안 6 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
-최초/이전 회차의 [입력](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json)·[제안2](evidence/T277-79-review-inputs.json)·[제안3](evidence/T277-79-r116-inputs.json)·[제안4](evidence/T277-79-r117-inputs.json)는 당시 근거로 보존한다. 두 원본 메모 해소·지정df2157c8/투영/hash는 [제안5 증거](evidence/T277-79-policy-convergence-inputs.json), 현재 독립 검수 네 조건·병합 API/실제 writer 대조·CI 복구 관찰은 [제안6 증거](evidence/T277-79-independent-review-inputs.json)다. 아래 제안1~5의 차단/OPEN 기록은 당시 근거이며 현재 상태는 마지막 제안6 표로 구분한다. 신규 모델 실행/최종 수렴 승인은 아니다.
+판: 제안 7 · 주인: 데이터베이스 설계 · 검증 등급: **V1 지정 문서·제약 정적 대조** 유지.
+최초/이전 회차의 [입력](evidence/T277-79-inputs.json)·[결과](evidence/T277-79-static-review.json)·[제안2](evidence/T277-79-review-inputs.json)·[제안3](evidence/T277-79-r116-inputs.json)·[제안4](evidence/T277-79-r117-inputs.json)는 당시 근거로 보존한다. 두 원본 메모 해소·지정df2157c8/투영/hash는 [제안5 증거](evidence/T277-79-policy-convergence-inputs.json), 독립 검수 네 조건·병합 API/실제 writer 대조·CI 복구 관찰은 [제안6 증거](evidence/T277-79-independent-review-inputs.json)다. 제안1~6의 차단/OPEN 및 source→root 기록은 당시 근거이고 현재 해석은 [제안7 정본 증거](evidence/T277-79-lock-canonical-inputs.json)·마지막 표의 R130 정본/병합 사실로 대체한다. 신규 모델 실행/최종 수렴 승인은 아니다.
 
 ## 지정판과 base provenance
 
@@ -21,7 +21,7 @@
 | R116 원문 | DB 검토 head2a0e81e45d5834b941d5003d04e65faf158856f6의 V1 조건부 동의. 원장 answered 원문/시각을 직접 확보. P2-NEW 신규 listing의 다중 이름 근거 재사용 한 건 미결·개방 금지, 전체 잠금 구현은 실제 PG17 검증 전 |
 | R117/최신 전달 | DB headd682985의 조건부 최종 검수. 지난 7지적·C안/FK·P1/P3·잠금/소비자·V2 범위 유지, 이름 목록·해제 효과·개인 경로 3건 보완. R116의 미발주 유지 제안을 기획 확정으로 쓴 오류는 R117이 미정으로 정정했고 후속 지정5bc1f66이 복귀/제외/보호를 확정 |
 | #90 이전 두 지정판 | 이름 목록7f7ed64271a51bc67d0e7bc9206151b5c1f0b368과 해제 효과5bc1f66eed1d0bf1e0c4a51eae10d428435a0380을 각각 읽고 제안4에 반영. 두 메모를 남겼던 당시 원본이며 현재 해소 근거로 대신하지 않음 |
-| #90 최신 지정판 | df2157c82bb3a5295fa279adf1c39f885fcb95f5의 SERVICE_SPEC/planning 원본·투영·hash 직접 대조. TRN-ORD-35/36·SCN-ORD-18/19 추가와 TRN-MAP-05 신규/기존 비교 범위로 두 메모 해소. SCN-MAP-09/10은 이전5bc1f66과 동일. 원격 관찰 시 #90 OPEN·미병합 |
+| #90 이전 지정판 | df2157c82bb3a5295fa279adf1c39f885fcb95f5의 SERVICE_SPEC/planning 원본·투영·hash 직접 대조. TRN-ORD-35/36·SCN-ORD-18/19 추가와 TRN-MAP-05 신규/기존 비교 범위로 두 메모 해소. SCN-MAP-09/10은 이전5bc1f66과 동일. 원격 관찰 시 #90 OPEN·미병합 |
 
 DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사실에 맞춰 정리했다. 기존 draft.14의 조회 의미는 유지하고, draft.15 §17과 변경안은 제안/검토 대기로 구분했다.
 
@@ -38,7 +38,7 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 ## V1 정상·음성 수용 대조표
 
-아래는 지정df2157c8과 저장 제안의 V1 대조다. 신규 parent/child/이름 목록/해제 이력·잠금의 실제 SQL/음성/race/성능 시험은 미실행이다. P2-NEW·해제 효과와 두 원본 메모는 정책 답으로 해소됐으나 #90 main·현 head CI/최종 검수는 남았다. 이전 baseline CI와 신규 제안 검증을 구분한다.
+아래는 병합main20e70fdb와 관련 정책이 동일한 지정df2157c8 및 현재 저장 제안의 V1 대조다. 신규 parent/child/이름 목록/해제 이력·잠금의 실제 SQL/음성/race/성능 시험은 미실행이다. P2-NEW·해제 효과와 두 원본 메모는 정책 답으로 해소됐으나 기획 main 반영은 확인했고 새 수정 head CI/최종 재검수는 남았다. 이전 baseline CI와 신규 제안 검증을 구분한다.
 
 | 사례 | 조회/저장·주문 기대 | 현행→C안·판정 |
 | --- | --- | --- |
@@ -64,8 +64,8 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 | 같은 K를 동시에 같은/다른 옵션으로 승인 | 활성 승인 1, 현재 listing child 1. stale 승인 충돌/전체 무변경 | source 잠금+UNIQUE+CAS 제안. 실제 race 미검증 |
 | 표시줄 조회 뒤 새 구성원 추가/원문 변경 | 구성 집합 재검사, 예상 밖 행을 조용히 포함하거나 누락하지 않음 | 집합 변경 시 무변경 충돌 제안, API 표현/잠금 순서 수렴 대기 |
 | 확인 때 미발주 주문 {O1,O2}, 실행 때 {O1,O3}로 바뀌었지만 수는 2건 | 영향 주문 **ID 집합/관련 판** 전제 불일치, 전체 무변경·재조회 | P1 서버 쓰기 전제는 seller/권한/K/대상 옵션·배수/전체 구성/원문/상태/현재 적용판/영향 ID·판을 포함. 누락428/불일치412 경계/확인 응답은 API author |
-| source 입력 순서가 반대인 일괄 요청·잠금 대기 뒤 구성 변경 | seller의 모든 source ID순 잠금, 대기 뒤 별도 문장에서 최신 집합 열거·영향 root 전부 rank/UUID 선잠금·재대조 | R116 문서 수용 순서. 실제 FK/부모·지연 제약·trigger·공개/발주/취소 모드/호출·PG17 경합은 후속 |
-| root 선잠금 뒤 재대조에서 새 root가 필요 | 중간에 root를 추가하지 않고 쓰기를 끝내 처음부터 집합/순서를 다시 잡음 | source/FK 부모 역진입 거부·제한 횟수 전체 재시도. 새 경로 실제 시험은 후속 |
+| source 입력 순서가 반대인 일괄 요청·잠금 대기 뒤 구성 변경 | 필요 시 같은 seller 범위 잠금을 root 단계 첫 잠금으로 공유→기존 item 포함 영향 root 전체 rank/UUID→Intake→line/source 정본 정렬→남은 종속 행·재대조 | 현재 R130 정본. source 선잠금은 철회. 실제 참여/FK/모드/교차 경합은 후속 |
+| root 선잠금 뒤 재대조에서 새 root가 필요 | 중간에 root를 추가하지 않고 쓰기를 끝내 처음부터 집합/순서를 다시 잡음 | Intake/line-source/종속 행 뒤 새 root 추가 거부·정본 재열거/제한 횟수 재시도. 새 경로 실제 시험은 후속 |
 | commit 전 중간 실패 또는 commit 뒤 응답 유실·구성 변경 후 재시도 | 업무/receipt 전체 rollback 또는 현재 권한에서 원 승인/적용판 결과 재생. 최신 Listing·낡은 CAS로 재거절/결과 변경 없음 | R114 receipt 잠금/digest·원 정제 참조 조건 반영. 실제 race/transaction 시험 후속 |
 | 기발주/동결 이행 및 공개 주문서의 옛 고정 선택판 | 새 승인으로 snapshot/UUID 소급 교체 없음 | 공개 제출의 옛 선택판 변경 감지는 유지. 소비자 시험 후속 |
 | legacy 승인 당시 이름 근거 없음·한 listing 다중 활성 | 이름을 지어내지 않음·자동 적용 차단, 중복은 자동 병합 없이 이관 중단 | 실제 데이터 미조사. 보존 backfill/재시작/중단 시험 후속 |
@@ -97,7 +97,7 @@ DB.md 머리말의 “고정 기획 main 미반영” 문구는 위 병합 사�
 
 이번 변경은 DB.md 머리말/§3.2 인계/§17과 docs/db 문서·증거로 한정한다. API.md/OpenAPI·repository/query/transaction·seed/fixture·schema/DDL/migration·CI는 변경하지 않았다. 정책 원본·다른 주인 위키도 바꾸지 않았다.
 
-R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. 이미 답한 이름/해제 정책·C안/FK/충분 판정 범위를 다시 묻지 않는다. #90 두 정책 main·현 head 필수CI7잡 실제 성공·같은 head 개발 총괄 최종 검수 전 계약 확정·원장 완료·병합·DDL·개방은 하지 않는다. 과거 계정 차단은 해소됐으며 현재 수정 head의 CI는 별도 확인한다. workflow·예산/결제 설정은 바꾸지 않는다.
+R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계](T277-79-mapping-handoff.md)에 있다. 이미 답한 이름/해제 정책·C안/FK/충분 판정 범위를 다시 묻지 않는다. 기획 main 반영만으로 개방하지 않고 새 head 필수CI7잡 실제 성공·같은 head 개발 총괄 최종 검수 전 계약 확정·원장 완료·병합·DDL·개방은 하지 않는다. 과거 계정 차단은 해소됐으며 현재 수정 head의 CI는 별도 확인한다. workflow·예산/결제 설정은 바꾸지 않는다.
 
 ## 제안 2 당시의 수정 조건별 정적 대조 — 역사 기록
 
@@ -110,7 +110,7 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | R115 시험 체인/변이·보안 | 후속 카드에 V2 사유(저장 관계/공개 타입·권한/파기 graph 변경), db:verify·db:verify:migrations·retention suite 연결과 같은 head CI 실제 시험 실행 수 확인을 명시. UNIQUE/CHECK/복합 FK/생성 일치 trigger별 유일 방어 표적 변이·복원 정상·schema-security/ACL/파기 FK graph를 추가. 이번에는 시험/CI 파일 수정 없음 |
 | R115 P3 보류의 최신 대체 | #87 및 개발 총괄 전달로 보류 해제. parent 퇴역=줄 전체 해제, 항상 규칙 저장, 개별 제외/미래 적용 여부 열 없음. 새 정책을 소비한 API 검토/최종 수렴 전 해제·자동 생성 닫힘은 유지 |
 | R114 FK/API 경계 | source/판매 옵션을 parent가 각각 같은 seller로 참조하도록 정정. 읽기 표시줄 ID를 capability로 사용하지 않고 기존 단일 응답을 그룹 의미로 확대하지 않음. false·단일 해제와 #87의 호환 공백/후속 API author 수렴을 기록 |
-| R114 잠금/멱등 | receipt 잠금 먼저·최초만 source ID순·전체 root rank/UUID 선잠금·원 결과판 재생을 반영. source 별도 계층/직접 DML·FK 잠금까지 전체 순서의 최종 검토는 남음 |
+| R114 당시 잠금/멱등 | 당시 source 선잠금 제안은 제안7의 R130 정본으로 대체·철회. receipt 멱등/원 결과 재생 논리는 유지하며 원 답 JSON은 역사로 보존 |
 | R114 실제 소비자 | 고정 main 앱 직접 rule reader/writer 없음은 리뷰어 조사로 구분. DB guard·mutation, 지정 public-order/concurrency/g09/supply-cost fixture·생성 타입을 실제 후속 전환 목록에 연결 |
 | 추가 정책의 지정판 검사 | #87 원장→SERVICE_SPEC 투영/hash와 TRN/SCN 원문, 지정 API 파일/스키마 바이트·입력판 hash 대조를 초안 2 증거로 보존. 정책 파일은 작업 브랜치에서 수정하지 않음 |
 | 제안 2 로컬 절차 | `python3 /tmp/t27779-review-v1.py`로 지정판·원장 답·#87 투영/hash·수정 조건 14항목·문서 scope를 대조. `python3 scripts/ci/check-planning.py`는 작업 base 원장/부록 일치도 별도로 확인. `git diff --check` 성공. 모두 V1이며 정책/DDL/CI 파일 변경 없음 |
@@ -125,7 +125,7 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | R116 원문·API | 검토 DB head2a0e81e의 조건부 동의 answered 원문/시각 보존. 지정 API draft.8/10 및86dcc2e 쓰기 operation/응답 경계 대조를 증거에 연결. 신규 그룹 API·client 개정은 미작성/별도 author 범위 |
 | P1·P3 | 영향 주문 ID 집합/관련 판·같은 수 다른ID 거부·불투명 쓰기 전제/428·412·연결 상세 대상 확인·그룹 applyFuture 제거/최초 false422·과거 접수만 구 응답 재생·새 구 경로 차단·그룹 결과/원자성·해제만으로 미발주 재지정 없음 명시 |
 | P2 근거/미결 | 실제 표시/확인한 원문·같은 승인판 legacy 근거만, 대표 이름 외 자동 승인/자동 근거 추가/새 판에 옛 근거 승계 금지. 기존 A→B는 확정 중지. 처음 나타난 별도 B의 다중 이름 근거 재사용은 P2-NEW 한 건 대기·자동 적용 닫힘 |
-| 잠금·재생 | seller 모든 source ID순·대기 뒤 별도 문장·전체 root rank/UUID·새 root면 쓰기 재시작·root 뒤 고정 테이블/ID순·FOR NO KEY UPDATE 후보/별도 충돌 검증·현재 인가 뒤 구성/CAS/확인 만료 전 원 접수 재생을 반영 |
+| 당시 잠금·재생 | R116의 source 선잠금/NO KEY UPDATE 후보는 현재 철회, 제안7 R130 정본으로 대체. 멱등 재생/집합 CAS·새 root 재시도 의미는 유지하며 당시 원 답 JSON은 보존 |
 | 모드/호출 검증 | 현재 Commands.execute의 advisory 접수 잠금/receipt INSERT 위치와 so_lock_mutation_roots FOR UPDATE는 코드로 대조. 실제 FK/지연 제약/trigger/공개/발주/취소의 전체 모드 표와 PG17 경합 검증은 후속 구현이 채워야 함. [PG17 행 잠금 문서](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS)로 KEY SHARE/NO KEY UPDATE 호환만 확인 |
 | CI run49830062281 | [실행 링크](https://github.com/tom783/sellerOrder/actions/runs/49830062281), head2a0e81e45d5834b941d5003d04e65faf158856f6 일치·completed/success·7잡SUCCESS를 직접 재조회. integration의 PG17 migration/db:verify/db:verify:migrations/retention/schema/types 단계 각각 success, 실행 범위 밖 단계 skipped 확인. 실제 기존 baseline 회귀 성공이며 문서 분기 아님 |
 | 새 제안 검증 | 새 parent/child·shape·생성 근거/잠금 DDL이 없으므로 위 baseline CI가 신규 모델을 시험한 것은 아님. 이번 문서 V1과 후속 실제 DB V2/표적 변이/보안·파기 graph 검증을 구분 |
@@ -144,7 +144,7 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | CI 경계 | d682985 run49834434290은 계정 결제/지출 한도 관련 setup 시작 전 실패·다른6잡 skipped. T277-81/기존 질문으로 처리 중이며 이전2a0e81e 실제 baseline 성공은 현 head 성공 대체가 아님. 새 문서 head CI는 별도·신규 모델 실검증 미실행 |
 | 제안4 로컬 절차 | `python3 /tmp/t27779-r117-v1.py`의 R117 원문·5bc1f66 투영/hash·이전7f7 구분·지정 schema·수정조건20항목·개인 경로 제거/이전 source 근거 보존·로컬 scope 대조 성공. `python3 scripts/ci/check-planning.py` 작업 base 검사·`python3 -m unittest -v scripts/ci/test_scope.py` 7개·`git diff --check` 성공. 원본 대조 차이는 위 인계 메모로 보존하며 신규 DB 실행 성공으로 판정하지 않음 |
 
-## 제안 5 지정df2157c8 — 두 원본 메모 해소
+## 제안 5 당시 지정df2157c8 — 두 원본 메모 해소
 
 출처는 직전 문서판fe78c926·기획 #90 지정df2157c8, 개발 총괄 원본 인계msg_faec558193f8·전달msg_767b6819dd87이다. 이전 제안4/5bc1f66의 두 메모를 현재 미정으로 남기지 않는다. 새 [증거 JSON](evidence/T277-79-policy-convergence-inputs.json)에 지정판별 Git blob/SHA-256·원장 전이/사례 원문·판정과 관찰 시각을 보존한다.
 
@@ -159,10 +159,10 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | 후속 실제 인수 | 현 DB에는 두 주문 전이가 없고 listing_initial은 발견됨만 허용. TRN-ORD-35/36·클레임/재연결·TRN-MAP-05 저장행 시작 의미를 제한 경로/guard·사건·mutation/fixture가 소비하도록 후속 구현하고 V2 경합/음성 시험을 공식 체인에서 실행해야 함. 별도 초기 전이 ID나 guard 우회로 대체하지 않음 |
 | CI·최종 관문 | 직전fe78c926의 run49839718257은 계정 결제/한도 annotation으로 setup steps0 failure·나머지6잡 skipped. 이전2a0e81e baseline 실제 성공도 새 head 성공 대체가 아님. 새 문서 head CI는 PR 보고에 별도 관찰하고 계정/예산/CI 변경·무의미 재실행은 하지 않음 |
 
-#90은 관찰 시 OPEN·미병합이다. 지정df2157c8를 포함한 #90 main 반영·같은 당시 head 필수7잡 실제 성공·개발 총괄 최종 검수가 남았던 기록이다. 현재 계정 해소/attempt2와 수정 후 head의 결과는 아래에 구분한다. 이번 V1을 DDL/데이터·앱/API·잠금/성능·운영 실행 검증이나 원장 완료/병합/개방 승인으로 확대하지 않는다.
+#90은 당시 관찰에서 OPEN·미병합이었다. 지정df2157c8를 포함한 #90 main 반영·같은 당시 head 필수7잡 실제 성공·개발 총괄 최종 검수가 남았던 기록이다. 현재 계정 해소/attempt2와 수정 후 head의 결과는 아래에 구분한다. 이번 V1을 DDL/데이터·앱/API·잠금/성능·운영 실행 검증이나 원장 완료/병합/개방 승인으로 확대하지 않는다.
 
 
-## 제안 6 독립 검수 필수 수정4건 대조
+## 제안 6 당시 독립 검수 필수 수정4건 대조
 
 본 것: 검수 입력 PR #86 e01af5a816057d117fe64765f28a81913211b3d7 · 원본msg_8232ca5d537e/전달msg_e1e3d6a0a6ad · 현재 API/코드 main288d6a72c26f12711eb656fae9173e4d6443e566 · 기획df2157c8 · 관찰2026-12-18. 판정은 조건부 승인이고 기존 C안/FK·이름 목록·기획 전이/해제·V2 합의를 재설계하지 않는다.
 
@@ -170,11 +170,33 @@ R117과 최신 두 정책을 반영한 저장안/후속 카드는 [협의 인계
 | --- | --- | --- |
 | M1 이름 FK NULL 우회 | 변경안 §3.1의 known/legacy_unknown × id/snapshot 진리표. known 모두값만 허용→복합 FK; legacy_unknown 모두NULL만 역사 허용. id만NULL·snapshot만NULL·known둘다NULL·unknown둘다값 거부. MATCH SIMPLE과 별도 행/출처 CHECK 구분 | 실제 PG17 거부/shape CHECK 유일 방어 변이·기존 데이터 검사/승인된 보정·NOT VALID→VALIDATE·upgrade/retention/생성 타입은 후속 V2 |
 | M2 raw_name 테이블 간 비교 | 동일 parent 원문 한 이름 정상·external_id 명시 여러 이름 정상. raw_name 다른 이름/다른 parent·tenant/퇴역 추가/원문 변경은 제한 경로·부모 잠금 아래 trigger로 거부. 독립 CHECK/FK의 보장으로 쓰지 않음 | 비교 trigger 유일 방어 변이·직접 DML/제한 함수·기존 backfill 검사·부모/이름 불변·퇴역/파기 graph 실제 시험은 후속 |
-| M3 writer 전체 순서/성능 | [writer 인수표](T277-79-writer-handoff.md)의 현재 Commands/StateChanges·직접 DML/AFTER root 전파·공개 선택/발주·수기/엑셀/수집·미구현 자동 적용·unknown-name/ORD35/36·fixture를 대조. 접수→seller 모든 source→영향 root 합집합으로 옮기는 정렬/역진입 해소·직접 DML 차단 계획과 NFR/lock예산 기반 성능 관문 정의는 schema PR 착수 선행 | 실제 service/FK·지연 제약/trigger 호출/모드 trace·V2 race/성능·기아/지연·대표 분포 EXPLAIN은 후속. 기존 timeout을 새 잠금 SLA로 승격하거나 성능 통과라고 하지 않음 |
+| M3 writer 전체 순서/성능 | [writer 인수표](T277-79-writer-handoff.md)의 현재 Commands/StateChanges·직접 DML/AFTER root 전파·공개 선택/발주·수기/엑셀/수집·미구현 자동 적용·unknown-name/ORD35/36·fixture를 대조. 당시 source→root는 제안7 R130 정본으로 대체. writer 전체 참여/실제 목록·직접 DML 차단·NFR/성능 착수 관문은 유지 | 실제 service/FK·지연 제약/trigger 호출/모드 trace·V2 race/성능·기아/지연·대표 분포 EXPLAIN은 후속. 기존 timeout을 새 잠금 SLA로 승격하거나 성능 통과라고 하지 않음 |
 | M4 현재 API 비교 | #83 MERGED/main288d6a72 API/OpenAPI draft.10·headb0057d46와 blob/바이트 직접 대조. updateMapping.applyFuture 필수 boolean·단일200 Listing·bulk RowReceipt·기존 해제 문구가 남음. DB §17.4 호환 공백 표에 그룹 필드 제거/최초false422/구 client 차단은 별도 API 개정판으로 명시 | API/OpenAPI/타입/client/HTTP 변경·실행 없음. R114/R116 당시 a1fd715·draft.8 증거는 원문 그대로 보존 |
 | 추가 색인 | seller+approval_id로 parent 퇴역/해제 시 활성 child 전체를 찾는 쿼리 모양에 `(seller,approval_id) WHERE retired_at IS NULL` 비유일 부분 인덱스 후보 연결. listing 활성 UNIQUE와 다른 탐색 목적 | index DDL·대표 분포 실행계획/쓰기·퇴역 fan-out 비용 검증은 후속 |
 | 현재 계정/직전 CI | DevOps 항목358 Done 전달. run49843440353 attempt2를 직접 조회해 headSha=e01af5a8, completed/success·7잡 성공, 실제 기존 PG17 migration/db:verify/checksum/retention/schema/types·앱 통합/단위/계약/빌드/브라우저 단계 실행 확인. 과거 attempt1 차단 기록은 당시 관찰 | 기존 baseline/직전 head 성공이며 신규 제안 모델이나 수정 후 head의 성공을 뜻하지 않음. 수정 head의 run/headSha·잡별·실행 단계는 push 후 PR/코디네이터 보고에 별도 고정 |
 
 V1 명령은 `python3 /tmp/t27779-independent-v1.py`의 지정 API/정책/제약·네 조건·writer 근거·scope/로컬 링크 정적 대조, `python3 scripts/ci/check-planning.py`의 작업 base 원장/투영/hash, `python3 -m unittest -v scripts/ci/test_scope.py`의 영향 판정7개, `git diff --check`다. 정적20항목 성공·로컬 링크95개 누락0, 저장소 기획 검사·영향 판정7개·공백 검사 모두 종료0이다. 구체 결과·출처/blob/hash·진리표·미실행은 [제안6 증거](evidence/T277-79-independent-review-inputs.json)에 둔다. 실제 DB/데이터·DDL/모델 race/성능 검증을 문서 검사로 주장하지 않는다.
 
-현재 #90은 OPEN·미병합으로 지정df2157c8 포함 main 반영이 선행이다. 새 수정 head의 필수7잡 실제성공·개발 총괄의 같은 head 재검수도 남는다. 정상 자동 CI/필요한 동일head 재실행은 기존 권한 안에서 확인하되 설정/계정/예산/결제 변경·원장 완료·계약 최종 확정·병합·DDL/배포/개방은 하지 않는다.
+제안6 관찰 당시 #90은 OPEN이었다. 현재 #90 main20e70fdb 병합은 아래에 대조했고 새 수정 head의 필수7잡 실제성공·개발 총괄 같은 head 재검수는 별도다. 정상 자동 CI/필요한 동일head 재실행은 기존 권한 안에서 확인하되 설정/계정/예산/결제 변경·원장 완료·계약 최종 확정·병합·DDL/배포/개방은 하지 않는다.
+
+
+## 제안 7 남은 잠금 충돌 — 정본을 따르는 안
+
+출처: 검수89e5ba9e·개발 총괄msg_9cda2bc87153, T277-17 R130 answered 원문/기준main754655d, R130에 연결된 r129-implementation-notes.md 55줄(SHA-256 b76621de0cbc87ed00858642f57e8f7a1bd703828ced93ddaf1f794daf5ef57e). 필요한 잠금 답/실제 root·purge/refresh/recipient 원본만 이 범위에 소비한다. R130의 xid/다른 작업 구현은 하지 않는다. [제안7 증거](evidence/T277-79-lock-canonical-inputs.json)에 소속·답한 시각·잠금 답 원문·source blob/hash·현재 문서 줄을 고정한다.
+
+**선택안은 정본을 따르는 안**이다. DB.md 기존 §12.1의 rank/UUID/전체 root 선잠금 본문은 검수89e5ba9e와 바이트 동일하게 보존한다. 단일 도메인 순서는 **seller 범위 잠금(필요 시 root 단계 첫 잠금)→영향 root 전체(rank/UUID, 기존 order_items 포함)→Intake→line/source→아직 잡지 않은 종속 행**이다. root 앞 source 행 잠금은 철회했고 FK KEY SHARE보다 약하다는 경로별 대안 증명은 선택하지 않았다. R114/R116 등 회신 JSON은 당시 원문 그대로지만 현재 해석은 이 정본으로 대체한다.
+
+| V1 사례/근거 | 현재 문서 계약·정상/음성 판단 | 미실행·후속 인수 |
+| --- | --- | --- |
+| seller 직렬화가 필요한 첫 승인/이름 추가/해제/수집·자동 적용 | 같은 seller 범위 잠금을 root 단계 첫 잠금으로 공유 후 기존 item 포함 전체 root rank/UUID, Intake→line/source→남은 종속 행. 모든 source가 필요하면 line/source 단계 | 같은 방식의 범위 잠금/실제 참여·행별 모드는 미구현, 현재 코드가 완료했다고 하지 않음 |
+| source를 root 앞에서 FOR UPDATE/NO KEY UPDATE | 현재 허용안 아님·제안 철회. seller scope 잠금을 source 행 선잠금의 다른 이름으로 바꾸지 않음 | 제한 entry/권한·trace/race에서 잘못된 순서 차단·개방 금지 검증 |
+| Intake 뒤 기존 order_items를 최초 잠금 | 거부 대상/미해소 시 개방 금지. 기존 item UUID를 root80 입력에 넣어 먼저 잠금 | owner/등록/폐기/자동·공개/발주/취소와 교차 경합. purge/refresh/recipient helper는 R130대로 유지 |
+| 이미 잡은 item 재잠금·신규 INSERT | 같은 행 재잠금은 새 단계 아님. 미공개 신규 item/source/종속 INSERT와 기존 공개 행 구분, 신규로 위장 금지 | 새/기존 혼합·FK/지연 제약/수집 경합, 현재 물리 구현 없음 |
+| root 선점 후 집합 재대조에서 새 root 발견 | line/source·종속 행 뒤 root를 추가하지 않고 정본 재열거/재시도. 최초 전제 달라지면 전체 무변경/재조회 | 실제 재시도/멱등 재생·공유 root 단일 증분·실패 rollback 후속 |
+| 접수 INSERT·FK/actor 부모 잠금 | namespace 잠금/digest·원 결과 재생 논리는 보존. fk_186 sellers 지연 FK와 actor별 SELECT·public receipt guard/commit의 물리 잠금 기록을 별도 인수 | 논리 접수 순서로 domain DAG를 뒤집지 않음. 현재 코드 위치와 실제 모드/시점의 미완을 표에 표시 |
+| 기획 병합판 | #90 최종938ec319/main20e70fdb SERVICE_SPEC/planning blob 동일·투영/hash 일치. 이전df2157c8와 연결 BR-007·관련 MAP/ORD 전이/사례 동일 | 전체 파일 차이인 발주 양식 누락값/고정값 두 문단과 service_spec hash만 구분. 이번 연결 계약의 새 의미로 추정하지 않음 |
+| 기존 필수4건·모델 | C안/FK/이름 NULL shape·raw_name 테이블 간 trigger·API288d6a72 공백·기존 NFR/성능 착수 관문은 유지. 변경안 §2~5 바이트 보존 | 신규 DDL·앱/쿼리/transaction/fixture·CI·정본/helper/기획/위키 변경 없음 |
+
+V1은 `python3 /tmp/t27779-lock-canonical-v1.py`로 R130 소속/답한 판·연결 원본/hash·기존 DB 정본 불변·현재5문서의 단일 순서/철회·기획 head/main/지정판·정상/음성·line 링크/scope를 대조한다. 저장소 필수 절차 `python3 scripts/ci/check-planning.py`, `python3 -m unittest -v scripts/ci/test_scope.py`, `git diff --check`의 결과와 미실행을 같은 증거에 둔다. 정적19항목 성공·로컬 링크99개 누락0, 작업 base 기획 검사·영향 판정7개·공백 검사 모두 종료0이다. 신규 모델의 실제 PG17 lock/race·성능·운영 실행 증거가 아니며 deadlock-free라고 하지 않는다.
+
+#90 main 반영은 충족했다. 새 수정 head의 run/headSha·필수7잡·실제 단계는 push 뒤 PR/코디네이터 보고에서 별도 확인한다. 직전89e5ba9e run50309062731의 성공으로 대체하지 않는다. 남은 선행은 새 head CI7잡 실제성공·같은 head 개발 총괄 재검수·후속 구현 인수이며 원장 완료·병합·DDL/개방은 하지 않는다.
