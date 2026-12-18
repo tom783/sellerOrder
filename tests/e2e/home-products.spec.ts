@@ -217,3 +217,39 @@ test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서
   await expect(connection).toBeVisible();
   await expect(page.locator(".work-content")).not.toContainText("상품과 무관한 할 일");
 });
+
+test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다", async ({ page }, info) => {
+  const color = async (token: string) => page.evaluate(name => {
+    const element = document.createElement("span"); element.style.color = getComputedStyle(document.body).getPropertyValue(name); document.body.append(element);
+    const result = getComputedStyle(element).color; element.remove(); return result;
+  }, token);
+  await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: { ...dashboard.counts, urgent: { ...dashboard.counts.urgent, value: 0 } } } }));
+  await page.goto("/");
+  await expect(page.locator(".metric-value").first()).toHaveText("0");
+  expect(await page.locator(".metric-value").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-text-primary"));
+  expect(await page.locator(".metric-unit").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-text-primary"));
+  const observations: object[] = [];
+  for (const value of [1000, Number.MAX_SAFE_INTEGER]) {
+    await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: {
+      urgent: { ...dashboard.counts.urgent, value }, otherTodos: { ...dashboard.counts.otherTodos, value },
+      todayDispatch: { ...dashboard.counts.todayDispatch, total: value, toSend: value, sent: 0 },
+    } } }));
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+      await page.goto("/"); await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator(".metric-value")).toHaveText(Array.from({ length: 3 }, () => value.toLocaleString("ko-KR")));
+      const measured = await page.locator(".metric-quantity").evaluateAll(elements => elements.map(element => {
+        const value = element.querySelector(".metric-value")!; const style = getComputedStyle(value);
+        return { overflow: element.scrollWidth - element.clientWidth, fontSize: parseFloat(style.fontSize), valueWidth: value.getBoundingClientRect().width, width: element.clientWidth, text: value.textContent };
+      }));
+      expect(measured.every(item => item.overflow <= 1 && item.fontSize >= 13 && item.fontSize <= 72 && item.valueWidth <= item.width + 1)).toBe(true);
+      expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+      expect(await page.locator(".metric-value").first().evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-status-urgent"));
+      await page.locator(".product-index-row").last().focus(); await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "판매처 연결", exact: true })).toBeFocused();
+      await expect(page.locator(".metric-grid [tabindex], .metric-grid a, .metric-grid button")).toHaveCount(0);
+      observations.push({ width, value, measured, tabTarget: "판매처 연결" });
+    }
+  }
+  await info.attach("수량 0 색상·긴 수량·탭 순서 실측", { body: JSON.stringify(observations), contentType: "application/json" });
+});

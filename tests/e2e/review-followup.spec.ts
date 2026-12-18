@@ -132,3 +132,38 @@ for (const id of ["synthetic/한글 ?#%", "synthetic%2Fproduct"]) {
     await info.attach("Next 라우트와 상세 API ID", { body: JSON.stringify({ next: "16.5.1", documentPaths, sourceId: id, detailRequests: seen }), contentType: "application/json" });
   });
 }
+
+test("잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다", async ({ page, request }, info) => {
+  const observations: { path: string; status: number }[] = [];
+  for (const id of ["%E0%A4%A", "bad%2", "%ED%A0%80"]) {
+    for (const view of ["", "/sales", "/fulfillment"]) {
+      const path = `/products/${id}${view}?salesChannel=토스쇼핑`;
+      const response = await request.get(path);
+      observations.push({ path, status: response.status() });
+      expect(response.status()).toBe(404);
+      expect(await response.text()).not.toContain("URIError");
+    }
+  }
+  for (const view of ["", "/sales", "/fulfillment"]) {
+    const response = await page.goto(`/products/%E0%A4%A${view}`);
+    expect(response!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "404", exact: true })).toBeVisible();
+    await expect(page.locator(".product-heading")).toHaveCount(0);
+  }
+  const literalId = "%E0%A4%A";
+  const encoded = encodeURIComponent(literalId);
+  const seen: string[] = [];
+  await page.route("**/v1/products/*", route => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.slice("/v1/products/".length));
+    seen.push(id);
+    return route.fulfill({ json: { ...products[0], id, name: "퍼센트 문자열 상품" } });
+  });
+  for (const view of ["", "/sales", "/fulfillment"]) {
+    const response = await page.goto(`/products/${encoded}${view}?salesChannel=토스쇼핑`);
+    expect(response!.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: "퍼센트 문자열 상품", exact: true })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("salesChannel")).toBe("토스쇼핑");
+  }
+  expect(seen).toEqual([literalId, literalId, literalId]);
+  await info.attach("세 상품 경로의 malformed ID 응답", { body: JSON.stringify(observations), contentType: "application/json" });
+});

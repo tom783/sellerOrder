@@ -1,3 +1,5 @@
+import { tryDecodeProductId } from "./product-id.ts";
+
 export const workMenus = [
   { id: "search", href: "/search", label: "검색" },
   { id: "home", href: "/", label: "홈" },
@@ -37,8 +39,7 @@ export function workRoute(pathname: string): { section: WorkSection; title: stri
   }
   const product = /^\/products\/([^/]+)(?:\/(sales|fulfillment))?$/.exec(pathname);
   if (product) {
-    let productId: string;
-    try { productId = decodeURIComponent(product[1]!); } catch { productId = product[1]!; }
+    const productId = tryDecodeProductId(product[1]!) ?? product[1]!;
     return { section: "products", title: product[2] === "sales" ? "판매 금액" : product[2] === "fulfillment" ? "상품별 발주 설정" : "상품 상세", productId };
   }
   const section = pathname.startsWith("/settings/") ? "settings" : "sales";

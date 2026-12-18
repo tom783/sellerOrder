@@ -17,7 +17,7 @@ export function DashboardHeader() {
   return <><header className="home-heading">{title}
     {state.status === "ready" && <p className="as-of">응답 기준 <time dateTime={state.data.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(state.data.asOf))}</time></p>}
     </header>
-    <div className="metric-grid" aria-busy={state.status === "loading"}>{metrics.map(metric => <MetricHeader key={metric.label} {...metric} />)}</div>
+    <div className="metric-grid" aria-busy={state.status === "loading"}>{metrics.map((metric, index) => <MetricHeader key={metric.label} {...metric} urgent={index === 0} />)}</div>
     {state.status !== "ready" && <ReadStatus label="지금 할 일" error={state.status === "error" ? state.error : undefined} onRetry={retry} />}
     {productId ? <section className="home-product-detail" aria-label="선택한 제품">
       <div className="home-selection"><p>선택한 제품</p><Link href={workHref("/", new URLSearchParams(search), null)} scroll={false}>선택 풀기</Link></div>
