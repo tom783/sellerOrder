@@ -49,6 +49,22 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(() => tokenCss({ "a-b": { $type: "number", $value: 1 }, a: { b: { $type: "number", $value: 2 } } })).toThrow("CSS 변수 이름 중복");
     expect(() => tokenCss({ a: { $type: "number", $value: 1, $root: { $type: "number", $value: 2 } } })).toThrow("토큰과 그룹 경로 중복");
   });
+  it("메뉴 duration·cubicBezier의 별칭과 승인 그림자를 출력하고 잘못된 곡선·시간을 거절한다", () => {
+    const source = {
+      duration: { $type: "duration", $value: { value: 100, unit: "ms" } },
+      easing: { $type: "cubicBezier", $value: [0, 0, 0.58, 1] },
+      alias: { $type: "cubicBezier", $value: "{easing}" },
+    };
+    expect(tokenCss(source)).toContain("--easing: cubic-bezier(0, 0, 0.58, 1);");
+    expect(tokenCss(source)).toContain("--alias: var(--easing);");
+    expect(() => tokenCss({ duration: { $type: "duration", $value: { value: -1, unit: "ms" } } })).toThrow("duration 형식 오류");
+    expect(() => tokenCss({ easing: { $type: "cubicBezier", $value: [0, 0, 2, 1] } })).toThrow("cubicBezier 형식 오류");
+    const tokens = JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
+    expect(tokenCss(tokens)).toContain("--primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);");
+    expect(tokenCss(tokens)).toContain("@media (width < 1182px)");
+    tokens.primitive.size["1182"].$value.value = 1200;
+    expect(tokenCss(tokens)).toContain("@media (width < 1200px)");
+  });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));
     function dereference(schema: unknown): unknown {
