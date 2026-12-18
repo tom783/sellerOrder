@@ -1172,7 +1172,7 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
+            /** @description 일반 cursor의 기존 만료 의미는 유지한다. 다음 수치는 homeSnapshot에 결합된 경우만 적용한다. 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
