@@ -1,4 +1,4 @@
-본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-92-touch-work-menu@tom783/T277-92-touch-work-menu:2a67dad(dirty 1) · 커밋 2026-12-19 01:46 · 빌드 지정 안 함 · 관찰 2026-12-19 01:46 KST · 기준 PR #96 ef31899·승인 0f77ffc·디자인 총괄 12/19 결정 · 대상 2a67dad6ad960f65c782f6ddc2a23d31c51f54a4 · production kQF24reHCLKDYQuVr1qTI / 01:46:34 KST · 브라우저 관찰 01:47:25~01:47:33 KST
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-92-touch-work-menu@tom783/T277-92-touch-work-menu:2a67dad(dirty 1) · 커밋 2026-12-19 01:46 · 빌드 지정 안 함 · 관찰 2026-12-19 01:46 KST · 기준 PR #96 ef31899·승인 0f77ffc·디자인 총괄 12/19 결정 · 대상 2a67dad6ad960f65c782f6ddc2a23d31c51f54a4 · production kQF24reHCLKDYQuVr1qTI / 01:46:34 KST · 브라우저 관찰 01:47:24~01:47:33 KST
 
 # 접힌 작업 메뉴의 터치 조작·배지 점
 

@@ -12,11 +12,11 @@ const root = new URL("../../../../", import.meta.url);
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const sourceFiles = git("ls-files", "apps/web/app", "scripts/web-tokens.ts", "design/base.tokens.json", "tests/e2e").split("\n");
-const files = {};
+const files = [];
 for (const file of sourceFiles) {
   const bytes = await readFile(new URL(file, root));
   if (hash(bytes) !== hash(execFileSync("git", ["show", `HEAD:${file}`]))) throw new Error(`커밋과 다른 구현: ${file}`);
-  files[file] = hash(bytes);
+  files.push({ path: file, sha256: hash(bytes) });
 }
 const source = { head: git("rev-parse", "HEAD"), base: git("rev-parse", "origin/main"), buildId: (await readFile(new URL("apps/web/.next/BUILD_ID", root), "utf8")).trim(), buildAt: (await stat(new URL("apps/web/.next/BUILD_ID", root))).mtime.toISOString(), startedAt: new Date().toISOString(), files };
 const web = await startSmokeWeb();
