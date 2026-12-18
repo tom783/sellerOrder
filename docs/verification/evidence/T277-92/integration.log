@@ -1,0 +1,13 @@
+$ pnpm --filter @sellerorder/server integration
+$ vitest run --config vitest.integration.config.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-92-touch-work-menu/packages/server
+
+통과: 실제 Next·로컬 TLS 종단: HTTPS Origin202·동일 접수 재생202·잘못된 Origin/forwarded 위장/CSRF403·청크 초과413·저장 효과1
+통과: 실제 Next HTTP 로그인303·문서200·Origin/CSRF403·가입204·재생200/쿠키0·owner200·로그아웃204/이후401·local 원인1/OIDC0
+
+ Test Files  7 passed (7)
+      Tests  44 passed (44)
+   Start at  01:46:26
+   Duration  50.00s (tests 97%, import 2%)
+

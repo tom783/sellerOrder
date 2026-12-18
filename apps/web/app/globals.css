@@ -21,6 +21,7 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .work-menu-slot { position: relative; z-index: 2; flex: 0 0 var(--work-menu-reserved-width); width: var(--work-menu-reserved-width); }
 .work-menu { --work-menu-open-delay: var(--motion-menu-open-delay); --work-menu-close-delay: var(--motion-menu-close-delay); position: absolute; inset: 0 auto 0 0; width: var(--layout-menu-width); display: flex; flex-direction: column; background: var(--color-bg-nav); border-right: var(--stroke-rule) solid var(--color-line-subtle); clip-path: inset(0 calc(var(--layout-menu-width) - var(--work-menu-reserved-width)) 0 0); transition: clip-path var(--work-menu-duration) var(--motion-menu-easing); }
 .work-menu[data-open="true"] { --work-menu-label-opacity: 1; --work-menu-label-shift: 0px; --work-menu-link-margin: var(--space-group); --work-menu-link-padding: var(--space-tight); --work-menu-submenu-visibility: visible; --work-menu-short-opacity: 0; clip-path: inset(0 calc(-1 * var(--space-group)) 0 0); box-shadow: var(--work-menu-shadow); }
+.menu-toggle { display: none; position: absolute; top: 28px; left: 14px; z-index: 1; width: 44px; min-height: 44px; padding: 0; align-items: center; justify-content: center; color: var(--color-text-on-nav); }
 .menu-label { opacity: var(--work-menu-label-opacity); transform: translateX(var(--work-menu-label-shift)); transition: opacity var(--work-menu-duration) var(--motion-menu-easing), transform var(--work-menu-duration) var(--motion-menu-easing); }
 .wordmark { position: relative; display: flex; align-items: center; flex: 0 0 100px; padding: 0 var(--space-group); color: var(--color-text-heading); text-decoration: none; font-size: var(--primitive-size-22); font-weight: 700; line-height: 1.363637; }
 .wordmark-short { position: absolute; left: var(--layout-menu-icon); opacity: var(--work-menu-short-opacity); transition: opacity var(--work-menu-duration) var(--motion-menu-easing); }
@@ -33,6 +34,8 @@ h2 { font-size: var(--primitive-size-22); font-weight: 600; line-height: 1.36363
 .menu-link:hover, .section-menu a:hover { background: var(--color-bg-hover); }
 .menu-link:active, .section-menu a:active { background: var(--color-bg-pressed); }
 .menu-icon { display: block; flex: 0 0 var(--layout-menu-icon); width: var(--layout-menu-icon); height: var(--layout-menu-icon); background: currentColor; mask: center / contain no-repeat; }
+.menu-icon-wrap { position: relative; display: flex; flex: 0 0 var(--layout-menu-icon); }
+.menu-badge-dot { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; visibility: hidden; }
 .settings-menu { margin-top: auto; padding: var(--space-cell) 0; }
 .section-menu { display: flex; flex-direction: column; visibility: var(--work-menu-submenu-visibility, visible); max-height: calc(var(--work-menu-label-opacity) * 100dvh); overflow: clip; margin: calc(var(--space-related) * var(--work-menu-label-opacity)) var(--work-menu-link-margin) calc(var(--space-cell) * var(--work-menu-label-opacity)); width: calc(var(--layout-menu-width) - 2 * var(--space-group)); }
 .section-menu:focus-within { visibility: visible; max-height: 100dvh; margin-top: var(--space-related); margin-bottom: var(--space-cell); }

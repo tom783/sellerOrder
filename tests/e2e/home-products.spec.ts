@@ -11,10 +11,10 @@ test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가
   const rows = page.locator(".product-index-row");
   await expect(rows).toHaveCount(12);
   const productText = await rows.allTextContents();
-  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "홈", exact: true }).click();
+  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ }).click();
   await expect(rows).toHaveCount(12);
   expect(await rows.allTextContents()).toEqual(productText);
-  const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "홈", exact: true });
+  const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ });
   const metrics = page.locator(".metric-grid");
   await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
   const quantities = await metrics.innerText();
@@ -210,7 +210,7 @@ test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서
   for (const row of await list.locator("li").all()) await expect(row.getByText("발주·상품", { exact: true })).toBeVisible();
   for (const text of ["상품 연결 필요", "판매 옵션 재확인 · 재확인필요", "상품 매칭 필요"]) await expect(list).toContainText(text);
   await expect(list).not.toContainText("연결·실행기");
-  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "홈", exact: true }).click();
+  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ }).click();
   await expect(connection).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
