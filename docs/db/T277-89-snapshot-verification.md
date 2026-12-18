@@ -32,6 +32,8 @@ R152의 V1-01~06은 단계별 교정/보강 뒤 각각 새 label·새 격리 DB�
 - unit173건, 실제 PG 앱 integration44건, 계약387건 모두 성공했다. 이 앱 회귀는 신규 조회 공급자/HTTP 재시도 구현 완료 증거가 아니다. 이번 RS07은 별도 실제 DB 생성 경합 증거다.
 - 전체 V2는 과거 기준판1회 + R152/R153 새 변경 사유1회 = **누적2회**이며 이번 사유의 재실행0회다. V1-01~06은 전체 V2가 아니다. 과거 성공을 새 판에 승계하지 않았고 실패 원인 없이 반복 실행하지 않았다.
 
+V2 이후 근거 추가 단계의 git diff --check에서 pnpm 원출력의 말미 공백33줄이 발견됐다. 검사 실패를 커밋 중단 조건으로 연결하지 못해 기록 커밋2ec9c22에 포함됐고, 후속 기록 교정에서 .log의 말미 공백만 제거했다. 과거 기준판 V2 .log에도 같은33줄이 있어 표시 공백만 함께 정리했다. 두 JSON의 원 command output/exit와 실행 source SHA는 그대로 보존한다. 승인 main에서 인수한 다른 작업의 원 로그 공백은 수정하지 않으며 PR 작성 범위(origin/main 대비)의 diff 검사를 구분한다. 최종 diff 검사는 다시 확인하며 코드·공개 계약 변경/전체 V2 재실행은 아니다.
+
 새 PR head는 위 코드에 이 검증 기록/원 로그만 추가한다. 원격 필수7잡은 **그 새 headSha**와 대조해 PR101 본문/후속 코멘트에 run URL·각 상태를 기록한다. 진행 중은 성공으로 쓰지 않는다. 변경분 독립 DB 재검수·T277-88 인수·병합·운영 실행은 별도다.
 
 검수 기준2562656 대비 검토할 작성 파일은 DB.md §18, 본 설계/조사/검증/runbook·evidence, 신규12번째 SQL, schema.sql/schema-security.json/src/database.ts와 generate-types.ts/verify-read-snapshots.ts이다. `git diff 2562656..<새-head> -- docs/contracts/DB.md docs/db packages/db`로 작성 범위를 분리해 볼 수 있다. API98/102와 UI96/100은 승인된 main을 merge로 인수한 변경이며 이 DB 작업자의 수동 수정이 아니다. 충돌/미해결 thread·최종 CI 상태는 PR 현재 판으로 따로 확인한다.

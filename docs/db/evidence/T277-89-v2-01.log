@@ -2627,68 +2627,68 @@ $ pnpm unit
 packages/db unit$ vitest run
 packages/contracts unit$ vitest run
 tools/toss-poc unit$ vitest run
-packages/db unit: 
+packages/db unit:
 packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/db
-packages/db unit: 
-tools/toss-poc unit: 
+packages/db unit:
+tools/toss-poc unit:
 tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/tools/toss-poc
-tools/toss-poc unit: 
-packages/contracts unit: 
+tools/toss-poc unit:
+packages/contracts unit:
 packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/contracts
-packages/contracts unit: 
-packages/contracts unit: 
+packages/contracts unit:
+packages/contracts unit:
 packages/contracts unit:  Test Files  1 passed (1)
 packages/contracts unit:       Tests  1 passed (1)
 packages/contracts unit:    Start at  01:53:19
 packages/contracts unit:    Duration  308ms (import 63%, transform 33%, worker 2%, tests 1%)
-packages/contracts unit: 
+packages/contracts unit:
 packages/contracts unit: Done
-packages/db unit: 
+packages/db unit:
 packages/db unit:  Test Files  1 passed (1)
 packages/db unit:       Tests  1 passed (1)
 packages/db unit:    Start at  01:53:19
 packages/db unit:    Duration  359ms (import 75%, transform 21%, worker 3%, tests 1%)
-packages/db unit: 
+packages/db unit:
 packages/db unit: Done
 packages/server unit$ vitest run --config vitest.config.ts
-tools/toss-poc unit: 
+tools/toss-poc unit:
 tools/toss-poc unit:  Test Files  5 passed (5)
 tools/toss-poc unit:       Tests  89 passed (89)
 tools/toss-poc unit:    Start at  01:53:19
 tools/toss-poc unit:    Duration  415ms (transform 53%, tests 28%, import 16%, worker 3%)
-tools/toss-poc unit: 
+tools/toss-poc unit:
 tools/toss-poc unit: Done
-packages/server unit: 
+packages/server unit:
 packages/server unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/packages/server
-packages/server unit: 
-packages/server unit: 
+packages/server unit:
+packages/server unit:
 packages/server unit:  Test Files  8 passed (8)
 packages/server unit:       Tests  44 passed (44)
 packages/server unit:    Start at  01:53:20
 packages/server unit:    Duration  415ms (import 52%, transform 29%, tests 16%, worker 2%)
-packages/server unit: 
+packages/server unit:
 packages/server unit: Done
 apps/web unit$ vitest run
 apps/worker unit$ vitest run
-apps/worker unit: 
+apps/worker unit:
 apps/worker unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/apps/worker
-apps/worker unit: 
-apps/web unit: 
+apps/worker unit:
+apps/web unit:
 apps/web unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-89-snapshot-db/apps/web
-apps/web unit: 
-apps/web unit: 
+apps/web unit:
+apps/web unit:
 apps/web unit:  Test Files  4 passed (4)
 apps/web unit:       Tests  24 passed (24)
 apps/web unit:    Start at  01:53:21
 apps/web unit:    Duration  863ms (tests 37%, import 35%, transform 27%, worker 1%)
-apps/web unit: 
+apps/web unit:
 apps/web unit: Done
-apps/worker unit: 
+apps/worker unit:
 apps/worker unit:  Test Files  2 passed (2)
 apps/worker unit:       Tests  13 passed (13)
 apps/worker unit:    Start at  01:53:21
 apps/worker unit:    Duration  2.41s (tests 84%, import 9%, transform 7%)
-apps/worker unit: 
+apps/worker unit:
 apps/worker unit: Done
 $ pnpm -r --if-present unit
 
@@ -3091,19 +3091,19 @@ apps/web build$ next build
 apps/local build: Done
 apps/web build: ▲ Next.js 16.5.1 (Turbopack)
 apps/web build: ✓ Running next.config.ts took 24ms
-apps/web build: 
+apps/web build:
 apps/web build:   Creating an optimized production build ...
 apps/web build: ✓ Compiled successfully in 1402ms
 apps/web build:   Running TypeScript ...
 apps/web build:   Finished TypeScript in 2.4s ...
 apps/web build:   Collecting page data using 9 workers ...
 apps/web build:   Generating static pages using 9 workers (0/13) ...
-apps/web build:   Generating static pages using 9 workers (3/13) 
-apps/web build:   Generating static pages using 9 workers (6/13) 
-apps/web build:   Generating static pages using 9 workers (9/13) 
+apps/web build:   Generating static pages using 9 workers (3/13)
+apps/web build:   Generating static pages using 9 workers (6/13)
+apps/web build:   Generating static pages using 9 workers (9/13)
 apps/web build: ✓ Generating static pages using 9 workers (13/13) in 158ms
 apps/web build:   Finalizing page optimization ...
-apps/web build: 
+apps/web build:
 apps/web build: Route (app)
 apps/web build: ┌ ○ /
 apps/web build: ├ ○ /_not-found
@@ -3124,13 +3124,13 @@ apps/web build: ├ ○ /search
 apps/web build: ├ ƒ /settings/[[...view]]
 apps/web build: ├ ƒ /shop
 apps/web build: └ ƒ /v1/[...path]
-apps/web build: 
-apps/web build: 
+apps/web build:
+apps/web build:
 apps/web build: ƒ Proxy (Middleware)
-apps/web build: 
+apps/web build:
 apps/web build: ○  (Static)   prerendered as static content
 apps/web build: ƒ  (Dynamic)  server-rendered on demand
-apps/web build: 
+apps/web build:
 apps/web build: Done
 $ pnpm -r --if-present build
 
