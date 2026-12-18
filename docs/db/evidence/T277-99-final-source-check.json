@@ -1,0 +1,48 @@
+{
+  "code_head": "0884c9efe1c4a773c43d01ea536b22cfc01138e3",
+  "upstream_head": "f3262ba6b47b74fdef12523322e9785657d58c05",
+  "v2_commands": 32,
+  "all_exit_zero": true,
+  "v2_runs": 1,
+  "v2_reruns": 0,
+  "source_files": 258,
+  "source_mismatch": [],
+  "previous_14_migration_mismatch": [],
+  "history": 15,
+  "tables": 108,
+  "generate_types_unchanged": true,
+  "artifacts": [
+    {
+      "file": "packages/db/migrations/20261219050000_product_list_snapshots.sql",
+      "sha256": "4613430c394fd46ea6de296f17f5a588aa62c5747c8e1c0d30718c54cee5cf1d"
+    },
+    {
+      "file": "packages/db/schema.sql",
+      "sha256": "d3ab7df36d488d34973d9e279b4d726482d4e34f26c7b019184e65dd08c8ae2e"
+    },
+    {
+      "file": "packages/db/schema-security.json",
+      "sha256": "1eb8d4651b3efcc0eef5bbe133fd39a454f4c2a0906e277e94036e154c81b54a"
+    },
+    {
+      "file": "packages/db/src/database.ts",
+      "sha256": "1a01842abdeae1b169b152770fb0683b492e809520582a27b0b580be79ec5acb"
+    },
+    {
+      "file": "packages/db/scripts/generate-types.ts",
+      "sha256": "7f4517be9c2f25a08a04785beac289fc4db50b5525269278a6cf592802ff89a4"
+    }
+  ],
+  "postgres_log_check": {
+    "sha256": "134617295844b768a00ddb733209daaf005ff9ad88b44e0afd4dd68533b46aea",
+    "bytes": 1120652,
+    "identity_marker_occurrences": 0
+  },
+  "not_accepted": [
+    "API16/BE producer/reader transaction",
+    "실제 HTTP 페이지 사이 주문/예외/요약 회귀",
+    "공동 PR103 동일 head 원격 CI7",
+    "개발 총괄 독립 최종 DB/API 검수",
+    "운영 실행/병합/배포"
+  ]
+}

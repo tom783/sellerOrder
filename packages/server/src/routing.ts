@@ -8,6 +8,14 @@ export function apiProcess(pathname: string): "web" | "worker" {
 export async function routeWebApi(request: Request, api: () => OwnerApi): Promise<Response> {
   const url = new URL(request.url);
   if (apiProcess(url.pathname) !== "web") return problemResponse(new ApiError("NOT_FOUND"));
+  if (request.method === "GET" && url.pathname === "/v1/dashboard") {
+    try { return await api().getDashboard(request); }
+    catch (error) { return problemResponse(error); }
+  }
+  if (request.method === "GET" && ["/v1/products", "/v1/listing-connection-rows"].includes(url.pathname)) {
+    try { return await (url.pathname === "/v1/products" ? api().listProducts(request) : api().listConnectionRows(request)); }
+    catch (error) { return problemResponse(error); }
+  }
   const command = /^\/v1\/commands\/([^/]+)$/.exec(url.pathname);
   if (request.method === "GET" && command) {
     let id: string;

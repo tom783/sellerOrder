@@ -1167,6 +1167,7 @@ export interface ReadSnapshotConnectionRowsTable {
   position: ColumnType<string, string, never>;
   waiting_order_count: ColumnType<string, string, never>;
   members: ColumnType<JsonValue, JsonValue, never>;
+  external_product_id: ColumnType<string | null, string | null, never>;
 }
 
 export interface ReadSnapshotCoverageTable {
@@ -1205,6 +1206,23 @@ export interface ReadSnapshotDispatchesTable {
   delivery_attempt_id: ColumnType<string | null, string | null | undefined, never>;
   delivery_event_id: ColumnType<string | null, string | null | undefined, never>;
   delivered_at: ColumnType<Date | null, Date | null | undefined, never>;
+}
+
+export interface ReadSnapshotProductListItemsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  product_id: ColumnType<string, string, never>;
+  product_name: ColumnType<string, string, never>;
+  normalized_name: ColumnType<string, string, never>;
+  last_checked_at: ColumnType<Date | null, Date | null | undefined, never>;
+  registered_position: ColumnType<string, string, never>;
+  urgent_position: ColumnType<string, string, never>;
+  work_position: ColumnType<string, string, never>;
+  todo_count: ColumnType<string, string, never>;
+  urgent_count: ColumnType<string, string, never>;
+  work_revenue: ColumnType<JsonValue, JsonValue, never>;
+  display_revenue: ColumnType<JsonValue, JsonValue, never>;
 }
 
 export interface ReadSnapshotProductsTable {
@@ -1246,7 +1264,7 @@ export interface ReadSnapshotTokensTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
   snapshot_id: ColumnType<string | null, string | null | undefined, never>;
-  kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
+  kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "product_list" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "product_list" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
   expires_at: ColumnType<Date, undefined, never>;
   forget_at: ColumnType<Date, undefined, never>;
   scope_digest: ColumnType<Buffer, undefined, never>;
@@ -1256,24 +1274,29 @@ export interface ReadSnapshotTokensTable {
   period_to: ColumnType<Date | null, Date | null | undefined, never>;
   sort: ColumnType<"urgent_first" | "registered" | "work_priority" | null, "urgent_first" | "registered" | "work_priority" | null | undefined, never>;
   after_position: ColumnType<string | null, string | null | undefined, never>;
+  request_fingerprint_version: ColumnType<number, undefined, never>;
 }
 
 export interface ReadSnapshotsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
-  actor_user_id: ColumnType<string, string, never>;
-  kind: ColumnType<"home" | "sales" | "connection_rows", "home" | "sales" | "connection_rows", never>;
-  visibility_digest: ColumnType<Buffer, Buffer, never>;
+  actor_user_id: ColumnType<string | null, string, never>;
+  kind: ColumnType<"home" | "sales" | "connection_rows" | "products", "home" | "sales" | "connection_rows" | "products", never>;
+  visibility_digest: ColumnType<Buffer | null, Buffer, never>;
   as_of: ColumnType<Date, undefined, never>;
   expires_at: ColumnType<Date, undefined, never>;
-  work_from: ColumnType<Date, undefined, never>;
-  work_to: ColumnType<Date, undefined, never>;
+  work_from: ColumnType<Date | null, undefined, never>;
+  work_to: ColumnType<Date | null, undefined, never>;
   display_from: ColumnType<Date | null, Date | null | undefined, never>;
   display_to: ColumnType<Date | null, Date | null | undefined, never>;
   connection_token_id: ColumnType<string | null, string | null | undefined, never>;
   connection_row_count: ColumnType<string | null, undefined, never>;
-  build_xid: ColumnType<string, undefined, never>;
-  mvcc_snapshot: ColumnType<string, undefined, never>;
+  build_xid: ColumnType<string | null, undefined, never>;
+  mvcc_snapshot: ColumnType<string | null, undefined, never>;
+  request_fingerprint_salt: ColumnType<Buffer | null, Buffer, never>;
+  request_fingerprint_version: ColumnType<number, undefined, never>;
+  forget_at: ColumnType<Date, undefined, never>;
+  payload_purged_at: ColumnType<Date | null, undefined, never>;
 }
 
 export interface ReconsentCommandReceiptsTable {
@@ -1822,6 +1845,7 @@ export interface Database {
   read_snapshot_coverage: ReadSnapshotCoverageTable;
   read_snapshot_dispatch_items: ReadSnapshotDispatchItemsTable;
   read_snapshot_dispatches: ReadSnapshotDispatchesTable;
+  read_snapshot_product_list_items: ReadSnapshotProductListItemsTable;
   read_snapshot_products: ReadSnapshotProductsTable;
   read_snapshot_tasks: ReadSnapshotTasksTable;
   read_snapshot_tokens: ReadSnapshotTokensTable;

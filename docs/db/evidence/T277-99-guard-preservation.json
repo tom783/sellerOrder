@@ -1,0 +1,18 @@
+{
+  "input": "f3262ba6b47b74fdef12523322e9785657d58c05",
+  "new_version": "20261219050000",
+  "branches": [
+    {
+      "name": "UPDATE/scrub",
+      "bytes": 1567,
+      "sha256": "51c1c85c6cb8d1bd38049da9ee610b5d795e9770bdfaab52a947728f2cef362e",
+      "equal": true
+    },
+    {
+      "name": "SCR-05 최초 원문/오류 정제",
+      "bytes": 3065,
+      "sha256": "35ef1da525d73ea8c975ee04458768b80b41ec149125dcd0ebf712f427cf62bf",
+      "equal": true
+    }
+  ]
+}

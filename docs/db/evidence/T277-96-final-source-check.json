@@ -1,0 +1,32 @@
+{
+  "검증소스": "93162be981d1bf869682c1f14323f385a6451724",
+  "선행작성판": "4635a2c451cd2f6d76bebbd8efb487cf50d53794",
+  "승인입력": "6946765a20c040e533083a799685237d3c819174 / R159",
+  "V2기록": "T277-96-identity-v2-02.json",
+  "명령수": 32,
+  "실패": 0,
+  "엔진": "PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit",
+  "소스파일수": 256,
+  "소스차이": [],
+  "기존migration수": 13,
+  "기존migration차이": [],
+  "migration파일": "20261219040000_read_snapshot_connection_identity.sql",
+  "migrationVersion": "20261219040000",
+  "migrationSHA256": "e1f1aef631d8143a274938e31a4695ace3d651de13cc269f0d505c8dccd2abd4",
+  "업무표": 107,
+  "history": 14,
+  "서버로그검사": {
+    "sha256": "569168ebcbd63f9c1f84fe0fd2ef28db231171df3b4aefc5aaa4a9bae674b0dc",
+    "bytes": 1106631,
+    "identity_marker_occurrences": 0
+  },
+  "V2총실행": 2,
+  "같은사유재실행": 1,
+  "미실행": [
+    "BE repository/writer/HTTP 인수",
+    "개발 총괄 독립 DB 검수",
+    "공동 PR #103 최종 같은 head CI7잡",
+    "운영 실행/병합/배포"
+  ],
+  "후속순서": "T277-94 030000 → T277-96 040000 → T277-99 050000"
+}

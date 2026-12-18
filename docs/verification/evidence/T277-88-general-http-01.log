@@ -1,0 +1,101 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider · head 96328d59edca3eedffe3678b4f7abf5546710f05 · 전용 PG17 /tmp/sellerorder-t27788-_c5thq0f · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-_c5thq0f/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-_c5thq0f/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-_c5thq0f/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-_c5thq0f/data -l /tmp/sellerorder-t27788-_c5thq0f/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/read-provider.integration.test.ts test/read-snapshot.integration.test.ts test/read-retention.integration.test.ts test/read-identity.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+ ❯ test/read-snapshot.integration.test.ts (11 tests | 2 failed) 2307ms
+   ❯ T277-88 상품 snapshot 실제 HTTP (11)
+     × R168의 실제 CHECK23514 DETAIL에 담긴 상품명/집계 행을 HTTP와 일반 로그에 복사하지 않는다 15ms
+     × 현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다 31ms
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 27 passed (29)
+   Start at  04:11:45
+   Duration  9.41s (tests 93%, import 6%, transform 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/read-snapshot.integration.test.ts > T277-88 상품 snapshot 실제 HTTP > R168의 실제 CHECK23514 DETAIL에 담긴 상품명/집계 행을 HTTP와 일반 로그에 복사하지 않는다
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/read-snapshot.integration.test.ts:148:66
+    146|     try {
+    147|       const response = await get("/invalid-count-probe"); expect(respo…
+    148|       expect(rejectedCode).toBe("23514"); expect(detailHeldName).toBe(…
+       |                                                                  ^
+    149|       expect((await pg.setup.query("SELECT count(*)::int n FROM read_s…
+    150|       const text = await response.text(); expect(JSON.parse(text)).toM…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/read-snapshot.integration.test.ts > T277-88 상품 snapshot 실제 HTTP > 현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다
+error: 미도래 가림 완료 금지
+ ❯ ../../node_modules/.pnpm/pg@8.23.1/node_modules/pg/lib/client.js:694:17
+ ❯ test/read-snapshot.integration.test.ts:166:5
+    164|     const first = await body("/products?limit=1");
+    165|     const item = (await pg.setup.query("SELECT id FROM order_items WHE…
+    166|     await pg.setup.query("INSERT INTO order_recipients(seller_id,order…
+       |     ^
+    167|     const response = await get(`/products?cursor=${first.nextCursor}`)…
+    168|     expect(await response.json()).toMatchObject({ code: "INVALID_CURSO…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
+
+  × "pnpm recursive exec" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-88-read-provider/packages/server
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27788-_c5thq0f/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0

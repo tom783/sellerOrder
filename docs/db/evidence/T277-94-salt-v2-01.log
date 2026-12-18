@@ -1,0 +1,2098 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt · head e9a0f24e7f23f5d1e2120bdff28dae532afb4423 · 전용 PG17 /tmp/sellerorder-t27726-t277-94-l9mtdjrm · 운영/외부 미실행
+$ initdb -D /tmp/sellerorder-t27726-t277-94-l9mtdjrm/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27726-t277-94-l9mtdjrm/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27726-t277-94-l9mtdjrm/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-94-l9mtdjrm/data -l /tmp/sellerorder-t27726-t277-94-l9mtdjrm/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_read
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ psql -X -Atc SELECT version()
+PostgreSQL 17.12 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.4.1.1), 64-bit
+
+exit=0
+$ pnpm --filter @sellerorder/db exec dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 336.011625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.481042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 110.335375ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 63.77925ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.649ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 933.541µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.476125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.546209ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.045708ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.111958ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 26.710333ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.266167ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.178417ms
+
+exit=0
+$ pnpm --filter @sellerorder/db db:verify
+대상 sellerorder_verify_read, PostgreSQL 17.12 (Homebrew), TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+G09 직접 DB 시험 PostgreSQL 17.12 (Homebrew), TCP 없음
+통과 G09-1 A 상태 version과 업무 root 분리·자식 SKU 구성→옵션/상품/활성 판매 전파
+통과 G09-2 A 실제 기본 공급처 상속만 전파·동일 값/관측 시각 no-op
+통과 G09-3 A 직접 revision overwrite/감소/새 root 재초기화·안전 정수 넘침 거부
+통과 G09-4 B defaultTimes 요청 순서·동일 배열 no-op·순서 변경 증분·잘못된 배열 거부
+통과 G09-5 B stale CAS/빈 일정·잘못된 창 거부
+통과 G09-6 C 연락처 암호문 1:1·타 tenant FK·web SELECT 거부·DB 전파에 평문 복제 없음
+통과 G09-7 C 현재 연결 부분 UNIQUE·NULL 외부 ID·옛 scope 보존·확인분 범위
+통과 G09-8 B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기
+통과 G09-9 A 줄·결제 변경→item/공통 batch 판
+통과 G09-10 C 서버 발급 점검 순서·현재 device/key/epoch/scope·완료 결과·역전 거부
+통과 G09-11 H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale
+통과 G09-12 H 고정 기간/상태 정책·빈 상태 전체 의미·불변/예정 시각 연장 거부
+통과 G09-13 H 예약됨 만료 종결·잘못된 행위자/사유·아직 미도래 거부
+통과 G09-14 H 재시도대기 실제 기한 도달 후 TRN-JOB-21·상한 불연장
+통과 G09-15 H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변
+통과 G09-16 R51 중단 state/event만 있고 시각 NULL이면 거부·정상 동일 원 시각
+통과 G09-17 H 나머지 task4종·선택 빈값/송장 단일 대상·참조 송장 동결
+통과 G09-18 R47 발생 근거2·다른 kind/중복 거부·담당중 일반 EXC12 자동 해소
+통과 G09-19 R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부
+통과 G09-20 R49 owner closure receipt 공유는 재귀 진입 전55000·후보에 포함된 부모도 차단
+통과 G09-21 R49 실제 FK NO ACTION catalog·동일 키 재삽입 허용/누락23503
+통과 G09-22 tenant 직접 root 잠금/설정·공개 전체 파기 gate
+G09 DB 직접 제약 22개 완료, 자료 rollback. 별도 실제 로그인/경합 시험과 BE/운영 실증은 구분합니다.
+통과 실제 cleanup 전용 non-superuser/NOINHERIT 로그인: GUC·SET ROLE·세션 권한·owner dispatcher/manual 경계, 정상 auto/payment
+통과 실제 app 로그인 수동 owner 폐기/재요청 사건1개
+통과 commit 이후 입력 child 추가 차단(실제 두 transaction)
+통과 공통/포함 연결 어느 CAS 충돌이든 슬롯·창·설정·모든 판 전체 rollback(HTTP412 증거와 구분)
+통과 두 실제 app 세션의 반대 순서 root 목록 정렬 잠금·대기 후 stale CAS·공통 정확히1회
+통과 동일 공통 배열+연결 행만 변경: 공통 무증분·해당 연결만 증분
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_time: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 같은 transaction의 다른 seller CAN01: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 event/fulfillment tenant 교차: 23503 / fk_190 / insert or update on table "state_events" violates foreign key constraint "fk_190"
+통과 R62 정상: 같은 seller 다른 item previous_send 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_delivery 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch_event 비간섭
+통과 R62 정상: 같은 seller 다른 item previous_dispatch_time 비간섭
+통과 R62 정상: 다른 seller previous_send 비간섭
+통과 R62 정상: 다른 seller previous_delivery 비간섭
+통과 R62 정상: 다른 seller previous_dispatch 비간섭
+통과 R62 정상: 다른 seller previous_dispatch_event 비간섭
+통과 R62 정상: 다른 seller previous_dispatch_time 비간섭
+통과 R59 정상: 제공 시각 없음의 CAN01 확인 수집 시각 commit
+통과 R62 격리 전제: 명시 없음·잘못된 이름·실제 연결 DB 불일치 거부, 부정 대상 DDL/자료0
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_event
++ actual - expected
+
++ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'
+- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'
+
+    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db/scripts/verify-r58.ts:37:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db/scripts/verify-r58.ts:169:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',
+  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+통과 R62 변이 검출: dispatch 사건 분기 제거 → previous_dispatch_event의 named guard 기대 실패
+통과 R59 정상: 실제 app 역할의 CAN01=ORD34=stopped_at commit·가림 시계
+통과 R59 부정 사건 누락: 23514 / so_state_event_required / 상태 변경과 같은 transaction의 사건 필요
+통과 R59 부정 원 시각 누락: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 typed 출처 누락: 23514 / so_terminal_integrity_trigger / 유효 이행/종결 시각 typed 출처 위반
+통과 R59 부정 CAN01과 일치하나 stopped_at 불일치: 23514 / so_terminal_integrity / R51 유효 이행 종결/취소완료 원 사건·시각 불완전
+통과 R59 부정 동일 transaction CAN01 원 시각 불일치: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치
+통과 R59 부정 종료된 run: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 owner 행위자: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 판매처 취소 사건 없음: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 취소 사건 owner: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요
+통과 R59 부정 잘못된 선행 상태: 23514 / so_state_change_guard / 허용 전이/버전 증분 위반
+통과 R59 부정 직접 과거 이력 current_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_send: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_delivery: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+통과 R59 부정 직접 과거 이력 previous_dispatch_event: 23514 / so_unmatched_cancel_event / so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 직접 과거 이력 previous_dispatch_time
++ actual - expected
+
++ 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전'
+- 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지'
+
+    at rejected (file:///Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db/scripts/verify-r58.ts:37:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db/scripts/verify-r58.ts:169:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'R51 유효 이행 종결/취소완료 원 사건·시각 불완전',
+  expected: 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+통과 R62 변이 검출: dispatch 시각 분기 제거 → previous_dispatch_time의 named guard 기대 실패
+통과 R62 변이 후 원 함수 본문/OID/ACL/owner/search_path 복원
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 373.763375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.114375ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 114.979625ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.472708ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.066042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 595.791µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.668333ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.962458ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.654834ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.933584ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.529084ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 27.687375ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.6355ms
+G11 실제 대상 sellerorder_verify_gone_fdabbdfb, 운영/외부/실사용 미실행
+통과 G11 부정 fence 없이 owner: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재
+통과 G11 A01 fence 부재
+통과 G11 부정 auth head 직접 DML: 42501 / SQL 권한 / permission denied for table auth_consent_head
+통과 G11 부정 auth 임의 활성화: 42501 / SQL 권한 / permission denied for function so_activate_consent_snapshot
+통과 G11 부정 owner 함수 밖 head 변경: 42501 / so_consent_head_guard / so_consent_head_guard: 활성화 함수만 head 변경 가능
+통과 G11 부정 같은 문서 판 다른 본문: 23514 / so_activate_consent_snapshot / so_activate_consent_snapshot: 동일 문서 판의 본문 digest 변경 금지
+통과 G11 A01 fence 권한/불변 본문
+통과 G11 부정 owner 만료 연장: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 발급/회수/교체 snapshot 변경 금지
+통과 G11 부정 OIDC 상한 초과: 23514 / so_auth_oidc_snapshot / so_auth_oidc_snapshot: 새 거래 TTL/초기 상태 위반
+통과 G11 부정 owner12시간 초과: 23514 / so_auth_session_snapshot / so_auth_session_snapshot: 새 발급 TTL/상태 위반
+통과 G11 부정 다른 manifest: 55000 / so_lock_consent_fence / so_lock_consent_fence: 배포 manifest/fence 불일치 또는 부재
+통과 G11 A02 새 OIDC/세션 상한과 snapshot
+통과 G11 부정 교체 proof 새 키: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능
+통과 G11 부정 같은 키 다른 digest: 23514 / so_confirm_consent_receipt / so_confirm_consent_receipt: 동일 키 digest 불일치
+통과 G11 부정 교체 proof 문서 조회: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 A04 신규 signup 원자 성공/선택 false
+통과 G11 부정 재동의 문맥의 owner 권한: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 부정 재동의 문맥 로그아웃: 42501 / so_assert_auth_access / so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 A04 재동의 성공의 기존 사실/선택 이력 보존
+통과 G11 부정 필수 미동의 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 A04 재동의 false/낡은 판 거절
+통과 G11 부정 혼합 뒤 현재 owner 재확인: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 현재 owner 재동의 필요
+통과 G11 부정 혼합 뒤 새 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 R63 혼합 true/false의 실제 값·기존 사실·후속 성공
+통과 G11 부정 혼합 뒤 현재 owner 재확인: 42501 / so_confirm_consent_receipt / so_confirm_consent_receipt: 현재 owner 재동의 필요
+통과 G11 부정 혼합 뒤 새 owner 발급: 23514 / so_session_guard / so_session_guard: 현재 필수판 최신 agree 필요
+통과 G11 R63 혼합 false/true의 실제 값·기존 사실·후속 성공
+통과 G11 부정 종료 후 세션 발급: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효
+통과 G11 부정 종료 중 연결 재생성: 23514 / so_auth_connection_snapshot / so_auth_connection_snapshot: 종료 중 재연결 금지
+통과 G11 부정 첫 효력 직접 변경: 42501 / SQL 권한 / permission denied for table account_closure_requests
+통과 G11 A07 최초 탈퇴 효력/시도 CAS/재가입 차단
+통과 G11 부정 auth 직접 assigned: 42501 / SQL 권한 / permission denied for table kakao_unlink_inbox
+통과 G11 부정 불명 중 새 owner: 23514 / so_auth_current_connection / so_auth_current_connection: 종료/연결 불명 또는 무효
+통과 G11 부정 카카오 검증 전 webhook 종료: 55000 / so_auth_closure_accept / so_auth_closure_accept: 실제 카카오 대조 검증 전 배정 실행 차단
+통과 G11 A09 ambiguous·배정 실행 차단
+G11 개발 직접 저장/권한/원자성 확인 완료, HTTP/외부 검증 아님
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 346.817667ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.720583ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 111.573542ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.2235ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.119333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 655.417µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.23525ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.54775ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.300209ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.799125ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 25.540542ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 26.923208ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.368667ms
+통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_auth 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_auth 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 다른 user 세션 권한: 42501/so_assert_auth_access/so_assert_auth_access: 목적/현재 세션/TTL 무효
+통과 G11 부정 user 문맥 없음: 42501/so_auth_lock_user/so_auth_lock_user: user 없음
+통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_app 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_app 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set role "sellerorder_owner"
+통과 G11 부정 sellerorder_cleanup 소유자 전환: 42501/권한/제약/permission denied to set session authorization "sellerorder_owner"
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_head
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table auth_consent_snapshots
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for function so_activate_consent_snapshot
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table kakao_unlink_inbox
+통과 G11 부정 sellerorder_cleanup 직접 쓰기/임의 활성화: 42501/권한/제약/permission denied for table reconsent_command_receipts
+통과 G11 부정 OIDC의 다른 원인 세션 결과 결합: 23514/so_auth_oidc_result/so_auth_oidc_result: 같은 거래 원인/검증 user의 결과 세션 필요
+통과 G11 부정 원인 없는 신규 agree: 23514/so_auth_consent_source/so_auth_consent_source: 신규 동의의 전용 접수 원인 필요
+통과 G11 부정 정각 만료값 새 세션: 23514/so_auth_session_snapshot/so_auth_session_snapshot: 새 발급 TTL/상태 위반
+통과 G11 부정 최초 가입 사실의 전용 source 생략: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 최초 가입의 전용 접수/세 제출 사건 필요
+통과 G11 부정 임시 표로 최초 가입 source 위장: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 최초 가입의 전용 접수/세 제출 사건 필요
+통과 G11 부정 INSERT로 가입 완료 사실 합성: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 신규 user의 가입/종료 사실 직접 생성 금지
+통과 G11 부정 이전 processing 접수에 부모 갱신 없는 사건 추가: 23514/so_auth_receipt_result/so_auth_receipt_result: processing 부분 성공 금지
+통과 G11 부정 접수 요청 digest 덮어쓰기: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지
+통과 G11 부정 첫 가입 namespace에 재동의 키: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: proof/현재 권한 무효
+통과 G11 부정 같은 user 다른 source 문맥: 42501/so_confirm_consent_receipt/so_confirm_consent_receipt: 기존 동일 source 접수만 확인 가능
+통과 G11 부정 성공 없는 직접 원 문맥 교체: 23514/so_auth_receipt_snapshot/so_auth_receipt_snapshot: 요청/완료 결과 변경 금지
+통과 G11 부정 회수 미완료의 완료 주장: 23514/권한/제약/new row for relation "account_closure_requests" violates check constraint "account_closure_requests_check1"
+통과 G11 부정 기기 키 미회수의 성공 주장: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 기기 키 회수 근거 필요
+통과 G11 부정 원장 근거 누락: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요
+통과 G11 부정 빈 원장 근거: 23514/so_finish_closure_attempt/so_finish_closure_attempt: 원장 내구 근거 필요
+통과 G11 부정 키 미회수의 최종 완료: 23514/권한/제약/종료 완료의 연결/세션/기기 회수 근거 부족
+통과 G11 부정 completed 뒤 종료 효력/상태 이동: 42501/권한/제약/permission denied for table account_closure_requests
+통과 G11 부정 불명 최초T를 새 접수로 이동: 55000/so_auth_closure_accept/so_auth_closure_accept: 불명 최초 효력 경로 차단, 원 사건 확인 필요
+통과 G11 부정 불명 종료 표식 해제: 23514/so_auth_user_snapshot/so_auth_user_snapshot: 신원/과거 가입/첫 종료 효력 변경 금지
+통과 G11 부정 미허용 verification revision: 23514/권한/제약/new row for relation "kakao_unlink_inbox" violates check constraint "kakao_unlink_inbox_verification_revision_check"
+통과 G11 부정 검증 revision 누락: 55000/so_auth_inbox_guard/so_auth_inbox_guard: 실제 대조 미검증 배정 경로 차단
+통과 G11 부정 검증 근거 누락: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요
+통과 G11 부정 다른 user 연결 추측 배정: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 같은 user/연결/generation 검증 근거 필요
+통과 G11 부정 확정 배정의 근거/소속 이동: 23514/so_auth_inbox_guard/so_auth_inbox_guard: 관찰/확정 배정 이동 금지
+통과 G11 부정 반복 callback의 첫T 덮어쓰기: 23514/so_auth_closure_accept/so_auth_closure_accept: 첫 접수/완료/시도 snapshot 변경 금지
+통과 G11 부정 행 삭제로 전체 파기 주장: 55000/권한/제약/GAP-11: 탈퇴 효력/재가입 귀속 확정 전 실행 차단
+통과 G11 부정 같은 auth_subject 새 계정: 23505/권한/제약/duplicate key value violates unique constraint "users_auth_subject_key"
+G11 A09/A10/A11 실제 역할·직접 쓰기·소속·배정 불명/timeout·첫 효력·재가입 차단 확인, 외부 진위 검증 미실행
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 327.028084ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.9365ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 109.32275ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 52.562875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.966375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 598.667µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.495875ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.185458ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.816958ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.100667ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.816416ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.743ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.212542ms
+통과 A06 실제 두 세션 제출→활성화: head 배타 대기 관찰·옛 성공 보존·새 판 owner 재확인 거부
+통과 A06 실제 두 세션 활성화→제출: 공유 잠금 대기 뒤 낡은 manifest 거부·사건/접수0·새 판 새 접수 성공
+통과 A05 실제 두 auth 세션 동시 같은 key: 대기 후 UNIQUE 거부·동일 receipt 재확인·사건2/owner0
+통과 A03 실제 잠금 대기 전 유효→대기 중 만료→해제 뒤 권한0(fresh DB 시각)
+통과 A03 실제 fence 잠금 대기 후 access TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 issue TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 proof TTL 만료 거부
+통과 A03 실제 fence 잠금 대기 후 receipt TTL 만료 거부
+통과 A02 실제 두 세션 OIDC 소비 CAS1·재소비0
+통과 A02 실제 두 세션 OIDC 행 잠금 대기 후 만료 guard
+통과 A08 실제 두 세션 발급→종료가 새 세션까지 회수
+통과 A08 실제 두 세션 종료→발급 거부
+통과 A07 실제 두 세션 다른 key 종료 접수 경합: 첫 참조/T/due1·후속 UNIQUE·첫 효력 이동0
+G11 실제 non-superuser·두 PG 세션 경합 완료, HTTP/외부 효과 미실행
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 342.137709ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.045625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 114.162916ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.590625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.317042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 803.708µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.446958ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.516959ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.243541ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 15.083458ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 26.326667ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 42.186ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.145875ms
+통과 R64/A08 실제 두 세션 종료 FOR UPDATE→seller FOR SHARE 대기→23514 named guard·job0
+통과 R64/A08 실제 seller admission FOR SHARE→종료 대기→기존 lease 상한 회수·기기 회수 의도·세션 회수
+통과 R64 실제 두 seller worker user 문맥NULL·FOR SHARE 호환·첫 transaction 열린 중 둘째 정상 commit
+통과 R64 다른 seller 거부·ambiguous seller23514/closure 시계0·owner user 위장0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 324.073792ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.576292ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 113.965333ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 50.560042ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.077125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 595.042µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.18975ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.14525ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 7.725458ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.236167ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 24.840875ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 26.104875ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.874125ms
+통과 G11-INBOX-GENERATION-CAS: 23514/so_auth_inbox_guard
+통과 G11-LOCK-OTHER-USER: 42501/so_auth_lock_user
+통과 G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id: 23514/so_auth_user_snapshot
+통과 G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id: 23514/so_auth_user_snapshot
+통과 PR37 대조군: 일치 generation 배정 및 같은 user 실제 auth INSERT 정상 commit
+통과 PR37 표적 변이 검출: G11-INBOX-GENERATION-CAS
+통과 PR37 표적 변이 검출: G11-LOCK-OTHER-USER
+통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/first_effective_closure_request_id
+통과 PR37 표적 변이 검출: G11-CLOSURE-USER-IMMUTABLE/current_kakao_connection_id
+통과 PR37 세 명명 범주·네 독립 표적 변이, 함수/OID/ACL/search_path·첫 종료 참조/연결/T/due 원상 보존
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 329.59175ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.958209ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.956292ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 51.687833ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.959333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 595µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.823125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.430125ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.751ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.38175ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.856875ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.912541ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.939375ms
+통과 SC03/R67 미입력·반복 clear·동일 숫자(0원 포함) 무변경, 비움 뒤 같은 숫자는 새 판, 옵션 단일 증분
+SC04 작은 합성5판 조회 실행계획(운영 성능 보장 아님): {"QUERY PLAN":[{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":8.18,"Total Cost":8.19,"Plan Rows":1,"Plan Width":32,"Actual Startup Time":0.005,"Actual Total Time":0.005,"Actual Rows":1,"Actual Loops":1,"Shared Hit Blocks":2,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Sort","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":8.18,"Total Cost":8.19,"Plan Rows":1,"Plan Width":32,"Actual Startup Time":0.005,"Actual Total Time":0.005,"Actual Rows":1,"Actual Loops":1,"Sort Key":["effective_from DESC NULLS LAST"],"Sort Method":"top-N heapsort","Sort Space Used":25,"Sort Space Type":"Memory","Shared Hit Blocks":2,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Result","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.15,"Total Cost":8.17,"Plan Rows":1,"Plan Width":32,"Actual Startup Time":0.002,"Actual Total Time":0.003,"Actual Rows":3,"Actual Loops":1,"One-Time Filter":"((NULLIF(current_setting('app.seller_id'::text, true), ''::text))::uuid = '7f3aff00-2950-4e7a-a8c7-7842be71e8a1'::uuid)","Shared Hit Blocks":2,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Scan Direction":"Forward","Index Name":"option_cost_versions_seller_id_sale_option_id_id_key","Relation Name":"option_cost_versions","Alias":"option_cost_versions","Startup Cost":0.15,"Total Cost":8.17,"Plan Rows":1,"Plan Width":32,"Actual Startup Time":0.001,"Actual Total Time":0.002,"Actual Rows":3,"Actual Loops":1,"Index Cond":"((seller_id = '7f3aff00-2950-4e7a-a8c7-7842be71e8a1'::uuid) AND (sale_option_id = '221259a2-1180-4691-ac4e-0e794b299cc2'::uuid))","Rows Removed by Index Recheck":0,"Filter":"(initial_backfill OR (effective_from <= '2026-12-19 03:14:06.3974+09'::timestamp with time zone))","Rows Removed by Filter":2,"Shared Hit Blocks":2,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]}]}]},"Planning":{"Shared Hit Blocks":0,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.038,"Triggers":[],"Execution Time":0.011}]}
+통과 SC04/SC11 결제 µs 직전·정각·직후/과거 소급·비움·재입력·0원 및 같은 판매 부분집합 차액
+통과 SC09 오래된 clear도 CAS 먼저: 40001
+통과 SC10 음수: 23514
+통과 SC10 안전 정수 초과: 23514
+통과 SC10 타 seller 옵션: 42501
+통과 SC10 app 직접 INSERT: 42501
+통과 SC10 UPDATE 불변: 42501
+통과 SC10 app 내부 경계 함수 불가: 42501
+통과 SC08/SC09/SEC01 내부 동률·역행 거부·정밀 경계, 원 결과 참조 보존·원 무기록, owner 직접 우회 거부·문맥 소멸. HTTP/BE receipt 저장 미실행
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 356.118084ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.458667ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.383666ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 52.702125ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.962875ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 586.334µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.298208ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.394334ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.849ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.387791ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.278666ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.687ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.076291ms
+SC06 실제 app 세션 PID 7370/7371
+통과 SC06 initial: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회
+통과 SC06 initialrollback: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회
+통과 SC06 clearfirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회
+통과 SC06 valuefirst: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회
+통과 SC06 noop: 실제 Lock 대기, 단일 승자/rollback 인계/무변경 및 최초판 1회
+통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각
+통과 SC06 영향 집합 경합: 실제 대기 중 mapping 추가→명명된40001/공급가0행→재시도/의존 판매판 단일 증분
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 450.350958ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.3715ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.874ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 74.625625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.527791ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 783.875µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 28.757542ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 5.271959ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.070166ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.161042ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 37.442792ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 30.412166ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.918667ms
+통과 PO01 DB가 매핑 ID/판/배수/상품 snapshot 발급·클라이언트 대입 무시
+통과 PO02 같은 옵션의 다른 listing 두 원본·미상 NULL/실제0·receipt/접수/행 xid 일치·최초 확인필요/두확인NULL, user 없는 app commit
+통과 PO03 같은 form/UUID 재전송 UNIQUE: 23505
+통과 PO03 다른 form의 같은 UUID는 별도 제출, 기존 결과 재조회는 BE 인수
+통과 PO04 타 form 선택: 23514
+통과 PO04 타 tenant 선택: 23514
+통과 PO04 다른 옵션 소속: 23514
+통과 PO04 form/접수 교차: 23514
+통과 PO04 source NULL: 23514
+통과 PO05 미상 표시가 0 대체 거부: 23514
+통과 PO05 실제0 표시가 NULL 대체 거부: 23514
+통과 PO06 같은 선택 중복: 23505
+통과 PO07 INSERT seller_confirmed_at 자동 확인 거부: 23514
+통과 PO07 INSERT 뒤 seller_confirmed_at 변경 거부: 23514
+통과 PO07 INSERT payment_confirmed_at 자동 확인 거부: 23514
+통과 PO07 INSERT 뒤 payment_confirmed_at 변경 거부: 23514
+통과 PO08 processing receipt 단독 commit 거부: 23514
+통과 PO08 행 없는 성공 접수 거부: 23514
+통과 PO08 receipt 완료 누락 거부: 23514
+통과 PO08 최초 상태 전이 누락 거부: 23514
+통과 PO08 다른 결과 참조 거부: 23514
+통과 PO09 선택 원본 재연결 거부: 23514
+통과 PO09 행 선택/표시가 덮기 거부: 23514
+통과 PO09 접수 form 변경 거부: 23514
+통과 PO09 원 receipt 결과 변경 거부: 23514
+통과 PO10 과거 접수에 새 행 추가 거부: 23514
+통과 PO11 owner 직접 삭제 제한·guard와 독립인 seller/form/선택/option 복합 FK 거부
+통과 PO12 별도 non-superuser app 로그인·FORCE RLS·타 seller 조회0/직접 쓰기 거부
+통과 PO13 실패 receipt/접수/행 전부 rollback·후속 대표 확인/PII 가림 허용·최초 원본 보존
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 360.674875ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.952583ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 138.492709ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.441208ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.117666ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 676.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.406125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.376625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.328ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.784875ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 25.872125ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 27.477792ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.744167ms
+통과 PO14-MAPPING-FIRST 같은 옵션으로 새 매핑 교체→root 실제 대기→재검사 거부·receipt/접수0행
+통과 PO14-SUBMISSION-FIRST 제출 root 보유→매핑 writer 실제 대기→접수 commit 뒤 현재 매핑 변경 허용·원본 snapshot 보존
+통과 PO15-RETRY 같은 key 실제 UNIQUE 대기·rollback 뒤 새 접수 인계
+통과 PO15-COMMITFAILURE 같은 key 실제 UNIQUE 대기·deferred COMMIT 실패/전체 rollback 뒤 인계
+통과 PO15-DUPLICATE 같은 key 실제 UNIQUE 대기·단일 효과/기존 결과 참조
+통과 PO16-REVISION 옛 선택/가격과 현재값의 차이를 거부(판/배수는 개별 비교용 격리 손상 주입)
+통과 PO16-MULTIPLIER 옛 선택/가격과 현재값의 차이를 거부(판/배수는 개별 비교용 격리 손상 주입)
+통과 PO16-PRODUCT 옛 선택/가격과 현재값의 차이를 거부(판/배수는 개별 비교용 격리 손상 주입)
+통과 PO16-RETIRED 옛 선택/가격과 현재값의 차이를 거부(판/배수는 개별 비교용 격리 손상 주입)
+통과 PO16-PRICE 옛 선택/가격과 현재값의 차이를 거부(판/배수는 개별 비교용 격리 손상 주입)
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 401.027917ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.56525ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 121.454625ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.796625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.226334ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 718.25µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.572167ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.744334ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.672084ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.142958ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 29.535125ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 27.701916ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.575542ms
+통과 SC07-LOCK-TIME 대기자 함수 진입/실제 root 대기→승자 사건 시각→승자 commit→대기자 잠금 뒤 시각
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 366.791917ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.750042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 162.739208ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 53.665708ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.992333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 651.125µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 60.969083ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.871584ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.708125ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.782375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 31.947167ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 31.939709ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.112375ms
+통과 SC13-ROOT-BEFORE-OPTION root 보유 A→공급가 B 실제 대기→A 옵션 잠금→commit, 교차 경합 순서 역전 없음
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 405.690625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.848042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 150.099083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 62.658584ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.242834ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 728.958µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.30125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.608916ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.456666ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.432125ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 33.953916ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 37.960792ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.359417ms
+통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부
+통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부
+통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 384.9315ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.009625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.185083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 74.932875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.285541ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 634.292µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.801417ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.409625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.731125ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.412417ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 26.263292ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.921917ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.300875ms
+통과 SC14-INSERT-GUARD-AMOUNT owner 직접 INSERT: 유효 owner 문맥의 값만 다른 행 거부
+통과 SC14-INSERT-GUARD-TIME owner 직접 INSERT: 유효 owner 문맥의 시각만 다른 행 거부
+통과 SC14-INSERT-GUARD 정상 owner 문맥/값/시각 대조군 commit
+통과 SUM01 file/sha256 배열 13개·실제 SQL 바이트 일치, 구 객체/중복/역순/경로/잘못된 digest 거부
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 439.533834ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.938416ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.055958ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 59.238167ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 3.408625ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 996.75µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.973667ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.966125ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.644709ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 17.518084ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 34.546083ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.631958ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.119583ms
+통과 L02 기본 비활성 user 생성: 42501/so_lock_local_identity_gate
+통과 L02 GUC·임시 gate 위장: 42501/so_lock_local_identity_gate
+통과 L01 runtime 등록 함수: 42501/권한·제약
+통과 L01 runtime gate 쓰기: 42501/권한·제약
+통과 L02 다른 이름의 등록: 42501/so_register_local_identity_database
+통과 L05 동의 전 업무 접근: 42501/so_assert_auth_access
+통과 L05 제한 세션 로그아웃: 42501/so_assert_auth_access
+통과 L04 원인 없음: 23514/권한·제약
+통과 L04 사건만 commit: 23503/권한·제약
+통과 L01 서버 시각 직접 입력: 42501/권한·제약
+통과 L04 확인 사건 UPDATE: 42501/권한·제약
+통과 L04 세션 원인 변경: 23514/so_local_identity_session_guard
+통과 L03 비정규 접두 LOCAL-TEST:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local-test:AUTH-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local-test: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두  local-test:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 local_test:auth-1:: 23514/so_local_identity_namespace_guard
+통과 L03 비정규 접두 localtest:: 23514/so_local_identity_namespace_guard
+통과 L03 local user 일반 provider: 23514/so_local_identity_namespace_guard
+통과 L03 local app OIDC: 23514/so_local_identity_oidc_guard
+통과 L03 일반 OIDC의 local verified user: 23514/so_local_identity_oidc_guard
+통과 L04 다른 user 확인 사건: 42501/so_auth_lock_user
+통과 L04 연결판 snapshot 혼용: 23514/so_local_identity_verification_guard
+통과 L04 다른 결과 세션 및 회수 위장: 23514/so_local_identity_session_guard
+통과 L07 제한 세션 상한: 23514/so_auth_session_snapshot
+통과 L07 정각 만료 새 세션: 23514/so_auth_session_snapshot
+통과 L05  교체된 signup 접근: 42501/so_assert_auth_access
+통과 L05 같은 키 다른 digest: 23514/so_confirm_consent_receipt
+통과 L06 판 교체 뒤 기존 owner: 42501/so_assert_auth_access
+통과 L06 동의 없는 새 owner: 23514/so_session_guard
+통과 L06 reconsent 업무 거부: 42501/so_assert_auth_access
+통과 L02 해제 뒤 기존 local owner: 42501/so_lock_local_identity_gate
+통과 L02 해제 뒤 local 발급: 42501/so_lock_local_identity_gate
+통과 L03 일반 user local provider: 23514/so_local_identity_namespace_guard
+통과 L03 일반 user local 확인 사건: 23514/so_local_identity_verification_guard
+통과 L04 두 발급 원인: 23514/session_issuance_source_xor
+통과 L04 확인 시각과 발급 시각 분리: 23514/so_local_identity_session_guard
+통과 L07 로그아웃 뒤 local owner: 42501/so_assert_auth_access
+통과 L01 sellerorder_app 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_app 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_app owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_cleanup owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_connector 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_connector 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_connector owner 역할 상승 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery 확인 사건 조회 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery 등록 거부: 42501/권한·제약
+통과 L01 sellerorder_delivery owner 역할 상승 거부: 42501/권한·제약
+L01~L07 실제 제한 LOGIN·가입/owner/재동의 공통 경로·gate 없는 기존 OIDC 성공
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 409.843875ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.239125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 126.473458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.813791ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.079834ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 606.583µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.76175ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.559417ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.732625ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.05725ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 26.165125ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.04275ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.043083ms
+통과 L08 gate 공유→해제 배타 실제 대기·해제 뒤 기존 owner 거부
+통과 L08 두 제한 LOGIN의 동일 확인 ID 경합·결과1개
+통과 L08 fence 활성화→발급 실제 대기·낡은 manifest 거부·공통 재동의 성공
+통과 L07 마지막 fence 잠금 대기 후 local 발급 만료 거부
+통과 L08 최초 종료→local 발급 실제 user 잠금 직렬화·신규 효과0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 552.371708ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 9.880042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 143.971584ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 99.168375ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.64925ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 997.334µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 31.488542ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 5.372958ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 15.569792ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.377958ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.789708ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 32.839958ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.987667ms
+통과 R78 실제 제한 LOGIN의 local owner→OwnerSessions→G11→inTenant 성공·판 교체 RECONSENT_REQUIRED/효과0·재동의 뒤 성공·gate 해제 효과0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 391.1205ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.75725ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.617166ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.548084ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.054542ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 591.208µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.259ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.265417ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.374083ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.914667ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.249125ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 31.614083ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.89325ms
+통과 LOCAL-XID: 23514/so_local_identity_session_guard·거부 효과 0
+통과 RESULT-SESSION-UNIQUE: 23505/local_identity_verifications_result_session_id_key·거부 효과 0
+통과 LOCAL-PROOF-UNIQUE: 23505/seller_sessions_local_identity_verification_id_key·거부 효과 0
+통과 RESULT-GUARD: 23514/so_local_identity_result_guard·거부 효과 0
+통과 SOURCE-XOR: 23514/session_issuance_source_xor·거부 효과 0
+통과 UNREGISTER-GRANT-sellerorder_auth: 42501/함수 실행 권한·거부 효과 0
+통과 UNREGISTER-GRANT-PUBLIC: 42501/함수 실행 권한·거부 효과 0
+통과 UNREGISTER-sellerorder_auth-sellerorder_auth: 42501/권한·제약
+통과 UNREGISTER-sellerorder_auth-none: 42501/권한·제약
+통과 UNREGISTER-sellerorder_app-sellerorder_app: 42501/권한·제약
+통과 UNREGISTER-sellerorder_app-none: 42501/권한·제약
+통과 UNREGISTER-sellerorder_cleanup-sellerorder_cleanup: 42501/권한·제약
+통과 UNREGISTER-sellerorder_cleanup-none: 42501/권한·제약
+통과 UNREGISTER-sellerorder_connector-sellerorder_connector: 42501/권한·제약
+통과 UNREGISTER-sellerorder_connector-none: 42501/권한·제약
+통과 UNREGISTER-sellerorder_delivery-sellerorder_delivery: 42501/권한·제약
+통과 UNREGISTER-sellerorder_delivery-none: 42501/권한·제약
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 495.428958ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.003833ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 140.345042ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 63.903333ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.273041ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 718.709µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 27.470417ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.1465ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.465ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.649458ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 34.859458ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 33.806625ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.985666ms
+실제 template: 같은 DB 이름·복사된 gate·다른 OID 확인
+통과 OID-REGISTER-template: 42501/so_register_local_identity_database·거부 효과 0
+통과 OID-LOCK-template: 42501/so_lock_local_identity_gate·거부 효과 0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 476.37775ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.069333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 126.2355ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.629041ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.021542ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 631.75µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.292625ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.7925ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.396291ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.008375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 31.765083ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 32.172083ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.897416ms
+통과 FORM01 오래된 supplier CAS: 40001
+통과 FORM02 app 판 직접 INSERT: 42501
+통과 FORM02 app 과거 판 변경: 42501
+통과 FORM02 현재 참조 제거: 23514
+통과 FORM03 다른 공급처 현재 참조: 23514
+통과 CODEC 빈 필수: 23514
+통과 CODEC 빈 고정값: 23514
+통과 CODEC 탭/줄바꿈만인 고정값: 23514
+통과 CODEC 공백뿐인 전체 머리글: 23514
+통과 CODEC 다른 연결 고정값: 23514
+통과 CODEC 알 수 없는 연결: 23514
+통과 CODEC 열 순서 구멍: 23514
+통과 CODEC 숨김 문자열: 23514
+통과 CODEC 중첩 payload: 23514
+통과 CODEC 숫자 글꼴: 23514
+통과 CODEC NULL 밑줄: 23514
+통과 CODEC CSS 색: 23514
+통과 CODEC 위험 폰트 참조: 23514
+통과 CODEC 날짜 null: 23514
+통과 CODEC 날짜 시각: 23514
+통과 CODEC 날짜 대소문자: 23514
+통과 CODEC 날짜 개행: 23514
+통과 CODEC 다른 binding 날짜: 23514
+통과 CODEC 미지원 판: 23514
+통과 FORM04 필수 품목명 미입력: 23514
+통과 FORM04 공백뿐인 품목명: 23514
+통과 FORM04 유효하지 않은 공급처 이름: 23514
+통과 FORM05 동결 snapshot 교체: 23514
+통과 FORM05 동결 포함 줄 변경: 23514
+통과 FORM05 생성 자식 직접 추가: 42501
+통과 FORM05 Job 동결 snapshot 누락: 23514
+통과 FORM05 Job 다른 파일 자산: 23514
+통과 FORM06 owner도 supplier_template_versions 불변: 23514
+통과 FORM06 owner도 batch_template_snapshots 불변: 23514
+통과 FORM06 owner도 batch_template_line_snapshots 불변: 23514
+통과 FORM06 guard 독립 supplier 복합 FK: 23503
+통과 FORM07 타 seller publish: 42501
+통과 FORM07 다른 user 가장: 42501
+통과 FORM07 sellerorder_auth 고정값 읽기 금지: 42501
+통과 FORM07 sellerorder_connector 고정값 읽기 금지: 42501
+통과 FORM07 sellerorder_cleanup 고정값 읽기 금지: 42501
+통과 FORM07 sellerorder_delivery 고정값 읽기 금지: 42501
+통과 FORM08 구성 SKU 공급처 교차: 23514
+통과 FORM08 칸/예외 없는 제외 commit: 23514
+통과 FORM08 배송메모는 제외 근거 불가: 23514
+통과 FORM08 비필수 칸 제외 근거 불가: 23514
+통과 FORM08 제외 원본 변경: 23514
+통과 FORM08 필수 누락 강제 포함 금지: 23514
+통과 FORM08 뒤늦은 제외 근거 추가 금지: 23514
+통과 FORM08 전부 제외 빈 파일 금지: 23514
+통과 FORM08 전부 제외 동결 금지: 23514
+통과 FORM01~08·CODEC 타입/키18음성·날짜4종·KST·제한 LOGIN/RLS·불변판/현재참조/문자 snapshot, 진단 미구현·실제 writer 미검증
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 442.417916ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.808083ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 118.090167ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 65.144958ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.994334ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 600.916µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.145333ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.600625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.470583ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.369459ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.131541ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 31.416625ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.680417ms
+통과 FORM-CONCURRENT-PUBLISH-COMMIT: 실제 pg_blocking_pids·단일 현재판/연속 revision
+통과 FORM-CONCURRENT-PUBLISH-ROLLBACK: 실제 pg_blocking_pids·단일 현재판/연속 revision
+통과 FORM-CONCURRENT-GENERATION/FREEZE: 판 저장↔생성 실제 대기 뒤 재조회·정렬 잠금 freeze↔변경 이후 과거 선택 불변
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 452.389ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.78625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 126.840709ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 76.205625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.069292ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 602.75µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.175875ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.425625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.0095ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.073166ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 32.921875ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 35.839875ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.85975ms
+통과 POLICY 구성0 누락 제외 없이 파일 생성 금지: 23514
+통과 POLICY 구성0/필수false: 혼합 차수 정상 행 파일·freeze, 미정 행 MAPPING_INCOMPLETE 제외
+통과 POLICY 구성0 누락 제외 없이 파일 생성 금지: 23514
+통과 POLICY 구성0/필수true: 혼합 차수 정상 행 파일·freeze, 미정 행 MAPPING_INCOMPLETE 제외
+통과 POLICY 구성1/필수false: 혼합 차수 정상 행 파일·freeze, 미정 행 3×2 문자6
+통과 POLICY 구성1/필수true: 혼합 차수 정상 행 파일·freeze, 미정 행 3×2 문자6
+통과 POLICY 구성2/필수false: 혼합 차수 정상 행 파일·freeze, 미정 행 NULL→문자 빈칸 인수
+통과 POLICY 구성2 누락 제외 없이 파일 생성 금지: 23514
+통과 POLICY 구성2/필수true: 혼합 차수 정상 행 파일·freeze, 미정 행 필수칸 제외/예외 원자 저장
+통과 POLICY 예전 원본 자산을 출력으로 재사용 금지: 23514
+통과 POLICY legacy 양식 없음→기본 열 snapshot/별도 출력·freeze·예전 자산 보존/재사용 거부, 실제 writer/카카오 UI 미검증
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 420.987083ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.166667ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.630458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.134083ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 22.140666ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 1.043625ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 29.163208ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.350833ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.135167ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.380542ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.387042ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.556916ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.411583ms
+변이 검출 CODEC-VERSION: 변이 미지원 codec 판: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 398.973375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.923125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 177.523541ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.546375ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.114167ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 577.5µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 26.61025ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.093875ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.717959ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.875375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 31.431917ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 41.447292ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.041958ms
+변이 검출 CODEC-CLOSED-KEYS: 변이 알 수 없는 중첩 key: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 421.966292ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.410584ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 131.551083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.208791ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.0975ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 638.333µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.930709ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.368041ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.58975ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.145792ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.712459ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.198584ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 11.021916ms
+변이 검출 CURRENT-POINTER: 변이 과거판 재지정: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 342.334625ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.286541ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 120.684834ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.908375ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.968792ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 583.625µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.8075ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.385166ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.339292ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.497833ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 25.214708ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 27.070375ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.665208ms
+변이 검출 SNAPSHOT-IMMUTABLE: 변이 생성 행 삭제: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 390.508375ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.061708ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 119.880875ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 53.16025ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.048375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 598µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.889333ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.256292ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.766542ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.65875ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.750958ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.149584ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.947ms
+변이 검출 KST-BATCH-DATE: KST 날짜: 실제 2026-12-14, 기대 2026-12-15
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 376.3675ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.027417ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 128.26325ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.606208ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.409708ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 760.083µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.872333ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.479292ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.379542ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.469667ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 40.726334ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 35.747292ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 11.309209ms
+변이 검출 DATE-FIFTH-FORMAT: 다섯 번째 날짜 형식 저장: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 386.645667ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.924708ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 121.607042ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.168583ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.10875ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 599µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.109042ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.280458ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.471834ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.702291ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.250042ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 30.545084ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.131292ms
+변이 검출 UNIT-OPTIONAL-BLANK: 묶음 선택 낱개 수량 빈칸: 실제 1, 기대 null
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 368.659416ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.776708ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 138.443792ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 66.478916ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.337125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 714.166µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.47075ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.560083ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.2905ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.839083ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.804791ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 32.349167ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.357084ms
+변이 검출 UNIT-REQUIRED-EXCLUSION: 필수 묶음 행을 제외 없이 생성: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 364.7785ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.75ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.168417ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 62.707375ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.102959ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 626µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.849958ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.405459ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.253917ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.73475ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.082042ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 35.003375ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.187875ms
+변이 검출 ZERO-COMPONENT-MAPPING: 구성0개를 선택 빈칸으로 전송: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 383.461041ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.439209ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 127.199458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.272292ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.040959ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 584.167µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.597ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.65275ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.650458ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.068708ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 29.259375ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.589167ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.950542ms
+변이 검출 ROOT-SET-REREAD: 실제 잠금 대기 중 상품 root 변경 뒤 잠그지 않은 집합으로 생성 허용
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 357.901166ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.352708ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 116.140708ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 62.322291ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.079333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 638.917µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.120542ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.426459ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.053792ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.748542ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.414667ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 31.106916ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.388292ms
+변이 검출 STALE-SNAPSHOT-FREEZE: 같은 KST 날짜의 오래된 snapshot 직접 동결: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 352.061209ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.260333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 149.481625ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 55.318667ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.306459ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 661.792µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 21.935ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.52625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.445208ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.6765ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.819875ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 30.656541ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 10.233542ms
+변이 검출 M08-JOB-OTHER-PREVIEW: 같은 batch의 다른 snapshot 미리보기 파일로 Job 연결: 금지 SQL 효과가 지연 제약까지 통과
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 411.717458ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.248458ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 130.914709ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.261709ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.247791ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 733.75µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.796625ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.050333ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.919083ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 11.103916ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.895459ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 28.314709ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.005375ms
+변이 검출 M17-INSERT-EXCLUSION-OVERRIDE: 유효한 칸/예외/target과 함께 INSERT 강제 포함: 금지 SQL 효과가 지연 제약까지 통과
+통과 양식 표적 변이 13/13 검출·원 함수 OID/ACL/본문 복원·정상 대조 재확인
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 353.377208ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.803917ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 137.166458ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.504333ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.01775ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 567.375µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.739083ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.311542ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.972625ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.67725ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.238208ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 32.222917ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.837541ms
+참고 1001상품 저장/후반 페이지 실제 계획: {"storage":{"rows":1001,"row_bytes":"410","total_bytes":"966656"},"plan":[{"Plan":{"Node Type":"Limit","Parallel Aware":false,"Async Capable":false,"Startup Cost":0.28,"Total Cost":52.92,"Plan Rows":50,"Plan Width":24,"Actual Startup Time":0.012,"Actual Total Time":0.022,"Actual Rows":50,"Actual Loops":1,"Shared Hit Blocks":8,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0,"Plans":[{"Node Type":"Index Scan","Parent Relationship":"Outer","Parallel Aware":false,"Async Capable":false,"Scan Direction":"Forward","Index Name":"read_snapshot_products_seller_id_snapshot_id_work_position_key","Relation Name":"read_snapshot_products","Alias":"read_snapshot_products","Startup Cost":0.28,"Total Cost":106.61,"Plan Rows":101,"Plan Width":24,"Actual Startup Time":0.012,"Actual Total Time":0.018,"Actual Rows":50,"Actual Loops":1,"Index Cond":"((seller_id = '582813e9-3ad8-48f2-a198-3a7ba733f56c'::uuid) AND (snapshot_id = '6d5b2dba-32c8-4b1d-a657-8a00da405ed4'::uuid) AND (work_position > 900))","Rows Removed by Index Recheck":0,"Shared Hit Blocks":8,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0}]},"Planning":{"Shared Hit Blocks":62,"Shared Read Blocks":0,"Shared Dirtied Blocks":0,"Shared Written Blocks":0,"Local Hit Blocks":0,"Local Read Blocks":0,"Local Dirtied Blocks":0,"Local Written Blocks":0,"Temp Read Blocks":0,"Temp Written Blocks":0},"Planning Time":0.226,"Triggers":[],"Execution Time":0.029}]}; 운영 분포 보장 아님
+통과 RS01 MVCC·tenant FK/배열 소속·중복·home 매출 비복제·정확키/닫힌 구성 JSON
+통과 RS02 최초900초 비연장·cursor operation/요청 지문·namespace·권한/가림/actor·다른 seller
+통과 RS03 완결 누락 commit 원자 거부·요청 기간 sales 행/합계 고정·home 순서와 별도 읽기 시계
+통과 RS03-SCR 독립 SRC payload/token·같은 최초 asOf/MVCC의 home 요약 복사·다른 생성판 연결 거부
+통과 RS04 SCR-05 별도 root/asOf 공유·home payload 정리와 SCR pin/독립 정리·만료 전 범위400·올바른 범위410
+통과 RS05 expires+24h 직전410/도달후400·남은 tombstone도400·제한 물리 정리
+통과 RS06 실제 정리 우선 잠금 경합·READ COMMITTED410/RR40001·전체 재시도 뒤410
+통과 RS07-40001 동시 root 갱신/생성 충돌·home/SCR 전체 rollback·실패 UUID 미발급·새 MVCC 재구축
+통과 RS07-40P01 동시 root 갱신/생성 충돌·home/SCR 전체 rollback·실패 UUID 미발급·새 MVCC 재구축
+통과 RS08 sales token 만료 전후 범위 우선·payload 정리 뒤 최초 기간/정렬 생략 복원·변경400/정상410
+참고 합성 소형 크기: {"rows":2,"bytes":"974848"}; 운영 성능/분포 보장 아님
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 364.654083ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.173583ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 126.463959ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 71.318583ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.331083ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 765.417µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.129084ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.008791ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.235083ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.946209ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 31.580625ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.600334ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 13.457083ms
+통과 SALT01 PR101 12판 checksum 불변·기존 live/분리 tombstone 지문·수명 보존·판1 재검사·비변경 함수 OID/본문/ACL 보존·정리 제한·13판 반복 적용
+통과 SALT02 CSPRNG 32바이트 64개 독립 root/같은 요청 다른 지문·SQL/Node 인코딩 동치·누락/NULL/0·31·33바이트/재사용/판1 신규/불변 변경 거부·저장 hash SELECT 회수
+통과 SALT03 만료 범위 선검사·payload/원 actor·가림·생성표식 제거·최소 root salt 보존·helper만 내부 반환·다른 actor/tenant/가림 거부·forget_at 논리400와 root salt/지문/범위 기록 공동 물리 삭제·forget 잠금 우회·여러 cursor 공동 삭제·판1 분리 이력 정리
+$ node scripts/verify-constraints.ts && node scripts/verify-g09.ts && node scripts/verify-g09-concurrency.ts && node scripts/verify-r58.ts && node scripts/verify-r62.ts && node scripts/verify-g11.ts && node scripts/verify-g11-security.ts && node scripts/verify-g11-concurrency.ts && node scripts/verify-g11-admission.ts && node scripts/verify-g11-followup.ts && node scripts/verify-supply-cost.ts && node scripts/verify-supply-cost-concurrency.ts && node scripts/verify-public-order.ts && node scripts/verify-public-order-concurrency.ts && node scripts/verify-supply-cost-followup.ts && node scripts/verify-migration-checksums.ts && node scripts/verify-local-identity.ts && node scripts/verify-local-identity-concurrency.ts && node scripts/verify-local-identity-consumer.ts && node scripts/verify-local-identity-followup.ts --constraints && node scripts/verify-supplier-template.ts && node scripts/verify-supplier-template-concurrency.ts && node scripts/verify-supplier-template-policy.ts && node scripts/verify-supplier-template-mutations.ts && node scripts/verify-read-snapshots.ts && node scripts/verify-read-snapshot-salt.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:schema:check
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+$ node scripts/schema-snapshot.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:types:check
+Kysely 타입 107개 테이블 일치
+$ node scripts/generate-types.ts --check
+
+exit=0
+$ createdb sellerorder_verify_migrations
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/db db:verify:migrations
+M05 대상 sellerorder_verify_migrations, PostgreSQL 17.12 (Homebrew), TCP 수신 없음
+initial SHA-256 불변: 1971f9a059e68392db95e6d8d2af8392d0db01ff81314a30f275940b531d8939
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 399.023041ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.187375ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 127.932ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.820375ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.143125ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 649.042µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.712792ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.576459ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.198209ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.7795ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.374292ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 30.44875ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.831708ms
+[X] 20261213133000_initial.sql
+[X] 20261213140000_snapshot_context_and_function_defaults.sql
+[X] 20261213143000_order_retention.sql
+[X] 20261214021000_g09_core.sql
+[X] 20261214043600_unmatched_cancel.sql
+[X] 20261214060000_unmatched_cancel_evidence.sql
+[X] 20261214063000_auth_lifecycle.sql
+[X] 20261214090000_supply_cost_intervals.sql
+[X] 20261214103000_public_order_selection.sql
+[X] 20261214140000_local_identity.sql
+[X] 20261214160000_supplier_templates.sql
+[X] 20261219010000_read_snapshots.sql
+[X] 20261219030000_read_snapshot_fingerprint_salt.sql
+
+Applied: 13
+Pending: 0
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+Kysely 타입 107개 테이블 일치
+대상 sellerorder_verify_migrations, PostgreSQL 17.12 (Homebrew), TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+migration 재실행: 적용 이력 13개 유지
+차단 확인: DDL drift
+차단 확인: 민감 테이블 ACL drift
+차단 확인: 함수 기본 ACL drift (전역)
+차단 확인: 함수 기본 ACL drift (IN SCHEMA public )
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+차단 확인: 데이터가 있는 최신 추가 revision의 down
+차단 확인: 빈 DB도 최신 추가 revision의 down
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+Kysely 타입 107개 테이블 일치
+대상 sellerorder_verify_migrations, PostgreSQL 17.12 (Homebrew), TCP 수신 없음
+통과 01 보안 snapshot 5종: 설정되지 않은 판매자 문맥을 조회/필수 열 검사 전에 거부
+통과 02 보안 snapshot 5종: 빈 문맥과 NULL 판매자를 owner 정책에서도 거부
+통과 03 보안 snapshot 5종: A 문맥의 B 행 삽입을 보안 정의자 조회 전에 거부
+통과 04 보안 신규 함수: 실제 migration owner 생성·PUBLIC/비허가 역할 EXECUTE 거부·명시 grant
+통과 05 V01 tenant 복합 FK가 타 판매자 부모 거부
+통과 06 V01 같은 tenant의 다른 source 주문/상품주문 소속 거부
+통과 07 V01 음수 수량 CHECK 거부
+통과 08 V01 모르는 금액은 NULL 보존·앞자리 0 식별자 보존
+통과 09 V01 음수 금액과 bigint 범위 초과 거부
+통과 10 V02 source 업무키 중복 거부·다른 source/tenant는 독립
+통과 11 V02 상품주문 활성 이행 하나
+통과 12 V03 같은 송장 번호의 다른 상품주문 예약 거부
+통과 13 V03 원 입력 이력은 택배사가 달라도 보관 가능
+통과 14 V03 송장과 다른 상품주문 소속 연결 거부
+통과 15 RLS context 없음은 0행, 타 tenant 읽기/쓰기 거부
+통과 16 RLS 소유자/앱 역할 분리와 민감 credential·Push SELECT 거부
+통과 17 V05 receipt 직접 삽입 거부·typed owner 삽입 허용
+통과 18 V05 타 판매자 owner actor 거부
+통과 19 RLS SECURITY DEFINER의 임시 테이블 이름 가리기 우회 거부
+통과 20 V05 receipt scope UNIQUE와 operation 분리
+통과 21 V08 허용되지 않은 전이와 version 없는 상태 변경 거부
+통과 22 V08 사건 없는 허용 전이도 commit 시 거부
+통과 23 V08 허용 전이·CAS 버전·같은 transaction 사건 원자 반영
+통과 24 V08 상태 사건·동의·공급가 판은 UPDATE/DELETE 불가
+통과 25 V05 outbox 동일 event/topic 중복 거부·중간 실패 rollback
+통과 26 V08 실제 0원·명시 비움 허용·음수/직접 최초판 합성/불변 수정 거부
+통과 27 V14 시작=끝/잘못된 익일 플래그 거부·자정 넘김 허용
+통과 28 V14 좁힌 다음 창 허용·진행 창 경계 snapshot 변경 거부
+통과 29 V16 2^53 인접·최대 bigint를 문자열로 정확 왕복·0/초과 거부
+통과 30 V04 판매자당 미회수 기기 하나
+통과 31 보안 snapshot: 앱의 정상 명령 허용·교차 판매자는 RLS 오류와 구별해 거부
+통과 32 V11 stable issuance 중복·잘못된 복구/기기 세대 거부
+통과 33 V11 terminal 결과 되돌림·발급 상한 변경 거부
+통과 34 보안 snapshot: 같은 판매자의 사람 확인 발급 정상 경로
+통과 35 V17 허가 한 행 CHECK와 시도 snapshot 상한 검증
+통과 36 V17 인수 전 조회 Job 상한 NULL·attempt 비NULL, 옛 attempt 보존
+통과 37 V12 동의 시간 역전·종류 밖 값 거부·선택 decline 허용
+통과 38 V12 필수 동의 없는 가입 완료 거부
+통과 39 V12 OIDC 거래 중복 소비/만료 재사용 거부
+통과 40 V12 세 동의·seller·signup→owner 교체·user receipt 원자 결합
+통과 41 V13 공개 form에는 구매 수량/금액 열이 없음
+통과 42 V06 포털 요청 UUID 하나에 서로 다른 두 행 fact 허용·같은 행 재삽입 거부
+통과 43 V06 회신 line/item과 receipt UUID 불일치 거부
+통과 44 V06 한 상품주문의 포털 잠금은 다른 미완료 행을 잠그지 않음
+통과 45 V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부
+통과 46 V11 대상별 share/활성 명령 UNIQUE는 세대와 독립
+통과 47 V10 현재 유효 AI 인수의 중복/다른 시도 인수 거부·snapshot 일치
+통과 48 V10 AI 제출 UUID 멱등·task/claim/기기 소속 거부
+통과 49 V15 가입 미완료 user의 seller 없는 종료 접수·불완전 완료 거부
+통과 50 V07 가림 뒤 복호화 가능한 PII 잔존 거부
+통과 51 V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용
+통과 52 V01 최종 부모 없는 참조는 FK 거부
+최종 52개 통과, 전체 검증 데이터 rollback
+M05 clean install·history·재실행·DDL/ACL/기본 ACL drift·보안 down 거부 후 정상/거부 경로 확인, schema 차이 0
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 382.321709ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.246625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.392583ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 65.793333ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.131584ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 618.291µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.88825ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.471ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.567375ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.921333ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.427208ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 31.077541ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.849084ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+Kysely 타입 107개 테이블 일치
+통과 sellerorder_verifyg_fdebdbaccdae_upgrade: 선행3개→G09 upgrade·원 사건/NULL/참조/기존FK OID 및 동작 보존·미상 입력 인수 차단·재실행/schema/type 일치
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 388.907208ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.606209ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 121.558ms
+Applying: 20261214021000_g09_core.sql
+Error: pq: R51 적용 중단: 기존 종결/취소 원 사건 위반, 원 기록 조사 필요 (55000)
+통과 sellerorder_verifyg_bdedcbbcdebe_invalid: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 347.382917ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.152625ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 125.633042ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 64.230916ms
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 353.306583ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.801041ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.22975ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 4.534917ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 1.280292ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.099459ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.460708ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 8.936417ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 8.686459ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 26.814958ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 29.771042ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.340584ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+Kysely 타입 107개 테이블 일치
+통과 R58 직전4revision→13 upgrade/history/재실행·기존 카탈로그180행/OID/사건 보존·신규1행·schema/security/types
+통과 R58 실제 non-superuser sellerorder_app: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_owner: hardened preflight42501·row_security 복구
+통과 R58 실제 non-superuser sellerorder_cleanup: hardened preflight42501·row_security 복구
+통과 R58 다른 seller에만 있는 위반: 구 app 조회 가짜0 재현·전역55000/psql exit3·원 자료 보존
+통과 R58 기존 migration 내부 owner USING(true) 정책은 타 seller 위반을 읽어55000·DDL/history rollback; 과거 파일 무변경
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 361.509334ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.455292ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 122.011959ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 52.429292ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.959042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 2.253208ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 28.520459ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.433375ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.740458ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.646375ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 28.058042ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 26.861292ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.690041ms
+schema dump 차이 0, 역할/ACL/checksum 차이 0, migration 이력 13개 일치
+Kysely 타입 107개 테이블 일치
+통과 R59 직전5→13 upgrade·기존 파일5개 hash·사실2행·함수86개 OID/ACL/owner/search_path·deferred trigger·전이181행·재실행·schema/types 보존
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 345.307333ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.313042ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 137.17775ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 61.529958ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.249209ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 650.667µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 30.644542ms
+통과 A01 실제6→7 upgrade·기존6개 checksum·과거 TTL/사실 보존·함수86개 OID/ACL(세션 guard 본문 교체만)·기존FK/지연 trigger·권한 의도변경3표·재실행·legacy 회수
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 371.339ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 4.477542ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 117.966ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.815625ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.071333ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 573.584µs
+Applying: 20261214063000_auth_lifecycle.sql
+
+Error: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)
+통과 A12 실제 불명 최초T closure:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 363.243042ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.872084ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 123.872083ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.840042ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 4.841834ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 828.959µs
+Applying: 20261214063000_auth_lifecycle.sql
+
+Error: pq: G11 사전점검: 기존 종료의 최초 유효 T 미확인, 원 사건 조사 후 재개 (55000)
+통과 A12 실제 불명 최초T marker:55000·revision6 유지·DDL/자료 전체 rollback·과거 requested/completed/now 합성0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 373.211833ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.329333ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.142334ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.219875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.003583ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 580.292µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.504292ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 6.324833ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.247167ms
+통과 SC01/02/05/12 지정7→9 재실행·기존 값/0원/두 시각/ID/FK/pin/최초 소급 보존·clear 이후 과거 경계 보존·down55000
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 357.502083ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.478125ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 121.352667ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 58.350542ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.075375ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 704.5µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 27.013ms
+통과 SC02 사전점검 최초판 부재 55000·7개 이력/원 사실 보존·전체 DDL rollback
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 359.424583ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.309292ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 127.700167ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 60.872125ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.272916ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 660.666µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.617459ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.887583ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 21.5ms
+통과 PO17-UPGRADE 지정8→9 실제 ALTER/writer 잠금 대기·재실행/history9·기존 선택/함수 본문/OID/ACL/search_path 보존·옛 snapshot NULL/제출 거부(HTTP409 BE 인수)
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 360.871042ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 5.164ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 124.876916ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 56.315875ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.079542ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 626.167µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 24.303792ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.927084ms
+통과 PO17-PREFLIGHT 기존 form 접수/receipt55000·원 사실/history8·DDL 전체 rollback·추정 보정0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 391.467792ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.214875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 129.838667ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 57.959584ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.029042ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 602.333µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 23.71375ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.922083ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.648667ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 13.8595ms
+통과 L10 직전9→10 normal: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 376.090708ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 7.669875ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 153.49275ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 91.13125ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.7035ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 2.357833ms
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 25.691916ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.364667ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 9.313958ms
+통과 L10 직전9→10 polluted: 과거 사실·함수 OID/ACL/비local 본문·실패 전체 rollback
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 372.923833ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 10.979916ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 122.967292ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 54.249917ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 1.9825ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 590.75µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 20.601125ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 4.720625ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 10.20575ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 9.754666ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 27.503125ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 33.028708ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 9.851833ms
+실제 restore: 같은 DB 이름·복사된 gate·다른 OID 확인
+통과 OID-REGISTER-restore: 42501/so_register_local_identity_database·거부 효과 0
+통과 OID-LOCK-restore: 42501/so_lock_local_identity_gate·거부 효과 0
+Applying: 20261213133000_initial.sql
+Applied: 20261213133000_initial.sql in 328.823792ms
+Applying: 20261213140000_snapshot_context_and_function_defaults.sql
+Applied: 20261213140000_snapshot_context_and_function_defaults.sql in 6.3695ms
+Applying: 20261213143000_order_retention.sql
+Applied: 20261213143000_order_retention.sql in 122.3645ms
+Applying: 20261214021000_g09_core.sql
+Applied: 20261214021000_g09_core.sql in 50.64425ms
+Applying: 20261214043600_unmatched_cancel.sql
+Applied: 20261214043600_unmatched_cancel.sql in 2.205875ms
+Applying: 20261214060000_unmatched_cancel_evidence.sql
+Applied: 20261214060000_unmatched_cancel_evidence.sql in 645µs
+Applying: 20261214063000_auth_lifecycle.sql
+Applied: 20261214063000_auth_lifecycle.sql in 22.960666ms
+Applying: 20261214090000_supply_cost_intervals.sql
+Applied: 20261214090000_supply_cost_intervals.sql in 3.78575ms
+Applying: 20261214103000_public_order_selection.sql
+Applied: 20261214103000_public_order_selection.sql in 11.016791ms
+Applying: 20261214140000_local_identity.sql
+Applied: 20261214140000_local_identity.sql in 10.007875ms
+Applying: 20261214160000_supplier_templates.sql
+Applied: 20261214160000_supplier_templates.sql in 30.459916ms
+Applying: 20261219010000_read_snapshots.sql
+Applied: 20261219010000_read_snapshots.sql in 26.875833ms
+Applying: 20261219030000_read_snapshot_fingerprint_salt.sql
+Applied: 20261219030000_read_snapshot_fingerprint_salt.sql in 8.883459ms
+$ node scripts/verify-migrations.ts && node scripts/verify-g09-upgrade.ts && node scripts/verify-r58-upgrade.ts && node scripts/verify-r59-upgrade.ts && node scripts/verify-g11-upgrade.ts && node scripts/verify-supply-cost-upgrade.ts && node scripts/verify-public-order-upgrade.ts && node scripts/verify-local-identity-upgrade.ts && node scripts/verify-local-identity-followup.ts --restore && node scripts/verify-supplier-template-upgrade.ts && node scripts/verify-read-snapshot-upgrade.ts
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+13 !== 12
+
+    at file:///Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db/scripts/verify-supplier-template-upgrade.ts:31:10
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 13,
+  expected: 12,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+[ELIFECYCLE] Command failed with exit code 1.
+Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+
+  × "pnpm recursive run" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-94-snapshot-salt/packages/db
+
+
+exit=1
+$ pg_ctl -D /tmp/sellerorder-t27726-t277-94-l9mtdjrm/data stop -m fast
+waiting for server to shut down....... done
+server stopped
+
+exit=0

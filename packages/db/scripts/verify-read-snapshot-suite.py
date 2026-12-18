@@ -11,14 +11,21 @@ import shutil
 parser = argparse.ArgumentParser()
 parser.add_argument("label")
 parser.add_argument("--record", action="store_true")
-parser.add_argument("--v2", action="store_true")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--v2", action="store_true")
+mode.add_argument("--identity-only", action="store_true", help="T277-96 수정 확인용 DB 회귀만 실행")
+mode.add_argument("--product-list-only", action="store_true", help="T277-99 수정 확인용 DB 회귀만 실행")
+mode.add_argument("--migrations-only", action="store_true", help="수정 확인용 빈 DB 이관/보안 down 검사만 실행")
 parser.add_argument("--pg-source", help="깨진 전역 경로 대신 이 PG17 설치의 task 전용 사본 사용")
+parser.add_argument("--task", choices=["T277-89", "T277-94", "T277-96", "T277-99"], default="T277-89")
 args = parser.parse_args()
+assert not args.identity_only or (args.task == "T277-96" and not args.v2)
+assert not args.product_list_only or args.task == "T277-99"
 repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
 if args.v2:
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip(), "V2는 clean source만 허용"
-root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-t27789-", dir="/tmp"))
+root = Path(tempfile.mkdtemp(prefix="sellerorder-t27726-" + args.task.lower() + "-", dir="/tmp"))
 (root / "socket").mkdir()
 env = {**os.environ, "DB_VERIFY_ISOLATED": "1", "EXTERNAL_SERVICES_MODE": "mock", "PGHOST": str(root / "socket")}
 env["GITHUB_STEP_SUMMARY"] = str(root / "static-summary.md")
@@ -38,7 +45,7 @@ if args.pg_source:
     actual_share = subprocess.check_output([str(target_bin / "pg_config"), "--sharedir"], text=True).strip()
     assert Path(actual_share, "postgres.bki").exists(), "task 전용 PG 재배치 실패"
     env["PATH"] = str(target_bin) + os.pathsep + env["PATH"]
-log = repo / f"docs/db/evidence/T277-89-{args.label}.log"
+log = repo / f"docs/db/evidence/{args.task}-{args.label}.log"
 record = log.with_suffix(".json")
 assert not log.exists(), "기존 증거 덮어쓰기 금지"
 head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
@@ -86,10 +93,15 @@ try:
     if args.record:
         run(["pnpm", "--filter", "@sellerorder/db", "db:schema:record"])
         run(["pnpm", "--filter", "@sellerorder/db", "db:types"])
-    if args.v2:
+    if args.migrations_only:
+        fresh("sellerorder_verify_migrations")
+        run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/verify-migrations.ts"])
+    elif args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
     else:
-        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"]:
+        scripts = ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts", "verify-supplier-template-upgrade.ts"] if args.task in ["T277-94", "T277-96", "T277-99"] else []) + (["verify-read-snapshot-identity.ts"] if args.task in ["T277-96", "T277-99"] else [])
+        scripts += (["verify-product-list-snapshot.ts"] if args.task == "T277-99" else [])
+        for script in (["verify-product-list-snapshot.ts"] if args.product_list_only else ["verify-read-snapshot-identity.ts"] if args.identity_only else scripts):
             run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script])
     run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])
     run(["pnpm", "--filter", "@sellerorder/db", "db:types:check"])
@@ -107,4 +119,14 @@ try:
 finally:
     if started:
         run(["pg_ctl", "-D", str(root / "data"), "stop", "-m", "fast"])
+        if args.task in ["T277-96", "T277-99"]:
+            server_log = (root / "postgres.log").read_bytes()
+            observed = {"sha256": hashlib.sha256(server_log).hexdigest(), "bytes": len(server_log),
+                        "identity_marker_occurrences": server_log.count("IDENTITY-원문-검증".encode())}
+            result = json.loads(record.read_text())
+            result["postgres_log_check"] = observed
+            record.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+            with log.open("a") as stream:
+                stream.write("PG 서버 로그 원문 표식 검사: " + json.dumps(observed, ensure_ascii=False) + "\n")
+            assert observed["identity_marker_occurrences"] == 0, "PG 서버 로그에 원문 유출 발견"
     print(log, flush=True)

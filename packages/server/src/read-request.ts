@@ -1,0 +1,94 @@
+import { createHash } from "node:crypto";
+import { ApiError } from "./problem.ts";
+
+export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales";
+export type ProductSort = "urgent_first" | "registered" | "work_priority";
+export type HomeFilter = "urgent" | "today_dispatch" | "remaining_todos";
+export interface ReadQuery {
+  operation: ReadOperation; limit: number; cursor?: string; snapshot?: string; homeFilter?: HomeFilter;
+  q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
+  sort?: ProductSort; from?: string; to?: string;
+  filter?: "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+}
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function readToken(value: string): string {
+  if (!uuid.test(value)) throw new ApiError("INVALID_CURSOR");
+  return value.toLowerCase();
+}
+const fields: Record<ReadOperation, readonly string[]> = {
+  listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
+  getDashboard: ["from", "to"],
+  listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
+  listHomeTasks: ["filter", "scope", "category", "homeSnapshot", "cursor", "limit"],
+  listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
+  listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
+};
+export function readQuery(request: Request, operation: ReadOperation): ReadQuery {
+  const params = new URL(request.url).searchParams;
+  for (const name of params.keys()) if (!fields[operation].includes(name) || params.getAll(name).length !== 1) throw new ApiError("BAD_REQUEST");
+  const result: ReadQuery = { operation, limit: 50 };
+  const limit = params.get("limit");
+  if (limit !== null) {
+    if (!/^[1-9][0-9]?$|^100$/.test(limit)) throw new ApiError("BAD_REQUEST");
+    result.limit = Number(limit);
+  }
+  for (const key of ["cursor", "snapshot", "homeSnapshot", "salesSnapshot"] as const) {
+    const value = params.get(key);
+    if (value !== null) result[key === "cursor" ? "cursor" : "snapshot"] = readToken(value);
+  }
+  for (const key of ["from", "to"] as const) {
+    const value = params.get(key);
+    if (value !== null) {
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) || !Number.isFinite(Date.parse(value))) throw new ApiError("BAD_REQUEST");
+      result[key] = new Date(value).toISOString();
+      if (value.slice(0, 19) !== result[key].slice(0, 19)) throw new ApiError("BAD_REQUEST");
+    }
+  }
+  if (!!result.from !== !!result.to || (result.from && result.from >= result.to!)) throw new ApiError("BAD_REQUEST");
+  const q = params.get("q");
+  if (q !== null) {
+    if (Array.from(q).length > 200) throw new ApiError("BAD_REQUEST");
+    result.q = q.trim().normalize("NFC").toLowerCase();
+    if (!result.q) throw new ApiError("BAD_REQUEST");
+  }
+  const channel = params.get("salesChannel");
+  if (channel !== null) {
+    if (!channel || Array.from(channel).length > 80) throw new ApiError("BAD_REQUEST");
+    result.salesChannel = channel;
+  }
+  const enums = { sort: ["urgent_first", "registered", "work_priority"], groupBy: ["product", "supplier"], homeFilter: ["urgent", "today_dispatch", "remaining_todos"],
+    filter: ["urgent", "remaining_todos"], scope: ["all", "unrelated"], category: ["발주·상품", "송장", "연결·실행기", "클레임"] } as const;
+  for (const key of ["sort", "groupBy", "homeFilter", "filter", "scope", "category"] as const) {
+    const value = params.get(key);
+    if (value !== null) {
+      if (!(enums[key] as readonly string[]).includes(value)) throw new ApiError("BAD_REQUEST");
+      Object.assign(result, { [key]: value });
+    }
+  }
+  if (operation === "listHomeTasks") {
+    if (!result.filter) throw new ApiError("BAD_REQUEST");
+    result.scope ??= "all";
+  }
+  if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
+  return result;
+}
+export const digest = (value: unknown): Buffer => createHash("sha256").update(JSON.stringify(value)).digest();
+/** The caller always supplies the current normalized request; a stored hash is never input. */
+export function readFingerprint(query: ReadQuery, salt: Buffer, scope: string | null, period: { from: string; to: string } | null, sort: ProductSort | null): Buffer {
+  if (salt.byteLength !== 32) throw new ApiError("INVALID_CURSOR");
+  const canonical = JSON.stringify(["sellerOrder.read-request", 2, query.operation, scope, query.q ?? null,
+    period?.from ?? null, period?.to ?? null, query.salesChannel ?? null, query.groupBy ?? null, sort, query.homeFilter ?? null,
+    query.filter ?? null, query.scope ?? null, query.category ?? null]);
+  return createHash("sha256").update("sellerOrder.read-request.v2", "utf8").update(Buffer.from([0])).update(salt).update(canonical, "utf8").digest();
+}
+export function kstPeriod(asOf: string): { from: string; to: string; timezone: "Asia/Seoul"; basis: "payment_confirmed_at" } {
+  const date = new Date(Date.parse(asOf) + 9 * 3_600_000).toISOString().slice(0, 10);
+  const start = Date.parse(`${date}T00:00:00+09:00`);
+  return { from: new Date(start - 29 * 86_400_000).toISOString(), to: new Date(start + 86_400_000).toISOString(), timezone: "Asia/Seoul", basis: "payment_confirmed_at" };
+}
+/** Unicode scalar comparison: locale and UTF-16 surrogate ordering are not the API contract. */
+export function scalarCompare(a: string, b: string): number {
+  const left = Array.from(a, char => char.codePointAt(0)!), right = Array.from(b, char => char.codePointAt(0)!);
+  for (let i = 0; i < Math.min(left.length, right.length); i++) if (left[i] !== right[i]) return left[i]! - right[i]!;
+  return left.length - right.length;
+}

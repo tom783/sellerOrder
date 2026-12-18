@@ -1,0 +1,172 @@
+import { sql, type Selectable } from "kysely";
+import type { Database } from "@sellerorder/db";
+import type { TenantContext } from "./transaction.ts";
+import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
+import { safeInteger, type Coverage, type ProductFact, type S } from "./read-model.ts";
+
+type Row<K extends keyof Database> = Selectable<Database[K]>;
+export const iso = (value: Date | string | null): string | null => value === null ? null : new Date(value).toISOString();
+export const category = (value: string): S["HomeTaskCategory"] | undefined => ({ "발주": "발주·상품", "상품": "발주·상품", "발주·상품": "발주·상품", "송장": "송장", "연결": "연결·실행기", "실행기": "연결·실행기", "연결·실행기": "연결·실행기", "클레임": "클레임" } as Record<string, S["HomeTaskCategory"]>)[value];
+export const isUrgent = (row: Row<"exceptions">): boolean => row.state === "긴급" || row.immediate_action;
+
+export interface SourceFacts {
+  asOf: string; visibility: Buffer; products: ProductFact[];
+  options: Row<"sale_options">[]; listings: Row<"sales_listings">[]; sources: Row<"sales_sources">[];
+  mappings: Row<"mapping_rules">[]; connections: Row<"channel_connections">[];
+  exceptions: Row<"exceptions">[]; targets: Row<"exception_targets">[];
+  coverage: { products: Coverage; tasks: Coverage; dispatches: Coverage; sales: Coverage };
+}
+
+/** Stateless repository shared by the product, dashboard and subsequent home readers. */
+export class ReadSourceRepository {
+  async load(context: TenantContext): Promise<SourceFacts> {
+    const { tx } = context;
+    const asOf = (await sql<{ now: Date }>`select transaction_timestamp() as now`.execute(tx)).rows[0]!.now.toISOString();
+    const products = await tx.selectFrom("products").selectAll()
+      .select(sql<string>`to_char(products.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as("registered_sort_at")).orderBy("id").execute();
+    const options = await tx.selectFrom("sale_options").selectAll().orderBy("id").execute();
+    const listings = await tx.selectFrom("sales_listings").selectAll().orderBy("id").execute();
+    const sources = await tx.selectFrom("sales_sources").selectAll().orderBy("id").execute();
+    const mappings = await tx.selectFrom("mapping_rules").selectAll().orderBy("id").execute();
+    const connections = await tx.selectFrom("channel_connections").selectAll().orderBy("id").execute();
+    const checkpoints = await tx.selectFrom("collection_checkpoints as c").innerJoin("execution_scopes as s", "s.id", "c.scope_id")
+      .select(["c.id", "s.connection_id", "c.operation_kind", "c.last_complete_until", "c.window_from", "c.window_to", "c.last_success_at", "c.last_observed_at"]).orderBy("c.id").execute();
+    // No recipient value/ciphertext enters this repository, response, snapshot or log.
+    const masked = await tx.selectFrom("order_recipients").select("order_item_id")
+      .where(eb => eb.or([eb("masked_at", "is not", null), eb("mask_due_at", "<=", sql<Date>`clock_timestamp()`)]))
+      .orderBy("order_item_id").execute();
+    const activeSources = sources.filter(s => s.retired_at === null);
+    const activeSourceIds = new Set(activeSources.map(s => s.id));
+    const activeListings = listings.filter(l => l.retired_at === null && activeSourceIds.has(l.sales_source_id));
+    const activeOptions = options.filter(o => o.retired_at === null);
+    const activeProducts = products.filter(p => p.retired_at === null);
+    const productIds = new Set(activeProducts.map(p => p.id));
+    const activeMappings = mappings.filter(m => m.retired_at === null);
+    const exceptions = await tx.selectFrom("exceptions").selectAll().where("resolved_at", "is", null)
+      .where("state", "in", ["열림", "긴급", "담당중", "미룸"]).orderBy("id").execute();
+    const targets = await tx.selectFrom("exception_targets").selectAll().orderBy("id").execute();
+    const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id"]).execute();
+    const optionById = new Map(options.map(o => [o.id, o]));
+    const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
+    const schedule = await tx.selectFrom("schedule_slots").selectAll().execute();
+    const definitions = await tx.selectFrom("product_schedules").selectAll().execute();
+    const byOperation = (operations: readonly string[]): Coverage => {
+      const remote = activeSources.filter(s => s.kind === "toss");
+      if (!remote.length) return { state: "complete", asOf, stale: false };
+      const required = remote.flatMap(s => {
+        const connection = connections.find(c => c.sales_source_id === s.id);
+        return operations.map(operation => ({ connection, checkpoint: checkpoints.find(c => c.connection_id === connection?.id && c.operation_kind === operation) }));
+      });
+      const observed = required.flatMap(r => r.checkpoint?.last_success_at ? [r.checkpoint.last_success_at] : []);
+      // A completed historical window stays known/stale. A partial window is not confirmed zero.
+      const complete = required.every(r => r.checkpoint?.last_complete_until !== null && r.checkpoint?.last_complete_until !== undefined &&
+        r.checkpoint.last_success_at !== null && (r.checkpoint.window_to === null || r.checkpoint.last_complete_until >= r.checkpoint.window_to));
+      const stale = required.some(r => !r.connection || !["연결됨", "만료임박"].includes(r.connection.state) || r.connection.revoked_at !== null ||
+        !r.checkpoint?.last_success_at || (r.checkpoint.last_observed_at !== null && r.checkpoint.last_observed_at > r.checkpoint.last_success_at));
+      return { state: complete ? "complete" : observed.length ? "partial" : "uncollected",
+        asOf: observed.length ? new Date(Math.min(...observed.map(d => d.getTime()))).toISOString() : null, stale: !complete || stale };
+    };
+    const coverage = { products: byOperation(["product.list"]), tasks: byOperation(["product.list", "order.collect", "claim.read"]),
+      dispatches: byOperation(["order.collect", "claim.read"]), sales: byOperation(["order.collect", "claim.read"]) };
+    // Only current access/active/redaction and coverage boundaries invalidate a snapshot.
+    // Adding data or changing amounts/names does not re-sort its stored population.
+    const visibility = digest(["owner-read-v1", products.filter(p => p.retired_at !== null).map(p => p.id),
+      options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
+      sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
+      mappings.filter(m => m.retired_at !== null).map(m => m.id),
+      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale])]);
+    const optionsByProduct = new Map<string, typeof activeOptions>();
+    for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
+    const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));
+    const listingIdsByProduct = new Map<string, Set<string>>();
+    for (const mapping of activeMappings) {
+      const option = optionById.get(mapping.sale_option_id);
+      if (!option || option.retired_at !== null || !listingById.has(mapping.listing_id)) continue;
+      const ids = listingIdsByProduct.get(option.product_id) ?? new Set<string>(); ids.add(mapping.listing_id); listingIdsByProduct.set(option.product_id, ids);
+    }
+    const exceptionById = new Map(exceptions.map(e => [e.id, e])), exceptionIdsByProduct = new Map<string, Set<string>>();
+    for (const target of targets) {
+      const product = target.order_item_id ? itemProduct.get(target.order_item_id) : undefined;
+      if (!product || !exceptionById.has(target.exception_id)) continue;
+      const ids = exceptionIdsByProduct.get(product) ?? new Set<string>(); ids.add(target.exception_id); exceptionIdsByProduct.set(product, ids);
+    }
+    const definitionById = new Map(definitions.map(d => [d.id, d])), slotsBySchedule = new Map<string, Set<string>>();
+    for (const slot of schedule) { const times = slotsBySchedule.get(slot.schedule_id) ?? new Set<string>(); times.add(slot.local_time.slice(0, 5)); slotsBySchedule.set(slot.schedule_id, times); }
+    const catalog: ProductFact[] = activeProducts.map(p => {
+      const ownOptions = optionsByProduct.get(p.id) ?? [];
+      const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
+      const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
+      const definition = p.default_schedule_id ? definitionById.get(p.default_schedule_id) : undefined;
+      return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.registered_sort_at,
+        lastCheckedAt: ownListings.some(l => l.observed_at) ? new Date(Math.min(...ownListings.flatMap(l => l.observed_at ? [l.observed_at.getTime()] : []))).toISOString() : null,
+        optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => sourceById.get(l.sales_source_id)!.label))].sort(scalarCompare),
+        supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
+        todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
+    });
+    return { asOf, visibility, products: catalog.filter(p => productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
+      mappings: activeMappings, connections, exceptions, targets, coverage };
+  }
+
+  async revenue(context: TenantContext, facts: SourceFacts, period: S["Period"], productIds?: string[], channel?: string): Promise<Map<string, S["Revenue"]>> {
+    const rows = (await sql<{ product_id: string | null; amount: string | null; cost: string | null; difference: string | null; unknown: string; missing: string; canceled: string; returned: string }>`
+      with facts as (
+        select opt.product_id, i.cancel_confirmed_at, i.return_confirmed_at,
+          -- R157: the nullable text column has no approved producer/value registry yet.
+          -- A non-NULL arbitrary basis is not evidence of a confirmed line-total formula.
+          null::numeric as amount,
+          c.amount_krw * i.quantity::numeric as cost
+        from order_items i join orders o on o.seller_id=i.seller_id and o.id=i.order_id
+        join sales_sources src on src.seller_id=o.seller_id and src.id=o.sales_source_id
+        left join sale_options opt on opt.seller_id=i.seller_id and opt.id=i.sale_option_id
+        left join lateral so_option_cost_at(i.sale_option_id, case when src.kind='toss' then o.ordered_at else o.paid_at end) c on true
+        where o.seller_id=${context.sellerId}::uuid and o.paid_at is not null and i.external_order_type<>'EXCHANGE_REPLACEMENT'
+          and (case when src.kind='toss' then o.ordered_at else o.paid_at end)>=${period.from}::timestamptz
+          and (case when src.kind='toss' then o.ordered_at else o.paid_at end)<${period.to}::timestamptz
+          ${productIds ? sql`and opt.product_id=any(${productIds}::uuid[])` : sql``}
+          ${channel ? sql`and src.label=${channel}` : sql``}
+      ) select product_id,
+        sum(amount) filter(where cancel_confirmed_at is null and return_confirmed_at is null)::text as amount,
+        sum(cost) filter(where amount is not null and cost is not null and cancel_confirmed_at is null and return_confirmed_at is null)::text as cost,
+        sum(amount-cost) filter(where amount is not null and cost is not null and cancel_confirmed_at is null and return_confirmed_at is null)::text as difference,
+        count(*) filter(where amount is null and cancel_confirmed_at is null and return_confirmed_at is null)::text as unknown,
+        count(*) filter(where amount is not null and cost is null and cancel_confirmed_at is null and return_confirmed_at is null)::text as missing,
+        count(*) filter(where cancel_confirmed_at is not null)::text as canceled,
+        count(*) filter(where return_confirmed_at is not null)::text as returned from facts group by product_id`.execute(context.tx)).rows;
+    const money = (amount: string | null) => amount === null ? null : { amount: safeInteger(amount), currency: "KRW" as const };
+    const result = new Map<string, S["Revenue"]>();
+    const aggregate = (parts: typeof rows): S["Revenue"] => {
+      const sum = (key: "amount" | "cost" | "difference") => {
+        const values = parts.flatMap(r => r[key] === null ? [] : [BigInt(r[key]!)]);
+        if (values.length) return money(values.reduce((a, b) => a + b, 0n).toString());
+        // No eligible sales is a confirmed zero only for complete coverage.
+        return key === "amount" && !parts.some(r => Number(r.unknown)) && facts.coverage.sales.state === "complete" ? money("0") : null;
+      };
+      const count = (key: "unknown" | "missing" | "canceled" | "returned") => safeInteger(parts.reduce((n, r) => n + BigInt(r[key]), 0n));
+      return { period, asOf: facts.asOf, salesAmount: sum("amount"), supplyCostAmount: sum("cost"), salesLessSupplyCost: sum("difference"),
+        unknownAmountCount: count("unknown"), missingCostSaleCount: count("missing"), cancelCount: count("canceled"), returnCount: count("returned"), stale: facts.coverage.sales.stale };
+    };
+    for (const id of productIds ?? facts.products.map(p => p.id)) result.set(id, aggregate(rows.filter(r => r.product_id === id)));
+    result.set("seller", aggregate(rows));
+    return result;
+  }
+
+  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string): Promise<void> {
+    const result = await this.revenue(context, facts, kstPeriod(facts.asOf), undefined, channel);
+    for (const product of facts.products) product.workRevenue = result.get(product.id)!;
+  }
+
+  connectionRows(facts: SourceFacts): { identity: S["ListingConnectionIdentity"]; members: Row<"sales_listings">[]; source: Row<"sales_sources"> }[] {
+    const groups = new Map<string, Row<"sales_listings">[]>();
+    for (const listing of facts.listings) {
+      const key = JSON.stringify([listing.sales_source_id, listing.external_product_id === null ? "raw_name" : "external_id", listing.external_product_id ?? listing.product_name_raw, listing.option_text_raw]);
+      const group = groups.get(key) ?? []; group.push(listing); groups.set(key, group);
+    }
+    return [...groups.values()].filter(g => g.some(l => ["발견됨", "제안있음"].includes(l.mapping_state))).map(members => {
+      members.sort((a, b) => scalarCompare(a.id, b.id)); const l = members[0]!;
+      return { members, source: facts.sources.find(s => s.id === l.sales_source_id)!, identity: l.external_product_id === null
+        ? { kind: "product_name" as const, externalProductId: null, productNameRaw: l.product_name_raw, optionText: l.option_text_raw }
+        : { kind: "external_product_id" as const, externalProductId: l.external_product_id, productNameRaw: null, optionText: l.option_text_raw } };
+    }).sort((a, b) => scalarCompare(a.source.id, b.source.id) || scalarCompare(a.identity.kind, b.identity.kind) ||
+      scalarCompare(a.identity.externalProductId ?? a.identity.productNameRaw!, b.identity.externalProductId ?? b.identity.productNameRaw!) || scalarCompare(a.identity.optionText, b.identity.optionText));
+  }
+}

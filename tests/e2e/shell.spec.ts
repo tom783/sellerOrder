@@ -344,13 +344,20 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
   await expect(page.getByText("수수료·배송비 빼기 전", { exact: true })).toBeVisible();
 });
 
-test("실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다", async ({ page }) => {
+test("DB가 없는 실제 읽기 API는503과 기존 오류 표시를 반환하고 허위 숫자를 만들지 않는다", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
   await expect(page.locator(".work-content .read-status[role=alert]")).toContainText("지금 할 일");
   await expect(page.locator(".metric-value")).toHaveCount(0);
 
+  // The smoke runner deliberately clears DATABASE_URL. An implemented owner route
+  // therefore fails closed with503, while the dedicated PG HTTP suite covers200.
+  const response = page.waitForResponse(response => new URL(response.url()).pathname === "/v1/products");
   await page.goto("/products");
-  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert")).toContainText("불러올 수 없습니다");
+  const unavailable = await response;
+  expect(unavailable.status()).toBe(503);
+  expect(await unavailable.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert")).toContainText("정보를 불러오지 못했습니다.");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("button", { name: "다시 시도" })).toBeVisible();
   await capture(page, "state-real-api-error.png");
 });

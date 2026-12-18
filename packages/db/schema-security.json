@@ -47,6 +47,18 @@
     {
       "file": "20261219010000_read_snapshots.sql",
       "sha256": "71a8aa8eea9e804d2000793cda92de8e584c4f9fc66801165062f730e38f1eaf"
+    },
+    {
+      "file": "20261219030000_read_snapshot_fingerprint_salt.sql",
+      "sha256": "48ca349b729d93c22b74766b745d7a3e0d39f929588e4d89c927adf17e509f94"
+    },
+    {
+      "file": "20261219040000_read_snapshot_connection_identity.sql",
+      "sha256": "e1f1aef631d8143a274938e31a4695ace3d651de13cc269f0d505c8dccd2abd4"
+    },
+    {
+      "file": "20261219050000_product_list_snapshots.sql",
+      "sha256": "4613430c394fd46ea6de296f17f5a588aa62c5747c8e1c0d30718c54cee5cf1d"
     }
   ],
   "schema": [
@@ -854,6 +866,16 @@
       ]
     },
     {
+      "relname": "read_snapshot_product_list_items",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "read_snapshot_products",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -879,7 +901,7 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_app=a/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1588,6 +1610,90 @@
       "attname": "retention_policy_revision",
       "acl": [
         "sellerorder_cleanup=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "id",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "seller_id",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "snapshot_id",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "kind",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "expires_at",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "forget_at",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "scope_token_id",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "period_from",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "period_to",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "sort",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "after_position",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_tokens",
+      "attname": "request_fingerprint_version",
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner"
       ]
     }
   ],
