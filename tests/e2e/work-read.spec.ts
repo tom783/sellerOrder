@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { connectionRows, connectionSummary, dashboard, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
+import { connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -112,10 +112,10 @@ test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면
   await expect(page.locator(".work-content")).not.toContainText("청송 부사 사과");
 });
 
-test("홈과 모든 메뉴 배지는 표시 배열과 독립인 같은 counts를 공유한다", async ({ page }) => {
+test("홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 보존된다", async ({ page }) => {
   let reads = 0; await page.route("**/v1/dashboard?*", route => { reads++; return route.fulfill({ json: dashboard }); });
-  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
-  await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toContainText("보낼 170 · 보냄 80");
+  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
+  await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toContainText("보낼 63 · 보냄 62");
   for (const name of ["제품", "판매", "설정", "검색", "홈"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
     await expect(page.locator("#home-badge")).toContainText("103");
@@ -125,14 +125,20 @@ test("홈과 모든 메뉴 배지는 표시 배열과 독립인 같은 counts를
 
 test("홈의 구 응답·확인된 0·미수집·전날 snapshot은 구분된다", async ({ page }) => {
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: legacyDashboard }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ status: 404, json: problem("NOT_FOUND", 404) }));
   await page.goto("/"); await expect(page.locator(".metric-unknown")).toHaveText(["미지원", "미지원", "미지원"]);
   const knownZero = { ...dashboard, counts: { urgent: { ...dashboard.counts.urgent, value: 0 }, otherTodos: { ...dashboard.counts.otherTodos, value: 0 }, todayDispatch: { ...dashboard.counts.todayDispatch, total: 0, toSend: 0, sent: 0 } } };
+  const zeroHome = { ...homeSummary, urgent: { ...homeSummary.urgent, value: 0 }, remainingTodos: { ...homeSummary.remainingTodos, value: 0 }, remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, { ...homeSummary.urgent, value: 0 }])), todayDispatch: { ...homeSummary.todayDispatch, total: 0, toSend: 0, sent: 0 } };
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: zeroHome }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: knownZero })); await page.reload();
   await expect(page.locator(".metric-value")).toHaveText(["0", "0", "0"]);
   await expect(page.locator("#home-badge")).toContainText("0");
   const unknown = { value: null, state: "uncollected", asOf: null, stale: true };
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, taskCoverage: "uncollected", dispatchCoverage: "uncollected", urgent: unknown, remainingTodos: unknown, unrelatedUrgent: unknown, unrelatedRemaining: unknown,
+    remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, unknown])), todayDispatch: { ...homeSummary.todayDispatch, total: null, toSend: null, sent: null, state: "uncollected", asOf: null, stale: true } } }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: { urgent: unknown, otherTodos: unknown, todayDispatch: { ...dashboard.counts.todayDispatch, total: null, toSend: null, sent: null, state: "uncollected", asOf: null, stale: true } } } })); await page.reload();
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중"]);
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...zeroHome, todayDispatch: { ...zeroHome.todayDispatch, date: "2026-12-15", asOf: "2026-12-15T01:00:00Z", stale: true } } }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...knownZero, asOf: "2026-12-16T01:00:00Z", counts: { ...knownZero.counts, todayDispatch: { ...knownZero.counts.todayDispatch, stale: true } } } })); await page.reload();
   await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "발주 (이전 기준)", exact: true })).toContainText("2026-12-15 기준");
@@ -178,7 +184,8 @@ test("구 상품 응답과 공급자 오류는 미지원·권한·실패로 표�
   await expect(page.locator(".index-summary")).toContainText("작업 우선 정렬 정보 미지원");
   await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText("다음 발주 정보 미지원");
   await page.route("**/v1/dashboard?*", route => route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }));
-  await page.goto("/"); await expect(page.locator(".work-content [role=alert]")).toContainText("볼 권한이 없습니다");
+  await page.route("**/v1/home/summary", route => route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }));
+  await page.goto("/"); await expect(page.locator(".work-content > [role=alert]").filter({ hasText: "지금 할 일" })).toContainText("볼 권한이 없습니다");
   await expect(page.locator("#home-badge")).toContainText("확인 불가");
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await page.route("**/v1/orders?*", route => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }));

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { dashboard, fixtureApi, problem, productPage, products } from "./fixtures.ts";
+import { dashboard, homeSummary, fixtureApi, problem, productPage, products } from "./fixtures.ts";
 
 async function capture(page: Page, name: string) {
   if (!process.env.E2E_CAPTURE_DIR) return;
@@ -40,7 +40,7 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
 
 test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".metric-value").first().evaluate(element => {
     const style = getComputedStyle(element);
@@ -185,9 +185,9 @@ test("등록된 상품 없음과 검색 결과 없음을 구분한다", async ({
 test("느린 응답 동안 수치를 0으로 만들지 않는다", async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/v1/dashboard?*", async route => { await gate; await route.fulfill({ json: dashboard }); });
+  await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: homeSummary }); });
   await page.goto("/");
-  await expect(page.getByRole("status")).toContainText("불러오는 중");
+  await expect(page.locator(".work-content > [role=status]")).toContainText("불러오는 중");
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await capture(page, "state-loading.png");
   release(); await expect(page.locator(".metric-value")).toHaveCount(3);
@@ -344,7 +344,7 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
 test("실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
-  await expect(page.locator(".work-content .read-status[role=alert]")).toContainText("지금 할 일");
+  await expect(page.locator(".work-content > .read-status[role=alert]").filter({ hasText: "지금 할 일" })).toContainText("지금 할 일");
   await expect(page.locator(".metric-value")).toHaveCount(0);
 
   await page.goto("/products");

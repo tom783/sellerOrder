@@ -57,7 +57,8 @@ export function indexQuery(search: URLSearchParams, query = "") {
 export function workHref(path: string, search: URLSearchParams, productId: string | null) {
   const result = new URLSearchParams(search);
   result.delete("cursor");
-  result.delete("q"); result.delete("snapshot");
+  result.delete("q"); result.delete("snapshot"); result.delete("homeSnapshot"); result.delete("salesSnapshot");
+  if (path !== "/") result.delete("homeFilter");
   if (!path.startsWith("/sales/")) result.delete("productId");
   if (productId && workRoute(path).productId === null) result.set("product", productId);
   else result.delete("product");

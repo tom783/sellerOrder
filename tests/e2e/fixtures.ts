@@ -1,3 +1,4 @@
+import { summary as contractHomeSummary, taskPage as contractTaskPage, dispatchPage as contractDispatchPage } from "../../packages/server/test/fixtures/home-filter.ts";
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 
@@ -58,16 +59,33 @@ export const connectionRows = Array.from({ length: 37 }, (_, index) => ({ id: `r
 export function problem(code: string, status: number, retryable = false) {
   return { type: "about:blank", title: code, code, status, retryable, traceId: "synthetic-shell-smoke" };
 }
+export const homeSummary = { ...contractHomeSummary, connectionSummary: { ...connectionSummary, asOf: contractHomeSummary.asOf } };
+export const homeSales = {
+  snapshot: "synthetic-sales-snapshot", asOf, scope: "visible_products", period: revenue.period, sort: "urgent_first", productCount: observation(products.length), coverage: "complete",
+  totals: { ...revenue, unknownAmountCount: products.length, missingCostSaleCount: products.length },
+  items: products.map(product => ({ productId: product.id, productName: product.name, coverage: "complete", revenue: product.revenue, lastCheckedAt: product.lastCheckedAt })), nextCursor: null, hasMore: false,
+} satisfies components["schemas"]["HomeProductSalesPage"];
 export async function fixtureApi(page: Page) {
   await page.route("**/v1/products/*", route => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!);
     const product = products.find(item => item.id === id);
     return route.fulfill(product ? { json: product } : { status: 404, json: problem("NOT_FOUND", 404) });
   });
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
+  await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: homeSales }));
+  await page.route("**/v1/home/tasks?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");
+    return route.fulfill({ json: { ...data, items: data.items.map(task => ({ ...task, products: task.products.map((product, index) => ({ ...product, productId: products[index % products.length]!.id, productName: products[index % products.length]!.name })) })) } });
+  });
+  await page.route("**/v1/home/dispatches?*", route => route.fulfill({ json: contractDispatchPage(new URL(route.request().url()).searchParams.has("cursor") ? 100 : 0) }));
   await page.route("**/v1/products?*", async route => {
-    const query = new URL(route.request().url()).searchParams.get("q");
+    const params = new URL(route.request().url()).searchParams;
+    const query = params.get("q");
     const items = query ? products.filter(item => item.name.includes(query)) : products;
-    await route.fulfill({ json: { ...productPage, items } });
+    await route.fulfill({ json: { ...productPage, items, ...(params.has("homeFilter") ? { asOf: homeSummary.asOf, connectionSummary: homeSummary.connectionSummary,
+      homeSelection: { filter: params.get("homeFilter"), snapshot: homeSummary.snapshot, asOf: homeSummary.asOf, date: homeSummary.todayDispatch.date, coverage: "complete", total: { ...observation(items.length), asOf: homeSummary.asOf },
+        unrelatedTodos: params.get("homeFilter") === "today_dispatch" ? null : params.get("homeFilter") === "urgent" ? homeSummary.unrelatedUrgent : homeSummary.unrelatedRemaining } } : {}) } });
   });
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: dashboard }));
   await page.route("**/v1/orders?*", route => {

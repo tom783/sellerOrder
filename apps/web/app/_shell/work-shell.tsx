@@ -7,7 +7,8 @@ import { ProductIndex } from "./product-index.tsx";
 import { MenuIcon } from "./menu-icon.tsx";
 import { useProductIndex } from "./use-product-index.ts";
 import { useApiRead } from "./use-api-read.ts";
-import { dashboardSchema, headerMetrics } from "./api.ts";
+import { dashboardSchema, headerMetrics, homeFilterSchema, ReadFailure, type HomeFilter } from "./api.ts";
+import { homeSummarySchema } from "./home-api.ts";
 import { WorkDataContext } from "./work-data.tsx";
 
 export function WorkShell({ children }: { children: ReactNode }) {
@@ -19,15 +20,31 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const selectedId = route.productId ?? search.get("product");
   const [productQuery, setProductQuery] = useState("");
   const [connectionSnapshot, setConnectionSnapshot] = useState<string>();
-  const products = useProductIndex(indexQuery(params, productQuery).toString());
+  const home = useApiRead(route.section === "home" ? "/v1/home/summary" : null, homeSummarySchema);
+  const parsedFilter = homeFilterSchema.safeParse(search.get("homeFilter"));
+  const homeFilter = route.section === "home" && parsedFilter.success ? parsedFilter.data : null;
+  const [homeTaskScope, setHomeTaskScope] = useState<"all" | "unrelated">("all");
+  const setHomeFilter = (value: HomeFilter | null) => {
+    const next = new URLSearchParams(search);
+    for (const key of ["cursor", "snapshot", "homeSnapshot", "salesSnapshot"]) next.delete(key);
+    if (value) next.set("homeFilter", value); else next.delete("homeFilter");
+    setHomeTaskScope("all");
+    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+  };
+  const productParams = indexQuery(params, productQuery);
+  if (homeFilter && home.state.status === "ready") {
+    productParams.set("homeFilter", homeFilter);
+    productParams.set("homeSnapshot", home.state.data.snapshot);
+  }
+  const products = useProductIndex(productParams.toString(), !homeFilter || home.state.status === "ready", homeFilter ? home.retry : undefined);
   const period = new URLSearchParams();
   for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
   const dashboard = useApiRead(`/v1/dashboard?${period}`, dashboardSchema);
   const urgent = dashboard.state.status === "ready" ? headerMetrics(dashboard.state.data)[0] : undefined;
   useEffect(() => {
     const safe = new URLSearchParams(search);
-    if (["q", "cursor", "snapshot"].some(key => safe.has(key))) {
-      for (const key of ["q", "cursor", "snapshot"]) safe.delete(key);
+    if (["q", "cursor", "snapshot", "homeSnapshot", "salesSnapshot"].some(key => safe.has(key))) {
+      for (const key of ["q", "cursor", "snapshot", "homeSnapshot", "salesSnapshot"]) safe.delete(key);
       router.replace(`${pathname}${safe.size ? `?${safe}` : ""}`, { scroll: false });
     }
   }, [pathname, search, router]);
@@ -35,7 +52,9 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const href = (path: string) => workHref(path, params, selectedId);
   const subpages = route.section === "products" || route.section === "sales" || route.section === "settings" ? sectionPages[route.section] : [];
   const f12Exception = pathname === "/" || pathname === "/products" || (route.productId !== null && /^\/products\/[^/]+$/.test(pathname));
-  return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot }}>
+  const selection = homeFilter && home.state.status === "ready" ? products.state.status === "ready" && products.state.data.homeSelection : undefined;
+  const selectionMismatch = homeFilter && products.state.status === "ready" && (!selection || selection.filter !== homeFilter || home.state.status !== "ready" || selection.snapshot !== home.state.data.snapshot || selection.asOf !== home.state.data.asOf);
+  return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home, homeFilter, setHomeFilter, homeTaskScope, setHomeTaskScope }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
     {/* R136: 오너 6회 좁은 화면 결정 반영 때 F12 임시 예외를 해제한다. */}
     <div className="work-shell" data-qa-allow={f12Exception ? "F12" : undefined}>
@@ -46,11 +65,15 @@ export function WorkShell({ children }: { children: ReactNode }) {
           {route.section === item.id && subpages.length > 0 && <nav className="section-menu" aria-label={`${item.label} 메뉴`}>{subpages.map(page => <Link key={page.href} onClick={() => { if (page.href === "/products/mapping") setConnectionSnapshot(undefined); }} href={href(page.href)} aria-current={pathname === page.href ? "page" : undefined}>{page.label}</Link>)}</nav>}
         </div>)}</nav>
       </aside>
-      <ProductIndex state={products.state} query={productQuery} selectedId={selectedId} visible={route.section === "home" || route.section === "products"} notice={products.notice}
+      <ProductIndex state={selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state} query={productQuery} selectedId={selectedId} visible={route.section === "home" || route.section === "products"} notice={products.notice}
+        homeFilter={homeFilter} onClearFilter={() => setHomeFilter(null)} onUnrelated={() => {
+          setHomeTaskScope("unrelated");
+          if (selectedId) router.replace(workHref("/", params, null), { scroll: false });
+        }}
         onConnections={snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); }}
         productHref={id => route.section === "home" ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`)} onSearch={value => {
           setProductQuery(value);
-        }} onRetry={products.retry} onLoadMore={products.loadMore} pageStatus={products.pageStatus} />
+        }} onRetry={homeFilter ? home.retry : products.retry} onLoadMore={products.loadMore} pageStatus={products.pageStatus} />
       <main id="work-content" className={`work-area work-area-${route.section}`} tabIndex={-1}>
         {!route.productId && route.section !== "home" && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label} / {route.title}</p></div>}
         {!route.productId && route.section !== "home" && <h1>{route.title}</h1>}

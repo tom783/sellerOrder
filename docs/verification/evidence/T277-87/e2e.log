@@ -1,0 +1,136 @@
+$ node scripts/e2e-smoke.ts
+$ next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 69ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 288ms
+  Running TypeScript ...
+  Finished TypeScript in 1349ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/13) ...
+  Generating static pages using 9 workers (3/13) 
+  Generating static pages using 9 workers (6/13) 
+  Generating static pages using 9 workers (9/13) 
+✓ Generating static pages using 9 workers (13/13) in 158ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /connections
+├ ƒ /health
+├ ƒ /orders
+├ ○ /products
+├ ƒ /products/[id]
+├ ƒ /products/[id]/fulfillment
+├ ƒ /products/[id]/sales
+├ ○ /products/fulfillment
+├ ○ /products/mapping
+├ ○ /products/suppliers
+├ ○ /products/templates
+├ ƒ /purchases
+├ ƒ /sales/[[...view]]
+├ ○ /search
+├ ƒ /settings/[[...view]]
+├ ƒ /shop
+└ ƒ /v1/[...path]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Running 39 tests using 1 worker, shard 1 of 2
+
+Running 38 tests using 1 worker, shard 2 of 2
+
+
+(node:29133) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:29134) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › tests/e2e/shell.spec.ts:64:1 › 홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다 (873ms)
+  ✓   1 [chromium] › tests/e2e/home-filters.spec.ts:27:1 › 세 숫자 선택·같은 숫자 해제·풀기는 서버 조건과 선택 상태를 함께 바꾼다 (1.6s)
+  ✓   2 [chromium] › tests/e2e/home-filters.spec.ts:51:1 › 오늘 발주에서 무관 줄만 숨기고 전체 연결 필요는 유지한다 (568ms)
+  ✓   2 [chromium] › tests/e2e/shell.spec.ts:76:1 › 상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다 (1.5s)
+  ✓   3 [chromium] › tests/e2e/home-filters.spec.ts:65:1 › 가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목록·판매 현황을 줄이지 않는다 (579ms)
+  ✓   3 [chromium] › tests/e2e/shell.spec.ts:97:1 › 상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다 (409ms)
+  ✓   4 [chromium] › tests/e2e/shell.spec.ts:109:1 › 키보드로 상품을 선택하고 본문으로 이동한다 (365ms)
+  ✓   4 [chromium] › tests/e2e/home-filters.spec.ts:87:1 › 판매 금액의 확인0·미확인·공급가 부분집합과 전체125상품 합계를 보존한다 (499ms)
+  ✓   5 [chromium] › tests/e2e/shell.spec.ts:119:1 › 승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다 (313ms)
+  ✓   5 [chromium] › tests/e2e/home-filters.spec.ts:109:1 › 선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 상품 상세를 푼다 (399ms)
+  ✓   6 [chromium] › tests/e2e/shell.spec.ts:138:1 › 시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다 (308ms)
+  ✓   6 [chromium] › tests/e2e/home-filters.spec.ts:118:39 › 홈 요약 401는 필터를 비활성화하고 허위0을 만들지 않는다 (328ms)
+  ✓   7 [chromium] › tests/e2e/shell.spec.ts:164:1 › 상품 검색은 탭 메모리에서만 유지하고 직접 접속한 상품을 표시한다 (422ms)
+  ✓   7 [chromium] › tests/e2e/home-filters.spec.ts:118:39 › 홈 요약 403는 필터를 비활성화하고 허위0을 만들지 않는다 (335ms)
+  ✓   8 [chromium] › tests/e2e/shell.spec.ts:175:1 › 등록된 상품 없음과 검색 결과 없음을 구분한다 (247ms)
+  ✓   8 [chromium] › tests/e2e/home-filters.spec.ts:118:39 › 홈 요약 503는 필터를 비활성화하고 허위0을 만들지 않는다 (324ms)
+  ✓   9 [chromium] › tests/e2e/shell.spec.ts:185:1 › 느린 응답 동안 수치를 0으로 만들지 않는다 (265ms)
+  ✓   9 [chromium] › tests/e2e/home-filters.spec.ts:126:1 › 공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는다 (274ms)
+  ✓  10 [chromium] › tests/e2e/shell.spec.ts:197:3 › 401 API 실패를 표시하고 재시도로 회복한다 (355ms)
+  ✓  11 [chromium] › tests/e2e/shell.spec.ts:197:3 › 403 API 실패를 표시하고 재시도로 회복한다 (348ms)
+  ✓  10 [chromium] › tests/e2e/home-filters.spec.ts:135:34 › 조건 상품 cursor 400는 검색을 유지하고 전체 홈 snapshot을 다시 연다 (555ms)
+  ✓  12 [chromium] › tests/e2e/shell.spec.ts:197:3 › 404 API 실패를 표시하고 재시도로 회복한다 (344ms)
+  ✓  11 [chromium] › tests/e2e/home-filters.spec.ts:135:34 › 조건 상품 cursor 410는 검색을 유지하고 전체 홈 snapshot을 다시 연다 (569ms)
+  ✓  13 [chromium] › tests/e2e/shell.spec.ts:197:3 › 503 API 실패를 표시하고 재시도로 회복한다 (332ms)
+  ✓  12 [chromium] › tests/e2e/home-filters.spec.ts:156:1 › 거르기 전환 뒤 늦게 도착한 다른 조건의 목록은 최신 선택을 덮지 않는다 (429ms)
+  ✓  13 [chromium] › tests/e2e/home-filters.spec.ts:173:1 › 기본 판매 읽기의 로딩·권한 실패·빈 상품·미수집을 확인0과 구분한다 (543ms)
+  ✓  14 [chromium] › tests/e2e/shell.spec.ts:208:1 › 호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다 (1.6s)
+  ✓  14 [chromium] › tests/e2e/home-products.spec.ts:6:1 › 홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가기에도 숫자와 홈 위치를 유지한다 (640ms)
+  ✓  15 [chromium] › tests/e2e/shell.spec.ts:217:1 › 다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다 (374ms)
+  ✓  15 [chromium] › tests/e2e/home-products.spec.ts:53:1 › 홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환에도 검색과 순서를 유지한다 (508ms)
+  ✓  16 [chromium] › tests/e2e/shell.spec.ts:230:1 › 정보 없는 금액과 늦은 수집을 숨기지 않는다 (236ms)
+  ✓  16 [chromium] › tests/e2e/home-products.spec.ts:74:1 › 홈 상세의 늦은 응답과 선택 풀기는 최신 선택이나 기본 요약을 덮지 않는다 (486ms)
+  ✓  17 [chromium] › tests/e2e/home-products.spec.ts:95:1 › 홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리와 재시도를 유지한다 (340ms)
+  ✓  17 [chromium] › tests/e2e/shell.spec.ts:238:1 › 검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다 (785ms)
+  ✓  18 [chromium] › tests/e2e/home-products.spec.ts:112:1 › 홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량을 대체하지 않는다 (365ms)
+  ✓  18 [chromium] › tests/e2e/shell.spec.ts:255:1 › 데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다 (436ms)
+  ✓  19 [chromium] › tests/e2e/home-products.spec.ts:138:56 › 홈 목록은 정상 cursor를 추가하고 400 변경 때 검색을 보존해 재시작한다 (458ms)
+  ✓  20 [chromium] › tests/e2e/home-products.spec.ts:138:56 › 홈 목록은 정상 cursor를 추가하고 410 변경 때 검색을 보존해 재시작한다 (527ms)
+  ✓  19 [chromium] › tests/e2e/shell.spec.ts:281:1 › 기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다 (1.0s)
+  ✓  21 [chromium] › tests/e2e/home-products.spec.ts:138:56 › 홈 목록은 정상 cursor를 추가하고 snapshot 변경 때 검색을 보존해 재시작한다 (487ms)
+  ✓  20 [chromium] › tests/e2e/shell.spec.ts:291:1 › 1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다 (791ms)
+  ✓  21 [chromium] › tests/e2e/shell.spec.ts:326:1 › 검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다 (414ms)
+  ✓  22 [chromium] › tests/e2e/shell.spec.ts:344:1 › 실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다 (326ms)
+  ✓  22 [chromium] › tests/e2e/home-products.spec.ts:164:1 › 홈 연결 필요와 명시적 상세 이동은 각 화면의 메뉴·조회 경로를 쓴다 (1.5s)
+  ✓  23 [chromium] › tests/e2e/work-read.spec.ts:6:1 › 작업 정렬은 서버 순서·30일 snapshot을 유지하며 표시 기간·부분 금액·0·미상을 구분한다 (374ms)
+  ✓  24 [chromium] › tests/e2e/work-read.spec.ts:28:1 › 상품 커서 410은 검색·선택·기간을 유지하고 처음부터 새 snapshot으로 동기화한다 (371ms)
+  ✓  25 [chromium] › tests/e2e/work-read.spec.ts:47:1 › 연결 필요는 seller 전체 수이며 같은 snapshot의 읽기 목록만 열고 그룹 ID로 쓰지 않는다 (464ms)
+  ✓  23 [chromium] › tests/e2e/home-products.spec.ts:179:1 › 홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이고 새 내부 넘침을 만들지 않는다 (1.0s)
+  ✓  26 [chromium] › tests/e2e/work-read.spec.ts:70:1 › 연결 snapshot 만료는 낡은 전체 수와 섞지 않고 token 없이 다시 조회한다 (377ms)
+  ✓  24 [chromium] › tests/e2e/home-products.spec.ts:192:1 › R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다 (539ms)
+  ✓  27 [chromium] › tests/e2e/work-read.spec.ts:83:1 › 다음 발주의 scheduled·none·unknown·생략은 서로 다른 상태다 (651ms)
+  ✓  28 [chromium] › tests/e2e/work-read.spec.ts:91:1 › 상품 바로가기는 주문·발주·예외 목적 조회까지 productId와 허용 필터를 전달한다 (938ms)
+  ✓  29 [chromium] › tests/e2e/work-read.spec.ts:108:1 › 상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면으로 표시하지 않는다 (327ms)
+  ✓  25 [chromium] › tests/e2e/home-products.spec.ts:222:1 › R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다 (2.1s)
+  ✓  30 [chromium] › tests/e2e/work-read.spec.ts:115:1 › 홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 보존된다 (575ms)
+  ✓  26 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (343ms)
+  ✓  31 [chromium] › tests/e2e/work-read.spec.ts:126:1 › 홈의 구 응답·확인된 0·미수집·전날 snapshot은 구분된다 (819ms)
+  ✓  27 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 주문 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (598ms)
+  ✓  28 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (378ms)
+  ✓  32 [chromium] › tests/e2e/work-read.spec.ts:147:1 › 왼쪽 검색은 두 목록을 독립 조회하고 가림·Referer·탐색 이력·저장 경계를 지킨다 (511ms)
+  ✓  33 [chromium] › tests/e2e/work-read.spec.ts:164:1 › 상품 공백 검색은 보내지 않고 민감한 구 URL은 지우며 비민감 필터는 유지한다 (445ms)
+  ✓  29 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 발주 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (708ms)
+  ✓  30 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (560ms)
+  ✓  34 [chromium] › tests/e2e/work-read.spec.ts:179:1 › 구 상품 응답과 공급자 오류는 미지원·권한·실패로 표시한다 (879ms)
+  ✓  35 [chromium] › tests/e2e/work-read.spec.ts:195:1 › 주문 검색의 커서 만료는 검색어를 URL에 넣지 않고 새 목록으로 재조회한다 (463ms)
+  ✓  31 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 예외 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (646ms)
+  ✓  36 [chromium] › tests/e2e/work-read.spec.ts:210:1 › 상세는 확인된 0원·음수 차액·미확인 제외를 보존한다 (339ms)
+  ✓  32 [chromium] › tests/e2e/review-followup.spec.ts:64:3 › products는 다음 페이지의 asOf 불일치를 계속 재동기화한다 (417ms)
+  ✓  37 [chromium] › tests/e2e/work-read.spec.ts:220:1 › 가린 이름이 들어온 잘못된 응답은 원문 없이 오류로 처리한다 (388ms)
+  ✓  33 [chromium] › tests/e2e/review-followup.spec.ts:64:3 › listing-connection-rows는 다음 페이지의 asOf 불일치를 계속 재동기화한다 (525ms)
+  ✓  38 [chromium] › tests/e2e/work-read.spec.ts:227:1 › 상품 검색 페이지네이션은 주문 권한 오류와 독립이다 (485ms)
+
+  38 passed (21.4s)
+  ✓  34 [chromium] › tests/e2e/review-followup.spec.ts:82:1 › 옛 주소의 실제 리디렉션 위치는 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다 (1.1s)
+  ✓  35 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic/한글 ?#% (751ms)
+  ✓  36 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic%2Fproduct (856ms)
+  ✓  37 [chromium] › tests/e2e/review-followup.spec.ts:136:1 › 잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다 (796ms)
+  ✓  38 [chromium] › tests/e2e/shell.spec.ts:14:1 › 왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다 (1.5s)
+  ✓  39 [chromium] › tests/e2e/shell.spec.ts:41:1 › 머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다 (296ms)
+
+  39 passed (26.5s)
+브라우저 smoke 실행 77건 · 성공 77 · 실패 0 · 불안정 0 · 건너뜀 0

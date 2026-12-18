@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { IndexPage, IndexProduct, ReadFailure } from "./api.ts";
+import type { HomeFilter, IndexPage, IndexProduct, ReadFailure } from "./api.ts";
 import { ReadStatus } from "./read-status.tsx";
 import type { ReadState } from "./use-api-read.ts";
 import { normalizeSearch } from "./api.ts";
+import { homeFilters } from "./home-api.ts";
 import { RevenueSummary, periodLabel, observationLabel } from "./read-format.tsx";
 
 export function ProductPhoto({ url, detail = false }: { url: string | null; detail?: boolean }) {
@@ -39,13 +40,14 @@ export type ProductIndexProps = {
   productHref: (id: string) => string; onSearch: (value: string) => void; onRetry: () => void;
   onLoadMore: () => void; pageStatus: { loading: boolean; error?: ReadFailure };
   onConnections: (snapshot: string) => void; notice: string;
+  homeFilter?: HomeFilter | null; onClearFilter?: () => void; onUnrelated?: () => void;
 };
 export function ProductIndex(props: ProductIndexProps) {
   const scroll = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   useEffect(() => {
-    if (props.visible && scroll.current) scroll.current.scrollTop = positions.current.get(props.query) ?? 0;
-  }, [props.visible, props.query, props.state.status]);
+    if (props.visible && scroll.current) scroll.current.scrollTop = positions.current.get(`${props.query}|${props.homeFilter ?? ""}`) ?? 0;
+  }, [props.visible, props.query, props.homeFilter, props.state.status]);
   const items = props.state.status === "ready" ? props.state.data.items : [];
   return <section className="product-index" hidden={!props.visible} aria-label="상품 목록">
     <div className="index-heading"><h2>제품</h2></div>
@@ -55,8 +57,13 @@ export function ProductIndex(props: ProductIndexProps) {
       {props.state.data.workSort && items.every(item => item.workSortRevenue) ? <p>정렬 30일 · {periodLabel(props.state.data.workSort.period)}</p> : <p>작업 우선 정렬 정보 미지원</p>}
       {items[0] && <p>표시 기간 · {periodLabel(items[0].revenue.period)}</p>}
     </div>}
+    {props.homeFilter && <div className="home-filter-bar" role="status"><strong>{homeFilters.find(filter => filter.value === props.homeFilter)?.label}</strong>{props.state.status === "ready" && props.state.data.homeSelection && <span>{props.state.data.homeSelection.total.state === "known" ? `${props.state.data.homeSelection.total.value}개 상품` : "상품 수 확인 중"}</span>}<button type="button" onClick={props.onClearFilter}>풀기</button></div>}
     {props.notice && <p role="status">{props.notice}</p>}
-    <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && props.visible) positions.current.set(props.query, scroll.current.scrollTop); }}>
+    <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && props.visible) positions.current.set(`${props.query}|${props.homeFilter ?? ""}`, scroll.current.scrollTop); }}>
+      {props.homeFilter && props.homeFilter !== "today_dispatch" && props.state.status === "ready" && props.state.data.homeSelection?.unrelatedTodos && (() => {
+        const count = props.state.data.homeSelection.unrelatedTodos;
+        return count.state === "known" && count.value === 0 ? null : <button type="button" className="unrelated-tasks" onClick={props.onUnrelated}>상품과 무관한 할 일 {count.state === "known" ? `${count.value}건` : "확인 중"}</button>;
+      })()}
       {props.state.status === "loading" && <ReadStatus label="상품 목록" />}
       {props.state.status === "error" && <ReadStatus label="상품 목록" error={props.state.error} onRetry={props.onRetry} />}
       {props.state.status === "ready" && <>

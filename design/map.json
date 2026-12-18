@@ -57,7 +57,11 @@
           "준비 현황"
         ]
       },
-      "code": null
+      "code": {
+        "path": "apps/web/app/_shell/home-reads.tsx",
+        "export": "HomeDispatches",
+        "props": {}
+      }
     },
     "product-sales-row": {
       "figma": {
@@ -75,7 +79,11 @@
           "사진 없음"
         ]
       },
-      "code": null
+      "code": {
+        "path": "apps/web/app/_shell/home-reads.tsx",
+        "export": "HomeProductSales",
+        "props": {}
+      }
     },
     "amount-total": {
       "figma": {
@@ -89,7 +97,11 @@
           "값 없음"
         ]
       },
-      "code": null
+      "code": {
+        "path": "apps/web/app/_shell/home-reads.tsx",
+        "export": "HomeProductSales",
+        "props": {}
+      }
     },
     "setup-field": {
       "figma": {
@@ -294,7 +306,11 @@
           "확인 필요"
         ]
       },
-      "code": null
+      "code": {
+        "path": "apps/web/app/_shell/home-reads.tsx",
+        "export": "HomeTasks",
+        "props": {}
+      }
     },
     "processing-status-row": {
       "kind": "블록",
@@ -345,7 +361,10 @@
           "status": "known | uncollected | unsupported | loading | error · 전체 집계 확인 상태",
           "asOf": "string | null · 해당 집계의 확인 기준",
           "stale": "boolean · 이전 확인 값",
-          "note": "string | undefined · 보낼/보냄과 날짜 안내"
+          "note": "string | undefined · 보낼/보냄과 날짜 안내",
+          "selected": "boolean · DEC-039 단일 거르기 선택 상태",
+          "onSelect": "() => void · 같은 숫자 재선택은 해제",
+          "disabled": "boolean · 홈 요약 미지원·로딩·실패 시 선택 불가"
         }
       }
     },

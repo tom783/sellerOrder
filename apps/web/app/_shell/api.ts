@@ -6,9 +6,9 @@ export type Product = components["schemas"]["Product"];
 export type ProductPage = components["schemas"]["ProductPage"];
 export type Dashboard = components["schemas"]["Dashboard"];
 export type ReadQuery<K extends keyof operations> = operations[K] extends { parameters: { query?: infer Q } } ? Q : never;
-const count = z.number().int().nonnegative().safe();
+export const count = z.number().int().nonnegative().safe();
 const money = z.object({ currency: z.literal("KRW"), amount: count });
-const period = z.object({ from: z.iso.datetime(), to: z.iso.datetime(), timezone: z.literal("Asia/Seoul"), basis: z.literal("payment_confirmed_at") });
+export const period = z.object({ from: z.iso.datetime(), to: z.iso.datetime(), timezone: z.literal("Asia/Seoul"), basis: z.literal("payment_confirmed_at") });
 export const revenueSchema = z.object({
   period, salesAmount: money.nullable(), supplyCostAmount: money.nullable(),
   salesLessSupplyCost: z.object({ currency: z.literal("KRW"), amount: z.number().int().safe() }).nullable(),
@@ -25,17 +25,24 @@ export const productSchema = z.object({
 });
 const pageFields = { nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() };
 const pageValid = (value: { hasMore: boolean; nextCursor: string | null }) => value.hasMore === (value.nextCursor !== null);
+export const observation = z.object({ value: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
+  .refine(value => value.state === "known" ? value.value !== null && value.asOf !== null : value.value === null && value.asOf === null && value.stale);
+export const today = z.object({ date: z.iso.date(), total: count.nullable(), toSend: count.nullable(), sent: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
+  .refine(value => value.state === "known" ? value.total !== null && value.toSend !== null && value.sent !== null && value.total === value.toSend + value.sent && value.asOf !== null : value.total === null && value.toSend === null && value.sent === null && value.asOf === null && value.stale);
+export const homeCoverage = z.enum(["complete", "partial", "uncollected"]);
+export const homeFilterSchema = z.enum(["urgent", "today_dispatch", "remaining_todos"]);
+export type HomeFilter = z.infer<typeof homeFilterSchema>;
+export const homeSelectionSchema = z.object({ filter: homeFilterSchema, snapshot: z.string().min(1), asOf: z.iso.datetime(), date: z.iso.date(), coverage: homeCoverage,
+  total: observation, unrelatedTodos: observation.nullable(),
+}).refine(value => (value.filter === "today_dispatch") === (value.unrelatedTodos === null))
+  .refine(value => (value.coverage === "complete") === (value.total.state === "known"));
 export const productPageSchema = z.object({ ...pageFields, items: z.array(productSchema).max(100),
-  workSort: z.object({ sort: z.literal("work_priority"), period }).optional(), connectionSummary: connectionSummarySchema.optional(),
+  homeSelection: homeSelectionSchema.optional(), workSort: z.object({ sort: z.literal("work_priority"), period }).optional(), connectionSummary: connectionSummarySchema.optional(),
 }).refine(pageValid, "다음 목록 정보가 일치하지 않습니다.")
   .refine(page => page.items.every(row => !page.items[0] || JSON.stringify(row.revenue.period) === JSON.stringify(page.items[0].revenue.period)))
   .refine(page => !page.workSort || page.items.every(row => !row.workSortRevenue || JSON.stringify(row.workSortRevenue.period) === JSON.stringify(page.workSort!.period)));
 export type IndexProduct = z.infer<typeof productSchema>;
 export type IndexPage = z.infer<typeof productPageSchema>;
-const observation = z.object({ value: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
-  .refine(value => value.state === "known" ? value.value !== null && value.asOf !== null : value.value === null && value.asOf === null && value.stale);
-const today = z.object({ date: z.iso.date(), total: count.nullable(), toSend: count.nullable(), sent: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
-  .refine(value => value.state === "known" ? value.total !== null && value.toSend !== null && value.sent !== null && value.total === value.toSend + value.sent && value.asOf !== null : value.total === null && value.toSend === null && value.sent === null && value.asOf === null && value.stale);
 export const dashboardSchema = z.object({
   connections: z.array(z.object({ id: z.string(), name: z.string(), state: z.enum(["미연결", "확인중", "연결됨", "만료임박", "재인증필요", "연결실패", "해제됨"]), lastSuccessAt: z.iso.datetime().nullable() })),
   counts: z.object({ urgent: observation, todayDispatch: today, otherTodos: observation }).optional(), asOf: z.iso.datetime(),
@@ -50,7 +57,7 @@ export function queryString<Q extends object>(value: Q) {
   return result.toString();
 }
 export function sameProductSnapshot(a: IndexPage, b: IndexPage) {
-  return a.asOf === b.asOf && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary);
+  return a.asOf === b.asOf && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary) && JSON.stringify(a.homeSelection) === JSON.stringify(b.homeSelection);
 }
 export const kstDay = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 export function headerMetrics(data?: HeaderDashboard) {
