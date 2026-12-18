@@ -9,9 +9,9 @@ export function useWorkMenu() {
     const menu = ref.current!;
     const root = getComputedStyle(document.documentElement);
     const compact = matchMedia(`(width < ${root.getPropertyValue("--layout-menu-collapse-below").trim()})`);
-    const hover = matchMedia("(any-hover: hover)");
+    const touch = matchMedia("(pointer: coarse), (hover: none)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    // R136은 승인된 두 검증 폭에만 적용한다. 메뉴 접힘 경계와 별개다.
+    // R136은 320·390px 검증 폭만 승인됐다. 375·800px의 같은 넘침은 예외가 아니다.
     const mobile = matchMedia("(width: 390px), (width: 320px)");
     let pointerInside = false;
     let focusInside = menu.contains(document.activeElement);
@@ -32,7 +32,7 @@ export function useWorkMenu() {
     }
     function closeIfOutside() { if (!pointerInside && !focusInside) schedule("close"); }
     function enter(event: PointerEvent) {
-      if (event.pointerType === "touch" || !hover.matches) return;
+      if (event.pointerType === "touch" || touch.matches) return;
       pointerInside = true;
       schedule("open");
     }
@@ -44,7 +44,7 @@ export function useWorkMenu() {
     function focus(event: FocusEvent) {
       focusInside = true;
       if (pending === "close") cancel();
-      if (!menu.contains(event.relatedTarget as Node | null) && event.target instanceof Element && event.target.matches(":focus-visible")) schedule("open");
+      if (!menu.contains(event.relatedTarget as Node | null) && event.target instanceof Element && !event.target.closest(".menu-toggle") && event.target.matches(":focus-visible")) schedule("open");
     }
     function blur(event: FocusEvent) { focusInside = menu.contains(event.relatedTarget as Node | null); closeIfOutside(); }
     function escape(event: KeyboardEvent) {
@@ -52,10 +52,26 @@ export function useWorkMenu() {
       cancel();
       setOpen(false);
     }
+    function activate(event: MouseEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest(".menu-toggle") && compact.matches) {
+        cancel();
+        setOpen(value => !value);
+      } else if (event.target.closest("a")) {
+        cancel();
+        setOpen(false);
+      }
+    }
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.contains(event.target)) {
+        cancel();
+        setOpen(false);
+      }
+    }
     function resize() {
       cancel();
       setOpen(false);
-      pointerInside = hover.matches && menu.matches(":hover");
+      pointerInside = !touch.matches && menu.matches(":hover");
       focusInside = menu.contains(document.activeElement);
     }
     function motion() {
@@ -69,8 +85,11 @@ export function useWorkMenu() {
     menu.addEventListener("pointerleave", leave);
     menu.addEventListener("focusin", focus);
     menu.addEventListener("focusout", blur);
+    menu.addEventListener("click", activate);
+    document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     compact.addEventListener("change", resize);
+    touch.addEventListener("change", resize);
     reduced.addEventListener("change", motion);
     mobile.addEventListener("change", exception);
     return () => {
@@ -79,8 +98,11 @@ export function useWorkMenu() {
       menu.removeEventListener("pointerleave", leave);
       menu.removeEventListener("focusin", focus);
       menu.removeEventListener("focusout", blur);
+      menu.removeEventListener("click", activate);
+      document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
       compact.removeEventListener("change", resize);
+      touch.removeEventListener("change", resize);
       reduced.removeEventListener("change", motion);
       mobile.removeEventListener("change", exception);
     };

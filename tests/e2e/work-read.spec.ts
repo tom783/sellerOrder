@@ -117,7 +117,7 @@ test("홈과 모든 메뉴 배지는 표시 배열과 독립인 같은 counts를
   await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
   await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toContainText("보낼 170 · 보냄 80");
   for (const name of ["제품", "판매", "설정", "검색", "홈"]) {
-    await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
+    await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true }).click();
     await expect(page.locator("#home-badge")).toContainText("103");
   }
   expect(reads).toBe(1);
