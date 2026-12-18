@@ -10,6 +10,7 @@ import { useWorkData } from "./work-data.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { indexQuery, workHref } from "./navigation.ts";
 import { RevenueSummary } from "./read-format.tsx";
+import { NextDispatchRead } from "./next-dispatch.tsx";
 
 const count = z.number().int().nonnegative().safe();
 const fields = { nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() };
@@ -51,11 +52,11 @@ export function OrdersRead({ query }: { query?: string }) {
 export function BatchesRead() {
   const search = useSearchParams(); const params = queryFor(new URLSearchParams(search), batchKeys); const productId = params.get("productId");
   const read = usePagedRead(`/v1/batches?${params}`, batchPage);
-  if (read.state.status !== "ready") return <ReadStatus label="발주 내역" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} />;
+  if (read.state.status !== "ready") return <>{productId && <NextDispatchRead productId={productId} />}<ReadStatus label="발주 내역" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} /></>;
   const data = read.state.data;
   if (productId && data.items.some(row => !row.lines.some(line => line.productId === productId))) return <ReadStatus label="상품 발주" error={new ReadFailure("상품 범위의 응답을 확인하지 못했습니다.", true)} onRetry={read.retry} />;
-  return <section className="read-list" aria-label="발주 결과"><h2>발주 내역</h2>{data.items.length === 0 ? <p>조건에 맞는 발주 내역이 없습니다.</p> : <ul>{data.items.map(row => <li key={row.id}><strong>{row.supplierName}</strong><p>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }).format(new Date(row.scheduledAt))} · {row.state}</p><p>차수 전체 포함 {row.includedCount}건</p><ul>{row.lines.filter(line => !productId || line.productId === productId).map(line => <li key={line.orderItemId}>{line.productName} · {line.optionName} · {line.quantity}개 · {line.included ? "포함" : "제외"}</li>)}</ul></li>)}</ul>}
-    {data.hasMore && <button disabled={read.pageStatus.loading} onClick={read.loadMore}>발주 더 보기</button>}<PageStatus read={read} label="다음 발주" /></section>;
+  return <>{productId && <NextDispatchRead productId={productId} />}<section className="read-list" aria-label="발주 결과"><h2>발주 내역</h2>{data.items.length === 0 ? <p>조건에 맞는 발주 내역이 없습니다.</p> : <ul>{data.items.map(row => <li key={row.id}><strong>{row.supplierName}</strong><p>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }).format(new Date(row.scheduledAt))} · {row.state}</p><p>차수 전체 포함 {row.includedCount}건</p><ul>{row.lines.filter(line => !productId || line.productId === productId).map(line => <li key={line.orderItemId}>{line.productName} · {line.optionName} · {line.quantity}개 · {line.included ? "포함" : "제외"}</li>)}</ul></li>)}</ul>}
+    {data.hasMore && <button disabled={read.pageStatus.loading} onClick={read.loadMore}>발주 더 보기</button>}<PageStatus read={read} label="다음 발주" /></section></>;
 }
 export function ExceptionsRead() {
   const search = useSearchParams(); const params = queryFor(new URLSearchParams(search), exceptionKeys);

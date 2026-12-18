@@ -6,6 +6,7 @@ import { productWorkHref, workHref } from "./navigation.ts";
 import { ProductPhoto } from "./product-index.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { useApiRead } from "./use-api-read.ts";
+import { NextDispatch } from "./next-dispatch.tsx";
 
 export function ProductDetail({ productId, view = "overview" }: { productId: string; view?: "overview" | "sales" | "fulfillment" }) {
   const search = useSearchParams();
@@ -23,9 +24,7 @@ export function ProductDetail({ productId, view = "overview" }: { productId: str
       <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외</Link>
       <Link href={workHref(`/products/${encodeURIComponent(productId)}/sales`, params, productId)} scroll={false}>판매 금액 <strong>{product.revenue.salesAmount === null ? "정보 없음" : `${product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원`}</strong></Link>
     </nav>
-    <section className="next-dispatch" aria-label="다음 발주"><h2>다음 발주</h2><p>{!product.nextDispatch ? "다음 발주 정보 미지원" : product.nextDispatch.state === "none" ? "예정 없음" : product.nextDispatch.state === "unknown" ? "확인되지 않음" : new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }).format(new Date(product.nextDispatch.at!))}</p>
-      {product.nextDispatch && <p>판정 기준 <time dateTime={product.nextDispatch.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" }).format(new Date(product.nextDispatch.asOf))}</time></p>}
-    </section>
+    <NextDispatch value={product.nextDispatch} />
     {product.todoCount > 0 && <Link className="primary-action" href={productWorkHref("/sales/exceptions", params, productId)}>예외 확인</Link>}
     <nav className="product-sections" aria-label="상품 관리">
       <Link href={workHref(`/products/${encodeURIComponent(productId)}`, params, productId)} scroll={false}>상품 상세</Link>

@@ -93,6 +93,7 @@ test("상품 바로가기는 주문·발주·예외 목적 조회까지 productI
     await page.getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("region", { name: region, exact: true })).toContainText("해남 꿀고구마");
     await expect(page.getByRole("region", { name: region, exact: true })).not.toContainText("청송 부사 사과");
+    if (path === "batches") await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText("오후 1:00");
     const request = requests.findLast(url => url.pathname === `/v1/${path}`)!;
     expect(request.searchParams.get("productId")).toBe("product-1");
     expect(request.searchParams.has("from")).toBe(false);
@@ -194,4 +195,39 @@ test("주문 검색의 커서 만료는 검색어를 URL에 넣지 않고 새 �
   await expect(page.getByRole("region", { name: "주문 결과", exact: true })).toContainText("synthetic-order-2");
   await expect(page.getByRole("region", { name: "주문 결과", exact: true })).not.toContainText("synthetic-order-1");
   await expect(input).toHaveValue("synthetic-order"); expect(new URL(page.url()).search).toBe("");
+});
+
+test("상세는 확인된 0원·음수 차액·미확인 제외를 보존한다", async ({ page }) => {
+  await page.route("**/v1/products/product-1*", route => route.fulfill({ json: { ...products[0], revenue: { ...products[0]!.revenue, salesAmount: { currency: "KRW", amount: 0 }, salesLessSupplyCost: { currency: "KRW", amount: -1000 }, unknownAmountCount: 2 } } }));
+  await page.goto("/products/product-1");
+  const revenue = page.locator(".revenue-detail");
+  await expect(revenue.locator("dd")).toHaveText(["0원", "-1,000원"]);
+  await expect(revenue).toContainText("미확인 2건 제외");
+  await expect(revenue).toContainText("수수료·배송비 빼기 전");
+  await expect(revenue).not.toContainText("이익");
+});
+
+test("가린 이름이 들어온 잘못된 응답은 원문 없이 오류로 처리한다", async ({ page }) => {
+  await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [{ ...orders[1], recipient: { ...orders[1]!.recipient, masked: true, name: "가림검증용 합성 이름" } }], asOf: productPage.asOf, nextCursor: null, hasMore: false } }));
+  await page.goto("/sales/orders");
+  await expect(page.locator(".work-content [role=alert]")).toContainText("응답을 확인하지 못했습니다");
+  await expect(page.locator(".work-content")).not.toContainText("가림검증용 합성 이름");
+});
+
+test("상품 검색 페이지네이션은 주문 권한 오류와 독립이다", async ({ page }) => {
+  let orderReads = 0;
+  await page.route("**/v1/orders?*", route => { orderReads++; return route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }); });
+  await page.route("**/v1/products?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("q")) return route.fulfill({ json: productPage });
+    const more = params.has("cursor");
+    return route.fulfill({ json: { ...productPage, items: [more ? products[11] : products[1]], nextCursor: more ? null : "independent-product-page", hasMore: !more } });
+  });
+  await page.goto("/search"); const input = page.getByRole("searchbox", { name: "상품명·주문번호·열람 가능한 수취인 이름" });
+  await input.fill("사과"); await input.press("Enter");
+  await expect(page.locator(".work-content [role=alert]")).toContainText("볼 권한이 없습니다");
+  await page.getByRole("button", { name: "검색 상품 더 보기", exact: true }).click();
+  await expect(page.getByRole("region", { name: "상품 검색 결과", exact: true }).getByRole("link")).toHaveCount(2);
+  expect(orderReads).toBe(1);
+  expect(new URL(page.url()).search).toBe("");
 });
