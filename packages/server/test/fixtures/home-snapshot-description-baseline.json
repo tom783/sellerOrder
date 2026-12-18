@@ -1,0 +1,7 @@
+{
+  "sourceCommit": "d7b4b75ec46d0804bb5921711f32bad4b96c55b6",
+  "productPage": {
+    "description": "권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. 같은 cursor 연속 페이지는 asOf와 정렬 기준 기간/키를 유지하고 시간 경과·매출/할 일 변경만으로 자리를 바꾸지 않는다. 새 조회는 cursor 없이 명시 새로고침. 잘못된 cursor400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재동기화. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다.",
+    "asOf": "RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul."
+  }
+}

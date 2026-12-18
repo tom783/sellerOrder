@@ -1,0 +1,9 @@
+{
+  "tool": "/Users/hellground/.agents/skills/design-charter/scripts/screen-lint/lint.mjs",
+  "toolSha256": "d222e8b44098ac2c9a2a6514e67cd0ccd5c34550b64ffec47c9de5db041e7a81",
+  "rules": "/Users/hellground/.agents/skills/design-charter/references/web-screen-rules.md",
+  "rulesSha256": "2053142f00ad8f3dea287e1ab00d612d10e07ec79ee1f557526ca0126e55801f",
+  "mode": "--work",
+  "viewport": "1440x900,390x844,320x568,1024x768",
+  "syntheticProxy": "fixture-proxy.mjs"
+}

@@ -1,0 +1,38 @@
+{
+  "source": {
+    "sourceHead": "70fb4f528f490c4b78866f1170a23a230a8c0332",
+    "mainHead": "d7b4b75ec46d0804bb5921711f32bad4b96c55b6",
+    "buildId": "2fSQ4nLjJ0XsuVox2y6E5",
+    "builtAt": "2026-12-18T16:17:59.588Z",
+    "node": "v26.15.0"
+  },
+  "level": "V2",
+  "results": {
+    "lint": "passed",
+    "typecheck": "passed",
+    "unit": 173,
+    "contract": 362,
+    "integration": 44,
+    "playwright": {
+      "passed": 73,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0
+    },
+    "productionBuild": "passed",
+    "standaloneSmoke": "passed",
+    "tokensAndApiGeneration": "passed",
+    "planning": "passed",
+    "actionlintAndGitleaks": "passed",
+    "auditKnownVulnerabilities": 0,
+    "openapiWarnings": 14,
+    "screenLint": {
+      "fail": 0,
+      "warning": 5,
+      "exception": 8
+    },
+    "freshCaptures": 16
+  },
+  "priorCaptureSource": "1a2bffcaf68bf746762cb8be2bd177927abe045d",
+  "priorCapturesPreserved": 53
+}

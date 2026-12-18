@@ -1,0 +1,340 @@
+$ pnpm --filter @sellerorder/server contract
+$ vitest run --config vitest.contract.config.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-84-collapsible-work-menu/packages/server
+
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다 3ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=0를 허용한다 2ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=1를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9000를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=9007199254740991를 허용한다 2ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > amountKrw=null를 허용한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 본문 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: null 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 배열 본문 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 음수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 소수 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 숫자 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 빈 문자열 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: boolean 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 안전 정수 초과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 요청 거절: 추가 필드 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstValue 응답 예시와 판 증분/무변경을 검증한다 4ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 firstZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 laterValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 sameValue 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 cleared 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 unrecordedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 repeatedClear 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 완전한 reenteredZero 응답 예시와 판 증분/무변경을 검증한다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 전부 null은 실제 행 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 첫 실제 0원 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 후속 0원 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 필수 nullable 조합 허용: 실제 비움 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: amount 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: recordedAt 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: effectiveFrom 키 누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비움인데 최초 소급 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 수치인데 기록시각 없음 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 음수 Money 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 원시 숫자 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 다른 통화 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 비UTC 기록 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 시각 아님 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: 이력 ID 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 공급가 응답·요청 계약 > 허용하지 않는 투영 거절: cost revision 추가 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 공통 서버 검사 구조에 맞춰 CSRF→키/본문→현재 권한→receipt→CAS→무변경 순이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 세션 무효 + CSRF/본문/판 오류 18ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대표 아님 + 기존 receipt 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: Origin/CSRF 오류 + 기존 receipt/다른 지문/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 누락 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 키 UUID 형식 오류 + 본문/판 오류 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 깨진 JSON + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 본문 미제출/필드 검증 실패 + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 대상 없음/다른 seller + 기존 receipt/낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 다른 유효 본문 + 낡은 판 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 같은 키 최초 예상 판 변경/누락 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 누락 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 예상 판 형식/범위 오류 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 실패 선언과 실제 공용 Problem 응답: 새 키 오래된 판 + 이미 빈 값 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 이후 재입력이 있어도 원 비움 결과 1ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 동일 키/본문/최초 판: 최초 미입력 clear 후 값이 생겨도 원 무기록 결과 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 멱등·CAS·오류 우선순위 계약 > 새 키의 반복 clear는 재생 아님·현재 CAS 통과 시에만 기존 비움판 유지다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 최초판만 소급하고 이후 판의 서버 경계는 증가·불변이다 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T00:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:00:00Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T01:59:59.999Z의 공급가 9000 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:00:00Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T02:59:59.999Z의 공급가 9500 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:00:00Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T03:59:59.999Z의 공급가 모름 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T04:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 계약 모델: 결제 2026-12-14T05:00:00Z의 공급가 0 0ms
+ ✓ test/supply-cost.contract.test.ts > T277-39 결제 구간·최초 소급 인계 사례 > 이력0행은 모름·최초0원도 소급·재입력0원은 비움 구간을 보존한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 오류 code와 HTTP status 전체가 승인 responses 정의와 같다 3ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 각 operation 오류의 상태가 공용 런타임 매핑과 같다 32ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Problem의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 3ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > FieldError의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > Command의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > CommandReceipt의 필드·필수값·추가 필드 금지가 OpenAPI와 같다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 waiting를 서버 오류 응답에 투영한다 22ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정된 탈퇴 접수 purgePending를 서버 오류 응답에 투영한다 0ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > accountClosure의 내부 필드와 required가 승인된 모양을 유지한다 1ms
+ ✓ test/http.contract.test.ts > API 공통 규범 실제 대조 > 확정 접수 누락·null·잘못된 모양과 다른 오류의 파기 시계를 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettings의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate는 1개·24개를 허용하고 시각순이 아닌 요청/예시 순서를 유지한다 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 빈 배열 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 25개 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 중복 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 24시 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 60분 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 시 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 분 앞자리 누락 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 초 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 오프셋 포함 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 앞 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 뒤 공백 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 후행 개행 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: 문자열 아닌 시각 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > ScheduleSettingsUpdate의 잘못된 값 거절: null 0ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 두 연결 DTO와 행별 예상 판은 공통 연결 root이며 공통 일정 root와 구별된다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연결·공통 JSON 판과 정규10진 헤더는 안전 정수 양끝을 허용하고 잘못된 형식을 거절한다 1ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 연락처를 담는 응답 참조 그래프는 세 대표 operation에 한정된다 7ms
+ ✓ test/http.contract.test.ts > R53 연결 일정·대표 공급처 연락처 계약 > 기존 Supplier 연락처의 필수값·null 의미와 비밀 참조 비노출을 유지한다 1ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.targetRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > startJobWrite.shipmentRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > acceptAIProposal.proposalRevision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/http.contract.test.ts > R52의 구 ETag 설명 네 곳 > RowResult.revision: 기존 검증 보존·HTTP validator와 쓰기 판 구별 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 새 ID·대표 권한·화면 추적·읽기 전용과 공통 성공 헤더를 명시한다 2ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 listListings를 그대로 보존한다 1ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 createListing를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 updateMapping를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 unlinkMapping를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 savePreparationRows를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 rejectMappingSuggestion를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 고정 d69b546의 Listing를 그대로 보존한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > Listing.id는 저장행 UUID이며 그룹 ID를 쓰기에 연결하지 않는다 14ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > cursor/limit/snapshot만 받고 제품 필터를 목록에 섞지 않는다 1ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 400 INVALID_CURSOR를 공통 오류/상태와 재사용한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 410 CURSOR_EXPIRED를 공통 오류/상태와 재사용한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > SCR-05 별도 읽기 operation과 저장행/쓰기 호환 > 503 TEMPORARILY_UNAVAILABLE를 공통 오류/상태와 재사용한다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 같은 외부ID/옵션의 서로 다른 저장 UUID 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 직접/SNS/엑셀의 외부ID 없는 동일 원문 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 상품명 띄어쓰기 보존 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 상품명 대소문자 보존 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 상품명 NFC 정규화 안 함 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 옵션 띄어쓰기 보존 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 옵션 대소문자 보존 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 빈 옵션 정확값 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 발견됨/제안있음/연결됨/재확인필요 구성행 모두 보존 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 재확인필요만인 그룹 제외 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 연결됨/재확인필요만인 그룹 제외 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 같은 표시 이름의 다른 source 분리 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 다른 seller 먼저 제외 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 외부ID 문자열과 상품명 문자열의 영역 분리 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 활성 밖 발견됨을 먼저 제외 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 권한 밖 제안있음을 먼저 제외 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 혼합 상태와 영향 주문 수는 구성행 전체를 보존하고 고유 상품주문을 센다 0ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 표시줄 connection-row-one의 실제 OpenAPI 스키마를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 표시줄 connection-row-two의 실제 OpenAPI 스키마를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 표시줄 connection-row-three의 실제 OpenAPI 스키마를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 잘못된 식별 영역 조합 {"kind":"external_product_id","externalProductId":null,"productNameRaw":null,"optionText":""}를 거절한다 1ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 잘못된 식별 영역 조합 {"kind":"external_product_id","externalProductId":"same","productNameRaw":"same","optionText":""}를 거절한다 2ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 잘못된 식별 영역 조합 {"kind":"product_name","externalProductId":"same","productNameRaw":"same","optionText":""}를 거절한다 2ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 잘못된 식별 영역 조합 {"kind":"product_name","externalProductId":null,"productNameRaw":null,"optionText":""}를 거절한다 1ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 연결 필요 존재/고유 상태 조건 ["재확인필요"]를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 연결 필요 존재/고유 상태 조건 ["연결됨","재확인필요"]를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 연결 필요 존재/고유 상태 조건 []를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 연결 필요 존재/고유 상태 조건 ["발견됨","발견됨"]를 검증한다 3ms
+ ✓ test/listing-connection-rows.contract.test.ts > DB81 Q03 표시줄 원문·영역·상태 인수 사례 > 빈 옵션·빈 외부ID 원문을 NULL로 바꾸지 않고 별개 영역을 유지한다 2ms
+ ✓ test/listing-connection-rows.contract.test.ts > 동일 snapshot의 목록·페이지·제품 뼈대 전체 수 > 6개 저장행을3줄로 묶고2줄/1줄 페이지와 전체 수3을 일치시킨다 16ms
+ ✓ test/listing-connection-rows.contract.test.ts > 동일 snapshot의 목록·페이지·제품 뼈대 전체 수 > 제품 검색 결과0/표시 기간/페이지와 무관하게 seller 전체 요약을 보존한다 4ms
+ ✓ test/listing-connection-rows.contract.test.ts > 동일 snapshot의 목록·페이지·제품 뼈대 전체 수 > 빈 전체 집합과 음수/안전 정수 초과 전체 수를 구별한다 6ms
+ ✓ test/listing-connection-rows.contract.test.ts > 동일 snapshot의 목록·페이지·제품 뼈대 전체 수 > 초안 입력과 읽기/그룹 쓰기의 별도 승인 경계를 기록한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > listProducts의 ID·대표 권한·no-store·성공 모델을 보존한다 2ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > getProduct의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > getDashboard의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > listOrders의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > listBatches의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > listExceptions의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > listListings의 ID·대표 권한·no-store·성공 모델을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > 기존 상품별 주문·발주·예외 필터와 Revenue 형태를 재사용한다 1ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > 구 응답과 projection에 새 필드 필수를 소급하지 않는다 51ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > /products의 cursor 오류400·만료410을 기존 registry와 맞춘다 0ms
+ ✓ test/work-read.contract.test.ts > T277-74 읽기 operation·이전 소비자 호환 > /orders의 cursor 오류400·만료410을 기존 registry와 맞춘다 0ms
+ ✓ test/work-read.contract.test.ts > DEC-038 정렬·기간·snapshot 인수 사례 > 정렬 urgent_first를 허용한다 0ms
+ ✓ test/work-read.contract.test.ts > DEC-038 정렬·기간·snapshot 인수 사례 > 정렬 registered를 허용한다 0ms
+ ✓ test/work-read.contract.test.ts > DEC-038 정렬·기간·snapshot 인수 사례 > 정렬 work_priority를 허용한다 0ms
+ ✓ test/work-read.contract.test.ts > DEC-038 정렬·기간·snapshot 인수 사례 > 긴급·할 일·나머지와 부분 확인·0·미상·동명 최종ID 기대 순서를 고정한다 3ms
+ ✓ test/work-read.contract.test.ts > DEC-038 정렬·기간·snapshot 인수 사례 > 표시7일과 정렬30일을 분리하고 후속 페이지가 KST 자정을 넘어도 기준을 유지한다 2ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > scheduled의 null/시각을 구별한다 5ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > none의 null/시각을 구별한다 5ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > unknown의 null/시각을 구별한다 6ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 잘못된 다음 발주 조합 {"state":"scheduled","at":null,"asOf":"2026-12-16T14:59:00Z"}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 잘못된 다음 발주 조합 {"state":"none","at":"2026-12-16T14:59:00Z","asOf":"2026-12-16T14:59:00Z"}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 잘못된 다음 발주 조합 {"state":"unknown","at":"2026-12-16T14:59:00Z","asOf":"2026-12-16T14:59:00Z"}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 잘못된 다음 발주 조합 {"state":"none","at":null}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 옵션 전체·override/상속·현재판 발생분 MIN을 명시하고 부분 판매 페이지를 사용하지 않는다 0ms
+ ✓ test/work-read.contract.test.ts > 상품 전체 다음 발주 표현 > 상속·override·보관/disabled/과거판·기준 전 발생분을 대조한 인수 기대값을 검증한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 빈 표시 배열과 무관하게100개 초과 전체 수·보낼/보냄을 반환한다 4ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 미수집 null·확인0·과거 기준값을 구별하고 응답 평가시각으로 채우지 않는다 7ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":0,"state":"uncollected","asOf":null,"stale":true}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":null,"state":"uncollected","asOf":"2026-12-16T14:59:00Z","stale":true}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":null,"state":"uncollected","asOf":null,"stale":false}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":null,"state":"known","asOf":"2026-12-16T14:59:00Z","stale":false}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":0,"state":"known","asOf":null,"stale":false}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":-1,"state":"known","asOf":"2026-12-16T14:59:00Z","stale":false}를 거절한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 4ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 36ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 33ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 8ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 7ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 잘못된 확인 수량 {"value":9007199254740992,"state":"known","asOf":"2026-12-16T14:59:00Z","stale":false}를 거절한다 1ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > 오늘 수량 일부만 null인 혼합 상태와 날짜 형식 오류를 거절한다 5ms
+ ✓ test/work-read.contract.test.ts > 홈 전체 수량과 미수집·확인0 > KST 차수 날짜·SKU 중복·취소·이월·제외를 가진 집합의 인수 기대값을 검증한다 0ms
+ ✓ test/work-read.contract.test.ts > 현재 보이는 자료만 검색하는 최소 계약 > /products q의 생략 호환·길이 제한을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > 현재 보이는 자료만 검색하는 최소 계약 > /orders q의 생략 호환·길이 제한을 보존한다 0ms
+ ✓ test/work-read.contract.test.ts > 현재 보이는 자료만 검색하는 최소 계약 > 기존 주문 응답을 재사용하고 구매자/검색 조각을 추가하지 않는다 25ms
+ ✓ test/work-read.contract.test.ts > 현재 보이는 자료만 검색하는 최소 계약 > 열람 projection 인수 예에서 가린 이름·타 seller 원문이 일치 여부를 바꾸지 않는다 0ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 7ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierTemplate의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 9ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 실제 요청 예시·모든 필수 필드·추가 필드 거부를 검증한다 3ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 400/IDEMPOTENCY_KEY_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 403/CSRF_INVALID가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 409/IDEMPOTENCY_KEY_REUSED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 409/PREFLIGHT_FAILED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 412/VERSION_CONFLICT가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 422/VALIDATION_FAILED가 실제 공통 오류 payload와 일치한다 7ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 428/PRECONDITION_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierTemplate의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 13ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 실제 요청 예시·모든 필수 필드·추가 필드 거부를 검증한다 3ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 403/CSRF_INVALID가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 413/PAYLOAD_TOO_LARGE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 415/FILE_TYPE_UNSUPPORTED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 422/VALIDATION_FAILED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > inspectSupplierTemplate의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 14ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 실제 요청 예시·모든 필수 필드·추가 필드 거부를 검증한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 403/CSRF_INVALID가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 7ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 422/VALIDATION_FAILED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 10ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 11ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 11ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > previewSupplierTemplate의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 9ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 25ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > getSupplierItemName의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 안정 ID·대표 권한·성공 헤더·판 헤더를 검증한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 완전한 성공 예시·필수값 누락·추가 필드를 검증한다 12ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 실제 요청 예시·모든 필수 필드·추가 필드 거부를 검증한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 400/BAD_REQUEST가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 400/IDEMPOTENCY_KEY_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 401/UNAUTHENTICATED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 403/OWNER_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 403/SCOPE_FORBIDDEN가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 403/CSRF_INVALID가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 403/RECONSENT_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 403/ACCOUNT_CLOSURE_PENDING가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 404/NOT_FOUND가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 409/IDEMPOTENCY_KEY_REUSED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 409/PREFLIGHT_FAILED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 412/VERSION_CONFLICT가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 422/VALIDATION_FAILED가 실제 공통 오류 payload와 일치한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 428/PRECONDITION_REQUIRED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 429/RATE_LIMITED가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 503/TEMPORARILY_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 503/CONTROL_LEDGER_UNAVAILABLE가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > saveSupplierItemName의 503/SERVER_RECOVERY_IN_PROGRESS가 실제 공통 오류 payload와 일치한다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > 쓰기 공통 헤더의 안전 정수·UUID 형식과 잘못된 입력을 검증한다 3ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > 확정되지 않은 저장·required+blank·빈 고정값·미지원 날짜 형식을 거부한다 3ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > 필수 연결 오류 목록은 비어 있지 않은 errors와 위치/코드를 요구한다 6ms
+ ✓ test/supplier-template.contract.test.ts > R98 공급처 양식 신규6개 operation 계약 > preview는 합성 한 줄·문자열 셀이며 실제 주문/원본 슬롯을 수용하지 않는다 7ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 CLAIM_OPEN를 수용한다 4ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 ORDER_CANCELED를 수용한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 MAPPING_INCOMPLETE를 수용한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 PREFLIGHT_FAILED를 수용한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 EXCHANGE_DUPLICATE_SUSPECTED를 수용한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 기존/신규 공개 제외 코드 TEMPLATE_REQUIRED_EMPTY를 수용한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 표시 문장/미등록 코드를 생산 enum으로 받지 않고 신규 누락 목록은 필수다 29ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 실제 소비자 전환 전 새 enum 발행을 막고 알 수 없는 사유의 자동 재처리를 금지한다 0ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 구성0개·required는 매칭 필요로만 제외하고 빈칸/수량0/묶음 사유로 보내지 않는다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 구성0개·optional는 매칭 필요로만 제외하고 빈칸/수량0/묶음 사유로 보내지 않는다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 구성0개·unused는 매칭 필요로만 제외하고 빈칸/수량0/묶음 사유로 보내지 않는다 5ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 정확히1개는 곱한 문자값·복수 선택은 빈칸·복수 필수는 해당 주문만 제외한다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 빈 원 머리글은 위치로 표시하므로 추가 DTO 필드 없이 누락 칸을 찾을 수 있다 2ms
+ ✓ test/supplier-template.contract.test.ts > R98 제외 enum·구조화 목록·기획68 수용 사례 > 예전 파일만 있으면 새 기본 열 snapshot으로 내려받고 과거 자산/카카오 공유는 쓰지 않는다 10ms
+ ✓ test/supplier-template.contract.test.ts > R98 일반 업로드·오류 매핑·BE 인수 경계 > /files의 enum 밖 목적422와 실제 파일 형식415를 구별한다 13ms
+ ✓ test/supplier-template.contract.test.ts > R98 일반 업로드·오류 매핑·BE 인수 경계 > /portal/files의 enum 밖 목적422와 실제 파일 형식415를 구별한다 7ms
+ ✓ test/supplier-template.contract.test.ts > R98 일반 업로드·오류 매핑·BE 인수 경계 > /runner/files의 enum 밖 목적422와 실제 파일 형식415를 구별한다 8ms
+ ✓ test/supplier-template.contract.test.ts > R98 일반 업로드·오류 매핑·BE 인수 경계 > GET 미리보기409/410/412와 혼합/실효 공급처 조건별 승인 매핑을 보존한다 1ms
+ ✓ test/supplier-template.contract.test.ts > R98 일반 업로드·오류 매핑·BE 인수 경계 > 기획 병합판/DB 정책 수렴과 최종 V2·소비자·파서 인수 미결을 구분한다 0ms
+
+ Test Files  5 passed (5)
+      Tests  329 passed (329)
+   Start at  00:58:15
+   Duration  1.82s (import 70%, tests 29%, transform 1%)
+

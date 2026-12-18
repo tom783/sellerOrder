@@ -32,7 +32,7 @@ export const remainingTasks: S["HomeTask"][] = [
 ];
 
 // 입력 근거는 페이지가 아닌 모집단이다. 그룹별 처리 ID는 fixture의 승인 기대값이다.
-export type TaskFact = { evidenceId: string; seller: string; permitted: boolean; active: boolean; actionable: boolean; task: S["HomeTask"] };
+export type TaskFact = { evidenceId: string; seller: string; permitted: boolean; active: boolean; actionable: boolean; normalizedCause?: string; task: S["HomeTask"] };
 export const fact = (row: S["HomeTask"], patch: Partial<TaskFact> = {}): TaskFact => ({ evidenceId: `evidence-${row.id}`, seller: "current", permitted: true, active: true, actionable: true, task: row, ...patch });
 export const taskFacts: TaskFact[] = [
   ...urgentTasks.slice(1).map(row => fact(row)), ...remainingTasks.map(row => fact(row)),

@@ -1,0 +1,557 @@
+{
+  "source": {
+    "sourceHead": "70fb4f528f490c4b78866f1170a23a230a8c0332",
+    "mainHead": "d7b4b75ec46d0804bb5921711f32bad4b96c55b6",
+    "buildId": "2fSQ4nLjJ0XsuVox2y6E5",
+    "builtAt": "2026-12-18T16:17:59.588Z",
+    "node": "v26.15.0"
+  },
+  "browser": "160.0.8195.19",
+  "errors": [],
+  "observations": [
+    {
+      "name": "home-1440-collapsed",
+      "at": "2026-12-18T16:19:46.356Z",
+      "viewport": [
+        1440,
+        900
+      ],
+      "scrollWidth": 1440,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900,
+        "overflow": 0
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 900,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 842,
+        "height": 900,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1440-bottom",
+      "at": "2026-12-18T16:19:46.429Z",
+      "viewport": [
+        1440,
+        900
+      ],
+      "scrollWidth": 1440,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 900,
+        "overflow": 0
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 900,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 842,
+        "height": 900,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1182-collapsed",
+      "at": "2026-12-18T16:19:47.043Z",
+      "viewport": [
+        1182,
+        768
+      ],
+      "scrollWidth": 1182,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 232,
+        "height": 768,
+        "overflow": 0
+      },
+      "index": {
+        "x": 232,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 598,
+        "y": 0,
+        "width": 584,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1181-collapsed",
+      "at": "2026-12-18T16:19:47.626Z",
+      "viewport": [
+        1181,
+        768
+      ],
+      "scrollWidth": 1181,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 743,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1024-collapsed",
+      "at": "2026-12-18T16:19:48.159Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1024-hover",
+      "at": "2026-12-18T16:19:48.555Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "true",
+      "clip": "inset(0px -24px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-1024-escape",
+      "at": "2026-12-18T16:19:48.850Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "home-390-collapsed",
+      "at": "2026-12-18T16:19:49.399Z",
+      "viewport": [
+        390,
+        844
+      ],
+      "scrollWidth": 1022,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 844,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 844,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 844,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": "F12",
+      "focusVisible": false
+    },
+    {
+      "name": "home-320-collapsed",
+      "at": "2026-12-18T16:19:49.951Z",
+      "viewport": [
+        320,
+        568
+      ],
+      "scrollWidth": 1022,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 568,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 568,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 568,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": "F12",
+      "focusVisible": false
+    },
+    {
+      "name": "home-320-hover",
+      "at": "2026-12-18T16:19:50.338Z",
+      "viewport": [
+        320,
+        568
+      ],
+      "scrollWidth": 1022,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 568,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 568,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 568,
+        "overflow": 0
+      },
+      "open": "true",
+      "clip": "inset(0px -24px 0px 0px)",
+      "exception": "F12",
+      "focusVisible": false
+    },
+    {
+      "name": "home-320-escape",
+      "at": "2026-12-18T16:19:50.612Z",
+      "viewport": [
+        320,
+        568
+      ],
+      "scrollWidth": 1022,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 568,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 568,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 584,
+        "height": 568,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": "F12",
+      "focusVisible": false
+    },
+    {
+      "name": "product-1024-collapsed",
+      "at": "2026-12-18T16:19:51.221Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "product-1024-hover",
+      "at": "2026-12-18T16:19:51.627Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "true",
+      "clip": "inset(0px -24px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    },
+    {
+      "name": "keyboard-focus",
+      "at": "2026-12-18T16:19:52.514Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "true",
+      "clip": "inset(0px -24px 0px 0px)",
+      "exception": null,
+      "focusVisible": true
+    },
+    {
+      "name": "keyboard-escape",
+      "at": "2026-12-18T16:19:52.797Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 72,
+        "y": 0,
+        "width": 366,
+        "height": 768,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 438,
+        "y": 0,
+        "width": 586,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": true
+    },
+    {
+      "name": "settings-1024-collapsed",
+      "at": "2026-12-18T16:19:53.344Z",
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollWidth": 1024,
+      "slot": {
+        "x": 0,
+        "y": 0,
+        "width": 72,
+        "height": 768,
+        "overflow": 160
+      },
+      "index": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "overflow": 0
+      },
+      "detail": {
+        "x": 72,
+        "y": 0,
+        "width": 952,
+        "height": 768,
+        "overflow": 0
+      },
+      "open": "false",
+      "clip": "inset(0px 160px 0px 0px)",
+      "exception": null,
+      "focusVisible": false
+    }
+  ]
+}

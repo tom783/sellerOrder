@@ -9,11 +9,13 @@ import { useProductIndex } from "./use-product-index.ts";
 import { useApiRead } from "./use-api-read.ts";
 import { dashboardSchema, headerMetrics } from "./api.ts";
 import { WorkDataContext } from "./work-data.tsx";
+import { useWorkMenu } from "./use-work-menu.ts";
 
 export function WorkShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
+  const menu = useWorkMenu();
   const params = new URLSearchParams(search);
   const route = workRoute(pathname);
   const selectedId = route.productId ?? search.get("product");
@@ -37,15 +39,17 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const f12Exception = pathname === "/" || pathname === "/products" || (route.productId !== null && /^\/products\/[^/]+$/.test(pathname));
   return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
-    {/* R136: 오너 6회 좁은 화면 결정 반영 때 F12 임시 예외를 해제한다. */}
-    <div className="work-shell" data-qa-allow={f12Exception ? "F12" : undefined}>
-      <aside className="work-menu" aria-label="작업 메뉴">
-        <Link className="wordmark" href={href("/")}>sellerOrder</Link>
+    {/* R136: 미확정 한 칸 보기를 구현하지 않고 390·320 검증 폭의 기존 예외만 유지한다. */}
+    <div className="work-shell" data-qa-allow={f12Exception && menu.mobileException ? "F12" : undefined}>
+      <div className="work-menu-slot">
+      <aside ref={menu.ref} className="work-menu" data-open={menu.open} aria-label="작업 메뉴">
+        <Link className="wordmark" href={href("/")} aria-label="sellerOrder"><span className="menu-label">sellerOrder</span><span className="wordmark-short" aria-hidden="true">sO</span></Link>
         <nav aria-label="주 메뉴">{workMenus.map(item => <div key={item.id} className={item.id === "settings" ? "settings-menu" : undefined}>
-          <Link className="menu-link" href={href(item.href)} aria-label={item.label} aria-describedby={item.id === "home" ? "home-badge" : undefined} aria-current={route.section === item.id ? "page" : undefined}><MenuIcon name={item.id} />{item.label}{item.id === "home" && <span className="home-badge" id="home-badge"><span className="sr-only">먼저 확인할 일 </span>{urgent?.status === "known" ? urgent.value : dashboard.state.status === "error" ? "확인 불가" : urgent?.status === "unsupported" ? "미지원" : "확인 중"}{urgent?.status === "known" && urgent.stale && <> · 이전<span className="sr-only"> 기준 {urgent.asOf}</span></>}</span>}</Link>
-          {route.section === item.id && subpages.length > 0 && <nav className="section-menu" aria-label={`${item.label} 메뉴`}>{subpages.map(page => <Link key={page.href} onClick={() => { if (page.href === "/products/mapping") setConnectionSnapshot(undefined); }} href={href(page.href)} aria-current={pathname === page.href ? "page" : undefined}>{page.label}</Link>)}</nav>}
+          <Link className="menu-link" href={href(item.href)} aria-label={item.label} aria-describedby={item.id === "home" ? "home-badge" : undefined} aria-current={route.section === item.id ? "page" : undefined}><MenuIcon name={item.id} /><span className="menu-label">{item.label}</span>{item.id === "home" && <span className="home-badge menu-label" id="home-badge"><span className="sr-only">먼저 확인할 일 </span>{urgent?.status === "known" ? urgent.value : dashboard.state.status === "error" ? "확인 불가" : urgent?.status === "unsupported" ? "미지원" : "확인 중"}{urgent?.status === "known" && urgent.stale && <> · 이전<span className="sr-only"> 기준 {urgent.asOf}</span></>}</span>}</Link>
+          {route.section === item.id && subpages.length > 0 && <nav className="section-menu" aria-label={`${item.label} 메뉴`}>{subpages.map(page => <Link key={page.href} onClick={() => { if (page.href === "/products/mapping") setConnectionSnapshot(undefined); }} href={href(page.href)} aria-current={pathname === page.href ? "page" : undefined}><span className="menu-label">{page.label}</span></Link>)}</nav>}
         </div>)}</nav>
       </aside>
+      </div>
       <ProductIndex state={products.state} query={productQuery} selectedId={selectedId} visible={route.section === "home" || route.section === "products"} notice={products.notice}
         onConnections={snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); }}
         productHref={id => route.section === "home" ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`)} onSearch={value => {
