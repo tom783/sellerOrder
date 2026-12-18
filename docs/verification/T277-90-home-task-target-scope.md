@@ -32,7 +32,7 @@ homeSnapshot은 처리 줄·차수·상품 집합·정렬 순서만 고정한다
 
 ## V2와 실제 공급자 경계
 
-이 판은 공개 API·생성 계약 변경이므로 V2 대상이다. R146/R147 반영 전 첫 독립판 V2는 로컬 명령들이 성공했고 비교 보조 스크립트만 Node 출력 버퍼 한도로 실패했다. 첫 판의 source·로그는 별도로 보존하며 승인 범위가 바뀐 현재판의 성공으로 승계하지 않는다. clean head에서 생성 삭제/재생성 바이트 일치, 전체 lint/typecheck·unit·contract·build, 기획 원장/CI scope, audit·정적 보안, OpenAPI 기존 경고 대조와 승인 변경 외 계약 동치를 실행하고 **명령·결과·source·시각은 같은 head의 PR 기록에 보존**한다. 원격 setup/static/unit/integration/contract/build/e2e-smoke는 run.headSha와 PR head가 일치할 때만 그 판의 결과로 판정한다.
+이 판은 공개 API·생성 계약 변경이므로 V2 대상이다. R146/R147 반영 전 첫 독립판 V2는 로컬 명령들이 성공했고 비교 보조 스크립트만 Node 출력 버퍼 한도로 실패했다. 첫 판의 source·로그는 별도로 보존하며 승인 범위가 바뀐 현재판의 성공으로 승계하지 않는다. R146/R147 판의 명령도 모두 성공했으나 마지막 일반 cursor 설명의 생성 주석 한 곳이 재생성 때 바뀌어 반영했다. 이후 승인된 메뉴 접기 #96 병합 main을 통합했고 최종 clean 통합 head에서 V2를 새로 실행한다. 앞선 실행·새 main 통합·최종 clean 판의 source와 로그를 구분한다. clean head에서 생성 삭제/재생성 바이트 일치, 전체 lint/typecheck·unit·contract·build, 기획 원장/CI scope, audit·정적 보안, OpenAPI 기존 경고 대조와 승인 변경 외 계약 동치를 실행하고 **명령·결과·source·시각은 같은 head의 PR 기록에 보존**한다. 원격 setup/static/unit/integration/contract/build/e2e-smoke는 run.headSha와 PR head가 일치할 때만 그 판의 결과로 판정한다.
 
 이 시험의 새 사례는 합성 계약·OpenAPI schema·생성 타입 대조다. 실제 DB 전체 JOIN·원인 registry·HTTP 라우트·현재 인가·snapshot 일관성·성능을 검증하지 않았다. T277-89 저장 수렴과 T277-88 공통 조회, 개발 총괄 독립 API 검수는 별도 관문이다. file 정본은 승인된 T277-91 후속이다. 직접 승인·병합·배포는 하지 않는다.
 
