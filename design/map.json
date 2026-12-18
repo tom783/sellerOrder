@@ -361,7 +361,9 @@
           "onRetry": "() => void",
           "onLoadMore": "() => void",
           "pageStatus": "{ loading: boolean; error?: ReadFailure }",
-          "visible": "boolean · 제품 메뉴에서 가운데 목록 표시"
+          "visible": "boolean · 제품 메뉴에서 가운데 목록 표시",
+          "onConnections": "(snapshot: string) => void · 승인된 읽기 snapshot으로 연결 필요 목록 열기",
+          "notice": "string · 커서 만료 재동기화 안내"
         }
       }
     }

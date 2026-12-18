@@ -1,1 +1,2 @@
-export default function SearchPage() { return <div data-content-slot="search" />; }
+import { WorkSearch } from "../../_shell/work-lists.tsx";
+export default function SearchPage() { return <WorkSearch />; }

@@ -45,16 +45,18 @@ export function workRoute(pathname: string): { section: WorkSection; title: stri
   return { section, title: "상세", productId: null };
 }
 export const indexParameters = ["q", "from", "to", "salesChannel", "groupBy", "sort"] as const;
-export function indexQuery(search: URLSearchParams) {
+export function indexQuery(search: URLSearchParams, query = "") {
   const result = new URLSearchParams();
-  for (const key of indexParameters) if (search.get(key)) result.set(key, search.get(key)!);
-  if (!result.has("sort")) result.set("sort", "urgent_first");
+  for (const key of indexParameters) if (key !== "q" && key !== "sort" && search.get(key)) result.set(key, search.get(key)!);
+  if (query) result.set("q", query);
+  result.set("sort", "work_priority");
   result.set("limit", "100");
   return result;
 }
 export function workHref(path: string, search: URLSearchParams, productId: string | null) {
   const result = new URLSearchParams(search);
   result.delete("cursor");
+  result.delete("q"); result.delete("snapshot");
   if (!path.startsWith("/sales/")) result.delete("productId");
   if (productId && workRoute(path).productId === null) result.set("product", productId);
   else result.delete("product");

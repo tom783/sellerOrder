@@ -1,1 +1,2 @@
-export default function ProductManagementPage() { return <div data-content-slot="mapping" />; }
+import { ListingConnectionsRead } from "../../../_shell/work-lists.tsx";
+export default function ProductManagementPage() { return <ListingConnectionsRead />; }

@@ -1,47 +1,82 @@
 import { problemSchema } from "@sellerorder/contracts";
 import { z } from "zod";
-import type { components } from "./api.generated.ts";
+import type { components, operations } from "./api.generated.ts";
 
 export type Product = components["schemas"]["Product"];
 export type ProductPage = components["schemas"]["ProductPage"];
 export type Dashboard = components["schemas"]["Dashboard"];
+export type ReadQuery<K extends keyof operations> = operations[K] extends { parameters: { query?: infer Q } } ? Q : never;
 const count = z.number().int().nonnegative().safe();
-// Validate the consumed projection while preserving generated source types.
+const money = z.object({ currency: z.literal("KRW"), amount: count });
+const period = z.object({ from: z.iso.datetime(), to: z.iso.datetime(), timezone: z.literal("Asia/Seoul"), basis: z.literal("payment_confirmed_at") });
+export const revenueSchema = z.object({
+  period, salesAmount: money.nullable(), supplyCostAmount: money.nullable(),
+  salesLessSupplyCost: z.object({ currency: z.literal("KRW"), amount: z.number().int().safe() }).nullable(),
+  unknownAmountCount: count, missingCostSaleCount: count, cancelCount: count, returnCount: count, asOf: z.iso.datetime(), stale: z.boolean(),
+});
+export const connectionSummarySchema = z.object({ totalCount: count, asOf: z.iso.datetime(), snapshot: z.string().min(1) });
 export const productSchema = z.object({
   id: z.string().min(1).max(100), name: z.string().min(1).max(200), thumbnailUrl: z.url().nullable(),
-  optionCount: count, salesChannels: z.array(z.string()), todoCount: count, urgentCount: count,
-  revenue: z.object({
-    salesAmount: z.object({ currency: z.literal("KRW"), amount: count }).nullable(),
-    salesLessSupplyCost: z.object({ currency: z.literal("KRW"), amount: z.number().int().safe() }).nullable(),
-    unknownAmountCount: count, missingCostSaleCount: count, cancelCount: count, returnCount: count,
-    asOf: z.iso.datetime(), stale: z.boolean(),
-  }), stale: z.boolean(), lastCheckedAt: z.iso.datetime().nullable(),
+  optionCount: count, salesChannels: z.array(z.string()), todoCount: count, urgentCount: count, revenue: revenueSchema,
+  workSortRevenue: revenueSchema.optional(),
+  nextDispatch: z.object({ state: z.enum(["scheduled", "none", "unknown"]), at: z.iso.datetime().nullable(), asOf: z.iso.datetime() })
+    .refine(value => (value.state === "scheduled") === (value.at !== null)).optional(),
+  stale: z.boolean(), lastCheckedAt: z.iso.datetime().nullable(),
 });
-export const productPageSchema = z.object({ items: z.array(productSchema).max(100), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() }).refine(page => page.hasMore === (page.nextCursor !== null), "다음 목록 정보가 일치하지 않습니다.");
+const pageFields = { nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() };
+const pageValid = (value: { hasMore: boolean; nextCursor: string | null }) => value.hasMore === (value.nextCursor !== null);
+export const productPageSchema = z.object({ ...pageFields, items: z.array(productSchema).max(100),
+  workSort: z.object({ sort: z.literal("work_priority"), period }).optional(), connectionSummary: connectionSummarySchema.optional(),
+}).refine(pageValid, "다음 목록 정보가 일치하지 않습니다.")
+  .refine(page => page.items.every(row => !page.items[0] || JSON.stringify(row.revenue.period) === JSON.stringify(page.items[0].revenue.period)))
+  .refine(page => !page.workSort || page.items.every(row => !row.workSortRevenue || JSON.stringify(row.workSortRevenue.period) === JSON.stringify(page.workSort!.period)));
 export type IndexProduct = z.infer<typeof productSchema>;
 export type IndexPage = z.infer<typeof productPageSchema>;
+const observation = z.object({ value: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
+  .refine(value => value.state === "known" ? value.value !== null && value.asOf !== null : value.value === null && value.asOf === null && value.stale);
+const today = z.object({ date: z.iso.date(), total: count.nullable(), toSend: count.nullable(), sent: count.nullable(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(), stale: z.boolean() })
+  .refine(value => value.state === "known" ? value.total !== null && value.toSend !== null && value.sent !== null && value.total === value.toSend + value.sent && value.asOf !== null : value.total === null && value.toSend === null && value.sent === null && value.asOf === null && value.stale);
 export const dashboardSchema = z.object({
   connections: z.array(z.object({ id: z.string(), name: z.string(), state: z.enum(["미연결", "확인중", "연결됨", "만료임박", "재인증필요", "연결실패", "해제됨"]), lastSuccessAt: z.iso.datetime().nullable() })),
-  urgentItems: z.array(z.object({ id: z.string() })),
-  openBatches: z.array(z.object({ scheduledAt: z.iso.datetime(), includedCount: count })),
-  exceptionGroups: z.array(z.object({ count })), asOf: z.iso.datetime(),
+  counts: z.object({ urgent: observation, todayDispatch: today, otherTodos: observation }).optional(), asOf: z.iso.datetime(),
 });
 export type HeaderDashboard = z.infer<typeof dashboardSchema>;
-// These assignments fail typechecking when a consumed field drifts from OpenAPI.
 export const projectProductPage = (value: ProductPage): IndexPage => { const projection: IndexPage = value; return productPageSchema.parse(projection); };
 export const projectDashboard = (value: Dashboard): HeaderDashboard => { const projection: HeaderDashboard = value; return dashboardSchema.parse(projection); };
+export function normalizeSearch(value: string) { return value.trim().normalize("NFC").toLowerCase(); }
+export function queryString<Q extends object>(value: Q) {
+  const result = new URLSearchParams();
+  for (const [key, field] of Object.entries(value)) if (field !== undefined) result.set(key, String(field));
+  return result.toString();
+}
+export function sameProductSnapshot(a: IndexPage, b: IndexPage) {
+  return a.asOf === b.asOf && JSON.stringify(a.workSort) === JSON.stringify(b.workSort) && JSON.stringify(a.connectionSummary) === JSON.stringify(b.connectionSummary);
+}
+export const kstDay = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+export function headerMetrics(data: HeaderDashboard) {
+  const counts = data.counts;
+  const metric = (label: string, value: z.infer<typeof observation> | undefined, unit: string) => ({ label, unit, value: value?.state === "known" ? value.value : null,
+    status: !value ? "unsupported" as const : value.state, asOf: value?.asOf ?? null, stale: value?.stale ?? false });
+  const dispatch = counts?.todayDispatch;
+  const oldDate = dispatch && (dispatch.date !== kstDay(data.asOf) || (dispatch.asOf && kstDay(dispatch.asOf) !== dispatch.date));
+  return [metric("먼저 확인할 일", counts?.urgent, "개"),
+    { ...metric(oldDate ? "발주 (이전 기준)" : "오늘 발주", dispatch ? { ...dispatch, value: dispatch.total } : undefined, "건"),
+      note: dispatch?.state === "known" ? `보낼 ${dispatch.toSend} · 보냄 ${dispatch.sent}${oldDate ? ` · ${dispatch.date} 기준` : ""}` : undefined },
+    metric("종류별 할 일", counts?.otherTodos, "개")];
+}
 
 export class ReadFailure extends Error {
   readonly retryable: boolean;
   readonly retryAfterSeconds: number;
   readonly restartList: boolean;
-  constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false) {
-    super(message); this.retryable = retryable; this.retryAfterSeconds = retryAfterSeconds; this.restartList = restartList;
+  readonly code?: string;
+  constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false, code?: string) {
+    super(message); this.retryable = retryable; this.retryAfterSeconds = retryAfterSeconds; this.restartList = restartList; this.code = code;
   }
 }
 export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
   let response: Response;
-  try { response = await fetch(path, { credentials: "same-origin", cache: "no-store", signal, headers: { accept: "application/json" } }); }
+  try { response = await fetch(path, { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal, headers: { accept: "application/json" } }); }
   catch (error) {
     if (signal.aborted) throw error;
     throw new ReadFailure("연결을 확인하고 다시 시도해 주세요.", true);
@@ -56,18 +91,9 @@ export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: Abo
       : response.status === 429 ? "잠시 후 다시 시도해 주세요."
       : "정보를 불러오지 못했습니다.";
     throw new ReadFailure(message, parsed.success ? parsed.data.retryable : response.status >= 500,
-      parsed.success ? (parsed.data.retryAfterSeconds ?? 0) : 0, code === "INVALID_CURSOR" || code === "CURSOR_EXPIRED");
+      parsed.success ? (parsed.data.retryAfterSeconds ?? 0) : 0, code === "INVALID_CURSOR" || code === "CURSOR_EXPIRED", code);
   }
   const result = schema.safeParse(json);
   if (!result.success) throw new ReadFailure("응답을 확인하지 못했습니다. 다시 시도해 주세요.", true);
   return result.data;
-}
-
-export function headerMetrics(data: HeaderDashboard) {
-  const day = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
-  return [
-    { label: "먼저 확인할 일", value: data.urgentItems.length, unit: "개", highlighted: true },
-    { label: "오늘 발주", value: data.openBatches.filter(batch => day(batch.scheduledAt) === day(data.asOf)).reduce((sum, batch) => sum + batch.includedCount, 0), unit: "건" },
-    { label: "종류별 할 일", value: data.exceptionGroups.reduce((sum, group) => sum + group.count, 0), unit: "개" },
-  ];
 }

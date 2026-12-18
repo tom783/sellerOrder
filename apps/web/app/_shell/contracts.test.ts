@@ -4,8 +4,8 @@ import { parse } from "yaml";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { tokenCss } from "../../../../scripts/web-tokens.ts";
-import { dashboard, productPage } from "../../../../tests/e2e/fixtures.ts";
-import { headerMetrics, projectDashboard, projectProductPage } from "./api.ts";
+import { dashboard, productPage, legacyDashboard, legacyProductPage } from "../../../../tests/e2e/fixtures.ts";
+import { headerMetrics, projectDashboard, projectProductPage, normalizeSearch, sameProductSnapshot } from "./api.ts";
 import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "./navigation.ts";
 
 const root = new URL("../../../../", import.meta.url);
@@ -64,18 +64,22 @@ describe("승인 토큰과 읽기 계약", () => {
       expect(schema(fixture), JSON.stringify(schema.errors)).toBe(true);
     }
     expect(projectProductPage(productPage).items).toHaveLength(12);
-    expect(headerMetrics(projectDashboard(dashboard)).map(metric => metric.value)).toEqual([3, 120, 11]);
+    expect(headerMetrics(projectDashboard(dashboard)).map(metric => metric.value)).toEqual([103, 250, 210]);
   });
-  it("오늘 발주는 서버 기준시각과 한국 날짜로 판정한다", () => {
-    const metrics = headerMetrics({ ...projectDashboard(dashboard), asOf: "2026-12-14T15:01:00Z", openBatches: [{ scheduledAt: "2026-12-14T14:59:00Z", includedCount: 999 }, { scheduledAt: "2026-12-14T15:00:00Z", includedCount: 7 }] });
-    expect(metrics[1]?.value).toBe(7);
+  it("홈은 전체 counts만 쓰고 전날 값과 미수집·구 응답을 구분한다", () => {
+    const data = projectDashboard(dashboard);
+    expect(headerMetrics({ ...data, asOf: "2026-12-16T01:00:00Z" })[1]?.label).toBe("발주 (이전 기준)");
+    expect(headerMetrics(projectDashboard(legacyDashboard)).every(metric => metric.value === null && metric.status === "unsupported")).toBe(true);
+    expect(headerMetrics({ ...data, counts: { ...data.counts!, urgent: { value: null, state: "uncollected", stale: true, asOf: null } } })[0]?.status).toBe("uncollected");
+    expect(headerMetrics({ ...data, counts: { ...data.counts!, urgent: { value: 0, state: "known", stale: false, asOf: data.asOf } } })[0]?.value).toBe(0);
   });
   it("메뉴 이동은 기간·거르기·상품을 보존하고 요청 cursor는 넘기지 않는다", () => {
     const query = new URLSearchParams("q=사과&salesChannel=토스쇼핑&groupBy=supplier&from=2026-12-01&cursor=old");
     const href = workHref("/orders", query, "product-2");
     expect(new URL(href, "http://test").searchParams.get("product")).toBe("product-2");
     expect(href).not.toContain("cursor");
-    expect(indexQuery(query).get("sort")).toBe("urgent_first");
+    expect(indexQuery(query).get("sort")).toBe("work_priority");
+    expect(indexQuery(query).has("q")).toBe(false);
     expect(indexQuery(query).get("from")).toBe("2026-12-01");
   });
   it("상품 관리 경로와 상세 ID를 구분하고 상품별 바로가기에 실제 필터를 붙인다", () => {
@@ -88,6 +92,16 @@ describe("승인 토큰과 읽기 계약", () => {
     const target = new URL(productWorkHref("/sales/orders", query, "product-2"), "http://test");
     expect(target.searchParams.get("productId")).toBe("product-2");
     expect(target.searchParams.has("cursor")).toBe(false);
-    expect(target.searchParams.get("q")).toBe("사과");
+    expect(target.searchParams.has("q")).toBe(false);
+  });
+  it("가산 필드 생략과 고정 snapshot 변경을 구분하고 검색을 정규화한다", () => {
+    const current = projectProductPage(productPage);
+    const legacy = projectProductPage(legacyProductPage);
+    expect(legacy.workSort).toBeUndefined();
+    expect(legacy.connectionSummary).toBeUndefined();
+    expect(sameProductSnapshot(current, { ...current, connectionSummary: { ...current.connectionSummary!, snapshot: "changed" } })).toBe(false);
+    expect(sameProductSnapshot(current, current)).toBe(true);
+    expect(normalizeSearch("  A가%_  ")).toBe("a가%_");
+    expect(normalizeSearch("  \t ")).toBe("");
   });
 });
