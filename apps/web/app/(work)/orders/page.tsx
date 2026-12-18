@@ -1,1 +1,4 @@
-export default function OrdersPage() { return <div data-content-slot="orders" />; }
+import { redirectWorkPath, type WorkSearchParams } from "../../_shell/legacy-route.ts";
+export default async function OrdersPage({ searchParams }: { searchParams: WorkSearchParams }) {
+  return redirectWorkPath("/sales/orders", searchParams);
+}

@@ -1,0 +1,12 @@
+{
+  "sourceSha": "674b071e7cec03ceefdd136cdab7ee305569de56",
+  "buildId": "dG7QWVIB3JQgF2vzCqEWP",
+  "sourceStamp": "674b071e7cec03ceefdd136cdab7ee305569de56",
+  "url": "http://127.0.0.1:63101",
+  "observedAt": "2026-12-16T14:45:40.529Z",
+  "databaseConfigured": false,
+  "standaloneSha256": "4a6f964450547f33d28ba29ac9e7bf5f90f75ad6c22558c29d74fa284accf1c8",
+  "cssPath": "/_next/static/chunks/1t73z5zj0dsc0.css",
+  "serverCssSha256": "eff3fbe88d80cc6e92750fc6bcce8697711463ae919205f23dd60abc45dc8787",
+  "buildCssSha256": "eff3fbe88d80cc6e92750fc6bcce8697711463ae919205f23dd60abc45dc8787"
+}

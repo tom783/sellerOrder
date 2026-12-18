@@ -1,0 +1,9 @@
+화면 검사 http://127.0.0.1:51794/ (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[예외] F12 main#work-content 390에서 792px 넘침 · 원인 main#work-content +792px "홈지금 할 일3개먼저 확인할 …" · 5절 2단계(가로 넘침)
+[예외] F12 main#work-content 320에서 862px 넘침 · 원인 main#work-content +862px "홈지금 할 일3개먼저 확인할 …" · 5절 2단계(가로 넘침)
+[예외] F12 main#work-content 1024에서 158px 넘침 · 원인 main#work-content +158px "홈지금 할 일3개먼저 확인할 …" · 5절 2단계(가로 넘침)
+[경고] W1 main#work-content>div.work-content>p.as-of h2 위 13px 머리글 "마지막 확인" · 4절 가
+[경고] W5 section.metric-header.metric-highlighted>div.metric-quantity>span.metric-value 히어로 아래 큰 숫자 3개 한 줄: 3 · 120 · 11 · 2절 히어로
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 1 · W5 1 · W6 1
+검사: FAIL 0 · 경고 3 · 예외 3

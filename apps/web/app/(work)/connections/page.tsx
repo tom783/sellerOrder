@@ -1,1 +1,4 @@
-export default function ConnectionsPage() { return <div data-content-slot="connections" />; }
+import { redirectWorkPath, type WorkSearchParams } from "../../_shell/legacy-route.ts";
+export default async function ConnectionsPage({ searchParams }: { searchParams: WorkSearchParams }) {
+  return redirectWorkPath("/settings/connections", searchParams);
+}

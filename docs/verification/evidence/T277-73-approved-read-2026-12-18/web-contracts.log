@@ -1,0 +1,17 @@
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/apps/web
+
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 웹 토큰 동기화: 승인 원본과 $root 제목·제품 제목·홈 흰 면 호환·상태색을 보존한다 4ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > $root와 자식 글자 토큰의 별칭을 부모 변수 이름과 함께 출력한다 0ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 없는 별칭과 복합 값 안의 순환·CSS 변수 중복을 오류로 거절한다 1ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다 393ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 홈은 전체 counts만 쓰고 전날 값과 미수집·구 응답을 구분한다 1ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 메뉴 이동은 기간·거르기·상품을 보존하고 요청 cursor는 넘기지 않는다 0ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 상품 관리 경로와 상세 ID를 구분하고 상품별 바로가기에 실제 필터를 붙인다 1ms
+ ✓ app/_shell/contracts.test.ts > 승인 토큰과 읽기 계약 > 가산 필드 생략과 고정 snapshot 변경을 구분하고 검색을 정규화한다 1ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  22:31:58
+   Duration  644ms (tests 74%, import 22%, transform 3%, worker 1%)
+

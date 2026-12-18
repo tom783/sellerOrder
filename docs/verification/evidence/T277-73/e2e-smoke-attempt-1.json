@@ -1,0 +1,817 @@
+{
+  "stats": {
+    "startTime": "2026-12-16T14:42:12.878Z",
+    "duration": 8389.581,
+    "expected": 21,
+    "unexpected": 1,
+    "flaky": 0,
+    "skipped": 0
+  },
+  "suites": [
+    {
+      "title": "shell.spec.ts",
+      "file": "shell.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1849,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:13.278Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-3d36564ca2ee0f03d72a",
+          "file": "shell.spec.ts",
+          "line": 14,
+          "column": 1
+        },
+        {
+          "title": "머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 256,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:15.575Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-4f2d8ee1072bef00890c",
+          "file": "shell.spec.ts",
+          "line": 39,
+          "column": 1
+        },
+        {
+          "title": "상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1344,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:15.834Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-de20261f1b7181266e8b",
+          "file": "shell.spec.ts",
+          "line": 59,
+          "column": 1
+        },
+        {
+          "title": "상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 376,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:17.182Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-d53c858fdc434bd40a7f",
+          "file": "shell.spec.ts",
+          "line": 78,
+          "column": 1
+        },
+        {
+          "title": "키보드로 상품을 선택하고 본문으로 이동한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 317,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:17.562Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-196454358c6239e51347",
+          "file": "shell.spec.ts",
+          "line": 90,
+          "column": 1
+        },
+        {
+          "title": "승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 315,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:17.884Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-64b2630f366d75e0859d",
+          "file": "shell.spec.ts",
+          "line": 100,
+          "column": 1
+        },
+        {
+          "title": "시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 653,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Object {\u001b[22m\n\u001b[2m    \"line\": \"50px\",\u001b[22m\n\u001b[2m    \"size\": \"40px\",\u001b[22m\n\u001b[32m-   \"spacing\": \"0px\",\u001b[39m\n\u001b[31m+   \"spacing\": \"normal\",\u001b[39m\n\u001b[2m    \"weight\": \"700\",\u001b[22m\n\u001b[2m  }\u001b[22m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Object {\u001b[22m\n\u001b[2m    \"line\": \"50px\",\u001b[22m\n\u001b[2m    \"size\": \"40px\",\u001b[22m\n\u001b[32m-   \"spacing\": \"0px\",\u001b[39m\n\u001b[31m+   \"spacing\": \"normal\",\u001b[39m\n\u001b[2m    \"weight\": \"700\",\u001b[22m\n\u001b[2m  }\u001b[22m\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts:126:22",
+                    "location": {
+                      "file": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts",
+                      "column": 22,
+                      "line": 126
+                    },
+                    "snippet": " \u001b[90m 124 |\u001b[39m     \u001b[36mreturn\u001b[39m { size\u001b[33m:\u001b[39m style\u001b[33m.\u001b[39mfontSize\u001b[33m,\u001b[39m weight\u001b[33m:\u001b[39m style\u001b[33m.\u001b[39mfontWeight\u001b[33m,\u001b[39m line\u001b[33m:\u001b[39m style\u001b[33m.\u001b[39mlineHeight\u001b[33m,\u001b[39m spacing\u001b[33m:\u001b[39m style\u001b[33m.\u001b[39mletterSpacing }\u001b[33m;\u001b[39m\n \u001b[90m 125 |\u001b[39m   })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 126 |\u001b[39m   expect(properties)\u001b[33m.\u001b[39mtoEqual({ size\u001b[33m:\u001b[39m \u001b[32m\"40px\"\u001b[39m\u001b[33m,\u001b[39m weight\u001b[33m:\u001b[39m \u001b[32m\"700\"\u001b[39m\u001b[33m,\u001b[39m line\u001b[33m:\u001b[39m \u001b[32m\"50px\"\u001b[39m\u001b[33m,\u001b[39m spacing\u001b[33m:\u001b[39m \u001b[32m\"0px\"\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 127 |\u001b[39m   \u001b[36mfor\u001b[39m (\u001b[36mconst\u001b[39m [selector\u001b[33m,\u001b[39m background\u001b[33m,\u001b[39m foreground] \u001b[36mof\u001b[39m [\n \u001b[90m 128 |\u001b[39m     [\u001b[32m\".primary-action\"\u001b[39m\u001b[33m,\u001b[39m \u001b[32m\"--color-action-primary-bg\"\u001b[39m\u001b[33m,\u001b[39m \u001b[32m\"--color-action-primary-fg\"\u001b[39m]\u001b[33m,\u001b[39m\n \u001b[90m 129 |\u001b[39m     [\u001b[32m\".menu-link[aria-current]\"\u001b[39m\u001b[33m,\u001b[39m \u001b[32m\"--color-bg-selected\"\u001b[39m\u001b[33m,\u001b[39m \u001b[32m\"--color-text-selected\"\u001b[39m]\u001b[33m,\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts",
+                        "column": 22,
+                        "line": 126
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Object {\u001b[22m\n\u001b[2m    \"line\": \"50px\",\u001b[22m\n\u001b[2m    \"size\": \"40px\",\u001b[22m\n\u001b[32m-   \"spacing\": \"0px\",\u001b[39m\n\u001b[31m+   \"spacing\": \"normal\",\u001b[39m\n\u001b[2m    \"weight\": \"700\",\u001b[22m\n\u001b[2m  }\u001b[22m\n\n  124 |     return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing };\n  125 |   });\n> 126 |   expect(properties).toEqual({ size: \"40px\", weight: \"700\", line: \"50px\", spacing: \"0px\" });\n      |                      ^\n  127 |   for (const [selector, background, foreground] of [\n  128 |     [\".primary-action\", \"--color-action-primary-bg\", \"--color-action-primary-fg\"],\n  129 |     [\".menu-link[aria-current]\", \"--color-bg-selected\", \"--color-text-selected\"],\n    at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts:126:22"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:18.202Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/.e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/.e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/.e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts",
+                    "column": 22,
+                    "line": 126
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-4fbaa499d3b21db11954",
+          "file": "shell.spec.ts",
+          "line": 119,
+          "column": 1
+        },
+        {
+          "title": "검색을 URL에 저장하고 직접 접속한 상품을 표시한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 653,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:19.347Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-d84364552f17de7646f7",
+          "file": "shell.spec.ts",
+          "line": 145,
+          "column": 1
+        },
+        {
+          "title": "등록된 상품 없음과 검색 결과 없음을 구분한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 337,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:20.224Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-baf137726fa82165db11",
+          "file": "shell.spec.ts",
+          "line": 156,
+          "column": 1
+        },
+        {
+          "title": "느린 응답 동안 수치를 0으로 만들지 않는다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 329,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:20.568Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-5de14b8553b42ecc3e30",
+          "file": "shell.spec.ts",
+          "line": 166,
+          "column": 1
+        },
+        {
+          "title": "401 API 실패를 표시하고 재시도로 회복한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 328,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:20.902Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-3d4602b54f36a51a7cad",
+          "file": "shell.spec.ts",
+          "line": 178,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "shell.spec.ts",
+      "file": "shell.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "403 API 실패를 표시하고 재시도로 회복한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 695,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:13.278Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-5fa54097b21a59666341",
+          "file": "shell.spec.ts",
+          "line": 178,
+          "column": 3
+        },
+        {
+          "title": "404 API 실패를 표시하고 재시도로 회복한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 345,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:14.423Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-bf6a82dd32e4eaf95853",
+          "file": "shell.spec.ts",
+          "line": 178,
+          "column": 3
+        },
+        {
+          "title": "503 API 실패를 표시하고 재시도로 회복한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 404,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:14.772Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-46f396fd82a2bb9cfefd",
+          "file": "shell.spec.ts",
+          "line": 178,
+          "column": 3
+        },
+        {
+          "title": "호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1547,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:15.179Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-bb73b54b75ab54671029",
+          "file": "shell.spec.ts",
+          "line": 189,
+          "column": 1
+        },
+        {
+          "title": "다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 364,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:16.729Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-c11308a9d46424567bb3",
+          "file": "shell.spec.ts",
+          "line": 198,
+          "column": 1
+        },
+        {
+          "title": "정보 없는 금액과 늦은 수집을 숨기지 않는다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 260,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:17.096Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-5d1003206e0ec08b7258",
+          "file": "shell.spec.ts",
+          "line": 211,
+          "column": 1
+        },
+        {
+          "title": "검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 797,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:17.360Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-8d1637e6771990de08d8",
+          "file": "shell.spec.ts",
+          "line": 219,
+          "column": 1
+        },
+        {
+          "title": "데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 836,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:18.163Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-1b385fcca94ba87a1b57",
+          "file": "shell.spec.ts",
+          "line": 236,
+          "column": 1
+        },
+        {
+          "title": "기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 878,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:19.003Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-8417012eb9340f4fae43",
+          "file": "shell.spec.ts",
+          "line": 262,
+          "column": 1
+        },
+        {
+          "title": "검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 414,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:19.886Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-5fec972f5f151afe94f6",
+          "file": "shell.spec.ts",
+          "line": 272,
+          "column": 1
+        },
+        {
+          "title": "실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 368,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-16T14:42:20.306Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "3420664513cb0bae123e-3f3171c0044c0bdd6232",
+          "file": "shell.spec.ts",
+          "line": 288,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

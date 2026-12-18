@@ -1,0 +1,123 @@
+$ node scripts/e2e-smoke.ts
+$ next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 88ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 384ms
+  Running TypeScript ...
+  Finished TypeScript in 1921ms ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/13) ...
+  Generating static pages using 9 workers (3/13) 
+  Generating static pages using 9 workers (6/13) 
+  Generating static pages using 9 workers (9/13) 
+✓ Generating static pages using 9 workers (13/13) in 161ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /connections
+├ ƒ /health
+├ ƒ /orders
+├ ○ /products
+├ ƒ /products/[id]
+├ ƒ /products/[id]/fulfillment
+├ ƒ /products/[id]/sales
+├ ○ /products/fulfillment
+├ ○ /products/mapping
+├ ○ /products/suppliers
+├ ○ /products/templates
+├ ƒ /purchases
+├ ƒ /sales/[[...view]]
+├ ○ /search
+├ ƒ /settings/[[...view]]
+├ ƒ /shop
+└ ƒ /v1/[...path]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Running 11 tests using 1 worker, shard 1 of 2
+
+
+Running 11 tests using 1 worker, shard 2 of 2
+
+(node:85629) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:85628) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › tests/e2e/shell.spec.ts:178:3 › 403 API 실패를 표시하고 재시도로 회복한다 (695ms)
+  ✓   2 [chromium] › tests/e2e/shell.spec.ts:178:3 › 404 API 실패를 표시하고 재시도로 회복한다 (345ms)
+  ✓   3 [chromium] › tests/e2e/shell.spec.ts:178:3 › 503 API 실패를 표시하고 재시도로 회복한다 (404ms)
+  ✓   1 [chromium] › tests/e2e/shell.spec.ts:14:1 › 왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다 (1.8s)
+  ✓   2 [chromium] › tests/e2e/shell.spec.ts:39:1 › 머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다 (256ms)
+  ✓   4 [chromium] › tests/e2e/shell.spec.ts:189:1 › 호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다 (1.5s)
+  ✓   5 [chromium] › tests/e2e/shell.spec.ts:198:1 › 다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다 (364ms)
+  ✓   3 [chromium] › tests/e2e/shell.spec.ts:59:1 › 상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다 (1.3s)
+  ✓   6 [chromium] › tests/e2e/shell.spec.ts:211:1 › 정보 없는 금액과 늦은 수집을 숨기지 않는다 (260ms)
+  ✓   4 [chromium] › tests/e2e/shell.spec.ts:78:1 › 상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다 (376ms)
+  ✓   5 [chromium] › tests/e2e/shell.spec.ts:90:1 › 키보드로 상품을 선택하고 본문으로 이동한다 (317ms)
+  ✓   7 [chromium] › tests/e2e/shell.spec.ts:219:1 › 검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다 (797ms)
+  ✓   6 [chromium] › tests/e2e/shell.spec.ts:100:1 › 승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다 (315ms)
+  ✘   7 [chromium] › tests/e2e/shell.spec.ts:119:1 › 시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다 (653ms)
+  ✓   8 [chromium] › tests/e2e/shell.spec.ts:236:1 › 데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다 (836ms)
+(node:85751) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 [chromium] › tests/e2e/shell.spec.ts:262:1 › 기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다 (878ms)
+  ✓   8 [chromium] › tests/e2e/shell.spec.ts:145:1 › 검색을 URL에 저장하고 직접 접속한 상품을 표시한다 (653ms)
+  ✓  10 [chromium] › tests/e2e/shell.spec.ts:272:1 › 검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다 (414ms)
+  ✓   9 [chromium] › tests/e2e/shell.spec.ts:156:1 › 등록된 상품 없음과 검색 결과 없음을 구분한다 (337ms)
+  ✓  11 [chromium] › tests/e2e/shell.spec.ts:288:1 › 실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다 (368ms)
+
+  11 passed (7.9s)
+  ✓  10 [chromium] › tests/e2e/shell.spec.ts:166:1 › 느린 응답 동안 수치를 0으로 만들지 않는다 (329ms)
+  ✓  11 [chromium] › tests/e2e/shell.spec.ts:178:3 › 401 API 실패를 표시하고 재시도로 회복한다 (328ms)
+
+
+  1) [chromium] › tests/e2e/shell.spec.ts:119:1 › 시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다 ─────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+        "line": "50px",
+        "size": "40px",
+    -   "spacing": "0px",
+    +   "spacing": "normal",
+        "weight": "700",
+      }
+
+      124 |     return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing };
+      125 |   });
+    > 126 |   expect(properties).toEqual({ size: "40px", weight: "700", line: "50px", spacing: "0px" });
+          |                      ^
+      127 |   for (const [selector, background, foreground] of [
+      128 |     [".primary-action", "--color-action-primary-bg", "--color-action-primary-fg"],
+      129 |     [".menu-link[aria-current]", "--color-bg-selected", "--color-text-selected"],
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/shell.spec.ts:126:22
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-1/shell-시트론-주-행동·선택-면·제품-제목은-승인-역할-토큰으로-표시된다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/shell.spec.ts:119:1 › 시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다 ──────────────
+  10 passed (8.4s)
+브라우저 smoke 실행 22건 · 성공 21 · 실패 1 · 불안정 0 · 건너뜀 0
+[ELIFECYCLE] Command failed with exit code 1.

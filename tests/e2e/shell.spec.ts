@@ -11,26 +11,44 @@ async function capture(page: Page, name: string) {
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
-test("여섯 메뉴가 공통 셸과 현재 위치를 유지한다", async ({ page }) => {
+test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다", async ({ page }) => {
   await page.goto("/");
-  for (const [label, path] of [["상품", "/products"], ["주문", "/orders"], ["발주", "/purchases"], ["연결", "/connections"], ["내 상점", "/shop"], ["홈", "/"]]) {
-    await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${path === "/" ? "/$" : path + "$"}`));
-    await expect(page.getByRole("navigation").getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("button", { name: /상품 목록/ }).first()).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
+  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name, exact: true })).toHaveCount(1);
+  await expect(menu.getByText("마케팅", { exact: true })).toHaveCount(0);
+  await expect(menu.getByText("분석", { exact: true })).toHaveCount(0);
+  for (const [label, path] of [["검색", "/search"], ["제품", "/products"], ["판매", "/sales/orders"], ["설정", "/settings/connections"], ["홈", "/"]]) {
+    await menu.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
+    await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    if (path === "/" || path === "/products") await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
+    else await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
+  for (const [label, items] of [
+    ["제품", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
+    ["판매", ["주문함", "발주 차수", "클레임", "예외함", "주문 입력"]],
+    ["설정", ["판매처 연결", "수집 일정", "연결된 기기", "AI 연결"]],
+  ] as const) {
+    await menu.getByRole("link", { name: label, exact: true }).click();
+    for (const item of items) {
+      await page.getByRole("navigation", { name: `${label} 메뉴`, exact: true }).getByRole("link", { name: item, exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(item);
+    }
+  }
+  await expect(page.locator(".top-menu, .product-picker, .product-trigger")).toHaveCount(0);
 });
 
-test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 승인 색을 쓴다", async ({ page }) => {
+test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".metric-value")).toHaveText(["3", "120", "11"]);
+  await expect(page.locator(".metric-value")).toHaveText(["103", "250", "210"]);
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".metric-value").first().evaluate(element => {
     const style = getComputedStyle(element);
-    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color };
+    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-text-primary").trim() };
   });
-  expect(metrics).toMatchObject({ tag: "SPAN", children: 0, size: "72px", weight: "800", line: "80px", spacing: "-2.16px", color: "rgb(28, 68, 207)" });
+  expect(metrics).toMatchObject({ tag: "SPAN", children: 0, size: "72px", weight: "800", line: "80px", spacing: "-2.16px" });
   expect(metrics.font).toContain("pretendard");
+  expect(metrics.color).toBe(await page.evaluate(value => { const element = document.createElement("span"); element.style.color = value; document.body.append(element); const color = getComputedStyle(element).color; element.remove(); return color; }, metrics.expectedColor));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
   const { root } = await cdp.send("DOM.getDocument");
@@ -38,71 +56,129 @@ test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 승인
   const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
   expect(fonts.some(font => font.isCustomFont && font.familyName.includes("Pretendard"))).toBe(true);
   await cdp.detach();
+  await capture(page, "home-desktop-top.png");
+  await page.locator(".work-area").evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await capture(page, "home-desktop-bottom.png");
 });
 
-test("상품 선택·상단 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다", async ({ page }) => {
-  const filters = "from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z&salesChannel=토스쇼핑&groupBy=supplier&q=사과";
+test("홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다", async ({ page }) => {
+  await page.goto("/");
+  const status = page.getByRole("region", { name: "판매처 상태" });
+  await expect(status).toContainText("토스쇼핑 시험 연결");
+  await expect(status).toContainText("연결됨");
+  await expect(status.locator("time")).toHaveAttribute("datetime", dashboard.asOf);
+  expect((await status.boundingBox())!.y).toBeGreaterThan((await page.locator(".metric-grid").boundingBox())!.y);
+  await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, connections: [] } }));
+  await page.reload();
+  await expect(status).toContainText("연결된 판매처가 없습니다.");
+});
+
+test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다", async ({ page }) => {
+  const filters = "from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z&salesChannel=토스쇼핑&groupBy=supplier";
   await page.goto(`/products?${filters}`);
-  await page.getByRole("button", { name: /상품 목록/ }).first().click();
+  await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
+  await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
+
   await page.locator(".product-index-row").filter({ hasText: "청송 부사 사과" }).click();
   await expect(page).toHaveURL(/\/products\/product-2\?/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
-  await page.getByRole("navigation").getByRole("link", { name: "주문", exact: true }).click();
+  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "판매", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\?/);
   expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
-  expect(new URL(page.url()).searchParams.get("q")).toBe("사과");
+  expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   expect(new URL(page.url()).searchParams.get("groupBy")).toBe("supplier");
   await page.reload();
   await expect(page.locator(".product-context")).toContainText("청송 부사 사과");
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
-  await page.getByRole("button", { name: /청송 부사 사과/ }).first().click();
   await expect(page.locator(".product-index-row[aria-current]")).toContainText("청송 부사 사과");
 });
 
 test("상품 목록의 스크롤 위치와 순서는 상품을 바꿔도 유지한다", async ({ page }) => {
   await page.goto("/products");
-  await page.getByRole("button", { name: /상품 목록/ }).first().click();
+
   await expect(page.locator(".product-index-row")).toHaveCount(12);
   await page.locator(".product-results").evaluate(element => { element.scrollTop = 200; });
   const before = await page.locator(".product-results").evaluate(element => element.scrollTop);
   await page.locator(".product-index-row").filter({ hasText: "장수 사과" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("장수 사과");
-  await page.getByRole("button", { name: /장수 사과/ }).first().click();
   expect(await page.locator(".product-results").evaluate(element => element.scrollTop)).toBeGreaterThanOrEqual(before);
   await expect(page.locator(".product-index-row").first()).toContainText("해남 꿀고구마");
 });
 
-test("키보드로 선택기를 열고 닫으면 초점이 원래 버튼으로 돌아간다", async ({ page }) => {
-  await page.goto("/");
-  const trigger = page.getByRole("button", { name: /상품 목록/ }).first();
-  await trigger.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "상품 목록" })).toBeVisible();
-  await page.keyboard.press("Shift+Tab");
-  expect(await page.locator("#product-picker").evaluate(element => element.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+test("키보드로 상품을 선택하고 본문으로 이동한다", async ({ page }) => {
+  await page.goto("/products");
+  const first = page.locator(".product-index-row").first();
+  await first.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
+  await page.locator(".skip-link").focus(); await page.keyboard.press("Enter");
+  await expect(page.locator("#work-content")).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("검색을 URL에 저장하고 직접 접속한 상품을 표시한다", async ({ page }) => {
+test("승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다", async ({ page }) => {
+  await page.goto("/products");
+  const icons = page.locator(".menu-icon");
+  await expect(icons).toHaveCount(5);
+  for (const icon of await icons.all()) {
+    const properties = await icon.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { mask: style.maskImage, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
+    });
+    expect(properties).toMatchObject({ width: 20, height: 20 });
+    const source = properties.mask.match(/url\("?([^")]+)/)?.[1];
+    expect(source).toBeTruthy();
+    const response = await page.request.get(source!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("image/svg+xml");
+    expect((await response.body()).length).toBeGreaterThan(0);
+  }
+});
+
+test("시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다", async ({ page }) => {
+  await page.goto("/products/product-1");
+  await expect(page.locator(".primary-action")).toBeVisible();
+  const properties = await page.locator(".product-heading h1").evaluate(element => {
+    const style = getComputedStyle(element);
+    return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing === "normal" ? "0px" : style.letterSpacing };
+  });
+  expect(properties).toEqual({ size: "40px", weight: "700", line: "50px", spacing: "0px" });
+  for (const [selector, background, foreground] of [
+    [".primary-action", "--color-action-primary-bg", "--color-action-primary-fg"],
+    [".menu-link[aria-current]", "--color-bg-selected", "--color-text-selected"],
+    [".product-index-row[aria-current]", "--color-bg-selected", "--color-text-selected"],
+  ]) {
+    const colors = await page.locator(selector!).evaluate((element, roles) => {
+      const normalize = (name: string) => {
+        const probe = document.createElement("span"); probe.style.color = `var(${name})`; element.append(probe);
+        const color = getComputedStyle(probe).color; probe.remove(); return color;
+      };
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, foreground: style.color, expectedBackground: normalize(roles[0]!), expectedForeground: normalize(roles[1]!) };
+    }, [background!, foreground!]);
+    expect(colors.background).toBe(colors.expectedBackground);
+    expect(colors.foreground).toBe(colors.expectedForeground);
+  }
+});
+
+test("상품 검색은 탭 메모리에서만 유지하고 직접 접속한 상품을 표시한다", async ({ page }) => {
   await page.goto("/products/product-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
-  await expect(page).toHaveURL(/q=/);
+  await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(page.locator(".product-index-row")).toHaveCount(2);
-  await page.keyboard.press("Escape"); await page.reload();
-  await expect(page.getByRole("searchbox", { name: "상품명 검색", exact: true })).toHaveValue("사과");
+  await page.reload();
+  await expect(page.getByRole("searchbox", { name: "상품명 검색", exact: true })).toHaveValue("");
 });
 
 test("등록된 상품 없음과 검색 결과 없음을 구분한다", async ({ page }) => {
   await page.route("**/v1/products?*", route => route.fulfill({ json: { ...productPage, items: [] } }));
-  await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
+  await page.goto("/products");
   await expect(page.getByText("등록된 상품이 없습니다.")).toBeVisible();
   await capture(page, "state-empty.png");
-  await page.getByRole("searchbox", { name: "목록에서 상품명 검색" }).fill("없는상품");
-  await page.getByRole("searchbox", { name: "목록에서 상품명 검색" }).press("Enter");
+  await page.getByRole("searchbox", { name: "상품명 검색" }).fill("없는상품");
+  await page.getByRole("searchbox", { name: "상품명 검색" }).press("Enter");
   await expect(page.getByText("검색한 상품이 없습니다.")).toBeVisible();
 });
 
@@ -121,7 +197,7 @@ for (const [status, code, message] of [[401, "UNAUTHENTICATED", "로그인 상�
   test(`${status} API 실패를 표시하고 재시도로 회복한다`, async ({ page }) => {
     let failed = true;
     await page.route("**/v1/products?*", route => route.fulfill(failed ? { status, json: problem(code, status, status === 503) } : { json: productPage }));
-    await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
+    await page.goto("/products");
     await expect(page.locator(".read-status[role=alert]")).toContainText(message);
     if (status === 503) await capture(page, "state-error-503.png");
     failed = false; await page.getByRole("button", { name: "다시 시도", exact: true }).click();
@@ -132,7 +208,7 @@ for (const [status, code, message] of [[401, "UNAUTHENTICATED", "로그인 상�
 test("호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오류로 처리한다", async ({ page }) => {
   let calls = 0;
   await page.route("**/v1/products?*", route => route.fulfill(++calls === 1 ? { status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 1 } } : { json: { items: "잘못된 목록" } }));
-  await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
+  await page.goto("/products");
   await expect(page.getByRole("button", { name: "1초 후 다시 시도" })).toBeDisabled();
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(page.locator(".read-status[role=alert]")).toContainText("응답을 확인하지 못했습니다");
@@ -144,7 +220,7 @@ test("다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 
     const cursor = new URL(route.request().url()).searchParams.get("cursor");
     return route.fulfill(cursor ? failMore ? { status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) } : { json: { ...productPage, items: [products[1]] } } : { json: { ...productPage, items: [products[0]], hasMore: true, nextCursor: "synthetic-next" } });
   });
-  await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
+  await page.goto("/products");
   await page.getByRole("button", { name: "상품 더 보기" }).click();
   await expect(page.locator(".read-status[role=alert]")).toBeVisible(); await expect(page.locator(".product-index-row")).toHaveCount(1);
   failMore = false; await page.getByRole("button", { name: "다시 시도", exact: true }).click();
@@ -153,10 +229,10 @@ test("다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 
 
 test("정보 없는 금액과 늦은 수집을 숨기지 않는다", async ({ page }) => {
   await page.route("**/v1/products?*", route => route.fulfill({ json: { ...productPage, items: [{ ...products[2], stale: true }] } }));
-  await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
+  await page.goto("/products");
   await expect(page.locator(".product-index-row")).toContainText("판매 금액 정보 없음");
   await expect(page.locator(".product-index-row")).toContainText("최근 정보 확인 필요");
-  await expect(page.locator(".product-index-row")).not.toContainText("0원");
+  await expect(page.locator(".product-index-row")).toContainText("표시 기간 판매 금액 정보 없음");
 });
 
 test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다", async ({ page }) => {
@@ -167,39 +243,102 @@ test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다
     if (!query) { await gate; await route.fulfill({ json: productPage }); }
     else await route.fulfill({ json: { ...productPage, items: products.filter(item => item.name.includes(query)) } });
   });
-  await page.goto("/products"); await page.getByRole("button", { name: /상품 목록/ }).first().click();
-  await expect(page.getByRole("dialog").getByRole("status")).toBeVisible();
-  await page.getByRole("searchbox", { name: "목록에서 상품명 검색" }).fill("사과");
-  await page.getByRole("searchbox", { name: "목록에서 상품명 검색" }).press("Enter");
+  await page.goto("/products");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("status")).toBeVisible();
+  await page.getByRole("searchbox", { name: "상품명 검색" }).fill("사과");
+  await page.getByRole("searchbox", { name: "상품명 검색" }).press("Enter");
   await expect(page.locator(".product-index-row")).toHaveCount(2);
   release(); await page.waitForLoadState("networkidle");
   await expect(page.locator(".product-index-row")).toHaveCount(2);
 });
 
-test("데스크톱과 390·320 모바일에서 넘침 없이 실제 렌더를 캡처한다", async ({ page }) => {
-  const directory = process.env.E2E_CAPTURE_DIR;
-  if (directory) await mkdir(directory, { recursive: true });
-  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveCount(3); await page.evaluate(() => document.fonts.ready);
-  if (directory) await page.screenshot({ path: join(directory, "desktop-top.png") });
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const searchButton = page.getByRole("search").first().getByRole("button", { name: "검색", exact: true });
-    expect(await searchButton.evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
-    if (directory) await page.screenshot({ path: join(directory, `mobile-${width}-top.png`) });
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    if (directory && width === 390) await page.screenshot({ path: join(directory, "mobile-390-bottom.png") });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByRole("button", { name: /상품 목록/ }).first().click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    const bounds = await page.getByRole("dialog").boundingBox(); expect(bounds!.x).toBeGreaterThanOrEqual(0); expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
-    if (directory && width === 390) await page.screenshot({ path: join(directory, "mobile-picker.png") });
-    await page.keyboard.press("Escape");
+test("데스크톱과 390·320 모바일에서 고정 폭과 가로 스크롤을 유지한다", async ({ page }) => {
+  await page.goto("/products/product-1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
+  await page.evaluate(() => document.fonts.ready);
+  await capture(page, "desktop-top.png");
+  for (const width of [1440, 1280, 390, 320]) {
+    await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+    expect(await page.locator(".work-menu").evaluate(element => element.getBoundingClientRect().width)).toBe(232);
+    expect(await page.locator(".product-index").evaluate(element => element.getBoundingClientRect().width)).toBe(366);
+    expect(await page.locator(".work-area").evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(584);
+    expect(await page.locator("h1").evaluate(element => getComputedStyle(element).fontSize)).toBe("40px");
+    if (width < 1182) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture(page, `mobile-${width}-top.png`);
+      await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0));
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+      await capture(page, `mobile-${width}-detail.png`);
+    }
   }
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  if (directory) await page.screenshot({ path: join(directory, "desktop-bottom.png") });
-  await page.getByRole("button", { name: /상품 목록/ }).first().click();
-  if (directory) await page.screenshot({ path: join(directory, "desktop-picker.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".work-area").evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await capture(page, "desktop-bottom.png");
+});
+
+test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", async ({ page }) => {
+  for (const [oldPath, newPath] of [["/orders", "/sales/orders"], ["/purchases", "/sales/batches"], ["/connections", "/settings/connections"], ["/shop", "/products"]]) {
+    await page.goto(`${oldPath}?product=product-2&q=사과&salesChannel=토스쇼핑`);
+    await expect(page).toHaveURL(url => url.pathname === newPath && !url.searchParams.has("q"));
+    expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
+    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+    expect(new URL(page.url()).searchParams.get("salesChannel")).toBe("토스쇼핑");
+  }
+});
+
+test("1024 가로 스크롤 끝에서 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const path of ["/", "/products/product-1"]) {
+    await page.goto(path);
+    await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 3 : 1);
+    await expect(page.locator("[data-qa-allow]")).toHaveCount(1);
+    await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
+    if (path === "/") {
+      for (const metric of await page.locator(".metric-header").all()) {
+        const style = await metric.evaluate(element => {
+          const value = getComputedStyle(element);
+          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
+        });
+        expect(style.background).not.toContain("238, 242, 255");
+        expect(style.background).toMatch(/rgb\(255, 255, 255\)/);
+        expect(style.borders).toEqual(["1px", "1px", "1px", "1px"]);
+      }
+    } else {
+      const links = page.locator(".product-shortcuts a");
+      await expect(links).toHaveText(["이 상품의 주문", "발주 내역과 다음 발주", "이 상품의 예외", "판매 금액 정보 없음"]);
+    }
+    await page.mouse.move(900, 400);
+    await page.mouse.wheel(2000, 0);
+    await expect.poll(() => page.evaluate(() => window.scrollX)).toBeGreaterThan(0);
+    for (const selector of path === "/" ? [".metric-header:last-child"] : [".product-heading h1", ".product-shortcuts a:last-child", ".revenue-detail dd"]) {
+      for (const element of await page.locator(selector).all()) {
+        const box = await element.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
+      }
+    }
+    expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다", async ({ page }) => {
+  await page.goto("/products/product-1");
+  await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
+  await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
+  await expect(page.locator(".product-index-row")).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
+  const shortcuts = page.getByRole("navigation", { name: "이 상품 바로가기" });
+  for (const name of ["이 상품의 주문", "발주 내역과 다음 발주", "이 상품의 예외"]) {
+    const href = await shortcuts.getByRole("link", { name, exact: false }).getAttribute("href");
+    const query = new URL(href!, "http://test").searchParams;
+    expect(query.get("productId")).toBe("product-1");
+    expect(query.has("q")).toBe(false);
+  }
+  await shortcuts.getByRole("link", { name: "판매 금액", exact: false }).click();
+  await expect(page).toHaveURL(/product-1\/sales/);
+  await expect(page.getByText("수수료·배송비 빼기 전", { exact: true })).toBeVisible();
 });
 
 test("실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 보인다", async ({ page }) => {
@@ -207,7 +346,8 @@ test("실제 미구현 읽기 API의 응답은 허위 숫자 없이 오류로 �
   await page.goto("/");
   await expect(page.locator(".work-content .read-status[role=alert]")).toContainText("지금 할 일");
   await expect(page.locator(".metric-value")).toHaveCount(0);
-  await page.getByRole("button", { name: /상품 목록/ }).first().click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("불러올 수 없습니다");
+
+  await page.goto("/products");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert")).toContainText("불러올 수 없습니다");
   await capture(page, "state-real-api-error.png");
 });

@@ -1,0 +1,6 @@
+home-lint: 종료 0
+products-lint: 종료 0
+product-detail-lint: 종료 0
+home-contrast: 종료 0
+e2e-smoke: 종료 0
+{"mode":"full","e2e":{"startTime":"2026-12-18T13:27:26.818Z","duration":20368.716,"expected":40,"skipped":0,"unexpected":0,"flaky":0},"scrollEnds":[{"name":"home","width":1024,"height":768,"scrollX":158,"maxScrollX":158,"innerOverflow":0,"boxes":[{"selector":".metric-header:last-child","text":"210개종류별 할 일26. 12. 15. 오전 10:00 기준","x":707.328125,"right":975.984375},{"selector":".metric-header:last-child .metric-value","text":"210","x":724.328125,"right":862.140625}]},{"name":"product-detail","width":1024,"height":768,"scrollX":158,"maxScrollX":158,"innerOverflow":0,"boxes":[{"selector":".product-heading h1","text":"해남 꿀고구마","x":670,"right":886.671875},{"selector":".product-shortcuts a:last-child","text":"판매 금액 정보 없음","x":854,"right":976},{"selector":".revenue-detail dd","text":"정보 없음","x":920.5625,"right":976},{"selector":".revenue-detail dd","text":"정보 없음","x":920.5625,"right":976}]},{"name":"product-detail-bottom","boxes":[{"x":920.5625,"right":976,"y":470,"bottom":492},{"x":920.5625,"right":976,"y":525,"bottom":547}]}]}

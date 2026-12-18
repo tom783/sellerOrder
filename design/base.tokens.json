@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 대표 화면 r2의 확정 역할 토큰. 2026-12-15 오너 결정.",
+  "$description": "sellerOrder 디자인 역할 토큰. 2026-12-17 오너 결정: 세 칸 뼈대·글자 B·메뉴 아이콘과 글자·시트론, 홈 가운데 제품 목록·첫 숫자 칸 흰 바탕. 홈 전용 글자·수치·그림자는 기존 값을 유지한다.",
   "primitive": {
     "color": {
       "226247": {
@@ -338,30 +338,6 @@
           "hex": "#505A70"
         }
       },
-      "1c44cf": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.10980392,
-            0.26666667,
-            0.81176471
-          ],
-          "hex": "#1C44CF"
-        }
-      },
-      "eef2ff": {
-        "$type": "color",
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.93333333,
-            0.94901961,
-            1
-          ],
-          "hex": "#EEF2FF"
-        }
-      },
       "d9dfee": {
         "$type": "color",
         "$value": {
@@ -408,6 +384,42 @@
             0.32941176
           ],
           "hex": "#222E54"
+        }
+      },
+      "e9f12b": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.91372549,
+            0.94509804,
+            0.16862745
+          ],
+          "hex": "#E9F12B"
+        }
+      },
+      "f8fad9": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.97254902,
+            0.98039216,
+            0.85098039
+          ],
+          "hex": "#F8FAD9"
+        }
+      },
+      "4b5012": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.29411765,
+            0.31372549,
+            0.07058824
+          ],
+          "hex": "#4B5012"
         }
       }
     },
@@ -551,6 +563,13 @@
           "value": 76,
           "unit": "px"
         }
+      },
+      "232": {
+        "$type": "dimension",
+        "$value": {
+          "value": 232,
+          "unit": "px"
+        }
       }
     },
     "font": {
@@ -637,7 +656,7 @@
         "$type": "gradient",
         "$value": [
           {
-            "color": "{color.bg.selected}",
+            "color": "{color.bg.panel}",
             "position": 0
           },
           {
@@ -677,25 +696,25 @@
       },
       "nav": {
         "$type": "color",
-        "$value": "{primitive.color.plum}",
-        "$description": "왼쪽 메뉴 바탕"
+        "$value": "{primitive.color.white}",
+        "$description": "왼쪽 메뉴 기본 바탕. 확정 시트론 비교판처럼 흰색을 쓴다."
       },
       "selected": {
         "$type": "color",
-        "$value": "{primitive.color.eef2ff}",
-        "$description": "선택 행과 표 머리"
+        "$value": "{primitive.color.f8fad9}",
+        "$description": "메뉴의 지금 위치·목록에서 고른 줄·누른 숫자 칸·거르기 띠(고른 상태)의 전체 면. 기본 숫자 칸은 흰 면이며 주 행동 채움은 color.action.primary-bg를 쓴다. 한쪽 테두리 막대로 표시하지 않는다. 표 머리 전용색으로 쓰지 않는다."
       }
     },
     "action": {
       "primary-bg": {
         "$type": "color",
-        "$value": "{primitive.color.1c44cf}",
-        "$description": "주 행동과 선택 메뉴의 면 전용"
+        "$value": "{primitive.color.e9f12b}",
+        "$description": "주 행동 버튼의 채움 전용 시트론. 흰 바탕과 대비 1.23:1로 부족하므로 흰 바탕 위 글자·아이콘·선·링크·포커스 테두리 색으로 쓰지 않는다. 메뉴의 지금 위치와 선택 줄은 color.bg.selected를 쓴다."
       },
       "primary-fg": {
         "$type": "color",
-        "$value": "{primitive.color.white}",
-        "$description": "주 행동 및 선택 메뉴 글자와 아이콘",
+        "$value": "{primitive.color.1b2030}",
+        "$description": "시트론 주 행동 버튼 위의 진한 글자와 아이콘. color.action.primary-bg 위 대비 13.18:1.",
         "$extensions": {
           "orca.contrast": {
             "on": "color.action.primary-bg",
@@ -729,8 +748,8 @@
       },
       "selected": {
         "$type": "color",
-        "$value": "{primitive.color.1c44cf}",
-        "$description": "선택 상품·선택 메뉴·행동 링크",
+        "$value": "{primitive.color.4b5012}",
+        "$description": "메뉴의 지금 위치·고른 줄·누른 숫자 칸·거르기 띠(고른 상태)의 글자·아이콘. color.bg.selected 위 대비 8.01:1. 행동 링크와 구분한다.",
         "$extensions": {
           "orca.contrast": {
             "on": "color.bg.selected",
@@ -740,8 +759,8 @@
       },
       "on-nav": {
         "$type": "color",
-        "$value": "{primitive.color.white}",
-        "$description": "메뉴 글자와 아이콘",
+        "$value": "{primitive.color.505a70}",
+        "$description": "흰 메뉴 바탕의 기본 글자와 아이콘. color.bg.nav 위 대비 6.91:1. 지금 위치는 color.text.selected를 쓴다.",
         "$extensions": {
           "orca.contrast": {
             "on": "color.bg.nav",
@@ -770,13 +789,24 @@
           }
         },
         "$value": "{primitive.color.222e54}"
+      },
+      "link": {
+        "$type": "color",
+        "$value": "{primitive.color.1b2030}",
+        "$description": "흰 바탕의 행동 링크. 흰색(color.bg.canvas) 위 대비 16.21:1. 밑줄 등 형태로도 구분하며 시트론을 글자색으로 쓰지 않는다.",
+        "$extensions": {
+          "orca.contrast": {
+            "on": "color.bg.canvas",
+            "min": 4.5
+          }
+        }
       }
     },
     "line": {
       "subtle": {
         "$type": "color",
         "$value": "{primitive.color.d9dfee}",
-        "$description": "장식 구분선과 사진 칸 외곽"
+        "$description": "세 칸 사이와 목록·표의 장식 구분선, 사진 칸 외곽. stroke.rule과 함께 쓴다. 흰색 위 대비 1.33:1이므로 조작 경계·포커스 표시에 쓰지 않는다."
       },
       "control": {
         "$type": "color",
@@ -793,8 +823,8 @@
     "focus": {
       "ring": {
         "$type": "color",
-        "$value": "{primitive.color.plum}",
-        "$description": "키보드 초점 외곽선",
+        "$value": "{primitive.color.1b2030}",
+        "$description": "키보드 초점 테두리. 흰색(color.bg.panel) 위 대비 16.21:1. stroke.focus 굵기로 쓰며 시트론과 선택 행 표시에 쓰지 않는다.",
         "$extensions": {
           "orca.contrast": {
             "on": "color.bg.panel",
@@ -871,12 +901,12 @@
       "metric-end": {
         "$type": "color",
         "$value": "{primitive.color.white}",
-        "$description": "첫 머리 그라디언트의 끝 색"
+        "$description": "홈 첫 숫자 칸의 흰 면을 유지하는 호환 그라디언트의 끝 색"
       },
       "metric-header": {
         "$type": "gradient",
         "$value": "{primitive.gradient.metric}",
-        "$description": "먼저 확인할 일 머리의 선형 채우기"
+        "$description": "홈 첫 숫자 칸의 기존 소비자를 위한 호환 채우기. 양 끝을 흰색으로 해 기본 면을 흰 바탕으로 유지한다(F-034). 누른 숫자 칸은 color.bg.selected를 쓴다."
       }
     }
   },
@@ -970,7 +1000,7 @@
     "rule": {
       "$type": "dimension",
       "$value": "{primitive.size.1}",
-      "$description": "구분선과 조작 경계"
+      "$description": "세 칸 사이·목록·표 구분선과 조작 경계의 굵기. 칸 사이 선 색은 color.line.subtle이다."
     },
     "focus": {
       "$type": "dimension",
@@ -983,15 +1013,15 @@
       "$type": "typography",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.16}",
+        "fontSize": "{primitive.size.15}",
         "fontWeight": 400,
-        "lineHeight": 1.5,
+        "lineHeight": 1.4666666666666666,
         "letterSpacing": {
           "value": 0,
           "unit": "px"
         }
       },
-      "$description": "표 본문과 설명",
+      "$description": "표 본문과 한 줄 설명. 오너가 고른 글자 B의 본문이며 자간은 0이다.",
       "$extensions": {
         "orca.figma": {
           "fontStyle": "Regular"
@@ -1010,7 +1040,7 @@
           "unit": "px"
         }
       },
-      "$description": "상품 이름과 값 강조",
+      "$description": "기존 홈·표의 값 강조. 제품 목록 이름은 새 list-title을 쓴다. 홈은 다음 회에 검토한다.",
       "$extensions": {
         "orca.figma": {
           "fontStyle": "SemiBold"
@@ -1029,7 +1059,7 @@
           "unit": "px"
         }
       },
-      "$description": "옵션·판매가·시각",
+      "$description": "옵션·판매가·시각 등 보조 정보. 오너가 고른 글자 B의 보조 글자이며 자간은 0이다.",
       "$extensions": {
         "orca.figma": {
           "fontStyle": "Regular"
@@ -1070,7 +1100,7 @@
           "unit": "px"
         }
       },
-      "$description": "발주 요약과 판매 현황 제목",
+      "$description": "기존 홈 발주 요약과 판매 현황 제목. 홈은 다음 회에 검토한다.",
       "$extensions": {
         "orca.figma": {
           "fontStyle": "SemiBold"
@@ -1078,21 +1108,43 @@
       }
     },
     "title": {
-      "$type": "typography",
-      "$value": {
-        "fontFamily": "{primitive.font.sans}",
-        "fontSize": "{primitive.size.48}",
-        "fontWeight": 700,
-        "lineHeight": 1.2083333333333333,
-        "letterSpacing": {
-          "value": -0.96,
-          "unit": "px"
+      "$description": "화면 제목 역할 묶음. $root는 기존 typography.title, product는 새 제품 상세 제목이다. $root를 읽는 소비자는 기존 typography/title 이름으로 내보내 연결을 보존한다.",
+      "$root": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{primitive.font.sans}",
+          "fontSize": "{primitive.size.48}",
+          "fontWeight": 700,
+          "lineHeight": 1.2083333333333333,
+          "letterSpacing": {
+            "value": -0.96,
+            "unit": "px"
+          }
+        },
+        "$description": "기존 화면 제목 typography.title 호환 역할. 홈을 포함한 기존 화면의 제목에 유지하며 제품 상세에는 title.product를 쓴다. 홈은 다음 회에 검토한다.",
+        "$extensions": {
+          "orca.figma": {
+            "fontStyle": "Bold"
+          }
         }
       },
-      "$description": "화면과 상품 제목",
-      "$extensions": {
-        "orca.figma": {
-          "fontStyle": "Bold"
+      "product": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{primitive.font.sans}",
+          "fontSize": "{primitive.size.40}",
+          "fontWeight": 700,
+          "lineHeight": 1.25,
+          "letterSpacing": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        "$description": "제품 상세에서 가장 크게 보이는 제품명. 오너가 고른 글자 B이며 자간은 0이다.",
+        "$extensions": {
+          "orca.figma": {
+            "fontStyle": "Bold"
+          }
         }
       }
     },
@@ -1117,7 +1169,7 @@
     },
     "metric-head": {
       "$type": "typography",
-      "$description": "홈 세 칸의 머리 수량",
+      "$description": "홈 큰 숫자 세 칸의 머리 수량. 기존 홈에서 사용 중인 역할을 유지하며 홈은 다음 회에 검토한다.",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
         "fontSize": "{primitive.size.72}",
@@ -1136,7 +1188,7 @@
     },
     "metric-label": {
       "$type": "typography",
-      "$description": "세 칸 제목",
+      "$description": "홈 큰 숫자 세 칸의 제목. 기존 홈에서 사용 중인 역할을 유지하며 홈은 다음 회에 검토한다.",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
         "fontSize": "{primitive.size.28}",
@@ -1155,7 +1207,7 @@
     },
     "metric-unit": {
       "$type": "typography",
-      "$description": "큰 수량 옆 단위",
+      "$description": "홈 큰 수량 옆 단위. 기존 홈에서 사용 중인 역할을 유지하며 홈은 다음 회에 검토한다.",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
         "fontSize": "{primitive.size.22}",
@@ -1174,7 +1226,7 @@
     },
     "list-number": {
       "$type": "typography",
-      "$description": "표와 목록에서 변하는 숫자",
+      "$description": "기존 홈 표와 목록에서 변하는 숫자. 홈은 다음 회에 검토한다.",
       "$value": {
         "fontFamily": "{primitive.font.sans}",
         "fontSize": "{primitive.size.16}",
@@ -1188,6 +1240,25 @@
       "$extensions": {
         "orca.figma": {
           "fontStyle": "Bold"
+        }
+      }
+    },
+    "list-title": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{primitive.font.sans}",
+        "fontSize": "{primitive.size.15}",
+        "fontWeight": 600,
+        "lineHeight": 1.4666666666666666,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "가운데 제품 목록의 제품명. 본문과 같은 크기에 굵기로 위계를 만든다.",
+      "$extensions": {
+        "orca.figma": {
+          "fontStyle": "SemiBold"
         }
       }
     }
@@ -1204,6 +1275,23 @@
       "$type": "shadow",
       "$value": "{primitive.shadow.metric}",
       "$description": "머리 카드의 한 단계 그림자"
+    }
+  },
+  "layout": {
+    "menu-width": {
+      "$type": "dimension",
+      "$value": "{primitive.size.232}",
+      "$description": "세 칸 뼈대의 왼쪽 메뉴 고정 폭. 아이콘과 글자를 함께 표시한다."
+    },
+    "menu-icon": {
+      "$type": "dimension",
+      "$value": "{primitive.size.20}",
+      "$description": "왼쪽 메뉴 항목의 아이콘 가로·세로 크기."
+    },
+    "menu-label": {
+      "$type": "dimension",
+      "$value": "{primitive.size.15}",
+      "$description": "왼쪽 메뉴 항목 글자 크기. 본문과 같은 크기를 쓰며 지금 위치는 색과 굵기로 구분한다."
     }
   }
 }

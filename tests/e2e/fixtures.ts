@@ -8,32 +8,76 @@ const revenue = {
   salesAmount: null, supplyCostAmount: null, salesLessSupplyCost: null, unknownAmountCount: 1, missingCostSaleCount: 1,
   cancelCount: 0, returnCount: 0, asOf, stale: false,
 } satisfies components["schemas"]["Revenue"];
-export const products = names.map((name, index) => ({
+const baseProducts = names.map((name, index) => ({
   id: `product-${index + 1}`, revision: 1, name, thumbnailUrl: null, optionCount: 2, salesChannels: ["토스쇼핑"],
   todoCount: index < 2 ? 1 : 0, urgentCount: index < 2 ? 1 : 0, revenue,
   fulfillment: { supplierId: null, scheduleTimes: [], timezone: "Asia/Seoul", inheritProductDefaults: false }, lastCheckedAt: asOf, stale: false,
 } satisfies components["schemas"]["Product"]));
-export const productPage = { items: products, nextCursor: null, hasMore: false, asOf } satisfies components["schemas"]["ProductPage"];
+export const products = baseProducts.map((product, index) => ({ ...product,
+  workSortRevenue: { ...revenue, salesAmount: { currency: "KRW" as const, amount: (12 - index) * 10000 } },
+  nextDispatch: { state: "scheduled" as const, at: "2026-12-15T04:00:00Z", asOf },
+}));
+export const connectionSummary = { totalCount: 37, asOf, snapshot: "synthetic-connection-snapshot" };
+export const productPage = { items: products, nextCursor: null, hasMore: false, asOf, workSort: { sort: "work_priority", period: revenue.period }, connectionSummary } satisfies components["schemas"]["ProductPage"];
+export const legacyProducts = baseProducts;
+export const legacyProductPage = { ...productPage, items: legacyProducts, workSort: undefined, connectionSummary: undefined };
 const urgentItem = {
   id: "exception-1", revision: 1, category: "클레임", kind: "canceled_order_shipped", state: "긴급", productId: "product-1", salesOptionId: "option-1", productName: names[0]!, optionName: "3kg",
   causeType: "order", causeId: "order-1", affectedCount: 1, dueAt: null, urgentAt: asOf, immediate: true, deferredUntil: null,
   reason: "취소된 주문 출고", actions: [], collectionScope: null, resolvedAt: null, resolutionReason: null,
 } satisfies components["schemas"]["Exception"];
+const observation = (value: number) => ({ value, state: "known" as const, asOf, stale: false });
 export const dashboard = {
-  connections: [], preparation: { readyProductCount: 11, activeProductCount: 12, asOf },
+  counts: { urgent: observation(103), otherTodos: observation(210), todayDispatch: { date: "2026-12-15", total: 250, toSend: 170, sent: 80, state: "known", asOf, stale: false } },
+  connections: [{ id: "connection-1", revision: 1, provider: "toss_shopping", externalAccountId: "synthetic-account", name: "토스쇼핑 시험 연결", state: "연결됨", capabilities: [], credentialConfigured: true, credentialExpiresAt: null, lastSuccessAt: asOf, nextCollectionAt: null, loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }], preparation: { readyProductCount: 11, activeProductCount: 12, asOf },
   openBatches: [{ id: "batch-1", revision: 1, supplierId: "supplier-1", supplierName: "합성 공급처", scheduledAt: asOf, state: "차수열림", channel: "manual", includedCount: 120, excludedCount: 0, lines: [], confirmationDueAt: null, deliveredAt: null, confirmedAt: null, lockedAt: null, expiresAt: null, previewFileId: null, deliveryEvidence: null, previewBatchRevision: null }],
   exceptionGroups: [{ category: "발주·상품", count: 11, urgentCount: 3, earliestDueAt: null }],
   urgentItems: [urgentItem, { ...urgentItem, id: "exception-2" }, { ...urgentItem, id: "exception-3" }], claimInProgressCount: 0, revenue, asOf,
 } satisfies components["schemas"]["Dashboard"];
 
+export const legacyDashboard = { ...dashboard, counts: undefined };
+export const orders = products.slice(0, 2).map((product, index) => ({
+  id: `order-${index + 1}`, revision: 1, productId: product.id, salesOptionId: `option-${index + 1}`, listingId: null,
+  productName: product.name, optionName: "3kg", connectionId: null, salesChannel: "토스쇼핑", externalOrderId: `synthetic-order-${index + 1}`, externalOrderProductId: null,
+  rawState: "신규", stateRecognized: true, fulfillmentState: "신규", claimIds: [], quantity: 1, paidAt: null, orderedAt: asOf, shipmentDueAt: null,
+  recipient: { masked: index === 1, name: index === 1 ? null : "시험 수취인", phone: null, phoneKind: null, postalCode: null, address1: null, address2: null, maskAt: null },
+  deliveryMemo: null, supplierId: null, batchId: null, tracking: null, automationBlockReasons: [], isExchangeReplacement: false, replacementOfOrderItemId: null, exchangeClaimId: null,
+  lastCheckedAt: asOf, externalUrl: null,
+} satisfies components["schemas"]["OrderItem"]));
+export const batches = [{ ...dashboard.openBatches[0]!, lines: products.slice(0, 2).map((product, index) => ({ orderItemId: orders[index]!.id, productId: product.id, salesOptionId: `option-${index + 1}`, productName: product.name, optionName: "3kg", quantity: 1, included: true, exclusionReason: null, revision: 1 })) }] satisfies components["schemas"]["Batch"][];
+export const connectionRows = Array.from({ length: 37 }, (_, index) => ({ id: `read-group-${index}`, salesSourceId: "synthetic-source", salesChannel: "토스쇼핑",
+  identity: { kind: "external_product_id", externalProductId: `external-${index}`, productNameRaw: null, optionText: "3kg" }, displayProductName: `합성 연결 상품 ${index + 1}`,
+  memberCount: 2, mappingStates: ["제안있음", "연결됨"], waitingOrderCount: 3,
+} satisfies components["schemas"]["ListingConnectionRow"]));
+
 export function problem(code: string, status: number, retryable = false) {
   return { type: "about:blank", title: code, code, status, retryable, traceId: "synthetic-shell-smoke" };
 }
 export async function fixtureApi(page: Page) {
+  await page.route("**/v1/products/*", route => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!);
+    const product = products.find(item => item.id === id);
+    return route.fulfill(product ? { json: product } : { status: 404, json: problem("NOT_FOUND", 404) });
+  });
   await page.route("**/v1/products?*", async route => {
     const query = new URL(route.request().url()).searchParams.get("q");
     const items = query ? products.filter(item => item.name.includes(query)) : products;
     await route.fulfill({ json: { ...productPage, items } });
   });
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: dashboard }));
+  await page.route("**/v1/orders?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get("q");
+    const items = orders.filter(row => (!params.get("productId") || row.productId === params.get("productId")) && (!q || [row.externalOrderId, row.externalOrderProductId, row.recipient.masked ? null : row.recipient.name].some(text => text?.normalize("NFC").toLowerCase().includes(q))));
+    return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf } });
+  });
+  await page.route("**/v1/batches?*", route => {
+    const id = new URL(route.request().url()).searchParams.get("productId");
+    return route.fulfill({ json: { items: batches.filter(row => !id || row.lines.some(line => line.productId === id)), nextCursor: null, hasMore: false, asOf } });
+  });
+  await page.route("**/v1/exceptions?*", route => {
+    const id = new URL(route.request().url()).searchParams.get("productId");
+    return route.fulfill({ json: { items: dashboard.urgentItems.filter(row => !id || row.productId === id), nextCursor: null, hasMore: false, asOf } });
+  });
+  await page.route("**/v1/listing-connection-rows?*", route => route.fulfill({ json: { items: connectionRows, connectionSummary, asOf, nextCursor: null, hasMore: false } }));
 }

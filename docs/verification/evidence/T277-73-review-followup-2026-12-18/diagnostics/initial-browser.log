@@ -1,0 +1,253 @@
+
+Running 11 tests using 1 worker
+
+(node:52122) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   1 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (9.0s)
+(node:52209) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 주문 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (538ms)
+  ✘   3 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (8.4s)
+(node:52252) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 발주 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (565ms)
+  ✘   5 [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 (8.4s)
+(node:52271) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 [chromium] › tests/e2e/review-followup.spec.ts:40:3 › 예외 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다 (536ms)
+  ✓   7 [chromium] › tests/e2e/review-followup.spec.ts:64:3 › products는 다음 페이지의 asOf 불일치를 계속 재동기화한다 (345ms)
+  ✓   8 [chromium] › tests/e2e/review-followup.spec.ts:64:3 › listing-connection-rows는 다음 페이지의 asOf 불일치를 계속 재동기화한다 (328ms)
+  ✘   9 [chromium] › tests/e2e/review-followup.spec.ts:82:1 › 옛 주소의 실제 Location은 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다 (5.3s)
+(node:52281) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  10 [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic/한글 ?#% (8.3s)
+(node:52289) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  11 [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic%2Fproduct (8.4s)
+
+
+  1) [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: '주문 결과', exact: true }).locator('tbody tr')
+    Expected: 2
+    Received: 1
+    Timeout:  8000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: '주문 결과', exact: true }).locator('tbody tr') with timeout 8000ms
+      - waiting for getByRole('region', { name: '주문 결과', exact: true }).locator('tbody tr')
+        20 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      28 |     await expect(region.locator(list.selector)).toHaveCount(1);
+      29 |     await page.getByRole("button", { name: `${list.name} 더 보기`, exact: true }).click();
+    > 30 |     await expect(region.locator(list.selector)).toHaveCount(2);
+         |                                                 ^
+      31 |     await expect(region).toContainText(list.secondText);
+      32 |     await expect(page.getByText("목록 기준이 바뀌어 처음부터 다시 확인합니다.", { exact: true })).toHaveCount(0);
+      33 |     expect(seen).toHaveLength(2);
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:30:49
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-주문-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-주문-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-주문-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-주문-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: '발주 결과', exact: true }).locator(':scope > ul > li')
+    Expected: 2
+    Received: 1
+    Timeout:  8000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: '발주 결과', exact: true }).locator(':scope > ul > li') with timeout 8000ms
+      - waiting for getByRole('region', { name: '발주 결과', exact: true }).locator(':scope > ul > li')
+        20 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      28 |     await expect(region.locator(list.selector)).toHaveCount(1);
+      29 |     await page.getByRole("button", { name: `${list.name} 더 보기`, exact: true }).click();
+    > 30 |     await expect(region.locator(list.selector)).toHaveCount(2);
+         |                                                 ^
+      31 |     await expect(region).toContainText(list.secondText);
+      32 |     await expect(page.getByText("목록 기준이 바뀌어 처음부터 다시 확인합니다.", { exact: true })).toHaveCount(0);
+      33 |     expect(seen).toHaveLength(2);
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:30:49
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-발주-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-발주-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-발주-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-발주-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('region', { name: '예외 결과', exact: true }).locator(':scope > ul > li')
+    Expected: 2
+    Received: 1
+    Timeout:  8000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('region', { name: '예외 결과', exact: true }).locator(':scope > ul > li') with timeout 8000ms
+      - waiting for getByRole('region', { name: '예외 결과', exact: true }).locator(':scope > ul > li')
+        20 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      28 |     await expect(region.locator(list.selector)).toHaveCount(1);
+      29 |     await page.getByRole("button", { name: `${list.name} 더 보기`, exact: true }).click();
+    > 30 |     await expect(region.locator(list.selector)).toHaveCount(2);
+         |                                                 ^
+      31 |     await expect(region).toContainText(list.secondText);
+      32 |     await expect(page.getByText("목록 기준이 바뀌어 처음부터 다시 확인합니다.", { exact: true })).toHaveCount(0);
+      33 |     expect(seen).toHaveLength(2);
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:30:49
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-예외-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-예외-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-예외-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-예외-더-보기는-정상-커서의-서로-다른-asOf-페이지를-같은-필터로-추가한다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/review-followup.spec.ts:82:1 › 옛 주소의 실제 Location은 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 307
+    Received: 200
+
+      87 |     await page.goto(`${oldPath}?${query}`);
+      88 |     const response = await responsePromise;
+    > 89 |     expect(response.status()).toBe(307);
+         |                               ^
+      90 |     const location = (await response.allHeaders()).location;
+      91 |     expect(location).toBeTruthy();
+      92 |     const redirect = new URL(location!, page.url());
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:89:31
+
+    Error Context: .e2e-output/results-local/review-followup-옛-주소의-실제-L-bf9ed--모든-중복을-제거하고-무해한-중복-값을-보존한다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-옛-주소의-실제-L-bf9ed--모든-중복을-제거하고-무해한-중복-값을-보존한다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-옛-주소의-실제-L-bf9ed--모든-중복을-제거하고-무해한-중복-값을-보존한다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic/한글 ?#% 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 }) with timeout 8000ms
+      - waiting for getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 })
+
+
+      113 |     const response = await page.goto(`/products/${encoded}`);
+      114 |     expect(response!.status()).toBe(200);
+    > 115 |     await expect(page.getByRole("heading", { level: 1, name: product.name, exact: true })).toBeVisible();
+          |                                                                                            ^
+      116 |     expect(seen).toEqual([{ pathname: `/v1/products/${encoded}`, decodedId: id }]);
+      117 |     await page.reload();
+      118 |     await expect(page.getByRole("heading", { level: 1, name: product.name, exact: true })).toBeVisible();
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:115:92
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-Next-실제-상품-da512-PI에-한-번-인코딩된다-synthetic-한글--chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-Next-실제-상품-da512-PI에-한-번-인코딩된다-synthetic-한글--chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-Next-실제-상품-da512-PI에-한-번-인코딩된다-synthetic-한글--chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-Next-실제-상품-da512-PI에-한-번-인코딩된다-synthetic-한글--chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic%2Fproduct 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 }) with timeout 8000ms
+      - waiting for getByRole('heading', { name: '특수문자 합성 상품', exact: true, level: 1 })
+
+
+      113 |     const response = await page.goto(`/products/${encoded}`);
+      114 |     expect(response!.status()).toBe(200);
+    > 115 |     await expect(page.getByRole("heading", { level: 1, name: product.name, exact: true })).toBeVisible();
+          |                                                                                            ^
+      116 |     expect(seen).toEqual([{ pathname: `/v1/products/${encoded}`, decodedId: id }]);
+      117 |     await page.reload();
+      118 |     await expect(page.getByRole("heading", { level: 1, name: product.name, exact: true })).toBeVisible();
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tests/e2e/review-followup.spec.ts:115:92
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-Next-실제-상품-31343-번-인코딩된다-synthetic-2Fproduct-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-Next-실제-상품-31343-번-인코딩된다-synthetic-2Fproduct-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-Next-실제-상품-31343-번-인코딩된다-synthetic-2Fproduct-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-Next-실제-상품-31343-번-인코딩된다-synthetic-2Fproduct-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6 failed
+    [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+    [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+    [chromium] › tests/e2e/review-followup.spec.ts:19:3 › 예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다 
+    [chromium] › tests/e2e/review-followup.spec.ts:82:1 › 옛 주소의 실제 Location은 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다 
+    [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic/한글 ?#% 
+    [chromium] › tests/e2e/review-followup.spec.ts:103:3 › Next 실제 상품 params는 한 번 디코딩되고 상세 API에 한 번 인코딩된다: synthetic%2Fproduct 
+  5 passed (53.7s)

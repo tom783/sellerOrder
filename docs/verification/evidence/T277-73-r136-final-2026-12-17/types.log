@@ -1,0 +1,15 @@
+$ pnpm -r --if-present typecheck && tsc -p scripts/tsconfig.web.json
+packages/contracts typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+apps/local typecheck$ tsc --noEmit
+tools/toss-poc typecheck$ tsc --noEmit
+apps/local typecheck: Done
+packages/contracts typecheck: Done
+tools/toss-poc typecheck: Done
+packages/db typecheck: Done
+packages/server typecheck$ tsc --noEmit
+packages/server typecheck: Done
+apps/worker typecheck$ tsc --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/worker typecheck: Done
+apps/web typecheck: Done

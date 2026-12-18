@@ -1,0 +1,298 @@
+$ pnpm -r --if-present unit
+tools/toss-poc unit$ vitest run
+packages/db unit$ vitest run
+packages/contracts unit$ vitest run
+packages/db unit: 
+packages/contracts unit: 
+packages/db unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/packages/db
+packages/db unit: 
+tools/toss-poc unit: 
+packages/contracts unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/packages/contracts
+tools/toss-poc unit:  RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tools/toss-poc
+packages/contracts unit: 
+tools/toss-poc unit: 
+packages/contracts unit: 
+packages/contracts unit:  Test Files  1 passed (1)
+packages/contracts unit:       Tests  1 passed (1)
+packages/contracts unit:    Start at  23:40:34
+packages/contracts unit:    Duration  312ms (import 52%, transform 43%, worker 4%, tests 2%)
+packages/contracts unit: 
+packages/contracts unit: Done
+packages/db unit: 
+packages/db unit:  Test Files  1 passed (1)
+packages/db unit:       Tests  1 passed (1)
+packages/db unit:    Start at  23:40:34
+packages/db unit:    Duration  366ms (import 70%, transform 27%, worker 2%, tests 1%)
+packages/db unit: 
+packages/db unit: Done
+packages/server unit$ vitest run --config vitest.config.ts
+tools/toss-poc unit:  ❯ src/cli.test.ts (16 tests | 1 failed) 74ms
+tools/toss-poc unit:    ❯ cli read (9)
+tools/toss-poc unit:      × 채운 키로 모의 전체 실행을 돌려도 화면에 키·토큰·경로가 없다 34ms
+tools/toss-poc unit: 
+tools/toss-poc unit: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+tools/toss-poc unit: 
+tools/toss-poc unit:  FAIL  src/cli.test.ts > cli read > 채운 키로 모의 전체 실행을 돌려도 화면에 키·토큰·경로가 없다
+tools/toss-poc unit: AssertionError: expected '# 토스 읽기 PoC 결과 — 실제 토스 응답\n- 실행: ■ · …' not to contain '가림 그물'
+tools/toss-poc unit: 
+tools/toss-poc unit: - Expected
+tools/toss-poc unit: + Received
+tools/toss-poc unit: 
+tools/toss-poc unit: - 가림 그물
+tools/toss-poc unit: + # 토스 읽기 PoC 결과 — 실제 토스 응답
+tools/toss-poc unit: + - 실행: ■ · 환경 prod · 읽기만(GET 허용 목록 + 토큰 POST) · 초당 5회 이하
+tools/toss-poc unit: + - P-00 준비: ~/.sellerorder/toss-poc-keys.json 권한 통과·두 칸 채움(값 출력 없음)
+tools/toss-poc unit: + - 저장: 없음(응답·토큰은 메모리에서만, 이 출력에는 칸 이름·형식·건수만)
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-01 토큰 발급 — 통과
+tools/toss-poc unit: + - 요청 형식: 문서(인증 API OpenAPI·curl) — form-urlencoded, grant_type·client_id·client_secret·scope=toss-shopping-fep:write, 1회
+tools/toss-poc unit: + - 결과: HTTP 200 · 응답 scope 에 toss-shopping-fep:write 있음
+tools/toss-poc unit: + - 응답 칸: access_token, expires_in, scope, token_type
+tools/toss-poc unit: + - token_type 형식: Bearer · expires_in ≈ 365일
+tools/toss-poc unit: + - 토큰은 이 실행의 메모리에만 있고 출력·저장하지 않음
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-02 주문 목록 최근 31일(2026-11-14~2026-12-14, 상태 없이, 커서 끝까지) — 통과
+tools/toss-poc unit: + - 쪽 3 · 상품주문 5건
+tools/toss-poc unit: + - productItemId null: 1/5 (20%)
+tools/toss-poc unit: + - ordererRealPhone null(또는 없음): 5/5 (100%)
+tools/toss-poc unit: + - receiverRealPhone null(또는 없음): 5/5 (100%)
+tools/toss-poc unit: + - orderProductStatus: PAID 3, CANCELED_PAYMENT 1, DELIVERING 1 · 문서 밖 값 0건
+tools/toss-poc unit: + - orderType: NORMAL 4, EXCHANGE_REPLACEMENT 1 · 문서 밖 값 0건
+tools/toss-poc unit: + - fastExchange 있음: 1건
+tools/toss-poc unit: + - [KG-06 가격·할인 관계 — 값 없이 성립 건수]
+tools/toss-poc unit: + - 할인·포인트 칸 중 하나라도 0이 아닌 건: 3/5
+tools/toss-poc unit: + - price 가 quantity 로 나누어떨어짐(총액 칸): 성립 5/5 (100%) · 할인 있는 건만 3/3 (100%)
+tools/toss-poc unit: + - originPrice ≥ price: 성립 5/5 (100%) · 할인 있는 건만 3/3 (100%)
+tools/toss-poc unit: + - totalDiscountPrice = tossShoppingDiscount + tossPayDiscount: 성립 5/5 (100%) · 할인 있는 건만 3/3 (100%)
+tools/toss-poc unit: + - totalDiscountPrice = tossShoppingDiscount + tossPayDiscount + tossPayPoint: 성립 4/5 (80%) · 할인 있는 건만 2/3 (66.7%)
+tools/toss-poc unit: + - totalDiscountPrice = originPrice − price: 성립 5/5 (100%) · 할인 있는 건만 3/3 (100%)
+tools/toss-poc unit: + - price − totalDiscountPrice ≥ 0: 성립 5/5 (100%) · 할인 있는 건만 3/3 (100%)
+tools/toss-poc unit: + - [필드 목록 — results[]]
+tools/toss-poc unit: + - results: 배열 · 3건 · null 0
+tools/toss-poc unit: + - results[]: 객체 · 5건 · null 0
+tools/toss-poc unit: + - results[].address: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].canceledAt: 문자열 · 5건 · null 4 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - results[].confirmedAt: null · 5건 · null 5
+tools/toss-poc unit: + - results[].deliveryCompanyCode: 문자열 · 5건 · null 4
+tools/toss-poc unit: + - results[].deliveryFee: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].deliveryFeeGroupId: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].deliveryFeeTossPayDiscount: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].deliveryFeeTossPayPoint: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].deliveryFeeTossShoppingDiscount: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].deliveryLocationType: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].detailAddress: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].dispatchedAt: 문자열 · 5건 · null 4 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - results[].fastExchange: 객체 · 1건 · null 0
+tools/toss-poc unit: + - results[].fastExchange.originClaimId: 정수 · 1건 · null 0
+tools/toss-poc unit: + - results[].fastExchange.originOrderId: 정수 · 1건 · null 0
+tools/toss-poc unit: + - results[].fastExchange.originOrderProductId: 정수 · 1건 · null 0
+tools/toss-poc unit: + - results[].fastExchange.replacementOrderId: 정수 · 1건 · null 0
+tools/toss-poc unit: + - results[].fastExchange.replacementOrderProductId: 정수 · 1건 · null 0
+tools/toss-poc unit: + - results[].jejuDeliveryFee: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].mountainDeliveryFee: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].normalDeliveryFee: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].optionName: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].orderedAt: 문자열 · 5건 · null 0 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - results[].ordererName: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].ordererPhone: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].ordererRealPhone: null · 5건 · null 5
+tools/toss-poc unit: + - results[].orderId: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].orderProductId: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].orderProductStatus: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].orderType: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].originPrice: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].preferredDeliveryDate: null · 5건 · null 5
+tools/toss-poc unit: + - results[].price: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].productId: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].productItemId: 정수 · 5건 · null 1
+tools/toss-poc unit: + - results[].productItemManagementCode: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].productManagementCode: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].productName: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].quantity: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].receiverName: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].receiverPhone: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].receiverRealPhone: null · 5건 · null 5
+tools/toss-poc unit: + - results[].shippingDeadlineAt: 문자열 · 5건 · null 0 형식 9999-99-99
+tools/toss-poc unit: + - results[].shippingNote: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - results[].shippingTrackingNumber: 문자열 · 5건 · null 4
+tools/toss-poc unit: + - results[].stockId: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].tossPayDiscount: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].tossPayPoint: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].tossShoppingDiscount: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].totalDiscountPrice: 정수 · 5건 · null 0
+tools/toss-poc unit: + - results[].zipCode: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - nextCursor: 문자열 · 3건 · null 1
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-03 날짜 기준(최근 7일 2026-12-08~2026-12-14 창을 31일 결과와 비교) — 통과
+tools/toss-poc unit: + - 7일 창 상품주문 3건: orderedAt 창 안 3 · 창 앞 0 · 날짜 없음 0
+tools/toss-poc unit: + - 31일 결과 중 orderedAt 이 요청 창 밖: 0건
+tools/toss-poc unit: + - 판별 후보(창 앞에 주문, 창 안에 canceledAt·dispatchedAt·confirmedAt 변경): 1건 → 7일 창에 나온 것 0건
+tools/toss-poc unit: + - results[].orderedAt: 문자열 · 3건 · null 0 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - results[].canceledAt: null · 3건 · null 3
+tools/toss-poc unit: + - results[].dispatchedAt: null · 3건 · null 3
+tools/toss-poc unit: + - results[].confirmedAt: null · 3건 · null 3
+tools/toss-poc unit: + - 판정: 주문일(orderedAt) 기준 — 창 안에 변경된 옛 주문이 나오지 않음
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-04 상품주문 단건 조회(최대 3건) — 통과
+tools/toss-poc unit: + - 단건 3건: 칸 집합이 목록과 같음 3/3 (100%) · 값이 같은 칸 135/135 (100%)
+tools/toss-poc unit: + - 값·존재가 다른 칸 이름: 없음
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-05 택배사 목록 — 통과
+tools/toss-poc unit: + - deliveryCompanies: 5개 · 모두 문자열 true
+tools/toss-poc unit: + - deliveryCompanies: 배열 · 1건 · null 0
+tools/toss-poc unit: + - deliveryCompanies[]: 문자열 · 5건 · null 0
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-06 클레임 묶음 목록(필터 짝 규칙: type+status 함께 또는 둘 다 없음) — 통과
+tools/toss-poc unit: + - 필터 없음: 쪽 1 · 묶음 2 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 0
+tools/toss-poc unit: + - CANCEL+REQUESTED: 쪽 2 · 묶음 1 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 1
+tools/toss-poc unit: + - EXCHANGE+REQUESTED: 쪽 1 · 묶음 0 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 0
+tools/toss-poc unit: + - RETURN+REQUESTED: 쪽 1 · 묶음 0 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 0
+tools/toss-poc unit: + - RETURN+COLLECTING: 쪽 1 · 묶음 1 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 0
+tools/toss-poc unit: + - EXCHANGE+COLLECTING: 쪽 1 · 묶음 0 · 같은 조회 안 중복 0 · 빈 쪽인데 hasNext 0
+tools/toss-poc unit: + - 중복 제거 뒤 묶음 2 · 상품별 줄 3
+tools/toss-poc unit: + - type: CANCEL 1, RETURN 1 · 문서 밖 값 0건
+tools/toss-poc unit: + - lines[].status: REQUESTED 1, COLLECTING 1 · 문서 밖 값 1건
+tools/toss-poc unit: + - [필드 목록 — items[]]
+tools/toss-poc unit: + - items: 배열 · 7건 · null 0
+tools/toss-poc unit: + - items[]: 객체 · 4건 · null 0
+tools/toss-poc unit: + - items[].claimGroupId: 정수 · 4건 · null 0
+tools/toss-poc unit: + - items[].collections: 배열 · 4건 · null 0
+tools/toss-poc unit: + - items[].collections[]: 객체 · 2건 · null 0
+tools/toss-poc unit: + - items[].collections[].claimIds: 배열 · 2건 · null 0
+tools/toss-poc unit: + - items[].collections[].claimIds[]: 정수 · 2건 · null 0
+tools/toss-poc unit: + - items[].collections[].collectType: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - items[].collections[].phase: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - items[].lines: 배열 · 4건 · null 0
+tools/toss-poc unit: + - items[].lines[]: 객체 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].claimId: 정수 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].isRefunded: 참거짓 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].orderProductId: 정수 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].price: 정수 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].product: 객체 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].product.id: 정수 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].product.name: 문자열 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].product.optionName: 문자열 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].product.quantity: 정수 · 6건 · null 0
+tools/toss-poc unit: + - items[].lines[].status: 문자열 · 6건 · null 0
+tools/toss-poc unit: + - items[].order: 객체 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.address: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.createdDt: 문자열 · 4건 · null 0 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - items[].order.id: 정수 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.ordererName: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.ordererPhoneNumber: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.receiverName: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].order.receiverPhoneNumber: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].redeliveries: 배열 · 4건 · null 0
+tools/toss-poc unit: + - items[].requestDeliveryPenaltyCharger: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].requestedDt: 문자열 · 4건 · null 0 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - items[].requestImages: 배열 · 4건 · null 0
+tools/toss-poc unit: + - items[].requestReason: 문자열 · 4건 · null 0
+tools/toss-poc unit: + - items[].type: 문자열 · 4건 · null 0
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-07 상품·옵션 목록(상세 v3는 최대 3건) — 통과
+tools/toss-poc unit: + - /products/v2: 쪽 1 · 상품 2
+tools/toss-poc unit: + - /product-items/grouped-by-products: 쪽 1 · 상품 묶음 2 · 옵션 3 · hasMoreItems=true 0
+tools/toss-poc unit: + - /products/{id}/v3: 2건 조회
+tools/toss-poc unit: + - [필드 목록 — products[]]
+tools/toss-poc unit: + - products: 배열 · 1건 · null 0
+tools/toss-poc unit: + - products[]: 객체 · 2건 · null 0
+tools/toss-poc unit: + - products[].exposureStatus: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - products[].id: 정수 · 2건 · null 0
+tools/toss-poc unit: + - products[].images: 배열 · 2건 · null 0
+tools/toss-poc unit: + - products[].inspectionStatus: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - products[].name: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - products[].regTs: 문자열 · 2건 · null 0 형식 9999-99-99T99:99:99+09:00
+tools/toss-poc unit: + - products[].salePrice: 정수 · 2건 · null 0
+tools/toss-poc unit: + - [필드 목록 — grouped items[]]
+tools/toss-poc unit: + - items: 배열 · 1건 · null 0
+tools/toss-poc unit: + - items[]: 객체 · 2건 · null 0
+tools/toss-poc unit: + - items[].hasMoreItems: 참거짓 · 2건 · null 0
+tools/toss-poc unit: + - items[].productId: 정수 · 2건 · null 0
+tools/toss-poc unit: + - items[].productInspectionStatus: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - items[].productItems: 배열 · 2건 · null 0
+tools/toss-poc unit: + - items[].productItems[]: 객체 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].isAdultProduct: 참거짓 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].isMainOption: 참거짓 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].itemId: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].itemManagementCode: 문자열 · 1건 · null 0
+tools/toss-poc unit: + - items[].productItems[].itemName: 문자열 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].originPrice: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].quantity: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].rejectReasons: 배열 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].salePrice: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].status: 객체 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].status.code: 문자열 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItems[].status.label: 문자열 · 3건 · null 0
+tools/toss-poc unit: + - items[].productManagementCode: 문자열 · 1건 · null 0
+tools/toss-poc unit: + - items[].productName: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - items[].summaryStatus: 객체 · 2건 · null 0
+tools/toss-poc unit: + - items[].summaryStatus.label: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - items[].summaryStatus.status: 문자열 · 2건 · null 0
+tools/toss-poc unit: + - productCount: 정수 · 1건 · null 0
+tools/toss-poc unit: + - [필드 목록 — v3 items[]]
+tools/toss-poc unit: + - items: 배열 · 2건 · null 0
+tools/toss-poc unit: + - items[]: 객체 · 3건 · null 0
+tools/toss-poc unit: + - items[].isAdultProduct: 참거짓 · 3건 · null 0
+tools/toss-poc unit: + - items[].isHide: 참거짓 · 3건 · null 0
+tools/toss-poc unit: + - items[].isMainOption: 참거짓 · 3건 · null 0
+tools/toss-poc unit: + - items[].originPrice: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].productItemId: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].quantity: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].regularSalePrice: 정수 · 3건 · null 0
+tools/toss-poc unit: + - items[].salesOptions: 배열 · 3건 · null 0
+tools/toss-poc unit: + - items[].salesOptions[]: 객체 · 5건 · null 0
+tools/toss-poc unit: + - items[].salesOptions[].key: 문자열 · 5건 · null 0
+tools/toss-poc unit: + - items[].salesOptions[].value: 문자열 · 5건 · null 0
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-08 주문 ↔ 상품 연결(ID·옵션 이름) — 확인 필요
+tools/toss-poc unit: + - productItemId → 옵션 ID 연결: 3/4 (75%) (null 1건 제외)
+tools/toss-poc unit: + - productId → 상품 ID 연결: 5/5 (100%)
+tools/toss-poc unit: + - optionName = itemName: 그대로 2/3 (66.7%) · 공백 무시 3/3 (100%) · v3 salesOptions 조합과 같음 3/3 (100%)
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-15 상품·옵션 전체 다시 읽기 비용 — 통과
+tools/toss-poc unit: + - P-07 실측: 호출 4회 · 0.8초 · 상품 2 · 옵션 3
+tools/toss-poc unit: + - [계산] 상세까지 모두 읽으면 호출 ≈ 목록 쪽 + 상품 2회 → 초당 5회로 ≈ 0.8초
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## P-17 한도 응답 처리 — 통과
+tools/toss-poc unit: + - 실서버로 한도를 넘기지 않음. TOO_MANY_REQUEST(errorCode·ErrorType 둘 다) → 즉시 멈춤·간격 2배는 단위 시험(client.test.ts)으로 확인
+tools/toss-poc unit: + - 이번 실행에서 한도 응답 없음
+tools/toss-poc unit: +
+tools/toss-poc unit: + ## GAP-01 읽기 항목 해소 표
+tools/toss-poc unit: + | 항목 | 시험 | 결과 |
+tools/toss-poc unit: + |---|---|---|
+tools/toss-poc unit: + | 가격·할인 단가·합계(KG-06) | P-02 | 성립 건수 확보(5건) → MAP-3 계산식 검토 |
+tools/toss-poc unit: + | 날짜 필터 기준 | P-03 | 주문일(orderedAt) |
+tools/toss-poc unit: + | 주문 옵션 ID ↔ 상품 옵션 연결 | P-08 | 3/4 (75%) |
+tools/toss-poc unit: + | 옵션명 바꿔도 옵션 ID 유지 | P-14(쓰기) | 미해소 — M2 쓰기 시험, 오너 승인 필요 |
+tools/toss-poc unit: + | 교환 원본 참조(fastExchange) | P-02 | 칸 확인(교환 대체 주문 1건) |
+tools/toss-poc unit: + | 재조회 확인 | P-04 | 읽기 쪽: 목록과 같은 칸. 쓰기 뒤 반영은 P-09·P-10(M2) |
+tools/toss-poc unit: +
+tools/toss-poc unit: + 총 호출 21회 · 마지막 호출 간격 200ms
+tools/toss-poc unit: +
+tools/toss-poc unit: + 가림 그물: 응답 값과 같은 문자열 1곳을 ■로 가림
+tools/toss-poc unit: 
+tools/toss-poc unit:  ❯ src/cli.test.ts:60:28
+tools/toss-poc unit:      58|     expect(result.all).toContain("# 토스 읽기 PoC 결과 — 실제 토스 응답");
+tools/toss-poc unit:      59|     expect(result.all).toContain("총 호출 21회");
+tools/toss-poc unit:      60|     expect(result.all).not.toContain("가림 그물");
+tools/toss-poc unit:        |                            ^
+tools/toss-poc unit:      61|     expectClean(result.all);
+tools/toss-poc unit:      62|   });
+tools/toss-poc unit: 
+tools/toss-poc unit: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+tools/toss-poc unit: 
+tools/toss-poc unit: 
+tools/toss-poc unit:  Test Files  1 failed | 4 passed (5)
+tools/toss-poc unit:       Tests  1 failed | 81 passed (82)
+tools/toss-poc unit:    Start at  23:40:34
+tools/toss-poc unit:    Duration  381ms (transform 54%, tests 24%, import 19%, worker 2%)
+tools/toss-poc unit: 
+tools/toss-poc unit: Failed
+[ELIFECYCLE] Command failed with exit code 1.
+packages/server unit: Failed
+[ELIFECYCLE] Command failed with signal SIGTERM.
+Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL
+
+  × "pnpm recursive run" failed in /Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/tools/toss-poc
+
+[ELIFECYCLE] Command failed with exit code 1.

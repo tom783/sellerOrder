@@ -1,0 +1,22 @@
+{
+  "head": "737d8e71940076db887ca0e3cc9b3b76cc98ff77",
+  "sourceTree": "1a0ae088f4eae24244b296a3d44b7bc66a43130b",
+  "buildId": "fY1cLTGwhxI1D1QfDY-40",
+  "builtAt": "2026-12-18T13:40:23.088851+00:00",
+  "runtimeFingerprint": "a691c08d0b30b22e0075519b0676e1dc1194ab6102dc2a53654fa82292a8249e",
+  "appFiles": [
+    {
+      "path": "apps/web/app/(work)/products/[id]/page.tsx",
+      "sha256": "7f7f57fab4864dfb062b0b319be6aeee094325e4258cbcfec6d71f7d795f5104"
+    },
+    {
+      "path": "apps/web/app/_shell/legacy-route.ts",
+      "sha256": "7d871e01ae8f0f97a83960dca06930f7fd65a25844f5d934d356dda766ebc047"
+    },
+    {
+      "path": "apps/web/app/_shell/use-paged-read.ts",
+      "sha256": "b2e952937cfb933bc32a1da05c4d75fabff12cc632296554580b39ce9f919964"
+    }
+  ],
+  "note": "초기 검사는 새 시험 파일의 초기판을 기존737d8e7 산출물에서 실행했다. 6실패 중 옛 주소1건은 HTTP307 가정이 맞지 않은 시험 오류이며 다른 3목록/2ID는 기존 동작의 회귀를 재현했다. 현재 최종 건수로 합산하지 않는다."
+}

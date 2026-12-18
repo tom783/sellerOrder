@@ -1,0 +1,3 @@
+미실행: 저장소 루트에 Dockerfile이 없다.
+현행 scripts/ci/static.sh도 루트 Dockerfile이 있을 때만 hadolint를 실행한다.
+deploy 등의 실제 서버 컨테이너 전체 검증은 별도 API 작업자 범위이며 이 로그를 hadolint 통과로 세지 않는다.

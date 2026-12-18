@@ -1,0 +1,4 @@
+No known vulnerabilities found
+[90m1:30PM[0m [32mINF[0m [1mscanned ~20797106 bytes (20.80 MB) in 3.06s[0m
+[90m1:30PM[0m [32mINF[0m [1mno leaks found[0m
+scripts/ci/static.sh: line 12: GITHUB_STEP_SUMMARY: unbound variable

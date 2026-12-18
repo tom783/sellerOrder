@@ -1,0 +1,2971 @@
+{
+  "url": "http://127.0.0.1:50718/",
+  "captures": [
+    {
+      "tag": "1440x900_top",
+      "viewport": "1440x900",
+      "scrollY": 0,
+      "png": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/1440x900_top.png",
+      "boxesJson": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/1440x900_top_boxes.json",
+      "boxCount": 34,
+      "skipped": [],
+      "brokenImages": [],
+      "passed": true,
+      "results": [
+        {
+          "label": "a: sellerOrder",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            72,
+            111,
+            420,
+            189
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 검색",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            357,
+            258,
+            411
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            180,
+            513,
+            219,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            519,
+            510,
+            774,
+            564
+          ],
+          "medRatio": 8.55,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.55,
+          "lastLineP20": 8.01,
+          "bgStd": 0.04,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            522,
+            513,
+            609,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 제품",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            669,
+            258,
+            723
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            825,
+            258,
+            879
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 설정",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            2541,
+            258,
+            2595
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            105,
+            879,
+            159
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h1: 지금 할 일",
+          "passed": true,
+          "fontSize": 48,
+          "shownSize": 48,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            840,
+            360,
+            1386,
+            534
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            891,
+            672,
+            1305,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 개",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            1317,
+            816,
+            1374,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            891,
+            960,
+            1359,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            891,
+            1071,
+            1335,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            1335,
+            1071,
+            1425,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 250",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            2028,
+            672,
+            2439,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 건",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            2451,
+            816,
+            2508,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 오늘 발주",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            2028,
+            960,
+            2334,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 보낼 170 · 보냄 80",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2028,
+            1071,
+            2376,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2028,
+            1137,
+            2472,
+            1191
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2472,
+            1137,
+            2562,
+            1191
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 210",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            3162,
+            672,
+            3576,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 개",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            3588,
+            816,
+            3645,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 종류별 할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            3162,
+            960,
+            3558,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3162,
+            1071,
+            3609,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3609,
+            1071,
+            3696,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 응답 기준",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1326,
+            993,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 12월 15일 10:00",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            993,
+            1326,
+            1284,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 판매처 상태",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            840,
+            1530,
+            1140,
+            1608
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "strong: 토스쇼핑 시험 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 700,
+          "required": 4.5,
+          "box": [
+            840,
+            1740,
+            1173,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 연결됨",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            1221,
+            1740,
+            1338,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 마지막 수집",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3459,
+            1740,
+            3675,
+            1794
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 2026. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3675,
+            1740,
+            4176,
+            1794
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매처 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1905,
+            1047,
+            1959
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        }
+      ]
+    },
+    {
+      "tag": "1440x900_bottom",
+      "viewport": "1440x900",
+      "scrollY": 0,
+      "png": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/1440x900_bottom.png",
+      "boxesJson": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/1440x900_bottom_boxes.json",
+      "boxCount": 34,
+      "skipped": [],
+      "brokenImages": [],
+      "passed": true,
+      "results": [
+        {
+          "label": "a: sellerOrder",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            72,
+            111,
+            420,
+            189
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 검색",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            357,
+            258,
+            411
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            180,
+            513,
+            219,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            519,
+            510,
+            774,
+            564
+          ],
+          "medRatio": 8.55,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.55,
+          "lastLineP20": 8.01,
+          "bgStd": 0.04,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            522,
+            513,
+            609,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 제품",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            669,
+            258,
+            723
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            825,
+            258,
+            879
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 설정",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            2541,
+            258,
+            2595
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            105,
+            879,
+            159
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h1: 지금 할 일",
+          "passed": true,
+          "fontSize": 48,
+          "shownSize": 48,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            840,
+            360,
+            1386,
+            534
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            891,
+            672,
+            1305,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 개",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            1317,
+            816,
+            1374,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            891,
+            960,
+            1359,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            891,
+            1071,
+            1335,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            1335,
+            1071,
+            1425,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 250",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            2028,
+            672,
+            2439,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 건",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            2451,
+            816,
+            2508,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 오늘 발주",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            2028,
+            960,
+            2334,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 보낼 170 · 보냄 80",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2028,
+            1071,
+            2376,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2028,
+            1137,
+            2472,
+            1191
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            2472,
+            1137,
+            2562,
+            1191
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 210",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            3162,
+            672,
+            3576,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 개",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            3588,
+            816,
+            3645,
+            894
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 종류별 할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            3162,
+            960,
+            3558,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3162,
+            1071,
+            3609,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 기준",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3609,
+            1071,
+            3696,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 응답 기준",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1326,
+            993,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 12월 15일 10:00",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            993,
+            1326,
+            1284,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 판매처 상태",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            840,
+            1530,
+            1140,
+            1608
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "strong: 토스쇼핑 시험 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 700,
+          "required": 4.5,
+          "box": [
+            840,
+            1740,
+            1173,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 연결됨",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            1221,
+            1740,
+            1338,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 마지막 수집",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3459,
+            1740,
+            3675,
+            1794
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 2026. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            3675,
+            1740,
+            4176,
+            1794
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매처 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1905,
+            1047,
+            1959
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        }
+      ]
+    },
+    {
+      "tag": "390x844_top",
+      "viewport": "390x844",
+      "scrollY": 0,
+      "png": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/390x844_top.png",
+      "boxesJson": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/390x844_top_boxes.json",
+      "boxCount": 18,
+      "skipped": [],
+      "brokenImages": [],
+      "passed": true,
+      "results": [
+        {
+          "label": "a: sellerOrder",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            72,
+            111,
+            420,
+            189
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 검색",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            357,
+            258,
+            411
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            180,
+            513,
+            219,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            519,
+            510,
+            774,
+            564
+          ],
+          "medRatio": 8.55,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.55,
+          "lastLineP20": 8.01,
+          "bgStd": 0.04,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            522,
+            513,
+            609,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 제품",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            669,
+            258,
+            723
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            825,
+            258,
+            879
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 설정",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            2373,
+            258,
+            2427
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            105,
+            879,
+            159
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h1: 지금 할 일",
+          "passed": true,
+          "fontSize": 48,
+          "shownSize": 48,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            840,
+            360,
+            1170,
+            534
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0.01,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            891,
+            672,
+            1170,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            891,
+            960,
+            1170,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            891,
+            1071,
+            1170,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 응답 기준",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1326,
+            993,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 12월 15일 10:00",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            993,
+            1326,
+            1170,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 판매처 상태",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            840,
+            1530,
+            1140,
+            1608
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "strong: 토스쇼핑 시험 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 700,
+          "required": 4.5,
+          "box": [
+            840,
+            1740,
+            1170,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매처 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1905,
+            1047,
+            1959
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        }
+      ]
+    },
+    {
+      "tag": "390x844_bottom",
+      "viewport": "390x844",
+      "scrollY": 0,
+      "png": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/390x844_bottom.png",
+      "boxesJson": "/Users/hellground/orca/workspaces/sellerOrder/T277-73-work-shell/docs/verification/evidence/T277-73-approved-read-2026-12-18/contrast/390x844_bottom_boxes.json",
+      "boxCount": 18,
+      "skipped": [],
+      "brokenImages": [],
+      "passed": true,
+      "results": [
+        {
+          "label": "a: sellerOrder",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            72,
+            111,
+            420,
+            189
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 검색",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            357,
+            258,
+            411
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            180,
+            513,
+            219,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            519,
+            510,
+            774,
+            564
+          ],
+          "medRatio": 8.55,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.55,
+          "lastLineP20": 8.01,
+          "bgStd": 0.04,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            522,
+            513,
+            609,
+            567
+          ],
+          "medRatio": 8.01,
+          "worstCellMed": 8.01,
+          "worstP15": 8.01,
+          "lastLineMed": 8.01,
+          "lastLineP20": 8.01,
+          "bgStd": 0,
+          "bgMedRgb": [
+            248,
+            250,
+            217
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 제품",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            669,
+            258,
+            723
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            825,
+            258,
+            879
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 설정",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            180,
+            2373,
+            258,
+            2427
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 홈",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            105,
+            879,
+            159
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h1: 지금 할 일",
+          "passed": true,
+          "fontSize": 48,
+          "shownSize": 48,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            840,
+            360,
+            1170,
+            534
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0.01,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "span: 103",
+          "passed": true,
+          "fontSize": 72,
+          "shownSize": 72,
+          "fontWeight": 800,
+          "required": 3,
+          "box": [
+            891,
+            672,
+            1170,
+            930
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 먼저 확인할 일",
+          "passed": true,
+          "fontSize": 28,
+          "shownSize": 28,
+          "fontWeight": 700,
+          "required": 3,
+          "box": [
+            891,
+            960,
+            1170,
+            1062
+          ],
+          "medRatio": 13.23,
+          "worstCellMed": 13.23,
+          "worstP15": 13.23,
+          "lastLineMed": 13.23,
+          "lastLineP20": 13.23,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 26. 12. 15. 오전 10:00",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            891,
+            1071,
+            1170,
+            1125
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "p: 응답 기준",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1326,
+            993,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "time: 12월 15일 10:00",
+          "passed": true,
+          "fontSize": 13,
+          "shownSize": 13,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            993,
+            1326,
+            1170,
+            1371
+          ],
+          "medRatio": 6.91,
+          "worstCellMed": 6.91,
+          "worstP15": 6.91,
+          "lastLineMed": 6.91,
+          "lastLineP20": 6.91,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "h2: 판매처 상태",
+          "passed": true,
+          "fontSize": 22,
+          "shownSize": 22,
+          "fontWeight": 600,
+          "required": 4.5,
+          "box": [
+            840,
+            1530,
+            1140,
+            1608
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "strong: 토스쇼핑 시험 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 700,
+          "required": 4.5,
+          "box": [
+            840,
+            1740,
+            1170,
+            1794
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        },
+        {
+          "label": "a: 판매처 연결",
+          "passed": true,
+          "fontSize": 15,
+          "shownSize": 15,
+          "fontWeight": 400,
+          "required": 4.5,
+          "box": [
+            840,
+            1905,
+            1047,
+            1959
+          ],
+          "medRatio": 16.21,
+          "worstCellMed": 16.21,
+          "worstP15": 16.21,
+          "lastLineMed": 16.21,
+          "lastLineP20": 16.21,
+          "bgStd": 0,
+          "bgMedRgb": [
+            255,
+            255,
+            255
+          ],
+          "usedAllPixels": false,
+          "edgeGuardApplied": true,
+          "reasons": []
+        }
+      ]
+    }
+  ],
+  "contrastFailed": false,
+  "unmeasured": []
+}

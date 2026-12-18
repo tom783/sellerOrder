@@ -1,0 +1,455 @@
+[
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products/product-1",
+    "queryKeys": [],
+    "status": 200
+  },
+  {
+    "path": "/v1/products",
+    "queryKeys": [
+      "sort",
+      "limit"
+    ],
+    "status": 200
+  },
+  {
+    "path": "/v1/dashboard",
+    "queryKeys": [],
+    "status": 200
+  }
+]
