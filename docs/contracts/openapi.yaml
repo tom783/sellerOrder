@@ -3473,8 +3473,10 @@ paths:
             maxLength: 2048
           description: ProductPage.connectionSummary.snapshot 또는 이 목록의 첫 응답 token. 생략한 첫
             요청은 새 seller 전체 집합을 고정한다. 후속 cursor는 같은 token에 결합되며 token을 함께 보내면 일치해야
-            한다. 잘못됨/권한 범위 변경/다른 snapshot 조합400 INVALID_CURSOR, 기존 보존 창 만료410
-            CURSOR_EXPIRED 후 token/cursor 없이 전체 재조회. 제품 q/from/to/판매처 필터를 전달하거나 목록
+            한다. R153에 따라 SCR-05 snapshot과 그 token·후속 cursor는 최초 DB asOf+900초에 만료되며 읽기·페이지·재생으로 연장하지 않는다.
+            비민감 만료 판별 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 확인할 수 없으면400 INVALID_CURSOR다.
+            잘못됨/권한 범위 변경/다른 snapshot 조합도400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다.
+            홈과 최초 DB asOf/MVCC만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존은 바꾸지 않는다. 제품 q/from/to/판매처 필터를 전달하거나 목록
             집합을 줄이지 않는다.
       x-error-codes:
         "400":
@@ -23578,7 +23580,7 @@ components:
       in: query
       required: false
       schema: {type: string, minLength: 1, maxLength: 2048}
-      description: R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·별도 SCR-05 token·PII/원문/일반 로그 규범은 바꾸지 않는다.
+      description: R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. R153의 SCR-05와 최초 DB asOf/MVCC만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존 시간·PII/원문/일반 로그 규범은 바꾸지 않는다.
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -31419,7 +31421,7 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: 전체 집합·행 ID/순서·구성행·상태·영향 주문 수와 totalCount를 고정하는 불투명 읽기 token. listListingConnectionRows의 snapshot query로 재사용한다. 원문 키/PII를 평문·가역 사본으로 담지 않으며 쓰기 capability가 아니다.
+          description: 전체 집합·행 ID/순서·구성행·상태·영향 주문 수와 totalCount를 고정하는 불투명 읽기 token. listListingConnectionRows의 snapshot query로 재사용한다. R153에 따라 SCR-05 snapshot과 그 token·후속 cursor는 최초 DB asOf+900초에 만료되며 읽기·페이지·재생으로 연장하지 않는다. 비민감 만료 판별 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 확인할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 홈과 최초 DB asOf/MVCC만 공유하며 만료·수명·판별 근거·정리는 독립이다. 원문 키/PII를 평문·가역 사본으로 담지 않으며 쓰기 capability가 아니다.
       description: ProductPage.connectionSummary와 ListingConnectionRowPage.connectionSummary가 같은 token/asOf에서 같은 전체 집합을 공유한다. count0은 그 DB 조회 집합에 줄이 없다는 뜻이며 판매처 전체 수집 완료를 증명하지 않는다. 집계 불가를0으로 대체하지 않고503으로 반환한다. 구 ProductPage에서 생략되면 미지원이다.
     ListingConnectionRowPage:
       type: object
@@ -31444,7 +31446,7 @@ components:
           pattern: Z$
         connectionSummary:
           $ref: '#/components/schemas/ListingConnectionSummary'
-      description: 표시줄 단위 페이지이며 같은 키의 구성행을 페이지로 나누지 않는다. asOf=connectionSummary.asOf, 전체 수와 snapshot은 모든 페이지에서 동일하다. seller/source·식별 영역·상품 식별 원문·옵션 원문 Unicode scalar 오름차순과 최종 불투명 행 ID로 순서를 고정한다. 기존 cursor 보존 창을 재사용하며 신규 TTL 없음. hasMore와 nextCursor 유무가 일치한다. 현재 권한을 매 요청 재검사하며 권한 범위가 달라지면 전체 snapshot을 무효화해400 INVALID_CURSOR로 재조회하고 낡은 count와 축소한 행을 섞지 않는다.
+      description: 표시줄 단위 페이지이며 같은 키의 구성행을 페이지로 나누지 않는다. asOf=connectionSummary.asOf, 전체 수와 snapshot은 모든 페이지에서 동일하다. seller/source·식별 영역·상품 식별 원문·옵션 원문 Unicode scalar 오름차순과 최종 불투명 행 ID로 순서를 고정한다. R153에 따라 SCR-05 snapshot과 그 token·후속 cursor는 최초 DB asOf+900초에 만료되며 읽기·페이지·재생으로 연장하지 않는다. 비민감 만료 판별 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 확인할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 홈과 최초 DB asOf/MVCC만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존은 바꾸지 않는다. hasMore와 nextCursor 유무가 일치한다. 현재 권한을 매 요청 재검사하며 권한 범위가 달라지면 전체 snapshot을 무효화해400 INVALID_CURSOR로 재조회하고 낡은 count와 축소한 행을 섞지 않는다.
     HomeProductSalesRow:
       type: object
       additionalProperties: false
@@ -34550,6 +34552,21 @@ x-work-read-contract:
     productSummary: ProductPage.connectionSummary
     productFiltersAffectTotal: false
     sharedSnapshot: summary_snapshot_token_with_same_asOf_total_and_rows
+    snapshotRetention:
+      review: R153
+      basis: initial_db_asOf
+      lifetimeSeconds: 900
+      extendsOnRead: false
+      extendsOnPage: false
+      extendsOnReplay: false
+      tombstoneSecondsAfterExpiry: 86400
+      homeShared: [initial_db_asOf, initial_mvcc]
+      lifetimeIndependent: true
+      expirationEvidenceIndependent: true
+      cleanupIndependent: true
+      scopeMismatch: {status: 400, code: INVALID_CURSOR}
+      knownExpired: {status: 410, code: CURSOR_EXPIRED}
+      unknownAfterTombstone: {status: 400, code: INVALID_CURSOR}
     listListingsPreserved: true
     listingIdMeaning: sales_listings_id_storage_uuid
     groupWritesEnabled: false
