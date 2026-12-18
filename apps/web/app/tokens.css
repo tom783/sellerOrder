@@ -202,6 +202,7 @@
     --work-menu-label-shift: -6px;
     --work-menu-link-margin: var(--space-related);
     --work-menu-link-padding: 18px;
+    --work-menu-submenu-visibility: hidden;
     --work-menu-shadow: var(--effect-menu-overlay);
     --work-menu-duration: var(--motion-menu-transition);
     --work-menu-short-opacity: 1;

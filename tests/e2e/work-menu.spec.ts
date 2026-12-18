@@ -205,3 +205,24 @@ test("터치 포인터는 hover를 만들지 않고 기존 링크를 따라간�
     await expect(menu(touch)).toHaveAttribute("data-open", "false");
   } finally { await context.close(); }
 });
+
+test("접힌 하위 메뉴의 빈 공간을 없애고 Escape 당시 하위 링크 초점은 보존한다", async ({ page }) => {
+  await page.goto("/products");
+  const sub = page.getByRole("navigation", { name: "제품 메뉴", exact: true, includeHidden: true });
+  await expect(sub).toHaveCSS("visibility", "hidden");
+  expect((await sub.boundingBox())?.height ?? 0).toBe(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(menu(page)).toHaveAttribute("data-open", "true");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  const first = sub.getByRole("link", { name: "상품 목록", exact: true });
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "solid");
+  await expect(sub).toHaveCSS("visibility", "visible");
+  await page.keyboard.press("Tab");
+  await expect(sub.getByRole("link", { name: "상품 연결", exact: true })).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(menu(page)).toHaveAttribute("data-open", "false");
+});

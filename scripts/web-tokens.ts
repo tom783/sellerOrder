@@ -90,7 +90,7 @@ export function tokenCss(source: object): string {
   }
   // CSS 미디어 조건에는 var()를 쓸 수 없으므로 승인된 경계 별칭을 여기서 해석한다.
   const boundary = tokens.get("layout.menu-collapse-below");
-  const responsive = boundary ? `@media (width < ${css(resolve(boundary.$value))}) {\n  .work-shell {\n    --work-menu-reserved-width: var(--layout-menu-collapsed-width);\n    --work-menu-label-opacity: 0;\n    --work-menu-label-shift: -6px;\n    --work-menu-link-margin: var(--space-related);\n    --work-menu-link-padding: 18px;\n    --work-menu-shadow: var(--effect-menu-overlay);\n    --work-menu-duration: var(--motion-menu-transition);\n    --work-menu-short-opacity: 1;\n  }\n}\n` : "";
+  const responsive = boundary ? `@media (width < ${css(resolve(boundary.$value))}) {\n  .work-shell {\n    --work-menu-reserved-width: var(--layout-menu-collapsed-width);\n    --work-menu-label-opacity: 0;\n    --work-menu-label-shift: -6px;\n    --work-menu-link-margin: var(--space-related);\n    --work-menu-link-padding: 18px;\n    --work-menu-submenu-visibility: hidden;\n    --work-menu-shadow: var(--effect-menu-overlay);\n    --work-menu-duration: var(--motion-menu-transition);\n    --work-menu-short-opacity: 1;\n  }\n}\n` : "";
   return `/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */\n:root {\n${lines.join("\n")}\n}\n${responsive}`;
 }
 
