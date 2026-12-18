@@ -12,9 +12,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("label")
 parser.add_argument("--record", action="store_true")
 parser.add_argument("--v2", action="store_true")
+parser.add_argument("--identity-only", action="store_true", help="T277-96 수정 확인용 DB 회귀만 실행")
 parser.add_argument("--pg-source", help="깨진 전역 경로 대신 이 PG17 설치의 task 전용 사본 사용")
-parser.add_argument("--task", choices=["T277-89", "T277-94"], default="T277-89")
+parser.add_argument("--task", choices=["T277-89", "T277-94", "T277-96"], default="T277-89")
 args = parser.parse_args()
+assert not args.identity_only or (args.task == "T277-96" and not args.v2)
 repo = Path(__file__).resolve().parents[3]
 assert all(c.isalnum() or c == "-" for c in args.label)
 if args.v2:
@@ -90,7 +92,8 @@ try:
     if args.v2:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify"])
     else:
-        for script in ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts", "verify-supplier-template-upgrade.ts"] if args.task == "T277-94" else []):
+        scripts = ["verify-read-snapshots.ts", "verify-read-snapshot-upgrade.ts"] + (["verify-read-snapshot-salt.ts", "verify-supplier-template-upgrade.ts"] if args.task in ["T277-94", "T277-96"] else []) + (["verify-read-snapshot-identity.ts"] if args.task == "T277-96" else [])
+        for script in (["verify-read-snapshot-identity.ts"] if args.identity_only else scripts):
             run(["pnpm", "--filter", "@sellerorder/db", "exec", "node", "scripts/" + script])
     run(["pnpm", "--filter", "@sellerorder/db", "db:schema:check"])
     run(["pnpm", "--filter", "@sellerorder/db", "db:types:check"])
@@ -108,4 +111,14 @@ try:
 finally:
     if started:
         run(["pg_ctl", "-D", str(root / "data"), "stop", "-m", "fast"])
+        if args.task == "T277-96":
+            server_log = (root / "postgres.log").read_bytes()
+            observed = {"sha256": hashlib.sha256(server_log).hexdigest(), "bytes": len(server_log),
+                        "identity_marker_occurrences": server_log.count("IDENTITY-원문-검증".encode())}
+            result = json.loads(record.read_text())
+            result["postgres_log_check"] = observed
+            record.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+            with log.open("a") as stream:
+                stream.write("PG 서버 로그 원문 표식 검사: " + json.dumps(observed, ensure_ascii=False) + "\n")
+            assert observed["identity_marker_occurrences"] == 0, "PG 서버 로그에 원문 유출 발견"
     print(log, flush=True)

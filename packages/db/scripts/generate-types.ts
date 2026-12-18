@@ -70,6 +70,8 @@ try {
         selected = `ColumnType<${selected}, ${col.column_name === "actor_user_id" ? "string" : "Buffer"}, never>`;
       } else if (table === "read_snapshots" && col.column_name === "request_fingerprint_salt") {
         selected = `ColumnType<${selected}, Buffer, never>`;
+      } else if (table === "read_snapshot_connection_rows" && col.column_name === "external_product_id") {
+        selected = `ColumnType<${selected}, string | null, never>`;
       } else if (table.startsWith("read_snapshot")) {
         selected = `ColumnType<${selected}, ${selected}${col.has_default || !col.not_null ? " | undefined" : ""}, never>`;
       } else if (["supplier_template_versions", "sale_option_supplier_items", "batch_template_snapshots", "batch_template_line_snapshots"].includes(table)) {
