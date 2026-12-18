@@ -160,12 +160,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DEC-039 처리 줄과 오늘 발주의 전체 요약 조회
+         * @description 기존 getDashboard/counts는 변경하지 않는다. 처리 화면의 한 줄을 한 건으로 정규화한 seller 전체 집합과 오늘 KST 차수를 같은 home snapshot에 고정한다. 상품 검색·선택·표시 기간과 독립이며 x-home-filter-contract와 API.md §17을 따른다.
+         */
+        get: operations["getHomeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 긴급·남은 할 일의 처리 줄과 상품과 무관한 일 조회
+         * @description 원 예외 행 목록이 아닌 읽기 전용 처리 줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. q/productId/표시 기간을 받지 않으며 검색과 독립인 seller 전체 요약의 같은 모집단을 순회한다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다.
+         */
+        get: operations["listHomeTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home/dispatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 오늘 KST 차수의 보낼·보냄 요약 카드 순회
+         * @description 같은 home snapshot의 오늘 차수 전체를 조회한다. 취소 차수는 제외하며 includedOrderCount는 차수 안의 고유 포함 상품주문 수다. Batch.lines나 openBatches의 길이·includedCount를 전체 집계 모집단으로 사용하지 않는다. 검색·선택 상품·표시 기간은 적용하지 않고 상세/전송은 기존 차수 계약을 사용한다.
+         */
+        get: operations["listHomeDispatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 seller/현재 권한·정규화 q·from/to·salesChannel·groupBy·sort·스냅샷에 묶인다. 같은 cursor 연속 페이지는 asOf와 정렬 기준 기간/키를 유지하고 시간 경과·매출/할 일 변경만으로 자리를 바꾸지 않는다. 새 조회는 cursor 없이 명시 새로고침. 잘못된 cursor400 INVALID_CURSOR, 기존 보존 창 만료410 CURSOR_EXPIRED 후 전체 재동기화. 권한 회수/가림은 현재 기준으로 재검사하며 snapshot으로 우회하지 않는다. */
         ProductPage: {
+            /** @description homeFilter 지정 시 새 공급자에서 필수이며 q/기존 필터 적용 뒤 고유 상품 전체 수·같은 home snapshot을 반환한다. 기존 요청/구 응답은 생략을 유지한다. connectionSummary는 homeFilter와 무관한 기존 전체 연결 필요 표시줄 수를 그대로 제공한다. */
+            homeSelection?: components["schemas"]["HomeProductSelection"];
             items: components["schemas"]["Product"][];
             nextCursor: string | null;
             hasMore: boolean;
@@ -179,6 +241,37 @@ export interface components {
              */
             asOf: string;
         };
+        /** @description homeFilter 지정 시 새 공급자에서 필수. total은 검색 q와 기존 상품 필터를 AND 적용한 조건 안의 중복 없는 상품 수이며 처리 줄 수·영향 주문 수와 다르다. unrelatedTodos는 검색과 독립인 summary의 해당 seller 전체 값이고 today_dispatch에서는 비표시이므로 null이다. 확인된 0의 줄만 숨기며 미확인을 0으로 숨기지 않는다. date는 첫 home snapshot의 KST 날짜로 표시 from/to와 독립이다. 구 응답의 필드 생략은 미지원이며 빈 결과가 아니다. */
+        HomeProductSelection: {
+            filter: components["schemas"]["HomeFilter"];
+            snapshot: string;
+            /** Format: date-time */
+            asOf: string;
+            /** Format: date */
+            date: string;
+            coverage: components["schemas"]["HomeCoverage"];
+            total: components["schemas"]["CountObservation"];
+            unrelatedTodos: components["schemas"]["CountObservation"] | null;
+        } & (unknown & unknown);
+        /**
+         * @description 한 번에 한 조건. 같은 상품에 긴급·비긴급 처리 줄이 각각 있으면 urgent와 remaining_todos 양쪽에서 찾을 수 있다. 해제는 homeFilter를 생략한 새 요청이다.
+         * @enum {string}
+         */
+        HomeFilter: "urgent" | "today_dispatch" | "remaining_todos";
+        /**
+         * @description complete만 해당 snapshot의 모집단 확인 완료다. partial은 일부 자료만 확인했고 uncollected는 필요한 자료를 아직 확인하지 못했다. 두 경우 정확한 전체 수는 CountObservation.uncollected로 표시하며 관측한 부분 수/빈 배열을 전체 수나 확인된 0으로 승격하지 않는다. 완전했던 과거 snapshot은 complete + known/stale=true/실제 asOf로 표현한다.
+         * @enum {string}
+         */
+        HomeCoverage: "complete" | "partial" | "uncollected";
+        /** @description known의 0만 확인된 0이다. 필요한 대상 범위의 수집/완전한 집계가 미확인이면 uncollected·value/asOf=null·stale=true다. 확인된 과거 snapshot은 known·stale=true·실제 asOf로 표현하며 현재값이라고 부르지 않는다. Dashboard.asOf는 응답 평가 시각이며 수집 성공 시각의 대용이 아니다. 새로운 신선도 임계값을 만들지 않고 기존 연결 상태/최종 성공·수집 범위를 재사용한다. */
+        CountObservation: {
+            value: number | null;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            stale: boolean;
+        } & unknown;
         /** @description 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다. */
         Product: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -399,15 +492,6 @@ export interface components {
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
             otherTodos: components["schemas"]["CountObservation"];
         };
-        /** @description known의 0만 확인된 0이다. 필요한 대상 범위의 수집/완전한 집계가 미확인이면 uncollected·value/asOf=null·stale=true다. 확인된 과거 snapshot은 known·stale=true·실제 asOf로 표현하며 현재값이라고 부르지 않는다. Dashboard.asOf는 응답 평가 시각이며 수집 성공 시각의 대용이 아니다. 새로운 신선도 임계값을 만들지 않고 기존 연결 상태/최종 성공·수집 범위를 재사용한다. */
-        CountObservation: {
-            value: number | null;
-            /** @enum {string} */
-            state: "known" | "uncollected";
-            /** Format: date-time */
-            asOf: string | null;
-            stale: boolean;
-        } & unknown;
         /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
         TodayDispatchCounts: {
             /**
@@ -777,6 +861,106 @@ export interface components {
             productNameRaw: string | null;
             optionText: string;
         } & unknown;
+        /** @description DEC-039 전용 처리 줄 전체 집계. 기존 Dashboard.counts의 예외 ID 단위는 보존한다. urgent/remainingTodos는 처리 줄 ID 단위로 배타적이며 무관 작업과 미연결 판매도 각 처리 줄을 한 번만 센다. unrelated는 그중 상품 없이 처리하는 부분집합이다. todayDispatch는 기존 KST/성공 사실 정의를 재사용한다. q·선택 상품·from/to·salesChannel로 seller 전체를 줄이지 않는다. connectionSummary는 숫자 조건/검색과 무관한 기존 SCR-05 전체이며 home token과 이름 공간이 다른 기존 snapshot token을 갖는다. */
+        HomeSummary: {
+            snapshot: string;
+            /** Format: date-time */
+            asOf: string;
+            taskCoverage: components["schemas"]["HomeCoverage"];
+            dispatchCoverage: components["schemas"]["HomeCoverage"];
+            urgent: components["schemas"]["CountObservation"];
+            remainingTodos: components["schemas"]["CountObservation"];
+            remainingByCategory: components["schemas"]["HomeCategoryCounts"];
+            unrelatedUrgent: components["schemas"]["CountObservation"];
+            unrelatedRemaining: components["schemas"]["CountObservation"];
+            todayDispatch: components["schemas"]["TodayDispatchCounts"];
+            connectionSummary: components["schemas"]["ListingConnectionSummary"];
+        } & (unknown & unknown);
+        /** @description remainingTodos와 같은 모집단·기준시각·확인 상태의 배타적 분할이다. known이면 네 value 합이 remainingTodos.value다. 긴급 처리 줄은 모든 종류 수에서 제외한다. 응답은 0인 종류도 제공하고 화면에서 0인 문구만 숨긴다. 부분 확인이면 네 값 모두 미확인이다. */
+        HomeCategoryCounts: {
+            /** @description 발주·상품 */
+            preparation: components["schemas"]["CountObservation"];
+            /** @description 송장 */
+            tracking: components["schemas"]["CountObservation"];
+            /** @description 연결·실행기 */
+            connection: components["schemas"]["CountObservation"];
+            /** @description 클레임 */
+            claim: components["schemas"]["CountObservation"];
+        };
+        /**
+         * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이며 연결·실행기는 판매처 연결과 실행기 일에만 쓴다.
+         * @enum {string}
+         */
+        HomeTaskCategory: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+        /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. all/종류 미지정 total은 summary의 해당 값, unrelated는 해당 unrelated 값, remaining/종류 지정은 해당 종류 값과 같다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. */
+        HomeTaskPage: {
+            items: components["schemas"]["HomeTask"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /** Format: date-time */
+            asOf: string;
+            snapshot: string;
+            /** @enum {string} */
+            filter: "urgent" | "remaining_todos";
+            /** @enum {string} */
+            scope: "all" | "unrelated";
+            category: components["schemas"]["HomeTaskCategory"] | null;
+            coverage: components["schemas"]["HomeCoverage"];
+            total: components["schemas"]["CountObservation"];
+        } & unknown;
+        /** @description 한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다. */
+        HomeTask: {
+            id: string;
+            processingAction: string;
+            target: components["schemas"]["HomeTaskTarget"];
+            category: components["schemas"]["HomeTaskCategory"];
+            urgent: boolean;
+            /** @enum {string} */
+            relation: "product" | "unlinked_sale" | "unrelated";
+            products: components["schemas"]["HomeTaskProduct"][];
+            /** @enum {string} */
+            state: "열림" | "긴급" | "담당중" | "미룸";
+            /** Format: date-time */
+            dueAt: string | null;
+            reason: string;
+            affectedCount: number;
+            actions: string[];
+        } & (unknown & unknown & unknown);
+        /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. 처리 action과 함께 기존 처리 화면의 한 줄을 식별한다. 새 영속 테이블이나 쓰기 capability가 아니다. */
+        HomeTaskTarget: {
+            /** @enum {string} */
+            kind: "listing_connection" | "order_item" | "claim" | "batch" | "connection" | "device" | "intake" | "job" | "ai_task" | "fulfillment";
+            id: string | null;
+            salesSourceId: string | null;
+            listingIdentity: components["schemas"]["ListingConnectionIdentity"] | null;
+        } & unknown;
+        /** @description 현재 seller의 열람 가능한 상품·판매 옵션. 전체 근거의 연관을 중복 없이 보존하며 첫 예외 행의 productId 하나로 축약하지 않는다. */
+        HomeTaskProduct: {
+            productId: string;
+            productName: string;
+            salesOptionId: string | null;
+            optionName: string | null;
+        };
+        /** @description 오늘 KST 대상 차수 전체를 scheduledAt 오름차순→batch.id Unicode scalar 오름차순으로 페이지화한다. total은 페이지 절단 전 차수 수, todayDispatch는 summary와 같은 전체 상품주문 수다. 보류/매칭 필요/재조회 실패/양식 누락에 따른 제외·다음 차수 이월·취소 차수는 오늘 수량과 상품 조건에서 빼며 Batch의 기존 제외 표시는 유지한다. 모든 페이지의 snapshot/asOf/date와 수량은 고정하며 KST 날짜가 바뀌어도 새 snapshot까지 다시 계산하지 않는다. */
+        HomeDispatchPage: {
+            items: components["schemas"]["HomeDispatchRow"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /** Format: date-time */
+            asOf: string;
+            snapshot: string;
+            coverage: components["schemas"]["HomeCoverage"];
+            /** @description 오늘 대상 차수 수. 상품주문 수는 todayDispatch로 따로 반환한다. */
+            total: components["schemas"]["CountObservation"];
+            todayDispatch: components["schemas"]["TodayDispatchCounts"];
+        } & unknown;
+        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다. */
+        HomeDispatchRow: {
+            batch: components["schemas"]["Batch"];
+            includedOrderCount: number;
+            /** @enum {string} */
+            deliveryState: "to_send" | "sent";
+        };
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -860,6 +1044,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+        HomeSnapshot: string;
         /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
         Cursor: string;
         Limit: number;
@@ -877,6 +1063,10 @@ export interface operations {
     listProducts: {
         parameters: {
             query?: {
+                /** @description DEC-039 단일 조건. q·기존 상품 필터와 AND 적용하고 전체 모집단에서 고유 상품을 고른 뒤 기존 sort로 정렬·페이지화한다. 생략은 기존 동작이며 해제/조건 변경 시 cursor 없이 다시 요청한다. 긴급·남은 할 일은 HomeTask 처리 줄의 전체 상품 연관, 오늘 발주는 KST 오늘 차수의 포함 상품주문(보낼·보냄 모두)에 근거한다. 표시 배열100개/현재 페이지/집계 숫자로 상품 집합을 역산하지 않는다. */
+                homeFilter?: components["schemas"]["HomeFilter"];
+                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -1185,6 +1375,111 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getHomeSummary: {
+        parameters: {
+            query?: {
+                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                homeSnapshot?: components["parameters"]["HomeSnapshot"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 전체 요약. 미확인·부분 확인은 확인된 0과 구분한다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSummary"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listHomeTasks: {
+        parameters: {
+            query: {
+                /** @description urgent는 긴급 처리 줄, remaining_todos는 같은 긴급 처리 ID를 뺀 현재 판매자 행동 필요 처리 줄이다. */
+                filter: "urgent" | "remaining_todos";
+                /** @description unrelated는 상품 없이 처리하는 판매처 연결·실행기 등의 일만. productId=null 또는 미연결 판매의 동의어가 아니다. */
+                scope?: "all" | "unrelated";
+                /** @description 종류별 칸을 열 때 사용한다. 각 처리 줄은 정확히 한 종류에 속한다. */
+                category?: components["schemas"]["HomeTaskCategory"];
+                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                homeSnapshot?: components["parameters"]["HomeSnapshot"];
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeTaskPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listHomeDispatches: {
+        parameters: {
+            query?: {
+                /** @description getHomeSummary 또는 homeFilter 상품 응답의 불투명 home snapshot token. 생략한 첫 요청은 새 seller 전체 처리 줄·오늘 KST·상품 정렬/연결 집합을 고정한다. 상품 요청에서는 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 후속 cursor에 결합하고 함께 보낸 token은 일치해야 한다. 현재 권한/활성/가림을 매 요청 재검사하고 권한 범위 변경·다른 token/조건은400 INVALID_CURSOR, 기존 보존 창 만료는410 CURSOR_EXPIRED 후 전체 재동기화. 신규 TTL 없음. PII/원문 키를 평문·가역 사본으로 넣거나 일반 로그에 복제하지 않는다. */
+                homeSnapshot?: components["parameters"]["HomeSnapshot"];
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 오늘 차수 페이지와 같은 snapshot의 전체 상품주문 요약. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeDispatchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

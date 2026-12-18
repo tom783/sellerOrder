@@ -1,0 +1,11 @@
+{
+  "sourceCommit": "6639f08657305acafb72adf3860a77277d453f56",
+  "existingOperations": 158,
+  "existingSchemas": 187,
+  "permittedAdditions": [
+    "listProducts optional homeFilter/homeSnapshot",
+    "ProductPage optional homeSelection",
+    "three new read operations and referenced schemas"
+  ],
+  "unexpectedChanges": []
+}

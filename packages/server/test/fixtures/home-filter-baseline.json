@@ -1,0 +1,71 @@
+{
+  "sourceCommit": "48529b32407a1911d3e6b3b23ebd2ba4bc36cb3b",
+  "sourcePrs": [
+    83,
+    91
+  ],
+  "unchanged": [
+    {
+      "path": "/dashboard",
+      "method": "get",
+      "sha256": "beda709cc808431b497d8efbd6c457c2c4368dd7be5e28984a72bd564de4b855"
+    },
+    {
+      "schema": "Dashboard",
+      "sha256": "023234fd5462452c9022bd528e8e17ee8e5114d639c6c458bcb55652174b96c8"
+    },
+    {
+      "schema": "DashboardCounts",
+      "sha256": "05f4ece93ae3654e096c372f2b29183528c6f2be042a4ba2aae921947c8b98ee"
+    },
+    {
+      "schema": "CountObservation",
+      "sha256": "ce5dcf6bbbd4689728f267c1a679ec7b02af2edb0132bcf45f6baffa7832916c"
+    },
+    {
+      "schema": "TodayDispatchCounts",
+      "sha256": "c597f35f916443a9ec6f09bebf61acfe129783b338145c19428479c1e2d057ce"
+    }
+  ],
+  "productParameters": [
+    {
+      "key": "#/components/parameters/Cursor",
+      "sha256": "f4fa066ec4aa2e9464ce2ca2732df948a1972eb4dd56117d332b11cebb61890e"
+    },
+    {
+      "key": "#/components/parameters/Limit",
+      "sha256": "88ad3c0788e9a651cc06ad862874ba874b08f3edcdd6795e602ef277b5dea90a"
+    },
+    {
+      "key": "#/components/parameters/From",
+      "sha256": "2d08660cb5ceb9fb1551d3a332d9d2679effc1b1c3149b2f443d371e8cb37d81"
+    },
+    {
+      "key": "#/components/parameters/To",
+      "sha256": "d8a558a95f86cfef6e34bf35c5d78f579ac2de5fcb6c0c01e0a6ece1daf3d2c5"
+    },
+    {
+      "key": "q",
+      "sha256": "42fbf780b869439a311345015164ddfa14c81bd91a9c618459f233d567a85f17"
+    },
+    {
+      "key": "salesChannel",
+      "sha256": "504864df5bb3fff43cd474655fc3c4dda4a8e5ab1e431d1a4861408198535033"
+    },
+    {
+      "key": "groupBy",
+      "sha256": "bf92616944af7d1423495fa856987628c74e7008c1ab84503aa14c314073266b"
+    },
+    {
+      "key": "sort",
+      "sha256": "4388aa7f75046e9d2b2a76a7092acbf29af01558bc1bb1cf1680827923f0b0ad"
+    }
+  ],
+  "productResponse": "e1b7ba585117f0de646f99615d42cf2c3114be7c0dd231f34c3a7045101fb06e",
+  "productRequired": [
+    "items",
+    "nextCursor",
+    "hasMore",
+    "asOf"
+  ]
+}

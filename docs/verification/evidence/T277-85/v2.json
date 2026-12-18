@@ -1,0 +1,165 @@
+{
+  "task": "T277-85",
+  "round": "최종 계약 로컬 V2 1회",
+  "scope": "전체 lint/typecheck/unit/build와 계약·생성·OpenAPI·기획 회귀. 새 읽기의 HTTP/DB/화면 실증은 아님. PG/이미지/e2e/보안 도구는 원격 CI 판정과 구분.",
+  "startedAt": "2026-12-18T15:10:29.139079+00:00",
+  "workspace": "/Users/hellground/orca/workspaces/sellerOrder/T277-85-home-filter-contract",
+  "branch": "tom783/T277-85-home-filter-contract",
+  "baseHead": "6639f08657305acafb72adf3860a77277d453f56",
+  "node": "v26.15.0",
+  "pnpm": "12.29.0",
+  "results": [
+    {
+      "name": "generate",
+      "command": [
+        "pnpm",
+        "api:web-types"
+      ],
+      "exitCode": 0,
+      "seconds": 0.84,
+      "log": "generate.log"
+    },
+    {
+      "name": "reproduce",
+      "command": [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {readFileSync,unlinkSync} from \"node:fs\"; import {execFileSync} from \"node:child_process\"; import {createHash} from \"node:crypto\"; const file=\"apps/web/app/_shell/api.generated.ts\"; const before=readFileSync(file); unlinkSync(file); execFileSync(\"pnpm\",[\"api:web-types\"],{stdio:\"inherit\"}); if(!before.equals(readFileSync(file)))throw new Error(\"삭제/재생성 결과 불일치\"); execFileSync(\"pnpm\",[\"api:web-types:check\"],{stdio:\"inherit\"}); console.log(\"삭제/재생성·재실행 바이트 일치\",createHash(\"sha256\").update(before).digest(\"hex\"));"
+      ],
+      "exitCode": 0,
+      "seconds": 1.61,
+      "log": "reproduce.log"
+    },
+    {
+      "name": "lint",
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "exitCode": 0,
+      "seconds": 2.04,
+      "log": "lint.log"
+    },
+    {
+      "name": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exitCode": 0,
+      "seconds": 6.93,
+      "log": "typecheck.log"
+    },
+    {
+      "name": "unit",
+      "command": [
+        "pnpm",
+        "unit"
+      ],
+      "exitCode": 0,
+      "seconds": 3.9,
+      "log": "unit.log"
+    },
+    {
+      "name": "contract",
+      "command": [
+        "pnpm",
+        "ci:contract"
+      ],
+      "exitCode": 0,
+      "seconds": 1.9,
+      "log": "contract.log"
+    },
+    {
+      "name": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exitCode": 0,
+      "seconds": 8.09,
+      "log": "build.log"
+    },
+    {
+      "name": "planning",
+      "command": [
+        "python3",
+        "scripts/ci/check-planning.py"
+      ],
+      "exitCode": 0,
+      "seconds": 0.05,
+      "log": "planning.log"
+    },
+    {
+      "name": "scope",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "scripts/ci/test_scope.py"
+      ],
+      "exitCode": 0,
+      "seconds": 0.77,
+      "log": "scope.log"
+    },
+    {
+      "name": "openapi-baseline",
+      "command": [
+        "npx",
+        "--yes",
+        "@redocly/cli@2.91.0",
+        "lint",
+        "/tmp/t277-85-baseline.yaml",
+        "--extends",
+        "minimal",
+        "--format",
+        "json"
+      ],
+      "exitCode": 0,
+      "seconds": 2.63,
+      "log": "openapi-baseline.log"
+    },
+    {
+      "name": "openapi",
+      "command": [
+        "npx",
+        "--yes",
+        "@redocly/cli@2.91.0",
+        "lint",
+        "docs/contracts/openapi.yaml",
+        "--extends",
+        "minimal",
+        "--format",
+        "json"
+      ],
+      "exitCode": 0,
+      "seconds": 2.28,
+      "log": "openapi.log"
+    },
+    {
+      "name": "diff-check",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exitCode": 0,
+      "seconds": 0.04,
+      "log": "diff-check.log"
+    }
+  ],
+  "sources": {
+    "docs/contracts/openapi.yaml": "eb1ea37bed1972a132144d8d25dc7379058b13d5020cf114d495282baf065f9d",
+    "docs/contracts/API.md": "f8b3e3217a06dde73e485aa20e209a7d992ae9fb72f02236e145c484f72a1504",
+    "scripts/web-api-types.ts": "cb6d64e3e4ec57024ffd8f245dbeb5f875fd46f0d458ff7d7b612adcfc5b0c8d",
+    "apps/web/app/_shell/api.generated.ts": "b11dedd10daec362620e3e6a7a5911d00cfad78b21737bae2ebebed1e51e5cc1",
+    "packages/server/test/home-filter.contract.test.ts": "fee41f408a0c88ea09aee7929f5210024a50a2d82063ebe6846a31daca776942",
+    "packages/server/test/fixtures/home-filter.ts": "2ccb6f7aa9f31bfed40f5527f84d24614b850f85c9457053efdcc06a538d41ec",
+    "packages/server/test/fixtures/home-filter-baseline.json": "8fb1b3024d6d9df86d897db8198547c67a744d63582048579abe66e11c243d93",
+    "pnpm-lock.yaml": "d43b9b7658e90d44797b33632e9fe2ab161a7b3eedb5ff9d5a366765b9d95e83"
+  },
+  "finishedAt": "2026-12-18T15:11:00.412121+00:00",
+  "logNormalization": "커밋 공백 검사에 맞춰 로그의 줄 끝 공백과 빈 마지막 줄만 정리했다. 명령·내용·결과·source SHA는 보존했다."
+}
