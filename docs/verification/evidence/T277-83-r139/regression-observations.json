@@ -1,0 +1,266 @@
+{
+  "R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다": [
+    {
+      "width": 1440,
+      "value": 1000,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 63.6,
+          "valueWidth": 178.9375,
+          "width": 212,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 63.6,
+          "valueWidth": 178.9375,
+          "width": 212,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 63.6,
+          "valueWidth": 178.9375,
+          "width": 212,
+          "text": "1,000"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 1024,
+      "value": 1000,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 48.1969,
+          "valueWidth": 135.578125,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 390,
+      "value": 1000,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 48.1969,
+          "valueWidth": 135.578125,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 320,
+      "value": 1000,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 48.1969,
+          "valueWidth": 135.578125,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 48.2016,
+          "valueWidth": 135.609375,
+          "width": 161,
+          "text": "1,000"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 1440,
+      "value": 9007199254740991,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 15.1429,
+          "valueWidth": 174.34375,
+          "width": 212,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 15.1429,
+          "valueWidth": 174.34375,
+          "width": 212,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 15.1429,
+          "valueWidth": 174.34375,
+          "width": 212,
+          "text": "9,007,199,254,740,991"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 1024,
+      "value": 9007199254740991,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 390,
+      "value": 9007199254740991,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    },
+    {
+      "width": 320,
+      "value": 9007199254740991,
+      "measured": [
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        },
+        {
+          "overflow": 0,
+          "fontSize": 13,
+          "valueWidth": 149.703125,
+          "width": 161,
+          "text": "9,007,199,254,740,991"
+        }
+      ],
+      "tabTarget": "판매처 연결"
+    }
+  ],
+  "잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다": [
+    {
+      "path": "/products/%E0%A4%A?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/%E0%A4%A/sales?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/%E0%A4%A/fulfillment?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/bad%2?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/bad%2/sales?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/bad%2/fulfillment?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/%ED%A0%80?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/%ED%A0%80/sales?salesChannel=토스쇼핑",
+      "status": 404
+    },
+    {
+      "path": "/products/%ED%A0%80/fulfillment?salesChannel=토스쇼핑",
+      "status": 404
+    }
+  ]
+}

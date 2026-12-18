@@ -1,0 +1,7 @@
+화면 검사 http://127.0.0.1:61261/sales/exceptions?productId=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[FAIL] F12 main#work-content 390에서 792px 넘침 · 원인 main#work-content +792px "판매 / 예외함예외함예외해남 …" · 5절 2단계(가로 넘침)
+[FAIL] F12 main#work-content 320에서 862px 넘침 · 원인 main#work-content +862px "판매 / 예외함예외함예외해남 …" · 5절 2단계(가로 넘침)
+[FAIL] F12 main#work-content 1024에서 158px 넘침 · 원인 main#work-content +158px "판매 / 예외함예외함예외해남 …" · 5절 2단계(가로 넘침)
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: F12 3 · W6 1
+검사: FAIL 3 · 경고 1 · 예외 0

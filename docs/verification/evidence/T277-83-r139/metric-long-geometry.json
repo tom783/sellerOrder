@@ -1,0 +1,74 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "values": [
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 212,
+        "overflow": 0,
+        "fontSize": "15.1429px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 212,
+        "overflow": 0,
+        "fontSize": "15.1429px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 212,
+        "overflow": 0,
+        "fontSize": "15.1429px"
+      }
+    ]
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "values": [
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      }
+    ]
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "values": [
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      },
+      {
+        "text": "9,007,199,254,740,991건",
+        "width": 161,
+        "overflow": 0,
+        "fontSize": "13px"
+      }
+    ]
+  }
+]

@@ -1,0 +1,45 @@
+
+Running 5 tests using 1 worker
+
+(node:91406) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › tests/e2e/home-products.spec.ts:178:1 › 홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이고 새 내부 넘침을 만들지 않는다 (1.4s)
+  ✓  2 [chromium] › tests/e2e/home-products.spec.ts:221:1 › R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다 (1.9s)
+  ✓  3 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic/한글 ?#% (945ms)
+  ✓  4 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic%2Fproduct (827ms)
+  ✘  5 [chromium] › tests/e2e/review-followup.spec.ts:136:1 › 잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다 (154ms)
+
+
+  1) [chromium] › tests/e2e/review-followup.spec.ts:136:1 › 잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 404
+    Received: 500
+
+      141 |       const response = await request.get(path);
+      142 |       observations.push({ path, status: response.status() });
+    > 143 |       expect(response.status()).toBe(404);
+          |                                 ^
+      144 |       expect(await response.text()).not.toContain("URIError");
+      145 |     }
+      146 |   }
+        at /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell/tests/e2e/review-followup.spec.ts:143:33
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-잘못-인코딩된-상품-ID는-기본·판매-현황·발주-설정에서-404로-끝난다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .e2e-output/results-local/review-followup-잘못-인코딩된-상품-ID는-기본·판매-현황·발주-설정에서-404로-끝난다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/review-followup-잘못-인코딩된-상품-ID는-기본·판매-현황·발주-설정에서-404로-끝난다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/review-followup-잘못-인코딩된-상품-ID는-기본·판매-현황·발주-설정에서-404로-끝난다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › tests/e2e/review-followup.spec.ts:136:1 › 잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다 
+  4 passed (6.3s)

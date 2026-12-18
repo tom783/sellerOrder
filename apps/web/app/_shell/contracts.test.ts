@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { tokenCss } from "../../../../scripts/web-tokens.ts";
-import { dashboard, productPage, legacyDashboard, legacyProductPage } from "../../../../tests/e2e/fixtures.ts";
+import { dashboard, productPage, legacyDashboard, legacyProductPage, r138ProductExceptions } from "../../../../tests/e2e/fixtures.ts";
 import { headerMetrics, projectDashboard, projectProductPage, normalizeSearch, sameProductSnapshot } from "./api.ts";
 import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "./navigation.ts";
 
@@ -62,6 +62,11 @@ describe("승인 토큰과 읽기 계약", () => {
     for (const [name, fixture] of [["ProductPage", productPage], ["Dashboard", dashboard]] as const) {
       const schema = ajv.compile(dereference(api.components.schemas[name]) as object);
       expect(schema(fixture), JSON.stringify(schema.errors)).toBe(true);
+    }
+    const exception = ajv.compile(dereference(api.components.schemas.Exception) as object);
+    for (const row of r138ProductExceptions) {
+      expect(exception(row), JSON.stringify(exception.errors)).toBe(true);
+      expect(row.category).toBe("발주·상품");
     }
     expect(projectProductPage(productPage).items).toHaveLength(12);
     expect(headerMetrics(projectDashboard(dashboard)).map(metric => metric.value)).toEqual([103, 250, 210]);

@@ -1,0 +1,12 @@
+
+Running 5 tests using 1 worker
+
+(node:92887) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › tests/e2e/home-products.spec.ts:178:1 › 홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이고 새 내부 넘침을 만들지 않는다 (1.2s)
+  ✓  2 [chromium] › tests/e2e/home-products.spec.ts:221:1 › R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다 (1.5s)
+  ✓  3 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic/한글 ?#% (770ms)
+  ✓  4 [chromium] › tests/e2e/review-followup.spec.ts:107:3 › 특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic%2Fproduct (680ms)
+  ✓  5 [chromium] › tests/e2e/review-followup.spec.ts:136:1 › 잘못 인코딩된 상품 ID는 기본·판매 현황·발주 설정에서 404로 끝난다 (661ms)
+
+  5 passed (5.4s)

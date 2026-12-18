@@ -1,0 +1,30 @@
+{
+  "fixtureUrl": "http://127.0.0.1:58278",
+  "realUrl": "http://127.0.0.1:58272",
+  "pid": 72145,
+  "buildId": "vyoINPV0-S3X1QPTsmaN1",
+  "startedAt": "2026-12-18T14:43:19.381Z",
+  "sourceHead": "d0318dfbe1081506fa0d680deff3baba452a8526",
+  "base": "7ce777e5ee2bf565a8b1a814acbd3b356ca9b3c1",
+  "fixtureSource": "tests/e2e/fixtures.ts (합성 fixture, 실제 공급자 읽기 아님)",
+  "observedAt": "2026-12-18T14:45:11.190Z",
+  "buildCompletedAt": "2026-12-18T14:43:18.546809+00:00",
+  "latestMain": "48529b32407a1911d3e6b3b23ebd2ba4bc36cb3b",
+  "latestMainChange": "PR #86의 DB 문서 13개만 변경. 웹·토큰·조회 계약 변경 없음.",
+  "fixtureRead": "Playwright route와 별도 preview proxy 합성 응답. 가로채지 않은 실제 URL은 미구현 읽기 오류만 확인.",
+  "runtimeSourceComparison": {
+    "sourceRevision": "d0318dfbe1081506fa0d680deff3baba452a8526",
+    "comparedRevision": "bf891b9430a1a7f214c2e46d0b95c52a59c50da5",
+    "paths": [
+      "apps/web",
+      "packages/contracts",
+      "packages/db",
+      "packages/server",
+      "tests/e2e",
+      "design/base.tokens.json",
+      "package.json",
+      "pnpm-lock.yaml"
+    ],
+    "differingPaths": []
+  }
+}

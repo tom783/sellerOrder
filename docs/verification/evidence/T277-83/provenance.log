@@ -1,0 +1,5 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-83-home-product-shell@tom783/T277-83-home-product-shell:d0318df(dirty 2) · 커밋 2026-12-18 23:43 · 빌드 2026-12-18 23:45 · 관찰 2026-12-18 23:45 KST
+- 원격 추적 브랜치 없음 (push 전)
+- 빌드 apps/web/.next: 2026-12-18 23:45
+- CI(d0318df): 이 sha의 원격 run 없음 → 'CI 통과'라고 쓰지 않는다
+- 포트 58278: 이 작업 폴더의 서버(pid 72145)
