@@ -1,0 +1,18 @@
+[
+  {
+    "id": "synthetic/한글 ?#%",
+    "path": "/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+    "status": 200,
+    "productIdProps": [
+      "uctDetail\\\"]\\nb:C\\ne:[\\\"$\\\",\\\"$L19\\\",null,{\\\"productId\\\":\\\"synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25\\\"}]\\n13:[[\\\"$\\\",\\\"meta\\\",\\\"0\\\",{\\\"charSet\\\":\\\"utf-8\\\"}],[\\\"$\\\",\\\"meta\\\","
+    ]
+  },
+  {
+    "id": "synthetic%2Fproduct",
+    "path": "/products/synthetic%252Fproduct",
+    "status": 200,
+    "productIdProps": [
+      "uctDetail\\\"]\\nb:C\\ne:[\\\"$\\\",\\\"$L19\\\",null,{\\\"productId\\\":\\\"synthetic%252Fproduct\\\"}]\\n13:[[\\\"$\\\",\\\"meta\\\",\\\"0\\\",{\\\"charSet\\\":\\\"utf-8\\\"}],[\\\"$\\\",\\\"meta\\\",\\\"1\\\",{\\\"name\\\":\\\"vie"
+    ]
+  }
+]

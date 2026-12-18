@@ -1,0 +1,156 @@
+[
+  {
+    "name": "setup",
+    "command": [
+      "pnpm",
+      "install",
+      "--frozen-lockfile"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "tokens-generate",
+    "command": [
+      "pnpm",
+      "tokens:generate"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "tokens-check",
+    "command": [
+      "pnpm",
+      "tokens:check"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "types-generate",
+    "command": [
+      "pnpm",
+      "api:web-types"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "types-check",
+    "command": [
+      "pnpm",
+      "api:web-types:check"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "generated-diff",
+    "command": [
+      "git",
+      "diff",
+      "--exit-code",
+      "--",
+      "apps/web/app/tokens.css",
+      "apps/web/app/_shell/api.generated.ts"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "scope-unit",
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "scripts/ci/test_scope.py"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "scope",
+    "command": [
+      "python3",
+      "scripts/ci/scope.py"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "planning",
+    "command": [
+      "python3",
+      "scripts/ci/check-planning.py"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "build",
+    "command": [
+      "pnpm",
+      "build"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "unit-all",
+    "command": [
+      "pnpm",
+      "unit",
+      "--reporter",
+      "verbose"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "contract",
+    "command": [
+      "pnpm",
+      "ci:contract"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "static-security",
+    "command": [
+      "bash",
+      "-c",
+      "pnpm audit --audit-level high && bash scripts/ci/static.sh"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "lint",
+    "command": [
+      "pnpm",
+      "lint"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "web-contracts",
+    "command": [
+      "pnpm",
+      "--filter",
+      "@sellerorder/web",
+      "exec",
+      "vitest",
+      "run",
+      "app/_shell/contracts.test.ts",
+      "--reporter",
+      "verbose"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "pnpm",
+      "typecheck"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "production-smoke",
+    "command": [
+      "pnpm",
+      "ci:web-build-smoke"
+    ],
+    "exitCode": 0
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "name": "주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "status": "passed"
+  },
+  {
+    "name": "주문 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다",
+    "status": "passed"
+  },
+  {
+    "name": "발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "status": "passed"
+  },
+  {
+    "name": "발주 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다",
+    "status": "passed"
+  },
+  {
+    "name": "예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "status": "passed"
+  },
+  {
+    "name": "예외 더 보기의 400·410 커서는 필터를 유지하고 처음부터 재시작한다",
+    "status": "passed"
+  },
+  {
+    "name": "products는 다음 페이지의 asOf 불일치를 계속 재동기화한다",
+    "status": "passed"
+  },
+  {
+    "name": "listing-connection-rows는 다음 페이지의 asOf 불일치를 계속 재동기화한다",
+    "status": "passed"
+  },
+  {
+    "name": "옛 주소의 실제 리디렉션 위치는 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다",
+    "status": "passed"
+  },
+  {
+    "name": "특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic/한글 ?#%",
+    "status": "passed"
+  },
+  {
+    "name": "특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic%2Fproduct",
+    "status": "passed"
+  }
+]

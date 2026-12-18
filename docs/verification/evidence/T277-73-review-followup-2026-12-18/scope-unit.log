@@ -1,0 +1,16 @@
+test_openapi_only_output (scripts.ci.test_scope.ScopeOutputTest.test_openapi_only_output) ... ok
+test_other_docs_only_output (scripts.ci.test_scope.ScopeOutputTest.test_other_docs_only_output) ... ok
+test_web_token_source_output (scripts.ci.test_scope.ScopeOutputTest.test_web_token_source_output) ... ok
+test_code_inputs_match_design_files_read_by_code (scripts.ci.test_scope.ScopeTest.test_code_inputs_match_design_files_read_by_code) ... ok
+test_existing_code_judgements_unchanged (scripts.ci.test_scope.ScopeTest.test_existing_code_judgements_unchanged) ... ok
+test_openapi_lookalike_paths_stay_docs_only (scripts.ci.test_scope.ScopeTest.test_openapi_lookalike_paths_stay_docs_only) ... ok
+test_openapi_only_runs_contract (scripts.ci.test_scope.ScopeTest.test_openapi_only_runs_contract) ... ok
+test_openapi_with_other_docs_runs_contract (scripts.ci.test_scope.ScopeTest.test_openapi_with_other_docs_runs_contract) ... ok
+test_other_docs_only_stays_docs_only (scripts.ci.test_scope.ScopeTest.test_other_docs_only_stays_docs_only) ... ok
+test_web_token_lookalike_paths_stay_docs_only (scripts.ci.test_scope.ScopeTest.test_web_token_lookalike_paths_stay_docs_only) ... ok
+test_web_token_source_is_code (scripts.ci.test_scope.ScopeTest.test_web_token_source_is_code) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.743s
+
+OK

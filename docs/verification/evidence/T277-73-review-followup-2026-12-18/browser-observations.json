@@ -1,0 +1,158 @@
+[
+  {
+    "test": "주문 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "name": "페이지 추가 관찰",
+    "observation": {
+      "operation": "orders",
+      "asOf": [
+        "2026-12-15T01:00:00Z",
+        "2026-12-15T01:01:00Z"
+      ],
+      "rowIds": [
+        "order-1",
+        "order-2"
+      ],
+      "sameFilters": true,
+      "cursorPreserved": true,
+      "requests": 2
+    }
+  },
+  {
+    "test": "발주 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "name": "페이지 추가 관찰",
+    "observation": {
+      "operation": "batches",
+      "asOf": [
+        "2026-12-15T01:00:00Z",
+        "2026-12-15T01:01:00Z"
+      ],
+      "rowIds": [
+        "batch-1",
+        "batch-2"
+      ],
+      "sameFilters": true,
+      "cursorPreserved": true,
+      "requests": 2
+    }
+  },
+  {
+    "test": "예외 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다",
+    "name": "페이지 추가 관찰",
+    "observation": {
+      "operation": "exceptions",
+      "asOf": [
+        "2026-12-15T01:00:00Z",
+        "2026-12-15T01:01:00Z"
+      ],
+      "rowIds": [
+        "exception-1",
+        "exception-2"
+      ],
+      "sameFilters": true,
+      "cursorPreserved": true,
+      "requests": 2
+    }
+  },
+  {
+    "test": "옛 주소의 실제 리디렉션 위치는 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다",
+    "name": "실제 리디렉션 Location",
+    "observation": [
+      {
+        "oldPath": "/orders",
+        "status": 200,
+        "transport": "streamed meta refresh",
+        "location": "/sales/orders?product=product-1&product=product-2&salesChannel=%ED%86%A0%EC%8A%A4%EC%87%BC%ED%95%91&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F"
+      },
+      {
+        "oldPath": "/purchases",
+        "status": 200,
+        "transport": "streamed meta refresh",
+        "location": "/sales/batches?product=product-1&product=product-2&salesChannel=%ED%86%A0%EC%8A%A4%EC%87%BC%ED%95%91&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F"
+      },
+      {
+        "oldPath": "/connections",
+        "status": 200,
+        "transport": "streamed meta refresh",
+        "location": "/settings/connections?product=product-1&product=product-2&salesChannel=%ED%86%A0%EC%8A%A4%EC%87%BC%ED%95%91&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F"
+      },
+      {
+        "oldPath": "/shop",
+        "status": 200,
+        "transport": "streamed meta refresh",
+        "location": "/products?product=product-1&product=product-2&salesChannel=%ED%86%A0%EC%8A%A4%EC%87%BC%ED%95%91&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F"
+      }
+    ]
+  },
+  {
+    "test": "특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic/한글 ?#%",
+    "name": "Next 라우트와 상세 API ID",
+    "observation": {
+      "next": "16.5.1",
+      "documentPaths": [
+        "/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+        "/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+        "/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+        "/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25"
+      ],
+      "sourceId": "synthetic/한글 ?#%",
+      "detailRequests": [
+        {
+          "pathname": "/v1/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+          "decodedId": "synthetic/한글 ?#%"
+        },
+        {
+          "pathname": "/v1/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+          "decodedId": "synthetic/한글 ?#%"
+        },
+        {
+          "pathname": "/v1/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+          "decodedId": "synthetic/한글 ?#%"
+        },
+        {
+          "pathname": "/v1/products/synthetic%2F%ED%95%9C%EA%B8%80%20%3F%23%25",
+          "decodedId": "synthetic/한글 ?#%"
+        }
+      ]
+    }
+  },
+  {
+    "test": "특수문자 상품 ID는 실제 Next 라우트에서 상세 API까지 한 번만 인코딩된다: synthetic%2Fproduct",
+    "name": "Next 라우트와 상세 API ID",
+    "observation": {
+      "next": "16.5.1",
+      "documentPaths": [
+        "/products/synthetic%252Fproduct",
+        "/products/synthetic%252Fproduct/fulfillment",
+        "/products/synthetic%252Fproduct/fulfillment",
+        "/products/synthetic%252Fproduct/fulfillment"
+      ],
+      "sourceId": "synthetic%2Fproduct",
+      "detailRequests": [
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        },
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        },
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        },
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        },
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        },
+        {
+          "pathname": "/v1/products/synthetic%252Fproduct",
+          "decodedId": "synthetic%2Fproduct"
+        }
+      ]
+    }
+  }
+]
