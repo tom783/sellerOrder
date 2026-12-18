@@ -1,0 +1,45 @@
+{
+  "sourceCommit": "d69b546ed308a16971b23157eb55e3fcb0a13b90",
+  "baseline": [
+    {
+      "sha256": "c61196a5e06358e7f57d22bdbf23b848ae4e968e10a02e4dc46f1682b879befc",
+      "operationId": "listListings",
+      "path": "/listings",
+      "method": "get"
+    },
+    {
+      "sha256": "89cdeadbdd6f33f0f531626d9d7f264f44c4f0608fac800343e97bbaa2b8a1f2",
+      "operationId": "createListing",
+      "path": "/listings",
+      "method": "post"
+    },
+    {
+      "sha256": "13360aea181ccf03a97988a41ac9ccf7cb89e4afdcbfc279bd040648602f0efe",
+      "operationId": "updateMapping",
+      "path": "/listings/{listingId}/mapping",
+      "method": "put"
+    },
+    {
+      "sha256": "5294d299a8e2140932b14fc3a6fb52ad1561b6e4b6bb458a2a02141cc6db261d",
+      "operationId": "unlinkMapping",
+      "path": "/listings/{listingId}/mapping",
+      "method": "delete"
+    },
+    {
+      "sha256": "e008b7d6506e296cca594ca981589a7cbc1dc182495644fe061dcabe0f81b4cd",
+      "operationId": "savePreparationRows",
+      "path": "/mappings/bulk",
+      "method": "post"
+    },
+    {
+      "sha256": "aff3efa78daee771bba39b0db5690bb4074cf6935f804fd36d0e638ba866241c",
+      "operationId": "rejectMappingSuggestion",
+      "path": "/listings/{listingId}/mapping-suggestion/reject",
+      "method": "post"
+    },
+    {
+      "sha256": "455bc75d47f4741d5395f53996bc27cfdb058d8099c0b536e0a14f6cb0c33d8d",
+      "schema": "Listing"
+    }
+  ]
+}
