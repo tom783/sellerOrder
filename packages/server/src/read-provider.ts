@@ -6,6 +6,10 @@ import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { ReadSnapshotRepository } from "./read-snapshot.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
 import { DashboardReader } from "./read-dashboard.ts";
+import { sql, type Selectable } from "kysely";
+import type { Database } from "@sellerorder/db";
+
+type FrozenProduct = Selectable<Database["read_snapshot_products"]> & { todo_count?: string; urgent_count?: string };
 
 /** One composition for the existing owner entry point and future home HTTP handlers. */
 export class ReadProvider {
@@ -26,11 +30,15 @@ export class ReadProvider {
   async listProducts(context: TenantContext, query: ReadQuery): Promise<S["ProductPage"]> {
     const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
     const position = selection.sort === "registered" ? "registered_position" : selection.sort === "work_priority" ? "work_position" : "urgent_position";
-    let candidates = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
+    const frozen = selection.root.kind === "products";
+    let candidates: FrozenProduct[] = frozen ? (await sql<FrozenProduct>`select * from read_snapshot_product_list_items
+      where seller_id=${context.sellerId}::uuid and snapshot_id=${selection.root.id}::uuid and ${sql.id(position)}>${String(selection.after)}::bigint
+      order by ${sql.id(position)} limit ${query.limit + 1}`.execute(context.tx)).rows
+      : await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
     const tasks = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const dispatches = await context.tx.selectFrom("read_snapshot_dispatch_items").select(["product_id"]).where("snapshot_id", "=", selection.root.id).execute();
     if (query.q) candidates = candidates.filter(p => p.normalized_name.includes(query.q!));
-    if (query.salesChannel) candidates = candidates.filter(p => facts.products.find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
+    if (query.salesChannel && !frozen) candidates = candidates.filter(p => facts.products.find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
     if (query.homeFilter) {
       const ids = query.homeFilter === "today_dispatch" ? new Set(dispatches.flatMap(d => d.product_id ? [d.product_id] : []))
         : new Set(tasks.filter(t => query.homeFilter === "urgent" ? t.urgent : !t.urgent).flatMap(t => t.product_ids));
@@ -38,18 +46,18 @@ export class ReadProvider {
     }
     const total = candidates.length, page = candidates.filter(p => safeInteger(p[position]) > selection.after).slice(0, query.limit + 1), hasMore = page.length > query.limit;
     const visible = page.slice(0, query.limit);
-    const revenue = await this.source.revenue(context, facts, selection.period, visible.map(p => p.product_id), query.salesChannel);
+    const revenue = frozen ? null : await this.source.revenue(context, facts, selection.period, visible.map(p => p.product_id), query.salesChannel);
     const workPeriod = { ...kstPeriod(selection.root.as_of.toISOString()), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const items: S["Product"][] = visible.map(row => {
       const current = facts.products.find(p => p.id === row.product_id);
       if (!current) throw new ApiError("INVALID_CURSOR");
       return { id: row.product_id, revision: current.revision, name: row.product_name, thumbnailUrl: null, optionCount: current.optionCount,
-        salesChannels: current.channels, todoCount: current.todoCount, urgentCount: current.urgentCount,
-        revenue: revenue.get(row.product_id)!, fulfillment: { supplierId: current.supplierId, scheduleTimes: current.scheduleTimes, timezone: "Asia/Seoul", inheritProductDefaults: false },
+        salesChannels: current.channels, todoCount: frozen ? safeInteger(row.todo_count!) : current.todoCount, urgentCount: frozen ? safeInteger(row.urgent_count!) : current.urgentCount,
+        revenue: frozen ? restoredRevenue(row.display_revenue, selection.period, selection.root.as_of.toISOString()) : revenue!.get(row.product_id)!, fulfillment: { supplierId: current.supplierId, scheduleTimes: current.scheduleTimes, timezone: "Asia/Seoul", inheritProductDefaults: false },
         lastCheckedAt: row.last_checked_at?.toISOString() ?? null, stale: facts.coverage.products.stale,
         ...(selection.sort === "work_priority" ? { workSortRevenue: restoredRevenue(row.work_revenue, workPeriod, selection.root.as_of.toISOString()) } : {}) };
     });
-    const result: S["ProductPage"] = { items, asOf: facts.asOf, hasMore,
+    const result: S["ProductPage"] = { items, asOf: frozen ? selection.root.as_of.toISOString() : facts.asOf, hasMore,
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)![position])) : null,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root),
       ...(selection.sort === "work_priority" ? { workSort: { sort: "work_priority", period: workPeriod } } : {}) };
@@ -73,12 +81,13 @@ export class ReadProvider {
     const items: S["ListingConnectionRow"][] = visible.map(row => {
       const representative = facts.listings.find(l => l.id === row.representative_listing_id), source = facts.sources.find(s => s.id === row.sales_source_id);
       if (!representative || !source) throw new ApiError("INVALID_CURSOR");
-      // The DB author is resolving the missing frozen external ID payload. Never use
-      // the representative listing's mutable current ID as historical snapshot data.
-      if (row.key_domain === "external_id") throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      // Legacy payloads drain before the reader opens. The existing safe503 path is
+      // still required if one reaches the reader; never reconstruct historical input.
+      if (row.key_domain === "external_id" && row.external_product_id === null) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       const members = row.members as { listing_id: string; mapping_state: S["MapState"] }[];
       return { id: row.id, salesSourceId: row.sales_source_id, salesChannel: source.label, displayProductName: row.display_product_name,
-        identity: { kind: "product_name", externalProductId: null, productNameRaw: row.display_product_name, optionText: row.option_text },
+        identity: row.key_domain === "external_id" ? { kind: "external_product_id", externalProductId: row.external_product_id, productNameRaw: null, optionText: row.option_text }
+          : { kind: "product_name", externalProductId: null, productNameRaw: row.display_product_name, optionText: row.option_text },
         memberCount: members.length, mappingStates: order.filter(state => members.some(m => m.mapping_state === state)), waitingOrderCount: safeInteger(row.waiting_order_count) };
     });
     return { items, asOf: selection.root.as_of.toISOString(), connectionSummary: await this.snapshots.connectionSummary(context, selection.root), hasMore,

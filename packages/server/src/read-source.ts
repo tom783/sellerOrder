@@ -46,7 +46,8 @@ export class ReadSourceRepository {
       .where("state", "in", ["열림", "긴급", "담당중", "미룸"]).orderBy("id").execute();
     const targets = await tx.selectFrom("exception_targets").selectAll().orderBy("id").execute();
     const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id"]).execute();
-    const itemProduct = new Map(itemOptions.map(i => [i.id, options.find(o => o.id === i.sale_option_id)?.product_id]));
+    const optionById = new Map(options.map(o => [o.id, o]));
+    const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
     const schedule = await tx.selectFrom("schedule_slots").selectAll().execute();
     const definitions = await tx.selectFrom("product_schedules").selectAll().execute();
     const byOperation = (operations: readonly string[]): Coverage => {
@@ -72,17 +73,34 @@ export class ReadSourceRepository {
     const visibility = digest(["owner-read-v1", products.filter(p => p.retired_at !== null).map(p => p.id),
       options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
       sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
+      mappings.filter(m => m.retired_at !== null).map(m => m.id),
       masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale])]);
+    const optionsByProduct = new Map<string, typeof activeOptions>();
+    for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
+    const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));
+    const listingIdsByProduct = new Map<string, Set<string>>();
+    for (const mapping of activeMappings) {
+      const option = optionById.get(mapping.sale_option_id);
+      if (!option || option.retired_at !== null || !listingById.has(mapping.listing_id)) continue;
+      const ids = listingIdsByProduct.get(option.product_id) ?? new Set<string>(); ids.add(mapping.listing_id); listingIdsByProduct.set(option.product_id, ids);
+    }
+    const exceptionById = new Map(exceptions.map(e => [e.id, e])), exceptionIdsByProduct = new Map<string, Set<string>>();
+    for (const target of targets) {
+      const product = target.order_item_id ? itemProduct.get(target.order_item_id) : undefined;
+      if (!product || !exceptionById.has(target.exception_id)) continue;
+      const ids = exceptionIdsByProduct.get(product) ?? new Set<string>(); ids.add(target.exception_id); exceptionIdsByProduct.set(product, ids);
+    }
+    const definitionById = new Map(definitions.map(d => [d.id, d])), slotsBySchedule = new Map<string, Set<string>>();
+    for (const slot of schedule) { const times = slotsBySchedule.get(slot.schedule_id) ?? new Set<string>(); times.add(slot.local_time.slice(0, 5)); slotsBySchedule.set(slot.schedule_id, times); }
     const catalog: ProductFact[] = activeProducts.map(p => {
-      const ownOptions = activeOptions.filter(o => o.product_id === p.id);
-      const ownIds = new Set(ownOptions.map(o => o.id));
-      const ownListings = activeListings.filter(l => activeMappings.some(m => m.listing_id === l.id && ownIds.has(m.sale_option_id)));
-      const ownExceptions = exceptions.filter(e => targets.some(t => t.exception_id === e.id && t.order_item_id && itemProduct.get(t.order_item_id) === p.id));
-      const definition = definitions.find(d => d.id === p.default_schedule_id && d.enabled);
+      const ownOptions = optionsByProduct.get(p.id) ?? [];
+      const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
+      const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
+      const definition = p.default_schedule_id ? definitionById.get(p.default_schedule_id) : undefined;
       return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.registered_sort_at,
         lastCheckedAt: ownListings.some(l => l.observed_at) ? new Date(Math.min(...ownListings.flatMap(l => l.observed_at ? [l.observed_at.getTime()] : []))).toISOString() : null,
-        optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => activeSources.find(s => s.id === l.sales_source_id)!.label))].sort(scalarCompare),
-        supplierId: p.default_supplier_id, scheduleTimes: definition ? schedule.filter(s => s.schedule_id === definition.id).map(s => s.local_time.slice(0, 5)).sort() : [],
+        optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => sourceById.get(l.sales_source_id)!.label))].sort(scalarCompare),
+        supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });
     return { asOf, visibility, products: catalog.filter(p => productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
@@ -132,8 +150,8 @@ export class ReadSourceRepository {
     return result;
   }
 
-  async workRevenue(context: TenantContext, facts: SourceFacts): Promise<void> {
-    const result = await this.revenue(context, facts, kstPeriod(facts.asOf));
+  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string): Promise<void> {
+    const result = await this.revenue(context, facts, kstPeriod(facts.asOf), undefined, channel);
     for (const product of facts.products) product.workRevenue = result.get(product.id)!;
   }
 

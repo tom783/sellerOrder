@@ -6,6 +6,9 @@ import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { ReadSnapshotCleanup } from "../src/read-cleanup.ts";
+import { ReadSourceRepository } from "../src/read-source.ts";
+import { ReadProvider } from "../src/read-provider.ts";
+import type { TenantContext } from "../src/transaction.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>, cleanupDb: Kysely<Database>, cleanup: ReadSnapshotCleanup;
@@ -89,5 +92,33 @@ describe("T277-94 실제 HTTP의 salt/보존 인수", () => {
     await cleanup.run(owner.sellerId, 100);
     expect((await pg.setup.query("SELECT payload_purged_at FROM read_snapshots WHERE id=$1", [saved.root])).rows[0].payload_purged_at).not.toBeNull();
     await expect(new ReadSnapshotCleanup(pg.db).run(owner.sellerId, 1)).rejects.toMatchObject({ code: "42501" });
+  });
+  it("실제 HTTP reader가 parent 잠금을 기다리는 동안 정리가 선행하면 새 MVCC에서 재인가하고410을 반환한다", async () => {
+    class ObservedSource extends ReadSourceRepository {
+      calls = 0;
+      override async load(context: TenantContext) { this.calls++; return super.load(context); }
+    }
+    const saved = await homeCursor(), source = new ObservedSource(), racing = await readProviderHttp(pg, new ReadProvider(source));
+    const lock = new pgDriver.Client({ connectionString: pg.adminUrl }); await lock.connect();
+    try {
+      await move(saved.root, 2);
+      await lock.query("BEGIN"); await lock.query("SELECT id FROM read_snapshots WHERE id=$1 FOR UPDATE", [saved.root]);
+      const pending = racing.get(`/products?homeFilter=today_dispatch&homeSnapshot=${saved.token}&q=가&cursor=${saved.cursor}`, owner.token);
+      let waiting = false;
+      for (let n = 0; n < 80; n++) {
+        waiting = (await pg.setup.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%so_lock_read_snapshot%') yes")).rows[0].yes;
+        if (waiting) break;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(waiting).toBe(true);
+      await lock.query("SELECT pg_sleep(GREATEST(0,extract(epoch FROM expires_at-clock_timestamp()))+0.03) FROM read_snapshots WHERE id=$1", [saved.root]);
+      await lock.query("SET LOCAL ROLE sellerorder_cleanup");
+      await lock.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id','',true)", [owner.sellerId]);
+      await lock.query("SELECT so_cleanup_read_snapshots(100)"); await lock.query("COMMIT");
+      const response = await pending; expect(response.status).toBe(410); expect(await response.json()).toMatchObject({ code: "CURSOR_EXPIRED" });
+      expect(source.calls).toBe(2);
+      expect((await pg.setup.query("SELECT payload_purged_at FROM read_snapshots WHERE id=$1", [saved.root])).rows[0].payload_purged_at).not.toBeNull();
+      expect((await http.get(`/listing-connection-rows?snapshot=${saved.scr}`, owner.token)).status).toBe(200);
+    } finally { await lock.query("ROLLBACK").catch(() => {}); await lock.end(); await racing.close(); }
   });
 });
