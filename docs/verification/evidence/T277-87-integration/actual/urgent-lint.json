@@ -1,5 +1,5 @@
 {
- "url": "http://127.0.0.1:63430/?homeFilter=urgent",
+ "url": "http://127.0.0.1:64755/?homeFilter=urgent",
  "work": true,
  "fillerSource": "references/web-screen-rules.md",
  "views": {
@@ -59,7 +59,7 @@
      "fams": [
       "pretendard"
      ],
-     "chars": 4583
+     "chars": 5283
     }
    ],
    "sizes": [
@@ -93,8 +93,8 @@
      "members": [
       13
      ],
-     "chars": 3438,
-     "els": 359
+     "chars": 4738,
+     "els": 459
     }
    ],
    "glass": 0,

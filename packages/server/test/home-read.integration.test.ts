@@ -157,6 +157,25 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     }
 
   });
+  it("미지 연결 예외만 있는 완전 수집 모집단도 두 상태에서 빈 partial이며 확인0이 아니다", async () => {
+    const isolated = await pg.owner("미지 원인만 있는 홈 판매자");
+    await seedReadProvider(pg, isolated);
+    const before = await body<S["HomeSummary"]>("/home/summary", isolated.token);
+    expect(before.taskCoverage).toBe("complete"); expect(before.remainingTodos.value).toBe(0);
+    await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,state,immediate_action) VALUES($1,'미정의 합성 연결 원인','connection',$2,'연결·실행기','열림',false)", [isolated.sellerId, isolated.channelId]);
+    await advanceHomeConnection(pg, isolated, "미연결", "확인중", "TRN-CON-01");
+    await advanceHomeConnection(pg, isolated, "확인중", "연결됨", "TRN-CON-02");
+    for (const [from, state, transition] of [["연결됨", "만료임박", "TRN-CON-05"], ["만료임박", "재인증필요", "TRN-CON-07"]] as const) {
+      await advanceHomeConnection(pg, isolated, from, state, transition);
+      const gap = await body<S["HomeSummary"]>("/home/summary", isolated.token);
+      expect(gap.taskCoverage).toBe("partial"); expect(gap.urgent.value).toBeNull(); expect(gap.remainingTodos.value).toBeNull();
+      const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${gap.snapshot}`, isolated.token);
+      expect(tasks.coverage).toBe("partial"); expect(tasks.items).toEqual([]); expect(tasks.total.value).toBeNull();
+      const products = await body<S["ProductPage"]>(`/products?homeFilter=remaining_todos&homeSnapshot=${gap.snapshot}`, isolated.token);
+      expect(products.items).toEqual([]); expect(products.homeSelection!.coverage).toBe("partial"); expect(products.homeSelection!.total.value).toBeNull();
+      expect(products.homeSelection!.unrelatedTodos!.value).toBeNull();
+    }
+  });
   it("현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다", async () => {
     const s = await summary(), other = await pg.owner("다른 홈 판매자");
     expect((await get(`/home/summary?homeSnapshot=${s.snapshot}`, other.token)).status).toBe(400);

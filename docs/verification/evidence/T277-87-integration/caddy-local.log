@@ -1,0 +1,15 @@
+{"level":"info","ts":1797624997.1082876,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+{"level":"info","ts":1797624997.1179516,"msg":"adapted config to JSON","adapter":"caddyfile"}
+{"level":"info","ts":1797624997.1256495,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x5d78611a4100"}
+{"level":"info","ts":1797624997.1279528,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x5d78611a4100"}
+{"level":"info","ts":1797624997.1295843,"logger":"http","msg":"servers shutting down with eternal grace period"}
+Valid configuration
+curl: (52) Empty reply from server
+/ → web
+/health → web
+/v1/products?limit=2 → web
+/v1/runner/jobs?cursor=abc → worker
+/v1/webhooks/kakao → worker
+/v1/runners/example → web
+/v1/webhook/example → web
+WebSocket 업그레이드·프레임 왕복 통과

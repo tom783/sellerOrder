@@ -1,4 +1,4 @@
-화면 검사 http://127.0.0.1:63430/ (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+화면 검사 http://127.0.0.1:64755/ (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
 [예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px "지금 할 일응답 기준 12월 …", body>div.work-shell>section.product-index +48px "제품검색연결 필요 1개 · 1…", div.work-shell>section.product-index>div.index-heading +47px "제품" · 5절 2단계(가로 넘침)
 [예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px "지금 할 일응답 기준 12월 …", body>div.work-shell>section.product-index +118px "제품검색연결 필요 1개 · 1…", div.work-shell>section.product-index>div.index-heading +117px "제품" · 5절 2단계(가로 넘침)
 [경고] W5 button.metric-choice>span.metric-quantity>span.metric-value 히어로 아래 큰 숫자 3개 한 줄: 125 · 125 · 1 · 2절 히어로

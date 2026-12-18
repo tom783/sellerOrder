@@ -1,5 +1,5 @@
 {
- "url": "http://127.0.0.1:63430/",
+ "url": "http://127.0.0.1:64755/",
  "work": true,
  "fillerSource": "references/web-screen-rules.md",
  "views": {
@@ -59,7 +59,7 @@
      "fams": [
       "pretendard"
      ],
-     "chars": 3892
+     "chars": 4592
     }
    ],
    "sizes": [
@@ -93,8 +93,8 @@
      "members": [
       13
      ],
-     "chars": 2974,
-     "els": 313
+     "chars": 4274,
+     "els": 413
     }
    ],
    "glass": 0,

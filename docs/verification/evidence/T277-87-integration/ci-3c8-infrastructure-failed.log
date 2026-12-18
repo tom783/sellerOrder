@@ -1,0 +1,546 @@
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	﻿2026-12-18T20:07:55.8311827Z ##[group]Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8312337Z with:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8312511Z   persist-credentials: false
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8312703Z   repository: tom783/sellerOrder
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8314358Z   token: ***
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8314518Z   ssh-strict: true
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8314672Z   ssh-user: git
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8314817Z   clean: true
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8314973Z   sparse-checkout-cone-mode: true
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315163Z   fetch-depth: 1
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315314Z   fetch-tags: false
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315469Z   show-progress: true
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315622Z   lfs: false
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315776Z   submodules: false
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8315936Z   set-safe-directory: true
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8316119Z   allow-unsafe-pr-checkout: false
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8316669Z env:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8316866Z   CI_DEADLINE: 1797625290
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8317238Z   DATABASE_URL: ***127.0.0.1:5432/sellerorder_ci?sslmode=disable
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8317534Z   EXTERNAL_SERVICES_MODE: mock
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8317754Z   DB_VERIFY_SOCKET: /tmp/sellerorder-t27726-ci-socket
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8318006Z   DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:55.8318219Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.6001936Z Syncing repository: tom783/sellerOrder
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.6002995Z ##[group]Getting Git version info
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.6003280Z Working directory is '/home/runner/work/sellerOrder/sellerOrder'
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.6003687Z [command]/usr/bin/git version
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7231997Z git version 2.56.1
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7247470Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7258349Z Temporarily overriding HOME='/home/runner/work/_temp/6e16863d-be8c-4594-a10a-2ef3c6166140' before making global git config changes
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7259166Z Adding repository directory to the temporary git global config as a safe directory
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7262840Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sellerOrder/sellerOrder
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7595816Z Deleting the contents of '/home/runner/work/sellerOrder/sellerOrder'
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7598366Z ##[group]Determining repository object format
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7599813Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7600151Z ##[group]Initializing the repository
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.7602959Z [command]/usr/bin/git init /home/runner/work/sellerOrder/sellerOrder
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8492262Z hint: Using 'master' as the name for the initial branch. This default branch name
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8492946Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8493378Z hint: to use in all of your new repositories, which will suppress this warning,
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8493757Z hint: call:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8494073Z hint:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8494376Z hint: 	git config --global init.defaultBranch <name>
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8494659Z hint:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8494870Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8495210Z hint: 'development'. The just-created branch can be renamed via this command:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8495489Z hint:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8495642Z hint: 	git branch -m <name>
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8495808Z hint:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8496036Z hint: Disable this message with "git config set advice.defaultBranchName false"
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8512399Z Initialized empty Git repository in /home/runner/work/sellerOrder/sellerOrder/.git/
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8519564Z [command]/usr/bin/git remote add origin https://github.com/tom783/sellerOrder
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8566499Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8566932Z ##[group]Disabling automatic garbage collection
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8569699Z [command]/usr/bin/git config --local gc.auto 0
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8592528Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8593006Z ##[group]Setting up auth
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8593396Z Removing SSH command configuration
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8598199Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:57.8625935Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0711248Z Removing HTTP extra header
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0711703Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0735351Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0879717Z Removing includeIf entries pointing to credentials config files
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0884741Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.0908859Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1061449Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1086791Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1114545Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1135825Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1160488Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1182173Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1182541Z ##[group]Fetching the repository
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.1190035Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.2183257Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 3 ms: Couldn't connect to server
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.2188270Z The process '/usr/bin/git' failed with exit code 128
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:58.2188546Z Waiting 17 seconds before trying again
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:15.2199459Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:15.2763192Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': The requested URL returned error: 503
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:15.2774627Z The process '/usr/bin/git' failed with exit code 128
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:15.2774978Z Waiting 17 seconds before trying again
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.2805016Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3257828Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': The requested URL returned error: 503
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3270737Z ##[group]Removing auth
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3271221Z Removing SSH command configuration
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3274269Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3299235Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3449391Z Removing HTTP extra header
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3452548Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3473995Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3619338Z Removing includeIf entries pointing to credentials config files
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3622093Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3643884Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3644531Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3645049Z includeif.gitdir:/github/workspace/.git.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3645430Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3650551Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3666911Z /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3673878Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3698104Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3714405Z /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3720349Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3743525Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3760717Z /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3765829Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3788895Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3806572Z /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3817573Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3842354Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3989331Z Removing credentials config '/home/runner/work/_temp/git-credentials-b1888cdf-a415-4806-b75c-6e57766eba53.config'
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.3995570Z ##[endgroup]
+integration	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:32.4019614Z ##[error]The process '/usr/bin/git' failed with exit code 128
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	﻿2026-12-18T20:07:42.9626743Z ##[group]Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9627351Z with:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9627636Z   persist-credentials: false
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9627944Z   repository: tom783/sellerOrder
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9630304Z   token: ***
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9630555Z   ssh-strict: true
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9630808Z   ssh-user: git
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9631207Z   clean: true
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9631473Z   sparse-checkout-cone-mode: true
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9631778Z   fetch-depth: 1
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9632028Z   fetch-tags: false
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9632285Z   show-progress: true
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9632556Z   lfs: false
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9632810Z   submodules: false
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9633070Z   set-safe-directory: true
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9633368Z   allow-unsafe-pr-checkout: false
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9633736Z env:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9633974Z   CI_DEADLINE: 1797625290
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9634246Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1854810Z Syncing repository: tom783/sellerOrder
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1856376Z ##[group]Getting Git version info
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1857054Z Working directory is '/home/runner/work/sellerOrder/sellerOrder'
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1857979Z [command]/usr/bin/git version
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1925707Z git version 2.56.1
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1938639Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1948436Z Temporarily overriding HOME='/home/runner/work/_temp/b088fac8-a729-4e24-945c-03a5f9028184' before making global git config changes
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1949717Z Adding repository directory to the temporary git global config as a safe directory
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1952076Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sellerOrder/sellerOrder
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1998791Z Deleting the contents of '/home/runner/work/sellerOrder/sellerOrder'
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2001411Z ##[group]Determining repository object format
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2002841Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2003500Z ##[group]Initializing the repository
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2005662Z [command]/usr/bin/git init /home/runner/work/sellerOrder/sellerOrder
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2131985Z hint: Using 'master' as the name for the initial branch. This default branch name
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2133031Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2133724Z hint: to use in all of your new repositories, which will suppress this warning,
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2134141Z hint: call:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2134372Z hint:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2134690Z hint: 	git config --global init.defaultBranch <name>
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2135092Z hint:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2135652Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2136465Z hint: 'development'. The just-created branch can be renamed via this command:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2137123Z hint:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2137488Z hint: 	git branch -m <name>
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2137896Z hint:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2138446Z hint: Disable this message with "git config set advice.defaultBranchName false"
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2144422Z Initialized empty Git repository in /home/runner/work/sellerOrder/sellerOrder/.git/
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2161914Z [command]/usr/bin/git remote add origin https://github.com/tom783/sellerOrder
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2207168Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2207894Z ##[group]Disabling automatic garbage collection
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2216418Z [command]/usr/bin/git config --local gc.auto 0
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2247852Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2249135Z ##[group]Setting up auth
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2249663Z Removing SSH command configuration
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2252517Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2284782Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2624844Z Removing HTTP extra header
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2630329Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2669266Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2846043Z Removing includeIf entries pointing to credentials config files
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2851287Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2887292Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3071967Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3111383Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3146971Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3182747Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3215420Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3246941Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3247392Z ##[group]Fetching the repository
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3254048Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3994044Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 56 ms: Couldn't connect to server
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.4000859Z The process '/usr/bin/git' failed with exit code 128
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.4001504Z Waiting 16 seconds before trying again
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.4005174Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.4657137Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 57 ms: Couldn't connect to server
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.4668977Z The process '/usr/bin/git' failed with exit code 128
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.4669256Z Waiting 17 seconds before trying again
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.4671348Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5369957Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 61 ms: Couldn't connect to server
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5383520Z ##[group]Removing auth
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5384053Z Removing SSH command configuration
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5386333Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5424137Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5629849Z Removing HTTP extra header
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5630539Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5647103Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5825710Z Removing includeIf entries pointing to credentials config files
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5828358Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5858163Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5858489Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5861248Z includeif.gitdir:/github/workspace/.git.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5861567Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5867444Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5894064Z /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5901765Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5938535Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5964922Z /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.5971629Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6007705Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6035855Z /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6041992Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6077733Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6103787Z /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6110058Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6156657Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6335373Z Removing credentials config '/home/runner/work/_temp/git-credentials-c32f2a50-f902-443e-b55b-ed13b51d4808.config'
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6343681Z ##[endgroup]
+static	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.6362737Z ##[error]The process '/usr/bin/git' failed with exit code 128
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	﻿2026-12-18T20:07:42.9246443Z ##[group]Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9247451Z with:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9247956Z   persist-credentials: false
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9248505Z   repository: tom783/sellerOrder
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9252779Z   token: ***
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9253277Z   ssh-strict: true
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9253740Z   ssh-user: git
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9254184Z   clean: true
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9254647Z   sparse-checkout-cone-mode: true
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9255200Z   fetch-depth: 1
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9255646Z   fetch-tags: false
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9256109Z   show-progress: true
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9256578Z   lfs: false
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9257028Z   submodules: false
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9257506Z   set-safe-directory: true
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9258034Z   allow-unsafe-pr-checkout: false
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9258739Z env:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9259173Z   CI_DEADLINE: 1797625290
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:42.9259661Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.1999043Z Syncing repository: tom783/sellerOrder
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2001909Z ##[group]Getting Git version info
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2003698Z Working directory is '/home/runner/work/sellerOrder/sellerOrder'
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2005931Z [command]/usr/bin/git version
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2190390Z git version 2.56.1
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2211501Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2228380Z Temporarily overriding HOME='/home/runner/work/_temp/bab0121b-dc33-4b00-83a0-12a26cce0023' before making global git config changes
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2232957Z Adding repository directory to the temporary git global config as a safe directory
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2235650Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sellerOrder/sellerOrder
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2306657Z Deleting the contents of '/home/runner/work/sellerOrder/sellerOrder'
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2321342Z ##[group]Determining repository object format
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2332701Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2336042Z ##[group]Initializing the repository
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2338871Z [command]/usr/bin/git init /home/runner/work/sellerOrder/sellerOrder
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2440739Z hint: Using 'master' as the name for the initial branch. This default branch name
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2444353Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2446724Z hint: to use in all of your new repositories, which will suppress this warning,
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2448655Z hint: call:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2449785Z hint:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2451686Z hint: 	git config --global init.defaultBranch <name>
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2454203Z hint:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2456350Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2459790Z hint: 'development'. The just-created branch can be renamed via this command:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2463103Z hint:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2464465Z hint: 	git branch -m <name>
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2466108Z hint:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2468325Z hint: Disable this message with "git config set advice.defaultBranchName false"
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2472619Z Initialized empty Git repository in /home/runner/work/sellerOrder/sellerOrder/.git/
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2478323Z [command]/usr/bin/git remote add origin https://github.com/tom783/sellerOrder
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2532249Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2538983Z ##[group]Disabling automatic garbage collection
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2548401Z [command]/usr/bin/git config --local gc.auto 0
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2579818Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2582821Z ##[group]Setting up auth
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2585046Z Removing SSH command configuration
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2588012Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2642810Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3005785Z Removing HTTP extra header
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3012646Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3049542Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3238770Z Removing includeIf entries pointing to credentials config files
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3244556Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3276966Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3502745Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3539931Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3575406Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3610710Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3644964Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3679496Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3681881Z ##[group]Fetching the repository
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.3689259Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.4010796Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 14 ms: Couldn't connect to server
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.4023258Z The process '/usr/bin/git' failed with exit code 128
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.4024859Z Waiting 19 seconds before trying again
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:02.4034489Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:02.4290670Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 17 ms: Couldn't connect to server
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:02.4300963Z The process '/usr/bin/git' failed with exit code 128
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:02.4301858Z Waiting 19 seconds before trying again
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4365053Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4564032Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 11 ms: Couldn't connect to server
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4576216Z ##[group]Removing auth
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4577013Z Removing SSH command configuration
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4581374Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4618699Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4851777Z Removing HTTP extra header
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4852857Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.4865504Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5045792Z Removing includeIf entries pointing to credentials config files
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5050139Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5076954Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5077822Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5078512Z includeif.gitdir:/github/workspace/.git.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5079056Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5087418Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5110119Z /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5128226Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5159230Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5182243Z /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5189415Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5224935Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5250703Z /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5258361Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5294154Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5317426Z /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5326123Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5370301Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5550319Z Removing credentials config '/home/runner/work/_temp/git-credentials-a40789d0-83cc-4a88-8a9c-bb27f77ad32c.config'
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5560992Z ##[endgroup]
+contract	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:21.5587824Z ##[error]The process '/usr/bin/git' failed with exit code 128
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	﻿2026-12-18T20:07:43.2344220Z ##[group]Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2345391Z with:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2345866Z   persist-credentials: false
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2346416Z   repository: tom783/sellerOrder
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2350795Z   token: ***
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2351256Z   ssh-strict: true
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2351725Z   ssh-user: git
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2352141Z   clean: true
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2352596Z   sparse-checkout-cone-mode: true
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2353139Z   fetch-depth: 1
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2353571Z   fetch-tags: false
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2354029Z   show-progress: true
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2354473Z   lfs: false
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2354906Z   submodules: false
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2355357Z   set-safe-directory: true
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2355855Z   allow-unsafe-pr-checkout: false
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2356670Z env:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2357260Z   CI_DEADLINE: 1797625290
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2357764Z   EXTERNAL_SERVICES_MODE: mock
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2358300Z   PLAYWRIGHT_PROJECT: chromium
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2358855Z   PLAYWRIGHT_SHARDS: 2
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2359341Z   E2E_REPORT: e2e-smoke-report.json
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2360189Z   PLAYWRIGHT_JSON_OUTPUT_FILE: /home/runner/work/sellerOrder/sellerOrder/e2e-smoke-report.json
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.2361036Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5647448Z Syncing repository: tom783/sellerOrder
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5651441Z ##[group]Getting Git version info
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5653558Z Working directory is '/home/runner/work/sellerOrder/sellerOrder'
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5655734Z [command]/usr/bin/git version
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5765833Z git version 2.56.1
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5793885Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5811636Z Temporarily overriding HOME='/home/runner/work/_temp/680c3b5e-f572-41b3-8c4e-5c7d62e6660f' before making global git config changes
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5814839Z Adding repository directory to the temporary git global config as a safe directory
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5819181Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sellerOrder/sellerOrder
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5882890Z Deleting the contents of '/home/runner/work/sellerOrder/sellerOrder'
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5887178Z ##[group]Determining repository object format
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5890308Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5892237Z ##[group]Initializing the repository
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.5895438Z [command]/usr/bin/git init /home/runner/work/sellerOrder/sellerOrder
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6077888Z hint: Using 'master' as the name for the initial branch. This default branch name
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6082294Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6088132Z hint: to use in all of your new repositories, which will suppress this warning,
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6091556Z hint: call:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6093352Z hint:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6095445Z hint: 	git config --global init.defaultBranch <name>
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6098462Z hint:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6101247Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6105318Z hint: 'development'. The just-created branch can be renamed via this command:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6109149Z hint:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6111154Z hint: 	git branch -m <name>
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6113174Z hint:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6115625Z hint: Disable this message with "git config set advice.defaultBranchName false"
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6119966Z Initialized empty Git repository in /home/runner/work/sellerOrder/sellerOrder/.git/
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6126251Z [command]/usr/bin/git remote add origin https://github.com/tom783/sellerOrder
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6172296Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6175552Z ##[group]Disabling automatic garbage collection
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6177780Z [command]/usr/bin/git config --local gc.auto 0
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6229836Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6232658Z ##[group]Setting up auth
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6234630Z Removing SSH command configuration
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6240444Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6295501Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6746052Z Removing HTTP extra header
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6754081Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.6801440Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7045038Z Removing includeIf entries pointing to credentials config files
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7051139Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7099262Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7358313Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7413532Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7460223Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7504216Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7549961Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7591301Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7594218Z ##[group]Fetching the repository
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7603732Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7899807Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 5 ms: Couldn't connect to server
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7912012Z The process '/usr/bin/git' failed with exit code 128
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:43.7913615Z Waiting 16 seconds before trying again
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.7905241Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.8083813Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': Failed to connect to github.com port 443 after 8 ms: Couldn't connect to server
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.8098511Z The process '/usr/bin/git' failed with exit code 128
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:07:59.8099392Z Waiting 17 seconds before trying again
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8122801Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +053cf110926850b141034a6f8ac3e6313b791315:refs/remotes/pull/99/merge
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8705613Z ##[error]fatal: unable to access 'https://github.com/tom783/sellerOrder/': The requested URL returned error: 503
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8727620Z ##[group]Removing auth
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8728329Z Removing SSH command configuration
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8733760Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.8780933Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9029826Z Removing HTTP extra header
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9037774Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9075147Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9313835Z Removing includeIf entries pointing to credentials config files
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9318504Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9355964Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9357334Z includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9357951Z includeif.gitdir:/github/workspace/.git.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9358391Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9368688Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9406663Z /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9421153Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git.path /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9475475Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9508779Z /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9518988Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sellerOrder/sellerOrder/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9563768Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9600126Z /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9609473Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9654878Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9687845Z /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9703947Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9750163Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:16.9990255Z Removing credentials config '/home/runner/work/_temp/git-credentials-febe9110-bb79-4774-995f-a1160d755b19.config'
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:17.0000422Z ##[endgroup]
+e2e-smoke	Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803	2026-12-18T20:08:17.0027591Z ##[error]The process '/usr/bin/git' failed with exit code 128
+build	Caddy 문법·HTTP·WebSocket 라우팅	﻿2026-12-18T20:08:18.1326554Z ##[group]Run bash scripts/ci/within-budget.sh bash scripts/ci/caddy.sh
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1326976Z ^[[36;1mbash scripts/ci/within-budget.sh bash scripts/ci/caddy.sh^[[0m
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1363175Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1363446Z env:
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1363605Z   CI_DEADLINE: 1797625290
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1363798Z   EXTERNAL_SERVICES_MODE: mock
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1364039Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.1364280Z ##[endgroup]
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:18.2316222Z Unable to find image 'caddy:2.11.9-alpine' locally
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.1235758Z 2.11.9-alpine: Pulling from library/caddy
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3893379Z 881fc932939e: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3894143Z c4d6974dbf71: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3894825Z e3a802d3a0a9: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3895244Z 5000c332a1cc: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3895605Z 4f4fb700ef54: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3895922Z 5000c332a1cc: Waiting
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.3896287Z 4f4fb700ef54: Waiting
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.6239813Z e3a802d3a0a9: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.6764239Z c4d6974dbf71: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.6764679Z c4d6974dbf71: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.7948355Z 881fc932939e: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.7948840Z 881fc932939e: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:19.9104436Z 4f4fb700ef54: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:20.0510190Z 881fc932939e: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.0904850Z 5000c332a1cc: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.0905262Z 5000c332a1cc: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.5338136Z c4d6974dbf71: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.5445010Z e3a802d3a0a9: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.9896584Z 5000c332a1cc: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:21.9979680Z 4f4fb700ef54: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.0017114Z Digest: sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.0026952Z Status: Downloaded newer image for caddy:2.11.9-alpine
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2882164Z {"level":"info","ts":1797624502.2867064,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2883160Z {"level":"info","ts":1797624502.287438,"msg":"adapted config to JSON","adapter":"caddyfile"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2884301Z {"level":"info","ts":1797624502.2878535,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x24e4e7cde980"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2885730Z {"level":"info","ts":1797624502.2882223,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x24e4e7cde980"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2886939Z {"level":"info","ts":1797624502.2884188,"logger":"http","msg":"servers shutting down with eternal grace period"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.2892040Z Valid configuration
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:22.4812388Z Unable to find image 'python:3.14.2-alpine' locally
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.3763535Z 3.14.2-alpine: Pulling from library/python
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.6466325Z 589002ba0eae: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.6466865Z 6a6e0b164786: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.6467196Z ff83b2b57ff1: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.6467559Z bd701e501660: Pulling fs layer
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.6467818Z bd701e501660: Waiting
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9113222Z 6a6e0b164786: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9113780Z 6a6e0b164786: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9332476Z 589002ba0eae: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9332942Z 589002ba0eae: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9709488Z ff83b2b57ff1: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:23.9709890Z ff83b2b57ff1: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:24.0290186Z 589002ba0eae: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:24.1463059Z bd701e501660: Verifying Checksum
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:24.1463456Z bd701e501660: Download complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:24.3470123Z 6a6e0b164786: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.0753845Z ff83b2b57ff1: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.0836939Z bd701e501660: Pull complete
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.0862942Z Digest: sha256:31da4cb527055e4e3d7e9e006dffe9329f84ebea79eaca0a1f1c27ce61e40ca5
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.0874282Z Status: Downloaded newer image for python:3.14.2-alpine
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9323165Z / → web
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9323822Z /health → web
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9324211Z /v1/products?limit=2 → web
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9765880Z Traceback (most recent call last):
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9766642Z   File "/home/runner/work/sellerOrder/sellerOrder/scripts/ci/caddy-fixture.py", line 86, in <module>
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9767174Z     test(sys.argv[2])
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9767606Z   File "/home/runner/work/sellerOrder/sellerOrder/scripts/ci/caddy-fixture.py", line 50, in test
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9768464Z     with urlopen(f'http://127.0.0.1:{port}{path}', timeout=5) as response:
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9769046Z          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9769637Z   File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9770282Z     return opener.open(url, data, timeout)
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9770699Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9773645Z   File "/usr/lib/python3.12/urllib/request.py", line 521, in open
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9774164Z     response = meth(req, response)
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9774545Z                ^^^^^^^^^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9775053Z   File "/usr/lib/python3.12/urllib/request.py", line 630, in http_response
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9775591Z     response = self.parent.error(
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9775944Z                ^^^^^^^^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9776403Z   File "/usr/lib/python3.12/urllib/request.py", line 559, in error
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9776948Z     return self._call_chain(*args)
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9777310Z            ^^^^^^^^^^^^^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9777809Z   File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9778311Z     result = func(*args)
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9778598Z              ^^^^^^^^^^^
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9779087Z   File "/usr/lib/python3.12/urllib/request.py", line 639, in http_error_default
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9780293Z     raise HTTPError(req.full_url, code, msg, hdrs, fp)
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:25.9780816Z urllib.error.HTTPError: HTTP Error 502: Bad Gateway
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0053607Z 172.18.0.4 - - [18/Dec/2026 20:08:25] "GET /health HTTP/1.1" 200 -
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0054281Z 172.18.0.4 - - [18/Dec/2026 20:08:25] "GET / HTTP/1.1" 200 -
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0054725Z 172.18.0.4 - - [18/Dec/2026 20:08:25] "GET /health HTTP/1.1" 200 -
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0055166Z 172.18.0.4 - - [18/Dec/2026 20:08:25] "GET /v1/products?limit=2 HTTP/1.1" 200 -
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0319904Z {"level":"info","ts":1797624505.7765288,"msg":"maxprocs: Leaving GOMAXPROCS=4: CPU quota undefined"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0320911Z {"level":"info","ts":1797624505.7766008,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":15084276940,"previous":9223372036854775807}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0321779Z {"level":"info","ts":1797624505.7766154,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0322463Z {"level":"info","ts":1797624505.7766342,"msg":"adapted config to JSON","adapter":"caddyfile"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0323525Z {"level":"info","ts":1797624505.7769926,"logger":"admin","msg":"admin endpoint started","address":"127.0.0.1:2019","enforce_origin":false,"origins":["//localhost:2019","//[::1]:2019","//127.0.0.1:2019"]}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0325049Z {"level":"info","ts":1797624505.7772753,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0xe83bd23b980"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0326366Z {"level":"warn","ts":1797624505.7774932,"logger":"http","msg":"HTTP/2 skipped because it requires TLS","network":"tcp","addr":":8080"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0327583Z {"level":"warn","ts":1797624505.7775242,"logger":"http","msg":"HTTP/3 skipped because it requires TLS","network":"tcp","addr":":8080"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0328717Z {"level":"info","ts":1797624505.777553,"logger":"http.log","msg":"server running","name":"srv0","protocols":["h1","h2","h3"]}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0329867Z {"level":"info","ts":1797624505.7778544,"msg":"autosaved config (load with --resume flag)","file":"/config/caddy/autosave.json"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0331148Z {"level":"info","ts":1797624505.7778864,"msg":"serving initial configuration"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0332232Z {"level":"info","ts":1797624505.7785726,"logger":"tls","msg":"cleaning storage unit","storage":"FileStorage:/data/caddy"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0333171Z {"level":"info","ts":1797624505.7791877,"logger":"tls","msg":"finished cleaning storage units"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.0336345Z {"level":"error","ts":1797624505.9307494,"logger":"http.log.error","msg":"dial tcp 172.18.0.3:8080: connect: connection refused","request":{"remote_ip":"172.18.0.1","remote_port":"36692","client_ip":"172.18.0.1","proto":"HTTP/1.1","method":"GET","host":"127.0.0.1:32768","uri":"/v1/runner/jobs?cursor=abc","headers":{"Accept-Encoding":["identity"],"User-Agent":["Python-urllib/3.12"],"Connection":["close"]}},"duration":0.000727513,"status":502,"err_id":"bnx4pddfm","err_trace":"reverseproxy.statusError (reverseproxy.go:1776)"}
+build	Caddy 문법·HTTP·WebSocket 라우팅	2026-12-18T20:08:26.3199244Z ##[error]Process completed with exit code 1.
