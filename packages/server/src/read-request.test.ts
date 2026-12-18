@@ -23,6 +23,12 @@ describe("승인 조회 요청·지문 경계", () => {
     expect(kstPeriod("2026-12-18T14:59:59Z").to).toBe("2026-12-18T15:00:00.000Z");
     expect(kstPeriod("2026-12-18T15:00:00Z")).toMatchObject({ from: "2026-11-19T15:00:00.000Z", to: "2026-12-19T15:00:00.000Z" });
   });
+  it("DB 인수 판2 codec의14칸 JSON과 prefix/NUL/raw salt를 고정 벡터로 대조한다", () => {
+    // Independently computed with Python hashlib + compact UTF-8 json.dumps.
+    const query = readQuery(request("?q=%20가%20"), "listProducts");
+    expect(readFingerprint(query, Buffer.from(Array.from({ length: 32 }, (_, i) => i)), "11111111-1111-1111-1111-111111111111",
+      kstPeriod("2026-12-18T15:00:00Z"), "registered").toString("hex")).toBe("6bb77e962df48e2518a5d921858c51b59245a222001f37d524def7b80eebbd5a");
+  });
 });
 describe("Q01 정렬의 고정 순서", () => {
   it("locale/UTF16와 다른 Unicode scalar 동률을 지킨다", () => { expect(scalarCompare("\u{10000}", "\uE000")).toBeGreaterThan(0); });

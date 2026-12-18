@@ -11,5 +11,6 @@ export { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 export { ReadSnapshotRepository, type ReadRoot, type SnapshotSelection } from "./read-snapshot.ts";
 export { HomeReadRepository, type HomeFacts, type TaskFact } from "./read-home.ts";
 export { readQuery, readFingerprint, type ReadOperation, type ReadQuery } from "./read-request.ts";
+export { ReadSnapshotCleanup } from "./read-cleanup.ts";
 export { SellerAuthApi, routeSellerAuth } from "./seller-auth-api.ts";
 export { VerifiedIdentitySessions, type VerifiedIdentity, type IdentitySessionSource } from "./identity-sessions.ts";

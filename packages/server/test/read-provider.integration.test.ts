@@ -13,17 +13,27 @@ import { kstPeriod } from "../src/read-request.ts";
 import { seedReadProvider } from "./fixtures/read-provider.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { routeWebApi } from "../src/routing.ts";
+import { HomeReadRepository } from "../src/read-home.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 let product: string, option: string, sourceId: string;
 let server: Server, base: string;
+let injectedFailures = 0, injectedCode: "40001" | "40P01" = "40001";
+const readAttempts: string[] = [];
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("조회 합성 판매자");
   const seed = await seedReadProvider(pg, owner);
   product = seed.productIds[0]!; option = seed.optionIds[0]!; sourceId = seed.sourceId;
   const api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest));
   server = createServer((incoming, outgoing) => { void (async () => {
-    const response = await routeWebApi(new Request(`${base}${incoming.url}`, { method: incoming.method, headers: incoming.headers as Record<string, string> }), () => api);
+    const request = new Request(`${base}${incoming.url}`, { method: incoming.method, headers: incoming.headers as Record<string, string> });
+    const response = incoming.url === "/v1/read-retry-fixture" ? await api.read(request, "getDashboard", async (context, query) => {
+      readAttempts.push((await sql<{ xid: string }>`select pg_current_xact_id()::text xid`.execute(context.tx)).rows[0]!.xid);
+      if (injectedFailures-- > 0) await sql.raw(injectedCode === "40001"
+        ? "DO $$ BEGIN RAISE EXCEPTION '합성 비공개 원천' USING ERRCODE='40001'; END $$"
+        : "DO $$ BEGIN RAISE EXCEPTION '합성 비공개 원천' USING ERRCODE='40P01'; END $$").execute(context.tx);
+      return api.reads.dashboard.get(context, query);
+    }) : await routeWebApi(request, () => api);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers)); outgoing.end(await response.text());
   })(); });
   server.listen(0, "127.0.0.1"); await once(server, "listening"); base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -98,5 +108,57 @@ describe("T277-88 실제 PG17 조회 원천", () => {
     expect(body.counts.urgent).toMatchObject({ state: "known", value: 107 });
     expect(body.counts.otherTodos.value).toBe(0);
     expect(body.exceptionGroups).toEqual([{ category: "송장", count: 107, urgentCount: 107, earliestDueAt: null }]);
+  });
+  it("다른 seller·미수집 원천·매 호출의 현재 세션 회수 경계를 실제 HTTP에서 재검사한다", async () => {
+    const other = await pg.owner("미수집 합성 판매자"), cookie = `so_session=${other.token}`;
+    const first = await get("/dashboard", cookie); expect(first.status).toBe(200);
+    const body = await first.json();
+    expect(body.preparation.activeProductCount).toBe(0);
+    expect(body.counts.urgent).toEqual({ value: null, state: "uncollected", asOf: null, stale: true });
+    expect(body.revenue.salesAmount).toBeNull();
+    expect(body.urgentItems).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain(owner.sellerId);
+    await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [other.sessionId]);
+    const revoked = await get("/dashboard", cookie); expect(revoked.status).toBe(401);
+    expect(await revoked.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+  it("실제 PostgreSQL40001은 전체 읽기를 새 transaction에서 최대3회 시도한다", async () => {
+    injectedFailures = 2; injectedCode = "40001"; readAttempts.length = 0;
+    const response = await get("/read-retry-fixture"); expect(response.status).toBe(200);
+    expect(readAttempts).toHaveLength(3); expect(new Set(readAttempts).size).toBe(3);
+  });
+  it("실제 PostgreSQL40P01의3회 소진은 부분 응답 없이503으로 끝내고 DB 메시지를 숨긴다", async () => {
+    injectedFailures = 10; injectedCode = "40P01"; readAttempts.length = 0;
+    const response = await get("/read-retry-fixture"); expect(response.status).toBe(503);
+    expect(readAttempts).toHaveLength(3); expect(new Set(readAttempts).size).toBe(3);
+    const text = await response.text(); expect(text).not.toContain("합성 비공개 원천"); expect(JSON.parse(text)).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+    injectedFailures = 0;
+  });
+  it("R144의 typed 상품주문 대상에서 두 예외 근거를 같은 처리 줄로 합치고 다른 주문은 분리한다", async () => {
+    const other = await pg.owner("typed 홈 합성 판매자"), data = await seedReadProvider(pg, other);
+    const items = (await pg.setup.query("SELECT id FROM order_items WHERE sale_option_id=$1 ORDER BY id", [data.optionIds[0]])).rows.map(r => r.id as string);
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [other.sellerId, other.userId]);
+      const run = randomUUID();
+      await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary','{}','[]','신규')", [run, other.sellerId, items[0]]);
+      for (const [domain, cause, target, immediate] of [["order_item", items[0], items[0], false], ["fulfillment", run, items[0], true], ["order_item", items[1], items[1], false]] as const) {
+        const id = randomUUID();
+        await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,$2,'template_required_missing',$3,$4,'발주',$5,'열림')", [id, other.sellerId, domain, cause, immediate]);
+        await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [other.sellerId, id, target]);
+      }
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(new Request("https://seller.invalid", { headers: { cookie: `so_session=${other.token}` } })));
+      await inTenant(tx, principal.sellerId, principal.actor, async context => {
+        const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts);
+        expect(facts.exceptions).toHaveLength(3); expect(home.tasks).toHaveLength(2); expect(home.gaps).toEqual([]);
+        expect(home.tasks.filter(t => t.urgent)).toHaveLength(1);
+        expect(home.tasks.find(t => t.urgent)!.exceptions).toHaveLength(2);
+        expect(new Set(home.tasks.flatMap(t => t.products))).toEqual(new Set(data.productIds));
+      });
+    });
   });
 });
