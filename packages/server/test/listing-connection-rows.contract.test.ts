@@ -165,7 +165,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     }
     const homeDescription = api.components.parameters.HomeSnapshot.description;
     expect(homeDescription).toContain("SCR-05");
-    expect(homeDescription).toContain("최초 DB asOf/MVCC만 공유");
+    expect(homeDescription).toContain("최초 DB asOf 시각만 공유");
     expect(homeDescription).toContain("만료·수명·판별 근거·정리는 독립");
   });
   // 공개 수치를 합성 시간표에 대입하는 인수 oracle이다. HTTP/DB 만료 시험이 아니다.
@@ -194,7 +194,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     check("HomeSummary", homeSummary);
     expect(homeSummary.asOf).toBe(homeSummary.connectionSummary.asOf);
     expect(homeSummary.snapshot).not.toBe(homeSummary.connectionSummary.snapshot);
-    expect(retention.homeShared).toEqual(["initial_db_asOf", "initial_mvcc"]);
+    expect(retention.homeShared).toEqual(["initial_db_asOf"]);
     expect(retention.lifetimeIndependent).toBe(true);
     expect(retention.expirationEvidenceIndependent).toBe(true);
     expect(retention.cleanupIndependent).toBe(true);

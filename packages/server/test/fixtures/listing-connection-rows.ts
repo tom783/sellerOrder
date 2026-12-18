@@ -22,7 +22,7 @@ export const connectionRetention = {
   review: "R153", basis: "initial_db_asOf", lifetimeSeconds: 900,
   extendsOnRead: false, extendsOnPage: false, extendsOnReplay: false,
   tombstoneSecondsAfterExpiry: 86400,
-  homeShared: ["initial_db_asOf", "initial_mvcc"],
+  homeShared: ["initial_db_asOf"],
   lifetimeIndependent: true, expirationEvidenceIndependent: true, cleanupIndependent: true,
   scopeMismatch: { status: 400, code: "INVALID_CURSOR" },
   knownExpired: { status: 410, code: "CURSOR_EXPIRED" },
