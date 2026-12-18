@@ -945,7 +945,7 @@ export interface components {
             reason: string;
             affectedCount: number;
             actions: string[];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -963,12 +963,194 @@ export interface components {
         } | {
             /** @constant */
             kind: "job";
+            /** @description DB §3.5/§13의 jobs.kind 및 job_input_snapshots.kind와 같은 승인 작업 종류. 파일·연결·Job ID가 아니다. */
+            jobKind: components["schemas"]["Job"]["kind"];
+        };
+        /** @description 서버·실행기·수동 커넥터 공용. 실행기와 웹이 같은 camelCase JSON 필드명을 쓴다. notAfter 뒤 새 쓰기 불가, 이미 시작한 건 확인만 confirmationUntil까지. AI는 이 Job 큐로 원격 시작하지 않는다. R47/R48: read_deadline_at은 enqueue 당시 최초 scheduled_at+승인 종류 상한의 비공개 불변 입력 snapshot. 정책 상한 변경이 과거 Job을 바꾸지 않으며 누락 저장값을 현재 상한으로 대체하지 않는다. 조회 notAfter나 발급 snapshot만을 판단 원본으로 쓰지 않는다. */
+        Job: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            revision: components["schemas"]["Revision"];
+            task: components["schemas"]["JobTask"];
+            connectionId: string | null;
+            supplierId: string | null;
+            /** @enum {string} */
+            executionLocation: "server" | "runner" | "manual";
+            /** @enum {string} */
+            method: "api" | "file" | "browser" | "manual";
+            state: components["schemas"]["JobState"];
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            idempotencyKey: string;
+            /** @description 조회 키 필수·값 nullable인 실제 인수 snapshot. 예약null은 무기한 아님. 기한 없는 서버 읽기는 enqueue의 불변 job_input_snapshots.read_deadline_at을 원본으로 검사하고 현재 상한 재계산/fallback 금지. 실제 인수 때만 not_after/recovery_epoch를 함께 고정, 현재 창 제한 대상은 min(저장 read_deadline_at,창 끝). 발급/갱신 LeasedJob는 유한 nonNULL, 재인수/갱신으로 원 기한 증가 없음. 명시기한 경로 유지, 공용 readDeadlineAt 필드 없음. */
+            notAfter: string | null;
+            confirmationUntil: string | null;
+            attemptId: string | null;
             /**
-             * @description DB §3.5/§13의 jobs.kind 및 job_input_snapshots.kind와 같은 승인 작업 종류. 파일·연결·Job ID가 아니다.
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            scheduledAt: string;
+            startedAt: string | null;
+            completedAt: string | null;
+            retryAt: string | null;
+            replayCount: number;
+            resultCode: string | null;
+            /** @enum {string} */
+            kind: "order.collect" | "order.ack" | "shipment.write" | "shipment.update" | "claim.read" | "product.list" | "supplier.upload" | "supplier.tracking";
+            /**
+             * Format: date-time
+             * @description jobs.state_changed_at, 업무 실행 상태 변경 시각. heartbeat/임대 연장 시각과 다르다.
+             */
+            updatedAt: string;
+            /** @description 같은 판정 사건의 code/정책판을 registry로 표시한다. read_deadline_passed는 건너뜀: 처리 시간 초과. 조건만 읽어 과거 수용 사건을 만들지 않는다. */
+            decisionReason: string | null;
+            supplierConnectionId: string | null;
+            resumeScheduledAt: string | null;
+            urgentAt: string | null;
+            supplierCutoffAt: string | null;
+            /** @description enqueue의 불변 typed 입력판. 모든 retry/attempt는 같은 판. T277-17 저장 선행. */
+            inputRevision: components["schemas"]["Revision"];
+            /** @description 현재 수용된 판정 state_event.reason_code. 처리 기한 초과 종결은 read_deadline_passed. 단순 조회/예약 notAfter:null만으로 가상 사건을 만들지 않는다. */
+            decisionCode: string | null;
+            /** @description decisionCode와 같은 판정 사건의 정책판. 사건 없으면null, 현재 활성판으로 과거 사실을 재작성하지 않는다. */
+            decisionPolicyRevision: string | null;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        JobTask: components["schemas"]["TaskOrderCollect"] | components["schemas"]["TaskOrderAck"] | components["schemas"]["TaskShipmentWrite"] | components["schemas"]["TaskShipmentUpdate"] | components["schemas"]["TaskClaimRead"] | components["schemas"]["TaskProductList"] | components["schemas"]["TaskSupplierUpload"] | components["schemas"]["TaskSupplierTracking"];
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskOrderCollect: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            jobKind: "order.collect" | "order.ack" | "shipment.write" | "shipment.update" | "claim.read" | "product.list" | "supplier.upload" | "supplier.tracking";
+            kind: "TaskOrderCollect";
+            input: {
+                window: components["schemas"]["QueryWindow"];
+                /** @description 빈 배열은 이 연결/고정 조회기간·고정 statusPolicyRevision에서 승인된 수집 상태 전체(추가 필터 없음), 결과0건과 다르다. */
+                statuses: string[];
+                statusPolicyRevision: string;
+            };
         };
+        /** @description start 포함/end 미포함. 토스 조회 API 기간/커서 변환은 서버 어댑터 책임. */
+        QueryWindow: {
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            end: string;
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskOrderAck: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskOrderAck";
+            input: {
+                orderItemIds: string[];
+            };
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskShipmentWrite: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskShipmentWrite";
+            input: {
+                /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                orderItemId: string;
+                carrierCode: string;
+                trackingNumber: string;
+            };
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskShipmentUpdate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskShipmentUpdate";
+            input: {
+                /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                orderItemId: string;
+                carrierCode: string;
+                trackingNumber: string;
+            };
+        };
+        /** @description accountWindow의 orderItemIds:[]는 계정 해당 기간의 예약/전체 조회만. selectedItems는1개 이상, 빈 선택을 전체 조회로 확대하지 않는다. 빈 결과는 항목0건. enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskClaimRead: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskClaimRead";
+            input: {
+                window: components["schemas"]["QueryWindow"];
+                orderItemIds: string[];
+                /** @enum {string} */
+                queryScope: "accountWindow" | "selectedItems";
+            } & unknown;
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskProductList: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskProductList";
+            input: {
+                fullScan: boolean;
+            };
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. BR-019 새 입력의 templateSelection은 차수 고정 snapshot이고 재시도/재인수 때 최신 현재판을 읽지 않는다. 구 실행기의 지원 확인 전 새 writer를 열지 않는다. */
+        TaskSupplierUpload: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskSupplierUpload";
+            input: {
+                /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                batchId: string;
+                /** @description 기존 의미대로 실제 전송할 생성 파일의 file_assets ID. 원 업로드 파일·양식판 UUID가 아니다. 같은 batch/freeze/snapshot의 자산이어야 한다. */
+                templateFileId: string;
+                batchRevision: components["schemas"]["Revision"];
+                /** @description 기존 동결 template_revision. 새 typed 입력이면 templateSelection.templateRevision과 동일, 쓰기 CAS 판이 아니다. 과거 값을 최신판으로 해석하지 않는다. */
+                templateRevision: components["schemas"]["Revision"];
+                /** @description BR-019 신규 supplier.upload에는 실제 frozen snapshot을 반드시 포함. 같은 batch/supplier·파일·generation 판·frozen_at과 대조한다. 구 입력의 생략은 legacy이며 지원 확인 없이 재작성·자동 재전송하지 않는다. */
+                templateSelection?: components["schemas"]["BatchTemplateSelection"] & {
+                    /** @constant */
+                    source?: "supplier_template";
+                };
+            };
+        };
+        /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
+        TaskSupplierTracking: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "TaskSupplierTracking";
+            input: {
+                /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                batchId: string;
+                batchRevision: components["schemas"]["Revision"];
+                targets: components["schemas"]["SupplierTrackingTarget"][];
+            };
+        };
+        /** @description 같은 job/inputRevision/batch에 고정된 안정 targetId와 원 주문 root. 배열 순서/송장번호를 대상 식별자로 쓰지 않는다. */
+        SupplierTrackingTarget: {
+            targetId: string;
+            orderItemId: string;
+            orderItemRevision: components["schemas"]["Revision"];
+        };
+        /** @enum {string} */
+        JobState: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
         /** @description 현재 seller의 열람 가능한 상품·판매 옵션. 중복 제거 키는 (productId, salesOptionId)이며 같은 상품의 서로 다른 옵션은 각각 보존한다. 옵션을 특정하지 않는 연관은 salesOptionId=null로 한 번 보존한다. 처리 줄/category 집계의 배타성과 별개이며 이 배열 길이를 처리 줄 수로 세지 않는다. 첫 예외 행의 productId 하나로 축약하지 않는다. */
         HomeTaskProduct: {
             productId: string;

@@ -88,9 +88,10 @@ describe("R139 기본 홈 판매 읽기·기존 공급자 호환", () => {
     expect(baseline.sourceCommit).toBe("7080b6015f1767e0b6fe48c5e6d6c2b21fa5ef49");
     for (const entry of baseline.entries) {
       const current = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!].get;
-      // 승인된 R141 대상/category 제약만 분리하고 이전 조건의 지문은 보존한다.
+      // 승인된 R141/R149 대상/category 제약만 분리하고 이전 조건의 지문은 보존한다.
       const approvedKinds = ["connection", "device", "claim", "intake"];
-      const value = entry.schema === "HomeTask" ? { ...current, allOf: current.allOf.filter((clause: { if?: { properties?: { target?: { properties?: { kind?: { const?: string; enum?: string[] } } } } } }) => {
+      const value = entry.schema === "HomeTask" ? { ...current, allOf: current.allOf.filter((clause: { if?: { properties?: { relation?: { const?: string }; target?: { properties?: { kind?: { const?: string; enum?: string[] } } } } } }) => {
+        if (clause.if?.properties?.relation?.const === "unrelated") return false;
         const kind = clause.if?.properties?.target?.properties?.kind;
         return !kind || !(kind.const ? approvedKinds.includes(kind.const) : kind.enum?.every(value => approvedKinds.includes(value)));
       }) } : current;

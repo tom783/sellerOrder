@@ -361,6 +361,17 @@ describe("T277-85 기존 홈·상품 공개 계약 호환", () => {
 
 
 describe("R141 대상의 종류 제약과 상품 옵션 중복 의미", () => {
+  it("R149 무관 작업은 연결·실행기 종류와 connection/device 대상만 허용한다", () => {
+    const base = { ...orderCollectionDelayed, target: unscopedConnection };
+    for (const kind of ["connection", "device"]) check("HomeTask", { ...base, target: { ...unscopedConnection, kind } });
+    for (const category of ["발주·상품", "송장", "클레임"]) check("HomeTask", { ...base, category }, false);
+    // products=[]인 실제 스키마 검증으로 허용 밖 종류와 상품주문 대상을 각각 거절한다.
+    const orderTarget = { ...unscopedConnection, kind: "order_item" };
+    check("HomeTask", { ...base, category: "송장", target: orderTarget }, false);
+    check("HomeTask", { ...base, target: orderTarget }, false);
+    for (const kind of ["batch", "job", "ai_task", "fulfillment"]) check("HomeTask", { ...base, target: { ...unscopedConnection, kind } }, false);
+    check("HomeTask", { ...base, products: [urgentTasks[1]!.products[0]!] }, false);
+  });
   it("명확한 단일 업무 대상은 잘못된 종류를 거부하며 batch/order_item은 복수 업무를 유지한다", () => {
     const base = urgentTasks[1]!;
     for (const [kind, category] of [["connection", "연결·실행기"], ["device", "연결·실행기"], ["claim", "클레임"], ["intake", "발주·상품"]] as const) {
@@ -433,12 +444,14 @@ describe("R145 연결 대상 범위와 이전 응답 호환", () => {
   it("readKind는 기존 필드 ref이고 jobKind는 승인 DB 분류와 같으며 ID를 대신 받지 않는다", () => {
     const [read, job] = api.components.schemas.HomeTaskConnectionScope.oneOf;
     expect(read.properties.readKind).toEqual({ $ref: "#/components/schemas/CollectionDelayScope/properties/readKind" });
-    expect(job.properties.jobKind.enum).toEqual(api.components.schemas.Job.properties.kind.enum);
+    expect(job.properties.jobKind.$ref).toBe("#/components/schemas/Job/properties/kind");
+    expect(job.properties.jobKind.enum).toBeUndefined();
+    const jobKinds = api.components.schemas.Job.properties.kind.enum;
     const migration = readFileSync(new URL("../../db/migrations/20261214021000_g09_core.sql", import.meta.url), "utf8");
     const storedKinds = /kind text NOT NULL CHECK\(kind IN \(([^)]+)\)\)/.exec(migration)?.[1]?.split(",").map(value => value.replaceAll("'", ""));
-    expect(job.properties.jobKind.enum).toEqual(storedKinds);
+    expect(jobKinds).toEqual(storedKinds);
     for (const readKind of api.components.schemas.CollectionDelayScope.properties.readKind.enum) check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "read", readKind } });
-    for (const jobKind of job.properties.jobKind.enum) check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "job", jobKind } });
+    for (const jobKind of jobKinds) check("HomeTaskTarget", { ...unscopedConnection, scope: { kind: "job", jobKind } });
   });
   it("null·공백·빈 범위·겹친 판별·종류와 필드 교차·ID 합성·추가 속성을 거부한다", () => {
     for (const scope of [null, {}, "", { kind: "read" }, { kind: "job" }, { kind: ["read", "job"], readKind: "order.collect" },
