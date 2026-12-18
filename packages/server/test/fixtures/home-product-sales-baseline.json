@@ -1,0 +1,69 @@
+{
+  "sourceCommit": "7080b6015f1767e0b6fe48c5e6d6c2b21fa5ef49",
+  "entries": [
+    {
+      "schema": "Revenue",
+      "sha256": "9f06bd39e3abf5062fa9e810f6e02df46fda1af4d69d45d439cf627c159c829e"
+    },
+    {
+      "schema": "Period",
+      "sha256": "b0067b4e11015e7343e57a23a55e9c007826d2e78445532b4730f1a601556e45"
+    },
+    {
+      "schema": "Money",
+      "sha256": "f273052e39cec4dbd7d566abf4ea773e3223aa73625a1e1776e41083afce5c42"
+    },
+    {
+      "schema": "SignedMoney",
+      "sha256": "d01a5b319f6f333bf136c041c95081620964d9ff5778a9db705ff69178b261f8"
+    },
+    {
+      "schema": "Product",
+      "sha256": "48754ee1fb3b45e749d3c01d06a5c336ffca1d23206b4b5f135bb9b3e0b97863"
+    },
+    {
+      "schema": "ProductPage",
+      "sha256": "8a1e17460d4ecf5a2c3d9767e9e33d061826ad539c98aeb2655177efe7213f4b"
+    },
+    {
+      "schema": "Dashboard",
+      "sha256": "023234fd5462452c9022bd528e8e17ee8e5114d639c6c458bcb55652174b96c8"
+    },
+    {
+      "schema": "HomeSummary",
+      "sha256": "f7de72ea27d7916f770f0c679aee87cfb81f4dea8ef141092283d28f44164f49"
+    },
+    {
+      "schema": "HomeTask",
+      "sha256": "e9e578219c318209610388d00c46c0e064dfb0e7f7323d8ee51fc5ae91c478a0"
+    },
+    {
+      "schema": "HomeDispatchPage",
+      "sha256": "1782156d43f9fd5a45b7bdd22864c42d1f16ed2c45683998f51e9614c9d44e77"
+    },
+    {
+      "path": "/products",
+      "sha256": "7c4e8a084ed9255fec9a93eeea5ced178f6a3c9a133b4fb254ae46b44cf39eea"
+    },
+    {
+      "path": "/products/{productId}",
+      "sha256": "571c28521076e9273d229cbaed29cff919ce613d8a78aa77ac993f5e2218bf27"
+    },
+    {
+      "path": "/dashboard",
+      "sha256": "beda709cc808431b497d8efbd6c457c2c4368dd7be5e28984a72bd564de4b855"
+    },
+    {
+      "path": "/home/summary",
+      "sha256": "f3d81c828ecd322a3197e63bf959f8e57eaf2bd7c68a0f17e86e4d8e37f3dbcd"
+    },
+    {
+      "path": "/home/tasks",
+      "sha256": "2407872eb37ec907fbeed5eceb7c2bee99815808122f7536b5a862d5cca78ef0"
+    },
+    {
+      "path": "/home/dispatches",
+      "sha256": "62f08c1230c20eb9a962d3915b68fe00c34d51548bd47c309138629db4b43ea4"
+    }
+  ]
+}

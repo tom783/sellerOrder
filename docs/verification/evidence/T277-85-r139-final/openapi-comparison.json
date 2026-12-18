@@ -1,0 +1,15 @@
+{
+  "baselineCommit": "6639f08657305acafb72adf3860a77277d453f56",
+  "baseline": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "current": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "sameRulesMessagesPointers": true,
+  "added": []
+}

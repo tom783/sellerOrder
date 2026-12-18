@@ -1,0 +1,114 @@
+{
+  "baselineCommit": "6639f08657305acafb72adf3860a77277d453f56",
+  "baseline": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "current": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "sameRulesMessagesPointers": true,
+  "warnings": [
+    [
+      "no-ambiguous-paths",
+      "Paths should resolve unambiguously. Found two ambiguous paths: `/imports/{importId}/commit` and `/imports/templates/{templateKind}`.",
+      [
+        "#/paths/~1imports~1templates~1{templateKind}"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'conversation' is not defined.",
+      [
+        "#/paths/~1intakes/post/requestBody/content/application~1json/schema/allOf/0/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'conversation' is not defined.",
+      [
+        "#/paths/~1intakes~1{intakeId}/put/requestBody/content/application~1json/schema/allOf/0/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'inspection' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/4/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'reason' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/0/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'reason' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/1/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'stopResult' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/3/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'tracking' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/2/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'tracking' is not defined.",
+      [
+        "#/components/schemas/SupplierFact/allOf/5/then/required/0"
+      ]
+    ],
+    [
+      "no-unused-components",
+      "Component: \"ProductState\" is never used.",
+      [
+        "#/components/schemas/ProductState"
+      ]
+    ],
+    [
+      "no-unused-components",
+      "Component: \"RunnerHint\" is never used.",
+      [
+        "#/components/schemas/RunnerHint"
+      ]
+    ],
+    [
+      "operation-2xx-response",
+      "Operation must have at least one `2XX` response.",
+      [
+        "#/paths/~1auth~1kakao~1callback/get/responses"
+      ]
+    ],
+    [
+      "operation-2xx-response",
+      "Operation must have at least one `2XX` response.",
+      [
+        "#/paths/~1auth~1kakao~1start/get/responses"
+      ]
+    ],
+    [
+      "operation-2xx-response",
+      "Operation must have at least one `2XX` response.",
+      [
+        "#/paths/~1runner~1channel/get/responses"
+      ]
+    ]
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "baselineCommit": "6639f08657305acafb72adf3860a77277d453f56",
+  "baseline": {
+    "errors": 0,
+    "warnings": 14,
+    "ignored": 0
+  },
+  "current": {
+    "errors": 0,
+    "warnings": 16,
+    "ignored": 0
+  },
+  "sameRulesMessagesPointers": false,
+  "added": [
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'workSort' is not defined.",
+      [
+        "#/components/schemas/HomeProductSalesPage/allOf/1/then/required/0"
+      ]
+    ],
+    [
+      "no-required-schema-properties-undefined",
+      "Required property 'workSortRevenue' is not defined.",
+      [
+        "#/components/schemas/HomeProductSalesPage/allOf/1/then/properties/items/items/required/0"
+      ]
+    ]
+  ]
+}
