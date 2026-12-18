@@ -65,6 +65,25 @@ Node26.15.0·pnpm12.29.0·PostgreSQL17.12, 작업 소유 /tmp Unix socket 및 TC
 
 위 V1은 전체 V2가 아니다. 최종 clean commit의 V2 결과·코드 SHA·원격 ref는 후속 기록에 고정한다. 같은 사유 V2 재실행 상한2회를 지키며 공동 PR103의 실제 HTTP·CI7/독립 DB/API 판정은 조정자가 확인한다.
 
+## 최종 V2·원격 인계
+
+clean 코드판 `0884c9efe1c4a773c43d01ea536b22cfc01138e3`에서 아래 명령으로 전체 V2를1회 실행했고 **32명령 모두 종료0**이다. 같은 사유 재실행0회다. [명령/원 출력/source258개 SHA](evidence/T277-99-list-v2-01.json), [표시 로그](evidence/T277-99-list-v2-01.log), [최종 source/산출물 SHA 대조](evidence/T277-99-final-source-check.json)를 남겼다. 검증 후258개 source 차이0·기존14판 checksum 차이0이며 type generator 자체도 선행판과 같다. 로그는 표시용 말미 공백만 제거했고 JSON의 원 command output/exit는 보존했다.
+
+실제 PG17.12의 DB 전수(신규 PL/기존 RS/SALT/identity 포함), schema/type, 빈 DB·직전판/initial upgrade·반복 migrate·down 거부·보존 전수, lint/typecheck·token/API 생성 대조·audit high·static·unit·integration·contract·build·기획 검사·diff 검사가 모두 성공했다. 함수/권한/tenant·900초/+24시간·SKIP LOCKED/범위 우선·home 정리 독립과 최초 고정 payload를 검증했다. 실제 HTTP의 신규 일반 snapshot reader 검증은 이 integration/contract 성공으로 인수하지 않는다.
+
+원격 인계 ref는 `refs/heads/tom783/T277-99-product-list-snapshot`이다. 공동 브랜치에 선행4635a2c/f3262ba가 없으면 위 선행 체인부터 인수하고, 이미 있으면 중복 적용하지 않는다. 그 뒤 코드 `0884c9e` → 이 V2/최종 인계 기록 커밋 순서로 인수한다. 마지막 기록 커밋의 전체 SHA는 worker_done에 고정한다. 별도 PR을 만들거나 공동 브랜치에 직접 쓰지 않았다. 최종 대조 당시 PR103 head는 `960daf660e6cd01d65a1262762e11af577214aca`, base는 `6946765a20c040e533083a799685237d3c819174`이며 이 DB 전용 head의 CI/통합 상태로 해석하지 않는다.
+
+풀스택이 바로 적용할 회귀는 다음과 같다.
+
+1. 첫 RR에서 상품A의 `todoCount=2`, `urgentCount=1`, 표시 `salesAmount=100000`, `unknownAmountCount=1`과 상품B의 미상 금액null을 고정한다. 정렬30일과 요청 표시기간을 다르게 두고 namespace UUID를 먼저 발급해 root salt로 canonical 요청을 재해시한다. 같은 최초 SCR 요약 token/asOf/전체수1을 root에서 읽는다.
+2. 첫 페이지 뒤 알려진100000원 주문을 확인 취소하고 미상 주문을 추가한다. 예외 하나를 해결하고 두 개를 추가하며 기존 하나의 긴급도를 바꿔 현재 count가3/2가 되게 한다. SCR 원천 이름을 바꾸고 다른 정확키 한 줄을 추가한다.
+3. 기존 cursor로 후속 페이지를 읽어 최초 count2/1·매출/미확인 수·work 근거/순번·표시기간·asOf·요약 token/전체수1이 모두 불변인지 확인한다. DB fixture는 같은 소스 변경 후 lock→전용 payload keyset에서 이 불변을 확인했지만 실제 HTTP 응답/codec/현재 인가는 BE 인수다.
+4. cursor 없이 새로고침하면 새 root/salt와 새 집계(count3/2·표시금액null/미확인2·새 요약수2)를 읽는다. 이 값은 합성 DB 시나리오의 결과이며 실제 BR-018 및 예외 정규화/전체 모집단 계산은 기존 producer 정책으로 검증한다.
+5. homeSnapshot을 쓰는 별도 기존 상품 목록은 순서/work 최초판을 유지하면서 표시 매출에 현재 주문 변경을 반영해야 한다. 일반 목록의 고정 표시 매출로 home 동작을 바꾸지 않는다.
+6. 생략 기간 복원/명시 q·기간·sort·salesChannel·groupBy 변경, 다른 actor/seller/visibility/root/namespace, 최초900초 직전/도달·scrub 후410·+24시간400과 재동기화를 실제 HTTP로 대조한다. 부분 SCR coverage의 NULL을0으로 응답하지 않고 기존503으로 처리한다.
+
+다음 인수자는 `dispatch:ctx_cd9a3c3e85ef`이며 조정자를 통해 이 증분을 공동 PR103에 통합한다. API §16 수정·producer/reader/transaction·실제 HTTP 회귀·최종 동일 head CI7·개발 총괄 독립 DB/API 검수는 남아 있다. **이 보고는 DB 파일 작성·격리 검증·전용 원격 push의 인계이며 전체 T277-99/공동 PR 완료 판정이 아니다.** 작업 원장·항목은 닫지 않는다.
+
 핵심 가치 점검: 상품 중심·상품→옵션→판매처 구조를 유지하고 상품의 할 일/긴급 수와 금액을 같은 최초판으로 보인다(P1~P4). 미상 금액null/미확인 수를 유지하며0을 추정하지 않는다(P6). 연결 필요의 최초 요약을 보존하고 별도 SCR 표시와 연결한다(P7). 판매처별 정렬·정책·묶음 처리·원 거래·수취인/PII는 이번 범위를 넓혀 저장하지 않는다(P8).
 
 - V1-04는 최종 두 count·요약·keyset selector·후속 cursor 무연장까지 포함해 RS/upgrade/SALT/identity/일반 목록·schema/type의15명령 모두 종료0이다. [최종 V1 명령/소스](evidence/T277-99-list-v1-04.json). R167의 선행 source 조건부 검수는 이번050000 최종 독립 검수로 승계하지 않는다.
