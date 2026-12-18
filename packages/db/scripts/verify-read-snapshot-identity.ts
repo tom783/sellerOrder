@@ -63,7 +63,12 @@ try {
   const functions = (await db.query(functionsSql)).rows;
   await e.migrate(); await e.migrate();
   const after = (await db.query(functionsSql)).rows;
-  for (const f of functions) if (f.proname !== "so_read_snapshot_guard") assert.deepEqual(after.find(x => x.oid === f.oid), f, f.proname);
+  // 050000판은 일반 root의 완결/정리만 확장한다. 나머지 함수와 교체 함수의 보안 메타데이터는 보존한다.
+  for (const f of functions) {
+    const current = after.find(x => x.oid === f.oid);
+    assert(current);
+    assert.deepEqual(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots"].includes(f.proname) ? { ...current, prosrc: f.prosrc } : current, f, f.proname);
+  }
   const previousGuard = functions.find(x => x.proname === "so_read_snapshot_guard")!;
   const nextGuard = after.find(x => x.oid === previousGuard.oid)!;
   assert.deepEqual({ ...nextGuard, prosrc: previousGuard.prosrc }, previousGuard);

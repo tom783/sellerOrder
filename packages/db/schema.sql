@@ -794,6 +794,7 @@ DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; 
  FOR r IN SELECT id FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND expires_at<=t AND payload_purged_at IS NULL ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit LOOP
   DELETE FROM public.read_snapshot_dispatches WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_tasks WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
+  DELETE FROM public.read_snapshot_product_list_items WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_products WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_connection_rows WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_coverage WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
@@ -2654,9 +2655,9 @@ CREATE FUNCTION public.so_read_snapshot_complete() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'public'
     AS $$ DECLARE sid uuid; n bigint; BEGIN
- IF (SELECT count(*) FROM public.read_snapshot_tokens WHERE seller_id=NEW.seller_id AND snapshot_id=NEW.id AND kind IN ('home','listing_connection_rows','product_sales'))<>1
-  OR EXISTS(SELECT 1 FROM unnest(CASE NEW.kind WHEN 'home' THEN ARRAY['products','tasks','dispatches'] WHEN 'sales' THEN ARRAY['products','sales'] ELSE ARRAY['connection_rows'] END) d WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=NEW.id AND c.dataset=d)) THEN RAISE EXCEPTION '읽기 snapshot 이름공간/coverage 완결 필요' USING ERRCODE='23514'; END IF;
- IF NEW.kind='home' THEN
+ IF (SELECT count(*) FROM public.read_snapshot_tokens WHERE seller_id=NEW.seller_id AND snapshot_id=NEW.id AND kind IN ('home','listing_connection_rows','product_sales','product_list'))<>1
+  OR EXISTS(SELECT 1 FROM unnest(CASE NEW.kind WHEN 'home' THEN ARRAY['products','tasks','dispatches'] WHEN 'sales' THEN ARRAY['products','sales'] WHEN 'products' THEN ARRAY['products','sales'] ELSE ARRAY['connection_rows'] END) d WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_coverage c WHERE c.seller_id=NEW.seller_id AND c.snapshot_id=NEW.id AND c.dataset=d)) THEN RAISE EXCEPTION '읽기 snapshot 이름공간/coverage 완결 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.kind IN ('home','products') THEN
   SELECT c.id INTO sid FROM public.read_snapshot_tokens t JOIN public.read_snapshots c ON c.seller_id=t.seller_id AND c.id=t.snapshot_id
    WHERE t.seller_id=NEW.seller_id AND t.id=NEW.connection_token_id AND t.kind='listing_connection_rows' AND c.kind='connection_rows' AND c.as_of=NEW.as_of AND c.build_xid=NEW.build_xid AND c.actor_user_id=NEW.actor_user_id AND c.visibility_digest=NEW.visibility_digest;
   IF NOT FOUND THEN RAISE EXCEPTION '독립 SCR-05 생성 경계 누락' USING ERRCODE='23514'; END IF;
@@ -2702,11 +2703,11 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   NEW.as_of:=transaction_timestamp(); NEW.expires_at:=NEW.as_of+interval '900 seconds'; NEW.forget_at:=NEW.expires_at+interval '86400 seconds';
   NEW.work_from:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date-29)::timestamp AT TIME ZONE 'Asia/Seoul';
   NEW.work_to:=((NEW.as_of AT TIME ZONE 'Asia/Seoul')::date+1)::timestamp AT TIME ZONE 'Asia/Seoul';
-  IF NEW.kind='sales' AND NEW.display_from IS NULL AND NEW.display_to IS NULL THEN NEW.display_from:=NEW.work_from; NEW.display_to:=NEW.work_to; END IF;
+  IF NEW.kind IN ('sales','products') AND NEW.display_from IS NULL AND NEW.display_to IS NULL THEN NEW.display_from:=NEW.work_from; NEW.display_to:=NEW.work_to; END IF;
   NEW.build_xid:=pg_current_xact_id(); NEW.mvcc_snapshot:=pg_current_snapshot()::text;
   IF NEW.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '생성 중 읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
   IF NEW.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
-  IF NEW.kind='home' THEN
+  IF NEW.kind IN ('home','products') THEN
    -- 생성 때의 논리 연결만 복사한다. FK/CASCADE로 두 root의 물리 수명을 묶지 않는다.
    SELECT c.* INTO sc FROM public.read_snapshot_tokens t JOIN public.read_snapshots c ON c.seller_id=t.seller_id AND c.id=t.snapshot_id
     WHERE t.seller_id=NEW.seller_id AND t.id=NEW.connection_token_id AND t.kind='listing_connection_rows';
@@ -2724,22 +2725,26 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
  IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
  IF TG_TABLE_NAME='read_snapshot_tokens' THEN
-  IF NEW.kind NOT IN ('home','listing_connection_rows','product_sales') AND NEW.after_position IS NULL THEN RAISE EXCEPTION '신규 cursor 순번 필요' USING ERRCODE='23514'; END IF;
+  IF NEW.kind NOT IN ('home','listing_connection_rows','product_sales','product_list') AND NEW.after_position IS NULL THEN RAISE EXCEPTION '신규 cursor 순번 필요' USING ERRCODE='23514'; END IF;
   NEW.request_fingerprint_version:=s.request_fingerprint_version;
   NEW.expires_at:=s.expires_at; NEW.forget_at:=s.expires_at+interval '86400 seconds';
-  IF NEW.kind='product_sales' THEN NEW.period_from:=s.display_from; NEW.period_to:=s.display_to; END IF;
+  IF NEW.kind IN ('product_sales','product_list') THEN NEW.period_from:=s.display_from; NEW.period_to:=s.display_to; END IF;
   NEW.scope_digest:=public.so_read_scope_digest(s.actor_user_id,s.visibility_digest,NEW.request_digest);
-  IF NEW.kind IN ('home','listing_connection_rows','product_sales') THEN
-   IF s.build_xid<>pg_current_xact_id() OR NEW.kind IS DISTINCT FROM (CASE s.kind WHEN 'home' THEN 'home' WHEN 'sales' THEN 'product_sales' ELSE 'listing_connection_rows' END) THEN RAISE EXCEPTION 'snapshot 이름공간/생성판 불일치' USING ERRCODE='23514'; END IF;
+  IF NEW.kind IN ('home','listing_connection_rows','product_sales','product_list') THEN
+   IF s.build_xid<>pg_current_xact_id() OR NEW.kind IS DISTINCT FROM (CASE s.kind WHEN 'home' THEN 'home' WHEN 'sales' THEN 'product_sales' WHEN 'products' THEN 'product_list' ELSE 'listing_connection_rows' END) THEN RAISE EXCEPTION 'snapshot 이름공간/생성판 불일치' USING ERRCODE='23514'; END IF;
   ELSE
    SELECT * INTO tok FROM public.read_snapshot_tokens WHERE seller_id=NEW.seller_id AND id=NEW.scope_token_id;
-   IF NOT FOUND OR tok.snapshot_id IS DISTINCT FROM NEW.snapshot_id OR tok.kind IS DISTINCT FROM (CASE NEW.kind WHEN 'listListingConnectionRows' THEN 'listing_connection_rows' WHEN 'listHomeProductSales' THEN 'product_sales' ELSE 'home' END) THEN RAISE EXCEPTION 'cursor 원 snapshot/operation 불일치' USING ERRCODE='23514'; END IF;
+   IF NOT FOUND OR tok.snapshot_id IS DISTINCT FROM NEW.snapshot_id OR tok.kind IS DISTINCT FROM (CASE NEW.kind WHEN 'listListingConnectionRows' THEN 'listing_connection_rows' WHEN 'listHomeProductSales' THEN 'product_sales' WHEN 'listProducts' THEN CASE WHEN s.kind='products' THEN 'product_list' ELSE 'home' END ELSE 'home' END) THEN RAISE EXCEPTION 'cursor 원 snapshot/operation 불일치' USING ERRCODE='23514'; END IF;
+   IF s.kind='products' AND (NEW.kind<>'listProducts' OR ROW(NEW.period_from,NEW.period_to,NEW.sort,NEW.request_digest) IS DISTINCT FROM ROW(s.display_from,s.display_to,tok.sort,tok.request_digest)) THEN RAISE EXCEPTION '일반 목록 cursor 최초 기간/정렬/요청 불일치' USING ERRCODE='23514'; END IF;
    IF NEW.kind='listHomeProductSales' AND ROW(NEW.period_from,NEW.period_to,NEW.sort) IS DISTINCT FROM ROW(s.display_from,s.display_to,tok.sort) THEN RAISE EXCEPTION 'sales cursor 최초 표시기간/정렬 불일치' USING ERRCODE='23514'; END IF;
   END IF;
   RETURN NEW;
  END IF;
  IF s.build_xid<>pg_current_xact_id() THEN RAISE EXCEPTION 'snapshot 자식의 늦은 추가 금지' USING ERRCODE='23514'; END IF;
- IF TG_TABLE_NAME='read_snapshot_products' THEN
+ IF TG_TABLE_NAME='read_snapshot_product_list_items' THEN
+  IF s.kind<>'products' THEN RAISE EXCEPTION '일반 목록 전용 root 필요' USING ERRCODE='23514'; END IF;
+ ELSIF TG_TABLE_NAME='read_snapshot_products' THEN
+  IF s.kind='products' THEN RAISE EXCEPTION '일반 목록은 count가 있는 전용 payload 필요' USING ERRCODE='23514'; END IF;
   IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
   IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
@@ -2801,7 +2806,7 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   RAISE EXCEPTION 'SCR-05 snapshot 저장 검증 실패' USING ERRCODE=SQLSTATE;
  END;
  ELSIF TG_TABLE_NAME='read_snapshot_coverage' THEN
- IF NOT ((s.kind='home' AND NEW.dataset IN ('products','tasks','dispatches')) OR (s.kind='sales' AND NEW.dataset IN ('products','sales')) OR (s.kind='connection_rows' AND NEW.dataset='connection_rows')) THEN RAISE EXCEPTION '독립 snapshot의 coverage 범위 불일치' USING ERRCODE='23514'; END IF;
+ IF NOT ((s.kind='home' AND NEW.dataset IN ('products','tasks','dispatches')) OR (s.kind IN ('sales','products') AND NEW.dataset IN ('products','sales')) OR (s.kind='connection_rows' AND NEW.dataset='connection_rows')) THEN RAISE EXCEPTION '독립 snapshot의 coverage 범위 불일치' USING ERRCODE='23514'; END IF;
  IF NEW.checkpoint_id IS NOT NULL THEN
   SELECT * INTO STRICT cp FROM public.collection_checkpoints WHERE seller_id=NEW.seller_id AND id=NEW.checkpoint_id;
   IF ROW(NEW.scope_id,NEW.operation_kind,NEW.last_complete_until,NEW.last_success_at) IS DISTINCT FROM ROW(cp.scope_id,cp.operation_kind,cp.last_complete_until,cp.last_success_at) THEN RAISE EXCEPTION '수집 coverage 근거 불일치' USING ERRCODE='23514'; END IF;
@@ -6160,6 +6165,37 @@ ALTER TABLE ONLY public.read_snapshot_dispatches FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: read_snapshot_product_list_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_product_list_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    product_name text NOT NULL,
+    normalized_name text NOT NULL,
+    last_checked_at timestamp with time zone,
+    registered_position bigint NOT NULL,
+    urgent_position bigint NOT NULL,
+    work_position bigint NOT NULL,
+    todo_count bigint NOT NULL,
+    urgent_count bigint NOT NULL,
+    work_revenue jsonb NOT NULL,
+    display_revenue jsonb NOT NULL,
+    CONSTRAINT read_snapshot_product_list_items_display_revenue_check CHECK (public.so_read_revenue_valid(display_revenue)),
+    CONSTRAINT read_snapshot_product_list_items_registered_position_check CHECK ((registered_position > 0)),
+    CONSTRAINT read_snapshot_product_list_items_todo_count_check CHECK ((todo_count >= 0)),
+    CONSTRAINT read_snapshot_product_list_items_urgent_count_check CHECK ((urgent_count >= 0)),
+    CONSTRAINT read_snapshot_product_list_items_urgent_position_check CHECK ((urgent_position > 0)),
+    CONSTRAINT read_snapshot_product_list_items_work_position_check CHECK ((work_position > 0)),
+    CONSTRAINT read_snapshot_product_list_items_work_revenue_check CHECK (public.so_read_revenue_valid(work_revenue))
+);
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: read_snapshot_products; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6242,10 +6278,10 @@ CREATE TABLE public.read_snapshot_tokens (
     sort text,
     after_position bigint,
     request_fingerprint_version integer DEFAULT 1 NOT NULL,
-    CONSTRAINT read_snapshot_tokens_binding CHECK ((((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text])) AND (num_nonnulls(scope_token_id, request_digest, period_from, period_to, sort, after_position) = 0)) OR ((kind = 'product_sales'::text) AND (num_nonnulls(scope_token_id, after_position) = 0) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text])) AND (scope_token_id IS NOT NULL) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (((snapshot_id IS NULL) AND (after_position IS NULL)) OR ((snapshot_id IS NOT NULL) AND ((after_position IS NULL) OR (after_position >= 0)))) AND (((kind = ANY (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 0)))))),
+    CONSTRAINT read_snapshot_tokens_binding CHECK ((((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text])) AND (num_nonnulls(scope_token_id, request_digest, period_from, period_to, sort, after_position) = 0)) OR ((kind = ANY (ARRAY['product_sales'::text, 'product_list'::text])) AND (num_nonnulls(scope_token_id, after_position) = 0) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'product_list'::text])) AND (scope_token_id IS NOT NULL) AND (request_digest IS NOT NULL) AND (octet_length(request_digest) = 32) AND (((snapshot_id IS NULL) AND (after_position IS NULL)) OR ((snapshot_id IS NOT NULL) AND ((after_position IS NULL) OR (after_position >= 0)))) AND (((kind = ANY (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 3) AND (period_from < period_to) AND isfinite(period_from) AND isfinite(period_to)) OR ((kind <> ALL (ARRAY['listProducts'::text, 'listHomeProductSales'::text])) AND (num_nonnulls(period_from, period_to, sort) = 0)))))),
     CONSTRAINT read_snapshot_tokens_check CHECK ((isfinite(expires_at) AND (forget_at = (expires_at + '24:00:00'::interval)))),
     CONSTRAINT read_snapshot_tokens_fingerprint CHECK ((request_fingerprint_version = ANY (ARRAY[1, 2]))),
-    CONSTRAINT read_snapshot_tokens_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'listProducts'::text, 'listListingConnectionRows'::text, 'listHomeTasks'::text, 'listHomeDispatches'::text, 'listHomeProductSales'::text]))),
+    CONSTRAINT read_snapshot_tokens_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'product_list'::text, 'listProducts'::text, 'listListingConnectionRows'::text, 'listHomeTasks'::text, 'listHomeDispatches'::text, 'listHomeProductSales'::text]))),
     CONSTRAINT read_snapshot_tokens_scope_digest_check CHECK ((octet_length(scope_digest) = 32)),
     CONSTRAINT read_snapshot_tokens_sort_check CHECK ((sort = ANY (ARRAY['urgent_first'::text, 'registered'::text, 'work_priority'::text])))
 );
@@ -6282,8 +6318,8 @@ CREATE TABLE public.read_snapshots (
     CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
     CONSTRAINT read_snapshots_fingerprint CHECK ((((request_fingerprint_version = 1) AND (request_fingerprint_salt IS NULL)) OR ((request_fingerprint_version = 2) AND (request_fingerprint_salt IS NOT NULL) AND (octet_length(request_fingerprint_salt) = 32)))),
     CONSTRAINT read_snapshots_forget CHECK ((forget_at = (expires_at + '24:00:00'::interval))),
-    CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text]))),
-    CONSTRAINT read_snapshots_payload_boundary CHECK ((((payload_purged_at IS NULL) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, build_xid, mvcc_snapshot) = 6) AND (((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = 'sales'::text) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to))) AND (((kind = 'home'::text) AND (connection_token_id IS NOT NULL)) OR ((kind <> 'home'::text) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))) OR ((payload_purged_at IS NOT NULL) AND isfinite(payload_purged_at) AND (payload_purged_at >= expires_at) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, display_from, display_to, connection_token_id, connection_row_count, build_xid, mvcc_snapshot) = 0)))),
+    CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text, 'products'::text]))),
+    CONSTRAINT read_snapshots_payload_boundary CHECK ((((payload_purged_at IS NULL) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, build_xid, mvcc_snapshot) = 6) AND (((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = ANY (ARRAY['sales'::text, 'products'::text])) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to))) AND (((kind = ANY (ARRAY['home'::text, 'products'::text])) AND (connection_token_id IS NOT NULL)) OR ((kind <> ALL (ARRAY['home'::text, 'products'::text])) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))) OR ((payload_purged_at IS NOT NULL) AND isfinite(payload_purged_at) AND (payload_purged_at >= expires_at) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, display_from, display_to, connection_token_id, connection_row_count, build_xid, mvcc_snapshot) = 0)))),
     CONSTRAINT read_snapshots_visibility_digest_check CHECK ((octet_length(visibility_digest) = 32))
 );
 
@@ -8914,6 +8950,54 @@ ALTER TABLE ONLY public.read_snapshot_dispatches
 
 ALTER TABLE ONLY public.read_snapshot_dispatches
     ADD CONSTRAINT read_snapshot_dispatches_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_it_seller_id_snapshot_id_product_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_it_seller_id_snapshot_id_product_key UNIQUE (seller_id, snapshot_id, product_id);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_it_seller_id_snapshot_id_registe_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_it_seller_id_snapshot_id_registe_key UNIQUE (seller_id, snapshot_id, registered_position);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_it_seller_id_snapshot_id_urgent__key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_it_seller_id_snapshot_id_urgent__key UNIQUE (seller_id, snapshot_id, urgent_position);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_it_seller_id_snapshot_id_work_po_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_it_seller_id_snapshot_id_work_po_key UNIQUE (seller_id, snapshot_id, work_position);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_items_seller_id_snapshot_id_id_key UNIQUE (seller_id, snapshot_id, id);
 
 
 --
@@ -11600,7 +11684,7 @@ CREATE INDEX read_snapshot_coverage_parent ON public.read_snapshot_coverage USIN
 -- Name: read_snapshot_namespace; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX read_snapshot_namespace ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id, kind) WHERE (kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text]));
+CREATE UNIQUE INDEX read_snapshot_namespace ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id, kind) WHERE (kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'product_list'::text]));
 
 
 --
@@ -12847,6 +12931,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_dispatches FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_product_list_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
 
 
 --
@@ -16501,6 +16592,22 @@ ALTER TABLE ONLY public.read_snapshot_dispatches
 
 
 --
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_items_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_product_list_items
+    ADD CONSTRAINT read_snapshot_product_list_items_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: read_snapshot_products read_snapshot_products_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17669,6 +17776,13 @@ CREATE POLICY migration_owner ON public.read_snapshot_dispatches TO sellerorder_
 
 
 --
+-- Name: read_snapshot_product_list_items migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_product_list_items TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: read_snapshot_products migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -18037,6 +18151,12 @@ ALTER TABLE public.read_snapshot_dispatch_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.read_snapshot_dispatches ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: read_snapshot_product_list_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_product_list_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: read_snapshot_products; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -18278,6 +18398,15 @@ CREATE POLICY tenant_actor ON public.read_snapshot_dispatch_items TO sellerorder
 CREATE POLICY tenant_actor ON public.read_snapshot_dispatches TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
    FROM public.read_snapshots s
   WHERE ((s.seller_id = read_snapshot_dispatches.seller_id) AND (s.id = read_snapshot_dispatches.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_product_list_items tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_product_list_items TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_product_list_items.seller_id) AND (s.id = read_snapshot_product_list_items.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -18987,4 +19116,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261214160000'),
     ('20261219010000'),
     ('20261219030000'),
-    ('20261219040000');
+    ('20261219040000'),
+    ('20261219050000');

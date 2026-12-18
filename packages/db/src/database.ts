@@ -1208,6 +1208,23 @@ export interface ReadSnapshotDispatchesTable {
   delivered_at: ColumnType<Date | null, Date | null | undefined, never>;
 }
 
+export interface ReadSnapshotProductListItemsTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  product_id: ColumnType<string, string, never>;
+  product_name: ColumnType<string, string, never>;
+  normalized_name: ColumnType<string, string, never>;
+  last_checked_at: ColumnType<Date | null, Date | null | undefined, never>;
+  registered_position: ColumnType<string, string, never>;
+  urgent_position: ColumnType<string, string, never>;
+  work_position: ColumnType<string, string, never>;
+  todo_count: ColumnType<string, string, never>;
+  urgent_count: ColumnType<string, string, never>;
+  work_revenue: ColumnType<JsonValue, JsonValue, never>;
+  display_revenue: ColumnType<JsonValue, JsonValue, never>;
+}
+
 export interface ReadSnapshotProductsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
@@ -1247,7 +1264,7 @@ export interface ReadSnapshotTokensTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
   snapshot_id: ColumnType<string | null, string | null | undefined, never>;
-  kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
+  kind: ColumnType<"home" | "listing_connection_rows" | "product_sales" | "product_list" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", "home" | "listing_connection_rows" | "product_sales" | "product_list" | "listProducts" | "listListingConnectionRows" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales", never>;
   expires_at: ColumnType<Date, undefined, never>;
   forget_at: ColumnType<Date, undefined, never>;
   scope_digest: ColumnType<Buffer, undefined, never>;
@@ -1264,7 +1281,7 @@ export interface ReadSnapshotsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
   actor_user_id: ColumnType<string | null, string, never>;
-  kind: ColumnType<"home" | "sales" | "connection_rows", "home" | "sales" | "connection_rows", never>;
+  kind: ColumnType<"home" | "sales" | "connection_rows" | "products", "home" | "sales" | "connection_rows" | "products", never>;
   visibility_digest: ColumnType<Buffer | null, Buffer, never>;
   as_of: ColumnType<Date, undefined, never>;
   expires_at: ColumnType<Date, undefined, never>;
@@ -1828,6 +1845,7 @@ export interface Database {
   read_snapshot_coverage: ReadSnapshotCoverageTable;
   read_snapshot_dispatch_items: ReadSnapshotDispatchItemsTable;
   read_snapshot_dispatches: ReadSnapshotDispatchesTable;
+  read_snapshot_product_list_items: ReadSnapshotProductListItemsTable;
   read_snapshot_products: ReadSnapshotProductsTable;
   read_snapshot_tasks: ReadSnapshotTasksTable;
   read_snapshot_tokens: ReadSnapshotTokensTable;
