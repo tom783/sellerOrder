@@ -1256,24 +1256,29 @@ export interface ReadSnapshotTokensTable {
   period_to: ColumnType<Date | null, Date | null | undefined, never>;
   sort: ColumnType<"urgent_first" | "registered" | "work_priority" | null, "urgent_first" | "registered" | "work_priority" | null | undefined, never>;
   after_position: ColumnType<string | null, string | null | undefined, never>;
+  request_fingerprint_version: ColumnType<number, undefined, never>;
 }
 
 export interface ReadSnapshotsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
-  actor_user_id: ColumnType<string, string, never>;
+  actor_user_id: ColumnType<string | null, string, never>;
   kind: ColumnType<"home" | "sales" | "connection_rows", "home" | "sales" | "connection_rows", never>;
-  visibility_digest: ColumnType<Buffer, Buffer, never>;
+  visibility_digest: ColumnType<Buffer | null, Buffer, never>;
   as_of: ColumnType<Date, undefined, never>;
   expires_at: ColumnType<Date, undefined, never>;
-  work_from: ColumnType<Date, undefined, never>;
-  work_to: ColumnType<Date, undefined, never>;
+  work_from: ColumnType<Date | null, undefined, never>;
+  work_to: ColumnType<Date | null, undefined, never>;
   display_from: ColumnType<Date | null, Date | null | undefined, never>;
   display_to: ColumnType<Date | null, Date | null | undefined, never>;
   connection_token_id: ColumnType<string | null, string | null | undefined, never>;
   connection_row_count: ColumnType<string | null, undefined, never>;
-  build_xid: ColumnType<string, undefined, never>;
-  mvcc_snapshot: ColumnType<string, undefined, never>;
+  build_xid: ColumnType<string | null, undefined, never>;
+  mvcc_snapshot: ColumnType<string | null, undefined, never>;
+  request_fingerprint_salt: ColumnType<Buffer | null, Buffer, never>;
+  request_fingerprint_version: ColumnType<number, undefined, never>;
+  forget_at: ColumnType<Date, undefined, never>;
+  payload_purged_at: ColumnType<Date | null, undefined, never>;
 }
 
 export interface ReconsentCommandReceiptsTable {
