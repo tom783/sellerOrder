@@ -92,14 +92,17 @@ export function tokenCss(source: object): string {
   const boundary = tokens.get("layout.menu-collapse-below");
   // 화면 규칙은 CSS 소유 파일에 두고, 생성기는 승인 토큰의 미디어 경계만 전달한다.
   const responsive = boundary ? `@import "./work-menu-compact.css" (width < ${css(resolve(boundary.$value))});\n` : "";
-  return `/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */\n${responsive}:root {\n${lines.join("\n")}\n}\n`;
+  return `/* 토큰 원본에서 생성. pnpm tokens:generate <원본.json>으로 갱신합니다. */\n${responsive}:root {\n${lines.join("\n")}\n}\n`;
 }
 
+// 옛 design/ 토큰 원본은 12-20에 폐기됐다. 앱의 tokens.css는 고정 값이며, 새 원본이 생기면 경로를 넘겨 생성한다.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const source = process.argv.slice(2).find(arg => !arg.startsWith("--"));
+  if (!source) throw new Error("토큰 원본 경로가 필요합니다. 예: pnpm tokens:generate <원본.json>");
   const root = new URL("../", import.meta.url);
-  const generated = tokenCss(JSON.parse(await readFile(new URL("design/base.tokens.json", root), "utf8")));
+  const generated = tokenCss(JSON.parse(await readFile(source, "utf8")));
   const target = new URL("apps/web/app/tokens.css", root);
   if (process.argv.includes("--check")) {
-    if (await readFile(target, "utf8") !== generated) throw new Error("웹 토큰이 원본과 다릅니다. pnpm tokens:generate를 실행하세요.");
+    if (await readFile(target, "utf8") !== generated) throw new Error("웹 토큰이 원본과 다릅니다. pnpm tokens:generate <원본.json>을 실행하세요.");
   } else await writeFile(target, generated);
 }

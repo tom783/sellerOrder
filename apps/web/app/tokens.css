@@ -1,4 +1,4 @@
-/* design/base.tokens.json에서 생성. pnpm tokens:generate로 갱신합니다. */
+/* 앱이 소유하는 고정 토큰. 옛 디자인 토큰(12-20 폐기)으로 마지막에 생성한 값을 그대로 둔다. 새 디자인 토큰이 정해지면 바꾼다. */
 @import "./work-menu-compact.css" (width < 1182px);
 :root {
   --primitive-color-226247: #226247;

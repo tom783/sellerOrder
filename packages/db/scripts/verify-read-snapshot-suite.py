@@ -114,7 +114,7 @@ try:
         run(["pnpm", "--filter", "@sellerorder/db", "db:verify:retention:suite"])
         url = primary_url
         env.update(DATABASE_URL=url, DB_VERIFY_DATABASE_URL=url, PGDATABASE="sellerorder_verify_read")
-        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "tokens:check"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["pnpm", "build"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
+        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["pnpm", "build"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
             run(command)
 finally:
     if started:

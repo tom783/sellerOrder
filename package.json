@@ -27,7 +27,6 @@
     "test": "pnpm unit",
     "build": "pnpm -r --if-present build",
     "tokens:generate": "node scripts/web-tokens.ts",
-    "tokens:check": "node scripts/web-tokens.ts --check",
     "api:web-types": "node scripts/web-api-types.ts",
     "api:web-types:check": "node scripts/web-api-types.ts --check",
     "ci:e2e-smoke": "node scripts/e2e-smoke.ts"

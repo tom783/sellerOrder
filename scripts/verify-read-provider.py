@@ -96,7 +96,7 @@ try:
             run(command)
         url = primary
         env.update(DATABASE_URL=url, DB_VERIFY_DATABASE_URL=url, PGDATABASE="sellerorder_verify_readprovider")
-        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "tokens:check"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["npx", "--yes", "@redocly/cli@2.91.0", "lint", "docs/contracts/openapi.yaml", "--extends", "minimal"], ["pnpm", "build"], ["pnpm", "ci:web-build-smoke"], ["pnpm", "--filter", "@sellerorder/server", "runtime:smoke"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
+        for command in [["pnpm", "lint"], ["pnpm", "typecheck"], ["pnpm", "api:web-types:check"], ["pnpm", "audit", "--audit-level", "high"], ["bash", "scripts/ci/static.sh"], ["pnpm", "unit"], ["pnpm", "ci:integration"], ["pnpm", "ci:contract"], ["npx", "--yes", "@redocly/cli@2.91.0", "lint", "docs/contracts/openapi.yaml", "--extends", "minimal"], ["pnpm", "build"], ["pnpm", "ci:web-build-smoke"], ["pnpm", "--filter", "@sellerorder/server", "runtime:smoke"], ["python3", "scripts/ci/check-planning.py"], ["python3", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_*.py"], ["git", "diff", "--check"]]:
             run(command)
         run(["pnpm", "ci:e2e-smoke"], without_database=True)
     else:
