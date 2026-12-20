@@ -39,15 +39,10 @@ class ScopeTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]), DOCS_ONLY)
 
-    def test_web_token_source_is_code(self):
-        # scripts/web-tokens.ts 입력이 바뀌면 static·unit(웹 토큰 동기화 시험)이 돌아야 한다.
-        full = {'code': True, 'server': True, 'local': True, 'contract': True}
-        self.assertEqual(classify(['design/base.tokens.json']), full)
-        self.assertEqual(classify(['design/base.tokens.json', 'design/README.md', 'wiki/log.md']), full)
-
-    def test_web_token_lookalike_paths_stay_docs_only(self):
-        for path in ('design/base.tokens.json.bak', 'design/blocks/base.tokens.json', 'docs/base.tokens.json',
-                     'design/map.json', 'design/README.md'):
+    def test_design_folder_is_docs_only(self):
+        # 옛 design/(12-20 폐기)은 코드가 읽지 않는다. 토큰 원본을 바꾸거나 지워도 문서 전용이다.
+        for path in ('design/base.tokens.json', 'design/base.tokens.json.bak', 'design/blocks/base.tokens.json',
+                     'docs/base.tokens.json', 'design/map.json', 'design/README.md', 'DESIGN.md'):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]), DOCS_ONLY)
 
@@ -100,9 +95,9 @@ class ScopeOutputTest(unittest.TestCase):
         self.assertEqual(self.run_scope(['docs/contracts/openapi.yaml']),
                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'true'})
 
-    def test_web_token_source_output(self):
+    def test_design_token_source_output(self):
         self.assertEqual(self.run_scope(['design/base.tokens.json']),
-                         {'code': 'true', 'server': 'true', 'local': 'true', 'contract': 'true'})
+                         {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
 
     def test_other_docs_only_output(self):
         self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/API.md']),

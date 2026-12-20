@@ -10,10 +10,9 @@ import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "
 
 const root = new URL("../../../../", import.meta.url);
 describe("승인 토큰과 읽기 계약", () => {
-  it("웹 토큰 동기화: 승인 원본과 $root 제목·제품 제목·홈 흰 면 호환·상태색을 보존한다", () => {
-    const tokens = JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
+  it("앱 고정 토큰: $root 제목·제품 제목·홈 흰 면 호환·상태색을 보존한다", () => {
+    // 옛 design/ 토큰 원본은 12-20에 폐기됐다. tokens.css가 앱의 기준이며 아래 선언으로 렌더 값을 지킨다.
     const css = readFileSync(new URL("apps/web/app/tokens.css", root), "utf8");
-    expect(css).toBe(tokenCss(tokens));
     for (const role of ["color-text-heading", "typography-metric-head", "typography-metric-label", "typography-metric-unit", "typography-list-number", "effect-metric-card", "color-gradient-metric-end", "color-gradient-metric-header"])
       expect(css).toContain(`--${role}${role.startsWith("typography") ? "-font-family" : ""}:`);
     for (const role of ["bg-hover", "bg-pressed", "bg-canvas", "bg-panel", "bg-placeholder", "bg-nav", "bg-selected", "action-primary-bg", "action-primary-fg", "text-primary", "text-secondary", "text-selected", "text-on-nav", "text-disabled", "line-subtle", "line-control", "focus-ring", "icon-placeholder", "status-urgent-bg", "status-urgent", "status-warning", "status-info", "status-success"])
@@ -59,12 +58,15 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(tokenCss(source)).toContain("--alias: var(--easing);");
     expect(() => tokenCss({ duration: { $type: "duration", $value: { value: -1, unit: "ms" } } })).toThrow("duration 형식 오류");
     expect(() => tokenCss({ easing: { $type: "cubicBezier", $value: [0, 0, 2, 1] } })).toThrow("cubicBezier 형식 오류");
-    const tokens = JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
-    expect(tokenCss(tokens)).toContain("--primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);");
-    expect(tokenCss(tokens)).toContain('@import "./work-menu-compact.css" (width < 1182px);');
-    expect(tokenCss(tokens)).not.toContain(".work-shell");
-    tokens.primitive.size["1182"].$value.value = 1200;
-    expect(tokenCss(tokens)).toContain('@import "./work-menu-compact.css" (width < 1200px);');
+    const css = readFileSync(new URL("apps/web/app/tokens.css", root), "utf8");
+    expect(css).toContain("--primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);");
+    expect(css).toContain('@import "./work-menu-compact.css" (width < 1182px);');
+    expect(css).not.toContain(".work-shell");
+    const boundary = { primitive: { size: { "1182": { $type: "dimension", $value: { value: 1182, unit: "px" } } } }, layout: { "menu-collapse-below": { $type: "dimension", $value: "{primitive.size.1182}" } } };
+    expect(tokenCss(boundary)).toContain('@import "./work-menu-compact.css" (width < 1182px);');
+    expect(tokenCss(boundary)).not.toContain(".work-shell");
+    boundary.primitive.size["1182"].$value.value = 1200;
+    expect(tokenCss(boundary)).toContain('@import "./work-menu-compact.css" (width < 1200px);');
   });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));
