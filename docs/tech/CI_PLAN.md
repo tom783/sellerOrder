@@ -382,7 +382,7 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 
 | 위치 | 바뀐 것 | 근거 |
 |---|---|---|
-| 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | `design/base.tokens.json`을 `CODE_INPUTS`로 두어 문서 전용에서 제외(코드 변경과 같은 전체 검사). 코드가 읽는 design/ 파일과 목록 대조 시험 추가. 다른 문서 전용 동작은 그대로 | PR #78 문서 전용 오분류([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)), 시험 PR #79 run 49826767214·#80 run 49820910459(3절) |
+| 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | 옛 디자인(12-20 폐기) 토큰 원본을 `CODE_INPUTS`로 두어 문서 전용에서 제외(코드 변경과 같은 전체 검사). 코드가 읽는 옛 디자인(12-20 폐기) 파일과 목록 대조 시험 추가. 다른 문서 전용 동작은 그대로 | PR #78 문서 전용 오분류([run](https://github.com/tom783/sellerOrder/actions/runs/49819744204)), 시험 PR #79 run 49826767214·#80 run 49820910459(3절) |
 
 ### draft-9 → draft-10 — preflight 실행 신원 상태 구분 (T277-69)
 

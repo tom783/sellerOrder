@@ -26,7 +26,7 @@
   - 판매처·공급사 연동 제약 조사: [docs/research/CHANNEL_INTEGRATION.md](docs/research/CHANNEL_INTEGRATION.md)
   - 토스쇼핑·상품 목록 조사: [docs/research/TOSS_AND_PRODUCT_SYNC.md](docs/research/TOSS_AND_PRODUCT_SYNC.md) · 개발 총괄 실행 구조·AI ADR: [docs/adr/ADR-0003-runtime-ai-revision.md](docs/adr/ADR-0003-runtime-ai-revision.md)
   - 오너 결정 원문(12/12): [docs/decisions/OWNER_2026-12-12.md](docs/decisions/OWNER_2026-12-12.md)
-- 디자인 위키: [design/README.md](design/README.md) — 디자인 일을 시작할 때 먼저 읽는 한 장(주인 디자인 총괄) · 오너 디자인 피드백 원장: [design/feedback.md](design/feedback.md)
+- 디자인 결정표: [DESIGN.md](DESIGN.md) — 디자인 일을 시작할 때 먼저 읽는 한 장, 줄마다 값·이유·상태(주인 디자인 총괄, 옛 판은 12-20 폐기) · 오너 디자인 피드백 원장: [design/feedback.md](design/feedback.md)
 - 결정 기록: [wiki/decisions.md](wiki/decisions.md) · 위키 목차: [wiki/index.md](wiki/index.md)
 
 ## 외부 작업 경로
