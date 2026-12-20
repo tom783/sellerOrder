@@ -1,9 +1,64 @@
 # sellerOrder API 계약 — 웹·실행기·공급사 포털
 
-> 작업 T277-88 · API 판 `0.1.0-draft.14` · **R163 일반 상품 cursor 보강, 공동 구현·독립 검수는 별도**
+> 작업 T277-103 · API 판 `0.1.0-draft.15` · **DEC-040·041과 R172 보충 반영 초안, DB 교차 검토·독립 검수 대기**
 > R163 후속: 일반 listProducts는 최초 표시 집계·asOf를 독립 snapshot에 고정하고 최초900초/만료 판별24시간을 적용한다. homeFilter/homeSnapshot의 현재 표시 읽기와 구별한다. 근거와 실제 검증은 [공동 PR #103](https://github.com/tom783/sellerOrder/pull/103)·[공급자 기록](../verification/T277-88-read-provider.md)을 따른다.
 > R153 후속: SCR-05 snapshot·token의 독립 보존은 §16·17과 [후속 검증 기록](../verification/T277-90-scr05-snapshot-contract.md)을 따른다. 이 계약 PR을 먼저 병합하고 DB #101을 그 뒤에 병합한다.
 > 2026-12-19 · R145/R146 연결 read/job 범위·R141 보정 및 R146/R147 홈/판매 스냅샷 경계는 §17과 [현재 검증 기록](../verification/T277-90-home-task-target-scope.md)을 따른다. DEC-039 홈 거르기와 R139 BR-018 기본 홈 상품별 판매 금액·공급가 차감 읽기는 §17. R138 기획94 병합6639f08·R139 원장 결정을 소비하고 기존 기본 상품/홈·Dashboard.counts·Revenue 의미를 보존한다. 현재 [R139 포함 검증 기록](../verification/T277-85-home-product-sales.md)과 같은 PR head의 원격 CI를 대조한다. 이전 DEC-038/표시줄 §16·PR83 검증과 그룹 writer T277-79·공급처 양식 개방 조건은 유지한다.
+
+## 0. T277-103 공급사 조직·거래 연결 계약 초안
+
+> **기준 변경 감지 · 수렴 보류:** 착수 후 원격 main에 [기획 PR #112](https://github.com/tom783/sellerOrder/pull/112) 병합 `6dcab03e844f5397380a011f432b71c01805a714`가 추가되어 알림·송금·자동 발주 전환이 결정됐다. 이 초안의 해당 미정 표시는 지정 입력 `e0b3510` 기준이며 최신 기획의 미결 상태라는 뜻이 아니다. 코디네이터가 변경된 기준과 후속 범위를 조율하기 전 구현·병합을 보류한다.
+
+**기준:** [기획 PR #110](https://github.com/tom783/sellerOrder/pull/110) 병합 `e0b351025d422aa6c53e24d46471e38baecd54f2`의 DEC-040·041과 서비스 기획 총괄 **원장 R172 보충 결정(2026-12-20)**. 작업 시작 시 원격 main과 작업 공간 HEAD가 같은 판임을 확인했다. R172의 SERVICE_SPEC 투영 PR은 후속이다. OpenAPI가 wire 원본이며 이 절은 관련 옛 본문·표·예시보다 우선한다. DB 초안 [PR #113](https://github.com/tom783/sellerOrder/pull/113)은 R172에 맞춘 개정과 교차 검토가 남아 있어 저장·구현 승인이나 실제 동작 증거가 아니다.
+
+**사람·조직·세션:** 판매자와 공급사는 동일한 사람 계정과 필수 약관·개인정보 동의 흐름을 쓴다. 배포 카카오 및 로컬 시험 로그인은 기존 인증 흐름을 사용하며 비밀번호·유료 문자·PASS 인증은 추가하지 않는다. `submitSignupConsents`의 `signupIntent`는 `seller` 또는 `supplier`이며 생략은 기존 판매자다. 공급사 가입은 사람 신원과 동의만 만들고 seller·공급사 조직·거래 연결을 자동 생성하지 않는다. 조직 멤버십·현재 작업 조직·역할은 사람 신원과 별개다. `getSupplierSession`의 `principalId`, `memberships[]`, `currentOrganizationId`, `csrfToken`은 그 구분을 표현한다. 공급사 조직당 대표 1인만 초대 수락·연결 해제 가능하다. 세부의 추가 역할·권한은 확정하지 않는다.
+
+**초대·연결:** 판매자는 자기 `supplierId`에 만료 시각을 지정해 초대를 발급하고 일회성 토큰과 짧은 확인 코드를 전달한다. 기간 기본값은 정하지 않는다. 수락은 인증된 사람·유효한 토큰·코드·만료·미회수 상태를 함께 검사한다. 기존 조직은 현재 조직 대표가 수락하며 조직이 없는 사람은 `organizationId=null`과 조직명으로 수락할 때 조직 생성·대표 부여·거래 연결을 한 트랜잭션으로 처리한다. 기존 조직은 조직 ID와 `organizationName=null`을 쓴다. 성공·회수 즉시 토큰을 무효화하고 원 토큰·코드를 로그나 receipt에 저장하지 않는다. 발급 재생은 같은 초대만 반환하고 토큰·코드는 null이다. 판매자는 연결 상세에서 수락한 공급사 조직명·담당자를 확인한다. 연락처만 같다는 이유로 연결하지 않으며 수락 전에는 발주나 수취인 정보를 공개하지 않는다.
+
+**가시성:** 주문 수집 시각과 무관하게 연결 수락 뒤 시스템이 해당 활성 `connectionId`에 게시·전달한 발주 차수와 그 차수에 속한 클레임·반품만 보인다. 수락 전 수집된 주문도 수락 후 새 연결에 게시되면 보인다. 미가입 기본 파일로 이미 처리했거나 이전 발주로 생성·종료된 건과 이전 연결의 발주·송장 파일·회신·수취인 정보는 보이지 않는다. 상품·옵션을 발주 줄에 유지한다. 목록·직접 상세·파일 상태/내용·회신·receipt·재시도 모두 현재 판매자와 같은 판매자의 다른 공급사를 포함한 대상 귀속 및 현재 가시성을 다시 검사한다. 증명할 수 없으면 반환하지 않는다.
+
+**오래된 탭과 회수:** 공급사 쓰기는 `X-Working-Organization`을 화면 문맥으로 보내고 서버 세션의 현재 조직·활성 멤버십·권한과 대조한다. 다른 조직으로 전환된 세션의 옛 탭 쓰기는 409로 효과 없이 거절한다. 조직이 없는 사람의 최초 수락은 예외이며 기존 조직 수락은 화면 조직 문맥이 필수다. 휴대폰·PC는 각자 활성 세션이지만 어느 세션이 살아 있어도 거래 연결 회수는 즉시 업무 권한을 끊는다. 회수 뒤 열려 있던 탭의 다음 요청도 차단한다. 재연결은 새 연결 ID이며 과거 연결의 파일·발주·receipt를 되살리지 않는다. 열린 클레임·반품은 판매자가 직접 처리하고 판매자 화면·감사 이력은 기존 보존 정책을 따른다.
+
+**멱등·오류:** 공급사 거래 쓰기의 범위는 인증된 사람·불변 `connectionId`·operationId·`Idempotency-Key`다. 같은 키와 지문은 현재 인가 확인 뒤 원 접수 결과를 재생하며 다른 지문은 409다. 재연결은 별도 범위이고 옛 receipt는 새 연결에서 찾지 않는다. 401은 인증 실패, 403은 현재 권한 실패, 404는 타 조직·연결·대상을 가려 응답한다. 409는 조직 문맥 불일치·중복 충돌, 410은 만료, 412는 판 충돌, 422는 필드·업무 검증 실패다. 성공의 receipt는 공급사 회신 접수이며 판매처 반영·발송 완료를 뜻하지 않는다. 파일은 격리 검사 후 대상에 연결하고 서버 경유 다운로드 때마다 권한·연결·게시 대상·가림·만료를 확인한다. 엑셀은 행 단위 원자 처리와 부분 성공, 미성공 행 수정 후 재검증을 따른다.
+
+**지정 기준의 미정·호환성:** `e0b3510`에서는 알림, 송금, 자동 발주 시작 조건을 정하지 않았으며(이후 PR #112는 위 기준 변경 주의 참조), 가입·연결 수락을 자동 발주 시작으로 취급하지 않는다. 기존 판매자 API·소속은 유지하되 가입 요청 필드의 가산과 인증 성공 쿠키의 분기, 새 조직·거래 API 추가는 소비자 조정이 필요하다. 기존 `/portal/*`, `/batches/{batchId}/share`, `/batches/{batchId}/delivered`, `/batches/{batchId}/room-confirmation`, `/claims/{claimId}/message-share`, `/claims/{claimId}/message-sent`, `/claims/{claimId}/portal-link`, `/webhooks/kakao/share` 및 단발 grant DTO는 1단계 활성 OpenAPI에서 제거했다. 미가입 공급사에는 판매자의 기본 발주 파일 내려받기만 제공한다. 이전 웹·실행기 공유 호출, 공급사 링크 UI·파일·송장 import·mock, 공통 오류 처리 및 API 타입 생성 소비자는 후속 전환이 필요하다. `pnpm api:web-types`의 생성 파일은 이번 범위에서 수정하지 않는다. 계약 병합·DB 수렴·소비자 재생성·회귀 검증 전에 새 경로를 열지 않는다.
+
+**DB 교차 검토:** T277-102의 최종판과 ① 사람 신원·조직 멤버십·대표의 유일성 및 로그인별 현재 조직, ② 초대 비밀·만료·소비/회수 경합과 조직 생성·수락의 원자성, ③ 불변 연결 ID와 수락 후 발주 게시 귀속·재연결 분리, ④ 현재 인가와 발주·클레임·파일·receipt 복합 소속 및 회수 경합, ⑤ 송장 일괄 행 결과·실패/재시도·파일 수신/열람 감사·PII 가림, ⑥ 열린 클레임의 판매자 처리와 보존을 대조한다. 기존 DB의 user↔seller 1:1, portal_grants 및 seller/grant receipt 범위는 이 계약의 구현 증거가 아니다.
+
+### 새 operation 목록
+
+각 공급사 쓰기는 별도 설명된 최초 조직 없는 수락을 빼고 `X-Working-Organization`, CSRF, `Idempotency-Key`가 필수다. 판매자 쿠키 쓰기와 신원 쿠키 쓰기도 각각 CSRF·멱등키가 필수다. 구체 required 필드와 추가 오류는 OpenAPI를 따른다.
+
+| operationId | 메서드·경로 | 인증 | 필수 본문 | 성공 |
+| --- | --- | --- | --- | --- |
+| `getSupplierSession` | `GET /supplier/session` | SupplierSession | 없음 | 200 WorkingIdentitySession |
+| `switchSupplierOrganization` | `PUT /supplier/session/organization` | SupplierSession+SupplierCsrf | SwitchOrganizationInput | 200 WorkingIdentitySession |
+| `listSupplierSessions` | `GET /supplier/sessions` | SupplierSession | 없음 | 200 SupplierSessionPage |
+| `revokeSupplierSession` | `POST /supplier/sessions/{sessionId}/revoke` | SupplierSession+SupplierCsrf | 없음 | 204 본문 없음 |
+| `createSupplierInvitation` | `POST /suppliers/{supplierId}/invitations` | SellerSession+SellerCsrf | SupplierInvitationInput | 201 SupplierInvitationIssued |
+| `acceptSupplierInvitation` | `POST /supplier/invitations/{invitationId}/accept` | IdentitySession+IdentityCsrf 또는 SupplierSession+SupplierCsrf 또는 SellerSession+SellerCsrf | AcceptSupplierInvitationInput | 200 SupplierTradingConnection |
+| `revokeSupplierInvitation` | `POST /suppliers/{supplierId}/invitations/{invitationId}/revoke` | SellerSession+SellerCsrf | 없음 | 204 본문 없음 |
+| `revokeSupplierConnection` | `POST /suppliers/{supplierId}/connections/{connectionId}/revoke` | SellerSession+SellerCsrf | 없음 | 204 본문 없음 |
+| `revokeSupplierTradingConnection` | `POST /supplier/connections/{connectionId}/revoke` | SupplierSession+SupplierCsrf | 없음 | 204 본문 없음 |
+| `getSellerSupplierConnection` | `GET /suppliers/{supplierId}/connections/{connectionId}` | SellerSession | 없음 | 200 SupplierTradingConnection |
+| `listSupplierOrders` | `GET /supplier/connections/{connectionId}/orders` | SupplierSession | 없음 | 200 SupplierOrderPage |
+| `getSupplierOrder` | `GET /supplier/connections/{connectionId}/orders/{orderId}` | SupplierSession | 없음 | 200 SupplierOrder |
+| `confirmSupplierOrder` | `POST /supplier/connections/{connectionId}/orders/{orderId}/confirm` | SupplierSession+SupplierCsrf | SupplierOrderConfirmInput | 200 SupplierReceipt |
+| `submitSupplierTracking` | `POST /supplier/connections/{connectionId}/tracking` | SupplierSession+SupplierCsrf | SupplierTrackingInput | 200 SupplierReceipt |
+| `listSupplierClaims` | `GET /supplier/connections/{connectionId}/claims` | SupplierSession | 없음 | 200 SupplierClaimPage |
+| `getSupplierClaim` | `GET /supplier/connections/{connectionId}/claims/{claimId}` | SupplierSession | 없음 | 200 SupplierClaim |
+| `replySupplierClaim` | `POST /supplier/connections/{connectionId}/claims/{claimId}/reply` | SupplierSession+SupplierCsrf | SupplierClaimReplyInput | 200 SupplierReceipt |
+| `uploadSupplierFile` | `POST /supplier/connections/{connectionId}/files` | SupplierSession+SupplierCsrf | multipart(purpose, file) | 201 File |
+| `getSupplierFile` | `GET /supplier/connections/{connectionId}/files/{fileId}` | SupplierSession | 없음 | 200 File |
+| `getSupplierFileContent` | `GET /supplier/connections/{connectionId}/files/{fileId}/content` | SupplierSession | 없음 | 200 본문 없음 |
+| `createSupplierTrackingImport` | `POST /supplier/connections/{connectionId}/tracking-imports` | SupplierSession+SupplierCsrf | SupplierImportInput | 201 SupplierTrackingImport |
+| `getSupplierTrackingImport` | `GET /supplier/connections/{connectionId}/tracking-imports/{importId}` | SupplierSession | 없음 | 200 SupplierTrackingImport |
+| `commitSupplierTrackingImport` | `POST /supplier/connections/{connectionId}/tracking-imports/{importId}/commit` | SupplierSession+SupplierCsrf | SupplierOrderConfirmInput | 200 SupplierReceipt |
+| `getSupplierReceipt` | `GET /supplier/connections/{connectionId}/receipts/{receiptId}` | SupplierSession | 없음 | 200 SupplierReceipt |
+| `downloadBasicOrderFile` | `GET /batches/{batchId}/basic-order-file` | SellerSession | 없음 | 200 본문 없음 |
+| `correctSupplierTrackingImportRow` | `PUT /supplier/connections/{connectionId}/tracking-imports/{importId}/rows/{rowId}` | SupplierSession+SupplierCsrf | SupplierTrackingInput | 200 SupplierTrackingImport |
+
+**핵심 가치 끝 점검:** 발주·클레임 줄에 상품과 옵션을 유지하고 판매자 상품 중심 구조를 바꾸지 않는다. 일괄 송장 입력과 상품별 결과를 함께 유지하며 금액·이익의 의미는 변경하지 않는다. 화면별 실제 배치는 디자인 검수 대상이다.
 
 ## 1. 근거·판·범위
 
@@ -11,7 +66,7 @@
 
 원본은 `PROJECT.md`, `wiki/index.md`, `docs/CORE_VALUE.md`, `docs/FUNCTIONAL.md`, `docs/SERVICE_SPEC.md` 0~6절·부록 A~D, `docs/planning/index.json`, ADR-0001·0003·0004, 연구 `TOSS_AND_PRODUCT_SYNC.md`·`CHANNEL_INTEGRATION.md`다. 상태·전이 ID는 지정 커밋의 planning을 사용하고, r7 본문의 보강(기간·공급가·준비 수·직전 재조회 실패 선택·단일 공급처 세트·회수 링크)을 함께 적용했다. FUNCTIONAL의 남은 제안/미정 요약은 더 구체적인 r7 본문·확정 DEC로 판정했다. AI는 ADR-0004가 이전 ADR의 원격 MCP·API 키 선택안을 대체한다.
 
-토스쇼핑만 판매처 커넥터로 연다(DEC-001). 직접 입력·범용 엑셀·SNS는 `sales_sources`의 접수 경로이며 외부 API 판매처로 승격하지 않는다. 클레임 승인·거부·판매 취소·교환 재배송 쓰기는 판매자가 판매처에서 한다(DEC-014). sellerOrder는 조회·동기화·사실 기록만 한다. 상품 등록·가격 수정, 직원 초대·역할 편집, 재고·마진/정산, 환불 계산은 범위 밖이다. 판매자 화면/알림은 PC, 공급사 포털은 모바일 우선이다.
+토스쇼핑만 판매처 커넥터로 연다(DEC-001). 직접 입력·범용 엑셀·SNS는 `sales_sources`의 접수 경로이며 외부 API 판매처로 승격하지 않는다. 클레임 승인·거부·판매 취소·교환 재배송 쓰기는 판매자가 판매처에서 한다(DEC-014). sellerOrder는 조회·동기화·사실 기록만 한다. 상품 등록·가격 수정, 직원 초대·역할 편집, 재고·마진/정산, 환불 계산은 범위 밖이다. 판매자와 공급사 모두 PC·휴대폰에서 확인·처리한다(DEC-021 개정).
 
 기획의 확정 규칙과 **기술 수렴 제안**을 구분한다. API 경로·필드 형식은 이 초안의 제안 계약이며, `KG-*`가 붙은 저장/인증/수명 세부는 구현 승인 전 해소한다. YAML의 `x-known-gaps`, `x-db-source`, `x-db-status`, `x-state-transitions`, `x-screen-ids`, `x-fr-ids`가 동일 정보를 기계 판독 형태로 제공한다. T277-08 당시에는 구현·타입/클라이언트 생성·mock·운영 계정/실데이터·커밋/push/PR을 수행하지 않았다.
 
@@ -117,7 +172,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 
 ### 멱등·부분 성공·완료의 의미
 
-판매자·공급사·실행기·가입/재동의 제한 주체가 보내는 상태 변경 요청에는 `Idempotency-Key` UUID가 필요하다. 카카오 로그인 콜백은 브라우저에 묶인 일회용 `state`, 공유 웹훅은 공급자 이벤트 ID, 연결 해제 웹훅은 수신 중복 억제와 확실히 배정된 연결의 동일 종료 처리로 중복을 막는다. 연결 해제에는 공급자 사건 ID가 없다. 사용자 행동당 한 번 생성해 네트워크 재요청/오프라인 재전송에 재사용한다. 서버 범위는 인증된 seller+actor/grant/device+operationId+키, 지문은 경로 대상·의미 쿼리·입력·최초 버전·검증된 업로드 ID다. 인증 토큰/추적 ID는 의미 지문에 넣지 않는다. 같은 키/같은 지문은 해당 operation의 정제 재생 규칙에 따른 상태 코드·결과 참조 또는 동일 commandId다. createOrderForm은 같은201/공개 URL null, 동의 첫 성공204의 receipt 확인은200/쿠키 없음이 예외다. 다른 지문은 409 `IDEMPOTENCY_KEY_REUSED`다. 권한이 회수되거나 개인정보가 가려진 뒤 옛 PII 응답 본문을 재생하지 않고 현재 권한으로 참조를 투영한다.
+판매자·공급사·실행기·가입/재동의 제한 주체가 보내는 상태 변경 요청에는 `Idempotency-Key` UUID가 필요하다. 카카오 로그인 콜백은 브라우저에 묶인 일회용 `state`, 연결 해제 웹훅은 수신 중복 억제와 확실히 배정된 연결의 동일 종료 처리로 중복을 막는다. 연결 해제에는 공급자 사건 ID가 없다. 사용자 행동당 한 번 생성해 네트워크 재요청/오프라인 재전송에 재사용한다. 서버 범위는 인증된 seller+actor/grant/device+operationId+키, 지문은 경로 대상·의미 쿼리·입력·최초 버전·검증된 업로드 ID다. 인증 토큰/추적 ID는 의미 지문에 넣지 않는다. 같은 키/같은 지문은 해당 operation의 정제 재생 규칙에 따른 상태 코드·결과 참조 또는 동일 commandId다. createOrderForm은 같은201/공개 URL null, 동의 첫 성공204의 receipt 확인은200/쿠키 없음이 예외다. 다른 지문은 409 `IDEMPOTENCY_KEY_REUSED`다. 권한이 회수되거나 개인정보가 가려진 뒤 옛 PII 응답 본문을 재생하지 않고 현재 권한으로 참조를 투영한다.
 
 `command_receipts` 접수·현재 상태/CAS·업무 변경·후속 Job·`state_events`·`outbox_events`는 한 DB transaction(DB-TX-01)이다. 외부 HTTP 중 DB 잠금을 길게 유지하지 않는다. outbox는 적어도 한 번 전달될 수 있어 event/topic/수신자/업무 효과 ID로 중복을 억제한다. 미완료·외부 결과 미확인 명령을 TTL로 잊지 않는다. 종료 명령·오프라인 재전송·PC 재생의 정확 TTL은 KG-05/06이다.
 
@@ -131,7 +186,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | --- | --- | --- |
 | 대표 웹 | so_session Secure/HttpOnly/SameSite + 같은 출처 Origin + 쓰기 X-CSRF-Token. seller는 세션에서만. 역할은 대표 하나. | 가입을 마친 대표만 사용한다. 대표 아닌 주체 403 OWNER_REQUIRED, 타 테넌트 대상 404. 쿠키·토큰/자격 응답 캐시 no-store. |
 | Mac 실행기 | 대표의 1회 10분 코드 → Mac 키체인 키쌍/공개키 귀속 → nonce 서명 → 단기 token. seller/device/key generation/recovery epoch/scopes를 매 요청 검사. | 기본 5분 토큰·nonce/갱신 수치는 제안. 최소 버전은 새 인수에 검사, 유효 진행/확인 임대 결과는 수신. 회수/만료/옛 epoch/세대 결과는 업무 반영 거절. 비밀번호·쿠키·AI 자격 없음. |
-| 공급사 | 링크 capability(hash만 저장) + 등록 휴대폰 코드 확인 → so_portal 한정 cookie + X-Portal-CSRF-Token. | 발주 grant=seller/supplier/batch, 회수 grant=claim+item 하나. 인증 전 발주/수취인/전화 원문 없음. 사용자 입력 전화로 다른 사람 인증 못 함. OTP 비용/방식/TTL은 KG-01. |
+| 공급사 | 동일한 사람 계정과 필수 동의, `so_supplier` + `X-Supplier-CSRF-Token`. | 서버 현재 조직·멤버십·대표 역할 및 활성 거래 연결과 게시 대상을 매 요청 재검사한다. 초대 수락 전·연결 회수 후 업무 접근 불가. §0 참조. |
 | 구매자 주문서 | 링크 fragment capability를 UI에서 제거한 뒤 Authorization bearer로 전송. form이 고른 상품/옵션만. | 결제/등록 권한 없음. 자기 제출 ID 접수만, 다른 제출 열람·판매자/공급사 API 접근 불가. |
 | 재동의 제한 | so_reconsent + 같은 출처 Origin + X-Reconsent-CSRF-Token. 15분 절대 만료 제안. | 기존 user/seller에 묶인 활성 문서 읽기·필수 재동의만. 일반 seller 권한/가입·로그아웃 권한 없음, 새 seller 생성 없음. 저장은 T277-34 선행. |
 | 가입 대기 | so_signup + 같은 출처 Origin + X-Signup-CSRF-Token. 발급+15분 절대 만료. | 첫 가입 제출과 활성 문서 읽기만. 성공 교체 뒤에는 원 만료/회수 전 source receipt 한정 확인, seller 일반 API·logoutSeller 불가. |
@@ -146,7 +201,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | startKakaoLogin | 302, 거래 쿠키 so_kakao_flow | OIDC state/nonce hash와 같은 거래, 서버 발급+10분 절대 만료 |
 | completeKakaoLogin | 303, 작업 홈/가입/재동의 화면과 해당 쿠키 | code와 error 중 하나만, 일회 state·거래 쿠키·worker의 인가 코드 교환/ID 토큰 검증. 기존 seller 필수판 변경은 so_reconsent이며 일반 seller 권한 없음. 종료 중403 ACCOUNT_CLOSURE_PENDING, 귀속불명403 KAKAO_LINK_UNCONFIRMED |
 | getConsentDocuments | 200 ConsentContext | 유효하고 미교체인 signup/재동의 문맥만. purpose·현재 세 문서·전용 CSRF·원 expiresAt, no-store. owner/getSession/교체 proof로 조회 불가 |
-| submitSignupConsents | 최초204/쿠키, 기존 성공 receipt 확인200 ConsentReceiptResult/쿠키 없음 | security는 SignupSession+SignupCsrf 또는 SignupReplayProof+SignupCsrf 또는 SellerSession+SellerCsrf. 뒤 두 대안은 같은 user의 기존 receipt만 |
+| submitSignupConsents | 최초204/쿠키, 기존 성공 receipt 확인200 ConsentReceiptResult/쿠키 없음 | security는 SignupSession+SignupCsrf 또는 SignupReplayProof+SignupCsrf 또는 같은 user의 SellerSession+SellerCsrf, IdentitySession+IdentityCsrf, SupplierSession+SupplierCsrf. 후자의 네 대안은 기존 receipt만 |
 | submitReconsents | 최초204/기존 seller owner 쿠키, 기존 성공 receipt 확인200/쿠키 없음 | ReconsentSession+ReconsentCsrf 또는 ReconsentReplayProof+ReconsentCsrf 또는 SellerSession+SellerCsrf. 신규 전이는 첫 대안만, 기존 user/seller 유지 |
 | logoutSeller | 204, 현재 so_session 만료 | 현재 유효 owner-only. signup/재동의 제한 문맥은 거절. 카카오 연결·기기 등록 유지 |
 | requestAccountClosure | 202 AccountClosureReceipt, so_session 만료 | 현재 owner·CSRF·Origin·멱등키. 최초 유효 접수 시각 acceptedAt·purgeDueAt만, 완료/일반 명령 조회 권한 아님 |
@@ -164,6 +219,8 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력을 TTL 정각에 삭제하지 않는다. 연결 종료·명시 회수는 원 TTL보다 먼저 모든 제한 proof를 막는다. user→현재 연결→세션/제한 문맥→receipt 순 잠금 뒤 DB 시각·최종 권한을 다시 검사한다. R39에서 현 DDL의 정확 TTL·불변 필드/로그아웃 §3.5 문구·최신 배포판 경쟁 방지 보강이 필요하다고 확인했으며 구현 완료가 아니다.
 
 ### 활성 문서·첫 가입·기존 receipt
+
+> 아래는 기존 판매자 가입 이력이다. 공급사 가입의 현재 분기는 §0과 `submitSignupConsents`를 따른다.
 
 `GET /auth/consents`는 배포 서버 원본의 현재 세 문서 snapshot(version/content/required)을 반환한다. terms/privacyPolicy는 필수, productUpdates는 선택이다. 본문과 판은 함께 불변이며 활성판 교체는 snapshot 단위다. DB의 consent 사건/receipt는 제출 당시 이력이고 활성 registry가 아니다. 약관·처리방침 본문 출시 전 오너 확인은 유지한다. 읽기와 제출 사이 판이 바뀌면409 CONSENT_VERSION_CONFLICT, 이 경로로 최신판을 읽고 새 사용자 행동의 새 키로 제출한다. 첫 가입은 세 판을 검증하고 productUpdatesAccepted 생략=false, 재동의는 두 필수판만 검증한다.
 
@@ -217,19 +274,19 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 | 화면 | 호출 operationId |
 | --- | --- |
-| SCR-01 홈 | `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
+| SCR-01 홈 | `listHomeProductSales`, `getHomeSummary`, `listHomeTasks`, `listHomeDispatches`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markNotificationRead`, `prepareBatches`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
-| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate` |
-| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName` |
-| SCR-06 차수 상세/전송 | `cancelBatch`, `completeRunnerCommand`, `confirmKakaoRoom`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markBatchDelivered`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `receiveKakaoShareCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
-| SCR-07 공급사 포털 | `commitPortalTrackingImport`, `correctPortalTrackingRow`, `createPortalTrackingImport`, `getPortalBatch`, `getPortalFile`, `getPortalFileContent`, `getPortalReturn`, `getPortalTrackingImport`, `listDeliveryCompanies`, `requestPortalChallenge`, `requestPortalRenewal`, `submitPortalReply`, `submitPortalReturnReply`, `uploadPortalFile`, `verifyPortalChallenge` |
-| SCR-08 클레임 조회 | `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
+| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile` |
+| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile` |
+| SCR-06 차수 상세/전송 | `cancelBatch`, `completeRunnerCommand`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
+| SCR-07 공급사 포털 | `acceptSupplierInvitation`, `commitSupplierTrackingImport`, `confirmSupplierOrder`, `correctSupplierTrackingImportRow`, `createSupplierInvitation`, `createSupplierTrackingImport`, `downloadBasicOrderFile`, `getSellerSupplierConnection`, `getSupplierClaim`, `getSupplierFile`, `getSupplierFileContent`, `getSupplierOrder`, `getSupplierReceipt`, `getSupplierSession`, `getSupplierTrackingImport`, `listSupplierClaims`, `listSupplierOrders`, `listSupplierSessions`, `replySupplierClaim`, `revokeSupplierConnection`, `revokeSupplierInvitation`, `revokeSupplierSession`, `revokeSupplierTradingConnection`, `submitSupplierTracking`, `switchSupplierOrganization`, `uploadSupplierFile`, `listDeliveryCompanies` |
+| SCR-08 클레임 조회 | `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markNotificationRead`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
 | SCR-09 사람 확인 | `claimJob`, `completeRunnerCommand`, `focusHumanCheck`, `getCommand`, `getHumanCheck`, `getJob`, `getManualAction`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `listHumanChecks`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markNotificationRead`, `openSupplierPlatformLogin`, `reconcileJob`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestHumanCheck`, `resolveHumanCheck`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadRunnerEvidence` |
 | SCR-10 직접·엑셀·SNS 접수 | `acceptAIProposal`, `commitImport`, `confirmIntake`, `confirmIntakePayment`, `correctImportRow`, `createImport`, `createIntake`, `createListing`, `createOrderForm`, `createProduct`, `createSalesOption`, `discardIntake`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getIntake`, `getPublicOrderForm`, `getSalesOption`, `getSession`, `listAIProposals`, `listDeliveryCompanies`, `listIntakes`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `markNotificationRead`, `registerDesktopSubscription`, `rejectAIProposal`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult`, `submitPublicOrderForm`, `updateIntake`, `uploadFile` |
 | SCR-11 연결된 기기 | `claimAITask`, `claimJob`, `completeKakaoLogin`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getConsentDocuments`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `logoutSeller`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `receiveKakaoUnlinkCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestAccountClosure`, `revokeRunner`, `startKakaoLogin`, `streamNotifications`, `submitReconsents`, `submitSignupConsents`, `uploadRunnerEvidence` |
 | SCR-12 AI 연결 | `claimAITask`, `getAIStatus`, `getCommand`, `getSession`, `heartbeatRunner`, `listAIProposals`, `listAITasks`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `registerDesktopSubscription`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult` |
-| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost`, `getSupplierItemName`, `saveSupplierItemName` |
+| SCR-13 상품/옵션/판매처별 판매 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost` |
 
 SCR-12의 AI 켜기/끄기·예약·프로그램 선택·가짜 견본 시험·AI로 채우기는 실행기 **로컬 제어**다. 웹은 상태/대기/제안과 설치 안내를 보여 주며, 서버가 CLI를 깨우는 endpoint나 원격 예약 설정을 만들지 않는다(ADR-0004). 로컬 IPC/앱 열기 방식·호환 버전은 KG-07에서 수렴한다. AI 없이 직접 입력·주문/발주가 끝나야 한다.
 
@@ -257,7 +314,7 @@ WSS의 RunnerHint는 브라우저 Job 도착(jobs_available)과 연결 상태 �
 
 외부 쓰기 요청이 도달했는지 모호하거나 임대가 끊기면 결과확인필요다. `account_leases.external_write_uncertain`을 유지해 해당 계정 새 쓰기 선점을 막는다. DB fencing은 외부 사이트에서 옛 요청을 취소하지 못한다. 실행 정지 확인과 외부 재조회 뒤 이미 반영=완료, 미반영 확실+처음=동일 업무 키 1회 재실행, 여전히 모호=판매자 확인으로 간다. exactly-once 외부 효과를 보장하지 않는다(DB-TX-04). 최소 버전 미달은 새 인수만 거절하고 토큰/임대가 유효한 진행/확인 결과는 받는다. 회수·교체도 동일 drain 경계다.
 
-브라우저 기본 업무 창은 KST [08:00,22:00)다. 넓히기·좁히기·익일 종료를 지원하며 600회는 창 단위다. updateScheduleSettings는 시작=끝을 422 BUSINESS_WINDOW_START_EQUALS_END로 거절하고 기존 설정을 유지한다. 예정 브라우저 작업이 새 창 밖에 있으면 저장 후 200 ScheduleSettingsResult의 warnings에 BUSINESS_WINDOW_OUTSIDE_SCHEDULE을 담는다. 경고에는 점검·수집·전송 구분과 예정 시각이 포함되며 좁히기와 넓히기에 같은 경고를 사용한다. 변경한 업무 시간은 다음 창부터 적용하고 진행 중인 창의 사용량은 유지한다. 창 밖 읽기/세션 점검은 건너뛰고 다음 기존 예약의 조회 창으로 이어받는다. 창 밖 쓰기는 다음 창 시작이 긴급 기준보다 앞이면 이월, 아니면 예정 시각에 판매자 직접 예외다. 서버 API/파일 해석/포털/가림/PC 알림은 이 창 제한을 받지 않는다. 카카오 Excel 공유 창·AI 로컬 실행의 업무 창과 일반 브라우저 예산 분류는 기술 수렴에서 분리한다.
+브라우저 기본 업무 창은 KST [08:00,22:00)다. 넓히기·좁히기·익일 종료를 지원하며 600회는 창 단위다. updateScheduleSettings는 시작=끝을 422 BUSINESS_WINDOW_START_EQUALS_END로 거절하고 기존 설정을 유지한다. 예정 브라우저 작업이 새 창 밖에 있으면 저장 후 200 ScheduleSettingsResult의 warnings에 BUSINESS_WINDOW_OUTSIDE_SCHEDULE을 담는다. 경고에는 점검·수집·전송 구분과 예정 시각이 포함되며 좁히기와 넓히기에 같은 경고를 사용한다. 변경한 업무 시간은 다음 창부터 적용하고 진행 중인 창의 사용량은 유지한다. 창 밖 읽기/세션 점검은 건너뛰고 다음 기존 예약의 조회 창으로 이어받는다. 창 밖 쓰기는 다음 창 시작이 긴급 기준보다 앞이면 이월, 아니면 예정 시각에 판매자 직접 예외다. 서버 API/파일 해석/포털/가림/PC 알림은 이 창 제한을 받지 않는다. AI 로컬 실행의 업무 창과 일반 브라우저 예산 분류는 기술 수렴에서 분리한다. 카카오 Excel 공유 창은 1단계에서 제외한다.
 
 ### 연결별 설정·공급처 연락처·로그인 관측 (R43/R44·R53)
 
@@ -307,15 +364,9 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 
 수동 조치/자동 해소는 같은 exception 잠금/CAS로 직렬화한다. 자동 해소가 먼저면 낡은 전제412 또는 현재 해소 상태의409 INVALID_TRANSITION이며 새 효과를 만들지 않는다. 기존 receipt 재생도 현재 권한/상태를 투영하고 외부 효과를 반복하지 않는다. 클라이언트는 기존 getException 재조회로 상태/시각/이유를 받아 조치 화면을 닫지 않고 표시한다. 수동 조치가 먼저 담당중을 만들었어도 같은 범위 수집 성공 후 재검증하면 TRN-EXC-12로 해소한다. 같은 범위/다른 범위 성공·중복/경합·알림0은 SCN-EXC-07과 연결한 DB catalog/F-2 시험 선행이다.
 
-## 6. 공급사 링크·회신·오프라인
+## 6. 공급사 조직·거래 연결과 회신
 
-발주 알림은 링크와 발주 사실만. 등록 휴대폰 확인 뒤 그 판매자·공급처·차수만 열고 수취인은 안심번호 우선 온전히 보인다. `requestPortalChallenge`에 linkToken만 보내며 전화번호를 선택하지 못한다. `verifyPortalChallenge`가 scoped 쿠키를 발급한다. 코드 TTL/시도·세션 TTL·발송 업체는 KG-01이다. 링크 토큰은 URL fragment에서 초기 UI가 꺼내 Authorization/교환 요청에만 쓰고 URL·Referer·로그에 남기지 않는다.
-
-포털 `getPortalBatch` → `submitPortalReply`(명시적 행+expectedRevision+fact) 또는 송장 파일 격리→검증→행 수정→`commitPortalTrackingImport`다. 발주 확인·품절 사유·송장·출고 중지(이미 출고면 송장)·검수 이상(사진 필수)의 조건은 SupplierFact 스키마와 허용 전이로 검사한다. 공급사는 클레임 승인/거부/환불을 입력하지 않는다. 행별 접수 결과 `RowReceipt`는 success/duplicate/rejected를 구분한다. 원인·잠금·만료·버전은 재접수 때도 검사한다.
-
-송장반영중부터 그 상품주문 행은 `ROW_LOCKED`, 다른 행은 계속 입력 가능하다. 마지막 상품주문 종료 때 차수 전체 읽기 전용, 그때부터 7일 만료다. 만료는 410 `LINK_EXPIRED`, 권한 없음은 404/403이며 PII를 보내지 않는다. 원 링크를 다시 열지 않고 대표가 `createReturnPortalLink`로 해당 claim+상품주문 하나만 회수 링크를 만든다. 회수/도착/검수/사진만, **수취인 필드가 없는 PortalReturn**, 클레임 종결+7일이다. 종결 전 만료 시각은 null이며 무기한 보관 승인으로 해석하지 않는다. 카톡 Excel 공급처는 DEC-030 판매자 문구/회신 기록을 따른다.
-
-오프라인 입력은 grant/대상별 임시 보관하고 같은 Idempotency-Key로 재전송한다. reconnect 뒤 인증·만료·행 버전을 다시 조회한다. 성공 뒤 임시 본 제거, 409/412 충돌은 입력을 보존해 현재 값과 대조, 410은 자동 재전송을 멈추고 새 접근 요청을 안내한다. 만료·로그아웃·가림 이후 PII 캐시를 계속 열지 않도록 클라이언트 정리를 구현해야 하며 브라우저 저장 보안/정확 수명은 KG-01/06이다.
+현재 1단계 계약은 §0과 OpenAPI의 `x-supplier-organization-contract`다. 단발 링크·카카오 공유 및 그 인증·만료·회수 링크 경로는 1단계에서 제외한다. 공급사는 로그인한 사람과 현재 공급사 조직, 활성 거래 연결에 대한 권한으로 발주·송장·클레임과 파일을 처리한다. 오프라인 입력을 재전송해도 현재 조직·멤버십·역할·연결·대상 가시성 및 행 판을 다시 검사한다. 성공 행은 재등록하지 않고 충돌한 입력을 보존한다.
 
 ## 7. 토스 어댑터·카카오 경계
 
@@ -330,13 +381,13 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | claim.read | claim-groups/claims/detail + 주문 상태 취소 감지. 빈 items여도 hasNext면 계속, 중복 묶음 제거. | 정기 목록 15분 하한, 지금 확인은 상품주문 1건 60초 하한. 토스 반영 시차 동안 기존 상태 유지. |
 | product.list | products/v2, product-items/grouped-by-products 및 상세, 전체 읽기 비교. | 옵션 ID 유지는 PoC 전 보조 값, 옵션 문자열 변경은 재확인. 웹 판매처 가격/상태 쓰기 없음. |
 | supplier.upload/tracking | 공급사 플랫폼 공식 API가 검증된 경우만 worker. | API 없으면 등록 Mac의 공급사 플랫폼 전용 브라우저, 안 되면 판매자 직접 파일. 1단계 브라우저 예시는 토스가 아닌 공급사 플랫폼. |
-| kakao_excel/AI | 서버는 공급처 양식·대상 참조/가린 AI 일감·결과 검증만. | Mac 공유 창+판매자 방 선택/보냈어요, AI는 판매자 버튼·로컬 예약·도구 0개. 카톡 앱 자동 조작/서버 AI 호출 없음. |
+| AI | 서버는 가린 AI 일감·결과 검증만. | AI는 판매자 버튼·로컬 예약·도구 0개. 옛 카톡 엑셀 공유는 1단계 제외. |
 
 발주 전송과 송장 반영 직전에는 취소·클레임·원 주문 상태를 재조회한다. 발주 재조회 실패는 해당 판매처 주문만 제외/다음 차수다. r7 BR-005 당일 기한 예외는 `decidePreflightFailure`의 다시 확인 1회/확인 없이 보내기(대표 위험 선택·시각 감사)/다음 차수이며, 미선택은 이월이다. 차수 이미 전송이면 같은 공급처 지금 발주로 처리한다. **알려진 취소·열린 클레임·송장 직전 재조회는 이 예외로 우회하지 않는다.** 전송 freeze와 외부 호출 사이 취소 경합은 없앨 수 없고 늦게 발견하면 출고 중지/긴급 경로로 보낸다.
 
 토스 HTTP 200도 resultType/FAIL 및 ErrorType/errorCode의 TOO_MANY_REQUEST를 검사한다. HTTP 상태만 성공 판정하지 않는다. 401 한 번 갱신 실패는 재인증필요, 외부 제한/시간 초과 쓰기는 미도달을 가정하지 않고 재조회 먼저다. 외부 호출 수치는 연구의 문서 정보며 P3 실제 적용 확인 전 보장하지 않는다.
 
-카카오 링크 공유는 판매자 클릭 SDK→콜백이다. 공식 `Authorization: KakaoAK`, `X-Kakao-Resource-ID`, `CHAT_TYPE/HASH_CHAT_ID`와 서버 발급 만료 share_attempt를 검사해 영속 접수한 뒤 3초 내 2xx. 콜백 중복/지난 시도는 현재 차수 상태를 바꾸지 않는다. 방 타입/비교용 ID만 있고 방 이름은 없으므로 이름 표시를 지어내지 않는다. PC 콜백 실동작은 KG-04. 근거: [카카오 공유 웹훅 명세](https://developers.kakao.com/docs/ko/kakaotalk-share/callback), [SDK 콜백 설정](https://developers.kakao.com/docs/ko/kakaotalk-share/js-link#webhook), 2026-12-13 공식 문서 재확인. 이 문단은 문서상 인증/응답 요건의 대조이며 실기 성공 증거가 아니다.
+**이력(DEC-041에 따라 1단계 제외):** 카카오 링크 공유는 판매자 클릭 SDK→콜백이었다. 공식 `Authorization: KakaoAK`, `X-Kakao-Resource-ID`, `CHAT_TYPE/HASH_CHAT_ID`와 서버 발급 만료 share_attempt를 검사해 영속 접수한 뒤 3초 내 2xx. 콜백 중복/지난 시도는 현재 차수 상태를 바꾸지 않는다. 방 타입/비교용 ID만 있고 방 이름은 없으므로 이름 표시를 지어내지 않는다. PC 콜백 실동작은 KG-04. 근거: [카카오 공유 웹훅 명세](https://developers.kakao.com/docs/ko/kakaotalk-share/callback), [SDK 콜백 설정](https://developers.kakao.com/docs/ko/kakaotalk-share/js-link#webhook), 2026-12-13 공식 문서 재확인. 이 문단은 문서상 인증/응답 요건의 대조이며 실기 성공 증거가 아니다.
 
 ## 8. PC 알림·파일·개인정보 수명
 
@@ -352,23 +403,25 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 ## 9. 화면 필드 → DB 대응
 
+> 아래 표는 기존 판매자 계약의 역사적 대응이다. 공급사 신원·연결·게시·파일·receipt의 현재 저장 대응은 §0의 T277-102 교차 검토 전제이며 과거 grant 표기는 현재 권한 근거가 아니다.
+
 기존 표는 DB draft.2에서 작성한 baseline이며 G09 저장 설계는 T277-17 소유다. 이 판은 세 GAP에 DB draft.6/R39, 추가 지정 A·B·C·H·I에 R42/R43/R44/R45 외부 표현과 저장 선행 조건을 반영한다. 현 저장 원본과 후속 요구를 구분하며 API DTO 이름을 새 DB 열의 존재 근거로 쓰지 않는다. 아래 기존 화면 대응은 역사 baseline으로 보존한다.
 
 | 화면 | 표시/입력 DTO | 실제 열·파생 경로 |
 | --- | --- | --- |
-| SCR-01 | Dashboard, Product, Exception, Preparation, Revenue, Batch | products→sale_options→승인 mapping_rules→sales_listings; exceptions/exception_targets; purchase_orders/po_lines/po_exclusions; DB-INVARIANT-07~12 파생 |
-| SCR-02 | OrderItem 상태 3축·수취인·송장·Activity | orders→order_items→활성 fulfillment_runs, claims, order_recipients, shipments/current_shipment_id, state_events/job_attempt_events |
-| SCR-03 | Connection 능력·만료·IP·PairingCode | channel_connections/connection_operations; credential_ref 존재만; runner_registrations/runner_devices; 고정 출구 IP는 인프라 설정(업무 DB 열 아님) |
-| SCR-04 | ScheduleSettings, Supplier, File | product_schedules/schedule_slots/schedule_occurrences; execution_windows; suppliers/supplier_connections; file_assets. 전역 기본값·연락처 상세는 KG-06 |
-| SCR-05 | Listing, MappingSuggestion, SalesOption, Preparation | sales_listings→mapping_rules.sale_option_id→sale_options.product_id; option_components/skus; suppliers/product_schedules; SKU/공급처/시각 옵션 줄 원자 저장 |
-| SCR-06 | Batch, BatchLine, ShareAttempt, File | purchase_orders→po_lines/po_assignments/po_exclusions; delivery_attempts.confirmation_kind/provider_event_id/room_fingerprint; file_assets/asset_order_items |
-| SCR-07 | PortalAccess/Batch/Line/Return, ReplyRow | portal_grants(supplier_id, batch_id 또는 claim_id+order_item_id, purpose, locked_at, expires_at); fulfillment_runs.portal_locked_at; supplier_replies. 회수 DTO는 PII 없음 |
-| SCR-08 | Claim·SupplierFact·회수/검수·환불 원문 | claims(cancel_state/return_state, external_status_raw, deadline_at, closed_at, replacement_run_id); supplier_replies/result/reason/shipment/photo. 회수 송장/환불 snapshot 세부 KG-06 |
-| SCR-09 | HumanCheck, JobLease, ManualAction | jobs.state 및 account_leases/job_attempts/job_attempt_events; state_events/outbox. 관문 대기/수동 표현 상세 저장 KG-06 |
-| SCR-10 | OrderFormListing·PublicSubmissionLine·PublicSubmission | order_forms/order_form_lines의 listing·option·position이 기존 원본. 동일 제출 transaction의 현재 mapping/소속/판매 가능성 재검사·접수 선택 원본 불변/FK는 T277-35 추가 |
-| SCR-11 | ConsentContext·ConsentReceiptResult·ReconsentSubmission·AccountClosureReceipt/Status | signup/owner·receipt·동의 사건·연결/inbox/종료 단계는 DB §6.5·6.6. 활성판은 배포 서버. 정확 TTL/최초 유효 효력·제한 재동의 문맥/receipt/CAS는 T277-34 추가 |
-| SCR-12 | AIStatus·AITask·제안, 로컬 제어 | ai_tasks/ai_submissions; 기기/일감 소유 범위; enabled/program/schedule/사용량은 로컬 상태 읽기 보고(서버 저장 상세 KG-06), 원자 인수 KG-07 |
-| SCR-13 | SupplyCost·Revenue | 현재 option_cost_versions는 숫자 이력 원본. value/cleared 저장 후보·경계/CAS/reader는 T277-36 추가, 아직 현행 x-db-source로 단정하지 않음 |
+| SCR-01 | `listHomeProductSales`, `getHomeSummary`, `listHomeTasks`, `listHomeDispatches`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markNotificationRead`, `prepareBatches`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
+| SCR-02 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
+| SCR-03 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
+| SCR-04 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile` |
+| SCR-05 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile` |
+| SCR-06 | `cancelBatch`, `completeRunnerCommand`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
+| SCR-07 | `acceptSupplierInvitation`, `commitSupplierTrackingImport`, `confirmSupplierOrder`, `correctSupplierTrackingImportRow`, `createSupplierInvitation`, `createSupplierTrackingImport`, `downloadBasicOrderFile`, `getSellerSupplierConnection`, `getSupplierClaim`, `getSupplierFile`, `getSupplierFileContent`, `getSupplierOrder`, `getSupplierReceipt`, `getSupplierSession`, `getSupplierTrackingImport`, `listSupplierClaims`, `listSupplierOrders`, `listSupplierSessions`, `replySupplierClaim`, `revokeSupplierConnection`, `revokeSupplierInvitation`, `revokeSupplierSession`, `revokeSupplierTradingConnection`, `submitSupplierTracking`, `switchSupplierOrganization`, `uploadSupplierFile`, `listDeliveryCompanies` |
+| SCR-08 | `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markNotificationRead`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
+| SCR-09 | `claimJob`, `completeRunnerCommand`, `focusHumanCheck`, `getCommand`, `getHumanCheck`, `getJob`, `getManualAction`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `listHumanChecks`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markNotificationRead`, `openSupplierPlatformLogin`, `reconcileJob`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestHumanCheck`, `resolveHumanCheck`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadRunnerEvidence` |
+| SCR-10 | `acceptAIProposal`, `commitImport`, `confirmIntake`, `confirmIntakePayment`, `correctImportRow`, `createImport`, `createIntake`, `createListing`, `createOrderForm`, `createProduct`, `createSalesOption`, `discardIntake`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getIntake`, `getPublicOrderForm`, `getSalesOption`, `getSession`, `listAIProposals`, `listDeliveryCompanies`, `listIntakes`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `markNotificationRead`, `registerDesktopSubscription`, `rejectAIProposal`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult`, `submitPublicOrderForm`, `updateIntake`, `uploadFile` |
+| SCR-11 | `claimAITask`, `claimJob`, `completeKakaoLogin`, `createPairingCode`, `createRunnerChallenge`, `getAIStatus`, `getActivity`, `getCommand`, `getConnection`, `getConsentDocuments`, `getJob`, `getRunnerBudgets`, `getRunnerFile`, `getRunnerFileContent`, `getSession`, `getSupplierPlatformConnection`, `heartbeatRunner`, `issueRunnerToken`, `listAITasks`, `listActivities`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunners`, `logoutSeller`, `markNotificationRead`, `openRunnerHintChannel`, `openSupplierPlatformLogin`, `pairRunner`, `receiveKakaoUnlinkCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `renewJobLease`, `reportJobProgress`, `requestAccountClosure`, `revokeRunner`, `startKakaoLogin`, `streamNotifications`, `submitReconsents`, `submitSignupConsents`, `uploadRunnerEvidence` |
+| SCR-12 | `claimAITask`, `getAIStatus`, `getCommand`, `getSession`, `heartbeatRunner`, `listAIProposals`, `listAITasks`, `listNotifications`, `listProducts`, `listRunners`, `markNotificationRead`, `registerDesktopSubscription`, `removeDesktopSubscription`, `reportAIFailure`, `streamNotifications`, `submitAIResult` |
+| SCR-13 | `createIntake`, `createListing`, `createProduct`, `createSalesOption`, `getCommand`, `getOrder`, `getProduct`, `getSalesOption`, `getSession`, `listBatches`, `listClaims`, `listExceptions`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listOrders`, `listProductOptions`, `listProducts`, `markNotificationRead`, `prepareBatches`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplyCost` |
 
 ### DTO 필드별 실제 칼럼·파생식
 
@@ -687,49 +740,6 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | Activity.verificationAt | job_targets.observed_at/fulfillment_runs.dispatched_confirmed_at | 대응/파생 |
 | Activity.evidenceFileIds | job_attempt_events.masked_evidence_asset_id | 대응/파생 |
 | Activity.traceId | state_events.correlation_id | 대응/파생 |
-| PortalBatch.batchId | portal_grants.batch_id → purchase_orders.id | 대응/파생 |
-| PortalBatch.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
-| PortalBatch.supplierName | portal_grants.supplier_id → suppliers.name | 대응/파생 |
-| PortalBatch.sellerName | 인증된 seller_id → sellers.name | 대응/파생 |
-| PortalBatch.scheduledAt | purchase_orders.scheduled_at | 대응/파생 |
-| PortalBatch.confirmationDueAt | purchase_orders.confirmation_due_at | 대응/파생 |
-| PortalBatch.state | purchase_orders.state | 대응/파생 |
-| PortalBatch.readOnly | portal_grants.locked_at 또는 purchase_orders.locked_at | 대응/파생 |
-| PortalBatch.expiresAt | portal_grants.expires_at | 대응/파생 |
-| PortalBatch.lines | grant 소속 po_lines→fulfillment_runs/order_items→PortalLine | 대응/파생 |
-| PortalLine.orderItemId | po_lines.order_item_id | 대응/파생 |
-| PortalLine.revision | order_items.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
-| PortalLine.productName | po_lines.product_snapshot | 대응/파생 |
-| PortalLine.optionName | po_lines.option_snapshot | 대응/파생 |
-| PortalLine.quantity | po_lines.quantity | 대응/파생 |
-| PortalLine.recipient | 권한 grant 확인 뒤 order_recipients 투영 | 대응/파생 |
-| PortalLine.deliveryMemo | order_recipients.encrypted_memo 복호화/가림 | 대응/파생 |
-| PortalLine.dueAt | order_items.dispatch_due_at | 대응/파생 |
-| PortalLine.fulfillmentState | fulfillment_runs.state | 대응/파생 |
-| PortalLine.writeLocked | fulfillment_runs.portal_locked_at / 송장반영중 이후 상태 | 대응/파생 |
-| PortalLine.tracking | current_shipment_id → shipments | 대응/파생 |
-| PortalReturn.claimId | portal_grants.claim_id | 대응/파생 |
-| PortalReturn.orderItemId | portal_grants.order_item_id | 대응/파생 |
-| PortalReturn.revision | claims.version | 대응/파생 |
-| PortalReturn.productName | order_items.name_snapshot | 대응/파생 |
-| PortalReturn.optionName | order_items.option_snapshot | 대응/파생 |
-| PortalReturn.quantity | order_items.quantity | 대응/파생 |
-| PortalReturn.reason | claims 사유 저장 상세 KG-06 | 수렴 필요 |
-| PortalReturn.collectionTracking | 회수 송장 저장 상세 KG-06 | 수렴 필요 |
-| PortalReturn.returnState | claims.return_state | 대응/파생 |
-| PortalReturn.inspection | supplier_replies.result | 대응/파생 |
-| PortalReturn.photoFileIds | supplier_replies.photo_asset_id | 대응/파생 |
-| PortalReturn.expiresAt | portal_grants.expires_at=claims.closed_at+7일; 종결 전 null | 대응/파생 |
-| PortalAccess.grantId | portal_grants.id | 대응/파생 |
-| PortalAccess.sellerName | sellers.name(인증 뒤) | 대응/파생 |
-| PortalAccess.supplierName | suppliers.name(인증 뒤) | 대응/파생 |
-| PortalAccess.kind | portal_grants.purpose(order/return) 표시 변환 | 대응/파생 |
-| PortalAccess.batchId | portal_grants.batch_id | 대응/파생 |
-| PortalAccess.claimId | portal_grants.claim_id | 대응/파생 |
-| PortalAccess.orderItemId | portal_grants.order_item_id | 대응/파생 |
-| PortalAccess.expiresAt | portal_grants.expires_at | 대응/파생 |
-| PortalAccess.readOnly | portal_grants.locked_at + 대상 상태 | 대응/파생 |
-| PortalAccess.csrfToken | scope-bound 세션 보안 값. DB 열 미복제 | 대응/파생 |
 | RunnerBudget.accountId | execution_scopes.id(판매처/공급사 계정 XOR) | 대응/파생 |
 | RunnerBudget.windowStart | browser_budget_windows.window_started_at | 대응/파생 |
 | RunnerBudget.windowEnd | browser_budget_windows.window_ends_at | 대응/파생 |
@@ -803,10 +813,10 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 
 | ID | 남은 사실/미정 | 영향 화면/operation | 담당 | 수렴 전 조건 |
 | --- | --- | --- | --- | --- |
-| KG-01 <a id="kg-01"></a> | 포털 OTP·휴대폰 확인 업체/비용·실제 본인 확인 강도·코드 시도/세션 TTL·오프라인 임시 입력 정리 | SCR-07; requestPortalChallenge/verifyPortalChallenge/포털 파일·회신 | 인프라·API | 링크·등록 번호·grant 범위는 확정. OTP 5분/5회 등은 제안으로만 유지. 업체/P3 권한·만료·offline 음성 시험. |
+| KG-01 <a id="kg-01"></a> | 옛 포털 OTP 경로는 DEC-041로 1단계 제외; 공급사 조직 인증·권한은 §0 | SCR-07; §0의 조직·연결·파일·회신 | 인프라·API | 단발 링크 본인 확인은 새 공급사 인증의 근거로 사용하지 않는다. 현재 조직·연결·offline 음성 시험 필요. |
 | KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout 실측·승인된 R45~R48 읽기 상한/만료 전이의 실제 DB/F-2 구현 검증, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 임대/확인 수치5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
 | KG-03 <a id="kg-03"></a> | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
-| KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
+| KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; 기존 공유 경로는 1단계 제외, retryBatchDelivery는 새 정책에 맞춘 별도 수렴 필요 | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
 | KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
 | KG-06 <a id="kg-06"></a> | G09-D/E/F/G/J/K/L 등 저장/표현 잔여 | §9 baseline, T277-17 후속 | API·DB·풀스택 | A/B/C/H/I 외부 계약은 R43·R44·R45로 교정했으나 해당 저장/실제 시험은 KG-12로 분리. 나머지 G09 전체 해소를 선언하지 않음. |
 | KG-07 <a id="kg-07"></a> | AI 원자 인수 저장, 로컬 IPC·설정 화면 열기·미확인 CLI 제약 | SCR-05/10/11/12; claimAITask/submitAIResult | API·DB·개발 총괄 | TECH_REVIEW X-4에서 claimAITask 원자 인수를 채택했다. 인수 기기·시도·세대·만료 저장 형태는 C-03 DB 보강 대상이다. 제출 UUID 멱등은 인수와 구분한다. |
@@ -895,6 +905,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 
 ## 12. operation·필드·전이 원본 대조
 
+> 아래 표는 기존 계약의 이력이다. 공급사·단발 링크·카카오 공유에 관한 기존 서술은 §0 및 개정 OpenAPI가 대체하며 새 1단계 경로의 원본은 §0 표다.
+
 각 operation의 인증은 §3과 아래 actor, 필드/required는 요청·응답 schema로 연결한다. YAML은 모든 operation에 x-fr-ids/x-screen-ids와 상태 변경의 멱등·허용 전이·guard·오류를 함께 담았다. 공통 오류(400/401/403/404/429/503, 변경 409/410/412/422/428)는 공통 규칙, 개별 오류는 x-error-codes다. 아래 표는 같은 정의로 작성해 이름/형식/코드를 이중 편집하지 않았다.
 
 | operationId | method/path | actor | 요청 schema | 성공 응답 |
@@ -955,17 +967,11 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | dispatchBatches | POST /batches/dispatch | owner | object | 202:CommandReceipt |
 | cancelBatch | POST /batches/{batchId}/cancel | owner | object | 200:Batch |
 | retryBatchDelivery | POST /batches/{batchId}/retry | owner | object | 202:CommandReceipt |
-| prepareBatchShare | POST /batches/{batchId}/share | owner | 없음 | 201:ShareAttempt |
-| markBatchDelivered | POST /batches/{batchId}/delivered | owner | object | 200:Batch |
-| confirmKakaoRoom | POST /batches/{batchId}/room-confirmation | owner | object | 200:Batch |
 | listClaims | GET /claims | owner | 없음 | 200:ClaimPage |
 | getClaim | GET /claims/{claimId} | owner | 없음 | 200:Claim |
 | syncClaim | POST /claims/{claimId}/sync | owner | 없음 | 202:CommandReceipt |
 | recordClaimSupplierFact | POST /claims/{claimId}/supplier-facts | owner | SupplierFact | 200:Claim |
-| prepareClaimMessage | POST /claims/{claimId}/message-share | owner | object | 201:ShareAttempt |
-| markClaimMessageSent | POST /claims/{claimId}/message-sent | owner | object | 200:Claim |
 | recordReturnHandling | POST /claims/{claimId}/return-handling | owner | object | 200:Claim |
-| createReturnPortalLink | POST /claims/{claimId}/portal-link | owner | 없음 | 201:ShareAttempt |
 | listExceptions | GET /exceptions | owner | 없음 | 200:ExceptionPage |
 | getException | GET /exceptions/{exceptionId} | owner | 없음 | 200:Exception |
 | beginException | POST /exceptions/{exceptionId}/begin | owner | 없음 | 200:Exception |
@@ -985,12 +991,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | getSupplierItemName | GET /sales-options/{salesOptionId}/supplier-item-names/{supplierId} | owner | 없음 | 200:SalesOptionSupplierItemName |
 | saveSupplierItemName | PUT /sales-options/{salesOptionId}/supplier-item-names/{supplierId} | owner | object | 200:SalesOptionSupplierItemName |
 | uploadFile | POST /files | owner | object | 201:File |
-| uploadPortalFile | POST /portal/files | portal | object | 201:File |
 | uploadRunnerEvidence | POST /runner/files | runner | object | 201:File |
 | getFile | GET /files/{fileId} | owner | 없음 | 200:File |
 | getFileContent | GET /files/{fileId}/content | owner | 없음 | 200:string |
-| getPortalFile | GET /portal/files/{fileId} | portal | 없음 | 200:File |
-| getPortalFileContent | GET /portal/files/{fileId}/content | portal | 없음 | 200:string |
 | getRunnerFile | GET /runner/files/{fileId} | runner | 없음 | 200:File |
 | getRunnerFileContent | GET /runner/files/{fileId}/content | runner | 없음 | 200:string |
 | createImport | POST /imports | owner | object | 201:Import |
@@ -1039,20 +1042,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | claimAITask | POST /ai-tasks/{taskId}/claim | runner | object | 200:AILease |
 | submitAIResult | POST /ai-tasks/{taskId}/result | runner | AIResult | 200:AITask |
 | reportAIFailure | POST /ai-tasks/{taskId}/failure | runner | object | 200:AITask |
-| requestPortalChallenge | POST /portal/access/challenges | public | object | 201:object |
-| verifyPortalChallenge | POST /portal/access/verify | public | object | 200:PortalAccess |
-| requestPortalRenewal | POST /portal/access/renewal-requests | public | object | 202:object |
-| getPortalBatch | GET /portal/batch | portal | 없음 | 200:PortalBatch |
-| submitPortalReply | POST /portal/batch/replies | portal | object | 200:RowReceipt |
-| getPortalReturn | GET /portal/return | portal | 없음 | 200:PortalReturn |
-| submitPortalReturnReply | POST /portal/return/replies | portal | object | 200:RowReceipt |
-| listDeliveryCompanies | GET /delivery-companies | owner | 없음 | 200:object |
-| receiveKakaoShareCallback | POST /webhooks/kakao/share | callback | object | 204:본문 없음 |
+| listDeliveryCompanies | GET /delivery-companies | owner/supplier | 없음 | 200:object |
 | correctImportRow | PUT /imports/{importId}/rows/{rowId} | owner | ImportRowValues | 200:ImportRow |
-| createPortalTrackingImport | POST /portal/imports | portal | object | 201:Import |
-| getPortalTrackingImport | GET /portal/imports/{importId} | portal | 없음 | 200:Import |
-| correctPortalTrackingRow | PUT /portal/imports/{importId}/rows/{rowId} | portal | object | 200:ImportRow |
-| commitPortalTrackingImport | POST /portal/imports/{importId}/commit | portal | object | 200:RowReceipt |
 | getManualAction | GET /jobs/{jobId}/manual-action | owner | 없음 | 200:ManualAction |
 | getSupplierPlatformConnection | GET /suppliers/{supplierId}/platform-connection | owner | 없음 | 200:SupplierPlatformConnection |
 | configureSupplierPlatform | PUT /suppliers/{supplierId}/platform-connection | owner | object | 200:SupplierPlatformConnection |
@@ -1088,26 +1079,20 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | refreshProductList | 행/입력 판 또는 기술 멱등 | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. |
 | updateScheduleSettings | X-Expected-Revision | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. | 공통 schedule_settings root의 X-Expected-Revision + connections 행별 공통 연결 root expectedRevision. 어느 판이든 충돌하면 전체412·재조회. 설정/슬롯 전체 교체 원자성·공통 단일 증분/no-op·position 순서. 첫 제안/다음 창 적용·진행 창/기존 예약 불변. |
 | createSupplier | 행/입력 판 또는 기술 멱등 | 대표만. 원 공급처 양식·해당 공급처 범위 검증. 플랫폼 비밀번호 입력 없음, 채널 업체 검증 전 conditional. | 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. |
-| updateSupplier | X-Expected-Revision | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. |
+| updateSupplier | X-Expected-Revision | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 발주 시작 조건은 미정이다. 미가입 공급사는 기본 발주 파일만 내려받는다. | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 발주 시작 조건은 미정이다. 미가입 공급사는 기본 발주 파일만 내려받는다. |
 | recordTracking | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. |
 | requestShipmentSync | X-Expected-Revision | TRN-ORD-20 송장수령→송장반영중; TRN-ORD-21 송장수령→송장반영중; TRN-ORD-24 송장반영중→발송처리완료; TRN-ORD-25 송장반영중→반영확인필요; TRN-ORD-26 반영확인필요→송장반영중; TRN-ORD-27 반영확인필요→발송처리완료; TRN-ORD-31 송장수령→이행중단 | 반영 직전 주문/클레임 재조회. 열린 클레임·취소·중복은 차단. 재시도는 미반영 확실한 동일 fulfillment+shipment revision+operation 업무 키로 1회. 교환 클레임 재배송 쓰기는 판매자 직접, 일반 EXCHANGE_REPLACEMENT 주문 쓰기만 어댑터 대상으로 구분. |
 | recordSupplierFact | X-Expected-Revision | TRN-ORD-09 발주전송됨→공급사확인; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-16 발주전송됨→공급사불가; TRN-ORD-17 공급사확인→공급사불가 | 판매자가 실제 확인한 사실·방법·시각만 기록. 공급사 확인과 외부 판매처 확인을 구분, 상태 전이 조건에 맞는 fact만 허용. |
 | replaceSupplier | X-Expected-Revision | TRN-ORD-18 공급사불가→발주대기 | 공급사불가에서만. 원 발주 종료와 assignment 해제 뒤 대체 공급처 다음 차수에 배정. 발송 후 미종료 활성 차수도 잠금 유지. |
 | decidePreflightFailure | X-Expected-Revision | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. |
 | prepareBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-01 차수열림→전송전확인; TRN-PO-02 전송전확인→검토대기; TRN-PO-03 전송전확인→전송중; TRN-PO-15 전송전확인→취소됨 | 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. |
-| dispatchBatch | X-Expected-Revision | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. |
+| dispatchBatch | X-Expected-Revision | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. 옛 카카오 엑셀 공유는 1단계 제외다. |
 | dispatchBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. |
 | cancelBatch | X-Expected-Revision | TRN-PO-05 검토대기→취소됨 | 검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적. |
 | retryBatchDelivery | X-Expected-Revision | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. |
-| prepareBatchShare | X-Expected-Revision | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. |
-| markBatchDelivered | X-Expected-Revision | TRN-PO-17 전달실패→전달됨; TRN-PO-25 전달실패→전달됨; TRN-PO-29 판매자발송대기→전달됨 | manual_file은 다운로드 감사 필수, kakao_excel은 공급처 양식+공유 시도 필요. 콜백 미수신 직접 표시는 전달 미확인 꼬리표 보존. 보냈어요 뒤 임시 파일 즉시 삭제 지시. |
-| confirmKakaoRoom | X-Expected-Revision | TRN-PO-21 방확인대기→전달됨; TRN-PO-22 방확인대기→판매자발송대기 | 현재 시도의 방확인대기만. 확인은 비교용 방 ID 갱신, 재전송은 잘못 보낸 이력 보존. 방 이름을 추측하지 않는다. |
 | syncClaim | X-Expected-Revision | TRN-CAN-09 판매처처리가능→취소완료; TRN-CAN-10 출고됨→취소거부됨; TRN-CAN-17 감지됨→고객철회됨; TRN-CAN-18 판매처처리가능→고객철회됨; TRN-CAN-19 출고확인중→고객철회됨; TRN-RET-05 판매처처리대기→처리완료; TRN-RET-06 판매처처리대기→재발송대기; TRN-RET-07 재발송대기→처리완료; TRN-RET-09 판매처처리대기→거부완료 | 상품주문 단건·묶음 상세 읽기, 목록 재폴링 아님. 같은 상품주문 60초 하한은 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 조회 반영 전 상태 유지. 교환은원 주문/클레임 연계 확인, 자체/판매처 재발송 중복은 자동 발주 차단. |
 | recordClaimSupplierFact | X-Expected-Revision | TRN-CAN-07 판매자확인필요→판매처처리가능; TRN-CAN-08 판매자확인필요→출고됨; TRN-CAN-25 출고확인중→판매처처리가능; TRN-CAN-26 출고확인중→출고됨; TRN-RET-02 회수진행→검수대기; TRN-RET-19 회수진행→판매처처리대기; TRN-RET-08 재발송대기→판매처처리대기 | 이미 출고는 송장, 검수 이상은 사진 필수. 공급사 불응 직접 확인/카톡 공급처 답 기록과 출처 구분. 판매처 승인/거부를 대신하지 않는다. |
-| prepareClaimMessage | X-Expected-Revision | 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. | 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. |
-| markClaimMessageSent | X-Expected-Revision | TRN-CAN-24 판매자전달대기→출고확인중; TRN-RET-18 판매자회수안내대기→회수진행 | 판매자전달대기/판매자회수안내대기에서 현재 공유 시도만. 방 식별/전달을 서버 확인했다고 과장하지 않는다. 회수 철회 안내는 종료 상태 바꾸지 않고 감사만. |
 | recordReturnHandling | X-Expected-Revision | TRN-CAN-22 출고됨→출고후취소확인 | 이미 판매처 취소 완료+출고됨의 판매자 수동 사실만. 송장을 판매처에 반영하지 않는다. |
-| createReturnPortalLink | X-Expected-Revision | RETURN/EXCHANGE 한 클레임+상품주문·같은 공급처. 원 링크 재개 없음. 회수/도착/검수/사진만, 수취인 없음, 클레임 종결+7일. 링크는 등록 휴대폰 인증 뒤만. 카톡 엑셀 공급처에는 DEC-030 직접 문구 경로. | RETURN/EXCHANGE 한 클레임+상품주문·같은 공급처. 원 링크 재개 없음. 회수/도착/검수/사진만, 수취인 없음, 클레임 종결+7일. 링크는 등록 휴대폰 인증 뒤만. 카톡 엑셀 공급처에는 DEC-030 직접 문구 경로. |
 | beginException | X-Expected-Revision | TRN-EXC-01 열림→담당중; TRN-EXC-06 긴급→담당중 | GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. |
 | deferException | X-Expected-Revision | TRN-EXC-08 열림→미룸 | 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. |
 | revalidateException | X-Expected-Revision | TRN-EXC-02 담당중→해결됨; TRN-EXC-03 담당중→열림 | 담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지. |
@@ -1115,7 +1100,6 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | registerDesktopSubscription | 행/입력 판 또는 기술 멱등 | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. |
 | removeDesktopSubscription | 행/입력 판 또는 기술 멱등 | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. |
 | uploadFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
-| uploadPortalFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
 | uploadRunnerEvidence | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
 | createImport | 행/입력 판 또는 기술 멱등 | 검사 완료 uploadId+형식 판 고정. 같은 원본/행은 원 판매 경로+외부 주문번호+줄 번호 또는 자체 import identity로 중복 억제. 아직 주문 등록 아님. | 검사 완료 uploadId+형식 판 고정. 같은 원본/행은 원 판매 경로+외부 주문번호+줄 번호 또는 자체 import identity로 중복 억제. 아직 주문 등록 아님. |
 | commitImport | X-Expected-Revision | TRN-INT-07 접수됨→결제대기; TRN-INT-08 접수됨→등록됨; TRN-INT-09 접수됨→확인필요 | 행별 원자적·부분 성공. 검증 실패 행 등록 금지, 결제 N은 결제대기만. 같은 파일 재업로드도 의미상 원 키로 중복 감지, 달라진 행은 판매자 확인. 반영/오류 수정 완료 또는 폐기 때 원본 실제 삭제, 대상 가림보다 오래 보관 불가. |
@@ -1147,16 +1131,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | claimAITask | 행/입력 판 또는 기술 멱등 | 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다. | 판매자가 시작한 로컬 실행에서만 일감을 원자적으로 인수한다. 기기·시도·세대·인수 만료 저장은 TECH_REVIEW X-4·C-03에 따른 DB 계약 보강 대상이다. |
 | submitAIResult | 행/입력 판 또는 기술 멱등 + 임대 토큰/세대 | TRN-AI-01 대기→제안도착; TRN-AI-02 대기→대기 | seller/device/AI scope/일감 임대·만료/후보·가림·schema 검증. 제출 UUID 멱등과 인수 멱등 별개. 최초 검증 통과 1개만 제안, 다른 결과 409 AI_PROPOSAL_CONFLICT. 검증 실패 422 AI_RESULT_INVALID 대기 유지, 로컬 1회 재시도만. |
 | reportAIFailure | 행/입력 판 또는 기술 멱등 | TRN-AI-07 대기→대기 | 업무 상태는 대기 유지. 원문 출력/자격/추가 과금 전환 없음. 다음 판매자 시작 전 재호출 금지. 만료는 대기 생성+7일/제안도착+7일. |
-| requestPortalChallenge | 행/입력 판 또는 기술 멱등 | 링크 원 토큰 hash로 범위 조회. 사용자가 다른 전화번호를 지정하지 못하고 등록 번호로만 발송. 내용/수취인/발주 수 인증 전 노출 없음. OTP 5분/5회는 기술 제안. | 링크 원 토큰 hash로 범위 조회. 사용자가 다른 전화번호를 지정하지 못하고 등록 번호로만 발송. 내용/수취인/발주 수 인증 전 노출 없음. OTP 5분/5회는 기술 제안. |
-| verifyPortalChallenge | 행/입력 판 또는 기술 멱등 | 코드 hash·시도/만료·링크 권한 재확인. 서버가 Secure HttpOnly SameSite cookie so_portal과 동일 scope CSRF 발급. 등록 전화 확인일 뿐 법정 본인 인증 보장을 주장하지 않음. | 코드 hash·시도/만료·링크 권한 재확인. 서버가 Secure HttpOnly SameSite cookie so_portal과 동일 scope CSRF 발급. 등록 전화 확인일 뿐 법정 본인 인증 보장을 주장하지 않음. |
-| requestPortalRenewal | 행/입력 판 또는 기술 멱등 | 정상/잘못된/만료 토큰에 일반 접수 응답. 중복 요청 rate 제한, 기존 grant 자동 재개 없음. RETURN/EXCHANGE면 대표가 별도 회수 링크 발급. 구매자 정보 응답 없음. | 정상/잘못된/만료 토큰에 일반 접수 응답. 중복 요청 rate 제한, 기존 grant 자동 재개 없음. RETURN/EXCHANGE면 대표가 별도 회수 링크 발급. 구매자 정보 응답 없음. |
-| submitPortalReply | 행/입력 판 또는 기술 멱등 | TRN-PO-11 전달됨→확인완료; TRN-PO-13 무응답→확인완료; TRN-ORD-09 발주전송됨→공급사확인; TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-16 발주전송됨→공급사불가; TRN-ORD-17 공급사확인→공급사불가; TRN-ORD-23 송장오류→송장수령; TRN-CAN-04 출고확인중→판매처처리가능; TRN-CAN-05 출고확인중→출고됨; TRN-CAN-21 출고확인중→취소완료 | grant seller/supplier/batch/line 소속·현재 버전·행 잠금/만료를 각 행에서 원자 검사. 송장반영중부터 ROW_LOCKED, 나머지 행 부분성공. 발송 처리 최종 확인과 회신 접수 분리. 같은 offline UUID 재전송 동일 결과, 충돌 행 입력 유지·새 버전 재조회. |
-| submitPortalReturnReply | 행/입력 판 또는 기술 멱등 | TRN-RET-02 회수진행→검수대기; TRN-RET-03 검수대기→판매처처리대기; TRN-RET-08 재발송대기→판매처처리대기 | 회수 grant의 단일 claim+item에만. 검수 이상 사진 필수/검사 완료·같은 대상 사진 참조. 승인 거부/환불 입력 없음. 종결 뒤 7일 이내도 종결 상태 쓰기 전이는 없으면 거절, 열람만. |
-| receiveKakaoShareCallback | 행/입력 판 또는 기술 멱등 | TRN-PO-19 판매자발송대기→전달됨; TRN-PO-20 판매자발송대기→방확인대기 | Authorization KakaoAK 대표 어드민 키 상수 시간 비교. X-Kakao-Resource-ID+현재 만료형 share_attempt 중복 억제. 인증 이벤트 영속 접수 뒤 3초 내 204. 늦거나 취소된 시도는 감사만, 현재 상태 변경 없음. 방 이름 제공 없음. 본문 HMAC 가정 없음. |
 | correctImportRow | X-Expected-Revision | 검증 완료·아직 반영 안 된 해당 행만. 입력한 칸으로 수정한 뒤 행 전체 재검증. 잘못된 수량/연락처는 이유와 입력 유지, 재검증 통과 전 등록 금지. 반영된 다른 행을 재등록하지 않는다. | 검증 완료·아직 반영 안 된 해당 행만. 입력한 칸으로 수정한 뒤 행 전체 재검증. 잘못된 수량/연락처는 이유와 입력 유지, 재검증 통과 전 등록 금지. 반영된 다른 행을 재등록하지 않는다. |
-| createPortalTrackingImport | 행/입력 판 또는 기술 멱등 | 인증 grant의 차수에 속한 업로드만. 다른 판매자/차수 주문번호는 행별 거절, 원본 다른 정보 응답 금지. 행 잠금 대상은 수정 불가. | 인증 grant의 차수에 속한 업로드만. 다른 판매자/차수 주문번호는 행별 거절, 원본 다른 정보 응답 금지. 행 잠금 대상은 수정 불가. |
-| correctPortalTrackingRow | X-Expected-Revision | 같은 grant/미반영/미잠금 행만. 대상 주문 변경 불가. 같은 송장번호 다른 상품주문은 차단. | 같은 grant/미반영/미잠금 행만. 대상 주문 변경 불가. 같은 송장번호 다른 상품주문은 차단. |
-| commitPortalTrackingImport | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 유효 grant/소속/행 잠금/송장 중복을 다시 검사, 줄별 원자적 부분성공. 판매처 반영 완료 아님. 서버의 직전 재조회와 반영 Job은 별도. offline 재전송은 같은 키 최초 결과. |
 | configureSupplierPlatform | 필수 X-Expected-Revision | 대표만. parent supplier 버전을 검사하고 supplier_connections/execution_scopes를 원자 설정한다. API 인증은 플랫폼 PoC별 후속 계약, 이 일반 입력에는 자격 필드 없음. 기존 계정 범위 ID와 업무 이력을 유지한다. | supplier X-Expected-Revision, browser/manual nullable 외부 ID·현재 연결 하나·다른 계정 새 scope. §5 R43·T277-17 선행. |
 | openSupplierPlatformLogin | X-Expected-Revision | 대표와 등록 Mac·해당 supplier_connection에 묶인 focus_browser 명령만. 전용 프로필에서 판매자가 직접 로그인. 비밀번호/OTP 수집·자동 입력 없음. 공급사 플랫폼 허용 origin·서명 절차가 검증된 때만. | 대표와 등록 Mac·해당 supplier_connection에 묶인 focus_browser 명령만. 전용 프로필에서 판매자가 직접 로그인. 비밀번호/OTP 수집·자동 입력 없음. 공급사 플랫폼 허용 origin·서명 절차가 검증된 때만. |
 
@@ -1186,7 +1161,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | SupplierTrackingResultItem | **targetId**: string, **tracking**: Tracking |
 | LeasedJob | Job & object |
 | CollectionDelayScope | **connectionId**: string, **readKind**: string |
-| SignupConsentSubmission | **termsVersion**: string, **termsAccepted**: boolean, **privacyPolicyVersion**: string, **privacyPolicyAccepted**: boolean, **productUpdatesNoticeVersion**: string, productUpdatesAccepted: boolean |
+| SignupConsentSubmission | signupIntent: seller/supplier (생략=seller), **termsVersion**: string, **termsAccepted**: boolean, **privacyPolicyVersion**: string, **privacyPolicyAccepted**: boolean, **productUpdatesNoticeVersion**: string, productUpdatesAccepted: boolean |
 | AccountClosureRequest | **reason**: string |
 | AccountClosureReceipt | **state**: string, **acceptedAt**: string, **purgeDueAt**: string |
 | KakaoUnlinkReason | ACCOUNT_DELETE, FORCED_ACCOUNT_DELETE, UNLINK_FROM_ADMIN, UNLINK_FROM_APPS, INCOMPLETE_SIGN_UP |
@@ -1253,14 +1228,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Intake | **id**: string, **revision**: Revision, **source**: string, **state**: IntakeState, **lines**: IntakeDraftLine[], **recipient**: RecipientView/null, **paymentConfirmed**: boolean, **paymentConfirmedAt**: string/null, **paymentDueAt**: string/null, **duplicateSuspected**: boolean, **duplicateIntakeIds**: string[], **fieldConfidence**: object[], **errors**: FieldError[], **orderItemIds**: string[] |
 | IntakeConfirmed | **lines**: IntakeLine[], **recipient**: Recipient, **deliveryMemo**: string, **paymentConfirmed**: boolean, **duplicateDisposition**: string/null |
 | SupplierFact | **kind**: string, **observedAt**: string, **note**: string, reason: string, tracking: object, stopResult: string, inspection: string, photoFileIds: string[] |
-| PortalAccess | **grantId**: string, **sellerName**: string, **supplierName**: string, **kind**: string, **batchId**: string/null, **claimId**: string/null, **orderItemId**: string/null, **expiresAt**: string/null, **readOnly**: boolean, **csrfToken**: string |
-| PortalLine | **orderItemId**: string, **revision**: Revision, **productName**: string, **optionName**: string, **quantity**: integer, **recipient**: RecipientView, **deliveryMemo**: string/null, **dueAt**: string/null, **fulfillmentState**: OrderState, **writeLocked**: boolean, **tracking**: Tracking/null |
-| PortalBatch | **batchId**: string, **revision**: Revision, **supplierName**: string, **sellerName**: string, **scheduledAt**: string, **confirmationDueAt**: string/null, **state**: PoState, **readOnly**: boolean, **expiresAt**: string/null, **lines**: PortalLine[] |
-| PortalReturn | **claimId**: string, **orderItemId**: string, **revision**: Revision, **productName**: string, **optionName**: string, **quantity**: integer, **reason**: string, **collectionTracking**: Tracking/null, **returnState**: ReturnState, **inspection**: string/null, **photoFileIds**: string[], **expiresAt**: string/null |
-| ReplyRow | **orderItemId**: string, **expectedRevision**: Revision, **fact**: SupplierFact |
 | RowResult | **rowId**: string, **outcome**: string, **revision**: integer/null, **code**: string/null, **errors**: FieldError[] |
 | RowReceipt | **receiptId**: string, **acceptedAt**: string, **results**: RowResult[] |
-| ShareAttempt | **id**: string, **batchId**: string/null, **claimId**: string/null, **expiresAt**: string, **kind**: string, **message**: string, **fileId**: string/null, **callbackArgs**: object, **runnerCommandId**: string/null, **linkUrl**: string/null |
 | Runner | **id**: string, **revision**: Revision, **name**: string, **os**: string, **version**: string, **state**: DeviceState, **lastSeenAt**: string/null, **minimumVersion**: string, **revokePending**: boolean, **replacementPending**: boolean, **loginStates**: RunnerLoginState[], **aiStatus**: string/null, **affectedJobCount**: integer, **availableActions**: string[], **waitingJobsByKind**: object[] |
 | PairingCode | **pairingId**: string, **code**: string, **expiresAt**: string, **replacesRunnerId**: string/null |
 | RunnerCredential | **runnerId**: string, **accessToken**: string, **expiresAt**: string, **scopes**: string[], **recoveryEpoch**: RecoveryEpoch |
@@ -1642,11 +1611,11 @@ CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확�
 
 | operation/조건 | 현재 계약 |
 | --- | --- |
-| uploadFile/uploadPortalFile/uploadRunnerEvidence의 enum 밖 purpose=supplier_template | 422 VALIDATION_FAILED, errors.path=/purpose. 새 양식은 대표 전용 inspect 안내, portal/runner 권한 확대 없음 |
+| uploadFile/uploadSupplierFile/uploadRunnerEvidence의 enum 밖 purpose=supplier_template | 422 VALIDATION_FAILED, errors.path=/purpose. 새 양식은 대표 전용 inspect 안내, portal/runner 권한 확대 없음 |
 | 위 일반 업로드의 실제 파일 형식/미디어 오류 | 기존415 FILE_TYPE_UNSUPPORTED 유지 |
 | inspectSupplierTemplate의 실제 비xlsx 형식 | 기존415 유지. enum 밖 목적422와 별개 |
 | getBatchPreview GET 미생성/가림·만료/stale | 409 FILE_NOT_READY / 410 FILE_EXPIRED / 412 VERSION_CONFLICT. 기존200 File과 operationId를 유지하는 오류 응답 추가이므로 소비자 호환 표에 포함 |
-| 생성 대상 구성 SKU의 공급처가 차수 공급처와 다름 | 재인가/같은 seller 소속 확인→관련 root 선잠금/CAS→구성 다시 읽기로 확인한 업무 조건에서 prepareBatches/dispatchBatch/dispatchBatches/retryBatchDelivery/prepareBatchShare의409 PREFLIGHT_FAILED |
+| 생성 대상 구성 SKU의 공급처가 차수 공급처와 다름 | 재인가/같은 seller 소속 확인→관련 root 선잠금/CAS→구성 다시 읽기로 확인한 업무 조건에서 prepareBatches/dispatchBatch/dispatchBatches/retryBatchDelivery의409 PREFLIGHT_FAILED |
 | saveSupplierItemName에서 현재 실효 공급처와 요청 supplierId 불일치 | 같은 seller/권한 확인 후 supplier→product→option 잠금·다시 읽기로 확인한 해당 조건의409 PREFLIGHT_FAILED |
 
 이미202로 접수된 command/행은 같은 승인 code를 기존 비동기 결과로 보고하며 나중에 HTTP409 응답을 보내지 않는다. 교차 tenant는 존재 힌트 없는404, 현재 권한 실패403을 유지한다. 23514·42501 전체를409로 낮추지 않는다.
