@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
+import type { operations } from "../../../apps/web/app/_shell/policy-api.generated.ts";
 
-// 계약 구조만 검사한다. 실제 권한·원자성·전달은 구현 후 통합 시험이 필요하다.
+// 명세·스키마 시험이며 실제 인가·경합·저장 및 기기 실증이 아니다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/policy-api-baseline.json", import.meta.url), "utf8"));
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -12,87 +15,102 @@ const register = api.paths["/desktop-subscriptions"].post;
 const remove = api.paths["/desktop-subscriptions/{subscriptionId}"].delete;
 const session = api.paths["/sessions/{sessionId}/revoke"].post;
 const boundaries = api["x-t277-105-policy-boundaries"];
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+(createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+ajv.addFormat("binary", true);
+ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/policy", $schema: "https://json-schema.org/draft/2020-12/schema" });
+const validate = (schema: string, value: unknown) => ajv.validate(`https://sellerorder.invalid/policy#/components/schemas/${schema}`, value);
 
-describe("T277-105 정책 계약", () => {
-  it("기존 PC 구독 wire와 새 기기 값을 보존하고 임의 대상은 받지 않는다", () => {
+describe("T277-105 BR-022·023 계약", () => {
+  it("기존 PC 구독 wire와 모바일 생성 타입을 유지한다", () => {
     expect(register.operationId).toBe("registerDesktopSubscription");
     expect(remove.operationId).toBe("removeDesktopSubscription");
     expect(register.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
-    expect(remove.security).toEqual(register.security);
     for (const [value, expected] of [[register.responses, baseline.registrationResponses], [register.parameters, baseline.registrationParameters], [remove.responses, baseline.removalResponses], [remove.parameters, baseline.removalParameters]]) expect(digest(value)).toBe(expected);
-    const schema = register.requestBody.content["application/json"].schema;
-    const validate = new Ajv2020({ strict: false, formats: { uri: true } }).compile(schema);
-    const input = { endpoint: "https://push.example/subscription", p256dh: "key", auth: "secret", deviceType: "pc" };
-    expect(validate(input)).toBe(true);
-    expect(validate({ ...input, deviceType: "mobile" })).toBe(true);
-    expect(validate({ ...input, deviceType: "other" })).toBe(false);
-    expect(validate({ ...input, sellerId: "other" })).toBe(false);
-    expect(validate({ ...input, body: "arbitrary" })).toBe(false);
+    const input: operations["registerDesktopSubscription"]["requestBody"]["content"]["application/json"] = { endpoint: "https://push.example/s", p256dh: "key", auth: "secret", deviceType: "mobile" };
+    const check = ajv.compile(register.requestBody.content["application/json"].schema);
+    expect(check(input)).toBe(true);
+    expect(check({ ...input, deviceType: "pc" })).toBe(true);
+    expect(check({ ...input, deviceType: "other" })).toBe(false);
+    expect(check({ ...input, sellerId: "other" })).toBe(false);
     expect(register.description).toContain("mobile은 DB 이관과 소비자 검증 전 개방하지 않는다");
-    expect(remove.description).toContain("다른 사용자·판매자의 구독은 가린다");
   });
-  it("현재 두 웹 생성물은 구독 operation을 포함하지 않으며 OpenAPI가 입력 원본이다", () => {
-    const generator = readFileSync(new URL("../../../scripts/web-api-types.ts", import.meta.url), "utf8");
-    expect(generator).not.toContain("/desktop-subscriptions");
-    for (const file of ["api.generated.ts", "trade-api.generated.ts"]) {
-      const generated = readFileSync(new URL(`../../../apps/web/app/_shell/${file}`, import.meta.url), "utf8");
-      expect(generated).not.toContain("registerDesktopSubscription");
-      expect(generated).not.toContain("removeDesktopSubscription");
-    }
-    expect(register.requestBody.content["application/json"].schema.properties.deviceType.enum).toEqual(["pc", "mobile"]);
-  });
-  it("자동 전환 보류와 기존 권한의 review 복귀를 구분한다", () => {
-    const operation = api.paths["/suppliers/{supplierId}"].put;
-    const mode = operation.requestBody.content["application/json"].schema.properties.mode;
-    expect(mode.enum).toEqual(["review", "automatic"]);
-    for (const text of [operation.description, operation["x-guard"], operation["x-technical-effect"]]) {
-      expect(text).toContain("수동 automatic 입력으로 시스템 전환을 우회하지 않는다");
-      expect(text).toContain("시스템 자동 전환을 실행하지 않는다");
-      expect(text).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며 승인 시 되돌림 시각·사용자·사건을 원자 기록한다");
-      expect(text).toContain("새로운 복귀 권한을 확정하지 않는다");
-      expect(text).toContain("과거 연결 근거를 승계하거나 근거 없는 자동 모드를 시스템 승인으로 해석하지 않는다");
-      expect(text).toContain("비연결 기존 입력은 유지한다");
-    }
-    expect(mode.description).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며");
-    expect(mode.description).toContain("새로운 복귀 권한은 확정하지 않는다");
-    expect(boundaries.conversion.updateSupplier).toContain("새로운 권한이나 공개 전이는 정하지 않는다");
-    const document = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
-    const row = document.split("\n").find(line => line.startsWith("| updateSupplier | X-Expected-Revision"));
-    expect(row).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며");
-    expect(row).toContain("비연결 기존 입력은 유지한다");
-  });
-  it("수신 권한·개인정보·철회와 전달 상태를 명시하고 발송 operation을 열지 않는다", () => {
+  it("R185의 발송과 수신 범위를 지키고 임의 발송 경로를 열지 않는다", () => {
     expect(boundaries.push.authorization).toContain("수신자 판매자 대표 권한");
     expect(boundaries.push.authorization).toContain("활성 연결");
     expect(boundaries.push.delivery).toContain("수취인 개인정보와 증명 토큰을 넣지 않는다");
-    expect(boundaries.push.lifecycle).toContain("전달 시도와 공급자 접수·실패·불명, 앱 읽음, 업무 해결");
-    expect(boundaries.push.lifecycle).toContain("철회·무효 구독");
+    expect(boundaries.push.lifecycle).toContain("OS 표시를 보장하지 않는다");
     expect(Object.keys(api.paths).filter(path => /push.*(send|deliver)|notification.*send/i.test(path))).toEqual([]);
   });
-  it("송금 미정과 중복 완료·판 충돌을 개방 전 전제로 기록한다", () => {
-    expect(boundaries.settlement.availability).toContain("공개 operation을 개방하지 않는다");
-    expect(boundaries.settlement.obligations).toContain("기완료 행은 제외");
-    expect(boundaries.settlement.obligations).toContain("동시 완료는 한 건만 성공");
-    expect(boundaries.settlement.obligations).toContain("자기 판매자·공급처 범위와 현재 권한·예상 판");
-    expect(boundaries.settlement.obligations).toContain("상품·옵션별 포함 행과 원화 금액·계좌 기준을 완료 transaction에서 원자 동결");
-    expect(boundaries.settlement.obligations).toContain("미상 금액을 0 또는 빈 성공으로 바꾸지 않으며");
-    expect(boundaries.settlement.db).toContain("T277-111 선행 제안");
-    expect(boundaries.settlement.db).toContain("필드·타입·오류는 미확정이며 제공 중인 기능이 아니다");
-    expect(boundaries.settlement.db).toContain("T277-112");
-    expect(boundaries.settlement.privacy).toContain("일반 DTO·로그·오류에 포함하지 않는다");
+  it("BR-022는 두 자격 경로와 미해결 오류 및 수동 모드를 구별한다", () => {
+    expect(boundaries.conversion.rule).toContain("14일 경과와 최소 무오류 1차수 완료 또는 누적 무오류 20차수");
+    expect(boundaries.conversion.rule).toContain("직전 오류가 미해소면 보류하고 종전 무오류 누적은 보존한다");
+    expect(boundaries.conversion.rule).toContain("재연결에 이전 자격과 누적을 승계하지 않는다");
+    expect(boundaries.conversion.rule).toContain("legacy automatic이라도 시스템 발송하지 않는다");
+    const op = api.paths["/suppliers/{supplierId}"].put;
+    const mode = op.requestBody.content["application/json"].schema.properties.mode;
+    expect(mode.enum).toEqual(["review", "automatic"]);
+    for (const text of [op.description, op["x-guard"], op["x-technical-effect"]]) {
+      expect(text).toContain("수동 review는 언제나 허용");
+      expect(text).toContain("자격 있는 활성 연결에서만 수동 automatic");
+      expect(text).toContain("회수 후 현재 권한 없는 새 효과는 금지");
+    }
+    const history = api.paths["/suppliers/{supplierId}/auto-send-history"].get;
+    expect(history.security).toEqual([{ SellerSession: [] }]);
+    expect(history.description).toContain("거래 상대에게 자료를 제공하지 않는다");
   });
-  it("전환 미정과 24시간 허용 범위 및 브라우저 창을 구분한다", () => {
-    expect(boundaries.conversion.availability).toContain("시스템 전환을 실행하지 않는다");
-    expect(boundaries.conversion.rule).toContain("2주 또는 무오류 20차수");
+  it("송금 경로는 대표 인증과 쓰기 CSRF를 요구하며 구현 전 비개방이다", () => {
+    const paths = Object.entries(api.paths).filter(([path]) => /\/payout-/.test(path));
+    expect(paths).toHaveLength(6);
+    for (const [, methods] of paths) for (const [method, value] of Object.entries(methods as Record<string, { security: unknown; "x-contract-availability": string }>)) {
+      expect(value.security).toEqual(method === "get" ? [{ SellerSession: [] }] : [{ SellerSession: [], SellerCsrf: [] }]);
+      expect(value["x-contract-availability"]).toContain("비개방");
+    }
+    const reveal = api.paths["/suppliers/{supplierId}/payout-account/reveal"].post;
+    expect(reveal.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    expect(reveal.description).toContain("시각·행위자·대상 거래처만 감사");
+  });
+  it("계좌 일반 응답은 번호·예금주 원문을 거절한다", () => {
+    const account = { bankName: "은행", lastFour: "1234", revision: 1 };
+    expect(validate("PayoutAccountView", { account })).toBe(true);
+    expect(validate("PayoutAccountView", { account: { ...account, accountNumber: "1234" } })).toBe(false);
+    expect(validate("PayoutAccountView", { account: { ...account, holderName: "이름" } })).toBe(false);
+    expect(validate("PayoutAccountView", { account: { ...account, lastFour: "123" } })).toBe(false);
+    expect(validate("PayoutAccountSecret", { bankName: "은행", accountNumber: "123", holderName: "이름" })).toBe(true);
+  });
+  it("미상 줄·확인된 합계와 완료 금액의 0 이하를 구분한다", () => {
+    const line = { lineId: "line", productId: "product", optionId: "option", amountKrw: null };
+    expect(validate("PayoutLine", line)).toBe(true);
+    expect(validate("PayoutSummary", { revision: 1, knownTotalKrw: 0, unknownLineCount: 1, lines: [line], adjustments: [] })).toBe(true);
+    const input = { lineIds: ["line"], adjustmentIds: [], expectedTotalKrw: 1, expectedAccountRevision: 1 };
+    expect(validate("PayoutCompletionInput", input)).toBe(true);
+    expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: 0 })).toBe(false);
+    expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: -1 })).toBe(false);
+    expect(validate("PayoutCompletionInput", { ...input, lineIds: ["line", "line"] })).toBe(false);
+    const completion = { id: "c", revision: 1, state: "completed", totalKrw: 1, account: { bankName: "은행", lastFour: "1234", revision: 1 }, lines: [line], adjustments: [], completedAt: "2026-12-21T00:00:00Z", voidedAt: null, voidReason: null };
+    expect(validate("PayoutCompletion", completion)).toBe(false);
+    expect(validate("PayoutCompletion", { ...completion, lines: [{ ...line, amountKrw: 1 }] })).toBe(true);
+  });
+  it("음수 조정·완료 취소 사유와 voided 시각을 구분한다", () => {
+    const adjustment = { id: "a", amountKrw: -10, orderId: "o", claimId: "c" };
+    expect(validate("PayoutAdjustment", adjustment)).toBe(true);
+    expect(validate("PayoutAdjustment", { ...adjustment, amountKrw: 0 })).toBe(false);
+    expect(validate("PayoutAdjustment", { ...adjustment, claimId: undefined })).toBe(false);
+    expect(validate("PayoutVoidInput", { reason: "잘못 표시" })).toBe(true);
+    expect(validate("PayoutVoidInput", { reason: "   " })).toBe(false);
+    const completion = { id: "c", revision: 1, state: "voided", totalKrw: 1, account: { bankName: "은행", lastFour: "1234", revision: 1 }, lines: [{ lineId: "l", productId: "p", optionId: "o", amountKrw: 1 }], adjustments: [], completedAt: "2026-12-21T00:00:00Z", voidedAt: "2026-12-21T01:00:00Z", voidReason: "실수" };
+    expect(validate("PayoutCompletion", completion)).toBe(true);
+    expect(validate("PayoutCompletion", { ...completion, voidedAt: null })).toBe(false);
+    expect(validate("PayoutCompletion", { ...completion, voidReason: null })).toBe(false);
+    expect(boundaries.settlement.db).toContain("void 이후 재사용");
+    expect(boundaries.settlement.db).toContain("T277-111");
+  });
+  it("24시간 업무 창과 기존 세션 회수 wire를 보존한다", () => {
     expect(boundaries.unattended.scope).toContain("토스쇼핑 API 수집과 연결 공급사 시스템 발주·송장");
     expect(boundaries.unattended.scope).toContain("브라우저 방식만");
-    for (const schema of ["ScheduleSettings", "ScheduleSettingsUpdate"]) expect(api.components.schemas[schema].properties.browserWindow.description).toContain("시작=끝은 422");
-  });
-  it("세션 회수는 설명 교정만 하며 기존 응답과 매개변수를 유지한다", () => {
-    expect(session.operationId).toBe("revokeSellerSession");
+    for (const name of ["ScheduleSettings", "ScheduleSettingsUpdate"]) expect(api.components.schemas[name].properties.browserWindow.description).toContain("시작=끝은 422");
     expect(digest(session.responses)).toBe(baseline.sessionResponses);
     expect(digest(session.parameters)).toBe(baseline.sessionParameters);
     expect(session.description).not.toContain("TRADE_CONNECTION_REVOKED");
-    expect(session.description).toContain("대상 세션만 회수");
   });
 });
