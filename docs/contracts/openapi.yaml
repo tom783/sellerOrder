@@ -6128,7 +6128,7 @@ paths:
       operationId: updateSupplier
       x-contact-projection: x-supplier-contact-projection
       summary: 공급처 전달 설정 저장
-      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
+      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. 연결 거래처는 시스템 전환 자격 없이 수동 automatic으로 우회하지 않는다. 기산점·선후·오류·계수 초기화 및 재전환이 미정인 동안 시스템 전환을 실행하지 않고 review 되돌림과 재전환의 공개 범위는 수렴 전 개방하지 않는다. 비연결 기존 입력은 유지한다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
       tags:
       - owner
       security:
@@ -6292,9 +6292,9 @@ paths:
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기
       x-state-transitions: []
-      x-technical-effect: 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의
+      x-technical-effect: 이미 전송한 차수의 채널/양식 스냅샷 불변. 연결 거래처는 시스템 전환 자격 없이 수동 automatic으로 우회하지 않는다. 기산점·선후·오류·계수 초기화 및 재전환이 미정인 동안 시스템 전환을 실행하지 않고 review 되돌림과 재전환의 공개 범위는 수렴 전 개방하지 않는다. 비연결 기존 입력은 유지한다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의
         유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지.
-      x-guard: 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터
+      x-guard: 이미 전송한 차수의 채널/양식 스냅샷 불변. 연결 거래처는 시스템 전환 자격 없이 수동 automatic으로 우회하지 않는다. 기산점·선후·오류·계수 초기화 및 재전환이 미정인 동안 시스템 전환을 실행하지 않고 review 되돌림과 재전환의 공개 범위는 수렴 전 개방하지 않는다. 비연결 기존 입력은 유지한다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터
         재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지.
       x-error-codes:
         '400':
@@ -26396,7 +26396,7 @@ components:
             - type: "null"
           description: 새 양식판 현재 참조. null은 새 저장판 없음, 생략은 구 계약 응답으로 미상. templateFileId로 추정 금지.
           x-db-proposed-source: suppliers.current_template_version_id (R79)
-      description: contactName/phone/email은 x-supplier-contact-projection의 기존 worker 비공개 resolve 결과를 현재 대표/seller/supplier 재인가 뒤 ID로 대응한 투영. email은 미등록일 때만 null, 필수 투영 실패는503. web에 키/암호문/contact_ref 없음. no-store·평문 log/trace/event/receipt/outbox/캐시 복제 금지. 생성/수정 응답·재생도 동일. 신규 공급처 전송 모드 검토가 기본(DEC-011). 자동 전환 자격은 r7 기획 조건·기록으로 서버가 검사한다. 플랫폼 자격은 브라우저 직접 로그인 세션이며 비밀번호 필드 없음.
+      description: contactName/phone/email은 x-supplier-contact-projection의 기존 worker 비공개 resolve 결과를 현재 대표/seller/supplier 재인가 뒤 ID로 대응한 투영. email은 미등록일 때만 null, 필수 투영 실패는503. web에 키/암호문/contact_ref 없음. no-store·평문 log/trace/event/receipt/outbox/캐시 복제 금지. 생성/수정 응답·재생도 동일. 신규 공급처 전송 모드 검토가 기본(DEC-011). 연결 거래처 자동 전환은 시스템 판정이며 미정 조건이 수렴될 때까지 실행하지 않는다. 수동 automatic 우회는 허용하지 않는다. 플랫폼 자격은 브라우저 직접 로그인 세션이며 비밀번호 필드 없음.
     Tracking:
       type: object
       additionalProperties: false
