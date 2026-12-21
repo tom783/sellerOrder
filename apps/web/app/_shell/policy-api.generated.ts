@@ -277,11 +277,14 @@ export interface components {
             lines: components["schemas"]["PayoutLine"][];
             adjustments: components["schemas"]["PayoutAdjustment"][];
         };
-        /** @description 금액 null은 미상이며 0원과 다르다. */
+        /** @description 금액 null은 미상이며 0원과 다르다. 상품이나 옵션이 없어도 미상 후보를 숨기거나 식별자를 추측하지 않는다. 완료 줄은 금액이 확정돼야 하며 상품 연결 여부를 별도 완료 조건으로 만들지 않는다. */
         PayoutLine: {
+            /** @description 판매자·공급처 범위에서 권한을 재확인하는 불투명 행 식별자. DB 원천 대응은 T277-111 수렴 전 미확정. */
             lineId: string;
-            productId: string;
-            optionId: string;
+            /** @description 실제 주문 줄에 연결된 상품만 반환하며 미연결은 null이다. */
+            productId: string | null;
+            /** @description 실제 주문 줄에 연결된 판매 옵션만 반환하며 미연결은 null이다. */
+            optionId: string | null;
             amountKrw: number | null;
         };
         /** @description 완료 이후 취소·반품에 따른 음수 조정. 원 주문·클레임 참조와 중복 효과 방지는 DB 수렴 선행이다. */

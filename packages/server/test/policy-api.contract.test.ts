@@ -91,6 +91,19 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutCompletion", completion)).toBe(false);
     expect(validate("PayoutCompletion", { ...completion, lines: [{ ...line, amountKrw: 1 }] })).toBe(true);
   });
+  it("상품 미연결과 금액 미상을 숨기지 않고 완료는 금액만 검사한다", () => {
+    const unknownUnlinked = { lineId: "opaque-1", productId: null, optionId: null, amountKrw: null };
+    const unknownLinked = { lineId: "opaque-2", productId: "product", optionId: "option", amountKrw: null };
+    expect(validate("PayoutLine", unknownUnlinked)).toBe(true);
+    expect(validate("PayoutLine", unknownLinked)).toBe(true);
+    expect(validate("PayoutLine", { ...unknownUnlinked, lineId: "" })).toBe(false);
+    expect(validate("PayoutLine", { lineId: "opaque-1", optionId: null, amountKrw: null })).toBe(false);
+    expect(validate("PayoutLine", { lineId: "opaque-1", productId: null, amountKrw: null })).toBe(false);
+    expect(validate("PayoutSummary", { revision: 1, knownTotalKrw: 0, unknownLineCount: 2, lines: [unknownUnlinked, unknownLinked], adjustments: [] })).toBe(true);
+    const completion = { id: "c", revision: 1, state: "completed", totalKrw: 1, account: { bankName: "은행", lastFour: "1234", revision: 1 }, lines: [unknownUnlinked], adjustments: [], completedAt: "2026-12-21T00:00:00Z", voidedAt: null, voidReason: null };
+    expect(validate("PayoutCompletion", completion)).toBe(false);
+    expect(validate("PayoutCompletion", { ...completion, lines: [{ ...unknownUnlinked, amountKrw: 1 }] })).toBe(true);
+  });
   it("음수 조정·완료 취소 사유와 voided 시각을 구분한다", () => {
     const adjustment = { id: "a", amountKrw: -10, orderId: "o", claimId: "c" };
     expect(validate("PayoutAdjustment", adjustment)).toBe(true);
