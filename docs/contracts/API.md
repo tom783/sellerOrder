@@ -1,3 +1,71 @@
+# T277-105 웹 푸시·송금·자동 발주 계약 초안
+
+> 기준: [DB PR #124 병합 main `c59c271`](https://github.com/tom783/sellerOrder/commit/c59c2710be22883a81c621d37954c96fa58c549f), [기획 PR #126 병합판](https://github.com/tom783/sellerOrder/commit/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14)의 BR-022·BR-023, [기획 PR #112](https://github.com/tom783/sellerOrder/pull/112), [DB §19.10~19.13](DB.md#1910-웹-푸시-구독발송-원장-t277-106--dec-017-개정), [INFRA §6-2·9](INFRA.md#6-2-업무-시간-0822시-판정-r7-확정). DEC-043의 각자 판매자 작업 공간과 활성 거래 연결을 사용한다. 이 절과 구 이력 설명이 충돌하면 이 절이 우선한다. 교차 검토·구현·개방은 별도다.
+
+| 결정 | API 영향·기존 소비자 | DB/인프라 및 개방 의존성 |
+| --- | --- | --- |
+| DEC-017 | 기존 `registerDesktopSubscription`과 `removeDesktopSubscription`의 경로·operationId·PC 요청/응답을 유지하며 현재 요청은 `deviceType=pc`만 허용한다. 휴대폰 입력은 DB 이관·소비자 검증 뒤 별도 PR에서 공개한다. 저장 목록·SSE·읽음 API는 유지한다. | DB §19.10의 pc 전용 CHECK 확장·구독 기기 귀속·전달 원장·암호값 제거와 worker 검사 선행. iOS 16.4 이상 홈 화면 추가·알림 허용 안내는 설정/온보딩 담당. 보존 1년은 제안이고 정기 정리 기준과 함께 기획 미정. |
+| DEC-042 | BR-023에 따라 판매자 기준 계좌·집계·완료·완료 취소의 wire 초안을 아래에 제시한다. 실제 은행 이체와 거래 상대 열람은 없다. | DB §19.12는 구 정책판이다. 승인 DB 계약의 계좌·금액·역분개·동시성·인가 구현 검증 전 조회·쓰기 모두 개방하지 않는다. |
+| DEC-011 | BR-022에 따라 기존 `updateSupplier`의 mode wire를 유지하고 연결별 자격·수동 전환과 본인 이력 조회를 명시한다. | DB §19.11의 구 미정 설명은 정책이 아니다. 승인 DB의 사건·권한·기존 모드 이행 구현과 검증이 개방 선행이다. |
+| DEC-027 | 토스쇼핑 API 수집·연결 공급사 시스템 발주/송장에 24시간 무인 허용. 브라우저 방식에만 KST 기본 [08:00, 22:00) 및 기존 속도·창 제한 적용. Job의 예정 시각·검토·권한·기한·호출 한도는 유지. | DB §19.13은 저장 변경 없음. INFRA §6-2의 시작=끝 422는 유지하며 이를 24시간으로 해석하지 않는다. 브라우저 24시간 확장은 확정이나 설정 표현·창 경계·600회 초기화·전환 규칙은 T277-109에서 수렴한다. INFRA 원본 개정은 T277-110이다. |
+
+### 푸시 전달과 호환성
+
+등록은 사용자 동의 뒤 현재 판매자·인증 사용자·기기를 묶고, 해제는 그 사용자의 해당 기기 구독만 대상으로 한다. 다른 판매자의 구독은 가린다. PC 기존 경로는 이름이 `desktop`이어도 wire를 유지해 기존 호출을 깨지 않는다. 저장 구현은 `desktop_push_subscriptions`의 현재 `pc` 전용 제약을 바꾸기 전 mobile을 받지 않는다. 저장 코드와 전용 웹 호출자는 검색 범위(`apps`, `packages/server`, `packages/contracts`)에서 발견되지 않았고 생성된 OpenAPI 소비자와 DB 스키마가 있다. 실제 배포 외부 소비자 목록은 확인되지 않았다. 기존 셸 읽기 12개 경로와 거래·수불 37개 경로의 생성 범위는 그대로다. 구독과 BR-022·023 초안은 `scripts/web-api-types.ts`가 별도 `policy-api.generated.ts`로 생성하며 현재 입력 타입은 pc만 포함한다. 생성은 실제 구독 호출자나 서버·DB 구현을 뜻하지 않는다. 구독 소비자와 DB 이관·실제 동작을 검증한 뒤 별도 PR에서 mobile 공개를 다룬다.
+
+서버가 `exceptions`를 원본으로 허용된 사실과 인증 뒤 화면 링크만 조립한다. 수취인 개인정보·증명 토큰은 제외하고 임의 endpoint·대상·본문을 받는 공개 발송 API는 두지 않는다. 거래 상대에게도 수신자 측 현재 판매자 대표 권한·활성 연결 및 대상 귀속을 발송 직전 재검사한다. 접수, 공급자 전달 시도, 앱 읽음, 업무 해결은 서로 다른 사실이다. 알림 ID·채널·구독·client_event_id로 중복을 억제하고 철회·무효 구독에는 발송하지 않는다. 서비스 무효 응답을 즉시 기록하고 암호화 구독 값을 제거한다. R185에 따라 원장은 중복 의도·기록을 억제할 뿐 외부 발송 한 번이나 OS 표시를 보증하지 않는다. 공급자 접수·실패·불명과 앱 읽음·해결을 구분한다. HTTPS 허용 목적지와 사설망 차단 및 요청 제한을 적용하고 구독 원문·비밀은 일반 응답·로그에 남기지 않는다. VAPID private은 서버 worker 경계에서만 사용하며 키 주입·회전과 실제 기기 검증은 구현 후속이다. 앱 목록은 권한 거부·오프라인에서도 원본이며 OS 전달은 보장하지 않는다.
+
+기존 API §8 및 OpenAPI의 PC SSE·Mac 문구는 [SERVICE_SPEC DEC-017](../SERVICE_SPEC.md) 휴대폰·PC OS 알림은 웹 푸시만이라는 최신 결정과 [INFRA §9](INFRA.md#9-관측pc-알림공급사-알림)의 PC SSE·PC Web Push·Mac 알림 기술안이 다르다. SSE는 앱 내 목록 동기화로 유지하며 별도 Mac OS 알림을 새 발송 경로로 보장하지 않는다. 인프라 R185는 이 구분을 확인했으며 INFRA 원본 개정은 T277-110에서 담당한다. 실행기 사람 확인과 기기 신호는 유지한다. API는 SSE를 종료하거나 알림톡·SMS·email 대체를 추가하지 않는다.
+
+### BR-022 자동 전환·이력
+
+새 활성 연결 수락 시 기존 수동 설정과 무관하게 `review`로 초기화하고, 회수 시 즉시 `review` 및 해당 연결의 새 효과를 차단한다. 재연결은 새로운 연결이며 이전 자격·누적을 승계하지 않는다. 비연결 거래처는 기본 파일 내려받기 대기만 하며 기존 `automatic` 값이 남아도 시스템 무인 발송하지 않는다. 이미 열린 차수는 당시 정책·입력 판을 고정하지만 이 고정은 회수 뒤 권한 없는 새 효과를 허용하지 않는다.
+
+해당 연결의 첫 정상 발주 게시 시각부터 `14 × 24시간` 경과 및 무오류 확인완료 1차수 이상 또는 누적 무오류 20차수 중 먼저 충족한다. 과거 차수라도 미해소 오류가 하나라도 있으면 보류하고 최신 차수의 해소만으로 전환하지 않는다. 별도 타이머 없이 공급 측 차수 확인완료 시점 또는 다음 차수 생성·평가 때 자격과 **미해소 오류 차수 전체 0건**을 확인한다. 매칭·필수값·전송 실패·공급사 거부/오류가 0건인 공급 측 확인완료 차수만 무오류로 센다. 공급 측 오류에는 확인 기한(기본 120분) 내 무응답도 포함한다. 오류 차수는 재전송 뒤 확인완료 또는 해당 차수의 열린 예외 0건일 때 해소하지만 무오류에 가산하지 않고 기존 누적은 보존한다. 판매자는 현재 권한·예상 판 아래 언제든 `review`로 바꾸고 시스템은 이를 다시 자동으로 덮지 않는다. 자격 있는 활성 연결에서만 판매자가 `automatic`으로 다시 켤 수 있다. 시스템·수동 행위와 근거를 기록한다. 재확인 필요·해제·품절 옵션은 BR-007·021대로 제외한다.
+
+GET `/suppliers/{supplierId}/auto-send-history`는 현재 판매자의 해당 거래처 이력만 반환하는 초안이다. 거래 상대에게 전환 이력의 어떤 자료도 제공하지 않는다. 이력 `cause`는 시스템 자동 전환·대표 review·대표 재전환·연결 수락·회수를 구별하고 `trade_counterparty` 행위 범주를 포함하되 상대 대표 신원은 제공하지 않는다. 대표 수동 재전환은 `actor=owner`, `cause=owner_reenabled`, `basis=null`이며 실제 전환 행 근거가 있는 자동·수동 전환만 무오류 차수 수가 있고 수락·회수·review 사건은 null이다. 확인되지 않은 과거 연결의 공개 범위는 확대하지 않는다. 기존 `updateSupplier`의 요청·응답 wire는 보존한다. 현재 DB §19.11은 구 미정 문구와 시스템 전환 중심 모델이므로 수동·연결 수락/회수 사건과 권한·기존 모드 이행은 승인 DB §19.27.2와 대조하고 실제 구현을 검증해야 한다. 새 이력 경로와 정책 실행은 DB 및 인가·경합 검증 전 개방하지 않는다.
+
+**R188 오류와 개방 전제:** [승인 DB §19.27.2](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2813-L2865)의 활성 연결 카드에서 `mode=automatic` 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 기존 409 `INVALID_TRANSITION`, `retryable=false`다. 현재 권한 확인 → 기존 멱등 재생 → 최초 요청 예상 판 검사 순서는 유지한다. 이 거부는 transaction 전체 rollback이며 함께 수정한 카드 필드·전환 행·사건·성공 receipt는 남지 않는다. 일반 DB 오류나 임의 제약 오류를 이 경우로 치환하지 않으며 승인 DB에서 확인한 진단은 실제 `updateSupplier` automatic 변경 요청의 `err.code=23514`와 `err.constraint=supplier_send_mode_automatic_basis` 일치이며 DB가 기록하는 table은 `suppliers`, schema는 `public`이다. `supplier_send_mode_open_conversion`, 다른 23514·일반 DB 오류·MESSAGE/DETAIL/HINT는 이 매핑에 쓰지 않는다. 카드 잠금 뒤 자격 선검사가 기본이고 지연 가드의 COMMIT/즉시 검사 실패는 전체 rollback이다. 이는 [승인 DB L2844~2865](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2844-L2865)의 계약이며 실제 런타임 검증 전이다. 자격 있는 재전환의 자격 행과 `owner_reenabled` 기록은 원자 처리해야 하지만 새 실행 경로는 개방하지 않는다. `review` 변경과 전환 행 종료, 수락·회수 시 초기화, 재연결 시 자격·누적 미승계도 같은 §19.27.2의 제약·사건과 대조한다. 이는 계약 요구이며 DB rollback·경합을 실제 검증했다는 뜻이 아니다.
+
+[DB PR #124 이전 초안](https://github.com/tom783/sellerOrder/blob/4c9f5b858a58e4ace39c9db0302ddc266e7dc684/docs/contracts/DB.md)의 §19.27.2 직전 오류 한 건 판정은 새 승인판의 미해소 오류 차수 전체 0건과 다르다. 평가·시스템 자동 전환은 승인 DB가 정한 개발 총괄 등급 2 개방 조건과 실제 구현 검증 전에 닫는다. R188의 진단 식별자는 승인 DB에서 확인했으며 실제 검증과 등급 2 전 개방하지 않는다.
+
+### BR-023 공급대금 계좌·집계·완료
+
+판매자는 직접 확인한 은행명·번호·예금주를 자기 거래처에 등록·수정한다. 상대가 저장한 참조 계좌를 ID로 선택·채택하는 별도 입력이나 저장은 제공하지 않는다. 상대는 판매자의 기준 계좌를 덮어쓰지 못한다. 번호와 예금주명은 암호화한다. 일반 응답은 은행명·끝 네 자리와 판만, 현재 대표가 송금 화면에서 명시적으로 보기·복사를 요청한 전용 응답만 원문을 `no-store`로 제공한다. 매 요청 현 권한과 귀속을 재검사하고 시각·행위자·거래처만 감사하며 원문을 그 외 응답·로그·오류·감사 본문·receipt에 남기지 않는다.
+
+연결·미가입은 판매자 주문의 송장 확정·판매처 발송 완료 기록(KST), 판매처 송장 없는 직접·SNS는 송장 확정·출고 완료 기록을 기준으로 한다. 자기 보유 재고 직접 출고는 집계에서 제외한다. 게시·생성 시 발주 줄 또는 1:1 snapshot에 단가 기준 단위·정수 원화 공급가·확정 수량·금액을 고정한다. 연결은 합의 공급가를 우선하고 없으면 판매자 옵션 공급가, 미가입은 판매자 옵션 공급가를 쓴다. 미완료의 null만 명시 보완할 수 있으며 이미 숫자가 고정된 값은 소급 변경하지 않는다.
+
+확인된 합계와 금액 미상 줄 수를 따로 보여 주며 미상 줄은 0이 아니다. `PayoutLine.lineId`는 현재 판매자·공급처 범위의 불투명 발주 줄 공개 참조로, 완료 취소 뒤 재집계해도 같으며 새 내부 정산 행 ID가 아니다. 주문 줄의 판매 옵션이 미연결이면 `productId`·`optionId`를 필수 키의 null로 표시하고 미상 행을 숨기거나 임의 상품·옵션으로 보충하지 않는다. 상품·옵션 연결 여부를 새로운 완료 가드로 삼지 않으며 완료 줄의 금액 미상만 금지한다. 판매자가 미상 줄을 제외하고 확인된 줄을 선택할 수 있으나 미상이나 조정 후 0 이하의 묶음은 완료할 수 없다.
+
+완료 전 확정 취소·반품 환불은 후보에서 차감·제외한다. 완료 후 원 snapshot은 보존하고 동일 단위 `-(원 고정 공급가 단가 × 확정 취소·반품 수량)`을 다음 미완료 묶음에 음수 조정으로 자동 포함한다. 판매자가 음수 조정만 임의로 제외할 수 없으며 반품비 등 비정형 항목을 산식에 더하지 않는다. 대표가 사유를 적어 완료를 취소하면 원 이력·시각·사유·감사를 보존하고 그 묶음의 발주 줄과 음수 조정 행을 같은 transaction에서 미완료 후보로 되돌린다. `claimId`는 nullable이며 null만으로 두 사건을 같은 원인으로 판단하지 않는다. 클레임 기반은 원 발주 줄·조정 유형·claimId/claimLineId, 클레임 없는 주문 상태 취소·환불은 원 발주 줄·조정 유형·서버 확정 사건 ID를 원인 멱등 근거로 한다. 같은 사건만 재생하고 서로 다른 확정 사건은 구별한다. 동일 원 발주 줄의 누적 음수 조정 수량은 원 확정 수량, 누적 절대 금액은 원 송금 완료 고정 금액을 각각 초과할 수 없다. 서버의 원인 사건 ID는 클라이언트에 제공하거나 클라이언트가 지정하지 않는다. 송금 완료는 판매자의 표시이며 은행 이체 성공이 아니다. 상대는 장부를 열람할 수 없다.
+
+**확정과 사후 조정의 거래 경계:** 취소·반품의 업무 결과와 판을 먼저 하나의 transaction으로 원자 커밋하고 그 성공을 반환한다. 송금 사후 조정은 확정 커밋 뒤 별도 단계의 별도 transaction에서만 생성한다. 원 발주 줄의 누적 수량·절대 금액 상한과 `payout_adjustment_cumulative_cap` 가드는 유지한다. 상한 거부 시 별도 조정 쓰기만 실패하고 조정 행을 만들지 않으며 판매자 예외를 기록한다. 이미 커밋한 확정의 응답·판·기록과 조정 행이 없던 사실은 보존하고 확정 자체를 취소하거나 다시 실행하지 않는다. 조정 DB 실패를 확정 API 응답이나 재시도 신호로 매핑하지 않는다. `syncClaim`의 202는 조회 요청 접수이지 확정 성공이 아니다. DB [§19.27.5 L2932](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2932)는 조정 함수를 실제 호출한 transaction의 rollback을 보장하며, [§19.27.9 L3014](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L3014)는 호출 transaction 처리를 미정으로 남긴다. 개발 총괄 마무리 기준은 이 두 거래를 분리하며 DB 원본 변경과 실제 실행 검증은 별도다.
+
+`knownTotalKrw`는 확인된 줄 금액과 미정산 음수 조정의 합이다. `adjustmentIds`는 서버가 자동 포함하는 음수 조정 전체의 확인용 집합이며 판매자 선택 수단이 아니다. 누락·추가 또는 예상 판·총액·계좌 판의 불일치는 원자적으로 거절한다. 사후 조정의 `sourceLineRef`·`sourceOrderItemId`·`sourceCompletionId`는 각각 원 발주 줄·원 주문 줄·원 송금 완료의 필수 공개 참조다. 주문 줄은 기존 `OrderItem.id`, 완료는 이 초안의 `PayoutCompletion.id`, 발주 줄은 이 초안의 `PayoutLine.lineId`와 대응한다. 기존 `BatchLine`은 `batchId+orderItemId`를 줄 키로 쓰며 발주 줄 PK를 직접 공개하지 않으므로, 새 발주 줄 공개 참조의 안전한 발급·연결과 세 참조의 동일 판매자·공급처 귀속은 DB 및 구현 검증이 필요하다. 임의 DB PK·서버 원인 사건 ID·PII를 공개 참조로 대신하지 않고 매 호출 현재 권한을 확인한다. 참조·인가·멱등·누적 상한 수렴 전 신규 조회와 조정 생성은 열지 않는다.
+
+**공개 전 오류 계약:** 공개 전 completeSupplierPayout·voidSupplierPayoutCompletion의 오류 코드·재시도 여부·시험을 확정해야 한다. 미상 금액 포함, 합계 0 이하, 조정 집합 불일치, 판·계좌 판 불일치, 이미 void, 대표 아님을 각각 다루고 프런트가 미상 줄 제외 재선택과 새로 조회 후 판 재확인을 구별할 계약을 정한다. 승인 전 오류 값은 정하지 않는다.
+
+완료 transaction은 현재 대표·판매자·공급처와 예상 판·선택 행·금액·계좌 기준을 확인해 상품·옵션별 행과 원화 금액·계좌 판을 함께 고정한다. 이미 완료된 행은 제외하고 동시 완료는 한 건만 성공한다. 동일 키·동일 요청은 재인가 후 원 결과를 재생하고 다른 내용은 충돌한다. 전환·정산은 읽기·쓰기 모두 계약 초안이며 현행 라우트나 배포를 보장하지 않는다.
+
+| 동작 | 초안 operation | 보안·경계 |
+| --- | --- | --- |
+| 계좌 조회·저장 | `getSupplierPayoutAccount`, `saveSupplierPayoutAccount` | 일반 조회는 마스킹만. 저장은 현재 대표·CSRF·멱등키·예상 판, 본인 거래처만 |
+| 계좌 보기·복사 | `revealSupplierPayoutAccount` | 명시적 요청·대표 재인가·no-store·비원문 감사. 재요청마다 확인하며 사전 호출 금지 |
+| 후보 집계 | `getSupplierPayoutSummary` | 확인된 합계·미상 건수·상품/옵션별 줄·음수 조정 분리 |
+| 완료·조회·취소 | `completeSupplierPayout`, `listSupplierPayoutCompletions`, `getSupplierPayoutCompletion`, `voidSupplierPayoutCompletion` | 선택 행·예상 판·계좌 판·금액 확인, 미상/0 이하 거부·원 snapshot 불변·취소 사유 |
+
+[OpenAPI](openapi.yaml)가 경로·입력·출력·공통 오류를 정의한다. 이 이름과 DTO는 계약 초안으로 DB 저장 열을 확정하지 않는다. T277-111의 승인 DB 계약에서 불변 계좌 판·마스킹·예금주 암호화, 게시 시 공급가 snapshot과 미상 보완, 자동 음수 조정·완료 취소 시 양쪽 행 복귀, 원인 식별자와 중복 효과, 미해제 행 유일성·동시성·조회 권한 및 receipt를 대조한다. 구 `payout_paid_lines` 영구 유일성은 이전 DB 초안에서 폐기되었으며 새 제약은 아직 구현·검증되지 않았다. 새 정책의 스냅샷·보완 경로와 승인 DB의 개방 조건과 구현 검증 전 신규 조회·쓰기와 실제 송금 완료는 닫는다. 정책상 미상인 줄을 0·현재 단가·근거 없는 과거 값으로 채우지 않으며 검증 전 전체 줄이 영구 미상이라고 확정하지 않는다.
+
+**DB 교차 대조:** [PR #124 병합 main `c59c271`](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2813-L3040)의 §19.27.2는 336시간·사건 기반 판정·미해소 오류 전체 0건·해소 뒤 비가산을 새 기획에 맞췄다. §19.27.5~.6은 경로별 출고 시각·1:1 단가 snapshot·미상 보완과 미정산 조정 자동 포함 및 완료 취소 때 발주 줄·조정 원자 복귀를 제안한다. §19.27.1의 R188 조건 1은 범위 밖 `send_mode` 값이 있으면 제약을 걸기 전 중단하는 이관 선행이고, §19.27.5·.7의 조건 2는 자식 행 쓰기 전에 부모를 잠그는 DB 보강이다. §19.27.5는 미상 원천 `none`, 원 참조와 미해제 행 기준 상한·완료 취소 복귀를 제안한다. [L2924~2930](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2924-L2930)은 동일 유형의 서로 다른 두 사건을 구분하는 별도 원인 참조를 제안하고 주문줄·원인 종류를 사건 ID로 쓰지 않는다. 안정적인 사건 ID 원천 T277-114가 확정되기 전 클레임 없는 경로는 닫힌다. 클레임 기반 경로도 DB 설계일 뿐 이 PR은 실제 실행을 개방하지 않는다. 이 DB 계약은 승인됐으나 실제 migration·인가·경합을 검증한 증거가 아니다.
+
+**남은 검증:** §19.27.2의 명명 진단과 `updateSupplier`의 한정 매핑은 대조했으며 실제 DB·런타임 진단과 롤백을 검증해야 한다. §19.27.6의 조정 행 집합은 서버가 자동 포함하는 전체와 클라이언트의 확인용 `adjustmentIds`가 일치해야 하며 사용자의 조정 선택이 아니다. 계좌 마스킹·원문 감사는 [L2881·L2886~2887](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2881-L2887), 집계·스냅샷·완료/취소·유일성은 [L2894~L2943](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2894-L2943), 명명 진단 시험 요구는 [L2994](https://github.com/tom783/sellerOrder/blob/c59c2710be22883a81c621d37954c96fa58c549f/docs/contracts/DB.md#L2994)와 대조한다. PR #126에서 클레임 없는 사후 취소와 원인별 멱등·누적 상한 정책은 확정됐다. DB #124 병합판은 #126에 맞춰 별도 원인 참조를 정의했으나 안정적인 사건 ID 원천 T277-114는 미확정이다. 원천·상한·동시성 검증 전 생성 경로를 개방하지 않는다. 오류 대응표·단가 snapshot/보완·완료 취소/중복 방지·권한의 구현 및 검증 전 기능을 열지 않는다.
+
+변경 분류: 구독 등록 요청은 기존 pc 전용 wire를 보존하며 mobile 공개는 후속 PR이다. BR-022의 기존 `updateSupplier` 행동 변경은 소비자 전환이 필요하다. 정산·이력 경로는 기존 wire에 추가하는 미구현 초안이다. SSE wire와 세션 회수의 기존 권한·대상·204는 유지한다. T277-109·110과 R185의 푸시·업무 창 경계는 그대로 적용한다.
+
+핵심 가치 점검: 상품·옵션과 일괄 발주 행의 연결을 유지하고 금액 미상을 0으로 표시하지 않는다. 화면·상품 계층 변경은 없다.
+
+---
+
 # DEC-043 판매자 거래 API 계약
 
 > 입력: 승인 기획 `45a3d8014ac67fca86e67d4bb2a440acb4b376c8`, [FUNCTIONAL DEC-043](../FUNCTIONAL.md), [SERVICE_SPEC DEC-043·R172·BR-020·BR-021](../SERVICE_SPEC.md), [planning/index.json](../planning/index.json)의 DEC-043. 이전 본문의 공급사 포털·카카오 공유와 충돌하는 부분은 이 기획이 우선한다. API·DB 교차 검토 및 등급 2 검토가 선행되며 실제 구현·개방 여부와 구별한다.
@@ -413,7 +481,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 
 현재 보관 정책은 PR #4/DB draft.6의 미확인 생성+7일 자동 폐기·폐기+30일 PII 파기·가린 기록5년과 R38 최초 유효 탈퇴 접수+30일 전체 파기·각 원기한+7일 백업 잔존 종료를 따른다. 공개 form 기본 TTL과 이 접수/PII/업무 기록 시계는 별개다. 이번은 해당 보관 구현을 완료하거나 운영 삭제를 승인하지 않는다. 계정 파기 지연/실패 및 재가입 차단은 §3·§11의 T277-26/27 관문이다.
 
-PC 알림은 `state_events→outbox_events→notifications→notification_deliveries`의 같은 알림 ID를 쓴다. 웹은 SSE + Last-Event-ID, 유실/재접속은 저장 목록 cursor, 동의한 PC Web Push와 해당 Mac 알림도 같은 ID다. readAt과 해결/전달은 별개, 알림 읽음으로 예외를 닫지 않는다. cursor 만료 410이면 전체 미해결 목록을 다시 읽는다. 취소 공급사확인/회수 검수대기에는 조용히 진행, 판매자 행동 발생 시 PC 알림, 긴급은 발주−30분/발송 기한 당일 15시/클레임−4시간이다. 이미 취소완료 무응답도 발송 기한 당일 15시, 취소 주문 출고는 dueAt=null·immediate=true로 바로 긴급이다.
+앱 알림은 `state_events→outbox_events→notifications→notification_deliveries`의 같은 알림 ID를 쓴다. 앱 SSE + Last-Event-ID와 저장 목록 cursor는 동기화용이며 동의한 휴대폰·PC OS 알림은 Web Push다. 기존 INFRA의 별도 Mac 알림 문구는 위 T277-105 대조표를 따른다. readAt과 해결/전달은 별개, 알림 읽음으로 예외를 닫지 않는다. cursor 만료 410이면 전체 미해결 목록을 다시 읽는다. 취소 공급사확인/회수 검수대기에는 조용히 진행, 판매자 행동 발생 시 PC 알림, 긴급은 발주−30분/발송 기한 당일 15시/클레임−4시간이다. 이미 취소완료 무응답도 발송 기한 당일 15시, 취소 주문 출고는 dueAt=null·immediate=true로 바로 긴급이다.
 
 브라우저 종료·알림 권한 거부·PC 꺼짐 때 OS 전달은 보장하지 않는다. 다음 PC 접속에 저장 알림·긴급 원인을 복구한다. 휴대폰 알림톡/SMS/메일 대체를 추가하지 않는다. 공급사 발주/휴대폰 확인 발송은 별도이며 업체 응답 ID만으로 외부 멱등 발송을 보장하지 않는다. 알림 30일 보관은 DB 기술 제안, 최종 재생/수신 cursor·내구 확인 방식은 KG-05다.
 
@@ -878,7 +946,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout 실측·승인된 R45~R48 읽기 상한/만료 전이의 실제 DB/F-2 구현 검증, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 임대/확인 수치5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
 | KG-03 <a id="kg-03"></a> | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
 | KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
-| KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
+| KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·휴대폰/PC Web Push 경계 대조. INFRA의 Mac 알림 문구는 재수렴 필요. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
 | KG-06 <a id="kg-06"></a> | G09-D/E/F/G/J/K/L 등 저장/표현 잔여 | §9 baseline, T277-17 후속 | API·DB·풀스택 | A/B/C/H/I 외부 계약은 R43·R44·R45로 교정했으나 해당 저장/실제 시험은 KG-12로 분리. 나머지 G09 전체 해소를 선언하지 않음. |
 | KG-07 <a id="kg-07"></a> | AI 원자 인수 저장, 로컬 IPC·설정 화면 열기·미확인 CLI 제약 | SCR-05/10/11/12; claimAITask/submitAIResult | API·DB·개발 총괄 | TECH_REVIEW X-4에서 claimAITask 원자 인수를 채택했다. 인수 기기·시도·세대·만료 저장 형태는 C-03 DB 보강 대상이다. 제출 UUID 멱등은 인수와 구분한다. |
 | KG-08 <a id="kg-08"></a> | 공개 주문서 기본 만료·노출/배포 관문 | SCR-10; create/get/submitOrderForm | 기획·API·DB | 폐기/미확인 PII·5년 기록/탈퇴30일 기간은 PR #4·R38로 해소. form 기본TTL은 계속 별도, 로컬 기간 공개 입구 비개방 유지. T277-26/27 실제 파기·복구는 별도. |
@@ -1159,7 +1227,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | refreshProductList | 행/입력 판 또는 기술 멱등 | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. | product.list 서버 API. 옵션 원문 변경은 재확인 필요, 자동 연결 확정하지 않는다. |
 | updateScheduleSettings | X-Expected-Revision | 브라우저 창(KST)은 넓히거나 좁힐 수 있고 자정을 넘을 수 있다. 시작과 끝이 같으면 422 BUSINESS_WINDOW_START_EQUALS_END로 저장을 거부한다. 창 밖의 브라우저 작업 예정 시각은 200 응답 warnings에 포함한다. 45분 선행·15분 하한과 기존 상품 스케줄은 유지한다. | 공통 schedule_settings root의 X-Expected-Revision + connections 행별 공통 연결 root expectedRevision. 어느 판이든 충돌하면 전체412·재조회. 설정/슬롯 전체 교체 원자성·공통 단일 증분/no-op·position 순서. 첫 제안/다음 창 적용·진행 창/기존 예약 불변. |
 | createSupplier | 행/입력 판 또는 기술 멱등 | 대표만. 원 공급처 양식·해당 공급처 범위 검증. 플랫폼 비밀번호 입력 없음, 채널 업체 검증 전 conditional. | 대표만 새 공급처를 등록하며 처음 전송 모드는 review다(DEC-011). 원 공급처 양식과 해당 공급처 범위를 검사한다. 공급사 플랫폼 비밀번호 입력은 없고 업체/플랫폼 기능은 검증 전 conditional이다. |
-| updateSupplier | X-Expected-Revision | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. | 이미 전송한 차수의 채널/양식 스냅샷 불변. 자동 전송 전환은 DEC-011 자격 검사. 운영 업체 기능 미검증이면 자동 성공 처리 금지. |
+| updateSupplier | X-Expected-Revision | BR-022: 현재 권한·예상 판에서 review는 언제나 가능하며 시스템이 덮지 않는다. 자격 있는 활성 연결에서만 수동 automatic이 가능하다. 수락·회수는 review, 재연결은 이전 자격·누적 미승계. 비연결 legacy automatic은 시스템 발송 금지. 열린 차수의 정책·입력 판은 고정하되 회수 뒤 새 효과는 차단한다. BR-022 변경 동작은 승인 DB의 개방 조건과 구현 검증 전 개방하지 않는다. | BR-022: 현재 권한·예상 판에서 review는 언제나 가능하며 시스템이 덮지 않는다. 자격 있는 활성 연결에서만 수동 automatic이 가능하다. 수락·회수는 review, 재연결은 이전 자격·누적 미승계. 비연결 legacy automatic은 시스템 발송 금지. 열린 차수의 정책·입력 판은 고정하되 회수 뒤 새 효과는 차단한다. BR-022 변경 동작은 승인 DB의 개방 조건과 구현 검증 전 개방하지 않는다. |
 | recordTracking | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. |
 | requestShipmentSync | X-Expected-Revision | TRN-ORD-20 송장수령→송장반영중; TRN-ORD-21 송장수령→송장반영중; TRN-ORD-24 송장반영중→발송처리완료; TRN-ORD-25 송장반영중→반영확인필요; TRN-ORD-26 반영확인필요→송장반영중; TRN-ORD-27 반영확인필요→발송처리완료; TRN-ORD-31 송장수령→이행중단 | 반영 직전 주문/클레임 재조회. 열린 클레임·취소·중복은 차단. 재시도는 미반영 확실한 동일 fulfillment+shipment revision+operation 업무 키로 1회. 교환 클레임 재배송 쓰기는 판매자 직접, 일반 EXCHANGE_REPLACEMENT 주문 쓰기만 어댑터 대상으로 구분. |
 | recordSupplierFact | X-Expected-Revision | TRN-ORD-09 발주전송됨→공급사확인; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-16 발주전송됨→공급사불가; TRN-ORD-17 공급사확인→공급사불가 | 판매자가 실제 확인한 사실·방법·시각만 기록. 공급사 확인과 외부 판매처 확인을 구분, 상태 전이 조건에 맞는 fact만 허용. |
@@ -1182,8 +1250,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | beginException | X-Expected-Revision | TRN-EXC-01 열림→담당중; TRN-EXC-06 긴급→담당중 | GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. |
 | deferException | X-Expected-Revision | TRN-EXC-08 열림→미룸 | 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. |
 | revalidateException | X-Expected-Revision | TRN-EXC-02 담당중→해결됨; TRN-EXC-03 담당중→열림 | 담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지. |
-| markNotificationRead | 행/입력 판 또는 기술 멱등 | 읽음은 업무 해결과 별개. 같은 알림 ID의 Web Push·SSE·Mac 중복을 클라이언트에서 억제한다. | 읽음은 업무 해결과 별개. 같은 알림 ID의 Web Push·SSE·Mac 중복을 클라이언트에서 억제한다. |
-| registerDesktopSubscription | 행/입력 판 또는 기술 멱등 | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. |
+| markNotificationRead | 행/입력 판 또는 기술 멱등 | 앱 읽음은 업무 해결과 별개. SSE는 앱 내 동기화, OS 발송은 Web Push만 사용하며 같은 알림 ID의 중복 표시를 억제한다. | 앱 읽음은 업무 해결과 별개. SSE는 앱 내 동기화, OS 발송은 Web Push만 사용하며 같은 알림 ID의 중복 표시를 억제한다. |
+| registerDesktopSubscription | 행/입력 판 또는 기술 멱등 | 현재 판매자·인증 사용자·PC 기기별 동의 구독이며 요청은 pc만 허용한다. HTTPS 및 허용 도메인 검증, endpoint/key 로그 금지. mobile은 DB 이관 및 소비자 검증 뒤 별도 PR에서 공개한다. | 현재 판매자·인증 사용자·PC 기기별 동의 구독이며 요청은 pc만 허용한다. HTTPS 및 허용 도메인 검증, endpoint/key 로그 금지. mobile은 DB 이관 및 소비자 검증 뒤 별도 PR에서 공개한다. |
 | removeDesktopSubscription | 행/입력 판 또는 기술 멱등 | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. |
 | uploadFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
 | uploadPortalFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |

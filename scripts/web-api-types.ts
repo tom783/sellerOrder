@@ -70,3 +70,39 @@ const tradeTarget = new URL("apps/web/app/_shell/trade-api.generated.ts", root);
 if (process.argv.includes("--check")) {
   if (await readFile(tradeTarget, "utf8") !== generatedTrade) throw new Error("웹 거래 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(tradeTarget, generatedTrade);
+
+// 알림 구독과 BR-022·023의 별도 계약 초안. 생성 타입은 서버 구현이나 개방을 의미하지 않는다.
+const policyComponents: Record<string, Record<string, SchemaObject>> = {};
+function includePolicy(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`정책 계약 외 참조: ${child}`);
+      const section = match[1]!;
+      const name = match[2]!;
+      const target = source.components[section]?.[name];
+      if (!target) throw new Error(`정책 계약 참조 없음: ${child}`);
+      const group = policyComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includePolicy(target); }
+    } else includePolicy(child);
+  }
+}
+const policyNames = [
+  "/desktop-subscriptions", "/desktop-subscriptions/{subscriptionId}",
+  "/suppliers/{supplierId}/auto-send-history", "/suppliers/{supplierId}/payout-account",
+  "/suppliers/{supplierId}/payout-account/reveal", "/suppliers/{supplierId}/payout-summary",
+  "/suppliers/{supplierId}/payout-completions", "/suppliers/{supplierId}/payout-completions/{completionId}",
+  "/suppliers/{supplierId}/payout-completions/{completionId}/void",
+];
+const policyPaths = Object.fromEntries(policyNames.map(path => {
+  const entry = source.paths[path];
+  if (!entry) throw new Error(`정책 계약 경로 없음: ${path}`);
+  includePolicy(entry);
+  return [path, entry];
+}));
+const generatedPolicy = `// docs/contracts/openapi.yaml의 알림·송금·전환 계약 초안. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: policyPaths, components: policyComponents }))}`;
+const policyTarget = new URL("apps/web/app/_shell/policy-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(policyTarget, "utf8") !== generatedPolicy) throw new Error("웹 정책 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(policyTarget, generatedPolicy);
