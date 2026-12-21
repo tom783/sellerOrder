@@ -23200,7 +23200,7 @@ components:
         quantity:
           type: integer
           minimum: 1
-          description: 게시 시 고정된 공급 측 B 판매 옵션 단위 수량. A 원 주문을 다시 읽거나 배수를 재적용하지 않는다.
+          description: BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출한다. 송장·출고·부분 취소/반품은 이 수량을 쓰며 A 원 주문을 다시 읽거나 배수를 재적용하지 않는다.
     TradeOrderDetailLine:
       type: object
       additionalProperties: false
@@ -23209,7 +23209,7 @@ components:
         id: {type: string, minLength: 1, maxLength: 256}
         productName: {type: string}
         optionName: {type: string}
-        quantity: {type: integer, minimum: 1, description: 게시 시 고정된 B 판매 옵션 단위 수량이며 A 주문 수량이나 배수를 다시 적용하지 않는다.}
+        quantity: {type: integer, minimum: 1, description: BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다.}
         recipient:
           $ref: "#/components/schemas/TradeOrderRecipient"
       description: 공개된 수신 줄 ID와 해당 줄의 배송 정보만 결합한다. 다른 줄이나 거래 연결의 수취인은 반환하지 않는다.
@@ -23783,6 +23783,7 @@ components:
         goodQuantity:
           type: integer
           minimum: 0
+          description: R180 거래 복원 시 게시된 B 판매 옵션 단위의 양품 수량이다. B 원 출고 범위 안에서만 처리한다.
       description: 서버에 기록된 출고 주체의 회수 완료 사건과 같은 클레임 줄·원 출고 귀속을 검사한다. 클레임 줄당 한 번 처리하며 양품 0·동일 요청·다른 수량의 구체 결과는 DB 수정판 수렴 대기다. B2B 회수 완료 원천이 승인되기 전에는 B2B 복원을 열지 않는다.
     InventoryRecommendation:
       type: object
@@ -34751,7 +34752,7 @@ x-home-snapshot-contract:
   fileScope: 제공하지 않음. 파일 양식 변경은 연결당 한 줄이며 정본 enum/parser 매핑은 T277-91 후속이다.
 
 x-dec-043-trade-draft:
-  inputCommit: 5809c5ce8cee6669a2279c57e122f5cd9b5090a6
+  inputCommit: 45a3d8014ac67fca86e67d4bb2a440acb4b376c8
   status: 초안. T277-106/107 DB 교차 검토 및 등급2 승인 전 개방 금지.
   source: DEC-043 및 R172. 옛 포털·공급사 전용 세션 전제보다 우선.
   visibility: 활성화 뒤 해당 불변 연결에 게시된 발주만. 회수 시 모든 기기에서 즉시 차단하며 재연결에 과거 연결은 노출하지 않는다.
@@ -34759,3 +34760,17 @@ x-dec-043-trade-draft:
   concurrency: 각 탭 요청은 현재 판매자 세션·대표 권한·대상 연결의 귀속을 검사하고 쓰기 직전에 세션·연결 회수와 직렬화한다.
   inventoryPolicy: BR-020·021 및 R175. 기초 미설정은 null, 정수 단위, 실제 출고 음수 보존, 사건별 중복 방지와 누적 복원 상한, 정확 수량 비공개.
   dependencies: 알림·송금·자동 전환·24시간 무인은 T277-105. 판매자 작업 공간 및 활성 연결에 의존한다.
+
+x-r180-trade-inventory:
+  planningCommit: 45a3d8014ac67fca86e67d4bb2a440acb4b376c8
+  policy: [BR-020, BR-021]
+  multiplier: {type: integer, minimum: 1, default: 1, meaning: A 판매 옵션 1개당 B 공급 옵션 개수}
+  postingSnapshot: [original_a_quantity, applied_multiplier, converted_b_quantity]
+  conversion: 게시 시 B 수량 = A 수량 × 적용 배수. 게시된 값을 송장·출고·취소·반품에 사용하고 배수를 다시 적용하거나 과거 자료에 소급하지 않는다.
+  example: {aQuantity: 2, multiplier: 3, bQuantity: 6}
+  dropship: B 실제 출고 확정 시 B만 차감하고 A 재고 관리 여부와 무관하게 A는 차감하지 않는다. 취소·반품 복원은 B의 원 출고에만 연결한다.
+  exceptionalReturn: 물건이 예외적으로 A 창고에 회수되어 재판매 입고되면 A의 일반 수동 입고로 별도 기록한다.
+  stockPurchase: B의 실제 출고는 B 원장을 차감하고 A의 자기 창고 입고 확인은 A 원장을 증가한다.
+  tracking: 송장 접수는 어느 판매자의 재고 차감 사건도 아니다.
+  privacy: B 창고의 정확한 재고·전체 원가·다른 거래처 정보는 공개하지 않는다.
+  pending: 배수 쓰기 주체와 요청·응답 최소 투영, 저장·원자성·오류 및 수량 스냅샷의 DB 최종판 교차 검토 전 개방 금지. R179의 별도 저장·파일 경합·양품 0 쟁점도 대기.
