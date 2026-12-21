@@ -1,3 +1,34 @@
+# T277-105 웹 푸시·송금·자동 발주 계약 초안
+
+> 기준: [PR #119 병합판](https://github.com/tom783/sellerOrder/commit/c9f2d1960e748e2b9beb4997fa9c082f4d387bd0), [기획 PR #112](https://github.com/tom783/sellerOrder/pull/112), [DB §19.10~19.13](DB.md#1910-웹-푸시-구독발송-원장-t277-106--dec-017-개정), [INFRA §6-2·9](INFRA.md#6-2-업무-시간-0822시-판정-r7-확정). DEC-043의 각자 판매자 작업 공간과 활성 거래 연결을 사용한다. 이 절과 구 이력 설명이 충돌하면 이 절이 우선한다. 교차 검토·구현·개방은 별도다.
+
+| 결정 | API 영향·기존 소비자 | DB/인프라 및 개방 의존성 |
+| --- | --- | --- |
+| DEC-017 | 기존 `registerDesktopSubscription`과 `removeDesktopSubscription`의 경로·operationId·PC 요청/응답을 유지하고 `deviceType=mobile`을 추가한다. 새 enum 수신은 구현·소비자 검증 뒤 개방한다. 저장 목록·SSE·읽음 API는 유지한다. | DB §19.10의 pc 전용 CHECK 확장·구독 기기 귀속·전달 원장·암호값 제거와 worker 검사 선행. iOS 16.4 이상 홈 화면 추가·알림 허용 안내는 설정/온보딩 담당. 보존 1년은 제안이고 정기 정리 기준과 함께 기획 미정. |
+| DEC-042 | 거래처별 원화 집계와 판매자의 완료 표시는 별개. 불명 지급 대상·금액을 0이나 빈 성공으로 만들지 않는다. 계좌 원문은 일반 DTO·로그·오류 제외. 실제 은행 이체는 별도다. | DB §19.12 저장·불변성·경합 이관 예정. 지급 대상 시각, 공급가 판 적용, 취소·반품 조정, 완료 취소, 상대 열람은 오너·서비스 기획 총괄 결정 전 개방 금지. 원문 계좌 열람 경로·권한도 상세 정책 확인 후 설계한다. |
+| DEC-011 | 기존 `updateSupplier`의 `mode` wire는 유지한다. 연결 거래처의 자동 전환은 서버 판정이며 수동 `automatic` 입력으로 우회하지 않는다. 전환 기록·조회와 되돌림의 공개 wire는 미정 조건과 DB 수렴 뒤 추가한다. | DB §19.11 평가·전환·이벤트 원자 기록 선행. 2주 기산점, 둘의 선후, 오류 정의, 계수 초기화, 되돌림·재전환은 서비스 기획 총괄 확인 전 시스템 전환을 실행하지 않는다. |
+| DEC-027 | 토스쇼핑 API 수집·연결 공급사 시스템 발주/송장에 24시간 무인 허용. 브라우저 방식에만 KST 기본 [08:00, 22:00) 및 기존 속도·창 제한 적용. Job의 예정 시각·검토·권한·기한·호출 한도는 유지. | DB §19.13은 저장 변경 없음. INFRA §6-2의 시작=끝 422는 유지하며 이를 24시간으로 해석하지 않는다. 브라우저 24시간 확장은 확정이나 설정 표현·창 경계·600회 초기화·전환 규칙은 T277-109에서 수렴한다. INFRA 원본 개정은 T277-110이다. |
+
+### 푸시 전달과 호환성
+
+등록은 사용자 동의 뒤 현재 판매자·인증 사용자·기기를 묶고, 해제는 그 사용자의 해당 기기 구독만 대상으로 한다. 다른 판매자의 구독은 가린다. PC 기존 경로는 이름이 `desktop`이어도 wire를 유지해 기존 호출을 깨지 않는다. 저장 구현은 `desktop_push_subscriptions`의 현재 `pc` 전용 제약을 바꾸기 전 mobile을 받지 않는다. 저장 코드와 전용 웹 호출자는 검색 범위(`apps`, `packages/server`, `packages/contracts`)에서 발견되지 않았고 생성된 OpenAPI 소비자와 DB 스키마가 있다. 실제 배포 외부 소비자 목록은 확인되지 않았다.
+
+서버가 `exceptions`를 원본으로 허용된 사실과 인증 뒤 화면 링크만 조립한다. 수취인 개인정보·증명 토큰은 제외하고 임의 endpoint·대상·본문을 받는 공개 발송 API는 두지 않는다. 거래 상대에게도 수신자 측 현재 판매자 대표 권한·활성 연결 및 대상 귀속을 발송 직전 재검사한다. 접수, 공급자 전달 시도, 앱 읽음, 업무 해결은 서로 다른 사실이다. 알림 ID·채널·구독·client_event_id로 중복을 억제하고 철회·무효 구독에는 발송하지 않는다. 서비스 무효 응답을 즉시 기록하고 암호화 구독 값을 제거한다. R185에 따라 원장은 중복 의도·기록을 억제할 뿐 외부 발송 한 번이나 OS 표시를 보증하지 않는다. 공급자 접수·실패·불명과 앱 읽음·해결을 구분한다. HTTPS 허용 목적지와 사설망 차단 및 요청 제한을 적용하고 구독 원문·비밀은 일반 응답·로그에 남기지 않는다. VAPID private은 서버 worker 경계에서만 사용하며 키 주입·회전과 실제 기기 검증은 구현 후속이다. 앱 목록은 권한 거부·오프라인에서도 원본이며 OS 전달은 보장하지 않는다.
+
+기존 API §8 및 OpenAPI의 PC SSE·Mac 문구는 [SERVICE_SPEC DEC-017](../SERVICE_SPEC.md) 휴대폰·PC OS 알림은 웹 푸시만이라는 최신 결정과 [INFRA §9](INFRA.md#9-관측pc-알림공급사-알림)의 PC SSE·PC Web Push·Mac 알림 기술안이 다르다. SSE는 앱 내 목록 동기화로 유지하며 별도 Mac OS 알림을 새 발송 경로로 보장하지 않는다. 인프라 R185는 이 구분을 확인했으며 INFRA 원본 개정은 T277-110에서 담당한다. 실행기 사람 확인과 기기 신호는 유지한다. API는 SSE를 종료하거나 알림톡·SMS·email 대체를 추가하지 않는다.
+
+### 송금·전환 수렴 전 계약
+
+정산은 판매자 범위의 공급처별 후보를 집계한다. 완료 표시는 은행 성공이 아니라 판매자가 은행에서 실제 이체한 뒤 남기는 사실이다. 완료 transaction에서 현재 권한·예상 판·포함 행·금액·계좌 기준을 검증하고 그 스냅샷과 완료 행을 함께 고정한다. 이미 완료한 발주 행은 새 후보에서 제외한다. 같은 행을 포함하는 동시 완료는 한 건만 성공하고 다른 건은 충돌 뒤 재조회한다. 동일 멱등키와 같은 입력 재시도는 현재 인가 뒤 최초 결과를 재생하며 다른 입력은 충돌한다. 집계 중의 행 중복과 판 충돌도 전체 완료를 거절한다. 단가나 대상이 불명이면 완료할 수 없고 숫자 0으로 대체하지 않는다. 기록은 상품·옵션별 행을 추적할 수 있어야 한다. 구체 경로·오류·원문 열람을 기획 공백에 맞춰 임의 확정하거나 정상 operation으로 노출하지 않는다.
+
+시스템 전환은 연결 거래처의 차수별 평가와 전환 근거(`period`/`clean_batches`), 전환 시각·시스템 행위자·무오류 수·최초 평가 시각, 판매자 되돌림 시각/사용자 기록을 DB §19.11과 맞춘다. 해당 기록은 현재 판매자의 거래처 범위에서만 조회하며 거래 상대에게 공개하지 않는다. 실제 기록/조회 API wire는 DB와 정책 수렴 뒤 추가한다. 기존 `updateSupplier`의 수동 자동 전환 설명은 최신 결정과 다르다. 연결 거래처에 한해서만 시스템 전환 자격을 우회할 수 없고, 비연결 기존 입력의 호환성을 임의로 확장하지 않는다. 재확인 필요·해제·품절 옵션은 전환과 무관하게 자동 발주에서 제외한다.
+
+변경 분류: `mobile`은 입력 enum 추가이나 서버·DB/구 소비자 개방 순서가 필요한 행동 변경이다. 연결 거래처의 수동 자동 전환 제한은 행동 변경이다. SSE는 기존 wire를 유지하고 OS 발송 설명만 교정한다. 세션 회수 설명은 복사 오류만 고치며 기존 권한·대상·204 응답을 유지한다. 정산과 전환의 미정 wire는 공개하지 않아 신규 operation 호환성을 주장하지 않는다.
+
+핵심 가치 점검: 상품·옵션과 일괄 발주 행의 연결을 유지하고 금액 미상을 0으로 표시하지 않는다. 화면·상품 계층 변경은 없다.
+
+---
+
 # DEC-043 판매자 거래 API 계약
 
 > 입력: 승인 기획 `45a3d8014ac67fca86e67d4bb2a440acb4b376c8`, [FUNCTIONAL DEC-043](../FUNCTIONAL.md), [SERVICE_SPEC DEC-043·R172·BR-020·BR-021](../SERVICE_SPEC.md), [planning/index.json](../planning/index.json)의 DEC-043. 이전 본문의 공급사 포털·카카오 공유와 충돌하는 부분은 이 기획이 우선한다. API·DB 교차 검토 및 등급 2 검토가 선행되며 실제 구현·개방 여부와 구별한다.
@@ -413,7 +444,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 
 현재 보관 정책은 PR #4/DB draft.6의 미확인 생성+7일 자동 폐기·폐기+30일 PII 파기·가린 기록5년과 R38 최초 유효 탈퇴 접수+30일 전체 파기·각 원기한+7일 백업 잔존 종료를 따른다. 공개 form 기본 TTL과 이 접수/PII/업무 기록 시계는 별개다. 이번은 해당 보관 구현을 완료하거나 운영 삭제를 승인하지 않는다. 계정 파기 지연/실패 및 재가입 차단은 §3·§11의 T277-26/27 관문이다.
 
-PC 알림은 `state_events→outbox_events→notifications→notification_deliveries`의 같은 알림 ID를 쓴다. 웹은 SSE + Last-Event-ID, 유실/재접속은 저장 목록 cursor, 동의한 PC Web Push와 해당 Mac 알림도 같은 ID다. readAt과 해결/전달은 별개, 알림 읽음으로 예외를 닫지 않는다. cursor 만료 410이면 전체 미해결 목록을 다시 읽는다. 취소 공급사확인/회수 검수대기에는 조용히 진행, 판매자 행동 발생 시 PC 알림, 긴급은 발주−30분/발송 기한 당일 15시/클레임−4시간이다. 이미 취소완료 무응답도 발송 기한 당일 15시, 취소 주문 출고는 dueAt=null·immediate=true로 바로 긴급이다.
+앱 알림은 `state_events→outbox_events→notifications→notification_deliveries`의 같은 알림 ID를 쓴다. 앱 SSE + Last-Event-ID와 저장 목록 cursor는 동기화용이며 동의한 휴대폰·PC OS 알림은 Web Push다. 기존 INFRA의 별도 Mac 알림 문구는 위 T277-105 대조표를 따른다. readAt과 해결/전달은 별개, 알림 읽음으로 예외를 닫지 않는다. cursor 만료 410이면 전체 미해결 목록을 다시 읽는다. 취소 공급사확인/회수 검수대기에는 조용히 진행, 판매자 행동 발생 시 PC 알림, 긴급은 발주−30분/발송 기한 당일 15시/클레임−4시간이다. 이미 취소완료 무응답도 발송 기한 당일 15시, 취소 주문 출고는 dueAt=null·immediate=true로 바로 긴급이다.
 
 브라우저 종료·알림 권한 거부·PC 꺼짐 때 OS 전달은 보장하지 않는다. 다음 PC 접속에 저장 알림·긴급 원인을 복구한다. 휴대폰 알림톡/SMS/메일 대체를 추가하지 않는다. 공급사 발주/휴대폰 확인 발송은 별도이며 업체 응답 ID만으로 외부 멱등 발송을 보장하지 않는다. 알림 30일 보관은 DB 기술 제안, 최종 재생/수신 cursor·내구 확인 방식은 KG-05다.
 
@@ -878,7 +909,7 @@ PC 알림은 `state_events→outbox_events→notifications→notification_delive
 | KG-02 <a id="kg-02"></a> | 런타임 봉투 직렬화/알고리즘/키 교체·신뢰 키, nonce/1회 secret 응답 재생, lease/확인 timeout 실측·승인된 R45~R48 읽기 상한/만료 전이의 실제 DB/F-2 구현 검증, DB 밖 제어 원장 장애 원자성/epoch | SCR-03/09/11; pairRunner/issueRunnerToken/claimJob/startJobWrite/renewJobLease/submitJobResult/revokeRunner | 개발 총괄·API·인프라·DB·DevOps | INFRA-draft-3와 R21 방향 일치, 임대/확인 수치5분/30초/120초·절차 Ed25519는 기술 제안. 유효 임대·세대 검사/확인 drain·옛 결과 거절을 P3 실행 검증. |
 | KG-03 <a id="kg-03"></a> | 토스 실호출 0: 가격/할인 단가·합계, 날짜 필터, 즉시 취소·교환 연계·option ID·단건 검증 시차/실제 한도 | SCR-01/03/05/06/08/13; 토스 관련 operation | 개발 총괄·커넥터 | P-00~17 결과로 verified 승격. 미확인 금액 null/원 교환 연계 없으면 중복 의심·자동 병합 금지. 외부 판매자 통합솔루션 계약 별도. |
 | KG-04 <a id="kg-04"></a> | 카카오 PC 콜백 실기, 방 이름 미제공, 공급사 플랫폼 API/절차·발송 업체 결과 조회/멱등 기능 | SCR-04/06/08; prepareBatchShare/receiveKakaoShareCallback/retryBatchDelivery | 개발 총괄·인프라·디자인 | 공식 헤더/3초 응답만 문서 확인. 공급사 플랫폼은 대상별 검증 전 conditional. 방 표시는 비교 ID/대표 표시로 기획·디자인 문구 수렴. |
-| KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·PC Web Push·Mac 경계 일치. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
+| KG-05 <a id="kg-05"></a> | PC 알림 30일 보관은 기술 제안, 정확 cursor 순서/재생 TTL/다중 채널 수신 확인·연결 p95 목표 미실측 | SCR-01/09/11; listNotifications/streamNotifications/registerDesktopSubscription | API·DB·인프라 | 저장 ID+SSE 복구·휴대폰/PC Web Push 경계 대조. INFRA의 Mac 알림 문구는 재수렴 필요. TTL 만료 뒤 전체 조회, 원 업무 기록과 분리. P3 유실/중복/권한 거부 시험. |
 | KG-06 <a id="kg-06"></a> | G09-D/E/F/G/J/K/L 등 저장/표현 잔여 | §9 baseline, T277-17 후속 | API·DB·풀스택 | A/B/C/H/I 외부 계약은 R43·R44·R45로 교정했으나 해당 저장/실제 시험은 KG-12로 분리. 나머지 G09 전체 해소를 선언하지 않음. |
 | KG-07 <a id="kg-07"></a> | AI 원자 인수 저장, 로컬 IPC·설정 화면 열기·미확인 CLI 제약 | SCR-05/10/11/12; claimAITask/submitAIResult | API·DB·개발 총괄 | TECH_REVIEW X-4에서 claimAITask 원자 인수를 채택했다. 인수 기기·시도·세대·만료 저장 형태는 C-03 DB 보강 대상이다. 제출 UUID 멱등은 인수와 구분한다. |
 | KG-08 <a id="kg-08"></a> | 공개 주문서 기본 만료·노출/배포 관문 | SCR-10; create/get/submitOrderForm | 기획·API·DB | 폐기/미확인 PII·5년 기록/탈퇴30일 기간은 PR #4·R38로 해소. form 기본TTL은 계속 별도, 로컬 기간 공개 입구 비개방 유지. T277-26/27 실제 파기·복구는 별도. |
@@ -1182,8 +1213,8 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | beginException | X-Expected-Revision | TRN-EXC-01 열림→담당중; TRN-EXC-06 긴급→담당중 | GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. |
 | deferException | X-Expected-Revision | TRN-EXC-08 열림→미룸 | 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. |
 | revalidateException | X-Expected-Revision | TRN-EXC-02 담당중→해결됨; TRN-EXC-03 담당중→열림 | 담당중에서 원인을 실제 재검증. 실패면 열림+CAUSE_NOT_RESOLVED, 요청 접수 시 해결됨 표시 금지. |
-| markNotificationRead | 행/입력 판 또는 기술 멱등 | 읽음은 업무 해결과 별개. 같은 알림 ID의 Web Push·SSE·Mac 중복을 클라이언트에서 억제한다. | 읽음은 업무 해결과 별개. 같은 알림 ID의 Web Push·SSE·Mac 중복을 클라이언트에서 억제한다. |
-| registerDesktopSubscription | 행/입력 판 또는 기술 멱등 | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. | PC 사용자 동의 후. 허용 push 서비스 도메인·HTTPS endpoint 검증(SSRF 방지), endpoint/key 로그 금지. 휴대폰 대체 추가 없음. |
+| markNotificationRead | 행/입력 판 또는 기술 멱등 | 앱 읽음은 업무 해결과 별개. SSE는 앱 내 동기화, OS 발송은 Web Push만 사용하며 같은 알림 ID의 중복 표시를 억제한다. | 앱 읽음은 업무 해결과 별개. SSE는 앱 내 동기화, OS 발송은 Web Push만 사용하며 같은 알림 ID의 중복 표시를 억제한다. |
+| registerDesktopSubscription | 행/입력 판 또는 기술 멱등 | 현재 판매자·인증 사용자·PC 또는 휴대폰 기기별 동의 구독. HTTPS 및 허용 도메인 검증, endpoint/key 로그 금지. mobile은 DB 이관 및 소비자 검증 뒤 개방. | 현재 판매자·인증 사용자·PC 또는 휴대폰 기기별 동의 구독. HTTPS 및 허용 도메인 검증, endpoint/key 로그 금지. mobile은 DB 이관 및 소비자 검증 뒤 개방. |
 | removeDesktopSubscription | 행/입력 판 또는 기술 멱등 | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. | 자기 대표 구독만. 알림/할 일 원본을 지우지 않는다. |
 | uploadFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
 | uploadPortalFile | 행/입력 판 또는 기술 멱등 | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. | 목적과 대상 소속·PII 수명 검사. 공급사는 검사 사진/송장만 자기 grant 범위, 실행기는 가린 증거만 현재 임대 범위. 검사 중 참조는 FILE_NOT_READY. 상한은 인프라 제안값으로 수렴 대기. |
