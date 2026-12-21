@@ -14,6 +14,14 @@ ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/trade", $schema: "http
 const validate = (schema: string, value: unknown) => ajv.validate(`https://sellerorder.invalid/trade#/components/schemas/${schema}`, value);
 
 describe("DEC-043 판매자 거래 API 초안", () => {
+  it("회수된 자기 연결 오류는 409이고 재시도할 수 없다", () => {
+    const failure = { type: "about:blank", title: "회수됨", status: 409, code: "TRADE_CONNECTION_REVOKED", traceId: "trace", retryable: false };
+    expect(validate("Problem", failure)).toBe(true);
+    expect(validate("Problem", { ...failure, retryable: true })).toBe(false);
+    expect(validate("Problem", { ...failure, status: 404 })).toBe(false);
+    expect(api.components.responses.Error409.description).toContain("TRADE_CONNECTION_REVOKED");
+    expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED");
+  });
   it("폐기된 포털·공유 경로를 열지 않는다", () => {
     expect(Object.keys(api.paths).filter(path => path.startsWith("/portal/"))).toEqual([]);
     for (const path of ["/batches/{batchId}/share", "/batches/{batchId}/delivered", "/batches/{batchId}/room-confirmation", "/claims/{claimId}/message-share", "/claims/{claimId}/message-sent", "/claims/{claimId}/portal-link", "/webhooks/kakao/share"])
@@ -74,11 +82,17 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     }
     expect(validate("SupplyProductApproval", { ownOptionId: "mine" })).toBe(true);
     expect(validate("SupplyProductApproval", { ownOptionId: "mine", supplyOptionId: "other" })).toBe(false);
-    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", quantityMultiplier: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
     expect(validate("SupplyProductLink", base)).toBe(true);
     expect(validate("SupplyProductLink", { ...base, availability: "available" })).toBe(false);
-    const active = { ...base, state: "active", ownOptionId: "mine", availability: "low_stock", availabilityChangedAt: "2026-12-21T01:00:00Z" };
+    expect(validate("SupplyProductLink", { ...base, quantityMultiplier: 1 })).toBe(false);
+    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", quantityMultiplier: 2 })).toBe(true);
+    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", quantityMultiplier: null })).toBe(false);
+    const active = { ...base, state: "active", ownOptionId: "mine", quantityMultiplier: 3, availability: "low_stock", availabilityChangedAt: "2026-12-21T01:00:00Z" };
     expect(validate("SupplyProductLink", active)).toBe(true);
+    expect(validate("SupplyProductLink", { ...active, quantityMultiplier: 0 })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, quantityMultiplier: null })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, quantityMultiplier: 1.5 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantity: 10 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, cost: 100 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, supplyOptionId: "other" })).toBe(false);
@@ -117,9 +131,11 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(validate("TradeFileUpload", { purpose: "claim_attachment", file: "bytes", claimId: "claim" })).toBe(true);
   });
   it("반품 확정 입력은 클라이언트 사건 ID를 받지 않는다", () => {
-    const input = { claimId: "claim", shipmentId: "shipment", goodQuantity: 0 };
+    const input = { claimId: "claim", claimLineId: "line", returnCollectionEventId: "server-event", shipmentId: "shipment", goodQuantity: 0 };
     expect(validate("InventoryReturnInput", input)).toBe(true);
     expect(validate("InventoryReturnInput", { ...input, eventId: "client-event" })).toBe(false);
+    expect(validate("InventoryReturnInput", { claimId: "claim", shipmentId: "shipment", goodQuantity: 0 })).toBe(false);
+    expect(validate("InventoryReturnInput", { ...input, returnCollectionEventId: "" })).toBe(false);
     expect(validate("InventoryReturnInput", { ...input, goodQuantity: -1 })).toBe(false);
     expect(api.paths["/sales-options/{optionId}/inventory/return-restorations"].post.description).toContain("B2B");
   });
@@ -150,7 +166,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(policy.exceptionalReturn).toContain("일반 수동 입고");
     expect(policy.tracking).toContain("차감 사건도 아니다");
     expect(policy.privacy).toContain("정확한 재고");
-    expect(policy.pending).toContain("쓰기 주체");
+    expect(policy.pending).toContain("배수 입력");
   });
   it("파일 제공 전 회수된 미사용 허가를 다시 확인한다", () => {
     const description = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get.description;

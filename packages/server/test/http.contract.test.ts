@@ -16,6 +16,12 @@ describe("API 공통 규범 실제 대조", () => {
     expect(errorStatus).toEqual(mapped);
     expect(Object.keys(errorStatus).sort()).toEqual([...api.components.schemas.Problem.properties.code.enum].sort());
   });
+  it("회수된 거래 연결은 재시도 불가 409 공용 오류다", async () => {
+    const response = problemResponse(new ApiError("TRADE_CONNECTION_REVOKED"), "contract-test");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "TRADE_CONNECTION_REVOKED", status: 409, retryable: false });
+    expect(problemSchema.safeParse({ type: "about:blank", title: "회수됨", status: 409, code: "TRADE_CONNECTION_REVOKED", traceId: "contract-test", retryable: true }).success).toBe(false);
+  });
   it("각 operation 오류의 상태가 공용 런타임 매핑과 같다", () => {
     for (const path of Object.values(api.paths) as Record<string, { "x-error-codes"?: Record<string, string[]> }>[]) {
       for (const operation of Object.values(path)) {
