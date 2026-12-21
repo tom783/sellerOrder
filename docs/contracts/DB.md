@@ -2241,7 +2241,7 @@ BR-021 원문(main `5809c5c`)을 저장 규칙으로 옮긴다. 공급 상품 �
 | --- | --- |
 | `trade_product_links` | id, trade_link_id, state(`제안됨`/`연결됨`/`재확인필요`/`해제됨`), version, proposed_by_side(`buyer`/`supplier`), supplier_approved_at?, buyer_approved_at?, released_at?, released_by_side?, recheck_reason?. 두 판매자에 걸친 공유 사실 표(§19.2와 같이 함수로만 접근). `연결됨` ⇔ 두 승인 시각 NOT NULL(CHECK) |
 | `trade_product_link_supply_ends` | seller_id(=B), trade_product_link_id, supplier_sale_option_id. 이름 사본 열을 두지 않는다(R179: 공급 품목명은 매 호출 B 옵션의 현재 값, BR-021 "즉시 반영"). `(seller_id,sale_option_id)` 복합 FK. 연결·B 옵션당 미해제 1개 부분 UNIQUE |
-| `trade_product_link_buy_ends` | seller_id(=A), trade_product_link_id, buyer_sale_option_id, quantity_multiplier integer NOT NULL DEFAULT 1 CHECK(≥1)(BR-021 R180: A 옵션 1개 = B 공급 옵션 k개, 정수만, 소수·복합 BOM 없음). 바꿔도 게시된 줄은 바뀌지 않는다(§19.26.5). A 옵션당 미해제 1개 부분 UNIQUE |
+| `trade_product_link_buy_ends` | seller_id(=A), trade_product_link_id, buyer_sale_option_id, quantity_multiplier integer NOT NULL DEFAULT 1 CHECK(≥1)(BR-021 R180: A 옵션 1개 = B 공급 옵션 k개, 정수만, 소수·복합 BOM 없음). 바꿔도 게시된 줄은 바뀌지 않는다(§19.26.5). 배수는 이 구매 측 끝 행에만 있으므로 구매 측 끝이 아직 없는 공급 측 단독 제안에는 값이 없다(API `SupplyProductLink.quantityMultiplier` null, R181). A 옵션당 미해제 1개 부분 UNIQUE |
 | `trade_supply_price_versions` | id, trade_product_link_id, unit_price_krw bigint≥0, agreed_at, effective_from. 추가 전용. 두 판매자가 모두 아는 합의 공급가이며 B의 원가·다른 거래처 단가와 다른 값 |
 
 전이(BR-021 원문, 전이 ID는 기획 부록 A 대기):
@@ -2250,7 +2250,7 @@ BR-021 원문(main `5809c5c`)을 저장 규칙으로 옮긴다. 공급 상품 �
 | --- | --- | --- |
 | (없음) → 제안됨 | B(공급 상품 공개) 또는 A(공급 연결 요청) | 거래 연결 `활성` |
 | 제안됨 → 연결됨 | 반대편 판매자 승인 | 거래 연결 `활성`. 이때부터만 발주 게시·재고 가능 상태 공유 |
-| 연결됨 → 재확인필요 | 시스템 | B 옵션의 규격·구성(`option_components`) 변경 등 오발주 위험 변경(BR-007). A의 자동 발주 중단 |
+| 연결됨 → 재확인필요 | 시스템 | B 옵션의 규격·구성(`option_components`) 변경 등 오발주 위험 변경(BR-007). A의 자동 발주 중단. 조건 C: B의 구성 변경 transaction은 B root 안에서 outbox 행만 남기고, 이 전이·공유 표 변경·A 사건은 commit 뒤 공통 순서로 한다. 자동 발주는 읽는 시점 판정으로 즉시 멈춘다(§19.26.3) |
 | 재확인필요 → 연결됨 | A 확인 | 확인 사건 기록 |
 | 제안됨·연결됨·재확인필요 → 해제됨 | A 또는 B | 언제든. 상대에게 해제 사실·시각 알림, A 예외 "공급 상품 연결 해제됨", 새 자동 발주 즉시 중단. 종결 상태이고 재개는 새 제안·승인으로 새 행 |
 | 모든 미해제 → 해제됨 | 시스템 | 거래 연결 `회수됨`과 같은 transaction |
@@ -2343,7 +2343,7 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
-| `trade_access_logs` | id, seller_id(=자료 소유자 A), trade_link_id, viewer_seller_id(B), viewer_user_id, action(`recipient_view`/`file_download`), batch_id?, line_id?, claim_id?, file_asset_id?, occurred_at, recorded_at. 대상 정확히 하나 CHECK, 추가 전용(UPDATE/DELETE 권한 없음). 개인정보 원문·파일 내용 비저장 |
+| `trade_access_logs` | id, seller_id(=자료 소유자 A), trade_link_id, viewer_seller_id(B), viewer_user_id, action(`recipient_view`/`file_download`), batch_ref?, line_ref?, claim_ref?, file_ref?, occurred_at, recorded_at. 대상 정확히 하나 CHECK, 추가 전용(UPDATE/DELETE 권한 없음). 개인정보 원문·파일 내용 비저장. 조건 A: 대상 열은 A 주문·차수·줄·클레임·파일에 FK를 걸지 않는 **불투명 참조**(공개 참조 ID)이므로 A 주문 기록 파기에 흡수되지 않고 이 표 자기 보존 기간(제안 5년)을 따른다 |
 
 열람 기록은 A가 자기 거래 감사 범위로 본다. B에게는 개인정보 없는 자기 행위 확인만 준다(API 교차 확인 필요). 보존: 제안 5년(DEC-035 가린 기록 5년과 같게) — **서비스 기획 총괄 확인 필요**.
 
@@ -2520,9 +2520,10 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | TradeReceipt.id / connectionId / acceptedAt | 호출자 `trade_command_receipts.id` / `trade_link_id` / `received_at` | receipt의 `trade_link_id` = 경로 연결 | 다른 연결 receipt |
 | SupplyProductLink.id / connectionId / proposerSide / state / unlinkedAt / revision | `trade_product_links.id` / `trade_link_id` / `proposed_by_side` / `state`(제안됨→`proposed`, 연결됨→`active`, 재확인필요→`reconfirmation_required`, 해제됨→`unlinked`) / `released_at` / `version` | 공급 상품 연결의 `trade_link_id` = 경로 연결 | 없음 |
 | SupplyProductLink.ownOptionId | 호출자 끝 행의 자기 `sale_option_id`(B면 supply end, A면 buy end). 자기 끝이 아직 없으면 null | 호출자 끝 | 자기 옵션만이므로 가림 없음 |
+| SupplyProductLink.quantityMultiplier | 구매 측 끝 `trade_product_link_buy_ends.quantity_multiplier`(정수 ≥1, 기본 1). 구매 측 끝이 없으면 null(공급 측 단독 제안) | 같은 공급 상품 연결 | 없음(B 단위 환산 근거는 양측 공개) |
 | SupplyProductLink.otherOptionReference | 반대편 끝 행의 id(`trade_product_link_supply_ends.id` 또는 `..._buy_ends.id`). 반대편 끝이 없으면 null | 같은 공급 상품 연결 | 상대 `sale_option_id`·상품 ID는 반환하지 않음 |
 | SupplyProductLink.supplyProductName / supplyOptionName | B 공급 옵션의 현재 상품·옵션 이름(supply end가 있을 때) | 같음 | B의 원가·수량·다른 거래처 |
-| SupplyProductLink.availability / availabilityChangedAt | §19.7 4종 계산값 / `last_shared_state_at` | `active`·`reconfirmation_required`에서만(후자는 `unknown`), `proposed`·`unlinked`는 null | A에게 수량·안전재고 비노출 |
+| SupplyProductLink.availability / availabilityChangedAt | 둘 다 읽는 시점 계산(권고 반영): 4종 값은 B 원천과 연결 상태로 계산(§19.7), 시각은 `greatest(B inventory_balances.shared_state_changed_at, 공급 상품 연결 상태 변경 시각)`. `last_shared_state_at`은 전파 중복 판정 전용이며 응답 원천이 아니다(§19.26.3) | `active`·`reconfirmation_required`에서만(후자는 `unknown`), `proposed`·`unlinked`는 null | A에게 수량·안전재고 비노출 |
 | OptionInventory.managementState | `tracking_enabled`·`balance_state`: 끔→`disabled`, 켬+미입력→`uninitialized`, 켬+확인됨→`active`, 켬+재확인대기→`reconfirmation_required` | 자기 옵션만 | 해당 없음 |
 | OptionInventory.stockStatus | `stock_level`: 정상→`normal`, 안전재고부족→`low_stock`, 품절→`out_of_stock`, NULL→`unknown` | 자기 옵션만 | 해당 없음 |
 | OptionInventory.quantity / revision | `on_hand` / `inventory_balances.version` | 자기 옵션만 | 해당 없음 |
@@ -2582,7 +2583,7 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 
 #### 19.25.9 반품 복원 확인(`confirmInventoryReturnRestoration`)
 
-입력 `claimId`·`shipmentId`·`eventId`·`goodQuantity`를 서버 저장 근거로 검사한다: 클레임이 같은 판매자·같은 옵션의 반품이고 출고 주체 쪽 회수 완료가 기록됨(자기 주문은 `order_items.return_confirmed_at`, B2B는 연결 귀속 클레임의 회수 완료 사실), `shipmentId`가 원 `dispatch` 원장 행을 만든 출고(같은 주문줄·수신 행)에 속함, `goodQuantity`가 0 이상이고 그 출고의 누적 복원 합과 더해 원 출고 수량을 넘지 않음. **R179 개정: 클라이언트 `eventId`를 멱등 키로 쓰지 않는다.** 멱등 키는 서버가 저장한 회수 완료 사건의 id(사건 종류 이름은 기획 미정)이며, 함수가 클레임 줄에서 그 사건을 직접 찾아 `inventory_cause_results.source_event_key`로 쓴다. API `eventId`는 그 서버 사건을 가리키는 참조일 뿐이고, 서버가 찾은 사건 id와 다르면 거부한다. 클레임 줄당 반품 복원 확정은 한 번이다(§19.26.4의 UNIQUE). B2B 쪽 회수 완료의 기록 원천은 기획 미정이며 그 전에는 B2B 반품 복원 명령을 거부한다(§19.25.12).
+입력은 API `InventoryReturnInput`(`claimId`·`claimLineId`·`shipmentId`·`returnCollectionEventId`·`goodQuantity`, R181)이며 서버 저장 근거로 검사한다: 클레임이 같은 판매자·같은 옵션의 반품이고 출고 주체 쪽 회수 완료가 기록됨(자기 주문은 `order_items.return_confirmed_at`, B2B는 연결 귀속 클레임의 회수 완료 사실), `shipmentId`가 원 `dispatch` 원장 행을 만든 출고(같은 주문줄·수신 행)에 속함, `goodQuantity`가 0 이상이고 그 출고의 누적 복원 합과 더해 원 출고 수량을 넘지 않음. **R179 개정: 클라이언트 `eventId`를 멱등 키로 쓰지 않는다.** 멱등 키는 서버가 저장한 회수 완료 사건의 id(사건 종류 이름은 기획 미정)이며, 함수가 클레임 줄에서 그 사건을 직접 찾아 `inventory_cause_results.source_event_key`로 쓴다. API `returnCollectionEventId`는 그 서버 사건을 가리키는 참조일 뿐이고, 서버가 `claimLineId`의 클레임 줄에서 찾은 회수 완료 사건·원 출고와 요청의 `returnCollectionEventId`·`shipmentId`가 다르면 거부한다. 멱등 권위는 저장 사건 id뿐이다. 클레임 줄당 반품 복원 확정은 한 번이다(§19.26.4의 UNIQUE). B2B 쪽 회수 완료의 기록 원천은 기획 미정이며 그 전에는 B2B 반품 복원 명령을 거부한다(§19.25.12).
 
 #### 19.25.10 함수 ↔ API 대응 (시그니처 승인 전, R178에서 API `ad456b4` 이름으로 갱신)
 
@@ -2590,7 +2591,7 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | --- | --- | --- |
 | `so_trade_invite_issue` | createTradeInvitation | 201 TradeInvitationIssued(invitationId, expiresAt, token, confirmationCode; 같은 발급 재생은 두 비밀 필드 null) |
 | `so_trade_invite_accept` | acceptTradeInvitation(token, confirmationCode) | 200 TradeConnection |
-| `so_trade_invite_revoke` / `so_trade_link_revoke` | revokeTradeInvitation / revokeTradeConnection | 204 |
+| `so_trade_invite_revoke` / `so_trade_link_revoke` | revokeTradeInvitation / revokeTradeConnection | 204(같은 회수의 재생도 204) |
 | `so_trade_link_overview` | listTradeConnections · getTradeConnection | TradeConnectionPage / TradeConnection |
 | `so_trade_inbound_batches` / `so_trade_inbound_lines` + `so_trade_recipient` | listTradeOrders / getTradeOrder | TradeOrderPage(items=TradeOrderSummary, 수취인 열 없음) / TradeOrder(recipient는 `so_trade_recipient`가 채우는 `available`·`redacted`, 열람 기록 동시 확정) |
 | `so_trade_claims` | listTradeClaims · getTradeClaim | TradeClaimPage / TradeClaim |
@@ -2602,7 +2603,9 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | `so_trade_supplied_products` | listTradeSupplyProducts | TradeSupplyProductPage(items=SupplyProductLink) |
 | `so_trade_supply_propose` / `_approve` / `_reconfirm` / `_unlink` | proposeTradeSupplyProduct / approveTradeSupplyProduct / reconfirmTradeSupplyProduct / unlinkTradeSupplyProduct | SupplyProductLink |
 | `so_inventory_get` / `so_inventory_ledger_page` | getOptionInventory / listOptionInventoryLedger | OptionInventory / InventoryLedgerPage |
-| `so_inventory_update_settings` / `_activate` / `_deactivate` / `_record_receipt` / `_adjust` / `_confirm_return` | updateInventorySettings / activateOptionInventory / deactivateOptionInventory / recordInventoryReceipt / adjustOptionInventory / confirmInventoryReturnRestoration | OptionInventory |
+| `so_inventory_update_settings` / `_activate` / `_deactivate` / `_record_receipt` / `_adjust` / `_confirm_return` | updateInventorySettings / activateOptionInventory / deactivateOptionInventory / recordInventoryReceipt / adjustOptionInventory / confirmInventoryReturnRestoration(본문 `InventoryReturnInput`: claimId·claimLineId·shipmentId·returnCollectionEventId·goodQuantity) | OptionInventory |
+
+회수 뒤 결과 코드 대응(R181, API `908a5be`): `link_revoked` → HTTP 409 `TRADE_CONNECTION_REVOKED`(retryable false). `link_revoked_after_effect`(§19.25.1 R182) → **API 수렴 중**. 미귀속·다른 테넌트·다른 연결·증거 부족 → 기존 404 가림. 회수 명령 자체의 같은 재생 → 204.
 
 `so_trade_request_cancel`(§19.6)은 대응 operation이 없다. 기획이 공급자 쪽 취소 요청의 효과를 정할 때까지 함수 후보로만 남긴다. 토큰·확인 코드 길이·유효 기한·시도 한도는 기획 미정 그대로다.
 
@@ -2625,11 +2628,12 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 | (R179에서 원문 확정, 미정 아님) 직배송 주문 줄의 A 재고 차감 여부 | 거래 연결 직배송 줄은 B만 차감하고 A는 차감하지 않는다. 취소·반품 복원도 B 원장에서만 한다. 원문: [SERVICE_SPEC.md BR-020](../SERVICE_SPEC.md#BR-020) R180 보강(main `45a3d80`, 정책 표 BR-020 줄). 저장 규칙은 §19.26.5 |
 | (R179에서 원문 확정, 미정 아님) 공급 상품 연결의 수량 배수 | 단일 옵션 사이 정수 k≥1(기본 1), B 단위 저장, 게시 때 1회 환산 snapshot, 비소급. 원문: [SERVICE_SPEC.md BR-021](../SERVICE_SPEC.md#BR-021) R180 보강(main `45a3d80`, 정책 표 BR-021 줄). 저장 규칙은 §19.26.5 |
 | 입고형 발주(사입) 차수의 저장 원천 | A 입고 행의 원인 사건과 멱등 키는 §19.26.5로 정했다. 다만 고객 주문 없는 재고 보충 발주 차수를 어디에 기록하는지는 위 "미입고 진행 발주 수량의 원천"과 같은 미정이며, 그 전에는 A 입고 확인 명령을 열지 않는다 |
+| 공급 상품 연결 수량 배수를 누가 입력·변경하는가(A·B·양측 승인) | 저장 위치는 구매 측 끝 행(§19.7)으로 정했고, 입력·변경 주체와 변경 때 상대 승인 필요 여부는 **기획 미정**이다. 정해지기 전에는 구매 측 끝을 만드는 A가 정하고(기본 1) 변경 명령은 열지 않는다(R181) |
 | (BR-020으로 정해짐) 재확인 전 상태 | `managementState`가 `uninitialized`·`reconfirmation_required`이면 차감·판정·알림·추천·공유 상태가 닫힌다(공유는 `unknown`). 이것은 미정이 아니라 BR-020·BR-021 원문이다 |
 
 ### 19.26 등급 2 반려 반영 (R179, 기준판 main `45a3d80`)
 
-> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 2026-12-21 R182 반영(풀스택 R182, API PR #119 `908a5be` ↔ DB `2b6a9a9` 대조): §19.25.1의 회수 뒤 재시도 진단 두 갈래와 §19.25.6의 파일 제공 허가 상태를 고쳤고, 그 두 주제는 §19.26.7 3·4번보다 §19.25.1·§19.25.6이 우선한다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다.
+> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 2026-12-21 R182 반영(풀스택 R182, API PR #119 `908a5be` ↔ DB `2b6a9a9` 대조): §19.25.1의 회수 뒤 재시도 진단 두 갈래와 §19.25.6의 파일 제공 허가 상태를 고쳤고, 그 두 주제는 §19.26.7 3·4번보다 §19.25.1·§19.25.6이 우선한다. 2026-12-21 등급 2 조건 A·B·C 반영(개발 총괄 R179 재검수 조건부 승인): A는 §19.26.1 파기 행·§19.26.10·§19.14, B는 §19.26.2·§19.26.1 보관 트리거 증거, C는 §19.7 전이 표·§19.26.3이고 권고 둘은 §19.25.4·§19.26.3과 PR 본문이다. 풀스택 R181 답(API 대응 이름·반품 입력·배수 null)도 §19.7·§19.25.4·§19.25.9·§19.25.10·§19.25.12·§19.26.4·§19.26.5에 반영했다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다.
 
 #### 19.26.1 기존 트리거·함수와의 충돌과 전수 대조 (차단 1)
 
@@ -2642,7 +2646,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 **보관 시계 트리거: (a) 같은 방식으로 교체한다.** `so_retention_refresh_trigger`(schema.sql:3064)는 `NEW.seller_id`가 `so_seller_id()`와 다르면 42501을 내고, `so_retention_source_evidence`(schema.sql:3078, 지연 제약 트리거)와 위 트리거가 부르는 `so_refresh_order_retention(uuid)`(schema.sql:2856)는 `order_items`를 `seller_id = so_seller_id()`로 찾는다. 연결 경로에서 B 회신이 A `claims`를, A 줄의 출고 확정이 A `fulfillment_runs`를 바꾸면 둘 다 깨진다. 처리:
 
 1. `so_refresh_order_retention`의 본문을 신규 `so_refresh_order_retention_as(p_seller uuid, p_id uuid)`(앱 역할 EXECUTE 없음)로 옮기고, 기존 `so_refresh_order_retention(p_id)`는 `so_refresh_order_retention_as(so_seller_id(), p_id)`만 부르는 래퍼로 교체한다. 기존 호출(schema.sql:2298 포함)의 판정·오류는 같다.
-2. 두 트리거는 먼저 기존 판정(`NEW.seller_id = so_seller_id()`)을 그대로 하고, 같으면 기존과 같은 결과다. 다를 때만 "거래 내부 범위 증거"(§19.26.2의 `trade_internal_scopes`에 현재 `pg_current_xact_id()`·`target_seller_id = NEW.seller_id` 행이 있고 그 연결이 그 시점에 귀속 근거를 가짐)를 확인해 `so_refresh_order_retention_as(NEW.seller_id, …)`를 부르고, 증거가 없으면 기존과 같은 42501을 낸다. 문맥 GUC(`app.seller_id`)는 바꾸지 않는다.
+2. 두 트리거는 먼저 기존 판정(`NEW.seller_id = so_seller_id()`)을 그대로 하고, 같으면 기존과 같은 결과다. 다를 때만 "거래 내부 범위 증거"(§19.26.2의 `trade_internal_scopes`에 현재 `pg_current_xact_id()`·`target_seller_id = NEW.seller_id`·`target_table = TG_TABLE_NAME`·`target_id = NEW.id` 행이 있음. 조건 B로 transaction 단위가 아니라 **행 단위**)를 확인해 `so_refresh_order_retention_as(NEW.seller_id, …)`를 부르고, 증거가 없으면 기존과 같은 42501을 낸다. 문맥 GUC(`app.seller_id`)는 바꾸지 않는다.
 
 **보조 표 등록: `so_mutation_targets`를 교체한다.** `z_mutation_propagate` 대상 목록에 없는 표는 `미등록 revision source`로 거부된다(schema.sql:1910). `trade_replies`에 전파 트리거를 붙이기 위해 `supplier_replies`와 같은 계산(줄·클레임 → 상품주문·차수 root)을 하는 `trade_replies` 분기 하나를 추가한다. 기존 분기는 바꾸지 않는다.
 
@@ -2665,25 +2669,40 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 | `so_mutation_revision_guard` / `a_mutation_guard` | `current_user='sellerorder_owner'`·트리거 깊이 | 통과(내부 함수 소유자) | 변경 없음 |
 | `so_order_retention_write_guard` / `zz_order_retention_write` | 소유자 외 보관 열 직접 변경 금지 | 통과(보관 열을 직접 쓰지 않음) | 변경 없음 |
 | `so_freeze_guard`·`so_snapshot_immutable`·`so_immutable_guard`·`so_initial_state_guard`·`so_template_binding_guard`·`so_retention_parent_lock`·`so_collection_evidence`·`so_read_deadline_event`·`so_unmatched_cancel_event` | 행 내용과 `NEW.seller_id` | 통과 | 변경 없음 |
-| `so_purge_record_primitive`(함수) | 파기 범위의 `supplier_replies` 등 고정 순서 DELETE | 새 A 소유 표가 A 주문 행을 FK로 가리키면 파기가 막힘 | 본문 변경 없음: `trade_replies`·`trade_link_batches`·`trade_link_claims`·`trade_access_logs`의 A 주문·차수·줄·클레임 FK를 `ON DELETE CASCADE`로 둔다(개인정보 없는 표지가 A 원본 수명을 따름). 보존 기간이 정해지면 다시 본다(§19.24) |
+| `so_purge_record_primitive`(함수, schema.sql:2370) | 파기 범위를 `pg_constraint`로 훑어 같은 seller의 FK 자식(`c.seller_id`·`c.id`)을 범위에 넣고 고정 순서로 DELETE. `file_assets` 자식도 같은 방식으로 범위 밖 소비자를 검사 | 깨지지 않음(조건 A로 정정: 같은 seller의 새 A 소유 자식 표는 자동으로 파기 범위에 들어감). 단 `seller_id`가 없는 공유 표나 다른 seller 표가 A 행·`file_assets`에 FK를 걸면 동적 질의가 실패하거나 FK가 DELETE를 막음 | 본문 변경 없음, `ON DELETE CASCADE` 쓰지 않음. A 소유 `trade_replies`·`trade_link_batches`·`trade_link_claims`는 A 주문 FK를 두고 A 파기에 흡수된다. 공유 표·B 표·`trade_access_logs`는 A 행에 FK 없이 불투명 참조만 둔다(§19.26.10) |
 | `state_events_check2`(CHECK) | 행위자 종류 목록 | 상대 대표 행위자 값 없음 | §19.14대로 `trade_counterparty` 값 추가 |
 | `supplier_replies_check`·`reply_batch_once`·`reply_claim_once`·fk_118 | grant·같은 판매자 receipt | 해당 없음 | 변경 없음(`trade_replies`는 자기 UNIQUE) |
 
-#### 19.26.2 A쪽 내부 함수와 음성 시험 (차단 2)
+#### 19.26.2 A쪽 내부 함수와 음성 시험 (차단 2, 조건 B 개정)
 
 - `so_seller_id()` 문맥을 바꾸지 않는다. 내부 함수 본문에 `set_config('app.seller_id', …)`가 없음을 정적 시험으로 확인한다.
-- A쪽 전이는 전용 내부 함수 `so_trade_internal_*`(보안 정의자, 소유자 `sellerorder_owner`, `PUBLIC`·`sellerorder_app`에서 EXECUTE 회수, 어떤 앱 역할에도 GRANT 없음)만 한다. 같은 소유자의 공개 함수 `so_trade_*` 안에서만 부른다. 목록(제안): `so_trade_internal_post_batch`(귀속·`delivery_attempts`·`전달됨`), `so_trade_internal_confirm_batch`(TRN-PO-11/13), `so_trade_internal_apply_tracking`(송장 새 판·예약), `so_trade_internal_apply_claim_reply`(TRN-CAN·TRN-RET 회신 반영), `so_trade_internal_dispatch_confirmed`(A 출고 확정 → B 수신 행·B 차감), `so_trade_internal_propagate_shared_state`(§19.26.3), `so_trade_internal_lock_roots`(상대 root 잠금).
-- 대상 A 판매자와 차수는 입력으로 받지 않는다. 입력은 연결 ID와 공개 참조 ID(`trade_link_batches.id`·`trade_inbound_lines.id`·`trade_link_claims.id`)뿐이다. 내부 함수는 `trade_links`를 잠그고 `state='활성'`(§19.26.6의 시스템 사실 예외 제외)·`supplier_seller_id = so_seller_id()`를 확인한 뒤, A 판매자는 `trade_links.buyer_seller_id`에서, 차수·줄·클레임은 그 연결의 귀속 행에서 얻는다. 차수의 거래처 카드가 그 연결의 A 끝 카드와 같아야 한다.
-- 시작할 때 신규(migration 예정) `trade_internal_scopes`(txid xid8, target_seller_id, trade_link_id, opened_by text, created_at; PK `(txid,target_seller_id,trade_link_id)`) 행을 넣는다. 이 표는 FORCE RLS이고 앱 역할 정책·권한이 없어 내부 함수만 쓴다. §19.26.1의 보관 트리거가 이 행을 증거로 읽는다. 지연 제약 트리거가 commit 때 읽으므로 transaction 안에서 지우지 않고, 끝난 transaction(`pg_xact_status(txid) <> 'in progress'`)의 행은 정기 정리한다.
-- 내부 함수가 쓰는 A 표는 고정 목록(`purchase_orders`·`po_lines`의 상태 열·`claims`·`fulfillment_runs`·`shipments`·`tracking_reservations`·`state_events`·`exceptions`·`delivery_attempts`·`trade_replies`·`trade_link_batches`·`trade_link_claims`·`trade_access_logs`)이고, 모든 DML은 `seller_id = 연결의 A`와 귀속 근거를 조건으로 건다.
+- 내부 함수 `so_trade_internal_*`는 보안 정의자, 소유자 `sellerorder_owner`이며 `PUBLIC`·`sellerorder_app`에서 EXECUTE를 회수하고 어떤 앱 역할에도 GRANT하지 않는다. 아래 표의 허용 호출자에서만 부른다. 공통 검사 하나로 끝내지 않고 함수마다 세션 쪽·검사식·귀속 행을 고정한다.
+- 대상 판매자·차수·줄·클레임·root는 입력으로 받지 않는다. 입력은 연결 ID와 공개 참조 ID(또는 outbox seq)뿐이고, 나머지는 표의 귀속 행에서 꺼낸다.
 
-**migration 단계 필수 음성 시험**(§19.6의 A/B/C × L1/L2/L0 행렬에 추가):
+| 내부 함수 | 허용 호출자(세션 쪽) | 검사식 | 대상을 꺼내는 귀속 행 |
+| --- | --- | --- | --- |
+| `so_trade_internal_post_batch` | `so_trade_post_batch`(**A 세션**, 수동 게시와 자동 전송 모두 A 판매자 문맥) | `l.buyer_seller_id = so_seller_id()` · `l.state='활성'` · 차수 `seller_id = so_seller_id()` · 차수 `supplier_id` = A 끝(`trade_link_ends` side=buyer) 카드 · 모든 줄이 이 연결의 `연결됨` 공급 상품 연결로 이어짐 | B = `l.supplier_seller_id`. B 옵션은 `trade_product_link_supply_ends`(같은 연결) |
+| `so_trade_internal_confirm_batch` | `so_trade_confirm_batch`(**B 세션**) | `l.supplier_seller_id = so_seller_id()` · `l.state='활성'` · `tb.id = 입력 참조 AND tb.trade_link_id = l.id` | A 차수 = `trade_link_batches(seller_id=l.buyer_seller_id, batch_id)` |
+| `so_trade_internal_apply_tracking` | `so_trade_submit_tracking`·`so_trade_import_commit`(**B 세션**) | `l.supplier_seller_id = so_seller_id()` · `l.state='활성'` · 수신 행 `seller_id = so_seller_id() AND trade_link_id = l.id` · 그 `origin_batch_id`가 `trade_link_batches(l.buyer_seller_id, ·, l.id)`에 있음 | A 줄 = 수신 행 `origin_line_id`(같은 귀속 차수의 `po_lines`) |
+| `so_trade_internal_apply_claim_reply` | `so_trade_reply_claim`(**B 세션**) | `l.supplier_seller_id = so_seller_id()` · `l.state='활성'` · `tc.id = 입력 참조 AND tc.trade_link_id = l.id` · `tc.trade_inbound_line_id`의 수신 행 `seller_id = so_seller_id()` | A 클레임 = `trade_link_claims(seller_id=l.buyer_seller_id, claim_id)` |
+| `so_trade_internal_dispatch_confirmed` | `so_trade_confirm_dispatch`(**A 세션**, 귀속 줄의 출고 확정) 및 같은 함수를 부르는 **시스템 실행** 대사(A `fulfillment_runs.dispatched_confirmed_at`이 있는데 B 원인 결과가 없는 귀속 줄을 다시 처리) | A 세션: `l.buyer_seller_id = so_seller_id()`. 시스템: 세션 문맥 없음·시스템 실행 역할. 공통: 줄의 차수가 `trade_link_batches(·, ·, l.id)`에 있고, `l.state='활성'` 또는 `수신 행 received_at < l.revoked_at`(§19.26.6) | B 수신 행 = `trade_inbound_lines(seller_id=l.supplier_seller_id, trade_link_id=l.id, origin_line_id=A 줄)` |
+| `so_trade_internal_propagate_shared_state` | 전파 worker(**시스템 실행**, 판매자 세션에서 부르면 거부) | 세션 문맥 없음·시스템 실행 역할 · outbox 행 미처리 · `seq > last_applied_outbox_seq` | B 옵션 = outbox `(seller_id, sale_option_id)` → `trade_product_link_supply_ends` → `trade_product_links` → `trade_links`. A = `l.buyer_seller_id`, A 옵션 = `trade_product_link_buy_ends` |
+| `so_trade_internal_lock_roots` | 위 내부 함수들(안에서만) | 호출한 내부 함수가 이미 검사한 연결·귀속 행 | **입력 id를 받지 않는다.** 인자는 연결 ID와 귀속 행 종류·공개 참조뿐이며, root(`purchase_orders`·`order_items` 등)는 그 귀속 행(`trade_link_batches`→`po_lines`, `trade_link_claims`→`claims`)에서 꺼내 seller_id·root id 오름차순으로 잠근다 |
+
+"시스템 실행 역할"은 앱 세션 문맥 없이 도는 내부 worker 역할이며 이름은 인프라 계약에서 정한다. `so_trade_post_batch`·`so_trade_confirm_dispatch`(A 세션 공개 함수, 신규)는 기존 `so_seller_id()` 경로의 A 자기 쓰기이고, 상대 B 테넌트 쓰기만 내부 함수가 한다.
+
+- 보관 트리거 증거(조건 B): 신규(migration 예정) `trade_internal_scopes`(txid xid8, target_seller_id, target_table text(`claims`/`fulfillment_runs`), target_id uuid, trade_link_id, opened_by text, created_at; PK `(txid,target_table,target_id)`)는 **행 단위**다. 내부 함수는 귀속 행에서 꺼낸 그 클레임·이행 id 하나마다 행을 넣고, 보관 트리거는 `target_table = TG_TABLE_NAME AND target_id = NEW.id`인 행만 증거로 받는다. 같은 transaction의 다른 클레임·이행은 이 증거로 열리지 않는다. 이 표는 FORCE RLS이고 앱 역할 정책·권한이 없다. 지연 제약 트리거가 commit 때 읽으므로 transaction 안에서 지우지 않고, 끝난 transaction(`pg_xact_status(txid) <> 'in progress'`)의 행은 정기 정리한다.
+- 내부 함수가 쓰는 상대 테넌트 표는 고정 목록(A: `purchase_orders`·`po_lines`의 상태 열·`claims`·`fulfillment_runs`·`shipments`·`tracking_reservations`·`state_events`·`exceptions`·`delivery_attempts`·`trade_replies`·`trade_link_batches`·`trade_link_claims`·`trade_access_logs`, B: `trade_inbound_lines`·`inventory_balances`·`inventory_ledger`·`inventory_cause_results`·`state_events`·`exceptions`)이고, 모든 DML은 위 귀속 행에서 꺼낸 seller_id·id를 조건으로 건다.
+
+**migration 단계 필수 음성 시험**(§19.6의 A/B/C × L1/L2/L0 행렬에 추가, 조건 B 개정):
 
 1. 앱 역할이 `so_trade_internal_*`를 직접 부르면 권한 오류(42501)로 거부된다.
-2. B가 자기 활성 연결에 귀속되지 않은 A 차수(연결 전 차수, 다른 연결 L2의 차수, A의 다른 거래처 차수)를 공개 참조로 가리키면 거부된다.
-3. 회수된 연결 L0으로 부르면 거부된다(§19.26.6의 시스템 사실 제외).
-4. 내부 함수가 A의 다른 표(판매처 연결·상품·판매 금액·다른 거래처 카드)나 다른 거래처 차수를 바꾸지 못함을 정적 목록 대조와 실행 시험으로 확인한다.
-5. `trade_internal_scopes` 행이 없는 transaction에서 B 문맥으로 A `claims`·`fulfillment_runs`를 바꾸면 보관 트리거가 기존과 같은 42501을 낸다.
+2. 세션 쪽이 틀리면 거부된다: B 세션이 게시·출고 확정 경로를, A 세션이 확인·송장·회신 경로를 부름. 판매자 세션(A·B 모두)이 `so_trade_internal_propagate_shared_state`를 부름.
+3. B가 자기 활성 연결에 귀속되지 않은 A 차수(연결 전 차수, 다른 연결 L2의 차수, A의 다른 거래처 차수)·클레임을 공개 참조로 가리키면 거부된다. A가 다른 연결의 A 끝 카드가 아닌 거래처 차수를 게시하면 거부된다.
+4. 회수된 연결 L0으로 부르면 거부된다(§19.26.6의 출고 확정 시스템 사실 제외: 회수 뒤 게시된 줄은 거부).
+5. `so_trade_internal_lock_roots`에 root id를 넘길 인자가 없음(시그니처 정적 검사)과, 다른 연결의 공개 참조를 넘기면 잠그지 않고 거부됨을 확인한다.
+6. 내부 함수가 위 고정 목록 밖의 표(판매처 연결·상품·판매 금액·다른 거래처 카드)나 다른 거래처 차수를 바꾸지 못함을 정적 목록 대조와 실행 시험으로 확인한다.
+7. `trade_internal_scopes` 행이 없는 transaction, 또는 클레임 X의 행만 있는 transaction에서 B 문맥으로 A의 클레임 Y·이행을 바꾸면 보관 트리거가 기존과 같은 42501을 낸다.
 
 #### 19.26.3 잠금 순서와 공유 상태 전파: outbox 선택 (중요 3)
 
@@ -2691,10 +2710,12 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
-| `trade_shared_state_outbox` | seq bigint identity, seller_id(=B), sale_option_id, previous_state?, computed_state(4종), computed_at, cause_ledger_id?, attempts int≥0, next_attempt_at, processed_at?, last_error?. `UNIQUE(seller_id,seq)`, B 테넌트 FORCE RLS. 추가 뒤 처리 열만 갱신 |
+| `trade_shared_state_outbox` | seq bigint identity, seller_id(=B), sale_option_id, kind(`shared_state`/`reconfirm_required`, 조건 C), previous_state?, computed_state(4종)?, computed_at, cause_ledger_id?, attempts int≥0, next_attempt_at, processed_at?, last_error?. `UNIQUE(seller_id,seq)`, B 테넌트 FORCE RLS. 추가 뒤 처리 열만 갱신 |
 
-- 재고 transaction(B 한 판매자): 현재고·설정 행을 바꾼 뒤, 바뀌기 전과 뒤의 B 원천으로 BR-021 코드를 계산해 다르면 같은 transaction에 outbox 행을 넣는다. 그 옵션에 미해제 supply end(B 소유 표)가 있을 때만 넣는다. 거래 연결·공급 상품 연결·A 테넌트는 잠그지도 읽지도 않는다.
+- 재고 transaction(B 한 판매자): 현재고·설정 행을 바꾼 뒤, 바뀌기 전과 뒤의 B 원천으로 BR-021 코드를 계산해 다르면 B 자기 행 `inventory_balances.shared_state_code`·`shared_state_changed_at`(NULL 허용 새 열)을 갱신하고 같은 transaction에 outbox 행을 넣는다. 그 옵션에 미해제 supply end(B 소유 표)가 있을 때만 넣는다. 거래 연결·공급 상품 연결·A 테넌트는 잠그지도 읽지도 않는다.
 - 전파(commit 뒤 별도 transaction, 시스템): `processed_at IS NULL AND next_attempt_at <= now()` 행을 `FOR UPDATE SKIP LOCKED`로 집고, 공통 순서(거래 연결 행 → 공급 상품 연결 행 → A·B root seller_id 오름차순 → 테넌트 자료)로 잠근 뒤 **그 시점 B 원천에서 상태를 다시 계산**해 `last_shared_state`와 다를 때만 갱신하고 A에 사건·품절 예외를 만든다. outbox에 적힌 값이 아니라 현재 값을 쓰므로 순서가 엇갈려도 마지막 상태로 수렴한다.
+- **조건 C, 재확인필요 전이**: B 옵션의 규격·구성(`option_components`)을 바꾸는 B transaction도 B root 안에서는 `kind='reconfirm_required'` outbox 행만 남긴다(공유 표·A 테넌트를 잠그지도 쓰지도 않음). 전파가 commit 뒤 공통 순서로 그 옵션의 `연결됨` 공급 상품 연결을 `재확인필요`로 바꾸고 A 사건·자동 발주 중단 표시를 만든다. 즉시 멈춤은 읽는 시점 판정이 지킨다: B는 승인 때 B 옵션의 구성 판을 `trade_product_link_supply_ends.approved_option_revision`(B 소유, 새 열)에 남기고, 게시·자동 전환 판단과 공유 상태 계산은 현재 B 옵션 구성 판이 그 값과 다르면 전이가 아직 반영되기 전이라도 `재확인필요`로 보고 멈춘다(공유 상태 `unknown`). BR-021 원문 "구매 측 연결을 재확인 필요로 전환해 확인 전 자동 발주를 멈춘다"는 판단 시점의 멈춤을 요구하므로 충돌하지 않는다. 그래서 "거래 연결 행을 먼저 잠그는 순서" 대안은 쓰지 않는다. 구성 판의 원천 열은 migration에서 고정한다.
+- 시각(권고 반영): A에게 주는 `availabilityChangedAt`도 읽는 시점 계산이다(§19.25.4). 상태 값과 시각을 모두 B 자기 행과 연결 상태에서 같은 읽기로 꺼내므로 전파가 늦어도 둘이 어긋나지 않는다. `last_shared_state`·`last_shared_state_at`은 전파의 중복 판정에만 쓴다.
 - 멱등 키: outbox 행의 `seq`. 공급 상품 연결마다 `last_applied_outbox_seq`를 두고 `seq`가 그보다 클 때만 적용한다. 같은 행을 다시 처리하면 효과가 없다. A 품절 예외는 기존 열린 원인 부분 UNIQUE가 한 번 더 막는다.
 - 지연 상한과 재시도: commit 직후 알림(`NOTIFY`)으로 바로 처리하고 정기 훑기로 보완한다. 목표 지연 상한 **제안 60초**, 실패 시 지수 재시도(제안 5초에서 시작, 최대 5분 간격), 제안 10회 실패 시 운영 예외를 연다. 세 값은 **서비스 기획 총괄 확인 필요**다.
 - BR-021 "즉시"와의 관계: 품절 때 자동 발주를 멈추는 판단(`so_trade_post_batch`·자동 전환 평가)은 outbox를 기다리지 않고 그 시점에 B 원천에서 계산한 값으로 하므로 즉시다. 화면의 공유 상태도 읽을 때 계산한다. 늦을 수 있는 것은 A 화면의 품절 예외 행과 사건 기록뿐이며 상한은 위 값이다. 그래서 대안(재고 transaction이 연결 행을 먼저 잠그고 집합을 다시 확인)을 쓰지 않는다. 대안은 B의 모든 재고 명령이 거래 연결 행을 잠가 단일 판매자 재고 작업이 상대 거래 흐름과 경합한다.
@@ -2702,15 +2723,15 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 
 #### 19.26.4 반품 복원 멱등 키 (중요 4)
 
-- 멱등 키는 서버가 저장한 **회수 완료 사건 id**다(사건 종류 이름은 기획 미정, §19.25.12). 함수는 클레임 줄에서 그 사건을 직접 찾고, 그 id를 `inventory_cause_results.source_event_key`로 쓴다. 클라이언트 `eventId`는 키가 아니다.
+- 멱등 키는 서버가 저장한 **회수 완료 사건 id**다(사건 종류 이름은 기획 미정, §19.25.12). 함수는 `claimLineId`의 클레임 줄에서 그 사건과 원 출고를 직접 찾고, 그 id를 `inventory_cause_results.source_event_key`로 쓴다. 클라이언트가 보낸 `returnCollectionEventId`는 키가 아니다.
 - UNIQUE: 신규 부분 UNIQUE `inventory_cause_results (seller_id, cause_ref, line_ref) WHERE event_kind='return_restoration'` — 클레임(`cause_ref`)의 줄(`line_ref` = 자기 주문줄 또는 수신 행)당 확정 1회. 양품 0도 `no_effect` 행으로 이 한 번을 차지한다. `line_ref`는 이 표에 추가하는 열이다.
-- API 대응표(§19.25.10)에서 `eventId`는 그 서버 사건을 가리키는 참조일 뿐이며, 서버가 찾은 사건과 다르면 거부한다. API `58afbf4`의 `confirmInventoryReturnRestoration`은 본문 필드를 비워 두고 "DB 수정판과 수렴 대기"라 적었다(§19.26.9).
+- 입력은 API `908a5be`의 `InventoryReturnInput`(`claimId`·`claimLineId`·`shipmentId`·`returnCollectionEventId`·`goodQuantity`, R181)이다. `returnCollectionEventId`·`shipmentId`는 서버가 찾은 회수 완료 사건·원 출고를 가리키는 참조일 뿐이며 다르면 거부한다. 멱등 권위는 저장 사건 id뿐이다.
 
 #### 19.26.5 수량 단위·직배송·입고형 발주 (중요 5, BR-020·BR-021 R180 원문)
 
 원문: [BR-020](../SERVICE_SPEC.md#BR-020)·[BR-021](../SERVICE_SPEC.md#BR-021)(main `45a3d80`, 정책 표의 BR-020·BR-021 줄 "[R180 보강]"). R179 지시의 "미정·제안값"은 이 원문으로 대체한다.
 
-- **배수**: `trade_product_link_buy_ends.quantity_multiplier` integer NOT NULL DEFAULT 1 CHECK(≥1). 단일 옵션 사이 정수만이며 소수 배수·다품목 복합 BOM은 1단계에서 두지 않는다.
+- **배수**: `trade_product_link_buy_ends.quantity_multiplier` integer NOT NULL DEFAULT 1 CHECK(≥1). 단일 옵션 사이 정수만이며 소수 배수·다품목 복합 BOM은 1단계에서 두지 않는다. 배수는 구매 측 끝 행에만 있으므로 구매 측 끝이 없는 공급 측 단독 제안(`제안됨`)에는 값이 없고 API `quantityMultiplier`는 null이다(R181). 누가 입력·변경하는지는 기획 미정(§19.25.12)이다.
 - **B 단위 저장과 1회 환산**: `so_trade_post_batch`가 게시 때 한 번 `quantity = buyer_quantity × k`를 계산해 수신 행에 원 A 수량(`buyer_quantity`)·적용 배수(`quantity_multiplier_snapshot`)·환산 B 수량(`quantity`)을 함께 고정한다(§19.6, CHECK와 UPDATE 금지). 이후 연결의 k가 바뀌어도 게시된 발주·송장·수불·취소/반품 복원 수량은 바뀌지 않는다. B 출고 차감은 `quantity`를 그대로 쓰고 배수를 다시 곱하지 않는다(§19.18).
 - **부분 복원**: B의 취소·반품 복원은 B 단위 정수 0~`quantity`이며 누적 상한도 B 단위다(원 `dispatch` 원장 행의 delta 절댓값 = `quantity`).
 - **직배송 줄**: 거래 연결로 게시한 줄은 출고 주체 B만 차감한다. A가 자기 옵션 재고를 켜 두고 일부 주문만 B 직배송으로 보낸 경우에도 그 줄은 A가 차감하지 않는다. 저장 규칙: A의 자동 출고 차감은 대상 주문줄의 `po_lines` 차수에 `trade_link_batches` 행이 있으면 원장 행과 원인 결과를 만들지 않는다. 취소·반품 복원도 B 원장에서만 하며 A 자동 복원은 없다. 반품 물건이 예외로 A 창고에 들어와 재판매하면 A가 일반 수동 입고(`receipt`, source `manual`)로 따로 기록한다.
@@ -2742,3 +2763,14 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 - 대표 모델: API.md가 "R179에 따라 1단계는 판매자당 대표 1명이며 다중 소속·작업 판매자 전환을 제공하지 않는다"로 바뀌었다. DB와 같다.
 - `TradeOrderLine.quantity`: "게시 시 고정된 B 판매 옵션 단위 수량이며 A 주문 수량이나 배수를 다시 적용하지 않는다". DB `trade_inbound_lines.quantity`와 같다.
 - 남은 차이: (1) 회수 뒤 재시도 오류 코드는 API가 "DB 수정판과 공용 오류 계약 수렴 대기"로 두었고 DB는 `link_revoked`(이름 제안 `TRADE_CONNECTION_REVOKED`)를 냈다. (2) `confirmInventoryReturnRestoration`의 요청 본문이 없다. DB는 클레임 줄·서버 회수 완료 사건 참조·양품 수량을 요구한다(§19.26.4). (3) `SupplyProductLink`에 배수 필드가 없다. A가 배수를 보고 정하는 입력·응답 필드는 API 교차 확인 필요다. (4) A 입고 확인(사입) operation이 없다(DB도 원천 미정이라 닫아 둠).
+
+#### 19.26.10 기록 파기와 새 표의 참조 (조건 A)
+
+현행 `so_purge_record_primitive`(schema.sql:2370)는 파기 대상에서 출발해 `pg_constraint`의 FK를 훑고, 부모가 파기 범위에 있는 자식 표 행을 `c.seller_id = 파기 판매자`로 찾아 범위에 넣은 뒤 고정 순서로 지운다(schema.sql:2398~2410). 그래서 "새 FK가 파기를 막는다"는 R179 전제는 틀렸고 `ON DELETE CASCADE`는 필요 없다(빼었다). 대신 이 동작이 요구하는 조건을 지킨다.
+
+- **같은 seller의 A 소유 표**(`trade_replies`·`trade_link_batches`·`trade_link_claims`·`trade_receipt_confirmations`)는 A 주문·차수·줄·클레임에 복합 FK를 두며, A 주문 기록 파기 때 자동으로 범위에 들어가 함께 지워진다. 이 표들은 `seller_id`·`id` 열을 가져야 한다(동적 질의 조건).
+- **`seller_id`가 없는 공유 표**(`trade_links`·`trade_product_links`·`trade_link_files`·`trade_file_permits`·`trade_invitation_accept_receipts`·`trade_internal_scopes`)와 **다른 seller 표**(B의 `trade_inbound_lines`·`trade_tracking_import_rows`·`trade_command_receipts`·`inventory_*`)는 A의 주문·차수·줄·클레임·파일에 FK를 걸지 않고 불투명 참조(공개 참조 ID 또는 uuid)만 둔다. FK를 걸면 위 동적 질의가 `c.seller_id`가 없는 표에서 실패하거나(공유 표), 범위에 들어가지 않은 B 행이 FK로 DELETE를 막는다(B 표).
+- **`trade_access_logs`**(A 테넌트에 남는 B의 수취인·파일 열람 감사, 보존 제안 5년)는 대상 열을 불투명 참조로 바꿨다(§19.14). FK가 없으므로 A 주문 파기에 흡수되지 않고 자기 보존 기간을 따른다.
+- **B receipt의 응답 참조**: B `trade_command_receipts.response_ref`는 A `trade_replies`를 FK가 아닌 불투명 참조로 가리키고, 완료 때 결과 스냅샷(결과 코드·공개 참조 ID·완료 시각, 업무 본문 없음)을 receipt에 함께 남긴다. 재생은 스냅샷으로 한다. A 파기로 원본 `trade_replies`가 사라졌으면 본문 없이 결과만 재생한다.
+- **`file_assets` 소비자 검사 확인**: 파기 함수는 삭제 표시된 `file_assets`를 범위에 넣기 전에 `file_assets(id)`를 가리키는 모든 FK 자식 표를 `c.seller_id = s AND c.<열> = 자산 id AND 범위 밖`으로 검사하고, 범위 밖 소비자가 있으면 그 자산을 범위에 넣지 않는다(schema.sql:2452~2468). 또 삭제 표시 전 자산이 범위 안 `asset_order_items`에 묶여 있으면 `객체 삭제 확인 전 기록 파기 차단`(55000)으로 막는다(schema.sql:2508~2511). `trade_link_files`는 `seller_id` 열이 없는 공유 표이므로 `file_assets`에 FK를 걸면 이 검사의 동적 질의가 열 없음 오류로 실패한다. 그래서 `trade_link_files.owner_file_asset_id`는 FK 없는 불투명 참조이고, 소유 판매자의 `file_assets` 존재·검사 상태는 귀속(`so_trade_file_attach`)과 열람(`so_trade_file_open`) 때 함수가 확인한다. 이렇게 두면 `trade_link_files`는 파기 차단 조건에 걸리지 않는다. 원본 파일이 파기되면 열람 함수가 거부하고 귀속 행 상태를 `withdrawn`으로 바꾼다.
+
