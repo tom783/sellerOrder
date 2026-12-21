@@ -16,6 +16,46 @@ describe("API 공통 규범 실제 대조", () => {
     expect(errorStatus).toEqual(mapped);
     expect(Object.keys(errorStatus).sort()).toEqual([...api.components.schemas.Problem.properties.code.enum].sort());
   });
+  it("회수된 거래 연결은 재시도 불가 409 공용 오류다", async () => {
+    const response = problemResponse(new ApiError("TRADE_CONNECTION_REVOKED"), "contract-test");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "TRADE_CONNECTION_REVOKED", status: 409, retryable: false });
+    expect(problemSchema.safeParse({ type: "about:blank", title: "회수됨", status: 409, code: "TRADE_CONNECTION_REVOKED", traceId: "contract-test", retryable: true }).success).toBe(false);
+  });
+  it("R183 부정 조건은 승인 명세와 공용 최소 문제 응답에 대응한다", async () => {
+    // 명세와 직렬화 대조만 수행하며 권한·경합을 실행하는 시험이 아니다.
+    const negative = api["x-r183-revocation-result"].negativeCases;
+    const cases = [
+      ["foreignTenant", 404, "NOT_FOUND"], ["unknownConnection", 404, "NOT_FOUND"],
+      ["differentConnection", 404, "NOT_FOUND"], ["differentIdempotencyKey", "revoked_409", "TRADE_CONNECTION_REVOKED"],
+      ["differentFingerprint", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["differentOriginalActor", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["missingCompletionProof", "revoked_409", "TRADE_CONNECTION_REVOKED"],
+      ["effectNotCompleted", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["completedAfterRevocation", "revoked_409", "TRADE_CONNECTION_REVOKED"],
+    ] as const;
+    for (const [name, decision, code] of cases) {
+      expect(negative[name], name).toBe(decision);
+      const response = problemResponse(new ApiError(code), "trace");
+      const status = decision === 404 ? 404 : 409;
+      expect(response.status, name).toBe(status);
+      expect(await response.json(), name).toEqual({ type: "about:blank", title: code, status, code, traceId: "trace", retryable: false });
+    }
+  });
+  it("회수 전 완료 오류는 선택 정보를 제거한 재시도 불가 최소 응답이다", async () => {
+    const response = problemResponse(new ApiError("TRADE_CONNECTION_REVOKED_AFTER_EFFECT", {
+      currentRevision: 42, errors: [{ path: "/receipt", code: "SECRET", message: "receipt-id" }], retryAfterSeconds: 5,
+    }), "fresh-trace");
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body).toEqual({ type: "about:blank", title: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", status: 409,
+      code: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", traceId: "fresh-trace", retryable: false });
+    expect([...response.headers.keys()].sort()).toEqual(["cache-control", "content-type", "x-request-id"]);
+    expect(JSON.stringify(body)).not.toContain("receipt-id");
+    expect(problemSchema.safeParse({ ...body, detail: "receipt-id" }).success).toBe(false);
+    expect(problemSchema.safeParse({ ...body, receiptId: "receipt-id" }).success).toBe(false);
+    expect(problemSchema.safeParse({ ...body, acceptedAt: "2026-12-21T00:00:00Z" }).success).toBe(false);
+    for (const extra of [{ retryable: true }, { currentRevision: 1 }, { retryAfterSeconds: 1 },
+      { errors: [{ path: "/", code: "x", message: "x" }] }, { status: 404 }, { title: "다른 오류" }])
+      expect(problemSchema.safeParse({ ...body, ...extra }).success).toBe(false);
+  });
   it("각 operation 오류의 상태가 공용 런타임 매핑과 같다", () => {
     for (const path of Object.values(api.paths) as Record<string, { "x-error-codes"?: Record<string, string[]> }>[]) {
       for (const operation of Object.values(path)) {

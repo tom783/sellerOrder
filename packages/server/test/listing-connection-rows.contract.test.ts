@@ -212,7 +212,8 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible["x-product-list-snapshot-contract"];
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
-    expect(digest(withoutDescriptions(compatible))).toBe(before.contractWithoutDescriptions);
+    // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163 기준 해시는 이력으로 보존한다.
+    expect(digest(withoutDescriptions(compatible))).toBe(before.dec043ContractWithoutDescriptions);
     expect(digest(api.components.parameters.Cursor)).toBe(before.cursor);
     for (const status of ["400", "410"]) expect(digest(api.components.responses[`Error${status}`])).toBe(before[`error${status}`]);
   });

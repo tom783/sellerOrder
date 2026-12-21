@@ -1,0 +1,2880 @@
+// docs/contracts/openapi.yaml의 거래·수불 계약. pnpm api:web-types로 재생성합니다.
+export interface paths {
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 본인의 기기별 세션 목록
+         * @description 현재 판매자 세션의 본인과 대표 권한을 확인하고 본인의 기기별 로그인 세션 목록을 반환한다. 기기별 세션은 독립이며 개별 회수는 해당 세션에만 적용한다.
+         */
+        get: operations["listSellerSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 본인의 한 세션 회수
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["revokeSellerSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{supplierId}/trade-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 거래 초대 발급
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["createTradeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 현재 판매자 대표가 토큰과 확인 코드로 수락
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["acceptTradeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{supplierId}/trade-invitations/{invitationId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 초대 회수
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 정당한 동일 회수 요청은 현재 자격 확인 뒤 204만 재생하며 업무자료를 반환하지 않는다.
+         */
+        post: operations["revokeTradeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 양측 판매자 관점의 거래 연결 목록
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["listTradeConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeConnection
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["getTradeConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 현재 판매자의 대표가 연결 회수
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 정당한 동일 회수 요청은 현재 자격 확인 뒤 204만 재생하며 회수된 연결의 발주·파일·클레임·수취인을 반환하지 않는다.
+         */
+        post: operations["revokeTradeConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listTradeOrders
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다.
+         */
+        get: operations["listTradeOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeOrder
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다.
+         */
+        get: operations["getTradeOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/orders/{orderId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * confirmTradeOrder
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다.
+         */
+        post: operations["confirmTradeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * submitTradeTracking
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["submitTradeTracking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listTradeClaims
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["listTradeClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeClaim
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["getTradeClaim"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/claims/{claimId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * replyTradeClaim
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["replyTradeClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * uploadTradeFile
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 해당 클레임에 첨부하고 양측이 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
+         */
+        post: operations["uploadTradeFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeFile
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. 목적별 소유·열람 권한을 현재 연결에서 검사한다.
+         */
+        get: operations["getTradeFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/files/{fileId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeFileContent
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. 상대 파일은 바이트 전송 전에 현재 활성 연결·목적·방향·대상 귀속·가림·만료를 검사하고 제공 허가와 접근 기록을 함께 확정한다. 이 기록은 전송 완료나 수신자 열람의 증거가 아니다. 제공 실행 시 허가의 사용·무효 여부와 현재 연결·귀속 상태 attached·목적·방향·가림·만료를 다시 확인하고 withdrawn은 거절하며 회수 시 미사용 허가를 무효화한다. 제공 허가 하나는 전송 시작에 한 번만 소비된다. 회수가 먼저면 미사용 허가는 무효여서 시작하지 못하고 시작 인가가 먼저면 그 허가로 이미 인가된 전송 한 건만 진행한다. 만료·회수·사용된 허가는 재사용하지 못한다. 제공 승인 기록은 전송 완료·수신자 읽음 증거가 아니다. 허가 수명 값은 정하지 않았다.
+         */
+        get: operations["getTradeFileContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/tracking-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * createTradeTrackingImport
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+         */
+        post: operations["createTradeTrackingImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/tracking-imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeTrackingImport
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+         */
+        get: operations["getTradeTrackingImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/tracking-imports/{importId}/rows/{rowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * correctTradeTrackingRow
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+         */
+        put: operations["correctTradeTrackingRow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/tracking-imports/{importId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * commitTradeTrackingImport
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+         */
+        post: operations["commitTradeTrackingImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTradeReceipt
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["getTradeReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 판매자 직접 파일 전달 기록
+         * @description 활성 거래 연결이 없는 미가입 거래처에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). 동결 파일을 재생성하거나 다른 파일로 대체하지 않는다.
+         */
+        post: operations["markBatchDelivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}/basic-order-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * downloadBasicOrderFile
+         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
+         */
+        get: operations["downloadBasicOrderFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 거래 연결의 공급 상품 목록; BR-021 네 가지 상태 및 양측 승인
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        get: operations["listTradeSupplyProducts"];
+        put?: never;
+        /**
+         * proposeTradeSupplyProduct
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["proposeTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * approveTradeSupplyProduct
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["approveTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/reconfirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * reconfirmTradeSupplyProduct
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["reconfirmTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * unlinkTradeSupplyProduct
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         */
+        post: operations["unlinkTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 판매 옵션 재고; BR-020 정책
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 양품 0은 처리 결과로 남고 동일 효과는 재생, 다른 양품 수량은 409다.
+         */
+        get: operations["getOptionInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 판매 옵션 수불 원장; BR-020 정책
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 양품 0은 처리 결과로 남고 동일 효과는 재생, 다른 양품 수량은 409다.
+         */
+        get: operations["listOptionInventoryLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * updateInventorySettings
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         */
+        put: operations["updateInventorySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * activateOptionInventory
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         */
+        post: operations["activateOptionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * deactivateOptionInventory
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         */
+        post: operations["deactivateOptionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * recordInventoryReceipt
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         */
+        post: operations["recordInventoryReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * adjustOptionInventory
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         */
+        post: operations["adjustOptionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/return-restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * confirmInventoryReturnRestoration
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. B2B 출고 주체의 회수 완료 사실 원천과 기록 명령이 승인되기 전 B2B 복원 명령은 거절한다. 취소 미출고 확정 사건의 원천이 정해지기 전 취소 복원도 하지 않는다.
+         */
+        post: operations["confirmInventoryReturnRestoration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        SellerSessionPage: {
+            items: components["schemas"]["SellerSessionSummary"][];
+        };
+        SellerSessionSummary: {
+            id: string;
+            current: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다. */
+        Problem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            /** @enum {string} */
+            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED";
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            traceId: string;
+            retryable: boolean;
+            detail?: string;
+            currentRevision?: components["schemas"]["Revision"];
+            retryAfterSeconds?: number;
+            errors?: components["schemas"]["FieldError"][];
+            accountClosure?: components["schemas"]["AccountClosureStatus"];
+        } & (unknown & unknown & unknown);
+        /** @description JSON 쓰기 판은 0~9007199254740991 안전 정수. 상태 전이 version/합성 root mutation_revision의 의미는 자원별로 구별한다. DB bigint는 BigInt 범위 검사 뒤에만 Number로 변환, 초과/증분 고갈은 실패·감소/순환 금지. HTTP ETag와 동일시하지 않는다. */
+        Revision: number;
+        /** @description path는 JSON Pointer 또는 엑셀 행/열 위치. 입력 원문·PII는 오류 message에 넣지 않는다. */
+        FieldError: {
+            path: string;
+            code: string;
+            message: string;
+        };
+        /** @description OIDC 신원 확인 후 확실히 귀속된 최초 유효 접수만 투영. waiting은 기한 전, purgePending은 기한 도래 후 실제 전체 파기 증거 대기. 날짜 경과는 재가입 허가가 아니다. 불명 callback에는 만들지 않는다. */
+        AccountClosureStatus: {
+            /** @enum {string} */
+            state: "waiting" | "purgePending";
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC Z 표기. 서버가 정한 시각.
+             */
+            acceptedAt: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC Z 표기. 서버가 정한 시각.
+             */
+            purgeDueAt: string;
+        };
+        /** @description 최초 발급에만 토큰과 확인 코드가 있고 동일 요청 재생에서는 둘 다 null이다. */
+        TradeInvitationIssued: {
+            invitationId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            token: string | null;
+            confirmationCode: string | null;
+        };
+        /** @description 서버가 초대 만료를 발급한다. 구체 만료·시도 수치는 기획·DB 수렴 전 미확정이며 클라이언트가 지정하지 않는다. */
+        TradeInvitationCreate: Record<string, never>;
+        /** @description 상대 내부 식별자는 반환하지 않는다. revision의 DB 투영은 교차 검토 대상. */
+        TradeConnection: {
+            id: string;
+            otherSellerName: string;
+            /** @enum {string} */
+            perspective: "buyer" | "supplier";
+            /** @enum {string} */
+            state: "active" | "revoked";
+            /** Format: date-time */
+            acceptedAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            revision: components["schemas"]["Revision"];
+        };
+        TradeInvitationAccept: {
+            token: string;
+            confirmationCode: string;
+        };
+        TradeConnectionPage: {
+            items: components["schemas"]["TradeConnection"][];
+            nextCursor: string | null;
+        };
+        TradeOrderPage: {
+            items: components["schemas"]["TradeOrderSummary"][];
+            nextCursor: string | null;
+        };
+        /** @description 목록은 수취인 정보를 포함하지 않는다. */
+        TradeOrderSummary: {
+            id: string;
+            connectionId: string;
+            /** @enum {string} */
+            state: "전달됨" | "확인완료" | "취소됨";
+            /** Format: date-time */
+            publishedAt: string;
+            lines: components["schemas"]["TradeOrderLine"][];
+            revision: components["schemas"]["Revision"];
+        };
+        TradeOrderLine: {
+            id: string;
+            productName: string;
+            optionName: string;
+            /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출한다. 송장·출고·부분 취소/반품은 이 수량을 쓰며 A 원 주문을 다시 읽거나 배수를 재적용하지 않는다. */
+            quantity: number;
+        };
+        /** @description 현재 연결·게시 귀속과 각 조회 행의 귀속·가림을 확인한 상세. 수취인은 해당 줄에만 속하며 줄별 열람 허가를 기록한다. */
+        TradeOrder: {
+            id: string;
+            connectionId: string;
+            /** @enum {string} */
+            state: "전달됨" | "확인완료" | "취소됨";
+            /** Format: date-time */
+            publishedAt: string;
+            lines: components["schemas"]["TradeOrderDetailLine"][];
+            revision: components["schemas"]["Revision"];
+        };
+        /** @description 공개된 수신 줄 ID와 해당 줄의 배송 정보만 결합한다. 다른 줄이나 거래 연결의 수취인은 반환하지 않는다. */
+        TradeOrderDetailLine: {
+            id: string;
+            productName: string;
+            optionName: string;
+            /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다. */
+            quantity: number;
+            recipient: components["schemas"]["TradeOrderRecipient"];
+        };
+        /** @description 가림 후 수취인 원문을 복원하지 않는다. */
+        TradeOrderRecipient: {
+            /** @constant */
+            state: "available";
+            name: string;
+            phone: string;
+            address: string;
+            postalCode: string;
+            deliveryNote: string | null;
+        } | {
+            /** @constant */
+            state: "redacted";
+        };
+        /** @description 원 접수 참조. 현재 연결 권한으로만 조회·재생한다. */
+        TradeReceipt: {
+            id: string;
+            connectionId: string;
+            /** Format: date-time */
+            acceptedAt: string;
+        };
+        TradeOrderConfirm: {
+            orderId: string;
+        };
+        TradeTracking: {
+            orderId: string;
+            orderLineId: string;
+            deliveryCompanyId: string;
+            trackingNumber: string;
+        };
+        TradeClaimPage: {
+            items: components["schemas"]["TradeClaim"][];
+            nextCursor: string | null;
+        };
+        /** @description 열 고정 조회와 판의 DB 투영을 교차 검토한다. */
+        TradeClaim: {
+            id: string;
+            connectionId: string;
+            orderId: string;
+            orderLineId: string;
+            /** @enum {string} */
+            kind: "cancel" | "return";
+            /** @description 상대가 볼 수 있는 회신 상태. */
+            replyState: string;
+            /** Format: date-time */
+            replyDueAt: string | null;
+            revision: components["schemas"]["Revision"];
+        };
+        /** @description 회신 접수이며 판매처 취소·환불 완료가 아니다. */
+        TradeClaimReply: {
+            message: string;
+            fileIds: string[];
+        };
+        TradeFile: {
+            id: string;
+            connectionId: string;
+            /**
+             * @description 거래 업무 귀속 상태이며 바이트 저장·격리·검사 상태가 아니다.
+             * @enum {string}
+             */
+            state: "attached" | "withdrawn";
+            /** @enum {string} */
+            purpose: "order_file" | "tracking_import" | "claim_attachment";
+            name: string;
+            revision: components["schemas"]["Revision"];
+        };
+        /** @description 공급 측만 tracking_import와 해당 클레임 첨부를 업로드한다. 시스템 생성 order_file은 이 입력으로 업로드하지 않는다. */
+        TradeFileUpload: {
+            /** @constant */
+            purpose: "tracking_import";
+            /** Format: binary */
+            file: string;
+        } | {
+            /** @constant */
+            purpose: "claim_attachment";
+            /** Format: binary */
+            file: string;
+            /** @description 해당 연결의 클레임 공개 참조 */
+            claimId: string;
+        };
+        /** @description 행별 성공·실패; 재시도 때 성공 행을 다시 처리하지 않는다. */
+        TradeTrackingImport: {
+            id: string;
+            connectionId: string;
+            fileId: string;
+            rows: components["schemas"]["TradeTrackingImportRow"][];
+            revision: components["schemas"]["Revision"];
+        };
+        TradeTrackingImportRow: {
+            id: string;
+            sourceRow: number;
+            tracking: components["schemas"]["TradeTracking"] | null;
+            /** @enum {string} */
+            result: "pending" | "succeeded" | "failed";
+            error: string | null;
+            revision: components["schemas"]["Revision"];
+        };
+        TradeImportCreate: {
+            fileId: string;
+        };
+        TradeTrackingRowUpdate: {
+            tracking: components["schemas"]["TradeTracking"];
+        };
+        /** @description 같은 판매자·차수·동결 기본 발주 파일의 서버 다운로드 감사 기록을 다시 확인한다. */
+        ManualBatchDeliveredInput: {
+            /** @constant */
+            method: "manual_file";
+            /** @description 기본 발주 파일 GET 성공 응답 X-File-Id 값. */
+            downloadFileId: components["schemas"]["BasicOrderFileId"];
+        };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 동결 파일의 불투명 ID. */
+        BasicOrderFileId: string;
+        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
+        Batch: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            supplierId: string;
+            supplierName: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            scheduledAt: string;
+            state: components["schemas"]["PoState"];
+            /** @enum {string} */
+            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            includedCount: number;
+            excludedCount: number;
+            lines: components["schemas"]["BatchLine"][];
+            confirmationDueAt: string | null;
+            deliveredAt: string | null;
+            confirmedAt: string | null;
+            lockedAt: string | null;
+            expiresAt: string | null;
+            /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
+            previewFileId: string | null;
+            deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
+            /** @description 반환한 미리보기 파일 생성 batch 판. 현재 사용 가능한 파일 없거나 stale이면null. previewFileId와 같이null 또는 같이현재판, 참조 생성으로 판을 올리지 않는다. */
+            previewBatchRevision: components["schemas"]["Revision"] | null;
+            /** @description previewFileId 파일의 실제 생성 선택. 미선택/stale일 때 null. 파일을 만든 뒤 공급처 현재판이 바뀌어도 그 파일의 선택판은 그대로다. */
+            previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
+            /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
+            frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
+        } & (unknown & unknown & unknown);
+        /** @enum {string} */
+        PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
+        /**
+         * @description 포함/제외와 무관한 안정 줄 키는 상위 batchId+orderItemId. revision은 상위 Batch/PortalBatch와 같은 purchase_orders root 판. 한 줄 실질 변경도 전체 batch CAS를 무효화한다.
+         * @example {
+         *       "orderItemId": "order-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": true,
+         *       "exclusionReason": null,
+         *       "revision": 7,
+         *       "templateMissingColumns": []
+         *     }
+         * @example {
+         *       "orderItemId": "missing-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": false,
+         *       "exclusionReason": "TEMPLATE_REQUIRED_EMPTY",
+         *       "revision": 7,
+         *       "templateMissingColumns": [
+         *         {
+         *           "templateVersionId": "version-example",
+         *           "templateRevision": 1,
+         *           "position": 1,
+         *           "header": "낱개 수량",
+         *           "binding": "unit_quantity",
+         *           "code": "TEMPLATE_REQUIRED_VALUE_MISSING"
+         *         }
+         *       ]
+         *     }
+         * @example {
+         *       "orderItemId": "unmapped-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": false,
+         *       "exclusionReason": "MAPPING_INCOMPLETE",
+         *       "revision": 7,
+         *       "templateMissingColumns": []
+         *     }
+         */
+        BatchLine: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            orderItemId: string;
+            productId: string | null;
+            salesOptionId: string | null;
+            productName: string;
+            optionName: string;
+            quantity: number;
+            included: boolean;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY") | null;
+            /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
+            templateMissingColumns?: components["schemas"]["TemplateMissingColumn"][];
+        } & (unknown & unknown);
+        /** @description TEMPLATE_REQUIRED_EMPTY의 기계 판독 가능한 불변 양식판/필수 칸 근거. header로 표시 문장을 만들며 binding=unit_quantity 누락은 구성2개 이상일 때만 묶음 문구를 덧붙인다. 구성0개는 MAPPING_INCOMPLETE라 이 목록에 넣지 않는다. 생성 snapshot 없이 먼저 제외 가능, 값/수취인 사본 없음. */
+        TemplateMissingColumn: {
+            /** @description 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다. */
+            templateVersionId: string;
+            templateRevision: components["schemas"]["Revision"];
+            position: number;
+            header: string;
+            /** @enum {string} */
+            binding: "recipient_name" | "recipient_phone" | "recipient_postal_code" | "recipient_address" | "supplier_item_name" | "order_quantity" | "unit_quantity" | "order_item_number" | "purchase_order_date" | "constant";
+            /** @constant */
+            code: "TEMPLATE_REQUIRED_VALUE_MISSING";
+        };
+        /** @description 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다. */
+        BatchTemplateSelection: {
+            snapshotId: string | null;
+            /** @enum {string} */
+            source: "supplier_template" | "default" | "legacy_unknown";
+            templateVersionId: string | null;
+            templateRevision: components["schemas"]["Revision"] | null;
+            ruleFormatVersion: 1 | null;
+            generationBatchRevision: components["schemas"]["Revision"] | null;
+            batchDate: string | null;
+            generatedAt: string | null;
+        } & (unknown & unknown & unknown);
+        /** @description 제안·승인·재확인 필요·해제 상태를 구별한다. 공유 상태는 현재 B 원천을 읽어 계산하며 품절 예외·사건 전파와 구분하고 시간 상한을 정하지 않는다. */
+        TradeSupplyProductPage: {
+            items: components["schemas"]["SupplyProductLink"][];
+            nextCursor: string | null;
+        };
+        /** @description ownOptionId는 호출자의 옵션만, otherOptionReference는 이 연결에서만 유효한 불투명 참조다. 다른 판매자의 내부 상품·옵션 ID, 정확 재고·전체 원가·다른 거래처 데이터는 반환하지 않는다. otherOptionReference는 같은 연결의 상대 공급/구매 끝 행 공개 참조이며 상대 끝이 없으면 null이다. */
+        SupplyProductLink: {
+            id: string;
+            connectionId: string;
+            /** @enum {string} */
+            proposerSide: "supplier" | "buyer";
+            /**
+             * @description 현재 권한을 확인한 호출자의 이 연결에서의 역할.
+             * @enum {string}
+             */
+            viewerSide: "buyer" | "supplier";
+            ownOptionId: string | null;
+            otherOptionReference: string | null;
+            /** @description 구매 측 호출자에게 구매 측 끝이 있을 때만 현재 배수를 반환한다. 공급 측 호출자 또는 구매 측 끝이 없으면 null이며 미연결 제안과 과거 발주에 기본값을 보충하지 않는다. 상대 재고 수량이 아니다. */
+            quantityMultiplier: number | null;
+            supplyProductName: string | null;
+            supplyOptionName: string | null;
+            /** @enum {string} */
+            state: "proposed" | "active" | "reconfirmation_required" | "unlinked";
+            /** Format: date-time */
+            unlinkedAt: string | null;
+            availability: ("available" | "low_stock" | "out_of_stock" | "unknown") | null;
+            /** Format: date-time */
+            availabilityChangedAt: string | null;
+            revision: components["schemas"]["Revision"];
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description 제안자는 자기 옵션만 지정하며 상대 옵션을 본문으로 지정하지 않는다. 상대는 승인할 때 자기 옵션을 선택한다. */
+        SupplyProductProposal: {
+            /** @constant */
+            proposerSide: "supplier";
+            ownOptionId: string;
+        } | {
+            /** @constant */
+            proposerSide: "buyer";
+            ownOptionId: string;
+        };
+        /** @description 반대편 판매자가 자기 옵션만 선택한다. 상대 옵션은 현재 제안 참조에서 확인하며 소유·현재 연결·권한·판을 재검사한다. */
+        SupplyProductApproval: {
+            ownOptionId: string;
+        };
+        /** @description BR-020: 미입력과 재확인 대기는 다르며 이 동안 자동 차감·복원·알림·추천을 중지한다. 미입고 진행 수량이나 산식 필수값 미확인은 0으로 대체하지 않고 recommendation=null이다. */
+        OptionInventory: {
+            optionId: string;
+            /** @enum {string} */
+            managementState: "uninitialized" | "active" | "disabled" | "reconfirmation_required";
+            /** @description 미입력·관리 끔·재확인 대기는 null. 활성 추적의 실제 출고로 생긴 음수는 보존. */
+            quantity: number | null;
+            safetyStock: number | null;
+            targetStock: number | null;
+            manualOutOfStock: boolean;
+            /** @enum {string} */
+            stockStatus: "unknown" | "normal" | "low_stock" | "out_of_stock";
+            recommendation: components["schemas"]["InventoryRecommendation"] | null;
+            revision: components["schemas"]["Revision"];
+        } & unknown;
+        /** @description 품절·안전재고 부족 시 표시 전용. max(기준 목표 - 현재고 - 미입고 발주, 0). 목표 미설정 시 안전재고의 두 배. */
+        InventoryRecommendation: {
+            quantity: number;
+            currentStock: number;
+            safetyStock: number | null;
+            targetStock: number | null;
+            effectiveTarget: number;
+            pendingInbound: number;
+        };
+        InventoryLedgerPage: {
+            items: components["schemas"]["InventoryLedgerEntry"][];
+            /** Format: date-time */
+            nextCursor: string | null;
+        };
+        /** @description 출고·취소·반품은 원인 사건 단위 1회. 누적 복원 수량은 원 출고를 초과하지 않는다. */
+        InventoryLedgerEntry: {
+            id: string;
+            optionId: string;
+            /** @enum {string} */
+            kind: "opening" | "reversal" | "receipt" | "dispatch" | "adjustment" | "cancel_restoration" | "return_restoration";
+            /** @description 현재고에 적용된 부호 있는 변화량. */
+            quantity: number;
+            /** @description 이 원장 행 적용 직후의 현재고. 음수를 보존한다. */
+            balanceAfter: number;
+            /**
+             * @description DB source_kind. 수동·재개는 원천 객체가 없다.
+             * @enum {string}
+             */
+            sourceType: "order_item" | "trade_inbound_line" | "manual" | "tracking_resume";
+            /** @description DB source_ref. 호출 판매자 소유 주문줄·수신 행·클레임의 참조만 제공하며 수동·재개는 null이다. 상대 테넌트 ID는 제공하지 않는다. */
+            sourceId: string | null;
+            recordedAt: string | null;
+        } & (unknown & unknown);
+        InventorySettings: {
+            safetyStock: number | null;
+            targetStock: number | null;
+            manualOutOfStock: boolean;
+        };
+        /** @description 최초는 기초 수량 입력 전 null로 유지. 재개는 기존 잔액 유지 확인 또는 새 실사 수량 입력 후 활성화. */
+        InventoryActivation: {
+            /** @constant */
+            method: "initial";
+        } | {
+            /** @constant */
+            method: "retain";
+        } | {
+            /** @constant */
+            method: "count";
+            quantity: number;
+        };
+        InventoryReceiptInput: {
+            quantity: number;
+        };
+        InventoryAdjustmentInput: {
+            delta: number;
+        } | {
+            target: number;
+        };
+        /** @description 서버에 기록된 출고 주체의 회수 완료 사건과 같은 클레임 줄·원 출고 귀속을 검사한다. 클레임 줄당 한 번 처리한다. 양품 0도 원장 행 없이 이미 처리한 결과로 남으며 같은 효과는 재생하고 다른 양품 수량은 409 충돌이다. B2B 회수 완료 원천이 승인되기 전에는 B2B 복원을 열지 않는다. */
+        InventoryReturnInput: {
+            claimId: string;
+            /** @description 현재 판매자 범위의 해당 클레임 줄 참조. */
+            claimLineId: string;
+            /** @description 서버가 발급한 회수 완료 사건의 참조. 서버가 클레임 줄에서 직접 찾은 사건과 같아야 하며 요청 참조가 멱등 기준을 정하지 않는다. */
+            returnCollectionEventId: string;
+            shipmentId: string;
+            /** @description R180 거래 복원 시 게시된 B 판매 옵션 단위의 양품 수량이다. B 원 출고 범위 안에서만 처리한다. */
+            goodQuantity: number;
+        };
+    };
+    responses: {
+        /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
+        Error400: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 401 오류: UNAUTHENTICATED, DEVICE_TOKEN_INVALID, OTP_INVALID, CALLBACK_AUTH_INVALID, KAKAO_ID_TOKEN_INVALID, SIGNUP_SESSION_INVALID, CONSENT_SESSION_INVALID */
+        Error401: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 403 오류: OWNER_REQUIRED, SCOPE_FORBIDDEN, DEVICE_REVOKED, CSRF_INVALID, RECOVERY_EPOCH_MISMATCH, ACCOUNT_CLOSURE_PENDING, CONSENT_REPLAY_ONLY, KAKAO_LINK_UNCONFIRMED, RECONSENT_REQUIRED */
+        Error403: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 404 오류: NOT_FOUND */
+        Error404: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED */
+        Error409: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 410 오류: LINK_EXPIRED, PAIRING_CODE_EXPIRED, CHALLENGE_EXPIRED, TASK_EXPIRED, FILE_EXPIRED, CURSOR_EXPIRED, NOT_AFTER_EXCEEDED */
+        Error410: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 412 오류: VERSION_CONFLICT */
+        Error412: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED */
+        Error422: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 428 오류: PRECONDITION_REQUIRED */
+        Error428: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 429 오류: RATE_LIMITED, OTP_RATE_LIMITED, CLAIM_REFRESH_COOLDOWN */
+        Error429: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 503 오류: TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS */
+        Error503: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+        IdempotencyKey: string;
+        /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+        Cursor: string;
+        Limit: number;
+        /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+        ExpectedRevision: string & unknown;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    listSellerSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerSessionPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    revokeSellerSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createTradeInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeInvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInvitationIssued"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    acceptTradeInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeConnection"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    revokeTradeInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                supplierId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listTradeConnections: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeConnectionPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeConnection"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    revokeTradeConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listTradeOrders: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrderPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOrder"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmTradeOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeOrderConfirm"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    submitTradeTracking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeTracking"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listTradeClaims: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeClaimPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeClaim"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    replyTradeClaim: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeClaimReply"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    uploadTradeFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["TradeFileUpload"];
+            };
+        };
+        responses: {
+            /** @description 바이트 검사 완료 및 연결 귀속 뒤 attached를 반환한다. 실패 또는 미완료는 201이 아니다. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeFile"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeFile"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 귀속·권한·가림·만료를 확인하고 상대 파일 제공 승인을 기록한 뒤 바이트 전송을 시작한다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description 안전한 파일명 attachment */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createTradeTrackingImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeImportCreate"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeTrackingImport"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeTrackingImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeTrackingImport"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    correctTradeTrackingRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                importId: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeTrackingRowUpdate"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeTrackingImport"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    commitTradeTrackingImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeTrackingImport"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTradeReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    markBatchDelivered: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualBatchDeliveredInput"];
+            };
+        };
+        responses: {
+            /** @description 판매자 직접 전달 기록 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    downloadBasicOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 귀속·권한·가림·만료 확인 뒤 바이트 반환. */
+            200: {
+                headers: {
+                    /** @description 실제 제공한 동결 기본 발주 파일의 불투명 ID; 현재 판매자·차수·다운로드 감사 기록에 결박되며 직접 전달 표시의 downloadFileId에 사용한다. */
+                    "X-File-Id": components["schemas"]["BasicOrderFileId"];
+                    "Cache-Control"?: "no-store";
+                    /** @description 안전한 파일명 attachment */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listTradeSupplyProducts: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeSupplyProductPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    proposeTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyProductProposal"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    approveTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyProductApproval"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    reconfirmTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    unlinkTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getOptionInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listOptionInventoryLedger: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryLedgerPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateInventorySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventorySettings"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    activateOptionInventory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryActivation"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    deactivateOptionInventory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    recordInventoryReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    adjustOptionInventory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryAdjustmentInput"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmInventoryReturnRestoration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryReturnInput"];
+            };
+        };
+        responses: {
+            /** @description 성공. 현재 권한과 가림을 확인한 결과. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+}

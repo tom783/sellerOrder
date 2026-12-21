@@ -186,7 +186,7 @@ test("느린 응답 동안 수치를 0으로 만들지 않는다", async ({ page
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: homeSummary }); });
   await page.goto("/");
-  await expect(page.locator(".work-content > [role=status]")).toContainText("불러오는 중");
+  await expect(page.locator(".work-content > [role=status]").filter({ has: page.getByText("지금 할 일 불러오는 중입니다.", { exact: true }) })).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await capture(page, "state-loading.png");
   release(); await expect(page.locator(".metric-value")).toHaveCount(3);
