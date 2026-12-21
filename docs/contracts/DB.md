@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.19 판매자 거래 연결·기초 수불/재고 계약판
 
-> T277-106·T277-107(DEC-043)의 판매자↔판매자 거래 연결·양방향 이행·웹 푸시·송금 집계·자동 발주 전환·기초 수불/재고 계약 제안은 **§19**다. 기존 판매자 표·정책·migration 바이트는 바꾸지 않고 추가만 한다. 단 등급 2 반려 반영(R179)으로 기존 함수 본문 5개(`so_batch_facts`·`so_retention_refresh_trigger`·`so_retention_source_evidence`·`so_refresh_order_retention`·`so_mutation_targets`)는 새 migration의 `CREATE OR REPLACE`로 바꾼다. 이것은 "추가만"이 아니라 **기존 함수 본문 변경**이며, 기존 migration 바이트는 그대로이고 기존 경로의 판정은 바뀌지 않는다(§19.26.1). 기획 BEH 추가·T277-108 API 교차 확인·개발 총괄 등급 2 검토가 남았으며 migration·운영 실행 완료가 아니다.
+> T277-106·T277-107(DEC-043)의 판매자↔판매자 거래 연결·양방향 이행·웹 푸시·송금 집계·자동 발주 전환·기초 수불/재고 계약 제안은 **§19**다. 기존 판매자 표·정책·migration 바이트는 바꾸지 않고 추가만 한다. 단 등급 2 반려 반영(R179)으로 기존 함수 본문 5개(`so_batch_facts`·`so_retention_refresh_trigger`·`so_retention_source_evidence`·`so_refresh_order_retention`·`so_mutation_targets`)는 새 migration의 `CREATE OR REPLACE`로 바꾼다. T277-111(R187)의 자동 발주 전환·송금 보강은 **§19.27**이며, 기존 표 `suppliers`에 `send_mode` CHECK·DEFAULT를 더하는 것(허용 값 추가가 아니라 **값 제한 추가**)이 포함된다(§19.27.1). 이것은 "추가만"이 아니라 **기존 함수 본문 변경**이며, 기존 migration 바이트는 그대로이고 기존 경로의 판정은 바뀌지 않는다(§19.26.1). 기획 BEH 추가·T277-108 API 교차 확인·개발 총괄 등급 2 검토가 남았으며 migration·운영 실행 완료가 아니다.
 
 > T277-94/R154의 솔트·함수·이관 작성 제안은 **§18.6**이며 개발 총괄 독립 DB 검수 전이다. 기존12판 SQL·공개 보존/오류 의미는 보존한다. [구현 검증·BE 인계](../db/T277-94-snapshot-salt.md).
 
@@ -2316,11 +2316,13 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
 | `auto_send_evaluations` | seller_id(=A), supplier_id, trade_link_id, batch_id, had_error bool, error_reason?, evaluated_at. PK `(seller_id,batch_id)` — 차수당 한 번 판정. 연결 거래처 카드만(§19.5) |
-| `auto_send_conversions` | id, seller_id, supplier_id, trade_link_id, converted_at, basis(`period`/`clean_batches`), clean_batch_count, first_evaluated_at, actor_type=`system`, reverted_at?, reverted_by_user_id?. 연결당 미되돌림 전환 1개 부분 UNIQUE |
+| `auto_send_conversions` | id, seller_id, supplier_id, trade_link_id, converted_at, basis(`period`/`clean_batches`), clean_batch_count, first_evaluated_at, actor_type=`system`, reverted_at?, reverted_by_user_id?. 연결당 미되돌림 전환 1개 부분 UNIQUE. **T277-111에서 §19.27.2로 대체**(actor_type `owner` 재전환, 회수 종료 열, 자격 표 `auto_send_eligibilities`) |
 
-전환은 시스템이 차수 판정 transaction에서 조건 충족을 확인하면 `auto_send_conversions` 행·`suppliers.send_mode` 갱신·`state_events`(domain 신규 `supplier_send_mode`, 대상 FK로 NULL 허용 새 열 `supplier_id` 추가와 정확히 한 대상 CHECK `state_events_check`(schema.sql:6864) 확장, 전이 ID 기획 미정)를 한 번에 남긴다. 이후 차수는 TRN-PO-03(자동)으로 간다. 판매자가 다시 검토 후 전송으로 돌리면 `reverted_at`과 사건을 남긴다. **미정(서비스 기획 총괄)**: 2주의 기산점(연결 활성 시각 또는 첫 차수), "2주 또는 20차수"가 먼저 충족되는 쪽인지, "오류"에 들어가는 사건(전달실패·무응답·송장 검증 실패 등), 오류 뒤 계수 초기화 여부, 되돌린 뒤 재전환 규칙. 값이 정해지기 전에는 판정 함수가 전환하지 않는다. 공급 상품 연결이 `재확인필요`·`해제됨`이거나 공유 상태가 `out_of_stock`인 A 옵션은 전환 여부와 무관하게 자동 발주에서 빠진다(BR-021).
+전환은 시스템이 차수 판정 transaction에서 조건 충족을 확인하면 `auto_send_conversions` 행·`suppliers.send_mode` 갱신·`state_events`(domain 신규 `supplier_send_mode`, 대상 FK로 NULL 허용 새 열 `supplier_id` 추가, 정확히 한 대상 CHECK `state_events_check`(schema.sql:6864)와 유일 인덱스 `state_event_version_once`(schema.sql:11848)를 **함께** 확장 — §19.27.3, 전이 ID 기획 미정)를 한 번에 남긴다. 이후 차수는 TRN-PO-03(자동)으로 간다. 판매자가 다시 검토 후 전송으로 돌리면 `reverted_at`과 사건을 남긴다(연결 카드의 automatic→review는 항상 허용, BR-022). `send_mode` 값 집합·기본값, 자격 판정, 근거 없는 automatic의 읽기 해석, 근거 행 필수 트리거, 연결 수락·회수 때 처리, 자격 뒤 수동 재전환은 §19.27.1·19.27.2(BR-022)가 정한다. ~~미정: 2주의 기산점, "또는" 해석, 오류 정의, 계수 초기화, 되돌린 뒤 재전환~~ → BR-022(main `da5c61c`)로 정해졌고 저장 계약은 §19.27.2다. 남은 미정(오류 해소 사건·오류 원인의 저장 대응·"완료" 상태·14일 단위)이 정해지기 전에는 평가 행을 만드는 함수가 열리지 않아 판정 함수가 전환하지 않는다. 공급 상품 연결이 `재확인필요`·`해제됨`이거나 공유 상태가 `out_of_stock`인 A 옵션은 전환 여부와 무관하게 자동 발주에서 빠진다(BR-021).
 
 ### 19.12 공급대금 송금 집계·완료 고정 (T277-106 ⑫, DEC-042)
+
+> T277-111(R187·BR-023) 개정: 아래 표의 계좌·정산·정산 행·지급 완료 행·조정 정의는 **§19.27.4~19.27.8이 대체한다**(계좌 추가 전용 판 행·`key_reference`·마스킹 열·원문 열람 감사, 미상 금액·합계, 완료·완료 취소 receipt·사건, 정산 줄 부분 UNIQUE 재설계와 `payout_paid_lines` 폐기·version 계기·잠금 순서, 복합 FK·RLS). 아래 표와 문단은 draft.19 원안으로 남긴다.
 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
@@ -2330,7 +2332,7 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 | `payout_paid_lines` | seller_id, po_line_id, settlement_id, paid_marked_at. PK `(seller_id,po_line_id)` — 완료 처리 transaction에서 포함 줄마다 삽입, 추가 전용. 이미 행이 있는 줄은 새 집계 후보에서 빠지고 두 번째 완료는 PK 충돌로 거부 |
 | `payout_adjustments` | id, seller_id, settlement_id?, supplier_id, po_line_id?, amount_krw(음수 허용), reason, created_at. 추가 전용 |
 
-불변식: 같은 발주 줄은 한 번 `송금완료` 정산에 들어가면 다시 지급 대상으로 뜨지 않는다. "송금 완료"는 판매자 표시일 뿐 은행 이체 성공이 아니다(실제 이체 연동 없음). 금액 근거는 §14 공급가 판(`option_cost_versions`) 참조를 제안하며 **기획 확인 필요**. **미정(오너·서비스 기획 총괄, 값을 만들지 않음)**: 지급 대상이 되는 기준 시각(전달·확인·발송 중 무엇), 취소·반품 조정 규칙, 완료 취소 허용 여부, 거래 연결 상대(B)의 열람 범위.
+불변식: 같은 발주 줄은 한 번 `송금완료` 정산에 들어가면 다시 지급 대상으로 뜨지 않는다. "송금 완료"는 판매자 표시일 뿐 은행 이체 성공이 아니다(실제 이체 연동 없음). 금액 근거는 §14 공급가 판(`option_cost_versions`) 참조를 제안하며 **기획 확인 필요**. ~~미정: 지급 대상 기준 시각, 취소·반품 조정 규칙, 완료 취소 허용 여부, B 열람 범위~~ → BR-023(main `da5c61c`)으로 정해졌고 저장 계약은 §19.27.4~19.27.8이다. 남은 미정은 §19.27.9.
 
 ### 19.13 24시간 무인 범위 (T277-106 ⑭, DEC-027 보강)
 
@@ -2360,7 +2362,9 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 | 클레임 | 관리 / 전부 / — | 회신 / 귀속 줄의 회신 범위 / 환불 금액·판매처 원 상태 | 수집·전이 / 업무 범위 / — | 없음(판매자가 직접 연락) |
 | 발주 파일 | 생성·내려받기 / 자기 / — | 없음 / 귀속 차수의 허용 파일(기록) / 과거 연결 파일 | 생성·보존 / 허용 범위 / — | 판매자가 전달한 파일 |
 | 공급 상품·재고 가능 상태 | 자기 옵션 대응 / 공유 상태 값 / B 수량·원가·다른 거래처 | 공급 상품 공개·상태 원천 / 자기 전부 / A의 판매처·판매 금액 | 상태 산출 / 전부 / — | 없음 |
-| 송금 집계 | 집계·완료 표시 / 전부 / — | 없음 / **미정** / 계좌 외 A 내부 값 | 집계 / 전부 / — | 없음 |
+| 송금 집계 | 집계·완료 표시·완료 취소 / 전부 / — | 없음 / 없음(BR-023 비공개) / 전부 | 집계 / 전부 / — | 없음 |
+| 송금 계좌 판(T277-111) | 등록·교체(대표) / 은행 코드·끝 4자리·판 이력, 원문은 대표 본인 명시 요청 때 전용 경로(열람 감사) / 일반 경로의 원문 | 없음 / 없음 / 전부 | 없음 / 암호문은 복호화 함수만 / — | 없음 |
+| 자동 전환 기록(T277-111) | 되돌림(automatic→review)·자격 충족 뒤 재전환 / 자기 거래처의 평가·자격·전환·되돌림·종료 기록 / — | 없음 / 없음 / 평가·전환·되돌림·종료 전부 | 평가·전환·회수 때 종료 / 전부 / — | 없음 |
 | 열람 기록 | 없음 / 자기 거래 감사 / — | 직접 쓰기 없음 / 개인정보 없는 자기 행위 / A 내부 감사 | 추가 / 감사 범위 / — | 없음 |
 | 푸시 구독 | 자기 기기 / 자기 / 남의 구독 | 자기 기기 / 자기 / 남의 구독 | 전달 / 암호값(전달 역할만) / — | 없음 |
 
@@ -2443,7 +2447,7 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 
 API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코드 전달 형식, 연결 회수 주체, 일괄 송장 부분 성공과 행별 결과, 파일 실제 수신 시점과 열람 기록 원자성, 열 고정 함수의 반환 열과 DTO 이름, 재고 조정 CAS 실패 표현, 공유 재고 상태는 BR-021 코드 4종(`available`·`low_stock`·`out_of_stock`·`unknown`)을 그대로 쓰는지, 공급 상품 연결 제안·승인·재확인·해제 명령, 반품 복원 확인(양품 수량)·재고 관리 다시 켬 확인 명령, 원장 원인 사건 멱등 충돌의 응답, 송금 완료 명령의 멱등·완료 뒤 거부 오류. API 문서가 필드를 더 요구하더라도 판매 금액·원가·다른 거래처 비노출과 과거·회수 연결 비공개는 완화하지 않는다.
 
-미정·기획 확인 목록: 초대 유효 기간·확인 코드 길이·시도 한도, B측 B2B 이력의 회수 뒤 범위, 다단계 전달(A→B→C), 공급자 발 취소 요청의 A 상태 효과, 기존 3pl 행 자동 전송 처리, portal_grants·share_attempts 물리 종료 시점, 자동 전환의 기산점·"또는" 해석·오류 정의·재전환, 송금 기준 시각·조정·완료 취소·상대 열람 범위·금액 근거, 공급가 합의 절차(BR-021), 구독 정기 정리 기준, 추천 발주 수량의 "미입고 진행 발주 수량" 저장 원천, 취소 복원의 "미출고 확정"에 대응하는 BEH-CANCEL 전이, 거래 연결·공급 상품 연결·수불 BEH/SCN 신설, 각 보존 기간. BR-020·BR-021이 정한 값(기초 재고 null, 정수 수량, 음수 허용과 불일치 알림, 끔/다시 켬 재확인, 차감·복원 시점·부분 복원·멱등·상한, 안전재고 판정, 추천 산식, 공유 4종과 구매 측 동작)은 미정이 아니다.
+미정·기획 확인 목록: 초대 유효 기간·확인 코드 길이·시도 한도, B측 B2B 이력의 회수 뒤 범위, 다단계 전달(A→B→C), 공급자 발 취소 요청의 A 상태 효과, 기존 3pl 행 자동 전송 처리, portal_grants·share_attempts 물리 종료 시점, 공급가 합의 절차(BR-021), 구독 정기 정리 기준, T277-111 남은 미정(`send_mode='manual'`의 뜻, 오류 차수 해소 사건, 오류 원인·"완료" 상태의 저장 대응, 14일 단위, 출고 확정 시각의 저장 열, 공급가 스냅샷 저장 위치, 부분 취소·반품 조정 산식, 조정 행의 묶음 포함 — §19.27.9), 추천 발주 수량의 "미입고 진행 발주 수량" 저장 원천, 취소 복원의 "미출고 확정"에 대응하는 BEH-CANCEL 전이, 거래 연결·공급 상품 연결·수불 BEH/SCN 신설, 각 보존 기간. BR-020·BR-021이 정한 값(기초 재고 null, 정수 수량, 음수 허용과 불일치 알림, 끔/다시 켬 재확인, 차감·복원 시점·부분 복원·멱등·상한, 안전재고 판정, 추천 산식, 공유 4종과 구매 측 동작)은 미정이 아니다.
 
 ### 19.25 교차 검토 1회차 반영 (R176, API PR #119 고정판 `2c01026`)
 
@@ -2774,3 +2778,159 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 - **B receipt의 응답 참조**: B `trade_command_receipts.response_ref`는 A `trade_replies`를 FK가 아닌 불투명 참조로 가리키고, 완료 때 결과 스냅샷(결과 코드·공개 참조 ID·완료 시각, 업무 본문 없음)을 receipt에 함께 남긴다. 재생은 스냅샷으로 한다. A 파기로 원본 `trade_replies`가 사라졌으면 본문 없이 결과만 재생한다.
 - **`file_assets` 소비자 검사 확인**: 파기 함수는 삭제 표시된 `file_assets`를 범위에 넣기 전에 `file_assets(id)`를 가리키는 모든 FK 자식 표를 `c.seller_id = s AND c.<열> = 자산 id AND 범위 밖`으로 검사하고, 범위 밖 소비자가 있으면 그 자산을 범위에 넣지 않는다(schema.sql:2452~2468). 또 삭제 표시 전 자산이 범위 안 `asset_order_items`에 묶여 있으면 `객체 삭제 확인 전 기록 파기 차단`(55000)으로 막는다(schema.sql:2508~2511). `trade_link_files`는 `seller_id` 열이 없는 공유 표이므로 `file_assets`에 FK를 걸면 이 검사의 동적 질의가 열 없음 오류로 실패한다. 그래서 `trade_link_files.owner_file_asset_id`는 FK 없는 불투명 참조이고, 소유 판매자의 `file_assets` 존재·검사 상태는 귀속(`so_trade_file_attach`)과 열람(`so_trade_file_open`) 때 함수가 확인한다. 이렇게 두면 `trade_link_files`는 파기 차단 조건에 걸리지 않는다. 원본 파일이 파기되면 **파기 때** 귀속 행을 `withdrawn`으로 바꾼다: 기존 `file_assets`에 새 AFTER 트리거(신규, 보안 정의자; `deleted_at`이 처음 채워지는 UPDATE와 DELETE)를 더해 같은 transaction에서 `owner_seller_id = 자산 seller_id AND owner_file_asset_id = 자산 id AND state='attached'`인 귀속 행을 `withdrawn`(revision 증가)으로, 그 귀속 행의 `issued` 허가를 `revoked`로 바꾼다. 기존 함수 본문은 바꾸지 않는다(트리거 추가). 읽을 때 판정으로 상태를 바꾸는 방식은 쓰지 않으므로 `getTradeFile` 목록에 파기된 원본이 `attached`로 남지 않는다.
 
+### 19.27 자동 발주 전환·송금 계약 보강 (T277-111, R187, 기준판 main `da5c61c` BR-022·BR-023)
+
+> 변경 이력: 2026-12-21 · 데이터베이스 설계 · T277-111. 근거는 R187 교차 검토(API PR #122 `fb2d684` ↔ DB main `c9f2d19`)의 5절 1~8순위와 기획 PR #123 병합판 main `da5c61ce1b58fc822559d0f90ff93f5ded121f41`의 [BR-022](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L352-L359)(자동 발주 전환)·[BR-023](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L361-L369)(송금)이다. 이 절이 §19.11·§19.12·§19.15·§19.24의 같은 주제 문장과 다르면 **이 절이 우선한다**. 이름·시그니처는 **승인 전 제안**이고 schema.sql·migration·시험 고정 자료·API.md·openapi.yaml은 이 판에서 바꾸지 않는다(스키마·마이그레이션 실행 파일은 뒤 별도 작업). §19.1의 "기존 표 변경은 허용 값 추가와 NULL 허용 열 추가만" 원칙의 **예외 하나**: `suppliers.send_mode`에 값 제한 CHECK와 DEFAULT를 더한다(§19.27.1). 그 밖의 기존 표 변경은 `state_events`의 NULL 허용 새 열·CHECK 확장·인덱스 교체뿐이다(§19.27.3). 아래 줄 끝의 `[S L n]`은 main `da5c61c` SERVICE_SPEC 줄, `[Q L n]`은 같은 판 schema.sql 줄이다(schema.sql은 `c9f2d19`와 바이트가 같다).
+>
+> 링크 약어: [S L n] = `https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#Ln`, [Q L n] = `https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#Ln`.
+
+#### 19.27.1 `suppliers.send_mode` 값 집합·기본값·조사 절차 (R187 1순위)
+
+사실: `send_mode text NOT NULL`에는 CHECK도 DEFAULT도 없다([Q L6986](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L6986), 같은 표 CHECK 4개는 [Q L6997-L7000](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L6997-L7000)). API wire는 `review`/`automatic` 두 값이다. 개발 시험 고정 자료 일부가 `'manual'`을 넣는다(R187 3.1: `supplier-template-test.ts`·`verify-g09.ts`·`verify-r58.ts`·`server/test/fixtures/read-provider.ts`). 운영 배포·계정은 아직 없다(openapi `servers` "실제 배포/계정 없음"). 그래서 지금 값 제한을 거는 비용이 가장 작고, 위험은 운영 데이터가 아니라 개발·검증 DB와 고정 자료에 있다.
+
+뒤 migration 작업이 지킬 순서:
+
+1. **조사(읽기 전용, 대상 DB마다)**: `SELECT kind, send_mode, count(*) FROM suppliers GROUP BY 1,2 ORDER BY 1,2;` 결과(대상 DB 이름·시각·행)를 그 작업의 검증 기록에 남긴다.
+2. **제약 추가**: `ALTER TABLE suppliers ADD CONSTRAINT suppliers_send_mode_check CHECK (send_mode IN ('review','automatic')) NOT VALID;` 그리고 `ALTER TABLE suppliers ALTER COLUMN send_mode SET DEFAULT 'review';`. `NOT VALID` 상태에서도 새 행·갱신 행은 검사된다.
+3. **검증**: 1의 결과에 두 값 밖의 값이 **없을 때만** `ALTER TABLE suppliers VALIDATE CONSTRAINT suppliers_send_mode_check;`. 밖의 값이 있으면 VALIDATE하지 않고 멈춘다. `'manual'`이 "검토 후 전송"인지 "수동 전달"인지 출처가 없으므로 **뜻 확인 전 추정 변환(UPDATE)을 하지 않는다**(`'manual'`의 뜻: 미정, 원문에 없음).
+4. **고정 자료 정리(지시)**: 개발 시험 고정 자료의 `send_mode='manual'`은 뒤 작업이 `'review'`로 고친다. 이것은 시험 입력 수정이지 데이터 이관이 아니다. 이 판은 고정 자료 파일을 고치지 않는다.
+
+`mode_enabled_at`·`confirmed_batch_count`([Q L6987-L6988](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L6987-L6988))는 연결 카드의 전환 판정에 **재사용하지 않는다**(§19.27.2의 무오류 차수 수와 이중 계수 위험). BR-022로 비연결 카드는 시스템 자동 발주를 하지 않으므로([S L358](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L358)) 두 열은 새 판정의 입력이 아니다. 열 제거는 기존 바이트·소비자 영향 확인 뒤 별도 판단이며 이 판에 없다.
+
+#### 19.27.2 연결 카드의 전송 방식: 자격·전환·되돌림·재전환·수락/회수 (R187 2순위, BR-022)
+
+BR-022가 §19.11의 미정(기산점·"또는" 해석·오류 정의·계수 초기화·되돌린 뒤 재전환)과 R187 기획 확인 항목 1~4를 정했다. 저장 계약은 아래와 같다.
+
+| 신규(migration 예정) | 열·제약 |
+| --- | --- |
+| `auto_send_evaluations` (§19.11 대체) | seller_id(=A), supplier_id, trade_link_id, batch_id, outcome(`clean`/`error`), error_reason?, evaluated_at, error_resolved_at?. PK `(seller_id,batch_id)`. CHECK: outcome=`clean` ⇒ error_reason·error_resolved_at NULL. `(seller_id,supplier_id)`→`suppliers`, `(seller_id,batch_id)`→`trade_link_batches` 복합 FK(연결로 게시된 차수만 평가). 추가 뒤 `error_resolved_at` 한 번 채움만 허용 |
+| `auto_send_eligibilities` (신규) | seller_id, trade_link_id, supplier_id, eligible_at, basis(`period`/`clean_batches`), clean_batch_count int≥1, first_posted_at. PK `(seller_id,trade_link_id)` — 연결당 한 번. 추가 전용. 판정 함수만 삽입 |
+| `auto_send_conversions` (§19.11 대체) | id, seller_id, supplier_id, trade_link_id, actor_type(`system`/`owner`), actor_user_id?, basis(`period`/`clean_batches`/`owner_reenabled`), clean_batch_count, converted_at, reverted_at?, reverted_by_user_id?, ended_at?, end_reason?(`link_revoked`). CHECK: actor_type=`system` ⇔ actor_user_id NULL ∧ basis∈{`period`,`clean_batches`}; actor_type=`owner` ⇔ actor_user_id NOT NULL ∧ basis=`owner_reenabled`; (reverted_at IS NULL) = (reverted_by_user_id IS NULL); (ended_at IS NULL) = (end_reason IS NULL); `num_nonnulls(reverted_at, ended_at) ≤ 1`. `(seller_id,trade_link_id)`→`auto_send_eligibilities` 복합 FK(모든 전환은 그 연결의 자격 행이 있어야 함). 부분 UNIQUE ① `(seller_id,trade_link_id) WHERE reverted_at IS NULL AND ended_at IS NULL` — 연결당 미종료 전환 1개, ② `(seller_id,trade_link_id) WHERE actor_type='system'` — 연결당 시스템 전환 1번 |
+
+**자격 판정**(시스템, 차수 평가 transaction): 기준은 그 **활성 연결**의 행만 센다. `first_posted_at` = 그 연결의 `trade_link_batches.posted_at` 최소값(정상 게시만 행이 생김, §19.4), `clean` = 그 연결의 outcome=`clean` 행 수(오류가 나도 0으로 되돌리지 않고 오류 차수만 세지 않음). 자격 = ① `first_posted_at + 14일 ≤ 판정 시각 ∧ clean ≥ 1` 또는 ② `clean ≥ 20` 중 먼저 성립한 쪽, 단 그 연결에 `outcome='error' ∧ error_resolved_at IS NULL`인 행이 있으면 보류([S L356](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L356)). 첫 게시가 없으면 ①은 성립하지 않는다. 성립하면 같은 transaction에서 `auto_send_eligibilities` 행을 넣고, **그 연결에 시스템 전환 행이 아직 없고 카드가 `review`이면** 시스템 전환 행·`send_mode='automatic'`·`state_events`(§19.27.3)를 함께 남긴다. 판정 시각은 DB 시각(`clock_timestamp()`)이다.
+
+**수동 되돌림·재전환**([S L357](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L357)):
+
+- `automatic → review`는 **언제나 허용**한다. 같은 transaction에서 미종료 전환 행에 `reverted_at`·`reverted_by_user_id`를 채우고 사건을 남긴다. 부분 UNIQUE ②가 있으므로 시스템은 그 연결을 다시 덮어쓰지 않는다.
+- `review → automatic` 수동 전환은 그 활성 연결에 `auto_send_eligibilities` 행이 있을 때만 된다. 같은 transaction에 actor_type=`owner`, basis=`owner_reenabled` 전환 행을 넣는다(자격 행 FK가 근거). 자격 행이 없으면 거부한다(자격 미달 우회 차단).
+
+**근거 행 필수 트리거**(신규, `DEFERRABLE INITIALLY DEFERRED` 제약 트리거; `suppliers`의 `send_mode` 변경, `trade_link_ends` 삽입·종료, `auto_send_conversions` 삽입·갱신에 건다). 커밋 시점 불변식: **활성 buyer 끝(`trade_link_ends.side='buyer' ∧ ended_at IS NULL`)이 있는 카드는 `send_mode='automatic'` ⇔ 그 연결의 미종료 전환 행 존재.** 그래서 근거 없는 수동 automatic, 되돌림 기록 없는 review, 수락 때 automatic 승계가 모두 커밋에서 거부된다. 되돌림(automatic→review)은 전환 행 종료와 함께라면 항상 통과한다. 활성 끝이 없는 카드(비연결·물류사·자기 출고)에는 이 트리거가 값을 막지 않는다.
+
+**연결 수락**([S L354](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L354)): 수락 transaction(§19.3)이 A 카드의 `send_mode`가 `review`가 아니면 `review`로 바꾸고 사건을 남긴다. 새 연결 ID에는 평가·자격·전환 행이 없으므로 확인 기간·차수가 새로 시작한다.
+
+**연결 회수**([S L355](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L355)): 회수 transaction(§19.3, 같은 잠금 순서)이 그 연결의 미종료 전환 행에 `ended_at`·`end_reason='link_revoked'`를 채우고(판매자 되돌림 `reverted_at`과 구분), A 카드 `send_mode`를 `review`로 바꾸고 사건을 남긴다. 재연결은 새 연결 ID라 지난 연결의 자격·차수 수를 승계하지 않는다(모든 판정이 연결 ID로 묶임).
+
+**읽기 해석(fail-closed)**: 게시 판정(TRN-PO-02/03 선택)의 실효 방식은 `send_mode='automatic' ∧ 활성 buyer 끝 있음 ∧ 그 연결의 미종료 전환 행 있음`일 때만 자동이고, 그 밖은 모두 검토 후 전송이다. 비연결 카드의 `automatic`은 값으로 보존하되 무인 전송하지 않는다(기본 발주 파일 내려받기 대기, [S L358](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L358)). 화면용 파생 표시 `legacy_manual_automatic`(= `send_mode='automatic'` ∧ 위 자동 조건 불충족)을 둔다. 근거 없는 automatic에 전환 행을 지어내는 backfill은 하지 않는다. `trade_link_ends`는 신규 표라 migration 시점에 활성 연결 카드가 없으므로, 위 트리거가 생긴 뒤에는 연결 카드의 근거 없는 automatic이 새로 생기지 않는다. 읽기 해석은 그 앞의 비연결 값과 결함 방어용이다.
+
+BR-022 원문이 정하지 않아 **미정으로 남긴 것(원문에 없음)**: ⓐ "미해소 오류 차수"가 해소되는 사건(무엇이 `error_resolved_at`을 채우는가). 정해지기 전에는 오류 차수가 하나라도 생긴 연결은 전환이 보류된다. ⓑ 오류 원인 4종(매칭·필수값·전송 실패·공급사 거부/오류)을 어느 저장 사건·BEH-PO 전이에 대응할지와 "정상 게시·완료"의 "완료" 상태(확인완료인지 등). 정해지기 전에는 평가 행을 만드는 함수가 열리지 않으므로 시스템 전환도 일어나지 않는다. ⓒ "14일 경과"를 14×24시간으로 볼지 KST 날짜로 볼지.
+
+#### 19.27.3 `state_events` 대상 확장: CHECK와 `state_event_version_once`를 함께 (R187 3순위)
+
+현행 정확히 한 대상 CHECK는 12개 열을 센다([Q L6864](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L6864)). 같은 12개 열을 같은 순서로 `COALESCE`하는 유일 인덱스 `state_event_version_once`가 사건 판(`aggregate_version`) 중복을 막는다([Q L11848](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L11848), 최초 migration `20261213133000_initial.sql:2261`). §19 전체에서 새 대상 열은 세 개다: `trade_link_end_id`(§19.14), `supplier_id`(§19.11·§19.27.2, domain `supplier_send_mode`), `payout_settlement_id`(§19.12·§19.27.6, domain `payout_settlement`).
+
+- **한 migration에서** 세 열을 NULL 허용 uuid로 더하고, `(seller_id,<열>)` 복합 FK를 각 부모(`trade_link_ends`·`suppliers`·`payout_settlements`)에 건다.
+- `state_events_check`를 `num_nonnulls(<기존 12개>, trade_link_end_id, supplier_id, payout_settlement_id) = 1`로 바꾼다. 기존 행은 새 열이 모두 NULL이라 그대로 만족한다. 같은 transaction에서 옛 CHECK를 지우고 새 CHECK를 더한다.
+- `state_event_version_once`의 `COALESCE` 목록도 **같은 세 열을 같은 순서로** 끝에 더해 다시 만든다. 새 인덱스를 먼저 만들고(임시 이름) 옛 인덱스를 지운 뒤 이름을 `state_event_version_once`로 바꿔 공백 시간을 두지 않는다. CHECK만 넓히고 인덱스를 두면 새 대상 사건은 `COALESCE`가 NULL이 되어 판 중복 방지가 걸리지 않는다.
+- 시험: 세 새 domain 각각 같은 대상·같은 `aggregate_version` 두 번째 삽입이 23505로 거부되는지, 두 대상 동시 지정이 23514로 거부되는지.
+- `aggregate_version` 원천: `payout_settlement`는 정산 행 `version`(§19.27.7). `supplier_send_mode`는 전환·되돌림·종료 사건마다 늘어나는 값이 필요하며, `suppliers.mutation_revision`을 쓸지 NULL(인덱스 미적용)로 둘지는 구현 작업이 기존 `so_mutation_propagate` 동작과 대조해 정한다(DB 구현 결정, 정책 아님).
+
+#### 19.27.4 송금 계좌: 추가 전용 판 행·키 참조·마스킹 (R187 4순위, BR-023)
+
+BR-023이 계좌 등록 주체(판매자가 자기 카드에 등록·수정, 공급 측은 덮어쓰지 못함)와 암호화 범위(계좌번호·예금주명 암호화, 은행명만 평문, 표시는 은행명+끝 4자리)를 정했다([S L363-L364](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L363-L364)). §19.12의 `supplier_payout_accounts`를 다음으로 바꾼다.
+
+| 신규(migration 예정) | 열·제약 |
+| --- | --- |
+| `supplier_payout_accounts` (판 행) | id, seller_id(=A), supplier_id, revision int≥1, bank_code text(평문, 은행명은 코드로 표시), encrypted_account_number bytea, encrypted_holder_name bytea, key_reference text NOT NULL, account_last4 text, created_at, created_by_user_id, retired_at?. CHECK: `octet_length(encrypted_*) > 0`, `length(key_reference) > 0`, `account_last4 ~ '^[0-9]{4}$'`. `UNIQUE(seller_id,id)`, `UNIQUE(seller_id,supplier_id,id)`, `UNIQUE(seller_id,supplier_id,revision)`, 카드당 현재 판 1개 부분 UNIQUE `(seller_id,supplier_id) WHERE retired_at IS NULL`. `(seller_id,supplier_id)`→`suppliers` 복합 FK |
+| `payout_account_reveals` (신규, 원문 열람 감사) | id, seller_id, supplier_id, account_id, viewer_user_id, occurred_at. `(seller_id,supplier_id,account_id)`→계좌 판 복합 FK. 추가 전용(UPDATE/DELETE 권한 없음). 원문 비저장 |
+
+- **추가 전용 판**: 계좌 변경 = 새 판 행(revision+1) 삽입 + 이전 판 `retired_at` 채움을 한 transaction에서 한다. 판 행의 은행·암호문·`account_last4`는 바꾸지 않는다(UPDATE는 `retired_at` NULL→값 한 번만, 트리거). 쓰는 주체는 A 대표뿐이다. B가 제안한 계좌를 저장하는 표는 이 판에 없다(원문은 "판매자가 확인·채택해 저장한 계좌만 기준"이므로 채택 = A의 새 판 행 삽입이다. 제안 공유 기능 자체의 저장은 원문이 정하지 않아 정의하지 않는다).
+- **키 참조**: `key_reference`는 기존 역할 분리 암호화 표 `supplier_contacts`와 같은 형태다(`key_reference text NOT NULL` + `length>0` CHECK, 암호문 `bytea` + `octet_length>0`, [Q L6902-L6913](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L6902-L6913)). 두 암호문 열은 같은 판 행의 같은 키 참조를 쓴다. 키 교체·재암호화 절차는 기존 표와 같고 새로 만들지 않는다.
+- **마스킹 표시**: 일반 DTO·목록·로그·오류는 `bank_code`와 `account_last4`만 읽는다. 복호화하지 않는다. 예금주명은 일반 경로에 나가지 않는다(원문은 "은행명 + 계좌 끝 4자리"만 노출).
+- **원문 열람**: 현재 판매자 대표 본인(`so_is_seller_representative`, §19.26.8)이 명시적으로 요청할 때만 보안 정의자 함수가 복호화해 돌려주고, 같은 transaction에서 `payout_account_reveals` 행을 남긴다([S L364](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L364)). 응답 `no-store`는 API 책임이다. 보존 기간은 송금 정산과 같은 미정(§19.24)이다.
+- **정산 고정**: `payout_settlements.account_snapshot_id`의 대상 표는 **`supplier_payout_accounts`(판 행)** 이다. FK `(seller_id,supplier_id,account_snapshot_id)`→`(seller_id,supplier_id,id)`로 같은 카드의 판만 가리킨다. 완료 묶음이 가리키는 판 행은 지울 수 없다(FK RESTRICT). 계좌가 바뀌어도 완료 묶음은 그때 판을 계속 가리킨다.
+
+#### 19.27.5 금액 근거·미상 금액·합계 (R187 5순위, BR-023)
+
+원문: 지급 대상 기준 시각 = 출고 확정 시각(송장 확정·발송 처리 완료, KST), 금액 = 발주 게시/생성 시점 공급가 스냅샷 × 확정 수량, 미상 줄은 0원으로 더하지 않고 "확인된 합계 ○원 + 금액 미상 n건"으로 표시, 미상 줄이 든 묶음은 완료 불가(미상 줄을 빼고 확인된 줄만 완료 가능), 합계 0원 이하이면 완료 불가([S L365-L367](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L365-L367)). 미상을 0으로 쓰지 않는 것은 핵심 가치(상품이 기준, 미상은 미상으로)와 BR-018의 저장 근거다.
+
+정산 행(`payout_settlement_lines`, §19.12 대체) 열: seller_id, id, settlement_id, po_line_id, basis_at(출고 확정 시각 스냅샷), quantity int>0(확정 수량), amount_state(`known`/`unknown`), cost_version_id?, unit_cost_krw bigint?, amount_krw bigint?, included_at, released_at?, release_reason?(`voided`). CHECK:
+
+- amount_state=`known` ⇔ `cost_version_id IS NOT NULL ∧ unit_cost_krw IS NOT NULL ∧ unit_cost_krw ≥ 0 ∧ amount_krw = unit_cost_krw * quantity`
+- amount_state=`unknown` ⇔ `unit_cost_krw IS NULL ∧ amount_krw IS NULL`(0을 쓰지 않음)
+- (released_at IS NULL) = (release_reason IS NULL)
+
+미상 원천: 주문 줄 `order_items.cost_version_id`·`sale_option_id` NULL([Q L5764](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L5764)·[Q L5776](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L5776)), 공급가 판 `value_state='cleared'`(amount NULL, [Q L5702](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L5702)). 완료 묶음에는 `known` 줄만 있으므로 완료 줄은 모두 `cost_version_id NOT NULL`이다(위 CHECK와 §19.27.7 완료 검사로 보장).
+
+정산(`payout_settlements`, §19.12 대체) 열: id, seller_id, supplier_id, trade_link_id?, state(`집계중`/`송금완료`/`완료취소`), version bigint≥1, known_subtotal_krw bigint, unknown_line_count int≥0, adjustment_total_krw bigint, total_krw bigint?, account_snapshot_id?, completed_at?, completed_by_user_id?, voided_at?, voided_by_user_id?, void_reason?. CHECK:
+
+- state=`집계중` ⇒ `total_krw IS NULL ∧ account_snapshot_id IS NULL ∧ completed_at IS NULL ∧ voided_at IS NULL`. 화면 값은 `known_subtotal_krw + adjustment_total_krw`(0 이하이면 이월 잔액)와 `unknown_line_count`로 표현한다. 합계를 하나의 숫자로 지어내지 않는다.
+- state∈{`송금완료`,`완료취소`} ⇒ `unknown_line_count = 0 ∧ total_krw IS NOT NULL ∧ total_krw = known_subtotal_krw + adjustment_total_krw ∧ total_krw > 0 ∧ account_snapshot_id·completed_at·completed_by_user_id NOT NULL`.
+- state=`완료취소` ⇔ `voided_at·voided_by_user_id·void_reason NOT NULL`(사유 `length>0`).
+- `known_subtotal_krw`·`unknown_line_count`·`adjustment_total_krw`는 같은 묶음의 미해제(`released_at IS NULL`) 줄·조정 행의 합·수와 같다. 다른 행에 걸친 등식이라 CHECK로 못 걸므로, 줄·조정 행을 바꾸는 트리거가 같은 transaction에서 부모 행을 갱신하고(§19.27.7 잠금 순서), DB 시험이 등식을 대조한다.
+
+상태 이름 `집계중`/`송금완료`/`완료취소`는 DB 제안이며 원문 표기 `voided`(완료 취소)에 대응한다. 기획 BEH 추가 때 이름을 맞춘다(§19.1).
+
+조정(`payout_adjustments`, §19.12 대체) 열: id, seller_id, supplier_id, settlement_id, kind(`post_completion_reversal`), po_line_id, source_settlement_id(원 완료 묶음), claim_id?, amount_krw bigint<0, reason, created_at, released_at?. 원문: 완료 전 취소·반품은 후보에서 즉시 차감/제외(줄 수량 갱신 또는 줄 삭제, 집계중 묶음 안에서만), 완료 뒤 취소·반품은 원 완료 스냅샷을 고치지 않고 다음 미완료 집계에 원 주문/클레임 참조를 가진 음수 조정 행으로 반영([S L367](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L367)). 멱등: 부분 UNIQUE `(seller_id, po_line_id, claim_id) NULLS NOT DISTINCT WHERE released_at IS NULL`(같은 원인 사건으로 조정 행 하나, PG 15 이상 문법).
+
+원문이 정하지 않아 **미정으로 남긴 것(원문에 없음)**: ⓓ "출고 확정 시각"에 대응하는 저장 열(연결 경로·자기 출고·미가입 경로 각각). ⓔ "발주 게시/생성 시점에 고정된 공급가 스냅샷"의 저장 위치 — 현행 `po_lines`에는 금액·공급가 판 열이 없다([Q L5949-L5963](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L5949-L5963)). 정해지기 전에는 위 `cost_version_id`의 원천이 비어 줄이 `unknown`으로 들어간다. ⓕ 부분 취소·반품의 음수 조정 금액 산식(원 단가 × 환불 수량인지). ⓖ 완료 묶음을 만들 때 집계중 묶음의 조정 행을 자동 포함할지 판매자가 고를지.
+
+#### 19.27.6 완료·완료 취소 명령의 receipt와 사건 (R187 6순위)
+
+송금 완료와 완료 취소는 A 내부 명령이고 §19.25.1의 거래 operation 목록에 없으므로 **기존 `command_receipts`**(owner)를 쓴다([Q L4732-L4748](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L4732-L4748), UNIQUE [Q L7528](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L7528)). 표·UNIQUE·`actor_type` CHECK는 바꾸지 않는다.
+
+| 항목 | 송금 완료 | 완료 취소 |
+| --- | --- | --- |
+| operation_kind(제안, API operation 개방 때 operationId로 맞춤) | `completeSupplierPayout` | `voidSupplierPayout` |
+| 요청 지문(`request_digest`) | supplier_id, 집계중 묶음 id·기대 version, 선택 줄 `po_line_id` 집합 digest(정렬), 선택 조정 행 id 집합 digest, 기대 total_krw, 기대 계좌 판 id | 완료 묶음 id·기대 version, 사유 digest |
+| `response_ref` | 새 완료 묶음 id와 그 version. 재생은 그 행을 **현재 권한으로 다시 투영**한다(완료 묶음은 불변) | 완료 묶음 id와 취소 뒤 version |
+| 사건(`state_events`) | domain `payout_settlement`, 대상 `payout_settlement_id`=새 완료 묶음, `aggregate_version`=묶음 version, actor `owner`. 집계중 묶음의 version 증가는 사건 없이 판만 올린다 | 같은 domain, 대상=완료 묶음, 전이 `송금완료→완료취소` |
+
+처리 순서(한 transaction): **현재 권한 재검사**(대표·유효 owner 세션, §19.25.11) → **receipt 재생 판정**(같은 키·같은 지문의 완료 receipt면 재생, 지문이 다르면 409 `IDEMPOTENCY_KEY_REUSED`, §19.25.1과 같음) → **잠금**(§19.27.7 순서) → **검사**(아래) → **상태 전이** → **사건** → **receipt 완료 기록**. 완료 시각은 `clock_timestamp()`다. 검사 실패의 receipt 처리는 기존 `command_receipts` 관례(§6.1)를 따른다.
+
+송금 완료 검사: 집계중 묶음 version = 기대값, 선택 줄이 모두 그 묶음의 미해제 줄이고 모두 `known`, 선택 줄·조정 행 digest 일치, 계산 합계 = 기대 total_krw이고 > 0, 카드 현재 계좌 판 id = 기대값(계좌가 없으면 거부). 상태 전이: 새 `송금완료` 묶음 행 삽입(version 1, account_snapshot_id = 그 판) → 선택 줄·조정 행의 `settlement_id`를 새 묶음으로 옮김(이 이동은 완료 함수만, 트리거가 다른 경로를 거부) → 두 묶음의 합계 열 갱신, 집계중 묶음 version+1.
+
+완료 취소([S L368](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L368)): 대표 본인만. 완료 묶음 행은 지우지 않고 `완료취소`·`voided_at`·`voided_by_user_id`·`void_reason`을 채운다(version+1). 그 묶음의 줄에 `released_at`·`release_reason='voided'`를 채우고, 같은 `po_line_id`를 카드의 집계중 묶음에 새 줄 행으로 되돌린다(스냅샷 값은 원 줄과 같게 복사). 조정 행을 되돌릴지는 ⓖ와 같은 미정이다.
+
+#### 19.27.7 정산 줄 유일성 재설계·version 계기·잠금 순서 (R187 7순위)
+
+draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 술어가 다른 표(`payout_settlements.state`)에 있어 부분 인덱스로 만들 수 없다. **선택: 줄 행 자기 수명 열(`released_at`) + 부분 UNIQUE `(seller_id, po_line_id) WHERE released_at IS NULL`.**
+
+- 이유: 술어가 같은 행의 열이라 인덱스로 만들 수 있다. 한 발주 줄은 어느 시점에도 미해제 줄 행 하나만 가진다. 그래서 두 집계중 묶음 중복, 집계중과 완료 묶음 동시 포함, 두 번째 완료가 모두 같은 UNIQUE로 막힌다. 완료 취소(BR-023)는 원 줄 행을 해제해 남기고 새 줄 행으로 되돌리므로 감사 기록을 지우지 않는다.
+- 버린 대안: ① 정산 상태를 줄 행에 복제(`line_state`)하는 방식은 부모 상태와 동기 트리거가 둘이 되고 어긋날 수 있다. ② "원천 줄당 1행 전 기간 UNIQUE"는 BR-023 완료 취소 뒤 같은 줄을 다시 집계할 수 없다.
+- `payout_paid_lines`(§19.12)는 **만들지 않는다.** 같은 보장을 위 UNIQUE가 하고, PK `(seller_id,po_line_id)`는 완료 취소 뒤 재완료를 막아 BR-023과 충돌한다. "이미 완료한 줄은 새 후보에서 제외"는 미해제 줄 행이 `송금완료` 묶음에 있는지로 읽는다.
+- 집계중 묶음은 카드당 1개: 부분 UNIQUE `(seller_id,supplier_id) WHERE state='집계중'`(같은 표 술어). 첫 후보 줄을 넣는 transaction에서 없으면 만든다. 동시에 만들면 UNIQUE 충돌로 한쪽이 다시 읽는다.
+- 완료·완료취소 묶음의 줄·조정 행은 `released_at` 채움(완료 취소 때) 말고는 UPDATE/DELETE 금지(제약 트리거). 완료 묶음 행은 `완료취소` 전이 열 말고 바꾸지 못한다. 집계중 묶음의 줄은 수량 갱신·삭제(완료 전 취소·반품 차감/제외)를 허용한다.
+
+**version 증가 계기**(집계중 묶음, 같은 transaction에서 +1): 줄 삽입·삭제, 줄의 수량·금액 상태·단가·`cost_version_id` 변경, 조정 행 삽입·해제, 그 카드의 계좌 판 교체, 완료(줄 이동), 완료 취소로 줄이 되돌아옴. 완료 묶음: 생성 때 1, 완료 취소 때 +1. 읽기만으로는 올리지 않는다.
+
+**잠금 순서**(송금 쓰기 공통, §19.26.3의 "테넌트 자료" 단계 안): 인증 문맥 → (완료 취소일 때) 대상 완료 묶음 행 → 그 카드의 집계중 묶음 행 → 그 카드의 현재 계좌 판 행 → 정산 줄 행(`po_line_id` 오름차순) → 조정 행(id 오름차순). 계좌 교체도 집계중 묶음 행을 먼저 잡고 계좌 판 행을 잡는다. 송금 쓰기는 거래 연결 행을 잠그지 않는다(연결 상태에 기대지 않는 A 내부 장부).
+
+#### 19.27.8 테넌트 범위·가시성 (R187 8순위)
+
+- §19.12·§19.27의 새 표(`supplier_payout_accounts`·`payout_account_reveals`·`payout_settlements`·`payout_settlement_lines`·`payout_adjustments`)와 §19.27.2의 `auto_send_evaluations`·`auto_send_eligibilities`·`auto_send_conversions`는 모두 `seller_id NOT NULL`·`UNIQUE(seller_id,id)`(복합 PK 표는 PK)·`(seller_id,supplier_id)`→`suppliers(seller_id,id)` 복합 FK·`ALTER TABLE … FORCE ROW LEVEL SECURITY`·기존 suppliers와 같은 형태의 정책을 둔다: `CREATE POLICY tenant_scope ON <표> TO sellerorder_app USING (seller_id = so_seller_id()) WITH CHECK (seller_id = so_seller_id())`와 `migration_owner`(sellerorder_owner, USING true) ([Q L19003](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L19003)·[Q L17985](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L17985)·[Q L7003](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/packages/db/schema.sql#L7003)). B(거래 상대)에게 주는 열 고정 함수는 없다.
+- 가시성(§19.15에 행 추가): 자동 전환 기록은 A만(되돌림·자격 충족 뒤 재전환만 쓰기, 평가·자격·전환·종료 읽기), B 없음([S L359](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L359)). 송금 집계·계좌·완료 기록은 A 전용 장부이고 B는 **비공개**([S L369](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L369)) — §19.15의 송금 집계 B 칸 "미정"을 "없음"으로 바꾼다.
+- 파기: 새 표는 모두 같은 seller의 A 소유 표이고 FK가 같은 seller 안에서만 걸리므로 기존 `so_purge_record_primitive`의 동적 FK 탐색(§19.26.10)에 그대로 들어간다. 송금 정산 보존 기간은 미정이다(§19.24).
+
+#### 19.27.9 기획 확인 항목의 결론과 남은 미정
+
+| 항목(T277-111 명세 3절) | 결론 | 근거 | 이 계약에서 바뀐 줄 |
+| --- | --- | --- | --- |
+| 1. 연결 수락 때 기존 automatic 카드 | `review`로 초기화, 기간·차수 새로 셈 | [S L354](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L354) | §19.27.2 연결 수락, 근거 행 필수 트리거 |
+| 2. 회수 때 send_mode 복귀 | 즉시 `review`, 미가입 경로, 승계 없음 | [S L355](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L355) | §19.27.2 연결 회수(`ended_at`·`link_revoked`) |
+| 3. 자격 뒤 수동 automatic | 자격을 채운 활성 연결이면 판매자가 다시 켤 수 있음, 미달이면 거부. 되돌림은 언제나 허용, 시스템 재덮어쓰기 없음 | [S L357](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L357) | §19.27.2 `auto_send_eligibilities`, 전환 행 `owner_reenabled`, 부분 UNIQUE ② |
+| 4. 비연결 카드 automatic의 뜻 | 무인 전송 없음(기본 파일 내려받기 대기), 값만 남음 | [S L358](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L358) | §19.27.2 읽기 해석, `legacy_manual_automatic` |
+| 5. 계좌 등록 주체·예금주명 암호화 | A가 자기 카드에 등록·수정, 계좌번호·예금주명 암호화 | [S L363-L364](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L363-L364) | §19.27.4 |
+| 6. 미상 합계 표시 | "확인된 합계 + 미상 n건" 분리, 미상 포함 묶음 완료 불가 | [S L366](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L366) | §19.27.5 |
+| 기존: 자동 전환 기산점·"또는"·오류 정의·계수 초기화·재전환 | 첫 정상 게시 + 14일 ∧ 무오류 1차수, 또는 무오류 20차수 중 먼저. 초기화 없음 | [S L356-L357](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L356-L357) | §19.27.2 자격 판정 |
+| 기존: 송금 기준 시각·금액 근거 | 출고 확정 시각(KST), 공급가 스냅샷 × 확정 수량 | [S L365](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L365) | §19.27.5 줄 열 `basis_at`·`quantity`·`unit_cost_krw` |
+| 기존: 취소·반품 조정 | 완료 전 차감/제외, 완료 뒤 다음 집계 음수 조정 행, 0원 이하 완료 불가 | [S L367](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L367) | §19.27.5 조정 표, `total_krw > 0` |
+| 기존: 완료 취소 | 대표가 사유와 함께 역분개, 원 행 보존 | [S L368](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L368) | §19.27.6·§19.27.7 |
+| 기존: B 열람 | 비공개 | [S L369](https://github.com/tom783/sellerOrder/blob/da5c61ce1b58fc822559d0f90ff93f5ded121f41/docs/SERVICE_SPEC.md#L369) | §19.15·§19.27.8 |
+
+남은 미정(원문에 없음): `send_mode='manual'`의 뜻(§19.27.1), ⓐ 오류 차수 해소 사건, ⓑ 오류 원인·"완료" 상태의 저장 대응, ⓒ 14일의 단위, ⓓ 출고 확정 시각의 저장 열, ⓔ 공급가 스냅샷 저장 위치, ⓕ 부분 취소·반품 조정 산식, ⓖ 조정 행의 묶음 포함·완료 취소 때 처리, 송금 정산·원문 열람 감사·전환 기록의 보존 기간, 전이 ID(기획 BEH 추가). 정책 값이 아니라 DB 구현 결정으로 남긴 것: `supplier_send_mode` 사건의 `aggregate_version` 원천(§19.27.3).
+
+#### 19.27.10 뒤 구현 작업의 필수 시험·이관·되돌리기
+
+- 필수 시험(실제 PostgreSQL 17): §19.27.1 조사 기록과 CHECK `NOT VALID`→`VALIDATE`, 범위 밖 값 삽입 23514, DEFAULT `review`. 근거 행 필수 트리거 — 수동 automatic(자격 없음) 커밋 거부, 수락 때 automatic 승계 거부, 되돌림 허용, 자격 뒤 `owner_reenabled` 허용, 시스템 재전환 23505. 회수 transaction 뒤 `ended_at`·`review`. `state_events` 세 새 domain의 판 중복 23505. 계좌 판 추가 전용·현재 판 1개·원문 열람 감사 행. 정산 CHECK(미상 0 금지, 완료 때 미상 0·합계>0), 같은 줄 동시 포함·두 번째 완료 23505, 완료 취소 뒤 재집계, 동시 완료 한 건만 성공, receipt 재생·지문 충돌. 교차 테넌트 음성 시험(B 세션에서 모든 새 표 0행).
+- 이관: 새 표는 빈 상태로 시작하며 backfill이 없다. 기존 표 변경은 `suppliers` CHECK·DEFAULT(§19.27.1)와 `state_events` 열·CHECK·인덱스(§19.27.3)다. 기존 행 값은 바꾸지 않는다(범위 밖 `send_mode` 값이 있으면 멈추고 보고).
+- 되돌리기: 데이터가 생기기 전에는 새 트리거·정책·표 제거, `state_events` CHECK·인덱스를 12개 열 판으로 복원, `suppliers_send_mode_check`·DEFAULT 제거 순서. 데이터가 생긴 뒤에는 §19.24와 같이 보존·의존성 확인 없이 DROP하지 않는다.
