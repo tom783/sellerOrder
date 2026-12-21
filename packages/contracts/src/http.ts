@@ -11,7 +11,7 @@ export const errorStatus = {
   CSRF_INVALID: 403, RECOVERY_EPOCH_MISMATCH: 403,
   ACCOUNT_CLOSURE_PENDING: 403, CONSENT_REPLAY_ONLY: 403, KAKAO_LINK_UNCONFIRMED: 403,
   RECONSENT_REQUIRED: 403, NOT_FOUND: 404,
-  IDEMPOTENCY_KEY_REUSED: 409, INVALID_TRANSITION: 409, ACTIVE_BATCH_CONFLICT: 409,
+  TRADE_CONNECTION_REVOKED: 409, IDEMPOTENCY_KEY_REUSED: 409, INVALID_TRANSITION: 409, ACTIVE_BATCH_CONFLICT: 409,
   TRACKING_DUPLICATE: 409, CLAIM_OPEN: 409, ORDER_CANCELED: 409, PREFLIGHT_FAILED: 409,
   EXTERNAL_RESULT_UNKNOWN: 409, RETRY_NOT_SAFE: 409, CAUSE_NOT_RESOLVED: 409, ROW_LOCKED: 409,
   DEVICE_REPLACEMENT_REQUIRED: 409, DEVICE_REPLACEMENT_PENDING: 409, PAIRING_CODE_USED: 409,
@@ -48,6 +48,9 @@ export const problemSchema = z.strictObject({
   retryAfterSeconds: z.number().int().min(0).optional(), errors: z.array(fieldErrorSchema).max(100).optional(),
   accountClosure: accountClosureStatusSchema.optional(),
 }).superRefine((problem, context) => {
+  if (problem.code === "TRADE_CONNECTION_REVOKED" && (problem.status !== 409 || problem.retryable)) {
+    context.addIssue({ code: "custom", path: ["retryable"], message: "회수된 거래 연결은 409이며 재시도할 수 없습니다." });
+  }
   if (problem.code === "ACCOUNT_CLOSURE_PENDING") {
     if (problem.accountClosure === undefined) {
       context.addIssue({ code: "custom", path: ["accountClosure"], message: "탈퇴 처리 중 오류에는 확정된 접수 정보가 필요합니다." });
