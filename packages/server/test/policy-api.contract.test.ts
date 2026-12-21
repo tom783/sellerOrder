@@ -99,6 +99,22 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(withinCaps(5, 101)).toBe(false);
     expect(withinCaps(5, 100)).toBe(true);
   });
+  it("확정 성공 뒤 조정 상한 실패는 별도 예외이며 확정 성공을 보존한다", () => {
+    // 문서와 계약 사례 확인이며 실제 서버·DB transaction 실행이 아니다.
+    const after = boundaries.settlement.adjustmentAfterConfirmation;
+    expect(after.confirmation).toContain("업무 결과와 판을 먼저 하나의 transaction으로 원자 커밋하고 그 성공을 반환한다");
+    expect(after.processing).toContain("확정 커밋 뒤 별도 단계의 별도 transaction에서만 생성한다");
+    expect(after.guard).toContain("payout_adjustment_cumulative_cap");
+    expect(after.guard).toContain("조정 transaction만 실패하고 조정 행을 만들지 않으며 판매자 예외를 기록한다");
+    expect(after.isolation).toContain("확정의 응답·판·기록과 조정 행이 없던 사실을 보존한다");
+    expect(after.isolation).toContain("확정 API의 응답이나 재시도 신호에 매핑하지 않고 확정을 취소하거나 다시 실행하지 않는다");
+    expect(after.scenario).toContain("확정 성공 응답·판·기록을 유지하고 조정 행 없이 판매자 예외를 기록하며 확정 재시도는 발생하지 않는다");
+    expect(after.evidence).toContain("조정 함수를 호출한 transaction의 rollback");
+    expect(after.evidence).toContain("호출 transaction 처리를 미정");
+    const sync = api.paths["/claims/{claimId}/sync"].post;
+    expect(sync["x-confirmation-boundary"]).toContain("202는 조회 요청 접수이며 취소·반품 확정 성공이 아니다");
+    expect(sync["x-confirmation-boundary"]).toContain("실패를 확정 응답·재시도 신호로 바꾸지 않는다");
+  });
   it("R188 전환 근거 거부만 409 비재시도로 정의하고 일반 DB 오류와 구분한다", () => {
     const op = api.paths["/suppliers/{supplierId}"].put;
     const guard = op["x-auto-mode-guard"];
@@ -120,7 +136,7 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(guard.error.retryable).toBe(false);
   });
   it("새 승인 정책과 저장 검증 전의 개방 차단을 구별한다", () => {
-    expect(boundaries.conversion.availability).toContain("등급 2 재검수·실제 구현 검증 전 평가와 시스템 자동 전환은 닫는다");
+    expect(boundaries.conversion.availability).toContain("등급 2 개방 조건·실제 구현 검증 전 평가와 시스템 자동 전환은 닫는다");
     expect(boundaries.conversion.availability).toContain("미해소 오류 차수 전체 0건과 다르다");
     expect(boundaries.settlement.availability).toContain("정책상 미상 줄은 null");
     expect(boundaries.settlement.availability).toContain("영구 미상으로 확정하지 않는다");
