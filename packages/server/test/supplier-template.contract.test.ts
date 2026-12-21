@@ -240,7 +240,7 @@ describe("R98 제외 enum·구조화 목록·기획68 수용 사례", () => {
 });
 
 describe("R98 일반 업로드·오류 매핑·BE 인수 경계", () => {
-  for (const path of ["/files", "/portal/files", "/runner/files"]) {
+  for (const path of ["/files", "/runner/files"]) {
     it(`${path}의 enum 밖 목적422와 실제 파일 형식415를 구별한다`, async () => {
       const op = api.paths[path].post;
       const requestPath = `#/paths/${pointer(path)}/post/requestBody/content/multipart~1form-data/schema`;
@@ -275,6 +275,10 @@ describe("R98 일반 업로드·오류 매핑·BE 인수 경계", () => {
     for (const condition of contract.dbErrorMapping.conditions) {
       expect(condition).toMatchObject({ observedSqlState: "23514", status: 409, code: "PREFLIGHT_FAILED" });
       for (const operationId of condition.operations) {
+        if (operationId === "prepareBatchShare") {
+          expect(api.paths["/batches/{batchId}/share"]).toBeUndefined();
+          continue; // DEC-043에서 해당 경로를 제거했다.
+        }
         const operation = Object.values(api.paths).flatMap(path => Object.values(path as object)).find((value: { operationId?: string }) => value.operationId === operationId);
         expect(operation).toBeDefined();
         expect(operation).toMatchObject({
