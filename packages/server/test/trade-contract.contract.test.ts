@@ -50,24 +50,45 @@ describe("DEC-043 판매자 거래 API 초안", () => {
       expect(op.responses["200"].content["application/octet-stream"].schema.format).toBe("binary");
     }
   });
-  it("재고는 미입력 null·음수를 보존하고 비정수와 허위 필드를 거부한다", () => {
-    const inventory = { optionId: "option", enabled: true, quantity: null, safetyStock: null, targetStock: null, manualOutOfStock: false, recommendation: null, revision: 1 };
-    expect(validate("OptionInventory", inventory)).toBe(true);
-    expect(validate("OptionInventory", { ...inventory, quantity: -2 })).toBe(true);
-    expect(validate("OptionInventory", { ...inventory, quantity: 1.5 })).toBe(false);
+  it("재고의 미입력·재확인 대기·끔은 구별되고 추정 잔액·추천을 거절한다", () => {
+    const base = { optionId: "option", quantity: null, safetyStock: null, targetStock: null, manualOutOfStock: false, stockStatus: "unknown", recommendation: null, revision: 1 };
+    for (const managementState of ["uninitialized", "disabled", "reconfirmation_required"]) {
+      expect(validate("OptionInventory", { ...base, managementState })).toBe(true);
+      expect(validate("OptionInventory", { ...base, managementState, quantity: 0 })).toBe(false);
+      expect(validate("OptionInventory", { ...base, managementState, stockStatus: "normal" })).toBe(false);
+    }
+    const active = { ...base, managementState: "active", quantity: -2, stockStatus: "out_of_stock" };
+    expect(validate("OptionInventory", active)).toBe(true);
+    expect(validate("OptionInventory", { ...active, quantity: 1.5 })).toBe(false);
     expect(validate("InventoryReceiptInput", { quantity: 1 })).toBe(true);
     expect(validate("InventoryReceiptInput", { quantity: 0 })).toBe(false);
     expect(validate("InventoryReceiptInput", { quantity: 1.5 })).toBe(false);
     expect(validate("InventoryAdjustmentInput", { delta: 0 })).toBe(false);
     expect(validate("InventoryAdjustmentInput", { target: -1 })).toBe(false);
   });
-  it("공급 상품은 네 상태만 공개하고 정확한 재고 수량·원가를 거부한다", () => {
-    const base = { productId: "product", optionId: "option", productName: "상품", optionName: "옵션" };
-    for (const availability of ["available", "low_stock", "out_of_stock", "unknown"])
-      expect(validate("TradeSupplyProduct", { ...base, availability })).toBe(true);
-    expect(validate("TradeSupplyProduct", { ...base, availability: "unconfirmed" })).toBe(false);
-    expect(validate("TradeSupplyProduct", { ...base, availability: "available", quantity: 10 })).toBe(false);
-    expect(validate("TradeSupplyProduct", { ...base, availability: "available", cost: 100 })).toBe(false);
-    expect(api["x-dec-043-trade-draft"].inventoryPolicy).toContain("BR-020");
+  it("양측 제안은 자기 옵션만 받으며 승인 전 공유 상태와 상대 내부 ID를 거절한다", () => {
+    for (const proposerSide of ["supplier", "buyer"]) {
+      expect(validate("SupplyProductProposal", { proposerSide, ownOptionId: "mine" })).toBe(true);
+      expect(validate("SupplyProductProposal", { proposerSide, ownOptionId: "mine", buyerOptionId: "other" })).toBe(false);
+    }
+    expect(validate("SupplyProductApproval", { ownOptionId: "mine" })).toBe(true);
+    expect(validate("SupplyProductApproval", { ownOptionId: "mine", supplyOptionId: "other" })).toBe(false);
+    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    expect(validate("SupplyProductLink", base)).toBe(true);
+    expect(validate("SupplyProductLink", { ...base, availability: "available" })).toBe(false);
+    const active = { ...base, state: "active", ownOptionId: "mine", availability: "low_stock", availabilityChangedAt: "2026-12-21T01:00:00Z" };
+    expect(validate("SupplyProductLink", active)).toBe(true);
+    expect(validate("SupplyProductLink", { ...active, quantity: 10 })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, cost: 100 })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, supplyOptionId: "other" })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, availability: "unknown_value" })).toBe(false);
+    expect(validate("SupplyProductLink", { ...active, state: "reconfirmation_required", availability: "low_stock" })).toBe(false);
+  });
+  it("주문 목록에는 수취인 정보가 없고 상세 가림은 원문을 허용하지 않는다", () => {
+    const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
+    expect(validate("TradeOrderSummary", order)).toBe(true);
+    expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
+    expect(validate("TradeOrder", { ...order, recipient: { state: "redacted" } })).toBe(true);
+    expect(validate("TradeOrder", { ...order, recipient: { state: "redacted", name: "이름" } })).toBe(false);
   });
 });
