@@ -2472,12 +2472,12 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | 소비됨 + 다른 사용자, 다른 지문, 또는 수락자가 대표 자격을 잃음 | 재생 아님, 부적격 새 요청으로 거부 | 위 receipt와 불일치 또는 1단계 실패 |
 | 만료·회수·잠김 초대(미소비) | 거부 | 초대 행 상태 |
 
-**회수 명령 재시도.** `revokeTradeInvitation`·`revokeTradeConnection`의 재시도는 회수 결과(종결 상태와 회수 시각)만 재생한다. 재생 응답은 204이며 회수된 연결의 발주·클레임·파일·수취인을 읽거나 여는 경로가 되지 않는다. 회수 뒤 다른 모든 연결 함수(일반 거래 명령)의 재시도는 효과를 새로 내지 않으며, 아래 순서로 판별한다(R182 진단 두 갈래, R183 대응 확정):
+**회수 명령 재시도.** `revokeTradeInvitation`·`revokeTradeConnection`의 재시도는 회수 결과(종결 상태와 회수 시각)만 재생한다. 재생 응답은 204이며 회수된 연결의 발주·클레임·파일·수취인을 읽거나 여는 경로가 되지 않는다. 회수 뒤 다른 모든 연결 함수(일반 거래 명령)의 재시도는 효과를 새로 내지 않으며, 아래 순서로 판별한다(R182 진단 두 갈래, R183 대응 확정, R184 조건 2 정정): **타 대상 가림 404 → 자기 연결 회수 거절 `link_revoked` 409(키·지문 불일치 포함) → 모든 증거가 맞을 때만 `link_revoked_after_effect` 409**. "자기 연결"은 현재 인증·자기 권한으로 호출자 귀속이 확인된 회수된 연결이다. 404 가림은 타 테넌트·알 수 없는 연결·다른 연결에만 쓰고, 자기 연결에서 클라이언트 키나 지문이 다른 요청은 404가 아니라 `link_revoked`다:
 
 | 순서 | 판정(결과 코드) | 조건 | API 대응(R183) | 응답에 싣는 것 |
 | --- | --- | --- | --- | --- |
-| 1 | 가림 | 타 대상: 미귀속·타 테넌트·다른 연결·증거 부족(지문·키 불일치 포함) | 404(존재를 드러내지 않음) | 없음 |
-| 2 | 효과 없이 거절(`link_revoked`) | 자기 연결이 회수됨이고 3의 조건을 다 갖추지 못함(receipt 없음·미완료·회수 뒤 완료 포함) | 409 `TRADE_CONNECTION_REVOKED`(retryable false) | 오류 코드만 |
+| 1 | 가림 | 타 대상만: 타 테넌트·알 수 없는 연결·다른 연결(현재 인증·자기 권한으로 호출자 귀속이 확인되지 않음). 자기 연결의 키·지문 불일치는 여기에 넣지 않는다 | 404(존재를 드러내지 않음) | 없음 |
+| 2 | 효과 없이 거절(`link_revoked`) | 자기 연결이 회수됨이고 3의 조건을 다 갖추지 못함(receipt 없음·미완료·회수 뒤 완료·클라이언트 키 불일치·지문 불일치 포함) | 409 `TRADE_CONNECTION_REVOKED`(retryable false) | 오류 코드만 |
 | 3 | 최초 효과는 회수 전에 성립(`link_revoked_after_effect`) | 현재 인증(§19.25.11)·자기 권한·원 호출자·같은 불변 연결 ID·같은 operation·같은 멱등 키·같은 지문이 모두 맞고, 자기 테넌트 `trade_command_receipts`에 `completed_at < trade_links.revoked_at`인 성공 결과가 있음 | 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`(retryable false) | 오류 코드만 |
 
 - 판정은 호출자 자기 receipt만 쓴다. 상대 테넌트 자료·연결 공유 사실의 업무 행은 증거로 쓰지 않는다.
@@ -2605,7 +2605,7 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | `so_inventory_get` / `so_inventory_ledger_page` | getOptionInventory / listOptionInventoryLedger | OptionInventory / InventoryLedgerPage |
 | `so_inventory_update_settings` / `_activate` / `_deactivate` / `_record_receipt` / `_adjust` / `_confirm_return` | updateInventorySettings / activateOptionInventory / deactivateOptionInventory / recordInventoryReceipt / adjustOptionInventory / confirmInventoryReturnRestoration(본문 `InventoryReturnInput`: claimId·claimLineId·shipmentId·returnCollectionEventId·goodQuantity) | OptionInventory |
 
-회수 뒤 결과 코드 대응(R181, API `908a5be`): `link_revoked` → HTTP 409 `TRADE_CONNECTION_REVOKED`(retryable false). `link_revoked_after_effect`(§19.25.1 R182) → HTTP 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`(retryable false), 1:1 대응(R183 확정). 미귀속·다른 테넌트·다른 연결·증거 부족 → 기존 404 가림. 회수 명령 자체의 같은 재생 → 204.
+회수 뒤 결과 코드 대응(R181, API `908a5be`): `link_revoked` → HTTP 409 `TRADE_CONNECTION_REVOKED`(retryable false). `link_revoked_after_effect`(§19.25.1 R182) → HTTP 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`(retryable false), 1:1 대응(R183 확정). 타 테넌트·알 수 없는 연결·다른 연결 → 기존 404 가림. 자기 연결(현재 인증·자기 권한으로 귀속 확인)의 키·지문 불일치 → 404가 아니라 `link_revoked`(409 `TRADE_CONNECTION_REVOKED`)(R184 조건 2). 회수 명령 자체의 같은 재생 → 204.
 
 `so_trade_request_cancel`(§19.6)은 대응 operation이 없다. 기획이 공급자 쪽 취소 요청의 효과를 정할 때까지 함수 후보로만 남긴다. 토큰·확인 코드 길이·유효 기한·시도 한도는 기획 미정 그대로다.
 
@@ -2633,7 +2633,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 
 ### 19.26 등급 2 반려 반영 (R179, 기준판 main `45a3d80`)
 
-> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 2026-12-21 R182 반영(풀스택 R182, API PR #119 `908a5be` ↔ DB `2b6a9a9` 대조): §19.25.1의 회수 뒤 재시도 진단 두 갈래와 §19.25.6의 파일 제공 허가 상태를 고쳤고, 그 두 주제는 §19.26.7 3·4번보다 §19.25.1·§19.25.6이 우선한다. 2026-12-21 등급 2 조건 A·B·C 반영(개발 총괄 R179 재검수 조건부 승인): A는 §19.26.1 파기 행·§19.26.10·§19.14, B는 §19.26.2·§19.26.1 보관 트리거 증거, C는 §19.7 전이 표·§19.26.3이고 권고 둘은 §19.25.4·§19.26.3과 PR 본문이다. 2026-12-21 조건 B 마무리와 정리 5건(`so_trade_internal_lock_roots` 시그니처, `trade_link_claims` 불투명 참조, 파기 때 `withdrawn`, 구성 전용 판, 옛 `link_revoked` 문장, 전송 시작 인가 때 가림·`withdrawn` 재확인). 2026-12-21 R183 대응 확정(개발 총괄 R183 승인): §19.25.1 판별 순서(404 가림 → 409 `TRADE_CONNECTION_REVOKED` → 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`)와 §19.25.10 1:1 대응, 응답에 접수 ID·시각·본문을 싣지 않음. 풀스택 R181 답(API 대응 이름·반품 입력·배수 null)도 §19.7·§19.25.4·§19.25.9·§19.25.10·§19.25.12·§19.26.4·§19.26.5에 반영했다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다.
+> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 2026-12-21 R182 반영(풀스택 R182, API PR #119 `908a5be` ↔ DB `2b6a9a9` 대조): §19.25.1의 회수 뒤 재시도 진단 두 갈래와 §19.25.6의 파일 제공 허가 상태를 고쳤고, 그 두 주제는 §19.26.7 3·4번보다 §19.25.1·§19.25.6이 우선한다. 2026-12-21 등급 2 조건 A·B·C 반영(개발 총괄 R179 재검수 조건부 승인): A는 §19.26.1 파기 행·§19.26.10·§19.14, B는 §19.26.2·§19.26.1 보관 트리거 증거, C는 §19.7 전이 표·§19.26.3이고 권고 둘은 §19.25.4·§19.26.3과 PR 본문이다. 2026-12-21 조건 B 마무리와 정리 5건(`so_trade_internal_lock_roots` 시그니처, `trade_link_claims` 불투명 참조, 파기 때 `withdrawn`, 구성 전용 판, 옛 `link_revoked` 문장, 전송 시작 인가 때 가림·`withdrawn` 재확인). 2026-12-21 R183 대응 확정(개발 총괄 R183 승인): §19.25.1 판별 순서(404 가림 → 409 `TRADE_CONNECTION_REVOKED` → 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`)와 §19.25.10 1:1 대응, 응답에 접수 ID·시각·본문을 싣지 않음. 풀스택 R181 답(API 대응 이름·반품 입력·배수 null)도 §19.7·§19.25.4·§19.25.9·§19.25.10·§19.25.12·§19.26.4·§19.26.5에 반영했다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다. 2026-12-21 R184 조건 2: 회수 판별 표 정정(개발 총괄 R184): §19.25.1 1·2행과 판별 순서 문장, §19.25.10 대응 문단, §19.26.7 4번, §19.26.9 남은 차이 (1)에서 404 가림을 타 테넌트·알 수 없는 연결·다른 연결로 좁히고 자기 연결의 키·지문 불일치를 `link_revoked`(409)로 옮겼다. `link_revoked_after_effect` 조건과 회수 명령 재생 204는 그대로다.
 
 #### 19.26.1 기존 트리거·함수와의 충돌과 전수 대조 (차단 1)
 
@@ -2748,7 +2748,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 1. 세션 회수 잠금: §19.25.11을 현행 `so_logout_owner_session`(sellers를 `FOR UPDATE`로 잡지 않음)에 맞추고 없는 "대표 자격 변경" 함수 언급을 지웠다.
 2. `trade_inbound_lines` 활성 연결 거름: 제안이 아니라 확정이며, RLS가 `so_trade_link_active_for(…)` 보안 정의자 도우미를 부른다(§19.4).
 3. 파일 제공 허가: 회수 transaction이 미만료 허가를 무효화한다. 남는 상한은 이미 시작된 전송 한 건이다(§19.25.6).
-4. 회수 뒤 재시도: R182·R183으로 대체. 판별 순서는 404 가림 → `link_revoked`(409 `TRADE_CONNECTION_REVOKED`) → `link_revoked_after_effect`(409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`)이며 둘 다 성공 효과 재생과 다르다(§19.25.1·§19.25.10).
+4. 회수 뒤 재시도: R182·R183·R184 조건 2로 대체. 판별 순서는 타 대상(타 테넌트·알 수 없는 연결·다른 연결) 404 가림 → 자기 연결 `link_revoked`(409 `TRADE_CONNECTION_REVOKED`, 키·지문 불일치 포함) → `link_revoked_after_effect`(409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`)이며 둘 다 성공 효과 재생과 다르다(§19.25.1·§19.25.10).
 5. 공급 품목명: `shared_name_snapshot`을 지우고 매 호출 현재 값으로 통일했다(BR-021 "반영", §19.7).
 
 #### 19.26.8 멤버십 (질문 2 확정: 1단계 판매자당 대표 1명)
@@ -2762,7 +2762,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 - `TradeFile.state`: enum `attached`·`withdrawn`으로 닫혔고 DB `trade_link_files.state`와 같다.
 - 대표 모델: API.md가 "R179에 따라 1단계는 판매자당 대표 1명이며 다중 소속·작업 판매자 전환을 제공하지 않는다"로 바뀌었다. DB와 같다.
 - `TradeOrderLine.quantity`: "게시 시 고정된 B 판매 옵션 단위 수량이며 A 주문 수량이나 배수를 다시 적용하지 않는다". DB `trade_inbound_lines.quantity`와 같다.
-- 남은 차이: (1) 회수 뒤 재시도 오류 코드는 R183으로 닫혔다: `link_revoked` → 409 `TRADE_CONNECTION_REVOKED`, `link_revoked_after_effect` → 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`(둘 다 retryable false, §19.25.10). (2) `confirmInventoryReturnRestoration`의 요청 본문이 없다. DB는 클레임 줄·서버 회수 완료 사건 참조·양품 수량을 요구한다(§19.26.4). (3) `SupplyProductLink`에 배수 필드가 없다. A가 배수를 보고 정하는 입력·응답 필드는 API 교차 확인 필요다. (4) A 입고 확인(사입) operation이 없다(DB도 원천 미정이라 닫아 둠).
+- 남은 차이: (1) 회수 뒤 재시도 오류 코드는 R183으로 닫혔다: `link_revoked` → 409 `TRADE_CONNECTION_REVOKED`(R184 조건 2: 자기 연결의 키·지문 불일치 포함, 404 가림은 타 대상만), `link_revoked_after_effect` → 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`(둘 다 retryable false, §19.25.10). (2) `confirmInventoryReturnRestoration`의 요청 본문이 없다. DB는 클레임 줄·서버 회수 완료 사건 참조·양품 수량을 요구한다(§19.26.4). (3) `SupplyProductLink`에 배수 필드가 없다. A가 배수를 보고 정하는 입력·응답 필드는 API 교차 확인 필요다. (4) A 입고 확인(사입) operation이 없다(DB도 원천 미정이라 닫아 둠).
 
 #### 19.26.10 기록 파기와 새 표의 참조 (조건 A)
 
