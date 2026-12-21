@@ -27,8 +27,8 @@ describe("API 공통 규범 실제 대조", () => {
     const negative = api["x-r183-revocation-result"].negativeCases;
     const cases = [
       ["foreignTenant", 404, "NOT_FOUND"], ["unknownConnection", 404, "NOT_FOUND"],
-      ["differentConnection", 404, "NOT_FOUND"], ["differentIdempotencyKey", 404, "NOT_FOUND"],
-      ["differentFingerprint", 404, "NOT_FOUND"], ["missingCompletionProof", "revoked_409", "TRADE_CONNECTION_REVOKED"],
+      ["differentConnection", 404, "NOT_FOUND"], ["differentIdempotencyKey", "revoked_409", "TRADE_CONNECTION_REVOKED"],
+      ["differentFingerprint", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["differentOriginalActor", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["missingCompletionProof", "revoked_409", "TRADE_CONNECTION_REVOKED"],
       ["effectNotCompleted", "revoked_409", "TRADE_CONNECTION_REVOKED"], ["completedAfterRevocation", "revoked_409", "TRADE_CONNECTION_REVOKED"],
     ] as const;
     for (const [name, decision, code] of cases) {
@@ -38,7 +38,6 @@ describe("API 공통 규범 실제 대조", () => {
       expect(response.status, name).toBe(status);
       expect(await response.json(), name).toEqual({ type: "about:blank", title: code, status, code, traceId: "trace", retryable: false });
     }
-    expect(negative.differentOriginalActor).toBe("existing_404_or_revoked_409");
   });
   it("회수 전 완료 오류는 선택 정보를 제거한 재시도 불가 최소 응답이다", async () => {
     const response = problemResponse(new ApiError("TRADE_CONNECTION_REVOKED_AFTER_EFFECT", {

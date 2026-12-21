@@ -35,16 +35,46 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const rule = api["x-r183-revocation-result"];
     expect(rule.requiredEvidence).toEqual(["current_authentication", "current_ownership_and_authority", "original_actor", "same_connection", "same_operation", "same_idempotency_key", "same_fingerprint", "completed_before_revocation"]);
     expect(rule.precedence).toEqual(["mask_foreign_or_unknown_404", "own_connection_revoked_409", "proven_after_effect_409"]);
-    expect(rule.negativeCases).toEqual({ foreignTenant: 404, unknownConnection: 404, differentConnection: 404, differentOriginalActor: "existing_404_or_revoked_409", differentIdempotencyKey: 404,
-      differentFingerprint: 404, missingCompletionProof: "revoked_409", effectNotCompleted: "revoked_409", completedAfterRevocation: "revoked_409" });
+    expect(rule.negativeCases).toEqual({ foreignTenant: 404, unknownConnection: 404, differentConnection: 404, differentOriginalActor: "revoked_409", differentIdempotencyKey: "revoked_409",
+      differentFingerprint: "revoked_409", missingCompletionProof: "revoked_409", effectNotCompleted: "revoked_409", completedAfterRevocation: "revoked_409" });
     expect(rule.responseRestriction).toBe("no_receipt_identifier_timestamp_or_business_body");
     expect(api.paths["/trade-connections/{connectionId}/tracking"].post["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
     expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).not.toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
   });
+  it("반복되는 거래 설명은 회수된 자기 연결의 키·지문 불일치를 409로 통일한다", () => {
+    const descriptions = Object.values(api.paths).flatMap(item => Object.values(item as Record<string, { description?: string }>))
+      .map(operation => operation.description).filter((description): description is string => Boolean(description?.includes("매 요청 기존 판매자 세션의 판매자·대표 권한")));
+    expect(descriptions).toHaveLength(35);
+    for (const description of descriptions) {
+      expect(description).toContain("현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED");
+      expect(description).not.toContain("회수 뒤 다른 연결·키 또는 지문 불일치는 404");
+    }
+  });
   it("폐기된 포털·공유 경로를 열지 않는다", () => {
     expect(Object.keys(api.paths).filter(path => path.startsWith("/portal/"))).toEqual([]);
-    for (const path of ["/batches/{batchId}/share", "/batches/{batchId}/delivered", "/batches/{batchId}/room-confirmation", "/claims/{claimId}/message-share", "/claims/{claimId}/message-sent", "/claims/{claimId}/portal-link", "/webhooks/kakao/share"])
+    for (const path of ["/batches/{batchId}/share", "/batches/{batchId}/room-confirmation", "/claims/{claimId}/message-share", "/claims/{claimId}/message-sent", "/claims/{claimId}/portal-link", "/webhooks/kakao/share"])
       expect(api.paths[path], path).toBeUndefined();
+  });
+  it("미가입 거래처 직접 전달은 감사된 동결 기본 파일의 manual_file만 받는다", () => {
+    const op = api.paths["/batches/{batchId}/delivered"].post;
+    expect(op.operationId).toBe("markBatchDelivered");
+    expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+    expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+    expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    expect(op["x-state-transitions"][0]).toMatchObject({ id: "TRN-PO-17", from: "전달실패", to: "전달됨" });
+    expect(op.description).toContain("같은 판매자");
+    expect(op.description).toContain("다운로드 감사");
+    expect(op.description).toContain("다운로드만으로 전이하지 않으며");
+    const input = { method: "manual_file", downloadFileId: "frozen-file" };
+    expect(validate("ManualBatchDeliveredInput", input)).toBe(true);
+    for (const invalid of [{ method: "kakao_excel", downloadFileId: "frozen-file" }, { method: "manual_file" },
+      { ...input, shareAttemptId: "share" }, { ...input, portalId: "portal" }, { ...input, downloadFileId: "" }])
+      expect(validate("ManualBatchDeliveredInput", invalid)).toBe(false);
+  });
+  it("세션 목록은 본인 기기 세션이며 거래 연결 설명이 없다", () => {
+    const description = api.paths["/sessions"].get.description;
+    expect(description).toContain("본인의 기기별 로그인 세션");
+    expect(description).not.toContain("거래 연결");
   });
   it("거래 쓰기는 기존 판매자 인증·CSRF와 멱등키를 요구한다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => path.startsWith("/trade-connections/") || path.startsWith("/trade-invitations/") || path.includes("/trade-invitations"));
@@ -101,14 +131,16 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     }
     expect(validate("SupplyProductApproval", { ownOptionId: "mine" })).toBe(true);
     expect(validate("SupplyProductApproval", { ownOptionId: "mine", supplyOptionId: "other" })).toBe(false);
-    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", quantityMultiplier: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", viewerSide: "buyer", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", quantityMultiplier: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
     expect(validate("SupplyProductLink", base)).toBe(true);
     expect(validate("SupplyProductLink", { ...base, availability: "available" })).toBe(false);
     expect(validate("SupplyProductLink", { ...base, quantityMultiplier: 1 })).toBe(false);
-    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", quantityMultiplier: 2 })).toBe(true);
-    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", quantityMultiplier: null })).toBe(false);
+    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: 2 })).toBe(true);
+    expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: null })).toBe(false);
     const active = { ...base, state: "active", ownOptionId: "mine", quantityMultiplier: 3, availability: "low_stock", availabilityChangedAt: "2026-12-21T01:00:00Z" };
     expect(validate("SupplyProductLink", active)).toBe(true);
+    expect(validate("SupplyProductLink", { ...active, viewerSide: "supplier", quantityMultiplier: null })).toBe(true);
+    expect(validate("SupplyProductLink", { ...active, viewerSide: "supplier", quantityMultiplier: 3 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantityMultiplier: 0 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantityMultiplier: null })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantityMultiplier: 1.5 })).toBe(false);
