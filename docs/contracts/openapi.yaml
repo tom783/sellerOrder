@@ -5,7 +5,7 @@ info:
   version: 0.1.0-draft.15
   description: "T277-88 API draft.14. R163 일반 상품 cursor의 최초 표시 집계·asOf 고정과 독립900초/만료 기록24시간을 명시한다. homeFilter/homeSnapshot의 현재 표시 읽기는 기존 R146대로 구별한다. x-product-list-snapshot-contract와 x-home-snapshot-contract 참조. R153 SCR-05 독립 수명·R145/R146 read/job 범위·R141·DEC-039/R139 및 기존 wire·Dashboard.counts·Revenue·Listing.id/쓰기는 유지한다. file 정본은 T277-91 후속이다. 공동 실제 공급자/DB 검증·현재 head CI7잡·독립 검수는 별도다."
 x-t277-105-policy-boundaries:
-  source: origin/main da5c61ce1b58fc822559d0f90ff93f5ded121f41; planning PR 123 BR-022 BR-023; DB 19.10-19.13 선행판; INFRA 6-2, 9
+  source: origin/main dda590e3cdd18531a89c89f8dd09ef503cb82c69; planning PR 125 BR-022 BR-023; DB PR 124 4d6e988은 새 기획 반영 미승인 초안; INFRA 6-2, 9
   infraReview: R185; 인프라 원본 개정 T277-110; 브라우저 24시간 설정 수렴 T277-109
   push:
     delivery: 서버가 앱 예외함을 원본으로 허용된 사실과 인증 뒤 화면 링크만 조립한다. 수취인 개인정보와 증명 토큰을 넣지 않는다. 임의 대상·구독 원문·본문을 받는 공개 발송 API는 없다.
@@ -14,14 +14,14 @@ x-t277-105-policy-boundaries:
     retention: DB의 1년 보존은 제안이며 정기 정리 기준과 함께 기획 미정이다.
     prerequisites: mobile DB 이관·전달 worker·인가와 중복 시험 및 iOS 16.4 이상 홈 화면 추가와 알림 허용 안내가 선행이다. VAPID private은 서버 worker만 사용하며 키 주입·회전과 기기 실기는 구현 후속이다.
   settlement:
-    availability: BR-023 API 초안이다. T277-111 DB 수렴·인가·경합·이관 검증 전 새 조회와 쓰기 모두 개방하지 않는다. 게시·생성 당시 공급가 snapshot 저장 원천이 정해지기 전 모든 후보는 금액 미상이며 0·현재 공급가·근거 없는 과거 공급가로 채우지 않고 실제 완료를 만들지 않는다. 현재 배포 동작이 아니다.
-    obligations: 자기 판매자·공급처 범위와 현재 권한·예상 판을 검사한다. 출고 확정 시각 KST 기준, 발주 게시·생성 당시 공급가 snapshot과 확정 수량으로 집계한다. 확인된 합계와 미상 건수를 분리하고 미상 줄이나 조정 후 0 이하 합계의 완료를 거절한다. 완료 transaction에서 상품·옵션별 행·원화 금액·계좌 기준을 원자 동결하고 기완료 행을 제외한다. 동일 행의 동시 완료는 한 건만 성공하며 같은 요청은 재인가 뒤 재생하고 다른 요청은 충돌한다.
-    adjustments: 완료 전 확정 취소·환불은 후보에서 차감·제외한다. 완료 후 원 snapshot을 보존하고 다음 미완료 집계에 주문·클레임 참조의 음수 조정을 반영한다. 대표의 사유 있는 완료 취소는 원 완료를 voided와 시각·사유로 보존하고 해당 줄만 후보로 되돌린다. 은행 이체와 상대 장부 열람은 없다.
+    availability: BR-023 정책은 확정됐고 새 저장판과 스냅샷·보완 경로의 등급 2 재검수 및 실제 구현 검증 전 송금 완료와 신규 조회·쓰기는 개방하지 않는다. 정책상 미상 줄은 null이며 검증 전 전체를 영구 미상으로 확정하지 않는다.
+    obligations: 연결·미가입은 판매자 주문의 송장 확정·판매처 발송 완료 기록 KST, 판매처 송장 없는 직접·SNS는 송장 확정·출고 완료 기록을 기준으로 한다. 자기 보유 재고 직접 출고는 제외한다. 게시·생성 시 발주 줄 또는 1대1 snapshot에 단가 단위·정수 원화 단가·확정 수량·금액을 고정한다. 연결 합의 공급가 우선, 없으면 판매자 옵션 공급가이며 미가입도 옵션 공급가다. 미완료 null만 명시 보완하고 이미 고정된 숫자는 소급 변경하지 않는다. 현재 권한·예상 판·선택 행·금액·계좌 기준을 원자 확인하며 미상 줄과 조정 후 0 이하 완료를 거절한다.
+    adjustments: 완료 전 확정 취소·환불은 후보에서 차감·제외한다. 완료 후 원 snapshot은 보존하고 동일 단위의 음수 원 고정 공급가 곱하기 확정 취소·반품 수량을 다음 미완료 묶음에 자동 포함한다. 판매자는 음수 조정만 제외할 수 없고 반품비 등 비정형 산식을 추가하지 않는다. 대표의 사유 있는 완료 취소는 원 이력·시각·사유·감사를 보존하고 포함 발주 줄과 음수 조정 행을 같은 transaction에서 미완료 후보로 되돌린다. 은행 이체와 상대 장부 열람은 없다.
     privacy: 번호와 예금주를 암호화하며 일반 DTO는 은행명·끝 4자리만 제공한다. 현재 대표의 명시 보기·복사에만 전용 no-store 응답과 열람 감사를 허용한다. 그 밖의 응답·로그·오류·감사 본문에는 원문을 넣지 않는다.
-    db: T277-111은 불변 계좌 판·마스킹·예금주 암호화·미상 비용 확정 및 이관·완료 receipt와 재생·음수 조정 및 void의 중복 효과 방지·미해제 행 유일성의 void 이후 재집계·동시성·조회 인가를 수렴해야 한다. 조정 행의 완료 묶음 포함 방식과 완료 취소 시 처리도 미정이다. 현 DB 19.12의 holder_name 평문 및 paid_lines 추가 전용 PK와 새 정책은 충돌한다. 구현 전 제안이며 필드와 경로는 저장 구조를 확정하지 않는다.
+    db: T277-111은 새 승인 기획판의 snapshot 원천·미상 보완·자동 조정·void 재집계·원인 식별자의 nullable 의미·중복 효과 방지·미해제 행 유일성·동시성·조회 인가를 수렴해야 한다. PR 124의 이전 DB판은 본 기획보다 앞선 초안이며 필드와 경로는 저장 구조를 확정하지 않는다.
   conversion:
-    availability: BR-022 정책은 확정됐다. 현 DB 19.11은 종전 미정 문구·시스템 행위자만 기록하고 연결 수락·회수·수동 재전환·이력 인가가 불충분하다. T277-111 수렴·검증 전 공개 이력과 자동 전환을 개방하지 않는다. 오류 해소 사건·오류와 완료 상태의 저장 대응·14일 단위가 정해지기 전 평가 행 생성과 시스템 전환을 열지 않는다.
-    rule: 새 연결 수락·회수 시 review이며 재연결에 이전 자격과 누적을 승계하지 않는다. 첫 정상 게시 후 14일 경과와 최소 무오류 1차수 완료 또는 누적 무오류 20차수 중 먼저 충족한다. 직전 오류가 미해소면 보류하고 종전 무오류 누적은 보존한다. 비연결은 기본 파일 대기이며 legacy automatic이라도 시스템 발송하지 않는다.
+    availability: BR-022 세부 정책은 확정됐다. T277-111 새 저장판과 정책의 개발 총괄 등급 2 재검수·실제 구현 검증 전 평가와 시스템 자동 전환은 닫는다. 기존 DB PR 124의 직전 오류 한 건 판정은 새 승인판의 미해소 오류 차수 전체 0건과 다르다.
+    rule: 새 연결 수락·회수 시 review이며 재연결에 이전 자격과 누적을 승계하지 않는다. 첫 정상 게시 시각 후 14 × 24시간과 무오류 확인완료 최소 1차수 또는 누적 무오류 20차수 중 먼저 충족한다. 별도 타이머 없이 확인완료 또는 다음 차수 생성·평가 때 확인하며 미해소 오류 차수는 전체 0건이어야 한다. 무오류는 공급 측 확인완료 및 매칭·필수값·전송 실패·공급사 거부나 기본 120분 확인 기한 내 무응답 등 오류 0건이다. 오류 차수는 재전송 후 확인완료 또는 해당 차수 열린 예외 0건이면 해소하되 무오류에 가산하지 않고 기존 누적은 보존한다. 비연결은 기본 파일 대기이며 legacy automatic이라도 시스템 발송하지 않는다.
     updateSupplier: 현재 권한·예상 판에서 수동 review는 언제나 허용하고 시스템이 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 시스템·수동 행위와 근거를 기록하고 이력은 현재 판매자 본인 거래처 범위에만 제공한다. 이미 열린 차수의 정책·입력 판은 고정하되 연결 회수 후 현재 권한 없는 새 효과는 허용하지 않는다. 재확인 필요·해제·품절 옵션은 제외한다.
   unattended:
     scope: 토스쇼핑 API 수집과 연결 공급사 시스템 발주·송장은 24시간 무인 허용. 브라우저 방식만 KST 기본 [08:00, 22:00)와 속도·업무 창을 적용한다.
@@ -6129,7 +6129,7 @@ paths:
       operationId: updateSupplier
       x-contact-projection: x-supplier-contact-projection
       summary: 공급처 전달 설정 저장
-      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. 정확한 DB 진단과 앱 매핑 조건은 미정이다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
+      description: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. DB 초안의 명명 진단은 확인됐으나 실제 런타임 검증과 DB 등급 2 전 개방하지 않는다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지. x-supplier-contact-projection에 따라 응답·재생은 현 대표/동일 seller/supplier 재인가 뒤 기존 worker resolve 결과를 ID로 대응해 조립한다. no-store·필수 연락처 투영 불가503. templateFileId는 호환 자산 참조이며 새 양식판 선택 경로가 아니다. kakao_excel/supplier_platform 파일 생성에는 판매자가 저장한 지원 양식판이 필요하고 없으면409 PREFLIGHT_FAILED. 양식 없음은 기본 열 내려받기만 가능하다.
       tags:
       - owner
       security:
@@ -6256,7 +6256,7 @@ paths:
                   enum:
                   - review
                   - automatic
-                  description: 현재 권한·예상 판에서 review는 언제나 허용한다. automatic은 자격 있는 활성 연결에서만 수동 선택 가능하다. 수동 review 뒤 시스템이 자동으로 덮어쓰지 않는다. BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. 정확한 DB 진단과 앱 매핑 조건은 미정이다.
+                  description: 현재 권한·예상 판에서 review는 언제나 허용한다. automatic은 자격 있는 활성 연결에서만 수동 선택 가능하다. 수동 review 뒤 시스템이 자동으로 덮어쓰지 않는다. BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. DB 초안의 명명 진단은 확인됐으나 실제 런타임 검증과 DB 등급 2 전 개방하지 않는다.
                 templateFileId:
                   anyOf:
                   - type: string
@@ -6296,14 +6296,15 @@ paths:
       x-auto-mode-guard:
         condition: 활성 연결 카드에서 mode=automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 적용한다.
         error: {status: 409, code: INVALID_TRANSITION, retryable: false}
-        schema: '#/components/schemas/AutoModeGuardProblem'
         order: 현재 권한 검증 후 기존 멱등 재생을 확인하고 최초 요청의 예상 판을 검사한다.
         effect: 해당 거부는 전체 transaction rollback이며 함께 변경한 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다.
-        exclusion: 일반 DB 오류나 임의 제약 오류에 적용하지 않는다. 정확한 DB 진단과 앱 매핑 조건은 DB 담당 확인 전 미정이다.
+        diagnostic: {code: '23514', constraint: supplier_send_mode_automatic_basis, table: suppliers, schema: public}
+        mapping: 실제 updateSupplier automatic 변경 요청과 code 및 constraint가 모두 일치할 때만 409 INVALID_TRANSITION 및 retryable=false로 매핑한다. 카드 잠금 뒤 자격 선검사가 기본이며 지연 가드는 마지막 방어다.
+        exclusion: supplier_send_mode_open_conversion·다른 23514·일반 DB 오류와 사람용 MESSAGE·DETAIL·HINT 문자열은 매핑하지 않는다. DB 초안의 진단 계약이며 실제 런타임 검증과 DB 등급 2 확인 전 개방하지 않는다.
         dependency: 승인된 재전환은 자격 행 근거와 owner_reenabled 전환 기록의 원자 처리가 필요하며 DB 19.27.2 수렴 전 새 실행 경로를 열지 않는다.
-      x-technical-effect: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. 정확한 DB 진단과 앱 매핑 조건은 미정이다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의
+      x-technical-effect: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. DB 초안의 명명 진단은 확인됐으나 실제 런타임 검증과 DB 등급 2 전 개방하지 않는다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의
         유효 전달 시각부터 재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지.
-      x-guard: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. 정확한 DB 진단과 앱 매핑 조건은 미정이다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터
+      x-guard: 이미 전송한 차수의 채널/양식 스냅샷 불변. BR-022에 따라 현재 권한·예상 판에서 수동 review는 언제나 허용하며 시스템이 다시 덮어쓰지 않는다. 자격 있는 활성 연결에서만 수동 automatic을 허용한다. 수락·회수 시 review로 초기화하고 재연결은 이전 자격·누적을 승계하지 않는다. 비연결은 legacy automatic이어도 기본 파일 대기만 하며 시스템 발송하지 않는다. 이미 열린 차수의 정책·입력 판은 고정하지만 회수 후 현재 권한 없는 새 효과는 금지한다. 시스템·수동 행위와 근거를 기록하며 BR-022 변경 동작은 DB T277-111 수렴 전 개방하지 않는다. 활성 연결의 automatic 쓰기에 전환 근거가 없어 해당 커밋 가드가 거부한 경우만 409 INVALID_TRANSITION 및 retryable=false이며 현재 권한·기존 멱등 재생·예상 판 순서를 지킨다. 전체 transaction은 rollback되어 카드 필드·전환 행·사건·성공 receipt를 남기지 않는다. 일반 DB 오류나 임의 제약 오류는 이 경우로 취급하지 않는다. DB 초안의 명명 진단은 확인됐으나 실제 런타임 검증과 DB 등급 2 전 개방하지 않는다. 운영 업체 기능 미검증이면 자동 성공 처리 금지. R44 확인분30~1440/null(기본120). 새 값은 아직 기한 전인 미확인 차수의 유효 전달 시각부터
         재산정, 이미 기한 지난 판정을 소급 취소하지 않음. DEC-017 긴급 기준 독립. 연락처는 역할 제한 worker 키의1:1 암호화 후보, 기존 contact_ref는 불투명 참조이며 승인 출처 확인 전 변환 금지.
       x-error-codes:
         '400':
@@ -20503,7 +20504,7 @@ paths:
     put:
       operationId: saveSupplierPayoutAccount
       summary: 송금 기준 계좌 등록 또는 수정
-      description: 판매자가 자기 거래처의 계좌를 직접 등록·수정하거나 제안 내용을 확인해 채택한다. 거래 상대가 덮어쓰지 못한다. 번호·예금주 원문은 저장 시 암호화하며 요청·로그·오류·receipt에 복제하지 않는다. 현재 권한·예상 판과 멱등키를 검사한다.
+      description: 판매자가 직접 확인한 값으로 자기 거래처의 계좌를 등록·수정한다. 상대가 저장한 참조 계좌를 ID로 선택·채택하는 별도 입력이나 저장은 제공하지 않고 거래 상대는 덮어쓰지 못한다. 번호·예금주 원문은 저장 시 암호화하며 요청·로그·오류·receipt에 복제하지 않는다. 현재 권한·예상 판과 멱등키를 검사한다.
       tags: [owner]
       x-fr-ids: [FR-005, FR-006, FR-011]
       x-actor: owner
@@ -20551,7 +20552,7 @@ paths:
     post:
       operationId: revealSupplierPayoutAccount
       summary: 송금 화면의 명시적 계좌 보기 또는 복사
-      description: 현재 판매자 대표가 송금 화면에서 명시적으로 보기 또는 복사를 요청할 때만 현재 권한을 검사하고 원문을 no-store로 반환한다. 반환 전 시각·행위자·대상 거래처만 감사한다. 응답 외 로그·오류·감사 본문·receipt에 번호·예금주 원문을 저장하지 않는다. 재요청마다 재인가·감사하며 자동 프리페치하지 않는다.
+      description: 현재 판매자 대표가 송금 화면에서 명시적으로 보기 또는 복사를 요청할 때만 현재 권한을 검사하고 원문을 no-store로 반환한다. 반환 전 시각·행위자·대상 거래처만 감사한다. 응답 외 로그·오류·감사 본문·receipt에 번호·예금주 원문을 저장하지 않는다. 재요청마다 재인가·감사하며 자동 프리페치하지 않는다. 감사 기록이 확정되지 않으면 원문을 반환하지 않는다.
       tags: [owner]
       x-fr-ids: [FR-005, FR-006, FR-011]
       x-actor: owner
@@ -20587,7 +20588,7 @@ paths:
     get:
       operationId: getSupplierPayoutSummary
       summary: 공급처별 송금 후보 집계
-      description: 현재 판매자 대표·공급처만. 출고 확정 KST 기준과 발주 게시·생성 시 고정 공급가 snapshot 곱하기 확정 수량을 사용한다. 확인된 합계와 미상 건수는 분리하고 음수 조정은 원 주문·클레임 참조와 함께 표시한다. 미상·부분합 저장과 조회 판은 DB T277-111 수렴 전 개방하지 않는다.
+      description: 현재 판매자 대표·공급처만. 연결·미가입은 송장 확정 및 판매처 발송 완료, 직접·SNS는 송장 확정 및 출고 완료 기록 KST를 기준으로 하고 자기 재고 직접 출고는 제외한다. 발주 게시·생성 시 단가 기준 단위·정수 원화 단가·확정 수량·금액을 고정한다. 연결 합의 공급가 우선, 없으면 판매자 옵션 공급가이며 미가입은 옵션 공급가다. 미완료 null만 명시 보완하고 고정된 숫자는 소급 변경하지 않는다. 확인 합계와 미상 건수를 분리하고 해당 공급처의 미정산 음수 조정은 자동 포함한다. snapshot·보완 경로 검증 전 개방하지 않는다.
       tags: [owner]
       x-fr-ids: [FR-005, FR-006, FR-011]
       x-actor: owner
@@ -20656,7 +20657,7 @@ paths:
     post:
       operationId: completeSupplierPayout
       summary: 판매자의 송금 완료 표시
-      description: 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·금액·계좌 판을 원자 검증 및 동결한다. 조정 행의 묶음 포함 방식과 완료 취소 때 처리는 미정이며 수렴 전 개방하지 않는다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
+      description: 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·금액·계좌 판을 원자 검증 및 동결한다. 해당 공급처의 미정산 음수 조정은 서버가 전부 자동 포함하며 adjustmentIds는 그 전체 집합의 확인용이다. 누락·추가 또는 예상 판·총액·계좌 판 불일치는 전체를 원자적으로 거절하고 사용자는 조정을 선별하지 않는다. 저장판 검증 전 개방하지 않는다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
       tags: [owner]
       x-fr-ids: [FR-005, FR-006, FR-011]
       x-actor: owner
@@ -20744,7 +20745,7 @@ paths:
     post:
       operationId: voidSupplierPayoutCompletion
       summary: 송금 완료 취소 기록
-      description: 현재 대표가 사유를 입력한다. 원 완료는 삭제하지 않고 voided와 취소 시각·사유를 남기며 포함 줄만 미완료 후보로 되돌린다. 현재 권한·예상 판·멱등키를 확인한다. 역분개와 음수 조정 중복 효과, 기존 지급 유일성 해제 표현은 T277-111 수렴 전 개방하지 않는다.
+      description: 현재 대표가 사유를 입력한다. 원 완료와 감사는 삭제하지 않고 voided와 취소 시각·사유를 남기며 포함 발주 줄과 음수 조정 행을 같은 transaction에서 미완료 후보로 되돌린다. 현재 권한·예상 판·멱등키를 확인한다. 역분개·음수 조정의 중복 효과 방지와 미해제 줄 유일성 표현은 T277-111 수렴 전 개방하지 않는다.
       tags: [owner]
       x-fr-ids: [FR-005, FR-006, FR-011]
       x-actor: owner
@@ -23544,16 +23545,6 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
   schemas:
-    AutoModeGuardProblem:
-      allOf:
-        - {$ref: '#/components/schemas/Problem'}
-        - type: object
-          properties:
-            status: {const: 409}
-            code: {const: INVALID_TRANSITION}
-            retryable: {const: false}
-          required: [status, code, retryable]
-      description: updateSupplier에서 활성 연결 automatic 쓰기의 전환 근거 부재를 해당 커밋 가드가 거절한 경우에만 쓰는 공통 Problem 투영. 다른 DB 오류를 이 사례로 분류하지 않는다.
     AutoSendHistory:
       type: object
       additionalProperties: false
@@ -23566,14 +23557,24 @@ components:
     AutoSendEvent:
       type: object
       additionalProperties: false
-      required: [occurredAt, actor, mode, basis, cleanBatchCount]
+      required: [occurredAt, actor, mode, cause, basis, cleanBatchCount]
       properties:
         occurredAt: {type: string, format: date-time}
-        actor: {type: string, enum: [system, owner]}
+        actor: {type: string, enum: [system, owner, trade_counterparty]}
         mode: {type: string, enum: [review, automatic]}
+        cause: {type: string, enum: [system_auto, owner_review, owner_reenabled, link_accepted, link_revoked]}
         basis: {type: [string, 'null'], enum: [period, clean_batches, null]}
-        cleanBatchCount: {type: integer, minimum: 0}
-      description: 현재 연결의 실제 기록만 투영한다. actor와 basis는 각각 실제 사건 근거이며 과거 연결의 자격을 승계하거나 미상 값을 추측하지 않는다.
+        cleanBatchCount: {type: [integer, 'null'], minimum: 1}
+      allOf:
+        - if: {properties: {cause: {const: system_auto}}, required: [cause]}
+          then: {properties: {actor: {const: system}, mode: {const: automatic}, basis: {enum: [period, clean_batches]}, cleanBatchCount: {type: integer, minimum: 1}}}
+        - if: {properties: {cause: {const: owner_reenabled}}, required: [cause]}
+          then: {properties: {actor: {const: owner}, mode: {const: automatic}, basis: {type: 'null'}, cleanBatchCount: {type: integer, minimum: 1}}}
+        - if: {properties: {cause: {enum: [owner_review, link_accepted, link_revoked]}}, required: [cause]}
+          then: {properties: {mode: {const: review}, basis: {type: 'null'}, cleanBatchCount: {type: 'null'}}}
+        - if: {properties: {cause: {const: owner_review}}, required: [cause]}
+          then: {properties: {actor: {const: owner}}}
+      description: 자기 판매자 소유 거래처의 실제 이력만 투영한다. owner_reenabled의 DB basis는 재전환 사실이며 공개 basis는 null, cause로 구별한다. 전환 행 근거가 없는 수락·회수·review의 count는 null이고 상대 대표의 신원을 공개하지 않는다. 과거 연결 공개 범위는 확대하지 않는다.
     PayoutAccountInput:
       type: object
       additionalProperties: false
@@ -23615,7 +23616,7 @@ components:
       additionalProperties: false
       required: [lineId, productId, optionId, amountKrw]
       properties:
-        lineId: {type: string, minLength: 1, maxLength: 100, description: 판매자·공급처 범위에서 권한을 재확인하는 불투명 행 식별자. DB 원천 대응은 T277-111 수렴 전 미확정.}
+        lineId: {type: string, minLength: 1, maxLength: 100, description: 판매자·공급처 범위의 불투명 발주 줄 공개 참조. 완료 취소 뒤 재집계해도 동일하며 새 내부 정산 행 ID가 아니다. 매 요청 현재 권한을 재확인한다.}
         productId: {type: [string, 'null'], minLength: 1, maxLength: 100, description: 실제 주문 줄에 연결된 상품만 반환하며 미연결은 null이다.}
         optionId: {type: [string, 'null'], minLength: 1, maxLength: 100, description: 실제 주문 줄에 연결된 판매 옵션만 반환하며 미연결은 null이다.}
         amountKrw: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991}
@@ -23628,15 +23629,15 @@ components:
         id: {type: string, minLength: 1, maxLength: 100}
         amountKrw: {type: integer, maximum: -1, minimum: -9007199254740991}
         orderId: {type: string, minLength: 1, maxLength: 100}
-        claimId: {type: string, minLength: 1, maxLength: 100}
-      description: 완료 이후 취소·반품에 따른 음수 조정. 원 주문·클레임 참조와 중복 효과 방지는 DB 수렴 선행이다.
+        claimId: {type: [string, 'null'], minLength: 1, maxLength: 100}
+      description: 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. claimId null의 원인 의미를 추측하지 않으며 원인 식별자와 중복 효과 방지는 DB 수렴 선행이다.
     PayoutSummary:
       type: object
       additionalProperties: false
       required: [revision, knownTotalKrw, unknownLineCount, lines, adjustments]
       properties:
         revision: {$ref: '#/components/schemas/Revision'}
-        knownTotalKrw: {type: integer, minimum: -9007199254740991, maximum: 9007199254740991}
+        knownTotalKrw: {type: integer, minimum: -9007199254740991, maximum: 9007199254740991, description: 확인된 줄 금액 합계와 자동 포함되는 음수 조정 합계를 더한 값.}
         unknownLineCount: {type: integer, minimum: 0}
         lines: {type: array, items: {$ref: '#/components/schemas/PayoutLine'}}
         adjustments: {type: array, items: {$ref: '#/components/schemas/PayoutAdjustment'}}
@@ -23644,16 +23645,21 @@ components:
     PayoutCompletionInput:
       type: object
       additionalProperties: false
-      required: [lineIds, expectedTotalKrw, expectedAccountRevision]
+      required: [lineIds, adjustmentIds, expectedTotalKrw, expectedAccountRevision]
       properties:
         lineIds:
           type: array
           minItems: 1
           uniqueItems: true
           items: {type: string, minLength: 1, maxLength: 100}
+        adjustmentIds:
+          type: array
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 100}
+          description: 서버가 자동 포함하는 미정산 음수 조정 전체의 확인용 집합. 사용자가 선별할 수 없다.
         expectedTotalKrw: {type: integer, minimum: 1, maximum: 9007199254740991}
         expectedAccountRevision: {$ref: '#/components/schemas/Revision'}
-      description: 선택한 줄의 미상 금액은 허용하지 않는다. 판·금액·계좌 기준이 변했으면 전체 완료를 거절한다. 조정 행의 포함 방식은 미정이며 확정 전 개방하지 않는다.
+      description: 선택한 줄의 미상 금액은 허용하지 않는다. 자동 포함되는 미정산 음수 조정 전체와 adjustmentIds가 다르거나 예상 판·총액·계좌 판이 다르면 전체 완료를 원자적으로 거절한다. 조정은 사용자가 선택적으로 제외할 수 없다. 저장판 검증 전 개방하지 않는다.
     PayoutVoidInput:
       type: object
       additionalProperties: false
