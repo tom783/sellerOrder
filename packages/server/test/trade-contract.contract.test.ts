@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+ajv.addFormat("binary", true);
 ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/trade", $schema: "https://json-schema.org/draft/2020-12/schema" });
 const validate = (schema: string, value: unknown) => ajv.validate(`https://sellerorder.invalid/trade#/components/schemas/${schema}`, value);
 
@@ -18,12 +19,12 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     for (const path of ["/batches/{batchId}/share", "/batches/{batchId}/delivered", "/batches/{batchId}/room-confirmation", "/claims/{claimId}/message-share", "/claims/{claimId}/message-sent", "/claims/{claimId}/portal-link", "/webhooks/kakao/share"])
       expect(api.paths[path], path).toBeUndefined();
   });
-  it("거래 쓰기는 기존 판매자 인증·CSRF·작업 범위와 멱등키를 요구한다", () => {
+  it("거래 쓰기는 기존 판매자 인증·CSRF와 멱등키를 요구한다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => path.startsWith("/trade-connections/") || path.startsWith("/trade-invitations/") || path.includes("/trade-invitations"));
     for (const [, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string }>)) {
       if (!["post", "put", "delete", "patch"].includes(method)) continue;
       expect(value.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
-      expect(value.parameters).toContainEqual(expect.objectContaining({ name: "X-Working-Seller", required: true }));
+      expect(value.parameters).not.toContainEqual(expect.objectContaining({ name: "X-Working-Seller" }));
       expect(value.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
       expect(value.description).toContain("재생은 현재 권한 재검사");
     }
@@ -88,7 +89,56 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
     expect(validate("TradeOrderSummary", order)).toBe(true);
     expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
-    expect(validate("TradeOrder", { ...order, recipient: { state: "redacted" } })).toBe(true);
-    expect(validate("TradeOrder", { ...order, recipient: { state: "redacted", name: "이름" } })).toBe(false);
+    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1 };
+    const recipient = { state: "available", name: "합성", phone: "01000000000", address: "서울", postalCode: "00000", deliveryNote: null };
+    expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient }, { ...line, id: "line-2", recipient: { ...recipient, address: "부산" } }] })).toBe(true);
+    expect(validate("TradeOrder", { ...order, recipient })).toBe(false);
+    expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient: { state: "redacted" } }] })).toBe(true);
+    expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient: { state: "redacted", name: "이름" } }] })).toBe(false);
   });
+  it("원장 출처와 수동·재개의 null을 구분하고 재고 적용 후 잔액을 제공한다", () => {
+    const base = { id: "entry", optionId: "option", kind: "opening", quantity: 0, balanceAfter: 0, sourceType: "manual", sourceId: null, recordedAt: "2026-12-21T01:00:00Z" };
+    expect(validate("InventoryLedgerEntry", base)).toBe(true);
+    expect(validate("InventoryLedgerEntry", { ...base, sourceType: "tracking_resume" })).toBe(true);
+    expect(validate("InventoryLedgerEntry", { ...base, sourceId: "foreign" })).toBe(false);
+    expect(validate("InventoryLedgerEntry", { ...base, sourceType: "order_item", sourceId: null })).toBe(false);
+    expect(validate("InventoryLedgerEntry", { ...base, kind: "dispatch", quantity: -3, balanceAfter: -2, sourceType: "trade_inbound_line", sourceId: "own-line" })).toBe(true);
+    expect(validate("InventoryLedgerEntry", { ...base, balanceAfter: null })).toBe(false);
+  });
+  it("파일 상태는 연결 귀속이며 격리·검사 상태를 허용하지 않는다", () => {
+    const file = { id: "file", connectionId: "link", purpose: "tracking_import", state: "attached", name: "송장.xlsx", revision: 1 };
+    expect(validate("TradeFile", file)).toBe(true);
+    expect(validate("TradeFile", { ...file, state: "withdrawn" })).toBe(true);
+    expect(validate("TradeFile", { ...file, state: "검사중" })).toBe(false);
+    expect(validate("TradeFile", { ...file, state: "failed" })).toBe(false);
+    expect(validate("TradeFileUpload", { purpose: "tracking_import", file: "bytes" })).toBe(true);
+    expect(validate("TradeFileUpload", { purpose: "tracking_import", file: "bytes", claimId: "claim" })).toBe(false);
+    expect(validate("TradeFileUpload", { purpose: "claim_attachment", file: "bytes" })).toBe(false);
+    expect(validate("TradeFileUpload", { purpose: "claim_attachment", file: "bytes", claimId: "claim" })).toBe(true);
+  });
+  it("반품 확정 입력은 클라이언트 사건 ID를 받지 않는다", () => {
+    const input = { claimId: "claim", shipmentId: "shipment", goodQuantity: 0 };
+    expect(validate("InventoryReturnInput", input)).toBe(true);
+    expect(validate("InventoryReturnInput", { ...input, eventId: "client-event" })).toBe(false);
+    expect(validate("InventoryReturnInput", { ...input, goodQuantity: -1 })).toBe(false);
+    expect(api.paths["/sales-options/{optionId}/inventory/return-restorations"].post.description).toContain("B2B");
+  });
+  it("수신 줄 수량은 게시 시 고정된 공급 옵션 단위다", () => {
+    for (const name of ["TradeOrderLine", "TradeOrderDetailLine"]) {
+      const quantity = api.components.schemas[name].properties.quantity;
+      expect(quantity.description).toContain("게시 시 고정된");
+      expect(quantity.description).toContain("배수");
+    }
+  });
+  it("파일 제공 전 회수된 미사용 허가를 다시 확인한다", () => {
+    const description = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get.description;
+    expect(description).toContain("미사용");
+    expect(description).toContain("무효");
+  });
+  it("다중 판매자 전환 경로와 별도 작업 판매자 문맥을 제공하지 않는다", () => {
+    expect(api.paths["/session/working-seller"]).toBeUndefined();
+    expect(api.components.schemas.WorkingSellerSwitch).toBeUndefined();
+    expect(api.components.schemas.WorkingSellerSession).toBeUndefined();
+  });
+
 });
