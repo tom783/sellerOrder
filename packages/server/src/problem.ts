@@ -26,10 +26,12 @@ export function problemResponse(error: unknown, traceId = requestId()): Response
   if (!(error instanceof ApiError)) console.error(JSON.stringify({ event: "request_failed", traceId, category: unexpectedCategory(error) }));
   const failure = error instanceof ApiError ? error : new ApiError("TEMPORARILY_UNAVAILABLE");
   const status = errorStatus[failure.code];
-  const retryAfterSeconds = status === 429 ? (failure.options.retryAfterSeconds ?? 1) : failure.options.retryAfterSeconds;
+  // 회수 전 완료 결과의 오류에는 업무·receipt 관련 선택 정보를 내보내지 않는다.
+  const options: ApiError["options"] = failure.code === "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" ? {} : failure.options;
+  const retryAfterSeconds = status === 429 ? (options.retryAfterSeconds ?? 1) : options.retryAfterSeconds;
   const body = problemSchema.parse({
     type: "about:blank", title: failure.code, code: failure.code, status, traceId,
-    retryable: status === 429 || status === 503, ...failure.options,
+    retryable: status === 429 || status === 503, ...options,
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
   });
   return Response.json(body, { status, headers: {
