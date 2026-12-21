@@ -31,6 +31,28 @@ describe("T277-105 정책 계약", () => {
     expect(register.description).toContain("mobile은 DB 이관과 소비자 검증 전 개방하지 않는다");
     expect(remove.description).toContain("다른 사용자·판매자의 구독은 가린다");
   });
+  it("현재 두 웹 생성물은 구독 operation을 포함하지 않으며 OpenAPI가 입력 원본이다", () => {
+    const generator = readFileSync(new URL("../../../scripts/web-api-types.ts", import.meta.url), "utf8");
+    expect(generator).not.toContain("/desktop-subscriptions");
+    for (const file of ["api.generated.ts", "trade-api.generated.ts"]) {
+      const generated = readFileSync(new URL(`../../../apps/web/app/_shell/${file}`, import.meta.url), "utf8");
+      expect(generated).not.toContain("registerDesktopSubscription");
+      expect(generated).not.toContain("removeDesktopSubscription");
+    }
+    expect(register.requestBody.content["application/json"].schema.properties.deviceType.enum).toEqual(["pc", "mobile"]);
+  });
+  it("공급처 변경의 모든 설명은 연결 거래처 전환 유보와 기존 입력을 일치시킨다", () => {
+    const operation = api.paths["/suppliers/{supplierId}"].put;
+    for (const text of [operation.description, operation["x-guard"], operation["x-technical-effect"]]) {
+      expect(text).toContain("수동 automatic으로 우회하지 않는다");
+      expect(text).toContain("시스템 전환을 실행하지 않고");
+      expect(text).toContain("비연결 기존 입력은 유지한다");
+    }
+    const document = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
+    const row = document.split("\n").find(line => line.startsWith("| updateSupplier | X-Expected-Revision"));
+    expect(row).toContain("automatic 수동 우회는 허용하지 않으며");
+    expect(row).toContain("비연결 기존 입력은 유지한다");
+  });
   it("수신 권한·개인정보·철회와 전달 상태를 명시하고 발송 operation을 열지 않는다", () => {
     expect(boundaries.push.authorization).toContain("수신자 판매자 대표 권한");
     expect(boundaries.push.authorization).toContain("활성 연결");
