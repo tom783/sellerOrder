@@ -1015,6 +1015,7 @@ export interface components {
             /** @description decisionCode와 같은 판정 사건의 정책판. 사건 없으면null, 현재 활성판으로 과거 사실을 재작성하지 않는다. */
             decisionPolicyRevision: string | null;
         } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description 토스쇼핑 API 수집과 연결 공급사 시스템 발주·송장은 24시간 무인 허용 범위다. 브라우저 방식만 KST 업무 창과 기존 속도·호출 예산을 적용한다. 기존 예정 시각·검토·권한·기한과 호출 한도는 계속 지킨다. */
         JobTask: components["schemas"]["TaskOrderCollect"] | components["schemas"]["TaskOrderAck"] | components["schemas"]["TaskShipmentWrite"] | components["schemas"]["TaskShipmentUpdate"] | components["schemas"]["TaskClaimRead"] | components["schemas"]["TaskProductList"] | components["schemas"]["TaskSupplierUpload"] | components["schemas"]["TaskSupplierTracking"];
         /** @description enqueue에서 window/대상/양식·발주 freeze/정책 판을 불변 고정. 같은 Job 재시도/재인수는 같은 inputRevision, 현재 값·mutable checkpoint로 입력 재작성 금지. */
         TaskOrderCollect: {

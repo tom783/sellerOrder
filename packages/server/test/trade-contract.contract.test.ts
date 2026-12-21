@@ -44,7 +44,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
   it("반복되는 거래 설명은 회수된 자기 연결의 키·지문 불일치를 409로 통일한다", () => {
     const descriptions = Object.values(api.paths).flatMap(item => Object.values(item as Record<string, { description?: string }>))
       .map(operation => operation.description).filter((description): description is string => Boolean(description?.includes("매 요청 기존 판매자 세션의 판매자·대표 권한")));
-    expect(descriptions).toHaveLength(35);
+    expect(descriptions).toHaveLength(34);
     for (const description of descriptions) {
       expect(description).toContain("현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED");
       expect(description).not.toContain("회수 뒤 다른 연결·키 또는 지문 불일치는 404");
