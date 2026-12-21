@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
+import type { components as TradeComponents } from "../../../apps/web/app/_shell/trade-api.generated.ts";
 
 // OpenAPI 구조·입력 검증이다. 실제 인가·경합·파일 바이트 시험은 구현 후 별도다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -23,10 +24,10 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED");
   });
   it("R183 완료 오류의 공개 스키마는 접수·업무 정보를 허용하지 않는다", () => {
-    const failure = { type: "about:blank", title: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", status: 409,
+    const failure: TradeComponents["schemas"]["Problem"] = { type: "about:blank", title: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", status: 409,
       code: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", traceId: "trace", retryable: false };
     expect(validate("Problem", failure)).toBe(true);
-    for (const extra of [{ receiptId: "receipt" }, { acceptedAt: "2026-12-21T00:00:00Z" }, { detail: "receipt" }, { currentRevision: 1 }, { retryAfterSeconds: 1 }, { retryable: true }])
+    for (const extra of [{ receiptId: "receipt" }, { acceptedAt: "2026-12-21T00:00:00Z" }, { detail: "receipt" }, { currentRevision: 1 }, { retryAfterSeconds: 1 }, { errors: [{ path: "/", code: "x", message: "x" }] }, { retryable: true }, { status: 404 }, { title: "다른 오류" }])
       expect(validate("Problem", { ...failure, ...extra })).toBe(false);
   });
   it("R183 특례의 모든 근거와 부정 조건을 계약에 명시한다", () => {
@@ -34,8 +35,8 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const rule = api["x-r183-revocation-result"];
     expect(rule.requiredEvidence).toEqual(["current_authentication", "current_ownership_and_authority", "original_actor", "same_connection", "same_operation", "same_idempotency_key", "same_fingerprint", "completed_before_revocation"]);
     expect(rule.precedence).toEqual(["mask_foreign_or_unknown_404", "own_connection_revoked_409", "proven_after_effect_409"]);
-    expect(rule.negativeCases).toEqual({ foreignTenant: 404, unknownConnection: 404, differentConnection: "existing_404_or_revoked_409",
-      differentOriginalActor: "existing_404_or_revoked_409", differentFingerprint: "existing_404_or_revoked_409", missingCompletionProof: "existing_404_or_revoked_409" });
+    expect(rule.negativeCases).toEqual({ foreignTenant: 404, unknownConnection: 404, differentConnection: 404, differentOriginalActor: "existing_404_or_revoked_409", differentIdempotencyKey: 404,
+      differentFingerprint: 404, missingCompletionProof: "revoked_409", effectNotCompleted: "revoked_409", completedAfterRevocation: "revoked_409" });
     expect(rule.responseRestriction).toBe("no_receipt_identifier_timestamp_or_business_body");
     expect(api.paths["/trade-connections/{connectionId}/tracking"].post["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
     expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).not.toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
@@ -191,7 +192,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(description).toContain("미사용");
     expect(description).toContain("무효");
     const rule = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get["x-file-provision-contract"];
-    expect(rule.requiredChecks).toEqual(["current_session", "active_connection", "file_ownership", "purpose", "direction", "redaction", "expiry", "unused_permit"]);
+    expect(rule.requiredChecks).toEqual(["current_session", "active_connection", "file_ownership", "attached_file", "purpose", "direction", "redaction", "expiry", "unused_permit"]);
     expect(rule.maxTransferStartsPerPermit).toBe(1);
     expect(rule.ordering).toEqual({ revocationFirst: "deny_start", transferStartFirst: "allow_that_authorized_transfer_only" });
     expect(rule.terminalOutcomes).toEqual(["transfer_started", "revoked", "expired"]);
