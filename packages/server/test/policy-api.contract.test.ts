@@ -89,7 +89,8 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(policy.claimKey).toContain("claimId 또는 claimLineId");
     expect(policy.quantityLimit).toContain("원 확정 수량을 초과하면 거부");
     expect(policy.amountLimit).toContain("원 완료 고정 금액을 초과하면 거부");
-    expect(policy.status).toContain("서로 다른 두 사건을 구별하지 못해");
+    expect(policy.status).toContain("원천 T277-114 확정 전 클레임 없는 경로를 닫는다");
+    expect(policy.status).toContain("클레임 경로의 DB 설계도 실제 구현 검증 전 개방하지 않는다");
     const causeKey = (event: string) => JSON.stringify(["line", "reversal", event]);
     expect(causeKey("event-a")).toBe(causeKey("event-a"));
     expect(causeKey("event-a")).not.toBe(causeKey("event-b"));
