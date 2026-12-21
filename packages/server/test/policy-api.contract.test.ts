@@ -43,8 +43,21 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(Object.keys(api.paths).filter(path => /push.*(send|deliver)|notification.*send/i.test(path))).toEqual([]);
   });
   it("BR-022는 두 자격 경로와 미해결 오류 및 수동 모드를 구별한다", () => {
-    expect(boundaries.conversion.rule).toContain("14일 경과와 최소 무오류 1차수 완료 또는 누적 무오류 20차수");
-    expect(boundaries.conversion.rule).toContain("직전 오류가 미해소면 보류하고 종전 무오류 누적은 보존한다");
+    expect(boundaries.conversion.rule).toContain("14 × 24시간과 무오류 확인완료 최소 1차수 또는 누적 무오류 20차수");
+    expect(boundaries.conversion.rule).toContain("미해소 오류 차수는 전체 0건이어야 한다");
+    expect(boundaries.conversion.rule).toContain("무오류에 가산하지 않고 기존 누적은 보존한다");
+    expect(boundaries.conversion.rule).toContain("별도 타이머 없이 확인완료 또는 다음 차수 생성·평가");
+    expect(boundaries.conversion.rule).toContain("기본 120분 확인 기한 내 무응답");
+    expect(boundaries.conversion.rule).toContain("재전송 후 확인완료 또는 해당 차수 열린 예외 0건이면 해소");
+    const event = { occurredAt: "2026-12-21T00:00:00Z", actor: "owner", mode: "automatic", cause: "owner_reenabled", basis: null, cleanBatchCount: 1 };
+    expect(validate("AutoSendEvent", event)).toBe(true);
+    expect(validate("AutoSendEvent", { ...event, basis: "owner_reenabled" })).toBe(false);
+    expect(validate("AutoSendEvent", { ...event, basis: "period" })).toBe(false);
+    expect(validate("AutoSendEvent", { ...event, cleanBatchCount: null })).toBe(false);
+    const accepted = { ...event, actor: "trade_counterparty", mode: "review", cause: "link_accepted", basis: null, cleanBatchCount: null };
+    expect(validate("AutoSendEvent", accepted)).toBe(true);
+    expect(validate("AutoSendEvent", { ...accepted, cleanBatchCount: 1 })).toBe(false);
+    expect(validate("AutoSendEvent", { ...accepted, counterpartyUserId: "secret" })).toBe(false);
     expect(boundaries.conversion.rule).toContain("재연결에 이전 자격과 누적을 승계하지 않는다");
     expect(boundaries.conversion.rule).toContain("legacy automatic이라도 시스템 발송하지 않는다");
     const op = api.paths["/suppliers/{supplierId}"].put;
@@ -67,23 +80,36 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(guard.error).toEqual({ status: 409, code: "INVALID_TRANSITION", retryable: false });
     expect(guard.order).toContain("현재 권한 검증 후 기존 멱등 재생");
     expect(guard.effect).toContain("카드 필드·전환 행·사건·성공 receipt를 남기지 않는다");
-    expect(guard.exclusion).toContain("일반 DB 오류나 임의 제약 오류에 적용하지 않는다");
-    expect(guard.exclusion).toContain("DB 담당 확인 전 미정");
+    expect(guard.diagnostic).toEqual({ code: "23514", constraint: "supplier_send_mode_automatic_basis", table: "suppliers", schema: "public" });
+    expect(guard.mapping).toContain("실제 updateSupplier automatic 변경 요청");
+    expect(guard.exclusion).toContain("supplier_send_mode_open_conversion·다른 23514·일반 DB 오류");
+    expect(guard.exclusion).toContain("실제 런타임 검증과 DB 등급 2 확인 전");
+    expect(guard.exclusion).toContain("MESSAGE·DETAIL·HINT");
     expect(guard.dependency).toContain("owner_reenabled");
     const problem = { type: "about:blank", title: "전환 불가", status: 409, code: "INVALID_TRANSITION", traceId: "t", retryable: false };
-    expect(validate("AutoModeGuardProblem", problem)).toBe(true);
-    expect(validate("AutoModeGuardProblem", { ...problem, retryable: true })).toBe(false);
-    expect(validate("AutoModeGuardProblem", { ...problem, code: "IDEMPOTENCY_KEY_REUSED" })).toBe(false);
+    expect(op.responses["409"]["$ref"]).toBe("#/components/responses/Error409");
+    expect(validate("Problem", problem)).toBe(true);
     expect(validate("Problem", { ...problem, retryable: true })).toBe(true);
+    expect(guard.error.retryable).toBe(false);
   });
-  it("R188 미결 저장 근거에서 평가와 송금 완료를 개방하지 않는다", () => {
-    expect(boundaries.conversion.availability).toContain("오류 해소 사건·오류와 완료 상태의 저장 대응·14일 단위");
-    expect(boundaries.conversion.availability).toContain("평가 행 생성과 시스템 전환을 열지 않는다");
-    expect(boundaries.settlement.availability).toContain("모든 후보는 금액 미상");
-    expect(boundaries.settlement.availability).toContain("현재 공급가·근거 없는 과거 공급가로 채우지 않고 실제 완료를 만들지 않는다");
-    expect(boundaries.settlement.db).toContain("조정 행의 완료 묶음 포함 방식과 완료 취소 시 처리도 미정");
-    expect(api.components.schemas.PayoutCompletionInput.properties.adjustmentIds).toBeUndefined();
-    expect(api.components.schemas.PayoutCompletionInput.description).toContain("조정 행의 포함 방식은 미정");
+  it("새 승인 정책과 저장 검증 전의 개방 차단을 구별한다", () => {
+    expect(boundaries.conversion.availability).toContain("등급 2 재검수·실제 구현 검증 전 평가와 시스템 자동 전환은 닫는다");
+    expect(boundaries.conversion.availability).toContain("미해소 오류 차수 전체 0건과 다르다");
+    expect(boundaries.settlement.availability).toContain("정책상 미상 줄은 null");
+    expect(boundaries.settlement.availability).toContain("영구 미상으로 확정하지 않는다");
+    expect(boundaries.settlement.obligations).toContain("미완료 null만 명시 보완");
+    expect(boundaries.settlement.obligations).toContain("자기 보유 재고 직접 출고는 제외");
+    expect(boundaries.settlement.obligations).toContain("연결 합의 공급가 우선");
+    expect(boundaries.settlement.obligations).toContain("미가입도 옵션 공급가");
+    expect(boundaries.settlement.obligations).toContain("이미 고정된 숫자는 소급 변경하지 않는다");
+    expect(boundaries.settlement.adjustments).toContain("미완료 묶음에 자동 포함");
+    expect(boundaries.settlement.adjustments).toContain("같은 transaction에서 미완료 후보로 되돌린다");
+    expect(boundaries.settlement.adjustments).toContain("판매자는 음수 조정만 제외할 수 없고");
+    expect(boundaries.settlement.adjustments).toContain("반품비 등 비정형 산식을 추가하지 않는다");
+    expect(api.components.schemas.PayoutCompletionInput.required).toContain("adjustmentIds");
+    expect(api.components.schemas.PayoutCompletionInput.description).toContain("사용자가 선택적으로 제외할 수 없다");
+    expect(api.components.schemas.PayoutSummary.properties.knownTotalKrw.description).toContain("음수 조정 합계");
+    expect(api.components.schemas.PayoutLine.properties.lineId.description).toContain("재집계해도 동일");
   });
   it("송금 경로는 대표 인증과 쓰기 CSRF를 요구하며 구현 전 비개방이다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => /\/payout-/.test(path));
@@ -95,6 +121,7 @@ describe("T277-105 BR-022·023 계약", () => {
     const reveal = api.paths["/suppliers/{supplierId}/payout-account/reveal"].post;
     expect(reveal.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
     expect(reveal.description).toContain("시각·행위자·대상 거래처만 감사");
+    expect(reveal.description).toContain("감사 기록이 확정되지 않으면 원문을 반환하지 않는다");
   });
   it("계좌 일반 응답은 번호·예금주 원문을 거절한다", () => {
     const account = { bankName: "은행", lastFour: "1234", revision: 1 };
@@ -103,13 +130,16 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutAccountView", { account: { ...account, holderName: "이름" } })).toBe(false);
     expect(validate("PayoutAccountView", { account: { ...account, lastFour: "123" } })).toBe(false);
     expect(validate("PayoutAccountSecret", { bankName: "은행", accountNumber: "123", holderName: "이름" })).toBe(true);
+    expect(validate("PayoutAccountInput", { bankName: "은행", accountNumber: "123", holderName: "이름", counterpartyAccountId: "other" })).toBe(false);
   });
   it("미상 줄·확인된 합계와 완료 금액의 0 이하를 구분한다", () => {
     const line = { lineId: "line", productId: "product", optionId: "option", amountKrw: null };
     expect(validate("PayoutLine", line)).toBe(true);
     expect(validate("PayoutSummary", { revision: 1, knownTotalKrw: 0, unknownLineCount: 1, lines: [line], adjustments: [] })).toBe(true);
-    const input = { lineIds: ["line"], expectedTotalKrw: 1, expectedAccountRevision: 1 };
-    expect(validate("PayoutCompletionInput", { ...input, adjustmentIds: [] })).toBe(false);
+    expect(api.components.schemas.PayoutSummary.properties.knownTotalKrw.description).toContain("음수 조정 합계");
+    const input = { lineIds: ["line"], adjustmentIds: ["adjustment"], expectedTotalKrw: 1, expectedAccountRevision: 1 };
+    expect(validate("PayoutCompletionInput", { lineIds: ["line"], expectedTotalKrw: 1, expectedAccountRevision: 1 })).toBe(false);
+    expect(validate("PayoutCompletionInput", { ...input, adjustmentIds: ["adjustment", "adjustment"] })).toBe(false);
     expect(validate("PayoutCompletionInput", input)).toBe(true);
     expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: 0 })).toBe(false);
     expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: -1 })).toBe(false);
@@ -135,6 +165,7 @@ describe("T277-105 BR-022·023 계약", () => {
     const adjustment = { id: "a", amountKrw: -10, orderId: "o", claimId: "c" };
     expect(validate("PayoutAdjustment", adjustment)).toBe(true);
     expect(validate("PayoutAdjustment", { ...adjustment, amountKrw: 0 })).toBe(false);
+    expect(validate("PayoutAdjustment", { ...adjustment, claimId: null })).toBe(true);
     expect(validate("PayoutAdjustment", { ...adjustment, claimId: undefined })).toBe(false);
     expect(validate("PayoutVoidInput", { reason: "잘못 표시" })).toBe(true);
     expect(validate("PayoutVoidInput", { reason: "   " })).toBe(false);
@@ -142,7 +173,7 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutCompletion", completion)).toBe(true);
     expect(validate("PayoutCompletion", { ...completion, voidedAt: null })).toBe(false);
     expect(validate("PayoutCompletion", { ...completion, voidReason: null })).toBe(false);
-    expect(boundaries.settlement.db).toContain("void 이후 재집계");
+    expect(boundaries.settlement.db).toContain("void 재집계");
     expect(boundaries.settlement.db).toContain("T277-111");
   });
   it("24시간 업무 창과 기존 세션 회수 wire를 보존한다", () => {

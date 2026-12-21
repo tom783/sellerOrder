@@ -74,7 +74,7 @@ export interface paths {
         get: operations["getSupplierPayoutAccount"];
         /**
          * 송금 기준 계좌 등록 또는 수정
-         * @description 판매자가 자기 거래처의 계좌를 직접 등록·수정하거나 제안 내용을 확인해 채택한다. 거래 상대가 덮어쓰지 못한다. 번호·예금주 원문은 저장 시 암호화하며 요청·로그·오류·receipt에 복제하지 않는다. 현재 권한·예상 판과 멱등키를 검사한다.
+         * @description 판매자가 직접 확인한 값으로 자기 거래처의 계좌를 등록·수정한다. 상대가 저장한 참조 계좌를 ID로 선택·채택하는 별도 입력이나 저장은 제공하지 않고 거래 상대는 덮어쓰지 못한다. 번호·예금주 원문은 저장 시 암호화하며 요청·로그·오류·receipt에 복제하지 않는다. 현재 권한·예상 판과 멱등키를 검사한다.
          */
         put: operations["saveSupplierPayoutAccount"];
         post?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * 송금 화면의 명시적 계좌 보기 또는 복사
-         * @description 현재 판매자 대표가 송금 화면에서 명시적으로 보기 또는 복사를 요청할 때만 현재 권한을 검사하고 원문을 no-store로 반환한다. 반환 전 시각·행위자·대상 거래처만 감사한다. 응답 외 로그·오류·감사 본문·receipt에 번호·예금주 원문을 저장하지 않는다. 재요청마다 재인가·감사하며 자동 프리페치하지 않는다.
+         * @description 현재 판매자 대표가 송금 화면에서 명시적으로 보기 또는 복사를 요청할 때만 현재 권한을 검사하고 원문을 no-store로 반환한다. 반환 전 시각·행위자·대상 거래처만 감사한다. 응답 외 로그·오류·감사 본문·receipt에 번호·예금주 원문을 저장하지 않는다. 재요청마다 재인가·감사하며 자동 프리페치하지 않는다. 감사 기록이 확정되지 않으면 원문을 반환하지 않는다.
          */
         post: operations["revealSupplierPayoutAccount"];
         delete?: never;
@@ -113,7 +113,7 @@ export interface paths {
         };
         /**
          * 공급처별 송금 후보 집계
-         * @description 현재 판매자 대표·공급처만. 출고 확정 KST 기준과 발주 게시·생성 시 고정 공급가 snapshot 곱하기 확정 수량을 사용한다. 확인된 합계와 미상 건수는 분리하고 음수 조정은 원 주문·클레임 참조와 함께 표시한다. 미상·부분합 저장과 조회 판은 DB T277-111 수렴 전 개방하지 않는다.
+         * @description 현재 판매자 대표·공급처만. 연결·미가입은 송장 확정 및 판매처 발송 완료, 직접·SNS는 송장 확정 및 출고 완료 기록 KST를 기준으로 하고 자기 재고 직접 출고는 제외한다. 발주 게시·생성 시 단가 기준 단위·정수 원화 단가·확정 수량·금액을 고정한다. 연결 합의 공급가 우선, 없으면 판매자 옵션 공급가이며 미가입은 옵션 공급가다. 미완료 null만 명시 보완하고 고정된 숫자는 소급 변경하지 않는다. 확인 합계와 미상 건수를 분리하고 해당 공급처의 미정산 음수 조정은 자동 포함한다. snapshot·보완 경로 검증 전 개방하지 않는다.
          */
         get: operations["getSupplierPayoutSummary"];
         put?: never;
@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자의 송금 완료 표시
-         * @description 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·금액·계좌 판을 원자 검증 및 동결한다. 조정 행의 묶음 포함 방식과 완료 취소 때 처리는 미정이며 수렴 전 개방하지 않는다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
+         * @description 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·금액·계좌 판을 원자 검증 및 동결한다. 해당 공급처의 미정산 음수 조정은 서버가 전부 자동 포함하며 adjustmentIds는 그 전체 집합의 확인용이다. 누락·추가 또는 예상 판·총액·계좌 판 불일치는 전체를 원자적으로 거절하고 사용자는 조정을 선별하지 않는다. 저장판 검증 전 개방하지 않는다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
          */
         post: operations["completeSupplierPayout"];
         delete?: never;
@@ -179,7 +179,7 @@ export interface paths {
         put?: never;
         /**
          * 송금 완료 취소 기록
-         * @description 현재 대표가 사유를 입력한다. 원 완료는 삭제하지 않고 voided와 취소 시각·사유를 남기며 포함 줄만 미완료 후보로 되돌린다. 현재 권한·예상 판·멱등키를 확인한다. 역분개와 음수 조정 중복 효과, 기존 지급 유일성 해제 표현은 T277-111 수렴 전 개방하지 않는다.
+         * @description 현재 대표가 사유를 입력한다. 원 완료와 감사는 삭제하지 않고 voided와 취소 시각·사유를 남기며 포함 발주 줄과 음수 조정 행을 같은 transaction에서 미완료 후보로 되돌린다. 현재 권한·예상 판·멱등키를 확인한다. 역분개·음수 조정의 중복 효과 방지와 미해제 줄 유일성 표현은 T277-111 수렴 전 개방하지 않는다.
          */
         post: operations["voidSupplierPayoutCompletion"];
         delete?: never;
@@ -236,18 +236,20 @@ export interface components {
         AutoSendHistory: {
             items: components["schemas"]["AutoSendEvent"][];
         };
-        /** @description 현재 연결의 실제 기록만 투영한다. actor와 basis는 각각 실제 사건 근거이며 과거 연결의 자격을 승계하거나 미상 값을 추측하지 않는다. */
+        /** @description 자기 판매자 소유 거래처의 실제 이력만 투영한다. owner_reenabled의 DB basis는 재전환 사실이며 공개 basis는 null, cause로 구별한다. 전환 행 근거가 없는 수락·회수·review의 count는 null이고 상대 대표의 신원을 공개하지 않는다. 과거 연결 공개 범위는 확대하지 않는다. */
         AutoSendEvent: {
             /** Format: date-time */
             occurredAt: string;
             /** @enum {string} */
-            actor: "system" | "owner";
+            actor: "system" | "owner" | "trade_counterparty";
             /** @enum {string} */
             mode: "review" | "automatic";
+            /** @enum {string} */
+            cause: "system_auto" | "owner_review" | "owner_reenabled" | "link_accepted" | "link_revoked";
             /** @enum {string|null} */
             basis: "period" | "clean_batches" | null;
-            cleanBatchCount: number;
-        };
+            cleanBatchCount: number | null;
+        } & (unknown & unknown & unknown & unknown);
         /** @description 일반 계좌 투영. null은 미등록이며 번호·예금주 원문 필드가 없다. */
         PayoutAccountView: {
             account: components["schemas"]["PayoutAccountMasked"] | null;
@@ -272,6 +274,7 @@ export interface components {
         /** @description 확인된 합계와 미상 줄 수를 별도로 표시한다. 음수 및 0 이하는 이월로 표시하고 완료를 막는다. 집계 판의 저장·일관성은 DB 수렴 필요. */
         PayoutSummary: {
             revision: components["schemas"]["Revision"];
+            /** @description 확인된 줄 금액 합계와 자동 포함되는 음수 조정 합계를 더한 값. */
             knownTotalKrw: number;
             unknownLineCount: number;
             lines: components["schemas"]["PayoutLine"][];
@@ -279,7 +282,7 @@ export interface components {
         };
         /** @description 금액 null은 미상이며 0원과 다르다. 상품이나 옵션이 없어도 미상 후보를 숨기거나 식별자를 추측하지 않는다. 완료 줄은 금액이 확정돼야 하며 상품 연결 여부를 별도 완료 조건으로 만들지 않는다. */
         PayoutLine: {
-            /** @description 판매자·공급처 범위에서 권한을 재확인하는 불투명 행 식별자. DB 원천 대응은 T277-111 수렴 전 미확정. */
+            /** @description 판매자·공급처 범위의 불투명 발주 줄 공개 참조. 완료 취소 뒤 재집계해도 동일하며 새 내부 정산 행 ID가 아니다. 매 요청 현재 권한을 재확인한다. */
             lineId: string;
             /** @description 실제 주문 줄에 연결된 상품만 반환하며 미연결은 null이다. */
             productId: string | null;
@@ -287,12 +290,12 @@ export interface components {
             optionId: string | null;
             amountKrw: number | null;
         };
-        /** @description 완료 이후 취소·반품에 따른 음수 조정. 원 주문·클레임 참조와 중복 효과 방지는 DB 수렴 선행이다. */
+        /** @description 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. claimId null의 원인 의미를 추측하지 않으며 원인 식별자와 중복 효과 방지는 DB 수렴 선행이다. */
         PayoutAdjustment: {
             id: string;
             amountKrw: number;
             orderId: string;
-            claimId: string;
+            claimId: string | null;
         };
         /** @description 해당 판매자와 공급처의 완료·취소 이력. cursor 일관성·DB 구현은 T277-111에서 수렴한다. */
         PayoutCompletionPage: {
@@ -317,9 +320,11 @@ export interface components {
             voidedAt: string | null;
             voidReason: string | null;
         } & (unknown & unknown);
-        /** @description 선택한 줄의 미상 금액은 허용하지 않는다. 판·금액·계좌 기준이 변했으면 전체 완료를 거절한다. 조정 행의 포함 방식은 미정이며 확정 전 개방하지 않는다. */
+        /** @description 선택한 줄의 미상 금액은 허용하지 않는다. 자동 포함되는 미정산 음수 조정 전체와 adjustmentIds가 다르거나 예상 판·총액·계좌 판이 다르면 전체 완료를 원자적으로 거절한다. 조정은 사용자가 선택적으로 제외할 수 없다. 저장판 검증 전 개방하지 않는다. */
         PayoutCompletionInput: {
             lineIds: string[];
+            /** @description 서버가 자동 포함하는 미정산 음수 조정 전체의 확인용 집합. 사용자가 선별할 수 없다. */
+            adjustmentIds: string[];
             expectedTotalKrw: number;
             expectedAccountRevision: components["schemas"]["Revision"];
         };
