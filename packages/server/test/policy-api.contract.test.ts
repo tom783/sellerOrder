@@ -22,18 +22,23 @@ ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/policy", $schema: "htt
 const validate = (schema: string, value: unknown) => ajv.validate(`https://sellerorder.invalid/policy#/components/schemas/${schema}`, value);
 
 describe("T277-105 BR-022·023 계약", () => {
-  it("기존 PC 구독 wire와 모바일 생성 타입을 유지한다", () => {
+  it("기존 PC 구독 wire만 허용하고 모바일은 현재 요청에서 제외한다", () => {
     expect(register.operationId).toBe("registerDesktopSubscription");
     expect(remove.operationId).toBe("removeDesktopSubscription");
     expect(register.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
     for (const [value, expected] of [[register.responses, baseline.registrationResponses], [register.parameters, baseline.registrationParameters], [remove.responses, baseline.removalResponses], [remove.parameters, baseline.removalParameters]]) expect(digest(value)).toBe(expected);
-    const input: operations["registerDesktopSubscription"]["requestBody"]["content"]["application/json"] = { endpoint: "https://push.example/s", p256dh: "key", auth: "secret", deviceType: "mobile" };
+    const input: operations["registerDesktopSubscription"]["requestBody"]["content"]["application/json"] = { endpoint: "https://push.example/s", p256dh: "key", auth: "secret", deviceType: "pc" };
     const check = ajv.compile(register.requestBody.content["application/json"].schema);
     expect(check(input)).toBe(true);
-    expect(check({ ...input, deviceType: "pc" })).toBe(true);
+    expect(check({ ...input, deviceType: "mobile" })).toBe(false);
     expect(check({ ...input, deviceType: "other" })).toBe(false);
     expect(check({ ...input, sellerId: "other" })).toBe(false);
-    expect(register.description).toContain("mobile은 DB 이관과 소비자 검증 전 개방하지 않는다");
+    expect(register.description).toContain("현재 요청은 deviceType=pc만 허용한다");
+    for (const text of [register.description, register["x-guard"], register["x-technical-effect"]]) expect(text).toContain("mobile은 DB 이관과 소비자 검증 뒤 별도 PR에서 공개한다");
+    expect(register.requestBody.content["application/json"].schema.properties.deviceType.const).toBe("pc");
+    // @ts-expect-error 현재 생성 타입에는 모바일 입력이 없다.
+    const mobile: typeof input.deviceType = "mobile";
+    expect(check({ ...input, deviceType: mobile })).toBe(false);
   });
   it("R185의 발송과 수신 범위를 지키고 임의 발송 경로를 열지 않는다", () => {
     expect(boundaries.push.authorization).toContain("수신자 판매자 대표 권한");
@@ -81,6 +86,14 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(eligible(["unresolved", ...Array<"clean">(20).fill("clean"), "resolved"])).toBe(false);
     expect(eligible([...Array<"clean">(19).fill("clean"), "resolved"])).toBe(false);
     expect(eligible([...Array<"clean">(20).fill("clean"), "resolved"])).toBe(true);
+  });
+  it("336시간 경로는 경계와 무오류 1차수를 함께 요구한다", () => {
+    // 기간 경로만 모델링하며 20차수 경로와 실제 서버 실행은 포함하지 않는다.
+    const periodEligible = (elapsedMs: number, cleanBatches: number) => elapsedMs >= 336 * 60 * 60 * 1000 && cleanBatches >= 1;
+    const boundary = 336 * 60 * 60 * 1000;
+    expect(periodEligible(boundary - 1, 1)).toBe(false);
+    expect(periodEligible(boundary, 0)).toBe(false);
+    expect(periodEligible(boundary, 1)).toBe(true);
   });
   it("사건별 재생과 수량·금액 상한을 각각 구별한다", () => {
     // 계약 사례: 서버 사건 ID는 외부 DTO가 아닌 내부 원인 구분 근거다.
@@ -166,6 +179,15 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(reveal.description).toContain("시각·행위자·대상 거래처만 감사");
     expect(reveal.description).toContain("감사 기록이 확정되지 않으면 원문을 반환하지 않는다");
   });
+  it("송금 완료와 취소의 오류·재시도 계약은 구체 사례를 확인한 뒤 공개한다", () => {
+    const precondition = boundaries.settlement.errorContractPrerequisite;
+    for (const part of ["오류 코드·재시도 여부·시험", "미상 금액 포함", "합계 0 이하", "조정 집합 불일치", "판·계좌 판 불일치", "이미 void", "대표 아님", "미상 줄 제외 재선택", "새로 조회 후 판 재확인", "승인 전 오류 값은 정하지 않는다"]) expect(precondition).toContain(part);
+    const complete = api.paths["/suppliers/{supplierId}/payout-completions"].post;
+    const voidOp = api.paths["/suppliers/{supplierId}/payout-completions/{completionId}/void"].post;
+    for (const op of [complete, voidOp]) expect(op["x-contract-availability"]).toContain(precondition);
+    const read = api.paths["/suppliers/{supplierId}/payout-completions/{completionId}"].get;
+    for (const status of ["409", "412", "428"]) expect(read.responses).not.toHaveProperty(status);
+  });
   it("계좌 일반 응답은 번호·예금주 원문을 거절한다", () => {
     const account = { bankName: "은행", lastFour: "1234", revision: 1 };
     expect(validate("PayoutAccountView", { account })).toBe(true);
@@ -173,6 +195,7 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutAccountView", { account: { ...account, holderName: "이름" } })).toBe(false);
     expect(validate("PayoutAccountView", { account: { ...account, lastFour: "123" } })).toBe(false);
     expect(validate("PayoutAccountSecret", { bankName: "은행", accountNumber: "123", holderName: "이름" })).toBe(true);
+    expect(validate("PayoutAccountSecret", { bankName: "", accountNumber: "123", holderName: "이름" })).toBe(false);
     expect(validate("PayoutAccountInput", { bankName: "은행", accountNumber: "123", holderName: "이름", counterpartyAccountId: "other" })).toBe(false);
   });
   it("미상 줄·확인된 합계와 완료 금액의 0 이하를 구분한다", () => {

@@ -10,8 +10,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 동의한 PC·휴대폰 Web Push 구독 등록
-         * @description PC 또는 휴대폰에서 사용자 동의 후 현재 판매자 작업 공간·인증 사용자·구독 기기를 결합한다. 기존 PC 경로와 요청·응답은 유지하며 mobile은 DB 이관과 소비자 검증 전 개방하지 않는다. HTTPS·허용 목적지·사설망 차단과 요청 제한을 검증하고 endpoint/key를 일반 응답·로그·오류에 남기지 않는다.
+         * 동의한 PC Web Push 구독 등록
+         * @description PC에서 사용자 동의 후 현재 판매자 작업 공간·인증 사용자·구독 기기를 결합한다. 현재 요청은 deviceType=pc만 허용한다. mobile은 DB 이관과 소비자 검증 뒤 별도 PR에서 공개한다. HTTPS·허용 목적지·사설망 차단과 요청 제한을 검증하고 endpoint/key를 일반 응답·로그·오류에 남기지 않는다.
          */
         post: operations["registerDesktopSubscription"];
         delete?: never;
@@ -496,10 +496,10 @@ export interface operations {
                     p256dh: string;
                     auth: string;
                     /**
-                     * @description 기존 pc 요청은 그대로 유효하다. mobile은 DB 및 소비자 준비 전 비개방.
-                     * @enum {string}
+                     * @description 현재 pc만 허용한다. mobile은 DB 이관과 소비자 검증 뒤 별도 PR에서 공개한다.
+                     * @constant
                      */
-                    deviceType: "pc" | "mobile";
+                    deviceType: "pc";
                 };
             };
         };
@@ -850,10 +850,7 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
