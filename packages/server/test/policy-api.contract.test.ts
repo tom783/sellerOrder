@@ -59,6 +59,32 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(history.security).toEqual([{ SellerSession: [] }]);
     expect(history.description).toContain("거래 상대에게 자료를 제공하지 않는다");
   });
+  it("R188 전환 근거 거부만 409 비재시도로 정의하고 일반 DB 오류와 구분한다", () => {
+    const op = api.paths["/suppliers/{supplierId}"].put;
+    const guard = op["x-auto-mode-guard"];
+    expect(guard.condition).toContain("활성 연결 카드에서 mode=automatic 쓰기에 전환 근거가 없어");
+    expect(guard.condition).toContain("해당 커밋 가드가 거부한 경우만");
+    expect(guard.error).toEqual({ status: 409, code: "INVALID_TRANSITION", retryable: false });
+    expect(guard.order).toContain("현재 권한 검증 후 기존 멱등 재생");
+    expect(guard.effect).toContain("카드 필드·전환 행·사건·성공 receipt를 남기지 않는다");
+    expect(guard.exclusion).toContain("일반 DB 오류나 임의 제약 오류에 적용하지 않는다");
+    expect(guard.exclusion).toContain("DB 담당 확인 전 미정");
+    expect(guard.dependency).toContain("owner_reenabled");
+    const problem = { type: "about:blank", title: "전환 불가", status: 409, code: "INVALID_TRANSITION", traceId: "t", retryable: false };
+    expect(validate("AutoModeGuardProblem", problem)).toBe(true);
+    expect(validate("AutoModeGuardProblem", { ...problem, retryable: true })).toBe(false);
+    expect(validate("AutoModeGuardProblem", { ...problem, code: "IDEMPOTENCY_KEY_REUSED" })).toBe(false);
+    expect(validate("Problem", { ...problem, retryable: true })).toBe(true);
+  });
+  it("R188 미결 저장 근거에서 평가와 송금 완료를 개방하지 않는다", () => {
+    expect(boundaries.conversion.availability).toContain("오류 해소 사건·오류와 완료 상태의 저장 대응·14일 단위");
+    expect(boundaries.conversion.availability).toContain("평가 행 생성과 시스템 전환을 열지 않는다");
+    expect(boundaries.settlement.availability).toContain("모든 후보는 금액 미상");
+    expect(boundaries.settlement.availability).toContain("현재 공급가·근거 없는 과거 공급가로 채우지 않고 실제 완료를 만들지 않는다");
+    expect(boundaries.settlement.db).toContain("조정 행의 완료 묶음 포함 방식과 완료 취소 시 처리도 미정");
+    expect(api.components.schemas.PayoutCompletionInput.properties.adjustmentIds).toBeUndefined();
+    expect(api.components.schemas.PayoutCompletionInput.description).toContain("조정 행의 포함 방식은 미정");
+  });
   it("송금 경로는 대표 인증과 쓰기 CSRF를 요구하며 구현 전 비개방이다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => /\/payout-/.test(path));
     expect(paths).toHaveLength(6);
@@ -82,7 +108,8 @@ describe("T277-105 BR-022·023 계약", () => {
     const line = { lineId: "line", productId: "product", optionId: "option", amountKrw: null };
     expect(validate("PayoutLine", line)).toBe(true);
     expect(validate("PayoutSummary", { revision: 1, knownTotalKrw: 0, unknownLineCount: 1, lines: [line], adjustments: [] })).toBe(true);
-    const input = { lineIds: ["line"], adjustmentIds: [], expectedTotalKrw: 1, expectedAccountRevision: 1 };
+    const input = { lineIds: ["line"], expectedTotalKrw: 1, expectedAccountRevision: 1 };
+    expect(validate("PayoutCompletionInput", { ...input, adjustmentIds: [] })).toBe(false);
     expect(validate("PayoutCompletionInput", input)).toBe(true);
     expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: 0 })).toBe(false);
     expect(validate("PayoutCompletionInput", { ...input, expectedTotalKrw: -1 })).toBe(false);
@@ -115,7 +142,7 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutCompletion", completion)).toBe(true);
     expect(validate("PayoutCompletion", { ...completion, voidedAt: null })).toBe(false);
     expect(validate("PayoutCompletion", { ...completion, voidReason: null })).toBe(false);
-    expect(boundaries.settlement.db).toContain("void 이후 재사용");
+    expect(boundaries.settlement.db).toContain("void 이후 재집계");
     expect(boundaries.settlement.db).toContain("T277-111");
   });
   it("24시간 업무 창과 기존 세션 회수 wire를 보존한다", () => {

@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자의 송금 완료 표시
-         * @description 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·현재 적용 조정·금액·계좌 판을 원자 검증 및 동결한다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
+         * @description 실제 은행 이체가 아닌 판매자 표시다. 현재 권한·공급처·집계 예상 판·선택 행·금액·계좌 판을 원자 검증 및 동결한다. 조정 행의 묶음 포함 방식과 완료 취소 때 처리는 미정이며 수렴 전 개방하지 않는다. 미상 행과 조정 후 합계 0 이하를 거절하고 이미 완료된 행은 제외한다. 동일 행의 동시 완료는 한 건만 성공한다. 미상 줄은 제외 후 확인된 줄만 선택할 수 있다. receipt·동시성·DB 판은 T277-111 수렴 전 비개방이다.
          */
         post: operations["completeSupplierPayout"];
         delete?: never;
@@ -317,10 +317,9 @@ export interface components {
             voidedAt: string | null;
             voidReason: string | null;
         } & (unknown & unknown);
-        /** @description 선택한 줄의 미상 금액은 허용하지 않는다. 조정이 누락되거나 판·금액·계좌 기준이 변했으면 전체 완료를 거절한다. */
+        /** @description 선택한 줄의 미상 금액은 허용하지 않는다. 판·금액·계좌 기준이 변했으면 전체 완료를 거절한다. 조정 행의 포함 방식은 미정이며 확정 전 개방하지 않는다. */
         PayoutCompletionInput: {
             lineIds: string[];
-            adjustmentIds: string[];
             expectedTotalKrw: number;
             expectedAccountRevision: components["schemas"]["Revision"];
         };
