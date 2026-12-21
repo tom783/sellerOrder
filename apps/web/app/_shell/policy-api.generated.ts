@@ -290,12 +290,18 @@ export interface components {
             optionId: string | null;
             amountKrw: number | null;
         };
-        /** @description 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. claimId null의 원인 의미를 추측하지 않으며 원인 식별자와 중복 효과 방지는 DB 수렴 선행이다. */
+        /** @description 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. claimId는 없을 수 있으나 null만으로 같은 원인이라고 판단하지 않는다. 새 원인 사건 키와 누적 상한은 BR-023 정책이며 DB 저장·안전한 공개 참조 및 인가 검증 전 생성·조회는 비개방이다. 저장 PK·서버 사건 ID·PII를 대체 참조로 공개하지 않는다. */
         PayoutAdjustment: {
             id: string;
             amountKrw: number;
             orderId: string;
             claimId: string | null;
+            /** @description 같은 판매자·공급처의 원 발주 줄 공개 참조. PayoutLine.lineId와 동일하며 안전한 발급·DB 대응 검증 전 개방하지 않는다. */
+            sourceLineRef: string;
+            /** @description 같은 판매자 범위의 원 주문 줄 공개 참조. OrderItem.id와 대응하며 현재 권한·귀속을 재검사한다. */
+            sourceOrderItemId: string;
+            /** @description 같은 판매자·공급처의 원 송금 완료 공개 참조. PayoutCompletion.id와 대응하며 현재 권한·귀속을 재검사한다. */
+            sourceCompletionId: string;
         };
         /** @description 해당 판매자와 공급처의 완료·취소 이력. cursor 일관성·DB 구현은 T277-111에서 수렴한다. */
         PayoutCompletionPage: {

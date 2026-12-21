@@ -72,6 +72,32 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(history.security).toEqual([{ SellerSession: [] }]);
     expect(history.description).toContain("거래 상대에게 자료를 제공하지 않는다");
   });
+  it("과거 미해소 오류도 보류하며 해소된 오류를 무오류로 세지 않는다", () => {
+    // 정책 사례의 독립 모형이며 서버나 DB 실행 시험이 아니다.
+    const eligible = (outcomes: Array<"clean" | "resolved" | "unresolved">) =>
+      outcomes.filter(value => value === "clean").length >= 20 && !outcomes.includes("unresolved");
+    expect(boundaries.conversion.rule).toContain("미해소 오류 차수는 전체 0건이어야 한다");
+    expect(boundaries.conversion.rule).toContain("무오류에 가산하지 않고 기존 누적은 보존한다");
+    expect(eligible(["unresolved", ...Array<"clean">(20).fill("clean"), "resolved"])).toBe(false);
+    expect(eligible([...Array<"clean">(19).fill("clean"), "resolved"])).toBe(false);
+    expect(eligible([...Array<"clean">(20).fill("clean"), "resolved"])).toBe(true);
+  });
+  it("사건별 재생과 수량·금액 상한을 각각 구별한다", () => {
+    // 계약 사례: 서버 사건 ID는 외부 DTO가 아닌 내부 원인 구분 근거다.
+    const policy = boundaries.settlement.adjustmentIdentity;
+    expect(policy.noClaimKey).toContain("서로 다른 확정 사건은 구별한다");
+    expect(policy.claimKey).toContain("claimId 또는 claimLineId");
+    expect(policy.quantityLimit).toContain("원 확정 수량을 초과하면 거부");
+    expect(policy.amountLimit).toContain("원 완료 고정 금액을 초과하면 거부");
+    expect(policy.status).toContain("서로 다른 두 사건을 구별하지 못해");
+    const causeKey = (event: string) => JSON.stringify(["line", "reversal", event]);
+    expect(causeKey("event-a")).toBe(causeKey("event-a"));
+    expect(causeKey("event-a")).not.toBe(causeKey("event-b"));
+    const withinCaps = (quantity: number, amount: number) => quantity <= 5 && amount <= 100;
+    expect(withinCaps(6, 100)).toBe(false);
+    expect(withinCaps(5, 101)).toBe(false);
+    expect(withinCaps(5, 100)).toBe(true);
+  });
   it("R188 전환 근거 거부만 409 비재시도로 정의하고 일반 DB 오류와 구분한다", () => {
     const op = api.paths["/suppliers/{supplierId}"].put;
     const guard = op["x-auto-mode-guard"];
@@ -162,11 +188,13 @@ describe("T277-105 BR-022·023 계약", () => {
     expect(validate("PayoutCompletion", { ...completion, lines: [{ ...unknownUnlinked, amountKrw: 1 }] })).toBe(true);
   });
   it("음수 조정·완료 취소 사유와 voided 시각을 구분한다", () => {
-    const adjustment = { id: "a", amountKrw: -10, orderId: "o", claimId: "c" };
+    const adjustment = { id: "a", amountKrw: -10, orderId: "o", claimId: "c", sourceLineRef: "line", sourceOrderItemId: "item", sourceCompletionId: "completion" };
     expect(validate("PayoutAdjustment", adjustment)).toBe(true);
     expect(validate("PayoutAdjustment", { ...adjustment, amountKrw: 0 })).toBe(false);
     expect(validate("PayoutAdjustment", { ...adjustment, claimId: null })).toBe(true);
     expect(validate("PayoutAdjustment", { ...adjustment, claimId: undefined })).toBe(false);
+    for (const key of ["sourceLineRef", "sourceOrderItemId", "sourceCompletionId"]) expect(validate("PayoutAdjustment", { ...adjustment, [key]: undefined })).toBe(false);
+    expect(validate("PayoutAdjustment", { ...adjustment, serverEventId: "private" })).toBe(false);
     expect(validate("PayoutVoidInput", { reason: "잘못 표시" })).toBe(true);
     expect(validate("PayoutVoidInput", { reason: "   " })).toBe(false);
     const completion = { id: "c", revision: 1, state: "voided", totalKrw: 1, account: { bankName: "은행", lastFour: "1234", revision: 1 }, lines: [{ lineId: "l", productId: "p", optionId: "o", amountKrw: 1 }], adjustments: [], completedAt: "2026-12-21T00:00:00Z", voidedAt: "2026-12-21T01:00:00Z", voidReason: "실수" };
