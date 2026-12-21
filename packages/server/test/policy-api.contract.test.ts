@@ -41,16 +41,24 @@ describe("T277-105 정책 계약", () => {
     }
     expect(register.requestBody.content["application/json"].schema.properties.deviceType.enum).toEqual(["pc", "mobile"]);
   });
-  it("공급처 변경의 모든 설명은 연결 거래처 전환 유보와 기존 입력을 일치시킨다", () => {
+  it("자동 전환 보류와 기존 권한의 review 복귀를 구분한다", () => {
     const operation = api.paths["/suppliers/{supplierId}"].put;
+    const mode = operation.requestBody.content["application/json"].schema.properties.mode;
+    expect(mode.enum).toEqual(["review", "automatic"]);
     for (const text of [operation.description, operation["x-guard"], operation["x-technical-effect"]]) {
-      expect(text).toContain("수동 automatic으로 우회하지 않는다");
-      expect(text).toContain("시스템 전환을 실행하지 않고");
+      expect(text).toContain("수동 automatic 입력으로 시스템 전환을 우회하지 않는다");
+      expect(text).toContain("시스템 자동 전환을 실행하지 않는다");
+      expect(text).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며 승인 시 되돌림 시각·사용자·사건을 원자 기록한다");
+      expect(text).toContain("새로운 복귀 권한을 확정하지 않는다");
+      expect(text).toContain("과거 연결 근거를 승계하거나 근거 없는 자동 모드를 시스템 승인으로 해석하지 않는다");
       expect(text).toContain("비연결 기존 입력은 유지한다");
     }
+    expect(mode.description).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며");
+    expect(mode.description).toContain("새로운 복귀 권한은 확정하지 않는다");
+    expect(boundaries.conversion.updateSupplier).toContain("새로운 권한이나 공개 전이는 정하지 않는다");
     const document = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
     const row = document.split("\n").find(line => line.startsWith("| updateSupplier | X-Expected-Revision"));
-    expect(row).toContain("automatic 수동 우회는 허용하지 않으며");
+    expect(row).toContain("기존 권한으로 허용된 review 복귀는 막지 않으며");
     expect(row).toContain("비연결 기존 입력은 유지한다");
   });
   it("수신 권한·개인정보·철회와 전달 상태를 명시하고 발송 operation을 열지 않는다", () => {
@@ -63,10 +71,14 @@ describe("T277-105 정책 계약", () => {
   });
   it("송금 미정과 중복 완료·판 충돌을 개방 전 전제로 기록한다", () => {
     expect(boundaries.settlement.availability).toContain("공개 operation을 개방하지 않는다");
-    expect(boundaries.settlement.obligations).toContain("이미 완료된 행은 제외");
+    expect(boundaries.settlement.obligations).toContain("기완료 행은 제외");
     expect(boundaries.settlement.obligations).toContain("동시 완료는 한 건만 성공");
-    expect(boundaries.settlement.obligations).toContain("판·포함 행·금액·계좌 기준을 고정");
-    expect(boundaries.settlement.obligations).toContain("미상 금액을 0으로 바꾸지 않는다");
+    expect(boundaries.settlement.obligations).toContain("자기 판매자·공급처 범위와 현재 권한·예상 판");
+    expect(boundaries.settlement.obligations).toContain("상품·옵션별 포함 행과 원화 금액·계좌 기준을 완료 transaction에서 원자 동결");
+    expect(boundaries.settlement.obligations).toContain("미상 금액을 0 또는 빈 성공으로 바꾸지 않으며");
+    expect(boundaries.settlement.db).toContain("T277-111 선행 제안");
+    expect(boundaries.settlement.db).toContain("필드·타입·오류는 미확정이며 제공 중인 기능이 아니다");
+    expect(boundaries.settlement.db).toContain("T277-112");
     expect(boundaries.settlement.privacy).toContain("일반 DTO·로그·오류에 포함하지 않는다");
   });
   it("전환 미정과 24시간 허용 범위 및 브라우저 창을 구분한다", () => {
