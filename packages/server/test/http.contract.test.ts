@@ -22,6 +22,21 @@ describe("API 공통 규범 실제 대조", () => {
     expect(await response.json()).toMatchObject({ code: "TRADE_CONNECTION_REVOKED", status: 409, retryable: false });
     expect(problemSchema.safeParse({ type: "about:blank", title: "회수됨", status: 409, code: "TRADE_CONNECTION_REVOKED", traceId: "contract-test", retryable: true }).success).toBe(false);
   });
+  it("회수 전 완료 오류는 선택 정보를 제거한 재시도 불가 최소 응답이다", async () => {
+    const response = problemResponse(new ApiError("TRADE_CONNECTION_REVOKED_AFTER_EFFECT", {
+      currentRevision: 42, errors: [{ path: "/receipt", code: "SECRET", message: "receipt-id" }], retryAfterSeconds: 5,
+    }), "fresh-trace");
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body).toEqual({ type: "about:blank", title: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", status: 409,
+      code: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", traceId: "fresh-trace", retryable: false });
+    expect([...response.headers.keys()].sort()).toEqual(["cache-control", "content-type", "x-request-id"]);
+    expect(JSON.stringify(body)).not.toContain("receipt-id");
+    expect(problemSchema.safeParse({ ...body, detail: "receipt-id" }).success).toBe(false);
+    expect(problemSchema.safeParse({ ...body, receiptId: "receipt-id" }).success).toBe(false);
+    expect(problemSchema.safeParse({ ...body, acceptedAt: "2026-12-21T00:00:00Z" }).success).toBe(false);
+    expect(problemSchema.safeParse({ ...body, retryable: true }).success).toBe(false);
+  });
   it("각 operation 오류의 상태가 공용 런타임 매핑과 같다", () => {
     for (const path of Object.values(api.paths) as Record<string, { "x-error-codes"?: Record<string, string[]> }>[]) {
       for (const operation of Object.values(path)) {

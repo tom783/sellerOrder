@@ -22,6 +22,24 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(api.components.responses.Error409.description).toContain("TRADE_CONNECTION_REVOKED");
     expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED");
   });
+  it("R183 완료 오류의 공개 스키마는 접수·업무 정보를 허용하지 않는다", () => {
+    const failure = { type: "about:blank", title: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", status: 409,
+      code: "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", traceId: "trace", retryable: false };
+    expect(validate("Problem", failure)).toBe(true);
+    for (const extra of [{ receiptId: "receipt" }, { acceptedAt: "2026-12-21T00:00:00Z" }, { detail: "receipt" }, { currentRevision: 1 }, { retryAfterSeconds: 1 }, { retryable: true }])
+      expect(validate("Problem", { ...failure, ...extra })).toBe(false);
+  });
+  it("R183 특례의 모든 근거와 부정 조건을 계약에 명시한다", () => {
+    // 명세 대조이며 실제 서버의 테넌트·동시성 권한 시험이 아니다.
+    const rule = api["x-r183-revocation-result"];
+    expect(rule.requiredEvidence).toEqual(["current_authentication", "current_ownership_and_authority", "original_actor", "same_connection", "same_operation", "same_idempotency_key", "same_fingerprint", "completed_before_revocation"]);
+    expect(rule.precedence).toEqual(["mask_foreign_or_unknown_404", "own_connection_revoked_409", "proven_after_effect_409"]);
+    expect(rule.negativeCases).toEqual({ foreignTenant: 404, unknownConnection: 404, differentConnection: "existing_404_or_revoked_409",
+      differentOriginalActor: "existing_404_or_revoked_409", differentFingerprint: "existing_404_or_revoked_409", missingCompletionProof: "existing_404_or_revoked_409" });
+    expect(rule.responseRestriction).toBe("no_receipt_identifier_timestamp_or_business_body");
+    expect(api.paths["/trade-connections/{connectionId}/tracking"].post["x-error-codes"]["409"]).toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
+    expect(api.paths["/trade-connections/{connectionId}/orders"].get["x-error-codes"]["409"]).not.toContain("TRADE_CONNECTION_REVOKED_AFTER_EFFECT");
+  });
   it("폐기된 포털·공유 경로를 열지 않는다", () => {
     expect(Object.keys(api.paths).filter(path => path.startsWith("/portal/"))).toEqual([]);
     for (const path of ["/batches/{batchId}/share", "/batches/{batchId}/delivered", "/batches/{batchId}/room-confirmation", "/claims/{claimId}/message-share", "/claims/{claimId}/message-sent", "/claims/{claimId}/portal-link", "/webhooks/kakao/share"])
@@ -172,6 +190,13 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const description = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get.description;
     expect(description).toContain("미사용");
     expect(description).toContain("무효");
+    const rule = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get["x-file-provision-contract"];
+    expect(rule.requiredChecks).toEqual(["current_session", "active_connection", "file_ownership", "purpose", "direction", "redaction", "expiry", "unused_permit"]);
+    expect(rule.maxTransferStartsPerPermit).toBe(1);
+    expect(rule.ordering).toEqual({ revocationFirst: "deny_start", transferStartFirst: "allow_that_authorized_transfer_only" });
+    expect(rule.terminalOutcomes).toEqual(["transfer_started", "revoked", "expired"]);
+    expect(rule.auditMeaning).toBe("permission_only_not_transfer_completion_or_read");
+    expect(rule.lifetime).toBe("unspecified");
   });
   it("다중 판매자 전환 경로와 별도 작업 판매자 문맥을 제공하지 않는다", () => {
     expect(api.paths["/session/working-seller"]).toBeUndefined();
