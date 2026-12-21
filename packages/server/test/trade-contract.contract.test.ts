@@ -130,6 +130,28 @@ describe("DEC-043 판매자 거래 API 초안", () => {
       expect(quantity.description).toContain("배수");
     }
   });
+  it("R180 배수 정책은 양의 정수와 기본 1이며 게시 근거의 세 값을 고정한다", () => {
+    const policy = api["x-r180-trade-inventory"];
+    expect(policy.planningCommit).toBe("45a3d8014ac67fca86e67d4bb2a440acb4b376c8");
+    expect(policy.multiplier).toMatchObject({ type: "integer", minimum: 1, default: 1 });
+    const multiplier = ajv.compile(policy.multiplier);
+    for (const value of [1, 2, 3]) expect(multiplier(value)).toBe(true);
+    for (const value of [0, -1, 1.5, "3", null]) expect(multiplier(value)).toBe(false);
+    expect(policy.postingSnapshot).toEqual(["original_a_quantity", "applied_multiplier", "converted_b_quantity"]);
+    expect(policy.example).toEqual({ aQuantity: 2, multiplier: 3, bQuantity: 6 });
+    expect(policy.conversion).toContain("배수를 다시 적용하거나 과거 자료에 소급하지 않는다");
+  });
+  it("R180 직배송·입고형은 출고자와 입고 확인자의 원장을 구분한다", () => {
+    const policy = api["x-r180-trade-inventory"];
+    expect(policy.dropship).toContain("B만 차감");
+    expect(policy.dropship).toContain("A는 차감하지 않는다");
+    expect(policy.stockPurchase).toContain("B의 실제 출고");
+    expect(policy.stockPurchase).toContain("A의 자기 창고 입고 확인");
+    expect(policy.exceptionalReturn).toContain("일반 수동 입고");
+    expect(policy.tracking).toContain("차감 사건도 아니다");
+    expect(policy.privacy).toContain("정확한 재고");
+    expect(policy.pending).toContain("쓰기 주체");
+  });
   it("파일 제공 전 회수된 미사용 허가를 다시 확인한다", () => {
     const description = api.paths["/trade-connections/{connectionId}/files/{fileId}/content"].get.description;
     expect(description).toContain("미사용");

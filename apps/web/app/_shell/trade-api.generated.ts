@@ -828,7 +828,7 @@ export interface components {
             id: string;
             productName: string;
             optionName: string;
-            /** @description 게시 시 고정된 공급 측 B 판매 옵션 단위 수량. A 원 주문을 다시 읽거나 배수를 재적용하지 않는다. */
+            /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출한다. 송장·출고·부분 취소/반품은 이 수량을 쓰며 A 원 주문을 다시 읽거나 배수를 재적용하지 않는다. */
             quantity: number;
         };
         /** @description 현재 연결·게시 귀속과 각 조회 행의 귀속·가림을 확인한 상세. 수취인은 해당 줄에만 속하며 줄별 열람 허가를 기록한다. */
@@ -847,7 +847,7 @@ export interface components {
             id: string;
             productName: string;
             optionName: string;
-            /** @description 게시 시 고정된 B 판매 옵션 단위 수량이며 A 주문 수량이나 배수를 다시 적용하지 않는다. */
+            /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다. */
             quantity: number;
             recipient: components["schemas"]["TradeOrderRecipient"];
         };
@@ -1068,6 +1068,7 @@ export interface components {
         InventoryReturnInput: {
             claimId: string;
             shipmentId: string;
+            /** @description R180 거래 복원 시 게시된 B 판매 옵션 단위의 양품 수량이다. B 원 출고 범위 안에서만 처리한다. */
             goodQuantity: number;
         };
     };
