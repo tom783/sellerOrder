@@ -2472,7 +2472,18 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | 소비됨 + 다른 사용자, 다른 지문, 또는 수락자가 대표 자격을 잃음 | 재생 아님, 부적격 새 요청으로 거부 | 위 receipt와 불일치 또는 1단계 실패 |
 | 만료·회수·잠김 초대(미소비) | 거부 | 초대 행 상태 |
 
-**회수 명령 재시도.** `revokeTradeInvitation`·`revokeTradeConnection`의 재시도는 회수 결과(종결 상태와 회수 시각)만 재생한다. 재생 응답은 204이며 회수된 연결의 발주·클레임·파일·수취인을 읽거나 여는 경로가 되지 않는다. 회수 뒤 다른 모든 연결 함수는 receipt 재생이라도 현재 권한 재검사에서 먼저 거부된다. 이 거부는 **별도 결과 코드 `link_revoked`**(API 오류 이름 제안 `TRADE_CONNECTION_REVOKED`, 공용 오류 계약과 수렴)이며, "이미 성공한 효과의 재생"(최초 결과 반환)이나 409 `IDEMPOTENCY_KEY_REUSED`와 다른 코드다. 회수 전에 성공한 receipt가 있어도 회수 뒤에는 `link_revoked`로 답하고 최초 결과 본문을 돌려주지 않는다(R179).
+**회수 명령 재시도.** `revokeTradeInvitation`·`revokeTradeConnection`의 재시도는 회수 결과(종결 상태와 회수 시각)만 재생한다. 재생 응답은 204이며 회수된 연결의 발주·클레임·파일·수취인을 읽거나 여는 경로가 되지 않는다. 회수 뒤 다른 모든 연결 함수(일반 거래 명령)의 재시도는 효과를 새로 내지 않으며, 저장 진단을 둘로 나눈다(R182, R179의 단일 `link_revoked`를 대체):
+
+| 진단(결과 코드 제안) | 조건(호출자 자기 결과 증거만 사용) | 돌려주는 것 |
+| --- | --- | --- |
+| 최초 효과는 회수 전에 성립(`link_revoked_after_effect`) | 원 호출자가 현재 인증(§19.25.11)·같은 불변 연결 ID·같은 operation·같은 멱등 키·같은 지문을 증명했고, 자기 테넌트 `trade_command_receipts`에 `completed_at < trade_links.revoked_at`인 성공 결과가 있음 | 효과가 회수 전에 성립했다는 사실과 receipt 참조·시각만. 과거 성공의 업무 본문(발주·송장·클레임·파일·수취인)은 비공개 |
+| 효과 없이 거절(`link_revoked`) | 위 자기 결과 증거가 없음(receipt 없음·미완료·회수 뒤 완료) | 회수로 효과 없이 거절됐다는 사실만 |
+
+- 판정은 호출자 자기 receipt만 쓴다. 상대 테넌트 자료·연결 공유 사실의 업무 행은 증거로 쓰지 않는다.
+- 타인(다른 사용자·다른 판매자), 다른 연결, 지문·키 불일치 등 증거 부족은 위 두 진단을 내지 않고 기존 가림 응답(대상 존재를 드러내지 않음)이다.
+- 두 진단 모두 "이미 성공한 효과의 재생"(최초 결과 본문 반환)과 409 `IDEMPOTENCY_KEY_REUSED`와 다른 코드다.
+- 회수 명령 자체(`revokeTradeInvitation`·`revokeTradeConnection`)의 재시도는 위 문단대로 204 재생이다.
+- HTTP 상태·오류 이름 매핑은 API가 정한다(공용 오류 계약과 수렴).
 
 #### 19.25.2 재고 사용자 CAS와 직렬화 실패의 구분
 
@@ -2540,7 +2551,20 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | `tracking_import` | B | B(업로드 소유자)만 | A에게 보이지 않음 |
 | `claim_attachment` | B(클레임 회신 첨부) | B, A | 같은 연결의 귀속 클레임. A 열람은 자기 클레임 기록 |
 
-`getTradeFileContent`는 `so_trade_file_open`이 한 transaction에서 현재 연결 `활성`·파일 귀속·목적/방향·가림(수취인 가림 뒤 PII 파일은 거부)·만료를 재검사하고, 짧은 제공 허가와 `trade_access_logs`(`file_download`, 상대 파일일 때) 행을 확정한 뒤 반환한다. 바이트 전송은 commit 뒤 시작한다. 열람 기록은 "제공을 허가했다"는 사실이며 전송 완료·수신자 읽음을 뜻하지 않는다. 제공 허가는 신규(migration 예정) `trade_file_permits`(id, trade_link_file_id, trade_link_id, viewer_seller_id, issued_at, expires_at, revoked_at?)에 둔다. **R179: 연결 회수 transaction은 그 연결의 미만료 허가 전부에 `revoked_at`을 채워 무효화한다.** 바이트 제공 단계는 전송을 시작하기 직전에 허가 행이 `revoked_at IS NULL`·미만료이고 연결이 `활성`인지 다시 읽고, 아니면 전송하지 않는다. DB가 끊을 수 없는 것은 회수 commit 전에 이미 시작된 전송 한 건뿐이며, 남는 유효 상한은 그 전송 한 건(허가 수명 이내)이다. 허가 수명 값은 **미정(제안 60초, 서비스 기획 총괄 확인 필요)**이다.
+`getTradeFileContent`는 `so_trade_file_open`이 한 transaction에서 현재 연결 `활성`·파일 귀속·목적/방향·가림(수취인 가림 뒤 PII 파일은 거부)·만료를 재검사하고, 짧은 제공 허가와 `trade_access_logs`(`file_download`, 상대 파일일 때) 행을 확정한 뒤 반환한다. 바이트 전송은 commit 뒤 시작한다. 열람 기록은 "제공을 허가했다"는 사실이며 전송 완료·수신자 읽음을 뜻하지 않는다. 제공 허가는 신규(migration 예정) `trade_file_permits`(id, trade_link_file_id, trade_link_id, viewer_seller_id, state, issued_at, expires_at, transfer_started_at?, revoked_at?, expired_at?)에 둔다. R182에서 허가에 상태를 둔다(R179의 `revoked_at`만 보는 재확인 문장을 대체):
+
+| state | 뜻 | 들어오는 전이 |
+| --- | --- | --- |
+| `issued` | 미사용 허가 | `so_trade_file_open`이 열람 기록과 같은 transaction에서 생성 |
+| `transfer_started` | 전송 시작 인가를 딱 한 번 소모함 | `issued` → `transfer_started`(아래 시작 인가) |
+| `revoked` | 연결 회수로 무효 | `issued` → `revoked`(연결 회수 transaction) |
+| `expired` | 만료로 무효 | `issued` → `expired`(시작 인가 시 `expires_at` 경과 확인 또는 정리) |
+
+- `transfer_started`·`revoked`·`expired`는 종결 상태이며 다시 `issued`로 돌아가지 않는다. 상태와 시각 열의 일치는 CHECK로 묶는다.
+- 전송 시작 인가: 바이트 제공 단계가 전송을 시작하기 직전에 한 transaction에서 공통 잠금 순서(§12.1)대로 연결 행을 `FOR SHARE`로 잠근 뒤 허가 행을 `FOR UPDATE`로 잠그고, 연결 `활성`·허가 `issued`·`expires_at > DB 현재 시각`을 재확인한 다음 `issued` → `transfer_started` 원자 전이(`UPDATE … WHERE state='issued'`, 1행일 때만 인가)로 소모한다. 0행이면 인가를 내지 않는다. 같은 허가로 두 번째 전송은 시작할 수 없다.
+- 연결 회수: 회수 transaction도 같은 순서로 연결 행을 `FOR UPDATE`로 먼저 잡고, 그 연결의 `issued` 허가를 모두 `revoked`로 바꾼다. 그래서 회수가 먼저 커밋되면 시작 인가는 `활성`이 아니거나 허가가 `revoked`라 인가를 내지 않는다. 시작 인가가 먼저 커밋되면 그 허가는 이미 `transfer_started`이고, 회수 뒤 남는 것은 그 전송 한 건뿐이다.
+- 이미 인가된 전송(`transfer_started`)과 확인된 전송 완료·수신자 읽음은 다른 사실이다. 이 계약은 전송 완료·읽음을 저장하지 않으며 열람 기록·허가 상태로 추정하지 않는다.
+- 허가 수명 값은 기존대로 **미정(제안 60초, 서비스 기획 총괄 확인 필요)**이다.
 
 #### 19.25.7 공급 상품 연결의 제안·승인 저장
 
@@ -2605,7 +2629,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 
 ### 19.26 등급 2 반려 반영 (R179, 기준판 main `45a3d80`)
 
-> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다.
+> 변경 이력: 2026-12-21 · 데이터베이스 설계 · 등급 2 반려 반영(R179). 기준판은 main `45a3d80`(기획 PR #120, BR-020·BR-021 R180 보강)이다. 이 절이 §19.3~19.25의 같은 주제 문장과 다르면 이 절이 우선한다. 2026-12-21 R182 반영(풀스택 R182, API PR #119 `908a5be` ↔ DB `2b6a9a9` 대조): §19.25.1의 회수 뒤 재시도 진단 두 갈래와 §19.25.6의 파일 제공 허가 상태를 고쳤고, 그 두 주제는 §19.26.7 3·4번보다 §19.25.1·§19.25.6이 우선한다. 이름·시그니처는 아직 **승인 전 제안**이고 schema.sql·migration은 이 판에서 바꾸지 않는다.
 
 #### 19.26.1 기존 트리거·함수와의 충돌과 전수 대조 (차단 1)
 
