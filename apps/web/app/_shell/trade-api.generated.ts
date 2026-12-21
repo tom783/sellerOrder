@@ -471,7 +471,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자 직접 파일 전달 기록
-         * @description 활성 거래 연결이 없는 미가입 거래처에 직접 전달한 manual_file만 허용한다. 같은 판매자와 대상 차수의 동결 기본 발주 파일 다운로드 감사 기록을 서버가 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). 동결 파일을 재생성하거나 다른 파일로 대체하지 않는다.
+         * @description 활성 거래 연결이 없는 미가입 거래처에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). 동결 파일을 재생성하거나 다른 파일로 대체하지 않는다.
          */
         post: operations["markBatchDelivered"];
         delete?: never;
@@ -489,7 +489,7 @@ export interface paths {
         };
         /**
          * downloadBasicOrderFile
-         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
+         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
          */
         get: operations["downloadBasicOrderFile"];
         put?: never;
@@ -973,12 +973,15 @@ export interface components {
         TradeTrackingRowUpdate: {
             tracking: components["schemas"]["TradeTracking"];
         };
-        /** @description 같은 판매자·차수·동결 기본 발주 파일의 서버 다운로드 감사 기록을 확인한다. */
+        /** @description 같은 판매자·차수·동결 기본 발주 파일의 서버 다운로드 감사 기록을 다시 확인한다. */
         ManualBatchDeliveredInput: {
             /** @constant */
             method: "manual_file";
-            downloadFileId: string;
+            /** @description 기본 발주 파일 GET 성공 응답 X-File-Id 값. */
+            downloadFileId: components["schemas"]["BasicOrderFileId"];
         };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 동결 파일의 불투명 ID. */
+        BasicOrderFileId: string;
         /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -2309,6 +2312,8 @@ export interface operations {
             /** @description 현재 귀속·권한·가림·만료 확인 뒤 바이트 반환. */
             200: {
                 headers: {
+                    /** @description 실제 제공한 동결 기본 발주 파일의 불투명 ID; 현재 판매자·차수·다운로드 감사 기록에 결박되며 직접 전달 표시의 downloadFileId에 사용한다. */
+                    "X-File-Id": components["schemas"]["BasicOrderFileId"];
                     "Cache-Control"?: "no-store";
                     /** @description 안전한 파일명 attachment */
                     "Content-Disposition"?: string;

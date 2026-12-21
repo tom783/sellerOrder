@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import type { components as TradeComponents } from "../../../apps/web/app/_shell/trade-api.generated.ts";
+import type { components as TradeComponents, operations as TradeOperations } from "../../../apps/web/app/_shell/trade-api.generated.ts";
 
 // OpenAPI 구조·입력 검증이다. 실제 인가·경합·파일 바이트 시험은 구현 후 별도다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -70,6 +70,31 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     for (const invalid of [{ method: "kakao_excel", downloadFileId: "frozen-file" }, { method: "manual_file" },
       { ...input, shareAttemptId: "share" }, { ...input, portalId: "portal" }, { ...input, downloadFileId: "" }])
       expect(validate("ManualBatchDeliveredInput", invalid)).toBe(false);
+  });
+  it("기본 파일 성공 헤더의 동결 파일 ID를 직접 전달 요청에 이어 쓴다", () => {
+    // 명세·생성 타입 대조이며 서버의 소유권·감사 재검사 실행 시험이 아니다.
+    const download = api.paths["/batches/{batchId}/basic-order-file"].get;
+    const delivered = api.paths["/batches/{batchId}/delivered"].post;
+    const header = download.responses["200"].headers["X-File-Id"];
+    const requestId = api.components.schemas.ManualBatchDeliveredInput.properties.downloadFileId;
+    expect(header.required).toBe(true);
+    expect(header.schema.$ref).toBe("#/components/schemas/BasicOrderFileId");
+    expect(requestId.$ref).toBe(header.schema.$ref);
+    expect(download["x-state-changing"]).toBe(false);
+    expect(download.description).toContain("성공 전에 다운로드 감사 기록을 확정한다");
+    expect(download.description).toContain("GET 성공은 차수 상태를 전이하지 않는다");
+    expect(download.description).toContain("Batch.previewFileId로 ID를 추정하지 않는다");
+    expect(delivered.description).toContain("소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인");
+    expect(delivered.description).toContain("파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다");
+    const headers: TradeOperations["downloadBasicOrderFile"]["responses"][200]["headers"] = { "X-File-Id": "frozen-file" };
+    const input: TradeComponents["schemas"]["ManualBatchDeliveredInput"] = { method: "manual_file", downloadFileId: headers["X-File-Id"] };
+    expect(validate("BasicOrderFileId", headers["X-File-Id"])).toBe(true);
+    expect(validate("ManualBatchDeliveredInput", input)).toBe(true);
+    for (const invalid of [null, "", "x".repeat(101), 42]) expect(validate("BasicOrderFileId", invalid)).toBe(false);
+    for (const inputWithoutValidId of [{ method: "manual_file" }, { method: "manual_file", downloadFileId: null },
+      { method: "manual_file", downloadFileId: "" }, { method: "manual_file", downloadFileId: "x".repeat(101) },
+      { method: "manual_file", downloadFileId: "file", batchId: "other" }])
+      expect(validate("ManualBatchDeliveredInput", inputWithoutValidId)).toBe(false);
   });
   it("세션 목록은 본인 기기 세션이며 거래 연결 설명이 없다", () => {
     const description = api.paths["/sessions"].get.description;
