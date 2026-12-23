@@ -99,6 +99,7 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
     let draft: Draft;
     try { draft = checkDraft({ ruleFormatVersion: 1, layout: { headerHeightPt: sheet.headerHeight, bodyHeightPt: sheet.sampleHeight }, columns }); }
     catch { throw invalidWorkbook("TEMPLATE_STYLE_UNSUPPORTED"); }
+    checkInspectionDeadline(deadline);
     return { draft, candidates };
   } finally { workbook.zip.close(); }
 }
