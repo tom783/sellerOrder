@@ -58,7 +58,7 @@ async function put(name: string, revision: number, key = randomUUID(), who = own
 describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
   it("XML에서 허용되지 않는 문자와 공백만 있는 값은422이고 정상 Unicode는 원문 그대로 저장한다", async () => {
     const target = await seed(owner), initial = await (await get(owner, target.option, target.supplier)).json();
-    for (const value of ["\u0000", "\u0085", " \u0085\t", "\ud800", "\udc00", "이름\u001b", "\uffff"]) {
+    for (const value of ["\u0000", "\u0085", " \u0085\t", "\u200b", "\ud800", "\udc00", "이름\u001b", "\uffff"]) {
       expect((await put(value, initial.optionRevision, randomUUID(), owner, target.option, target.supplier)).status).toBe(422);
     }
     expect((await pg.setup.query("SELECT count(*)::int n FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [owner.sellerId, target.option])).rows[0].n).toBe(0);

@@ -23,7 +23,7 @@ export function dateCandidate(formatCode: string | undefined): "yyyy-MM-dd" | "y
   const normalized = formatCode.replace(/^\[\$-(?:412|409|ko-KR|en-US)\]/i, "").replace(/;@$/i, "").replace(/\\(.)/gs, "$1").replace(/"([^"]*)"/g, "$1").toLowerCase();
   return ({ "yyyy-mm-dd": "yyyy-MM-dd", "yyyy.mm.dd": "yyyy.MM.dd", "yyyymmdd": "yyyyMMdd", "yyyy/mm/dd": "yyyy/MM/dd" } as const)[normalized as "yyyy-mm-dd"] ?? "yyyy-MM-dd";
 }
-export async function parseXml(workbook: WorkbookZip, part: string, open: (tag: SaxesTagPlain, path: string[]) => void, text?: (value: string, path: string[]) => void, close?: (tag: SaxesTagPlain, path: string[]) => void, limits: { xmlDepth: number; xmlTagChars: number; xmlAttributes: number; xmlTextChars?: number } = inspectionLimits): Promise<void> {
+export async function parseXml(workbook: WorkbookZip, part: string, open: (tag: SaxesTagPlain, path: string[]) => void, text?: (value: string, path: string[]) => void, close?: (tag: SaxesTagPlain, path: string[]) => void, limits: { xmlDepth: number; xmlTagChars: number; xmlAttributes: number; xmlTextChars?: number; chunkBytes?: number } = inspectionLimits): Promise<void> {
   const input = await partStream(workbook, part), parser = new SaxesParser({ xmlns: true }), path: string[] = [];
   let tagStart: number | undefined, attributes = 0;
   guardXmlBuffers(parser, { xmlTagChars: limits.xmlTagChars, xmlTextChars: limits.xmlTextChars ?? inspectionLimits.xmlTextChars }, () => tagStart !== undefined);
@@ -49,15 +49,17 @@ export async function parseXml(workbook: WorkbookZip, part: string, open: (tag: 
   const decoder = new TextDecoder("utf-8", { fatal: true });
   try {
     for await (const chunk of input as AsyncIterable<Buffer>) {
-      for (let offset = 0; offset < chunk.length; offset += 4096) {
+      const chunkBytes = limits.chunkBytes ?? 4096;
+      if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 1 || chunkBytes > 4096) throw invalidWorkbook();
+      for (let offset = 0; offset < chunk.length; offset += chunkBytes) {
         checkInspectionDeadline(workbook.deadline);
-        parser.write(decoder.decode(chunk.subarray(offset, offset + 4096), { stream: true }));
+        parser.write(decoder.decode(chunk.subarray(offset, offset + chunkBytes), { stream: true }));
         if (tagStart !== undefined && parser.position - tagStart > limits.xmlTagChars) throw invalidWorkbook();
         // Saxes 6 buffers a name until its delimiter, before it can emit opentagstart.
         const pending = parser as unknown as { name: string; text: string };
         if (pending.name.length > limits.xmlTagChars || pending.text.length > (limits.xmlTextChars ?? inspectionLimits.xmlTextChars)) throw invalidWorkbook();
         // Stored ZIP entries can arrive as a large single chunk; yield even within it.
-        if ((offset + 4096) % 65_536 === 0) await new Promise<void>(resolve => setImmediate(resolve));
+        if ((offset + chunkBytes) % 65_536 === 0) await new Promise<void>(resolve => setImmediate(resolve));
       }
       await new Promise<void>(resolve => setImmediate(resolve));
       checkInspectionDeadline(workbook.deadline);
