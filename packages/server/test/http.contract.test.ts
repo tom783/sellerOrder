@@ -269,3 +269,30 @@ describe("R52의 구 ETag 설명 네 곳", () => {
     expect(description).not.toContain("ETag는 큰따옴표");
   });
 });
+
+describe("현재 상태 Problem 직렬화", () => {
+  it("한글 현재 상태를 실제 Node HTTP 응답의 JSON으로 전달한다", async () => {
+    const { createServer } = await import("node:http");
+    const server = createServer(async (_request, response) => {
+      const problem = problemResponse(new ApiError("INVALID_TRANSITION", { currentState: "출고중지됨", currentStateDomain: "fulfillment" }), "trace");
+      response.writeHead(problem.status, Object.fromEntries(problem.headers.entries()));
+      response.end(await problem.text());
+    });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("서버 주소가 없습니다.");
+      const response = await fetch(`http://127.0.0.1:${address.port}`);
+      expect(response.status).toBe(409);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("x-current-state")).toBeNull();
+      expect(await response.json()).toMatchObject({ code: "INVALID_TRANSITION", currentState: "출고중지됨", currentStateDomain: "fulfillment" });
+    } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  });
+  it("상태와 영역은 함께 있을 때만 INVALID_TRANSITION에서 허용한다", () => {
+    const base = { type: "about:blank", title: "상태", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false };
+    expect(problemSchema.safeParse(base).success).toBe(true);
+    expect(problemSchema.safeParse({ ...base, currentState: "출고중지됨", currentStateDomain: "fulfillment" }).success).toBe(true);
+    for (const value of [{ ...base, currentState: "출고중지됨" }, { ...base, currentStateDomain: "fulfillment" }, { ...base, code: "TRADE_CONNECTION_REVOKED", currentState: "출고중지됨", currentStateDomain: "fulfillment" }, { ...base, code: "NOT_FOUND", status: 404, currentState: "출고중지됨", currentStateDomain: "fulfillment" }]) expect(problemSchema.safeParse(value).success).toBe(false);
+  });
+});

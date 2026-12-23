@@ -71,7 +71,7 @@ export interface paths {
         put?: never;
         /**
          * 받은 초대 거절
-         * @description R248 승인 초안. 초대대기만 거절한다. 가입 완료 판매자의 현재 대표는 토큰과 확인 코드를 제출하며 사업자명과 거절 사유는 요구하지 않는다. 가입 대기 세션은 코드를 검사할 수 있으나 거절할 수 없다. 다른 코드 검증과 실패 횟수를 공유하고 다섯 번째 오류는 잠금을 기록한다. 성공 재생은 원 receipt의 바로 그 판매자의 현재 대표만 가능하며 권한 상실·다른 판매자는 현재 종결 초대 응답을 받는다. 현재 인증과 권한을 재검사하고 잠근 뒤 만료 및 상태를 검사한다. 수락·거두기·새 초대·잠김·만료 중 먼저 확정된 결과가 우선한다. 같은 사용자·초대·키의 원 결과는 코드를 다시 비교하지 않고 재생하며 코드를 고친 시도는 새 키가 필요하다. 같은 키를 다른 행위에 사용하면 충돌한다. 비밀·사유를 기록하거나 응답하지 않는다. 코드 확인 전용 operation은 T277-162다. DB draft.26 병합판 대조 초안이며 R245·R249·R255 기획 확인과 독립 검수 전 구현 승인 아님.
+         * @description R248 승인 초안. 초대대기만 거절한다. 가입 완료 판매자의 현재 대표는 토큰과 확인 코드를 제출하며 사업자명과 거절 사유는 요구하지 않는다. 가입 대기 세션은 코드를 검사할 수 있으나 거절할 수 없다. 다른 코드 검증과 실패 횟수를 공유하고 다섯 번째 오류는 잠금을 기록한다. 성공 재생은 원 receipt의 바로 그 판매자의 현재 대표만 가능하며 권한 상실·다른 판매자는 현재 종결 초대 응답을 받는다. 현재 인증과 권한을 재검사하고 잠근 뒤 만료 및 상태를 검사한다. 수락·거두기·새 초대·잠김·만료 중 먼저 확정된 결과가 우선한다. 같은 사용자·초대·키의 원 결과는 코드를 다시 비교하지 않고 재생하며 코드를 고친 시도는 새 키가 필요하다. 같은 키를 다른 행위에 사용하면 충돌한다. 비밀·사유를 기록하거나 응답하지 않는다. 코드 확인 전용 operation은 T277-162다. DB draft.26 병합판 대조 초안이며 기획 확정 후속 차이는 T277-162·T277-165·T277-167에서 반영한다.
          */
         post: operations["rejectTradeInvitation"];
         delete?: never;
@@ -111,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * 초대 회수
-         * @description 초대한 판매자의 현재 대표가 아직 대기 중인 자기 초대를 거둔다. 현재 세션·대표와 초대 귀속을 효과 전에 검사하고 잠금 뒤 기한을 확인한다. 수락·거절·회수·새 초대·잠김·만료는 먼저 확정된 결과가 우선한다. 다른 키의 종결된 요청은 409, 만료는 410이다. 정당한 같은 요청은 현재 자격을 재검사한 뒤 204만 재생하며 다른 행위의 같은 키는 충돌한다. DB draft.26 병합판에 대조한 R248 초안이며 구현 승인 아님.
+         * @description 초대한 판매자의 현재 대표가 아직 대기 중인 자기 초대를 거둔다. 현재 세션·대표와 초대 귀속을 효과 전에 검사하고 잠금 뒤 기한을 확인한다. 수락·거절·회수·새 초대·잠김·만료는 먼저 확정된 결과가 우선한다. 다른 키의 종결된 요청은 409, 만료는 410이다. 정당한 같은 요청은 현재 자격을 재검사한 뒤 204만 재생한다. 같은 operation에서 다른 초대에 같은 키를 쓰면 충돌하며 다른 operation의 같은 키는 독립이다. 기한 지난 대기 초대는 만료 전이를 확정하고 410으로 답한다. DB draft.26 병합판에 대조한 R248 초안이며 구현 승인 아님.
          */
         post: operations["revokeTradeInvitation"];
         delete?: never;
@@ -311,7 +311,7 @@ export interface paths {
         put?: never;
         /**
          * 받은 상품주문의 공급 불가 회신
-         * @description R248 승인 초안. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다. 발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을 재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다. 이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다. 일부 줄만 품절일 때 발주서 집계 상태는 미정이며 여기서 차수 확인완료·무응답 전이를 정하지 않는다.
+         * @description R248 승인 초안. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다. 발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을 재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다. 이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다. 일부 줄 품절의 발주서 집계는 기획 확정됐고 저장 반영은 T277-157이다. 이 회신은 차수 전이를 정하지 않는다.
          */
         post: operations["reportTradeOrderUnavailable"];
         delete?: never;
@@ -349,7 +349,7 @@ export interface paths {
         };
         /**
          * 거래 상대의 자기 회신 조회
-         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 식별자와 제공 경로는 T277-166에서 확인하며, 연결 종료 후 A 접근과 늦은 사진의 기한은 기획 확인 전이다. DB draft.26 대조 초안이며 구현 승인 아님.
+         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 식별자와 제공 경로는 T277-166에서 확인하며, 연결 종료 후 구매 측 자기 기록과 가림 뒤 늦은 자료의 열람은 기획 확정이며 안전한 제공 경로·식별자는 T277-166에서 확인한다. DB draft.26 대조 초안이며 구현 승인 아님.
          */
         get: operations["getTradeReply"];
         put?: never;
@@ -371,7 +371,7 @@ export interface paths {
         put?: never;
         /**
          * uploadTradeFile
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 현재 회신 가능한 해당 클레임에 업로드하며 사진은 구매 측 소유다(R248 초안). 양측은 각자 인가 범위에서 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 현재 회신 가능한 해당 클레임에 업로드하며 사진은 구매 측 소유다(R248 초안). 미첨부 사진은 구매 측에 보이지 않으며 첨부 후 양측은 각자 인가 범위에서 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
          */
         post: operations["uploadTradeFile"];
         delete?: never;
@@ -904,16 +904,19 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED" | "BUSINESS_NAME_REQUIRED";
+            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "TRADE_INVITATION_SELF" | "TRADE_ALREADY_CONNECTED" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED" | "BUSINESS_NAME_REQUIRED";
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             traceId: string;
             retryable: boolean;
             detail?: string;
             currentRevision?: components["schemas"]["Revision"];
+            currentState?: string;
+            /** @enum {string} */
+            currentStateDomain?: "fulfillment" | "cancel" | "return" | "trade_link_invite";
             retryAfterSeconds?: number;
             errors?: components["schemas"]["FieldError"][];
             accountClosure?: components["schemas"]["AccountClosureStatus"];
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown);
         /** @description JSON 쓰기 판은 0~9007199254740991 안전 정수. 상태 전이 version/합성 root mutation_revision의 의미는 자원별로 구별한다. DB bigint는 BigInt 범위 검사 뒤에만 Number로 변환, 초과/증분 고갈은 실패·감소/순환 금지. HTTP ETag와 동일시하지 않는다. */
         Revision: number;
         /** @description path는 JSON Pointer 또는 엑셀 행/열 위치. 입력 원문·PII는 오류 message에 넣지 않는다. */
@@ -1011,6 +1014,8 @@ export interface components {
             /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다. */
             quantity: number;
             recipient: components["schemas"]["TradeOrderRecipient"];
+            /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
+            revision: components["schemas"]["Revision"] | null;
         };
         /** @description 가림 후 수취인 원문을 복원하지 않는다. */
         TradeOrderRecipient: {
@@ -1120,7 +1125,7 @@ export interface components {
             kind: "exchange_unavailable";
             reason: string;
         };
-        /** @description 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 늦게 온 사진·글의 보관 기한과 제공은 R245·R249·R255 기획 확인 전이다. */
+        /** @description 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 늦게 온 사진·글의 보관과 제공은 기획 확정이며 계약 반영은 T277-165·T277-166·T277-167 후속 작업이다. */
         TradeReplyView: {
             replyId: string;
             /** @enum {string} */
@@ -1605,7 +1610,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED */
+        /** @description 409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, TRADE_INVITATION_SELF, TRADE_ALREADY_CONNECTED, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED */
         Error409: {
             headers: {
                 /** @description 추적 ID */
@@ -1724,12 +1729,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 인가된 대상의 INVALID_TRANSITION에는 현재 상태를 헤더에 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다. */
+        /** @description 인가된 대상의 INVALID_TRANSITION에는 JSON Problem에 현재 상태와 영역을 함께 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다. */
         TradeDraftError409: {
             headers: {
                 "Cache-Control"?: "no-store";
-                "X-Current-State"?: string;
-                "X-Current-State-Domain"?: "fulfillment" | "cancel" | "return" | "trade_link_invite";
                 [name: string]: unknown;
             };
             content: {

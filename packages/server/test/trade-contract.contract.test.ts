@@ -104,7 +104,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
   });
   it("거래 쓰기는 기존 판매자 인증·CSRF와 멱등키를 요구한다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => path.startsWith("/trade-connections/") || path.startsWith("/trade-invitations/") || path.includes("/trade-invitations"));
-    for (const [path, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string }>)) {
+    for (const [path, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string; "x-trade-guards"?: { replayChecks?: string[] }; "x-invitation-guards"?: { successfulReplayAuthority?: string; replayAuthority?: string } }>)) {
       if (!["post", "put", "delete", "patch"].includes(method)) continue;
       const invitationDecision = path === "/trade-invitations/{invitationId}/accept" || path === "/trade-invitations/{invitationId}/reject";
       expect(value.security).toEqual(invitationDecision
@@ -112,6 +112,10 @@ describe("DEC-043 판매자 거래 API 초안", () => {
         : [{ SellerSession: [], SellerCsrf: [] }]);
       expect(value.parameters).not.toContainEqual(expect.objectContaining({ name: "X-Working-Seller" }));
       expect(value.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+      if (invitationDecision) expect(value["x-invitation-guards"]?.successfulReplayAuthority).toBe("original_receipt_seller_current_owner");
+      else if (path.includes("/trade-invitations/") && path.endsWith("/revoke")) expect(value["x-invitation-guards"]?.replayAuthority).toBe("current_owner");
+      else if (value["x-trade-guards"]?.replayChecks) expect(value["x-trade-guards"].replayChecks).toEqual(expect.arrayContaining(["session", "owner", "connection"]));
+      else expect(api["x-dec-043-trade-draft"].replayChecks[path.startsWith("/trade-connections/") ? "connectionScopedWrites" : "invitationIssue"]).toEqual(path.startsWith("/trade-connections/") ? ["session", "seller", "owner", "connection", "receipt_scope"] : ["session", "seller", "owner", "receipt_scope"]);
     }
   });
   it("초대 수락에 토큰과 코드가 모두 있어야 하고 임의 판매자·연결 ID를 거절한다", () => {
@@ -203,7 +207,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
     expect(validate("TradeOrderSummary", order)).toBe(true);
     expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
-    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1 };
+    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1 };
     const recipient = { state: "available", name: "합성", phone: "01000000000", address: "서울", postalCode: "00000", deliveryNote: null };
     expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient }, { ...line, id: "line-2", recipient: { ...recipient, address: "부산" } }] })).toBe(true);
     expect(validate("TradeOrder", { ...order, recipient })).toBe(false);

@@ -33,7 +33,7 @@ describe("R248 거래 회신 계약 초안", () => {
     ]);
     expect(line["x-trade-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_order_line",
       allowedStates: ["발주전송됨", "공급사확인"], beforeMutation: true, rejectWithoutReceipt: true, replayBeforeStateGuard: true,
-      invalidState: { status: 409, code: "INVALID_TRANSITION", currentStateHeader: "X-Current-State" } });
+      invalidState: { status: 409, code: "INVALID_TRANSITION", condition: "authorized_target_state_visible", currentStateFields: ["currentStateDomain", "currentState"] } });
   });
   it("출고 중지·검수·교환 입력의 필수 필드와 금지 필드를 분기한다", () => {
     const good = [
@@ -88,7 +88,7 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(upload["x-claim-photo-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line", claimState: "검수대기", owner: "buyer", beforeMutation: true,
       removedFileOnReplay: { status: 410, code: "FILE_EXPIRED" }, replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
     expect(reply["x-trade-guards"]).toMatchObject({ removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "receipt_scope", "file_validity_if_present"],
-      photoAttachmentChecks: { scope: ["same_connection", "same_claim", "same_uploader"], wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" }, order: ["current_authorization_and_scope", "inspection_and_retention", "mutation"] } });
+      photoAttachmentChecks: { scope: ["same_connection", "same_claim", "same_uploader"], wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" }, order: ["current_authorization_and_scope", "idempotency_replay_or_conflict", "current_transition_eligibility", "expected_revision", "inspection_and_retention", "mutation"] } });
     expect(reply["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
     expect(reply["x-error-codes"]["409"]).toContain("FILE_NOT_READY");
     expect(valid("TradeReplyReceipt", { replyId: "reply" })).toBe(true);
@@ -109,14 +109,14 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "unavailable", fileId: "old" }] })).toBe(false);
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "available", fileId: "photo" }] })).toBe(true);
     expect(view["x-trade-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "own_reply", fileChecks: ["ownership", "attachment", "redaction", "retention"] });
-    expect(upload["x-claim-photo-visibility"]).toEqual({ owner: "buyer", unattachedBuyer: "forbidden", supplier: "own_upload_with_active_connection", attachedBuyerPathAndId: "pending_T277_166", buyerAfterConnectionRevocation: "pending_planning_and_T277_166", lateAttachmentAfterOrderMasking: "pending_R245_R249_R255_and_T277_166", unattachedRetention24Hours: "proposal_only" });
+    expect(upload["x-claim-photo-visibility"]).toEqual({ owner: "buyer", unattachedBuyer: "forbidden", supplier: "own_upload_with_active_connection", attachedBuyerPathAndId: "pending_T277_166", buyerAfterConnectionRevocation: "planning_confirmed_implementation_T277_166", lateAttachmentAfterOrderMasking: "planning_confirmed_implementation_T277_166", unattachedRetention24Hours: "planning_confirmed_implementation_T277_165_T277_167" });
   });
   it("재생 후 현재 상태와 예상 판의 충돌을 정해진 순서로 판정한다", () => {
     const expected = {
       precedence: ["current_auth_and_scope", "idempotency_replay_or_conflict", "current_transition_eligibility", "expected_revision", "effect"],
       cases: {
-        ineligible_state: { status: 409, code: "INVALID_TRANSITION", requiredHeaders: ["X-Current-State-Domain", "X-Current-State"], mutation: false, createReceipt: false },
-        ineligible_state_and_stale_revision: { status: 409, code: "INVALID_TRANSITION", requiredHeaders: ["X-Current-State-Domain", "X-Current-State"], mutation: false, createReceipt: false },
+        ineligible_state: { status: 409, code: "INVALID_TRANSITION", condition: "authorized_target_state_visible", requiredProblemFields: ["currentStateDomain", "currentState"], mutation: false, createReceipt: false },
+        ineligible_state_and_stale_revision: { status: 409, code: "INVALID_TRANSITION", condition: "authorized_target_state_visible", requiredProblemFields: ["currentStateDomain", "currentState"], mutation: false, createReceipt: false },
         eligible_state_and_stale_revision: { status: 412, code: "VERSION_CONFLICT", mutation: false, createReceipt: false },
         same_key_same_request: { action: "replay_after_current_authorization", before: "current_transition_eligibility" },
         same_key_different_request: { status: 409, code: "IDEMPOTENCY_KEY_REUSED", mutation: false },
@@ -125,9 +125,9 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(line["x-concurrency-resolution"]).toEqual(expected);
     expect(reply["x-concurrency-resolution"]).toEqual(expected);
     const failure = api.components.responses.TradeDraftError409;
-    expect(failure["x-conditional-headers"]).toContainEqual({ code: "INVALID_TRANSITION", condition: "authorized_target_state_known", required: ["X-Current-State-Domain", "X-Current-State"] });
-    expect(failure.headers["X-Current-State"].required).not.toBe(true);
-    expect(failure.headers["X-Current-State-Domain"].schema.enum).toEqual(["fulfillment", "cancel", "return", "trade_link_invite"]);
+    expect(failure["x-conditional-problem-fields"]).toContainEqual({ code: "INVALID_TRANSITION", condition: "authorized_target_state_visible", required: ["currentStateDomain", "currentState"] });
+    expect(failure.headers["X-Current-State"]).toBeUndefined();
+    expect(api.components.schemas.Problem.properties.currentStateDomain.enum).toEqual(["fulfillment", "cancel", "return", "trade_link_invite"]);
   });
   it("상태 변경 실패 코드와 실제 응답 선언, no-store를 구조로 대응한다", () => {
     for (const op of [line, reply, reject, accept, revoke, upload, view]) {
@@ -147,7 +147,7 @@ describe("R248 거래 회신 계약 초안", () => {
       expect(op.responses["200"].content["application/json"].schema.$ref).toBe(op === line ? "#/components/schemas/TradeLineReplyReceipt" : "#/components/schemas/TradeReplyReceipt");
       expect(op.responses["200"].headers["Idempotency-Replayed"]).toMatchObject({ required: true, schema: { enum: ["true", "false"] } });
     }
-    expect(api.components.responses.TradeDraftError409.headers["X-Current-State"].schema.type).toBe("string");
+    expect(api.components.responses.TradeDraftError409.headers["X-Current-State"]).toBeUndefined();
   });
 });
 
@@ -173,6 +173,108 @@ describe("R248 초대 거절 계약 초안", () => {
     }
     expect(reject["x-invitation-guards"]).toMatchObject({ terminalResponse: { status: 409, code: "INVALID_TRANSITION" }, expiredResponse: { status: 410, code: "LINK_EXPIRED" } });
     expect(revoke["x-invitation-guards"]).toMatchObject({ eligibleState: "초대대기", beforeMutation: true, deadlineCheckedAfterLock: true });
-    expect(revoke["x-idempotency"]).toMatchObject({ scope: "authenticated_user + invitation + key", differentActionConflict: "IDEMPOTENCY_KEY_REUSED" });
+    expect(revoke["x-idempotency"]).toMatchObject({ scope: "seller + actor + operation + key", differentOperationSameKey: "independent", differentInvitationConflict: "IDEMPOTENCY_KEY_REUSED" });
+  });
+});
+
+describe("R258 구조 회귀와 변이 감지", () => {
+  const expectedErrors: Record<string, Record<string, string[]>> = {
+    reportTradeOrderUnavailable: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED", "TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"], "412": ["VERSION_CONFLICT"], "422": ["VALIDATION_FAILED"], "428": ["PRECONDITION_REQUIRED"] },
+    replyTradeClaim: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", "IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED", "FILE_NOT_READY"], "410": ["FILE_EXPIRED"], "412": ["VERSION_CONFLICT"], "422": ["VALIDATION_FAILED", "PHOTO_REQUIRED"], "428": ["PRECONDITION_REQUIRED"] },
+    rejectTradeInvitation: { "401": ["UNAUTHENTICATED", "SIGNUP_SESSION_INVALID"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED"], "410": ["LINK_EXPIRED"], "422": ["VALIDATION_FAILED", "SIGNUP_CONSENT_REQUIRED"] },
+    acceptTradeInvitation: { "401": ["UNAUTHENTICATED", "SIGNUP_SESSION_INVALID"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED", "TRADE_INVITATION_SELF", "TRADE_ALREADY_CONNECTED"], "410": ["LINK_EXPIRED"], "422": ["VALIDATION_FAILED", "SIGNUP_CONSENT_REQUIRED", "BUSINESS_NAME_REQUIRED"] },
+    revokeTradeInvitation: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED"], "410": ["LINK_EXPIRED"] },
+    uploadTradeFile: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", "IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED"], "410": ["FILE_EXPIRED"], "422": ["VALIDATION_FAILED"] },
+    getTradeReply: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED"], "404": ["NOT_FOUND"], "409": ["TRADE_CONNECTION_REVOKED"] },
+  };
+  const operations = [line, reply, reject, accept, revoke, upload, view];
+  function checkOperation(op: typeof line) {
+    expect(op["x-error-codes"]).toEqual(expectedErrors[op.operationId]);
+    expect(op.security).toEqual(op === view || op.operationId === "getTradeReply" ? [{ SellerSession: [] }]
+      : ["acceptTradeInvitation", "rejectTradeInvitation"].includes(op.operationId)
+        ? [{ SellerSession: [], SellerCsrf: [] }, { SignupSession: [], SignupCsrf: [] }]
+        : [{ SellerSession: [], SellerCsrf: [] }]);
+    for (const [status, ref] of Object.entries(op.responses) as [string, { $ref?: string; headers?: Record<string, { schema: { const: string } }> }][]) {
+      const resolved = ref.$ref ? api.components.responses[ref.$ref.split("/").at(-1)!] : ref;
+      expect(resolved.headers["Cache-Control"].schema.const, `${op.operationId}:${status}`).toBe("no-store");
+    }
+  }
+  it("각 operation의 오류 집합·security 및 모든 응답의 no-store를 고정한다", () => {
+    const statuses: Record<string, string[]> = {
+      reportTradeOrderUnavailable: ["200", "400", "401", "403", "404", "409", "412", "422", "428", "429", "503"],
+      replyTradeClaim: ["200", "400", "401", "403", "404", "409", "410", "412", "422", "428", "429", "503"],
+      rejectTradeInvitation: ["204", "400", "401", "403", "404", "409", "410", "422", "429", "503"],
+      acceptTradeInvitation: ["200", "400", "401", "403", "404", "409", "410", "412", "422", "428", "429", "503"],
+      revokeTradeInvitation: ["204", "400", "401", "403", "404", "409", "410", "412", "422", "428", "429", "503"],
+      uploadTradeFile: ["201", "400", "401", "403", "404", "409", "410", "412", "422", "428", "429", "503"],
+      getTradeReply: ["200", "401", "403", "404", "409", "503"],
+    };
+    for (const op of operations) { checkOperation(op); expect(Object.keys(op.responses)).toEqual(statuses[op.operationId]); }
+  });
+  it("줄 판의 원천·제공 범위와 숨겨진 전이 및 CAS를 구조로 구분한다", () => {
+    const schema = api.components.schemas.TradeOrderDetailLine;
+    expect(schema.required).toContain("revision");
+    expect(schema["x-revision-visibility"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", visibleStates: ["발주전송됨", "공급사확인", "공급사불가", "출고중지요청", "출고중지됨", "송장수령", "송장오류"], otherwise: null, numberDoesNotGuaranteeReplyEligibility: true, implementationDependency: "T277-165" });
+    expect(line["x-line-revision"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", expectedRevision: "TradeOrderDetailLine.revision", staleResponse: { status: 412, code: "VERSION_CONFLICT", currentRevision: "line_revision" }, incrementsOn: "same_line_fulfillment_state_transition", unaffectedBy: ["other_line_reply", "batch_state_only", "claim_progress", "amount_or_recipient", "inventory"], implementationDependency: "T277-165" });
+    expect(line["x-trade-guards"].transferredOrDestroyedLine).toEqual({ status: 409, code: "INVALID_TRANSITION", omittedProblemFields: ["currentStateDomain", "currentState"], mutation: false, createReceipt: false });
+    const row = { id: "line", productName: "상품", optionName: "옵션", quantity: 1, recipient: { state: "redacted" } };
+    expect(valid("TradeOrderDetailLine", { ...row, revision: null })).toBe(true);
+    expect(valid("TradeOrderDetailLine", { ...row, revision: 1 })).toBe(true);
+    for (const revision of [-1, 1.5, "1", Number.MAX_SAFE_INTEGER + 1]) expect(valid("TradeOrderDetailLine", { ...row, revision })).toBe(false);
+    expect(valid("TradeOrderDetailLine", row)).toBe(false);
+  });
+  it("현재 상태의 paired JSON 제약이 OpenAPI에서도 성립한다", () => {
+    const problem = { type: "about:blank", title: "상태", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false };
+    expect(valid("Problem", problem)).toBe(true);
+    expect(valid("Problem", { ...problem, currentState: "출고중지됨", currentStateDomain: "fulfillment" })).toBe(true);
+    for (const value of [{ ...problem, currentState: "출고중지됨" }, { ...problem, currentStateDomain: "fulfillment" }, { ...problem, code: "TRADE_CONNECTION_REVOKED", currentState: "출고중지됨", currentStateDomain: "fulfillment" }, { ...problem, code: "NOT_FOUND", status: 404, currentState: "출고중지됨", currentStateDomain: "fulfillment" }]) expect(valid("Problem", value)).toBe(false);
+  });
+  it("초대 전이의 출발·도착과 전체 집합, 코드와 권한 가드를 고정한다", () => {
+    const transition = (id: string, to: string) => ({ id, behavior: "BEH-LINK", from: "초대대기", to });
+    const common = [transition("TRN-LINK-03", "초대대기"), transition("TRN-LINK-04", "초대잠김"), transition("TRN-LINK-08", "초대대기")];
+    expect(accept["x-state-transitions"]).toEqual([transition("TRN-LINK-02", "연결됨"), ...common]);
+    expect(reject["x-state-transitions"]).toEqual([transition("TRN-LINK-07", "초대거절됨"), ...common]);
+    expect(revoke["x-state-transitions"]).toEqual([transition("TRN-LINK-06", "초대거둠"), transition("TRN-LINK-05", "초대만료")]);
+    for (const op of [accept, reject]) expect(op["x-invitation-guards"]).toMatchObject({
+      precedence: ["current_session_and_scope", "idempotency_replay_or_conflict", "terminal_state", "deadline_after_lock", "confirmation_code", "signup_and_owner", "decision_specific_guards", "mutation"],
+      correctCodeSignupIncomplete: { status: 422, code: "SIGNUP_CONSENT_REQUIRED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
+      successfulReplayAuthority: "original_receipt_seller_current_owner", failedReplayAuthority: "current_session", otherSellerOrLostAuthority: "terminal_invitation_response",
+    });
+    const decision = accept["x-invitation-guards"].correctCodeDecisionGuards;
+    expect(decision).toEqual({
+      selfInvitation: { status: 409, code: "TRADE_INVITATION_SELF", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
+      businessNameMissing: { status: 422, code: "BUSINESS_NAME_REQUIRED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
+      alreadyConnected: { status: 409, code: "TRADE_ALREADY_CONNECTED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
+    });
+    expect(reject["x-invitation-guards"].decisionSpecificGuards).toEqual({ businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: "pending_T277_162" });
+    expect(reject["x-br-ids"]).toContain("BR-024");
+    expect(revoke["x-invitation-guards"]).toMatchObject({ expiredResponse: { status: 410, code: "LINK_EXPIRED", transition: "TRN-LINK-05", commitExpiration: true }, differentOperationSameKey: "independent", differentInvitationSameOperationSameKey: { status: 409, code: "IDEMPOTENCY_KEY_REUSED" } });
+  });
+  it("회신 종류·결과와 공개 응답 속성 및 전이 분기의 전체 집합을 고정한다", () => {
+    const schemas = api.components.schemas;
+    expect(Object.keys(schemas.TradeClaim.properties).sort()).toEqual(["id", "connectionId", "orderId", "orderLineId", "kind", "replyState", "replyDueAt", "revision"].sort());
+    expect(Object.keys(schemas.TradeReplyView.properties).sort()).toEqual(["replyId", "kind", "result", "reason", "detail", "tracking", "photos"].sort());
+    expect(schemas.TradeClaimReply.oneOf.map((branch: { properties: { kind: { const: string }; result?: { const: string } } }) => [branch.properties.kind.const, branch.properties.result?.const ?? null])).toEqual([["stop", "stopped"], ["stop", "already_shipped"], ["arrival", null], ["inspection", "normal"], ["inspection", "abnormal"], ["exchange_unavailable", null]]);
+    expect(schemas.TradeReplyView.properties.kind.enum).toEqual(["unavailable", "stop", "arrival", "inspection", "exchange_unavailable"]);
+    expect(schemas.TradeReplyView.properties.result.enum).toEqual(["stopped", "already_shipped", "normal", "abnormal"]);
+    expect(reply["x-reply-transition-cases"]).toEqual([
+      { kind: "stop", result: "stopped", marketplaceCancellation: "pending", transitions: ["TRN-CAN-04", "TRN-ORD-14"] },
+      { kind: "stop", result: "stopped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-21", "TRN-ORD-14", "TRN-ORD-28"] },
+      { kind: "stop", result: "already_shipped", marketplaceCancellation: "pending", transitions: ["TRN-CAN-05", "TRN-ORD-15"] },
+      { kind: "stop", result: "already_shipped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-05", "TRN-ORD-15", "TRN-ORD-31"] },
+      { kind: "arrival", transitions: ["TRN-RET-02"] }, { kind: "inspection", transitions: ["TRN-RET-03"] }, { kind: "exchange_unavailable", transitions: ["TRN-RET-08"] },
+    ]);
+    expect(reply["x-trade-guards"].requiredFulfillmentState).toEqual({ stop: "출고중지요청" });
+    for (const [name, value] of [["TradeReplyView", { replyId: "r", kind: "approve", photos: [] }], ["TradeReplyView", { replyId: "r", kind: "stop", result: "approved", photos: [] }], ["TradeReplyView", { replyId: "r", kind: "arrival", photos: [], buyerName: "x" }], ["TradeClaim", { id: "c", connectionId: "l", orderId: "o", orderLineId: "i", kind: "cancel", replyState: "x", replyDueAt: null, revision: 0, refundAmount: 1 }], ["TradeClaim", { id: "c", connectionId: "l", orderId: "o", orderLineId: "i", kind: "cancel", replyState: "x", replyDueAt: null, revision: 0, marketplaceState: "x" }]] as const) expect(valid(name, value)).toBe(false);
+  });
+  it("오류·권한·모든 응답 no-store의 의도적 변이를 거부한다", () => {
+    const changes: ((o: typeof line) => void)[] = [
+      o => { o["x-error-codes"]["409"].pop(); }, o => { o.security = []; },
+      o => { delete o.responses["200"].headers["Cache-Control"]; },
+      o => { o.responses["400"] = { headers: { "Cache-Control": { schema: { const: "public" } } } }; },
+      o => { o.responses["429"] = { headers: { "Cache-Control": { schema: { const: "public" } } } }; },
+      o => { o.responses["503"] = { headers: { "Cache-Control": { schema: { const: "public" } } } }; },
+    ];
+    for (const change of changes) { const mutated = structuredClone(line); change(mutated); expect(() => checkOperation(mutated)).toThrow(); }
   });
 });

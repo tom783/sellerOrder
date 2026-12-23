@@ -21151,15 +21151,17 @@ paths:
         성공 재생은 원 receipt의 바로 그 판매자의 현재 대표만 가능하며 권한 상실·다른 판매자는 현재 종결 초대 응답을 받는다. 현재 인증과 권한을 재검사하고 잠근 뒤 만료 및 상태를 검사한다. 수락·거두기·새 초대·잠김·만료 중 먼저 확정된 결과가 우선한다.
         같은 사용자·초대·키의 원 결과는 코드를 다시 비교하지 않고 재생하며 코드를 고친 시도는 새 키가 필요하다.
         같은 키를 다른 행위에 사용하면 충돌한다. 비밀·사유를 기록하거나 응답하지 않는다. 코드 확인 전용 operation은 T277-162다.
-        DB draft.26 병합판 대조 초안이며 R245·R249·R255 기획 확인과 독립 검수 전 구현 승인 아님.
+        DB draft.26 병합판 대조 초안이며 기획 확정 후속 차이는 T277-162·T277-165·T277-167에서 반영한다.
       security: [{SellerSession: [], SellerCsrf: []}, {SignupSession: [], SignupCsrf: []}]
       x-fr-ids: [FR-002, FR-003, FR-009]
+      x-br-ids: [BR-024]
       x-actor: owner
       x-state-changing: true
       x-state-transitions:
         - {id: TRN-LINK-07, behavior: BEH-LINK, from: 초대대기, to: 초대거절됨}
         - {id: TRN-LINK-03, behavior: BEH-LINK, from: 초대대기, to: 초대대기}
         - {id: TRN-LINK-04, behavior: BEH-LINK, from: 초대대기, to: 초대잠김}
+        - {id: TRN-LINK-08, behavior: BEH-LINK, from: 초대대기, to: 초대대기}
       x-error-codes:
         '401': [UNAUTHENTICATED, SIGNUP_SESSION_INVALID]
         '403': [OWNER_REQUIRED, CSRF_INVALID]
@@ -21175,6 +21177,8 @@ paths:
         correctedCodeRequiresNewKey: true
       x-invitation-guards:
         eligibleState: 초대대기
+        precedence: [current_session_and_scope, idempotency_replay_or_conflict, terminal_state, deadline_after_lock, confirmation_code, signup_and_owner, decision_specific_guards, mutation]
+        correctCodeSignupIncomplete: {status: 422, code: SIGNUP_CONSENT_REQUIRED, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
         beforeMutation: true
         invalidStateCreatesReceipt: false
         acceptedState: 연결됨
@@ -21193,6 +21197,7 @@ paths:
         replayComparesCode: false
         replayBeforeStateGuard: true
         deadlineCheckedAfterLock: true
+        decisionSpecificGuards: {businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: pending_T277_162}
         reasonCollected: false
       parameters:
         - {name: invitationId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
@@ -21232,7 +21237,7 @@ paths:
         가입 미완료에 올바른 코드는 초대와 횟수를 바꾸지 않으며 틀린 코드는 횟수를 기록한다. 다섯 번째 실패는 잠금을 기록한다.
         같은 사용자·초대·키의 원 결과는 현재 세션과 성공 시 원 receipt에 기록된 바로 그 판매자의 대표 권한을 확인하고 코드를 다시 비교하지 않고 재생한다. 권한을 잃었거나 다른 판매자의 대표면 종결 초대 응답을 적용한다. 코드를 고치면 새 키를 쓴다.
         수락·거절·회수·새 초대·잠김·만료는 선착 확정이며 잠금 뒤 기한을 확인한다. DB draft.26 병합판에 대조한 R248 초안이며 구현 승인 아님.
-      x-invitation-rules: 가입 미완료 세션도 틀린 코드는 실패 횟수를 반영한다. 올바른 코드여도 가입 전에는 수락하지 않고 초대와 횟수를 유지한다. 같은 사용자·초대·키의 결과는 현재 권한 확인 후 코드를 다시 비교하지 않고 재생한다. 코드 수정은 새 키를 사용하며 서로 다른 행위의 같은 키는 충돌한다. 코드 확인 전용 operation은 T277-162다. DB draft.26 병합판에 대조한 R248 초안이며 R245·R249·R255 기획 확인 전 구현 승인 아님.
+      x-invitation-rules: 가입 미완료 세션도 틀린 코드는 실패 횟수를 반영한다. 올바른 코드여도 가입 전에는 수락하지 않고 초대와 횟수를 유지한다. 같은 사용자·초대·키의 결과는 현재 권한 확인 후 코드를 다시 비교하지 않고 재생한다. 코드 수정은 새 키를 사용하며 서로 다른 행위의 같은 키는 충돌한다. 코드 확인 전용 operation은 T277-162다. DB draft.26 병합판에 대조한 R248 초안이며 기획 확정 후속 차이는 T277-162·T277-165·T277-167에서 반영한다.
       security: [{SellerSession: [], SellerCsrf: []}, {SignupSession: [], SignupCsrf: []}]
       x-idempotency:
         required: true
@@ -21242,9 +21247,15 @@ paths:
         correctedCodeRequiresNewKey: true
       x-invitation-guards:
         eligibleState: 초대대기
+        precedence: [current_session_and_scope, idempotency_replay_or_conflict, terminal_state, deadline_after_lock, confirmation_code, signup_and_owner, decision_specific_guards, mutation]
+        correctCodeSignupIncomplete: {status: 422, code: SIGNUP_CONSENT_REQUIRED, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
         beforeMutation: true
         invalidStateCreatesReceipt: false
         deadlineCheckedAfterLock: true
+        correctCodeDecisionGuards:
+          selfInvitation: {status: 409, code: TRADE_INVITATION_SELF, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
+          businessNameMissing: {status: 422, code: BUSINESS_NAME_REQUIRED, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
+          alreadyConnected: {status: 409, code: TRADE_ALREADY_CONNECTED, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
         wrongCode: {status: 422, code: VALIDATION_FAILED, commitFailureCount: true, remainingHeader: X-Confirmation-Attempts-Remaining}
         fifthWrongCode: {status: 409, code: INVALID_TRANSITION, commitFailureCount: true}
         successfulReplayAuthority: original_receipt_seller_current_owner
@@ -21257,13 +21268,14 @@ paths:
         '401': [UNAUTHENTICATED, SIGNUP_SESSION_INVALID]
         '403': [OWNER_REQUIRED, CSRF_INVALID]
         '404': [NOT_FOUND]
-        '409': [INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED]
+        '409': [INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED, TRADE_INVITATION_SELF, TRADE_ALREADY_CONNECTED]
         '410': [LINK_EXPIRED]
-        '422': [VALIDATION_FAILED, SIGNUP_CONSENT_REQUIRED]
+        '422': [VALIDATION_FAILED, SIGNUP_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED]
       x-state-transitions:
         - {id: TRN-LINK-02, behavior: BEH-LINK, from: 초대대기, to: 연결됨}
         - {id: TRN-LINK-03, behavior: BEH-LINK, from: 초대대기, to: 초대대기}
         - {id: TRN-LINK-04, behavior: BEH-LINK, from: 초대대기, to: 초대잠김}
+        - {id: TRN-LINK-08, behavior: BEH-LINK, from: 초대대기, to: 초대대기}
       x-fr-ids:
         - FR-002
         - FR-003
@@ -21332,9 +21344,10 @@ paths:
       description: >-
         초대한 판매자의 현재 대표가 아직 대기 중인 자기 초대를 거둔다. 현재 세션·대표와 초대 귀속을 효과 전에 검사하고 잠금 뒤 기한을 확인한다.
         수락·거절·회수·새 초대·잠김·만료는 먼저 확정된 결과가 우선한다. 다른 키의 종결된 요청은 409, 만료는 410이다.
-        정당한 같은 요청은 현재 자격을 재검사한 뒤 204만 재생하며 다른 행위의 같은 키는 충돌한다. DB draft.26 병합판에 대조한 R248 초안이며 구현 승인 아님.
+        정당한 같은 요청은 현재 자격을 재검사한 뒤 204만 재생한다. 같은 operation에서 다른 초대에 같은 키를 쓰면 충돌하며 다른 operation의 같은 키는 독립이다. 기한 지난 대기 초대는 만료 전이를 확정하고 410으로 답한다. DB draft.26 병합판에 대조한 R248 초안이며 구현 승인 아님.
       x-state-transitions:
         - {id: TRN-LINK-06, behavior: BEH-LINK, from: 초대대기, to: 초대거둠}
+        - {id: TRN-LINK-05, behavior: BEH-LINK, from: 초대대기, to: 초대만료}
       x-error-codes:
         '401': [UNAUTHENTICATED]
         '403': [OWNER_REQUIRED, CSRF_INVALID]
@@ -21347,13 +21360,16 @@ paths:
         deadlineCheckedAfterLock: true
         beforeMutation: true
         terminalResponse: {status: 409, code: INVALID_TRANSITION}
-        expiredResponse: {status: 410, code: LINK_EXPIRED}
+        expiredResponse: {status: 410, code: LINK_EXPIRED, transition: TRN-LINK-05, commitExpiration: true}
         replayAuthority: current_owner
-        differentActionSameKey: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
+        precedence: [current_session_and_scope, idempotency_replay_or_conflict, terminal_state, deadline_after_lock, mutation]
+        differentOperationSameKey: independent
+        differentInvitationSameOperationSameKey: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
       x-idempotency:
         required: true
-        scope: authenticated_user + invitation + key
-        differentActionConflict: IDEMPOTENCY_KEY_REUSED
+        scope: seller + actor + operation + key
+        differentOperationSameKey: independent
+        differentInvitationConflict: IDEMPOTENCY_KEY_REUSED
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -21949,7 +21965,7 @@ paths:
         발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을
         재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다.
         이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다.
-        일부 줄만 품절일 때 발주서 집계 상태는 미정이며 여기서 차수 확인완료·무응답 전이를 정하지 않는다.
+        일부 줄 품절의 발주서 집계는 기획 확정됐고 저장 반영은 T277-157이다. 이 회신은 차수 전이를 정하지 않는다.
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-005, FR-009]
       x-screen-ids: [SCR-07]
@@ -21971,18 +21987,26 @@ paths:
         connection: active
         target: published_order_line
         allowedStates: [발주전송됨, 공급사확인]
+        transferredOrDestroyedLine: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
         beforeMutation: true
-        invalidState: {status: 409, code: INVALID_TRANSITION, currentStateHeader: X-Current-State}
+        invalidState: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, currentStateFields: [currentStateDomain, currentState]}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
         alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
         replayChecks: [session, owner, connection, receipt_scope]
         replayBeforeStateGuard: true
         rejectWithoutReceipt: true
+      x-line-revision:
+        source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
+        expectedRevision: TradeOrderDetailLine.revision
+        staleResponse: {status: 412, code: VERSION_CONFLICT, currentRevision: line_revision}
+        incrementsOn: same_line_fulfillment_state_transition
+        unaffectedBy: [other_line_reply, batch_state_only, claim_progress, amount_or_recipient, inventory]
+        implementationDependency: T277-165
       x-concurrency-resolution: &tradeReplyConcurrency
         precedence: [current_auth_and_scope, idempotency_replay_or_conflict, current_transition_eligibility, expected_revision, effect]
         cases:
-          ineligible_state: {status: 409, code: INVALID_TRANSITION, requiredHeaders: [X-Current-State-Domain, X-Current-State], mutation: false, createReceipt: false}
-          ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION, requiredHeaders: [X-Current-State-Domain, X-Current-State], mutation: false, createReceipt: false}
+          ineligible_state: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, requiredProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
+          ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, requiredProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
           eligible_state_and_stale_revision: {status: 412, code: VERSION_CONFLICT, mutation: false, createReceipt: false}
           same_key_same_request: {action: replay_after_current_authorization, before: current_transition_eligibility}
           same_key_different_request: {status: 409, code: IDEMPOTENCY_KEY_REUSED, mutation: false}
@@ -22047,15 +22071,16 @@ paths:
         actor: supplier_owner
         connection: active
         target: published_claim_and_line
-        replyDeadlinePolicy: unresolved
+        replyDeadlinePolicy: reject_after_deadline_before_mutation
         allowedStates:
           stop: [출고확인중]
           arrival: [회수진행]
           inspection: [검수대기]
           exchange_unavailable: [재발송대기]
+        requiredFulfillmentState: {stop: 출고중지요청}
         claimKinds: {stop: [cancel], arrival: [return, exchange], inspection: [return, exchange], exchange_unavailable: [exchange]}
         beforeMutation: true
-        invalidState: {status: 409, code: INVALID_TRANSITION, currentStateHeader: X-Current-State}
+        invalidState: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, currentStateFields: [currentStateDomain, currentState]}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
         alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
         stoppedThenAlreadyShipped: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
@@ -22068,10 +22093,10 @@ paths:
           wrongScope: {status: 404, code: NOT_FOUND}
           notReady: {status: 409, code: FILE_NOT_READY}
           cleanupStartedOrDeleted: {status: 410, code: FILE_EXPIRED}
-          order: [current_authorization_and_scope, inspection_and_retention, mutation]
+          order: [current_authorization_and_scope, idempotency_replay_or_conflict, current_transition_eligibility, expected_revision, inspection_and_retention, mutation]
         rejectWithoutReceipt: true
       x-concurrency-resolution: *tradeReplyConcurrency
-      x-contract-status: DB draft.26 병합판 및 R248 대조 초안. R245·R249·R255 미정 사항은 별도 확인하며 구현 승인 아님.
+      x-contract-status: DB draft.26 병합판 대조 초안. R245·R249·R255 기획 확정 변경의 계약 반영은 T277-165·T277-167이다.
       x-reply-rules: 같은 키 재생 시 현재 권한·연결·원 접수 범위와 남은 사진의 현재 유효성을 다시 확인한다. 사진이 없어졌다면 회신 ID와 부재 표지를 주고 원본 회신이 파기됐다면 결과와 완료 시각만 돌려준다. 이미 처리된 회신은 덮어쓰지 않으며 중지함 뒤 이미 출고도 거부한다. 송장 수정은 기존 송장 개정 흐름이다.
       security:
         - SellerSession: []
@@ -22153,7 +22178,7 @@ paths:
       description: >-
         R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다.
         연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다.
-        연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 식별자와 제공 경로는 T277-166에서 확인하며, 연결 종료 후 A 접근과 늦은 사진의 기한은 기획 확인 전이다. DB draft.26 대조 초안이며 구현 승인 아님.
+        연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 식별자와 제공 경로는 T277-166에서 확인하며, 연결 종료 후 구매 측 자기 기록과 가림 뒤 늦은 자료의 열람은 기획 확정이며 안전한 제공 경로·식별자는 T277-166에서 확인한다. DB draft.26 대조 초안이며 구현 승인 아님.
       security: [{SellerSession: []}]
       x-fr-ids: [FR-009, FR-012]
       x-screen-ids: [SCR-07]
@@ -22189,14 +22214,14 @@ paths:
     post:
       operationId: uploadTradeFile
       summary: uploadTradeFile
-      description: 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 현재 회신 가능한 해당 클레임에 업로드하며 사진은 구매 측 소유다(R248 초안). 양측은 각자 인가 범위에서 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
+      description: 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 현재 회신 가능한 해당 클레임에 업로드하며 사진은 구매 측 소유다(R248 초안). 미첨부 사진은 구매 측에 보이지 않으며 첨부 후 양측은 각자 인가 범위에서 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
       x-state-transitions: []
       x-claim-photo-guards:
         actor: supplier_owner
         connection: active
         target: published_claim_and_line
         claimState: 검수대기
-        replyDeadlinePolicy: unresolved
+        replyDeadlinePolicy: reject_after_deadline_before_mutation
         owner: buyer
         inspection: required_before_attachment
         beforeMutation: true
@@ -22208,9 +22233,9 @@ paths:
         unattachedBuyer: forbidden
         supplier: own_upload_with_active_connection
         attachedBuyerPathAndId: pending_T277_166
-        buyerAfterConnectionRevocation: pending_planning_and_T277_166
-        lateAttachmentAfterOrderMasking: pending_R245_R249_R255_and_T277_166
-        unattachedRetention24Hours: proposal_only
+        buyerAfterConnectionRevocation: planning_confirmed_implementation_T277_166
+        lateAttachmentAfterOrderMasking: planning_confirmed_implementation_T277_166
+        unattachedRetention24Hours: planning_confirmed_implementation_T277_165_T277_167
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -24098,13 +24123,11 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
     TradeDraftError409:
-      description: 인가된 대상의 INVALID_TRANSITION에는 현재 상태를 헤더에 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다.
+      description: 인가된 대상의 INVALID_TRANSITION에는 JSON Problem에 현재 상태와 영역을 함께 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다.
       headers:
         Cache-Control: {schema: {const: no-store}}
-        X-Current-State: {schema: {type: string, minLength: 1}}
-        X-Current-State-Domain: {schema: {type: string, enum: [fulfillment, cancel, return, trade_link_invite]}}
-      x-conditional-headers:
-        - {code: INVALID_TRANSITION, condition: authorized_target_state_known, required: [X-Current-State-Domain, X-Current-State]}
+      x-conditional-problem-fields:
+        - {code: INVALID_TRANSITION, condition: authorized_target_state_visible, required: [currentStateDomain, currentState]}
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
@@ -24208,7 +24231,7 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error409:
-      description: '409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED,
+      description: '409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, TRADE_INVITATION_SELF, TRADE_ALREADY_CONNECTED, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED,
         EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST,
         SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED,
         BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED'
@@ -24680,7 +24703,13 @@ components:
     TradeOrderDetailLine:
       type: object
       additionalProperties: false
-      required: [id, productName, optionName, quantity, recipient]
+      required: [id, productName, optionName, quantity, recipient, revision]
+      x-revision-visibility:
+        source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
+        visibleStates: [발주전송됨, 공급사확인, 공급사불가, 출고중지요청, 출고중지됨, 송장수령, 송장오류]
+        otherwise: null
+        numberDoesNotGuaranteeReplyEligibility: true
+        implementationDependency: T277-165
       properties:
         id: {type: string, minLength: 1, maxLength: 256}
         productName: {type: string}
@@ -24688,6 +24717,11 @@ components:
         quantity: {type: integer, minimum: 1, description: BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다.}
         recipient:
           $ref: "#/components/schemas/TradeOrderRecipient"
+        revision:
+          anyOf:
+            - {$ref: "#/components/schemas/Revision"}
+            - {type: "null"}
+          description: 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다.
       description: 공개된 수신 줄 ID와 해당 줄의 배송 정보만 결합한다. 다른 줄이나 거래 연결의 수취인은 반환하지 않는다.
     TradeOrderRecipient:
       oneOf:
@@ -24915,7 +24949,7 @@ components:
                 required: [state]
                 properties:
                   state: {const: unavailable}
-      description: 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 늦게 온 사진·글의 보관 기한과 제공은 R245·R249·R255 기획 확인 전이다.
+      description: 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 늦게 온 사진·글의 보관과 제공은 기획 확정이며 계약 반영은 T277-165·T277-166·T277-167 후속 작업이다.
     TradeClaimReply:
       oneOf:
         - type: object
@@ -26630,6 +26664,8 @@ components:
           - NOT_FOUND
           - TRADE_CONNECTION_REVOKED
           - TRADE_CONNECTION_REVOKED_AFTER_EFFECT
+          - TRADE_INVITATION_SELF
+          - TRADE_ALREADY_CONNECTED
           - IDEMPOTENCY_KEY_REUSED
           - INVALID_TRANSITION
           - ACTIVE_BATCH_CONFLICT
@@ -26711,6 +26747,8 @@ components:
           maxLength: 800
         currentRevision:
           $ref: '#/components/schemas/Revision'
+        currentState: {type: string, minLength: 1}
+        currentStateDomain: {type: string, enum: [fulfillment, cancel, return, trade_link_invite]}
         retryAfterSeconds:
           type: integer
           minimum: 0
@@ -26724,6 +26762,14 @@ components:
           $ref: '#/components/schemas/AccountClosureStatus'
       description: application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다.
       allOf:
+      - dependentRequired:
+          currentState: [currentStateDomain]
+          currentStateDomain: [currentState]
+      - if:
+          properties: {code: {const: INVALID_TRANSITION}}
+          required: [code]
+        else:
+          properties: {currentState: false, currentStateDomain: false}
       - if:
           properties:
             code:
@@ -36754,7 +36800,10 @@ x-dec-043-trade-draft:
   status: 초안. T277-106/107 DB 교차 검토 및 등급2 승인 전 개방 금지.
   source: DEC-043 및 R172. 옛 포털·공급사 전용 세션 전제보다 우선.
   visibility: 활성화 뒤 해당 불변 연결에 게시된 발주만. 회수 시 모든 기기에서 즉시 차단하며 재연결에 과거 연결은 노출하지 않는다.
-  idempotency: 최초 수락은 초대·인증 사용자·operation·key, 이후 거래 쓰기와 receipt는 거래 연결·인증 판매자·operation·key에 묶고 재생 전 현재 인가한다.
+  idempotency: 초대 수락·거절은 초대·발급 판매자·인증 사용자·키를 공유하며 서로 다른 행위는 충돌한다. 초대 거두기는 command_receipts의 판매자·행위자·operation·키 범위로 다른 operation은 독립이고 같은 operation에서 다른 초대는 충돌한다. 이후 거래 쓰기는 거래 연결·인증 판매자·행위자·operation·키에 묶고 재생 전 현재 인가한다.
+  replayChecks:
+    connectionScopedWrites: [session, seller, owner, connection, receipt_scope]
+    invitationIssue: [session, seller, owner, receipt_scope]
   concurrency: 각 탭 요청은 현재 판매자 세션·대표 권한·대상 연결의 귀속을 검사하고 쓰기 직전에 세션·연결 회수와 직렬화한다.
   inventoryPolicy: BR-020·021 및 R175. 기초 미설정은 null, 정수 단위, 실제 출고 음수 보존, 사건별 중복 방지와 누적 복원 상한, 정확 수량 비공개.
   dependencies: 알림·송금·자동 전환·24시간 무인은 T277-105. 판매자 작업 공간 및 활성 연결에 의존한다.

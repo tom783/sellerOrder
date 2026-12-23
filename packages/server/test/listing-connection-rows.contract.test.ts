@@ -274,10 +274,20 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
       delete operation.responses["413"]; delete operation["x-error-codes"]["413"];
     }
     // T277-137의 의도된 거래 계약 변경만 착수 전 판으로 투영해 기존 wire 동결 검사를 유지한다.
+    const oldProblem = compatible.components.schemas.Problem;
+    oldProblem.properties.code.enum = oldProblem.properties.code.enum.filter((code: string) => !["TRADE_INVITATION_SELF", "TRADE_ALREADY_CONNECTED"].includes(code));
+    delete oldProblem.properties.currentState;
+    delete oldProblem.properties.currentStateDomain;
+    oldProblem.allOf = oldProblem.allOf.filter((entry: { dependentRequired?: unknown; if?: { properties?: { code?: { const?: string } } } }) => !entry.dependentRequired && entry.if?.properties?.code?.const !== "INVALID_TRANSITION");
+    delete compatible["x-dec-043-trade-draft"].replayChecks;
+    compatible["x-dec-043-trade-draft"].idempotency = "최초 수락은 초대·인증 사용자·operation·key, 이후 거래 쓰기와 receipt는 거래 연결·인증 판매자·operation·key에 묶고 재생 전 현재 인가한다.";
     const tradeBefore = JSON.parse(readFileSync(new URL("./fixtures/trade-reply-before.json", import.meta.url), "utf8"));
     expect(tradeBefore.source).toBe("c5b1fd65");
     Object.assign(compatible.paths, tradeBefore.paths);
     Object.assign(compatible.components.schemas, tradeBefore.schemas);
+    delete compatible.components.schemas.TradeOrderDetailLine["x-revision-visibility"];
+    delete compatible.components.schemas.TradeOrderDetailLine.properties.revision;
+    compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => field !== "revision");
     for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
     for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
