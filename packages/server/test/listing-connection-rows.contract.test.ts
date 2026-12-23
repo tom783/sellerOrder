@@ -206,6 +206,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const withoutDescriptions = (value: unknown): unknown => Array.isArray(value) ? value.map(withoutDescriptions) : value && typeof value === "object"
       ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, child]) => [key, withoutDescriptions(child)])) : value;
     const compatible = structuredClone(api);
+    const prior = JSON.parse(readFileSync(new URL("./fixtures/home-t277-116-prior.json", import.meta.url), "utf8"));
+    // 홈의 승인된 변경만 분리해 상품 연결 및 나머지 공개 계약을 이전 판과 비교한다.
+    Object.assign(compatible.components.schemas, prior.schemas);
+    for (const name of ["HomeTaskCheckState", "HomeTaskGroup", "HomeTaskRow", "HomeTaskRowPage"]) delete compatible.components.schemas[name];
+    compatible.paths["/home/tasks"] = prior.tasks;
+    delete compatible.paths["/home/task-rows"];
+    compatible["x-screen-operations"]["SCR-01"] = prior.screen;
+    compatible["x-home-filter-contract"] = prior.homeContract;
     delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
     expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });

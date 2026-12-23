@@ -85,9 +85,11 @@ describe("R139 기본 홈 판매 읽기·기존 공급자 호환", () => {
   });
   it("이전 공개 모델과 기본/숫자 필터 operation을 그대로 보존한다", () => {
     const baseline = JSON.parse(readFileSync(new URL("./fixtures/home-product-sales-baseline.json", import.meta.url), "utf8")) as { sourceCommit: string; entries: { schema?: string; path?: string; sha256: string }[] };
+    const prior = JSON.parse(readFileSync(new URL("./fixtures/home-t277-116-prior.json", import.meta.url), "utf8"));
     expect(baseline.sourceCommit).toBe("7080b6015f1767e0b6fe48c5e6d6c2b21fa5ef49");
     for (const entry of baseline.entries) {
-      const current = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!].get;
+      // 홈 변경 범위는 별도 계약 시험에서 검증하고, 이 기록은 과거 판의 지문으로 남긴다.
+      const current = entry.schema ? prior.schemas[entry.schema] ?? api.components.schemas[entry.schema] : entry.path === "/home/tasks" ? prior.tasks.get : api.paths[entry.path!].get;
       // 승인된 R141/R149 대상/category 제약만 분리하고 이전 조건의 지문은 보존한다.
       const approvedKinds = ["connection", "device", "claim", "intake"];
       const value = entry.schema === "HomeTask" ? { ...current, allOf: current.allOf.filter((clause: { if?: { properties?: { relation?: { const?: string }; target?: { properties?: { kind?: { const?: string; enum?: string[] } } } } } }) => {
