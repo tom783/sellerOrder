@@ -1,0 +1,54 @@
+{
+  "sourceCommit": "4a1b6cd8b5e05729b2bcc51ce1dd38ff257e0da7",
+  "path": "/batches/{batchId}/basic-order-file",
+  "operationId": "downloadBasicOrderFile",
+  "security": [
+    {
+      "SellerSession": []
+    }
+  ],
+  "actor": "owner",
+  "stateChanging": false,
+  "pathParameter": {
+    "name": "batchId",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "response200": {
+    "description": "현재 귀속·권한·가림·만료 확인 뒤 바이트 반환.",
+    "headers": {
+      "X-File-Id": {
+        "required": true,
+        "description": "실제 제공한 동결 기본 발주 파일의 불투명 ID; 현재 판매자·차수·다운로드 감사 기록에 결박되며 직접 전달 표시의 downloadFileId에 사용한다.",
+        "schema": {
+          "$ref": "#/components/schemas/BasicOrderFileId"
+        }
+      },
+      "Cache-Control": {
+        "schema": {
+          "type": "string",
+          "const": "no-store"
+        }
+      },
+      "Content-Disposition": {
+        "description": "안전한 파일명 attachment",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "content": {
+      "application/octet-stream": {
+        "schema": {
+          "type": "string",
+          "format": "binary"
+        }
+      }
+    }
+  }
+}
