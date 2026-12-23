@@ -23,4 +23,12 @@ describe("R217 양식 업로드 수신 경계", () => {
     release(); await expect(active).rejects.toThrow("합성 실패");
     expect(await withInspection(async () => true)).toBe(true);
   });
+  it("입력이 멈추면 제한 시간에 수신을 취소하고 검사 잠금을 해제한다", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
+    const request = new Request("http://example.invalid", { method: "POST", headers: { "content-type": "multipart/form-data; boundary=synthetic" }, body, duplex: "half" } as RequestInit);
+    await expect(withInspection(() => readTemplateUpload(request, 20))).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+    expect(cancelled).toBe(true);
+    expect(await withInspection(async () => true)).toBe(true);
+  });
 });

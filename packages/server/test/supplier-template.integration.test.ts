@@ -57,6 +57,47 @@ async function inspect(bytes: Buffer, target = supplier, sheetIndex = "1") {
   return fetch(`${base}/v1/suppliers/${target}/template/inspect`, { method: "POST", headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf }, body: form });
 }
 describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
+  it("양식 검사 초입에서 인증과 CSRF를 검증한다", async () => {
+    const form = new FormData(); form.set("file", new Blob([Uint8Array.from(await workbook())]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");
+    const endpoint = `${base}/v1/suppliers/${supplier}/template/inspect`;
+    expect((await fetch(endpoint, { method: "POST", body: form })).status).toBe(401);
+    expect((await fetch(endpoint, { method: "POST", headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": "invalid" }, body: form })).status).toBe(403);
+  });
+  it("검사 완료 직전 세션이 회수되면 결과를 반환하지 않는다", async () => {
+    const who = await pg.owner("검사 완료 재인가"), target = await seed(who), original = OwnerSessions.prototype.authenticate;
+    let calls = 0, mark!: () => void, release!: () => void;
+    const entered = new Promise<void>(resolve => { mark = resolve; }), barrier = new Promise<void>(resolve => { release = resolve; });
+    const spy = vi.spyOn(OwnerSessions.prototype, "authenticate").mockImplementation(async function (this: OwnerSessions, tx, credential) {
+      if (++calls === 3) { mark(); await barrier; }
+      return original.call(this, tx, credential);
+    });
+    try {
+      const form = new FormData(); form.set("file", new Blob([Uint8Array.from(await workbook())]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");
+      const pending = fetch(`${base}/v1/suppliers/${target}/template/inspect`, { method: "POST", headers: { cookie: `so_session=${who.token}`, origin: base, "x-csrf-token": who.csrf }, body: form });
+      await entered; await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [who.sessionId]); release();
+      expect((await pending).status).toBe(401);
+      expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [target])).rows[0].n).toBe(0);
+    } finally { release(); spy.mockRestore(); }
+  });
+  it("머리글과 고정값의 XML 금지 문자는 저장과 미리보기에서 위치별 422다", async () => {
+    const target = await seed(owner), current = await (await request("GET", `${target}/template`)).json();
+    for (const [field, invalid] of [["header", "합성\u0000"], ["header", "\ud800"], ["constantValue", "고정\u001b"], ["constantValue", "\udc00"]] as const) {
+      const draft = structuredClone(definition); draft.columns[0].binding = "constant"; draft.columns[0].constantValue = "합성"; draft.columns[0][field] = invalid;
+      const saved = await request("PUT", `${target}/template`, { definition: draft, confirmed: true }, current.supplierRevision);
+      const viewed = await request("POST", `${target}/template/preview`, draft);
+      expect(saved.status).toBe(422); expect(viewed.status).toBe(422);
+      expect((await saved.json()).errors).toEqual(expect.arrayContaining([expect.objectContaining({ path: `/definition/columns/0/${field}` })]));
+    }
+    expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [target])).rows[0].n).toBe(0);
+  });
+  it("표시 내용 없는 고정값은 미완성으로 검사한다", async () => {
+    const target = await seed(owner), current = await (await request("GET", `${target}/template`)).json(), draft = structuredClone(definition);
+    draft.columns[0].binding = "constant"; draft.columns[0].constantValue = "\u0085\u200b";
+    const saved = await request("PUT", `${target}/template`, { definition: draft, confirmed: true }, current.supplierRevision);
+    const viewed = await request("POST", `${target}/template/preview`, draft);
+    expect(saved.status).toBe(422); expect(viewed.status).toBe(200);
+    expect((await viewed.json()).errors).toEqual(expect.arrayContaining([expect.objectContaining({ path: "/definition/columns/0/constantValue", code: "CONSTANT_VALUE_REQUIRED" })]));
+  });
   it("형식상 유효해도 1MiB를 초과한 1000열 JSON은 저장과 미리보기 모두413이다", async () => {
     const target = await seed(owner), initial = await (await request("GET", `${target}/template`)).json();
     const draft = structuredClone(definition), prototype = draft.columns[0];
@@ -225,6 +266,16 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
       expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [supplier])).rows[0].n).toBe(0);
     } finally { log.mockRestore(); }
   });
+  it("발신인 후보 누적 UTF-8 한도를 넘는 값과 오류 셀만 비운다", async () => {
+    const columns = ["A", "B", "C", "D", "E", "F"], text = "가".repeat(10000);
+    const header = columns.map(column => `<c r="${column}1" t="inlineStr"><is><t>발송인</t></is></c>`).join("");
+    const sample = columns.map((column, index) => index === 5 ? `<c r="${column}2" t="e"><v>#N/A</v></c>` : `<c r="${column}2" t="inlineStr"><is><t>${text}</t></is></c>`).join("");
+    const response = await inspect(await workbook(sampleSheet({ header, sample })));
+    expect(response.status).toBe(200); const result = await response.json();
+    for (const candidate of result.candidates.slice(0, 4)) expect(candidate).toMatchObject({ constantValue: text, needsConfirmation: true });
+    expect(result.candidates[4]).toMatchObject({ constantValue: null, needsConfirmation: true });
+    expect(result.candidates[5]).toMatchObject({ constantValue: null, needsConfirmation: true });
+  });
   it("표본 셀이 없으면 행 기본 다음 열 기본 서식을 사용한다", async () => {
     const input = sampleSheet({ sample: '<c r="B2" s="2"/>', cols: '<cols><col min="1" max="1" style="1" width="19" customWidth="1"/></cols>' });
     const response = await inspect(await workbook(input)); expect(response.status).toBe(200);
@@ -265,12 +316,35 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const response = await inspect(await workbook(sampleSheet({ extra })));
     expect(response.status).toBe(422); expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED", errors: [expect.objectContaining({ code: "TEMPLATE_STYLE_UNSUPPORTED" })] });
   });
-  it("기본 여백과 용지 정보는 허용하고 수동 페이지 나누기는 거절한다", async () => {
+  it("인쇄 배치와 드롭다운은 응답에 옮기지 않고 허용한다", async () => {
     const normal = '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/><pageSetup paperSize="9"/><headerFooter/>';
     expect((await inspect(await workbook(sampleSheet({ extra: normal })))).status).toBe(200);
     const breaks = '<rowBreaks count="1" manualBreakCount="1"><brk id="4" man="1"/></rowBreaks>';
-    const response = await inspect(await workbook(sampleSheet({ extra: breaks })));
-    expect(response.status).toBe(422); expect(await response.json()).toMatchObject({ errors: [expect.objectContaining({ code: "TEMPLATE_STYLE_UNSUPPORTED" })] });
+    const extra = `${breaks}<headerFooter><oddHeader>비공개 인쇄 제목</oddHeader></headerFooter><dataValidations count="1"><dataValidation sqref="A2"><formula1>'다른 시트'!A1:A2</formula1></dataValidation></dataValidations><tableParts count="0"/>`;
+    const response = await inspect(await workbook(sampleSheet({ extra })));
+    expect(response.status).toBe(200); const body = JSON.stringify(await response.json());
+    expect(body).not.toContain("비공개 인쇄 제목"); expect(body).not.toContain("다른 시트");
+  });
+  it("빈 drawing은 허용하고 실제 그림은 거절한다", async () => {
+    const sheet = sampleSheet({ extra: '<drawing r:id="rDraw"/>' }).replace('<worksheet xmlns=', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns=');
+    const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rDraw" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>';
+    const extras = { "xl/worksheets/_rels/sheet1.xml.rels": rels, "xl/drawings/drawing1.xml": '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"/>' };
+    expect((await inspect(await workbook(sheet, extras))).status).toBe(200);
+    expect((await inspect(await workbook(sheet, { ...extras, "xl/drawings/drawing1.xml": '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:twoCellAnchor><xdr:pic/></xdr:twoCellAnchor></xdr:wsDr>' }))).status).toBe(422);
+  });
+  it("VML 메모를 허용하되 일반 VML 도형은 거절한다", async () => {
+    const sheet = sampleSheet({ extra: '<legacyDrawing r:id="rNote"/>' }).replace('<worksheet xmlns=', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns=');
+    const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rNote" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/comments.vml"/></Relationships>';
+    const note = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shape><x:ClientData ObjectType="Note"/></v:shape></xml>';
+    const extras = { "xl/worksheets/_rels/sheet1.xml.rels": rels, "xl/drawings/comments.vml": note };
+    expect((await inspect(await workbook(sheet, extras))).status).toBe(200);
+    expect((await inspect(await workbook(sheet, { ...extras, "xl/drawings/comments.vml": note.replace('ObjectType="Note"', 'ObjectType="Button"') }))).status).toBe(422);
+  });
+  it("이름과 크기가 없는 기본 글꼴과 비활성 효과를 허용한다", async () => {
+    const reduced = styles.replace('<name val="Calibri"/><sz val="11"/>', '<vertAlign val="baseline"/><outline val="0"/><shadow val="false"/>');
+    const response = await inspect(await workbook(sampleSheet(), { "xl/styles.xml": reduced }));
+    expect(response.status).toBe(200); const body = await response.json();
+    expect(body.draft.columns[0].style.header.font).toMatchObject({ name: "Calibri", sizePt: 11 });
   });
   it("표본 아래 조건부 서식은 허용하고 표본 아래의 XML 손상은 거절한다", async () => {
     const extra = '<conditionalFormatting sqref="A3:A5"><cfRule type="expression" priority="1"/></conditionalFormatting>';

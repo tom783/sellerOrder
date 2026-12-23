@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ZipFile } from "yazl";
-import { dateCandidate, selectedWorksheet } from "./supplier-template-workbook.ts";
+import { dateCandidate, parseXml, selectedWorksheet } from "./supplier-template-workbook.ts";
 import { scanWorkbook } from "./supplier-template-zip.ts";
 
 async function zip(parts: Record<string, string | Buffer>): Promise<Buffer> {
@@ -10,15 +10,43 @@ async function zip(parts: Record<string, string | Buffer>): Promise<Buffer> {
   for (const [name, value] of Object.entries(parts)) archive.addBuffer(Buffer.from(value), name);
   archive.end(); return done;
 }
-async function workbook() {
+async function workbook(testXml = "<root/>", relations?: string) {
   return scanWorkbook(await zip({
     "[Content_Types].xml": "<Types/>",
     "xl/workbook.xml": '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="숨김1" r:id="r1" state="hidden"/><sheet name="보임1" r:id="r2"/><sheet name="숨김2" r:id="r3" state="veryHidden"/><sheet name="보임2" r:id="r4"/><sheet name="차트" r:id="r5"/></sheets></workbook>',
-    "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r2" Type="urn/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="r4" Type="urn/worksheet" Target="worksheets/sheet4.xml"/><Relationship Id="r5" Type="urn/chartsheet" Target="chartsheets/sheet5.xml"/></Relationships>',
-    "xl/worksheets/sheet2.xml": "<worksheet/>", "xl/worksheets/sheet4.xml": "<worksheet/>", "xl/chartsheets/sheet5.xml": "<chartsheet/>",
+    "xl/_rels/workbook.xml.rels": relations ?? '<Relationships><Relationship Id="r2" Type="urn/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="r4" Type="urn/worksheet" Target="worksheets/sheet4.xml"/><Relationship Id="r5" Type="urn/chartsheet" Target="chartsheets/sheet5.xml"/></Relationships>',
+    "xl/worksheets/sheet2.xml": "<worksheet/>", "xl/worksheets/sheet4.xml": "<worksheet/>", "xl/chartsheets/sheet5.xml": "<chartsheet/>", "xl/test.xml": testXml,
   }));
 }
 describe("R219 양식 시트·날짜 후보", () => {
+  it.each([
+    ['<root><a><b/></a></root>', { xmlDepth: 2, xmlTagChars: 100, xmlAttributes: 10 }],
+    ['<root a="1" b="2"/>', { xmlDepth: 10, xmlTagChars: 100, xmlAttributes: 1 }],
+    ['<root a="123456789"/>', { xmlDepth: 10, xmlTagChars: 8, xmlAttributes: 10 }],
+  ])("낮춘 XML 구조 제한은 작고 정상 형식인 입력에서 중단한다", async (xml, limits) => {
+    const file = await workbook(xml);
+    try { await expect(parseXml(file, "xl/test.xml", () => {}, undefined, undefined, limits)).rejects.toMatchObject({ code: "VALIDATION_FAILED" }); }
+    finally { file.zip.close(); }
+  });
+  it("DTD는 파서 경계에서 거부한다", async () => {
+    const file = await workbook('<!DOCTYPE root><root/>');
+    try { await expect(parseXml(file, "xl/test.xml", () => {})).rejects.toMatchObject({ code: "VALIDATION_FAILED" }); }
+    finally { file.zip.close(); }
+  });
+  it("외부 워크시트 관계는 해석하지 않고 거부한다", async () => {
+    const file = await workbook("<root/>", '<Relationships><Relationship Id="r2" Type="urn/worksheet" Target="https://example.invalid/sheet.xml" TargetMode="External"/></Relationships>');
+    try { await expect(selectedWorksheet(file, 1)).rejects.toMatchObject({ code: "VALIDATION_FAILED" }); }
+    finally { file.zip.close(); }
+  });
+  it("만료된 검사 시간은 파싱을 503으로 중단하고 다음 검사는 정상 수행한다", async () => {
+    const file = await workbook('<root><a/></root>');
+    try {
+      file.deadline = performance.now() - 1;
+      await expect(parseXml(file, "xl/test.xml", () => {})).rejects.toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+      file.deadline = performance.now() + 1000;
+      await expect(parseXml(file, "xl/test.xml", () => {})).resolves.toBeUndefined();
+    } finally { file.zip.close(); }
+  });
   it("숨긴 시트를 제외한 보이는 탭 순서와 차트·범위 오류를 구분한다", async () => {
     const file = await workbook();
     try {

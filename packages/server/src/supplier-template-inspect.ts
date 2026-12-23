@@ -1,11 +1,13 @@
 import type { Draft } from "./supplier-template.ts";
-import { checkDraft } from "./supplier-template.ts";
-import { dateCandidate, parseXml, selectedWorksheet } from "./supplier-template-workbook.ts";
-import { cellHasValue, readSheet, resolveSharedStrings, sharedIds, textValue, validateSheetRange } from "./supplier-template-sheet.ts";
+import { checkDraft, templateDraftJsonLimit } from "./supplier-template.ts";
+import { dateCandidate, parseXml, selectedWorksheet, validateDrawings } from "./supplier-template-workbook.ts";
+import { cellHasValue, readSheet, resolveColumnRanges, resolveSharedStrings, sharedIds, textValue, validateSheetRange } from "./supplier-template-sheet.ts";
 import { readStyles } from "./supplier-template-styles.ts";
 import { invalidWorkbook, scanWorkbook } from "./supplier-template-zip.ts";
 import { ApiError } from "./problem.ts";
-import { TemplateValidationError } from "./supplier-template-errors.ts";
+import { TemplateDraftTooLargeError, TemplateValidationError } from "./supplier-template-errors.ts";
+import { checkInspectionDeadline, inspectionDeadline, inspectionLimits } from "./supplier-template-budget.ts";
+import { hasVisibleText } from "./xml-text.ts";
 
 type Binding = Draft["columns"][number]["binding"];
 type Candidate = { position: number; binding: Binding; constantValue: string | null; dateDisplay: Draft["columns"][number]["dateDisplay"]; needsConfirmation: true; origin: "header" | "same_header" | "first_data_constant" | "unresolved" };
@@ -23,7 +25,7 @@ const suggested = (value: string): Binding | undefined => {
   return Object.hasOwn(rules, key) ? rules[key] : undefined;
 };
 export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRowNumber: number, previous: Draft | null) {
-  const workbook = await scanWorkbook(file);
+  const deadline = inspectionDeadline(), workbook = await scanWorkbook(file, deadline);
   try {
     let validWorkbookType = false;
     await parseXml(workbook, "[Content_Types].xml", tag => {
@@ -32,6 +34,7 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
     });
     if (!validWorkbookType) throw new ApiError("FILE_TYPE_UNSUPPORTED");
     const part = await selectedWorksheet(workbook, sheetIndex), styles = await readStyles(workbook), sheet = await readSheet(workbook, part, headerRowNumber);
+    await validateDrawings(workbook, part, sheet.drawings, sheet.legacyDrawings);
     const strings = await resolveSharedStrings(workbook, sharedIds(sheet.header.values()), sharedIds(sheet.sample.values()));
     if (![...sheet.header.values()].some(cell => cellHasValue(cell, strings))) throw invalidWorkbook("HEADER_REQUIRED");
     const maxColumn = Math.max(0, ...[...sheet.header.values(), ...sheet.sample.values()].filter(cell => cellHasValue(cell, strings)).map(cell => cell.column));
@@ -45,12 +48,17 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
       return message ? [{ path: `/definition/columns/${cell.column - 1}/header`, code: "HEADER_REQUIRED", message }] : [];
     });
     if (headerErrors.length) throw new TemplateValidationError(headerErrors);
+    let headerBytes = 0;
+    for (const cell of sheet.header.values()) {
+      headerBytes += Buffer.byteLength(textValue(cell, strings.text), "utf8");
+      if (headerBytes > templateDraftJsonLimit) throw new TemplateDraftTooLargeError();
+    }
     const headers = Array.from({ length: maxColumn }, (_, i) => textValue(sheet.header.get(i + 1), strings.text));
     const senderColumns = new Set(headers.flatMap((header, index) => suggested(header) === "constant" ? [index + 1] : []));
     const senderValues = new Map<number, string>();
     if (senderColumns.size) {
       const senderSheet = await readSheet(workbook, part, headerRowNumber, senderColumns);
-      const senderCells = [...senderColumns].flatMap(position => { const cell = senderSheet.sample.get(position); return cell && !cell.formula ? [cell] : []; });
+      const senderCells = [...senderColumns].flatMap(position => { const cell = senderSheet.sample.get(position); return cell && !cell.formula && cell.kind !== "e" ? [cell] : []; });
       const senderStrings = await resolveSharedStrings(workbook, sharedIds(senderCells));
       for (const cell of senderCells) {
         if (cell.kind === "n" && cell.value !== "") {
@@ -60,18 +68,26 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
         } else senderValues.set(cell.column, textValue(cell, senderStrings.text));
       }
     }
-    const previousCounts = new Map<string, number>(), nextCounts = new Map<string, number>();
-    for (const c of previous?.columns ?? []) previousCounts.set(c.header, (previousCounts.get(c.header) ?? 0) + 1);
+    const previousCounts = new Map<string, number>(), nextCounts = new Map<string, number>(), previousByHeader = new Map<string, Draft["columns"][number]>();
+    for (const c of previous?.columns ?? []) { previousCounts.set(c.header, (previousCounts.get(c.header) ?? 0) + 1); previousByHeader.set(c.header, c); }
     for (const name of headers) nextCounts.set(name, (nextCounts.get(name) ?? 0) + 1);
-    const candidates: Candidate[] = [], columns: Draft["columns"] = [];
+    const candidates: Candidate[] = [], columns: Draft["columns"] = [], columnRanges = resolveColumnRanges(sheet.columns, maxColumn);
+    let candidateBytes = 0;
     for (let index = 0; index < headers.length; index++) {
-      const position = index + 1, header = headers[index]!, col = sheet.columns.findLast(item => item.min <= position && position <= item.max);
+      checkInspectionDeadline(deadline);
+      const position = index + 1, header = headers[index]!, col = columnRanges[position];
       const headerCell = sheet.header.get(position), sampleCell = sheet.sample.get(position);
       const headerStyleIndex = headerCell ? headerCell.style ?? 0 : sheet.headerRowStyle ?? col?.style ?? 0;
       const bodyStyleIndex = sampleCell ? sampleCell.style ?? 0 : sheet.sampleRowStyle ?? col?.style ?? 0;
-      const inherited = previousCounts.get(header) === 1 && nextCounts.get(header) === 1 ? previous?.columns.find(old => old.header === header) : undefined;
+      const inherited = previousCounts.get(header) === 1 && nextCounts.get(header) === 1 ? previousByHeader.get(header) : undefined;
       const proposed = inherited?.binding ?? suggested(header) ?? "blank";
-      const value = proposed === "constant" ? inherited?.constantValue ?? senderValues.get(position) ?? null : null;
+      let value = proposed === "constant" ? inherited?.constantValue ?? senderValues.get(position) ?? null : null;
+      if (value !== null && !hasVisibleText(value)) value = null;
+      if (value !== null) {
+        const bytes = Buffer.byteLength(value, "utf8");
+        if (candidateBytes + bytes > inspectionLimits.candidateBytes) value = null;
+        else candidateBytes += bytes;
+      }
       const dateDisplay = proposed === "purchase_order_date" ? dateCandidate(styles.numFormat(bodyStyleIndex)) : null;
       const origin = inherited ? "same_header" : proposed === "constant" && senderColumns.has(position) && value ? "first_data_constant" : suggested(header) ? "header" : "unresolved";
       candidates.push({ position, binding: proposed, constantValue: value, dateDisplay, needsConfirmation: true, origin });

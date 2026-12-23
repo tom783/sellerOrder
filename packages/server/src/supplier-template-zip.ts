@@ -2,6 +2,7 @@ import { crc32 } from "node:zlib";
 import yauzl, { type Entry, type ZipFile } from "yauzl";
 import { ApiError } from "./problem.ts";
 import { templateUploadLimits } from "./supplier-template-upload.ts";
+import { checkInspectionDeadline } from "./supplier-template-budget.ts";
 
 function invalid(code = "TEMPLATE_UNREADABLE") { return new ApiError("VALIDATION_FAILED", { errors: [{ path: "/file", code, message: "양식 파일을 확인해 주세요." }] }); }
 function validateDirectory(file: Buffer) {
@@ -32,8 +33,15 @@ function openZip(buffer: Buffer): Promise<ZipFile> {
 function streamEntry(zip: ZipFile, entry: Entry): Promise<NodeJS.ReadableStream> {
   return new Promise((resolve, reject) => zip.openReadStream(entry, (error, stream) => error || !stream ? reject(invalid()) : resolve(stream)));
 }
-export interface WorkbookZip { zip: ZipFile; entries: Map<string, Entry> }
-export async function scanWorkbook(file: Buffer): Promise<WorkbookZip> {
+export interface WorkbookZip { zip: ZipFile; entries: Map<string, Entry>; deadline: number }
+export function validateZipEntry(name: string, flags: number, method: number, seen: { readonly size: number; has(name: string): boolean }): void {
+  if (seen.size >= templateUploadLimits.zipEntries || seen.has(name) || yauzl.validateFileName(name) || (flags & 1) || ![0, 8].includes(method)) throw invalid();
+}
+export function validateEntryPrefix(prefix: Buffer): void {
+  if (prefix.length === 4 && prefix.readUInt32LE() === 0x04034b50) throw invalid();
+}
+export async function scanWorkbook(file: Buffer, deadline = Number.POSITIVE_INFINITY): Promise<WorkbookZip> {
+  checkInspectionDeadline(deadline);
   if (file.length < 4 || file.readUInt32LE(0) !== 0x04034b50) {
     if (file.includes(Buffer.from("EncryptedPackage", "utf16le"))) throw invalid("TEMPLATE_ENCRYPTED");
     throw new ApiError("FILE_TYPE_UNSUPPORTED");
@@ -45,8 +53,9 @@ export async function scanWorkbook(file: Buffer): Promise<WorkbookZip> {
     await new Promise<void>((resolve, reject) => {
       zip.on("error", () => reject(invalid()));
       zip.on("entry", entry => {
+        try { checkInspectionDeadline(deadline); } catch (error) { return reject(error); }
         const name = entry.fileName;
-        if (entries.size >= templateUploadLimits.zipEntries || entries.has(name) || yauzl.validateFileName(name) || (entry.generalPurposeBitFlag & 1) || ![0, 8].includes(entry.compressionMethod)) return reject(invalid());
+        try { validateZipEntry(name, entry.generalPurposeBitFlag, entry.compressionMethod, entries); } catch (error) { return reject(error); }
         entries.set(name, entry); zip.readEntry();
       });
       zip.once("end", resolve); zip.readEntry();
@@ -55,19 +64,21 @@ export async function scanWorkbook(file: Buffer): Promise<WorkbookZip> {
     if ([...entries.keys()].some(name => /(?:^|\/)vbaProject\.bin$/i.test(name))) throw new ApiError("FILE_TYPE_UNSUPPORTED");
     let total = 0;
     for (const entry of entries.values()) {
+      checkInspectionDeadline(deadline);
       if (entry.fileName.endsWith("/")) continue;
       const stream = await streamEntry(zip, entry);
       let size = 0, checksum = 0, prefix = Buffer.alloc(0);
       for await (const raw of stream as AsyncIterable<Buffer>) {
+        checkInspectionDeadline(deadline);
         const chunk = Buffer.from(raw); size += chunk.length; total += chunk.length;
         if (total > templateUploadLimits.uncompressedBytes) { (stream as NodeJS.ReadableStream & { destroy(): void }).destroy(); throw new ApiError("PAYLOAD_TOO_LARGE"); }
         checksum = crc32(chunk, checksum);
         if (prefix.length < 4) prefix = Buffer.concat([prefix, chunk.subarray(0, 4 - prefix.length)]);
       }
       if (size !== entry.uncompressedSize || (checksum >>> 0) !== (entry.crc32 >>> 0)) throw invalid();
-      if (prefix.length === 4 && prefix.readUInt32LE() === 0x04034b50) throw invalid();
+      validateEntryPrefix(prefix);
     }
-    return { zip, entries };
+    return { zip, entries, deadline };
   } catch (error) { zip.close(); if (error instanceof ApiError) throw error; throw invalid(); }
 }
 export async function readPart(workbook: WorkbookZip, name: string): Promise<Buffer> {

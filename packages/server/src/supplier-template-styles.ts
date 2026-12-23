@@ -2,10 +2,11 @@ import type { SaxesTagPlain } from "saxes";
 import type { Draft } from "./supplier-template.ts";
 import { parseXml } from "./supplier-template-workbook.ts";
 import { invalidWorkbook, type WorkbookZip } from "./supplier-template-zip.ts";
+import { inspectionLimits, RecordBudget } from "./supplier-template-budget.ts";
 
 type CellStyle = Draft["columns"][number]["style"]["header"];
 type Color = { rgb?: string; theme?: number; indexed?: number; tint?: number; auto?: boolean } | null;
-type Font = { name: string; sizePt: number; bold: boolean; italic: boolean; strike: boolean; underline: CellStyle["font"]["underline"]; color: Color; unsupported: boolean };
+type Font = { name?: string; sizePt?: number; bold: boolean; italic: boolean; strike: boolean; underline: CellStyle["font"]["underline"]; color: Color; unsupported: boolean };
 type Fill = { pattern: CellStyle["fill"]["pattern"]; foreground: Color; background: Color; unsupported: boolean };
 type BorderSide = { line: CellStyle["border"]["left"]["line"]; color: Color };
 type Border = { left: BorderSide; right: BorderSide; top: BorderSide; bottom: BorderSide; unsupported: boolean };
@@ -64,23 +65,27 @@ export async function readStyles(workbook: WorkbookZip): Promise<WorkbookStyles>
   if (!workbook.entries.has("xl/styles.xml")) throw styleFailure();
   const fonts: Font[] = [], fills: Fill[] = [], borders: Border[] = [], bases: Xf[] = [], xfs: Xf[] = [];
   const formats = new Map<number, string>();
+  const recordBudgets = new Map(["numFmt", "rgbColor", "font", "fill", "border", "cellXfs", "cellStyleXfs"].map(key => [key, new RecordBudget(inspectionLimits.styleRecords)]));
   let font: Font | undefined, fill: Fill | undefined, border: Border | undefined, xf: Xf | undefined;
   let side: keyof Pick<Border, "left" | "right" | "top" | "bottom"> | undefined, paletteIndex = 0;
   const inPath = (path: string[], name: string) => path.includes(name);
   await parseXml(workbook, "xl/styles.xml", (tag, path) => {
     const name = tag.name;
+    if (["numFmt", "rgbColor", "font", "fill", "border"].includes(name)) recordBudgets.get(name)!.take();
+    if (name === "xf") { const group = inPath(path, "cellXfs") ? "cellXfs" : inPath(path, "cellStyleXfs") ? "cellStyleXfs" : undefined; if (group) recordBudgets.get(group)!.take(); }
     if (name === "numFmt" && inPath(path, "numFmts")) { const id = num(tag, "numFmtId"), format = tag.attributes.formatCode; if (id === undefined || typeof format !== "string") throw styleFailure(); formats.set(id, format); }
     if (name === "rgbColor" && inPath(path, "indexedColors")) { const rgb = tag.attributes.rgb; if (typeof rgb !== "string" || !/^[0-9a-f]{8}$/i.test(rgb)) throw styleFailure(); indexed[paletteIndex++] = rgb.toUpperCase(); }
-    if (name === "font" && inPath(path, "fonts")) font = { name: "", sizePt: 0, bold: false, italic: false, strike: false, underline: "none", color: null, unsupported: false };
+    if (name === "font" && inPath(path, "fonts")) font = { bold: false, italic: false, strike: false, underline: "none", color: null, unsupported: false };
     else if (font) {
-      if (name === "name") font.name = tag.attributes.val ?? "";
-      else if (name === "sz") font.sizePt = num(tag, "val") ?? 0;
+      if (name === "name") font.name = tag.attributes.val || undefined;
+      else if (name === "sz") font.sizePt = num(tag, "val");
       else if (name === "b") font.bold = flag(tag.attributes.val);
       else if (name === "i") font.italic = flag(tag.attributes.val);
       else if (name === "strike") font.strike = flag(tag.attributes.val);
       else if (name === "u") font.underline = (tag.attributes.val ?? "single") as Font["underline"];
       else if (name === "color") font.color = color(tag);
-      else if (["vertAlign", "outline", "shadow", "condense", "extend"].includes(name)) font.unsupported = true;
+      else if (name === "vertAlign") { if (!(["baseline", "0"].includes(tag.attributes.val ?? ""))) font.unsupported = true; }
+      else if (["outline", "shadow", "condense", "extend"].includes(name) && flag(tag.attributes.val)) font.unsupported = true;
     }
     if (name === "fill" && inPath(path, "fills")) fill = { pattern: "none", foreground: null, background: null, unsupported: false };
     else if (fill) {
@@ -110,7 +115,7 @@ export async function readStyles(workbook: WorkbookZip): Promise<WorkbookStyles>
     const base = bases[x.xfId ?? 0], f = fonts[(x.applyFont === false ? base?.fontId : x.fontId ?? base?.fontId) ?? 0], fill = fills[(x.applyFill === false ? base?.fillId : x.fillId ?? base?.fillId) ?? 0], border = borders[(x.applyBorder === false ? base?.borderId : x.borderId ?? base?.borderId) ?? 0];
     if (!f || !fill || !border || f.unsupported || fill.unsupported || border.unsupported || x.unsupported) throw styleFailure();
     const output: CellStyle = {
-      font: { name: f.name, sizePt: f.sizePt, bold: f.bold, italic: f.italic, strike: f.strike, underline: f.underline, colorArgb: resolved(f.color, theme, indexed) },
+      font: { name: f.name ?? fonts[0]?.name ?? "Calibri", sizePt: f.sizePt ?? fonts[0]?.sizePt ?? 11, bold: f.bold, italic: f.italic, strike: f.strike, underline: f.underline, colorArgb: resolved(f.color, theme, indexed) },
       fill: { pattern: fill.pattern, foregroundArgb: fill.pattern === "none" ? null : resolved(fill.foreground, theme, indexed), backgroundArgb: ["none", "solid"].includes(fill.pattern) ? null : resolved(fill.background, theme, indexed) },
       border: Object.fromEntries((["left", "right", "top", "bottom"] as const).map(key => [key, { line: border[key].line, colorArgb: border[key].line === "none" ? null : resolved(border[key].color, theme, indexed) }])) as CellStyle["border"],
       alignment: (x.applyAlignment === false ? base?.alignment : x.alignment ?? base?.alignment) ?? defaults,
