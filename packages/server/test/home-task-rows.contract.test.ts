@@ -27,7 +27,13 @@ const facts: Fact[] = [
   { id: "shared", products: [productA, productB], group: "connection_inventory", urgent: false },
   { id: "only-a", products: [productA], group: "connection_inventory", urgent: false },
 ];
-const productOrder = (a: Product, b: Product) => (b.amount ?? -1) - (a.amount ?? -1) || a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id);
+const scalar = (a: string, b: string) => {
+  const left = Array.from(a.normalize("NFC"), char => char.codePointAt(0)!);
+  const right = Array.from(b.normalize("NFC"), char => char.codePointAt(0)!);
+  for (let i = 0; i < Math.min(left.length, right.length); i++) if (left[i] !== right[i]) return left[i]! - right[i]!;
+  return left.length - right.length;
+};
+const productOrder = (a: Product, b: Product) => (b.amount ?? -1) - (a.amount ?? -1) || scalar(a.name, b.name) || scalar(a.id, b.id);
 // 합성 근거로만 표시줄의 기대 결과를 계산한다. 실제 공급자 구현이 아니다.
 function rows(input: Fact[], q = ""): S["HomeTaskRow"][] {
   const grouped = new Map<string, S["HomeTaskRow"]>();
@@ -45,7 +51,7 @@ function rows(input: Fact[], q = ""): S["HomeTaskRow"][] {
       matchedProductName: q && matches[0]!.id !== representative.id ? matches[0]!.name : null,
       taskCount: 1, urgent: fact.urgent, sortRevenue: representative.amount === null ? null : { currency: "KRW", amount: representative.amount } });
   }
-  return [...grouped.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.sortRevenue?.amount ?? -1) - (a.sortRevenue?.amount ?? -1) || a.displayName.localeCompare(b.displayName, "ko") || a.id.localeCompare(b.id));
+  return [...grouped.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.sortRevenue?.amount ?? -1) - (a.sortRevenue?.amount ?? -1) || scalar(a.displayName, b.displayName) || scalar(a.id, b.id));
 }
 
 describe("홈 표시줄과 확인 상태 계약", () => {
@@ -74,6 +80,13 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(new Set(pages.flat().map(row => row.id)).size).toBe(103);
     expect(pages.flat().filter(row => row.kind === "shared")).toHaveLength(1);
     expect(pages.flat().reduce((sum, row) => sum + row.taskCount, 0) + 1).toBe(104); // 상품과 무관한 일 한 건
+  });
+  it("판매 금액 제공 전에는 모든 금액을 비우고 이름순으로 대표를 고른다", () => {
+    const withoutRevenue = facts.map(fact => ({ ...fact, products: fact.products.map(product => ({ ...product, amount: null })) }));
+    const shared = rows(withoutRevenue).find(row => row.kind === "shared")!;
+    expect(shared.displayName).toBe("배");
+    expect(shared.sortRevenue).toBeNull();
+    expect(rows(withoutRevenue).every(row => row.sortRevenue === null)).toBe(true);
   });
   it("확인 진행·실패·재확인에서는 숫자가 없지만 이미 확인된 줄은 보존한다", () => {
     for (const state of ["checking", "failed", "checking"] as const) {
@@ -135,5 +148,13 @@ describe("발주 준비와 재고의 처리 단위", () => {
     expect(eligible(["supply_connection"])).toBe(false);
     expect(eligible([])).toBe(true);
     expect(new Set(["own", "trading_partner"]).size).toBe(2); // 원인 둘을 한 품절 줄에 보존
+  });
+  it("판매 중지·삭제만 제외하며 상태 불명과 일시 품절을 판매 중으로 본다", () => {
+    const selling = (states: string[], directLinked: boolean) => states.length ? states.some(state => !["stopped", "deleted"].includes(state)) : directLinked;
+    expect(selling(["stopped", "unknown"], false)).toBe(true);
+    expect(selling(["temporary_sold_out"], false)).toBe(true);
+    expect(selling(["stopped", "deleted"], true)).toBe(false);
+    expect(selling([], true)).toBe(true);
+    expect(selling([], false)).toBe(false);
   });
 });

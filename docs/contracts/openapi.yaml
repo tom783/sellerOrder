@@ -32734,7 +32734,7 @@ components:
           anyOf:
           - {$ref: '#/components/schemas/Money'}
           - {type: 'null'}
-          description: 최초 snapshot의 대표 상품 최근 30일 판매 금액. 미확인은 null이며 확인된 0과 다르다.
+          description: 최초 snapshot의 대표 상품 최근 30일 판매 금액. 미확인은 null이며 확인된 0과 다르다. T277-95 제공 전에는 확인된 0도 포함해 모든 줄을 null로 둔다.
       allOf:
       - if: {properties: {kind: {const: shared}}, required: [kind]}
         then:
