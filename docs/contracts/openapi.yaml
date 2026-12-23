@@ -21175,6 +21175,8 @@ paths:
         correctedCodeRequiresNewKey: true
       x-invitation-guards:
         eligibleState: 초대대기
+        beforeMutation: true
+        invalidStateCreatesReceipt: false
         acceptedState: 연결됨
         revokedState: 초대거둠
         rejectedState: 초대거절됨
@@ -21240,6 +21242,8 @@ paths:
         correctedCodeRequiresNewKey: true
       x-invitation-guards:
         eligibleState: 초대대기
+        beforeMutation: true
+        invalidStateCreatesReceipt: false
         deadlineCheckedAfterLock: true
         wrongCode: {status: 422, code: VALIDATION_FAILED, commitFailureCount: true, remainingHeader: X-Confirmation-Attempts-Remaining}
         fifthWrongCode: {status: 409, code: INVALID_TRANSITION, commitFailureCount: true}

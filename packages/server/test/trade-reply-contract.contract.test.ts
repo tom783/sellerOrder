@@ -126,7 +126,7 @@ describe("R248 초대 거절 계약 초안", () => {
     for (const op of [accept, reject]) {
       expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }, { SignupSession: [], SignupCsrf: [] }]);
       expect(op["x-idempotency"]).toMatchObject({ scope: "authenticated_user + invitation + key", codeComparedOnReplay: false, correctedCodeRequiresNewKey: true, differentActionConflict: "IDEMPOTENCY_KEY_REUSED" });
-      expect(op["x-invitation-guards"]).toMatchObject({ successfulReplayAuthority: "original_receipt_seller_current_owner", otherSellerOrLostAuthority: "terminal_invitation_response", replayComparesCode: false,
+      expect(op["x-invitation-guards"]).toMatchObject({ beforeMutation: true, invalidStateCreatesReceipt: false, successfulReplayAuthority: "original_receipt_seller_current_owner", otherSellerOrLostAuthority: "terminal_invitation_response", replayComparesCode: false,
         wrongCode: { status: 422, code: "VALIDATION_FAILED", commitFailureCount: true, remainingHeader: "X-Confirmation-Attempts-Remaining" },
         fifthWrongCode: { status: 409, code: "INVALID_TRANSITION", commitFailureCount: true } });
       expect(op.responses["422"].headers["X-Confirmation-Attempts-Remaining"].schema).toMatchObject({ type: "integer", minimum: 1, maximum: 4 });
