@@ -1,6 +1,6 @@
 import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
-import { digest, kstPeriod, type ReadQuery } from "./read-request.ts";
+import { digest, kstPeriod, scalarCompare, type ReadQuery } from "./read-request.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { ReadSnapshotRepository } from "./read-snapshot.ts";
@@ -41,21 +41,32 @@ export class ReadProvider {
     let candidates: FrozenProduct[] = frozen ? await context.tx.selectFrom("read_snapshot_product_list_items").selectAll()
       .where("seller_id", "=", context.sellerId).where("snapshot_id", "=", selection.root.id).where(position, ">", String(selection.after)).orderBy(position).limit(query.limit + 1).execute()
       : await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
+    const snapshotProductIds = new Set(candidates.map(row => row.product_id));
     const tasks = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).execute();
-    const dispatches = await context.tx.selectFrom("read_snapshot_dispatch_items").select(["product_id"]).where("snapshot_id", "=", selection.root.id).execute();
+    const dispatches = await context.tx.selectFrom("read_snapshot_dispatch_items as i").innerJoin("read_snapshot_dispatches as d", join => join.onRef("d.snapshot_id", "=", "i.snapshot_id").onRef("d.batch_id", "=", "i.batch_id"))
+      .select(["i.product_id", "i.order_item_id", "i.batch_id", "d.sent"]).where("i.snapshot_id", "=", selection.root.id).execute();
     if (query.q) candidates = candidates.filter(p => p.normalized_name.includes(query.q!));
-    if (query.salesChannel && !frozen) candidates = candidates.filter(p => facts.products.find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
+    if (query.salesChannel && !frozen) candidates = candidates.filter(p => [...facts.products, ...facts.archivedProducts].find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
     if (query.homeFilter) {
       const ids = query.homeFilter === "today_dispatch" ? new Set(dispatches.flatMap(d => d.product_id ? [d.product_id] : []))
         : new Set(tasks.filter(t => query.homeFilter === "urgent" ? t.urgent : !t.urgent).flatMap(t => t.product_ids));
       candidates = candidates.filter(p => ids.has(p.product_id));
     }
-    const total = candidates.length, page = candidates.filter(p => safeInteger(p[position]) > selection.after).slice(0, query.limit + 1), hasMore = page.length > query.limit;
-    const visible = page.slice(0, query.limit);
+    const counts = new Map<string, { toSend: number; sent: number }>();
+    for (const row of dispatches) if (row.product_id) {
+      const count = counts.get(row.product_id) ?? { toSend: 0, sent: 0 };
+      count[row.sent ? "sent" : "toSend"]++; counts.set(row.product_id, count);
+    }
+    if (query.dispatchOrder) candidates.sort((a, b) => Number((counts.get(b.product_id)?.toSend ?? 0) > 0) - Number((counts.get(a.product_id)?.toSend ?? 0) > 0)
+      || scalarCompare(a.product_name.normalize("NFC"), b.product_name.normalize("NFC")) || scalarCompare(a.product_id, b.product_id));
+    const total = candidates.length;
+    const ranked = candidates.map((row, index) => ({ row, position: query.dispatchOrder ? index + 1 : safeInteger(row[position]) }));
+    const page = ranked.filter(p => p.position > selection.after).slice(0, query.limit + 1), hasMore = page.length > query.limit;
+    const visibleRanked = page.slice(0, query.limit), visible = visibleRanked.map(p => p.row);
     const revenue = frozen ? null : await this.source.revenue(context, facts, selection.period, visible.map(p => p.product_id), query.salesChannel);
     const workPeriod = { ...kstPeriod(selection.root.as_of.toISOString()), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const items: S["Product"][] = visible.map(row => {
-      const current = facts.products.find(p => p.id === row.product_id);
+      const current = [...facts.products, ...facts.archivedProducts].find(p => p.id === row.product_id);
       if (!current) throw new ApiError("INVALID_CURSOR");
       return { id: row.product_id, revision: current.revision, name: row.product_name, thumbnailUrl: null, optionCount: current.optionCount,
         salesChannels: current.channels, todoCount: "todo_count" in row ? safeInteger(row.todo_count) : current.todoCount, urgentCount: "urgent_count" in row ? safeInteger(row.urgent_count) : current.urgentCount,
@@ -64,19 +75,26 @@ export class ReadProvider {
         ...(selection.sort === "work_priority" ? { workSortRevenue: restoredRevenue(row.work_revenue, workPeriod, selection.root.as_of.toISOString()) } : {}) };
     });
     const result: S["ProductPage"] = { items, asOf: frozen ? selection.root.as_of.toISOString() : facts.asOf, hasMore,
-      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)![position])) : null,
+      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visibleRanked.at(-1)!.position) : null,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root),
       ...(selection.sort === "work_priority" ? { workSort: { sort: "work_priority", period: workPeriod } } : {}) };
     if (query.homeFilter) {
       const dataset = query.homeFilter === "today_dispatch" ? "dispatches" : "tasks";
       const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).execute();
-      const complete = records.every(r => r.state === "complete"), any = records.some(r => r.state !== "uncollected");
+      const missingProduct = query.homeFilter === "today_dispatch" && dispatches.some(row => row.product_id === null || !snapshotProductIds.has(row.product_id));
+      const complete = !missingProduct && records.every(r => r.state === "complete"), any = records.some(r => r.state !== "uncollected");
       const coverage: Coverage = { state: complete ? "complete" : any ? "partial" : "uncollected", asOf: complete ? selection.root.as_of.toISOString() : null, stale: records.some(r => r.stale) || !complete };
       const taskRecord = records.find(r => r.dataset === "tasks");
       const taskCoverage: Coverage = taskRecord ? { state: taskRecord.state, asOf: taskRecord.observed_as_of?.toISOString() ?? null, stale: taskRecord.stale } : coverage;
       const unrelated = tasks.filter(t => t.relation === "unrelated" && (query.homeFilter === "urgent" ? t.urgent : !t.urgent)).length;
       result.homeSelection = { filter: query.homeFilter, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), date: new Date(selection.root.as_of.getTime() + 9 * 3_600_000).toISOString().slice(0, 10),
         coverage: coverage.state, total: observed(total, coverage), unrelatedTodos: query.homeFilter === "today_dispatch" ? null : observed(unrelated, taskCoverage) };
+      if (query.homeFilter === "today_dispatch") for (const item of result.items) {
+        const count = counts.get(item.id)!;
+        const value = observed(count.toSend + count.sent, coverage);
+        item.homeDispatch = { counts: { date: result.homeSelection.date, state: value.state, total: value.value,
+          toSend: value.state === "known" ? count.toSend : null, sent: value.state === "known" ? count.sent : null, asOf: value.asOf, stale: value.stale }, salesAmount: null };
+      }
     }
     return result;
   }

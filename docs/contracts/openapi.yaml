@@ -2129,6 +2129,11 @@ paths:
         required: false
         schema: {$ref: '#/components/schemas/HomeFilter'}
         description: DEC-039 단일 조건. q·기존 상품 필터와 AND 적용하고 전체 모집단에서 고유 상품을 고른 뒤 기존 sort로 정렬·페이지화한다. 생략은 기존 동작이며 해제/조건 변경 시 cursor 없이 다시 요청한다. 긴급·남은 할 일은 HomeTask 처리 줄의 전체 상품 연관, 오늘 발주는 KST 오늘 차수의 포함 상품주문(보낼·보냄 모두)에 근거한다. 표시 배열100개/현재 페이지/집계 숫자로 상품 집합을 역산하지 않는다.
+      - name: dispatchOrder
+        in: query
+        required: false
+        schema: {type: string, enum: [priority]}
+        description: today_dispatch 전용이며 sort 또는 salesChannel과 함께 보내면400 BAD_REQUEST다. 보낼 것이 남은 상품 먼저, 현재 금액 공급 전에는 이름과 ID 순이다. 공급 연결 뒤에는 각 묶음에서 고정 최근30일 확인 판매 금액 내림차순, 전액 미상 뒤, 이름·ID 순이다. 정렬 후 페이지 절단하며 cursor는 이 선택에 결합한다. 기존 sort만 쓰는 호출은 기존 순서를 유지한다.
       - $ref: '#/components/parameters/HomeSnapshot'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
@@ -26089,6 +26094,9 @@ components:
         workSortRevenue:
           $ref: '#/components/schemas/Revenue'
           description: listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다.
+        homeDispatch:
+          $ref: '#/components/schemas/HomeProductDispatch'
+          description: homeFilter=today_dispatch의 각 상품에서 필수. 자체 출고 차수는 제외하며 다른 조회에서는 생략한다.
         lastCheckedAt:
           anyOf:
           - type: string
@@ -32427,6 +32435,8 @@ components:
         unrelatedUrgent: {$ref: '#/components/schemas/CountObservation'}
         unrelatedRemaining: {$ref: '#/components/schemas/CountObservation'}
         todayDispatch: {$ref: '#/components/schemas/TodayDispatchCounts'}
+        unknownSendOrderCount: {$ref: '#/components/schemas/CountObservation', description: 보낼 차수 중 방식 또는 경로 미확인인 고유 상품주문 수. 자체 출고는 제외하며 수집 미확인은 값 없음이다. 새 공급자는 필수다.}
+        reviewSendOrderCount: {$ref: '#/components/schemas/CountObservation', description: 검토대기·review·system 차수의 포함 상품주문 전체 수. 미확인 차수는 제외하고 확인된 합을 반환한다. 수집 미확인은 값 없음이며 확인된0과 다르다. 같은 homeSnapshot 차수 전체에서 계산한다. 새 공급자는 필수다.}
         connectionSummary: {$ref: '#/components/schemas/ListingConnectionSummary'}
         automaticProductCount:
           $ref: '#/components/schemas/CountObservation'
@@ -32873,15 +32883,69 @@ components:
         else:
           properties: {unrelatedTodos: {$ref: '#/components/schemas/CountObservation'}}
       description: homeFilter 지정 시 새 공급자에서 필수. total은 검색 q와 기존 상품 필터를 AND 적용한 조건 안의 중복 없는 상품 수이며 처리 줄 수·영향 주문 수와 다르다. unrelatedTodos는 검색과 독립인 summary의 해당 seller 전체 값이고 today_dispatch에서는 비표시이므로 null이다. 확인된 0의 줄만 숨기며 미확인을 0으로 숨기지 않는다. date와 이 객체의 asOf는 최초 home snapshot 기준으로 표시 from/to와 독립이다. listProducts의 표시 매출·ProductPage.asOf는 현재 요청의 읽기이며 여기의 asOf로 소급하지 않는다. 구 응답의 필드 생략은 미지원이며 빈 결과가 아니다.
+    HomeProductDispatch:
+      type: object
+      additionalProperties: false
+      required: [counts, salesAmount]
+      properties:
+        counts: {$ref: '#/components/schemas/TodayDispatchCounts'}
+        salesAmount:
+          anyOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+          description: 오늘 발주 표시줄의 고정 최근30일 판매 금액. 현재 공급 전에는 모든 줄에서 null이며 기존 표시 기간 Revenue와 다르다.
+      description: 동일 homeSnapshot의 상품별 차수 포함 상품주문 수. 자체 출고 차수는 오늘 발주의 총수·보낼/보냄·상품 및 차수 목록 전체에서 제외하고 보관 상품은 포함한다. 상품 매핑이 빠진 포함 주문은 전체 차수 합계에는 남기고 목록 coverage를 partial로 한다.
+    HomeDispatchBatch:
+      type: object
+      additionalProperties: false
+      required: [id, revision, supplierId, supplierName, scheduledAt, state, channel, includedCount, excludedCount, lines, confirmationDueAt, deliveredAt, confirmedAt, lockedAt, expiresAt, previewFileId, deliveryEvidence, previewBatchRevision]
+      properties:
+        id: {$ref: '#/components/schemas/Batch/properties/id'}
+        revision: {$ref: '#/components/schemas/Batch/properties/revision'}
+        supplierId: {$ref: '#/components/schemas/Batch/properties/supplierId'}
+        supplierName: {$ref: '#/components/schemas/Batch/properties/supplierName'}
+        scheduledAt: {$ref: '#/components/schemas/Batch/properties/scheduledAt'}
+        state: {$ref: '#/components/schemas/Batch/properties/state'}
+        channel: {type: string, enum: [portal_notification, email_file, supplier_platform, kakao_link, kakao_excel, manual, trade_link, self, unknown], description: 홈 차수 읽기에서만 저장된 trade_link·self를 추가하고 기존 열거 밖의 값은 unknown이다. 기존 Batch.channel은 변경하지 않는다.}
+        includedCount: {$ref: '#/components/schemas/Batch/properties/includedCount'}
+        excludedCount: {$ref: '#/components/schemas/Batch/properties/excludedCount'}
+        lines: {$ref: '#/components/schemas/Batch/properties/lines'}
+        confirmationDueAt: {$ref: '#/components/schemas/Batch/properties/confirmationDueAt'}
+        deliveredAt: {$ref: '#/components/schemas/Batch/properties/deliveredAt'}
+        confirmedAt: {$ref: '#/components/schemas/Batch/properties/confirmedAt'}
+        lockedAt: {$ref: '#/components/schemas/Batch/properties/lockedAt'}
+        expiresAt: {$ref: '#/components/schemas/Batch/properties/expiresAt'}
+        previewFileId: {$ref: '#/components/schemas/Batch/properties/previewFileId'}
+        deliveryEvidence: {$ref: '#/components/schemas/Batch/properties/deliveryEvidence'}
+        previewBatchRevision: {$ref: '#/components/schemas/Batch/properties/previewBatchRevision'}
+        previewTemplateSelection: {$ref: '#/components/schemas/Batch/properties/previewTemplateSelection'}
+        frozenTemplateSelection: {$ref: '#/components/schemas/Batch/properties/frozenTemplateSelection'}
+      description: 기존 Batch의 홈 전용 투영. 기존 channel 값의 의미는 유지하며 새 원천값은 이 응답에만 표현한다.
     HomeDispatchRow:
       type: object
       additionalProperties: false
       required: [batch, includedOrderCount, deliveryState]
       properties:
-        batch: {$ref: '#/components/schemas/Batch'}
+        batch: {$ref: '#/components/schemas/HomeDispatchBatch'}
         includedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991}
         deliveryState: {type: string, enum: [to_send, sent]}
-      description: 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다.
+        sendMode:
+          type: string
+          enum: [review, automatic, unknown]
+          description: 새 공급자의 필수 차수별 발송 방식. purchase_orders.mode_snapshot이 정확히 review 또는 automatic이면 그 값, 나머지는 unknown이다. 공급처 현재 설정으로 대체하지 않는다. 현재 home snapshot에는 저장되지 않아 요청시점 값이며 원본 생성 직후 고정 강제는 R210 선행 작업이다. 기존 응답의 생략은 미지원이다.
+        deliveryMethod:
+          type: string
+          enum: [system, manual_file, self, unknown]
+          description: purchase_orders.channel_snapshot이 trade_link면 system, manual이면 manual_file, self면 self, 그 밖은 unknown이다. 실행 시도 채널이나 현재 공급처 설정을 사용하지 않는다. 자체 출고는 R216에 따라 오늘 발주 차수 모집단에서 제외한다. 현재 원본은 동결 전 변경될 수 있어 같은 homeSnapshot에서도 이 값과 합계가 바뀔 수 있으며 읽기 snapshot 전환은 후속 작업이다. 새 공급자는 필수다.
+      allOf:
+      - if:
+          properties: {deliveryState: {const: sent}}
+          required: [deliveryState]
+        then:
+          properties: {batch: {properties: {deliveredAt: {type: string, format: date-time}}}}
+        else:
+          properties: {batch: {properties: {deliveredAt: {type: 'null'}}}}
+      description: 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. to_send의 표시 시각은 scheduledAt, sent는 deliveredAt이며 공급처 확인 시각과 다르다. 펼친 보낸 차수는 supplierId·supplierName·deliveredAt·includedOrderCount를 쓴다. includedOrderCount는 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. 현재 유효한 전달 성공은 재전송 대기라도 sent다.
     HomeDispatchPage:
       type: object
       additionalProperties: false
@@ -32895,6 +32959,8 @@ components:
         coverage: {$ref: '#/components/schemas/HomeCoverage'}
         total: {$ref: '#/components/schemas/CountObservation', description: 오늘 대상 차수 수. 상품주문 수는 todayDispatch로 따로 반환한다.}
         todayDispatch: {$ref: '#/components/schemas/TodayDispatchCounts'}
+        unknownSendOrderCount: {$ref: '#/components/schemas/CountObservation', description: 보낼 차수 중 방식 또는 경로 미확인인 고유 상품주문 수. 자체 출고는 제외하며 수집 미확인은 값 없음이다. 새 공급자는 필수다.}
+        reviewSendOrderCount: {$ref: '#/components/schemas/CountObservation', description: HomeSummary와 같은 전체 snapshot의 버튼 대상 상품주문 수. 페이지와 독립이며 미확인은 값 없음이다. 새 공급자는 필수다.}
       allOf:
       - if:
           properties: {coverage: {const: complete}}

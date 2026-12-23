@@ -11,6 +11,7 @@ export const isUrgent = (row: Row<"exceptions">): boolean => row.state === "ê¸´ê
 
 export interface SourceFacts {
   asOf: string; visibility: Buffer; products: ProductFact[];
+  archivedProducts: ProductFact[];
   options: Row<"sale_options">[]; listings: Row<"sales_listings">[]; sources: Row<"sales_sources">[];
   mappings: Row<"mapping_rules">[]; connections: Row<"channel_connections">[];
   exceptions: Row<"exceptions">[]; targets: Row<"exception_targets">[];
@@ -92,7 +93,7 @@ export class ReadSourceRepository {
     }
     const definitionById = new Map(definitions.map(d => [d.id, d])), slotsBySchedule = new Map<string, Set<string>>();
     for (const slot of schedule) { const times = slotsBySchedule.get(slot.schedule_id) ?? new Set<string>(); times.add(slot.local_time.slice(0, 5)); slotsBySchedule.set(slot.schedule_id, times); }
-    const catalog: ProductFact[] = activeProducts.map(p => {
+    const catalog: ProductFact[] = products.map(p => {
       const ownOptions = optionsByProduct.get(p.id) ?? [];
       const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
       const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
@@ -103,7 +104,7 @@ export class ReadSourceRepository {
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });
-    return { asOf, visibility, products: catalog.filter(p => productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
+    return { asOf, visibility, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
       mappings: activeMappings, connections, exceptions, targets, coverage };
   }
 

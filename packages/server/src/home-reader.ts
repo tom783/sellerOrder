@@ -64,6 +64,8 @@ export class HomeReader {
     };
     const dispatches = await context.tx.selectFrom("read_snapshot_dispatches").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("scheduled_at").orderBy("batch_id").execute();
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
+    const dispatchSources = dispatches.length ? await context.tx.selectFrom("purchase_orders").select(["id", "mode_snapshot", "channel_snapshot"])
+      .where("seller_id", "=", context.sellerId).where("id", "in", dispatches.map(row => row.batch_id)).execute() : [];
     const batches = await this.dashboard.batches(context, [...new Set([...dispatches.map(b => b.batch_id), ...rows.filter(t => t.target_kind === "batch").map(t => t.target_id!)])]);
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.state,
@@ -72,7 +74,14 @@ export class HomeReader {
       dispatches: dispatches.map(row => {
         const batch = batches.find(b => b.id === row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = items.filter(i => i.batch_id === row.batch_id);
-        return { batch: { ...batch, scheduledAt: row.scheduled_at.toISOString(), state: row.batch_state as S["Batch"]["state"], deliveredAt: row.delivered_at?.toISOString() ?? null,
+        const source = dispatchSources.find(value => value.id === row.batch_id);
+        if (!source) throw new ApiError("INVALID_CURSOR");
+        const mode = source.mode_snapshot, channel = source.channel_snapshot;
+        const deliveryMethod = channel === "trade_link" ? "system" : channel === "manual" ? "manual_file" : channel === "self" ? "self" : "unknown";
+        const supportedChannels: readonly string[] = ["portal_notification", "email_file", "supplier_platform", "kakao_link", "kakao_excel", "manual", "trade_link", "self"];
+        const projectedChannel = (supportedChannels.includes(channel) ? channel : "unknown") as S["HomeDispatchBatch"]["channel"];
+        return { sendMode: mode === "review" || mode === "automatic" ? mode : "unknown" as const, deliveryMethod,
+          batch: { ...batch, channel: projectedChannel, scheduledAt: row.scheduled_at.toISOString(), state: row.batch_state as S["Batch"]["state"], deliveredAt: row.delivered_at?.toISOString() ?? null,
           lines: batch.lines.map(line => ({ ...line, included: included.some(i => i.order_item_id === line.orderItemId) })) },
           orders: included.map(i => ({ id: i.order_item_id, productId: i.product_id, included: true, moved: false })) };
       }) });
@@ -82,7 +91,8 @@ export class HomeReader {
 
   async summary(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeSummary"]> {
     const selection = await this.snapshots.select(context, facts, query);
-    return (await this.model(context, facts, selection)).model.summary();
+    const { model } = await this.model(context, facts, selection);
+    return { ...model.summary(), reviewSendOrderCount: model.reviewSendOrderCount(), unknownSendOrderCount: model.unknownSendOrderCount() };
   }
   async tasks(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeTaskPage"]> {
     const selection = await this.snapshots.select(context, facts, query), { model, tasks } = await this.model(context, facts, selection);
@@ -97,7 +107,7 @@ export class HomeReader {
     const selection = await this.snapshots.select(context, facts, query), { model } = await this.model(context, facts, selection);
     const all = model.dispatches, page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = await this.coverage(context, selection, "dispatches");
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, total: observed(all.length, coverage), todayDispatch: model.summary().todayDispatch,
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, total: observed(all.length, coverage), todayDispatch: model.summary().todayDispatch, reviewSendOrderCount: model.reviewSendOrderCount(), unknownSendOrderCount: model.unknownSendOrderCount(),
       items: visible.map(r => r.row), hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async sales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeProductSalesPage"]> {

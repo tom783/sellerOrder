@@ -6,6 +6,19 @@ const prior = JSON.parse(readFileSync(new URL("./home-t277-116-prior.json", impo
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.
 export function projectHome116(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), schemas = api.components.schemas;
+  // T277-122의 opt-in 정렬과 추가 상품 필드만 제거해 이전 계약의 나머지를 비교한다.
+  delete schemas.Product.properties.homeDispatch;
+  delete schemas.HomeProductDispatch;
+  delete schemas.HomeDispatchRow.allOf;
+  delete schemas.HomeDispatchRow.properties.sendMode;
+  delete schemas.HomeDispatchRow.properties.deliveryMethod;
+  schemas.HomeDispatchRow.properties.batch = { $ref: "#/components/schemas/Batch" };
+  delete schemas.HomeDispatchBatch;
+  delete schemas.HomeSummary.properties.reviewSendOrderCount;
+  delete schemas.HomeDispatchPage.properties.reviewSendOrderCount;
+  delete schemas.HomeSummary.properties.unknownSendOrderCount;
+  delete schemas.HomeDispatchPage.properties.unknownSendOrderCount;
+  api.paths["/products"].get.parameters = api.paths["/products"].get.parameters.filter((param: { name?: string }) => param.name !== "dispatchOrder");
   const summary = schemas.HomeSummary;
   delete summary.properties.taskCheckState;
   delete summary.properties.automaticProductCount;

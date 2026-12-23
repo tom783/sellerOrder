@@ -227,6 +227,38 @@ describe("100개 초과 전체 집합·KST 오늘 차수", () => {
     expect(retry.deliveryState).toBe("sent");
     expect(retry.batch.deliveredAt).not.toBeNull();
   });
+  it("오늘 발주 표시줄의 상품별 건수와 실제 전송 시각 계약을 검증한다", () => {
+    const row = { counts: summary.todayDispatch, salesAmount: null };
+    check("HomeProductDispatch", row);
+    check("HomeProductDispatch", { ...row, salesAmount: { amount: 3000, currency: "KRW" } });
+    check("HomeProductDispatch", { ...row, salesAmount: { amount: -1, currency: "KRW" } }, false);
+    const sent = dispatchPage().items[1]!;
+    check("HomeDispatchRow", { ...sent, batch: { ...sent.batch, deliveredAt: null } }, false);
+    const pending = dispatchPage().items[0]!;
+    check("HomeDispatchRow", { ...pending, batch: { ...pending.batch, deliveredAt: asOf } }, false);
+    const params = api.paths["/products"].get.parameters.find((value: { name?: string }) => value.name === "dispatchOrder");
+    expect(params.schema.enum).toEqual(["priority"]);
+  });
+  it("차수별 발송 방식은 review·automatic·unknown만 허용하고 구 응답은 계속 읽는다", () => {
+    const row = dispatchPage().items[0]!;
+    for (const sendMode of ["review", "automatic", "unknown"]) check("HomeDispatchRow", { ...row, sendMode });
+    check("HomeDispatchRow", { ...row, sendMode: "manual" }, false);
+    const legacy = { ...row }; delete legacy.sendMode;
+    check("HomeDispatchRow", legacy);
+  });
+  it("버튼 집계는 확인된0과 미확인을 구별하고 새 전달 경로는 기존 채널과 분리한다", () => {
+    const page = dispatchPage(), row = page.items[0]!;
+    for (const deliveryMethod of ["system", "manual_file", "self", "unknown"]) check("HomeDispatchRow", { ...row, deliveryMethod });
+    check("HomeDispatchRow", { ...row, deliveryMethod: "manual" }, false);
+    check("HomeDispatchPage", { ...page, reviewSendOrderCount: known(0) });
+    check("HomeDispatchPage", { ...page, reviewSendOrderCount: uncollected });
+    check("HomeDispatchPage", { ...page, reviewSendOrderCount: { ...known(0), value: null } }, false);
+    check("HomeSummary", { ...summary, reviewSendOrderCount: uncollected });
+    for (const channel of ["trade_link", "self", "unknown"]) {
+      check("HomeDispatchRow", { ...row, batch: { ...row.batch, channel } });
+      check("Batch", { ...row.batch, channel }, false);
+    }
+  });
 });
 
 describe("관측 상태와 schema 경계", () => {
