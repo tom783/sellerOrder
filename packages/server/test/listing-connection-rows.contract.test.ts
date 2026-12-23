@@ -211,7 +211,8 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const prior = oldHome116();
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getSellerBusinessName")).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
@@ -220,13 +221,35 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });
     delete compatible["x-product-list-snapshot-contract"];
     // T277-128의 별도 설정 경로와 명시적으로 바뀐 이름 계약을 제외하고 기존 R163 wire를 비교한다.
+    delete compatible.paths["/batches/{batchId}/handoff-file"];
+    delete compatible.paths["/batches/{batchId}/handoff-resolution"];
+    delete compatible.components.schemas.BatchHandoffResolution;
+    delete compatible.components.schemas.Batch.properties.manualHandoff;
+    delete compatible.components.schemas.Batch.properties.deliveryPresentation;
+    delete compatible.components.schemas.Claim.properties.approvalGuidanceWithheld;
+    delete compatible["x-manual-handoff-contract"];
+    compatible.components.schemas.Exception.allOf = compatible.components.schemas.Exception.allOf.filter((entry: { if?: { properties?: { kind?: { enum?: string[] } } } }) => !entry.if?.properties?.kind?.enum?.includes("file_delivery_required"));
+    compatible.paths["/batches/{batchId}/retry"].post["x-guard"] = compatible.paths["/batches/{batchId}/retry"].post["x-guard"].replace("받은 파일 취소 물음 중 PO-08은 409 INVALID_TRANSITION으로 거부한다. ", "");
+    delete compatible.paths["/batches/{batchId}/basic-order-file"].get["x-screen-ids"];
+    delete compatible.paths["/batches/{batchId}/basic-order-file"].get["x-error-codes"];
+    compatible.paths["/batches/{batchId}/basic-order-file"].get.parameters = compatible.paths["/batches/{batchId}/basic-order-file"].get.parameters.filter((p: { name?: string }) => p.name !== "fileId");
+    delete compatible.paths["/batches/{batchId}/delivered"].post["x-error-codes"];
+    compatible.paths["/batches/{batchId}/delivered"].post["x-state-transitions"][0].condition = "같은 판매자·차수·동결 기본 파일의 다운로드 감사 기록";
+    compatible.paths["/batches/{batchId}/delivered"].post.responses["200"].headers["Idempotency-Replayed"].schema = { type: "boolean" };
+    compatible["x-screen-operations"]["SCR-06"] = compatible["x-screen-operations"]["SCR-06"].filter((name: string) => !["prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name));
+    delete compatible.paths["/claims/{claimId}/manual-message"];
+    delete compatible.paths["/claims/{claimId}/manual-delivered"];
+    delete compatible.components.schemas.ClaimManualMessage;
+    compatible["x-screen-operations"]["SCR-08"] = compatible["x-screen-operations"]["SCR-08"].filter((name: string) => !["getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name));
     delete compatible.paths["/seller/business-name"];
     delete compatible.components.schemas.SellerBusinessName;
     delete compatible.components.schemas.SellerBusinessNameUpdate;
-    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getSellerBusinessName");
+    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name));
     compatible.components.schemas.TradeConnection.properties.otherSellerName.type = "string";
     delete compatible.components.schemas.TradeConnection.properties.otherSellerName.minLength;
     delete compatible.components.schemas.TradeConnection.properties.otherSellerName.maxLength;
+    expect(api.components.schemas.PortalAccess.properties.sellerName).toMatchObject({ type: ["string", "null"], "x-db-source": "sellers.business_name(인증 뒤)" });
+    expect(api.components.schemas.PortalBatch.properties.sellerName).toMatchObject({ type: ["string", "null"], "x-db-source": "인증된 seller_id → sellers.business_name" });
     compatible.components.schemas.PortalAccess.properties.sellerName.type = "string";
     compatible.components.schemas.PortalAccess.properties.sellerName["x-db-source"] = "sellers.name(인증 뒤)";
     compatible.components.schemas.PortalBatch.properties.sellerName.type = "string";

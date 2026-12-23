@@ -553,6 +553,33 @@ export interface components {
             confirmedAt: string | null;
             lockedAt: string | null;
             expiresAt: string | null;
+            /**
+             * @description file_delivery_required는 직접 파일 전달 대기, delivery_failed는 실제 연결 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @enum {string}
+             */
+            deliveryPresentation?: "file_delivery_required" | "delivery_failed";
+            /** @description 직접 전달 상태의 계산 결과. 취소 물음과 승인 안내 보류는 저장 상태를 추가하지 않고 현재 판·주문에서 계산한다. */
+            manualHandoff?: {
+                /**
+                 * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
+                 * @constant
+                 */
+                kind: "file_delivery_required";
+                /**
+                 * Format: date-time
+                 * @description 해당 발주의 예정 시각.
+                 */
+                dueAt: string;
+                /**
+                 * Format: date-time
+                 * @description 발주 시각 30분 전과 판매처 발송 기한 당일 15시 중 이른 때. 취소 물음이 있으면 클레임 기한 4시간 전도 비교한다.
+                 */
+                urgentAt: string;
+                currentFileId: components["schemas"]["BasicOrderFileId"] | null;
+                cancelledOrderCount: number;
+                requiresDecision: boolean;
+                canMarkDelivered: boolean;
+            } & (unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
@@ -641,6 +668,8 @@ export interface components {
             /** @constant */
             code: "TEMPLATE_REQUIRED_VALUE_MISSING";
         };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판의 불투명 ID. */
+        BasicOrderFileId: string;
         /** @description 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다. */
         BatchTemplateSelection: {
             snapshotId: string | null;
@@ -660,6 +689,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** @enum {string} */
             category: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+            /** @description file_delivery_required는 미가입 직접 전달 대기이며 delivery_failed는 실제 게시 실패다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. */
             kind: string;
             state: components["schemas"]["ExcState"];
             productId: string | null;
@@ -682,7 +712,7 @@ export interface components {
             resolvedAt: string | null;
             /** @description resolvedAt와 같은 실제 원인 해소 재검증 사건의 registry 표시 이유. 자동해소됨이면 비NULL, 열린 상태null. 자유 PII/추정 사유 없음. */
             resolutionReason: string | null;
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         /** @enum {string} */
         ExcState: "열림" | "긴급" | "담당중" | "미룸" | "해결됨" | "자동해소됨";
         /** @description 수집 지연 예외를 세는 같은 연결·같은 서버 읽기 종류. 다른 연결/종류·같은 Job 중복 tick/receipt 재생은 횟수에 넣지 않는다. 저장/유일성은 DB catalog/F-2 후속. */
