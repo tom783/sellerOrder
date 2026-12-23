@@ -83,7 +83,7 @@ GET `/suppliers/{supplierId}/auto-send-history`는 현재 판매자의 해당 �
 
 ## wire 초안과 소비자 전환
 
-OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`는 기존 셸 읽기 12경로와 별도 거래·수불 36경로를 각각 독립 생성 파일로 만든다. 기존 셸 타입은 유지하며 새 파일 생성과 재현 검사를 같은 명령에서 수행한다. 전체는 구현 전 초안이고 기존 API의 이력성 설명과 충돌하면 이 절과 `x-dec-043-trade-draft`가 우선한다. 거래 연결의 읽기는 `SellerSession`, 쓰기는 `SellerSession` + 기존 `SellerCsrf`와 `Idempotency-Key`를 쓴다. 초대 수락·거절에는 예외적으로 가입 대기 `SignupSession` + `SignupCsrf`도 허용하되 코드를 확인해 실패 횟수를 반영하는 데에만 쓰며, 성공은 가입 완료 판매자 대표만 가능하다(R248 초안). 서버가 현재 세션의 판매자·대표와 거래 연결·대상 귀속을 확인한다. `X-Expected-Revision`을 지정한 변경은 현재 인가와 같은 receipt 확인 뒤 CAS한다. 401은 인증 실패, 403은 대표 등 현재 권한 없음, 404는 타 판매자·연결·대상 가림, 409는 멱등 충돌 또는 확인된 자기 거래 연결 회수(`TRADE_CONNECTION_REVOKED`, retryable=false), 410은 만료, 412는 판 충돌, 422는 유효성 실패, 428은 쓰기 판 누락이다. 세부 오류 코드와 범위·요청 제한은 DB·기획 수렴 뒤 확정한다.
+OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`는 기존 셸 읽기 12경로와 별도 거래·수불 경로를 각각 독립 생성 파일로 만든다. 기존 셸 타입은 유지하며 새 파일 생성과 재현 검사를 같은 명령에서 수행한다. 전체는 구현 전 초안이고 기존 API의 이력성 설명과 충돌하면 이 절과 `x-dec-043-trade-draft`가 우선한다. 거래 연결의 읽기는 `SellerSession`, 쓰기는 `SellerSession` + 기존 `SellerCsrf`와 `Idempotency-Key`를 쓴다. 초대 수락·거절에는 예외적으로 가입 대기 `SignupSession` + `SignupCsrf`도 허용하되 코드를 확인해 실패 횟수를 반영하는 데에만 쓰며, 성공은 가입 완료 판매자 대표만 가능하다(R248 초안). 서버가 현재 세션의 판매자·대표와 거래 연결·대상 귀속을 확인한다. `X-Expected-Revision`을 지정한 변경은 현재 인가와 같은 receipt 확인 뒤 CAS한다. 401은 인증 실패, 403은 대표 등 현재 권한 없음, 404는 타 판매자·연결·대상 가림, 409는 멱등 충돌 또는 확인된 자기 거래 연결 회수(`TRADE_CONNECTION_REVOKED`, retryable=false), 410은 만료, 412는 판 충돌, 422는 유효성 실패, 428은 쓰기 판 누락이다. 세부 오류 코드와 범위·요청 제한은 DB·기획 수렴 뒤 확정한다.
 
 | 기능 | 메서드와 경로 | 응답·경계 |
 | --- | --- | --- |
