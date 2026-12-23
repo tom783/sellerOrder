@@ -49,6 +49,10 @@ describe("R248 거래 회신 계약 초안", () => {
       { kind: "stop", result: "already_shipped", tracking: { deliveryCompanyId: "carrier" } },
       { kind: "stop", result: "stopped", tracking: { deliveryCompanyId: "carrier", trackingNumber: "001" } },
       { kind: "inspection", result: "abnormal" }, { kind: "inspection", result: "abnormal", photoFileIds: [] },
+      { kind: "inspection", result: "abnormal", photoFileIds: ["photo"], detail: "" },
+      { kind: "inspection", result: "abnormal", photoFileIds: ["photo"], detail: " \n" },
+      { kind: "inspection", result: "abnormal", photoFileIds: ["photo", "photo"] },
+      { kind: "inspection", result: "normal", photoFileIds: ["photo", "photo"] },
       { kind: "exchange_unavailable", reason: "  " }, { kind: "arrival", quantity: 1 },
       { kind: "inspection", result: "normal", approved: true }, { kind: "inspection", result: "normal", refundAmount: 1 },
       { kind: "inspection", result: "normal", decision: "reject" }, { kind: "stop", result: "approve" },
@@ -75,20 +79,52 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(transitions.map(t => [t.id, t.from, t.to])).toEqual(expected);
     expect(reply["x-reply-transition-cases"]).toContainEqual({ kind: "stop", result: "already_shipped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-05", "TRN-ORD-15", "TRN-ORD-31"] });
     expect(reply["x-reply-transition-cases"]).toContainEqual({ kind: "stop", result: "stopped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-21", "TRN-ORD-14", "TRN-ORD-28"] });
-    expect(reply["x-implementation-blockers"]).toContainEqual({ task: "T277-163", condition: "marketplace_cancellation_completed_without_timestamp", effect: "fulfillment_stop_storage" });
+    expect(reply["x-implementation-blockers"]).toEqual([
+      { task: "T277-163", condition: "marketplace_cancellation_completed_and_already_shipped", effect: "opening_reply_path" },
+      { task: "T277-163", condition: "marketplace_cancellation_completed_stopped_without_timestamp", effect: "opening_reply_path" },
+    ]);
   });
   it("사진 정리된 신규 입력은 거부하고 기존 회신은 파일 부재를 표현한다", () => {
     expect(upload["x-claim-photo-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line", claimState: "검수대기", owner: "buyer", beforeMutation: true,
       removedFileOnReplay: { status: 410, code: "FILE_EXPIRED" }, replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
-    expect(reply["x-trade-guards"]).toMatchObject({ removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
+    expect(reply["x-trade-guards"]).toMatchObject({ removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "receipt_scope", "file_validity_if_present"],
+      photoAttachmentChecks: { scope: ["same_connection", "same_claim", "same_uploader"], wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" }, order: ["current_authorization_and_scope", "inspection_and_retention", "mutation"] } });
     expect(reply["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
+    expect(reply["x-error-codes"]["409"]).toContain("FILE_NOT_READY");
     expect(valid("TradeReplyReceipt", { replyId: "reply" })).toBe(true);
+    expect(valid("TradeReplyReceipt", { replyId: "reply", photosUnavailable: true })).toBe(true);
+    expect(valid("TradeReplyReceipt", { result: "completed", completedAt: "2026-12-24T00:00:00Z" })).toBe(true);
+    for (const invalid of [
+      { replyId: "reply", photosUnavailable: false }, { result: "completed" },
+      { result: "completed", completedAt: "2026-12-24T00:00:00Z", replyId: "deleted" },
+      { result: "completed", completedAt: "2026-12-24T00:00:00Z", fileUrl: "secret" },
+      { replyId: "reply", photosUnavailable: true, detail: "recipient" },
+    ]) expect(valid("TradeReplyReceipt", invalid)).toBe(false);
     expect(valid("TradeReplyReceipt", { replyId: "reply", fileId: "old" })).toBe(false);
     const result = { replyId: "reply", kind: "inspection", result: "abnormal", photos: [{ state: "unavailable" }] };
     expect(valid("TradeReplyView", result)).toBe(true);
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "unavailable", fileId: "old" }] })).toBe(false);
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "available", fileId: "photo" }] })).toBe(true);
     expect(view["x-trade-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "own_reply", fileChecks: ["ownership", "attachment", "redaction", "retention"] });
+    expect(upload["x-claim-photo-visibility"]).toEqual({ owner: "buyer", unattachedBuyer: "forbidden", supplier: "own_upload_with_active_connection", attachedBuyerPathAndId: "pending_T277_166", buyerAfterConnectionRevocation: "pending_planning_and_T277_166", lateAttachmentAfterOrderMasking: "pending_R245_R249_R255_and_T277_166", unattachedRetention24Hours: "proposal_only" });
+  });
+  it("재생 후 현재 상태와 예상 판의 충돌을 정해진 순서로 판정한다", () => {
+    const expected = {
+      precedence: ["current_auth_and_scope", "idempotency_replay_or_conflict", "current_transition_eligibility", "expected_revision", "effect"],
+      cases: {
+        ineligible_state: { status: 409, code: "INVALID_TRANSITION", requiredHeaders: ["X-Current-State-Domain", "X-Current-State"], mutation: false, createReceipt: false },
+        ineligible_state_and_stale_revision: { status: 409, code: "INVALID_TRANSITION", requiredHeaders: ["X-Current-State-Domain", "X-Current-State"], mutation: false, createReceipt: false },
+        eligible_state_and_stale_revision: { status: 412, code: "VERSION_CONFLICT", mutation: false, createReceipt: false },
+        same_key_same_request: { action: "replay_after_current_authorization", before: "current_transition_eligibility" },
+        same_key_different_request: { status: 409, code: "IDEMPOTENCY_KEY_REUSED", mutation: false },
+      },
+    };
+    expect(line["x-concurrency-resolution"]).toEqual(expected);
+    expect(reply["x-concurrency-resolution"]).toEqual(expected);
+    const failure = api.components.responses.TradeDraftError409;
+    expect(failure["x-conditional-headers"]).toContainEqual({ code: "INVALID_TRANSITION", condition: "authorized_target_state_known", required: ["X-Current-State-Domain", "X-Current-State"] });
+    expect(failure.headers["X-Current-State"].required).not.toBe(true);
+    expect(failure.headers["X-Current-State-Domain"].schema.enum).toEqual(["fulfillment", "cancel", "return", "trade_link_invite"]);
   });
   it("상태 변경 실패 코드와 실제 응답 선언, no-store를 구조로 대응한다", () => {
     for (const op of [line, reply, reject, accept, revoke, upload, view]) {
@@ -106,6 +142,7 @@ describe("R248 거래 회신 계약 초안", () => {
       expect(op["x-error-codes"]["412"]).toContain("VERSION_CONFLICT");
       expect(op["x-error-codes"]["428"]).toContain("PRECONDITION_REQUIRED");
       expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/TradeReplyReceipt");
+      expect(op.responses["200"].headers["Idempotency-Replayed"]).toMatchObject({ required: true, schema: { enum: ["true", "false"] } });
     }
     expect(api.components.responses.TradeDraftError409.headers["X-Current-State"].schema.type).toBe("string");
   });
