@@ -1264,7 +1264,7 @@ export interface components {
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
             /**
-             * @description 새 공급자의 필수 차수별 발송 방식. purchase_orders.mode_snapshot이 정확히 review 또는 automatic이면 그 값, 나머지는 unknown이다. 공급처 현재 설정으로 대체하지 않는다. 현재 home snapshot에는 저장되지 않아 요청시점 값이며 페이지 간 고정 보장은 DB 보강이 필요하다. 기존 응답의 생략은 미지원이다.
+             * @description 새 공급자의 필수 차수별 발송 방식. purchase_orders.mode_snapshot이 정확히 review 또는 automatic이면 그 값, 나머지는 unknown이다. 공급처 현재 설정으로 대체하지 않는다. 현재 home snapshot에는 저장되지 않아 요청시점 값이며 원본 생성 직후 고정 강제는 R210 선행 작업이다. 기존 응답의 생략은 미지원이다.
              * @enum {string}
              */
             sendMode?: "review" | "automatic" | "unknown";

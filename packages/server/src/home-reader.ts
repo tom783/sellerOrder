@@ -65,7 +65,7 @@ export class HomeReader {
     const dispatches = await context.tx.selectFrom("read_snapshot_dispatches").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("scheduled_at").orderBy("batch_id").execute();
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const modes = dispatches.length ? await context.tx.selectFrom("purchase_orders").select(["id", "mode_snapshot"])
-      .where("id", "in", dispatches.map(row => row.batch_id)).execute() : [];
+      .where("seller_id", "=", context.sellerId).where("id", "in", dispatches.map(row => row.batch_id)).execute() : [];
     const batches = await this.dashboard.batches(context, [...new Set([...dispatches.map(b => b.batch_id), ...rows.filter(t => t.target_kind === "batch").map(t => t.target_id!)])]);
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.state,
