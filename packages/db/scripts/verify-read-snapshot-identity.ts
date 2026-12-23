@@ -67,7 +67,8 @@ try {
   for (const f of functions) {
     const current = after.find(x => x.oid === f.oid);
     assert(current);
-    assert.deepEqual(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots"].includes(f.proname) ? { ...current, prosrc: f.prosrc } : current, f, f.proname);
+    // 뒤 셋은 T277-140(DB.md §24)이 본문만 바꿨다.
+    assert.deepEqual(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"].includes(f.proname) ? { ...current, prosrc: f.prosrc } : current, f, f.proname);
   }
   const previousGuard = functions.find(x => x.proname === "so_read_snapshot_guard")!;
   const nextGuard = after.find(x => x.oid === previousGuard.oid)!;
