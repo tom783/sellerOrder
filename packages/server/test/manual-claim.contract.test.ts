@@ -100,7 +100,6 @@ describe("R231 직접 전달의 공개 오류·집계 계약", () => {
     expect(get["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
     expect(c.retention).toContain("가장 이른 시각");
     expect(c.replay).toContain("mutation_revision은 변하지 않는다");
-    expect(c.replay).toContain("대체 후 보관 만료가 겹치면 410을 우선");
     expect(get.description).toContain("타 판매자·알 수 없는 판은 404");
   });
   it("세 표시·답변은 대표와 판·멱등키를 확인하고 재생·경합을 구분한다", () => {
@@ -116,13 +115,23 @@ describe("R231 직접 전달의 공개 오류·집계 계약", () => {
     const c = api["x-manual-handoff-contract"].concurrency;
     expect(c.lockOrder).toEqual(["supplier", "order_items_uuid_order", "batch"]);
     expect(c.loser).toContain("업무 사건은 한 줄");
-    expect(c.evidence).toContain("PO-17만 파일 판");
+    expect(c.evidence).toContain("PO-17만 batch_handoff_files.id");
+    expect(c.endedLine).toContain("마이크로초");
+    expect(c.endedLine).toContain("JS Date를 경유하지 않는다");
+    expect(c.fileErrors).toContain("handoff_file_superseded");
+    expect(c.fileErrors).toContain("handoff_file_expired");
   });
   it("물음과 승인 보류·철회 및 발주 결과 순서를 계약에 보존한다", () => {
     const c = api["x-manual-handoff-contract"].cancellation;
-    expect(c.question).toEqual(["전달실패", "현재 파일 판 존재", "해당 판의 주문 취소 감지", "해당 주문 발주대기"]);
+    expect(c.question).toEqual(["전달실패", "전달 이력 없음", "현재 파일 판 존재", "해당 판의 주문 취소 감지됨", "해당 주문 발주대기"]);
     expect(c.pending).toContain("취소 승인 안내를 보류");
     expect(c.withdrawn).toContain("동일 판");
+    expect(c.withdrawn).toContain("CAN-18");
+    expect(c.alreadyDeliveredOrder18).toContain("ORD-18");
+    expect(c.detectedDuringResend).toContain("CAN-17");
+    expect(c.detectedDuringResend).toContain("transaction 전체 commit이 실패");
+    expect(c.detectedDuringResend).toContain("CAN-03");
+    expect(c.detectedDuringResend).toContain("CAN-20");
     expect(c.alreadyDelivered).toEqual(["TRN-PO-17", "TRN-ORD-08", "TRN-ORD-12", "TRN-CAN-23"]);
     expect(c.notDelivered).toEqual(["TRN-ORD-05", "TRN-CAN-02", "TRN-PO-33"]);
     expect(c.completedCancellation).toEqual(["TRN-ORD-05", "TRN-CAN-01", "TRN-ORD-07"]);
@@ -134,10 +143,13 @@ describe("R231 직접 전달의 공개 오류·집계 계약", () => {
     const c = api["x-manual-handoff-contract"].tasks;
     expect(c).toMatchObject({ category: "발주·상품", manualKind: "file_delivery_required", actualPostingFailureKind: "delivery_failed", target: "batch" });
     expect(c.count).toContain("한 건");
+    expect(c.count).toContain("전송중 감지된 취소는 별도 취소 할 일로 세지 않는다");
     expect(c.urgent).toContain("30분 전");
     expect(c.urgent).toContain("15시");
     expect(c.urgent).toContain("4시간 전");
-    expect(c.automaticSend).toContain("게시 전 연결이 끊긴 차수는 제외");
+    expect(c.automaticSend).toContain("post_failed만");
+    expect(c.automaticSend).toContain("manual_handoff와 link_inactive는 제외");
+    expect(c.automaticSend).toContain("PO-33");
     expect(api.components.schemas.Batch.properties.deliveryPresentation.enum).toEqual(["file_delivery_required", "delivery_failed"]);
     expect(api.components.schemas.Exception.properties.kind.description).toContain("file_delivery_required");
   });
@@ -198,5 +210,30 @@ describe("기존 기본 파일 GET 소비자 호환 경계", () => {
     expect(post.responses["200"].headers["Content-Disposition"]).toBeDefined();
     expect(post.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
     expect(post.responses["200"].content["application/octet-stream"].schema.format).toBe("binary");
+  });
+});
+
+describe("병합 DB §23의 전달 이력과 표시", () => {
+  it("과거 전달이 남아 있으면 ORD-18로 복귀해도 취소 물음을 표시하지 않는다", () => {
+    const guard = api.components.schemas.Batch.allOf.find((clause: Record<string, unknown>) => clause["x-handoff-history-guard"]);
+    const check = ajv.compile({ type: "object", allOf: [guard] });
+    expect(check({ deliveredAt: "2026-12-24T01:00:00Z", manualHandoff: { requiresDecision: true, cancelledOrderCount: 1 } })).toBe(false);
+    expect(check({ deliveredAt: "2026-12-24T01:00:00Z", manualHandoff: { requiresDecision: false, cancelledOrderCount: 0 } })).toBe(true);
+    expect(check({ deliveredAt: null, manualHandoff: { requiresDecision: true, cancelledOrderCount: 1 } })).toBe(true);
+  });
+  it("전달 전 취소는 포함 수에서 빼고 전달 뒤 종료와 확인 회신은 보존한다", () => {
+    const c = api["x-manual-handoff-contract"].includedAndConfirmed;
+    expect(c.included).toContain("전달 뒤 종료된 줄");
+    expect(c.confirmed).toContain("전달 전에 취소로 종료된 줄은 요구하지 않는다");
+    expect(c.confirmed).toContain("전달 후 종료 줄은 요구");
+    expect(c.confirmed).toContain("하나 이상");
+    expect(api.components.schemas.Batch.properties.includedCount.description).toContain("전달 전에 취소로 끝난 줄은 제외");
+  });
+  it("수신은 바이트 전송 전에 기록하며 동일 키 재생에도 새 판은 없다", () => {
+    const op = api.paths["/batches/{batchId}/handoff-file"].post;
+    expect(op.description).toContain("바이트 전송 전에 확정");
+    expect(op.description).toContain("전송이 중간에 끊겨도 받은 것으로 본다");
+    expect(op.description).toContain("동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만");
+    expect(api["x-manual-handoff-contract"].unresolved).toEqual(expect.arrayContaining([expect.stringContaining("R237 새 파일의 받는 사람 주소"), expect.stringContaining("게시가 최종 실패한 차수의 직접 전달")]));
   });
 });

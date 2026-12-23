@@ -650,19 +650,20 @@ x-followup-provenance:
   decisions: R53·R52, SERVICE_SPEC SCR-04·DEC-010
   scope: 계약·기존 계약 시험만. DB/worker 실행·키·인프라 변경/실제 통합 증거 없음.
 x-manual-handoff-contract:
-  status: R231·R236 승인 의미의 API 초안. T277-156 DB.md 병합판 및 R237 대기 항목과 최종 대조 선행. 서버 구현 완료 아님.
+  status: R231·R236 및 T277-156 DB.md §23 병합판 cfeb07a 대조. R237 미정 항목은 후속이며 서버·DB 구현 완료 아님.
   currentFile: batch_handoff_files의 현재 불변 판 최대 하나. asset_order_items가 파일의 주문 구성 원본이며 성공한 제공마다 판매자·시각·판을 기록한다.
   fileAccess:
-    draftDatabaseReview: PR 178 제안 판은 답을 기다리는 취소를 delivered_at NULL과 취소 감지 상태로 한정한다. 기존 네 조건과의 적용은 병합판·R236을 재대조한다.
     replaced: {status: 409, code: INVALID_TRANSITION}
     retentionExpired: {status: 410, code: FILE_EXPIRED}
     missingCurrent: {status: 409, code: FILE_NOT_READY}
     retention: 파일에 포함된 주문의 가림 기한 중 가장 이른 시각에 원본을 파기하며 재생성하지 않는다.
-    replay: 같은 판의 내용과 mutation_revision은 변하지 않는다. 권한·보관을 재검사하고 수신 기록은 매번 남긴다. 타 판매자는 404로 가리고 대체 후 보관 만료가 겹치면 410을 우선한다.
+    replay: 같은 판의 내용과 mutation_revision은 변하지 않는다. 권한·보관을 재검사하고 제공 승인마다 받은 기록을 남기며 바이트 전송이 중간에 끊겨도 받은 것으로 본다. 같은 멱등키의 재생은 업무 효과·파일 판을 반복 생성하지 않으나 다시 제공하면 그 제공 기록을 남긴다. 타 판매자는 404로 가린다.
   cancellation:
-    question: [전달실패, 현재 파일 판 존재, 해당 판의 주문 취소 감지, 해당 주문 발주대기]
+    question: [전달실패, 전달 이력 없음, 현재 파일 판 존재, 해당 판의 주문 취소 감지됨, 해당 주문 발주대기]
     pending: 전달함과 취소 승인 안내를 보류하고 취소 건수를 표시한다. PO-08은 거부한다.
-    withdrawn: CAN-17 고객 철회 뒤 물음은 사라지고 동일 판으로 되돌아간다.
+    withdrawn: CAN-17 고객 철회 뒤 물음은 사라지고 동일 판으로 되돌아간다. 아직 안 전했어요 뒤 CAN-18이면 해당 차수에 넣지 않고 다음 차수로 간다.
+    alreadyDeliveredOrder18: 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 예전 차수의 판에 있어도 물음이나 PO-08 차단 대상이 아니다.
+    detectedDuringResend: 아직 전달된 적 없는 차수의 현재 판 주문 취소가 전송중에 감지되면 감지됨으로 두고 ORD-05·취소 진행·취소 할 일 집계를 보류하며 CAN-17 고객 철회는 즉시 허용한다. PO-06 성공 뒤 ORD-08·ORD-12와 CAN-03 또는 이미 취소 완료면 CAN-20, PO-07 실패 뒤에는 물음으로 간다. 금지된 ORD-05를 시도하면 지연 검사로 수집 transaction 전체 commit이 실패하므로 클레임만 저장한다.
     alreadyDelivered: [TRN-PO-17, TRN-ORD-08, TRN-ORD-12, TRN-CAN-23]
     notDelivered: [TRN-ORD-05, TRN-CAN-02, TRN-PO-33]
     completedCancellation: [TRN-ORD-05, TRN-CAN-01, TRN-ORD-07]
@@ -675,15 +676,29 @@ x-manual-handoff-contract:
     manualKind: file_delivery_required
     actualPostingFailureKind: delivery_failed
     target: batch
-    count: 발주서 하나는 예외나 취소 물음이 있어도 보낼 발주 한 건이며 같은 action_key를 유지한다.
+    count: 발주서 하나는 예외나 취소 물음이 있어도 보낼 발주 한 건이며 같은 action_key를 유지한다. 답을 기다리는 취소와 전송중 감지된 취소는 별도 취소 할 일로 세지 않는다.
     due: 발주 예정 시각
     urgent: 발주 예정 시각 30분 전과 포함 주문의 판매처 발송 기한 당일 15시 중 이른 때. 취소 물음 중이면 해당 클레임 처리 기한 4시간 전도 비교한다.
-    automaticSend: 실제 게시 실패만 전송 실패에 포함하며 미가입과 게시 전 연결이 끊긴 차수는 제외한다. 집계 시험은 T277-115, 구분 값 시험은 T277-157이다.
+    automaticSend: PO-07의 reason_code post_failed만 실제 게시 실패로 집계하며 manual_handoff와 link_inactive는 제외한다. PO-33은 같은 전달실패 상태라도 집계하지 않는다. 집계 시험은 T277-115, 구분 값 시험은 T277-157이다.
   concurrency:
     lockOrder: [supplier, order_items_uuid_order, batch]
     retry: 현재 대표·소유권 확인 뒤 같은 키와 같은 지문은 판 검사 전 최초 성공 재생. 같은 키 다른 입력은 409 IDEMPOTENCY_KEY_REUSED.
     loser: 다른 키의 동시 패자는 DB 40001을 412 VERSION_CONFLICT로 변환하며 업무 사건은 한 줄이다.
-    evidence: PO-17·CAN-24·RET-18은 공유 시도 없이 seller_mark·대표·사건 시각을 기록하며 PO-17만 파일 판을 참조한다.
+    evidence: PO-17·CAN-24·RET-18은 공유 시도 없이 seller_mark·대표·사건 시각을 기록하며 PO-17만 batch_handoff_files.id를 참조한다.
+    endedLine: 취소로 종료할 po_lines.ended_at은 그 줄의 ORD-05 occurred_at과 마이크로초까지 같아야 한다. DB 시각을 SQL 값이나 문자열로 보존하며 JS Date를 경유하지 않는다.
+    fileErrors: SQLSTATE 23514의 CONSTRAINT가 handoff_file_superseded이면 409 INVALID_TRANSITION, handoff_file_expired이면 410 FILE_EXPIRED다. MESSAGE로 판별하지 않는다.
+  unresolved:
+    - R237 파일 수신 전 또는 새 판 수신 전 전체 취소 시 시스템 취소 여부
+    - R237 물음 중 판매처 취소 거부 시 물음 종료 여부
+    - R237 이미 전했어요 뒤 출고 중지 안내 전 고객 철회 처리
+    - R237 물음 중 공급처 연결 시 재전송 정책
+    - R237 새 파일의 받는 사람 주소 원천
+    - 받은 파일의 발주대기 주문에 반품·교환이 감지된 경우의 처리
+    - 연결 상태에서 게시가 최종 실패한 차수의 직접 전달 허용 여부는 기획 확인 전 미정
+  includedAndConfirmed:
+    included: 미전달 상태는 제외되지 않고 종료되지 않은 발주 줄만 포함한다. 전달 뒤 종료된 줄은 보낸 이력이므로 포함한다.
+    confirmed: 실제 공급처에 전달된 줄만 확인 회신을 요구하고 확정 때 제외된 줄과 전달 전에 취소로 종료된 줄은 요구하지 않는다. 전달 후 종료 줄은 요구하며 확인 대상은 하나 이상이어야 한다. 기존 연결 회신도 인정한다.
+    implementation: DB §23.12 변경은 T277-157 선행이며 현재 서버가 이를 구현한 근거는 없다.
 x-supply-cost-contract:
   source: T277-39; R38/R39/R50⑤; PR19 BR-018·TRN-PRD-11/12; 기준 PR29 e98b253·PR26 f45d5d6; T277-41 R67 같은 숫자 재입력 무변경
   baseCommit: e98b253d1a7473da973f60f2aeb9c08e7357ab33
@@ -22429,7 +22444,7 @@ paths:
         '412': [VERSION_CONFLICT]
         '422': [BUSINESS_NAME_REQUIRED]
       summary: 직접 전달할 발주 파일 확정과 첫 받기
-      description: 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
+      description: 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-006, FR-012]
@@ -22474,7 +22489,7 @@ paths:
         '410': [FILE_EXPIRED]
         '412': [VERSION_CONFLICT]
       summary: 받은 파일 속 취소 주문의 전달 여부 답변
-      description: 전달실패·현재 파일 판·그 판 안의 취소 감지·해당 주문 발주대기인 경우에만 묻는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
+      description: 전달실패·전달 이력 없음·현재 파일 판·그 판 안의 취소 감지됨·해당 주문 발주대기인 경우에만 묻는다. 과거 전달 후 ORD-18로 발주대기에 돌아간 주문은 예전 파일 판에 있어도 다시 묻지 않는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-006, FR-012, FR-005]
@@ -22522,7 +22537,7 @@ paths:
         '410': [FILE_EXPIRED]
         '412': [VERSION_CONFLICT]
       summary: 판매자 직접 파일 전달 기록
-      description: 미가입 또는 연결이 끊긴 차수에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 현재 판에 취소된 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
+      description: 미가입 또는 연결이 끊긴 차수에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 전달 이력이 없고 현재 판에 감지됨인 취소와 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 이전 판에 있어도 다시 묻지 않는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
       tags: [owner]
       security:
         - SellerSession: []
@@ -22576,7 +22591,7 @@ paths:
         '409': [INVALID_TRANSITION, FILE_NOT_READY]
         '410': [FILE_EXPIRED]
       summary: downloadBasicOrderFile
-      description: 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 기존 현재 판이 없으면 GET에서 생성하거나 차수를 닫지 않고 409 FILE_NOT_READY를 반환한다. 선택적 fileId를 생략하면 기존 호출과 같이 현재 판을 내려준다. fileId가 주어지면 같은 판매자·차수의 판인지 확인한다. 대체된 판은 409 INVALID_TRANSITION, 보관 기한이 지나 파기된 판은 410 FILE_EXPIRED다. 대체와 보관 만료가 모두 해당되면 보관 만료를 우선하며 타 판매자·알 수 없는 판은 404로 가린다. 파일 판을 다시 받으면 같은 내용이며 mutation_revision은 변하지 않는다. 대체 판과 보관 기한이 지난 판은 서로 다른 사유로 거부하고 파기된 원본은 재생성하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
+      description: 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 기존 현재 판이 없으면 GET에서 생성하거나 차수를 닫지 않고 409 FILE_NOT_READY를 반환한다. 선택적 fileId를 생략하면 기존 호출과 같이 현재 판을 내려준다. fileId가 주어지면 같은 판매자·차수의 판인지 확인한다. 대체된 판은 409 INVALID_TRANSITION, 보관 기한이 지나 파기된 판은 410 FILE_EXPIRED다. 타 판매자·알 수 없는 판은 404로 가린다. 파일 판을 다시 받으면 같은 내용이며 mutation_revision은 변하지 않는다. 대체 판과 보관 기한이 지난 판은 서로 다른 사유로 거부하고 파기된 원본은 재생성하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
       security:
         - SellerSession: []
       x-fr-ids:
@@ -24537,7 +24552,7 @@ components:
       type: string
       minLength: 1
       maxLength: 100
-      description: 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판의 불투명 ID.
+      description: 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다.
     ManualBatchDeliveredInput:
       type: object
       additionalProperties: false
@@ -27857,7 +27872,8 @@ components:
         includedCount:
           type: integer
           minimum: 0
-          x-db-source: po_lines COUNT(차수 freeze 목록)
+          description: 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다.
+          x-db-source: po_lines 및 po_exclusions·양식 snapshot과 전달/종료 사건(DB §23.1·23.10)
           x-db-status: 대응/파생
         excludedCount:
           type: integer
@@ -27886,7 +27902,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 같은 유효 delivery_attempt 성공 사건의 서버 전달 시각
+          x-db-source: 같은 유효 delivery_attempt 성공 사건의 서버 전달 시각. 재전송 실패 중에도 이전 전달 사실이 있으면 유지한다.
           x-db-status: 대응/파생
         confirmedAt:
           anyOf:
@@ -27894,7 +27910,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: freeze 확인 대상의 명시적 발주 확인이 갖춰진 TRN-PO-11/13 전체 확인 전이 기록 시각. 부분 회신/송장/마지막 callback으로 대체 금지.
+          x-db-source: 실제 공급처에 전달된 줄 각각의 명시적 회신이 갖춰진 TRN-PO-11/13 전체 확인 전이 기록 시각. 확정 시 제외와 전달 전 취소로 종료된 줄은 확인 대상이 아니며 전달 후 종료 줄은 포함한다. 확인 대상은 1건 이상. 부분 회신/송장/마지막 callback으로 대체 금지.
           x-db-status: 대응/파생
         lockedAt:
           anyOf:
@@ -27917,7 +27933,7 @@ components:
           enum: [file_delivery_required, delivery_failed]
           description: file_delivery_required는 직접 파일 전달 대기, delivery_failed는 실제 연결 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
         manualHandoff:
-          description: 직접 전달 상태의 계산 결과. 취소 물음과 승인 안내 보류는 저장 상태를 추가하지 않고 현재 판·주문에서 계산한다.
+          description: 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다.
           type: object
           additionalProperties: false
           required: [currentFileId, cancelledOrderCount, requiresDecision, canMarkDelivered, kind, dueAt, urgentAt]
@@ -27981,6 +27997,16 @@ components:
           description: purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다.
       description: 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가.
       allOf:
+      - x-handoff-history-guard: true
+        if:
+          required: [deliveredAt]
+          properties: {deliveredAt: {type: string}}
+        then:
+          properties:
+            manualHandoff:
+              properties:
+                requiresDecision: {const: false}
+                cancelledOrderCount: {const: 0}
       - if:
           properties:
             previewFileId:
@@ -32561,7 +32587,7 @@ components:
             sent: {type: 'null'}
             asOf: {type: 'null'}
             stale: {const: true}
-      description: CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다.
+      description: CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, 확정 시 제외된 주문과 전달 전에 취소로 끝난 줄은 제외한다. 전달 뒤 끝난 줄은 보낸 내역으로 포함한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다.
       x-db-source: purchase_orders.scheduled_at/state + po_lines/po_assignments/po_exclusions + 현재 유효한 delivery_attempt 성공 사실. 기존 DB 범위에서 파생.
     DashboardCounts:
       type: object
@@ -33269,7 +33295,7 @@ components:
         batch: {$ref: '#/components/schemas/Batch'}
         includedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991}
         deliveryState: {type: string, enum: [to_send, sent]}
-      description: 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다.
+      description: 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 제외·전달 전 취소로 끝난 줄은 빼고 전달 뒤 끝난 줄은 남겨 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다.
     HomeDispatchPage:
       type: object
       additionalProperties: false

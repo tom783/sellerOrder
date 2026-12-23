@@ -511,7 +511,7 @@ export interface paths {
         put?: never;
         /**
          * 직접 전달할 발주 파일 확정과 첫 받기
-         * @description 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
+         * @description 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
          */
         post: operations["prepareBatchHandoffFile"];
         delete?: never;
@@ -531,7 +531,7 @@ export interface paths {
         put?: never;
         /**
          * 받은 파일 속 취소 주문의 전달 여부 답변
-         * @description 전달실패·현재 파일 판·그 판 안의 취소 감지·해당 주문 발주대기인 경우에만 묻는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
+         * @description 전달실패·전달 이력 없음·현재 파일 판·그 판 안의 취소 감지됨·해당 주문 발주대기인 경우에만 묻는다. 과거 전달 후 ORD-18로 발주대기에 돌아간 주문은 예전 파일 판에 있어도 다시 묻지 않는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
          */
         post: operations["resolveBatchHandoffCancellation"];
         delete?: never;
@@ -551,7 +551,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자 직접 파일 전달 기록
-         * @description 미가입 또는 연결이 끊긴 차수에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 현재 판에 취소된 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
+         * @description 미가입 또는 연결이 끊긴 차수에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 전달 이력이 없고 현재 판에 감지됨인 취소와 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 이전 판에 있어도 다시 묻지 않는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
          */
         post: operations["markBatchDelivered"];
         delete?: never;
@@ -569,7 +569,7 @@ export interface paths {
         };
         /**
          * downloadBasicOrderFile
-         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 기존 현재 판이 없으면 GET에서 생성하거나 차수를 닫지 않고 409 FILE_NOT_READY를 반환한다. 선택적 fileId를 생략하면 기존 호출과 같이 현재 판을 내려준다. fileId가 주어지면 같은 판매자·차수의 판인지 확인한다. 대체된 판은 409 INVALID_TRANSITION, 보관 기한이 지나 파기된 판은 410 FILE_EXPIRED다. 대체와 보관 만료가 모두 해당되면 보관 만료를 우선하며 타 판매자·알 수 없는 판은 404로 가린다. 파일 판을 다시 받으면 같은 내용이며 mutation_revision은 변하지 않는다. 대체 판과 보관 기한이 지난 판은 서로 다른 사유로 거부하고 파기된 원본은 재생성하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
+         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 기존 현재 판이 없으면 GET에서 생성하거나 차수를 닫지 않고 409 FILE_NOT_READY를 반환한다. 선택적 fileId를 생략하면 기존 호출과 같이 현재 판을 내려준다. fileId가 주어지면 같은 판매자·차수의 판인지 확인한다. 대체된 판은 409 INVALID_TRANSITION, 보관 기한이 지나 파기된 판은 410 FILE_EXPIRED다. 타 판매자·알 수 없는 판은 404로 가린다. 파일 판을 다시 받으면 같은 내용이며 mutation_revision은 변하지 않는다. 대체 판과 보관 기한이 지난 판은 서로 다른 사유로 거부하고 파기된 원본은 재생성하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
          */
         get: operations["downloadBasicOrderFile"];
         put?: never;
@@ -1125,7 +1125,7 @@ export interface components {
             currency: "KRW";
             amount: number;
         };
-        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판의 불투명 ID. */
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
         BasicOrderFileId: string;
         BatchHandoffResolution: {
             /** @enum {string} */
@@ -1149,6 +1149,7 @@ export interface components {
             state: components["schemas"]["PoState"];
             /** @enum {string} */
             channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
             includedCount: number;
             excludedCount: number;
             lines: components["schemas"]["BatchLine"][];
@@ -1162,7 +1163,7 @@ export interface components {
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
-            /** @description 직접 전달 상태의 계산 결과. 취소 물음과 승인 안내 보류는 저장 상태를 추가하지 않고 현재 판·주문에서 계산한다. */
+            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
             manualHandoff?: {
                 /**
                  * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
@@ -1193,7 +1194,7 @@ export interface components {
             previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
             /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
             frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         /** @enum {string} */
         PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
         /**

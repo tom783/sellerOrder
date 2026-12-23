@@ -226,6 +226,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.components.schemas.BatchHandoffResolution;
     delete compatible.components.schemas.Batch.properties.manualHandoff;
     delete compatible.components.schemas.Batch.properties.deliveryPresentation;
+    expect(api.components.schemas.Batch.properties.includedCount["x-db-source"]).toContain("DB §23.1·23.10");
+    expect(api.components.schemas.Batch.properties.confirmedAt["x-db-source"]).toContain("실제 공급처에 전달된 줄");
+    compatible.components.schemas.Batch.properties.includedCount["x-db-source"] = "po_lines COUNT(차수 freeze 목록)";
+    compatible.components.schemas.Batch.properties.deliveredAt["x-db-source"] = "같은 유효 delivery_attempt 성공 사건의 서버 전달 시각";
+    compatible.components.schemas.Batch.properties.confirmedAt["x-db-source"] = "freeze 확인 대상의 명시적 발주 확인이 갖춰진 TRN-PO-11/13 전체 확인 전이 기록 시각. 부분 회신/송장/마지막 callback으로 대체 금지.";
+    compatible.components.schemas.Batch.allOf = compatible.components.schemas.Batch.allOf.filter((entry: Record<string, unknown>) => !entry["x-handoff-history-guard"]);
     delete compatible.components.schemas.Claim.properties.approvalGuidanceWithheld;
     delete compatible["x-manual-handoff-contract"];
     compatible.components.schemas.Exception.allOf = compatible.components.schemas.Exception.allOf.filter((entry: { if?: { properties?: { kind?: { enum?: string[] } } } }) => !entry.if?.properties?.kind?.enum?.includes("file_delivery_required"));
