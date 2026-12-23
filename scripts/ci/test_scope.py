@@ -1,4 +1,5 @@
 """scope.py 판정 회귀 시험. CI setup 잡에서 `python3 -m unittest -v scripts/ci/test_scope.py`로 실행한다."""
+import json
 import os
 import re
 import subprocess
@@ -8,27 +9,88 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scope import CODE_INPUTS, classify  # noqa: E402
+from scope import (CODE_INPUTS, CONTRACT_INPUTS, DB_VERIFY_INPUTS, DB_MIGRATION_INPUTS,
+                   DB_RETENTION_INPUTS, classify)  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DOCS_ONLY = {'code': False, 'server': False, 'local': False, 'contract': False}
+DOCS_ONLY = {'code': False, 'server': False, 'local': False, 'contract': False,
+             'db_verify': False, 'db_migrations': False, 'db_retention': False}
+
+def expected(**changes):
+    return {**DOCS_ONLY, **changes}
 
 
 class ScopeTest(unittest.TestCase):
     def test_openapi_only_runs_contract(self):
         # 계약 시험(http.contract.test.ts)이 읽는 openapi만 바뀌어도 계약 시험이 돈다.
         self.assertEqual(classify(['docs/contracts/openapi.yaml']),
-                         {'code': False, 'server': False, 'local': False, 'contract': True})
+                         expected(contract=True))
+
+    def test_contract_documents_only_run_contract(self):
+        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]),
+                                 expected(contract=True, db_verify=path == 'docs/contracts/DB.md'))
+
+    def test_contract_inputs_match_docs_referenced_by_tests(self):
+        # 계약 시험 전체와 도우미, 웹 타입 검사 스크립트의 문자열 경로를 대조한다.
+        # 경로를 여러 문자열로 나누거나 동적 계산·외부 패키지에서 읽으면 찾지 못한다.
+        listed = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().strip('\0').split('\0')
+        pattern = re.compile(r'''["'`](?:\.\./)*(docs/[^"'`*$]+)["'`]''')
+        read = set()
+        for path in listed:
+            if not (path.startswith('packages/server/test/') and re.search(r'\.(ts|tsx|mts|js|mjs|cjs)$', path)
+                    or path == 'scripts/web-api-types.ts'):
+                continue
+            file = ROOT / path
+            if file.is_file():
+                read.update(pattern.findall(file.read_text(errors='ignore')))
+        self.assertEqual(read, set(CONTRACT_INPUTS))
+
+    def test_db_docs_match_executed_scripts_and_helpers(self):
+        # package.json의 세 명령과 정적 import·문자열 scripts/*.ts 호출을 재귀 추적한다.
+        # 분할·계산된 경로, 동적 호출, 외부 패키지 및 비문자열 파일 접근은 찾지 못한다.
+        scripts = json.loads((ROOT / 'packages/db/package.json').read_text())['scripts']
+        doc = re.compile(r"[\"'`](?:\.\./)*(docs/[^\"'`*$\s]+)[\"'`]")
+        imports = re.compile(r"(?:from\s*|import\s*\(|import\s*)[\"'`](\.{1,2}/[^\"'`]+)[\"'`]")
+        calls = re.compile(r"[\"'`](scripts/[^\"'`]+\.(?:ts|js|mjs|cjs))[\"'`]")
+        for name, inputs in (('db:verify', DB_VERIFY_INPUTS),
+                             ('db:verify:migrations', DB_MIGRATION_INPUTS),
+                             ('db:verify:retention:suite', DB_RETENTION_INPUTS)):
+            with self.subTest(command=name):
+                pending = [ROOT / 'packages/db' / path for path in re.findall(r'scripts/[\w./-]+\.(?:ts|js|mjs|cjs)', scripts[name])]
+                visited, read = set(), set()
+                while pending:
+                    file = pending.pop().resolve()
+                    if file in visited:
+                        continue
+                    self.assertTrue(file.is_file(), str(file))
+                    visited.add(file)
+                    source = file.read_text(errors='ignore')
+                    read.update(doc.findall(source))
+                    pending.extend(file.parent / path for path in imports.findall(source))
+                    pending.extend(ROOT / 'packages/db' / path for path in calls.findall(source))
+                self.assertEqual(read, set(inputs))
+
+    def test_db_document_classification(self):
+        for path in DB_VERIFY_INPUTS:
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), expected(db_verify=True, contract=path == 'docs/contracts/DB.md'))
+        for path in DB_MIGRATION_INPUTS:
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), expected(db_migrations=True))
+        self.assertEqual(classify(['docs/planning/index.json', 'apps/local/src/main.ts']),
+                         expected(code=True, local=True, contract=True, db_verify=True))
+        self.assertEqual(classify(['docs/db/evidence/T277-44-inputs.json', 'packages/server/src/http.ts']),
+                         expected(code=True, server=True, local=True, contract=True, db_migrations=True))
 
     def test_openapi_with_other_docs_runs_contract(self):
         self.assertTrue(classify(['docs/contracts/openapi.yaml', 'docs/FUNCTIONAL.md', 'wiki/index.md'])['contract'])
 
     def test_other_docs_only_stays_docs_only(self):
         for paths in (['docs/FUNCTIONAL.md'],
-                      ['docs/contracts/API.md'],
-                      ['docs/contracts/DB.md', 'docs/contracts/INFRA.md'],
-                      ['docs/planning/index.json'],
+                      ['docs/contracts/INFRA.md'],
                       ['design/feedback.md', 'wiki/decisions.md', 'README.md'],
                       ['03_outputs/report.html']):
             with self.subTest(paths=paths):
@@ -62,11 +124,13 @@ class ScopeTest(unittest.TestCase):
 
     def test_existing_code_judgements_unchanged(self):
         self.assertEqual(classify(['packages/server/src/http.ts']),
-                         {'code': True, 'server': True, 'local': True, 'contract': True})
+                         expected(code=True, server=True, local=True, contract=True))
         self.assertEqual(classify(['apps/local/src/main.ts']),
-                         {'code': True, 'server': False, 'local': True, 'contract': True})
+                         expected(code=True, local=True, contract=True))
         self.assertEqual(classify(['.github/workflows/ci.yml', 'docs/contracts/openapi.yaml']),
-                         {'code': True, 'server': True, 'local': True, 'contract': True})
+                         expected(code=True, server=True, local=True, contract=True))
+        self.assertEqual(classify(['packages/server/src/http.ts', 'docs/contracts/API.md', 'docs/FUNCTIONAL.md']),
+                         expected(code=True, server=True, local=True, contract=True))
 
 
 class ScopeOutputTest(unittest.TestCase):
@@ -91,17 +155,35 @@ class ScopeOutputTest(unittest.TestCase):
             subprocess.run([sys.executable, str(script)], cwd=repo, env=env, check=True)
             return dict(line.split('=', 1) for line in output.read_text().split())
 
+    def expected_output(self, **changes):
+        return {key: str(value).lower() for key, value in expected(**changes).items()}
+
     def test_openapi_only_output(self):
         self.assertEqual(self.run_scope(['docs/contracts/openapi.yaml']),
-                         {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'true'})
+                         self.expected_output(contract=True))
 
     def test_design_token_source_output(self):
         self.assertEqual(self.run_scope(['design/base.tokens.json']),
-                         {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
+                         self.expected_output())
 
     def test_other_docs_only_output(self):
-        self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/API.md']),
-                         {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
+        self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/INFRA.md']),
+                         self.expected_output())
+
+    def test_contract_documents_only_output(self):
+        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
+            with self.subTest(path=path):
+                self.assertEqual(self.run_scope([path]),
+                                 self.expected_output(contract=True, db_verify=path == 'docs/contracts/DB.md'))
+
+    def test_db_document_outputs(self):
+        self.assertEqual(self.run_scope(['docs/planning/index.json']), self.expected_output(db_verify=True))
+        self.assertEqual(self.run_scope(['docs/db/evidence/T277-44-inputs.json']),
+                         self.expected_output(db_migrations=True))
+
+    def test_docs_and_code_output(self):
+        self.assertEqual(self.run_scope(['docs/contracts/DB.md', 'packages/server/src/http.ts']),
+                         self.expected_output(code=True, server=True, local=True, contract=True, db_verify=True))
 
 
 if __name__ == '__main__':
