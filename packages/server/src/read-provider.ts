@@ -29,13 +29,13 @@ export class ReadProvider {
     return { facts, home };
   }
 
-  async getHomeSummary(context: TenantContext, query: ReadQuery) { return this.homePages.summary(context, (await this.current(context)).facts, query); }
-  async listHomeTasks(context: TenantContext, query: ReadQuery) { return this.homePages.tasks(context, (await this.current(context)).facts, query); }
-  async listHomeDispatches(context: TenantContext, query: ReadQuery) { return this.homePages.dispatches(context, (await this.current(context)).facts, query); }
+  async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.summary(context, facts, query, home); }
+  async listHomeTasks(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.tasks(context, facts, query, home); }
+  async listHomeDispatches(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.dispatches(context, facts, query, home); }
   async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, (await this.current(context)).facts, query); }
 
   async listProducts(context: TenantContext, query: ReadQuery): Promise<S["ProductPage"]> {
-    const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
+    const { facts, home } = await this.current(context), selection = await this.snapshots.select(context, facts, query, home);
     const position = selection.sort === "registered" ? "registered_position" : selection.sort === "work_priority" ? "work_position" : "urgent_position";
     const frozen = selection.root.kind === "products";
     let candidates: FrozenProduct[] = frozen ? await context.tx.selectFrom("read_snapshot_product_list_items").selectAll()
