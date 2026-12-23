@@ -308,6 +308,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.File.properties.errors = fileBefore.File.properties.errors;
     compatible.components.schemas.File.allOf = fileBefore.File.allOf;
     delete compatible.components.schemas.FileInspectionError;
+    // T277-166의 명시적 상세 확장만 분리하고 나머지 이전 계약의 해시는 유지한다.
+    delete compatible.paths["/claims/{claimId}"].get["x-buyer-trade-inspection"];
+    compatible.paths["/claims/{claimId}"].get.parameters = compatible.paths["/claims/{claimId}"].get.parameters.filter((p: { name?: string }) => p.name !== "includeTradeInspectionReplies");
+    delete compatible.paths["/files/{fileId}/content"].get["x-buyer-trade-photo-authorization"];
+    delete compatible.components.schemas.Claim.properties.tradeInspectionReplies;
+    delete compatible.components.schemas.BuyerTradeInspectionReply;
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

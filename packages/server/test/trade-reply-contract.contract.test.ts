@@ -113,7 +113,7 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "unavailable", fileId: "old" }] })).toBe(false);
     expect(valid("TradeReplyView", { ...result, photos: [{ state: "available", fileId: "photo" }] })).toBe(true);
     expect(view["x-trade-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "own_reply", fileChecks: ["ownership", "attachment", "redaction", "retention"] });
-    expect(upload["x-claim-photo-visibility"]).toEqual({ owner: "buyer", unattachedBuyer: "forbidden", supplier: "own_upload_with_active_connection", attachedBuyerPathAndId: "pending_T277_166", buyerAfterConnectionRevocation: "planning_confirmed_implementation_T277_166", lateAttachmentAfterOrderMasking: "planning_confirmed_implementation_T277_166", unattachedRetention24Hours: "planning_confirmed_implementation_T277_165_T277_167" });
+    expect(upload["x-claim-photo-visibility"]).toEqual({ owner: "buyer", unattachedBuyer: "forbidden", supplier: "own_upload_with_active_connection", attachedBuyerPathAndId: "claim_detail_opt_in_owner_file_asset_id", buyerAfterConnectionRevocation: "allowed_for_own_record", lateAttachmentAfterOrderMasking: "buyer_only_until_last_claim_closed_plus_30_days", unattachedRetention24Hours: "planning_confirmed_implementation_T277_165_T277_167" });
   });
   it("재생 후 현재 상태와 예상 판의 충돌을 정해진 순서로 판정한다", () => {
     const expected = {
