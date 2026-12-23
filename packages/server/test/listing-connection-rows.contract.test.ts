@@ -279,7 +279,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     Object.assign(compatible.paths, tradeBefore.paths);
     Object.assign(compatible.components.schemas, tradeBefore.schemas);
     for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
-    for (const name of ["TradeOrderUnavailable", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
+    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
     compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
     compatible.info.version = "0.1.0-draft.13";

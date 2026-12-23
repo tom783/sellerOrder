@@ -22005,7 +22005,7 @@ paths:
             Idempotency-Replayed: {required: true, schema: {type: string, enum: ['true', 'false']}}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/TradeReplyReceipt'}
+              schema: {$ref: '#/components/schemas/TradeLineReplyReceipt'}
         '400': {$ref: '#/components/responses/TradeDraftError400'}
         '401': {$ref: '#/components/responses/TradeDraftError401'}
         '403': {$ref: '#/components/responses/TradeDraftError403'}
@@ -24849,6 +24849,20 @@ components:
       required: [reason]
       properties:
         reason: {type: string, minLength: 1, pattern: '\S'}
+    TradeLineReplyReceipt:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [replyId]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+        - type: object
+          additionalProperties: false
+          required: [result, completedAt]
+          properties:
+            result: {const: completed}
+            completedAt: {type: string, format: date-time}
+      description: 상품주문별 회신의 접수 또는 원본 파기 후 결과·완료 시각이다. 검수 사진 부재 표지는 이 회신에 없다.
     TradeReplyReceipt:
       oneOf:
         - type: object

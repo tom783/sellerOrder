@@ -94,6 +94,9 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(valid("TradeReplyReceipt", { replyId: "reply" })).toBe(true);
     expect(valid("TradeReplyReceipt", { replyId: "reply", photosUnavailable: true })).toBe(true);
     expect(valid("TradeReplyReceipt", { result: "completed", completedAt: "2026-12-24T00:00:00Z" })).toBe(true);
+    expect(valid("TradeLineReplyReceipt", { replyId: "reply" })).toBe(true);
+    expect(valid("TradeLineReplyReceipt", { result: "completed", completedAt: "2026-12-24T00:00:00Z" })).toBe(true);
+    expect(valid("TradeLineReplyReceipt", { replyId: "reply", photosUnavailable: true })).toBe(false);
     for (const invalid of [
       { replyId: "reply", photosUnavailable: false }, { result: "completed" },
       { result: "completed", completedAt: "2026-12-24T00:00:00Z", replyId: "deleted" },
@@ -141,7 +144,7 @@ describe("R248 거래 회신 계약 초안", () => {
       expect(op["x-error-codes"]["409"]).toEqual(expect.arrayContaining(["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED", "TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"]));
       expect(op["x-error-codes"]["412"]).toContain("VERSION_CONFLICT");
       expect(op["x-error-codes"]["428"]).toContain("PRECONDITION_REQUIRED");
-      expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/TradeReplyReceipt");
+      expect(op.responses["200"].content["application/json"].schema.$ref).toBe(op === line ? "#/components/schemas/TradeLineReplyReceipt" : "#/components/schemas/TradeReplyReceipt");
       expect(op.responses["200"].headers["Idempotency-Replayed"]).toMatchObject({ required: true, schema: { enum: ["true", "false"] } });
     }
     expect(api.components.responses.TradeDraftError409.headers["X-Current-State"].schema.type).toBe("string");

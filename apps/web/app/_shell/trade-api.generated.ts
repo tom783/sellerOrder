@@ -1062,6 +1062,15 @@ export interface components {
         TradeOrderUnavailable: {
             reason: string;
         };
+        /** @description 상품주문별 회신의 접수 또는 원본 파기 후 결과·완료 시각이다. 검수 사진 부재 표지는 이 회신에 없다. */
+        TradeLineReplyReceipt: {
+            replyId: string;
+        } | {
+            /** @constant */
+            result: "completed";
+            /** Format: date-time */
+            completedAt: string;
+        };
         /** @description 완료는 회신 접수의 완료이며 판매처 처리 완료가 아니다. 재생에 사진 부재만 표시하거나 원본 파기 뒤 접수 결과·완료 시각만 돌려준다. 파기된 식별자·원문·파일 URL을 복원하지 않는다. */
         TradeReplyReceipt: {
             replyId: string;
@@ -2413,7 +2422,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeReplyReceipt"];
+                    "application/json": components["schemas"]["TradeLineReplyReceipt"];
                 };
             };
             400: components["responses"]["TradeDraftError400"];
