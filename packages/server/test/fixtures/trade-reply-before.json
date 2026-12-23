@@ -1,0 +1,507 @@
+{
+  "source": "c5b1fd65",
+  "paths": {
+    "/trade-invitations/{invitationId}/accept": {
+      "post": {
+        "operationId": "acceptTradeInvitation",
+        "summary": "현재 판매자 대표가 토큰과 확인 코드로 수락",
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-fr-ids": [
+          "FR-002",
+          "FR-003",
+          "FR-009"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeInvitationAccept"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/suppliers/{supplierId}/trade-invitations/{invitationId}/revoke": {
+      "post": {
+        "operationId": "revokeTradeInvitation",
+        "summary": "초대 회수",
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-fr-ids": [
+          "FR-002",
+          "FR-003",
+          "FR-009"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/trade-connections/{connectionId}/claims/{claimId}/reply": {
+      "post": {
+        "operationId": "replyTradeClaim",
+        "summary": "replyTradeClaim",
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-error-codes": {
+          "409": [
+            "TRADE_CONNECTION_REVOKED",
+            "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"
+          ]
+        },
+        "x-fr-ids": [
+          "FR-002",
+          "FR-003",
+          "FR-009"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/ExpectedRevision"
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeClaimReply"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trade-connections/{connectionId}/files": {
+      "post": {
+        "operationId": "uploadTradeFile",
+        "summary": "uploadTradeFile",
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-error-codes": {
+          "409": [
+            "TRADE_CONNECTION_REVOKED",
+            "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"
+          ]
+        },
+        "x-fr-ids": [
+          "FR-002",
+          "FR-003",
+          "FR-009"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeFileUpload"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemas": {
+    "TradeInvitationAccept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token",
+        "confirmationCode"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "confirmationCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "TradeClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "connectionId",
+        "orderId",
+        "orderLineId",
+        "kind",
+        "replyState",
+        "replyDueAt",
+        "revision"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "connectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "orderLineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "cancel",
+            "return"
+          ]
+        },
+        "replyState": {
+          "type": "string"
+        },
+        "replyDueAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "revision": {
+          "$ref": "#/components/schemas/Revision"
+        }
+      }
+    },
+    "TradeClaimReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "fileIds"
+      ],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fileIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    }
+  }
+}

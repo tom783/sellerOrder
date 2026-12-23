@@ -11,7 +11,7 @@ export const errorStatus = {
   CSRF_INVALID: 403, RECOVERY_EPOCH_MISMATCH: 403,
   ACCOUNT_CLOSURE_PENDING: 403, CONSENT_REPLAY_ONLY: 403, KAKAO_LINK_UNCONFIRMED: 403,
   RECONSENT_REQUIRED: 403, NOT_FOUND: 404,
-  TRADE_CONNECTION_REVOKED: 409, TRADE_CONNECTION_REVOKED_AFTER_EFFECT: 409, IDEMPOTENCY_KEY_REUSED: 409, INVALID_TRANSITION: 409, ACTIVE_BATCH_CONFLICT: 409,
+  TRADE_CONNECTION_REVOKED: 409, TRADE_CONNECTION_REVOKED_AFTER_EFFECT: 409, TRADE_INVITATION_SELF: 409, TRADE_ALREADY_CONNECTED: 409, IDEMPOTENCY_KEY_REUSED: 409, INVALID_TRANSITION: 409, ACTIVE_BATCH_CONFLICT: 409,
   TRACKING_DUPLICATE: 409, CLAIM_OPEN: 409, ORDER_CANCELED: 409, PREFLIGHT_FAILED: 409,
   EXTERNAL_RESULT_UNKNOWN: 409, RETRY_NOT_SAFE: 409, CAUSE_NOT_RESOLVED: 409, ROW_LOCKED: 409,
   DEVICE_REPLACEMENT_REQUIRED: 409, DEVICE_REPLACEMENT_PENDING: 409, PAIRING_CODE_USED: 409,
@@ -45,9 +45,15 @@ export const problemSchema = z.strictObject({
   status: z.number().int().min(400).max(599), code: z.enum(Object.keys(errorStatus) as [ErrorCode, ...ErrorCode[]]),
   traceId: opaqueIdSchema, retryable: z.boolean(), detail: z.string().max(800).optional(),
   currentRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  currentState: z.string().min(1).optional(),
+  currentStateDomain: z.enum(["fulfillment", "cancel", "return", "trade_link_invite"]).optional(),
   retryAfterSeconds: z.number().int().min(0).optional(), errors: z.array(fieldErrorSchema).max(100).optional(),
   accountClosure: accountClosureStatusSchema.optional(),
 }).superRefine((problem, context) => {
+  if ((problem.currentState === undefined) !== (problem.currentStateDomain === undefined) ||
+      (problem.currentState !== undefined && problem.code !== "INVALID_TRANSITION")) {
+    context.addIssue({ code: "custom", path: ["currentState"], message: "현재 상태와 영역은 INVALID_TRANSITION에서만 함께 제공할 수 있습니다." });
+  }
   if (problem.code === "TRADE_CONNECTION_REVOKED" && (problem.status !== 409 || problem.retryable)) {
     context.addIssue({ code: "custom", path: ["retryable"], message: "회수된 거래 연결은 409이며 재시도할 수 없습니다." });
   }

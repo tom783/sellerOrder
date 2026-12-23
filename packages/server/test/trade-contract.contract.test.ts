@@ -44,7 +44,8 @@ describe("DEC-043 판매자 거래 API 초안", () => {
   it("반복되는 거래 설명은 회수된 자기 연결의 키·지문 불일치를 409로 통일한다", () => {
     const descriptions = Object.values(api.paths).flatMap(item => Object.values(item as Record<string, { description?: string }>))
       .map(operation => operation.description).filter((description): description is string => Boolean(description?.includes("매 요청 기존 판매자 세션의 판매자·대표 권한")));
-    expect(descriptions).toHaveLength(34);
+    // 연결 생성 전 초대 수락·회수에는 거래 연결 회수 설명을 적용하지 않는다.
+    expect(descriptions).toHaveLength(32);
     for (const description of descriptions) {
       expect(description).toContain("현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED");
       expect(description).not.toContain("회수 뒤 다른 연결·키 또는 지문 불일치는 404");
@@ -103,16 +104,22 @@ describe("DEC-043 판매자 거래 API 초안", () => {
   });
   it("거래 쓰기는 기존 판매자 인증·CSRF와 멱등키를 요구한다", () => {
     const paths = Object.entries(api.paths).filter(([path]) => path.startsWith("/trade-connections/") || path.startsWith("/trade-invitations/") || path.includes("/trade-invitations"));
-    for (const [, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string }>)) {
+    for (const [path, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string; "x-trade-guards"?: { replayChecks?: string[] }; "x-invitation-guards"?: { successfulReplayAuthority?: string; replayAuthority?: string } }>)) {
       if (!["post", "put", "delete", "patch"].includes(method)) continue;
-      expect(value.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+      const invitationDecision = path === "/trade-invitations/{invitationId}/accept" || path === "/trade-invitations/{invitationId}/reject";
+      expect(value.security).toEqual(invitationDecision
+        ? [{ SellerSession: [], SellerCsrf: [] }, { SignupSession: [], SignupCsrf: [] }]
+        : [{ SellerSession: [], SellerCsrf: [] }]);
       expect(value.parameters).not.toContainEqual(expect.objectContaining({ name: "X-Working-Seller" }));
       expect(value.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
-      expect(value.description).toContain("재생은 현재 권한 재검사");
+      if (invitationDecision) expect(value["x-invitation-guards"]?.successfulReplayAuthority).toBe("original_receipt_seller_current_owner");
+      else if (path.includes("/trade-invitations/") && path.endsWith("/revoke")) expect(value["x-invitation-guards"]?.replayAuthority).toBe("current_owner");
+      else if (value["x-trade-guards"]?.replayChecks) expect(value["x-trade-guards"].replayChecks).toEqual(expect.arrayContaining(["session", "owner", "connection"]));
+      else expect(api["x-dec-043-trade-draft"].replayChecks[path.startsWith("/trade-connections/") ? "connectionScopedWrites" : "invitationIssue"]).toEqual(path.startsWith("/trade-connections/") ? ["session", "seller", "owner", "connection", "receipt_scope"] : ["session", "seller", "owner", "receipt_scope"]);
     }
   });
   it("초대 수락에 토큰과 코드가 모두 있어야 하고 임의 판매자·연결 ID를 거절한다", () => {
-    const input = { token: "token", confirmationCode: "code" };
+    const input = { token: "token", confirmationCode: "123456" };
     expect(validate("TradeInvitationAccept", input)).toBe(true);
     expect(validate("TradeInvitationAccept", { token: "token" })).toBe(false);
     expect(validate("TradeInvitationAccept", { ...input, sellerId: "foreign" })).toBe(false);
@@ -123,6 +130,27 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(validate("TradeTracking", input)).toBe(true);
     expect(validate("TradeTracking", { ...input, connectionId: "other" })).toBe(false);
     expect(validate("TradeTracking", { orderId: "order", deliveryCompanyId: "carrier", trackingNumber: "001" })).toBe(false);
+  });
+  it("거래 회신은 공급사의 판매처 처리 입력을 허용하지 않는다", () => {
+    const input = { kind: "inspection", result: "abnormal", photoFileIds: ["file"] };
+    expect(validate("TradeClaimReply", input)).toBe(true);
+    for (const forbidden of [
+      { approval: true }, { approved: true }, { reject: true }, { refund: true },
+      { refundAmount: 1000 }, { claimStatus: "approved" }, { connectionId: "other" },
+    ]) expect(validate("TradeClaimReply", { ...input, ...forbidden })).toBe(false);
+  });
+  it("현행 거래 클레임 회신은 인증·멱등키·판과 오류 응답을 구조로 노출한다", () => {
+    const op = api.paths["/trade-connections/{connectionId}/claims/{claimId}/reply"].post;
+    expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+    expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+    expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    expect(op.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/TradeClaimReply");
+    expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/TradeReplyReceipt");
+    expect(op.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    for (const status of ["401", "403", "404", "409", "410", "412", "422", "428"]) {
+      expect(op.responses[status].$ref).toBe(`#/components/responses/TradeDraftError${status}`);
+    }
+    expect(op["x-error-codes"]["409"]).toEqual(expect.arrayContaining(["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"]));
   });
   it("파일 바이트 반환은 연결 범위와 다운로드 헤더를 요구한다", () => {
     for (const path of ["/trade-connections/{connectionId}/files/{fileId}/content", "/batches/{batchId}/basic-order-file"]) {
@@ -179,7 +207,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
     expect(validate("TradeOrderSummary", order)).toBe(true);
     expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
-    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1 };
+    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1 };
     const recipient = { state: "available", name: "합성", phone: "01000000000", address: "서울", postalCode: "00000", deliveryNote: null };
     expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient }, { ...line, id: "line-2", recipient: { ...recipient, address: "부산" } }] })).toBe(true);
     expect(validate("TradeOrder", { ...order, recipient })).toBe(false);
