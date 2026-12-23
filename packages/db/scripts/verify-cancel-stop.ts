@@ -149,6 +149,9 @@ try {
   const foreign = (await w.play(b, reply, false, 1)).order, foreignOdd = hours(day(1), 8); await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await db.query("UPDATE order_items SET cancel_confirmed_at=$2,external_observed_at=$2 WHERE id=$1", [foreign.item, foreignOdd]); await db.query("COMMIT");
   const stopAt = (o: Order, at: Date, prepare?: (client: pg.Client) => Promise<unknown>) => async (client: pg.Client) => { await prepare?.(client); await w.step(client, a, o, stopStep, { source: collected, at }); };
   assert.equal(await attempt(a, stopAt(confirmed, day(1))), undefined, "확인한 수집 시각");
+  // 확인 시각(T3)이 있으면 같은 transaction의 CAN-01과 클레임을 처음 본 시각(T1)은 근거가 아니다.
+  const bothBases = (at: Date) => async (client: pg.Client) => { const o = await w.order(client, a, ["TRN-ORD-04"]); await w.step(client, a, o, { at: 1, collect: "seen", claim: true, moves: [] }, { source: collected, at }); await w.step(client, a, o, { at: 3, collect: "done", moves: ["TRN-CAN-01", "TRN-ORD-07"] }, { source: collected, at }); };
+  assert.equal(await attempt(a, bothBases(day(3))), undefined, "CAN-01과 같은 transaction의 확인 시각");
   const denials: [string, (client: pg.Client) => Promise<unknown>, [string, string]][] = [
     ["상대가 회신한 시각", stopAt(confirmed, day(2)), [equal, ""]],
     ["서버의 지금 시각", stopAt(confirmed, new Date()), [equal, ""]],
@@ -159,6 +162,7 @@ try {
     ["같은 판매자의 다른 주문이 확인한 시각", stopAt(unconfirmed, odd), [" AND id=p_item", " AND cancel_confirmed_at=p_at"]],
     ["다른 판매자의 주문이 확인한 시각", stopAt(unconfirmed, foreignOdd), ["seller_id=p_seller AND id=p_item", "cancel_confirmed_at=p_at"]],
     ["같은 transaction에 있는 다른 주문의 CAN-01", async client => { const c = cases[2]!, o = await w.order(client, a, c.start); await w.step(client, a, o, { ...c.steps[0]!, collect: "seen" }, { source: collected, at: day(1) }); await stopAt(unconfirmed, day(1))(client); }, ["c.order_item_id=p_item AND ", ""]],
+    ["확인 시각이 있는데 같은 transaction의 CAN-01이 가리키는 클레임을 처음 본 시각", bothBases(day(1)), ["IF i.cancel_confirmed_at IS NOT NULL THEN", "IF i.cancel_confirmed_at IS NOT NULL AND p_at=i.cancel_confirmed_at THEN"]],
   ];
   for (const [label, run, [from, to]] of denials) { refused(await attempt(a, run), needs, label); assert.equal(await attempt(a, run, () => without(basis, from, to)), undefined, `${label}: 규칙을 뺀 변이에서도 거부됨`); }
   // 목록에 없는 전이(TRN-ORD-42)를 전이 표에만 더하면 수집 시각은 거부된다. 판매처 시각은 그대로 된다.
