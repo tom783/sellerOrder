@@ -11,6 +11,8 @@ const referenceSchema = z.strictObject({
   httpStatus: z.union([z.literal(200), z.literal(201), z.literal(202), z.literal(204)]),
   resourceId: z.uuid().nullable(), jobIds: z.array(z.uuid()).max(100),
   errors: z.array(fieldErrorSchema).max(100),
+  resultRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  confirmedAt: z.iso.datetime().optional(),
 });
 export type CommandReference = z.infer<typeof referenceSchema>;
 
@@ -53,7 +55,9 @@ export class Commands {
       const id = inserted.rows[0]!.id;
       const result = await effect(id);
       const { state } = result;
-      const ref = referenceSchema.parse({ httpStatus: result.httpStatus, resourceId: result.resourceId, jobIds: result.jobIds, errors: result.errors });
+      const ref = referenceSchema.parse({ httpStatus: result.httpStatus, resourceId: result.resourceId, jobIds: result.jobIds, errors: result.errors,
+        ...(result.resultRevision === undefined ? {} : { resultRevision: result.resultRevision }),
+        ...(result.confirmedAt === undefined ? {} : { confirmedAt: result.confirmedAt }) });
       commandStateSchema.parse(state);
       await tx.updateTable("command_receipts").set({
         status: state, response_ref: ref,

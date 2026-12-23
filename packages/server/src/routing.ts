@@ -12,6 +12,16 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
     try { return await api().businessName(request, request.method === "PUT"); }
     catch (error) { return problemResponse(error); }
   }
+  const template = /^\/v1\/suppliers\/([^/]+)\/template(?:\/(preview|inspect))?$/.exec(url.pathname);
+  if (template) {
+    try {
+      const supplier = decodeURIComponent(template[1]!);
+      if (!template[2] && request.method === "GET") return await api().getSupplierTemplate(request, supplier);
+      if (!template[2] && request.method === "PUT") return await api().saveSupplierTemplate(request, supplier);
+      if (template[2] === "preview" && request.method === "POST") return await api().previewSupplierTemplate(request, supplier);
+      if (template[2] === "inspect" && request.method === "POST") return await api().inspectSupplierTemplate(request, supplier);
+    } catch (error) { return problemResponse(error instanceof URIError ? new ApiError("BAD_REQUEST") : error); }
+  }
   if (request.method === "GET" && url.pathname === "/v1/dashboard") {
     try { return await api().getDashboard(request); }
     catch (error) { return problemResponse(error); }

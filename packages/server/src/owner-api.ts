@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { sql, type Kysely } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
@@ -10,6 +10,10 @@ import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
 import { parseBusinessName } from "./business-name.ts";
+import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJsonBytes, templateDraftJsonLimit, toDb } from "./supplier-template.ts";
+import { inspectWorkbook } from "./supplier-template-inspect.ts";
+import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
+import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
@@ -122,9 +126,97 @@ export class OwnerApi {
     return this.read(request, "listListingConnectionRows", (context, query) => this.reads.listConnectionRows(context, query));
   }
 
+  private async supplier(context: TenantContext, supplierId: string) {
+    if (!z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
+    const supplier = await context.tx.selectFrom("suppliers").select(["id", "mutation_revision", "template_asset_id", "current_template_version_id"])
+      .where("seller_id", "=", context.sellerId).where("id", "=", supplierId).executeTakeFirst();
+    if (!supplier) throw new ApiError("NOT_FOUND");
+    return supplier;
+  }
+
+  private async templateVersion(context: TenantContext, supplierId: string, versionId: string) {
+    const version = await context.tx.selectFrom("supplier_template_versions").selectAll().where("seller_id", "=", context.sellerId)
+      .where("supplier_id", "=", supplierId).where("id", "=", versionId).executeTakeFirst();
+    if (!version) throw new ApiError("NOT_FOUND");
+    return { id: version.id, supplierId, templateRevision: Number(version.revision), previousVersionId: version.previous_version_id,
+      definition: { ruleFormatVersion: version.rule_format_version, layout: fromDb(version.layout_spec), columns: fromDb(version.column_specs) }, createdAt: version.created_at.toISOString() };
+  }
+
+  async getSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const value = await this.authenticated(request, ownerCredential(request), false, async context => {
+        const supplier = await this.supplier(context, supplierId);
+        return { supplierId, supplierRevision: Number(supplier.mutation_revision), legacyTemplateFileId: supplier.template_asset_id,
+          currentVersion: supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null };
+      });
+      return jsonResponse(value, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async previewSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const draft = checkDraft(await readJsonBody(request));
+      const value = await this.authenticated(request, ownerCredential(request), true, async context => {
+        await this.supplier(context, supplierId);
+        return preview(draft);
+      });
+      return jsonResponse(value, traceId);
+    } catch (error) { return templateProblemResponse(error, traceId); }
+  }
+
+  async inspectSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const credential = ownerCredential(request);
+      await this.authenticated(request, credential, true, async context => { await this.supplier(context, supplierId); });
+      const result = await withInspection(async () => {
+        const upload = await readTemplateUpload(request);
+        const state = await this.authenticated(request, credential, true, async context => {
+          const supplier = await this.supplier(context, supplierId);
+          const version = supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null;
+          return { revision: Number(supplier.mutation_revision), version };
+        });
+        const inspection = await inspectWorkbook(upload.file, upload.sheetIndex, upload.headerRowNumber,
+          state.version ? checkDraft(state.version.definition) : null);
+        if (templateDraftJsonBytes(inspection.draft) > templateDraftJsonLimit) throw new TemplateDraftTooLargeError();
+        await this.authenticated(request, credential, true, async context => { await this.supplier(context, supplierId); });
+        return { supplierId, supplierRevision: state.revision, baseTemplateVersionId: state.version?.id ?? null, ...inspection };
+      });
+      return jsonResponse(result, traceId);
+    } catch (error) { return templateProblemResponse(error, traceId); }
+  }
+
+  async saveSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
+    return this.command(request, {
+      operationId: "saveSupplierTemplate", schema: saveSchema,
+      validationError: issues => templateIssues(issues), errorResponse: templateProblemResponse,
+      authorize: async context => { await this.supplier(context, supplierId); },
+      effect: async (context, input) => {
+        const errors = columnErrors(input.definition);
+        if (errors.length) throw new TemplateValidationError(errors);
+        const expected = expectedRevision(request.headers.get("x-expected-revision"));
+        await sql`select so_lock_mutation_roots(ARRAY['suppliers'],ARRAY[${supplierId}::uuid])`.execute(context.tx);
+        const current = await this.supplier(context, supplierId);
+        if (current.mutation_revision !== expected) throw new ApiError("VERSION_CONFLICT", { currentRevision: Number(current.mutation_revision) });
+        const id = (await sql<{ id: string }>`select so_publish_supplier_template(${supplierId}::uuid,${expected}::bigint,${JSON.stringify(toDb(input.definition.layout))}::jsonb,${JSON.stringify(toDb(input.definition.columns))}::jsonb,1) id`.execute(context.tx)).rows[0]!.id;
+        const saved = await this.supplier(context, supplierId);
+        return { httpStatus: 200, resourceId: id, jobIds: [], errors: [], state: "succeeded", resultRevision: Number(saved.mutation_revision) };
+      },
+      project: async (context, reference) => {
+        if (reference.resourceId === null || reference.resultRevision === undefined) throw new Error("양식 결과 참조가 없습니다.");
+        const version = await this.templateVersion(context, supplierId, reference.resourceId);
+        return { supplierId, supplierRevision: reference.resultRevision, version, preview: preview(checkDraft(version.definition)) };
+      },
+    });
+  }
+
   /** Feature routes supply their runtime schema, current authorization and response projection. */
   async command<Input extends JsonValue>(request: Request, operation: {
     operationId: string; schema: z.ZodType<Input>; semanticQuery?: JsonValue; verifiedUploadIds?: string[];
+    validationError?: (issues: z.core.$ZodIssue[]) => Error;
+    errorResponse?: (error: unknown, traceId: string) => Promise<Response> | Response;
     authorize: (context: TenantContext, input: Input) => Promise<void>;
     effect: (context: TenantContext, input: Input, commandId: string) => Promise<CommandReference & { state: "accepted" | "running" | "succeeded" | "partial" | "failed" | "needs_confirmation" }>;
     project?: (context: TenantContext, reference: CommandReference, input: Input) => Promise<unknown>;
@@ -136,7 +228,7 @@ export class OwnerApi {
       const header = request.headers.get("x-expected-revision");
       const initialRevision = header === null ? null : expectedRevision(header);
       const parsed = operation.schema.safeParse(await readJsonBody(request));
-      if (!parsed.success) throw new ApiError("VALIDATION_FAILED", { errors: parsed.error.issues.slice(0, 100).map(issue => ({
+      if (!parsed.success) throw operation.validationError?.(parsed.error.issues) ?? new ApiError("VALIDATION_FAILED", { errors: parsed.error.issues.slice(0, 100).map(issue => ({
         path: `/${issue.path.map(part => String(part).replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`.slice(0, 200),
         code: "VALIDATION_FAILED", message: "입력 형식을 확인해 주세요.",
       })) });
@@ -154,6 +246,6 @@ export class OwnerApi {
       const headers = { "cache-control": "no-store", "x-request-id": traceId,
         "idempotency-replayed": String(result.replayed), ...(result.httpStatus === 202 ? { location: `/v1/commands/${result.receipt.commandId}` } : {}) };
       return result.httpStatus === 204 ? new Response(null, { status: 204, headers }) : jsonResponse(result.response, traceId, result.httpStatus, headers);
-    } catch (error) { return problemResponse(error, traceId); }
+    } catch (error) { return operation.errorResponse ? operation.errorResponse(error, traceId) : problemResponse(error, traceId); }
   }
 }
