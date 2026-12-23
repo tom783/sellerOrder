@@ -59,7 +59,7 @@ class ScopeTest(unittest.TestCase):
                              ('db:verify:migrations', DB_MIGRATION_INPUTS),
                              ('db:verify:retention:suite', DB_RETENTION_INPUTS)):
             with self.subTest(command=name):
-                pending = [ROOT / 'packages/db' / path for path in re.findall(r'scripts/[\w-]+\.ts', scripts[name])]
+                pending = [ROOT / 'packages/db' / path for path in re.findall(r'scripts/[\w./-]+\.(?:ts|js|mjs|cjs)', scripts[name])]
                 visited, read = set(), set()
                 while pending:
                     file = pending.pop().resolve()
@@ -175,6 +175,11 @@ class ScopeOutputTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.run_scope([path]),
                                  self.expected_output(contract=True, db_verify=path == 'docs/contracts/DB.md'))
+
+    def test_db_document_outputs(self):
+        self.assertEqual(self.run_scope(['docs/planning/index.json']), self.expected_output(db_verify=True))
+        self.assertEqual(self.run_scope(['docs/db/evidence/T277-44-inputs.json']),
+                         self.expected_output(db_migrations=True))
 
     def test_docs_and_code_output(self):
         self.assertEqual(self.run_scope(['docs/contracts/DB.md', 'packages/server/src/http.ts']),
