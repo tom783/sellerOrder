@@ -354,7 +354,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 | 화면 | 호출 operationId |
 | --- | --- |
-| SCR-01 홈 | `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
+| SCR-01 홈 | `getSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
 | SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate` |
@@ -829,7 +829,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | PortalBatch.batchId | portal_grants.batch_id → purchase_orders.id | 대응/파생 |
 | PortalBatch.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
 | PortalBatch.supplierName | portal_grants.supplier_id → suppliers.name | 대응/파생 |
-| PortalBatch.sellerName | 인증된 seller_id → sellers.name | 대응/파생 |
+| PortalBatch.sellerName | 인증된 seller_id → sellers.business_name, 미입력 null | 대응/파생 |
 | PortalBatch.scheduledAt | purchase_orders.scheduled_at | 대응/파생 |
 | PortalBatch.confirmationDueAt | purchase_orders.confirmation_due_at | 대응/파생 |
 | PortalBatch.state | purchase_orders.state | 대응/파생 |
@@ -860,7 +860,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | PortalReturn.photoFileIds | supplier_replies.photo_asset_id | 대응/파생 |
 | PortalReturn.expiresAt | portal_grants.expires_at=claims.closed_at+7일; 종결 전 null | 대응/파생 |
 | PortalAccess.grantId | portal_grants.id | 대응/파생 |
-| PortalAccess.sellerName | sellers.name(인증 뒤) | 대응/파생 |
+| PortalAccess.sellerName | sellers.business_name(인증 뒤), 미입력 null | 대응/파생 |
 | PortalAccess.supplierName | suppliers.name(인증 뒤) | 대응/파생 |
 | PortalAccess.kind | portal_grants.purpose(order/return) 표시 변환 | 대응/파생 |
 | PortalAccess.batchId | portal_grants.batch_id | 대응/파생 |
@@ -1392,9 +1392,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Intake | **id**: string, **revision**: Revision, **source**: string, **state**: IntakeState, **lines**: IntakeDraftLine[], **recipient**: RecipientView/null, **paymentConfirmed**: boolean, **paymentConfirmedAt**: string/null, **paymentDueAt**: string/null, **duplicateSuspected**: boolean, **duplicateIntakeIds**: string[], **fieldConfidence**: object[], **errors**: FieldError[], **orderItemIds**: string[] |
 | IntakeConfirmed | **lines**: IntakeLine[], **recipient**: Recipient, **deliveryMemo**: string, **paymentConfirmed**: boolean, **duplicateDisposition**: string/null |
 | SupplierFact | **kind**: string, **observedAt**: string, **note**: string, reason: string, tracking: object, stopResult: string, inspection: string, photoFileIds: string[] |
-| PortalAccess | **grantId**: string, **sellerName**: string, **supplierName**: string, **kind**: string, **batchId**: string/null, **claimId**: string/null, **orderItemId**: string/null, **expiresAt**: string/null, **readOnly**: boolean, **csrfToken**: string |
+| PortalAccess | **grantId**: string, **sellerName**: string/null, **supplierName**: string, **kind**: string, **batchId**: string/null, **claimId**: string/null, **orderItemId**: string/null, **expiresAt**: string/null, **readOnly**: boolean, **csrfToken**: string |
 | PortalLine | **orderItemId**: string, **revision**: Revision, **productName**: string, **optionName**: string, **quantity**: integer, **recipient**: RecipientView, **deliveryMemo**: string/null, **dueAt**: string/null, **fulfillmentState**: OrderState, **writeLocked**: boolean, **tracking**: Tracking/null |
-| PortalBatch | **batchId**: string, **revision**: Revision, **supplierName**: string, **sellerName**: string, **scheduledAt**: string, **confirmationDueAt**: string/null, **state**: PoState, **readOnly**: boolean, **expiresAt**: string/null, **lines**: PortalLine[] |
+| PortalBatch | **batchId**: string, **revision**: Revision, **supplierName**: string, **sellerName**: string/null, **scheduledAt**: string, **confirmationDueAt**: string/null, **state**: PoState, **readOnly**: boolean, **expiresAt**: string/null, **lines**: PortalLine[] |
 | PortalReturn | **claimId**: string, **orderItemId**: string, **revision**: Revision, **productName**: string, **optionName**: string, **quantity**: integer, **reason**: string, **collectionTracking**: Tracking/null, **returnState**: ReturnState, **inspection**: string/null, **photoFileIds**: string[], **expiresAt**: string/null |
 | ReplyRow | **orderItemId**: string, **expectedRevision**: Revision, **fact**: SupplierFact |
 | RowResult | **rowId**: string, **outcome**: string, **revision**: integer/null, **code**: string/null, **errors**: FieldError[] |
@@ -2039,3 +2039,17 @@ Revenue.asOf는 기존 **집계 DB snapshot 시각**이고 수집 성공시각�
 salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이다. 현재 인가/활성 상품 집합, 결제/클레임·공급가 판, **처음 표시한 기간의 행·합계와 asOf**를 같은 salesSnapshot 경계에 고정한다. homeSnapshot의 임의 기간 현재 매출과 섞지 않으며 후속 페이지도 최초 기간·행·합계·집계 시각을 유지한다. 이어지는 cursor는 operation/seller/현재 권한·가림/활성/salesSnapshot/기간/sort에 결합한다. token/cursor 뒤 기간 생략은 첫 확정 기간을 유지하므로 KST 자정 통과로 바뀌지 않는다. 명시 기간/정렬 변경이나 잘못된 token·범위 변경은400 INVALID_CURSOR, `salesSnapshot`과 그 cursor는 최초 DB asOf + 900초에 만료되며 조회·페이지 이동으로 연장하지 않는다. 비민감 만료 기록은 expires_at + 24시간까지 유지하고 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 범위 밖400은 유지하며 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 인증/인가401/403·429/503·no-store와 로그/PII 규범을 재사용한다. 이 GET에는 본문이나 의미 검증으로422를 만드는 입력이 없다. from/to의 누락 쌍·역전·형식, 잘못된 sort/limit는400 BAD_REQUEST이고 token/cursor 범위 오류는400 INVALID_CURSOR다. 따라서 listHomeProductSales만 근거 없는422/VALIDATION_FAILED 응답을 제거하며 다른 operation의 오류 표면은 유지한다. R146/R147의 보존·만료 판별 외 새 권한/색인이나 일반 cursor 보존 변경은 없다.
 
 생성기에 이 path를 추가해 이전 세 읽기와 함께 재생성하고 기존 기본 요청/응답·생성 타입을 보존한다. fixture는125상품의 페이지 후반 양수 매출·개별 상품/전체 합계·서로 다른 Dashboard 범위·할인/포인트·원 결제 기간의 취소/반품·확인된 재발송·공급가 부분집합/비움/0원/음수 차액·KST/기간·30일 정렬 분리·null/부분/stale·권한/커서를 대조한다. 실제 전체 상품/거래 JOIN, 기존 결제 시점 resolver, 동일 snapshot에서 행/합계의 동치와 관측 범위·권한/성능은 **공급자 인수 선행**이다. 현실 데이터·DB 구조·라우트·화면 구현은 이 계약 PR 범위 밖이며 #93 화면/워크트리는 수정하지 않는다. R139 당시의 검증은 [기존 기록](../verification/T277-85-home-product-sales.md)에 보존한다. R145/R146/R147과 R141을 반영한 현재 판의 V2·같은 head 원격 잡·독립 검수는 [T277-90 검증 기록](../verification/T277-90-home-task-target-scope.md)과 해당 PR을 따른다.
+
+## 18. 판매자 사업자명 설정 (T277-128)
+
+`GET /seller/business-name`은 현재 대표의 `sellers.business_name`과 `isSet`을 반환한다. 미입력은 각각 null과 false이며 기존 닉네임을 대신 쓰지 않는다. `PUT /seller/business-name`은 대표 세션·Origin·CSRF와 공통 Idempotency-Key를 검증하고 `{businessName}`을 받아 현재 값과 `isSet`을 반환한다. 같은 키와 입력의 재생은 쓰기를 반복하지 않고 현재 값을 투영하며 다른 입력은 409다. DB §20.2에 따라 제어문자 거부 후 trim·NFC 정규화하고 보이는 이름 1~100 유니코드 코드 포인트만 허용한다. null·공백만 있는 값·제어문자·정규화 뒤 길이 초과는 422 VALIDATION_FAILED다. 저장 후 삭제는 허용하지 않으며 새 요청은 판 없이 마지막 커밋이 이긴다. 응답은 no-store다. 이 설정은 홈 집계나 발주 준비 상태를 바꾸지 않는다.
+
+`TradeConnection.otherSellerName`과 이력으로 남은 `PortalAccess.sellerName`, `PortalBatch.sellerName`은 항상 존재하는 string/null이며 사업자명 미입력 시 null이다. 포털은 폐기된 계약 이력이고 거래 응답은 실제 서버 미구현이다.
+
+사업자명이 필요한 동작에서 아직 입력하지 않았으면 기존 Problem 형식으로 **422 BUSINESS_NAME_REQUIRED**를 반환하며 입력 자체가 잘못된 422 VALIDATION_FAILED와 구분한다. 후속 구현에서 이 오류를 적용할 후보는 다음과 같다. 아직 서버가 없는 operation에 응답을 추가하거나 구현 완료로 간주하지 않는다. 기존 응답 자리에 표현되지 않는 경우 해당 기능 구현 PR에서 operation 계약과 시험을 함께 고친다.
+
+- PO-1: 외부 공급처가 꺼진 상태에서 켜지는 상품·옵션의 공급처/스케줄, 공급처 종류, 상품 준비 저장. 자체 출고는 제외한다.
+- POR-1: 거래 연결의 초대와 수락. DB 함수가 확인한다.
+- PO-4: 직접 전달할 파일에 판매자 사업자명이 포함되는 경우의 내려받기. 공급처 양식의 고정 보내는 사람 값만 있으면 해당하지 않는다.
+
+예약 실행은 사업자명 부재로 막지 않고 이름 줄만 생략한다(PO-3·AUT-2). 설정과 가입 이외의 발주·거래 서버 구현과 실제 경계 시험은 후속 작업에서 한다.

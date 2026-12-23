@@ -9,6 +9,7 @@ import { readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
+import { parseBusinessName } from "./business-name.ts";
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
@@ -26,6 +27,39 @@ export class OwnerApi {
       if (write) this.sessions.verifyWrite(request, principal.csrfHash);
       return inTenant(tx, principal.sellerId, principal.actor, work);
     });
+  }
+
+  async businessName(request: Request, write: boolean): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const credential = ownerCredential(request);
+      const key = write ? idempotencyKey(request) : undefined;
+      const name = write ? parseBusinessName(await readJsonBody(request)) : undefined;
+      const result = await this.db.transaction().execute(async tx => {
+        await limitTransaction(tx);
+        const principal = await this.sessions.authenticate(tx, credential);
+        if (write) this.sessions.verifyWrite(request, principal.csrfHash);
+        if (name === undefined || key === undefined) {
+          const seller = await tx.selectFrom("sellers").select("business_name").where("id", "=", principal.sellerId).executeTakeFirstOrThrow();
+          return { value: { businessName: seller.business_name, isSet: seller.business_name !== null }, replayed: undefined };
+        }
+        return inTenant(tx, principal.sellerId, principal.actor, async context => {
+          const stored = await this.commands.execute(context, {
+            operationId: "updateSellerBusinessName", key,
+            digest: requestFingerprint({ target: new URL(request.url).pathname, query: null, input: { businessName: name }, initialRevision: null, uploadIds: [] }),
+          }, async () => {
+            await sql`set local role sellerorder_auth`.execute(tx);
+            await tx.updateTable("sellers").set({ business_name: name, updated_at: sql<Date>`clock_timestamp()` })
+              .where("id", "=", principal.sellerId).executeTakeFirstOrThrow();
+            await sql`set local role sellerorder_app`.execute(tx);
+            return { state: "succeeded", httpStatus: 200, resourceId: principal.sellerId, jobIds: [], errors: [] };
+          });
+          const seller = await tx.selectFrom("sellers").select("business_name").where("id", "=", principal.sellerId).executeTakeFirstOrThrow();
+          return { value: { businessName: seller.business_name, isSet: seller.business_name !== null }, replayed: stored.replayed };
+        });
+      });
+      return jsonResponse(result.value, traceId, 200, result.replayed === undefined ? {} : { "idempotency-replayed": String(result.replayed) });
+    } catch (error) { return problemResponse(error, traceId); }
   }
 
   async getCommand(request: Request, id: string): Promise<Response> {

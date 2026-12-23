@@ -106,3 +106,27 @@ const policyTarget = new URL("apps/web/app/_shell/policy-api.generated.ts", root
 if (process.argv.includes("--check")) {
   if (await readFile(policyTarget, "utf8") !== generatedPolicy) throw new Error("웹 정책 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(policyTarget, generatedPolicy);
+
+// 판매자 설정의 읽기와 쓰기는 같은 계약에서 생성한다.
+const sellerComponents: Record<string, Record<string, SchemaObject>> = {};
+function includeSeller(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`판매자 계약 외 참조: ${child}`);
+      const section = match[1]!, name = match[2]!, target = source.components[section]?.[name];
+      if (!target) throw new Error(`판매자 계약 참조 없음: ${child}`);
+      const group = sellerComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includeSeller(target); }
+    } else includeSeller(child);
+  }
+}
+const sellerPath = source.paths["/seller/business-name"];
+if (!sellerPath) throw new Error("판매자 사업자명 경로 없음");
+includeSeller(sellerPath);
+const generatedSeller = `// docs/contracts/openapi.yaml의 판매자 설정 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: { "/seller/business-name": sellerPath }, components: sellerComponents }))}`;
+const sellerTarget = new URL("apps/web/app/_shell/seller-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(sellerTarget, "utf8") !== generatedSeller) throw new Error("웹 판매자 설정 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(sellerTarget, generatedSeller);
