@@ -98,8 +98,13 @@ jobs:
         run: |
           echo '서버·공유 코드 변경 없음: unit 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
+  validation-failure:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
+
   integration-db:
-    needs: setup
+    needs: [setup, validation-failure]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
