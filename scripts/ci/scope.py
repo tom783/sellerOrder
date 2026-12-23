@@ -3,9 +3,8 @@ import os
 import subprocess
 from pathlib import PurePosixPath
 
-# 문서 폴더에 있지만 코드 시험(Job 계약 호환 시험)이 읽는 기계 계약 파일.
-# packages/server/test/http.contract.test.ts가 이 파일을 읽어 packages/contracts와 비교한다.
-CONTRACT_INPUTS = ('docs/contracts/openapi.yaml',)
+# 계약 시험과 웹 API 타입 재현 검사가 읽는 문서 입력. 다른 잡의 범위는 바꾸지 않는다.
+CONTRACT_INPUTS = ('docs/contracts/openapi.yaml', 'docs/contracts/API.md', 'docs/contracts/DB.md')
 
 # 디자인 폴더에 있지만 코드 입력인 파일. 바뀌면 문서 전용이 아니라 코드 변경으로 본다.
 # 지금은 없다: 옛 design/(12-20 폐기)의 토큰 값은 apps/web/app/tokens.css에 고정했고 코드는 design/을 읽지 않는다.
