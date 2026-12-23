@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. 움직임(결정표 H)과 배치가 바뀌는 지점(결정표 J)은 아직 정하지 않아 없다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
+  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 대부분은 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. shadow.overlay는 모서리와 그림자 고르기 판(619:290)에서, 움직임(motion)은 움직임 고르기 판(626:23166)에서, 배치가 바뀌는 경계(layout)는 화면 폭 고르기 판(626:17008)에서 왔다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
   "primitive": {
     "$description": "원색과 기초 치수. 화면·블록은 이 묶음을 직접 쓰지 않고 아래 역할 토큰을 쓴다.",
     "color": {
@@ -45,19 +45,34 @@
       "48": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
       "52": { "$type": "dimension", "$value": { "value": 52, "unit": "px" } },
       "64": { "$type": "dimension", "$value": { "value": 64, "unit": "px" } },
+      "72": { "$type": "dimension", "$value": { "value": 72, "unit": "px" } },
       "76": { "$type": "dimension", "$value": { "value": 76, "unit": "px" } },
       "84": { "$type": "dimension", "$value": { "value": 84, "unit": "px" } },
+      "88": { "$type": "dimension", "$value": { "value": 88, "unit": "px" } },
       "92": { "$type": "dimension", "$value": { "value": 92, "unit": "px" } },
       "160": { "$type": "dimension", "$value": { "value": 160, "unit": "px" } },
       "212": { "$type": "dimension", "$value": { "value": 212, "unit": "px" } },
+      "489": { "$type": "dimension", "$value": { "value": 489, "unit": "px" } },
       "568": { "$type": "dimension", "$value": { "value": 568, "unit": "px" } },
       "604": { "$type": "dimension", "$value": { "value": 604, "unit": "px" } },
+      "960": { "$type": "dimension", "$value": { "value": 960, "unit": "px" } },
       "1172": { "$type": "dimension", "$value": { "value": 1172, "unit": "px" } },
+      "1200": { "$type": "dimension", "$value": { "value": 1200, "unit": "px" } },
       "icon-stroke": { "$type": "dimension", "$value": { "value": 1.42, "unit": "px" } }
     },
     "shadow": {
       "raised": { "$type": "shadow", "$value": { "color": { "colorSpace": "srgb", "components": [0.08, 0.14, 0.22], "alpha": 0.08, "hex": "#142438" }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 2, "unit": "px" }, "blur": { "value": 6, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } },
       "overlay": { "$type": "shadow", "$value": { "color": { "colorSpace": "srgb", "components": [0.08, 0.14, 0.22], "alpha": 0.12, "hex": "#142438" }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 8, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } }
+    },
+    "duration": {
+      "160": { "$type": "duration", "$value": { "value": 160, "unit": "ms" } },
+      "200": { "$type": "duration", "$value": { "value": 200, "unit": "ms" } }
+    },
+    "easing": {
+      "ease-out": { "$type": "cubicBezier", "$value": [0.333, 0.667, 0.667, 1] }
+    },
+    "opacity": {
+      "40": { "$type": "number", "$value": 0.4 }
     }
   },
   "color": {
@@ -159,6 +174,24 @@
     "raised": { "$type": "shadow", "$value": "{primitive.shadow.raised}", "$description": "요약 띠에서 고른 칸 하나에만. 오너가 고른 값(결정표 F, 2026-12-24)" },
     "overlay": { "$type": "shadow", "$value": "{primitive.shadow.overlay}", "$description": "화면 위에 잠시 뜨는 창(검색 결과, 메뉴, 팝업)에만. 오너가 고른 값(결정표 F, 2026-12-24)" }
   },
+  "motion": {
+    "duration": {
+      "change": { "$type": "duration", "$value": "{primitive.duration.160}", "$description": "고른 상품이나 거른 목록의 새 내용이 선명해지는 시간. 오너가 고른 값(결정표 H, 2026-12-24)" },
+      "expand": { "$type": "duration", "$value": "{primitive.duration.200}", "$description": "접힌 줄이 펼쳐지는 시간. 오너가 고른 값(결정표 H, 2026-12-24)" }
+    },
+    "easing": {
+      "default": { "$type": "cubicBezier", "$value": "{primitive.easing.ease-out}", "$description": "모든 움직임의 빠르기. 견준 그림의 곡선 1-(1-t)²과 같은 곡선. 오너가 고른 값(결정표 H, 2026-12-24)" }
+    },
+    "opacity": {
+      "from": { "$type": "number", "$value": "{primitive.opacity.40}", "$description": "바뀐 내용이 처음 보이는 투명도. 여기서 1이 된다. 오너가 고른 값(결정표 H, 2026-12-24)" }
+    }
+  },
+  "layout": {
+    "$description": "배치가 바뀌는 경계. 이 폭보다 좁아지면 배치를 바꾼다. 구역의 폭은 size.layout에 있다.",
+    "menu-collapse-below": { "$type": "dimension", "$value": "{primitive.size.1200}", "$description": "창 폭이 이보다 좁으면 왼쪽 메뉴를 \"메뉴\" 버튼으로 접는다. 결정표 J, 2026-12-24" },
+    "stack-below": { "$type": "dimension", "$value": "{primitive.size.960}", "$description": "창 폭이 이보다 좁으면 휴대폰 배치로 바꾼다. 결정표 J, 2026-12-24" },
+    "sales-table-min": { "$type": "dimension", "$value": "{primitive.size.489}", "$description": "상품별 판매 현황을 표로 보이는 데 필요한 안쪽 자리의 최소 폭. 창 폭이 아니다. 이보다 좁으면 상품마다 두 줄로 바꾼다. 결정표 J, 2026-12-24" }
+  },
   "size": {
     "$description": "크기. 이름 끝이 -mobile이면 휴대폰 값이다. 어느 폭에서 바꾸는지는 결정표 J에서 정한다.",
     "layout": {
@@ -189,6 +222,10 @@
     "badge": { "$type": "dimension", "$value": "{primitive.size.22}", "$description": "배지 높이" },
     "business-name": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "사업자 칸 높이" },
     "header-mobile": { "$type": "dimension", "$value": "{primitive.size.64}", "$description": "휴대폰 머리 줄 높이" },
+    "photo": {
+      "detail": { "$type": "dimension", "$value": "{primitive.size.88}", "$description": "상세 맨 위 상품 사진 상자(정사각). 결정표 I, 2026-12-24" },
+      "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.72}", "$description": "휴대폰 상세 맨 위 상품 사진 상자(정사각). 결정표 I, 2026-12-24" }
+    },
     "icon": {
       "sm": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "작은 아이콘. 검색 칸, 체크, 정상 표시, 마감 시각" },
       "md": { "$type": "dimension", "$value": "{primitive.size.18}", "$description": "메뉴 아이콘, 기기·연결 아이콘" },
