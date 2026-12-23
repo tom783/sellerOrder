@@ -19,6 +19,7 @@ variants = {
     "제외 적용 시각 무시": ("read-home.ts", "exclusions.filter(e => e.applies_to_membership)", "exclusions", "to deeply equal"),
     "취소 차수 오늘 포함": ("read-home.ts", 'b.state !== "취소됨" && b.scheduled_at.getTime()', 'b.scheduled_at.getTime()', "to be false"),
     "차수 안 중복 줄 허용": ("read-home.ts", "includedKeys.has(key) || excluded.has(key)", "excluded.has(key)", "to deeply equal"),
+    "취소 차수 원인 포함": ("read-home.ts", 'batches.filter(batch => batch.state !== "취소됨")', "batches", "to be false"),
 }
 if not os.environ.get("DATABASE_URL"):
     raise SystemExit("격리 PostgreSQL 17 DATABASE_URL이 필요합니다")

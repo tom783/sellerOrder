@@ -64,7 +64,7 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
 
 it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한다", async () => {
   const owner = await pg.owner("묶음 회귀 판매자"), data = await seedReadProvider(pg, owner, 2);
-  const { batch, supplier } = await seedTodayDispatch(pg, owner, data), canceled = randomUUID();
+  const { batch, supplier } = await seedTodayDispatch(pg, owner, data), canceled = randomUUID(), job = randomUUID(), canceledException = randomUUID();
   const items = (await pg.setup.query("SELECT order_item_id id FROM po_lines WHERE batch_id=$1 ORDER BY order_item_id", [batch])).rows.map(row => row.id as string);
   const listings = ["10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000002"];
   const early = "20000000-0000-4000-8000-000000000001", late = "20000000-0000-4000-8000-000000000002", nonmatching = "20000000-0000-4000-8000-000000000003";
@@ -81,6 +81,10 @@ it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한
     await pg.setup.query("UPDATE purchase_orders SET frozen_at=now() WHERE id=$1", [batch]);
     await pg.setup.query("INSERT INTO po_lines(id,seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id,ended_at) SELECT $1,seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id,now()+interval '1 minute' FROM po_lines WHERE batch_id=$2 AND order_item_id=$3", [randomUUID(), batch, items[1]]);
     await pg.setup.query("INSERT INTO purchase_orders(id,seller_id,supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,send_idempotency_key,state) SELECT $1,$2,$3,scheduled_at+interval '1 second','manual','manual',0,$4,'취소됨' FROM purchase_orders WHERE id=$5", [canceled, owner.sellerId, supplier, randomUUID(), batch]);
+    await pg.setup.query("INSERT INTO po_lines(id,seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id,ended_at) SELECT $1,seller_id,$2,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id,now() FROM po_lines WHERE batch_id=$3 AND order_item_id=$4 LIMIT 1", [randomUUID(), canceled, batch, items[1]]);
+    await pg.setup.query("INSERT INTO jobs(id,seller_id,kind,read_write,method,execution_location,scheduled_at,available_at,idempotency_key,policy_revision,state,input_revision) VALUES($1,$2,'supplier.upload','write','manual','server',now(),now(),$3,'합성','사람확인대기',0)", [job, owner.sellerId, randomUUID()]);
+    await pg.setup.query("INSERT INTO job_input_snapshots(seller_id,job_id,input_revision,kind,policy_revision,initial_scheduled_at,enqueue_cause,batch_id,batch_revision,template_file_id,template_revision,frozen_at) VALUES($1,$2,0,'supplier.upload','합성',now(),'scheduled',$3,0,$4,0,now())", [owner.sellerId, job, canceled, randomUUID()]);
+    await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,$2,'human_check_timeout','job',$3,'발주',false,'열림')", [canceledException, owner.sellerId, job]);
     await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'합성',now()-interval '1 minute'),($1,$2,$4,'합성',now()+interval '1 minute')", [owner.sellerId, batch, items[0], items[1]]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
@@ -94,6 +98,7 @@ it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한
       expect(home.tasks.some(t => t.exceptions.includes(nonmatching) && t.kind === "order_item")).toBe(true);
       expect(home.items.filter(i => i.batch_id === batch).map(i => i.order_item_id)).toEqual([items[1]]);
       expect(home.dispatches.some(b => b.id === canceled)).toBe(false);
+      expect(home.tasks.some(t => t.exceptions.includes(canceledException))).toBe(false);
     });
   });
   const response = await http.get("/home/tasks?limit=100", owner.token);
