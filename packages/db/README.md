@@ -14,6 +14,7 @@
 - 보관 후속(draft.6, 당시 78개 테이블): [T277-26 검증 기록](../../docs/db/T277-26-verification.md) · [실행/복구·R35 차단 경로](../../docs/db/T277-26-runbook.md). 7일/30일 경로와 owner 전용 기록 primitive를 분리하며, 전체 기록 파기 개방은 T277-27 관문으로 차단한다.
 - 사업자명(T277-117): 계약·적용 순서·되돌리기는 [DB.md §20](../../docs/contracts/DB.md), 시험은 `scripts/verify-business-name.ts`(`db:verify`에 포함). `sellers.name`은 화면·상대에게 쓰지 않는다.
 - 홈 할 일의 상품·판매 옵션 대상(T277-125): 계약·판정식·적용 순서·되돌리기는 [DB.md §22](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-targets.ts`(`db:verify`에 포함). 판정식 SQL은 시험이 DB.md에서 읽어 그대로 실행한다.
+- 차수의 전송 방식·전달 경로 고정, 자체 출고 전이, 보낼 발주 할 일(T277-140): [DB.md §24](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch.ts`(`db:verify`에 포함). 홈 snapshot 저장 시간은 `scripts/measure-home-snapshot.ts`로 재며 `db:verify`에는 넣지 않는다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.

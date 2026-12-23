@@ -2748,9 +2748,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
   SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
-  IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
-   OR NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)
-   OR EXISTS(SELECT 1 FROM unnest(NEW.product_ids) p WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=p)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  -- 빈 배열은 확인할 것이 없다. 걸린 상품이 이 snapshot에 있는지는 문장이 끝날 때 so_read_snapshot_task_products가 한 번에 본다.
+  IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
+   OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
    tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' ELSE 'channel_connections' END;
    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
@@ -2848,6 +2848,31 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+
+--
+-- Name: so_read_snapshot_task_products(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_task_products() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE r record; BEGIN
+ FOR r IN SELECT DISTINCT seller_id,snapshot_id FROM added LOOP
+  IF EXISTS(SELECT p FROM added t CROSS JOIN LATERAL unnest(t.product_ids) p WHERE t.seller_id=r.seller_id AND t.snapshot_id=r.snapshot_id
+    EXCEPT SELECT sp.product_id FROM public.read_snapshot_products sp WHERE sp.seller_id=r.seller_id AND sp.snapshot_id=r.snapshot_id) THEN
+   RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+ END LOOP;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: FUNCTION so_read_snapshot_task_products(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.so_read_snapshot_task_products() IS 'T277-140: 할 일에 걸린 상품이 모두 같은 snapshot에 있는지 INSERT 문장마다 한 번 확인';
 
 
 --
@@ -13079,6 +13104,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_task_products; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_task_products AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_task_products();
 
 
 --

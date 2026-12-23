@@ -120,9 +120,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
   SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
-  IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
-   OR NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)
-   OR EXISTS(SELECT 1 FROM unnest(NEW.product_ids) p WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=p)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  -- 빈 배열은 확인할 것이 없다. 걸린 상품이 이 snapshot에 있는지는 문장이 끝날 때 so_read_snapshot_task_products가 한 번에 본다.
+  IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
+   OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
    tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' ELSE 'channel_connections' END;
    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
@@ -220,6 +220,22 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+-- 할 일마다 상품을 찾으면 통계가 없는 새 snapshot에서 다른 유일 인덱스가 골라져 상품 행을 모두 훑는다.
+-- 문장마다 한 번 집합으로 빼면 인덱스 선택과 상관없이 상품 수만큼만 읽는다.
+CREATE FUNCTION public.so_read_snapshot_task_products() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE r record; BEGIN
+ FOR r IN SELECT DISTINCT seller_id,snapshot_id FROM added LOOP
+  IF EXISTS(SELECT p FROM added t CROSS JOIN LATERAL unnest(t.product_ids) p WHERE t.seller_id=r.seller_id AND t.snapshot_id=r.snapshot_id
+    EXCEPT SELECT sp.product_id FROM public.read_snapshot_products sp WHERE sp.seller_id=r.seller_id AND sp.snapshot_id=r.snapshot_id) THEN
+   RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+ END LOOP;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.so_read_snapshot_task_products() FROM PUBLIC;
+COMMENT ON FUNCTION public.so_read_snapshot_task_products() IS 'T277-140: 할 일에 걸린 상품이 모두 같은 snapshot에 있는지 INSERT 문장마다 한 번 확인';
+CREATE TRIGGER read_snapshot_task_products AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_task_products();
 
 -- 4. 자체 출고 전이. 허용 쌍은 표에 더하고, 어느 차수에서 되는지는 아래 guard가 가른다.
 CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
@@ -514,6 +530,8 @@ DROP TRIGGER z_self_dispatch ON public.claims;
 DROP TRIGGER z_self_dispatch ON public.fulfillment_runs;
 DROP TRIGGER z_self_dispatch ON public.purchase_orders;
 DROP FUNCTION public.so_self_dispatch_guard();
+DROP TRIGGER read_snapshot_task_products ON public.read_snapshot_tasks;
+DROP FUNCTION public.so_read_snapshot_task_products();
 ALTER TABLE public.read_snapshot_tasks DROP CONSTRAINT read_snapshot_tasks_evidence;
 ALTER TABLE public.read_snapshot_tasks ADD CONSTRAINT read_snapshot_tasks_evidence CHECK(
  derived_on_read=(cardinality(exception_ids)+cardinality(listing_ids)=0) AND (NOT derived_on_read OR target_kind IN ('product','sale_option')));

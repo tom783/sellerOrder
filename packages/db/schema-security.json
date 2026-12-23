@@ -70,7 +70,7 @@
     },
     {
       "file": "20261224020000_self_dispatch.sql",
-      "sha256": "ee0efaf801830e3789d90029e9ac77ac86a609e5ec04ca5f4f6f0f2469da98fe"
+      "sha256": "57e363c880b03bd4ac2e58623084a76851def3f89e0b8f31fc63aeec8673bebe"
     }
   ],
   "schema": [
@@ -2559,6 +2559,14 @@
     },
     {
       "proname": "so_read_snapshot_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_task_products",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
