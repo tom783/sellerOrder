@@ -227,6 +227,18 @@ describe("100개 초과 전체 집합·KST 오늘 차수", () => {
     expect(retry.deliveryState).toBe("sent");
     expect(retry.batch.deliveredAt).not.toBeNull();
   });
+  it("오늘 발주 표시줄의 상품별 건수와 실제 전송 시각 계약을 검증한다", () => {
+    const row = { counts: summary.todayDispatch, salesAmount: null };
+    check("HomeProductDispatch", row);
+    check("HomeProductDispatch", { ...row, salesAmount: { amount: 3000, currency: "KRW" } });
+    check("HomeProductDispatch", { ...row, salesAmount: { amount: -1, currency: "KRW" } }, false);
+    const sent = dispatchPage().items[1]!;
+    check("HomeDispatchRow", { ...sent, batch: { ...sent.batch, deliveredAt: null } }, false);
+    const pending = dispatchPage().items[0]!;
+    check("HomeDispatchRow", { ...pending, batch: { ...pending.batch, deliveredAt: asOf } }, false);
+    const params = api.paths["/products"].get.parameters.find((value: { name?: string }) => value.name === "dispatchOrder");
+    expect(params.schema.enum).toEqual(["priority"]);
+  });
 });
 
 describe("관측 상태와 schema 경계", () => {

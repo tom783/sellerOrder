@@ -1972,7 +1972,13 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포함 상품주문이 하나라도 연관된 상품**이다. 보낼·보냄 모두 포함한다. 기존 TodayDispatchCounts 정의대로 차수 안의 고유 order_item_id를 세고 SKU 전개 행 수·quantity·차수 수를 더하지 않는다. 취소 차수·다음 차수 이월·제외 주문은 membership/수량에서 뺀다. 전달 성공은 상태명으로 추정하지 않고 기존 현재 유효한 delivery 성공 사실/Batch.deliveredAt를 재사용한다. 재전송 대기여도 유효한 과거 성공은 sent에 남는다. todayDispatch.total=toSend+sent다.
 
+**SCR-01 오늘 발주 상품 표시줄 (기획 #145, R203):** `homeFilter=today_dispatch`의 각 `Product.homeDispatch`는 같은 homeSnapshot에서 해당 상품에 속한 차수별 고유 상품주문 수 `counts`와 표시용 `salesAmount`를 제공한다. 보관 상품도 오늘 포함 주문이 있으면 현재 이름으로 포함한다. 다른 상품·할 일·판매 현황 모집단은 바꾸지 않는다. 정상 연결 자료에서 모든 상품의 total 합은 오늘 발주 전체 total과 같고 각 total=toSend+sent다. 포함 상품주문의 판매 옵션이 없으면 총수는 그대로 세고 연결된 줄은 반환하되 상품 목록 coverage를 partial, 전체 상품 수는 미확인으로 반환한다. 없는 상품에 귀속하거나 그 주문을 버리지 않는다.
+
+`dispatchOrder=priority`는 today_dispatch 전용 선택 정렬이며 `sort` 또는 `salesChannel`과 같이 보내면 400 BAD_REQUEST다. 판매처 연결은 홈 snapshot에 고정되지 않으므로 페이지 사이 변경될 수 있는 조건을 전용 정렬에 섞지 않는다. 기존 호출의 salesChannel은 그대로다. 보낼 것이 하나라도 남은 상품을 먼저 두고 이름(NFC Unicode scalar), 상품 ID 순으로 전체 결과를 정렬한 뒤 페이지를 자른다. 현재 판매 금액 공급 전에는 표시용 `homeDispatch.salesAmount`가 모든 줄에서 null이다. 기존 `revenue`는 다른 소비자용이므로 이 표시줄의 금액으로 쓰지 않는다. T277-95에서 승인된 금액 공급이 연결된 뒤에는 각 보낼/보냄 묶음 안을 최초 snapshot의 최근 30일 확인 판매 금액 내림차순, 전액 미상은 뒤, 이름·ID 순으로 바꾸고 부분 확인 합을 보존한다. 표시 기간은 정렬 기간과 독립이다. cursor는 이 선택과 기존 필터·snapshot을 결합하며 선택하지 않은 기존 정렬은 유지한다. 현재 금액 공급 전 HTTP 시험만 실행하며 금액 공급 뒤 실DB 시험은 공급자 연결이 선행 조건이다.
+
 `HomeDispatchRow.batch`는 기존 Batch의 공급처/시각·상품별 내역·제외 사유·기한·상태·공유/전송/확인 근거를 그대로 재사용한다. 새 `includedOrderCount`만 전체 포함 상품주문을 SKU 중복 없이 센 수다. 기존 Batch.includedCount/lines의 의미를 바꾸지 않고 페이지 배열에서 오늘 수량을 역산하지 않는다. 차수 상세/전송은 기존 getBatch/쓰기 경계로 현재 인가·판을 다시 검사한다. 순서는 scheduledAt→batch.id이며 같은 snapshot 안에서 고정한다.
+
+요약 카드의 `to_send`는 `batch.scheduledAt`을 예정 시각으로, `sent`는 `batch.deliveredAt`을 실제 보낸 시각으로 쓴다. 예정 시각을 실제 시각으로 대체하지 않으며, 실제 보낸 시각은 공급처 확인 시각이 아니다. 접힌 보낸 차수를 펼칠 때 `batch.supplierId`·`batch.supplierName`·`batch.deliveredAt`·`includedOrderCount`를 사용한다. 시각·상태·건수는 같은 homeSnapshot의 차수 근거다.
 
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합·정렬 순서(구성원과 순서)만 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한/활성/가림·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 

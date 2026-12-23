@@ -310,6 +310,8 @@ export interface components {
             nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다. */
             workSortRevenue?: components["schemas"]["Revenue"];
+            /** @description homeFilter=today_dispatch의 각 상품에서 필수. 다른 조회에서는 생략한다. */
+            homeDispatch?: components["schemas"]["HomeProductDispatch"];
             lastCheckedAt: string | null;
             stale: boolean;
         };
@@ -379,6 +381,28 @@ export interface components {
             at: string | null;
             /** Format: date-time */
             asOf: string;
+        } & unknown;
+        /** @description 동일 homeSnapshot의 상품별 차수 포함 상품주문 수. 보관 상품을 포함한다. 상품 매핑이 빠진 포함 주문은 전체 차수 합계에는 남기고 목록 coverage를 partial로 한다. */
+        HomeProductDispatch: {
+            counts: components["schemas"]["TodayDispatchCounts"];
+            /** @description 오늘 발주 표시줄의 고정 최근30일 판매 금액. 현재 공급 전에는 모든 줄에서 null이며 기존 표시 기간 Revenue와 다르다. */
+            salesAmount: components["schemas"]["Money"] | null;
+        };
+        /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
+        TodayDispatchCounts: {
+            /**
+             * Format: date
+             * @description Dashboard.asOf의 Asia/Seoul 날짜. 표시 기간 from/to와 독립이다.
+             */
+            date: string;
+            total: number | null;
+            toSend: number | null;
+            sent: number | null;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            stale: boolean;
         } & unknown;
         /** @description 첫 페이지 asOf의 KST 날짜 기준 [29일 전00:00, 다음날00:00). 후속 cursor가 자정을 넘어도 같은 기간·asOf·정렬 키를 사용한다. 각 Product.workSortRevenue.period와 같으며 Product.revenue의 자유 표시 기간과 다를 수 있다. */
         ProductWorkSort: {
@@ -512,22 +536,6 @@ export interface components {
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
             otherTodos: components["schemas"]["CountObservation"];
         };
-        /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
-        TodayDispatchCounts: {
-            /**
-             * Format: date
-             * @description Dashboard.asOf의 Asia/Seoul 날짜. 표시 기간 from/to와 독립이다.
-             */
-            date: string;
-            total: number | null;
-            toSend: number | null;
-            sent: number | null;
-            /** @enum {string} */
-            state: "known" | "uncollected";
-            /** Format: date-time */
-            asOf: string | null;
-            stale: boolean;
-        } & unknown;
         /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -1249,13 +1257,13 @@ export interface components {
             total: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
         } & unknown;
-        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다. */
+        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. to_send의 표시 시각은 scheduledAt, sent는 deliveredAt이며 공급처 확인 시각과 다르다. 펼친 보낸 차수는 supplierId·supplierName·deliveredAt·includedOrderCount를 쓴다. includedOrderCount는 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. 현재 유효한 전달 성공은 재전송 대기라도 sent다. */
         HomeDispatchRow: {
             batch: components["schemas"]["Batch"];
             includedOrderCount: number;
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
-        };
+        } & unknown;
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {
             items: components["schemas"]["HomeProductSalesRow"][];
@@ -1392,6 +1400,8 @@ export interface operations {
             query?: {
                 /** @description DEC-039 단일 조건. q·기존 상품 필터와 AND 적용하고 전체 모집단에서 고유 상품을 고른 뒤 기존 sort로 정렬·페이지화한다. 생략은 기존 동작이며 해제/조건 변경 시 cursor 없이 다시 요청한다. 긴급·남은 할 일은 HomeTask 처리 줄의 전체 상품 연관, 오늘 발주는 KST 오늘 차수의 포함 상품주문(보낼·보냄 모두)에 근거한다. 표시 배열100개/현재 페이지/집계 숫자로 상품 집합을 역산하지 않는다. */
                 homeFilter?: components["schemas"]["HomeFilter"];
+                /** @description today_dispatch 전용이며 sort 또는 salesChannel과 함께 보내면400 BAD_REQUEST다. 보낼 것이 남은 상품 먼저, 현재 금액 공급 전에는 이름과 ID 순이다. 공급 연결 뒤에는 각 묶음에서 고정 최근30일 확인 판매 금액 내림차순, 전액 미상 뒤, 이름·ID 순이다. 정렬 후 페이지 절단하며 cursor는 이 선택에 결합한다. 기존 sort만 쓰는 호출은 기존 순서를 유지한다. */
+                dispatchOrder?: "priority";
                 /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. R153의 SCR-05와 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존 시간·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */

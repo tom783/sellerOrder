@@ -91,10 +91,15 @@ export class ReadSnapshotRepository {
 
   async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
     const details = home ?? await this.homeSource.load(context, facts);
+    const missingProducts = details.items.filter(item => item.product_id === null);
+    if (missingProducts.length) console.error(JSON.stringify({ event: "home_dispatch_missing_product", count: missingProducts.length,
+      items: missingProducts.map(item => ({ batchId: item.batch_id, orderItemId: item.order_item_id })) }));
     const connection = await this.connectionRows(context, facts);
     const root = await this.createRoot(context, facts, "home", connection.token);
-    await this.source.workRevenue(context, facts);
-    await this.products(context, root, facts);
+    const dispatchProductIds = new Set(details.items.flatMap(item => item.product_id ? [item.product_id] : []));
+    const homeFacts = { ...facts, products: [...facts.products, ...facts.archivedProducts.filter(product => dispatchProductIds.has(product.id))] };
+    await this.source.workRevenue(context, homeFacts);
+    await this.products(context, root, homeFacts);
     const tasks = details.tasks.map(t => ({ ...t, id: randomUUID() }));
     const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => facts.exceptions.find(e => e.id === id)?.state === "미룸") ? 2 : 1;
     tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));

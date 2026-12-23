@@ -7,6 +7,7 @@ export type HomeFilter = "urgent" | "today_dispatch" | "remaining_todos";
 export interface ReadQuery {
   operation: ReadOperation; limit: number; cursor?: string; snapshot?: string; homeFilter?: HomeFilter;
   q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
+  dispatchOrder?: "priority";
   sort?: ProductSort; from?: string; to?: string;
   filter?: "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
 }
@@ -16,7 +17,7 @@ export function readToken(value: string): string {
   return value.toLowerCase();
 }
 const fields: Record<ReadOperation, readonly string[]> = {
-  listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
+  listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot", "dispatchOrder"],
   getDashboard: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
   listHomeTasks: ["filter", "scope", "category", "homeSnapshot", "cursor", "limit"],
@@ -56,9 +57,9 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     if (!channel || Array.from(channel).length > 80) throw new ApiError("BAD_REQUEST");
     result.salesChannel = channel;
   }
-  const enums = { sort: ["urgent_first", "registered", "work_priority"], groupBy: ["product", "supplier"], homeFilter: ["urgent", "today_dispatch", "remaining_todos"],
+  const enums = { sort: ["urgent_first", "registered", "work_priority"], groupBy: ["product", "supplier"], homeFilter: ["urgent", "today_dispatch", "remaining_todos"], dispatchOrder: ["priority"],
     filter: ["urgent", "remaining_todos"], scope: ["all", "unrelated"], category: ["발주·상품", "송장", "연결·실행기", "클레임"] } as const;
-  for (const key of ["sort", "groupBy", "homeFilter", "filter", "scope", "category"] as const) {
+  for (const key of ["sort", "groupBy", "homeFilter", "dispatchOrder", "filter", "scope", "category"] as const) {
     const value = params.get(key);
     if (value !== null) {
       if (!(enums[key] as readonly string[]).includes(value)) throw new ApiError("BAD_REQUEST");
@@ -70,15 +71,19 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     result.scope ??= "all";
   }
   if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
+  if (result.dispatchOrder && (result.homeFilter !== "today_dispatch" || result.sort || result.salesChannel)) throw new ApiError("BAD_REQUEST");
   return result;
 }
 export const digest = (value: unknown): Buffer => createHash("sha256").update(JSON.stringify(value)).digest();
 /** The caller always supplies the current normalized request; a stored hash is never input. */
 export function readFingerprint(query: ReadQuery, salt: Buffer, scope: string | null, period: { from: string; to: string } | null, sort: ProductSort | null): Buffer {
   if (salt.byteLength !== 32) throw new ApiError("INVALID_CURSOR");
-  const canonical = JSON.stringify(["sellerOrder.read-request", 2, query.operation, scope, query.q ?? null,
+  const canonicalValues = ["sellerOrder.read-request", 2, query.operation, scope, query.q ?? null,
     period?.from ?? null, period?.to ?? null, query.salesChannel ?? null, query.groupBy ?? null, sort, query.homeFilter ?? null,
-    query.filter ?? null, query.scope ?? null, query.category ?? null]);
+    query.filter ?? null, query.scope ?? null, query.category ?? null];
+  // Preserve fingerprints for existing cursors; the opt-in is a distinct namespace.
+  if (query.dispatchOrder) canonicalValues.push(query.dispatchOrder);
+  const canonical = JSON.stringify(canonicalValues);
   return createHash("sha256").update("sellerOrder.read-request.v2", "utf8").update(Buffer.from([0])).update(salt).update(canonical, "utf8").digest();
 }
 export function kstPeriod(asOf: string): { from: string; to: string; timezone: "Asia/Seoul"; basis: "payment_confirmed_at" } {
