@@ -2168,7 +2168,7 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 | INSPECTION_IMAGE_METADATA | 허용되지 않는 이미지 정보가 있어요. |
 | INSPECTION_MORE_ERRORS | 표시할 수 있는 오류 수를 넘었어요. |
 
-위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
+위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 이 표시는 100번째에서만 나온다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
 
 `File.errors`는 항상 존재한다. 검사중 또는 상세 원본이 없는 과거 파일은 `null`, catalog에 기록된 사용가능은 `[]`, 기록된 거절은 1~100건이다. 조회는 DB의 position 순으로 읽고 저장된 catalog와 code의 고정 문구를 투영한다. 알 수 없는 catalog/code는 내부 오류이며 최신 문구나 빈 배열로 대신하지 않는다. 예: 검사중 `"errors": null`, 사용가능 `"errors": []`, 거절 `"errors": [{"path":"/file","code":"INSPECTION_MACRO","message":"파일에 허용되지 않는 매크로가 있어요."}]`. 과거 거절도 상세 원본이 없으면 `null`이다.
 

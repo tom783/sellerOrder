@@ -295,7 +295,10 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     // T277-164의 File 변경은 별도 계약 시험으로 검증하고 이전 wire 해시는 이전 File로 대조한다.
     const fileBefore = JSON.parse(readFileSync(new URL("./fixtures/file-inspection-before.json", import.meta.url), "utf8"));
     expect(fileBefore.source).toBe("79534a680815b995617183e492546f5883414821");
-    compatible.components.schemas.File = fileBefore.File;
+    expect(compatible.components.schemas.File.properties.errors.anyOf[0].maxItems).toBe(100);
+    compatible.components.schemas.File.properties.name = fileBefore.File.properties.name;
+    compatible.components.schemas.File.properties.errors = fileBefore.File.properties.errors;
+    compatible.components.schemas.File.allOf = fileBefore.File.allOf;
     delete compatible.components.schemas.FileInspectionError;
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");

@@ -34,11 +34,12 @@ function validFinding(finding: FileInspectionFinding): boolean {
 /** 생산자가 검사 단계와 좌표 순서로 전달한 진단을 중복 제거하지 않고 제한한다. */
 export function limitFileInspectionFindings(findings: readonly FileInspectionFinding[]): FileInspectionFinding[] {
   if (findings.some(f => !validFinding(f) || f.code === "INSPECTION_MORE_ERRORS")) throw new Error("잘못된 파일 검사 진단");
-  return findings.length <= 100 ? [...findings] : [...findings.slice(0, 99), { code: "INSPECTION_MORE_ERRORS", path: "/file" }];
+  const selected = (findings.length <= 100 ? findings : findings.slice(0, 99)).map(({ code, path }) => ({ code, path }));
+  return findings.length <= 100 ? selected : [...selected, { code: "INSPECTION_MORE_ERRORS", path: "/file" }];
 }
 /** DB의 position 순으로 읽은 결과를 당시 고정 문구로 투영한다. */
 export function projectFileInspectionErrors(catalog: string | null, findings: readonly FileInspectionFinding[]): { code: FileInspectionCode; path: string; message: string }[] | null {
   if (catalog === null && findings.length === 0) return null;
   if (catalog !== FILE_INSPECTION_CATALOG || findings.length > 100 || findings.some((f, i) => !validFinding(f) || (f.code === "INSPECTION_MORE_ERRORS" && (i !== 99 || findings.length !== 100 || f.path !== "/file")))) throw new Error("알 수 없거나 잘못된 파일 검사 결과");
-  return findings.map(f => ({ ...f, message: FILE_INSPECTION_MESSAGES[f.code] }));
+  return findings.map(({ code, path }) => ({ code, path, message: FILE_INSPECTION_MESSAGES[code] }));
 }
