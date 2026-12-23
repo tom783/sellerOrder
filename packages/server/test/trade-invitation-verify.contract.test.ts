@@ -61,6 +61,7 @@ describe("T277-162 초대 확인 계약 구조", () => {
       }
     }
     for (const op of operations.slice(1)) expect(op["x-invitation-guards"]).toMatchObject({ successfulReplayAuthority: "original_receipt_seller_current_owner", otherSellerOrLostAuthority: "terminal_invitation_response" });
+    expect(operations[1]["x-invitation-guards"].expiredResponse).toEqual({ status: 410, code: "LINK_EXPIRED" });
     expect(operations[1]["x-invitation-guards"].correctCodeDecisionGuards.selfInvitation).toBeUndefined();
     expect(operations[2]["x-invitation-guards"].decisionSpecificGuards.selfInvitationPolicy).toBe("reject_before_code");
   });
