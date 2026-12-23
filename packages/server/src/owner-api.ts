@@ -15,6 +15,14 @@ import { inspectWorkbook } from "./supplier-template-inspect.ts";
 import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
 
+function validSupplierItemName(value: string): boolean {
+  if (!/[^\s\u0085]/u.test(value)) return false;
+  return Array.from(value).every(character => {
+    const cp = character.codePointAt(0)!;
+    return cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff);
+  });
+}
+
 export class OwnerApi {
   readonly db: Kysely<Database>;
   readonly sessions: OwnerSessions;
@@ -137,6 +145,7 @@ export class OwnerApi {
   }
 
   async getSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
+    salesOptionId = salesOptionId.toLowerCase(); supplierId = supplierId.toLowerCase();
     const traceId = requestId();
     try {
       const value = await this.authenticated(request, ownerCredential(request), false, async context => {
@@ -156,8 +165,10 @@ export class OwnerApi {
   }
 
   async saveSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
+    salesOptionId = salesOptionId.toLowerCase(); supplierId = supplierId.toLowerCase();
     return this.command(request, {
-      operationId: "saveSupplierItemName", schema: z.strictObject({ itemName: z.string().regex(/\S/u) }),
+      operationId: "saveSupplierItemName", fingerprintTarget: `/v1/sales-options/${salesOptionId}/supplier-item-names/${supplierId}`,
+      schema: z.strictObject({ itemName: z.string().refine(validSupplierItemName) }),
       authorize: async context => { await this.supplierItemScope(context, salesOptionId, supplierId); },
       effect: async (context, input) => {
         const expected = expectedRevision(request.headers.get("x-expected-revision"));
@@ -272,7 +283,7 @@ export class OwnerApi {
 
   /** Feature routes supply their runtime schema, current authorization and response projection. */
   async command<Input extends JsonValue>(request: Request, operation: {
-    operationId: string; schema: z.ZodType<Input>; semanticQuery?: JsonValue; verifiedUploadIds?: string[];
+    operationId: string; schema: z.ZodType<Input>; semanticQuery?: JsonValue; verifiedUploadIds?: string[]; fingerprintTarget?: string;
     validationError?: (issues: z.core.$ZodIssue[]) => Error;
     errorResponse?: (error: unknown, traceId: string) => Promise<Response> | Response;
     authorize: (context: TenantContext, input: Input) => Promise<void>;
@@ -295,7 +306,7 @@ export class OwnerApi {
         await operation.authorize(context, parsed.data);
         const stored = await this.commands.execute(context, {
           operationId: operation.operationId, key,
-          digest: requestFingerprint({ target: new URL(request.url).pathname, query: operation.semanticQuery ?? null,
+          digest: requestFingerprint({ target: operation.fingerprintTarget ?? new URL(request.url).pathname, query: operation.semanticQuery ?? null,
             input: parsed.data, initialRevision, uploadIds: operation.verifiedUploadIds ?? [] }),
         }, id => operation.effect(context, parsed.data, id));
         const response = operation.project ? await operation.project(context, stored.reference, parsed.data) : stored.receipt;

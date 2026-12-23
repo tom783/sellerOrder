@@ -56,13 +56,53 @@ async function put(name: string, revision: number, key = randomUUID(), who = own
 }
 
 describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
+  it("XML에서 허용되지 않는 문자와 공백만 있는 값은422이고 정상 Unicode는 원문 그대로 저장한다", async () => {
+    const target = await seed(owner), initial = await (await get(owner, target.option, target.supplier)).json();
+    for (const value of ["\u0000", "\u0085", " \u0085\t", "\ud800", "\udc00", "이름\u001b", "\uffff"]) {
+      expect((await put(value, initial.optionRevision, randomUUID(), owner, target.option, target.supplier)).status).toBe(422);
+    }
+    expect((await pg.setup.query("SELECT count(*)::int n FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [owner.sellerId, target.option])).rows[0].n).toBe(0);
+    const value = " 품목\t\n\r\u0085😀한글 ", result = await put(value, initial.optionRevision, randomUUID(), owner, target.option, target.supplier);
+    expect(result.status).toBe(200); expect((await result.json()).itemName).toBe(value);
+    expect((await (await get(owner, target.option, target.supplier)).json()).itemName).toBe(value);
+    expect((await pg.setup.query("SELECT item_name FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [owner.sellerId, target.option])).rows[0].item_name).toBe(value);
+  });
+  it("대문자 UUID 조회·저장과 다른 대소문자 경로의 재생은 같은 자원이다", async () => {
+    const target = await seed(owner), upperOption = target.option.toUpperCase(), upperSupplier = target.supplier.toUpperCase();
+    const initial = await (await get(owner, upperOption, upperSupplier)).json(), key = randomUUID();
+    const saved = await put("대문자 경로", initial.optionRevision, key, owner, upperOption, upperSupplier);
+    expect(saved.status).toBe(200); const value = await saved.json();
+    expect(value).toMatchObject({ salesOptionId: target.option, supplierId: target.supplier, itemName: "대문자 경로" });
+    expect(await (await get(owner, target.option, target.supplier)).json()).toEqual(value);
+    const replay = await put("대문자 경로", initial.optionRevision, key, owner, target.option, target.supplier);
+    expect(replay.status).toBe(200); expect(replay.headers.get("idempotency-replayed")).toBe("true"); expect(await replay.json()).toEqual(value);
+  });
+  it("옵션 재정의 공급처만 저장하고 A와 B의 품목명을 독립 보존한다", async () => {
+    const a = await seed(owner), b = await seed(owner);
+    const initial = await (await get(owner, a.option, a.supplier)).json();
+    expect((await put("공급처 A 품목", initial.optionRevision, randomUUID(), owner, a.option, a.supplier)).status).toBe(200);
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+      await pg.setup.query("UPDATE sale_options SET supplier_override_id=$1 WHERE seller_id=$2 AND id=$3", [b.supplier, owner.sellerId, a.option]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    const switched = await (await get(owner, a.option, b.supplier)).json(); expect(switched.itemName).toBeNull();
+    expect((await put("기본 공급처 거절", switched.optionRevision, randomUUID(), owner, a.option, a.supplier)).status).toBe(409);
+    const stored = await put("공급처 B 품목", switched.optionRevision, randomUUID(), owner, a.option, b.supplier);
+    expect(stored.status).toBe(200); expect((await stored.json()).itemName).toBe("공급처 B 품목");
+    expect((await (await get(owner, a.option, a.supplier)).json()).itemName).toBe("공급처 A 품목");
+    expect((await (await get(owner, a.option, b.supplier)).json()).itemName).toBe("공급처 B 품목");
+    expect((await pg.setup.query("SELECT supplier_id,item_name FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2 ORDER BY item_name", [owner.sellerId, a.option])).rows).toHaveLength(2);
+  });
   it("최초 결과 재생, 동일 값, 충돌, 테넌트와 접수 원문 제외", async () => {
     const initial = await (await get()).json() as { optionRevision: number; itemName: string | null; confirmedAt: string | null };
     expect(initial).toMatchObject({ itemName: null, confirmedAt: null });
     const keyA = randomUUID(), first = await put("합성 품목 A", initial.optionRevision, keyA);
     expect(first.status).toBe(200); expect(first.headers.get("idempotency-replayed")).toBe("false");
     const a = await first.json();
-    const second = await put("합성 품목 B", a.optionRevision);
+    const keyB = randomUUID(), second = await put("합성 품목 B", a.optionRevision, keyB);
     expect(second.status).toBe(200); const b = await second.json();
     expect(b.itemName).toBe("합성 품목 B"); expect(b.optionRevision).toBe(a.optionRevision + 1);
     const beforeReplay = (await pg.setup.query("SELECT item_name,confirmed_at FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [owner.sellerId, option])).rows;
@@ -82,7 +122,7 @@ describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
       expect((await put("접근 금지", b.optionRevision, randomUUID(), owner, opt, sup)).status).toBe(404);
     }
     expect(await (await get()).json()).toEqual(b);
-    const receipts = (await pg.setup.query("SELECT response_ref::text ref FROM command_receipts WHERE seller_id=$1 AND operation_kind='saveSupplierItemName'", [owner.sellerId])).rows.map(row => row.ref as string);
+    const receipts = (await pg.setup.query("SELECT response_ref::text ref FROM command_receipts WHERE seller_id=$1 AND idempotency_key=ANY($2::uuid[])", [owner.sellerId, [keyA, keyB, unchangedKey]])).rows.map(row => row.ref as string);
     expect(receipts).toHaveLength(3);
     expect(receipts.join(" ")).not.toContain("합성 품목");
     expect(receipts.every(ref => JSON.parse(ref).resultRevision !== undefined && JSON.parse(ref).confirmedAt)).toBe(true);
