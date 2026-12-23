@@ -32,6 +32,14 @@ export class HomeReadRepository {
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
     const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
     const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "cancel_state", "return_state"]).execute();
+    const linesByBatch = new Map<string, typeof lines>();
+    for (const line of lines) { const rows = linesByBatch.get(line.batch_id) ?? []; rows.push(line); linesByBatch.set(line.batch_id, rows); }
+    const batchById = new Map(batches.filter(batch => batch.state !== "취소됨").map(batch => [batch.id, batch]));
+    const jobById = new Map(jobs.map(job => [job.id, job]));
+    const inputByJob = new Map<string, typeof inputs[number]>();
+    for (const input of inputs) if (!inputByJob.has(input.job_id)) inputByJob.set(input.job_id, input);
+    const claimById = new Map(claims.map(claim => [claim.id, claim]));
+    const activeRunById = new Map(runs.filter(run => run.ended_at === null).map(run => [run.id, run]));
     const itemById = new Map(items.map(item => [item.id, item]));
     const optionById = new Map(facts.options.map(option => [option.id, option]));
     const productIdSet = new Set(facts.products.map(product => product.id));
@@ -61,15 +69,27 @@ export class HomeReadRepository {
       const key = JSON.stringify([listing.sales_source_id, listing.external_product_id === null ? "raw_name" : "external_id", listing.external_product_id ?? listing.product_name_raw, listing.option_text_raw]);
       const group = groups.get(key) ?? []; group.push(listing); groups.set(key, group);
     }
+    const itemsByListing = new Map<string, typeof items>();
+    for (const item of items) if (item.listing_id) { const rows = itemsByListing.get(item.listing_id) ?? []; rows.push(item); itemsByListing.set(item.listing_id, rows); }
+    const mappingsByListing = new Map<string, typeof facts.mappings>();
+    for (const mapping of facts.mappings) { const rows = mappingsByListing.get(mapping.listing_id) ?? []; rows.push(mapping); mappingsByListing.set(mapping.listing_id, rows); }
+    const matchingItems = new Set(runs.filter(r => r.state === "매칭필요" && r.ended_at === null).map(r => r.order_item_id));
+    const exceptionIndex = new Map(facts.exceptions.map((e, index) => [e.id, index]));
+    const evidenceByListing = new Map<string, Set<number>>();
+    const addEvidence = (listing: string, index: number) => { const indexes = evidenceByListing.get(listing) ?? new Set<number>(); indexes.add(index); evidenceByListing.set(listing, indexes); };
+    for (const [index, e] of facts.exceptions.entries()) if (e.cause_domain === "listing") addEvidence(e.cause_id, index);
+    for (const target of facts.targets) {
+      const index = exceptionIndex.get(target.exception_id), item = target.order_item_id ? itemById.get(target.order_item_id) : undefined;
+      if (index !== undefined && item?.listing_id && matchingItems.has(item.id)) addEvidence(item.listing_id, index);
+    }
     const mappedExceptions = new Set<string>();
     for (const [key, members] of groups) {
-      const ids = members.map(l => l.id), affected = items.filter(i => i.listing_id && ids.includes(i.listing_id));
-      const evidence = facts.exceptions.filter(e => (e.cause_domain === "listing" && ids.includes(e.cause_id)) ||
-        facts.targets.some(t => t.exception_id === e.id && t.order_item_id && affected.some(i => i.id === t.order_item_id) && runs.some(r => r.order_item_id === t.order_item_id && r.state === "매칭필요" && r.ended_at === null)));
+      const ids = members.map(l => l.id), affected = ids.flatMap(id => itemsByListing.get(id) ?? []);
+      const evidence = [...new Set(ids.flatMap(id => [...evidenceByListing.get(id) ?? []]))].sort((a, b) => a - b).map(index => facts.exceptions[index]!);
       if (!members.some(l => ["발견됨", "제안있음", "재확인필요"].includes(l.mapping_state)) && !evidence.length) continue;
-      const products = [...new Set([...productIds(affected.map(i => i.id)), ...facts.mappings.filter(m => ids.includes(m.listing_id)).flatMap(m => {
-        const option = facts.options.find(o => o.id === m.sale_option_id && o.retired_at === null);
-        return option && facts.products.some(p => p.id === option.product_id) ? [option.product_id] : [];
+      const products = [...new Set([...productIds(affected.map(i => i.id)), ...ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => {
+        const option = optionById.get(m.sale_option_id);
+        return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
       })])].sort(scalarCompare);
       evidence.forEach(e => mappedExceptions.add(e.id));
       add({ action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: evidence.find(e => e.due_at)?.due_at ?? null,
@@ -81,24 +101,24 @@ export class HomeReadRepository {
       const base = { category: cat!, urgent: isUrgent(e), dueAt: e.due_at, exceptions: [e.id], listings: [] as string[], jobs: [] as string[], operation: null };
       const fail = (missing: string) => gaps.push({ exceptionId: e.id, kind: e.kind, causeDomain: e.cause_domain, missing });
       if (!cat) { fail("공개 category 대응"); continue; }
-      let batch = e.cause_domain === "batch" ? batches.find(b => b.id === e.cause_id && b.state !== "취소됨") : undefined;
-      const job = e.cause_domain === "job" ? jobs.find(j => j.id === e.cause_id) : undefined;
-      if (job?.kind === "supplier.upload") batch = batches.find(b => b.id === inputs.find(i => i.job_id === job.id)?.batch_id && b.state !== "취소됨");
+      let batch = e.cause_domain === "batch" ? batchById.get(e.cause_id) : undefined;
+      const job = e.cause_domain === "job" ? jobById.get(e.cause_id) : undefined;
+      if (job?.kind === "supplier.upload") { const input = inputByJob.get(job.id); batch = input?.batch_id ? batchById.get(input.batch_id) : undefined; }
       if (batch) {
         const action = batch.state === "무응답" ? "batch_confirmation" : ["판매자발송대기", "방확인대기"].includes(batch.state) ? "kakao_delivery_confirmation"
           : job?.kind === "supplier.upload" && e.kind === "human_check_timeout" ? "supplier_upload_manual" : undefined;
         if (!action) { fail("현재 차수 처리 action"); continue; }
-        const products = productIds(lines.filter(l => l.batch_id === batch.id).map(l => l.order_item_id));
+        const products = productIds((linesByBatch.get(batch.id) ?? []).map(l => l.order_item_id));
         if (!products.length) { fail("차수 전체 상품 연관"); continue; }
         add({ ...base, action, kind: "batch", target: batch.id, relation: "product", products, jobs: job ? [job.id] : [] }); continue;
       }
       if (e.cause_domain === "claim") {
-        const claim = claims.find(c => c.id === e.cause_id);
+        const claim = claimById.get(e.cause_id);
         const products = claim ? productIds([claim.order_item_id]) : [];
         if (!claim || claim.closed_at !== null || !products.length || cat !== "클레임") { fail("현재 클레임/상품 연관"); continue; }
         add({ ...base, action: "claim_confirmation", kind: "claim", target: claim.id, relation: "product", products }); continue;
       }
-      const run = e.cause_domain === "fulfillment" ? runs.find(r => r.id === e.cause_id && r.ended_at === null) : undefined;
+      const run = e.cause_domain === "fulfillment" ? activeRunById.get(e.cause_id) : undefined;
       const targetItems = new Set((targetsByException.get(e.id) ?? []).flatMap(t => t.order_item_id ? [t.order_item_id] : []));
       if (e.cause_domain === "order_item") targetItems.add(e.cause_id);
       if (run) targetItems.add(run.order_item_id);
@@ -128,13 +148,18 @@ export class HomeReadRepository {
     const period = kstPeriod(facts.asOf), dayFrom = Date.parse(period.to) - 86_400_000, dayTo = Date.parse(period.to);
     const dispatches = batches.filter(b => b.state !== "취소됨" && b.scheduled_at.getTime() >= dayFrom && b.scheduled_at.getTime() < dayTo);
     const included: HomeFacts["items"] = [];
-    for (const batch of dispatches) for (const line of lines.filter(l => l.batch_id === batch.id)) {
-      if (included.some(i => i.batch_id === batch.id && i.order_item_id === line.order_item_id)) continue;
-      if (exclusions.some(e => e.batch_id === batch.id && e.order_item_id === line.order_item_id && e.applies_to_membership)) continue;
-      const assignment = assignments.find(a => a.order_item_id === line.order_item_id);
+    const excluded = new Set(exclusions.filter(e => e.applies_to_membership).map(e => JSON.stringify([e.batch_id, e.order_item_id])));
+    const assignmentByItem = new Map<string, typeof assignments[number]>();
+    for (const assignment of assignments) if (!assignmentByItem.has(assignment.order_item_id)) assignmentByItem.set(assignment.order_item_id, assignment);
+    const includedKeys = new Set<string>();
+    for (const batch of dispatches) for (const line of linesByBatch.get(batch.id) ?? []) {
+      const key = JSON.stringify([batch.id, line.order_item_id]);
+      if (includedKeys.has(key) || excluded.has(key)) continue;
+      const assignment = assignmentByItem.get(line.order_item_id);
       if (batch.frozen_at !== null ? !line.included_at_freeze : line.ended_at !== null || !assignment || assignment.batch_id !== batch.id) continue;
-      const item = items.find(i => i.id === line.order_item_id), option = facts.options.find(o => o.id === item?.sale_option_id);
+      const item = itemById.get(line.order_item_id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
       included.push({ batch_id: batch.id, order_item_id: line.order_item_id, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null });
+      includedKeys.add(key);
     }
     return { tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included };

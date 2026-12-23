@@ -343,7 +343,7 @@ try {
   // 앞 이행이 출고할 목록에 올랐다가 끝난 주문. 주문이 오른 것과 차수가 오른 것을 따로 본다.
   const finished = async (client: pg.Client, listed: boolean) => {
     const y = await dispatch(client, "self"); await move(client, y.batch, "TRN-PO-01"); await move(client, y.batch, "TRN-PO-30", { frozen_at: new Date() });
-    if (listed) { await move(client, y.run, "TRN-ORD-37"); await move(client, y.run, "TRN-ORD-17"); await move(client, y.run, "TRN-ORD-19", { stopped_at: new Date() }, {}); } else { await move(client, y.run, "TRN-ORD-05"); await move(client, y.run, "TRN-ORD-07", { stopped_at: new Date() }); }
+    if (listed) { await move(client, y.run, "TRN-ORD-37"); await move(client, y.run, "TRN-ORD-17"); const at = new Date(); await move(client, y.run, "TRN-ORD-19", { stopped_at: at }, { occurred_at: at }); } else { await move(client, y.run, "TRN-ORD-05"); const at = new Date(); await move(client, y.run, "TRN-ORD-07", { stopped_at: at }, { occurred_at: at }); }
     await client.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [y.run]); return y.item;
   };
   const only = "SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id\n  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-ORD-37'", batchOnly = "AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-PO-30'";
@@ -493,7 +493,8 @@ try {
   await blockedDown("새 전이의 사건이 남아 있음"); assert.deepEqual(await structure(db), upgradedStructure);
   // 사건은 지울 수 없으므로 빈 쪽 DB에서 읽기 판정 발주만 남겨 두 번째 검사를 본다.
   const c = blank; await c.query("BEGIN"); const only2 = await fixture(c); await c.query("COMMIT; BEGIN; SET LOCAL session_replication_role=replica");
-  const lone = await insert(c, "read_snapshots", { seller_id: only2.seller, actor_user_id: only2.user, kind: "connection_rows", visibility_digest: visibility, request_fingerprint_salt: randomBytes(32), request_fingerprint_version: 2, as_of: new Date(), expires_at: new Date(Date.now() + 900000), forget_at: new Date(Date.now() + 87300000), work_from: new Date(Date.now() - 86400000), work_to: new Date(), build_xid: "1", mvcc_snapshot: "1:1:" });
+  const asOf = new Date(), fromAsOf = (ms: number) => new Date(asOf.getTime() + ms);
+  const lone = await insert(c, "read_snapshots", { seller_id: only2.seller, actor_user_id: only2.user, kind: "connection_rows", visibility_digest: visibility, request_fingerprint_salt: randomBytes(32), request_fingerprint_version: 2, as_of: asOf, expires_at: fromAsOf(900000), forget_at: fromAsOf(87300000), work_from: fromAsOf(-86400000), work_to: asOf, build_xid: "1", mvcc_snapshot: "1:1:" });
   await insert(c, "read_snapshot_tasks", { seller_id: only2.seller, snapshot_id: lone, action_key: "send_batch", target_kind: "batch", target_id: only2.batch, target_key: randomBytes(32), category: "발주·상품", relation: "product", urgent: false, position: 1, product_ids: [only2.product], derived_on_read: true }); await c.query("COMMIT");
   const emptyDown = () => promisify(execFile)("dbmate", ["--migrations-dir", through, "--no-dump-schema", "--migration-lock", "rollback", "--strict"], { env: empty.env });
   const stuck = (await outcome(emptyDown())).error as Refused; assert(`${stuck?.stdout}${stuck?.stderr}`.includes("읽기에서 판정한 발주 할 일이 남아 있음"), stuck?.stderr);
