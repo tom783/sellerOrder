@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.19 판매자 거래 연결·기초 수불/재고 계약판
+# sellerOrder DB 계약 — 0.1.0-draft.20 판매자 사업자명 저장판
+
+> T277-117의 판매자 사업자명 저장과 기존 닉네임 분리는 **§20**이다. `sellers.business_name`을 더하고 `sellers.name`의 NOT NULL만 푼다. 상대에게 보이는 판매자 이름의 원본은 이제 `sellers.name`이 아니라 `sellers.business_name`이다. migration 파일과 격리 PG17 시험까지이며, 서버·API 반영과 운영 실행은 포함하지 않는다.
 
 > T277-106·T277-107(DEC-043)의 판매자↔판매자 거래 연결·양방향 이행·웹 푸시·송금 집계·자동 발주 전환·기초 수불/재고 계약 제안은 **§19**다. 기존 판매자 표·정책·migration 바이트는 바꾸지 않고 추가만 한다. 단 등급 2 반려 반영(R179)으로 기존 함수 본문 5개(`so_batch_facts`·`so_retention_refresh_trigger`·`so_retention_source_evidence`·`so_refresh_order_retention`·`so_mutation_targets`)는 새 migration의 `CREATE OR REPLACE`로 바꾼다. T277-111(R187)의 자동 발주 전환·송금 보강은 **§19.27**이며, 기존 표 `suppliers`에 `send_mode` CHECK·DEFAULT를 더하는 것(허용 값 추가가 아니라 **값 제한 추가**)이 포함된다(§19.27.1). 이것은 "추가만"이 아니라 **기존 함수 본문 변경**이며, 기존 migration 바이트는 그대로이고 기존 경로의 판정은 바뀌지 않는다(§19.26.1). 기획 BEH 추가·T277-108 API 교차 확인·개발 총괄 등급 2 검토가 남았으며 migration·운영 실행 완료가 아니다.
 
@@ -139,7 +141,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `users` | id, auth_subject, display_name, current_kakao_connection_id?, signup_completed_at?, kakao_disconnected_at?, withdrawn_at?, disabled_at? | auth_subject는 카카오 OIDC sub 원문 text·NOT NULL·UNIQUE, 대소문자/앞자리 보존. 닉네임은 표시용. 카카오 이메일/전화/사진·비밀번호·AI 로그인 정보 수집 없음. current connection은 같은 user FK, 두 종료 시각은 과거 사실이며 처리 단계/현재 권한을 대신하지 않음 | ACT-01·SCR-11·C-04·M1 |
 | `user_consent_events` | id, user_id, sequence, source_signup_receipt_id?, consent_kind, policy_version, action(agree/decline/withdraw), occurred_at, recorded_at | FK users 및 receipt의 같은 user, UNIQUE(user_id,sequence)·UNIQUE(user_id,source_signup_receipt_id,consent_kind) 부분 제약. terms/privacy_processing/feature_news 세 항목의 판·동의/미동의 명시, withdraw는 과거 agree 철회. occurred_at은 서버가 검증·수용한 사건 시각, recorded_at은 DB 삽입 시각(동일 transaction에서는 같은 사건 시각 사용 가능), 클라이언트 시각 비수용. 6.5 참조 | B2·SCR-11·DB-INVARIANT-16 |
 | `seller_sessions` | id, user_id, seller_id?, session_kind(signup/owner), token_hash, csrf_secret_hash, issued_at, expires_at, revoked_at?, replaced_at?, replaced_by_session_id?, login_transaction_id?, signup_receipt_id? | token_hash UNIQUE·user FK. signup은 seller_id NULL·가입 미완료/연결 유효, 동의 제출 전용 so_signup+X-Signup-CSRF. owner는 같은 user의 완료 seller FK·필수 동의/연결/종료 차단 검사, so_session+SellerCsrf. login_transaction_id/signup_receipt_id 발급 원인 XOR, 각 source별 결과 session 하나 UNIQUE. 교체/회수 후 일반 권한 없음. 제한된 동일 receipt 재생은 6.5. TTL 신규 수치 없음 | M4·B1·TECH_SPEC §1-7 |
-| `sellers` | id, owner_user_id, name, timezone, role=owner, registered_at | owner_user_id UNIQUE·FK, 역할 CHECK owner. 가입/결제 계약은 별도 | ACT-02·BEH-DEVICE·DB-OWNER |
+| `sellers` | id, owner_user_id, business_name?, name?, timezone, role=owner, registered_at | owner_user_id UNIQUE·FK, 역할 CHECK owner. business_name은 거래 상대에게 보이는 사업자명이고 NULL은 아직 안 넣음. name은 가입 때 닉네임이 들어간 옛 열이라 화면·상대에게 쓰지 않음(§20). 가입/결제 계약은 별도 | ACT-02·BEH-DEVICE·DB-OWNER·T277-117 |
 | `sales_sources` | id, seller_id, kind(toss/manual), label, retired_at? | API 없는 인스타그램·전화 등의 판매 경로도 여기. intake_method와 분리 | DEC-001·FR-015·DR-015 |
 | `channel_connections` | id, sales_source_id, provider=toss, external_account_id, state, credential_ref?, credential_generation, expires_at?, last_success_at?, next_collect_at?, revoked_at? | `(seller_id,provider,external_account_id)` UNIQUE, source UNIQUE. 방식 변경·재인증에도 같은 내부 계정 ID. 비밀 원문 없음 | DR-009·BR-001·011·ADR-0003 §3 |
 | `connection_operations` | connection_id, operation_kind, method, execution_location, auto_ack_enabled, enabled, config_version | `(seller_id,connection_id,operation_kind)` UNIQUE. 읽기/쓰기·방식·위치는 독립. 클레임 승인/거부 operation 없음 | BR-001·012·ADR-0003 §3 |
@@ -1554,7 +1556,7 @@ CORE_VALUE 끝 점검: 상품→판매 옵션→판매처별 판매 구조·상�
 | 공급처 이름/종류/연락처/방식/확인분/양식/구성·확인 실적, 플랫폼 현재 연결/자격 변경 | supplier 및 해당 supplier_connection root |
 | 판매처 연결 계정/자격 세대·권한/상태, operation 구성·order.ack·선택 수집 설정, 판매 경로 이름, 자격 비밀 변경 | 같은 channel_connections root. ConnectionScheduleSettings와 Connection이 이를 공유 |
 
-source의 명시 변경 열→의존 root 집합→한 번 정렬한 counter UPDATE의 3단계다. counter-only UPDATE는 다시 source 전파하지 않아 순환 증분을 만들지 않는다. 변경 열/경로는 migration의 고정 목록이며 임의 테이블/GUC를 전파 규칙으로 삼지 않는다. 잠금 종류 순서는 **공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수→재고 현재고**, 같은 종류는 UUID 오름차순이다(재고 현재고는 draft.19 T277-107 추가, 옵션 UUID 오름차순, §19.19). 두 판매자 테넌트를 함께 바꾸는 거래 연결 transaction(draft.19 R178, R179 개정)은 호출자와 무관한 공통 순서 **호출자 인증 문맥(§19.25.11) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순; 현재 seller의 root는 `so_lock_mutation_roots`, 상대 seller의 root는 내부 도우미 `so_trade_internal_lock_roots`) → 테넌트 자료(seller_id 오름차순, 각 테넌트 안에서는 위 종류 순서에서 재고 현재고를 뺀 순서) → 재고 현재고(전체를 seller_id·옵션 id 오름차순)**를 따른다. 재고 transaction은 연결 행을 잡지 않고 공유 상태 변화를 outbox로 넘긴다(§19.26.3). `so_lock_mutation_roots(text[],uuid[])`/`so_assert_mutation_revisions(text[],uuid[],bigint[])`는 현재 seller의 허용 root만 같은 순서로 잠그고 후자는 전제 집합을 검사한다(본문 변경 없음). CAS 불일치는 SQLSTATE40001/constraint `so_mutation_cas`이며 HTTP412 변환은 BE가 한다.
+source의 명시 변경 열→의존 root 집합→한 번 정렬한 counter UPDATE의 3단계다. counter-only UPDATE는 다시 source 전파하지 않아 순환 증분을 만들지 않는다. 변경 열/경로는 migration의 고정 목록이며 임의 테이블/GUC를 전파 규칙으로 삼지 않는다. 잠금 종류 순서는 **공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수→재고 현재고**, 같은 종류는 UUID 오름차순이다(재고 현재고는 draft.19 T277-107 추가, 옵션 UUID 오름차순, §19.19). 두 판매자 테넌트를 함께 바꾸는 거래 연결 transaction(draft.19 R178, R179 개정)은 호출자와 무관한 공통 순서 **호출자 인증 문맥(§19.25.11) → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순; 현재 seller의 root는 `so_lock_mutation_roots`, 상대 seller의 root는 내부 도우미 `so_trade_internal_lock_roots`) → 테넌트 자료(seller_id 오름차순, 각 테넌트 안에서는 위 종류 순서에서 재고 현재고를 뺀 순서) → 재고 현재고(전체를 seller_id·옵션 id 오름차순)**를 따른다. 재고 transaction은 연결 행을 잡지 않고 공유 상태 변화를 outbox로 넘긴다(§19.26.3). `so_lock_mutation_roots(text[],uuid[])`/`so_assert_mutation_revisions(text[],uuid[],bigint[])`는 현재 seller의 허용 root만 같은 순서로 잠그고 후자는 전제 집합을 검사한다(본문 변경 없음). CAS 불일치는 SQLSTATE40001/constraint `so_mutation_cas`이며 HTTP412 변환은 BE가 한다.
 
 BE는 재인가→기존 receipt 재생 확인→**관련 전체 root 선잠금/CAS**→업무 쓰기/event/outbox를 같은 transaction으로 처리한다. 여러 source 행을 바꾸는 일반 A root는 여러 번 증가할 수 있고 요청 횟수/연속 번호가 아니다. 직접 DML의 PostgreSQL 선행 행 잠금과 충돌해 deadlock이 나면 전체 rollback/retry한다. trigger만으로 모든 앱 transaction의 잠금/인가/멱등이 구현됐다고 하지 않는다. 순수 읽기 집계·시간 경과·서명 URL·heartbeat/관측 시각은 제외하되 현재 권한/가림/진입 조건은 매 요청 재검사한다. 동적 GET의 약한 ETag/생략은 이 쓰기 CAS와 별개다.
 
@@ -2167,7 +2169,7 @@ erDiagram
 | `trade_link_ends` | id, seller_id, trade_link_id, side(`buyer`/`supplier`), supplier_id?, sales_source_id?. `UNIQUE(seller_id,trade_link_id)`. side=buyer ⇔ supplier_id NOT NULL·sales_source_id NULL, side=supplier ⇔ 반대(CHECK). seller_id는 연결의 해당 쪽 판매자와 같아야 함(함수·제약 트리거). 활성 연결 끝은 거래처 카드당 1개, B2B 판매채널당 1개 부분 UNIQUE(활성 여부는 끝 행의 `ended_at IS NULL`로 표시, 회수와 같은 transaction에서 채움) |
 | `sales_sources.kind` (기존 표 추가) | 허용 값에 `trade_link` 추가(기존 `toss`·`manual` 보존, `sales_sources_kind_check` schema.sql:6598). B2B 판매채널 1개 = 활성 또는 과거 연결 1개 |
 
-초대: A의 대표만 발급한다(현행 `sellers.owner_user_id` 대표 판정, ACT-01). 수락: 로그인한 사용자가 **이미 가입을 마친 판매자의 대표**이고 유효 토큰과 확인 코드가 모두 맞을 때만 성립한다(R172 ①, DEC-043 ⑤). 초대 수신자에게 판매자가 아직 없으면 기존 가입 흐름(§13)으로 판매자가 된 뒤 수락한다. 연락처 일치로 연결을 만들지 않는다. 수락 함수는 초대 행을 잠그고 `consumed_at IS NULL AND revoked_at IS NULL AND locked_at IS NULL AND expires_at > DB 현재 시각`과 두 해시 일치를 검사한 뒤 초대 소비·`trade_links` 생성·두 끝 행·B의 `sales_sources` 행 생성·양쪽 `state_events`를 한 transaction으로 확정한다. 확인 코드가 틀리면 `failed_attempts`를 올리고 한도에 이르면 `locked_at`을 채운다. **유효 기간(R172의 7일은 예시)·확인 코드 길이·시도 한도는 미정(서비스 기획 총괄)** 이며 값을 정하기 전까지 함수는 설정 상수를 요구하고 기본값을 만들지 않는다.
+초대: A의 대표만 발급한다(현행 `sellers.owner_user_id` 대표 판정, ACT-01). 수락: 로그인한 사용자가 **이미 가입을 마친 판매자의 대표**이고 유효 토큰과 확인 코드가 모두 맞을 때만 성립한다(R172 ①, DEC-043 ⑤). 초대 수신자에게 판매자가 아직 없으면 기존 가입 흐름(§13)으로 판매자가 된 뒤 수락한다. 연락처 일치로 연결을 만들지 않는다. 수락 함수는 초대 행을 잠그고 `consumed_at IS NULL AND revoked_at IS NULL AND locked_at IS NULL AND expires_at > DB 현재 시각`과 두 해시 일치를 검사한 뒤 초대 소비·`trade_links` 생성·두 끝 행·B의 `sales_sources` 행 생성·양쪽 `state_events`를 한 transaction으로 확정한다. 확인 코드가 틀리면 `failed_attempts`를 올리고 한도에 이르면 `locked_at`을 채운다. **유효 기간(R172의 7일은 예시)·확인 코드 길이·시도 한도는 미정(서비스 기획 총괄)** 이며 값을 정하기 전까지 함수는 설정 상수를 요구하고 기본값을 만들지 않는다. 초대 발급과 수락 함수는 호출자 쪽 사업자명이 없으면 아무것도 쓰지 않고 거부한다(§20.5).
 
 전이(DB 제안, 기획 BEH 추가 필요):
 
@@ -2274,7 +2276,7 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 
 | 신규 함수(API 대응은 §19.25.10, DTO 원천 열은 §19.25.4) | 호출자 | 고정 반환 열 | 반환하지 않는 것 |
 | --- | --- | --- | --- |
-| `so_trade_link_overview` | A·B | 연결 ID·상태·수락/회수 시각, 상대 판매자 표시 이름 | 상대의 다른 연결·카드 설정·연락처 |
+| `so_trade_link_overview` | A·B | 연결 ID·상태·수락/회수 시각, 상대 판매자 사업자명(`sellers.business_name`, §20.4) | 상대의 다른 연결·카드 설정·연락처 |
 | `so_trade_supplied_products` | A | 공급 상품 연결 ID, 공급 품목명, BR-021 재고 가능 상태 코드·표시 이름(§19.7), 상태 변경 시각, 공급 상품 연결 상태, 현재 합의 공급가 | B의 수량·원가·판매 금액·다른 거래처·판매처 |
 | `so_trade_inbound_batches` | B | 연결 ID·공개 차수 참조(`trade_link_batches.id`, A 내부 차수 ID 아님), A 차수 상태 중 공개 값(`전달됨`/`확인완료`/`취소됨`), 확인 기한, 줄 수 | A의 판매처·판매 금액·`price_basis`·공급가·마진·다른 거래처 줄·내부 사유 |
 | `so_trade_inbound_lines` | B | 수신 행 ID·상품/옵션 snapshot·수량·줄 상태 | 위와 같음 |
@@ -2408,7 +2410,7 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 
 - 차감·복원·입고는 **현재고 줄의 단일 조건부 UPDATE**로 한다: `UPDATE inventory_balances SET on_hand=on_hand+$delta, version=version+1 ... WHERE seller_id=$s AND sale_option_id=$o AND balance_state='확인됨' RETURNING on_hand, version` 뒤 같은 transaction에서 원장 행(`balance_after`=반환값)을 넣는다. 읽고-계산-쓰기가 없으므로 행 잠금만으로 동시 차감이 직렬화된다. 0행 갱신(미입력·재확인대기)은 차감하지 않음을 뜻한다.
 - 판매자가 화면에서 보던 값으로 조정하는 요청은 **version CAS**(`WHERE version=$expected`)로 오래된 화면의 덮어쓰기를 거부한다(SQLSTATE 40001, HTTP 변환은 BE).
-- 잠금 순서: 여러 옵션의 현재고를 한 transaction에서 바꾸면 옵션 UUID 오름차순. §12.1 잠금 종류 순서의 맨 끝(차수 다음)에 `재고 현재고`를 두었다. 거래 연결 함수는 호출자와 무관한 공통 순서 **인증 문맥 → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순) → 테넌트 자료(seller_id 오름차순) → 재고 현재고(seller_id·옵션 id 오름차순)**로 잠근다(§12.1, R179 §19.26.3). 호출자 기준(자기 → 상대) 순서는 두 방향 연결에서 뒤집혀 교착이 나므로 쓰지 않는다(R178). R179: 판매자 한 명의 재고 transaction(입고·조정·설정·재고 관리 켬/끔·반품 복원 확인)은 거래 연결·공급 상품 연결 행과 상대 테넌트를 잠그지도 쓰지도 않고, 공유 상태 변화는 같은 transaction의 B 소유 outbox 행으로만 남긴다. 그래서 "재고 현재고 먼저, 연결 행 나중"의 역전이 생기지 않는다.
+- 잠금 순서: 여러 옵션의 현재고를 한 transaction에서 바꾸면 옵션 UUID 오름차순. §12.1 잠금 종류 순서의 맨 끝(차수 다음)에 `재고 현재고`를 두었다. 거래 연결 함수는 호출자와 무관한 공통 순서 **인증 문맥 → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순) → 테넌트 자료(seller_id 오름차순) → 재고 현재고(seller_id·옵션 id 오름차순)**로 잠근다(§12.1, R179 §19.26.3). 호출자 기준(자기 → 상대) 순서는 두 방향 연결에서 뒤집혀 교착이 나므로 쓰지 않는다(R178). R179: 판매자 한 명의 재고 transaction(입고·조정·설정·재고 관리 켬/끔·반품 복원 확인)은 거래 연결·공급 상품 연결 행과 상대 테넌트를 잠그지도 쓰지도 않고, 공유 상태 변화는 같은 transaction의 B 소유 outbox 행으로만 남긴다. 그래서 "재고 현재고 먼저, 연결 행 나중"의 역전이 생기지 않는다.
 - 음수 재고(BR-020 원문): 실제 출고 차감은 거부하거나 0으로 자르지 않고 **음수 잔액을 그대로 기록**한다. 현재고가 0 미만이 되는 transaction에서 `negative_alert_open=true`와 예외 "재고 불일치(음수 재고 · 실사 확인 필요)"를 만들고, 0 이상이 되면 자동 해소한다. 수동 `adjustment`의 목표 잔액 입력은 ≥0이므로 음수를 만들지 않는다. 변화량 입력으로 음수가 되는 경우도 원문이 막지 않으므로 허용하고 같은 불일치 예외를 낸다.
 
 ### 19.20 위탁(재고 관리 끔)·다시 켬 (T277-107, BR-020)
@@ -2513,7 +2515,7 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | DTO 필드 | 원천 열 | 연결 귀속 | 가림 |
 | --- | --- | --- | --- |
 | TradeConnection.id / state / acceptedAt / revokedAt / revision | `trade_links.id` / `state`(활성→`active`, 회수됨→`revoked`) / `activated_at` / `revoked_at` / `version` | 호출자가 그 연결의 한쪽 끝 | 없음(회수 뒤에도 자기 연결 행은 보임) |
-| TradeConnection.otherSellerName / perspective | 반대편 `sellers.name` / 호출자 끝 `trade_link_ends.side` | 같음 | 상대 판매자의 내부 ID·연락처·다른 연결은 반환하지 않음 |
+| TradeConnection.otherSellerName / perspective | 반대편 `sellers.business_name`(NULL이면 NULL 그대로, `sellers.name`으로 대신하지 않음, §20.4) / 호출자 끝 `trade_link_ends.side` | 같음 | 상대 판매자의 내부 ID·연락처·다른 연결은 반환하지 않음 |
 | TradeOrderSummary·TradeOrder.id / connectionId / publishedAt / revision | `trade_link_batches.id` / `trade_link_id` / `posted_at` / `revision` | `trade_link_batches.trade_link_id` = 경로 연결, B에게는 연결 `활성`일 때만 | B: A 내부 차수 ID·판매처·판매 금액·원가·다른 거래처 줄 |
 | TradeOrderSummary·TradeOrder.state | `purchase_orders.state` 중 공개 값만(`전달됨`/`확인완료`/`취소됨`, 무응답은 `전달됨`으로) | 같음 | 다른 내부 상태 값 |
 | TradeOrderLine.id / productName / optionName / quantity | `trade_inbound_lines.id`(A·B 같은 공개 ID) / 공급 품목·옵션 이름 snapshot / `quantity` | 수신 행의 `trade_link_id`·`origin_batch_id` 귀속 | A의 판매처 상품명·옵션 원문 |
@@ -2723,7 +2725,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 - 멱등 키: outbox 행의 `seq`. 공급 상품 연결마다 `last_applied_outbox_seq`를 두고 `seq`가 그보다 클 때만 적용한다. 같은 행을 다시 처리하면 효과가 없다. A 품절 예외는 기존 열린 원인 부분 UNIQUE가 한 번 더 막는다.
 - 지연 상한과 재시도: commit 직후 알림(`NOTIFY`)으로 바로 처리하고 정기 훑기로 보완한다. 목표 지연 상한 **제안 60초**, 실패 시 지수 재시도(제안 5초에서 시작, 최대 5분 간격), 제안 10회 실패 시 운영 예외를 연다. 세 값은 **서비스 기획 총괄 확인 필요**다.
 - BR-021 "즉시"와의 관계: 품절 때 자동 발주를 멈추는 판단(`so_trade_post_batch`·자동 전환 평가)은 outbox를 기다리지 않고 그 시점에 B 원천에서 계산한 값으로 하므로 즉시다. 화면의 공유 상태도 읽을 때 계산한다. 늦을 수 있는 것은 A 화면의 품절 예외 행과 사건 기록뿐이며 상한은 위 값이다. 그래서 대안(재고 transaction이 연결 행을 먼저 잠그고 집합을 다시 확인)을 쓰지 않는다. 대안은 B의 모든 재고 명령이 거래 연결 행을 잠가 단일 판매자 재고 작업이 상대 거래 흐름과 경합한다.
-- 잠금 순서 확정(§12.1·§19.19와 같은 문장): **인증 문맥 → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순) → 테넌트 자료 → 재고 현재고.** root 단계에서 현재 seller의 root는 기존 `so_lock_mutation_roots`(현재 seller만 잠금, 본문 변경 없음)로, 상대 seller의 root는 `so_trade_internal_lock_roots(p_link uuid, p_ref_kind text, p_ref uuid)`(앱 EXECUTE 없음)로 잠근다. 입력은 연결 ID와 귀속 대상 행 참조(종류 `trade_link_batch`/`trade_link_claim`/`trade_inbound_line`/`outbox`와 그 공개 참조 ID 또는 seq)뿐이며 판매자 ID·root id를 받지 않는다. 함수가 그 귀속 행(`trade_link_batches`→`po_lines`→`order_items`, `trade_link_claims`→`claims`, 수신 행→`origin_batch_id`·`origin_line_id`)에서 상대 seller와 root를 꺼내 연결의 끝인지 확인한 뒤 같은 순서로 잠근다(§19.26.2 표와 같음). 두 판매자의 root를 seller_id 오름차순으로 번갈아 부르므로 호출 방향과 무관하다.
+- 잠금 순서 확정(§12.1·§19.19와 같은 문장): **인증 문맥 → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순) → 테넌트 자료 → 재고 현재고.** root 단계에서 현재 seller의 root는 기존 `so_lock_mutation_roots`(현재 seller만 잠금, 본문 변경 없음)로, 상대 seller의 root는 `so_trade_internal_lock_roots(p_link uuid, p_ref_kind text, p_ref uuid)`(앱 EXECUTE 없음)로 잠근다. 입력은 연결 ID와 귀속 대상 행 참조(종류 `trade_link_batch`/`trade_link_claim`/`trade_inbound_line`/`outbox`와 그 공개 참조 ID 또는 seq)뿐이며 판매자 ID·root id를 받지 않는다. 함수가 그 귀속 행(`trade_link_batches`→`po_lines`→`order_items`, `trade_link_claims`→`claims`, 수신 행→`origin_batch_id`·`origin_line_id`)에서 상대 seller와 root를 꺼내 연결의 끝인지 확인한 뒤 같은 순서로 잠근다(§19.26.2 표와 같음). 두 판매자의 root를 seller_id 오름차순으로 번갈아 부르므로 호출 방향과 무관하다.
 
 #### 19.26.4 반품 복원 멱등 키 (중요 4)
 
@@ -3018,3 +3020,151 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 - 필수 시험(실제 PostgreSQL 17): §19.27.1 조사 기록과 범위 밖 값 0건일 때만 CHECK 추가·검증(값이 있으면 제약 없이 멈춤), 범위 밖 값 삽입 23514, DEFAULT `review`. 근거 행 필수 트리거 — 수동 automatic(자격 없음) 커밋 거부, 수락 때 automatic 승계 거부, 되돌림 허용, 자격 뒤 `owner_reenabled` 허용, 시스템 재전환 23505. 회수 transaction 뒤 `ended_at`·`review`. `state_events` 세 새 domain의 판 중복 23505. 계좌 판 추가 전용·현재 판 1개·원문 열람 감사 행. 정산 CHECK(미상 0 금지, 완료 때 미상 0·합계>0), 같은 줄 동시 포함·두 번째 완료 23505, 완료 취소 뒤 재집계, 동시 완료 한 건만 성공, receipt 재생·지문 충돌. 교차 테넌트 음성 시험(B 세션에서 모든 새 표 0행). 명명 진단 (가)·(나) 각각의 `code`·`constraint`·`table` 필드 값, 거부 뒤 같은 transaction의 카드 다른 열·전환 행·사건·receipt 0건. 평가: 336시간 경계 직전·직후, 원인 중복, 미해소 1건 보류, 해소 두 사건, 해소 뒤 비가산, 두 판정 시점 경합. 스냅샷: 원천 없는 줄은 생성 때 `none` 행, `none`에 값·`cost_version_id`를 넣으면 23514, 보완은 `none`→`seller_filled` 한 번만, 고정 값 UPDATE 거부, 스냅샷 행 없는 옛 줄은 후보 편입 때 `none` 행이 먼저 생기고 `unknown` 줄로 들어감(정산 줄 FK 대상 존재). 조정(ⓗ 한 묶음): 금액 CHECK, `cause_kind`↔`claim_id`·`cause_event_ref` CHECK. **① 경로(지금 필수)** — 같은 원인 재생(같은 효과는 기존 행 성공 재생, 새 행·version 증가 0), 다른 효과 충돌 23505 `payout_adjustment_cause_conflict`, 누적 수량·금액 상한 초과 23514 `payout_adjustment_cumulative_cap`, **동시 두 조정 경합**(같은 원 발주 줄에 서로 다른 원인 두 조정을 두 세션에서 동시에 넣어 합이 상한을 넘으면 한쪽만 성공·교착 없음), 완료 취소 뒤 같은 원인 키(`claim_id`)로 복귀하고 원인당 미해제 1행, 원 완료 묶음 완료 취소와 사후 조정 동시 실행. **② 경로(개방 때 필수)** — 위와 같은 재생·충돌·상한·동시성·복귀(`cause_event_ref`)와 함께, 같은 주문줄의 서로 다른 무클레임 동종 사건 두 건이 두 행으로 따로 저장됨. **② 음성 시험(지금 필수)** — 개방 전 주문 취소·환불 확정 transaction을 돌려도 ② 조정 행 0건, 앱 역할의 생성 함수 직접 호출 `42501`. 개방: 회수·수락·평가 동시 실행, 차수 생성 전환과 열린 차수 `mode_snapshot` 유지, 닫힌 본문 음성 시험·1단/2단 정지.
 - 이관: 새 표는 빈 상태로 시작하며 backfill이 없다. 기존 표 변경은 `suppliers` CHECK·DEFAULT(§19.27.1)와 `state_events` 열·CHECK·인덱스(§19.27.3)다. 기존 행 값은 바꾸지 않는다(범위 밖 `send_mode` 값이 있으면 멈추고 보고).
 - 되돌리기: 데이터가 생기기 전에는 새 트리거·정책·표 제거, `state_events` CHECK·인덱스를 12개 열 판으로 복원, `suppliers_send_mode_check`·DEFAULT 제거 순서. 데이터가 생긴 뒤에는 §19.24와 같이 보존·의존성 확인 없이 DROP하지 않는다.
+
+## 20. 판매자 사업자명 저장과 기존 닉네임 분리 (T277-117)
+
+### 20.1 입력과 결정
+
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "왼쪽 메뉴 위의 사업자명"(PR #136·#137·#142·#145 포함)이다. 기준 main은 `dbca2ff`이다.
+
+| 결정 | 이유 |
+| --- | --- |
+| `sellers.business_name text NULL`을 새로 둔다. NULL은 아직 안 넣음, 값이 있으면 판매자가 직접 넣은 것이다 | 기존 `name`에는 가입 코드가 카카오 닉네임을 넣었다(`packages/server/src/consent-repository.ts:110`). 같은 열을 다시 쓰면 닉네임과 직접 넣은 이름을 구분할 수 없다 |
+| 입력 여부 boolean이나 입력 시각 열은 두지 않는다 | NULL 하나로 구분되고, 이력이나 시각을 요구하는 기획이 없다. 열을 둘로 나누면 서로 어긋날 수 있다 |
+| 유일 제약을 두지 않는다 | 같은 상호를 쓰는 판매자가 있을 수 있다. 식별은 `sellers.id`가 한다 |
+| `sellers.name`은 NOT NULL만 푼다. 값은 지우거나 옮기지 않는다 | 가입 코드가 닉네임을 넣지 않아도 판매자를 만들 수 있어야 한다 |
+
+### 20.2 값 규칙: `sellers_business_name_check`
+
+**풀스택 합의(R199).** 서버와 DB가 같은 규칙을 쓴다. 보이지 않는 문자는 아래 표처럼 DB가 막는 구간과 서버가 더 막는 구간으로 나눈다.
+
+| 규칙 | 값 | 근거 |
+| --- | --- | --- |
+| 길이 | 1~100자(유니코드 코드 포인트) | DB의 기존 이름 열(`suppliers.name` 등)에는 길이 제약이 없다. API가 `suppliers.name`과 `PortalAccess.sellerName`에 쓰는 1~100자에 맞췄다. JavaScript의 `length`는 BMP 밖 문자를 2로 세므로 쓰지 않는다 |
+| 앞뒤 공백 | 거부. JavaScript `trim()`이 지우는 문자와 같다 | 서버가 trim한 값은 이 규칙을 모두 통과한다 |
+| 제어문자 | U+0001~001F, U+007F~009F, U+2028·2029 거부(탭·줄바꿈 포함) | 한 줄 이름이다. NUL(U+0000)은 PostgreSQL text에 담을 수 없어 이 제약 전에 DB가 다른 오류로 거부하므로 서버가 먼저 걸러야 한다 |
+| 보이지 않는 이름 | 아래 표의 문자**만**으로 된 값 거부 | 기획의 "상대에게 빈칸을 보이지 않는다"를 지킨다. 이름 속에 섞인 것은 허용하고 그대로 보존한다(이모지의 U+FE0F·ZWJ, 글자에 붙은 결합 부호 등) |
+
+White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**의 [DerivedCoreProperties.txt](https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt)·[PropList.txt](https://www.unicode.org/Public/18.0.0/ucd/PropList.txt)와 대조했고 빠지거나 더한 코드 포인트가 없다. 결합 부호는 같은 판의 [DerivedGeneralCategory.txt](https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedGeneralCategory.txt)와 대조했다.
+
+| DB가 막는 묶음 | 코드 포인트(16진) |
+| --- | --- |
+| White_Space | 0009-000D, 0020, 0085, 00A0, 1680, 2000-200A, 2028-2029, 202F, 205F, 3000 |
+| Default_Ignorable_Code_Point | 00AD, 034F, 061C, 115F-1160, 17B4-17B5, 180B-180F, 200B-200F, 202A-202E, 2060-206F, 3164, FE00-FE0F, FEFF, FFA0, FFF0-FFF8, 1BCA0-1BCA3, 1D173-1D17A, E0000-E0FFF |
+| 결합 부호의 주요 구간 | 0300-036F, 0483-0489, 1AB0-1AFF, 1DC0-1DFF, 20D0-20FF, 302A-302F, 3099-309A, FE20-FE2F |
+| 따로 더한 것 | 2800(점자 빈칸), FFF9-FFFB(행간 주석 문자) |
+
+**서버 검사 몫:** 나머지 결합 부호다. 유니코드의 결합 부호(일반 범주 M) 2,580개 가운데 위 구간에 드는 것은 305개다. 나머지 2,275개(태국어·데바나가리 등)만으로 된 값은 DB를 통과하므로 서버가 거부한다. 서버는 **위 표의 문자와 `\p{M}`을 뺀 문자가 하나도 없으면 거부**한다. 결합 부호 구간에는 아직 배정되지 않은 코드 포인트도 있어, 서버가 `\p{M}`만 쓰고 위 표를 빼면 서버는 통과시키고 DB가 거부하는 값이 생긴다.
+
+서버 처리 순서:
+
+1. 받은 원문에 제어문자(탭·줄바꿈·NUL 포함)가 있으면 먼저 거부한다. trim을 먼저 하면 앞뒤의 탭과 줄바꿈이 조용히 지워진다.
+2. `trim()`한 뒤 NFC로 정규화한다.
+3. 길이(코드 포인트)와 보이는 문자가 있는지를 검사한다. 보이는 문자 검사에는 위의 서버 검사 몫을 포함한다.
+4. 저장한다. DB는 값을 고치지 않고 거부한다. NFC 여부는 DB가 검사하지 않는다.
+
+문자 목록은 `[[:space:]]` 같은 이름 대신 코드 포인트로 적어 DB locale이 달라도 판정이 같다. 유니코드 판이 올라가 목록이 바뀌거나 상한이 달라지면 서버와 함께 새 migration으로 고친다.
+
+### 20.3 쓰기 권한과 판매자 경계
+
+새 GRANT와 정책은 없다. 기존 권한으로 충분하다.
+
+| 역할 | `sellers`에 할 수 있는 일 |
+| --- | --- |
+| `sellerorder_auth` | 자기 행만 읽기·쓰기(`seller_user_scope`: `owner_user_id = so_user_id()`). 설정 저장은 이 역할로 `business_name`과 `updated_at`만 갱신한다. 다른 판매자의 행은 0건이 된다 |
+| `sellerorder_app` | 자기 판매자 행 읽기만. UPDATE와 `FOR SHARE`는 42501 |
+| 거래 상대·포털 | `sellers`를 직접 읽는 길이 없다. 앞으로도 열지 않고 열 고정 함수로만 이름을 준다(§19.8) |
+
+`sellerorder_auth`의 UPDATE는 원래 표 전체 권한이라 자기 행의 다른 열도 고칠 수 있다. 이번에 넓히지 않았고, 기존 소비자가 있어 좁히지도 않았다.
+
+### 20.4 판매자 이름을 읽는 곳
+
+2026-12-23 기준으로 `sellers.name`을 읽는 뷰·함수·트리거·정책·스냅샷 열을 schema.sql에서 찾아 읽었고, **찾은 것이 없다**. `sellers`를 참조하는 함수 11개는 `id`와 `owner_user_id`만 쓴다. §19의 거래 연결 표와 함수도 아직 migration이 없다. 그래서 바꿀 DB 객체가 없고, 아래처럼 계약의 원천만 바꾼다.
+
+| 읽는 곳 | 원천 | 상태 |
+| --- | --- | --- |
+| `so_trade_link_overview` → `TradeConnection.otherSellerName` | 상대의 `sellers.business_name` | 함수 미구현. 만들 때 이 원천을 쓴다 |
+| `PortalAccess.sellerName`, `PortalBatch.sellerName` | 인증된 판매자의 `sellers.business_name` | 서버 미구현. API.md와 openapi.yaml의 `sellers.name` 표기는 풀스택이 고친다 |
+| 왼쪽 메뉴·설정·오늘 발주 요약의 안내 줄 | 자기 `sellers.business_name` | 서버·API 미구현 |
+
+`PortalAccess.sellerName`, `PortalBatch.sellerName`, `TradeConnection.otherSellerName`은 키가 항상 있는 `string | null`이다(풀스택 합의 R199). 모든 곳에서 NULL은 NULL로 돌려준다. `COALESCE(business_name, name)`이나 `users.display_name`으로 대신하지 않는다.
+
+`verify-business-name.ts` BN08은 뒤 작업이 `sellers.name`을 다시 읽는 흔한 모양만 잡는 점검이며, 읽는 곳이 없다는 증명이 아니다.
+
+- 잡는 것: `name` 열을 직접 가리키는 뷰·정책·제약, 함수 본문의 `별칭.name`과 `별칭.*`, `SELECT name FROM sellers`와 `SELECT * FROM sellers`
+- 못 잡는 것: 함수의 `SELECT id,name FROM sellers`처럼 열 목록 중간에 있는 `name`, 행 전체를 넘기는 `to_jsonb(s)`(뷰 포함), `%ROWTYPE` 변수의 `.name`, 동적 SQL. 새 함수를 더하는 PR의 검수에서 직접 본다
+
+### 20.5 "사업자명 먼저"를 보장하는 곳
+
+| 동작 | 보장하는 곳 | 이유 |
+| --- | --- | --- |
+| 거래처 초대 발급 | DB 함수 `so_trade_invite_issue`(구현 예정) | 이 쓰기는 보안 정의자 함수로만 한다. 같은 함수에서 검사하면 우회할 길이 없다 |
+| 초대 수락 | DB 함수 `so_trade_invite_accept`(구현 예정) | 위와 같음. 수락하는 쪽의 사업자명을 본다. 받은 초대 열어 보기는 막지 않는다 |
+| 판매자가 직접 누르는, 이름이 보이는 발주 공유 | 서버의 접수 transaction | 이름이 보이는 방식인지는 채널·양식에 따라 서버가 판단한다. DB 행만으로는 직접 누른 발주와 예약 발주를 나눌 수 없다 |
+| 공급처 발주 켜기 | 서버의 설정 저장 transaction | 규칙 전에 켜진 공급처는 예외라 표 제약으로 걸 수 없다. 저장 앞뒤의 상태를 견줘야 "처음 켜짐"을 알 수 있다(아래 "공급처 발주를 켤 때") |
+
+검사 순서는 네 동작이 같다.
+
+1. 기존 인증 잠금(user → 연결 → 세션)을 잡은 뒤, 업무 행보다 먼저 자기 판매자 행을 `SELECT business_name FROM sellers WHERE id = … FOR SHARE`로 읽는다. 서버에서는 `sellerorder_auth` 역할로 실행한다.
+2. NULL이면 아무것도 쓰지 않고 끝낸다. 공급처 발주 켜기만은 아래 조건까지 본 뒤 정한다. DB 함수는 `ERRCODE='23514'`, `CONSTRAINT='seller_business_name_required'`, `TABLE='sellers'`, `SCHEMA='public'`으로 거부한다. 이 이름은 앞으로 만들 함수의 계약이며 지금 DB에는 없다.
+3. 값이 있으면 그 잠금을 커밋까지 쥐고, 거래 연결 행과 업무 행은 그 뒤에 잠근다(§12.1). 사업자명 변경은 그동안 기다린다. 변경이 먼저 커밋되면 검사는 바뀐 값을 읽는다.
+
+풀스택과 합의한 처리(R199):
+
+- **저장하고 계속하기:** 저장을 먼저 커밋한다. 하던 동작은 새 transaction에서 다시 인가하고 사업자명도 다시 검사한다. 한 transaction에서 `FOR SHARE` 뒤에 같은 행을 갱신하면 같은 판매자의 두 요청이 서로 기다릴 수 있다.
+- **설정 저장:** 마지막 커밋이 이긴다. revision 열은 두지 않는다.
+- **거래처 호출:** 메시지 전송 같은 외부 호출은 커밋 뒤에 한다. 판매자 행을 잠근 채 외부 응답을 기다리지 않는다.
+- **오류 구분:** 둘 다 23514이므로 제약 이름으로 나눈다. `seller_business_name_required`는 이름이 없어서, `sellers_business_name_check`는 넣은 값이 잘못돼서 거부한 것이다.
+- **적용하지 않는 곳:** 받은 초대 열람과 기존 예약 실행에는 이 확인을 적용하지 않는다.
+
+**예약 발주**는 검사하지 않는다. 보내는 쪽은 잠금 없이 값을 읽고, NULL이면 판매자 이름 줄을 뺀다. 양식의 보내는 사람 칸은 바꾸지 않는다. 막힌 일이 아니므로 공급처별 준비 상태, 준비 판정, 할 일 원인과 집계 어디에도 사업자명을 넣지 않는다. 알리는 곳은 왼쪽 메뉴의 "사업자명 입력하기"와 오늘 발주 요약의 한 줄뿐이다. 둘 다 `business_name IS NULL`을 읽을 때 계산하고, 별도 표시 열이나 공급처별 상태를 저장하지 않는다.
+
+**비우기는 막는다.** 넣은 사업자명은 바꿀 수만 있고 비울 수 없다(SCR-01, PR #145). 막는 곳은 설정 API다. NULL, 빈 값, 공백만 있는 값을 모두 거부한다. DB는 빈 문자열과 공백만 있는 값은 제약으로 막지만 NULL로 되돌리는 것은 막지 않는다. 탈퇴·파기 때 비워야 할 수 있어 trigger를 두지 않았다.
+
+#### 공급처 발주를 켤 때
+
+켜진 상품별 스케줄이 하나도 없던 공급처에 처음 하나가 켜질 때 묻는다(SCR-01, PR #145). 모두 껐다가 다시 켜는 때와 상품의 공급처를 바꿔 처음 켜지는 때도 같다. 이미 켜진 공급처의 시각 변경이나 상품 추가 때는 묻지 않는다. 자체 출고(`suppliers.kind='self'`)도 묻지 않는다. 사업자명이 없으면 그 저장 전체를 되돌려 스케줄이 켜지지 않는다.
+
+공급처에 켜진 스케줄이 있는지는 별도 열 없이 기존 표에서 읽는다. 판매 옵션의 값이 비어 있으면 상품의 기본값을 따른다.
+
+```sql
+SELECT EXISTS (
+  SELECT 1 FROM sale_options o
+  JOIN products p ON p.seller_id = o.seller_id AND p.id = o.product_id
+  JOIN product_schedules s ON s.seller_id = o.seller_id
+    AND s.id = coalesce(o.schedule_override_id, p.default_schedule_id)
+  WHERE o.seller_id = :seller
+    AND coalesce(o.supplier_override_id, p.default_supplier_id) = :supplier
+    AND s.enabled AND o.retired_at IS NULL AND p.retired_at IS NULL)
+```
+
+스케줄의 `enabled`뿐 아니라 상품·옵션의 공급처, 스케줄 지정, 보관 여부를 바꾸는 저장도 결과를 바꾼다. 이런 저장은 모두 아래 순서를 따른다.
+
+1. 인증 뒤 자기 `sellers` 행을 `FOR SHARE`로 읽는다. 값이 있으면 비울 수 없으므로 켜짐 조건은 볼 필요가 없다.
+2. 영향받는 공급처(바꾸기 전과 바꾼 뒤 모두), 상품, 옵션을 `so_lock_mutation_roots`에 **한 번에** 넘겨 잠근다. 함수가 공급처 → 상품 → 옵션, 같은 종류는 UUID 순서로 잠근다. 나눠 부르면 이 순서가 깨질 수 있다.
+3. 잠근 뒤 영향받는 공급처를 다시 읽는다. 잠근 목록과 다르면 transaction을 처음부터 다시 한다.
+4. 바꾼 뒤의 각 공급처에 위 질의를 저장 전과 저장 후에 실행한다. 거짓에서 참으로 바뀌고 `kind`가 `self`가 아닌데 사업자명이 NULL이면 거부하고 모두 되돌린다.
+
+**같은 공급처를 동시에 켜는 두 요청**은 2단계의 공급처 행 잠금(`FOR UPDATE`)에서 한 줄로 선다. 뒤 요청은 앞 요청이 커밋된 결과를 다시 읽으므로 "처음 켜짐"은 한 요청만 본다. 앞 요청이 거부되면 뒤 요청이 처음 켜짐이 되어 똑같이 검사받는다. 잠그지 않으면 어긋난다. 예를 들어 한 요청이 상품 P의 스케줄을 켜고 다른 요청이 P의 공급처를 바꾸면, 서로 저장 전 상태를 읽어 둘 다 묻지 않은 채 새 공급처가 켜질 수 있다. 그래서 상품과 바꾸기 전후 공급처를 함께 잠근다. 이 잠금은 READ COMMITTED에서 잠근 뒤 새 질의로 다시 읽는 것을 전제로 한다.
+
+§12.1의 "관련 판매자 root"는 `so_mutation_rank`가 정한 업무 표 9종(`suppliers`, `products`, `sale_options` 등)의 행이며 `sellers` 행이 아니다. 그래서 1단계의 `FOR SHARE`가 뒤 단계에서 더 강한 잠금으로 올라가지 않는다.
+
+이미 켜진 스케줄이 있는 자체 출고 공급처의 `kind`를 `supplier`로 바꾸는 저장은 "처음 켜짐"에 들지 않으며, 이때 물을지는 기획에 없다.
+
+### 20.6 기존 행과 적용 순서
+
+- 기존 판매자는 모두 `business_name`이 NULL이다. backfill은 없다. `name`의 닉네임은 그대로 둔다.
+- 순서: migration 적용 → 새 서버 배포. 옛 서버는 `name`에 계속 닉네임을 넣을 수 있고 새 열을 모르므로 그대로 동작한다. 새 서버는 migration 전에 배포하지 않는다.
+- 잠금: `sellers`에 짧은 ACCESS EXCLUSIVE 잠금이 필요하고, CHECK 확인으로 표를 한 번 읽는다. `lock_timeout`은 5초이며 넘으면 전체가 취소된다. 잠금을 기다리는 동안 `sellers`를 읽는 인증 요청이 그 뒤에 줄을 서므로 한가한 때 실행하고, 실패하면 다시 시도한다. 운영 크기의 시간은 재지 않았다.
+- `name` 열 삭제와 저장된 닉네임 파기는 이번 범위가 아니다. 새 가입 코드가 배포되고 읽는 곳이 없음을 확인한 뒤 별도 작업으로 정한다.
+
+### 20.7 되돌리기
+
+1. 앱을 먼저 되돌린다. 옛 서버는 새 열이 남아 있어도 동작하므로 DB는 그대로 두는 것이 기본이다.
+2. DB down은 `business_name`에 값이 하나라도 있으면 55000으로 거부한다. 열을 지우면 판매자가 넣은 사업자명을 잃는다.
+3. `name`이 NULL인 판매자가 하나라도 있으면 역시 55000으로 거부한다. 그 상태에서는 NOT NULL을 다시 걸 수 없다. 닉네임을 지어내 채우지 않는다.
+4. 둘 다 없을 때만 열을 지우고 `name`을 NOT NULL로 되돌린다. 그 밖에는 새 migration으로 고친다.
+
+### 20.8 시험
+
+`packages/db/scripts/verify-business-name.ts`(BN01~BN08, `db:verify`에 포함)가 격리 PG17에서 확인한다: 닉네임이 든 직전 판 upgrade와 재실행, 입력 전 down/up, 허용·거부 값, 다른 판매자 행 수정 0건, app 역할 쓰기 거부, 두 연결의 경합, 입력 뒤 down 거부, `name` 없는 가입. BN08은 `sellers.name`을 읽는 흔한 모양만 점검하며 범위는 §20.4에 적었다. 빈 DB 구축과 빈 상태 down은 `verify-migrations.ts`가 본다. 초대·수락·발주의 실제 거부, 공급처를 동시에 켜는 두 요청, 비우기 거부, 포털 응답은 구현이 없어 시험하지 않았다.

@@ -52,7 +52,7 @@ export async function login(db: pg.Client, who: Subject, policy: Policy, kind: C
   await db.query("UPDATE oidc_login_transactions SET state='completed',result_session_id=$1 WHERE id=$2", [session, tx]);
   return { ...who, session, kind, policy };
 }
-export async function submit(db: pg.Client, source: Context, current: Policy, terms = true, privacy = true, submitted = current, key = id()) {
+export async function submit(db: pg.Client, source: Context, current: Policy, terms = true, privacy = true, submitted = current, key = id(), sellerName: string | null = "G11 가입") {
   await context(db, source, current);
   const signup = source.kind === "signup", table = signup ? "signup_command_receipts" : "reconsent_command_receipts";
   const request = { terms: submitted.terms, privacy: submitted.privacy, news: signup ? submitted.news : undefined, termsAccepted: terms, privacyAccepted: privacy, newsAccepted: signup ? false : undefined };
@@ -71,7 +71,7 @@ export async function submit(db: pg.Client, source: Context, current: Policy, te
       await db.query(`UPDATE ${table} SET state='rejected',http_status=422,result_code=$2,completed_at=clock_timestamp() WHERE id=$1`, [receipt, signup ? "SIGNUP_CONSENT_REQUIRED" : "RECONSENT_CONSENT_REQUIRED"]);
     } else {
       if (signup) {
-        source.seller = await insert(db, "sellers", { owner_user_id: source.user, name: "G11 가입", registered_at: new Date() });
+        source.seller = await insert(db, "sellers", { owner_user_id: source.user, ...(sellerName === null ? {} : { name: sellerName }), registered_at: new Date() });
         await db.query("UPDATE users SET signup_completed_at=clock_timestamp() WHERE id=$1", [source.user]);
       }
       const now = new Date();
