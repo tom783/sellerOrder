@@ -2015,7 +2015,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 | Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·나머지 N·판매 현황의 조건이다. 먼저·남은 할 일은 활성 상품에 더해 보관한 상품의 주문이 걸린 할 일도 센다(§22.3). today_dispatch의 모집단은 아래 Q06의 차수에 포함된 상품주문(R203·R216, DEC-046)이라 보관한 상품도 나온다(§22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
 | Q03 `sales_listings`의 seller/source·외부ID 유무별 원문 정확키 | 전체 구성원→발견됨/제안있음 존재→전체 표시줄/수·순번, 최초 경계만 home과 같은 독립 SCR-05 root/token | 재확인필요-only는 SCR-05 수에서 제외하되 홈 처리 줄은 현재 처리 근거에 따라 포함. 저장행수/페이지길이를 전체 줄수로 쓰지 않음 |
 | Q04 `orders.paid_at/ordered_at`, item의 원 매출/확정취소·반품·재발송·§14 공급가 resolver | home listProducts 표시기간은 현재 읽기. sales root는 최초 기간 전체 상품별 Revenue와 전체 totals 고정 | 미연결/현재 목록 밖 거래는 Dashboard seller 합계와 sales totals 범위가 다를 수 있음. 원 거래 사본·최신 공급가 소급 없음 |
-| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→**차수 모집단**(한국 시간): ① 아직 안 보낸 차수(`delivered_at`이 없거나, 다시 보내다 실패해 `전달실패`인 차수)는 예정일이 오늘이거나 지났고 상품주문이 하나 이상인 것. 며칠 밀려도 예정일 그대로 넣는다 ② 보낸 차수는 예정일이 아니라 `delivered_at`이 오늘인 것(`전달실패`는 ①로만 센다) ③ 예정일이 내일 이후인 안 보낸 차수는 수에 넣지 않고 날짜와 함께 보일 때만 읽는다 ④ 자체 출고(`channel_snapshot='self'`)와 취소한 차수는 뺀다 | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지. 자체 출고는 `delivered_at`이 없어 확인완료 뒤에도 안 보낸 차수처럼 보이므로 ④를 상태가 아니라 전달 경로로 가른다. 경로를 모르는 차수는 보낼 발주로 세지 않고 저절로 나간다고도 하지 않는다(§24.3). 지금 서버는 오늘 예정인 차수만 읽으므로 이 줄에 맞추는 일이 남았다 |
+| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→**차수 모집단**(한국 시간): ① 아직 안 보낸 차수(`delivered_at`이 없거나, 다시 보내다 실패해 `전달실패`인 차수)는 예정일이 오늘이거나 지났고 상품주문이 하나 이상인 것. 며칠 밀려도 예정일 그대로 넣는다 ② 보낸 차수는 예정일이 아니라 `delivered_at`이 오늘인 것(다시 보내다 `전달실패`가 된 차수도 앞선 전달이 유효하면 보냄을 유지한다. ①과 겹치면 한 번만 읽는다) ③ 예정일이 내일 이후인 안 보낸 차수는 수에 넣지 않고 날짜와 함께 보일 때만 읽는다 ④ 자체 출고(`channel_snapshot='self'`)와 취소한 차수는 뺀다 | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지. 자체 출고는 `delivered_at`이 없어 확인완료 뒤에도 안 보낸 차수처럼 보이므로 ④를 상태가 아니라 전달 경로로 가른다. 경로를 모르는 차수는 보낼 발주로 세지 않고 저절로 나간다고도 하지 않는다(§24.3). 지금 서버는 오늘 예정인 차수만 읽으므로 이 줄에 맞추는 일이 남았다 |
 | Q08 typed cause+모든 `exception_targets`→item→option→product | R144 차수(무응답·카톡 전달·업로드 사람확인초과), item(품절·필수칸·송장·반영·취소출고), claim의 현재 행동 한 줄 | 같은 action+target 하나, 전체 근거의 상품 합집합·긴급 하나라도 그 줄 전체 긴급. 기존 getDashboard는 예외ID 수를 그대로 사용하며 Home 처리줄 수로 덮어쓰지 않음 |
 | 수집지연 `exceptions.cause_domain=connection/cause_id/read_operation_kind` | 정확 enum `order.collect/claim.read/product.list`; 열린 UNIQUE(seller,connection,readKind), Job opening2/resolving1 근거, execution_scopes.connection_id→checkpoint(scope,operation) | 기존 §12.5 저장을 재사용. 상품에 가짜 귀속 없음·connection×readKind마다 한 줄. Job 성공 한 건/현재시각만으로 전체 수집 complete를 주장하지 않음 |
 | 연결×작업 종류 | 해당 예외의 typed Job 원천→jobs.connection_id/kind. 저장 task는 source job/예외의 결박을 대조 | 원천 없는 기존 예외의 종류를 최근 Job/설정 첫 값으로 추정하거나 backfill/삭제하지 않음. 근거 부족은 coverage 결손으로 기록. 업로드 차수 대상과 판매처 작업 종류 대상을 혼동하지 않음 |
@@ -4737,11 +4737,12 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 - `manual`은 방식이 `automatic`이어도 판매자가 파일로 전하므로 보낼 발주다. 비연결 공급처의 `automatic`은 무인 전송하지 않는다(§19.27.2).
 - 방식은 `purchase_orders.mode_snapshot`이고 `automatic`이 아닌 값은 모두 검토 후 전송으로 읽는다. `automatic` 차수는 기획상 검토대기로 가지 않는다(TRN-PO-02는 검토 후 전송만).
 - 사람확인대기, 판매자발송대기, 방확인대기는 1단계에서 쓰지 않는다(DEC-041·044).
+- 방식은 차수를 만들 때 고정한 값으로 본다(§19.27.2). `automatic` 차수의 연결이 나중에 끊기면 게시하지 못하고 `전달실패`로 가며, 그때부터 보낼 발주다. 직접 전달할 파일 받기와 취소 물음(§23)도 같은 보낼 발주 하나로 센다.
 - `보내는 중`은 할 일이 아니다. 나머지 N에서는 안 보낸 차수라 경로를 모르면 NULL이다. 전에 전달된 차수를 다시 보내는 중이면 결과가 나올 때까지 보낸 차수로 본다.
 
 **DB가 막지 않는 것.** DB는 방식을 보지 않고, 상태는 취소됨과 `delivered_at`만 본다. 그래서 다음은 `derived_on_read=true`로 넣어도 저장된다. 서버가 넣지 않아야 한다.
 
-- 자동으로 나갈 `trade_link` 차수
+- 저절로 나갈 `trade_link` 차수
 - 처음 보내는 중인 차수(전송중, 사람확인대기, 판매자발송대기, 방확인대기). `delivered_at`이 아직 없다
 - `delivered_at`이 비어 있는 전달됨, 무응답, 확인완료 차수. 상태만 바꾸고 전달 근거를 저장하지 않은 경우다
 - 예정일이 내일 이후이거나 주문이 0건인 차수
