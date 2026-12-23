@@ -21977,6 +21977,14 @@ paths:
         replayChecks: [session, owner, connection, target]
         replayBeforeStateGuard: true
         rejectWithoutReceipt: true
+      x-concurrency-resolution: &tradeReplyConcurrency
+        precedence: [current_auth_and_target, idempotency_replay_or_conflict, current_transition_eligibility, expected_revision, effect]
+        cases:
+          ineligible_state: {status: 409, code: INVALID_TRANSITION, requiredHeaders: [X-Current-State-Domain, X-Current-State], mutation: false, createReceipt: false}
+          ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION, requiredHeaders: [X-Current-State-Domain, X-Current-State], mutation: false, createReceipt: false}
+          eligible_state_and_stale_revision: {status: 412, code: VERSION_CONFLICT, mutation: false, createReceipt: false}
+          same_key_same_request: {action: replay_after_current_authorization, before: current_transition_eligibility}
+          same_key_different_request: {status: 409, code: IDEMPOTENCY_KEY_REUSED, mutation: false}
       parameters:
         - {name: connectionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
         - {name: orderId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
@@ -22023,7 +22031,8 @@ paths:
         - {id: TRN-RET-03, behavior: BEH-RETURN, from: 검수대기, to: 판매처처리대기}
         - {id: TRN-RET-08, behavior: BEH-RETURN, from: 재발송대기, to: 판매처처리대기}
       x-implementation-blockers:
-        - {task: T277-163, condition: marketplace_cancellation_completed_without_timestamp, effect: fulfillment_stop_storage}
+        - {task: T277-163, condition: marketplace_cancellation_completed_and_already_shipped, effect: opening_reply_path}
+        - {task: T277-163, condition: marketplace_cancellation_completed_stopped_without_timestamp, effect: opening_reply_path}
       x-reply-transition-cases:
         - {kind: stop, result: stopped, marketplaceCancellation: pending, transitions: [TRN-CAN-04, TRN-ORD-14]}
         - {kind: stop, result: stopped, marketplaceCancellation: completed, transitions: [TRN-CAN-21, TRN-ORD-14, TRN-ORD-28]}
@@ -22052,14 +22061,21 @@ paths:
         replayBeforeStateGuard: true
         removedFileReplay: preserve_reply_show_unavailable
         removedFileOnNewRequest: {status: 410, code: FILE_EXPIRED, beforeMutation: true, createReceipt: false}
+        photoAttachmentChecks:
+          scope: [same_connection, same_claim, same_uploader]
+          wrongScope: {status: 404, code: NOT_FOUND}
+          notReady: {status: 409, code: FILE_NOT_READY}
+          cleanupStartedOrDeleted: {status: 410, code: FILE_EXPIRED}
+          order: [current_authorization_and_scope, inspection_and_retention, mutation]
         rejectWithoutReceipt: true
+      x-concurrency-resolution: *tradeReplyConcurrency
       x-contract-status: R248 승인 초안. R245 기획 답과 T277-161 DB 병합판 대조 전 구현 승인 아님.
       x-reply-rules: 같은 키 재생 시 현재 권한과 연결 및 사진의 가림·보관 유효성을 다시 확인한다. 회신 접수는 회신 ID만 반환한다. 이미 처리된 회신은 덮어쓰지 않으며 중지함 뒤 이미 출고도 거부한다. 송장 수정은 기존 송장 개정 흐름이다.
       security:
         - SellerSession: []
           SellerCsrf: []
       x-error-codes:
-        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ROW_LOCKED]
+        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ROW_LOCKED, FILE_NOT_READY]
         "410": [FILE_EXPIRED]
         "412": [VERSION_CONFLICT]
         "422": [VALIDATION_FAILED, PHOTO_REQUIRED]
@@ -24069,6 +24085,9 @@ components:
       headers:
         Cache-Control: {schema: {const: no-store}}
         X-Current-State: {schema: {type: string, minLength: 1}}
+        X-Current-State-Domain: {schema: {type: string, enum: [fulfillment, cancel, return, trade_link_invite]}}
+      x-conditional-headers:
+        - {code: INVALID_TRANSITION, condition: authorized_target_state_known, required: [X-Current-State-Domain, X-Current-State]}
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
@@ -24814,12 +24833,25 @@ components:
       properties:
         reason: {type: string, minLength: 1, pattern: '\S'}
     TradeReplyReceipt:
-      type: object
-      additionalProperties: false
-      required: [replyId]
-      properties:
-        replyId: {type: string, minLength: 1, maxLength: 256}
-      description: 현재 권한·연결 확인 후 회신 ID만 반환한다. 삭제된 파일 바이트나 자유 글은 재생하지 않는다.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [replyId]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+        - type: object
+          additionalProperties: false
+          required: [replyId, photosUnavailable]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            photosUnavailable: {const: true}
+        - type: object
+          additionalProperties: false
+          required: [result, completedAt]
+          properties:
+            result: {const: completed}
+            completedAt: {type: string, format: date-time}
+      description: 완료는 회신 접수의 완료이며 판매처 처리 완료가 아니다. 재생에 사진 부재만 표시하거나 원본 파기 뒤 접수 결과·완료 시각만 돌려준다. 파기된 식별자·원문·파일 URL을 복원하지 않는다.
     TradeReplyView:
       type: object
       additionalProperties: false
@@ -24887,6 +24919,7 @@ components:
             result: {const: normal}
             photoFileIds:
               type: array
+              uniqueItems: true
               items: {type: string, minLength: 1, maxLength: 256}
         - type: object
           additionalProperties: false
@@ -24894,10 +24927,11 @@ components:
           properties:
             kind: {const: inspection}
             result: {const: abnormal}
-            detail: {type: string}
+            detail: {type: string, minLength: 1, pattern: '\S'}
             photoFileIds:
               type: array
               minItems: 1
+              uniqueItems: true
               items: {type: string, minLength: 1, maxLength: 256}
         - type: object
           additionalProperties: false
