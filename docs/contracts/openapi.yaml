@@ -21346,6 +21346,10 @@ paths:
         expiredResponse: {status: 410, code: LINK_EXPIRED}
         replayAuthority: current_owner
         differentActionSameKey: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
+      x-idempotency:
+        required: true
+        scope: authenticated_user + invitation + key
+        differentActionConflict: IDEMPOTENCY_KEY_REUSED
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -21965,6 +21969,7 @@ paths:
         beforeMutation: true
         invalidState: {status: 409, code: INVALID_TRANSITION, currentStateHeader: X-Current-State}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
+        alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
         replayChecks: [session, owner, connection, target]
         replayBeforeStateGuard: true
         rejectWithoutReceipt: true
@@ -22037,6 +22042,8 @@ paths:
         beforeMutation: true
         invalidState: {status: 409, code: INVALID_TRANSITION, currentStateHeader: X-Current-State}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
+        alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
+        stoppedThenAlreadyShipped: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
         replayChecks: [session, owner, connection, target, file_validity]
         replayBeforeStateGuard: true
         removedFileReplay: preserve_reply_show_unavailable
@@ -22168,6 +22175,7 @@ paths:
         inspection: required_before_attachment
         beforeMutation: true
         replayChecks: [session, owner, connection, target, file_validity]
+        removedFileOnReplay: {status: 410, code: FILE_EXPIRED}
         rejectWithoutReceipt: true
       security:
         - SellerSession: []

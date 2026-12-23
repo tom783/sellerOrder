@@ -62,7 +62,8 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(reply["x-trade-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line",
       allowedStates: { stop: ["출고확인중"], arrival: ["회수진행"], inspection: ["검수대기"], exchange_unavailable: ["재발송대기"] },
       claimKinds: { stop: ["cancel"], arrival: ["return", "exchange"], inspection: ["return", "exchange"], exchange_unavailable: ["exchange"] },
-      beforeMutation: true, rejectWithoutReceipt: true, replayBeforeStateGuard: true });
+      beforeMutation: true, rejectWithoutReceipt: true, replayBeforeStateGuard: true,
+      stoppedThenAlreadyShipped: { status: 409, code: "INVALID_TRANSITION", mutation: false, createReceipt: false } });
     const transitions = reply["x-state-transitions"] as { id: string; from: string; to: string }[];
     const expected = [
       ["TRN-CAN-04", "출고확인중", "판매처처리가능"], ["TRN-CAN-05", "출고확인중", "출고됨"],
@@ -77,7 +78,8 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(reply["x-implementation-blockers"]).toContainEqual({ task: "T277-163", condition: "marketplace_cancellation_completed_without_timestamp", effect: "fulfillment_stop_storage" });
   });
   it("사진 정리된 신규 입력은 거부하고 기존 회신은 파일 부재를 표현한다", () => {
-    expect(upload["x-claim-photo-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line", claimState: "검수대기", owner: "buyer", beforeMutation: true });
+    expect(upload["x-claim-photo-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line", claimState: "검수대기", owner: "buyer", beforeMutation: true,
+      removedFileOnReplay: { status: 410, code: "FILE_EXPIRED" }, replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
     expect(reply["x-trade-guards"]).toMatchObject({ removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
     expect(reply["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
     expect(valid("TradeReplyReceipt", { replyId: "reply" })).toBe(true);
@@ -131,5 +133,6 @@ describe("R248 초대 거절 계약 초안", () => {
     }
     expect(reject["x-invitation-guards"]).toMatchObject({ terminalResponse: { status: 409, code: "INVALID_TRANSITION" }, expiredResponse: { status: 410, code: "LINK_EXPIRED" } });
     expect(revoke["x-invitation-guards"]).toMatchObject({ eligibleState: "초대대기", beforeMutation: true, deadlineCheckedAfterLock: true });
+    expect(revoke["x-idempotency"]).toMatchObject({ scope: "authenticated_user + invitation + key", differentActionConflict: "IDEMPOTENCY_KEY_REUSED" });
   });
 });
