@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 export * from "./http.ts";
+export * from "./file-inspection.ts";
 
 /** Version reported in build-info / health (CI_PLAN 2·4). */
 export const JOB_CONTRACT_VERSION = "0.0.0" as const;

@@ -813,12 +813,12 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | File.id | file_assets.id | 대응/파생 |
 | File.purpose | file_assets.purpose | 대응/파생 |
 | File.state | file_assets.inspection_state/deleted_at → API 검사 상태 | 대응/파생 |
-| File.name | 정제 표시 파일명 저장 열 DB 미명시(KG-06); 원 파일명에 PII 포함 시 응답 제거 | 수렴 필요 |
+| File.name | file_assets.purpose → 용도별 고정 표시명(파일 검사 부록) | 대응/파생 |
 | File.mediaType | file_assets.verified_media_type | 대응/파생 |
 | File.sizeBytes | file_assets.verified_byte_size | 대응/파생 |
 | File.sha256 | file_assets.content_hash | 대응/파생 |
 | File.expiresAt | file_assets.delete_due_at=min(asset_order_items 대상 order_recipients.mask_due_at), 업로드 완료/폐기/임시 본 즉시 삭제 중 더 이른 시각 | 대응/파생 |
-| File.errors | 검사 거절 상세 보관 열 DB 미명시(KG-06) | 수렴 필요 |
+| File.errors | file_assets.inspection_error_catalog_ref 및 file_inspection_errors의 position 순 code/path; 당시 catalog로 문구 투영 | 대응/파생 |
 | Intake.id | intakes.id | 대응/파생 |
 | Intake.revision | intakes.version (DB-STATE) | 대응/파생 |
 | Intake.source | intakes.intake_method | 대응/파생 |
@@ -1438,7 +1438,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Activity | **id**: string, **occurredAt**: string, **actorType**: string, **actorId**: string/null, **targetType**: string, **targetId**: string, **operationId**: string, **method**: string, **result**: string, **verificationAt**: string/null, **evidenceFileIds**: string[], **traceId**: string |
 | Notification | **id**: string, **eventId**: string, **kind**: string, **productId**: string/null, **productName**: string, **targetType**: string, **targetId**: string, **title**: string, **occurredAt**: string, **dueAt**: string/null, **readAt**: string/null, **resolvedAt**: string/null |
 | Dashboard | **connections**: Connection[], **preparation**: Preparation, **openBatches**: Batch[], **exceptionGroups**: object[], **urgentItems**: Exception[], **claimInProgressCount**: integer, **revenue**: Revenue, **asOf**: string, counts: DashboardCounts (호환 optional, §16) |
-| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FieldError[], templateSelection: BatchTemplateSelection (호환 optional, §14) |
+| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FileInspectionError[]/null, templateSelection: BatchTemplateSelection (호환 optional, §14) |
 | ImportRow | **rowId**: string, **rowNumber**: integer, **revision**: Revision, **state**: string, **intakeId**: string/null, **errors**: FieldError[], **values**: ImportRowValues |
 | Import | **id**: string, **revision**: Revision, **kind**: string, **fileId**: string, **state**: string, **validRowCount**: integer, **invalidRowCount**: integer, **ignoredColumns**: string[], **rows**: ImportRow[] |
 | IntakeLine | **productId**: string, **salesOptionId**: string, **salesChannel**: string, **quantity**: integer, **saleAmount**: Money/null |
@@ -2140,3 +2140,38 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 **미정과 선행:** R237의 파일 수신 전 0건 시스템 취소, 판매처 취소 거부 때 물음 종료, 이미 전한 뒤 출고 중지 안내 전 고객 철회, 물음 중 공급처 연결 후 재전송, 새 파일의 받는 사람 주소 원천은 임의 확정하지 않는다. 파일 판·잠금·감사 및 허용 전이는 T277-156 DB.md 병합판 `cfeb07a` §23을 기준으로 했다. 연결 상태에서 게시가 최종 실패한 차수의 직접 전달 허용 여부와 받은 파일의 발주대기 주문에 반품·교환이 감지된 경우는 별도 기획 확인 전 미정이다. `read-home.ts`·`read-dashboard.ts`의 집계 변경은 후속 서버 구현, DB 함수 변경과 PG17 검증은 T277-157에 인계한다. T277-157 구현과 후속 기획 반영 뒤 다시 검증한다. 이 문서는 서버 구현·DB migration·실제 파일 제공이나 경합 검증을 뜻하지 않는다.
 
 `getFileContent`: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. `getBatchPreview`의 미리보기는 기존대로 이 경로로 내려받는다(DB §23.3). `resolveBatchHandoffCancellation`의 잘못된 decision은 422 VALIDATION_FAILED다.
+
+## 파일 검사 결과 부록 — T277-164 / file-inspection-v1
+
+근거: R120 제안, R121 조건부 승인, R252의 DB 선행 순서 변경, R253과 [병합된 DB §25](DB.md#25-파일-최초-검사-결과-t277-142). 코드·경로·이름의 실행 원본은 `@sellerorder/contracts`의 `file-inspection.ts`다. DB의 코드·경로 CHECK 및 등록 함수의 용도를 계약 시험이 직접 대조한다. `File.name`은 필수 문자열이며 다음 목적별 고정값을 쓴다. 과거 `supplier_template`도 같은 이름으로 읽는다.
+
+| purpose | name |
+| --- | --- |
+| order_import | 주문 업로드 파일 |
+| product_import | 상품 업로드 파일 |
+| tracking_import | 송장 업로드 파일 |
+| supplier_template | 공급처 양식 |
+| inspection_photo | 검수 사진 |
+| redacted_evidence | 가린 증거 |
+| batch_export | 발주 파일 |
+
+원 파일명·경로·시트명·객체 키·상품명·개인명을 이름, 로그, receipt 또는 다운로드 헤더의 원천으로 사용하지 않는다. 다운로드 확장자는 확인된 media type의 허용 목록에서 정하며 구체 목록은 첫 소비자 인수다. 일반 업로드에서 `supplier_template`은 계속 422이고 BR-019의 비영속 양식 검사와 공용 `FieldError`는 이 catalog에 넣지 않는다.
+
+| 코드 | 고정 문구 |
+| --- | --- |
+| INSPECTION_CONTENT_TYPE_UNSUPPORTED | 이 파일의 형식은 지원하지 않아요. |
+| INSPECTION_UNREADABLE | 파일을 읽을 수 없어요. |
+| INSPECTION_EXPANDED_LIMIT | 압축을 푼 파일이 허용 범위를 넘었어요. |
+| INSPECTION_MACRO | 파일에 허용되지 않는 매크로가 있어요. |
+| INSPECTION_FORMULA | 파일에 허용되지 않는 수식이 있어요. |
+| INSPECTION_UNSAFE | 파일의 안전을 확인할 수 없어요. |
+| INSPECTION_IMAGE_METADATA | 허용되지 않는 이미지 정보가 있어요. |
+| INSPECTION_MORE_ERRORS | 표시할 수 있는 오류 수를 넘었어요. |
+
+위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
+
+`File.errors`는 항상 존재한다. 검사중 또는 상세 원본이 없는 과거 파일은 `null`, catalog에 기록된 사용가능은 `[]`, 기록된 거절은 1~100건이다. 조회는 DB의 position 순으로 읽고 저장된 catalog와 code의 고정 문구를 투영한다. 알 수 없는 catalog/code는 내부 오류이며 최신 문구나 빈 배열로 대신하지 않는다. 예: 검사중 `"errors": null`, 사용가능 `"errors": []`, 거절 `"errors": [{"path":"/file","code":"INSPECTION_MACRO","message":"파일에 허용되지 않는 매크로가 있어요."}]`. 과거 거절도 상세 원본이 없으면 `null`이다.
+
+파일 ID 발급 전 인증·대상·purpose·multipart·크기·수신 형식 실패는 기존 HTTP Problem으로 처리하고 자산이나 오류 행을 만들지 않는다. 격리 접수 후 실제 내용 위반은 같은 파일을 거절하고 현재 권한과 기한을 확인한 메타데이터 조회에 반환한다. 일시 장애나 시간 초과는 검사 완료 또는 통과가 아니다. 검사중·거절은 content와 업무 참조를 허용하지 않는다.
+
+**소비자 인계:** 신뢰 producer는 PO-2 서버 생성기/검사기와 POR-2·INT-2의 공통 서버 검사 경로다. 동일 격리 자산을 확인하고 DB 등록·최초 완료 함수로 상태·검사 결과를 원자 확정하며, 같은 결과 재생과 다른 늦은 완료 거부를 지킨다. 브라우저·실행기는 완료를 확정하지 않는다. PO-2는 사용가능 파일만 미리보기 성공으로 공개하고 기존 차수 실패 응답을 지킨다. 검사 단계 순서 및 다운로드 형식별 확장자 목록과 실제 scanner/HTTP/스토리지 검증은 첫 소비자 인수다. 이 PR은 해당 실행 기능을 열지 않는다. 저장소의 기존 File 응답 실행 경로는 없고 생성 타입·계약 fixture가 직접 소비자다. 독립 배포된 외부 소비자는 확인되지 않았으므로 nullable 변경을 적용하기 전에 소비자와 배포 순서를 확인해야 한다.

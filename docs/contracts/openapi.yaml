@@ -29488,8 +29488,9 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          x-db-source: 정제 표시 파일명 저장 열 DB 미명시(KG-06); 원 파일명에 PII 포함 시 응답 제거
-          x-db-status: 수렴 필요
+          description: 용도별 고정 표시명. 원 파일명, 경로, 시트명과 객체 키는 이름 원천이 아니다.
+          x-db-source: file_assets.purpose → 용도별 고정 표시명 (API 부록 file-inspection-v1)
+          x-db-status: 대응/파생
         mediaType:
           anyOf:
           - type: string
@@ -29521,13 +29522,15 @@ components:
             삭제 중 더 이른 시각
           x-db-status: 대응/파생
         errors:
-          type: array
-          items:
-            $ref: '#/components/schemas/FieldError'
-          minItems: 0
-          maxItems: 100
-          x-db-source: 검사 거절 상세 보관 열 DB 미명시(KG-06)
-          x-db-status: 수렴 필요
+          description: 검사중 또는 상세 원본이 없는 과거 파일은 null, 검사 완료 사용가능은 빈 배열, 기록된 거절은 1~100개.
+          anyOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/FileInspectionError'
+            maxItems: 100
+          - type: 'null'
+          x-db-source: file_assets.inspection_error_catalog_ref 및 file_inspection_errors의 position 순 code/path; 문구는 당시 catalog
+          x-db-status: 대응/파생
         templateSelection:
           $ref: "#/components/schemas/BatchTemplateSelection"
           description: batch_export 생성 파일에 쓰인 snapshot/양식판. 새 생성 응답에는 필수로 투영하고 업로드 원본에는 만들지 않는다. 구 응답 생략은 legacy 미상이며 default로 추정 금지.
@@ -29550,6 +29553,102 @@ components:
               type: integer
               minimum: 0
       - if:
+          properties:
+            state:
+              const: 검사중
+          required: [state]
+        then:
+          properties:
+            errors:
+              type: 'null'
+      - if:
+          properties:
+            state:
+              const: 사용가능
+          required: [state]
+        then:
+          properties:
+            errors:
+              anyOf:
+              - type: 'null'
+              - type: array
+                maxItems: 0
+      - if:
+          properties:
+            state:
+              const: 거절됨
+          required: [state]
+        then:
+          properties:
+            errors:
+              anyOf:
+              - type: 'null'
+              - type: array
+                minItems: 1
+      - if:
+          properties:
+            purpose:
+              const: order_import
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 주문 업로드 파일
+      - if:
+          properties:
+            purpose:
+              const: product_import
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 상품 업로드 파일
+      - if:
+          properties:
+            purpose:
+              const: tracking_import
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 송장 업로드 파일
+      - if:
+          properties:
+            purpose:
+              const: supplier_template
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 공급처 양식
+      - if:
+          properties:
+            purpose:
+              const: inspection_photo
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 검수 사진
+      - if:
+          properties:
+            purpose:
+              const: redacted_evidence
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 가린 증거
+      - if:
+          properties:
+            purpose:
+              const: batch_export
+          required: [purpose]
+        then:
+          properties:
+            name:
+              const: 발주 파일
+      - if:
           required:
             - templateSelection
           properties:
@@ -29559,6 +29658,105 @@ components:
             purpose:
               const: batch_export
           additionalProperties: true
+    FileInspectionError:
+      type: object
+      additionalProperties: false
+      required: [path, code, message]
+      description: file-inspection-v1의 영속 검사 결과. 정렬·중복·상한 및 고정 문구는 API.md 부록을 따른다.
+      properties:
+        path:
+          type: string
+          maxLength: 200
+          pattern: '^/file(/sheets/[1-9][0-9]*/rows/[1-9][0-9]*(/columns/[1-9][0-9]*)?)?$'
+        code:
+          type: string
+          enum:
+          - INSPECTION_CONTENT_TYPE_UNSUPPORTED
+          - INSPECTION_UNREADABLE
+          - INSPECTION_EXPANDED_LIMIT
+          - INSPECTION_MACRO
+          - INSPECTION_FORMULA
+          - INSPECTION_UNSAFE
+          - INSPECTION_IMAGE_METADATA
+          - INSPECTION_MORE_ERRORS
+        message:
+          type: string
+          description: catalog와 code의 당시 고정 문구. 검사기 원문은 포함하지 않는다.
+      allOf:
+      - if:
+          properties:
+            code:
+              const: INSPECTION_CONTENT_TYPE_UNSUPPORTED
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 이 파일의 형식은 지원하지 않아요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_UNREADABLE
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 파일을 읽을 수 없어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_EXPANDED_LIMIT
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 압축을 푼 파일이 허용 범위를 넘었어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_MACRO
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 파일에 허용되지 않는 매크로가 있어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_FORMULA
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 파일에 허용되지 않는 수식이 있어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_UNSAFE
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 파일의 안전을 확인할 수 없어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_IMAGE_METADATA
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 허용되지 않는 이미지 정보가 있어요.
+      - if:
+          properties:
+            code:
+              const: INSPECTION_MORE_ERRORS
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 표시할 수 있는 오류 수를 넘었어요.
+            path:
+              const: /file
     ImportRow:
       type: object
       additionalProperties: false
