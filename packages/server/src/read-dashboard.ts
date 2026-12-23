@@ -6,6 +6,11 @@ import { observed, safeInteger, type S } from "./read-model.ts";
 import { kstPeriod, type ReadQuery } from "./read-request.ts";
 import { ApiError } from "./problem.ts";
 
+/** Map only documented phase-one routes; unknown stored values are never guessed. */
+export function batchChannel(value: string | null): S["Batch"]["channel"] {
+  return value === "trade_link" || value === "manual" || value === "self" ? value : "unknown";
+}
+
 /** The legacy dashboard keeps exception-ID counts, independently of HomeTask grouping. */
 export class DashboardReader {
   readonly source: ReadSourceRepository;
@@ -73,7 +78,7 @@ export class DashboardReader {
     const exclusions = await context.tx.selectFrom("po_exclusions").select(["batch_id", "order_item_id", "reason"]).where("batch_id", "in", ids).execute();
     const evidence = await context.tx.selectFrom("delivery_attempts").select(["id", "confirmation_kind"]).where("batch_id", "in", ids).execute();
     return batches.map(b => ({ id: b.id, revision: safeInteger(b.mutation_revision), supplierId: b.supplier_id, supplierName: b.supplier_name,
-      scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: b.channel_snapshot as S["Batch"]["channel"], includedCount: lines.filter(l => l.batch_id === b.id).length,
+      scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: batchChannel(b.channel_snapshot), includedCount: lines.filter(l => l.batch_id === b.id).length,
       excludedCount: exclusions.filter(e => e.batch_id === b.id).length, lines: lines.filter(l => l.batch_id === b.id).map(l => ({ orderItemId: l.order_item_id, productId: l.product_id,
         salesOptionId: l.sale_option_id, productName: l.product_snapshot, optionName: l.option_snapshot, quantity: l.quantity, included: true, exclusionReason: null, revision: safeInteger(b.mutation_revision) })),
       confirmationDueAt: iso(b.confirmation_due_at), deliveredAt: iso(b.delivered_at), confirmedAt: iso(b.confirmed_at), lockedAt: iso(b.locked_at), expiresAt: iso(b.expires_at),
