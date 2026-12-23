@@ -29,9 +29,14 @@ try {
   await e.migrate(); await e.migrate();
   assert.deepEqual(await facts(), original);
   const current = (await db.query(functionQuery)).rows;
-  for (const fn of functions) assert.deepEqual(current.find(x => x.oid === fn.oid), fn, fn.proname);
+  // T277-140(DB.md §24)이 본문만 바꾼 함수
+  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"]);
+  for (const fn of functions) {
+    const actual = current.find(x => x.oid === fn.oid);
+    assert.deepEqual(rewritten.has(fn.proname) ? { ...actual, prosrc: fn.prosrc } : actual, fn, fn.proname);
+  }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, (await readdir(new URL("../migrations/", import.meta.url))).filter(x => x.endsWith(".sql")).length);
   assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshots")).rows[0].n, 0);
   assert.equal((await db.query("SELECT name FROM products WHERE id=$1", [who.product])).rows[0].name, "공급가 상품");
-  process.stdout.write("통과 RS-UPGRADE 직전11판 자료 보존·12판 재실행·기존 함수 OID/본문/ACL 그대로·과거 snapshot/보존값 추정0\n");
+  process.stdout.write("통과 RS-UPGRADE 직전11판 자료 보존·12판 재실행·기존 함수 OID/ACL 그대로·본문은 T277-140이 바꾼 셋만 다름·과거 snapshot/보존값 추정0\n");
 } finally { await e.close(); await rm(directory, { recursive: true }); }

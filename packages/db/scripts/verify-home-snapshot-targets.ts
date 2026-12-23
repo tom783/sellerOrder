@@ -25,7 +25,8 @@ function documented(label: string, names: string[], change?: [from: string, to: 
 }
 const onSaleSql = documented("on-sale", ["seller", "stopped"]);
 const preparationSql = documented("preparation", ["seller", "on_sale_options"]);
-const remainingSql = documented("remaining", ["seller", "snapshot"]);
+// 전달 경로 열은 다음 판(T277-140)이 더한다. 이 시험은 그 앞 판에서 돌므로 그 조건만 빼고, 전체 식은 verify-self-dispatch.ts가 실행한다.
+const remainingSql = documented("remaining", ["seller", "snapshot"], ["\n                      AND coalesce(d.channel_snapshot, '') NOT IN ('trade_link', 'manual', 'self')", "\n                      AND false"]);
 
 const e = await environment("hometargets");
 const before = await mkdtemp(join(tmpdir(), "sellerorder-home-before-")), through = await mkdtemp(join(tmpdir(), "sellerorder-home-through-"));
@@ -373,8 +374,7 @@ try {
   assert.equal(await remaining([wide([a.product, second])]), "2"); assert.equal(await remaining([wide([a.product, allStopped.key])]), "3"); assert.equal(await remaining([unrelated, connect()]), "4");
   assert.equal(await remaining([wide([a.product, second, oneSells.key, directOnly.key])]), "0");
   assert.equal(await remaining([], new Map([...flags, [allStopped.key, null]])), null);
-  for (const dataset of ["products", "tasks"]) for (const state of ["partial", "uncollected"]) assert.equal(await remaining([], flags, { [dataset]: state }), null, `${dataset} ${state}`);
-  assert.equal(await remaining([], flags, { dispatches: "partial" }), "4");
+  for (const dataset of ["products", "tasks", "dispatches"]) for (const state of ["partial", "uncollected"]) assert.equal(await remaining([], flags, { [dataset]: state }), null, `${dataset} ${state}`);
 
   // 차수에 든 뒤 보관한 상품. 열린 예외가 있어도 DB는 보관을 막지 않는다(DB.md §22.3).
   await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");

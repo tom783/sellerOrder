@@ -23,10 +23,12 @@ try {
   assert.deepEqual((await db.query("SELECT current_template_version_id FROM suppliers WHERE id=$1", [a.supplier])).rows[0], { current_template_version_id: null });
   assert.deepEqual((await db.query("SELECT template_snapshot_id FROM purchase_orders WHERE id=$1", [a.batch])).rows[0], { template_snapshot_id: null });
   const current = (await db.query("SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows;
+  // T277-140(DB.md §24)이 본문만 바꾼 함수
+  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"]);
   for (const f of functions) {
     const actual = current.find(x => x.oid === f.oid); assert(actual);
     if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");
-    assert.deepEqual(actual, f, f.proname);
+    assert.deepEqual(rewritten.has(f.proname) ? { ...actual, prosrc: f.prosrc } : actual, f, f.proname);
   }
   const versions = (await readdir(new URL("../migrations/", import.meta.url))).filter(file => file.endsWith(".sql")).sort().map(file => file.split("_")[0]);
   assert.deepEqual((await db.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(row => row.version), versions);

@@ -79,14 +79,16 @@ try {
   assert.equal(eventsBefore.length, 1);
   await good.query(preflight);
   await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
-  const after = (await good.query(catalogSql)).rows; assert.equal(after.length, before.length + 1);
-  assert.deepEqual(after.filter(r => r.transition_id !== "TRN-ORD-34"), before);
+  const after = (await good.query(catalogSql)).rows; const known = new Set(before.map(r => r.transition_id));
+  // TRN-ORD-34는 이 판이, 나머지 일곱은 T277-140(DB.md §24.4)이 더했다.
+  assert.deepEqual(after.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-ORD-34", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-PO-30"]);
+  assert.deepEqual(after.filter(r => known.has(r.transition_id)), before);
   assert.deepEqual((await good.query(functionSql)).rows[0], functionBefore);
   assert.deepEqual((await good.query("SELECT row_to_json(e) original FROM state_events e ORDER BY id")).rows, eventsBefore);
   assert.equal((await good.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, latestHistory);
   await good.query(preflight); await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   await run([process.execPath, "scripts/schema-snapshot.ts"], goodUrl); await run([process.execPath, "scripts/generate-types.ts", "--check"], goodUrl);
-  process.stdout.write(`통과 R58 직전4revision→${latestHistory} upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·신규1행·schema/security/types\n`);
+  process.stdout.write(`통과 R58 직전4revision→${latestHistory} upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·신규8행·schema/security/types\n`);
   const a = await seed(bad, false); await seed(bad, true);
   assert.equal((await bad.query("SELECT count(*)::int n FROM fulfillment_runs WHERE state='이행중단' AND stopped_at IS NULL")).rows[0].n, 1);
   const checkedTables = ["claims", "fulfillment_runs", "order_items", "state_events", "supplier_connections"];

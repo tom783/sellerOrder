@@ -63,7 +63,8 @@ try {
   const before = (await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows;
   await e.migrate(); await e.migrate();
   const afterFunctions = (await db.query(functionsSql)).rows;
-  const changedFunctions = new Set(["so_read_snapshot_guard", "so_read_cursor_binding", "so_lock_read_snapshot", "so_cleanup_read_snapshots", "so_read_snapshot_complete"]);
+  // 뒤 셋은 T277-140(DB.md §24)이 본문만 바꿨다.
+  const changedFunctions = new Set(["so_read_snapshot_guard", "so_read_cursor_binding", "so_lock_read_snapshot", "so_cleanup_read_snapshots", "so_read_snapshot_complete", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"]);
   for (const fn of beforeFunctions) if (!changedFunctions.has(fn.proname)) assert.deepEqual(afterFunctions.find(x => x.oid === fn.oid), fn, fn.proname);
   assert.deepEqual((await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows, before);
   await begin(app, "sellerorder_app");
