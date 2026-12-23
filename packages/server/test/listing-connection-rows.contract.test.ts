@@ -204,11 +204,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
   it("R163의 상품 전용 정책 변경을 분리하고 기존 wire·다른 일반 cursor·공통400/410을 보존한다", () => {
     const before = JSON.parse(readFileSync(new URL("./fixtures/listing-connection-retention-baseline.json", import.meta.url), "utf8"));
     const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-    const withoutDescriptions = (value: unknown): unknown => Array.isArray(value) ? value.map(withoutDescriptions) : value && typeof value === "object"
-      ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, child]) => [key, withoutDescriptions(child)])) : value;
+    const withoutDescriptions = (value: unknown, parent?: string): unknown => Array.isArray(value) ? value.map(child => withoutDescriptions(child, parent)) : value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description" || parent === "properties").map(([key, child]) => [key, withoutDescriptions(child, key)])) : value;
+    expect(withoutDescriptions({ description: "설명", properties: { description: { type: "string", description: "필드 설명" } } }))
+      .toEqual({ properties: { description: { type: "string" } } });
     const prior = oldHome116();
     const compatible = projectHome116(api);
-    expect(api["x-screen-operations"]["SCR-01"]).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getSellerBusinessName")).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
@@ -216,6 +219,19 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });
     delete compatible["x-product-list-snapshot-contract"];
+    // T277-128의 별도 설정 경로와 명시적으로 바뀐 이름 계약을 제외하고 기존 R163 wire를 비교한다.
+    delete compatible.paths["/seller/business-name"];
+    delete compatible.components.schemas.SellerBusinessName;
+    delete compatible.components.schemas.SellerBusinessNameUpdate;
+    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getSellerBusinessName");
+    compatible.components.schemas.TradeConnection.properties.otherSellerName.type = "string";
+    delete compatible.components.schemas.TradeConnection.properties.otherSellerName.minLength;
+    delete compatible.components.schemas.TradeConnection.properties.otherSellerName.maxLength;
+    compatible.components.schemas.PortalAccess.properties.sellerName.type = "string";
+    compatible.components.schemas.PortalAccess.properties.sellerName["x-db-source"] = "sellers.name(인증 뒤)";
+    compatible.components.schemas.PortalBatch.properties.sellerName.type = "string";
+    compatible.components.schemas.PortalBatch.properties.sellerName["x-db-source"] = "인증된 seller_id → sellers.name";
+    compatible.components.schemas.Problem.properties.code.enum = compatible.components.schemas.Problem.properties.code.enum.filter((code: string) => code !== "BUSINESS_NAME_REQUIRED");
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

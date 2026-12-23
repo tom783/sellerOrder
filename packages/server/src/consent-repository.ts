@@ -103,11 +103,10 @@ export class ConsentRepository {
       await tx.updateTable(table).set({ state: "rejected", result_code: code, http_status: versionAccepted ? 422 : 409, completed_at: receivedAt }).where("id", "=", receiptId).execute();
       return { replayed: false, error: new ApiError(code) };
     }
-    const user = await tx.selectFrom("users").select("display_name").where("id", "=", session.user_id).executeTakeFirstOrThrow();
     const sellerId = purpose === "signup" ? randomUUID() : session.seller_id!, sessionId = randomUUID(), token = newSessionToken(session.user_id);
     const expiresAt = new Date(receivedAt.getTime() + 12 * 60 * 60 * 1000);
     if (purpose === "signup") {
-      await tx.insertInto("sellers").values({ id: sellerId, owner_user_id: session.user_id, name: user.display_name, registered_at: receivedAt }).execute();
+      await tx.insertInto("sellers").values({ id: sellerId, owner_user_id: session.user_id, name: null, business_name: null, registered_at: receivedAt }).execute();
       await tx.updateTable("users").set({ signup_completed_at: receivedAt }).where("id", "=", session.user_id).execute();
     }
     await tx.insertInto("seller_sessions").values({ id: sessionId, user_id: session.user_id, seller_id: sellerId, session_kind: "owner",

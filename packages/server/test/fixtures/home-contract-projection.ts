@@ -4,6 +4,9 @@ import type { parse } from "yaml";
 
 const prior = JSON.parse(readFileSync(new URL("./home-t277-116-prior.json", import.meta.url), "utf8"));
 // PR #146 병합 커밋에서 고정한 승인 구조. 검사할 문서에서 기준을 만들지 않는다.
+// 정당한 홈 계약 변경은 승인된 새 계약에서 home-t277-116-approved.json을 갱신하고,
+// 기존 구조에 영향이 있으면 home-t277-116-prior.json과 listing-connection-retention-baseline.json의
+// t277105ContractWithoutDescriptions 해시도 승인 범위와 대조해 갱신한다. 임의의 현 문서로 기준을 덮지 않는다.
 const approved = JSON.parse(readFileSync(new URL("./home-t277-116-approved.json", import.meta.url), "utf8"));
 
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.

@@ -8,6 +8,10 @@ export function apiProcess(pathname: string): "web" | "worker" {
 export async function routeWebApi(request: Request, api: () => OwnerApi): Promise<Response> {
   const url = new URL(request.url);
   if (apiProcess(url.pathname) !== "web") return problemResponse(new ApiError("NOT_FOUND"));
+  if (url.pathname === "/v1/seller/business-name" && (request.method === "GET" || request.method === "PUT")) {
+    try { return await api().businessName(request, request.method === "PUT"); }
+    catch (error) { return problemResponse(error); }
+  }
   if (request.method === "GET" && url.pathname === "/v1/dashboard") {
     try { return await api().getDashboard(request); }
     catch (error) { return problemResponse(error); }

@@ -9,7 +9,8 @@ function assertProtected(source: ReturnType<typeof parse>) {
   const projected = projectHome116(source);
   for (const name of Object.keys(prior.schemas)) expect(projected.components.schemas[name], name).toEqual(prior.schemas[name]);
   expect(projected.paths["/home/tasks"]).toEqual(prior.tasks);
-  expect(source["x-screen-operations"]["SCR-01"]).toEqual(prior.screen);
+  expect(source["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
+  expect(source["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getSellerBusinessName")).toEqual(prior.screen);
   expect(projected["x-home-filter-contract"]).toEqual(prior.homeContract);
   expect(source["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
     oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
