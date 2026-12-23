@@ -1238,6 +1238,7 @@ export interface ReadSnapshotProductsTable {
   work_position: ColumnType<string, string, never>;
   work_revenue: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
   display_revenue: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
+  on_sale: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 export interface ReadSnapshotTasksTable {
@@ -1245,7 +1246,7 @@ export interface ReadSnapshotTasksTable {
   seller_id: ColumnType<string, string, never>;
   snapshot_id: ColumnType<string, string, never>;
   action_key: ColumnType<string, string, never>;
-  target_kind: ColumnType<"mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope", "mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope", never>;
+  target_kind: ColumnType<"mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option", "mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option", never>;
   target_id: ColumnType<string | null, string | null | undefined, never>;
   target_key: ColumnType<Buffer, undefined, never>;
   operation_kind: ColumnType<string | null, string | null | undefined, never>;
@@ -1258,6 +1259,11 @@ export interface ReadSnapshotTasksTable {
   exception_ids: ColumnType<string[], string[] | undefined, never>;
   listing_ids: ColumnType<string[], string[] | undefined, never>;
   job_ids: ColumnType<string[], string[] | undefined, never>;
+  derived_on_read: ColumnType<boolean, boolean | undefined, never>;
+  listing_source_id: ColumnType<string | null, undefined, never>;
+  listing_external_product_id: ColumnType<string | null, undefined, never>;
+  listing_product_name: ColumnType<string | null, undefined, never>;
+  option_name: ColumnType<string | null, undefined, never>;
 }
 
 export interface ReadSnapshotTokensTable {
