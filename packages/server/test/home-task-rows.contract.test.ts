@@ -55,6 +55,14 @@ function rows(input: Fact[], q = ""): S["HomeTaskRow"][] {
 }
 
 describe("홈 표시줄과 확인 상태 계약", () => {
+  it("확장 전의 기존 필수 필드와 필드 정의는 보존한다", () => {
+    const prior = JSON.parse(readFileSync(new URL("./fixtures/home-t277-116-prior.json", import.meta.url), "utf8"));
+    for (const name of ["HomeSummary", "HomeTask"]) {
+      const before = prior.schemas[name], current = api.components.schemas[name];
+      expect(current.required).toEqual(before.required);
+      for (const [key, schema] of Object.entries(before.properties)) expect(current.properties[key]).toEqual(schema);
+    }
+  });
   it("공통 일과 상품 전용 일은 별도 두 줄·두 건이고 비대표 검색은 대표를 유지한다", () => {
     const all = rows(facts);
     expect(all).toHaveLength(2);
@@ -127,8 +135,10 @@ describe("발주 준비와 재고의 처리 단위", () => {
     expect(preparation([{ matching: true, missing: true }, { matching: false, missing: false }])).toBe(0);
     expect(preparation([{ matching: false, missing: true }])).toBe(1); // 매칭 닫힘
     expect(preparation([{ matching: false, missing: false }])).toBe(0); // 사업자명만 빠짐
-    const matching = [{ option: "o1", field: "supplier" }, { option: "o1", field: "supplier" }, { option: "o2", field: "time" }];
-    expect(new Set(matching.map(row => `${row.option}:${row.field}`)).size).toBe(2);
+    const matching = [{ option: "o1", field: "supplier" }, { option: "o1", field: "supplier" }, { option: "o1", field: "time" }, { option: "o2", field: "time" }];
+    expect(new Set(matching.map(row => row.option)).size).toBe(2);
+    const missing = { matchingOpen: true, itemNameMissing: true, orderFieldMissing: true };
+    expect(Number(missing.matchingOpen) + Number(missing.itemNameMissing && !missing.matchingOpen) + Number(missing.orderFieldMissing)).toBe(2);
   });
   it("같은 옵션 재고는 재확인·불일치·품절·부족 순으로 하나이며 추천 0은 제외한다", () => {
     const priority = ["inventory_reconfirmation", "inventory_discrepancy", "inventory_out_of_stock", "inventory_low_stock"] as const;
