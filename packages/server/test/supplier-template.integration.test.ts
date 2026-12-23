@@ -383,12 +383,13 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const malformed = sampleSheet().replace('</sheetData>', '</notSheetData>');
     expect((await inspect(await workbook(malformed))).status).toBe(422);
   });
-  it("확장 조건부 서식은 표본과 겹칠 때만 거절하고 스파크라인은 거절한다", async () => {
+  it("확장 조건부 서식과 스파크라인은 머리글·표본에 닿을 때 거절한다", async () => {
     const make = (range: string) => sampleSheet({ extra: `<extLst><ext><x14:conditionalFormatting><x14:cfRule type="expression"/><xm:sqref>${range}</xm:sqref></x14:conditionalFormatting></ext></extLst>` }).replace('<worksheet xmlns=', '<worksheet xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main" xmlns=');
     expect((await inspect(await workbook(make("A3:A5")))).status).toBe(200);
     for (const range of ["A1:A1", "A2:A2"]) expect((await inspect(await workbook(make(range)))).status).toBe(422);
-    const spark = sampleSheet({ extra: '<extLst><ext><x14:sparklineGroup/></ext></extLst>' }).replace('<worksheet xmlns=', '<worksheet xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns=');
-    expect((await inspect(await workbook(spark))).status).toBe(422);
+    const spark = (cell: string) => sampleSheet({ extra: `<extLst><ext><x14:sparklineGroups><x14:sparklineGroup><x14:sparklines><x14:sparkline><xm:f>Sheet1!A3:A4</xm:f><xm:sqref>${cell}</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup></x14:sparklineGroups></ext></extLst>` }).replace('<worksheet xmlns=', '<worksheet xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main" xmlns=');
+    expect((await inspect(await workbook(spark("A3")))).status).toBe(200);
+    for (const cell of ["A1", "A2"]) expect((await inspect(await workbook(spark(cell)))).status).toBe(422);
   });
   it("표본 아래 행 그룹은 허용하고 사용하는 열 그룹과 그림은 거절한다", async () => {
     const below = sampleSheet().replace('<row r="3">', '<row r="3" outlineLevel="1">');

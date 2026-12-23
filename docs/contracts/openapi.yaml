@@ -20460,7 +20460,7 @@ paths:
     put:
       operationId: saveSupplierItemName
       summary: 판매자가 확인한 공급처 품목명 저장
-      description: X-Expected-Revision은 SalesOption.revision/optionRevision. 현재 실효 공급처와 확정 구성의 같은 공급처 전제를 선잠금 후 다시 검사하며 불일치409 PREFLIGHT_FAILED. 이름은 원문 문자열로 저장하고 대표 확인자/시각은 서버 확정. 빈 값422, 이 계약은 미정 삭제/비우기 동작을 추가하지 않는다. 실질 변경은 option→product/listing root 전파, 동일 값 재저장은 기존 값/판 유지. 기존 생성 line snapshot/파일은 변하지 않는다. SKU 이름 또는 x n 추천은 기획 제안이라 자동 저장·생성 시 대체하지 않는다. 잠금 뒤 현재 옵션의 실효 공급처(coalesce(옵션 override,상품 기본))와 요청 supplierId가 다른 업무 조건만409 PREFLIGHT_FAILED로 분류한다. SQLSTATE23514 전체를 같은 사유로 바꾸지 않으며 확인 가능한 명명 진단이 없으면 DB 오류 원문으로 추정하지 않는다. 현재 seller 소속 확인이 먼저이며 교차 tenant는404/현재 권한 실패403을 유지한다.
+      description: X-Expected-Revision은 SalesOption.revision/optionRevision. 옵션 공급처 재정의가 있으면 재정의, 없으면 상품 기본이 실효 공급처이며 선잠금 후 요청 공급처와 다를 때만409 PREFLIGHT_FAILED. 이름은 원문 문자열로 저장하고 대표 확인자/시각은 서버 확정. 빈 값422, 이 계약은 미정 삭제/비우기 동작을 추가하지 않는다. 실질 변경은 option→product/listing root 전파, 동일 값 재저장은 기존 값/판 유지. 기존 생성 line snapshot/파일은 변하지 않는다. SKU 이름 또는 x n 추천은 기획 제안이라 자동 저장·생성 시 대체하지 않는다. 잠금 뒤 현재 옵션의 실효 공급처(coalesce(옵션 override,상품 기본))와 요청 supplierId가 다른 업무 조건만409 PREFLIGHT_FAILED로 분류한다. SQLSTATE23514 전체를 같은 사유로 바꾸지 않으며 확인 가능한 명명 진단이 없으면 DB 오류 원문으로 추정하지 않는다. 현재 seller 소속 확인이 먼저이며 교차 tenant는404/현재 권한 실패403을 유지한다.
       tags:
         - owner
       security:

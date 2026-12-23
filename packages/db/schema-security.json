@@ -67,6 +67,10 @@
     {
       "file": "20261224010000_home_snapshot_targets.sql",
       "sha256": "ea63cc4f4648cbfbc2983e20eb729fbda49c43194cd5165b0f52c72c4927e360"
+    },
+    {
+      "file": "20261224020000_self_dispatch.sql",
+      "sha256": "f29297e60517ecd3170ce42f30ef282488215f85f7343479da50e477de9c621d"
     }
   ],
   "schema": [
@@ -2562,6 +2566,14 @@
       ]
     },
     {
+      "proname": "so_read_snapshot_task_products",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_recipient_retention_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2673,6 +2685,14 @@
     },
     {
       "proname": "so_schedule_shape",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_self_dispatch_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

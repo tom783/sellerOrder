@@ -72,6 +72,7 @@ export async function readSheet(workbook: WorkbookZip, part: string, headerRow: 
   let currentRow = 0, nextRow = 1, currentCell: Cell | undefined, lastColumn = 0, headerSeen = false;
   let defaultHeight = 15, defaultWidth = 8.43, headerHeight = 15, sampleHeight = 15, headerRowStyle: number | undefined, sampleRowStyle: number | undefined;
   let textTag = false, skipValue = false, extendedConditional = false, extendedSqref = false, extendedRef = "";
+  let sparkline = false, sparklineSqref = false, sparklineRef = "";
   const second = headerRow + 1;
   await parseXml(workbook, part, (tag, path) => {
     const name = tag.name;
@@ -109,12 +110,14 @@ export async function readSheet(workbook: WorkbookZip, part: string, headerRow: 
       else { if (extendedConditional) throw invalidWorkbook(); extendedConditional = true; extendedRef = ""; }
     }
     if (extendedConditional && name === "sqref") extendedSqref = true;
-    if (["sparkline", "sparklineGroup"].includes(name)) throw unsupported();
+    if (name === "sparkline") { if (sparkline) throw invalidWorkbook(); sparkline = true; sparklineRef = ""; }
+    if (sparkline && name === "sqref") sparklineSqref = true;
     if (name === "drawing") { drawingBudget.take(); const id = tag.attributes["r:id"]; if (!id) throw invalidWorkbook(); drawings.push(id); }
     if (name === "legacyDrawing") { drawingBudget.take(); const id = tag.attributes["r:id"]; if (!id) throw invalidWorkbook(); legacyDrawings.push(id); }
     if (["picture", "tablePart", "oleObject", "control"].includes(name)) throw unsupported();
   }, value => {
     if (extendedSqref) { extendedRef += value; if (extendedRef.length > inspectionLimits.xmlTagChars) throw invalidWorkbook(); }
+    if (sparklineSqref) { sparklineRef += value; if (sparklineRef.length > inspectionLimits.xmlTagChars) throw invalidWorkbook(); }
     if (currentCell && textTag && !currentCell.formula && currentCell.kind !== "s") (currentRow === headerRow ? headerBudget : sampleBudget).take(Buffer.byteLength(value, "utf8"));
     if (currentCell && textTag && hasVisibleText(value)) currentCell.hasValue = true;
     if (currentCell && textTag && !skipValue) {
@@ -128,6 +131,8 @@ export async function readSheet(workbook: WorkbookZip, part: string, headerRow: 
     }
     if (tag.name === "row") currentRow = 0;
     if (tag.name === "sqref") extendedSqref = false;
+    if (tag.name === "sqref") sparklineSqref = false;
+    if (tag.name === "sparkline") { if (Number.isFinite(blockedColumn(sparklineRef, headerRow, second))) throw unsupported(); sparkline = false; }
     if (tag.name === "conditionalFormatting" && extendedConditional) { blockedFrom = Math.min(blockedFrom, blockedColumn(extendedRef, headerRow, second)); extendedConditional = false; }
   });
   if (!headerSeen) throw invalidWorkbook("HEADER_REQUIRED");

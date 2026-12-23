@@ -2748,15 +2748,31 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
   SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
-  IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
-   OR NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)
-   OR EXISTS(SELECT 1 FROM unnest(NEW.product_ids) p WHERE NOT EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=p)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  -- 빈 배열은 확인할 것이 없다. 걸린 상품이 이 snapshot에 있는지는 문장이 끝날 때 so_read_snapshot_task_products가 한 번에 본다.
+  IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
+   OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
    tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' ELSE 'channel_connections' END;
    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
    IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
    NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
    IF NEW.target_kind='product' AND NEW.product_ids IS DISTINCT FROM ARRAY[NEW.target_id] THEN RAISE EXCEPTION '상품 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
+   IF NEW.target_kind='batch' THEN
+    SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.target_id;
+    -- 자체 출고는 보내는 발주가 아니다. 상품주문마다 "직접 출고 · 송장 입력 필요"로 센다.
+    IF b.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 발주 할 일 금지' USING ERRCODE='23514'; END IF;
+    IF NEW.derived_on_read THEN
+     IF b.channel_snapshot NOT IN ('trade_link','manual') THEN RAISE EXCEPTION '전달 경로를 확인한 차수만 보낼 발주로 저장' USING ERRCODE='23514'; END IF;
+     -- 다시 보내다 실패한 차수에는 앞선 전달 시각이 남는다. 다시 보낼 것이므로 보낼 발주다.
+     IF (b.delivered_at IS NOT NULL AND b.state<>'전달실패') OR b.state='취소됨' THEN RAISE EXCEPTION '이미 보냈거나 취소한 차수의 보낼 발주 금지' USING ERRCODE='23514'; END IF;
+     -- 걸린 상품이 빠지면 그 상품이 나머지 N(정상 자동 상품)에 남는다. 남은 발주 줄(DB.md §23.1)만 본다: 끝났거나 확정할 때 제외한 줄은 보내지 않는다.
+     -- 배정은 같은 차수의 줄을 FK로 가리키므로 줄만 봐도 배정된 주문이 빠지지 않는다.
+     IF EXISTS(SELECT 1 FROM public.po_lines x JOIN public.order_items i ON i.seller_id=x.seller_id AND i.id=x.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
+       WHERE x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id AND x.ended_at IS NULL AND NOT o.product_id=ANY(NEW.product_ids)
+        AND CASE WHEN b.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=x.seller_id AND t.snapshot_id=b.template_snapshot_id AND t.line_id=x.id)
+         ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) END) THEN RAISE EXCEPTION '보낼 발주에 든 상품 누락' USING ERRCODE='23514'; END IF;
+    END IF;
+   END IF;
    IF NEW.target_kind='sale_option' THEN
     SELECT * INTO STRICT opt FROM public.sale_options WHERE seller_id=NEW.seller_id AND id=NEW.target_id;
     IF NEW.product_ids IS DISTINCT FROM ARRAY[opt.product_id] THEN RAISE EXCEPTION '판매 옵션 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
@@ -2765,9 +2781,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
       OR NOT EXISTS(SELECT 1 FROM public.mapping_rules r WHERE r.seller_id=m.seller_id AND r.listing_id=m.id AND r.sale_option_id=NEW.target_id AND r.retired_at IS NULL))) THEN RAISE EXCEPTION '판매 옵션에 연결된 판매 줄 필요' USING ERRCODE='23514'; END IF;
     NEW.option_name:=opt.name;
    END IF;
-   -- 읽기에서 판정한 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다.
+   -- 읽기에서 판정한 상품·판매 옵션 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다. 보낼 발주에는 주문이 있어 보관해도 센다.
    -- snapshot 행을 훑지 않고 products를 키로 찾는다. 같은 transaction의 같은 MVCC라 archived와 값이 같다.
-   IF NEW.derived_on_read AND EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=ANY(NEW.product_ids) AND p.retired_at IS NOT NULL) THEN
+   IF NEW.derived_on_read AND NEW.target_kind<>'batch' AND EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=ANY(NEW.product_ids) AND p.retired_at IS NOT NULL) THEN
     RAISE EXCEPTION '보관한 상품의 읽기 판정 할 일 금지' USING ERRCODE='23514'; END IF;
   ELSE
    -- 아래에서 판매처 원문을 채우므로 CHECK/NOT NULL 실패 상세에 원문이 남지 않게 먼저 거부한다(DB.md §18.7과 같은 경계).
@@ -2794,6 +2810,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
   IF s.kind<>'home' OR ROW(NEW.scheduled_at,NEW.batch_state) IS DISTINCT FROM ROW(b.scheduled_at,b.state) OR NEW.sent IS DISTINCT FROM (b.delivered_at IS NOT NULL)
    OR (NEW.sent AND ROW(NEW.delivery_attempt_id,NEW.delivery_event_id,NEW.delivered_at) IS DISTINCT FROM ROW(b.delivery_attempt_id,b.delivery_evidence_event_id,b.delivered_at)) THEN RAISE EXCEPTION '현재 차수 전달 근거 불일치' USING ERRCODE='23514'; END IF;
+  -- 이 열을 모르는 서버가 비워 두면 원본 값을 채운다. NULL로 남는 것은 이 판 전의 행뿐이다.
+  NEW.channel_snapshot:=coalesce(NEW.channel_snapshot,b.channel_snapshot);
+  IF NEW.channel_snapshot IS DISTINCT FROM b.channel_snapshot THEN RAISE EXCEPTION '현재 차수 전달 경로 불일치' USING ERRCODE='23514'; END IF;
  ELSIF TG_TABLE_NAME='read_snapshot_dispatch_items' THEN
   IF NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id) THEN RAISE EXCEPTION '포함 상품주문 tenant 불일치' USING ERRCODE='23503'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.po_lines pl JOIN public.order_items i ON i.seller_id=pl.seller_id AND i.id=pl.order_item_id LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
@@ -2833,6 +2852,31 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+
+--
+-- Name: so_read_snapshot_task_products(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_task_products() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE r record; BEGIN
+ FOR r IN SELECT DISTINCT seller_id,snapshot_id FROM added LOOP
+  IF EXISTS(SELECT p FROM added t CROSS JOIN LATERAL unnest(t.product_ids) p WHERE t.seller_id=r.seller_id AND t.snapshot_id=r.snapshot_id
+    EXCEPT SELECT sp.product_id FROM public.read_snapshot_products sp WHERE sp.seller_id=r.seller_id AND sp.snapshot_id=r.snapshot_id) THEN
+   RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+ END LOOP;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: FUNCTION so_read_snapshot_task_products(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.so_read_snapshot_task_products() IS 'T277-140: 할 일에 걸린 상품이 모두 같은 snapshot에 있는지 INSERT 문장마다 한 번 확인';
 
 
 --
@@ -3142,6 +3186,49 @@ END $$;
 
 
 --
+-- Name: so_self_dispatch_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_self_dispatch_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE pair text; self_batch boolean; item uuid; run uuid; BEGIN
+ -- 앞서 도는 z_mutation_propagate가 상품주문, 차수 순서로 이미 잠갔다. 여기서는 새 잠금을 잡지 않는다.
+ IF TG_TABLE_NAME='purchase_orders' THEN
+  pair:=OLD.state||'→'||NEW.state;
+  IF pair='전송전확인→확인완료' AND NOT (NEW.channel_snapshot='self' AND NEW.frozen_at IS NOT NULL) THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수만 바로 확인완료' USING ERRCODE='23514'; END IF;
+  IF pair IN ('전송전확인→검토대기','전송전확인→전송중') AND NEW.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 검토·전송 금지' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ item:=NEW.order_item_id;
+ IF TG_TABLE_NAME='claims' THEN
+  pair:=OLD.cancel_state||'→'||NEW.cancel_state;
+  IF pair<>'감지됨→판매자확인필요' THEN RETURN NULL; END IF;
+ ELSE
+  pair:=OLD.state||'→'||NEW.state; run:=NEW.id;
+  IF pair NOT IN ('발주대기→공급사확인','출고중지요청→공급사확인','출고중지됨→공급사확인','출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN RETURN NULL; END IF;
+ END IF;
+ -- 지금 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다.
+ SELECT p.channel_snapshot='self' AND p.frozen_at IS NOT NULL INTO self_batch FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id
+  WHERE a.seller_id=NEW.seller_id AND a.order_item_id=item AND (run IS NULL OR a.fulfillment_id=run);
+ IF pair IN ('출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN
+  -- 배정이 없으면 이 이행이 들었던 차수를 본다. 자체 출고를 공급사에 다시 보낸 것으로 적지 않는다.
+  IF self_batch IS NULL THEN SELECT bool_or(p.channel_snapshot='self' AND p.frozen_at IS NOT NULL) INTO self_batch FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run; END IF;
+  IF self_batch THEN RAISE EXCEPTION '자체 출고 주문의 발주전송됨 복귀 금지' USING ERRCODE='23514'; END IF;
+ ELSIF self_batch IS NOT TRUE THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수의 주문만 가능한 전이' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: FUNCTION so_self_dispatch_guard(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.so_self_dispatch_guard() IS 'T277-140: 자체 출고 전용·금지 전이. 이름 순서로 z_mutation_propagate 뒤에 돌아 상품주문→차수 잠금을 이어받음';
+
+
+--
 -- Name: so_seller_id(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3398,6 +3485,9 @@ BEGIN
   ELSIF TG_TABLE_NAME='platform_control' THEN
     IF NEW.recovery_epoch<OLD.recovery_epoch THEN RAISE EXCEPTION '복구 세대 감소 금지' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='purchase_orders' THEN
+    -- 전송 방식은 차수를 만들 때 정한다. 나머지 값과 달리 발송 확정 전에도 바꾸지 않는다.
+    IF NEW.mode_snapshot IS DISTINCT FROM OLD.mode_snapshot THEN
+      RAISE EXCEPTION '차수 생성 때 고정한 전송 방식 변경 금지' USING ERRCODE='23514'; END IF;
     IF OLD.frozen_at IS NOT NULL AND (NEW.supplier_id,NEW.scheduled_at,NEW.channel_snapshot,NEW.mode_snapshot,NEW.template_revision,NEW.frozen_at) IS DISTINCT FROM (OLD.supplier_id,OLD.scheduled_at,OLD.channel_snapshot,OLD.mode_snapshot,OLD.template_revision,OLD.frozen_at) THEN
       RAISE EXCEPTION '발송 확정 차수 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='mapping_rules' THEN
@@ -3922,6 +4012,13 @@ END $$;
 CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
     LANGUAGE sql IMMUTABLE
     AS $$ VALUES
+('TRN-ORD-37','fulfillment','발주대기','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-38','fulfillment','출고중지요청','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-39','fulfillment','출고중지됨','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-PO-30','batch','전송전확인','확인완료','purchase_orders','state','batch_id'),
+('TRN-CAN-28','cancel','감지됨','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-CAN-29','cancel','판매자확인필요','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-30','cancel','판매자확인필요','고객철회됨','claims','cancel_state','claim_id'),
 ('TRN-ORD-34','fulfillment','매칭필요','이행중단','fulfillment_runs','state','fulfillment_id'),
 ('TRN-JOB-20','job','예약됨','건너뜀','jobs','state','job_id'),
 ('TRN-JOB-21','job','재시도대기','건너뜀','jobs','state','job_id'),
@@ -4137,6 +4234,14 @@ BEGIN
  IF EXISTS(
   SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
   WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.to_state IN ('발주전송됨','발송처리완료')
+ ) OR EXISTS(
+  -- 자체 출고는 발주전송됨과 전달 시각이 없다. 출고할 목록에 오른 사건이 전송 이력을 대신한다.
+  SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-ORD-37'
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
+   JOIN state_events e ON e.seller_id=l.seller_id AND e.batch_id=l.batch_id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-PO-30'
  ) OR EXISTS(
   SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
    JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
@@ -6177,6 +6282,7 @@ CREATE TABLE public.read_snapshot_dispatches (
     delivery_attempt_id uuid,
     delivery_event_id uuid,
     delivered_at timestamp with time zone,
+    channel_snapshot text,
     CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
 );
 
@@ -6277,7 +6383,7 @@ CREATE TABLE public.read_snapshot_tasks (
     CONSTRAINT read_snapshot_tasks_check1 CHECK (((relation = 'product'::text) = (cardinality(product_ids) > 0))),
     CONSTRAINT read_snapshot_tasks_check2 CHECK ((((target_kind = ANY (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NOT NULL)) OR ((target_kind <> ALL (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NULL)))),
     CONSTRAINT read_snapshot_tasks_check3 CHECK (((target_kind <> 'collection_scope'::text) OR (operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])))),
-    CONSTRAINT read_snapshot_tasks_evidence CHECK (((derived_on_read = ((cardinality(exception_ids) + cardinality(listing_ids)) = 0)) AND ((NOT derived_on_read) OR (target_kind = ANY (ARRAY['product'::text, 'sale_option'::text]))))),
+    CONSTRAINT read_snapshot_tasks_evidence CHECK (((derived_on_read = ((cardinality(exception_ids) + cardinality(listing_ids)) = 0)) AND ((NOT derived_on_read) OR (target_kind = ANY (ARRAY['product'::text, 'sale_option'::text, 'batch'::text]))))),
     CONSTRAINT read_snapshot_tasks_frozen_names CHECK (
 CASE target_kind
     WHEN 'mapping_group'::text THEN ((num_nonnulls(listing_source_id, listing_product_name, option_name) = ANY (ARRAY[0, 3])) AND ((listing_source_id IS NOT NULL) OR (listing_external_product_id IS NULL)))
@@ -13005,6 +13111,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 
 
 --
+-- Name: read_snapshot_tasks read_snapshot_task_products; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_task_products AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_task_products();
+
+
+--
 -- Name: reconsent_command_receipts reconsent_receipt_snapshot; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13555,6 +13668,27 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.s
 --
 
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.tracking_reservations FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,shipment_id,tracking_number_key');
+
+
+--
+-- Name: claims z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.claims FOR EACH ROW WHEN ((old.cancel_state IS DISTINCT FROM new.cancel_state)) EXECUTE FUNCTION public.so_self_dispatch_guard();
+
+
+--
+-- Name: fulfillment_runs z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.fulfillment_runs FOR EACH ROW WHEN ((old.state IS DISTINCT FROM new.state)) EXECUTE FUNCTION public.so_self_dispatch_guard();
+
+
+--
+-- Name: purchase_orders z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN ((old.state IS DISTINCT FROM new.state)) EXECUTE FUNCTION public.so_self_dispatch_guard();
 
 
 --
@@ -19155,4 +19289,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261219040000'),
     ('20261219050000'),
     ('20261223010000'),
-    ('20261224010000');
+    ('20261224010000'),
+    ('20261224020000');
