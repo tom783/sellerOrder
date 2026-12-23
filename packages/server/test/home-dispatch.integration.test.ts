@@ -28,7 +28,7 @@ async function markDelivered(batch: string) {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
     await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
     const at: Date = (await pg.setup.query("SELECT date_trunc('milliseconds',transaction_timestamp()) AS at")).rows[0].at;
-    await pg.setup.query("UPDATE purchase_orders SET scheduled_at=(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+interval '23 hours 59 minutes', frozen_at=$2 WHERE id=$1", [batch, at]);
+    await pg.setup.query("UPDATE purchase_orders SET scheduled_at=(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+interval '1 day' - interval '1 millisecond', frozen_at=$2 WHERE id=$1", [batch, at]);
     for (const [transition, from, to] of [["TRN-PO-01", "차수열림", "전송전확인"], ["TRN-PO-03", "전송전확인", "전송중"], ["TRN-PO-06", "전송중", "전달됨"]]) {
       const row = (await pg.setup.query("UPDATE purchase_orders SET state=$1,version=version+1 WHERE id=$2 RETURNING version", [to, batch])).rows[0];
       const event = (await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,$3,$4,$5,$6,'system',$7,'합성',$8) RETURNING id", [owner.sellerId, batch, transition, from, to, row.version, at, randomUUID()])).rows[0].id;
