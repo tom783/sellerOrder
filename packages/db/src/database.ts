@@ -1534,12 +1534,13 @@ export interface SellerSessionsTable {
 export interface SellersTable {
   id: Generated<string>;
   owner_user_id: string;
-  name: string;
+  name: string | null;
   timezone: Generated<string>;
   role: Generated<string>;
   registered_at: Date;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  business_name: string | null;
 }
 
 export interface ShareAttemptsTable {

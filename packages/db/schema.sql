@@ -6694,12 +6694,14 @@ CREATE TABLE public.schema_migrations (
 CREATE TABLE public.sellers (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     owner_user_id uuid NOT NULL,
-    name text NOT NULL,
+    name text,
     timezone text DEFAULT 'Asia/Seoul'::text NOT NULL,
     role text DEFAULT 'owner'::text NOT NULL,
     registered_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    business_name text,
+    CONSTRAINT sellers_business_name_check CHECK (((char_length(business_name) >= 1) AND (char_length(business_name) <= 100) AND (business_name !~ '[\u0001-\u001F\u007F-\u009F\u2028\u2029]'::text) AND (business_name !~ '^[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]'::text) AND (business_name !~ '[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]$'::text) AND (business_name ~ '[^\u0009-\u000D \u0085\u00A0\u00AD\u0300-\u036F\u0483-\u0489\u061C\u115F-\u1160\u1680\u17B4-\u17B5\u180B-\u180F\u1AB0-\u1AFF\u1DC0-\u1DFF\u2000-\u200F\u2028-\u202F\u205F-\u206F\u20D0-\u20FF\u2800\u3000\u302A-\u302F\u3099-\u309A\u3164\uFE00-\uFE0F\uFE20-\uFE2F\uFEFF\uFFA0\uFFF0-\uFFFB\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'::text))),
     CONSTRAINT sellers_role_check CHECK ((role = 'owner'::text)),
     CONSTRAINT sellers_timezone_check CHECK ((timezone = 'Asia/Seoul'::text))
 );
@@ -19117,4 +19119,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261219010000'),
     ('20261219030000'),
     ('20261219040000'),
-    ('20261219050000');
+    ('20261219050000'),
+    ('20261223010000');

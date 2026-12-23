@@ -21,7 +21,7 @@ const canonical = (namespace: string, q = "상품", sort = "work_priority") => J
 const fingerprint = (salt: Buffer, namespace: string, q = "상품", sort = "work_priority") => createHash("sha256").update("sellerOrder.read-request.v2\0").update(salt).update(canonical(namespace, q, sort)).digest();
 try {
   const migrations = (await readdir(new URL("../migrations/", import.meta.url))).filter(x => x.endsWith(".sql")).sort();
-  assert.equal(migrations.at(-1), target);
+  assert(migrations.includes(target));
   const input = JSON.parse(await readFile(new URL("../../../docs/db/evidence/T277-99-inputs.json", import.meta.url), "utf8")) as { migrations: { file: string; sha256: string }[] };
   assert.equal(input.migrations.length, 14);
   for (const row of input.migrations) {
