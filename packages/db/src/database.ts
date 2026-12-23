@@ -475,6 +475,16 @@ export interface FileAssetsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   retention_fixed_at: Date | null;
+  inspection_error_catalog_ref: string | null;
+}
+
+export interface FileInspectionErrorsTable {
+  id: Generated<string>;
+  seller_id: string;
+  asset_id: string;
+  position: number;
+  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS";
+  path: string;
 }
 
 export interface FulfillmentRunsTable {
@@ -1810,6 +1820,7 @@ export interface Database {
   execution_scopes: ExecutionScopesTable;
   execution_windows: ExecutionWindowsTable;
   file_assets: FileAssetsTable;
+  file_inspection_errors: FileInspectionErrorsTable;
   fulfillment_runs: FulfillmentRunsTable;
   human_checks: HumanChecksTable;
   image_assets: ImageAssetsTable;

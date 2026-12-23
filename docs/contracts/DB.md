@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.26 거래 상대의 회신·초대 거절판
+# sellerOrder DB 계약 — 0.1.0-draft.27 파일 검사 결과판
+
+> T277-142의 파일 최초 검사 결과 저장(G09-E), 등록·완료 함수 두 개, `file_assets`에 대한 앱의 직접 쓰기 회수는 **§25**다. migration 파일과 격리 PG17 시험까지이며, API 개정(T277-164)·서버·운영 실행은 포함하지 않는다. T277-164가 병합되기 전에는 `file_assets`에 쓰거나 `File` 응답을 내는 제품 코드를 합치지 않는다.
 
 > T277-161의 거래 상대 회신(품절·출고 불가, 출고 중지, 도착·검수, 교환 재고 없음), 검수 사진의 주인과 기한, 초대의 상태와 거절은 **§19.29**다. §12.1과 §19.1~19.27의 어긋난 문장은 그 자리에서 고쳤다. `shipments.submitted_by`는 거래 연결 송장에서만 비운다. 계약만 정했고 migration·API·코드는 없다. migration은 T277-144가 만들며 T277-163이 먼저다.
 
@@ -233,7 +235,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `command_receipts` | id,seller_id,actor_type,actor_id,operation_kind,idempotency_key,request_digest,status,response_ref?,received_at,completed_at?,expires_at? | `(seller_id,actor_type,actor_id,operation_kind,idempotency_key)` UNIQUE, 둘 다 NOT NULL. actor_type은 owner/portal_grant/runner_device/public_form. operation_kind=operationId. actor 존재·tenant·대상 범위는 typed 검사(6.1). 동일 key 다른 digest 거부, PII 응답 본문 복제 금지 | C-05·BR-003·013·DB-TX |
 | `state_events`, `outbox_events` | event(id,domain,connection_id?/job_id?/fulfillment_id?/batch_id?/claim_id?/exception_id?/intake_id?/listing_id?/ai_task_id?/device_id?/registration_id?/sale_option_id?,transition_id,from_state,to_state,actor_type,actor_id?,reason_code?,occurred_at,recorded_at,policy_revision,correlation_id); outbox(id,event_id,topic,payload_version,payload_redacted,published_at?,attempts) | domain에 맞는 대상 FK 정확히 하나 CHECK+복합 FK. event_id/topic UNIQUE로 동일 발행 의도 억제. 정책/현재값과 동일 transaction. outbox 발행·소비는 at-least-once | FR-012·DR-010·EVT-001~009·DB-TX |
 | `notifications`, `notification_deliveries` | notification(id,event_id,recipient_user_id,kind,product_id?,order_item_id?,exception_id?,created_at,read_at?); delivery(notification_id,channel,subscription_id?,runner_device_id?,client_event_id,delivered_at?,failure_code?). 발송 시도 열과 알림의 `trade_link_id?`는 §21.7(migration 예정) | 알림 UNIQUE(seller_id,event_id,recipient_user_id,kind). 전달은 notification+채널+대상+client_event_id UNIQUE, 구독/기기 소유자도 일치. 새 발송 행의 channel은 `web_push` 하나이고(현재 CHECK 없음), SSE는 화면 동기화라 발송 행을 만들지 않는다. 화면과 푸시는 같은 notification ID를 쓴다. delivered_at은 푸시 서비스 접수 시각이며 기기 표시가 아니다. occurredAt는 원 state_events.occurred_at, created_at는 저장 시각. 읽음·해결·전달 분리 | DEC-017·C-04·EVT-007·008 |
-| `image_assets`, `file_assets`, `asset_order_items` | image(id,thumbnail_object_key?,original_url,source_listing_id?,fetched_at?,content_hash?,status); file(id,purpose,object_key?,local_temp_ref?,contains_pii,created_at,delete_due_at?,deleted_at?,content_hash,inspection_state,verified_media_type?,verified_byte_size?,checked_at?); membership(asset_id,order_item_id) | 썸네일·사진·양식·발주서·증거의 객체 참조만. 검사를 마친 객체만 업무 참조에 연결. 실제 형식·바이트 크기와 검사 상태 보관. 원본 주소 인증 query는 제거. 자산 안의 주문 목록으로 정리 기한 계산 | DR-002·003·010·BR-009·DEC-029·DB-IMAGE·R26 |
+| `image_assets`, `file_assets`, `asset_order_items` | image(id,thumbnail_object_key?,original_url,source_listing_id?,fetched_at?,content_hash?,status); file(id,purpose,object_key?,local_temp_ref?,contains_pii,created_at,delete_due_at?,deleted_at?,content_hash,inspection_state,verified_media_type?,verified_byte_size?,checked_at?,inspection_error_catalog_ref?); 거절 오류는 file_inspection_errors(position,code,path); membership(asset_id,order_item_id) | 썸네일·사진·양식·발주서·증거의 객체 참조만. 검사를 마친 객체만 업무 참조에 연결. 앱은 등록·완료 함수로만 쓴다(§25). 실제 형식·바이트 크기와 검사 상태 보관. 원본 주소 인증 query는 제거. 자산 안의 주문 목록으로 정리 기한 계산 | DR-002·003·010·BR-009·DEC-029·DB-IMAGE·R26 |
 
 ### 3.5 복구·쓰기 허가·로컬 명령·공유·사람 확인·공개 입구
 
@@ -1074,7 +1076,7 @@ draft.7/R49 교정: 보관 migration의 명시107개 FK는 지연 **NO ACTION**�
 | `Activity` | 영속/파생 | state_events+job_attempt_events·typed actor·검증/증거 참조 | operation/method/traceId·verificationAt의 통합 투영 및 추가 metadata 형식은 API-KG-06. events 전문 DTO 복제 안 함. |
 | `Notification` | 영속/파생 | notifications·state_events.occurred_at·업무 대상/예외 JOIN, 읽음은 read_at | occurredAt를 생성 시각과 분리(3.4). 해결/만료는 원 업무에서 파생. 재생 cursor는 API-KG-05. |
 | `Dashboard` | 파생 | 상품 기준 Connection/Preparation/Batch/Exception/Revenue 조합 | 독립 dashboard 저장 모델 없음. 일관된 조회 snapshot 범위는 BE/API 수렴. |
-| `File` | 영속/파생 | file_assets 검사 상태/실제 형식/크기/content_hash/삭제 기한 | 정제 name·검사 거절 errors의 저장 상세는 API-KG-06. 원 파일명 PII와 object_key를 공개 응답에 복사 금지. |
+| `File` | 영속/파생 | file_assets 검사 상태/실제 형식/크기/content_hash/삭제 기한 | name은 purpose에서 정하고 errors는 file_inspection_errors에 저장(§25). 원 파일명 PII와 object_key를 공개 응답에 복사 금지. |
 | `ImportRow` | 영속/미수렴 | 주문 접수는 intake_lines.id/row_number/errors/값, 등록 후 intake 연결 | 상품·송장 오류행 ID/수정 revision/state/값의 전용 저장은 API-KG-06. intake_lines로 억지 통합 안 함. |
 | `Import` | 파생/미수렴 | intake_batches/file_assets와 검증 receipt의 접수/오류 집계 | 전체 kind별 import ID·revision·ignoredColumns·성공행 재사용의 모델은 API-KG-06. draft.2에 가상 열을 확정하지 않음. |
 | `IntakeLine` | 영속 입력 | intake_lines.sale_option_id/quantity+상품·source JOIN, 등록 시 order_items로 전환 | saleAmount·행별 salesChannel의 초안 저장 상세는 API-KG-06. form 선택과 구매 수량을 분리. |
@@ -1278,7 +1280,7 @@ B1/B2·M1~M4의 저장 모델은 3.1·3.6/4/6절에 이번 판으로 반영했�
 | `Activity` | 영속/파생 | actorType4종·actorId nullable, operationId/method/traceId 필수, verificationAt nullable. | state_events.actor_type/actor_id/occurred_at와 job_attempt_events·증거 참조; actorType은 저장된 타입을 공개 enum으로 투영 | actor_id로 타입을 추측하는 API §9 source는 정정 필요. operationId/method/traceId/verificationAt 통합 투영은 G09-J. |
 | `Notification` | 영속/파생 | eventId/occurredAt 필수, due/read/resolved nullable; 알림 생성·읽음·해결 구분. | notifications·state_events.occurred_at·업무 대상/예외 JOIN, 읽음은 read_at | occurredAt=state_events.occurred_at로 DB 저장 의미 해소; API §9의 created_at 병기/KG-05는 낡은 표현. cursor·전달 확인은 GAP-06. |
 | `Dashboard` | 파생 | connections/openBatches/exceptionGroups/urgentItems 중첩, preparation/revenue/asOf 필수. | 상품 기준 Connection/Preparation/Batch/Exception/Revenue 조합 | 독립 dashboard 저장 모델 없음. 일관된 조회 snapshot 범위는 BE/API 수렴. |
-| `File` | 영속/파생 | purpose7종/state4종; name/sha256/errors 필수, mediaType/sizeBytes/expiresAt nullable. | file_assets 검사 상태/실제 형식/크기/content_hash/삭제 기한 | 정제 name·검사 거절 errors의 저장 상세는 GAP-09. 원 파일명 PII와 object_key를 공개 응답에 복사 금지. |
+| `File` | 영속/파생 | purpose7종/state4종; name/sha256/errors 필수, mediaType/sizeBytes/expiresAt nullable. | file_assets 검사 상태/실제 형식/크기/content_hash/삭제 기한 | name은 purpose에서 정하고 errors는 file_inspection_errors에 저장(§25). errors의 null은 API 개정 T277-164. 원 파일명 PII와 object_key를 공개 응답에 복사 금지. |
 | `ImportRow` | 영속/미수렴 | rowId/rowNumber/revision/state/errors/values 필수; intakeId만 nullable, 값은 ImportRowValues. | 주문 접수는 intake_lines.id/row_number/errors/값, 등록 후 intake 연결 | G09-F. 세 kind의 rowId/수정 CAS/state/values/errors·성공행 재생 미수렴; 정상 상품/송장 테이블로 오류 초안 흡수 금지. |
 | `Import` | 파생/미수렴 | kind3종/state6종·9키 필수; rows/ignoredColumns와 유효/오류 집계, revision>=0. | intake_batches/file_assets와 검증 receipt의 접수/오류 집계 | G09-F. orders/products/tracking 모두 ID·revision·집계·행 재생 저장 미수렴; receipt ID와 import ID 동일성도 확정 아님. |
 | `IntakeLine` | 영속 입력 | 5키 필수·product/option/channel 비NULL·quantity>=1, saleAmount nullable. | intake_lines.sale_option_id/quantity+상품·source JOIN, 등록 시 order_items로 전환 | saleAmount·행별 salesChannel의 초안 저장 상세는 GAP-09. form 선택과 구매 수량을 분리. |
@@ -1405,7 +1407,7 @@ paths의 requestBody 및 성공 response의 inline object/allOf/중첩 입력과
 | I08 직접/붙여넣기 접수·확정 | create/update의 source=direct/paste, selectedLines=IntakeDraftLine[], recipient 선택 nullable·conversation 선택, paymentConfirmed/orderedAt 필수; 확정은 IntakeConfirmed, 결제확인은 const true, 폐기는 reason | intakes.intake_method·암호화 원문/행 후보/수취인·확인/결제·폐기/등록 연결 있음. 행별 saleAmount/salesChannel·입력 orderedAt의 초안 고정 및 recipient 헤더 선택·중복 확인 감사는 G09-G. source는 응답의 order_form/excel 표현과 저장 form/method 명칭을 투영하며 판매 경로와 구별 |
 | I09 상품·준비·연결·공급처 | 상품 name, 옵션 components(sku/양수 quantity), 공급가 amountKrw(필수 nullable·null clear는 GAP-12 수렴 전 POLICY_UNRESOLVED), listing 판매경로/원문/nullable priceKrw; mapping의 saleOptionId/sku/supplierId/scheduleTimes/quantityMultiplier/applyFuture 및 bulk 행 expectedRevision. 연결은 provider=toss_shopping/외부계정/표시명/키/consent=true; 공급처/플랫폼 입력은 연락처/확인분/방식·expectedSupplierRevision | products/options/components/listings/mapping_rules·connection_operations/credential_secrets로 검증 후 분해. 키는 격리 암호화·비밀번호/쿠키 없음. 옵션/규칙/스케줄 원자 저장·CAS는 G09-A, 연락처/플랫폼은 G09-C. createSupplier mode=review, update는 automatic도 허용하되 기존 전이 guard 유지 |
 | I10 발주·클레임·공급사 회신·공유 | 차수 대상 ID/일괄 expectedRevision·취소 reason·재시도 channel6종·직전조회 실패 action/risk, 수동전달 method/share/file, 방확인 share/action, 메시지 purpose/share, 반품처리 handledAt/note. 포털 rows=ReplyRow[], 회수는 expectedRevision+fact(allOf SupplierFact·반품 kind 제한) | po_assignments/freeze·delivery_attempts·supplier_replies/claims·share_attempts/runner_commands/portal_grants 및 receipt 대상별 키 있음. 송장 sync의 shipmentRevision/action은 동일 업무 key 유지. 성공행 재생/회신 상세·반품처리 사건 metadata는 G09-D/F/J. 포털 fact 한 행 원자·다른 행 부분 성공, 검수 이상 사진 필수 |
-| I11 파일·사람 확인·예외·보고/조회 | 업로드 purpose/targetId/binary→File, 권한별 content는 binary. human 요청은 lease/attempt/세대/epoch+gate/evidence, 해결은 resume/give_up. 미룸 until; heartbeat version/loginStates/nullable AIStatus; 예산은 items=RunnerBudget[]. SSE/알림·WSS 및 택배사 목록도 확인 | 자산 검사/가림·human 상태/예외 snoozed_until·기기 heartbeat·예산은 기존 모델, 정제명/거절오류는 G09-E, 실제 세션점검/로컬 AI 읽기는 G09-C/K. 알림 시각 source 해소와 cursor TTL 미정 분리. 택배사 목록은 커넥터 registry·lastCheckedAt nullable; 원문/서명 URL/전송 봉투 비저장. 포털 OTP/갱신 요청의 challengeId/만료/등록폰 귀속 저장 세부는 기존 API-KG-01/GAP-06의 별도 인증 관문으로 유지 |
+| I11 파일·사람 확인·예외·보고/조회 | 업로드 purpose/targetId/binary→File, 권한별 content는 binary. human 요청은 lease/attempt/세대/epoch+gate/evidence, 해결은 resume/give_up. 미룸 until; heartbeat version/loginStates/nullable AIStatus; 예산은 items=RunnerBudget[]. SSE/알림·WSS 및 택배사 목록도 확인 | 자산 검사/가림·human 상태/예외 snoozed_until·기기 heartbeat·예산은 기존 모델, 정제명/거절오류는 §25, 실제 세션점검/로컬 AI 읽기는 G09-C/K. 알림 시각 source 해소와 cursor TTL 미정 분리. 택배사 목록은 커넥터 registry·lastCheckedAt nullable; 원문/서명 URL/전송 봉투 비저장. 포털 OTP/갱신 요청의 challengeId/만료/등록폰 귀속 저장 세부는 기존 API-KG-01/GAP-06의 별도 인증 관문으로 유지 |
 
 ##### 11.2.2-d GAP-09 잔여를 필드·쓰기·조회·CAS로 분리
 
@@ -1417,7 +1419,7 @@ paths의 requestBody 및 성공 response의 inline object/allOf/중첩 입력과
 | G09-B 일정/선택수집 | §12.2 schedule_settings/default slots·connection별 설정/기존 autoAck 원본 | API draft.5/R53/R54의 순서·공통 단일 증분/no-op·포함 연결 CAS 원자성을 소비. 기존 진행 창/예산/확정 입력은 보존. 실제 HTTP412/스케줄러는 BE |
 | G09-C 공급처/세션 점검 | §12.3 worker 제한 supplier_contacts·확인분·현재 플랫폼1개·서버 발급 typed 점검 | DB의1:1/tenant/ACL·현재 기기/세대/epoch·순서/결과와 최신 보고를 구현. legacy 참조/방식 추정 변환 없음. 복호화/서비스 인증/재인가/no-store/503은 PO-1 통합 |
 | G09-D claim/회신 snapshot | claims의 원 상태/external_created_at?/observed_at·supplier_replies.result/reason/shipment/photo·replacement_run | Claim/ClaimSnapshot.reason, Claim.collectionTracking·refundRawState/refundAmount 및 ClaimSnapshot.isRefunded의 snapshot 구조·수집/회신 쓰기·조회·행 CAS 미수렴. occurredAt required 비NULL인데 외부 시각 부재 때 출처 표시 방식도 남음. SupplierFact.note/inspection/stopResult·복수 photoFileIds와 반품 handledAt/note의 typed 저장/투영을 정해야 함. 회수 송장을 기존 출고 current_shipment_id에 억지로 붙이거나 환불 계산하지 않음 |
-| G09-E 파일 검사 결과 | file_assets의 inspection_state/verified_media_type/verified_byte_size/content_hash/delete_due_at | File.name(정제 표시명)/errors[].path/code/message의 검사 쓰기/거절 후 조회 보존 형식 미수렴. object_key·원 파일명·원 입력 PII로 응답을 채우지 않음. 검증된 파일만 도메인 참조 |
+| G09-E 파일 검사 결과 | file_assets의 inspection_state/verified_media_type/verified_byte_size/content_hash/delete_due_at | **DB 저장 해소(T277-142, §25).** File.name은 purpose에서 정하고 errors의 code/path는 `file_inspection_errors`, 문구는 `file-inspection-v1`에서 읽는다. API 개정은 T277-164. object_key·원 파일명·원 입력 PII로 응답을 채우지 않음. 검증된 파일만 도메인 참조 |
 | G09-F import/행 수정/재생 | 주문 접수 일부 intake_batches/lines·file_assets, command_receipts/supplier_replies 대상별 결과 참조 | orders/products/tracking 모두 Import.id/revision/kind/state/fileId/ignoredColumns/집계와 ImportRow.rowId/rowNumber/revision/state/intakeId/values/errors 저장 미수렴. 수정 input의 누락/null 의미·If-Match와 commit expectedRevision을 연결하고 실패 입력/오류를 보존. 성공행은 최초 receipt/도메인 참조로 재생해 중복 상품/주문/송장 효과0, 파일 hash만으로 수정 revision을 동일 처리하지 않음. 조회 집계는 같은 반영 snapshot 기준, 포털 grant/행 잠금 포함 |
 | G09-G 접수 행/헤더 | intakes.intake_method/sales_source_id·intake_lines.sale_option_id/quantity/encrypted_recipient·등록 orders/items | IntakeLine/IntakeDraftLine.saleAmount/salesChannel, create/updateIntake.orderedAt의 초안 저장, Intake.recipient 헤더의 다행 수취인 선택·가림 투영 및 duplicateIntakeIds/duplicateDisposition 감사의 실제 원본 미수렴. saleAmount는 행 합계인지 등록 금액과 함께 고정, 미상 null 유지. 헤더 DTO를 별도 PII 복제본으로 만들지 않음 |
 | G09-H Job 입력/추가시각/관측 | §12.4~12.6의8종 불변 입력/대상/attempt·관측/미리보기/전달·전체 확인/읽기 한계·JOB20/21·예외 근거 | targetId 없는 결과 결합 금지. legacy 입력 미상 Job 인수/추정 보강 차단. 연속 판단/스케줄러/전체 페이지 checkpoint·실제 결과 수용은 F-2. DB/BE 실증을 구분 |
@@ -4633,24 +4635,21 @@ SELECT CASE WHEN
           SELECT p.product_id FROM read_snapshot_products p
           WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
           EXCEPT
-          (SELECT b.product_id FROM read_snapshot_tasks t
-           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
-           WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot
-           UNION ALL
-           SELECT i.product_id FROM read_snapshot_dispatch_items i
-           WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot
-             AND i.batch_id = ANY (ARRAY(SELECT t.target_id FROM read_snapshot_tasks t
-                                         WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot AND t.target_kind = 'batch')))) free)
+          SELECT b.product_id FROM read_snapshot_tasks t
+          CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
+          WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)
   END AS remaining
 ```
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
-- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`와, 그 차수로 저장된 상품주문의 상품을 함께 뺀다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
+- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
 - **안 보낸 차수**는 `sent=false`이거나 `전달실패`인 차수다. 전달됨 → 무응답 → 다시 보내기 → 전달실패인 차수는 앞선 `delivered_at`이 남아 `sent=true`로 저장되지만 다시 보낼 것이므로 안 보낸 차수로 본다. 취소한 차수는 뺀다.
 - 예정일이 오늘이거나 지난 안 보낸 차수 가운데 주문이 하나 이상 들었고 전달 경로를 모르는 것이 하나라도 있으면 NULL이다. 판매자가 눌러야 하는 발주일 수 있기 때문이다(BR-018). 주문이 0건인 차수는 발주로 세지 않으므로 경로를 몰라도 된다(BR-008).
-- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 안 보낸 차수에는 남은 발주 줄(§23.1)의 상품주문만 넣는다. 제외한 주문을 넣으면 그 상품도 N에서 빠진다. DB는 이 둘을 막지 않는다.
+- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 넣는 상품주문은 §18.4 Q06·§23.10과 같다: **남은 발주 줄(§23.1)과, 전달된 뒤에 끝난 줄.** 뒤의 것은 보낸 내역이라 다시 보내다 실패한 차수에도 넣는다. 확정할 때 제외한 주문과 전달 전에 끝난 줄은 넣지 않는다. DB는 이것을 막지 않는다.
+- 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 저장한 상품주문만으로는 남은 줄과 끝난 줄을 가르지 못한다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다.
+- **서버가 §23.1의 조건으로 남은 발주 줄을 읽기 전에는 N을 내보내지 않는다.** 지금 서버의 `dispatches` 상태는 주문 수집 여부로만 정해진다. 되살린 주문이나 확정 전 배정 없는 줄이 빠져도 `complete`이고, 그렇게 상품주문이 0건 저장된 경로 모름 차수가 있으면 N이 NULL이 아니라 숫자로 나온다(T277-132).
 - 전달 경로 열이 생기기 전의 snapshot도 안 보낸 차수에 주문이 있으면 이 규칙으로 NULL이 된다.
 - 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
@@ -5164,7 +5163,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 그 밖의 규칙:
 
 - 긴급과 기한을 가질 수 있고, 보관한 상품이 들어 있어도 담는다. 상품·판매 옵션의 읽기 판정 규칙(§22.3)은 그대로다.
-- `product_ids`는 나머지 N에서 뺄 상품이다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
+- `product_ids`는 나머지 N에서 뺄 상품이고, N은 이 배열로만 뺀다(§22.7). 남은 발주 줄의 상품만 넣는다. 끝난 줄이나 제외한 주문의 상품을 더 넣으면 그 상품이 N에서 잘못 빠지는데 DB는 막지 않는다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
 - 예외가 근거인 기존 발주 할 일(무응답 등)은 옛 전달 경로여도 전과 같이 담는다.
 - **서버가 판정할 것:** 위 판정표와 "DB가 막지 않는 것"을 서버가 지킨다. 경로를 모르는 안 보낸 차수에 주문이 있으면 `tasks`의 확인 범위를 `partial`로 둔다.
 
@@ -5196,6 +5195,8 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | 발주 1,000건 | 0.24~0.28초 | 1.0~1.1초 | 재지 않음 | 재지 않음 |
 | 네 종류 10,000건 + 발주 1,000건 | 0.23~0.25초 | 3.5~3.6초 | 18~21ms | 17~25ms |
 
+위 두 표와 문단의 나머지 N은 차수의 상품주문으로도 빼던 식으로 잰 값이다. 할 일의 `product_ids`로만 빼는 지금 식(§22.7, T277-142)은 같은 날 같은 컴퓨터(부하 평균 3)에서 발주 할 일이 없는 자료 10~18ms, 발주 할 일 1,000건이 섞인 자료 12~19ms다.
+
 ### 24.8 적용 순서와 되돌리기
 
 1. migration을 먼저 적용한다. 지금 서버는 새 열을 모른 채 그대로 저장하고 DB가 값을 채운다. 단, `mode_snapshot`을 바꾸는 코드가 있으면 그때부터 실패한다. 지금 서버에는 없다.
@@ -5218,3 +5219,199 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 - **할 일이 4,096건 이상이면 지금 서버의 홈 저장이 실패한다.** `packages/server/src/read-snapshot.ts`가 할 일을 INSERT 한 번으로 넣어 한 문장의 매개변수 한도(65,535개)를 넘는다. 검수에서 같은 모양의 임시 표로 재현했다. §24.7의 시간은 500줄씩 나눠 넣은 값이다. 서버 쪽 별도 작업에서 고친다.
 - 지금 서버의 홈 조회는 오늘 예정 차수만 읽고 자체 출고를 가리지 않는다(§18.4 Q06).
 - TRN-CAN-31, TRN-PO-31~34, TRN-ORD-35·36은 `so_transition_rules`에 없다. PO-33·34는 §23의 계약만 있고 T277-157이 더한다.
+
+## 25. 파일 최초 검사 결과 (T277-142)
+
+G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개정보다 먼저 냄), R253(코드·위치·이름 확정)이다. 기준 main은 `a8649d2`이고 migration은 `20261224030000_file_inspection_results.sql`이다. 새 표 하나, 새 열 하나, 앱이 부르는 함수 두 개, trigger 함수 세 개를 더한다. 기존 함수는 `so_finish_asset_purge` 하나만 바꾼다. 인덱스는 키가 만드는 것 말고는 없다.
+
+**순서.** API 개정은 T277-164가 한다. 그 전까지 `File` 응답을 만드는 서버 코드는 없다. **T277-164가 병합되기 전에는 `file_assets`에 쓰거나 `File` 응답을 내는 제품 코드를 합치지 않는다.** PO-2도 그 뒤에 연다. T277-164는 코드, 위치 형식, 용도 목록이 이 migration의 CHECK와 같은지 자동으로 대조한다.
+
+### 25.1 2026-12-17 모델과 지금 main
+
+**바꾼 것**
+
+| 항목 | 12월 17일 모델 | 이 판 | 까닭 |
+|---|---|---|---|
+| 자식의 `id` | 없음 | `id uuid` UNIQUE를 더함 | 5년 기록 파기 `so_purge_record_primitive`가 `file_assets(id)`를 가리키는 모든 FK 자식에서 `c.id`를 읽는다. 없으면 지울 파일이 하나라도 있는 기록 파기가 42703으로 멈춘다(FI12에서 재현). 파기 함수를 고치는 것보다 작다 |
+| `position` | `smallint` | `integer` | 이 저장소에 `smallint` 열이 없고 타입 생성기도 지원하지 않는다. 범위 1~100은 CHECK로 같다 |
+| 나머지 표시의 규칙 | 지연 검사 | 행 CHECK와 연속 검사 | "100번째이고 `/file`"을 행 CHECK로 두면, 순서가 1부터 이어진다는 지연 검사와 합쳐 "최대 하나, 전체 100개, 앞 99개는 일반 오류"가 모두 나온다 |
+| 목록의 자리 | 정하지 않음 | catalog 이름·코드·위치 형식은 CHECK 세 개에만 | API가 바꾸면 한곳만 고친다. 두 함수에는 이 값이 없다 |
+| 옛 미완료 행 | 정하지 않음 | `검사중`만 완료할 수 있음 | `검사대기` 같은 옛 값은 무엇을 검사하던 행인지 모른다 |
+| 검증 | 직전 11판에서 upgrade | 지금 main의 직전 판에서 upgrade | R252 |
+
+**다시 봤지만 그대로인 것**
+
+| 그 뒤 바뀐 것 | 확인한 결과 |
+|---|---|
+| `purpose` 7종 | 같다(R253). 등록은 `supplier_template`을 뺀 여섯 가지다. 표에는 소급 CHECK를 걸지 않는다 |
+| 공급처 양식(§17, PR #175) | 양식 원본은 저장하지 않는다. 양식 검사 오류는 이 표에 넣지 않는다 |
+| 직접 전달 파일의 판(§23, T277-157) | §23이 요구하는 "판이 생긴 뒤 내용·크기·형식·용도 불변"을 이 판이 완료 시점부터 지킨다. `batch_handoff_files`는 사용가능 파일만 가리킨다 |
+| 거래 파일 `trade_link_files`(§19.25.6) | `file_assets`에 FK가 없는 참조라 영향이 없다. 파기 때 `deleted_at`이 채워지는 UPDATE도 그대로다(§19.26.10) |
+| 거래 회신의 검수 사진(§19.29.3) | 이 판의 함수로는 만들 수 없다(§25.8). 사진의 기한만 고정하는 `so_trade_photo_fix_retention`과 그 뒤의 정리는 이 판의 guard에 걸리지 않는다. 바꾸는 열이 기한뿐이기 때문이다 |
+| DEC-041·DEC-044 | 미가입 공급처와 외부 플랫폼에는 판매자가 `batch_export` 파일을 내려받아 전한다. 송장 엑셀은 판매자가 `tracking_import`로 올린다 |
+| DEC-043 | 거래 상대도 판매자다. 완료 권한을 상대나 브라우저에 주지 않는다 |
+| DEC-045 | 실행기가 1단계에 없다. 실행기가 올리는 `redacted_evidence`는 용도만 두고 경로를 만들지 않는다 |
+
+### 25.2 저장
+
+| 대상 | 내용 |
+|---|---|
+| `file_assets.inspection_error_catalog_ref` | `text` NULL. 값은 `file-inspection-v1`뿐이다. 값이 있으면 `checked_at`이 있고 상태가 `사용가능`이나 `거절됨`이다 |
+| `file_inspection_errors` | `id`, `seller_id`, `asset_id`, `position`(1~100), `code`, `path`. 모두 NOT NULL. PK `(seller_id,asset_id,position)`, FK `(seller_id,asset_id)` → `file_assets`(지연, 함께 지우지 않음) |
+
+- **코드 8개(R253):** `INSPECTION_CONTENT_TYPE_UNSUPPORTED`, `INSPECTION_UNREADABLE`, `INSPECTION_EXPANDED_LIMIT`, `INSPECTION_MACRO`, `INSPECTION_FORMULA`, `INSPECTION_UNSAFE`, `INSPECTION_IMAGE_METADATA`, `INSPECTION_MORE_ERRORS`.
+- **위치 3가지(R253):** `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`. 번호는 1부터이고 앞에 0을 붙이지 않는다. 전체 200자까지다. 같은 코드와 위치가 되풀이될 수 있다.
+- **오류가 100개를 넘으면** 앞 99개와 `INSPECTION_MORE_ERRORS`(`/file`)를 저장한다. 정확히 100개면 모두 저장한다.
+- 문구, 원래 파일 이름, 시트 이름, 셀 값, 검사기의 원문 오류는 저장하지 않는다.
+
+**표시 이름은 열이 없다.** `purpose`에서 정하고 `purpose`는 바뀌지 않는다(R253).
+
+| purpose | 이름 |
+|---|---|
+| `order_import` | 주문 업로드 파일 |
+| `product_import` | 상품 업로드 파일 |
+| `tracking_import` | 송장 업로드 파일 |
+| `supplier_template` | 공급처 양식 |
+| `inspection_photo` | 검수 사진 |
+| `redacted_evidence` | 가린 증거 |
+| `batch_export` | 발주 파일 |
+
+**상태마다 읽는 법.** 오류를 모르는 것과 오류가 없는 것을 구분한다.
+
+| 행 | ref | 오류 | API의 `errors` |
+|---|---|---|---|
+| 검사중 | NULL | 0행 | `null` |
+| 사용가능 | v1 | 0행 | `[]` |
+| 거절됨 | v1 | 1~100행 | 배열 |
+| 이 판 전에 끝난 파일 | NULL | 0행 | `null`. 상세를 만들어 채우지 않는다 |
+| 원본을 지운 파일(`파기됨`) | NULL | 0행 | 응답하지 않음(410) |
+
+### 25.3 앱이 쓰는 길
+
+앱의 `file_assets` INSERT·UPDATE를 거뒀다. 조회와 두 함수만 남는다. 오류 표는 조회만 된다. 새 역할, 신뢰 플래그 GUC, 새 HTTP 경로는 없다.
+
+| 함수 | 하는 일 |
+|---|---|
+| `so_register_quarantined_file(purpose, object_key, local_temp_ref, content_hash, contains_pii, delete_due_at)` → 파일 ID | `검사중` 행을 만든다. 판매자는 지금 문맥, 시각은 DB가 정한다. 참조는 하나 이상, hash는 소문자 16진수 64자, 기한은 NULL이거나 미래다 |
+| `so_complete_file_inspection(file, object_key, local_temp_ref, content_hash, state, media_type, byte_size, catalog_ref, codes[], paths[])` → 검사 시각 | 등록한 참조·hash가 같은지 보고 최초 결과를 한 번 기록한다. 배열 순서가 `position`이다. 사용가능은 빈 배열과 형식·크기, 거절됨은 1~100개가 필요하다. 형식은 100자까지다(API `File.mediaType`과 같음) |
+
+**거부와 서버의 분기.** 문구가 아니라 코드와 제약 이름으로 가른다.
+
+| SQLSTATE · 제약 이름 | 뜻 | 서버 |
+|---|---|---|
+| 23514 · `file_inspection_input` | 값이 비었거나 모양이 틀림 | 서버 결함. 다시 부르지 않는다 |
+| 23514 · `file_inspection_catalog`, `file_inspection_error_code`, `file_inspection_error_path`, `file_inspection_more_errors` | 확정한 목록 밖의 값 | 서버 결함 |
+| 23514 · `file_inspection_identity` | 등록한 파일과 다른 것을 검사함 | 결과를 버린다 |
+| 23514 · `file_inspection_conflict` | 이미 다른 결과로 끝남 | 저장된 결과를 읽어 쓴다 |
+| 55000 · `file_inspection_closed` | 만료·삭제됐거나 검사 중이 아닌 옛 행 | 업무에 잇지 않는다. 만료는 410 |
+| 42501 | 이 판매자의 파일이 아님 | 404 |
+
+**부르는 순서**
+
+| 쓰는 곳 | 등록 | 검사·완료 | 업무 연결 |
+|---|---|---|---|
+| PO-2 미리보기 파일 | 비공개 저장소에 만든 파일을 `batch_export`, `contains_pii=true`로 등록. **같은 transaction에서** 차수의 주문마다 `asset_order_items` | 저장한 바이트를 다시 읽어 검사하고 완료 | 사용가능이면 `batch_preview_assets` |
+| FRM-2 양식대로 채운 파일 | PO-2와 같다 | PO-2와 같다 | PO-2와 같다. 양식 snapshot(§17)과 잇는다. 직접 전달의 판은 T277-157(§23) |
+| POR-2 송장 엑셀(판매자가 올림) | `tracking_import`로 등록. 개인정보가 들어 있으면 §25.6의 "아직 어느 주문에도 잇지 못한 파일"을 먼저 푼다 | 형식·압축 크기·매크로·수식 검사 뒤 완료 | 사용가능일 때만 행을 읽는다. 맞은 주문을 `asset_order_items`로 잇는다 |
+
+등록, 검사, 완료를 한 transaction에 묶지 않는다. 검사하는 동안 잠금을 쥐지 않기 위해서다. 완료와 업무 연결은 한 transaction에 둘 수 있다.
+
+<!-- sql:file-register -->
+```sql
+SELECT so_register_quarantined_file(:purpose,:object_key,NULL,:content_hash,:contains_pii,:delete_due_at) AS file_id
+```
+
+<!-- sql:file-complete -->
+```sql
+SELECT so_complete_file_inspection(:file_id,:object_key,NULL,:content_hash,:state,:media_type,:byte_size,'file-inspection-v1',:codes,:paths) AS checked_at
+```
+
+<!-- sql:file-read -->
+```sql
+SELECT f.inspection_state AS state,f.purpose,f.verified_media_type AS media_type,f.verified_byte_size AS byte_size,f.content_hash,f.checked_at,
+ CASE WHEN f.inspection_error_catalog_ref IS NOT NULL THEN coalesce(
+  (SELECT jsonb_agg(jsonb_build_object('code',e.code,'path',e.path) ORDER BY e.position) FROM file_inspection_errors e WHERE e.seller_id=f.seller_id AND e.asset_id=f.id),'[]'::jsonb) END AS errors
+FROM file_assets f WHERE f.id=:file_id
+```
+
+<!-- sql:file-preview-link -->
+```sql
+INSERT INTO batch_preview_assets(seller_id,batch_id,batch_revision,asset_id,template_snapshot_id)
+VALUES(so_seller_id(),:batch_id,:batch_revision,:file_id,:template_snapshot_id)
+```
+
+### 25.4 바뀌지 않는 값과 막지 않는 길
+
+owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므로 배포 신원까지 막는 경계는 아니다.
+
+- `id`, `seller_id`, `purpose`, `created_at`은 언제나 바뀌지 않는다. 객체 참조와 hash는 등록할 때부터 바뀌지 않는다.
+- 상태, 형식, 크기, 검사 시각, ref는 `검사중`에서 v1 결과로 한 번만 바뀐다. 끝난 뒤 오류를 더하거나 고치거나 지울 수 없다.
+- 부모와 자식은 commit 때 맞춘다. 한쪽만 쓴 transaction은 전부 되돌아간다.
+
+| 정상 경로 | 결과 |
+|---|---|
+| 응답을 잃은 완료의 재요청 | 같은 결과면 처음 검사 시각을 돌려주고 아무것도 쓰지 않는다 |
+| 완료를 기다리던 다른 요청 | 앞 요청이 끝나면 위와 같고, 되돌아가면 자기 결과를 기록한다 |
+| 검사 중에 기한이 지난 파일 | 완료는 거부(55000), 정리는 된다 |
+| 정리가 실패한 뒤 다시 정리 | 실패는 결과를 건드리지 않고, 성공할 때 함께 비운다 |
+| 이미 정리한 단계를 다시 부름 | 지금처럼 아무 일도 하지 않는다 |
+| 이 판 전의 행 | 조회, 업무 연결, 정리가 그대로 된다. `검사중`이면 완료할 수 있다 |
+| 보관 함수가 기한을 고정·변경 | 상태와 관계없이 된다 |
+
+### 25.5 조회와 정리
+
+- 오류 조회는 판매자가 같고 **부모 파일이 보일 때만** 된다. 부모가 만료되거나 지워지면 오류도 0행이다. 0행을 "오류 없음"으로 읽지 않도록 부모부터 읽는다.
+- 원본 삭제를 확인한 `so_finish_asset_purge`가 같은 transaction에서 객체 참조, ref, 오류를 비우고 단계를 끝낸다. 형식, 크기, hash, 검사 시각은 지금처럼 남는다. 끝나지 않은 객체 단계가 없으면 owner도 이 모양으로 바꿀 수 없다.
+- 새 보관 기간은 없다. 오류는 파일의 기한을 따른다.
+
+### 25.6 서버가 지킬 것
+
+1. **DB는 바이트를 검사하지 않는다.** 서버가 저장소의 파일을 실제로 읽고 검사한 뒤에만 완료를 부른다. 브라우저나 거래 상대가 보낸 결과를 넘기지 않는다.
+2. 검사기가 멈추거나 시간이 초과되면 완료를 부르지 않는다. 거절이나 통과로 바꾸지 않는다.
+3. 객체 참조는 등록 뒤 바꿀 수 없다. 검사 뒤 다른 위치로 옮기는 저장 방식은 쓰지 않는다.
+4. 앞 99개의 선택과 오류 순서, 좌표가 실제 파일에 있는지는 서버가 보장한다.
+5. **개인정보가 든 파일은 등록과 같은 transaction에서 대상 주문이나 접수에 잇는다.** 잇지 않은 개인정보 파일은 정리할 근거가 없고, 그 판매자의 5년 기록 파기 전체를 55000으로 막는다. 이 판 전부터 있던 규칙이다. **아직 어느 주문에도 잇지 못한 파일**(검사에서 거절된 엑셀, 맞는 주문이 없는 엑셀)의 정리 길은 지금 없다. INT-2와 POR-2를 열기 전에 정해야 한다.
+6. 완료는 파일 행을 잠근다. 주문이나 차수도 잠그는 transaction은 업무 행을 먼저 잠근다(§12.1).
+7. 앱은 `file_assets`에 `FOR UPDATE`·`FOR SHARE`를 쓸 수 없다. UPDATE 권한이 있어야 하는 잠금이다. 잠금이 필요하면 정의자 함수에서 한다.
+
+### 25.7 쓰는 곳의 전환표(R121 조건 1)
+
+기준 main `a8649d2`에서 `packages`, `apps`, `scripts`, `tools`를 모두 찾았다.
+
+| 경로 | 권한 | 전환 |
+|---|---|---|
+| `packages/server`, `apps` | — | 쓰는 코드 0곳. 고칠 것이 없다 |
+| 앱 권한으로 도는(invoker) DB 함수 | — | 쓰는 함수 0개 |
+| `so_prepare_asset_purge_primitive`, `so_purge_pii`, `so_finish_asset_purge` | owner 정의자 | 그대로. 마지막 하나만 ref·오류 정리를 더함 |
+| `supplier-template-test.ts`의 `preview()` | app, 관리 신원 | 등록·완료 함수 |
+| `verify-constraints.ts` V01 | 관리 신원 | 등록·완료 함수. 객체 참조를 나중에 채우던 방식은 이제 거부된다 |
+| `verify-g09.ts`의 `batch_export` | 관리 신원 | 등록·완료 함수. `supplier_template`은 과거 자료라 직접 INSERT |
+| `verify-retention.ts`의 늦은 파일 | app | 등록 함수. 앱의 `created_at` 변경 거부는 23514에서 42501로 바뀌고 owner의 23514를 더함 |
+| `verify-retention.ts`의 나머지, `verify-supplier-template-policy.ts` | 관리 신원·owner | 이 판 전의 파일을 흉내 내므로 직접 INSERT |
+| `verify-retention-upgrade.ts`, `verify-supplier-template-upgrade.ts` | 관리 신원 | 옛 판 DB에 넣는 자료라 그대로 |
+
+사용자 삭제나 연결처럼 검사 말고 앱이 파일 행을 고치는 정당한 경로는 없었다. 그래서 함수는 두 개로 충분하다.
+
+### 25.8 적용 순서, 되돌리기, 남은 것
+
+1. migration을 먼저 적용한다. 지금 서버는 `file_assets`에 쓰지 않으므로 권한을 거둬도 실패하지 않는다.
+2. T277-164(API 개정)를 병합한 뒤 파일을 쓰는 서버 코드를 낸다.
+
+`file_assets`에 읽기도 막는 잠금이 짧게 걸리고 CHECK 두 개가 표를 한 번 훑는다. `lock_timeout`은 5초이고 실패하면 적용된 것 없이 되돌아가므로 다시 실행한다.
+
+**되돌리기 메모**
+
+- 서버만 되돌리는 것은 언제나 된다. DB는 그대로 둔다.
+- down은 v1 결과가 하나라도 남아 있으면 55000으로 거부한다. 그 뒤에는 앞으로 고치는 방식만 된다.
+- down은 앱의 INSERT·UPDATE 권한을 되돌린다. 등록만 하고 끝내지 않은 `검사중` 행은 남는다.
+- 운영 DB에는 적용하지 않았다.
+
+**시험.** `packages/db/scripts/verify-file-inspection.ts`(FI01~FI14, `db:verify`에 포함)가 격리 PG17에서 확인한다. 주요 거부 규칙은 그 규칙을 뺀 변이도 본다. 여러 규칙이 겹쳐 막는 NULL 입력과 판매자 문맥 없음은 거부만 확인한다. §25.3의 SQL은 이 문서에서 읽어 앱 로그인으로 실행한다.
+
+**남은 것**
+
+- API 개정과 문구: T277-164. 실제 검사기와 저장소: 이 파일을 처음 쓰는 작업(PO-2, POR-2, INT-2).
+- **거래 상대가 올리는 검수 사진(T277-144):** 두 함수는 부르는 판매자를 파일 주인으로 삼는다. 상대가 올리고 구매 측이 주인인 사진은 이 함수로 만들 수 없으므로, T277-144가 거래 연결을 확인하고 구매 측 파일로 등록·완료하는 정의자 함수를 더해야 한다(§19.29.3의 "만들기").
+- 거래 상대가 올리는 송장 엑셀(`uploadTradeFile`)과 공급사 행위자, 실행기 증거(DEC-045)는 이 판에 없다.
+- **T277-158은 그대로다.** `batch_preview_assets`나 작업 입력이 가리키는 파일은 원본 정리가 지금도 `input_file_value`에서 막힌다. 이 판에서도 같은 자리에서 같은 이유로 막히고, 새로 막히는 파일은 없다(FI12).
+- 이미 가린 주문에 뒤늦게 이은 파일이 정리를 멈추는 문제(T277-144)도 이 판 전과 같다.

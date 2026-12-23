@@ -29,8 +29,8 @@ try {
   await e.migrate(); await e.migrate();
   assert.deepEqual(await facts(), original);
   const current = (await db.query(functionQuery)).rows;
-  // T277-140(DB.md §24)이 본문만 바꾼 함수
-  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"]);
+  // T277-140(DB.md §24)과 T277-142(§25)가 본문만 바꾼 함수
+  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge"]);
   for (const fn of functions) {
     const actual = current.find(x => x.oid === fn.oid);
     assert.deepEqual(rewritten.has(fn.proname) ? { ...actual, prosrc: fn.prosrc } : actual, fn, fn.proname);

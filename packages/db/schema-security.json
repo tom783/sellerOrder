@@ -71,6 +71,10 @@
     {
       "file": "20261224020000_self_dispatch.sql",
       "sha256": "f29297e60517ecd3170ce42f30ef282488215f85f7343479da50e477de9c621d"
+    },
+    {
+      "file": "20261224030000_file_inspection_results.sql",
+      "sha256": "20fb14e1e7997baa4a82c31f17eb755e4b5dc1eb089980913633cea2f203fe66"
     }
   ],
   "schema": [
@@ -432,8 +436,18 @@
       "relrowsecurity": true,
       "relforcerowsecurity": true,
       "acl": [
-        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_app=r/sellerorder_owner",
         "sellerorder_cleanup=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "file_inspection_errors",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1987,6 +2001,15 @@
       ]
     },
     {
+      "proname": "so_complete_file_inspection",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_confirm_consent_receipt",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2057,6 +2080,30 @@
     },
     {
       "proname": "so_event_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_file_inspection_consistent",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_file_inspection_error_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_file_inspection_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -2594,6 +2641,15 @@
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_register_quarantined_file",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
