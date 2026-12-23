@@ -5887,7 +5887,7 @@ migration을 서버보다 먼저 적용한다. `order_items`, `state_events`, `c
 
 ### 27.1 입력과 결정
 
-기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-025, "보낼 발주의 셈"(DEC-046), TRN-PO-41, SCN-PO-32~37과 원장 답 R282·R285·R286·R287이다. 기준 main은 `0424995`다. **R286과 R287이 SERVICE_SPEC의 문장과 다르면 R286·R287을 따른다.** 기획이 이어지는 PR로 문서를 고친다.
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-025, "보낼 발주의 셈"(DEC-046), TRN-PO-41, SCN-PO-32~37과 원장 답 R282·R285·R286·R287이다. 기준 main은 `0424995`다. **R286과 R287이 SERVICE_SPEC의 문장과 다르면 R286·R287을 따른다.** R286은 PR #214가 SERVICE_SPEC에 옮겼다.
 
 계약만 정했다. migration·ORM schema·서버·API는 없다. 설계 까닭, 계산 사례, 시험 결과, SQL 초안은 [설계 기록](../db/T277-178-dispatch-calendar.md)에 있다. 여기의 "거부"는 그 초안을 격리 PG17에서 돌려 확인한 값이고, 지금 DB의 동작이 아니다.
 
