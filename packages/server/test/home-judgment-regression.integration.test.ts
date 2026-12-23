@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
 import { ReadSourceRepository } from "../src/read-source.ts";
 import { HomeReadRepository } from "../src/read-home.ts";
 import { inTenant } from "../src/transaction.ts";
+import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { seedReadProvider } from "./fixtures/read-provider.ts";
@@ -51,4 +52,11 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
   expect(multiRows.map((row: { affectedCount: number }) => row.affectedCount)).toEqual([2, 2]);
   expect(multiRows.map((row: { state: string }) => row.state)).toEqual(["담당중", "담당중"]);
   expect(result.items.map((row: { state: string }) => row.state)).toEqual(["담당중", "담당중", "미룸"]);
+  const reads = new ReadProvider(), load = vi.spyOn(reads.home, "load");
+  const countedHttp = await readProviderHttp(pg, reads);
+  try {
+    const summary = await countedHttp.get("/home/summary", owner.token);
+    expect(summary.status, await summary.clone().text()).toBe(200);
+    expect(load).toHaveBeenCalledTimes(1);
+  } finally { await countedHttp.close(); }
 });

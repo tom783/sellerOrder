@@ -761,6 +761,18 @@ END $$;
 
 
 --
+-- Name: so_cancel_confirmed_once(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_cancel_confirmed_once() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RAISE EXCEPTION '처음 확인한 취소 완료 시각 변경 금지' USING ERRCODE='23514';
+END $$;
+
+
+--
 -- Name: so_claim_closure_attempt(uuid, bigint, bigint, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -779,6 +791,16 @@ BEGIN
   VALUES(c.user_id,c.id,c.attempt_sequence+1,p_stage,clock_timestamp(),'running') RETURNING id INTO result;
  RETURN result;
 END $$;
+
+
+--
+-- Name: so_claim_terminal_states(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_claim_terminal_states() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog'
+    AS $$ SELECT ARRAY['취소완료','취소거부됨','고객철회됨','출고후취소확인','처리완료','거부완료'] $$;
 
 
 --
@@ -2414,7 +2436,7 @@ BEGIN
       (EXISTS(SELECT 1 FROM fulfillment_runs x WHERE x.seller_id=s AND x.order_item_id=p_id AND x.id=e.fulfillment_id
         AND e.to_state IN ('발송처리완료','이행중단') AND e.occurred_at=coalesce(x.dispatched_confirmed_at,x.stopped_at))
       OR EXISTS(SELECT 1 FROM claims x WHERE x.seller_id=s AND x.order_item_id=p_id AND x.id=e.claim_id
-        AND e.to_state IN ('취소완료','취소거부됨','고객철회됨','처리완료','거부완료') AND e.occurred_at=x.closed_at));
+        AND e.to_state = ANY(public.so_claim_terminal_states()) AND e.occurred_at=x.closed_at));
   ELSE RAISE EXCEPTION 'PII 대상 종류 위반' USING ERRCODE='23514'; END IF;
   IF t IS NULL OR clock_timestamp()<t THEN RAISE EXCEPTION 'PII 파기 기한/원 사건 미도래' USING ERRCODE='23514'; END IF;
   IF basis_key IS NULL THEN RAISE EXCEPTION 'PII 파기 원 사건 identity 누락' USING ERRCODE='55000'; END IF;
@@ -3050,7 +3072,7 @@ BEGIN
       WHERE f.seller_id=i.seller_id AND f.order_item_id=i.id AND coalesce(f.dispatched_confirmed_at,f.stopped_at) IS NOT NULL
       UNION ALL SELECT 'claim',c.id,c.closed_at,
         (SELECT jsonb_agg(jsonb_build_object('event_id',e.id,'policy_revision',e.policy_revision)) FROM state_events e WHERE e.seller_id=c.seller_id AND e.claim_id=c.id
-          AND e.to_state IN ('취소완료','취소거부됨','고객철회됨','처리완료','거부완료') AND e.occurred_at=c.closed_at)
+          AND e.to_state = ANY(public.so_claim_terminal_states()) AND e.occurred_at=c.closed_at)
         FROM claims c WHERE c.seller_id=i.seller_id AND c.order_item_id=i.id AND c.closed_at IS NOT NULL
     ) x;
     -- 클레임 종결만으로 아직 끝나지 않은 주문의 새 가림 시계를 만들지 않는다.
@@ -3281,8 +3303,11 @@ CREATE FUNCTION public.so_retention_source_evidence() RETURNS trigger
       OR (NEW.dispatched_confirmed_at IS NOT NULL AND NEW.stopped_at IS NOT NULL) THEN
       RAISE EXCEPTION '이행 가림 시계의 원 사건 누락/모순' USING ERRCODE='23514'; END IF;
   ELSIF NEW.closed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM state_events WHERE seller_id=NEW.seller_id AND claim_id=NEW.id AND occurred_at=NEW.closed_at
-    AND to_state IN ('취소완료','취소거부됨','고객철회됨','처리완료','거부완료')) THEN
+    AND to_state = ANY(public.so_claim_terminal_states())) THEN
     RAISE EXCEPTION '클레임 종결 시계의 원 사건 누락/모순' USING ERRCODE='23514'; END IF;
+  -- 종결했는데 닫지 않으면 가림 기한이 생기지 않는다. 상태와 closed_at을 두 문장으로 적어도 되게 commit 때의 행을 본다.
+  IF TG_TABLE_NAME='claims' AND EXISTS(SELECT 1 FROM claims WHERE seller_id=NEW.seller_id AND id=NEW.id AND closed_at IS NULL AND coalesce(cancel_state,return_state) = ANY(public.so_claim_terminal_states())) THEN
+    RAISE EXCEPTION '종결한 클레임의 closed_at 누락' USING ERRCODE='23514'; END IF;
   PERFORM public.so_refresh_order_retention(NEW.order_item_id);
   RETURN NULL;
 END $$;
@@ -3677,6 +3702,27 @@ BEGIN
     END IF;
   END IF;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_stop_collection_basis(uuid, uuid, text, timestamp with time zone, xid8); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_stop_collection_basis(p_seller uuid, p_item uuid, p_transition text, p_at timestamp with time zone, p_transaction xid8) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE i order_items; BEGIN
+ IF p_transition IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28','TRN-ORD-31','TRN-ORD-34') THEN
+  SELECT * INTO i FROM order_items WHERE seller_id=p_seller AND id=p_item;
+  -- 확인한 시각이 마지막 수집보다 늦으면 수집한 시각이 아니다(회신 시각이나 서버의 지금 시각).
+  IF i.cancel_confirmed_at IS NOT NULL THEN
+   RETURN p_at=i.cancel_confirmed_at AND i.cancel_confirmed_at<=i.external_observed_at; END IF;
+  RETURN EXISTS(SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+    WHERE c.seller_id=p_seller AND c.order_item_id=p_item AND ce.transition_id='TRN-CAN-01' AND ce.transaction_id=p_transaction AND c.observed_at=p_at);
+ END IF;
+ RETURN false;
 END $$;
 
 
@@ -4128,9 +4174,8 @@ DECLARE item uuid; f fulfillment_runs; BEGIN
    (NEW.to_state='발송처리완료' AND NEW.terminal_time_source<>'shipment_confirmation') OR
    (NEW.to_state='이행중단' AND NEW.terminal_time_source NOT IN ('channel','collection_confirmation')) THEN
    RAISE EXCEPTION '유효 이행/종결 시각 typed 출처 위반' USING ERRCODE='23514'; END IF;
-  IF NEW.terminal_time_source='collection_confirmation' AND NOT EXISTS(SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
-    WHERE c.seller_id=NEW.seller_id AND c.order_item_id=item AND ce.transition_id='TRN-CAN-01' AND ce.transaction_id=NEW.transaction_id AND c.observed_at=NEW.occurred_at) THEN
-   RAISE EXCEPTION '최초 취소 확인 수집 시각/사건 근거 필요' USING ERRCODE='23514'; END IF;
+  IF NEW.terminal_time_source='collection_confirmation' AND NOT public.so_stop_collection_basis(NEW.seller_id,item,NEW.transition_id,NEW.occurred_at,NEW.transaction_id) THEN
+   RAISE EXCEPTION '취소 완료를 확인한 수집 시각 근거 필요' USING ERRCODE='23514'; END IF;
  ELSE item:=NEW.order_item_id;
  END IF;
  PERFORM so_terminal_integrity(NEW.seller_id,item);
@@ -6072,6 +6117,13 @@ CREATE TABLE public.order_items (
 );
 
 ALTER TABLE ONLY public.order_items FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: COLUMN order_items.cancel_confirmed_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.order_items.cancel_confirmed_at IS '상품주문 전체의 취소 완료를 처음 확인한 수집의 시각. 판매처가 준 완료 시각이 아니다. DB.md §26';
 
 
 --
@@ -12552,6 +12604,13 @@ CREATE TRIGGER batch_state BEFORE UPDATE ON public.purchase_orders FOR EACH ROW 
 --
 
 CREATE TRIGGER browser_budget_windows_immutable_snapshot BEFORE UPDATE ON public.browser_budget_windows FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_immutable();
+
+
+--
+-- Name: order_items cancel_confirmed_once; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER cancel_confirmed_once BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.cancel_confirmed_at IS NOT NULL) AND (new.cancel_confirmed_at IS NOT NULL) AND (new.cancel_confirmed_at IS DISTINCT FROM old.cancel_confirmed_at))) EXECUTE FUNCTION public.so_cancel_confirmed_once();
 
 
 --
@@ -19521,4 +19580,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261223010000'),
     ('20261224010000'),
     ('20261224020000'),
-    ('20261224030000');
+    ('20261224030000'),
+    ('20261224040000');
