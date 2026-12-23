@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "ce08528e75540077756335660570ffc18d03f7b5e33a0e579657cbbf246108b5"
+      "sha256": "487f2bd4767365f0632c00044f68b8e4e62c85a38878b35c5ad4ac0db747fc26"
     }
   },
   "stories": [
@@ -2627,10 +2627,11 @@
           "to": "발주대기",
           "actor": "판매자",
           "event": "대체 공급처 지정",
-          "condition": "BR-008 대체 공급처의 다음 차수로 이월",
+          "condition": "BR-008 대체 공급처의 다음 차수로 이월. BR-004 열린 취소 요청 없음(교환 재발송 건의 교환 클레임은 막지 않음)",
           "feedback": "“대체 공급처로 다음 차수 발주”",
           "effects": "원 공급처 발주 종료 기록",
           "policy_ids": [
+            "BR-004",
             "BR-008"
           ]
         },
@@ -2877,9 +2878,9 @@
           "to": "공급사확인",
           "actor": "공급사",
           "event": "품절로 답한 것을 “보낼 수 있어요”로 고침",
-          "condition": "판매자가 대체 공급처를 정하지 않았고 BR-004 열린 클레임 없음",
+          "condition": "판매자가 대체 공급처를 정하지 않았고 BR-004 열린 취소 요청 없음(반품·교환 클레임은 막지 않음)",
           "feedback": "공급사 품절 할 일이 닫히고 앱 안 알림 “{공급처}가 다시 보낼 수 있다고 답했어요”",
-          "effects": "같은 발주로 이어 감. 발주서의 확인으로 셈(TRN-PO-11). 그 차수가 오류 차수였다는 것은 바뀌지 않음(BR-022)",
+          "effects": "같은 발주로 이어 감. 발주서의 확인으로 셈(TRN-PO-11). 그 차수가 오류 차수였다는 것은 바뀌지 않음(BR-022). 교환 재발송 건이면 TRN-RET-22도 함께 일어남",
           "policy_ids": [
             "BR-004",
             "BR-022"
@@ -2903,12 +2904,40 @@
           "from": "공급사불가",
           "to": "이행중단",
           "actor": "시스템",
-          "event": "교환 재발송 건의 교환이 거부되거나 반품으로 바뀌어 끝남",
+          "event": "교환 재발송 건의 교환이 거부되거나 철회되거나 반품으로 바뀌어 끝남",
           "condition": "이 건이 자체로 만든 교환 재발송 건이고 대체 공급처를 정하지 않음",
           "feedback": "“교환이 끝나 재발송하지 않아요”",
           "effects": "재발송 건을 닫음. 원 주문은 바뀌지 않음",
           "policy_ids": [
             "BR-008",
+            "BR-012"
+          ]
+        },
+        {
+          "id": "TRN-ORD-43",
+          "from": "반영확인필요",
+          "to": "이행중단",
+          "actor": "시스템",
+          "event": "판매처에서 취소 완료된 것을 확인",
+          "condition": "판매처 상태=취소 완료. 송장이 판매처에 반영되지 않음",
+          "feedback": "긴급 예외 “취소된 주문 출고 — 반송 처리 필요”",
+          "effects": "“판매처 반영 확인 필요” 할 일을 닫음. 판매처에 송장을 다시 반영하지 않음. 클레임은 TRN-CAN-42",
+          "policy_ids": [
+            "BR-004",
+            "BR-012"
+          ]
+        },
+        {
+          "id": "TRN-ORD-44",
+          "from": "송장오류",
+          "to": "이행중단",
+          "actor": "시스템",
+          "event": "판매처에서 취소 완료된 것을 확인",
+          "condition": "판매처 상태=취소 완료",
+          "feedback": "긴급 예외 “취소된 주문 출고 — 반송 처리 필요”",
+          "effects": "“송장 확인 필요” 할 일을 닫음. 판매처에 송장을 반영하지 않음. 클레임은 TRN-CAN-42",
+          "policy_ids": [
+            "BR-004",
             "BR-012"
           ]
         }
@@ -3115,7 +3144,7 @@
           "to": "무응답",
           "actor": "스케줄러",
           "event": "확인 기한 경과",
-          "condition": "BR-014 기본값은 DEC-010. 답을 기다리는 줄(발주전송됨)이 1건 이상 남아 있음",
+          "condition": "BR-014 기본값은 DEC-010. 답을 기다리는 줄(발주전송됨)이 1건 이상 남아 있음. 기한은 줄마다 전달된 때와 다시 기다리기 시작한 때 가운데 늦은 때부터 셈",
           "feedback": "예외함 “공급사 무응답”",
           "effects": "공급사 재알림 1회",
           "policy_ids": [
@@ -3449,7 +3478,7 @@
           "event": "기다리던 줄이 모두 품절 답이나 취소로 끝나고 확인이 0건임",
           "condition": "답을 기다리는 줄(발주전송됨)이 0건이고 확인이나 송장도 0건",
           "feedback": "“공급사 무응답”이 없어짐. 품절은 주문마다 “공급사 품절”로 보임",
-          "effects": "무응답 예외 자동 해소. 이 뒤로 무응답으로 보지 않음",
+          "effects": "무응답 예외 자동 해소. 답을 기다리는 줄이 다시 생기기 전에는 무응답으로 보지 않음",
           "policy_ids": [
             "BR-014",
             "BR-022"
@@ -3479,6 +3508,20 @@
           "effects": "포함 상품주문을 다음 차수로 이월. 사유는 “홈에서 뺌”",
           "policy_ids": [
             "BR-008"
+          ]
+        },
+        {
+          "id": "TRN-PO-40",
+          "from": "확인완료",
+          "to": "전달됨",
+          "actor": "시스템",
+          "event": "출고를 중지했거나 중지를 묻던 상품주문이 철회나 거부로 다시 답을 기다림",
+          "condition": "답을 기다리는 줄(발주전송됨)이 다시 1건 이상 생김(TRN-ORD-29·30)",
+          "feedback": "알림 없음. 발주서에 답을 기다리는 주문 수를 보임",
+          "effects": "확인 기한은 다시 기다리기 시작한 때부터 셈. 이미 확인한 줄은 그대로임. 자동 발주 평가에서 이미 센 차수는 그대로 두고 두 번 세지 않음",
+          "policy_ids": [
+            "BR-014",
+            "BR-022"
           ]
         }
       ],
@@ -3985,6 +4028,20 @@
             "BR-004",
             "BR-009"
           ]
+        },
+        {
+          "id": "TRN-CAN-42",
+          "from": "감지됨",
+          "to": "출고됨",
+          "actor": "시스템",
+          "event": "송장을 받은 상품주문에 취소 요청이나 취소 완료가 감지됨",
+          "condition": "BR-004 이행 축이 송장수령, 송장오류, 송장반영중, 반영확인필요, 발송처리완료 가운데 하나. 물건이 이미 나가 출고 중지를 묻지 않음",
+          "feedback": "취소 요청이면 “이미 출고됨 — 판매처에서 거부하고 발송처리하는 것을 권장”, 취소 완료면 “취소된 주문 출고 — 반송 처리 필요”",
+          "effects": "앞의 취소가 철회나 거부로 끝났어도 새 취소로 열고 앞의 기록은 고치지 않음. 취소 완료면 이행은 TRN-ORD-31·43·44이고 끝은 TRN-CAN-22. 요청이 거부되면 TRN-CAN-10, 철회되면 TRN-CAN-38. 송장반영중이면 반영 결과를 확인한 뒤에 따르고 발송처리완료는 그대로 둠",
+          "policy_ids": [
+            "BR-004",
+            "BR-012"
+          ]
         }
       ],
       "policy_ids": [
@@ -4232,6 +4289,61 @@
           "effects": "재발송 건은 TRN-ORD-18. 교환 할 일을 닫음",
           "policy_ids": [
             "BR-008"
+          ]
+        },
+        {
+          "id": "TRN-RET-22",
+          "from": "판매처처리대기",
+          "to": "재발송대기",
+          "actor": "공급사",
+          "event": "교환 재발송 줄에서 품절로 답한 것을 “보낼 수 있어요”로 고침",
+          "condition": "TRN-RET-08로 돌아온 건이고 판매처의 교환 처리가 끝나지 않았으며 대체 공급처를 정하지 않음",
+          "feedback": "“교환 불가” 할 일이 닫히고 앱 안 알림 “{공급처}가 다시 보낼 수 있다고 답했어요”",
+          "effects": "재발송 건은 TRN-ORD-40",
+          "policy_ids": [
+            "BR-008",
+            "BR-012"
+          ]
+        },
+        {
+          "id": "TRN-RET-23",
+          "from": "판매자회수안내대기",
+          "to": "고객철회됨",
+          "actor": "시스템",
+          "event": "판매처에서 고객 철회 감지",
+          "condition": "판매처 상태=철회. 미가입 공급처에 회수를 안내했다고 표시하기 전",
+          "feedback": "“고객이 철회했어요. 이미 회수를 안내했다면 취소됐다고 알려 주세요”(앱 안 알림과 주문 상세)",
+          "effects": "회수 안내 할 일을 닫음. 새 할 일은 만들지 않음",
+          "policy_ids": [
+            "BR-012"
+          ]
+        },
+        {
+          "id": "TRN-RET-24",
+          "from": "검수대기",
+          "to": "고객철회됨",
+          "actor": "시스템",
+          "event": "판매처에서 고객 철회 감지",
+          "condition": "판매처 상태=철회. 물건이 공급처에 도착함",
+          "feedback": "“고객이 철회했어요. 회수한 물건을 고객에게 돌려보내 주세요”",
+          "effects": "반품 받은 물건이 공급처에 있으므로 할 일 “회수한 물건을 고객에게 돌려보내기” 1건을 만들고 “돌려보냈어요”를 누르면 닫음. 공급사에 회수 취소를 알림",
+          "policy_ids": [
+            "BR-009",
+            "BR-012"
+          ]
+        },
+        {
+          "id": "TRN-RET-25",
+          "from": "판매처처리대기",
+          "to": "고객철회됨",
+          "actor": "시스템",
+          "event": "판매처에서 고객 철회 감지",
+          "condition": "판매처 상태=철회",
+          "feedback": "도착이나 검수 기록이 있으면 TRN-RET-24와 같음. 없으면 “고객 철회 — 공급사에 회수 취소 알림”",
+          "effects": "도착이나 검수 기록이 있으면 TRN-RET-24와 같음. 없으면 TRN-RET-16과 같음. 교환 재발송 건이 있으면 TRN-ORD-42로 닫음",
+          "policy_ids": [
+            "BR-009",
+            "BR-012"
           ]
         }
       ],
@@ -11671,6 +11783,38 @@
       ]
     },
     {
+      "id": "SCN-PO-31",
+      "behavior_id": "BEH-PO",
+      "kind": "recovery",
+      "given_state": "차수열림",
+      "steps": [
+        "TRN-PO-01",
+        "TRN-PO-02",
+        "TRN-PO-04",
+        "TRN-PO-06",
+        "TRN-PO-11",
+        "TRN-PO-40",
+        "TRN-PO-12",
+        "TRN-PO-13"
+      ],
+      "expected_state": "확인완료",
+      "expected": [
+        "주문 5건 가운데 4건은 확인, 1건은 “중지함”으로 끝난 뒤 고객이 철회하면 그 1건의 답을 다시 기다린다",
+        "무응답은 처음 보낸 때가 아니라 철회된 때부터 그 공급처의 확인 기한이 지나야 생긴다",
+        "이 무응답은 자동 발주 평가에서 오류로 세지 않는다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-PO-31/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-014",
+        "BR-022"
+      ]
+    },
+    {
       "id": "SCN-CAN-24",
       "behavior_id": "BEH-CANCEL",
       "kind": "recovery",
@@ -11968,6 +12112,56 @@
       ]
     },
     {
+      "id": "SCN-CAN-36",
+      "behavior_id": "BEH-CANCEL",
+      "kind": "failure",
+      "given_state": "감지됨",
+      "steps": [
+        "TRN-CAN-42",
+        "TRN-CAN-22"
+      ],
+      "expected_state": "출고후취소확인",
+      "expected": [
+        "이미 출고했다는 답 뒤에 고객이 철회했다가 판매처에서 취소가 완료되면 새 취소로 열리고 반송을 처리했다고 표시할 수 있다",
+        "공급처에 출고 중지를 다시 묻지 않는다",
+        "금지: 끝난 철회 기록을 고쳐 씀, 취소 완료된 주문에 송장을 반영함"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-CAN-36/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-004",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-CAN-37",
+      "behavior_id": "BEH-CANCEL",
+      "kind": "alternative",
+      "given_state": "감지됨",
+      "steps": [
+        "TRN-CAN-42",
+        "TRN-CAN-10"
+      ],
+      "expected_state": "취소거부됨",
+      "expected": [
+        "송장을 받은 주문에 취소 요청이 오면 공급처에 묻지 않고 바로 판매처에서 거부하도록 안내한다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-CAN-37/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-004",
+        "BR-012"
+      ]
+    },
+    {
       "id": "SCN-RET-09",
       "behavior_id": "BEH-RETURN",
       "kind": "failure",
@@ -12020,6 +12214,113 @@
       ],
       "policy_ids": [
         "BR-008",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-RET-11",
+      "behavior_id": "BEH-RETURN",
+      "kind": "recovery",
+      "given_state": "접수감지",
+      "steps": [
+        "TRN-RET-01",
+        "TRN-RET-02",
+        "TRN-RET-03",
+        "TRN-RET-06",
+        "TRN-RET-08",
+        "TRN-RET-22",
+        "TRN-RET-07"
+      ],
+      "expected_state": "처리완료",
+      "expected": [
+        "교환 재발송을 품절로 잘못 답했으면 “보낼 수 있어요”로 고칠 수 있고 교환은 다시 재발송을 기다린다",
+        "대체 공급처를 정한 뒤에는 고칠 수 없다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-RET-11/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-008",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-RET-12",
+      "behavior_id": "BEH-RETURN",
+      "kind": "recovery",
+      "given_state": "접수감지",
+      "steps": [
+        "TRN-RET-01",
+        "TRN-RET-02",
+        "TRN-RET-24"
+      ],
+      "expected_state": "고객철회됨",
+      "expected": [
+        "물건이 공급처에 도착한 뒤 고객이 철회하면 “회수한 물건을 고객에게 돌려보내기” 할 일이 1건 생기고 “돌려보냈어요”를 누르면 닫힌다",
+        "금지: 할 일 없이 끝나 고객의 물건이 공급처에 남음"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-RET-12/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-009",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-RET-13",
+      "behavior_id": "BEH-RETURN",
+      "kind": "alternative",
+      "given_state": "접수감지",
+      "steps": [
+        "TRN-RET-01",
+        "TRN-RET-02",
+        "TRN-RET-03",
+        "TRN-RET-06",
+        "TRN-RET-08",
+        "TRN-RET-25"
+      ],
+      "expected_state": "고객철회됨",
+      "expected": [
+        "교환 재고가 없어 판매처에서 판단하는 중에 고객이 교환을 철회하면 재발송 건이 닫히고 받은 물건을 돌려보내는 할 일이 생긴다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-RET-13/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-009",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-RET-14",
+      "behavior_id": "BEH-RETURN",
+      "kind": "alternative",
+      "given_state": "접수감지",
+      "steps": [
+        "TRN-RET-17",
+        "TRN-RET-23"
+      ],
+      "expected_state": "고객철회됨",
+      "expected": [
+        "미가입 공급처에 회수를 안내했다고 표시하기 전에 철회되면 할 일이 닫히고, 이미 안내했다면 취소됐다고 알리라는 한 줄이 보인다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-RET-14/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
         "BR-012"
       ]
     },
@@ -12122,6 +12423,61 @@
       ],
       "policy_ids": [
         "BR-008",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-ORD-25",
+      "behavior_id": "BEH-ORDER",
+      "kind": "boundary",
+      "given_state": "신규",
+      "steps": [
+        "TRN-ORD-01",
+        "TRN-ORD-08",
+        "TRN-ORD-10",
+        "TRN-ORD-20",
+        "TRN-ORD-25",
+        "TRN-ORD-43"
+      ],
+      "expected_state": "이행중단",
+      "expected": [
+        "송장 반영을 확인하는 중에 판매처에서 취소가 완료되면 다시 반영하지 않고 반송 처리로 이어진다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-ORD-25/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-004",
+        "BR-012"
+      ]
+    },
+    {
+      "id": "SCN-ORD-26",
+      "behavior_id": "BEH-ORDER",
+      "kind": "boundary",
+      "given_state": "신규",
+      "steps": [
+        "TRN-ORD-01",
+        "TRN-ORD-08",
+        "TRN-ORD-10",
+        "TRN-ORD-22",
+        "TRN-ORD-44"
+      ],
+      "expected_state": "이행중단",
+      "expected": [
+        "송장이 틀려 고치는 중에 판매처에서 취소가 완료되면 “송장 확인 필요”가 닫히고 반송 처리로 이어진다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-ORD-26/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-004",
         "BR-012"
       ]
     }
