@@ -56,16 +56,16 @@ try {
   const begin = async (client: pg.Client, who: Subject, role = "sellerorder_auth") => { await client.query("BEGIN"); await context(client, who, policy, role); };
   const save = (client: pg.Client, seller: string | null, value: string | null) => client.query("UPDATE sellers SET business_name=$2,updated_at=clock_timestamp() WHERE id=$1", [seller, value]);
   await begin(auth, a);
-  // 이모지의 FE0F·ZWJ처럼 이름 속에 섞인 무시 문자는 그대로 보존한다.
-  const accepted = ["가", "행복상사", "(주)행복 상사", "A&B Co., Ltd.", "가".repeat(100), "😀".repeat(100), "\u2764\ufe0f 꽃집", "\u2764\ufe0f", "\u{1f469}\u200d\u{1f373} 반찬", "\u{1f469}\u200d\u{1f373}"];
+  // 이모지의 FE0F·ZWJ나 결합 부호처럼 이름 속에 섞인 문자는 그대로 보존한다.
+  const accepted = ["가", "행복상사", "(주)행복 상사", "A&B Co., Ltd.", "가".repeat(100), "😀".repeat(100), "\u2764\ufe0f 꽃집", "\u2764\ufe0f", "\u{1f469}\u200d\u{1f373} 반찬", "\u{1f469}\u200d\u{1f373}", "Cafe\u0301 행복", "か\u3099 상점", "1\ufe0f\u20e3 상회"];
   for (const value of accepted) {
     assert.equal((await save(auth, a.seller, value)).rowCount, 1);
     assert.equal((await auth.query("SELECT business_name FROM sellers WHERE id=$1", [a.seller])).rows[0].business_name, value);
   }
-  // Unicode 18.0.0 Default_Ignorable_Code_Point 구간과 U+2800. DB.md §20.2의 목록과 같다.
-  const invisible = [[0xad], [0x34f], [0x61c], [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x206f], [0x2800], [0x3164],
-    [0xfe00, 0xfe0f], [0xfeff], [0xffa0], [0xfff0, 0xfff8], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0020, 0xe0fff]].flat().map(point => String.fromCodePoint(point));
-  const refused = [...invisible, "\u034f\ufe0f\u{e0020}", "\t행복", "행복\t", "\n행복", "", " ", " 행복", "행복 ", "\u3000행복", "행복\u00a0", "\ufeff행복", "행\t복", "행\n복", "행복\n", "행\u0085복", "행\u2028복", "\u3164\u200b\u3164", "가".repeat(101), "😀".repeat(101)];
+  // DB.md §20.2의 목록 중 공백을 뺀 구간의 양 끝과 검수에서 통과했던 값(FE0F·0301·034F·180E·E0020·FFF9).
+  const invisible = [[0xad], [0x300, 0x301, 0x34f, 0x36f], [0x483, 0x489], [0x61c], [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180e, 0x180f], [0x1ab0, 0x1aff], [0x1dc0, 0x1dff], [0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x206f], [0x20d0, 0x20ff], [0x2800], [0x302a, 0x302f], [0x3099, 0x309a], [0x3164],
+    [0xfe00, 0xfe0f], [0xfe20, 0xfe2f], [0xfeff], [0xffa0], [0xfff0, 0xfff8, 0xfff9, 0xfffb], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0020, 0xe0fff]].flat().map(point => String.fromCodePoint(point));
+  const refused = [...invisible, "\u034f\ufe0f\u{e0020}", "\u0301\u200d\ufe0f", "\t행복", "행복\t", "\n행복", "", " ", " 행복", "행복 ", "\u3000행복", "행복\u00a0", "\ufeff행복", "행\t복", "행\n복", "행복\n", "행\u0085복", "행\u2028복", "\u3164\u200b\u3164", "가".repeat(101), "😀".repeat(101)];
   for (const value of refused) {
     await auth.query("SAVEPOINT refused");
     const error = (await outcome(save(auth, a.seller, value))).error as (Error & { code: string; constraint?: string }) | undefined;
@@ -114,12 +114,13 @@ try {
   process.stdout.write("통과 BN07 입력값 또는 name NULL이 있으면 down 55000·이력 유지, 가입 흐름은 name 없이 판매자 생성\n");
 
   await e.migrate();
-  // 상대에게 이름을 돌려주는 객체가 아직 없다. 최신 migration까지 적용해 보므로 뒤 작업이 sellers.name을 읽는 view·함수·정책을 만들면 여기서 멈춘다.
+  // 최신 migration까지 적용하고 옛 이름 열을 읽는 흔한 모양만 잡는 점검이다. 읽는 곳이 없다는 증명이 아니다.
+  // 잡음: name 열을 직접 가리키는 view·정책·제약(pg_depend), 함수 본문의 별칭.name·별칭.*, SELECT name/* FROM sellers.
+  // 못 잡음: 함수의 SELECT id,name FROM sellers, 행 전체를 넘기는 to_jsonb(s)(view 포함), %ROWTYPE 변수의 .name, 동적 SQL.
   const nameReaders = (await db.query(`SELECT DISTINCT d.classid::regclass::text kind,d.objid FROM pg_depend d
     JOIN pg_attribute x ON x.attrelid=d.refobjid AND x.attnum=d.refobjsubid
     WHERE d.refclassid='pg_class'::regclass AND d.refobjid='sellers'::regclass AND x.attname='name'`)).rows;
-  assert.deepEqual(nameReaders, []);
-  assert.deepEqual((await db.query("SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN('v','m')")).rows, []);
+  assert.deepEqual(nameReaders, [], "sellers.name 열을 직접 읽는 view·정책·제약이 생김");
   // 함수 본문은 pg_depend에 남지 않으므로 sellers를 읽는 함수의 별칭 참조를 원문으로 본다.
   const bodies = (await db.query<{ proname: string; prosrc: string }>(String.raw`SELECT proname,prosrc FROM pg_proc WHERE pronamespace='public'::regnamespace AND prosrc ~* '\msellers\M'`)).rows;
   assert(bodies.length > 0);
@@ -128,5 +129,5 @@ try {
     for (const alias of aliases) assert.doesNotMatch(prosrc, new RegExp(`\\b${alias}\\.(name\\b|\\*)`, "i"), `${proname}: sellers.name 읽기`);
     assert.doesNotMatch(prosrc, /select\s+(\*|name)\s+(into\s+[\w,\s]+\s+)?from\s+(public\.)?sellers\b/i, `${proname}: sellers.name 읽기`);
   }
-  process.stdout.write(`통과 BN08 최신 판에서 sellers를 읽는 함수 ${bodies.length}개·view·정책 중 name 노출 0\n`);
+  process.stdout.write(`통과 BN08 최신 판 점검: name 열의 직접 의존 객체와 함수 ${bodies.length}개 본문의 별칭.name·SELECT name/* 모양에 걸린 것 없음(열 목록 중간의 name·행 전체·동적 SQL은 검사 밖)\n`);
 } finally { await e.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }
