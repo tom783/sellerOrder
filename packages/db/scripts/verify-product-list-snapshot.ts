@@ -78,7 +78,7 @@ try {
   // 040000판의 실제 자료와 namespace를 보존한 채 신규 증분을 적용한다.
   await begin(); const legacy = await scr(); await app.query("COMMIT");
   const preserved = (await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0];
-  const oldFunctions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname NOT IN ('so_read_snapshot_guard','so_read_snapshot_complete','so_cleanup_read_snapshots') ORDER BY oid")).rows;
+  const oldFunctions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname NOT IN ('so_read_snapshot_guard','so_read_snapshot_complete','so_cleanup_read_snapshots','so_snapshot_immutable','so_transition_rules','so_unmatched_cancel_event') ORDER BY oid")).rows;
   await e.migrate(); await e.migrate();
   const catalog15 = await catalog("050000"); assert.equal(catalog15.tables.length, 108);
   assert.deepEqual(catalog15.tables.filter(t => t.relname !== "read_snapshot_product_list_items"), catalog14.tables);

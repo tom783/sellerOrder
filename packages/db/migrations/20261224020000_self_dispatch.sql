@@ -41,6 +41,12 @@ END $$;
 -- 2. 홈 snapshot의 전달 경로. 값은 guard가 원본에서 채우거나 대조한다. NULL은 이 판 전의 행이며 확인 안 됨으로 읽는다.
 ALTER TABLE public.read_snapshot_dispatches ADD COLUMN channel_snapshot text;
 
+-- 3. 읽기에서 판정하는 할 일에 발주서(batch)를 더한다.
+ALTER TABLE public.read_snapshot_tasks DROP CONSTRAINT read_snapshot_tasks_evidence;
+ALTER TABLE public.read_snapshot_tasks ADD CONSTRAINT read_snapshot_tasks_evidence CHECK(
+ derived_on_read=(cardinality(exception_ids)+cardinality(listing_ids)=0) AND (NOT derived_on_read OR target_kind IN ('product','sale_option','batch')));
+
+-- 직전 판 guard에서 할 일과 차수 분기만 바꾼다.
 CREATE OR REPLACE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
@@ -123,6 +129,18 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
    NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
    IF NEW.target_kind='product' AND NEW.product_ids IS DISTINCT FROM ARRAY[NEW.target_id] THEN RAISE EXCEPTION '상품 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
+   IF NEW.target_kind='batch' THEN
+    SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.target_id;
+    -- 자체 출고는 보내는 발주가 아니다. 상품주문마다 "직접 출고 · 송장 입력 필요"로 센다.
+    IF b.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 발주 할 일 금지' USING ERRCODE='23514'; END IF;
+    IF NEW.derived_on_read THEN
+     IF b.channel_snapshot NOT IN ('trade_link','manual') THEN RAISE EXCEPTION '전달 경로를 확인한 차수만 보낼 발주로 저장' USING ERRCODE='23514'; END IF;
+     IF b.delivered_at IS NOT NULL OR b.state='취소됨' THEN RAISE EXCEPTION '이미 보냈거나 취소한 차수의 보낼 발주 금지' USING ERRCODE='23514'; END IF;
+     -- 걸린 상품이 빠지면 그 상품이 나머지 N(정상 자동 상품)에 남는다.
+     IF EXISTS(SELECT 1 FROM public.po_assignments a JOIN public.order_items i ON i.seller_id=a.seller_id AND i.id=a.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
+       WHERE a.seller_id=NEW.seller_id AND a.batch_id=NEW.target_id AND NOT o.product_id=ANY(NEW.product_ids)) THEN RAISE EXCEPTION '보낼 발주에 든 상품 누락' USING ERRCODE='23514'; END IF;
+    END IF;
+   END IF;
    IF NEW.target_kind='sale_option' THEN
     SELECT * INTO STRICT opt FROM public.sale_options WHERE seller_id=NEW.seller_id AND id=NEW.target_id;
     IF NEW.product_ids IS DISTINCT FROM ARRAY[opt.product_id] THEN RAISE EXCEPTION '판매 옵션 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
@@ -131,9 +149,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
       OR NOT EXISTS(SELECT 1 FROM public.mapping_rules r WHERE r.seller_id=m.seller_id AND r.listing_id=m.id AND r.sale_option_id=NEW.target_id AND r.retired_at IS NULL))) THEN RAISE EXCEPTION '판매 옵션에 연결된 판매 줄 필요' USING ERRCODE='23514'; END IF;
     NEW.option_name:=opt.name;
    END IF;
-   -- 읽기에서 판정한 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다.
+   -- 읽기에서 판정한 상품·판매 옵션 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다. 보낼 발주에는 주문이 있어 보관해도 센다.
    -- snapshot 행을 훑지 않고 products를 키로 찾는다. 같은 transaction의 같은 MVCC라 archived와 값이 같다.
-   IF NEW.derived_on_read AND EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=ANY(NEW.product_ids) AND p.retired_at IS NOT NULL) THEN
+   IF NEW.derived_on_read AND NEW.target_kind<>'batch' AND EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=ANY(NEW.product_ids) AND p.retired_at IS NOT NULL) THEN
     RAISE EXCEPTION '보관한 상품의 읽기 판정 할 일 금지' USING ERRCODE='23514'; END IF;
   ELSE
    -- 아래에서 판매처 원문을 채우므로 CHECK/NOT NULL 실패 상세에 원문이 남지 않게 먼저 거부한다(DB.md §18.7과 같은 경계).
@@ -203,12 +221,302 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  RETURN NEW;
 END $_$;
 
+-- 4. 자체 출고 전이. 허용 쌍은 표에 더하고, 어느 차수에서 되는지는 아래 guard가 가른다.
+CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
+    LANGUAGE sql IMMUTABLE
+    AS $$ VALUES
+('TRN-ORD-37','fulfillment','발주대기','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-38','fulfillment','출고중지요청','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-39','fulfillment','출고중지됨','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-PO-30','batch','전송전확인','확인완료','purchase_orders','state','batch_id'),
+('TRN-CAN-28','cancel','감지됨','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-CAN-29','cancel','판매자확인필요','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-30','cancel','판매자확인필요','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-ORD-34','fulfillment','매칭필요','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-JOB-20','job','예약됨','건너뜀','jobs','state','job_id'),
+('TRN-JOB-21','job','재시도대기','건너뜀','jobs','state','job_id'),
+('TRN-EXC-12','exception','담당중','자동해소됨','exceptions','state','exception_id'),
+('TRN-INT-10','intake','확인필요','폐기됨','intakes','state','intake_id'),
+('TRN-CON-01','connection','미연결','확인중','channel_connections','state','connection_id'),
+('TRN-CON-02','connection','확인중','연결됨','channel_connections','state','connection_id'),
+('TRN-CON-03','connection','확인중','연결실패','channel_connections','state','connection_id'),
+('TRN-CON-04','connection','연결실패','확인중','channel_connections','state','connection_id'),
+('TRN-CON-05','connection','연결됨','만료임박','channel_connections','state','connection_id'),
+('TRN-CON-06','connection','만료임박','연결됨','channel_connections','state','connection_id'),
+('TRN-CON-07','connection','만료임박','재인증필요','channel_connections','state','connection_id'),
+('TRN-CON-08','connection','연결됨','재인증필요','channel_connections','state','connection_id'),
+('TRN-CON-09','connection','재인증필요','확인중','channel_connections','state','connection_id'),
+('TRN-CON-10','connection','연결됨','해제됨','channel_connections','state','connection_id'),
+('TRN-CON-11','connection','재인증필요','해제됨','channel_connections','state','connection_id'),
+('TRN-JOB-01','job','예약됨','실행중','jobs','state','job_id'),
+('TRN-JOB-02','job','예약됨','건너뜀','jobs','state','job_id'),
+('TRN-JOB-03','job','예약됨','에이전트대기','jobs','state','job_id'),
+('TRN-JOB-04','job','에이전트대기','실행중','jobs','state','job_id'),
+('TRN-JOB-05','job','에이전트대기','건너뜀','jobs','state','job_id'),
+('TRN-JOB-06','job','에이전트대기','실패','jobs','state','job_id'),
+('TRN-JOB-07','job','실행중','성공','jobs','state','job_id'),
+('TRN-JOB-08','job','실행중','부분성공','jobs','state','job_id'),
+('TRN-JOB-09','job','실행중','재시도대기','jobs','state','job_id'),
+('TRN-JOB-10','job','재시도대기','실행중','jobs','state','job_id'),
+('TRN-JOB-11','job','재시도대기','실패','jobs','state','job_id'),
+('TRN-JOB-12','job','실행중','사람확인대기','jobs','state','job_id'),
+('TRN-JOB-13','job','사람확인대기','실행중','jobs','state','job_id'),
+('TRN-JOB-14','job','사람확인대기','실패','jobs','state','job_id'),
+('TRN-JOB-15','job','실행중','결과확인필요','jobs','state','job_id'),
+('TRN-JOB-16','job','결과확인필요','성공','jobs','state','job_id'),
+('TRN-JOB-17','job','결과확인필요','실행중','jobs','state','job_id'),
+('TRN-JOB-18','job','결과확인필요','실패','jobs','state','job_id'),
+('TRN-JOB-19','job','실행중','재시도대기','jobs','state','job_id'),
+('TRN-ORD-01','fulfillment','신규','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-02','fulfillment','신규','매칭필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-03','fulfillment','매칭필요','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-04','fulfillment','신규','발주보류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-05','fulfillment','발주대기','발주보류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-06','fulfillment','발주보류','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-07','fulfillment','발주보류','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-08','fulfillment','발주대기','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-09','fulfillment','발주전송됨','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-10','fulfillment','발주전송됨','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-11','fulfillment','공급사확인','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-12','fulfillment','발주전송됨','출고중지요청','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-13','fulfillment','공급사확인','출고중지요청','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-14','fulfillment','출고중지요청','출고중지됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-15','fulfillment','출고중지요청','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-16','fulfillment','발주전송됨','공급사불가','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-17','fulfillment','공급사확인','공급사불가','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-18','fulfillment','공급사불가','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-19','fulfillment','공급사불가','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-20','fulfillment','송장수령','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-21','fulfillment','송장수령','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-22','fulfillment','송장수령','송장오류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-23','fulfillment','송장오류','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-24','fulfillment','송장반영중','발송처리완료','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-25','fulfillment','송장반영중','반영확인필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-26','fulfillment','반영확인필요','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-27','fulfillment','반영확인필요','발송처리완료','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-28','fulfillment','출고중지됨','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-29','fulfillment','출고중지됨','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-30','fulfillment','출고중지요청','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-31','fulfillment','송장수령','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-32','fulfillment','발송처리완료','수취인가림','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-33','fulfillment','이행중단','수취인가림','fulfillment_runs','state','fulfillment_id'),
+('TRN-PO-01','batch','차수열림','전송전확인','purchase_orders','state','batch_id'),
+('TRN-PO-02','batch','전송전확인','검토대기','purchase_orders','state','batch_id'),
+('TRN-PO-03','batch','전송전확인','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-04','batch','검토대기','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-05','batch','검토대기','취소됨','purchase_orders','state','batch_id'),
+('TRN-PO-06','batch','전송중','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-07','batch','전송중','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-08','batch','전달실패','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-09','batch','전송중','사람확인대기','purchase_orders','state','batch_id'),
+('TRN-PO-10','batch','사람확인대기','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-11','batch','전달됨','확인완료','purchase_orders','state','batch_id'),
+('TRN-PO-12','batch','전달됨','무응답','purchase_orders','state','batch_id'),
+('TRN-PO-13','batch','무응답','확인완료','purchase_orders','state','batch_id'),
+('TRN-PO-14','batch','무응답','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-15','batch','전송전확인','취소됨','purchase_orders','state','batch_id'),
+('TRN-PO-16','batch','사람확인대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-17','batch','전달실패','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-18','batch','전송중','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-19','batch','판매자발송대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-20','batch','판매자발송대기','방확인대기','purchase_orders','state','batch_id'),
+('TRN-PO-21','batch','방확인대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-22','batch','방확인대기','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-23','batch','판매자발송대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-24','batch','방확인대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-25','batch','전달실패','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-26','batch','확인완료','링크잠김','purchase_orders','state','batch_id'),
+('TRN-PO-27','batch','링크잠김','링크만료','purchase_orders','state','batch_id'),
+('TRN-PO-28','batch','전송중','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-29','batch','판매자발송대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-CAN-01','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-02','cancel','감지됨','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-03','cancel','감지됨','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-04','cancel','출고확인중','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-05','cancel','출고확인중','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-06','cancel','출고확인중','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-CAN-07','cancel','판매자확인필요','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-08','cancel','판매자확인필요','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-09','cancel','판매처처리가능','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-10','cancel','출고됨','취소거부됨','claims','cancel_state','claim_id'),
+('TRN-CAN-17','cancel','감지됨','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-18','cancel','판매처처리가능','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-19','cancel','출고확인중','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-20','cancel','감지됨','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-21','cancel','출고확인중','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-22','cancel','출고됨','출고후취소확인','claims','cancel_state','claim_id'),
+('TRN-CAN-23','cancel','감지됨','판매자전달대기','claims','cancel_state','claim_id'),
+('TRN-CAN-24','cancel','판매자전달대기','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-25','cancel','출고확인중','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-26','cancel','출고확인중','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-27','cancel','판매자전달대기','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-RET-01','return','접수감지','회수진행','claims','return_state','claim_id'),
+('TRN-RET-02','return','회수진행','검수대기','claims','return_state','claim_id'),
+('TRN-RET-03','return','검수대기','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-04','return','회수진행','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-05','return','판매처처리대기','처리완료','claims','return_state','claim_id'),
+('TRN-RET-06','return','판매처처리대기','재발송대기','claims','return_state','claim_id'),
+('TRN-RET-07','return','재발송대기','처리완료','claims','return_state','claim_id'),
+('TRN-RET-08','return','재발송대기','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-09','return','판매처처리대기','거부완료','claims','return_state','claim_id'),
+('TRN-RET-15','return','접수감지','고객철회됨','claims','return_state','claim_id'),
+('TRN-RET-16','return','회수진행','고객철회됨','claims','return_state','claim_id'),
+('TRN-RET-17','return','접수감지','판매자회수안내대기','claims','return_state','claim_id'),
+('TRN-RET-18','return','판매자회수안내대기','회수진행','claims','return_state','claim_id'),
+('TRN-RET-19','return','회수진행','판매처처리대기','claims','return_state','claim_id'),
+('TRN-EXC-01','exception','열림','담당중','exceptions','state','exception_id'),
+('TRN-EXC-02','exception','담당중','해결됨','exceptions','state','exception_id'),
+('TRN-EXC-03','exception','담당중','열림','exceptions','state','exception_id'),
+('TRN-EXC-04','exception','열림','자동해소됨','exceptions','state','exception_id'),
+('TRN-EXC-05','exception','열림','긴급','exceptions','state','exception_id'),
+('TRN-EXC-06','exception','긴급','담당중','exceptions','state','exception_id'),
+('TRN-EXC-07','exception','긴급','자동해소됨','exceptions','state','exception_id'),
+('TRN-EXC-08','exception','열림','미룸','exceptions','state','exception_id'),
+('TRN-EXC-09','exception','미룸','열림','exceptions','state','exception_id'),
+('TRN-EXC-10','exception','미룸','긴급','exceptions','state','exception_id'),
+('TRN-EXC-11','exception','미룸','자동해소됨','exceptions','state','exception_id'),
+('TRN-INT-01','intake','접수됨','확인필요','intakes','state','intake_id'),
+('TRN-INT-02','intake','확인필요','결제대기','intakes','state','intake_id'),
+('TRN-INT-03','intake','결제대기','등록됨','intakes','state','intake_id'),
+('TRN-INT-04','intake','확인필요','등록됨','intakes','state','intake_id'),
+('TRN-INT-05','intake','확인필요','폐기됨','intakes','state','intake_id'),
+('TRN-INT-06','intake','결제대기','폐기됨','intakes','state','intake_id'),
+('TRN-INT-07','intake','접수됨','결제대기','intakes','state','intake_id'),
+('TRN-INT-08','intake','접수됨','등록됨','intakes','state','intake_id'),
+('TRN-INT-09','intake','접수됨','확인필요','intakes','state','intake_id'),
+('TRN-MAP-01','listing','발견됨','제안있음','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-02','listing','발견됨','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-03','listing','제안있음','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-04','listing','제안있음','발견됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-05','listing','연결됨','재확인필요','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-06','listing','재확인필요','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-07','listing','연결됨','발견됨','sales_listings','mapping_state','listing_id'),
+('TRN-AI-01','ai_task','대기','제안도착','ai_tasks','state','ai_task_id'),
+('TRN-AI-02','ai_task','대기','대기','ai_tasks','state','ai_task_id'),
+('TRN-AI-03','ai_task','제안도착','반영됨','ai_tasks','state','ai_task_id'),
+('TRN-AI-04','ai_task','제안도착','폐기됨','ai_tasks','state','ai_task_id'),
+('TRN-AI-05','ai_task','대기','만료','ai_tasks','state','ai_task_id'),
+('TRN-AI-06','ai_task','제안도착','만료','ai_tasks','state','ai_task_id'),
+('TRN-AI-07','ai_task','대기','대기','ai_tasks','state','ai_task_id'),
+('TRN-PRD-11','sale_option','판매옵션상세','판매옵션상세','sale_options','name','sale_option_id'),
+('TRN-DEV-01','device','미등록','등록대기','runner_devices','state','device_id'),
+('TRN-DEV-01','registration','미등록','등록대기','runner_registrations','state','registration_id'),
+('TRN-DEV-02','device','등록대기','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-02','registration','등록대기','연결됨','runner_registrations','state','registration_id'),
+('TRN-DEV-03','device','등록대기','미등록','runner_devices','state','device_id'),
+('TRN-DEV-03','registration','등록대기','미등록','runner_registrations','state','registration_id'),
+('TRN-DEV-04','device','연결됨','꺼짐','runner_devices','state','device_id'),
+('TRN-DEV-05','device','꺼짐','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-06','device','연결됨','업데이트필요','runner_devices','state','device_id'),
+('TRN-DEV-07','device','연결됨','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-08','device','업데이트필요','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-09','device','꺼짐','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-10','device','업데이트필요','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-11','device','꺼짐','업데이트필요','runner_devices','state','device_id')
+$$;
+
+CREATE FUNCTION public.so_self_dispatch_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE pair text; self_batch boolean; item uuid; run uuid; BEGIN
+ -- 앞서 도는 z_mutation_propagate가 상품주문, 차수 순서로 이미 잠갔다. 여기서는 새 잠금을 잡지 않는다.
+ IF TG_TABLE_NAME='purchase_orders' THEN
+  pair:=OLD.state||'→'||NEW.state;
+  IF pair='전송전확인→확인완료' AND NOT (NEW.channel_snapshot='self' AND NEW.frozen_at IS NOT NULL) THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수만 바로 확인완료' USING ERRCODE='23514'; END IF;
+  IF pair IN ('전송전확인→검토대기','전송전확인→전송중') AND NEW.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 검토·전송 금지' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ item:=NEW.order_item_id;
+ IF TG_TABLE_NAME='claims' THEN
+  pair:=OLD.cancel_state||'→'||NEW.cancel_state;
+  IF pair<>'감지됨→판매자확인필요' THEN RETURN NULL; END IF;
+ ELSE
+  pair:=OLD.state||'→'||NEW.state; run:=NEW.id;
+  IF pair NOT IN ('발주대기→공급사확인','출고중지요청→공급사확인','출고중지됨→공급사확인','출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN RETURN NULL; END IF;
+ END IF;
+ -- 지금 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다.
+ SELECT p.channel_snapshot='self' AND p.frozen_at IS NOT NULL INTO self_batch FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id
+  WHERE a.seller_id=NEW.seller_id AND a.order_item_id=item AND (run IS NULL OR a.fulfillment_id=run);
+ IF pair IN ('출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN
+  -- 배정이 없으면 이 이행이 들었던 차수를 본다. 자체 출고를 공급사에 다시 보낸 것으로 적지 않는다.
+  IF self_batch IS NULL THEN SELECT bool_or(p.channel_snapshot='self' AND p.frozen_at IS NOT NULL) INTO self_batch FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run; END IF;
+  IF self_batch THEN RAISE EXCEPTION '자체 출고 주문의 발주전송됨 복귀 금지' USING ERRCODE='23514'; END IF;
+ ELSIF self_batch IS NOT TRUE THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수의 주문만 가능한 전이' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.so_self_dispatch_guard() FROM PUBLIC;
+COMMENT ON FUNCTION public.so_self_dispatch_guard() IS 'T277-140: 자체 출고 전용·금지 전이. 이름 순서로 z_mutation_propagate 뒤에 돌아 상품주문→차수 잠금을 이어받음';
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.claims FOR EACH ROW WHEN (OLD.cancel_state IS DISTINCT FROM NEW.cancel_state) EXECUTE FUNCTION public.so_self_dispatch_guard();
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.fulfillment_runs FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION public.so_self_dispatch_guard();
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION public.so_self_dispatch_guard();
+
+-- 5. 상품 연결 전 취소의 전송 이력에 자체 출고를 더한다.
+CREATE OR REPLACE FUNCTION public.so_unmatched_cancel_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE f fulfillment_runs;
+BEGIN
+ IF NEW.transition_id<>'TRN-ORD-34' THEN RETURN NULL; END IF;
+ SELECT * INTO f FROM fulfillment_runs WHERE seller_id=NEW.seller_id AND id=NEW.fulfillment_id;
+ IF NEW.actor_type<>'system' OR f.id IS NULL OR f.ended_at IS NOT NULL OR NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요' USING ERRCODE='23514';
+ END IF;
+ IF NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id AND ce.occurred_at=NEW.occurred_at
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치' USING ERRCODE='23514';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.to_state IN ('발주전송됨','발송처리완료')
+ ) OR EXISTS(
+  -- 자체 출고는 발주전송됨과 전달 시각이 없다. 출고할 목록에 오른 사건이 전송 이력을 대신한다.
+  SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-ORD-37'
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
+   JOIN state_events e ON e.seller_id=l.seller_id AND e.batch_id=l.batch_id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-PO-30'
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
+   JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND p.delivered_at IS NOT NULL
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND h.dispatched_confirmed_at IS NOT NULL
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지' USING ERRCODE='23514';
+ END IF;
+ RETURN NULL;
+END $$;
+
 -- migrate:down
 SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 LOCK TABLE public.state_events,public.claims,public.fulfillment_runs,public.purchase_orders IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.read_snapshot_tasks,public.read_snapshot_dispatches IN ACCESS EXCLUSIVE MODE;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.state_events WHERE transition_id IN ('TRN-PO-30','TRN-ORD-37','TRN-ORD-38','TRN-ORD-39','TRN-CAN-28','TRN-CAN-29','TRN-CAN-30')) THEN
+  RAISE EXCEPTION '자체 출고 down 금지: 새 전이의 사건이 남아 있음' USING ERRCODE='55000'; END IF;
+ IF EXISTS(SELECT 1 FROM public.read_snapshot_tasks WHERE target_kind='batch' AND derived_on_read) THEN
+  RAISE EXCEPTION '보낼 발주 down 금지: 읽기에서 판정한 발주 할 일이 남아 있음' USING ERRCODE='55000'; END IF;
+END $$;
+DROP TRIGGER z_self_dispatch ON public.claims;
+DROP TRIGGER z_self_dispatch ON public.fulfillment_runs;
+DROP TRIGGER z_self_dispatch ON public.purchase_orders;
+DROP FUNCTION public.so_self_dispatch_guard();
+ALTER TABLE public.read_snapshot_tasks DROP CONSTRAINT read_snapshot_tasks_evidence;
+ALTER TABLE public.read_snapshot_tasks ADD CONSTRAINT read_snapshot_tasks_evidence CHECK(
+ derived_on_read=(cardinality(exception_ids)+cardinality(listing_ids)=0) AND (NOT derived_on_read OR target_kind IN ('product','sale_option')));
 ALTER TABLE public.read_snapshot_dispatches DROP COLUMN channel_snapshot;
 CREATE OR REPLACE FUNCTION public.so_snapshot_immutable() RETURNS trigger
     LANGUAGE plpgsql
@@ -396,3 +704,229 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
+    LANGUAGE sql IMMUTABLE
+    AS $$ VALUES
+('TRN-ORD-34','fulfillment','매칭필요','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-JOB-20','job','예약됨','건너뜀','jobs','state','job_id'),
+('TRN-JOB-21','job','재시도대기','건너뜀','jobs','state','job_id'),
+('TRN-EXC-12','exception','담당중','자동해소됨','exceptions','state','exception_id'),
+('TRN-INT-10','intake','확인필요','폐기됨','intakes','state','intake_id'),
+('TRN-CON-01','connection','미연결','확인중','channel_connections','state','connection_id'),
+('TRN-CON-02','connection','확인중','연결됨','channel_connections','state','connection_id'),
+('TRN-CON-03','connection','확인중','연결실패','channel_connections','state','connection_id'),
+('TRN-CON-04','connection','연결실패','확인중','channel_connections','state','connection_id'),
+('TRN-CON-05','connection','연결됨','만료임박','channel_connections','state','connection_id'),
+('TRN-CON-06','connection','만료임박','연결됨','channel_connections','state','connection_id'),
+('TRN-CON-07','connection','만료임박','재인증필요','channel_connections','state','connection_id'),
+('TRN-CON-08','connection','연결됨','재인증필요','channel_connections','state','connection_id'),
+('TRN-CON-09','connection','재인증필요','확인중','channel_connections','state','connection_id'),
+('TRN-CON-10','connection','연결됨','해제됨','channel_connections','state','connection_id'),
+('TRN-CON-11','connection','재인증필요','해제됨','channel_connections','state','connection_id'),
+('TRN-JOB-01','job','예약됨','실행중','jobs','state','job_id'),
+('TRN-JOB-02','job','예약됨','건너뜀','jobs','state','job_id'),
+('TRN-JOB-03','job','예약됨','에이전트대기','jobs','state','job_id'),
+('TRN-JOB-04','job','에이전트대기','실행중','jobs','state','job_id'),
+('TRN-JOB-05','job','에이전트대기','건너뜀','jobs','state','job_id'),
+('TRN-JOB-06','job','에이전트대기','실패','jobs','state','job_id'),
+('TRN-JOB-07','job','실행중','성공','jobs','state','job_id'),
+('TRN-JOB-08','job','실행중','부분성공','jobs','state','job_id'),
+('TRN-JOB-09','job','실행중','재시도대기','jobs','state','job_id'),
+('TRN-JOB-10','job','재시도대기','실행중','jobs','state','job_id'),
+('TRN-JOB-11','job','재시도대기','실패','jobs','state','job_id'),
+('TRN-JOB-12','job','실행중','사람확인대기','jobs','state','job_id'),
+('TRN-JOB-13','job','사람확인대기','실행중','jobs','state','job_id'),
+('TRN-JOB-14','job','사람확인대기','실패','jobs','state','job_id'),
+('TRN-JOB-15','job','실행중','결과확인필요','jobs','state','job_id'),
+('TRN-JOB-16','job','결과확인필요','성공','jobs','state','job_id'),
+('TRN-JOB-17','job','결과확인필요','실행중','jobs','state','job_id'),
+('TRN-JOB-18','job','결과확인필요','실패','jobs','state','job_id'),
+('TRN-JOB-19','job','실행중','재시도대기','jobs','state','job_id'),
+('TRN-ORD-01','fulfillment','신규','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-02','fulfillment','신규','매칭필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-03','fulfillment','매칭필요','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-04','fulfillment','신규','발주보류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-05','fulfillment','발주대기','발주보류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-06','fulfillment','발주보류','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-07','fulfillment','발주보류','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-08','fulfillment','발주대기','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-09','fulfillment','발주전송됨','공급사확인','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-10','fulfillment','발주전송됨','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-11','fulfillment','공급사확인','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-12','fulfillment','발주전송됨','출고중지요청','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-13','fulfillment','공급사확인','출고중지요청','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-14','fulfillment','출고중지요청','출고중지됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-15','fulfillment','출고중지요청','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-16','fulfillment','발주전송됨','공급사불가','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-17','fulfillment','공급사확인','공급사불가','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-18','fulfillment','공급사불가','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-19','fulfillment','공급사불가','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-20','fulfillment','송장수령','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-21','fulfillment','송장수령','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-22','fulfillment','송장수령','송장오류','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-23','fulfillment','송장오류','송장수령','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-24','fulfillment','송장반영중','발송처리완료','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-25','fulfillment','송장반영중','반영확인필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-26','fulfillment','반영확인필요','송장반영중','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-27','fulfillment','반영확인필요','발송처리완료','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-28','fulfillment','출고중지됨','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-29','fulfillment','출고중지됨','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-30','fulfillment','출고중지요청','발주전송됨','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-31','fulfillment','송장수령','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-32','fulfillment','발송처리완료','수취인가림','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-33','fulfillment','이행중단','수취인가림','fulfillment_runs','state','fulfillment_id'),
+('TRN-PO-01','batch','차수열림','전송전확인','purchase_orders','state','batch_id'),
+('TRN-PO-02','batch','전송전확인','검토대기','purchase_orders','state','batch_id'),
+('TRN-PO-03','batch','전송전확인','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-04','batch','검토대기','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-05','batch','검토대기','취소됨','purchase_orders','state','batch_id'),
+('TRN-PO-06','batch','전송중','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-07','batch','전송중','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-08','batch','전달실패','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-09','batch','전송중','사람확인대기','purchase_orders','state','batch_id'),
+('TRN-PO-10','batch','사람확인대기','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-11','batch','전달됨','확인완료','purchase_orders','state','batch_id'),
+('TRN-PO-12','batch','전달됨','무응답','purchase_orders','state','batch_id'),
+('TRN-PO-13','batch','무응답','확인완료','purchase_orders','state','batch_id'),
+('TRN-PO-14','batch','무응답','전송중','purchase_orders','state','batch_id'),
+('TRN-PO-15','batch','전송전확인','취소됨','purchase_orders','state','batch_id'),
+('TRN-PO-16','batch','사람확인대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-17','batch','전달실패','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-18','batch','전송중','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-19','batch','판매자발송대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-20','batch','판매자발송대기','방확인대기','purchase_orders','state','batch_id'),
+('TRN-PO-21','batch','방확인대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-22','batch','방확인대기','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-23','batch','판매자발송대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-24','batch','방확인대기','전달실패','purchase_orders','state','batch_id'),
+('TRN-PO-25','batch','전달실패','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-26','batch','확인완료','링크잠김','purchase_orders','state','batch_id'),
+('TRN-PO-27','batch','링크잠김','링크만료','purchase_orders','state','batch_id'),
+('TRN-PO-28','batch','전송중','판매자발송대기','purchase_orders','state','batch_id'),
+('TRN-PO-29','batch','판매자발송대기','전달됨','purchase_orders','state','batch_id'),
+('TRN-CAN-01','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-02','cancel','감지됨','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-03','cancel','감지됨','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-04','cancel','출고확인중','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-05','cancel','출고확인중','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-06','cancel','출고확인중','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-CAN-07','cancel','판매자확인필요','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-08','cancel','판매자확인필요','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-09','cancel','판매처처리가능','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-10','cancel','출고됨','취소거부됨','claims','cancel_state','claim_id'),
+('TRN-CAN-17','cancel','감지됨','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-18','cancel','판매처처리가능','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-19','cancel','출고확인중','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-20','cancel','감지됨','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-21','cancel','출고확인중','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-22','cancel','출고됨','출고후취소확인','claims','cancel_state','claim_id'),
+('TRN-CAN-23','cancel','감지됨','판매자전달대기','claims','cancel_state','claim_id'),
+('TRN-CAN-24','cancel','판매자전달대기','출고확인중','claims','cancel_state','claim_id'),
+('TRN-CAN-25','cancel','출고확인중','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-26','cancel','출고확인중','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-27','cancel','판매자전달대기','판매자확인필요','claims','cancel_state','claim_id'),
+('TRN-RET-01','return','접수감지','회수진행','claims','return_state','claim_id'),
+('TRN-RET-02','return','회수진행','검수대기','claims','return_state','claim_id'),
+('TRN-RET-03','return','검수대기','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-04','return','회수진행','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-05','return','판매처처리대기','처리완료','claims','return_state','claim_id'),
+('TRN-RET-06','return','판매처처리대기','재발송대기','claims','return_state','claim_id'),
+('TRN-RET-07','return','재발송대기','처리완료','claims','return_state','claim_id'),
+('TRN-RET-08','return','재발송대기','판매처처리대기','claims','return_state','claim_id'),
+('TRN-RET-09','return','판매처처리대기','거부완료','claims','return_state','claim_id'),
+('TRN-RET-15','return','접수감지','고객철회됨','claims','return_state','claim_id'),
+('TRN-RET-16','return','회수진행','고객철회됨','claims','return_state','claim_id'),
+('TRN-RET-17','return','접수감지','판매자회수안내대기','claims','return_state','claim_id'),
+('TRN-RET-18','return','판매자회수안내대기','회수진행','claims','return_state','claim_id'),
+('TRN-RET-19','return','회수진행','판매처처리대기','claims','return_state','claim_id'),
+('TRN-EXC-01','exception','열림','담당중','exceptions','state','exception_id'),
+('TRN-EXC-02','exception','담당중','해결됨','exceptions','state','exception_id'),
+('TRN-EXC-03','exception','담당중','열림','exceptions','state','exception_id'),
+('TRN-EXC-04','exception','열림','자동해소됨','exceptions','state','exception_id'),
+('TRN-EXC-05','exception','열림','긴급','exceptions','state','exception_id'),
+('TRN-EXC-06','exception','긴급','담당중','exceptions','state','exception_id'),
+('TRN-EXC-07','exception','긴급','자동해소됨','exceptions','state','exception_id'),
+('TRN-EXC-08','exception','열림','미룸','exceptions','state','exception_id'),
+('TRN-EXC-09','exception','미룸','열림','exceptions','state','exception_id'),
+('TRN-EXC-10','exception','미룸','긴급','exceptions','state','exception_id'),
+('TRN-EXC-11','exception','미룸','자동해소됨','exceptions','state','exception_id'),
+('TRN-INT-01','intake','접수됨','확인필요','intakes','state','intake_id'),
+('TRN-INT-02','intake','확인필요','결제대기','intakes','state','intake_id'),
+('TRN-INT-03','intake','결제대기','등록됨','intakes','state','intake_id'),
+('TRN-INT-04','intake','확인필요','등록됨','intakes','state','intake_id'),
+('TRN-INT-05','intake','확인필요','폐기됨','intakes','state','intake_id'),
+('TRN-INT-06','intake','결제대기','폐기됨','intakes','state','intake_id'),
+('TRN-INT-07','intake','접수됨','결제대기','intakes','state','intake_id'),
+('TRN-INT-08','intake','접수됨','등록됨','intakes','state','intake_id'),
+('TRN-INT-09','intake','접수됨','확인필요','intakes','state','intake_id'),
+('TRN-MAP-01','listing','발견됨','제안있음','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-02','listing','발견됨','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-03','listing','제안있음','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-04','listing','제안있음','발견됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-05','listing','연결됨','재확인필요','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-06','listing','재확인필요','연결됨','sales_listings','mapping_state','listing_id'),
+('TRN-MAP-07','listing','연결됨','발견됨','sales_listings','mapping_state','listing_id'),
+('TRN-AI-01','ai_task','대기','제안도착','ai_tasks','state','ai_task_id'),
+('TRN-AI-02','ai_task','대기','대기','ai_tasks','state','ai_task_id'),
+('TRN-AI-03','ai_task','제안도착','반영됨','ai_tasks','state','ai_task_id'),
+('TRN-AI-04','ai_task','제안도착','폐기됨','ai_tasks','state','ai_task_id'),
+('TRN-AI-05','ai_task','대기','만료','ai_tasks','state','ai_task_id'),
+('TRN-AI-06','ai_task','제안도착','만료','ai_tasks','state','ai_task_id'),
+('TRN-AI-07','ai_task','대기','대기','ai_tasks','state','ai_task_id'),
+('TRN-PRD-11','sale_option','판매옵션상세','판매옵션상세','sale_options','name','sale_option_id'),
+('TRN-DEV-01','device','미등록','등록대기','runner_devices','state','device_id'),
+('TRN-DEV-01','registration','미등록','등록대기','runner_registrations','state','registration_id'),
+('TRN-DEV-02','device','등록대기','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-02','registration','등록대기','연결됨','runner_registrations','state','registration_id'),
+('TRN-DEV-03','device','등록대기','미등록','runner_devices','state','device_id'),
+('TRN-DEV-03','registration','등록대기','미등록','runner_registrations','state','registration_id'),
+('TRN-DEV-04','device','연결됨','꺼짐','runner_devices','state','device_id'),
+('TRN-DEV-05','device','꺼짐','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-06','device','연결됨','업데이트필요','runner_devices','state','device_id'),
+('TRN-DEV-07','device','연결됨','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-08','device','업데이트필요','연결됨','runner_devices','state','device_id'),
+('TRN-DEV-09','device','꺼짐','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-10','device','업데이트필요','회수됨','runner_devices','state','device_id'),
+('TRN-DEV-11','device','꺼짐','업데이트필요','runner_devices','state','device_id')
+$$;
+
+CREATE OR REPLACE FUNCTION public.so_unmatched_cancel_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE f fulfillment_runs;
+BEGIN
+ IF NEW.transition_id<>'TRN-ORD-34' THEN RETURN NULL; END IF;
+ SELECT * INTO f FROM fulfillment_runs WHERE seller_id=NEW.seller_id AND id=NEW.fulfillment_id;
+ IF NEW.actor_type<>'system' OR f.id IS NULL OR f.ended_at IS NOT NULL OR NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요' USING ERRCODE='23514';
+ END IF;
+ IF NOT EXISTS(
+  SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
+  WHERE c.seller_id=NEW.seller_id AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.origin='channel'
+   AND c.cancel_state='취소완료' AND ce.transition_id='TRN-CAN-01' AND ce.actor_type='system'
+   AND ce.transaction_id=NEW.transaction_id AND ce.occurred_at=NEW.occurred_at
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치' USING ERRCODE='23514';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN state_events e ON e.seller_id=h.seller_id AND e.fulfillment_id=h.id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.to_state IN ('발주전송됨','발송처리완료')
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
+   JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND p.delivered_at IS NOT NULL
+ ) OR EXISTS(
+  SELECT 1 FROM fulfillment_runs h
+  WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND h.dispatched_confirmed_at IS NOT NULL
+ ) THEN
+  RAISE EXCEPTION 'so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지' USING ERRCODE='23514';
+ END IF;
+ RETURN NULL;
+END $$;

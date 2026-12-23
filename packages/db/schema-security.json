@@ -70,7 +70,7 @@
     },
     {
       "file": "20261224020000_self_dispatch.sql",
-      "sha256": "a82a261886df4cd47a29b86ad24581446c88c6e09467ff1755550821306fd06f"
+      "sha256": "ee0efaf801830e3789d90029e9ac77ac86a609e5ec04ca5f4f6f0f2469da98fe"
     }
   ],
   "schema": [
@@ -2677,6 +2677,14 @@
     },
     {
       "proname": "so_schedule_shape",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_self_dispatch_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
