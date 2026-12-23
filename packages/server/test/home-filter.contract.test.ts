@@ -79,7 +79,9 @@ describe("DEC-039 새 읽기와 생성 타입·공통 오류", () => {
       expect(operation["x-fr-ids"].length).toBeGreaterThan(0);
       expect(api["x-screen-operations"]["SCR-01"]).toContain(id);
       expect(operation.responses[200].headers["Cache-Control"].schema.const).toBe("no-store");
-      expect(operation.responses[200].content["application/json"].schema.$ref).toBe(`#/components/schemas/${response}`);
+      const schema = operation.responses[200].content["application/json"].schema;
+      if (path === "/home/tasks") expect(schema.oneOf.map((item: { $ref: string }) => item.$ref)).toEqual(["#/components/schemas/HomeTaskPage", "#/components/schemas/HomeTaskRowPage"]);
+      else expect(schema.$ref).toBe(`#/components/schemas/${response}`);
       for (const [status, code] of [[400, "INVALID_CURSOR"], [410, "CURSOR_EXPIRED"], [503, "TEMPORARILY_UNAVAILABLE"]] as const) {
         expect(operation.responses[status].$ref).toBe(`#/components/responses/Error${status}`);
         expect(operation["x-error-codes"][status]).toContain(code);
@@ -97,9 +99,32 @@ describe("DEC-039 새 읽기와 생성 타입·공통 오류", () => {
     for (const value of ["", "all", "urgent,remaining_todos", ["urgent", "remaining_todos"]]) expect(validate(value)).toBe(false);
     for (const path of ["/home/summary", "/home/tasks", "/home/dispatches"]) {
       const names = api.paths[path].get.parameters.map((p: { name?: string }) => p.name);
-      for (const name of ["q", "productId", "from", "to", "salesChannel"]) expect(names).not.toContain(name);
+      for (const name of ["productId", "from", "to", "salesChannel"]) expect(names).not.toContain(name);
+      if (path !== "/home/tasks") expect(names).not.toContain("q");
     }
     check("ProductPage", legacyPage);
+  });
+  it("필터 생략은 전체 할 일이며 응답은 all과 긴급·남은 일의 합으로 나타낸다", () => {
+    const filter = api.paths["/home/tasks"].get.parameters.find((p: { name?: string }) => p.name === "filter");
+    expect(filter.required).toBe(false);
+    expect(filter.schema.enum).toEqual(["urgent", "remaining_todos"]);
+    const request: NonNullable<operations["listHomeTasks"]["parameters"]["query"]> = { homeSnapshot: snapshot };
+    expect(request.filter).toBeUndefined();
+    const pages = [taskPage("all"), taskPage("all", 100), taskPage("all", 200)];
+    pages.forEach(page => check("HomeTaskPage", page));
+    const ids = pages.flatMap(page => page.items.map(row => row.id));
+    expect(new Set(ids).size).toBe(summary.urgent.value! + summary.remainingTodos.value!);
+    expect(pages.every(page => page.filter === "all" && page.total.value === ids.length)).toBe(true);
+    expect(taskPage("all", 0, "unrelated").total.value).toBe(summary.unrelatedUrgent.value! + summary.unrelatedRemaining.value!);
+  });
+  it("묶음 판정 값과 정상 상품 수의 미확인·확인0을 구분한다", () => {
+    for (const group of ["shipping_deadline", "stock_claim", "connection_inventory", "other"] as const) check("HomeTask", { ...urgentTasks[0], group });
+    check("HomeTask", { ...urgentTasks[0], group: "unknown" }, false);
+    check("HomeTask", { ...urgentTasks[126], group: "other" }, false);
+    check("HomeSummary", { ...summary, automaticProductCount: known(0) });
+    check("HomeSummary", { ...summary, automaticProductCount: known(42) });
+    check("HomeSummary", { ...partialSummary, automaticProductCount: uncollected });
+    check("HomeSummary", { ...partialSummary, automaticProductCount: known(0) }, false);
   });
 });
 

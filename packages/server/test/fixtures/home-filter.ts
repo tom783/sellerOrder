@@ -71,8 +71,8 @@ export function productPage(filter: S["HomeFilter"], offset = 0): S["ProductPage
     homeSelection: { filter, snapshot, asOf, date, coverage: "complete", total: known(125), unrelatedTodos: filter === "today_dispatch" ? null : filter === "urgent" ? known(1) : known(2) },
   };
 }
-export function taskPage(filter: "urgent" | "remaining_todos", offset = 0, scope: "all" | "unrelated" = "all"): S["HomeTaskPage"] {
-  const rows = (filter === "urgent" ? urgentTasks : remainingTasks).filter(row => scope === "all" || row.relation === "unrelated");
+export function taskPage(filter: "all" | "urgent" | "remaining_todos", offset = 0, scope: "all" | "unrelated" = "all"): S["HomeTaskPage"] {
+  const rows = (filter === "all" ? [...urgentTasks, ...remainingTasks] : filter === "urgent" ? urgentTasks : remainingTasks).filter(row => scope === "all" || row.relation === "unrelated");
   return { items: rows.slice(offset, offset + 100), nextCursor: rows.length > offset + 100 ? `opaque-${filter}-${scope}-next` : null,
     hasMore: rows.length > offset + 100, asOf, snapshot, filter, scope, category: null, coverage: "complete", total: known(rows.length) };
 }
