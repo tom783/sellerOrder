@@ -512,7 +512,7 @@ export interface components {
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
             otherTodos: components["schemas"]["CountObservation"];
         };
-        /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, po_exclusions의 주문은 제외한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
+        /** @description CountObservation과 같은 확인/미확인 의미. known에서는 total=toSend+sent. 오늘 KST 차수 날짜의 포함 상품주문을 차수별 order_item_id 단위로 세고 SKU 전개 행 수/수량은 쓰지 않는다. 취소됨 차수, 다음 차수로 옮긴 주문, 확정 시 제외된 주문과 전달 전에 취소로 끝난 줄은 제외한다. 전달 뒤 끝난 줄은 보낸 내역으로 포함한다. 현재 유효한 전달 성공 사실이 있는 차수는 sent, 나머지 열린 차수는 toSend로 중복 없이 센다. 전송중/전달실패/판매자발송대기/방확인대기를 성공으로 추정하지 않고, 재전송 대기라도 이전 성공 사실이 유지되는 차수는 sent를 유지한다. 상태 이름만 보고 성공 사실을 잃지 않는다. 전날 snapshot을 오늘의 확인된 0으로 쓰지 않는다. */
         TodayDispatchCounts: {
             /**
              * Format: date
@@ -545,6 +545,7 @@ export interface components {
             state: components["schemas"]["PoState"];
             /** @enum {string} */
             channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
             includedCount: number;
             excludedCount: number;
             lines: components["schemas"]["BatchLine"][];
@@ -553,6 +554,33 @@ export interface components {
             confirmedAt: string | null;
             lockedAt: string | null;
             expiresAt: string | null;
+            /**
+             * @description file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @enum {string}
+             */
+            deliveryPresentation?: "file_delivery_required" | "delivery_failed";
+            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            manualHandoff?: {
+                /**
+                 * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
+                 * @constant
+                 */
+                kind: "file_delivery_required";
+                /**
+                 * Format: date-time
+                 * @description 해당 발주의 예정 시각.
+                 */
+                dueAt: string;
+                /**
+                 * Format: date-time
+                 * @description 발주 시각 30분 전과 판매처 발송 기한 당일 15시 중 이른 때. 취소 물음이 있으면 클레임 기한 4시간 전도 비교한다.
+                 */
+                urgentAt: string;
+                currentFileId: components["schemas"]["BasicOrderFileId"] | null;
+                cancelledOrderCount: number;
+                requiresDecision: boolean;
+                canMarkDelivered: boolean;
+            } & (unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
@@ -562,7 +590,7 @@ export interface components {
             previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
             /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
             frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
         /**
@@ -641,6 +669,8 @@ export interface components {
             /** @constant */
             code: "TEMPLATE_REQUIRED_VALUE_MISSING";
         };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
+        BasicOrderFileId: string;
         /** @description 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다. */
         BatchTemplateSelection: {
             snapshotId: string | null;
@@ -660,6 +690,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** @enum {string} */
             category: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+            /** @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. */
             kind: string;
             state: components["schemas"]["ExcState"];
             productId: string | null;
@@ -682,7 +713,7 @@ export interface components {
             resolvedAt: string | null;
             /** @description resolvedAt와 같은 실제 원인 해소 재검증 사건의 registry 표시 이유. 자동해소됨이면 비NULL, 열린 상태null. 자유 PII/추정 사유 없음. */
             resolutionReason: string | null;
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         /** @enum {string} */
         ExcState: "열림" | "긴급" | "담당중" | "미룸" | "해결됨" | "자동해소됨";
         /** @description 수집 지연 예외를 세는 같은 연결·같은 서버 읽기 종류. 다른 연결/종류·같은 Job 중복 tick/receipt 재생은 횟수에 넣지 않는다. 저장/유일성은 DB catalog/F-2 후속. */
@@ -1249,7 +1280,7 @@ export interface components {
             total: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
         } & unknown;
-        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다. */
+        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 제외·전달 전 취소로 끝난 줄은 빼고 전달 뒤 끝난 줄은 남겨 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다. */
         HomeDispatchRow: {
             batch: components["schemas"]["Batch"];
             includedOrderCount: number;

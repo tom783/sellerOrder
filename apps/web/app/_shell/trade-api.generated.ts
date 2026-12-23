@@ -460,6 +460,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/claims/{claimId}/manual-message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공급처에 직접 전할 취소·반품 안내 조회
+         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다. 해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+         */
+        get: operations["getClaimManualMessage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claimId}/manual-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 판매자가 직접 전한 취소·반품 안내 표시
+         * @description 대표가 미가입 공급처에 직접 전한 사실을 표시한다. 공유 시도는 요구하지 않으며 seller_mark·대표·사건 시각을 한 번 기록한다. 현재 소유권과 클레임 판을 검증하고 같은 키·같은 입력은 현재 권한 검사 후 판 검사보다 먼저 기존 성공을 재생한다. 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키의 경합도 업무 기록은 한 번이며 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 공급처가 실제로 받거나 이행했다는 뜻이 아니다.
+         */
+        post: operations["markClaimManualDelivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}/handoff-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 직접 전달할 발주 파일 확정과 첫 받기
+         * @description 차수를 닫거나 상태를 바꾸기 전에 자격을 검사한다. 확정 전 현재 활성 연결이 없는 공급처만, 확정 후 manual 차수 또는 trade_link 확정 후 연결이 비활성인 차수만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 현재 유효한 판이 있으면 새 키도 새 판 없이 현재 판을 제공하고 받은 기록 한 줄만 더한다. 같은 키 재생도 현재 판·보관 기한을 재검사해 대체는 409 INVALID_TRANSITION, 파기는 410 FILE_EXPIRED다. 파일 생성·저장 실패는 503 TEMPORARILY_UNAVAILABLE이며 이미 확정된 전달실패를 유지한다. 동일 키 재호출은 권한·판 검증 뒤 미완료 파일 준비부터 복구하고 전이·파일 판은 중복하지 않는다. 성공된 접수는 현재 판 유효성 확인 후 재생한다. PO-31·32의 공개 응답 구분은 T277-151로 넘긴다. 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
+         */
+        post: operations["prepareBatchHandoffFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}/handoff-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받은 파일 속 취소 주문의 전달 여부 답변
+         * @description 전달실패·전달 이력 없음·현재 파일 판·그 판 안의 취소 감지됨·해당 주문 발주대기인 경우에만 묻는다. 과거 전달 후 ORD-18로 발주대기에 돌아간 주문은 예전 파일 판에 있어도 다시 묻지 않는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
+         */
+        post: operations["resolveBatchHandoffCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/batches/{batchId}/delivered": {
         parameters: {
             query?: never;
@@ -471,7 +551,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자 직접 파일 전달 기록
-         * @description 활성 거래 연결이 없는 미가입 거래처에 직접 전달한 manual_file만 허용한다. 기본 파일 GET 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). 동결 파일을 재생성하거나 다른 파일로 대체하지 않는다.
+         * @description 확정된 manual 차수 또는 trade_link 확정 뒤 연결이 비활성인 차수의 manual_file만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 전달 이력이 없고 현재 판에 감지됨인 취소와 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 이전 판에 있어도 다시 묻지 않는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
          */
         post: operations["markBatchDelivered"];
         delete?: never;
@@ -489,7 +569,7 @@ export interface paths {
         };
         /**
          * downloadBasicOrderFile
-         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
+         * @description 현재 판매자 세션·대표 권한 및 해당 차수의 소유·가림·만료를 확인한 뒤 기본 발주 파일을 내려준다. 성공 전에 다운로드 감사 기록을 확정한다. 성공 응답 X-File-Id는 실제 제공한 동결 파일을 현재 판매자·차수·다운로드 감사 기록에 결박한 불투명 ID로, 후속 직접 전달 POST의 downloadFileId에 사용한다. 파일명·저장 경로·Batch.previewFileId로 ID를 추정하지 않는다. GET 성공은 차수 상태를 전이하지 않는다. 기존 현재 판이 없으면 GET에서 생성하거나 차수를 닫지 않고 409 FILE_NOT_READY를 반환한다. 선택적 fileId를 생략하면 기존 호출과 같이 현재 판을 내려준다. fileId가 주어지면 같은 판매자·차수의 판인지 확인한다. 대체된 판은 409 INVALID_TRANSITION, 보관 기한이 지나 파기된 판은 410 FILE_EXPIRED다. 타 판매자·알 수 없는 판은 404로 가린다. 파일 판을 다시 받으면 같은 내용이며 mutation_revision은 변하지 않는다. 대체 판과 보관 기한이 지난 판은 서로 다른 사유로 거부하고 파기된 원본은 재생성하지 않는다. 미가입 거래처 전달을 위한 판매자 자신의 파일이며 거래 연결이나 상대 파일 제공 허가를 요구하지 않는다.
          */
         get: operations["downloadBasicOrderFile"];
         put?: never;
@@ -974,15 +1054,84 @@ export interface components {
         TradeTrackingRowUpdate: {
             tracking: components["schemas"]["TradeTracking"];
         };
-        /** @description 같은 판매자·차수·동결 기본 발주 파일의 서버 다운로드 감사 기록을 다시 확인한다. */
-        ManualBatchDeliveredInput: {
+        ClaimManualMessage: {
+            /** @description 수취인 개인정보를 제외한 서버 생성 문구 */
+            message: string;
+            supplierContact: null;
             /** @constant */
-            method: "manual_file";
-            /** @description 기본 발주 파일 GET 성공 응답 X-File-Id 값. */
-            downloadFileId: components["schemas"]["BasicOrderFileId"];
+            supplierContactUnavailableReason: "supplier_contact_storage_pending";
         };
-        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 동결 파일의 불투명 ID. */
+        /** @description 조회·판매자 안내 모델이다. approve/reject/cancel 요청 API는 없다. 환불은 판매처 값만 표시한다. */
+        Claim: {
+            /** @description 현재 받은 파일의 취소 물음에 대한 답변 전이면 true이며 판매처 취소 승인 안내를 표시하지 않는다. CAN-17 고객 철회로 취소 물음이 사라지면 false이며 기존 파일 판은 바뀌지 않는다. 실제 승인 완료를 뜻하지 않는다. */
+            approvalGuidanceWithheld?: boolean;
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            revision: components["schemas"]["Revision"];
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            orderItemId: string;
+            productName: string;
+            optionName: string;
+            /** @enum {string} */
+            kind: "CANCEL" | "RETURN" | "EXCHANGE" | "ORDER_CANCELED";
+            rawState: string;
+            cancelState: components["schemas"]["CancelState"] | null;
+            returnState: components["schemas"]["ReturnState"] | null;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            observedAt: string;
+            dueAt: string | null;
+            supplierResponse: string | null;
+            supplierRespondedAt: string | null;
+            collectionTracking: components["schemas"]["Tracking"] | null;
+            inspection: ("정상" | "이상") | null;
+            photoFileIds: string[];
+            replacementOrderItemId: string | null;
+            refundRawState: string | null;
+            refundAmount: components["schemas"]["Money"] | null;
+            externalUrl: string | null;
+        };
+        /** @enum {string} */
+        CancelState: "감지됨" | "판매자전달대기" | "출고확인중" | "판매자확인필요" | "판매처처리가능" | "출고됨" | "취소완료" | "취소거부됨" | "고객철회됨" | "출고후취소확인";
+        /** @enum {string} */
+        ReturnState: "접수감지" | "판매자회수안내대기" | "회수진행" | "검수대기" | "판매처처리대기" | "재발송대기" | "처리완료" | "거부완료" | "고객철회됨";
+        /** @description 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
+        Tracking: {
+            carrierCode: string;
+            trackingNumber: string;
+            /** @enum {string} */
+            validationState: "미검증" | "통과" | "오류";
+            validationErrors: components["schemas"]["FieldError"][];
+            /** @enum {string} */
+            source: "portal" | "seller" | "file" | "platform";
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            receivedAt: string;
+            confirmedAt: string | null;
+        };
+        /** @description 원 단위 정수. null은 정보 없음이며 0원과 다르다. */
+        Money: {
+            /** @enum {string} */
+            currency: "KRW";
+            amount: number;
+        };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
         BasicOrderFileId: string;
+        BatchHandoffResolution: {
+            /** @enum {string} */
+            decision: "already_delivered" | "not_delivered";
+            fileId: components["schemas"]["BasicOrderFileId"];
+        };
         /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -1000,6 +1149,7 @@ export interface components {
             state: components["schemas"]["PoState"];
             /** @enum {string} */
             channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
             includedCount: number;
             excludedCount: number;
             lines: components["schemas"]["BatchLine"][];
@@ -1008,6 +1158,33 @@ export interface components {
             confirmedAt: string | null;
             lockedAt: string | null;
             expiresAt: string | null;
+            /**
+             * @description file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @enum {string}
+             */
+            deliveryPresentation?: "file_delivery_required" | "delivery_failed";
+            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            manualHandoff?: {
+                /**
+                 * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
+                 * @constant
+                 */
+                kind: "file_delivery_required";
+                /**
+                 * Format: date-time
+                 * @description 해당 발주의 예정 시각.
+                 */
+                dueAt: string;
+                /**
+                 * Format: date-time
+                 * @description 발주 시각 30분 전과 판매처 발송 기한 당일 15시 중 이른 때. 취소 물음이 있으면 클레임 기한 4시간 전도 비교한다.
+                 */
+                urgentAt: string;
+                currentFileId: components["schemas"]["BasicOrderFileId"] | null;
+                cancelledOrderCount: number;
+                requiresDecision: boolean;
+                canMarkDelivered: boolean;
+            } & (unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
@@ -1017,7 +1194,7 @@ export interface components {
             previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
             /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
             frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
         /**
@@ -1108,6 +1285,13 @@ export interface components {
             batchDate: string | null;
             generatedAt: string | null;
         } & (unknown & unknown & unknown);
+        /** @description 같은 판매자·차수·현재 파일 판의 서버 다운로드 감사 기록을 다시 확인한다. */
+        ManualBatchDeliveredInput: {
+            /** @constant */
+            method: "manual_file";
+            /** @description 기본 발주 파일 GET 또는 직접 파일 준비 성공 응답 X-File-Id의 불변 파일 판 값. */
+            downloadFileId: components["schemas"]["BasicOrderFileId"];
+        };
         /** @description 제안·승인·재확인 필요·해제 상태를 구별한다. 공유 상태는 현재 B 원천을 읽어 계산하며 품절 예외·사건 전파와 구분하고 시간 상한을 정하지 않는다. */
         TradeSupplyProductPage: {
             items: components["schemas"]["SupplyProductLink"][];
@@ -2254,6 +2438,156 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getClaimManualMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 직접 전달 문구와 연락처의 제공 가능 여부 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimManualMessage"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    markClaimManualDelivered: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 직접 전달 표시 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Idempotency-Replayed"?: "true" | "false";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claim"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            428: components["responses"]["Error428"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    prepareBatchHandoffFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 확정된 파일 판. 파일 주소 원천은 R237 수렴 대기. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-File-Id": components["schemas"]["BasicOrderFileId"];
+                    /** @description 안전한 파일명 attachment */
+                    "Content-Disposition"?: string;
+                    "Idempotency-Replayed"?: "true" | "false";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    resolveBatchHandoffCancellation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description 취소 답변을 반영한 현재 차수 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Idempotency-Replayed"?: "true" | "false";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            503: components["responses"]["Error503"];
+        };
+    };
     markBatchDelivered: {
         parameters: {
             query?: never;
@@ -2279,7 +2613,7 @@ export interface operations {
                 headers: {
                     "Cache-Control"?: "no-store";
                     "X-Request-ID"?: string;
-                    "Idempotency-Replayed"?: boolean;
+                    "Idempotency-Replayed"?: "true" | "false";
                     [name: string]: unknown;
                 };
                 content: {
@@ -2301,7 +2635,10 @@ export interface operations {
     };
     downloadBasicOrderFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 생략하면 기존과 같이 현재 판. 지정하면 같은 차수의 해당 불변 판을 확인한다. */
+                fileId?: components["schemas"]["BasicOrderFileId"];
+            };
             header?: never;
             path: {
                 batchId: string;

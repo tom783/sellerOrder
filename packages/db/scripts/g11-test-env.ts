@@ -8,10 +8,10 @@ import { assertIsolatedVerificationDb } from "./isolated-verification.ts";
 // DB 검증 전용이다. 앱/BE fixture와 실행 신원을 공유하지 않는다.
 export async function environment(label: string) {
   assert.match(label, /^[a-z]+$/);
-  const source = process.env.DB_VERIFY_DATABASE_URL;
+  const source = process.env.DB_VERIFY_DATABASE_URL; assert(source, "DB_VERIFY_DATABASE_URL이 비어 있어 접속하지 않습니다. pg 기본값은 localhost:5432입니다.");
   const control = new pg.Client({ connectionString: source }); await control.connect();
   await assertIsolatedVerificationDb(control, source, process.env.DB_VERIFY_ISOLATED);
-  const target = new URL(source!); target.pathname = `/sellerorder_verify_${label}_${id().replace(/[^a-f]/g, "")}`;
+  const target = new URL(source); target.pathname = `/sellerorder_verify_${label}_${id().replace(/[^a-f]/g, "")}`;
   await control.query(`CREATE DATABASE ${target.pathname.slice(1)} OWNER sellerorder_owner`);
   const env = { ...process.env, DATABASE_URL: target.toString(), DB_VERIFY_DATABASE_URL: target.toString() };
   const clients: pg.Client[] = [], roles: string[] = [];
