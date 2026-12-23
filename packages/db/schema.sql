@@ -6701,7 +6701,7 @@ CREATE TABLE public.sellers (
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     business_name text,
-    CONSTRAINT sellers_business_name_check CHECK (((char_length(business_name) >= 1) AND (char_length(business_name) <= 100) AND (business_name !~ '[\u0001-\u001F\u007F-\u009F\u2028\u2029]'::text) AND (business_name !~ '^[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]'::text) AND (business_name !~ '[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]$'::text) AND (business_name ~ '[^ \u00A0\u00AD\u115F\u1160\u1680\u2000-\u200F\u202A-\u202F\u205F-\u206F\u2800\u3000\u3164\uFEFF\uFFA0]'::text))),
+    CONSTRAINT sellers_business_name_check CHECK (((char_length(business_name) >= 1) AND (char_length(business_name) <= 100) AND (business_name !~ '[\u0001-\u001F\u007F-\u009F\u2028\u2029]'::text) AND (business_name !~ '^[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]'::text) AND (business_name !~ '[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]$'::text) AND (business_name ~ '[^\u0009-\u000D \u0085\u00A0\u00AD\u034F\u061C\u115F-\u1160\u1680\u17B4-\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFF8\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'::text))),
     CONSTRAINT sellers_role_check CHECK ((role = 'owner'::text)),
     CONSTRAINT sellers_timezone_check CHECK ((timezone = 'Asia/Seoul'::text))
 );

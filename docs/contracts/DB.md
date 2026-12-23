@@ -3025,7 +3025,7 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 
 ### 20.1 입력과 결정
 
-기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "왼쪽 메뉴 위의 사업자명"(PR #136·#137·#142 포함)이다. 기준 main은 `b56cff9`이다.
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "왼쪽 메뉴 위의 사업자명"(PR #136·#137·#142 포함)이다. 기준 main은 `ba6fa6c`이다.
 
 | 결정 | 이유 |
 | --- | --- |
@@ -3036,16 +3036,31 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 
 ### 20.2 값 규칙: `sellers_business_name_check`
 
+**풀스택 합의(R199).** 서버와 DB가 같은 규칙과 같은 문자 목록을 쓴다.
+
 | 규칙 | 값 | 근거 |
 | --- | --- | --- |
-| 길이 | 1~100자(유니코드 코드 포인트) | **제안.** DB의 기존 이름 열(`suppliers.name` 등)에는 길이 제약이 없다. API가 `suppliers.name`과 `PortalAccess.sellerName`에 쓰는 1~100자에 맞췄다 |
-| 앞뒤 공백 | 거부. 일반 공백, NBSP, 전각 공백, BOM 등 JavaScript `trim()`이 지우는 문자 | **제안.** 서버가 trim한 값은 모두 통과한다. DB는 값을 고치지 않고 거부한다 |
-| 제어문자 | U+0001~001F, U+007F~009F, U+2028·2029 거부(탭·줄바꿈 포함) | **제안.** 한 줄 이름이다. 글꼴 이름 규칙의 제어문자 거부를 따랐다 |
-| 보이지 않는 이름 | 공백·폭 없는 문자·한글 채움 문자(U+3164 등)로만 된 값 거부 | **제안.** 기획의 "상대에게 빈칸을 보이지 않는다"를 지킨다 |
+| 길이 | 1~100자(유니코드 코드 포인트) | DB의 기존 이름 열(`suppliers.name` 등)에는 길이 제약이 없다. API가 `suppliers.name`과 `PortalAccess.sellerName`에 쓰는 1~100자에 맞췄다. JavaScript의 `length`는 BMP 밖 문자를 2로 세므로 쓰지 않는다 |
+| 앞뒤 공백 | 거부. JavaScript `trim()`이 지우는 문자와 같다 | 서버가 trim한 값은 이 규칙을 모두 통과한다 |
+| 제어문자 | U+0001~001F, U+007F~009F, U+2028·2029 거부(탭·줄바꿈 포함) | 한 줄 이름이다. NUL(U+0000)은 PostgreSQL text에 담을 수 없어 이 제약 전에 DB가 다른 오류로 거부하므로 서버가 먼저 걸러야 한다 |
+| 보이지 않는 이름 | 아래 목록의 문자**만**으로 된 값 거부 | 기획의 "상대에게 빈칸을 보이지 않는다"를 지킨다. 이름 속에 섞인 것은 허용하고 그대로 보존한다(이모지의 U+FE0F·ZWJ 등) |
 
-- 문자 목록은 `[[:space:]]` 같은 이름 대신 코드 포인트로 적었다. DB locale이 달라도 판정이 같다.
-- 유니코드 정규화(NFC)는 DB가 강제하지 않는다. 서버가 저장 전에 맞추는 것을 권한다.
-- 이 값들은 풀스택이 API 규칙과 맞출 값이다. 상한이나 문자 규칙이 달라지면 새 migration으로 고친다.
+보이지 않는 문자 목록은 공백 문자(White_Space) + Default_Ignorable_Code_Point + U+2800(점자 빈칸)이다. 2026-12-23에 Unicode **18.0.0**의 [DerivedCoreProperties.txt](https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt)·[PropList.txt](https://www.unicode.org/Public/18.0.0/ucd/PropList.txt)와 대조했고 빠지거나 더한 코드 포인트가 없다.
+
+| 묶음 | 코드 포인트(16진) |
+| --- | --- |
+| White_Space | 0009-000D, 0020, 0085, 00A0, 1680, 2000-200A, 2028-2029, 202F, 205F, 3000 |
+| Default_Ignorable_Code_Point | 00AD, 034F, 061C, 115F-1160, 17B4-17B5, 180B-180F, 200B-200F, 202A-202E, 2060-206F, 3164, FE00-FE0F, FEFF, FFA0, FFF0-FFF8, 1BCA0-1BCA3, 1D173-1D17A, E0000-E0FFF |
+| 따로 더한 것 | 2800 |
+
+서버 처리 순서:
+
+1. 받은 원문에 제어문자(탭·줄바꿈·NUL 포함)가 있으면 먼저 거부한다. trim을 먼저 하면 앞뒤의 탭과 줄바꿈이 조용히 지워진다.
+2. `trim()`한 뒤 NFC로 정규화한다.
+3. 길이(코드 포인트)와 보이는 문자가 있는지를 검사한다.
+4. 저장한다. DB는 값을 고치지 않고 거부한다. NFC 여부는 DB가 검사하지 않는다.
+
+문자 목록은 `[[:space:]]` 같은 이름 대신 코드 포인트로 적어 DB locale이 달라도 판정이 같다. 유니코드 판이 올라가 목록이 바뀌거나 상한이 달라지면 서버와 함께 새 migration으로 고친다.
 
 ### 20.3 쓰기 권한과 판매자 경계
 
@@ -3069,7 +3084,7 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 | `PortalAccess.sellerName`, `PortalBatch.sellerName` | 인증된 판매자의 `sellers.business_name` | 서버 미구현. API.md와 openapi.yaml의 `sellers.name` 표기는 풀스택이 고친다 |
 | 왼쪽 메뉴·설정·오늘 발주 요약의 안내 줄 | 자기 `sellers.business_name` | 서버·API 미구현 |
 
-모든 곳에서 NULL은 NULL로 돌려준다. `COALESCE(business_name, name)`이나 `users.display_name`으로 대신하지 않는다. `verify-business-name.ts` BN08은 최신 migration에서 `sellers.name`을 읽는 DB 객체가 생기면 실패한다.
+`PortalAccess.sellerName`, `PortalBatch.sellerName`, `TradeConnection.otherSellerName`은 키가 항상 있는 `string | null`이다(풀스택 합의 R199). 모든 곳에서 NULL은 NULL로 돌려준다. `COALESCE(business_name, name)`이나 `users.display_name`으로 대신하지 않는다. `verify-business-name.ts` BN08은 최신 migration에서 `sellers.name`을 읽는 DB 객체가 생기면 실패한다.
 
 ### 20.5 "사업자명 먼저"를 보장하는 곳
 
@@ -3086,7 +3101,13 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 2. NULL이면 아무것도 쓰지 않고 끝낸다. DB 함수는 `ERRCODE='23514'`, `CONSTRAINT='seller_business_name_required'`, `TABLE='sellers'`, `SCHEMA='public'`으로 거부한다. 이 이름은 앞으로 만들 함수의 계약이며 지금 DB에는 없다.
 3. 값이 있으면 그 잠금을 커밋까지 쥔다. 사업자명 변경은 그동안 기다린다. 변경이 먼저 커밋되면 검사는 바뀐 값을 읽는다.
 
-"저장하고 계속하기"는 저장을 먼저 커밋하고 하던 동작을 새 transaction으로 부른다. 한 transaction에서 `FOR SHARE` 뒤에 같은 행을 갱신하면 같은 판매자의 두 요청이 서로 기다릴 수 있다.
+풀스택과 합의한 처리(R199):
+
+- **저장하고 계속하기:** 저장을 먼저 커밋한다. 하던 동작은 새 transaction에서 다시 인가하고 사업자명도 다시 검사한다. 한 transaction에서 `FOR SHARE` 뒤에 같은 행을 갱신하면 같은 판매자의 두 요청이 서로 기다릴 수 있다.
+- **설정 저장:** 마지막 커밋이 이긴다. revision 열은 두지 않는다.
+- **거래처 호출:** 메시지 전송 같은 외부 호출은 커밋 뒤에 한다. 판매자 행을 잠근 채 외부 응답을 기다리지 않는다.
+- **오류 구분:** 둘 다 23514이므로 제약 이름으로 나눈다. `seller_business_name_required`는 이름이 없어서, `sellers_business_name_check`는 넣은 값이 잘못돼서 거부한 것이다.
+- **적용하지 않는 곳:** 받은 초대 열람과 기존 예약 실행에는 이 확인을 적용하지 않는다.
 
 **예약 발주**는 검사하지 않는다. 보내는 쪽은 잠금 없이 값을 읽고, NULL이면 판매자 이름 줄을 뺀다. 양식의 보내는 사람 칸은 바꾸지 않는다. 막힌 일이 아니므로 공급처별 준비 상태, 준비 판정, 할 일 원인과 집계 어디에도 사업자명을 넣지 않는다. 알리는 곳은 왼쪽 메뉴의 "사업자명 입력하기"와 오늘 발주 요약의 한 줄뿐이다. 둘 다 `business_name IS NULL`을 읽을 때 계산하고, 별도 표시 열이나 공급처별 상태를 저장하지 않는다.
 

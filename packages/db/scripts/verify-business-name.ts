@@ -56,18 +56,23 @@ try {
   const begin = async (client: pg.Client, who: Subject, role = "sellerorder_auth") => { await client.query("BEGIN"); await context(client, who, policy, role); };
   const save = (client: pg.Client, seller: string | null, value: string | null) => client.query("UPDATE sellers SET business_name=$2,updated_at=clock_timestamp() WHERE id=$1", [seller, value]);
   await begin(auth, a);
-  for (const value of ["가", "행복상사", "(주)행복 상사", "A&B Co., Ltd.", "가".repeat(100), "😀".repeat(100)]) {
+  // 이모지의 FE0F·ZWJ처럼 이름 속에 섞인 무시 문자는 그대로 보존한다.
+  const accepted = ["가", "행복상사", "(주)행복 상사", "A&B Co., Ltd.", "가".repeat(100), "😀".repeat(100), "\u2764\ufe0f 꽃집", "\u2764\ufe0f", "\u{1f469}\u200d\u{1f373} 반찬", "\u{1f469}\u200d\u{1f373}"];
+  for (const value of accepted) {
     assert.equal((await save(auth, a.seller, value)).rowCount, 1);
     assert.equal((await auth.query("SELECT business_name FROM sellers WHERE id=$1", [a.seller])).rows[0].business_name, value);
   }
-  const refused = ["", " ", " 행복", "행복 ", "\u3000행복", "행복\u00a0", "\ufeff행복", "행\t복", "행\n복", "행복\n", "행\u0085복", "행\u2028복", "\u200b", "\u3164", "\u3164\u200b\u3164", "\u2800", "가".repeat(101), "😀".repeat(101)];
+  // Unicode 18.0.0 Default_Ignorable_Code_Point 구간과 U+2800. DB.md §20.2의 목록과 같다.
+  const invisible = [[0xad], [0x34f], [0x61c], [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x206f], [0x2800], [0x3164],
+    [0xfe00, 0xfe0f], [0xfeff], [0xffa0], [0xfff0, 0xfff8], [0x1bca0, 0x1bca3], [0x1d173, 0x1d17a], [0xe0000, 0xe0020, 0xe0fff]].flat().map(point => String.fromCodePoint(point));
+  const refused = [...invisible, "\u034f\ufe0f\u{e0020}", "\t행복", "행복\t", "\n행복", "", " ", " 행복", "행복 ", "\u3000행복", "행복\u00a0", "\ufeff행복", "행\t복", "행\n복", "행복\n", "행\u0085복", "행\u2028복", "\u3164\u200b\u3164", "가".repeat(101), "😀".repeat(101)];
   for (const value of refused) {
     await auth.query("SAVEPOINT refused");
     const error = (await outcome(save(auth, a.seller, value))).error as (Error & { code: string; constraint?: string }) | undefined;
     assert.equal(error?.code, "23514", JSON.stringify(value)); assert.equal(error.constraint, constraint);
     await auth.query("ROLLBACK TO SAVEPOINT refused");
   }
-  process.stdout.write(`통과 BN03 허용 6종·거부 ${refused.length}종(23514 ${constraint})\n`);
+  process.stdout.write(`통과 BN03 허용 ${accepted.length}종(원문 그대로 저장)·거부 ${refused.length}종(23514 ${constraint})\n`);
   await save(auth, a.seller, "행복상사");
   assert.equal((await save(auth, b.seller, "침범")).rowCount, 0);
   assert.deepEqual((await auth.query("SELECT id FROM sellers")).rows, [{ id: a.seller }]);
