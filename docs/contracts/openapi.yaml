@@ -187,6 +187,7 @@ x-screen-operations:
   - getManualAction
   - getOrder
   - getProduct
+  - getSellerBusinessName
   - getSession
   - listActivities
   - listBatches
@@ -1591,6 +1592,80 @@ paths:
       externalDocs:
         url: https://developers.kakao.com/docs/ko/kakaologin/callback
         description: 공식 연결 해제 웹훅 POST URL encoding·필드·3초200. 계정 상태 변경 SET 웹훅과 구분.
+  /seller/business-name:
+    get:
+      operationId: getSellerBusinessName
+      summary: 판매자의 사업자명과 입력 여부 조회
+      tags: [owner]
+      security:
+      - SellerSession: []
+      x-fr-ids: [FR-010]
+      x-screen-ids: [SCR-01]
+      x-actor: owner
+      x-state-changing: false
+      responses:
+        '200':
+          description: 현재 대표의 사업자명과 입력 여부. 응답은 저장하지 않는다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerBusinessName'
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '503': { $ref: '#/components/responses/Error503' }
+      x-error-codes:
+        '401': [UNAUTHENTICATED]
+        '403': [OWNER_REQUIRED, RECONSENT_REQUIRED]
+        '503': [TEMPORARILY_UNAVAILABLE]
+    put:
+      operationId: updateSellerBusinessName
+      summary: 판매자의 사업자명 저장 또는 변경
+      description: 제어문자 거부 후 앞뒤 공백 제거와 NFC 정규화를 거쳐 보이는 이름 1~100 코드 포인트를 저장한다. 빈 값이나 null로 비울 수 없다. 마지막으로 커밋된 저장이 이긴다.
+      tags: [owner]
+      security:
+      - SellerSession: []
+        SellerCsrf: []
+      x-fr-ids: [FR-010]
+      x-screen-ids: [SCR-01]
+      x-actor: owner
+      x-state-changing: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellerBusinessNameUpdate'
+      responses:
+        '200':
+          description: 저장된 사업자명과 입력 여부.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
+            Idempotency-Replayed: {schema: {type: string, enum: ['true', 'false']}}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerBusinessName'
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '413': { $ref: '#/components/responses/Error413' }
+        '422': { $ref: '#/components/responses/Error422' }
+        '503': { $ref: '#/components/responses/Error503' }
+      x-error-codes:
+        '400': [BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED]
+        '401': [UNAUTHENTICATED]
+        '403': [CSRF_INVALID, OWNER_REQUIRED, RECONSENT_REQUIRED]
+        '409': [IDEMPOTENCY_KEY_REUSED]
+        '413': [PAYLOAD_TOO_LARGE]
+        '422': [VALIDATION_FAILED]
+        '503': [TEMPORARILY_UNAVAILABLE]
   /session:
     get:
       operationId: getSession
@@ -23496,7 +23571,7 @@ components:
           description: 추적 ID
     Error422:
       description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED,
-        AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED'
+        AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED'
       content:
         application/problem+json:
           schema:
@@ -23835,7 +23910,10 @@ components:
           minLength: 1
           maxLength: 256
         otherSellerName:
-          type: string
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 100
+          description: 상대 sellers.business_name. 미입력은 null이며 닉네임으로 대체하지 않는다.
         perspective:
           type: string
           enum:
@@ -25772,6 +25850,7 @@ components:
           - ORDER_FORM_SELECTION_CHANGED
           - JOB_INPUT_REVISION_MISMATCH
           - RECONSENT_CONSENT_REQUIRED
+          - BUSINESS_NAME_REQUIRED
         traceId:
           type: string
           minLength: 1
@@ -25836,6 +25915,34 @@ components:
             retryAfterSeconds: false
             errors: false
             accountClosure: false
+    SellerBusinessName:
+      type: object
+      additionalProperties: false
+      required: [businessName, isSet]
+      allOf:
+      - if:
+          properties: {businessName: {type: 'null'}}
+        then:
+          properties: {isSet: {const: false}}
+        else:
+          properties: {isSet: {const: true}}
+      properties:
+        businessName:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 100
+          description: sellers.business_name. 미입력은 null이며 닉네임으로 대체하지 않는다.
+        isSet:
+          type: boolean
+          description: businessName이 null이 아닐 때 true.
+    SellerBusinessNameUpdate:
+      type: object
+      additionalProperties: false
+      required: [businessName]
+      properties:
+        businessName:
+          type: string
+          description: 제어문자 없이 정규화 후 1~100 코드 포인트인 보이는 이름. 공백만은 허용하지 않는다.
     Session:
       type: object
       additionalProperties: false
@@ -29027,10 +29134,10 @@ components:
           x-db-source: portal_grants.id
           x-db-status: 대응/파생
         sellerName:
-          type: string
+          type: [string, 'null']
           minLength: 1
           maxLength: 100
-          x-db-source: sellers.name(인증 뒤)
+          x-db-source: sellers.business_name(인증 뒤)
           x-db-status: 대응/파생
         supplierName:
           type: string
@@ -29205,10 +29312,10 @@ components:
           x-db-source: portal_grants.supplier_id → suppliers.name
           x-db-status: 대응/파생
         sellerName:
-          type: string
+          type: [string, 'null']
           minLength: 1
           maxLength: 100
-          x-db-source: 인증된 seller_id → sellers.name
+          x-db-source: 인증된 seller_id → sellers.business_name
           x-db-status: 대응/파생
         scheduledAt:
           type: string
