@@ -979,8 +979,41 @@ export interface components {
         TradeInvitationVerified: {
             inviterBusinessName: string;
         };
-        /** @description 초대 실패는 공통 필수 오류 필드만 사용한다. 제목을 포함한 본문과 헤더에 이름, 코드 일치 여부와 탈퇴 사유를 넣지 않는다. */
-        TradeInvitationProblem: components["schemas"]["Problem"] & Record<string, never>;
+        TradeInvitationLookupProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @enum {integer} */
+            status: 404 | 410;
+            /** @enum {string} */
+            code: "NOT_FOUND" | "LINK_EXPIRED";
+            traceId: string;
+            retryable: boolean;
+        } & ({
+            /** @constant */
+            status?: 404;
+            /** @constant */
+            code?: "NOT_FOUND";
+        } | {
+            /** @constant */
+            status?: 410;
+            /** @constant */
+            code?: "LINK_EXPIRED";
+        });
+        TradeInvitationProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            /** @enum {string} */
+            code: "INVALID_TRANSITION" | "IDEMPOTENCY_KEY_REUSED" | "TRADE_INVITATION_SELF" | "TRADE_ALREADY_CONNECTED" | "VALIDATION_FAILED" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_NAME_REQUIRED";
+            traceId: string;
+            retryable: boolean;
+            /** @enum {string} */
+            currentState?: "연결됨" | "초대거둠" | "초대거절됨" | "초대잠김";
+            /** @constant */
+            currentStateDomain?: "trade_link_invite";
+        } & unknown;
         /** @description 상대 내부 식별자는 반환하지 않는다. revision의 DB 투영은 교차 검토 대상. */
         TradeConnection: {
             id: string;
@@ -1746,17 +1779,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 거래 회신 또는 초대 오류 (404) */
-        TradeDraftError404: {
+        /** @description 알 수 없거나 토큰이 일치하지 않는 초대. */
+        TradeInvitationError404: {
             headers: {
                 "Cache-Control"?: "no-store";
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["TradeInvitationLookupProblem"];
             };
         };
-        /** @description 초대 종결·잠김, 멱등 충돌 또는 자기 초대. 자기 초대에는 남은 횟수나 코드 일치 정보를 제공하지 않는다. */
+        /** @description 초대 종결·잠김, 멱등 충돌, 자기 초대 또는 TRADE_ALREADY_CONNECTED. 자기 초대에는 남은 횟수나 코드 일치 정보를 제공하지 않는다. */
         TradeInvitationError409: {
             headers: {
                 "Cache-Control"?: "no-store";
@@ -1766,14 +1799,14 @@ export interface components {
                 "application/problem+json": components["schemas"]["TradeInvitationProblem"];
             };
         };
-        /** @description 거래 회신 또는 초대 오류 (410) */
-        TradeDraftError410: {
+        /** @description 만료된 초대. */
+        TradeInvitationError410: {
             headers: {
                 "Cache-Control"?: "no-store";
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["TradeInvitationLookupProblem"];
             };
         };
         /** @description 거래 회신 또는 초대 오류 (429) */
@@ -1816,8 +1849,28 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 거래 회신 또는 초대 오류 (404) */
+        TradeDraftError404: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description 인가된 대상의 INVALID_TRANSITION에는 JSON Problem에 현재 상태와 영역을 함께 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다. */
         TradeDraftError409: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (410) */
+        TradeDraftError410: {
             headers: {
                 "Cache-Control"?: "no-store";
                 [name: string]: unknown;
@@ -1991,10 +2044,10 @@ export interface operations {
             400: components["responses"]["TradeDraftError400"];
             401: components["responses"]["TradeDraftError401"];
             403: components["responses"]["TradeDraftError403"];
-            404: components["responses"]["TradeDraftError404"];
+            404: components["responses"]["TradeInvitationError404"];
             409: components["responses"]["TradeInvitationError409"];
-            410: components["responses"]["TradeDraftError410"];
-            /** @description 코드 오류에 남은 횟수를 헤더에 제공한다. */
+            410: components["responses"]["TradeInvitationError410"];
+            /** @description 코드 오답에는 X-Confirmation-Attempts-Remaining이 필수이며 코드 형식 오류에는 없다. */
             422: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2038,10 +2091,10 @@ export interface operations {
             400: components["responses"]["TradeDraftError400"];
             401: components["responses"]["TradeDraftError401"];
             403: components["responses"]["TradeDraftError403"];
-            404: components["responses"]["TradeDraftError404"];
+            404: components["responses"]["TradeInvitationError404"];
             409: components["responses"]["TradeInvitationError409"];
-            410: components["responses"]["TradeDraftError410"];
-            /** @description 코드 오류 또는 가입 미완료. 코드 오류에만 남은 횟수를 헤더에 제공한다. */
+            410: components["responses"]["TradeInvitationError410"];
+            /** @description 코드 오류 또는 가입 미완료. 코드 오답에는 X-Confirmation-Attempts-Remaining이 필수이며 코드 형식 오류에는 없다. */
             422: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2087,11 +2140,11 @@ export interface operations {
             400: components["responses"]["TradeDraftError400"];
             401: components["responses"]["TradeDraftError401"];
             403: components["responses"]["TradeDraftError403"];
-            404: components["responses"]["TradeDraftError404"];
+            404: components["responses"]["TradeInvitationError404"];
             409: components["responses"]["TradeInvitationError409"];
-            410: components["responses"]["TradeDraftError410"];
+            410: components["responses"]["TradeInvitationError410"];
             412: components["responses"]["TradeDraftError412"];
-            /** @description 코드 오류 또는 가입 미완료. 코드 오류에만 남은 횟수를 헤더에 제공한다. */
+            /** @description 코드 오류 또는 가입 미완료. 코드 오답에는 X-Confirmation-Attempts-Remaining이 필수이며 코드 형식 오류에는 없다. */
             422: {
                 headers: {
                     "Cache-Control"?: "no-store";

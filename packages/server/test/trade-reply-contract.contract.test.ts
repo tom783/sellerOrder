@@ -172,10 +172,10 @@ describe("R248 초대 거절 계약 초안", () => {
       expect(op["x-idempotency"]).toMatchObject({ scope: "authenticated_user + invitation + key", codeComparedOnReplay: false, correctedCodeRequiresNewKey: true, differentActionConflict: "IDEMPOTENCY_KEY_REUSED" });
       expect(op["x-invitation-guards"]).toMatchObject({ beforeMutation: true, invalidStateCreatesReceipt: false, successfulReplayAuthority: "original_receipt_seller_current_owner", otherSellerOrLostAuthority: "terminal_invitation_response", replayComparesCode: false,
         wrongCode: { status: 422, code: "VALIDATION_FAILED", commitFailureCount: true, remainingHeader: "X-Confirmation-Attempts-Remaining" },
-        fifthWrongCode: { status: 409, code: "INVALID_TRANSITION", commitFailureCount: true } });
+        fifthWrongCode: { status: 409, code: "INVALID_TRANSITION", currentState: "초대잠김", currentStateDomain: "trade_link_invite", commitFailureCount: true } });
       expect(op.responses["422"].headers["X-Confirmation-Attempts-Remaining"].schema).toMatchObject({ type: "integer", minimum: 1, maximum: 4 });
     }
-    expect(reject["x-invitation-guards"]).toMatchObject({ terminalResponse: { status: 409, code: "INVALID_TRANSITION" }, expiredResponse: { status: 410, code: "LINK_EXPIRED" } });
+    expect(reject["x-invitation-guards"]).toMatchObject({ terminalResponse: expect.objectContaining({ status: 409, code: "INVALID_TRANSITION" }), expiredResponse: { status: 410, code: "LINK_EXPIRED" } });
     expect(revoke["x-invitation-guards"]).toMatchObject({ eligibleState: "초대대기", beforeMutation: true, deadlineCheckedAfterLock: true });
     expect(revoke["x-idempotency"]).toMatchObject({ scope: "seller + actor + operation + key", differentOperationSameKey: "independent", differentInvitationConflict: "IDEMPOTENCY_KEY_REUSED" });
   });

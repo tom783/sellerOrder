@@ -296,6 +296,9 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.paths["/trade-invitations/{invitationId}/verify"];
     delete compatible.components.schemas.TradeInvitationVerified;
     delete compatible.components.schemas.TradeInvitationProblem;
+    delete compatible.components.schemas.TradeInvitationLookupProblem;
+    delete compatible.components.responses.TradeInvitationError404;
+    delete compatible.components.responses.TradeInvitationError410;
     delete compatible.components.responses.TradeInvitationError409;
     // T277-164의 File 변경은 별도 계약 시험으로 검증하고 이전 wire 해시는 이전 File로 대조한다.
     const fileBefore = JSON.parse(readFileSync(new URL("./fixtures/file-inspection-before.json", import.meta.url), "utf8"));
