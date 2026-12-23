@@ -45,8 +45,10 @@
       "48": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
       "52": { "$type": "dimension", "$value": { "value": 52, "unit": "px" } },
       "64": { "$type": "dimension", "$value": { "value": 64, "unit": "px" } },
+      "72": { "$type": "dimension", "$value": { "value": 72, "unit": "px" } },
       "76": { "$type": "dimension", "$value": { "value": 76, "unit": "px" } },
       "84": { "$type": "dimension", "$value": { "value": 84, "unit": "px" } },
+      "88": { "$type": "dimension", "$value": { "value": 88, "unit": "px" } },
       "92": { "$type": "dimension", "$value": { "value": 92, "unit": "px" } },
       "160": { "$type": "dimension", "$value": { "value": 160, "unit": "px" } },
       "212": { "$type": "dimension", "$value": { "value": 212, "unit": "px" } },
@@ -65,6 +67,9 @@
     },
     "easing": {
       "ease-out": { "$type": "cubicBezier", "$value": [0.333, 0.667, 0.667, 1] }
+    },
+    "opacity": {
+      "40": { "$type": "number", "$value": 0.4 }
     }
   },
   "color": {
@@ -173,6 +178,9 @@
     },
     "easing": {
       "default": { "$type": "cubicBezier", "$value": "{primitive.easing.ease-out}", "$description": "모든 움직임의 빠르기. 견준 그림의 곡선 1-(1-t)²과 같은 곡선. 오너가 고른 값(결정표 H, 2026-12-24)" }
+    },
+    "opacity": {
+      "from": { "$type": "number", "$value": "{primitive.opacity.40}", "$description": "바뀐 내용이 처음 보이는 투명도. 여기서 1이 된다. 오너가 고른 값(결정표 H, 2026-12-24)" }
     }
   },
   "size": {
@@ -205,6 +213,10 @@
     "badge": { "$type": "dimension", "$value": "{primitive.size.22}", "$description": "배지 높이" },
     "business-name": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "사업자 칸 높이" },
     "header-mobile": { "$type": "dimension", "$value": "{primitive.size.64}", "$description": "휴대폰 머리 줄 높이" },
+    "photo": {
+      "detail": { "$type": "dimension", "$value": "{primitive.size.88}", "$description": "상세 맨 위 상품 사진 상자(정사각). 결정표 I, 2026-12-24" },
+      "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.72}", "$description": "휴대폰 상세 맨 위 상품 사진 상자(정사각). 결정표 I, 2026-12-24" }
+    },
     "icon": {
       "sm": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "작은 아이콘. 검색 칸, 체크, 정상 표시, 마감 시각" },
       "md": { "$type": "dimension", "$value": "{primitive.size.18}", "$description": "메뉴 아이콘, 기기·연결 아이콘" },
