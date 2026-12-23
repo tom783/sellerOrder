@@ -11,6 +11,13 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   delete schemas.HomeProductDispatch;
   delete schemas.HomeDispatchRow.allOf;
   delete schemas.HomeDispatchRow.properties.sendMode;
+  delete schemas.HomeDispatchRow.properties.deliveryMethod;
+  schemas.HomeDispatchRow.properties.batch = { $ref: "#/components/schemas/Batch" };
+  delete schemas.HomeDispatchBatch;
+  delete schemas.HomeSummary.properties.reviewSendOrderCount;
+  delete schemas.HomeDispatchPage.properties.reviewSendOrderCount;
+  delete schemas.HomeSummary.properties.unknownSendOrderCount;
+  delete schemas.HomeDispatchPage.properties.unknownSendOrderCount;
   api.paths["/products"].get.parameters = api.paths["/products"].get.parameters.filter((param: { name?: string }) => param.name !== "dispatchOrder");
   const summary = schemas.HomeSummary;
   delete summary.properties.taskCheckState;

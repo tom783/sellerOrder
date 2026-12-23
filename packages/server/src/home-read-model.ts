@@ -10,8 +10,9 @@ export interface HomeTaskEvidence {
   affectedIds: readonly string[];
 }
 export interface HomeDispatchFact {
-  batch: S["Batch"];
+  batch: S["HomeDispatchBatch"];
   sendMode: "review" | "automatic" | "unknown";
+  deliveryMethod: "system" | "manual_file" | "self" | "unknown";
   orders: readonly { id: string; productId: string | null; included: boolean; moved: boolean }[];
 }
 export interface HomeReadInput {
@@ -49,7 +50,7 @@ const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | 
 export class HomeReadModel {
   readonly input: HomeReadInput;
   readonly tasks: readonly S["HomeTask"][];
-  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[] }[];
+  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orderIds: readonly string[] }[];
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     this.input = structuredClone(input);
@@ -77,8 +78,8 @@ export class HomeReadModel {
     const date = kstDate(input.asOf);
     this.dispatches = input.dispatches.filter(fact => fact.batch.state !== "취소됨" && kstDate(fact.batch.scheduledAt) === date).map(fact => {
       const included = fact.orders.filter(order => order.included && !order.moved);
-      return { row: { batch: structuredClone(fact.batch), includedOrderCount: new Set(included.map(order => order.id)).size, deliveryState: fact.batch.deliveredAt === null ? "to_send" as const : "sent" as const, sendMode: fact.sendMode },
-        productIds: [...new Set(included.flatMap(order => order.productId === null ? [] : [order.productId]))] };
+      return { row: { batch: structuredClone(fact.batch), includedOrderCount: new Set(included.map(order => order.id)).size, deliveryState: fact.batch.deliveredAt === null ? "to_send" as const : "sent" as const, sendMode: fact.sendMode, deliveryMethod: fact.deliveryMethod },
+        productIds: [...new Set(included.flatMap(order => order.productId === null ? [] : [order.productId]))], orderIds: [...new Set(included.map(order => order.id))] };
     }).sort((a, b) => Date.parse(a.row.batch.scheduledAt) - Date.parse(b.row.batch.scheduledAt) || unicodeScalarCompare(a.row.batch.id, b.row.batch.id));
   }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {
@@ -86,6 +87,23 @@ export class HomeReadModel {
   }
   productMembership(filter: S["HomeFilter"]): ReadonlySet<string> {
     return new Set(filter === "today_dispatch" ? this.dispatches.flatMap(fact => fact.productIds) : this.taskRows(filter).flatMap(row => row.products.map(product => product.productId)));
+  }
+  reviewSendOrderCount(): S["CountObservation"] {
+    const { input } = this;
+    if (input.dispatchCoverage !== "complete") return observation(input.dispatchCoverage, 0, input.dispatchAsOf, input.dispatchStale);
+    let total = 0;
+    for (const { row } of this.dispatches) {
+      if (row.deliveryState === "sent" || row.batch.state !== "검토대기" || row.includedOrderCount === 0 || row.sendMode !== "review" || row.deliveryMethod !== "system") continue;
+      total += row.includedOrderCount;
+      if (!Number.isSafeInteger(total)) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+    }
+    return observation("complete", total, input.dispatchAsOf, input.dispatchStale);
+  }
+  unknownSendOrderCount(): S["CountObservation"] {
+    const { input } = this;
+    if (input.dispatchCoverage !== "complete") return observation(input.dispatchCoverage, 0, input.dispatchAsOf, input.dispatchStale);
+    const ids = new Set(this.dispatches.filter(({ row }) => row.deliveryState === "to_send" && row.deliveryMethod !== "self" && (row.sendMode === "unknown" || row.deliveryMethod === "unknown")).flatMap(({ orderIds }) => orderIds));
+    return observation("complete", ids.size, input.dispatchAsOf, input.dispatchStale);
   }
   summary(): S["HomeSummary"] {
     const { input } = this;

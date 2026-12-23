@@ -22,20 +22,34 @@ function checkSchema(name: string, value: unknown) {
   expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
 }
 
-async function markDelivered(batch: string) {
+async function markDelivered(batch: string, seller = owner) {
   await pg.setup.query("BEGIN");
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
-    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [seller.sellerId, seller.userId]);
     const at: Date = (await pg.setup.query("SELECT date_trunc('milliseconds',transaction_timestamp()) AS at")).rows[0].at;
     await pg.setup.query("UPDATE purchase_orders SET scheduled_at=(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+interval '1 day' - interval '1 millisecond', frozen_at=$2 WHERE id=$1", [batch, at]);
     for (const [transition, from, to] of [["TRN-PO-01", "차수열림", "전송전확인"], ["TRN-PO-03", "전송전확인", "전송중"], ["TRN-PO-06", "전송중", "전달됨"]]) {
       const row = (await pg.setup.query("UPDATE purchase_orders SET state=$1,version=version+1 WHERE id=$2 RETURNING version", [to, batch])).rows[0];
-      const event = (await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,$3,$4,$5,$6,'system',$7,'합성',$8) RETURNING id", [owner.sellerId, batch, transition, from, to, row.version, at, randomUUID()])).rows[0].id;
+      const event = (await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,$3,$4,$5,$6,'system',$7,'합성',$8) RETURNING id", [seller.sellerId, batch, transition, from, to, row.version, at, randomUUID()])).rows[0].id;
       if (to === "전달됨") {
-        const attempt = (await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'manual','합성',$3,'seller_mark',$4) RETURNING id", [owner.sellerId, batch, randomUUID(), at])).rows[0].id;
+        const attempt = (await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'manual','합성',$3,'seller_mark',$4) RETURNING id", [seller.sellerId, batch, randomUUID(), at])).rows[0].id;
         await pg.setup.query("UPDATE purchase_orders SET delivered_at=$2,delivery_evidence_event_id=$3,delivery_attempt_id=$4 WHERE id=$1", [batch, at, event, attempt]);
       }
+    }
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
+async function markReview(seller: typeof owner, batch: string, mode: string, channel: string) {
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [seller.sellerId, seller.userId]);
+    const at: Date = (await pg.setup.query("SELECT date_trunc('milliseconds',transaction_timestamp()) AS at")).rows[0].at;
+    await pg.setup.query("UPDATE purchase_orders SET mode_snapshot=$2,channel_snapshot=$3 WHERE id=$1", [batch, mode, channel]);
+    for (const [transition, from, to] of [["TRN-PO-01", "차수열림", "전송전확인"], ["TRN-PO-02", "전송전확인", "검토대기"]]) {
+      const row = (await pg.setup.query("UPDATE purchase_orders SET state=$1,version=version+1 WHERE id=$2 RETURNING version", [to, batch])).rows[0];
+      await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,$3,$4,$5,$6,'system',$7,'합성',$8)", [seller.sellerId, batch, transition, from, to, row.version, at, randomUUID()]);
     }
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
@@ -105,12 +119,91 @@ describe("T277-122 실제 HTTP와 격리 PostgreSQL 오늘 발주", () => {
     const third = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${before.snapshot}&cursor=${second.nextCursor}&limit=1`, isolated.token);
     const modes = (page: S["HomeDispatchPage"]) => Object.fromEntries(page.items.map(row => [row.batch.id, row.sendMode]));
     expect({ ...modes(before), ...modes(second), ...modes(third) }).toEqual({ [review.batch]: "review", [automatic.batch]: "automatic", [unknown.batch]: "unknown" });
+    const summary = await get<S["HomeSummary"]>(`/home/summary?homeSnapshot=${before.snapshot}`, isolated.token);
+    expect(summary.reviewSendOrderCount).toMatchObject({ state: "known", value: 0 });
+    expect(summary.unknownSendOrderCount).toMatchObject({ state: "known", value: 1 });
+    for (const page of [before, second, third]) {
+      expect(page.reviewSendOrderCount).toEqual(summary.reviewSendOrderCount);
+      expect(page.unknownSendOrderCount).toEqual(summary.unknownSendOrderCount);
+      expect(page.items[0]!.deliveryMethod).toBe("manual_file");
+    }
     await pg.setup.query("UPDATE suppliers SET send_mode='automatic' WHERE id=ANY($1::uuid[])", [[review.supplier, automatic.supplier, unknown.supplier]]);
     const after = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${before.snapshot}&limit=1`, isolated.token);
     const afterSecond = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${before.snapshot}&cursor=${after.nextCursor}&limit=1`, isolated.token);
     const afterThird = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${before.snapshot}&cursor=${afterSecond.nextCursor}&limit=1`, isolated.token);
     expect([modes(after), modes(afterSecond), modes(afterThird)]).toEqual([modes(before), modes(second), modes(third)]);
     [after, afterSecond, afterThird].forEach(page => checkSchema("HomeDispatchPage", page));
+  });
+  it("검토 14·자동 6과 직접 파일·미확인·자체 출고를 전체 snapshot에서 구분한다", async () => {
+    const seller = await pg.owner("버튼 집계 판매자"), products = await seedReadProvider(pg, seller, 20);
+    const seed = (start: number, end: number) => seedTodayDispatch(pg, seller, { ...products, optionIds: products.optionIds.slice(start, end) });
+    const first = await seed(0, 7), second = await seed(7, 14), automatic = await seed(14, 20);
+    await markReview(seller, first.batch, "review", "trade_link");
+    await markReview(seller, second.batch, "review", "trade_link");
+    await markReview(seller, automatic.batch, "automatic", "trade_link");
+    const initial = await get<S["HomeSummary"]>("/home/summary", seller.token);
+    expect(initial.todayDispatch).toMatchObject({ total: 20, toSend: 20, sent: 0 });
+    expect(initial.reviewSendOrderCount).toMatchObject({ state: "known", value: 14 });
+    const walk = async (snapshot: string, expected: number, unknown: number) => {
+      let cursor: string | null = null; const rows: S["HomeDispatchRow"][] = [];
+      do {
+        const page: S["HomeDispatchPage"] = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${snapshot}&limit=1${cursor ? `&cursor=${cursor}` : ""}`, seller.token);
+        checkSchema("HomeDispatchPage", page);
+        expect(page.reviewSendOrderCount!.value).toBe(expected); expect(page.unknownSendOrderCount!.value).toBe(unknown); rows.push(...page.items); cursor = page.nextCursor;
+      } while (cursor);
+      return rows;
+    };
+    const initialRows = await walk(initial.snapshot, 14, 0);
+    expect(initialRows).toHaveLength(3); expect(initialRows.every(row => row.deliveryMethod === "system" && row.batch.channel === "trade_link")).toBe(true);
+    const file = await seed(0, 1); await markReview(seller, file.batch, "review", "manual");
+    const current = await get<S["HomeSummary"]>("/home/summary", seller.token);
+    expect(current.todayDispatch.total).toBe(21); expect(current.reviewSendOrderCount).toMatchObject({ state: "known", value: 14 });
+    const withFile = await walk(current.snapshot, 14, 0);
+    expect(withFile.find(row => row.batch.id === file.batch)).toMatchObject({ deliveryMethod: "manual_file", batch: { channel: "manual" } });
+    expect(await walk(initial.snapshot, 14, 0)).toHaveLength(3);
+    const legacy = await seed(0, 1); await markReview(seller, legacy.batch, "review", "portal");
+    const uncertain = await get<S["HomeSummary"]>("/home/summary", seller.token);
+    expect(uncertain.reviewSendOrderCount).toMatchObject({ state: "known", value: 14 });
+    expect(uncertain.unknownSendOrderCount).toMatchObject({ state: "known", value: 1 });
+    expect(uncertain.todayDispatch).toMatchObject({ total: 22, toSend: 22 });
+    const withLegacy = await walk(uncertain.snapshot, 14, 1);
+    expect(withLegacy.find(row => row.batch.id === legacy.batch)).toMatchObject({ deliveryMethod: "unknown", batch: { channel: "unknown" } });
+    for (const channel of ["portal_notification", "email_file", "supplier_platform", "kakao_link", "kakao_excel"]) {
+      await pg.setup.query("UPDATE purchase_orders SET channel_snapshot=$2 WHERE id=$1", [legacy.batch, channel]);
+      const sameSnapshot = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${uncertain.snapshot}&limit=100`, seller.token);
+      expect(sameSnapshot.items.find(row => row.batch.id === legacy.batch)).toMatchObject({ deliveryMethod: "unknown", batch: { channel } });
+      checkSchema("HomeDispatchPage", sameSnapshot);
+    }
+    // The current schema permits this mutation before freeze; R215 explicitly keeps
+    // this limitation visible until the follow-up switches to a frozen read field.
+    await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='manual' WHERE id=$1", [legacy.batch]);
+    const changed = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${uncertain.snapshot}&limit=100`, seller.token);
+    expect(changed.reviewSendOrderCount).toMatchObject({ state: "known", value: 14 });
+    expect(changed.unknownSendOrderCount).toMatchObject({ state: "known", value: 0 });
+    await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='portal' WHERE id=$1", [legacy.batch]);
+    const self = await seed(0, 1); await markReview(seller, self.batch, "review", "self");
+    const selfSummary = await get<S["HomeSummary"]>("/home/summary", seller.token);
+    expect(selfSummary.todayDispatch).toMatchObject({ total: 22, toSend: 22, sent: 0 });
+    expect(selfSummary.reviewSendOrderCount).toMatchObject({ state: "known", value: 14 });
+    expect(selfSummary.unknownSendOrderCount).toMatchObject({ state: "known", value: 1 });
+    const selfRows = await walk(selfSummary.snapshot, 14, 1);
+    expect(selfRows.some(row => row.batch.id === self.batch)).toBe(false);
+    const list = await get<S["ProductPage"]>(`/products?homeFilter=today_dispatch&dispatchOrder=priority&homeSnapshot=${selfSummary.snapshot}&limit=100`, seller.token);
+    expect(list.items.reduce((sum, row) => sum + row.homeDispatch!.counts.total!, 0)).toBe(22);
+    expect(list.items.find(row => row.id === products.productIds[0])!.homeDispatch!.counts.total).toBe(3);
+    const selfOnlySeller = await pg.owner("자체 출고만 있는 판매자"), selfOnlyProducts = await seedReadProvider(pg, selfOnlySeller);
+    const selfOnly = await seedTodayDispatch(pg, selfOnlySeller, selfOnlyProducts);
+    await markReview(selfOnlySeller, selfOnly.batch, "review", "self");
+    const selfSent = await seedTodayDispatch(pg, selfOnlySeller, selfOnlyProducts);
+    await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [selfSent.batch]);
+    await markDelivered(selfSent.batch, selfOnlySeller);
+    const selfOnlySummary = await get<S["HomeSummary"]>("/home/summary", selfOnlySeller.token);
+    expect(selfOnlySummary.todayDispatch).toMatchObject({ total: 0, toSend: 0, sent: 0 });
+    expect(selfOnlySummary.reviewSendOrderCount!.value).toBe(0); expect(selfOnlySummary.unknownSendOrderCount!.value).toBe(0);
+    const selfOnlyPage = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${selfOnlySummary.snapshot}`, selfOnlySeller.token);
+    expect(selfOnlyPage.items).toEqual([]);
+    const selfOnlyList = await get<S["ProductPage"]>(`/products?homeFilter=today_dispatch&dispatchOrder=priority&homeSnapshot=${selfOnlySummary.snapshot}`, selfOnlySeller.token);
+    expect(selfOnlyList.items).toEqual([]); expect(selfOnlyList.homeSelection!.total.value).toBe(0);
   });
   it("포함 주문의 옵션이 없으면 전체 건수는 유지하고 상품 모집단을 부분 확인으로 낮춘다", async () => {
     const isolated = await pg.owner("연결 누락 시험 판매자"), one = await seedReadProvider(pg, isolated, 2);
@@ -140,5 +233,7 @@ describe("T277-122 실제 HTTP와 격리 PostgreSQL 오늘 발주", () => {
     const empty = await pg.owner("빈 오늘 발주 판매자"); await seedReadProvider(pg, empty);
     const page = await get<S["ProductPage"]>("/products?homeFilter=today_dispatch&dispatchOrder=priority", empty.token);
     expect(page.items).toEqual([]); expect(page.homeSelection!.total.value).toBe(0); expect(page.hasMore).toBe(false);
+    const emptySummary = await get<S["HomeSummary"]>("/home/summary", empty.token);
+    expect(emptySummary.reviewSendOrderCount).toMatchObject({ state: "known", value: 0 });
   });
 });

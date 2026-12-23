@@ -310,7 +310,7 @@ export interface components {
             nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다. */
             workSortRevenue?: components["schemas"]["Revenue"];
-            /** @description homeFilter=today_dispatch의 각 상품에서 필수. 다른 조회에서는 생략한다. */
+            /** @description homeFilter=today_dispatch의 각 상품에서 필수. 자체 출고 차수는 제외하며 다른 조회에서는 생략한다. */
             homeDispatch?: components["schemas"]["HomeProductDispatch"];
             lastCheckedAt: string | null;
             stale: boolean;
@@ -382,7 +382,7 @@ export interface components {
             /** Format: date-time */
             asOf: string;
         } & unknown;
-        /** @description 동일 homeSnapshot의 상품별 차수 포함 상품주문 수. 보관 상품을 포함한다. 상품 매핑이 빠진 포함 주문은 전체 차수 합계에는 남기고 목록 coverage를 partial로 한다. */
+        /** @description 동일 homeSnapshot의 상품별 차수 포함 상품주문 수. 자체 출고 차수는 오늘 발주의 총수·보낼/보냄·상품 및 차수 목록 전체에서 제외하고 보관 상품은 포함한다. 상품 매핑이 빠진 포함 주문은 전체 차수 합계에는 남기고 목록 coverage를 partial로 한다. */
         HomeProductDispatch: {
             counts: components["schemas"]["TodayDispatchCounts"];
             /** @description 오늘 발주 표시줄의 고정 최근30일 판매 금액. 현재 공급 전에는 모든 줄에서 null이며 기존 표시 기간 Revenue와 다르다. */
@@ -904,6 +904,10 @@ export interface components {
             unrelatedUrgent: components["schemas"]["CountObservation"];
             unrelatedRemaining: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
+            /** @description 보낼 차수 중 방식 또는 경로 미확인인 고유 상품주문 수. 자체 출고는 제외하며 수집 미확인은 값 없음이다. 새 공급자는 필수다. */
+            unknownSendOrderCount?: components["schemas"]["CountObservation"];
+            /** @description 검토대기·review·system 차수의 포함 상품주문 전체 수. 미확인 차수는 제외하고 확인된 합을 반환한다. 수집 미확인은 값 없음이며 확인된0과 다르다. 같은 homeSnapshot 차수 전체에서 계산한다. 새 공급자는 필수다. */
+            reviewSendOrderCount?: components["schemas"]["CountObservation"];
             connectionSummary: components["schemas"]["ListingConnectionSummary"];
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
@@ -1256,10 +1260,14 @@ export interface components {
             /** @description 오늘 대상 차수 수. 상품주문 수는 todayDispatch로 따로 반환한다. */
             total: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
+            /** @description 보낼 차수 중 방식 또는 경로 미확인인 고유 상품주문 수. 자체 출고는 제외하며 수집 미확인은 값 없음이다. 새 공급자는 필수다. */
+            unknownSendOrderCount?: components["schemas"]["CountObservation"];
+            /** @description HomeSummary와 같은 전체 snapshot의 버튼 대상 상품주문 수. 페이지와 독립이며 미확인은 값 없음이다. 새 공급자는 필수다. */
+            reviewSendOrderCount?: components["schemas"]["CountObservation"];
         } & unknown;
         /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. to_send의 표시 시각은 scheduledAt, sent는 deliveredAt이며 공급처 확인 시각과 다르다. 펼친 보낸 차수는 supplierId·supplierName·deliveredAt·includedOrderCount를 쓴다. includedOrderCount는 같은 snapshot의 해당 차수에서 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. 현재 유효한 전달 성공은 재전송 대기라도 sent다. */
         HomeDispatchRow: {
-            batch: components["schemas"]["Batch"];
+            batch: components["schemas"]["HomeDispatchBatch"];
             includedOrderCount: number;
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
@@ -1268,7 +1276,39 @@ export interface components {
              * @enum {string}
              */
             sendMode?: "review" | "automatic" | "unknown";
+            /**
+             * @description purchase_orders.channel_snapshot이 trade_link면 system, manual이면 manual_file, self면 self, 그 밖은 unknown이다. 실행 시도 채널이나 현재 공급처 설정을 사용하지 않는다. 자체 출고는 R216에 따라 오늘 발주 차수 모집단에서 제외한다. 현재 원본은 동결 전 변경될 수 있어 같은 homeSnapshot에서도 이 값과 합계가 바뀔 수 있으며 읽기 snapshot 전환은 후속 작업이다. 새 공급자는 필수다.
+             * @enum {string}
+             */
+            deliveryMethod?: "system" | "manual_file" | "self" | "unknown";
         } & unknown;
+        /** @description 기존 Batch의 홈 전용 투영. 기존 channel 값의 의미는 유지하며 새 원천값은 이 응답에만 표현한다. */
+        HomeDispatchBatch: {
+            id: components["schemas"]["Batch"]["id"];
+            revision: components["schemas"]["Batch"]["revision"];
+            supplierId: components["schemas"]["Batch"]["supplierId"];
+            supplierName: components["schemas"]["Batch"]["supplierName"];
+            scheduledAt: components["schemas"]["Batch"]["scheduledAt"];
+            state: components["schemas"]["Batch"]["state"];
+            /**
+             * @description 홈 차수 읽기에서만 저장된 trade_link·self를 추가하고 기존 열거 밖의 값은 unknown이다. 기존 Batch.channel은 변경하지 않는다.
+             * @enum {string}
+             */
+            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual" | "trade_link" | "self" | "unknown";
+            includedCount: components["schemas"]["Batch"]["includedCount"];
+            excludedCount: components["schemas"]["Batch"]["excludedCount"];
+            lines: components["schemas"]["Batch"]["lines"];
+            confirmationDueAt: components["schemas"]["Batch"]["confirmationDueAt"];
+            deliveredAt: components["schemas"]["Batch"]["deliveredAt"];
+            confirmedAt: components["schemas"]["Batch"]["confirmedAt"];
+            lockedAt: components["schemas"]["Batch"]["lockedAt"];
+            expiresAt: components["schemas"]["Batch"]["expiresAt"];
+            previewFileId: components["schemas"]["Batch"]["previewFileId"];
+            deliveryEvidence: components["schemas"]["Batch"]["deliveryEvidence"];
+            previewBatchRevision: components["schemas"]["Batch"]["previewBatchRevision"];
+            previewTemplateSelection?: components["schemas"]["Batch"]["previewTemplateSelection"];
+            frozenTemplateSelection?: components["schemas"]["Batch"]["frozenTemplateSelection"];
+        };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {
             items: components["schemas"]["HomeProductSalesRow"][];

@@ -82,7 +82,7 @@ export const dispatchRows: S["HomeDispatchRow"][] = Array.from({ length: 125 }, 
     state: i % 2 === 0 ? "차수열림" : "전달됨", channel: "manual", includedCount: 2, excludedCount: 1, lines: [],
     confirmationDueAt: null, deliveredAt: i % 2 === 0 ? null : asOf, confirmedAt: null, lockedAt: null, expiresAt: null,
     previewFileId: null, deliveryEvidence: i % 2 === 0 ? null : "seller_mark", previewBatchRevision: null },
-  includedOrderCount: 1, deliveryState: i % 2 === 0 ? "to_send" : "sent", sendMode: i % 2 === 0 ? "review" : "automatic",
+  includedOrderCount: 1, deliveryState: i % 2 === 0 ? "to_send" : "sent", sendMode: i % 2 === 0 ? "review" : "automatic", deliveryMethod: "unknown",
 }));
 export const dispatchFacts = [
   ...dispatchRows.map((row, i) => ({ row, seller: "current", permitted: true, orders: [

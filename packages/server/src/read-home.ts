@@ -119,7 +119,7 @@ export class HomeReadRepository {
       fail("typed 대상과 현재 처리 action 원천");
     }
     const period = kstPeriod(facts.asOf), dayFrom = Date.parse(period.to) - 86_400_000, dayTo = Date.parse(period.to);
-    const dispatches = batches.filter(b => b.state !== "취소됨" && b.scheduled_at.getTime() >= dayFrom && b.scheduled_at.getTime() < dayTo);
+    const dispatches = batches.filter(b => b.state !== "취소됨" && b.channel_snapshot !== "self" && b.scheduled_at.getTime() >= dayFrom && b.scheduled_at.getTime() < dayTo);
     const included: HomeFacts["items"] = [];
     for (const batch of dispatches) for (const line of lines.filter(l => l.batch_id === batch.id)) {
       if (included.some(i => i.batch_id === batch.id && i.order_item_id === line.order_item_id)) continue;

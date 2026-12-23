@@ -1970,7 +1970,7 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 ### 오늘 발주와 일관 snapshot
 
-today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포함 상품주문이 하나라도 연관된 상품**이다. 보낼·보냄 모두 포함한다. 기존 TodayDispatchCounts 정의대로 차수 안의 고유 order_item_id를 세고 SKU 전개 행 수·quantity·차수 수를 더하지 않는다. 취소 차수·다음 차수 이월·제외 주문은 membership/수량에서 뺀다. 전달 성공은 상태명으로 추정하지 않고 기존 현재 유효한 delivery 성공 사실/Batch.deliveredAt를 재사용한다. 재전송 대기여도 유효한 과거 성공은 sent에 남는다. todayDispatch.total=toSend+sent다.
+today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포함 상품주문이 하나라도 연관된 상품**이다. 보낼·보냄 모두 포함한다. 기존 TodayDispatchCounts 정의대로 차수 안의 고유 order_item_id를 세고 SKU 전개 행 수·quantity·차수 수를 더하지 않는다. 취소 차수·자체 출고 차수·다음 차수 이월·제외 주문은 membership/수량에서 뺀다(R216). 전달 성공은 상태명으로 추정하지 않고 기존 현재 유효한 delivery 성공 사실/Batch.deliveredAt를 재사용한다. 재전송 대기여도 유효한 과거 성공은 sent에 남는다. todayDispatch.total=toSend+sent다.
 
 **SCR-01 오늘 발주 상품 표시줄 (기획 #145, R203):** `homeFilter=today_dispatch`의 각 `Product.homeDispatch`는 같은 homeSnapshot에서 해당 상품에 속한 차수별 고유 상품주문 수 `counts`와 표시용 `salesAmount`를 제공한다. 보관 상품도 오늘 포함 주문이 있으면 현재 이름으로 포함한다. 다른 상품·할 일·판매 현황 모집단은 바꾸지 않는다. 정상 연결 자료에서 모든 상품의 total 합은 오늘 발주 전체 total과 같고 각 total=toSend+sent다. 포함 상품주문의 판매 옵션이 없으면 총수는 그대로 세고 연결된 줄은 반환하되 상품 목록 coverage를 partial, 전체 상품 수는 미확인으로 반환한다. 없는 상품에 귀속하거나 그 주문을 버리지 않는다.
 
@@ -1980,7 +1980,11 @@ today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포
 
 요약 카드의 `to_send`는 `batch.scheduledAt`을 예정 시각으로, `sent`는 `batch.deliveredAt`을 실제 보낸 시각으로 쓴다. 예정 시각을 실제 시각으로 대체하지 않으며, 실제 보낸 시각은 공급처 확인 시각이 아니다. 접힌 보낸 차수를 펼칠 때 `batch.supplierId`·`batch.supplierName`·`batch.deliveredAt`·`includedOrderCount`를 사용한다. 시각·상태·건수는 같은 homeSnapshot의 차수 근거다.
 
-각 `HomeDispatchRow.sendMode`는 해당 차수의 `purchase_orders.mode_snapshot`에서 읽는다. 정확히 `review` 또는 `automatic`이면 그대로, 그 밖의 값은 `unknown`이다. 공급처의 현재 `send_mode`로 대체하거나 `manual`을 review로 추정하지 않는다. 새 공급자는 모든 차수에 값을 제공하며 구 응답의 생략은 미지원이다. 현재 저장 구현은 발송 동결 전 mode_snapshot의 변경을 차단하지 않고 home 읽기 snapshot에도 이 값을 저장하지 않으므로, 이 값은 현 요청의 읽기이며 페이지 간 불변이라고 보장하지 않는다. R209에 따라 별도 읽기 열을 추가하지 않는다. 생성 직후 원본 고정의 DB 강제는 R210으로 분리하며 첫 차수 생성 제품 코드가 main에 들어가기 전에 선행한다. `이대로 보내기`의 전체 합계 단위와 자동 차수를 받은 보내기 명령의 처리는 기획·쓰기 계약 확정 전이며 이 읽기에서 추정하지 않는다.
+각 `HomeDispatchRow.sendMode`는 해당 차수의 `purchase_orders.mode_snapshot`에서 읽는다. 정확히 `review` 또는 `automatic`이면 그대로, 그 밖의 값은 `unknown`이다. 공급처의 현재 `send_mode`로 대체하거나 `manual`을 review로 추정하지 않는다. 새 공급자는 모든 차수에 값을 제공하며 구 응답의 생략은 미지원이다. 현재 저장 구현은 발송 동결 전 mode_snapshot의 변경을 차단하지 않고 home 읽기 snapshot에도 이 값을 저장하지 않으므로, 이 값은 현 요청의 읽기이며 페이지 간 불변이라고 보장하지 않는다. R209에 따라 별도 읽기 열을 추가하지 않는다. 생성 직후 원본 고정의 DB 강제는 R210으로 분리하며 첫 차수 생성 제품 코드가 main에 들어가기 전에 선행한다.
+
+기획 [#158 병합판](https://github.com/tom783/sellerOrder/pull/158) `3856295`와 R211·R216에 따라 `HomeSummary.reviewSendOrderCount`와 `HomeDispatchPage.reviewSendOrderCount`는 전체 snapshot에서 sent=false인 검토대기 차수 중 `review`·`system`으로 확인된 버튼 대상 **상품주문 수**다. 전송 중·실패·자동·파일 직접 전달·미확인 차수는 버튼 합계에서 뺀다. `unknownSendOrderCount`는 아직 보낼 차수 중 방식 또는 경로 미확인인 상품주문을 전체에서 중복 없이 센 별도 수다. 미확인이 있어도 확인된 버튼 합은 숫자로 제공한다. 두 값 모두 수집 자체가 미확인이면 값 없음이며 확인된 0과 다르다. 차수마다 고유 포함 order_item_id를 쓰고 검색·페이지와 무관하다. 자체 출고 `self`는 오늘 발주 총수·보낼/보냄·상품 목록·차수 목록·두 값에서 제외하며 같은 상품의 외부 발주는 유지한다.
+
+`HomeDispatchRow.deliveryMethod`는 `system`, `manual_file`, `self`, `unknown`으로 기존 Batch.channel과 별도다. R212·R215에 따라 차수의 channel_snapshot이 정확히 trade_link면 system, manual이면 manual_file, self면 self, 그 밖은 unknown이다. 자체 출고는 현재 오늘 발주 모집단에서 제외되므로 차수 목록에 나오지 않는다. 기존 Batch.channel의 열거는 보존하고 홈 차수 전용 Batch 투영에서만 trade_link·self·unknown을 수용한다. 차수의 전달 경로는 발송 확정 뒤 고정되지만 그 전에는 DB가 변경을 허용한다. 현재 읽기 snapshot에 경로가 없어 원본이 바뀌면 같은 homeSnapshot의 전달 경로와 버튼 합계도 바뀔 수 있다. T277-140은 읽기 snapshot 저장을 추가하고 이 API의 전환은 별도 후속 작업이다. 열린 차수의 연결 회수는 거래 연결 저장 후속 범위다. 자동 차수를 받은 보내기 명령의 처리는 아직 확정되지 않았다.
 
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합·정렬 순서(구성원과 순서)만 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한/활성/가림·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 
