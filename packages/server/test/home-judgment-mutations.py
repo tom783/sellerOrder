@@ -13,9 +13,12 @@ variants = {
     "미룸 순위 무시": ("read-snapshot.ts", 't.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', 'false && t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', "미룸"),
     "근거 순서 무시": ("read-home.ts", "].sort((a, b) => a - b).map(index => facts.exceptions[index]!)", "].map(index => facts.exceptions[index]!)", "to deeply equal"),
     "차수 제외 무시": ("read-home.ts", "includedKeys.has(key) || excluded.has(key)", "includedKeys.has(key)", "to deeply equal"),
-    "묶음 영향 누락": ("home-reader.ts", 'if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);', "", "to be 2"),
+    "묶음 영향 누락": ("home-reader.ts", 'if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);', "", "to be 3"),
     "대기 주문 0": ("read-snapshot.ts", "String(new Set(g.members.flatMap(m => [...waitingByListing.get(m.id) ?? []])).size)", '"0"', "to be 1"),
     "매칭필요 무시": ("read-home.ts", "item?.listing_id && matchingItems.has(item.id)", "item?.listing_id", "to deeply equal"),
+    "제외 적용 시각 무시": ("read-home.ts", "exclusions.filter(e => e.applies_to_membership)", "exclusions", "to deeply equal"),
+    "취소 차수 오늘 포함": ("read-home.ts", 'b.state !== "취소됨" && b.scheduled_at.getTime()', 'b.scheduled_at.getTime()', "to be false"),
+    "차수 안 중복 줄 허용": ("read-home.ts", "includedKeys.has(key) || excluded.has(key)", "excluded.has(key)", "to deeply equal"),
 }
 if not os.environ.get("DATABASE_URL"):
     raise SystemExit("격리 PostgreSQL 17 DATABASE_URL이 필요합니다")
