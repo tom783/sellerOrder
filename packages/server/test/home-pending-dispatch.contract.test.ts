@@ -23,7 +23,7 @@ const summary = { date: "2026-12-24", state: "known", asOf, pendingBatchCount: 3
 const preview = { products: [{ productId: "a", name: "가", orderCount: 3 }, { productId: "b", name: "나", orderCount: 2 },
   { productId: "c", name: "다", orderCount: 1 }], remainingProductCount: 0, remainingOrderCount: 0 };
 const batch = { id: "batch", supplierId: "supplier", supplierName: "공급처", scheduledAt: "2026-12-23T07:00:00Z",
-  deliveredAt: null, mode: "review", route: "manual", fileReceived: true, daysOverdue: 1,
+  deliveredAt: null, mode: "review", route: "manual", fileReceived: null, daysOverdue: 1,
   group: "overdue", includedOrderCount: 6, productPreview: preview };
 
 describe("보낼 발주 계약 초안", () => {
@@ -38,6 +38,8 @@ describe("보낼 발주 계약 초안", () => {
   });
   it("세 상품을 모두 보이고 넷 이상이면 두 상품과 나머지만 싣는다", () => {
     check("HomeDispatchRow", batch);
+    check("HomeDispatchRow", { ...batch, fileReceived: true }, false);
+    check("HomeDispatchRow", { ...batch, fileReceived: false }, false);
     const four = { products: preview.products.slice(0, 2), remainingProductCount: 2, remainingOrderCount: 2 };
     check("HomeDispatchProductPreview", four);
     check("HomeDispatchProductPreview", { ...four, products: preview.products }, false);

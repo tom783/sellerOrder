@@ -2042,15 +2042,17 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 `HomeSummary.pendingDispatch`와 `HomeDispatchPage.pendingDispatch`는 같은 snapshot의 전체다. `pendingBatchCount`는 예정일이 KST 오늘 이하이고 남은 상품주문이 하나 이상인 검토·파일 직접 전달·전달 실패 재전송 발주서 수다. `pendingOrderCount`는 그 발주서의 **남은 고유 상품주문 수**이고 수량이나 `Dashboard.counts.todayDispatch.toSend`가 아니다. 기간 제한이 없으며 제외·이월·전달 전 취소 주문을 뺀다. `overdueBatchCount`는 KST 예정일이 지난 장 수, `automaticBatchCount`와 `automaticOrderCount`는 같은 날짜 범위의 자동 차수와 주문 수다. `sendButtonBatchCount`는 이대로 보내기 대상 장 수로 자동과 파일 직접 전달을 뺀다. `sentTodayOrderCount`는 실제로 전달한 날이 KST 오늘인 주문 수다. 어제 전달한 차수가 오늘 재전송에 실패해도 오늘 보낸 주문으로 세지 않는다. 자체 출고와 취소 차수는 모든 목록·집계·버튼에서 제외하며 확인 안 된 전달 경로는 별도 `unknownRouteBatchCount`로 둔다. 사업자명 없이 자동 발주를 보낸다는 가상의 건수는 만들지 않는다.
 
-발주서 목록은 KST 오늘 이하의 보낼·자동, 미래 미발송, 실제 KST 오늘 전달, 경로 미확인을 제공한다. `HomeDispatchRow`는 공급처, 저장된 예정 시각, 실제 전달 시각, 생성 때 고정된 `mode_snapshot`, 경로, 파일 수령 여부, 경과일과 포함 상품주문 수를 준다. 경과일은 예정일과 기준일의 KST 달력 날짜 차이이며 미래 또는 확인 불가에는 null이다. `fileReceived=true`일 때 빼기를 숨기고, 미확인은 false로 간주하지 않는다. 보낼 발주와 오늘 보낸 발주에 같은 차수가 동시에 해당할 가능성을 보존하고 두 집계의 목적과 기준은 각각 적용한다. 상세는 권한을 재확인하는 `getBatch`로 읽는다. 목록에 최대 5,000개인 `Batch.lines`를 싣지 않는다.
+발주서 목록은 KST 오늘 이하의 보낼·자동, 미래 미발송, 실제 KST 오늘 전달, 경로 미확인을 제공한다. `HomeDispatchRow`는 공급처, 저장된 예정 시각, 실제 전달 시각, 생성 때 고정된 `mode_snapshot`, 경로, 파일 수령 여부, 경과일과 포함 상품주문 수를 준다. 경과일은 예정일과 기준일의 KST 달력 날짜 차이이며 미래 또는 확인 불가에는 null이다. R289에 따라 모든 경로에서 `fileReceived=null`을 반환하고 빼기를 제공하지 않는다. 구형 `file_downloaded_at`은 사용하지 않으며 실제 수령 기록과 빼기 제한 연동은 T277-188에서 한다. 보낼 발주와 오늘 보낸 발주에 같은 차수가 동시에 해당할 가능성을 보존하고 두 집계의 목적과 기준은 각각 적용한다. 상세는 권한을 재확인하는 `getBatch`로 읽는다. 목록에 최대 5,000개인 `Batch.lines`를 싣지 않는다.
 
 `productPreview`는 밀린 발주와 오늘 보낼 발주에만 제공한다. 같은 상품의 옵션은 한 줄로 합산하고 포함된 고유 상품주문 수 내림차순, 동률이면 이름순이다. 세 상품까지 전부, 네 상품 이상이면 두 줄과 나머지 상품·주문 수를 준다. 줄과 나머지 주문 수 합은 발주서의 `includedOrderCount`와 같다. 자동·미래·오늘 보낸 차수에는 null이다.
 
 `homeFilter=today_dispatch`는 wire 이름만 유지한다. 오늘 이하 미발송 발주가 든 상품을 보관 여부와 함께 반환하고 `pendingDispatch`에 보낼 주문 수·자동 주문 수·그룹을 준다. 그룹은 밀림 → 오늘 보낼 발주 → 자동 순이고 복수 그룹 상품은 앞 그룹에 한 번만 나온다. T277-95 제공 전 그룹 안은 이름순이다. 검색·기존 필터 없는 모든 상품의 보낼 주문 수 합이 요약 `pendingOrderCount`와 같다. `dispatchGroups`의 각 값은 같은 snapshot의 해당 그룹을 마지막 줄까지 읽었는지 나타내며 그룹 수를 표시하지 않는다. 상품별 수는 현재 페이지 합산으로 만들지 않는다.
 
-`listHomeTasks?view=rows`는 보낼 발주를 별도 줄과 `pending_dispatch` 그룹으로 제공한다. 선택된 전체·먼저·남은 조건에 맞는 발주서만 예정 시각순으로 정렬하고 세 줄 뒤를 접되 한 장만 남으면 접지 않는다. 검색에 맞은 줄과 선택 발주서는 접지 않는다. `dispatchFold`는 페이지를 모두 읽지 않아도 접힌 장 수·밀린 장 수·가장 이른 시각·시각 동일 여부·긴급 포함 여부를 제공한다. 기본 `expandDispatch=false`에서는 접힌 줄을 items에서 빼고 true에서는 다시 포함한다. 검색·선택 조건과 `selectedBatchId`·`expandDispatch`는 cursor 범위에 결합한다. 확인하지 못하면 null이고 확인된 접힘 없음은 장 수 0이다. 발주 파일을 받은 기록이 있으면 빼기를 숨긴다.
+`listHomeTasks?view=rows` 계약은 보낼 발주를 별도 줄과 `pending_dispatch` 그룹으로 제공한다. 실제 조회와 접기 구현은 T277-132다. 선택된 전체·먼저·남은 조건에 맞는 발주서만 예정 시각순으로 정렬하고 세 줄 뒤를 접되 한 장만 남으면 접지 않는다. 검색에 맞은 줄과 선택 발주서는 접지 않는다. `dispatchFold`는 페이지를 모두 읽지 않아도 접힌 장 수·밀린 장 수·가장 이른 시각·시각 동일 여부·긴급 포함 여부를 제공한다. 기본 `expandDispatch=false`에서는 접힌 줄을 items에서 빼고 true에서는 다시 포함한다. 검색·선택 조건과 `selectedBatchId`·`expandDispatch`는 cursor 범위에 결합한다. 확인하지 못하면 null이고 확인된 접힘 없음은 장 수 0이다. R289에 따라 수령 여부가 null인 동안은 빼기를 제공하지 않는다.
 
 확인에 실패한 발주 요약은 state=uncollected와 null 값이며 예전 성공값을 재사용하지 않는다. 판매처에서 새 주문을 못 가져온 경우는 발주 읽기 자체의 실패와 다르다. `failedSources`에 판매처 식별자·이름·마지막 수집 시각(확인 불가는 null)을 주고 이번에 확인한 내부 주문으로 계속 집계한다. 기존의 `CountObservation` 과거 snapshot 허용 규칙은 이 새 발주 요약에 적용하지 않는다. 동일 snapshot의 집합·합계는 페이지를 넘겨 고정하며 새로 확인에 실패하면 과거 발주 행을 내보내지 않는다.
+
+R289에 따라 재고·거래처 품절·공급 상품 재확인은 계약만 두고 데이터가 없다는 이유로 0건이라 주장하지 않는다(T277-189). 가운데 `view=rows`의 실제 조회와 접기는 T277-132에서 구현한다. 보낼 발주의 확인 범위는 이 재고 확인과 독립이다.
 
 공급 상품 할 일은 한 판매 옵션에서 연결 해제 → 공급 상품 재확인 → 거래처 품절 순으로 하나만 열린다. `supply_product_reconfirmation`은 내 재고의 `inventory_reconfirmation`과 다르다. 내 재고 재확인·불일치·안전재고 부족은 거래처 품절과 따로 세며 내 재고 품절과 거래처 품절이 함께면 한 건에 두 `stockCauses`를 준다. 발주 준비 안 됨 대상에서도 공급 상품 재확인 옵션을 제외한다.
 

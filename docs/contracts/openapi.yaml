@@ -34469,7 +34469,7 @@ components:
         deliveredAt: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
         mode: {type: [string, 'null'], enum: [review, automatic, null], description: 차수 생성 때 고정된 mode_snapshot의 실효 구분. 확인하지 못하면 null이다.}
         route: {type: string, enum: [trade_link, manual, unknown], description: manual은 파일로 직접 전달한다. self는 이 목록에 없다.}
-        fileReceived: {type: [boolean, 'null'], description: 파일을 받은 적이 있으면 true로 빼기를 숨긴다. 모르면 null이다.}
+        fileReceived: {type: 'null', description: R289에 따라 전달 경로와 관계없이 null. null이면 빼기를 제공하지 않으며 구형 file_downloaded_at은 쓰지 않는다. 실제 수령 기록은 T277-188에서 연동한다.}
         daysOverdue: {type: [integer, 'null'], minimum: 0, description: 저장된 예정일 다음 날부터 한국 달력 날짜 차이. 예정일 이전이나 확인 불가는 null이다. 미래 발주 파일 수령일 기준은 저장 계약 이후 추가한다.}
         group: {type: string, enum: [overdue, today, automatic, future, sent_today, unknown_route]}
         includedOrderCount: {type: integer, minimum: 1, description: 제외·전달 전 취소를 뺀 포함 상품주문의 고유 수}
