@@ -5293,7 +5293,7 @@ G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개�
 | 함수 | 하는 일 |
 |---|---|
 | `so_register_quarantined_file(purpose, object_key, local_temp_ref, content_hash, contains_pii, delete_due_at)` → 파일 ID | `검사중` 행을 만든다. 판매자는 지금 문맥, 시각은 DB가 정한다. 참조는 하나 이상, hash는 소문자 16진수 64자, 기한은 NULL이거나 미래다 |
-| `so_complete_file_inspection(file, object_key, local_temp_ref, content_hash, state, media_type, byte_size, catalog_ref, codes[], paths[])` → 검사 시각 | 등록한 참조·hash가 같은지 보고 최초 결과를 한 번 기록한다. 배열 순서가 `position`이다. 사용가능은 빈 배열과 형식·크기, 거절됨은 1~100개가 필요하다 |
+| `so_complete_file_inspection(file, object_key, local_temp_ref, content_hash, state, media_type, byte_size, catalog_ref, codes[], paths[])` → 검사 시각 | 등록한 참조·hash가 같은지 보고 최초 결과를 한 번 기록한다. 배열 순서가 `position`이다. 사용가능은 빈 배열과 형식·크기, 거절됨은 1~100개가 필요하다. 형식은 100자까지다(API `File.mediaType`과 같음) |
 
 **거부와 서버의 분기.** 문구가 아니라 코드와 제약 이름으로 가른다.
 
