@@ -74,11 +74,13 @@ export class ReadSnapshotRepository {
     const groups = this.source.connectionRows(facts);
     const waiting = await context.tx.selectFrom("order_items as i").innerJoin("fulfillment_runs as f", "f.order_item_id", "i.id")
       .select(["i.id", "i.listing_id"]).where("f.ended_at", "is", null).where("f.state", "in", ["매칭필요", "발주대기"]).execute();
+    const waitingByListing = new Map<string, Set<string>>();
+    for (const item of waiting) if (item.listing_id) { const ids = waitingByListing.get(item.listing_id) ?? new Set<string>(); ids.add(item.id); waitingByListing.set(item.listing_id, ids); }
     const rows = groups.map((g, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
       sales_source_id: g.source.id, key_domain: g.identity.kind === "external_product_id" ? "external_id" as const : "raw_name" as const,
       external_product_id: g.identity.externalProductId,
       representative_listing_id: g.members[0]!.id, display_product_name: g.members[0]!.product_name_raw, option_text: g.identity.optionText, position: String(index + 1),
-      waiting_order_count: String(new Set(waiting.filter(i => g.members.some(m => m.id === i.listing_id)).map(i => i.id)).size),
+      waiting_order_count: String(new Set(g.members.flatMap(m => [...waitingByListing.get(m.id) ?? []])).size),
       members: sql<JsonValue>`${JSON.stringify(g.members.map(m => ({ listing_id: m.id, mapping_state: m.mapping_state })))}::jsonb` }));
     for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_connection_rows").values(batch).execute();
     // This covers the complete current DB group population, not uncollected remote data.
@@ -173,7 +175,7 @@ export class ReadSnapshotRepository {
     } catch (error) { return snapshotError(error); }
   }
 
-  async select(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<SnapshotSelection> {
+  async select(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<SnapshotSelection> {
     const sales = query.operation === "listHomeProductSales", rows = query.operation === "listListingConnectionRows";
     const products = query.operation === "listProducts" && !query.homeFilter && !query.snapshot;
     const namespaceKind = sales ? "product_sales" : rows ? "listing_connection_rows" : products ? "product_list" : "home";
@@ -192,7 +194,7 @@ export class ReadSnapshotRepository {
     } else if (token) {
       ({ root } = await this.lock(context, token, namespaceKind, facts));
     } else {
-      const created = sales ? await this.newSales(context, facts, query) : rows ? await this.connectionRows(context, facts) : products ? await this.newProducts(context, facts, query) : await this.newHome(context, facts);
+      const created = sales ? await this.newSales(context, facts, query) : rows ? await this.connectionRows(context, facts) : products ? await this.newProducts(context, facts, query) : await this.newHome(context, facts, home);
       root = created.root; token = created.token;
       if (!query.from) period = kstPeriod(root.as_of.toISOString());
     }
