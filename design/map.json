@@ -4,7 +4,7 @@
   "blocks": {
     "summary-band": {
       "figma": { "component": null, "node": "571:111" },
-      "variants": { "상태": ["기본", "고름", "빈 값", "로딩", "오류", "가리킴", "초점", "누름", "비활성"] },
+      "variants": { "상태": ["기본", "고름", "빈 값", "로딩", "오류", "가리킴", "초점", "누름"] },
       "code": null
     },
     "business-name": {
