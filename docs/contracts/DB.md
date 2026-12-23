@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.21 판매자 사업자명 확인 보강판
+# sellerOrder DB 계약 — 0.1.0-draft.21 웹 푸시 구독 키·암호화·발송 시도 계약판
 
-> draft.21은 §20.5에 자체 출고 공급처를 외부로 바꿀 때의 사업자명 확인과 새 행의 잠금 제외를 더하고, §12.1의 잠금 순서를 §20.5와 맞췄다(T277-117 후속, 개발 총괄 지시). 문서만 바꿨다.
+> T277-123의 웹 푸시 구독별 VAPID 공개키, 구독 값 암호화, 발송 전 시도 기록은 **§21**이다. 계약만 정했고 migration·코드는 없다. 휴대폰 구독의 API 개방, 자동 재시도, 운영 발송은 닫힌 그대로다. 푸시 전용 KMS 키는 설계 입력이며 오너 승인 전이라 만들지 않았다.
+
+> 같은 draft.21에서 §20.5에 자체 출고 공급처를 외부로 바꿀 때의 사업자명 확인과 새 행의 잠금 제외를 더하고, §12.1의 잠금 순서를 §20.5와 맞췄다(T277-117 후속, 개발 총괄 지시). 문서만 바꿨다.
 
 > T277-117의 판매자 사업자명 저장과 기존 닉네임 분리는 **§20**이다. `sellers.business_name`을 더하고 `sellers.name`의 NOT NULL만 푼다. 상대에게 보이는 판매자 이름의 원본은 이제 `sellers.name`이 아니라 `sellers.business_name`이다. migration 파일과 격리 PG17 시험까지이며, 서버·API 반영과 운영 실행은 포함하지 않는다.
 
@@ -220,7 +222,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `collection_checkpoints` | scope_id,operation_kind,last_complete_until?,page_cursor?,window_from?,window_to?,last_success_at?,last_observed_at? | `(seller_id,scope_id,operation_kind)` UNIQUE. 주문/클레임/상품 cursor 독립. 성공한 범위만 이동. 열린 주문 재조회는 별도 대상 유지 | BR-006·TOSS_AND_PRODUCT_SYNC §1 |
 | `command_receipts` | id,seller_id,actor_type,actor_id,operation_kind,idempotency_key,request_digest,status,response_ref?,received_at,completed_at?,expires_at? | `(seller_id,actor_type,actor_id,operation_kind,idempotency_key)` UNIQUE, 둘 다 NOT NULL. actor_type은 owner/portal_grant/runner_device/public_form. operation_kind=operationId. actor 존재·tenant·대상 범위는 typed 검사(6.1). 동일 key 다른 digest 거부, PII 응답 본문 복제 금지 | C-05·BR-003·013·DB-TX |
 | `state_events`, `outbox_events` | event(id,domain,connection_id?/job_id?/fulfillment_id?/batch_id?/claim_id?/exception_id?/intake_id?/listing_id?/ai_task_id?/device_id?/registration_id?/sale_option_id?,transition_id,from_state,to_state,actor_type,actor_id?,reason_code?,occurred_at,recorded_at,policy_revision,correlation_id); outbox(id,event_id,topic,payload_version,payload_redacted,published_at?,attempts) | domain에 맞는 대상 FK 정확히 하나 CHECK+복합 FK. event_id/topic UNIQUE로 동일 발행 의도 억제. 정책/현재값과 동일 transaction. outbox 발행·소비는 at-least-once | FR-012·DR-010·EVT-001~009·DB-TX |
-| `notifications`, `notification_deliveries` | notification(id,event_id,recipient_user_id,kind,product_id?,order_item_id?,exception_id?,created_at,read_at?); delivery(notification_id,channel,subscription_id?,runner_device_id?,client_event_id,delivered_at?,failure_code?) | 알림 UNIQUE(seller_id,event_id,recipient_user_id,kind). 전달은 notification+채널+대상+client_event_id UNIQUE, 구독/기기 소유자도 일치. web_pc의 SSE·Web Push와 runner_pc는 같은 notification ID. occurredAt는 원 state_events.occurred_at, created_at는 저장 시각. 읽음·해결·전달 분리 | DEC-017·C-04·EVT-007·008 |
+| `notifications`, `notification_deliveries` | notification(id,event_id,recipient_user_id,kind,product_id?,order_item_id?,exception_id?,created_at,read_at?); delivery(notification_id,channel,subscription_id?,runner_device_id?,client_event_id,delivered_at?,failure_code?). 발송 시도 열은 §21.7(migration 예정) | 알림 UNIQUE(seller_id,event_id,recipient_user_id,kind). 전달은 notification+채널+대상+client_event_id UNIQUE, 구독/기기 소유자도 일치. 새 발송 행의 channel은 `web_push` 하나이고(현재 CHECK 없음), SSE는 화면 동기화라 발송 행을 만들지 않는다. 화면과 푸시는 같은 notification ID를 쓴다. delivered_at은 푸시 서비스 접수 시각이며 기기 표시가 아니다. occurredAt는 원 state_events.occurred_at, created_at는 저장 시각. 읽음·해결·전달 분리 | DEC-017·C-04·EVT-007·008 |
 | `image_assets`, `file_assets`, `asset_order_items` | image(id,thumbnail_object_key?,original_url,source_listing_id?,fetched_at?,content_hash?,status); file(id,purpose,object_key?,local_temp_ref?,contains_pii,created_at,delete_due_at?,deleted_at?,content_hash,inspection_state,verified_media_type?,verified_byte_size?,checked_at?); membership(asset_id,order_item_id) | 썸네일·사진·양식·발주서·증거의 객체 참조만. 검사를 마친 객체만 업무 참조에 연결. 실제 형식·바이트 크기와 검사 상태 보관. 원본 주소 인증 query는 제거. 자산 안의 주문 목록으로 정리 기한 계산 | DR-002·003·010·BR-009·DEC-029·DB-IMAGE·R26 |
 
 ### 3.5 복구·쓰기 허가·로컬 명령·공유·사람 확인·공개 입구
@@ -234,7 +236,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `runner_commands` | id, runner_device_id, device_key_generation, recovery_epoch bigint, kind, scope_id?, job_id?, share_attempt_id?, human_check_id?, issued_receipt_id?, issuance_key, state, issued_at, not_after, received_at?, completed_at?, result_code?, retired_at?, retire_reason?, effect_uncertain | kind/state는 기존 4종/pending·received·completed·failed 유지. UNIQUE(seller_id,issuance_key)는 세대 독립 stable identity. 공유는 share_attempt당 활성 한 개 부분 UNIQUE(seller_id,share_attempt_id) WHERE kind가 공유 2종 AND state IN(pending,received) AND retired_at IS NULL. 원 기기/세대/epoch UNIQUE도 조회 보조로 유지. 만료 자체는 index를 해제하지 않음(6.3) | M2·M3·C-02 |
 | `human_checks` | id, job_id, attempt_id, lease_id, runner_device_id, scope_id, lease_generation, device_key_generation, recovery_epoch, gate, state, expires_at, evidence_asset_id?, requested_at, resume_requested_at?, rechecked_at?, resolved_at?, failure_code? | gate=captcha/authentication/login/unexpected_screen, state=waiting/resume_requested/rechecking/resolved/failed. 같은 attempt+gate의 미종료 한 개 부분 UNIQUE. job/attempt/lease/기기/scope 소속 FK, 가린 file만. 웹 resume는 요청이며 같은 유효 세션 재검증 뒤에만 resolved+Job 실행중. impact는 업무 대상/예외에서 파생 | BR-002·C-04·TRN-JOB-12~14 |
 | `share_attempts` | id, batch_id?, claim_id?, kind, created_by_user_id, issued_receipt_id, message_template_version, message_args_redacted, file_asset_id?, portal_grant_id?, expires_at, superseded_at?, closed_at? | batch/claim XOR·같은 공급처/tenant, kind=kakao_link/kakao_excel/claim_message. 대상+kind별 미종료·미대체 시도 하나 부분 UNIQUE, 새 시도는 이전을 supersede. callbackArgs.share_attempt=id, runnerCommandId는 역관계 조회. URL/원 토큰·수취인 문구를 보관하지 않고 현재 권한으로 조립. 기존 파일/링크 만료보다 늦은 권한 부여 불가 | BR-003·009·DEC-023·029·030·C-04 |
-| `desktop_push_subscriptions` | id, seller_id, user_id, endpoint_hash, encrypted_endpoint, encrypted_p256dh, encrypted_auth, device_type=pc, consented_at, updated_at, revoked_at?, provider_invalidated_at? | UNIQUE(seller_id,user_id,endpoint_hash), user=대표 owner FK. 로그인한 대표의 동의 후 등록, endpoint는 HTTPS/허용 서비스 검증 후 저장. 비밀 열은 전달 역할만 읽고 로그/일반 DTO 노출 금지. 자기 구독 삭제·권한 철회·공급자 무효 응답은 전달 중지+민감 구독값 제거. 알림/업무 원본은 유지 | DEC-017·register/removeDesktopSubscription·C-04 |
+| `desktop_push_subscriptions` | id, seller_id, user_id, endpoint_hash, encrypted_endpoint, encrypted_p256dh, encrypted_auth, device_type=pc, consented_at, updated_at, revoked_at?, provider_invalidated_at?. VAPID 공개키·암호화 키 참조·서버 종료 이유는 §21.2(migration 예정) | 현재 UNIQUE(seller_id,user_id,endpoint_hash), §21.2에서 유효한 행만의 부분 UNIQUE로 바꿀 예정. user=대표 owner FK. 로그인한 대표의 동의 후 등록, endpoint는 HTTPS/허용 서비스 검증 후 저장. 비밀 열은 전달 역할만 읽고 로그/일반 DTO 노출 금지. 자기 구독 삭제·권한 철회·공급자 무효 응답은 전달 중지+민감 구독값 제거. 알림/업무 원본은 유지 | DEC-017·register/removeDesktopSubscription·C-04 |
 | `order_forms`, `order_form_lines` | form(id,created_by_user_id,title,token_hash,expires_at?,revoked_at?); line(form_id,listing_id,sale_option_id,position) | token_hash UNIQUE, `(seller_id,form_id,listing_id)` UNIQUE·상품/옵션/listing 같은 소속 FK. seller가 선택한 판매 목록만, product는 option에서 JOIN. publicUrl은 최초 capability 발급 응답이며 원 토큰/URL 비저장. 제목·선택 목록 조회는 인증된 seller, 공개 조회는 유효 capability+선택 목록만 | FR-015·BR-013·C-04 |
 
 공개 form의 NULL 만료는 미정 정책을 표현하며 임의 기본 TTL을 두지 않는다. 공개 제출은 `intakes.order_form_id/submission_receipt_id`로 연결하고 submissionId는 intake ID를 공개용 접수 ID로 투영한다. 링크 폐기/만료는 새 조회·제출 차단이며 이미 접수한 주문 삭제가 아니다(9절).
@@ -752,7 +754,7 @@ KakaoUnlinkNotice에는 app_id/user_id/referrer_type만 필수이며 provider ev
 | Q14 가림·파일 정리·링크 만료 | mask_due_at/delete_due_at/expires_at<=now | recipients(mask_due_at,order_item_id) 미가림 부분; assets(delete_due_at,id) 미삭제 부분; grants(expires_at,id) 미회수 부분 | BR-009·DEC-024 |
 | Q15 로컬 명령 재접속·사람 확인 | seller+device+key generation+epoch, pending/received·미retire, not_after>DB now / 미종료 관문 | runner_commands 기기/epoch/상태 조회 + 세대 독립 issuance UNIQUE·share_attempt 활성 부분 UNIQUE, human_checks(seller_id,runner_device_id,state,expires_at,id) | M2·C-02·04 |
 | Q16 AI 인수·허가·복구 세대 | task 현재 인수 CAS / attempt별 permit / singleton epoch | ai_tasks PK·current_claim 복합 FK, ai_claims(task_id,generation) UNIQUE·기기별 만료 조회, job_write_permits(attempt_id) UNIQUE, platform_control PK | C-02·03 |
-| Q17 PC Push·공유 시도·공개 접수 | 대표 활성 구독 / batch 또는 claim의 현재 시도 / capability hash·선택 목록·접수 | push(seller_id,user_id,revoked_at), share의 대상+kind 활성 UNIQUE·expires_at, form token_hash UNIQUE, form_lines(form_id,position), intakes(seller_id,order_form_id,received_at,id) | C-04·FR-015 |
+| Q17 PC Push·공유 시도·공개 접수 | 대표 활성 구독 / batch 또는 claim의 현재 시도 / capability hash·선택 목록·접수 | push(seller_id,user_id,revoked_at), 유효 구독 부분 UNIQUE와 발송 선점 부분 인덱스는 §21.2·21.7(예정), share의 대상+kind 활성 UNIQUE·expires_at, form token_hash UNIQUE, form_lines(form_id,position), intakes(seller_id,order_form_id,received_at,id) | C-04·FR-015 |
 | Q18 동의와 로그인 | auth_subject 정확 일치 / user별 최신 종류·판·sequence / token hash | users(auth_subject) UNIQUE, consent(user_id,consent_kind,sequence DESC), seller_sessions(token_hash) UNIQUE·(user_id,revoked_at,expires_at) | SCR-11·C-04 |
 | Q19 가입 전 멱등·세션/OIDC | user+operation+UUID / token·state hash / 거래 만료·미소비 | signup_command_receipts 업무 UNIQUE·(user_id,received_at,id), seller_sessions(token_hash) UNIQUE·(user_id,session_kind,expires_at), oidc state_hash UNIQUE·(expires_at,id) 미소비 부분 | B1·B2·M4 |
 | Q20 계정 종료·콜백 재처리 | user+연결 판 / state·next_retry_at / inbox 배정·중복 key | closure(user_id,kakao_connection_id) UNIQUE·(state,next_retry_at,id), attempts(request_id,sequence) UNIQUE, inbox 수신 key UNIQUE·(assignment_state,next_retry_at,id), kakao_connections(user_id,generation) | M1 |
@@ -794,7 +796,7 @@ FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초�
 | DB-SECRET-RESTORE | 암호문 DB 백업에는 wrapped DEK도 있으므로 행 삭제만으로 과거 백업의 암호학적 파기가 되지 않음 | DB 밖 회수/가림 원장을 복원보다 먼저 대조하고 이전 credential generation을 차단. 공급자 토큰 폐기·키 회전 여부는 DevOps 확인. 7일 넘는 수동 snapshot/export 금지 또는 동일 파기 정책 | BR-009·011·R13 |
 | DB-IMAGE | image_assets에 thumbnail_object_key(비공개 객체 key)와 original_url(외부 원 주소) 모두 보관. products.representative_image_id로 대표 지정 | 원본 링크 만료와 썸네일 실패는 독립. thumbnail 미생성은 NULL+상태/기본 이미지, 성공한 기존 썸네일을 0/빈 값으로 덮지 않음. 서명 URL 자체를 영구 저장하지 않음 | 작업 카드 ⑤·DR-015·BR-017 |
 | DB-FILE | 사진·양식·업로드·발주서·가린 증거는 file_assets 참조. DB에 base64·원본 바이너리 저장 안 함. 자산별 seller·purpose·PII 여부·관련 order_item 목록 | 민감 파일은 매번 권한 검사하는 서버 경유 다운로드, 짧은 서명 URL은 썸네일만. 만료/가림 때 객체 버전·미완료 업로드·로컬 임시본·캐시도 같은 정리 경계 | BR-009·DEC-029·DR-010·R26 |
-| DB-CAPABILITY | seller_sessions/OIDC 거래/AI·Job lease/form/grant/등록 코드는 hash 또는 안전한 검증 참조만. signup receipt는 세 판/값·digest·비민감 결과 참조, 종료/inbox는 단계·연결 판·가린 결과만. Push endpoint/키는 전달 역할용 암호화 | 원 state/nonce/code/쿠키/CSRF/카카오 token/group_user_token·종료 응답 전문을 receipt/event에 복제하지 않음. 현재 인증/동의/연결/세대/만료 재검사. 세션 원 토큰 유실은 새 OIDC 로그인, 기타 일회 자격 재수신은 API-KG-02 | B1·M1·M4·BR-011 |
+| DB-CAPABILITY | seller_sessions/OIDC 거래/AI·Job lease/form/grant/등록 코드는 hash 또는 안전한 검증 참조만. signup receipt는 세 판/값·digest·비민감 결과 참조, 종료/inbox는 단계·연결 판·가린 결과만. Push endpoint·p256dh·auth는 worker만 암호화·복호화하고 전달 역할만 암호문을 읽는다. 푸시 전용 KMS 키와 행마다 키 참조를 쓴다(§21.5, 구현·키 생성 전) | 원 state/nonce/code/쿠키/CSRF/카카오 token/group_user_token·종료 응답 전문을 receipt/event에 복제하지 않음. 현재 인증/동의/연결/세대/만료 재검사. 세션 원 토큰 유실은 새 OIDC 로그인, 기타 일회 자격 재수신은 API-KG-02 | B1·M1·M4·BR-011 |
 
 썸네일 저장소 공급자·버킷·CDN·TTL은 인프라가 정한다. URL의 query에 자격값이 있으면 original_url에는 안전한 주소만 저장하고 필요 credential은 별도 참조한다. 원 주소만으로 재수집할 수 없으면 실패 상태를 보이며 URL 안에 비밀을 보존하지 않는다.
 
@@ -817,12 +819,12 @@ FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초�
 | 기기 등록 코드·인증 참조 | 등록 코드10분·1회용. 연결 해제/기기 회수 시 해당 자격 즉시 사용 금지 | code_hash 만료·소모; revoked_at·generation. 실제 과거 감사 이력의 보존 기간은 별도 | TRN-DEV-01~03·07~10·BR-011 |
 | 가림 뒤 남은 주문 기록 | 상품·금액·날짜·처리 내역(송장·이행·클레임·단계/공유 사실 포함)은 가림 기준+5년 뒤 파기. 폐기 접수의 남은 사실·금액도 해당 | 상품 마스터를 주문 기록과 함께 삭제하지 않음. 주문별 snapshot·참조 자식·state_events 등은 §9.2·10.4의 제한 파기 경로. 불변 기록/기술 TTL은 새 면책·무기한 예외가 아님 | FR-012·DR-010·BR-009·DEC-035 |
 | 판매자 탈퇴 시 전체 데이터 | 탈퇴 효력 기준+30일에 전체 파기, 개별 PII/5년 기한보다 빠르면 이를 상한으로 사용. 백업은 그+7일 | users.withdrawn_at·탈퇴 요청·계정 종료 완료는 서로 다름. 효력 사건의 식별/재가입 귀속·user 인증/동의 기록과 seller 범위 연결은 GAP-11 미정으로 분리(§9.1·10.4). 기간 자체는 확정 | BR-009·DEC-035·GAP-11 |
-| PC 알림·전달 기록 | PII 없는 알림은 생성+30일 정리 제안, 기획 오너 결정 대상이 아닌 기술 수명(R25). 업무 예외/단계 기록은 이 TTL로 지우지 않음 | notification/notification_deliveries 정리. event 재생·클라이언트 재접속 창은 API와 수렴 전이며 30일은 제품 확정값 아님 | DEC-017·R25·R26 |
+| PC 알림·전달 기록 | PII 없는 알림은 생성+30일 정리 제안, 기획 오너 결정 대상이 아닌 기술 수명(R25). 업무 예외/단계 기록은 이 TTL로 지우지 않음 | notification/notification_deliveries 정리. 발송 행을 먼저 지워야 알림을 지울 수 있어 §19.10의 발송 원장 1년 제안과 함께 성립하지 않음(기획 확인 필요, §21.10). event 재생·클라이언트 재접속 창은 API와 수렴 전이며 30일은 제품 확정값 아님 | DEC-017·R25·R26 |
 | outbox·접수 멱등키·실패 상세 | 정확한 기술 TTL 미정. 미완료/미확인 외부 쓰기 멱등키를 단순 TTL로 제거하지 않되, 이번 주문/탈퇴 파기 상한을 넘겨 보관하는 예외로 쓰지 않음 | 업무 파기 전 활성/불명 효과와 receipt 재생·재수집 차단의 참조 정리를 수렴(§10.4). expires_at을 새 정책으로 정하지 않음 | DB-TX·BR-003·DEC-035 |
 | 허가·임대·RunnerCommand·human_checks | 실행/확인 권한 만료와 감사 행 정리는 다름. permit의 expires_at/confirmation_until·command.not_after·human_check.expires_at을 DB 시각으로 검사 | 만료 후 권한 재생 금지. 미확인 외부 효과/명령 dedup 기록은 TTL만으로 제거하지 않음. 사람 확인 evidence는 원 주문 가림 시계, 비민감 사건은 DR-010 정책과 연결 | C-02·04·BR-003·009 |
 | AI 인수·제출 metadata | task의 대기/제안 7일 본문 정리를 연장하지 않음. claim은 task보다 늦게 유효할 수 없음 | 만료 시 redacted_input/후보 표시 snapshot/validated_proposal 제거, 토큰 hash 사용 중지. 비민감 task/세대/거절 사실만 감사, 거절 AI 원문 미보관 | C-03·TRN-AI-05·06 |
 | share_attempt·공유 관련 파일 | 발급 유효기간은 파일/portal grant의 현재 권한 안에서 서버가 제한하며 정확 시도 TTL은 API 수렴 대상 | 만료·대체 시 현재 업무 반영 금지. 메시지/링크에 PII·원 capability 비저장, 파일은 다중 주문 최솟값 가림/카톡 임시본 즉시 삭제. 내려받음/보냄 사실은 비민감 감사로 유지 | C-04·BR-009·DEC-029 |
-| Web Push 구독 | 동의 후 사용, 삭제/회수/공급자 무효 응답 후 전달 중지·민감 구독값 제거. 새 정기 보존 기간 없음 | 구독을 지워도 notifications/업무 예외를 지우지 않음. notification_deliveries에는 비민감 대상 참조만 남기고 비밀값을 복제하지 않음. PC 알림 30일은 구독 수명이 아님 | C-04·DEC-017 |
+| Web Push 구독 | 동의 후 사용, 삭제/회수/공급자 무효 응답/서버 종료(키 종료·유출·소실, 복원, 계정 종료) 후 전달 중지·민감 구독값 제거. 401·403과 일시적인 KMS 오류는 값을 보존(§21.4). 새 정기 보존 기간 없음 | 구독을 지워도 notifications/업무 예외를 지우지 않음. notification_deliveries에는 비민감 대상 참조만 남기고 비밀값을 복제하지 않음. PC 알림 30일은 구독 수명이 아님 | C-04·DEC-017 |
 | 공개 주문서·공개 제출 | form의 명시 만료/회수 시 접근 차단, 기본 만료는 정책 미정. 접수 이후는 이번 intakes/주문 보존 시계 | 선택 상품 목록·제목·capability hash와 수취인 입력을 분리. form 만료가 접수/PII 삭제를 뜻하지 않고, 생성+7일 자동 폐기가 form의 기본 TTL을 정하지 않음 | C-04·BR-013·FR-015·DEC-035 |
 | 카카오 식별자·닉네임·동의·세션·OIDC 거래 | 종료 접수 시 모든 세션/거래/제한 receipt 재생 차단. OIDC state/nonce·쿠키 hash는 발급/만료/소비 lifecycle, 정확 TTL은 새로 정하지 않음 | 동의 agree/decline/withdraw·세 판/값·서버 시각 이력과 비민감 거래 실패만. source session/receipt FK의 replay/감사 필요 기간을 확인한 후 정리, 평문 자격 미보관. BR-009/기존 정책 외 보존 확대 없음 | B1·B2·M4 |
 | 백업/PITR·객체 버전·수동 snapshot | PII 가림/폐기 PII 파기·5년 기록 파기·탈퇴 전체 파기의 **각 원래 기준 기한+7일 이내** 잔존 종료. 새 백업/복원/복사로 재기산 금지 | 구글 클라우드로 재설계 중인 인프라(T277-20)의 백업 보존 설정으로 충족, 특정 기능명에 종속하지 않음. DB·PITR 로그·객체 모든 버전/복제·snapshot/export/임시본 포함, 실제 복원 뒤 §9.4 수행 | BR-009·DEC-035·R31·GAP-07 |
@@ -2305,13 +2307,14 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 
 ### 19.10 웹 푸시 구독·발송 원장 (T277-106 ⑪, DEC-017 개정)
 
-현행 `desktop_push_subscriptions`(device_type=`pc`만, schema.sql:4865)와 `notification_deliveries`(schema.sql:5599)를 그대로 원장으로 쓰고 추가만 한다. 받는 사람은 연결 상대도 판매자 대표이므로 공급사 전용 표를 만들지 않고 `seller_id NOT NULL`을 유지한다.
+기존 `desktop_push_subscriptions`와 `notification_deliveries`를 그대로 쓰고 열만 더한다. 받는 사람은 연결 상대도 판매자 대표이므로 공급사 전용 표를 만들지 않고 `seller_id NOT NULL`을 유지한다. 열·제약·권한·상태·이관의 상세는 **§21**이 원본이다. 아직 migration은 없다.
 
-- 구독(기존 표 추가): `device_type` 허용 값에 `mobile` 추가. 기기별 행, UNIQUE `(seller_id,user_id,endpoint_hash)` 유지. 해제=`revoked_at`, 푸시 서비스의 만료·무효 응답=`provider_invalidated_at`, 두 경우 모두 기존 CHECK대로 암호화 구독 값 제거. 표 이름은 `desktop_`이지만 바꾸지 않는다(이름 변경은 기존 바이트·참조 영향이 커서 별도 판단).
-- 만료 구독 정리: 무효 응답을 받은 전달 처리 transaction에서 즉시 `provider_invalidated_at`을 채운다. 오래 쓰이지 않은 구독의 정기 정리 기준은 **미정(서비스 기획 총괄)**.
-- 발송 원장: `notification_deliveries` 한 행 = 알림×채널×구독×`client_event_id`, 기존 유일성 그대로가 중복 발송 방지 키다. NULL 허용 새 열 `attempt_count int≥0`, `last_attempt_at`, `provider_status`(HTTP 상태 범주)를 추가한다(기존 표 추가). `channel` 값 `web_push`는 PC·휴대폰 공통이고 기기 구분은 구독의 `device_type`이다.
-- 본문: 원장에는 알림 종류·대상 ID만 남고 푸시 본문 문자열을 저장하지 않는다. 본문은 전달 시 사실+화면 링크로만 조립하며 수취인 개인정보를 넣지 않는다(DEC-017). 앱 예외함(`exceptions`)이 원본이다.
-- 보존: 발송 원장 제안 1년, 해제·무효 구독 행은 암호값 제거 뒤 제안 1년 — **제안값, 서비스 기획 총괄 확인 필요**.
+- **구독:** 기기마다 한 행이고 구독을 만든 VAPID 공개키를 함께 저장한다. 끝난 이유는 사용자 해제(`revoked_at`), 푸시 서비스의 무효 응답(`provider_invalidated_at`), 서버 종료(`server_ended_at`)로 나눈다. 끝나면 암호 값을 지우고 되살리지 않는다. 같은 endpoint를 다시 등록하면 새 행이다. 표 이름의 `desktop_`은 바꾸지 않는다(기존 참조 영향이 커서 별도 판단).
+- **휴대폰:** DB의 `device_type`은 `mobile`까지 넓힐 예정이지만 지금은 `pc`만 받는다. API 개방은 별도 PR이다.
+- **무효 구독:** 404 또는 공급자가 구독 만료로 명시한 410만 무효로 보고, 결과를 쓰는 transaction에서 바로 끝낸다. 401·403은 값을 지우지 않는다. 오래 쓰이지 않은 구독의 정기 정리 기준은 **미정(서비스 기획 총괄)**.
+- **발송 원장:** 한 행 = 알림×채널×구독. `channel`은 PC·휴대폰 모두 `web_push`이고 기기 구분은 구독의 `device_type`이다. `client_event_id`는 알림 ID로 고정하는 안이다(풀스택 확인 필요, §21.8). 발송 전에 시도를 기록하고 결과 불명을 성공으로 보지 않는다. 자동 재시도는 꺼져 있다.
+- **본문:** 원장에는 알림 종류·대상 ID만 남고 푸시 본문 문자열을 저장하지 않는다. 본문은 전달 시 사실+화면 링크로만 조립하며 수취인 개인정보를 넣지 않는다(DEC-017). 앱 예외함(`exceptions`)이 원본이다.
+- **보존:** 발송 원장 제안 1년, 끝난 구독 행은 암호값 제거 뒤 제안 1년 — **제안값, 서비스 기획 총괄 확인 필요**. §9의 알림·전달 기록 30일 제안과 맞지 않아 함께 정해야 한다(§21.10).
 
 ### 19.11 자동 발주 전환 기록 (T277-106 ⑬, DEC-011 개정)
 
@@ -2444,7 +2447,7 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 | `inventory_ledger`·`inventory_balances` | 제안 5년(개인정보 없음, 회계 참고 기록) | 서비스 기획 총괄 확인 필요 |
 | `trade_access_logs` | 제안 5년 | 서비스 기획 총괄 확인 필요 |
 | 초대·연결·끝·귀속·수신 행 | 분류·기간 미정. 판매자 탈퇴+30일 전체 파기(DEC-035)와 상대 판매자 이력 보존의 충돌 정리 필요 | 서비스 기획 총괄 |
-| 발송 원장·구독 | 제안 1년 | 서비스 기획 총괄 확인 필요 |
+| 발송 원장·구독 | 제안 1년(§9의 30일 제안과 충돌, §21.10) | 서비스 기획 총괄 확인 필요 |
 | 송금 정산 | 미정 | 오너·서비스 기획 총괄 |
 
 이관: 모든 새 표는 빈 상태로 시작해 **필수 backfill이 없다**. 기존 표에는 허용 값 추가와 NULL 허용 열 추가만 있고 기존 행 값은 바꾸지 않는다. 재고 원장은 판매자가 기초 재고를 입력할 때 `opening` 행으로 시작한다(BR-020). 되돌리기: 데이터가 생기기 전에는 새 함수·정책·표 제거와 확장한 CHECK 값 원복 순서로 되돌린다. 데이터가 생긴 뒤에는 거래·감사·재고 사실이 사라지므로 보존·의존성 확인과 승인된 복구 절차 없이 DROP하지 않는다. migration 필수 시험: 기존 정책·판매자 표·함수·migration 바이트 보존 대조, §19.6의 교차 테넌트 음성 시험, 현재고=원장 합 대조, 두 transaction 동시 차감·동시 수락/회수 경합(실제 PostgreSQL 17).
@@ -3173,3 +3176,351 @@ AND EXISTS (
 ### 20.8 시험
 
 `packages/db/scripts/verify-business-name.ts`(BN01~BN08, `db:verify`에 포함)가 격리 PG17에서 확인한다: 닉네임이 든 직전 판 upgrade와 재실행, 입력 전 down/up, 허용·거부 값, 다른 판매자 행 수정 0건, app 역할 쓰기 거부, 두 연결의 경합, 입력 뒤 down 거부, `name` 없는 가입. BN08은 `sellers.name`을 읽는 흔한 모양만 점검하며 범위는 §20.4에 적었다. 빈 DB 구축과 빈 상태 down은 `verify-migrations.ts`가 본다. 초대·수락·발주의 실제 거부, 공급처를 동시에 켜는 두 요청, 비우기 거부, 포털 응답은 구현이 없어 시험하지 않았다.
+
+## 21. 웹 푸시 구독 키 판·암호화·발송 시도 (T277-123)
+
+이 절은 계약만 정한다. migration·schema·코드는 바꾸지 않았고 **이 절의 SQL은 모두 미실행**이다. 새 열·함수의 이름은 후속 migration의 제안이다. "제안값"이라고 쓴 숫자는 정해지지 않았다. 웹 푸시 운영 개방과 자동 재시도는 여전히 닫혀 있다([INFRA §11](INFRA.md#11-배포-전-확인할-증거문서-검증)의 T277-110 조건).
+
+### 21.1 입력과 고른 안
+
+기준 main은 `4481e65`다. RFC는 2026-12-24에 원문을 열어 확인했다.
+
+| 근거 | 확인한 내용 |
+| --- | --- |
+| [RFC 8292 §4.2](https://www.rfc-editor.org/rfc/rfc8292.html#section-4.2) | 제한된 구독에는 구독을 만들 때 쓴 공개키의 개인키로 서명해야 한다. 키가 다르면 인증이 무효이고 401·403이 쓰일 수 있다. 키를 바꾸려면 새 구독이 필요하며, 서버는 구독마다 쓴 키를 기억해야 한다("need to remember the key") |
+| [RFC 8030 §5](https://www.rfc-editor.org/rfc/rfc8030.html#section-5) | 201은 푸시 서비스가 접수했다는 뜻이고 기기에 전달됐다는 뜻이 아니다 |
+| [RFC 8030 §5.2](https://www.rfc-editor.org/rfc/rfc8030.html#section-5.2)·[§5.4](https://www.rfc-editor.org/rfc/rfc8030.html#section-5.4) | TTL은 필수이고 푸시 서비스가 보관하는 시간이다. Topic은 URL-safe Base64 문자 32자까지이며, 푸시 서비스에 **아직 남아 있는** 같은 Topic의 메시지만 바꾼다. Topic은 암호화되지 않는다 |
+| [RFC 8030 §7.3](https://www.rfc-editor.org/rfc/rfc8030.html#section-7.3)·[§6.3](https://www.rfc-editor.org/rfc/rfc8030.html#section-6.3) | 만료된 구독으로 보내면 404다. §6.3의 410은 메시지 전달 실패 영수증이라 구독 만료의 근거가 아니다 |
+| [RFC 8030 §8.3](https://www.rfc-editor.org/rfc/rfc8030.html#section-8.3)·[RFC 8291 §2.1](https://www.rfc-editor.org/rfc/rfc8291.html#section-2.1) | endpoint는 주소를 아는 것만으로 권한이 되는 URL이다. auth가 새면 기기가 받아들이는 메시지를 남이 만들 수 있다 |
+| [INFRA §4·§9-1](INFRA.md#4-secret-managercloud-kms접근감사), DevOps R195, 인프라 R200 | 겹침 회전, 401·403의 값 보존, worker만 암호화, 발송 전 시도 기록, 푸시 전용 KMS 키 |
+| [초기 SQL](../../packages/db/migrations/20261213133000_initial.sql) 1363행·1541행·2251행·4125~4133행·4225~4267행 | 현재 두 표의 열·제약·권한. 뒤 migration은 `fk_209`를 NO ACTION으로 바꾼 것([보관 SQL](../../packages/db/migrations/20261213143000_order_retention.sql) 908행) 말고 두 표를 바꾸지 않았다 |
+
+| 정한 것 | 고른 안 | 이유 |
+| --- | --- | --- |
+| A. VAPID 키 판 | 구독 행에 공개키 자체를 `vapid_public_key` 한 열로 저장 | 구독이 실제로 묶인 값이다. worker가 가진 개인키에서 공개키를 계산해 바로 맞춰 볼 수 있어 이름과 버전을 잇는 표가 필요 없다 |
+| B. 암호화 | 행마다 데이터 키 하나. 세 암호문·감싼 데이터 키·키 참조를 함께 바꿈. 정상 회전은 재암호화, 복원·키 소실은 전부 무효화 | 구독은 다시 만들 수 있다. 정상 회전에서는 사용자가 할 일이 없고, 복원에서는 되살아난 구독을 가려낼 필요가 없다 |
+| C. 시도 기록 | `notification_deliveries`에 열 추가(시도 표를 만들지 않음) | 한 행에 상태가 하나뿐이라 진행 중 시도도 하나다. 시도별 이력을 요구하는 기획·운영 규칙이 없고, 보관 삭제 순서도 그대로다 |
+
+### 21.2 구독 표의 새 모양
+
+`desktop_push_subscriptions`에 더하거나 바꾸는 것이다.
+
+| 열 | 형식 | 뜻 |
+| --- | --- | --- |
+| `vapid_public_key` | text NULL, `^B[A-P][A-Za-z0-9_-]{84}[AEIMQUYcgkosw048]$` | 구독을 만들 때 쓴 VAPID 공개키. P-256 비압축 점 65바이트를 패딩 없는 base64url로 쓴 87자. 비밀이 아니다. 저장 뒤 바꾸지 않고, 구독이 끝나도 남긴다. **NULL은 "어느 키로 만들었는지 모름"** |
+| `key_reference` | text NULL, 길이 1 이상 | 저장 암호화 키의 불변 버전 참조. `supplier_contacts.key_reference`([g09 SQL](../../packages/db/migrations/20261214021000_g09_core.sql) 35행)와 같은 이름·형식 |
+| `encrypted_data_key` | bytea NULL, 1바이트 이상 | KMS로 감싼 데이터 키. 행마다 하나 |
+| `server_ended_at`, `server_end_reason` | timestamptz NULL, text NULL. 둘 다 있거나 둘 다 없음 | 서버가 끝낸 때와 이유. 이유: `vapid_key_retired` · `vapid_key_compromised` · `vapid_key_unknown` · `encryption_key_lost` · `restored` · `replaced` · `account_closed` |
+| `device_type` | CHECK를 `pc`·`mobile`로 넓힘 | DB가 받을 수 있게만 한다. API 개방은 따로다(§21.9) |
+
+끝난 이유는 세 갈래로 나누어 섞지 않는다.
+
+- `revoked_at`: 사용자가 해제했다.
+- `provider_invalidated_at`: 푸시 서비스가 404, 또는 그 공급자 문서가 구독 만료·삭제라고 밝힌 410으로 답했다.
+- `server_ended_at`: 그 밖에 우리 서버가 끝냈다.
+
+**유효한 구독**은 세 시각이 모두 NULL인 행이다. 한 번 끝난 구독은 되살리지 않는다. 다시 등록하면 새 행이 생긴다.
+
+최종 CHECK(미실행)는 다음과 같다. 두 키 열은 서로 독립이다. 하나로 다른 하나를 추정하거나 합치지 않는다.
+
+```sql
+CHECK (
+  (revoked_at IS NULL AND provider_invalidated_at IS NULL AND server_ended_at IS NULL
+   AND vapid_public_key IS NOT NULL
+   AND num_nonnulls(encrypted_endpoint, encrypted_p256dh, encrypted_auth, encrypted_data_key, key_reference) = 5)
+  OR
+  (num_nonnulls(revoked_at, provider_invalidated_at, server_ended_at) >= 1
+   AND num_nonnulls(encrypted_endpoint, encrypted_p256dh, encrypted_auth, encrypted_data_key, key_reference) = 0)
+)
+```
+
+기존 `UNIQUE(seller_id,user_id,endpoint_hash)`는 유효한 행에만 거는 부분 UNIQUE로 바꾼다. 지금 제약은 해제한 행까지 막아, 같은 endpoint를 다시 등록하면 23505가 난다. 이 제약을 가리키는 FK는 없다(`fk_210`은 `(seller_id,id)`를 참조).
+
+```sql
+CREATE UNIQUE INDEX push_subscription_active_once
+  ON desktop_push_subscriptions (seller_id, user_id, endpoint_hash)
+  WHERE revoked_at IS NULL AND provider_invalidated_at IS NULL AND server_ended_at IS NULL;
+```
+
+옛 행을 되살려 쓰는 안은 고르지 않았다. 해제 전에 보낸 발송의 늦은 404가 되살린 구독을 무효로 만들 수 있기 때문이다. 새 행이면 늦은 404는 옛 행에만 닿는다.
+
+### 21.3 VAPID 키 판
+
+**키 판 표를 만들지 않는다.** 표를 두면 판매자와 무관한 플랫폼 표, 권한, 상태 관리가 늘지만 얻는 것은 키의 별칭과 종료일뿐이다. 어떤 개인키를 쓸 수 있는지는 worker 설정의 고정 버전 목록이 이미 정한다(INFRA §4). 키 종료일을 DB가 강제해야 하는 요구가 생기면 그때 만든다. 공개키의 지문이나 `v1` 같은 이름을 저장하는 안은 변환 규칙이나 대응표가 하나 더 필요해서 뺐다.
+
+- 등록 때 저장하는 값은 **브라우저가 그 구독을 만들 때 실제로 쓴 공개키**다. 서버의 "현재 키"로 채우면 안 된다. 회전 중에는 옛 공개키를 받은 화면이 늦게 등록할 수 있다. 현재 등록 API에는 이 값을 받을 칸이 없다([openapi](openapi.yaml)의 `registerDesktopSubscription`은 endpoint·p256dh·auth·deviceType만 받음). 풀스택이 정할 일이다(§21.8).
+- worker는 받은 공개키가 지금 새 구독에 허용한 키인지 확인한다. 아니면 저장하지 않고 새 키로 다시 구독하게 한다.
+- **NULL인 기존 행은 보내지 않는다.** 등록 시각이나 현재 키로 추정해 채우지 않는다. 제약을 강화하기 전에 `vapid_key_unknown`으로 끝내고 재구독받는다(§21.9).
+
+옛 키 종료를 판단할 조회(미실행)는 아래와 같다. 여러 판매자를 함께 세므로 운영 역할(owner)로 실행한다. 키마다 유효 구독 수와 진행 중 발송 수가 **모두 0**이면 종료할 수 있다.
+
+```sql
+SELECT s.vapid_public_key,
+  count(*) FILTER (WHERE s.revoked_at IS NULL AND s.provider_invalidated_at IS NULL AND s.server_ended_at IS NULL) AS active,
+  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM notification_deliveries d
+    WHERE d.seller_id = s.seller_id AND d.subscription_id = s.id AND d.state = 'sending')) AS sending
+FROM desktop_push_subscriptions s GROUP BY s.vapid_public_key;
+```
+
+이 조회용 인덱스는 만들지 않는다. 회전 때만 가끔 실행하고, 진행 중 발송은 기존 `(seller_id,subscription_id)` 인덱스로 찾는다. 실제 행 수와 시간은 재지 않았다.
+
+### 21.4 구독이 끝나거나 멈추는 경우
+
+"대기 발송"은 `waiting`·`retry_wait`다. 구독을 끝낼 때는 구독 행과 그 구독의 대기 발송을 **한 transaction**에서 바꾼다. `sending`인 건은 이미 나갔을 수 있으므로 표에 따로 쓴 경우가 아니면 그대로 두고, 결과나 시도 기한으로 닫는다.
+
+| 경우 | 구독 행의 변화 | 암호 값 | 다시 구독 | 대기 발송 |
+| --- | --- | --- | --- | --- |
+| 정상 VAPID 회전(겹침 중) | 없음. 새 구독만 새 공개키로 저장 | 보존 | 필요 없음. 다음 방문 때 새 키로 바꾸도록 권할 수 있음 | 그 구독의 옛 키로 계속 보냄 |
+| 옛 VAPID 키 종료 기한 | `vapid_key_retired`로 끝냄 | 삭제 | 필요 | `cancelled`(`subscription_closed`) |
+| VAPID 개인키 유출 | 그 키의 구독을 겹침 없이 모두 `vapid_key_compromised`로 끝냄 | 삭제 | 필요 | `cancelled`(`subscription_closed`) |
+| 404 또는 공급자가 구독 만료로 명시한 410 | `provider_invalidated_at` 기록 | 삭제 | 필요 | 이 건은 `subscription_gone`, 나머지는 `cancelled`(`subscription_closed`) |
+| 401·403 | 없음 | **보존** | 필요 없음. 원인이 키 불일치로 확인되면 따로 판단 | 이 건은 `blocked`. 나머지는 worker가 그 키의 발송을 멈추고, 기한이 지나면 `cancelled`(`expired`) |
+| 일시적인 KMS 오류 | 없음 | **보존** | 필요 없음 | 시도를 시작하지 않고 멈춤·경보. 기한이 지나면 `cancelled`(`expired`). 시도를 기록한 뒤 복호화에 실패한 건은 보내지 않은 것이 확실하므로 `blocked`(`decrypt_unavailable`) |
+| 암호화 키 정상 회전 | 다섯 암호 열만 새 버전으로 바꿈 | 재암호화 | 필요 없음 | 그대로 |
+| 암호화 키 영구 소실 | 발송을 먼저 닫고 `encryption_key_lost`로 끝냄 | 삭제 | 필요 | `cancelled`(`subscription_closed`) |
+| DB 복원 | 발송을 먼저 닫고 유효 구독을 모두 `restored`로 끝냄 | 삭제 | 필요 | `cancelled`(`restored`). `sending`은 `unknown`(`restored`). 이미 `unknown`이던 행은 그대로 |
+| 사용자 해제 | `revoked_at` 기록 | 삭제 | 사용자가 원할 때 | `cancelled`(`subscription_closed`) |
+| 같은 endpoint를 다른 값으로 재등록 | 옛 행을 `replaced`로 끝내고 새 행 추가 | 옛 행만 삭제 | 새 행이 대신함 | 옛 행의 것은 `cancelled`(`subscription_closed`) |
+| 계정 종료 | `account_closed`로 끝냄 | 삭제 | 해당 없음 | `cancelled`(`subscription_closed`) |
+
+어느 경우에도 `notifications`, 앱 예외함, 업무 원본은 지우지 않는다. 놓친 알림은 앱 목록에서 확인한다.
+
+### 21.5 구독 값 암호화
+
+**키 선택(인프라 R200): 푸시 구독 전용 새 KMS 키**(서울 `asia-northeast3`, 대칭 SOFTWARE KEK). 설계 입력이며 **오너 승인 전이라 만들지 않았다.** 연락처 키를 같이 쓰면 구독의 회전·폐기가 연락처 복구에 묶이고, Secret Manager 데이터 키는 worker에 장기 키를 직접 노출해서 뺐다. 수량은 초기 4키·7버전, 회전이 겹칠 때 4키·8버전이다. 금액은 INFRA §10이 원본이며 그 갱신은 인프라 후속이다.
+
+**범위.** endpoint·p256dh·auth 셋을 모두 암호화한다. p256dh는 공개키지만 셋을 한 묶음으로 다뤄야 규칙이 하나로 끝난다.
+
+**`endpoint_hash`는 암호화하지 않는 평문 해시다.** 받은 endpoint 문자열 그대로의 UTF-8 바이트를 SHA-256한 소문자 16진수 64자로 고정한다(현재는 형식 제약이 없음). 쓰는 곳은 같은 기기의 재등록 판정 하나다.
+
+- 남는 위험: 원문 endpoint를 이미 가진 사람은 이 DB에 그 구독이 있는지 맞춰 볼 수 있고, 같은 endpoint의 행끼리 이어진다.
+- 해시만으로 endpoint를 되찾기는 어렵다. RFC 8030 §8.3이 최소 120비트의 무작위 값을 넣도록 설명하기 때문이다. 다만 실제 공급자의 무작위성은 확인하지 않았다. 별도 비밀을 섞는 HMAC은 관리할 키가 하나 늘어 쓰지 않는다.
+- 로그·지표·일반 응답에는 넣지 않는다. 끝난 행에는 남으며 보존 기간은 그 행을 따른다.
+
+**저장 규칙**
+
+- 행마다 새 256비트 데이터 키 하나를 만들어 세 값을 AES-256-GCM으로 암호화한다. 같은 키를 세 번 쓰므로 **nonce는 필드마다 반드시 달라야 한다.** 필드마다 데이터 키를 만드는 연락처(INFRA §4-1)와 다르다. 대신 등록 때 감싸기 1회, 발송 때 풀기 1회로 끝난다.
+- 감싼 데이터 키는 각 봉투 안에 세 번 넣지 않고 `encrypted_data_key` 열에 한 번 둔다. 세 벌이 서로 어긋날 수 없고, 다섯 열의 CHECK로 빠진 것을 막을 수 있다. nonce·tag·형식판은 각 암호문 봉투 안에 둔다.
+- `key_reference`에는 허용 목록으로 확인한 실제 CryptoKeyVersion이나 불변 로컬 버전만 쓴다. `latest`나 이동 별칭은 안 된다. 로컬 키는 worker SecretStore에 따로 두고 운영 키와 나눈다.
+- 암호화 전에 버전을 고정하고, KMS 응답의 버전이 `key_reference`와 같은지 확인한다. 풀 때는 상위 CryptoKey를 넘긴다. 풀렸다는 것만으로 참조가 맞다고 보지 않는다. 행의 참조와 감쌀 때의 버전을 인증된 값으로 묶는다.
+- AAD에는 판매자 ID, 사용자 ID, 구독 ID, 용도(`web-push-subscription`), 필드 이름, 형식판, `vapid_public_key`, `key_reference`를 묶는다. 데이터 키를 감쌀 때는 필드 이름만 뺀다. 다른 행이나 다른 필드로 옮긴 암호문은 풀리지 않는다. 정확한 직렬화는 T277-124가 정하고 시험한다.
+- 다섯 열은 항상 한 UPDATE나 INSERT로 바꾼다. DB는 다섯 값이 함께 있는지만 보장한다. 버전 일치, nonce, AAD는 worker가 보장한다.
+
+**회전**
+
+1. 새 쓰기를 새 버전으로 고정한다.
+2. 유효 구독을 하나씩 풀어 새 데이터 키로 다시 암호화한다. KMS 호출은 transaction 밖에서 하고, 저장은 `WHERE id = … AND key_reference = <읽은 옛 참조> AND <유효>`로 한다. 0행이면 그사이 바뀐 것이므로 다시 읽는다.
+3. 옛 버전의 쓰기, 유효 구독, 진행 중 발송이 모두 0이 되면 종료를 검토한다.
+
+만료되기를 기다리는 자연 교체는 기본으로 쓰지 않는다. 구독의 끝나는 때가 정해져 있지 않아 옛 버전을 언제까지 둘지 모른다. 기한을 합의하고 남은 구독을 끝내는 경우에만 쓸 수 있다.
+
+**복원.** 복원된 유효 구독을 모두 무효화한다. DB 밖 원장에 해제·무효를 계속 적어 두고 다시 적용하는 안은 모든 해제마다 외부 기록이 필요하고, 하나만 빠져도 해제한 기기로 알림이 간다. 백업 뒤에 등록한 구독은 어차피 DB에 없다. 대가는 모든 사용자가 앱을 다시 열 때까지 OS 알림을 못 받는 것이다. 그동안에도 앱 목록은 원본 그대로다.
+
+연락처의 "T_clean+7일 복호화 유지"(INFRA §4-1)는 그대로 적용하지 않는다. 복원한 구독을 풀 일이 없기 때문이다. 다만 옛 키 없이 격리 복원이 끝나고, 옛 구독과 밀린 발송이 되살아나지 않으며, 진행 중 작업과 되돌리기에 옛 키가 필요 없다는 것을 T277-121이 먼저 실증해야 한다. **그 전에는 옛 버전을 종료하지 않는다.** 암호문이 든 DB·백업의 기존 보존·파기 상한(§9)은 바뀌지 않는다.
+
+### 21.6 등록과 해제
+
+등록은 web이 인증하고 worker가 저장한다(INFRA §4 "구독값 암호화 경계").
+
+1. web이 로그인·CSRF·동의를 확인하고 제한된 내부 경로로 worker에 넘긴다.
+2. worker가 목적지 허용 목록과 공개키를 확인하고, 같은 endpoint의 유효 행이 있는지 읽는다.
+3. 유효 행이 있으면 풀어서 비교한다. p256dh·auth·공개키가 모두 같으면 그 **기존 ID를 그대로 돌려주고 끝낸다.** 화면이 열릴 때마다 다시 등록해도 행이 늘거나 대기 발송이 취소되지 않는다. 일시적인 KMS 오류로 비교하지 못하면 바꾸지 않고 재시도하게 한다.
+4. 새로 저장해야 하면 **worker가 새 구독 ID를 먼저 만든다.** ID가 AAD에 들어가므로 DB 기본값으로 만들 수 없다. 옛 ID는 다시 쓰지 않는다. 그 ID로 암호화한다. 여기까지 DB transaction은 열지 않는다.
+5. 한 transaction에서 현재 인증을 다시 확인하고, 3단계에서 본 유효 행을 다시 잠가 그대로인지 본다. 달라졌으면 2단계부터 다시 한다. 값이 다른 옛 행은 `replaced`로 끝내고 새 행을 넣는다. 멱등 receipt에는 구독 ID만 남긴다.
+6. 동시 등록으로 부분 UNIQUE의 23505가 나면 2단계부터 다시 한다.
+
+해제는 KMS가 필요 없으므로 web이 `so_push_subscription_revoke`를 부른다. 함수가 자기 구독인지 확인하고 `revoked_at` 기록, 암호 값 삭제, 대기 발송 취소를 함께 한다. 이미 끝난 구독이면 바꾸지 않고 성공으로 답한다.
+
+### 21.7 발송 시도 기록
+
+#### 두 안의 비교
+
+| 판단 사례 | (1) 열 추가 — **고른 안** | (2) 추가 전용 시도 표 |
+| --- | --- | --- |
+| 기록 뒤 발송 전에 중단 | `sending`으로 남고 시도 기한이 지나면 `unknown`. 보냈는지 알 수 없으므로 안 보낸 것으로 보지 않는다 | 시도 행이 열린 채 남고, 기한 뒤 불명 결과 행을 추가 |
+| 응답 유실 | 위와 같다. 조회할 방법이 없다 | 위와 같다 |
+| 다음 시도 뒤 늦게 온 201 | 시도 번호가 달라 0행. 현재 시도 상태를 덮지 않고 로그만 남긴다. **앞 시도가 접수됐다는 사실은 DB에 남지 않는다** | 앞 시도 행에 접수로 남음 |
+| 다음 시도 뒤 늦게 온 404 | 발송 행은 그대로. 구독은 `provider_invalidated_at`으로 끝낸다. 구독의 사실이고 구독 ID는 다시 쓰지 않으므로 시도 번호와 무관하게 안전하다 | 같음 |
+| 다음 시도 뒤 늦게 온 403 | 발송 행·구독 모두 그대로. 그 키의 발송 중지와 경보만 한다 | 앞 시도 행에 남음 |
+| worker 둘이 같은 건을 잡음 | 행 잠금과 시도 번호 비교로 하나만 `sending`을 만든다. 다른 쪽은 0행 | 진행 중 부분 UNIQUE로 하나만 성공 |
+| worker 재시작 | `sending`을 이어서 보내지 않는다. 기한 뒤 `unknown`으로 정리한다. `waiting`은 다시 집는다 | 같음 |
+| 보관 삭제 | 바뀌는 것 없음 | `notification_deliveries`보다 먼저 지우도록 삭제 함수를 고쳐야 함 |
+
+(1)이 잃는 것은 앞 시도의 개별 결과뿐이다. 이 상황은 결과 불명 뒤 자동 재시도를 켰을 때만 생기는데 지금은 닫혀 있다. 켠 뒤 시도별 감사가 필요해지면 (2)를 다시 검토한다.
+
+#### 열
+
+| 열 | 형식 | 뜻 |
+| --- | --- | --- |
+| `state` | text NULL(확장 단계), 아래 9개 값 | NULL은 이 계약 전에 만든 행이다. 보내지 않는다 |
+| `attempt_count` | int NOT NULL DEFAULT 0 | 시작한 시도 수이자 현재 시도 번호. 시작할 때 1 올리고, 결과를 쓸 때 비교한다 |
+| `max_attempts` | int NOT NULL **DEFAULT 1** | 이 건의 최대 시도 수. 기본값 1이 "자동 재시도 꺼짐"이다 |
+| `next_attempt_at` | timestamptz NULL | 이 시각부터 시작할 수 있다. `waiting`·`retry_wait`에 필수 |
+| `last_attempt_at` | timestamptz NULL | 마지막 시도를 기록한 시각. 실제 HTTP 시작 시각이 아니다 |
+| `attempt_deadline_at` | timestamptz NULL | 이 시각까지 결과가 없으면 불명으로 본다. `sending`에 필수 |
+| `give_up_at` | timestamptz NULL | 서버가 새 시도를 멈추는 전체 기한. 상태가 있는 행에 필수. 원 사건의 `occurred_at`에서 계산해, 밀렸다가 나온 옛 사건은 보내지 않는다 |
+| `provider_status` | smallint NULL, 100~599 | 마지막으로 받은 HTTP 상태 코드. 응답 본문·endpoint는 저장하지 않는다 |
+| `failure_code`(기존) | text | 끝난 이유의 고정 코드. 공급자가 준 문장을 넣지 않는다 |
+| `delivered_at`(기존) | timestamptz | **푸시 서비스가 접수한 시각이다. 기기에 보였거나 사용자가 읽었다는 뜻이 아니다** |
+
+| 상태 | 뜻 | 다음 |
+| --- | --- | --- |
+| `waiting` | 대기. 한 번도 시작하지 않음 | `sending`, `blocked`, `cancelled` |
+| `sending` | 시도 중. 발송 전에 기록함 | 아래 모든 결과 |
+| `accepted` | 공급자 접수(201) | 끝 |
+| `retry_wait` | 접수되지 않은 것이 확실하고 재시도 예정(429·5xx) | `sending`, `blocked`, `cancelled` |
+| `subscription_gone` | 구독 무효(404·명시된 410) | 끝 |
+| `blocked` | 키·권한 문제로 중지. `provider_auth_rejected`(401·403), `vapid_key_unavailable`(worker에 그 개인키 없음), `decrypt_unavailable` | 끝. 고친 뒤에도 지난 알림을 다시 보내지 않음 |
+| `failed` | 거절됐고 더 시도하지 않음. `request_rejected`(400·413 등), `attempts_exhausted`(429·5xx 상한) | 끝 |
+| `cancelled` | 남은 발송을 하지 않음. `subscription_closed`, `recipient_ineligible`, `link_inactive`, `restored`, `expired` | 끝 |
+| `unknown` | 결과 불명으로 종료. `attempt_timeout`, `restored` | 끝. 같은 시도 번호의 늦은 응답만 반영 |
+
+`failed`를 따로 둔 이유: 거절이 확실한 건을 `unknown`이나 `blocked`에 넣으면 조사할 대상이 섞인다. 5xx를 "접수되지 않음"으로 보는 것은 INFRA §9-1의 재시도 분류를 따른 것이며, 중간 서버가 접수 뒤 5xx를 낼 가능성까지 없애지는 못한다.
+
+DB 제약(미실행)은 다음과 같다. 행이 하나이고 상태가 하나라서 한 건에 진행 중 시도가 둘일 수 없다.
+
+```sql
+CHECK (state IN ('waiting','sending','accepted','retry_wait','subscription_gone','blocked','failed','cancelled','unknown')),
+CHECK (max_attempts BETWEEN 1 AND 3),            -- 3은 제안값
+CHECK (attempt_count BETWEEN 0 AND max_attempts),
+CHECK (state IS NULL OR give_up_at IS NOT NULL),
+CHECK (state IS DISTINCT FROM 'waiting' OR (attempt_count = 0 AND next_attempt_at IS NOT NULL)),
+CHECK (state IS DISTINCT FROM 'sending' OR (attempt_count >= 1 AND last_attempt_at IS NOT NULL AND attempt_deadline_at > last_attempt_at)),
+CHECK (state IS DISTINCT FROM 'retry_wait' OR (attempt_count >= 1 AND attempt_count < max_attempts
+  AND next_attempt_at IS NOT NULL AND next_attempt_at < give_up_at)),
+CHECK (state IS NULL OR (state = 'accepted') = (delivered_at IS NOT NULL))
+```
+
+정리와 선점에는 `(next_attempt_at,id) WHERE state IN ('waiting','retry_wait')`와 `(attempt_deadline_at,id) WHERE state='sending'` 부분 인덱스를 후보로 둔다. 실행계획은 재지 않았다.
+
+#### 순서와 동시성
+
+세 transaction은 모두 짧고, **KMS와 푸시 HTTP 호출은 transaction 밖에서 한다**(DB-TX-02와 같은 원칙).
+
+1. **시작** `so_push_attempt_start(발송 ID, 예상 시도 번호, 가진 VAPID 공개키 목록, 시도 제한 시간)`: 아래를 모두 확인하고 같은 transaction에서 `sending`, `attempt_count+1`, 시도 기한을 기록한다. 커밋한 뒤 암호문과 키 참조, 시도 번호를 받아 푼다.
+   - `waiting`·`retry_wait`이고 예상 시도 번호가 맞으며, 시작 시각이 됐고 전체 기한 전이다.
+   - 구독이 유효하고 그 `vapid_public_key`가 목록에 있다.
+   - 받는 사람이 지금도 그 판매자의 대표이고 탈퇴·정지·종료 상태가 아니다.
+   - 연결이 필요한 알림이면 거래 연결이 활성이다. **어느 알림이 어느 연결에 매이는지는 `notifications`에 열이 없어 미정이다**(§21.10). 정해지기 전에는 연결 거래 알림을 웹 푸시로 보내지 않는다.
+2. **발송**: worker는 자기 시도 기한이 이미 지났으면 보내지 않는다. HTTP 제한 시간은 시도 기한보다 짧게 두고, HTTP 클라이언트의 자동 재시도는 끈다.
+3. **결과** `so_push_attempt_finish(발송 ID, 시도 번호, 결과, 상태 코드, 다음 시각)`: `attempt_count = 시도 번호 AND state IN ('sending','unknown')`일 때만 반영한다. 404·명시된 410이면 이 조건과 무관하게 구독을 끝낸다. `unknown`에서는 접수, 구독 무효, 중지, 거절로만 바뀌고 `retry_wait`로는 가지 않는다.
+4. **기한 정리** `so_push_attempt_expire(개수)`: DB 시각으로 `attempt_deadline_at`이 지난 `sending`을 `unknown`(`attempt_timeout`)으로, `give_up_at`이 지난 대기 발송을 `cancelled`(`expired`)로 바꾼다.
+
+잠금 순서는 **대표 user(`FOR SHARE`) → 거래 연결(필요할 때) → 구독 → 발송 행(ID 순)**이다. 계정 종료가 user를 `FOR UPDATE`로 잡으므로(§13.5) 둘은 한 줄로 선다. 등록·해제·무효 처리도 같은 순서를 쓴다.
+
+남는 틈은 있다. 시작 transaction을 커밋한 뒤 HTTP가 나가기 전에 해제나 권한 회수가 끝나면 그 한 건은 나갈 수 있다. DB로 없앨 수 없으므로 시도 제한 시간으로 짧게 만들 뿐이다.
+
+#### 재시도 상한: 표현할 수 있는 것과 켜도 되는 것
+
+| 한도 | DB가 막는 것 | 제안값 |
+| --- | --- | --- |
+| 최대 횟수 | `attempt_count <= max_attempts`, `max_attempts`의 절대 상한 | 절대 상한 3회. 지금 쓰는 값은 1회 |
+| 전체 기한 | 기한 뒤 시작을 함수가 거부. `retry_wait`의 다음 시각은 기한 전 | 원 사건 뒤 30분 |
+| 다음 시각 | 그 전의 시작을 함수가 거부. 429의 `Retry-After`가 기한을 넘으면 `failed` | 30초, 2분 |
+| 시도 기한 | `sending`에 필수 | HTTP 10초, 시도 기한 60초 |
+
+기한이 적절히 긴지는 DB가 알 수 없고 worker가 계산한다. `give_up_at`은 우리 서버가 시도를 멈추는 때이고, TTL은 푸시 서비스가 오프라인 기기를 위해 보관하는 시간이다. 서로 다른 값이며 TTL의 수치는 미정이다.
+
+**자동 재시도는 지금 모두 꺼져 있다.** 429·5xx와 결과 불명은 켜는 조건이 다르다.
+
+- 429·5xx: `max_attempts`를 올리면 켜진다. 조건은 숫자 합의(풀스택·DevOps), 상한·중복·재시작 시험, 개발 총괄 승인이다. 그 전에는 1회로 끝나 `failed`가 된다.
+- 결과 불명: `max_attempts`를 올려도 켜지지 않는다. `unknown`은 끝 상태이고 `so_push_attempt_start`가 받지 않는다. 켜려면 위 조건에 더해 Topic·기기 tag로 같은 알림이 한 번만 보이는지 실제 PC·휴대폰에서 확인하고, 중복 가능성을 기획이 받아들이고, 함수를 바꾸는 새 migration을 거쳐야 한다.
+
+### 21.8 소비 경계
+
+**권한 변경안.** 역할의 원본은 [schema-security.json](../../packages/db/schema-security.json)이다. 지금은 `sellerorder_app`이 암호문 열까지 INSERT·UPDATE할 수 있어 INFRA §4와 어긋나고, `sellerorder_delivery`는 구독을 넣을 수도 발송 표를 볼 수도 없다.
+
+| 대상 | `sellerorder_app` | `sellerorder_delivery`(worker 전용) |
+| --- | --- | --- |
+| `desktop_push_subscriptions` 지금 | INSERT·UPDATE 전체, 암호문을 뺀 열 SELECT | SELECT 전체, 암호문 셋·`provider_invalidated_at`·`updated_at` UPDATE |
+| 〃 바꾼 뒤 | INSERT·UPDATE 회수. 암호 다섯 열을 뺀 열만 SELECT | SELECT 전체, 등록 열 INSERT, 암호 다섯 열·`updated_at` UPDATE(재암호화용). `provider_invalidated_at` 직접 UPDATE 회수 |
+| `notification_deliveries` 지금 | SELECT·INSERT·UPDATE | 없음. RLS 정책도 없음 |
+| 〃 바꾼 뒤 | SELECT, `waiting` 행을 만드는 열만 INSERT. UPDATE 회수 | SELECT와 RLS 정책. 상태 변경은 함수로만 |
+| 해제 함수 `so_push_subscription_revoke` | EXECUTE | 없음 |
+| 시도 함수 `so_push_attempt_*`, 구독 종료 함수 `so_push_subscription_end` | 없음 | EXECUTE |
+| 판매자를 넘는 선점 `so_push_delivery_due(개수)` | 없음 | EXECUTE. 판매자 ID와 발송 ID만 돌려줌 |
+
+함수는 모두 owner 소유의 `SECURITY DEFINER`, 고정 `search_path`, PUBLIC EXECUTE 회수로 만든다. 선점과 기한 정리 말고는 `so_seller_id()`와 대상의 판매자가 같은지 확인하고, 해제는 `so_user_id()`까지 확인한다. 지금의 `inTenant`는 `app.user_id`를 설정하지 않으므로([transaction.ts](../../packages/server/src/transaction.ts)) 호출하는 쪽이 넣어야 한다. web의 DB 로그인이 `sellerorder_delivery`에 속하지 않게 하는 것은 DevOps의 일이다. 두 로그인이 나뉘지 않으면 이 권한 구분은 효력이 없다.
+
+**풀스택(T277-124)**
+
+- 등록 API는 구독을 만들 때 쓴 VAPID 공개키를 받아야 한다. 새 필수 칸인지, 기존 PC 호출과 어떻게 맞출지는 API가 정한다.
+- 알림×구독마다 발송 행은 하나다. 기존 UNIQUE에는 `client_event_id`가 들어 있어 매번 새 UUID를 넣으면 중복을 막지 못한다. 웹 푸시에서는 **`client_event_id = notification_id`로 고정**한다. 다시 알릴 일이 생기면 새 사건과 새 알림 ID를 만든다.
+- 발송 행은 그 알림보다 먼저 동의한 유효 구독에만 만든다. 나중에 등록한 기기에 지난 알림을 보내지 않는다.
+- 같은 알림이 기기에 두 번 보이는 것을 막는 일은 **DB 밖의 책임**이다. Topic 헤더(알림 UUID 16바이트를 base64url로 쓰면 22자로 32자 안), 기기 알림의 tag, 열린 화면의 SSE와 겹침 처리가 맡는다. Topic은 이미 기기로 나간 메시지를 막지 못한다. DB의 유일성은 같은 의도를 두 번 만들지 않는 것까지만 보장한다.
+- 같은 브라우저에서 다른 계정으로 로그인하면 두 판매자가 같은 endpoint를 가질 수 있다. RLS 때문에 등록하는 쪽은 상대의 행을 볼 수 없고, 앞 사용자의 알림이 뒤 사용자 화면에 뜰 수 있다. 로그아웃이나 계정 전환 때 브라우저 구독을 해지하고 새로 만드는 것을 제안한다. 풀스택이 확인할 일이다.
+
+**인프라·DevOps(T277-121)**
+
+- VAPID 이름 대응표는 필요 없다. worker가 시작할 때 고정한 Secret Manager 버전마다 개인키에서 공개키를 계산해 `공개키 → 버전` 목록을 메모리에 만든다. DB의 공개키가 목록에 없으면 그 구독은 `vapid_key_unavailable`이다. 환경이 섞여도 여기서 드러난다.
+- 복원 직후, 발송과 outbox를 닫은 채 owner로 아래 SQL(미실행)을 한 transaction에서 실행한다. 이후 유효 구독 0건, `waiting`·`retry_wait`·`sending` 0건을 확인해야 개방할 수 있다(§9.4·§10.2의 다른 관문도 그대로).
+
+```sql
+UPDATE desktop_push_subscriptions
+   SET encrypted_endpoint = NULL, encrypted_p256dh = NULL, encrypted_auth = NULL,
+       encrypted_data_key = NULL, key_reference = NULL,
+       server_ended_at = clock_timestamp(), server_end_reason = 'restored', updated_at = clock_timestamp()
+ WHERE revoked_at IS NULL AND provider_invalidated_at IS NULL AND server_ended_at IS NULL;
+UPDATE notification_deliveries
+   SET state = CASE state WHEN 'sending' THEN 'unknown' ELSE 'cancelled' END,
+       failure_code = 'restored', updated_at = clock_timestamp()
+ WHERE state IN ('waiting', 'retry_wait', 'sending');
+```
+
+  복원 시점 뒤에 실제로 보낸 건도 `cancelled`가 될 수 있다. `cancelled`는 "앞으로 보내지 않음"이지 "보낸 적 없음"의 증거가 아니다. 다시 실행되는 옛 outbox는 유효 구독이 없어 발송 행을 만들지 못하고, 재구독 뒤에도 동의 시각과 전체 기한 때문에 보내지 않는다.
+
+- 지표는 아래 열에서 뽑는다. 판매자를 넘는 집계는 RLS에 막히므로 집계 전용 함수나 운영 역할이 필요하다. 어느 쪽인지는 DevOps가 정한다. endpoint·암호문·`endpoint_hash`는 지표에 넣지 않는다.
+
+| 볼 것 | 열 |
+| --- | --- |
+| 대기 건수와 가장 오래된 대기 | `state IN ('waiting','retry_wait')`, `created_at` |
+| 접수·실패·무효·불명 건수 | `state`, `failure_code`, `provider_status` |
+| 멈춘 시도 | `state='sending'`이고 `attempt_deadline_at`이 지남 |
+| 키별 유효 구독·회전 진행 | `vapid_public_key`, `key_reference`, 세 종료 시각 |
+| 재구독이 필요한 이유 | `server_end_reason` |
+
+### 21.9 후속 이관 조건
+
+기존 행이 있는지는 **확인하지 않았다.** `packages/db` 밖의 코드에서 두 표를 쓰는 곳은 찾지 못했지만(`apps`·`packages`·`scripts` 검색, 2026-12-24), 로컬·개발·운영 DB의 행 수는 조회하지 않았다. 이관 전에 환경마다 센다.
+
+| 순서 | 할 일 | 넘어가는 조건 |
+| --- | --- | --- |
+| 0. 조사 | 두 표의 행 수, 유효 구독 수, `channel` 값별 수, 형식이 다른 `endpoint_hash` 수를 환경마다 기록 | 결과를 PR에 남김 |
+| 1. 확장 | NULL 허용 새 열, `state`가 NULL이어도 통과하는 CHECK, 부분 UNIQUE와 옛 UNIQUE 제거, `mobile` 허용, 함수와 새 권한 추가. 기존 구독 CHECK는 `server_ended_at`을 종료로 인정하도록 바꾸고, 새 키 열의 필수는 아직 걸지 않음 | 옛 쓰기가 그대로 되고 보안 스냅샷이 의도와 같음 |
+| 2. 소비자 전환 | worker가 등록·발송·정리를 새 함수로 하고, web은 해제 함수만 부름. 운영 발송은 닫아 둠 | 새 행에 NULL 키·NULL 상태가 0 |
+| 3. 제약 강화 | 키를 모르는 유효 구독을 `vapid_key_unknown`으로 끝냄. §21.2의 최종 CHECK, `endpoint_hash` 형식, 웹 푸시 발송 행의 모양을 검증하고 옛 권한을 회수 | 위반 0건 |
+| 4. 개방 | API의 mobile 공개, 운영 발송, 재시도는 각각 따로 승인 | INFRA §11과 T277-121 실증 |
+
+- **발송 행의 모양(3단계):** `channel='web_push'`, `subscription_id` 있음, `runner_device_id` 없음, `client_event_id=notification_id`, `state` 있음. SSE는 화면 동기화라 발송 행을 만들지 않고, 실행기 Mac 알림은 DEC-017로 없어졌다. 그래서 `web_pc`·`runner_pc`를 새로 쓰지 않는다. 그런 기존 행이 있으면 값을 바꿔 맞추지 않고 이관을 멈춘 뒤 정한다.
+- **기존 발송 행:** `delivered_at`이 없다고 `waiting`으로 채우지 않는다. 밀린 옛 알림이 한꺼번에 나갈 수 있다. `state`가 NULL인 행은 보내지 않으며, 3단계 전에 건수를 보고 처리를 정한다.
+- **mobile과의 순서:** 1단계에서 DB가 함께 받아들이고 API는 계속 `pc`만 받는다. 따로 이관하면 키 판 없는 휴대폰 구독이 먼저 생길 수 있다.
+- **보관 삭제:** 새 표와 새 FK가 없어 삭제 함수의 순서(outbox → `notification_deliveries` → `notifications`, [g09 SQL](../../packages/db/migrations/20261214021000_g09_core.sql) 971행)는 그대로다. 발송 행이 구독을 `fk_210`(RESTRICT)으로 참조하므로 구독 행은 그 발송 행이 모두 지워진 뒤에만 지울 수 있다.
+- **계정 종료:** 지금 `so_auth_closure_accept`는 세션·기기·임대를 회수하지만 푸시 구독은 건드리지 않는다([auth SQL](../../packages/db/migrations/20261214063000_auth_lifecycle.sql) 451~460행). 같은 함수가 구독을 `account_closed`로 끝내고 대기 발송을 취소하도록 새 migration에서 바꾼다. 구독 INSERT에는 기존 `so_account_admission_guard`를 건다.
+- **RLS·보안 스냅샷:** 두 표의 FORCE RLS는 유지한다. `notification_deliveries`의 `tenant_scope`에 `sellerorder_delivery`를 더하고 `schema-security.json`과 Kysely 타입을 다시 만든다.
+
+**필요한 시험(격리 PostgreSQL 17, 모두 미실행)**
+
+1. 빈 DB 구축, 직전 판 upgrade, 기존 구독·발송 행이 있는 upgrade.
+2. 암호 다섯 값 중 하나만 빠짐, 끝난 구독에 값 남김, 유효 구독의 공개키 NULL, 잘못된 공개키 형식 거부.
+3. 해제한 endpoint의 재등록 성공, 유효한 같은 endpoint의 동시 등록 하나만 성공.
+4. app의 암호문 읽기·쓰기 거부, delivery의 종료 열 직접 변경 거부, 다른 판매자의 구독·발송 접근 거부.
+5. 두 연결의 동시 시작 하나만 성공. 시작과 해제·계정 종료의 경합.
+6. 옛 시도 번호의 201·403은 0행, 404는 구독만 종료, `unknown` 뒤 같은 번호의 201 반영.
+7. 상한 초과 시도, 기한 뒤 시작, `unknown`에서 시작 거부.
+8. 복원 SQL 뒤 유효 구독과 보낼 발송이 0건.
+9. 재암호화와 해제의 경합에서 끝난 구독에 값이 되살아나지 않음.
+10. 보관 삭제 함수가 새 열이 있는 발송 행을 그대로 지움.
+
+**되돌리기.** 1단계 뒤 새 행이 없으면 새 함수·열을 지우고 옛 권한과 UNIQUE를 되돌릴 수 있다. 같은 endpoint의 행이 둘 이상 생겼거나 mobile 구독이 있으면 옛 제약을 다시 걸 수 없으므로 새 migration으로 고친다. 앱을 되돌릴 때는 **발송을 먼저 닫는다.** 옛 코드는 시도를 기록하지 않는다. 지운 암호 값은 되돌릴 수 없고 재구독으로만 복구한다.
+
+### 21.10 남은 미정
+
+| 미정 | 정할 곳 |
+| --- | --- |
+| 등록 API가 VAPID 공개키를 받는 방법, 계정을 바꾼 브라우저의 구독 처리 | 풀스택 |
+| 웹 푸시의 `client_event_id`를 알림 ID로 고정해도 되는지 | 풀스택 |
+| 연결 거래 알림이 어느 거래 연결에 매이는지 저장하는 방법(§19 migration과 함께) | 데이터베이스 설계·풀스택 |
+| 재시도 숫자, TTL, 지표 집계 권한 | 풀스택·DevOps |
+| 푸시 전용 KMS 키 생성·IAM·비용·적용 | 오너 승인. INFRA §10 갱신은 인프라 |
+| 발송 기록의 보존 기간. §9는 알림·전달 기록을 생성+30일로, §19.10은 발송 원장을 1년으로 제안한다. `notifications`를 지우려면 발송 행이 먼저 없어져야 해서 두 값은 함께 성립하지 않는다 | 서비스 기획 총괄 |
+| 오래 쓰지 않은 구독의 정리 기준 | 서비스 기획 총괄 |
