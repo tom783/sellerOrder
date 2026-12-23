@@ -312,6 +312,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.paths["/claims/{claimId}"].get["x-buyer-trade-inspection"];
     compatible.paths["/claims/{claimId}"].get.parameters = compatible.paths["/claims/{claimId}"].get.parameters.filter((p: { name?: string }) => p.name !== "includeTradeInspectionReplies");
     delete compatible.paths["/files/{fileId}/content"].get["x-buyer-trade-photo-authorization"];
+    delete compatible.paths["/files/{fileId}"].get["x-buyer-trade-photo-visibility"];
     delete compatible.components.schemas.Claim.properties.tradeInspectionReplies;
     delete compatible.components.schemas.BuyerTradeInspectionReply;
     compatible.info.version = "0.1.0-draft.13";
