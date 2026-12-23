@@ -63,6 +63,10 @@
     {
       "file": "20261223010000_seller_business_name.sql",
       "sha256": "a89ce7df6b31209995b4773328ec8db98c3b5205a0548410149908cb588d60b2"
+    },
+    {
+      "file": "20261224010000_home_snapshot_targets.sql",
+      "sha256": "ea63cc4f4648cbfbc2983e20eb729fbda49c43194cd5165b0f52c72c4927e360"
     }
   ],
   "schema": [
