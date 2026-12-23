@@ -1,10 +1,19 @@
 import { readFileSync } from "node:fs";
+import { deepStrictEqual } from "node:assert/strict";
 import type { parse } from "yaml";
 
 const prior = JSON.parse(readFileSync(new URL("./home-t277-116-prior.json", import.meta.url), "utf8"));
+// PR #146 병합 커밋에서 고정한 승인 구조. 검사할 문서에서 기준을 만들지 않는다.
+const approved = JSON.parse(readFileSync(new URL("./home-t277-116-approved.json", import.meta.url), "utf8"));
 
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.
 export function projectHome116(source: ReturnType<typeof parse>) {
+  const currentOperation = source.paths["/home/tasks"].get;
+  for (const name of Object.keys(approved.schemas)) deepStrictEqual(source.components.schemas[name], approved.schemas[name], name);
+  deepStrictEqual(currentOperation.summary, approved.summary);
+  deepStrictEqual(currentOperation.description, approved.description);
+  deepStrictEqual(currentOperation.parameters.filter((param: { name?: string }) => ["filter", "view", "q"].includes(param.name ?? "")), approved.parameters);
+  deepStrictEqual(currentOperation.responses[200].content["application/json"].schema, approved.response);
   const api = structuredClone(source), schemas = api.components.schemas;
   const summary = schemas.HomeSummary;
   delete summary.properties.taskCheckState;

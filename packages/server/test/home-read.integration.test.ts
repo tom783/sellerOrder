@@ -97,6 +97,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(response.status).toBe(400);
       expect((await response.json()).code).toBe("BAD_REQUEST");
     }
+    const duplicate = await get(`${base}&filter=urgent&filter=remaining_todos`);
+    expect(duplicate.status).toBe(400); expect((await duplicate.json()).code).toBe("BAD_REQUEST");
   });
   it("전체 조회에서 미수집은 확인된 0건이 아니다", async () => {
     const remote = await pg.owner("미수집 전체 할 일 판매자");
@@ -184,6 +186,13 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const s = await body<S["HomeSummary"]>("/home/summary", remote.token);
     expect(s.unrelatedRemaining.value).toBe(2); expect(s.remainingTodos.value).toBe(2);
     const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&scope=unrelated&homeSnapshot=${s.snapshot}&limit=1`, remote.token);
+    const allFirst = await body<S["HomeTaskPage"]>(`/home/tasks?scope=unrelated&homeSnapshot=${s.snapshot}&limit=1`, remote.token);
+    expect(tasks.nextCursor).toBeTruthy(); expect(allFirst.nextCursor).toBeTruthy();
+    for (const path of [`/home/tasks?filter=remaining_todos&scope=unrelated&homeSnapshot=${s.snapshot}&limit=1&cursor=${allFirst.nextCursor}`,
+      `/home/tasks?scope=unrelated&homeSnapshot=${s.snapshot}&limit=1&cursor=${tasks.nextCursor}`]) {
+      const response = await get(path, remote.token);
+      expect(response.status).toBe(400); expect((await response.json()).code).toBe("INVALID_CURSOR");
+    }
     const next = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&scope=unrelated&homeSnapshot=${s.snapshot}&cursor=${tasks.nextCursor}&limit=1`, remote.token);
     expect(tasks.total.value).toBe(2); expect(next.total).toEqual(tasks.total);
     expect(new Set([...tasks.items, ...next.items].map(t => t.target.scope?.kind === "read" ? t.target.scope.readKind : null))).toEqual(new Set(["order.collect", "claim.read"]));
