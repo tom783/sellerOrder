@@ -15,7 +15,7 @@ export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCover
   .refine(value => (value.todayDispatch.state === "known") === (value.dispatchCoverage === "complete"))
   .refine(value => value.remainingTodos.state !== "known" || Object.values(value.remainingByCategory).reduce((sum, count) => sum + count.value!, 0) === value.remainingTodos.value)
   .refine(value => value.connectionSummary.asOf === value.asOf)
-  .refine(value => !value.taskCheckState || value.taskCheckState === "complete" || value.taskCoverage !== "complete")
+  .refine(value => !value.taskCheckState || (value.taskCheckState === "complete") === (value.taskCoverage === "complete"))
   .refine(value => value.taskCoverage === "complete" || !value.automaticProductCount || value.automaticProductCount.state === "uncollected");
 export type HomeSummary = z.infer<typeof homeSummarySchema>;
 const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable() });

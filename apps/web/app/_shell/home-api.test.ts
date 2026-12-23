@@ -22,6 +22,9 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, 125, null]);
     expect(homeSummarySchema.safeParse({ ...summary, remainingTodos: { ...summary.remainingTodos, value: 129 } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, urgent: zeroSummary.urgent }).success).toBe(false);
+    expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "complete" }).success).toBe(false);
+    expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "checking" }).success).toBe(true);
+    expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "failed" }).success).toBe(true);
   });
   it("할 일·차수의 전체 범위와 filter/scope 응답을 검증한다", () => {
     expect(homeTaskPageSchema.parse(taskPage("urgent")).total.value).toBe(127);

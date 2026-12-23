@@ -35,9 +35,10 @@ const scalar = (a: string, b: string) => {
 };
 const productOrder = (a: Product, b: Product) => (b.amount ?? -1) - (a.amount ?? -1) || scalar(a.name, b.name) || scalar(a.id, b.id);
 // 합성 근거로만 표시줄의 기대 결과를 계산한다. 실제 공급자 구현이 아니다.
-function rows(input: Fact[], q = ""): S["HomeTaskRow"][] {
+function rows(input: Fact[], q = "", filter: "all" | "urgent" | "remaining_todos" = "all"): S["HomeTaskRow"][] {
   const grouped = new Map<string, S["HomeTaskRow"]>();
   for (const fact of input) {
+    if (filter !== "all" && fact.urgent !== (filter === "urgent")) continue;
     const products = [...new Map(fact.products.map(product => [product.id, product])).values()].sort(productOrder);
     const representative = products[0]!;
     const matches = products.filter(product => product.name.includes(q));
@@ -49,7 +50,8 @@ function rows(input: Fact[], q = ""): S["HomeTaskRow"][] {
     grouped.set(id, { id, kind: shared ? "shared" : "product", group: fact.group, displayName: representative.name,
       representativeProductId: representative.id, productCount: products.length,
       matchedProductName: q && matches[0]!.id !== representative.id ? matches[0]!.name : null,
-      taskCount: 1, urgent: fact.urgent, sortRevenue: representative.amount === null ? null : { currency: "KRW", amount: representative.amount } });
+      taskCount: 1, urgent: fact.urgent, sortRevenue: representative.amount === null ? null : { currency: "KRW", amount: representative.amount },
+      ...(shared ? { taskId: fact.id, processingAction: "batch_confirmation", target: { kind: "batch" as const, id: fact.id, salesSourceId: null, listingIdentity: null } } : {}) });
   }
   return [...grouped.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (b.sortRevenue?.amount ?? -1) - (a.sortRevenue?.amount ?? -1) || scalar(a.displayName, b.displayName) || scalar(a.id, b.id));
 }
@@ -75,11 +77,62 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(found[0]).toMatchObject({ id: "shared", displayName: "사과", representativeProductId: "a", matchedProductName: "배", sortRevenue: { amount: 2000 } });
     for (const row of [...all, ...found]) check("HomeTaskRow", row);
     check("HomeTaskRow", { ...shared, taskCount: 2 }, false);
-    const page: S["HomeTaskRowPage"] = { view: "rows", items: all, snapshot, asOf, filter: "all", coverage: "complete", total: known(2), hasMore: false, nextCursor: null };
+    const page: S["HomeTaskRowPage"] = { view: "rows", items: all, snapshot, asOf, filter: "all", coverage: "complete", total: known(2), hasMore: false, nextCursor: null,
+      groupCounts: { connection_inventory: known(2) } };
     check("HomeTaskRowPage", page);
     const query: NonNullable<operations["listHomeTasks"]["parameters"]["query"]> = { q: "배", view: "rows", homeSnapshot: snapshot };
     expect(query.filter).toBeUndefined();
     expect(api.paths["/home/tasks"].get.operationId).toBe("listHomeTasks");
+  });
+  it("전체·먼저·남은 조건별 줄과 묶음 건수를 분리하고 무관 일을 각 칸에 더한다", () => {
+    const mixed: Fact[] = [{ ...facts[1]!, id: "urgent-a", urgent: true }, { ...facts[1]!, id: "remaining-a", urgent: false }];
+    const cases = [["all", 2, 1, 3], ["urgent", 1, 1, 2], ["remaining_todos", 1, 0, 1]] as const;
+    for (const [filter, expected, unrelated, summaryCount] of cases) {
+      const selected = rows(mixed, "", filter);
+      expect(selected).toHaveLength(1);
+      expect(selected[0]!.taskCount).toBe(expected);
+      expect(selected[0]!.urgent).toBe(filter !== "remaining_todos");
+      expect(selected[0]!.group).toBe("connection_inventory");
+      const counts = { connection_inventory: known(expected) };
+      const page: S["HomeTaskRowPage"] = { view: "rows", items: selected, snapshot, asOf, filter, coverage: "complete", total: known(1), groupCounts: counts, hasMore: false, nextCursor: null };
+      check("HomeTaskRowPage", page);
+      expect(Object.values(counts).reduce((sum, value) => sum + value.value!, 0)).toBe(expected);
+      expect(selected.reduce((sum, value) => sum + value.taskCount, 0) + unrelated).toBe(summaryCount);
+      check("HomeTaskRowPage", { ...page, coverage: "partial", total: uncollected, groupCounts: counts }, false);
+      check("HomeTaskRowPage", { ...page, coverage: "partial", total: uncollected, groupCounts: null });
+      check("HomeTaskRowPage", { ...page, groupCounts: { ...counts, stock_claim: known(0) } }, false);
+    }
+    expect(rows([mixed[0]!], "", "remaining_todos")).toHaveLength(0);
+    check("HomeTaskRowPage", { view: "rows", items: [], snapshot, asOf, filter: "remaining_todos", coverage: "complete", total: known(0), groupCounts: {}, hasMore: false, nextCursor: null });
+  });
+  it("기존 서버의 미지원과 tasks·rows별 잘못된 쿼리의 400 경계를 명시한다", () => {
+    const operation = api.paths["/home/tasks"].get;
+    const badRequest = operation.responses[400].description as string;
+    expect(operation.parameters.find((parameter: { name?: string }) => parameter.name === "filter").required).toBe(false);
+    expect(operation.parameters.find((parameter: { name?: string }) => parameter.name === "view").schema.enum).toEqual(["tasks", "rows"]);
+    expect(badRequest).toContain("tasks에 q");
+    expect(badRequest).toContain("rows에 scope 또는 category");
+    expect(badRequest).toContain("400 BAD_REQUEST");
+    expect(badRequest).toContain("T277-119 이전 실제 서버");
+    expect(badRequest).toContain("filter 생략과 view·q 요청도 400");
+  });
+  it("미연결 판매의 옵션 줄과 공유 일은 해당 처리 ID와 정본 대상을 보존한다", () => {
+    const shared = rows(facts).find(row => row.kind === "shared")!;
+    expect(shared.taskId).toBe("shared");
+    expect(shared.target?.id).toBe("shared");
+    check("HomeTaskRow", { ...shared, taskId: undefined }, false);
+    const make = (option: string) => ({ id: `row-${option}`, kind: "unlinked_sale", group: "connection_inventory", displayName: "사과", representativeProductId: null, productCount: 0, matchedProductName: null,
+      taskCount: 1, urgent: false, sortRevenue: null, taskId: `task-${option}`, processingAction: "mapping", optionName: option,
+      target: { kind: "listing_connection", id: null, salesSourceId: "source", listingIdentity: { kind: "external_product_id", externalProductId: "same", productNameRaw: null, optionText: option } } });
+    const first = make("3kg"), second = make("5kg");
+    check("HomeTaskRow", first); check("HomeTaskRow", second);
+    expect(first.target.listingIdentity.optionText).not.toBe(second.target.listingIdentity.optionText);
+    const nextSnapshot = { ...first, id: "new-row-id", taskId: "new-task-id" };
+    check("HomeTaskRow", nextSnapshot);
+    expect([nextSnapshot.target, nextSnapshot.processingAction]).toEqual([first.target, first.processingAction]);
+    expect(nextSnapshot.taskId).not.toBe(first.taskId);
+    check("HomeTaskRow", { ...first, optionName: undefined }, false);
+    check("HomeTaskRow", { ...first, target: { ...first.target, kind: "batch" } }, false);
   });
   it("표시줄을 완성한 뒤 100개 경계를 잘라도 공유 일은 중복되거나 쪼개지지 않는다", () => {
     const input: Fact[] = [...facts, ...Array.from({ length: 101 }, (_, i) => ({ id: `extra-${i}`, products: [{ id: `p${i}`, name: `상품${i}`, amount: i }], group: "connection_inventory" as const, urgent: false }))];
@@ -88,6 +141,9 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(new Set(pages.flat().map(row => row.id)).size).toBe(103);
     expect(pages.flat().filter(row => row.kind === "shared")).toHaveLength(1);
     expect(pages.flat().reduce((sum, row) => sum + row.taskCount, 0) + 1).toBe(104); // 상품과 무관한 일 한 건
+    const groupCounts = { connection_inventory: known(103) };
+    for (const [index, items] of pages.entries()) check("HomeTaskRowPage", { view: "rows", items, snapshot, asOf, filter: "all", coverage: "complete", total: known(103), groupCounts,
+      hasMore: index === 0, nextCursor: index === 0 ? "cursor" : null });
   });
   it("판매 금액 제공 전에는 모든 금액을 비우고 이름순으로 대표를 고른다", () => {
     const withoutRevenue = facts.map(fact => ({ ...fact, products: fact.products.map(product => ({ ...product, amount: null })) }));
@@ -106,7 +162,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
       check("HomeSummary", { ...summary, taskCheckState: state }, false);
     }
     check("HomeSummary", { ...summary, taskCheckState: "complete", automaticProductCount: known(0) });
-    check("HomeSummary", { ...partialSummary, taskCheckState: "complete" });
+    check("HomeSummary", { ...partialSummary, taskCheckState: "complete" }, false);
     expect(partialSummary.todayDispatch).toEqual(summary.todayDispatch);
   });
   it("새 일의 상품·옵션 대상과 기한 없는 묶음을 schema로 구분한다", () => {

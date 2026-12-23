@@ -899,7 +899,7 @@ export interface components {
             connectionSummary: components["schemas"]["ListingConnectionSummary"];
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         /**
          * @description 할 일 확인 진행 및 재확인은 checking, 실패는 failed, 확인 완료는 complete다. 주문 수집 시각이나 오늘 발주 확인 상태가 아니다. 실패·확인 중에도 이미 확인된 처리 줄은 제공한다.
          * @enum {string}
@@ -1184,7 +1184,7 @@ export interface components {
             salesOptionId: string | null;
             optionName: string | null;
         };
-        /** @description total은 표시줄 수이며 처리 건수가 아니다. 전체 할 일·검색 없음·complete에서 모든 페이지의 taskCount 합과 상품과 무관한 일 수의 합은 summary.urgent와 remainingTodos의 합이다. 묶음 표시 순서→해당 묶음 줄의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total은 미확인이며 기존 확인된 줄은 읽을 수 있다. */
+        /** @description total은 표시줄 수, groupCounts는 묶음별 할 일 건수다. 검색 없는 complete에서 각 선택별 모든 페이지의 taskCount 합과 그 선택의 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. groupCounts의 합은 모든 표시줄 taskCount 합과 같다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
         HomeTaskRowPage: {
             /** @constant */
             view: "rows";
@@ -1198,8 +1198,10 @@ export interface components {
             filter: "all" | "urgent" | "remaining_todos";
             coverage: components["schemas"]["HomeCoverage"];
             total: components["schemas"]["CountObservation"];
+            /** @description 확인 완료면 0건 묶음을 제외한 건수 객체, 확인 전에는 null이다. */
+            groupCounts: components["schemas"]["HomeTaskGroupCounts"] | null;
         } & unknown;
-        /** @description 상품별 전용 일은 묶음마다 한 줄. 여러 상품에 걸친 일은 그 자체가 별도 한 줄·한 건이며 상품 전용 줄에 중복하지 않는다. 대표는 금액 내림차순·미상 마지막·이름순으로 정한다. 검색이 대표 아닌 상품에 맞으면 대표 선택 순서에서 첫 일치 상품을 matchedProductName에 준다. 정렬과 대표는 검색 전 snapshot 기준이다. */
+        /** @description 상품별 전용 일은 묶음마다 한 줄. 여러 상품에 걸친 일은 그 자체가 별도 한 줄·한 건이며 상품 전용 줄에 중복하지 않는다. id와 taskId는 snapshot 안에서만 유효하고 새 snapshot의 동일 처리 일은 target과 processingAction으로 찾는다. 상품 줄은 대표 상품 ID와 group으로 찾는다. 선택한 filter의 일만 건수와 urgent에 포함하고 0건인 줄은 반환하지 않는다. 할 일의 group 자체는 선택에 따라 바뀌지 않는다. 대표는 금액 내림차순·미상 마지막·이름순으로 정한다. 검색이 대표 아닌 상품에 맞으면 대표 선택 순서에서 첫 일치 상품을 matchedProductName에 준다. 정렬과 대표는 검색 전 snapshot 기준이다. */
         HomeTaskRow: {
             /** @description 같은 snapshot 안의 불투명 표시줄 ID */
             id: string;
@@ -1216,9 +1218,24 @@ export interface components {
             taskCount: number;
             /** @description 이 줄에 긴급 처리 줄이 하나라도 있음 */
             urgent: boolean;
+            /** @description 공유 일 또는 미연결 판매의 해당 snapshot HomeTask.id */
+            taskId?: string;
+            /** @description 공유 일 또는 미연결 판매의 정본 처리 대상 */
+            target?: components["schemas"]["HomeTaskTarget"];
+            /** @description target과 함께 처리 일을 구분하는 안정된 동작 분류 */
+            processingAction?: string;
+            /** @description 미연결 판매의 판매 옵션 표시 이름. 실제 옵션 표기가 비었을 때만 빈 문자열 */
+            optionName?: string;
             /** @description 최초 snapshot의 대표 상품 최근 30일 판매 금액. 미확인은 null이며 확인된 0과 다르다. T277-95 제공 전에는 확인된 0도 포함해 모든 줄을 null로 둔다. */
             sortRevenue: components["schemas"]["Money"] | null;
         } & (unknown & unknown & unknown);
+        /** @description 선택한 숫자와 검색 조건에 드는 1건 이상인 묶음별 할 일 건수. 전체 페이지 절단 전에 세고 모든 페이지에서 같으며 무관한 일은 포함하지 않는다. 0건인 묶음은 속성을 제공하지 않는다. 확인 완료 후 해당 묶음이 모두 0이면 빈 객체다. */
+        HomeTaskGroupCounts: {
+            shipping_deadline?: components["schemas"]["CountObservation"];
+            stock_claim?: components["schemas"]["CountObservation"];
+            connection_inventory?: components["schemas"]["CountObservation"];
+            other?: components["schemas"]["CountObservation"];
+        };
         /** @description 오늘 KST 대상 차수 전체를 scheduledAt 오름차순→batch.id Unicode scalar 오름차순으로 페이지화한다. total은 페이지 절단 전 차수 수, todayDispatch는 summary와 같은 전체 상품주문 수다. 보류/매칭 필요/재조회 실패/양식 누락에 따른 제외·다음 차수 이월·취소 차수는 오늘 수량과 상품 조건에서 빼며 Batch의 기존 제외 표시는 유지한다. 모든 페이지의 snapshot/asOf/date와 수량은 고정하며 KST 날짜가 바뀌어도 새 snapshot까지 다시 계산하지 않는다. */
         HomeDispatchPage: {
             items: components["schemas"]["HomeDispatchRow"][];
@@ -1761,7 +1778,7 @@ export interface operations {
                     "application/json": components["schemas"]["HomeTaskPage"] | components["schemas"]["HomeTaskRowPage"];
                 };
             };
-            /** @description BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. */
+            /** @description tasks에 q를 보내거나 rows에 scope 또는 category를 보내면 400 BAD_REQUEST다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이전 실제 서버는 filter 생략과 view·q 요청도 400으로 거절한다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

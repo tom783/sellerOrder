@@ -1865,7 +1865,7 @@ paths:
                 - {$ref: '#/components/schemas/HomeTaskRowPage'}
         '400':
           $ref: '#/components/responses/Error400'
-          description: BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다.
+          description: tasks에 q를 보내거나 rows에 scope 또는 category를 보내면 400 BAD_REQUEST다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이전 실제 서버는 filter 생략과 view·q 요청도 400으로 거절한다.
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '410':
@@ -32434,6 +32434,11 @@ components:
       allOf:
       - if:
           required: [taskCheckState]
+          properties: {taskCheckState: {const: complete}}
+        then:
+          properties: {taskCoverage: {const: complete}}
+      - if:
+          required: [taskCheckState]
           properties: {taskCheckState: {enum: [checking, failed]}}
         then:
           properties: {taskCoverage: {enum: [partial, uncollected]}}
@@ -32730,6 +32735,10 @@ components:
         matchedProductName: {type: [string, 'null'], minLength: 1, maxLength: 200, description: 검색에 맞은 대표 아닌 상품의 이름. 그 외 null}
         taskCount: {type: integer, minimum: 1, maximum: 9007199254740991}
         urgent: {type: boolean, description: 이 줄에 긴급 처리 줄이 하나라도 있음}
+        taskId: {type: string, minLength: 1, maxLength: 2048, description: 공유 일 또는 미연결 판매의 해당 snapshot HomeTask.id}
+        target: {$ref: '#/components/schemas/HomeTaskTarget', description: 공유 일 또는 미연결 판매의 정본 처리 대상}
+        processingAction: {type: string, minLength: 1, maxLength: 100, description: target과 함께 처리 일을 구분하는 안정된 동작 분류}
+        optionName: {type: string, maxLength: 500, description: 미연결 판매의 판매 옵션 표시 이름. 실제 옵션 표기가 비었을 때만 빈 문자열}
         sortRevenue:
           anyOf:
           - {$ref: '#/components/schemas/Money'}
@@ -32738,28 +32747,48 @@ components:
       allOf:
       - if: {properties: {kind: {const: shared}}, required: [kind]}
         then:
+          required: [taskId, target, processingAction]
           properties:
+            taskId: {type: string}
+            target: {$ref: '#/components/schemas/HomeTaskTarget'}
+            processingAction: {type: string}
             representativeProductId: {type: string}
             productCount: {minimum: 2}
             taskCount: {const: 1}
       - if: {properties: {kind: {const: product}}, required: [kind]}
         then:
+          not: {anyOf: [{required: [taskId], properties: {taskId: {type: string}}}, {required: [target], properties: {target: {$ref: '#/components/schemas/HomeTaskTarget'}}}, {required: [processingAction], properties: {processingAction: {type: string}}}, {required: [optionName], properties: {optionName: {type: string}}}]}
           properties:
             representativeProductId: {type: string}
             productCount: {const: 1}
             matchedProductName: {type: 'null'}
       - if: {properties: {kind: {const: unlinked_sale}}, required: [kind]}
         then:
+          required: [taskId, target, processingAction, optionName]
           properties:
+            taskId: {type: string}
+            target: {$ref: '#/components/schemas/HomeTaskTarget', properties: {kind: {const: listing_connection}}}
+            processingAction: {type: string}
+            optionName: {type: string}
+            taskCount: {const: 1}
             representativeProductId: {type: 'null'}
             productCount: {const: 0}
             matchedProductName: {type: 'null'}
             sortRevenue: {type: 'null'}
-      description: 상품별 전용 일은 묶음마다 한 줄. 여러 상품에 걸친 일은 그 자체가 별도 한 줄·한 건이며 상품 전용 줄에 중복하지 않는다. 대표는 금액 내림차순·미상 마지막·이름순으로 정한다. 검색이 대표 아닌 상품에 맞으면 대표 선택 순서에서 첫 일치 상품을 matchedProductName에 준다. 정렬과 대표는 검색 전 snapshot 기준이다.
+      description: 상품별 전용 일은 묶음마다 한 줄. 여러 상품에 걸친 일은 그 자체가 별도 한 줄·한 건이며 상품 전용 줄에 중복하지 않는다. id와 taskId는 snapshot 안에서만 유효하고 새 snapshot의 동일 처리 일은 target과 processingAction으로 찾는다. 상품 줄은 대표 상품 ID와 group으로 찾는다. 선택한 filter의 일만 건수와 urgent에 포함하고 0건인 줄은 반환하지 않는다. 할 일의 group 자체는 선택에 따라 바뀌지 않는다. 대표는 금액 내림차순·미상 마지막·이름순으로 정한다. 검색이 대표 아닌 상품에 맞으면 대표 선택 순서에서 첫 일치 상품을 matchedProductName에 준다. 정렬과 대표는 검색 전 snapshot 기준이다.
+    HomeTaskGroupCounts:
+      type: object
+      additionalProperties: false
+      properties:
+        shipping_deadline: {$ref: '#/components/schemas/CountObservation', properties: {state: {const: known}, value: {type: integer, minimum: 1}}}
+        stock_claim: {$ref: '#/components/schemas/CountObservation', properties: {state: {const: known}, value: {type: integer, minimum: 1}}}
+        connection_inventory: {$ref: '#/components/schemas/CountObservation', properties: {state: {const: known}, value: {type: integer, minimum: 1}}}
+        other: {$ref: '#/components/schemas/CountObservation', properties: {state: {const: known}, value: {type: integer, minimum: 1}}}
+      description: 선택한 숫자와 검색 조건에 드는 1건 이상인 묶음별 할 일 건수. 전체 페이지 절단 전에 세고 모든 페이지에서 같으며 무관한 일은 포함하지 않는다. 0건인 묶음은 속성을 제공하지 않는다. 확인 완료 후 해당 묶음이 모두 0이면 빈 객체다.
     HomeTaskRowPage:
       type: object
       additionalProperties: false
-      required: [view, items, nextCursor, hasMore, asOf, snapshot, filter, coverage, total]
+      required: [view, items, nextCursor, hasMore, asOf, snapshot, filter, coverage, total, groupCounts]
       properties:
         view: {type: string, const: rows}
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/HomeTaskRow'}}
@@ -32770,11 +32799,22 @@ components:
         filter: {type: string, enum: [all, urgent, remaining_todos]}
         coverage: {$ref: '#/components/schemas/HomeCoverage'}
         total: {$ref: '#/components/schemas/CountObservation'}
+        groupCounts:
+          anyOf:
+          - {$ref: '#/components/schemas/HomeTaskGroupCounts'}
+          - {type: 'null'}
+          description: 확인 완료면 0건 묶음을 제외한 건수 객체, 확인 전에는 null이다.
       allOf:
       - if: {properties: {coverage: {const: complete}}, required: [coverage]}
-        then: {properties: {total: {properties: {state: {const: known}}}}}
-        else: {properties: {total: {properties: {state: {const: uncollected}}}}}
-      description: total은 표시줄 수이며 처리 건수가 아니다. 전체 할 일·검색 없음·complete에서 모든 페이지의 taskCount 합과 상품과 무관한 일 수의 합은 summary.urgent와 remainingTodos의 합이다. 묶음 표시 순서→해당 묶음 줄의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total은 미확인이며 기존 확인된 줄은 읽을 수 있다.
+        then:
+          properties:
+            total: {properties: {state: {const: known}}}
+            groupCounts: {$ref: '#/components/schemas/HomeTaskGroupCounts'}
+        else:
+          properties:
+            total: {properties: {state: {const: uncollected}}}
+            groupCounts: {type: 'null'}
+      description: total은 표시줄 수, groupCounts는 묶음별 할 일 건수다. 검색 없는 complete에서 각 선택별 모든 페이지의 taskCount 합과 그 선택의 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. groupCounts의 합은 모든 표시줄 taskCount 합과 같다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다.
     HomeTaskPage:
       type: object
       additionalProperties: false
@@ -35625,6 +35665,15 @@ x-home-filter-contract:
     reply: R138
   compatibility: 기존 getDashboard/counts·상품 기본 요청/응답·쓰기 operation 보존. 새 DEC-039 기능은 새 공급자 지원을 확인하고 사용한다.
   operations: [listProducts, getHomeSummary, listHomeTasks, listHomeDispatches]
+  rowView:
+    operation: listHomeTasks
+    query: [view, q, filter, homeSnapshot, cursor, limit]
+    response: HomeTaskRowPage
+    invalid: [tasks_q, rows_scope, rows_category]
+    invalidStatus: 400
+    oldProvider: T277-119 전에는 filter 생략과 view·q 요청을 400으로 거절한다.
+    cursorScope: seller·권한·snapshot·view·filter·정규화 q에 결합한다.
+    counts: 선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다.
   newWriterRequired:
     listProducts(homeFilter): [ProductPage.homeSelection, ProductPage.connectionSummary]
   productFilters: [urgent, today_dispatch, remaining_todos]
