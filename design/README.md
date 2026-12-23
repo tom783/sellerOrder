@@ -12,7 +12,8 @@
 
 ## 지금 상태
 
-- 결정표: 확정 7 · 미정 6([DESIGN.md](../DESIGN.md))
+- 결정표: 확정 8 · 미정 5([DESIGN.md](../DESIGN.md))
+- 화면 개발은 결정표의 줄이 모두 `확정`이 된 뒤 한꺼번에 시작한다(오너 2026-12-24, F-028)
 - 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023) · ["오늘 발주"와 "남은 할 일"을 고른 화면 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)(오너 2026-12-24, F-024)
 - 만드는 중: 할 일 0건·확인 중·확인 못 함(오너가 고른 [2안](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-627), PC·휴대폰)
 
