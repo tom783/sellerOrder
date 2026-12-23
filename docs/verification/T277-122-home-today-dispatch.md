@@ -5,7 +5,7 @@
 - 포함 상품주문은 차수별 고유 item으로 센다. 보관 상품도 포함하고, 매핑 없는 포함 item은 차수 수에 두되 상품 목록 coverage를 partial로 내리며 내부 차수/item ID만 기록한다. R203에 따른다.
 - `pnpm ci:contract`: 452개 통과. `pnpm api:web-types:check`, `pnpm typecheck`, `pnpm lint`, `pnpm unit`, `pnpm build`: 통과.
 - 실제 HTTP와 격리 PostgreSQL 17: `pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/home-dispatch.integration.test.ts` 4개 통과. 105상품·여러 페이지·동률 ID·변경 중 고정 이름·보낼/보냄·보관 상품·부분 확인·검색·테넌트 격리·KST 경계·빈 결과와 실제/예정 시각을 검증한다. HTTP 응답은 OpenAPI 스키마로도 검증한다.
-- 전체 `pnpm ci:integration`은 기존 `home-read.integration.test.ts`의 두 fixture가 PostgreSQL `state_events_check1`(recorded_at ≥ occurred_at)을 위반해 실패했다. fixture는 트랜잭션 시작 전후 시계를 혼용한다. 별도 작업 T277-135에서 처리한다. 실행 도중 변경한 신규 검사의 일시적 실패는 수정 후 위 단독 재실행으로 확인했다.
+- 전체 `pnpm ci:integration`은 기존 `home-read.integration.test.ts`의 두 fixture가 PostgreSQL `state_events_check1`(recorded_at ≥ occurred_at)을 위반해 실패했다. fixture는 호스트 시계의 occurred_at과 PostgreSQL 서버 시계의 recorded_at을 혼용한다. 로컬 Docker에서는 양쪽 시계가 약 1~2ms 차이 나 위반이 재현됐다. 별도 작업 T277-135에서 처리한다. 실행 도중 변경한 신규 검사의 일시적 실패는 수정 후 위 단독 재실행으로 확인했다.
 - 판매 금액 공급자는 원 거래의 금액 산식을 아직 승인하지 않아 `read-source.ts`에서 NULL만 공급한다. 전용 표시 금액도 전부 NULL이다. 금액 공급 후 최근 30일·부분 확인·미상·이름·ID와 페이지 순서의 실제 DB/HTTP 검증은 T277-95 공급 연결 뒤 실행해야 한다. 합성 금액으로 공급 완료를 주장하지 않는다.
 - 보관 상품의 목록 선택 이후 상세 GET은 현재 서버 라우트가 없으며 T277-134에 분리했다. 저장상 NULL 옵션 포함 주문은 시험 fixture의 직접 UPDATE로 재현했고 현재 서버에서 해당 차수를 만드는 실제 쓰기 경로는 확인하지 못했다. 운영 경로가 존재한다는 뜻은 아니다.
 - 핵심 가치 점검: 상품별 한 줄과 보낼·보냄 건수로 상품을 기준으로 하며, 미상 금액을 0으로 표시하지 않고 공급처는 차수 상세에만 둔다. 화면 작업과 DB 계약·스키마·운영 데이터 변경은 없다.
