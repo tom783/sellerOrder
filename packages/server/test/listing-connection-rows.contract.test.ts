@@ -9,6 +9,7 @@ import { errorStatus } from "@sellerorder/contracts";
 import { connectionLastPage, connectionPage, connectionProductPage, connectionQuery, connectionRetention, connectionRetentionCases, connectionRows, connectionSummary, emptyConnectionPage, groupCases, listingFact, type ListingFact } from "./fixtures/listing-connection-rows.ts";
 import { legacyPage } from "./fixtures/work-read.ts";
 import { summary as homeSummary } from "./fixtures/home-filter.ts";
+import { oldHome116, projectHome116 } from "./fixtures/home-contract-projection.ts";
 
 // 승인 전 공개 읽기 계약/합성 인수 oracle이며 실제 DB/조회/그룹 연결 실행 증거가 아니다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -205,7 +206,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
     const withoutDescriptions = (value: unknown): unknown => Array.isArray(value) ? value.map(withoutDescriptions) : value && typeof value === "object"
       ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, child]) => [key, withoutDescriptions(child)])) : value;
-    const compatible = structuredClone(api);
+    const prior = oldHome116();
+    const compatible = projectHome116(api);
+    expect(api["x-screen-operations"]["SCR-01"]).toEqual(prior.screen);
+    expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
+    expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
+      oldProvider: "T277-119 전에는 filter 생략과 view·q 요청을 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
     delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
     expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });

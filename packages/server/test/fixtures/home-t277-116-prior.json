@@ -1,0 +1,988 @@
+{
+  "schemas": {
+    "HomeSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "asOf",
+        "taskCoverage",
+        "dispatchCoverage",
+        "urgent",
+        "remainingTodos",
+        "remainingByCategory",
+        "unrelatedUrgent",
+        "unrelatedRemaining",
+        "todayDispatch",
+        "connectionSummary"
+      ],
+      "properties": {
+        "snapshot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "taskCoverage": {
+          "$ref": "#/components/schemas/HomeCoverage"
+        },
+        "dispatchCoverage": {
+          "$ref": "#/components/schemas/HomeCoverage"
+        },
+        "urgent": {
+          "$ref": "#/components/schemas/CountObservation"
+        },
+        "remainingTodos": {
+          "$ref": "#/components/schemas/CountObservation"
+        },
+        "remainingByCategory": {
+          "$ref": "#/components/schemas/HomeCategoryCounts"
+        },
+        "unrelatedUrgent": {
+          "$ref": "#/components/schemas/CountObservation"
+        },
+        "unrelatedRemaining": {
+          "$ref": "#/components/schemas/CountObservation"
+        },
+        "todayDispatch": {
+          "$ref": "#/components/schemas/TodayDispatchCounts"
+        },
+        "connectionSummary": {
+          "$ref": "#/components/schemas/ListingConnectionSummary"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "taskCoverage": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "taskCoverage"
+            ]
+          },
+          "then": {
+            "properties": {
+              "urgent": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              },
+              "remainingTodos": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              },
+              "unrelatedUrgent": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              },
+              "unrelatedRemaining": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              },
+              "remainingByCategory": {
+                "properties": {
+                  "preparation": {
+                    "properties": {
+                      "state": {
+                        "const": "known"
+                      }
+                    }
+                  },
+                  "tracking": {
+                    "properties": {
+                      "state": {
+                        "const": "known"
+                      }
+                    }
+                  },
+                  "connection": {
+                    "properties": {
+                      "state": {
+                        "const": "known"
+                      }
+                    }
+                  },
+                  "claim": {
+                    "properties": {
+                      "state": {
+                        "const": "known"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "urgent": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              },
+              "remainingTodos": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              },
+              "unrelatedUrgent": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              },
+              "unrelatedRemaining": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              },
+              "remainingByCategory": {
+                "properties": {
+                  "preparation": {
+                    "properties": {
+                      "state": {
+                        "const": "uncollected"
+                      }
+                    }
+                  },
+                  "tracking": {
+                    "properties": {
+                      "state": {
+                        "const": "uncollected"
+                      }
+                    }
+                  },
+                  "connection": {
+                    "properties": {
+                      "state": {
+                        "const": "uncollected"
+                      }
+                    }
+                  },
+                  "claim": {
+                    "properties": {
+                      "state": {
+                        "const": "uncollected"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dispatchCoverage": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "dispatchCoverage"
+            ]
+          },
+          "then": {
+            "properties": {
+              "todayDispatch": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "todayDispatch": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "DEC-039 전용 처리 줄 전체 집계. 기존 Dashboard.counts의 예외 ID 단위는 보존한다. urgent/remainingTodos는 처리 줄 ID 단위로 배타적이며 무관 작업과 미연결 판매도 각 처리 줄을 한 번만 센다. unrelated는 그중 상품 없이 처리하는 부분집합이다. todayDispatch는 기존 KST/성공 사실 정의를 재사용한다. q·선택 상품·from/to·salesChannel로 seller 전체를 줄이지 않는다. connectionSummary는 숫자 조건/검색과 무관한 기존 SCR-05 전체이며 home token과 이름 공간이 다른 기존 snapshot token을 갖는다."
+    },
+    "HomeTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "processingAction",
+        "target",
+        "category",
+        "urgent",
+        "relation",
+        "products",
+        "state",
+        "dueAt",
+        "reason",
+        "affectedCount",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "processingAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "target": {
+          "$ref": "#/components/schemas/HomeTaskTarget"
+        },
+        "category": {
+          "$ref": "#/components/schemas/HomeTaskCategory"
+        },
+        "urgent": {
+          "type": "boolean"
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "product",
+            "unlinked_sale",
+            "unrelated"
+          ]
+        },
+        "products": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/HomeTaskProduct"
+          },
+          "uniqueItems": true
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "열림",
+            "긴급",
+            "담당중",
+            "미룸"
+          ]
+        },
+        "dueAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "affectedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "target"
+            ],
+            "properties": {
+              "target": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "listing_connection"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "발주·상품"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "target"
+            ],
+            "properties": {
+              "target": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "connection",
+                      "device"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "연결·실행기"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "target"
+            ],
+            "properties": {
+              "target": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "claim"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "클레임"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "target"
+            ],
+            "properties": {
+              "target": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "intake"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "발주·상품"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "relation"
+            ],
+            "properties": {
+              "relation": {
+                "const": "product"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "products": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "products": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "relation"
+            ],
+            "properties": {
+              "relation": {
+                "const": "unlinked_sale"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "발주·상품"
+              },
+              "target": {
+                "properties": {
+                  "kind": {
+                    "const": "listing_connection"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "relation"
+            ],
+            "properties": {
+              "relation": {
+                "const": "unrelated"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "연결·실행기"
+              },
+              "target": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "connection",
+                      "device"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다."
+    },
+    "HomeTaskPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor",
+        "hasMore",
+        "asOf",
+        "snapshot",
+        "filter",
+        "scope",
+        "category",
+        "coverage",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/components/schemas/HomeTask"
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "snapshot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "filter": {
+          "type": "string",
+          "enum": [
+            "urgent",
+            "remaining_todos"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "unrelated"
+          ]
+        },
+        "category": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/HomeTaskCategory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "$ref": "#/components/schemas/HomeCoverage"
+        },
+        "total": {
+          "$ref": "#/components/schemas/CountObservation"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coverage": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "coverage"
+            ]
+          },
+          "then": {
+            "properties": {
+              "total": {
+                "properties": {
+                  "state": {
+                    "const": "known"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "total": {
+                "properties": {
+                  "state": {
+                    "const": "uncollected"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. all/종류 미지정 total은 summary의 해당 값, unrelated는 해당 unrelated 값, remaining/종류 지정은 해당 종류 값과 같다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다."
+    },
+    "HomeTaskTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "salesSourceId",
+        "listingIdentity"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "listing_connection",
+            "order_item",
+            "claim",
+            "batch",
+            "connection",
+            "device",
+            "intake",
+            "job",
+            "ai_task",
+            "fulfillment"
+          ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "salesSourceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "listingIdentity": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/ListingConnectionIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "$ref": "#/components/schemas/HomeTaskConnectionScope"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "listing_connection"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "type": "null"
+              },
+              "salesSourceId": {
+                "type": "string"
+              },
+              "listingIdentity": {
+                "$ref": "#/components/schemas/ListingConnectionIdentity"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "salesSourceId": {
+                "type": "null"
+              },
+              "listingIdentity": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "scope"
+            ],
+            "properties": {
+              "scope": {
+                "$ref": "#/components/schemas/HomeTaskConnectionScope"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "connection"
+              }
+            }
+          }
+        }
+      ],
+      "description": "읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다."
+    }
+  },
+  "tasks": {
+    "get": {
+      "operationId": "listHomeTasks",
+      "summary": "긴급·남은 할 일의 처리 줄과 상품과 무관한 일 조회",
+      "description": "원 예외 행 목록이 아닌 읽기 전용 처리 줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. q/productId/표시 기간을 받지 않으며 검색과 독립인 seller 전체 요약의 같은 모집단을 순회한다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다.",
+      "tags": [
+        "owner"
+      ],
+      "security": [
+        {
+          "SellerSession": []
+        }
+      ],
+      "x-fr-ids": [
+        "FR-004",
+        "FR-009",
+        "FR-016"
+      ],
+      "x-screen-ids": [
+        "SCR-01"
+      ],
+      "x-actor": "owner",
+      "x-state-changing": false,
+      "parameters": [
+        {
+          "name": "filter",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "remaining_todos"
+            ]
+          },
+          "description": "urgent는 긴급 처리 줄, remaining_todos는 같은 긴급 처리 ID를 뺀 현재 판매자 행동 필요 처리 줄이다."
+        },
+        {
+          "name": "scope",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "all",
+              "unrelated"
+            ],
+            "default": "all"
+          },
+          "description": "unrelated는 상품 없이 처리하는 판매처 연결·실행기 등의 일만. productId=null 또는 미연결 판매의 동의어가 아니다."
+        },
+        {
+          "name": "category",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/HomeTaskCategory"
+          },
+          "description": "종류별 칸을 열 때 사용한다. 각 처리 줄은 정확히 한 종류에 속한다."
+        },
+        {
+          "$ref": "#/components/parameters/HomeSnapshot"
+        },
+        {
+          "$ref": "#/components/parameters/Cursor"
+        },
+        {
+          "$ref": "#/components/parameters/Limit"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수.",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            },
+            "X-Request-ID": {
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeTaskPage"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error400",
+          "description": "BAD_REQUEST 입력 오류는 유지한다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다."
+        },
+        "401": {
+          "$ref": "#/components/responses/Error401"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error403"
+        },
+        "410": {
+          "$ref": "#/components/responses/Error410",
+          "description": "홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다."
+        },
+        "429": {
+          "$ref": "#/components/responses/Error429"
+        },
+        "503": {
+          "$ref": "#/components/responses/Error503"
+        }
+      },
+      "x-error-codes": {
+        "400": [
+          "BAD_REQUEST",
+          "INVALID_CURSOR"
+        ],
+        "401": [
+          "UNAUTHENTICATED"
+        ],
+        "403": [
+          "OWNER_REQUIRED",
+          "SCOPE_FORBIDDEN"
+        ],
+        "410": [
+          "CURSOR_EXPIRED"
+        ],
+        "429": [
+          "RATE_LIMITED"
+        ],
+        "503": [
+          "TEMPORARILY_UNAVAILABLE",
+          "CONTROL_LEDGER_UNAVAILABLE",
+          "SERVER_RECOVERY_IN_PROGRESS"
+        ]
+      }
+    }
+  },
+  "screen": [
+    "listHomeProductSales",
+    "getHomeSummary",
+    "listHomeTasks",
+    "listHomeDispatches",
+    "beginException",
+    "cancelBatch",
+    "claimJob",
+    "collectConnection",
+    "decidePreflightFailure",
+    "deferException",
+    "dispatchBatch",
+    "dispatchBatches",
+    "getBatch",
+    "getClaim",
+    "getCommand",
+    "getDashboard",
+    "getException",
+    "getJob",
+    "getManualAction",
+    "getOrder",
+    "getProduct",
+    "getSession",
+    "listActivities",
+    "listBatches",
+    "listClaims",
+    "listConnections",
+    "listExceptions",
+    "listHumanChecks",
+    "listJobs",
+    "listListings",
+    "listNotifications",
+    "listProducts",
+    "markBatchDelivered",
+    "markClaimMessageSent",
+    "markNotificationRead",
+    "prepareBatchShare",
+    "prepareBatches",
+    "prepareClaimMessage",
+    "reconcileJob",
+    "recordClaimSupplierFact",
+    "recordReturnHandling",
+    "recordSupplierFact",
+    "recordTracking",
+    "registerDesktopSubscription",
+    "removeDesktopSubscription",
+    "replaceSupplier",
+    "reportJobProgress",
+    "requestHumanCheck",
+    "requestShipmentSync",
+    "retryBatchDelivery",
+    "revalidateException",
+    "streamNotifications",
+    "submitJobResult",
+    "syncClaim"
+  ],
+  "homeContract": {
+    "task": "T277-85",
+    "revision": 1,
+    "planning": {
+      "pr": "https://github.com/tom783/sellerOrder/pull/94",
+      "head": "b51cefd44b071591e3b94e07c25cb7062658a577",
+      "mergeCommit": "6639f08657305acafb72adf3860a77277d453f56",
+      "reply": "R138"
+    },
+    "compatibility": "기존 getDashboard/counts·상품 기본 요청/응답·쓰기 operation 보존. 새 DEC-039 기능은 새 공급자 지원을 확인하고 사용한다.",
+    "operations": [
+      "listProducts",
+      "getHomeSummary",
+      "listHomeTasks",
+      "listHomeDispatches"
+    ],
+    "newWriterRequired": {
+      "listProducts(homeFilter)": [
+        "ProductPage.homeSelection",
+        "ProductPage.connectionSummary"
+      ]
+    },
+    "productFilters": [
+      "urgent",
+      "today_dispatch",
+      "remaining_todos"
+    ],
+    "membership": "전체 처리 줄/포함 상품주문의 상품 연관 EXISTS 뒤 distinct product.id. 같은 상품의 다른 긴급/비긴급 줄은 두 조건 모두에서 찾을 수 있음.",
+    "processingIdentity": "seller + processingAction + canonical processing target; 연결은 DB §3.2/Q03의 source/두 원문 정확키. exception.id/affectedCount를 처리 ID나 건수로 대체하지 않음.",
+    "groupingOrder": "현재 인가/활성→처리 줄 동치 정규화/전체 상품 연관→긴급 우선 배타 귀속→단일 종류→조건→전체 수→정렬/페이지",
+    "summaryScope": "현재 권한 내 seller 전체. 상품 q/선택/from/to/salesChannel과 독립.",
+    "cursorScope": "현재 seller/권한/가림/활성 + home snapshot + operation + 정규화 q/기존 상품 조건/homeFilter/sort 또는 task filter/scope/category. KST 자정 뒤에도 기존 snapshot 날짜/정렬 키/집합 고정.",
+    "unrelated": "실제 상품 없이 처리하는 일만. 미연결 판매나 NULL productId와 다름. 오늘 발주에서는 표시하지 않음.",
+    "categories": [
+      "발주·상품",
+      "송장",
+      "연결·실행기",
+      "클레임"
+    ],
+    "unknown": "partial/uncollected의 정확한 전체 수는 null이며 빈 페이지/관측 부분 합을 확인된0으로 사용하지 않음. 완전한 과거 snapshot은 known/stale=true/실제asOf.",
+    "providerGate": "처리 화면 action/대상 registry·모든 원인 JOIN·집합 일관 snapshot의 실제 공급자/DB 검증 선행. 이 PR은 런타임/DB/writer 구현이나 개방을 승인하지 않음."
+  }
+}
