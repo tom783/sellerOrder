@@ -106,13 +106,14 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const paths = Object.entries(api.paths).filter(([path]) => path.startsWith("/trade-connections/") || path.startsWith("/trade-invitations/") || path.includes("/trade-invitations"));
     for (const [path, item] of paths) for (const [method, value] of Object.entries(item as Record<string, { security: unknown; parameters: unknown[]; description: string; "x-trade-guards"?: { replayChecks?: string[] }; "x-invitation-guards"?: { successfulReplayAuthority?: string; replayAuthority?: string } }>)) {
       if (!["post", "put", "delete", "patch"].includes(method)) continue;
-      const invitationDecision = path === "/trade-invitations/{invitationId}/accept" || path === "/trade-invitations/{invitationId}/reject";
+      const invitationDecision = path === "/trade-invitations/{invitationId}/accept" || path === "/trade-invitations/{invitationId}/reject" || path === "/trade-invitations/{invitationId}/verify";
       expect(value.security).toEqual(invitationDecision
         ? [{ SellerSession: [], SellerCsrf: [] }, { SignupSession: [], SignupCsrf: [] }]
         : [{ SellerSession: [], SellerCsrf: [] }]);
       expect(value.parameters).not.toContainEqual(expect.objectContaining({ name: "X-Working-Seller" }));
       expect(value.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
-      if (invitationDecision) expect(value["x-invitation-guards"]?.successfulReplayAuthority).toBe("original_receipt_seller_current_owner");
+      if (invitationDecision && !path.endsWith("/verify")) expect(value["x-invitation-guards"]?.successfulReplayAuthority).toBe("original_receipt_seller_current_owner");
+      else if (path.endsWith("/verify")) expect(value["x-invitation-guards"]).toBeDefined();
       else if (path.includes("/trade-invitations/") && path.endsWith("/revoke")) expect(value["x-invitation-guards"]?.replayAuthority).toBe("current_owner");
       else if (value["x-trade-guards"]?.replayChecks) expect(value["x-trade-guards"].replayChecks).toEqual(expect.arrayContaining(["session", "owner", "connection"]));
       else expect(api["x-dec-043-trade-draft"].replayChecks[path.startsWith("/trade-connections/") ? "connectionScopedWrites" : "invitationIssue"]).toEqual(path.startsWith("/trade-connections/") ? ["session", "seller", "owner", "connection", "receipt_scope"] : ["session", "seller", "owner", "receipt_scope"]);

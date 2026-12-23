@@ -1,0 +1,168 @@
+{
+  "source": "79534a680815b995617183e492546f5883414821",
+  "File": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "purpose",
+      "state",
+      "name",
+      "mediaType",
+      "sizeBytes",
+      "sha256",
+      "expiresAt",
+      "errors"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다.",
+        "x-db-source": "file_assets.id",
+        "x-db-status": "대응/파생"
+      },
+      "purpose": {
+        "type": "string",
+        "enum": [
+          "order_import",
+          "product_import",
+          "tracking_import",
+          "supplier_template",
+          "inspection_photo",
+          "redacted_evidence",
+          "batch_export"
+        ],
+        "x-db-source": "file_assets.purpose",
+        "x-db-status": "대응/파생"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "검사중",
+          "사용가능",
+          "거절됨",
+          "만료됨"
+        ],
+        "x-db-source": "file_assets.inspection_state/deleted_at → API 검사 상태",
+        "x-db-status": "대응/파생"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "x-db-source": "정제 표시 파일명 저장 열 DB 미명시(KG-06); 원 파일명에 PII 포함 시 응답 제거",
+        "x-db-status": "수렴 필요"
+      },
+      "mediaType": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "검사로 확인한 실제 형식만. 검사 전 null."
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-db-source": "file_assets.verified_media_type",
+        "x-db-status": "대응/파생"
+      },
+      "sizeBytes": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-db-source": "file_assets.verified_byte_size",
+        "x-db-status": "대응/파생"
+      },
+      "sha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "x-db-source": "file_assets.content_hash",
+        "x-db-status": "대응/파생"
+      },
+      "expiresAt": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul."
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-db-source": "file_assets.delete_due_at=min(asset_order_items 대상 order_recipients.mask_due_at), 업로드 완료/폐기/임시 본 즉시 삭제 중 더 이른 시각",
+        "x-db-status": "대응/파생"
+      },
+      "errors": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FieldError"
+        },
+        "minItems": 0,
+        "maxItems": 100,
+        "x-db-source": "검사 거절 상세 보관 열 DB 미명시(KG-06)",
+        "x-db-status": "수렴 필요"
+      },
+      "templateSelection": {
+        "$ref": "#/components/schemas/BatchTemplateSelection",
+        "description": "batch_export 생성 파일에 쓰인 snapshot/양식판. 새 생성 응답에는 필수로 투영하고 업로드 원본에는 만들지 않는다. 구 응답 생략은 legacy 미상이며 default로 추정 금지."
+      }
+    },
+    "description": "업로드 원본·증거는 비공개. 타입/매크로/수식/악성파일 검사 통과 전 업무에 연결하지 않는다. PII 사본 보관은 BR-009. 여러 주문 파일은 min(asset_order_items→order_recipients.mask_due_at)에 파일 전체 실제 삭제, 가린 사본 재생성/접근 차단 보관 없음. 백업 상한 가림+7일. 삭제 뒤 410 FILE_EXPIRED.",
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "state": {
+              "const": "사용가능"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        "then": {
+          "properties": {
+            "mediaType": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "templateSelection"
+          ],
+          "properties": {
+            "templateSelection": {}
+          }
+        },
+        "then": {
+          "properties": {
+            "purpose": {
+              "const": "batch_export"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    ]
+  }
+}

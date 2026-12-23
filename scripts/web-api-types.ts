@@ -61,7 +61,7 @@ const tradePathNames = Object.keys(source.paths as Record<string, unknown>).filt
   path.startsWith("/sales-options/{optionId}/inventory") || path === "/batches/{batchId}/basic-order-file" || path === "/batches/{batchId}/delivered" ||
   path === "/batches/{batchId}/handoff-file" || path === "/batches/{batchId}/handoff-resolution" ||
   path === "/claims/{claimId}/manual-message" || path === "/claims/{claimId}/manual-delivered");
-if (tradePathNames.length !== 44) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
+if (tradePathNames.length !== 45) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
 const tradePaths = Object.fromEntries(tradePathNames.map(path => {
   const entry = source.paths[path];
   includeTrade(entry);
@@ -132,3 +132,30 @@ const sellerTarget = new URL("apps/web/app/_shell/seller-api.generated.ts", root
 if (process.argv.includes("--check")) {
   if (await readFile(sellerTarget, "utf8") !== generatedSeller) throw new Error("웹 판매자 설정 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(sellerTarget, generatedSeller);
+
+// 영속 파일 계약의 타입만 생성한다. 파일 경로 구현이나 개방을 뜻하지 않는다.
+const fileComponents: Record<string, Record<string, SchemaObject>> = {};
+function includeFile(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`파일 계약 외 참조: ${child}`);
+      const section = match[1]!, name = match[2]!, target = source.components[section]?.[name];
+      if (!target) throw new Error(`파일 계약 참조 없음: ${child}`);
+      const group = fileComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includeFile(target); }
+    } else includeFile(child);
+  }
+}
+const filePaths = Object.fromEntries(["/files", "/files/{fileId}", "/files/{fileId}/content", "/runner/files", "/runner/files/{fileId}", "/runner/files/{fileId}/content"].map(path => {
+  const entry = source.paths[path];
+  if (!entry) throw new Error(`파일 계약 경로 없음: ${path}`);
+  includeFile(entry);
+  return [path, entry];
+}));
+const generatedFile = `// docs/contracts/openapi.yaml의 파일 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: filePaths, components: fileComponents }))}`;
+const fileTarget = new URL("apps/web/app/_shell/file-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(fileTarget, "utf8") !== generatedFile) throw new Error("웹 파일 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(fileTarget, generatedFile);

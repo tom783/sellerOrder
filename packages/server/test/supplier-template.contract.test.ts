@@ -261,7 +261,7 @@ describe("R98 일반 업로드·오류 매핑·BE 인수 경계", () => {
       expect(actual415.status).toBe(415);
       check(schema("Problem"), await actual415.json());
       const success = ajv.compile({ $ref: `${root}#/paths/${pointer(path)}/post/responses/201/content/application~1json/schema` });
-      const file = { id: "file-example", purpose: "inspection_photo", state: "검사중", name: "합성 파일", mediaType: null, sizeBytes: null, sha256: "a".repeat(64), expiresAt: null, errors: [] };
+      const file = { id: "file-example", purpose: "inspection_photo", state: "검사중", name: "검수 사진", mediaType: null, sizeBytes: null, sha256: "a".repeat(64), expiresAt: null, errors: null };
       expect(success(file), JSON.stringify(success.errors)).toBe(true);
       expect(success({ ...file, purpose: "supplier_template" })).toBe(false);
     });

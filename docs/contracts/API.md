@@ -83,12 +83,12 @@ GET `/suppliers/{supplierId}/auto-send-history`는 현재 판매자의 해당 �
 
 ## wire 초안과 소비자 전환
 
-OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`는 기존 셸 읽기 12경로와 별도 거래·수불 경로를 각각 독립 생성 파일로 만든다. 기존 셸 타입은 유지하며 새 파일 생성과 재현 검사를 같은 명령에서 수행한다. 전체는 구현 전 초안이고 기존 API의 이력성 설명과 충돌하면 이 절과 `x-dec-043-trade-draft`가 우선한다. 거래 연결의 읽기는 `SellerSession`, 쓰기는 `SellerSession` + 기존 `SellerCsrf`와 `Idempotency-Key`를 쓴다. 초대 수락·거절에는 예외적으로 가입 대기 `SignupSession` + `SignupCsrf`도 허용하되 코드를 확인해 실패 횟수를 반영하는 데에만 쓰며, 성공은 가입 완료 판매자 대표만 가능하다(R248 초안). 서버가 현재 세션의 판매자·대표와 거래 연결·대상 귀속을 확인한다. `X-Expected-Revision`을 지정한 변경은 현재 인가와 같은 receipt 확인 뒤 CAS한다. 401은 인증 실패, 403은 대표 등 현재 권한 없음, 404는 타 판매자·연결·대상 가림, 409는 멱등 충돌 또는 확인된 자기 거래 연결 회수(`TRADE_CONNECTION_REVOKED`, retryable=false), 410은 만료, 412는 판 충돌, 422는 유효성 실패, 428은 쓰기 판 누락이다. 세부 오류 코드와 범위·요청 제한은 DB·기획 수렴 뒤 확정한다.
+OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`는 기존 셸 읽기 12경로와 별도 거래·수불 경로를 각각 독립 생성 파일로 만든다. 기존 셸 타입은 유지하며 새 파일 생성과 재현 검사를 같은 명령에서 수행한다. 전체는 구현 전 초안이고 기존 API의 이력성 설명과 충돌하면 이 절과 `x-dec-043-trade-draft`가 우선한다. 거래 연결의 읽기는 `SellerSession`, 쓰기는 `SellerSession` + 기존 `SellerCsrf`와 `Idempotency-Key`를 쓴다. 초대 확인·수락·거절에는 가입 대기 `SignupSession` + `SignupCsrf`도 허용한다. 확인은 가입 전에도 성공할 수 있고 수락·거절의 효과는 가입 완료 판매자 대표만 낸다(R270). 서버가 현재 세션의 판매자·대표와 거래 연결·대상 귀속을 확인한다. `X-Expected-Revision`을 지정한 변경은 현재 인가와 같은 receipt 확인 뒤 CAS한다. 401은 인증 실패, 403은 대표 등 현재 권한 없음, 404는 타 판매자·연결·대상 가림, 409는 멱등 충돌 또는 확인된 자기 거래 연결 회수(`TRADE_CONNECTION_REVOKED`, retryable=false), 410은 만료, 412는 판 충돌, 422는 유효성 실패, 428은 쓰기 판 누락이다. 세부 오류 코드와 범위·요청 제한은 DB·기획 수렴 뒤 확정한다.
 
 | 기능 | 메서드와 경로 | 응답·경계 |
 | --- | --- | --- |
 | 기기 세션 | GET `/sessions`; POST `/sessions/{sessionId}/revoke` | 본인 세션은 각각 회수한다. 한 세션 회수는 다른 기기·연결을 회수하지 않는다. |
-| 초대 | POST `/suppliers/{supplierId}/trade-invitations`; POST `/trade-invitations/{invitationId}/accept`, `/reject`; POST `/suppliers/{supplierId}/trade-invitations/{invitationId}/revoke` | 발급201의 비밀은 최초에만 제공하고 재생 시 null. BR-024는 7×24시간과 6자리 코드, 5회 실패 잠금을 정한다. BR-024에서 거절과 사유 미수집은 기획 확정이다. |
+| 초대 | POST `/suppliers/{supplierId}/trade-invitations`; POST `/trade-invitations/{invitationId}/verify`, `/accept`, `/reject`; POST `/suppliers/{supplierId}/trade-invitations/{invitationId}/revoke` | 발급201의 비밀은 최초에만 제공하고 재생 시 null. BR-024는 7×24시간과 6자리 코드, 5회 실패 잠금을 정한다. BR-024에서 거절과 사유 미수집은 기획 확정이다. |
 | 거래 연결 | GET `/trade-connections`; GET `/trade-connections/{connectionId}`; POST `/trade-connections/{connectionId}/revoke` | 현재 판매자 관점의 연결, 상대의 공급사/B2B 판매채널 투영. 회수204. 재연결은 다른 연결 ID다. |
 | 주문·송장 | GET `/trade-connections/{connectionId}/orders` 및 `.../orders/{orderId}`; POST `.../orders/{orderId}/confirm`, `.../tracking` | 목록에는 수취인 정보가 없다. 상세에서는 활성 연결·게시 귀속·각 수신 줄의 귀속과 가림을 검사해 줄마다 해당 배송 정보만 반환하고 허가된 열람을 기록한다. 가려진 값은 복원하지 않는다. 수신 줄 수량은 게시 시 고정한 B 판매 옵션 단위이며 A 주문 수량이나 배수를 다시 적용하지 않는다. 접수 receipt200. 송장 접수는 판매처 발송 완료가 아니다. |
 | 거래 회신 | POST `.../orders/{orderId}/lines/{orderLineId}/unavailable`, `.../claims/{claimId}/reply`; GET `.../replies/{replyId}` | R248 초안. 게시된 상품주문과 취소·반품·교환 클레임의 회신이며 판매처 승인·거부·환불이 아니다. 공급자는 활성 연결에서 자기 회신만 조회한다. |
@@ -96,7 +96,7 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 | receipt·직접 전달 | GET `.../receipts/{receiptId}`; POST `/batches/{batchId}/handoff-file`; GET `/batches/{batchId}/basic-order-file`; POST `/batches/{batchId}/delivered` | receipt는 현재 연결 인가 후 반환한다. 기본 발주 파일은 판매자가 내려받으며 같은 바이너리·캐시·파일명 규칙을 따른다. 성공 응답의 `X-File-Id`는 실제 내려준 동결 기본 발주 파일의 불투명 ID이며 현재 판매자·차수·다운로드 감사 기록에 결박된다. 화면은 이 헤더 값을 후속 직접 전달 표시의 `downloadFileId`로 사용하고 파일명·저장 경로 또는 `Batch.previewFileId`에서 추정하지 않는다. 다운로드만으로는 상태가 전이되지 않는다. 서버는 후속 POST에서 현재 소유권과 같은 차수·동결 파일의 다운로드 감사 근거를 다시 확인한다. 미가입 또는 연결이 끊긴 차수를 직접 보낸 판매자는 동일 판매자·차수·동결 파일의 다운로드 감사 기록을 서버가 확인한 뒤 manual_file 전달 표시를 하고 전달실패에서 전달됨(판매자 직접)으로 전이한다(TRN-PO-17); 이후 기존 확인완료 경계를 유지한다(SCN-PO-07). 특정 파일 포맷은 확정하지 않는다. |
 | 상품·수불 조회 | GET `.../supply-products`; GET `/sales-options/{optionId}/inventory`, `/sales-options/{optionId}/inventory-ledger` | 상품·옵션을 보존한다. 미확인 수량은 null이고 BR-020·021의 네 상태와 수불 규칙을 표현한다. 저장 계약 수렴 전 구현 승인하지 않는다. |
 
-`...`는 `/trade-connections/{connectionId}`를 뜻한다. 초대 수락·거절 접수의 멱등 범위는 초대·발급 판매자·인증 사용자·키이며 수락과 거절 사이 같은 키는 충돌한다. 초대 거두기는 command_receipts의 판매자·행위자·operation·키 범위여서 다른 operation의 같은 키는 독립이고 같은 operation에서 다른 초대에 같은 키는 충돌한다. 기한 지난 대기 초대를 거두면 TRN-LINK-05 만료를 확정한 뒤 410으로 답한다. 거래 명령은 호출자 소유 거래 receipt에서 불변 연결 ID와 인증된 판매자·행위자·operation·키에 묶고 서로 다른 연결의 같은 키는 독립이다. 활성 연결에서 같은 연결·키의 다른 지문은 409이고 지문은 대상·입력·최초 판·검증된 업로드 ID를 포함한다. 비거래 receipt 범위는 유지한다. 회수 명령 자체의 정당한 동일 요청은 현재 자격을 확인한 뒤 204만 재생하고 업무자료를 열지 않는다. 타 테넌트·알 수 없는 대상은 먼저 404로 가리고, 현재 인증된 자기 연결의 회수 뒤 업무 요청은 원칙적으로 409 `TRADE_CONNECTION_REVOKED`·`retryable=false`다. 현재 인증·자기 연결과 권한, 원 호출자, 같은 불변 연결·operation·멱등키·지문 및 회수 전 자기 성공 receipt가 모두 입증된 동일 쓰기 재시도만 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`·`retryable=false`다. 타 테넌트·알 수 없는 연결·다른 연결은 404로 가린다. 현재 권한을 확인한 회수된 자기 연결에서는 원 호출자·키·지문이 다르거나 접수가 없고 미완료 또는 회수 후 완료된 경우 일반 회수 거절 409로 처리한다. 두 409는 회수된 업무 본문을 반환하지 않는다. 특례 응답 본문은 공용 필수 오류 필드만 포함하고 접수 식별자·시각·업무 본문은 본문과 헤더 어디에도 넣지 않는다. 같은 인증·권한·근거의 동일 재시도는 같은 오류 응답이다. 호출자는 일반 회수 거절을 “연결이 해제되어 처리할 수 없음”, 완료 특례를 “처리는 끝났지만 연결이 끊겨 결과를 볼 수 없음”으로 구분해 종료한다. 어느 경우에도 자동 재시도하거나 회수된 업무 자료를 다시 조회하지 않는다. 비밀과 토큰은 지문·로그·receipt에 보관하지 않는다. 대표 권한·세션·연결 회수와 거래 쓰기는 효과 직전에 직렬화한다. 파일과 receipt는 URL을 알고 있어도 현 연결과 발주 귀속을 증명하지 못하면 주지 않는다. 업로드 바이트 수신·격리·검사와 업무 귀속은 구분한다. 수신·검사 완료와 현재 연결·대상 재검증 뒤에만 201 `TradeFile`을 반환하며, 실패·미완료 때는 성공이나 첨부된 파일로 표현하지 않는다. `TradeFile.state`의 `attached`/`withdrawn`은 업무 귀속 상태이며 저장·검사 진행 상태가 아니다. 구매 측이 시스템 생성한 `order_file`은 같은 연결에 게시된 차수에서 양측이 열람하고, 공급 측 `tracking_import`는 공급 측만 업로드·열람하며, 공급 측 `claim_attachment`는 귀속된 클레임에 첨부한 뒤 각자 인가된 범위에서 열람한다. 미첨부 사진은 구매 측에 보이지 않는다. 상대 파일은 제공 승인 시 현재 연결·목적·방향·귀속·가림·만료를 검사하고 제공 허가 사실을 기록한다. 바이트 제공을 시작하기 직전에 현재 연결·파일 귀속 상태 attached·목적·방향·가림·만료와 허가의 단회 사용 가능 여부를 다시 보호해 확인하고 withdrawn은 거절하며 허가 하나를 전송 시작 한 번에만 소비한다. 연결 회수가 먼저 확정되면 미사용 허가가 무효화돼 전송을 시작하지 못하고, 전송 시작 인가가 먼저 확정되면 그 허가로 인가된 전송 한 건만 진행할 수 있다. 만료·회수·소비된 허가는 다시 사용하지 못한다. 제공 승인 감사 행은 허가 사실만 뜻하며 전송 완료나 수신자 읽음의 증거가 아니다. 이미 전송된 바이트를 회수할 수 있다고 주장하지 않으며 허가 수명 값은 미정이다.
+`...`는 `/trade-connections/{connectionId}`를 뜻한다. 초대 확인·수락·거절 접수의 멱등 범위는 초대·발급 판매자·인증 사용자·키이며 접수가 남은 오답·잠김·성공한 결정에서 다른 행위로 같은 키를 쓰면 충돌한다. 확인 성공은 접수가 없어 같은 키로 수락해도 새로 판정한다. 초대 거두기는 command_receipts의 판매자·행위자·operation·키 범위여서 다른 operation의 같은 키는 독립이고 같은 operation에서 다른 초대에 같은 키는 충돌한다. 기한 지난 대기 초대를 거두면 TRN-LINK-05 만료를 확정한 뒤 410으로 답한다. 거래 명령은 호출자 소유 거래 receipt에서 불변 연결 ID와 인증된 판매자·행위자·operation·키에 묶고 서로 다른 연결의 같은 키는 독립이다. 활성 연결에서 같은 연결·키의 다른 지문은 409이고 지문은 대상·입력·최초 판·검증된 업로드 ID를 포함한다. 비거래 receipt 범위는 유지한다. 회수 명령 자체의 정당한 동일 요청은 현재 자격을 확인한 뒤 204만 재생하고 업무자료를 열지 않는다. 타 테넌트·알 수 없는 대상은 먼저 404로 가리고, 현재 인증된 자기 연결의 회수 뒤 업무 요청은 원칙적으로 409 `TRADE_CONNECTION_REVOKED`·`retryable=false`다. 현재 인증·자기 연결과 권한, 원 호출자, 같은 불변 연결·operation·멱등키·지문 및 회수 전 자기 성공 receipt가 모두 입증된 동일 쓰기 재시도만 409 `TRADE_CONNECTION_REVOKED_AFTER_EFFECT`·`retryable=false`다. 타 테넌트·알 수 없는 연결·다른 연결은 404로 가린다. 현재 권한을 확인한 회수된 자기 연결에서는 원 호출자·키·지문이 다르거나 접수가 없고 미완료 또는 회수 후 완료된 경우 일반 회수 거절 409로 처리한다. 두 409는 회수된 업무 본문을 반환하지 않는다. 특례 응답 본문은 공용 필수 오류 필드만 포함하고 접수 식별자·시각·업무 본문은 본문과 헤더 어디에도 넣지 않는다. 같은 인증·권한·근거의 동일 재시도는 같은 오류 응답이다. 호출자는 일반 회수 거절을 “연결이 해제되어 처리할 수 없음”, 완료 특례를 “처리는 끝났지만 연결이 끊겨 결과를 볼 수 없음”으로 구분해 종료한다. 어느 경우에도 자동 재시도하거나 회수된 업무 자료를 다시 조회하지 않는다. 비밀과 토큰은 지문·로그·receipt에 보관하지 않는다. 대표 권한·세션·연결 회수와 거래 쓰기는 효과 직전에 직렬화한다. 파일과 receipt는 URL을 알고 있어도 현 연결과 발주 귀속을 증명하지 못하면 주지 않는다. 업로드 바이트 수신·격리·검사와 업무 귀속은 구분한다. 수신·검사 완료와 현재 연결·대상 재검증 뒤에만 201 `TradeFile`을 반환하며, 실패·미완료 때는 성공이나 첨부된 파일로 표현하지 않는다. `TradeFile.state`의 `attached`/`withdrawn`은 업무 귀속 상태이며 저장·검사 진행 상태가 아니다. 구매 측이 시스템 생성한 `order_file`은 같은 연결에 게시된 차수에서 양측이 열람하고, 공급 측 `tracking_import`는 공급 측만 업로드·열람하며, 공급 측 `claim_attachment`는 귀속된 클레임에 첨부한 뒤 각자 인가된 범위에서 열람한다. 미첨부 사진은 구매 측에 보이지 않는다. 상대 파일은 제공 승인 시 현재 연결·목적·방향·귀속·가림·만료를 검사하고 제공 허가 사실을 기록한다. 바이트 제공을 시작하기 직전에 현재 연결·파일 귀속 상태 attached·목적·방향·가림·만료와 허가의 단회 사용 가능 여부를 다시 보호해 확인하고 withdrawn은 거절하며 허가 하나를 전송 시작 한 번에만 소비한다. 연결 회수가 먼저 확정되면 미사용 허가가 무효화돼 전송을 시작하지 못하고, 전송 시작 인가가 먼저 확정되면 그 허가로 인가된 전송 한 건만 진행할 수 있다. 만료·회수·소비된 허가는 다시 사용하지 못한다. 제공 승인 감사 행은 허가 사실만 뜻하며 전송 완료나 수신자 읽음의 증거가 아니다. 이미 전송된 바이트를 회수할 수 있다고 주장하지 않으며 허가 수명 값은 미정이다.
 
 ### 거래 회신의 기획·저장 대조 (T277-137, 초안)
 
@@ -107,7 +107,7 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 | 상품주문별 공급 불가 | SCR-07·TRN-ORD-16·17, DB §19.29.1. `발주전송됨`·`공급사확인`에서 필수 사유를 받고 `공급사불가`와 예외를 만든다. 배정·발주 줄은 유지한다. 저장 종류 `out_of_stock`은 품절과 출고 불가를 함께 뜻한다. 일부 줄만 불가할 때 발주서 집계는 R255에서 기획 확정됐으며 저장은 T277-157에서 반영한다. 이 operation은 차수 전이를 정하지 않는다. |
 | 출고 중지 | TRN-CAN-04·05·21, TRN-ORD-14·15·28·31. `중지함` 또는 `이미 출고`를 받고 후자에는 택배사와 송장이 필요하다. 이미 처리된 회신은 덮어쓰지 않는다. 판매처 취소 완료 뒤 이행중단까지 필요한 사건은 같은 transaction에 남기며 개방 선행 조건은 아래 T277-163을 따른다. |
 | 반품·교환 | TRN-RET-02·03·08, DB §19.29.1. 반품·교환의 도착, 정상·이상 검수와 교환 재고 없음을 구조화한다. 이상에는 사진 한 장 이상과 선택적 내용 글을 받는다. 공급사의 승인·거부·환불과 부분 수량은 받지 않는다. |
-| 초대 거절 | BR-024·TRN-LINK-07, DB §19.29.5·6. 확인된 초대를 가입 완료 판매자 대표가 거절하며 사유는 받지 않는다. 연결 활성은 전제가 아니다. 코드 확인 전용 operation은 T277-162다. |
+| 초대 확인·거절 | BR-024·TRN-LINK-03/04/07/08, R270. 확인은 가입 전에도 가능하며 일치할 때 초대한 판매자의 사업자명만 준다. 거절은 가입 완료 판매자 대표가 하며 사유·사업자명을 요구하지 않는다. 저장 계약 T277-165와 구현 T277-144가 선행이다. |
 
 자유 글과 사진에는 받는 사람 정보가 들어올 수 있다. DB §19.29.3에서 검수 사진의 소유자는 구매자 A이고, 회신에 붙지 않은 사진은 A의 화면·목록·열람·내보내기에 노출하지 않는다. 공급자 B는 활성 연결에서 본인이 올린 사진과 자기 회신만 보고 연결이 끝나면 그 접근이 닫힌다. 같은 연결·클레임·업로더의 사진만 검수 회신에 붙인다. 사진과 회신을 만들 때 현재 세션·대표·귀속과 검수대기를 먼저 확인한다. 클레임 회신과 사진 올리기는 잠근 뒤 현재 상태로 판정하며 시각 경과만으로 별도 거부하지 않는다(DB §19.29.7·R265). 정리 시작 또는 삭제된 사진은 쓰기·접수 저장 전에 거부한다. 타 연결·다른 클레임·다른 업로더의 파일은 `404 NOT_FOUND`로 가리고, 같은 범위에서 검사가 미완료인 파일은 `409 FILE_NOT_READY`, 정리 시작·삭제된 파일은 `410 FILE_EXPIRED`다. 일반 SQLSTATE를 무분별하게 이 오류로 바꾸지 않는다. 중복 사진 ID와 공백만 있는 이상 내용은 입력 검증에서 거부한다.
 
@@ -121,7 +121,13 @@ DB 병합판은 A가 **첨부된** 사진을 연결 해제 뒤에도 자기 클�
 
 재생도 현재 세션·대표·연결과 원 receipt의 범위를 재확인한다. B의 receipt는 업무 참조로 회신 ID만 담고 결과 코드·완료 시각을 남기며 파일 주소나 원문을 저장하지 않는다. 원본이 파기된 재생의 범위는 원 receipt로 확인하며 사라진 원본의 존재를 요구하지 않는다. 원본 회신이 남았다면 정상 재생은 ID를 반환하고, 사진이 정리됐으면 `photosUnavailable: true`를 함께 준다. A 원본이 파기됐고 receipt만 남은 정당한 재생은 `result: completed`와 `completedAt`만 돌려준다. 이 결과는 회신 접수 완료이며 판매처 취소·환불 완료가 아니다. 파기된 회신·사진의 ID와 원문·파일 URL은 복원하지 않는다.
 
-초대 수락·거절은 토큰과 확인 코드를 받으며 확인 단계·수락·거절의 코드 실패 횟수를 공유한다. 가입 대기 세션의 올바른 코드는 TRN-LINK-08로 초대와 횟수·receipt를 바꾸지 않고 틀린 코드는 횟수를 반영한다. 수락은 올바른 코드 뒤 자기 초대·사업자명 누락·이미 연결됨을 각각 409 `TRADE_INVITATION_SELF`, 422 `BUSINESS_NAME_REQUIRED`, 409 `TRADE_ALREADY_CONNECTED`로 거부하며 초대·실패 횟수·receipt는 바꾸지 않는다. 검사는 종결 → 잠금 뒤 기한 → 코드 → 가입·대표 → 수락 전용 조건 순이다. 가입 전에도 같은 키의 실패 횟수는 한 번만 저장한다. 다섯 번째 실패는 오류를 반환하면서 잠금과 횟수를 확정하는 예외다. 성공 재생은 원 receipt에 기록된 바로 그 판매자의 현재 대표만 가능하고, 다른 판매자나 자격 상실은 종결 초대의 거부 응답이다. 같은 키의 실패 재생은 코드를 다시 비교하지 않으며 코드 수정에는 새 키를 쓴다. 수락·거절·회수·새 초대·잠김·만료는 잠금 뒤 기한을 보고 먼저 확정된 결과가 우선한다. 이미 초대만료로 저장된 초대의 수락·거절·거두기는 모두 410 LINK_EXPIRED다. 자기 초대는 거절할 수 없고 틀린 횟수도 세지 않으며 “내가 만든 초대예요”를 안내하고 회수를 대안으로 제공하는 것이 기획 확정이다(R245). 초대한 판매자의 탈퇴는 TRN-LINK-12로 `초대대기 → 초대거둠`이며 상대에게는 일반 거둠과 같은 응답을 준다(R255). 두 처리의 API 반영은 T277-162, DB 반영은 T277-165에서 한다. 이 초안에는 새 처리가 아직 없다.
+초대 확인·수락·거절은 토큰과 여섯 자리 확인 코드를 받으며 같은 초대의 실패 횟수를 공유한다. 확인 성공은 `200`과 `inviterBusinessName`만 반환하고 초대·횟수·접수를 바꾸지 않는다. 확인 결과를 저장하지 않으므로 수락·거절도 화면이 보유한 토큰과 코드를 다시 보내며 사용자에게 재입력을 묻지 않는다(SCN-LINK-07). 가입 전 세션도 확인할 수 있고, 가입 전 오답도 공유 횟수에 센다. 수락·거절은 올바른 코드 뒤 가입 완료 판매자의 대표를 확인하며, 수락만 사업자명 누락과 같은 방향의 활성 연결을 각각 422 `BUSINESS_NAME_REQUIRED`, 409 `TRADE_ALREADY_CONNECTED`로 거부한다.
+
+세 operation 공통 순서(R270, T277-162 메모의 개발 총괄 결정): 로그인 → 토큰으로 초대 행 `FOR UPDATE` → 같은 사용자·키 접수 재생 또는 충돌 → 종결·잠김 → 잠근 뒤의 시각으로 만료 → 현재 세션 판매자가 초대한 판매자인지 판정 → 코드 비교 → 수락·거절의 가입·대표와 수락 전용 조건 → 효과·접수. 없는 토큰이나 토큰이 경로의 초대와 일치하지 않는 요청은 404로 가리고 실패 횟수와 접수를 바꾸지 않는다. 자기 초대는 코드와 대표 여부에 관계없이 409 `TRADE_INVITATION_SELF`이며 이름·코드 일치 여부·남은 횟수, 접수 또는 상태·횟수 변경이 없다. 이 구분 답은 초대를 만든 판매자 본인에게 보이며, 다른 판매자와 가입 전 사용자에게는 자기 초대 분기를 알리지 않는다. 가입 전에는 판매자 주체가 없어 자기 초대 조건에 해당하지 않는다. SELF는 접수가 없으므로 같은 키의 다음 요청도 현재 상태로 다시 판정하고, 그 사이 종결·만료가 먼저 확정되면 종결·만료 답이 우선한다. 탈퇴로 닫힌 초대는 일반 회수와 같은 409 `INVALID_TRANSITION`이며 탈퇴 사실은 주지 않는다(R251).
+
+다른 사용자에게 틀린 코드는 이름 없이 422 `VALIDATION_FAILED`와 헤더 `X-Confirmation-Attempts-Remaining`(1~4)만 주고, 다섯 번째는 409 `INVALID_TRANSITION`과 `currentState=초대잠김`, `currentStateDomain=trade_link_invite`다. 종결 초대의 409는 같은 영역과 종결 상태를 주며 탈퇴는 초대거둠으로만 보인다. 만료 초대는 410 `LINK_EXPIRED`다. 오답 422에는 남은 횟수 헤더가 필수이며 코드 형식 오류에는 없다. 오류 응답이어도 실패 횟수와 접수를 커밋한다. 같은 사용자·초대·키의 실패는 코드를 다시 비교하거나 횟수를 올리지 않고 최초 응답을 재생한다. 예를 들어 첫 키에서 남은 횟수 4, 다른 키에서 3이 된 뒤 첫 키를 재생하면 잠김 이후에도 접수가 남아 있는 동안 최초 값 4를 반환한다. 접수는 초대 종결 뒤 30일에 지우며 탈퇴한 요청자의 접수는 탈퇴 접수 뒤 30일이 더 이르면 그때 지운다(R273). 수정한 코드는 새 키를 쓰고 다른 operation에 같은 키를 쓰면 충돌한다. 수락·거절 성공 재생은 원 receipt의 판매자를 현재도 대표할 때만 가능하고, 아니면 종결·기한 판정으로 간다. 확인 성공은 접수가 없어 재요청을 현재 상태로 판정한다. 수락·거절·거두기·새 초대·잠김·만료와 SELF 경합은 초대 행 잠금 순서가 결정하며 진 요청은 횟수를 올리지 않는다. 모든 응답은 `Cache-Control: no-store`다.
+
+이 계약의 저장 순서와 최초 오답 응답 보존은 T277-165가 병합한 DB.md §19.29.6·§19.29.7과 같으며, 구현과 동작 시험은 T277-144가 맡는다. 후속 인수 시험에서 세 operation 각각 자기 초대 오답 다섯 번의 횟수 0·초대대기·접수 없음, 다른 판매자의 공유 실패와 잠김, 종결·만료 우선, 가입 전 확인, 최초 오답 재생과 경합을 실제 DB·HTTP로 확인한다. 구조 시험은 이 실행을 대신하지 않는다.
 
 
 ### 기획 확정과 후속 계약 반영
@@ -137,7 +143,7 @@ R245·R249·R251·R255는 서비스 기획 총괄이 확정했고 [기획 PR #18
 | 품절을 보낼 수 있음으로 정정 | 줄별 정정 operation 없음 | 대체 공급처 미선정·열린 클레임 없음일 때 ORD-40 `공급사불가 → 공급사확인`이다(R249). 기존 `confirmTradeOrder`는 발주서 단위이며 줄을 받지 않아 이 정정에 재사용한다고 가정하지 않는다. T277-165·T277-167이다. |
 | 교환 재발송 줄 품절 | 클레임의 `exchange_unavailable`을 별도 호출 | 한 회신에서 ORD-16 또는 17과 RET-08이 함께 일어나고 중복 회신 없이 작업 1건이다(R249). 별도 호출 제거는 T277-165·T277-167이다. 이후 대체 공급처·종결·취소·고객 철회는 기획 전이 RET-21·ORD-42·CAN-39·40·ORD-19·CAN-38을 따르며 별도 공급사 입력으로 추가하지 않는다. |
 | 사진과 글 | 사진 개수·형식·크기의 새 기획 제한을 wire에 반영하지 않음 | R249의 이상 사진 1~10장, 장당 10MiB·20MP 및 JPG·PNG·HEIC을 T277-167에서 반영하고 HEIC 처리·라이선스는 인프라와 확인한다. R245의 글·사진 가림과 R251·R255의 기한은 T277-165·T277-166·T277-167에서 반영한다. |
-| 초대 | 자기 초대 거절의 구분 응답과 탈퇴 전이 없음 | 자기 초대는 거절하지 않고 실패 횟수를 유지하며 안내한다(R245). 초대한 판매자의 탈퇴는 LINK-12로 초대거둠에 이르고 상대에게 일반 거둠처럼 답한다(R255). DB T277-165, 코드 확인·수락·거절 API T277-162다. |
+| 초대 | DB 저장 구현 미완료 | 자기 초대는 코드 비교 전에 구분하고 실패 횟수를 유지한다(R270). 탈퇴는 LINK-12 초대거둠이며 일반 회수와 같은 답이다(R251). T277-165 문서 개정과 T277-144 저장 구현 및 동작 시험이 선행이다. |
 | 발주서 집계 | 일부 줄 품절 이후 차수 전이를 이 operation에서 정하지 않음 | `발주전송됨` 줄만 기다린다. 기다리는 줄이 없으면 확인 또는 송장 1건 이상은 확인완료, 0건이면 전달됨 유지·무응답 제외다. 기한 뒤 기다리는 줄이 있으면 무응답이다(R255). 집계 저장은 T277-157이다. |
 
 잘못 보낸 이미 출고는 ORD-23으로 송장만 수정하며 도착 수정은 별도로 두지 않고 검수로 바로잡는다(R249). 그 밖의 정정 불가 건은 판매자에게 직접 알리도록 안내한다.
@@ -317,7 +323,7 @@ JSON `Revision`·행 expectedRevision·currentRevision은 **0~9007199254740991 �
 | 상대 거래처 판매자 | 공통 판매자 `so_session`과 쓰기 `X-CSRF-Token`. | 현재 판매자 세션·대표 권한·활성 연결·게시 대상 귀속을 확인한다. 공급사 전용 세션·쿠키는 사용하지 않는다. |
 | 구매자 주문서 | 링크 fragment capability를 UI에서 제거한 뒤 Authorization bearer로 전송. form이 고른 상품/옵션만. | 결제/등록 권한 없음. 자기 제출 ID 접수만, 다른 제출 열람·판매자/공급사 API 접근 불가. |
 | 재동의 제한 | so_reconsent + 같은 출처 Origin + X-Reconsent-CSRF-Token. 15분 절대 만료 제안. | 기존 user/seller에 묶인 활성 문서 읽기·필수 재동의만. 일반 seller 권한/가입·로그아웃 권한 없음, 새 seller 생성 없음. 저장은 T277-34 선행. |
-| 가입 대기 | so_signup + 같은 출처 Origin + X-Signup-CSRF-Token. 발급+15분 절대 만료. | 첫 가입 제출과 활성 문서 읽기만. 성공 교체 뒤에는 원 만료/회수 전 source receipt 한정 확인, seller 일반 API·logoutSeller 불가. |
+| 가입 대기 | so_signup + 같은 출처 Origin + X-Signup-CSRF-Token. 발급+15분 절대 만료. | 첫 가입 제출·활성 문서 읽기와 초대 확인·코드 실패 접수를 허용한다. 초대 수락·거절의 효과는 가입 뒤 대표만 가능하다. 성공 교체 뒤에는 원 만료/회수 전 source receipt 한정 확인, seller 일반 API·logoutSeller 불가. |
 | 카카오 연결 해제 웹훅 | 공식 KakaoAK 대표 어드민 키와 app_id/user_id/referrer_type 검증. | 연결 해제 payload는 현재 연결 귀속 증거가 아님. 불명은 후보·대조/잠정 차단만, 탈퇴 시계 없음. |
 
 복구 중 승인도 별도 경계다. DB 밖 제어 원장에 회수·가림·만료와 복구 epoch를 내구 기록하고 DB 반영과 둘 다 확인한 뒤 완료한다. 복구 뒤 옛 credential/lease 세대가 유효해지지 않게 매 요청 검증한다. 원장 불가·복구 중은 503 `CONTROL_LEDGER_UNAVAILABLE`/`SERVER_RECOVERY_IN_PROGRESS`, 옛 epoch는 403 `RECOVERY_EPOCH_MISMATCH`. 제어 원장의 원자성·장애 보상·runtime 서명 직렬화는 KG-02이며 실제 보장을 시험했다고 주장하지 않는다.
@@ -813,12 +819,12 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | File.id | file_assets.id | 대응/파생 |
 | File.purpose | file_assets.purpose | 대응/파생 |
 | File.state | file_assets.inspection_state/deleted_at → API 검사 상태 | 대응/파생 |
-| File.name | 정제 표시 파일명 저장 열 DB 미명시(KG-06); 원 파일명에 PII 포함 시 응답 제거 | 수렴 필요 |
+| File.name | file_assets.purpose → 용도별 고정 표시명(파일 검사 부록) | 대응/파생 |
 | File.mediaType | file_assets.verified_media_type | 대응/파생 |
 | File.sizeBytes | file_assets.verified_byte_size | 대응/파생 |
 | File.sha256 | file_assets.content_hash | 대응/파생 |
 | File.expiresAt | file_assets.delete_due_at=min(asset_order_items 대상 order_recipients.mask_due_at), 업로드 완료/폐기/임시 본 즉시 삭제 중 더 이른 시각 | 대응/파생 |
-| File.errors | 검사 거절 상세 보관 열 DB 미명시(KG-06) | 수렴 필요 |
+| File.errors | file_assets.inspection_error_catalog_ref 및 file_inspection_errors의 position 순 code/path; 당시 catalog로 문구 투영 | 대응/파생 |
 | Intake.id | intakes.id | 대응/파생 |
 | Intake.revision | intakes.version (DB-STATE) | 대응/파생 |
 | Intake.source | intakes.intake_method | 대응/파생 |
@@ -1438,7 +1444,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Activity | **id**: string, **occurredAt**: string, **actorType**: string, **actorId**: string/null, **targetType**: string, **targetId**: string, **operationId**: string, **method**: string, **result**: string, **verificationAt**: string/null, **evidenceFileIds**: string[], **traceId**: string |
 | Notification | **id**: string, **eventId**: string, **kind**: string, **productId**: string/null, **productName**: string, **targetType**: string, **targetId**: string, **title**: string, **occurredAt**: string, **dueAt**: string/null, **readAt**: string/null, **resolvedAt**: string/null |
 | Dashboard | **connections**: Connection[], **preparation**: Preparation, **openBatches**: Batch[], **exceptionGroups**: object[], **urgentItems**: Exception[], **claimInProgressCount**: integer, **revenue**: Revenue, **asOf**: string, counts: DashboardCounts (호환 optional, §16) |
-| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FieldError[], templateSelection: BatchTemplateSelection (호환 optional, §14) |
+| File | **id**: string, **purpose**: string, **state**: string, **name**: string, **mediaType**: string/null, **sizeBytes**: integer/null, **sha256**: string, **expiresAt**: string/null, **errors**: FileInspectionError[]/null, templateSelection: BatchTemplateSelection (호환 optional, §14) |
 | ImportRow | **rowId**: string, **rowNumber**: integer, **revision**: Revision, **state**: string, **intakeId**: string/null, **errors**: FieldError[], **values**: ImportRowValues |
 | Import | **id**: string, **revision**: Revision, **kind**: string, **fileId**: string, **state**: string, **validRowCount**: integer, **invalidRowCount**: integer, **ignoredColumns**: string[], **rows**: ImportRow[] |
 | IntakeLine | **productId**: string, **salesOptionId**: string, **salesChannel**: string, **quantity**: integer, **saleAmount**: Money/null |
@@ -2140,3 +2146,38 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 **미정과 선행:** R237의 파일 수신 전 0건 시스템 취소, 판매처 취소 거부 때 물음 종료, 이미 전한 뒤 출고 중지 안내 전 고객 철회, 물음 중 공급처 연결 후 재전송, 새 파일의 받는 사람 주소 원천은 임의 확정하지 않는다. 파일 판·잠금·감사 및 허용 전이는 T277-156 DB.md 병합판 `cfeb07a` §23을 기준으로 했다. 연결 상태에서 게시가 최종 실패한 차수의 직접 전달 허용 여부와 받은 파일의 발주대기 주문에 반품·교환이 감지된 경우는 별도 기획 확인 전 미정이다. `read-home.ts`·`read-dashboard.ts`의 집계 변경은 후속 서버 구현, DB 함수 변경과 PG17 검증은 T277-157에 인계한다. T277-157 구현과 후속 기획 반영 뒤 다시 검증한다. 이 문서는 서버 구현·DB migration·실제 파일 제공이나 경합 검증을 뜻하지 않는다.
 
 `getFileContent`: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. `getBatchPreview`의 미리보기는 기존대로 이 경로로 내려받는다(DB §23.3). `resolveBatchHandoffCancellation`의 잘못된 decision은 422 VALIDATION_FAILED다.
+
+## 파일 검사 결과 부록 — T277-164 / file-inspection-v1
+
+근거: R120 제안, R121 조건부 승인, R252의 DB 선행 순서 변경, R253과 [병합된 DB §25](DB.md#25-파일-최초-검사-결과-t277-142). 코드·경로·이름의 실행 원본은 `@sellerorder/contracts`의 `file-inspection.ts`다. DB의 코드·경로 CHECK 및 등록 함수의 용도를 계약 시험이 직접 대조한다. `File.name`은 필수 문자열이며 다음 목적별 고정값을 쓴다. 과거 `supplier_template`도 같은 이름으로 읽는다.
+
+| purpose | name |
+| --- | --- |
+| order_import | 주문 업로드 파일 |
+| product_import | 상품 업로드 파일 |
+| tracking_import | 송장 업로드 파일 |
+| supplier_template | 공급처 양식 |
+| inspection_photo | 검수 사진 |
+| redacted_evidence | 가린 증거 |
+| batch_export | 발주 파일 |
+
+원 파일명·경로·시트명·객체 키·상품명·개인명을 이름, 로그, receipt 또는 다운로드 헤더의 원천으로 사용하지 않는다. 다운로드 확장자는 확인된 media type의 허용 목록에서 정하며 구체 목록은 첫 소비자 인수다. 일반 업로드에서 `supplier_template`은 계속 422이고 BR-019의 비영속 양식 검사와 공용 `FieldError`는 이 catalog에 넣지 않는다.
+
+| 코드 | 고정 문구 |
+| --- | --- |
+| INSPECTION_CONTENT_TYPE_UNSUPPORTED | 이 파일의 형식은 지원하지 않아요. |
+| INSPECTION_UNREADABLE | 파일을 읽을 수 없어요. |
+| INSPECTION_EXPANDED_LIMIT | 압축을 푼 파일이 허용 범위를 넘었어요. |
+| INSPECTION_MACRO | 파일에 허용되지 않는 매크로가 있어요. |
+| INSPECTION_FORMULA | 파일에 허용되지 않는 수식이 있어요. |
+| INSPECTION_UNSAFE | 파일의 안전을 확인할 수 없어요. |
+| INSPECTION_IMAGE_METADATA | 허용되지 않는 이미지 정보가 있어요. |
+| INSPECTION_MORE_ERRORS | 표시할 수 있는 오류 수를 넘었어요. |
+
+위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 이 표시는 100번째에서만 나온다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
+
+`File.errors`는 항상 존재한다. 검사중 또는 상세 원본이 없는 과거 파일은 `null`, catalog에 기록된 사용가능은 `[]`, 기록된 거절은 1~100건이다. 조회는 DB의 position 순으로 읽고 저장된 catalog와 code의 고정 문구를 투영한다. 알 수 없는 catalog/code는 내부 오류이며 최신 문구나 빈 배열로 대신하지 않는다. 예: 검사중 `"errors": null`, 사용가능 `"errors": []`, 거절 `"errors": [{"path":"/file","code":"INSPECTION_MACRO","message":"파일에 허용되지 않는 매크로가 있어요."}]`. 과거 거절도 상세 원본이 없으면 `null`이다.
+
+파일 ID 발급 전 인증·대상·purpose·multipart·크기·수신 형식 실패는 기존 HTTP Problem으로 처리하고 자산이나 오류 행을 만들지 않는다. 격리 접수 후 실제 내용 위반은 같은 파일을 거절하고 현재 권한과 기한을 확인한 메타데이터 조회에 반환한다. 일시 장애나 시간 초과는 검사 완료 또는 통과가 아니다. 검사중·거절은 content와 업무 참조를 허용하지 않는다.
+
+**소비자 인계:** 신뢰 producer는 PO-2 서버 생성기/검사기와 POR-2·INT-2의 공통 서버 검사 경로다. 동일 격리 자산을 확인하고 DB 등록·최초 완료 함수로 상태·검사 결과를 원자 확정하며, 같은 결과 재생과 다른 늦은 완료 거부를 지킨다. 브라우저·실행기는 완료를 확정하지 않는다. PO-2는 사용가능 파일만 미리보기 성공으로 공개하고 기존 차수 실패 응답을 지킨다. 검사 단계 순서 및 다운로드 형식별 확장자 목록과 실제 scanner/HTTP/스토리지 검증은 첫 소비자 인수다. 이 PR은 해당 실행 기능을 열지 않는다. 저장소의 기존 File 응답 실행 경로는 없고 생성 타입·계약 fixture가 직접 소비자다. 독립 배포된 외부 소비자는 확인되지 않았으므로 nullable 변경을 적용하기 전에 소비자와 배포 순서를 확인해야 한다.
