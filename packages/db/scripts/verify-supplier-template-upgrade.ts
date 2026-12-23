@@ -23,8 +23,8 @@ try {
   assert.deepEqual((await db.query("SELECT current_template_version_id FROM suppliers WHERE id=$1", [a.supplier])).rows[0], { current_template_version_id: null });
   assert.deepEqual((await db.query("SELECT template_snapshot_id FROM purchase_orders WHERE id=$1", [a.batch])).rows[0], { template_snapshot_id: null });
   const current = (await db.query("SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows;
-  // T277-140(DB.md §24)이 본문만 바꾼 함수
-  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event"]);
+  // T277-140(DB.md §24)과 T277-142(§25)가 본문만 바꾼 함수
+  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge"]);
   for (const f of functions) {
     const actual = current.find(x => x.oid === f.oid); assert(actual);
     if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");

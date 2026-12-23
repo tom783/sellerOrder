@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { completeFile, registerFile } from "./file-asset-test.ts";
 import { activate, login, subject, submit } from "./g11-fixture.ts";
 
 // 업무 fixture/seed가 아닌 DB 직접 제약 시험이다. 모든 검증 데이터는 마지막에 rollback한다.
@@ -400,9 +401,9 @@ try {
   });
   await test("V07 가림 뒤 복호화 가능한 PII 잔존 거부", () => rejects("23514", () => insert("order_recipients", { seller_id: a.seller, order_item_id: item1, privacy_state: "masked", masked_at: now, encrypted_name: Buffer.from("격리데이터") })));
   await test("V01 파일 검사 완료 전 업무 참조 거부·검증된 객체 참조 허용", async () => {
-    const file = await insert("file_assets", { seller_id: a.seller, purpose: "supplier_template", contains_pii: false, content_hash: "격리-hash", inspection_state: "검사중" });
+    const registered = await registerFile(client, { contains_pii: false }), file = registered.id;
     await rejects("23514", () => client.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [file, supplier]));
-    await client.query("UPDATE file_assets SET inspection_state='사용가능',object_key='isolated/template',verified_media_type='application/pdf',verified_byte_size=1,checked_at=clock_timestamp() WHERE id=$1", [file]);
+    await completeFile(client, registered);
     await client.query("UPDATE suppliers SET template_asset_id=$1 WHERE id=$2", [file, supplier]);
     await flush();
   });

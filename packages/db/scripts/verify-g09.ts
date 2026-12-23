@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { usableFile } from "./file-asset-test.ts";
 
 // 합성 자료 전용 DB 제약 시험. 서비스/암호화/외부 API 실행 검증은 아니다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -195,7 +196,7 @@ try {
     assert.equal((observed as Date).getTime(), now.getTime());
   });
   await check("H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale", async () => {
-    const file = async (purpose: string) => insert("file_assets", { seller_id: a.seller, purpose, object_key: id(), contains_pii: false, content_hash: "합성", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: now });
+    const file = async (purpose: string) => purpose === "batch_export" ? usableFile(db, { contains_pii: false }) : insert("file_assets", { seller_id: a.seller, purpose, object_key: id(), contains_pii: false, content_hash: "합성", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: now });
     const template = await file("supplier_template");
     await db.query("UPDATE purchase_orders SET frozen_at=$1 WHERE id=$2", [now, batch]);
     const batchRevision = await rev("purchase_orders", batch);

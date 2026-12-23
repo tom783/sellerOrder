@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { registerFile } from "./file-asset-test.ts";
 
 // 이 스크립트는 합성 자료만 쓰는 전용 격리 DB 시험이다. 마지막 경합 자료는 DB 폐기로 정리한다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -95,8 +96,9 @@ try {
       await reject("42501", () => db.query("UPDATE intakes SET state='폐기됨',version=version+1 WHERE id=$1", [expired]));
       await reject("42501", () => db.query("DELETE FROM intakes WHERE id=$1", [expired]));
       await reject("42501", () => db.query("SELECT so_purge_record('intake',$1)", [expired]));
-      await reject("23514", () => db.query("UPDATE file_assets SET created_at='2010-01-01T00:00Z' WHERE id=$1", [sharedAsset]));
+      await reject("42501", () => db.query("UPDATE file_assets SET created_at='2010-01-01T00:00Z' WHERE id=$1", [sharedAsset]));
     });
+    await role("owner", a.seller, () => reject("23514", () => db.query("UPDATE file_assets SET created_at='2010-01-01T00:00Z' WHERE id=$1", [sharedAsset])));
     await role("cleanup", b.seller, () => reject("42501", () => db.query("SELECT so_discard_intake($1,'auto')", [expired])));
     await role("cleanup", a.seller, () => reject("23514", () => db.query("SELECT so_discard_intake($1,'auto')", [pending])));
   });
@@ -350,7 +352,7 @@ try {
     await db.query("SAVEPOINT late_generation");
     let lateAsset = "";
     await role("app", a.seller, async () => {
-      lateAsset = await insert("file_assets", { seller_id: a.seller, purpose: "synthetic-late", object_key: "synthetic-late", contains_pii: true, content_hash: "synthetic-late", inspection_state: "검사대기", created_at: "2010-01-01T00:00Z" });
+      lateAsset = (await registerFile(db, { purpose: "inspection_photo" })).id;
       await insert("asset_order_items", { seller_id: a.seller, asset_id: lateAsset, order_item_id: target.item });
     });
     assert((await scalar("SELECT created_at value FROM file_assets WHERE id=$1", [lateAsset]) as Date).getTime() > Date.parse("2010-01-01T00:00Z"));

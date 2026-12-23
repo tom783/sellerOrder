@@ -3,6 +3,7 @@ import type pg from "pg";
 import { costSubject } from "./cost-test-fixture.ts";
 import { id, insert, flush } from "./g11-fixture.ts";
 import { outcome } from "./g11-test-env.ts";
+import { usableFile } from "./file-asset-test.ts";
 
 export const layout = { header_height_pt: 24, body_height_pt: 18 };
 export const style = {
@@ -75,7 +76,7 @@ export async function snapshot(db: pg.Client, who: TemplateSubject) {
   return (await db.query("SELECT so_create_batch_template_snapshot($1,$2) id", [who.batch, await revision(db, "purchase_orders", who.batch)])).rows[0].id as string;
 }
 export async function preview(db: pg.Client, who: TemplateSubject, snap: string) {
-  const file = await insert(db, "file_assets", { seller_id: who.seller, purpose: "batch_export", object_key: id(), contains_pii: true, content_hash: id(), inspection_state: "사용가능", verified_media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", verified_byte_size: 1, checked_at: new Date() });
+  const file = await usableFile(db);
   await insert(db, "batch_preview_assets", { seller_id: who.seller, batch_id: who.batch, batch_revision: (await db.query("SELECT batch_revision FROM batch_template_snapshots WHERE id=$1", [snap])).rows[0].batch_revision, asset_id: file, template_snapshot_id: snap });
   return file;
 }
