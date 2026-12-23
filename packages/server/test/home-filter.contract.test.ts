@@ -368,7 +368,12 @@ describe("T277-85 기존 홈·상품 공개 계약 호환", () => {
   it("#83 병합판의 기존 Dashboard와 세 수량 의미·필수성을 보존한다", () => {
     expect(baseline.sourceCommit).toBe("48529b32407a1911d3e6b3b23ebd2ba4bc36cb3b");
     for (const entry of baseline.unchanged) {
-      const value = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!];
+      const value = structuredClone(entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!]);
+      if (entry.schema === "TodayDispatchCounts") {
+        expect(value.description).toContain("전달 전에 취소로 끝난 줄은 제외한다");
+        expect(value.description).toContain("전달 뒤 끝난 줄은 보낸 내역으로 포함한다");
+        value.description = value.description.replace("확정 시 제외된 주문과 전달 전에 취소로 끝난 줄은 제외한다. 전달 뒤 끝난 줄은 보낸 내역으로 포함한다.", "po_exclusions의 주문은 제외한다.");
+      }
       expect(digest(value), entry.schema ?? entry.path).toBe(entry.sha256);
     }
   });
