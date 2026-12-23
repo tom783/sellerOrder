@@ -4219,24 +4219,21 @@ SELECT CASE WHEN
           SELECT p.product_id FROM read_snapshot_products p
           WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
           EXCEPT
-          (SELECT b.product_id FROM read_snapshot_tasks t
-           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
-           WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot
-           UNION ALL
-           SELECT i.product_id FROM read_snapshot_dispatch_items i
-           WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot
-             AND i.batch_id = ANY (ARRAY(SELECT t.target_id FROM read_snapshot_tasks t
-                                         WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot AND t.target_kind = 'batch')))) free)
+          SELECT b.product_id FROM read_snapshot_tasks t
+          CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
+          WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)
   END AS remaining
 ```
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
-- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`와, 그 차수로 저장된 상품주문의 상품을 함께 뺀다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
+- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
 - **안 보낸 차수**는 `sent=false`이거나 `전달실패`인 차수다. 전달됨 → 무응답 → 다시 보내기 → 전달실패인 차수는 앞선 `delivered_at`이 남아 `sent=true`로 저장되지만 다시 보낼 것이므로 안 보낸 차수로 본다. 취소한 차수는 뺀다.
 - 예정일이 오늘이거나 지난 안 보낸 차수 가운데 주문이 하나 이상 들었고 전달 경로를 모르는 것이 하나라도 있으면 NULL이다. 판매자가 눌러야 하는 발주일 수 있기 때문이다(BR-018). 주문이 0건인 차수는 발주로 세지 않으므로 경로를 몰라도 된다(BR-008).
-- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 안 보낸 차수에는 남은 발주 줄(§23.1)의 상품주문만 넣는다. 제외한 주문을 넣으면 그 상품도 N에서 빠진다. DB는 이 둘을 막지 않는다.
+- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 넣는 상품주문은 §18.4 Q06·§23.10과 같다: **남은 발주 줄(§23.1)과, 전달된 뒤에 끝난 줄.** 뒤의 것은 보낸 내역이라 다시 보내다 실패한 차수에도 넣는다. 확정할 때 제외한 주문과 전달 전에 끝난 줄은 넣지 않는다. DB는 이것을 막지 않는다.
+- 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 저장한 상품주문만으로는 남은 줄과 끝난 줄을 가르지 못한다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다.
+- **서버가 §23.1의 조건으로 남은 발주 줄을 읽기 전에는 N을 내보내지 않는다.** 지금 서버의 `dispatches` 상태는 주문 수집 여부로만 정해진다. 되살린 주문이나 확정 전 배정 없는 줄이 빠져도 `complete`이고, 그렇게 상품주문이 0건 저장된 경로 모름 차수가 있으면 N이 NULL이 아니라 숫자로 나온다(T277-132).
 - 전달 경로 열이 생기기 전의 snapshot도 안 보낸 차수에 주문이 있으면 이 규칙으로 NULL이 된다.
 - 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
@@ -4750,7 +4747,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 그 밖의 규칙:
 
 - 긴급과 기한을 가질 수 있고, 보관한 상품이 들어 있어도 담는다. 상품·판매 옵션의 읽기 판정 규칙(§22.3)은 그대로다.
-- `product_ids`는 나머지 N에서 뺄 상품이다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
+- `product_ids`는 나머지 N에서 뺄 상품이고, N은 이 배열로만 뺀다(§22.7). 남은 발주 줄의 상품만 넣는다. 끝난 줄이나 제외한 주문의 상품을 더 넣으면 그 상품이 N에서 잘못 빠지는데 DB는 막지 않는다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
 - 예외가 근거인 기존 발주 할 일(무응답 등)은 옛 전달 경로여도 전과 같이 담는다.
 - **서버가 판정할 것:** 위 판정표와 "DB가 막지 않는 것"을 서버가 지킨다. 경로를 모르는 안 보낸 차수에 주문이 있으면 `tasks`의 확인 범위를 `partial`로 둔다.
 
@@ -4781,6 +4778,8 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | --- | --- | --- | --- | --- |
 | 발주 1,000건 | 0.24~0.28초 | 1.0~1.1초 | 재지 않음 | 재지 않음 |
 | 네 종류 10,000건 + 발주 1,000건 | 0.23~0.25초 | 3.5~3.6초 | 18~21ms | 17~25ms |
+
+위 두 표와 문단의 나머지 N은 차수의 상품주문으로도 빼던 식으로 잰 값이다. 할 일의 `product_ids`로만 빼는 지금 식(§22.7, T277-142)은 같은 날 같은 컴퓨터(부하 평균 3)에서 발주 할 일이 없는 자료 10~18ms, 발주 할 일 1,000건이 섞인 자료 12~19ms다.
 
 ### 24.8 적용 순서와 되돌리기
 

@@ -399,6 +399,10 @@ try {
     ended: await partial((_, __, line) => app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [line])), excluded: await partial((y, item) => exclude(y.batch, item)), revived: await partial((y, item) => exclude(y.batch, item, revived)),
     unfilled: await partial(async (_, item) => { unfilledItem = item; }), formExcluded: await formBatch("확정 전"), formLater: await formBatch("확정 뒤"), retired: await partial(async y => { await order(app, { id: y.batch, supplier: y.supplier }, a, closing); await app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1 AND order_item_id IN (SELECT id FROM order_items WHERE sale_option_id=$2)", [y.batch, secondOption]); }),
   };
+  // 앞 차수에서 제외한 주문이 다음 차수에 다시 들어왔다. 그 차수에서는 남은 줄이다.
+  const carried = await dispatch(app, "manual"), moved = await order(app, { id: carried.batch, supplier: carried.supplier }, a, secondOption, false); await exclude(carried.batch, moved.item);
+  const nextBatch = await dispatch(app, "manual", { supplier_id: carried.supplier });
+  await insert(app, "po_lines", { ...s, batch_id: nextBatch.batch, fulfillment_id: moved.run, order_item_id: moved.item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: carried.supplier });
   await app.query("UPDATE sale_options SET retired_at=clock_timestamp() WHERE id=$1", [closing]); await app.query("COMMIT");
   // 필수 칸 누락을 되살린 행은 지금 trigger가 막는다. 그 trigger 전의 자료로만 있을 수 있어 trigger를 끄고 만든다.
   await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await insert(db, "po_exclusions", { ...s, batch_id: lines.unfilled, order_item_id: unfilledItem, reason: "양식 필수 칸 비어 있음", checked_at: new Date(), ...revived }); await db.query("COMMIT");
@@ -408,6 +412,7 @@ try {
     ["끝난 줄", lines.ended, first, false, [" AND x.ended_at IS NULL", ""]], ["제외한 주문", lines.excluded, first, false, ["(e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')", "false"]],
     ["되살린 주문", lines.revived, first, true, ["(e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')", "true"]], ["되살렸어도 필수 칸이 빈 주문", lines.unfilled, first, false, [" OR e.reason='양식 필수 칸 비어 있음'", ""]],
     ["양식 snapshot에서 빠진 줄", lines.formExcluded, formFirst, false, [" AND t.line_id=x.id", ""]], ["확정한 뒤 더한 제외", lines.formLater, formFirst, true, ["CASE WHEN b.template_snapshot_id IS NOT NULL THEN", "CASE WHEN false THEN"]],
+    ["앞 차수에서만 제외한 주문", nextBatch.batch, first, true, [" AND e.batch_id=x.batch_id", ""]], ["같은 차수의 다른 주문을 제외", lines.excluded, [second], true, [" AND e.order_item_id=x.order_item_id", ""]],
     ["판매 종료한 옵션의 남은 줄", lines.retired, first, true, ["WHERE x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id", "WHERE o.retired_at IS NULL AND x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id"]],
   ];
   for (const [label, batch, products, denied, [from, to]] of kept2) {
@@ -446,12 +451,18 @@ try {
   await begin(); const automatic = await dispatch(app, "trade_link", { scheduled_at: today, mode_snapshot: "automatic" }), mystery = await dispatch(app, "portal", { scheduled_at: today }), later = await dispatch(app, "portal", { scheduled_at: tomorrow }); const sendCause = await exception(send.batch, "batch");
   // 경로를 모르는 네 차수: 전달됨, 취소됨, 다시 보내다 실패, 그리고 mystery(안 보냄). 모두 예정일이 지났다.
   const unknownSent = await resent(app, "portal", 0), unknownFailed = await resent(app, "portal"), unknownDropped = await dispatch(app, "portal", { scheduled_at: today }); await move(app, unknownDropped.batch, "TRN-PO-01"); await move(app, unknownDropped.batch, "TRN-PO-15"); await app.query("COMMIT");
+  // 두 주문을 보낸 뒤 둘째 줄이 끝났고, 다시 보내다 실패했다. 다시 보낼 것은 첫 상품뿐이고 둘째는 보낸 내역으로 남는다(§18.4 Q06).
+  await begin(); const partly = await dispatch(app, "manual"), gone = await order(app, { id: partly.batch, supplier: partly.supplier }, a, secondOption); await move(app, partly.batch, "TRN-PO-01"); await move(app, partly.batch, "TRN-PO-03", { frozen_at: new Date() });
+  for (const run of [partly.run, gone.run]) await move(app, run, "TRN-ORD-08");
+  await deliver(app, partly.batch); await app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [gone.line]); for (const step of ["TRN-PO-12", "TRN-PO-14", "TRN-PO-07"]) await move(app, partly.batch, step); await app.query("COMMIT");
+  const partlyShelf: Shelf = { tasks: [work(partly.batch)], batches: [[partly.batch]], items: [[partly.batch, partly, a.product, a.option], [partly.batch, gone, second, secondOption]] };
   const holding = (y: Batch): Shelf => ({ batches: [[y.batch]], items: [[y.batch, y, a.product, a.option]] });
   const both = work(send.batch, { product_ids: [a.product, second] }), sendItems: Shelf["items"] = [[send.batch, send, a.product, a.option], [send.batch, extra, second, secondOption]];
   assert.equal(await remaining({}), "3"); assert.equal(await remaining({ tasks: [both] }), "1", "보낼 발주에 든 상품");
-  // 할 일의 상품 배열이 모자란 발주(예외가 근거)도 차수에 든 상품을 뺀다.
+  assert.equal(await remaining(partlyShelf), "2", "전달 뒤 끝난 줄의 상품은 빼지 않음"); assert.equal(await remaining({ ...partlyShelf, tasks: [work(partly.batch, { product_ids: [a.product, second] })] }), "1", "끝난 줄의 상품을 할 일에 더 넣으면 빠짐(서버가 지킬 것)");
+  // 예외가 근거인 발주 할 일은 DB가 상품을 검사하지 않는다. N은 서버가 넣은 상품만 뺀다.
   const short: Shelf = { tasks: [{ target_id: send.batch, product_ids: [a.product], exception_ids: [sendCause] }], batches: [[send.batch]], items: sendItems };
-  assert.equal(await remaining(short), "1"); assert.equal(await remaining({ batches: [[send.batch]], items: sendItems }), "3", "할 일이 아닌 차수는 빼지 않음");
+  assert.equal(await remaining(short), "2"); assert.equal(await remaining({ ...short, tasks: [{ ...short.tasks![0], product_ids: [a.product, second] }] }), "1", "예외가 근거인 발주에 걸린 상품을 모두 넣음"); assert.equal(await remaining({ batches: [[send.batch]], items: sendItems }), "3", "할 일이 아닌 차수는 빼지 않음");
   assert.equal(await remaining({ batches: [[automatic.batch]], items: [[automatic.batch, automatic, a.product, a.option]] }), "3", "저절로 나갈 발주"); assert.equal(await remaining({ batches: [[done.batch]] }), "3", "자체 출고 차수");
   assert.equal(await remaining(holding(mystery)), null, "경로를 모르는 오늘 차수"); assert.equal(await remaining(holding(later)), "3", "경로를 모르는 내일 이후 차수");
   assert.equal(await remaining({ batches: [[mystery.batch]] }), "3", "주문이 0건인 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownSent)), "3", "보낸 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownDropped)), "3", "취소한 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownFailed)), null, "다시 보내다 실패한 차수의 모르는 경로");
@@ -461,7 +472,8 @@ try {
   assert.equal(await oldRemaining(), null, "이 판 전의 snapshot"); assert.notEqual(await oldRemaining(documented("remaining", ["seller", "snapshot"], ["coalesce(d.channel_snapshot, '')", "d.channel_snapshot"])), null, "NULL 경로 변이가 드러나지 않음");
   for (const dataset of ["products", "tasks", "dispatches"]) assert.equal(await remaining({ coverage: { [dataset]: "partial" } }), null, dataset);
   const changes: [string, [string, string], Shelf, string | null][] = [
-    ["차수에 든 상품", [" AND t.target_kind = 'batch'", " AND false"], short, "2"], ["경로 확인", [" NOT IN ('trade_link', 'manual', 'self')", " IS NULL"], holding(mystery), "3"],
+    ["차수에 든 상품으로도 뺌", ["WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)", "WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot EXCEPT SELECT i.product_id FROM read_snapshot_dispatch_items i JOIN read_snapshot_tasks t ON t.seller_id = i.seller_id AND t.snapshot_id = i.snapshot_id AND t.target_kind = 'batch' AND t.target_id = i.batch_id WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot) free)"], partlyShelf, "1"],
+    ["다른 차수의 주문", [" AND i.batch_id = d.batch_id", ""], { ...holding(send), batches: [[mystery.batch], [send.batch]] }, null], ["경로 확인", [" NOT IN ('trade_link', 'manual', 'self')", " IS NULL"], holding(mystery), "3"],
     ["예정일", ["AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)", ""], holding(later), null],
     ["보낸 차수 제외", ["(NOT d.sent OR d.batch_state = '전달실패')", "true"], holding(unknownSent), null], ["다시 보내다 실패", [" OR d.batch_state = '전달실패'", ""], holding(unknownFailed), "3"], ["취소됨 제외", [" AND d.batch_state <> '취소됨'", ""], holding(unknownDropped), null],
     ["주문 0건", ["EXISTS (SELECT 1 FROM read_snapshot_dispatch_items i", "true OR EXISTS (SELECT 1 FROM read_snapshot_dispatch_items i"], { batches: [[mystery.batch]] }, null],
@@ -472,7 +484,7 @@ try {
   for (const tasksOnly of [[], [itemTask()], [itemTask({ product_ids: stock })], [itemTask({ product_ids: [], relation: "unrelated" })]]) {
     assert.equal(await remaining({ tasks: tasksOnly }), await remaining({ tasks: tasksOnly }, (client, ...values) => client.query(previous, values)));
   }
-  process.stdout.write(`통과 SD10 나머지 N: 보낼 발주에 든 상품 제외, 저절로 나갈 발주·자체 출고 차수는 그대로, 경로를 모르는 오늘 차수와 못 읽은 발주는 NULL, 보낸·취소한·주문 없는 차수의 모르는 경로는 막지 않음, 다시 보내다 실패한 차수는 안 보낸 차수와 같음, 변이 ${changes.length + 1}종, 발주가 없으면 이전 식과 같음\n`);
+  process.stdout.write(`통과 SD10 나머지 N: 보낼 발주에 든 상품 제외, 저절로 나갈 발주·자체 출고 차수는 그대로, 다시 보내다 실패한 차수의 전달 뒤 끝난 줄은 빼지 않음, 경로를 모르는 오늘 차수와 못 읽은 발주는 NULL, 보낸·취소한·주문 없는 차수의 모르는 경로는 막지 않음, 다시 보내다 실패한 차수는 안 보낸 차수와 같음, 변이 ${changes.length + 1}종, 발주가 없으면 이전 식과 같음\n`);
 
   // SD11: 권한과 down
   for (const name of ["so_self_dispatch_guard", "so_read_snapshot_task_products"]) for (const role of ["sellerorder_app", "sellerorder_auth", "sellerorder_cleanup", "sellerorder_connector", "sellerorder_delivery"]) assert.equal((await db.query("SELECT has_function_privilege($1,$2||'()','EXECUTE') x", [role, name])).rows[0].x, false, `${role} ${name}`);
