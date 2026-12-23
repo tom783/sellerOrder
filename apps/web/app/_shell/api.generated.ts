@@ -555,7 +555,7 @@ export interface components {
             lockedAt: string | null;
             expiresAt: string | null;
             /**
-             * @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 활성 연결의 실제 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @description file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
@@ -690,7 +690,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** @enum {string} */
             category: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-            /** @description file_delivery_required는 미가입 직접 전달 대기이며 delivery_failed는 실제 게시 실패다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. */
+            /** @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. */
             kind: string;
             state: components["schemas"]["ExcState"];
             productId: string | null;

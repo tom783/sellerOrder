@@ -469,7 +469,7 @@ export interface paths {
         };
         /**
          * 공급처에 직접 전할 취소·반품 안내 조회
-         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다. 해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
          */
         get: operations["getClaimManualMessage"];
         put?: never;
@@ -1159,7 +1159,7 @@ export interface components {
             lockedAt: string | null;
             expiresAt: string | null;
             /**
-             * @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 활성 연결의 실제 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @description file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
@@ -2462,6 +2462,7 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             503: components["responses"]["Error503"];
         };
     };

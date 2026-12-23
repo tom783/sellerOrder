@@ -28,7 +28,10 @@ describe("직접 전달 클레임 계약 초안", () => {
     expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
     expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
     expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
-    expect(op["x-state-transitions"].map((transition: { id: string }) => transition.id)).toEqual(["TRN-CAN-24", "TRN-RET-18"]);
+    expect(op["x-state-transitions"]).toEqual([
+      { id: "TRN-CAN-24", behavior: "BEH-CANCEL", from: "판매자전달대기", to: "출고확인중" },
+      { id: "TRN-RET-18", behavior: "BEH-RETURN", from: "판매자회수안내대기", to: "회수진행" },
+    ]);
     expect(op.description).toContain("공유 시도는 요구하지 않으며");
     expect(op.description).toContain("412 VERSION_CONFLICT");
     for (const screen of ["SCR-01", "SCR-08"]) {
@@ -247,7 +250,7 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(rule.afterFreeze).toEqual({ allowed: ["manual_snapshot", "trade_link_snapshot_inactive"], rejected: ["self", "trade_link_snapshot_active"], rejectionStatus: 409, rejectionCode: "INVALID_TRANSITION" });
     expect(rule.checkedBefore).toEqual(["close_batch", "state_transition"]);
     for (const path of ["/batches/{batchId}/handoff-file", "/batches/{batchId}/delivered"]) expect(api.paths[path].post["x-handoff-eligibility"]).toBe("#/x-manual-handoff-contract/eligibility");
-    expect(api["x-manual-handoff-contract"].reasonPresentation).toEqual({ manual_handoff: "file_delivery_required", link_inactive: "file_delivery_required", post_failed: "delivery_failed" });
+    expect(api["x-manual-handoff-contract"].reasonPresentation).toEqual({ manual_handoff: "file_delivery_required", link_inactive: "file_delivery_required", post_failed: { active: "delivery_failed", inactive: "file_delivery_required" } });
   });
   it("파일 판·실패 복구·명령 응답의 기계 판독 계약을 제공한다", () => {
     const post = api.paths["/batches/{batchId}/handoff-file"].post;
@@ -260,17 +263,28 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(api["x-manual-handoff-contract"].fileAccess.replayChecks).toEqual(["current_file", "retention"]);
     expect(api["x-manual-handoff-contract"].fileAccess.existingCurrent).toBe("reuse_current_and_append_download");
     expect(api["x-manual-handoff-contract"].fileCreationFailure).toEqual({ status: 503, code: "TEMPORARILY_UNAVAILABLE", sameKey: "resume_without_duplicate_transition_or_file" });
-    expect(post["x-state-transitions"].map((x: { id: string }) => x.id)).toEqual(["TRN-PO-01", "TRN-PO-02", "TRN-PO-03", "TRN-PO-04", "TRN-PO-07"]);
+    expect(post["x-state-transitions"].map(({ id, from, to }: { id: string; from: string; to: string }) => [id, from, to])).toEqual([
+      ["TRN-PO-01", "차수열림", "전송전확인"], ["TRN-PO-02", "전송전확인", "검토대기"], ["TRN-PO-03", "전송전확인", "전송중"], ["TRN-PO-04", "검토대기", "전송중"], ["TRN-PO-07", "전송중", "전달실패"],
+    ]);
+    for (const status of ["412", "503"]) expect(post.responses[status]).toBeDefined();
+    expect(post["x-error-codes"]["409"]).toContain("PREFLIGHT_FAILED");
     const resolution = api.paths["/batches/{batchId}/handoff-resolution"].post;
     expect(resolution["x-error-codes"]["422"]).toEqual(["VALIDATION_FAILED"]);
     for (const code of ["410", "412", "422"]) expect(resolution.responses[code]).toBeDefined();
-    expect(resolution["x-state-transitions"].map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining(["TRN-PO-17", "TRN-PO-33", "TRN-PO-34", "TRN-ORD-05", "TRN-ORD-08", "TRN-CAN-23"]));
+    expect(resolution["x-state-transitions"].map(({ id, from, to }: { id: string; from: string; to: string }) => [id, from, to])).toEqual([
+      ["TRN-PO-17", "전달실패", "전달됨"], ["TRN-PO-33", "전달실패", "전달실패"], ["TRN-PO-34", "전달실패", "취소됨"],
+      ["TRN-ORD-05", "발주대기", "발주보류"], ["TRN-ORD-07", "발주보류", "이행중단"], ["TRN-ORD-08", "발주대기", "발주전송됨"], ["TRN-ORD-12", "발주전송됨", "출고중지요청"],
+      ["TRN-CAN-01", "감지됨", "취소완료"], ["TRN-CAN-02", "감지됨", "판매처처리가능"], ["TRN-CAN-23", "감지됨", "판매자전달대기"],
+    ]);
     expect(api.paths["/batches/{batchId}/delivered"].post["x-error-codes"]["409"]).toContain("CLAIM_OPEN");
     expect(api.paths["/batches/{batchId}/retry"].post["x-error-codes"]["409"]).toContain("INVALID_TRANSITION");
     expect(api.paths["/claims/{claimId}/manual-message"].get.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    expect(api.paths["/claims/{claimId}/manual-message"].get.responses["409"]).toBeDefined();
+    expect(api.paths["/claims/{claimId}/manual-message"].get["x-error-codes"]["409"]).toEqual(["INVALID_TRANSITION"]);
     expect(api.components.schemas.ClaimManualMessage["x-content-contract"]).toEqual({ cancellationFields: ["store_name", "order_number", "product", "quantity"], returnFields: ["store_name", "order_number", "product", "quantity", "standardized_reason", "collection_tracking"], allowedStates: ["판매자전달대기", "판매자회수안내대기"], excluded: ["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"] });
     expect(api["x-manual-handoff-contract"].fileAccess.replay).toContain("mutation_revision은 변하지 않는다");
-    expect(api.paths["/files/{fileId}/content"].get.description).toContain("발주 파일은 이 일반 파일 경로에서 제공하지 않는다");
+    expect(api.paths["/files/{fileId}/content"].get.description).toContain("판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다");
+    expect(api.paths["/batches/{batchId}/preview"].get.description).toContain("getFileContent");
   });
   it("실제 Batch 스키마는 취소·열림의 전달 표시와 실패·직접 전달 동시 표시를 거부한다", () => {
     const validator = new Ajv2020({ strict: false });
@@ -282,6 +296,17 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(check(batch), JSON.stringify(validator.errors)).toBe(true);
     expect(check({ ...batch, state: "차수열림" })).toBe(false);
     expect(check({ ...batch, state: "취소됨" })).toBe(false);
+    expect(check({ ...batch, state: "전송중" })).toBe(false);
+    for (const state of ["전달됨", "확인완료"]) expect(check({ ...batch, state, deliveredAt: "2026-12-24T01:00:00Z", deliveryEvidence: "seller_mark" })).toBe(false);
+    const question = { ...handoff, canMarkDelivered: false, requiresDecision: true, cancelledOrderCount: 1 };
+    const display = api["x-manual-handoff-contract"].reasonPresentation.post_failed;
+    // trade_link 채널 enum 보강은 T277-122 범위이므로 기존 연결 채널의 허용값으로 표시 계약을 확인한다.
+    const postFailed = { ...batch, channel: "portal_notification", manualHandoff: question };
+    expect(check({ ...postFailed, deliveryPresentation: display.inactive })).toBe(true);
+    expect(check({ ...postFailed, deliveryPresentation: display.active })).toBe(false);
+    expect(check({ ...batch, state: "취소됨", manualHandoff: question })).toBe(false);
+    expect(check({ ...batch, state: "전송중", manualHandoff: question })).toBe(false);
+    for (const state of ["전달됨", "확인완료"]) expect(check({ ...batch, state, deliveredAt: "2026-12-24T01:00:00Z", deliveryEvidence: "seller_mark", manualHandoff: question })).toBe(false);
     expect(check({ ...batch, deliveryPresentation: "delivery_failed" })).toBe(false);
     const { manualHandoff: removed, ...failure } = batch;
     expect(removed).toEqual(handoff);

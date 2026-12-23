@@ -655,7 +655,7 @@ x-manual-handoff-contract:
     beforeFreeze: {allowed: no_active_connection, rejected: [self, active_connection], rejectionStatus: 409, rejectionCode: INVALID_TRANSITION}
     afterFreeze: {allowed: [manual_snapshot, trade_link_snapshot_inactive], rejected: [self, trade_link_snapshot_active], rejectionStatus: 409, rejectionCode: INVALID_TRANSITION}
     checkedBefore: [close_batch, state_transition]
-  reasonPresentation: {manual_handoff: file_delivery_required, link_inactive: file_delivery_required, post_failed: delivery_failed}
+  reasonPresentation: {manual_handoff: file_delivery_required, link_inactive: file_delivery_required, post_failed: {active: delivery_failed, inactive: file_delivery_required}}
   fileCreationFailure: {status: 503, code: TEMPORARILY_UNAVAILABLE, sameKey: resume_without_duplicate_transition_or_file}
   currentFile: batch_handoff_files의 현재 불변 판 최대 하나. asset_order_items가 파일의 주문 구성 원본이며 성공한 제공마다 판매자·시각·판을 기록한다.
   fileAccess:
@@ -11473,7 +11473,7 @@ paths:
     get:
       operationId: getFileContent
       summary: 민감 파일 서버 경유 내려받기
-      description: 발주 파일은 이 일반 파일 경로에서 제공하지 않는다. 대상/소유/grant/현재 lease/만료/가림/검사 상태를 요청마다 검사하고 감사 기록. 민감 파일에 서명된 원본 URL을 반환하지 않는다. Range/캐시로 권한/삭제를 우회하지 않는다.
+      description: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. 대상/소유/grant/현재 lease/만료/가림/검사 상태를 요청마다 검사하고 감사 기록. 민감 파일에 서명된 원본 URL을 반환하지 않는다. Range/캐시로 권한/삭제를 우회하지 않는다.
         삭제 후 410 FILE_EXPIRED.
       tags:
       - owner
@@ -22378,8 +22378,10 @@ paths:
   /claims/{claimId}/manual-message:
     get:
       operationId: getClaimManualMessage
+      x-error-codes:
+        '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다. 해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -22399,6 +22401,7 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
         '503': {$ref: '#/components/responses/Error503'}
   /claims/{claimId}/manual-delivered:
     post:
@@ -27968,7 +27971,7 @@ components:
         deliveryPresentation:
           type: string
           enum: [file_delivery_required, delivery_failed]
-          description: file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 활성 연결의 실제 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+          description: file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
         manualHandoff:
           description: 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다.
           type: object
@@ -28035,8 +28038,8 @@ components:
       description: 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가.
       allOf:
       - x-handoff-state-guard: true
-        if: {required: [state], properties: {state: {enum: [차수열림, 취소됨]}}}
-        then: {properties: {manualHandoff: {properties: {canMarkDelivered: {const: false}}}}}
+        if: {required: [state], properties: {state: {not: {const: 전달실패}}}}
+        then: {properties: {manualHandoff: {properties: {canMarkDelivered: {const: false}, requiresDecision: {const: false}}}}}
       - x-handoff-failure-guard: true
         if: {required: [deliveryPresentation], properties: {deliveryPresentation: {const: delivery_failed}}}
         then: {not: {required: [manualHandoff]}}
@@ -28328,7 +28331,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: file_delivery_required는 미가입 직접 전달 대기이며 delivery_failed는 실제 게시 실패다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다.
+          description: file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다.
           x-db-source: exceptions.kind
           x-db-status: 대응/파생
         state:
