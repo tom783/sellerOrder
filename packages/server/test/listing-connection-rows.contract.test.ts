@@ -292,6 +292,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
     compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
+    // T277-164의 File 변경은 별도 계약 시험으로 검증하고 이전 wire 해시는 이전 File로 대조한다.
+    const fileBefore = JSON.parse(readFileSync(new URL("./fixtures/file-inspection-before.json", import.meta.url), "utf8"));
+    expect(fileBefore.source).toBe("79534a680815b995617183e492546f5883414821");
+    expect(compatible.components.schemas.File.properties.errors.anyOf[0].maxItems).toBe(100);
+    compatible.components.schemas.File.properties.name = fileBefore.File.properties.name;
+    compatible.components.schemas.File.properties.errors = fileBefore.File.properties.errors;
+    compatible.components.schemas.File.allOf = fileBefore.File.allOf;
+    delete compatible.components.schemas.FileInspectionError;
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
