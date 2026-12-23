@@ -7,7 +7,7 @@ import { connectionSummary, dispatchFacts, dispatchPage, partialSummary, snapsho
 // The source authorization/DB/snapshot provider is deliberately outside this pure projection test.
 const input = (): HomeReadInput => ({ snapshot, asOf, taskCoverage: "complete", dispatchCoverage: "complete", taskAsOf: asOf, dispatchAsOf: asOf, taskStale: false, dispatchStale: false, connectionSummary,
   tasks: taskFacts.filter(fact => fact.seller === "current" && fact.permitted && fact.active && fact.actionable).map(fact => ({ task: fact.task, affectedIds: Array.from({ length: fact.task.affectedCount }, (_, i) => `${fact.task.id}-affected-${i}`) })),
-  dispatches: dispatchFacts.filter(fact => fact.seller === "current" && fact.permitted).map(fact => ({ batch: fact.row.batch, orders: fact.orders })),
+  dispatches: dispatchFacts.filter(fact => fact.seller === "current" && fact.permitted).map(fact => ({ batch: fact.row.batch, sendMode: fact.row.sendMode!, orders: fact.orders })),
 });
 describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", () => {
   it("처리 줄 중복·긴급 배타 귀속·종류 합계를 전체125상품 근거에서 계산한다", () => {

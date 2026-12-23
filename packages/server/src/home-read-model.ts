@@ -11,6 +11,7 @@ export interface HomeTaskEvidence {
 }
 export interface HomeDispatchFact {
   batch: S["Batch"];
+  sendMode: "review" | "automatic" | "unknown";
   orders: readonly { id: string; productId: string | null; included: boolean; moved: boolean }[];
 }
 export interface HomeReadInput {
@@ -76,7 +77,7 @@ export class HomeReadModel {
     const date = kstDate(input.asOf);
     this.dispatches = input.dispatches.filter(fact => fact.batch.state !== "취소됨" && kstDate(fact.batch.scheduledAt) === date).map(fact => {
       const included = fact.orders.filter(order => order.included && !order.moved);
-      return { row: { batch: structuredClone(fact.batch), includedOrderCount: new Set(included.map(order => order.id)).size, deliveryState: fact.batch.deliveredAt === null ? "to_send" as const : "sent" as const },
+      return { row: { batch: structuredClone(fact.batch), includedOrderCount: new Set(included.map(order => order.id)).size, deliveryState: fact.batch.deliveredAt === null ? "to_send" as const : "sent" as const, sendMode: fact.sendMode },
         productIds: [...new Set(included.flatMap(order => order.productId === null ? [] : [order.productId]))] };
     }).sort((a, b) => Date.parse(a.row.batch.scheduledAt) - Date.parse(b.row.batch.scheduledAt) || unicodeScalarCompare(a.row.batch.id, b.row.batch.id));
   }

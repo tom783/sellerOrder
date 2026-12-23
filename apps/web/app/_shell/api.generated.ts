@@ -1263,6 +1263,11 @@ export interface components {
             includedOrderCount: number;
             /** @enum {string} */
             deliveryState: "to_send" | "sent";
+            /**
+             * @description 새 공급자의 필수 차수별 발송 방식. purchase_orders.mode_snapshot이 정확히 review 또는 automatic이면 그 값, 나머지는 unknown이다. 공급처 현재 설정으로 대체하지 않는다. 현재 home snapshot에는 저장되지 않아 요청시점 값이며 페이지 간 고정 보장은 DB 보강이 필요하다. 기존 응답의 생략은 미지원이다.
+             * @enum {string}
+             */
+            sendMode?: "review" | "automatic" | "unknown";
         } & unknown;
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {

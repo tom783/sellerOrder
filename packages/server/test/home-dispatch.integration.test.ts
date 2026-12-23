@@ -95,6 +95,18 @@ describe("T277-122 실제 HTTP와 격리 PostgreSQL 오늘 발주", () => {
     expect(todo).toMatchObject({ deliveryState: "to_send", includedOrderCount: 2, batch: { supplierId: pending.supplier, deliveredAt: null } });
     expect(Date.parse(done.batch.deliveredAt!)).toBeLessThan(Date.parse(done.batch.scheduledAt));
   });
+  it("공급처 설정이 바뀌어도 차수에 저장된 review·automatic·그 밖의 값으로 읽는다", async () => {
+    const isolated = await pg.owner("전송 방식 시험 판매자"), one = await seedReadProvider(pg, isolated);
+    const review = await seedTodayDispatch(pg, isolated, one), automatic = await seedTodayDispatch(pg, isolated, one), unknown = await seedTodayDispatch(pg, isolated, one);
+    await pg.setup.query("UPDATE purchase_orders SET mode_snapshot='review' WHERE id=$1", [review.batch]);
+    await pg.setup.query("UPDATE purchase_orders SET mode_snapshot='automatic' WHERE id=$1", [automatic.batch]);
+    const before = await get<S["HomeDispatchPage"]>("/home/dispatches", isolated.token);
+    const modes = (page: S["HomeDispatchPage"]) => Object.fromEntries(page.items.map(row => [row.batch.id, row.sendMode]));
+    expect(modes(before)).toEqual({ [review.batch]: "review", [automatic.batch]: "automatic", [unknown.batch]: "unknown" });
+    await pg.setup.query("UPDATE suppliers SET send_mode='automatic' WHERE id=ANY($1::uuid[])", [[review.supplier, automatic.supplier, unknown.supplier]]);
+    const after = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${before.snapshot}`, isolated.token);
+    expect(modes(after)).toEqual(modes(before)); checkSchema("HomeDispatchPage", after);
+  });
   it("포함 주문의 옵션이 없으면 전체 건수는 유지하고 상품 모집단을 부분 확인으로 낮춘다", async () => {
     const isolated = await pg.owner("연결 누락 시험 판매자"), one = await seedReadProvider(pg, isolated, 2);
     const batch = await seedTodayDispatch(pg, isolated, one);

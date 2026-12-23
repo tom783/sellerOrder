@@ -239,6 +239,13 @@ describe("100개 초과 전체 집합·KST 오늘 차수", () => {
     const params = api.paths["/products"].get.parameters.find((value: { name?: string }) => value.name === "dispatchOrder");
     expect(params.schema.enum).toEqual(["priority"]);
   });
+  it("차수별 발송 방식은 review·automatic·unknown만 허용하고 구 응답은 계속 읽는다", () => {
+    const row = dispatchPage().items[0]!;
+    for (const sendMode of ["review", "automatic", "unknown"]) check("HomeDispatchRow", { ...row, sendMode });
+    check("HomeDispatchRow", { ...row, sendMode: "manual" }, false);
+    const legacy = { ...row }; delete legacy.sendMode;
+    check("HomeDispatchRow", legacy);
+  });
 });
 
 describe("관측 상태와 schema 경계", () => {

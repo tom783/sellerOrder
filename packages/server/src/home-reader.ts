@@ -64,6 +64,8 @@ export class HomeReader {
     };
     const dispatches = await context.tx.selectFrom("read_snapshot_dispatches").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("scheduled_at").orderBy("batch_id").execute();
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
+    const modes = dispatches.length ? await context.tx.selectFrom("purchase_orders").select(["id", "mode_snapshot"])
+      .where("id", "in", dispatches.map(row => row.batch_id)).execute() : [];
     const batches = await this.dashboard.batches(context, [...new Set([...dispatches.map(b => b.batch_id), ...rows.filter(t => t.target_kind === "batch").map(t => t.target_id!)])]);
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.state,
@@ -72,7 +74,10 @@ export class HomeReader {
       dispatches: dispatches.map(row => {
         const batch = batches.find(b => b.id === row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = items.filter(i => i.batch_id === row.batch_id);
-        return { batch: { ...batch, scheduledAt: row.scheduled_at.toISOString(), state: row.batch_state as S["Batch"]["state"], deliveredAt: row.delivered_at?.toISOString() ?? null,
+        const mode = modes.find(value => value.id === row.batch_id)?.mode_snapshot;
+        if (mode === undefined) throw new ApiError("INVALID_CURSOR");
+        return { sendMode: mode === "review" || mode === "automatic" ? mode : "unknown" as const,
+          batch: { ...batch, scheduledAt: row.scheduled_at.toISOString(), state: row.batch_state as S["Batch"]["state"], deliveredAt: row.delivered_at?.toISOString() ?? null,
           lines: batch.lines.map(line => ({ ...line, included: included.some(i => i.order_item_id === line.orderItemId) })) },
           orders: included.map(i => ({ id: i.order_item_id, productId: i.product_id, included: true, moved: false })) };
       }) });

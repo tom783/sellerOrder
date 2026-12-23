@@ -1980,6 +1980,8 @@ today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포
 
 요약 카드의 `to_send`는 `batch.scheduledAt`을 예정 시각으로, `sent`는 `batch.deliveredAt`을 실제 보낸 시각으로 쓴다. 예정 시각을 실제 시각으로 대체하지 않으며, 실제 보낸 시각은 공급처 확인 시각이 아니다. 접힌 보낸 차수를 펼칠 때 `batch.supplierId`·`batch.supplierName`·`batch.deliveredAt`·`includedOrderCount`를 사용한다. 시각·상태·건수는 같은 homeSnapshot의 차수 근거다.
 
+각 `HomeDispatchRow.sendMode`는 해당 차수의 `purchase_orders.mode_snapshot`에서 읽는다. 정확히 `review` 또는 `automatic`이면 그대로, 그 밖의 값은 `unknown`이다. 공급처의 현재 `send_mode`로 대체하거나 `manual`을 review로 추정하지 않는다. 새 공급자는 모든 차수에 값을 제공하며 구 응답의 생략은 미지원이다. 현재 저장 구현은 발송 동결 전 mode_snapshot의 변경을 차단하지 않고 home 읽기 snapshot에도 이 값을 저장하지 않으므로, 이 값은 현 요청의 읽기이며 페이지 간 불변이라고 보장하지 않는다. 그 보강은 DB 설계와 수렴한다. `이대로 보내기`의 전체 합계 단위와 자동 차수를 받은 보내기 명령의 처리는 기획·쓰기 계약 확정 전이며 이 읽기에서 추정하지 않는다.
+
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합·정렬 순서(구성원과 순서)만 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한/활성/가림·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 
 R146에 따라 같은 `homeSnapshot`으로 cursor 없이 임의 `from/to`를 지정해 `listProducts`를 읽을 수 있다. **homeSnapshot은 표시 매출을 고정하지 않으며 매출과 응답 `ProductPage.asOf`는 그 요청 시점의 현재 읽기다. 최초 home MVCC/asOf로 소급하지 않는다.** 상품별 표시 `Revenue.asOf`도 현재 집계 경계이며 `homeSelection.asOf`는 집합·정렬을 고정한 최초 시각이다. 고정30일 `work_priority` 정렬의 키·순서는 현재 표시 매출이 바뀌어도 유지한다. 기존 cursor와 다른 기간을 조합하면 여전히400 INVALID_CURSOR이고, 같은 homeSnapshot의 새 기간 읽기는 cursor 없이 첫 페이지에서 시작한다. 홈 작업·차수의 집합·날짜·순서는 KST 자정·판매 금액/할 일 변경으로 바뀌지 않는다.

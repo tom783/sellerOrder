@@ -10,6 +10,7 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   delete schemas.Product.properties.homeDispatch;
   delete schemas.HomeProductDispatch;
   delete schemas.HomeDispatchRow.allOf;
+  delete schemas.HomeDispatchRow.properties.sendMode;
   api.paths["/products"].get.parameters = api.paths["/products"].get.parameters.filter((param: { name?: string }) => param.name !== "dispatchOrder");
   const summary = schemas.HomeSummary;
   delete summary.properties.taskCheckState;
