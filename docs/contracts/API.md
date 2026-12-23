@@ -485,7 +485,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 
 브라우저 종료·알림 권한 거부·PC 꺼짐 때 OS 전달은 보장하지 않는다. 다음 PC 접속에 저장 알림·긴급 원인을 복구한다. 휴대폰 알림톡/SMS/메일 대체를 추가하지 않는다. 공급사 발주/휴대폰 확인 발송은 별도이며 업체 응답 ID만으로 외부 멱등 발송을 보장하지 않는다. 알림 30일 보관은 DB 기술 제안, 최종 재생/수신 cursor·내구 확인 방식은 KG-05다.
 
-파일은 private 저장소 목적별 분리·격리 업로드·실제 형식/압축 해제량/매크로/악성/이미지 메타데이터 검사 후에만 업무 연결한다. 정확 상한(10MiB·행 수 등)은 기술 제안이며 YAML 확정 기본값으로 숨겨 고정하지 않았다. `File.state/mediaType/sizeBytes/sha256`는 검사 결과, 미확인 형식/바이트는 null이다. 민감 파일은 서버 경유 GET마다 권한/만료/가림 검사와 감사, 짧은 서명 URL은 상품 썸네일에만 쓴다. 링크/다운로드 권한보다 URL 수명이 길지 않게 한다.
+파일은 private 저장소 목적별 분리·격리 업로드·실제 형식/압축 해제량/매크로/악성/이미지 메타데이터 검사 후에만 업무 연결한다. 파일의 일반 상한은 기술 제안이며, 공급처 양식의 비영속 검사에만 적용하는 확정 상한은 §15의 R217을 따른다. `File.state/mediaType/sizeBytes/sha256`는 검사 결과, 미확인 형식/바이트는 null이다. 민감 파일은 서버 경유 GET마다 권한/만료/가림 검사와 감사, 짧은 서명 URL은 상품 썸네일에만 쓴다. 링크/다운로드 권한보다 URL 수명이 길지 않게 한다.
 
 수취인은 발송 처리+30일, 열린 클레임은 종결+30일, 이행중단도+30일에 운영 원본에서 실제 제거/가림한다. 단일 주문 검수 사진도 그 주문 시계다. 여러 주문 발주서·증거·남은 엑셀은 **포함 주문 가림 시각 최솟값에 파일 전체 실제 삭제**(4a34b82 BR-009), 가린 사본 재생성/접근만 막은 원본 보존 없음. 그 뒤 `410 FILE_EXPIRED`, 민감 객체 URL/과거 버전/파생 본도 정리하고 내려받음·보냄의 비민감 감사 사실만 남긴다. 업로드 엑셀은 검증/오류 수정 완료·폐기 시 더 일찍 삭제, Mac 카톡 임시 본은 보냈어요 뒤 즉시 삭제·충돌/재부팅 잔여도 정리한다. 백업/PITR/수동 사본까지 최대 가림+7일, 복구 전 외부 원장을 재적용하고 옛 세대를 차단한다. 정확 정리/원장 장애 복구는 P3/P4 검증 대상이다.
 
@@ -1604,6 +1604,8 @@ R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분
 
 ## 14. 공급처 양식 칸 연결 — T277-47 / BR-019
 
+R218: 양식·품목명 저장의 접수 결과 참조에는 최초 `resultRevision`(안전 정수)과 품목명 `confirmedAt`(UTC Z 시각)을 선택 필드로 두며, 품목명과 양식 고정값 평문은 복제하지 않는다.
+
 ### 경로·권한·저장 경계
 
 기준 경로는 §2의 `/v1`이다. 모든 새 경로는 현재 대표만 자신의 seller/공급처/판매 옵션 소속을 확인한 뒤 호출한다. seller/대표/확인자·생성 시각을 브라우저 입력으로 결정하지 않는다. 매 요청 동의·계정 종료·현재 권한을 다시 검사하고, 타 seller는 존재 힌트 없이404, 대표 아닌 접근403, 세션 없음401이다. 공급사 포털·공개 주문서·실행기에는 설정 고정값이나 편집/후보 권한을 주지 않는다. 성공/오류의 캐시·추적은 기존 no-store와 X-Request-ID 규칙을 따른다.
@@ -1617,7 +1619,9 @@ R47/R48 추가 확인: enqueue 당시30분을 저장한 Job은 정책값이60분
 | `getSupplierItemName` | `GET /sales-options/{salesOptionId}/supplier-item-names/{supplierId}` | 현재 대표 세션 | `200 SalesOptionSupplierItemName` | 400·401·403·404·429·503 |
 | `saveSupplierItemName` | `PUT /sales-options/{salesOptionId}/supplier-item-names/{supplierId}` | 현재 대표 세션+CSRF, 멱등 키, salesOption root CAS | `200 SalesOptionSupplierItemName` | 400·401·403·404·409·412·422·428·429·503 |
 
-`inspectSupplierTemplate` 본문은 multipart의 `file`, `sheetIndex`, `headerRowNumber`가 모두 필수다. 시트/행은1부터의 기술 좌표이며 선택하지 않은 시트는 보관하지 않는다. xlsx만 읽는다(TRN-FORM-01/02). CSV·xls·xlsm은415 FILE_TYPE_UNSUPPORTED, 암호·손상·머리글 없음·불명/미지원 구조는422 VALIDATION_FAILED다. 상한 초과413 PAYLOAD_TOO_LARGE는 기존 인프라 파일 한도 계약을 따르며 이 작업에서 새 크기/TTL을 정하지 않는다. 읽기 성공은200 정제 구조와 후보이며 파일 자산/저장판/현재 참조 생성은0이다.
+`inspectSupplierTemplate` 본문은 multipart의 `file`, `sheetIndex`, `headerRowNumber`가 모두 필수다. 시트/행은1부터의 기술 좌표이며 선택하지 않은 시트는 보관하지 않는다. xlsx만 읽는다(TRN-FORM-01/02). CSV·xls·xlsm은415 FILE_TYPE_UNSUPPORTED, 암호·손상·머리글 없음·불명/미지원 구조는422 VALIDATION_FAILED다. R217에 따라 file 파트의 실제 수신량은 10,485,760바이트까지, 실제 압축 해제 누적량은 104,857,600바이트까지 허용하고 초과 즉시413 PAYLOAD_TOO_LARGE로 중단한다. Content-Length나 ZIP 선언 크기만으로 판정하지 않으며 multipart 전체에도 작은 여유를 둔 상한을 적용한다. 행 수는 제한하지 않고 선택한 시트의 머리글과 첫 자료 줄의 값·서식만 해석하되 시트는 끝까지 무결성을 검사하며 최대 열 수는 16,384다. 프로세스당 검사 하나만 진행하고 동시 요청은 대기 없이503으로 거절한다. 안전하지 않은 경로·지나친 항목 수·중첩 압축 등 비정상 ZIP은422로 거절하고 외부 참조·매크로는 읽거나 실행하지 않는다. 읽기 성공은200 정제 구조와 후보이며 파일 자산/저장판/현재 참조 생성은0이다.
+
+R229: 저장·미리보기 JSON은 기존 실제 바이트 1,048,576과 10초 제한을 유지하며 초과는 DB 연결 전413이다. 검사는 고정값 입력 전 저장 요청 형태의 UTF-8 JSON이 917,504바이트를 넘으면 저장 불가 양식이라는 detail과413을 반환해 나머지 128KiB를 고정값에 남긴다. 열 16,384는 XLSX 형식 한도이며 모든 양식 JSON을 수용한다는 뜻이 아니다.
 
 서버는 요청 메모리에서 파싱하고 성공·실패 모두 원본을 폐기한다. 자료 줄·다른 시트·원 파일·원 파일명/시트명·수식/계산 캐시·임의 OOXML을 자산·초안·임시파일·로그/감사/trace/receipt·캐시에 넣지 않는다. 첫 자료 줄의 보내는 사람 같은 constant 칸만 후보 text로 메모리 투영할 수 있고, 전체 행·예시 수취인은 응답하지 않는다. 정제 양식 고정값에는 보내는 사람 개인정보가 있을 수 있어 설정 전체를 “개인정보 없음”으로 선언하지 않는다.
 
@@ -1637,17 +1641,19 @@ API camelCase는 codec 판1의 snake_case에 대응한다: `ruleFormatVersion→
 
 정적 서식은 header/body 각각 font·fill·border(left/right/top/bottom)·alignment 및 고정 행높이·열폭/숨김이다. ARGB는 대문자8자리, font 크기/행높이는양수, 폭은0 이상, indent는0~4294967295 정수·양수일 때 left/right/distributed, textRotation은0~180, readingOrder는0/1/2다. fill none은두색null, solid는전경색 필수·배경null, 나머지는두색 필수. border line none은색null이다. enum 전체는 OpenAPI의 닫힌 schema가 원본이다. 원 theme/style index는 해석된 정적 값으로 바꾸고 원 XML·계산식/스크립트·관계/외부 링크·다른 시트/자료를 숨겨 넣지 않는다.
 
-병합/다중 머리글·복수 본문 서식·gradient/조건부 서식·대각선 테두리·rich text/위아래첨자·그림/인쇄 배치·테이블 자동 스타일·outline/group·해석 불명/콘텐츠 의존 자동 크기처럼 codec 판1이 재현하지 못하는 선택 시트의 서식은422 TEMPLATE_STYLE_UNSUPPORTED 필드 오류로 거부한다. 조용히 버린 뒤 “양식 그대로”라고 응답하지 않는다. 원본 두 양식 전체 스타일의 실제 수용을 문서만으로 보장하지 않는다.
+R230: 양식 열은 A열부터 머리글 또는 표본 줄에서 실제 값이 있는 가장 오른쪽 열까지다. 글자·숫자·날짜·참거짓·오류·수식은 값이고 공백만 있는 문자열과 빈 칸은 아니며 결과가 빈 수식도 값이다. 범위 안의 빈 머리글·숨긴 열을 위치대로 두고, 표본 값이 더 오른쪽이면 빈 머리글 열도 포함한다. 머리글 줄에 값이 없으면 표본 값과 무관하게422 HEADER_REQUIRED다. R234에 따라 범위 안 머리글의 수식과 오류값은 각 위치에 HEADER_REQUIRED를 담아422로 거부한다. 표본 줄 수식은 범위에 세지만 고정값 후보로 만들지 않고 수식과 캐시를 반환하지 않는다. 표시를 그대로 옮길 수 없는 숫자·날짜 머리글은 위치를 표시하고 거부한다. 범위 뒤의 서식뿐인 칸·열 기본 서식·숨김·행 기본 서식·dimension은 열 수를 늘리지 않는다. 병합·조건부 서식은 두 표본 줄과 이 열 범위에 겹칠 때만, 열 outline/group은 이 열 범위에 겹칠 때만 거부한다.
+
+R224: 본문 서식은 머리글 바로 다음 줄 하나를 표본으로 삼는다. 각 열에서 표본 셀의 서식, 없으면 customFormat인 표본 행 서식, 열 기본 서식, 통합 문서 기본 서식 순으로 정하며 값이 비어 있어도 같다. 본문 행 높이와 날짜 후보에도 표본을 쓰고 이후 줄의 서식 차이는 찾지 않는다. 선택 시트는 끝까지 스트리밍해 파일 무결성과 뒤의 기능을 확인하지만 표본 아래 셀 값과 서식은 해석하거나 축적하지 않는다. 머리글·표본 줄 및 사용 열 범위에 겹치는 병합·조건부 서식, 두 줄의 gradient·대각선 테두리·rich text·위아래첨자, 선택 시트 그림·표 자동 스타일, 두 줄이나 사용하는 열에 걸친 outline/group 등 codec 판1이 재현하지 못하는 서식은422 TEMPLATE_STYLE_UNSUPPORTED로 거부한다. 표본 아래에만 있는 병합·조건부 서식·행 그룹은 무시한다. 기본 여백·용지 정보 자체는 거부하지 않으며 재현할 수 없는 인쇄 배치는 거부한다.
 
 발주 날짜 원본은 **차수 scheduledAt의 Asia/Seoul 날짜**이며 생성 now/UTC 날짜·클라이언트 날짜가 아니다. 시각 없이 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyyMMdd`, `yyyy/MM/dd`만 허용한다. 업로드 칸 서식이 정확히 넷 중 하나면 그것, 아니면 yyyy-MM-dd를 **후보로만** 제시하고 판매자 저장 때 적용한다. `2026-12-15`의 출력은 각각 `2026-12-15`, `2026.12.15`, `20261215`, `2026/12/15`다. 임의 numFmt/SQL·JS 표현식/대소문자 변환·시간 패턴은 허용하지 않는다. 머리글·수량·날짜·전화·우편번호를 포함한 모든 xlsx 셀은 문자열이다. 앞0을 보존하고 `=`, `+`, `-`, `@`로 시작한 글을 수식으로 실행하거나 임의 문자를 덧붙여 바꾸지 않는다.
 
 ### 저장 오류·합성 미리보기
 
-필수 칸 미연결과 고정값 누락은 기존 **422 VALIDATION_FAILED + Problem.errors[]**로 문제 칸을 전부 반환한다. 별도 Problem key/새 전역 오류 enum을 만들지 않는다. path는 `/definition/columns/{0부터의 배열 인덱스}/binding` 또는 `/constantValue` 등 JSON Pointer, code는 `REQUIRED_BINDING_MISSING`, `CONSTANT_VALUE_REQUIRED`, `DATE_DISPLAY_REQUIRED`, `DATE_DISPLAY_INVALID`, `COLUMN_POSITION_INVALID`, `HEADER_REQUIRED`, `RULE_FORMAT_UNSUPPORTED` 등 기계 코드다. 파싱 실패도 `/file` 또는 시트/열 위치와 `TEMPLATE_UNREADABLE`, `TEMPLATE_ENCRYPTED`, `TEMPLATE_STYLE_UNSUPPORTED`로 표시한다. message/detail에는 누락한 실제 값/자료 원문·PII가 없다. 필수 예: 두 번째 칸이면 path=`/definition/columns/1/constantValue`, code=`CONSTANT_VALUE_REQUIRED`.
+R228: 필수 칸 미연결과 고정값 누락은 기존 **422 VALIDATION_FAILED + Problem.errors[]**로 반환한다. 양식 전체 오류를 먼저, 칸 오류는 배열 인덱스 숫자 오름차순·같은 칸은 path와 code 순으로 정렬하고 같은 path+code는 한 번만 표시한다. 422는 앞 100개까지 담고 100개를 넘을 때만 detail에 전체 문제 수와 100개만 표시했음을 알린다. 별도 Problem key/새 전역 오류 enum을 만들지 않는다. path는 `/definition/columns/{0부터의 배열 인덱스}/binding` 또는 `/constantValue` 등 JSON Pointer, code는 `REQUIRED_BINDING_MISSING`, `CONSTANT_VALUE_REQUIRED`, `DATE_DISPLAY_REQUIRED`, `DATE_DISPLAY_INVALID`, `COLUMN_POSITION_INVALID`, `HEADER_REQUIRED`, `RULE_FORMAT_UNSUPPORTED` 등 기계 코드다. 파싱 실패도 `/file` 또는 시트/열 위치와 `TEMPLATE_UNREADABLE`, `TEMPLATE_ENCRYPTED`, `TEMPLATE_STYLE_UNSUPPORTED`로 표시한다. message/detail에는 누락한 실제 값/자료 원문·PII가 없다. 필수 예: 두 번째 칸이면 path=`/definition/columns/1/constantValue`, code=`CONSTANT_VALUE_REQUIRED`.
 
 최초 쓰기의 전제 누락428 PRECONDITION_REQUIRED, 정규10진 안전정수 위반400 BAD_REQUEST, supplier/option root 충돌412 VERSION_CONFLICT와 currentRevision, 다른 의미의 같은 키409 IDEMPOTENCY_KEY_REUSED다. 현재 재인가→원 지문/receipt 재생→최초 요청의 관련 전체 root 선잠금/CAS→업무 저장 순서다. 오류/취소는 양식판·현재 참조·root 증가0, 성공은 새 완성판/현재 참조를 원자로 저장하고 supplier root 실제 변경1회다. 같은 내용이어도 **새 저장 행동**은 새 판이고 같은 키 재생은 원 판이다. 결과 참조만 receipt에 두며 고정값 평문을 복제하지 않는다.
 
-`previewSupplierTemplate`는 실제 주문을 읽지 않고 합성 한 줄과 정적 모양을 반환한다. 불완전 연결/빈 고정값도 구조가 맞으면200 `errors[]`로 짚고 표본을 보여 준다. 구조/codec 오류는422다. 반환 `synthetic:true`, `rowCount:1`, `cells[].value`는 모두 문자열이며 미연결은 빈칸이다. 고정값·첫 자료 후보·저장된 공급처 품목명도 실제 값을 쓰지 않고 합성 표본으로 바꾼다. 실제 수취인/배송 요청/보내는 사람 개인정보가 행에 들어가지 않는다. `saveSupplierTemplate` 성공도 같은 합성 preview를 포함한다. 파일 자산/다운로드 원본·서버 초안·현재판 변경을 미리보기로 만들지 않는다. 실제 차수의 `getBatchPreview`는 기존 생성 파일을 조회하는 별도 기능이며 BR-009/감사/가림을 그대로 따른다.
+`previewSupplierTemplate`는 실제 주문을 읽지 않고 합성 한 줄과 정적 모양을 반환한다. 불완전 연결/빈 고정값도 구조가 맞으면200 `errors[]`에 저장과 같은 순서의 전체 오류를 담아 표본을 보여 준다. 구조/codec 오류는422이며 같은 순서의 앞 100개만 담고 초과할 때만 detail에 전체 수를 알린다. 반환 `synthetic:true`, `rowCount:1`, `cells[].value`는 모두 문자열이며 미연결은 빈칸이다. 고정값·첫 자료 후보·저장된 공급처 품목명도 실제 값을 쓰지 않고 합성 표본으로 바꾼다. 실제 수취인/배송 요청/보내는 사람 개인정보가 행에 들어가지 않는다. `saveSupplierTemplate` 성공도 같은 합성 preview를 포함한다. 파일 자산/다운로드 원본·서버 초안·현재판 변경을 미리보기로 만들지 않는다. 실제 차수의 `getBatchPreview`는 기존 생성 파일을 조회하는 별도 기능이며 BR-009/감사/가림을 그대로 따른다.
 
 ### 파일 자산·생성 선택·차수 동결·호환
 
@@ -1717,7 +1723,7 @@ SCN-FORM-01은 inspect→명시 저장→합성 preview, 02는415/422·저장0, 
 | --- | --- |
 | SCN-FORM-01 | inspect 후보→명시 save200→합성 preview. 확인 전 적용 금지 |
 | SCN-FORM-02 | inspect415/422와 이유·저장 효과0 |
-| SCN-FORM-03 | save422 errors의 문제 칸 전체→수정 후 새 저장 요청 |
+| SCN-FORM-03 | save422 errors의 앞 100개와 초과 시 전체 수·preview200의 전체 오류→수정 후 새 저장 요청 |
 | SCN-FORM-04 | 원본/자료/다른 시트 미보관·개인정보 없는 합성 한 줄 |
 | SCN-FORM-05 | 같은 머리글 연결 후보·저장 전 현재판 유지·기존 생성 파일 불변 |
 | SCN-FORM-06 | 기존판 편집 취소는 클라이언트 초안 폐기, 현재판 유지 |
@@ -1820,7 +1826,7 @@ CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확�
 
 YAML은24de887의 기존 노드 위치·서식을 보존해 의미가 바뀐 노드와 새 사례/인수 근거만 추가했다. 계약/시험 수정 외 DB·앱·화면 코드는 바꾸지 않는다. 동일 API head 원격7잡·contract 실제 실행 수는 PR 본문에 별도 고정하며 이전 head 녹색을 현재 성공으로 옮기지 않는다.
 
-미결 BE 인수는 ① Excel 소문자 mm·내장 날짜 numFmt를 네 날짜 후보로 해석하는 정확한 규칙과 대표 파일 확인 ② 시트 이름이 없는 inspect에서 사용자가 sheetIndex를 고르고 실제 workbook 순서/숨김 시트와 대응하는 절차다. 이 PR은 첫 시트 자동선택이나 추가 날짜 패턴 정책을 확정하지 않는다. 기획68 병합판/DB65ec764 정책·DTO 대조는 완료했고 DB 최종 clean V2·같은 DB/API head CI·독립 검수·새 enum 소비자 전환을 구분해 R98 최종 판정을 받는다. 승인·병합·원장 종료는 조정자가 맡는다.
+R219: `sheetIndex`는 workbook 탭 순서에서 hidden·veryHidden을 뺀 보이는 탭의 1부터 시작하는 번호다. 범위 밖은422 `SHEET_NOT_FOUND`, 보이는 차트 등 워크시트가 아닌 탭은422 `SHEET_NOT_WORKSHEET`이며 경로는 `/sheetIndex`이고 시트 이름은 노출하지 않는다. 생략 시 첫 탭을 자동 선택하지 않는다. 발주 날짜 후보는 머리글 다음 줄 해당 셀의 numFmt로만 정한다. formatCode가 있으면 ID보다 우선하고 대소문자·백슬래시 이스케이프·큰따옴표·끝 `;@`·처음 `[$-412]`/`[$-409]`/`[$-ko-KR]`/`[$-en-US]`만 정리한 뒤 `yyyy-mm-dd`, `yyyy.mm.dd`, `yyyymmdd`, `yyyy/mm/dd`를 각각 네 공개 날짜 표기로 제안한다. 그 밖의 형식과 formatCode 없는 내장 번호(14 포함)는 `yyyy-MM-dd`를 제안하며 날짜 형식만으로 거절하지 않는다. 날짜 binding 외의 dateDisplay는 null이고 모든 후보는 확인 필요다. 대표 실물 양식 확인은 별도이며 저장소에 넣지 않는다.
 
 ## 16. DEC-038 상품·홈·검색 조회 보강 (T277-74)
 

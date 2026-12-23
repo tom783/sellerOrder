@@ -297,9 +297,10 @@ describe("R98 일반 업로드·오류 매핑·BE 인수 경계", () => {
     expect(contract.db.currentConvergence.changedFunctionBodies).toEqual(["so_template_snapshot_guard", "so_create_batch_template_snapshot"]);
     expect(contract.db.currentConvergence.pg17Evidence).toMatchObject({ commands: 16, allExitZero: true, templateMutations: "13/13" });
     expect(contract.dbErrorMapping.writerInvariant).toContain("새로운 차수 전체409를 만들지 않음");
-    expect(contract.beOpenItems.join(" ")).toContain("소문자 mm");
-    expect(contract.beOpenItems.join(" ")).toContain("내장 날짜");
-    expect(contract.beOpenItems.join(" ")).toContain("sheetIndex");
+    expect(contract.beOpenItems.join(" ")).toContain("내장14");
+    expect(contract.beOpenItems.join(" ")).toContain("hidden·veryHidden");
+    expect(contract.beOpenItems.join(" ")).toContain("SHEET_NOT_FOUND");
+    expect(contract.beOpenItems.join(" ")).toContain("SHEET_NOT_WORKSHEET");
     expect(JSON.stringify(contract)).not.toContain("LEGACY_TEMPLATE_UNRESOLVED");
     expect(JSON.stringify(contract)).not.toContain("UNIT_QUANTITY_UNRESOLVED");
   });

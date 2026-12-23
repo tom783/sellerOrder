@@ -232,6 +232,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.PortalBatch.properties.sellerName.type = "string";
     compatible.components.schemas.PortalBatch.properties.sellerName["x-db-source"] = "인증된 seller_id → sellers.name";
     compatible.components.schemas.Problem.properties.code.enum = compatible.components.schemas.Problem.properties.code.enum.filter((code: string) => code !== "BUSINESS_NAME_REQUIRED");
+    // R219은 양식 검사 인계 문구 두 줄만 확정했다. 이전 전체 계약 해시는 그 당시 문구로 투영해 유지하며 현재 규칙은 양식 계약 시험에서 검증한다.
+    compatible["x-supplier-template-contract"].beOpenItems.splice(0, 2,
+      "Excel 소문자 mm·내장 날짜 numFmt를 네 날짜 후보로 해석하는 정확한 규칙/대표 파일 인수는 BE 수렴 필요. API의 네 형식/기본 후보 정책을 추가 확정하지 않음.",
+      "시트 이름 없는 inspect에서 사용자가 sheetIndex를 고르고 실제 workbook 순서/숨김 시트와 대응하는 절차를 BE/호출자 인수에서 확정. API가 첫 시트 자동선택 정책을 정하지 않음.");
+    compatible["x-supplier-template-contract"].scenarios["SCN-FORM-03"] = "422 errors[] 문제 칸 모두·수정 뒤 새 요청 저장";
+    for (const operation of [compatible.paths["/suppliers/{supplierId}/template"].put, compatible.paths["/suppliers/{supplierId}/template/preview"].post]) {
+      delete operation.responses["413"]; delete operation["x-error-codes"]["413"];
+    }
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
