@@ -1927,7 +1927,7 @@ OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일�
 | --- | --- | --- |
 | `GET /products` / `listProducts` | optional `homeFilter=urgent\|today_dispatch\|remaining_todos`, `homeSnapshot`; 기존 q/sort/cursor 등 유지. 새 요청은 `ProductPage.homeSelection` 필수 | q·기존 상품 필터와 조건의 AND 집합에서 고유 상품 수와 전체 상품 페이지. 같은 상품은 한 조건 안에서 한 번 |
 | `GET /home/summary` / `getHomeSummary` | optional `homeSnapshot`; `HomeSummary` | 권한 내 seller 전체 처리 줄 수·남은 종류별 수·무관 수·오늘 상품주문 수·기존 연결 필요 요약 |
-| `GET /home/tasks` / `listHomeTasks` | required `filter=urgent\|remaining_todos`, optional `scope=all\|unrelated`(기본all), `category`, `homeSnapshot`, cursor/limit; `HomeTaskPage` | 처리 줄을 정규화한 뒤 filter/scope/category를 AND 적용한 전체 목록/수. 한 처리 줄은 페이지 사이에서 쪼개지지 않음 |
+| `GET /home/tasks` / `listHomeTasks` | optional `filter=urgent\|remaining_todos`, `view=tasks\|rows`, `homeSnapshot`, cursor/limit. tasks에는 `scope`·`category`, rows에는 `q` 허용; 각각 `HomeTaskPage`·`HomeTaskRowPage` | 필터 생략은 전체 할 일. tasks는 처리 줄을, rows는 가운데 표시줄과 조건별 묶음 건수를 반환하며 각 줄을 페이지 사이에서 쪼개지 않음 |
 | `GET /home/dispatches` / `listHomeDispatches` | optional `homeSnapshot`, cursor/limit; `HomeDispatchPage` | 오늘 KST의 차수 요약 카드를 보낼/보냄 모두 순회. total은 차수 수, todayDispatch는 별도의 상품주문 수 |
 
 권한 내 전체 모집단에서 먼저 대상을 고르고, 전체 수를 센 뒤 페이지를 자른다. 최대100개 표시 배열·현재 페이지·집계 숫자는 조회 모집단이 아니다. 응답 `hasMore`는 `nextCursor!=null`과 같고 후속 페이지에도 전체 수와 snapshot을 유지한다. 홈 작업·차수와 `homeSelection.asOf`는 최초 home snapshot 시각이며, `listProducts`의 표시 매출·응답 `asOf`는 R146의 현재 읽기 경계를 따른다.
@@ -1962,9 +1962,9 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 상품명 q와 숫자 조건은 가운데 상품 목록에 함께 적용한다. 예를 들어 q=사과+urgent의 `homeSelection.total`은 사과인 긴급 상품 전체 수다. 정렬은 기존 요청 sort를 그대로 사용하며 DEC-039 소비자는 `work_priority`를 명시한다. 부분 확인 판매 금액·전액 미상·확인0·NFC 이름/최종ID·고정30일 순서는 §16 그대로다. homeFilter 해제는 해당 query를 생략하고 cursor 없이 새 조회다. 새 조건과 old cursor를 조합하면400 INVALID_CURSOR다.
 
-**오른쪽 작업 요약/관련 목록·상단 수량·종류 나눔·무관 작업 수/목록은 검색·선택 상품·표시 기간·상품 판매처 필터와 독립인 현재 권한 내 seller 전체다.** 위 작업용 세 읽기는 q/productId/from/to/salesChannel query를 제공하지 않는다. 상품 선택 시 오른쪽 아래를 상품 상세로 바꾸는 기존 규칙과 `getProduct`·상품별 기존 목록을 재사용하고, 전체 작업 요약에 선택 상품 필터를 끼워 넣지 않는다. 아래 R139 기본 판매 현황은 BR-018의 표시 기간을 따르는 별도 읽기다.
+**오른쪽 작업 요약/관련 목록·상단 수량·종류 나눔·무관 작업 수/목록은 검색·선택 상품·표시 기간·상품 판매처 필터와 독립인 현재 권한 내 seller 전체다.** 이 읽기들은 productId/from/to/salesChannel을 받지 않는다. `listHomeTasks`의 `view=rows`에만 가운데 상품명 q를 허용하며 기존 처리 줄 읽기에는 적용하지 않는다. 상품 선택 시 오른쪽 아래를 상품 상세로 바꾸는 기존 규칙과 `getProduct`·상품별 기존 목록을 재사용하고, 전체 작업 요약에 선택 상품 필터를 끼워 넣지 않는다. 아래 R139 기본 판매 현황은 BR-018의 표시 기간을 따르는 별도 읽기다.
 
-`relation=unrelated`는 판매처 연결 끊김·실행기 꺼짐처럼 상품 없이 처리하는 일이다. `productId=null`을 일괄 분류하는 규칙이 아니다. 미연결 판매는 `unlinked_sale`, 상품에 연관된 작업은 `product`다. 미연결 판매의 처리 줄은 전체 처리 줄 집계에는 한 번 포함되며 별도의 항상 보이는 기존 “연결 필요 n개” 줄이 맡는다. 무관 작업 줄에 중복 귀속하지 않는다. “연결 필요 n개”는 숫자 조건/q와 무관한 기존 전체 수다.
+`relation=unrelated`는 판매처 연결 끊김·실행기 꺼짐처럼 상품 없이 처리하는 일이다. `productId=null`을 일괄 분류하는 규칙이 아니다. 미연결 판매는 `unlinked_sale`, 상품에 연관된 작업은 `product`다. 미연결 판매의 처리 줄은 전체 처리 줄 집계에는 한 번 포함하고 무관 작업 줄에 중복 귀속하지 않는다. 홈에는 별도 “연결 필요 n개” 줄을 두지 않는다. 기존 `connectionSummary`는 상품 메뉴에서 쓰는 숫자 조건/q와 무관한 SCR-05 전체 수로 유지한다.
 
 `homeSelection.unrelatedTodos`는 urgent/remaining 조건의 summary.unrelatedUrgent/unrelatedRemaining과 같고 상품 검색으로 줄지 않는다. 확인된0일 때만 줄을 숨긴다. today_dispatch에서는 null이며 무관 작업 줄을 표시하지 않는다. 해당 목록은 같은 homeSnapshot과 filter에 `scope=unrelated`를 붙인 `listHomeTasks`로 끝까지 읽는다.
 
@@ -1979,6 +1979,36 @@ today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포
 R146에 따라 같은 `homeSnapshot`으로 cursor 없이 임의 `from/to`를 지정해 `listProducts`를 읽을 수 있다. **homeSnapshot은 표시 매출을 고정하지 않으며 매출과 응답 `ProductPage.asOf`는 그 요청 시점의 현재 읽기다. 최초 home MVCC/asOf로 소급하지 않는다.** 상품별 표시 `Revenue.asOf`도 현재 집계 경계이며 `homeSelection.asOf`는 집합·정렬을 고정한 최초 시각이다. 고정30일 `work_priority` 정렬의 키·순서는 현재 표시 매출이 바뀌어도 유지한다. 기존 cursor와 다른 기간을 조합하면 여전히400 INVALID_CURSOR이고, 같은 homeSnapshot의 새 기간 읽기는 cursor 없이 첫 페이지에서 시작한다. 홈 작업·차수의 집합·날짜·순서는 KST 자정·판매 금액/할 일 변경으로 바뀌지 않는다.
 
 R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에 만료되며 요청·후속 페이지로 연장되지 않는다.** 현재 인가·가림·활성은 매 요청 재검사하고 범위 밖은400 INVALID_CURSOR다. 만료 판별용 비민감 기록(tombstone)은 `expires_at + 24시간`까지 보존하며, 이 기록으로 확인되는 만료는410 CURSOR_EXPIRED다. 그 뒤 발급 여부를 구별할 수 없는 token/cursor는400 INVALID_CURSOR다. 두 응답 모두 기존 token과 cursor를 버리고 같은 필터로 첫 페이지부터 새 snapshot을 읽는다. 최초 인증/인가 실패401/403은 유지한다. SCR-05는 §16의 R153 독립 규칙을 따르며 일반 cursor의 보존 시간은 바꾸지 않는다. token은 서명된 원문/가역 PII 사본이 아니며 q/token을 브라우저 이력·Referer·일반 요청 로그/추적/오류에 복제하지 않는 §16 인수 조건을 유지한다.
+
+### 홈 기본 목록 보강 — DEC-039 기획 #132
+
+[기획 #132](https://github.com/tom783/sellerOrder/pull/132)와 후속 [#139](https://github.com/tom783/sellerOrder/pull/139), [#142](https://github.com/tom783/sellerOrder/pull/142)의 SCR-01을 소비한다. 홈은 처음부터 네 칸 중 `전체 할 일`을 선택한다. `listHomeTasks`의 `filter` 생략은 그 선택과 같은 모집단이며 응답의 `filter=all`로 나타낸다. 명시한 `urgent`와 `remaining_todos`는 종전처럼 배타적인 처리 줄이고, `all`은 양쪽 합이다. `all` 문자열을 쿼리로 보내거나 빈 문자열로 생략을 대신하지 않는다. 동일 snapshot에서 scope·category까지 일치하면 무관 작업을 포함한 `all`의 total은 두 조건의 total 합이고, 미확인이면 부분 합을 전체 수로 만들지 않는다. cursor는 정규화한 선택·scope·category·snapshot·권한에 결합한다.
+
+[기획 #143](https://github.com/tom783/sellerOrder/pull/143)에 따라 요약 칸 순서는 전체 할 일·먼저 확인할 일·오늘 발주·남은 할 일이다. 새 공급자의 `HomeSummary.taskCheckState`는 진행·재확인 중 `checking`, 확인 실패 `failed`, 확인 완료 `complete`다. 앞의 두 상태에서는 `taskCoverage`가 partial 또는 uncollected이고 전체·먼저·남은의 숫자는 uncollected/null이다. `complete`는 `taskCoverage=complete`를 요구한다. 확인된 줄은 실패·재확인 중에도 반환하며 0건이나 전부 완료로 표시하지 않는다. 확인을 다시 시작하면 checking으로 전환한다. 확인 상태는 실제 확인 작업의 상태이며 coverage만으로 checking과 failed를 추정하지 않는다. 기존 응답의 필드 생략은 미지원이다. 이 상태는 주문 수집 시각이 아니고 `todayDispatch`의 독립된 확인 상태·실제 asOf를 바꾸지 않는다.
+
+새 공급자는 상품 관련 또는 미연결 판매인 `HomeTask`에 `group`을 제공한다. 판정 순서는 ① `stock_claim` 품절 · 취소·반품(공급사 품절·재고 품절·취소/반품/교환에서 발생한 일과 취소 주문 출고) ② `shipping_deadline` 발송 마감 임박(①이 아니고 긴급이며 발주 시각 또는 발송 기한인 일) ③ `connection_inventory` 연결 · 안전재고 확인(연결 필요·재확인필요·매칭 필요·발주 준비 안 됨·안전재고 부족·재고 불일치·재고 재확인) ④ `other` 그 밖에 확인할 일이다. 처음 해당하는 한 묶음만 정하며 화면에서의 묶음 순서는 ②→①→③→④다. 상품과 무관한 처리 줄에는 `group`을 넣지 않는다. 묶음 안 표시 순서는 긴급 먼저, 최근 30일 판매 금액 내림차순(미상은 마지막), 이름순이다. 처리 줄 API의 기존 정렬과 화면 표시줄 정렬은 서로 다른 계약이다.
+
+`HomeSummary.automaticProductCount`는 판매 중인 상품 중 긴급·열림·담당중·미룸 할 일이 하나도 없는 상품 수다. SCR-05 준비 M/N의 N과 동일하게 판매 중지·삭제는 제외하고 직접·SNS 전용 상품은 포함한다. 상품과 무관한 일은 이 수를 줄이지 않는다. taskCoverage가 부분·미확인이면 `uncollected`/null이고 0은 확인된 0이다. 수가 0이거나 미확인이면 안내를 숨긴다. 이 안내는 전체 할 일 선택에서만 보인다. 기존 공급자의 필드 생략은 미지원이지 확인된 0이 아니며 새 공급자는 값을 제공한다. 같은 호환 경계로 이전 응답에 `group`이 없어도 그 자체는 빈 목록이 아니다.
+
+재고 품절·안전재고 부족·재고 불일치·재고 재확인은 모두 발주·상품 종류이고 판매 옵션 하나당 한 건이다. 같은 옵션은 재고 재확인→재고 불일치→재고 품절→안전재고 부족 순으로 하나만 센다. 안전재고 부족의 추천 발주 수량이 0이면 세지 않는다. 이 일들은 스스로 긴급이 되지 않으며 별도로 발주 시각·발송 기한에 걸린 주문의 일은 긴급이 될 수 있다. 새 `taskKind`와 `target.kind=product|sale_option`은 각각 상품별 발주 준비와 옵션별 재고의 정본 단위를 나타낸다. 기존 처리 줄에 taskKind가 없는 것은 유지한다.
+
+발주 준비 안 됨은 판매 중인 상품 하나가 한 건이다. SKU·공급처·발주 시각·필수일 때 공급처 품목명을 살핀다. 열린 매칭 필요·공급처 품목명 누락·공급 상품 연결 해제가 특정한 옵션은 그 옵션 전체를 후보에서 제외하고 나머지 옵션 중 하나라도 누락이 있을 때 상품당 한 건이다. 매칭이 닫힌 뒤에도 누락이면 그때 센다. 연결된 같은 옵션의 SKU·공급처·발주 시각 누락 매칭 필요는 여러 연결 줄에 걸쳐도 옵션당 한 건이며 연결 자체를 정하거나 다시 확인할 일은 연결 줄마다 한 건이다. 옵션을 특정하지 못한 연결 줄은 발주 준비 안 됨과 중복되지 않는다. 사업자명 누락은 이 집계·나머지 N·준비 M/N과 매칭 중복 판단에서 제외한다.
+
+필수 공급처 품목명 누락은 양식 필수 칸 일이며 옵션당 한 건(`supplier_item_name_missing`)이다. 기한은 영향 주문의 가장 이른 발주 시각이고 긴급이면 발송 마감 임박 묶음, 아니면 연결 · 안전재고 확인 묶음이다. 같은 옵션에 매칭 필요가 열렸으면 품목명 일은 세지 않는다. 우편번호 등 주문별 필수 칸은 주문마다 별도 건으로 세고 둘 다 누락이면 각각 센다. 공급 상품 연결 해제(`supply_connection_removed`)는 옵션당 한 건이다. 재고 품절은 자사와 거래처가 같은 옵션에 동시에 발생해도 `stockCauses`에 두 원인을 담아 한 건으로 세며 둘 다 해소돼야 닫힌다. 내 재고의 재확인·불일치·안전재고 부족은 거래처 품절과 별개다. 이미 보낸 발주에 공급사가 응답한 품절은 주문마다 센다. 발주 준비 안 됨과 재고 재확인은 항상 열림이며 담당중·미룸을 지원하지 않는다.
+
+`GET /home/tasks` / `listHomeTasks`의 `view=rows`는 같은 homeSnapshot의 가운데 표시줄을 반환하고, `view=tasks` 또는 생략은 기존 처리 줄을 반환한다. `filter` 생략·`urgent`·`remaining_todos`와 cursor/limit를 받으며 상품명 `q`는 rows에서만 허용한다. tasks에 q를 보내거나 rows에 scope·category를 보내면 `400 BAD_REQUEST`다. T277-119 전 실제 서버는 filter 생략과 view·q 요청을 400으로 거절한다. 새 계약을 공급자 지원 전에 열지 않는다. rows는 상품과 무관한 일을 포함하지 않는다. 처리 줄을 먼저 상품별 전용 일과 여러 상품에 걸친 일로 나눈다. 전용 일은 같은 상품·묶음당 한 줄이고, 여러 상품에 걸친 일은 각각 별도 한 줄·한 건이며 상품 전용 줄에 가산하지 않는다. 상품 하나에만 걸치면 그 상품 전용 줄에 합친다. 미연결 판매는 판매처 상품명과 판매 옵션 표시 이름으로 별도 줄을 나타낸다.
+
+숫자 선택별로 해당 처리 일만 상품 줄·공유 줄·상품과 무관한 일·묶음 건수에 포함한다. 해당 일이 없는 줄과 묶음은 내보내지 않는다. 같은 상품에 긴급 1건과 비긴급 1건이 있으면 전체에서 2, 먼저에서 1, 남은에서 1이다. 각 줄의 `urgent`와 묶음 내 긴급 정렬도 선택된 일로만 계산하며 할 일 자체의 묶음 배정은 선택에 관계없이 고정한다. 검색 없이 확인 완료인 각 선택에서 모든 표시줄의 `taskCount` 합과 같은 선택의 상품과 무관한 일 수를 더하면 해당 칸의 숫자와 같다. 예를 들어 전체는 urgent+remainingTodos, 먼저는 urgent, 남은은 remainingTodos다. 출처: 서비스 기획 총괄이 2026-12-23에 개발 총괄에게 준 답(선택별 집계 확정), SCR-01 반영 예정.
+
+`HomeTaskRowPage.total`은 표시줄 수이고 `groupCounts`는 선택과 검색이 적용된 묶음별 할 일 건수 객체다. 전체 모집단에서 페이지 절단 전에 계산하여 후속 페이지에도 같은 값을 주며 선택된 표시줄의 `taskCount` 합과 묶음별 건수의 합이 같다. 검색어는 오른쪽 요약과 상품과 무관한 일 수를 바꾸지 않으므로 위 칸 숫자 등식은 검색하지 않은 모집단에 적용한다. 확인이 끝나지 않으면 `groupCounts=null`이고 이미 확인한 줄은 계속 제공한다. 확인된 0인 묶음은 객체에 넣지 않으며 모든 묶음이 0이면 빈 객체다.
+
+공유 줄과 미연결 판매 줄은 해당 `HomeTask.id`인 `taskId`, `target`, `processingAction`을 제공한다. 미연결 판매의 `optionName`과 `target.listingIdentity.optionText`로 같은 판매처 상품의 서로 다른 옵션을 구분한다. `id`와 `taskId`는 그 snapshot의 읽기 식별자이지 영속 ID나 쓰기 권한이 아니다. 새 snapshot에서 같은 공유·미연결 일을 찾을 때는 seller 범위의 정본 `target`과 안정된 `processingAction`을 비교한다(연결 원문 키와 scope를 보존). 상품 줄의 해당 `HomeTask`는 같은 snapshot·선택 조건의 tasks를 순회해 `products`에 그 상품 ID가 있고 `group`이 같은 전용 일만 찾는다. 공유 일은 별도 줄에만 속한다. 새 snapshot에서 상품 줄은 상품 ID와 group으로 다시 찾고, group이 바뀌면 이전 줄 ID를 재사용하지 않는다. 실제 상세 조회·공급자의 조건 불일치 방지·재확인 시작 요청·미연결 판매 검색과 웹/서버 배포 순서는 T277-119에서 검증한다.
+
+공유 일 대표는 연관 상품의 최근 30일 판매 금액 내림차순·미상 마지막·NFC 이름의 Unicode scalar 순·상품 ID 순으로 고른다. `displayName`·`sortRevenue`는 대표의 값, `productCount-1`은 외 상품 수다. q가 어느 연관 상품에 맞아도 한 줄만 내며 대표·정렬은 바꾸지 않는다. 대표 아닌 상품이 맞으면 대표 선택 순서의 첫 일치 상품명을 `matchedProductName`으로 제공한다. 나머지 N에서는 공유 일의 대상 상품 모두를 뺀다. 검색은 가운데 표시줄에만 적용하고 요약과 무관 수는 바꾸지 않는다. 선택한 일로 표시줄을 만든 뒤 검색을 적용하고 전체 줄 수를 센 다음 묶음 순서·그 묶음의 긴급·금액·NFC 이름·안정 ID 순으로 페이지를 자른다. 한 줄은 페이지에 걸쳐 나누지 않으며 같은 snapshot의 정렬과 cursor·view·필터·검색·권한 결합, 기본50/최대100·만료 규칙은 위와 같다. 표시줄 total은 처리 건수가 아니다. 새 읽기 형태와 새 필드는 공급자 지원 전에는 미지원이며 옛 상품 페이지나 부분 처리 줄에서 복원하지 않는다.
+
+R192/R197 및 [기획 #145](https://github.com/tom783/sellerOrder/pull/145) 인계: 새 홈 snapshot은 T277-125, 재고 4종은 T277-126 migration 뒤 제공한다. 새 할 일과 판매 상품 범위를 전부 확인하기 전 나머지 N은 미확인이다. 기존 `Preparation.activeProductCount`를 판매 중 상품이나 N의 근거로 쓰지 않는다. 실제 30일 판매 금액 원천은 T277-95·T277-97 선행이다. T277-95 제공 전에는 모든 표시줄 금액을 null로 내고 묶음 안은 긴급·NFC 이름·안정 ID 순, 대표도 NFC 이름·상품 ID 순이다. 재고 품절·다른 재고 3종·옵션 누락 매칭 필요는 다른 `processingAction`을 사용한다. 저장·인덱스의 확정은 DB 후속이 소유하며 실측 전 새 인덱스를 정하지 않는다.
+
+판매 중은 판매처 하나라도 판매 중이거나 일시 품절인 상품이다. 판매 중지·삭제가 확인된 판매 줄만 빼고 상태 불명은 판매 중으로 보며 판매처 줄이 없으면 직접·SNS 주문이 연결된 적이 있을 때만 포함한다. 판매 옵션과 SCR-05 준비 M/N에도 같은 기준이다. 안전재고 부족의 추천량이 미확인이면 `recommendedOrderQuantity=null`로 두고 할 일로 센다. 확인된 0만 제외한다. 위 결정은 기획 #145 병합판 `e03df43180609d459be35d1449d7dc19c83e185e`의 SCR-01·SCR-05·BR-019·BR-020과 대조했다.
 
 ### 확인된0·부분·오래됨과 생성/검증
 
