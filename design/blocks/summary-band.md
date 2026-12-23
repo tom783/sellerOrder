@@ -4,7 +4,7 @@ name: 요약 띠
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-111
-tokens: [color.bg.band, color.bg.surface, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, space.tight, radius.surface, radius.tile, shadow.raised, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-medium]
+tokens: [color.bg.band, color.bg.surface, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, space.tight, radius.surface, radius.tile, shadow.raised, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
 states: [기본, 고름, 빈 값, 로딩, 오류, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -30,7 +30,7 @@ owner: 웹디자이너
 | --- | --- | --- |
 | 띠 | `color.bg.band` 면, 모서리 `radius.surface`. 높이는 PC `size.summary.band`, 휴대폰 `size.summary.band-mobile` | 예 |
 | 칸 넷 | 모서리 `radius.tile`. 높이는 PC `size.summary.cell`, 휴대폰 `size.summary.cell-mobile`. 네 칸의 폭은 같다 | 예 |
-| 칸 제목 | `typography.label-medium`, `color.text.secondary` | 예 |
+| 칸 제목 | `typography.label-strong`, `color.text.secondary` | 예 |
 | 건수 | `typography.title`. 고른 칸은 `color.text.brand`, 나머지는 `color.text.primary` | 예 |
 | 설명 | `typography.label`, `color.text.tertiary` | 예 |
 

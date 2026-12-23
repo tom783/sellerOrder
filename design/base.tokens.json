@@ -77,25 +77,25 @@
       "primary": {
         "$type": "color",
         "$value": "{primitive.color.ink-900}",
-        "$description": "상품명, 상세 값, 고르지 않은 칸의 건수",
+        "$description": "화면 제목, 상세 제목, 상품명, 상세 값, 사업자명, 고르지 않은 칸의 건수",
         "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
       },
       "secondary": {
         "$type": "color",
         "$value": "{primitive.color.gray-700}",
-        "$description": "메뉴 이름, 요약 칸 제목, 묶음 이름",
+        "$description": "메뉴 이름, 요약 칸 제목, 상품과 무관한 할 일, 목록의 금액",
         "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
       },
       "tertiary": {
         "$type": "color",
         "$value": "{primitive.color.gray-600}",
-        "$description": "설명, 이름표, 검색 칸 안내 글",
+        "$description": "묶음 이름, 설명, 이름표, 경로 글, 검색 칸 안내 글",
         "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
       },
       "link": {
         "$type": "color",
         "$value": "{primitive.color.blue-700}",
-        "$description": "고른 줄의 글자와 체크, 글자 링크",
+        "$description": "고른 줄의 글자와 체크, 글자 링크, \"목록으로\", \"사업자명 입력하기\"",
         "$extensions": { "orca.contrast": { "on": "color.bg.selected", "min": 4.5 } }
       }
     },
@@ -116,7 +116,7 @@
       "urgent-fg": {
         "$type": "color",
         "$value": "{primitive.color.red-700}",
-        "$description": "급함(발송 마감, 품절, 취소 차단)의 글자",
+        "$description": "급함(발송 마감, 품절, 취소 차단)의 배지 글자, 상세의 마감 알림 문장(흰 면)과 그 아이콘",
         "$extensions": { "orca.contrast": { "on": "color.status.urgent-bg", "min": 4.5 } }
       },
       "caution-bg": { "$type": "color", "$value": "{primitive.color.amber-50}", "$description": "주의(안전재고, 공급처 없음, 연결 필요)의 면" },
@@ -140,8 +140,8 @@
   },
   "radius": {
     "badge": { "$type": "dimension", "$value": "{primitive.size.4}", "$description": "배지. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
-    "control": { "$type": "dimension", "$value": "{primitive.size.8}", "$description": "버튼, 메뉴 줄, 목록 줄. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
-    "tile": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "요약 칸, 사업자 칸, 검색 칸. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
+    "control": { "$type": "dimension", "$value": "{primitive.size.8}", "$description": "버튼, 메뉴 줄, 목록 줄, 검색 칸, 기기·연결 줄. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
+    "tile": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "요약 칸, 사업자 칸. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
     "surface": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "요약 띠, 작업 면. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" }
   },
   "border": {
@@ -223,13 +223,13 @@
     "label-medium": {
       "$type": "typography",
       "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.14}", "fontWeight": 500, "lineHeight": 1.4285714286, "letterSpacing": { "value": 0, "unit": "px" } },
-      "$description": "배지, 요약 칸 제목",
+      "$description": "배지, 상세 맨 위의 경로 글(\"선택한 상품 / 상품 상세\"), \"기기·연결\"",
       "$extensions": { "orca.figma": { "fontStyle": "Medium" } }
     },
     "label-strong": {
       "$type": "typography",
       "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.14}", "fontWeight": 600, "lineHeight": 1.4285714286, "letterSpacing": { "value": 0, "unit": "px" } },
-      "$description": "묶음 제목",
+      "$description": "요약 칸 제목, 묶음 제목, 상품과 무관한 할 일, 사업자명, 휴대폰의 \"메뉴\"와 \"목록으로\"",
       "$extensions": { "orca.figma": { "fontStyle": "SemiBold" } }
     }
   }
