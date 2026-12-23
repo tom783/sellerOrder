@@ -177,8 +177,8 @@
 
 ### FR-011 예외함과 알림
 
-- 연결 Job: JOB-005 · 행동: BEH-EXC
-- 설명: 자동화가 끝내지 못한 일을 한곳에 모은다. 같은 원인은 하나로 묶고 영향 건수를 보여 준다. 처리 기한 전 기준 시각에 긴급으로 올린다(BR-014, [확정 DEC-017]). 홈 위 “지금 할 일”에 모이며 줄은 상품 이름으로 시작한다([확정 DEC-032]). 원인이 풀리면 자동으로 사라진다. 해결은 재검증을 통과해야 한다.
+- 연결 Job: JOB-005 · 행동: BEH-EXC, BEH-AWAY
+- 설명: 자동화가 끝내지 못한 일을 한곳에 모은다. 같은 원인은 하나로 묶고 영향 건수를 보여 준다. 처리 기한 전 기준 시각에 긴급으로 올린다(BR-014, [확정 DEC-017]). 홈 위 “지금 할 일”에 모이며 줄은 상품 이름으로 시작한다([확정 DEC-032]). 원인이 풀리면 자동으로 사라진다. 해결은 재검증을 통과해야 한다. 며칠 만에 홈을 열면 그동안 저절로 보낸 주문과 올린 송장의 수를 먼저 알린다(BR-026, [확정 DEC-048]).
 - 수용 기준: Given 발송 기한 당일 반영 실패 예외 When 긴급 기준 시각이 되면 Then 휴대폰·PC에 웹 푸시가 가고(DEC-017) 홈 긴급 띠와 해당 종류 칸 맨 위에 고정된다.
 
 ### FR-012 작업 기록과 감사
@@ -339,7 +339,7 @@
 | FR-008 | JOB-003 | BEH-ORDER, BEH-JOB | SCR-02 | DR-007, DR-010 | 미작성 | SCN-ORD-10, SCN-ORD-11 |
 | FR-009 | JOB-004 | BEH-CANCEL, BEH-RETURN | SCR-08, SCR-07 | DR-008 | 미작성 | SCN-CAN-*, SCN-RET-* |
 | FR-010 | JOB-001, JOB-005 | BEH-JOB | SCR-09 | DR-010 | 미작성 | SCN-JOB-* |
-| FR-011 | JOB-005 | BEH-EXC | SCR-01 | DR-011 | 미작성 | SCN-EXC-* |
+| FR-011 | JOB-005 | BEH-EXC, BEH-AWAY | SCR-01 | DR-011 | 미작성 | SCN-EXC-*, SCN-AWAY-* |
 | FR-012 | JOB-005 | 없음 | SCR-02 상세 기록 | DR-010 | 미작성 | — |
 | FR-014 | JOB-006 외 | BEH-LINK, BEH-PO, BEH-ORDER, BEH-CANCEL, BEH-RETURN | SCR-07, 거래처 관리 | DR-002, DR-017 | 미작성 | SCN-LINK-01, SCN-LINK-08, SCN-PO-01, SCN-CAN-09 |
 | FR-015 | JOB-001 | BEH-INTAKE, BEH-AI | SCR-10, SCR-12 | DR-012, DR-013, DR-014 | 미작성 | SCN-INT-*, SCN-AI-* |
