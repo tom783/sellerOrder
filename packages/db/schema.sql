@@ -2794,6 +2794,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
   IF s.kind<>'home' OR ROW(NEW.scheduled_at,NEW.batch_state) IS DISTINCT FROM ROW(b.scheduled_at,b.state) OR NEW.sent IS DISTINCT FROM (b.delivered_at IS NOT NULL)
    OR (NEW.sent AND ROW(NEW.delivery_attempt_id,NEW.delivery_event_id,NEW.delivered_at) IS DISTINCT FROM ROW(b.delivery_attempt_id,b.delivery_evidence_event_id,b.delivered_at)) THEN RAISE EXCEPTION '현재 차수 전달 근거 불일치' USING ERRCODE='23514'; END IF;
+  -- 이 열을 모르는 서버가 비워 두면 원본 값을 채운다. NULL로 남는 것은 이 판 전의 행뿐이다.
+  NEW.channel_snapshot:=coalesce(NEW.channel_snapshot,b.channel_snapshot);
+  IF NEW.channel_snapshot IS DISTINCT FROM b.channel_snapshot THEN RAISE EXCEPTION '현재 차수 전달 경로 불일치' USING ERRCODE='23514'; END IF;
  ELSIF TG_TABLE_NAME='read_snapshot_dispatch_items' THEN
   IF NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id) THEN RAISE EXCEPTION '포함 상품주문 tenant 불일치' USING ERRCODE='23503'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.po_lines pl JOIN public.order_items i ON i.seller_id=pl.seller_id AND i.id=pl.order_item_id LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
@@ -6180,6 +6183,7 @@ CREATE TABLE public.read_snapshot_dispatches (
     delivery_attempt_id uuid,
     delivery_event_id uuid,
     delivered_at timestamp with time zone,
+    channel_snapshot text,
     CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
 );
 
