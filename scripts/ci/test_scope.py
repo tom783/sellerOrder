@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scope import CODE_INPUTS, classify  # noqa: E402
+from scope import CODE_INPUTS, CONTRACT_INPUTS, classify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,13 +21,33 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(classify(['docs/contracts/openapi.yaml']),
                          {'code': False, 'server': False, 'local': False, 'contract': True})
 
+    def test_contract_documents_only_run_contract(self):
+        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]),
+                                 {'code': False, 'server': False, 'local': False, 'contract': True})
+
+    def test_contract_inputs_match_docs_referenced_by_tests(self):
+        # 계약 시험 전체와 도우미, 웹 타입 검사 스크립트의 문자열 경로를 대조한다.
+        # 경로를 여러 문자열로 나누거나 동적 계산·외부 패키지에서 읽으면 찾지 못한다.
+        listed = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().strip('\0').split('\0')
+        pattern = re.compile(r'''["'`](?:\.\./)*(docs/[^"'`*$]+)["'`]''')
+        read = set()
+        for path in listed:
+            if not (path.startswith('packages/server/test/') and re.search(r'\.(ts|tsx|mts|js|mjs|cjs)$', path)
+                    or path == 'scripts/web-api-types.ts'):
+                continue
+            file = ROOT / path
+            if file.is_file():
+                read.update(pattern.findall(file.read_text(errors='ignore')))
+        self.assertEqual(read, set(CONTRACT_INPUTS))
+
     def test_openapi_with_other_docs_runs_contract(self):
         self.assertTrue(classify(['docs/contracts/openapi.yaml', 'docs/FUNCTIONAL.md', 'wiki/index.md'])['contract'])
 
     def test_other_docs_only_stays_docs_only(self):
         for paths in (['docs/FUNCTIONAL.md'],
-                      ['docs/contracts/API.md'],
-                      ['docs/contracts/DB.md', 'docs/contracts/INFRA.md'],
+                      ['docs/contracts/INFRA.md'],
                       ['docs/planning/index.json'],
                       ['design/feedback.md', 'wiki/decisions.md', 'README.md'],
                       ['03_outputs/report.html']):
@@ -67,6 +87,8 @@ class ScopeTest(unittest.TestCase):
                          {'code': True, 'server': False, 'local': True, 'contract': True})
         self.assertEqual(classify(['.github/workflows/ci.yml', 'docs/contracts/openapi.yaml']),
                          {'code': True, 'server': True, 'local': True, 'contract': True})
+        self.assertEqual(classify(['packages/server/src/http.ts', 'docs/contracts/API.md', 'docs/FUNCTIONAL.md']),
+                         {'code': True, 'server': True, 'local': True, 'contract': True})
 
 
 class ScopeOutputTest(unittest.TestCase):
@@ -100,8 +122,18 @@ class ScopeOutputTest(unittest.TestCase):
                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
 
     def test_other_docs_only_output(self):
-        self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/API.md']),
+        self.assertEqual(self.run_scope(['docs/FUNCTIONAL.md', 'docs/contracts/INFRA.md']),
                          {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'false'})
+
+    def test_contract_documents_only_output(self):
+        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
+            with self.subTest(path=path):
+                self.assertEqual(self.run_scope([path]),
+                                 {'code': 'false', 'server': 'false', 'local': 'false', 'contract': 'true'})
+
+    def test_docs_and_code_output(self):
+        self.assertEqual(self.run_scope(['docs/contracts/DB.md', 'packages/server/src/http.ts']),
+                         {'code': 'true', 'server': 'true', 'local': 'true', 'contract': 'true'})
 
 
 if __name__ == '__main__':

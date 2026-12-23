@@ -243,7 +243,7 @@ jobs:
           persist-credentials: false
       - name: 원장·투영 문서 읽기 전용 대조
         run: bash scripts/ci/within-budget.sh python3 scripts/ci/check-planning.py
-      # 코드 변경 또는 docs/contracts/openapi.yaml 변경(scope.py CONTRACT_INPUTS)에서 계약 시험을 돌린다.
+      # 코드 변경 또는 계약 시험 입력 문서 변경(scope.py CONTRACT_INPUTS)에서 계약 시험을 돌린다.
       - uses: ./.github/actions/pnpm
         if: needs.setup.outputs.contract == 'true'
       - name: 웹 API 생성 타입 재현 검사
