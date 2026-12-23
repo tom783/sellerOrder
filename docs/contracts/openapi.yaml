@@ -21155,6 +21155,8 @@ paths:
       security: [{SellerSession: [], SellerCsrf: []}, {SignupSession: [], SignupCsrf: []}]
       x-fr-ids: [FR-002, FR-003, FR-009]
       x-br-ids: [BR-024]
+      x-implementation-blockers:
+        - {task: T277-162, condition: implementation_of_invitation_reject, effect: opening_reject_path}
       x-actor: owner
       x-state-changing: true
       x-state-transitions:
@@ -21187,6 +21189,8 @@ paths:
         lockedState: 초대잠김
         expiredState: 초대만료
         terminalResponse: {status: 409, code: INVALID_TRANSITION}
+        terminalResponseExcludes: [초대만료]
+        storedExpiredResponse: {state: 초대만료, status: 410, code: LINK_EXPIRED, mutation: false, createReceipt: false}
         expiredResponse: {status: 410, code: LINK_EXPIRED}
         wrongCode: {status: 422, code: VALIDATION_FAILED, commitFailureCount: true, remainingHeader: X-Confirmation-Attempts-Remaining}
         fifthWrongCode: {status: 409, code: INVALID_TRANSITION, commitFailureCount: true}
@@ -21247,6 +21251,9 @@ paths:
         correctedCodeRequiresNewKey: true
       x-invitation-guards:
         eligibleState: 초대대기
+        terminalResponse: {status: 409, code: INVALID_TRANSITION}
+        terminalResponseExcludes: [초대만료]
+        storedExpiredResponse: {state: 초대만료, status: 410, code: LINK_EXPIRED, mutation: false, createReceipt: false}
         precedence: [current_session_and_scope, idempotency_replay_or_conflict, terminal_state, deadline_after_lock, confirmation_code, signup_and_owner, decision_specific_guards, mutation]
         correctCodeSignupIncomplete: {status: 422, code: SIGNUP_CONSENT_REQUIRED, transition: TRN-LINK-08, mutation: false, failureCountChanged: false, createReceipt: false}
         beforeMutation: true
@@ -21360,6 +21367,8 @@ paths:
         deadlineCheckedAfterLock: true
         beforeMutation: true
         terminalResponse: {status: 409, code: INVALID_TRANSITION}
+        terminalResponseExcludes: [초대만료]
+        storedExpiredResponse: {state: 초대만료, status: 410, code: LINK_EXPIRED, mutation: false, createReceipt: false}
         expiredResponse: {status: 410, code: LINK_EXPIRED, transition: TRN-LINK-05, commitExpiration: true}
         replayAuthority: current_owner
         precedence: [current_session_and_scope, idempotency_replay_or_conflict, terminal_state, deadline_after_lock, mutation]
@@ -21995,6 +22004,9 @@ paths:
         replayChecks: [session, owner, connection, receipt_scope]
         replayBeforeStateGuard: true
         rejectWithoutReceipt: true
+      x-implementation-blockers:
+        - {task: T277-165, condition: storage_contract_alignment, effect: opening_reply_path}
+        - {task: T277-167, condition: api_contract_alignment, effect: opening_reply_path}
       x-line-revision:
         source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
         expectedRevision: TradeOrderDetailLine.revision
@@ -22057,6 +22069,8 @@ paths:
         - {id: TRN-RET-03, behavior: BEH-RETURN, from: 검수대기, to: 판매처처리대기}
         - {id: TRN-RET-08, behavior: BEH-RETURN, from: 재발송대기, to: 판매처처리대기}
       x-implementation-blockers:
+        - {task: T277-165, condition: storage_contract_alignment, effect: opening_reply_path}
+        - {task: T277-167, condition: api_contract_alignment, effect: opening_reply_path}
         - {task: T277-163, condition: marketplace_cancellation_completed_and_already_shipped, effect: opening_reply_path}
         - {task: T277-163, condition: marketplace_cancellation_completed_stopped_without_timestamp, effect: opening_reply_path}
       x-reply-transition-cases:
@@ -22071,7 +22085,7 @@ paths:
         actor: supplier_owner
         connection: active
         target: published_claim_and_line
-        replyDeadlinePolicy: reject_after_deadline_before_mutation
+        replyDeadlinePolicy: state_after_lock_only
         allowedStates:
           stop: [출고확인중]
           arrival: [회수진행]
@@ -22221,7 +22235,7 @@ paths:
         connection: active
         target: published_claim_and_line
         claimState: 검수대기
-        replyDeadlinePolicy: reject_after_deadline_before_mutation
+        replyDeadlinePolicy: state_after_lock_only
         owner: buyer
         inspection: required_before_attachment
         beforeMutation: true
@@ -24706,6 +24720,7 @@ components:
       required: [id, productName, optionName, quantity, recipient, revision]
       x-revision-visibility:
         source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
+        requiredLine: valid_unended_line_of_same_order
         visibleStates: [발주전송됨, 공급사확인, 공급사불가, 출고중지요청, 출고중지됨, 송장수령, 송장오류]
         otherwise: null
         numberDoesNotGuaranteeReplyEligibility: true
@@ -26747,7 +26762,7 @@ components:
           maxLength: 800
         currentRevision:
           $ref: '#/components/schemas/Revision'
-        currentState: {type: string, minLength: 1}
+        currentState: {type: string, minLength: 1, description: 거래 회신과 초대에서 현재 인가된 대상에 한해 공개 가능한 상태만 제공한다.}
         currentStateDomain: {type: string, enum: [fulfillment, cancel, return, trade_link_invite]}
         retryAfterSeconds:
           type: integer

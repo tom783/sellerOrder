@@ -910,6 +910,7 @@ export interface components {
             retryable: boolean;
             detail?: string;
             currentRevision?: components["schemas"]["Revision"];
+            /** @description 거래 회신과 초대에서 현재 인가된 대상에 한해 공개 가능한 상태만 제공한다. */
             currentState?: string;
             /** @enum {string} */
             currentStateDomain?: "fulfillment" | "cancel" | "return" | "trade_link_invite";

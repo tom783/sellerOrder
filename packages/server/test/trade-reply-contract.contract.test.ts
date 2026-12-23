@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
+import { problemSchema } from "@sellerorder/contracts";
 import type { components } from "../../../apps/web/app/_shell/trade-api.generated.ts";
 
 // 명세 구조 시험이다. 실제 인가, DB 잠금과 파일 파기를 실행하지 않는다.
@@ -54,6 +55,7 @@ describe("R248 거래 회신 계약 초안", () => {
       { kind: "inspection", result: "abnormal", photoFileIds: ["photo", "photo"] },
       { kind: "inspection", result: "normal", photoFileIds: ["photo", "photo"] },
       { kind: "exchange_unavailable", reason: "  " }, { kind: "arrival", quantity: 1 },
+      { kind: "inspection", result: "normal", detail: "내용" }, { kind: "exchange_unavailable", reason: "재고 없음", unknown: true },
       { kind: "inspection", result: "normal", approved: true }, { kind: "inspection", result: "normal", refundAmount: 1 },
       { kind: "inspection", result: "normal", decision: "reject" }, { kind: "stop", result: "approve" },
     ];
@@ -80,14 +82,16 @@ describe("R248 거래 회신 계약 초안", () => {
     expect(reply["x-reply-transition-cases"]).toContainEqual({ kind: "stop", result: "already_shipped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-05", "TRN-ORD-15", "TRN-ORD-31"] });
     expect(reply["x-reply-transition-cases"]).toContainEqual({ kind: "stop", result: "stopped", marketplaceCancellation: "completed", transitions: ["TRN-CAN-21", "TRN-ORD-14", "TRN-ORD-28"] });
     expect(reply["x-implementation-blockers"]).toEqual([
+      { task: "T277-165", condition: "storage_contract_alignment", effect: "opening_reply_path" },
+      { task: "T277-167", condition: "api_contract_alignment", effect: "opening_reply_path" },
       { task: "T277-163", condition: "marketplace_cancellation_completed_and_already_shipped", effect: "opening_reply_path" },
       { task: "T277-163", condition: "marketplace_cancellation_completed_stopped_without_timestamp", effect: "opening_reply_path" },
     ]);
   });
   it("사진 정리된 신규 입력은 거부하고 기존 회신은 파일 부재를 표현한다", () => {
     expect(upload["x-claim-photo-guards"]).toMatchObject({ actor: "supplier_owner", connection: "active", target: "published_claim_and_line", claimState: "검수대기", owner: "buyer", beforeMutation: true,
-      removedFileOnReplay: { status: 410, code: "FILE_EXPIRED" }, replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
-    expect(reply["x-trade-guards"]).toMatchObject({ removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "receipt_scope", "file_validity_if_present"],
+      replyDeadlinePolicy: "state_after_lock_only", removedFileOnReplay: { status: 410, code: "FILE_EXPIRED" }, replayChecks: ["session", "owner", "connection", "target", "file_validity"] });
+    expect(reply["x-trade-guards"]).toMatchObject({ replyDeadlinePolicy: "state_after_lock_only", removedFileOnNewRequest: { status: 410, code: "FILE_EXPIRED", beforeMutation: true, createReceipt: false }, removedFileReplay: "preserve_reply_show_unavailable", replayChecks: ["session", "owner", "connection", "receipt_scope", "file_validity_if_present"],
       photoAttachmentChecks: { scope: ["same_connection", "same_claim", "same_uploader"], wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" }, order: ["current_authorization_and_scope", "idempotency_replay_or_conflict", "current_transition_eligibility", "expected_revision", "inspection_and_retention", "mutation"] } });
     expect(reply["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
     expect(reply["x-error-codes"]["409"]).toContain("FILE_NOT_READY");
@@ -214,7 +218,9 @@ describe("R258 구조 회귀와 변이 감지", () => {
   it("줄 판의 원천·제공 범위와 숨겨진 전이 및 CAS를 구조로 구분한다", () => {
     const schema = api.components.schemas.TradeOrderDetailLine;
     expect(schema.required).toContain("revision");
-    expect(schema["x-revision-visibility"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", visibleStates: ["발주전송됨", "공급사확인", "공급사불가", "출고중지요청", "출고중지됨", "송장수령", "송장오류"], otherwise: null, numberDoesNotGuaranteeReplyEligibility: true, implementationDependency: "T277-165" });
+    expect(schema["x-revision-visibility"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", requiredLine: "valid_unended_line_of_same_order", visibleStates: ["발주전송됨", "공급사확인", "공급사불가", "출고중지요청", "출고중지됨", "송장수령", "송장오류"], otherwise: null, numberDoesNotGuaranteeReplyEligibility: true, implementationDependency: "T277-165" });
+    expect(line["x-implementation-blockers"]).toEqual([{ task: "T277-165", condition: "storage_contract_alignment", effect: "opening_reply_path" }, { task: "T277-167", condition: "api_contract_alignment", effect: "opening_reply_path" }]);
+    for (const op of [line, reply]) expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     expect(line["x-line-revision"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", expectedRevision: "TradeOrderDetailLine.revision", staleResponse: { status: 412, code: "VERSION_CONFLICT", currentRevision: "line_revision" }, incrementsOn: "same_line_fulfillment_state_transition", unaffectedBy: ["other_line_reply", "batch_state_only", "claim_progress", "amount_or_recipient", "inventory"], implementationDependency: "T277-165" });
     expect(line["x-trade-guards"].transferredOrDestroyedLine).toEqual({ status: 409, code: "INVALID_TRANSITION", omittedProblemFields: ["currentStateDomain", "currentState"], mutation: false, createReceipt: false });
     const row = { id: "line", productName: "상품", optionName: "옵션", quantity: 1, recipient: { state: "redacted" } };
@@ -225,6 +231,7 @@ describe("R258 구조 회귀와 변이 감지", () => {
   });
   it("현재 상태의 paired JSON 제약이 OpenAPI에서도 성립한다", () => {
     const problem = { type: "about:blank", title: "상태", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false };
+    expect(api.components.schemas.Problem.properties.currentStateDomain.enum).toEqual(problemSchema.shape.currentStateDomain.unwrap().options);
     expect(valid("Problem", problem)).toBe(true);
     expect(valid("Problem", { ...problem, currentState: "출고중지됨", currentStateDomain: "fulfillment" })).toBe(true);
     for (const value of [{ ...problem, currentState: "출고중지됨" }, { ...problem, currentStateDomain: "fulfillment" }, { ...problem, code: "TRADE_CONNECTION_REVOKED", currentState: "출고중지됨", currentStateDomain: "fulfillment" }, { ...problem, code: "NOT_FOUND", status: 404, currentState: "출고중지됨", currentStateDomain: "fulfillment" }]) expect(valid("Problem", value)).toBe(false);
@@ -248,6 +255,12 @@ describe("R258 구조 회귀와 변이 감지", () => {
     });
     expect(reject["x-invitation-guards"].decisionSpecificGuards).toEqual({ businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: "pending_T277_162" });
     expect(reject["x-br-ids"]).toContain("BR-024");
+    expect(reject["x-implementation-blockers"]).toEqual([{ task: "T277-162", condition: "implementation_of_invitation_reject", effect: "opening_reject_path" }]);
+    for (const op of [accept, reject, revoke]) {
+      expect(op["x-invitation-guards"]).toMatchObject({ terminalResponseExcludes: ["초대만료"], storedExpiredResponse: { state: "초대만료", status: 410, code: "LINK_EXPIRED", mutation: false, createReceipt: false } });
+      expect(op["x-error-codes"]["410"]).toContain("LINK_EXPIRED");
+      expect(op.responses["410"]).toBeDefined();
+    }
     expect(revoke["x-invitation-guards"]).toMatchObject({ expiredResponse: { status: 410, code: "LINK_EXPIRED", transition: "TRN-LINK-05", commitExpiration: true }, differentOperationSameKey: "independent", differentInvitationSameOperationSameKey: { status: 409, code: "IDEMPOTENCY_KEY_REUSED" } });
   });
   it("회신 종류·결과와 공개 응답 속성 및 전이 분기의 전체 집합을 고정한다", () => {
