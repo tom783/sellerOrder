@@ -5446,6 +5446,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | 외부 차수가 `frozen_at` 없이 전송중으로 감 | 저장된다. 그 차수를 `self`로 바꾸는 것은 막혔다 | T277-176 |
 | 송장을 넣은 뒤 들어온 자체 출고 주문의 취소 | 갈 전이가 없어 `감지됨`에 머문다. TRN-CAN-28은 송장 전만이다 | T277-171의 TRN-CAN-42 |
 | 이행이 끝난 자체 출고 주문의 취소 | 전용 전이가 없어 `감지됨`에 머문다 | 기획에 답이 필요하다 |
+| 배정을 이월한 뒤 확정한 차수의 줄(`po_lines.batch_id`)을 같은 공급처의 열린 차수로 옮김 | 저장된다. `self`와 `manual` 모두 같다. `so_freeze_guard`가 옮겨 갈 차수만 본다 | T277-176 |
 
 T277-157이 `so_self_dispatch_guard`와 `so_unmatched_cancel_event` 같은 함수를 고친다. 나중에 들어가는 쪽이 앞 판의 본문을 이어받는다.
 
