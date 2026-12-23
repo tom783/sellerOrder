@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.23 직접 전달 발주 파일 판
+# sellerOrder DB 계약 — 0.1.0-draft.24 차수 고정 값·자체 출고 전이·보낼 발주판
+
+> T277-140의 차수 전송 방식·전달 경로 고정, 자체 출고 전이 일곱 개, 예외가 없는 발주서 할 일, 할 일 저장 속도는 **§24**이다. 나머지 N개의 식(§22.7)과 오늘 차수의 모집단(§18.4)도 보낼 발주에 맞춰 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버·API 반영과 운영 실행은 포함하지 않는다.
 
 > T277-156의 직접 전달 발주 파일 판, 받은 기록, 취소를 묻는 두 답은 **§23**이다. 계약만 정했고 migration·코드는 없다(구현은 T277-157). 같은 판에서 자동 전환의 평가 대상과 전송 실패 조건(§19.27.2)을 고쳤다.
 
@@ -2008,10 +2010,10 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 
 | 원천/키 | 조회 조립 | 동치/결손 경계 |
 | --- | --- | --- |
-| Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·나머지 N·판매 현황의 조건이다. 먼저·남은 할 일은 활성 상품에 더해 보관한 상품의 주문이 걸린 할 일도 센다(§22.3). today_dispatch의 모집단은 자체 출고를 뺀 오늘 차수에 포함된 상품주문(R203·R216)이라 보관한 상품도 나온다(§22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
+| Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·나머지 N·판매 현황의 조건이다. 먼저·남은 할 일은 활성 상품에 더해 보관한 상품의 주문이 걸린 할 일도 센다(§22.3). today_dispatch의 모집단은 아래 Q06의 차수에 포함된 상품주문(R203·R216, DEC-046)이라 보관한 상품도 나온다(§22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
 | Q03 `sales_listings`의 seller/source·외부ID 유무별 원문 정확키 | 전체 구성원→발견됨/제안있음 존재→전체 표시줄/수·순번, 최초 경계만 home과 같은 독립 SCR-05 root/token | 재확인필요-only는 SCR-05 수에서 제외하되 홈 처리 줄은 현재 처리 근거에 따라 포함. 저장행수/페이지길이를 전체 줄수로 쓰지 않음 |
 | Q04 `orders.paid_at/ordered_at`, item의 원 매출/확정취소·반품·재발송·§14 공급가 resolver | home listProducts 표시기간은 현재 읽기. sales root는 최초 기간 전체 상품별 Revenue와 전체 totals 고정 | 미연결/현재 목록 밖 거래는 Dashboard seller 합계와 sales totals 범위가 다를 수 있음. 원 거래 사본·최신 공급가 소급 없음 |
-| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→오늘 KST membership | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지 |
+| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→**차수 모집단**(한국 시간): ① 아직 안 보낸 차수는 예정일이 오늘이거나 지났고 상품주문이 하나 이상인 것. 며칠 밀려도 예정일 그대로 넣는다 ② 보낸 차수는 예정일이 아니라 `delivered_at`이 오늘인 것 ③ 예정일이 내일 이후인 안 보낸 차수는 수에 넣지 않고 날짜와 함께 보일 때만 읽는다 ④ 자체 출고(`channel_snapshot='self'`)와 취소한 차수는 뺀다 | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지. 자체 출고는 `delivered_at`이 없어 확인완료 뒤에도 안 보낸 차수처럼 보이므로 ④를 상태가 아니라 전달 경로로 가른다. 경로를 모르는 차수는 보낼 발주로 세지 않고 저절로 나간다고도 하지 않는다(§24.3). 지금 서버는 오늘 예정인 차수만 읽으므로 이 줄에 맞추는 일이 남았다 |
 | Q08 typed cause+모든 `exception_targets`→item→option→product | R144 차수(무응답·카톡 전달·업로드 사람확인초과), item(품절·필수칸·송장·반영·취소출고), claim의 현재 행동 한 줄 | 같은 action+target 하나, 전체 근거의 상품 합집합·긴급 하나라도 그 줄 전체 긴급. 기존 getDashboard는 예외ID 수를 그대로 사용하며 Home 처리줄 수로 덮어쓰지 않음 |
 | 수집지연 `exceptions.cause_domain=connection/cause_id/read_operation_kind` | 정확 enum `order.collect/claim.read/product.list`; 열린 UNIQUE(seller,connection,readKind), Job opening2/resolving1 근거, execution_scopes.connection_id→checkpoint(scope,operation) | 기존 §12.5 저장을 재사용. 상품에 가짜 귀속 없음·connection×readKind마다 한 줄. Job 성공 한 건/현재시각만으로 전체 수집 complete를 주장하지 않음 |
 | 연결×작업 종류 | 해당 예외의 typed Job 원천→jobs.connection_id/kind. 저장 task는 source job/예외의 결박을 대조 | 원천 없는 기존 예외의 종류를 최근 Job/설정 첫 값으로 추정하거나 backfill/삭제하지 않음. 근거 부족은 coverage 결손으로 기록. 업로드 차수 대상과 판매처 작업 종류 대상을 혼동하지 않음 |
@@ -2321,7 +2323,7 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 | 전달됨→무응답(TRN-PO-12) | 그대로. 재알림은 웹 푸시(§19.10) |
 | 판매자발송대기·방확인대기·링크잠김·링크만료 | 카톡·단발 링크 전제. 1단계 새 행은 진입하지 않음. 기존 행은 원래 의미로 읽고 CHECK 값은 남김(backfill 없음) |
 
-`suppliers.delivery_channel`·`purchase_orders.channel_snapshot`(현재 값 CHECK 없음, schema.sql:6985·6046)에 값 `trade_link`를 쓴다. 기존 행 값은 바꾸지 않는다. 차수 확정·전송 원자성은 DB-TX-06 그대로다. CHECK에서 카톡·링크 값을 빼는 일은 기획 상태기계 확정과 기존 행 처리 규칙이 나온 뒤 별도 migration에서 한다. **구현 차단: 기획 부록 A의 BEH-PO 개정(연결 채널 전이·공급자 발 취소)과 거래 연결 BEH 신설.**
+`suppliers.delivery_channel`·`purchase_orders.channel_snapshot`(값 CHECK 없음)에 값 `trade_link`를 쓴다. 1단계 `channel_snapshot`의 세 값과 뜻은 §24.2가 원본이다. 기존 행 값은 바꾸지 않는다. 차수 확정·전송 원자성은 DB-TX-06 그대로다. CHECK에서 카톡·링크 값을 빼는 일은 기획 상태기계 확정과 기존 행 처리 규칙이 나온 뒤 별도 migration에서 한다. **구현 차단: 기획 부록 A의 BEH-PO 개정(연결 채널 전이·공급자 발 취소)과 거래 연결 BEH 신설.**
 
 ### 19.10 웹 푸시 구독·발송 원장 (T277-106 ⑪, DEC-017 개정)
 
@@ -3108,7 +3110,7 @@ White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**�
 | --- | --- | --- |
 | `so_trade_link_overview` → `TradeConnection.otherSellerName` | 상대의 `sellers.business_name` | 함수 미구현. 만들 때 이 원천을 쓴다 |
 | `PortalAccess.sellerName`, `PortalBatch.sellerName` | 인증된 판매자의 `sellers.business_name` | 서버 미구현. API.md와 openapi.yaml의 `sellers.name` 표기는 풀스택이 고친다 |
-| 왼쪽 메뉴·설정·오늘 발주 요약의 안내 줄 | 자기 `sellers.business_name` | 서버·API 미구현 |
+| 왼쪽 메뉴·설정의 안내 | 자기 `sellers.business_name` | 서버·API 미구현 |
 
 `PortalAccess.sellerName`, `PortalBatch.sellerName`, `TradeConnection.otherSellerName`은 키가 항상 있는 `string | null`이다(풀스택 합의 R199). 모든 곳에서 NULL은 NULL로 돌려준다. `COALESCE(business_name, name)`이나 `users.display_name`으로 대신하지 않는다.
 
@@ -3140,7 +3142,7 @@ White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**�
 - **오류 구분:** 둘 다 23514이므로 제약 이름으로 나눈다. `seller_business_name_required`는 이름이 없어서, `sellers_business_name_check`는 넣은 값이 잘못돼서 거부한 것이다.
 - **적용하지 않는 곳:** 받은 초대 열람과 기존 예약 실행에는 이 확인을 적용하지 않는다.
 
-**예약 발주**는 검사하지 않는다. 보내는 쪽은 잠금 없이 값을 읽고, NULL이면 판매자 이름 줄을 뺀다. 양식의 보내는 사람 칸은 바꾸지 않는다. 막힌 일이 아니므로 공급처별 준비 상태, 준비 판정, 할 일 원인과 집계 어디에도 사업자명을 넣지 않는다. 알리는 곳은 왼쪽 메뉴의 "사업자명 입력하기"와 오늘 발주 요약의 한 줄뿐이며, 요약의 한 줄은 자동으로 나가는 공급처(자체 출고 제외)에 오늘 아직 안 보낸 발주가 있을 때만 그 발주에 든 상품주문 건수와 함께 보인다. 둘 다 `business_name IS NULL`을 읽을 때 계산하고, 별도 표시 열이나 공급처별 상태를 저장하지 않는다.
+**예약 발주**는 검사하지 않는다. 보내는 쪽은 잠금 없이 값을 읽고, NULL이면 판매자 이름 줄을 뺀다. 양식의 보내는 사람 칸은 바꾸지 않는다. 막힌 일이 아니므로 공급처별 준비 상태, 준비 판정, 할 일 원인과 집계 어디에도 사업자명을 넣지 않는다. 알리는 곳은 왼쪽 메뉴의 "사업자명 입력하기"뿐이다. 발주 요약에 건수를 알리는 줄은 두지 않는다(기획 PR #167). `business_name IS NULL`을 읽을 때 계산하고, 별도 표시 열이나 공급처별 상태를 저장하지 않는다.
 
 **비우기는 막는다.** 넣은 사업자명은 바꿀 수만 있고 비울 수 없다(SCR-01, PR #145). 막는 곳은 설정 API다. NULL, 빈 값, 공백만 있는 값을 모두 거부한다. DB는 빈 문자열과 공백만 있는 값은 제약으로 막지만 NULL로 되돌리는 것은 막지 않는다. 탈퇴·파기 때 비워야 할 수 있어 trigger를 두지 않았다.
 
@@ -3703,17 +3705,19 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | `listing_ids` | 비움 | `연결됨`이고 이 옵션으로 가는 활성 규칙이 있는 줄만. 여러 줄이어도 한 건 |
 | 공통 | `category='발주·상품'`, `job_ids`는 비움. 읽기에서 판정한 것은 `urgent=false`, `due_at` NULL이고 보관한 상품에는 만들 수 없음 | 왼쪽과 같음 |
 
-기존 여덟 종류는 전과 같이 예외나 판매 줄이 하나 이상 있어야 하고 `derived_on_read=true`를 쓸 수 없다. `target_key`는 전과 같이 DB가 계산한다.
+`batch`는 예외가 없는 보낼 발주를 `derived_on_read=true`로 담을 수 있다(§24.6). 나머지 기존 일곱 종류는 전과 같이 예외나 판매 줄이 하나 이상 있어야 하고 `derived_on_read=true`를 쓸 수 없다. `target_key`는 전과 같이 DB가 계산한다.
 
 연결 상태가 `발견됨`·`제안있음`·`재확인필요`이거나 활성 규칙이 없는 줄은 `mapping_group`으로 연결 줄마다 한 건이다. 연결됨이고 활성 규칙이 있으면 `sale_option`으로 옵션마다 한 건이다.
 
 **`mapping_group`의 `product_ids`.** 그 줄의 활성 규칙이 가리키는 옵션의 상품만 넣는다. 보관한 상품도 그 줄에 처리할 주문이 걸려 있으면 넣는다. 비우면 연결 안 된 판매로 보이기 때문이다. 활성 규칙이 없으면 비우고 `relation='unlinked_sale'`로 저장한다. 그 줄에 걸린 주문의 `sale_option_id`는 쓰지 않는다. 연결을 해제해도 지난 주문에는 옛 옵션이 남아 있어, 그 값을 쓰면 옛 상품에 할 일이 붙고 나머지 N에서 잘못 빠진다. 옛 상품이 이 snapshot에 있으면 DB는 이것을 막지 못하므로 서버가 지킨다.
 
+**snapshot을 만드는 transaction은 상품을 고치지 않는다.** `archived`는 상품 행을 저장하는 순간의 `products.retired_at`이다. 같은 transaction이 그 뒤에 `retired_at`을 바꾸면 고정된 `archived`와 원본이 갈리고, 그 뒤에 저장하는 할 일은 바뀐 원본으로 검사된다. 다른 transaction의 변경은 같은 MVCC snapshot이라 보이지 않는다. DB가 막지 않으므로 서버가 지킨다.
+
 **보관한 상품의 할 일.** 주문이 걸린 일은 보관해도 남고, 주문이 걸리지 않은 일은 세지 않는다(기획 확정 2026-12-24, 기획 문서는 T236-126).
 
 | 할 일 | 보관한 상품 | 지키는 쪽 |
 | --- | --- | --- |
-| 주문이 걸린 할 일(양식 필수 칸 비어 있음, 매칭 필요, 송장, 취소·반품) | 센다. 그 상품을 `read_snapshot_products`에 `on_sale=false`로 넣고 할 일을 평소 대상으로 저장한다 | 서버. 상품을 넣지 않으면 할 일은 23514로 거부된다 |
+| 주문이 걸린 할 일(보낼 발주, 양식 필수 칸 비어 있음, 매칭 필요, 송장, 취소·반품) | 센다. 그 상품을 `read_snapshot_products`에 `on_sale=false`로 넣고 할 일을 평소 대상으로 저장한다 | 서버. 상품을 넣지 않으면 할 일은 23514로 거부된다 |
 | 읽기에서 판정한 할 일(발주 준비 안 됨, 재고 재확인) | 세지 않는다 | DB가 23514로 거부한다. 검사는 `archived`가 아니라 `products.retired_at`을 키로 찾는다. 같은 transaction의 같은 시점이라 값이 같고, 할 일마다 snapshot의 상품 행을 훑지 않는다 |
 | 예외가 근거인 재고 할 일(안전재고 부족 등), 주문이 걸리지 않은 연결 줄 | 세지 않는다 | 서버. DB는 주문이 걸렸는지 가릴 수 없다 |
 
@@ -3891,25 +3895,36 @@ FROM target t
 <!-- sql:remaining -->
 ```sql
 SELECT CASE WHEN
-    (SELECT count(DISTINCT c.dataset) = 2 AND bool_and(c.state = 'complete')
+    (SELECT count(DISTINCT c.dataset) = 3 AND bool_and(c.state = 'complete')
      FROM read_snapshot_coverage c
-     WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks'))
+     WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks', 'dispatches'))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_products p
                     WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM read_snapshot_dispatches d
+                    WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot AND NOT d.sent AND d.batch_state <> '취소됨'
+                      AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)
+                      AND coalesce(d.channel_snapshot, '') NOT IN ('trade_link', 'manual', 'self'))
   THEN (SELECT count(*) FROM (
           SELECT p.product_id FROM read_snapshot_products p
           WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
           EXCEPT
-          SELECT b.product_id FROM read_snapshot_tasks t
-          CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
-          WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)
+          (SELECT b.product_id FROM read_snapshot_tasks t
+           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
+           WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot
+           UNION ALL
+           SELECT i.product_id FROM read_snapshot_dispatch_items i
+           WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot
+             AND i.batch_id = ANY (ARRAY(SELECT t.target_id FROM read_snapshot_tasks t
+                                         WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot AND t.target_kind = 'batch')))) free)
   END AS remaining
 ```
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
-- 상품이나 할 일을 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
+- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`와, 그 차수로 저장된 상품주문의 상품을 함께 뺀다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
+- 예정일이 오늘이거나 지난 안 보낸 차수 가운데 전달 경로를 모르는 것이 하나라도 있으면 NULL이다. 판매자가 눌러야 하는 발주일 수 있기 때문이다(BR-018). 전달 경로 열이 생기기 전의 snapshot도 이 규칙으로 NULL이 된다.
+- 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
 
 ### 22.8 만료·정리와 권한
@@ -3960,6 +3975,8 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | 발주 준비(§22.6), 판매 중 옵션 7,031개 | 44~113ms | 바꾸지 않음 |
 | 나머지 N(§22.7), snapshot을 만든 직후 | 15초 초과 | 24~28ms |
 | 나머지 N, 통계 있음 | 8.5~11.8초 | 23~30ms |
+
+나머지 N의 값은 보낼 발주를 더하기 전 식으로 잰 것이다. 지금 식의 값은 §24.7에 있다.
 
 - 바꾸기 전은 `fcc3b48`의 식이다. 앞뒤 결과는 이 자료와 HT 시험의 모든 사례에서 양방향 `EXCEPT`로 비교해 차이가 0행이었다.
 - 통계 없음은 상품을 한꺼번에 많이 넣고 자동 분석이 돌기 전이다. 판매 중이 약 4초 걸리므로, 큰 자료를 한꺼번에 넣는 작업은 끝에 그 표들을 `ANALYZE`한다.
@@ -4269,3 +4286,141 @@ TRN-PO-07 사건의 `state_events.reason_code`에 다음 셋 가운데 하나를
 | 이유 값 | `manual`과 `trade_link` 차수의 PO-07 구분. 집계 시험은 T277-115가 맡는다(§19.27.10) |
 | 보존 | 원본 파기 뒤 남는 것, 5년 기록 파기, 판매자 격리 |
 | 성능 | 주문 수집을 대량으로 돌린 시간을 적용 앞뒤로 재고 실행 계획을 적는다 |
+
+## 24. 차수 고정 값, 자체 출고 전이, 보낼 발주 할 일 (T277-140)
+
+### 24.1 입력과 결정
+
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-008, "보낼 발주의 셈"(DEC-046), TRN-PO-30, TRN-ORD-37~39, TRN-CAN-28~30이다(기획 PR #164·#166·#167). 기준 main은 `67510eb`이고 migration은 `20261224020000_self_dispatch.sql`이다. 새 표·인덱스·권한은 없다. 새 함수 두 개는 trigger로만 돌고 어떤 앱 역할도 직접 실행할 수 없다.
+
+| 갈림길 | 고른 안 | 고르지 않은 안과 이유 |
+| --- | --- | --- |
+| snapshot의 전달 경로를 채우는 쪽 | 비우면 DB가 원본으로 채우고, 넣은 값이 다르면 거부 | NOT NULL로 두는 안: migration이 먼저 나가므로 이 열을 모르는 지금 서버의 홈 저장이 모두 실패한다. 비워 두는 안: 새 snapshot의 "확인 안 됨"이 옛 서버 때문인지 가릴 수 없다 |
+| 이 판 전의 snapshot | NULL 그대로 두고 확인 안 됨으로 읽음 | 원본에서 채우는 안: 그때의 값인지 알 수 없다. 길어야 900초 뒤 만료된다 |
+| 자체 출고 판정의 근거 | 지금 배정된 차수의 고정 값 | 공급처의 지금 종류: 카드를 바꾸면 이미 만든 차수의 뜻이 바뀐다 |
+| 자체 출고를 고정하는 시점 | 자체 출고 전용 전이는 발송 확정(frozen_at)한 차수에서만 | `self`는 만들 때부터 고정하는 안: 발송 확정 전에는 바뀔 수 있다는 규칙과 어긋난다 |
+| 값 CHECK·기존 값 이관 | 넣지 않음 | 1단계 전의 값(`portal` 등)이 든 차수가 있다 |
+
+### 24.2 차수에 고정하는 값
+
+| 열 | 고정되는 때 | 거부 |
+| --- | --- | --- |
+| `mode_snapshot` | **차수를 만들 때.** `frozen_at`과 상관없이 바꿀 수 없다 | 23514 "차수 생성 때 고정한 전송 방식 변경 금지" |
+| `supplier_id`, `scheduled_at`, `channel_snapshot`, `template_revision` | 발송 확정(`frozen_at`) 뒤 | 23514 "발송 확정 차수 snapshot 변경 금지"(전과 같음) |
+
+같은 값으로의 UPDATE, 상태 전이, `frozen_at`을 채우는 것은 된다. 공급처의 `send_mode`를 바꿔도 열린 차수의 값은 그대로다.
+
+`channel_snapshot`의 1단계 값은 셋이다.
+
+| 값 | 뜻 |
+| --- | --- |
+| `trade_link` | 연결 거래. 연결된 상대에게 서비스 안에서 보낸다 |
+| `manual` | 판매자가 발주 파일을 받아 직접 전한다 |
+| `self` | 판매자 자체 출고. 보내는 발주가 아니라 출고할 목록이다 |
+
+그 밖의 값은 모두 **확인 안 됨**으로 읽는다. 정상이나 자동으로 보이지 않는다(BR-018). DB는 값의 종류를 검사하지 않는다.
+
+### 24.3 홈 snapshot의 전달 경로
+
+`read_snapshot_dispatches.channel_snapshot text NULL`을 더했다. 읽는 쪽은 아래 식으로 읽는다.
+
+<!-- sql:dispatch-route -->
+```sql
+SELECT d.batch_id,
+       CASE WHEN d.channel_snapshot IN ('trade_link', 'manual', 'self') THEN d.channel_snapshot ELSE 'unknown' END AS route
+FROM read_snapshot_dispatches d
+WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
+```
+
+| 저장하는 값 | 결과 |
+| --- | --- |
+| 비움(이 열을 모르는 서버) | DB가 `purchase_orders.channel_snapshot`으로 채운다 |
+| 원본과 같음 | 저장 |
+| 원본과 다름 | 23514 "현재 차수 전달 경로 불일치" |
+
+그래서 NULL은 이 판 전에 만든 행뿐이다. 저장한 뒤 원본이 바뀌어도 같은 snapshot의 모든 페이지는 같은 값을 본다. 전송 방식(`mode_snapshot`)은 snapshot에 넣지 않았다. 차수를 만들 때부터 고정되므로 원본을 읽어도 값이 바뀌지 않는다.
+
+### 24.4 자체 출고 전이
+
+전이 표에 일곱 쌍을 더했다. 같은 상태 쌍은 하나도 없었다. 어느 차수에서 되는지는 새 trigger `z_self_dispatch`(함수 `so_self_dispatch_guard`)가 가른다.
+
+| 전이 | 상태 쌍 | 되는 차수 |
+| --- | --- | --- |
+| TRN-PO-30 | 전송전확인 → 확인완료 | 발송 확정한 `self`만 |
+| TRN-PO-02·03 | 전송전확인 → 검토대기·전송중 | `self`가 아닌 것만 |
+| TRN-ORD-37·38·39 | 발주대기·출고중지요청·출고중지됨 → 공급사확인 | 발송 확정한 `self`만 |
+| TRN-ORD-29·30 | 출고중지됨·출고중지요청 → 발주전송됨 | 발송 확정한 `self`가 아닌 것만 |
+| TRN-CAN-28 | 감지됨 → 판매자확인필요 | 발송 확정한 `self`만 |
+| TRN-CAN-29·30 | 판매자확인필요 → 취소완료·고객철회됨 | 가르지 않음 |
+
+- **보는 차수:** 그 상품주문이 지금 배정된 차수(`po_assignments`) 하나다. 이행 전이는 배정의 이행도 같아야 한다. 전에 들었던 차수는 보지 않는다. 배정이 없으면 전용 전이는 거부하고, TRN-ORD-29·30은 그 이행이 들었던 차수에 발송 확정한 `self`가 있으면 거부한다.
+- **발송 확정을 요구하는 까닭:** 요구하지 않으면 확인완료가 된 뒤에도 `channel_snapshot`을 바꿀 수 있다(SD05가 그 조건을 뺀 guard에서 재현한다). 그러면 출고할 목록에 오른 주문이 되돌아올 전이를 잃는다.
+- **잠금:** 새 trigger는 이름 순서로 `z_mutation_propagate` 뒤에 돈다. 그 trigger가 상품주문, 차수 순서(§12.1)로 이미 잠갔으므로 새 잠금을 잡지 않는다. 배정을 바꾸는 쪽도 같은 상품주문을 잠그므로 서로 기다리고, 뒤에 온 쪽은 앞 결과로 판정한다.
+
+**서버가 지킬 것**
+
+1. 상태와 `frozen_at`을 한 UPDATE로 바꾸거나 `frozen_at`을 먼저 채운다.
+2. TRN-PO-30을 TRN-ORD-37보다 먼저 한다.
+3. 자체 출고 공급처에 발주 양식이 등록돼 있으면 확정할 때 양식 snapshot(`template_snapshot_id`)이 있어야 한다. 없으면 23514 "동결 차수/양식판/날짜 snapshot 불일치"다.
+4. TRN-CAN-28 전에 송장을 넣지 않았는지 확인한다. DB는 전달 경로와 발송 확정만 본다.
+
+**아직 막지 않는 것.** 아래는 지금 DB가 모두 받아들인다. 고치는 일은 후속 작업이다.
+
+| 경로 | 재현 순서 |
+| --- | --- |
+| 발송 확정 없이 보낸 차수가 나중에 `self`가 됨 | `manual` 차수를 `frozen_at` 없이 TRN-PO-01 → TRN-PO-03, 주문은 TRN-ORD-08 → `channel_snapshot='self'`로 UPDATE → `frozen_at`을 채움 → 주문의 TRN-ORD-12 → TRN-ORD-38까지 통과 |
+| `self`가 된 차수가 전송중으로 감 | `manual` 차수를 TRN-PO-01 → TRN-PO-02(검토대기) → `channel_snapshot='self'`로 UPDATE → TRN-PO-04(검토대기 → 전송중) 통과 |
+| 자체 출고 주문의 TRN-CAN-03·20·23 | 출고할 목록에 오른 `self` 주문에서 취소가 `출고확인중`(03·20)이나 `판매자전달대기`(23)로 감. 기획은 TRN-CAN-28로만 가라고 한다 |
+
+### 24.5 발주전송됨을 거치지 않는 것의 영향
+
+자체 출고는 `발주전송됨` 사건, `delivered_at`, `confirmed_at`이 없다. 차수·이행의 상태나 전송·전달 값을 읽는 DB 함수를 모두 확인했다.
+
+| 함수 | 읽는 것 | 결론 |
+| --- | --- | --- |
+| `so_unmatched_cancel_event`(TRN-ORD-34) | `발주전송됨`·`발송처리완료` 사건, 전달 시각 | **고침.** 자체 출고로 나갔던 주문을 보낸 적 없는 주문으로 판정했다. TRN-ORD-37 사건과, 이행이 든 차수의 TRN-PO-30 사건을 전송 이력에 더했다 |
+| `so_batch_facts` | `delivered_at`·`confirmed_at`이 있을 때 그 사건 | 그대로. TRN-PO-30은 두 값을 비워 둔다. `confirmed_at`을 넣으면 TRN-PO-11·13 사건이 없어 거부된다. 확인완료가 된 시각은 TRN-PO-30 사건의 `occurred_at`이다 |
+| `so_read_deadline_event` | `전달됨` 사건, TRN-PO-11·13 | 그대로. 두 가지 모두 생기지 않는다 |
+| `so_read_snapshot_guard` | `delivered_at`으로 `sent` | 그대로. 자체 출고는 확인완료 뒤에도 `sent=false`다. 읽는 쪽이 전달 경로로 뺀다(§18.4 Q06) |
+| `so_terminal_integrity`, `so_terminal_integrity_trigger` | `발송처리완료`·`이행중단` 사건과 시각 | 그대로. 자체 출고도 송장 뒤에는 같은 길이다. TRN-CAN-29는 같은 transaction에 이행중단이 있어야 한다 |
+| `so_template_binding_guard`, `so_freeze_guard`, `so_template_exclusion_guard`, `so_template_snapshot_guard`, `so_create_batch_template_snapshot` | `frozen_at` | 그대로. 발송 확정을 하므로 외부 발주와 같은 규칙이 걸린다 |
+| `so_refresh_order_retention`, `so_retention_source_evidence`, `so_purge_pii`, `so_purge_record_primitive`, `so_recipient_retention_guard` | `dispatched_confirmed_at`, `stopped_at` | 그대로. 전송 상태를 보지 않는다 |
+| `so_job_input_complete`, `so_preview_valid`, `so_relational_guard`, `so_template_snapshot_complete`, `so_mutation_targets` | 차수의 소속과 판 | 그대로. 상태를 보지 않는다 |
+
+### 24.6 예외가 없는 발주서 할 일
+
+보낼 발주(판매자가 눌러야 나가는 발주)는 예외 행이 없다. `target_kind='batch'`에 `derived_on_read=true`를 허용했다. 차수 하나가 한 건이다.
+
+| 규칙 | 거부 |
+| --- | --- |
+| `self` 차수는 근거가 예외여도 발주 할 일로 담지 않는다 | 23514 "자체 출고 차수의 발주 할 일 금지" |
+| 읽기에서 판정한 발주는 전달 경로가 `trade_link`나 `manual`이어야 한다 | 23514 "전달 경로를 확인한 차수만 보낼 발주로 저장" |
+| 이미 전달했거나 취소한 차수는 보낼 발주가 아니다 | 23514 "이미 보냈거나 취소한 차수의 보낼 발주 금지" |
+| 그 차수에 지금 배정된 상품주문의 상품을 `product_ids`에 모두 넣는다 | 23514 "보낼 발주에 든 상품 누락" |
+
+- 긴급과 기한을 가질 수 있고, 보관한 상품이 들어 있어도 담는다. 상품·판매 옵션의 읽기 판정 규칙(§22.3)은 그대로다.
+- `product_ids`는 나머지 N에서 뺄 상품이다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
+- 예외가 근거인 기존 발주 할 일(무응답 등)은 옛 전달 경로여도 전과 같이 담는다.
+- **서버가 판정할 것:** 저절로 나갈 발주(자동)는 할 일이 아니므로 넣지 않는다. 예정일이 내일 이후이거나 주문이 없는 차수도 넣지 않는다. 경로를 모르는 차수가 있으면 `tasks`의 확인 범위를 `partial`로 둔다. DB는 이 네 가지를 막지 않는다.
+
+### 24.8 적용 순서와 되돌리기
+
+1. migration을 먼저 적용한다. 지금 서버는 새 열을 모른 채 그대로 저장하고 DB가 값을 채운다. 단, `mode_snapshot`을 바꾸는 코드가 있으면 그때부터 실패한다. 지금 서버에는 없다.
+2. 서버가 전달 경로를 읽고, 새 전이와 발주 할 일을 쓰기 시작한다. 발주 할 일의 `derived_on_read=true`를 읽지 못하는 서버가 남아 있지 않은지 먼저 확인한다(§22.9의 3번과 같은 까닭).
+
+`claims`, `fulfillment_runs`, `purchase_orders`에는 쓰기를 막는 잠금이, 홈 snapshot 표 두 개에는 읽기도 막는 잠금이 짧게 걸린다. `lock_timeout`은 5초이고 실패하면 적용된 것 없이 되돌아가므로 다시 실행한다.
+
+**되돌리기 메모**
+
+- 새 기능을 쓰지 않으면 DB를 그대로 두고 서버만 되돌린다. 옛 서버는 이 판에서 동작한다.
+- down은 다음이 하나라도 있으면 55000으로 거부한다: 새 전이 일곱 개의 사건, `derived_on_read=true`인 발주 할 일. 사건은 지우지 않으므로 자체 출고를 한 번이라도 쓴 뒤에는 앞으로 고치는 방식만 된다.
+- down은 `read_snapshot_dispatches.channel_snapshot`을 잃는다. 길어야 900초짜리 사본이고 원본은 그대로다. down 뒤에는 열린 차수의 `mode_snapshot`을 다시 바꿀 수 있다.
+- 운영 DB에는 적용하지 않았다.
+
+### 24.9 시험과 남은 것
+
+`packages/db/scripts/verify-self-dispatch.ts`(SD01~SD11, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이에서 거부가 사라지는지 본다. §22.7과 §24.3의 SQL은 이 문서에서 읽어 그대로 실행한다.
+
+- 서버·API 구현과 화면은 이 판에 없다. §24.4의 "서버가 지킬 것"과 §24.6의 "서버가 판정할 것"은 시험하지 않았다.
+- 지금 서버의 홈 조회는 오늘 예정 차수만 읽고 자체 출고를 가리지 않는다(§18.4 Q06).
+- TRN-CAN-31, TRN-PO-31~34, TRN-ORD-35·36은 `so_transition_rules`에 없다. PO-33·34는 §23의 계약만 있고 T277-157이 더한다.
