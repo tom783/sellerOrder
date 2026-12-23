@@ -41,6 +41,7 @@ describe("T277-162 초대 확인 계약 구조", () => {
     for (const op of operations) {
       expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }, { SignupSession: [], SignupCsrf: [] }]);
       expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+      expect(op["x-idempotency"]).toEqual({ required: true, scope: "authenticated_user + invitation + key", differentActionConflict: "IDEMPOTENCY_KEY_REUSED", codeComparedOnReplay: false, correctedCodeRequiresNewKey: true });
       expect(op.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/TradeInvitationAccept");
       const g = op["x-invitation-guards"];
       expect(g.precedence.slice(0, 7)).toEqual(["current_session", "token_lookup_and_invitation_lock", "idempotency_replay_or_conflict", "terminal_state", "deadline_after_lock", "self_invitation", "confirmation_code"]);
@@ -49,7 +50,7 @@ describe("T277-162 초대 확인 계약 구조", () => {
       expect(g.failureCounter).toEqual({ scope: "invitation", operations: ["verify", "accept", "reject"], threshold: 5, includeSignupSession: true, errorResultCommitted: true, receiptCreated: true });
       expect(g.failureReplay).toEqual({ remaining: "original_response", example: { first: 4, next_key: 3, first_key_replayed: 4 }, recalculateAfterLock: false, replayAfterTerminal: true });
       expect(g.concurrency).toEqual({ lock: "invitation_for_update", firstCommittedWins: true, losingRequestIncrements: false, selfFirstLeavesInvitationUnchanged: true });
-      expect(g).toMatchObject({ signupSessionHasSeller: false, revokedByWithdrawalResponse: "same_as_revoked", terminalResponse: { status: 409, code: "INVALID_TRANSITION" }, storedExpiredResponse: { state: "초대만료", status: 410, code: "LINK_EXPIRED", mutation: false, createReceipt: false }, wrongCode: { status: 422, code: "VALIDATION_FAILED", commitFailureCount: true, remainingHeader: "X-Confirmation-Attempts-Remaining" }, fifthWrongCode: { status: 409, code: "INVALID_TRANSITION", commitFailureCount: true }, failedReplayAuthority: "current_session", replayComparesCode: false });
+      expect(g).toMatchObject({ tokenMustMatchPathInvitation: true, tokenOrPathMismatch: { status: 404, code: "NOT_FOUND", mutation: false, createReceipt: false }, signupSessionHasSeller: false, revokedByWithdrawalResponse: "same_as_revoked", terminalResponse: { status: 409, code: "INVALID_TRANSITION" }, storedExpiredResponse: { state: "초대만료", status: 410, code: "LINK_EXPIRED", mutation: false, createReceipt: false }, wrongCode: { status: 422, code: "VALIDATION_FAILED", commitFailureCount: true, remainingHeader: "X-Confirmation-Attempts-Remaining" }, fifthWrongCode: { status: 409, code: "INVALID_TRANSITION", commitFailureCount: true }, failedReplayAuthority: "current_session", replayComparesCode: false });
       expect(op["x-implementation-blockers"].map((item: { task: string }) => item.task)).toEqual(["T277-165", "T277-144"]);
       expect(op["x-error-codes"]["409"]).toContain("TRADE_INVITATION_SELF");
       expect(op["x-error-codes"]["422"]).toContain("VALIDATION_FAILED");

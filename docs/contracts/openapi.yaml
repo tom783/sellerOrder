@@ -21147,7 +21147,7 @@ paths:
       summary: 거래 초대 확인 코드 검증
       description: >-
         가입 전 세션도 토큰과 여섯 자리 코드를 제출해 확인할 수 있다. 유효하면 초대한 판매자의 사업자명만 돌려주며 확인 성공은 저장하지 않는다.
-        로그인, 초대 행 잠금, 접수 재생, 종결·기한, 자기 초대, 코드 비교 순서다. 자기 초대는 코드 비교나 대표 검사 없이 409이며 변경과 접수가 없다.
+        로그인, 토큰과 경로가 일치하는 초대 행 잠금, 접수 재생, 종결·기한, 자기 초대, 코드 비교 순서다. 일치하는 대상이 없으면 404다. 자기 초대는 코드 비교나 대표 검사 없이 409이며 변경과 접수가 없다.
         다른 사용자의 오답은 수락·거절과 공유 횟수를 올리고 오류와 함께 커밋한다. 만든 판매자는 SELF를 받지만 다른 사용자에게는 자기 초대 갈래를 알리지 않는다. R270 재생은 최초 남은 횟수를 보존하며 탈퇴로 닫힌 초대는 일반 회수와 같다.
         T277-165의 저장 계약 개정과 T277-144 저장 구현 및 동작 시험이 선행이다.
       security: [{SellerSession: [], SellerCsrf: []}, {SignupSession: [], SignupCsrf: []}]
@@ -21178,6 +21178,8 @@ paths:
       x-invitation-guards:
         eligibleState: 초대대기
         selfInvitation: {status: 409, code: TRADE_INVITATION_SELF, codeCompared: false, ownerRequired: false, mutation: false, failureCountChanged: false, createReceipt: false, repeat: reevaluate_current_state, omitted: [confirmationCodeMatch, remainingAttempts, inviterName]}
+        tokenMustMatchPathInvitation: true
+        tokenOrPathMismatch: {status: 404, code: NOT_FOUND, mutation: false, createReceipt: false}
         signupSessionHasSeller: false
         revokedByWithdrawalResponse: same_as_revoked
         failureCounter: {scope: invitation, operations: [verify, accept, reject], threshold: 5, includeSignupSession: true, errorResultCommitted: true, receiptCreated: true}
@@ -21245,7 +21247,7 @@ paths:
       operationId: rejectTradeInvitation
       summary: 받은 초대 거절
       description: >-
-        로그인 후 토큰으로 초대 행을 잠그고 같은 키 접수, 종결과 기한, 자기 초대를 순서대로 판정한다.
+        로그인 후 토큰으로 경로의 초대와 일치하는 행을 잠그고 같은 키 접수, 종결과 기한, 자기 초대를 순서대로 판정한다. 토큰과 경로가 다르면 404다.
         자기 초대는 코드·대표 여부를 보지 않고 409이며 변경이나 접수가 없다. 다른 사용자는 확인 코드를 비교하고 실패 횟수를 확인·수락과 공유한다.
         거절에는 가입 완료 판매자의 현재 대표가 필요하며 사업자명과 거절 사유는 필요 없다. 재생·경합과 최초 오답의 남은 횟수는 R270과 T277-162를 따른다.
         탈퇴로 거둔 초대도 일반 회수와 동일하게 답한다. T277-165 문서 및 T277-144 저장 구현이 선행이다.
@@ -21278,6 +21280,8 @@ paths:
       x-invitation-guards:
         eligibleState: 초대대기
         selfInvitation: {status: 409, code: TRADE_INVITATION_SELF, codeCompared: false, ownerRequired: false, mutation: false, failureCountChanged: false, createReceipt: false, repeat: reevaluate_current_state, omitted: [confirmationCodeMatch, remainingAttempts, inviterName]}
+        tokenMustMatchPathInvitation: true
+        tokenOrPathMismatch: {status: 404, code: NOT_FOUND, mutation: false, createReceipt: false}
         signupSessionHasSeller: false
         revokedByWithdrawalResponse: same_as_revoked
         failureCounter: {scope: invitation, operations: [verify, accept, reject], threshold: 5, includeSignupSession: true, errorResultCommitted: true, receiptCreated: true}
@@ -21346,7 +21350,7 @@ paths:
       operationId: acceptTradeInvitation
       summary: 현재 판매자 대표가 토큰과 확인 코드로 수락
       description: >-
-        로그인 후 토큰으로 초대 행을 잠그고 같은 키 접수, 종결과 기한, 자기 초대를 순서대로 판정한다.
+        로그인 후 토큰으로 경로의 초대와 일치하는 행을 잠그고 같은 키 접수, 종결과 기한, 자기 초대를 순서대로 판정한다. 토큰과 경로가 다르면 404다.
         자기 초대는 코드·대표 여부를 보지 않고 409이며 변경이나 접수가 없다. 그 밖에는 코드를 비교하고 수락에는 가입 완료 판매자의 대표, 사업자명과 같은 방향의 활성 연결 부재가 필요하다.
         확인·수락·거절의 실패 횟수와 재생은 R270을 따른다. 탈퇴로 거둔 초대도 일반 회수와 동일하게 답한다. T277-165 문서 및 T277-144 저장 구현이 선행이다.
       x-implementation-blockers:
@@ -21362,6 +21366,8 @@ paths:
       x-invitation-guards:
         eligibleState: 초대대기
         selfInvitation: {status: 409, code: TRADE_INVITATION_SELF, codeCompared: false, ownerRequired: false, mutation: false, failureCountChanged: false, createReceipt: false, repeat: reevaluate_current_state, omitted: [confirmationCodeMatch, remainingAttempts, inviterName]}
+        tokenMustMatchPathInvitation: true
+        tokenOrPathMismatch: {status: 404, code: NOT_FOUND, mutation: false, createReceipt: false}
         signupSessionHasSeller: false
         revokedByWithdrawalResponse: same_as_revoked
         failureCounter: {scope: invitation, operations: [verify, accept, reject], threshold: 5, includeSignupSession: true, errorResultCommitted: true, receiptCreated: true}
