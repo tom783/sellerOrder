@@ -55,8 +55,55 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(valid(value), JSON.stringify(valid.errors?.slice(0, 3))).toBe(true);
       expect((await get(path, "")).status).toBe(401); expect((await get(`${path}${path.includes("?") ? "&" : "?"}q=금지`)).status).toBe(400);
     }
-    expect((await get("/home/tasks")).status).toBe(400);
     expect((await get("/home/product-sales?from=2026-01-01T00:00:00Z")).status).toBe(400);
+  });
+  it("필터 생략은 전체 범위 선택과 같은 긴급·남은 할 일을 페이지 경계까지 반환한다", async () => {
+    const s = await summary();
+    const base = `/home/tasks?homeSnapshot=${s.snapshot}&limit=1`;
+    const urgent = await body<S["HomeTaskPage"]>(`${base}&filter=urgent`);
+    const remaining = await body<S["HomeTaskPage"]>(`${base}&filter=remaining_todos`);
+    expect(urgent.total.value).toBe(1); expect(remaining.total.value).toBe(1);
+    expect(urgent.items.every(row => row.urgent)).toBe(true);
+    expect(remaining.items.every(row => !row.urgent)).toBe(true);
+    expect(new Set([...urgent.items, ...remaining.items].map(row => row.id)).size).toBe(2);
+    const first = await body<S["HomeTaskPage"]>(base);
+    const explicit = await body<S["HomeTaskPage"]>(`${base}&scope=all`);
+    expect(first.filter).toBe("all"); expect(first.total.value).toBe(s.urgent.value! + s.remainingTodos.value!);
+    expect(first.items).toEqual(urgent.items); expect(first.hasMore).toBe(true);
+    expect({ ...first, nextCursor: null }).toEqual({ ...explicit, nextCursor: null });
+    const next = await body<S["HomeTaskPage"]>(`${base}&scope=all&cursor=${first.nextCursor}`);
+    const explicitNext = await body<S["HomeTaskPage"]>(`${base}&cursor=${explicit.nextCursor}`);
+    expect(next).toEqual(explicitNext);
+    expect(next.items).toEqual(remaining.items); expect(next.total).toEqual(first.total);
+    expect(next.hasMore).toBe(false); expect(next.nextCursor).toBeNull();
+    const category = encodeURIComponent(urgent.items[0]!.category);
+    const categorized = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&category=${category}`);
+    expect(categorized.items).toEqual([...urgent.items, ...remaining.items].filter(row => row.category === urgent.items[0]!.category));
+    const unrelated = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&scope=unrelated`);
+    expect(unrelated.items).toEqual([...urgent.items, ...remaining.items].filter(row => row.relation === "unrelated"));
+    expect(homeTaskPageSchema.safeParse(first).success).toBe(true);
+    const valid = validator.compile({ $ref: "https://sellerorder.invalid/home-http#/components/schemas/HomeTaskPage" });
+    expect(valid(first), JSON.stringify(valid.errors?.slice(0, 3))).toBe(true);
+    const otherSnapshot = await summary();
+    for (const path of [`${base}&filter=urgent&cursor=${first.nextCursor}`,
+      `${base}&scope=unrelated&cursor=${first.nextCursor}`,
+      `${base}&category=송장&cursor=${first.nextCursor}`,
+      `/home/tasks?homeSnapshot=${otherSnapshot.snapshot}&limit=1&cursor=${first.nextCursor}`]) {
+      const response = await get(path);
+      expect(response.status).toBe(400); expect((await response.json()).code).toBe("INVALID_CURSOR");
+    }
+    for (const filter of ["", "all", "today_dispatch", "invalid"]) {
+      const response = await get(`${base}&filter=${filter}`);
+      expect(response.status).toBe(400);
+      expect((await response.json()).code).toBe("BAD_REQUEST");
+    }
+  });
+  it("전체 조회에서 미수집은 확인된 0건이 아니다", async () => {
+    const remote = await pg.owner("미수집 전체 할 일 판매자");
+    const page = await body<S["HomeTaskPage"]>("/home/tasks", remote.token);
+    expect(page.filter).toBe("all"); expect(page.coverage).toBe("uncollected");
+    expect(page.total.state).toBe("uncollected"); expect(page.total.value).toBeNull();
+    expect(page.items).toEqual([]); expect(page.nextCursor).toBeNull();
   });
   it("긴급 근거 중복과 여러 필수 칸을 한 처리 줄로 세고 기존 예외 ID 수를 보존한다", async () => {
     const s = await summary(); expect(s.urgent.value).toBe(1); expect(s.remainingTodos.value).toBe(1);
@@ -154,6 +201,11 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       const observed = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${gap.snapshot}`, remote.token);
       expect(observed.items).toHaveLength(2); expect(observed.total.value).toBeNull();
       expect(observed.items.every(row => row.processingAction === "collection_retry")).toBe(true);
+      const all = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${gap.snapshot}&limit=1`, remote.token);
+      const allNext = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${gap.snapshot}&limit=1&cursor=${all.nextCursor}`, remote.token);
+      expect(all.filter).toBe("all"); expect(all.coverage).toBe("partial"); expect(all.total.state).toBe("uncollected");
+      expect(all.total.value).toBeNull(); expect(allNext.total).toEqual(all.total);
+      expect([...all.items, ...allNext.items]).toEqual(observed.items);
     }
 
   });
