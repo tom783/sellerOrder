@@ -3398,6 +3398,9 @@ BEGIN
   ELSIF TG_TABLE_NAME='platform_control' THEN
     IF NEW.recovery_epoch<OLD.recovery_epoch THEN RAISE EXCEPTION '복구 세대 감소 금지' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='purchase_orders' THEN
+    -- 전송 방식은 차수를 만들 때 정한다. 나머지 값과 달리 발송 확정 전에도 바꾸지 않는다.
+    IF NEW.mode_snapshot IS DISTINCT FROM OLD.mode_snapshot THEN
+      RAISE EXCEPTION '차수 생성 때 고정한 전송 방식 변경 금지' USING ERRCODE='23514'; END IF;
     IF OLD.frozen_at IS NOT NULL AND (NEW.supplier_id,NEW.scheduled_at,NEW.channel_snapshot,NEW.mode_snapshot,NEW.template_revision,NEW.frozen_at) IS DISTINCT FROM (OLD.supplier_id,OLD.scheduled_at,OLD.channel_snapshot,OLD.mode_snapshot,OLD.template_revision,OLD.frozen_at) THEN
       RAISE EXCEPTION '발송 확정 차수 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='mapping_rules' THEN
@@ -19155,4 +19158,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261219040000'),
     ('20261219050000'),
     ('20261223010000'),
-    ('20261224010000');
+    ('20261224010000'),
+    ('20261224020000');

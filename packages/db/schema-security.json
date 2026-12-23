@@ -67,6 +67,10 @@
     {
       "file": "20261224010000_home_snapshot_targets.sql",
       "sha256": "ea63cc4f4648cbfbc2983e20eb729fbda49c43194cd5165b0f52c72c4927e360"
+    },
+    {
+      "file": "20261224020000_self_dispatch.sql",
+      "sha256": "d311a716427439c13b34be236d3ad50758262f2760de35e1f2a7cbc756941ac6"
     }
   ],
   "schema": [
