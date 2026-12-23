@@ -126,6 +126,64 @@ export class OwnerApi {
     return this.read(request, "listListingConnectionRows", (context, query) => this.reads.listConnectionRows(context, query));
   }
 
+  private async supplierItemScope(context: TenantContext, salesOptionId: string, supplierId: string) {
+    if (!z.uuid().safeParse(salesOptionId).success || !z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
+    const option = await context.tx.selectFrom("sale_options").select(["id", "product_id", "mutation_revision"])
+      .where("seller_id", "=", context.sellerId).where("id", "=", salesOptionId).executeTakeFirst();
+    const supplier = await context.tx.selectFrom("suppliers").select("id")
+      .where("seller_id", "=", context.sellerId).where("id", "=", supplierId).executeTakeFirst();
+    if (!option || !supplier) throw new ApiError("NOT_FOUND");
+    return option;
+  }
+
+  async getSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const value = await this.authenticated(request, ownerCredential(request), false, async context => {
+        if (!z.uuid().safeParse(salesOptionId).success || !z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
+        const item = await context.tx.selectFrom("sale_options as o")
+          .innerJoin("suppliers as s", join => join.on("s.id", "=", supplierId).onRef("s.seller_id", "=", "o.seller_id"))
+          .leftJoin("sale_option_supplier_items as i", join => join.onRef("i.seller_id", "=", "o.seller_id")
+            .onRef("i.sale_option_id", "=", "o.id").onRef("i.supplier_id", "=", "s.id"))
+          .select(["o.mutation_revision", "i.item_name", "i.confirmed_at"])
+          .where("o.seller_id", "=", context.sellerId).where("o.id", "=", salesOptionId).executeTakeFirst();
+        if (!item) throw new ApiError("NOT_FOUND");
+        return { salesOptionId, supplierId, optionRevision: Number(item.mutation_revision), itemName: item.item_name,
+          confirmedAt: item.confirmed_at?.toISOString() ?? null };
+      });
+      return jsonResponse(value, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async saveSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
+    return this.command(request, {
+      operationId: "saveSupplierItemName", schema: z.strictObject({ itemName: z.string().regex(/\S/u) }),
+      authorize: async context => { await this.supplierItemScope(context, salesOptionId, supplierId); },
+      effect: async (context, input) => {
+        const expected = expectedRevision(request.headers.get("x-expected-revision"));
+        const option = await this.supplierItemScope(context, salesOptionId, supplierId);
+        await sql`select so_lock_mutation_roots(ARRAY['suppliers','products','sale_options'], ARRAY[${supplierId}::uuid,${option.product_id}::uuid,${salesOptionId}::uuid])`.execute(context.tx);
+        const current = await context.tx.selectFrom("sale_options as o").innerJoin("products as p", "p.id", "o.product_id")
+          .select(["o.mutation_revision", "o.product_id", "o.supplier_override_id", "p.default_supplier_id"])
+          .where("o.seller_id", "=", context.sellerId).where("o.id", "=", salesOptionId).executeTakeFirstOrThrow();
+        if (current.mutation_revision !== expected) throw new ApiError("VERSION_CONFLICT", { currentRevision: Number(current.mutation_revision) });
+        if (current.product_id !== option.product_id) throw new ApiError("VERSION_CONFLICT", { currentRevision: Number(current.mutation_revision) });
+        if ((current.supplier_override_id ?? current.default_supplier_id) !== supplierId) throw new ApiError("PREFLIGHT_FAILED");
+        await sql`select so_set_supplier_item_name(${salesOptionId}::uuid,${supplierId}::uuid,${expected}::bigint,${input.itemName})`.execute(context.tx);
+        const saved = await context.tx.selectFrom("sale_options as o")
+          .innerJoin("sale_option_supplier_items as i", join => join.onRef("i.sale_option_id", "=", "o.id").onRef("i.seller_id", "=", "o.seller_id"))
+          .select(["o.mutation_revision", "i.confirmed_at"]).where("o.seller_id", "=", context.sellerId)
+          .where("o.id", "=", salesOptionId).where("i.supplier_id", "=", supplierId).executeTakeFirstOrThrow();
+        return { httpStatus: 200, resourceId: salesOptionId, jobIds: [], errors: [], state: "succeeded",
+          resultRevision: Number(saved.mutation_revision), confirmedAt: saved.confirmed_at.toISOString() };
+      },
+      project: async (_context, reference, input) => {
+        if (reference.resultRevision === undefined || reference.confirmedAt === undefined) throw new Error("품목명 결과 참조가 없습니다.");
+        return { salesOptionId, supplierId, itemName: input.itemName, optionRevision: reference.resultRevision, confirmedAt: reference.confirmedAt };
+      },
+    });
+  }
+
   private async supplier(context: TenantContext, supplierId: string) {
     if (!z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
     const supplier = await context.tx.selectFrom("suppliers").select(["id", "mutation_revision", "template_asset_id", "current_template_version_id"])
