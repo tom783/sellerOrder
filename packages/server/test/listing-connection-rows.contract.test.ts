@@ -292,6 +292,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
     compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
+    // T277-162의 신규 확인 경로와 오류·성공 schema는 별도 구조 시험에서 검증한다.
+    delete compatible.paths["/trade-invitations/{invitationId}/verify"];
+    delete compatible.components.schemas.TradeInvitationVerified;
+    delete compatible.components.schemas.TradeInvitationProblem;
+    delete compatible.components.schemas.TradeInvitationLookupProblem;
+    delete compatible.components.responses.TradeInvitationError404;
+    delete compatible.components.responses.TradeInvitationError410;
+    delete compatible.components.responses.TradeInvitationError409;
     // T277-164의 File 변경은 별도 계약 시험으로 검증하고 이전 wire 해시는 이전 File로 대조한다.
     const fileBefore = JSON.parse(readFileSync(new URL("./fixtures/file-inspection-before.json", import.meta.url), "utf8"));
     expect(fileBefore.source).toBe("79534a680815b995617183e492546f5883414821");
