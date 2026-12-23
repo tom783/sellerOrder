@@ -1,10 +1,11 @@
 # P3 기능 구현 계획 — 모듈 순서·담당·PR 단위
 
-> 작업 T277-31 · 작성 개발 총괄 · 2026-12-14 · 판 `p3-plan-4`(2026-12-24, T277-139) · 이전 판은 [`934eef7`의 `p3-plan-3`](https://github.com/tom783/sellerOrder/blob/934eef7/docs/tech/P3_PLAN.md)
+> 작업 T277-31 · 작성 개발 총괄 · 2026-12-14 · 판 `p3-plan-5`(2026-12-24, T277-149) · 이전 판은 [`9ddc017`의 `p3-plan-4`](https://github.com/tom783/sellerOrder/blob/9ddc017/docs/tech/P3_PLAN.md)
 > 입력 기준: main `f0efd948fe8852ad869f4c0ede143a2fa1c73c24`의 [SERVICE_SPEC](../SERVICE_SPEC.md)(r7, 0절 로컬 운영 기간·6절 SCR·3절 BEH·부록 B SCN), [TECH_SPEC](TECH_SPEC.md)(P2 수렴판, INFRA draft-5 반영), [DB 계약](../contracts/DB.md) `0.1.0-draft.6`(§10·§11.2.2-d G09-A~L·§11.3 GAP), [API 계약](../contracts/API.md) `0.1.0-draft.3`·[openapi.yaml](../contracts/openapi.yaml), [Figma 확정 흐름 01~06 인계](../../03_outputs/T236-63/개발-인계.md), [CORE_VALUE](../CORE_VALUE.md).
 > 이 문서는 **순서·의존·담당·PR 단위·완료 기준**만 정한다. 정책·상태 전이·계약을 바꾸지 않는다. 빠진 계약은 "선행 잔여"로 적기만 하고 각 소유자가 고친다. 추정 일정은 넣지 않는다.
 > **T277-133 정렬(2026-12-24, 기준 `origin/main` `b136db4`):** 1단계 범위를 DEC-017·041·043·044와 화면 개발 시작 조건([SERVICE_SPEC 0절](../SERVICE_SPEC.md#0-범위와-확정-상태))에 맞췄다. 바뀐 모듈과 이유는 [12절](#12-바뀐-기록)에 있다. 이미 병합된 일의 완료 여부는 이 표에서 판정하지 않는다. 상태는 작업 원장이 원본이다(4-12의 "끝난 것과 남은 것" 표만 T277-138이 main `b767298`에서 확인한 값이다). 위 입력 기준의 계약 판은 작성 때 값이며, 각 구현 PR은 병합된 최신 계약판을 적는다.
 > **T277-139 정렬(2026-12-24, 기준 `origin/main` `934eef7`):** 오너가 Mac 실행기와 "AI로 채우기"를 다음 버전으로 미뤘다(DEC-045, SERVICE_SPEC 0절). M4와 RUN 모듈을 모두 1단계에서 뺐다. DB migration 순서에 T277-140을 넣고, 새로 생긴 원장 작업과 기획 답이 나온 미정 줄을 적었다.
+> **T277-149 정렬(2026-12-24, 기준 `origin/main` `4ab97b9`):** 기획 [#164](https://github.com/tom783/sellerOrder/pull/164)(거래 연결과 개발 질문 답)와 [#166](https://github.com/tom783/sellerOrder/pull/166)(보낼 발주, DEC-046)이 병합된 것을 반영했다. 홈의 셈과 누른 순간의 확인을 맡는 작업과 openapi를 바꾸는 순서는 [4-13](#4-13-홈의-보낼-발주와-누른-순간의-확인-openapi-순서)에 있다.
 
 ## 0. 한 장 요약
 
@@ -15,7 +16,7 @@
 5. 한 PR은 **한 operation 묶음 또는 한 Job 종류**와 그 시험만 담는다. 계약(API·DB)이 바뀌면 구현 PR보다 **먼저 별도 PR**로 넣는다.
 6. 모든 PR의 공통 완료 기준: CI 7잡 녹색·run `headSha` = PR head(CI_PLAN 4-1 G1~G3), 해당 SCN 시험 통과, 화면 PR은 끝 점검 한 줄+캡처. 병합은 개발 총괄.
 7. **화면 개발은 디자인 결정표([DESIGN.md](../../DESIGN.md)) 전부가 `확정`된 뒤 한꺼번에 시작한다**(판매자 홈도 같음, 오너 2026-12-24). 지금 상태는 [DESIGN.md 결정표](../../DESIGN.md#결정표)를 본다. 그때까지 서버와 데이터 PR만 연다(2-1).
-8. 발주 양식(FRM)·재고(INV)·공급 상품 연결(SPL)·자동 발주 전환(AUT)·송금(REM)의 모듈과 DB migration을 여는 순서는 [4-12](#4-12-발주-양식재고공급-상품-연결자동-전환송금-frm-inv-spl-aut-rem)에 있다.
+8. 발주 양식(FRM)·재고(INV)·공급 상품 연결(SPL)·자동 발주 전환(AUT)·송금(REM)의 모듈과 DB migration을 여는 순서는 [4-12](#4-12-발주-양식재고공급-상품-연결자동-전환송금-frm-inv-spl-aut-rem)에 있다. openapi를 바꾸는 순서와 홈의 보낼 발주는 [4-13](#4-13-홈의-보낼-발주와-누른-순간의-확인-openapi-순서)에 있다.
 
 ## 1. 원칙 (계획이 지키는 것)
 
@@ -123,7 +124,7 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 
 - **PR 크기:** 한 PR = 한 operation 묶음(같은 화면·같은 상태 축) 또는 한 Job 종류 + 그 시험. 생성 파일(타입·스냅샷) 제외 검토 분량이 한 번에 읽을 수 있는 정도. 넘치면 "읽기 → 쓰기 → 화면"으로 쪼갠다.
 - **계약 먼저:** API 표현이 바뀌면 `api-contract`로 API.md·openapi.yaml PR을 먼저(풀스택), 저장이 바뀌면 DB 계약+마이그레이션 PR을 먼저(데이터베이스 설계). 구현 PR은 병합된 계약판을 PR 본문에 적는다.
-- **DB PR 직렬화:** 마이그레이션은 한 번에 하나만 열린다. 진행 중인 T277-26(보관·파기 후속 마이그레이션) 다음 순서로 G09 묶음 PR을 넣는다. 남은 migration의 순서는 4-12의 표를 따른다. 적용한 마이그레이션은 고치지 않고 후속 마이그레이션으로.
+- **DB PR 직렬화:** 마이그레이션은 한 번에 하나만 열린다. 진행 중인 T277-26(보관·파기 후속 마이그레이션) 다음 순서로 G09 묶음 PR을 넣는다. 남은 migration의 순서는 4-12의 표를 따른다. openapi를 바꾸는 PR의 순서는 4-13을 따른다. 적용한 마이그레이션은 고치지 않고 후속 마이그레이션으로.
 - **공통 완료 기준(모든 PR):** CI 7잡 녹색 + run `headSha` = PR head(CI_PLAN 4-1 G1~G3), `pnpm typecheck·lint·unit`, 해당하면 PG17 integration 시험, 아래 표의 SCN 시험. 토스·카카오 실호출은 CI에서 하지 않고 모의 서버만.
 - **화면 PR:** 시작 조건(2-1)이 찬 뒤에만 연다. `design-charter` web-screen-rules 5절 끝 점검 한 줄 + PC 위·아래 캡처와 휴대폰 캡처(DEC-021), 불러오기·빈·오류·오래됨 상태. 새 부품의 첫 모습은 디자인 총괄 사전 검수, 나머지는 마일스톤 끝 묶음 사후 검수.
 - **CORE_VALUE 점검:** 화면 PR 본문 끝에 P1~P8 중 해당 항목 확인 한 줄.
@@ -174,17 +175,17 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
 | MAP-1 상품·판매 옵션 | M1 | BEH-PRODUCT 탐색 전이, SCR-13 기본(상품 목록→상품→판매 옵션→판매처별 판매), `createProduct`·`createSalesOption`·`getProduct`·`getSalesOption`·`listProducts`·`listProductOptions`, `products`·`sale_options`·`skus`·`option_components` | F-3, **G09-A**(Product/SalesOption 합성 revision·If-Match). 화면은 2-1 | 풀스택 · DB 설계(G09-A) | SCN-PRD-01·02·12. 금액 칸은 MAP-3 전까지 "정보 없음"(P6) |
-| MAP-2 상품 연결·발주 준비 | M1 | BEH-MAP, SCR-05, `refreshProductList`(`product.list` Job)·`listListings`·`createListing`·`updateMapping`·`unlinkMapping`·`rejectMappingSuggestion`·`savePreparationRows`, `sales_listings`·`mapping_rules`·`mapping_proposals`·`image_assets`. 자동 적용은 완전 일치만(BR-007), 유사 후보는 제안만(규칙 단계 0~3) | MAP-1, COL-1, CONN-0의 P-07·P-08 결과. P-14는 비차단(옵션 ID는 보조 값). 화면은 2-1 | 풀스택 | SCN-MAP-01·02·03·04·05, SCN-ORD-02, SCN-PRD-05 |
+| MAP-2 상품 연결·발주 준비 | M1 | BEH-MAP, SCR-05, `refreshProductList`(`product.list` Job)·`listListings`·`createListing`·`updateMapping`·`unlinkMapping`·`rejectMappingSuggestion`·`savePreparationRows`, `sales_listings`·`mapping_rules`·`mapping_proposals`·`image_assets`. 자동 적용은 완전 일치만(BR-007), 유사 후보는 제안만(규칙 단계 0~3). `product.list` 수집이 맡는 두 가지(R222): ① 토스 판매 상태값의 뜻을 실제 응답으로 확인해 "확인된 판매중지" 목록을 채운다. 확인 전에는 모르는 값을 판매 중으로 본다(SCR-05) ② `sales_listings.missing_since`는 전체 목록을 끝까지 읽은 수집에서 보이지 않을 때만 채우고, 다시 보이면 비운다 | MAP-1, COL-1, CONN-0의 P-07·P-08 결과. P-14는 비차단(옵션 ID는 보조 값). 화면은 2-1 | 풀스택 | SCN-MAP-01·02·03·04·05, SCN-ORD-02, SCN-PRD-05. 판매 상태값의 뜻을 확인한 실제 응답 기록. 일부만 읽은 수집에서 `missing_since`를 채운 줄 0, 다시 보인 줄은 비워짐 |
 | MAP-3 판매 금액·공급가 | M3 | BR-018 읽기 모델, `getDashboard` 판매 현황, `updateSupplyCost`, `option_cost_versions` | MAP-2, CLM-1, **KG-06(P-02 가격 칸 뜻)**, **GAP-12(공급가 비우기)** → T277-18. 화면은 2-1 | 풀스택 · DB 설계(GAP-12) | SCN-PRD-03·04·07·09·10·11 (사례 173,100원·74,100원 재현) |
 
 ### 4-5. 발주 차수 (PO)
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| PO-1 공급처·발주 스케줄 | M1 | SCR-04 공급처·일정 부분, `createSupplier`·`updateSupplier`·`listSuppliers`·`getScheduleSettings`·`updateScheduleSettings`·`updateProductFulfillment`·`updateOptionFulfillment`, `suppliers`·`product_schedules`·`schedule_slots`·`schedule_occurrences`. 준비 상태(공급처·스케줄 NULL=준비 미완료, 세트 공급처 갈림은 "공급처를 하나로 정하기") | MAP-1, **G09-B**, **G09-C**(Supplier 연락처·확인 기한), G09-A(ScheduleSettings revision). 화면은 2-1 | 풀스택 · DB 설계 | 브라우저 업무 창 경고는 1단계 대상 없음(DEC-044·045). 흐름 01 "상품 발주 준비·공급처 추가" 대조 |
+| PO-1 공급처·발주 스케줄 | M1 | SCR-04 공급처·일정 부분, `createSupplier`·`updateSupplier`·`listSuppliers`·`getScheduleSettings`·`updateScheduleSettings`·`updateProductFulfillment`·`updateOptionFulfillment`, `suppliers`·`product_schedules`·`schedule_slots`·`schedule_occurrences`. 준비 상태(공급처·스케줄 NULL=준비 미완료, 세트 공급처 갈림은 "공급처를 하나로 정하기") | MAP-1, **G09-B**, **G09-C**(Supplier 연락처·확인 기한), G09-A(ScheduleSettings revision). 화면은 2-1 | 풀스택 · DB 설계 | 브라우저 업무 창 경고는 1단계 대상 없음(DEC-044·045). 흐름 01 "상품 발주 준비·공급처 추가" 대조. **사업자명:** 외부 발주가 꺼짐에서 켜짐으로 바뀌는 모든 저장(상품·옵션의 공급처와 스케줄, 공급처 종류, 상품 준비 저장)을 사업자명이 없으면 막음([DB §20.5](../contracts/DB.md), R225) |
 | PO-2 차수 생성·미리보기 | **M1 끝** | BEH-PO 차수열림→검토대기까지, `prepareBatches`·`listBatches`·`getBatch`·`getBatchPreview`·`cancelBatch`, `purchase_orders`·`po_lines`·`po_assignments`·`po_exclusions`, 미리보기 파일(`file_assets`). 차수 = 같은 공급처×같은 예정 시각(BR-008) | PO-1, MAP-2, COL-1, **G09-A**(BatchLine), **G09-E**(미리보기 파일 표시명), **G09-H**(Batch.previewFileId). 화면은 2-1 | 풀스택 · DB 설계(G09-E) | SCN-PO-01(부분: 미리보기·상품별 내역·제외 사유까지), SCN-PO-06. 같은 주문 두 차수 배정 0 |
-| PO-3 재조회·전송·발주확인 | M2 | TRN-PO-01 전송 직전 단건 재조회(BR-005), 0건 미전송, `dispatchBatch`·`dispatchBatches`·`decidePreflightFailure`, 토스 `order.ack`(P-09) | PO-2, CLM-1(취소 감지 공용 판정), **오너 승인: 토스 발주확인 쓰기(P-09)**, TECH_SPEC 2절 FR-005 재조회 실패 규칙. 화면은 2-1 | 풀스택 | SCN-ORD-03·04, SCN-PO-02·05, SCN-CAN-01. 전송 두 번 눌러도 한 번(SCN-PO-01 잔여) |
-| PO-4 전달: 연결 거래 게시·파일 직접 전달 | M2 | FR-006의 두 길. ① 활성 연결이면 받은 발주에 게시하고 저장되면 전달됨(TRN-PO-06). ② 미가입·플랫폼 공급처는 `downloadBasicOrderFile` → 판매자가 직접 전달 → `markBatchDelivered`(manual_file, TRN-PO-17). 파일은 공급처 양식이 있으면 그 양식, 없으면 기본 열(BR-019). 재전송 `retryBatchDelivery`, "발주 파일 전달 필요" 예외. 카카오톡 공유(`prepareBatchShare`·`confirmKakaoRoom`·`receiveKakaoShareCallback`)와 `portal_grants`는 쓰지 않음(DEC-041) | PO-3, 연결 쪽(①): POR-1, SPL-2(모든 줄이 `연결됨` 공급 상품 연결이어야 게시됨, DB §19). 파일 쪽(②): 공급처 양식이 있으면 FRM-2. 기본 열 파일은 FRM-2를 기다리지 않는다. 화면은 2-1 | 풀스택 · DB 설계(거래 연결 migration) | SCN-PO-01·02·03·08(게시), SCN-PO-17·18(파일). 내려받기만으로 전달됨 0, 연결 회수 뒤 게시 0, 같은 차수 두 번 발주 0 |
+| PO-3 재조회·전송·발주확인 | M2 | TRN-PO-01 전송 직전 단건 재조회(BR-005), 0건 미전송, `dispatchBatch`·`dispatchBatches`·`decidePreflightFailure`, 토스 `order.ack`(P-09) | PO-2, CLM-1(취소 감지 공용 판정), **오너 승인: 토스 발주확인 쓰기(P-09)**, TECH_SPEC 2절 FR-005 재조회 실패 규칙, 누른 순간의 확인 계약(T277-151, 4-13). 화면은 2-1 | 풀스택 | SCN-ORD-03·04, SCN-PO-02·05·20·21, SCN-CAN-01. 전송 두 번 눌러도 한 번(SCN-PO-01 잔여). **사업자명:** 예약 실행은 막지 않고, 이름이 없으면 이름 줄만 뺌(R225) |
+| PO-4 전달: 연결 거래 게시·파일 직접 전달 | M2 | FR-006의 두 길. ① 활성 연결이면 받은 발주에 게시하고 저장되면 전달됨(TRN-PO-06). ② 미가입·플랫폼 공급처는 `downloadBasicOrderFile` → 판매자가 직접 전달 → `markBatchDelivered`(manual_file, TRN-PO-17). 파일은 공급처 양식이 있으면 그 양식, 없으면 기본 열(BR-019). 재전송 `retryBatchDelivery`, "발주 파일 전달 필요" 예외. 카카오톡 공유(`prepareBatchShare`·`confirmKakaoRoom`·`receiveKakaoShareCallback`)와 `portal_grants`는 쓰지 않음(DEC-041) | PO-3, 연결 쪽(①): POR-1, SPL-2(모든 줄이 `연결됨` 공급 상품 연결이어야 게시됨, DB §19). 파일 쪽(②): 공급처 양식이 있으면 FRM-2. 기본 열 파일은 FRM-2를 기다리지 않는다. 화면은 2-1 | 풀스택 · DB 설계(거래 연결 migration) | SCN-PO-01·02·03·08(게시), SCN-PO-17·18(파일). 내려받기만으로 전달됨 0, 연결 회수 뒤 게시 0, 같은 차수 두 번 발주 0. **사업자명:** 파일에 판매자 사업자명이 들어갈 때만, 이름이 없으면 내려받기 전에 막음. 공급처 양식의 "보내는 사람" 고정값은 사업자명이 아니므로 막지 않음(R225) |
 | ~~PO-5 카톡 엑셀 공급처~~ | **1단계 제외** | 카카오톡 공유가 1단계에 없음(DEC-041이 DEC-029를 1단계에서 뺌). 공급처 양식 채움은 PO-4가 맡음 | — | — | SCN-PO-09·15·16은 시험하지 않음 |
 | ~~PO-6 공급사 플랫폼 업로드~~ | **1단계 제외** | 플랫폼 자동 업로드와 송장 자동 내려받기가 1단계에 없음(DEC-044). `supplier.upload`·`supplier.tracking`, `configureSupplierPlatform`·`openSupplierPlatformLogin`·`getSupplierPlatformConnection`은 계약만 남기고 구현하지 않음. 전달은 PO-4 ②, 송장은 POR-2 | — | — | SCN-PO-04·07은 시험하지 않음 |
 
@@ -196,7 +197,7 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| POR-1 거래 연결·받은 발주 | M2 | SCR-07과 거래처 관리. 초대·수락·회수 `createTradeInvitation`·`acceptTradeInvitation`·`revokeTradeInvitation`·`listTradeConnections`·`getTradeConnection`·`revokeTradeConnection`, 받은 발주 `listTradeOrders`·`getTradeOrder`·`confirmTradeOrder`·`getTradeReceipt`. 읽을 때마다 활성 연결·게시 귀속·가림 검사(R172) | PO-2, DB §19 거래 연결 migration(T277-144, 4-12 순서 5), 받은 발주 부분은 SPL-1(받은 발주 줄이 공급 상품 연결을 참조함), API 거래 초안의 구현 승인, 초대 기간·코드·시도 한도의 기획 문서(답 나옴, T236-121), **품절·출고 불가 회신 operation**(지금 거래 API에 없음, T277-137, 5절). 화면은 2-1 | 풀스택 · DB 설계(거래 연결 migration) | 시험 사업자 두 곳으로 확인. SCN-PO-01(받은 발주 확인), SCN-ORD-07·08(품절 회신). 다른 연결·연결 전 과거 수취인·회수된 연결 열람 0 |
+| POR-1 거래 연결·받은 발주 | M2 | SCR-07과 거래처 관리. 초대·수락·회수 `createTradeInvitation`·`acceptTradeInvitation`·`revokeTradeInvitation`·`listTradeConnections`·`getTradeConnection`·`revokeTradeConnection`, 받은 발주 `listTradeOrders`·`getTradeOrder`·`confirmTradeOrder`·`getTradeReceipt`. 읽을 때마다 활성 연결·게시 귀속·가림 검사(R172) | PO-2, DB §19 거래 연결 migration(T277-144, 4-12 순서 5), 받은 발주 부분은 SPL-1(받은 발주 줄이 공급 상품 연결을 참조함), API 거래 초안의 구현 승인, 초대 규칙은 [BR-024](../SERVICE_SPEC.md#BR-024)·[BEH-LINK](../SERVICE_SPEC.md#beh-link-거래-연결)로 정해짐, **초대 거절 operation**(지금 거래 API에 없음, 5절), **품절·출고 불가 회신 operation**(지금 거래 API에 없음, T277-137, 5절). 화면은 2-1 | 풀스택 · DB 설계(거래 연결 migration) | 시험 사업자 두 곳으로 확인. SCN-LINK-01~10, SCN-PO-01(받은 발주 확인), SCN-ORD-07·08(품절 회신). 다른 연결·연결 전 과거 수취인·회수된 연결 열람 0. **사업자명:** 두 쪽 가운데 이름이 없는 쪽의 초대·수락을 막음. 받은 초대를 열어 보는 것은 막지 않음(R225, 막는 DB 함수는 T277-144) |
 | POR-2 송장 입력·검증 | M2 | 거래 상대: `submitTradeTracking`(건별)·`createTradeTrackingImport`·`getTradeTrackingImport`·`correctTradeTrackingRow`·`commitTradeTrackingImport`(엑셀)·`uploadTradeFile`. 판매자(미가입·플랫폼 공급처): `recordTracking`(건별)·`createImport`(kind=tracking) 묶음(엑셀, DEC-044). `shipments`·`tracking_reservations`, BR-010 같은 송장번호 멈춤 | POR-1(거래 상대 쪽만. 판매자 쪽은 먼저 열 수 있음), **G09-E**(파일 검사 결과), **G09-F**(import 행 저장·재생). 화면은 2-1 | 풀스택 · DB 설계(G09-F) | SCN-ORD-02(공급사 확인 없이 송장 파일만 온 경우), SCN-ORD-09. 플랫폼에서 받은 송장 엑셀을 판매자가 올려 검증까지 가는 시험 |
 | POR-3 토스 송장 반영 | M2 | `shipment.write`·`shipment.update`, 반영 직전 재조회·반영 뒤 재조회, 결과확인필요 경로, `reconcileJob`·`requestShipmentSync`, `job_write_permits` | POR-2, PO-3(발주확인 선행), **오너 승인: 토스 송장 쓰기(P-10)**. 화면은 2-1 | 풀스택 | SCN-JOB-04·05·06, SCN-ORD-01·06·10·11·14 |
 | POR-4 거래 상대의 취소·반품 회신 | M3 | 회수 링크 대신 받은 발주 화면에서 회신(DEC-043). `listTradeClaims`·`getTradeClaim`·`replyTradeClaim`, 클레임 첨부. 회수 안내에 수취인 정보 없음. `createReturnPortalLink`·`getPortalReturn`·`submitPortalReturnReply`는 쓰지 않음 | POR-1, CLM-1, G09-D, **출고 중지·검수 회신의 구조화된 값**(지금 `replyTradeClaim`은 글과 파일만 받음, 5절). 화면은 2-1 | 풀스택 · DB 설계(G09-D) | SCN-RET-01(공급사 회신 부분)·07, SCN-CAN-03·04(출고 중지 회신 부분) |
@@ -207,7 +208,7 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| CLM-1 클레임 읽기·취소 감지 | M2 | `claim.read` Job(15분 하한), 주문 상태 `CANCELED_PAYMENT`·`canceledAt`로 감지(BR-004), SCR-08 조회, `listClaims`·`getClaim`·`syncClaim`, `claims` | COL-1, **G09-D**(Claim snapshot·reason·occurredAt 출처). 화면은 2-1 | 풀스택 · DB 설계(G09-D) | SCN-CAN-01·02·07·08·10 |
+| CLM-1 클레임 읽기·취소 감지 | M2 | `claim.read` Job(15분 하한), 주문 상태 `CANCELED_PAYMENT`·`canceledAt`로 감지(BR-004), SCR-08 조회, `listClaims`·`getClaim`·`syncClaim`, `claims` | COL-1, **G09-D**(Claim snapshot·reason·occurredAt 출처). 화면은 2-1 | 풀스택 · DB 설계(G09-D) | SCN-CAN-01·02·07·08·10, SCN-JOB-16(클레임 확인의 처리 기한이 지나면 건너뜀, 연달아 2번이면 "수집 지연") |
 | CLM-2 발주 뒤 취소·출고 중지 | M3 | 연결된 상대는 받은 발주 화면에서 출고 중지 회신(`replyTradeClaim`). 미가입 공급처는 복사할 문구와 연락처를 보고 판매자가 직접 전한 뒤 "전달함", 답은 `recordClaimSupplierFact`·`recordSupplierFact`로 기록. Mac 공유 창은 쓰지 않음(DEC-041). 옛 `prepareClaimMessage`·`markClaimMessageSent`는 openapi 경로에서 이미 빠져 쓰지 않음 | CLM-1, POR-4(연결 쪽), EXC-1, **"전달함" 표시 operation**(TRN-CAN-24·RET-18, 지금 openapi에 없음, 5절). 화면은 2-1 | 풀스택 | SCN-CAN-03~06·09·11~16, SCN-ORD-05·12·13·14 |
 | CLM-3 반품·교환 | M3 | BEH-RETURN, `recordReturnHandling`, 교환 재발송 발주(BR-008) | CLM-1, POR-4, **KG-20**(토스 교환 원 주문 연결), P-13. 화면은 2-1 | 풀스택 | SCN-RET-01~08 |
 
@@ -215,9 +216,9 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| HOME-0 홈 1차 | M1 | SCR-01 중 판매처 상태 띠·"발주 준비" 카드·"오늘 발주 요약" 카드만(`getDashboard` 일부). 아직 없는 종류별 칸은 그리지 않는다("할 일 없음"으로 보이면 P6 위반) | F-3, CONN-2, PO-2. 화면은 2-1 | 풀스택 | 로그인 뒤 홈 진입, 카드에서 SCR-05·SCR-06으로 이동 |
+| HOME-0 홈 1차 | M1 | SCR-01 중 판매처 상태 띠·"발주 준비" 카드·"발주 요약" 카드만(`getDashboard` 일부). 아직 없는 종류별 칸은 그리지 않는다("할 일 없음"으로 보이면 P6 위반) | F-3, CONN-2, PO-2. 화면은 2-1 | 풀스택 | 로그인 뒤 홈 진입, 카드에서 SCR-05·SCR-06으로 이동 |
 | EXC-1 예외 축 | M3 | BEH-EXC, `listExceptions`·`getException`·`beginException`·`deferException`·`revalidateException`·`getManualAction`, `exceptions`·`exception_targets`, 같은 원인 묶음·긴급 격상 시각(DEC-017)·해결은 재검증 통과 시만 | F-2, CLM-1, **G09-J**(ManualAction 원본). 화면은 2-1 | 풀스택 · DB 설계(G09-J) | SCN-EXC-01~06 |
-| EXC-2 홈 "지금 할 일" | M3 | 긴급 띠·종류별 칸 4개·처리 상황 한 줄·상품별 판매 현황 | EXC-1, MAP-3. 화면은 2-1 | 풀스택 · 디자인 총괄(흐름 04 사후 검수) | SCN-PRD-08, 흐름 04 대조 |
+| EXC-2 홈 "지금 할 일" | M3 | [SCR-01](../SERVICE_SPEC.md#scr-01-홈지금-할-일판매-현황)의 큰 숫자 네 칸(전체 할 일·먼저 확인할 일·보낼 발주·남은 할 일), 할 일 묶음 목록, 확인하지 못했을 때의 표시, 상품별 판매 현황 | EXC-1, MAP-3, 홈 서버(T277-122·132, 4-13). 화면은 2-1 | 풀스택 · 디자인 총괄(흐름 04 사후 검수) | SCN-PRD-08, SCN-EXC-08, 흐름 04 대조 |
 
 ### 4-9. 실행기 (RUN)
 
@@ -236,7 +237,7 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| NOT-1 웹 푸시·앱 알림 | M3 | 앱 화면 동기화 `listNotifications`·`streamNotifications`(SSE·`Last-Event-ID`)·`markNotificationRead`, OS 알림은 **웹 푸시만**(`registerDesktopSubscription`·`removeDesktopSubscription`), `notifications`·`notification_deliveries`·`desktop_push_subscriptions`. 두 길이 같은 알림 ID를 씀. 거래 상대도 판매자 대표로 같은 길을 씀. 별도 Mac 알림은 없음(DEC-017) | F-1, EXC-1, F-4a(VAPID 키 로컬 보관). 휴대폰 구독은 DB `mobile` 이관·검증 뒤 별도 API PR(TECH_SPEC 1-9). 운영 개방은 T277-121 실증과 오너 승인 뒤. 화면은 2-1 | 풀스택 · DevOps(VAPID 비밀) | 재접속 복구 중복 0, 알림 실패가 예외를 막지 않음, 알림에 수취인 정보 0. SCN-CON-03의 알림 부분 |
+| NOT-1 웹 푸시·앱 알림 | M3 | 앱 화면 동기화 `listNotifications`·`streamNotifications`(SSE·`Last-Event-ID`)·`markNotificationRead`, OS 알림은 **웹 푸시만**(`registerDesktopSubscription`·`removeDesktopSubscription`), `notifications`·`notification_deliveries`·`desktop_push_subscriptions`. 두 길이 같은 알림 ID를 씀. 거래 상대도 판매자 대표로 같은 길을 씀. 별도 Mac 알림은 없음(DEC-017) | F-1, EXC-1, F-4a(VAPID 키 로컬 보관). 구독 등록·상태·해제 이유의 API 계약은 T277-136(4-13). 휴대폰 구독은 DB `mobile` 이관·검증 뒤 별도 API PR(TECH_SPEC 1-9). 운영 개방은 T277-121 실증과 오너 승인 뒤. 화면은 2-1 | 풀스택 · DevOps(VAPID 비밀) | 재접속 복구 중복 0, 알림 실패가 예외를 막지 않음, 알림에 수취인 정보 0. SCN-CON-03의 알림 부분 |
 
 거래 상대에게 가는 알림도 웹 푸시뿐이라 발송 업체 연동 PR은 1단계에 없다(DEC-017). 푸시 성공은 발주 "전달됨"의 조건이 아니다.
 
@@ -271,7 +272,10 @@ RUN 모듈은 1단계에서 빠져 이 표에 없다(2-2). 4절 표의 "화면�
 | FRM-1 발주 양식 등록 서버 | T277-141 | 모듈 FRM-1 |
 | G09-E 파일 검사 결과 저장(T277-17에서 떼어 냄) | T277-142 | migration 순서 2 |
 | 재고 계약 어긋남(DB §19.21·§19.26.1)과 보충 발주 기록의 저장 계약 | T277-143 | 모듈 INV-1 ①, migration 순서 3의 선행 |
-| 거래 연결 저장(DB §19) | T277-144 | migration 순서 5 |
+| 거래 연결 저장(DB §19) | T277-144 | migration 순서 5. 사업자명이 없으면 초대와 수락을 DB 함수가 막는다(R225) |
+| 홈 발주 목록의 전달 경로를 스냅샷 열에서 읽기 | T277-145 | 4-13. T277-140과 T277-122 뒤의 서버 PR |
+| 판매자 자체 출고의 할 일 "직접 출고 · 송장 입력 필요" 계약 | T277-146 | 4-13. T277-129와 T277-140 뒤 |
+| 누른 순간의 확인 계약 | T277-151 | 4-13. T277-122 뒤. 서버 구현은 PO-3 |
 
 SPL-1~3, INV-2·3, FRM-2, AUT-2·3, REM-2·3에는 아직 원장 작업이 없다.
 
@@ -279,7 +283,7 @@ SPL-1~3, INV-2·3, FRM-2, AUT-2·3, REM-2·3에는 아직 원장 작업이 없�
 
 | PR | 마일스톤 | 범위 | 선행 | 담당 | 완료 기준 |
 |---|---|---|---|---|---|
-| FRM-1 발주 양식 등록 | M2 · 서버는 **지금 열 수 있음** | 서버는 T277-141. `getSupplierTemplate`·`saveSupplierTemplate`·`inspectSupplierTemplate`·`previewSupplierTemplate`·`getSupplierItemName`·`saveSupplierItemName`, `supplier_template_versions`·`sale_option_supplier_items`. PR 단위: ① 양식 검사·저장·조회·미리보기 ② 공급처 품목명 ③ 화면(SCR-04 칸 연결) | F-1(병합됨), DB §16(병합됨). 공급처와 옵션은 시험 자료로 만든다. 화면은 PO-1과 2-1 | 풀스택 | SCN-FORM-01~05의 서버 부분. SCN-FORM-06·07은 저장 0. 화면까지 붙은 뒤 전체 확인 |
+| FRM-1 발주 양식 등록 | M2 · 서버는 **지금 열 수 있음** | 서버는 T277-141. `getSupplierTemplate`·`saveSupplierTemplate`·`inspectSupplierTemplate`·`previewSupplierTemplate`·`getSupplierItemName`·`saveSupplierItemName`, `supplier_template_versions`·`sale_option_supplier_items`. PR 단위: ① 양식 검사·저장·조회·미리보기 ② 공급처 품목명 ③ 화면(SCR-04 칸 연결) | F-1(병합됨), DB §16(병합됨). 공급처와 옵션은 시험 자료로 만든다. 화면은 PO-1과 2-1 | 풀스택 | SCN-FORM-01~05의 서버 부분. SCN-FORM-06·07은 저장 0. 양식 검사는 머리글 다음 줄 하나를 본문 서식의 표본으로 쓰고, 시트는 끝까지 스트리밍으로 지나가되 그 아래 칸은 해석하거나 쌓지 않음(R224). 화면까지 붙은 뒤 전체 확인 |
 | FRM-2 양식대로 파일 채움 | M2 | 저장된 양식으로 발주 파일 생성, 필수 칸이 빈 줄 제외, 생성 때 쓴 양식과 줄 값 고정. `batch_template_snapshots`·`batch_template_line_snapshots`·`po_exclusion_template_columns`. PR 단위: ① 파일 생성·제외·고정 ② 제외 줄 화면 | FRM-1, PO-2, **G09-E**(T277-142). 새 제외 사유는 읽는 쪽이 모두 바뀐 뒤 발행. 화면은 2-1 | 풀스택 | SCN-PO-05·17·18의 파일 부분. 필수 칸이 빈 채 나간 줄 0 |
 | INV-1 재고 저장 | M2 | T277-126. `inventory_*` 표·함수와 재고 예외 원인. PR 단위: ① DB §19.21·§19.26.1 어긋남 수정과 보충 발주 기록의 저장 계약(문서, T277-143) ② migration | ①은 T277-125. ②는 ①과 아래 migration 순서 3 | DB 설계 | 기획 SCN 없음 → 기술 시험: 현재고 = 원장 합, 동시 조정, 다른 tenant 접근 0(격리 PG17) |
 | INV-2 재고 조회·입고·조정 | M2 | `getOptionInventory`·`listOptionInventoryLedger`·`updateInventorySettings`·`activateOptionInventory`·`deactivateOptionInventory`·`recordInventoryReceipt`·`adjustOptionInventory`, 품절·안전재고 예외. PR 단위: ① 조회 ② 설정·켜기·끄기 ③ 입고·조정 ④ 화면 | INV-1, API 초안의 구현 승인. 화면은 MAP-1과 2-1 | 풀스택 | 기획 SCN 없음 → 기술 시험: 같은 요청 재생, 재고 관리를 끈 옵션의 알림 0, 모르는 재고를 0으로 보이지 않음 |
@@ -288,7 +292,7 @@ SPL-1~3, INV-2·3, FRM-2, AUT-2·3, REM-2·3에는 아직 원장 작업이 없�
 | SPL-2 공급 상품 연결 | M2 | `listTradeSupplyProducts`·`proposeTradeSupplyProduct`·`approveTradeSupplyProduct`·`reconfirmTradeSupplyProduct`·`unlinkTradeSupplyProduct`. PR 단위: ① 조회 ② 제안·승인·재확인·해제 ③ 화면 | SPL-1, MAP-1, POR-1의 초대·수락 부분, API 초안의 구현 승인. 화면은 2-1 | 풀스택 | 기획 SCN 없음 → 기술 시험: 한쪽만 승인한 연결로 게시 0, 상대의 원가·정확한 재고 수 노출 0 |
 | SPL-3 재고 상태 전파 | M2 | 공급 판매자의 재고 가능 상태를 연결된 상품에 알리는 worker 일. PR 하나 | SPL-2, INV-2, F-2 | 풀스택 | 기획 SCN 없음 → 기술 시험: 늦게 온 옛 상태가 새 상태를 덮지 않음, 회수 뒤 전파 0 |
 | AUT-1·REM-1 전환·송금 저장 | M3 | T277-115. 전환 표·근거 행, 송금 표, `po_line_cost_snapshots`, `state_events` 열. 한 migration이라 PR도 하나. 자동 전환 평가는 닫힌 채 병합 | 거래 연결 저장(T277-144. 표를 참조함). 실제 발주 전송(PO-3)보다 먼저 있으면 공급가를 모르는 줄이 줄어든다 | DB 설계 | DB §19.27.10 시험(격리 PG17) |
-| AUT-2 자동 전송 판정 | M3 | `updateSupplier`의 전송 모드, `listSupplierAutoSendHistory`, 예정 시각의 자동 전송 여부 판정. PR 단위: ① 모드·이력 ② 판정 ③ 화면 | AUT-1, PO-1, PO-3, PO-4 ①, POR-1, SPL-3, EXC-1, API 초안의 구현 승인. 화면은 2-1 | 풀스택 | SCN-AUTO-01·03, SCN-PO-02 |
+| AUT-2 자동 전송 판정 | M3 | `updateSupplier`의 전송 모드, `listSupplierAutoSendHistory`, 예정 시각의 자동 전송 여부 판정. PR 단위: ① 모드·이력 ② 판정 ③ 화면 | AUT-1, PO-1, PO-3, PO-4 ①, POR-1, SPL-3, EXC-1, API 초안의 구현 승인. 화면은 2-1 | 풀스택 | SCN-AUTO-01·03, SCN-PO-02. **사업자명:** 자동 전송을 막지 않고, 이름이 없으면 이름 줄만 뺌(R225) |
 | AUT-3 자동 전환 개방 | M3 | 닫아 둔 평가 함수를 여는 별도 migration. PR 하나 | AUT-2 시험 통과, 개발 총괄 등급 2 검토 | DB 설계 · 풀스택(시험) | SCN-AUTO-02 |
 | REM-2 송금 계좌 | M3 | `getSupplierPayoutAccount`·`saveSupplierPayoutAccount`·`revealSupplierPayoutAccount`. PR 단위: ① 서버 ② 화면 | REM-1, PO-1, **계좌번호 암호화 키와 푸는 위치**(미정), API 초안의 구현 승인. 화면은 2-1 | 풀스택 · DevOps(키) | SCN-REMIT-04. 로그·오류에 계좌번호 0 |
 | REM-3 송금 집계·완료 | M3 | 발주 확정 때 공급가 고정, `getSupplierPayoutSummary`·`listSupplierPayoutCompletions`·`completeSupplierPayout`·`getSupplierPayoutCompletion`·`voidSupplierPayoutCompletion`. PR 단위: ① 완료·취소 오류 코드 계약(openapi) ② 공급가 고정 ③ 집계·조정 ④ 완료·완료 취소 ⑤ 화면 | ①은 정해진 openapi 순서 뒤. 나머지는 REM-1, PO-3, POR-3, CLM-2·3, MAP-3. 클레임 없는 취소의 조정은 T277-114까지 열지 않음. 화면은 2-1 | 풀스택 | SCN-REMIT-01~03. 공급가를 모르는 줄을 0원으로 더하지 않음 |
@@ -302,38 +306,77 @@ M3 모듈인 REM-3의 ② 공급가 고정은 PO-3의 발주 확정과 같은 tr
 | 순서 | 일 | 여기 두는 이유 | 열기 전에 필요한 것 |
 |---|---|---|---|
 | 0 | T277-125 홈 할 일 대상([#155](https://github.com/tom783/sellerOrder/pull/155)) | 이미 열려 있다. T277-126이 판매 옵션 대상을 쓴다 | 진행 중 |
-| 1 | T277-140 발주 차수의 전송 방식·전달 경로 고정 | 오늘 발주 화면의 자동·검토 표시와 전달 경로가 이 값을 쓴다. T277-125의 스냅샷 표에 열을 더하므로 그 뒤다 | T277-125 |
+| 1 | T277-140 발주 차수의 전송 방식·전달 경로 고정, 홈 할 일의 발주서 대상, 자체 출고 전이 | 홈의 보낼 발주가 자동·검토 구분과 전달 경로로 이 값을 쓴다. T277-125의 스냅샷 표에 열을 더하므로 그 뒤다 | T277-125 |
 | 2 | G09-E 파일 검사 결과(T277-142) | M1 끝 PO-2의 선행이고 FRM-2·POR-2도 쓴다 | T277-125와 T277-140 |
 | 3 | T277-126 재고(INV-1) | 거래 표 없이 시작할 수 있고 INV-2와 SPL-1을 푼다 | T277-143(DB §19.21·§19.26.1 수정, 보충 발주 기록의 저장, 뒤에 생기는 받은 발주 줄 참조를 언제 걸지)과 T277-142 |
 | 4 | G09-D 클레임 snapshot(T277-17) | M2의 CLM-1과 PO-3을 푼다 | T277-17의 D 보류를 다시 판정 |
-| 5 | 거래 연결 저장(DB §19, T277-144) | POR-1과 뒤의 6·7이 이 표를 참조한다 | T277-126, 거래 연결 BEH·SCN(기획), 초대 기간·코드·시도 한도의 기획 문서(답 나옴, T236-121) |
+| 5 | 거래 연결 저장(DB §19, T277-144) | POR-1과 뒤의 6·7이 이 표를 참조한다 | T277-126. 기획은 끝남([BR-024](../SERVICE_SPEC.md#BR-024), BEH-LINK, SCN-LINK-01~11, [#164](https://github.com/tom783/sellerOrder/pull/164)). DB.md §19를 먼저 고친 뒤 연다 |
 | 6 | SPL-1 공급 상품 연결 저장(원장 작업 없음) | 거래 연결과 재고 설정을 모두 참조하고, PO-4 ①과 받은 발주가 기다린다 | 3과 5 |
 | 7 | T277-115 전환·송금(AUT-1·REM-1) | 거래 연결 표를 참조하므로 5보다 먼저 열 수 없다 | 5 |
-| 8 | T277-131 웹 푸시 | 쓰는 곳이 M3 NOT-1이다. 거래 연결을 기다리지 않으므로 5가 막히면 앞당긴다. 계약은 [#149](https://github.com/tom783/sellerOrder/pull/149)로 병합됨 | 세션 만료 뒤 남은 구독의 기획 답은 나옴(문서 PR 대기, T236-121). DB.md §21은 같은 PR에서 먼저 고친다 |
+| 8 | T277-131 웹 푸시 | 쓰는 곳이 M3 NOT-1이다. 거래 연결을 기다리지 않으므로 5가 막히면 앞당긴다. 계약은 [#149](https://github.com/tom783/sellerOrder/pull/149)로 병합됨 | 기획은 끝남([SCR-11의 웹 푸시](../SERVICE_SPEC.md#scr-11-연결된-기기온보딩-원칙-fr-013-회차에서-상세화), [#164](https://github.com/tom783/sellerOrder/pull/164)). DB.md §21은 같은 PR에서 먼저 고친다 |
 | 9 | G09-F, G09-J, G09-G(T277-17) | POR-2, EXC-1, INT-1 착수 순서 | 해당 모듈 착수 |
 | 마지막 | AUT-3 자동 전환 개방 | 시험과 등급 2 검토 뒤에만 연다 | AUT-2 |
 
-T277-95는 COL-1과 함께, T277-97은 T277-95와 T277-125 뒤에 넣는다. 정확한 시점은 COL-1을 열 때 개발 총괄이 정한다.
+T277-95는 COL-1과 함께, T277-97은 T277-95와 T277-125 뒤에 넣는다. 정확한 시점은 COL-1을 열 때 개발 총괄이 정한다. T277-129와 T277-146은 저장을 바꿔야 할 수 있다. 바꾸기로 정해지면 이 표에 순서를 더한다(지금은 미정).
 
-**미정과 기획 답 대기** (이 문서에서 정하지 않는다)
+**미정과 정해진 것** (이 문서에서 정하지 않는다)
 
-"기획 답 나옴, 문서 PR 대기"는 서비스 기획 총괄이 원장에서 답했고(R207·R214) 기획 문서에는 아직 없다는 뜻이다. 값은 여기에 옮기지 않는다. 원본은 곧 나올 기획 문서(T236-121)다.
+"정해짐"은 답이 기획 문서나 원장에 있다는 뜻이다. 기획 답(R207·R214)은 [#164](https://github.com/tom783/sellerOrder/pull/164)로 병합됐다. 값은 여기에 옮기지 않고 원본을 가리킨다.
 
 | 항목 | 막는 것 | 상태 | 정하거나 반영할 곳 |
 |---|---|---|---|
-| BR-020·BR-021과 거래 연결의 BEH·SCN | INV·SPL의 수용 시험, 거래 연결 저장 | 미정 | 서비스 기획 총괄 |
-| 초대 유효 기간·확인 코드 길이·시도 한도 | 거래 연결 저장, POR-1 | 기획 답 나옴, 문서 PR 대기 | T277-144 |
-| 공급가 합의 절차, 수량 배수를 누가 입력하고 바꾸는지 | SPL-1·2 | 기획 답 나옴, 문서 PR 대기 | T277-144. 저장을 나누면 SPL-1 |
-| 진행 중 보충 발주를 기록할 곳 | 추천 발주 수량. 없으면 "안전재고 부족"만 보인다 | 기획 답 나옴, 문서 PR 대기 | 저장 계약은 T277-143, migration은 T277-126 |
-| 송금·재고 원장·전환 기록의 보존 기간 | AUT-1·REM-1, INV-1의 보관 규칙 | 기획 답 나옴, 문서 PR 대기 | 송금·전환은 T277-115, 재고는 T277-143 |
-| 발주 양식의 빈 필수 칸을 판매자가 채우는 곳 | FRM-2의 예외 처리 | 기획 답 나옴, 문서 PR 대기 | T236-121. FRM-2의 원장 작업은 아직 없음 |
+| 거래 연결의 BEH·SCN | 거래 연결 저장, POR-1 | 정해짐: [BEH-LINK](../SERVICE_SPEC.md#beh-link-거래-연결), SCN-LINK-01~11 | T277-144, POR-1 |
+| BR-020·BR-021의 BEH·SCN | INV·SPL의 수용 시험 | 미정 | 서비스 기획 총괄 |
+| 초대 유효 기간·확인 코드 길이·시도 한도 | 거래 연결 저장, POR-1 | 정해짐: [BR-024](../SERVICE_SPEC.md#BR-024) | T277-144 |
+| 공급가 합의 절차, 수량 배수를 누가 입력하고 바꾸는지 | SPL-1·2 | 정해짐: [BR-021](../SERVICE_SPEC.md#BR-021) | T277-144. 저장을 나누면 SPL-1 |
+| 진행 중 보충 발주를 기록할 곳 | 추천 발주 수량. 없으면 "안전재고 부족"만 보인다 | 정해짐: [BR-020](../SERVICE_SPEC.md#BR-020)의 보충 발주 기록 | 저장 계약은 T277-143, migration은 T277-126 |
+| 송금·재고 원장·전환 기록의 보존 기간 | AUT-1·REM-1, INV-1의 보관 규칙 | 정해짐: 송금 [BR-023](../SERVICE_SPEC.md#BR-023), 재고 [BR-020](../SERVICE_SPEC.md#BR-020), 전환 [BR-022](../SERVICE_SPEC.md#BR-022) | 송금·전환은 T277-115, 재고는 T277-143 |
+| 발주 양식의 빈 필수 칸을 판매자가 채우는 곳 | FRM-2의 예외 처리 | 정해짐: [BR-019](../SERVICE_SPEC.md#BR-019)의 빠진 값 채우는 곳 | FRM-2(원장 작업은 아직 없음) |
 | 그 값을 받는 operation과 저장(계약에서 찾지 못함) | FRM-2의 예외 처리 | 미정 | 풀스택(API) · DB 설계 |
-| 세션이 만료된 뒤 남은 웹 푸시 구독의 처리 | 웹 푸시 저장, NOT-1 | 기획 답 나옴, 문서 PR 대기 | T277-131 |
+| 세션이 만료된 뒤 남은 웹 푸시 구독의 처리 | 웹 푸시 저장, NOT-1 | 정해짐: [SCR-11의 웹 푸시](../SERVICE_SPEC.md#scr-11-연결된-기기온보딩-원칙-fr-013-회차에서-상세화) | 저장은 T277-131, API 계약은 T277-136 |
 | 취소·환불 확정 사건(T277-114), 거래 상대에게 물건이 돌아온 사건 | INV-3 취소 복원, REM-3 일부 조정 | 미정 | 서비스 기획 총괄 · DB 설계 |
 | 계좌번호 암호화 키와 푸는 위치 | REM-2 | 미정 | DevOps · 풀스택 |
 | 기존 `send_mode='manual'`의 뜻 | T277-115의 값 제약 | 미정 | DB 설계 · 서비스 기획 총괄 |
 | 전파 worker의 DB 역할과 지연·재시도 수치 | SPL-3 | 미정 | DB 설계 · 풀스택 |
-| 내장 날짜 서식의 해석, 숨긴 시트의 번호 | FRM-1 구현 중 확인. 계약을 바꿔야 하면 openapi 순서 뒤 | 미정 | 풀스택(T277-141) |
+| 내장 날짜 서식의 해석, 숨긴 시트의 번호 | 막는 것 없음 | 해소(R219): 시트 번호는 숨긴 시트를 뺀 표시 순서이고, 파일에 서식 글자가 없는 내장 날짜는 기본 후보로 본다 | 풀스택(T277-141). API.md와 openapi 설명을 첫 서버 PR에서 함께 고친다. 설명만 바꾸므로 openapi 순서를 기다리지 않는다 |
+| 기본 열 발주 파일에 사업자명을 넣을지 | PO-4 ②의 사업자명 확인 | 미정 | PO-4를 열 때 정함(R225) |
+
+### 4-13. 홈의 보낼 발주와 누른 순간의 확인, openapi 순서
+
+기획 원본은 DEC-046과 [SCR-01](../SERVICE_SPEC.md#scr-01-홈지금-할-일판매-현황)의 "보낼 발주의 셈"·"확인하지 못했을 때"다([#166](https://github.com/tom783/sellerOrder/pull/166)). 세는 법과 문구는 여기에 옮기지 않는다. 아래는 서버와 저장이고, 화면은 HOME-0·EXC-2(홈)와 PO-3(발주)이 2-1 뒤에 붙인다.
+
+**맡는 작업** (진행 상태는 원장이 원본이다)
+
+| 일 | 원장 작업 | 먼저 있어야 하는 것 | 담당 |
+|---|---|---|---|
+| 저장: 할 일의 읽기 판정에 발주서 대상을 더함, 자체 출고의 출고·취소 전이, 전송 방식과 전달 경로 고정 | T277-140 | T277-125 | DB 설계 |
+| 요약·발주서 목록·상품 목록의 계약과 조회 | T277-122 | T277-128, T277-129, T277-137 | 풀스택 |
+| 할 일 줄(발주서 하나가 한 줄)과 확인 상태 | T277-132 | T277-125. 발주서 줄을 저장하려면 T277-140 | 풀스택 |
+| 발주 목록과 버튼 건수의 전달 경로를 스냅샷 열에서 읽기 | T277-145 | T277-140, T277-122 | 풀스택 |
+| 자체 출고의 할 일 "직접 출고 · 송장 입력 필요" 계약(SCN-ORD-20) | T277-146 | T277-129, T277-140. 예외 행으로 만들지 읽기 판정으로 둘지는 DB 설계와 먼저 정함(미정) | 풀스택 |
+| 누른 순간의 확인 계약(TRN-PO-31·32, SCN-PO-20·21) | T277-151 | T277-122 | 풀스택 |
+| 누른 순간의 확인 서버 구현 | PO-3(원장 작업 없음) | T277-151과 PO-3의 다른 선행 | 풀스택 |
+
+**openapi를 바꾸는 순서**
+
+한 번에 하나만 연다. 모두 같은 `openapi.yaml`과 생성 타입을 고치기 때문이다.
+
+| 순서 | 원장 작업 | 바꾸는 것 |
+|---|---|---|
+| 1 | T277-128 | 사업자명 설정·읽기, "사업자명이 없어서 막힘"의 오류 표현 |
+| 2 | T277-129 | 미가입 공급처 직접 전달의 "전달함"과 발주 파일 전달 |
+| 3 | T277-137 | 거래 상대의 품절·출고 중지·검수·교환 회신 |
+| 4 | T277-122 | 홈의 보낼 발주 |
+| 5 | T277-136 | 웹 푸시 구독 등록·상태·해제 이유 |
+| T277-122 뒤 | T277-151 | 누른 순간의 확인. T277-136과의 앞뒤는 미정 |
+| 미정 | T277-146, REM-3 ① | T277-146은 T277-129와 T277-140 뒤, REM-3 ①은 위 다섯 뒤 |
+
+**이 절의 미정**
+
+| 항목 | 막는 것 | 정할 곳 |
+|---|---|---|
+| 발주 시각 전에 파일을 받을 때와 받은 파일의 주문이 취소될 때의 계약 | T277-129의 일부 | 기획 문서가 main에 들어온 뒤 T277-129 |
+| 자체 출고의 취소·철회(SCN-CAN-17~20, SCN-ORD-21)와 출고 목록(SCN-PO-19)의 서버 구현을 맡을 모듈. 전이의 저장은 T277-140이 맡음 | 그 사례의 수용 시험 | 개발 총괄 |
 
 ## 5. 선행 계약 잔여 → 모듈 대응
 
@@ -358,14 +401,15 @@ T277-95는 COL-1과 함께, T277-97은 T277-95와 T277-125 뒤에 넣는다. 정
 | GAP-01·KG-06 토스 금액·날짜·옵션 ID | CONN-0 결과 → MAP-3, COL-1 | 개발 총괄(P-00~P-17) | 읽기 항목은 M1 안, 쓰기 항목(P-09~P-12·P-14)은 M2 오너 승인 뒤 |
 | KG-10 카카오 웹훅 PC 동작 | 막는 PR 없음 | — | 카카오톡 공유가 1단계에서 빠짐(DEC-041) |
 | API-KG-01·KG-09 포털 본인 확인 수단 | 막는 PR 없음 | — | 별도 포털과 휴대폰 본인 확인이 없음(DEC-043) |
-| 거래 연결 저장·API(DB §19, API 거래 초안) | POR-1, PO-4 ①, POR-2 거래 상대 쪽, POR-4, SPL-1, AUT-1·REM-1 | DB 설계(저장은 T277-144)+풀스택 | M2 POR-1 전. 초대 기간·코드·시도 한도는 기획 답 나옴, 문서 PR 대기(4-12) |
+| 거래 연결 저장·API(DB §19, API 거래 초안) | POR-1, PO-4 ①, POR-2 거래 상대 쪽, POR-4, SPL-1, AUT-1·REM-1 | DB 설계(저장은 T277-144)+풀스택 | M2 POR-1 전. 초대 규칙은 [BR-024](../SERVICE_SPEC.md#BR-024)로 정해짐 |
+| 초대 거절(BR-024, TRN-LINK-07)의 operation이 거래 API에 없음 | POR-1 | 미정 | POR-1 전 |
 | 거래 API의 회신 표현: 품절·출고 불가 회신 operation이 없고, `replyTradeClaim`은 `message`·`fileIds`뿐이라 "중지함 / 이미 출고+송장 / 검수 정상·이상"을 나눠 받지 못함(SCR-07 요구) | POR-1(품절), POR-4, CLM-2·3 | 풀스택(API) → T277-137 · DB 설계 | POR-1·POR-4 전 |
 | 미가입 공급처에 출고 중지·회수 안내를 전한 뒤 누르는 "전달함"(TRN-CAN-24·RET-18)의 operation이 openapi 경로에 없음 | CLM-2, CLM-3 | 풀스택(API) → T277-129 | CLM-2 전 |
 | Mac 실행기·"AI로 채우기"를 다음 버전으로 미룰지 | 막는 PR 없음 | — | 해소: 다음 버전(DEC-045) |
 | KG-20 토스 교환 원 주문 연결 | CLM-3 | 개발 총괄(PoC) | CLM-3 전 |
 | 재고 예외 원인의 DB §19.21·§19.26.1 어긋남 | INV-1 | DB 설계 → T277-143 | INV-1 migration 전 |
 | 재고·공급 상품 연결·자동 전환·송금 API 초안의 구현 승인 | INV-2, SPL-2, AUT-2, REM-2·3 | 개발 총괄 | 각 저장 migration 병합 뒤 |
-| 송금 완료·취소의 오류 코드와 재시도 | REM-3 | 풀스택(API) | 정해진 openapi 순서(T277-122 → 128 → 129 → 137 → 136) 뒤 |
+| 송금 완료·취소의 오류 코드와 재시도 | REM-3 | 풀스택(API) | 정해진 openapi 순서(4-13) 뒤 |
 | 다섯 범위의 나머지 미정 | FRM·INV·SPL·AUT·REM | 4-12 미정 표 | 4-12 미정 표 |
 
 T277-17은 한 번에 열지 않고 **1차 = G09-A·B·C·H**(M0·M1 선행), 이후 저장은 G09-E(T277-142로 떼어 냄) → D → F·J → G 순서로 4-12 migration 표에 끼워 넣는다. G09-I는 API 표현이라 이 줄과 따로 F-2 전에 정한다. L·K는 실행기가 다음 버전이라 1단계에서 열지 않는다(DEC-045). T277-18은 **1차 = 로그인 잔여(GAP-11 A·B·C 기술 TTL)**, 다음 GAP-12, 마지막 GAP-10.
@@ -387,8 +431,9 @@ T277-17은 한 번에 열지 않고 **1차 = G09-A·B·C·H**(M0·M1 선행), �
 
 - 4절 표의 SCN이 T277-14 계획의 모듈 배정이다. T277-14는 "P3 첫 기능 PR이 main에 들어가면 연다"는 보류 조건 그대로, F-1 병합 뒤 연다.
 - 4-12의 SCN 배정: SCN-FORM-01~07 → FRM-1, SCN-PO-05·17·18의 파일 부분 → FRM-2, SCN-AUTO-01·03 → AUT-2, SCN-AUTO-02 → AUT-3, SCN-REMIT-01~03 → REM-3, SCN-REMIT-04 → REM-2. BR-020·BR-021에는 전용 SCN이 없어 INV·SPL은 기획이 정할 때까지 기술 시험만 둔다.
+- 거래 연결과 보낼 발주의 SCN 배정: SCN-LINK-01~10 → POR-1, SCN-PO-20·21 → PO-3, SCN-EXC-08 → EXC-2. SCN-LINK-11(탈퇴로 끊김)은 저장을 T277-144가 맡고, 탈퇴 접수가 AUTH-2라 배포 전에 시험한다. 자체 출고 사례의 배정은 4-13의 미정 표에 있다.
 - 기획 SCN이 없는 기술 경로(AUTH-1, F-1 멱등·tenant)는 T277-14에 **기술 시험**으로 따로 적는다.
-- **1단계에서 시험하지 않는 SCN:** SCN-PO-04·07(DEC-044), SCN-PO-09~16(DEC-041). 실행기·AI·브라우저 작업의 SCN-DEV-01~07, SCN-AI-01~05, SCN-JOB-02·03·10~12, SCN-CON-07(DEC-045). 실행기의 기술 시험(TECH_SPEC A16, A15의 하트비트·토큰)도 다음 버전이다. SCN-INT-05는 AI 없이 규칙 결과로 진행하는 사례라 INT-3에서 그대로 시험한다. 요청 한도 신호(SCN-JOB-13·14)와 읽기 처리 기한(SCN-JOB-15·16)은 서버 API 작업의 사례라 1단계에서 시험한다. 13·14는 CONN-1, 15는 COL-1이 맡고, 16을 맡을 모듈은 아직 정하지 않았다.
+- **1단계에서 시험하지 않는 SCN:** SCN-PO-04·07(DEC-044), SCN-PO-09~16(DEC-041). 실행기·AI·브라우저 작업의 SCN-DEV-01~07, SCN-AI-01~05, SCN-JOB-02·03·10~12, SCN-CON-07(DEC-045). 실행기의 기술 시험(TECH_SPEC A16, A15의 하트비트·토큰)도 다음 버전이다. SCN-INT-05는 AI 없이 규칙 결과로 진행하는 사례라 INT-3에서 그대로 시험한다. 요청 한도 신호(SCN-JOB-13·14)와 읽기 처리 기한(SCN-JOB-15·16)은 서버 API 작업의 사례라 1단계에서 시험한다. 13·14는 CONN-1, 15는 COL-1, 16은 CLM-1이 맡는다.
 - 배포 뒤에만 실관찰할 수 있는 SCN: SCN-INT-01(주문서 링크), 실제 거래 상대의 초대·수락과 받은 발주. 로컬 기간은 모의 시험까지만 하고 T277-14에 "배포 뒤 관찰"로 표시한다.
 - 보관·파기 SCN(SCN-ORD-15·16, SCN-INT-10)은 T277-26 마이그레이션과 해당 모듈(COL-1, INT-1)이 모두 들어간 뒤 시험한다.
 
@@ -425,6 +470,21 @@ AUTH-1을 위한 T277-18 1차(로그인 잔여)와 CONN-0(토스 PoC 읽기, 오
 - 이 계획은 정책·전이·계약을 바꾸지 않았다. 미정 사항(GAP-10·11·12, 4-12 미정 표)은 결정 대기나 선행 잔여로만 적었다.
 
 ## 12. 바뀐 기록
+
+**2026-12-24 `p3-plan-5` (T277-149).** 이전 문구 전체는 [`p3-plan-4`](https://github.com/tom783/sellerOrder/blob/9ddc017/docs/tech/P3_PLAN.md)에 있다.
+
+| 모듈·절 | 이전 | 지금 | 근거 |
+|---|---|---|---|
+| 4-12 미정 표, migration 순서 5·8, POR-1, 5절 | 기획 답 나옴, 문서 PR 대기 | 병합된 기획 문서 링크. 거래 연결의 BEH·SCN도 정해짐 | PR #164 |
+| 4-12 내장 날짜 서식·숨긴 시트 번호 | 미정 | 해소 | R219 |
+| FRM-1 | 양식 검사의 읽는 범위 없음 | 머리글 다음 줄이 본문 서식의 표본, 시트는 끝까지 지나감 | R224 |
+| MAP-2 | 상품 목록 가져오기만 적음 | 판매 상태값의 뜻 확인, `missing_since`를 채우고 비우는 조건 | R222 |
+| CLM-1, 7절 | SCN-JOB-16을 맡을 모듈 없음 | CLM-1 | 개발 총괄(T277-149 카드) |
+| PO-1·3·4, POR-1, AUT-2, T277-144 | 사업자명 확인 없음 | 막는 저장과 막지 않는 실행을 완료 조건으로 적음 | R225, DB §20.5 |
+| 4-13(새 절), HOME-0, EXC-2, PO-3 | 오늘 발주, 종류별 칸 4개 | 보낼 발주, 큰 숫자 네 칸, 누른 순간의 확인과 맡는 작업 | DEC-046, PR #166 |
+| openapi 순서 | T277-122 → 128 → 129 → 137 → 136 | T277-128 → 129 → 137 → 122 → 136, T277-151은 122 뒤 | 개발 총괄 |
+| 4-12 원장 작업 | T277-145·146·151 없음 | 더함 | 작업 원장 |
+| 5절 초대 거절 | 없음 | operation이 없다고 적음 | BR-024와 openapi 대조 |
 
 **2026-12-24 `p3-plan-4` (T277-139).** 이전 문구 전체는 [`p3-plan-3`](https://github.com/tom783/sellerOrder/blob/934eef7/docs/tech/P3_PLAN.md)에 있다.
 
