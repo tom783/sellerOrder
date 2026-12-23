@@ -2892,7 +2892,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    IF NEW.target_kind='batch' THEN
     SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.target_id;
     -- 자체 출고는 보내는 발주가 아니다. 상품주문마다 "직접 출고 · 송장 입력 필요"로 센다.
-    IF b.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 발주 할 일 금지' USING ERRCODE='23514'; END IF;
+    -- 예외가 근거인 할 일은 저장한다. 한 건 때문에 홈 저장 전체가 실패하지 않게 하며, 화면에 세지 않는 것은 서버가 한다(DB.md §24.6).
+    IF b.channel_snapshot='self' AND NEW.derived_on_read THEN RAISE EXCEPTION '자체 출고 차수의 발주 할 일 금지' USING ERRCODE='23514'; END IF;
     IF NEW.derived_on_read THEN
      IF b.channel_snapshot NOT IN ('trade_link','manual') THEN RAISE EXCEPTION '전달 경로를 확인한 차수만 보낼 발주로 저장' USING ERRCODE='23514'; END IF;
      -- 다시 보내다 실패한 차수에는 앞선 전달 시각이 남는다. 다시 보낼 것이므로 보낼 발주다.
@@ -3344,6 +3345,39 @@ END $$;
 
 
 --
+-- Name: so_self_assignment_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_self_assignment_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid; batches uuid[]; runs uuid[]; BEGIN
+ IF TG_OP='DELETE' AND public.so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN RETURN NULL; END IF;
+ IF TG_OP='INSERT' THEN s:=NEW.seller_id; batches:=ARRAY[NEW.batch_id]; runs:=ARRAY[NEW.fulfillment_id];
+ ELSIF TG_OP='DELETE' THEN s:=OLD.seller_id; batches:=ARRAY[OLD.batch_id]; runs:=ARRAY[OLD.fulfillment_id];
+ ELSE
+  IF ROW(NEW.seller_id,NEW.order_item_id,NEW.batch_id,NEW.fulfillment_id,NEW.line_id) IS NOT DISTINCT FROM ROW(OLD.seller_id,OLD.order_item_id,OLD.batch_id,OLD.fulfillment_id,OLD.line_id) THEN RETURN NULL; END IF;
+  s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; runs:=ARRAY[OLD.fulfillment_id,NEW.fulfillment_id];
+ END IF;
+ -- z_mutation_propagate가 상품주문을 잠근 뒤에 돈다. 같은 주문의 이행 전이와 서로 기다린다.
+ IF NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self') THEN RETURN NULL; END IF;
+ -- 출고가 진행 중이 아닌 상태의 목록이다. 상태가 새로 생기면 여기에 넣기 전까지 거부한다.
+ IF EXISTS(SELECT 1 FROM public.fulfillment_runs f WHERE f.seller_id=s AND f.id=ANY(runs)
+   AND f.state NOT IN ('신규','매칭필요','발주대기','발주보류','공급사불가','발송처리완료','이행중단','수취인가림')) THEN
+  RAISE EXCEPTION '출고가 진행 중인 주문의 자체 출고 배정 변경 금지' USING ERRCODE='23514'; END IF;
+ -- 차수가 출고할 목록이 됐는데 주문은 아직 오르지 않은 틈이다. 여기서 옮기면 한 주문이 두 곳에서 나갈 수 있다.
+ -- 목록에 오른 적이 있으면(공급사불가를 거쳐 발주대기로 돌아온 대체 공급처) 옮긴다. 앞뒤는 앱이 적는 사건 시각이 아니라 저장된 차례로 본다.
+ IF TG_OP<>'INSERT' AND EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.fulfillment_runs f ON f.seller_id=p.seller_id AND f.id=OLD.fulfillment_id JOIN public.po_lines l ON l.seller_id=p.seller_id AND l.id=OLD.line_id
+   WHERE p.seller_id=s AND p.id=OLD.batch_id AND p.channel_snapshot='self' AND p.state='확인완료' AND f.state IN ('발주대기','발주보류') AND l.ended_at IS NULL AND public.so_self_line_kept(s,OLD.line_id)
+    AND NOT EXISTS(SELECT 1 FROM public.state_events b JOIN public.state_events e ON e.seller_id=b.seller_id AND e.fulfillment_id=f.id AND e.transition_id='TRN-ORD-37'
+     WHERE b.seller_id=s AND b.batch_id=p.id AND b.transition_id='TRN-PO-30' AND (e.transaction_id=b.transaction_id OR e.recorded_at>=b.recorded_at))) THEN
+  RAISE EXCEPTION '출고할 목록이 된 주문의 배정 변경 금지' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_self_dispatch_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3351,30 +3385,49 @@ CREATE FUNCTION public.so_self_dispatch_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE pair text; self_batch boolean; item uuid; run uuid; BEGIN
+DECLARE pair text; self_batch boolean; listed boolean; item uuid; run uuid; run_state text; line_ended timestamptz; BEGIN
  -- 앞서 도는 z_mutation_propagate가 상품주문, 차수 순서로 이미 잠갔다. 여기서는 새 잠금을 잡지 않는다.
  IF TG_TABLE_NAME='purchase_orders' THEN
+  IF NEW.channel_snapshot='self' AND NEW.frozen_at IS DISTINCT FROM OLD.frozen_at
+   AND EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at>NEW.frozen_at) THEN
+   -- 확정보다 늦게 끝난 줄은 목록에 오른 것으로 읽힌다. 먼저 끝낸 줄이 그렇게 읽히지 않게 한다. 같은 시각은 먼저 끝난 것이다.
+   RAISE EXCEPTION '자체 출고 차수의 확정 시각은 이미 끝난 줄보다 이르지 않아야 함' USING ERRCODE='23514'; END IF;
+  IF OLD.state IS NOT DISTINCT FROM NEW.state THEN RETURN NULL; END IF;
   pair:=OLD.state||'→'||NEW.state;
   IF pair='전송전확인→확인완료' AND NOT (NEW.channel_snapshot='self' AND NEW.frozen_at IS NOT NULL) THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수만 바로 확인완료' USING ERRCODE='23514'; END IF;
-  IF pair IN ('전송전확인→검토대기','전송전확인→전송중') AND NEW.channel_snapshot='self' THEN RAISE EXCEPTION '자체 출고 차수의 검토·전송 금지' USING ERRCODE='23514'; END IF;
+  -- 허용 목록이다. 전이 표에 새 전이가 생겨도 여기에 넣기 전까지 자체 출고 차수에서는 거부한다.
+  IF NEW.channel_snapshot='self' AND pair NOT IN ('차수열림→전송전확인','전송전확인→확인완료','전송전확인→취소됨') THEN RAISE EXCEPTION '자체 출고 차수에 없는 전이' USING ERRCODE='23514'; END IF;
   RETURN NULL;
  END IF;
  item:=NEW.order_item_id;
  IF TG_TABLE_NAME='claims' THEN
   pair:=OLD.cancel_state||'→'||NEW.cancel_state;
-  IF pair<>'감지됨→판매자확인필요' THEN RETURN NULL; END IF;
+  IF pair NOT IN ('감지됨→판매자확인필요','감지됨→출고확인중','감지됨→판매자전달대기') THEN RETURN NULL; END IF;
+  -- 지금 이행. 살아 있는 이행이 없는 상품주문도 저장될 수 있어 그때는 마지막에 끝난 이행을 본다.
+  SELECT f.id,CASE WHEN f.ended_at IS NULL THEN f.state ELSE '끝남' END INTO run,run_state FROM public.fulfillment_runs f WHERE f.seller_id=NEW.seller_id AND f.order_item_id=item
+   ORDER BY f.ended_at DESC NULLS FIRST,f.created_at DESC,f.id LIMIT 1;
  ELSE
   pair:=OLD.state||'→'||NEW.state; run:=NEW.id;
-  IF pair NOT IN ('발주대기→공급사확인','출고중지요청→공급사확인','출고중지됨→공급사확인','출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN RETURN NULL; END IF;
+  -- 전이 이름이 아니라 도착 상태로 가른다. 나중에 생기는 전이도 여기를 지난다.
+  IF NEW.state NOT IN ('발주전송됨','공급사확인') THEN RETURN NULL; END IF;
  END IF;
- -- 지금 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다.
- SELECT p.channel_snapshot='self' AND p.frozen_at IS NOT NULL INTO self_batch FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id
-  WHERE a.seller_id=NEW.seller_id AND a.order_item_id=item AND (run IS NULL OR a.fulfillment_id=run);
- IF pair IN ('출고중지요청→발주전송됨','출고중지됨→발주전송됨') THEN
-  -- 배정이 없으면 이 이행이 들었던 차수를 본다. 자체 출고를 공급사에 다시 보낸 것으로 적지 않는다.
-  IF self_batch IS NULL THEN SELECT bool_or(p.channel_snapshot='self' AND p.frozen_at IS NOT NULL) INTO self_batch FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run; END IF;
-  IF self_batch THEN RAISE EXCEPTION '자체 출고 주문의 발주전송됨 복귀 금지' USING ERRCODE='23514'; END IF;
- ELSIF self_batch IS NOT TRUE THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수의 주문만 가능한 전이' USING ERRCODE='23514'; END IF;
+ -- 지금 이행이 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다.
+ SELECT p.channel_snapshot='self',l.ended_at,CASE WHEN p.channel_snapshot='self' AND p.frozen_at IS NOT NULL AND p.state='확인완료' THEN public.so_self_line_kept(a.seller_id,a.line_id) ELSE false END INTO self_batch,line_ended,listed
+  FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id JOIN public.po_lines l ON l.seller_id=a.seller_id AND l.id=a.line_id
+  WHERE a.seller_id=NEW.seller_id AND a.order_item_id=item AND a.fulfillment_id=run;
+ -- 배정이 없으면 이 이행이 들었던 차수를 본다. 자체 출고가 있으면 목록에 오르지 않은 자체 출고 주문이다.
+ IF self_batch IS NULL THEN SELECT bool_or(p.channel_snapshot='self') INTO self_batch FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run; END IF;
+ IF TG_TABLE_NAME='claims' THEN
+  IF pair='감지됨→판매자확인필요' THEN
+   IF listed IS NOT TRUE OR run_state NOT IN ('공급사확인','출고중지요청') THEN RAISE EXCEPTION '출고할 목록에 오른 자체 출고 주문만 가능한 전이' USING ERRCODE='23514'; END IF;
+  ELSIF self_batch THEN RAISE EXCEPTION '자체 출고 주문의 공급사 출고 중지 확인 금지' USING ERRCODE='23514'; END IF;
+ ELSIF NEW.state='발주전송됨' THEN
+  IF self_batch THEN RAISE EXCEPTION '자체 출고 주문의 발주전송됨 금지' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF (self_batch OR pair IN ('발주대기→공급사확인','출고중지요청→공급사확인','출고중지됨→공급사확인')) AND listed IS NOT TRUE THEN RAISE EXCEPTION '출고할 목록이 된 자체 출고 차수의 주문만 가능한 전이' USING ERRCODE='23514'; END IF;
+  -- 처음 목록에 오를 때는 줄이 지금도 살아 있어야 한다. 이미 오른 주문의 되돌림에는 요구하지 않는다.
+  IF pair='발주대기→공급사확인' AND line_ended IS NOT NULL THEN RAISE EXCEPTION '끝난 줄의 주문은 출고할 목록에 올릴 수 없음' USING ERRCODE='23514'; END IF;
+ END IF;
  RETURN NULL;
 END $$;
 
@@ -3384,6 +3437,46 @@ END $$;
 --
 
 COMMENT ON FUNCTION public.so_self_dispatch_guard() IS 'T277-140: 자체 출고 전용·금지 전이. 이름 순서로 z_mutation_propagate 뒤에 돌아 상품주문→차수 잠금을 이어받음';
+
+
+--
+-- Name: so_self_line_kept(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_self_line_kept(p_seller uuid, p_line uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+  WHERE l.seller_id=p_seller AND l.id=p_line AND (l.ended_at IS NULL OR p.frozen_at IS NULL OR l.ended_at>p.frozen_at)
+   AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
+    ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END)
+$$;
+
+
+--
+-- Name: so_self_list_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_self_list_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid; batches uuid[]; frozen timestamptz; BEGIN
+ -- 확정한 자체 출고 차수에서 무엇이 나갔는지는 제외 기록과 줄 종료 시각으로 읽는다. 뒤에 고치면 그 기록이 바뀐다.
+ IF TG_OP='DELETE' THEN
+  IF public.so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN RETURN NULL; END IF;
+  s:=OLD.seller_id; batches:=ARRAY[OLD.batch_id];
+ ELSIF TG_OP='INSERT' THEN s:=NEW.seller_id; batches:=ARRAY[NEW.batch_id];
+ ELSE s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; END IF;
+ -- 제외와 줄 종료도 z_mutation_propagate가 차수를 잠근 뒤에 본다. 발송 확정과 서로 기다린다.
+ SELECT max(p.frozen_at) INTO frozen FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self';
+ IF frozen IS NULL THEN RETURN NULL; END IF;
+ IF TG_TABLE_NAME='po_exclusions' THEN RAISE EXCEPTION '확정한 자체 출고 차수의 제외 기록 변경 금지' USING ERRCODE='23514'; END IF;
+ IF OLD.ended_at IS NOT NULL THEN RAISE EXCEPTION '확정한 자체 출고 차수의 끝난 줄 변경 금지' USING ERRCODE='23514'; END IF;
+ IF NEW.ended_at<=frozen THEN RAISE EXCEPTION '확정한 자체 출고 줄의 종료 시각은 확정 뒤여야 함' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -3646,6 +3739,9 @@ BEGIN
     -- 전송 방식은 차수를 만들 때 정한다. 나머지 값과 달리 발송 확정 전에도 바꾸지 않는다.
     IF NEW.mode_snapshot IS DISTINCT FROM OLD.mode_snapshot THEN
       RAISE EXCEPTION '차수 생성 때 고정한 전송 방식 변경 금지' USING ERRCODE='23514'; END IF;
+    -- 자체 출고인지 아닌지도 만들 때 정한다. trade_link와 manual 사이는 전과 같이 발송 확정 전까지 바꿀 수 있다.
+    IF (NEW.channel_snapshot='self') IS DISTINCT FROM (OLD.channel_snapshot='self') THEN
+      RAISE EXCEPTION '차수에 고정한 자체 출고 구분 변경 금지' USING ERRCODE='23514'; END IF;
     IF OLD.frozen_at IS NOT NULL AND (NEW.supplier_id,NEW.scheduled_at,NEW.channel_snapshot,NEW.mode_snapshot,NEW.template_revision,NEW.frozen_at) IS DISTINCT FROM (OLD.supplier_id,OLD.scheduled_at,OLD.channel_snapshot,OLD.mode_snapshot,OLD.template_revision,OLD.frozen_at) THEN
       RAISE EXCEPTION '발송 확정 차수 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='mapping_rules' THEN
@@ -4420,6 +4516,8 @@ BEGIN
   SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
    JOIN state_events e ON e.seller_id=l.seller_id AND e.batch_id=l.batch_id
   WHERE h.seller_id=NEW.seller_id AND h.order_item_id=f.order_item_id AND e.transition_id='TRN-PO-30'
+   -- 목록이 될 때 이미 끝났거나 제외한 줄은 나간 적이 없다. 목록이 된 뒤에 끝난 줄은 나간 것으로 본다.
+   AND public.so_self_line_kept(l.seller_id,l.id)
  ) OR EXISTS(
   SELECT 1 FROM fulfillment_runs h JOIN po_lines l ON l.seller_id=h.seller_id AND l.fulfillment_id=h.id
    JOIN purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
@@ -13944,10 +14042,31 @@ CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.fulfillment_runs FOR EACH 
 
 
 --
+-- Name: po_assignments z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER INSERT OR DELETE OR UPDATE ON public.po_assignments FOR EACH ROW EXECUTE FUNCTION public.so_self_assignment_guard();
+
+
+--
+-- Name: po_exclusions z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER INSERT OR DELETE OR UPDATE ON public.po_exclusions FOR EACH ROW EXECUTE FUNCTION public.so_self_list_guard();
+
+
+--
+-- Name: po_lines z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN ((old.ended_at IS DISTINCT FROM new.ended_at)) EXECUTE FUNCTION public.so_self_list_guard();
+
+
+--
 -- Name: purchase_orders z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN ((old.state IS DISTINCT FROM new.state)) EXECUTE FUNCTION public.so_self_dispatch_guard();
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR ((new.channel_snapshot = 'self'::text) AND (old.frozen_at IS DISTINCT FROM new.frozen_at)))) EXECUTE FUNCTION public.so_self_dispatch_guard();
 
 
 --
@@ -19581,4 +19700,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224010000'),
     ('20261224020000'),
     ('20261224030000'),
-    ('20261224040000');
+    ('20261224040000'),
+    ('20261224050000');
