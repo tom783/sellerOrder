@@ -185,7 +185,7 @@ describe("R258 구조 회귀와 변이 감지", () => {
   const expectedErrors: Record<string, Record<string, string[]>> = {
     reportTradeOrderUnavailable: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED", "TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"], "412": ["VERSION_CONFLICT"], "422": ["VALIDATION_FAILED"], "428": ["PRECONDITION_REQUIRED"] },
     replyTradeClaim: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", "IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED", "FILE_NOT_READY"], "410": ["FILE_EXPIRED"], "412": ["VERSION_CONFLICT"], "422": ["VALIDATION_FAILED", "PHOTO_REQUIRED"], "428": ["PRECONDITION_REQUIRED"] },
-    rejectTradeInvitation: { "401": ["UNAUTHENTICATED", "SIGNUP_SESSION_INVALID"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED"], "410": ["LINK_EXPIRED"], "422": ["VALIDATION_FAILED", "SIGNUP_CONSENT_REQUIRED"] },
+    rejectTradeInvitation: { "401": ["UNAUTHENTICATED", "SIGNUP_SESSION_INVALID"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED", "TRADE_INVITATION_SELF"], "410": ["LINK_EXPIRED"], "422": ["VALIDATION_FAILED", "SIGNUP_CONSENT_REQUIRED"] },
     acceptTradeInvitation: { "401": ["UNAUTHENTICATED", "SIGNUP_SESSION_INVALID"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED", "TRADE_INVITATION_SELF", "TRADE_ALREADY_CONNECTED"], "410": ["LINK_EXPIRED"], "422": ["VALIDATION_FAILED", "SIGNUP_CONSENT_REQUIRED", "BUSINESS_NAME_REQUIRED"] },
     revokeTradeInvitation: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["INVALID_TRANSITION", "IDEMPOTENCY_KEY_REUSED"], "410": ["LINK_EXPIRED"] },
     uploadTradeFile: { "401": ["UNAUTHENTICATED"], "403": ["OWNER_REQUIRED", "CSRF_INVALID"], "404": ["NOT_FOUND"], "409": ["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", "IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION", "ROW_LOCKED"], "410": ["FILE_EXPIRED"], "422": ["VALIDATION_FAILED"] },
@@ -243,19 +243,18 @@ describe("R258 구조 회귀와 변이 감지", () => {
     expect(reject["x-state-transitions"]).toEqual([transition("TRN-LINK-07", "초대거절됨"), ...common]);
     expect(revoke["x-state-transitions"]).toEqual([transition("TRN-LINK-06", "초대거둠"), transition("TRN-LINK-05", "초대만료")]);
     for (const op of [accept, reject]) expect(op["x-invitation-guards"]).toMatchObject({
-      precedence: ["current_session_and_scope", "idempotency_replay_or_conflict", "terminal_state", "deadline_after_lock", "confirmation_code", "signup_and_owner", "decision_specific_guards", "mutation"],
+      precedence: ["current_session", "token_lookup_and_invitation_lock", "idempotency_replay_or_conflict", "terminal_state", "deadline_after_lock", "self_invitation", "confirmation_code", "signup_and_owner", "decision_specific_guards", "mutation"],
       correctCodeSignupIncomplete: { status: 422, code: "SIGNUP_CONSENT_REQUIRED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
       successfulReplayAuthority: "original_receipt_seller_current_owner", failedReplayAuthority: "current_session", otherSellerOrLostAuthority: "terminal_invitation_response",
     });
     const decision = accept["x-invitation-guards"].correctCodeDecisionGuards;
     expect(decision).toEqual({
-      selfInvitation: { status: 409, code: "TRADE_INVITATION_SELF", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
       businessNameMissing: { status: 422, code: "BUSINESS_NAME_REQUIRED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
       alreadyConnected: { status: 409, code: "TRADE_ALREADY_CONNECTED", transition: "TRN-LINK-08", mutation: false, failureCountChanged: false, createReceipt: false },
     });
-    expect(reject["x-invitation-guards"].decisionSpecificGuards).toEqual({ businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: "pending_T277_162" });
+    expect(reject["x-invitation-guards"].decisionSpecificGuards).toEqual({ businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: "reject_before_code" });
     expect(reject["x-br-ids"]).toContain("BR-024");
-    expect(reject["x-implementation-blockers"]).toEqual([{ task: "T277-162", condition: "implementation_of_invitation_reject", effect: "opening_reject_path" }]);
+    expect(reject["x-implementation-blockers"]).toEqual([{ task: "T277-165", condition: "invitation_storage_contract_alignment_and_original_failure_replay", effect: "opening_invitation_path" }, { task: "T277-144", condition: "invitation_storage_implementation_and_tests", effect: "opening_invitation_path" }]);
     for (const op of [accept, reject, revoke]) {
       expect(op["x-invitation-guards"]).toMatchObject({ terminalResponseExcludes: ["초대만료"], storedExpiredResponse: { state: "초대만료", status: 410, code: "LINK_EXPIRED", mutation: false, createReceipt: false } });
       expect(op["x-error-codes"]["410"]).toContain("LINK_EXPIRED");
