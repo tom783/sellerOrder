@@ -331,9 +331,29 @@ export interface paths {
         put?: never;
         /**
          * 받은 상품주문의 공급 불가 회신
-         * @description R248 승인 초안. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다. 발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을 재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다. 이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다. 일부 줄 품절의 발주서 집계는 기획 확정됐고 저장 반영은 T277-157이다. 이 회신은 차수 전이를 정하지 않는다.
+         * @description DB §19.29.1·R263 확정 계약. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다. 발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을 재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다. 이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다. 교환 재발송 줄이면 RET-08도 같은 회신에서 남긴다. 발주서 집계는 같은 트랜잭션에서 PO-11·13을 남길 수 있다.
          */
         post: operations["reportTradeOrderUnavailable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 품절 회신을 보낼 수 있음으로 정정
+         * @description 자기 줄의 품절 회신을 새 회신으로 정정한다. 같은 상품주문에 열린 취소 클레임이 있으면 거부하지만 반품·교환 클레임은 막지 않는다. 대체 공급처를 정했거나 교환 처리가 끝났으면 거부한다.
+         */
+        post: operations["correctTradeOrderCanShip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -924,7 +944,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "TRADE_INVITATION_SELF" | "TRADE_ALREADY_CONNECTED" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED" | "BUSINESS_NAME_REQUIRED";
+            code: "BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "TRADE_INVITATION_SELF" | "TRADE_ALREADY_CONNECTED" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "PHOTO_PIXEL_LIMIT_EXCEEDED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "KAKAO_CALLBACK_INVALID" | "KAKAO_LOGIN_CANCELED" | "KAKAO_ID_TOKEN_INVALID" | "SIGNUP_SESSION_INVALID" | "CONSENT_VERSION_CONFLICT" | "SIGNUP_CONSENT_REQUIRED" | "BUSINESS_WINDOW_START_EQUALS_END" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS" | "CONSENT_SESSION_INVALID" | "CONSENT_REPLAY_ONLY" | "CONSENT_SUBMISSION_PENDING" | "RECONSENT_REQUIRED" | "ACCOUNT_CLOSURE_PENDING" | "KAKAO_LINK_UNCONFIRMED" | "ORDER_FORM_SELECTION_CHANGED" | "JOB_INPUT_REVISION_MISMATCH" | "RECONSENT_CONSENT_REQUIRED" | "BUSINESS_NAME_REQUIRED";
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             traceId: string;
             retryable: boolean;
@@ -1029,6 +1049,38 @@ export interface components {
             revokedAt: string | null;
             revision: components["schemas"]["Revision"];
         };
+        TradeConflictProblem: components["schemas"]["TradeHiddenTransitionProblem"] | components["schemas"]["TradeVisibleTransitionProblem"] | (components["schemas"]["Problem"] & {
+            code?: unknown;
+            /** @constant */
+            status?: 409;
+        });
+        TradeHiddenTransitionProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            type?: "about:blank";
+            /** @constant */
+            title?: "INVALID_TRANSITION";
+            /** @constant */
+            code?: "INVALID_TRANSITION";
+            /** @constant */
+            status?: 409;
+            /** @constant */
+            retryable?: false;
+            /** @constant */
+            detail?: "지금은 고칠 수 없어요. 판매자에게 직접 알려 주세요";
+            currentState?: never;
+            currentStateDomain?: never;
+            currentRevision?: never;
+            errors?: never;
+            retryAfterSeconds?: never;
+            accountClosure?: never;
+        };
+        TradeVisibleTransitionProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            code?: "INVALID_TRANSITION";
+            /** @constant */
+            status?: 409;
+            currentRevision?: never;
+        };
         TradeConnectionPage: {
             items: components["schemas"]["TradeConnection"][];
             nextCursor: string | null;
@@ -1076,6 +1128,8 @@ export interface components {
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
             revision: components["schemas"]["Revision"] | null;
+            /** @description 이 연결에서 자기 발주 줄에 남긴 회신의 공개 ID다. 과거 확인 회신도 포함한다. */
+            ownReplyIds: string[];
         };
         /** @description 가림 후 수취인 원문을 복원하지 않는다. */
         TradeOrderRecipient: {
@@ -1097,6 +1151,12 @@ export interface components {
             /** Format: date-time */
             acceptedAt: string;
         };
+        TradeVersionConflict: components["schemas"]["Problem"] & {
+            /** @constant */
+            code?: "VERSION_CONFLICT";
+            /** @constant */
+            status?: 412;
+        };
         TradeOrderConfirm: {
             orderId: string;
         };
@@ -1110,7 +1170,7 @@ export interface components {
             items: components["schemas"]["TradeClaim"][];
             nextCursor: string | null;
         };
-        /** @description 열 고정 조회와 판의 DB 투영을 교차 검토한다. */
+        /** @description DB §19.29.10의 상대 회신 상태와 클레임 판을 투영한다. 재발송이 다른 공급처로 간 때부터 원 공급처는 done이며 뒤에 품절로 돌아와도 바뀌지 않는다. */
         TradeClaim: {
             id: string;
             connectionId: string;
@@ -1118,13 +1178,25 @@ export interface components {
             orderLineId: string;
             /** @enum {string} */
             kind: "cancel" | "return" | "exchange";
-            /** @description 상대가 볼 수 있는 회신 상태. */
-            replyState: string;
+            /**
+             * @description 출고 중지 대기·중지함 정정 가능·도착 대기·검수 대기·검수 가능 또는 정정 가능·회신 끝 순서다. 판매처 원 상태가 아니다.
+             * @enum {string}
+             */
+            replyState: "stop_pending" | "stopped_correctable" | "arrival_pending" | "inspection_pending" | "inspection_correctable" | "done";
             /** Format: date-time */
             replyDueAt: string | null;
-            revision: components["schemas"]["Revision"];
-        };
+            revision: components["schemas"]["Revision"] | null;
+            /** @description 현재 활성 연결에서 본인이 보낸 이 클레임의 회신 공개 ID다. */
+            ownReplyIds: string[];
+            /** @description 반품·교환 검수 사진에서 현재 HEIC 업로드 운영 관문이 열려 있으면 true다. 취소 클레임은 null이다. 업로드 시 서버가 현재 관문을 다시 확인한다. */
+            inspectionPhotoHeicEnabled: boolean | null;
+        } & (unknown & unknown & unknown);
         TradeOrderUnavailable: {
+            /** @enum {string} */
+            reasonCode: "sold_out" | "discontinued" | "undeliverable_area";
+        } | {
+            /** @constant */
+            reasonCode: "custom";
             reason: string;
         };
         /** @description 상품주문별 회신의 접수 또는 원본 파기 후 결과·완료 시각이다. 검수 사진 부재 표지는 이 회신에 없다. */
@@ -1149,7 +1221,7 @@ export interface components {
             /** Format: date-time */
             completedAt: string;
         };
-        /** @description 회수 도착·검수·출고 중지·교환 재고 불가의 사실만 받는다. 판매처 승인·거부·환불이나 부분 수량은 받지 않는다. */
+        /** @description 회수 도착·검수·출고 중지만 받는다. 교환 재고 없음은 재발송 줄의 품절 한 번으로 처리한다. */
         TradeClaimReply: {
             /** @constant */
             kind: "stop";
@@ -1180,24 +1252,66 @@ export interface components {
             result: "abnormal";
             detail?: string;
             photoFileIds: string[];
-        } | {
-            /** @constant */
-            kind: "exchange_unavailable";
-            reason: string;
         };
-        /** @description 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 구매자의 늦은 사진·글 제공은 자기 클레임 상세 계약을 따른다. 공급자는 이미 가려진 주문의 늦은 사진·글을 보지 못한다. */
+        /** @description 현재 활성 연결의 자기 회신만 반환한다. 글과 사진은 가림 뒤 null 또는 unavailable이다. 발생 시각과 종류·결과는 남는다. */
         TradeReplyView: {
             replyId: string;
+            /** @constant */
+            kind: "confirm";
+            /** @constant */
+            result: "confirmed";
+            /** Format: date-time */
+            occurredAt: string;
+        } | ({
+            replyId: string;
+            /** @constant */
+            kind: "unavailable";
             /** @enum {string} */
-            kind: "unavailable" | "stop" | "arrival" | "inspection" | "exchange_unavailable";
-            /** @enum {string} */
-            result?: "stopped" | "already_shipped" | "normal" | "abnormal";
-            reason?: string | null;
-            detail?: string | null;
-            tracking?: {
+            reasonCode: "sold_out" | "discontinued" | "undeliverable_area" | "custom";
+            reason: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        } & unknown) | {
+            replyId: string;
+            /** @constant */
+            kind: "can_ship";
+            /** Format: date-time */
+            occurredAt: string;
+        } | {
+            replyId: string;
+            /** @constant */
+            kind: "stop";
+            /** @constant */
+            result: "stopped";
+            /** Format: date-time */
+            occurredAt: string;
+        } | {
+            replyId: string;
+            /** @constant */
+            kind: "stop";
+            /** @constant */
+            result: "already_shipped";
+            /** Format: date-time */
+            occurredAt: string;
+            tracking: {
                 deliveryCompanyId: string;
                 trackingNumber: string;
             };
+        } | {
+            replyId: string;
+            /** @constant */
+            kind: "arrival";
+            /** Format: date-time */
+            occurredAt: string;
+        } | ({
+            replyId: string;
+            /** @constant */
+            kind: "inspection";
+            /** @enum {string} */
+            result: "normal" | "abnormal";
+            /** Format: date-time */
+            occurredAt: string;
+            detail: string | null;
             photos: ({
                 /** @constant */
                 state: "available";
@@ -1207,7 +1321,7 @@ export interface components {
                 /** @constant */
                 state: "unavailable";
             })[];
-        };
+        } & (unknown & unknown));
         TradeFile: {
             id: string;
             connectionId: string;
@@ -1218,9 +1332,13 @@ export interface components {
             state: "attached" | "withdrawn";
             /** @enum {string} */
             purpose: "order_file" | "tracking_import" | "claim_attachment";
-            name: string;
+            /**
+             * @description 용도별 고정 표시명이다. 원 파일명이나 저장 경로를 사용하지 않는다.
+             * @enum {string}
+             */
+            name: "발주 파일" | "송장 업로드 파일" | "검수 사진";
             revision: components["schemas"]["Revision"];
-        };
+        } & (unknown & unknown & unknown);
         /** @description 공급 측만 tracking_import와 해당 클레임 첨부를 업로드한다. 시스템 생성 order_file은 이 입력으로 업로드하지 않는다. */
         TradeFileUpload: {
             /** @constant */
@@ -1267,7 +1385,7 @@ export interface components {
         };
         /** @description 조회·판매자 안내 모델이다. approve/reject/cancel 요청 API는 없다. 환불은 판매처 값만 표시한다. */
         Claim: {
-            /** @description 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환하며 마지막 검수가 현재 결과다. 기본 Claim.inspection의 거래 검수 표시는 T277-167 범위다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다. */
+            /** @description 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환한다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다. */
             tradeInspectionReplies?: components["schemas"]["BuyerTradeInspectionReply"][];
             /** @description 현재 받은 파일의 취소 물음에 대한 답변 전이면 true이며 판매처 취소 승인 안내를 표시하지 않는다. CAN-17 고객 철회로 취소 물음이 사라지면 false이며 기존 파일 판은 바뀌지 않는다. 실제 승인 완료를 뜻하지 않는다. */
             approvalGuidanceWithheld?: boolean;
@@ -1298,6 +1416,7 @@ export interface components {
             supplierResponse: string | null;
             supplierRespondedAt: string | null;
             collectionTracking: components["schemas"]["Tracking"] | null;
+            /** @description 최신 검수 사건의 결과. 거래 검수는 이력의 target_version이 가장 큰 회신이며 직접 기록이 최신이면 그 기록을 쓴다. 검수가 없으면 null이다. */
             inspection: ("정상" | "이상") | null;
             photoFileIds: string[];
             replacementOrderItemId: string | null;
@@ -1724,7 +1843,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED */
+        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, PHOTO_PIXEL_LIMIT_EXCEEDED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED */
         Error422: {
             headers: {
                 /** @description 추적 ID */
@@ -1880,14 +1999,14 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 인가된 대상의 INVALID_TRANSITION에는 JSON Problem에 현재 상태와 영역을 함께 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다. */
+        /** @description 인가된 대상의 INVALID_TRANSITION에는 현재 상태와 영역을 함께 제공한다. 끝난 줄 또는 다른 공급처가 맡은 재발송의 거부에는 상태·영역·현재 판을 모두 생략한다. */
         TradeDraftError409: {
             headers: {
                 "Cache-Control"?: "no-store";
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["TradeConflictProblem"];
             };
         };
         /** @description 거래 회신 또는 초대 오류 (410) */
@@ -1902,6 +2021,36 @@ export interface components {
         };
         /** @description 거래 회신 또는 초대 오류 (422) */
         TradeDraftError422: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 대상의 최신 판을 제공하는 거래 판 충돌 (412) */
+        TradeVersionError412: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["TradeVersionConflict"];
+            };
+        };
+        /** @description 413 오류: PAYLOAD_TOO_LARGE */
+        TradeDraftError413: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 415 오류: FILE_TYPE_UNSUPPORTED */
+        TradeDraftError415: {
             headers: {
                 "Cache-Control"?: "no-store";
                 [name: string]: unknown;
@@ -2426,17 +2575,17 @@ export interface operations {
                     "application/json": components["schemas"]["TradeReceipt"];
                 };
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeVersionError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     submitTradeTracking: {
@@ -2469,17 +2618,17 @@ export interface operations {
                     "application/json": components["schemas"]["TradeReceipt"];
                 };
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeVersionError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     listTradeClaims: {
@@ -2593,7 +2742,48 @@ export interface operations {
             403: components["responses"]["TradeDraftError403"];
             404: components["responses"]["TradeDraftError404"];
             409: components["responses"]["TradeDraftError409"];
-            412: components["responses"]["TradeDraftError412"];
+            412: components["responses"]["TradeVersionError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
+        };
+    };
+    correctTradeOrderCanShip: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                orderId: string;
+                orderLineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 회신 접수 또는 같은 회신의 재생 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Idempotency-Replayed": "true" | "false";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeLineReplyReceipt"];
+                };
+            };
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            412: components["responses"]["TradeVersionError412"];
             422: components["responses"]["TradeDraftError422"];
             428: components["responses"]["TradeDraftError428"];
             429: components["responses"]["TradeDraftError429"];
@@ -2638,7 +2828,7 @@ export interface operations {
             404: components["responses"]["TradeDraftError404"];
             409: components["responses"]["TradeDraftError409"];
             410: components["responses"]["TradeDraftError410"];
-            412: components["responses"]["TradeDraftError412"];
+            412: components["responses"]["TradeVersionError412"];
             422: components["responses"]["TradeDraftError422"];
             428: components["responses"]["TradeDraftError428"];
             429: components["responses"]["TradeDraftError429"];
@@ -2709,6 +2899,8 @@ export interface operations {
             409: components["responses"]["TradeDraftError409"];
             410: components["responses"]["TradeDraftError410"];
             412: components["responses"]["TradeDraftError412"];
+            413: components["responses"]["TradeDraftError413"];
+            415: components["responses"]["TradeDraftError415"];
             422: components["responses"]["TradeDraftError422"];
             428: components["responses"]["TradeDraftError428"];
             429: components["responses"]["TradeDraftError429"];

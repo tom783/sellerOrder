@@ -275,7 +275,8 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     }
     // T277-137의 의도된 거래 계약 변경만 착수 전 판으로 투영해 기존 wire 동결 검사를 유지한다.
     const oldProblem = compatible.components.schemas.Problem;
-    oldProblem.properties.code.enum = oldProblem.properties.code.enum.filter((code: string) => !["TRADE_INVITATION_SELF", "TRADE_ALREADY_CONNECTED"].includes(code));
+    oldProblem.properties.code.enum = oldProblem.properties.code.enum.filter((code: string) => !["TRADE_INVITATION_SELF", "TRADE_ALREADY_CONNECTED", "PHOTO_PIXEL_LIMIT_EXCEEDED"].includes(code));
+    compatible.components.responses.Error422.description = compatible.components.responses.Error422.description.replace(", PHOTO_PIXEL_LIMIT_EXCEEDED", "");
     delete oldProblem.properties.currentState;
     delete oldProblem.properties.currentStateDomain;
     oldProblem.allOf = oldProblem.allOf.filter((entry: { dependentRequired?: unknown; if?: { properties?: { code?: { const?: string } } } }) => !entry.dependentRequired && entry.if?.properties?.code?.const !== "INVALID_TRANSITION");
@@ -285,13 +286,18 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     expect(tradeBefore.source).toBe("c5b1fd65");
     Object.assign(compatible.paths, tradeBefore.paths);
     Object.assign(compatible.components.schemas, tradeBefore.schemas);
+    const confirmationBefore = JSON.parse(readFileSync(new URL("./fixtures/trade-confirm-tracking-before.json", import.meta.url), "utf8"));
+    expect(confirmationBefore.source).toBe("1daf67df");
+    Object.assign(compatible.paths, confirmationBefore.paths);
     delete compatible.components.schemas.TradeOrderDetailLine["x-revision-visibility"];
     delete compatible.components.schemas.TradeOrderDetailLine.properties.revision;
-    compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => field !== "revision");
-    for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
-    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView"]) delete compatible.components.schemas[name];
+    delete compatible.components.schemas.TradeOrderDetailLine.properties.ownReplyIds;
+    compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => !["revision", "ownReplyIds"].includes(field));
+    for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
+    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
-    compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
+    delete compatible.components.responses.TradeVersionError412;
+    compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "correctTradeOrderCanShip", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
     // T277-162의 신규 확인 경로와 오류·성공 schema는 별도 구조 시험에서 검증한다.
     delete compatible.paths["/trade-invitations/{invitationId}/verify"];
     delete compatible.components.schemas.TradeInvitationVerified;
@@ -315,6 +321,10 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.paths["/files/{fileId}"].get["x-buyer-trade-photo-visibility"];
     delete compatible.components.schemas.Claim.properties.tradeInspectionReplies;
     delete compatible.components.schemas.BuyerTradeInspectionReply;
+    // T277-167의 거래 파일 이름과 검수 결과 원천은 별도 계약 시험으로 검증한다.
+    compatible.components.schemas.TradeFile.properties.name = { type: "string" };
+    delete compatible.components.schemas.TradeFile.allOf;
+    compatible.components.schemas.Claim.properties.inspection["x-db-source"] = "supplier_replies.result";
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
