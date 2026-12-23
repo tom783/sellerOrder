@@ -113,8 +113,8 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(badRequest).toContain("tasks에 q");
     expect(badRequest).toContain("rows에 scope 또는 category");
     expect(badRequest).toContain("400 BAD_REQUEST");
-    expect(badRequest).toContain("T277-119 이전 실제 서버");
-    expect(badRequest).toContain("filter 생략과 view·q 요청도 400");
+    expect(badRequest).toContain("T277-119 이후 실제 서버");
+    expect(badRequest).toContain("view·q 요청은 T277-132 구현 전까지 400");
   });
   it("미연결 판매의 옵션 줄과 공유 일은 해당 처리 ID와 정본 대상을 보존한다", () => {
     const shared = rows(facts).find(row => row.kind === "shared")!;
