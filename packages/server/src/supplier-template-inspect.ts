@@ -1,7 +1,7 @@
 import type { Draft } from "./supplier-template.ts";
 import { checkDraft, templateDraftJsonLimit } from "./supplier-template.ts";
 import { dateCandidate, parseXml, selectedWorksheet, validateDrawings } from "./supplier-template-workbook.ts";
-import { cellHasValue, readSheet, resolveColumnRanges, resolveSharedStrings, sharedIds, textValue, validateSheetRange } from "./supplier-template-sheet.ts";
+import { cellHasValue, readSheet, resolveColumnRanges, resolveSharedStrings, sharedIds, sharedReferenceCounts, textValue, validateSheetRange } from "./supplier-template-sheet.ts";
 import { readStyles } from "./supplier-template-styles.ts";
 import { invalidWorkbook, scanWorkbook } from "./supplier-template-zip.ts";
 import { ApiError } from "./problem.ts";
@@ -35,7 +35,8 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
     if (!validWorkbookType) throw new ApiError("FILE_TYPE_UNSUPPORTED");
     const part = await selectedWorksheet(workbook, sheetIndex), styles = await readStyles(workbook), sheet = await readSheet(workbook, part, headerRowNumber);
     await validateDrawings(workbook, part, sheet.drawings, sheet.legacyDrawings);
-    const strings = await resolveSharedStrings(workbook, sharedIds(sheet.header.values()), sharedIds(sheet.sample.values()));
+    const headerReferences = sharedReferenceCounts(sheet.header.values()), sampleReferences = sharedReferenceCounts(sheet.sample.values());
+    const strings = await resolveSharedStrings(workbook, new Set(headerReferences.keys()), new Set(sampleReferences.keys()), { header: headerReferences, sample: sampleReferences, headerBudget: sheet.headerBudget, sampleBudget: sheet.sampleBudget });
     if (![...sheet.header.values()].some(cell => cellHasValue(cell, strings))) throw invalidWorkbook("HEADER_REQUIRED");
     const maxColumn = Math.max(0, ...[...sheet.header.values(), ...sheet.sample.values()].filter(cell => cellHasValue(cell, strings)).map(cell => cell.column));
     validateSheetRange(sheet, maxColumn, strings);
@@ -72,9 +73,10 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
     for (const c of previous?.columns ?? []) { previousCounts.set(c.header, (previousCounts.get(c.header) ?? 0) + 1); previousByHeader.set(c.header, c); }
     for (const name of headers) nextCounts.set(name, (nextCounts.get(name) ?? 0) + 1);
     const candidates: Candidate[] = [], columns: Draft["columns"] = [], columnRanges = resolveColumnRanges(sheet.columns, maxColumn);
-    let candidateBytes = 0;
+    let candidateBytes = 0; const valueStats = new Map<string, { visible: boolean; bytes: number }>();
     for (let index = 0; index < headers.length; index++) {
       checkInspectionDeadline(deadline);
+      if (index && index % 64 === 0) { await new Promise<void>(resolve => setImmediate(resolve)); checkInspectionDeadline(deadline); }
       const position = index + 1, header = headers[index]!, col = columnRanges[position];
       const headerCell = sheet.header.get(position), sampleCell = sheet.sample.get(position);
       const headerStyleIndex = headerCell ? headerCell.style ?? 0 : sheet.headerRowStyle ?? col?.style ?? 0;
@@ -82,11 +84,10 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
       const inherited = previousCounts.get(header) === 1 && nextCounts.get(header) === 1 ? previousByHeader.get(header) : undefined;
       const proposed = inherited?.binding ?? suggested(header) ?? "blank";
       let value = proposed === "constant" ? inherited?.constantValue ?? senderValues.get(position) ?? null : null;
-      if (value !== null && !hasVisibleText(value)) value = null;
       if (value !== null) {
-        const bytes = Buffer.byteLength(value, "utf8");
-        if (candidateBytes + bytes > inspectionLimits.candidateBytes) value = null;
-        else candidateBytes += bytes;
+        let stats = valueStats.get(value); if (!stats) { stats = { visible: hasVisibleText(value), bytes: Buffer.byteLength(value, "utf8") }; valueStats.set(value, stats); }
+        if (!stats.visible || candidateBytes + stats.bytes > inspectionLimits.candidateBytes) value = null;
+        else candidateBytes += stats.bytes;
       }
       const dateDisplay = proposed === "purchase_order_date" ? dateCandidate(styles.numFormat(bodyStyleIndex)) : null;
       const origin = inherited ? "same_header" : proposed === "constant" && senderColumns.has(position) && value ? "first_data_constant" : suggested(header) ? "header" : "unresolved";

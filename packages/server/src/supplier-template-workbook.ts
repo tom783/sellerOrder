@@ -5,6 +5,19 @@ import { invalidWorkbook, partStream, type WorkbookZip } from "./supplier-templa
 import { checkInspectionDeadline, inspectionLimits, RecordBudget } from "./supplier-template-budget.ts";
 
 function field(path: string, code: string) { return new ApiError("VALIDATION_FAILED", { errors: [{ path, code, message: "양식 파일을 확인해 주세요." }] }); }
+/** Saxes 6 accumulates these strings across writes; reject before retaining a new value. */
+export function guardXmlBuffers(target: object, limits: { xmlTagChars: number; xmlTextChars: number }, insideTag: () => boolean): void {
+  const fields = target as Record<string, unknown>;
+  for (const key of ["name", "text", "entity", "piTarget", "openWakaBang"]) {
+    let value = fields[key];
+    if (typeof value !== "string") throw invalidWorkbook();
+    Object.defineProperty(target, key, { configurable: true, enumerable: true, get: () => value, set: (next: unknown) => {
+      const limit = key === "text" && !insideTag() ? limits.xmlTextChars : limits.xmlTagChars;
+      if (typeof next !== "string" || next.length > limit) throw invalidWorkbook();
+      value = next;
+    } });
+  }
+}
 export function dateCandidate(formatCode: string | undefined): "yyyy-MM-dd" | "yyyy.MM.dd" | "yyyyMMdd" | "yyyy/MM/dd" {
   if (formatCode === undefined) return "yyyy-MM-dd";
   const normalized = formatCode.replace(/^\[\$-(?:412|409|ko-KR|en-US)\]/i, "").replace(/;@$/i, "").replace(/\\(.)/gs, "$1").replace(/"([^"]*)"/g, "$1").toLowerCase();
@@ -13,6 +26,7 @@ export function dateCandidate(formatCode: string | undefined): "yyyy-MM-dd" | "y
 export async function parseXml(workbook: WorkbookZip, part: string, open: (tag: SaxesTagPlain, path: string[]) => void, text?: (value: string, path: string[]) => void, close?: (tag: SaxesTagPlain, path: string[]) => void, limits: { xmlDepth: number; xmlTagChars: number; xmlAttributes: number; xmlTextChars?: number } = inspectionLimits): Promise<void> {
   const input = await partStream(workbook, part), parser = new SaxesParser({ xmlns: true }), path: string[] = [];
   let tagStart: number | undefined, attributes = 0;
+  guardXmlBuffers(parser, { xmlTagChars: limits.xmlTagChars, xmlTextChars: limits.xmlTextChars ?? inspectionLimits.xmlTextChars }, () => tagStart !== undefined);
   parser.on("opentagstart", tag => {
     if (path.length >= limits.xmlDepth || tag.name.length > limits.xmlTagChars) throw invalidWorkbook();
     tagStart = parser.position - tag.name.length; attributes = 0;

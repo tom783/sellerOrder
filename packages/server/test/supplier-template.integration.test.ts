@@ -59,7 +59,6 @@ async function inspect(bytes: Buffer, target = supplier, sheetIndex = "1") {
 describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
   it.each([
     ["libreoffice-7.4-synthetic.xlsx", "1", 3],
-    ["google-sheets-fictional.xlsx", "2", 13],
   ])("실제 프로그램이 저장한 %s 파일을 HTTP로 검사한다", async (name, sheetIndex, columns) => {
     const bytes = readFileSync(new URL(`./fixtures/real-export/${name}`, import.meta.url));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -69,6 +68,14 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain("Synthetic Recipient");
       expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [supplier])).rows[0].n).toBe(0);
     } finally { log.mockRestore(); }
+  });
+  it("빈 drawing과 글꼴 상속을 가진 합성 양식을 검사한다", async () => {
+    const sheet = sampleSheet({ extra: '<drawing r:id="rDraw"/>' }).replace('<worksheet xmlns=', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns=');
+    const styleXml = styles.replace('<fonts count="1">', '<fonts count="2">').replace('</fonts>', '<font><name val="Arial"/></font></fonts>').replace('numFmtId="0" fontId="0" fillId="1"', 'numFmtId="0" fontId="1" fillId="1"');
+    const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rDraw" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>';
+    const bytes = await workbook(sheet, { "xl/styles.xml": styleXml, "xl/worksheets/_rels/sheet1.xml.rels": rels, "xl/drawings/drawing1.xml": '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"/>' });
+    const response = await inspect(bytes); expect(response.status).toBe(200);
+    expect((await response.json()).draft.columns[0].style.body.font).toMatchObject({ name: "Arial", sizePt: 11 });
   });
   it("양식 검사 초입에서 인증과 CSRF를 검증한다", async () => {
     const form = new FormData(); form.set("file", new Blob([Uint8Array.from(await workbook())]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");
@@ -294,6 +301,17 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const response = await inspect(await workbook(input)); expect(response.status).toBe(200);
     const result = await response.json(); expect(result.draft.columns[0]).toMatchObject({ widthChars: 19, style: { body: { fill: { foregroundArgb: "FFFFFF00" } } } });
   });
+  it("머리글은 셀 서식이 행 기본보다, 행 기본은 열 기본보다 우선한다", async () => {
+    const header = '<c r="A1" s="0" t="inlineStr"><is><t>제목</t></is></c>', sample = '<c r="B2"><v>1</v></c>';
+    const cols = '<cols><col min="2" max="2" style="0"/></cols>';
+    const sheet = sampleSheet({ header, sample, cols }).replace('<row r="1">', '<row r="1" s="1" customFormat="1">');
+    const response = await inspect(await workbook(sheet)); expect(response.status).toBe(200); const body = await response.json();
+    expect(body.draft.columns[0].style.header.fill.pattern).toBe("none");
+    expect(body.draft.columns[1].style.header.fill.foregroundArgb).toBe("FFFFFF00");
+    const columnStyle = sampleSheet({ header, sample, cols: '<cols><col min="2" max="2" style="1"/></cols>' });
+    const fallback = await inspect(await workbook(columnStyle)); expect(fallback.status).toBe(200);
+    expect((await fallback.json()).draft.columns[1].style.header.fill.foregroundArgb).toBe("FFFFFF00");
+  });
   it("표본 행 서식은 열 서식보다 우선하고 빈 셀의 서식도 유지한다", async () => {
     const input = sampleSheet({ sample: '<c r="B2" s="2"/>', rowAttrs: 's="1" customFormat="1" ht="24"', cols: '<cols><col min="1" max="1" style="0"/></cols>' });
     const response = await inspect(await workbook(input)); expect(response.status).toBe(200); const result = await response.json();
@@ -325,7 +343,7 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const response = await inspect(await workbook(sampleSheet(), { "xl/styles.xml": styleXml })); expect(response.status).toBe(200);
     expect((await response.json()).candidates[1].dateDisplay).toBe(expected);
   });
-  it.each(['<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>', '<conditionalFormatting sqref="A1:A1048576"><cfRule type="expression" priority="1"/></conditionalFormatting>'])("머리글 또는 표본에 닿는 병합·조건부 서식은422", async extra => {
+  it.each(['<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>', '<mergeCells count="1"><mergeCell ref="A2:B2"/></mergeCells>', '<conditionalFormatting sqref="A1:A1048576"><cfRule type="expression" priority="1"/></conditionalFormatting>', '<conditionalFormatting sqref="A2:A2"><cfRule type="expression" priority="1"/></conditionalFormatting>'])("머리글 또는 표본에 닿는 병합·조건부 서식은422", async extra => {
     const response = await inspect(await workbook(sampleSheet({ extra })));
     expect(response.status).toBe(422); expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED", errors: [expect.objectContaining({ code: "TEMPLATE_STYLE_UNSUPPORTED" })] });
   });
@@ -365,9 +383,20 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const malformed = sampleSheet().replace('</sheetData>', '</notSheetData>');
     expect((await inspect(await workbook(malformed))).status).toBe(422);
   });
+  it("확장 조건부 서식은 표본과 겹칠 때만 거절하고 스파크라인은 거절한다", async () => {
+    const make = (range: string) => sampleSheet({ extra: `<extLst><ext><x14:conditionalFormatting><x14:cfRule type="expression"/><xm:sqref>${range}</xm:sqref></x14:conditionalFormatting></ext></extLst>` }).replace('<worksheet xmlns=', '<worksheet xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main" xmlns=');
+    expect((await inspect(await workbook(make("A3:A5")))).status).toBe(200);
+    for (const range of ["A1:A1", "A2:A2"]) expect((await inspect(await workbook(make(range)))).status).toBe(422);
+    const spark = sampleSheet({ extra: '<extLst><ext><x14:sparklineGroup/></ext></extLst>' }).replace('<worksheet xmlns=', '<worksheet xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns=');
+    expect((await inspect(await workbook(spark))).status).toBe(422);
+  });
   it("표본 아래 행 그룹은 허용하고 사용하는 열 그룹과 그림은 거절한다", async () => {
     const below = sampleSheet().replace('<row r="3">', '<row r="3" outlineLevel="1">');
     expect((await inspect(await workbook(below))).status).toBe(200);
+    for (const row of [1, 2]) {
+      const groupedRow = sampleSheet().replace(`<row r="${row}"`, `<row r="${row}" outlineLevel="1"`);
+      expect((await inspect(await workbook(groupedRow))).status).toBe(422);
+    }
     const grouped = sampleSheet({ cols: '<cols><col min="1" max="1" outlineLevel="1"/></cols>' });
     expect((await inspect(await workbook(grouped))).status).toBe(422);
     expect((await inspect(await workbook(sampleSheet({ extra: '<drawing/>' })))).status).toBe(422);

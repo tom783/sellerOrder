@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ZipFile } from "yazl";
-import { dateCandidate, parseXml, selectedWorksheet } from "./supplier-template-workbook.ts";
+import { dateCandidate, guardXmlBuffers, parseXml, selectedWorksheet } from "./supplier-template-workbook.ts";
 import { scanWorkbook } from "./supplier-template-zip.ts";
 
 async function zip(parts: Record<string, string | Buffer>): Promise<Buffer> {
@@ -19,6 +19,17 @@ async function workbook(testXml = "<root/>", relations?: string) {
   }));
 }
 describe("R219 양식 시트·날짜 후보", () => {
+  it.each(["name", "text", "entity", "piTarget", "openWakaBang"])("%s 누적 버퍼에 초과 값을 저장하기 전에 중단한다", key => {
+    const buffers: Record<string, string> = { name: "", text: "", entity: "", piTarget: "", openWakaBang: "" };
+    guardXmlBuffers(buffers, { xmlTagChars: 3, xmlTextChars: 3 }, () => false);
+    buffers[key] = "abc"; expect(() => { buffers[key] = "abcd"; }).toThrowError(expect.objectContaining({ code: "VALIDATION_FAILED" }));
+    expect(buffers[key]).toBe("abc");
+  });
+  it("속성 안의 텍스트에도 태그 한도를 적용한다", () => {
+    const buffers = { name: "", text: "", entity: "", piTarget: "", openWakaBang: "" };
+    guardXmlBuffers(buffers, { xmlTagChars: 3, xmlTextChars: 9 }, () => true);
+    expect(() => { buffers.text = "abcd"; }).toThrowError(expect.objectContaining({ code: "VALIDATION_FAILED" }));
+  });
   it.each([
     ['<root><a><b/></a></root>', { xmlDepth: 2, xmlTagChars: 100, xmlAttributes: 10 }],
     ['<root a="1" b="2"/>', { xmlDepth: 10, xmlTagChars: 100, xmlAttributes: 1 }],
