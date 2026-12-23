@@ -6,6 +6,19 @@ from pathlib import PurePosixPath
 # 계약 시험과 웹 API 타입 재현 검사가 읽는 문서 입력. 다른 잡의 범위는 바꾸지 않는다.
 CONTRACT_INPUTS = ('docs/contracts/openapi.yaml', 'docs/contracts/API.md', 'docs/contracts/DB.md')
 
+# integration의 각 DB 검증이 읽는 문서. 서버 코드 판정과 별도로 필요한 검증만 켠다.
+DB_VERIFY_INPUTS = (
+    'docs/contracts/DB.md', 'docs/planning/index.json',
+    'docs/db/evidence/T277-94-inputs.json', 'docs/db/evidence/T277-96-inputs.json',
+    'docs/db/evidence/T277-99-inputs.json',
+)
+DB_MIGRATION_INPUTS = (
+    'docs/db/evidence/T277-35-inputs.json', 'docs/db/evidence/T277-36-review-inputs.json',
+    'docs/db/evidence/T277-44-inputs.json', 'docs/db/evidence/T277-46-implementation-inputs.json',
+    'docs/db/evidence/T277-89-inputs.json',
+)
+DB_RETENTION_INPUTS = ()
+
 # 디자인 폴더에 있지만 코드 입력인 파일. 바뀌면 문서 전용이 아니라 코드 변경으로 본다.
 # 지금은 없다: 옛 design/(12-20 폐기)의 토큰 값은 apps/web/app/tokens.css에 고정했고 코드는 design/을 읽지 않는다.
 # 코드가 design/의 파일을 다시 읽게 되면 여기에 더한다. test_scope.py가 코드의 design/ 참조와 이 목록을 대조한다.
@@ -26,7 +39,10 @@ def classify(paths):
     local = code and (server or any(path.startswith('apps/local/') for path in paths))
     # 계약 시험은 코드 변경 또는 기계 계약 파일 변경에서 돈다. 다른 판정에는 영향을 주지 않는다.
     contract = code or any(path in CONTRACT_INPUTS for path in paths)
-    return {'code': code, 'server': server, 'local': local, 'contract': contract}
+    return {'code': code, 'server': server, 'local': local, 'contract': contract,
+            'db_verify': any(path in DB_VERIFY_INPUTS for path in paths),
+            'db_migrations': any(path in DB_MIGRATION_INPUTS for path in paths),
+            'db_retention': any(path in DB_RETENTION_INPUTS for path in paths)}
 
 
 def changed_paths(base):
@@ -45,7 +61,9 @@ def main():
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
         summary.write('### 변경 범위\n'
                       f"코드: {scope['code']}, 서버·공유: {scope['server']}, "
-                      f"local: {scope['local']}, 계약 시험: {scope['contract']}\n")
+                      f"local: {scope['local']}, 계약 시험: {scope['contract']}, "
+                      f"DB 제약: {scope['db_verify']}, migration: {scope['db_migrations']}, "
+                      f"보관: {scope['db_retention']}\n")
 
 
 if __name__ == '__main__':

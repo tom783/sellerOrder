@@ -25,6 +25,9 @@ jobs:
       server: ${{ steps.scope.outputs.server }}
       local: ${{ steps.scope.outputs.local }}
       contract: ${{ steps.scope.outputs.contract }}
+      db_verify: ${{ steps.scope.outputs.db_verify }}
+      db_migrations: ${{ steps.scope.outputs.db_migrations }}
+      db_retention: ${{ steps.scope.outputs.db_retention }}
       deadline: ${{ steps.budget.outputs.deadline }}
     steps:
       - name: 공통 실행 마감 설정
@@ -125,7 +128,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
-        if: needs.setup.outputs.server == 'true'
+        if: needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true'
       - name: PG 17 마이그레이션
         if: needs.setup.outputs.server == 'true'
         env:
@@ -148,8 +151,8 @@ jobs:
             echo '::warning::DB 마이그레이션 파일이 없어 적용 시험을 보류합니다(DB 작성자 후속).'
             echo '- 미구현: packages/db/migrations/*.sql — 마이그레이션 적용 시험 보류.' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: DB 제약 시험(db:verify)
-        if: needs.setup.outputs.server == 'true' && hashFiles('packages/db/migrations/*.sql') != ''
+      - name: 격리 검증 PG 준비
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
         env:
           # db:verify는 /tmp Unix socket·TCP 수신 없음·sellerorder_verify* DB만 허용한다.
           # 네트워크 없는 별도 PG 17.12 컨테이너를 socket 전용으로 띄워 그 조건을 그대로 만족시킨다.
@@ -172,19 +175,19 @@ jobs:
             sleep 1
           done
           docker exec sellerorder-verify-pg pg_isready -U sellerorder -d sellerorder_verify_ci
+      - name: DB 제약 시험(db:verify)
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_ci?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
           DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
           DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec \
             dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
           bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:verify
-      - name: migration checksum 검사(db:verify:migrations)
-        if: needs.setup.outputs.server == 'true' && hashFiles('packages/db/migrations/*.sql') != ''
-        env:
-          # 병합된 migration 바이트(SHA-256)·clean install·재실행·drift 탐지·보관 revision down 거부.
-          # 빈 격리 DB를 새로 만들어 쓴다(기존 DB 재사용·삭제 없음).
-          PGUSER: sellerorder
-          DB_VERIFY_ISOLATED: '1'
-          TMPDIR: ${{ env.DB_VERIFY_TMP }}
-          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_migrations?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+      - name: 격리 검증 PG 도구 준비
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
         run: |
           # dbmate dump·pg_dump·pg_restore는 격리 컨테이너의 17.12 바이너리로 같은 socket 경로에 붙는다.
           mkdir -p "$RUNNER_TEMP/verify-pgbin"
@@ -194,11 +197,22 @@ jobs:
           done
           export PATH="$RUNNER_TEMP/verify-pgbin:$PATH"
           pg_dump --version
+      - name: migration checksum 검사(db:verify:migrations)
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_migrations == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          # 병합된 migration 바이트(SHA-256)·clean install·재실행·drift 탐지·보관 revision down 거부.
+          # 빈 격리 DB를 새로 만들어 쓴다(기존 DB 재사용·삭제 없음).
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          TMPDIR: ${{ env.DB_VERIFY_TMP }}
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_migrations?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          export PATH="$RUNNER_TEMP/verify-pgbin:$PATH"
           docker exec sellerorder-verify-pg createdb -U sellerorder sellerorder_verify_migrations
           DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
           bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:verify:migrations
       - name: 보관·파기 검증(db:verify:retention:suite)
-        if: needs.setup.outputs.server == 'true' && hashFiles('packages/db/migrations/*.sql') != ''
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
         env:
           # clean·initial·직전 보안판 upgrade·부적합 원 사건·격리 복원 경로와 보관/경합/실행계획 시험.
           # 하네스가 빈 제어 DB에서 경로별 DB를 새로 만든다(기존 대상이 있으면 실패).
@@ -224,12 +238,12 @@ jobs:
         if: needs.setup.outputs.server == 'true'
         run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:integration
       - name: 격리 검증 PG 정리
-        if: always() && needs.setup.outputs.server == 'true'
+        if: always() && (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true')
         run: docker rm -f sellerorder-verify-pg >/dev/null 2>&1 || true
       - name: 실행 범위 밖
-        if: needs.setup.outputs.server != 'true'
+        if: needs.setup.outputs.server != 'true' && needs.setup.outputs.db_verify != 'true' && needs.setup.outputs.db_migrations != 'true' && needs.setup.outputs.db_retention != 'true'
         run: |
-          echo '서버·공유 코드 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+          echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   contract:
     needs: setup
