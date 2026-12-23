@@ -47,7 +47,7 @@ function printUnsupported(tag: SaxesTagPlain) {
   if (tag.name === "pageSetup") return Object.keys(tag.attributes).some(key => !["paperSize", "orientation", "useFirstPageNumber", "usePrinterDefaults", "blackAndWhite", "draft", "cellComments", "errors", "horizontalDpi", "verticalDpi", "copies"].includes(key));
   return false;
 }
-export async function readSheet(workbook: WorkbookZip, part: string, headerRow: number, senderColumn?: number): Promise<SheetSample> {
+export async function readSheet(workbook: WorkbookZip, part: string, headerRow: number, senderColumns: ReadonlySet<number> = new Set()): Promise<SheetSample> {
   if (headerRow >= 1048576) throw invalidWorkbook();
   const header = new Map<number, Cell>(), sample = new Map<number, Cell>(), columns: Column[] = [];
   let blockedFrom = Number.POSITIVE_INFINITY;
@@ -78,7 +78,7 @@ export async function readSheet(workbook: WorkbookZip, part: string, headerRow: 
       currentCell = { column: ref.column, style: integer(tag.attributes.s), kind: tag.attributes.t ?? "n", value: "", hasValue: false, formula: false, rich: false };
       // Shared-string indexes are structure, not the referenced cell value; they
       // let us reject rich text in the sample without retaining recipient text.
-      skipValue = currentRow === second && senderColumn !== ref.column && currentCell.kind !== "s";
+      skipValue = currentRow === second && !senderColumns.has(ref.column) && currentCell.kind !== "s";
     }
     if (currentCell && ["v", "t"].includes(name)) textTag = true;
     if (currentCell && name === "f") { currentCell.formula = true; currentCell.hasValue = true; }

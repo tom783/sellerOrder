@@ -210,6 +210,21 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
       expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [supplier])).rows[0].n).toBe(0);
     } finally { log.mockRestore(); }
   });
+  it("떨어진 여러 발신인 열의 첫 자료만 확인이 필요한 고정값 후보로 제안한다", async () => {
+    const header = '<c r="A1" t="inlineStr"><is><t>보내는 사람</t></is></c><c r="B1" t="inlineStr"><is><t>수취인</t></is></c><c r="C1" t="inlineStr"><is><t>보내는 사람 전화</t></is></c><c r="D1" t="inlineStr"><is><t>발송인</t></is></c>';
+    const sample = '<c r="A2" t="inlineStr"><is><t>합성 발신인</t></is></c><c r="B2" t="inlineStr"><is><t>수취인 비밀</t></is></c><c r="C2" t="s"><v>0</v></c><c r="D2"><f>비공개수식</f><v>비공개캐시</v></c>';
+    const shared = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>01012345678</t></si></sst>';
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await inspect(await workbook(sampleSheet({ header, sample }), { "xl/sharedStrings.xml": shared }));
+      expect(response.status).toBe(200); const result = await response.json();
+      expect(result.candidates[0]).toMatchObject({ binding: "constant", constantValue: "합성 발신인", needsConfirmation: true, origin: "first_data_constant" });
+      expect(result.candidates[2]).toMatchObject({ binding: "constant", constantValue: "01012345678", needsConfirmation: true, origin: "first_data_constant" });
+      expect(result.candidates[3]).toMatchObject({ binding: "constant", constantValue: null, needsConfirmation: true });
+      for (const secret of ["수취인 비밀", "비공개수식", "비공개캐시"]) { expect(JSON.stringify(result)).not.toContain(secret); expect(JSON.stringify(log.mock.calls)).not.toContain(secret); }
+      expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [supplier])).rows[0].n).toBe(0);
+    } finally { log.mockRestore(); }
+  });
   it("표본 셀이 없으면 행 기본 다음 열 기본 서식을 사용한다", async () => {
     const input = sampleSheet({ sample: '<c r="B2" s="2"/>', cols: '<cols><col min="1" max="1" style="1" width="19" customWidth="1"/></cols>' });
     const response = await inspect(await workbook(input)); expect(response.status).toBe(200);

@@ -46,17 +46,18 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
     });
     if (headerErrors.length) throw new TemplateValidationError(headerErrors);
     const headers = Array.from({ length: maxColumn }, (_, i) => textValue(sheet.header.get(i + 1), strings.text));
-    const senderColumn = headers.findIndex(header => suggested(header) === "constant") + 1;
-    let senderValue: string | null = null;
-    if (senderColumn) {
-      const senderSheet = await readSheet(workbook, part, headerRowNumber, senderColumn), cell = senderSheet.sample.get(senderColumn);
-      if (cell && !cell.formula) {
-        const senderStrings = await resolveSharedStrings(workbook, sharedIds([cell]));
+    const senderColumns = new Set(headers.flatMap((header, index) => suggested(header) === "constant" ? [index + 1] : []));
+    const senderValues = new Map<number, string>();
+    if (senderColumns.size) {
+      const senderSheet = await readSheet(workbook, part, headerRowNumber, senderColumns);
+      const senderCells = [...senderColumns].flatMap(position => { const cell = senderSheet.sample.get(position); return cell && !cell.formula ? [cell] : []; });
+      const senderStrings = await resolveSharedStrings(workbook, sharedIds(senderCells));
+      for (const cell of senderCells) {
         if (cell.kind === "n" && cell.value !== "") {
           const style = cell.style ?? 0;
           const format = styles.numFormat(style);
-          senderValue = format && /^0+$/.test(format) && /^\d+$/.test(cell.value) ? cell.value.padStart(format.length, "0") : cell.value;
-        } else senderValue = textValue(cell, senderStrings.text);
+          senderValues.set(cell.column, format && /^0+$/.test(format) && /^\d+$/.test(cell.value) ? cell.value.padStart(format.length, "0") : cell.value);
+        } else senderValues.set(cell.column, textValue(cell, senderStrings.text));
       }
     }
     const previousCounts = new Map<string, number>(), nextCounts = new Map<string, number>();
@@ -70,9 +71,9 @@ export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRo
       const bodyStyleIndex = sampleCell ? sampleCell.style ?? 0 : sheet.sampleRowStyle ?? col?.style ?? 0;
       const inherited = previousCounts.get(header) === 1 && nextCounts.get(header) === 1 ? previous?.columns.find(old => old.header === header) : undefined;
       const proposed = inherited?.binding ?? suggested(header) ?? "blank";
-      const value = proposed === "constant" ? inherited?.constantValue ?? (position === senderColumn ? senderValue : null) : null;
+      const value = proposed === "constant" ? inherited?.constantValue ?? senderValues.get(position) ?? null : null;
       const dateDisplay = proposed === "purchase_order_date" ? dateCandidate(styles.numFormat(bodyStyleIndex)) : null;
-      const origin = inherited ? "same_header" : proposed === "constant" && position === senderColumn && value ? "first_data_constant" : suggested(header) ? "header" : "unresolved";
+      const origin = inherited ? "same_header" : proposed === "constant" && senderColumns.has(position) && value ? "first_data_constant" : suggested(header) ? "header" : "unresolved";
       candidates.push({ position, binding: proposed, constantValue: value, dateDisplay, needsConfirmation: true, origin });
       columns.push({ position, header, hidden: col?.hidden ?? false, widthChars: col?.width ?? sheet.defaultWidth,
         style: { header: styles.style(headerStyleIndex), body: styles.style(bodyStyleIndex) },
