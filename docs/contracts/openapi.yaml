@@ -21154,7 +21154,6 @@ paths:
       x-fr-ids: [FR-002, FR-003, FR-009]
       x-br-ids: [BR-024]
       x-implementation-blockers:
-        - {task: T277-165, condition: invitation_storage_contract_alignment_and_original_failure_replay, effect: opening_invitation_path}
         - {task: T277-144, condition: invitation_storage_implementation_and_tests, effect: opening_invitation_path}
       x-actor: authenticated_user
       x-state-changing: true
@@ -21255,7 +21254,6 @@ paths:
       x-fr-ids: [FR-002, FR-003, FR-009]
       x-br-ids: [BR-024]
       x-implementation-blockers:
-        - {task: T277-165, condition: invitation_storage_contract_alignment_and_original_failure_replay, effect: opening_invitation_path}
         - {task: T277-144, condition: invitation_storage_implementation_and_tests, effect: opening_invitation_path}
       x-actor: owner
       x-state-changing: true
@@ -21354,7 +21352,6 @@ paths:
         자기 초대는 코드·대표 여부를 보지 않고 409이며 변경이나 접수가 없다. 그 밖에는 코드를 비교하고 수락에는 가입 완료 판매자의 대표, 사업자명과 같은 방향의 활성 연결 부재가 필요하다.
         확인·수락·거절의 실패 횟수와 재생은 R270을 따른다. 탈퇴로 거둔 초대도 일반 회수와 동일하게 답한다. T277-165 문서 및 T277-144 저장 구현이 선행이다.
       x-implementation-blockers:
-        - {task: T277-165, condition: invitation_storage_contract_alignment_and_original_failure_replay, effect: opening_invitation_path}
         - {task: T277-144, condition: invitation_storage_implementation_and_tests, effect: opening_invitation_path}
       security: [{SellerSession: [], SellerCsrf: []}, {SignupSession: [], SignupCsrf: []}]
       x-idempotency:

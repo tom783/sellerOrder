@@ -254,7 +254,7 @@ describe("R258 구조 회귀와 변이 감지", () => {
     });
     expect(reject["x-invitation-guards"].decisionSpecificGuards).toEqual({ businessNameRequired: false, alreadyConnectedAllowed: true, selfInvitationPolicy: "reject_before_code" });
     expect(reject["x-br-ids"]).toContain("BR-024");
-    expect(reject["x-implementation-blockers"]).toEqual([{ task: "T277-165", condition: "invitation_storage_contract_alignment_and_original_failure_replay", effect: "opening_invitation_path" }, { task: "T277-144", condition: "invitation_storage_implementation_and_tests", effect: "opening_invitation_path" }]);
+    expect(reject["x-implementation-blockers"]).toEqual([{ task: "T277-144", condition: "invitation_storage_implementation_and_tests", effect: "opening_invitation_path" }]);
     for (const op of [accept, reject, revoke]) {
       expect(op["x-invitation-guards"]).toMatchObject({ terminalResponseExcludes: ["초대만료"], storedExpiredResponse: { state: "초대만료", status: 410, code: "LINK_EXPIRED", mutation: false, createReceipt: false } });
       expect(op["x-error-codes"]["410"]).toContain("LINK_EXPIRED");
