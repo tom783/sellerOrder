@@ -1216,7 +1216,7 @@ export interface components {
             /** @description 검색에 맞은 대표 아닌 상품의 이름. 그 외 null */
             matchedProductName: string | null;
             taskCount: number;
-            /** @description 이 줄에 긴급 처리 줄이 하나라도 있음 */
+            /** @description 선택된 일 가운데 긴급이 하나라도 있음 */
             urgent: boolean;
             /** @description 공유 일 또는 미연결 판매의 해당 snapshot HomeTask.id */
             taskId?: string;

@@ -32734,7 +32734,7 @@ components:
         productCount: {type: integer, minimum: 0, description: 관련 상품 수. 공유 일의 외 n개는 productCount-1}
         matchedProductName: {type: [string, 'null'], minLength: 1, maxLength: 200, description: 검색에 맞은 대표 아닌 상품의 이름. 그 외 null}
         taskCount: {type: integer, minimum: 1, maximum: 9007199254740991}
-        urgent: {type: boolean, description: 이 줄에 긴급 처리 줄이 하나라도 있음}
+        urgent: {type: boolean, description: 선택된 일 가운데 긴급이 하나라도 있음}
         taskId: {type: string, minLength: 1, maxLength: 2048, description: 공유 일 또는 미연결 판매의 해당 snapshot HomeTask.id}
         target: {$ref: '#/components/schemas/HomeTaskTarget', description: 공유 일 또는 미연결 판매의 정본 처리 대상}
         processingAction: {type: string, minLength: 1, maxLength: 100, description: target과 함께 처리 일을 구분하는 안정된 동작 분류}
