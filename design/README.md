@@ -2,7 +2,7 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-23
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-24
 - 지금 판: 판매자 홈 v1 · 확정
 
 ## 읽는 순서
@@ -12,9 +12,9 @@
 
 ## 지금 상태
 
-- 결정표: 확정 6 · 미정 7([DESIGN.md](../DESIGN.md))
-- 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023)
-- 만드는 중: "오늘 발주"와 "남은 할 일"을 고른 화면. 할 일 0건과 확인 중의 모양은 오너가 후보에서 고른다
+- 결정표: 확정 7 · 미정 6([DESIGN.md](../DESIGN.md))
+- 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023) · ["오늘 발주"와 "남은 할 일"을 고른 화면 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)(오너 2026-12-24, F-024)
+- 만드는 중: 할 일 0건·확인 중·확인 못 함(오너가 고른 [2안](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-627), PC·휴대폰)
 
 ## 파일
 
@@ -34,6 +34,7 @@
 | --- | --- | --- | --- | --- |
 | 요약 띠 | 블록 | 후보 | 홈 맨 위에서 할 일의 수를 보고 목록을 거를 때 | [summary-band](blocks/summary-band.md) |
 | 사업자 칸 | 블록 | 후보 | 왼쪽 메뉴 맨 위에 판매자의 사업자명을 보일 때 | [business-name](blocks/business-name.md) |
+| 오늘 발주 요약 | 블록 | 후보 | 홈에서 "오늘 발주"를 골라 안 보낸 발주를 확인하고 보낼 때 | [order-summary](blocks/order-summary.md) |
 
 ## 점검
 

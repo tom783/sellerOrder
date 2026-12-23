@@ -5,7 +5,7 @@ kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-111
 tokens: [color.bg.band, color.bg.surface, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, space.tight, radius.surface, radius.tile, shadow.raised, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
-states: [기본, 고름, 빈 값, 로딩, 오류, 가리킴, 초점, 누름, 비활성]
+states: [기본, 고름, 빈 값, 로딩, 오류, 가리킴, 초점, 누름]
 code: 없음
 owner: 웹디자이너
 ---
@@ -49,13 +49,24 @@ owner: 웹디자이너
 | --- | --- |
 | 기본 | 고르지 않은 칸. 칸에 따로 면을 두지 않아 띠의 면이 그대로 보이고, 건수는 `color.text.primary` |
 | 고름 | 흰 면 `color.bg.surface`와 `shadow.raised`. 글자 가운데 건수만 `color.text.brand`로 바뀐다 |
-| 빈 값 | 글자는 "0건"과 "지금 할 일 없음". 모양은 아직 정하지 않음(결정표 G) |
-| 로딩 | 확인 전이다. 글자는 "확인 중". 모양은 아직 정하지 않음(결정표 G) |
-| 오류 | 글자와 모양 모두 아직 정하지 않음(결정표 G) |
-| 가리킴 | 아직 정하지 않음(결정표 G) |
-| 초점 | 아직 정하지 않음(결정표 G) |
-| 누름 | 아직 정하지 않음(결정표 G) |
-| 비활성 | 아직 정하지 않음(결정표 G) |
+| 빈 값 | 건수 자리에 "0건". 설명 자리의 "지금 할 일 없음"은 전체 할 일 칸에만 적고, 먼저 확인할 일과 남은 할 일은 설명을 비운다. 모양은 아래 표 |
+| 로딩 | 전체 할 일, 먼저 확인할 일, 남은 할 일은 건수 자리에 "확인 중"을 적고 설명을 비운다. 오늘 발주는 따로 센 값이라, 확인한 적이 있으면 건수를 그대로 두고 설명 자리에 "{시각} 기준"을 적는다. 모양은 아래 표 |
+| 오류 | 전체 할 일, 먼저 확인할 일, 남은 할 일은 건수 자리에 "확인 못 함"을 적는다. 오늘 발주는 로딩과 같다. 모양은 T236-108 화면이 확정되면 적음 |
+| 가리킴 | 아직 정하지 않음(부품을 만들 때 정함) |
+| 초점 | 아직 정하지 않음(부품을 만들 때 정함) |
+| 누름 | 아직 정하지 않음(부품을 만들 때 정함) |
+| 비활성 | 쓰지 않음. 칸은 늘 누를 수 있다 |
+
+빈 값과 로딩의 PC 모양은 아래와 같다. 글자만 바뀌고 칸의 크기, 여백, 글자 자리는 기본·고름과 같다.
+
+| 자리 | 고른 칸 | 고르지 않은 칸 |
+| --- | --- | --- |
+| 면 | `color.bg.surface`와 `shadow.raised` | 따로 두지 않는다. 띠의 `color.bg.band`가 보인다 |
+| 칸 제목 | `typography.label-strong`, `color.text.secondary` | 고른 칸과 같다 |
+| "0건", "확인 중", 오늘 발주의 건수 | `typography.title`, `color.text.brand` | `typography.title`, `color.text.primary` |
+| "지금 할 일 없음", "{시각} 기준" | `typography.label`, `color.text.tertiary` | 고른 칸과 같다 |
+
+빈 값과 로딩의 휴대폰 모양은 T236-108 화면이 확정되면 적음.
 
 어느 칸이 언제 0건이나 확인 중이 되는지는 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md)의 "고른 칸의 오른쪽과 빈 상태"를 따른다.
 
@@ -83,9 +94,13 @@ owner: 웹디자이너
 
 - PC, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-111
 - 휴대폰 390, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-450
+- PC, 할 일 0건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-627
+- PC, 확인 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-875
 
 ## 잘못된 예
 
 - 아직 없음 — 쓰지 않는 때 절 참조
 
 ## 바뀐 기록
+
+- 2026-12-24 오너가 고른 2안에 맞춰 빈 값과 로딩의 글자와 PC 모양, 오류의 글자를 적음. 비활성은 쓰지 않음으로 바꿈(F-025)
