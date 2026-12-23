@@ -9,7 +9,7 @@ export interface ReadQuery {
   q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
   dispatchOrder?: "priority";
   sort?: ProductSort; from?: string; to?: string;
-  filter?: "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+  filter?: "all" | "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readToken(value: string): string {
@@ -67,7 +67,7 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     }
   }
   if (operation === "listHomeTasks") {
-    if (!result.filter) throw new ApiError("BAD_REQUEST");
+    result.filter ??= "all";
     result.scope ??= "all";
   }
   if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");

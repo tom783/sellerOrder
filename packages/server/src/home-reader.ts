@@ -92,7 +92,7 @@ export class HomeReader {
   async tasks(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeTaskPage"]> {
     const selection = await this.snapshots.select(context, facts, query), { model, tasks } = await this.model(context, facts, selection);
     const filter = query.filter!, scope = query.scope ?? "all", category = query.category ?? null;
-    const all = tasks.filter(({ task }) => task.urgent === (filter === "urgent") && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
+    const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
     const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = await this.coverage(context, selection, "tasks");
     return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items: visible.map(r => r.task), hasMore,
