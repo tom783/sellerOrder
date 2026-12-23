@@ -75,6 +75,10 @@
     {
       "file": "20261224030000_file_inspection_results.sql",
       "sha256": "20fb14e1e7997baa4a82c31f17eb755e4b5dc1eb089980913633cea2f203fe66"
+    },
+    {
+      "file": "20261224040000_cancel_stop_retention.sql",
+      "sha256": "ceda362095faa4d1d665a83f351f15ba175225384329e4af3bd0eef71deb70b6"
     }
   ],
   "schema": [
@@ -1937,11 +1941,27 @@
       ]
     },
     {
+      "proname": "so_cancel_confirmed_once",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_claim_closure_attempt",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_claim_terminal_states",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -2866,6 +2886,14 @@
     {
       "proname": "so_state_event_required",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_stop_collection_basis",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
