@@ -168,8 +168,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * DEC-039 처리 줄과 오늘 발주의 전체 요약 조회
-         * @description 기존 getDashboard/counts는 변경하지 않는다. 처리 화면의 한 줄을 한 건으로 정규화한 seller 전체 집합과 오늘 KST 차수를 같은 home snapshot에 고정한다. 상품 검색·선택·표시 기간과 독립이며 x-home-filter-contract와 API.md §17을 따른다.
+         * DEC-046 처리 줄과 보낼 발주의 전체 요약 조회
+         * @description 기존 getDashboard/counts는 변경하지 않는다. 처리 화면의 한 줄을 한 건으로 정규화한 seller 전체 집합과 보낼 발주를 같은 home snapshot에 고정한다. 상품 검색·선택·표시 기간과 독립이며 x-home-filter-contract와 API.md §17을 따른다.
          */
         get: operations["getHomeSummary"];
         put?: never;
@@ -208,8 +208,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 오늘 KST 차수의 보낼·보냄 요약 카드 순회
-         * @description 같은 home snapshot의 오늘 차수 전체를 조회한다. 취소 차수는 제외하며 includedOrderCount는 차수 안의 고유 포함 상품주문 수다. Batch.lines나 openBatches의 길이·includedCount를 전체 집계 모집단으로 사용하지 않는다. 검색·선택 상품·표시 기간은 적용하지 않고 상세/전송은 기존 차수 계약을 사용한다.
+         * 보낼 발주와 자동·미래·오늘 보낸 발주 요약 순회
+         * @description 같은 home snapshot에서 기간 제한 없이 보낼 발주와 자동·미래·오늘 보낸 발주를 조회한다. 자체 출고·취소를 제외하고 경로 미확인을 별도로 준다. 상세는 getBatch로 조회한다.
          */
         get: operations["listHomeDispatches"];
         put?: never;
@@ -244,8 +244,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false는 정상 빈 결과다. cursor는 현재 seller/권한·정규화 q·from/to·salesChannel·groupBy·sort·snapshot에 묶인다. R163 일반 상품 조회는 최초 MVCC의 상품 구성·순서·정렬 키·표시기간 Revenue와 unknownAmountCount/취소·반품 집계를 독립 snapshot에 고정한다. 다음 페이지 사이 주문·취소가 변해도 최초 asOf·기간·표시 결과를 유지한다. homeFilter/homeSnapshot은 구성·순서만 고정하고 표시 매출과 ProductPage.asOf는 현재 요청에서 읽으며 homeSelection.asOf로 소급하지 않는다. 같은 homeSnapshot의 다른 표시기간은 cursor 없이 첫 페이지부터 읽는다. 일반 상품과 홈 상품의 각 snapshot/cursor는 최초 DB asOf+900초 비연장, expires_at+24시간 안 범위가 같은 만료410·이후 확인 불가400이며 두 경우 첫 페이지부터 새 조회한다. 일반 상품 root와 home/SCR-05의 payload·수명·정리는 독립이다. 현재 인가·가림·활성·coverage를 매 호출 재검사하고 범위 변경은400으로 차단한다. 상품 이외의 일반 cursor 보존은 바꾸지 않는다. */
+        /** @description 권한 필터 뒤 목록. today_dispatch는 보관 상품도 포함하며 그룹 순서와 각 그룹의 이름순을 고정한다. 빈 items와 hasMore=false는 정상 빈 결과다. cursor는 현재 seller/권한·정규화 q·from/to·salesChannel·groupBy·sort·snapshot에 묶인다. R163 일반 상품 조회는 최초 MVCC의 상품 구성·순서·정렬 키·표시기간 Revenue와 unknownAmountCount/취소·반품 집계를 독립 snapshot에 고정한다. 다음 페이지 사이 주문·취소가 변해도 최초 asOf·기간·표시 결과를 유지한다. homeFilter/homeSnapshot은 구성·순서만 고정하고 표시 매출과 ProductPage.asOf는 현재 요청에서 읽으며 homeSelection.asOf로 소급하지 않는다. 같은 homeSnapshot의 다른 표시기간은 cursor 없이 첫 페이지부터 읽는다. 일반 상품과 홈 상품의 각 snapshot/cursor는 최초 DB asOf+900초 비연장, expires_at+24시간 안 범위가 같은 만료410·이후 확인 불가400이며 두 경우 첫 페이지부터 새 조회한다. 일반 상품 root와 home/SCR-05의 payload·수명·정리는 독립이다. 현재 인가·가림·활성·coverage를 매 호출 재검사하고 범위 변경은400으로 차단한다. 상품 이외의 일반 cursor 보존은 바꾸지 않는다. */
         ProductPage: {
+            /** @description today_dispatch에서 필수. 같은 snapshot에서 각 묶음을 마지막 줄까지 읽은 경우에만 true이며 확인 미완료는 false. 묶음은 건수를 표시하지 않는다. */
+            dispatchGroups?: {
+                overdue: boolean;
+                today: boolean;
+                automatic: boolean;
+            };
             /** @description homeFilter 지정 시 새 공급자에서 필수이며 q/기존 필터 적용 뒤 고유 상품 전체 수·같은 home snapshot을 반환한다. 기존 요청/구 응답은 생략을 유지한다. connectionSummary는 homeFilter와 무관한 기존 전체 연결 필요 표시줄 수를 그대로 제공한다. */
             homeSelection?: components["schemas"]["HomeProductSelection"];
             items: components["schemas"]["Product"][];
@@ -260,7 +266,7 @@ export interface components {
              * @description RFC 3339 UTC Z. 일반 상품 cursor는 최초 표시 snapshot의 시각을 모든 페이지에 유지한다. homeFilter/homeSnapshot의 상품 조회는 표시 매출을 읽은 현재 요청 시각이며 homeSelection.asOf와 다를 수 있다.
              */
             asOf: string;
-        };
+        } & unknown;
         /** @description homeFilter 지정 시 새 공급자에서 필수. total은 검색 q와 기존 상품 필터를 AND 적용한 조건 안의 중복 없는 상품 수이며 처리 줄 수·영향 주문 수와 다르다. unrelatedTodos는 검색과 독립인 summary의 해당 seller 전체 값이고 today_dispatch에서는 비표시이므로 null이다. 확인된 0의 줄만 숨기며 미확인을 0으로 숨기지 않는다. date와 이 객체의 asOf는 최초 home snapshot 기준으로 표시 from/to와 독립이다. listProducts의 표시 매출·ProductPage.asOf는 현재 요청의 읽기이며 여기의 asOf로 소급하지 않는다. 구 응답의 필드 생략은 미지원이며 빈 결과가 아니다. */
         HomeProductSelection: {
             filter: components["schemas"]["HomeFilter"];
@@ -308,6 +314,8 @@ export interface components {
             fulfillment: components["schemas"]["FulfillmentSettings"];
             /** @description getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다. */
             nextDispatch?: components["schemas"]["NextDispatch"];
+            /** @description homeFilter=today_dispatch에서 필수. 다른 상품 읽기에는 제공하지 않는다. */
+            pendingDispatch?: components["schemas"]["HomePendingProduct"];
             /** @description listProducts sort=work_priority의 각 행에서 필수. 기존 Revenue 계산식을 정렬 snapshot의 KST 고정30일에 적용한다. 표시용 revenue의 from/to와 독립이며 period는 ProductPage.workSort.period와 같다. 부분 확인 합과 unknownAmountCount를 그대로 보존한다. */
             workSortRevenue?: components["schemas"]["Revenue"];
             lastCheckedAt: string | null;
@@ -380,6 +388,14 @@ export interface components {
             /** Format: date-time */
             asOf: string;
         } & unknown;
+        /** @description 미발송 오늘 이하 차수의 상품별 고유 상품주문 수. 여러 묶음에 들면 overdue, today, automatic 순으로 먼저 해당하는 한 묶음만 반환한다. 보관 상품도 포함한다. */
+        HomePendingProduct: {
+            /** @enum {string} */
+            group: "overdue" | "today" | "automatic";
+            pendingOrderCount: number;
+            automaticOrderCount: number;
+            archived: boolean;
+        };
         /** @description 첫 페이지 asOf의 KST 날짜 기준 [29일 전00:00, 다음날00:00). 후속 cursor가 자정을 넘어도 같은 기간·asOf·정렬 키를 사용한다. 각 Product.workSortRevenue.period와 같으며 Product.revenue의 자유 표시 기간과 다를 수 있다. */
         ProductWorkSort: {
             /** @constant */
@@ -547,8 +563,11 @@ export interface components {
              */
             scheduledAt: string;
             state: components["schemas"]["PoState"];
-            /** @enum {string} */
-            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            /**
+             * @description 1단계 경로는 trade_link(서비스 연결), manual(직접 파일 전달), self(자체 출고). 확인하지 못한 저장 값은 unknown이며 정상이나 자동으로 추정하지 않는다. 나머지는 기존 경로 호환 값이다.
+             * @enum {string}
+             */
+            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual" | "trade_link" | "self" | "unknown";
             /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
             includedCount: number;
             excludedCount: number;
@@ -916,7 +935,7 @@ export interface components {
             productNameRaw: string | null;
             optionText: string;
         } & unknown;
-        /** @description DEC-039 전용 처리 줄 전체 집계. 기존 Dashboard.counts의 예외 ID 단위는 보존한다. urgent/remainingTodos는 처리 줄 ID 단위로 배타적이며 무관 작업과 미연결 판매도 각 처리 줄을 한 번만 센다. unrelated는 그중 상품 없이 처리하는 부분집합이다. todayDispatch는 기존 KST/성공 사실 정의를 재사용한다. q·선택 상품·from/to·salesChannel로 seller 전체를 줄이지 않는다. connectionSummary는 숫자 조건/검색과 무관한 기존 SCR-05 전체이며 home token과 이름 공간이 다른 기존 snapshot token을 갖는다. */
+        /** @description DEC-039 전용 처리 줄 전체 집계. 기존 Dashboard.counts의 예외 ID 단위는 보존한다. urgent/remainingTodos는 처리 줄 ID 단위로 배타적이며 무관 작업과 미연결 판매도 각 처리 줄을 한 번만 센다. unrelated는 그중 상품 없이 처리하는 부분집합이다. pendingDispatch는 DEC-046의 장·주문 단위와 실제 보낸 KST 날짜를 사용한다. q·선택 상품·from/to·salesChannel로 seller 전체를 줄이지 않는다. connectionSummary는 숫자 조건/검색과 무관한 기존 SCR-05 전체이며 home token과 이름 공간이 다른 기존 snapshot token을 갖는다. */
         HomeSummary: {
             snapshot: string;
             /** Format: date-time */
@@ -930,7 +949,7 @@ export interface components {
             remainingByCategory: components["schemas"]["HomeCategoryCounts"];
             unrelatedUrgent: components["schemas"]["CountObservation"];
             unrelatedRemaining: components["schemas"]["CountObservation"];
-            todayDispatch: components["schemas"]["TodayDispatchCounts"];
+            pendingDispatch: components["schemas"]["HomePendingDispatchSummary"];
             connectionSummary: components["schemas"]["ListingConnectionSummary"];
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
@@ -951,6 +970,33 @@ export interface components {
             /** @description 클레임 */
             claim: components["schemas"]["CountObservation"];
         };
+        /** @description 보낼 발주는 오늘 이하 예정일의 검토·파일·실패 재전송 차수이고 주문이 하나 이상이어야 한다. 버튼은 파일·자동을 뺀 차수 수다. 자체 출고·취소 차수와 경로 미확인은 집계하지 않는다. 실패 판매처는 최신 로컬 주문을 유지하되 마지막 수집 시각을 준다. 미확인에서는 이전 값을 반환하지 않는다. 실제 전달일이 KST 오늘인 주문만 sentTodayOrderCount로 센다. */
+        HomePendingDispatchSummary: {
+            /**
+             * Format: date
+             * @description 기준 시각의 한국 날짜
+             */
+            date: string;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            pendingBatchCount: number | null;
+            pendingOrderCount: number | null;
+            overdueBatchCount: number | null;
+            automaticBatchCount: number | null;
+            automaticOrderCount: number | null;
+            sentTodayOrderCount: number | null;
+            sendButtonBatchCount: number | null;
+            /** @description 보내는 경로를 확인하지 못해 각 발주 집계에서 제외한 발주서 수 */
+            unknownRouteBatchCount: number | null;
+            failedSources: {
+                sourceId: string;
+                sourceName: string;
+                /** Format: date-time */
+                lastCollectedAt: string | null;
+            }[] | null;
+        } & unknown;
         /**
          * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이다. R144 발주서 업로드 사람 확인 초과는 batch 정본·상품 연관을 유지하면서 연결·실행기에 속한다. 복수 업무 정본 대상을 임의 한 category로 고정하지 않는다.
          * @enum {string}
@@ -979,10 +1025,10 @@ export interface components {
             target: components["schemas"]["HomeTaskTarget"];
             category: components["schemas"]["HomeTaskCategory"];
             /**
-             * @description 새로 집계하는 발주 준비·재고·옵션 누락 일의 종류. 발주 준비는 상품 단위, 나머지는 판매 옵션 단위다. 그 밖의 기존 일에는 생략한다.
+             * @description 공급 상품은 연결 해제 → 재확인 → 거래처 품절 순으로 한 옵션에 하나만 열린다. 내 재고 재확인·불일치·안전재고 부족은 별도로 센다. 내 재고 품절과 거래처 품절이 겹치면 한 건과 두 원인을 표시한다. 발주 준비는 상품 단위, 나머지는 판매 옵션 단위다.
              * @enum {string}
              */
-            taskKind?: "order_preparation" | "inventory_out_of_stock" | "inventory_low_stock" | "inventory_discrepancy" | "inventory_reconfirmation" | "mapping_missing_fields" | "supplier_item_name_missing" | "supply_connection_removed";
+            taskKind?: "order_preparation" | "inventory_out_of_stock" | "inventory_low_stock" | "inventory_discrepancy" | "inventory_reconfirmation" | "mapping_missing_fields" | "supplier_item_name_missing" | "supply_connection_removed" | "supply_product_reconfirmation";
             /** @description 재고 품절의 자사·거래처 원인. 둘 다 있을 때 한 건에 둘을 표시하며 둘 다 해소돼야 닫힌다. */
             stockCauses?: ("own" | "trading_partner")[];
             /** @description 안전재고 부족의 추천량. 미확인은 null이며 확인된 0은 해당 일을 세지 않으므로 이 줄에 오지 않는다. */
@@ -1208,10 +1254,10 @@ export interface components {
         /** @enum {string} */
         JobState: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
         /**
-         * @description 판정은 stock_claim(공급사·재고 품절, 취소·반품·교환) → shipping_deadline(그 밖의 긴급 발주·발송 기한) → connection_inventory(연결·발주 준비·안전재고·재고 불일치·재확인) → other 순으로 처음 맞는 하나다. 표시는 shipping_deadline → stock_claim → connection_inventory → other 순이다. 상품과 무관한 일은 묶음에 넣지 않는다.
+         * @description 판정은 stock_claim → pending_dispatch → shipping_deadline → connection_inventory → other 순으로 처음 맞는 하나다. 표시는 shipping_deadline → pending_dispatch → stock_claim → connection_inventory → other 순이다. 상품과 무관한 일은 묶음에 넣지 않는다.
          * @enum {string}
          */
-        HomeTaskGroup: "shipping_deadline" | "stock_claim" | "connection_inventory" | "other";
+        HomeTaskGroup: "shipping_deadline" | "pending_dispatch" | "stock_claim" | "connection_inventory" | "other";
         /** @description 현재 seller의 열람 가능한 상품·판매 옵션. 중복 제거 키는 (productId, salesOptionId)이며 같은 상품의 서로 다른 옵션은 각각 보존한다. 옵션을 특정하지 않는 연관은 salesOptionId=null로 한 번 보존한다. 처리 줄/category 집계의 배타성과 별개이며 이 배열 길이를 처리 줄 수로 세지 않는다. 첫 예외 행의 productId 하나로 축약하지 않는다. */
         HomeTaskProduct: {
             productId: string;
@@ -1219,7 +1265,7 @@ export interface components {
             salesOptionId: string | null;
             optionName: string | null;
         };
-        /** @description total은 표시줄 수, groupCounts는 묶음별 할 일 건수다. 검색 없는 complete에서 각 선택별 모든 페이지의 taskCount 합과 그 선택의 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. groupCounts의 합은 모든 표시줄 taskCount 합과 같다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
+        /** @description total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
         HomeTaskRowPage: {
             /** @constant */
             view: "rows";
@@ -1233,6 +1279,8 @@ export interface components {
             filter: "all" | "urgent" | "remaining_todos";
             coverage: components["schemas"]["HomeCoverage"];
             total: components["schemas"]["CountObservation"];
+            /** @description 선택·검색·선택 발주서를 반영한 접힘 요약. 미확인은 null이며 0으로 표시하지 않는다. */
+            dispatchFold: components["schemas"]["HomeDispatchFold"] | null;
             /** @description 확인 완료면 0건 묶음을 제외한 건수 객체, 확인 전에는 null이다. */
             groupCounts: components["schemas"]["HomeTaskGroupCounts"] | null;
         } & unknown;
@@ -1241,7 +1289,9 @@ export interface components {
             /** @description 같은 snapshot 안의 불투명 표시줄 ID */
             id: string;
             /** @enum {string} */
-            kind: "product" | "shared" | "unlinked_sale";
+            kind: "product" | "shared" | "unlinked_sale" | "dispatch";
+            /** @description 발주서 줄에만 제공한다. */
+            dispatch?: components["schemas"]["HomeDispatchRow"];
             group: components["schemas"]["HomeTaskGroup"];
             /** @description 대표 상품명 또는 미연결 판매의 판매처 상품명 */
             displayName: string;
@@ -1263,15 +1313,64 @@ export interface components {
             optionName?: string;
             /** @description 최초 snapshot의 대표 상품 최근 30일 판매 금액. 미확인은 null이며 확인된 0과 다르다. T277-95 제공 전에는 확인된 0도 포함해 모든 줄을 null로 둔다. */
             sortRevenue: components["schemas"]["Money"] | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 목록에는 최대 5000개의 Batch.lines를 싣지 않는다. 펼침은 getBatch를 현재 권한으로 조회한다. 예정 시각은 저장값이며 다음 일정을 계산하지 않는다. */
+        HomeDispatchRow: {
+            id: string;
+            supplierId: string;
+            supplierName: string;
+            /** Format: date-time */
+            scheduledAt: string;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /**
+             * @description 차수 생성 때 고정된 mode_snapshot의 실효 구분. 확인하지 못하면 null이다.
+             * @enum {string|null}
+             */
+            mode: "review" | "automatic" | null;
+            /**
+             * @description manual은 파일로 직접 전달한다. self는 이 목록에 없다.
+             * @enum {string}
+             */
+            route: "trade_link" | "manual" | "unknown";
+            /** @description 파일을 받은 적이 있으면 true로 빼기를 숨긴다. 모르면 null이다. */
+            fileReceived: boolean | null;
+            /** @description 저장된 예정일 다음 날부터 한국 달력 날짜 차이. 예정일 이전이나 확인 불가는 null이다. 미래 발주 파일 수령일 기준은 저장 계약 이후 추가한다. */
+            daysOverdue: number | null;
+            /** @enum {string} */
+            group: "overdue" | "today" | "automatic" | "future" | "sent_today" | "unknown_route";
+            /** @description 제외·전달 전 취소를 뺀 포함 상품주문의 고유 수 */
+            includedOrderCount: number;
+            productPreview: components["schemas"]["HomeDispatchProductPreview"] | null;
+        } & unknown;
+        /** @description 세 상품 이하면 전부, 네 상품 이상이면 상위 두 상품과 나머지 상품·주문 수. 같은 상품 옵션은 합치고 주문 수 내림차순, 같은 수는 이름순. 제외 주문을 빼고 상품주문을 세며 줄의 주문 합은 발주서 포함 주문 수와 같다. */
+        HomeDispatchProductPreview: {
+            products: {
+                productId: string;
+                name: string;
+                orderCount: number;
+            }[];
+            remainingProductCount: number;
+            remainingOrderCount: number;
+        } & unknown;
+        /** @description 예정 시각순 세 줄 뒤를 접되 나머지가 한 장이면 접지 않는다. 선택 줄과 검색에 맞은 줄은 접지 않는다. 필터와 검색을 적용한 전체 집합에서 페이지 절단 전에 산출한다. 이 숫자는 상품주문이 아닌 발주서 장 수다. */
+        HomeDispatchFold: {
+            foldedBatchCount: number;
+            overdueBatchCount: number;
+            /** Format: date-time */
+            earliestScheduledAt: string | null;
+            sameScheduledAt: boolean | null;
+            hasUrgent: boolean | null;
+        } & unknown;
         /** @description 선택한 숫자와 검색 조건에 드는 1건 이상인 묶음별 할 일 건수. 전체 페이지 절단 전에 세고 모든 페이지에서 같으며 무관한 일은 포함하지 않는다. 0건인 묶음은 속성을 제공하지 않는다. 확인 완료 후 해당 묶음이 모두 0이면 빈 객체다. */
         HomeTaskGroupCounts: {
             shipping_deadline?: components["schemas"]["CountObservation"];
+            pending_dispatch?: components["schemas"]["CountObservation"];
             stock_claim?: components["schemas"]["CountObservation"];
             connection_inventory?: components["schemas"]["CountObservation"];
             other?: components["schemas"]["CountObservation"];
         };
-        /** @description 오늘 KST 대상 차수 전체를 scheduledAt 오름차순→batch.id Unicode scalar 오름차순으로 페이지화한다. total은 페이지 절단 전 차수 수, todayDispatch는 summary와 같은 전체 상품주문 수다. 보류/매칭 필요/재조회 실패/양식 누락에 따른 제외·다음 차수 이월·취소 차수는 오늘 수량과 상품 조건에서 빼며 Batch의 기존 제외 표시는 유지한다. 모든 페이지의 snapshot/asOf/date와 수량은 고정하며 KST 날짜가 바뀌어도 새 snapshot까지 다시 계산하지 않는다. */
+        /** @description 저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다. */
         HomeDispatchPage: {
             items: components["schemas"]["HomeDispatchRow"][];
             nextCursor: string | null;
@@ -1280,16 +1379,7 @@ export interface components {
             asOf: string;
             snapshot: string;
             coverage: components["schemas"]["HomeCoverage"];
-            /** @description 오늘 대상 차수 수. 상품주문 수는 todayDispatch로 따로 반환한다. */
-            total: components["schemas"]["CountObservation"];
-            todayDispatch: components["schemas"]["TodayDispatchCounts"];
-        } & unknown;
-        /** @description 기존 Batch의 공급처·시각·상품별 내역·제외 이유·상태·공유/전송 기한·실제 성공 사실을 재사용한다. includedOrderCount는 페이지 배열에서 만들지 않고 같은 snapshot의 해당 차수에서 제외·전달 전 취소로 끝난 줄은 빼고 전달 뒤 끝난 줄은 남겨 SKU 전개 중복을 뺀 전체 포함 order_item_id 수다. deliveryState는 현재 유효한 기존 전달 성공 사실에 따라 sent, 나머지 열린 차수는 to_send다. 과거 성공이 유효하면 재전송 대기라도 sent를 유지한다. 기존 Batch.includedCount나 행 수량의 의미를 바꾸지 않는다. */
-        HomeDispatchRow: {
-            batch: components["schemas"]["Batch"];
-            includedOrderCount: number;
-            /** @enum {string} */
-            deliveryState: "to_send" | "sent";
+            pendingDispatch: components["schemas"]["HomePendingDispatchSummary"];
         };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {
@@ -1425,7 +1515,7 @@ export interface operations {
     listProducts: {
         parameters: {
             query?: {
-                /** @description DEC-039 단일 조건. q·기존 상품 필터와 AND 적용하고 전체 모집단에서 고유 상품을 고른 뒤 기존 sort로 정렬·페이지화한다. 생략은 기존 동작이며 해제/조건 변경 시 cursor 없이 다시 요청한다. 긴급·남은 할 일은 HomeTask 처리 줄의 전체 상품 연관, 오늘 발주는 KST 오늘 차수의 포함 상품주문(보낼·보냄 모두)에 근거한다. 표시 배열100개/현재 페이지/집계 숫자로 상품 집합을 역산하지 않는다. */
+                /** @description DEC-039 단일 조건. today_dispatch는 이름은 호환을 위해 유지하지만 아직 안 보낸 예정일 오늘 이하 발주의 상품만 포함한다. 밀림→오늘 보낼 발주→자동 묶음, 묶음 안 이름순이며 중복 상품은 앞 묶음에 한 번만 나온다. q·기존 상품 필터와 AND 적용한다. 보관 상품도 포함한다. */
                 homeFilter?: components["schemas"]["HomeFilter"];
                 /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. R153의 SCR-05와 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존 시간·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
@@ -1790,6 +1880,10 @@ export interface operations {
                 view?: "tasks" | "rows";
                 /** @description rows에서만 허용하는 상품명 검색. 대상 상품 하나라도 맞으면 공유 줄을 한 번 반환한다. */
                 q?: string;
+                /** @description rows에서만 허용한다. false는 접힌 발주서를 items에서 제외하고 true는 전체를 제공한다. cursor 범위에 결합한다. */
+                expandDispatch?: boolean;
+                /** @description rows의 선택 발주서는 접지 않는다. 조건 밖의 발주서를 포함한다는 뜻은 아니다. cursor 범위에 결합한다. */
+                selectedBatchId?: string;
                 /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. R153의 SCR-05와 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존 시간·PII/원문/일반 로그 규범은 바꾸지 않는다. */
                 homeSnapshot?: components["parameters"]["HomeSnapshot"];
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
@@ -1838,7 +1932,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 오늘 차수 페이지와 같은 snapshot의 전체 상품주문 요약. */
+            /** @description 발주서 페이지와 같은 snapshot의 보낼 발주 요약. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

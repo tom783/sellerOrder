@@ -1994,9 +1994,9 @@ OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일�
 | 읽기 | 요청과 응답 | 범위·단위 |
 | --- | --- | --- |
 | `GET /products` / `listProducts` | optional `homeFilter=urgent\|today_dispatch\|remaining_todos`, `homeSnapshot`; 기존 q/sort/cursor 등 유지. 새 요청은 `ProductPage.homeSelection` 필수 | q·기존 상품 필터와 조건의 AND 집합에서 고유 상품 수와 전체 상품 페이지. 같은 상품은 한 조건 안에서 한 번 |
-| `GET /home/summary` / `getHomeSummary` | optional `homeSnapshot`; `HomeSummary` | 권한 내 seller 전체 처리 줄 수·남은 종류별 수·무관 수·오늘 상품주문 수·기존 연결 필요 요약 |
+| `GET /home/summary` / `getHomeSummary` | optional `homeSnapshot`; `HomeSummary` | 권한 내 seller 전체 처리 줄 수·남은 종류별 수·무관 수·보낼 발주 요약·기존 연결 필요 요약 |
 | `GET /home/tasks` / `listHomeTasks` | optional `filter=urgent\|remaining_todos`, `view=tasks\|rows`, `homeSnapshot`, cursor/limit. tasks에는 `scope`·`category`, rows에는 `q` 허용; 각각 `HomeTaskPage`·`HomeTaskRowPage` | 필터 생략은 전체 할 일. tasks는 처리 줄을, rows는 가운데 표시줄과 조건별 묶음 건수를 반환하며 각 줄을 페이지 사이에서 쪼개지 않음 |
-| `GET /home/dispatches` / `listHomeDispatches` | optional `homeSnapshot`, cursor/limit; `HomeDispatchPage` | 오늘 KST의 차수 요약 카드를 보낼/보냄 모두 순회. total은 차수 수, todayDispatch는 별도의 상품주문 수 |
+| `GET /home/dispatches` / `listHomeDispatches` | optional `homeSnapshot`, cursor/limit; `HomeDispatchPage` | 보낼·저절로 나갈·내일 이후·오늘 보낸 발주서와 확인 안 된 경로를 순회하고 별도의 전체 요약을 제공 |
 
 권한 내 전체 모집단에서 먼저 대상을 고르고, 전체 수를 센 뒤 페이지를 자른다. 최대100개 표시 배열·현재 페이지·집계 숫자는 조회 모집단이 아니다. 응답 `hasMore`는 `nextCursor!=null`과 같고 후속 페이지에도 전체 수와 snapshot을 유지한다. 홈 작업·차수와 `homeSelection.asOf`는 최초 home snapshot 시각이며, `listProducts`의 표시 매출·응답 `asOf`는 R146의 현재 읽기 경계를 따른다.
 
@@ -2036,11 +2036,25 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 `homeSelection.unrelatedTodos`는 urgent/remaining 조건의 summary.unrelatedUrgent/unrelatedRemaining과 같고 상품 검색으로 줄지 않는다. 확인된0일 때만 줄을 숨긴다. today_dispatch에서는 null이며 무관 작업 줄을 표시하지 않는다. 해당 목록은 같은 homeSnapshot과 filter에 `scope=unrelated`를 붙인 `listHomeTasks`로 끝까지 읽는다.
 
-### 오늘 발주와 일관 snapshot
+### 보낼 발주와 일관 snapshot — DEC-046
 
-today_dispatch는 첫 home snapshot.asOf의 KST 날짜에 속한 차수의 **포함 상품주문이 하나라도 연관된 상품**이다. 보낼·보냄 모두 포함한다. 기존 TodayDispatchCounts 정의대로 차수 안의 고유 order_item_id를 세고 SKU 전개 행 수·quantity·차수 수를 더하지 않는다. 취소 차수·다음 차수 이월·제외 주문은 membership/수량에서 뺀다. 전달 성공은 상태명으로 추정하지 않고 기존 현재 유효한 delivery 성공 사실/Batch.deliveredAt를 재사용한다. 재전송 대기여도 유효한 과거 성공은 sent에 남는다. todayDispatch.total=toSend+sent다.
+기준: [기획 #166](https://github.com/tom783/sellerOrder/pull/166), [#167](https://github.com/tom783/sellerOrder/pull/167), [#171](https://github.com/tom783/sellerOrder/pull/171), [#174](https://github.com/tom783/sellerOrder/pull/174), [#180](https://github.com/tom783/sellerOrder/pull/180), [#188](https://github.com/tom783/sellerOrder/pull/188), [#207](https://github.com/tom783/sellerOrder/pull/207)의 SCR-01·BR-025와 원장 T277-122다. [#208](https://github.com/tom783/sellerOrder/pull/208)은 뒤 날짜 발주를 미리 받은 파일의 경과일 기준을 정했다. 수령 시점 저장 계약이 아직 없으므로 여기서는 예정일 기준만 내고 향후 기준을 확장한다. 공급처 일정 계산은 범위 밖이며 차수에 저장된 예정 시각을 읽는다.
 
-`HomeDispatchRow.batch`는 기존 Batch의 공급처/시각·상품별 내역·제외 사유·기한·상태·공유/전송/확인 근거를 그대로 재사용한다. 새 `includedOrderCount`만 전체 포함 상품주문을 SKU 중복 없이 센 수다. 기존 Batch.includedCount/lines의 의미를 바꾸지 않고 페이지 배열에서 오늘 수량을 역산하지 않는다. 차수 상세/전송은 기존 getBatch/쓰기 경계로 현재 인가·판을 다시 검사한다. 순서는 scheduledAt→batch.id이며 같은 snapshot 안에서 고정한다.
+`HomeSummary.pendingDispatch`와 `HomeDispatchPage.pendingDispatch`는 같은 snapshot의 전체다. `pendingBatchCount`는 예정일이 KST 오늘 이하이고 남은 상품주문이 하나 이상인 검토·파일 직접 전달·전달 실패 재전송 발주서 수다. `pendingOrderCount`는 그 발주서의 **남은 고유 상품주문 수**이고 수량이나 `Dashboard.counts.todayDispatch.toSend`가 아니다. 기간 제한이 없으며 제외·이월·전달 전 취소 주문을 뺀다. `overdueBatchCount`는 KST 예정일이 지난 장 수, `automaticBatchCount`와 `automaticOrderCount`는 같은 날짜 범위의 자동 차수와 주문 수다. `sendButtonBatchCount`는 이대로 보내기 대상 장 수로 자동과 파일 직접 전달을 뺀다. `sentTodayOrderCount`는 실제로 전달한 날이 KST 오늘인 주문 수다. 어제 전달한 차수가 오늘 재전송에 실패해도 오늘 보낸 주문으로 세지 않는다. 자체 출고와 취소 차수는 모든 목록·집계·버튼에서 제외하며 확인 안 된 전달 경로는 별도 `unknownRouteBatchCount`로 둔다. 사업자명 없이 자동 발주를 보낸다는 가상의 건수는 만들지 않는다.
+
+발주서 목록은 KST 오늘 이하의 보낼·자동, 미래 미발송, 실제 KST 오늘 전달, 경로 미확인을 제공한다. `HomeDispatchRow`는 공급처, 저장된 예정 시각, 실제 전달 시각, 생성 때 고정된 `mode_snapshot`, 경로, 파일 수령 여부, 경과일과 포함 상품주문 수를 준다. 경과일은 예정일과 기준일의 KST 달력 날짜 차이이며 미래 또는 확인 불가에는 null이다. `fileReceived=true`일 때 빼기를 숨기고, 미확인은 false로 간주하지 않는다. 보낼 발주와 오늘 보낸 발주에 같은 차수가 동시에 해당할 가능성을 보존하고 두 집계의 목적과 기준은 각각 적용한다. 상세는 권한을 재확인하는 `getBatch`로 읽는다. 목록에 최대 5,000개인 `Batch.lines`를 싣지 않는다.
+
+`productPreview`는 밀린 발주와 오늘 보낼 발주에만 제공한다. 같은 상품의 옵션은 한 줄로 합산하고 포함된 고유 상품주문 수 내림차순, 동률이면 이름순이다. 세 상품까지 전부, 네 상품 이상이면 두 줄과 나머지 상품·주문 수를 준다. 줄과 나머지 주문 수 합은 발주서의 `includedOrderCount`와 같다. 자동·미래·오늘 보낸 차수에는 null이다.
+
+`homeFilter=today_dispatch`는 wire 이름만 유지한다. 오늘 이하 미발송 발주가 든 상품을 보관 여부와 함께 반환하고 `pendingDispatch`에 보낼 주문 수·자동 주문 수·그룹을 준다. 그룹은 밀림 → 오늘 보낼 발주 → 자동 순이고 복수 그룹 상품은 앞 그룹에 한 번만 나온다. T277-95 제공 전 그룹 안은 이름순이다. 검색·기존 필터 없는 모든 상품의 보낼 주문 수 합이 요약 `pendingOrderCount`와 같다. `dispatchGroups`의 각 값은 같은 snapshot의 해당 그룹을 마지막 줄까지 읽었는지 나타내며 그룹 수를 표시하지 않는다. 상품별 수는 현재 페이지 합산으로 만들지 않는다.
+
+`listHomeTasks?view=rows`는 보낼 발주를 별도 줄과 `pending_dispatch` 그룹으로 제공한다. 선택된 전체·먼저·남은 조건에 맞는 발주서만 예정 시각순으로 정렬하고 세 줄 뒤를 접되 한 장만 남으면 접지 않는다. 검색에 맞은 줄과 선택 발주서는 접지 않는다. `dispatchFold`는 페이지를 모두 읽지 않아도 접힌 장 수·밀린 장 수·가장 이른 시각·시각 동일 여부·긴급 포함 여부를 제공한다. 기본 `expandDispatch=false`에서는 접힌 줄을 items에서 빼고 true에서는 다시 포함한다. 검색·선택 조건과 `selectedBatchId`·`expandDispatch`는 cursor 범위에 결합한다. 확인하지 못하면 null이고 확인된 접힘 없음은 장 수 0이다. 발주 파일을 받은 기록이 있으면 빼기를 숨긴다.
+
+확인에 실패한 발주 요약은 state=uncollected와 null 값이며 예전 성공값을 재사용하지 않는다. 판매처에서 새 주문을 못 가져온 경우는 발주 읽기 자체의 실패와 다르다. `failedSources`에 판매처 식별자·이름·마지막 수집 시각(확인 불가는 null)을 주고 이번에 확인한 내부 주문으로 계속 집계한다. 기존의 `CountObservation` 과거 snapshot 허용 규칙은 이 새 발주 요약에 적용하지 않는다. 동일 snapshot의 집합·합계는 페이지를 넘겨 고정하며 새로 확인에 실패하면 과거 발주 행을 내보내지 않는다.
+
+공급 상품 할 일은 한 판매 옵션에서 연결 해제 → 공급 상품 재확인 → 거래처 품절 순으로 하나만 열린다. `supply_product_reconfirmation`은 내 재고의 `inventory_reconfirmation`과 다르다. 내 재고 재확인·불일치·안전재고 부족은 거래처 품절과 따로 세며 내 재고 품절과 거래처 품절이 함께면 한 건에 두 `stockCauses`를 준다. 발주 준비 안 됨 대상에서도 공급 상품 재확인 옵션을 제외한다.
+
+**호환성:** `HomeSummary.todayDispatch`와 `HomeDispatchPage`의 이전 wire는 바뀌므로 파괴적 변경이다. `Dashboard.counts.todayDispatch`는 별도 기존 계약으로 유지하되 새 홈의 근거로 쓰지 않는다. 기존 서버·타입 소비자와 합성 fixture는 이 새 응답을 제공하지 않는다. 새 계약과 실제 공급자를 함께 전환하고 동일 head의 계약·HTTP 통합 시험을 통과시키기 전에는 이 초안을 병합하거나 화면에서 개방하지 않는다.
 
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합·정렬 순서(구성원과 순서)만 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한/활성/가림·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 
@@ -2052,7 +2066,7 @@ R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에
 
 [기획 #132](https://github.com/tom783/sellerOrder/pull/132)와 후속 [#139](https://github.com/tom783/sellerOrder/pull/139), [#142](https://github.com/tom783/sellerOrder/pull/142)의 SCR-01을 소비한다. 홈은 처음부터 네 칸 중 `전체 할 일`을 선택한다. `listHomeTasks`의 `filter` 생략은 그 선택과 같은 모집단이며 응답의 `filter=all`로 나타낸다. 명시한 `urgent`와 `remaining_todos`는 종전처럼 배타적인 처리 줄이고, `all`은 양쪽 합이다. `all` 문자열을 쿼리로 보내거나 빈 문자열로 생략을 대신하지 않는다. 동일 snapshot에서 scope·category까지 일치하면 무관 작업을 포함한 `all`의 total은 두 조건의 total 합이고, 미확인이면 부분 합을 전체 수로 만들지 않는다. cursor는 정규화한 선택·scope·category·snapshot·권한에 결합한다.
 
-[기획 #143](https://github.com/tom783/sellerOrder/pull/143)에 따라 요약 칸 순서는 전체 할 일·먼저 확인할 일·오늘 발주·남은 할 일이다. 새 공급자의 `HomeSummary.taskCheckState`는 진행·재확인 중 `checking`, 확인 실패 `failed`, 확인 완료 `complete`다. 앞의 두 상태에서는 `taskCoverage`가 partial 또는 uncollected이고 전체·먼저·남은의 숫자는 uncollected/null이다. `complete`는 `taskCoverage=complete`를 요구한다. 확인된 줄은 실패·재확인 중에도 반환하며 0건이나 전부 완료로 표시하지 않는다. 확인을 다시 시작하면 checking으로 전환한다. 확인 상태는 실제 확인 작업의 상태이며 coverage만으로 checking과 failed를 추정하지 않는다. 기존 응답의 필드 생략은 미지원이다. 이 상태는 주문 수집 시각이 아니고 `todayDispatch`의 독립된 확인 상태·실제 asOf를 바꾸지 않는다.
+[기획 #143](https://github.com/tom783/sellerOrder/pull/143)에 따라 DEC-046으로 요약 칸 순서는 전체 할 일·먼저 확인할 일·보낼 발주·남은 할 일이다. 새 공급자의 `HomeSummary.taskCheckState`는 진행·재확인 중 `checking`, 확인 실패 `failed`, 확인 완료 `complete`다. 앞의 두 상태에서는 `taskCoverage`가 partial 또는 uncollected이고 전체·먼저·남은의 숫자는 uncollected/null이다. `complete`는 `taskCoverage=complete`를 요구한다. 확인된 줄은 실패·재확인 중에도 반환하며 0건이나 전부 완료로 표시하지 않는다. 확인을 다시 시작하면 checking으로 전환한다. 확인 상태는 실제 확인 작업의 상태이며 coverage만으로 checking과 failed를 추정하지 않는다. 기존 응답의 필드 생략은 미지원이다. 이 상태는 주문 수집 시각이 아니고 `pendingDispatch`의 독립된 확인 상태·실제 asOf를 바꾸지 않는다.
 
 새 공급자는 상품 관련 또는 미연결 판매인 `HomeTask`에 `group`을 제공한다. 판정 순서는 ① `stock_claim` 품절 · 취소·반품(공급사 품절·재고 품절·취소/반품/교환에서 발생한 일과 취소 주문 출고) ② `shipping_deadline` 발송 마감 임박(①이 아니고 긴급이며 발주 시각 또는 발송 기한인 일) ③ `connection_inventory` 연결 · 안전재고 확인(연결 필요·재확인필요·매칭 필요·발주 준비 안 됨·안전재고 부족·재고 불일치·재고 재확인) ④ `other` 그 밖에 확인할 일이다. 처음 해당하는 한 묶음만 정하며 화면에서의 묶음 순서는 ②→①→③→④다. 상품과 무관한 처리 줄에는 `group`을 넣지 않는다. 묶음 안 표시 순서는 긴급 먼저, 최근 30일 판매 금액 내림차순(미상은 마지막), 이름순이다. 처리 줄 API의 기존 정렬과 화면 표시줄 정렬은 서로 다른 계약이다.
 
@@ -2060,7 +2074,7 @@ R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에
 
 재고 품절·안전재고 부족·재고 불일치·재고 재확인은 모두 발주·상품 종류이고 판매 옵션 하나당 한 건이다. 같은 옵션은 재고 재확인→재고 불일치→재고 품절→안전재고 부족 순으로 하나만 센다. 안전재고 부족의 추천 발주 수량이 0이면 세지 않는다. 이 일들은 스스로 긴급이 되지 않으며 별도로 발주 시각·발송 기한에 걸린 주문의 일은 긴급이 될 수 있다. 새 `taskKind`와 `target.kind=product|sale_option`은 각각 상품별 발주 준비와 옵션별 재고의 정본 단위를 나타낸다. 기존 처리 줄에 taskKind가 없는 것은 유지한다.
 
-발주 준비 안 됨은 판매 중인 상품 하나가 한 건이다. SKU·공급처·발주 시각·필수일 때 공급처 품목명을 살핀다. 열린 매칭 필요·공급처 품목명 누락·공급 상품 연결 해제가 특정한 옵션은 그 옵션 전체를 후보에서 제외하고 나머지 옵션 중 하나라도 누락이 있을 때 상품당 한 건이다. 매칭이 닫힌 뒤에도 누락이면 그때 센다. 연결된 같은 옵션의 SKU·공급처·발주 시각 누락 매칭 필요는 여러 연결 줄에 걸쳐도 옵션당 한 건이며 연결 자체를 정하거나 다시 확인할 일은 연결 줄마다 한 건이다. 옵션을 특정하지 못한 연결 줄은 발주 준비 안 됨과 중복되지 않는다. 사업자명 누락은 이 집계·나머지 N·준비 M/N과 매칭 중복 판단에서 제외한다.
+발주 준비 안 됨은 판매 중인 상품 하나가 한 건이다. SKU·공급처·발주 시각·필수일 때 공급처 품목명을 살핀다. 열린 매칭 필요·공급처 품목명 누락·공급 상품 연결 해제·재확인이 특정한 옵션은 그 옵션 전체를 후보에서 제외하고 나머지 옵션 중 하나라도 누락이 있을 때 상품당 한 건이다. 매칭이 닫힌 뒤에도 누락이면 그때 센다. 연결된 같은 옵션의 SKU·공급처·발주 시각 누락 매칭 필요는 여러 연결 줄에 걸쳐도 옵션당 한 건이며 연결 자체를 정하거나 다시 확인할 일은 연결 줄마다 한 건이다. 옵션을 특정하지 못한 연결 줄은 발주 준비 안 됨과 중복되지 않는다. 사업자명 누락은 이 집계·나머지 N·준비 M/N과 매칭 중복 판단에서 제외한다.
 
 필수 공급처 품목명 누락은 양식 필수 칸 일이며 옵션당 한 건(`supplier_item_name_missing`)이다. 기한은 영향 주문의 가장 이른 발주 시각이고 긴급이면 발송 마감 임박 묶음, 아니면 연결 · 안전재고 확인 묶음이다. 같은 옵션에 매칭 필요가 열렸으면 품목명 일은 세지 않는다. 우편번호 등 주문별 필수 칸은 주문마다 별도 건으로 세고 둘 다 누락이면 각각 센다. 공급 상품 연결 해제(`supply_connection_removed`)는 옵션당 한 건이다. 재고 품절은 자사와 거래처가 같은 옵션에 동시에 발생해도 `stockCauses`에 두 원인을 담아 한 건으로 세며 둘 다 해소돼야 닫힌다. 내 재고의 재확인·불일치·안전재고 부족은 거래처 품절과 별개다. 이미 보낸 발주에 공급사가 응답한 품절은 주문마다 센다. 발주 준비 안 됨과 재고 재확인은 항상 열림이며 담당중·미룸을 지원하지 않는다.
 
@@ -2068,7 +2082,7 @@ R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에
 
 숫자 선택별로 해당 처리 일만 상품 줄·공유 줄·상품과 무관한 일·묶음 건수에 포함한다. 해당 일이 없는 줄과 묶음은 내보내지 않는다. 같은 상품에 긴급 1건과 비긴급 1건이 있으면 전체에서 2, 먼저에서 1, 남은에서 1이다. 각 줄의 `urgent`와 묶음 내 긴급 정렬도 선택된 일로만 계산하며 할 일 자체의 묶음 배정은 선택에 관계없이 고정한다. 검색 없이 확인 완료인 각 선택에서 모든 표시줄의 `taskCount` 합과 같은 선택의 상품과 무관한 일 수를 더하면 해당 칸의 숫자와 같다. 예를 들어 전체는 urgent+remainingTodos, 먼저는 urgent, 남은은 remainingTodos다. 출처: 서비스 기획 총괄이 2026-12-23에 개발 총괄에게 준 답(선택별 집계 확정), SCR-01 반영 예정.
 
-`HomeTaskRowPage.total`은 표시줄 수이고 `groupCounts`는 선택과 검색이 적용된 묶음별 할 일 건수 객체다. 전체 모집단에서 페이지 절단 전에 계산하여 후속 페이지에도 같은 값을 주며 선택된 표시줄의 `taskCount` 합과 묶음별 건수의 합이 같다. 검색어는 오른쪽 요약과 상품과 무관한 일 수를 바꾸지 않으므로 위 칸 숫자 등식은 검색하지 않은 모집단에 적용한다. 확인이 끝나지 않으면 `groupCounts=null`이고 이미 확인한 줄은 계속 제공한다. 확인된 0인 묶음은 객체에 넣지 않으며 모든 묶음이 0이면 빈 객체다.
+`HomeTaskRowPage.total`은 접기 전 표시줄 수이고 `groupCounts`는 선택과 검색이 적용된 묶음별 할 일 건수 객체다. 접힌 발주서는 items에서 빠지므로 접힌 상태에서 표시줄 taskCount 합에 접힌 장 수를 더한다. 전체 모집단에서 페이지 절단 전에 계산하여 후속 페이지에도 같은 값을 주며 접힌 발주 장 수까지 반영한 선택 표시줄의 `taskCount` 합과 묶음별 건수의 합이 같다. 검색어는 오른쪽 요약과 상품과 무관한 일 수를 바꾸지 않으므로 위 칸 숫자 등식은 검색하지 않은 모집단에 적용한다. 확인이 끝나지 않으면 `groupCounts=null`이고 이미 확인한 줄은 계속 제공한다. 확인된 0인 묶음은 객체에 넣지 않으며 모든 묶음이 0이면 빈 객체다.
 
 공유 줄과 미연결 판매 줄은 해당 `HomeTask.id`인 `taskId`, `target`, `processingAction`을 제공한다. 미연결 판매의 `optionName`과 `target.listingIdentity.optionText`로 같은 판매처 상품의 서로 다른 옵션을 구분한다. `id`와 `taskId`는 그 snapshot의 읽기 식별자이지 영속 ID나 쓰기 권한이 아니다. 새 snapshot에서 같은 공유·미연결 일을 찾을 때는 seller 범위의 정본 `target`과 안정된 `processingAction`을 비교한다(연결 원문 키와 scope를 보존). 상품 줄의 해당 `HomeTask`는 같은 snapshot·선택 조건의 tasks를 순회해 `products`에 그 상품 ID가 있고 `group`이 같은 전용 일만 찾는다. 공유 일은 별도 줄에만 속한다. 새 snapshot에서 상품 줄은 상품 ID와 group으로 다시 찾고, group이 바뀌면 이전 줄 ID를 재사용하지 않는다. 실제 상세 조회·공급자의 조건 불일치 방지·재확인 시작 요청·미연결 판매 검색과 웹/서버 배포 순서는 T277-119에서 검증한다.
 
@@ -2080,7 +2094,7 @@ R192/R197 및 [기획 #145](https://github.com/tom783/sellerOrder/pull/145) 인�
 
 ### 확인된0·부분·오래됨과 생성/검증
 
-기존 CountObservation/TodayDispatchCounts의 known/uncollected·null·실제 asOf/stale를 재사용한다. `HomeCoverage`는 complete/partial/uncollected로 필요한 모집단의 확인 상태를 별도로 표시한다. partial/uncollected에서는 정확한 전체 수를 null로 제공한다. 관측한 부분 합이나 빈 페이지는 확인된0이 아니다. 같은 taskCoverage의 urgent/remaining/종류별/무관 집계는 동일 확인 상태를 사용한다. 오늘은 독립 dispatchCoverage를 사용한다. 완전했던 과거 집합은 complete와 known/stale=true·그 집합의 실제 asOf로만 표시하며 응답 평가시각을 수집 성공시각으로 복사하지 않는다. 전날 snapshot을 오늘 확인0으로 바꾸지 않는다. 새 수집 주기·신선도 임계값을 정하지 않는다.
+기존 CountObservation/TodayDispatchCounts의 known/uncollected·null·실제 asOf/stale를 재사용한다. `HomeCoverage`는 complete/partial/uncollected로 필요한 모집단의 확인 상태를 별도로 표시한다. partial/uncollected에서는 정확한 전체 수를 null로 제공한다. 관측한 부분 합이나 빈 페이지는 확인된0이 아니다. 같은 taskCoverage의 urgent/remaining/종류별/무관 집계는 동일 확인 상태를 사용한다. 오늘은 독립 dispatchCoverage를 사용한다. 기존 일반 작업 관측의 과거 집합은 complete와 known/stale=true·그 집합의 실제 asOf로 표시할 수 있으나 위 DEC-046 보낼 발주에는 과거 집합을 반환하지 않는다. 응답 평가시각을 수집 성공시각으로 복사하지 않는다. 전날 snapshot을 오늘 확인0으로 바꾸지 않는다. 새 수집 주기·신선도 임계값을 정하지 않는다.
 
 숫자 작업용 세 읽기 path와 아래 R139 판매 읽기 path를 기존 생성기에 추가해 같은 OpenAPI의 참조 스키마/요청/응답을 재귀 생성한다. 기존 operation 타입과 새 타입을 fixture에서 함께 소비한다. 구 기본 상품/홈 타입은 그대로 유효하며, 새 homeFilter 요청에서만 homeSelection 필수 의미를 인수한다. 숫자 계약 검증은125상품·긴급127/남은128 처리 줄·125차수의 전체 순회, 연결 줄5개 예외·같은 상품 두 필터·배타 종류 합계·KST 경계·보낼63/보냄62·검색과 독립 무관 값·cursor 범위/권한·부분/null/확인0/오래됨을 다룬다. 이는 합성 fixture/mock의 계약 증거이며 실제 HTTP·DB JOIN/성능/원인 registry·화면 동작 실증이 아니다. 초기 [검증 이력](../verification/T277-85-home-filter-contract.md)과 현재 [R139 포함 V2 기록](../verification/T277-85-home-product-sales.md)을 구분하고 같은 head 원격 CI를 계약 PR에 남긴다.
 
