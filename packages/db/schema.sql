@@ -2746,6 +2746,7 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  ELSIF TG_TABLE_NAME='read_snapshot_products' THEN
   IF s.kind='products' THEN RAISE EXCEPTION '일반 목록은 count가 있는 전용 payload 필요' USING ERRCODE='23514'; END IF;
   IF s.kind='home' AND NEW.display_revenue IS NOT NULL THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
+  SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
   IF s.kind<>'home' OR NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)
    OR NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids) OR NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)
@@ -2764,6 +2765,9 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
       OR NOT EXISTS(SELECT 1 FROM public.mapping_rules r WHERE r.seller_id=m.seller_id AND r.listing_id=m.id AND r.sale_option_id=NEW.target_id AND r.retired_at IS NULL))) THEN RAISE EXCEPTION '판매 옵션에 연결된 판매 줄 필요' USING ERRCODE='23514'; END IF;
     NEW.option_name:=opt.name;
    END IF;
+   -- 읽기에서 판정한 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다.
+   IF NEW.derived_on_read AND EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=ANY(NEW.product_ids) AND sp.archived) THEN
+    RAISE EXCEPTION '보관한 상품의 읽기 판정 할 일 금지' USING ERRCODE='23514'; END IF;
   ELSE
    -- 아래에서 판매처 원문을 채우므로 CHECK/NOT NULL 실패 상세에 원문이 남지 않게 먼저 거부한다(DB.md §18.7과 같은 경계).
    IF (NEW.id IS NOT NULL AND NEW.action_key ~ '^[a-z][a-z0-9_.:-]{0,99}$' AND NEW.category IN ('발주·상품','송장','연결·실행기','클레임') AND NEW.relation IN ('product','unlinked_sale','unrelated')
@@ -6227,6 +6231,8 @@ CREATE TABLE public.read_snapshot_products (
     work_revenue jsonb,
     display_revenue jsonb,
     on_sale boolean,
+    archived boolean,
+    CONSTRAINT read_snapshot_products_archived_not_on_sale CHECK ((NOT (archived AND on_sale))),
     CONSTRAINT read_snapshot_products_display_revenue_check CHECK (public.so_read_revenue_valid(display_revenue)),
     CONSTRAINT read_snapshot_products_registered_position_check CHECK ((registered_position > 0)),
     CONSTRAINT read_snapshot_products_urgent_position_check CHECK ((urgent_position > 0)),
