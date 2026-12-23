@@ -1992,7 +1992,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 
 | 원천/키 | 조회 조립 | 동치/결손 경계 |
 | --- | --- | --- |
-| Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·먼저·남은 할 일·나머지 N·판매 현황의 조건이다. today_dispatch의 모집단은 오늘 차수에 포함된 상품주문이라 보관한 상품도 나온다(R203, §22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
+| Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·먼저·남은 할 일·나머지 N·판매 현황의 조건이다. today_dispatch의 모집단은 자체 출고를 뺀 오늘 차수에 포함된 상품주문(R203·R216)이라 보관한 상품도 나온다(§22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
 | Q03 `sales_listings`의 seller/source·외부ID 유무별 원문 정확키 | 전체 구성원→발견됨/제안있음 존재→전체 표시줄/수·순번, 최초 경계만 home과 같은 독립 SCR-05 root/token | 재확인필요-only는 SCR-05 수에서 제외하되 홈 처리 줄은 현재 처리 근거에 따라 포함. 저장행수/페이지길이를 전체 줄수로 쓰지 않음 |
 | Q04 `orders.paid_at/ordered_at`, item의 원 매출/확정취소·반품·재발송·§14 공급가 resolver | home listProducts 표시기간은 현재 읽기. sales root는 최초 기간 전체 상품별 Revenue와 전체 totals 고정 | 미연결/현재 목록 밖 거래는 Dashboard seller 합계와 sales totals 범위가 다를 수 있음. 원 거래 사본·최신 공급가 소급 없음 |
 | Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→오늘 KST membership | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지 |
@@ -3650,7 +3650,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 ### 22.1 입력과 결정
 
-기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `f9ea064`다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이다.
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `934eef7`이다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이다.
 
 | 갈림길 | 고른 안 | 고르지 않은 안과 이유 |
 | --- | --- | --- |
