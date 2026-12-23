@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.20 판매자 사업자명 저장판
+# sellerOrder DB 계약 — 0.1.0-draft.21 판매자 사업자명 확인 보강판
+
+> draft.21은 §20.5에 자체 출고 공급처를 외부로 바꿀 때의 사업자명 확인과 새 행의 잠금 제외를 더하고, §12.1의 잠금 순서를 §20.5와 맞췄다(T277-117 후속, 개발 총괄 지시). 문서만 바꿨다.
 
 > T277-117의 판매자 사업자명 저장과 기존 닉네임 분리는 **§20**이다. `sellers.business_name`을 더하고 `sellers.name`의 NOT NULL만 푼다. 상대에게 보이는 판매자 이름의 원본은 이제 `sellers.name`이 아니라 `sellers.business_name`이다. migration 파일과 격리 PG17 시험까지이며, 서버·API 반영과 운영 실행은 포함하지 않는다.
 
@@ -1556,7 +1558,7 @@ CORE_VALUE 끝 점검: 상품→판매 옵션→판매처별 판매 구조·상�
 | 공급처 이름/종류/연락처/방식/확인분/양식/구성·확인 실적, 플랫폼 현재 연결/자격 변경 | supplier 및 해당 supplier_connection root |
 | 판매처 연결 계정/자격 세대·권한/상태, operation 구성·order.ack·선택 수집 설정, 판매 경로 이름, 자격 비밀 변경 | 같은 channel_connections root. ConnectionScheduleSettings와 Connection이 이를 공유 |
 
-source의 명시 변경 열→의존 root 집합→한 번 정렬한 counter UPDATE의 3단계다. counter-only UPDATE는 다시 source 전파하지 않아 순환 증분을 만들지 않는다. 변경 열/경로는 migration의 고정 목록이며 임의 테이블/GUC를 전파 규칙으로 삼지 않는다. 잠금 종류 순서는 **공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수→재고 현재고**, 같은 종류는 UUID 오름차순이다(재고 현재고는 draft.19 T277-107 추가, 옵션 UUID 오름차순, §19.19). 두 판매자 테넌트를 함께 바꾸는 거래 연결 transaction(draft.19 R178, R179 개정)은 호출자와 무관한 공통 순서 **호출자 인증 문맥(§19.25.11) → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순; 현재 seller의 root는 `so_lock_mutation_roots`, 상대 seller의 root는 내부 도우미 `so_trade_internal_lock_roots`) → 테넌트 자료(seller_id 오름차순, 각 테넌트 안에서는 위 종류 순서에서 재고 현재고를 뺀 순서) → 재고 현재고(전체를 seller_id·옵션 id 오름차순)**를 따른다. 재고 transaction은 연결 행을 잡지 않고 공유 상태 변화를 outbox로 넘긴다(§19.26.3). `so_lock_mutation_roots(text[],uuid[])`/`so_assert_mutation_revisions(text[],uuid[],bigint[])`는 현재 seller의 허용 root만 같은 순서로 잠그고 후자는 전제 집합을 검사한다(본문 변경 없음). CAS 불일치는 SQLSTATE40001/constraint `so_mutation_cas`이며 HTTP412 변환은 BE가 한다.
+source의 명시 변경 열→의존 root 집합→한 번 정렬한 counter UPDATE의 3단계다. counter-only UPDATE는 다시 source 전파하지 않아 순환 증분을 만들지 않는다. 변경 열/경로는 migration의 고정 목록이며 임의 테이블/GUC를 전파 규칙으로 삼지 않는다. 한 판매자 안의 잠금 순서는 **인증 문맥→(사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5)→공통 일정→판매처 연결→공급처 연결→공급처→상품→옵션→판매→상품주문→차수→재고 현재고**, 같은 종류는 UUID 오름차순이다(재고 현재고는 draft.19 T277-107 추가, 옵션 UUID 오름차순, §19.19). 두 판매자 테넌트를 함께 바꾸는 거래 연결 transaction(draft.19 R178, R179 개정)은 호출자와 무관한 공통 순서 **호출자 인증 문맥(§19.25.11) → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순; 현재 seller의 root는 `so_lock_mutation_roots`, 상대 seller의 root는 내부 도우미 `so_trade_internal_lock_roots`) → 테넌트 자료(seller_id 오름차순, 각 테넌트 안에서는 위 종류 순서에서 재고 현재고를 뺀 순서) → 재고 현재고(전체를 seller_id·옵션 id 오름차순)**를 따른다. 재고 transaction은 연결 행을 잡지 않고 공유 상태 변화를 outbox로 넘긴다(§19.26.3). `so_lock_mutation_roots(text[],uuid[])`/`so_assert_mutation_revisions(text[],uuid[],bigint[])`는 현재 seller의 허용 root만 같은 순서로 잠그고 후자는 전제 집합을 검사한다(본문 변경 없음). CAS 불일치는 SQLSTATE40001/constraint `so_mutation_cas`이며 HTTP412 변환은 BE가 한다.
 
 BE는 재인가→기존 receipt 재생 확인→**관련 전체 root 선잠금/CAS**→업무 쓰기/event/outbox를 같은 transaction으로 처리한다. 여러 source 행을 바꾸는 일반 A root는 여러 번 증가할 수 있고 요청 횟수/연속 번호가 아니다. 직접 DML의 PostgreSQL 선행 행 잠금과 충돌해 deadlock이 나면 전체 rollback/retry한다. trigger만으로 모든 앱 transaction의 잠금/인가/멱등이 구현됐다고 하지 않는다. 순수 읽기 집계·시간 경과·서명 URL·heartbeat/관측 시각은 제외하되 현재 권한/가림/진입 조건은 매 요청 재검사한다. 동적 GET의 약한 ETag/생략은 이 쓰기 CAS와 별개다.
 
@@ -3101,7 +3103,7 @@ White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**�
 | 거래처 초대 발급 | DB 함수 `so_trade_invite_issue`(구현 예정) | 이 쓰기는 보안 정의자 함수로만 한다. 같은 함수에서 검사하면 우회할 길이 없다 |
 | 초대 수락 | DB 함수 `so_trade_invite_accept`(구현 예정) | 위와 같음. 수락하는 쪽의 사업자명을 본다. 받은 초대 열어 보기는 막지 않는다 |
 | 판매자가 직접 누르는, 이름이 보이는 발주 공유 | 서버의 접수 transaction | 이름이 보이는 방식인지는 채널·양식에 따라 서버가 판단한다. DB 행만으로는 직접 누른 발주와 예약 발주를 나눌 수 없다 |
-| 공급처 발주 켜기 | 서버의 설정 저장 transaction | 규칙 전에 켜진 공급처는 예외라 표 제약으로 걸 수 없다. 저장 앞뒤의 상태를 견줘야 "처음 켜짐"을 알 수 있다(아래 "공급처 발주를 켤 때") |
+| 공급처 발주 켜기(켜진 자체 출고를 외부로 바꾸기 포함) | 서버의 설정 저장 transaction | 규칙 전에 켜진 공급처는 예외라 표 제약으로 걸 수 없다. 저장 앞뒤의 상태를 견줘야 "처음 켜짐"을 알 수 있다(아래 "공급처 발주를 켤 때") |
 
 검사 순서는 네 동작이 같다.
 
@@ -3125,10 +3127,15 @@ White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**�
 
 켜진 상품별 스케줄이 하나도 없던 공급처에 처음 하나가 켜질 때 묻는다(SCR-01, PR #145). 모두 껐다가 다시 켜는 때와 상품의 공급처를 바꿔 처음 켜지는 때도 같다. 이미 켜진 공급처의 시각 변경이나 상품 추가 때는 묻지 않는다. 자체 출고(`suppliers.kind='self'`)도 묻지 않는다. 사업자명이 없으면 그 저장 전체를 되돌려 스케줄이 켜지지 않는다.
 
-공급처에 켜진 스케줄이 있는지는 별도 열 없이 기존 표에서 읽는다. 판매 옵션의 값이 비어 있으면 상품의 기본값을 따른다.
+켜진 스케줄이 하나라도 있는 자체 출고 공급처를 외부로 바꿀 때도 묻는다. 넣지 않고 닫으면 종류와 스케줄은 그대로다. 켜진 스케줄이 없으면 이때 묻지 않고 첫 스케줄을 켤 때 묻는다. 외부를 자체 출고로 바꿀 때는 묻지 않는다. 이 규칙은 기획 답이며 SERVICE_SPEC 반영 예정이다(원장 T236-106 ④).
+
+그래서 판정은 하나다. **"외부 발주 켜짐" = `kind`가 `self`가 아니고, 켜진 스케줄이 하나라도 있음.** 저장 전에 거짓이고 저장 뒤에 참이면 묻는다. 처음 켜기, 다시 켜기, 상품의 공급처 변경, 종류 변경, 종류와 스케줄을 한 저장에서 함께 바꾸는 경우가 모두 이 판정으로 갈린다. `kind`의 값은 `supplier`, `self`, `3pl`이고 NULL이 없다(`suppliers_kind_check`). `3pl`도 `self`가 아니므로 외부로 본다.
+
+별도 열 없이 기존 표에서 읽는다. 판매 옵션의 값이 비어 있으면 상품의 기본값을 따른다. 아래 질의는 실행해 보지 않았다.
 
 ```sql
-SELECT EXISTS (
+SELECT EXISTS (SELECT 1 FROM suppliers WHERE seller_id = :seller AND id = :supplier AND kind <> 'self')
+AND EXISTS (
   SELECT 1 FROM sale_options o
   JOIN products p ON p.seller_id = o.seller_id AND p.id = o.product_id
   JOIN product_schedules s ON s.seller_id = o.seller_id
@@ -3138,18 +3145,16 @@ SELECT EXISTS (
     AND s.enabled AND o.retired_at IS NULL AND p.retired_at IS NULL)
 ```
 
-스케줄의 `enabled`뿐 아니라 상품·옵션의 공급처, 스케줄 지정, 보관 여부를 바꾸는 저장도 결과를 바꾼다. 이런 저장은 모두 아래 순서를 따른다.
+스케줄의 `enabled`뿐 아니라 공급처의 `kind`, 상품·옵션의 공급처, 스케줄 지정, 보관 여부를 바꾸는 저장도 결과를 바꾼다. 이런 저장은 모두 아래 순서를 따른다.
 
 1. 인증 뒤 자기 `sellers` 행을 `FOR SHARE`로 읽는다. 값이 있으면 비울 수 없으므로 켜짐 조건은 볼 필요가 없다.
-2. 영향받는 공급처(바꾸기 전과 바꾼 뒤 모두), 상품, 옵션을 `so_lock_mutation_roots`에 **한 번에** 넘겨 잠근다. 함수가 공급처 → 상품 → 옵션, 같은 종류는 UUID 순서로 잠근다. 나눠 부르면 이 순서가 깨질 수 있다.
+2. 영향받는 공급처(바꾸기 전과 바꾼 뒤 모두), 상품, 옵션을 `so_lock_mutation_roots`에 **한 번에** 넘겨 잠근다. 함수가 공급처 → 상품 → 옵션, 같은 종류는 UUID 순서로 잠근다. 나눠 부르면 이 순서가 깨질 수 있다. 이번 저장에서 새로 만드는 상품·옵션은 목록에서 뺀다. 이 함수는 행이 없는 ID를 받으면 42501로 거부하기 때문이다. 새 행이 가리키는 공급처와 기존 상품은 그대로 잠근다.
 3. 잠근 뒤 영향받는 공급처를 다시 읽는다. 잠근 목록과 다르면 transaction을 처음부터 다시 한다.
-4. 바꾼 뒤의 각 공급처에 위 질의를 저장 전과 저장 후에 실행한다. 거짓에서 참으로 바뀌고 `kind`가 `self`가 아닌데 사업자명이 NULL이면 거부하고 모두 되돌린다.
+4. 영향받는 각 공급처에 위 질의를 저장 전과 저장 후에 실행한다. 거짓에서 참으로 바뀌었는데 사업자명이 NULL이면 거부하고 모두 되돌린다. 이번 저장에서 만든 공급처의 저장 전 값은 거짓이다.
 
 **같은 공급처를 동시에 켜는 두 요청**은 2단계의 공급처 행 잠금(`FOR UPDATE`)에서 한 줄로 선다. 뒤 요청은 앞 요청이 커밋된 결과를 다시 읽으므로 "처음 켜짐"은 한 요청만 본다. 앞 요청이 거부되면 뒤 요청이 처음 켜짐이 되어 똑같이 검사받는다. 잠그지 않으면 어긋난다. 예를 들어 한 요청이 상품 P의 스케줄을 켜고 다른 요청이 P의 공급처를 바꾸면, 서로 저장 전 상태를 읽어 둘 다 묻지 않은 채 새 공급처가 켜질 수 있다. 그래서 상품과 바꾸기 전후 공급처를 함께 잠근다. 이 잠금은 READ COMMITTED에서 잠근 뒤 새 질의로 다시 읽는 것을 전제로 한다.
 
 §12.1의 "관련 판매자 root"는 `so_mutation_rank`가 정한 업무 표 9종(`suppliers`, `products`, `sale_options` 등)의 행이며 `sellers` 행이 아니다. 그래서 1단계의 `FOR SHARE`가 뒤 단계에서 더 강한 잠금으로 올라가지 않는다.
-
-이미 켜진 스케줄이 있는 자체 출고 공급처의 `kind`를 `supplier`로 바꾸는 저장은 "처음 켜짐"에 들지 않으며, 이때 물을지는 기획에 없다.
 
 ### 20.6 기존 행과 적용 순서
 
