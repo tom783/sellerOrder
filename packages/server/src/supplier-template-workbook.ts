@@ -42,6 +42,8 @@ export async function parseXml(workbook: WorkbookZip, part: string, open: (tag: 
         // Saxes 6 buffers a name until its delimiter, before it can emit opentagstart.
         const pending = parser as unknown as { name: string; text: string };
         if (pending.name.length > limits.xmlTagChars || pending.text.length > (limits.xmlTextChars ?? inspectionLimits.xmlTextChars)) throw invalidWorkbook();
+        // Stored ZIP entries can arrive as a large single chunk; yield even within it.
+        if ((offset + 4096) % 65_536 === 0) await new Promise<void>(resolve => setImmediate(resolve));
       }
       await new Promise<void>(resolve => setImmediate(resolve));
       checkInspectionDeadline(workbook.deadline);

@@ -47,6 +47,15 @@ describe("R219 양식 시트·날짜 후보", () => {
       await expect(parseXml(file, "xl/test.xml", () => {})).resolves.toBeUndefined();
     } finally { file.zip.close(); }
   });
+  it("정상 XML을 읽는 동안 다른 이벤트가 실행된다", async () => {
+    const file = await workbook(`<root>${"<item/>".repeat(3000)}</root>`);
+    try {
+      let otherRequestRan = false, sawOther = false;
+      setImmediate(() => { otherRequestRan = true; });
+      await parseXml(file, "xl/test.xml", () => { if (otherRequestRan) sawOther = true; });
+      expect(sawOther).toBe(true);
+    } finally { file.zip.close(); }
+  });
   it("숨긴 시트를 제외한 보이는 탭 순서와 차트·범위 오류를 구분한다", async () => {
     const file = await workbook();
     try {
