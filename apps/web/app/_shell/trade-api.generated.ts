@@ -60,6 +60,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trade-invitations/{invitationId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받은 초대 거절
+         * @description R248 승인 초안. 초대대기만 거절한다. 가입 완료 판매자의 현재 대표는 토큰과 확인 코드를 제출하며 사업자명과 거절 사유는 요구하지 않는다. 가입 대기 세션은 코드를 검사할 수 있으나 거절할 수 없다. 다른 코드 검증과 실패 횟수를 공유하고 다섯 번째 오류는 잠금을 기록한다. 성공 재생은 원 receipt의 바로 그 판매자의 현재 대표만 가능하며 권한 상실·다른 판매자는 현재 종결 초대 응답을 받는다. 현재 인증과 권한을 재검사하고 잠근 뒤 만료 및 상태를 검사한다. 수락·거두기·새 초대·잠김·만료 중 먼저 확정된 결과가 우선한다. 같은 사용자·초대·키의 원 결과는 코드를 다시 비교하지 않고 재생하며 코드를 고친 시도는 새 키가 필요하다. 같은 키를 다른 행위에 사용하면 충돌한다. 비밀·사유를 기록하거나 응답하지 않는다. 코드 확인 전용 operation은 T277-162다. 저장 계약 T277-161 main 병합과 기획 R245 대조 전 구현 승인 아님.
+         */
+        post: operations["rejectTradeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trade-invitations/{invitationId}/accept": {
         parameters: {
             query?: never;
@@ -71,7 +91,7 @@ export interface paths {
         put?: never;
         /**
          * 현재 판매자 대표가 토큰과 확인 코드로 수락
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         * @description BR-024 수락은 유효한 토큰·확인 코드와 가입을 마친 판매자 대표·사업자명을 요구한다. 코드 확인은 실패 횟수를 거절 및 확인 단계와 공유한다. 가입 미완료에 올바른 코드는 초대와 횟수를 바꾸지 않으며 틀린 코드는 횟수를 기록한다. 다섯 번째 실패는 잠금을 기록한다. 같은 사용자·초대·키의 원 결과는 현재 세션과 성공 시 원 receipt에 기록된 바로 그 판매자의 대표 권한을 확인하고 코드를 다시 비교하지 않고 재생한다. 권한을 잃었거나 다른 판매자의 대표면 종결 초대 응답을 적용한다. 코드를 고치면 새 키를 쓴다. 수락·거절·회수·새 초대·잠김·만료는 선착 확정이며 잠금 뒤 기한을 확인한다. DB T277-161 병합 전 R248 승인 초안이다.
          */
         post: operations["acceptTradeInvitation"];
         delete?: never;
@@ -91,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * 초대 회수
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 정당한 동일 회수 요청은 현재 자격 확인 뒤 204만 재생하며 업무자료를 반환하지 않는다.
+         * @description 초대한 판매자의 현재 대표가 아직 대기 중인 자기 초대를 거둔다. 현재 세션·대표와 초대 귀속을 효과 전에 검사하고 잠금 뒤 기한을 확인한다. 수락·거절·회수·새 초대·잠김·만료는 먼저 확정된 결과가 우선한다. 다른 키의 종결된 요청은 409, 만료는 410이다. 정당한 같은 요청은 현재 자격을 재검사한 뒤 204만 재생하며 다른 행위의 같은 키는 충돌한다. R248 초안이며 T277-161 병합 전 구현 승인 아님.
          */
         post: operations["revokeTradeInvitation"];
         delete?: never;
@@ -280,6 +300,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받은 상품주문의 공급 불가 회신
+         * @description R248 승인 초안. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다. 발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을 재검사한 후 기존 회신 ID를 재생하고 다른 입력은 409다. 이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다. 기획 R245와 DB T277-161 병합 전 구현 승인 아님.
+         */
+        post: operations["reportTradeOrderUnavailable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trade-connections/{connectionId}/claims/{claimId}/reply": {
         parameters: {
             query?: never;
@@ -300,6 +340,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trade-connections/{connectionId}/replies/{replyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 거래 상대의 자기 회신 조회
+         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 과거 회신을 노출하지 않는다. 구매 측 접근은 자기 주문·클레임 기록 경로를 따른다. 저장 계약 T277-161 병합 전 구현 승인 아님.
+         */
+        get: operations["getTradeReply"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trade-connections/{connectionId}/files": {
         parameters: {
             query?: never;
@@ -311,7 +371,7 @@ export interface paths {
         put?: never;
         /**
          * uploadTradeFile
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 해당 클레임에 첨부하고 양측이 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 파일 바이트 수신·격리·검사와 업무 귀속은 별도 단계다. 실제 다운로드 직전 현재 세션·연결·게시 대상·가림·만료와 제공 허가의 사용·무효 여부를 재검사한다. 연결 회수는 미사용 제공 허가를 무효화하며 이미 보낸 바이트는 회수할 수 없다. order_file은 구매 측 시스템이 발주 차수에 생성하고 양측이 볼 수 있다. tracking_import는 공급 측만 업로드·열람한다. claim_attachment는 공급 측이 현재 회신 가능한 해당 클레임에 업로드하며 사진은 구매 측 소유다(R248 초안). 양측은 각자 인가 범위에서 열람한다. 바이트 수신·격리·검사와 업무 귀속은 별도이며 검사 완료 및 연결·대상 재검증 후에만 attached로 201을 반환한다. 검사 또는 귀속 실패는 201이나 TradeFile을 반환하지 않는다.
          */
         post: operations["uploadTradeFile"];
         delete?: never;
@@ -885,8 +945,12 @@ export interface components {
             token: string | null;
             confirmationCode: string | null;
         };
-        /** @description 서버가 초대 만료를 발급한다. 구체 만료·시도 수치는 기획·DB 수렴 전 미확정이며 클라이언트가 지정하지 않는다. */
+        /** @description 서버가 초대 만료를 정한다. BR-024에 따라 발급 후 7×24시간이며 확인 코드는 여섯 자리, 다섯 번째 실패에 잠긴다. 클라이언트가 기한을 지정하지 않는다. */
         TradeInvitationCreate: Record<string, never>;
+        TradeInvitationAccept: {
+            token: string;
+            confirmationCode: string;
+        };
         /** @description 상대 내부 식별자는 반환하지 않는다. revision의 DB 투영은 교차 검토 대상. */
         TradeConnection: {
             id: string;
@@ -901,10 +965,6 @@ export interface components {
             /** Format: date-time */
             revokedAt: string | null;
             revision: components["schemas"]["Revision"];
-        };
-        TradeInvitationAccept: {
-            token: string;
-            confirmationCode: string;
         };
         TradeConnectionPage: {
             items: components["schemas"]["TradeConnection"][];
@@ -992,17 +1052,77 @@ export interface components {
             orderId: string;
             orderLineId: string;
             /** @enum {string} */
-            kind: "cancel" | "return";
+            kind: "cancel" | "return" | "exchange";
             /** @description 상대가 볼 수 있는 회신 상태. */
             replyState: string;
             /** Format: date-time */
             replyDueAt: string | null;
             revision: components["schemas"]["Revision"];
         };
-        /** @description 회신 접수이며 판매처 취소·환불 완료가 아니다. */
+        TradeOrderUnavailable: {
+            reason: string;
+        };
+        /** @description 현재 권한·연결 확인 후 회신 ID만 반환한다. 삭제된 파일 바이트나 자유 글은 재생하지 않는다. */
+        TradeReplyReceipt: {
+            replyId: string;
+        };
+        /** @description 회수 도착·검수·출고 중지·교환 재고 불가의 사실만 받는다. 판매처 승인·거부·환불이나 부분 수량은 받지 않는다. */
         TradeClaimReply: {
-            message: string;
-            fileIds: string[];
+            /** @constant */
+            kind: "stop";
+            /** @constant */
+            result: "stopped";
+        } | {
+            /** @constant */
+            kind: "stop";
+            /** @constant */
+            result: "already_shipped";
+            tracking: {
+                deliveryCompanyId: string;
+                trackingNumber: string;
+            };
+        } | {
+            /** @constant */
+            kind: "arrival";
+        } | {
+            /** @constant */
+            kind: "inspection";
+            /** @constant */
+            result: "normal";
+            photoFileIds?: string[];
+        } | {
+            /** @constant */
+            kind: "inspection";
+            /** @constant */
+            result: "abnormal";
+            detail?: string;
+            photoFileIds: string[];
+        } | {
+            /** @constant */
+            kind: "exchange_unavailable";
+            reason: string;
+        };
+        /** @description 가려지거나 제거된 사진은 식별자와 바이트 없이 unavailable로 표현한다. 글의 구체적 보관·가림 규칙은 R245 기획 대기다. */
+        TradeReplyView: {
+            replyId: string;
+            /** @enum {string} */
+            kind: "unavailable" | "stop" | "arrival" | "inspection" | "exchange_unavailable";
+            /** @enum {string} */
+            result?: "stopped" | "already_shipped" | "normal" | "abnormal";
+            reason?: string | null;
+            detail?: string | null;
+            tracking?: {
+                deliveryCompanyId: string;
+                trackingNumber: string;
+            };
+            photos: ({
+                /** @constant */
+                state: "available";
+                fileId: string;
+            } | {
+                /** @constant */
+                state: "unavailable";
+            })[];
         };
         TradeFile: {
             id: string;
@@ -1546,6 +1666,117 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 거래 회신 또는 초대 오류 (400) */
+        TradeDraftError400: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (401) */
+        TradeDraftError401: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (403) */
+        TradeDraftError403: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (404) */
+        TradeDraftError404: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 인가된 대상의 INVALID_TRANSITION에는 현재 상태를 헤더에 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다. */
+        TradeDraftError409: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                "X-Current-State"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (410) */
+        TradeDraftError410: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (429) */
+        TradeDraftError429: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (503) */
+        TradeDraftError503: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (412) */
+        TradeDraftError412: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (428) */
+        TradeDraftError428: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 거래 회신 또는 초대 오류 (422) */
+        TradeDraftError422: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
@@ -1670,6 +1901,53 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    rejectTradeInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description 거절 기록 또는 자격 확인을 통과한 성공 재생 */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            /** @description 코드 오류 또는 가입 미완료. 코드 오류에만 남은 횟수를 헤더에 제공한다. */
+            422: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Confirmation-Attempts-Remaining"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
+        };
+    };
     acceptTradeInvitation: {
         parameters: {
             query?: never;
@@ -1698,17 +1976,27 @@ export interface operations {
                     "application/json": components["schemas"]["TradeConnection"];
                 };
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeDraftError412"];
+            /** @description 코드 오류 또는 가입 미완료. 코드 오류에만 남은 횟수를 헤더에 제공한다. */
+            422: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Confirmation-Attempts-Remaining"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     revokeTradeInvitation: {
@@ -1734,17 +2022,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeDraftError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     listTradeConnections: {
@@ -2085,6 +2373,50 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    reportTradeOrderUnavailable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                orderId: string;
+                orderLineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeOrderUnavailable"];
+            };
+        };
+        responses: {
+            /** @description 회신 접수 또는 같은 회신의 재생 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReplyReceipt"];
+                };
+            };
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            412: components["responses"]["TradeDraftError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
+        };
+    };
     replyTradeClaim: {
         parameters: {
             query?: never;
@@ -2113,20 +2445,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeReceipt"];
+                    "application/json": components["schemas"]["TradeReplyReceipt"];
                 };
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeDraftError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
+        };
+    };
+    getTradeReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                replyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 볼 수 있는 자기 회신 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReplyView"];
+                };
+            };
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     uploadTradeFile: {
@@ -2157,17 +2518,17 @@ export interface operations {
                     "application/json": components["schemas"]["TradeFile"];
                 };
             };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            410: components["responses"]["Error410"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            428: components["responses"]["Error428"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
+            400: components["responses"]["TradeDraftError400"];
+            401: components["responses"]["TradeDraftError401"];
+            403: components["responses"]["TradeDraftError403"];
+            404: components["responses"]["TradeDraftError404"];
+            409: components["responses"]["TradeDraftError409"];
+            410: components["responses"]["TradeDraftError410"];
+            412: components["responses"]["TradeDraftError412"];
+            422: components["responses"]["TradeDraftError422"];
+            428: components["responses"]["TradeDraftError428"];
+            429: components["responses"]["TradeDraftError429"];
+            503: components["responses"]["TradeDraftError503"];
         };
     };
     getTradeFile: {
