@@ -2393,7 +2393,7 @@ RLS는 행을 거를 뿐 허용된 행의 열을 숨기지 못한다. 그래서 
 | --- | --- |
 | `inventory_settings` | seller_id, sale_option_id, tracking_enabled bool, safety_stock int≥0?(NULL=미설정 → 안전재고 부족 알림 꺼짐, 0 → 품절 알림만), target_stock int≥0?(NULL=미설정), manual_sold_out bool(공급 측 수동 품절, BR-021), revision, updated_at. PK `(seller_id,sale_option_id)`, 옵션 복합 FK |
 | `inventory_balances` | seller_id, sale_option_id, on_hand bigint?(NULL=기초 재고 미입력), balance_state(`미입력`/`확인됨`/`재확인대기`), stock_level(`정상`/`안전재고부족`/`품절`/`불일치`)?, version bigint, level_changed_at?, updated_at. PK `(seller_id,sale_option_id)`. `id`는 `sale_option_id`와 같은 생성 열이다(`so_event_guard`가 `seller_id`·`id`·`version`으로 대상을 읽음, §19.28.1). `on_hand IS NULL ⇔ balance_state='미입력'`(CHECK). 음수 허용 |
-| `inventory_ledger` | id, seller_id, sale_option_id, balance_version bigint(이 줄을 만든 UPDATE 뒤의 `inventory_balances.version`), kind(`opening`/`receipt`/`dispatch`/`cancel_restoration`/`return_restoration`/`adjustment`/`reversal`), delta bigint, balance_after bigint, source_kind(`order_item`/`manual`/`tracking_resume`/`carried_balance`, 거래 표가 생길 때 `trade_inbound_line` 추가), order_item_id?, fulfillment_run_id?, trade_inbound_line_id?(SPL-1 migration에서 추가, §19.28.2), source_event_key text?, replenishment_unrelated bool(기본 false, `receipt`만 true 가능), restores_ledger_id?, reverses_ledger_id?, reason?, actor_type, actor_id?, occurred_at, recorded_at. 추가 전용: 앱 역할 UPDATE/DELETE 권한 없음 + 거부 트리거. 수정은 `reversal`·`adjustment` 행 추가로만(BR-020 rollback). UNIQUE `(seller_id,sale_option_id,balance_version)`이 줄의 순서다. 옵션당 `opening` 하나(부분 UNIQUE). 주문·원장 참조의 FK 여부는 §19.28.2, 5년 접기는 §19.28.4 |
+| `inventory_ledger` | id, seller_id, sale_option_id, balance_version bigint(이 줄을 만든 UPDATE 뒤의 `inventory_balances.version`), kind(`opening`/`receipt`/`dispatch`/`cancel_restoration`/`return_restoration`/`adjustment`/`reversal`), delta bigint, balance_after bigint, source_kind(`order_item`/`manual`/`tracking_resume`/`carried_balance`, 거래 표가 생길 때 `trade_inbound_line` 추가), order_item_id?, fulfillment_run_id?, trade_inbound_line_id?(SPL-1 migration에서 추가, §19.28.2), source_event_key text?, replenishment_unrelated bool(기본 false, `receipt`만 true 가능), restores_ledger_id?, reverses_ledger_id?, reason?, actor_type, actor_id?, occurred_at, recorded_at. 추가 전용: 앱 역할 UPDATE/DELETE 권한 없음 + 거부 트리거. 수정은 `reversal`·`adjustment` 행 추가로만(BR-020 rollback). UNIQUE `(seller_id,sale_option_id,balance_version)`이 줄의 순서다. `recorded_at`은 잔액 행을 잠근 뒤의 `clock_timestamp()`다. transaction 시작 시각인 `now()`를 쓰지 않는다(§19.28.4). 옵션당 `opening` 하나(부분 UNIQUE). 주문·원장 참조의 FK 여부는 §19.28.2, 5년 접기는 §19.28.4 |
 
 kind별 CHECK(BR-020 수량 규칙): `receipt`는 delta≥1, `dispatch`는 delta≤−1, `cancel_restoration`·`return_restoration`는 delta≥1이고 `restores_ledger_id` 필수, `opening`은 delta≥0(이전 잔액 NULL에서 시작, `carried_balance`인 이월 줄만 음수 가능), `adjustment`는 delta≠0, `reversal`은 `reverses_ledger_id` 필수·delta=원 행의 반대값·원 행당 하나(부분 UNIQUE). 판매자가 넣는 값으로 음수가 되지 않게 `adjustment`·`reversal`은 delta>0이거나 balance_after≥0이어야 한다(BR-020, §19.19).
 
@@ -2421,15 +2421,16 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 
 ### 19.19 동시 차감 정합·음수 재고 (T277-107, BR-020)
 
-- 차감·복원·입고는 **현재고 줄의 단일 조건부 UPDATE**로 한다: `UPDATE inventory_balances SET on_hand=on_hand+$delta, version=version+1 ... WHERE seller_id=$s AND sale_option_id=$o AND balance_state='확인됨' RETURNING on_hand, version` 뒤 같은 transaction에서 원장 행(`balance_after`=반환값)을 넣는다. 읽고-계산-쓰기가 없으므로 행 잠금만으로 동시 차감이 직렬화된다. 0행 갱신(미입력·재확인대기)은 차감하지 않음을 뜻한다.
+- 차감·복원·입고는 **현재고 줄의 단일 조건부 UPDATE**로 한다: `UPDATE inventory_balances SET on_hand=on_hand+$delta, version=version+1 ... WHERE seller_id=$s AND sale_option_id=$o AND balance_state='확인됨' RETURNING on_hand, version` 뒤 같은 transaction에서 원장 행(`balance_after`=반환값)을 넣는다. 읽고-계산-쓰기가 없으므로 행 잠금만으로 동시 차감이 직렬화된다. 출고·복원에서 0행은 언제나 **차감 대상 아님**이다(행 없음·미입력·재확인대기·재고 관리 끔). 출고는 원장 줄 없이 원인 결과를 `no_effect`로 남기고, 판매자가 누르는 "나가지 않았어요"는 거부한다(§19.25.3).
+- **끈 옵션이 빠지지 않는 까닭**: 끌 때 `확인됨`을 `재확인대기`로 바꾸므로(§19.20) 위 조건만으로 걸러진다. 끔·켬은 설정을 바꾸기 전에 같은 잔액 행을 먼저 잠근다. 끄기가 먼저면 기다리던 출고는 바뀐 `balance_state`를 다시 읽어 0행이고, 출고가 먼저면 켜져 있던 때의 출고로 한 번 빠진 뒤 꺼진다. 조건에 `inventory_settings.tracking_enabled`를 조인하는 안은 버렸다. READ COMMITTED에서 잠금을 기다린 UPDATE는 잔액 행만 다시 읽고 조인한 설정 행은 옛 값을 써서, 끈 뒤에도 차감된다(§19.28.8에서 확인).
 - 판매자가 화면에서 보던 값으로 조정하는 요청은 **version CAS**(`WHERE version=$expected`)로 오래된 화면의 덮어쓰기를 거부한다(SQLSTATE 40001, HTTP 변환은 BE).
 - 잠금 순서: 여러 옵션의 현재고를 한 transaction에서 바꾸면 옵션 UUID 오름차순. §12.1 잠금 종류 순서의 맨 끝(차수 다음)에 `재고 현재고`를 두었다. 거래 연결 함수는 호출자와 무관한 공통 순서 **인증 문맥 → (사업자명을 확인하는 동작만) 자기 `sellers` 행 `FOR SHARE`(§20.5) → 거래 연결 행(id 오름차순) → 공급 상품 연결 행(id 오름차순) → 관련 판매자 root(seller_id 오름차순) → 테넌트 자료(seller_id 오름차순) → 재고 현재고(seller_id·옵션 id 오름차순)**로 잠근다(§12.1, R179 §19.26.3). 호출자 기준(자기 → 상대) 순서는 두 방향 연결에서 뒤집혀 교착이 나므로 쓰지 않는다(R178). R179: 판매자 한 명의 재고 transaction(입고·조정·설정·재고 관리 켬/끔·반품 복원 확인)은 거래 연결·공급 상품 연결 행과 상대 테넌트를 잠그지도 쓰지도 않고, 공유 상태 변화는 같은 transaction의 B 소유 outbox 행으로만 남긴다. 그래서 "재고 현재고 먼저, 연결 행 나중"의 역전이 생기지 않는다.
-- 음수 재고(BR-020 원문): 실제 출고 차감은 거부하거나 0으로 자르지 않고 **음수 잔액을 그대로 기록**한다. 현재고가 0 미만이 되는 transaction에서 `stock_level='불일치'`와 예외 "재고 불일치(음수 재고 · 실사 확인 필요)"를 만들고, 0 이상이 되면 자동 해소한다. **음수는 실제 출고에서만 생긴다**(BR-020, SCN-STOCK-11). 판매자가 넣는 값은 목표 잔액 ≥0이고, 줄이는 변화량은 결과가 0보다 작아지면 저장하지 않는다. 위 UPDATE에 `AND ($delta >= 0 OR on_hand + $delta >= 0)`를 더하고, 0행이면 결과 코드 `below_zero`와 줄일 수 있는 수 `greatest(on_hand,0)`를 돌려준다. §19.17의 CHECK가 같은 규칙을 한 번 더 막는다. 이미 음수인 옵션에 입고나 늘리는 조정을 넣어 결과가 아직 음수인 것은 받는다.
+- 음수 재고(BR-020 원문): 실제 출고 차감은 거부하거나 0으로 자르지 않고 **음수 잔액을 그대로 기록**한다. 현재고가 0 미만이 되는 transaction에서 `stock_level='불일치'`와 예외 "재고 불일치(음수 재고 · 실사 확인 필요)"를 만들고, 0 이상이 되면 자동 해소한다. **음수는 실제 출고에서만 생긴다**(BR-020, SCN-STOCK-11). 판매자가 넣는 값은 목표 잔액 ≥0이고, 줄이는 변화량은 결과가 0보다 작아지면 저장하지 않는다. 판매자가 넣는 값은 먼저 잔액 행을 `FOR UPDATE`로 잠그고 `balance_state`를 본다. `확인됨`이 아니면 재고 관리가 꺼졌거나 확인 전이라는 거부이고 UPDATE를 하지 않는다. `확인됨`이면 위 UPDATE에 `AND ($delta >= 0 OR on_hand + $delta >= 0)`를 더해 실행한다. 행을 이미 잠갔으므로 이때의 0행은 음수가 되는 경우뿐이고, 결과 코드 `below_zero`와 줄일 수 있는 수 `greatest(on_hand,0)`를 돌려준다. 출고 차감에는 이 조건을 붙이지 않으므로 `below_zero`가 나오지 않는다. §19.17의 CHECK가 같은 규칙을 한 번 더 막는다. 이미 음수인 옵션에 입고나 늘리는 조정을 넣어 결과가 아직 음수인 것은 받는다.
 
 ### 19.20 위탁(재고 관리 끔)·다시 켬 (T277-107, BR-020)
 
-- 끔: `tracking_enabled=false`. 기존 원장·현재고는 삭제하지 않고 보존한다. 꺼진 동안 자동 차감·복원·품절/안전재고 판정과 알림을 하지 않는다(원장 행 없음). 공유 상태는 수동 품절 여부로만 `available`/`out_of_stock`(§19.7).
-- 다시 켬: 켜는 순간 `balance_state='재확인대기'`(기초 재고가 있던 옵션) 또는 `미입력` 그대로. 재확인 전에는 차감하지 않고 공유 상태는 `unknown`. 판매자가 "기존 잔액 유지"를 확인하면 원장 행 없이 `확인됨`으로(예전 잔액이 음수면 받지 않고 센 수량만 받는다, BR-020·SCN-STOCK-04), 새 실사 수량(≥0)을 넣으면 차이를 `adjustment`(source `tracking_resume`) 1건으로 남기고 `확인됨`으로 바꾼다. 꺼진 동안의 출고는 소급 차감하지 않는다.
+- 끔: 잔액 행을 잠근 뒤 `tracking_enabled=false`, `stock_level` NULL로 하고 `balance_state`가 `확인됨`이면 `재확인대기`로 바꾼다(`미입력`은 그대로). 꺼진 옵션에는 `확인됨`이 없으므로 차감 UPDATE(§19.19)에 걸리지 않는다. 화면의 상태는 `tracking_enabled`를 먼저 읽으므로 "재고 관리 끔"이다. 기존 원장·현재고는 삭제하지 않고 보존한다. 꺼진 동안 자동 차감·복원·품절/안전재고 판정과 알림을 하지 않는다(원장 행 없음). 공유 상태는 수동 품절 여부로만 `available`/`out_of_stock`(§19.7).
+- 다시 켬: 잔액 행을 잠근 뒤 `tracking_enabled=true`만 바꾼다. `balance_state`는 끌 때 정한 `재확인대기`(기초 재고가 있던 옵션) 또는 `미입력` 그대로다. 재확인 전에는 차감하지 않고 공유 상태는 `unknown`. 판매자가 "기존 잔액 유지"를 확인하면 원장 행 없이 `확인됨`으로(예전 잔액이 음수면 받지 않고 센 수량만 받는다, BR-020·SCN-STOCK-04), 새 실사 수량(≥0)을 넣으면 차이를 `adjustment`(source `tracking_resume`) 1건으로 남기고 `확인됨`으로 바꾼다. 꺼진 동안의 출고는 소급 차감하지 않는다.
 
 ### 19.21 품절·안전재고 판정과 알림 (T277-107, BR-020)
 
@@ -2453,7 +2454,7 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 
 | 대상 | 보존 | 상태 |
 | --- | --- | --- |
-| `inventory_ledger`·`inventory_cause_results`·보충 발주 기록과 줄임 근거·재고 상태 사건 | 기록한 시각부터 5년. 오래된 원장 줄은 그때까지의 잔액을 시작 줄 하나로 접는다. 판매자 탈퇴 30일 뒤 전부, 백업은 각 기한 +7일(§19.28.4) | 확정(BR-020·DEC-035, R214) |
+| `inventory_ledger`·`inventory_cause_results`·보충 발주 기록과 줄임 근거·재고 상태 사건·닫힌 `sale_option` 예외 | 기록한 시각부터 5년(예외는 닫힌 시각부터). 오래된 원장 줄은 그때까지의 잔액을 시작 줄 하나로 접는다. 판매자 탈퇴 30일 뒤 전부, 백업은 각 기한 +7일(§19.28.4) | 확정(BR-020·DEC-035, R214) |
 | `inventory_balances`·`inventory_settings` | 지금 값이라 5년으로 지우지 않는다. 판매자 탈퇴 30일 뒤 삭제 | 확정(BR-020·DEC-035) |
 | `trade_access_logs` | 제안 5년 | 서비스 기획 총괄 확인 필요 |
 | 초대·연결·끝·귀속·수신 행 | 분류·기간 미정. 판매자 탈퇴+30일 전체 파기(DEC-035)와 상대 판매자 이력 보존의 충돌 정리 필요 | 서비스 기획 총괄 |
@@ -3156,14 +3157,15 @@ SPL-1의 순서: ① `trade_links`·끝 표(T277-144)가 있음 → ② `trade_p
 | `inventory_ledger` | `recorded_at` | 시작 줄로 접기 |
 | `inventory_cause_results` | `recorded_at` | `applied`는 원장 줄과 함께, `no_effect`는 자기 기한에 |
 | `inventory_replenishments`와 줄임 근거 | 기록의 `created_at` | 근거를 먼저, 기록을 다음에. 닫힌 기록과 열린 기록이 같다 |
-| 재고 상태 사건(`state_events` domain `inventory`) | `recorded_at` | 가리키는 알림을 먼저 지운 뒤 |
+| 재고 상태 사건(`state_events` domain `inventory`) | `recorded_at` | 가리키는 알림과 outbox를 먼저 지운 뒤 |
+| 닫힌 재고·거래처 상품 예외(`exceptions` cause_domain `sale_option`)와 그 예외의 사건 | 예외의 `resolved_at` | 예외 하나씩 아래 순서로. 열린 예외는 지우지 않음 |
 
-BR-020의 "재고 기록"에 원인 결과와 재고 상태 사건까지 넣은 것은 DB 판단이다. 원장 줄과 같은 사실을 담고 있어 따로 오래 남기지 않는다. 기한은 기존 `so_retention_five_years`(한국 달력 5년)로 계산한다. 백업은 각 기한 +7일이다. 열린 채 5년이 지난 보충 발주도 원문대로 지우며 그만큼 미입고가 준다. 이대로 둘지는 기획에 묻는다(§19.28.9).
+BR-020의 "재고 기록"에 원인 결과, 재고 상태 사건, 닫힌 `sale_option` 예외까지 넣은 것은 DB 판단이다. 원장 줄과 같은 사실을 담고 있어 따로 오래 남기지 않는다. 기한은 기존 `so_retention_five_years`(한국 달력 5년)로 계산한다. 백업은 각 기한 +7일이다. 열린 채 5년이 지난 보충 발주도 원문대로 지우며 그만큼 미입고가 준다. 이대로 둘지는 기획에 묻는다(§19.28.9).
 
 **접기.** 옵션 하나씩, 소유자 전용 함수가 한 transaction으로 한다.
 
 1. 잔액 행을 `FOR UPDATE`로 잠근다.
-2. 기한이 지난 보충 발주의 근거와 기록을 먼저 지운다. 기록은 자기를 줄인 입고보다 늘 먼저 적혔으므로, 입고 줄이 기한에 닿을 때는 그 근거가 이미 없다. 그래서 근거의 FK가 접기를 막지 않는다.
+2. 기한이 지난 보충 발주의 근거와 기록을 먼저 지운다. 기록의 `created_at`과 원장의 `recorded_at`은 둘 다 같은 잔액 행을 잠근 뒤의 `clock_timestamp()`이므로 기록은 자기를 줄인 입고보다 늦지 않다. 입고 줄이 기한에 닿을 때는 그 근거가 이미 없어 근거의 FK가 접기를 막지 않는다. `recorded_at`이 `now()`면 먼저 시작해 잠금을 기다린 입고가 기록보다 앞선 시각을 가질 수 있어 이 순서가 깨진다.
 3. `balance_version` 순으로 맨 앞부터 **끊기지 않고** 기한이 지난 구간을 찾는다. 맨 앞의 이월 줄 하나뿐이면 할 일이 없다.
 4. 그 구간의 원인 결과와 원장 줄을 지우고 시작 줄 하나를 넣는다: `kind='opening'`, `source_kind='carried_balance'`, `delta`=`balance_after`=구간 마지막 줄의 `balance_after`, `balance_version`과 `recorded_at`도 그 마지막 줄의 값, 행위자 `system`.
 
@@ -3172,7 +3174,13 @@ BR-020의 "재고 기록"에 원인 결과와 재고 상태 사건까지 넣은 
 - **원인 결과를 지운 뒤 같은 사건이 다시 올 때**: 출고 차감은 `dispatched_confirmed_at`이 처음 채워지는 transaction에서만 일어나고, 복원은 원 출고 줄이 있어야 한다. 둘 다 원인 결과 행이 없어도 두 번 적용되지 않는다.
 - **불변 규칙과의 관계**: 원장·원인 결과·근거의 DELETE는 기존 `so_immutable_guard`의 파기 경로(소유자 소유 `pg_temp.so_retention_delete_scope`에 든 ID)로만 연다. 이 guard가 `id`를 읽으므로 세 표 모두 `id` 열을 둔다. 앱 역할의 UPDATE·DELETE와 `PUBLIC`의 함수 실행 권한은 없다.
 
-**탈퇴.** 탈퇴 효력부터 30일에 전체 파기(§9.1, 효력 사건은 GAP-11로 미정)가 재고 표를 이 순서로 지운다: 줄임 근거 → 보충 발주 기록 → 원인 결과 → 원장 → 재고 사건을 가리키는 알림과 재고 사건·재고 예외 → 잔액 → 설정 → 판매 옵션. 탈퇴 파기는 접지 않고 모두 지운다. 거래 연결 상대에게 남는 것은 상대가 자기 원장에 적은 줄뿐이다.
+**닫힌 예외.** 주문이 없는 기존 예외(판매처 연결·실행기)의 보존 기간은 정해진 것이 없어 맞출 기준이 없다. `so_purge_record_primitive`는 상품주문을 대상으로 둔 예외만 거두고, 알림 30일 규칙은 업무 예외를 지우지 않는다(§9.1). 그래서 `sale_option` 예외만 여기서 정하고 다른 예외는 바꾸지 않는다.
+
+- 재고 예외를 닫는 함수는 어느 전이로 닫든 `resolved_at`에 그 사건의 시각을 넣는다. 지우는 조건은 `state`가 `해결됨`·`자동해소됨`이고 `so_retention_five_years(resolved_at)`이 지난 것이다. 열린 동안은 5년을 세지 않는다.
+- 접기와 같은 소유자 전용 함수가 잔액 행을 잠근 뒤 한 transaction으로 지운다: 그 예외나 그 사건을 가리키는 `notification_deliveries` → `notifications` → `outbox_events` → 예외의 `state_events` → `exceptions`. 사건은 위 불변 guard의 파기 경로로만 지운다. 예외의 사건은 먼저 적힌 것도 예외와 함께 지운다.
+- `exceptions`를 가리키는 다른 FK(`exception_targets`·`exception_job_evidence`·`po_exclusion_template_columns`)에는 `sale_option` 예외의 행이 없다. 홈 snapshot의 `read_snapshot_tasks.exception_ids`는 FK가 아닌 배열이고 열린 예외만 담으며 15분 뒤 읽을 수 없다(§22.8). 5년 전에 닫힌 예외를 담은 snapshot은 없으므로 따로 고칠 것이 없다.
+
+**탈퇴.** 탈퇴 효력부터 30일에 전체 파기(§9.1, 효력 사건은 GAP-11로 미정)가 재고 표를 이 순서로 지운다: 줄임 근거 → 보충 발주 기록 → 원인 결과 → 원장 → 재고 사건과 `sale_option` 예외를 가리키는 알림·outbox → 그 사건 → 그 예외(열린 것도 함께) → 잔액 → 설정 → 판매 옵션. 탈퇴 파기는 접지 않고 모두 지운다. 거래 연결 상대에게 남는 것은 상대가 자기 원장에 적은 줄뿐이다.
 
 #### 19.28.5 공급 상품 연결에서 더하는 저장과 있는 자리
 
@@ -3218,7 +3226,7 @@ BEH-STOCK의 일곱 상태는 새 열로 저장하지 않고 있는 값에서 �
 | 전이 | 전제(잠근 뒤 검사) | 저장 결과 |
 | --- | --- | --- |
 | TRN-STOCK-01 | 원장 줄 없음 | `tracking_enabled=true`, `미입력`. 원장 줄 없음 |
-| TRN-STOCK-02 | 원장 줄 있음 | `tracking_enabled=true`, `재확인대기`. 예외 없이 읽을 때 재확인 할 일 |
+| TRN-STOCK-02 | 원장 줄 있음 | `tracking_enabled=true`. `balance_state`는 끌 때 이미 `재확인대기`(§19.20). 예외 없이 읽을 때 재확인 할 일 |
 | TRN-STOCK-03 | `미입력`, 수량 ≥0, 결과 > 안전재고 | `opening` 줄, `확인됨`, `정상` |
 | TRN-STOCK-04 | `미입력`, 0 < 결과 ≤ 안전재고 | `opening` 줄, `안전재고부족`. 추천 ≥1이면 `stock_low` 엶 |
 | TRN-STOCK-05 | `미입력`, 결과 = 0 | `opening` 줄(0), `품절`, `stock_out` 엶 |
@@ -3240,7 +3248,7 @@ BEH-STOCK의 일곱 상태는 새 열로 저장하지 않고 있는 값에서 �
 | TRN-STOCK-21 | `안전재고부족`, 수량 ≥1과 날짜 | `inventory_replenishments` 행. 추천이 0이 되면 `stock_low` 닫음 |
 | TRN-STOCK-22 | `미입력` | `tracking_enabled=false`. 닫을 예외 없음 |
 | TRN-STOCK-23 | `재확인대기` | `tracking_enabled=false`. 읽을 때 판정하던 재확인 할 일이 사라짐 |
-| TRN-STOCK-24 | `정상` | `tracking_enabled=false`, `stock_level` NULL |
+| TRN-STOCK-24 | `정상` | `tracking_enabled=false`, `balance_state='재확인대기'`, `stock_level` NULL |
 | TRN-STOCK-25 | `안전재고부족` | 24와 같음. 열린 `stock_low` 닫음 |
 | TRN-STOCK-26 | `품절` | 24와 같음. `stock_out` 닫음 |
 | TRN-STOCK-27 | `불일치` | 24와 같음. `stock_negative` 닫음. 음수 잔액은 그대로 두고 다시 켤 때 센 수량만 받음 |
@@ -3293,9 +3301,10 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 | 동시 입고 200건(8연결)과 고치기 25건 | 교착 0, 현재고 = 원장 합, 들어온 수량 = 근거 합, `balance_after` 어긋남 0 |
 | 음수 잔액이 낀 5년 지난 줄 접기, 다시 접기, 1년 뒤 접기 | 합 유지, 두 번째는 변화 없음, 최근 복원 줄이 지운 출고를 가리켜도 됨 |
 | 일반 DELETE·UPDATE | 불변 guard가 23514 |
+| 끄기와 출고를 동시에(잔액·설정만 둔 작은 표) | 끄면서 `재확인대기`로 바꾸면 끄기가 먼저일 때 0행, 출고가 먼저일 때 한 번 차감 뒤 꺼짐. `확인됨`을 남기고 설정을 조인한 조건은 끄기가 먼저여도 차감됨 |
 | 원장에 줄이 있는 채로 받은 발주 줄 열·FK·CHECK 추가 | 추가됨. 다른 옵션의 줄과 참조 중인 줄의 삭제는 FK가 거부 |
 
-돌리지 않은 것: RLS와 앱 역할, 주문 파기와 함께 돌리기, 판매자가 넣는 값의 음수 CHECK, "나가지 않았어요", 공급 상품 연결 전부. 재고 migration(T277-126)은 위 전부와 RLS·음수 CHECK·취소 복원 재생·주문 파기 뒤 원장 합을 시험한다. SPL-1은 상품 연결의 전이 22개, 열린 공급가 제안 하나, 거래 연결 종료 때 예외 0건을 시험한다.
+돌리지 않은 것: 닫힌 예외 지우기, RLS와 앱 역할, 주문 파기와 함께 돌리기, 판매자가 넣는 값의 음수 CHECK, "나가지 않았어요", 공급 상품 연결 전부. 재고 migration(T277-126)은 위 전부와 RLS·음수 CHECK·취소 복원 재생·주문 파기 뒤 원장 합·닫힌 예외 지우기를 시험한다. SPL-1은 상품 연결의 전이 22개, 열린 공급가 제안 하나, 거래 연결 종료 때 예외 0건을 시험한다.
 
 되돌리기: 재고 행과 `sale_option` 예외가 없을 때만 표·인덱스를 지우고 두 함수의 본문을 되돌린다. 하나라도 있으면 새 쓰기만 닫고 저장은 그대로 둔다(§19.24).
 
@@ -3309,7 +3318,7 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 | 부분 취소의 수량을 어디서 아나(판매처 값, 판매자 입력) | 전량 취소만 되돌린다 |
 | 재고불일치에서 반품·취소 복원으로 0 이상이 되는 전이. TRN-STOCK-15~17은 입고와 센 수량만 적는다 | 같은 15~17로 남긴다 |
 | 재고 관리를 끌 때 열린 보충 발주를 어떻게 하나 | 그대로 둔다. 다시 켜고 수량을 확인하면 미입고로 다시 센다 |
-| 판매자가 닫은 기록을 다시 열 수 있나. 넣은 날짜도 고칠 수 있나 | 둘 다 안 됨. 새로 적는다 |
+| 닫은 기록을 다시 열 수 있나. 판매자가 닫은 것뿐 아니라 다 들어와 저절로 닫힌 것도 묻는다. 예: 20개를 주문했는데 10개로 적었고 10개가 들어와 닫히면 20으로 고칠 수 없다. BR-020은 "수량은 고칠 수 있다"고만 적는다. 넣은 날짜도 고칠 수 있나 | 모두 안 됨. 새로 적는다(예에서는 남은 10개를 새 기록으로) |
 | 잘못 넣은 입고를 취소하는 동작이 있나 | 없음. 센 수량으로 맞춘다 |
 | 열린 채 5년이 지난 보충 발주도 지우나 | 원문대로 지운다 |
 | 할 일의 종류가 바뀔 때(부족→품절 등) 담당과 미루기를 이어받나. 내 품절을 미룬 뒤 거래처 품절이 생기면 다시 보이나 | 이어받지 않는다. 새 까닭은 열린 할 일로 보인다 |
