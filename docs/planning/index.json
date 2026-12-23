@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "10f2c0aa1bd7f4e307e82d8c719532f19555c8c7513f211e6938ccfce4f4d3bd"
+      "sha256": "ce08528e75540077756335660570ffc18d03f7b5e33a0e579657cbbf246108b5"
     }
   },
   "stories": [
@@ -3028,7 +3028,7 @@
           "to": "취소됨",
           "actor": "판매자",
           "event": "이번 차수 전송 취소",
-          "condition": "취소 사유 선택",
+          "condition": "취소 사유 선택(홈의 “빼기”는 묻지 않고 “홈에서 뺌”으로 남김)",
           "feedback": "“이번 차수 취소 — n건은 다음 차수로”",
           "effects": "포함 상품주문을 다음 차수로 이월(BR-008)",
           "policy_ids": [
@@ -3453,6 +3453,32 @@
           "policy_ids": [
             "BR-014",
             "BR-022"
+          ]
+        },
+        {
+          "id": "TRN-PO-38",
+          "from": "차수열림",
+          "to": "취소됨",
+          "actor": "판매자",
+          "event": "발주 시각 전에 홈의 “빼기”를 누름",
+          "condition": "BR-008 자동 발주와 자체 출고가 아님",
+          "feedback": "“주문 {n}건을 다음 발주로 옮겼어요 · {날짜 요일 시각}”",
+          "effects": "포함 상품주문과 그 시각까지 새로 온 상품주문을 다음 차수로 이월. 사유는 “홈에서 뺌”",
+          "policy_ids": [
+            "BR-008"
+          ]
+        },
+        {
+          "id": "TRN-PO-39",
+          "from": "전달실패",
+          "to": "취소됨",
+          "actor": "판매자",
+          "event": "파일로 전할 발주서에서 파일을 받기 전에 홈의 “빼기”를 누름",
+          "condition": "BR-008 파일을 받은 기록이 없음. 받은 뒤에는 “빼기”를 보이지 않음",
+          "feedback": "“주문 {n}건을 다음 발주로 옮겼어요 · {날짜 요일 시각}”",
+          "effects": "포함 상품주문을 다음 차수로 이월. 사유는 “홈에서 뺌”",
+          "policy_ids": [
+            "BR-008"
           ]
         }
       ],
@@ -11590,6 +11616,58 @@
       "policy_ids": [
         "BR-014",
         "BR-022"
+      ]
+    },
+    {
+      "id": "SCN-PO-29",
+      "behavior_id": "BEH-PO",
+      "kind": "alternative",
+      "given_state": "차수열림",
+      "steps": [
+        "TRN-PO-38"
+      ],
+      "expected_state": "취소됨",
+      "expected": [
+        "14:20에 오늘 16:00 발주서(주문 6건)를 빼면 보낼 발주와 할 일에서 빠지고 주문 6건은 다음 발주서에 든다",
+        "15:00에 새로 온 주문도 다음 발주서로 간다",
+        "사유를 묻지 않는다"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-PO-29/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-008"
+      ]
+    },
+    {
+      "id": "SCN-PO-30",
+      "behavior_id": "BEH-PO",
+      "kind": "alternative",
+      "given_state": "차수열림",
+      "steps": [
+        "TRN-PO-01",
+        "TRN-PO-02",
+        "TRN-PO-04",
+        "TRN-PO-07",
+        "TRN-PO-39"
+      ],
+      "expected_state": "취소됨",
+      "expected": [
+        "파일로 전할 발주서의 시각이 지났고 파일을 받지 않았으면 뺄 수 있고 주문은 다음 발주서에 든다",
+        "파일을 받은 뒤에는 “빼기”가 없고 “자세히”와 “전달함”만 보인다",
+        "금지: 이미 전한 파일의 주문이 다음 발주로 또 나감"
+      ],
+      "visual_checks": [
+        {
+          "key": "SCN-PO-30/desktop",
+          "mode": "interactive"
+        }
+      ],
+      "policy_ids": [
+        "BR-008"
       ]
     },
     {
