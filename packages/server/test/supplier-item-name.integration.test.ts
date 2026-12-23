@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { fixture } from "./pg-fixture.ts";
 import { OwnerApi } from "../src/owner-api.ts";
@@ -93,6 +93,23 @@ describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
     const result = await put("공급처 불일치", revision, randomUUID(), owner, first.option, second.supplier);
     expect(result.status).toBe(409); expect(await result.json()).toMatchObject({ code: "PREFLIGHT_FAILED" });
     expect((await pg.setup.query("SELECT count(*)::int n FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [owner.sellerId, first.option])).rows[0].n).toBe(0);
+  });
+  it("세션 회수 뒤 같은 요청을 재생하지 않으며 품목명은 서버 오류 로그에 남지 않는다", async () => {
+    const who = await pg.owner("회수 시험 판매자"), target = await seed(who), key = randomUUID(), name = "합성 품목명 로그 비밀";
+    const revision = (await (await get(who, target.option, target.supplier)).json()).optionRevision;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await put(name, revision, key, who, target.option, target.supplier)).status).toBe(200);
+      const before = (await pg.setup.query("SELECT item_name,confirmed_at FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [who.sellerId, target.option])).rows;
+      await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [who.sessionId]);
+      expect((await put(name, revision, key, who, target.option, target.supplier)).status).toBe(401);
+      expect((await pg.setup.query("SELECT item_name,confirmed_at FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [who.sellerId, target.option])).rows).toEqual(before);
+      expect((await pg.setup.query("SELECT count(*)::int n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(1);
+      const fault = vi.spyOn(pg.db, "transaction").mockImplementationOnce(() => { throw new Error(name); });
+      try { expect((await get(who, target.option, target.supplier)).status).toBe(503); } finally { fault.mockRestore(); }
+      expect(log).toHaveBeenCalled();
+      expect(JSON.stringify(log.mock.calls)).not.toContain(name);
+    } finally { log.mockRestore(); }
   });
   it("같은 판의 동시 변경은 한 건만 저장하고 다른 요청은412다", async () => {
     const target = await seed(owner);
