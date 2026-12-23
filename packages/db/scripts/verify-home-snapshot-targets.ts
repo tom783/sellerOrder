@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -15,14 +15,17 @@ type Row = Record<string, unknown>;
 const target = "20261224010000_home_snapshot_targets.sql";
 const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
 // 계약 문서의 SQL을 그대로 실행한다. 문서와 시험이 따로 고쳐지는 것을 막는다.
-function documented(label: string, ...names: string[]) {
+// 변이는 그 글에서 조건 하나를 바꿔 만든다. 바꿀 자리가 하나가 아니면 멈춘다.
+function documented(label: string, names: string[], change?: [from: string, to: string]) {
   const found = contract.split(`<!-- sql:${label} -->\n\`\`\`sql\n`); assert.equal(found.length, 2, label);
-  const text = found[1]!.split("\n```")[0]!.replace(/(?<!:):([a-z_]+)/g, (_, key: string) => { assert(names.includes(key), key); return `$${names.indexOf(key) + 1}`; });
+  let source = found[1]!.split("\n```")[0]!;
+  if (change) { assert.equal(source.split(change[0]).length, 2, `변이 위치 하나 필요: ${change[0]}`); source = source.replace(change[0], () => change[1]); }
+  const text = source.replace(/(?<!:):([a-z_]+)/g, (_, key: string) => { assert(names.includes(key), key); return `$${names.indexOf(key) + 1}`; });
   return (client: pg.Client, ...values: unknown[]) => client.query(text, values);
 }
-const onSaleSql = documented("on-sale", "seller", "stopped");
-const preparationSql = documented("preparation", "seller", "on_sale_options");
-const remainingSql = documented("remaining", "seller", "snapshot");
+const onSaleSql = documented("on-sale", ["seller", "stopped"]);
+const preparationSql = documented("preparation", ["seller", "on_sale_options"]);
+const remainingSql = documented("remaining", ["seller", "snapshot"]);
 
 const e = await environment("hometargets");
 const before = await mkdtemp(join(tmpdir(), "sellerorder-home-before-")), through = await mkdtemp(join(tmpdir(), "sellerorder-home-through-"));
@@ -63,6 +66,10 @@ try {
   await insert(db, "job_input_snapshots", { ...s, job_id: job, kind: "order.collect", input_revision: 0, policy_revision: "T277-125", initial_scheduled_at: scheduled, read_deadline_at: deadline, enqueue_cause: "scheduled", query_start: new Date(scheduled.getTime() - 3600000), query_end: scheduled, status_policy_revision: "T277-125" });
   const linked = [await listing({ external_product_id: "P1", option_text_raw: "빨강" }, a.option), await listing({ external_product_id: "P1", option_text_raw: "RED" }, a.option)];
   const elsewhere = await listing({}, secondOption), recheck = await listing({ mapping_state: "재확인필요" }, a.option);
+  // 연결을 다른 옵션으로 바꾼 줄: 옛 규칙은 해제됐고 줄은 연결됨이다.
+  const moved = await listing({ external_product_id: "옮긴 줄" }, a.option);
+  await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE listing_id=$1", [moved]);
+  await insert(db, "mapping_rules", { ...s, listing_id: moved, sales_source_id: toss, external_product_id: "옮긴 줄", option_text_exact: "기본", sale_option_id: secondOption, quantity_multiplier: 1, revision: 2, approved_by: a.user, approved_at: new Date() });
   const secret = "비밀 원문 상품명";
   const unlinked = await listing({ external_product_id: "같은 ID", product_name_raw: secret, option_text_raw: "파랑" });
   const twin = await listing({ sales_source_id: otherToss, external_product_id: "같은 ID", product_name_raw: secret, option_text_raw: "파랑" });
@@ -125,7 +132,14 @@ try {
   assert.equal(oldRow.option_name, null); assert.equal(oldGroup.listing_product_name, secret);
   assert.deepEqual((await db.query("SELECT DISTINCT on_sale,archived FROM read_snapshot_products WHERE snapshot_id=$1", [oldStyle])).rows, [{ on_sale: null, archived: false }]);
   await begin(); assert.equal((await remainingSql(app, a.seller, oldStyle)).rows[0].remaining, null); await app.query("COMMIT");
-  process.stdout.write("통과 HT02 새 열을 모르는 INSERT 허용·대상 키 불변·연결 줄 이름과 보관 여부는 DB가 채움·판매 중 모름이면 N 없음\n");
+  // 매출용 snapshot도 보관 여부는 채워지고 판매 중은 모름이다. 다른 판매자의 상품은 전과 같이 거부된다.
+  await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner"); const shelved = await product("매출만 남은 상품", { retired_at: new Date() }); await db.query("COMMIT");
+  const plain = (root: string, key: string, at: number) => ({ ...s, snapshot_id: root, product_id: key, product_name: "상품", normalized_name: "상품", registered_position: at, urgent_position: at, work_position: at });
+  await begin(); const sales = await insert(app, "read_snapshots", { ...s, actor_user_id: a.user, visibility_digest: visibility, kind: "sales", request_fingerprint_salt: randomBytes(32) });
+  for (const [at, key] of [a.product, shelved].entries()) await insert(app, "read_snapshot_products", plain(sales, key, at + 1));
+  assert.deepEqual((await app.query("SELECT product_id,on_sale,archived FROM read_snapshot_products WHERE snapshot_id=$1 ORDER BY registered_position", [sales])).rows, [{ product_id: a.product, on_sale: null, archived: false }, { product_id: shelved, on_sale: null, archived: true }]);
+  assert.equal((await outcome(insert(app, "read_snapshot_products", plain(sales, b.product, 3)))).error?.code, "23503"); await app.query("ROLLBACK");
+  process.stdout.write("통과 HT02 새 열을 모르는 INSERT 허용·대상 키 불변·연결 줄 이름과 보관 여부는 DB가 채움·판매 중 모름이면 N 없음·매출용 snapshot도 같음·다른 판매자의 상품 23503\n");
 
   // HT03: 새 대상 허용
   await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");
@@ -183,6 +197,7 @@ try {
     ["연결 안 된 줄", missing({ listing_ids: [unlinked] }), "23514", "판매 옵션에 연결된 판매 줄 필요", without("(m.mapping_state<>'연결됨'\n      OR NOT EXISTS(", "(false\n      AND NOT EXISTS(")],
     ["재확인할 줄", missing({ listing_ids: [recheck] }), "23514", "판매 옵션에 연결된 판매 줄 필요", without("m.mapping_state<>'연결됨'\n      OR", "false\n      OR")],
     ["다른 옵션의 줄", missing({ listing_ids: [elsewhere] }), "23514", "판매 옵션에 연결된 판매 줄 필요", without(" AND r.sale_option_id=NEW.target_id")],
+    ["해제된 규칙만 이 옵션을 가리키는 줄", missing({ listing_ids: [moved] }), "23514", "판매 옵션에 연결된 판매 줄 필요", without("r.sale_option_id=NEW.target_id AND r.retired_at IS NULL", "r.sale_option_id=NEW.target_id")],
     ["모르는 종류", oldItem({ target_kind: "stock", target_id: connection }), "23514", "read_snapshot_tasks_target_kind_check", drop("read_snapshot_tasks_target_kind_check")],
     ["기존 종류에서 근거 없음", oldItem({ exception_ids: [] }), "23514", evidence, loosen(evidence, "(derived_on_read = ((cardinality(exception_ids) + cardinality(listing_ids)) = 0))")],
     ["기존 종류를 읽기 판정으로 표시", oldItem({ exception_ids: [], derived_on_read: true }), "23514", evidence, loosen(evidence, "(target_kind = ANY (ARRAY['product'::text, 'sale_option'::text]))")],
@@ -207,11 +222,19 @@ try {
   // 이름을 빈 채로 두는 변이: guard가 채우지 않으면 옵션 대상은 저장되지 않는다.
   await begin(db, "sellerorder_owner"); await without("NEW.option_name:=opt.name;")(); const unnamed = await home(db);
   assert.equal((await outcome(task(db, unnamed, missing()))).error?.code, "23514"); await db.query("ROLLBACK");
+  // 연결 줄의 원문을 위조해 넣어도 DB 값으로 바뀐다. 채우는 문장을 빼면 위조한 값이 남는다.
+  const truth: Row = { listing_source_id: toss, listing_external_product_id: "같은 ID", listing_product_name: secret, option_name: "파랑" };
+  const forgedNames: Row = { listing_source_id: otherToss, listing_external_product_id: "위조 ID", listing_product_name: "위조 상품명", option_name: "위조 옵션" };
+  const kept = async (client: pg.Client) => { const root = await home(client), key = await task(client, root, connect(forgedNames)); return (await client.query(`SELECT ${Object.keys(truth).join(",")} FROM read_snapshot_tasks WHERE id=$1`, [key])).rows[0] as Row; };
+  await begin(); assert.deepEqual(await kept(app), truth); await app.query("ROLLBACK");
+  for (const [column, source] of [["listing_source_id", "sales_source_id"], ["listing_external_product_id", "external_product_id"], ["listing_product_name", "product_name_raw"], ["option_name", "option_text_raw"]] as const) {
+    await begin(db, "sellerorder_owner"); await without(`NEW.${column}:=l.${source};`)(); assert.deepEqual(await kept(db), { ...truth, [column]: forgedNames[column] }, column); await db.query("ROLLBACK");
+  }
   await begin(); const twice = await home(app); await task(app, twice, missing()); await task(app, twice, missing({ action_key: "supplier_item_name_missing", listing_ids: [], exception_ids: [cause] }));
   for (const again of [missing(), missing({ listing_ids: [linked[0]!] })]) { await app.query("SAVEPOINT again"); assert.equal((await outcome(task(app, twice, again))).error?.code, "23505"); await app.query("ROLLBACK TO SAVEPOINT again"); }
   await app.query("ROLLBACK");
   assert.deepEqual(await catalog(), upgraded);
-  process.stdout.write(`통과 HT04 거부 ${refusals.length}종과 변이 ${refusals.length}종(규칙을 빼면 거부가 사라짐)·이름 채움 변이·같은 할 일 중복 23505\n`);
+  process.stdout.write(`통과 HT04 거부 ${refusals.length}종과 변이 ${refusals.length}종(규칙을 빼면 거부가 사라짐)·이름 채움 변이·위조한 원문 네 칸은 DB 값으로 바뀜(변이 4종)·같은 할 일 중복 23505\n`);
 
   // HT05: 잘못된 연결 줄 입력의 오류에 판매처 원문이 남지 않는다.
   // RLS를 받는 역할에는 PostgreSQL이 실패 행을 숨기므로, 그 상세를 볼 수 있는 superuser 연결로 확인한다.
@@ -244,14 +267,24 @@ try {
   await sale("줄 없음", false, []); const directOnly = await sale("줄 없음+직접 주문", true, [], true);
   await sale("모두 중지+직접 주문", false, [stopped], true); await sale("보관된 줄", false, [{ retired_at: new Date() }]);
   await sale("직접 판매 줄만 있고 주문 없음", false, [{ sales_source_id: a.source }]);
+  // 끊은 판매처, 해제한 규칙은 판매처 줄로 보지 않는다. 판매처 주문만 있는 옵션은 직접 주문이 아니다.
+  const closedSource = await insert(db, "sales_sources", { ...s, kind: "toss", label: "끊은 토스", retired_at: new Date() });
+  await sale("끊은 판매처에서만 판매", false, [{ sales_source_id: closedSource, sale_status_raw: "SELLING" }]);
+  const released = await sale("해제한 규칙만 남음", false, [{ sale_status_raw: "SELLING" }]);
+  await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE sale_option_id=$1", [released.option]);
+  const marketOnly = await sale("판매처 주문만 있음", false, []);
+  await insert(db, "order_items", { ...s, order_id: await insert(db, "orders", { ...s, sales_source_id: toss, external_order_id: id(), origin: "marketplace", ordered_at: new Date() }), sales_source_id: toss, external_order_item_id: id(), sale_option_id: marketOnly.option, quantity: 1, name_snapshot: "", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const retiredLine = await sale("보관한 옵션만 판매처에서 판매", false, [{ sale_status_raw: "SELLING" }]); await option(retiredLine.key, "판매한 적 없는 옵션");
+  await db.query("UPDATE sale_options SET retired_at=clock_timestamp() WHERE id=$1", [retiredLine.option]);
+  const bare = await product("옵션이 없는 상품"); expected.set(bare, ["옵션이 없는 상품", false]);
   // 상품은 활성 옵션의 판정을 모은다. 보관한 옵션이 팔린 적이 있어도 상품을 판매 중으로 만들지 않는다.
   const mixed = await sale("다른 옵션만 직접 주문", true, [stopped]), directOption = await option(mixed.key, "직접 주문 옵션");
   const retiredDirect = await sale("보관한 옵션만 직접 주문", false, [], true); await option(retiredDirect.key, "팔린 적 없는 옵션");
   await db.query("UPDATE sale_options SET retired_at=clock_timestamp() WHERE id=$1", [retiredDirect.option]);
   await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: directOption, quantity: 1, name_snapshot: "직접", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
   await db.query("COMMIT");
-  async function judge(client: pg.Client, values = [stop]) {
-    const found = (await onSaleSql(client, a.seller, values)).rows as { product_id: string; option_id: string | null; on_sale: boolean }[];
+  async function judge(client: pg.Client, values = [stop], query = onSaleSql) {
+    const found = (await query(client, a.seller, values)).rows as { product_id: string; option_id: string | null; on_sale: boolean }[];
     return { products: new Map(found.filter(x => !x.option_id).map(x => [x.product_id, x.on_sale])), options: new Map(found.filter(x => x.option_id).map(x => [x.option_id!, x.on_sale])) };
   }
   await begin(); const judged = await judge(app), unconfirmed = await judge(app, []); await app.query("COMMIT");
@@ -259,9 +292,23 @@ try {
   assert.equal(judged.options.get(oneSells.option), true); assert.equal(judged.options.get(directOption), true); assert.equal(judged.options.get(mixed.option), false); assert.equal(judged.options.get(allStopped.option), false);
   assert.equal(unconfirmed.products.get(allStopped.key), true); assert(![...judged.products.keys()].includes(b.product));
 
+  // 판매 중 SQL의 조건을 하나씩 빼면 바로 그 사례의 판정만 바뀐다.
+  const saleMutations: [string, string, string, string[]][] = [
+    ["끊은 판매처", "s.retired_at IS NULL AND s.kind <> 'manual'", "s.kind <> 'manual'", ["끊은 판매처에서만 판매"]],
+    ["보관한 옵션", "WHERE o.seller_id = :seller AND o.retired_at IS NULL", "WHERE o.seller_id = :seller", ["보관한 옵션만 직접 주문", "보관한 옵션만 판매처에서 판매"]],
+    ["해제한 규칙", "WHERE r.seller_id = :seller AND r.retired_at IS NULL", "WHERE r.seller_id = :seller", ["해제한 규칙만 남음"]],
+    ["직접 주문의 판매처 종류", " AND s.kind = 'manual'", "", ["판매처 주문만 있음"]],
+    ["보관된 줄", " AND l.retired_at IS NULL", "", ["보관된 줄"]],
+    ["직접 판매 줄", " AND s.kind <> 'manual'", "", ["직접 판매 줄만 있고 주문 없음"]],
+  ];
+  for (const [label, from, to, flipped] of saleMutations) {
+    await begin(); const mutated = (await judge(app, [stop], documented("on-sale", ["seller", "stopped"], [from, to]))).products; await app.query("COMMIT");
+    assert.deepEqual([...expected].filter(([key, [, on]]) => mutated.get(key) !== on).map(([, [name]]) => name).sort(), [...flipped].sort(), `${label} 조건을 뺀 판정`);
+  }
+
   await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");
   // 기본 fixture의 상품은 공급처와 SKU만 있다. 한 칸씩 채우며 판정을 본다.
-  async function check(option = a.option) { const row = (await preparationSql(db, a.seller, [option])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded]; }
+  async function check(option = a.option, query = preparationSql) { const row = (await query(db, a.seller, [option])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded]; }
   assert.deepEqual(await check(), [false, false, true, false, false]);
   const schedule = await insert(db, "product_schedules", { ...s, product_id: a.product, timezone: "Asia/Seoul", enabled: true, revision: 0 });
   await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [schedule, a.product]); assert.equal((await check())[2], true, "시각 없는 스케줄");
@@ -292,13 +339,26 @@ try {
   await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [rule]);
   assert.equal((await db.query("SELECT sale_option_id FROM order_items WHERE id=$1", [returned])).rows[0].sale_option_id, formerOption); assert.equal((await check(formerOption))[4], false, "해제한 옛 옵션");
   await db.query("ROLLBACK TO SAVEPOINT unlinked");
+  // 옵션이 따로 정한 공급처·스케줄, 끝난 매칭 필요, 다른 공급처의 품목명. 조건을 하나씩 빼면 그 칸의 판정이 뒤집힌다.
+  const cell = { supplier: 1, schedule: 2, itemName: 3, excluded: 4 } as const;
+  const lacking: [string, () => Promise<unknown>, number, boolean, string, string][] = [
+    ["옵션의 공급처", async () => { await db.query("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET supplier_override_id=$1 WHERE id=$2", [a.supplier, a.option]); }, cell.supplier, false, "coalesce(o.supplier_override_id, p.default_supplier_id)", "p.default_supplier_id"],
+    ["옵션의 스케줄", async () => { await db.query("UPDATE products SET default_schedule_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET schedule_override_id=$1 WHERE id=$2", [schedule, a.option]); }, cell.schedule, false, "coalesce(o.schedule_override_id, p.default_schedule_id)", "p.default_schedule_id"],
+    ["끝난 매칭 필요", () => db.query("UPDATE fulfillment_runs SET state='매칭필요',ended_at=clock_timestamp(),version=version+1 WHERE id=$1", [a.fulfillment]), cell.excluded, false, " AND f.ended_at IS NULL", ""],
+    ["다른 공급처의 품목명", () => insert(db, "sale_option_supplier_items", { ...s, sale_option_id: a.option, supplier_id: a.secondSupplier, item_name: "다른 공급처 품목", confirmed_by_user_id: a.user }), cell.itemName, true, "\n                           AND n.supplier_id = t.supplier_id", ""],
+  ];
+  for (const [label, arrange, at, wanted, from, to] of lacking) {
+    await db.query("SAVEPOINT lacking"); await arrange(); const kept = await check(); assert.equal(kept[at], wanted, label);
+    const broken = await check(a.option, documented("preparation", ["seller", "on_sale_options"], [from, to])); assert.equal(broken[at], !wanted, `${label} 조건을 뺀 판정`);
+    await db.query("ROLLBACK TO SAVEPOINT lacking");
+  }
   const resolve = (key: string) => db.query("UPDATE exceptions SET state='자동해소됨',version=version+1,resolved_at=clock_timestamp() WHERE id=$1", [key]);
   await resolve(cause); // 같은 주문의 열린 원인은 하나뿐이다. 이 transaction은 되돌린다.
   await db.query("SAVEPOINT units"); await requiredExclusion(db, a, version, 3); assert.equal((await check())[4], false, "품목명이 아닌 필수 칸"); await db.query("ROLLBACK TO SAVEPOINT units");
   await db.query("SAVEPOINT item"); const excluded = await requiredExclusion(db, a, version, 1); assert.equal((await check())[4], true, "품목명 필수 칸");
   await resolve(excluded.exception); assert.equal((await check())[4], false, "풀린 품목명 건"); await db.query("ROLLBACK TO SAVEPOINT item");
   await db.query("ROLLBACK");
-  process.stdout.write(`통과 HT06 DB.md의 판매 중 식 ${expected.size}종·옵션 판정·미확인 중지 값은 판매 중, 발주 준비 네 칸과 뺄 옵션(해제한 주문의 옛 옵션은 빼지 않음)\n`);
+  process.stdout.write(`통과 HT06 DB.md의 판매 중 식 ${expected.size}종·옵션 판정·미확인 중지 값은 판매 중, 발주 준비 네 칸과 뺄 옵션(해제한 주문의 옛 옵션은 빼지 않음)·조건을 뺀 변이 ${saleMutations.length + lacking.length}종은 해당 사례만 바뀜\n`);
 
   // HT07: 나머지 N과 페이지 일관성
   const list = [a.product, second, oneSells.key, directOnly.key, allStopped.key];
@@ -362,6 +422,10 @@ try {
     assert.equal(refused?.code, "23514"); assert(refused.message.includes("보관한 상품의 읽기 판정 할 일 금지"), refused.message);
     await begin(db, "sellerorder_owner"); await without("IF NEW.derived_on_read AND EXISTS(", "IF false AND EXISTS(")(); assert.equal((await outcome(task(db, await root(db), row))).error, undefined, "규칙을 빼도 거부가 남음"); await db.query("ROLLBACK");
   }
+  // 다른 판매자가 상품을 보관해도 이 판매자의 읽기 판정 할 일은 그대로 저장되고, 남의 상품은 앞의 검사에서 거부된다.
+  await db.query("BEGIN"); await templateContext(db, b, "sellerorder_owner"); await db.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [b.product]); await db.query("COMMIT");
+  await begin(); const neighbour = await home(app); await task(app, neighbour, preparation());
+  const foreign = (await outcome(task(app, neighbour, preparation({ target_id: b.product, product_ids: [b.product] })))).error as Refused; assert(foreign?.message.includes("처리 줄 전체 근거/상품 tenant 불일치"), foreign?.message); await app.query("ROLLBACK");
   await begin(); const forged = await home(app, new Map(), {}, []);
   await insert(app, "read_snapshot_products", { ...s, snapshot_id: forged, product_id: archived, product_name: "보관할 상품", normalized_name: "보관할 상품", registered_position: 1, urgent_position: 1, work_position: 1, on_sale: false, archived: false });
   assert.equal((await app.query("SELECT archived FROM read_snapshot_products WHERE snapshot_id=$1", [forged])).rows[0].archived, true); await app.query("ROLLBACK");
@@ -415,8 +479,18 @@ try {
   const residue = (await db.query("SELECT coalesce(string_agg(to_jsonb(r)::text,''),'') text FROM (SELECT to_jsonb(s) FROM read_snapshots s UNION ALL SELECT to_jsonb(t) FROM read_snapshot_tokens t) r")).rows[0].text as string;
   for (const text of [secret, "공급가 옵션", "바뀐 이름"]) assert(!residue.includes(text));
   await age(86401); await clean(); assert.equal(await left("read_snapshots"), 0); assert.equal(await left("read_snapshot_tokens"), 0);
+  // 새 종류가 한 가지만 남아도 down을 거부한다. 검사에서 그 종류를 빼면 55000이 나오지 않는다.
+  const file = join(through, target), original_sql = await readFile(file, "utf8"), listed = "WHERE target_kind IN ('product','sale_option')) THEN";
+  for (const [kind, row, rest] of [["sale_option", missing(), "'product'"], ["product", preparation(), "'sale_option'"]] as const) {
+    await begin(); const only = await home(app); await task(app, only, row); await app.query("COMMIT");
+    assert.deepEqual((await db.query("SELECT DISTINCT target_kind FROM read_snapshot_tasks")).rows, [{ target_kind: kind }]);
+    await blockedDown(); assert.deepEqual(await catalog(), upgraded);
+    assert.equal(original_sql.split(listed).length, 2); await writeFile(file, original_sql.replace(listed, `WHERE target_kind IN (${rest})) THEN`));
+    const loose = (await outcome(down())).error as (Error & { stdout?: string; stderr?: string }) | undefined; assert(!`${loose?.stdout}${loose?.stderr}`.includes("55000"), `${kind} 검사를 빼도 55000`); await writeFile(file, original_sql);
+    await age(86401); await clean(); assert.deepEqual(await catalog(), upgraded);
+  }
   await down(); const restored = await catalog();
   for (const key of ["guard", "others", "policies", "acl", "columnAcl", "triggers", "constraints"] as const) assert.deepEqual(restored[key], original[key], key);
   await e.migrate();
-  process.stdout.write("통과 HT08 다른 판매자·사용자 0행, 앱 수정 42501, 늦은 추가 거부, 900초·24시간, 만료 뒤 정리에서 새 값 제거, 새 종류가 남으면 down 55000·정리 뒤 down/up\n");
+  process.stdout.write("통과 HT08 다른 판매자·사용자 0행, 앱 수정 42501, 늦은 추가 거부, 900초·24시간, 만료 뒤 정리에서 새 값 제거, 새 종류가 남으면(둘 다, 상품만, 옵션만) down 55000·정리 뒤 down/up\n");
 } finally { await e.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }

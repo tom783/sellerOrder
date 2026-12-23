@@ -3650,7 +3650,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 ### 22.1 입력과 결정
 
-기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `6b93f87`이다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이다.
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `178ab9c`다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이다.
 
 | 갈림길 | 고른 안 | 고르지 않은 안과 이유 |
 | --- | --- | --- |
@@ -3693,15 +3693,17 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 **`mapping_group`의 `product_ids`.** 그 줄의 활성 규칙이 가리키는 옵션의 상품만 넣는다. 보관한 상품도 그 줄에 처리할 주문이 걸려 있으면 넣는다. 비우면 연결 안 된 판매로 보이기 때문이다. 활성 규칙이 없으면 비우고 `relation='unlinked_sale'`로 저장한다. 그 줄에 걸린 주문의 `sale_option_id`는 쓰지 않는다. 연결을 해제해도 지난 주문에는 옛 옵션이 남아 있어, 그 값을 쓰면 옛 상품에 할 일이 붙고 나머지 N에서 잘못 빠진다. 옛 상품이 이 snapshot에 있으면 DB는 이것을 막지 못하므로 서버가 지킨다.
 
-**보관한 상품의 할 일.** 주문이 걸린 일은 보관해도 남고, 주문이 걸리지 않은 일은 세지 않는다(기획 확정 2026-12-24, 기획 문서는 T236-124).
+**보관한 상품의 할 일.** 주문이 걸린 일은 보관해도 남고, 주문이 걸리지 않은 일은 세지 않는다(기획 확정 2026-12-24, 기획 문서는 T236-126).
 
 | 할 일 | 보관한 상품 | 지키는 쪽 |
 | --- | --- | --- |
 | 주문이 걸린 할 일(양식 필수 칸 비어 있음, 매칭 필요, 송장, 취소·반품) | 센다. 그 상품을 `read_snapshot_products`에 `on_sale=false`로 넣고 할 일을 평소 대상으로 저장한다 | 서버. 상품을 넣지 않으면 할 일은 23514로 거부된다 |
-| 읽기에서 판정한 할 일(발주 준비 안 됨, 재고 재확인) | 세지 않는다 | DB가 23514로 거부한다 |
+| 읽기에서 판정한 할 일(발주 준비 안 됨, 재고 재확인) | 세지 않는다 | DB가 23514로 거부한다. 검사는 `archived`가 아니라 `products.retired_at`을 키로 찾는다. 같은 transaction의 같은 시점이라 값이 같고, 할 일마다 snapshot의 상품 행을 훑지 않는다 |
 | 예외가 근거인 재고 할 일(안전재고 부족 등), 주문이 걸리지 않은 연결 줄 | 세지 않는다 | 서버. DB는 주문이 걸렸는지 가릴 수 없다 |
 
 그 상품이 든 오늘 차수도 그대로 저장한다(§18.4 Q01). 옵션만 보관했고 상품이 활성이면 `sale_option` 대상으로 저장된다. DB는 할 일이 열린 상품이나 옵션의 보관을 막지 않는다. 보관하는 API와 서버 코드는 아직 없다.
+
+**옵션 대상의 예외 근거.** `sale_option` 대상의 `exception_ids`에 다른 옵션 주문의 예외를 넣어도 DB는 막지 않는다. DB는 그 예외가 같은 판매자의 것인지만 본다. 그 옵션의 주문에 열린 예외만 넣는 것은 서버가 지킨다.
 
 ### 22.4 고유 키와 할 일 이름
 
@@ -3729,24 +3731,25 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 **옵션**은 판매처 한 곳이라도 팔면 판매 중이다. 일시 품절도 판매 중이다. 확인된 판매중지와 삭제만 뺀다. 상태를 모르면 판매 중이다. 판매처 줄이 하나도 없으면 직접·SNS 주문이 연결된 적이 있을 때만 판매 중이다.
 
-**상품**은 활성 상품에 판매 중인 활성 옵션이 하나라도 있으면 판매 중이다. 판매처 줄이 모두 판매중지여도 다른 옵션이 직접·SNS 주문으로 팔리면 판매 중이다(기획 확정 2026-12-24, 기획 문서는 T236-124). 같은 옵션이 중지된 줄과 직접 주문을 함께 가지면 옵션의 기준대로 판매 중이 아니다. 나머지 N(§22.7)과 준비 M/N의 N(§22.6)은 이 상품 판정을 함께 쓴다.
+**상품**은 활성 상품에 판매 중인 활성 옵션이 하나라도 있으면 판매 중이다. 판매처 줄이 모두 판매중지여도 다른 옵션이 직접·SNS 주문으로 팔리면 판매 중이다(기획 확정 2026-12-24, 기획 문서는 T236-126). 같은 옵션이 중지된 줄과 직접 주문을 함께 가지면 옵션의 기준대로 판매 중이 아니다. 나머지 N(§22.7)과 준비 M/N의 N(§22.6)은 이 상품 판정을 함께 쓴다.
 
 `product_id`마다 한 줄, `option_id`마다 한 줄이 나온다.
 
 <!-- sql:on-sale -->
 ```sql
-WITH line AS (
-  SELECT o.id AS option_id,
+WITH line AS MATERIALIZED (
+  -- 판매처 줄이 있는 옵션마다 한 줄. 한 곳이라도 팔면 true
+  SELECT r.sale_option_id AS option_id,
          bool_or(l.missing_since IS NULL
            AND coalesce(l.sale_status_raw <> ALL (:stopped::text[]), true)) AS selling
-  FROM sale_options o
-  JOIN mapping_rules r ON r.seller_id = o.seller_id AND r.sale_option_id = o.id AND r.retired_at IS NULL
+  FROM mapping_rules r
   JOIN sales_listings l ON l.seller_id = r.seller_id AND l.id = r.listing_id AND l.retired_at IS NULL
   JOIN sales_sources s ON s.seller_id = l.seller_id AND s.id = l.sales_source_id
    AND s.retired_at IS NULL AND s.kind <> 'manual'
-  WHERE o.seller_id = :seller AND o.retired_at IS NULL
-  GROUP BY o.id
-), direct AS (
+  WHERE r.seller_id = :seller AND r.retired_at IS NULL
+  GROUP BY r.sale_option_id
+), direct AS MATERIALIZED (
+  -- 직접·SNS 주문이 연결된 적이 있는 옵션
   SELECT DISTINCT i.sale_option_id AS option_id
   FROM order_items i
   JOIN sales_sources s ON s.seller_id = i.seller_id AND s.id = i.sales_source_id AND s.kind = 'manual'
@@ -3759,17 +3762,23 @@ WITH line AS (
   LEFT JOIN line l ON l.option_id = o.id
   LEFT JOIN direct d ON d.option_id = o.id
   WHERE o.seller_id = :seller AND o.retired_at IS NULL
+), by_product AS (
+  SELECT j.product_id, bool_or(j.on_sale) AS on_sale
+  FROM judged j
+  GROUP BY j.product_id
 )
-SELECT p.id AS product_id, NULL::uuid AS option_id,
-       EXISTS (SELECT 1 FROM judged j WHERE j.product_id = p.id AND j.on_sale) AS on_sale
+SELECT p.id AS product_id, NULL::uuid AS option_id, coalesce(b.on_sale, false) AS on_sale
 FROM products p
+LEFT JOIN by_product b ON b.product_id = p.id
 WHERE p.seller_id = :seller
 UNION ALL
 SELECT j.product_id, j.option_id, j.on_sale
 FROM judged j
 ```
 
-`option_id`가 NULL인 줄이 상품의 판정이고 `on_sale`에 저장한다. 나머지는 활성 상품의 활성 옵션에 대한 판정이며 §22.6에서만 쓴다. 보관한 상품은 판매처 상태와 상관없이 false다. `:stopped`는 확인된 판매중지 원문값의 목록이고 **지금은 빈 배열**이다.
+`option_id`가 NULL인 줄이 상품의 판정이고 `on_sale`에 저장한다. 나머지는 활성 상품의 활성 옵션에 대한 판정이며 §22.6에서만 쓴다. 보관한 상품은 판매처 상태와 상관없이 false다. `:stopped`는 확인된 판매중지 원문값의 목록이고 **지금은 빈 배열**이다. 취소된 직접·SNS 주문만 있는 옵션도 "연결된 적이 있을 때"에 들어 판매 중이다. 보관한 옵션은 빠진다.
+
+`line`과 `direct`의 `MATERIALIZED`는 빼지 않는다. 표의 통계가 없을 때 PostgreSQL이 묶은 결과를 옵션마다 다시 계산하는 것을 막는다(§22.10).
 
 **판매처별 원문 상태값.** 2026-12-24에 토스쇼핑 [상품 API 문서](https://shopping-docs.toss.im/dev/api-2/product)에서 값의 이름만 확인했다. 문서에 값마다의 뜻이 없어 아래처럼 둔다.
 
@@ -3784,8 +3793,20 @@ FROM judged j
 
 - `sales_listings.sale_status_raw`를 채우는 코드는 아직 없다. 상품과 옵션 가운데 어느 필드를 넣을지는 상품 수집을 만들 때 정한다. 두 필드의 값을 한 열에 섞지 않는다.
 - 판매중지로 볼 값은 판매처에서 뜻을 확인한 뒤 이 표와 서버의 `:stopped`에 함께 더한다. migration은 필요 없다.
-- **삭제**는 `sales_listings.missing_since`가 있는 줄이다. 전체 상품 목록을 끝까지 읽은 수집에서 없을 때만 채우고 다시 보이면 NULL로 되돌린다. 일부만 읽었거나 실패한 수집으로는 채우지 않는다. 이 열을 채우는 코드도 아직 없다.
+- **삭제**는 `sales_listings.missing_since`가 있는 줄이다. 이 열을 채우는 코드는 아직 없다. 채우고 비우는 규칙은 아래와 같다.
 - 판매처 줄은 `mapping_rules.listing_id`로 찾는다. 지금 스키마는 같은 연결 줄(원문 키)에 활성 규칙을 하나만 두므로, 저장행이 여럿이면 규칙이 붙은 행만 보인다. 판매 줄마다 규칙을 두는 §17이 들어오면 식을 바꾸지 않아도 모두 보인다.
+- **한계:** 같은 원문 키의 저장행이 둘 이상이면 판매 중이 틀릴 수 있고 같은 연결 줄을 두 번 셀 수 있다. 규칙이 붙지 않은 행의 상태와 삭제는 식에 보이지 않기 때문이다. 지금은 `sale_status_raw`와 `missing_since`를 채우는 코드가 없어 드러나지 않는다. 상품 수집을 만들기 전에 풀어야 한다.
+
+**`missing_since`를 채우고 비우는 규칙.**
+
+1. 같은 연결의 전체 상품 읽기가 마지막 페이지까지 성공했을 때만, 그 수집에 없던 줄에 채운다. 일부만 읽었거나 실패한 수집으로는 채우지 않는다.
+2. 그 수집을 시작한 뒤에 관측된 줄(`observed_at`)은 건드리지 않는다.
+3. 늦게 끝난 옛 수집은 더 새로운 수집의 결과를 덮지 않는다. 채울 때와 비울 때 모두 같다.
+4. 일부만 읽은 수집에서라도 줄이 보이면 바로 비운다. 3번은 이때도 지킨다.
+
+수집의 앞뒤를 어떻게 저장할지는 상품 수집을 만들 때 정한다. 이 판은 열을 더하지 않는다.
+
+**연결 상태와의 관계.** 판매처에서 삭제되면 연결 상태는 `재확인필요`가 되고 연결 규칙은 남는다(TRN-MAP-05). 판매 중 판정은 `missing_since`와 판매 상태만 보고 `mapping_state`는 보지 않는다. 줄이 다시 보이면 `missing_since`는 비지만, `재확인필요`는 판매자가 확인할 때까지 남는다(TRN-MAP-06).
 
 ### 22.6 발주 준비 네 칸
 
@@ -3859,15 +3880,18 @@ SELECT CASE WHEN
      WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks'))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_products p
                     WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale IS NULL)
-  THEN (SELECT count(*) FROM read_snapshot_products p
-        WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
-          AND NOT EXISTS (SELECT 1 FROM read_snapshot_tasks t
-                          WHERE t.seller_id = p.seller_id AND t.snapshot_id = p.snapshot_id
-                            AND p.product_id = ANY (t.product_ids)))
+  THEN (SELECT count(*) FROM (
+          SELECT p.product_id FROM read_snapshot_products p
+          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
+          EXCEPT
+          SELECT b.product_id FROM read_snapshot_tasks t
+          CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
+          WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)
   END AS remaining
 ```
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
+- 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
 - 상품이나 할 일을 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
@@ -3876,16 +3900,26 @@ SELECT CASE WHEN
 
 새 열은 기존 두 표에 있으므로 §18.3의 규칙을 그대로 따른다. 생성 뒤 900초 동안만 읽고, 읽어도 늘어나지 않으며, 만료 뒤 정리가 행을 통째로 지운다. 뿌리와 token의 최소 기록은 만료 24시간 뒤에 지워지고 거기에는 새 값이 없다. RLS 정책, 표 권한, guard의 소유자와 `search_path`는 바뀌지 않았고 열 단위 권한도 없다.
 
-판매처 원문이 할 일 행에 들어가므로 §18.7과 같이, 잘못된 `mapping_group` 입력은 원문을 채우기 전에 거부한다. DB 오류 상세에 상품명이 남지 않는다.
+판매처 원문이 할 일 행에 들어가므로 §18.7과 같이, 잘못된 `mapping_group` 입력은 원문을 채우기 전에 거부한다. 앱 역할과 owner로 넣을 때는 DB 오류 상세에 이름이 남지 않는다. RLS를 받는 역할에는 PostgreSQL이 실패한 행을 보여 주지 않기 때문이다.
+
+RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남는다. 서버는 superuser로 접속하지 않는다.
+
+- `target_kind`가 NULL이면 `mapping_group`처럼 원문을 채운 뒤 거부되어 판매처 상품명과 옵션 원문이 남는다.
+- `sale_option` 대상의 다른 칸이 잘못되면 우리 옵션 이름이 남는다.
 
 ### 22.9 적용 순서와 되돌리기
 
 1. migration을 적용한다. 옛 서버는 새 열을 모른 채 그대로 읽고 쓴다. 두 표에 짧은 ACCESS EXCLUSIVE 잠금이 걸리고 CHECK 확인으로 할 일 표를 한 번 읽는다. `lock_timeout`은 5초다.
 2. 웹이 새 대상 종류와 `taskKind`를 받아들이게 배포한다(T277-132 홈 표시줄 실제 조회).
-3. 새 종류를 **읽을 수 있는** 서버를 모두 배포한다. 옛 서버는 새 종류의 행을 만나면 503을 낸다.
+3. 새 종류를 **읽을 수 있는** 서버를 모두 배포한다. 옛 서버가 새 종류가 든 snapshot을 읽으면 `/home/summary`, `/home/tasks`, `/home/dispatches`는 503을 낸다. `/products?homeFilter=remaining_todos`는 200으로 답하면서 새 할 일의 상품을 섞는다. `homeFilter=urgent`도 새 할 일이 긴급이면 같다. 그 조회는 할 일의 긴급 여부와 `product_ids`만 보고 종류는 보지 않는다.
 4. 그 뒤에 서버가 새 종류를 만들기 시작한다.
 
 `view=rows`와 `view=tasks`의 cursor가 섞이지 않게 하는 요청 결합 규칙은 T277-132에서 정한다. 지금 §18.6의 요청 지문에는 `view`가 없다.
+
+**migration이 실패하면 다시 실행한다.** 아래 두 경우 모두 적용된 것 없이 통째로 되돌아간다. 격리 PG17에서 이력, 새 열, guard가 그대로인 것을 확인했다.
+
+- 40P01: 홈 읽기와 교착했다. migration 대신 홈 읽기가 40P01로 실패하고 migration은 적용될 수도 있다.
+- 55P03: 5초 안에 잠금을 얻지 못했다.
 
 되돌리는 순서는 다음과 같다.
 
@@ -3901,4 +3935,27 @@ SELECT CASE WHEN
 
 재고 네 종류와 나머지 N은 T277-126이 `stockCauses`와 `recommendedOrderQuantity`를 정하기 전에는 열지 않는다(§22.4). 보관한 상품의 할 일 가운데 서버가 지킬 것은 §22.3의 표에 있고, 서버 코드가 없어 시험하지 않았다.
 
-인덱스는 더하지 않았고 운영 크기의 시간은 재지 않았다. 서버 조회와 HTTP 응답은 구현 전이라 시험하지 않았다. 지금 서버의 `preparation`은 모든 활성 상품을 세고 공급처 품목명을 보지 않으므로 §22.6과 다르다.
+**속도.** 2026-12-24에 격리 PG 17.12에서 앱 역할(RLS 적용)로 쟀다. 자료는 한 판매자의 상품 5,001개, 판매 옵션 10,001개, 판매처 줄 18,200개, 상품주문 20,001개, 할 일 30,002건이다. Apple M2 Pro에서 다른 작업이 함께 돌고 있었다(부하 평균 6~10). 큰 자료 시험은 `db:verify`에 넣지 않았다. 서버 요청 한도는 10초다.
+
+| 재는 것 | 바꾸기 전 | 지금 |
+| --- | --- | --- |
+| 판매 중(§22.5), 표 통계 있음 | 42~272ms | 75~154ms |
+| 판매 중, 표 통계 없음 | 15초 초과 | 약 4초 |
+| 발주 준비(§22.6), 판매 중 옵션 7,031개 | 44~113ms | 바꾸지 않음 |
+| 나머지 N(§22.7), snapshot을 만든 직후 | 15초 초과 | 24~28ms |
+| 나머지 N, 통계 있음 | 8.5~11.8초 | 23~30ms |
+
+- 바꾸기 전은 `fcc3b48`의 식이다. 앞뒤 결과는 이 자료와 HT 시험의 모든 사례에서 양방향 `EXCEPT`로 비교해 차이가 0행이었다.
+- 통계 없음은 상품을 한꺼번에 많이 넣고 자동 분석이 돌기 전이다. 판매 중이 약 4초 걸리므로, 큰 자료를 한꺼번에 넣는 작업은 끝에 그 표들을 `ANALYZE`한다.
+- 할 일 저장은 500줄씩 넣어 쟀고 한 줄에 드는 시간은 아래와 같다.
+
+| 할 일 | 한 줄(ms) |
+| --- | --- |
+| 기존 종류: `order_item` / `mapping_group` | 0.72~0.99 / 0.76~0.92 |
+| `sale_option`, 근거 있음 | 0.80~1.07 |
+| `sale_option`, 읽기에서 판정 | 0.86~1.12(고치기 전 1.74~1.82) |
+| `product`, 읽기에서 판정 | 0.47~0.78(고치기 전 1.13~1.20) |
+
+새 종류는 기존 종류와 비슷하다. 한 줄의 시간은 snapshot에 든 상품 수에 따라 늘고, 상품 1,001개에서는 `order_item`이 0.42~0.45ms였다. 할 일이 10,000건이면 저장에만 약 10초가 든다. 이 PR 전부터 있던 비용이라 고치지 않았다.
+
+인덱스는 더하지 않았다. 서버 조회와 HTTP 응답은 구현 전이라 시험하지 않았다. 지금 서버의 `preparation`은 모든 활성 상품을 세고 공급처 품목명을 보지 않으므로 §22.6과 다르다.

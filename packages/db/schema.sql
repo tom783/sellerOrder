@@ -2766,7 +2766,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
     NEW.option_name:=opt.name;
    END IF;
    -- 읽기에서 판정한 할 일에는 걸린 주문이 없다. 보관한 상품에서는 세지 않는다.
-   IF NEW.derived_on_read AND EXISTS(SELECT 1 FROM public.read_snapshot_products sp WHERE sp.seller_id=NEW.seller_id AND sp.snapshot_id=NEW.snapshot_id AND sp.product_id=ANY(NEW.product_ids) AND sp.archived) THEN
+   -- snapshot 행을 훑지 않고 products를 키로 찾는다. 같은 transaction의 같은 MVCC라 archived와 값이 같다.
+   IF NEW.derived_on_read AND EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=ANY(NEW.product_ids) AND p.retired_at IS NOT NULL) THEN
     RAISE EXCEPTION '보관한 상품의 읽기 판정 할 일 금지' USING ERRCODE='23514'; END IF;
   ELSE
    -- 아래에서 판매처 원문을 채우므로 CHECK/NOT NULL 실패 상세에 원문이 남지 않게 먼저 거부한다(DB.md §18.7과 같은 경계).
