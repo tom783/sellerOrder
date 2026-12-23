@@ -81,6 +81,17 @@ try {
     const x = await dispatch(client, channel, {}, who); await move(client, x.batch, "TRN-PO-01", {}, {}, who);
     await move(client, x.batch, "TRN-PO-03", { frozen_at: new Date() }, {}, who); await move(client, x.run, "TRN-ORD-08", {}, {}, who); return x;
   }
+  // 실제로 전달된 것으로 적는다. 전달 시도, 사건, 차수의 세 값이 같은 시각을 가리킨다.
+  async function deliver(client: pg.Client, batch: string) {
+    const at = new Date(), proof = await insert(client, "delivery_attempts", { seller_id: a.seller, batch_id: batch, channel: "합성", provider_app_ref: "합성", provider_event_id: id(), confirmation_kind: "webhook", confirmed_at: at });
+    await move(client, batch, "TRN-PO-06", {}, { occurred_at: at });
+    await client.query("UPDATE purchase_orders SET delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=(SELECT id FROM state_events WHERE batch_id=$1 AND transition_id='TRN-PO-06') WHERE id=$1", [batch, at, proof]);
+  }
+  // 전달됨 → 무응답 → 다시 보내기 → 전달실패. steps로 중간에서 멈춘다. 앞선 전달 시각은 그대로 남는다.
+  async function resent(client: pg.Client, channel: string, steps = 3) {
+    const x = await sent(client, channel); await deliver(client, x.batch); for (const step of ["TRN-PO-12", "TRN-PO-14", "TRN-PO-07"].slice(0, steps)) await move(client, x.batch, step);
+    return x;
+  }
   const claim = (client: pg.Client, item: string, who: Who = a) => insert(client, "claims", { seller_id: who.seller, order_item_id: item, sales_source_id: who.source, external_claim_key: id(), origin: "channel", kind: "cancel", external_status_raw: "합성", observed_at: new Date(), cancel_state: "감지됨" });
   const flush = (client: pg.Client) => client.query("SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED");
   // 한 시도를 되돌리며 결과만 본다. 지연 검사까지 실행한다.
@@ -141,7 +152,7 @@ try {
   const product = (label: string) => insert(app, "products", { seller_id: a.seller, name: label }), option = (owner: string) => insert(app, "sale_options", { seller_id: a.seller, product_id: owner, name: "합성 옵션" });
   const second = await product("둘째 상품"), secondOption = await option(second), third = await product("셋째 상품"), absent = await product("snapshot에 없는 상품"), absentOption = await option(absent), archived = await product("보관할 상품"), archivedOption = await option(archived);
   const exception = async (item: string, cause_domain = "order_item") => { const key = await insert(app, "exceptions", { seller_id: a.seller, kind: "synthetic", cause_domain, cause_id: item, category: "발주", immediate_action: false, state: "열림" }); return key; };
-  const cause = await exception(a.item), legacy = await dispatch(app, "portal");
+  const cause = await exception(a.item), legacy = await dispatch(app, "portal", { scheduled_at: new Date(Date.now() - 60000) });
   const listing = await insert(app, "sales_listings", { seller_id: a.seller, sales_source_id: a.source, source_listing_key: id(), product_name_raw: "판매 줄", option_text_raw: "기본", mapping_state: "발견됨" });
   await app.query("COMMIT");
   await db.query("BEGIN"); await templateContext(db, b, "sellerorder_owner");
@@ -166,7 +177,8 @@ try {
   };
   const oldRefusals = await probe();
   assert.equal(Object.values(oldRefusals).filter(x => x === "저장됨").length, 4); assert.deepEqual(Object.entries(oldRefusals).filter(([k, v]) => k.startsWith("정상") !== (v === "저장됨")), []);
-  await snapshotBegin(); const oldRoot = await home(app); await store(app, oldRoot, legacy.batch); await app.query("COMMIT");
+  await snapshotBegin(); const oldRoot = await home(app); await store(app, oldRoot, legacy.batch);
+  await insert(app, "read_snapshot_dispatch_items", { seller_id: a.seller, snapshot_id: oldRoot, batch_id: legacy.batch, order_item_id: legacy.item, product_id: a.product, sale_option_id: a.option }); await app.query("COMMIT");
   const original = await catalog(), originalStructure = await structure(db);
 
   await e.migrate(through); await e.migrate(through); await loadRules();
@@ -271,11 +283,24 @@ try {
   // CAN-29·30은 외부 공급사 주문에서도 된다.
   await begin(); x = await sent(app); k = await claim(app, x.item); await move(app, x.run, "TRN-ORD-12"); await move(app, k, "TRN-CAN-03"); await move(app, k, "TRN-CAN-06"); assert.equal(await attempt(app, () => move(app, k, "TRN-CAN-30")), undefined); await app.query("ROLLBACK");
   await begin(); x = await dispatch(app, "manual"); await reassign(app, x, "self"); assert.equal(await attempt(app, () => move(app, x.run, "TRN-ORD-37")), undefined, "전에 manual이었고 지금은 self"); await app.query("ROLLBACK");
+  // 배정된 이행이 끝나고 새 이행이 생겼다. 배정은 아직 옛 이행의 것이라 새 이행을 자체 출고로 보지 않는다.
+  const renewed = async (client: pg.Client) => {
+    const old = await dispatch(client, "self"); await client.query("UPDATE purchase_orders SET frozen_at=clock_timestamp() WHERE id=$1", [old.batch]); await move(client, old.run, "TRN-ORD-05"); const at = new Date(); await move(client, old.run, "TRN-ORD-07", { stopped_at: at }, { occurred_at: at, terminal_time_source: "channel" }); await flush(client); await client.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [old.run]);
+    const run = await insert(client, "fulfillment_runs", { seller_id: a.seller, order_item_id: old.item, supplier_id: old.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); await move(client, run, "TRN-ORD-01"); return run;
+  };
+  await begin(); const fresh = await renewed(app); refused(await attempt(app, () => move(app, fresh, "TRN-ORD-37")), shipOnly, "배정과 다른 이행"); await app.query("ROLLBACK");
+  await begin(db, "sellerorder_owner"); await without("so_self_dispatch_guard", " AND (run IS NULL OR a.fulfillment_id=run)", ""); const freshLoose = await renewed(db); assert.equal(await attempt(db, () => move(db, freshLoose, "TRN-ORD-37")), undefined, "같은 이행 조건을 빼도 거부가 남음"); await db.query("ROLLBACK");
+  // 배정이 없을 때 보는 옛 차수도 확정한 자체 출고만이다. 확정하지 않은 self 값은 뒤에 바뀔 수 있어 근거가 아니다.
+  const unsettled = async (client: pg.Client) => {
+    const y = await dispatch(client, "manual"); await move(client, y.run, "TRN-ORD-08"); await move(client, y.run, "TRN-ORD-12"); await client.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [y.batch]); await client.query("DELETE FROM po_assignments WHERE order_item_id=$1", [y.item]); return y.run;
+  };
+  await begin(db, "sellerorder_owner"); let returning = await unsettled(db); assert.equal(await attempt(db, () => move(db, returning, "TRN-ORD-30")), undefined, "확정하지 않은 옛 차수"); await db.query("ROLLBACK");
+  await begin(db, "sellerorder_owner"); await without("so_self_dispatch_guard", "bool_or(p.channel_snapshot='self' AND p.frozen_at IS NOT NULL)", "bool_or(p.channel_snapshot='self')"); returning = await unsettled(db); refused(await attempt(db, () => move(db, returning, "TRN-ORD-30")), noReturn, "옛 차수의 확정 조건 변이가 드러나지 않음"); await db.query("ROLLBACK");
   // 다른 판매자의 자체 출고 차수는 이 판매자의 판정에 쓰이지 않는다.
   await begin(app, "sellerorder_app", b); const theirs = await shipping(app, b); await app.query("COMMIT");
   await begin(); const mine = await dispatch(app, "manual"); refused(await attempt(app, () => move(app, mine.run, "TRN-ORD-37")), shipOnly, "다른 판매자의 self"); assert.equal((await app.query("SELECT count(*)::int n FROM purchase_orders WHERE id=$1", [theirs.batch])).rows[0].n, 0);
   assert((await outcome(insert(app, "po_assignments", { seller_id: a.seller, order_item_id: mine.item, fulfillment_id: mine.run, batch_id: theirs.batch, line_id: theirs.line }))).error, "다른 판매자 차수에 배정됨"); await app.query("ROLLBACK");
-  process.stdout.write(`통과 SD04 새 전이 7종의 흐름 commit, 거부 ${cases.length}종과 변이 ${cases.length}종(guard를 끄면 통과), 지금 배정된 차수로만 판정·다른 판매자 비간섭\n`);
+  process.stdout.write(`통과 SD04 새 전이 7종의 흐름 commit, 거부 ${cases.length}종과 변이 ${cases.length}종(guard를 끄면 통과), 지금 배정된 차수와 같은 이행으로만 판정(변이 2종)·다른 판매자 비간섭\n`);
 
   // SD05: 발송 확정을 요구하지 않으면 출고할 목록에 오른 뒤 전달 경로가 바뀐다.
   await begin(); const settled = await shipping(app); refused(await attempt(app, () => app.query("UPDATE purchase_orders SET channel_snapshot='manual' WHERE id=$1", [settled.batch])), frozenMessage, "확인완료 뒤 경로 변경"); await app.query("ROLLBACK");
@@ -331,10 +356,12 @@ try {
   // SD08: 보낼 발주 할 일
   await begin(); await app.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [archived]);
   const send = await dispatch(app, "manual"), extra = await order(app, { id: send.batch, supplier: send.supplier }, a, secondOption), kept = await dispatch(app, "manual", {}, a, archivedOption), linkedBatch = await dispatch(app, "trade_link"), dropped = await dispatch(app, "manual"), done = await shipping(app);
-  await move(app, dropped.batch, "TRN-PO-01"); await move(app, dropped.batch, "TRN-PO-15"); const batchCause = await exception(done.batch, "batch"), oldCause = await exception(legacy.batch, "batch"); await app.query("COMMIT"); assert(extra.item);
+  await move(app, dropped.batch, "TRN-PO-01"); await move(app, dropped.batch, "TRN-PO-15"); const [answered, silent, resending, failedAgain, failedFile] = [await resent(app, "trade_link", 0), await resent(app, "trade_link", 1), await resent(app, "trade_link", 2), await resent(app, "trade_link"), await resent(app, "manual")];
+  const failedFirst = await sent(app); await move(app, failedFirst.batch, "TRN-PO-07"); assert.equal((await app.query("SELECT count(*)::int n FROM purchase_orders WHERE id=ANY($1) AND delivered_at IS NOT NULL AND state='전달실패'", [[failedAgain.batch, failedFile.batch]])).rows[0].n, 2);
+  const batchCause = await exception(done.batch, "batch"), oldCause = await exception(legacy.batch, "batch"); await app.query("COMMIT"); assert(extra.item);
   const work = (batch: string, more: Row = {}) => ({ target_id: batch, product_ids: [a.product], derived_on_read: true, ...more });
   await snapshotBegin(); const jobs = await home(app);
-  for (const [label, row] of [["파일로 전할 발주", work(send.batch, { product_ids: [a.product, second] })], ["긴급과 기한", work(send.batch, { product_ids: [a.product, second], urgent: true, due_at: new Date() })], ["연결 거래", work(linkedBatch.batch)], ["보관한 상품이 든 발주", work(kept.batch, { product_ids: [archived] })], ["예외가 근거인 옛 경로", { target_id: legacy.batch, product_ids: [a.product], exception_ids: [oldCause] }]] as [string, Row][]) assert.equal(await attempt(app, () => task(app, jobs, row)), undefined, label);
+  for (const [label, row] of [["파일로 전할 발주", work(send.batch, { product_ids: [a.product, second] })], ["긴급과 기한", work(send.batch, { product_ids: [a.product, second], urgent: true, due_at: new Date() })], ["연결 거래", work(linkedBatch.batch)], ["보관한 상품이 든 발주", work(kept.batch, { product_ids: [archived] })], ["다시 보내다 실패한 연결 거래", work(failedAgain.batch)], ["다시 보내다 실패한 파일", work(failedFile.batch)], ["처음 보내다 실패", work(failedFirst.batch)], ["예외가 근거인 옛 경로", { target_id: legacy.batch, product_ids: [a.product], exception_ids: [oldCause] }]] as [string, Row][]) assert.equal(await attempt(app, () => task(app, jobs, row)), undefined, label);
   await app.query("ROLLBACK");
   const evidence = "read_snapshot_tasks_evidence", guardName = "so_read_snapshot_guard";
   const denials: [string, Row, string, [string, string]][] = [
@@ -342,8 +369,10 @@ try {
     ["예외가 근거인 자체 출고", { target_id: done.batch, product_ids: [a.product], exception_ids: [batchCause] }, "자체 출고 차수의 발주 할 일 금지", ["IF b.channel_snapshot='self' THEN", "IF false THEN"]],
     ["경로를 모르는 차수", work(legacy.batch), "전달 경로를 확인한 차수만 보낼 발주로 저장", ["IF b.channel_snapshot NOT IN ('trade_link','manual') THEN", "IF false THEN"]],
     ["취소한 차수", work(dropped.batch), "이미 보냈거나 취소한 차수의 보낼 발주 금지", ["OR b.state='취소됨' THEN", "THEN"]],
-    ["든 상품이 빠짐", work(send.batch), "보낼 발주에 든 상품 누락", ["AND NOT o.product_id=ANY(NEW.product_ids)) THEN", "AND false) THEN"]],
+    ["든 상품이 빠짐", work(send.batch), "보낼 발주에 든 상품 누락", [" AND NOT o.product_id=ANY(NEW.product_ids)", " AND false"]],
   ];
+  const past = "이미 보냈거나 취소한 차수의 보낼 발주 금지", delivered: [string, string] = ["(b.delivered_at IS NOT NULL AND b.state<>'전달실패') OR", ""];
+  denials.push(["전달됨", work(answered.batch), past, delivered], ["무응답", work(silent.batch), past, delivered], ["다시 보내는 중", work(resending.batch), past, delivered]);
   for (const [label, row, message, [from, to]] of denials) {
     await snapshotBegin(); const root = await home(app); refused(await attempt(app, () => task(app, root, row)), message, label); await app.query("ROLLBACK");
     await snapshotBegin(db, "sellerorder_owner"); await without(guardName, from, to); const loose = await home(db), rest = await attempt(db, () => task(db, loose, row)); assert(!rest?.message.includes(message), `${label}: 규칙을 빼도 같은 거부가 남음`); await db.query("ROLLBACK");
@@ -351,13 +380,58 @@ try {
   await snapshotBegin(); const strict = await home(app); refused(await attempt(app, () => task(app, strict, work(send.batch, { product_ids: [a.product, second], derived_on_read: false }))), evidence, "근거가 없음을 밝히지 않음");
   refused(await attempt(app, () => task(app, strict, { action_key: "review", target_kind: "order_item", target_id: a.item, product_ids: [a.product], derived_on_read: true })), evidence, "다른 기존 종류는 여전히 금지");
   refused(await attempt(app, () => task(app, strict, { action_key: "order_preparation", target_kind: "product", target_id: archived, product_ids: [archived], derived_on_read: true })), "보관한 상품의 읽기 판정 할 일 금지", "보관한 상품의 상품 할 일은 여전히 금지"); await app.query("ROLLBACK");
-  process.stdout.write(`통과 SD08 예외 없는 발주서 할 일 저장(긴급·기한·보관한 상품 포함), 거부 ${denials.length}종과 변이 ${denials.length}종, 다른 종류의 규칙 유지\n`);
+  await snapshotBegin(db, "sellerorder_owner"); await without(guardName, " AND b.state<>'전달실패'", ""); const strictAgain = await home(db); refused(await attempt(db, () => task(db, strictAgain, work(failedAgain.batch))), past, "전달실패 조건을 지운 변이가 드러나지 않음"); await db.query("ROLLBACK");
+  // 남은 발주 줄(DB.md §23.1)의 상품만 요구한다. 각 차수에는 첫 상품과, 표의 까닭이 걸린 둘째 상품이 든다.
+  const partial = async (change?: (batch: Batch, item: string, line: string) => Promise<unknown>) => { const y = await dispatch(app, "manual"), z = await order(app, { id: y.batch, supplier: y.supplier }, a, secondOption); await change?.(y, z.item, z.line); return y.batch; };
+  const exclude = (batch: string, item: string, more: Row = {}) => insert(app, "po_exclusions", { seller_id: a.seller, batch_id: batch, order_item_id: item, reason: "클레임 보류", checked_at: new Date(), ...more });
+  const revived = { override_by: a.user, override_at: new Date() };
+  await begin(); const formSupplier = await supplier(app, "supplier"), formOptions: string[] = [], formProducts: string[] = [];
+  for (const label of ["양식 상품 하나", "양식 상품 둘"]) {
+    const p = await insert(app, "products", { ...s, name: label, default_supplier_id: formSupplier }), o = await option(p), k = await insert(app, "skus", { ...s, code: id(), name: label, supplier_id: formSupplier }); await insert(app, "option_components", { ...s, sale_option_id: o, sku_id: k, units: 1 }); formProducts.push(p); formOptions.push(o);
+  }
+  await publish(app, formSupplier, undefined, columns().map(c => ({ ...c, required: false })));
+  const formBatch = async (excludeAt: "확정 전" | "확정 뒤") => {
+    const y = await dispatch(app, "manual", { supplier_id: formSupplier }, a, formOptions[0]!), z = await order(app, { id: y.batch, supplier: formSupplier }, a, formOptions[1]!); await move(app, y.batch, "TRN-PO-01"); if (excludeAt === "확정 전") await exclude(y.batch, z.item);
+    const form = (await app.query("SELECT so_create_batch_template_snapshot($1,(SELECT mutation_revision FROM purchase_orders WHERE id=$1)) id", [y.batch])).rows[0].id as string;
+    await move(app, y.batch, "TRN-PO-03", { frozen_at: new Date(), template_snapshot_id: form, template_revision: 1 }); await move(app, y.batch, "TRN-PO-07"); if (excludeAt === "확정 뒤") await exclude(y.batch, z.item); return y.batch;
+  };
+  let unfilledItem = ""; const closing = await option(second), lines = {
+    ended: await partial((_, __, line) => app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [line])), excluded: await partial((y, item) => exclude(y.batch, item)), revived: await partial((y, item) => exclude(y.batch, item, revived)),
+    unfilled: await partial(async (_, item) => { unfilledItem = item; }), formExcluded: await formBatch("확정 전"), formLater: await formBatch("확정 뒤"), retired: await partial(async y => { await order(app, { id: y.batch, supplier: y.supplier }, a, closing); await app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1 AND order_item_id IN (SELECT id FROM order_items WHERE sale_option_id=$2)", [y.batch, secondOption]); }),
+  };
+  await app.query("UPDATE sale_options SET retired_at=clock_timestamp() WHERE id=$1", [closing]); await app.query("COMMIT");
+  // 필수 칸 누락을 되살린 행은 지금 trigger가 막는다. 그 trigger 전의 자료로만 있을 수 있어 trigger를 끄고 만든다.
+  await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await insert(db, "po_exclusions", { ...s, batch_id: lines.unfilled, order_item_id: unfilledItem, reason: "양식 필수 칸 비어 있음", checked_at: new Date(), ...revived }); await db.query("COMMIT");
+  const missing = "보낼 발주에 든 상품 누락", first = [a.product], formFirst = [formProducts[0]!];
+  // [까닭, 차수, 첫 상품만 넣은 할 일이 거부되는가, 그 결과를 뒤집는 변이]
+  const kept2: [string, string, string[], boolean, [string, string]][] = [
+    ["끝난 줄", lines.ended, first, false, [" AND x.ended_at IS NULL", ""]], ["제외한 주문", lines.excluded, first, false, ["(e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')", "false"]],
+    ["되살린 주문", lines.revived, first, true, ["(e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')", "true"]], ["되살렸어도 필수 칸이 빈 주문", lines.unfilled, first, false, [" OR e.reason='양식 필수 칸 비어 있음'", ""]],
+    ["양식 snapshot에서 빠진 줄", lines.formExcluded, formFirst, false, [" AND t.line_id=x.id", ""]], ["확정한 뒤 더한 제외", lines.formLater, formFirst, true, ["CASE WHEN b.template_snapshot_id IS NOT NULL THEN", "CASE WHEN false THEN"]],
+    ["판매 종료한 옵션의 남은 줄", lines.retired, first, true, ["WHERE x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id", "WHERE o.retired_at IS NULL AND x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id"]],
+  ];
+  for (const [label, batch, products, denied, [from, to]] of kept2) {
+    await snapshotBegin(); const root = await home(app), error = await attempt(app, () => task(app, root, work(batch, { product_ids: products }))); if (denied) refused(error, missing, label); else assert.equal(error, undefined, label);
+    assert.equal(await attempt(app, () => task(app, root, work(batch, { product_ids: batch === lines.formExcluded || batch === lines.formLater ? formProducts : [a.product, second] }))), undefined, `${label}: 모두 넣음`); await app.query("ROLLBACK");
+    await snapshotBegin(db, "sellerorder_owner"); await without(guardName, from, to); const loose = await home(db), other2 = await attempt(db, () => task(db, loose, work(batch, { product_ids: products }))); if (denied) assert.equal(other2, undefined, `${label}: 변이가 드러나지 않음`); else refused(other2, missing, `${label}: 변이가 드러나지 않음`); await db.query("ROLLBACK");
+  }
+  // 배정은 같은 차수의 줄이 있어야 저장된다. 그래서 줄만 봐도 배정된 주문이 빠지지 않는다.
+  await begin(); const lineless = await dispatch(app, "manual", {}, a, a.option, false); refused(await attempt(app, () => insert(app, "po_assignments", { ...s, order_item_id: lineless.item, fulfillment_id: lineless.run, batch_id: lineless.batch, line_id: id() })), "", "줄이 없는 배정", "23503"); await app.query("ROLLBACK");
+  process.stdout.write(`통과 SD08 예외 없는 발주서 할 일 저장(긴급·기한·보관한 상품 포함), 거부 ${denials.length}종과 변이 ${denials.length}종, 다시 보내다 실패한 차수 허용(변이 1종), 남은 발주 줄의 상품만 요구 ${kept2.length}종과 변이 ${kept2.length}종, 다른 종류의 규칙 유지\n`);
 
   // SD09: 할 일 저장을 빠르게 바꾼 뒤에도 같은 입력에 같은 결과다.
   assert.deepEqual(await probe(), oldRefusals);
   await snapshotBegin(db, "sellerorder_owner"); await db.query("ALTER TABLE read_snapshot_tasks DISABLE TRIGGER read_snapshot_task_products"); const unguarded = await home(db, { products: present });
   assert.equal(await attempt(db, () => task(db, unguarded, itemTask({ product_ids: [absent] }))), undefined, "문장 검사를 꺼도 거부가 남음"); await db.query("ROLLBACK");
-  process.stdout.write(`통과 SD09 할 일 저장 입력 ${probes.length + 1}종의 결과가 이전 판과 같음(코드·문구·제약 이름), 문장 검사를 끄면 드러남\n`);
+  // 한 문장이 두 snapshot에 넣어도 둘 다 본다. 어느 쪽이 먼저 읽히든 드러나게 틀린 쪽을 바꿔 두 번 넣는다.
+  const pair = async (client: pg.Client) => {
+    const roots = [await home(client, { products: present }), await home(client, { products: present })], errors: Refused[] = [];
+    for (const wrong of [0, 1]) errors.push(await attempt(client, () => client.query("INSERT INTO read_snapshot_tasks(seller_id,snapshot_id,action_key,target_kind,target_id,category,relation,urgent,position,product_ids,exception_ids) SELECT $1,r,'pair','order_item',$3,'발주·상품','product',false,20000,ARRAY[CASE WHEN n=$4 THEN $5::uuid ELSE $6::uuid END],ARRAY[$7::uuid] FROM unnest($2::uuid[]) WITH ORDINALITY u(r,n)", [a.seller, roots, a.item, wrong + 1, absent, a.product, cause])));
+    return errors;
+  };
+  await snapshotBegin(); for (const error of await pair(app)) refused(error, "처리 줄 전체 근거/상품 tenant 불일치", "두 snapshot 중 하나"); await app.query("ROLLBACK");
+  await snapshotBegin(db, "sellerorder_owner"); await without("so_read_snapshot_task_products", "FROM added LOOP", "FROM added LIMIT 1 LOOP"); assert((await pair(db)).some(error => error === undefined), "첫 snapshot만 보는 변이가 드러나지 않음"); await db.query("ROLLBACK");
+  process.stdout.write(`통과 SD09 할 일 저장 입력 ${probes.length + 1}종의 결과가 이전 판과 같음(코드·문구·제약 이름), 문장 검사를 끄면 드러남, 한 문장의 두 snapshot을 모두 봄(변이 1종)\n`);
 
   // SD10: 나머지 N
   const remainingSql = documented("remaining", ["seller", "snapshot"]);
@@ -369,18 +443,28 @@ try {
     for (const [batch, line, productId, optionId] of shelf.items ?? []) await insert(app, "read_snapshot_dispatch_items", { seller_id: a.seller, snapshot_id: root, batch_id: batch, order_item_id: line.item, product_id: productId, sale_option_id: optionId });
     const value = (await query(app, a.seller, root)).rows[0].remaining; await app.query("ROLLBACK"); return value;
   }
-  await begin(); const automatic = await dispatch(app, "trade_link", { scheduled_at: today, mode_snapshot: "automatic" }), mystery = await dispatch(app, "portal", { scheduled_at: today }), later = await dispatch(app, "portal", { scheduled_at: tomorrow }); const sendCause = await exception(send.batch, "batch"); await app.query("COMMIT");
+  await begin(); const automatic = await dispatch(app, "trade_link", { scheduled_at: today, mode_snapshot: "automatic" }), mystery = await dispatch(app, "portal", { scheduled_at: today }), later = await dispatch(app, "portal", { scheduled_at: tomorrow }); const sendCause = await exception(send.batch, "batch");
+  // 경로를 모르는 네 차수: 전달됨, 취소됨, 다시 보내다 실패, 그리고 mystery(안 보냄). 모두 예정일이 지났다.
+  const unknownSent = await resent(app, "portal", 0), unknownFailed = await resent(app, "portal"), unknownDropped = await dispatch(app, "portal", { scheduled_at: today }); await move(app, unknownDropped.batch, "TRN-PO-01"); await move(app, unknownDropped.batch, "TRN-PO-15"); await app.query("COMMIT");
+  const holding = (y: Batch): Shelf => ({ batches: [[y.batch]], items: [[y.batch, y, a.product, a.option]] });
   const both = work(send.batch, { product_ids: [a.product, second] }), sendItems: Shelf["items"] = [[send.batch, send, a.product, a.option], [send.batch, extra, second, secondOption]];
   assert.equal(await remaining({}), "3"); assert.equal(await remaining({ tasks: [both] }), "1", "보낼 발주에 든 상품");
   // 할 일의 상품 배열이 모자란 발주(예외가 근거)도 차수에 든 상품을 뺀다.
   const short: Shelf = { tasks: [{ target_id: send.batch, product_ids: [a.product], exception_ids: [sendCause] }], batches: [[send.batch]], items: sendItems };
   assert.equal(await remaining(short), "1"); assert.equal(await remaining({ batches: [[send.batch]], items: sendItems }), "3", "할 일이 아닌 차수는 빼지 않음");
   assert.equal(await remaining({ batches: [[automatic.batch]], items: [[automatic.batch, automatic, a.product, a.option]] }), "3", "저절로 나갈 발주"); assert.equal(await remaining({ batches: [[done.batch]] }), "3", "자체 출고 차수");
-  assert.equal(await remaining({ batches: [[mystery.batch]] }), null, "경로를 모르는 오늘 차수"); assert.equal(await remaining({ batches: [[later.batch]] }), "3", "경로를 모르는 내일 이후 차수");
+  assert.equal(await remaining(holding(mystery)), null, "경로를 모르는 오늘 차수"); assert.equal(await remaining(holding(later)), "3", "경로를 모르는 내일 이후 차수");
+  assert.equal(await remaining({ batches: [[mystery.batch]] }), "3", "주문이 0건인 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownSent)), "3", "보낸 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownDropped)), "3", "취소한 차수의 모르는 경로"); assert.equal(await remaining(holding(unknownFailed)), null, "다시 보내다 실패한 차수의 모르는 경로");
+  assert.equal(await remaining({ ...holding(failedAgain), tasks: [work(failedAgain.batch)] }), "2", "다시 보내다 실패한 발주에 든 상품");
+  // 전달 경로 열이 생기기 전의 snapshot은 경로가 NULL이다.
+  const oldRemaining = async (query = remainingSql) => { await begin(); const value = (await query(app, a.seller, oldRoot)).rows[0].remaining; await app.query("ROLLBACK"); return value; };
+  assert.equal(await oldRemaining(), null, "이 판 전의 snapshot"); assert.notEqual(await oldRemaining(documented("remaining", ["seller", "snapshot"], ["coalesce(d.channel_snapshot, '')", "d.channel_snapshot"])), null, "NULL 경로 변이가 드러나지 않음");
   for (const dataset of ["products", "tasks", "dispatches"]) assert.equal(await remaining({ coverage: { [dataset]: "partial" } }), null, dataset);
   const changes: [string, [string, string], Shelf, string | null][] = [
-    ["차수에 든 상품", [" AND t.target_kind = 'batch'", " AND false"], short, "2"], ["경로 확인", [" NOT IN ('trade_link', 'manual', 'self')", " IS NULL"], { batches: [[mystery.batch]] }, "3"],
-    ["예정일", ["AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)", ""], { batches: [[later.batch]] }, null],
+    ["차수에 든 상품", [" AND t.target_kind = 'batch'", " AND false"], short, "2"], ["경로 확인", [" NOT IN ('trade_link', 'manual', 'self')", " IS NULL"], holding(mystery), "3"],
+    ["예정일", ["AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)", ""], holding(later), null],
+    ["보낸 차수 제외", ["(NOT d.sent OR d.batch_state = '전달실패')", "true"], holding(unknownSent), null], ["다시 보내다 실패", [" OR d.batch_state = '전달실패'", ""], holding(unknownFailed), "3"], ["취소됨 제외", [" AND d.batch_state <> '취소됨'", ""], holding(unknownDropped), null],
+    ["주문 0건", ["EXISTS (SELECT 1 FROM read_snapshot_dispatch_items i", "true OR EXISTS (SELECT 1 FROM read_snapshot_dispatch_items i"], { batches: [[mystery.batch]] }, null],
   ];
   for (const [label, change, shelf, wanted] of changes) { const value = await remaining(shelf, documented("remaining", ["seller", "snapshot"], change)); assert.equal(value, wanted, `${label} 변이`); assert.notEqual(value, await remaining(shelf), `${label}: 변이가 드러나지 않음`); }
   // 이전 식과 비교한다. 발주가 없는 자료에서는 양방향 차이가 0이다.
@@ -388,7 +472,7 @@ try {
   for (const tasksOnly of [[], [itemTask()], [itemTask({ product_ids: stock })], [itemTask({ product_ids: [], relation: "unrelated" })]]) {
     assert.equal(await remaining({ tasks: tasksOnly }), await remaining({ tasks: tasksOnly }, (client, ...values) => client.query(previous, values)));
   }
-  process.stdout.write("통과 SD10 나머지 N: 보낼 발주에 든 상품 제외, 저절로 나갈 발주·자체 출고 차수는 그대로, 경로를 모르는 오늘 차수와 못 읽은 발주는 NULL, 변이 3종, 발주가 없으면 이전 식과 같음\n");
+  process.stdout.write(`통과 SD10 나머지 N: 보낼 발주에 든 상품 제외, 저절로 나갈 발주·자체 출고 차수는 그대로, 경로를 모르는 오늘 차수와 못 읽은 발주는 NULL, 보낸·취소한·주문 없는 차수의 모르는 경로는 막지 않음, 다시 보내다 실패한 차수는 안 보낸 차수와 같음, 변이 ${changes.length + 1}종, 발주가 없으면 이전 식과 같음\n`);
 
   // SD11: 권한과 down
   for (const name of ["so_self_dispatch_guard", "so_read_snapshot_task_products"]) for (const role of ["sellerorder_app", "sellerorder_auth", "sellerorder_cleanup", "sellerorder_connector", "sellerorder_delivery"]) assert.equal((await db.query("SELECT has_function_privilege($1,$2||'()','EXECUTE') x", [role, name])).rows[0].x, false, `${role} ${name}`);
@@ -401,7 +485,16 @@ try {
   await insert(c, "read_snapshot_tasks", { seller_id: only2.seller, snapshot_id: lone, action_key: "send_batch", target_kind: "batch", target_id: only2.batch, target_key: randomBytes(32), category: "발주·상품", relation: "product", urgent: false, position: 1, product_ids: [only2.product], derived_on_read: true }); await c.query("COMMIT");
   const emptyDown = () => promisify(execFile)("dbmate", ["--migrations-dir", through, "--no-dump-schema", "--migration-lock", "rollback", "--strict"], { env: empty.env });
   const stuck = (await outcome(emptyDown())).error as Refused; assert(`${stuck?.stdout}${stuck?.stderr}`.includes("읽기에서 판정한 발주 할 일이 남아 있음"), stuck?.stderr);
-  await c.query("BEGIN; SET LOCAL session_replication_role=replica; DELETE FROM read_snapshot_tasks; DELETE FROM read_snapshots; COMMIT"); await emptyDown(); assert.deepEqual(await structure(blank), originalStructure);
+  await c.query("BEGIN; SET LOCAL session_replication_role=replica; DELETE FROM read_snapshot_tasks; DELETE FROM read_snapshots; COMMIT");
+  // 새 전이의 사건은 어느 하나만 남아도 막는다.
+  const newRules = ["TRN-PO-30", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30"];
+  for (const name of newRules) {
+    const r = transitions.get(name) as Record<string, string>; await c.query("BEGIN; SET LOCAL session_replication_role=replica");
+    const event = await insert(c, "state_events", { seller_id: only2.seller, domain: r.domain, [r.event_column!]: id(), transition_id: name, from_state: r.from_state, to_state: r.to_state, aggregate_version: 1, actor_type: "system", occurred_at: new Date(), policy_revision: "T277-140", correlation_id: id() }); await c.query("COMMIT");
+    const kept3 = (await outcome(emptyDown())).error as Refused; assert(`${kept3?.stdout}${kept3?.stderr}`.includes("새 전이의 사건이 남아 있음"), `${name}만 남은 down`);
+    await c.query("BEGIN; SET LOCAL session_replication_role=replica"); await c.query("DELETE FROM state_events WHERE id=$1", [event]); await c.query("COMMIT");
+  }
+  await emptyDown(); assert.deepEqual(await structure(blank), originalStructure);
   await e.migrate(); await empty.migrate();
-  process.stdout.write("통과 SD11 새 함수 실행 권한 없음, 다른 판매자 0행, 새 사건·읽기 판정 발주가 남으면 down 55000, 비면 구조가 직전 판과 같음\n");
+  process.stdout.write("통과 SD11 새 함수 실행 권한 없음, 다른 판매자 0행, 새 전이 일곱 개의 사건이 하나씩만 남아도·읽기 판정 발주가 남으면 down 55000, 비면 구조가 직전 판과 같음\n");
 } finally { await e.close(); await empty.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }
