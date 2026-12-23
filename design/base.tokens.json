@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 대부분은 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. shadow.overlay는 모서리와 그림자 고르기 판(619:290)에서, 움직임(motion)은 움직임 고르기 판(626:23166)에서 왔다. 배치가 바뀌는 지점(결정표 J)은 아직 정하지 않아 없다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
+  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 대부분은 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. shadow.overlay는 모서리와 그림자 고르기 판(619:290)에서, 움직임(motion)은 움직임 고르기 판(626:23166)에서, 배치가 바뀌는 경계(layout)는 화면 폭 고르기 판(626:17008)에서 왔다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
   "primitive": {
     "$description": "원색과 기초 치수. 화면·블록은 이 묶음을 직접 쓰지 않고 아래 역할 토큰을 쓴다.",
     "color": {
@@ -52,9 +52,12 @@
       "92": { "$type": "dimension", "$value": { "value": 92, "unit": "px" } },
       "160": { "$type": "dimension", "$value": { "value": 160, "unit": "px" } },
       "212": { "$type": "dimension", "$value": { "value": 212, "unit": "px" } },
+      "489": { "$type": "dimension", "$value": { "value": 489, "unit": "px" } },
       "568": { "$type": "dimension", "$value": { "value": 568, "unit": "px" } },
       "604": { "$type": "dimension", "$value": { "value": 604, "unit": "px" } },
+      "960": { "$type": "dimension", "$value": { "value": 960, "unit": "px" } },
       "1172": { "$type": "dimension", "$value": { "value": 1172, "unit": "px" } },
+      "1200": { "$type": "dimension", "$value": { "value": 1200, "unit": "px" } },
       "icon-stroke": { "$type": "dimension", "$value": { "value": 1.42, "unit": "px" } }
     },
     "shadow": {
@@ -182,6 +185,12 @@
     "opacity": {
       "from": { "$type": "number", "$value": "{primitive.opacity.40}", "$description": "바뀐 내용이 처음 보이는 투명도. 여기서 1이 된다. 오너가 고른 값(결정표 H, 2026-12-24)" }
     }
+  },
+  "layout": {
+    "$description": "배치가 바뀌는 경계. 이 폭보다 좁아지면 배치를 바꾼다. 구역의 폭은 size.layout에 있다.",
+    "menu-collapse-below": { "$type": "dimension", "$value": "{primitive.size.1200}", "$description": "창 폭이 이보다 좁으면 왼쪽 메뉴를 \"메뉴\" 버튼으로 접는다. 결정표 J, 2026-12-24" },
+    "stack-below": { "$type": "dimension", "$value": "{primitive.size.960}", "$description": "창 폭이 이보다 좁으면 휴대폰 배치로 바꾼다. 결정표 J, 2026-12-24" },
+    "sales-table-min": { "$type": "dimension", "$value": "{primitive.size.489}", "$description": "상품별 판매 현황을 표로 보이는 데 필요한 안쪽 자리의 최소 폭. 창 폭이 아니다. 이보다 좁으면 상품마다 두 줄로 바꾼다. 결정표 J, 2026-12-24" }
   },
   "size": {
     "$description": "크기. 이름 끝이 -mobile이면 휴대폰 값이다. 어느 폭에서 바꾸는지는 결정표 J에서 정한다.",

@@ -44,3 +44,5 @@
 | F-032 | 2026-12-24 | 오너 | 상태에 대해서 값을 확인하지 못함이라는 상태가 됐으면 데이터를 읽어 오는데 실패했다는 내용인데 그 아래에 데이터가 보이면 과거 데이터가 남아 있는 걸로 이해되는데 이 경우 사용자가 액션을 취했을 때 중복 처리가 되는 문제가 발생할 수 있다. | 항목 395 오너 답 e7281 · [할 일 0건·확인 중·확인 못 함 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848) | 패턴 | 이 프로젝트 | 서비스 기획 총괄이 확인에 실패했을 때 보일 것과 막을 것을 정하는 중 | 받음 |
 | F-033 | 2026-12-24 | 오너 | 2안 바뀐 곳만 짧게 | 항목 395 오너 답 e7281 · [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=626-23166) | 결정 | 이 프로젝트 | DESIGN.md 결정표 H, design/base.tokens.json | 반영 |
 | F-034 | 2026-12-24 | 오너 | 2안 상세에만 사진 | 항목 395 오너 답 e7281 · [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=626-23121) | 결정 | 이 프로젝트 | DESIGN.md 결정표 I | 반영 |
+| F-035 | 2026-12-24 | 오너 | 2안 메뉴 접기 | 항목 395 오너 답 e7312 · 창이 좁아질 때(폭 960~1199) 왼쪽 메뉴를 어떻게 둘지에 대한 답 · [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=626-17008) | 결정 | 이 프로젝트 | DESIGN.md 결정표 J, design/base.tokens.json | 반영 |
+| F-036 | 2026-12-24 | 오너 | 2안 동작만 가져다 쓰기 | 항목 395 오너 답 e7312 · 버튼, 메뉴, 팝업 같은 부품을 만드는 방법에 대한 답 | 결정 | 이 프로젝트 | DESIGN.md 결정표 K | 반영 |
