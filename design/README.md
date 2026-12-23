@@ -12,10 +12,10 @@
 
 ## 지금 상태
 
-- 결정표: 확정 8 · 미정 5([DESIGN.md](../DESIGN.md))
-- 화면 개발은 결정표의 줄이 모두 `확정`이 된 뒤 한꺼번에 시작한다(오너 2026-12-24, F-028)
-- 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023) · ["오늘 발주"와 "남은 할 일"을 고른 화면 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)(오너 2026-12-24, F-024)
-- 만드는 중: 할 일 0건·확인 중·확인 못 함(오너가 고른 [2안](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-627), PC·휴대폰)
+- 결정표: 확정 10 · 미정 3([DESIGN.md](../DESIGN.md))
+- 화면 개발은 결정표의 줄이 모두 `확정`이 된 뒤 한꺼번에 시작한다(오너 2026-12-24, F-028). B와 G의 다시 정하는 부분(F-029~F-032)도 정해져야 한다
+- 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023. F-029~F-031에 맞춰 고칠 예정) · ["오늘 발주"와 "남은 할 일"을 고른 화면 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)(오너 2026-12-24, F-024. F-029~F-031에 맞춰 고칠 예정)
+- 만드는 중: 할 일 0건·확인 중·확인 못 함([여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848), PC·휴대폰)은 오너가 확정하지 않아 다시 만든다(F-029·F-030·F-032) · 휴대폰에서 상세를 여는 방법은 세 안을 만드는 중이다(F-031)
 
 ## 파일
 
@@ -26,7 +26,7 @@
 | [map.json](map.json) | 블록 ↔ Figma ↔ 코드 경로 | 디자인 쪽은 웹디자이너, 코드 쪽은 풀스택 개발자 |
 | [feedback.md](feedback.md) | 오너 피드백 원문과 반영한 곳 | 디자인 총괄 |
 
-- 토큰 파일의 첫 판에는 움직임과 배치가 바뀌는 지점이 없다. 결정표 H와 J가 아직 미정이기 때문이다.
+- 토큰 파일에는 배치가 바뀌는 지점만 없다. 결정표 J가 아직 미정이기 때문이다.
 - Figma 변수 이름은 아직 토큰 경로와 다르다. 진행 중인 화면이 끝난 뒤 웹디자이너가 토큰 경로에 맞춘다.
 
 ## 블록 목록
