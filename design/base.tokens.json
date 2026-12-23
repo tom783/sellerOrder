@@ -1,0 +1,236 @@
+{
+  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. 움직임(결정표 H)과 배치가 바뀌는 지점(결정표 J)은 아직 정하지 않아 없다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
+  "primitive": {
+    "$description": "원색과 기초 치수. 화면·블록은 이 묶음을 직접 쓰지 않고 아래 역할 토큰을 쓴다.",
+    "color": {
+      "white": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#FFFFFF" } },
+      "gray-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.965, 0.969, 0.976], "hex": "#F6F7F9" } },
+      "gray-100": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.925, 0.937, 0.953], "hex": "#ECEFF3" } },
+      "gray-150": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.914, 0.925, 0.945], "hex": "#E9ECF1" } },
+      "gray-200": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.894, 0.91, 0.929], "hex": "#E4E8ED" } },
+      "gray-300": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.851, 0.875, 0.906], "hex": "#D9DFE7" } },
+      "gray-500": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.471, 0.514, 0.576], "hex": "#788393" } },
+      "gray-600": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.376, 0.42, 0.482], "hex": "#606B7B" } },
+      "gray-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.216, 0.255, 0.318], "hex": "#374151" } },
+      "ink-900": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.125, 0.157, 0.216], "hex": "#202837" } },
+      "navy-800": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.129, 0.224, 0.345], "hex": "#213958" } },
+      "blue-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.922, 0.953, 1], "hex": "#EBF3FF" } },
+      "blue-600": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.137, 0.392, 0.843], "hex": "#2364D7" } },
+      "blue-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.129, 0.373, 0.78], "hex": "#215FC7" } },
+      "red-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.992, 0.922, 0.925], "hex": "#FDEBEC" } },
+      "red-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.757, 0.188, 0.208], "hex": "#C13035" } },
+      "amber-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [1, 0.953, 0.875], "hex": "#FFF3DF" } },
+      "amber-800": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.545, 0.325, 0.071], "hex": "#8B5312" } },
+      "green-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.129, 0.451, 0.325], "hex": "#217353" } }
+    },
+    "font": {
+      "sans": { "$type": "fontFamily", "$value": ["Pretendard", "Apple SD Gothic Neo", "sans-serif"] }
+    },
+    "size": {
+      "1": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
+      "4": { "$type": "dimension", "$value": { "value": 4, "unit": "px" } },
+      "8": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } },
+      "12": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },
+      "14": { "$type": "dimension", "$value": { "value": 14, "unit": "px" } },
+      "15": { "$type": "dimension", "$value": { "value": 15, "unit": "px" } },
+      "16": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "18": { "$type": "dimension", "$value": { "value": 18, "unit": "px" } },
+      "20": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "22": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } },
+      "24": { "$type": "dimension", "$value": { "value": 24, "unit": "px" } },
+      "28": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },
+      "36": { "$type": "dimension", "$value": { "value": 36, "unit": "px" } },
+      "40": { "$type": "dimension", "$value": { "value": 40, "unit": "px" } },
+      "44": { "$type": "dimension", "$value": { "value": 44, "unit": "px" } },
+      "48": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
+      "52": { "$type": "dimension", "$value": { "value": 52, "unit": "px" } },
+      "64": { "$type": "dimension", "$value": { "value": 64, "unit": "px" } },
+      "76": { "$type": "dimension", "$value": { "value": 76, "unit": "px" } },
+      "84": { "$type": "dimension", "$value": { "value": 84, "unit": "px" } },
+      "92": { "$type": "dimension", "$value": { "value": 92, "unit": "px" } },
+      "160": { "$type": "dimension", "$value": { "value": 160, "unit": "px" } },
+      "212": { "$type": "dimension", "$value": { "value": 212, "unit": "px" } },
+      "568": { "$type": "dimension", "$value": { "value": 568, "unit": "px" } },
+      "604": { "$type": "dimension", "$value": { "value": 604, "unit": "px" } },
+      "1172": { "$type": "dimension", "$value": { "value": 1172, "unit": "px" } },
+      "icon-stroke": { "$type": "dimension", "$value": { "value": 1.42, "unit": "px" } }
+    },
+    "shadow": {
+      "raised": { "$type": "shadow", "$value": { "color": { "colorSpace": "srgb", "components": [0.08, 0.14, 0.22], "alpha": 0.08, "hex": "#142438" }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 2, "unit": "px" }, "blur": { "value": 6, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } }
+    }
+  },
+  "color": {
+    "bg": {
+      "canvas": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "화면 바탕, 왼쪽 메뉴, 목록에서 번갈아 드는 줄, 기기·연결 줄" },
+      "surface": { "$type": "color", "$value": "{primitive.color.white}", "$description": "작업 면, 요약 띠에서 고른 칸, 사업자 칸, 검색 칸" },
+      "band": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "요약 띠" },
+      "nav-current": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "왼쪽 메뉴의 지금 메뉴" },
+      "selected": { "$type": "color", "$value": "{primitive.color.blue-50}", "$description": "고른 줄" }
+    },
+    "text": {
+      "brand": {
+        "$type": "color",
+        "$value": "{primitive.color.navy-800}",
+        "$description": "서비스 이름, 지금 메뉴, 요약 띠에서 고른 칸의 건수. 지금 메뉴와 사업자 아이콘 선도 같은 색",
+        "$extensions": { "orca.contrast": { "on": "color.bg.nav-current", "min": 4.5 } }
+      },
+      "primary": {
+        "$type": "color",
+        "$value": "{primitive.color.ink-900}",
+        "$description": "화면 제목, 상세 제목, 상품명, 상세 값, 사업자명, 고르지 않은 칸의 건수",
+        "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{primitive.color.gray-700}",
+        "$description": "메뉴 이름, 요약 칸 제목, 상품과 무관한 할 일, 목록의 금액",
+        "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
+      },
+      "tertiary": {
+        "$type": "color",
+        "$value": "{primitive.color.gray-600}",
+        "$description": "묶음 이름, 설명, 이름표, 경로 글, 검색 칸 안내 글",
+        "$extensions": { "orca.contrast": { "on": "color.bg.band", "min": 4.5 } }
+      },
+      "link": {
+        "$type": "color",
+        "$value": "{primitive.color.blue-700}",
+        "$description": "고른 줄의 글자와 체크, 글자 링크, \"목록으로\", \"사업자명 입력하기\"",
+        "$extensions": { "orca.contrast": { "on": "color.bg.selected", "min": 4.5 } }
+      }
+    },
+    "icon": {
+      "default": { "$type": "color", "$value": "{primitive.color.gray-500}", "$description": "고르지 않은 메뉴 아이콘, 검색 아이콘" }
+    },
+    "action": {
+      "primary-bg": { "$type": "color", "$value": "{primitive.color.blue-600}", "$description": "주 버튼 면" },
+      "primary-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.white}",
+        "$description": "주 버튼 글자",
+        "$extensions": { "orca.contrast": { "on": "color.action.primary-bg", "min": 4.5 } }
+      }
+    },
+    "status": {
+      "urgent-bg": { "$type": "color", "$value": "{primitive.color.red-50}", "$description": "급함(발송 마감, 품절, 취소 차단)의 면" },
+      "urgent-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.red-700}",
+        "$description": "급함(발송 마감, 품절, 취소 차단)의 배지 글자, 상세의 마감 알림 문장(흰 면)과 그 아이콘",
+        "$extensions": { "orca.contrast": { "on": "color.status.urgent-bg", "min": 4.5 } }
+      },
+      "caution-bg": { "$type": "color", "$value": "{primitive.color.amber-50}", "$description": "주의(안전재고, 공급처 없음, 연결 필요)의 면" },
+      "caution-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.amber-800}",
+        "$description": "주의(안전재고, 공급처 없음, 연결 필요)의 글자",
+        "$extensions": { "orca.contrast": { "on": "color.status.caution-bg", "min": 4.5 } }
+      },
+      "ok": { "$type": "color", "$value": "{primitive.color.green-700}", "$description": "정상 표시 아이콘" }
+    }
+  },
+  "space": {
+    "tight": { "$type": "dimension", "$value": "{primitive.size.4}", "$description": "배지 안쪽, 아이콘과 글자 사이" },
+    "related": { "$type": "dimension", "$value": "{primitive.size.8}", "$description": "가까운 요소 사이" },
+    "row-inner": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "줄의 좌우 안쪽" },
+    "group-mobile": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "휴대폰 상세의 묶음 사이" },
+    "group": { "$type": "dimension", "$value": "{primitive.size.20}", "$description": "묶음 사이, 목록 안쪽 여백" },
+    "group-detail": { "$type": "dimension", "$value": "{primitive.size.24}", "$description": "상세의 묶음 사이, 휴대폰 상세 좌우" },
+    "page": { "$type": "dimension", "$value": "{primitive.size.28}", "$description": "PC 본문 바깥 여백, 상세 안쪽" }
+  },
+  "radius": {
+    "badge": { "$type": "dimension", "$value": "{primitive.size.4}", "$description": "배지. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
+    "control": { "$type": "dimension", "$value": "{primitive.size.8}", "$description": "버튼, 메뉴 줄, 목록 줄, 검색 칸, 기기·연결 줄. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
+    "tile": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "요약 칸, 사업자 칸. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" },
+    "surface": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "요약 띠, 작업 면. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" }
+  },
+  "border": {
+    "$description": "선. 굵기와 색을 따로 둔다.",
+    "width": {
+      "default": { "$type": "dimension", "$value": "{primitive.size.1}", "$description": "구역과 상세 정보 줄을 나누는 선, 검색 칸 테두리. 굵기는 이 하나" }
+    },
+    "color": {
+      "subtle": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "구역과 상세 정보 줄을 나누는 선" },
+      "field": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "검색 칸 테두리" }
+    }
+  },
+  "shadow": {
+    "raised": { "$type": "shadow", "$value": "{primitive.shadow.raised}", "$description": "요약 띠에서 고른 칸 하나에만. 오너가 확정한 화면에서 잰 값. 결정표 F(모양과 깊이)를 정하면 바뀔 수 있음" }
+  },
+  "size": {
+    "$description": "크기. 이름 끝이 -mobile이면 휴대폰 값이다. 어느 폭에서 바꾸는지는 결정표 J에서 정한다.",
+    "layout": {
+      "nav": { "$type": "dimension", "$value": "{primitive.size.212}", "$description": "왼쪽 메뉴 폭" },
+      "content": { "$type": "dimension", "$value": "{primitive.size.1172}", "$description": "본문 폭" },
+      "list": { "$type": "dimension", "$value": "{primitive.size.604}", "$description": "목록 폭" },
+      "detail": { "$type": "dimension", "$value": "{primitive.size.568}", "$description": "상세 폭" }
+    },
+    "row": {
+      "nav": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "메뉴 줄 높이" },
+      "list": { "$type": "dimension", "$value": "{primitive.size.64}", "$description": "목록 줄 높이" },
+      "detail": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "상세 정보 줄 높이" },
+      "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 상세 정보 줄 높이" }
+    },
+    "control": {
+      "search": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "검색 칸 높이" },
+      "search-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 검색 칸 높이" },
+      "button": { "$type": "dimension", "$value": "{primitive.size.40}", "$description": "버튼 높이" },
+      "button-mobile": { "$type": "dimension", "$value": "{primitive.size.48}", "$description": "휴대폰 버튼 높이" },
+      "touch-min": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "손가락으로 누르는 자리의 최소 크기" }
+    },
+    "summary": {
+      "band": { "$type": "dimension", "$value": "{primitive.size.92}", "$description": "요약 띠 높이" },
+      "band-mobile": { "$type": "dimension", "$value": "{primitive.size.160}", "$description": "휴대폰 요약 띠 높이" },
+      "cell": { "$type": "dimension", "$value": "{primitive.size.84}", "$description": "요약 칸 높이" },
+      "cell-mobile": { "$type": "dimension", "$value": "{primitive.size.76}", "$description": "휴대폰 요약 칸 높이" }
+    },
+    "badge": { "$type": "dimension", "$value": "{primitive.size.22}", "$description": "배지 높이" },
+    "business-name": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "사업자 칸 높이" },
+    "header-mobile": { "$type": "dimension", "$value": "{primitive.size.64}", "$description": "휴대폰 머리 줄 높이" },
+    "icon": {
+      "sm": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "작은 아이콘. 검색 칸, 체크, 정상 표시, 마감 시각" },
+      "md": { "$type": "dimension", "$value": "{primitive.size.18}", "$description": "메뉴 아이콘, 기기·연결 아이콘" },
+      "lg": { "$type": "dimension", "$value": "{primitive.size.20}", "$description": "사업자 아이콘" },
+      "stroke": { "$type": "dimension", "$value": "{primitive.size.icon-stroke}", "$description": "아이콘 선 굵기. size.icon.md 기준이고 다른 크기에서는 아이콘과 같은 비율로 굵기가 바뀐다" }
+    }
+  },
+  "typography": {
+    "$description": "역할 이름 글자 스타일. lineHeight는 글자 크기의 배수다. 숫자에는 구현 때 tabular-nums를 쓴다. orca.figma.fontStyle은 Figma에서 고를 폰트 스타일 이름.",
+    "title": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.20}", "fontWeight": 700, "lineHeight": 1.4, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "화면 제목, 요약 건수, 상세 제목",
+      "$extensions": { "orca.figma": { "fontStyle": "Bold" } }
+    },
+    "item": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.15}", "fontWeight": 500, "lineHeight": 1.4, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "상품명, 금액, 메뉴",
+      "$extensions": { "orca.figma": { "fontStyle": "Medium" } }
+    },
+    "item-strong": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.15}", "fontWeight": 600, "lineHeight": 1.4, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "고른 것, 상세 값, 버튼",
+      "$extensions": { "orca.figma": { "fontStyle": "SemiBold" } }
+    },
+    "label": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.14}", "fontWeight": 400, "lineHeight": 1.4285714286, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "설명, 이름표",
+      "$extensions": { "orca.figma": { "fontStyle": "Regular" } }
+    },
+    "label-medium": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.14}", "fontWeight": 500, "lineHeight": 1.4285714286, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "배지, 상세 맨 위의 경로 글(\"선택한 상품 / 상품 상세\"), \"기기·연결\"",
+      "$extensions": { "orca.figma": { "fontStyle": "Medium" } }
+    },
+    "label-strong": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.14}", "fontWeight": 600, "lineHeight": 1.4285714286, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "요약 칸 제목, 묶음 제목, 상품과 무관한 할 일, 사업자명, 휴대폰의 \"메뉴\"와 \"목록으로\"",
+      "$extensions": { "orca.figma": { "fontStyle": "SemiBold" } }
+    }
+  }
+}
