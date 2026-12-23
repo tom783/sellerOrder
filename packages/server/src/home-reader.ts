@@ -36,10 +36,16 @@ export class HomeReader {
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const orderItems = await context.tx.selectFrom("order_items").select(["id", "listing_id"]).execute();
     const claims = await context.tx.selectFrom("claims").select(["id", "order_item_id"]).execute();
+    const listingById = new Map(facts.listings.map(l => [l.id, l]));
+    const productById = new Map(products.map(p => [p.product_id, p]));
+    const exceptionById = new Map(facts.exceptions.map(e => [e.id, e]));
+    const targetsByException = new Map<string, typeof facts.targets>();
+    for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
+    const claimsById = new Map(claims.map(c => [c.id, c]));
     const project = (row: Task): S["HomeTask"] => {
       const target: S["HomeTaskTarget"] = { kind: row.target_kind === "mapping_group" ? "listing_connection" : ["collection_scope", "operation_scope"].includes(row.target_kind) ? "connection" : row.target_kind as S["HomeTaskTarget"]["kind"], id: row.target_id, salesSourceId: null, listingIdentity: null };
       if (row.target_kind === "mapping_group") {
-        const listing = facts.listings.find(l => l.id === row.listing_ids[0]);
+        const listing = listingById.get(row.listing_ids[0]!);
         if (!listing) throw new ApiError("INVALID_CURSOR");
         target.salesSourceId = listing.sales_source_id;
         target.listingIdentity = listing.external_product_id === null
@@ -48,15 +54,15 @@ export class HomeReader {
       }
       if (row.target_kind === "collection_scope") target.scope = { kind: "read", readKind: row.operation_kind as S["CollectionDelayScope"]["readKind"] };
       if (row.target_kind === "operation_scope") target.scope = { kind: "job", jobKind: row.operation_kind as S["Job"]["kind"] };
-      const evidence = facts.exceptions.filter(e => row.exception_ids.includes(e.id));
-      const affected = new Set(facts.targets.filter(t => row.exception_ids.includes(t.exception_id) && t.order_item_id !== null).map(t => t.order_item_id!));
+      const evidence = row.exception_ids.flatMap(id => { const exception = exceptionById.get(id); return exception ? [exception] : []; });
+      const affected = new Set(row.exception_ids.flatMap(id => (targetsByException.get(id) ?? []).flatMap(t => t.order_item_id === null ? [] : [t.order_item_id])));
       if (row.target_kind === "order_item") affected.add(row.target_id!);
-      if (row.target_kind === "claim") { const claim = claims.find(c => c.id === row.target_id); if (claim) affected.add(claim.order_item_id); }
+      if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
       if (row.target_kind === "mapping_group") for (const item of orderItems) if (item.listing_id && row.listing_ids.includes(item.listing_id)) affected.add(item.id);
       if (row.target_kind === "batch") for (const line of batches.find(b => b.id === row.target_id)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
-        products: row.product_ids.map(id => { const product = products.find(p => p.product_id === id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
+        products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
         state: row.urgent ? "긴급" : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" : evidence.some(e => e.state === "담당중") ? "담당중" : "열림",
         dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
         // A home read offers navigation; it never invents a write capability.
@@ -66,9 +72,10 @@ export class HomeReader {
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const batches = await this.dashboard.batches(context, [...new Set([...dispatches.map(b => b.batch_id), ...rows.filter(t => t.target_kind === "batch").map(t => t.target_id!)])]);
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
+    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row) }));
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
-      connectionSummary: await this.snapshots.connectionSummary(context, selection.root), tasks: rows.map(row => ({ task: project(row), affectedIds: [] })),
+      connectionSummary: await this.snapshots.connectionSummary(context, selection.root), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
       dispatches: dispatches.map(row => {
         const batch = batches.find(b => b.id === row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = items.filter(i => i.batch_id === row.batch_id);
@@ -77,7 +84,7 @@ export class HomeReader {
           orders: included.map(i => ({ id: i.order_item_id, productId: i.product_id, included: true, moved: false })) };
       }) });
     // Persisted positions, not mutable display state, govern every subsequent page.
-    return { model, tasks: rows.map(row => ({ position: safeInteger(row.position), task: project(row) })) };
+    return { model, tasks: projected };
   }
 
   async summary(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeSummary"]> {

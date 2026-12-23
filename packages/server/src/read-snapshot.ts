@@ -23,6 +23,12 @@ export interface SnapshotSelection {
   root: ReadRoot; token: string; after: number; period: S["Period"]; sort: ProductSort;
 }
 
+const INSERT_BATCH_SIZE = 500;
+
+function* batches<T>(rows: T[]): Generator<T[]> {
+  for (let offset = 0; offset < rows.length; offset += INSERT_BATCH_SIZE) yield rows.slice(offset, offset + INSERT_BATCH_SIZE);
+}
+
 function snapshotError(error: unknown): never {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
   if (code === "22023") throw new ApiError("INVALID_CURSOR");
@@ -68,12 +74,13 @@ export class ReadSnapshotRepository {
     const groups = this.source.connectionRows(facts);
     const waiting = await context.tx.selectFrom("order_items as i").innerJoin("fulfillment_runs as f", "f.order_item_id", "i.id")
       .select(["i.id", "i.listing_id"]).where("f.ended_at", "is", null).where("f.state", "in", ["매칭필요", "발주대기"]).execute();
-    if (groups.length) await context.tx.insertInto("read_snapshot_connection_rows").values(groups.map((g, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
+    const rows = groups.map((g, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
       sales_source_id: g.source.id, key_domain: g.identity.kind === "external_product_id" ? "external_id" as const : "raw_name" as const,
       external_product_id: g.identity.externalProductId,
       representative_listing_id: g.members[0]!.id, display_product_name: g.members[0]!.product_name_raw, option_text: g.identity.optionText, position: String(index + 1),
       waiting_order_count: String(new Set(waiting.filter(i => g.members.some(m => m.id === i.listing_id)).map(i => i.id)).size),
-      members: sql<JsonValue>`${JSON.stringify(g.members.map(m => ({ listing_id: m.id, mapping_state: m.mapping_state })))}::jsonb` }))).execute();
+      members: sql<JsonValue>`${JSON.stringify(g.members.map(m => ({ listing_id: m.id, mapping_state: m.mapping_state })))}::jsonb` }));
+    for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_connection_rows").values(batch).execute();
     // This covers the complete current DB group population, not uncollected remote data.
     await this.coverage(context, root, "connection_rows", { state: "complete", asOf: facts.asOf, stale: false });
     return { root, token: await this.namespace(context, root) };
@@ -82,11 +89,14 @@ export class ReadSnapshotRepository {
   async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>): Promise<void> {
     if (!facts.products.length) return;
     const registered = orderedProducts(facts.products, "registered"), urgent = orderedProducts(facts.products, "urgent_first"), work = orderedProducts(facts.products, "work_priority");
-    await context.tx.insertInto("read_snapshot_products").values(facts.products.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
+    const positionMap = (items: typeof registered) => new Map(items.map((item, index) => [item.id, index + 1]));
+    const registeredPositions = positionMap(registered), urgentPositions = positionMap(urgent), workPositions = positionMap(work);
+    const rows = facts.products.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
       product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
-      registered_position: String(registered.findIndex(v => v.id === p.id) + 1), urgent_position: String(urgent.findIndex(v => v.id === p.id) + 1),
-      work_position: String(work.findIndex(v => v.id === p.id) + 1), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
-      ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }))).execute();
+      registered_position: String(registeredPositions.get(p.id)!), urgent_position: String(urgentPositions.get(p.id)!),
+      work_position: String(workPositions.get(p.id)!), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
+      ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }));
+    for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_products").values(batch).execute();
   }
 
   async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
@@ -96,17 +106,20 @@ export class ReadSnapshotRepository {
     await this.source.workRevenue(context, facts);
     await this.products(context, root, facts);
     const tasks = details.tasks.map(t => ({ ...t, id: randomUUID() }));
-    const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => facts.exceptions.find(e => e.id === id)?.state === "미룸") ? 2 : 1;
+    const exceptionStates = new Map(facts.exceptions.map(e => [e.id, e.state]));
+    const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸") ? 2 : 1;
     tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));
-    if (tasks.length) await context.tx.insertInto("read_snapshot_tasks").values(tasks.map((t, index) => ({ id: t.id, seller_id: context.sellerId, snapshot_id: root.id,
+    const taskRows = tasks.map((t, index) => ({ id: t.id, seller_id: context.sellerId, snapshot_id: root.id,
       action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
-      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }))).execute();
+      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }));
+    for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.
     if (details.dispatches.length) await sql`insert into read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent,delivered_at,delivery_attempt_id,delivery_event_id)
       select b.seller_id,${root.id}::uuid,b.id,b.scheduled_at,b.state,b.delivered_at is not null,b.delivered_at,b.delivery_attempt_id,b.delivery_evidence_event_id
       from purchase_orders b where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
-    if (details.items.length) await context.tx.insertInto("read_snapshot_dispatch_items").values(details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }))).execute();
+    const itemRows = details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }));
+    for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
     await this.coverage(context, root, "products", facts.coverage.products);
     const taskCoverage: Coverage = details.gaps.length ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
     await this.coverage(context, root, "tasks", taskCoverage);
@@ -133,8 +146,8 @@ export class ReadSnapshotRepository {
     // apply a current filter to the fixed initial page population.
     const population = facts.products.filter(p => (!query.q || p.name.normalize("NFC").toLowerCase().includes(query.q)) && (!query.salesChannel || p.channels.includes(query.salesChannel)));
     const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
-    if (population.length) await sql`insert into read_snapshot_product_list_items(seller_id,snapshot_id,product_id,product_name,normalized_name,last_checked_at,
-        registered_position,urgent_position,work_position,work_revenue,display_revenue,todo_count,urgent_count) values ${sql.join(population.map(p => sql`(
+    for (const batch of batches(population)) await sql`insert into read_snapshot_product_list_items(seller_id,snapshot_id,product_id,product_name,normalized_name,last_checked_at,
+        registered_position,urgent_position,work_position,work_revenue,display_revenue,todo_count,urgent_count) values ${sql.join(batch.map(p => sql`(
           ${context.sellerId}::uuid,${root.id}::uuid,${p.id}::uuid,${p.name},${p.name.normalize("NFC").toLowerCase()},${p.lastCheckedAt}::timestamptz,
           ${String(registered.findIndex(v => v.id === p.id) + 1)}::bigint,${String(urgent.findIndex(v => v.id === p.id) + 1)}::bigint,${String(work.findIndex(v => v.id === p.id) + 1)}::bigint,
           ${JSON.stringify(storedRevenue(p.workRevenue!))}::jsonb,${JSON.stringify(storedRevenue(display.get(p.id)!))}::jsonb,${String(p.todoCount)}::bigint,${String(p.urgentCount)}::bigint)`))}`.execute(context.tx);

@@ -32,11 +32,18 @@ export class HomeReadRepository {
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
     const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
     const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "cancel_state", "return_state"]).execute();
+    const itemById = new Map(items.map(item => [item.id, item]));
+    const optionById = new Map(facts.options.map(option => [option.id, option]));
+    const productIdSet = new Set(facts.products.map(product => product.id));
+    const activeRunByItem = new Map<string, typeof runs[number]>();
+    for (const run of runs) if (run.ended_at === null && !activeRunByItem.has(run.order_item_id)) activeRunByItem.set(run.order_item_id, run);
+    const targetsByException = new Map<string, typeof facts.targets>();
+    for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
     const tasks = new Map<string, TaskFact>();
     const gaps: HomeFacts["gaps"] = [];
     const productIds = (ids: string[]) => [...new Set(ids.flatMap(id => {
-      const item = items.find(i => i.id === id), option = facts.options.find(o => o.id === item?.sale_option_id && o.retired_at === null);
-      return option && facts.products.some(p => p.id === option.product_id) ? [option.product_id] : [];
+      const item = itemById.get(id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
+      return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
     }))].sort(scalarCompare);
     const add = (task: TaskFact, identity?: unknown) => {
       const key = JSON.stringify([task.action, task.kind, identity ?? task.target, task.operation]);
@@ -92,13 +99,13 @@ export class HomeReadRepository {
         add({ ...base, action: "claim_confirmation", kind: "claim", target: claim.id, relation: "product", products }); continue;
       }
       const run = e.cause_domain === "fulfillment" ? runs.find(r => r.id === e.cause_id && r.ended_at === null) : undefined;
-      const targetItems = new Set(facts.targets.filter(t => t.exception_id === e.id).flatMap(t => t.order_item_id ? [t.order_item_id] : []));
+      const targetItems = new Set((targetsByException.get(e.id) ?? []).flatMap(t => t.order_item_id ? [t.order_item_id] : []));
       if (e.cause_domain === "order_item") targetItems.add(e.cause_id);
       if (run) targetItems.add(run.order_item_id);
       if (targetItems.size) {
         let complete = true;
         for (const id of targetItems) {
-          const current = runs.find(r => r.order_item_id === id && r.ended_at === null), item = items.find(i => i.id === id), products = productIds([id]);
+          const current = activeRunByItem.get(id), item = itemById.get(id), products = productIds([id]);
           const action = e.kind === "template_required_missing" ? "template_input" : current?.state === "공급사불가" ? "supplier_resolution"
             : current?.state === "송장오류" ? "tracking_input" : current?.state === "반영확인필요" ? "tracking_confirmation"
             : item?.cancel_confirmed_at && cat === "클레임" && current?.state === "발송처리완료" ? "canceled_shipment" : undefined;
