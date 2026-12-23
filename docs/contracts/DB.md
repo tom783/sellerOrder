@@ -5406,7 +5406,7 @@ owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므
 - down은 앱의 INSERT·UPDATE 권한을 되돌린다. 등록만 하고 끝내지 않은 `검사중` 행은 남는다.
 - 운영 DB에는 적용하지 않았다.
 
-**시험.** `packages/db/scripts/verify-file-inspection.ts`(FI01~FI14, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이를 본다. §25.3의 SQL은 이 문서에서 읽어 앱 로그인으로 실행한다.
+**시험.** `packages/db/scripts/verify-file-inspection.ts`(FI01~FI14, `db:verify`에 포함)가 격리 PG17에서 확인한다. 주요 거부 규칙은 그 규칙을 뺀 변이도 본다. 여러 규칙이 겹쳐 막는 NULL 입력과 판매자 문맥 없음은 거부만 확인한다. §25.3의 SQL은 이 문서에서 읽어 앱 로그인으로 실행한다.
 
 **남은 것**
 
