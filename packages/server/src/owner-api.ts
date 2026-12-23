@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasVisibleText, isXmlText } from "./xml-text.ts";
 import { sql, type Kysely } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
@@ -14,14 +15,6 @@ import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJso
 import { inspectWorkbook } from "./supplier-template-inspect.ts";
 import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
-
-function validSupplierItemName(value: string): boolean {
-  if (!/[^\s\u0085]/u.test(value)) return false;
-  return Array.from(value).every(character => {
-    const cp = character.codePointAt(0)!;
-    return cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff);
-  });
-}
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
@@ -168,7 +161,7 @@ export class OwnerApi {
     salesOptionId = salesOptionId.toLowerCase(); supplierId = supplierId.toLowerCase();
     return this.command(request, {
       operationId: "saveSupplierItemName", fingerprintTarget: `/v1/sales-options/${salesOptionId}/supplier-item-names/${supplierId}`,
-      schema: z.strictObject({ itemName: z.string().refine(validSupplierItemName) }),
+      schema: z.strictObject({ itemName: z.string().refine(value => isXmlText(value) && hasVisibleText(value)) }),
       authorize: async context => { await this.supplierItemScope(context, salesOptionId, supplierId); },
       effect: async (context, input) => {
         const expected = expectedRevision(request.headers.get("x-expected-revision"));

@@ -13,8 +13,9 @@ import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
 import { routeWebApi } from "../src/routing.ts";
 import { templateUploadLimits } from "../src/supplier-template-upload.ts";
+import { templateDraftJsonBytes, type Draft } from "../src/supplier-template.ts";
 
-type Mode = "sheet" | "shared";
+type Mode = "sheet" | "shared" | "boundary";
 const mode = process.argv[2];
 const targetBytes = process.argv.includes("--smoke") ? 1_000_000 : templateUploadLimits.uncompressedBytes - 16_384;
 const common = {
@@ -33,6 +34,12 @@ async function makeWorkbook(kind: Mode) {
   archive.outputStream.on("data", (chunk: Buffer) => chunks.push(chunk));
   const output = new Promise<Buffer>((resolve, reject) => { archive.outputStream.on("end", () => resolve(Buffer.concat(chunks))); archive.outputStream.on("error", reject); });
   for (const [name, value] of Object.entries(common)) archive.addBuffer(Buffer.from(value), name);
+  if (kind === "boundary") {
+    function col(index: number) { let result = ""; while (index) { index--; result = String.fromCharCode(65 + index % 26) + result; index = Math.floor(index / 26); } return result; }
+    const header = Array.from({ length: 700 }, (_, i) => `<c r="${col(i + 1)}1" t="inlineStr"><is><t>H${i + 1}${i < 2 ? "X".repeat(20000) : ""}</t></is></c>`).join("");
+    archive.addBuffer(Buffer.from(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetFormatPr defaultRowHeight="15"/><sheetData><row r="1">${header}</row></sheetData></worksheet>`), "xl/worksheets/sheet1.xml");
+    archive.end(); return output;
+  }
   const other = kind === "sheet" ? stringsStart + stringsEnd : sheetStart + sheetEnd;
   archive.addBuffer(Buffer.from(other), kind === "sheet" ? "xl/sharedStrings.xml" : "xl/worksheets/sheet1.xml");
   const start = kind === "sheet" ? sheetStart : stringsStart, end = kind === "sheet" ? sheetEnd : stringsEnd;
@@ -68,13 +75,15 @@ async function worker(kind: Mode) {
   server.listen(0, "127.0.0.1"); await once(server, "listening"); base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   process.send?.({ kind: "ready", base, supplier, token: owner.token });
   await once(process, "message");
-  global.gc?.(); const baseline = process.memoryUsage().rss; let peak = baseline;
+  global.gc?.(); const baseline = process.memoryUsage().rss, cpuStart = process.cpuUsage(); let peak = baseline;
   const sample = setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss); }, 2);
   const form = new FormData(); form.set("file", new Blob([Uint8Array.from(data)]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");
   const started = performance.now(), response = await fetch(`${base}/v1/suppliers/${supplier}/template/inspect`, { method: "POST", headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf }, body: form });
   const body = await response.text(), elapsedMs = Math.round(performance.now() - started); clearInterval(sample);
   peak = Math.max(peak, process.memoryUsage().rss, process.resourceUsage().maxRSS * 1024);
-  process.send?.({ kind: "result", mode: kind, status: response.status, body: response.status === 200 ? "ok" : body, compressedBytes: data.length, uncompressedBytes: targetBytes, baselineRss: baseline, peakRss: peak, extraRss: peak - baseline, elapsedMs });
+  const cpu = process.cpuUsage(cpuStart);
+  const draftBytes = response.status === 200 ? templateDraftJsonBytes((JSON.parse(body) as { draft: Draft }).draft) : null;
+  process.send?.({ kind: "result", mode: kind, status: response.status, body: response.status === 200 ? "ok" : body, compressedBytes: data.length, uncompressedBytes: kind === "boundary" ? null : targetBytes, draftBytes, baselineRss: baseline, peakRss: peak, extraRss: peak - baseline, elapsedMs, cpuUserMs: cpu.user / 1000, cpuSystemMs: cpu.system / 1000 });
   await once(process, "message");
   await new Promise<void>(resolve => server.close(() => resolve())); await pg.close();
 }
@@ -101,5 +110,5 @@ async function measure(kind: Mode) {
   await once(child, "exit");
   if (result.extraRss > 512 * 1024 * 1024) throw new Error("R217 추가 RSS 상한 초과");
 }
-if (mode === "sheet" || mode === "shared") await worker(mode);
-else { await measure("sheet"); await measure("shared"); }
+if (mode === "sheet" || mode === "shared" || mode === "boundary") await worker(mode);
+else { await measure("sheet"); await measure("shared"); await measure("boundary"); }

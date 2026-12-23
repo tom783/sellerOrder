@@ -30,7 +30,7 @@ describe("사업자명 설정의 실제 PG17·인증 경계", () => {
     expect(row).toEqual({ name: "옛 닉네임", business_name: "😀".repeat(100) });
   });
   it("빈 값·공백·제어·보이지 않는 문자·101자를 거부하고 저장된 이름을 보존한다", async () => {
-    for (const businessName of [null, "", " \u3000", "\u200b\u0300", "\u0e31", "a\n", "a\u0000", "\uD800", "😀".repeat(101)]) {
+    for (const businessName of [null, "", " \u3000", "\u200b\u0300", "\u0e31", "a\n", "a\u0000", "a\u2028b", "a\u2029b", "\uD800", "😀".repeat(101)]) {
       const response = await call("PUT", { businessName });
       expect(response.status, JSON.stringify(businessName)).toBe(422);
       expect((await response.json()).code).toBe("VALIDATION_FAILED");

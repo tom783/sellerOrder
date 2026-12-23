@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { ZipFile } from "yazl";
 import { describe, expect, it } from "vitest";
-import { scanWorkbook } from "./supplier-template-zip.ts";
+import { scanWorkbook, validateEntryPrefix, validateZipEntry } from "./supplier-template-zip.ts";
 import { templateUploadLimits } from "./supplier-template-upload.ts";
 const parts = {
   "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
@@ -27,6 +27,11 @@ async function synthetic(size: number) {
   archive.addReadStream(Readable.from(sheet()), "xl/worksheets/sheet1.xml"); archive.end(); return result;
 }
 describe("실제 ZIP 압축 해제 바이트 경계", () => {
+  it("검증기에 합성 메타데이터를 넣어 중복과 중첩을 거절한다", () => {
+    expect(() => validateZipEntry("xl/workbook.xml", 0, 8, new Set(["xl/workbook.xml"]))).toThrowError(expect.objectContaining({ code: "VALIDATION_FAILED" }));
+    expect(() => validateEntryPrefix(Buffer.from([0x50, 0x4b, 0x03, 0x04]))).toThrowError(expect.objectContaining({ code: "VALIDATION_FAILED" }));
+    expect(() => validateZipEntry("xl/workbook.xml", 0, 8, new Set())).not.toThrow();
+  });
   it("실제 압축 해제량이 100MiB 이하면 통과하고 1바이트 초과는 413이다", async () => {
     const before = await synthetic(templateUploadLimits.uncompressedBytes);
     expect(before.length).toBeLessThan(templateUploadLimits.fileBytes);
