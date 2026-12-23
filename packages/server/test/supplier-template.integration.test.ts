@@ -57,6 +57,19 @@ async function inspect(bytes: Buffer, target = supplier, sheetIndex = "1") {
   return fetch(`${base}/v1/suppliers/${target}/template/inspect`, { method: "POST", headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf }, body: form });
 }
 describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
+  it.each([
+    ["libreoffice-7.4-synthetic.xlsx", "1", 3],
+    ["google-sheets-fictional.xlsx", "2", 13],
+  ])("실제 프로그램이 저장한 %s 파일을 HTTP로 검사한다", async (name, sheetIndex, columns) => {
+    const bytes = readFileSync(new URL(`./fixtures/real-export/${name}`, import.meta.url));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await inspect(bytes, supplier, sheetIndex); expect(response.status).toBe(200);
+      const body = await response.json(); expect(body.draft.columns).toHaveLength(columns);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("Synthetic Recipient");
+      expect((await pg.setup.query("SELECT count(*)::int n FROM supplier_template_versions WHERE supplier_id=$1", [supplier])).rows[0].n).toBe(0);
+    } finally { log.mockRestore(); }
+  });
   it("양식 검사 초입에서 인증과 CSRF를 검증한다", async () => {
     const form = new FormData(); form.set("file", new Blob([Uint8Array.from(await workbook())]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");
     const endpoint = `${base}/v1/suppliers/${supplier}/template/inspect`;
