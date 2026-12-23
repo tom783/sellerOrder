@@ -30,6 +30,15 @@ describe("R219 양식 시트·날짜 후보", () => {
     guardXmlBuffers(buffers, { xmlTagChars: 3, xmlTextChars: 9 }, () => true);
     expect(() => { buffers.text = "abcd"; }).toThrowError(expect.objectContaining({ code: "VALIDATION_FAILED" }));
   });
+  it("실제 parseXml이 엔티티 누적 가드를 사용하고 정상 한도에서는 파싱한다", async () => {
+    const file = await workbook('<root>&#000000065;</root>');
+    try {
+      await expect(parseXml(file, "xl/test.xml", () => {}, undefined, undefined, { xmlDepth: 10, xmlTagChars: 8, xmlAttributes: 10, chunkBytes: 2 })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+      let text = "";
+      await parseXml(file, "xl/test.xml", () => {}, value => { text += value; }, undefined, { xmlDepth: 10, xmlTagChars: 64, xmlAttributes: 10 });
+      expect(text).toBe("A");
+    } finally { file.zip.close(); }
+  });
   it.each([
     ['<root><a><b/></a></root>', { xmlDepth: 2, xmlTagChars: 100, xmlAttributes: 10 }],
     ['<root a="1" b="2"/>', { xmlDepth: 10, xmlTagChars: 100, xmlAttributes: 1 }],

@@ -1643,7 +1643,7 @@ R229: 저장·미리보기 JSON은 기존 실제 바이트 1,048,576과 10초 �
 
 허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 옵션 주문 개수, 낱개 수량은 구성이 정확히1개일 때 그 주문 개수×구성 수량이다. 구성0개는 필수/선택/미사용 모두 MAPPING_INCOMPLETE로 해당 주문만 제외한다. 구성2개 이상은 선택 낱개 수량 셀만 비우고 필수이면 그 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외로 제외한다. 나머지 유효 주문은 보낸다. 임의 합산/자유 수식은 없다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
 
-공급처 품목명은 판매 옵션+공급처의 별도 확인값이다. SKU code/name과 동기화하지 않고 공급처 변경 시 옛 공급처 명칭을 가져오지 않는다. GET은 미입력에 null/확인 시각null, PUT은 공백 아닌 itemName과 **옵션 root** CAS로 현재 실효 공급처/구성 전제를 검사한다. 실제 변경은 option→product/listing root에 전파한다. 같은 이름 재저장은 무변경이다. SKU 이름/“x n” 추천은 기획의 제안 범위라 자동 저장·생성 시 대체하지 않는다. 삭제/비우기 정책은 추가하지 않는다.
+공급처 품목명은 판매 옵션+공급처의 별도 확인값이다. SKU code/name과 동기화하지 않고 공급처 변경 시 옛 공급처 명칭을 가져오지 않는다. GET은 미입력에 null/확인 시각null, PUT은 공백 아닌 itemName과 **옵션 root** CAS로 현재 실효 공급처를 검사한다. 옵션에 공급처 재정의가 있으면 재정의, 없으면 상품 기본을 사용하며 요청 공급처와 다를 때만409다. 실제 변경은 option→product/listing root에 전파한다. 같은 이름 재저장은 무변경이다. SKU 이름/“x n” 추천은 기획의 제안 범위라 자동 저장·생성 시 대체하지 않는다. 삭제/비우기 정책은 추가하지 않는다.
 
 저장 body는 `definition`과 `confirmed:true`다. `SupplierTemplateDraft`는 불완전 연결을 편집/미리보기할 수 있고 `SupplierTemplateDefinition`만 저장한다. 저장된 칸은 required+blank 금지, constant는 required 여부와 무관하게 공백 아닌 문자열 필수, 그 밖 binding의 constantValue는null이다. purchase_order_date는 네 dateDisplay 중 하나 필수, 다른 binding은null이다. 키 누락/알 수 없는 키·숫자 강제변환은 모든 깊이에서 거부한다. 열 position=배열 위치(1부터), 최소 한 머리글은 공백이 아니며 숨긴 열도 위치를 차지한다. 원 열 순서·머리글·서식은 정제 구조대로 보존하고 편집은 연결·필수·고정값·허용 날짜를 대상으로 한다.
 
