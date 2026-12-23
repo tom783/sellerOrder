@@ -555,7 +555,7 @@ export interface components {
             lockedAt: string | null;
             expiresAt: string | null;
             /**
-             * @description file_delivery_required는 직접 파일 전달 대기, delivery_failed는 실제 연결 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 활성 연결의 실제 게시 실패다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
@@ -590,7 +590,7 @@ export interface components {
             previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
             /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
             frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
-        } & (unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
         /**

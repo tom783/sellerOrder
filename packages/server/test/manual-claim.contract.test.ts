@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import type { FormatsPlugin } from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -235,5 +237,54 @@ describe("병합 DB §23의 전달 이력과 표시", () => {
     expect(op.description).toContain("전송이 중간에 끊겨도 받은 것으로 본다");
     expect(op.description).toContain("동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만");
     expect(api["x-manual-handoff-contract"].unresolved).toEqual(expect.arrayContaining([expect.stringContaining("R237 새 파일의 받는 사람 주소"), expect.stringContaining("게시가 최종 실패한 차수의 직접 전달")]));
+  });
+});
+
+describe("직접 전달 자격과 오류 회귀", () => {
+  it("자격은 전이 전에 검사하며 두 쓰기가 같은 계약을 사용한다", () => {
+    const rule = api["x-manual-handoff-contract"].eligibility;
+    expect(rule.beforeFreeze).toEqual({ allowed: "no_active_connection", rejected: ["self", "active_connection"], rejectionStatus: 409, rejectionCode: "INVALID_TRANSITION" });
+    expect(rule.afterFreeze).toEqual({ allowed: ["manual_snapshot", "trade_link_snapshot_inactive"], rejected: ["self", "trade_link_snapshot_active"], rejectionStatus: 409, rejectionCode: "INVALID_TRANSITION" });
+    expect(rule.checkedBefore).toEqual(["close_batch", "state_transition"]);
+    for (const path of ["/batches/{batchId}/handoff-file", "/batches/{batchId}/delivered"]) expect(api.paths[path].post["x-handoff-eligibility"]).toBe("#/x-manual-handoff-contract/eligibility");
+    expect(api["x-manual-handoff-contract"].reasonPresentation).toEqual({ manual_handoff: "file_delivery_required", link_inactive: "file_delivery_required", post_failed: "delivery_failed" });
+  });
+  it("파일 판·실패 복구·명령 응답의 기계 판독 계약을 제공한다", () => {
+    const post = api.paths["/batches/{batchId}/handoff-file"].post;
+    expect(post["x-error-codes"]["409"]).toContain("INVALID_TRANSITION");
+    expect(post["x-error-codes"]["410"]).toContain("FILE_EXPIRED");
+    expect(post["x-error-codes"]["503"]).toContain("TEMPORARILY_UNAVAILABLE");
+    expect(post.responses["410"]).toBeDefined();
+    expect(post.responses["200"].headers["X-File-Id"]).toMatchObject({ required: true, schema: { $ref: "#/components/schemas/BasicOrderFileId" } });
+    expect(api.components.schemas.BasicOrderFileId.description).toContain("batch_handoff_files.id");
+    expect(api["x-manual-handoff-contract"].fileAccess.replayChecks).toEqual(["current_file", "retention"]);
+    expect(api["x-manual-handoff-contract"].fileAccess.existingCurrent).toBe("reuse_current_and_append_download");
+    expect(api["x-manual-handoff-contract"].fileCreationFailure).toEqual({ status: 503, code: "TEMPORARILY_UNAVAILABLE", sameKey: "resume_without_duplicate_transition_or_file" });
+    expect(post["x-state-transitions"].map((x: { id: string }) => x.id)).toEqual(["TRN-PO-01", "TRN-PO-02", "TRN-PO-03", "TRN-PO-04", "TRN-PO-07"]);
+    const resolution = api.paths["/batches/{batchId}/handoff-resolution"].post;
+    expect(resolution["x-error-codes"]["422"]).toEqual(["VALIDATION_FAILED"]);
+    for (const code of ["410", "412", "422"]) expect(resolution.responses[code]).toBeDefined();
+    expect(resolution["x-state-transitions"].map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining(["TRN-PO-17", "TRN-PO-33", "TRN-PO-34", "TRN-ORD-05", "TRN-ORD-08", "TRN-CAN-23"]));
+    expect(api.paths["/batches/{batchId}/delivered"].post["x-error-codes"]["409"]).toContain("CLAIM_OPEN");
+    expect(api.paths["/batches/{batchId}/retry"].post["x-error-codes"]["409"]).toContain("INVALID_TRANSITION");
+    expect(api.paths["/claims/{claimId}/manual-message"].get.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    expect(api.components.schemas.ClaimManualMessage["x-content-contract"]).toEqual({ cancellationFields: ["store_name", "order_number", "product", "quantity"], returnFields: ["store_name", "order_number", "product", "quantity", "standardized_reason", "collection_tracking"], allowedStates: ["판매자전달대기", "판매자회수안내대기"], excluded: ["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"] });
+    expect(api["x-manual-handoff-contract"].fileAccess.replay).toContain("mutation_revision은 변하지 않는다");
+    expect(api.paths["/files/{fileId}/content"].get.description).toContain("발주 파일은 이 일반 파일 경로에서 제공하지 않는다");
+  });
+  it("실제 Batch 스키마는 취소·열림의 전달 표시와 실패·직접 전달 동시 표시를 거부한다", () => {
+    const validator = new Ajv2020({ strict: false });
+    (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(validator); validator.addFormat("binary", true);
+    validator.addSchema({ ...api, $id: "https://sellerorder.invalid/batch" });
+    const check = (value: unknown) => validator.validate("https://sellerorder.invalid/batch#/components/schemas/Batch", value);
+    const handoff = { currentFileId: "file", cancelledOrderCount: 0, requiresDecision: false, canMarkDelivered: true, kind: "file_delivery_required", dueAt: "2026-12-24T07:00:00Z", urgentAt: "2026-12-24T06:30:00Z" };
+    const batch = { id: "batch", revision: 1, supplierId: "supplier", supplierName: "공급처", scheduledAt: "2026-12-24T07:00:00Z", state: "전달실패", channel: "manual", includedCount: 2, excludedCount: 0, lines: [], confirmationDueAt: null, deliveredAt: null, confirmedAt: null, lockedAt: null, expiresAt: null, previewFileId: null, deliveryEvidence: null, previewBatchRevision: null, manualHandoff: handoff, deliveryPresentation: "file_delivery_required" };
+    expect(check(batch), JSON.stringify(validator.errors)).toBe(true);
+    expect(check({ ...batch, state: "차수열림" })).toBe(false);
+    expect(check({ ...batch, state: "취소됨" })).toBe(false);
+    expect(check({ ...batch, deliveryPresentation: "delivery_failed" })).toBe(false);
+    const { manualHandoff: removed, ...failure } = batch;
+    expect(removed).toEqual(handoff);
+    expect(check({ ...failure, deliveryPresentation: "delivery_failed" })).toBe(true);
   });
 });
