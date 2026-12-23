@@ -824,7 +824,7 @@ FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초�
 | 허가·임대·RunnerCommand·human_checks | 실행/확인 권한 만료와 감사 행 정리는 다름. permit의 expires_at/confirmation_until·command.not_after·human_check.expires_at을 DB 시각으로 검사 | 만료 후 권한 재생 금지. 미확인 외부 효과/명령 dedup 기록은 TTL만으로 제거하지 않음. 사람 확인 evidence는 원 주문 가림 시계, 비민감 사건은 DR-010 정책과 연결 | C-02·04·BR-003·009 |
 | AI 인수·제출 metadata | task의 대기/제안 7일 본문 정리를 연장하지 않음. claim은 task보다 늦게 유효할 수 없음 | 만료 시 redacted_input/후보 표시 snapshot/validated_proposal 제거, 토큰 hash 사용 중지. 비민감 task/세대/거절 사실만 감사, 거절 AI 원문 미보관 | C-03·TRN-AI-05·06 |
 | share_attempt·공유 관련 파일 | 발급 유효기간은 파일/portal grant의 현재 권한 안에서 서버가 제한하며 정확 시도 TTL은 API 수렴 대상 | 만료·대체 시 현재 업무 반영 금지. 메시지/링크에 PII·원 capability 비저장, 파일은 다중 주문 최솟값 가림/카톡 임시본 즉시 삭제. 내려받음/보냄 사실은 비민감 감사로 유지 | C-04·BR-009·DEC-029 |
-| Web Push 구독 | 동의 후 사용, 삭제/회수/공급자 무효 응답/서버 종료(키 종료·유출·소실, 복원, 계정 종료) 후 전달 중지·민감 구독값 제거. 401·403과 일시적인 KMS 오류는 값을 보존(§21.4). 새 정기 보존 기간 없음 | 구독을 지워도 notifications/업무 예외를 지우지 않음. notification_deliveries에는 비민감 대상 참조만 남기고 비밀값을 복제하지 않음. PC 알림 30일은 구독 수명이 아님 | C-04·DEC-017 |
+| Web Push 구독 | 동의 후 사용, 삭제/회수/공급자 무효 응답/서버 종료(키 종료·유출·소실, 복원, 로그아웃, 계정 종료) 후 전달 중지·민감 구독값 제거. 401·403과 일시적인 KMS 오류는 값을 보존(§21.4). 새 정기 보존 기간 없음 | 구독을 지워도 notifications/업무 예외를 지우지 않음. notification_deliveries에는 비민감 대상 참조만 남기고 비밀값을 복제하지 않음. PC 알림 30일은 구독 수명이 아님 | C-04·DEC-017 |
 | 공개 주문서·공개 제출 | form의 명시 만료/회수 시 접근 차단, 기본 만료는 정책 미정. 접수 이후는 이번 intakes/주문 보존 시계 | 선택 상품 목록·제목·capability hash와 수취인 입력을 분리. form 만료가 접수/PII 삭제를 뜻하지 않고, 생성+7일 자동 폐기가 form의 기본 TTL을 정하지 않음 | C-04·BR-013·FR-015·DEC-035 |
 | 카카오 식별자·닉네임·동의·세션·OIDC 거래 | 종료 접수 시 모든 세션/거래/제한 receipt 재생 차단. OIDC state/nonce·쿠키 hash는 발급/만료/소비 lifecycle, 정확 TTL은 새로 정하지 않음 | 동의 agree/decline/withdraw·세 판/값·서버 시각 이력과 비민감 거래 실패만. source session/receipt FK의 replay/감사 필요 기간을 확인한 후 정리, 평문 자격 미보관. BR-009/기존 정책 외 보존 확대 없음 | B1·B2·M4 |
 | 백업/PITR·객체 버전·수동 snapshot | PII 가림/폐기 PII 파기·5년 기록 파기·탈퇴 전체 파기의 **각 원래 기준 기한+7일 이내** 잔존 종료. 새 백업/복원/복사로 재기산 금지 | 구글 클라우드로 재설계 중인 인프라(T277-20)의 백업 보존 설정으로 충족, 특정 기능명에 종속하지 않음. DB·PITR 로그·객체 모든 버전/복제·snapshot/export/임시본 포함, 실제 복원 뒤 §9.4 수행 | BR-009·DEC-035·R31·GAP-07 |
@@ -3130,7 +3130,7 @@ White_Space와 Default_Ignorable_Code_Point는 2026-12-23에 Unicode **18.0.0**�
 
 켜진 상품별 스케줄이 하나도 없던 공급처에 처음 하나가 켜질 때 묻는다(SCR-01, PR #145). 모두 껐다가 다시 켜는 때와 상품의 공급처를 바꿔 처음 켜지는 때도 같다. 이미 켜진 공급처의 시각 변경이나 상품 추가 때는 묻지 않는다. 자체 출고(`suppliers.kind='self'`)도 묻지 않는다. 사업자명이 없으면 그 저장 전체를 되돌려 스케줄이 켜지지 않는다.
 
-켜진 스케줄이 하나라도 있는 자체 출고 공급처를 외부로 바꿀 때도 묻는다. 넣지 않고 닫으면 종류와 스케줄은 그대로다. 켜진 스케줄이 없으면 이때 묻지 않고 첫 스케줄을 켤 때 묻는다. 외부를 자체 출고로 바꿀 때는 묻지 않는다. 이 규칙은 기획 답이며 SERVICE_SPEC 반영 예정이다(원장 T236-106 ④).
+켜진 스케줄이 하나라도 있는 자체 출고 공급처를 외부로 바꿀 때도 묻는다. 넣지 않고 닫으면 종류와 스케줄은 그대로다. 켜진 스케줄이 없으면 이때 묻지 않고 첫 스케줄을 켤 때 묻는다. 외부를 자체 출고로 바꿀 때는 묻지 않는다. 근거는 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "예약된 발주는 보내는 시각에 막지 않는다"다(PR #150).
 
 그래서 판정은 하나다. **"외부 발주 켜짐" = `kind`가 `self`가 아니고, 켜진 스케줄이 하나라도 있음.** 저장 전에 거짓이고 저장 뒤에 참이면 묻는다. 처음 켜기, 다시 켜기, 상품의 공급처 변경, 종류 변경, 종류와 스케줄을 한 저장에서 함께 바꾸는 경우가 모두 이 판정으로 갈린다. `kind`의 값은 `supplier`, `self`, `3pl`이고 NULL이 없다(`suppliers_kind_check`). `3pl`도 `self`가 아니므로 외부로 본다. **기획 확인 필요:** 기획 답은 "외부"라고만 해서 `3pl`에도 사업자명을 묻는지는 따로 확인한다.
 
@@ -3179,7 +3179,7 @@ AND EXISTS (
 
 ## 21. 웹 푸시 구독 키 판·암호화·발송 시도 (T277-123)
 
-이 절은 계약만 정한다. migration·schema·코드는 바꾸지 않았다. 이 절에 적은 SQL은 일회용 PostgreSQL 17.12에서 실제 migration 16개를 적용한 위에 새 열을 더해 돌려 봤다. 결과와 한계는 [PR #149](https://github.com/tom783/sellerOrder/pull/149) 본문에 있다. 새 함수와 권한 변경은 아직 없어 시험하지 않았고, 경합은 유출 종료와 등록이 겹치는 한 가지만 봤다. 새 열·함수의 이름은 후속 migration의 제안이다. "제안값"이라고 쓴 숫자는 정해지지 않았다. 웹 푸시 운영 개방과 자동 재시도는 여전히 닫혀 있다([INFRA §11](INFRA.md#11-배포-전-확인할-증거문서-검증)의 T277-110 조건).
+이 절은 계약만 정한다. migration·schema·코드는 바꾸지 않았다. 이 절에 적은 SQL은 일회용 PostgreSQL 17.12에서 실제 migration 16개를 적용한 위에 새 열을 더해 돌려 봤다. 결과와 한계는 [PR #149](https://github.com/tom783/sellerOrder/pull/149) 본문에 있다. 새 함수와 권한 변경은 아직 없어 시험하지 않았고, 경합은 유출 표시와 등록이 겹치는 경우만 봤다. 새 열·함수의 이름은 후속 migration의 제안이다. "제안값"이라고 쓴 숫자는 정해지지 않았다. 웹 푸시 운영 개방과 자동 재시도는 여전히 닫혀 있다([INFRA §11](INFRA.md#11-배포-전-확인할-증거문서-검증)의 T277-110 조건).
 
 ### 21.1 입력과 고른 안
 
@@ -3211,14 +3211,14 @@ AND EXISTS (
 | `key_reference` | text NULL, 길이 1 이상 | 저장 암호화 키의 불변 버전 참조. `supplier_contacts.key_reference`([g09 SQL](../../packages/db/migrations/20261214021000_g09_core.sql) 35행)와 같은 이름·형식 |
 | `encrypted_data_key` | bytea NULL, 1바이트 이상 | KMS로 감싼 데이터 키. 행마다 하나 |
 | `value_digest` | bytea NULL, 정확히 32바이트 | 같은 값의 재등록인지 KMS 없이 비교하는 해시(§21.5). 유효한 동안만 둔다 |
-| `server_ended_at`, `server_end_reason` | timestamptz NULL, text NULL. 둘 다 있거나 둘 다 없음 | 서버가 끝낸 때와 이유. 이유: `vapid_key_retired` · `vapid_key_compromised` · `vapid_key_unknown` · `encryption_key_lost` · `subscription_values_compromised` · `restored` · `replaced` · `account_closed` |
+| `server_ended_at`, `server_end_reason` | timestamptz NULL, text NULL. 둘 다 있거나 둘 다 없음 | 서버가 끝낸 때와 이유. 이유: `vapid_key_retired` · `vapid_key_compromised` · `vapid_key_unknown` · `encryption_key_lost` · `subscription_values_compromised` · `restored` · `replaced` · `signed_out` · `account_closed` |
 | `device_type` | CHECK를 `pc`·`mobile`로 넓힘 | DB가 받을 수 있게만 한다. API 개방은 따로다(§21.9) |
 
 끝난 이유는 세 갈래로 나누어 섞지 않는다.
 
-- `revoked_at`: 사용자가 해제했다.
+- `revoked_at`: 사용자가 알림을 껐다. 로그아웃과 계정 전환은 알림을 끈 것이 아니므로 여기에 적지 않는다.
 - `provider_invalidated_at`: 푸시 서비스가 404, 또는 그 공급자 문서가 구독 만료·삭제라고 밝힌 410으로 답했다.
-- `server_ended_at`: 그 밖에 우리 서버가 끝냈다.
+- `server_ended_at`: 그 밖에 우리 서버가 끝냈다. 로그아웃·계정 전환(`signed_out`)도 여기에 속한다.
 
 **유효한 구독**은 세 시각이 모두 NULL인 행이다. 한 번 끝난 구독은 되살리지 않는다. 다시 등록하면 새 행이 생긴다.
 
@@ -3282,7 +3282,8 @@ FROM desktop_push_subscriptions s GROUP BY s.vapid_public_key;
 | 암호화 키 영구 소실 | 발송을 먼저 닫고 `encryption_key_lost`로 끝냄 | 삭제 | 같은 endpoint 가능 | `cancelled`(`subscription_closed`) |
 | 저장 암호화 키 또는 구독 값의 유출 | 발송을 먼저 닫고, 영향받은 유효 구독을 `subscription_values_compromised`로 끝냄(아래 "유출 처리") | 삭제 | **새 구독**. 같은 endpoint는 거부한다. 받으면 유출된 값이 그대로 살아난다 | `cancelled`(`subscription_closed`) |
 | DB 복원 | 발송을 먼저 닫고 유효 구독을 모두 `restored`로 끝냄. 백업 뒤에 유출된 구독은 `subscription_values_compromised`(§21.8) | 삭제 | `restored`는 같은 endpoint 가능. 유출은 **새 구독** | `cancelled`(`restored`). `sending`은 `unknown`(`restored`). 이미 `unknown`이던 행은 그대로 |
-| 사용자 해제 | `revoked_at` 기록 | 삭제 | 사용자가 다시 켤 때만. 브라우저 구독이 남아 있으면 같은 endpoint 가능 | `cancelled`(`subscription_closed`) |
+| 로그아웃·계정 전환 | `signed_out`으로 끝냄 | 삭제 | 브라우저 구독도 해지하므로 **새 구독** | `cancelled`(`subscription_closed`) |
+| 사용자가 알림을 끔 | `revoked_at` 기록 | 삭제 | 사용자가 다시 켤 때만. 브라우저 구독이 남아 있으면 같은 endpoint 가능 | `cancelled`(`subscription_closed`) |
 | 같은 endpoint를 다른 값으로 재등록 | 옛 행을 `replaced`로 끝내고 새 행 추가 | 옛 행만 삭제 | 새 행이 대신함 | 옛 행의 것은 `cancelled`(`subscription_closed`) |
 | 계정 종료 | `account_closed`로 끝냄 | 삭제 | 해당 없음 | `cancelled`(`subscription_closed`) |
 
@@ -3291,18 +3292,40 @@ FROM desktop_push_subscriptions s GROUP BY s.vapid_public_key;
 
 **유출 처리(인프라 R202)**
 
-- **범위:** 저장 암호화 키가 유출됐거나 범위를 가를 근거가 없으면 그 환경의 유효 구독 전부다. 개별 유출이 입증되면 그 구독만이다. 그 구독이 이미 끝난 행이어도 같은 endpoint가 다시 등록되지 않도록 유출 이유를 적고, `revoked_at` 같은 기존 종료 시각은 그대로 둔다(DB 제안).
+- **범위:** 저장 암호화 키가 유출됐거나 범위를 가를 근거가 없으면 그 환경의 유효 구독 전부다. 개별 유출이 입증되면 그 구독과, 같은 `endpoint_hash`의 유효 구독이다. 그 구독이 이미 끝난 행이어도 같은 endpoint가 다시 등록되지 않도록 유출 이유를 적고, `revoked_at` 같은 기존 종료 시각은 그대로 둔다(DB 제안).
 - **순서:** 발송 차단 → 유출 이유로 종료 → 암호 다섯 열과 `value_digest` 삭제 → 대기 발송 취소. 이미 시작한 건은 결과 불명으로 남을 수 있고 그대로 둔다. 전체 유출이면 등록도 닫는 것을 제안한다. 새 저장 암호화 키로 바꾸기 전에 받은 등록은 유출된 키로 다시 암호화되기 때문이다.
-- **재등록 차단:** 부분 UNIQUE는 끝난 행과 같은 endpoint의 새 행을 허용하므로 막지 못한다. 등록할 때 유출로 끝난 행이 있는지 먼저 확인하고, 새 행을 넣은 뒤 같은 transaction에서 한 번 더 확인한다(§21.6). 같은 브라우저에서 다른 계정으로 등록하면 RLS 때문에 앞 판매자의 행이 보이지 않으므로, 판매자를 넘어 참·거짓만 돌려주는 함수를 쓴다(§21.8).
+- **재등록 차단:** 부분 UNIQUE는 끝난 행과 같은 endpoint의 새 행을 허용하므로 막지 못한다. 등록할 때 유출로 끝난 행이 있는지 확인한다(§21.6). 등록과 유출 표시는 같은 `endpoint_hash`의 transaction advisory lock을 먼저 잡아 한 줄로 선다. 이미 끝난 행에 유출 이유를 적는 동안에는 유효 행이 없어 부분 UNIQUE가 등록을 기다리게 하지 못하기 때문이다. 유출 표시가 먼저면 등록이 거부되고, 등록이 먼저면 새로 생긴 유효 행을 유출 표시가 끝낸다. 같은 브라우저에서 다른 계정으로 등록하면 RLS 때문에 앞 판매자의 행이 보이지 않으므로, 판매자를 넘어 참·거짓만 돌려주는 함수를 쓴다(§21.8).
 - **행을 지울 수 있는 때(DB 제안):** 유출로 끝난 행은 그 `vapid_public_key`가 새 구독에 더는 허용되지 않을 때까지 지우지 않는다. 먼저 지우면 오래 방문하지 않은 브라우저가 유출된 endpoint를 다시 등록할 수 있다. 허용이 끝난 뒤에는 옛 키로 만든 구독이 공개키 확인에서 거부된다. 공개키가 NULL인 행은 종료할 때 허용하던 키가 모두 빠질 때까지 둔다.
 - **VAPID 키(권고):** 전체 유출이면 VAPID 키도 함께 바꾼다. 행이 지워지거나 복원으로 사라져도 옛 구독의 재등록이 막힌다.
 
-**자동 재등록의 경계(제안, 정책 확정 아님. 풀스택 R201 반영).** 자동 등록은 네 조건이 모두 맞을 때만 한다.
+유출 표시는 owner로 아래 SQL을 READ COMMITTED의 한 transaction에서 실행한다. `:compromised_ids`는 구독 ID의 uuid 배열이다. 여러 건이면 해시 순서로 잠근다. 잠금과 확인은 다른 문장이어야 앞 transaction의 커밋이 보인다.
+
+```sql
+SELECT pg_advisory_xact_lock(hashtextextended('sellerOrder.push-endpoint:' || h.endpoint_hash, 0))
+  FROM (SELECT DISTINCT endpoint_hash FROM desktop_push_subscriptions
+         WHERE id = ANY (:compromised_ids) ORDER BY endpoint_hash) h;
+UPDATE desktop_push_subscriptions
+   SET encrypted_endpoint = NULL, encrypted_p256dh = NULL, encrypted_auth = NULL,
+       encrypted_data_key = NULL, key_reference = NULL, value_digest = NULL,
+       server_ended_at = coalesce(server_ended_at, clock_timestamp()),
+       server_end_reason = 'subscription_values_compromised', updated_at = clock_timestamp()
+ WHERE id = ANY (:compromised_ids)
+    OR (revoked_at IS NULL AND provider_invalidated_at IS NULL AND server_ended_at IS NULL
+        AND endpoint_hash IN (SELECT endpoint_hash FROM desktop_push_subscriptions WHERE id = ANY (:compromised_ids)));
+UPDATE notification_deliveries d
+   SET state = 'cancelled', failure_code = 'subscription_closed', updated_at = clock_timestamp()
+  FROM desktop_push_subscriptions s
+ WHERE s.seller_id = d.seller_id AND s.id = d.subscription_id
+   AND s.server_end_reason = 'subscription_values_compromised' AND d.state IN ('waiting', 'retry_wait');
+```
+
+해시가 우연히 겹치면 서로 다른 endpoint가 잠깐 기다릴 뿐 결과는 달라지지 않는다.
+
+**자동 재등록의 경계(DB 제안, 기획 확인 전).** 자동 등록은 세 조건이 모두 맞을 때만 한다.
 
 1. 로그인한 계정이 그 구독의 계정과 같다.
-2. 앱의 알림 설정이 켜져 있다.
-3. 브라우저 알림 권한이 `granted`다.
-4. 그 endpoint의 **가장 최근 행이 "서버가 끝냄"**이다. `server_ended_at`이 있고 `revoked_at`이 없는 행을 말한다. 사용자가 끈 행이거나 행이 없으면 자동으로 등록하지 않는다. 그래서 행을 정리한 뒤에도 알림이 저절로 다시 켜지지 않는다. 대가로, 서버가 끝낸 행까지 정리되면 사용자가 직접 켜야 한다. 새 표나 설치 ID는 만들지 않는다.
+2. 브라우저 알림 권한이 `granted`다.
+3. 그 endpoint의 **가장 최근 행이 끝났고 `revoked_at`이 없다.** "켜 둔 상태"는 이 뜻이며 따로 저장하는 설정값은 없다. 사용자가 끈 행이거나 행이 없으면 자동으로 등록하지 않는다. 그래서 행을 정리한 뒤에도 알림이 저절로 다시 켜지지 않는다. 대가로, 끝난 행까지 정리되면 사용자가 직접 켜야 한다. 새 표나 설치 ID는 만들지 않는다.
 
 화면이 읽는 값은 네 가지다. 자기 판매자·사용자의 행에서 `endpoint_hash`가 같은 것만 본다. 유효 행이 있으면 그 행을, 없으면 `created_at`이 가장 늦은 행을 쓴다.
 
@@ -3310,11 +3333,19 @@ FROM desktop_push_subscriptions s GROUP BY s.vapid_public_key;
 | --- | --- | --- |
 | `active` | 유효 | 필요 없음 |
 | `disabled` | `revoked_at` 있음(다른 종료 시각이 함께 있어도) | 안 함 |
-| `needs_resubscribe` | `revoked_at` 없이 `server_ended_at` 또는 `provider_invalidated_at` 있음 | `server_ended_at`이 있을 때만. 푸시 서비스의 무효만 있으면 사용자에게 다시 켜도록 안내 |
+| `needs_resubscribe` | `revoked_at` 없이 `server_ended_at` 또는 `provider_invalidated_at` 있음 | 함. 아래 표의 예외가 먼저다 |
 | `not_registered` | 행 없음. 다른 계정이 쓰는 endpoint여도 구분해 알리지 않음 | 안 함 |
 
+`needs_resubscribe` 가운데 따로 정할 세 가지다. **모두 기획 확인 전이다.**
+
+| 끝난 이유 | 제안 | 까닭 |
+| --- | --- | --- |
+| 푸시 서비스의 무효(404·명시된 410) | 자동 등록. 새 구독이 필요 | 사용자가 끈 것이 아님 |
+| `restored` | 자동 등록 대신 한 번 물음 | 백업 뒤의 해제 기록이 사라져 사용자가 끈 구독도 `restored`로 보임. 끌 때 그 기기의 브라우저 구독도 해지하면 되살아날 것이 없지만, 다른 기기에서 끈 구독은 되살아날 수 있음 |
+| `signed_out` | 제안 없음. 정해지기 전에는 자동으로 켜지 않음 | 같은 계정이 다시 로그인했을 때 켤지는 기획이 정함. 켜기로 해도 브라우저 쪽 기억이 필요함(§21.6) |
+
 - **새 구독이 필요한 경우:** 새 endpoint에는 행이 없다. 그래서 브라우저 구독을 해지하기 전에 옛 endpoint로 먼저 판단하고, 해지와 새 등록을 이어서 한다. 중간에 끊기면 `not_registered`가 되어 사용자가 직접 켜야 한다.
-- **이 규칙으로 풀 수 없는 경우:** 브라우저가 구독을 스스로 잃으면(사이트 데이터 삭제, 푸시 서비스의 만료 등) 물어볼 endpoint가 없어 `not_registered`가 된다. 또 복원하면 백업 뒤의 해제 기록이 사라져 사용자가 끈 구독도 `restored`로 보인다. 해제할 때 그 기기의 브라우저 구독도 해지하면 되살아날 것이 없지만, 다른 기기에서 해제한 구독은 자동으로 되살아날 수 있다. 그래서 `restored`는 자동 등록 대신 한 번 묻는 것을 제안한다.
+- **이 규칙으로 풀 수 없는 경우:** 브라우저가 구독을 스스로 잃으면(사이트 데이터 삭제, 푸시 서비스의 만료 등) 물어볼 endpoint가 없어 `not_registered`가 된다.
 
 **401·403 뒤의 발송 중지는 DB에 저장하지 않는다.** worker가 재시작하면 그 키로 한 건을 다시 보내 보고, 또 거절되면 그 건이 `blocked`가 되고 다시 멈춘다. 거절된 메시지는 사용자에게 보이지 않고, 원인이 풀렸다면 저절로 재개되므로 받아들인다. 계속 닫아 두는 것은 발송 스위치(T277-121)의 몫이다.
 
@@ -3379,14 +3410,22 @@ FROM desktop_push_subscriptions s GROUP BY s.vapid_public_key;
 2. worker가 목적지 허용 목록과 공개키를 확인한다. 이어서 **재등록 판정보다 먼저** `so_push_endpoint_compromised(endpoint_hash)`로 유출로 끝난 endpoint인지 확인한다. 참이면 거부하고, 브라우저 구독을 해지한 뒤 새 endpoint로 등록하게 한다(§21.4).
 3. 같은 endpoint의 유효 행이 있으면 그 행을 잠그고 동의·유효 상태·`value_digest`를 확인한다. KMS는 부르지 않는다. 받은 값으로 계산한 해시와 같으면 그 **기존 ID를 그대로 돌려주고 끝낸다.** 화면이 열릴 때마다 다시 등록해도 행이 늘거나 대기 발송이 취소되지 않는다.
 4. 새로 저장해야 하면 **worker가 새 구독 ID를 먼저 만든다.** ID가 AAD에 들어가므로 DB 기본값으로 만들 수 없다. 옛 ID는 다시 쓰지 않는다. 그 ID로 암호화한다. 3단계의 짧은 transaction은 이미 닫혔고, KMS 호출 중에는 transaction을 열어 두지 않는다.
-5. 한 transaction에서 현재 인증을 다시 확인하고, 3단계에서 본 유효 행을 다시 잠가 동의·유효 상태·해시가 그대로인지 본다. 달라졌으면 2단계부터 다시 한다. 값이 다른 옛 행은 `replaced`로 끝내고 새 행을 넣는다. **넣은 뒤 유출 여부를 다시 확인하고**, 참이면 모두 되돌리고 거부한다. 같은 endpoint의 유효 행을 유출로 끝내는 중이면 INSERT가 부분 UNIQUE에서 그 커밋을 기다리므로, READ COMMITTED의 다음 질의에서 그 종료가 보인다. 멱등 receipt에는 구독 ID만 남긴다.
-6. `push_subscription_active_once`의 23505가 나면 되돌린 뒤, 새 transaction에서 자기 판매자·사용자의 유효 행을 같은 `endpoint_hash`로 다시 읽는다.
-   - **보이면 자기 행과의 충돌**(동시 등록)이다. 2단계부터 다시 한다.
-   - **보이지 않으면 남의 행과의 충돌**로 다룬다. 브라우저 구독을 새로 만들라고만 답하고 다른 계정이 있다는 사실은 알리지 않는다. 유출로 거부할 때와 같은 답을 쓴다. 그사이 자기 행이 끝난 드문 경우도 여기에 들어오지만 새 구독을 만들면 풀린다.
+5. READ COMMITTED의 한 transaction에서 아래 순서로 저장한다.
+   1. 현재 인증을 다시 확인한다.
+   2. 그 `endpoint_hash`의 advisory lock을 잡는다(§21.4의 SQL과 같은 키).
+   3. 다음 문장에서 유출 여부를 다시 확인한다. 참이면 2단계처럼 거부한다.
+   4. 자기 유효 행을 다시 읽고 잠근다. 3단계에서 본 것과 행·동의·유효 상태·해시가 다르면(없던 행이 생긴 것도 포함) 되돌리고 2단계부터 다시 한다.
+   5. 값이 다른 옛 행은 `replaced`로 끝내고 새 행을 넣는다. 멱등 receipt에는 구독 ID만 남긴다.
+6. `push_subscription_active_once`의 23505는 **남의 행과의 충돌**이다. 자기 행과의 동시 등록은 5단계의 잠금과 다시 읽기에서 먼저 걸러진다. 브라우저 구독을 새로 만들라고만 답하고 다른 계정이 있다는 사실은 알리지 않는다. 유출로 거부할 때와 같은 답을 쓴다.
 
-해제는 KMS가 필요 없으므로 web이 `so_push_subscription_revoke`를 부른다. 함수가 자기 구독인지 확인하고 `revoked_at` 기록, 암호 값 삭제, 대기 발송 취소를 함께 한다. 이미 사용자가 해제한 구독이면 바꾸지 않고 성공으로 답한다. 서버나 푸시 서비스가 끝낸 구독이면 `revoked_at`만 더 적는다. 적지 않으면 사용자가 껐는데도 다음 방문 때 자동으로 다시 등록된다.
+해제는 KMS가 필요 없으므로 web이 `so_push_subscription_revoke(구독 ID, 이유)`를 부른다. 이유는 둘 중 하나이고, 함수가 자기 구독인지 확인한 뒤 종료 기록, 암호 값 삭제, 대기 발송 취소를 함께 한다.
 
-로그아웃과 계정 전환 때는 화면이 서버 구독을 해제하고 브라우저 구독도 해지한다(풀스택 R201). 서버 해제가 실패해도 옛 행이 유효하게 남아 있어 새 계정은 그 endpoint를 쓰지 못한다.
+| 이유 | 유효한 구독 | 이미 끝난 구독 |
+| --- | --- | --- |
+| `user_disabled`(알림 끄기) | `revoked_at` 기록 | `revoked_at`이 없으면 그것만 더 적음. 적지 않으면 껐는데도 다음 방문 때 자동으로 다시 등록될 수 있음 |
+| `signed_out`(로그아웃·계정 전환) | `server_ended_at`과 `signed_out` 기록 | 바꾸지 않고 성공 |
+
+로그아웃과 계정 전환 때는 화면이 서버 구독을 끝내고 브라우저 구독도 해지한다(풀스택 R201). 서버 쪽이 실패해도 옛 행이 유효하게 남아 있어 새 계정은 그 endpoint를 쓰지 못한다. 브라우저 구독을 해지하면 endpoint가 없어지므로, 같은 계정이 다시 로그인해도 서버 행만으로는 되살릴 수 없다. 브라우저에 "이 계정은 켜 둠"을 기억하는 방법은 풀스택이 정한다.
 
 ### 21.7 발송 시도 기록
 
@@ -3468,7 +3507,7 @@ CHECK는 결과가 NULL이면 통과시키므로 비교에 쓰는 열은 `IS NOT
 3. **결과** `so_push_attempt_finish(발송 ID, 시도 번호, 결과, 상태 코드, 다음 시각)`: `attempt_count = 시도 번호 AND state IN ('sending','unknown')`일 때만 반영한다. 404·명시된 410이면 이 조건과 무관하게 구독을 끝낸다. `unknown`에서는 접수, 구독 무효, 중지, 거절로만 바뀌고 `retry_wait`로는 가지 않는다.
 4. **기한 정리** `so_push_attempt_expire(개수)`: DB 시각으로 `attempt_deadline_at`이 지난 `sending`을 `unknown`(`attempt_timeout`)으로, `give_up_at`이 지난 대기 발송을 `cancelled`(`expired`)로 바꾼다.
 
-잠금 순서는 **대표 user(`FOR SHARE`) → 거래 연결(필요할 때) → 구독 → 발송 행(ID 순)**이다. 계정 종료가 user를 `FOR UPDATE`로 잡으므로(§13.5) 둘은 한 줄로 선다. 등록·해제·무효 처리도 같은 순서를 쓴다.
+잠금 순서는 **대표 user(`FOR SHARE`) → 거래 연결(필요할 때) → endpoint advisory lock(등록과 유출 표시만, 해시 순) → 구독 → 발송 행(ID 순)**이다. 계정 종료가 user를 `FOR UPDATE`로 잡으므로(§13.5) 둘은 한 줄로 선다. 등록·해제·무효 처리도 같은 순서를 쓴다. 유출 표시는 user와 연결을 잠그지 않고 advisory lock부터 시작하므로 등록과 서로 기다리지 않는다.
 
 남는 틈은 있다. 시작 transaction을 커밋한 뒤 HTTP가 나가기 전에 해제나 권한 회수가 끝나면 그 한 건은 나갈 수 있다. DB로 없앨 수 없으므로 시도 제한 시간으로 짧게 만들 뿐이다.
 
@@ -3507,7 +3546,7 @@ CHECK는 결과가 NULL이면 통과시키므로 비교에 쓰는 열은 `IS NOT
 | 〃 바꾼 뒤 | INSERT·UPDATE 회수. 암호 다섯 열과 `value_digest`를 뺀 열만 SELECT | SELECT 전체, 등록 열 INSERT, 암호 다섯 열·`updated_at` UPDATE(재암호화용). `provider_invalidated_at` 직접 UPDATE 회수 |
 | `notification_deliveries` 지금 | SELECT·INSERT·UPDATE | 없음. RLS 정책도 없음 |
 | 〃 바꾼 뒤 | SELECT, `waiting` 행을 만드는 열만 INSERT. UPDATE 회수 | SELECT와 RLS 정책. 상태 변경은 함수로만 |
-| 해제 함수 `so_push_subscription_revoke` | EXECUTE | 없음 |
+| 해제 함수 `so_push_subscription_revoke`(알림 끄기와 로그아웃을 이유로 구분) | EXECUTE | 없음 |
 | 시도 함수 `so_push_attempt_*`, 구독 종료 함수 `so_push_subscription_end` | 없음 | EXECUTE |
 | 판매자를 넘는 유출 확인 `so_push_endpoint_compromised(endpoint_hash)` | 없음 | EXECUTE. 참·거짓만 돌려줌. 어느 판매자의 행인지는 알리지 않음 |
 | 판매자를 넘는 선점 `so_push_delivery_due(개수)` | 없음 | EXECUTE. 판매자 ID와 발송 ID만 돌려줌 |
@@ -3521,7 +3560,7 @@ CHECK는 결과가 NULL이면 통과시키므로 비교에 쓰는 열은 `IS NOT
 - 알림×구독마다 발송 행은 하나다. 기존 UNIQUE에는 `client_event_id`가 들어 있어 매번 새 UUID를 넣으면 중복을 막지 못한다. 웹 푸시에서는 **`client_event_id = notification_id`로 고정**한다. 풀스택이 동의했고(R201) 3단계에서 CHECK로 강제한다(§21.9). 다시 알릴 일이 생기면 새 사건과 새 알림 ID를 만든다.
 - 발송 행은 그 알림보다 먼저 동의한 유효 구독에만 만든다. 나중에 등록한 기기에 지난 알림을 보내지 않는다.
 - 같은 알림이 기기에 두 번 보이는 것을 막는 일은 **DB 밖의 책임**이다. Topic 헤더(알림 UUID 16바이트를 base64url로 쓰면 22자로 32자 안), 기기 알림의 tag, 열린 화면의 SSE와 겹침 처리가 맡는다. Topic은 이미 기기로 나간 메시지를 막지 못한다. DB의 유일성은 같은 의도를 두 번 만들지 않는 것까지만 보장한다.
-- 로그아웃과 계정 전환 때 서버 구독 해제와 브라우저 구독 해지를 함께 한다. 해제가 실패해도 전체 유일 제약이 새 계정의 등록을 막는다(§21.6).
+- 로그아웃과 계정 전환 때는 해제 함수에 `signed_out`을 넘기고 브라우저 구독도 해지한다. 브라우저에 "이 계정은 켜 둠"을 기억하는 방법은 풀스택이 정한다(§21.6). 서버 쪽이 실패해도 전체 유일 제약이 새 계정의 등록을 막는다(§21.6).
 - 서버와 브라우저의 실제 동작은 T277-124에서 검증한다. 지금까지는 문서만 대조했다.
 
 **인프라·DevOps(T277-121)**
@@ -3532,15 +3571,9 @@ CHECK는 결과가 NULL이면 통과시키므로 비교에 쓰는 열은 `IS NOT
 - 복원하면 백업 뒤에 기록한 유출 종료가 사라진다. 그대로 `restored`로만 끝내면 유출된 endpoint가 다시 등록될 수 있다. 그래서 **백업 시점 뒤의 유출 사고를 DB 밖 기록으로 먼저 확인한다.** 확인 전에는 발송과 등록을 열지 않는다.
   - 개별 유출이면 그 구독 ID를 `:compromised_ids`(uuid 배열)에 넣는다. 사고가 없으면 빈 배열이다. 전체 유출이면 복원된 유효 구독의 ID를 모두 넣는다. DB 밖 기록에는 구독 ID만 있으면 되고 endpoint나 해시는 적지 않는다.
   - 유출된 구독이 백업 뒤에 등록된 것이면 복원된 DB에 행이 없어 이 방법으로 막을 수 없다. 이때와 전체 유출일 때는 등록을 열기 전에 VAPID 키를 바꾼다.
-- 복원 직후, 발송·등록·outbox를 닫은 채 owner로 아래 SQL을 한 transaction에서 실행한다. 이후 유효 구독 0건, `waiting`·`retry_wait`·`sending` 0건을 확인해야 개방할 수 있다(§9.4·§10.2의 다른 관문도 그대로).
+- 복원 직후, 발송·등록·outbox를 닫은 채 owner로 §21.4의 유출 표시 SQL과 아래 SQL을 이 순서로 한 transaction에서 실행한다. 이후 유효 구독 0건, `waiting`·`retry_wait`·`sending` 0건을 확인해야 개방할 수 있다(§9.4·§10.2의 다른 관문도 그대로).
 
 ```sql
-UPDATE desktop_push_subscriptions
-   SET encrypted_endpoint = NULL, encrypted_p256dh = NULL, encrypted_auth = NULL,
-       encrypted_data_key = NULL, key_reference = NULL, value_digest = NULL,
-       server_ended_at = coalesce(server_ended_at, clock_timestamp()),
-       server_end_reason = 'subscription_values_compromised', updated_at = clock_timestamp()
- WHERE id = ANY (:compromised_ids);
 UPDATE desktop_push_subscriptions
    SET encrypted_endpoint = NULL, encrypted_p256dh = NULL, encrypted_auth = NULL,
        encrypted_data_key = NULL, key_reference = NULL, value_digest = NULL,
@@ -3601,8 +3634,8 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 8. 복원 SQL 뒤 유효 구독과 보낼 발송이 0건.
 9. 재암호화와 해제의 경합에서 끝난 구독에 값이 되살아나지 않음.
 10. 보관 삭제 함수가 새 열이 있는 발송 행을 그대로 지움.
-11. 유출로 끝난 endpoint의 재등록을 같은 판매자와 다른 판매자 모두 거부. 유출 확인 함수는 참·거짓만 돌려줌. 유출 종료와 등록의 경합 뒤 유효 구독 0건.
-12. 서버가 끝낸 구독을 사용자가 끄면 `disabled`. 행이 없거나 사용자가 끈 endpoint는 자동 등록하지 않음.
+11. 유출로 끝난 endpoint의 재등록을 같은 판매자와 다른 판매자 모두 거부. 유출 확인 함수는 참·거짓만 돌려줌. 유효 행과 이미 끝난 행 각각에서 유출 표시와 등록이 겹쳐도 유효 구독 0건.
+12. 서버가 끝낸 구독을 사용자가 끄면 `disabled`. 로그아웃은 `signed_out`이고 `revoked_at`이 비어 있음. 행이 없거나 사용자가 끈 endpoint는 자동 등록하지 않음.
 13. 연결이 필요한 알림의 `trade_link_id` NULL, 당사자 아님, 회수된 연결에서 발송 거부.
 14. 5xx와 시간 초과는 `unknown`이고 다시 시작되지 않음.
 
@@ -3612,7 +3645,8 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 | 미정 | 정할 곳 |
 | --- | --- |
-| 자동 재등록의 경계. `restored`를 자동으로 등록할지 한 번 물을지(§21.4) | 서비스 기획 총괄 |
+| 자동 재등록의 경계(§21.4): 푸시 서비스의 무효를 자동으로 다시 등록할지, `restored`는 한 번 물을지, 로그아웃한 계정이 다시 로그인하면 켤지 | 서비스 기획 총괄 |
+| 로그아웃한 뒤 브라우저에 "이 계정은 켜 둠"을 기억하는 방법 | 풀스택 |
 | 거래 연결이 필요한 알림 종류의 목록(거래 연결 migration에서 확정) | 데이터베이스 설계·풀스택 |
 | 재시도 숫자와 TTL의 검증, 지표 집계 권한 | 풀스택·DevOps |
 | 푸시 전용 KMS 키 생성·IAM·비용·적용 | 오너 승인. INFRA §10 갱신은 T277-130(인프라) |
