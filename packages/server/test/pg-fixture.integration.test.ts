@@ -79,11 +79,121 @@ describe("격리 DB 연결 종료", () => {
     } finally {
       pg.Client.prototype.query = originalQuery;
       if (captured.admin) {
+        const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+        await admin.connect();
         const name = new URL(f.adminUrl).pathname.slice(1);
-        await captured.admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
-        await captured.admin.query(`DROP ROLE ${f.login}`);
-        await captured.admin.end();
+        await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+        await admin.query(`DROP ROLE ${f.login}`);
+        await admin.end();
       }
+    }
+  });
+
+  it("생성과 연결 확인이 모두 실패하면 두 오류를 보존하고 관리 연결을 닫는다", async () => {
+    const creationError = new Error("fixture 생성 시험 실패");
+    const cleanupError = new Error("연결 확인 시험 실패");
+    const originalQuery = pg.Client.prototype.query;
+    const captured: { name?: string; ended?: boolean; admin?: pg.Client } = {};
+    pg.Client.prototype.query = function (this: pg.Client, ...args: unknown[]) {
+      if (typeof args[0] === "string" && args[0].startsWith("CREATE DATABASE sellerorder_verify_fone_")) {
+        captured.name = args[0].slice("CREATE DATABASE ".length);
+        captured.admin = this;
+        this.once("end", () => { captured.ended = true; });
+      }
+      if (typeof args[0] === "string" && args[0].startsWith("GRANT sellerorder_app, sellerorder_auth TO ")) return Promise.reject(creationError);
+      if (typeof args[0] === "string" && args[0].includes("FROM pg_stat_activity WHERE datname=$1")) return Promise.reject(cleanupError);
+      return Reflect.apply(originalQuery, this, args);
+    } as typeof pg.Client.prototype.query;
+    try {
+      let caught: unknown;
+      try { await fixture(); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(AggregateError);
+      expect((caught as AggregateError).cause).toBe(creationError);
+      expect((caught as AggregateError).errors).toContain(creationError);
+      expect((caught as AggregateError).errors).toContain(cleanupError);
+      await nextTurn();
+      expect(captured.ended).toBe(true);
+    } finally {
+      pg.Client.prototype.query = originalQuery;
+      if (captured.admin && !captured.ended) await captured.admin.end();
+      if (captured.name) {
+        const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+        await admin.connect();
+        await admin.query(`DROP DATABASE IF EXISTS ${captured.name} WITH (FORCE)`);
+        await admin.query(`DROP ROLE IF EXISTS ${captured.name.replace("sellerorder_verify_fone_", "fone_")}`);
+        await admin.end();
+      }
+    }
+  });
+
+  it("정리와 관리 연결 종료가 모두 실패하면 최초 정리 오류를 보존한다", async () => {
+    const f = await fixture();
+    const originalQuery = pg.Client.prototype.query;
+    const cleanupError = new Error("연결 확인 시험 실패"), endError = new Error("관리 연결 종료 시험 실패");
+    pg.Client.prototype.query = function (this: pg.Client, ...args: unknown[]) {
+      if (typeof args[0] === "string" && args[0].includes("FROM pg_stat_activity WHERE datname=$1")) {
+        const end = this.end.bind(this);
+        this.end = (async () => { await end(); throw endError; }) as typeof this.end;
+        return Promise.reject(cleanupError);
+      }
+      return Reflect.apply(originalQuery, this, args);
+    } as typeof pg.Client.prototype.query;
+    try {
+      let caught: unknown;
+      try { await f.close(); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(AggregateError);
+      expect((caught as AggregateError).cause).toBe(cleanupError);
+      expect((caught as AggregateError).errors).toEqual([cleanupError, endError]);
+    } finally {
+      pg.Client.prototype.query = originalQuery;
+      const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await admin.connect();
+      const name = new URL(f.adminUrl).pathname.slice(1);
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.query(`DROP ROLE IF EXISTS ${f.login}`);
+      await admin.end();
+    }
+  });
+
+  it("열린 외부 연결의 제한 시간이 지나면 DB를 보존하고 관리 연결을 닫는다", async () => {
+    const f = await fixture();
+    const external = new pg.Client({ connectionString: f.appUrl });
+    await external.connect();
+    const name = new URL(f.adminUrl).pathname.slice(1);
+    const originalQuery = pg.Client.prototype.query;
+    const captured: { ended?: boolean; admin?: pg.Client; count: number } = { count: 0 };
+    pg.Client.prototype.query = function (this: pg.Client, ...args: unknown[]) {
+      if (typeof args[0] === "string" && args[0].includes("FROM pg_stat_activity WHERE datname=$1")) {
+        if (captured.count++ === 0) {
+          captured.admin = this;
+          this.once("end", () => { captured.ended = true; });
+        }
+      }
+      return Reflect.apply(originalQuery, this, args);
+    } as typeof pg.Client.prototype.query;
+    const started = Date.now();
+    try {
+      await expect(f.close()).rejects.toThrow(name);
+      const elapsed = Date.now() - started;
+      expect(elapsed).toBeGreaterThanOrEqual(4_900);
+      expect(elapsed).toBeLessThan(8_000);
+      expect(captured.count).toBeGreaterThan(1);
+      expect(captured.count).toBeLessThan(400);
+      await nextTurn();
+      expect(captured.ended).toBe(true);
+      const probe = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await probe.connect();
+      try { expect((await probe.query("SELECT 1 FROM pg_database WHERE datname=$1", [name])).rowCount).toBe(1); }
+      finally { await probe.end(); }
+    } finally {
+      pg.Client.prototype.query = originalQuery;
+      if (captured.admin && !captured.ended) await captured.admin.end();
+      await external.end();
+      const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await admin.connect();
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await admin.query(`DROP ROLE IF EXISTS ${f.login}`);
+      await admin.end();
     }
   });
 });

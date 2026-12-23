@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { Kysely, PostgresDialect } from "kysely";
@@ -24,8 +25,27 @@ async function waitForDatabaseConnections(admin: pg.Client, name: string) {
   for (;;) {
     const result = await admin.query<{ count: number }>("SELECT count(*)::int count FROM pg_stat_activity WHERE datname=$1", [name]);
     if (result.rows[0]!.count === 0) return;
+    const remaining = deadline - Date.now();
+    assert(remaining > 0, `격리 DB 연결 ${result.rows[0]!.count}개가 종료되지 않았습니다: ${name}`);
+    await delay(Math.min(20, remaining));
     assert(Date.now() < deadline, `격리 DB 연결 ${result.rows[0]!.count}개가 종료되지 않았습니다: ${name}`);
   }
+}
+
+async function withAdminClose(admin: pg.Client, action: () => Promise<void>) {
+  let failed = false, primary: unknown, endFailed = false, endError: unknown;
+  try {
+    await action();
+  } catch (error) {
+    failed = true;
+    primary = error;
+  } finally {
+    try { await admin.end(); }
+    catch (error) { endFailed = true; endError = error; }
+  }
+  if (failed && endFailed) throw new AggregateError([primary, endError], "정리와 관리 연결 종료가 모두 실패했습니다.", { cause: primary });
+  if (failed) throw primary;
+  if (endFailed) throw endError;
 }
 
 /** This module is test-only and is absent from the server's exports and runtime entry points. */
@@ -77,7 +97,9 @@ export async function fixture() {
       await setup.query("COMMIT");
     } catch (error) {
       // Close clients before the outer forced drop without replacing the activation error.
-      await Promise.allSettled([setup.end(), closePool()]);
+      const results = await Promise.allSettled([setup.end(), closePool()]);
+      const failures = results.filter(result => result.status === "rejected").map(result => result.reason);
+      if (failures.length) throw new AggregateError([error, ...failures], "fixture 생성과 연결 정리가 실패했습니다.", { cause: error });
       throw error;
     }
     async function owner(label: string) {
@@ -119,14 +141,23 @@ export async function fixture() {
       }
     }
     return { db, pool, setup, owner, manifestDigest, policyVersion, adminUrl: databaseUrl, appUrl: appUrl.toString(), login, async close() {
-      await setup.end(); await closePool();
-      await waitForDatabaseConnections(admin, name);
-      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
-      await admin.query(`DROP ROLE ${login}`); await admin.end();
+      await withAdminClose(admin, async () => {
+        await setup.end(); await closePool();
+        await waitForDatabaseConnections(admin, name);
+        await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+        await admin.query(`DROP ROLE ${login}`);
+      });
     } };
   } catch (error) {
-    await waitForDatabaseConnections(admin, name);
-    await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
-    await admin.query(`DROP ROLE IF EXISTS ${login}`); await admin.end(); throw error;
+    let cleanupFailed = false, cleanupError: unknown;
+    try {
+      await withAdminClose(admin, async () => {
+        await waitForDatabaseConnections(admin, name);
+        await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+        await admin.query(`DROP ROLE IF EXISTS ${login}`);
+      });
+    } catch (failure) { cleanupFailed = true; cleanupError = failure; }
+    if (cleanupFailed) throw new AggregateError([error, cleanupError], "fixture 생성과 정리가 실패했습니다.", { cause: error });
+    throw error;
   }
 }
