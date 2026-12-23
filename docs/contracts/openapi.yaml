@@ -1865,7 +1865,7 @@ paths:
                 - {$ref: '#/components/schemas/HomeTaskRowPage'}
         '400':
           $ref: '#/components/responses/Error400'
-          description: tasks에 q를 보내거나 rows에 scope 또는 category를 보내면 400 BAD_REQUEST다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이전 실제 서버는 filter 생략과 view·q 요청도 400으로 거절한다.
+          description: tasks에 q를 보내거나 rows에 scope 또는 category를 보내면 400 BAD_REQUEST다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '410':
@@ -35671,7 +35671,7 @@ x-home-filter-contract:
     response: HomeTaskRowPage
     invalid: [tasks_q, rows_scope, rows_category]
     invalidStatus: 400
-    oldProvider: T277-119 전에는 filter 생략과 view·q 요청을 400으로 거절한다.
+    oldProvider: T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.
     cursorScope: seller·권한·snapshot·view·filter·정규화 q에 결합한다.
     counts: 선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다.
   newWriterRequired:
