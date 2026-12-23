@@ -7,7 +7,7 @@ import { inTenant } from "../src/transaction.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
-import { seedReadProvider } from "./fixtures/read-provider.ts";
+import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
@@ -59,4 +59,43 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
     expect(summary.status, await summary.clone().text()).toBe(200);
     expect(load).toHaveBeenCalledTimes(1);
   } finally { await countedHttp.close(); }
+});
+
+
+it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한다", async () => {
+  const owner = await pg.owner("묶음 회귀 판매자"), data = await seedReadProvider(pg, owner, 2);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const items = (await pg.setup.query("SELECT order_item_id id FROM po_lines WHERE batch_id=$1 ORDER BY order_item_id", [batch])).rows.map(row => row.id as string);
+  const listings = ["10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000002"];
+  const early = "20000000-0000-4000-8000-000000000001", late = "20000000-0000-4000-8000-000000000002", nonmatching = "20000000-0000-4000-8000-000000000003";
+  await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica");
+  try {
+    for (const [n, listing] of listings.entries()) {
+      await pg.setup.query("INSERT INTO sales_listings(id,seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,$3,$4,'같은 묶음','합성','','발견됨')", [listing, owner.sellerId, data.sourceId, String(n)]);
+      await pg.setup.query("UPDATE order_items SET listing_id=$1 WHERE id=$2", [listing, items[n]]);
+    }
+    await pg.setup.query("UPDATE fulfillment_runs SET state='매칭필요' WHERE order_item_id=$1", [items[0]]);
+    await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,due_at) VALUES($1,$2,'synthetic','listing',$3,'발주',false,'열림','2030-01-01T01:00:00Z'),($4,$2,'synthetic','listing',$5,'발주',false,'열림','2030-01-01T02:00:00Z'),($6,$2,'template_required_missing','order_item',$7,'발주',false,'열림',null)", [early, owner.sellerId, listings[1], late, listings[0], nonmatching, items[1]]);
+    await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [owner.sellerId, nonmatching, items[1]]);
+    await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'합성',now())", [owner.sellerId, batch, items[0]]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+    const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } })));
+    await inTenant(tx, principal.sellerId, principal.actor, async context => {
+      const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts);
+      const mapping = home.tasks.find(t => t.kind === "mapping_group")!;
+      expect(mapping.exceptions).toEqual([early, late]);
+      expect(mapping.dueAt?.toISOString()).toBe("2030-01-01T01:00:00.000Z");
+      expect(home.tasks.some(t => t.exceptions.includes(nonmatching) && t.kind === "order_item")).toBe(true);
+      expect(home.items.filter(i => i.batch_id === batch).map(i => i.order_item_id)).toEqual([items[1]]);
+    });
+  });
+  const response = await http.get("/home/tasks?limit=100", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const page = await response.json();
+  expect(page.items.find((row: { processingAction: string }) => row.processingAction === "mapping").affectedCount).toBe(2);
+  const connection = await http.get("/listing-connection-rows?limit=100", owner.token);
+  expect(connection.status, await connection.clone().text()).toBe(200);
+  expect((await connection.json()).items[0].waitingOrderCount).toBe(1);
 });

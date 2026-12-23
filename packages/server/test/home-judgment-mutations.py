@@ -6,11 +6,16 @@ import tempfile
 
 root = Path(__file__).resolve().parents[3]
 variants = {
-    "종료 이행": ("read-home.ts", "run.ended_at === null && !activeRunByItem.has", "!activeRunByItem.has", "expected true to be false"),
+    "종료 이행": ("read-home.ts", "run.ended_at === null && !activeRunByItem.has", "!activeRunByItem.has", "supplier_resolution"),
     "판정 첫 대상만": ("read-home.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal"),
     "응답 첫 대상만": ("home-reader.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal [ 2, 2 ]"),
     "은퇴 옵션 허용": ("read-home.ts", "option && option.retired_at === null && productIdSet.has(option.product_id)", "option && productIdSet.has(option.product_id)", "expected true to be false"),
     "미룸 순위 무시": ("read-snapshot.ts", 't.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', 'false && t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', "미룸"),
+    "근거 순서 무시": ("read-home.ts", "].sort((a, b) => a - b).map(index => facts.exceptions[index]!)", "].map(index => facts.exceptions[index]!)", "to deeply equal"),
+    "차수 제외 무시": ("read-home.ts", "includedKeys.has(key) || excluded.has(key)", "includedKeys.has(key)", "to deeply equal"),
+    "묶음 영향 누락": ("home-reader.ts", 'if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);', "", "to be 2"),
+    "대기 주문 0": ("read-snapshot.ts", "String(new Set(g.members.flatMap(m => [...waitingByListing.get(m.id) ?? []])).size)", '"0"', "to be 1"),
+    "매칭필요 무시": ("read-home.ts", "item?.listing_id && matchingItems.has(item.id)", "item?.listing_id", "to deeply equal"),
 }
 if not os.environ.get("DATABASE_URL"):
     raise SystemExit("격리 PostgreSQL 17 DATABASE_URL이 필요합니다")
