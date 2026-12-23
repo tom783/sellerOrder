@@ -57,6 +57,7 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
     const current = await api.submitSignupConsents(submit(source, key, input(), { cookie: ownerCookie, "x-csrf-token": session.csrfToken }));
     expect(await current.json()).toEqual({ state: "succeeded", nextAction: "useCurrentSession" }); expect(current.headers.get("set-cookie")).toBeNull();
     expect(await state(source.userId)).toEqual({ sellers: 1, owners: 1, receipts: 1, events: 3 });
+    expect((await pg.setup.query("SELECT name, business_name FROM sellers WHERE owner_user_id=$1", [source.userId])).rows[0]).toEqual({ name: null, business_name: null });
     expect((await pg.setup.query("SELECT action FROM user_consent_events WHERE user_id=$1 AND consent_kind='feature_news'", [source.userId])).rows[0].action).toBe("decline");
     expect((await api.getConsentDocuments(read("/v1/auth/consents", `so_signup=${source.token}`))).status).toBe(401);
     expect((await api.getSession(read("/v1/session", `so_session=${source.token}`))).status).toBe(401);

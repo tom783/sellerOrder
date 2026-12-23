@@ -260,6 +260,8 @@
 | DR-015 | 상품(이름, 속한 판매 옵션)과 판매처별 판매의 가격·판매 상태·마지막 확인 시각, 기간 판매 금액·취소·반품 건수(주문에서 계산), 공급가(판매 옵션별, 선택) | 낮음 | 판매처 값 우선, 상품 묶음은 판매자 편집 | FR-016 |
 | DR-017 | 거래 연결: 초대(기한·틀린 횟수·닫힌 까닭), 연결(두 판매자·방향·시작·끊은 시각과 쪽), 연결로 올린 발주. 초대 링크와 확인 코드의 원문은 남기지 않음 | 중 | 끊은 연결은 되살리지 않음(BR-024) | FR-006, FR-014 |
 | DR-016 | 판매처 호출 진단 기록: 호출 종류·HTTP 상태·판매처 오류 코드·추적 ID·응답의 칸 이름 구성 지문·건수. 응답 본문 값은 남기지 않음 | 낮음 | 기록한 시각부터 30일 뒤 삭제, 백업 사본은 +7일까지(DEC-035 백업 기준과 같음). 판매자가 탈퇴하면 탈퇴 30일 뒤 다른 기록과 함께 삭제(2026-12-14 개발 질문 답) | FR-012 |
+| DR-018 | 판매 옵션별 재고: 관리 여부·안전재고·목표 재고·지금 재고·입출고 기록(까닭과 원인 사건)·보충 발주 기록 | 낮음 | 기록은 고치지 않고 새 줄로 맞춤(BR-020). 5년(DEC-035) | FR-016, FR-004, FR-009 |
+| DR-019 | 공급 상품 연결: 두 판매 옵션·상태·승인한 쪽과 시각·수량 배수·공급가와 바뀐 기록·상대에게 보이는 재고 상태 | 중 | 상대에게 수량·원가·다른 거래처를 보이지 않음. 끝난 연결은 되살리지 않음(BR-021) | FR-004, FR-005, FR-006 |
 
 ## 6. 업무 규칙
 
@@ -330,7 +332,7 @@
 | FR-001 | JOB-001 | BEH-CONNECT | SCR-03 | DR-009 | 미작성 | SCN-CON-* |
 | FR-002 | JOB-001 | BEH-JOB | SCR-04, SCR-03 | DR-001, DR-003, DR-010 | 미작성 | SCN-JOB-* |
 | FR-003 | JOB-001, JOB-004 | BEH-ORDER | SCR-02 | DR-001, DR-008 | 미작성 | SCN-ORD-* |
-| FR-004 | JOB-002 | BEH-MAP, BEH-ORDER | SCR-05, SCR-12 | DR-003, DR-004 | 미작성 | SCN-MAP-*, SCN-ORD-02 |
+| FR-004 | JOB-002 | BEH-MAP, BEH-ORDER, BEH-SUPPLY | SCR-05, SCR-12 | DR-003, DR-004, DR-019 | 미작성 | SCN-MAP-*, SCN-ORD-02, SCN-SUPPLY-* |
 | FR-005 | JOB-002 | BEH-PO, BEH-FORM | SCR-06, SCR-04 | DR-005, DR-006 | 미작성 | SCN-PO-* |
 | FR-006 | JOB-002, JOB-006 | BEH-PO | SCR-06, SCR-07 | DR-002, DR-005, DR-006 | 미작성 | SCN-PO-* |
 | FR-007 | JOB-003, JOB-006 | BEH-ORDER | SCR-07 | DR-007 | 미작성 | SCN-ORD-09 |
@@ -341,7 +343,7 @@
 | FR-012 | JOB-005 | 없음 | SCR-02 상세 기록 | DR-010 | 미작성 | — |
 | FR-014 | JOB-006 외 | BEH-LINK, BEH-PO, BEH-ORDER, BEH-CANCEL, BEH-RETURN | SCR-07, 거래처 관리 | DR-002, DR-017 | 미작성 | SCN-LINK-01, SCN-LINK-08, SCN-PO-01, SCN-CAN-09 |
 | FR-015 | JOB-001 | BEH-INTAKE, BEH-AI | SCR-10, SCR-12 | DR-012, DR-013, DR-014 | 미작성 | SCN-INT-*, SCN-AI-* |
-| FR-016 | JOB-007 | BEH-PRODUCT | SCR-13, SCR-01 | DR-015 | 미작성 | SCN-PRD-* |
+| FR-016 | JOB-007 | BEH-PRODUCT, BEH-STOCK | SCR-13, SCR-01 | DR-015, DR-018 | 미작성 | SCN-PRD-*, SCN-STOCK-* |
 
 ## 11. 전체 기능 점검
 
