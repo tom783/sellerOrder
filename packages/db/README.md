@@ -12,6 +12,7 @@
 - 후속 판매자 검사·함수 기본 권한·down 거부: [T277-24 검증 기록](../../docs/db/T277-24-verification.md)
 - R59/R60의 모든 run 취소 근거·CAN01 원 시각·guard/down 메시지: [작은 후속 검증](../../docs/db/T277-34-r59-verification.md) · [적용 인계](../../docs/db/T277-34-r59-runbook.md). G11 계정 저장 구현과 구분한다.
 - 보관 후속(draft.6, 당시 78개 테이블): [T277-26 검증 기록](../../docs/db/T277-26-verification.md) · [실행/복구·R35 차단 경로](../../docs/db/T277-26-runbook.md). 7일/30일 경로와 owner 전용 기록 primitive를 분리하며, 전체 기록 파기 개방은 T277-27 관문으로 차단한다.
+- 사업자명(T277-117): 계약·적용 순서·되돌리기는 [DB.md §20](../../docs/contracts/DB.md), 시험은 `scripts/verify-business-name.ts`(`db:verify`에 포함). `sellers.name`은 화면·상대에게 쓰지 않는다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.

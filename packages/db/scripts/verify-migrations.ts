@@ -107,14 +107,18 @@ try {
     await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE sellerorder_owner ${scope}REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`);
   }
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
+  // 사업자명 판은 입력값이 없을 때만 되돌릴 수 있다. 그 앞의 읽기 snapshot 판은 언제나 거부한다.
+  await run("dbmate", [...base, "rollback", "--strict"]);
+  assert.equal(await historyCount(), expectedHistory - 1);
   await client.query("INSERT INTO users(auth_subject,display_name) VALUES('격리-down-차단','격리 시험')");
-  await blocked("데이터가 있는 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "읽기 snapshot은 roll-forward만 허용"]);
+  await blocked("데이터가 있는 읽기 snapshot revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "읽기 snapshot은 roll-forward만 허용"]);
   assert.equal(await tableCount(), 108);
   await client.query("DELETE FROM users WHERE auth_subject='격리-down-차단'");
-  await blocked("빈 DB도 최신 추가 revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "읽기 snapshot은 roll-forward만 허용"]);
+  await blocked("빈 DB도 읽기 snapshot revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "읽기 snapshot은 roll-forward만 허용"]);
   assert.equal(await tableCount(), 108);
-  assert.equal(await historyCount(), expectedHistory);
+  assert.equal(await historyCount(), expectedHistory - 1);
   await run("dbmate", [...base, "migrate", "--strict"]);
+  assert.equal(await historyCount(), expectedHistory);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await run(process.execPath, ["scripts/generate-types.ts", "--check"]);
   await run(process.execPath, ["scripts/verify-constraints.ts"]);

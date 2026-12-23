@@ -59,6 +59,10 @@
     {
       "file": "20261219050000_product_list_snapshots.sql",
       "sha256": "4613430c394fd46ea6de296f17f5a588aa62c5747c8e1c0d30718c54cee5cf1d"
+    },
+    {
+      "file": "20261223010000_seller_business_name.sql",
+      "sha256": "2d000d6a6da8652684236761306edcd03f5d3e918674b8d02956421692c673dd"
     }
   ],
   "schema": [
