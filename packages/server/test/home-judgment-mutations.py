@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[3]
 variants = {
     "종료 이행": ("read-home.ts", "run.ended_at === null && !activeRunByItem.has", "!activeRunByItem.has", "expected true to be false"),
     "판정 첫 대상만": ("read-home.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal"),
-    "응답 첫 대상만": ("home-reader.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "[ 2, 1 ]"),
+    "응답 첫 대상만": ("home-reader.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal [ 2, 2 ]"),
     "은퇴 옵션 허용": ("read-home.ts", "option && option.retired_at === null && productIdSet.has(option.product_id)", "option && productIdSet.has(option.product_id)", "expected true to be false"),
     "미룸 순위 무시": ("read-snapshot.ts", 't.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', 'false && t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸")', "미룸"),
 }
