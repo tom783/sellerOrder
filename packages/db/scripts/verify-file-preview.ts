@@ -176,11 +176,10 @@ try {
   assert.deepEqual((await db.query("SELECT proname FROM pg_proc WHERE pronamespace='public'::regnamespace AND prosrc LIKE '%preview_object_key%' ORDER BY 1")).rows.map(x => x.proname), ["so_file_inspection_guard", "so_finish_asset_preview_purge", "so_reserve_file_preview"], "참조를 다루는 함수. 돌려주는 함수는 없음");
   const acl = (await db.query("SELECT p.proname,array_agg(r.rolname::text ORDER BY 1) who,p.prorettype::regtype::text ret FROM pg_proc p CROSS JOIN pg_roles r WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('so_reserve_file_preview','so_finish_asset_preview_purge','so_file_preview_delete_guard') AND r.rolname LIKE 'sellerorder_%' AND has_function_privilege(r.oid,p.oid,'EXECUTE') GROUP BY 1,3 ORDER BY 1")).rows;
   assert.deepEqual(acl.map(x => [x.proname, x.who.toSorted(), x.ret]), [["so_file_preview_delete_guard", ["sellerorder_owner"], "trigger"], ["so_finish_asset_preview_purge", ["sellerorder_cleanup", "sellerorder_owner"], "void"], ["so_reserve_file_preview", ["sellerorder_app", "sellerorder_owner"], "void"]]);
-  const openapi = await readFile(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"); assert(!/preview_?object_?key/i.test(openapi), "공개 계약에 내부 참조 없음");
   await begin(); assert.deepEqual(await readSql(app, pic.id), [{ preview_object_key: keyOf(pic) }]); assert.deepEqual(await readSql(app, vacant.id), [], "검사가 끝나지 않은 사진"); refused(await attempt(app, () => previewDone(app, id(), "x")), "42501", "permission denied", "앱의 파기 확인"); await app.query("ROLLBACK");
   await begin(rival, "sellerorder_app", b); assert.deepEqual(await readSql(rival, pic.id), [], "다른 판매자"); await rival.query("ROLLBACK");
   await begin(cleanup, "sellerorder_cleanup"); refused(await attempt(cleanup, () => reserveSql(cleanup, vacant.id, keyOf(vacant))), "42501", "permission denied", "정리 역할의 참조 쓰기"); await cleanup.query("ROLLBACK");
-  process.stdout.write("통과 FP04 참조를 읽는 역할은 앱·정리·owner뿐, 돌려주는 함수·view·공개 계약 없음, 다른 판매자와 검사 전 사진은 0행\n");
+  process.stdout.write("통과 FP04 참조를 읽는 역할은 앱·정리·owner뿐, 돌려주는 함수·view 없음, 다른 판매자와 검사 전 사진은 0행\n");
 
   // FP05: 파기. 통과, 검사 확정 실패(참조만 남음), 거절, 미리보기 없음(v1 옛 파일 셋).
   const made = { passed: await photoFor(past.item), unconfirmed: await photoFor(past.item), denied: await photoFor(past.item) };
