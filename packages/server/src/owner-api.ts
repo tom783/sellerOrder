@@ -10,6 +10,7 @@ import { readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
 import { readHomeProductDispatches } from "./home-product-dispatch.ts";
+import { readProduct } from "./read-product.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
 import { parseBusinessName } from "./business-name.ts";
 import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJsonBytes, templateDraftJsonLimit, toDb } from "./supplier-template.ts";
@@ -194,6 +195,10 @@ export class OwnerApi {
 
   async listProducts(request: Request): Promise<Response> {
     return this.read(request, "listProducts", (context, query) => this.reads.listProducts(context, query));
+  }
+
+  async getProduct(request: Request, productId: string): Promise<Response> {
+    return this.read(request, "getProduct", (context, query) => readProduct(context, query, productId, this.reads.source));
   }
 
   async listConnectionRows(request: Request): Promise<Response> {
