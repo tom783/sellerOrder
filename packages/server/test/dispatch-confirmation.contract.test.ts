@@ -36,6 +36,9 @@ describe("홈 빼기와 발주서별 결과 계약", () => {
     expect(cancel.requestBody).toBeUndefined();
     expect(cancel.responses["200"].content["application/json"].schema.$ref).toMatch(/BatchRemoveResult$/);
     expect(cancel["x-state-transitions"].map((transition: { id: string }) => transition.id)).toEqual(["TRN-PO-05", "TRN-PO-38", "TRN-PO-39"]);
+    expect(cancel["x-state-transitions"].find((transition: { id: string }) => transition.id === "TRN-PO-39").condition).toContain("전달 이력과 파일 수령 이력이 없고");
+    expect(cancel["x-guard"]).toContain("removed_from_home");
+    expect(cancel["x-guard"]).toContain("취소된 차수에 배정하지 않고");
   });
 
   it("파일 수령·자동 차수·자체 출고·현재 연결과 다른 불허를 구별한다", () => {
