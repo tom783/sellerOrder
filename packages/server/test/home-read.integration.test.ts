@@ -203,6 +203,42 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect((await failed.json()).code).toBe("TEMPORARILY_UNAVAILABLE");
     } finally { await retryHttp.close(); }
   });
+  it("홈 스냅샷을 만드는 동안 다른 트랜잭션이 상품을 보관하면 실제 직렬화 충돌을 재시도한다", async () => {
+    const isolated = await pg.owner("보관 경합 판매자"), seeded = await seedReadProvider(pg, isolated);
+    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots);
+    let attempts = 0, conflict: unknown;
+    reads.snapshots.products = async (...args) => {
+      attempts++;
+      if (attempts === 1) await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[0]]);
+      try { return await products(...args); }
+      catch (error) { conflict = error; throw error; }
+    };
+    const retryHttp = await readProviderHttp(pg, reads);
+    try {
+      const response = await retryHttp.get("/home/summary", isolated.token);
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(conflict).toMatchObject({ code: "40001" }); expect(attempts).toBe(2);
+      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n).toBe(2);
+    } finally { await retryHttp.close(); }
+  });
+  it("매번 다른 상품 보관으로 실제 40001이 반복되면 503이며 미완성 스냅샷은 남지 않는다", async () => {
+    const isolated = await pg.owner("반복 보관 경합 판매자"), seeded = await seedReadProvider(pg, isolated, 3);
+    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots);
+    let attempts = 0; const conflicts: unknown[] = [];
+    reads.snapshots.products = async (...args) => {
+      await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[attempts++]]);
+      try { return await products(...args); }
+      catch (error) { conflicts.push(error); throw error; }
+    };
+    const retryHttp = await readProviderHttp(pg, reads);
+    try {
+      const response = await retryHttp.get("/home/summary", isolated.token);
+      expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
+      expect(attempts).toBe(3); expect(conflicts).toHaveLength(3);
+      expect(conflicts.every(error => (error as { code?: string }).code === "40001")).toBe(true);
+      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n).toBe(0);
+    } finally { await retryHttp.close(); }
+  });
   it("연결이 해제된 주문의 옛 옵션은 연결 할 일에 귀속하지 않고 활성 규칙을 따른다", async () => {
     const isolated = await pg.owner("옛 옵션이 남은 연결 판매자");
     const seeded = await seedReadProvider(pg, isolated, 2);
