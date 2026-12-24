@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type pg from "pg";
 import { flush, insert } from "./g11-fixture.ts";
 import { blocked, outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import * as r from "./snapshot-remaining-fixture.ts";
+import { documented } from "./snapshot-remaining-query.ts";
 import { publish, requiredExclusion, snapshot, templateContext } from "./supplier-template-test.ts";
 
 // T277-194 홈 스냅샷의 남은 주문 표시와 두 수(DB.md §24.12), 끝난 발주 줄의 고정(§23.6). 격리 PG17 전용.
@@ -33,6 +35,7 @@ const only = (x: h.Batch, left: number, sent: number): r.Counts => ({ [x.batch]:
 const replaced = (x: h.Batch, i: h.Item, when: string, hour = 5) => run(x, async db => { await h.move(db, x.seller, "ORD-16", i.run, { at: when }); await r.end(db, i, when); await db.query("SELECT so_release_ended_assignment($1,$2)", [x.batch, i.item]); await h.move(db, x.seller, "ORD-18", i.run, { at: when, set: { supplier_id: x.secondSupplier } });
   const batch = await h.another(db, x, x.secondSupplier, hour), line = await h.assign(db, x, i, batch, x.secondSupplier); return { ...x, supplier: x.secondSupplier, batch, items: [{ ...i, line }] } as h.Batch; });
 try {
+  const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"); assert.equal(/<!-- sql:home-dispatch-counts -->\n```sql\n([\s\S]*?)```/.exec(contract)?.[1], documented, "DB.md §24.12의 조회와 다름");
   const yesterday = await before("10 hours"), eve = await before("11 hours"), night = await before("1 hour");
   // SR01 R297의 다섯 경우와 여러 번 전달
   { const x = await make(3); await check("전달된 적 없음", x, only(x, 3, 0)); await run(x, async db => r.end(db, x.items[0]!, await h.now(db))); await check("전달된 적 없고 전달 전에 한 줄이 끝남", x, only(x, 2, 0)); }

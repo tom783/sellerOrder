@@ -1,14 +1,12 @@
-import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type pg from "pg";
 import { insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
+import { documented } from "./snapshot-remaining-query.ts";
 
 // T277-194 홈 스냅샷의 남은 주문과 오늘 보낸 주문(DB.md §24.12) 시험이 함께 쓰는 동작. 서버가 할 저장을 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
-const documented = (await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8")).split("<!-- sql:home-dispatch-counts -->\n```sql\n"); assert.equal(documented.length, 2);
-/** 문서의 조회를 그대로 쓴다. $1 판매자, $2 스냅샷. */
-export const counting = documented[1]!.split("\n```")[0]!.replaceAll(":seller", "$1").replaceAll(":snapshot", "$2");
+/** 문서의 조회다. $1 판매자, $2 스냅샷. */
+export const counting = documented.replaceAll(":seller", "$1").replaceAll(":snapshot", "$2");
 /** 차수마다 [남은 주문, 오늘 보낸 주문]. "합계"는 차수를 합친 값이다. */
 export type Counts = Record<string, [number | null, number | null]>;
 const shape = (rows: h.Row[]): Counts => Object.fromEntries(rows.map(r => [r.batch_id ?? "합계", [r.r, r.s].map(v => v === null ? null : Number(v))])) as Counts;
