@@ -212,7 +212,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
     expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name))).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "listHomeProductDispatches"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
@@ -327,6 +327,11 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.TradeFile.properties.name = { type: "string" };
     delete compatible.components.schemas.TradeFile.allOf;
     compatible.components.schemas.Claim.properties.inspection["x-db-source"] = "supplier_replies.result";
+    // R319/R324의 신규 읽기만 분리해 기존 API의 동일 해시를 계속 검증한다.
+    delete compatible.paths["/home/products/{productId}/dispatches"];
+    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "listHomeProductDispatches");
+    delete compatible.components.schemas.HomeProductDispatches;
+    delete compatible.components.schemas.HomeProductDispatchRow;
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

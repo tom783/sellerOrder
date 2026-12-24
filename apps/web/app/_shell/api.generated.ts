@@ -220,6 +220,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/products/{productId}/dispatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 선택 상품의 보낼 발주와 오늘 보낸 발주 조회
+         * @description R319·R322·R324. 필수 homeSnapshot의 같은 seller·상품·발주서×판매 옵션 구성과 순서를 한 응답으로 읽는다. 오늘 이하 미전송·오늘 보냄·경로 미확인을 제공하며 미래와 자체 출고는 제외한다. 공급처와 수량은 응답 valueAsOf 시점의 현재 값이다. 구매자 정보와 전체 합계는 제공하지 않는다.
+         */
+        get: operations["listHomeProductDispatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/home/product-sales": {
         parameters: {
             query?: never;
@@ -1382,6 +1402,43 @@ export interface components {
             coverage: components["schemas"]["HomeCoverage"];
             pendingDispatch: components["schemas"]["HomePendingDispatchSummary"];
         };
+        /** @description 501줄 이상이면 앞 500줄만 반환하고 partial이다. 부분 확인·R203·R297은 확인할 수 없는 줄이나 수를 만들지 않는다. 합계를 제공하지 않는다. */
+        HomeProductDispatches: {
+            snapshot: string;
+            /** Format: date-time */
+            snapshotAsOf: string;
+            /**
+             * Format: date-time
+             * @description 현재 공급처와 수량을 읽은 시각. 최초 snapshot 시각과 다를 수 있다.
+             */
+            valueAsOf: string;
+            /** @description snapshot에 있으면 고정 상품명 */
+            productName: string;
+            coverage: components["schemas"]["HomeCoverage"];
+            items: components["schemas"]["HomeProductDispatchRow"][];
+        } & unknown;
+        /** @description 같은 발주서와 판매 옵션의 고유 상품주문을 한 줄로 합한다. 순서는 묶음, 예정 시각, 발주서 ID, 판매 옵션 ID 순이다. 공급처와 수량은 순서에 영향을 주지 않는다. */
+        HomeProductDispatchRow: {
+            batchId: string;
+            salesOptionId: string;
+            /** @description 현재 판매 옵션 이름. 정렬 기준이 아니다. */
+            salesOptionName: string;
+            supplierId: string;
+            supplierName: string;
+            /** Format: date-time */
+            scheduledAt: string;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** @enum {string|null} */
+            mode: "review" | "automatic" | null;
+            /** @enum {string} */
+            route: "trade_link" | "manual" | "unknown";
+            /** @enum {string} */
+            group: "overdue" | "today" | "automatic" | "sent_today" | "unknown_route";
+            orderCount: number;
+            /** @description 현재 po_lines.quantity 합. 원본 줄이 하나라도 없으면 null이며 전체 coverage는 partial이다. */
+            quantity: number | null;
+        };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
         HomeProductSalesPage: {
             items: components["schemas"]["HomeProductSalesRow"][];
@@ -1949,6 +2006,39 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listHomeProductDispatches: {
+        parameters: {
+            query: {
+                homeSnapshot: string;
+            };
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 상품의 발주 줄. 확인된 빈 집합은 빈 items다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeProductDispatches"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

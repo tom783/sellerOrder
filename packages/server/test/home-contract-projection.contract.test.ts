@@ -10,7 +10,7 @@ function assertProtected(source: ReturnType<typeof parse>) {
   for (const name of Object.keys(prior.schemas)) expect(projected.components.schemas[name], name).toEqual(prior.schemas[name]);
   expect(projected.paths["/home/tasks"]).toEqual(prior.tasks);
   expect(source["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
-  const added = ["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"];
+  const added = ["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "listHomeProductDispatches"];
   for (const name of added) expect(source["x-screen-operations"]["SCR-01"]).toContain(name);
   expect(source["x-screen-operations"]["SCR-01"].filter((name: string) => !added.includes(name))).toEqual(prior.screen);
   expect(projected["x-home-filter-contract"]).toEqual(prior.homeContract);
