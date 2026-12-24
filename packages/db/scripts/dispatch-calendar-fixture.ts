@@ -12,12 +12,19 @@ export type Who = Awaited<ReturnType<typeof fixture>>;
 export type Line = [time: string, weekdays: number, enabled?: boolean];
 export type Placed = { item: string; run: string };
 export const ALL = 127;
-export const one = async (c: pg.Client, sql: string, args: unknown[] = []) => Object.values((await c.query(sql, args)).rows[0] ?? { x: null })[0] as any;
+export const one = async (c: pg.Client, sql: string, args: unknown[] = []) => Object.values((await c.query(sql, args)).rows[0] ?? { x: null })[0] as never;
 export const pid = (c: pg.Client) => one(c, "SELECT pg_backend_pid()") as Promise<number>;
 const OWN = "JOIN order_items i ON i.id=x.item JOIN sale_options o ON o.id=i.sale_option_id JOIN products p ON p.id=o.product_id JOIN fulfillment_runs f ON f.id=x.run";
 const KST = "'YYYY-MM-DD HH24:MI'";
 /** 앞선 쪽이 commit해야 뒤가 나아간다. 실제로 기다린 것을 본 뒤 앞을 commit하고 뒤의 결과를 준다. */
 export type Session = (c: pg.Client) => Promise<unknown>;
+
+/** 홈 스냅샷의 뿌리. 부르는 쪽이 REPEATABLE READ transaction을 연다. */
+export async function homeRoot(c: pg.Client, who: { seller: string; user: string }) {
+  const s = { seller_id: who.seller }, common = { ...s, actor_user_id: who.user, visibility_digest: createHash("sha256").update("T277-184").digest() }, cover = (snapshot_id: string, dataset: string) => insert(c, "read_snapshot_coverage", { ...s, snapshot_id, dataset, state: "complete", observed_as_of: new Date(), stale: false });
+  const source = await insert(c, "read_snapshots", { ...common, kind: "connection_rows", request_fingerprint_salt: randomBytes(32) }); await cover(source, "connection_rows"); const token = await insert(c, "read_snapshot_tokens", { ...s, snapshot_id: source, kind: "listing_connection_rows" });
+  const root = await insert(c, "read_snapshots", { ...common, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token }); await insert(c, "read_snapshot_tokens", { ...s, snapshot_id: root, kind: "home" }); for (const d of ["products", "tasks", "dispatches"]) await cover(root, d); return root;
+}
 
 export async function stage(label: string, through?: string) {
   const e = await environment(label); await e.migrate(through);
@@ -131,12 +138,7 @@ export async function stage(label: string, through?: string) {
   }
   /** 연결을 끊음(대역). 쓰던 값이 판매자의 값이 된다. */
   async function disconnect(s: string) { await as("owner"); await db.query("UPDATE supplier_closed_days c SET set_by='seller' WHERE set_by='counterparty' AND retired_at IS NULL AND EXISTS(SELECT 1 FROM supplier_closed_day_targets t WHERE t.closed_day_id=c.id AND t.supplier_id=$1)", [s]); await db.query("UPDATE product_schedules SET set_by='seller' WHERE supplier_id=$1", [s]); await as("app"); }
-  /** 홈 스냅샷의 뿌리. 부르는 쪽이 REPEATABLE READ transaction을 연다. */
-  async function home(c: pg.Client, who: Who = a) {
-    const s = { seller_id: who.seller }, common = { ...s, actor_user_id: who.user, visibility_digest: createHash("sha256").update("T277-184").digest() }, cover = (snapshot_id: string, dataset: string) => insert(c, "read_snapshot_coverage", { ...s, snapshot_id, dataset, state: "complete", observed_as_of: new Date(), stale: false });
-    const source = await insert(c, "read_snapshots", { ...common, kind: "connection_rows", request_fingerprint_salt: randomBytes(32) }); await cover(source, "connection_rows"); const token = await insert(c, "read_snapshot_tokens", { ...s, snapshot_id: source, kind: "listing_connection_rows" });
-    const root = await insert(c, "read_snapshots", { ...common, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token }); await insert(c, "read_snapshot_tokens", { ...s, snapshot_id: root, kind: "home" }); for (const d of ["products", "tasks", "dispatches"]) await cover(root, d); return root;
-  }
+  const home = (c: pg.Client, who: Who = a) => homeRoot(c, { seller: who.seller!, user: who.user });
   /** 두 세션. 앞이 commit하기 전에 뒤가 실제로 잠금을 기다리는지 보고, 뒤도 commit한 결과를 준다. 교착(40P01)은 오류로 남는다. */
   async function race<A = unknown, B = unknown>(first: (c: pg.Client) => Promise<A>, second: (c: pg.Client) => Promise<B>, who: Who = a, waits = true) {
     await begin(app, who); await begin(rival, who); const p1 = await pid(app), p2 = await pid(rival);
