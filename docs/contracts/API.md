@@ -2063,7 +2063,7 @@ R289에 따라 재고·거래처 품절·공급 상품 재확인은 계약만 �
 
 공급 상품 할 일은 한 판매 옵션에서 연결 해제 → 공급 상품 재확인 → 거래처 품절 순으로 하나만 열린다. `supply_product_reconfirmation`은 내 재고의 `inventory_reconfirmation`과 다르다. 내 재고 재확인·불일치·안전재고 부족은 거래처 품절과 따로 세며 내 재고 품절과 거래처 품절이 함께면 한 건에 두 `stockCauses`를 준다. 발주 준비 안 됨 대상에서도 공급 상품 재확인 옵션을 제외한다.
 
-**호환성:** `HomeSummary.todayDispatch`와 `HomeDispatchPage`의 이전 wire는 바뀌므로 파괴적 변경이다. `Dashboard.counts.todayDispatch`는 별도 기존 계약으로 유지하되 새 홈의 근거로 쓰지 않는다. 기존 서버·타입 소비자와 합성 fixture는 이 새 응답을 제공하지 않는다. 새 계약과 실제 공급자를 함께 전환하고 동일 head의 계약·HTTP 통합 시험을 통과시키기 전에는 이 초안을 병합하거나 화면에서 개방하지 않는다.
+**호환성:** `HomeSummary.todayDispatch`와 `HomeDispatchPage`의 이전 wire는 바뀌므로 파괴적 변경이다. `Dashboard.counts.todayDispatch`는 별도 기존 계약으로 유지하되 새 홈의 근거로 쓰지 않는다. 서버 공급자와 해당 타입 소비자·시험 자료를 함께 전환한다. 기존 대시보드의 차수 예정일 집계는 별도로 유지한다.
 
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합·정렬 순서(구성원과 순서)만 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한/활성/가림·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 

@@ -38,5 +38,8 @@ describe("보낼 발주 스냅샷 집계", () => {
   it("확인할 수 없는 집계는 예전 값이나 0을 주지 않는다", () => {
     const source = { ...input([fact("p")]), dispatchCoverage: "partial" as const };
     expect(new HomeReadModel(source).summary().pendingDispatch).toMatchObject({ state: "uncollected", pendingBatchCount: null, pendingOrderCount: null });
+    const automatic = fact("unknown-product", {}, "trade_link", "automatic");
+    automatic.orders = [{ id: "unknown-product", productId: null, included: true, moved: false }];
+    expect(new HomeReadModel(input([automatic])).summary().pendingDispatch).toMatchObject({ state: "uncollected", automaticOrderCount: null });
   });
 });

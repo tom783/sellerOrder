@@ -79,12 +79,12 @@ export function HomeDispatches() {
   const { home } = useWorkData();
   const search = useSearchParams();
   const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && JSON.stringify(a.pendingDispatch) === JSON.stringify(b.pendingDispatch), home.retry);
-  if (read.state.status !== "ready") return <section className="home-dispatches"><h2>오늘 발주</h2><ReadStatus label="오늘 발주" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
+  if (read.state.status !== "ready") return <section className="home-dispatches"><h2>보낼 발주</h2><ReadStatus label="보낼 발주" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
   const data = read.state.data;
-  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || JSON.stringify(data.pendingDispatch) !== JSON.stringify(home.state.data.pendingDispatch)) return <ReadStatus label="오늘 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
-  return <section className="home-dispatches" aria-labelledby="home-dispatches-title"><h2 id="home-dispatches-title">오늘 발주</h2>
+  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || JSON.stringify(data.pendingDispatch) !== JSON.stringify(home.state.data.pendingDispatch)) return <ReadStatus label="보낼 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
+  return <section className="home-dispatches" aria-labelledby="home-dispatches-title"><h2 id="home-dispatches-title">보낼 발주</h2>
     {data.coverage !== "complete" && <p>일부 발주만 확인했습니다. 전체 수는 확인 중입니다.</p>}
-    {data.items.length === 0 && <p role="status">{data.coverage === "complete" ? "오늘 발주 차수가 없습니다." : "확인된 발주 차수가 없습니다."}</p>}
+    {data.items.length === 0 && <p role="status">{data.coverage === "complete" ? "보낼 발주 차수가 없습니다." : "확인된 발주 차수가 없습니다."}</p>}
     <ul>{data.items.map(row => <li key={row.id}><h3>{row.supplierName} · <time dateTime={row.scheduledAt}>{observationLabel(row.scheduledAt)}</time></h3>
       <p>{row.group === "sent_today" ? "보냄" : row.group === "automatic" ? "저절로 나갈 발주" : "보낼 발주"} · 주문 {row.includedOrderCount}건</p>
       {row.productPreview && <ul>{row.productPreview.products.map(product => <li key={product.productId}>{product.name} · 주문 {product.orderCount}건</li>)}</ul>}

@@ -114,8 +114,8 @@ test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면
 
 test("홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 보존된다", async ({ page }) => {
   let reads = 0; await page.route("**/v1/dashboard?*", route => { reads++; return route.fulfill({ json: dashboard }); });
-  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
-  await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toContainText("보낼 63 · 보냄 62");
+  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   for (const name of ["제품", "판매", "설정", "검색", "홈"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true }).click();
     await expect(page.locator("#home-badge")).toContainText("103");

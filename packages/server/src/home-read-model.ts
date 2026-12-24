@@ -105,6 +105,7 @@ export class HomeReadModel {
         ? { products: shown, remainingProductCount: remaining.length, remainingOrderCount: remaining.reduce((sum, product) => sum + product.orderCount, 0) } : null;
       const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${scheduled}T00:00:00Z`)) / 86400000);
       if ((group === "overdue" || group === "today") && preview === null) dispatchIncomplete = true;
+      if (["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name))) dispatchIncomplete = true;
       if (route === "trade_link" && mode === null && waiting && scheduled <= date) dispatchIncomplete = true;
       const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
         scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,

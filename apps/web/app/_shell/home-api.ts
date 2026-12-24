@@ -71,7 +71,7 @@ export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("
   .refine(value => [value.totals, ...value.items.map(row => row.revenue)].every(revenue => !revenue || (JSON.stringify(revenue.period) === JSON.stringify(value.period) && revenue.asOf === value.asOf)));
 
 export const homeFilters: { value: HomeFilter; label: string }[] = [
-  { value: "urgent", label: "먼저 확인할 일" }, { value: "today_dispatch", label: "오늘 발주" }, { value: "remaining_todos", label: "남은 할 일" },
+  { value: "urgent", label: "먼저 확인할 일" }, { value: "today_dispatch", label: "보낼 발주" }, { value: "remaining_todos", label: "남은 할 일" },
 ];
 export function homeMetrics(data: HomeSummary) {
   const metric = (value: components["schemas"]["CountObservation"]) => ({ value: value.value, status: value.state, asOf: value.stale || value.asOf !== data.asOf ? value.asOf : null, stale: value.stale });
