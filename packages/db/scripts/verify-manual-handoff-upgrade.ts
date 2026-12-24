@@ -11,7 +11,7 @@ import * as h from "./manual-handoff-fixture.ts";
 import { templateContext } from "./supplier-template-test.ts";
 
 // T277-157 직전 판의 자료가 있는 upgrade, 되돌리기와 다시 올리기, 되돌리기 거부(DB.md §23.12). 뒤에 더해질 migration과 상관없이 이 판까지만 본다. 격리 PG17 전용.
-const mine = "20261224060000_manual_handoff.sql", source = new URL("../migrations/", import.meta.url), execute = promisify(execFile);
+const mine = "20261224080000_manual_handoff.sql", source = new URL("../migrations/", import.meta.url), execute = promisify(execFile);
 const e = await environment("handoffupgrade"), work = await mkdtemp(join(tmpdir(), "sellerorder-handoff-")), dirs: string[] = [];
 const upto = async (last: boolean) => { const dir = await mkdtemp(join(work, "m-")); for (const f of (await readdir(source)).filter(f => f.endsWith(".sql") && (f < mine || last && f === mine))) await copyFile(new URL(f, source), join(dir, f)); dirs.push(dir); return dir; };
 const dump = async () => (await execute("pg_dump", ["--schema-only", "-d", e.target.toString()], { maxBuffer: 64e6 })).stdout.replace(/^\\(un)?restrict .*$/gm, "");
