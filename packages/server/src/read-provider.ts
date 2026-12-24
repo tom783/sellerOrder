@@ -11,6 +11,8 @@ import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
+const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout"]);
+const loggedCauseDomains = new Set(["listing", "batch", "job", "claim", "fulfillment", "order_item", "connection"]);
 
 /** One composition for the existing owner entry point and future home HTTP handlers. */
 export class ReadProvider {
@@ -24,13 +26,45 @@ export class ReadProvider {
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
-    if (home.gaps.length) facts.coverage.tasks = { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true };
-    facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    const visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    const batchesWithItems = new Set(home.items.map(item => item.batch_id));
+    const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
+      && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
+    if (home.gaps.length) {
+      // Stored free-text kinds may contain sensitive input; aggregate only bounded classifications.
+      const counts: Record<string, number> = {};
+      for (const gap of home.gaps) {
+        const kind = loggedEvidenceKinds.has(gap.kind) ? gap.kind : "unclassified";
+        const domain = loggedCauseDomains.has(gap.causeDomain) ? gap.causeDomain : "unclassified";
+        const key = `${kind}:${domain}`;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      console.warn(JSON.stringify({ event: "home_unclassified_evidence", count: home.gaps.length, counts }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    } else if (facts.coverage.tasks.state !== "complete") {
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
+    // Classification is frozen in the snapshot; resolving a task later does not change authorization.
+    facts.visibility = visibility;
+    // Route is frozen inside the home snapshot, so a later route change must not
+    // invalidate an already issued snapshot's visibility boundary.
+    if (unknownRoutes.length) {
+      console.warn(JSON.stringify({ event: "home_unknown_dispatch_route", count: unknownRoutes.length, batchIds: unknownRoutes.map(batch => batch.id) }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
+    if (home.incompleteDispatchBatches?.length) {
+      console.warn(JSON.stringify({ event: "home_incomplete_dispatch", count: home.incompleteDispatchBatches.length, batchIds: home.incompleteDispatchBatches }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
+    if (home.retryDeliverySetsDiffer) facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     return { facts, home };
   }
 
   async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.summary(context, facts, query, home); }
-  async listHomeTasks(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.tasks(context, facts, query, home); }
+  async listHomeTasks(context: TenantContext, query: ReadQuery) {
+    const { facts, home } = await this.current(context);
+    return query.view === "rows" ? this.homePages.taskRows(context, facts, query, home) : this.homePages.tasks(context, facts, query, home);
+  }
   async listHomeDispatches(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.dispatches(context, facts, query, home); }
   async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, (await this.current(context)).facts, query); }
 

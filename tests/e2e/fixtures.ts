@@ -75,6 +75,7 @@ export async function fixtureApi(page: Page) {
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: homeSales }));
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
+    if (params.get("view") === "rows") return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
     const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");
     return route.fulfill({ json: { ...data, items: data.items.map(task => ({ ...task, products: task.products.map((product, index) => ({ ...product, productId: products[index % products.length]!.id, productName: products[index % products.length]!.name })) })) } });
   });

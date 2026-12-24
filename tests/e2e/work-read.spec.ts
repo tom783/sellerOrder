@@ -114,7 +114,7 @@ test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면
 
 test("홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 보존된다", async ({ page }) => {
   let reads = 0; await page.route("**/v1/dashboard?*", route => { reads++; return route.fulfill({ json: dashboard }); });
-  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   for (const name of ["제품", "판매", "설정", "검색", "홈"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true }).click();
@@ -126,18 +126,18 @@ test("홈 처리 줄 집계와 기존 모든 메뉴의 예외 counts는 각각 �
 test("홈의 구 응답·확인된 0·미수집·전날 snapshot은 구분된다", async ({ page }) => {
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: legacyDashboard }));
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 404, json: problem("NOT_FOUND", 404) }));
-  await page.goto("/"); await expect(page.locator(".metric-unknown")).toHaveText(["미지원", "미지원", "미지원"]);
+  await page.goto("/"); await expect(page.locator(".metric-unknown")).toHaveText(["미지원", "미지원", "미지원", "미지원"]);
   const knownZero = { ...dashboard, counts: { urgent: { ...dashboard.counts.urgent, value: 0 }, otherTodos: { ...dashboard.counts.otherTodos, value: 0 }, todayDispatch: { ...dashboard.counts.todayDispatch, total: 0, toSend: 0, sent: 0 } } };
   const zeroHome = { ...homeSummary, urgent: { ...homeSummary.urgent, value: 0 }, remainingTodos: { ...homeSummary.remainingTodos, value: 0 }, remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, { ...homeSummary.urgent, value: 0 }])), pendingDispatch: { ...homeSummary.pendingDispatch, pendingBatchCount: 0, pendingOrderCount: 0, overdueBatchCount: 0, automaticBatchCount: 0, automaticOrderCount: 0, sentTodayOrderCount: 0, sendButtonBatchCount: 0, unknownRouteBatchCount: 0 } };
   await page.route("**/v1/home/summary", route => route.fulfill({ json: zeroHome }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: knownZero })); await page.reload();
-  await expect(page.locator(".metric-value")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metric-value")).toHaveText(["0", "0", "0", "0"]);
   await expect(page.locator("#home-badge")).toContainText("0");
   const unknown = { value: null, state: "uncollected", asOf: null, stale: true };
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, taskCoverage: "uncollected", dispatchCoverage: "uncollected", urgent: unknown, remainingTodos: unknown, unrelatedUrgent: unknown, unrelatedRemaining: unknown,
     remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, unknown])), pendingDispatch: { ...homeSummary.pendingDispatch, pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null, state: "uncollected", asOf: null } } }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, counts: { urgent: unknown, otherTodos: unknown, todayDispatch: { ...dashboard.counts.todayDispatch, total: null, toSend: null, sent: null, state: "uncollected", asOf: null, stale: true } } } })); await page.reload();
-  await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중"]);
+  await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중", "확인 중"]);
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...zeroHome, dispatchCoverage: "partial", pendingDispatch: { ...zeroHome.pendingDispatch, pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null, state: "uncollected", asOf: null } } }));
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...knownZero, asOf: "2026-12-16T01:00:00Z", counts: { ...knownZero.counts, todayDispatch: { ...knownZero.counts.todayDispatch, stale: true } } } })); await page.reload();
   await expect(page.getByRole("region", { name: "오늘 발주", exact: true })).toHaveCount(0);
