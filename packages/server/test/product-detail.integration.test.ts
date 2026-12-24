@@ -95,7 +95,7 @@ describe("T277-220 getProduct 실제 HTTP·PG17", () => {
     await change(owner, async () => {
       await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,$2,'합성 공급처','supplier','합성 불투명 참조','manual','manual','기존 규칙')", [supplier, owner.sellerId]);
       await pg.setup.query("INSERT INTO product_schedules(id,seller_id,product_id,timezone,enabled,revision) VALUES($1,$2,$3,'Asia/Seoul',true,0)", [schedule, owner.sellerId, id]);
-      for (const time of ["16:00", "09:30"]) await pg.setup.query("INSERT INTO schedule_slots(seller_id,schedule_id,local_time,day_rule) VALUES($1,$2,$3,'daily')", [owner.sellerId, schedule, time]);
+      for (const time of ["16:00", "09:30"]) await pg.setup.query("INSERT INTO schedule_slots(seller_id,schedule_id,local_time,weekdays) VALUES($1,$2,$3,127)", [owner.sellerId, schedule, time]);
       await pg.setup.query("UPDATE products SET default_supplier_id=$1,default_schedule_id=$2 WHERE id=$3", [supplier, schedule, id]);
     });
     const detail = await product(id);
