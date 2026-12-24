@@ -17,12 +17,12 @@ import { readTemplateUpload, withInspection } from "./supplier-template-upload.t
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
 import { openHome, countAway, readAway, confirmAway } from "./away-notice.ts";
 
+const awayCountsRunning = new Set<string>();
 export class OwnerApi {
   readonly db: Kysely<Database>;
   readonly sessions: OwnerSessions;
   readonly commands: Commands;
   readonly reads: ReadProvider;
-  private awayCountRunning = false;
   constructor(db: Kysely<Database>, sessions = new OwnerSessions(), commands = new Commands(), reads = new ReadProvider()) {
     this.db = db; this.sessions = sessions; this.commands = commands; this.reads = reads;
   }
@@ -40,7 +40,10 @@ export class OwnerApi {
   // statement scans or waits for a visit row: home reads use the same guard.
   // Authenticate before accessing tenant data and again under lock immediately
   // before commit, so revocation or a changed owner rolls the effect back.
-  private async awayWrite(request: Request, credential: ReturnType<typeof ownerCredential>, work: (context: TenantContext) => Promise<void>): Promise<void> {
+  // No path may hold user/session locks while waiting for a visit row. The
+  // final authentication leaves sellerorder_auth active at commit; use this
+  // only for these statements, not delayed triggers or external calls.
+  private async awayWrite(request: Request, credential: ReturnType<typeof ownerCredential>, work: (context: TenantContext) => Promise<void>): Promise<string> {
     const principal = await this.db.transaction().execute(async tx => {
       await limitTransaction(tx);
       const current = await this.sessions.authenticate(tx, credential);
@@ -51,14 +54,12 @@ export class OwnerApi {
       await limitTransaction(tx);
       await inTenant(tx, principal.sellerId, principal.actor, async context => {
         await work(context);
-        // Avoid a lock cycle with a concurrent request that holds an auth lock
-        // and is waiting for this visit row. A failed commit is safely retried.
-        await sql`select set_config('lock_timeout', '200', true)`.execute(tx);
         const current = await this.sessions.authenticate(tx, credential);
         this.sessions.verifyWrite(request, current.csrfHash);
         if (current.sellerId !== principal.sellerId || current.actor.id !== principal.actor.id) throw new ApiError("UNAUTHENTICATED");
       });
     });
+    return principal.sellerId;
   }
 
   async businessName(request: Request, write: boolean): Promise<Response> {
@@ -138,16 +139,16 @@ export class OwnerApi {
     const traceId = requestId();
     try {
       const credential = ownerCredential(request);
-      await this.awayWrite(request, credential, openHome);
-      if (!this.awayCountRunning) {
-        this.awayCountRunning = true;
+      const sellerId = await this.awayWrite(request, credential, openHome);
+      if (!awayCountsRunning.has(sellerId) && awayCountsRunning.size < 3) {
+        awayCountsRunning.add(sellerId);
         try { await this.awayWrite(request, credential, countAway); }
         catch (error) {
           if (error instanceof ApiError) throw error;
           console.error(JSON.stringify({ event: "away_count_failed", traceId, category: "database_or_transaction_failure" }));
           return jsonResponse({ state: "unavailable" }, traceId);
         }
-        finally { this.awayCountRunning = false; }
+        finally { awayCountsRunning.delete(sellerId); }
       }
       const value = await this.authenticated(request, credential, false, readAway);
       return jsonResponse(value, traceId);
@@ -167,7 +168,7 @@ export class OwnerApi {
     try {
       const credential = ownerCredential(request);
       await this.authenticated(request, credential, true, async () => undefined);
-      const parsed = z.strictObject({ noticeDay: z.iso.date() }).safeParse(await readJsonBody(request));
+      const parsed = z.strictObject({ noticeDay: z.iso.date().refine(value => !value.startsWith("0000-")) }).safeParse(await readJsonBody(request));
       if (!parsed.success) throw new ApiError("BAD_REQUEST");
       await this.awayWrite(request, credential, context => confirmAway(context, parsed.data.noticeDay));
       return jsonResponse({ processed: true }, traceId);

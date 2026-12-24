@@ -3,11 +3,15 @@ import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import pgDriver from "pg";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
 import { tokenHash } from "../src/auth.ts";
 import { routeWebApi } from "../src/routing.ts";
+import { ReadProvider } from "../src/read-provider.ts";
+import type { TenantContext } from "../src/transaction.ts";
+import type { ReadQuery } from "../src/read-request.ts";
 import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { awayBench, committed, testClock, type Seller } from "../../db/scripts/home-visit-fixture.ts";
@@ -16,16 +20,26 @@ let pg: Awaited<ReturnType<typeof fixture>>;
 let owner: Awaited<ReturnType<typeof pg.owner>>;
 let base: string;
 let close: () => Promise<void>;
+const slowSellers = new Set<string>();
+class SlowReads extends ReadProvider {
+  override async getHomeSummary(context: TenantContext, query: ReadQuery) {
+    if (slowSellers.has(context.sellerId)) await sql`select pg_sleep(0.7)`.execute(context.tx);
+    return super.getHomeSummary(context, query);
+  }
+}
 
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("자리 비움 잠금 시험");
-  const api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, "http://seller.invalid"));
+  pg.pool.options.max = 10;
+  await pg.setup.query(testClock);
+  const api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, "http://seller.invalid"), undefined, new SlowReads());
+  const anotherApi = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, "http://seller.invalid"));
   const server = createServer((req, res) => { void (async () => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const body = Buffer.concat(chunks);
     const request = new Request(`${base}${req.url}`, { method: req.method, headers: req.headers as Record<string, string>, ...(body.length ? { body } : {}) });
-    const response = await routeWebApi(request, () => api);
+    const response = await routeWebApi(request, () => request.headers.get("x-test-instance") === "second" ? anotherApi : api);
     res.writeHead(response.status, Object.fromEntries(response.headers)); res.end(await response.text());
   })().catch(() => res.destroy()); });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
@@ -98,6 +112,7 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
     const badCsrf = await fetch(`${base}/v1/home/away-notice/confirm`, { method: "POST", headers: { ...headers(fresh), "x-csrf-token": "wrong", "content-type": "application/json" }, body: JSON.stringify({ noticeDay: "잘못된 날짜" }) });
     expect(badCsrf.status).toBe(403);
     expect((await post("/home/away-notice/confirm", fresh, { noticeDay: "2026-02-30" })).status).toBe(400);
+    expect((await post("/home/away-notice/confirm", fresh, { noticeDay: "0000-01-01" })).status).toBe(400);
     expect((await pg.setup.query("SELECT 1 FROM seller_home_visits WHERE seller_id=$1", [fresh.sellerId])).rowCount).toBe(0);
     expect((await fetch(`${base}/v1/home/open`, { method: "POST" })).status).toBe(401);
   });
@@ -186,7 +201,7 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
     await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at,period_start_at,period_end_at,sent_day_counts,shipped_day_counts) VALUES($1,now(),now()-interval '100 days',now(),ARRAY[5,0,0,0,0,0,0,2],ARRAY[4,0,0,0,0,0,0,0])", [fresh.sellerId]);
     const first = await (await get("/home/away-notice", fresh)).json() as { state: string; noticeDay: string; sent: number; shipped: number; days: { day: string | null; sent: number; shipped: number }[] };
     expect(first.state).toBe("visible"); expect([first.sent, first.shipped]).toEqual([7, 4]);
-    expect(first.days.map(d => [d.day === null ? null : "today", d.sent, d.shipped])).toEqual([[null, 5, 4], ["today", 2, 0]]);
+    expect(first.days.map(d => [d.day, d.sent, d.shipped])).toEqual([[null, 5, 4], [first.noticeDay, 2, 0]]);
     expect(first.days.reduce((n, d) => n + d.sent, 0)).toBe(first.sent);
     expect(first.days.reduce((n, d) => n + d.shipped, 0)).toBe(first.shipped);
     expect(await (await post("/home/open", phone)).json()).toEqual(first);
@@ -214,10 +229,66 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
     expect(row.period_end_at.getTime()).toBeLessThanOrEqual(row.last_opened_at.getTime());
   });
 
+  it("느린 홈 GET 여러 개와 같은 기기·다른 기기의 열기와 확인이 모두 완료된다", async () => {
+    for (const action of ["open", "confirm"] as const) for (const otherDevice of [false, true]) {
+      const fresh = await pg.owner(`느린 조회 ${action} ${otherDevice}`), phone = await secondDevice(fresh);
+      const row = (await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at,period_start_at,period_end_at,sent_day_counts,shipped_day_counts) VALUES($1,now(),now()-interval '4 days',now(),ARRAY[0,0,0,0,0,0,0,1],ARRAY[0,0,0,0,0,0,0,0]) RETURNING to_char(period_end_at AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD') AS notice_day", [fresh.sellerId])).rows[0];
+      await pg.setup.query(`CREATE FUNCTION public.test_slow_visit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        IF NEW.seller_id='${fresh.sellerId}' AND (NEW.last_opened_at IS DISTINCT FROM OLD.last_opened_at OR NEW.confirmed_at IS DISTINCT FROM OLD.confirmed_at) THEN PERFORM pg_sleep(0.4); END IF;
+        RETURN NEW; END $$; CREATE TRIGGER test_slow_visit BEFORE UPDATE ON seller_home_visits FOR EACH ROW EXECUTE FUNCTION public.test_slow_visit()`);
+      slowSellers.add(fresh.sellerId);
+      try {
+        const operation = action === "open" ? post("/home/open", fresh) : post("/home/away-notice/confirm", fresh, { noticeDay: row.notice_day });
+        await waitForQuery(action === "open" ? "%INSERT INTO seller_home_visits AS v%" : "%UPDATE seller_home_visits v SET confirmed_at%");
+        const started = Date.now();
+        const reads = [get("/home/summary", otherDevice ? phone : fresh), get("/home/summary", otherDevice ? phone : fresh)];
+        const first = await Promise.race([reads[0]!.then(() => "조회"), operation.then(() => "쓰기")]);
+        expect(first).toBe("조회");
+        const responses = await Promise.all(reads);
+        console.log(`느린 GET 2건 ${action}/${otherDevice ? "다른 기기" : "같은 기기"}: ${Date.now() - started}ms`);
+        expect(responses.map(response => response.status)).toEqual([200, 200]);
+        expect((await operation).status).toBe(200);
+        const actual = (await pg.setup.query("SELECT confirmed_at,last_opened_at FROM seller_home_visits WHERE seller_id=$1", [fresh.sellerId])).rows[0];
+        if (action === "confirm") expect(actual.confirmed_at).not.toBeNull();
+        else expect(Date.now() - actual.last_opened_at.getTime()).toBeLessThan(60_000);
+      } finally {
+        slowSellers.delete(fresh.sellerId);
+        await pg.setup.query("DROP TRIGGER test_slow_visit ON seller_home_visits; DROP FUNCTION public.test_slow_visit()");
+      }
+    }
+  });
+
+  it("서로 다른 판매자는 세 명까지 동시 집계하고 중복과 상한은 나중에 다시 센다", async () => {
+    const people: (typeof owner)[] = [];
+    for (const name of ["제한 A", "제한 B", "제한 C", "제한 D"]) people.push(await pg.owner(name));
+    for (const person of people) await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at) VALUES($1,now()-interval '4 days')", [person.sellerId]);
+    const phone = await secondDevice(people[0]!);
+    await pg.setup.query("BEGIN; LOCK TABLE state_events IN ACCESS EXCLUSIVE MODE");
+    const active = people.slice(0, 3).map(person => post("/home/open", person));
+    try {
+      const until = Date.now() + 5_000;
+      let waiting = 0;
+      while (Date.now() < until) {
+        await pg.setup.query("SELECT pg_stat_clear_snapshot()");
+        waiting = Number((await pg.setup.query("SELECT count(*) n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%WITH p AS MATERIALIZED%'")).rows[0].n);
+        if (waiting === 3) break;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(waiting).toBe(3);
+      const duplicate = await post("/home/open", phone);
+      const full = await fetch(`${base}/v1/home/open`, { method: "POST", headers: { ...headers(people[3]!), "x-test-instance": "second" } });
+      expect(await duplicate.json()).toEqual({ state: "unavailable" });
+      expect(await full.json()).toEqual({ state: "unavailable" });
+      await pg.setup.query("COMMIT");
+      expect((await Promise.all(active)).map(response => response.status)).toEqual([200, 200, 200]);
+      expect(await (await post("/home/open", people[3]!)).json()).toEqual({ state: "none" });
+      expect(await (await get("/home/away-notice", phone)).json()).toEqual({ state: "none" });
+    } finally { await pg.setup.query("ROLLBACK"); }
+  });
+
   it("R313·R318 최초 발송과 확인 행위자를 실제 사건에서 세고 오래된 날도 합계에 넣는다", async () => {
     const fresh = await pg.owner("행위자 집계 판매자"), data = await seedReadProvider(pg, fresh);
     const { supplier } = await seedTodayDispatch(pg, fresh, data);
-    await pg.setup.query(testClock);
     const app = new pgDriver.Client({ connectionString: pg.appUrl }); await app.connect();
     try {
       const bench = await awayBench(pg.setup, app);
@@ -252,6 +323,34 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
       expect(value.days.reduce((n, d) => n + d.sent, 0)).toBe(value.sent);
       expect(value.days.reduce((n, d) => n + d.shipped, 0)).toBe(value.shipped);
       expect(await (await post("/home/open", fresh)).json()).toEqual(value);
+    } finally { await app.end(); }
+  });
+
+  it("한 판매자의 집계가 느려도 다른 판매자의 첫 열기는 실제 사건을 세어 안내한다", async () => {
+    const a = await pg.owner("느린 집계 A"), b = await pg.owner("독립 집계 B");
+    const data = await seedReadProvider(pg, b), { supplier } = await seedTodayDispatch(pg, b, data);
+    const app = new pgDriver.Client({ connectionString: pg.appUrl }); await app.connect();
+    try {
+      const bench = await awayBench(pg.setup, app);
+      const who = { seller: b.sellerId, user: b.userId, product: data.productIds[0], option: data.optionIds[0], supplier, secondSupplier: supplier, source: data.sourceId } as unknown as Seller;
+      who.toss = await bench.tossSource(who);
+      const time = (await pg.setup.query<{ now: Date }>("SELECT clock_timestamp() now")).rows[0]!.now;
+      const before = new Date(time.getTime() - 2 * 86_400_000);
+      const order = await committed(app, who, () => bench.order(app, who, before));
+      await committed(app, who, () => bench.send(app, who, [order], before));
+      for (const person of [a, b]) await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at) VALUES($1,now()-interval '4 days')", [person.sellerId]);
+      await pg.setup.query(`CREATE FUNCTION public.test_slow_count() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        IF NEW.seller_id='${a.sellerId}' AND NEW.sent_day_counts IS DISTINCT FROM OLD.sent_day_counts THEN PERFORM pg_sleep(2); END IF;
+        RETURN NEW; END $$; CREATE TRIGGER test_slow_count BEFORE UPDATE ON seller_home_visits FOR EACH ROW EXECUTE FUNCTION public.test_slow_count()`);
+      try {
+        const first = post("/home/open", a);
+        await waitForQuery("%WITH p AS MATERIALIZED%");
+        const start = Date.now(), response = await post("/home/open", b);
+        const value = await response.json() as { state: string; sent: number };
+        console.log(`A 집계 중 B 첫 열기 ${Date.now() - start}ms`);
+        expect(response.status).toBe(200); expect(value.state).toBe("visible"); expect(value.sent).toBe(1);
+        expect((await first).status).toBe(200);
+      } finally { await pg.setup.query("DROP TRIGGER test_slow_count ON seller_home_visits; DROP FUNCTION public.test_slow_count()"); }
     } finally { await app.end(); }
   });
 });

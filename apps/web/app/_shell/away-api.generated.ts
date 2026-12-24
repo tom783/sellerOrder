@@ -71,7 +71,7 @@ export interface components {
         } | {
             /** @constant */
             state: "unavailable";
-        } | {
+        } | ({
             /** @constant */
             state: "visible";
             /** Format: date */
@@ -89,7 +89,11 @@ export interface components {
                 sent: number;
                 shipped: number;
             }[];
-        };
+        } | {
+            sent?: unknown;
+        } | {
+            shipped?: unknown;
+        });
         /** @description application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다. */
         Problem: {
             /** Format: uri */

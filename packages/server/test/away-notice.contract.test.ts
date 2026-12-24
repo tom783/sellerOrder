@@ -32,11 +32,14 @@ describe("BR-026 홈 안내 계약", () => {
     const addFormats = createRequire(import.meta.url)("ajv-formats") as FormatsPlugin; addFormats(ajv);
     ajv.addSchema({ ...spec, $id: "https://sellerorder.invalid/away-test" });
     const validate = ajv.compile({ $ref: "https://sellerorder.invalid/away-test#/components/schemas/AwayNotice" });
+    const validateConfirm = ajv.compile(spec.paths["/home/away-notice/confirm"].post.requestBody.content["application/json"].schema);
+    expect(validateConfirm({ noticeDay: "0000-01-01" })).toBe(false);
+    expect(validateConfirm({ noticeDay: "2026-12-24" })).toBe(true);
     const visible: components["schemas"]["AwayNotice"] = { state: "visible", noticeDay: "2026-12-24",
       periodStart: "2026-01-01T09:30:00.000Z", periodEnd: "2026-12-24T05:20:00.000Z", sent: 9, shipped: 4,
       days: [{ day: null, sent: 7, shipped: 3 }, { day: "2026-12-24", sent: 2, shipped: 1 }] };
     for (const value of [{ state: "none" }, { state: "unavailable" }, visible]) expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
-    for (const value of [{ state: "unavailable", sent: 0 }, { state: "visible", sent: null }, { state: "other" }]) expect(validate(value)).toBe(false);
+    for (const value of [{ state: "unavailable", sent: 0 }, { state: "visible", sent: null }, { ...visible, sent: 0, shipped: 0 }, { state: "other" }]) expect(validate(value)).toBe(false);
     expect(visible.days.reduce((n, row) => n + row.sent, 0)).toBe(visible.sent);
     expect(visible.days.reduce((n, row) => n + row.shipped, 0)).toBe(visible.shipped);
   });

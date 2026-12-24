@@ -1,26 +1,6 @@
 {
-  "head": "4a64d11193d8b4abffa0e476c16fa9ab24b66350",
+  "head": "fa6778cf20afbce8b84e28bec64f97060af19457",
   "source": [
-    {
-      "file": "apps/web/app/_shell/away-api.generated.ts",
-      "sha256": "c05b16fbe0ec858841d84fef33364512b32d5841d96a1cc12082eeef4a66e319"
-    },
-    {
-      "file": "packages/server/src/away-notice.ts",
-      "sha256": "ff3076408bd81512f7d9b0d920905a4e141d7da791016963d5d8cc4a1aec279a"
-    },
-    {
-      "file": "packages/server/src/away-sql.ts",
-      "sha256": "166d81b4b2e215112718f66b5b4a58621631bd953955dc6be320f964d5c22972"
-    },
-    {
-      "file": "packages/server/test/away-notice-lock.integration.test.ts",
-      "sha256": "fe74f411e5f0928f12d4742a52268bd5504f65edefe76e6bc34b8384bfdd20f6"
-    },
-    {
-      "file": "packages/server/test/away-notice.contract.test.ts",
-      "sha256": "adb82b551896a1c6bd9fe5a2a686caa3187a84267279871d7c6bd81632828229"
-    },
     {
       "file": "apps/local/package.json",
       "sha256": "02a2687ea55523277cf1b3e4d7303ac0a1dc537dc38787cab8ceca2c058c6e8f"
@@ -107,11 +87,15 @@
     },
     {
       "file": "apps/web/app/_shell/api.generated.ts",
-      "sha256": "b7751986d2b484fc6449d2e2df0940eb37a1691a99379d2a548d24a9759c8234"
+      "sha256": "b98d84ea02be945611a6cff1e707f126d59e67d0f4ae2b62be2eefea88c74b60"
     },
     {
       "file": "apps/web/app/_shell/api.ts",
       "sha256": "86ed9bcd0f1a36de3d5cc2057eaf2c9a031ccfb8a9532f749646ce8fbbd47e62"
+    },
+    {
+      "file": "apps/web/app/_shell/away-api.generated.ts",
+      "sha256": "4cae29eddda9f21c19c151ec2580c9a0733e58ed45c7761f41639f4fee8f8d19"
     },
     {
       "file": "apps/web/app/_shell/contracts.test.ts",
@@ -122,8 +106,12 @@
       "sha256": "dfffa5655c44bf18da075200a976a9500644ca498eb0b3195cdb5b52ee3694da"
     },
     {
+      "file": "apps/web/app/_shell/dispatch-api.generated.ts",
+      "sha256": "c9f55e5dd28ea60369f61e4d03bcdc7a4fd4d45d5f2a6adbff1d0d7f64412f58"
+    },
+    {
       "file": "apps/web/app/_shell/file-api.generated.ts",
-      "sha256": "5dbd41c4ac3d6ed614cb1277b75d39e26e078b00e3d6b151673299fec169bb68"
+      "sha256": "97aafa1ea077ad94a77ef87a980887d1494591ceef3fdd3b82e0b9187817c235"
     },
     {
       "file": "apps/web/app/_shell/home-api.test.ts",
@@ -211,7 +199,7 @@
     },
     {
       "file": "apps/web/app/_shell/trade-api.generated.ts",
-      "sha256": "98609efc52169f4e007cdd9db7650ab1b63368a112e448927ce110339c374ffd"
+      "sha256": "089ad5e6881fb051ecc66cfb63b66471afd540e7866be251493f43068a6d4eb2"
     },
     {
       "file": "apps/web/app/_shell/use-api-read.ts",
@@ -363,11 +351,11 @@
     },
     {
       "file": "docs/contracts/API.md",
-      "sha256": "f7e1533b38adcd65bda8ea6b5933fff6730a57d8d3518432609dbadc4cf76124"
+      "sha256": "865a94d8262456484f6dabd7ee7e5cdebc397b45b85afb3474bad51ec3516326"
     },
     {
       "file": "docs/contracts/DB.md",
-      "sha256": "159f5dc859038f4432796200741b54c3f9582d83de253cd3a3297bfeeea05f02"
+      "sha256": "357256b6d5f0f549d485edfd7d405e5987afe802ae106984b2152366b94ebb49"
     },
     {
       "file": "docs/contracts/INFRA.md",
@@ -375,7 +363,7 @@
     },
     {
       "file": "docs/contracts/openapi.yaml",
-      "sha256": "cc589cf2b232502033f0da012823c8311041bfa7f27998d933f4a0d2d3cc8bd9"
+      "sha256": "26979f11e77b0bce4f5bb9b05373a160ac0574611aeae8ae966c0b21aeee1b82"
     },
     {
       "file": "package.json",
@@ -387,7 +375,7 @@
     },
     {
       "file": "packages/contracts/src/file-inspection.ts",
-      "sha256": "45536861e186595a9bb5358e3a197c6923bfa9ff82122018e2f0f25d8b49e9c8"
+      "sha256": "1706988cbbb068ae4f5b0fe013456c8b6ca2d0b1b498e34eff8f832cb0186089"
     },
     {
       "file": "packages/contracts/src/http.ts",
@@ -407,7 +395,7 @@
     },
     {
       "file": "packages/db/README.md",
-      "sha256": "96817ab7d397d198334582ee635317879ca6b4b29ff565a8153aaa73151abecc"
+      "sha256": "093ba3ef327c29858c37801bdd9f52d3bf6b6a197b4d3d6879fdb715c44e8640"
     },
     {
       "file": "packages/db/migrations/.gitkeep",
@@ -502,16 +490,20 @@
       "sha256": "e2b17024848597ced49975d394d322549ec6672dd35ea30486b137573195c1a8"
     },
     {
+      "file": "packages/db/migrations/20261224070000_file_inspection_v2_preview.sql",
+      "sha256": "abda8165ef9779208634ecadebd017fa5d0ff742d0c12a32b27416bc69c53957"
+    },
+    {
       "file": "packages/db/package.json",
-      "sha256": "bcf3ddc175352bd27bd898ca399468b3b32546e8cb2f6efff4a599d7d8fea526"
+      "sha256": "771ce8425ae4c0b05d47b34654ef3234163e928b0ae7f62841d82b4d8377cac8"
     },
     {
       "file": "packages/db/schema-security.json",
-      "sha256": "8a6bc1ac1c869cb2e6f07589c3abfa7993616b022baf84f83a1d614da126bd2d"
+      "sha256": "98c2b09f7ee25d88d78176c8a6a77f5806011d3f5a36d2ddb3049b7896ede639"
     },
     {
       "file": "packages/db/schema.sql",
-      "sha256": "efc66c16b10a27d59e957770c5094ff4bac4c1107059e619c8d078a2d4fa731f"
+      "sha256": "86e096422d979dd4d94b8eceb6dca4d3712894a4144364b1087cc8c68d18e580"
     },
     {
       "file": "packages/db/scripts/cancel-stop-fixture.ts",
@@ -614,6 +606,10 @@
       "sha256": "93b6b6745b429fb1ebec5edf0b4cd98f2c187e7f4503007ddf875f77d0104b7d"
     },
     {
+      "file": "packages/db/scripts/verify-file-preview.ts",
+      "sha256": "26cf71c847b48d42ec392284051cdfe9c9009fbc403db5ae4bb5a81e4a984dd8"
+    },
+    {
       "file": "packages/db/scripts/verify-g09-concurrency.ts",
       "sha256": "b40517ddb9633c4cfd2d6da381d9a93e67247ec27c715db0d15ed9bf104bd518"
     },
@@ -691,7 +687,7 @@
     },
     {
       "file": "packages/db/scripts/verify-migrations.ts",
-      "sha256": "6b809184b1164794cde6e8fa20e6188837847629685797e1f8bc486a9be270c5"
+      "sha256": "db0487be0be03c83de308e49c4205d75ff6935adc3a8330c83daa02cb50a366a"
     },
     {
       "file": "packages/db/scripts/verify-product-list-snapshot.ts",
@@ -819,7 +815,7 @@
     },
     {
       "file": "packages/db/src/database.ts",
-      "sha256": "081199cb868614ea2eec12a8ff165f9a7caf578454cabfb61d5198f0bdf4b5d3"
+      "sha256": "e0099e74e257f12551ea9ba259de999ed0f7a6986a8fb02ca9ee4874f47d25ed"
     },
     {
       "file": "packages/db/src/index.test.ts",
@@ -856,6 +852,14 @@
     {
       "file": "packages/server/src/auth.ts",
       "sha256": "de1ec0bfe67a403b7d2e4da4fa1b14164bdbfdee8b3e2928b7db29f363034c29"
+    },
+    {
+      "file": "packages/server/src/away-notice.ts",
+      "sha256": "ff3076408bd81512f7d9b0d920905a4e141d7da791016963d5d8cc4a1aec279a"
+    },
+    {
+      "file": "packages/server/src/away-sql.ts",
+      "sha256": "166d81b4b2e215112718f66b5b4a58621631bd953955dc6be320f964d5c22972"
     },
     {
       "file": "packages/server/src/business-name.ts",
@@ -955,7 +959,7 @@
     },
     {
       "file": "packages/server/src/owner-api.ts",
-      "sha256": "bcd6d0a9d6c1c9ba64bb2254eb1289e6f1ed4a466ef3f0b31c59feba402c5167"
+      "sha256": "8ff00dd7aae8c0e7ed812ff596b2a92fb9080e3641b79327d4231b386b46a469"
     },
     {
       "file": "packages/server/src/problem.ts",
@@ -1015,7 +1019,7 @@
     },
     {
       "file": "packages/server/src/state-changes.ts",
-      "sha256": "bbe3fc05cd20a94c621cf704f48c6a0ec4a67d5e43aec6f3b12af4525778f318"
+      "sha256": "3d81754a49578511d95f0dabe57fdd9ca318dd32928d3b591b9ce6899652e561"
     },
     {
       "file": "packages/server/src/supplier-template-budget.test.ts",
@@ -1079,7 +1083,7 @@
     },
     {
       "file": "packages/server/src/transaction.ts",
-      "sha256": "1cc8cb7a4de322760344b5fafe098658cc5c4c1e5a0dea00858f720d734f6849"
+      "sha256": "d4f66efa35af2fb473b353b64cb9275745026fc846c010397fa488ff05e74fc4"
     },
     {
       "file": "packages/server/src/write-boundary.test.ts",
@@ -1102,6 +1106,14 @@
       "sha256": "17ae9f43eb79f610f2ea045015cdbb0fdff27281796a156fe88ee010d002a811"
     },
     {
+      "file": "packages/server/test/away-notice-lock.integration.test.ts",
+      "sha256": "8b4f37e27d895b291b105383365e89368f3adfcafe627a34b8d6a30769901524"
+    },
+    {
+      "file": "packages/server/test/away-notice.contract.test.ts",
+      "sha256": "6a7c58abbe0800c0f513857cbfbe9f803cdda8915ebe9fdc990bb800e5920550"
+    },
+    {
       "file": "packages/server/test/batch-channel.integration.test.ts",
       "sha256": "3a1b93604360d8c8c045e6a16ca2f339f48b16682ab37e2319c1eaf672f0b716"
     },
@@ -1122,8 +1134,16 @@
       "sha256": "92aa9050d56b1876d324c50fbfc4e64a3bfd3e7becd9d5ab4611464239f5407b"
     },
     {
+      "file": "packages/server/test/dispatch-calendar.contract.test.ts",
+      "sha256": "718ae49f43a62261046496bfe4a26c0964aa66bb166f06cf24dd6ceddc84ad87"
+    },
+    {
       "file": "packages/server/test/file-inspection.contract.test.ts",
-      "sha256": "281d04245b20694a19c3f1ce9c57b5cc7822982cb49ddcde5daae9930af8f769"
+      "sha256": "5e289745284aec1bfcac927842f11e6a0dc05781ceba9ebc48d4c2baffb8c6fb"
+    },
+    {
+      "file": "packages/server/test/fixtures/dispatch-next-legacy.json",
+      "sha256": "ba200dfbcc9de7cf9cf71b989aa9afa689d0df283297f8c4520cb01158f41d24"
     },
     {
       "file": "packages/server/test/fixtures/file-inspection-before.json",
@@ -1131,7 +1151,7 @@
     },
     {
       "file": "packages/server/test/fixtures/home-contract-projection.ts",
-      "sha256": "7426f3d66539d54dceac0b1234ff88eb5789ed8558cfbf3a50fbe46ca4da2766"
+      "sha256": "711da888f366157568c55c0cdabf9d1c1c475b712a69fd6e0e4492f7b67df968"
     },
     {
       "file": "packages/server/test/fixtures/home-filter-baseline.json",
@@ -1239,11 +1259,11 @@
     },
     {
       "file": "packages/server/test/foundation.integration.test.ts",
-      "sha256": "1878b83a9c3bb88c3a7548aead0e0fa4ef1d54ce53d0ade6d874d742349732e3"
+      "sha256": "ee331d6195b4df53dac433c96de522c75b8f9e8c0e88e9ff2a3e13ea9fe7580b"
     },
     {
       "file": "packages/server/test/home-contract-projection.contract.test.ts",
-      "sha256": "8da5c67fb2c3accb5621289b1afcecffa1b515be7f519b2d1028fa67dbad5784"
+      "sha256": "56d65f1a5a0197d657a0e4af58aad929ced807deab96ed50adf026f452a49f75"
     },
     {
       "file": "packages/server/test/home-filter.contract.test.ts",
@@ -1295,7 +1315,7 @@
     },
     {
       "file": "packages/server/test/listing-connection-rows.contract.test.ts",
-      "sha256": "cd8a519d50ff8534957c60cb151fe3788883285829f467ec22dd6b3e5baf20e0"
+      "sha256": "84f8a6eda5109d5c8af3a66416d829e6b1caabadbe73fd3648fd55d3c8fbd052"
     },
     {
       "file": "packages/server/test/local-consents.integration.test.ts",
@@ -1371,7 +1391,11 @@
     },
     {
       "file": "packages/server/test/supply-cost.contract.test.ts",
-      "sha256": "2a56d21a74ca7e6b9b10299dc81622974fda81adb84520306aadf02d77f944d8"
+      "sha256": "8c3df2a53053a677a7d23e89090d7c8f1f9d6fa763cdef625fa49c9ab5768b0d"
+    },
+    {
+      "file": "packages/server/test/system-transition.integration.test.ts",
+      "sha256": "49dcb2ee12c487337497a034e1f7ef29064a7be228d58ab6b1bae6d604399502"
     },
     {
       "file": "packages/server/test/template-benchmark.local.ts",
@@ -1387,7 +1411,7 @@
     },
     {
       "file": "packages/server/test/trade-reply-contract.contract.test.ts",
-      "sha256": "a94eed1e2f94ad5042c5e05e3b36414fb5212abb55eaf9a33ea35f5475c1ea87"
+      "sha256": "0edbf1c1a7b05ebd06543132e91db5cd05528120c50f1d908f9f39d4f30f4a3c"
     },
     {
       "file": "packages/server/test/web-build-smoke.ts",
@@ -1395,7 +1419,7 @@
     },
     {
       "file": "packages/server/test/work-read.contract.test.ts",
-      "sha256": "d4f80514ea9ca6fe44dd65a23f8c40e91b6058adad0c41c2ce66001b689807f5"
+      "sha256": "a8c6dc13c8af0ace60e0b4d5656282db3847bc67e15f13deccae692cc29932d8"
     },
     {
       "file": "packages/server/test/write-hardening.integration.test.ts",
@@ -1439,7 +1463,7 @@
     },
     {
       "file": "scripts/ci/db-verify-groups.json",
-      "sha256": "61b4174348b0c50288fb5d6885d7e180a16e650eadcb7c5372497e9815e9d570"
+      "sha256": "668aa5b4dab21c167d4b91b96b6eefd6bf50c8f674f5c6242c7a91bfd278b563"
     },
     {
       "file": "scripts/ci/db_groups.py",
@@ -1495,7 +1519,7 @@
     },
     {
       "file": "scripts/web-api-types.ts",
-      "sha256": "0b83ab20c36b1b35933d2f239f4a2a529003b6096180c617f0e653231c2955a7"
+      "sha256": "efd614c35bf0ba73ddd785a2f01ea8d6f6ec7f6a653c3ecb4acd36e500fa1e82"
     },
     {
       "file": "scripts/web-tokens.ts",
@@ -1507,22 +1531,22 @@
       "command": [
         "initdb",
         "-D",
-        "/tmp/sellerorder-t27788-_kvrdoaw/data",
+        "/tmp/sellerorder-t27788-r32cw0bh/data",
         "--auth-local=trust",
         "--auth-host=reject",
         "--no-locale",
         "--encoding=UTF8"
       ],
       "exit": 0,
-      "output": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27788-_kvrdoaw/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27788-_kvrdoaw/data -l logfile start\n\n"
+      "output": "The files belonging to this database system will be owned by user \"hellground\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"C\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\ncreating directory /tmp/sellerorder-t27788-r32cw0bh/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Asia/Seoul\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /tmp/sellerorder-t27788-r32cw0bh/data -l logfile start\n\n"
     },
     {
       "command": [
         "pg_ctl",
         "-D",
-        "/tmp/sellerorder-t27788-_kvrdoaw/data",
+        "/tmp/sellerorder-t27788-r32cw0bh/data",
         "-l",
-        "/tmp/sellerorder-t27788-_kvrdoaw/postgres.log",
+        "/tmp/sellerorder-t27788-r32cw0bh/postgres.log",
         "start"
       ],
       "exit": 0,
@@ -1557,16 +1581,18 @@
         "--config",
         "vitest.integration.config.ts",
         "test/away-notice-lock.integration.test.ts",
+        "test/system-transition.integration.test.ts",
+        "test/foundation.integration.test.ts",
         "--disableConsoleIntercept"
       ],
       "exit": 0,
-      "output": "\n RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-187-away-notice-api/packages/server\n\n잠금 중 홈 요약 응답: { status: 200, ms: 60 }\n세기 지연 중 홈 요약 200, 19ms\n세션 회수 뒤 열기 응답 401, 3ms\n100일 기간 HTTP 집계 12ms\n\n Test Files  1 passed (1)\n      Tests  9 passed (9)\n   Start at  12:40:31\n   Duration  4.68s (tests 92%, import 5%, transform 3%)\n\n{\"event\":\"away_count_failed\",\"traceId\":\"9f190efd-5700-4b32-91ee-ac0d1df0aa6d\",\"category\":\"database_or_transaction_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"2577b121-f3ff-425f-848d-a0dcd13f10ce\",\"category\":\"database_failure\"}\n"
+      "output": "\n RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-187-away-notice-api/packages/server\n\n잠금 중 홈 요약 응답: { status: 200, ms: 56 }\n세기 지연 중 홈 요약 200, 14ms\n세션 회수 뒤 열기 응답 401, 2ms\n느린 GET 2건 open/같은 기기: 1652ms\n느린 GET 2건 open/다른 기기: 1460ms\n느린 GET 2건 confirm/같은 기기: 1462ms\n느린 GET 2건 confirm/다른 기기: 1438ms\n100일 기간 HTTP 집계 12ms\nA 집계 중 B 첫 열기 19ms\n\n Test Files  3 passed (3)\n      Tests  37 passed (37)\n   Start at  13:10:21\n   Duration  17.21s (tests 96%, import 3%, transform 1%)\n\n{\"event\":\"away_count_failed\",\"traceId\":\"af14a705-30a4-4af0-abab-326cb01ee9dc\",\"category\":\"database_or_transaction_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"0911bcc3-d72f-4015-b01a-4950f5ec7c10\",\"category\":\"database_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"94165985-fb4d-4a1a-a4c2-df3b27f24923\",\"category\":\"internal_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"429417b7-6348-42a3-95e7-2e990020d833\",\"category\":\"database_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"c0f228af-2e2a-4ec3-b115-a0073eb33682\",\"category\":\"database_failure\"}\n{\"event\":\"request_failed\",\"traceId\":\"bc30b3b6-756d-4607-bb80-4411ebdfd5bc\",\"category\":\"internal_failure\"}\n"
     },
     {
       "command": [
         "pg_ctl",
         "-D",
-        "/tmp/sellerorder-t27788-_kvrdoaw/data",
+        "/tmp/sellerorder-t27788-r32cw0bh/data",
         "stop",
         "-m",
         "fast"

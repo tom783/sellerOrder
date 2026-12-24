@@ -2033,7 +2033,7 @@ paths:
               additionalProperties: false
               required: [noticeDay]
               properties:
-                noticeDay: {type: string, format: date}
+                noticeDay: {type: string, format: date, pattern: '^(?!0000-)'}
       responses:
         '200':
           description: 요청 처리. 새 안내가 생겼거나 이미 끝난 요청도 같은 응답이다.
@@ -25214,6 +25214,9 @@ components:
       - type: object
         additionalProperties: false
         required: [state, noticeDay, periodStart, periodEnd, sent, shipped, days]
+        anyOf:
+        - properties: {sent: {minimum: 1}}
+        - properties: {shipped: {minimum: 1}}
         properties:
           state: {const: visible}
           noticeDay: {type: string, format: date}
