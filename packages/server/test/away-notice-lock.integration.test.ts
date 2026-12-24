@@ -198,10 +198,11 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
 
   it("앞 기간을 포함한 합계, 재열기, 기기 간 중복 확인과 옛 확인을 보존한다", async () => {
     const fresh = await pg.owner("기간 집계 판매자"), phone = await secondDevice(fresh);
-    await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at,period_start_at,period_end_at,sent_day_counts,shipped_day_counts) VALUES($1,now(),now()-interval '100 days',now(),ARRAY[5,0,0,0,0,0,0,2],ARRAY[4,0,0,0,0,0,0,0])", [fresh.sellerId]);
+    const saved = (await pg.setup.query("INSERT INTO seller_home_visits(seller_id,last_opened_at,period_start_at,period_end_at,sent_day_counts,shipped_day_counts) VALUES($1,now(),now()-interval '100 days',now(),ARRAY[5,0,0,0,0,0,0,2],ARRAY[4,0,0,0,0,0,0,0]) RETURNING to_char(period_end_at AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD') AS notice_day", [fresh.sellerId])).rows[0];
     const first = await (await get("/home/away-notice", fresh)).json() as { state: string; noticeDay: string; sent: number; shipped: number; days: { day: string | null; sent: number; shipped: number }[] };
     expect(first.state).toBe("visible"); expect([first.sent, first.shipped]).toEqual([7, 4]);
-    expect(first.days.map(d => [d.day, d.sent, d.shipped])).toEqual([[null, 5, 4], [first.noticeDay, 2, 0]]);
+    expect(first.noticeDay).toBe(saved.notice_day);
+    expect(first.days.map(d => [d.day, d.sent, d.shipped])).toEqual([[null, 5, 4], [saved.notice_day, 2, 0]]);
     expect(first.days.reduce((n, d) => n + d.sent, 0)).toBe(first.sent);
     expect(first.days.reduce((n, d) => n + d.shipped, 0)).toBe(first.shipped);
     expect(await (await post("/home/open", phone)).json()).toEqual(first);
