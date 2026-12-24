@@ -124,6 +124,11 @@ export class HomeReadModel {
     const { input } = this;
     const taskCount = (rows: readonly S["HomeTask"][]) => observation(input.taskCoverage, rows.length, input.taskAsOf, input.taskStale);
     const remaining = this.taskRows("remaining_todos");
+    const breakdown = (rows: readonly S["HomeTask"][]): S["HomeTodoBreakdown"] => ({
+      dispatch: taskCount(rows.filter(row => row.group === "pending_dispatch")),
+      connection: taskCount(rows.filter(row => row.group !== "pending_dispatch" && row.category === "연결·실행기")),
+      product: taskCount(rows.filter(row => row.group !== "pending_dispatch" && row.category !== "연결·실행기")),
+    });
     const pending = this.dispatches.filter(fact => fact.row.group === "overdue" || fact.row.group === "today");
     const automatic = this.dispatches.filter(fact => fact.row.group === "automatic");
     const known = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
@@ -136,6 +141,7 @@ export class HomeReadModel {
       sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
       unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
     return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, taskCheckState: input.taskCoverage === "complete" ? "complete" : "failed", dispatchCoverage: input.dispatchCoverage,
+      todoBreakdown: breakdown(this.tasks), remainingTodoBreakdown: breakdown(remaining),
       urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
       pendingDispatch,

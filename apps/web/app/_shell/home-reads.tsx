@@ -47,17 +47,20 @@ export function HomeProductSales() {
 export function HomeTasks() {
   const { home, homeFilter, homeTaskScope, setHomeTaskScope, setConnectionSnapshot, setUnknownTaskSnapshot } = useWorkData();
   const search = useSearchParams();
-  const filter = homeFilter === "urgent" ? "urgent" : "remaining_todos";
-  const query = new URLSearchParams({ filter, scope: homeTaskScope });
+  const filter = homeFilter === "urgent" ? "urgent" : homeFilter === "remaining_todos" ? "remaining_todos" : "all";
+  const query = new URLSearchParams({ scope: homeTaskScope });
+  if (filter !== "all") query.set("filter", filter);
   if (home.state.status === "ready") query.set("homeSnapshot", home.state.data.snapshot);
   const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.retry);
   const unknownSnapshot = read.state.status === "ready" && read.state.data.items.some(row => row.unsupported) ? read.state.data.snapshot : null;
   useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
-  const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)!.label;
+  const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)?.label ?? "전체 할 일";
   if (read.state.status !== "ready") return <section className="home-task-list"><h2>{label}</h2><ReadStatus label={label} error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
   const data = read.state.data;
   const expected = home.state.status === "ready" ? homeTaskScope === "unrelated" ? filter === "urgent" ? home.state.data.unrelatedUrgent : home.state.data.unrelatedRemaining : filter === "urgent" ? home.state.data.urgent : home.state.data.remainingTodos : undefined;
-  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== filter || data.scope !== homeTaskScope || data.category !== null || JSON.stringify(data.total) !== JSON.stringify(expected)) return <ReadStatus label={label} error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
+  const allValue = home.state.status === "ready" && filter === "all" ? (homeTaskScope === "unrelated" ? [home.state.data.unrelatedUrgent, home.state.data.unrelatedRemaining] : [home.state.data.urgent, home.state.data.remainingTodos]) : null;
+  const sameTotal = allValue ? allValue.some(value => value.value === null) ? data.total.state === "uncollected" : data.total.value === allValue[0]!.value! + allValue[1]!.value! : JSON.stringify(data.total) === JSON.stringify(expected);
+  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== filter || data.scope !== homeTaskScope || data.category !== null || !sameTotal) return <ReadStatus label={label} error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
   const supported = data.items.filter(row => !row.unsupported);
   const incomplete = data.coverage !== "complete" || supported.length !== data.items.length;
   const href = (row: typeof supported[number]) => {

@@ -13,16 +13,21 @@ const pendingDispatch = z.object({ date: z.iso.date(), state: z.enum(["known", "
   failedSources: z.array(z.object({ sourceId: z.string().min(1), sourceName: z.string(), lastCollectedAt: z.iso.datetime().nullable() })).nullable(),
 }).refine(value => [value.asOf, value.pendingBatchCount, value.pendingOrderCount, value.overdueBatchCount, value.automaticBatchCount,
   value.automaticOrderCount, value.sentTodayOrderCount, value.sendButtonBatchCount, value.unknownRouteBatchCount].every(field => (field !== null) === (value.state === "known")));
+const todoBreakdown = z.object({ product: observation, dispatch: observation, connection: observation });
 export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCoverage, dispatchCoverage: homeCoverage, taskCheckState: z.enum(["checking", "failed", "complete"]).optional(),
   urgent: observation, remainingTodos: observation, unrelatedUrgent: observation, unrelatedRemaining: observation,
   remainingByCategory: z.object({ preparation: observation, tracking: observation, connection: observation, claim: observation }),
-  pendingDispatch, connectionSummary: connectionSummarySchema, automaticProductCount: observation.optional(),
+  pendingDispatch, connectionSummary: connectionSummarySchema, automaticProductCount: observation.optional(), todoBreakdown: todoBreakdown.optional(), remainingTodoBreakdown: todoBreakdown.optional(),
 }).refine(value => [value.urgent, value.remainingTodos, value.unrelatedUrgent, value.unrelatedRemaining, ...Object.values(value.remainingByCategory)]
   .every(count => (count.state === "known") === (value.taskCoverage === "complete")))
   .refine(value => (value.pendingDispatch.state === "known") === (value.dispatchCoverage === "complete"))
   .refine(value => value.remainingTodos.state !== "known" || Object.values(value.remainingByCategory).reduce((sum, count) => sum + count.value!, 0) === value.remainingTodos.value)
   .refine(value => value.connectionSummary.asOf === value.asOf)
   .refine(value => !value.taskCheckState || (value.taskCheckState === "complete") === (value.taskCoverage === "complete"))
+  .refine(value => [value.todoBreakdown, value.remainingTodoBreakdown].every(breakdown => !breakdown || Object.values(breakdown).every(count => (count.state === "known") === (value.taskCoverage === "complete"))))
+  .refine(value => value.taskCoverage !== "complete" || !value.todoBreakdown || Object.values(value.todoBreakdown).reduce((sum, count) => sum + count.value!, 0) === value.urgent.value! + value.remainingTodos.value!)
+  .refine(value => value.taskCoverage !== "complete" || !value.remainingTodoBreakdown || Object.values(value.remainingTodoBreakdown).reduce((sum, count) => sum + count.value!, 0) === value.remainingTodos.value)
+  .refine(value => !value.todoBreakdown || value.taskCoverage !== "complete" || value.pendingDispatch.state !== "known" || value.todoBreakdown.dispatch.value === value.pendingDispatch.pendingBatchCount)
   .refine(value => value.taskCoverage === "complete" || !value.automaticProductCount || value.automaticProductCount.state === "uncollected");
 export type HomeSummary = z.infer<typeof homeSummarySchema>;
 const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable() });
@@ -112,11 +117,14 @@ export const homeFilters: { value: HomeFilter; label: string }[] = [
 ];
 export function homeMetrics(data: HomeSummary) {
   const metric = (value: components["schemas"]["CountObservation"]) => ({ value: value.value, status: value.state, asOf: value.stale || value.asOf !== data.asOf ? value.asOf : null, stale: value.stale });
-  const breakdown = Object.entries(data.remainingByCategory).flatMap(([key, value]) => value.state === "known" && value.value! > 0 ? [`${{ preparation: "발주·상품", tracking: "송장", connection: "연결·실행기", claim: "클레임" }[key]} ${value.value}`] : []).join(" · ");
+  const breakdown = (value: HomeSummary["todoBreakdown"]) => value ? (["product", "dispatch", "connection"] as const)
+    .flatMap(key => value[key].state === "known" && value[key].value! > 0 ? [`${{ product: "상품", dispatch: "발주", connection: "연결" }[key]} ${value[key].value}`] : []).join(" · ") || undefined : undefined;
+  const total = data.urgent.value === null || data.remainingTodos.value === null ? null : data.urgent.value + data.remainingTodos.value;
   const dispatch = data.pendingDispatch;
-  return [ { ...metric(data.urgent), note: undefined },
-    { value: dispatch.pendingBatchCount, status: dispatch.state, asOf: dispatch.asOf, stale: dispatch.state !== "known", note: dispatch.state === "known" ? `주문 ${dispatch.pendingOrderCount}건` : undefined },
-    { ...metric(data.remainingTodos), note: breakdown || undefined } ].map((value, index) => ({ ...value, label: index === 1 ? "보낼 발주" : homeFilters[index]!.label, unit: index === 1 ? "장" : "건" }));
+  return [ { ...metric(data.urgent), value: total, label: "전체 할 일", unit: "건", note: breakdown(data.todoBreakdown) },
+    { ...metric(data.urgent), label: "먼저 확인할 일", unit: "건", note: undefined },
+    { value: dispatch.pendingBatchCount, status: dispatch.state, asOf: dispatch.asOf, stale: dispatch.state !== "known", label: "보낼 발주", unit: "장", note: dispatch.state === "known" ? `주문 ${dispatch.pendingOrderCount}건` : undefined },
+    { ...metric(data.remainingTodos), label: "남은 할 일", unit: "건", note: breakdown(data.remainingTodoBreakdown) } ];
 }
 // Generated DTOs remain the wire source; the browser validates its consumed projection.
 export const projectHomeSummary = (value: components["schemas"]["HomeSummary"]): HomeSummary => homeSummarySchema.parse(value);

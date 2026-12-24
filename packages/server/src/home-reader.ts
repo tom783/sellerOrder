@@ -27,6 +27,7 @@ const reasons: Record<string, string> = {
   supply_product_reconfirmation: "공급 상품 연결을 다시 확인해 주세요.", inventory_out_of_stock: "재고 품절을 확인해 주세요.",
   inventory_low_stock: "안전재고를 확인해 주세요.", inventory_discrepancy: "재고 불일치를 확인해 주세요.", inventory_reconfirmation: "재고를 다시 확인해 주세요.",
 };
+const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
 
 /** Public projections consume the common authorized source and persisted snapshots. */
 export class HomeReader {
@@ -42,6 +43,7 @@ export class HomeReader {
   async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
+      || row.action_key === "supplier_item_name_missing" && row.due_at === null
       || row.target_kind === "mapping_group" && row.listing_source_id === null);
     const omitted = new Set(unclassified.map(row => row.id));
     const rows = storedRows.filter(row => !omitted.has(row.id));
@@ -82,7 +84,9 @@ export class HomeReader {
       const group = homeTaskGroup(row);
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         ...(group ? { group } : {}),
-        products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
+        ...(taskKinds.has(row.action_key) ? { taskKind: row.action_key as NonNullable<S["HomeTask"]["taskKind"]> } : {}),
+        products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name,
+          salesOptionId: row.target_kind === "sale_option" ? row.target_id : null, optionName: row.target_kind === "sale_option" ? row.option_name : null }; }),
         state: row.urgent ? "긴급" : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" : evidence.some(e => e.state === "담당중") ? "담당중" : "열림",
         dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
         // A home read offers navigation; it never invents a write capability.

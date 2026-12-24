@@ -63,21 +63,44 @@ async function seedExceptionSnapshotCase() {
   return isolated;
 }
 
-async function resolveSnapshotException(sellerId: string, userId: string, taskId: string) {
+async function changeSnapshotException(sellerId: string, userId: string, taskId: string, transition: "in_progress" | "resolve") {
   const ids: { exception_id: string }[] = (await pg.setup.query("SELECT unnest(exception_ids) AS exception_id FROM read_snapshot_tasks WHERE seller_id=$1 AND id=$2", [sellerId, taskId])).rows;
   expect(ids).toHaveLength(1);
   await pg.setup.query("BEGIN");
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
     await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [sellerId, userId]);
-    const updated = await pg.setup.query("UPDATE exceptions SET state='자동해소됨',resolved_at=clock_timestamp(),version=version+1 WHERE id=$1 AND state='열림' RETURNING version", [ids[0]!.exception_id]);
+    const rule = transition === "in_progress" ? { from: "열림", to: "담당중", id: "TRN-EXC-01" } : { from: "담당중", to: "해결됨", id: "TRN-EXC-02" };
+    const updated = await pg.setup.query("UPDATE exceptions SET state=$2,resolved_at=CASE WHEN $2='해결됨' THEN clock_timestamp() ELSE NULL END,due_at=clock_timestamp()-interval '1 day',version=version+1 WHERE id=$1 AND state=$3 RETURNING version", [ids[0]!.exception_id, rule.to, rule.from]);
     expect(updated.rowCount).toBe(1);
-    await pg.setup.query("INSERT INTO state_events(seller_id,domain,exception_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'exception',$2,'TRN-EXC-04','열림','자동해소됨',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [sellerId, ids[0]!.exception_id, updated.rows[0].version]);
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,exception_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'exception',$2,$3,$4,$5,$6,'system',clock_timestamp(),'합성',gen_random_uuid())", [sellerId, ids[0]!.exception_id, rule.id, rule.from, rule.to, updated.rows[0].version]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("매칭 요청과 같은 주문에 생긴 클레임은 연결 근거에 합치지 않는다", async () => {
+    const isolated = await pg.owner("매칭 클레임 판매자"), seeded = await seedReadProvider(pg, isolated);
+    const batch = await seedTodayDispatch(pg, isolated, seeded);
+    const item: { id: string; run_id: string } = (await pg.setup.query("SELECT l.order_item_id id,l.fulfillment_id run_id FROM po_lines l WHERE l.batch_id=$1", [batch.batch])).rows[0];
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [isolated.sellerId, isolated.userId]);
+      const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'claim-match','claim-match','매칭할 판매','','발견됨') RETURNING id", [isolated.sellerId, seeded.sourceId])).rows[0].id;
+      await pg.setup.query("UPDATE order_items SET listing_id=$2 WHERE id=$1", [item.id, listing]);
+      const run = (await pg.setup.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1 RETURNING version", [item.run_id])).rows[0];
+      await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'fulfillment',$2,'TRN-ORD-02','신규','매칭필요',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [isolated.sellerId, item.run_id, run.version]);
+      const claim = (await pg.setup.query("INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,gen_random_uuid()::text,'manual','return','합성',clock_timestamp(),'접수감지') RETURNING id", [isolated.sellerId, item.id, seeded.sourceId])).rows[0].id;
+      const exception = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'claim_check','claim',$2,'클레임',false,'열림') RETURNING id", [isolated.sellerId, claim])).rows[0].id;
+      await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [isolated.sellerId, exception, item.id]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    const result = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(result.coverage).toBe("complete");
+    expect(result.items.filter(task => task.processingAction === "mapping")).toHaveLength(1);
+    expect(result.items.filter(task => task.processingAction === "claim_confirmation")).toMatchObject([{ group: "stock_claim", target: { kind: "claim" } }]);
+  });
   it("공급처 품목명과 주문 칸 누락은 각각 옵션별·주문별로 센다", async () => {
     const isolated = await pg.owner("필수 칸 종류 판매자"), seeded = await seedReadProvider(pg, isolated, 3);
     const batch = await seedTodayDispatch(pg, isolated, seeded);
@@ -91,7 +114,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       for (let index = 0; index < 3; index++) {
         const item = lines.find(line => line.sale_option_id === seeded.optionIds[index])!.order_item_id;
         const exclusion = (await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'양식 필수 칸 비어 있음',clock_timestamp()) RETURNING id", [isolated.sellerId, batch.batch, item])).rows[0].id;
-        const exception = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing','order_item',$2,'발주',false,'열림') RETURNING id", [isolated.sellerId, item])).rows[0].id;
+        const exception = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,due_at,state) VALUES($1,'template_required_missing','order_item',$2,'발주',false,clock_timestamp()+interval '1 hour','열림') RETURNING id", [isolated.sellerId, item])).rows[0].id;
         await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [isolated.sellerId, exception, item]);
         for (const position of index === 0 ? [1] : index === 1 ? [4] : [1, 4]) await pg.setup.query("INSERT INTO po_exclusion_template_columns(seller_id,exclusion_id,batch_id,supplier_id,template_version_id,exception_id,column_position) VALUES($1,$2,$3,$4,$5,$6,$7)", [isolated.sellerId, exclusion, batch.batch, batch.supplier, version, exception, position]);
       }
@@ -99,12 +122,24 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
     const result = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
     expect(result.coverage).toBe("complete");
+    expect(homeTaskPageSchema.safeParse(result).success).toBe(true);
     const supplierTasks = result.items.filter(task => task.processingAction === "supplier_item_name_missing");
     const orderTasks = result.items.filter(task => task.processingAction === "template_input");
     expect(supplierTasks).toHaveLength(2); expect(orderTasks).toHaveLength(2);
     expect(new Set(supplierTasks.map(task => task.target.id))).toEqual(new Set([seeded.optionIds[0], seeded.optionIds[2]]));
     expect(supplierTasks.every(task => task.target.kind === "sale_option" && task.group === "connection_inventory")).toBe(true);
     expect(orderTasks.every(task => task.target.kind === "order_item" && task.group === "other")).toBe(true);
+    const line = lines.find(value => value.sale_option_id === seeded.optionIds[0])!;
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [isolated.sellerId, isolated.userId]);
+      const run = (await pg.setup.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE order_item_id=$1 AND state='신규' RETURNING id,version", [line.order_item_id])).rows[0];
+      await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'fulfillment',$2,'TRN-ORD-02','신규','매칭필요',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [isolated.sellerId, run.id, run.version]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    const matching = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(matching.items.filter(task => task.processingAction === "supplier_item_name_missing").map(task => task.target.id)).toEqual([seeded.optionIds[2]]);
   });
   it("스냅샷에 미지 action이 있으면 확인한 줄만 주고 확인 상태는 실패다", async () => {
     const isolated = await seedExceptionSnapshotCase();
@@ -121,6 +156,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(summaryResponse.status).toBe(200);
       const value = await summaryResponse.json();
       expect(value).toMatchObject({ taskCheckState: "failed", taskCoverage: "partial", urgent: { state: "uncollected", value: null }, remainingTodos: { state: "uncollected", value: null } });
+      for (const breakdown of [value.todoBreakdown, value.remainingTodoBreakdown]) for (const entry of Object.values(breakdown)) expect(entry).toMatchObject({ state: "uncollected", value: null });
+      expect(value.pendingDispatch.state).toBe("known"); expect(value.pendingDispatch.pendingBatchCount).toBe(0);
       const taskResponse = await probe.get(`/home/tasks?homeSnapshot=${value.snapshot}`, isolated.token);
       expect(taskResponse.status).toBe(200);
       const tasks = await taskResponse.json();
@@ -136,7 +173,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const path = `/home/tasks?homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
     const before = await body<S["HomeTaskPage"]>(path, isolated.token);
     expect(before.items).toHaveLength(1);
-    await resolveSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id);
+    await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "in_progress");
+    await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "resolve");
     const after = await body<S["HomeTaskPage"]>(path, isolated.token);
     expect(after.items).toEqual(before.items); expect(after.total).toEqual(before.total);
     const fresh = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
@@ -153,7 +191,10 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect(productId).toBeTruthy();
     const tasks: { id: string }[] = (await pg.setup.query("SELECT id FROM read_snapshot_tasks WHERE seller_id=$1 AND snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$2) AND product_ids @> ARRAY[$3::uuid] AND cardinality(exception_ids)=1", [isolated.sellerId, first.snapshot, productId])).rows;
     expect(tasks).toHaveLength(1);
-    await resolveSnapshotException(isolated.sellerId, isolated.userId, tasks[0]!.id);
+    await changeSnapshotException(isolated.sellerId, isolated.userId, tasks[0]!.id, "in_progress");
+    const inProgress = await body<S["HomeTaskRowPage"]>(path, isolated.token);
+    expect(inProgress.items).toEqual(before.items); expect(inProgress.groupCounts).toEqual(first.groupCounts);
+    await changeSnapshotException(isolated.sellerId, isolated.userId, tasks[0]!.id, "resolve");
     const after = await body<S["HomeTaskRowPage"]>(path, isolated.token);
     expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(before.groupCounts);
     expect(after.groupCounts).toEqual(first.groupCounts); expect(after.total).toEqual(first.total);
@@ -162,6 +203,10 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
   });
   it("표시줄 HTTP의 실제 cursor·묶음 수·선택별 건수와 조건 결합을 지킨다", async () => {
     const s = await summary();
+    expect(s.todoBreakdown).toBeDefined(); expect(s.remainingTodoBreakdown).toBeDefined();
+    expect(Object.values(s.todoBreakdown!).reduce((sum, value) => sum + value.value!, 0)).toBe(s.urgent.value! + s.remainingTodos.value!);
+    expect(Object.values(s.remainingTodoBreakdown!).reduce((sum, value) => sum + value.value!, 0)).toBe(s.remainingTodos.value);
+    expect(s.todoBreakdown!.dispatch.value).toBe(s.pendingDispatch.pendingBatchCount);
     const base = `/home/tasks?view=rows&homeSnapshot=${s.snapshot}&limit=1`;
     const first = await body<S["HomeTaskRowPage"]>(base);
     expect(first.hasMore).toBe(true); expect(first.nextCursor).toBeTruthy();

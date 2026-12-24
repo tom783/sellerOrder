@@ -18,9 +18,16 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(productPageSchema.safeParse({ ...productPage("today_dispatch"), homeSelection: { ...productPage("today_dispatch").homeSelection, unrelatedTodos: summary.unrelatedUrgent } }).success).toBe(false);
   });
   it("세 숫자는 기존 Dashboard 대신 처리 줄 요약을 쓰고 긴급·종류 합계 경계를 지킨다", () => {
-    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([127, 63, 128]);
-    expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.value)).toEqual([0, 0, 0]);
-    expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, 63, null]);
+    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([255, 127, 63, 128]);
+    expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.value)).toEqual([0, 0, 0, 0]);
+    expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, null, 63, null]);
+    expect(homeMetrics(homeSummarySchema.parse(summary))[0]!.note).toBeUndefined();
+    const breakdown = { product: known(100), dispatch: known(63), connection: known(92) };
+    const remaining = { product: known(80), dispatch: known(10), connection: known(38) };
+    const withBreakdown = homeSummarySchema.parse({ ...summary, todoBreakdown: breakdown, remainingTodoBreakdown: remaining });
+    expect(homeMetrics(withBreakdown)[0]!.note).toBe("상품 100 · 발주 63 · 연결 92");
+    expect(homeMetrics(withBreakdown)[3]!.note).toBe("상품 80 · 발주 10 · 연결 38");
+    expect(homeSummarySchema.safeParse({ ...summary, todoBreakdown: { ...breakdown, product: known(99) } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...summary, remainingTodos: { ...summary.remainingTodos, value: 129 } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, urgent: zeroSummary.urgent }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "complete" }).success).toBe(false);

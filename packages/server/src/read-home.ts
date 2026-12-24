@@ -167,6 +167,7 @@ export class HomeReadRepository {
       const columns = templateByException.get(e.id);
       if (columns?.supplier_name) {
         const item = itemById.get(e.cause_id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
+        if (e.due_at === null) fail("공급처 품목명의 발주 기한");
         if (!option || option.retired_at !== null || !productIdSet.has(option.product_id)) fail("공급처 품목명의 주문 옵션 근거");
         else if (!matchingOptions.has(option.id)) add({ ...base, action: "supplier_item_name_missing", kind: "sale_option", target: option.id,
           relation: "product", products: [option.product_id] });
@@ -271,7 +272,7 @@ export class HomeReadRepository {
       }
       legacy = { dispatches: legacyDispatches, items: legacyItems };
     }
-    for (const task of tasks.values()) if (homeTaskGroup({ relation: task.relation, category: task.category, action_key: task.action,
+    for (const task of tasks.values()) if (task.action === "supplier_item_name_missing" && task.dueAt === null || homeTaskGroup({ relation: task.relation, category: task.category, action_key: task.action,
       derived_on_read: task.derivedOnRead ?? false, urgent: task.urgent, due_at: task.dueAt }) === undefined) {
       gaps.push({ exceptionId: task.exceptions[0] ?? task.target ?? task.listings[0] ?? "", kind: task.action, causeDomain: task.kind, missing: "snapshot 묶음 분류" });
     }
