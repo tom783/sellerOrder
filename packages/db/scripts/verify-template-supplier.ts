@@ -153,5 +153,59 @@ try {
     assert.deepEqual([(await read(sql)).excluded, (await read(sql)).supplier_item_name_missing], [false, true], "대체 공급처의 할 일만 열림"); assert.equal((await read(documented("preparation", names, [" AND t.supplier_id = c.supplier_id", ""]))).excluded, true);
     await run(x, db => t.exception(db, x, first.item, { supplier_id: x.supplier })); }
   ok("TS08 대체 공급처의 할 일이 열려 있어도 발주 준비 안 됨에 남음. 풀린 짝은 다시 열 수 있음");
+  // TS09 옛 제외가 남은 채 돌아온 주문은 닫기(§24.11)에서도 남은 줄이다. 줄로 견주지 않으면 배정 검사로 넘어가거나, 배정이 없으면 그대로 닫힌다.
+  const linesLeft: h.Rule = { by: "so_closed_batch_guard", message: "남은 발주 줄이 있는 차수는 취소할 수 없음" }, left = async (a: h.Batch, batch: string) => [(await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [a.seller, batch])).n, await b.count("po_assignments WHERE batch_id=$1", [batch])];
+  const stateOf = async (batch: string) => (await h.one(root, "SELECT state s FROM purchase_orders WHERE id=$1", [batch])).s;
+  for (const name of t.closings) for (const assigned of [true, false]) {
+    const a = await make(1, closed), label = `${name} 돌아온 줄${assigned ? "" : "(배정 없음)"}`, other = await next(a), onward = await next(a, a.supplier, 9), i = await run(a, async db => { const back = await t.returned(db, a, other, assigned); await t.ready(db, a, a.batch, name); return back; }), shut = (db: pg.Client) => t.close(db, a, a.batch, name);
+    await deny(label, a, linesLeft, shut); assert.deepEqual(await left(a, a.batch), [1, assigned ? 1 : 0]); const before = await mutant(a, "so_handoff_open_items", " AND x.line_id=l.id", "", shut);
+    if (assigned) h.rejected(before, `${label} 변이`, { by: "so_closed_batch_guard", message: "배정이 남은 차수는 취소할 수 없음" }); else assert.equal(before, undefined, `${label} 변이는 닫힘`);
+    await run(a, async db => { await t.relocate(db, a, i, a.batch, onward, a.supplier); await shut(db); }); assert.deepEqual([await stateOf(a.batch), await left(a, a.batch)], ["취소됨", [0, 0]], label); assert.equal((await left(a, onward))[0], 1);
+  }
+  ok("TS09 옛 제외가 남은 채 돌아온 주문이 있으면 TRN-PO-05·38·39가 23514(남은 발주 줄). 옮긴 뒤에는 닫힘");
+
+  // TS10 대체 공급처(TRN-ORD-18)로 온 주문이 든 차수를 닫는다. 옮긴 주문은 새 공급처의 차수에서 양식이 저장된다.
+  for (const name of t.closings) {
+    const a = await make(2, { upto: "전달됨" }), to = await next(a), items = await run(a, async db => { const all: h.Item[] = []; for (const i of a.items) { await h.move(db, a.seller, "ORD-16", i.run); all.push(await t.relocate(db, a, i, a.batch, to, a.secondSupplier, { order18: true })); } await t.ready(db, a, to, name); return all; }), [i, j] = items as [h.Item, h.Item];
+    assert.equal(await b.count("state_events WHERE seller_id=$1 AND transition_id='TRN-ORD-18'", [a.seller]), 2); const back = await next(a, a.supplier, 9), later = await next(a, a.secondSupplier, 9), shut = (db: pg.Client) => t.close(db, a, to, name);
+    await deny(`${name} 한 건도 옮기지 않음`, a, linesLeft, shut); await deny(`${name} 한 건만 옮김`, a, linesLeft, async db => { await t.relocate(db, a, i, to, back, a.supplier); await shut(db); });
+    // 하나는 다른 공급처로, 하나는 같은 공급처의 다음 차수로 옮긴다.
+    const [one, two] = await run(a, async db => { const moved = [await t.relocate(db, a, i, to, back, a.supplier), await t.relocate(db, a, j, to, later, a.secondSupplier)]; await shut(db); return moved; }) as [h.Item, h.Item];
+    assert.deepEqual([await stateOf(to), await left(a, to)], ["취소됨", [0, 0]], name); assert.deepEqual([await lines(a, back), await lines(a, later)], [[one.line], [two.line]], `${name} 뒤 새 차수의 양식`);
+    // 확정했던 차수(PO-39)는 so_freeze_guard가 먼저 거부한다.
+    await deny(`${name} 옛 차수로 다시 넣기`, a, name === "PO-39" ? { by: "so_freeze_guard", message: "전송 확정 차수의 포함 목록 수정 금지" } : { by: "so_self_list_guard", message: "취소된 차수에 발주 줄을 넣을 수 없음" }, db => t.relocate(db, a, two, later, to, a.secondSupplier));
+  }
+  { // 대체 공급처를 정한 주문이 떠난 옛 차수는 이미 보낸 차수라 "빼기"의 대상이 아니다. 다 떠났으면 시스템이 닫는다.
+    const a = await make(1, { upto: "전달됨" }), to = await next(a); await run(a, async db => { await h.move(db, a.seller, "ORD-16", a.items[0]!.run); await t.relocate(db, a, a.items[0]!, a.batch, to, a.secondSupplier, { order18: true }); await h.move(db, a.seller, "PO-12", a.batch); await h.move(db, a.seller, "PO-14", a.batch); await h.fail(db, a); });
+    await deny("보낸 옛 차수의 빼기", a, { by: "so_handoff_event_guard" }, db => t.close(db, a, a.batch, "PO-39")); await run(a, db => h.move(db, a.seller, "PO-36", a.batch)); assert.equal(await stateOf(a.batch), "취소됨"); }
+  ok("TS10 대체 공급처로 온 주문을 모두 옮기면 닫히고 하나라도 남으면 23514. 새 공급처의 차수에 양식이 저장되고 닫힌 차수로는 돌아가지 못함");
+
+  // TS11 §24.11의 한 방법. 열린 차수, 확정한 차수, 취소된 차수에서 같은 차례로 옮기고 제외는 줄마다 남는다.
+  const excludedLine = async (batch: string) => (await root.query("SELECT line_id l FROM po_exclusions WHERE batch_id=$1", [batch])).rows.map(r => r.l);
+  for (const from of ["차수열림", "전달실패", "취소됨"]) {
+    const a = await make(2, closed), [i, j] = a.items as [h.Item, h.Item], to = await next(a), open = from === "차수열림"; await run(a, async db => { if (from === "전달실패") await t.ready(db, a, a.batch, "PO-39"); if (from === "취소됨") { await h.move(db, a.seller, "PO-01", a.batch); await h.move(db, a.seller, "PO-15", a.batch); } });
+    const [p, q] = await run(a, async db => [await t.relocate(db, a, i, a.batch, to, a.secondSupplier, open ? { left: { reason: "매칭 필요" } } : {}), await t.relocate(db, a, j, a.batch, to, a.secondSupplier, { excluded: {} })]) as [h.Item, h.Item];
+    assert.deepEqual([await left(a, a.batch), await excludedLine(a.batch), await excludedLine(to), await lines(a, to)], [[0, 0], open ? [i.line] : [], [q.line], [p.line]], `${from}에서 옮김`);
+  }
+  { // 줄과 배정의 batch_id를 함께 UPDATE하는 방법은 제외한 줄에서 commit 때 거부된다. 제외가 없으면 저장되고, 위의 한 방법은 제외한 줄도 옮긴다.
+    const a = await make(2, closed), [i, j] = a.items as [h.Item, h.Item], to = await next(a, a.supplier, 9); await run(a, db => t.exclude(db, a, i, a.batch)); let statements = 0;
+    const shift = (k: h.Item, more: (db: pg.Client) => Promise<unknown> = async () => {}) => async (db: pg.Client) => { statements = 0; await db.query("UPDATE po_lines SET batch_id=$2 WHERE id=$1", [k.line, to]); await db.query("UPDATE po_assignments SET batch_id=$2 WHERE order_item_id=$1", [k.item, to]); await more(db); statements = 1; };
+    await deny("제외한 줄의 batch_id UPDATE", a, { code: "23503", constraint: "po_exclusions_line" }, shift(i)); assert.equal(statements, 1, "문장이 아니라 commit에서 거부");
+    const tried = async (act: (db: pg.Client) => Promise<unknown>) => { await app.query("BEGIN"); await templateContext(app, a); const r = await outcome((async () => { await act(app); await flush(app); })()); await app.query("ROLLBACK"); return r.error; };
+    assert.equal(await tried(shift(j)), undefined, "제외하지 않은 줄은 저장됨"); assert.equal(await tried(shift(i, db => db.query("UPDATE po_exclusions SET batch_id=$2 WHERE line_id=$1", [i.line, to]))), undefined, "제외까지 함께 옮기면 저장됨");
+    const moved = await run(a, db => t.relocate(db, a, i, a.batch, to, a.supplier)); assert.deepEqual([await excludedLine(a.batch), await excludedLine(to), await lines(a, to), await lines(a, a.batch)], [[i.line], [], [moved.line], [j.line]], "제외한 줄도 한 방법으로 옮겨짐"); }
+  { // 이행의 공급처를 바꾸지 않아도 줄은 들어간다. 양식 저장이 거부한다.
+    const a = await make(1, closed), to = await next(a); await run(a, async db => { await t.leave(db, a.items[0]!, a.batch); await h.assign(db, a, a.items[0]!, to, a.secondSupplier); }); await deny("이행의 공급처를 바꾸지 않고 옮김", a, mixed, db => t.save(db, to)); }
+  ok("TS11 §24.11의 차례로 열린·확정한·취소된 차수에서 옮김. 떠난 차수의 제외는 옛 줄, 새 차수의 제외는 새 줄. 이행의 공급처를 빠뜨리면 양식 저장이 23514. 제외한 줄을 UPDATE로 옮기면 commit에서 23503");
+
+  // TS12 취소된 외부 차수의 제외 기록. 되돌리기만 저장된다.
+  { const a = await make(1, closed), i = a.items[0]!, to = await next(a, a.supplier, 9); await run(a, async db => { await t.exclude(db, a, i, a.batch); await h.move(db, a.seller, "PO-01", a.batch); await h.move(db, a.seller, "PO-15", a.batch); }); assert.deepEqual(await left(a, a.batch), [0, 1]);
+    const shift = (more = "") => (db: pg.Client, ...values: unknown[]) => db.query(`UPDATE po_exclusions SET batch_id=$2${more} WHERE batch_id=$1`, [a.batch, to, ...values]);
+    await deny("지우기", a, { code: "42501", message: "permission denied for table po_exclusions" }, db => db.query("DELETE FROM po_exclusions WHERE batch_id=$1", [a.batch]));
+    await deny("다른 차수로 옮기기", a, { code: "23503", constraint: "po_exclusions_line" }, shift()); await deny("줄까지 바꿔 옮기기", a, { by: "so_template_exclusion_identity", message: "제외한 줄 변경 금지" }, async db => { const moved = await t.relocate(db, a, i, a.batch, to, a.supplier); await shift(",line_id=$3")(db, moved.line); });
+    // 소유자는 지울 수 있다. 앱의 길이 아니다.
+    await root.query("BEGIN"); await templateContext(root, a, "sellerorder_owner"); await root.query("DELETE FROM po_exclusions WHERE batch_id=$1", [a.batch]); await flush(root); assert.equal((await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [a.seller, a.batch])).n, 1); await root.query("ROLLBACK");
+    await run(a, db => revive(db, a, i.line)); assert.deepEqual(await left(a, a.batch), [1, 1], "되돌리면 남은 줄이 다시 생김"); }
+  ok("TS12 취소된 차수의 제외 기록: 되돌리기는 저장되고, 지우기는 42501, 옮기기는 23503과 23514");
   process.stdout.write(`통과 T277-205 ${b.total()}항목\n`);
 } finally { await e.close(); }

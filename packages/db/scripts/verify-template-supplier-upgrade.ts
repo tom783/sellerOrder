@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type pg from "pg";
+import { flush } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { templateContext } from "./supplier-template-test.ts";
@@ -55,6 +56,15 @@ try {
   const mate = await run(pair, () => t.order(app, pair, other, pair.secondSupplier)), second = await run(pair, () => t.missing(app, pair, mate, other, pair.secondSupplier, v2));
   const homeRows = async () => { const s = await t.home(app, pair); await t.nameTask(app, pair, s, 1, [first.exception]); await t.nameTask(app, pair, s, 2, [second.exception]); return s; };
   { const r = await outcome(homeRows()); await app.query("ROLLBACK"); h.rejected(r.error, "홈 할 일", { code: "23505", constraint: "read_snapshot_tasks_seller_id_snapshot_id_action_key_target_key" }); process.stdout.write(`고치기 전 같은 옵션 두 공급처의 홈 할 일: 23505 ${(r.error as h.Failure).constraint}\n`); }
+
+  // 옛 제외가 남은 채 돌아온 주문이 있는 차수를 닫는다. 직전 판은 남은 줄로 세지 않아 배정 검사가 대신 막고, 배정이 없으면 닫힌다.
+  const shuts: { a: h.Batch; name: string; assigned: boolean }[] = [];
+  for (const name of t.closings) for (const assigned of [true, false]) { const a = await h.batch(root, 1, { upto: "차수열림" }), away = await t.owner(root, a, () => h.another(root, a, a.secondSupplier)); await run(a, async () => { await t.returned(app, a, away, assigned); await t.ready(app, a, a.batch, name); }); shuts.push({ a, name, assigned });
+    if (assigned) await refused(`${name} 돌아온 주문이 남은 차수 닫기`, a, { by: "so_closed_batch_guard", message: "배정이 남은 차수는 취소할 수 없음" }, () => t.close(app, a, a.batch, name));
+    else { await app.query("BEGIN"); await templateContext(app, a); await t.close(app, a, a.batch, name); await flush(app); assert.equal((await h.one(app, "SELECT count(*)::int n FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE p.id=$1 AND p.state='취소됨' AND l.ended_at IS NULL", [a.batch])).n, 1); await app.query("ROLLBACK"); process.stdout.write(`고치기 전 ${name} 배정 없이 돌아온 줄이 남은 차수 닫기: 저장됨\n`); } }
+  // 취소된 차수의 제외 기록을 다른 차수로 옮기기. 직전 판은 저장한다.
+  const parted = await h.batch(root, 1, { upto: "차수열림" }), partedTo = await t.owner(root, parted, () => h.another(root, parted, parted.supplier, 9)); await run(parted, async () => { await t.exclude(app, parted, parted.items[0]!, parted.batch); await h.move(app, parted.seller, "PO-01", parted.batch); await h.move(app, parted.seller, "PO-15", parted.batch); });
+  const shift = () => app.query("UPDATE po_exclusions SET batch_id=$2 WHERE batch_id=$1", [parted.batch, partedTo]); await app.query("BEGIN"); await templateContext(app, parted); assert.equal((await shift()).rowCount, 1); await flush(app); await app.query("ROLLBACK"); process.stdout.write("고치기 전 취소된 차수의 제외를 다른 차수로 옮기기: 저장됨\n");
   ok("TU01 직전 판의 실패를 SQLSTATE와 거부한 함수·제약까지 고정");
 
   // TU02 자료가 있는 upgrade. 새 열 말고는 바뀐 값이 없고, 옛 행은 정한 규칙으로 채운다.
@@ -80,7 +90,9 @@ try {
   await run(sub, () => t.itemName(app, sub.option, sub.secondSupplier, "대체 품목"));
   const third = await run(pair, () => t.missing(app, pair, moved, other, pair.secondSupplier, v2)); assert.equal(await filled(third.exception), pair.secondSupplier);
   const s = await homeRows(); await app.query("COMMIT"); assert.deepEqual((await root.query("SELECT supplier_id s FROM read_snapshot_tasks WHERE snapshot_id=$1 ORDER BY position", [s])).rows.map(r => r.s), [pair.supplier, pair.secondSupplier]);
-  ok("TU03 직전 판에서 막히던 여덟 가지가 같은 자료로 통과");
+  for (const { a, name, assigned } of shuts) h.rejected((await outcome(run(a, () => t.close(app, a, a.batch, name)))).error, `${name} ${assigned}`, { by: "so_closed_batch_guard", message: "남은 발주 줄이 있는 차수는 취소할 수 없음" });
+  h.rejected((await outcome(run(parted, shift))).error, "제외 옮기기", { code: "23503", constraint: "po_exclusions_line" });
+  ok("TU03 직전 판에서 막히던 여덟 가지가 같은 자료로 통과. 가려졌던 남은 줄은 닫기에서 23514, 제외 옮기기는 23503");
   const kill = await rollback(after); assert(kill.error); assert((kill.error as unknown as { stderr: string }).stderr.includes("되돌릴 수 없음"), String(kill.error));
 
   // TU04 되돌리기. 앞 판에서도 있을 수 있던 자료만 있으면 구조와 값이 그대로 돌아온다.
@@ -108,4 +120,14 @@ try {
       const snap = await t.home(db, a); await t.nameTask(db, a, snap, 1, [gone.exception]); await t.nameTask(db, a, snap, 2, [m.exception]); await db.query("COMMIT"); assert.equal((await attempt())?.code, "55000", "홈 할 일 두 줄"); }
     ok("TU04 되돌리기와 다시 올리기. 새 규칙으로만 저장된 네 가지는 하나씩 55000으로 거부");
   } finally { await u.close(); }
+
+  // TU05 발송 확정 빈틈 판(20261224090000)까지 차례로 되돌리고 다시 올린다. 두 판의 함수 본문이 섞이지 않는다.
+  const w = await environment("templatesupplierchain");
+  try {
+    const prior = "20261224090000_dispatch_freeze_guard.sql", ground = await mkdtemp(join(work, "m-")); for (const f of (await readdir(source)).filter(f => f.endsWith(".sql") && f < prior)) await copyFile(new URL(f, source), join(ground, f));
+    await w.migrate(ground); const db = await w.client(), look = async () => ({ schema: (await execute("pg_dump", ["--schema-only", "-d", w.target.toString()], { maxBuffer: 64e6 })).stdout.replace(/^\\(un)?restrict .*$/gm, ""), functions: await functions(db) }), undo = async () => assert.ifError((await outcome(execute("dbmate", ["--migrations-dir", after, "--no-dump-schema", "rollback"], { env: w.env }))).error);
+    const strip = (x: Awaited<ReturnType<typeof look>>) => ({ schema: x.schema, functions: x.functions.map(f => ({ ...f, oid: null })).sort((p, q) => JSON.stringify(p) < JSON.stringify(q) ? -1 : 1) }), s0 = strip(await look()); await w.migrate(before); const s1 = strip(await look()); await w.migrate(after); const s2 = strip(await look()); assert.notDeepEqual(s0, s1); assert.notDeepEqual(s1, s2);
+    await undo(); assert.deepEqual(strip(await look()), s1, "100000을 되돌린 구조"); await undo(); assert.deepEqual(strip(await look()), s0, "090000까지 되돌린 구조"); await w.migrate(after); assert.deepEqual(strip(await look()), s2, "다시 올린 구조");
+    ok("TU05 20261224100000 → 20261224090000을 차례로 되돌리고 다시 올린 구조와 함수 본문이 같음");
+  } finally { await w.close(); }
 } finally { await e.close(); await rm(work, { recursive: true }); }

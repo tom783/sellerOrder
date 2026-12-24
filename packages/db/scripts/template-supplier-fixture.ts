@@ -43,6 +43,29 @@ export async function substitute(db: pg.Client, a: h.Batch, i: h.Item, to: strin
   await h.move(db, a.seller, "ORD-18", i.run, { owner: a.user, set: { supplier_id: supplier } });
   return { ...i, line: await h.assign(db, a, i, to, supplier) };
 }
+/** DB.md §24.11의 차례 그대로 주문 하나를 다른 차수로 옮긴다: 잠그기 → 옛 줄 끝내기 → 떠나는 차수의 제외 → 배정 풀기 → 이행의 공급처 → 새 줄과 배정 → 새 차수의 제외. */
+export async function relocate(db: pg.Client, a: h.Batch, i: h.Item, from: string, to: string, supplier: string, o: { left?: Row; excluded?: Row; order18?: boolean } = {}): Promise<h.Item> {
+  const was = (await h.one(db, "SELECT supplier_id s FROM fulfillment_runs WHERE id=$1", [i.run])).s as string, roots = [["suppliers", was], ["suppliers", supplier], ["products", a.product], ["sale_options", a.option], ["order_items", i.item], ["purchase_orders", from], ["purchase_orders", to]];
+  await db.query("SELECT so_lock_mutation_roots($1,$2)", [roots.map(r => r[0]), roots.map(r => r[1])]);
+  await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [i.line]); if (o.left) await exclude(db, a, i, from, o.left);
+  // 배정 없이 줄만 있으면 풀 것이 없다. 그대로 부르면 23514 "끝난 줄의 배정 없음"이다.
+  if ((await db.query("SELECT 1 FROM po_assignments WHERE order_item_id=$1 AND batch_id=$2", [i.item, from])).rowCount) await db.query("SELECT so_release_ended_assignment($1,$2)", [from, i.item]);
+  if (o.order18) await h.move(db, a.seller, "ORD-18", i.run, { owner: a.user, set: { supplier_id: supplier } }); else if (supplier !== was) await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, supplier]);
+  const line = await h.assign(db, a, i, to, supplier); if (o.excluded) await exclude(db, a, i, to, { line_id: line, ...o.excluded }); return { ...i, line };
+}
+/** 열린 차수를 판매자나 시스템이 닫기 직전의 상태까지 민다. 확정은 양식 없이 한다. */
+export async function ready(db: pg.Client, a: h.Batch, batch: string, name: string) {
+  if (name !== "PO-38") await h.move(db, a.seller, "PO-01", batch); if (name === "PO-05") await h.move(db, a.seller, "PO-02", batch);
+  if (name === "PO-39") { await h.move(db, a.seller, "PO-03", batch, { set: { frozen_at: await h.now(db) } }); await h.fail(db, { ...a, batch }); }
+}
+export const closings = ["PO-05", "PO-38", "PO-39"] as const;
+export const close = (db: pg.Client, a: h.Batch, batch: string, name: string) => h.move(db, a.seller, name, batch, name === "PO-05" ? {} : { owner: a.user, event: { reason_code: "removed_from_home" } });
+/** 제외한 주문이 다른 공급처에 갔다가 같은 차수로 돌아온다. 배정 없이 줄만 돌아올 수도 있다. */
+export async function returned(db: pg.Client, a: h.Batch, other: string, assigned: boolean): Promise<h.Item> {
+  await exclude(db, a, a.items[0]!, a.batch); const away = await carry(db, a, a.items[0]!, a.batch, other, a.secondSupplier); if (assigned) return carry(db, a, away, other, a.batch, a.supplier);
+  await leave(db, away, other); await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [away.run, a.supplier]);
+  return { ...away, line: await insert(db, "po_lines", { seller_id: a.seller, batch_id: a.batch, fulfillment_id: away.run, order_item_id: away.item, product_snapshot: "상품", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: a.supplier }) };
+}
 export const exclude = (db: pg.Client, a: h.Batch, i: h.Item, batch: string, more: Row = {}) => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: batch, order_item_id: i.item, reason: "클레임 보류", checked_at: new Date(), ...more });
 export async function exception(db: pg.Client, a: h.Batch, item: string, more: Row = {}) {
   const key = await insert(db, "exceptions", { seller_id: a.seller, kind: "template_required_missing", cause_domain: "order_item", cause_id: item, category: "발주", due_at: "2026-12-24T15:00:00Z", immediate_action: false, state: "열림", ...more });

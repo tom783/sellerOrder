@@ -22,7 +22,7 @@ try {
   const roots = (db: pg.Client, s: Awaited<ReturnType<typeof ready>>) => { const r = [["suppliers", s.x.supplier], ["suppliers", s.x.secondSupplier], ["products", s.x.product], ["sale_options", s.x.option], ["order_items", s.i.item], ["purchase_orders", s.x.batch], ["purchase_orders", s.other]]; return db.query("SELECT so_lock_mutation_roots($1,$2)", [r.map(x => x[0]), r.map(x => x[1])]); };
 
   // TC01 줄 끝내기, 다른 공급처로 옮기기
-  for (const [label, act] of [["끝내기", (s: Awaited<ReturnType<typeof ready>>) => async (db: pg.Client) => { await roots(db, s); return t.leave(db, s.i, s.x.batch); }], ["옮기기", (s: Awaited<ReturnType<typeof ready>>) => async (db: pg.Client) => { await roots(db, s); return t.carry(db, s.x, s.i, s.x.batch, s.other, s.x.secondSupplier); }]] as const) {
+  for (const [label, act] of [["끝내기", (s: Awaited<ReturnType<typeof ready>>) => async (db: pg.Client) => { await roots(db, s); return t.leave(db, s.i, s.x.batch); }], ["옮기기", (s: Awaited<ReturnType<typeof ready>>) => async (db: pg.Client) => t.relocate(db, s.x, s.i, s.x.batch, s.other, s.x.secondSupplier)]] as const) {
     { const s = await ready(), r = await race(s.x, act(s), db => t.save(db, s.x.batch)); lost(r, `${label} → 저장`); const again = await run(s.x, db => t.save(db, s.x.batch)); assert.deepEqual(await lines(again), s.all.filter(l => l !== s.i.line), `${label} 뒤 다시 저장`); }
     { const s = await ready(), r = await race(s.x, db => t.save(db, s.x.batch), act(s)); assert.ifError(r.error); assert.deepEqual(await lines(r.first), s.all, `저장 → ${label}`);
       // 먼저 저장한 양식은 옛 줄을 담고 있어 확정에 쓸 수 없다.
@@ -48,7 +48,7 @@ try {
   { const s = await ready(4), { x, other } = s; await run(x, async db => { await t.itemName(db, x.option, x.supplier, "이름"); });
     const tally: Record<string, number> = {}, until = Date.now() + seconds * 1000; let where = s.i, home = true;
     const loop = async (db: pg.Client, acts: Act[]) => { for (let n = 0; Date.now() < until; n++) { const r = await outcome(h.tx(db, x, () => acts[n % acts.length]!(db))); const key = r.error ? (r.error as h.Failure).code : "ok"; tally[key] = (tally[key] ?? 0) + 1; } };
-    let n = 0; const shuttle: Act = async db => { await roots(db, s); const moved = home ? await t.carry(db, x, where, x.batch, other, x.secondSupplier) : await t.carry(db, x, where, other, x.batch, x.supplier); where = moved; home = !home; };
+    let n = 0; const shuttle: Act = async db => { const moved = home ? await t.relocate(db, x, where, x.batch, other, x.secondSupplier) : await t.relocate(db, x, where, other, x.batch, x.supplier); where = moved; home = !home; };
     await Promise.all([loop(first, [db => t.save(db, x.batch), db => t.save(db, other)]), loop(second, [shuttle, db => t.itemName(db, x.option, x.secondSupplier, `이름 ${++n}`), db => t.itemName(db, x.option, x.supplier, `이름 ${++n}`)])]);
     assert.deepEqual(Object.keys(tally).filter(k => !["ok", "40001"].includes(k)), [], JSON.stringify(tally)); assert(tally.ok! > 20, JSON.stringify(tally));
     const last = await run(x, db => t.save(db, x.batch)); assert.deepEqual(await lines(last), [...s.all.filter(l => l !== s.i.line), ...(home ? [where.line] : [])].sort()); ok(`TC04 ${seconds}초 섞어 돌림: ${JSON.stringify(tally)}, 교착 없음`); }
