@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
 import { flush } from "./g11-fixture.ts";
-import { ALL, one, stage, type Session } from "./dispatch-calendar-fixture.ts";
+import { blocked, outcome } from "./g11-test-env.ts";
+import { ALL, one, pid, stage, type Session } from "./dispatch-calendar-fixture.ts";
 
 // T277-184 완료 기준 ②·④·⑤·⑧·⑩의 두 세션 시험(DB.md §27.2·§27.4·§27.6). 앞선 쪽의 잠금을 뒤가 실제로 기다린 것을 본 뒤 commit한다. 순서를 바꿔 둘 다 돈다. 격리 PG17 전용.
 const t = await stage("calendarrace"), { db, app, rival, a, b, day, kst, same, ok, begin, race } = t;
@@ -16,9 +17,9 @@ async function both<A, B>(names: [string, string], make: () => Promise<{ x: (c: 
 }
 /** 기다리지 않는 두 transaction을 겹친다. 잠금을 뺐을 때 틀린 결과가 나는지 보는 데만 쓴다. */
 async function overlap(first: Session, second: Session, who = a) { await begin(app, who); await begin(rival, who); try { await first(app); await second(rival); await app.query("COMMIT"); await rival.query("COMMIT"); } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); } }
-/** 새 공급처를 만들 때 달력을 잠그지 않는 판. 시험하는 동안만 commit해 두고 되돌린다. */
-async function unlocked(run: () => Promise<void>) {
-  const def = await one(db, "SELECT pg_get_functiondef('so_supplier_calendar_lock()'::regprocedure)") as string, bare = def.replace("PERFORM public.so_lock_dispatch_calendar(false);", ""); assert.notEqual(bare, def);
+/** 달력을 잠그지 않는 판. 시험하는 동안만 commit해 두고 되돌린다. */
+async function unlocked(run: () => Promise<void>, name = "so_supplier_calendar_lock", from = "PERFORM public.so_lock_dispatch_calendar(false);", to = "") {
+  const def = await one(db, "SELECT pg_get_functiondef($1::regproc)", [name]) as string, bare = def.replace(from, () => to); assert.equal(def.split(from).length, 2, from);
   await db.query(bare); try { await run(); } finally { await db.query(def); }
 }
 const clear = async () => { await setup(async () => { await t.retire(app, "supplier_closed_days", "scope<>'suppliers'", []); }); };
@@ -48,6 +49,10 @@ try {
     await both(["모든 공급처의 쉬는 날", "새 공급처 만들기"], async () => { await clear(); return { x: holiday(4), y: born, check: async (list, n, first) => same("새 공급처의 주문도 쉬는 날에 나가지 않음", [first !== "모든 공급처의 쉬는 날", `${day(5)} 16:00`], [list.includes(n.s), await t.where(n.i.item)]) }; });
     // 변이: 새 공급처가 달력을 잠그지 않으면 서로를 못 봐 쉬는 날에 발주서가 남는다
     await clear(); await unlocked(async () => { for (const first of ["쉬는 날", "공급처"]) { let n: Awaited<ReturnType<typeof born>>; const make = async (c: pg.Client) => { n = await born(c); }; await overlap(...(first === "쉬는 날" ? [holiday(4), make] : [make, holiday(4)]) as [Session, Session]); same(`변이 달력 잠금 없음(${first} 먼저): 쉬는 날에 나갈 발주서가 남음`, `${day(4)} 16:00`, await t.where(n!.i.item)); await clear(); } }); process.stdout.write("변이 새 공급처의 달력 잠금: 틀린 결과가 저장됨\n");
+    // 달력을 따로 잠그지 않고 쉬는 날부터 넣어도 쉬는 날의 trigger가 잠근다. 빼면 서로를 못 봐 쉬는 날에 발주서가 남는다
+    const bare = async (c: pg.Client) => { await t.closed(c, t.dates(4, 4, { scope: "all_suppliers" })); const list = await sellers(c); await t.save(c, list); return list; };
+    await both(["쉬는 날부터 넣는 저장", "새 공급처 만들기"], async () => { await clear(); return { x: bare, y: born, check: async (list, n, first) => same("쉬는 날을 넣는 순간부터 새 공급처가 기다림", [first === "새 공급처 만들기", `${day(5)} 16:00`], [list.includes(n.s), await t.where(n.i.item)]) }; });
+    await clear(); await unlocked(async () => { let n: Awaited<ReturnType<typeof born>>; await overlap(bare, async c => { n = await born(c); }); same("변이 쉬는 날의 달력 잠금 없음: 쉬는 날에 나갈 발주서가 남음", `${day(4)} 16:00`, await t.where(n!.i.item)); await clear(); }, "so_dispatch_owner_guard", "IF NEW.scope<>'suppliers' THEN", "IF false THEN"); process.stdout.write("변이 쉬는 날의 달력 잠금: 틀린 결과가 저장됨\n");
     await both(["모든 공급처의 쉬는 날", "공급처 종류 변경"], async () => {
       await clear(); const s = await setup(async () => { const k = await t.supplier(app, "self"); return k; });
       return { x: holiday(4), y: async c => { await t.lock(c, "suppliers", [s]); await c.query("UPDATE suppliers SET kind='supplier' WHERE id=$1", [s]); await t.hours(c, { supplier_id: s }, [["16:00", ALL]]); await t.rest(c, s, 0, 3); return t.collect(c, s, (await t.option(c, s)).option); }, check: async (list, i, first) => same("종류를 바꾼 공급처에도 걸림", [first !== "모든 공급처의 쉬는 날", `${day(5)} 16:00`], [list.includes(s), await t.where(i.item)]) };
@@ -64,6 +69,11 @@ try {
   { // ①④ 내 사업장: 변경 번호, 마지막 시각, 새 자체 출고
     const w = await setup(() => t.hours(app, { workplace: true }, [["10:00", ALL], ["16:00", ALL]])), revision = () => one(db, "SELECT revision::int FROM product_schedules WHERE id=$1", [w]) as Promise<number>; let was = 0;
     await both(["내 쉬는 날", "내 발주 시각"], async () => { was = await revision(); return { x: c => t.closed(c, t.dates(9, 9, { scope: "workplace" })), y: async c => { await t.retire(c, "schedule_slots", "schedule_id=$1 AND local_time='16:00'", [w]); await t.slot(c, w, ["16:00", ALL]); }, check: async () => same("④ 두 저장이 번호를 저마다 올림(쉬는 날 1, 줄 2)", was + 3, await revision()) }; });
+    // 달력을 잡은 쉬는 날 저장과 줄 넣기: 줄도 달력부터 잡아 차례로 끝난다. 줄이 일정 행을 먼저 잡으면 서로를 기다려 교착이 난다
+    const cross = async (time: string) => { await begin(app); await begin(rival); const p1 = await pid(app), p2 = await pid(rival); try {
+      await app.query("SELECT so_lock_dispatch_calendar(true)"); const line = outcome((async () => { await t.slot(rival, w, [time, ALL]); await rival.query("COMMIT"); })()); await blocked(t.e.control, p2, p1);
+      const rest = await outcome((async () => { await t.closed(app, t.dates(9, 9, { scope: "workplace" })); await app.query("COMMIT"); })()); if (rest.error) await app.query("ROLLBACK"); return [rest.error?.code, (await line).error?.code].filter(Boolean); } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); } };
+    same("④ 내 쉬는 날과 줄 넣기를 함께: 교착 없음", [], await cross("11:00")); await unlocked(async () => same("변이 줄의 달력 잠금 없음: 교착", ["40P01"], await cross("11:30")), "so_dispatch_owner_guard", "AND workplace) THEN PERFORM public.so_lock_dispatch_calendar(true); END IF;", "AND workplace) THEN NULL; END IF;"); process.stdout.write("변이 줄의 달력 잠금: 교착(40P01)\n"); await setup(async () => { await t.retire(app, "schedule_slots", "schedule_id=$1 AND local_time IN ('11:00','11:30')", [w]); }); ok("④ 내 쉬는 날과 줄 넣기");
     const off = (time: string): Session => c => c.query("UPDATE schedule_slots SET enabled=false WHERE schedule_id=$1 AND local_time=$2 AND retired_at IS NULL", [w, time]);
     for (const [x, y] of [["10:00", "16:00"], ["16:00", "10:00"]] as const) { const r = await race(off(x), off(y)); same("① 두 세션이 서로 다른 마지막 시각을 끔: 뒤는 commit에서 거부", ["23514", "등록한 발주 시각은 하나는 켜져 있어야 함", 1], [r.error?.code, r.error?.message, await one(db, "SELECT count(*)::int FROM schedule_slots WHERE schedule_id=$1 AND enabled AND retired_at IS NULL", [w])]); await setup(async () => { await t.enable(app, w, true); }); } ok("① 마지막 켜진 시각을 두 세션이 끔");
     await clear(); await setup(() => t.closed(app, t.dates(0, 3, { scope: "workplace" })));
