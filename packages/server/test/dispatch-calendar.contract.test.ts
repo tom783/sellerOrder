@@ -20,7 +20,7 @@ function check(name: string, value: unknown, valid = true) {
 }
 type Schemas = components["schemas"];
 const asOf = "2026-12-24T00:00:00Z";
-const next: Schemas["DispatchNextOccurrence"] = { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf };
+const next: Schemas["DispatchComputedNextOccurrence"] = { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf };
 const noSlot: Schemas["DispatchNextOccurrence"] = { state: "no_enabled_time", at: null, asOf };
 const target: Schemas["DispatchCalendarTarget"] = { kind: "supplier", id: "supplier-1" };
 
@@ -34,7 +34,7 @@ describe("발주 일정 공개 계약", () => {
   it("상대가 등록한 공급처는 읽기 전용이고 쉬는 날 이름을 노출하지 않는다", () => {
     const calendar: Schemas["DispatchCalendarRead"] = { target, revision: 3, source: "counterparty", editable: false, mode: "own",
       slots: [{ localTime: "16:00", weekdays: [1, 2, 3, 4, 5], enabled: true }], timezone: "Asia/Seoul", nextDispatch: next,
-      closedDays: [{ id: "holiday-1", name: null, scope: "suppliers", supplierIds: ["supplier-1"], setBy: "counterparty", rule: { kind: "dates", startsOn: "2026-12-26", endsOn: "2026-12-27" } }] };
+      separatelyScheduledProductCount: 0, closedDays: [{ id: "holiday-1", name: null, scope: "suppliers", supplierIds: ["supplier-1"], setBy: "counterparty", rule: { kind: "dates", startsOn: "2026-12-26", endsOn: "2026-12-27" } }] };
     check("DispatchCalendarRead", calendar);
     check("DispatchCalendarRead", { ...calendar, editable: true }, false);
     check("DispatchCalendarRead", { ...calendar, closedDays: [{ ...calendar.closedDays[0], name: "비공개" }] }, false);
@@ -52,7 +52,7 @@ describe("발주 일정 공개 계약", () => {
   });
   it("미리보기에는 공유 쉬는 날과 마지막 시각의 영향이 포함되며 상대 주문 수 필드는 허용하지 않는다", () => {
     const preview: Schemas["DispatchCalendarPreview"] = { target, asOf, before: next, after: next,
-      movedBatches: [{ batchId: "batch-1", orderCount: 2, nextDispatch: noSlot }], movedOrderCount: 2, lateOrderCount: 1,
+      movedBatches: [{ batchId: "batch-1", originalScheduledAt: "2026-12-25T07:00:00Z", orderCount: 2, nextDispatch: noSlot }], supplierChanges: [], movedOrderCount: 2, lateOrderCount: 1,
       waitingOrderCount: 2, affectedSupplierCount: 3, otherSupplierMovedOrderCount: 1,
       noOrderPeriod: { startsOn: "2026-12-25", endsOn: "2026-12-28" }, connectedCounterpartyCount: null };
     check("DispatchCalendarPreview", preview);
@@ -63,27 +63,22 @@ describe("발주 일정 공개 계약", () => {
       expect(api.paths[path].post.description).toMatch(/변경하지 않|변경하지 않고/);
     }
   });
-  it("공급처 변경은 미리보기와 저장의 이동 수를 분리하고 파일을 받아 남는 수를 보인다", () => {
-    const preview: Schemas["DispatchSupplierChangePreview"] = { asOf, movedOrderCount: 8, nextDispatch: next, lateOrderCount: 2, retainedFileOrderCount: 3, previewToken: "opaque-preview" };
-    const saved: Schemas["DispatchSupplierChangeResult"] = { target: { kind: "product", id: "product-1" }, supplierId: "new", actualMovedOrderCount: 9, nextDispatch: next, revision: 4 };
+  it("공급처 변경은 미리보기와 기존 저장의 실제 결과를 분리한다", () => {
+    const preview: Schemas["DispatchSupplierChangePreview"] = { asOf, movedOrderCount: 8, nextDispatch: next, lateOrderCount: 2, retainedFileOrderCount: 3 };
+    const saved: Schemas["DispatchSupplierChangeResult"] = { actualMovedOrderCount: 9, nextDispatch: next, retainedOrderCount: 3 };
     check("DispatchSupplierChangePreview", preview);
-    const change = { target: { kind: "product", id: "product-1" }, supplierId: "new", expectedRevision: 3 };
-    check("DispatchSupplierChange", change);
-    check("DispatchSupplierChangeCommit", change, false);
-    check("DispatchSupplierChangeCommit", { ...change, previewToken: preview.previewToken });
-    check("DispatchSupplierChangePreview", { ...preview, previewToken: "" }, false);
-    const rows = api.paths["/mappings/bulk"].post.requestBody.content["application/json"].schema.properties.rows.items;
-    expect(rows.properties.supplierChangePreviewToken.minLength).toBe(1);
-    expect(api.paths["/dispatch-supplier-change/save"].post.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchSupplierChangeCommit");
     check("DispatchSupplierChangeResult", saved);
-    const operation: keyof operations = "saveDispatchSupplierChange";
-    expect(api.paths["/dispatch-supplier-change/save"].post.operationId).toBe(operation);
+    check("DispatchSupplierChange", { target: {kind: "sales_option", id: "o1"}, expectedRevision: 3, mode: "inherit_product", supplierId: null });
+    check("DispatchSupplierChange", { target: {kind: "product", id: "p1"}, expectedRevision: 3, mode: "inherit_product", supplierId: null }, false);
+    expect(api.paths["/dispatch-supplier-change/save"]).toBeUndefined();
+    const operation: keyof operations = "previewDispatchSupplierChange";
+    expect(api.paths["/dispatch-supplier-change/preview"].post.operationId).toBe(operation);
   });
   it("발송 기한의 날짜와 시각 정밀도 및 기다리기 가능 상태를 구분한다", () => {
     const attention: Schemas["DispatchAttention"] = { taskKind: "dispatch_after_due", scheduledAt: next.at!, urgentReason: "shipping_deadline", earliestDeadline: { precision: "date", date: "2026-12-25", at: null }, lateOrderCount: 2, canWait: true, urgentAgainAt: "2026-12-25T05:30:00Z" };
     check("DispatchAttention", attention);
     check("DispatchAttention", { ...attention, earliestDeadline: null }, false);
-    check("DispatchAttention", { ...attention, urgentAgainAt: null }, false);
+    check("DispatchAttention", { ...attention, urgentAgainAt: null });
     check("DispatchDeadline", { precision: "datetime", date: "2026-12-25", at: "2026-12-25T03:00:00Z" });
     check("DispatchDeadline", { precision: "date", date: "2026-12-25", at: "2026-12-25T03:00:00Z" }, false);
   });
@@ -119,7 +114,7 @@ describe("발주 일정 공개 계약", () => {
   });
   it("operationId와 문서가 일치하고 기한 경계 및 웹 선배포 조건을 기록한다", () => {
     const docs = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
-    for (const name of ["getDispatchCalendar", "previewDispatchCalendar", "saveDispatchCalendar", "previewDispatchSupplierChange", "saveDispatchSupplierChange", "chooseDispatchWait", "advanceDispatchBatch"]) {
+    for (const name of ["getDispatchCalendar", "previewDispatchCalendar", "saveDispatchCalendar", "previewDispatchSupplierChange", "chooseDispatchWait", "advanceDispatchBatch"]) {
       expect(docs).toContain(`| ${name} |`);
       expect(Object.values(api.paths as Record<string, Record<string, { operationId?: string }>>).flatMap(entry => Object.values(entry)).filter(operation => operation.operationId === name)).toHaveLength(1);
     }
@@ -129,8 +124,8 @@ describe("발주 일정 공개 계약", () => {
     expect(docs).toContain("R321");
     expect(docs).toContain("R316");
     for (const [path, method] of [["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/listings/{listingId}/mapping", "put"], ["/listings/{listingId}/mapping", "delete"], ["/mappings/bulk", "post"]] as const) expect(api.paths[path][method]["x-supplier-change-boundary"]).toContain("previewDispatchSupplierChange");
-    expect(api.paths["/products/{productId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/Product");
-    expect(api.paths["/sales-options/{salesOptionId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/SalesOption");
+    expect(api.paths["/products/{productId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/ProductFulfillmentWriteResult");
+    expect(api.paths["/sales-options/{salesOptionId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/OptionFulfillmentWriteResult");
   });
 
   it("R321 전송 중인 주문은 미리보기·저장·연결 변경과 해제에서 같은 409 사유를 준다", () => {
@@ -143,26 +138,26 @@ describe("발주 일정 공개 계약", () => {
     expect(validate(problem), JSON.stringify(validate.errors)).toBe(true);
     expect(validate({ ...problem, status: 422 })).toBe(false);
     expect(validate({ ...problem, errors: [{ ...problem.errors[0], message: "다른 안내" }] })).toBe(false);
-    for (const [path, method] of [["/dispatch-supplier-change/preview", "post"], ["/dispatch-supplier-change/save", "post"], ["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/listings/{listingId}/mapping", "put"], ["/listings/{listingId}/mapping", "delete"]] as const) {
+    for (const [path, method] of [["/dispatch-supplier-change/preview", "post"], ["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/listings/{listingId}/mapping", "put"], ["/listings/{listingId}/mapping", "delete"]] as const) {
       expect(api.paths[path][method].responses[409].$ref).toBe("#/components/responses/DispatchChangeConflict409");
     }
     const rejected = { rowId: "option-1", outcome: "rejected", revision: null, code: "INVALID_TRANSITION", errors: problem.errors };
-    const accepted = { rowId: "option-2", outcome: "accepted", revision: 8, code: null, errors: [] };
+    const accepted = { rowId: "option-2", outcome: "accepted", revision: 8, code: null, errors: [], supplierChangeResult: null };
     check("DispatchInProgressRowResult", rejected);
     check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [rejected, accepted] });
     check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, errors: [{ ...problem.errors[0], message: "다른 안내" }] }, accepted] }, false);
     check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, errors: [{ path: "/x", code: "OTHER", message: "다른 오류" }, ...problem.errors] }, accepted] }, false);
     check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [accepted, rejected] });
-    const moved: Schemas["DispatchMovedRowResult"] = { ...accepted, outcome: "accepted", actualMovedOrderCount: 9 };
-    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [rejected, moved, { ...moved, rowId: "option-3", actualMovedOrderCount: 0 }] });
-    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...moved, actualMovedOrderCount: -1 }] }, false);
-    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, actualMovedOrderCount: 2 }] }, false);
+    const moved: Schemas["DispatchPreparedRowResult"] = { ...accepted, outcome: "accepted", supplierChangeResult: { actualMovedOrderCount: 9, nextDispatch: next, retainedOrderCount: 3 } };
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [rejected, moved, { ...moved, rowId: "option-3", supplierChangeResult: { actualMovedOrderCount: 0, nextDispatch: next, retainedOrderCount: 0 } }] });
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...moved, supplierChangeResult: { actualMovedOrderCount: -1, nextDispatch: next, retainedOrderCount: 0 } }] }, false);
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, supplierChangeResult: null }] }, false);
     check("DispatchInProgressRowResult", { ...rejected, outcome: "accepted" }, false);
     expect(api.paths["/mappings/bulk"].post["x-dispatch-in-progress-row"].$ref).toBe("#/components/schemas/DispatchInProgressRowResult");
   });
   it("R321 공급처 변경의 이동·보존·대체 공급처·파일 예외는 승인된 기준을 따른다", () => {
     const policy = api["x-dispatch-supplier-change-contract"];
-    expect(policy.moves).toEqual(["open_including_elapsed", "review_pending", "failed_confirmed_not_received", "unassigned", "stopped_disconnected"]);
+    expect(policy.moves).toEqual(["open_including_elapsed", "review_pending", "failed_confirmed_not_received", "unassigned", "stopped_disconnected", "claim_held"]);
     expect(policy.retained).toEqual(["sent", "file_received"]);
     expect(policy.fileException).toBe("file_received_then_not_delivered_before_new_file_moves");
     expect(policy.alternateSupplier).toBe("equal_to_product_supplier_moves_otherwise_retained");
@@ -190,7 +185,7 @@ describe("발주 일정 공개 계약", () => {
 
   it("R328 기간 시작과 종료에 서로 다른 1년 기준을 사용하고 1년 내 발주일이 없으면 기간을 비운다", () => {
     const before = { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf };
-    const base = { target, asOf, before, after: before, movedBatches: [], movedOrderCount: 0, lateOrderCount: 0, waitingOrderCount: 0, affectedSupplierCount: 1, otherSupplierMovedOrderCount: 0, connectedCounterpartyCount: null };
+    const base = { target, asOf, before, after: before, movedBatches: [], supplierChanges: [], movedOrderCount: 0, lateOrderCount: 0, waitingOrderCount: 0, affectedSupplierCount: 1, otherSupplierMovedOrderCount: 0, connectedCounterpartyCount: null };
     // 오늘 2026-12-24의 1년 경계는 2027-12-24지만, 시작일 2027-12-20에서 1년 안에 끝난 실제 종료일은 보존한다.
     check("DispatchCalendarPreview", { ...base, noOrderPeriod: { startsOn: "2027-12-20", endsOn: "2028-01-05" } });
     // 시작일부터 1년 안에 끝나지 않으면 종료일 없이 시작일만 표시한다.

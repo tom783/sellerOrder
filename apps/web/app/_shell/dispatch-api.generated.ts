@@ -77,26 +77,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dispatch-supplier-change/save": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 상품이나 옵션의 공급처 변경
-         * @description 재인가와 설정 판 확인 뒤 다시 계산하고 실제 이동 수를 돌려준다. 대상 옵션에 전송전확인·전송중 주문이 있으면 미리보기와 같은 409 DISPATCH_IN_PROGRESS 사유다.
-         */
-        post: operations["saveDispatchSupplierChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/batches/{batchId}/dispatch-wait": {
         parameters: {
             query?: never;
@@ -240,15 +220,18 @@ export interface components {
             nextDispatch: components["schemas"]["DispatchNextOccurrence"];
             /** @constant */
             timezone: "Asia/Seoul";
-        } & (unknown & unknown);
+            /** @description all_suppliers의 예상 판 */
+            calendarVersion?: string;
+            separatelyScheduledProductCount: number;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         DispatchCalendarTarget: {
             /** @enum {string} */
-            kind: "workplace" | "supplier" | "product" | "sales_option";
+            kind: "workplace" | "all_suppliers" | "supplier" | "product" | "sales_option";
             id: string | null;
         } & unknown;
         /** @description JSON 쓰기 판은 0~9007199254740991 안전 정수. 상태 전이 version/합성 root mutation_revision의 의미는 자원별로 구별한다. DB bigint는 BigInt 범위 검사 뒤에만 Number로 변환, 초과/증분 고갈은 실패·감소/순환 금지. HTTP ETag와 동일시하지 않는다. */
         Revision: number;
-        /** @description 시간대는 Asia/Seoul, 요일은 월요일 1부터 일요일 7이다. 같은 시각과 같은 요일 집합을 중복할 수 없다. */
+        /** @description 시간대는 Asia/Seoul, HTTP 요일은 월요일 1부터 일요일 7이다. 공통 함수는 일요일 0, DB는 월요일 1부터 2의 거듭제곱 비트로 변환한다. 같은 시각과 같은 요일 집합을 중복할 수 없다. */
         DispatchTimeSlot: {
             localTime: string;
             weekdays: number[];
@@ -278,6 +261,7 @@ export interface components {
             kind: "month_weekday";
             /** @enum {integer} */
             ordinal: -1 | 1 | 2 | 3 | 4;
+            /** @description HTTP 월요일 1~일요일 7 */
             weekday: number;
         } | {
             /** @constant */
@@ -338,18 +322,20 @@ export interface components {
              */
             purgeDueAt: string;
         };
-        /** @description 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다. */
+        /** @description 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 공급처 화면은 새 쉬는 날에 이 공급처만 또는 직접 정하는 모든 공급처만 허용하고 다른 공급처 ID를 거부한다. 여러 공급처 선택과 적용 대상 변경은 all_suppliers에서만 가능하다. 이미 바뀐 쉬는 날 행은 412다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다. */
         DispatchCalendarMutation: {
             target: components["schemas"]["DispatchCalendarTarget"];
             /** @description 사업장 최초 등록에만 null이며 그 밖에는 자원 판을 준다. */
             expectedRevision: components["schemas"]["Revision"] | null;
+            /** @description all_suppliers 조회에서 받은 예상 판 */
+            calendarVersion?: string;
             /** @enum {string} */
             intent: "requested" | "closed_days_only";
             /** @enum {string} */
             mode: "unchanged" | "own" | "inherit_supplier" | "inherit_product";
             slots: components["schemas"]["DispatchTimeSlot"][];
             closedDayChanges: components["schemas"]["DispatchClosedDayChange"][];
-        } & (unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 교체·삭제는 현재 행 ID를 검사한다. 공유 행의 적용 대상은 저장 전후의 합집합이며 공급처 화면에서는 기존 공유 범위를 바꿀 수 없다. */
         DispatchClosedDayChange: {
             /** @enum {string} */
@@ -366,8 +352,10 @@ export interface components {
             target: components["schemas"]["DispatchCalendarTarget"];
             /** Format: date-time */
             asOf: string;
-            before: components["schemas"]["DispatchNextOccurrence"];
-            after: components["schemas"]["DispatchNextOccurrence"];
+            /** @description 이미 쓴 시각을 건너뛰지 않는 달력 기준 */
+            before: components["schemas"]["DispatchComputedNextOccurrence"];
+            /** @description 이미 쓴 시각을 건너뛰지 않는 달력 기준 */
+            after: components["schemas"]["DispatchComputedNextOccurrence"];
             movedBatches: components["schemas"]["DispatchMovedBatch"][];
             movedOrderCount: number;
             lateOrderCount: number;
@@ -375,19 +363,35 @@ export interface components {
             affectedSupplierCount: number;
             otherSupplierMovedOrderCount: number;
             noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
+            supplierChanges: components["schemas"]["DispatchSupplierCalendarChange"][];
             connectedCounterpartyCount: number | null;
         } & unknown;
+        /** @description 계산 실패는 성공 응답에 넣지 않고 503으로 반환한다. */
+        DispatchComputedNextOccurrence: components["schemas"]["DispatchNextOccurrence"] & {
+            /** @enum {unknown} */
+            state?: "scheduled" | "no_enabled_time" | "none_within_year";
+        };
+        /** @description 같은 발주서가 여러 시각으로 나뉘면 이동마다 한 줄이다. */
         DispatchMovedBatch: {
             batchId: string;
+            /** Format: date-time */
+            originalScheduledAt: string;
             orderCount: number;
-            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+            /** @description 이미 쓴 시각을 건너뛴 실제 시각 */
+            nextDispatch: components["schemas"]["DispatchComputedNextOccurrence"];
         };
-        /** @description R328. 오늘부터 1년 안에서 시작하는 새로 생기거나 길어지는 3일 이상의 가장 이른 기간. 종료가 오늘 기준 1년 경계를 넘어도 시작일부터 1년 안에 끝나면 실제 종료일을 준다. 시작일부터 1년 안에 끝나지 않으면 endsOn=null이고 시작일부터 발주가 없다고 표시한다. 날짜 양끝 포함이다. */
+        /** @description R328. 오늘부터 1년 안에서 시작하는 새로 생기거나 길어지는 3일 이상의 가장 이른 기간. 종료가 오늘 기준 1년 경계를 넘어도 시작일부터 1년 안에 끝나면 실제 종료일을 준다. 시작일부터 1년 안에 끝나지 않으면 endsOn=null이고 시작일부터 발주가 없다고 표시한다. 날짜 양끝 포함이다. 종료가 시작보다 앞이거나 기간이 3일 미만이면 거부한다. 날짜 간 비교와 일수 계산은 서버 계약 시험으로 검증한다. */
         DispatchNoOrderPeriod: {
             /** Format: date */
             startsOn: string;
             /** Format: date */
             endsOn: string | null;
+        };
+        /** @description 직접 정하는 공급처 각각의 달력 기준 이전과 이후 값이다. */
+        DispatchSupplierCalendarChange: {
+            supplierId: string;
+            before: components["schemas"]["DispatchComputedNextOccurrence"];
+            after: components["schemas"]["DispatchComputedNextOccurrence"];
         };
         /** @description 사업장의 마지막 켜진 시각 제거와 향후 1년 내 발주일 없음은 errors 항목의 고유 코드로 구분한다. */
         DispatchWorkplaceValidationProblem: components["schemas"]["Problem"] & {
@@ -401,27 +405,26 @@ export interface components {
         DispatchCalendarSaveResult: {
             calendar: components["schemas"]["DispatchCalendarRead"];
             actualMovedOrderCount: number;
+            movedBatches: components["schemas"]["DispatchMovedBatch"][];
             /** @enum {string} */
             savedPart: "requested" | "closed_days_only";
         };
-        /** @description 상품 또는 판매 옵션의 새 공급처. R321과 R316에 따라 이동 대상과 보존 대상을 판정한다. 전송전확인·전송중 주문이 있으면 미리보기와 저장은 같은 409 사유를 반환한다. */
+        /** @description 상품의 공급처를 고르거나 옵션이 상품의 공급처를 다시 따른다. 전송 중이면 409다. */
         DispatchSupplierChange: {
             target: components["schemas"]["DispatchCalendarTarget"];
             expectedRevision: components["schemas"]["Revision"];
-            supplierId: string;
-            /** @description 미리보기에서는 생략하고 저장에는 해당 미리보기의 확인값을 사용한다. */
-            previewToken?: string;
-        };
-        /** @description 변경하지 않고 추정한다. 파일을 받아 기존 공급처에 남을 주문 수를 구분한다. */
+            /** @enum {string} */
+            mode: "own" | "inherit_product";
+            supplierId: string | null;
+        } & unknown;
+        /** @description 상태를 바꾸지 않는다. 보류 주문을 포함하며 nextDispatch는 이미 쓴 시각을 건너뛴 실제 주문의 다음 시각이다. 계산 실패는 503이다. */
         DispatchSupplierChangePreview: {
             /** Format: date-time */
             asOf: string;
             movedOrderCount: number;
-            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+            nextDispatch: components["schemas"]["DispatchComputedNextOccurrence"];
             lateOrderCount: number;
             retainedFileOrderCount: number;
-            /** @description 대상·새 공급처·설정 판·판매자·행위자에 묶인 불투명 확인값. 서버 상태를 바꾸지 않는다. */
-            previewToken: string;
         };
         /** @description R321의 구별 가능한 공통 409 사유. 오류 코드는 기존 Problem을 유지하고 errors 항목의 고유 code로 구분한다. */
         DispatchInProgressProblem: components["schemas"]["Problem"] & {
@@ -431,17 +434,7 @@ export interface components {
             code: "INVALID_TRANSITION";
             errors: unknown[];
         };
-        /** @description 미리보기의 확인값은 대상·새 공급처·설정 판·판매자와 행위자에 묶인다. 저장은 현재 권한과 설정 판을 다시 확인하고 주문을 새로 세므로 주문 증가만으로 거절하지 않는다. */
-        DispatchSupplierChangeCommit: components["schemas"]["DispatchSupplierChange"] & unknown;
-        /** @description 저장할 때 다시 계산한 실제 이동 수다. */
-        DispatchSupplierChangeResult: {
-            target: components["schemas"]["DispatchCalendarTarget"];
-            supplierId: string;
-            actualMovedOrderCount: number;
-            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
-            revision: components["schemas"]["Revision"];
-        };
-        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 다시 긴급할 때가 이미 지났으면 canWait=false다. */
+        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
         DispatchAttention: {
             /** @enum {string|null} */
             taskKind: "dispatch_after_due" | null;
@@ -495,8 +488,11 @@ export interface components {
              */
             acceptedAt: string;
         };
+        ProductFulfillmentWriteResult: components["schemas"]["Product"] & unknown;
         /** @description 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다. */
         Product: {
+            /** @description 저장 응답에서 필수. 공급처 미변경이면 null이며 읽기 응답에서는 생략 가능. */
+            supplierChangeResult?: components["schemas"]["DispatchSupplierChangeResult"] | null;
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
             /** @description products의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
@@ -517,6 +513,12 @@ export interface components {
             workSortRevenue?: components["schemas"]["Revenue"];
             lastCheckedAt: string | null;
             stale: boolean;
+        };
+        /** @description 저장 시 다시 계산한 실제 수와 실제 다음 시각. 보류 주문도 옮기고 보류 상태는 유지한다. */
+        DispatchSupplierChangeResult: {
+            actualMovedOrderCount: number;
+            nextDispatch: components["schemas"]["DispatchComputedNextOccurrence"];
+            retainedOrderCount: number;
         };
         /** @description 결제 확인 판매의 가격-할인 합. 확인된 취소/반품은 원 결제 기간에서 제외. 교환 재발송 제외. 공급가 없는 판매는 차액 계산에서 제외하고 건수 표시. 토스 가격 의미 PoC 전 미확인 금액은 null. */
         Revenue: {
@@ -571,10 +573,15 @@ export interface components {
             timezone: "Asia/Seoul";
             inheritProductDefaults: boolean;
         };
-        /** @description Listing.nextDispatchAt의 유효 옵션 일정→발생분 MIN을 상품 전체로 확장한다. 보관되지 않은 모든 sale_options에서 schedule_override_id가 있으면 그것을, NULL이면 products.default_schedule_id를 사용한다. 현재 유효·enabled 일정판의 schedule_occurrences 중 scheduled_at>=asOf의 MIN, 판매가 없는 옵션도 포함한다. 확인된 옵션0개/일정 없음/disabled/예정 발생분 없음은 none. 필요한 옵션·일정·발생분 집합을 완전히 판정할 수 없으면 unknown이며 알려진 일부의 MIN을 내보내지 않는다. 활성 일정의 발생분 전개 미완료를 예정 없음으로 취급하지 않는다. 기존 발생분/시간대 정책을 재사용하며 새 일정 생성·HH:MM 로컬 계산·주문 유무 조건을 추가하지 않는다. */
+        /** @description 공급처 일정과 쉬는 날 및 상품·옵션 상속을 적용한 다음 발주. 전체를 확인할 수 없으면 unknown이며 none으로 바꾸지 않는다. */
         NextDispatch: {
             /** @enum {string} */
             state: "scheduled" | "none" | "unknown";
+            /**
+             * @description state=none의 구체적 원인
+             * @enum {string}
+             */
+            reason?: "no_enabled_time" | "none_within_year";
             /**
              * Format: date-time
              * @description scheduled일 때만 RFC3339 UTC Z. none은 예정 없음, unknown은 전체 집합 판정 불가다.
@@ -591,7 +598,10 @@ export interface components {
             automaticOrderCount: number;
             archived: boolean;
         };
+        OptionFulfillmentWriteResult: components["schemas"]["SalesOption"] & unknown;
         SalesOption: {
+            /** @description 저장 응답에서 필수. 공급처 미변경이면 null이며 읽기 응답에서는 생략 가능. */
+            supplierChangeResult?: components["schemas"]["DispatchSupplierChangeResult"] | null;
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
             /** @description sale_options의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
@@ -676,6 +686,8 @@ export interface components {
         });
         /** @description 연결 안 된 항목도 숨기지 않는다. 토스 옵션 ID는 보조 값이며 문자열 변경을 자동 확정하지 않는다(P-14). */
         Listing: {
+            /** @description 공급처 일정과 쉬는 날을 적용한 다음 발주. 구 nextDispatchAt의 null은 미확인과 예정 없음을 구분하지 못한다. */
+            nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
             /** @description sales_listings의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
@@ -717,11 +729,14 @@ export interface components {
              */
             createdAt: string;
         };
-        /** @description 공급처 변경에 성공한 각 행은 actualMovedOrderCount를 준다. 그 밖의 기존 행은 RowResult를 유지한다. 전송 중인 행만 실패하며 나머지 행은 독립 처리한다. */
+        /** @description 성공 행은 supplierChangeResult를 주고 공급처를 바꾸지 않으면 null이다. 전송 중인 행만 실패하며 나머지 행은 독립 처리한다. */
         DispatchPreparationRowReceipt: {
             receiptId: components["schemas"]["RowReceipt"]["receiptId"];
             acceptedAt: components["schemas"]["RowReceipt"]["acceptedAt"];
-            results: ((components["schemas"]["RowResult"] | components["schemas"]["DispatchMovedRowResult"]) & {
+            results: (((components["schemas"]["RowResult"] & {
+                /** @enum {unknown} */
+                outcome?: "duplicate" | "rejected";
+            }) | components["schemas"]["DispatchPreparedRowResult"]) & {
                 errors?: [
                     unknown
                 ];
@@ -747,15 +762,15 @@ export interface components {
             code: ("BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS") | null;
             errors: components["schemas"]["FieldError"][];
         } & unknown;
-        /** @description 공급처 변경에 성공한 행의 저장 시점 실제 이동 수. 미리보기 이후 추가된 주문을 포함하고 이동이 없으면 0이다. */
-        DispatchMovedRowResult: {
+        /** @description 변경하지 않으면 supplierChangeResult=null. 변경하면 실제 이동 수·실제 다음 발주·남긴 주문 수를 준다. */
+        DispatchPreparedRowResult: {
             rowId: components["schemas"]["RowResult"]["rowId"];
             /** @constant */
             outcome: "accepted";
             revision: components["schemas"]["RowResult"]["revision"];
             code: components["schemas"]["RowResult"]["code"];
             errors: components["schemas"]["RowResult"]["errors"];
-            actualMovedOrderCount: number;
+            supplierChangeResult: components["schemas"]["DispatchSupplierChangeResult"] | null;
         };
         /** @description 여러 줄 저장에서 전송 중인 옵션의 한 줄만 거부한다. 다른 줄은 독립적으로 저장한다. */
         DispatchInProgressRowResult: components["schemas"]["RowResult"] & {
@@ -932,8 +947,8 @@ export interface operations {
     getDispatchCalendar: {
         parameters: {
             query: {
-                kind: "workplace" | "supplier" | "product" | "sales_option";
-                /** @description workplace는 생략하고 나머지는 필수다. */
+                kind: "workplace" | "all_suppliers" | "supplier" | "product" | "sales_option";
+                /** @description workplace와 all_suppliers는 생략하고 나머지는 필수다. */
                 id?: string;
             };
             header?: never;
@@ -1067,45 +1082,6 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
-    saveDispatchSupplierChange: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DispatchSupplierChangeCommit"];
-            };
-        };
-        responses: {
-            /** @description 저장 결과와 실제 이동 수 */
-            200: {
-                headers: {
-                    "Cache-Control"?: "no-store";
-                    /** @description 최초 접수 결과 재생 여부 */
-                    "Idempotency-Replayed"?: boolean;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DispatchSupplierChangeResult"];
-                };
-            };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["DispatchChangeConflict409"];
-            412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
-            429: components["responses"]["Error429"];
-            503: components["responses"]["Error503"];
-        };
-    };
     chooseDispatchWait: {
         parameters: {
             query?: never;
@@ -1222,7 +1198,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Product"];
+                    "application/json": components["schemas"]["ProductFulfillmentWriteResult"];
                 };
             };
             400: components["responses"]["Error400"];
@@ -1270,7 +1246,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SalesOption"];
+                    "application/json": components["schemas"]["OptionFulfillmentWriteResult"];
                 };
             };
             400: components["responses"]["Error400"];
@@ -1409,8 +1385,6 @@ export interface operations {
                         sku: string;
                         /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
                         supplierId: string;
-                        /** @description 공급처가 바뀌는 행에서 해당 미리보기 확인값 필수. */
-                        supplierChangePreviewToken?: string;
                         scheduleTimes: string[];
                         quantityMultiplier: number;
                         applyFuture: boolean;

@@ -300,6 +300,8 @@ export interface components {
         } & unknown;
         /** @description 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다. */
         Product: {
+            /** @description 저장 응답에서 필수. 공급처 미변경이면 null이며 읽기 응답에서는 생략 가능. */
+            supplierChangeResult?: components["schemas"]["DispatchSupplierChangeResult"] | null;
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
             /** @description products의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
@@ -321,6 +323,26 @@ export interface components {
             lastCheckedAt: string | null;
             stale: boolean;
         };
+        /** @description 저장 시 다시 계산한 실제 수와 실제 다음 시각. 보류 주문도 옮기고 보류 상태는 유지한다. */
+        DispatchSupplierChangeResult: {
+            actualMovedOrderCount: number;
+            nextDispatch: components["schemas"]["DispatchComputedNextOccurrence"];
+            retainedOrderCount: number;
+        };
+        /** @description 계산 실패는 성공 응답에 넣지 않고 503으로 반환한다. */
+        DispatchComputedNextOccurrence: components["schemas"]["DispatchNextOccurrence"] & {
+            /** @enum {unknown} */
+            state?: "scheduled" | "no_enabled_time" | "none_within_year";
+        };
+        /** @description KST 규칙으로 평가한다. unknown은 확인 실패이며 시각 없음과 구별한다. 예정은 주문이 온 때와 평가 시각 모두보다 뒤다. 1년 끝은 평가 시각에서 센다. */
+        DispatchNextOccurrence: {
+            /** @enum {string} */
+            state: "scheduled" | "no_enabled_time" | "none_within_year" | "unknown";
+            /** Format: date-time */
+            at: string | null;
+            /** Format: date-time */
+            asOf: string;
+        } & unknown;
         /** @description JSON 쓰기 판은 0~9007199254740991 안전 정수. 상태 전이 version/합성 root mutation_revision의 의미는 자원별로 구별한다. DB bigint는 BigInt 범위 검사 뒤에만 Number로 변환, 초과/증분 고갈은 실패·감소/순환 금지. HTTP ETag와 동일시하지 않는다. */
         Revision: number;
         /** @description 결제 확인 판매의 가격-할인 합. 확인된 취소/반품은 원 결제 기간에서 제외. 교환 재발송 제외. 공급가 없는 판매는 차액 계산에서 제외하고 건수 표시. 토스 가격 의미 PoC 전 미확인 금액은 null. */
@@ -376,10 +398,15 @@ export interface components {
             timezone: "Asia/Seoul";
             inheritProductDefaults: boolean;
         };
-        /** @description Listing.nextDispatchAt의 유효 옵션 일정→발생분 MIN을 상품 전체로 확장한다. 보관되지 않은 모든 sale_options에서 schedule_override_id가 있으면 그것을, NULL이면 products.default_schedule_id를 사용한다. 현재 유효·enabled 일정판의 schedule_occurrences 중 scheduled_at>=asOf의 MIN, 판매가 없는 옵션도 포함한다. 확인된 옵션0개/일정 없음/disabled/예정 발생분 없음은 none. 필요한 옵션·일정·발생분 집합을 완전히 판정할 수 없으면 unknown이며 알려진 일부의 MIN을 내보내지 않는다. 활성 일정의 발생분 전개 미완료를 예정 없음으로 취급하지 않는다. 기존 발생분/시간대 정책을 재사용하며 새 일정 생성·HH:MM 로컬 계산·주문 유무 조건을 추가하지 않는다. */
+        /** @description 공급처 일정과 쉬는 날 및 상품·옵션 상속을 적용한 다음 발주. 전체를 확인할 수 없으면 unknown이며 none으로 바꾸지 않는다. */
         NextDispatch: {
             /** @enum {string} */
             state: "scheduled" | "none" | "unknown";
+            /**
+             * @description state=none의 구체적 원인
+             * @enum {string}
+             */
+            reason?: "no_enabled_time" | "none_within_year";
             /**
              * Format: date-time
              * @description scheduled일 때만 RFC3339 UTC Z. none은 예정 없음, unknown은 전체 집합 판정 불가다.
@@ -864,6 +891,8 @@ export interface components {
         };
         /** @description 연결 안 된 항목도 숨기지 않는다. 토스 옵션 ID는 보조 값이며 문자열 변경을 자동 확정하지 않는다(P-14). */
         Listing: {
+            /** @description 공급처 일정과 쉬는 날을 적용한 다음 발주. 구 nextDispatchAt의 null은 미확인과 예정 없음을 구분하지 못한다. */
+            nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
             /** @description sales_listings의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
@@ -1270,7 +1299,7 @@ export interface components {
         };
         /** @enum {string} */
         JobState: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
-        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 다시 긴급할 때가 이미 지났으면 canWait=false다. */
+        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
         DispatchAttention: {
             /** @enum {string|null} */
             taskKind: "dispatch_after_due" | null;
