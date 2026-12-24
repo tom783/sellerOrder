@@ -1,0 +1,131 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import type { operations } from "../../../apps/web/app/_shell/trade-api.generated.ts";
+
+const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+(createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+ajv.addFormat("binary", true);
+ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/stock", $schema: "https://json-schema.org/draft/2020-12/schema" });
+const valid = (name: string, value: unknown) => ajv.validate(`https://sellerorder.invalid/stock#/components/schemas/${name}`, value);
+
+describe("보충 발주와 재고 계약", () => {
+  it("기록 생성·수정에 양의 정수와 날짜를 받고 입고 구분을 허용한다", () => {
+    expect(valid("InventoryReplenishmentCreate", { quantity: 2, orderedOn: "2026-12-24" })).toBe(true);
+    for (const value of [{ quantity: 0, orderedOn: "2026-12-24" }, { quantity: 1.5, orderedOn: "2026-12-24" }, { quantity: 1 }, { quantity: 1, orderedOn: "today" }])
+      expect(valid("InventoryReplenishmentCreate", value)).toBe(false);
+    expect(valid("InventoryReplenishmentUpdate", { quantity: 1 })).toBe(true);
+    expect(valid("InventoryReplenishmentUpdate", { quantity: 1, orderedOn: "2026-12-24" })).toBe(false);
+    expect(valid("InventoryReceiptInput", { quantity: 2, replenishmentUnrelated: true })).toBe(true);
+    expect(valid("InventoryReceiptInput", { quantity: 2 })).toBe(true);
+  });
+  it("목록의 미확인과 확인된 0을 모두 표현한다", () => {
+    for (const pendingInbound of [0, null]) expect(valid("InventoryReplenishmentPage", { items: [], nextCursor: null, pendingInbound })).toBe(true);
+    expect(valid("InventoryReplenishmentPage", { items: [], nextCursor: null, pendingInbound: -1 })).toBe(false);
+  });
+  it("세 명령은 현재 재고를 반환하고 멱등·판 검사를 요구한다", () => {
+    const base = "/sales-options/{optionId}/inventory/replenishments";
+    const ops = [api.paths[base].post, api.paths[`${base}/{replenishmentId}`].patch, api.paths[`${base}/{replenishmentId}/close`].post];
+    for (const op of ops) {
+      expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+      expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+      expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+      expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/OptionInventory");
+      expect(op.description).toContain("현재 재고");
+    }
+    const input: operations["createInventoryReplenishment"]["requestBody"]["content"]["application/json"] = { quantity: 1, orderedOn: "2026-12-24" };
+    expect(valid("InventoryReplenishmentCreate", input)).toBe(true);
+    expect(ops[1].description).toContain("이미 입고된 수량보다 작으면 거절");
+  });
+});
+
+describe("공급 상품 연결의 공개 계약", () => {
+  it("제안자는 자기 옵션과 자신이 정할 수 있는 값만 보낸다", () => {
+    expect(valid("SupplyProductProposal", { proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: 3 })).toBe(true);
+    expect(valid("SupplyProductProposal", { proposerSide: "buyer", ownOptionId: "mine", supplyPriceKrw: 100 })).toBe(false);
+    expect(valid("SupplyProductProposal", { proposerSide: "supplier", ownOptionId: "mine", supplyPriceKrw: 100 })).toBe(true);
+    expect(valid("SupplyProductProposal", { proposerSide: "supplier", ownOptionId: "mine", quantityMultiplier: 3 })).toBe(false);
+    expect(valid("TradeSupplyMultiplierUpdate", { quantityMultiplier: 0, confirmedPendingOrderCount: 1 })).toBe(false);
+    expect(valid("TradeSupplyPriceProposal", { unitPriceKrw: -1 })).toBe(false);
+  });
+  it("승인 전 재고를 감추고 공급 측에 구매 상품명과 배수만 제공한다", () => {
+    const value = { id: "link", connectionId: "connection", proposerSide: "buyer", viewerSide: "supplier", ownOptionId: null, otherOptionReference: "ref", quantityMultiplier: null, buyerProductName: "구매 상품", buyerOptionName: "옵션", buyerQuantityMultiplier: 2, supplyProductName: null, supplyOptionName: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    expect(valid("SupplyProductLink", value)).toBe(true);
+    for (const forbidden of [{ availability: "available" }, { stockQuantity: 2 }, { cost: 10 }, { salesChannel: "market" }, { salesPrice: 30 }, { otherPartners: [] }])
+      expect(valid("SupplyProductLink", { ...value, ...forbidden })).toBe(false);
+  });
+  it("거절·거두기와 가격·배수 변경의 인가와 판을 요구한다", () => {
+    const root = "/trade-connections/{connectionId}/supply-products/{linkId}";
+    for (const [suffix, method] of [["/decline", "post"], ["/withdraw", "post"], ["/price-proposals", "post"], ["/price-proposals/{proposalId}/approve", "post"], ["/price-proposals/{proposalId}/decline", "post"], ["/multiplier", "patch"]]) {
+      const op = api.paths[root + suffix!][method!];
+      expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+      expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+      expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    }
+    expect(api.paths[root + "/withdraw"].post.description).toContain("409 INVALID_TRANSITION");
+  });
+  it("음수 차감 거부는 줄일 수량을 제공하고 수량 재확인을 구별한다", () => {
+    const failure = { type: "about:blank", title: "재고 부족", status: 422, code: "INVENTORY_BELOW_ZERO", traceId: "trace", retryable: false, maxReducibleQuantity: 0 };
+    expect(valid("InventoryValidationProblem", failure)).toBe(true);
+    const { maxReducibleQuantity: _, ...missing } = failure;
+    expect(valid("InventoryValidationProblem", missing)).toBe(false);
+    expect(valid("InventoryValidationProblem", { ...missing, code: "INVENTORY_COUNT_REQUIRED" })).toBe(true);
+    expect(valid("InventoryValidationProblem", { ...failure, maxReducibleQuantity: -1 })).toBe(false);
+  });
+});
+
+
+describe("재고 재호출과 불일치", () => {
+  it("재호출은 효과를 중복 적용하지 않고 현재 재고를 응답한다", () => {
+    const names = new Set(["confirmInventoryOrderNotShipped", "updateInventorySettings", "activateOptionInventory", "deactivateOptionInventory", "recordInventoryReceipt", "adjustOptionInventory", "confirmInventoryReturnRestoration", "createInventoryReplenishment", "updateInventoryReplenishment", "closeInventoryReplenishment"]);
+    const operations = Object.values(api.paths).flatMap((item) => Object.values(item as Record<string, { operationId?: string; [key: string]: unknown }>));
+    const relevant = operations.filter((op) => names.has(op.operationId ?? ""));
+    expect(relevant).toHaveLength(names.size);
+    for (const op of relevant) expect(op["x-inventory-idempotency"]).toEqual({ replayEffect: "once", replayResponse: "current_inventory", authorizationBeforeReplay: true, replayBeforeRevisionCheck: true });
+    const documentation = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
+    expect(documentation).toContain("처음 응답이 아니라 지금의 재고");
+    expect(documentation).toContain("처음의 잔액을 현재 잔액으로 보여 주지 않기 위해서");
+  });
+  it("실제 출고의 음수는 품절이 아닌 재고 불일치다", () => {
+    const value = { optionId: "option", managementState: "active", quantity: -2, safetyStock: null, targetStock: null, manualOutOfStock: false, stockStatus: "discrepancy", recommendation: null, revision: 1 };
+    expect(valid("OptionInventory", value)).toBe(true);
+    expect(valid("OptionInventory", { ...value, stockStatus: "out_of_stock" })).toBe(false);
+    expect(valid("OptionInventory", { ...value, quantity: 0 })).toBe(false);
+  });
+});
+
+describe("R358 목표 재고와 직접 출고 복원", () => {
+  it("최종 요청에서 동률·안전재고 인상과 명시적 null을 구별한다", () => {
+    const examples = api.components.schemas.InventorySettings["x-validation-examples"];
+    for (const item of examples) {
+      const acceptable = item.targetStock === null || item.targetStock > (item.safetyStock ?? 0);
+      expect(acceptable).toBe(item.valid);
+      expect(valid("InventorySettings", { safetyStock: item.safetyStock, targetStock: item.targetStock, manualOutOfStock: false })).toBe(true);
+    }
+    const failure = { type: "about:blank", title: "목표 재고", status: 422, code: "INVENTORY_TARGET_NOT_ABOVE_SAFETY", traceId: "trace", retryable: false, requestedSafetyStock: 20 };
+    expect(valid("InventoryValidationProblem", failure)).toBe(true);
+    expect(valid("InventoryValidationProblem", { ...failure, requestedSafetyStock: null })).toBe(true);
+    const { requestedSafetyStock: _, ...missing } = failure;
+    expect(valid("InventoryValidationProblem", missing)).toBe(false);
+  });
+  it("기존 목표가 부적합하면 안전재고 두 배를 쓰고 기준을 모르면 추천도 모른다", () => {
+    for (const item of api.components.schemas.InventoryRecommendation["x-calculation-examples"]) {
+      const target = item.targetStock !== null && item.targetStock > (item.safetyStock ?? 0) ? item.targetStock : item.safetyStock === null ? null : item.safetyStock * 2;
+      const quantity = target === null ? null : Math.max(target - item.currentStock - item.pendingInbound, 0);
+      expect({ target, quantity }).toEqual({ target: item.effectiveTarget, quantity: item.quantity });
+    }
+  });
+  it("직접 주문 복원은 클라이언트 수량·원장·취소 사건과 예상 판을 받지 않는다", () => {
+    const op = api.paths["/sales-options/{optionId}/inventory/order-items/{orderItemId}/not-shipped"].post;
+    expect(op.operationId).toBe("confirmInventoryOrderNotShipped");
+    expect(op.requestBody).toBeUndefined();
+    expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
+    expect(op.parameters).not.toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    expect(op.description).toContain("다른 멱등키여도 효과 없이 현재 재고");
+    expect(op.description).toContain("T277-114는 필요 없다");
+  });
+});

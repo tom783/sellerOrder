@@ -378,6 +378,15 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.components.responses.BatchRemoveConflict409;
     delete compatible["x-dispatch-event-recording-contract"];
     delete compatible["x-dispatch-confirmation-contract"];
+    // T277-153의 재고·공급 계약만 착수 전 기준으로 되돌려 나머지 wire 동결을 대조한다.
+    const stockSupplyBefore = JSON.parse(readFileSync(new URL("./fixtures/stock-supply-before.json", import.meta.url), "utf8"));
+    expect(stockSupplyBefore.source).toBe("1a9edc788322a158c3e35cf23f4d2c32d2b062d5");
+    for (const path of Object.keys(compatible.paths)) {
+      if ((path.startsWith("/sales-options/{optionId}/inventory") || path.startsWith("/trade-connections/{connectionId}/supply-products")) && !(path in stockSupplyBefore.paths)) delete compatible.paths[path];
+    }
+    Object.assign(compatible.paths, stockSupplyBefore.paths);
+    Object.assign(compatible.components.schemas, stockSupplyBefore.schemas);
+    for (const name of ["InventoryValidationProblem", "TradeSupplyTransitionProblem", "TradeSupplyPriceOffer", "TradeSupplyPriceProposal", "TradeSupplyMultiplierPreview", "TradeSupplyMultiplierUpdate", "InventoryReplenishmentCreate", "InventoryReplenishmentUpdate", "InventoryReplenishment", "InventoryReplenishmentPage"]) delete compatible.components.schemas[name];
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

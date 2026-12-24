@@ -169,7 +169,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
       expect(validate("OptionInventory", { ...base, managementState, quantity: 0 })).toBe(false);
       expect(validate("OptionInventory", { ...base, managementState, stockStatus: "normal" })).toBe(false);
     }
-    const active = { ...base, managementState: "active", quantity: -2, stockStatus: "out_of_stock" };
+    const active = { ...base, managementState: "active", quantity: -2, stockStatus: "discrepancy" };
     expect(validate("OptionInventory", active)).toBe(true);
     expect(validate("OptionInventory", { ...active, quantity: 1.5 })).toBe(false);
     expect(validate("InventoryReceiptInput", { quantity: 1 })).toBe(true);
