@@ -389,6 +389,14 @@ export interface components {
             /** Format: date */
             endsOn: string | null;
         };
+        /** @description 사업장의 마지막 켜진 시각 제거와 향후 1년 내 발주일 없음은 errors 항목의 고유 코드로 구분한다. */
+        DispatchWorkplaceValidationProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status: 422;
+            /** @constant */
+            code: "VALIDATION_FAILED";
+            errors: unknown[];
+        };
         /** @description 저장 시 다시 계산한 실제 수다. 미리보기 뒤 주문이 늘어도 이 이유로 저장을 거부하지 않는다. 사업자명 요청을 닫으면 시각 변경을 제외한 새로운 요청만 closed_days_only로 구분한다. */
         DispatchCalendarSaveResult: {
             calendar: components["schemas"]["DispatchCalendarRead"];
@@ -831,15 +839,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, PHOTO_PIXEL_LIMIT_EXCEEDED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED */
-        Error422: {
+        /** @description 사업장 발주 시각의 저장 조건, 사업자명 필요 또는 기타 입력 오류 */
+        DispatchCalendarValidation422: {
             headers: {
-                /** @description 추적 ID */
                 "X-Request-ID"?: string;
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["DispatchWorkplaceValidationProblem"] | (components["schemas"]["Problem"] & {
+                    /** @constant */
+                    status?: 422;
+                } & unknown);
             };
         };
         /** @description 전송전확인·전송중인 주문의 R321 사유 또는 기존 409 오류 */
@@ -853,6 +863,17 @@ export interface components {
                     /** @constant */
                     status?: 409;
                 } & unknown);
+            };
+        };
+        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, PHOTO_PIXEL_LIMIT_EXCEEDED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED */
+        Error422: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
             };
         };
         /** @description 428 오류: PRECONDITION_REQUIRED */
@@ -950,7 +971,7 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
+            422: components["responses"]["DispatchCalendarValidation422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
@@ -989,7 +1010,7 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
+            422: components["responses"]["DispatchCalendarValidation422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

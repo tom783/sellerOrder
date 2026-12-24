@@ -187,4 +187,18 @@ describe("발주 일정 공개 계약", () => {
     expect(rule).toEqual({ startsWithin: "one_year_from_today", endsWithin: "one_year_from_period_start", beyondEndHorizon: "null_end", noDispatchDayWithinYear: "null_period_and_none_within_year", openEndedCopy: "{날짜}부터 발주가 없어요" });
   });
 
+  it("사업장의 마지막 시각 제거와 1년 내 발주일 없음은 서로 다른 422 사유다", () => {
+    const base = { type: "about:blank", title: "설정 오류", status: 422, code: "VALIDATION_FAILED", traceId: "trace", retryable: false };
+    const reason = (code: string) => ({ ...base, errors: [{ path: "/slots", code, message: "설정을 확인해 주세요" }] });
+    check("DispatchWorkplaceValidationProblem", reason("WORKPLACE_LAST_ENABLED_TIME"));
+    check("DispatchWorkplaceValidationProblem", reason("WORKPLACE_NO_DISPATCH_WITHIN_YEAR"));
+    check("DispatchWorkplaceValidationProblem", reason("OTHER"), false);
+    const validate = ajv.compile({ $ref: `${root}#/components/responses/DispatchCalendarValidation422/content/application~1problem+json/schema` });
+    expect(validate(reason("WORKPLACE_LAST_ENABLED_TIME"))).toBe(true);
+    expect(validate(reason("WORKPLACE_NO_DISPATCH_WITHIN_YEAR"))).toBe(true);
+    expect(validate({ ...base, code: "BUSINESS_NAME_REQUIRED" })).toBe(true);
+    expect(validate({ ...reason("WORKPLACE_LAST_ENABLED_TIME"), code: "BUSINESS_NAME_REQUIRED" })).toBe(false);
+    for (const path of ["/dispatch-calendar/preview", "/dispatch-calendar/save"]) expect(api.paths[path].post.responses[422].$ref).toBe("#/components/responses/DispatchCalendarValidation422");
+  });
+
 });

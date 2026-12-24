@@ -49,9 +49,10 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const schemas = api.components.schemas;
   // 새 발주 일정 계약의 추가 경로와 스키마를 투영에서만 제외한다. 실제 모양은 전용 계약 시험이 검증한다.
   for (const path of ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"]) delete api.paths[path];
-  for (const name of ["DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  for (const name of ["DispatchWorkplaceValidationProblem", "DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
   delete api["x-dispatch-supplier-change-contract"];
   delete api.components.responses.DispatchChangeConflict409;
+  delete api.components.responses.DispatchCalendarValidation422;
   for (const path of ["/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping"]) {
     for (const op of Object.values(api.paths[path]) as Record<string, unknown>[]) {
       const responses = op.responses as Record<string, unknown>;

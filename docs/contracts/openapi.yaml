@@ -24356,7 +24356,7 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
         '412': {$ref: '#/components/responses/Error412'}
-        '422': {$ref: '#/components/responses/Error422'}
+        '422': {$ref: '#/components/responses/DispatchCalendarValidation422'}
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /dispatch-calendar/save:
@@ -24392,7 +24392,7 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
         '412': {$ref: '#/components/responses/Error412'}
-        '422': {$ref: '#/components/responses/Error422'}
+        '422': {$ref: '#/components/responses/DispatchCalendarValidation422'}
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
       x-error-codes:
@@ -24725,6 +24725,26 @@ components:
         - '0'
         - '9007199254740991'
   responses:
+    DispatchCalendarValidation422:
+      description: 사업장 발주 시각의 저장 조건, 사업자명 필요 또는 기타 입력 오류
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/DispatchWorkplaceValidationProblem'
+            - allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties: {status: {const: 422}}
+              - not:
+                  required: [errors]
+                  properties:
+                    errors:
+                      contains:
+                        type: object
+                        required: [code]
+                        properties: {code: {enum: [WORKPLACE_LAST_ENABLED_TIME, WORKPLACE_NO_DISPATCH_WITHIN_YEAR]}}
+      headers:
+        X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
     DispatchChangeConflict409:
       description: 전송전확인·전송중인 주문의 R321 사유 또는 기존 409 오류
       content:
@@ -25097,6 +25117,22 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
   schemas:
+    DispatchWorkplaceValidationProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        required: [status, code, errors]
+        properties:
+          status: {const: 422}
+          code: {const: VALIDATION_FAILED}
+          errors:
+            type: array
+            minItems: 1
+            contains:
+              type: object
+              required: [code]
+              properties: {code: {enum: [WORKPLACE_LAST_ENABLED_TIME, WORKPLACE_NO_DISPATCH_WITHIN_YEAR]}}
+      description: 사업장의 마지막 켜진 시각 제거와 향후 1년 내 발주일 없음은 errors 항목의 고유 코드로 구분한다.
     DispatchInProgressProblem:
       allOf:
       - $ref: '#/components/schemas/Problem'
