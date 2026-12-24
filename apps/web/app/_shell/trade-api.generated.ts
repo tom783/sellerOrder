@@ -531,7 +531,7 @@ export interface paths {
         put?: never;
         /**
          * commitTradeTrackingImport
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다. 끝난 줄은 해당 행만 실패하고 다른 유효한 행은 저장하며 이 사유로 요청 전체를 409로 거부하지 않는다. 행에 대상 거래·주문 줄의 현재 상태나 판을 내보내지 않는다.
          */
         post: operations["commitTradeTrackingImport"];
         delete?: never;
@@ -1403,6 +1403,7 @@ export interface components {
             /** @enum {string} */
             result: "pending" | "succeeded" | "failed";
             error: string | null;
+            /** @description 가져오기 행 자신의 판이며 대상 거래·주문 줄의 판이 아니다. */
             revision: components["schemas"]["Revision"];
         };
         TradeImportCreate: {
@@ -1410,6 +1411,15 @@ export interface components {
         };
         TradeTrackingRowUpdate: {
             tracking: components["schemas"]["TradeTracking"];
+        };
+        TradeTrackingImportConflictProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?: "TRADE_CONNECTION_REVOKED" | "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" | "IDEMPOTENCY_KEY_REUSED";
+            currentStateDomain?: never;
+            currentState?: never;
+            currentRevision?: never;
         };
         ClaimManualMessage: {
             /** @description 수취인 개인정보를 제외한 서버 생성 문구 */
@@ -1519,6 +1529,11 @@ export interface components {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             supplierId: string;
             supplierName: string;
+            /**
+             * Format: date-time
+             * @description 미래 발주를 미리 보낸 때 원래 예정 시각.
+             */
+            originalScheduledAt?: string | null;
             /**
              * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
@@ -3191,7 +3206,16 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["TradeDraftError409"];
+            /** @description 연결 회수 또는 멱등키 충돌. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TradeTrackingImportConflictProblem"];
+                };
+            };
             410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];

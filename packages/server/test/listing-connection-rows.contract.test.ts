@@ -53,7 +53,38 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
     expect(Object.keys(api.paths["/listing-connection-rows"])).toEqual(["get"]);
   });
   for (const entry of baseline.baseline) it(`고정 d69b546의 ${entry.operationId ?? entry.schema}를 그대로 보존한다`, () => {
-    const value = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!];
+    const value = structuredClone(entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!]);
+    if (entry.schema === "Listing") {
+      expect(value.properties.nextDispatch.$ref).toBe("#/components/schemas/NextDispatch");
+      delete value.properties.nextDispatch;
+      expect(value.allOf).toHaveLength(2);
+      delete value.allOf;
+      expect(value.properties.nextDispatchAt["x-db-source"]).toContain("공급처 일정");
+      value.properties.nextDispatchAt = JSON.parse(readFileSync(new URL("./fixtures/dispatch-next-legacy.json", import.meta.url), "utf8")).ListingNextDispatchAt;
+    }
+    // R321의 명시적 추가분만 투영하고 기존 쓰기 계약은 고정 해시로 계속 보호한다.
+    if (["updateMapping", "unlinkMapping"].includes(entry.operationId ?? "")) {
+      expect(value.responses["409"].$ref).toBe("#/components/responses/DispatchChangeConflict409");
+      value.responses["409"] = { $ref: "#/components/responses/Error409" };
+      delete value["x-dispatch-in-progress"];
+      delete value["x-r321-guard"];
+      delete value["x-supplier-change-boundary"];
+      delete value["x-supplier-change-transitions"];
+      if (entry.operationId === "unlinkMapping") {
+        expect(value.description).toContain("TRN-ORD-35·36");
+        expect(value.description).toContain("클레임 보류");
+        value.description = "새 주문만 매칭 필요로. 이미 발주된 이행은 영향 없음.";
+      }
+    }
+    if (entry.operationId === "savePreparationRows") {
+      expect(value.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchPreparationRowReceipt");
+      value.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
+      delete value.requestBody.content["application/json"].schema.properties.rows.items.properties.supplierChangePreviewToken;
+      delete value["x-dispatch-in-progress-row"];
+      delete value["x-r321-guard"];
+      delete value["x-supplier-change-boundary"];
+      delete value["x-supplier-change-transitions"];
+    }
     expect(createHash("sha256").update(JSON.stringify(value)).digest("hex")).toBe(entry.sha256);
     expect(baseline.sourceCommit).toBe("d69b546ed308a16971b23157eb55e3fcb0a13b90");
   });
@@ -212,10 +243,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
     expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "openHomeVisit", "getAwayNotice", "confirmAwayNotice"].includes(name))).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "openHomeVisit", "getAwayNotice", "confirmAwayNotice", "chooseDispatchWait", "advanceDispatchBatch"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
+    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => !["chooseDispatchWait", "advanceDispatchBatch"].includes(name));
+    for (const screen of ["SCR-04", "SCR-05"]) compatible["x-screen-operations"][screen] = compatible["x-screen-operations"][screen].filter((name: string) => !["getDispatchCalendar", "previewDispatchCalendar", "saveDispatchCalendar", "previewDispatchSupplierChange", "saveDispatchSupplierChange", "chooseDispatchWait", "advanceDispatchBatch"].includes(name));
     delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
     expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });
@@ -318,6 +351,8 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.File.properties.errors = fileBefore.File.properties.errors;
     compatible.components.schemas.File.allOf = fileBefore.File.allOf;
     delete compatible.components.schemas.FileInspectionError;
+    // 송장 엑셀 확정의 행별 오류 개정은 별도 회귀 시험에서 검증하고 이전 wire 해시는 당시 계약으로 대조한다.
+    delete compatible.components.schemas.TradeTrackingImportConflictProblem;
     // T277-166의 명시적 상세 확장만 분리하고 나머지 이전 계약의 해시는 유지한다.
     delete compatible.paths["/claims/{claimId}"].get["x-buyer-trade-inspection"];
     compatible.paths["/claims/{claimId}"].get.parameters = compatible.paths["/claims/{claimId}"].get.parameters.filter((p: { name?: string }) => p.name !== "includeTradeInspectionReplies");

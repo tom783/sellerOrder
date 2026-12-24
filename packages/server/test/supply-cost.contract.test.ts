@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { createRequire } from "node:module";
+import type { FormatsPlugin } from "ajv-formats";
 import { ApiError, problemResponse } from "../src/problem.ts";
 import { errorStatus, problemSchema } from "@sellerorder/contracts";
 
@@ -25,7 +28,12 @@ function resolve(value: unknown): unknown {
 }
 const request = z.fromJSONSchema(operation.requestBody.content["application/json"].schema);
 const cost = z.fromJSONSchema(resolve(api.components.schemas.SupplyCostVersion) as z.core.JSONSchema.JSONSchema);
-const option = z.fromJSONSchema(resolve(api.components.schemas.SalesOption) as z.core.JSONSchema.JSONSchema);
+// 새 이행 응답의 조건부 스키마를 포함한 실제 OpenAPI 전체를 검증한다.
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+(createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/supply-cost", $schema: "https://json-schema.org/draft/2020-12/schema" });
+const validateOption = ajv.compile({ $ref: "https://sellerorder.invalid/supply-cost#/components/schemas/SalesOption" });
+const option = { safeParse: (value: unknown) => ({ success: Boolean(validateOption(value)) }) };
 
 describe("T277-39 공급가 응답·요청 계약", () => {
   it("기존 200 SalesOption·SupplyCost 필드와 상위 CAS 판을 유지한다", () => {

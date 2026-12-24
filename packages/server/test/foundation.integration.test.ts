@@ -208,6 +208,18 @@ describe("PG17·실제 제한 앱 역할·HTTP 공통 기반", () => {
     expect(invalid.status).toBe(422); expect(await invalid.text()).not.toContain(b.sellerId);
     expect(await snapshot(target)).toMatchObject({ version: "0", receipts: 0 });
   });
+  it("요청 본문과 헤더는 전이 행위자를 system으로 위조하지 못한다", async () => {
+    const invalidTarget = await newTarget(), target = await newTarget();
+    const invalid = await write(invalidTarget, randomUUID(), a, "normal", { body: { label: "합성", actor: { type: "system", id: null } } });
+    expect(invalid.status).toBe(422);
+    expect(await snapshot(invalidTarget)).toMatchObject({ version: "0", receipts: 0 });
+    const response = await write(target, randomUUID(), a, "normal", { headers: { "x-actor-type": "system", "x-actor-id": "", "x-seller-id": b.sellerId } });
+    expect(response.status).toBe(202);
+    const event = await pgFixture.setup.query("SELECT actor_type,actor_id,seller_id FROM state_events WHERE connection_id=$1", [target]);
+    expect(event.rows).toEqual([{ actor_type: "owner", actor_id: a.userId, seller_id: a.sellerId }]);
+    const receipt = await pgFixture.setup.query("SELECT actor_type,actor_id,seller_id FROM command_receipts WHERE response_ref->>'resourceId'=$1", [target]);
+    expect(receipt.rows).toEqual([{ actor_type: "owner", actor_id: a.userId, seller_id: a.sellerId }]);
+  });
   it("동일 풀 연결을 커밋·롤백·다른 tenant에 재사용해도 seller/user/role이 잔류하지 않는다", async () => {
     const pool = new pg.Pool({ connectionString: pgFixture.appUrl, max: 1 });
     const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });

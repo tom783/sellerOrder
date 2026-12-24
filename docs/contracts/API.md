@@ -1,3 +1,58 @@
+# T277-179 발주 일정 API 계약
+
+> 입력: [기획 PR #207](https://github.com/tom783/sellerOrder/pull/207), [기획 PR #228](https://github.com/tom783/sellerOrder/pull/228), [R315 기획 PR #232 병합판](https://github.com/tom783/sellerOrder/pull/232) `bc6f4c1`, [R321·R328 기획 PR #240 병합판](https://github.com/tom783/sellerOrder/pull/240) `0971065`, [저장 계약 PR #220](https://github.com/tom783/sellerOrder/pull/220) 병합판 `d2fb3e0`, [홈 PR #213 병합판](https://github.com/tom783/sellerOrder/pull/213) `5ec981c5`. 추가 승인 입력은 원장 R321·R325·R328·R332·R333, [기획 PR #242](https://github.com/tom783/sellerOrder/pull/242)와 DB 설계 답 R316이다. 이 절은 서버 구현이나 API 개방을 뜻하지 않는다.
+
+## 경로와 응답
+
+| operationId | 경로 | 의미 |
+| --- | --- | --- |
+| `getDispatchCalendar` | GET `/dispatch-calendar` | `kind`와 ID로 사업장·직접 정하는 공급처 전체·공급처·상품·판매 옵션의 설정·상속·다음 시각을 조회한다. 사업장과 공급처 전체는 ID를 생략한다. `source`와 `editable`을 준다. |
+| `previewDispatchCalendar` | POST `/dispatch-calendar/preview` | `DispatchCalendarMutation`을 적용해 보는 읽기. 설정·주문·차수·할 일·멱등 접수 모두 바꾸지 않는다. |
+| `saveDispatchCalendar` | POST `/dispatch-calendar/save` | 같은 입력을 원자 저장하고 `DispatchCalendarSaveResult`의 `actualMovedOrderCount`로 실제 이동 수를 준다. 세션·CSRF·멱등키와 설정 판을 검사한다. |
+| `previewDispatchSupplierChange` | POST `/dispatch-supplier-change/preview` | 상품이나 판매 옵션의 공급처 변경을 적용하지 않고 이동 수·다음 발주·기한 초과 수·파일을 받아 남는 수를 준다. |
+| `advanceDispatchBatch` | POST `/batches/{batchId}/advance` | 지금 보내기 또는 파일 받기의 접수와 실제 예정 시각·원래 예정 시각을 구분한다. 접수는 전달 완료가 아니다. |
+| `chooseDispatchWait` | POST `/batches/{batchId}/dispatch-wait` | 발주서의 기다리기. 대표 세션·CSRF·멱등키·발주서 예상 판을 검사한다. `advanceDispatchBatch`가 아직 열려 있는 미래 발주의 지금 보내기와 파일 받기를 접수한다. |
+
+`DispatchCalendarMutation.intent=requested`는 요청 전체, `closed_days_only`는 사업자명 입력을 닫은 뒤의 새 요청이다. 뒤의 요청은 `mode=unchanged`, 빈 `slots`와 쉬는 날 변경만 허용하며 결과의 `savedPart`로 구분한다. 이미 승인된 사업자명 입력은 기존 판매자 사업자명 API로 별도 저장한다. 같은 키의 재시도는 인가 후 최초 결과를 재생하며 새 키는 최신 설정 판을 확인한다. 공급처 전체는 조회한 calendarVersion을 예상 판으로 제출하고 supplierCalendars로 공급처별 현재 값 및 supplierChanges로 이전·이후 값을 받는다. 전체 범위에서 단일 nextDispatch와 before·after는 null이며 개별 값을 임의 합성하지 않는다. 공급처 하나 화면에서는 새 휴무의 적용 범위를 이 공급처나 직접 정하는 모든 공급처 중에만 고른다. 대상 공급처 ID와 선택 ID가 다른 경우를 서버가 거절하는 통합 시험이 필요하다. 이미 바뀐 휴무 행은 412다. 예상 판은 일정 설정의 판이며 주문이 미리보기 이후 늘어난 사실만으로 충돌시키지 않는다. 공유 쉬는 날 저장은 적용 대상 전체를 잠근 뒤 다시 읽고 기존 행 ID가 이미 바뀌었으면 전체를 거부한다(DB §27.6).
+
+자기 사업장의 일정은 등록 전 `revision=null`, 등록 뒤 해당 일정 판이다. 그 외 대상은 각 자원의 판을 사용한다. 사업장 마지막 켜진 시각을 없애거나 일정 등록을 지우려는 요청은 `422 VALIDATION_FAILED`의 `errors[].code=WORKPLACE_LAST_ENABLED_TIME`, 앞으로 1년 내 발주일이 없는 저장은 `WORKPLACE_NO_DISPATCH_WITHIN_YEAR`로 구분한다. 공급처가 등록한 값을 판매자가 변경하려 하면 `403 SCOPE_FORBIDDEN`이다. 사업자명 미입력은 `422 BUSINESS_NAME_REQUIRED`이고 요청 전체를 되돌린다. 상대 등록 일정과 쉬는 날은 `editable=false`이며 해당 쉬는 날 이름은 null이다. 일정의 분은 KST이고 날짜 범위는 양끝을 포함한다. HTTP 요일은 월 1~일 7, 공통 함수는 일 0, DB는 월 1부터 비트값이므로 변환한다. 종료일이 시작일보다 앞이거나 3일 미만인 기간은 거부하며 날짜 비교는 서버 시험에서 검증한다.
+
+`HomeTask.taskKind`의 `dispatch_after_due`는 대상 발주서, `dispatch_time_missing`은 대상 공급처다. 전자는 보낼 발주에 이미 든 경우 그 발주서 줄에만 `DispatchAttention`을 붙인다. 그 밖에는 상품으로 세는 별도 한 줄이다. 후자는 공급처마다 한 줄이다. `HomeSummary.todoBreakdown`은 기존 네 종류 `remainingByCategory`를 대체하지 않는 상품·발주·연결 전체 할 일 분할이다. `remainingTodoBreakdown`은 `remainingTodos`에 포함된 남은 할 일만 같은 세 종류로 나눈다. 두 집계에서 송장과 클레임은 상품에 센다. 전체 세 수의 합은 긴급과 남은 할 일의 합이며 남은 세 수의 합은 `remainingTodos`다. 확인이 끝나지 않았으면 두 집계의 모든 값은 uncollected이고, 먼저 확인할 일에는 분류별 수를 추가하지 않는다. 기존 공급자는 두 필드를 생략할 수 있고 새 공급자는 함께 제공한다. `HomeDispatchRow.dispatchAttention`과 `HomeTask.dispatchAttention`은 새 공급자의 부가 정보이며 기존 소비자 전환 전에 새 값을 내보내지 않는다. `Batch.originalScheduledAt`은 미래 발주를 미리 보냈을 때 기존 예정 시각을 보존한다. 이 속성의 생성은 실제 발송 구현을 뜻하지 않는다.
+
+`DispatchAttention`의 `scheduledAt`은 항상 있고 `urgentReason=shipping_deadline`이면 `earliestDeadline`이 필수다. 날짜만 온 기한은 `precision=date`와 `at=null`, 시각까지 온 기한은 `precision=datetime`과 UTC 시각을 사용한다. `lateOrderCount`에는 기다리기를 고른 주문도 포함한다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 `canWait=true`여도 `urgentAgainAt=null`이다. 보낼 발주는 다시 긴급해질 때가 이미 지났으면 기다리기를 제공하지 않는다. 기다리기를 고르지 않은 초과 주문이 없으면 건수는 0이며 집계 정확성은 서버 인수 시험에서 검증한다. canWait=false는 T277-132 값이며 precision은 저장값으로 정한다. R315 경계는 11:59 → 전날 15:00, 12:00 → 당일 09:00, 17:59 → 당일 09:00, 18:00 → 당일 15:00, 날짜만 → 당일 15:00이다. 발송 기한을 넘길 발주를 이미 안 때의 즉시 긴급과 기한을 기반으로 한 재긴급 계산을 구별한다.
+
+## 기존 쓰기와 공급처 변경의 호출 경계
+
+`previewDispatchSupplierChange`로 공급처 변경 영향을 확인하고 `updateProductFulfillment`, `updateOptionFulfillment`, `savePreparationRows`의 기존 세 경로에서 같은 후속 서버 함수를 통해 저장한다. 단건 저장은 기존 Product·SalesOption 모양에 `supplierChangeResult`를 더하고 일괄 저장은 각 성공 행에 같은 결과를 준다. 결과는 실제 이동 주문 수·이미 사용한 시각을 건너뛴 실제 다음 발주·남긴 주문 수이고 공급처가 바뀌지 않았으면 null이다. 미리보기 뒤 들어온 주문도 저장 시 다시 계산한다. 일괄 저장의 전송 중 행만 실패하고 다른 행은 독립 처리한다. 옵션이 상품의 공급처를 다시 따르는 변경도 미리보기한다.
+
+## 공급처 변경의 승인 범위와 409 (R321·R316)
+
+R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 전 제한을 제거하기로 한 승인 답이며 별도 기획 PR은 이 API 계약의 선행 조건이 아니며 이후 [기획 PR #240](https://github.com/tom783/sellerOrder/pull/240)에도 반영됐다. 일정 자체의 변경은 기존 DB §27.6의 TRN-PO-41을 그대로 따른다. 공급처 변경의 DB 저장 제약과 전이는 T277-184, 구현은 T277-203에서 이 승인 답과 R316에 맞춘다.
+
+- 변경하는 상품·판매 옵션의 주문 중 차수열림(예정 시각 경과 포함), 검토대기, 공급처가 받지 못한 것이 확실한 전송 실패, 배정 없는 주문, 클레임으로 보류된 주문, 거래처 상품 연결이 끊겨 멈춘 주문은 새 공급처로 옮긴다. 보류는 유지하며 주문 기록은 TRN-ORD-46·47이다. 교환 재발송은 원공급처에 남기되 연결이 끊겨 출고할 수 없으면 옮긴다. 보냈거나 파일을 받은 주문은 남긴다. 파일을 받은 뒤 “아직 안 전했어요”를 골랐고 새 파일을 받기 전이면 옮긴다. 주문별로 정한 대체 공급처는 유지하되 변경 순간 그 공급처가 상품의 기존 공급처와 같으면 함께 옮긴다. 이동 뒤 빈 발주서는 해당 전이와 보존 규칙에 따라 닫고 다른 상품 주문이 남으면 그대로 둔다.
+- `updateMapping`으로 다른 상품·옵션에 바꾸는 경우 TRN-ORD-46·47을 적용한다. `unlinkMapping`은 TRN-ORD-35·36으로 주문을 매칭 필요로 돌리며 클레임 보류 주문도 매칭 필요가 되고 보류 표시는 남는다.
+- 대상 판매 옵션에 전송전확인·전송중 주문이 있으면 변경 전 미리보기와 저장 모두 무변경 409다. `Problem.code=INVALID_TRANSITION`이며 `errors`에 `code=DISPATCH_IN_PROGRESS`, `message=지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요`인 항목을 반드시 포함한다. 상위 공용 오류 코드를 유지하면서 기계가 읽는 고유 사유를 `errors[].code`로 구별한다. 같은 사유와 문구를 `updateMapping`, `unlinkMapping`, 기존 상품·옵션 이행 설정 쓰기에도 적용한다.
+- `savePreparationRows`는 한 행 안의 SKU·공급처·시각을 원자 처리하고 전송 중인 해당 행만 `RowResult.outcome=rejected`, `code=INVALID_TRANSITION`, 같은 `errors[0].code=DISPATCH_IN_PROGRESS`로 준다. 이 사유는 첫 오류 항목이며 다른 오류가 있어도 뒤로 밀지 않는다. 다른 행은 독립 처리하고 200 `DispatchPreparationRowReceipt`에서 성공과 실패를 구별한다. 성공 행의 `supplierChangeResult`는 실제 이동 수·다음 발주·남긴 수를 담고 변경하지 않으면 null이다. 실패 행은 기존 `RowResult` 모양을 유지한다. 이 오류 때문에 전체 요청을 일괄 거부하지 않는다.
+- 공급처 발주 양식의 품목명은 공급처와 판매 옵션의 짝으로 저장하는 별도 후속 범위다. 이 API 계약이 새 품목명 저장이나 이관을 구현한 것은 아니다.
+
+## 독립적으로 확인한 의미
+
+- 사업장의 일정은 판매자당 하나이고 자체 출고가 함께 쓴다. 사업장 일정을 저장하려면 켜진 시각이 있어야 하며 앞으로 1년 안에 발주하는 날이 하루 이상이어야 한다. 등록 이후 마지막 켜진 시각을 끄거나 지울 수 없고 일정 자체도 지울 수 없다. 실패 까닭을 구분한다. 자기 사업장의 미리보기에는 연결된 거래처 수만 주고 그 거래처의 주문 수나 발송 기한을 내주지 않는다.
+- 공급처가 등록한 일정과 쉬는 날은 판매자가 읽기만 한다. 등록 전 연결, 미가입 공급처, 3PL은 판매자가 정한다. `all_suppliers`는 판매자가 정하는 공급처에만 적용하고 자체 출고와 등록된 공급처를 제외한다. 연결된 판매자에게 상대의 쉬는 날 이름을 주지 않는다. 확인 기한 분은 판매자가 정하며 상품이 따로 정한 발주 시각은 등록한 공급처에도 가능하다. 상품의 예외를 옵션이 상속할 수 있고 옵션의 예외는 상품 예외보다 우선한다.
+- 다음 발주는 계산된 시각, 켜진 시각 없음, 앞으로 1년 안에 없음, 확인 못 함을 구분한다. Product.nextDispatch는 none의 두 사유를 reason으로 구분하고 unknown을 그대로 보존한다. Listing.nextDispatchAt의 null만으로는 미확인과 예정 없음을 구분할 수 없으므로 신규 Listing.nextDispatch를 읽으며 신규 소비자 배포 뒤 생산한다. 확인 못 함을 0이나 예정 없음으로 치환하지 않는다. 공급처가 쉬는 날이거나 그 요일에 발주하지 않으면 그날에는 발주하지 않고, 따로 정한 시각의 대신하는 날과 공급처의 마지막 시각 제한은 DB §27.3을 따른다.
+- 저장 전 미리보기는 설정·발주·주문·할 일을 바꾸지 않으며 CSRF를 검사한다. 계산하지 못하면 미리보기와 저장은 503이고 저장하지 않는다. 바뀌는 다음 발주와 옮겨지는 발주서 및 주문 수, 새 시각, 발송 기한을 넘기는 주문 수를 보여 준다. 저장 시점에는 다시 계산하고 미리보기 뒤 주문이 늘어도 저장을 막지 않으며 실제로 옮긴 수를 돌려준다. 여러 공급처에 걸린 쉬는 날 변경·삭제는 걸린 공급처 수, 다른 공급처에서 옮겨지는 주문 수, 전체 공급처의 기한 초과 주문 수를 함께 보여 준다. 마지막 시각을 끄거나 삭제할 때는 기다리게 될 주문 수도 보여 준다. 이전·이후 달력 기준은 이미 쓴 시각을 건너뛰지 않지만 옮긴 주문의 실제 시각은 이미 쓴 시각을 건너뛴다. 같은 발주서가 여러 시각으로 갈라지면 각 이동은 별도 줄이며 원래 예정 시각과 저장 후 실제 이동 목록을 준다. 발주 없는 기간은 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에서 가장 이른 하나다.
+- **발주 없는 기간(R328):** 오늘부터 1년 안에 시작하는, 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 가장 이른 하나를 고른다. 종료일은 오늘 기준 탐색 끝에서 자르지 않는다. 시작일부터 1년 안에 끝나면 실제 `endsOn`을 주고, 그때까지 끝나지 않으면 `endsOn=null`과 시작일을 주며 “{날짜}부터 발주가 없어요”로 표시한다. 오늘을 포함해 앞으로 1년 안에 발주일 자체가 하나도 없으면 `noOrderPeriod=null`이다. `none_within_year`는 현재 시각 이후의 다음 발주가 없다는 뜻이므로 발주일 부재와 같지 않다. 월요일 10시 발주가 오늘 11시에 이미 지났고 내일부터 1년간 쉰다면 `after.state=none_within_year`와 내일부터 시작하는 `endsOn=null` 기간을 함께 준다. 켜진 시각이 하나도 없는 경우도 기간은 비운다. 계산 생산자는 T277-183의 PR #233이며 이 계약은 계산 함수를 구현하지 않는다.
+- 사업자명이 필요한 시각을 처음 켜는 저장은 이름이 없으면 전체를 되돌리고 이름을 요청한다. 닫기를 선택하면 시각을 제외한 쉬는 날만 별도의 요청으로 다시 저장하고 영향도 다시 계산한다. 공급처에 켜진 시각을 처음 설정하는 것도 이 판정에 포함한다. 자체 출고는 사업자명을 묻는 대상이 아니다.
+- 발주 시각이 발송 기한보다 늦으면 쉬는 날 때문인지 가리지 않는다. 보낼 발주로 이미 센 발주서는 한 줄을 긴급으로 표시하고 중복 할 일을 만들지 않는다. 그 밖의 발주서는 한 건으로 표시하며 전체 할 일의 상품에 세고 보낼 발주 수에는 넣지 않는다. 주문 수는 그 발주서의 기한 초과 주문 전체이며 이미 기다리기를 고른 주문도 포함한다. 예정 발주 시각은 항상 표시하고, 발송 기한이 긴급 사유면 기다리기를 선택하지 않은 주문의 가장 이른 기한과 날짜만 받았는지 시각까지 받았는지를 표시한다.
+- 보낼 발주에서 기다리기를 선택해도 발주서는 보낼 발주에 남는다. 다시 긴급해지는 시각은 예정 발주 30분 전과 기다리기를 고르지 않은 주문의 발송 기한 기준 시각 중 이른 때다. 이미 그 시각이 지났으면 기다리기 버튼을 주지 않는다. R315 기준은 KST 날짜만 있거나 18:00 이상이면 당일 15:00, 12:00 이상 18:00 미만이면 당일 09:00, 12:00 미만이면 전날 15:00이다. 기준을 안 때 이미 지났으면 즉시 긴급이다.
+- 내일 이후 발주서의 파일은 advanceDispatchBatch(receive_file)를 먼저 호출하며 prepareBatchHandoffFile은 이 선행 동작 전 409다. 미래 날짜의 발주를 지금 보내면 기존 발주서의 실제 예정 시각은 지금이 되고 원래 예정 시각은 보존된다. 발주 시각이 없어 배정되지 않은 주문은 공급처마다 할 일 한 건이며 전체 할 일의 상품에 센다. 이 할 일이 열려 있을 때 같은 사유의 발주 준비 안 됨을 다시 세지 않는다.
+
+## 호환성 조사와 배포 선행 조건
+
+- 기존 `FulfillmentSettings.scheduleTimes`는 요일이 없는 시각 목록이고 `packages/server/src/read-source.ts`, `read-provider.ts` 및 현재 응답 fixture가 소비한다. 같은 이름에 요일별 규칙을 넣거나 일곱 요일을 임의로 평탄화해 편집값으로 되돌리면 정보가 손실된다. 기존에 매일 적용하던 시각은 일곱 요일이 켜진 동일 시각으로 해석한다. 구 `scheduleTimes`는 변경하지 않고 요일이 모두 같은 일정에 한해 기존 표현을 유지한다. 요일이나 비활성 값이 다른 새 일정은 이 배열로 왕복할 수 없으므로 구 읽기·쓰기 소비자와 배포된 외부 소비자 확인 및 신규 계약 전환 전에는 해당 입력과 저장을 개방하지 않는다. 구 필드를 새 편집값으로 역변환하거나 임의 평탄화하지 않는다. 기존 `ScheduleSettings.defaultTimes`는 상품의 첫 설정 제안이고 현재 일정을 덮어쓰는 값이 아니다.
+- `apps/web/app/_shell/home-api.ts`는 `taskKind`, `group`, `target.kind`를 닫힌 목록으로 검사하고 각 종류에 대상·기한 제약을 추가한다. 새 종류나 공급처 대상을 서버가 먼저 보내면 할 일 페이지 전체의 파싱이 실패한다. DB §22.9에 따라 호환 웹을 먼저 배포하고 새 종류를 읽을 수 있는 서버를 모두 배포한 뒤 새 값을 만드는 서버를 켠다. 롤백할 때는 새 값 생성을 먼저 끄고 마지막 snapshot의 유효 시간 900초가 지난 뒤 잔존 값을 확인하고 서버와 웹을 되돌린다. 이 PR은 웹 구현이나 배포를 수행하지 않는다.
+- 홈의 전체 할 일 아래 줄은 상품·발주·연결로 계산하며, 보낼 발주로 세는 발주서와 기한 초과 예외를 이중 계산하지 않는다. 기존 `HomeCategoryCounts`의 발주·상품·송장·연결·클레임 분류와 새 아래 줄은 같은 이름으로 덮어쓰지 않는다. #213 병합판의 보낼 발주 snapshot과 발주서 줄을 기준으로 한다. R325 두 집계의 값 생산은 T277-132의 PR #239에서 맡고 이 계약이 먼저 병합된다.
+
 # T277-105 웹 푸시·송금·자동 발주 계약 초안
 
 ## T277-187 자리를 비운 동안의 안내
@@ -12,7 +67,7 @@
 
 세 경로는 현재 대표 세션이 필요하고 POST는 같은 출처 Origin과 CSRF가 필요하다. 성공과 오류는 no-store다. `none`은 안내 없음 또는 확인한 두 수 모두 0건, `unavailable`은 세지 못함이며 화면에 둘 다 표시하지 않는다. `visible`은 `[periodStart, periodEnd)` 전체의 `sent`·`shipped` 합과 오래된 순서의 `days`를 준다. `day: null`은 최근 7일 전 전체 묶음이고 두 수가 모두 0인 줄은 생략한다. 한 수만 0이면 다른 수만 화면에 쓴다. 한 줄만 있으면 펼치기를 숨긴다. 합계는 앞 기간 묶음을 포함한 모든 줄의 합이다.
 
-홈 요약 등 다른 GET은 열기·집계를 기다리지 않는다. 열기·확인은 작업 전과 커밋 직전에 현재 세션을 확인하며, 그 사이 권한이 사라지면 쓰기는 되돌린다. 홈 기록과 집계는 긴 작업 동안 공통 인증 잠금을 잡지 않는다. 집계가 이미 실행 중이면 현재 요청은 기다리지 않고 저장된 상태를 읽으며 미완료는 `unavailable`이다. 정확한 발주·송장 행위자 기록과 실제 재조회 경로는 T277-207 및 각 전이 서버 작업의 선행 결과에 의존한다. 브라우저의 실제 진입·복귀 호출은 T277-208에서 판매자 홈 출시와 함께 연결하고 그 전에는 카드 개방으로 간주하지 않는다. OpenAPI 변경의 병합은 PR #241 뒤다.
+홈 요약 등 다른 GET은 열기·집계를 기다리지 않는다. 열기·확인은 작업 전과 커밋 직전에 현재 세션을 확인하며, 그 사이 권한이 사라지면 쓰기는 되돌린다. 홈 기록과 집계는 긴 작업 동안 공통 인증 잠금을 잡지 않는다. 집계가 이미 실행 중이면 현재 요청은 기다리지 않고 저장된 상태를 읽으며 미완료는 `unavailable`이다. T277-207은 시스템 전이 행위자를 명시하는 공통 경계를 제공한다. 정확한 발주·송장 행위자 기록과 실제 재조회 경로는 각 전이 서버의 구현에 의존한다. 브라우저의 실제 진입·복귀 호출은 T277-208에서 판매자 홈 출시와 함께 연결하고 그 전에는 카드 개방으로 간주하지 않는다. OpenAPI 변경의 병합은 PR #241 뒤다.
 
 > 기준: [DB PR #124 병합 main `c59c271`](https://github.com/tom783/sellerOrder/commit/c59c2710be22883a81c621d37954c96fa58c549f), [기획 PR #126 병합판](https://github.com/tom783/sellerOrder/commit/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14)의 BR-022·BR-023, [기획 PR #112](https://github.com/tom783/sellerOrder/pull/112), [DB §19.10~19.13](DB.md#1910-웹-푸시-구독발송-원장-t277-106--dec-017-개정), [INFRA §6-2·9](INFRA.md#6-2-업무-시간-0822시-판정-r7-확정). DEC-043의 각자 판매자 작업 공간과 활성 거래 연결을 사용한다. 이 절과 구 이력 설명이 충돌하면 이 절이 우선한다. 교차 검토·구현·개방은 별도다.
 
@@ -106,7 +161,7 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 | 거래 연결 | GET `/trade-connections`; GET `/trade-connections/{connectionId}`; POST `/trade-connections/{connectionId}/revoke` | 현재 판매자 관점의 연결, 상대의 공급사/B2B 판매채널 투영. 회수204. 재연결은 다른 연결 ID다. |
 | 주문·송장 | GET `/trade-connections/{connectionId}/orders` 및 `.../orders/{orderId}`; POST `.../orders/{orderId}/confirm`, `.../tracking` | 목록에는 수취인 정보가 없다. 상세에서는 활성 연결·게시 귀속·각 수신 줄의 귀속과 가림을 검사해 줄마다 해당 배송 정보만 반환하고 허가된 열람을 기록한다. 가려진 값은 복원하지 않는다. 수신 줄 수량은 게시 시 고정한 B 판매 옵션 단위이며 A 주문 수량이나 배수를 다시 적용하지 않는다. 접수 receipt200. 송장 접수는 판매처 발송 완료가 아니다. |
 | 거래 회신 | POST `.../orders/{orderId}/lines/{orderLineId}/unavailable`, `.../orders/{orderId}/lines/{orderLineId}/can-ship`, `.../claims/{claimId}/reply`; GET `.../replies/{replyId}` | DB §19.29 개정 계약. 게시된 상품주문과 취소·반품·교환 클레임의 회신이며 판매처 승인·거부·환불이 아니다. 공급자는 활성 연결에서 자기 회신만 조회한다. |
-| 파일·엑셀 | POST `.../files`; GET `.../files/{fileId}` 및 `.../content`; POST `.../tracking-imports`, GET `.../tracking-imports/{importId}`, PUT `.../rows/{rowId}`, POST `.../commit` | 격리·검사 후 연결; 가져오기 행별 대기·성공·실패와 수정·부분 재시도. 각 행의 송장 효과·결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 바이트 반환 직전에 현재 귀속·권한·가림·만료를 검사하고 `application/octet-stream`, `no-store`, 안전한 attachment 파일명을 준다. |
+| 파일·엑셀 | POST `.../files`; GET `.../files/{fileId}` 및 `.../content`; POST `.../tracking-imports`, GET `.../tracking-imports/{importId}`, PUT `.../rows/{rowId}`, POST `.../commit` | 격리·검사 후 연결; 가져오기 행별 대기·성공·실패와 수정·부분 재시도. 각 행의 송장 효과·결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 엑셀 송장 확정에서 끝난 줄은 해당 행만 `INVALID_TRANSITION`으로 실패하며 다른 유효한 행은 저장된다. 요청 전체를 409로 거부하지 않고 행 결과에 현재 상태나 판을 넣지 않는다. 바이트 반환 직전에 현재 귀속·권한·가림·만료를 검사하고 `application/octet-stream`, `no-store`, 안전한 attachment 파일명을 준다. |
 | receipt·직접 전달 | GET `.../receipts/{receiptId}`; POST `/batches/{batchId}/handoff-file`; GET `/batches/{batchId}/basic-order-file`; POST `/batches/{batchId}/delivered` | receipt는 현재 연결 인가 후 반환한다. 기본 발주 파일은 판매자가 내려받으며 같은 바이너리·캐시·파일명 규칙을 따른다. 성공 응답의 `X-File-Id`는 실제 내려준 동결 기본 발주 파일의 불투명 ID이며 현재 판매자·차수·다운로드 감사 기록에 결박된다. 화면은 이 헤더 값을 후속 직접 전달 표시의 `downloadFileId`로 사용하고 파일명·저장 경로 또는 `Batch.previewFileId`에서 추정하지 않는다. 다운로드만으로는 상태가 전이되지 않는다. 서버는 후속 POST에서 현재 소유권과 같은 차수·동결 파일의 다운로드 감사 근거를 다시 확인한다. 미가입 또는 연결이 끊긴 차수를 직접 보낸 판매자는 동일 판매자·차수·동결 파일의 다운로드 감사 기록을 서버가 확인한 뒤 manual_file 전달 표시를 하고 전달실패에서 전달됨(판매자 직접)으로 전이한다(TRN-PO-17); 이후 기존 확인완료 경계를 유지한다(SCN-PO-07). 특정 파일 포맷은 확정하지 않는다. |
 | 상품·수불 조회 | GET `.../supply-products`; GET `/sales-options/{optionId}/inventory`, `/sales-options/{optionId}/inventory-ledger` | 상품·옵션을 보존한다. 미확인 수량은 null이고 BR-020·021의 네 상태와 수불 규칙을 표현한다. 저장 계약 수렴 전 구현 승인하지 않는다. |
 
@@ -130,9 +185,9 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 
 `TradeFile.name`은 용도별 고정 이름이다: `order_file`은 “발주 파일”, `tracking_import`는 “송장 업로드 파일”, `claim_attachment`는 “검수 사진”이다. 원 파일명이나 저장 경로를 표시명에 쓰지 않는다(T277-164, file-inspection-v1).
 
-거래 검수 사진 업로드에서 바이트 상한을 넘으면 413 `PAYLOAD_TOO_LARGE`, 화소 상한을 넘으면 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`, 지원하지 않는 형식 또는 닫힌 HEIC이면 415 `FILE_TYPE_UNSUPPORTED`다. 형식은 화소보다 먼저 검사한다. 수신 중 형식 거부는 파일 행 없이 415, 격리 후 형식 거부는 v1 형식 코드로 거절 기록을 남기고 같은 415다. 손상 등 그 밖의 v1 거절은 422다. 검사 대기 한도 초과는 재시도 가능한 503 `TEMPORARILY_UNAVAILABLE`이며 같은 멱등키는 새 파일을 만들지 않고 기존 검사 결과를 이어 받는다. 대기 한도의 수치는 T277-190에서 정하고 미첨부 파일은 24시간 뒤 정리한다. 각 오류에 `Cache-Control: no-store`를 준다. 반품·교환의 `TradeClaim.inspectionPhotoHeicEnabled`를 읽으면 현재 HEIC 사용 가능 여부를 알 수 있다. 취소 클레임은 null이며 업로드할 때 서버가 관문을 다시 확인한다.
+거래 검수 사진 업로드에서 바이트 상한을 넘으면 413 `PAYLOAD_TOO_LARGE`, 화소 상한을 넘으면 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`, 지원하지 않는 형식 또는 닫힌 HEIC이면 415 `FILE_TYPE_UNSUPPORTED`다. 형식은 화소보다 먼저 검사한다. 수신 중 형식 거부는 파일 행 없이 415, 격리 후 형식 거부는 v2의 형식 코드로 거절 기록을 남기고 같은 415다. 손상 등 그 밖의 v2 거절은 422다. 거래 검수 사진은 쓰기 개방부터 v2만 사용하며 저장된 v1 결과의 읽기 호환은 유지한다. 검사 대기 한도 초과는 재시도 가능한 503 `TEMPORARILY_UNAVAILABLE`이며 같은 멱등키는 새 파일을 만들지 않고 기존 검사 결과를 이어 받는다. 대기 한도의 수치는 T277-190에서 정하고 미첨부 파일은 24시간 뒤 정리한다. 각 오류에 `Cache-Control: no-store`를 준다. 반품·교환의 `TradeClaim.inspectionPhotoHeicEnabled`를 읽으면 현재 HEIC 사용 가능 여부를 알 수 있다. 취소 클레임은 null이며 업로드할 때 서버가 관문을 다시 확인한다.
 
-R302의 영속 검사 인계: 수신 중 10MiB 초과는 파일 행을 만들지 않고 413으로 끝낸다. 격리 접수한 사진의 대표 원본이 화소 상한을 넘으면 worker는 부모 파일의 `거절됨`과 위치 `/file`의 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 최초 완료 트랜잭션에 함께 기록하고, 거래 업로드는 그 확정 결과를 위 422와 R294의 크기 안내 문구로 투영한다. 검사 통과 뒤에만 201을 반환하고 반려 사진은 연결하지 않는다. 새 코드는 기존 `file-inspection-v1`의 여덟 코드와 고정 문구를 그대로 유지하는 `file-inspection-v2`의 아홉 번째 코드다. **현재 DB CHECK와 공용 catalog는 v1만 지원한다.** T277-200·201은 같은 PR에서 공용 v2 목록·`File.errors`·생성 타입과 DB CHECK·migration을 함께 넓히고 두 판을 자동 대조한다(R304·R305). 그 전까지 v1 목록과 여덟 코드의 대조를 유지하며 v2 쓰기는 거래 사진 서버 작업 T277-155부터다. 통과 사진의 위치 정보를 제거한 비공개 JPEG 미리보기는 원본과 동일한 인가·가림·삭제 기한을 따르고, 검사 확정 실패 뒤 남은 미리보기도 정리한다. 내부 객체 참조와 두 객체 삭제 확인은 DB 후속 작업이다.
+R302의 영속 검사 인계: 수신 중 10MiB 초과는 파일 행을 만들지 않고 413으로 끝낸다. 격리 접수한 사진의 대표 원본이 화소 상한을 넘으면 worker는 부모 파일의 `거절됨`과 위치 `/file`의 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 최초 완료 트랜잭션에 함께 기록하고, 거래 업로드는 그 확정 결과를 위 422와 R294의 크기 안내 문구로 투영한다. 검사 통과 뒤에만 201을 반환하고 반려 사진은 연결하지 않는다. 새 코드는 기존 `file-inspection-v1`의 여덟 코드와 고정 문구를 그대로 유지하는 `file-inspection-v2`의 아홉 번째 코드다. T277-200·201은 같은 PR에서 공용 v2 목록·`File.errors`·생성 타입과 DB CHECK·migration을 함께 넓히고 두 판을 자동 대조한다(R304·R305). 현재 검사 worker는 v1로 쓰며 v2 쓰기는 거래 사진 서버 작업 T277-202부터다. 완료 재시도는 최초 목록과 같은 결과를 사용한다. v2 행이 생기면 DB를 v1 전용으로 되돌릴 수 없으므로 모든 읽기 서버에 v2가 배포된 뒤에 쓰기를 연다(R306). 통과 사진의 위치 정보를 제거한 비공개 JPEG 미리보기는 원본과 동일한 인가·가림·삭제 기한을 따르고, 검사 확정 실패 뒤 남은 미리보기도 정리한다. 내부 객체 참조와 두 객체 삭제 확인은 [DB §25.10](DB.md#2510-검수-사진의-jpeg-미리보기-t277-200)을 따른다.
 
 **HEIC 기술 확인(R261·R291, [INFRA §5](INFRA.md#5-cloud-storage-파일개인정보보존)).** 인프라는 장별 비공개 격리와 서버 검사, 통과한 파일 ID만 연결하고 원본과 동일한 인가·가림·삭제를 적용하는 서버 JPEG 미리보기를 조건으로 가능하다고 답했다. 동시 1건·60초는 초기 검증값이다. [libheif](https://github.com/strukturag/libheif)는 HEIF와 HEVC 디코더 연동을 제공하고 [libde265](https://github.com/strukturag/libde265)는 HEVC 디코더 후보다. [sharp의 HEIF 문서](https://sharp.pixelplumbing.com/api-output/#heif)만으로 배포 이미지의 HEIC 디코딩 지원을 보장하지 않는다. 라이브러리의 LGPL 조건과 별도로 [HEVC 특허 라이선스](https://accessadvance.com/topic-what-do-we-license/)는 클라우드 서비스에도 적용될 수 있어 실제 배포 범위의 확인이 필요하다. 브라우저 전반의 HEIC 표시 지원도 가정하지 않는다. 실제 Linux amd64 배포 이미지의 디코더 빌드·고지·특허 조건과 실제 iPhone 사진의 디코딩·회전·10비트·손상·25,000,000 화소 경계 및 10장 처리 시 메모리와 대기 시간은 구현 전 DevOps와 검증할 항목이며, 이 계약은 그 검증을 통과했다는 뜻이 아니다.
 
@@ -437,11 +492,11 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 | 화면 | 호출 operationId |
 | --- | --- |
-| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim` |
+| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `chooseDispatchWait`, `advanceDispatchBatch` |
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
-| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate` |
-| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName` |
+| SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange`, `chooseDispatchWait`, `advanceDispatchBatch` |
+| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange` |
 | SCR-06 차수 상세/전송 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `cancelBatch`, `completeRunnerCommand`, `confirmKakaoRoom`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markBatchDelivered`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `receiveKakaoShareCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
 | SCR-07 공급사 포털 | `commitPortalTrackingImport`, `correctPortalTrackingRow`, `createPortalTrackingImport`, `getPortalBatch`, `getPortalFile`, `getPortalFileContent`, `getPortalReturn`, `getPortalTrackingImport`, `listDeliveryCompanies`, `requestPortalChallenge`, `requestPortalRenewal`, `submitPortalReply`, `submitPortalReturnReply`, `uploadPortalFile`, `verifyPortalChallenge` |
 | SCR-08 클레임 조회 | `getClaimManualMessage`, `markClaimManualDelivered`, `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
@@ -1140,14 +1195,14 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | createSalesOption | POST /products/{productId}/options | owner | object | 201:SalesOption |
 | getSalesOption | GET /sales-options/{salesOptionId} | owner | 없음 | 200:SalesOption |
 | updateSupplyCost | PUT /sales-options/{salesOptionId}/supply-cost | owner | object | 200:SalesOption |
-| updateProductFulfillment | PUT /products/{productId}/fulfillment | owner | FulfillmentSettings | 200:Product |
-| updateOptionFulfillment | PUT /sales-options/{salesOptionId}/fulfillment | owner | FulfillmentSettings | 200:SalesOption |
+| updateProductFulfillment | PUT /products/{productId}/fulfillment | owner | FulfillmentSettings | 200:ProductFulfillmentWriteResult |
+| updateOptionFulfillment | PUT /sales-options/{salesOptionId}/fulfillment | owner | FulfillmentSettings | 200:OptionFulfillmentWriteResult |
 | listListingConnectionRows | GET /listing-connection-rows | owner | 없음 | 200:ListingConnectionRowPage · 그룹 쓰기 없음(§16) |
 | listListings | GET /listings | owner | 없음 | 200:ListingPage |
 | createListing | POST /listings | owner | object | 201:Listing |
 | updateMapping | PUT /listings/{listingId}/mapping | owner | object | 200:Listing |
 | unlinkMapping | DELETE /listings/{listingId}/mapping | owner | 없음 | 200:Listing |
-| savePreparationRows | POST /mappings/bulk | owner | object | 200:RowReceipt |
+| savePreparationRows | POST /mappings/bulk | owner | object | 200:DispatchPreparationRowReceipt |
 | rejectMappingSuggestion | POST /listings/{listingId}/mapping-suggestion/reject | owner | object | 200:Listing |
 | listConnections | GET /connections | owner | 없음 | 200:ConnectionPage |
 | createConnection | POST /connections | owner | object | 202:CommandReceipt |
@@ -1160,6 +1215,12 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | refreshProductList | POST /connections/{connectionId}/products/refresh | owner | 없음 | 202:CommandReceipt |
 | getScheduleSettings | GET /schedule-settings | owner | 없음 | 200:ScheduleSettings |
 | updateScheduleSettings | PUT /schedule-settings | owner | ScheduleSettingsUpdate | 200:ScheduleSettingsResult |
+| advanceDispatchBatch | POST /batches/{batchId}/advance | owner | DispatchAdvanceRequest | 202:DispatchAdvanceReceipt |
+| getDispatchCalendar | GET /dispatch-calendar | owner | kind, id | 200:DispatchCalendarRead |
+| previewDispatchCalendar | POST /dispatch-calendar/preview | owner | DispatchCalendarMutation | 200:DispatchCalendarPreview |
+| saveDispatchCalendar | POST /dispatch-calendar/save | owner | DispatchCalendarMutation | 200:DispatchCalendarSaveResult |
+| previewDispatchSupplierChange | POST /dispatch-supplier-change/preview | owner | DispatchSupplierChange | 200:DispatchSupplierChangePreview |
+| chooseDispatchWait | POST /batches/{batchId}/dispatch-wait | owner | 없음 | 200:DispatchAttention |
 | listSuppliers | GET /suppliers | owner | 없음 | 200:SupplierPage — 현재 대표·seller 범위의 worker 제한 연락처 투영 |
 | createSupplier | POST /suppliers | owner | object | 201:Supplier — 현재 권한 재검사·동일 제한 투영 |
 | updateSupplier | PUT /suppliers/{supplierId} | owner | object | 200:Supplier — 재생도 현재 권한 재검사·동일 제한 투영 |
@@ -1307,7 +1368,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | updateMapping | X-Expected-Revision | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨 | 지정한 SKU·공급처·스케줄을 한 줄 안에서 원자 저장. 완전 일치 원문 규칙만 자동 적용, 취소 주문 보류 유지, 이미 발주된 건 불변. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
 | savePreparationRows | 행/입력 판 또는 기술 멱등 | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨 | 판매 옵션 줄별 성공/실패. 한 줄 SKU·공급처·스케줄 3칸은 전부 저장 또는 전부 거절. 성공 줄만 다음 스케줄 차수로. 중복 같은 옵션 줄은 422. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
 | rejectMappingSuggestion | X-Expected-Revision | TRN-MAP-04 제안있음→발견됨 | 같은 입력 판·후보 거절 기록을 보존하고 재제안을 억제한다. |
-| unlinkMapping | X-Expected-Revision | TRN-MAP-07 연결됨→발견됨 | 새 주문만 매칭 필요로. 이미 발주된 이행은 영향 없음. |
+| unlinkMapping | X-Expected-Revision | TRN-MAP-07 연결됨→발견됨; TRN-ORD-35·36 | 주문을 매칭 필요로 돌리며 클레임 보류 표시를 유지한다. 이미 발주된 이행은 영향 없음. |
 | createConnection | 행/입력 판 또는 기술 멱등 | TRN-CON-01 미연결→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 대표만. 서버 작업자 고정 출구 IP에서 시험. 실패 자격 비저장, 성공 전 연결됨 표시 금지. 키는 응답·감사·Job payload에 없음. |
 | testConnection | X-Expected-Revision | TRN-CON-04 연결실패→확인중; TRN-CON-06 만료임박→연결됨; TRN-CON-09 재인증필요→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 같은 판매처 계정 식별자 유지, 자격 변경은 대표만. 다른 계정 ID로 덮어쓰기 금지. |
 | updateConnectionMethods | X-Expected-Revision | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. |
@@ -1979,7 +2040,7 @@ DB81의 §3.2/Q03과 같은 순서로 집합을 만든다. 먼저 현재 seller 
 
 `getProduct`의 `nextDispatch: NextDispatch`는 `{state,at,asOf}`다. `scheduled`는 at이 UTC Z 시각, `none`은 확인된 예정 없음·at=null, `unknown`은 전체 판정 불가·at=null이다. asOf는 평가 기준 시각이다. 구 응답의 필드 생략은 이 세 상태와 별개다.
 
-기존 `Listing.nextDispatchAt`의 “유효 옵션 일정→발생분 MIN”과 DB §3.2를 재사용한다. 보관되지 않은 상품 전체 옵션을 대상으로 옵션 `schedule_override_id`가 있으면 override, NULL이면 상품 `default_schedule_id`를 쓴다. 현재 유효하고 enabled인 일정판의 `schedule_occurrences.scheduled_at>=asOf` 중 MIN이다. 판매처별 판매가 아직 없는 옵션도 포함한다. 유효 옵션0개, 확인된 일정 없음/disabled/예정 발생분 없음은 none이며, 필요한 전체 집합의 확인에 실패하면 unknown이다. 활성 일정의 발생분 전개 미완료는 none으로 바꾸지 않는다. 일부 옵션/판매/차수 페이지의 MIN을 전체 다음 발주로 반환하지 않는다. 공급처/주문 존재를 새 일정 조건으로 추가하거나 로컬 HH:MM에서 일정을 생성하지 않는다. 실제 쿼리·성능/동시성 검증은 공급자 인수 범위다.
+R333에서 상품 전체 다음 발주는 보관되지 않은 모든 옵션(판매처별 판매가 없는 옵션 포함)의 옵션 → 상품 → 공급처 일정과 쉬는 날을 공통 함수로 계산한다. 일부 페이지로 축약하지 않는다. `Listing.nextDispatchAt`의 null은 구형 표현이고 신규 `Listing.nextDispatch`의 `unknown`은 확인 실패를, `none`은 확인된 예정 없음을 나타낸다. `none.reason`은 시각 없음과 1년 안에 없음을 가른다. 실제 쿼리·성능·동시성 검증은 공급자 인수 범위다.
 
 ### 홈 세 수량과 공통 홈 배지
 
@@ -2195,7 +2256,7 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 
 `getFileContent`: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. `getBatchPreview`의 미리보기는 기존대로 이 경로로 내려받는다(DB §23.3). `resolveBatchHandoffCancellation`의 잘못된 decision은 422 VALIDATION_FAILED다.
 
-## 파일 검사 결과 부록 — T277-164 / file-inspection-v1
+## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
 근거: R120 제안, R121 조건부 승인, R252의 DB 선행 순서 변경, R253과 [병합된 DB §25](DB.md#25-파일-최초-검사-결과-t277-142). 코드·경로·이름의 실행 원본은 `@sellerorder/contracts`의 `file-inspection.ts`다. DB의 코드·경로 CHECK 및 등록 함수의 용도를 계약 시험이 직접 대조한다. `File.name`은 필수 문자열이며 다음 목적별 고정값을 쓴다. 과거 `supplier_template`도 같은 이름으로 읽는다.
 
@@ -2221,6 +2282,9 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 | INSPECTION_UNSAFE | 파일의 안전을 확인할 수 없어요. |
 | INSPECTION_IMAGE_METADATA | 허용되지 않는 이미지 정보가 있어요. |
 | INSPECTION_MORE_ERRORS | 표시할 수 있는 오류 수를 넘었어요. |
+| INSPECTION_IMAGE_TOO_LARGE | 사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요 |
+
+위 표의 마지막 코드는 v2에만 있으며 위치는 `/file`이다. v1의 기존 여덟 코드와 문구는 그대로다.
 
 위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 이 표시는 100번째에서만 나온다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
 
