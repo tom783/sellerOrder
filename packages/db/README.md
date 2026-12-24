@@ -20,6 +20,7 @@
 - 검사 목록 v2와 검수 사진의 JPEG 미리보기 참조·삭제 확인(T277-200): 계약·worker가 지킬 순서·되돌리기는 [DB.md §25.9·§25.10](../../docs/contracts/DB.md), 시험은 `scripts/verify-file-preview.ts`(`db:verify`에 포함).
 - 취소 중단과 가림 기한(T277-163): 종결 상태 한곳, 수집 시각의 근거, 닫지 못한 클레임을 찾고 고치는 SQL은 [DB.md §26](../../docs/contracts/DB.md), 시험은 `scripts/verify-cancel-stop.ts`(`db:verify`에 포함).
 - 자리를 비운 동안의 안내(T277-186): 홈을 여는 문장·세는 문장·확인하는 문장·읽는 문장과 서버가 지킬 것은 [DB.md §28](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-visits.ts`(`db:verify`에 포함). 네 문장은 시험이 DB.md에서 읽어 그대로 실행한다.
+- 홈 스냅샷의 발주서별 가장 이른 발송 기한과 초과 주문 수, 원본 발송 기한의 저장 규칙(T277-209): 뜻·모름·읽는 법·적용 순서와 되돌리기는 [DB.md §24.10·§27.8](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-deadline.ts`(`db:verify`에 포함).
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.
