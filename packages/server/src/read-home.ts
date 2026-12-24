@@ -60,7 +60,7 @@ export class HomeReadRepository {
     const activeRunById = new Map(runs.filter(run => run.ended_at === null).map(run => [run.id, run]));
     const itemById = new Map(items.map(item => [item.id, item]));
     const optionById = new Map(facts.options.map(option => [option.id, option]));
-    const productIdSet = new Set(facts.products.map(product => product.id));
+    const productIdSet = new Set([...facts.products, ...(facts.archivedProducts ?? [])].map(product => product.id));
     const activeRunByItem = new Map<string, typeof runs[number]>();
     for (const run of runs) if (run.ended_at === null && !activeRunByItem.has(run.order_item_id)) activeRunByItem.set(run.order_item_id, run);
     const targetsByException = new Map<string, typeof facts.targets>();

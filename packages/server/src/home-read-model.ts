@@ -83,13 +83,14 @@ export class HomeReadModel {
       const batch = fact.batch, scheduled = kstDate(batch.scheduledAt), route = fact.route === undefined ? batch.channel : fact.route;
       if (route === "self") return [];
       const included = [...new Map(fact.orders.filter(order => order.included && !order.moved).map(order => [order.id, order])).values()];
-      const waiting = ["차수열림", "검토대기", "전달실패"].includes(batch.state) && (batch.deliveredAt === null || batch.state === "전달실패");
+      const waiting = ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state) && (batch.deliveredAt === null || batch.state === "전달실패");
       const sentToday = fact.sentToday ?? (batch.deliveredAt !== null && kstDate(batch.deliveredAt) === date);
       if (batch.state === "취소됨" && !sentToday) return [];
-      if (!included.length || (!waiting && !sentToday)) return [];
-      const mode = fact.mode === undefined || fact.mode === null ? null : fact.mode === "automatic" ? "automatic" as const : fact.mode === "review" || fact.mode === "manual" ? "review" as const : null;
+      const unknownInProgress = route !== "trade_link" && route !== "manual" && ["전송중", "사람확인대기", "판매자발송대기", "방확인대기"].includes(batch.state) && batch.deliveredAt === null;
+      if (!included.length || (!waiting && !sentToday && !unknownInProgress)) return [];
+      const mode = fact.mode === "automatic" ? "automatic" as const : "review" as const;
       const knownRoute = route === "trade_link" || route === "manual";
-      const group: S["HomeDispatchRow"]["group"] = !knownRoute ? "unknown_route" : !waiting ? "sent_today" : scheduled > date ? "future" :
+      const group: S["HomeDispatchRow"]["group"] = !waiting && sentToday ? "sent_today" : !knownRoute ? "unknown_route" : !waiting ? "sent_today" : scheduled > date ? "future" :
         route === "trade_link" && mode === "automatic" && batch.state !== "전달실패" ? "automatic" : scheduled < date ? "overdue" : "today";
       const counts = new Map<string, { productId: string; name: string; orderCount: number }>();
       const linesByOrder = new Map((batch.lines ?? []).map(line => [line.orderItemId, line]));
@@ -106,7 +107,6 @@ export class HomeReadModel {
       const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${scheduled}T00:00:00Z`)) / 86400000);
       if ((group === "overdue" || group === "today") && preview === null) dispatchIncomplete = true;
       if (["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name))) dispatchIncomplete = true;
-      if (route === "trade_link" && mode === null && waiting && scheduled <= date) dispatchIncomplete = true;
       const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
         scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,
         daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview };
@@ -132,7 +132,7 @@ export class HomeReadModel {
       pendingBatchCount: value(pending.length), pendingOrderCount: value(pending.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),
       overdueBatchCount: value(pending.filter(fact => fact.row.group === "overdue").length), automaticBatchCount: value(automatic.length),
       automaticOrderCount: value(automatic.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),
-      sentTodayOrderCount: value(new Set(this.dispatches.filter(fact => fact.sentToday && fact.row.route !== "unknown").flatMap(fact => fact.orders.map(order => order.id))).size),
+      sentTodayOrderCount: value(new Set(this.dispatches.filter(fact => fact.sentToday).flatMap(fact => fact.orders.map(order => order.id))).size),
       sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
       unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
     return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, dispatchCoverage: input.dispatchCoverage,

@@ -28,8 +28,12 @@ it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 �
   }
   expect(await read()).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 3, overdueBatchCount: 0, sendButtonBatchCount: 0 });
   await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[2]]);
+  const unrelated = randomUUID();
+  await pg.setup.query("INSERT INTO products(id,seller_id,name,retired_at) VALUES($1,$2,'무관한 보관 상품',clock_timestamp())", [unrelated, owner.sellerId]);
   const firstSummary = await http.get("/home/summary", owner.token); expect(firstSummary.status).toBe(200);
   const firstBody = await firstSummary.json();
+  const storedProducts = (await pg.setup.query("SELECT p.product_id FROM read_snapshot_products p JOIN read_snapshot_tokens t ON t.snapshot_id=p.snapshot_id WHERE t.id=$1", [firstBody.snapshot])).rows.map(row => row.product_id);
+  expect(storedProducts).toContain(data.productIds[2]); expect(storedProducts).not.toContain(unrelated);
   const previewResponse = await http.get(`/home/dispatches?homeSnapshot=${firstBody.snapshot}`, owner.token); expect(previewResponse.status).toBe(200);
   const preview = (await previewResponse.json()).items[0].productPreview;
   expect(preview.products).toHaveLength(3); expect(preview.remainingProductCount).toBe(0); expect(preview.remainingOrderCount).toBe(0);
@@ -51,11 +55,30 @@ it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 �
   expect(frozenPage.status, await frozenPage.clone().text()).toBe(200);
   expect((await frozenPage.json()).items[0]).toMatchObject({ id: batch, route: "manual", fileReceived: null });
   expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
-  await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [batch]);
-  expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 0 });
+  await expect(pg.setup.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [batch])).rejects.toThrow("차수에 고정한 자체 출고 구분 변경 금지");
+  await seedTodayDispatch(pg, owner, data, { channel: "self" });
+  expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
   const other = await pg.owner("다른 판매자");
   const response = await http.get("/home/summary", other.token); expect(response.status).toBe(200);
   expect((await response.json()).pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 0, failedSources: null });
+});
+
+
+it("TRN-PO-01의 전송전확인 차수는 실제 HTTP에서 보낼 발주에 남는다", async () => {
+  const owner = await pg.owner("전송전확인 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    const updated = await pg.setup.query("UPDATE purchase_orders SET state='전송전확인',version=version+1 WHERE id=$1 RETURNING version", [batch]);
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-01','차수열림','전송전확인',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [owner.sellerId, batch, updated.rows[0].version]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json(); expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 1 });
+  const page = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(page.status).toBe(200);
+  expect((await page.json()).items[0]).toMatchObject({ id: batch, group: "today", fileReceived: null });
 });
 
 it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["오늘 전달 후 종료", 0, "delivered"], ["오늘 전달 후 취소", 0, "canceled"]] as const)("%s의 실제 전달일과 발주서 집합을 지킨다", async (_label, daysAgo, scenario) => {

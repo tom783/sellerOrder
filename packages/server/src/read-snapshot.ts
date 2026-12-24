@@ -104,9 +104,11 @@ export class ReadSnapshotRepository {
 
   async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
     const details = home ?? await this.homeSource.load(context, facts);
+    const relevantArchived = new Set([...details.tasks.flatMap(task => task.products), ...details.items.flatMap(item => item.product_id ? [item.product_id] : [])]);
+    facts.archivedProducts = (facts.archivedProducts ?? []).filter(product => relevantArchived.has(product.id));
     const connection = await this.connectionRows(context, facts);
     const root = await this.createRoot(context, facts, "home", connection.token);
-    await this.source.workRevenue(context, facts);
+    await this.source.workRevenue(context, facts, undefined, true);
     await this.products(context, root, facts);
     const tasks = details.tasks.map(t => ({ ...t, id: randomUUID() }));
     const exceptionStates = new Map(facts.exceptions.map(e => [e.id, e.state]));

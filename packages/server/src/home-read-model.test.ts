@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HomeReadModel, type HomeReadInput } from "./home-read-model.ts";
 import { orderCollectionDelayed, claimReadDelayed } from "../test/fixtures/home-task-target-scope.ts";
 import { asOf } from "../test/fixtures/work-read.ts";
-import { connectionSummary, dispatchFacts, partialSummary, snapshot, summary, taskFacts, urgentTasks } from "../test/fixtures/home-filter.ts";
+import { connectionSummary, dispatchFacts, dispatchRows, partialSummary, snapshot, summary, taskFacts, urgentTasks, remainingTasks } from "../test/fixtures/home-filter.ts";
 
 // The source authorization/DB/snapshot provider is deliberately outside this pure projection test.
 const input = (): HomeReadInput => ({ snapshot, asOf, taskCoverage: "complete", dispatchCoverage: "complete", taskAsOf: asOf, dispatchAsOf: asOf, taskStale: false, dispatchStale: false, connectionSummary,
@@ -12,8 +12,8 @@ const input = (): HomeReadInput => ({ snapshot, asOf, taskCoverage: "complete", 
 describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", () => {
   it("처리 줄 중복·긴급 배타 귀속·종류 합계를 전체125상품 근거에서 계산한다", () => {
     const model = new HomeReadModel(input());
-    expect(model.summary()).toMatchObject({ urgent: summary.urgent, remainingTodos: summary.remainingTodos, remainingByCategory: summary.remainingByCategory });
-    expect(model.tasks).toHaveLength(255);
+    expect(model.summary()).toEqual({ ...summary, pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
+    expect(model.tasks).toEqual([...urgentTasks, ...remainingTasks].sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.id.localeCompare(b.id)));
     expect(model.taskRows("urgent")).toHaveLength(127);
     expect(model.taskRows("remaining_todos")).toHaveLength(128);
     expect(model.tasks.find(row => row.id === urgentTasks[0]!.id)?.affectedCount).toBe(5);
@@ -40,8 +40,16 @@ describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", (
   it("KST 경계·취소/이월/제외·SKU 중복·실제 전달 성공으로 차수를 만든다", () => {
     const data = input();
     const model = new HomeReadModel(data);
-    expect(model.dispatches).toHaveLength(127);
-    expect(model.summary().pendingDispatch).toMatchObject({ pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, sentTodayOrderCount: 62 });
+    const expectedRows = dispatchRows.map((fact, index) => ({ id: fact.batch.id, supplierId: fact.batch.supplierId, supplierName: fact.batch.supplierName,
+      scheduledAt: fact.batch.scheduledAt, deliveredAt: fact.batch.deliveredAt, mode: "review", route: "manual", fileReceived: null, daysOverdue: 0,
+      group: fact.deliveryState === "sent" ? "sent_today" : "today", includedOrderCount: 1,
+      productPreview: fact.deliveryState === "sent" ? null : { products: [{ productId: `p${String(index).padStart(3, "0")}`, name: `p${String(index).padStart(3, "0")}`, orderCount: 1 }], remainingProductCount: 0, remainingOrderCount: 0 } }));
+    const first = expectedRows[0]!;
+    const rows = [{ ...first, id: "yesterday", scheduledAt: "2026-12-15T14:59:59Z", group: "overdue", daysOverdue: 1,
+      productPreview: { products: [{ productId: "yesterday", name: "yesterday", orderCount: 1 }], remainingProductCount: 0, remainingOrderCount: 0 } },
+      ...expectedRows, { ...first, id: "tomorrow", scheduledAt: "2026-12-16T15:00:00Z", group: "future", daysOverdue: null, productPreview: null }];
+    expect(model.dispatches.map(item => item.row)).toEqual(rows);
+    expect(model.summary()).toEqual({ ...summary, pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
     expect(model.productMembership("today_dispatch").has("excluded")).toBe(false);
     expect(model.productMembership("today_dispatch").has("moved")).toBe(false);
     const sent = data.dispatches.find(fact => fact.batch.deliveredAt !== null)!;

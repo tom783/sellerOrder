@@ -35,7 +35,7 @@ export async function seedTodayDispatch(pg: Fixture, owner: Owner, data: Awaited
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
     await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
-    await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,$2,'합성 공급처','supplier','합성 불투명 참조','manual','manual','기존 규칙')", [supplier, owner.sellerId]);
+    await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,$2,'합성 공급처',$3,'합성 불투명 참조','manual','manual','기존 규칙')", [supplier, owner.sellerId, options.channel === "self" ? "self" : "supplier"]);
     await pg.setup.query("INSERT INTO purchase_orders(id,seller_id,supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,send_idempotency_key,state) VALUES($1,$2,$3,clock_timestamp(),$5,$6,0,$4,'차수열림')", [batch, owner.sellerId, supplier, randomUUID(), options.channel ?? "manual", options.mode ?? "manual"]);
     for (const option of data.optionIds) {
       const order = randomUUID(), item = randomUUID(), run = randomUUID(), line = randomUUID();

@@ -185,3 +185,19 @@ test("기본 판매 읽기의 로딩·권한 실패·빈 상품·미수집을 �
   await page.reload(); await expect(page.locator(".home-sales tfoot")).toContainText("정보 없음");
   await expect(page.locator(".home-sales tfoot")).not.toContainText("0원");
 });
+
+test("보낼 발주의 미래·미확인 경로와 접힌 상품 나머지를 구분한다", async ({ page }) => {
+  await page.route("**/v1/home/dispatches?*", route => {
+    const base = dispatchPage(), row = base.items[0]!;
+    return route.fulfill({ json: { ...base, hasMore: false, nextCursor: null, items: [
+      { ...row, id: "future", group: "future", productPreview: null },
+      { ...row, id: "unknown", group: "unknown_route", route: "unknown", productPreview: null },
+      { ...row, id: "preview", includedOrderCount: 4, productPreview: { products: [{ productId: "a", name: "가", orderCount: 1 }, { productId: "b", name: "나", orderCount: 1 }], remainingProductCount: 2, remainingOrderCount: 2 } },
+    ] } });
+  });
+  await page.goto("/?homeFilter=today_dispatch");
+  const section = page.locator(".home-dispatches");
+  await expect(section).toContainText("내일 이후 발주");
+  await expect(section).toContainText("보내는 방법 확인 필요");
+  await expect(section).toContainText("외 상품 2개 · 주문 2건");
+});

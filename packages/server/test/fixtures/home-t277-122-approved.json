@@ -2021,8 +2021,11 @@
           "description": "manual은 파일로 직접 전달한다. self는 이 목록에 없다."
         },
         "fileReceived": {
-          "type": "null",
-          "description": "R289에 따라 전달 경로와 관계없이 null. null이면 빼기를 제공하지 않으며 구형 file_downloaded_at은 쓰지 않는다. 실제 수령 기록은 T277-188에서 연동한다."
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "현재 공급자는 전달 경로와 관계없이 null. null이면 빼기를 제공하지 않으며 구형 file_downloaded_at은 쓰지 않는다. 실제 수령 기록은 T277-188에서 연동한다."
         },
         "daysOverdue": {
           "type": [

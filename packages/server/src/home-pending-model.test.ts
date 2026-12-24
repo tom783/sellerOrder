@@ -22,6 +22,24 @@ describe("보낼 발주 스냅샷 집계", () => {
     expect(result).toMatchObject({ state: "known", pendingBatchCount: 4, pendingOrderCount: 4, overdueBatchCount: 1,
       automaticBatchCount: 1, automaticOrderCount: 1, sentTodayOrderCount: 1, sendButtonBatchCount: 3, unknownRouteBatchCount: 1 });
   });
+  it("DB 24.6의 경로·방식·상태에 따라 분류한다", () => {
+    const initial = ["차수열림", "전송전확인", "검토대기"] as const;
+    for (const state of initial) for (const [route, mode, expected] of [["trade_link", "automatic", "automatic"], ["trade_link", "other", "today"], ["manual", "automatic", "today"], ["unknown", "review", "unknown_route"]] as const) {
+      expect(new HomeReadModel(input([fact(state, { state }, route, mode)])).dispatches[0]?.row.group).toBe(expected);
+    }
+    for (const state of ["전송중", "사람확인대기", "판매자발송대기", "방확인대기"] as const) {
+      expect(new HomeReadModel(input([fact(state, { state }, "unknown")])).dispatches[0]?.row.group).toBe("unknown_route");
+      expect(new HomeReadModel(input([fact(state, { state }, "manual")])).dispatches).toEqual([]);
+    }
+    for (const state of ["전달됨", "무응답", "확인완료", "링크잠김", "링크만료"] as const) {
+      const row = fact(state, { state, deliveredAt: asOf }, "unknown");
+      const result = new HomeReadModel(input([row]));
+      expect(result.dispatches[0]?.row.group).toBe("sent_today");
+      expect(result.summary().pendingDispatch).toMatchObject({ sentTodayOrderCount: 1, unknownRouteBatchCount: 0 });
+    }
+    expect(new HomeReadModel(input([fact("retry", { state: "전달실패" }, "trade_link", "automatic")])).dispatches[0]?.row.group).toBe("today");
+    expect(new HomeReadModel(input([fact("self", {}, "self")])).dispatches).toEqual([]);
+  });
   it("같은 상품의 여러 옵션을 한 줄로 합하고 네 상품은 두 줄과 나머지로 줄인다", () => {
     const batch = fact("batch");
     const orders = ["a1", "a2", "b", "c", "d", "excluded"].map(id => ({ id, productId: id.startsWith("a") ? "a" : id, included: id !== "excluded", moved: false }));

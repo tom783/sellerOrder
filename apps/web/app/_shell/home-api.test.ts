@@ -30,7 +30,9 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeTaskPageSchema.parse(taskPage("urgent")).total.value).toBe(127);
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), filter: "remaining_todos" }).success).toBe(false);
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), scope: "unrelated" }).success).toBe(false);
-    expect(homeDispatchPageSchema.parse(dispatchPage()).items[0]!.id).toBe("batch-000");
+    const first = dispatchPage();
+    expect(homeDispatchPageSchema.parse(first).items[0]!.id).toBe("batch-000");
+    for (const fileReceived of [true, false, null]) expect(homeDispatchPageSchema.safeParse({ ...first, items: [{ ...first.items[0]!, fileReceived }] }).success).toBe(true);
   });
   it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
     const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };

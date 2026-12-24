@@ -1334,8 +1334,8 @@ export interface components {
              * @enum {string}
              */
             route: "trade_link" | "manual" | "unknown";
-            /** @description R289에 따라 전달 경로와 관계없이 null. null이면 빼기를 제공하지 않으며 구형 file_downloaded_at은 쓰지 않는다. 실제 수령 기록은 T277-188에서 연동한다. */
-            fileReceived: null;
+            /** @description 현재 공급자는 전달 경로와 관계없이 null. null이면 빼기를 제공하지 않으며 구형 file_downloaded_at은 쓰지 않는다. 실제 수령 기록은 T277-188에서 연동한다. */
+            fileReceived: boolean | null;
             /** @description 저장된 예정일 다음 날부터 한국 달력 날짜 차이. 예정일 이전이나 확인 불가는 null이다. 미래 발주 파일 수령일 기준은 저장 계약 이후 추가한다. */
             daysOverdue: number | null;
             /** @enum {string} */

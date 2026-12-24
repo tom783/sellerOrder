@@ -56,7 +56,7 @@ export const homeTaskPageSchema = z.object({ ...page, items: z.array(homeTaskSch
   .refine(validPage).refine(value => (value.coverage === "complete") === (value.total.state === "known"))
   .refine(value => value.items.every(row => (value.filter === "all" || row.urgent === (value.filter === "urgent")) && (value.scope !== "unrelated" || row.relation === "unrelated") && (!value.category || row.category === value.category)));
 const dispatchRow = z.object({ id: z.string().min(1), supplierId: z.string().min(1), supplierName: z.string().min(1), scheduledAt: z.iso.datetime(),
-  deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(), route: z.enum(["trade_link", "manual", "unknown"]), fileReceived: z.null(),
+  deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(), route: z.enum(["trade_link", "manual", "unknown"]), fileReceived: z.boolean().nullable(),
   daysOverdue: count.nullable(), group: z.enum(["overdue", "today", "automatic", "future", "sent_today", "unknown_route"]), includedOrderCount: count.min(1),
   productPreview: z.object({ products: z.array(z.object({ productId: z.string().min(1), name: z.string().min(1), orderCount: count.min(1) })).min(1).max(3), remainingProductCount: count, remainingOrderCount: count }).nullable(),
 }).refine(value => (value.group === "overdue" || value.group === "today") === (value.productPreview !== null));

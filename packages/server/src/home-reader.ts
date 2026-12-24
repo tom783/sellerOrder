@@ -80,7 +80,7 @@ export class HomeReader {
     const batchesById = new Map(batches.map(batch => [batch.id, batch]));
     const metadata = await context.tx.selectFrom("purchase_orders as batch").innerJoin("suppliers as supplier", "supplier.id", "batch.supplier_id")
       .select(["batch.id", "batch.mode_snapshot", "batch.supplier_id", "supplier.name as supplier_name"])
-      .where("batch.id", "in", dispatches.length ? dispatches.map(row => row.batch_id) : ["00000000-0000-0000-0000-000000000000"]).execute();
+      .where(sql<boolean>`batch.id = any(${dispatches.map(row => row.batch_id)}::uuid[])`).execute();
     const metadataById = new Map(metadata.map(row => [row.id, row]));
     // Events are immutable; the original MVCC snapshot prevents a later or
     // backdated transaction from changing an existing page's delivery set.

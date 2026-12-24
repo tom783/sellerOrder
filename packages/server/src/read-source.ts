@@ -162,8 +162,8 @@ export class ReadSourceRepository {
     return result;
   }
 
-  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string): Promise<void> {
-    const products = [...facts.products, ...(facts.archivedProducts ?? [])];
+  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string, includeArchived = false): Promise<void> {
+    const products = includeArchived ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
     const result = await this.revenue(context, facts, kstPeriod(facts.asOf), products.map(product => product.id), channel);
     for (const product of products) product.workRevenue = result.get(product.id)!;
   }

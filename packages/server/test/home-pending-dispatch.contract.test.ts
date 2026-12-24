@@ -38,8 +38,8 @@ describe("보낼 발주 계약 초안", () => {
   });
   it("세 상품을 모두 보이고 넷 이상이면 두 상품과 나머지만 싣는다", () => {
     check("HomeDispatchRow", batch);
-    check("HomeDispatchRow", { ...batch, fileReceived: true }, false);
-    check("HomeDispatchRow", { ...batch, fileReceived: false }, false);
+    check("HomeDispatchRow", { ...batch, fileReceived: true });
+    check("HomeDispatchRow", { ...batch, fileReceived: false });
     const four = { products: preview.products.slice(0, 2), remainingProductCount: 2, remainingOrderCount: 2 };
     check("HomeDispatchProductPreview", four);
     check("HomeDispatchProductPreview", { ...four, products: preview.products }, false);
