@@ -56,16 +56,17 @@ try {
   { // 여러 상품을 거꾸로 바꾸는 두 저장: 잠금 함수가 늘 같은 순서로 잠가 이 둘 사이에는 교착이 없다
     const v = await scene(), back = await setup(async () => { const o = await t.option(app, v.g.to), x = await t.open(app, v.g.to, kst(5, "16:00")); return { ...o, i: await t.order(app, v.g.to, x, o.option) }; }), r = await race(v.switched(), c => t.change(c, t.supplierPlan({ s: v.g.to, to: v.g.s, option: back.option, product: back.product }))); same("서로 맞바꾸는 두 저장", [undefined, [v.g.to], [v.g.s]], [r.error?.code, ...(await Promise.all([v.i, back.i].map(async i => (await t.lines(i)).map(l => l.s))))]); ok("공급처를 맞바꾸는 두 저장");
   }
-  { // 옮긴 적 있는 주문을 다시 옮기거나 일정 저장으로 옮김. commit 때 끝난 줄이 든 옛 차수의 공급처까지 잠그므로 처음에 함께 잠가야 한다
+  { // 옮긴 적 있는 주문을 다시 옮기거나 일정 저장으로 옮김. commit 때 외래 키 검사가 끝난 줄이 든 옛 차수의 공급처까지 잠그므로 처음에 함께 잠가야 한다. 확정한 차수(18)도 같다
     /** 지금 공급처는 g.to, 옛 공급처는 g.s. 다른 저장은 옛 공급처를 잠근 채 지금 공급처를 기다린다. */
-    const cross = async (act: "옮기기" | "일정 저장", narrow: boolean) => {
-      const { g, third } = await setup(async () => { const g = await t.shop(app); await t.order(app, g.s, await t.open(app, g.s, NEXT), g.option); return { g, third: await t.partner(app) }; }); await setup(() => t.change(app, t.supplierPlan(g)));
+    const cross = async (act: "옮기기" | "일정 저장", narrow: boolean, by18 = false) => {
+      const { g, third } = await setup(async () => { const g = await t.shop(app); if (!by18) await t.order(app, g.s, await t.open(app, g.s, NEXT), g.option); return { g, third: await t.partner(app) }; }); if (!by18) await setup(() => t.change(app, t.supplierPlan(g)));
+      else { const v = await setup(() => t.past(app, g.s, g.option, 1, "전달됨")), i = v.items[0]!; await setup(async () => { await t.move(app, i.run, "ORD-16"); await t.release(app, v.x, i.item); await t.move(app, i.run, "ORD-18", `,supplier_id='${g.to}'`); await t.place(app, g.to, NEXT, i); await app.query("UPDATE products SET default_supplier_id=$2 WHERE id=$1", [g.product, g.to]); }); }
       await begin(app); await begin(rival); const mine = await pid(app), theirs = await pid(rival); let late: ReturnType<typeof outcome> | undefined;
       const save = async () => { if (act === "옮기기") await t.change(app, t.supplierPlan(g, third, g.to), { narrow, locked: other }); else await t.save(app, g.to, async () => { await other(); await t.rest(app, g.to, 4); }, { narrow }); await app.query("COMMIT"); };
       /** 이쪽이 처음 잠근 뒤에 다른 저장이 들어온다. */
       const other = async () => { late = outcome((async () => { await t.lock(rival, "suppliers", [g.s]); await t.lock(rival, "suppliers", [g.to]); await rival.query("COMMIT"); })()); await blocked(t.e.control, theirs, mine); };
       try { const r = await outcome(save()); if (r.error) await app.query("ROLLBACK"); const o = await late!; return [r, o].flatMap(v => v.error ? [v.error.code ?? v.error.message] : []); } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); } };
-    for (const act of ["옮기기", "일정 저장"] as const) { same(`옮긴 적 있는 주문의 ${act}: 옛 공급처까지 먼저 잠그면 둘 다 저장됨`, [], await cross(act, false)); same(`옛 공급처를 빠뜨린 ${act}: 한쪽이 교착`, ["40P01"], await cross(act, true)); process.stdout.write(`경합 옛 공급처를 빠뜨린 ${act}: 교착(40P01)\n`); }
+    for (const by18 of [false, true]) for (const act of ["옮기기", "일정 저장"] as const) { const name = `${by18 ? "18로 " : ""}옮긴 적 있는 주문의 ${act}`; same(`${name}: 옛 공급처까지 먼저 잠그면 둘 다 저장됨`, [], await cross(act, false, by18)); same(`${name}: 옛 공급처를 빠뜨리면 한쪽이 교착`, ["40P01"], await cross(act, true, by18)); process.stdout.write(`경합 ${name}, 옛 공급처를 빠뜨림: 교착(40P01)\n`); }
     ok("옮긴 적 있는 주문은 끝난 줄의 공급처까지 먼저 잠가야 교착하지 않음");
   }
   { // ㉔ 옮긴 주문과 TRN-ORD-18로 옮긴 주문을 나중에 고침. 끝난 줄의 옛 차수까지 번호가 오르지만 옛 공급처를 잠그지 않는다

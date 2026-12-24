@@ -27,7 +27,7 @@ async function sentAndOut(s: string, x: string, i: Placed, upto: Upto = "파일"
 try {
   await t.begin();
   { // 취소로 빠졌다가 철회한 주문. 뺄 때 이미 나갔거나 나가는 중일 수 있던 차수면 봐주지 않는다
-    const make = async () => { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), rest = await beside(g, x); await step(); return { g, x, i, rest, sheet: () => t.sheet(db, g.s, x), move: () => t.change(db, t.supplierPlan(g)), bare: () => turn46(i, g.to) }; };
+    const make = async () => { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), rest = await beside(g, x); await step(); return { g, x, i, rest, sheet: () => t.sheet(db, g.s, x), move: async () => { const v = await t.change(db, t.supplierPlan(g)); t.same("옮김", ["move", g.to], [v.fates[i.item], await t.supplierOf(i)]); }, bare: () => turn46(i, g.to) }; };
     type Made = Awaited<ReturnType<typeof make>>;
     /** 차수의 상태를 보지 않고 TRN-ORD-05와 CAN-02로 뺀다. 첫 전송 중의 이 저장이 정책에 맞는지는 정하지 않았고, 여기서는 자료를 만들 뿐이다. 뒤 작업이 막으면 이 준비를 바꾼다. */
     const pull = async (sheet: h.Batch, item: string) => { const key = await h.claim(db, sheet, item); await h.drop(db, sheet, (await db.query("SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key])).rows[0]); return key; };
@@ -46,19 +46,25 @@ try {
     ok("SP01 취소로 빠진 주문은 뺄 때 나갔을 수 없던 차수일 때만 옮김");
   }
   { // 공급처를 다시 정하는 상태에서 실어 보낸 뒤 다른 공급처로 정함
-    const FREE: Edit = [RUN, "IF changed AND public.so_run_left_sent(NEW.seller_id,NEW.id,NEW.supplier_id) THEN", "IF false THEN"];
+    const FREE: Edit = [RUN, "IF changed AND public.so_run_left_sent(NEW.seller_id,NEW.id) THEN", "IF false THEN"];
     { const g = await t.shop(), i = await t.order(db, g.s, null, g.option); await step(); await t.move(db, i.run, "ORD-35", "", owner); await step(); const x = await batch(g.s); await t.assign(db, g.s, x, i); await sentAndOut(g.s, x, i); const go = (to: string) => () => t.move(db, i.run, "ORD-03", `,supplier_id='${to}'`); await deny("매칭필요인 채 A로 보낸 뒤 03으로 B", byRun, go(g.to)); await killed("매칭필요에서 정함", [FREE], go(g.to)); await allow("같은 공급처로 다시 정함", go(g.s)); await deny("비운 뒤 정함", byRun, async () => { await db.query("UPDATE fulfillment_runs SET supplier_id=NULL WHERE id=$1", [i.run]); await go(g.to)(); }); }
     { const g = await t.shop(), item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: g.option, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }), run = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: g.s, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }) as string, i = { item, run } as Placed, x = await batch(g.s); await t.assign(db, g.s, x, i); await sentAndOut(g.s, x, i, "전달됨"); const go = () => t.move(db, run, "ORD-01", `,supplier_id='${g.to}'`); await deny("신규인 채 A로 보낸 뒤 01로 B", byRun, go); await killed("신규에서 정함", [FREE], go); }
     { const g = await t.shop(), i = await t.order(db, g.s, null, g.option); await t.move(db, i.run, "ORD-05"); await step(); await t.move(db, i.run, "ORD-36", "", owner); await step(); const x = await batch(g.s); await t.assign(db, g.s, x, i); await step(); await send(g.s, x, "파일"); await step(); const go = async () => { await out(i); await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, g.to]); }; await deny("36 뒤 A로 보내고 빼면서 사건 없이 B", byRun, go); await killed("36 뒤에 정함", [FREE], go); }
     { const g = await t.shop(), v = await t.past(db, g.s, g.option, 1, "전달됨"), i = v.items[0]!; await step(); await t.move(db, i.run, "ORD-16"); await out(i); await step(); const go = () => t.move(db, i.run, "ORD-18", `,supplier_id='${g.to}'`); await allow("품절 뒤 대체 공급처", go); const x = await batch(g.s); await t.assign(db, g.s, x, i); await sentAndOut(g.s, x, i); await deny("공급사불가인 채 A로 다시 보낸 뒤 18로 B", byRun, go); await killed("공급사불가에서 정함", [[RUN, "IF OLD.state='공급사불가' AND", "IF false AND"]], go); }
     { // 연결을 풀었다가 다시 연결하는 정상 길. 옛 차수는 그 뒤에 다른 주문만 싣고 나갔다
       const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option); await beside(g, x); await step(); await t.change(db, t.unlinkPlan(g)); await step(); await send(g.s, x, "전달됨"); await step(); const go = async () => { await t.move(db, i.run, "ORD-03", `,supplier_id='${g.to}'`); await t.place(db, g.to, t.NEXT, i); }; await allow("35로 푼 뒤 03으로 다른 공급처", go); await needed("35·36의 근거", [[LEFT, "AND (e.transition_id IN ('TRN-ORD-35','TRN-ORD-36') OR (e", "AND ((e"]], go); }
+    { // 서버가 옮길 주문을 가를 때 묻는 함수. 다른 판매자의 이행은 답하지 않는다
+      const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), clean = await t.order(db, g.s, null, g.option); await beside(g, x); await sentAndOut(g.s, x, i); const ask = (run: string) => one(db, "SELECT so_order_left_sent($1)", [run]); t.same("이미 나갔을 수 있는 차수에서 빠졌는지", [true, false], [await ask(i.run), await ask(clean.run)]); await db.query("COMMIT"); await t.begin(db, t.b); t.same("다른 판매자가 물음", false, await ask(i.run)); await step(); }
     ok("SP02 신규·매칭필요·공급사불가에서도 보낸 주문은 다른 공급처로 정하지 못함");
   }
   { // 같은 transaction에서 새 줄을 사건보다 먼저 넣으면 그 사건은 새 줄이 빠진 근거가 아니다
     const LAST: Edit = [LEFT, "\n      AND NOT EXISTS(SELECT 1 FROM public.state_events z WHERE z.seller_id=p_seller AND z.fulfillment_id=p_run AND z.transaction_id=e.transaction_id AND z.aggregate_version>e.aggregate_version)", ""];
     const loops: [string, (g: Shop, i: Placed) => Promise<unknown>][] = [["A→B→A", async (g, i) => { await turn46(i, g.to); await turn46(i, g.s); }], ["35→03", async (g, i) => { await t.move(db, i.run, "ORD-35", ",supplier_id=NULL", owner); await t.move(db, i.run, "ORD-03", `,supplier_id='${g.s}'`); }]];
     for (const [name, loop] of loops) { const g = await t.shop(), i = await t.order(db, g.s, null, g.option); await step(); const x = await batch(g.s); await t.assign(db, g.s, x, i); await loop(g, i); await sentAndOut(g.s, x, i, "전송중"); const go = () => turn46(i, g.to); await deny(`한 저장에서 줄을 먼저 넣고 ${name}, 보낸 뒤 옮김`, byLeave, go); await killed(`${name}의 앞 사건을 근거로 삼음`, [LAST], go); }
+    { // 따로 저장한 A→B→A 뒤에 만든 줄. 앞선 옮긴 사건은 이 줄보다 먼저다
+      const g = await t.shop(), i = await t.order(db, g.s, null, g.option); await step(); await turn46(i, g.to); await step(); await turn46(i, g.s); await step(); const x = await batch(g.s); await t.assign(db, g.s, x, i); await sentAndOut(g.s, x, i, "전송중"); const go = () => turn46(i, g.to); await deny("되돌아온 뒤에 만들어 보낸 줄", byLeave, go); await killed("줄보다 먼저 저장된 사건", [[LEFT, "AND e.recorded_at>l.created_at AND e.transition_id", "AND e.transition_id"]], go); }
+    { // 공급처가 같은 연결 변경은 이번 저장에서 만든 새 줄로 풀리지 않는다
+      const g = await t.shop(), twin = await t.option(db, g.s), x = await batch(g.s), y = await batch(g.s), i = await t.order(db, g.s, x, g.option); await step(); await turn46(i, g.s, twin.option); await step(); await t.move(db, x, "PO-01"); await step(); await out(i); await step(); const go = async () => { await t.assign(db, g.s, y, i); await out(i); await turn46(i, g.to); }; await deny("이번 저장에서 만들고 끝낸 줄을 근거로 삼음", byLeave, go); await killed("이번 저장의 새 줄", [[LEFT, " AND m.created_at<transaction_timestamp()", ""]], go); }
     { // 떠난 채로 끝난 transaction의 마지막 사건은 근거가 된다. 옛 차수는 그 뒤에 나갔다
       const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), third = await t.partner(db), last = await t.partner(db); await beside(g, x); await step(); await out(i); await turn46(i, g.to); await turn46(i, third); await step(); await send(g.s, x, "전달됨"); await step(); await allow("한 저장에서 A→B→C로 떠난 뒤 또 옮김", () => turn46(i, last)); }
     /** 품절로 돌아온 주문. early는 새 줄을 넣는 때다. */
@@ -71,6 +77,10 @@ try {
   { // 사건이 붙는 때
     const g = await t.shop(), third = await t.partner(db), v = await t.past(db, g.s, g.option, 1, "전달됨"), i = v.items[0]!; await step(); await t.move(db, i.run, "ORD-16"); await out(i); await t.move(db, i.run, "ORD-18", `,supplier_id='${g.to}'`); await step(); const again = () => db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, third]);
     await deny("앞 저장의 18로 또 바꿈", { by: RUN, message: "옮긴 기록" }, again); await killed("18의 같은 transaction", [[RUN, "x.fulfillment_id=NEW.id AND x.transaction_id=pg_current_xact_id()\n   AND (", "x.fulfillment_id=NEW.id\n   AND ("]], again);
+    const w = (await t.past(db, g.s, g.option, 1, "전달됨")).items[0]!; await step(); await t.move(db, w.run, "ORD-16"); await out(w); await step(); const twice = async () => { await t.move(db, w.run, "ORD-18", `,supplier_id='${g.to}'`); await t.move(db, w.run, "ORD-05", `,supplier_id='${third}'`); };
+    await deny("18 다음 판에서 또 바꿈", { by: RUN, message: "옮긴 기록" }, twice); await killed("18의 판", [[RUN, "AND (x.aggregate_version=NEW.version OR OLD.state='공급사불가' AND x.aggregate_version>NEW.version)", ""]], twice);
+    const z = (await t.past(db, g.s, g.option, 1, "전달됨")).items[0]!; await step(); const ahead = async () => { await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [z.run, third]); await t.move(db, z.run, "ORD-16"); await out(z); await t.move(db, z.run, "ORD-18"); };
+    await deny("품절로 돌아오기 전에 미리 바꿈", { by: RUN, message: "이미 보낸 이행" }, ahead); await killed("18의 앞 상태", [[RUN, "OLD.state='공급사불가' AND x.aggregate_version>NEW.version", "x.aggregate_version>NEW.version"]], ahead);
     const j = await t.order(db, g.s, null, g.option); await step(); const early = async () => { await db.query("UPDATE fulfillment_runs SET supplier_id=NULL WHERE id=$1", [j.run]); await t.move(db, j.run, "ORD-35", "", owner); }; await deny("공급처를 비운 판과 35의 판이 다름", { by: RUN, message: "옮긴 기록" }, early); await killed("35의 판", [[RUN, "AND NEW.supplier_id IS NULL AND x.aggregate_version=NEW.version", "AND NEW.supplier_id IS NULL"]], early);
     ok("SP04 18·35의 예외는 같은 저장의 그 판에만");
   }
@@ -87,7 +97,9 @@ try {
   { // 이미 나갔을 수 있는 차수의 남은 갈래
     { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option); await start(x); await t.move(db, x, "PO-18"); await step(); const go = () => t.change(db, t.supplierPlan(g), { blind: true }); await deny("판매자발송대기에서 뺌", { message: GONE }, go); await killed("판매자발송대기", [[SENT, "'전달실패','취소됨') OR", "'전달실패','취소됨','판매자발송대기') OR"]], go); void i; }
     { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option); await beside(g, x); await step(); await send(g.s, x, "파일"); await step(); await plant("DELETE FROM asset_order_items WHERE asset_id IN (SELECT asset_id FROM batch_handoff_files WHERE batch_id=$1)", [x]); await step(); const go = async () => { await out(i); await turn46(i, g.to); }; await deny("든 주문을 모르는 파일 판", { message: GONE }, go); await killed("든 주문을 모르는 판", [[SENT, "\n    OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)", ""]], go); }
-    ok("SP06 판매자발송대기와 든 주문을 모르는 파일 판");
+    { // 옮겨 나간 뒤 옛 차수가 다시 보내다 까닭 모르게 실패함. 옮긴 때의 실패는 확실했다
+      const g = await t.shop(), third = await t.partner(db), x = await batch(g.s), i = await t.order(db, g.s, x, g.option); await beside(g, x); await step(); await send(g.s, x, "전달실패"); await step(); await t.change(db, t.supplierPlan(g)); await step(); await t.move(db, x, "PO-08"); await fail(x, null); await step(); await out(i); await step(); const go = () => turn46(i, third); await allow("옮겨 나간 뒤의 까닭 모르는 실패는 상관없음", go); await needed("떠난 때까지의 실패만 봄", [[SENT, "AND k.recorded_at<=p_at ORDER BY", "ORDER BY"]], go); }
+    ok("SP06 판매자발송대기, 든 주문을 모르는 파일 판, 떠난 뒤의 실패");
   }
   { // 보내는 목록에 들지 않은 줄(so_line_left_out)
     const LIST: Edit = [OUT, "p.template_snapshot_id IS NOT NULL", "false"], FORM = "양식 필수 칸 비어 있음";
@@ -102,6 +114,8 @@ try {
     { const go = await make({ excluded: {}, listed: "모두" }); await deny("제외 기록이 있어도 양식 목록에 든 줄", byLeave, go); await killed("양식 목록에 듦", [LIST], go); }
     { const go = await make({ excluded: sure }); await deny("제외를 풀고 보낸 줄", byLeave, go); await killed("풀린 제외", [[OUT, "(x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')", "true"]], go); }
     { const go = await make({ excluded: {}, forced: true }); await allow("양식 칸이 비어 빠진 줄은 옛 자료에서 풀려 있어도 나가지 않음", go); await needed("양식 칸이 빈 제외", [[OUT, " OR x.reason='양식 필수 칸 비어 있음'", ""]], go); }
+    { // 자체 출고의 목록이 굳은 뒤에 적은 제외
+      const g = await t.shop(db, { from: "self" }), x = await t.open(db, g.s, t.kst(-(day++), "16:00"), { channel_snapshot: "self" }), i = await t.order(db, g.s, x, g.option); await t.move(db, x, "PO-01"); await t.move(db, x, "PO-30", ",frozen_at=clock_timestamp()"); await step(); await deny("굳은 출고 목록에 제외를 더함", {}, () => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: x, order_item_id: i.item, reason: "재조회 실패", checked_at: new Date() })); }
     ok("SP07 보내는 목록에 들지 않은 줄은 양식 목록과 제외 기록으로 정함");
   }
   await db.query("ROLLBACK"); process.stdout.write(`T277-206 나눠 저장하는 길 ${t.total()}건 통과, 변이 ${tally()}가지\n`);
