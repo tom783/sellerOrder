@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ApiError } from "./problem.ts";
 
-export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales";
+export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches";
 export type ProductSort = "urgent_first" | "registered" | "work_priority";
 export type HomeFilter = "urgent" | "today_dispatch" | "remaining_todos";
 export interface ReadQuery {
@@ -22,6 +22,7 @@ const fields: Record<ReadOperation, readonly string[]> = {
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
   listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
+  listHomeProductDispatches: ["homeSnapshot"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
 };
 export function readQuery(request: Request, operation: ReadOperation): ReadQuery {
@@ -84,6 +85,7 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     }
   }
   if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
+  if (operation === "listHomeProductDispatches" && !result.snapshot) throw new ApiError("BAD_REQUEST");
   return result;
 }
 export const digest = (value: unknown): Buffer => createHash("sha256").update(JSON.stringify(value)).digest();

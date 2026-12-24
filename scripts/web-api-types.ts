@@ -23,7 +23,7 @@ function include(value: unknown) {
 }
 const paths = Object.fromEntries([
   "/products", "/products/{productId}", "/dashboard", "/orders", "/batches", "/exceptions", "/listings", "/listing-connection-rows",
-  "/home/summary", "/home/tasks", "/home/dispatches",
+  "/home/summary", "/home/tasks", "/home/dispatches", "/home/products/{productId}/dispatches",
   "/home/product-sales",
 ].map(path => {
   const get = source.paths[path]?.get;

@@ -1,0 +1,27 @@
+화면 검사 http://127.0.0.1:58016/?homeFilter=today_dispatch&product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[FAIL] F3 section.product-index>div.index-summary>button 13px@1440 · 13px@390 "연결 필요 37개" · 1절 글자 크기
+[FAIL] F3 span#connection-summary-time 13px@1440 · 13px@390 "· 기준" · 1절 글자 크기
+[FAIL] F3 span#connection-summary-time>time 13px@1440 · 13px@390 "12. 16. 23:59" · 1절 글자 크기
+[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 "정렬 30일 · 11. 1…" · 1절 글자 크기
+[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 "표시 기간 · 11. 16…" · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "2개 옵션 · 할 일 1개" ×2 · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "표시 기간 판매 금액 정보…" ×5 · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "정렬 30일 120,000…" · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-flags>span.urgent 13px@1440 · 13px@390 "긴급 1" ×2 · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "정렬 30일 110,000…" · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "2개 옵션" ×3 · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "정렬 30일 100,000…" · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 "정렬 30일 90,000원…" · 1절 글자 크기
+[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 "정렬 30일 80,000원…" · 1절 글자 크기
+[FAIL] F3 div.work-content>header.home-heading>p.as-of 13px@1440 "응답 기준" · 1절 글자 크기
+[FAIL] F3 header.home-heading>p.as-of>time 13px@1440 "12월 16일 23:59" · 1절 글자 크기
+[FAIL] F3 section.metric-header.metric-selected>button.metric-choice>span.metric-note 13px@1440 "주문 63건" · 1절 글자 크기
+[FAIL] F3 section.metric-header.metric-selected>button.metric-choice>span.metric-note 13px@1440 "기준" · 1절 글자 크기
+[FAIL] F3 button.metric-choice>span.metric-note>time 13px@1440 "26. 12. 16. 오후…" · 1절 글자 크기
+[예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px "지금 할 일응답 기준 12월 …", body>div.work-shell>section.product-index +48px "제품검색연결 필요 37개 · …", div.work-shell>section.product-index>div.index-heading +47px "제품" · 5절 2단계(가로 넘침)
+[예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px "지금 할 일응답 기준 12월 …", body>div.work-shell>section.product-index +118px "제품검색연결 필요 37개 · …", div.work-shell>section.product-index>div.index-heading +117px "제품" · 5절 2단계(가로 넘침)
+[경고] W3 section.read-list>ul>li 줄 폭 50.8em · 1절 글자 크기(줄 길이)
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: F3 27 · W3 1 · W6 1
+기본기(참고): 14px 미만 글자 73.9% · 크기 5종 · 굵기 4종 · 버튼·입력칸 높이 2종(36px 미만 0) · 간격 5종(4px 격자 밖 1.8%) · 그림자 1종 · 모서리 1종
+검사: FAIL 27 · 경고 2 · 예외 2

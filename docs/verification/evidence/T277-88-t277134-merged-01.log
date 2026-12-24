@@ -1,0 +1,58 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail · head a7ad5c422352ac0eaad0749463db9a3e91f28207 · 전용 PG17 /tmp/sellerorder-t27788-tar0juur · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-tar0juur/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-tar0juur/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-tar0juur/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-tar0juur/data -l /tmp/sellerorder-t27788-tar0juur/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/home-product-quantity.integration.test.ts
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/packages/server
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  15:28:00
+   Duration  15.23s (tests 87%, transform 7%, import 7%)
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-tar0juur/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0
