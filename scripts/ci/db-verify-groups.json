@@ -141,6 +141,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-snapshot-deadline.ts"
+    ],
+    [
+      "node",
       "scripts/verify-file-inspection.ts"
     ],
     [

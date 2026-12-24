@@ -91,6 +91,14 @@
     {
       "file": "20261224070000_file_inspection_v2_preview.sql",
       "sha256": "abda8165ef9779208634ecadebd017fa5d0ff742d0c12a32b27416bc69c53957"
+    },
+    {
+      "file": "20261224075000_home_snapshot_deadline.sql",
+      "sha256": "23ae69965f93c7ff1e404fe22d829fa106eae6898dae14f0d5b41589db47c146"
+    },
+    {
+      "file": "20261224075100_dispatch_due_validate.sql",
+      "sha256": "ab26e9b49e1681a3c3e872e1c384de83fac31b7e6aed869980fbe7ab706011a6"
     }
   ],
   "schema": [

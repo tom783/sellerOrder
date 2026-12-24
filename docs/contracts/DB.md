@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.33 파일 검사 목록 v2·검수 사진 미리보기판
+# sellerOrder DB 계약 — 0.1.0-draft.34 홈 스냅샷 발송 기한판
+
+> T277-209의 홈 스냅샷 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수는 **§24.10**이다. `read_snapshot_dispatches`에 열 두 개와 CHECK 하나를 더한다. 판매처 발송 기한의 저장 규칙과 `order_items.dispatch_due_at`의 CHECK는 **§27.8**이다(R340). 전이의 행위자를 적은 §28.4의 마지막 문단은 PR #244의 코드에 맞게 고쳤다. 홈 표시줄 cursor의 17칸 요청 배열은 **§18.6**에 더했다(R341·R342, 문서만). migration 파일과 격리 PG17 시험까지이며, 값을 세어 넣는 서버(T277-132)와 운영 실행은 포함하지 않는다.
 
 > T277-200의 검사 목록 `file-inspection-v2`(아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`)와 검수 사진 JPEG 미리보기의 객체 참조·삭제 확인은 **§25.9·§25.10**이다. §19.26.1·§19.29.3·§19.29.8~10과 §25의 어긋난 문장은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버(T277-202)와 운영 실행은 포함하지 않는다.
 
@@ -2029,7 +2031,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 | tombstone 정리 | 정리된 root와 기존 parent 없는 판1 token의 forget_at 도래분, seller 선두 부분 색인·별도 보존 단위1..1000 상한 | root salt와 요청/scope/binding 이력을 같은 transaction에서 CASCADE 삭제. 늦은 정리가24시간 계약을 늘리지 않음. app/일반 공개 호출에는 정리 EXECUTE 없음 |
 | 읽기/정리 경합 | `so_lock_read_snapshot`이 parent FOR SHARE 후 fresh clock 재검사, 전체 페이지를 같은 transaction에서 조립 | parent 먼저 잠그는 순서를 공유. 읽기 우선이면 정리가 skip, 정리 우선의40001은 전체 읽기 rollback/retry 후410/400 재판정. 부분 목록/합계 반환 금지 |
 
-`so_lock_read_snapshot(uuid,kind,visibilityDigest,requestDigest?)`는 저장 경계 primitive다. SQLSTATE22023은 token/범위 불일치, P0002는 올바른 범위의 기록 창 안 만료이며 HTTP 투영은 BE가 한다. 현재 세션401/403과 요청 문법을 먼저 적용한다. cursor의 request_digest에는 operation·정규화 q·from/to·salesChannel·groupBy·sort·homeFilter/task filter/scope/category·원 snapshot을 canonical하게 묶고 limit는 제외한다. sales token 자체도 첫 표시기간/정렬 지문에 결박한다. 발급 때 actor UUID/visibility/요청지문의 고정32byte SHA-256 검증값을 scope_digest로 만들며 payload 삭제 뒤에도 **범위 검증→fresh clock/만료 판정** 순서다. 새 서명키는 없고 tombstone에 원 actor UUID·visibility·q 원문을 복제하지 않는다. 요청 지문은 원문이 아닌32byte hash다.
+`so_lock_read_snapshot(uuid,kind,visibilityDigest,requestDigest?)`는 저장 경계 primitive다. SQLSTATE22023은 token/범위 불일치, P0002는 올바른 범위의 기록 창 안 만료이며 HTTP 투영은 BE가 한다. 현재 세션401/403과 요청 문법을 먼저 적용한다. cursor의 request_digest에는 operation·정규화 q·from/to·salesChannel·groupBy·sort·homeFilter/task filter/scope/category·원 snapshot을 canonical하게 묶고 limit는 제외한다. 홈 표시줄(`listHomeTasks`의 `view=rows`)은 `view`·`expandDispatch`·`selectedBatchId`까지 묶은 17칸 배열을 쓴다(§18.6). sales token 자체도 첫 표시기간/정렬 지문에 결박한다. 발급 때 actor UUID/visibility/요청지문의 고정32byte SHA-256 검증값을 scope_digest로 만들며 payload 삭제 뒤에도 **범위 검증→fresh clock/만료 판정** 순서다. 새 서명키는 없고 tombstone에 원 actor UUID·visibility·q 원문을 복제하지 않는다. 요청 지문은 원문이 아닌32byte hash다.
 
 기간/snapshot query 생략을 최초 값으로 복원해야 하므로 `so_read_cursor_binding(uuid,kind,currentVisibility)`가 현재 actor/visibility를 검증한 뒤 원 token UUID·첫 기간·정렬만 내부 BE에 제공한다. 이것은 payload/목록/성공 응답이나 새 HTTP operation이 아니다. caller는 생략된 binding을 복원하고 명시 query를 반영해 현재 지문을 다시 계산한 뒤 `so_lock_read_snapshot`을 호출한다. 바뀐 q/기간/정렬/snapshot은 만료 후에도400, 원 binding은410이며24시간 도달 후에는 binding helper 자체도400이다. 명시 query를 저장값으로 덮어쓰거나 저장된 원 요청 hash를 그대로 재전달해 범위 검사를 우회하지 않는다. 함께 보낸 token도 원 scope와 대조한다. 비민감 binding은 같은 forget_at에 삭제하므로 보존 창/수명 연장은 없다. q/token/PII를 일반 로그/이력/Referer/오류에 남기지 않는 조건과 일반 목록 cursor의 범위 제외는 유지한다.
 
@@ -2087,7 +2089,7 @@ binding 인자는 요청으로 받은 불투명 UUID·그 endpoint의 고정 tok
 
 #### 판2 요청 바이트·검사 순서
 
-요청 지문은 아래 **14칸 고정 배열**의 `JSON.stringify` 결과를 UTF-8로 인코딩한다. 배열은 문자열/정수2/JSON null만 포함하며 undefined·객체·임의 속성 순서·공백 삽입은 없다.
+요청 지문은 홈 표시줄(`view=rows`, 아래 17칸)을 빼고 모두 아래 **14칸 고정 배열**의 `JSON.stringify` 결과를 UTF-8로 인코딩한다. 배열은 문자열/정수2/JSON null만 포함하며 undefined·객체·임의 속성 순서·공백 삽입은 없다.
 
 ```text
 ["sellerOrder.read-request",2,operation,scopeToken,q,from,to,salesChannel,groupBy,sort,homeFilter,filter,scope,category]
@@ -2101,6 +2103,32 @@ request_digest = SHA256(
 - `from/to`는 해당 endpoint에 적용되는 실제 기간을 UTC `Date.toISOString()`의 밀리초 포함 Z 형식으로 통일한다. 기존 API parser/기간 검증·timestamp 정밀도 경계를 먼저 소비하고 유효하지 않은 구간을 잘라 맞추지 않는다. 최초 기본 기간은 DB root 값, 후속에서 생략된 쌍만 binding의 최초 기간을 복원한다. 명시 기간을 저장 기간으로 덮어쓰지 않는다.
 - `sort`는 상품/sales 읽기의 실효 정렬(`urgent_first` 기본 포함), 그 밖은 null이다. `salesChannel/groupBy/homeFilter/filter/category`는 현재 endpoint의 허용·검증된 값을 넣고 미지정/비대상은 null이다. task `scope`는 실효 기본 `all` 또는 `unrelated`, 그 밖은 null이다. 이 배열이 새 필터/기본값을 승인하는 것은 아니다. 함께 보낸 snapshot은 binding UUID와 대조하고, 명시한 sort는 저장 sort보다 우선해 지문 불일치를 드러낸다. sort 생략 시 기존 연속 페이지의 최초 sort만 복원한다.
 - seller/actor/현재 visibility는 기존 scope_digest와 GUC 검사에 별도 결박되어 있다. cursor 자신·limit·after_position·현재 시각은 요청 배열에서 제외한다. 다른 limit는 같은 모집단의 페이지 크기만 바꾼다.
+
+**홈 표시줄의 17칸 배열(R341·R342).** `listHomeTasks`의 `view=rows`에만 쓴다. 바깥의 SHA-256 식은 위와 같고 배열만 다르다. 표시줄의 cursor가 `view`, `expandDispatch`, `selectedBatchId`에도 묶이게 하기 위해서다. 14칸을 그대로 쓰면 펼침이나 선택한 발주서를 바꿔도 cursor가 통과해 줄이 빠지거나 겹친다.
+
+```text
+["sellerOrder.home-task-rows",1,operation,scopeToken,q,from,to,salesChannel,groupBy,sort,homeFilter,filter,scope,category,view,expandDispatch,selectedBatchId]
+```
+
+| 칸 | 값 |
+| --- | --- |
+| 1 | `"sellerOrder.home-task-rows"` |
+| 2 | 정수 1. 이 배열의 판 |
+| 3~14 | 14칸 배열의 3~14번째와 순서와 정규화가 같다. `filter`를 생략하면 `"all"`이다. 13번째 `scope`만 다르다: 표시줄은 `scope`를 받지 않으므로 null이고 `"all"`로 채우지 않는다 |
+| 15 `view` | `"rows"` |
+| 16 `expandDispatch` | 문자열 `"true"` 또는 `"false"`. 생략은 `"false"` |
+| 17 `selectedBatchId` | 소문자 UUID. 생략은 null |
+
+- **기존 14칸은 바이트까지 그대로다.** `view=tasks`를 적은 것과 생략한 것은 같은 14칸이다. 이미 내준 14칸 cursor는 원래 목록에서 계속 쓰인다.
+- **판이 둘이다.** 배열 안의 1은 표시줄 배열의 판이고, `request_fingerprint_version` 2는 salt 방식의 판이다. 뒤에 칸이 늘면 배열의 판만 올린다. DB는 32바이트를 비교만 하므로 표, 함수, token의 kind(`listHomeTasks`)는 바뀌지 않는다.
+- 고정값. salt는 `00`부터 `1f`까지의 32바이트, `scopeToken`은 `11111111-1111-1111-1111-111111111111`이고 표에 없는 칸은 null이다.
+
+| 입력 | 지문 |
+| --- | --- |
+| `filter` 생략, `q` 없음, 펼침 생략, 선택 없음 | `dacfa8e2a89f527c3011533a331343a4d9a46e43b19aa5b1ef04bbed4b66cdcb` |
+| `filter=urgent`, `q=상품`, 펼침 `true`, 선택 `22222222-2222-4222-8222-222222222222` | `be1cfb319e8b8da06d547943e94c3aa38fb5b0f18630d7e8e74308610f8c2ca0` |
+
+이 배열을 만드는 서버와 시험은 T277-132의 몫이다.
 
 BE는 같은 transaction에서 **현재 인증/동의/종료·인가와 요청 문법 → binding 조회 → 생략만 복원·명시 snapshot 일치 검사 → 현재 q/필터를 포함한 배열 정규화 → 반환 salt/판으로 새 SHA-256 계산 → 그 새 Buffer를 so_lock_read_snapshot에 전달 → 잠긴 payload로 페이지 조립** 순서를 고정한다. SQLSTATE22023은400 INVALID_CURSOR, 정당한 범위의 P0002는410 CURSOR_EXPIRED이며 HTTP 투영은 BE 소유다. lock은 scope를 먼저 검사하고 parent FOR SHARE 뒤 fresh clock을 재검사하므로 정리와 경합한 뒤에도 정당 만료는410이다. RR40001 전체 재시도와 생성40P01/40001 상한은 §18.2를 따른다.
 
@@ -5640,6 +5668,75 @@ WHERE p.channel_snapshot = 'self' AND c.cancel_state IN ('출고확인중', '판
 - 지금 서버의 홈 조회는 오늘 예정 차수만 읽고 자체 출고를 가리지 않는다(§18.4 Q06).
 - TRN-CAN-31, TRN-PO-31~34, TRN-ORD-35·36은 `so_transition_rules`에 없다. PO-33·34는 §23의 계약만 있고 T277-157이 더한다.
 
+### 24.10 발송 기한과 초과 수의 고정 (T277-209)
+
+근거는 R336·R337·R340이다. migration은 `20261224075000_home_snapshot_deadline.sql`이다. 같은 파일이 원본 기한의 저장 규칙(§27.8)도 더하고 `20261224075100_dispatch_due_validate.sql`이 기존 주문을 검증한다. `read_snapshot_dispatches`에 열 두 개를 더했다. 기본값은 없다.
+
+| 열 | 뜻 |
+| --- | --- |
+| `earliest_dispatch_due_at timestamptz NULL` | 남은 발주 줄(§23.1)의 원 판매 주문 가운데 "기다리기"를 고르지 않은 주문의 가장 이른 발송 기한. 교환 재발송은 뺀다 |
+| `late_order_count integer NULL` | 고르지 않은 초과 주문이 하나라도 있으면 고른 주문까지 넣은 초과 주문 전체 수, 하나도 없으면 0(R286·R333). 초과는 `scheduled_at > dispatch_due_at`이다. 기한과 예정 시각이 같으면 초과가 아니다 |
+
+- 기한을 모르는 주문은 두 값 어디에도 세지 않는다.
+- "기다리기" 저장(T277-184)이 생기기 전에는 고른 주문이 없으므로 모든 주문이 대상이다. 저장이 생기고 T277-199가 반영해도 **열의 뜻과 CHECK는 바뀌지 않는다.** 고른 주문만 기한을 넘기는 발주서는 수가 0이고 기한은 고르지 않은 주문의 것(없으면 NULL)이라 CHECK에 맞는다. 기한은 고르지 않은 주문만 보고 수는 언제나 전체로 세면 이 발주서가 거부된다.
+
+**NULL의 뜻.** `late_order_count`가 NULL이면 모름이거나 대상이 아닌 차수다. 둘은 같은 행의 `batch_state`로 가른다. "넣는 때"의 네 상태인데 NULL이면 모름이고, 그 밖의 상태면 대상이 아니다. 읽는 쪽은 어느 쪽이든 기한 상세(`dispatchAttention`)를 생략한다. **0으로 읽지 않는다.**
+
+| 수 | 기한 | 뜻 |
+| --- | --- | --- |
+| NULL | NULL | 모름(네 상태인 차수). 이 열이 생기기 전의 행, 두 열을 모르는 옛 서버가 넣은 행 |
+| NULL | NULL | 대상이 아닌 차수(그 밖의 상태). 보내는 중, 이미 보냄, 취소됨 |
+| 0 | NULL | 고르지 않은 주문 가운데 기한을 아는 주문이 없음 |
+| 0 | 있음 | 고르지 않은 초과 주문이 없음 |
+| 1 이상 | 있음 | 기한을 넘기는 주문이 있음 |
+
+**CHECK `read_snapshot_dispatch_deadline`.** 두 값과 `scheduled_at`(NOT NULL)의 모순을 23514로 막는다.
+
+```sql
+CHECK (((late_order_count IS NULL AND earliest_dispatch_due_at IS NULL)
+  OR (late_order_count = 0 AND (earliest_dispatch_due_at IS NULL OR earliest_dispatch_due_at >= scheduled_at))
+  OR (late_order_count > 0 AND earliest_dispatch_due_at < scheduled_at)) IS TRUE)
+```
+
+음수, 초과가 있는데 기한 없음, 초과 0인데 기한이 예정보다 앞, 수는 모르는데 기한만 있음을 거부한다. CHECK는 식이 NULL이면 통과시키므로 끝의 `IS TRUE`를 빼면 "3건인데 기한 없음"이 저장된다.
+
+스냅샷 열에는 §27.8의 형식 CHECK를 두지 않는다. 원본에서 옮긴 값이고 원본이 이미 막는다.
+
+**DB가 막지 않는 것.** 서버가 잘못 센 수, 네 상태인 차수를 NULL로 둔 것, 대상이 아닌 차수(보내는 중, 이미 보냄, 취소됨)에 값을 넣은 것은 저장된다. CHECK는 `batch_state`를 보지 않는다. 원본과 맞는 수인지는 T277-132의 통합 시험이 본다.
+
+**넣는 때.** 스냅샷을 만드는 transaction에서 서버가 `batch_state`가 `차수열림`·`전송전확인`·`검토대기`·`전달실패`인 차수에만 넣는다. §27.8의 대상 차수와 같고 자체 출고도 같다. 다시 보내다 실패한 차수(`전달실패`, `sent=true`)도 넣는다. 보내는 중(`전송중`·`사람확인대기`·`판매자발송대기`·`방확인대기`)은 처음이든 다시 보내는 것이든 비운다. 이미 보낸 차수(`전달됨`·`무응답`·`확인완료`·`링크잠김`·`링크만료`)와 `취소됨`도 비운다. 비교는 SQL에서 한다. JS `Date`는 `scheduled_at`의 마이크로초를 자르므로 서버에서 견주면 예정 시각 바로 옆의 기한에서 CHECK와 답이 갈릴 수 있다. 저장한 뒤에는 고칠 수 없다. 앱에는 UPDATE 권한이 없고(42501), 권한이 있는 역할도 기존 `so_read_snapshot_guard`가 막는다(23514 "읽기 snapshot 변경 금지"). 이 판은 DB 함수를 고치지 않았다.
+
+**읽는 법.** 첫 페이지와 뒤 페이지가 같은 함수 하나를 쓴다. 기한, 예정 시각, `read_snapshots.as_of`만 본다. 지금 시각이나 `order_items.dispatch_due_at`을 다시 읽지 않는다.
+
+<!-- sql:dispatch-deadline -->
+```sql
+SELECT d.batch_id, d.scheduled_at, d.earliest_dispatch_due_at, d.late_order_count, s.as_of
+FROM read_snapshot_dispatches d
+JOIN read_snapshots s ON s.seller_id = d.seller_id AND s.id = d.snapshot_id
+WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
+ORDER BY d.scheduled_at, d.batch_id
+```
+
+1. `late_order_count`가 NULL이면 까닭(모름, 대상 아님)과 관계없이 기한 상세(`dispatchAttention`)를 통째로 생략한다. 0이나 "급하지 않음"으로 내지 않는다.
+2. 기한이 `scheduled_at`보다 앞이거나, 그 기한의 긴급 시각(R315의 표, `deadlineUrgentAt`)이 `as_of`와 같거나 앞이면 `shipping_deadline`이다.
+3. 아니고 `scheduled_at` 30분 전이 `as_of`와 같거나 앞이면 `dispatch_schedule`이다.
+4. 둘 다 아니면 `none`이다.
+
+기한이 KST 23:59:59.999이면 날짜만 온 것이고 나머지는 시각까지 온 것이다. 짐작이 아니라 원본의 CHECK가 지키는 저장 규칙이다(§27.8). 넣은 값 그대로 읽힌다. R315의 표는 기한이 이르면 긴급 시각도 이르거나 같으므로 가장 이른 기한 하나로 충분하다. 할 일 줄의 `urgent`도 저장할 때 같은 함수로 정하고 `due_at`에는 같은 기한을 넣는다.
+
+**수량은 요청 시점 값인데 이 두 값은 고정하는 까닭.** 수량(R322)은 판정이나 순서의 근거로 쓰이지 않아 지금 값이 맞는 값이다. 기한과 초과 수는 스냅샷에 이미 고정된 긴급 표시와 순서의 근거다. 원본 `dispatch_due_at`은 고쳐 쓰는 값이고 이력이 없어, 지금 값으로 다시 읽으면 "급함"인데 까닭이 없거나 까닭은 있는데 급하지 않은 줄이 생긴다.
+
+**적용 순서와 되돌리기**
+
+1. migration 두 파일을 먼저 적용한다. 지금 서버는 두 열을 모른 채 그대로 저장하고 값은 NULL이다. 첫 파일은 `order_items`와 이 표에 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 짧게 건다(`lock_timeout` 5초). 다만 `order_items`를 먼저 잡으므로, 그 상태로 `read_snapshot_dispatches`의 잠금을 기다리는 동안에는 `order_items`의 읽기도 막힌다. 최대 5초를 기다린 뒤 55P03으로 실패하고 모두 되돌아간다. 기존 행은 다시 쓰지 않는다. 기존 주문을 훑는 것은 둘째 파일이고 주문의 읽기와 쓰기를 막지 않는다(§27.8).
+2. 그 뒤에 두 값을 넣고 읽는 서버(T277-132)를 배포한다. 서버가 먼저 나가면 없는 열(42703) 때문에 홈 저장이 실패한다.
+
+되돌릴 때는 거꾸로 한다. **두 열을 쓰는 서버를 먼저 되돌리고** down을 실행한다. down은 두 파일을 하나씩 되돌리며 언제나 된다. 다만 고정한 두 값이 사라지고, 다시 올려도 돌아오지 않는다(그 행은 모름이 된다). 원본에서 다시 세어 채우지 않는다. 새로 만드는 스냅샷부터 값이 다시 들어간다. 서버만 되돌릴 때는 DB를 그대로 둔다. 운영 DB에는 적용하지 않았다.
+
+**시험.** `packages/db/scripts/verify-home-snapshot-deadline.ts`(HD01~HD07, `db:verify`에 포함)가 격리 PG17에서 확인한다. 위의 읽는 SQL은 이 문서에서 읽어 그대로 실행한다. 읽는 법 1~4의 판정은 서버 몫이라 여기서 시험하지 않는다.
+
+남은 것: 두 값을 세어 넣는 서버와 원본 대조(T277-132), "다시 급해지는 때"(`urgent_again_at`)와 "기다리기" 저장(T277-184), 그 반영(T277-199).
+
 ## 25. 파일 최초 검사 결과 (T277-142)
 
 G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개정보다 먼저 냄), R253(코드·위치·이름 확정)이다. 기준 main은 `a8649d2`이고 migration은 `20261224030000_file_inspection_results.sql`이다. 새 표 하나, 새 열 하나, 앱이 부르는 함수 두 개, trigger 함수 세 개를 더한다. 기존 함수는 `so_finish_asset_purge` 하나만 바꾼다. 인덱스는 키가 만드는 것 말고는 없다.
@@ -6434,9 +6531,38 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 
 ### 27.8 다음 발주가 발송 기한보다 늦은 주문
 
-**대상 주문.** 판매자가 아직 보내지 않은 차수(`차수열림`·`전송전확인`·`검토대기`·`전달실패`이고 `delivered_at`이 NULL)에 배정된 원 판매 주문 가운데 `scheduled_at > dispatch_due_at`인 것이다. 기한을 모르는 주문은 세지 않는다. **까닭을 가르지 않는다**(R286 ⑤). 쉬는 날이 끼지 않아도 같다.
+**대상 주문.** 상태가 `차수열림`·`전송전확인`·`검토대기`·`전달실패`인 차수의 남은 발주 줄(§23.1)의 원 판매 주문 가운데 `scheduled_at > dispatch_due_at`인 것이다. 교환 재발송은 뺀다(§24.10과 같음). 배정(`po_assignments`)으로 세지 않는다. 줄이 끝나거나 제외돼도 배정은 남을 수 있다. 기한을 모르는 주문은 세지 않는다. **까닭을 가르지 않는다**(R286 ⑤). 쉬는 날이 끼지 않아도 같다.
 
-판매처가 발송 기한을 날짜만 주면 서버가 `dispatch_due_at`에 그날 KST 23:59:59.999를 넣는다. 시각까지 주면 그 시각이다.
+**대상 차수는 상태로만 가른다.** `delivered_at`은 보지 않는다. 자체 출고도 같은 네 상태다.
+
+- `전달실패`는 전에 전달된 적이 있어 `delivered_at`이 남아 있어도 대상이다. 다시 보낼 것이기 때문이다(§22.7, §24.6).
+- 보내는 중(`전송중`·`사람확인대기`·`판매자발송대기`·`방확인대기`)은 대상이 아니다. 처음 보내는 것이든 다시 보내는 것이든 같다. 보내는 중은 할 일이 아니고(§24.6), `전송중`이 되면 이 할 일을 닫는다(§27.9). 그래서 `sent=false`인 보내는 중까지 넣는 §22.7의 "안 보낸 차수"보다 좁다.
+- `전달됨`·`무응답`·`확인완료`·`링크잠김`·`링크만료`·`취소됨`도 대상이 아니다.
+
+**발송 기한의 저장 규칙(R340).** 시각까지 온 기한은 초 아래를 버리고 저장한다. 23:59:59.999로 와도 23:59:59로 저장한다. 날짜만 온 기한은 그날 KST 23:59:59.999다. 그래서 23:59:59.999만 날짜만 온 것이다. 형식을 담는 열은 따로 두지 않는다.
+
+`order_items`의 CHECK `order_item_dispatch_due`가 이 규칙을 지킨다(T277-209). 비어 있거나, 초 아래가 0이거나, KST 23:59:59.999가 아니면 INSERT와 UPDATE 모두 23514다. `infinity`와 `-infinity`도 23514다.
+
+```sql
+CHECK (dispatch_due_at IS NULL OR (isfinite(dispatch_due_at)
+  AND (date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') = dispatch_due_at AT TIME ZONE 'Asia/Seoul'
+    OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time = '23:59:59.999')))
+```
+
+- KST로 바꾼 뒤 견주므로 세션 시간대가 달라도 결과가 같다. UTC 23:59:59.999는 KST로 다음 날 08:59:59.999라 거부한다.
+- 무한대는 초 아래를 버려도 자기 자신이라 `isfinite`가 없으면 통과한다.
+- 이 CHECK는 서버가 초 아래를 버리는 것을 대신하지 않는다. 시각까지 온 23:59:59.999를 그대로 넣으면 저장되고 날짜만 온 것으로 읽힌다. 수집 서버가 먼저 버려야 한다.
+- 기존 행의 검증은 파일을 나눴다. 첫 파일(`20261224075000`)은 `NOT VALID`로 더해 새로 쓰는 행만 막고, 둘째 파일(`20261224075100`)이 기존 행을 훑는다. 한 번에 더하면 훑는 동안 ACCESS EXCLUSIVE로 읽기까지 막는다. 둘째 파일의 잠금은 SHARE UPDATE EXCLUSIVE라 읽기와 쓰기를 막지 않는다.
+- 규칙에 어긋난 옛 행이 있으면 둘째 파일이 23514로 실패한다. 첫 파일은 적용된 채 남고, 그동안 어긋난 행은 다른 칸을 고치는 UPDATE도 거부된다. 적용하기 전에 아래로 찾아 고친다. 지금은 이 열에 쓰는 코드가 없어 0건이어야 한다.
+
+```sql
+SELECT id, dispatch_due_at FROM order_items
+WHERE NOT (isfinite(dispatch_due_at)
+  AND (date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') = dispatch_due_at AT TIME ZONE 'Asia/Seoul'
+    OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time = '23:59:59.999'))
+```
+
+판매자마다 RLS가 걸리므로 owner(`sellerorder_owner`)로 실행한다.
 
 **"기다리기".** `order_items.dispatch_wait_chosen_at?`에 고른 때를 한 번 남긴다. 그 발주서의 대상 주문 모두에 넣는다. 바꾸거나 지우면 23514다. 새 주문을 만들 때 넣어도 23514다. 누른 사람은 예외의 해결 사건에 남는다. 설정이 바뀌어 더 늦어져도 다시 묻지 않는다.
 
@@ -6469,6 +6595,8 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 - 예외 목록과 건수처럼 `exceptions`를 바로 읽는 곳도 같은 규칙으로 합친다. 이것은 DB가 막지 못한다. 서버에 읽는 함수를 하나만 둔다.
 - T277-184가 `so_read_snapshot_guard`에 규칙 하나를 더한다. `dispatch_after_due`를 근거로 하는 줄은 그 차수가 대상이고 `발주·상품`이며 긴급이어야 한다. 아니면 23514다.
 - 자체 출고의 예외 줄은 T277-159(PR #211)가 저장을 허용한다. T277-159 전의 DB는 23514로 거부한다.
+
+홈 스냅샷에서 발주서마다 가장 이른 기한과 초과 주문 수를 고정하는 자리는 `read_snapshot_dispatches`의 두 열이다(§24.10).
 
 보낼 발주로 남은 발주서가 언제 긴급으로 돌아가는지와 "기다리기" 버튼을 숨기는 때는 읽을 때 정한다(R298 2번). 저장할 것은 없다.
 
@@ -6888,7 +7016,7 @@ WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_cou
 
 이미 셌거나 오늘의 안내가 아니면 0행이고 아무것도 바꾸지 않는다. 두 기기가 함께 세도 먼저 저장한 값이 남는다.
 
-**차수와 송장의 전이를 쓰는 기능은 아직 없다.** `packages/server`와 `apps/worker`에는 이 전이를 부르거나 `purchase_orders`·`shipments`에 쓰는 코드가 없다. 다만 모든 전이가 함께 쓸 공통 함수(`packages/server/src/state-changes.ts`의 `StateChanges.transition`)는 이미 있고, 지금은 시험만 부른다. 이 함수는 요청 문맥의 행위자를 모든 전이에 그대로 적고, 그 행위자의 타입에는 `system`이 없다. 그대로 쓰면 §28.8의 6번을 지킬 수 없다. 쓰기로 한 계약은 §5.3·§5.4(전이), §19.9·§19.26.2(거래 연결로 보내기), §24.2(차수의 고정 값), §19.29.2(송장 출처)다. 그 구현이 §28.8의 값대로 적어야 숫자가 맞다.
+**차수와 송장의 전이를 쓰는 기능은 아직 없다.** `packages/server`와 `apps/worker`에는 이 전이를 부르거나 `purchase_orders`·`shipments`에 쓰는 코드가 없다. 다만 모든 전이가 함께 쓸 공통 함수(`packages/server/src/state-changes.ts`의 `StateChanges`)는 이미 있고, 지금은 시험만 부른다. `transition`은 문맥의 행위자를 그대로 적는다. 시스템이 한 전이는 두 길로 `system`을 적는다(T277-207). 사람의 요청을 처리하는 중이면 `transitionAsSystem`을 부른다. 요청한 사람의 문맥은 그대로 두고 그 전이의 행위자만 `system`이 된다. 사람의 요청이 없으면 `TenantTransactions.runSystem`(`transaction.ts`)으로 연 문맥에서 `transition`을 부른다. 사람 요청 중에 `transition`을 부르면 그 사람이 적혀 §28.8의 6번을 어긴다. 어느 쪽을 부를지는 쓰는 기능이 정하며 공통 함수가 막지 않는다. 쓰기로 한 계약은 §5.3·§5.4(전이), §19.9·§19.26.2(거래 연결로 보내기), §24.2(차수의 고정 값), §19.29.2(송장 출처)다. 그 구현이 §28.8의 값대로 적어야 숫자가 맞다.
 
 ### 28.5 숫자를 저장하는 까닭
 
