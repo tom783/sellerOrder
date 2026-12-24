@@ -62,6 +62,24 @@ export function pendingDispatchUrgentAt(scheduledAt: Date, orders: readonly { de
   return new Date(earliest);
 }
 
+/** R337/R340: all inputs are values frozen in the same home snapshot. */
+export function dispatchAttention(scheduledAt: Date, earliestDeadline: Date | null, lateOrderCount: number | null, asOf: Date) {
+  if (lateOrderCount === null) return undefined;
+  if (!Number.isSafeInteger(lateOrderCount) || lateOrderCount < 0 || !Number.isFinite(scheduledAt.getTime()) || !Number.isFinite(asOf.getTime())
+    || earliestDeadline !== null && !Number.isFinite(earliestDeadline.getTime())
+    || lateOrderCount > 0 && earliestDeadline === null || lateOrderCount === 0 && earliestDeadline !== null && earliestDeadline < scheduledAt) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+  const local = earliestDeadline === null ? null : new Date(earliestDeadline.getTime() + 9 * 60 * 60_000).toISOString();
+  const dateOnly = local?.endsWith("T23:59:59.999Z") ?? false;
+  const deadlineAt = earliestDeadline === null ? Infinity : deadlineUrgentAt(earliestDeadline, dateOnly).getTime();
+  const scheduleAt = scheduledAt.getTime() - 30 * 60_000;
+  const reason = lateOrderCount > 0 || deadlineAt <= asOf.getTime() && deadlineAt <= scheduleAt ? "shipping_deadline" as const
+    : scheduleAt <= asOf.getTime() ? "dispatch_schedule" as const : "none" as const;
+  return { taskKind: lateOrderCount > 0 ? "dispatch_after_due" as const : null, scheduledAt: scheduledAt.toISOString(), urgentReason: reason,
+    earliestDeadline: reason === "shipping_deadline" && earliestDeadline && local ? { precision: dateOnly ? "date" as const : "datetime" as const,
+      date: local.slice(0, 10), at: dateOnly ? null : earliestDeadline.toISOString() } : null,
+    lateOrderCount, canWait: false, urgentAgainAt: null };
+}
+
 /** Fold only after selection and search; counts describe the whole selection. */
 export function foldHomeDispatchRows(facts: readonly HomeDispatchRowFact[], filter: Filter, complete: boolean, expand: boolean, selectedBatchId?: string) {
   if (new Set(facts.map(fact => fact.dispatch.id)).size !== facts.length || facts.some(fact => !["overdue", "today"].includes(fact.dispatch.group))) throw new ApiError("TEMPORARILY_UNAVAILABLE");

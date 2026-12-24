@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldHomeDispatchRows, pendingDispatchUrgentAt, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { dispatchAttention, foldHomeDispatchRows, pendingDispatchUrgentAt, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 import { dispatchPage, taskPage } from "../test/fixtures/home-filter.ts";
 import { known, asOf } from "../test/fixtures/work-read.ts";
 import { homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
@@ -106,5 +106,26 @@ describe("보낼 발주 긴급 시각", () => {
     const deadline = new Date("2026-12-24T11:00:00+09:00");
     expect(pendingDispatchUrgentAt(scheduled, [{ deadline: null, dateOnly: false }]).toISOString()).toBe(new Date("2026-12-24T13:30:00+09:00").toISOString());
     expect(pendingDispatchUrgentAt(scheduled, [{ deadline, dateOnly: false }]).toISOString()).toBe(new Date("2026-12-23T15:00:00+09:00").toISOString());
+  });
+});
+
+describe("고정된 발주 긴급 상세", () => {
+  const scheduled = new Date("2026-12-25T10:00:00+09:00"), asOf = new Date("2026-12-24T10:00:00+09:00");
+  it("기한 미상의 옛 snapshot은 상세를 생략하고 확인된 0은 유지한다", () => {
+    expect(dispatchAttention(scheduled, null, null, asOf)).toBeUndefined();
+    expect(dispatchAttention(scheduled, null, 0, asOf)).toMatchObject({ lateOrderCount: 0, taskKind: null, urgentReason: "none", canWait: false, urgentAgainAt: null });
+    expect(() => dispatchAttention(scheduled, null, 1, asOf)).toThrow();
+  });
+  it("날짜 전용과 시각 명시의 KST 마지막 초를 분리한다", () => {
+    const date = new Date("2026-12-24T23:59:59.999+09:00"), datetime = new Date("2026-12-24T23:59:59.000+09:00");
+    expect(dispatchAttention(scheduled, date, 1, asOf)).toMatchObject({ urgentReason: "shipping_deadline", taskKind: "dispatch_after_due",
+      earliestDeadline: { precision: "date", date: "2026-12-24", at: null }, lateOrderCount: 1 });
+    expect(dispatchAttention(scheduled, datetime, 1, asOf)).toMatchObject({ urgentReason: "shipping_deadline", earliestDeadline: { precision: "datetime", date: "2026-12-24", at: datetime.toISOString() } });
+  });
+  it("이미 지난 발주 30분 전과 기한 기준을 snapshot 시각으로 판정한다", () => {
+    const before = new Date("2026-12-25T09:29:59+09:00"), after = new Date("2026-12-25T09:30:00+09:00");
+    expect(dispatchAttention(scheduled, null, 0, before)!.urgentReason).toBe("none");
+    expect(dispatchAttention(scheduled, null, 0, after)!.urgentReason).toBe("dispatch_schedule");
+    expect(dispatchAttention(scheduled, new Date("2026-12-25T18:00:00+09:00"), 0, after)!.urgentReason).toBe("dispatch_schedule");
   });
 });

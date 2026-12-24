@@ -166,7 +166,8 @@ try {
   try {
     console.log(JSON.stringify({ scenario, spec, options: twoOptions ? spec.products * 2 : spec.products, items: itemCount, postgres: (await pg.setup.query("SHOW server_version")).rows[0].server_version, node: process.version, cpu: cpus()[0]?.model, memory: totalmem(), load: loadavg() }));
     for (let i = 1; i <= 5; i++) {
-      const targets = baselineHttp ? (i % 2 ? [["main", baselineHttp], ["pr", http]] as const : [["pr", http], ["main", baselineHttp]] as const) : [["pr", http]] as const;
+      const mainFirst = (i % 2 === 1) !== (process.env.BENCH_PR_FIRST === "1");
+      const targets = baselineHttp ? (mainFirst ? [["main", baselineHttp], ["pr", http]] as const : [["pr", http], ["main", baselineHttp]] as const) : [["pr", http]] as const;
       for (const [version, endpoint] of targets) {
         const start = performance.now();
         try {
