@@ -111,7 +111,7 @@ R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 �
 ## 호환성 조사와 배포 선행 조건
 
 - 기존 `FulfillmentSettings.scheduleTimes`는 요일이 없는 시각 목록이고 `packages/server/src/read-source.ts`, `read-provider.ts` 및 현재 응답 fixture가 소비한다. 같은 이름에 요일별 규칙을 넣거나 일곱 요일을 임의로 평탄화해 편집값으로 되돌리면 정보가 손실된다. 기존에 매일 적용하던 시각은 일곱 요일이 켜진 동일 시각으로 해석한다. 구 `scheduleTimes`는 변경하지 않고 요일이 모두 같은 일정에 한해 기존 표현을 유지한다. 요일이나 비활성 값이 다른 새 일정은 이 배열로 왕복할 수 없으므로 구 읽기·쓰기 소비자와 배포된 외부 소비자 확인 및 신규 계약 전환 전에는 해당 입력과 저장을 개방하지 않는다. 구 필드를 새 편집값으로 역변환하거나 임의 평탄화하지 않는다. 기존 `ScheduleSettings.defaultTimes`는 상품의 첫 설정 제안이고 현재 일정을 덮어쓰는 값이 아니다.
-- `apps/web/app/_shell/home-api.ts`는 `taskKind`, `group`, `target.kind`를 닫힌 목록으로 검사하고 각 종류에 대상·기한 제약을 추가한다. 새 종류나 공급처 대상을 서버가 먼저 보내면 할 일 페이지 전체의 파싱이 실패한다. DB §22.9에 따라 호환 웹을 먼저 배포하고 새 종류를 읽을 수 있는 서버를 모두 배포한 뒤 새 값을 만드는 서버를 켠다. 롤백할 때는 새 값 생성을 먼저 끄고 마지막 snapshot의 유효 시간 900초가 지난 뒤 잔존 값을 확인하고 서버와 웹을 되돌린다. 이 PR은 웹 구현이나 배포를 수행하지 않는다.
+- (T277-146에서 고침: 지금 웹은 모르는 `taskKind`나 `group`이 든 줄만 지원하지 않는 줄로 읽고 페이지의 나머지 줄은 그대로 읽는다. 아래 문장은 그 처리가 들어가기 전의 기록이다.) `apps/web/app/_shell/home-api.ts`는 `taskKind`, `group`, `target.kind`를 닫힌 목록으로 검사하고 각 종류에 대상·기한 제약을 추가한다. 새 종류나 공급처 대상을 서버가 먼저 보내면 할 일 페이지 전체의 파싱이 실패한다. DB §22.9에 따라 호환 웹을 먼저 배포하고 새 종류를 읽을 수 있는 서버를 모두 배포한 뒤 새 값을 만드는 서버를 켠다. 롤백할 때는 새 값 생성을 먼저 끄고 마지막 snapshot의 유효 시간 900초가 지난 뒤 잔존 값을 확인하고 서버와 웹을 되돌린다. 이 PR은 웹 구현이나 배포를 수행하지 않는다.
 - 홈의 전체 할 일 아래 줄은 상품·발주·연결로 계산하며, 보낼 발주로 세는 발주서와 기한 초과 예외를 이중 계산하지 않는다. 기존 `HomeCategoryCounts`의 발주·상품·송장·연결·클레임 분류와 새 아래 줄은 같은 이름으로 덮어쓰지 않는다. #213 병합판의 보낼 발주 snapshot과 발주서 줄을 기준으로 한다. R325 두 집계의 값 생산은 T277-132의 PR #239에서 맡고 이 계약이 먼저 병합된다.
 
 # T277-187 자리를 비운 동안의 안내
@@ -1457,7 +1457,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | markBatchDelivered | X-Expected-Revision | TRN-PO-17 전달실패→전달됨 | 미가입 또는 연결이 끊긴 차수의 manual_file을 허용한다. 같은 판매자·차수·현재 파일 판의 다운로드 감사 기록을 확인하고 판매자 직접 전달 표시를 기록한다. 전달 이력이 없고 현재 판의 주문이 발주대기이며 취소 감지됨이면 전달 표시를 막고 이미 전했는지 묻는다. 다운로드만으로는 전이하지 않으며 이후 확인완료 경계는 유지한다(SCN-PO-07). |
 | confirmKakaoRoom | X-Expected-Revision | TRN-PO-21 방확인대기→전달됨; TRN-PO-22 방확인대기→판매자발송대기 | 현재 시도의 방확인대기만. 확인은 비교용 방 ID 갱신, 재전송은 잘못 보낸 이력 보존. 방 이름을 추측하지 않는다. |
 | syncClaim | X-Expected-Revision | TRN-CAN-09 판매처처리가능→취소완료; TRN-CAN-10 출고됨→취소거부됨; TRN-CAN-17 감지됨→고객철회됨; TRN-CAN-18 판매처처리가능→고객철회됨; TRN-CAN-19 출고확인중→고객철회됨; TRN-RET-05 판매처처리대기→처리완료; TRN-RET-06 판매처처리대기→재발송대기; TRN-RET-07 재발송대기→처리완료; TRN-RET-09 판매처처리대기→거부완료 | 상품주문 단건·묶음 상세 읽기, 목록 재폴링 아님. 같은 상품주문 60초 하한은 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 조회 반영 전 상태 유지. 교환은원 주문/클레임 연계 확인, 자체/판매처 재발송 중복은 자동 발주 차단. |
-| recordClaimSupplierFact | X-Expected-Revision | TRN-CAN-07 판매자확인필요→판매처처리가능; TRN-CAN-08 판매자확인필요→출고됨; TRN-CAN-25 출고확인중→판매처처리가능; TRN-CAN-26 출고확인중→출고됨; TRN-RET-02 회수진행→검수대기; TRN-RET-19 회수진행→판매처처리대기; TRN-RET-08 재발송대기→판매처처리대기 | 이미 출고는 송장, 검수 이상은 사진 필수. 공급사 불응 직접 확인/카톡 공급처 답 기록과 출처 구분. 판매처 승인/거부를 대신하지 않는다. |
+| recordClaimSupplierFact | X-Expected-Revision | TRN-CAN-07 판매자확인필요→판매처처리가능; TRN-CAN-08 판매자확인필요→출고됨; TRN-CAN-29 판매자확인필요→취소완료; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-28 출고중지됨→이행중단; TRN-ORD-31 송장수령→이행중단; TRN-CAN-25 출고확인중→판매처처리가능; TRN-CAN-26 출고확인중→출고됨; TRN-RET-02 회수진행→검수대기; TRN-RET-19 회수진행→판매처처리대기; TRN-RET-08 재발송대기→판매처처리대기 | 이미 출고는 송장, 검수 이상은 사진 필수. 공급사 불응 직접 확인/카톡 공급처 답 기록과 출처 구분. 판매처 승인/거부를 대신하지 않는다. 판매자확인필요에서 답한 취소 물음의 전이 묶음은 [§20](#20-자체-출고-할-일과-취소-물음의-답-t277-146)을 따른다. |
 | prepareClaimMessage | X-Expected-Revision | [폐기된 이력: 현재 경로 없음] 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. | 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. |
 | markClaimMessageSent | X-Expected-Revision | [폐기된 이력: 현재 경로 없음] TRN-CAN-24 판매자전달대기→출고확인중; TRN-RET-18 판매자회수안내대기→회수진행 | 판매자전달대기/판매자회수안내대기에서 현재 공유 시도만. 방 식별/전달을 서버 확인했다고 과장하지 않는다. 회수 철회 안내는 종료 상태 바꾸지 않고 감사만. |
 | recordReturnHandling | X-Expected-Revision | TRN-CAN-22 출고됨→출고후취소확인 | 이미 판매처 취소 완료+출고됨의 판매자 수동 사실만. 송장을 판매처에 반영하지 않는다. |
@@ -2162,6 +2162,7 @@ OpenAPI가 유일한 생성 원본이다. `pnpm api:web-types`는 기존 파일�
 | 처리 줄 | 정본 키와 기존 DB 근거 | 세지 않는 중복 |
 | --- | --- | --- |
 | 상품 연결로 풀리는 줄 | DB §3.2/Q03과 기존 `ListingConnectionIdentity`: 같은 seller/source, 외부 ID 있음은 외부ID+옵션 원문, 외부 ID 없음은 상품명+옵션 원문. 두 영역 분리·trim/NFC/대소문자/유사도 비교 없음 | 같은 줄의 여러 listing, 영향 주문5개, 개별 매칭 예외. 저장행 UUID/승인 parent UUID로 분할하지 않음 |
+| 직접 출고 · 송장 입력 필요 | 자체 출고 상품주문 하나(`target.kind=order_item`). 정한 값은 [§20](#20-자체-출고-할-일과-취소-물음의-답-t277-146) | 같은 발주서에 든 다른 주문과 묶지 않음. 상품이 같아도 주문마다 한 건 |
 | 주문별 송장·클레임·양식 입력 | 현재 처리 화면의 action과 해당 주문/클레임 등 정본 처리 대상. `exception_targets→order_items`, typed 원인 및 기존 업무 root 참조 | 같은 처리 줄을 설명하는 반복 근거·양식 누락 칸 여러 개. 주문이 다르거나 별도 처리 action이면 별도 줄 |
 | 판매처 연결·실행기 등 | 해당 처리 action과 현재 seller의 connection/device 등 정본 처리 대상 | 영향 상품/주문 수. collection_delayed는 기존 connection/readKind scope도 보존하며 다른 읽기 종류를 임의 병합하지 않음 |
 
@@ -2231,7 +2232,7 @@ R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에
 
 R323: 서버는 이번 확인을 끝낸 뒤 `complete` 또는 `failed`만 응답한다. 분류하지 못한 근거나 일부 자료 미확인은 `failed`이며 `taskCoverage=partial`, 전체·먼저·남은 수는 null이다. 이번에 확인한 줄과 그 확인 시각만 제공한다. 분류하지 못한 근거의 종류·내부 ID·건수는 구매자 정보 없이 서버 기록에 남긴다. 다시 확인하기는 `homeSnapshot` 없는 `GET getHomeSummary`를 새로 요청하며, 요청 중의 `checking`은 웹에서만 표시한다. 요청이 실패하면 확인하지 못함으로 표시하고 이전 줄을 처리하지 못하게 한다.
 
-새 공급자는 상품 관련 또는 미연결 판매인 `HomeTask`에 `group`을 제공한다. 스냅샷의 relation·category·action_key·derived_on_read·urgent·due_at만으로 처음 맞는 규칙을 사용한다. 상품과 무관하면 묶음이 없다. 클레임 종류 또는 supplier_resolution·inventory_out_of_stock은 `stock_claim`이며, 읽기에서 판정한 send_batch는 `pending_dispatch`다. 비파생 send_batch와 나머지 지원 action은 긴급하고 due_at이 있으면 `shipping_deadline`, 긴급하지만 due_at이 없거나 지원하지 않는 action은 미분류다. 긴급이 아닌 mapping·mapping_missing_fields·order_preparation·supplier_item_name_missing·supply_connection_removed·supply_product_reconfirmation·inventory_low_stock·inventory_discrepancy·inventory_reconfirmation은 `connection_inventory`, batch_confirmation·kakao_delivery_confirmation·supplier_upload_manual·template_input·tracking_input·tracking_confirmation은 `other`다. 표시 순서는 shipping_deadline → pending_dispatch → stock_claim → connection_inventory → other다. 묶음 안은 긴급 먼저, 최근 30일 판매 금액 내림차순(미상 마지막), 이름순이다. 발주 밖 일의 긴급 원인은 따로 구분하지 않는다. 미분류는 확인 실패로 다루며 현재 열린 예외로 기존 snapshot의 묶음을 다시 계산하지 않는다.
+새 공급자는 상품 관련 또는 미연결 판매인 `HomeTask`에 `group`을 제공한다. 스냅샷의 relation·category·action_key·derived_on_read·urgent·due_at만으로 처음 맞는 규칙을 사용한다. 상품과 무관하면 묶음이 없다. 클레임 종류 또는 supplier_resolution·inventory_out_of_stock은 `stock_claim`이며, 읽기에서 판정한 send_batch는 `pending_dispatch`다. 비파생 send_batch와 나머지 지원 action은 긴급하고 due_at이 있으면 `shipping_deadline`, 긴급하지만 due_at이 없거나 지원하지 않는 action은 미분류다. 긴급이 아닌 mapping·mapping_missing_fields·order_preparation·supplier_item_name_missing·supply_connection_removed·supply_product_reconfirmation·inventory_low_stock·inventory_discrepancy·inventory_reconfirmation은 `connection_inventory`, batch_confirmation·kakao_delivery_confirmation·supplier_upload_manual·template_input·tracking_input·tracking_confirmation·self_ship_tracking_required는 `other`다. 표시 순서는 shipping_deadline → pending_dispatch → stock_claim → connection_inventory → other다. 묶음 안은 긴급 먼저, 최근 30일 판매 금액 내림차순(미상 마지막), 이름순이다. 발주 밖 일의 긴급 원인은 따로 구분하지 않는다. 미분류는 확인 실패로 다루며 현재 열린 예외로 기존 snapshot의 묶음을 다시 계산하지 않는다.
 
 호환 웹을 먼저 배포하고, 새 할 일 종류를 읽을 수 있는 서버가 모두 반영된 뒤 새 종류 쓰기를 켠다. 현재 웹은 rows를 즉시 요청하며 새 서버에서는 rows를 표시하고 구 서버가 400을 반환하면 기존 상품 목록을 표시한다. 900초 대기 뒤 노출을 강제하는 스위치는 없으므로 혼재 중 화면 차이가 생긴다(DB.md §22.9).
 
@@ -2327,6 +2328,84 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 **미정과 선행:** R237의 파일 수신 전 0건 시스템 취소, 판매처 취소 거부 때 물음 종료, 이미 전한 뒤 출고 중지 안내 전 고객 철회, 물음 중 공급처 연결 후 재전송, 새 파일의 받는 사람 주소 원천은 임의 확정하지 않는다. 파일 판·잠금·감사 및 허용 전이는 T277-156 DB.md 병합판 `cfeb07a` §23을 기준으로 했다. 연결 상태에서 게시가 최종 실패한 차수의 직접 전달 허용 여부와 받은 파일의 발주대기 주문에 반품·교환이 감지된 경우는 별도 기획 확인 전 미정이다. `read-home.ts`·`read-dashboard.ts`의 집계 변경은 후속 서버 구현, DB 함수 변경과 PG17 검증은 T277-157에 인계한다. T277-157 구현과 후속 기획 반영 뒤 다시 검증한다. 이 문서는 서버 구현·DB migration·실제 파일 제공이나 경합 검증을 뜻하지 않는다.
 
 `getFileContent`: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. `getBatchPreview`의 미리보기는 기존대로 이 경로로 내려받는다(DB §23.3). `resolveBatchHandoffCancellation`의 잘못된 decision은 422 VALIDATION_FAILED다.
+
+## 20. 자체 출고 할 일과 취소 물음의 답 (T277-146)
+
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-008·BR-014, TRN-PO-30, TRN-ORD-37~39, TRN-CAN-28~30, SCN-ORD-20·21, SCN-CAN-17~20, SCN-PO-19와 저장 계약 [DB.md §24](DB.md)·§26.3. 기계가 읽는 원본은 openapi의 `x-self-ship-task-contract`와 `recordClaimSupplierFact`의 `x-fact-transition-cases`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+
+### 할 일 "직접 출고 · 송장 입력 필요"
+
+자체 출고 상품주문 하나가 할 일 한 건이다. 한 발주서에 주문이 9건이면 9건이다.
+
+| 칸 | 값 |
+| --- | --- |
+| `HomeTask.taskKind`, `processingAction`, `Exception.kind` | `self_ship_tracking_required`. 셋이 같은 값이다 |
+| 종류(`category`) | 송장 |
+| 대상 | `target.kind=order_item`, `Exception.causeType=order_item`과 그 상품주문 ID |
+| 상품 | 그 주문의 상품과 판매 옵션 하나. `affectedCount=1` |
+| `dueAt` | 판매처 발송 기한. 기한이 바뀌면 `urgentAt`도 함께 다시 계산한다 |
+| 묶음(`group`) | 긴급이면 `shipping_deadline`(발송 마감 임박), 아니면 `other`(그 밖에 확인할 일) |
+| 처리 | `recordTracking`으로 송장을 넣는다 |
+
+**열려 있는 동안.** 지금 이행이 `공급사확인`이고 그 이행이 배정된 차수의 `purchase_orders.channel_snapshot`이 `self`인 동안만 열린다.
+
+| 전이 | 할 일 |
+| --- | --- |
+| TRN-ORD-37 발주대기 → 공급사확인(TRN-PO-30과 함께) | 재확인을 통과해 처음 연다 |
+| TRN-ORD-38 출고중지요청 → 공급사확인, TRN-ORD-39 출고중지됨 → 공급사확인 | 취소 요청이 철회되거나 거부가 확정돼 다시 연다 |
+| TRN-ORD-40 공급사불가 → 공급사확인 | 품절로 적은 것을 "보낼 수 있어요"로 고쳐 다시 연다 |
+| TRN-ORD-11 공급사확인 → 송장수령 | 송장이 들어와 닫는다 |
+| TRN-ORD-13 공급사확인 → 출고중지요청(TRN-CAN-28과 함께) | 닫고 취소 물음 한 건만 남긴다 |
+| TRN-ORD-17 공급사확인 → 공급사불가 | 닫고 품절 할 일로 바꾼다 |
+
+이행 전이와 할 일을 여닫는 것은 한 transaction이다. 닫을 때 예외는 `자동해소됨`이 된다.
+
+**자체 출고인지 가르는 값.** 차수를 만들 때 고정한 `channel_snapshot`만 본다. 공급처 카드의 지금 종류(`suppliers.kind`)나 전송 방식(`mode_snapshot`)으로 가르지 않는다. 카드를 나중에 바꿔도 이미 만든 차수의 할 일은 생기거나 사라지지 않는다.
+
+**긴급.** BR-014의 표를 그대로 쓴다. 기한이 날짜만 있거나 한국 시간 18시 이후면 그날 15시, 12시부터 18시 전이면 그날 09시, 12시 전이면 전날 15시부터다. 이미 지난 뒤에 알면 바로 긴급이다. 판매처 발송 기한을 모르는 주문은 `dueAt`과 `urgentAt`이 모두 null이고 긴급으로 올리지 않으며 남은 할 일로 센다. 서버는 `deadlineUrgentAt`을 쓰고 같은 계산을 새로 만들지 않는다.
+
+**생기지 않는 것.** 자체 출고 차수는 `차수열림 → 전송전확인 → 확인완료`로 끝난다(보낼 주문이 없으면 `취소됨`). `Batch.channel=self`면 검토대기·전송중·전달됨·무응답 같은 상태와 `confirmationDueAt`, `deliveredAt`, `confirmedAt`, `deliveryEvidence`, `manualHandoff`, `deliveryPresentation`이 올 수 없다. 보낼 발주(`send_batch`), 공급사 무응답(`batch_confirmation`), 발주 파일 전달 필요, 전달 실패 할 일도 만들지 않는다. 발주 시각이 지나도 차수가 열려 있는 `dispatch_after_due`는 이 할 일과 다른 일이며 여기서 막지 않는다.
+
+### 저장 방식
+
+예외 한 행으로 저장한다. 읽을 때 계산하는 할 일(`derived_on_read`)로 만들지 않는다.
+
+| 저장 칸 | 값 |
+| --- | --- |
+| `exceptions.kind`, `category` | `self_ship_tracking_required`, `송장` |
+| `cause_domain`, `cause_id` | `order_item`, 그 상품주문 ID. 열린 행의 UNIQUE(`exception_open_cause`)가 상품주문 하나에 한 건을 지킨다 |
+| `exception_targets` | `order_item_id` 한 행 |
+| `due_at`, `urgent_at` | 위 긴급 규칙. 기한을 모르면 둘 다 NULL |
+| 홈 snapshot | `action_key=self_ship_tracking_required`, `target_kind=order_item`, `relation=product`, `derived_on_read=false`, `exception_ids`에 그 예외 |
+
+판매 줄(`order_items.listing_id`)은 쓰지 않는다. 상품은 `order_items.sale_option_id`로 찾으므로 판매 줄이 없는 직접·SNS 주문도 같은 방식으로 저장한다. 다시 열 때는 닫힌 행을 되살리지 않고 새 행을 만든다.
+
+### 취소 물음의 답
+
+송장을 넣기 전에 취소 요청이 오면 판매자에게 "출고하지 마세요 · 보냈는지 알려 주세요"를 묻는다(TRN-CAN-28). 답은 새 경로를 만들지 않고 기존 `recordClaimSupplierFact`가 `kind=stop`으로 받는다. `recordSupplierFact`는 클레임을 함께 옮기지 않으므로 이 물음의 답에 쓰지 않는다.
+
+| 버튼 | 요청 | 판매처가 취소를 완료하지 않음 | 판매처가 이미 취소를 완료함 |
+| --- | --- | --- | --- |
+| 아직 안 보냈어요 | `stopResult=중지함` | TRN-CAN-07, TRN-ORD-14 → 판매처에서 승인할 일 | TRN-CAN-29, TRN-ORD-14, TRN-ORD-28 → 끝 |
+| 이미 보냈어요 | `stopResult=이미출고`, `tracking` 필수 | TRN-CAN-08, TRN-ORD-15 → 판매처에서 거부할 일 | TRN-CAN-08, TRN-ORD-15, TRN-ORD-31 → 취소된 주문 출고 |
+
+- **어느 칸인지는 서버가 정한다.** 요청을 잠근 뒤 저장된 판매처 상태로 가른다. 화면은 판매처 상태나 전이를 보내지 않고, 보내면 거부한다. 화면은 응답 `Claim.cancelState`로 다음 안내를 고른다.
+- 한 칸의 전이는 한 transaction이다. TRN-CAN-29만 저장하고 TRN-ORD-28을 빼면 DB가 23514로 거부한다.
+- 이행중단의 시각은 판매처가 준 취소 완료 시각이고, 없으면 취소 완료를 처음 확인한 수집 시각이다. `observedAt`이나 답을 받은 시각을 쓰지 않는다(DB.md §26.3).
+- 자체 출고는 판매자가 직접 답하므로 `note`에 빈 문자열을 보내도 된다. 공급사가 있는 주문의 중지함에는 확인 방법 메모가 필요하다.
+- `판매자확인필요`가 아니면 409 `INVALID_TRANSITION`, 화면이 본 판이 오래됐으면 412 `VERSION_CONFLICT`다. 같은 멱등키의 같은 요청은 효과를 한 번만 낸다.
+- 이 표는 연결된 공급사나 미가입 공급처의 주문이 `판매자확인필요`일 때도 같다.
+
+### 호환과 켜는 순서
+
+기존 필드, 필수 목록, 기존 할 일 종류의 조건은 바꾸지 않았다. 요청 모양(`SupplierFact`)과 응답 모양(`Claim`)도 그대로이고 `취소완료`는 전부터 있던 값이다.
+
+| 새 값을 모르는 쪽 | 받으면 |
+| --- | --- |
+| 지금 웹 | 새 `taskKind`가 든 줄만 지원하지 않는 줄로 읽는다. 같은 페이지의 다른 줄은 그대로 보인다 |
+| 지금 서버의 홈 읽기 | 새 예외 `kind`나 `action_key`를 분류하지 못해 확인 실패(부분 확인)로 답한다. 전체 건수가 null이 된다 |
+
+그래서 새 종류를 아는 웹 → 새 종류를 읽는 서버 → 예외를 만드는 서버 순으로 켠다. 되돌릴 때는 만드는 쪽을 먼저 끄고, 열린 예외와 마지막 홈 snapshot(900초)이 남지 않았는지 본 뒤 읽는 쪽을 되돌린다. 화면·operation 표의 SCR-01과 SCR-08에는 `recordTracking`과 `recordClaimSupplierFact`가 이미 있어 더할 것이 없다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
