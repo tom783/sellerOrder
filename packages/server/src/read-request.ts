@@ -9,6 +9,7 @@ export interface ReadQuery {
   q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
   sort?: ProductSort; from?: string; to?: string;
   filter?: "all" | "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+  view?: "tasks" | "rows"; expandDispatch?: boolean; selectedBatchId?: string;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readToken(value: string): string {
@@ -76,9 +77,11 @@ export const digest = (value: unknown): Buffer => createHash("sha256").update(JS
 /** The caller always supplies the current normalized request; a stored hash is never input. */
 export function readFingerprint(query: ReadQuery, salt: Buffer, scope: string | null, period: { from: string; to: string } | null, sort: ProductSort | null): Buffer {
   if (salt.byteLength !== 32) throw new ApiError("INVALID_CURSOR");
-  const canonical = JSON.stringify(["sellerOrder.read-request", 2, query.operation, scope, query.q ?? null,
+  const rows = query.operation === "listHomeTasks" && query.view === "rows";
+  const canonical = JSON.stringify([rows ? "sellerOrder.home-task-rows" : "sellerOrder.read-request", rows ? 1 : 2, query.operation, scope, query.q ?? null,
     period?.from ?? null, period?.to ?? null, query.salesChannel ?? null, query.groupBy ?? null, sort, query.homeFilter ?? null,
-    query.filter ?? null, query.scope ?? null, query.category ?? null]);
+    query.filter ?? (rows ? "all" : null), rows ? null : query.scope ?? null, query.category ?? null,
+    ...(rows ? ["rows", String(query.expandDispatch ?? false), query.selectedBatchId?.toLowerCase() ?? null] : [])]);
   return createHash("sha256").update("sellerOrder.read-request.v2", "utf8").update(Buffer.from([0])).update(salt).update(canonical, "utf8").digest();
 }
 export function kstPeriod(asOf: string): { from: string; to: string; timezone: "Asia/Seoul"; basis: "payment_confirmed_at" } {

@@ -44,3 +44,17 @@ R336·R337 통합 시나리오: 서로 다른 발송 기한을 가진 주문이 
 R339·R340 시험 후보: T277-209의 저장 제약이 적용된 뒤 KST 23:59:59.000은 datetime, 23:59:59.999는 date인지 첫·후속 페이지에서 확인한다. 옛 snapshot의 `late_order_count=NULL`은 상세를 생략하고 확인된 0으로 바꾸지 않는다. 해당 이관은 아직 합류하지 않아 실행하지 않았다.
 
 R337·R340 공통 상세 함수는 snapshot의 예정 시각·가장 이른 기한·초과 수·as_of만 입력으로 받게 준비했고, NULL 수 생략·확인0·KST 날짜/시각·긴급 경계·기다리기 미지원은 단위 시험했다. #241과 T277-209가 합류하기 전이므로 HTTP 응답에는 아직 연결하지 않았다.
+
+## R341 표시줄 cursor 조건
+
+| 입력 | 생략·기본값 | 허용 조합과 cursor 결합 |
+| --- | --- | --- |
+| view | tasks | tasks 명시와 생략은 같고 rows는 별도 지문이다. |
+| filter | 전체 | urgent·remaining_todos만 명시할 수 있고 all·빈 값은 400이다. |
+| q | 검색 없음 | rows만 허용하며 trim·NFC·소문자로 정규화하고 빈 값과 200자를 넘는 값은 400이다. |
+| scope·category | tasks의 scope는 all, category는 없음 | tasks에서만 허용하며 rows에 하나라도 있으면 400이다. |
+| expandDispatch | false | rows에서만 허용하며 true·false 문자열과 정규화한 값을 cursor에 결합한다. |
+| selectedBatchId | 없음 | rows에서만 허용하며 UUID를 소문자로 정규화해 cursor에 결합한다. |
+| homeSnapshot·cursor·limit | 새 snapshot·첫 페이지·50 | 동일 snapshot과 권한을 검증하고 limit은 1~100에서 변경할 수 있다. |
+
+기존 14칸 고정값과 R341의 17칸 고정값 둘을 단위 시험했다. 격리 PG에서 실제 HTTP가 발급한 기존 tasks cursor와 저장소가 발급한 rows cursor를 사용해 양방향 혼용, q·filter·펼침·선택 변경, 같은 rows 조건의 순번 재개, tasks 명시와 생략, 펼침 false와 생략, 만료 시 동일 조건 410·변경 조건 400을 검증했다. rows 요청 파서와 실제 HTTP 페이지는 아직 연결하지 않았으므로 같은 사례를 HTTP로 다시 검증해야 한다. rows가 아직 공급되지 않는 기존 서버에는 실제 발급된 구 rows cursor가 없다.

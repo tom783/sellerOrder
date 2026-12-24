@@ -12,6 +12,9 @@ import { seedCollectionDelay, advanceHomeConnection } from "./fixtures/home-read
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
 import { ReadProvider } from "../src/read-provider.ts";
+import { readQuery, type ReadQuery } from "../src/read-request.ts";
+import { OwnerSessions, ownerCredential } from "../src/auth.ts";
+import { inTenant } from "../src/transaction.ts";
 import { homeSummarySchema, homeTaskPageSchema, homeDispatchPageSchema, homeProductSalesPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
@@ -50,6 +53,54 @@ async function expire(token: string, seconds: number) {
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("R341 기존에 발급한 처리 줄 커서와 표시줄 커서의 요청 지문을 같은 PG 잠금 경로에서 구분한다", async () => {
+    const s = await summary();
+    const first = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&limit=1`);
+    expect(first.nextCursor).toBeTruthy();
+    const tasks = readQuery(new Request("https://seller.invalid/v1/home/tasks"), "listHomeTasks");
+    const rows: ReadQuery = { ...tasks, view: "rows", scope: undefined, q: "상품", expandDispatch: true,
+      selectedBatchId: "22222222-2222-4222-8222-222222222222", snapshot: s.snapshot };
+    const withContext = async <T>(run: (context: Parameters<Parameters<typeof inTenant>[3]>[0]) => Promise<T>) => pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const request = new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } });
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+      return inTenant(tx, principal.sellerId, principal.actor, run);
+    });
+    const select = (query: ReadQuery) => withContext(async context => {
+      const { facts, home } = await http.api.reads.current(context);
+      return http.api.reads.snapshots.select(context, facts, query, home);
+    });
+    const rowsCursor = await withContext(async context => {
+      const { facts, home } = await http.api.reads.current(context);
+      const selection = await http.api.reads.snapshots.select(context, facts, rows, home);
+      return http.api.reads.snapshots.cursor(context, selection, rows, 2);
+    });
+    const defaultRows = { ...rows, q: undefined, expandDispatch: undefined, selectedBatchId: undefined };
+    const defaultRowsCursor = await withContext(async context => {
+      const { facts, home } = await http.api.reads.current(context);
+      const selection = await http.api.reads.snapshots.select(context, facts, defaultRows, home);
+      return http.api.reads.snapshots.cursor(context, selection, defaultRows, 1);
+    });
+    const explicitFalseCursor = await withContext(async context => {
+      const { facts, home } = await http.api.reads.current(context);
+      const explicitFalse = { ...defaultRows, expandDispatch: false };
+      const selection = await http.api.reads.snapshots.select(context, facts, explicitFalse, home);
+      return http.api.reads.snapshots.cursor(context, selection, explicitFalse, 1);
+    });
+    expect((await select({ ...rows, cursor: rowsCursor })).after).toBe(2);
+    expect((await select({ ...defaultRows, expandDispatch: false, cursor: defaultRowsCursor })).after).toBe(1);
+    expect((await select({ ...defaultRows, cursor: explicitFalseCursor })).after).toBe(1);
+    expect((await select({ ...tasks, view: "tasks", cursor: first.nextCursor! })).after).toBe(1);
+    for (const query of [{ ...rows, cursor: first.nextCursor! }, { ...tasks, cursor: rowsCursor },
+      { ...rows, cursor: rowsCursor, q: "다른 상품" }, { ...rows, cursor: rowsCursor, filter: "urgent" as const },
+      { ...rows, cursor: rowsCursor, expandDispatch: false }, { ...rows, cursor: rowsCursor, selectedBatchId: undefined }]) {
+      await expect(select(query)).rejects.toMatchObject({ code: "INVALID_CURSOR" });
+    }
+    const httpCross = await get(`/home/tasks?cursor=${rowsCursor}`);
+    expect(httpCross.status).toBe(400); expect(await httpCross.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    await expire(rowsCursor, -1);
+    await expect(select({ ...rows, cursor: rowsCursor })).rejects.toMatchObject({ code: "CURSOR_EXPIRED" });
+    await expect(select({ ...rows, cursor: rowsCursor, expandDispatch: false })).rejects.toMatchObject({ code: "INVALID_CURSOR" });
+  });
   it("네 공개 라우트가 no-store·401·입력400과 최종 소비 계약을 지킨다", async () => {
     for (const [path, schema, schemaName] of [["/home/summary", homeSummarySchema, "HomeSummary"], ["/home/tasks?filter=urgent", homeTaskPageSchema, "HomeTaskPage"], ["/home/dispatches", homeDispatchPageSchema, "HomeDispatchPage"], ["/home/product-sales", homeProductSalesPageSchema, "HomeProductSalesPage"]] as const) {
       const r = await get(path); expect(r.status).toBe(200); expect(r.headers.get("cache-control")).toBe("no-store"); const value = await r.json(); expect(schema.safeParse(value).success).toBe(true);
