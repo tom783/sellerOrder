@@ -140,14 +140,18 @@ try {
   await deny("남의 이름으로 판 만들기", mine, { code: "42501" }, db => insert(db, "batch_handoff_files", { seller_id: theirs.seller, batch_id: theirs.batch, file_no: 2, prior_file_id: foreign.id, asset_id: foreign.asset_id }));
   await deny("대표가 아닌 사람의 받은 기록", mine, { code: "23503", constraint: "handoff_download_owner" }, async db => insert(db, "batch_handoff_downloads", { seller_id: mine.seller, batch_id: mine.batch, file_id: (await h.current(db, mine)).id, downloaded_by: theirs.user }));
   const fresh = await make(2); await deny("남의 파일로 판 만들기", fresh, { code: "23514", by: "so_handoff_download_guard" }, db => h.addFile(db, fresh, [], { asset_id: foreign.asset_id }));
-  await deny("남의 배정 풀기", mine, { by: "so_release_ended_assignment" }, db => db.query("SELECT so_release_ended_assignment($1,$2)", [theirs.batch, theirs.items[0]!.item]));
+  // 남의 줄은 끝났고 배정만 남은 상태다. 줄이 끝나지 않아서가 아니라 남의 것이라서 거부되는지 본다. 주인은 같은 배정을 풀 수 있다.
+  const releaseTheirs = (db: Parameters<typeof h.now>[0]) => db.query("SELECT so_release_ended_assignment($1,$2)", [theirs.batch, theirs.items[0]!.item]), held = () => count("po_assignments a JOIN po_lines l ON l.id=a.line_id AND l.ended_at IS NOT NULL WHERE a.batch_id=$1 AND a.order_item_id=$2", [theirs.batch, theirs.items[0]!.item]);
+  await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await root.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [theirs.items[0]!.line]); await root.query("COMMIT"); assert.equal(await held(), 1);
+  await deny("남의 끝난 줄의 배정 풀기", mine, { code: "23514", by: "so_release_ended_assignment", message: "끝난 줄의 배정 없음" }, releaseTheirs); assert.equal(await held(), 1);
+  await run(theirs, releaseTheirs); assert.equal(await held(), 0);
   await deny("배정 직접 지우기", mine, { code: "42501" }, db => db.query("DELETE FROM po_assignments WHERE batch_id=$1", [mine.batch]));
   await deny("안 끝난 줄의 배정 풀기", mine, { by: "so_release_ended_assignment", message: "끝난 줄의 배정 없음" }, db => db.query("SELECT so_release_ended_assignment($1,$2)", [mine.batch, mine.items[0]!.item]));
   assert.deepEqual((await root.query("SELECT p.proname FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND has_function_privilege('sellerorder_app',p.oid,'EXECUTE') AND (p.proname LIKE 'so\\_handoff\\_%' OR p.proname LIKE 'so\\_confirmation\\_%' OR p.proname IN ('so_batch_answer_counts','so_release_ended_assignment')) ORDER BY 1")).rows.map(r => r.proname), ["so_batch_answer_counts", "so_confirmation_due_at", "so_confirmation_started_at", "so_release_ended_assignment"]);
   assert.equal(await count("pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.prosecdef AND (p.proname LIKE 'so\\_handoff\\_%' OR p.proname LIKE 'so\\_confirmation\\_%' OR p.proname='so_release_ended_assignment') AND NOT coalesce(p.proconfig::text LIKE '%search_path=pg_catalog, public, pg_temp%',false)"), 0);
   ok("MH09 다른 판매자의 판·기록·배정은 보이지도 바뀌지도 않음. 앱이 부르는 새 함수는 넷");
 
-  // MH10 보존: 원본 파기 뒤 판과 기록은 남고 다시 받지 못한다. 5년 파기는 함께 지운다
+  // MH10 보존: 원본 파기 뒤 판과 기록은 남고 다시 받지 못한다. 판이 하나인 차수의 5년 파기는 함께 지운다(판이 둘 이상일 때는 DB.md §23.10, T277-213)
   const k = await make(2, { bare: true }); await run(k, db => h.download(db, k)); const kept = await h.current(root, k); await run(k, db => h.mark(db, k));
   await root.query("BEGIN; SET LOCAL session_replication_role=replica"); for (const i of k.items) await root.query("UPDATE order_items SET retention_base_at=now()-interval '6 years',record_purge_due_at=so_retention_five_years(now()-interval '6 years'),retention_basis='[]' WHERE id=$1", [i.item]); await root.query("COMMIT");
   // 객체 단계를 여는 앞부분(개인정보 삭제와 기한 고정)은 verify-retention이 본다. 여기서는 기한 고정만 두고 객체 단계를 실제 함수로 끝낸다.
@@ -156,7 +160,7 @@ try {
   await deny("원본이 파기된 판 다시 받기", k, { by: "so_handoff_download_guard", constraint: "handoff_file_expired" }, db => h.again(db, k, kept.id));
   await root.query("BEGIN"); await templateContext(root, k, "sellerorder_owner"); let purged = 0; for (const i of k.items) purged += Number((await h.one(root, "SELECT so_purge_record_primitive('order_item',$1) n", [i.item])).n); await flush(root); assert(purged > 0);
   assert.deepEqual(await h.one(root, "SELECT (SELECT count(*)::int FROM batch_handoff_files WHERE batch_id=$1) files,(SELECT count(*)::int FROM batch_handoff_downloads WHERE batch_id=$1) downloads,(SELECT count(*)::int FROM purchase_orders WHERE id=$1) batches,(SELECT count(*)::int FROM delivery_attempts WHERE batch_id=$1) marks", [k.batch]), { files: 0, downloads: 0, batches: 0, marks: 0 }); await root.query("ROLLBACK");
-  ok("MH10 원본 파기 뒤 판·받은 기록·소속·지문이 남고 다시 받기는 handoff_file_expired, 5년 기록 파기는 함께 지움");
+  ok("MH10 원본 파기 뒤 판·받은 기록·소속·지문이 남고 다시 받기는 handoff_file_expired, 판이 하나인 차수의 5년 기록 파기는 함께 지움");
   process.stdout.write(`통과 직접 전달 발주 파일 ${t.total()}건\n`);
 } finally { await t.e.close(); }
 async function one(sql: string, x: h.Batch) { return h.one(root, sql, [x.batch]); }
