@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type pg from "pg";
 import { preflight } from "./dispatch-freeze-preflight.ts";
-import { flush, insert } from "./g11-fixture.ts";
+import { flush, id, insert } from "./g11-fixture.ts";
 import { outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { additionalLine, templateContext } from "./supplier-template-test.ts";
 
-// T277-176 발송 확정 없는 전송중, 확정한 차수의 줄 옮기기, 취소된 차수에 남는 주문의 거부(DB.md §23.7·§24.4)와 다시 보내기의 멱등 키(§6). 격리 PG17 전용.
+// T277-176 발송 확정 없는 전송중, 확정한 차수의 줄 옮기기, 취소된 차수에 남는 주문의 거부(DB.md §23.7·§24.4)와 다시 보내기의 업무 키(§6.7). 격리 PG17 전용.
 const t = await h.bench("dispatchfreeze"), { root, make, run, state, count, deny, ok } = t;
 type Act = (db: pg.Client) => Promise<unknown>;
 const list = "so_self_list_guard", assigned = "so_self_assignment_guard", closed = "so_closed_batch_guard", sending = { constraint: "purchase_orders_sending_frozen" };
 const movedOut = { by: list, message: "전송 확정 차수의 발주 줄을 다른 차수로 옮길 수 없음" }, lineIn = { by: list, message: "취소된 차수에 발주 줄을 넣을 수 없음" }, assignIn = { by: assigned, message: "취소된 차수에 배정을 넣을 수 없음" };
-const linesLeft = { by: closed, message: "남은 발주 줄이 있는 차수는 취소할 수 없음" }, assignLeft = { by: closed, message: "배정이 남은 차수는 취소할 수 없음" }, frozenList = { by: "so_freeze_guard", message: "전송 확정 차수의 포함 목록 수정 금지" };
+const linesLeft = { by: closed, message: "남은 발주 줄이 있는 차수는 취소할 수 없음" }, assignLeft = { by: closed, message: "배정이 남은 차수는 취소할 수 없음" }, stateFirst = { by: closed, message: "차수를 닫은 사건은 취소됨으로 바꾼 뒤에 기록" }, frozenList = { by: "so_freeze_guard", message: "전송 확정 차수의 포함 목록 수정 금지" };
 const act = (x: h.Batch, name: string, more: Parameters<typeof h.move>[4] = {}) => (db: pg.Client) => h.move(db, x.seller, name, x.batch, more);
 const fresh = async (db: pg.Client) => ({ frozen_at: await h.now(db) }), owner = (x: h.Batch) => ({ owner: x.user, event: { reason_code: "removed_from_home" } });
 /** 규칙이 없던 때에 저장된 상태를 심는다. */
@@ -23,6 +23,14 @@ const newAssignment = (db: pg.Client, x: h.Batch, i: h.Item, target: string, lin
 const moveAssignment = (db: pg.Client, i: h.Item, target: string, line: string) => db.query("UPDATE po_assignments SET batch_id=$2,line_id=$3 WHERE order_item_id=$1", [i.item, target, line]);
 const exclude = (db: pg.Client, x: h.Batch, i: h.Item) => insert(db, "po_exclusions", { seller_id: x.seller, batch_id: x.batch, order_item_id: i.item, reason: "클레임 보류", checked_at: new Date() });
 const left = async (x: h.Batch) => ({ lines: (await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [x.seller, x.batch])).n as number, assigned: await count("po_assignments WHERE batch_id=$1", [x.batch]) });
+/** 닫기 검사를 당겨 놓고 사건, between, 상태의 차례로 쓴다. */
+const eventFirst = (x: h.Batch, name: string, between: Act) => async (db: pg.Client) => {
+  await db.query("SET CONSTRAINTS handoff_left_empty IMMEDIATE"); const b = await h.one(db, "SELECT state,(version+1)::text v FROM purchase_orders WHERE id=$1", [x.batch]), by = name === "PO-05" ? { actor_type: "system" } : { actor_type: "owner", actor_id: x.user };
+  await insert(db, "state_events", { seller_id: x.seller, domain: "batch", batch_id: x.batch, transition_id: `TRN-${name}`, from_state: b.state, to_state: "취소됨", ...by, occurred_at: await h.now(db), policy_revision: "T277-176", correlation_id: id(), aggregate_version: b.v });
+  await between(db); await db.query("UPDATE purchase_orders SET state='취소됨',version=version+1 WHERE id=$1", [x.batch]);
+};
+/** 비운 차수에 주문을 되돌려 놓는다. 확정한 차수에는 새 줄을 넣지 못하므로 끝난 줄을 되살린다. */
+const refill = (x: h.Batch, name: string, i: h.Item): Act => async db => { let line = i.line; if (name === "PO-39") await db.query("UPDATE po_lines SET ended_at=NULL WHERE id=$1", [line]); else line = await newLine(db, x, i, x.batch); await newAssignment(db, x, i, x.batch, line); };
 /** 자체 출고 차수를 확인완료까지 민다. */
 const self = async (n: number) => { const x = await make(n, { channel: "self", upto: "차수열림" }); await run(x, async db => { await act(x, "PO-01")(db); await act(x, "PO-30", { set: await fresh(db) })(db); }); return x; };
 /** 차수를 한 전이로 닫는다. 남은 주문은 먼저 다음 차수로 넘긴다. 1·2번째 주문은 넘기고 줄만 남는다. */
@@ -98,17 +106,27 @@ try {
     // 확정 때 제외한 주문은 남은 줄이 아니다. 배정은 따로 센다.
     const y = await make(1, { upto, bare: true, prepare: async a => { await exclude(root, a, a.items[0]!); } }); if (upto === "차수열림") await run(y, db => exclude(db, y, y.items[0]!)); assert.deepEqual(await left(y), { lines: 0, assigned: 1 }, `${name} 제외한 주문`);
     const shut = act(y, name, more ?? owner(y)); await deny(`${name} 제외한 주문의 배정이 남음`, y, assignLeft, shut); await run(y, async db => { await h.carry(db, y); await shut(db); }); assert.equal(await state(y), "취소됨", `${name} 제외한 주문도 이월한 뒤`);
+    // 검사를 commit 전으로 당겨도 같다. 상태를 바꾸기 전에는 닫은 사건을 쓰지 못하고, 바꾼 뒤에는 넣지 못한다.
+    const w = await make(1, { upto, bare: true }), k = w.items[0]!, now = "SET CONSTRAINTS handoff_left_empty IMMEDIATE"; await run(w, db => h.release(db, w, k));
+    await deny(`${name} 당긴 검사에서 사건을 먼저 쓰고 되돌려 넣기`, w, stateFirst, eventFirst(w, name, refill(w, name, k))); await deny(`${name} 당긴 검사에서 사건을 먼저`, w, stateFirst, eventFirst(w, name, async () => {}));
+    assert.deepEqual([await state(w), await left(w)], [upto, { lines: 0, assigned: 0 }], `${name} 거부 뒤`);
+    await deny(`${name} 당긴 검사에서 닫은 뒤 배정 넣기`, w, assignIn, async db => { await db.query(now); await act(w, name, more ?? owner(w))(db); await newAssignment(db, w, k, w.batch, k.line); });
+    await run(w, async db => { await db.query(now); await act(w, name, more ?? owner(w))(db); }); assert.deepEqual([await state(w), await left(w)], ["취소됨", { lines: 0, assigned: 0 }], `${name} 당긴 검사에서 정상 닫기`);
     // 넘긴 주문은 다음 차수로 나간다.
     const z = await make(2, { upto, bare: true }), next = await run(z, async db => { const n = await h.carry(db, z); await act(z, name, more ?? owner(z))(db); return n; });
     await run(z, async db => { const n = { ...z, batch: next }; await act(n, "PO-01")(db); await act(n, "PO-03", { set: await fresh(db) })(db); await h.delivered(db, n); }); assert.equal(await count("fulfillment_runs f JOIN po_assignments a ON a.fulfillment_id=f.id WHERE a.batch_id=$1 AND f.state='발주전송됨'", [next]), 2, `${name} 뒤 다음 차수로 발주`);
   }
-  ok("DF04 PO-05·38·39는 남은 줄이나 배정이 있으면 commit에서 거부. 닫기와 비우기의 순서는 같은 transaction 안에서 자유, 이월한 주문은 다음 차수로 나감");
+  ok("DF04 PO-05·38·39는 남은 줄이나 배정이 있으면 commit에서 거부. 닫기와 비우기의 순서는 같은 transaction 안에서 자유, 검사를 당겨 사건을 먼저 쓰는 길도 거부, 이월한 주문은 다음 차수로 나감");
 
   // DF05 그대로인 것: 시스템이 닫는 PO-35·36과 "아직"의 PO-34, 이 카드가 바꾸지 않은 PO-15.
   { const system = { by: "so_handoff_event_guard", message: "보낼 상품주문이 하나도 없는 차수만 시스템이 취소" };
-    for (const [name, upto] of [["PO-35", "검토대기"], ["PO-36", "전달실패"]] as [string, h.Stage][]) { const x = await make(1, { upto }); await deny(`${name} 남은 줄`, x, system, act(x, name)); await run(x, async db => { await h.release(db, x, x.items[0]!); await act(x, name)(db); }); assert.equal(await state(x), "취소됨"); }
+    for (const [name, upto] of [["PO-35", "검토대기"], ["PO-36", "전달실패"]] as [string, h.Stage][]) { const x = await make(1, { upto }); await deny(`${name} 남은 줄`, x, system, act(x, name)); await run(x, async db => { await h.release(db, x, x.items[0]!); await act(x, name)(db); }); assert.equal(await state(x), "취소됨");
+      // 배정만 남은 것은 아직 저장된다. 두 전이의 배정 0건 검사는 T277-206이 넣으며 그때 이 기대값을 바꾼다.
+      for (const kind of ["제외한 주문", "끝난 줄"]) { const z = await make(1, { upto, bare: true, prepare: async a => { if (kind === "제외한 주문") await exclude(root, a, a.items[0]!); } }), k = z.items[0]!; if (kind === "끝난 줄") await run(z, db => db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [k.line]));
+        await run(z, act(z, name)); assert.deepEqual([await state(z), await left(z)], ["취소됨", { lines: 0, assigned: 1 }], `${name} ${kind}의 배정만 남음`);
+        await run(z, async db => { const next = await h.another(db, z, z.supplier, 9); await h.release(db, z, k); await h.assign(db, z, k, next, z.supplier); }); assert.deepEqual(await left(z), { lines: 0, assigned: 0 }, `${name} ${kind}을 옮겨 나감`); } }
     const y = await make(1, { upto: "차수열림" }); await run(y, act(y, "PO-01")); await run(y, act(y, "PO-15")); assert.deepEqual(await left(y), { lines: 1, assigned: 1 }, "PO-15는 이 규칙의 대상이 아님"); await run(y, db => h.carry(db, y)); assert.deepEqual(await left(y), { lines: 0, assigned: 0 }, "취소된 차수에서 나가기는 됨"); }
-  ok("DF05 PO-34·35·36의 거부와 앞 정리, PO-15, 취소된 차수에서 옮겨 나가기는 그대로");
+  ok("DF05 PO-34·35·36의 거부와 앞 정리, 배정만 남은 PO-35·36의 저장, PO-15, 취소된 차수에서 옮겨 나가기는 그대로");
 
   // DF06 ⑧ 다시 보내기의 업무 키는 고정한 send_idempotency_key와 전송중이 된 version으로 만든다.
   { const x = await make(1, { channel: "trade_link", mode: "automatic", upto: "전송중" }), versions: string[] = [];
@@ -149,10 +167,11 @@ try {
     const { x } = await closedBy("PO-05"), k = x.items[0]!; saved(await t.mutant(x, list, "IF into_state='취소됨'", "IF false", db => newLine(db, x, k, x.batch)), "줄 넣기"); saved(await t.mutant(x, assigned, "IF into_state='취소됨'", "IF false", db => moveAssignment(db, k, x.batch, k.line)), "배정 넣기");
     const y = await make(1, { upto: "차수열림" }); await run(y, db => exclude(db, y, y.items[0]!)); saved(await t.mutant(y, closed, "IF EXISTS(SELECT 1 FROM public.po_assignments", "IF false AND EXISTS(SELECT 1 FROM public.po_assignments", act(y, "PO-38", owner(y))), "남은 배정");
     const z = await make(1, { upto: "차수열림" }), loose = async (db: pg.Client) => { await h.carry(db, z); await newLine(db, z, z.items[0]!, z.batch); await act(z, "PO-38", owner(z))(db); }; await deny("배정 없이 줄만 남음", z, linesLeft, loose); saved(await t.mutant(z, closed, "IF cardinality(", "IF false AND cardinality(", loose), "남은 줄");
+    for (const [name, upto] of [["PO-05", "검토대기"], ["PO-38", "차수열림"], ["PO-39", "전달실패"]] as [string, h.Stage][]) { const w = await make(1, { upto, bare: true }), k = w.items[0]!; await run(w, db => h.release(db, w, k)); saved(await t.mutant(w, closed, "IS DISTINCT FROM '취소됨'", "IS NULL", eventFirst(w, name, refill(w, name, k))), `${name} 닫은 뒤의 사건`); }
     // 제약과 트리거는 정의에서 뺀다.
     const without = async (x: h.Batch, sql: string, go: Act) => { await root.query("BEGIN"); await root.query(sql); await templateContext(root, x); const r = await outcome((async () => { await go(root); await flush(root); })()); await root.query("ROLLBACK"); return r.error as h.Failure | undefined; };
     const s = await make(1, { upto: "차수열림" }); await run(s, act(s, "PO-01")); saved(await without(s, "ALTER TABLE purchase_orders DROP CONSTRAINT purchase_orders_sending_frozen", act(s, "PO-03")), "확정 없는 전송중"); saved(await without(z, "DROP TRIGGER handoff_left_empty ON state_events", act(z, "PO-38", owner(z))), "닫기 검사"); }
   const doc = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"); assert.equal(/<!-- sql:dispatch-freeze-preflight -->\n```sql\n([\s\S]*?)```/.exec(doc)?.[1], preflight, "DB.md §24.11의 조회와 다름");
-  ok("DF09 규칙 일곱 곳을 하나씩 빼면 저장됨. 문서의 적용 전 조회는 upgrade 시험의 것과 같음");
+  ok("DF09 규칙 여덟 곳을 하나씩 빼면 저장됨. 문서의 적용 전 조회는 upgrade 시험의 것과 같음");
   process.stdout.write(`통과 발송 확정 빈틈 ${t.total()}건\n`);
 } finally { await t.e.close(); }

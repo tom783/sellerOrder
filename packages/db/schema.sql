@@ -871,6 +871,9 @@ CREATE FUNCTION public.so_closed_batch_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ BEGIN
+ -- 검사를 IMMEDIATE로 당기고 사건을 상태보다 먼저 쓰면 그 사이에 줄과 배정이 들어온다. 이미 취소된 차수에서만 세야 그 뒤의 넣기를 위 두 함수가 막는다.
+ IF (SELECT p.state FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id) IS DISTINCT FROM '취소됨' THEN
+  RAISE EXCEPTION '차수를 닫은 사건은 취소됨으로 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
  IF cardinality(public.so_handoff_open_items(NEW.seller_id,NEW.batch_id))>0 THEN
   RAISE EXCEPTION '남은 발주 줄이 있는 차수는 취소할 수 없음' USING ERRCODE='23514'; END IF;
  -- 확정할 때 제외한 주문은 남은 줄이 아니지만 배정은 남아 있을 수 있다.
