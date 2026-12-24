@@ -3,17 +3,20 @@ import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import { category, isUrgent, type SourceFacts } from "./read-source.ts";
 import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
+import { pendingDispatchUrgentAt } from "./home-task-rows.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
   action: string; kind: Selectable<Database["read_snapshot_tasks"]>["target_kind"]; target: string | null;
   operation: string | null; category: S["HomeTaskCategory"]; urgent: boolean; dueAt: Date | null;
   relation: "product" | "unlinked_sale" | "unrelated"; products: string[]; exceptions: string[]; listings: string[]; jobs: string[];
+  derivedOnRead?: boolean;
 }
 export interface HomeFacts {
   tasks: TaskFact[]; gaps: { exceptionId: string; kind: string; causeDomain: string; missing: string }[];
   dispatches: Selectable<Database["purchase_orders"]>[];
   retryDeliverySetsDiffer?: boolean;
+  incompleteDispatchBatches?: string[];
   legacy?: { dispatches: Selectable<Database["purchase_orders"]>[]; items: HomeFacts["items"] };
   items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null }[];
 }
@@ -22,7 +25,7 @@ export interface HomeFacts {
 export class HomeReadRepository {
   async load(context: TenantContext, facts: SourceFacts, legacyDashboard = false): Promise<HomeFacts> {
     const { tx } = context;
-    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at"]).execute();
+    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at"]).execute();
     const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at"]).execute();
     const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
@@ -68,6 +71,12 @@ export class HomeReadRepository {
     for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
     const tasks = new Map<string, TaskFact>();
     const gaps: HomeFacts["gaps"] = [];
+    const pendingBatchIds = new Set(batches.filter(batch => {
+      const hasRemaining = (linesByBatch.get(batch.id) ?? []).some(line => line.eligible && line.ended_at === null);
+      return hasRemaining && batch.scheduled_at < dayTo && ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state)
+        && (batch.delivered_at === null || batch.state === "전달실패")
+        && (batch.channel_snapshot === "manual" || batch.channel_snapshot === "trade_link" && (batch.mode_snapshot !== "automatic" || batch.state === "전달실패"));
+    }).map(batch => batch.id));
     const productIds = (ids: string[]) => [...new Set(ids.flatMap(id => {
       const item = itemById.get(id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
       return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
@@ -132,6 +141,7 @@ export class HomeReadRepository {
     }
     for (const e of facts.exceptions) {
       if (mappedExceptions.has(e.id)) continue;
+      if (e.cause_domain === "batch" && pendingBatchIds.has(e.cause_id) && ["file_delivery_required", "delivery_failed", "dispatch_after_due"].includes(e.kind)) continue;
       const cat = category(e.category);
       const base = { category: cat!, urgent: isUrgent(e), dueAt: e.due_at, exceptions: [e.id], listings: [] as string[], jobs: [] as string[], operation: null };
       const fail = (missing: string) => gaps.push({ exceptionId: e.id, kind: e.kind, causeDomain: e.cause_domain, missing });
@@ -197,6 +207,21 @@ export class HomeReadRepository {
       }
       return selected.size > 0;
     });
+    const incompleteDispatchBatches: string[] = [];
+    for (const batch of batches) if (pendingBatchIds.has(batch.id)) {
+      const orderIds = [...new Set((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null).map(line => line.order_item_id))];
+      const selectedItems = orderIds.map(id => itemById.get(id));
+      const products = [...new Set(selectedItems.flatMap(item => {
+        const option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
+        return option && productIdSet.has(option.product_id) ? [option.product_id] : [];
+      }))].sort(scalarCompare);
+      if (selectedItems.some(item => { const option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined; return !option || !productIdSet.has(option.product_id); }) || !products.length) {
+        incompleteDispatchBatches.push(batch.id); continue;
+      }
+      const urgentAt = pendingDispatchUrgentAt(batch.scheduled_at, selectedItems.map(item => ({ deadline: item!.dispatch_due_at, dateOnly: false })));
+      add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: Date.parse(facts.asOf) >= urgentAt.getTime(),
+        dueAt: batch.scheduled_at, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
+    }
     let legacy: HomeFacts["legacy"];
     if (legacyDashboard) {
       // Dashboard has its own scheduled-day contract and retains its original
@@ -218,7 +243,7 @@ export class HomeReadRepository {
       }
       legacy = { dispatches: legacyDispatches, items: legacyItems };
     }
-    return { legacy, retryDeliverySetsDiffer, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
+    return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included };
   }
 }

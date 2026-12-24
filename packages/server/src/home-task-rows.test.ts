@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { foldHomeDispatchRows, pendingDispatchUrgentAt, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 import { dispatchPage, taskPage } from "../test/fixtures/home-filter.ts";
 import { known, asOf } from "../test/fixtures/work-read.ts";
 import { homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
@@ -88,5 +88,23 @@ describe("보낼 발주 접기", () => {
     const rows = make(2);
     expect(() => foldHomeDispatchRows([rows[0]!, rows[0]!], "all", true, false)).toThrow();
     expect(() => foldHomeDispatchRows([{ ...rows[0]!, dispatch: { ...rows[0]!.dispatch, group: "automatic" } }], "all", true, false)).toThrow();
+  });
+});
+
+describe("보낼 발주 긴급 시각", () => {
+  it("공통 R315 함수의 세 구간과 발주 30분 전 중 이른 시각을 쓴다", () => {
+    const scheduled = new Date("2026-12-25T03:00:00+09:00");
+    for (const [deadline, expected] of [["2026-12-24T18:00:00+09:00", "2026-12-24T15:00:00+09:00"],
+      ["2026-12-24T12:00:00+09:00", "2026-12-24T09:00:00+09:00"], ["2026-12-24T11:59:00+09:00", "2026-12-23T15:00:00+09:00"]] as const) {
+      expect(pendingDispatchUrgentAt(scheduled, [{ deadline: new Date(deadline), dateOnly: false }]).toISOString()).toBe(new Date(expected).toISOString());
+    }
+    expect(pendingDispatchUrgentAt(scheduled, [{ deadline: new Date("2026-12-24T00:00:00+09:00"), dateOnly: true }]).toISOString()).toBe(new Date("2026-12-24T15:00:00+09:00").toISOString());
+    expect(pendingDispatchUrgentAt(new Date("2026-12-24T08:00:00+09:00"), [{ deadline: new Date("2026-12-24T18:00:00+09:00"), dateOnly: false }]).toISOString()).toBe(new Date("2026-12-24T07:30:00+09:00").toISOString());
+  });
+  it("발송 기한 미상은 발주 30분 전을 사용한다", () => {
+    const scheduled = new Date("2026-12-24T14:00:00+09:00");
+    const deadline = new Date("2026-12-24T11:00:00+09:00");
+    expect(pendingDispatchUrgentAt(scheduled, [{ deadline: null, dateOnly: false }]).toISOString()).toBe(new Date("2026-12-24T13:30:00+09:00").toISOString());
+    expect(pendingDispatchUrgentAt(scheduled, [{ deadline, dateOnly: false }]).toISOString()).toBe(new Date("2026-12-23T15:00:00+09:00").toISOString());
   });
 });

@@ -1,4 +1,5 @@
 import { ApiError } from "./problem.ts";
+import { deadlineUrgentAt } from "./dispatch-calendar.ts";
 import { digest, scalarCompare } from "./read-request.ts";
 import type { S } from "./read-model.ts";
 
@@ -53,6 +54,13 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
 }
 
 export type HomeDispatchRowFact = { dispatch: S["HomeDispatchRow"]; urgent: boolean; searchMatched: boolean };
+
+export function pendingDispatchUrgentAt(scheduledAt: Date, orders: readonly { deadline: Date | null; dateOnly: boolean }[]): Date {
+  if (!Number.isFinite(scheduledAt.getTime())) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+  let earliest = scheduledAt.getTime() - 30 * 60_000;
+  for (const order of orders) if (order.deadline !== null) earliest = Math.min(earliest, deadlineUrgentAt(order.deadline, order.dateOnly).getTime());
+  return new Date(earliest);
+}
 
 /** Fold only after selection and search; counts describe the whole selection. */
 export function foldHomeDispatchRows(facts: readonly HomeDispatchRowFact[], filter: Filter, complete: boolean, expand: boolean, selectedBatchId?: string) {

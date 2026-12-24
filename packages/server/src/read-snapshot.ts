@@ -116,7 +116,7 @@ export class ReadSnapshotRepository {
     tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));
     const taskRows = tasks.map((t, index) => ({ id: t.id, seller_id: context.sellerId, snapshot_id: root.id,
       action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
-      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs }));
+      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs, derived_on_read: t.derivedOnRead ?? false }));
     for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.

@@ -14,6 +14,7 @@ import { ApiError } from "./problem.ts";
 type Task = Selectable<Database["read_snapshot_tasks"]>;
 const reasons: Record<string, string> = {
   mapping: "판매와 상품의 연결을 확인해 주세요.", batch_confirmation: "발주 확인 응답을 확인해 주세요.",
+  send_batch: "보낼 발주를 확인해 주세요.",
   kakao_delivery_confirmation: "발주서 카톡 전달을 확인해 주세요.", supplier_upload_manual: "발주서 업로드의 사람 확인이 필요합니다.",
   claim_confirmation: "클레임 처리를 확인해 주세요.", template_input: "필수 입력 칸을 확인해 주세요.",
   supplier_resolution: "품절 상품의 발주를 확인해 주세요.", tracking_input: "송장을 확인해 주세요.",
@@ -66,9 +67,11 @@ export class HomeReader {
       if (row.target_kind === "order_item") affected.add(row.target_id!);
       if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
       if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);
-      if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
+      if (row.target_kind === "batch" && row.action_key === "send_batch") for (const line of includedByBatch.get(row.target_id!) ?? []) affected.add(line.order_item_id);
+      else if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
+        ...(row.action_key === "send_batch" ? { group: "pending_dispatch" as const } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
         state: row.urgent ? "긴급" : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" : evidence.some(e => e.state === "담당중") ? "담당중" : "열림",
         dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
@@ -79,7 +82,7 @@ export class HomeReader {
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const includedByBatch = new Map<string, typeof items>();
     for (const item of items) { const rows = includedByBatch.get(item.batch_id) ?? []; rows.push(item); includedByBatch.set(item.batch_id, rows); }
-    const taskBatchIds = [...new Set(rows.filter(row => row.target_kind === "batch").map(row => row.target_id!))];
+    const taskBatchIds = [...new Set(rows.filter(row => row.target_kind === "batch" && row.action_key !== "send_batch").map(row => row.target_id!))];
     const batches = await this.dashboard.batches(context, taskBatchIds);
     const batchesById = new Map(batches.map(batch => [batch.id, batch]));
     const metadata = await context.tx.selectFrom("purchase_orders as batch").innerJoin("suppliers as supplier", "supplier.id", "batch.supplier_id")

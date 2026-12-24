@@ -46,6 +46,11 @@ export class ReadProvider {
       console.warn(JSON.stringify({ event: "home_unknown_dispatch_route", count: unknownRoutes.length, batchIds: unknownRoutes.map(batch => batch.id) }));
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     }
+    if (home.incompleteDispatchBatches?.length) {
+      console.warn(JSON.stringify({ event: "home_incomplete_dispatch", count: home.incompleteDispatchBatches.length, batchIds: home.incompleteDispatchBatches }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
+    if (home.retryDeliverySetsDiffer) facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     return { facts, home };
   }
 

@@ -13,6 +13,36 @@ let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof rea
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
+it("직접 전달 자동 방식의 발주와 파일 전달 예외는 한 할 일이며 실제 상품주문 수를 쓴다", async () => {
+  const owner = await pg.owner("발주 할 일 판매자"), data = await seedReadProvider(pg, owner, 2);
+  const { batch } = await seedTodayDispatch(pg, owner, data, { channel: "manual", mode: "automatic" });
+  await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,state,immediate_action) VALUES($1,'file_delivery_required','batch',$2,'발주','열림',false)", [owner.sellerId, batch]);
+  const response = await http.get("/home/summary", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json();
+  expect(summary).toMatchObject({ taskCoverage: "complete", urgent: { state: "known", value: 1 }, pendingDispatch: { state: "known", pendingBatchCount: 1, pendingOrderCount: 2 } });
+  const taskResponse = await http.get(`/home/tasks?filter=urgent&homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(taskResponse.status).toBe(200);
+  const page = await taskResponse.json();
+  expect(page.items).toHaveLength(1);
+  expect(page.items[0]).toMatchObject({ processingAction: "send_batch", group: "pending_dispatch", target: { kind: "batch", id: batch }, urgent: true, affectedCount: 2 });
+  const stored = await pg.setup.query("SELECT derived_on_read,exception_ids,product_ids FROM read_snapshot_tasks WHERE snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1) AND target_id=$2", [summary.snapshot, batch]);
+  expect(stored.rows).toHaveLength(1);
+  expect(stored.rows[0]).toMatchObject({ derived_on_read: true, exception_ids: [] });
+  expect(new Set(stored.rows[0].product_ids)).toEqual(new Set(data.productIds));
+});
+
+it("발주 줄 상품을 확인하지 못하면 부분 확인이며 확인된 0을 내지 않는다", async () => {
+  const owner = await pg.owner("상품 미확인 발주 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const item = (await pg.setup.query("SELECT order_item_id FROM po_lines WHERE batch_id=$1", [batch])).rows[0].order_item_id;
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [item]);
+  const response = await http.get("/home/summary", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toMatchObject({ taskCoverage: "partial", taskCheckState: "failed", urgent: { state: "uncollected", value: null },
+    pendingDispatch: { state: "uncollected", pendingBatchCount: null, pendingOrderCount: null } });
+});
+
 it("확정 전 배정이 없는 남은 줄과 되살린 줄을 같은 차수에 저장한다", async () => {
   const owner = await pg.owner("남은 발주 줄 판매자"), data = await seedReadProvider(pg, owner, 2);
   const { batch } = await seedTodayDispatch(pg, owner, data);
@@ -141,6 +171,13 @@ it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["�
   expect(stored.rows[0].delivered_at).not.toBeNull();
   const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
   const body = await response.json(), result = body.pendingDispatch;
+  if (scenario === "retry") {
+    const tasks = await http.get(`/home/tasks?filter=urgent&homeSnapshot=${body.snapshot}`, owner.token);
+    expect(tasks.status).toBe(200);
+    const rows = (await tasks.json()).items.filter((row: { processingAction: string }) => row.processingAction === "send_batch");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ target: { kind: "batch", id: batch }, affectedCount: 1, group: "pending_dispatch" });
+  }
   if (scenario === "retry" && daysAgo === 0) expect(result).toMatchObject({ state: "uncollected", sentTodayOrderCount: null });
   else if (scenario === "retry") expect(result).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 1, sentTodayOrderCount: 0 });
   else {
