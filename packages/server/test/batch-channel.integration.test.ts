@@ -28,14 +28,14 @@ afterAll(async () => { if (server) await new Promise<void>(resolve => server.clo
 
 it("실제 HTTP의 차수 전달 경로는 1단계 값과 미확인을 구별하고 판매자 권한을 지킨다", async () => {
   const owner = await pg.owner("합성 발주 판매자"), other = await pg.owner("다른 합성 판매자");
-  const data = await seedReadProvider(pg, owner), { batch } = await seedTodayDispatch(pg, owner, data);
+  const data = await seedReadProvider(pg, owner);
   const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
   ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/batch-channel", $schema: "https://json-schema.org/draft/2020-12/schema" });
   const validate = ajv.compile({ $ref: "https://sellerorder.invalid/batch-channel#/components/schemas/Batch" });
   for (const [stored, expected] of [["manual", "manual"], ["trade_link", "trade_link"], ["self", "self"], ["unknown_legacy", "unknown"]] as const) {
-    await pg.setup.query("UPDATE purchase_orders SET channel_snapshot=$1 WHERE id=$2", [stored, batch]);
+    const { batch } = await seedTodayDispatch(pg, owner, data, { channel: stored });
     const response = await fetch(`${base}/v1/dashboard`, { headers: { cookie: `so_session=${owner.token}` } });
     expect(response.status).toBe(200);
     const body = await response.json();
