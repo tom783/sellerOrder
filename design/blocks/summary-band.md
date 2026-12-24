@@ -3,8 +3,8 @@ id: summary-band
 name: 요약 띠
 kind: 블록
 status: 후보
-figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-111
-tokens: [color.bg.band, color.bg.surface, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, space.tight, radius.surface, radius.tile, shadow.raised, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
+figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596
+tokens: [color.bg.band, color.bg.surface, color.bg.summary-cell-hover, color.bg.summary-cell-pressed, color.border.focus, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, border.width.focus, border.offset.focus, space.tight, space.related, space.group, radius.surface, radius.tile, shadow.raised, layout.stack-below, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
 states: [기본, 고름, 빈 값, 로딩, 오류, 가리킴, 초점, 누름]
 code: 없음
 owner: 웹디자이너
@@ -28,20 +28,33 @@ owner: 웹디자이너
 
 | 자리 | 무엇 | 꼭 있나 |
 | --- | --- | --- |
-| 띠 | `color.bg.band` 면, 모서리 `radius.surface`. 높이는 PC `size.summary.band`, 휴대폰 `size.summary.band-mobile` | 예 |
-| 칸 넷 | 모서리 `radius.tile`. 높이는 PC `size.summary.cell`, 휴대폰 `size.summary.cell-mobile`. 네 칸의 폭은 같다 | 예 |
+| 띠 | `color.bg.band` 면, 모서리 `radius.surface`, 안쪽 여백 `space.tight`. 높이는 PC `size.summary.band`, 휴대폰 `size.summary.band-mobile` | 예 |
+| 칸 넷 | 모서리 `radius.tile`. 높이는 PC `size.summary.cell`, 휴대폰 `size.summary.cell-mobile`. 네 칸의 폭은 같고 칸 사이는 띄우지 않는다 | 예 |
 | 칸 제목 | `typography.label-strong`, `color.text.secondary` | 예 |
-| 건수 | `typography.title`. 고른 칸은 `color.text.brand`, 나머지는 `color.text.primary` | 예 |
-| 설명 | `typography.label`, `color.text.tertiary` | 예 |
+| 건수 | `typography.title`. 고른 칸만 `color.text.brand`(남색)이고 나머지는 `color.text.primary`다(결정표 D) | 예 |
+| 설명 | `typography.label`, `color.text.tertiary` | 적을 것이 있을 때 |
 
-칸의 순서와 뜻은 아래와 같다. 세는 법의 원본은 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md) SCR-01이다.
+칸의 순서와 뜻은 아래와 같다. 세는 법의 원본은 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md) SCR-01이고, 글의 원본은 [COPY](../../docs/COPY.md)의 "홈 큰 숫자"다.
 
-| 순서 | 칸 제목 | 뜻 | 설명의 예 |
-| --- | --- | --- | --- |
-| 1 | 전체 할 일 | 먼저 확인할 일과 남은 할 일의 합. 오늘 발주는 넣지 않는다 | 상품 6 · 기기·연결 2 |
-| 2 | 먼저 확인할 일 | 급한 할 일 | 가장 가까운 마감 오늘 15:00 |
-| 3 | 오늘 발주 | 오늘 발주에 들어간 상품주문 수 | 보낼 8 · 보냄 72 |
-| 4 | 남은 할 일 | 급하지 않은 할 일을 종류별로 나눔 | 발주·상품 3 · 연결·실행기 2 |
+| 순서 | 칸 제목 | 뜻 | 건수의 예 | 설명의 예 |
+| --- | --- | --- | --- | --- |
+| 1 | 전체 할 일 | 먼저 확인할 일과 남은 할 일의 합. 보낼 발주도 여기에 든다 | 11건 | 상품 6 · 발주 3 · 연결 2 |
+| 2 | 먼저 확인할 일 | 급한 할 일 | 4건 | 가장 가까운 마감 오늘 15:00 |
+| 3 | 보낼 발주 | 판매자가 직접 보내거나 전할 발주서 수. 저절로 나갈 발주는 넣지 않는다 | 3장 | 주문 13건 · 밀린 1장 |
+| 4 | 남은 할 일 | 급하지 않은 할 일 | 7건 | 상품 3 · 발주 2 · 연결 2 |
+
+보낼 발주는 다른 칸과 겹쳐 센다. 전체 할 일에 보낼 발주를 더하지 않는다.
+
+칸 안의 자리는 아래와 같다. 값은 Figma의 Auto Layout에서 읽었다. px로 적은 값은 맞는 토큰이 아직 없는 값이다.
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 좌우 여백 | `space.group` | `space.related` |
+| 제목과 건수 | 두 줄. 제목 아래 `space.tight`에 높이 36px인 건수 줄이 온다 | 한 줄. 제목은 왼쪽, 건수는 오른쪽 |
+| 설명 | 건수와 같은 줄, 건수 뒤 12px | 제목과 건수의 아래 줄. 두 줄 사이는 띄우지 않는다 |
+| 세로 자리 | 두 줄을 묶어 칸의 세로 가운데 | 두 줄을 묶어 칸의 세로 가운데. 위아래로 적어도 4px을 남긴다 |
+
+글자는 저마다 제 줄 안에서 세로 가운데에 온다.
 
 ## 상태
 
@@ -49,24 +62,24 @@ owner: 웹디자이너
 | --- | --- |
 | 기본 | 고르지 않은 칸. 칸에 따로 면을 두지 않아 띠의 면이 그대로 보이고, 건수는 `color.text.primary` |
 | 고름 | 흰 면 `color.bg.surface`와 `shadow.raised`. 글자 가운데 건수만 `color.text.brand`로 바뀐다 |
-| 빈 값 | 건수 자리에 "0건". 설명 자리의 "지금 할 일 없음"은 전체 할 일 칸에만 적고, 먼저 확인할 일과 남은 할 일은 설명을 비운다. 모양은 아래 표 |
-| 로딩 | 전체 할 일, 먼저 확인할 일, 남은 할 일은 건수 자리에 "확인 중"을 적고 설명을 비운다. 오늘 발주는 따로 센 값이라, 확인한 적이 있으면 건수를 그대로 두고 설명 자리에 "{시각} 기준"을 적는다. 모양은 아래 표 |
-| 오류 | 전체 할 일, 먼저 확인할 일, 남은 할 일은 건수 자리에 "확인 못 함"을 적는다. 오늘 발주는 로딩과 같다. 모양은 T236-108 화면이 확정되면 적음 |
-| 가리킴 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 초점 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 누름 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 비활성 | 쓰지 않음. 칸은 늘 누를 수 있다 |
+| 빈 값 | 건수 자리에 "0건", 보낼 발주는 "0장". 모양은 아래 표 |
+| 로딩 | 건수 자리에 "확인 중"을 적고 설명을 비운다. 모양은 아래 표 |
+| 오류 | 건수 자리에 "확인 못 함"을 적고 설명을 비운다. 모양은 아래 표 |
+| 가리킴 | 고르지 않은 칸의 면이 `color.bg.summary-cell-hover`(가정, 오너 확인 전) |
+| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
+| 누름 | 고르지 않은 칸의 면이 `color.bg.summary-cell-pressed`(가정, 오너 확인 전) |
+| 비활성 | 쓰지 않음. 칸은 "확인 중"이나 "확인 못 함"이어도 누를 수 있다 |
 
-빈 값과 로딩의 PC 모양은 아래와 같다. 글자만 바뀌고 칸의 크기, 여백, 글자 자리는 기본·고름과 같다.
+빈 값, 로딩, 오류에서 칸의 크기, 면, 글자 스타일, 색은 기본·고름과 같다. "확인 중"과 "확인 못 함"도 건수처럼 `typography.title`이고 고른 칸만 `color.text.brand`다. 달라지는 자리는 아래와 같다.
 
-| 자리 | 고른 칸 | 고르지 않은 칸 |
+| 상태 | PC | 휴대폰 |
 | --- | --- | --- |
-| 면 | `color.bg.surface`와 `shadow.raised` | 따로 두지 않는다. 띠의 `color.bg.band`가 보인다 |
-| 칸 제목 | `typography.label-strong`, `color.text.secondary` | 고른 칸과 같다 |
-| "0건", "확인 중", 오늘 발주의 건수 | `typography.title`, `color.text.brand` | `typography.title`, `color.text.primary` |
-| "지금 할 일 없음", "{시각} 기준" | `typography.label`, `color.text.tertiary` | 고른 칸과 같다 |
+| 빈 값 | 전체 할 일은 "0건" 뒤에 "지금 할 일 없음". 먼저 확인할 일과 남은 할 일은 "0건"만. 보낼 발주는 "0장" 뒤에 저절로 나갈 발주의 장 수 등 COPY가 정한 글 | 글은 PC와 같다. 건수는 오른쪽에 맞춘다. 설명을 비운 칸도 제목과 건수의 높이는 그대로 두고 아래 줄 자리를 비워 둔다 |
+| 로딩 | 건수 자리에 "확인 중"만 | 제목 바로 아래 줄에 왼쪽으로 맞춰 "확인 중". 둘 사이는 띄우지 않고 두 줄을 묶어 칸의 세로 가운데에 둔다 |
+| 오류 | 건수 자리에 "확인 못 함"만 | 로딩과 같은 자리에 "확인 못 함" |
 
-빈 값과 로딩의 휴대폰 모양은 T236-108 화면이 확정되면 적음.
+- 전체 할 일, 먼저 확인할 일, 남은 할 일은 함께 "확인 중"이나 "확인 못 함"이 된다. 보낼 발주는 따로 읽는다. 읽었으면 나머지가 확인 중이거나 확인 못 함이어도 장 수와 설명을 그대로 보이고, 읽지 못했으면 다른 칸과 같은 모양이 된다
+- 판매처 하나에서 새 주문을 못 가져왔으면 보낼 발주 칸에 COPY의 "판매처 하나에서 새 주문을 못 가져옴"을 적는다. 확정 화면에 없어 자리와 모양은 아직 정하지 않음
 
 어느 칸이 언제 0건이나 확인 중이 되는지는 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md)의 "고른 칸의 오른쪽과 빈 상태"를 따른다.
 
@@ -75,13 +88,12 @@ owner: 웹디자이너
 - 늘 한 칸이 골라져 있다. 처음 열면 전체 할 일이다
 - 칸 전체가 누르는 자리다. 누르면 그 칸이 골라지고 목록이 그 조건으로 걸러진다
 - 고른 칸을 다시 눌러도 그대로다. 모두 보려면 전체 할 일을 누른다
-- PC는 네 칸을 한 줄에 놓는다
-- 휴대폰은 두 칸씩 두 줄이다. 첫 줄은 전체 할 일과 먼저 확인할 일, 둘째 줄은 오늘 발주와 남은 할 일
-- 휴대폰에서는 건수를 칸의 오른쪽에 맞춘다. 폭 390에서 건수의 오른쪽 끝은 화면 왼쪽 끝에서 187과 366이다
-- 폭 360: 칸은 폭 164, 높이 `size.summary.cell-mobile`이고 띠 높이는 `size.summary.band-mobile` 그대로다
-  - 남은 할 일의 설명은 첫 줄 "발주·상품 3", 둘째 줄 "연결·실행기 2"로 나누고, 둘 사이의 가운뎃점은 숨긴다
-  - 먼저 확인할 일의 "오늘 15:00"은 한 덩어리로 줄을 바꾼다
-- PC 배치와 휴대폰 배치를 바꾸는 폭은 아직 정하지 않음(결정표 J)
+- 폭이 `layout.stack-below` 이상이면 네 칸을 한 줄에 놓는다. 그 아래에서는 휴대폰 배치로 바꾸어 두 칸씩 두 줄에 놓는다
+- 휴대폰 배치의 첫 줄은 전체 할 일과 먼저 확인할 일, 둘째 줄은 보낼 발주와 남은 할 일이다
+- 휴대폰 배치에서는 건수를 칸의 오른쪽에 맞춘다. 폭 390에서 건수의 오른쪽 끝은 화면 왼쪽 끝에서 187과 366이다
+- 설명이 칸보다 길면 항목 단위로 줄을 바꾼다. "연결 2"와 "오늘 15:00"은 각각 한 덩어리다. 줄이 바뀌는 자리의 가운뎃점은 숨긴다
+- 폭 360: 칸은 폭 164, 높이 `size.summary.cell-mobile`이고 띠 높이는 `size.summary.band-mobile` 그대로다. 먼저 확인할 일의 설명만 두 줄이 되어 "오늘 15:00"이 둘째 줄로 간다
+- 설명이 하나라도 두 줄이 되어 칸이 높아지면 네 칸의 높이를 함께 맞춘다(결정표 J)
 
 ## 접근성
 
@@ -92,10 +104,19 @@ owner: 웹디자이너
 
 ## 올바른 예
 
-- PC, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-111
-- 휴대폰 390, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-450
-- PC, 할 일 0건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-627
-- PC, 확인 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=596-875
+- PC, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596
+- PC, 보낼 발주를 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
+- PC, 할 일 0건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=654-1190
+- PC, 확인 중, 확인한 것 없음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-7233
+- PC, 확인 중, 보낼 발주 먼저 확인됨 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=847-2320
+- PC, 하나도 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1191
+- PC, 일부만 확인 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1843
+- 휴대폰 390, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50049
+- 휴대폰 390, 할 일 0건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-1460
+- 휴대폰 390, 확인 중, 보낼 발주 먼저 확인됨 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-1083
+- 휴대폰 390, 하나도 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-859
+- 휴대폰 390, 일부만 확인 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-971
+- 휴대폰 360, 전체 할 일을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50347
 
 ## 잘못된 예
 
@@ -103,4 +124,5 @@ owner: 웹디자이너
 
 ## 바뀐 기록
 
+- 2026-12-25 오너가 확정한 판매자 홈 v2에 맞춰 칸 이름, 설명의 예, 0건·확인 중·확인 못 함의 PC와 휴대폰 모양, 배치를 바꾸는 폭을 고침(F-042)
 - 2026-12-24 오너가 고른 2안에 맞춰 빈 값과 로딩의 글자와 PC 모양, 오류의 글자를 적음. 비활성은 쓰지 않음으로 바꿈(F-025)

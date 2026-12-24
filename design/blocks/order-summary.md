@@ -1,141 +1,248 @@
 ---
 id: order-summary
-name: 오늘 발주 요약
+name: 발주 요약
 kind: 블록
 status: 후보
-figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-190
-tokens: [color.bg.surface, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, border.width.default, border.color.subtle, space.related, space.group, space.group-detail, space.page, radius.control, radius.surface, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
-states: [기본, 펼침, 모두 보냄, 빈 값, 로딩, 오류, 보내는 중, 일부만 보내짐, 실패, 가리킴, 초점, 누름, 비활성]
+figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
+tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, space.box-inner, space.button-inner, space.row-inner, space.section, space.stack, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, size.control.text-button, size.row.fold, size.row.fold-mobile, size.row.list, size.sheet.header, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
+states: [기본, 펼침, 모두 보냄, 보낸 결과, 주문 늘어남, 보내는 중, 일부만 보냄, 확인 못 함, 확인 중, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
 ---
 
-# 오늘 발주 요약
-
-이 문서는 2026-12-24 아침에 확정한 화면을 적은 것이다. 이름("보낼 발주"), 세는 방법, 접고 펴는 방법, 휴대폰에서 상품 내역이 열리는 자리가 바뀌는 중이라 새 화면(PC T236-147, 휴대폰 T236-148)이 확정되면 다시 쓴다. 그때까지 이 문서로 새로 만들지 않는다.
+# 발주 요약
 
 ## 목적
 
-판매자가 "오늘 발주"를 골랐을 때 아직 안 보낸 발주가 몇 건인지 먼저 보고, 그 자리에서 한 번에 보내게 한다. 빠진 주문과 그 까닭, 이미 보낸 발주도 이어서 확인한다. 이 카드가 없으면 상품 줄을 하나씩 열어 보아야 무엇이 아직 안 나갔는지 안다.
+판매자가 직접 보내야 하는 발주가 몇 장인지 먼저 보고, 무엇이 나가는지 확인한 자리에서 보내게 한다. 저절로 나갈 발주, 빠진 주문과 그 까닭, 이미 보낸 발주도 이어서 확인한다. 이 블록이 없으면 상품 줄을 하나씩 열어 보아야 무엇이 아직 안 나갔는지 안다.
 
-정책의 원본은 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md) SCR-01의 "고른 칸의 오른쪽과 빈 상태"다. 여기에는 보이는 모양과 화면의 움직임만 적는다.
+정책의 원본은 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md) SCR-01의 "고른 칸의 오른쪽과 빈 상태"와 "발주 요약" 카드다. 글의 원본은 [COPY](../../docs/COPY.md)다. 여기에는 보이는 모양과 화면의 움직임만 적는다. 보내기 버튼의 글과 안내, 결과를 알리는 글은 COPY에서 보고 옮겨 적지 않는다. 이 문서의 "빼기", "발주 파일 받기" 등은 어느 버튼인지 가리키는 이름이다.
+
+전에는 "오늘 발주 요약"이었고 안 보낸 주문을 건으로 셌다. 지금은 판매자가 직접 보내거나 전할 발주서를 장으로 센다. 밀린 발주와 파일로 전할 발주도 "보낼 발주"에 든다. 저절로 나갈 발주는 들지 않는다.
 
 ## 쓰는 때
 
-- 판매자 홈에서 [요약 띠](summary-band.md)의 "오늘 발주"를 골랐을 때. PC는 오른쪽 상세 자리, 휴대폰은 요약 띠와 상품 목록 사이
+- 홈의 [요약 띠](summary-band.md)에서 "보낼 발주"를 골랐을 때. PC는 오른쪽 상세 자리, 휴대폰은 요약 띠와 상품 목록 사이의 카드
+- 홈의 할 일 목록에서 발주서 줄을 눌렀을 때. PC는 오른쪽 상세 자리, 휴대폰은 아래에서 올라오는 창. 누른 발주서가 펼쳐져 있다
 
 ## 쓰지 않는 때
 
-- 상품 하나의 오늘 발주 내역 → 상품 상세(블록 문서는 아직 없음). "이대로 보내기"도 두지 않는다
+- 상품 하나의 발주 내역 → 상품 상세(블록 문서는 아직 없음). 보내기 버튼도 두지 않는다
 - 할 일이 0건일 때 가운데에 보이는 오늘 보낸 발주 기록 → [DESIGN.md](../../DESIGN.md) 결정표 G
+- 발주서 한 장의 주문과 공급처 양식을 모두 보는 일 → 발주서 화면(SCR-06)
 
 ## 구성
 
-위에서 아래로 읽는 순서다.
+위에서 아래로 읽는 순서다. 든 것이 없는 묶음은 이름까지 숨긴다.
 
-| 순서 | 자리 | 무엇 | 꼭 있나 |
-| --- | --- | --- | --- |
-| 1 | 머리 | 왼쪽 "오늘 발주 요약"(`typography.label-medium`), 오른쪽 기준 시각(`typography.label`). 둘 다 `color.text.tertiary` | 예 |
-| 2 | 제목 | "아직 안 보낸 발주 8건". `typography.title`, `color.text.primary` | 예 |
-| 3 | 공급처 줄 | 첫 줄은 공급처 이름, 시각, 건수. 둘째 줄은 상품별 건수와 "빼기", "자세히". 공급처마다 하나 | 안 보낸 발주가 있을 때 |
-| 4 | "이대로 보내기" | 주 버튼. 면 `color.action.primary-bg`, 글자 `color.action.primary-fg`와 `typography.item-strong`, 모서리 `radius.control` | 안 보낸 발주가 있을 때 |
-| 5 | 빠진 주문 | 제목 "이번 발주에서 빠진 주문 3건" 아래에 상품 이름과 건수, 그 밑에 까닭. 상품마다 하나 | 빠진 주문이 있을 때 |
-| 6 | 이미 보낸 발주 | "이미 보낸 발주 72건"과 "자세히"를 한 줄로 접어 둔다 | 보낸 발주가 있을 때 |
+| 순서 | 자리 | 무엇 | PC | 휴대폰 |
+| --- | --- | --- | --- | --- |
+| 1 | 머리 | 이름과 확인한 시각 | 이름은 왼쪽, 시각은 오른쪽 | 본문은 PC와 같다. 창은 이름과 시각을 한 줄로 잇고 오른쪽에 "닫기"를 둔다 |
+| 2 | 제목 | 보낼 발주의 장 수 | 늘 보임 | 늘 보임 |
+| 3 | 밀린 발주 | 예정 날짜가 지난 발주서 | 늘 폄 | 늘 폄 |
+| 4 | 오늘 보낼 발주 | 확인하고 보낼 발주서, 그 아래 보내기 버튼, 그 아래 파일로 전할 발주서 | 늘 폄 | 늘 폄 |
+| 5 | 저절로 나갈 발주 | 시각이 되면 저절로 나가는 발주서 | 늘 폄 | 보낼 발주가 있으면 한 줄로 접음 |
+| 6 | 이번 발주에서 빠진 주문 | 상품과 건수, 빠진 까닭 | 늘 폄 | 한 줄로 접음 |
+| 7 | 내일 이후 | 예정 날짜가 내일부터인 발주서 | 늘 폄 | 한 줄로 접음 |
+| 8 | 오늘 보낸 발주 | 이미 나간 발주 | 한 줄로 접음 | 한 줄로 접음 |
 
-글자와 색은 아래와 같다.
+휴대폰에서 접지 않는 때의 원본은 SERVICE_SPEC의 "휴대폰에서 접는 묶음"이다. 판매자가 보아야 할 발주가 든 묶음은 접지 않는다. 본문의 카드와 창의 규칙은 같다.
+
+### 발주서 한 장
+
+| 줄 | 접힌 모양 | 펼친 모양 |
+| --- | --- | --- |
+| 이름 줄 | 공급처 이름, 바로 뒤에 chevron-down, 오른쪽 끝에 주문 건수 | 공급처 이름, 바로 뒤에 chevron-up, 오른쪽 끝에 주문 건수 |
+| 둘째 줄 | 예정 시각, 오른쪽에 "빼기"와 "자세히" | 접힌 모양과 같다 |
+| 상품 줄 | 상품마다 이름과 주문 건수. 줄이는 규칙은 SERVICE_SPEC의 "접힌 발주서의 상품 줄" | 상품마다 이름, 주문 건수와 수량 |
+| 두르는 선 | 아래에 한 줄 | 네 쪽을 두른 상자, 모서리 `radius.control` |
+
+- 밀린 발주: 둘째 줄에 예정 날짜와 시각, 지난 날 수를 적는다. 상자나 글자를 붉게 하지 않는다. 급하다는 표시는 할 일 목록의 줄이 맡는다
+- 파일로 전하는 발주: 둘째 줄의 시각 뒤에 파일로 전한다고 적는다. 보내기 버튼으로 나가지 않으므로 그 버튼보다 아래에 둔다. 펼치면 상자 안에 "발주 파일 받기" 버튼과 안내가 나온다. 파일을 받은 뒤에는 버튼이 "전달함"으로 바뀌고 "빼기"가 없어진다
+- 저절로 나갈 발주: 이름 줄에 chevron과 건수가 없고, 둘째 줄에 자동으로 나가는 시각과 지금까지 모인 주문 건수를 적는다. "자세히"만 있다
+- 보내는 방법을 확인하지 못한 발주: 둘째 줄에 COPY의 표시를 적고 "자세히"만 둔다. 확정 화면에 없어 그 밖의 모양은 아직 정하지 않음
+- 내일 이후: 이름 줄에 chevron 없이 건수만 있다. 둘째 줄에 예정 날짜와 시각, 저절로 나가면 자동이라는 말, "자세히"가 있다
+
+### 빠진 주문 한 줄
+
+상품 이름은 `color.text.link`로 적고 바로 뒤에 chevron-right를 둔다. 오른쪽 끝에 주문 건수, 그 아래에 까닭을 적는다. 누르면 할 일의 그 줄로 간다. 그 할 일을 이번에 읽지 못했으면 누를 수 없고, 그때의 모양은 아직 정하지 않음.
+
+### 글자와 색
 
 | 글자 | 스타일 | 색 |
 | --- | --- | --- |
-| 공급처 이름, 모든 건수, 빠진 주문의 제목 | `typography.item-strong` | `color.text.primary` |
-| 빠진 상품 이름 | `typography.item` | `color.text.primary` |
-| 시각, 공급처의 상품별 건수, 빠진 까닭 | `typography.label` | `color.text.tertiary` |
-| "이미 보낸 발주 72건" | `typography.label-strong` | `color.text.secondary` |
-| "빼기", "자세히" | `typography.label-strong` | `color.text.link` |
+| 머리의 이름 | `typography.label-medium` | `color.text.tertiary` |
+| 머리의 시각 | `typography.label`. 휴대폰 창에서는 이름과 이어 `typography.label-medium` | `color.text.tertiary` |
+| 제목 | `typography.title` | `color.text.primary` |
+| 묶음 이름, 접힌 묶음의 이름 | `typography.label-strong` | `color.text.tertiary` |
+| 공급처 이름, 오른쪽 끝의 주문 건수 | `typography.item-strong` | `color.text.primary` |
+| 빠진 상품 이름 | `typography.item` | `color.text.link` |
+| 예정 시각, 상품 줄, 빠진 까닭, 버튼 옆 안내 | `typography.label` | `color.text.tertiary` |
+| 접힌 묶음의 둘째 줄 | `typography.label` | `color.text.secondary` |
+| "빼기", "자세히", "펼치기", "접기" | `typography.label-strong` | `color.text.link` |
+| "닫기" | `typography.label-strong` | `color.action.quiet-fg` |
 
-간격과 크기는 아래와 같다. px로 적은 값은 쓰는 곳이 맞는 토큰이 아직 없는 값이다. 세로 간격은 글자 상자의 끝에서 잰다.
+### 버튼
 
-| 자리 | PC | 휴대폰 390 |
+| 버튼 | PC | 휴대폰 |
 | --- | --- | --- |
-| 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 `border.width.default`·`border.color.subtle` 선 | `color.bg.surface`. 화면 양쪽에서 12px씩 들어간 카드, 모서리 `radius.surface` |
-| 안쪽 여백 | 네 쪽 모두 `space.page` | 위아래 `space.group`, 좌우 `space.group-detail` |
-| 큰 묶음 사이(보낼 발주, 빠진 주문, 이미 보낸 발주) | 32px | `space.group-detail` |
-| 머리와 제목 사이 | 12px | 12px |
-| 제목과 첫 공급처 사이 | `space.group` | `space.group` |
-| 공급처의 첫 줄과 둘째 줄 사이 | 12px | 12px |
-| 시각과 건수 사이 | 12px | 12px |
-| 공급처를 나누는 선의 위와 아래 | 각각 16px | 각각 16px |
-| 마지막 공급처의 선과 "이대로 보내기" 사이 | `space.group-detail` | `space.group` |
-| "이대로 보내기" | 높이 `size.control.button`, 글자 좌우 20px, 왼쪽에 맞춤 | 높이 `size.control.button-mobile`, 카드 안쪽 폭을 모두 채움 |
-| 빠진 주문의 제목과 첫 상품 사이 | 12px | 12px |
-| 빠진 상품 이름과 까닭 사이 | 4px | 4px |
-| 까닭과 그 아래 선 사이 | `space.related` | `space.related` |
-| 빠진 상품의 선과 다음 상품 사이 | 12px | 12px |
-| "빼기"를 누르는 자리 | 44×36px | 폭 44px, 높이 `size.control.touch-min` |
-| "자세히"를 누르는 자리 | 52×36px | 폭 52px, 높이 `size.control.touch-min` |
-| "빼기"와 "자세히"의 누르는 자리 사이 | 4px | 4px |
-| 이미 보낸 발주 줄 높이 | 44px | `size.control.touch-min` |
+| 보내기 | 주 버튼. `color.action.primary-bg`, `color.action.primary-fg`, 높이 `size.control.button`, 왼쪽에 맞춤 | 같은 색. 높이 `size.control.button-mobile`, 안쪽 폭을 모두 채움 |
+| 발주 파일 받기 | 테두리 버튼. `color.action.outline-bg`, `color.action.outline-border`, `color.action.outline-fg`, 높이 `size.control.button`. 펼친 상자 안에 있다 | 보내기 버튼으로 보낼 발주가 없으면 창 아래에 주 버튼으로 온다. 보내기 버튼과 함께 있을 때의 자리는 확정 화면에 없어 아직 정하지 않음 |
+| 전달함 | 발주 파일 받기와 같은 테두리 버튼 | 확정 화면에 없어 아직 정하지 않음 |
+| 다시 확인하기 | 주 버튼. 보내기와 같다 | 확정 화면에 없어 아직 정하지 않음 |
 
-- 선은 모두 `border.width.default`와 `border.color.subtle`이다. 공급처와 빠진 상품마다 아래에 하나씩 둔다
-- "자세히" 글자의 오른쪽 끝은 건수의 오른쪽 끝과 맞춘다. 누르는 자리는 글자 왼쪽으로 넓힌다
+글자는 모두 `typography.item-strong`, 모서리는 `radius.control`이다. PC 버튼은 글자 좌우가 `space.button-inner`이고 폭은 글자에 맞춘다. 버튼이 보낼 발주가 없으면 버튼과 안내를 함께 없앤다. 안내는 버튼과 늘 함께 보인다.
+
+### 간격과 크기
+
+값은 Figma의 Auto Layout에서 읽었다. 간격은 글자가 아니라 줄과 줄 사이다. 글자는 저마다 제 줄 안에서 세로 가운데에 온다. px로 적은 값은 맞는 토큰이 아직 없는 값이다. "휴대폰"에 따로 적지 않으면 본문의 카드와 창이 같다.
+
+선은 모두 `border.width.default`와 `border.color.subtle`이고 상자 안쪽에 그려 바깥 크기를 키우지 않는다. 펼친 상자의 안쪽 여백은 선까지 든 값이고, 나머지 여백은 선을 뺀 값이다.
+
+블록 전체
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 선 | 본문은 `color.bg.surface` 카드, 화면 양쪽에서 12px, 모서리 `radius.surface`. 창은 아래 "휴대폰의 창" |
+| 안쪽 여백, 좌우 | `space.page` | `space.group-detail` |
+| 안쪽 여백, 위아래 | `space.page` | 본문 카드 위 `space.group`, 아래 28px |
+| 머리와 제목 사이 | `space.group` | 본문 `space.group-detail`, 창 `space.related` |
+| 제목과 첫 묶음 사이 | `space.group` | `space.group-detail` |
+| 묶음과 묶음 사이 | `space.section` | `space.group-detail` |
+| 묶음 이름과 첫 발주서 사이 | `space.stack` | 펼친 발주서 앞은 `space.related`, 접힌 발주서 앞은 0 |
+| 발주서와 발주서 사이 | `space.stack` | 4px. 묶음 이름 바로 아래의 첫 발주서 앞에는 두지 않는다 |
+
+발주서 한 장
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 이름 줄의 높이 | 글자의 줄 높이 그대로 | `size.control.touch-min` |
+| 이름 줄을 누르는 자리 | 줄의 폭 전체, 높이 `size.control.text-button`. 이름 줄 가운데에서 위아래로 넓힌다 | 줄의 폭 전체, 줄 높이 그대로 |
+| 공급처 이름과 chevron 사이 | `space.tight` | `space.tight` |
+| chevron | `size.icon.sm` | `size.icon.sm` |
+| 둘째 줄의 높이 | `size.control.text-button` | 36px |
+| "빼기"를 누르는 자리 | 폭 44px, 높이 `size.control.text-button` | 폭 44px, 높이 `size.control.touch-min`. 둘째 줄 가운데에서 위아래로 넓힌다 |
+| "자세히"를 누르는 자리 | 폭 52px, 높이 `size.control.text-button` | 폭 52px, 높이 `size.control.touch-min`. 둘째 줄 가운데에서 위아래로 넓힌다 |
+| "빼기"와 "자세히"의 누르는 자리 사이 | `space.tight` | `space.tight` |
+| 이름 줄, 둘째 줄, 상품 줄의 사이 | 접힘 `space.tight`, 펼침 `space.related` | 접힘 `space.tight`, 펼침 `space.related` |
+| 접힌 발주서의 안쪽 여백 | 위 `space.related`, 아래 16px | 위 0, 아래 `space.stack` |
+| 펼친 상자의 안쪽 여백, 위아래 | `space.box-inner` | 위 4px, 아래 `space.box-inner` |
+| 펼친 상자의 안쪽 여백, 좌우 | `space.group-detail` | `space.row-inner` |
+
+"빼기" 글자는 누르는 자리의 가운데에, "자세히"와 "펼치기", "접기" 글자는 누르는 자리의 오른쪽 끝에 둔다. 펼친 상자 밖에서는 글자의 오른쪽 끝이 건수의 오른쪽 끝과 맞는다.
+
+버튼과 그 밖의 줄
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 발주서의 아래 선과 보내기 버튼 사이 | 28px | 본문 `space.stack` |
+| 보내기 버튼과 안내 사이 | `space.related` | `space.related` |
+| 안내와 파일로 전하는 발주 사이 | 안내 아래 `space.stack`에 선, 선 아래 `space.stack`에 발주서. 이 발주서의 위쪽 안쪽 여백은 16px | 본문은 28px을 띄우고 발주서 앞의 4px을 더한다. 선은 두지 않는다 |
+| 펼친 상자 안에서 상품 줄과 파일 버튼, 버튼과 안내 사이 | `space.stack` | 창의 버튼과 안내 사이는 `space.related` |
+| 저절로 나갈 발주, 내일 이후의 한 장 | 이름 줄과 둘째 줄 사이 `space.tight`, 안쪽 여백은 위아래 `space.related` | 저절로 나갈 발주는 둘째 줄의 글이 두 줄이고 줄 높이는 `size.control.touch-min`이다. 사이 `space.tight`, 아래 `space.stack`. 내일 이후는 확정 화면에 없어 아직 정하지 않음 |
+| 빠진 주문 한 줄 | 상품 이름 줄과 까닭 사이 `space.tight`, 안쪽 여백은 위 `space.related`, 아래 16px | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
+| 접힌 묶음 한 줄의 높이 | `size.row.fold` | 두 줄짜리 `size.row.list`, 한 줄짜리 `size.row.fold-mobile`. 아래 선까지 든 높이다 |
+| 두 줄짜리 접힌 묶음의 글자 | 없음 | 위쪽 안쪽 여백 `space.related`, 두 줄 사이 `space.tight` |
+| "펼치기", "접기"를 누르는 자리 | 폭 52px, 높이 `size.control.text-button` | 폭 52px, 높이 `size.control.touch-min` |
+
+### 휴대폰의 창
+
+- 화면 아래에 붙고 뒤는 `color.bg.scrim`으로 덮는다. 면은 `color.bg.surface`, 위쪽 모서리만 `radius.tile`
+- 폭은 화면을 가득 쓰고 `size.sheet.max-width`를 넘지 않는다. 768에서는 가운데에 온다. 높이는 내용에 맞추고 화면 높이에 `size.sheet.max-height-ratio`를 곱한 값을 넘지 않는다
+- 머리 자리의 높이는 `size.sheet.header`다. "닫기"는 폭 68px, 높이 `size.control.touch-min`이고 머리 자리의 세로 가운데에 온다. 면은 `color.action.quiet-bg`, 모서리는 `radius.control`이다
+- 아래 버튼 자리는 위에 선을 두고 안쪽 여백은 위 `space.stack`, 좌우와 아래 `space.group-detail`이다
+- 넘치면 가운데 내용만 넘기고 머리와 버튼 자리는 제자리에 있다
 
 ## 상태
 
 | 상태 | 어떻게 보이나 |
 | --- | --- |
-| 기본 | 안 보낸 발주가 있다. 구성의 여섯 자리를 순서대로 보이고, 이미 보낸 발주는 접혀 있다 |
-| 펼침 | "이미 보낸 발주"의 "자세히"를 누른 뒤다. 카드 안에서 공급처, 실제로 보낸 시각, 건수 줄이 펼쳐진다. 펼친 줄의 간격과 다시 접는 모양은 확정 화면에 없어 아직 정하지 않음 |
-| 모두 보냄 | 제목이 "오늘 보낼 발주를 모두 보냈어요"로 바뀐다. 공급처 줄, "빼기", "이대로 보내기"가 없어지고 빠진 주문과 이미 보낸 발주가 차례로 올라온다. 제목의 자리와 글자는 기본과 같다 |
-| 빈 값 | 오늘 발주가 0건일 때다. 가운데 글자는 SERVICE_SPEC을 따르고, 이 카드의 모양은 아직 정하지 않음 |
-| 로딩 | 모르는 건수를 0으로 보이지 않는다(결정표 G). 이 카드의 모양은 아직 정하지 않음 |
-| 오류 | 오늘 발주를 확인하지 못했을 때다. 원칙은 결정표 G를 따르고, 이 카드의 모양은 아직 정하지 않음 |
-| 보내는 중 | 주문·발주 흐름에서 따로 정한다 |
-| 일부만 보내짐 | 주문·발주 흐름에서 따로 정한다 |
-| 실패 | 주문·발주 흐름에서 따로 정한다 |
-| 가리킴 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 초점 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 누름 | 아직 정하지 않음(부품을 만들 때 정함) |
-| 비활성 | 아직 정하지 않음(결정표 G) |
+| 기본 | 보낼 발주가 있다. 구성의 여덟 자리를 순서대로 보인다 |
+| 펼침 | 발주서는 네 쪽을 두른 상자가 되고 상품 줄에 수량이 붙는다. 휴대폰의 접힌 묶음은 "펼치기"가 "접기"로 바뀌고 이름 줄은 그대로 남으며 그 아래에 발주서가 나온다. 확정 화면은 저절로 나갈 발주를 편 모양만 있다. 나머지 휴대폰 묶음과 PC의 오늘 보낸 발주를 편 모양은 아직 정하지 않음 |
+| 모두 보냄 | 제목이 COPY의 "보낼 발주를 모두 보냄"으로 바뀌고 자리와 글자는 기본과 같다. 밀린 발주, 오늘 보낼 발주, 보내기 버튼이 없어지고 저절로 나갈 발주부터 올라온다. 휴대폰은 저절로 나갈 발주를 펴 두고 나머지는 접어 둔다 |
+| 보낸 결과 | 이미 보냈거나 취소된 주문을 빼고 보냈을 때다. 보내기 버튼이 없어지므로 결과를 제목 바로 아래에 둔다. 제목과 `space.stack`, 다음 묶음과 28px 떨어진다. circle-check는 `size.icon.sm`과 `color.status.ok`, 글자는 `typography.label`과 `color.text.tertiary`, 둘 사이는 `space.related`다. 보낸 발주서는 없어지고 머리의 시각이 새로 읽은 시각으로 바뀐다. "빼기"를 누른 결과도 제목 아래에 두지만 확정 화면에 없어 모양은 아직 정하지 않음 |
+| 주문 늘어남 | 누른 순간 주문이 늘어 보내지 않았을 때다. 늘어난 건수와 새로 읽은 시각을 보인다. 알림은 보내기 버튼 바로 위에 두고 버튼과 `space.stack` 떨어진다. circle-alert는 `size.icon.sm`, 아이콘과 글자는 `color.status.caution-fg`, 글자는 `typography.label`이다. 버튼은 그대로 누를 수 있다 |
+| 보내는 중 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
+| 일부만 보냄 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
+| 확인 못 함 | 두 가지다. 아래 "확인 못 함과 확인 중" |
+| 확인 중 | 누른 결과를 아직 모를 때다. 아래 "확인 못 함과 확인 중". 발주 요약을 처음 읽는 동안의 모양은 확정 화면에 없어 아직 정하지 않음 |
+| 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
+| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
+| 누름 | 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
+| 비활성 | 확정 화면에서는 쓰지 않는다. 누를 수 없는 버튼은 없앤다. 못 누르는 버튼이 필요해지면 `color.action.disabled-bg`와 `color.action.disabled-fg`(가정, 오너 확인 전) |
 
-사업자명 없이 나가는 예약 발주를 알리는 한 줄(SERVICE_SPEC "왼쪽 메뉴 위의 사업자명")은 확정 화면에 없다. 글은 [docs/COPY.md](../../docs/COPY.md)를 따르고, 자리와 모양은 T236-108에서 정함.
+### 확인 못 함과 확인 중
+
+| 언제 | 알리는 자리와 모양 | 없어지는 것 | 그대로 두는 것 |
+| --- | --- | --- | --- |
+| 누른 순간 확인하지 못해 보내지 않음 | 보내기 버튼이 있던 자리 위. 주문 늘어남의 알림과 같은 모양이고 버튼은 "다시 확인하기"로 바뀐다 | 방금 누른 발주서의 "빼기"와 "자세히", 보내기 안내 | 누르기 전의 건수와 머리의 시각. 누르지 않은 발주서와 저절로 나갈 발주의 버튼 |
+| 보냈는지 아직 모름(확인 중) | 보내기 버튼이 있던 자리. clock-3은 `size.icon.sm`, 아이콘과 글자는 `color.text.tertiary`, 글자는 `typography.label` | 방금 누른 발주서의 "빼기"와 "자세히", 보내기 버튼과 안내 | 위와 같다 |
+| 열어 둔 요약을 다시 확인하지 못함 | 제목 아래 `space.group`에 확인했던 시각을 말하는 글(`typography.label`, `color.text.tertiary`), 그 아래 `space.group-detail`에 "다시 확인하기", 다음 묶음과 `space.section` | 머리의 시각, 모든 발주서의 "빼기"와 "자세히", 보내기 버튼과 안내 | 발주서의 내용 |
+
+- "방금 누른 발주서"는 보내기 버튼이 보내는 발주서 모두다. 파일로 전하는 발주와 저절로 나갈 발주는 들지 않는다
+- 하나도 확인하지 못하면 이 블록을 보이지 않는다. 화면의 모양은 [DESIGN.md](../../DESIGN.md) 결정표 G를 따른다
+- 휴대폰에서 이 상태들의 모양은 확정 화면에 없어 아직 정하지 않음
 
 ## 동작
 
-보내기와 펼치기
+펼치기와 자세히
 
-- "이대로 보내기"는 카드에 하나만 있고, 안 보낸 발주를 한 번에 보낸다
-- "빼기"와 "자세히"는 공급처마다 있다. "빼기"의 뜻은 SERVICE_SPEC을 따른다. 공급처의 "자세히"를 눌렀을 때 열리는 모양은 아직 정하지 않음
-- "이미 보낸 발주"의 "자세히"는 다른 화면으로 가지 않고 카드 안에서 펼친다
-- 시각은 보내기 전에는 예정 시각(오늘 16:00), 보낸 뒤에는 실제로 보낸 시각(오늘 14:25)이다. 펼친 줄과 상품의 오늘 발주 내역에 똑같이 쓴다. 판매처의 발송 마감 시각과는 다른 값이다
+- 접고 펴는 자리는 발주서의 이름 줄 전체다. chevron만 누르게 하지 않는다. 저절로 나갈 발주와 내일 이후의 발주서는 접고 펴지 않는다
+- "자세히"는 발주서 화면으로 간다. 이 자리에서 펼치지 않는다
+- 접힌 묶음은 "펼치기"를 눌러 그 자리에서 편다. 펼친 것은 홈을 새로 열 때까지 그대로 둔다
+- 펼치는 시간은 `motion.duration.expand`, 움직임은 `motion.easing.default`
+
+보내기
+
+- 보내기 버튼은 하나다. 밀린 발주와 오늘 보낼 발주 가운데 확인하고 보내는 것을 한 번에 보낸다. 파일로 전할 발주와 저절로 나갈 발주는 보내지 않는다
+- "빼기"는 발주서마다 하나다. 상품 하나만 빼는 버튼은 두지 않는다. 뜻은 SERVICE_SPEC을 따른다
+- 버튼의 제자리는 그 버튼이 보내는 마지막 발주서 바로 아래다. 붙는 규칙은 결정표 J와 같다
+
+| 자리 | 버튼이 어디에 있나 | 확정 화면 |
+| --- | --- | --- |
+| PC, 제자리가 보임 | 제자리 | [782:5264](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264) |
+| PC, 제자리가 칸 아래로 밀려 안 보임 | 칸 아래에 붙는다. 칸 폭 전체에 선을 두고 선 아래 16px에 버튼, 안내 아래 16px. 제자리까지 넘기면 제자리에 선다 | [675:2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=675-2) |
+| 휴대폰 창 | 늘 창 아래 | [892:51222](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-51222) |
+| 휴대폰 본문 | 늘 제자리. 화면에 붙이지 않는다 | [896:513](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=896-513) |
 
 상품을 골랐을 때
 
-| | PC | 휴대폰 |
+| 누르는 것 | PC | 휴대폰 |
 | --- | --- | --- |
-| 상품 줄을 누르면 | 오른쪽의 요약이 그 상품의 오늘 발주 내역으로 바뀐다 | 요약은 목록 위에 그대로 있고, 목록 아래에 내역이 열리며 그 자리로 내려간다 |
-| "오늘 발주 요약 보기"를 누르면 | 오른쪽이 다시 요약으로 바뀐다 | 같은 화면의 요약 카드로 올라간다. 고른 상품은 그대로 남는다 |
-| "목록으로"를 누르면 | 없음 | 같은 화면의 목록으로 올라간다. 고른 상품은 그대로 남는다 |
+| 상품 줄 | 오른쪽의 요약이 그 상품의 발주 내역으로 바뀐다 | 요약은 목록 위에 그대로 있고 내역은 아래에서 올라오는 창에 열린다 |
+| "발주 요약 보기" | 오른쪽이 다시 요약으로 바뀐다 | 창이 닫히고 같은 화면의 요약 카드로 올라간다. 고른 표시는 남는다 |
+| "닫기" | 없음 | 창이 닫히고 보던 자리로 돌아간다. 고른 표시는 남는다 |
 
-목록을 넘길 때
-
-- PC에서 목록이 창보다 길면 요약 띠와 오른쪽은 창에 머물고 목록만 넘어간다. 오른쪽도 창보다 길면 오른쪽만 따로 넘긴다
-- 휴대폰은 화면 전체가 한 번에 넘어간다. 요약 카드는 화면에 붙어 있지 않고 목록 위의 제자리에 있다
-- PC 배치와 휴대폰 배치를 바꾸는 폭은 아직 정하지 않음(결정표 J)
+- PC에서 요약이 칸보다 길면 요약만 제 칸 안에서 넘어간다. 휴대폰 본문은 화면 전체가 넘어간다
+- `layout.stack-below` 아래에서 휴대폰 배치를 쓴다
 
 ## 접근성
 
-- 휴대폰에서 "빼기", "자세히", "이대로 보내기"를 누르는 자리의 높이는 `size.control.touch-min` 이상이다
-- 글자 대비는 `color.text.tertiary`, `color.text.link`, `color.action.primary-fg`의 대비 검사로 잰다
+- 휴대폰에서 이름 줄과 모든 버튼의 누르는 자리는 높이가 `size.control.touch-min` 이상이다
+- 글자 대비는 `color.text.tertiary`, `color.text.link`, `color.status.caution-fg`, `color.action.primary-fg`의 대비 검사로 잰다
+- 결과와 알림은 색만으로 알리지 않는다. 아이콘과 글을 함께 둔다
+- 이름 줄은 접혔는지 펼쳐졌는지를 화면 읽기 도구에 알린다
 - "빼기"와 "자세히"가 여러 번 나온다. 화면 읽기 도구가 어느 공급처의 것인지 함께 읽어야 한다. 읽는 말은 아직 정하지 않음
-- 키보드 순서와, 펼치거나 자리를 옮긴 뒤의 초점은 아직 정하지 않음
+- 휴대폰의 창을 열고 닫을 때의 키보드와 초점은 Radix Primitives의 동작을 쓴다(결정표 K). 펼치거나 보낸 뒤의 초점은 아직 정하지 않음
 
 ## 올바른 예
 
-- PC, 안 보낸 발주 8건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-190
-- 휴대폰 390, 안 보낸 발주 8건 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-742
-- PC, 상품을 골라 내역으로 바뀜 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-374
-- 휴대폰 390, 상품을 골라도 요약이 남음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-886
-- PC, 모두 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=605-218
-- 휴대폰 390, 모두 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=605-509
+- PC, 보낼 발주 3장 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
+- PC, 버튼이 칸 아래에 붙음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=675-2
+- PC, 두 장 보낸 뒤 파일로 전할 발주만 남음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-8877
+- PC, 발주 파일을 받은 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-9087
+- PC, 모두 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-6419
+- PC, 이미 보냄 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-6
+- PC, 취소된 주문을 빼고 보냄 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-131
+- PC, 주문이 늘어남 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-256
+- PC, 누른 순간 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-384
+- PC, 보냈는지 확인 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-512
+- PC, 열어 둔 요약을 다시 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-7323
+- 휴대폰 390, 본문의 카드 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=896-513
+- 휴대폰 390, 아래에서 올라온 창 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-51222
+- 휴대폰 390, 두 장 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-52635
+- 휴대폰 390, 모두 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-1202
+- 세로 태블릿 768, 창 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=903-139
 
 ## 잘못된 예
 
@@ -143,4 +250,5 @@ owner: 웹디자이너
 
 ## 바뀐 기록
 
+- 2026-12-25 오너가 확정한 판매자 홈 v2에 맞춰 전체를 다시 씀. 이름을 "발주 요약"으로 바꾸고 보낼 발주를 장으로 셈. 사업자명 없이 나가는 발주를 알리는 줄은 없앰(F-042)
 - 2026-12-24 첫 판. 오너가 확정한 여덟 장에서 옮김(F-024)
