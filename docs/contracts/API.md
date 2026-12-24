@@ -1,3 +1,64 @@
+# T277-151 발주·송장 사건 기록의 공통 경계
+
+> 근거: [DB.md §28.8](DB.md#288-서버가-지킬-것-t277-187), [PR #229](https://github.com/tom783/sellerOrder/pull/229). 서버 구현과 실제 transaction 검증 전인 계약 요구다. 화면 집합과 결과 저장은 아래 저장·재조회 경계를 따른다.
+
+## 홈의 빼기와 보내기 결과 — 서비스 상세기획과 DB 계약
+
+기획 [SCR-01·TRN-PO-05·38·39·SCN-LINK-08·SCN-PO-30](../SERVICE_SPEC.md), 기획 답 R243과 개발 총괄 답 R351을 따른다. 저장 입력은 [PR #243이 병합된 DB.md §23](DB.md#23-직접-전달-발주-파일의-판과-취소-응답-t277-156)이며 R350의 기획 답이 다르면 연결된 공급처의 전달실패 조건을 다시 맞춘다.
+
+`cancelBatch`는 홈의 빼기다. 사유 입력 없이 검토대기에서는 PO-05, 발주 시각 전 차수열림에서는 PO-38, 전달된 적 없고 파일을 받은 적 없는 확정된 외부 차수의 파일 직접 전달 실패에서는 PO-39로 취소하고 사유를 `홈에서 뺌`으로 기록한다. 실제 옮긴 상품주문 수와 계산된 다음 발주를 응답한다. 시각 전에 빼면 그 시각까지 새로 오는 주문도 다음 차수로 가며 그 시각의 차수를 다시 열지 않는다.
+
+PO-38은 시각에 저절로 나갈 자동 발주와 자체 출고를 거부한다. PO-39는 자체 출고 차수, 전달된 적 있는 차수, 대체된 판을 포함해 파일을 받은 적 있는 차수를 거부하며, 현재 연결이 살아 있는 공급처에는 다시 보내기만 제공하고 빼기를 숨긴다. 서버도 요청 시점의 연결을 다시 검사한다. `post_failed` 뒤 연결이 끊겨 파일로 전하게 된 차수는 자동 발주에서 시작했어도 PO-39를 허용하고, `link_inactive` 뒤 다시 연결됐으면 거부한다. 파일 수령, 저절로 나갈 자동 발주, 자체 출고, 활성 연결을 각각 `FILE_ALREADY_DOWNLOADED`, `AUTOMATIC_SCHEDULED`, `SELF_FULFILLMENT`, `CONNECTION_ACTIVE`로 구별한다. 409 `INVALID_TRANSITION`의 `errors[].code`이며 상태는 바꾸지 않는다. 전달 이력이 있는 등 다른 불허 상태는 `STATE_NOT_ELIGIBLE`이다. 여러 사유가 겹칠 때의 우선순위는 확정하지 않는다. 현재 인가 후 동일 요청 receipt 재생을 먼저 확인하고 신규 요청은 현재 상태와 거부 사유를 먼저 검사한다. 홈은 예상 판 없이 받고 늘어난 주문도 옮긴다. 상세가 판을 보냈다면 상태와 사유를 확인한 뒤 충돌에 412를 적용할 수 있다. 사유 코드는 `removed_from_home`이다. DB §23.7은 PO-38의 빼기와 새 주문 배정 경합을 DB가 막지 못함을 명시하므로 주문을 넣는 서버는 같은 순서로 잠근 뒤 취소된 차수에 넣지 않고, 빼는 서버는 잠금 뒤 남은 줄을 다시 읽어 모두 옮긴다. PO-3에서 이 서버 경합을 검증한다.
+
+### 화면 집합과 누른 순간
+
+홈 `listHomeDispatches`의 `snapshot`과 누른 발주서 ID만 `dispatchBatches`로 보낸다. `dispatches` coverage 전체가 `complete`여야 하며 판매처별 수집 실패 자체는 차단 조건이 아니다. 서버는 같은 snapshot과 발주서의 `read_snapshot_dispatch_items`에서 중복 없는 `order_item_id` 집합을 읽는다. `sent=false`이면 이 집합은 당시 남은 줄이다. 과거 전달한 차수에서 보낸 내역과 남은 줄을 가르는 `remaining`이 없는 옛 판은 T277-194 전까지 홈 재전송을 `recheck_failed`로 처리해 보내지 않는다. 상세 `getBatch`에서는 `lines`의 `included` 상품주문 ID 집합을 `dispatchBatch`에 보낸다. ID는 비교에만 쓰고 실제 전송 대상을 정하는 권한이 아니다.
+
+홈 요청은 개별 예상 판 없이 집합을 비교한다. 상세의 `X-Expected-Revision`은 비교를 빠르게 할 힌트이며 판이 다르다는 이유만으로 412를 내지 않는다. 현재 인가 뒤 같은 요청의 receipt를 먼저 확인하고, 새 홈 요청에서 `so_lock_read_snapshot`의 `FOR SHARE`로 snapshot을 잠근 뒤 `so_lock_mutation_roots`의 공급처 → 상품주문 → 발주서 순으로 잠가 현재 남은 줄을 다시 읽는다. 지문은 풀어 쓴 집합이 아닌 받은 snapshot 토큰과 차수 목록을 포함한다. 같은 키의 다른 요청은 409이고 현재 권한이 있는 정당한 동일 요청 재생은 만료와 판을 재검사하지 않는다. 최초 요청의 홈 snapshot은 as_of부터 900초에 만료되며 정당한 기록 창 안 만료(P0002)는 410으로 새로 읽고 다시 누르게 하고, 24시간 판별 창 이후나 범위 불일치(22023)는 400이다. 접수 후 비교 전에 중단돼 snapshot 만료 뒤 이어지는 발주서는 `recheck_failed`다.
+
+이미 전달됐거나 전송중인 발주서는 집합 비교 전에 구분한다. 새 집합에서 화면 집합을 뺀 고유 상품주문이 있으면 증가 건수를 주고 보내지 않는다. 이 규칙은 차수열림과 검토대기 모두에 적용하나 검토대기에 PO-31 사건을 새로 쓰지 않는다. 화면 집합에서 현재 집합을 뺀 주문은 취소와 재확인 실패를 구분하고 그 건수를 알리며 확인된 나머지만 보낸다. 차수열림에서 증가가 없으면 비교와 PO-01을 같은 transaction에서 확정하므로 그 뒤 주문은 다음 차수에 간다.
+
+### 전송과 결과 재조회
+
+단건·일괄·스케줄러는 같은 발주서 행을 잠근 뒤 상태를 다시 읽고 전송중으로 한 번만 전이한다. `purchase_orders.send_idempotency_key`는 차수에 고정하고 실제 전송 Job의 업무 키는 그 키와 **전송중 진입 version**의 조합이다. 상태 version은 전이마다 1씩 증가하고 1단계에서 전송중을 벗어나는 전이는 PO-06과 PO-07뿐이다. 해당 `sendVersion`의 바로 다음 판에 기록된 PO-06은 그 시도의 전달 성공, PO-07은 그 시도의 실패다. 다음 판 사건이 없고 전송중이면 결과 미확정이며 뒤의 다른 시도 결과를 앞 시도에 붙이지 않는다. T277-176이 두 시도와 같은 키 중복을 PG17에서, PO-3이 서버 통합을 시험한다.
+
+저장 경계는 네 개다. ① 현재 인가와 동일 접수 검사 뒤 명령·처리 작업과 모든 대상의 처리 전 결과를 접수한다. ② snapshot 또는 상세 집합 비교와 차수열림의 PO-01을 원자 확정한다. ③ 판매처 재확인은 transaction 밖에서 수행한 뒤 남은 줄·제외·동결과 전송중 사건, 그 version의 작업·시도를 원자 확정한다(검토 차수는 PO-02 → PO-04). ④ 외부 결과를 확인하면 PO-06과 주문별 ORD-08을 한 transaction에 적거나 PO-07 실패를 적는다. 비교 전 실패는 차수열림을 유지하고, PO-01 뒤 재확인 실패는 PO-02 → PO-32로 검토대기에 두고 recheck_failed로 답한다. 다시 누르면 검토대기에서 시작하고 아직 전송전확인이면 앞선 처리를 이어받는다. 또한 검토대기에서 확인한 주문이 하나도 없으면 PO-32로 검토대기를 유지한다. 외부 결과가 불명이면 실패로 기록하거나 자동 재전송하지 않는다.
+
+### 상태별 요청 결과
+
+| 현재 차수 | 홈 일괄 보내기 | 상세 단건 보내기 | 다시 보내기 | 파일 받기 |
+| --- | --- | --- | --- | --- |
+| 차수열림 | 집합 비교 후 PO-01 → PO-02 → PO-04 | 같은 비교 | 불허 | 집합 비교 후 차수 닫고 파일 준비 |
+| 전송전확인 | 앞선 재확인 이어 처리 | 앞선 재확인 이어 처리 | 불허 | 앞선 재확인 이어 처리 |
+| 검토대기 | 집합 비교 후 PO-04 | 같은 비교 | 불허 | 집합 비교 후 파일 준비 |
+| 전송중 | 다음 판 PO-06이면 already_sent, PO-07이면 delivery_failed, 없으면 result_unknown | 같은 결과 확인 | 같은 결과 확인 | 결과 확인 전 파일 생성 금지 |
+| 전달실패 | 같은 일괄 요청에서 집합 비교 후 PO-08 | 409 INVALID_TRANSITION, retryBatchDelivery 사용 | PO-08, 집합 비교 | 자격과 집합 확인 후 파일 준비 |
+| 무응답 | 이미 전달된 결과 | 이미 전달된 결과 | PO-14, 집합 비교 | 직접 파일 자격 확인 |
+| 전달됨 | already_sent | already_sent | 불허 | 현재 파일 판과 권한 확인 |
+| 확인완료 | already_sent | already_sent | 불허 | 현재 파일 판과 권한 확인 |
+| 취소됨 | PO-05·38·39면 nothing_to_send/removed, PO-41·42면 moved, 빈 줄은 no_orders | 같은 결과 | 같은 결과 | 같은 결과 |
+
+홈 일괄에는 전달실패인 연결 공급처 발주서도 포함된다. 전달 이력이 있으면 남은 줄 저장 구현 전 `recheck_failed`이며 받은 파일의 취소 물음이 풀리지 않아 PO-08이 막혀도 `recheck_failed`이고 보내지 않는다. PO-08은 전달실패에서, PO-14는 무응답에서 시작한다. 홈 일괄의 PO-08 결과와 sendVersion은 보내기와 같은 계약이다.
+
+`retryBatchDelivery`의 PO-08·14도 homeSnapshot 또는 상세 orderItemIds를 비교하고 `getDispatchCommandResults`를 사용한다. 전달 이력이 없는 실패는 홈 집합으로 비교하고 전달 이력이 있으면 홈은 남은 줄 저장 구현 전 recheck_failed, 상세는 ID 집합으로 비교한다. 어느 경우도 판 차이만으로 412를 내지 않는다.
+
+`nothing_to_send`의 no_orders는 남은 줄이 없어 제외 수와 취소·미확인·그 밖의 까닭 수를 주고, removed는 다른 화면이 PO-05·38·39로 뺀 경우, moved는 PO-41·42로 옮긴 경우다. 재확인 실패로 확인된 주문이 0건이면 recheck_failed다. 제외 수 = 취소 수 + 미확인 수 + 그 밖의 까닭 수이며, 그 밖에는 클레임 보류와 양식 필수 칸이 있다. 늘어난 수는 현재 수 이하다. 이 관계는 서버가 검사한다.
+
+홈을 다시 연 뒤 전달함에 필요한 발주서 판과 파일 판은 `getBatch`의 `revision`과 `manualHandoff.currentFileId`에서 얻는다. 직접 전달 대상이면 manualHandoff를 포함하며 현재 파일 판이 없으면 전달함을 제공하지 않는다. `advanceDispatchBatch`의 receive_file도 집합 비교를 쓰고 예상 판은 필수가 아니다. `ready_for_file`의 제외 수와 사유별 수 및 `batchRevision`을 읽어 파일 준비의 예상 판으로 보낸다. 홈 snapshot 만료는 410이다.
+
+기존 `202 CommandReceipt`와 `getCommand`는 그대로다. 새 `getDispatchCommandResults`는 명령 ID로 모든 발주서의 `pending`, `sent`, `already_sent`, `orders_increased`, `nothing_to_send`, `recheck_failed`, `result_unknown`, `delivery_failed`를 반환한다. 미리 파일을 받기 위한 `advanceDispatchBatch`도 홈 snapshot 또는 상세 ID 집합을 비교하며, 선행 처리가 끝난 `ready_for_file`은 파일 준비를 호출할 수 있다는 뜻이지 파일 수령이나 전달 완료가 아니다. 이미 보낸 시각, 뺀 수와 취소·재확인 실패의 구분, 증가 수·현재 주문 수와 새 조회 시각, 성공이나 이미 보낸 발주서를 뺀 새 요약을 해당 경우에 준다. 다른 발주서를 확인하지 못한 요약은 uncollected여도 확인된 이 발주의 sent·already_sent 결과는 유지한다. 확인 실패와 결과 불명은 이전 요약과 확인 시각을 유지하고 그 발주서의 빼기·자세히만 숨긴다. 다른 발주서와 자동 발주는 그대로 쓴다. 명령 ID를 잃어도 발주서가 전송중이면 새 전송을 하지 않고 상세 상태를 다시 읽는다.
+
+`command_receipts.response_ref`에는 대상별 결과 참조를 두고 접수할 때 모든 대상을 기록한다. 일괄 처리자는 접수 행을 잠가 각 결과를 갱신하며, 최대 100건의 발주서 ID·분기·화면 주문 수·증가 및 제외 수·해당 시 보낸 시각과 sendVersion을 기록한다. 개인정보와 개별 주문 ID는 결과 참조에 저장하지 않는다. 기존 접수도 읽고, 미완료 명령은 TTL로 지우지 않으며 완료 뒤 보존 기간은 미정이다. 이 저장 경로는 R349의 main `2505c33` DB·서버 코드 대조 결과이며 실제 PG17·HTTP 실행 증거는 아니다.
+
+빼기는 현재 인가·동일 접수 재생 뒤 현재 상태와 거부 사유를 먼저 검사하며 홈은 예상 판을 필수로 받지 않는다. 상세 판이 주어지면 그 뒤 오래된 판에 412를 적용할 수 있다. `markBatchDelivered`도 같은 순서로 발주서 판과 받은 파일의 현재 판·감사 기록을 대조해 412 또는 대체 판 409, 파기된 판 410으로 구분한다. 파일 준비 POST는 예상 발주서 판을 검사하고 이미 받은 파일 GET은 현재 권한·현재 파일 판과 만료를 검사해 대체 409·파기 410으로 거부한다. GET의 `fileId` 생략은 기존 호출 호환이며 제공 시 현재 판을 다시 확인한다.
+
+이 변경은 기존 취소 요청의 필수 `reason`과 `200 Batch`를 없애고 단건·일괄 보내기와 미리 보내기 요청을 바꾸는 호환 중단이다. 기존 호출자와 서버를 함께 전환하고 미구현 보장은 개방하지 않는다. PO-3이 서버·화면·저장소와 경합을 검증한다. 타입 생성과 계약 시험은 실제 전송·원자성·재조회 구현의 증거가 아니다.
+
+- 사건의 행위자는 그 일을 시작한 쪽이다. 판매자의 요청이 시작한 전이는 커넥터가 결과를 확인하더라도 `owner`와 판매자 사용자 ID를 기록한다. 정기 작업이 시작한 전이는 `system`이다. 판매자가 새 차수를 시작하거나 기존 차수를 미리 보내면 `TRN-PO-01`은 `owner`다.
+- 발주 시각에 스케줄러가 시작한 차수는 도중에 판매자 요청이 재확인을 이어도 `TRN-PO-01`·`03`·`06`·`07`을 모두 `system`으로 기록한다. 이번 자동 차수에 넣는 판매자의 선택은 `po_exclusions.override_by`·`override_at`에 남긴다. 요청의 행위자를 모든 전이에 일괄 복사하지 않는다.
+- 발주가 전달될 때 `TRN-PO-06`과 그 차수에 든 상품주문의 `TRN-ORD-08`을 같은 transaction에 기록한다. 차수 사건만 먼저 확정하지 않는다. 차수를 보내는 서버 작업은 같은 transaction과 실패 시 원자성을 통합 시험한다.
+- 송장 반영에서 판매자가 시작한 `TRN-ORD-20`·`21`·`26`은 `owner`다. 판매자가 누른 재조회나 이미 반영됐다는 확인으로 확인한 `TRN-ORD-24`·`27`도 `owner`이며, 시스템이 올린 직후 스스로 확인한 경우는 `system`이다. 송장의 `shipments.source`는 공급처 화면 입력·파일이면 `trade_link`, 판매자의 직접 입력·수정이면 `seller`, 판매자가 회신 파일을 올리면 `file`이다. 공급처 송장을 판매자가 수정하면 `seller`인 새 판이다.
+
 # T277-179 발주 일정 API 계약
 
 > 입력: [기획 PR #207](https://github.com/tom783/sellerOrder/pull/207), [기획 PR #228](https://github.com/tom783/sellerOrder/pull/228), [R315 기획 PR #232 병합판](https://github.com/tom783/sellerOrder/pull/232) `bc6f4c1`, [R321·R328 기획 PR #240 병합판](https://github.com/tom783/sellerOrder/pull/240) `0971065`, [저장 계약 PR #220](https://github.com/tom783/sellerOrder/pull/220) 병합판 `d2fb3e0`, [홈 PR #213 병합판](https://github.com/tom783/sellerOrder/pull/213) `5ec981c5`. 추가 승인 입력은 원장 R321·R325·R328·R332·R333, [기획 PR #242](https://github.com/tom783/sellerOrder/pull/242)와 DB 설계 답 R316이다. 이 절은 서버 구현이나 API 개방을 뜻하지 않는다.
@@ -53,9 +114,7 @@ R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 �
 - `apps/web/app/_shell/home-api.ts`는 `taskKind`, `group`, `target.kind`를 닫힌 목록으로 검사하고 각 종류에 대상·기한 제약을 추가한다. 새 종류나 공급처 대상을 서버가 먼저 보내면 할 일 페이지 전체의 파싱이 실패한다. DB §22.9에 따라 호환 웹을 먼저 배포하고 새 종류를 읽을 수 있는 서버를 모두 배포한 뒤 새 값을 만드는 서버를 켠다. 롤백할 때는 새 값 생성을 먼저 끄고 마지막 snapshot의 유효 시간 900초가 지난 뒤 잔존 값을 확인하고 서버와 웹을 되돌린다. 이 PR은 웹 구현이나 배포를 수행하지 않는다.
 - 홈의 전체 할 일 아래 줄은 상품·발주·연결로 계산하며, 보낼 발주로 세는 발주서와 기한 초과 예외를 이중 계산하지 않는다. 기존 `HomeCategoryCounts`의 발주·상품·송장·연결·클레임 분류와 새 아래 줄은 같은 이름으로 덮어쓰지 않는다. #213 병합판의 보낼 발주 snapshot과 발주서 줄을 기준으로 한다. R325 두 집계의 값 생산은 T277-132의 PR #239에서 맡고 이 계약이 먼저 병합된다.
 
-# T277-105 웹 푸시·송금·자동 발주 계약 초안
-
-## T277-187 자리를 비운 동안의 안내
+# T277-187 자리를 비운 동안의 안내
 
 기준은 [BR-026](../SERVICE_SPEC.md#BR-026), [DB §28](DB.md#28-자리를-비운-동안의-안내-마지막으로-홈을-연-때와-이번-안내-t277-186), 디자인 결정표 M과 개발 총괄 R335다. 이 경로는 기존 홈 읽기에 더하는 계약이다. 서버는 DB §28의 열기·세기·읽기·확인 문장만 사용하고 기간·숫자·확인 값을 별도로 수정하지 않는다.
 
@@ -68,6 +127,8 @@ R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 �
 세 경로는 현재 대표 세션이 필요하고 POST는 같은 출처 Origin과 CSRF가 필요하다. 성공과 오류는 no-store다. `none`은 안내 없음 또는 확인한 두 수 모두 0건, `unavailable`은 세지 못함이며 화면에 둘 다 표시하지 않는다. `visible`은 `[periodStart, periodEnd)` 전체의 `sent`·`shipped` 합과 오래된 순서의 `days`를 준다. `day: null`은 최근 7일 전 전체 묶음이고 두 수가 모두 0인 줄은 생략한다. 한 수만 0이면 다른 수만 화면에 쓴다. 한 줄만 있으면 펼치기를 숨긴다. 합계는 앞 기간 묶음을 포함한 모든 줄의 합이다.
 
 홈 요약 등 다른 GET은 열기·집계를 기다리지 않는다. 열기·확인은 작업 전과 커밋 직전에 현재 세션을 확인하며, 그 사이 권한이 사라지면 쓰기는 되돌린다. 홈 기록과 집계는 긴 작업 동안 공통 인증 잠금을 잡지 않는다. 집계는 판매자별로 하나만 실행하며 프로세스당 최대 세 판매자를 동시에 센다. 같은 판매자가 이미 집계 중이거나 상한에 도달하면 기다리지 않고 저장된 상태를 읽으며 미완료는 `unavailable`이고 다음 실제 홈 열기에서 다시 센다. T277-207은 시스템 전이 행위자를 명시하는 공통 경계를 제공한다. 정확한 발주·송장 행위자 기록과 실제 재조회 경로는 각 전이 서버의 구현에 의존한다. 브라우저의 실제 진입·복귀 호출은 T277-208에서 판매자 홈 출시와 함께 연결하고 그 전에는 카드 개방으로 간주하지 않는다. OpenAPI 변경의 병합은 PR #241 뒤다.
+
+# T277-105 웹 푸시·송금·자동 발주 계약 초안
 
 > 기준: [DB PR #124 병합 main `c59c271`](https://github.com/tom783/sellerOrder/commit/c59c2710be22883a81c621d37954c96fa58c549f), [기획 PR #126 병합판](https://github.com/tom783/sellerOrder/commit/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14)의 BR-022·BR-023, [기획 PR #112](https://github.com/tom783/sellerOrder/pull/112), [DB §19.10~19.13](DB.md#1910-웹-푸시-구독발송-원장-t277-106--dec-017-개정), [INFRA §6-2·9](INFRA.md#6-2-업무-시간-0822시-판정-r7-확정). DEC-043의 각자 판매자 작업 공간과 활성 거래 연결을 사용한다. 이 절과 구 이력 설명이 충돌하면 이 절이 우선한다. 교차 검토·구현·개방은 별도다.
 
@@ -1187,6 +1248,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | receiveKakaoUnlinkCallback | POST /webhooks/kakao/unlink | callback | KakaoUnlinkNotice | 200:본문 없음 |
 | getSession | GET /session | owner | 없음 | 200:Session |
 | getCommand | GET /commands/{commandId} | owner | 없음 | 200:Command |
+| getDispatchCommandResults | GET /commands/{commandId}/dispatch-results | owner | 없음 | 200:DispatchCommandResults |
 | getDashboard | GET /dashboard | owner | 없음 | 200:Dashboard |
 | listProducts | GET /products | owner | 없음 | 200:ProductPage |
 | createProduct | POST /products | owner | object | 201:Product |
@@ -1235,9 +1297,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | prepareBatches | POST /batches/prepare | owner | object | 202:CommandReceipt |
 | getBatch | GET /batches/{batchId} | owner | 없음 | 200:Batch |
 | getBatchPreview | GET /batches/{batchId}/preview | owner | 없음 | 200:File |
-| dispatchBatch | POST /batches/{batchId}/dispatch | owner | 없음 | 202:CommandReceipt |
-| dispatchBatches | POST /batches/dispatch | owner | object | 202:CommandReceipt |
-| cancelBatch | POST /batches/{batchId}/cancel | owner | object | 200:Batch |
+| dispatchBatch | POST /batches/{batchId}/dispatch | owner | DispatchBatchRequest | 202:CommandReceipt |
+| dispatchBatches | POST /batches/dispatch | owner | DispatchBatchesRequest | 202:CommandReceipt |
+| cancelBatch | POST /batches/{batchId}/cancel | owner | 본문 없음 | 200:BatchRemoveResult |
 | retryBatchDelivery | POST /batches/{batchId}/retry | owner | object | 202:CommandReceipt |
 | prepareBatchShare | POST /batches/{batchId}/share | owner | 없음 | 201:ShareAttempt |
 | prepareBatchHandoffFile | POST /batches/{batchId}/handoff-file | owner | 없음 | 200:파일 바이트와 X-File-Id |
@@ -1384,10 +1446,10 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | replaceSupplier | X-Expected-Revision | TRN-ORD-18 공급사불가→발주대기 | 공급사불가에서만. 원 발주 종료와 assignment 해제 뒤 대체 공급처 다음 차수에 배정. 발송 후 미종료 활성 차수도 잠금 유지. |
 | decidePreflightFailure | X-Expected-Revision | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. |
 | prepareBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-01 차수열림→전송전확인; TRN-PO-02 전송전확인→검토대기; TRN-PO-03 전송전확인→전송중; TRN-PO-15 전송전확인→취소됨 | 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. |
-| dispatchBatch | X-Expected-Revision | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. |
-| dispatchBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. |
-| cancelBatch | X-Expected-Revision | TRN-PO-05 검토대기→취소됨 | 검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적. |
-| retryBatchDelivery | X-Expected-Revision | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 받은 파일 취소 물음 중 PO-08은 409 INVALID_TRANSITION으로 거부하며 연결 후 재전송은 R237 대기다. 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. |
+| dispatchBatch | 상세 판 힌트·상품주문 ID 집합 | TRN-PO-31·01·02·32·04·06·07 | 상세에서 본 집합을 잠금 뒤 비교하고 판 차이만으로 412를 내지 않는다. 발주서별 결과는 getDispatchCommandResults. |
+| dispatchBatches | 홈 snapshot·차수 ID 목록 | TRN-PO-31·01·02·32·04·08·06·07 | complete 홈 snapshot과 명시한 차수만 비교한다. 전달실패도 PO-08로 처리하며 발주서별 결과는 getDispatchCommandResults. |
+| cancelBatch | X-Expected-Revision | TRN-PO-05·38·39 → 취소됨 | 홈에서 사유 없이 빼기. 상태·현재 연결·파일 수령 자격과 불허 사유는 맨 앞 T277-151 절을 따른다. |
+| retryBatchDelivery | 홈 snapshot 또는 상세 주문 ID 집합 | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 받은 파일 취소 물음 중 PO-08은 거부한다. 현재 연결과 집합을 다시 확인하고 결과는 getDispatchCommandResults로 읽는다. |
 | prepareBatchShare | X-Expected-Revision | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. |
 | prepareBatchHandoffFile | X-Expected-Revision | TRN-PO-01·02·03·04·07 | 준비된 파일 판과 최초 수신 기록. 상세 순서 및 실패는 §19. |
 | resolveBatchHandoffCancellation | X-Expected-Revision | TRN-PO-17·33·34 및 TRN-ORD·CAN | 받은 파일에 든 취소의 이미 전달·미전달 답변. 상세 순서는 §19. |
@@ -2248,7 +2310,7 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 
 기존 `downloadBasicOrderFile` GET은 기본 파일 현재 판을 읽는 경로다. 예전 호출처럼 `fileId` 생략이 가능하며 이 경우 현재 판을 선택한다. fileId를 지정하면 같은 판매자·차수 소속의 판인지 검사한다. GET은 차수 전이·첫 파일 생성을 하지 않고 매번 판매자·시각·판의 제공 기록을 남긴다. 기존에 준비되지 않은 파일도 GET이 만들 것으로 기대한 소비자는 POST 선행 호출로 이관해야 하므로 이는 동작 호환성 변경이다. 같은 판 재수신은 같은 내용이고 차수 mutation_revision은 그대로다. 같은 키의 POST 재생도 새 발주 효과나 판을 만들지 않지만 재인가 뒤 파일을 다시 제공할 때마다 받은 기록을 남기고, 바이트 전송이 중간에 끊겨도 받은 것으로 본다. 현재 판이 없으면 409 `FILE_NOT_READY`, 대체된 판은 409 `INVALID_TRANSITION`, 보존 기한이 끝난 판은 410 `FILE_EXPIRED`다. 타 판매자·알 수 없는 판은 404로 가린다. 파일에 든 주문의 가림 기한 중 가장 이른 시각에 원본을 파기하며 재생성하지 않는다. 이 ID는 `batch_handoff_files.id`이며 `file_assets.id`, 파일명·저장 경로·`Batch.previewFileId`와 다르다. 대체와 만료는 DB 23514의 `CONSTRAINT` 이름 `handoff_file_superseded`와 `handoff_file_expired`로 구별하고 MESSAGE 문자열은 사용하지 않는다. 새 파일의 받는 사람 주소를 이전 파일과 현재 주소 중 어디에서 가져올지는 R237의 미정 항목으로 남긴다.
 
-`Batch.manualHandoff`는 파일 판·취소 주문 건수·물음·전달함 가능 여부·기한을 반환한다. canMarkDelivered가 true이거나 취소 물음이 있는 것은 전달실패 상태에서만 허용한다. 물음은 DB 상태를 새로 만들지 않고 **전달실패 + 전달 이력 없음(`delivered_at IS NULL`) + 현재 판 존재 + 그 판에 든 주문의 취소 감지됨 + 그 주문의 이행이 발주대기**일 때 계산한다. 이때 전달함과 해당 주문 취소 승인 안내를 막고 `Claim.approvalGuidanceWithheld=true`로 나타낸다. 고객이 답하기 전에 철회하면 CAN-17로 물음이 없어지고 같은 파일 판을 유지한다. 전달함 이후 재전송이 실패한 발주서에 이미 발주전송된 주문의 취소는 물음 없이 ORD-12·CAN-23으로 간다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문도 예전 발주서에서 묻지 않고 PO-08을 막지 않는다. 아직 안 전했어요 뒤 고객이 철회하면 CAN-18로 기존 발주서가 아니라 다음 발주서로 간다. 물음 중 PO-08은 거부하며 연결 이후 재전송 정책은 R237 대기다. 아직 전달 이력이 없는 파일 판의 주문 취소가 재전송 중 감지되면 클레임은 감지됨으로 두고 ORD-05·취소 진행·취소 할 일 집계를 보류하며 CAN-17 고객 철회는 즉시 허용한다. 금지된 ORD-05를 시도하면 지연 검사로 취소 수집 transaction 전체의 commit이 실패하므로 클레임만 저장한다. PO-06 성공 뒤 ORD-08·ORD-12와 CAN-03 또는 이미 판매처가 취소를 끝냈으면 CAN-20으로 잇고, PO-07 실패 뒤에는 물음으로 간다.
+`Batch.manualHandoff`는 파일 판·취소 주문 건수·물음·전달함 가능 여부·기한을 반환한다. canMarkDelivered가 true이거나 취소 물음이 있는 것은 전달실패 상태에서만 허용한다. 물음은 DB 상태를 새로 만들지 않고 **전달실패 + 전달 이력 없음(`delivered_at IS NULL`) + 현재 판 존재 + 그 판에 든 주문의 취소 감지됨 + 그 주문의 이행이 발주대기**일 때 계산한다. 이때 전달함과 해당 주문 취소 승인 안내를 막고 `Claim.approvalGuidanceWithheld=true`로 나타낸다. 고객이 답하기 전에 철회하면 CAN-17로 물음이 없어지고 같은 파일 판을 유지한다. 전달함 이후 재전송이 실패한 발주서에 이미 발주전송된 주문의 취소는 물음 없이 ORD-12·CAN-23으로 간다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문도 예전 발주서에서 묻지 않고 PO-08을 막지 않는다. 아직 안 전했어요 뒤 고객이 철회하면 CAN-18로 기존 발주서가 아니라 다음 발주서로 간다. 물음 중 PO-08은 거부하며 연결된 공급처의 전달실패는 다시 보내기로 처리한다. 아직 전달 이력이 없는 파일 판의 주문 취소가 재전송 중 감지되면 클레임은 감지됨으로 두고 ORD-05·취소 진행·취소 할 일 집계를 보류하며 CAN-17 고객 철회는 즉시 허용한다. 금지된 ORD-05를 시도하면 지연 검사로 취소 수집 transaction 전체의 commit이 실패하므로 클레임만 저장한다. PO-06 성공 뒤 ORD-08·ORD-12와 CAN-03 또는 이미 판매처가 취소를 끝냈으면 CAN-20으로 잇고, PO-07 실패 뒤에는 물음으로 간다.
 
 `resolveBatchHandoffCancellation` POST는 현재 판 ID와 `already_delivered`/`not_delivered`를 받는다. 이미 전했으면 PO-17→그 파일의 모든 주문 ORD-08→취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. 아직 안 전했으면 현재 판 대체→취소 주문마다 ORD-05·CAN-02(판매처 취소 완료면 ORD-05·CAN-01·ORD-07)→발주 줄 종료와 배정 해제→PO-33이다. 남은 주문이 없으면 PO-34로 취소하고 빈 파일을 만들지 않는다. 새 판 수신 전 전달함을 막고 기존 발주 줄에서 취소 주문만 제외하며 이후 들어온 주문은 넣지 않는다. 파일을 받은 적이 없거나 답변 뒤 새 판 수신 전 추가된 취소는 물음 없이 해당 주문만 제외한다. PO-33·34는 DB 허용 전이이고 CAN-31·PO-31·PO-32는 DB 사건으로 저장하지 않는다.
 

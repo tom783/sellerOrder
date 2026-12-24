@@ -111,8 +111,9 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchAdvanceReceipt", receipt);
     check("DispatchAdvanceReceipt", { ...receipt, originalScheduledAt: null }, false);
     check("DispatchAdvanceReceipt", { ...receipt, originalSlotAvailable: false, originalScheduledAt: null });
-    check("DispatchAdvanceRequest", { action: "send_now" });
-    check("DispatchAdvanceRequest", { action: "receive_file" });
+    check("DispatchAdvanceRequest", { action: "send_now", comparison: { source: "home", homeSnapshot: "snapshot" } });
+    check("DispatchAdvanceRequest", { action: "receive_file", comparison: { source: "detail", orderItemIds: ["order-1"] } });
+    check("DispatchAdvanceRequest", { action: "send_now" }, false);
   });
   it("operationId와 문서가 일치하고 기한 경계 및 웹 선배포 조건을 기록한다", () => {
     const docs = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
