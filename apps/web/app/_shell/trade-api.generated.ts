@@ -1952,7 +1952,7 @@ export interface components {
             /** Format: date-time */
             availabilityChangedAt: string | null;
             revision: components["schemas"]["Revision"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         TradeSupplyPriceOffer: {
             id: string;
             unitPriceKrw: number;

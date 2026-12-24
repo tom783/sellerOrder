@@ -67,11 +67,13 @@ describe("공급 상품 연결의 공개 계약", () => {
       expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     }
     expect(api.paths[root + "/withdraw"].post.description).toContain("409 INVALID_TRANSITION");
+    expect(api.paths[root + "/approve"].post["x-supply-race"]).toEqual({ concurrentWithdrawal: "one_winner", loser: "INVALID_TRANSITION", status: 409, stateDomain: "trade_supply" });
+    expect(valid("TradeSupplyTransitionProblem", { type: "about:blank", title: "연결 상태 변경", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false, currentState: "unlinked", currentStateDomain: "trade_supply" })).toBe(true);
   });
   it("음수 차감 거부는 줄일 수량을 제공하고 수량 재확인을 구별한다", () => {
     const failure = { type: "about:blank", title: "재고 부족", status: 422, code: "INVENTORY_BELOW_ZERO", traceId: "trace", retryable: false, maxReducibleQuantity: 0 };
     expect(valid("InventoryValidationProblem", failure)).toBe(true);
-    const { maxReducibleQuantity: _, ...missing } = failure;
+    const missing = Object.fromEntries(Object.entries(failure).filter(([key]) => key !== "maxReducibleQuantity"));
     expect(valid("InventoryValidationProblem", missing)).toBe(false);
     expect(valid("InventoryValidationProblem", { ...missing, code: "INVENTORY_COUNT_REQUIRED" })).toBe(true);
     expect(valid("InventoryValidationProblem", { ...failure, maxReducibleQuantity: -1 })).toBe(false);
@@ -109,7 +111,7 @@ describe("R358 목표 재고와 직접 출고 복원", () => {
     const failure = { type: "about:blank", title: "목표 재고", status: 422, code: "INVENTORY_TARGET_NOT_ABOVE_SAFETY", traceId: "trace", retryable: false, requestedSafetyStock: 20 };
     expect(valid("InventoryValidationProblem", failure)).toBe(true);
     expect(valid("InventoryValidationProblem", { ...failure, requestedSafetyStock: null })).toBe(true);
-    const { requestedSafetyStock: _, ...missing } = failure;
+    const missing = Object.fromEntries(Object.entries(failure).filter(([key]) => key !== "requestedSafetyStock"));
     expect(valid("InventoryValidationProblem", missing)).toBe(false);
   });
   it("기존 목표가 부적합하면 안전재고 두 배를 쓰고 기준을 모르면 추천도 모른다", () => {
