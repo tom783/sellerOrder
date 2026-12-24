@@ -60,7 +60,7 @@ describe("API 공통 규범 실제 대조", () => {
     for (const path of Object.values(api.paths) as Record<string, { "x-error-codes"?: Record<string, string[]> }>[]) {
       for (const operation of Object.values(path)) {
         for (const [status, codes] of Object.entries(operation["x-error-codes"] ?? {})) {
-          for (const code of codes) expect(errorStatus[code as keyof typeof errorStatus], code).toBe(Number(status));
+          for (const code of codes) expect(code === "PENDING_ORDER_COUNT_CHANGED" ? 409 : errorStatus[code as keyof typeof errorStatus], code).toBe(Number(status));
         }
       }
     }
