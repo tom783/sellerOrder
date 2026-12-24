@@ -2142,6 +2142,419 @@
         }
       },
       "description": "저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다."
+    },
+    "HomeDispatchFold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "foldedBatchCount",
+        "overdueBatchCount",
+        "earliestScheduledAt",
+        "sameScheduledAt",
+        "hasUrgent"
+      ],
+      "properties": {
+        "foldedBatchCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overdueBatchCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "earliestScheduledAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "sameScheduledAt": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "hasUrgent": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "foldedBatchCount"
+            ],
+            "properties": {
+              "foldedBatchCount": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "overdueBatchCount": {
+                "const": 0
+              },
+              "earliestScheduledAt": {
+                "type": "null"
+              },
+              "sameScheduledAt": {
+                "type": "null"
+              },
+              "hasUrgent": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "foldedBatchCount": {
+                "minimum": 2
+              },
+              "earliestScheduledAt": {
+                "type": "string"
+              },
+              "sameScheduledAt": {
+                "type": "boolean"
+              },
+              "hasUrgent": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      ],
+      "description": "예정 시각순 세 줄 뒤를 접되 나머지가 한 장이면 접지 않는다. 선택 줄과 검색에 맞은 줄은 접지 않는다. 필터와 검색을 적용한 전체 집합에서 페이지 절단 전에 산출한다. 이 숫자는 상품주문이 아닌 발주서 장 수다."
+    },
+    "HomePendingProduct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "pendingOrderCount",
+        "automaticOrderCount",
+        "archived"
+      ],
+      "properties": {
+        "group": {
+          "type": "string",
+          "enum": [
+            "overdue",
+            "today",
+            "automatic"
+          ]
+        },
+        "pendingOrderCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "automaticOrderCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "description": "미발송 오늘 이하 차수의 상품별 고유 상품주문 수. 여러 묶음에 들면 overdue, today, automatic 순으로 먼저 해당하는 한 묶음만 반환한다. 보관 상품도 포함한다."
+    },
+    "HomePendingDispatchSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "state",
+        "asOf",
+        "pendingBatchCount",
+        "pendingOrderCount",
+        "overdueBatchCount",
+        "automaticBatchCount",
+        "automaticOrderCount",
+        "sentTodayOrderCount",
+        "sendButtonBatchCount",
+        "unknownRouteBatchCount",
+        "failedSources"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "기준 시각의 한국 날짜"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "known",
+            "uncollected"
+          ]
+        },
+        "asOf": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "pendingBatchCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "pendingOrderCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "overdueBatchCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "automaticBatchCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "automaticOrderCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sentTodayOrderCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sendButtonBatchCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unknownRouteBatchCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "보내는 경로를 확인하지 못해 각 발주 집계에서 제외한 발주서 수"
+        },
+        "failedSources": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sourceId",
+              "sourceName",
+              "lastCollectedAt"
+            ],
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "sourceName": {
+                "type": "string",
+                "description": "현재 sales_sources.label 원문. 길이 제한이나 대체 문구 없이 반환하며 snapshot의 정렬·집계 기준이 아니다."
+              },
+              "lastCollectedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "pattern": "Z$"
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "const": "known"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "asOf": {
+                "type": "string"
+              },
+              "pendingBatchCount": {
+                "type": "integer"
+              },
+              "pendingOrderCount": {
+                "type": "integer"
+              },
+              "overdueBatchCount": {
+                "type": "integer"
+              },
+              "automaticBatchCount": {
+                "type": "integer"
+              },
+              "automaticOrderCount": {
+                "type": "integer"
+              },
+              "sentTodayOrderCount": {
+                "type": "integer"
+              },
+              "sendButtonBatchCount": {
+                "type": "integer"
+              },
+              "unknownRouteBatchCount": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "asOf": {
+                "type": "null"
+              },
+              "pendingBatchCount": {
+                "type": "null"
+              },
+              "pendingOrderCount": {
+                "type": "null"
+              },
+              "overdueBatchCount": {
+                "type": "null"
+              },
+              "automaticBatchCount": {
+                "type": "null"
+              },
+              "automaticOrderCount": {
+                "type": "null"
+              },
+              "sentTodayOrderCount": {
+                "type": "null"
+              },
+              "sendButtonBatchCount": {
+                "type": "null"
+              },
+              "unknownRouteBatchCount": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "description": "보낼 발주는 오늘 이하 예정일의 검토·파일·실패 재전송 차수이고 주문이 하나 이상이어야 한다. 버튼은 파일·자동을 뺀 차수 수다. 자체 출고와 경로 미확인은 집계하지 않는다. 취소 차수는 보낼 발주에서 빼되 오늘 실제 성공한 주문은 보낸 내역에 포함한다(R303). sentTodayOrderCount는 KST 오늘 실제 성공 사건별 상품주문 ID의 합집합이며 공급처가 달라도 한 번 센다(R301). R297에 따라 같은 차수의 오늘 보낸 주문과 실패 후 남은 주문 집합이 다르면 전체 발주 확인 상태는 partial이고 수치는 null이다. 실패 판매처는 최신 로컬 주문을 유지하되 마지막 수집 시각을 준다. 미확인에서는 이전 값을 반환하지 않는다."
+    },
+    "HomeDispatchProductPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "products",
+        "remainingProductCount",
+        "remainingOrderCount"
+      ],
+      "properties": {
+        "products": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "productId",
+              "name",
+              "orderCount"
+            ],
+            "properties": {
+              "productId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "orderCount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "remainingProductCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "remainingOrderCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "remainingProductCount"
+            ],
+            "properties": {
+              "remainingProductCount": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "remainingOrderCount": {
+                "const": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "products": {
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "remainingProductCount": {
+                "minimum": 2
+              },
+              "remainingOrderCount": {
+                "minimum": 2
+              }
+            }
+          }
+        }
+      ],
+      "description": "세 상품 이하면 전부, 네 상품 이상이면 상위 두 상품과 나머지 상품·주문 수. 같은 상품 옵션은 합치고 주문 수 내림차순, 같은 수는 이름순. 제외 주문을 빼고 상품주문을 세며 줄의 주문 합은 발주서 포함 주문 수와 같다."
     }
   },
   "summary": "전체·긴급·남은 할 일의 처리 줄과 상품과 무관한 일 조회",

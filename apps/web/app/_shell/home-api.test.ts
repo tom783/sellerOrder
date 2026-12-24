@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema } from "./home-api.ts";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, samePendingDispatch } from "./home-api.ts";
 import { productPageSchema, sameProductSnapshot } from "./api.ts";
 import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
@@ -31,6 +31,11 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), filter: "remaining_todos" }).success).toBe(false);
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), scope: "unrelated" }).success).toBe(false);
     expect(homeDispatchPageSchema.parse(dispatchPage()).items[0]!.id).toBe("batch-000");
+  });
+  it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
+    const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };
+    expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, sourceName: "" }] })).toBe(true);
+    expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, lastCollectedAt: null }] })).toBe(false);
   });
   it("판매 총계는 전체 응답 값을 보존하고 확인0·null·부분 공급가를 구분한다", () => {
     const page = homeProductSalesPageSchema.parse(salesPage());

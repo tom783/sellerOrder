@@ -10,7 +10,7 @@ const pendingDispatch = z.object({ date: z.iso.date(), state: z.enum(["known", "
   pendingBatchCount: count.nullable(), pendingOrderCount: count.nullable(), overdueBatchCount: count.nullable(),
   automaticBatchCount: count.nullable(), automaticOrderCount: count.nullable(), sentTodayOrderCount: count.nullable(),
   sendButtonBatchCount: count.nullable(), unknownRouteBatchCount: count.nullable(),
-  failedSources: z.array(z.object({ sourceId: z.string().min(1), sourceName: z.string().min(1), lastCollectedAt: z.iso.datetime().nullable() })).nullable(),
+  failedSources: z.array(z.object({ sourceId: z.string().min(1), sourceName: z.string(), lastCollectedAt: z.iso.datetime().nullable() })).nullable(),
 }).refine(value => [value.asOf, value.pendingBatchCount, value.pendingOrderCount, value.overdueBatchCount, value.automaticBatchCount,
   value.automaticOrderCount, value.sentTodayOrderCount, value.sendButtonBatchCount, value.unknownRouteBatchCount].every(field => (field !== null) === (value.state === "known")));
 export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCoverage, dispatchCoverage: homeCoverage, taskCheckState: z.enum(["checking", "failed", "complete"]).optional(),
@@ -84,3 +84,9 @@ export function homeMetrics(data: HomeSummary) {
 // Generated DTOs remain the wire source; the browser validates its consumed projection.
 export const projectHomeSummary = (value: components["schemas"]["HomeSummary"]): HomeSummary => homeSummarySchema.parse(value);
 export const sameHomeSnapshot = (a: { snapshot: string; asOf: string }, b: { snapshot: string; asOf: string }) => a.snapshot === b.snapshot && a.asOf === b.asOf;
+
+// R310: 이름은 현재 표시값이며 스냅샷의 판매처 ID·판정·수집 시각만 비교한다.
+export function samePendingDispatch(a: HomeSummary["pendingDispatch"], b: HomeSummary["pendingDispatch"]) {
+  const stable = (value: HomeSummary["pendingDispatch"]) => ({ ...value, failedSources: value.failedSources?.map(source => ({ sourceId: source.sourceId, lastCollectedAt: source.lastCollectedAt })) ?? null });
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+}

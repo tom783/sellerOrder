@@ -97,7 +97,7 @@ export class HomeReader {
       .innerJoin("channel_connections as connection", "connection.id", "scope.connection_id")
       .innerJoin("sales_sources as source", "source.id", "connection.sales_source_id")
       .select(["source.id as sourceId", "source.label as sourceName", "c.last_success_at as lastCollectedAt"])
-      .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).execute();
+      .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).orderBy("source.id").execute();
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row) }));
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,

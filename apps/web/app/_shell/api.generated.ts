@@ -992,6 +992,7 @@ export interface components {
             unknownRouteBatchCount: number | null;
             failedSources: {
                 sourceId: string;
+                /** @description 현재 sales_sources.label 원문. 길이 제한이나 대체 문구 없이 반환하며 snapshot의 정렬·집계 기준이 아니다. */
                 sourceName: string;
                 /** Format: date-time */
                 lastCollectedAt: string | null;

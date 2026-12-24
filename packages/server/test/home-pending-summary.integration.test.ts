@@ -244,11 +244,38 @@ it("판매처 주문 수집이 실패해도 내부 발주를 세고 마지막 �
   const remoteSource = (await pg.setup.query("SELECT sales_source_id FROM channel_connections WHERE id=$1", [owner.channelId])).rows[0].sales_source_id;
   const scope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [owner.sellerId, owner.channelId])).rows[0].id;
   const checkpoint = (await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_observed_at,last_complete_until,window_to) VALUES($1,$2,'order.collect',transaction_timestamp()-interval '2 hours',transaction_timestamp(),transaction_timestamp()-interval '3 hours',transaction_timestamp()-interval '3 hours') RETURNING id,last_success_at", [owner.sellerId, scope])).rows[0];
+  const secondSource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label) VALUES($1,$2,'toss','두 번째')", [secondSource, owner.sellerId]);
+  const secondConnection = (await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결') RETURNING id", [owner.sellerId, secondSource, randomUUID()])).rows[0].id;
+  const secondScope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [owner.sellerId, secondConnection])).rows[0].id;
+  await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_observed_at) VALUES($1,$2,'order.collect',transaction_timestamp()-interval '1 hour',transaction_timestamp())", [owner.sellerId, secondScope]);
   const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
   const summary = await response.json();
-  expect(summary.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 2,
-    failedSources: [{ sourceId: remoteSource, sourceName: "합성 경로", lastCollectedAt: checkpoint.last_success_at.toISOString() }] });
+  expect(summary.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 2 });
+  expect(summary.pendingDispatch.failedSources.map((source: { sourceId: string }) => source.sourceId)).toEqual([remoteSource, secondSource].sort());
+  expect(summary.pendingDispatch.failedSources.find((source: { sourceId: string }) => source.sourceId === remoteSource)).toEqual({ sourceId: remoteSource, sourceName: "합성 경로", lastCollectedAt: checkpoint.last_success_at.toISOString() });
   await pg.setup.query("UPDATE collection_checkpoints SET last_success_at=last_success_at+interval '1 minute' WHERE id=$1", [checkpoint.id]);
-  const after = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token); expect(after.status, await after.clone().text()).toBe(200);
-  expect((await after.json()).pendingDispatch).toEqual(summary.pendingDispatch);
+  const schema = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+  ajv.addSchema({ ...schema, $id: "https://sellerorder.invalid/r310-http", $schema: "https://json-schema.org/draft/2020-12/schema" });
+  const validate = ajv.compile({ $ref: "https://sellerorder.invalid/r310-http#/components/schemas/HomeSummary" });
+  for (const label of ["바뀐 판매처 이름", "가".repeat(201), ""]) {
+    await pg.setup.query("UPDATE sales_sources SET label=$2 WHERE id=$1", [remoteSource, label]);
+    const after = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token); expect(after.status, await after.clone().text()).toBe(200);
+    const value = await after.json(); expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
+    expect(value.pendingDispatch).toEqual({ ...summary.pendingDispatch,
+      failedSources: summary.pendingDispatch.failedSources.map((source: { sourceId: string }) => source.sourceId === remoteSource ? { ...source, sourceName: label } : source) });
+  }
+
+  // 기존 네 coverage 상태가 같은데도 수집 근거 없는 새 판매처가 추가되면
+  // failedSources의 null 여부가 바뀌므로 기존 홈 snapshot은 범위 불일치다.
+  const newSource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label) VALUES($1,$2,'toss','새 판매처')", [newSource, owner.sellerId]);
+  await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결')", [owner.sellerId, newSource, randomUUID()]);
+  const invalid = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(invalid.status).toBe(400); expect(await invalid.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  const fresh = await http.get("/home/summary", owner.token); expect(fresh.status).toBe(200);
+  const refreshed = await fresh.json(); expect(refreshed.snapshot).not.toBe(summary.snapshot);
+  expect(refreshed.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, failedSources: null });
 });
