@@ -35,10 +35,14 @@ export class HomeReader {
   async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection) {
     const rows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
-    const orderItems = await context.tx.selectFrom("order_items").select(["id", "listing_id"]).execute();
+    const listingIds = [...new Set(rows.filter(row => row.target_kind === "mapping_group").flatMap(row => row.listing_ids))];
+    const orderItems = listingIds.length ? await context.tx.selectFrom("order_items").select(["id", "listing_id"])
+      .where(sql<boolean>`listing_id = any(${listingIds}::uuid[])`).execute() : [];
     const itemsByListing = new Map<string, string[]>();
     for (const item of orderItems) if (item.listing_id) { const ids = itemsByListing.get(item.listing_id) ?? []; ids.push(item.id); itemsByListing.set(item.listing_id, ids); }
-    const claims = await context.tx.selectFrom("claims").select(["id", "order_item_id"]).execute();
+    const claimIds = [...new Set(rows.flatMap(row => row.target_kind === "claim" && row.target_id ? [row.target_id] : []))];
+    const claims = claimIds.length ? await context.tx.selectFrom("claims").select(["id", "order_item_id"])
+      .where(sql<boolean>`id = any(${claimIds}::uuid[])`).execute() : [];
     const listingById = new Map(facts.listings.map(l => [l.id, l]));
     const productById = new Map(products.map(p => [p.product_id, p]));
     const exceptionById = new Map(facts.exceptions.map(e => [e.id, e]));

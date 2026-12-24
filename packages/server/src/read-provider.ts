@@ -11,6 +11,8 @@ import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
+const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout"]);
+const loggedCauseDomains = new Set(["listing", "batch", "job", "claim", "fulfillment", "order_item", "connection"]);
 
 /** One composition for the existing owner entry point and future home HTTP handlers. */
 export class ReadProvider {
@@ -24,7 +26,16 @@ export class ReadProvider {
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
-    if (home.gaps.length) facts.coverage.tasks = { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true };
+    if (home.gaps.length) {
+      // Stored free-text kinds may contain sensitive input; log only the bounded
+      // classification and opaque internal IDs, never the original free text.
+      console.warn(JSON.stringify({ event: "home_unclassified_evidence", count: home.gaps.length,
+        evidence: home.gaps.map(gap => ({ exceptionId: gap.exceptionId, kind: loggedEvidenceKinds.has(gap.kind) ? gap.kind : "unclassified",
+          causeDomain: loggedCauseDomains.has(gap.causeDomain) ? gap.causeDomain : "unclassified" })) }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    } else if (facts.coverage.tasks.state !== "complete") {
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
     facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
     return { facts, home };
   }

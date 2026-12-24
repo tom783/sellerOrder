@@ -13,10 +13,11 @@ import { HomeDispatches, HomeProductSales, HomeTasks } from "./home-reads.tsx";
 export function DashboardHeader() {
   const search = useSearchParams();
   const productId = search.get("product");
-  const { dashboard: { state, retry }, home, homeFilter, setHomeFilter } = useWorkData();
+  const { dashboard: { state, retry }, home, unknownTaskSnapshot, homeFilter, setHomeFilter } = useWorkData();
   const title = productId ? <h2>지금 할 일</h2> : <h1>지금 할 일</h1>;
   const unsupported = home.state.status === "error" && home.state.error.code === "NOT_FOUND";
-  const metrics = home.state.status === "ready" ? homeMetrics(home.state.data) : headerMetrics().map(metric => ({ ...metric, status: unsupported ? "unsupported" as const : home.state.status === "ready" ? "loading" as const : home.state.status }));
+  const failedTasks = home.state.status === "ready" && (home.state.data.taskCheckState === "failed" || unknownTaskSnapshot === home.state.data.snapshot);
+  const metrics = home.state.status === "ready" ? homeMetrics(home.state.data).map((metric, index) => failedTasks && index !== 1 ? { ...metric, value: null, status: "error" as const, note: undefined } : metric) : headerMetrics().map(metric => ({ ...metric, status: unsupported ? "unsupported" as const : home.state.status === "ready" ? "loading" as const : home.state.status }));
   return <><header className="home-heading">{title}
     {home.state.status === "ready" && <p className="as-of">응답 기준 <time dateTime={home.state.data.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(home.state.data.asOf))}</time></p>}
     </header>

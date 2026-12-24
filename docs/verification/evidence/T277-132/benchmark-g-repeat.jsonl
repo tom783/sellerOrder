@@ -1,0 +1,3 @@
+{"scenario":"g","spec":{"products":5000,"listings":5000,"tasks":10000,"waiting":false,"batches":0},"options":10000,"items":10000,"postgres":"17.12 (Debian 17.12-1.pgdg13+1)","node":"v26.15.0","cpu":"Apple M2 Pro","memory":17179869184,"load":[42.2099609375,37.77587890625,28.5224609375]}
+{"stage":"home.load","ms":701.8223330000001}
+{"stage":"newHome","ms":7665.339167000002}

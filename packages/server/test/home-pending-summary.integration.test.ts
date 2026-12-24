@@ -13,6 +13,21 @@ let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof rea
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
+it("확정 전 배정이 없는 남은 줄과 되살린 줄을 같은 차수에 저장한다", async () => {
+  const owner = await pg.owner("남은 발주 줄 판매자"), data = await seedReadProvider(pg, owner, 2);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const lines = (await pg.setup.query("SELECT l.id,l.order_item_id FROM po_lines l WHERE l.batch_id=$1 ORDER BY l.id", [batch])).rows;
+  await pg.setup.query("DELETE FROM po_assignments WHERE batch_id=$1 AND order_item_id=$2", [batch, lines[0].order_item_id]);
+  await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at,override_by,override_at) VALUES($1,$2,$3,'매칭 필요',clock_timestamp(),$4,clock_timestamp())", [owner.sellerId, batch, lines[1].order_item_id, owner.userId]);
+  const response = await http.get("/home/summary", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json();
+  const stored = await pg.setup.query("SELECT i.order_item_id FROM read_snapshot_dispatch_items i JOIN read_snapshot_tokens t ON t.snapshot_id=i.snapshot_id WHERE t.id=$1 AND i.batch_id=$2", [summary.snapshot, batch]);
+  expect(new Set(stored.rows.map(row => row.order_item_id))).toEqual(new Set(lines.map(row => row.order_item_id)));
+  expect(summary.dispatchCoverage).toBe("complete");
+  expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 2 });
+});
+
 it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 세고 경로 미확인을 분리한다", async () => {
   const owner = await pg.owner("보낼 발주 요약 판매자");
   const data = await seedReadProvider(pg, owner, 3), { batch } = await seedTodayDispatch(pg, owner, data);

@@ -31,9 +31,11 @@ const target = z.object({ kind: z.enum(["listing_connection", "order_item", "cla
   scope: z.discriminatedUnion("kind", [z.object({ kind: z.literal("read"), readKind: z.enum(["order.collect", "claim.read", "product.list"]) }), z.object({ kind: z.literal("job"), jobKind: z.enum(["order.collect", "order.ack", "shipment.write", "shipment.update", "claim.read", "product.list", "supplier.upload", "supplier.tracking"]) })]).optional(),
   listingIdentity: z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() }).nullable(),
 }).refine(value => !value.scope || value.kind === "connection").refine(value => value.kind === "listing_connection" ? value.id === null && value.salesSourceId !== null && value.listingIdentity !== null : value.id !== null && value.salesSourceId === null && value.listingIdentity === null);
+const taskGroup = z.enum(["shipping_deadline", "pending_dispatch", "stock_claim", "connection_inventory", "other"]);
+const taskKind = z.enum(["order_preparation", "inventory_out_of_stock", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
 export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction: z.string().min(1), target, category, urgent: z.boolean(),
-  group: z.enum(["shipping_deadline", "pending_dispatch", "stock_claim", "connection_inventory", "other"]).optional(),
-  taskKind: z.enum(["order_preparation", "inventory_out_of_stock", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]).optional(),
+  group: taskGroup.optional(),
+  taskKind: taskKind.optional(),
   stockCauses: z.array(z.enum(["own", "trading_partner"])).min(1).optional(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional(),
   relation: z.enum(["product", "unlinked_sale", "unrelated"]), products: z.array(taskProduct), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
   dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()),
@@ -52,9 +54,13 @@ export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction
   .refine(value => !["connection", "device"].includes(value.target.kind) || value.category === "연결·실행기")
   .refine(value => value.target.kind !== "claim" || value.category === "클레임")
   .refine(value => new Set(value.products.map(row => JSON.stringify([row.productId, row.salesOptionId]))).size === value.products.length);
-export const homeTaskPageSchema = z.object({ ...page, items: z.array(homeTaskSchema).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]), scope: z.enum(["all", "unrelated"]), category: category.nullable(), total: observation })
+const unknownTask = z.object({ id: z.string().min(1), group: z.string().min(1).optional(), taskKind: z.string().min(1).optional() })
+  .refine(value => value.group !== undefined && !taskGroup.safeParse(value.group).success || value.taskKind !== undefined && !taskKind.safeParse(value.taskKind).success)
+  .transform(value => ({ id: value.id, unsupported: true as const }));
+const pageTask = z.union([homeTaskSchema.transform(value => ({ ...value, unsupported: false as const })), unknownTask]);
+export const homeTaskPageSchema = z.object({ ...page, items: z.array(pageTask).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]), scope: z.enum(["all", "unrelated"]), category: category.nullable(), total: observation })
   .refine(validPage).refine(value => (value.coverage === "complete") === (value.total.state === "known"))
-  .refine(value => value.items.every(row => (value.filter === "all" || row.urgent === (value.filter === "urgent")) && (value.scope !== "unrelated" || row.relation === "unrelated") && (!value.category || row.category === value.category)));
+  .refine(value => value.items.every(row => row.unsupported || (value.filter === "all" || row.urgent === (value.filter === "urgent")) && (value.scope !== "unrelated" || row.relation === "unrelated") && (!value.category || row.category === value.category)));
 const dispatchRow = z.object({ id: z.string().min(1), supplierId: z.string().min(1), supplierName: z.string().min(1), scheduledAt: z.iso.datetime(),
   deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(), route: z.enum(["trade_link", "manual", "unknown"]), fileReceived: z.boolean().nullable(),
   daysOverdue: count.nullable(), group: z.enum(["overdue", "today", "automatic", "future", "sent_today", "unknown_route"]), includedOrderCount: count.min(1),

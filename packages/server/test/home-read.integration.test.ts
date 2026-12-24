@@ -4,12 +4,14 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { seedCollectionDelay, advanceHomeConnection } from "./fixtures/home-read.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
+import { ReadProvider } from "../src/read-provider.ts";
 import { homeSummarySchema, homeTaskPageSchema, homeDispatchPageSchema, homeProductSalesPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
@@ -103,9 +105,48 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
   it("전체 조회에서 미수집은 확인된 0건이 아니다", async () => {
     const remote = await pg.owner("미수집 전체 할 일 판매자");
     const page = await body<S["HomeTaskPage"]>("/home/tasks", remote.token);
-    expect(page.filter).toBe("all"); expect(page.coverage).toBe("uncollected");
+    expect(page.filter).toBe("all"); expect(page.coverage).toBe("partial");
     expect(page.total.state).toBe("uncollected"); expect(page.total.value).toBeNull();
     expect(page.items).toEqual([]); expect(page.nextCursor).toBeNull();
+  });
+  it("홈 생성 중 10초 제한을 넘기면 503이며 미완성 snapshot을 남기지 않는다", async () => {
+    const isolated = await pg.owner("시간 초과 홈 판매자");
+    await seedReadProvider(pg, isolated);
+    const reads = new ReadProvider(), save = reads.snapshots.newHome.bind(reads.snapshots);
+    reads.snapshots.newHome = async (...args) => {
+      const result = await save(...args);
+      await sql`select pg_sleep(11)`.execute(args[0].tx);
+      return result;
+    };
+    const timeoutHttp = await readProviderHttp(pg, reads);
+    try {
+      const count = async () => (await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n;
+      const before = await count();
+      const response = await timeoutHttp.get("/home/summary", isolated.token);
+      expect(response.status).toBe(503);
+      expect((await response.json()).code).toBe("TEMPORARILY_UNAVAILABLE");
+      expect(await count()).toBe(before);
+    } finally { await timeoutHttp.close(); }
+  }, 25_000);
+  it("직렬화 충돌 40001은 재시도하고 소진되면 확인된 0 대신 503이다", async () => {
+    const isolated = await pg.owner("충돌 홈 판매자");
+    await seedReadProvider(pg, isolated);
+    const reads = new ReadProvider(), current = reads.current.bind(reads);
+    let attempts = 0, alwaysFail = false;
+    reads.current = async context => {
+      attempts++;
+      if (alwaysFail || attempts < 3) throw Object.assign(new Error("synthetic serialization failure"), { code: "40001" });
+      return current(context);
+    };
+    const retryHttp = await readProviderHttp(pg, reads);
+    try {
+      const success = await retryHttp.get("/home/summary", isolated.token);
+      expect(success.status).toBe(200); expect(attempts).toBe(3);
+      attempts = 0; alwaysFail = true;
+      const failed = await retryHttp.get("/home/summary", isolated.token);
+      expect(failed.status).toBe(503); expect(attempts).toBe(3);
+      expect((await failed.json()).code).toBe("TEMPORARILY_UNAVAILABLE");
+    } finally { await retryHttp.close(); }
   });
   it("연결이 해제된 주문의 옛 옵션은 연결 할 일에 귀속하지 않고 활성 규칙을 따른다", async () => {
     const isolated = await pg.owner("옛 옵션이 남은 연결 판매자");
@@ -218,7 +259,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     for (const [from, state, transition] of [["연결됨", "만료임박", "TRN-CON-05"], ["만료임박", "재인증필요", "TRN-CON-07"]]) {
       await advanceHomeConnection(pg, remote, from!, state!, transition!);
       const gap = await body<S["HomeSummary"]>("/home/summary", remote.token);
-      expect(gap.taskCoverage).toBe("partial"); expect(gap.remainingTodos.value).toBeNull();
+      expect(gap.taskCoverage).toBe("partial"); expect(gap.taskCheckState).toBe("failed"); expect(gap.remainingTodos.value).toBeNull();
       const observed = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${gap.snapshot}`, remote.token);
       expect(observed.items).toHaveLength(2); expect(observed.total.value).toBeNull();
       expect(observed.items.every(row => row.processingAction === "collection_retry")).toBe(true);
@@ -241,7 +282,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     for (const [from, state, transition] of [["연결됨", "만료임박", "TRN-CON-05"], ["만료임박", "재인증필요", "TRN-CON-07"]] as const) {
       await advanceHomeConnection(pg, isolated, from, state, transition);
       const gap = await body<S["HomeSummary"]>("/home/summary", isolated.token);
-      expect(gap.taskCoverage).toBe("partial"); expect(gap.urgent.value).toBeNull(); expect(gap.remainingTodos.value).toBeNull();
+      expect(gap.taskCoverage).toBe("partial"); expect(gap.taskCheckState).toBe("failed"); expect(gap.urgent.value).toBeNull(); expect(gap.remainingTodos.value).toBeNull();
       const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?filter=remaining_todos&homeSnapshot=${gap.snapshot}`, isolated.token);
       expect(tasks.coverage).toBe("partial"); expect(tasks.items).toEqual([]); expect(tasks.total.value).toBeNull();
       const products = await body<S["ProductPage"]>(`/products?homeFilter=remaining_todos&homeSnapshot=${gap.snapshot}`, isolated.token);

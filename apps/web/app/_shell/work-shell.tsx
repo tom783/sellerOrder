@@ -22,6 +22,7 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const selectedId = route.productId ?? search.get("product");
   const [productQuery, setProductQuery] = useState("");
   const [connectionSnapshot, setConnectionSnapshot] = useState<string>();
+  const [unknownTaskSnapshot, setUnknownTaskSnapshot] = useState<string | null>(null);
   const home = useApiRead(route.section === "home" ? "/v1/home/summary" : null, homeSummarySchema);
   const parsedFilter = homeFilterSchema.safeParse(search.get("homeFilter"));
   const homeFilter = route.section === "home" && parsedFilter.success ? parsedFilter.data : null;
@@ -57,7 +58,7 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const f12Exception = pathname === "/" || pathname === "/products" || (route.productId !== null && /^\/products\/[^/]+$/.test(pathname));
   const selection = homeFilter && home.state.status === "ready" ? products.state.status === "ready" && products.state.data.homeSelection : undefined;
   const selectionMismatch = homeFilter && products.state.status === "ready" && (!selection || selection.filter !== homeFilter || home.state.status !== "ready" || selection.snapshot !== home.state.data.snapshot || selection.asOf !== home.state.data.asOf);
-  return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home, homeFilter, setHomeFilter, homeTaskScope, setHomeTaskScope }}>
+  return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home, unknownTaskSnapshot, setUnknownTaskSnapshot, homeFilter, setHomeFilter, homeTaskScope, setHomeTaskScope }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
     {/* R136: 미확정 한 칸 보기를 구현하지 않고 390·320 검증 폭의 기존 예외만 유지한다. */}
     <div className="work-shell" data-qa-allow={f12Exception && menu.mobileException ? "F12" : undefined}>

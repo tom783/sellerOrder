@@ -135,7 +135,7 @@ export class HomeReadModel {
       sentTodayOrderCount: value(new Set(this.dispatches.filter(fact => fact.sentToday).flatMap(fact => fact.orders.map(order => order.id))).size),
       sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
       unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
-    return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, dispatchCoverage: input.dispatchCoverage,
+    return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, taskCheckState: input.taskCoverage === "complete" ? "complete" : "failed", dispatchCoverage: input.dispatchCoverage,
       urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
       pendingDispatch,

@@ -132,6 +132,35 @@ test("공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는�
   await expect(page.locator(".product-index-row")).toHaveCount(0);
 });
 
+test("알 수 없는 할 일 종류는 숨기고 확인된 줄을 남기며 재확인 중 예전 줄을 잠근다", async ({ page }) => {
+  let requests = 0, retrying = false, release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/home/summary", async route => {
+    requests++;
+    if (retrying) { await gate; await route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }); return; }
+    await route.fulfill({ json: summary });
+  });
+  await page.route("**/v1/home/tasks?*", route => {
+    const first = taskPage("urgent"), known = first.items[0]!;
+    return route.fulfill({ json: { ...first, items: [known, { ...known, id: "unknown-task", taskKind: "future_kind" }], hasMore: false, nextCursor: null } });
+  });
+  await page.goto("/?homeFilter=urgent");
+  const list = page.locator(".home-task-list");
+  await expect(list.locator("ul > li")).toHaveCount(1);
+  await expect(list).toContainText("할 일을 다 확인하지 못했어요");
+  await expect(list).not.toContainText("조건에 맞는 할 일이 없습니다");
+  await expect(page.locator(".metric-grid .metric-unknown")).toHaveCount(2);
+  await expect(page.locator(".metric-grid .metric-value")).toHaveText(["63"]);
+  const beforeRetry = requests;
+  retrying = true;
+  await list.getByRole("button", { name: "다시 확인하기" }).click();
+  await expect.poll(() => requests).toBeGreaterThan(beforeRetry);
+  await expect(page.locator(".home-task-list ul > li")).toHaveCount(0);
+  release();
+  await expect(page.locator(".metric-value")).toHaveCount(0);
+  await expect(page.locator(".home-task-list ul > li")).toHaveCount(0);
+});
+
 for (const status of [400, 410]) test(`조건 상품 cursor ${status}는 검색을 유지하고 전체 홈 snapshot을 다시 연다`, async ({ page }) => {
   let expired = false; let summaries = 0;
   await page.route("**/v1/home/summary", route => { summaries++; return route.fulfill({ json: { ...summary, snapshot: expired ? "renewed-home" : snapshot } }); });

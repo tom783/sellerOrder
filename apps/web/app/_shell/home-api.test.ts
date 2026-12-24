@@ -45,6 +45,13 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...reconfirmation, group: "pending_dispatch" }] }).success).toBe(true);
     expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...reconfirmation, target: { ...reconfirmation.target, kind: "product" } }] }).success).toBe(false);
   });
+  it("미지 종류는 안전하게 숨길 수 있고 아는 줄은 유지하며 잘못된 기존 줄은 거부한다", () => {
+    const previous = taskPage("urgent"), known = previous.items[0]!;
+    const value = homeTaskPageSchema.parse({ ...previous, items: [known, { ...known, id: "future-kind", taskKind: "future_kind" }, { ...known, id: "future-group", group: "future_group" }] });
+    expect(value.items.filter(row => !row.unsupported)).toHaveLength(1);
+    expect(value.items.filter(row => row.unsupported).map(row => row.id)).toEqual(["future-kind", "future-group"]);
+    expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...known, target: null }] }).success).toBe(false);
+  });
   it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
     const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };
     expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, sourceName: "" }] })).toBe(true);
