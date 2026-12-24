@@ -1,6 +1,10 @@
-# sellerOrder DB 계약 — 0.1.0-draft.29 거래 회신 개정판
+# sellerOrder DB 계약 — 0.1.0-draft.32 거래 검수 사진 화소 상한판
+
+> T277-191은 거래 검수 사진의 화소 상한을 20MP에서 **25,000,000화소**로 바꿨다(R294). 세는 법, 보조 사진의 처리(R295), 한도를 넘은 사진의 거부와 JPEG 미리보기(R302)를 **§19.29.2·§19.29.3·§19.29.8**에 적고 작업과 시험을 §19.29.9에 더했다. 새 오류 코드와 미리보기의 자리는 아직 없고 T277-200이 만든다(§25.2). 장수, 용량, 형식의 값과 다른 이미지의 한도는 그대로다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.30은 PR #211, draft.31은 PR #220이 쓴다.
 
 > T277-165의 거래 회신 개정은 **§19.29**다: 정정과 늦은 답, 사유 종류, 교환 재발송 줄의 품절, 자기 초대, 탈퇴로 닫힌 초대, 상대에게 주는 판, 재발송 건의 받는 사람 정보, 만드는 작업 나누기. §3.3·§5·§9·§12.1·§19·§20.5·§21·§23.12·§26.3의 어긋난 문장은 그 자리에서 고쳤다. 계약만 정했고 migration·API·코드는 없다.
+
+> T277-159의 자체 출고 구분 고정, 자체 출고 차수·이행·취소·배정의 거부 규칙은 **§24**이다. §24의 T277-140 문장 가운데 어긋난 것은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버·API와 운영 실행은 포함하지 않는다.
 
 > T277-163의 클레임 종결 상태 한곳, 판매처 시각이 없는 취소의 이행중단, `order_items.cancel_confirmed_at`의 뜻과 덮어쓰기 금지는 **§26**이다. §12.6·§12.7과 §19의 어긋난 문장은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버·API와 운영 실행은 포함하지 않는다.
 
@@ -214,7 +218,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_items` | id, order_id, sales_source_id, external_order_item_id, listing_id?, sale_option_id?, mapping_rule_id?, quantity, name/option_snapshot, external_status_raw, external_order_type, external_observed_at, dispatch_due_at?, gross_line_krw?, discount_line_krw?, price_basis?, cost_version_id?, cancel_confirmed_at?, return_confirmed_at? | `(seller_id,sales_source_id,external_order_item_id)` UNIQUE; 주문 소속 복합 FK. 수집으로 확정된 원 상태만 갱신. `cancel_confirmed_at`은 상품주문 전체의 취소 완료를 처음 확인한 수집의 시각이며 덮지 않는다(§26.2). 미연결 listing/option은 NULL로 드러냄 | DR-001·BR-006·007·018·SCR-02 |
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at? | 원 판매와 재발송 분리. 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
-| `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key | `(seller_id,supplier_id,scheduled_at)` UNIQUE. 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`은 차수를 만들 때부터 고정하고(§19.27.2), supplier_id·scheduled_at·channel_snapshot·template_revision은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
+| `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key | `(seller_id,supplier_id,scheduled_at)` UNIQUE. 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
 | `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,reason,checked_at,override_by?,override_at?) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind)` UNIQUE. 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
@@ -390,7 +394,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-05 | fulfillment_runs.state | 발주대기 → 발주보류 | 클레임 감지(정기 수집 또는 전송 직전 재확인). BR-004 열린 클레임 있음, BR-005 전송 직전 재확인 결과 포함. 재발송 건은 자기 교환 클레임이 열려 있는 것만으로는 보류하지 않고 그 교환이 "클레임 확인 필요"일 때 보류(§19.29.7) | 2절 CAS/허용전이·tenant + po_exclusions 사유·미전송 assignment 해제 |
 | TRN-ORD-06 | fulfillment_runs.state | 발주보류 → 발주대기 | 클레임 종료(고객 철회·거부 확정). BR-004 열린 클레임 없음. 재발송 건은 그 교환의 "클레임 확인 필요"가 교환 승인으로 돌아와 닫힌 때만(§19.29.7) | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-07 | fulfillment_runs.state | 발주보류 → 이행중단 | 판매처에서 취소 완료 확인. 판매처 상태가 취소 완료 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
-| TRN-ORD-08 | fulfillment_runs.state | 발주대기 → 발주전송됨 | 발주 차수 전달됨(BEH-PO). BR-005 전송 직전 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 차수 freeze·전달 증거가 확정된 포함 행만 |
+| TRN-ORD-08 | fulfillment_runs.state | 발주대기 → 발주전송됨 | 발주 차수 전달됨(BEH-PO). BR-005 전송 직전 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·차수 freeze·전달 증거가 확정된 포함 행만 |
 | TRN-ORD-09 | fulfillment_runs.state | 발주전송됨 → 공급사확인 | 포털에서 발주 확인(또는 판매자가 “공급사 확인 받음” 표시). 확인 주체와 시각 기록 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-10 | fulfillment_runs.state | 발주전송됨 → 송장수령 | 확인 없이 송장 회신(포털 입력·회신 파일·메일). 상품주문과 송장 연결 성공 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-11 | fulfillment_runs.state | 공급사확인 → 송장수령 | 송장 입력. 상품주문과 송장 연결 성공 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
@@ -417,9 +421,9 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-32 | fulfillment_runs.state | 발송처리완료 → 수취인가림 | 발송처리 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음. 열린 클레임이 있으면 종결 뒤 같은 기간 경과 후 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리. 직전 이행 상태는 비민감 이력 보존 |
 | TRN-ORD-33 | fulfillment_runs.state | 이행중단 → 수취인가림 | 이행중단 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리 |
 | TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.8·TRN-CAN-01과 동일 transaction/원 시각·현재 유효 run, 같은 seller/item의 어느 run에도 전송/전달/발송 이력 없음(자체 출고 목록에 오른 이력 포함, §24.5). 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
-| TRN-ORD-37 | fulfillment_runs.state | 발주대기 → 공급사확인 | 자체 출고 차수가 출고할 목록이 됨(TRN-PO-30). BR-005 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 발송 확정한 `self`(§24.4) |
-| TRN-ORD-38 | fulfillment_runs.state | 출고중지요청 → 공급사확인 | 자체 출고 주문에서 판매자가 답하기 전에 고객이 취소 요청 철회. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 발송 확정한 `self`(§24.4) |
-| TRN-ORD-39 | fulfillment_runs.state | 출고중지됨 → 공급사확인 | 자체 출고 주문에서 “아직 안 보냈어요” 뒤 고객이 취소 요청 철회. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 발송 확정한 `self`(§24.4) |
+| TRN-ORD-37 | fulfillment_runs.state | 발주대기 → 공급사확인 | 자체 출고 차수가 출고할 목록이 됨(TRN-PO-30). BR-005 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4). 줄이 지금도 끝나지 않음 |
+| TRN-ORD-38 | fulfillment_runs.state | 출고중지요청 → 공급사확인 | 자체 출고 주문에서 판매자가 답하기 전에 고객이 취소 요청 철회. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
+| TRN-ORD-39 | fulfillment_runs.state | 출고중지됨 → 공급사확인 | 자체 출고 주문에서 “아직 안 보냈어요” 뒤 고객이 취소 요청 철회. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
 
 부작용의 원문은 [SERVICE_SPEC 부록 A](../SERVICE_SPEC.md)와 원장 해당 전이 ID다. 3·4·6절의 관계/불변식과 같은 transaction으로 반영한다.
 
@@ -472,7 +476,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | --- | --- | --- | --- | --- |
 | TRN-CAN-01 | claims.cancel_state | 감지됨 → 취소완료 | 판매처 상태가 이미 취소 완료(고객 즉시 취소). 판매처 상태=취소 완료 AND 발주 전송 전 | 2절 CAS/허용전이·tenant + 판매처 취소 원 상태·closed_at·이행중단(매칭필요는 ORD34, 발주보류는 ORD07)·assignment 제외 |
 | TRN-CAN-02 | claims.cancel_state | 감지됨 → 판매처처리가능 | 아직 발주 전송 전. BR-004 이행 축을 발주보류로 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-04 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 출고 중지 확인. 공급사 회신 기록 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-05 | claims.cancel_state | 출고확인중 → 출고됨 | 이미 출고(송장 함께 회신). 송장 입력 필수 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-06 | claims.cancel_state | 출고확인중 → 판매자확인필요 | 공급사 응답 기한 초과. BR-014 판매처 클레임 처리 기한을 고려한 기한. 판매처에서 이미 취소 완료된 건(토스쇼핑 상품준비중 즉시 취소)은 클레임 처리 기한이 없으므로 DEC-017의 판매처 발송 기한 당일 15시를 긴급 기준으로 쓴다(공급처가 당일 출고하기 전 확인) | 2절 CAS/허용전이·tenant + 응답 기한, 취소완료로 claim 기한 없으면 발송기한 당일15시 urgent_at |
@@ -483,15 +487,15 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-CAN-17 | claims.cancel_state | 감지됨 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-18 | claims.cancel_state | 판매처처리가능 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + closed_at·assignment 다음 차수, 전송 뒤 재출고 경로는 별도 |
 | TRN-CAN-19 | claims.cancel_state | 출고확인중 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-21 | claims.cancel_state | 출고확인중 → 취소완료 | 출고 중지 확인. 판매처 상태가 이미 취소 완료(판매처 쓰기 불필요) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-22 | claims.cancel_state | 출고됨 → 출고후취소확인 | 반송·회수를 직접 처리했다고 표시. BR-012 판매처 상태가 이미 취소 완료라 거부 불가, 판매자만 표시 | 2절 CAS/허용전이·tenant + 대표의 반송/회수 처리 사실·loss_risk 기록, 판매처 쓰기 없음 |
-| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
+| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
 | TRN-CAN-24 | claims.cancel_state | 판매자전달대기 → 출고확인중 | 공유 창으로 보낸 뒤 “보냈어요”. DEC-030 보낸 방은 시스템이 알 수 없어 판매자 표시로 기록 | 2절 CAS/허용전이·tenant + seller 표시 actor/시각·delivery_attempt, 방 자동 관측 없음 |
 | TRN-CAN-25 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 공급처가 카톡으로 “중지함” 답 — 판매자가 기록. DEC-030 카톡 엑셀 공유 공급처. 공급처 답은 카톡으로 와 판매자만 볼 수 있음 | 2절 CAS/허용전이·tenant + supplier_replies.source=seller_recorded·표시 주체 |
 | TRN-CAN-26 | claims.cancel_state | 출고확인중 → 출고됨 | 공급처가 카톡으로 “이미 출고” 답 — 판매자가 기록하고 송장 입력. DEC-030 송장 입력 필수 | 2절 CAS/허용전이·tenant + seller_recorded reply·shipment 필수·이행 송장수령 |
 | TRN-CAN-27 | claims.cancel_state | 판매자전달대기 → 판매자확인필요 | “보냈어요” 없이 기한 초과. BR-014 판매처 클레임 처리 기한을 고려한 기한(긴급 기준 값은 DEC-017) | 2절 CAS/허용전이·tenant + 원인 도메인=취소, category=클레임 |
-| TRN-CAN-28 | claims.cancel_state | 감지됨 → 판매자확인필요 | 출고할 목록에 오른 자체 출고 주문의 취소 요청(판매처에서 이미 취소 완료된 것도 같음). BR-004 송장을 넣기 전 | 2절 CAS/허용전이·tenant + 그 상품주문에 지금 배정된 차수가 발송 확정한 `self`(§24.4). 송장 전인지는 서버가 확인 |
+| TRN-CAN-28 | claims.cancel_state | 감지됨 → 판매자확인필요 | 출고할 목록에 오른 자체 출고 주문의 취소 요청(판매처에서 이미 취소 완료된 것도 같음). BR-004 송장을 넣기 전 | 2절 CAS/허용전이·tenant + 지금 이행이 `공급사확인`이나 `출고중지요청`이고, 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
 | TRN-CAN-29 | claims.cancel_state | 판매자확인필요 → 취소완료 | 판매처에서 이미 취소 완료된 주문에 판매자가 “아직 안 보냈어요” | 2절 CAS/허용전이·tenant + 이행중단 사건과 stopped_at 필요(TRN-CAN-21과 같은 종결 검사) |
 | TRN-CAN-30 | claims.cancel_state | 판매자확인필요 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + 자체 출고는 이행 축 TRN-ORD-38, 공급사가 있으면 TRN-ORD-30 |
 
@@ -2749,7 +2753,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 | `so_purge_record_primitive`(함수, schema.sql:2370) | 파기 범위를 `pg_constraint`로 훑어 같은 seller의 FK 자식(`c.seller_id`·`c.id`)을 범위에 넣고 고정 순서로 DELETE. `file_assets` 자식도 같은 방식으로 범위 밖 소비자를 검사 | 깨지지 않음(조건 A로 정정: 같은 seller의 새 A 소유 자식 표는 자동으로 파기 범위에 들어감). 단 `seller_id`가 없는 공유 표나 다른 seller 표가 A 행·`file_assets`에 FK를 걸면 동적 질의가 실패하거나 FK가 DELETE를 막음 | 본문 변경 없음, `ON DELETE CASCADE` 쓰지 않음. A 소유 `trade_replies`·`trade_reply_files`·`trade_link_batches`·`trade_link_claims`는 A 주문 FK를 두고 A 파기에 흡수된다. 이 FK는 모두 `DEFERRABLE INITIALLY DEFERRED`여야 한다. 아니면 `23503`으로 멈춘다. 공유 표·B 표·`trade_access_logs`는 A 행에 FK 없이 불투명 참조만 둔다(§19.26.10) |
 | `so_asset_membership_guard` / `asset_order_membership_guard`(asset_order_items) | `NEW.seller_id = so_seller_id()` | 깨짐(42501). B 세션에서 A 소유 검수 사진을 상품주문에 잇지 못함 | (a) 교체: 기존 판정 먼저, 불일치 때만 `asset_order_items` 행의 거래 내부 범위 증거(§19.26.2). 나머지 검사는 그대로 |
 | `so_purge_pii`(함수, schema.sql:2281) | 가림 뒤에 생긴 자산이 있으면 55000 | 이미 가려진 주문에 온 상대의 사진이 파기를 멈춤. 회신 글은 지우지 않음 | (a) 교체: 상대가 올린 늦은 사진은 건너뛰고, 회신 글을 비움(§19.29.3). 다른 자산의 판정은 그대로 |
-| `so_prepare_asset_purge`·`so_finish_asset_purge`(함수) | 고정된 파일 기한 | 열린 클레임이 있으면 기한이 없어 붙지 않은 사진을 지우지 못함 | 변경 없음. 기한을 먼저 고정하는 신규 `so_trade_photo_fix_retention`을 앞에 둠(§19.29.3) |
+| `so_prepare_asset_purge`·`so_finish_asset_purge`(함수) | 고정된 파일 기한 | 열린 클레임이 있으면 기한이 없어 붙지 않은 사진을 지우지 못함 | 기한 때문에 바꿀 것은 없음. 기한을 먼저 고정하는 신규 `so_trade_photo_fix_retention`을 앞에 둠(§19.29.3). 미리보기의 삭제 확인은 T277-200이 더함 |
 | `shipments.submitted_by` NOT NULL·`fk_307` | 제출자는 그 판매자의 대표 | 깨짐(23502·23503). B가 낸 송장을 저장하지 못함 | 기존 표 변경: `source='trade_link'`일 때만 비움(§19.29.2) |
 | `state_events_check2`(CHECK) | 행위자 종류 목록 | 상대 대표 행위자 값 없음 | §19.14대로 `trade_counterparty` 값 추가. 허용 전이와 연결·초대의 CHECK를 함께 더함(§19.29.4) |
 | `supplier_replies_check`·`reply_batch_once`·`reply_claim_once`·fk_118 | grant·같은 판매자 receipt | 해당 없음 | 변경 없음(`trade_replies`는 자기 UNIQUE) |
@@ -3390,7 +3394,7 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 
 ### 19.29 거래 상대의 회신과 초대 결정 (T277-161, T277-165 개정)
 
-> 변경 이력: 2026-12-24 · 데이터베이스 설계 · T277-161(승인 R248·R250, PR #184). 2026-12-24 · T277-165 개정: 기획 확정(R245·R249·R251·R255·R263, PR #187·#189)과 조회·판의 합의(R262), 격리 PG17 대조(R259)를 반영했다. 같은 날 검수(R272)와 그 뒤의 기획(R273, PR #204. 교환 재발송의 끝, PR #205)을 반영했다. 기준판은 main `69b8707`(기획은 `9e624a4`)이고, 기획은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-004·BR-009·BR-024, SCR-07과 BEH-ORDER·BEH-PO·BEH-CANCEL·BEH-RETURN·BEH-LINK다. **계약만 정했다. 여기 적은 표·열·제약·함수는 schema.sql에 없고, 만드는 migration도 코드도 없다.** 만드는 작업은 §19.29.9에 나눴다. §19.3~19.28의 같은 주제 문장과 다르면 이 절이 우선한다.
+> 변경 이력: 2026-12-24 · 데이터베이스 설계 · T277-161(승인 R248·R250, PR #184). 2026-12-24 · T277-165 개정: 기획 확정(R245·R249·R251·R255·R263, PR #187·#189)과 조회·판의 합의(R262), 격리 PG17 대조(R259)를 반영했다. 같은 날 검수(R272)와 그 뒤의 기획(R273, PR #204. 교환 재발송의 끝, PR #205)을 반영했다. 2026-12-24 · T277-191: 검수 사진의 화소 상한을 25,000,000으로 바꾸고(R294) 보조 사진의 처리(R295), 초과의 거부 경로와 JPEG 미리보기(R302)를 적었다. 기준판은 main `69b8707`(기획은 `9e624a4`)이고, 기획은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-004·BR-009·BR-024, SCR-07과 BEH-ORDER·BEH-PO·BEH-CANCEL·BEH-RETURN·BEH-LINK다. **계약만 정했다. 여기 적은 표·열·제약·함수는 schema.sql에 없고, 만드는 migration도 코드도 없다.** 만드는 작업은 §19.29.9에 나눴다. §19.3~19.28의 같은 주제 문장과 다르면 이 절이 우선한다.
 
 A는 발주한 판매자, B는 공급하는 판매자(거래 상대)다. 지금 schema.sql에 있는 것은 `claims`(교환 포함), `shipments`, `tracking_reservations`, `file_assets`, `asset_order_items`, `state_events`, 전이 표 `so_transition_rules`다. `trade_*` 표와 `so_trade_*` 함수는 모두 앞으로 만들 것이다.
 
@@ -3594,10 +3598,14 @@ CREATE UNIQUE INDEX trade_reply_line_version_once  ON trade_replies (seller_id, 
 | 한도 | 막는 곳 |
 | --- | --- |
 | 한 회신에 10장까지, `이상`이면 1장 이상 | DB(위 트리거). 서버도 먼저 확인해 알아볼 수 있는 오류를 준다 |
-| 한 장에 10MiB, 20MP | 서버의 파일 검사. DB는 검사한 크기를 저장할 뿐 한도를 두지 않는다. 화소 수는 저장하지 않는다 |
-| JPG·PNG·HEIC | 서버의 파일 검사(확장자가 아니라 내용). 검사를 통과하지 못하면 `사용가능`이 되지 않고, 붙이기 트리거가 그런 파일을 거부한다(§25) |
+| 한 장에 10MiB 이하, 25,000,000화소 이하 | 서버의 파일 검사. DB는 검사한 크기를 저장할 뿐 한도를 두지 않는다. 화소 수는 저장하지 않는다 |
+| JPG·PNG·HEIC. HEIC은 운영 관문을 통과할 때까지 닫아 둔다 | 서버의 파일 검사(확장자가 아니라 내용). 검사를 통과하지 못하면 `사용가능`이 되지 않고, 붙이기 트리거가 그런 파일을 거부한다(§25) |
 
-크기와 화소 수는 인프라가 어려우면 기획이 다시 정한다. 그래서 DB 제약으로 굳히지 않는다.
+**화소를 세는 법(R294·R295).** 회전하기 전 온전한 원본의 가로 × 세로다. 25,000,000은 받고 25,000,001부터 거부한다. 회전 정보와 상관없이 같다. 한 파일에 사진이 여럿이면 대표 사진 한 장으로 센다. 대표 사진은 파일(컨테이너)이 지정한 정보로 정한다. 미리보기나 내장 썸네일의 치수로 판정하지 않는다. 서버는 한도를 넘은 사진을 저절로 줄여서 받지 않는다. 이 값은 거래 검수 사진에만 쓴다. [INFRA](INFRA.md) §5의 다른 이미지 제안값에는 적용하지 않는다.
+
+**보조 사진(R295).** 대표가 아닌 사진은 화소 상한에 세지 않는다. 대신 파일 전체가 구조와 자원 한도 검사를 따로 받는다. 보조 사진만 골라 보이거나 회신에 붙일 수 없다. 대표를 정할 수 없거나 안전 범위를 벗어난 파일은 파일째 거부한다. 모두 서버 검사의 일이고 DB에 저장할 것은 없다. 자원 한도의 값, 허용할 보조 사진의 종류, 25,000,000화소를 검사하는 시간과 메모리는 아직 재지 않았고 T277-190에서 정한다.
+
+화소 상한은 R249의 20MP에서 한 번 바뀌었고(R294), 용량과 화소는 기획이 다시 정할 수 있다. 그래서 DB 제약으로 굳히지 않는다. 한도를 넘은 사진의 처리는 §19.29.3이다.
 
 **`shipments`(기존 표 변경).** 지금은 `submitted_by`가 NOT NULL이고 [`fk_307`](../../packages/db/schema.sql)이 A의 대표만 받는다. B가 낸 송장을 담을 수 없으므로 거래 연결 송장에서만 비운다.
 
@@ -3633,9 +3641,29 @@ CHECK는 `num_nonnulls(uploaded_by_seller_id, unused_delete_due_at, trade_link_c
 
 **붙이기.** `inspection` 회신만 사진을 받는다. 회신을 저장할 때 위 2를 다시 확인한다. 올린 뒤에 판매처의 처리가 끝났으면 회신이 거부되고 그 사진은 붙지 않은 사진으로 남아 기한에 지워진다. 공개 함수는 그 사진이 같은 연결, 같은 클레임, 같은 B가 올린 것인지 본다. 붙지 않은 사진은 A의 자료가 아니다. A의 화면, 목록, 열람, 내보내기 어디에도 나오지 않는다. B는 연결이 활성인 동안만 자기가 올린 사진을 본다.
 
+**한도를 넘은 사진.** 용량, 화소, 형식, 구조·자원 한도(§19.29.2)의 검사를 통과하지 못한 사진은 회신에 붙지 않는다. 거부는 그 사진에만 미친다.
+
+| 넘은 것 | 거부하는 때(R302) | A의 행 | 객체 |
+| --- | --- | --- | --- |
+| 용량(10MiB 초과) | 받는 중. 413 `PAYLOAD_TOO_LARGE`로 끝낸다 | 만들지 않는다 | 이미 저장한 것이 있으면 서버가 지운다 |
+| 화소(25,000,000 초과) | "만들기" 뒤의 검사. worker가 확정한다 | `file_assets`가 `거절됨`으로 끝나고 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 `/file`에 저장한다(코드는 T277-200이 만든다, §25.2). `사용가능`이 된 적이 없어 붙이기 트리거가 거부한다 | 붙지 않은 사진과 같다. A에게 보이지 않고 `unused_delete_due_at`에 지운다 |
+
+형식 때문에 거부할 때 행이 생기는지는 R302에 없다. API 초안(PR #226)은 415로 끝낸다고만 적는다. 화소 초과의 업로드 응답 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`(PR #226)는 저장된 거절 결과를 화면 문구로 보여 주는 것이며 따로 저장하는 값이 아니다.
+
+- **이미 올린 사진:** 만들기는 사진 한 장마다 따로 하는 transaction이다. 한 장의 거부가 다른 사진의 행, 객체, `unused_delete_due_at`을 바꾸지 않는다. 다른 사진은 각자 올린 시각 + 24시간까지 붙일 수 있고, 거부가 그 기한을 늘리지도 줄이지도 않는다.
+- **적던 글:** 회신을 보내기 전의 글은 DB에 없다. `trade_replies.reason`은 회신이 저장될 때 처음 생긴다. 그래서 적던 글을 남기는 것은 화면의 일이고 DB는 보존하지 않는다.
+- **회신을 보낼 때:** 거부된 사진의 ID를 회신에 넣으면 회신 전체가 저장되지 않는다(`23514`). 앞서 올린 사진은 그대로 남으므로 거부된 ID를 빼고 다시 보낸다. 거부된 사진은 장수에 세지 않는다. `이상`이면 통과한 사진이 1장 이상 있어야 한다.
+
+**JPEG 미리보기(R302).** 아직 없는 것이며 T277-200이 만든다. 열 이름, 자료형, 함수는 그 작업이 정한다.
+
+- 사진이 검사를 통과할 때 위치 정보를 지운 JPEG 미리보기를 한 번 만들어 비공개로 저장한다. 원본의 파일 행에 미리보기의 내부 객체 참조를 둔다.
+- 미리보기를 볼 때마다 원본과 같은 인가, 가림, 만료를 확인한다.
+- 파기는 원본과 미리보기의 삭제를 **모두 확인한 뒤** 완료한다. 미리보기를 저장한 뒤 검사 확정이 실패했으면 그 미리보기도 정리한다.
+- 미리보기가 있어도 HEIC의 운영 관문은 그대로다. 관문은 입력 형식을 여는 조건이다.
+
 **A가 여는 조건.** 붙은 사진은 A의 자료이므로 §19.25.6의 "현재 연결 활성"은 B가 열 때만 요구한다. 연결을 끊은 뒤에도 A는 자기 클레임 기록에서 연다. 이미 가려진 주문에 뒤늦게 온 사진과 글은 자기 기한이 될 때까지 **A만** 연다. B는 이미 가려진 주문의 것을 보지 못한다. 그래서 A의 검수 사진은 수취인의 가림 여부가 아니라 그 파일의 `retention_fixed_at`·`deleted_at`으로 막는다.
 
-**지우기.** 클레임이 열려 있으면 기존 파기 함수는 기한이 없어 사진을 지우지 못한다. 그래서 상대가 올린 사진의 기한만 고정하는 함수 `so_trade_photo_fix_retention(p_asset uuid)`를 새로 둔다. 파기 실행 문맥(A)에서만 부르고 앱 역할에는 EXECUTE를 주지 않는다. 상품주문, 파일 행 순서로 `FOR UPDATE`로 잠근 뒤 아래 기한이 지났을 때만 `delete_due_at`과 `retention_fixed_at`을 채운다. 그 뒤의 객체 삭제는 지금 있는 `so_prepare_asset_purge` → `so_finish_asset_purge`가 한다.
+**지우기.** 클레임이 열려 있으면 기존 파기 함수는 기한이 없어 사진을 지우지 못한다. 그래서 상대가 올린 사진의 기한만 고정하는 함수 `so_trade_photo_fix_retention(p_asset uuid)`를 새로 둔다. 파기 실행 문맥(A)에서만 부르고 앱 역할에는 EXECUTE를 주지 않는다. 상품주문, 파일 행 순서로 `FOR UPDATE`로 잠근 뒤 아래 기한이 지났을 때만 `delete_due_at`과 `retention_fixed_at`을 채운다. 그 뒤의 객체 삭제는 지금 있는 `so_prepare_asset_purge` → `so_finish_asset_purge`가 한다. 이 경로는 원본 하나만 안다. 미리보기까지 확인하게 하는 것은 T277-200이다.
 
 | 사진 | 기한 |
 | --- | --- |
@@ -3874,7 +3902,9 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | "보낼 수 있어요"는 새 종류 `can_ship` | 확인(`발주전송됨`에서)과 출발 상태, 막는 조건, 함께 남는 전이(TRN-RET-22)가 다르다. 종류로 나누면 짝 트리거가 전이를 종류만으로 검사한다 | `confirm`에 출발 상태를 더함. 회신 이력에서 처음 확인과 정정을 가를 수 없다 |
 | 사유 종류는 `reason_code` 열, 값은 영문 코드 넷 | 글만 지우고 종류를 남기려면 열이 달라야 한다. 화면 문구가 바뀌어도 저장 값은 그대로다 | 글 한 열에 문구로 저장 |
 | `target_version`으로 회신과 전이를 잇고 지금 결과를 고름 | 검수가 여러 번 올 수 있어 순서가 필요하다. `occurred_at`은 앞뒤가 바뀔 수 있다(시험으로 확인). 같은 transaction의 짝까지 검사하면 전이 없는 회신이 남지 않는다 | 사건 ID를 FK로 둠. 파기 때 사건과 회신이 서로 물리는 참조가 늘고, 종류에 맞는 전이인지는 FK로 못 본다 |
-| 사진 수는 DB, 크기·화소·형식은 서버 | §19.29.2 | DB가 모두 막음. 화소 수를 저장하지 않고, 값이 바뀔 수 있다 |
+| 사진 수는 DB, 크기·화소·형식은 서버 | §19.29.2 | DB가 모두 막음. 화소 수를 저장하지 않고, 값이 바뀔 수 있다(R249의 20MP가 R294에서 25,000,000화소로 바뀜) |
+| 용량 초과는 받는 중에 끝내 행이 없고, 화소 초과는 `거절됨`과 새 코드 `INSPECTION_IMAGE_TOO_LARGE`로 남김 | 풀스택의 답(R302). 답에 까닭은 없어 이 칸의 나머지와 옆 칸은 데이터베이스 설계의 판단이다. 용량은 받는 중에 알 수 있어 검사할 파일을 남길 필요가 없다. 화소는 격리 접수한 파일을 읽어야 알 수 있다 | 기존 `INSPECTION_EXPANDED_LIMIT`을 다시 씀. 문구가 "압축을 푼 파일이 허용 범위를 넘었어요."라서 사진의 화소 초과와 뜻이 다르다 |
+| JPEG 미리보기는 통과할 때 한 번 만들어 저장하고 원본의 파일 행에서 가리킴 | 풀스택의 답(R302). 답에 까닭은 없어 이 칸의 나머지와 옆 칸은 데이터베이스 설계의 판단이다. 원본의 행에 두면 인가, 가림, 기한의 근거가 하나다 | 볼 때마다 만듦. 열 때마다 원본을 다시 풀어야 한다. `image_assets.thumbnail_object_key`에 둠. 외부 주소가 필수인 상품 이미지용이고 `file_assets`와 이어지지 않으며 삭제 기한이 없다 |
 | 자기 초대는 코드를 비교하기 전에 가름(§19.29.6의 5) | **개발 총괄의 결정**(T277-165와 T277-162 공통). 틀린 횟수를 세지 않으면서 코드가 맞았는지도 드러내지 않는다 | 코드 비교 뒤에 가름. 틀린 코드가 세어지거나 맞은 코드가 드러난다 |
 | 접수에 `failed_attempts_after` | 같은 키의 재생이 처음 답과 같은 남은 횟수를 주려면 그때의 횟수가 있어야 한다 | 초대의 지금 횟수로 계산 |
 | 자기 "중지함"인지는 그 클레임의 마지막 사건과 마지막 회신으로 확인 | 상품주문으로 찾으면 앞서 철회된 취소의 답을 지금 답으로 본다 | 클레임에 "마지막 답한 쪽" 열을 더함. 사건에 이미 있는 사실이다 |
@@ -3884,7 +3914,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | 재발송 주소는 새 표 `fulfillment_recipients`. 단, 모든 판매처가 재발송을 새 주문으로 만들면 표를 바꾸지 않음(§19.29.11) | 자기 기한으로 따로 가릴 수 있고 기존 조회를 건드리지 않는다 | §19.29.11의 표 |
 | 취소 감지로 일어난 TRN-PO-11·13은 `system` 사건(§19.29.1) | 답한 공급처가 없는 순간이다. 전이표의 행위자에 이 경우가 없어 기획에 문구를 요청했다(R279 ③) | 마지막으로 확인한 상대의 사건으로 적음. 사실과 다른 기록이 된다 |
 | 초대 알림은 웹 푸시로 보내지 않고 `trade_link_id`를 비움(§21) | BR-024가 휴대폰 알림을 보내지 않는다고 정했다 | 알림에 초대 ID 열을 더함. 쓰는 곳이 없다 |
-| 구현을 다섯 작업에 나눔(§19.29.9) | 받은 발주 줄(`trade_inbound_lines`)이 있어야 하는 것과 아닌 것, 거래 연결이 없어도 일어나는 것을 가른다 | 모두 T277-144 |
+| 구현을 다섯 작업에 나눔(§19.29.9. 파일 검사 목록과 미리보기는 T277-200으로 따로 둠) | 받은 발주 줄(`trade_inbound_lines`)이 있어야 하는 것과 아닌 것, 거래 연결이 없어도 일어나는 것을 가른다 | 모두 T277-144 |
 
 **미정.** 구현자가 추측해 채우지 않는다.
 
@@ -3897,7 +3927,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 
 #### 19.29.9 만드는 작업과 시험
 
-아래는 모두 아직 하지 않은 일이다. migration은 T277-163(끝남) → T277-159 → T277-157 → T277-171 → T277-144 → T277-155 순서를 권한다. T277-171이 만드는 전이(TRN-ORD-42·45, CAN-38~40, RET-21)가 회신 함수보다 먼저 있어야 T277-155가 짝을 함께 시험한다. T277-170은 교환 재발송 건을 만드는 첫 서버 코드 전이면 된다.
+아래는 모두 아직 하지 않은 일이다. migration은 T277-163(끝남) → T277-159 → T277-157 → T277-171 → T277-144 → T277-155 순서를 권한다. T277-171이 만드는 전이(TRN-ORD-42·45, CAN-38~40, RET-21)가 회신 함수보다 먼저 있어야 T277-155가 짝을 함께 시험한다. T277-170은 교환 재발송 건을 만드는 첫 서버 코드 전이면 된다. T277-200은 T277-155보다 먼저다.
 
 **만드는 곳.** 항목마다 한 작업이다. 받은 발주 줄(`trade_inbound_lines`)을 읽는 함수는 T277-155, 읽지 않는 것은 T277-144다.
 
@@ -3915,6 +3945,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | `so_trade_confirm_dispatch`(받은 발주 줄의 출고 확정) | T277-155 |
 | `so_trade_confirm_batch`, `so_trade_reply_line`(`out_of_stock`·`can_ship`), `so_trade_submit_tracking`과 엑셀 송장 | T277-155 |
 | `so_trade_reply_claim`의 네 갈래: `중지함`, `이미출고`(정정 포함), `arrival`, `inspection` | T277-155 |
+| 파일 검사 목록 `file-inspection-v2`와 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`(§25.2), JPEG 미리보기의 객체 참조와 원본·미리보기를 함께 확인하는 파기(§19.29.3) | T277-200(보류) |
 | 검수 사진 올리기(`so_trade_internal_claim_photo`), 클레임 조회(`so_trade_claims`) | T277-155 |
 | `so_trade_recipient`, `so_trade_shipments`, `so_trade_file_open`. `so_trade_recipient`의 재발송 줄 갈래는 T277-170이 만들고, T277-155가 먼저면 재발송 줄은 "아직 받지 못함"을 돌려준다 | T277-155 |
 | 발주서의 셈(회신과 취소가 부름), TRN-PO-37·40, 같은 차수의 두 번째 확인. `so_batch_facts`와 `so_read_deadline_event`를 바꿈(§23.12) | T277-157 |
@@ -3959,6 +3990,8 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | 9d. **탈퇴로 닫힌 초대:** TRN-LINK-12, `account_withdrawn`, 상대에게는 거둔 초대와 같은 답 | T277-144 |
 | 10a. **사진 올리기:** 받지 않는 상태(`검수대기`·`판매처처리대기` 밖), 귀속되지 않은 클레임, 끊긴 연결에서 올리면 A의 파일 0개 | T277-155 |
 | 10b. **사진 정리:** 붙지 않은 사진이 A에게 보이지 않고 24시간 뒤 지워짐. 붙이기와 정리의 경합 양쪽, 교착 0건 | T277-144 |
+| 10c. **거부된 사진:** `거절됨`인 사진을 넣은 회신은 `23514`이고 회신과 사건이 남지 않음. 같은 클레임에 먼저 올린 사진의 행과 `unused_delete_due_at`은 그대로이고, 거부된 ID를 빼고 다시 보내면 저장됨. 거부된 사진은 A에게 보이지 않고 24시간 뒤 지워짐 | T277-144 |
+| 10d. **화소 초과의 코드와 미리보기:** v1의 8개 코드로 끝난 결과가 그대로 읽힘. 화소 초과는 `거절됨`과 새 코드 한 건. 원본과 미리보기 가운데 하나라도 삭제를 확인하지 못하면 파기가 끝나지 않음. 검사 확정이 실패한 미리보기도 정리됨 | T277-200 |
 | 11. **가림과 파기:** 이미 가려진 주문의 늦은 사진과 글이 파기를 멈추지 않음. 열린 클레임이 있는 동안 남고 마지막 종결 30일 뒤 지워짐. `masked_at`, `retention_base_at`, 5년 기한이 그대로. 글을 비운 회신이 CHECK를 지나고 사유 종류가 남으며 다른 UPDATE는 거부. 회신과 사진이 있는 주문의 5년 파기가 끝까지 됨. 파기 후보 조회가 두 가지 새 대상을 찾음 | T277-144 |
 | 11a. **접수의 기한:** §19.24의 두 줄. 접수를 지운 뒤 같은 요청은 새로 판정되고 두 번째 효과가 없음 | T277-144. 회신의 재전송은 T277-155 |
 | 11b. **재발송 주소의 기한:** §19.29.11의 (가)와 (나)마다 30일 직전과 직후. (나)는 이행이 `발송처리완료`가 아니어도 파기 후보에 나오고 지워지며 이행 상태는 그대로. 같은 값을 다시 조회해도 시작 시각이 그대로. 그 교환 클레임이 열려 있어도 기한이 생기고, 다른 클레임이 열려 있으면 생기지 않음. 교환 승인으로 돌아오면 기한이 비워짐. 원 주문이 먼저 가려졌어도 같음. 재발송 파일이 `55000`으로 멈추지 않음. 복원 뒤 다시 지움 | T277-170 |
@@ -5042,7 +5075,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 같은 차수·상품주문의 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 DB가 막지 않으므로 앱이 하지 않는다 |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 같은 차수·상품주문의 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열 (계약만)
@@ -5209,7 +5242,7 @@ commit 때의 값만 보면 앞선 단계가 조건을 지운다. 예를 들어 
 
 시각 비교만으로는 부족하다. 예전에 취소했다가 철회한 주문은 같은 이행에 ORD-05와 CAN-02 사건이 남아 있다. 그 주문을 빼려고 해도 지금 줄의 `ended_at`과 맞는 사건이 없고, 예전 사건의 시각을 `ended_at`에 넣어도 직전 판보다 앞이라 거부된다.
 
-`so_freeze_guard`는 확정한 차수에서도 `ended_at`을 다시 고치거나 비우는 것을 막지 않는다. 한 번 끝낸 줄을 되돌리지 않는 것은 앱이 지킨다.
+`so_freeze_guard`는 확정한 차수에서도 `ended_at`을 다시 고치거나 비우는 것을 막지 않는다. 자체 출고 차수에서는 `so_self_list_guard`가 막고(§24.4), 외부 차수에서 한 번 끝낸 줄을 되돌리지 않는 것은 앱이 지킨다.
 
 ### 23.7 잠금과 경합
 
@@ -5347,12 +5380,15 @@ T277-157이 실제 migration으로 시험할 것은 다음과 같다. 아직 돌
 
 기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-008, "보낼 발주의 셈"(DEC-046), TRN-PO-30, TRN-ORD-37~39, TRN-CAN-28~30이다(기획 PR #164·#166·#167). 기준 main은 `67510eb`이고 migration은 `20261224020000_self_dispatch.sql`이다. 새 표·인덱스·권한은 없다. 새 함수 두 개는 trigger로만 돌고 어떤 앱 역할도 직접 실행할 수 없다.
 
+T277-159가 자체 출고 차수가 보내기와 공급사 취소 확인으로 새던 길을 막았다. migration은 `20261224050000_self_dispatch_guard.sql`이다. 새 표·열·인덱스·권한은 없고, 새 함수 세 개도 앱 역할이 직접 실행할 수 없다. 아래는 이 판의 규칙이다.
+
 | 갈림길 | 고른 안 | 고르지 않은 안과 이유 |
 | --- | --- | --- |
 | snapshot의 전달 경로를 채우는 쪽 | 비우면 DB가 원본으로 채우고, 넣은 값이 다르면 거부 | NOT NULL로 두는 안: migration이 먼저 나가므로 이 열을 모르는 지금 서버의 홈 저장이 모두 실패한다. 비워 두는 안: 새 snapshot의 "확인 안 됨"이 옛 서버 때문인지 가릴 수 없다 |
 | 이 판 전의 snapshot | NULL 그대로 두고 확인 안 됨으로 읽음 | 원본에서 채우는 안: 그때의 값인지 알 수 없다. 길어야 900초 뒤 만료된다 |
 | 자체 출고 판정의 근거 | 지금 배정된 차수의 고정 값 | 공급처의 지금 종류: 카드를 바꾸면 이미 만든 차수의 뜻이 바뀐다 |
-| 자체 출고를 고정하는 시점 | 자체 출고 전용 전이는 발송 확정(frozen_at)한 차수에서만 | `self`는 만들 때부터 고정하는 안: 발송 확정 전에는 바뀔 수 있다는 규칙과 어긋난다 |
+| 자체 출고를 고정하는 시점 | `self`인지 아닌지는 차수를 만들 때 고정하고, 자체 출고 차수의 전이는 허용 목록으로 가른다 | 발송 확정한 차수에서만 자체 출고로 보는 안(T277-140이 골랐다): 확정 전에 보낸 뒤 `self`로 바꾸면 보낸 주문이 출고할 목록으로 돌아오고, 검토대기에서 `self`로 바꾸면 전송중으로 간다. 공급처를 바꿔도 이미 만든 차수는 만들 때의 구분을 따르므로(SCN-PO-19) 확정 전에 바꿀 까닭이 없다 |
+| 공급사확인으로 가는 길 | 전이 이름이 아니라 도착 상태로 가른다 | 전이 세 개를 적는 안: TRN-ORD-40처럼 나중에 생기는 전이가 빠진다 |
 | 값 CHECK·기존 값 이관 | 넣지 않음 | 1단계 전의 값(`portal` 등)이 든 차수가 있다 |
 
 ### 24.2 차수에 고정하는 값
@@ -5360,9 +5396,12 @@ T277-157이 실제 migration으로 시험할 것은 다음과 같다. 아직 돌
 | 열 | 고정되는 때 | 거부 |
 | --- | --- | --- |
 | `mode_snapshot` | **차수를 만들 때.** `frozen_at`과 상관없이 바꿀 수 없다 | 23514 "차수 생성 때 고정한 전송 방식 변경 금지" |
-| `supplier_id`, `scheduled_at`, `channel_snapshot`, `template_revision` | 발송 확정(`frozen_at`) 뒤 | 23514 "발송 확정 차수 snapshot 변경 금지"(전과 같음) |
+| `channel_snapshot`이 `self`인지 아닌지 | **차수를 만들 때.** `self`로 바꾸는 것과 `self`에서 바꾸는 것을 모두 거부한다 | 23514 "차수에 고정한 자체 출고 구분 변경 금지" |
+| `supplier_id`, `scheduled_at`, `template_revision`, `channel_snapshot`의 나머지 값(`trade_link`와 `manual` 사이) | 발송 확정(`frozen_at`) 뒤 | 23514 "발송 확정 차수 snapshot 변경 금지" |
 
 같은 값으로의 UPDATE, 상태 전이, `frozen_at`을 채우는 것은 된다. 공급처의 `send_mode`를 바꿔도 열린 차수의 값은 그대로다.
+
+공급처를 외부와 자체 출고 사이에서 바꾼 뒤 같은 발주 시각에 온 새 주문은 이미 만든 차수의 옛 구분을 따르고, 다음 발주 시각부터 새 구분을 따른다(R279, [SERVICE_SPEC](../SERVICE_SPEC.md) SCN-PO-19). `(seller_id, supplier_id, scheduled_at)`이 UNIQUE라 같은 시각의 차수를 새로 만들 수도 없다.
 
 `channel_snapshot`의 1단계 값은 셋이다.
 
@@ -5396,44 +5435,57 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 
 ### 24.4 자체 출고 전이
 
-전이 표에 일곱 쌍을 더했다. 같은 상태 쌍은 하나도 없었다. 어느 차수에서 되는지는 새 trigger `z_self_dispatch`(함수 `so_self_dispatch_guard`)가 가른다.
+전이 표에 일곱 쌍을 더했다. 같은 상태 쌍은 하나도 없었다. 어느 차수에서 되는지는 trigger `z_self_dispatch`가 가른다. 표마다 함수가 다르다.
 
-| 전이 | 상태 쌍 | 되는 차수 |
+**출고할 목록에 오른 줄**이란 `self` 차수가 TRN-PO-30으로 `확인완료`가 됐고, 그 차수를 확정할 때 남은 줄(§23.1)인 것이다. 확정할 때 남았는지는 함수 `so_self_line_kept` 하나로 본다. `ended_at`이 `frozen_at`과 같거나 앞선 줄, 제외한 줄은 남은 줄이 아니다. 확정한 뒤에 끝난 줄은 목록에 올랐던 줄이다.
+
+| 바뀌는 것 | `self`에서 되는 것 | 외부 차수 |
 | --- | --- | --- |
-| TRN-PO-30 | 전송전확인 → 확인완료 | 발송 확정한 `self`만 |
-| TRN-PO-02·03 | 전송전확인 → 검토대기·전송중 | `self`가 아닌 것만 |
-| TRN-ORD-37·38·39 | 발주대기·출고중지요청·출고중지됨 → 공급사확인 | 발송 확정한 `self`만 |
-| TRN-ORD-29·30 | 출고중지됨·출고중지요청 → 발주전송됨 | 발송 확정한 `self`가 아닌 것만 |
-| TRN-CAN-28 | 감지됨 → 판매자확인필요 | 발송 확정한 `self`만 |
-| TRN-CAN-29·30 | 판매자확인필요 → 취소완료·고객철회됨 | 가르지 않음 |
+| 차수의 상태 | 허용 목록 셋뿐이다: 차수열림 → 전송전확인(TRN-PO-01), 전송전확인 → 확인완료(TRN-PO-30, `frozen_at`이 있을 때), 전송전확인 → 취소됨(TRN-PO-15). 전이 표에 새 전이가 생겨도 여기에 넣기 전까지 거부한다 | TRN-PO-30만 거부 |
+| 이행이 `공급사확인`으로 | 목록에 오른 줄만. 어떤 전이든 같다. TRN-ORD-37은 줄이 지금도 끝나지 않아야 한다. TRN-ORD-38·39는 그 뒤에 줄이 끝났어도 된다 | TRN-ORD-37·38·39 거부 |
+| 이행이 `발주전송됨`으로 | 어떤 전이든 거부(TRN-ORD-08·29·30) | 가르지 않음 |
+| 취소 TRN-CAN-28 | 목록에 오른 줄이고 지금 이행이 `공급사확인`이나 `출고중지요청`일 때만. 송장을 넣은 뒤에는 거부 | 거부 |
+| 취소 TRN-CAN-03·20·23 | 거부. 목록에 오르기 전과 이행이 끝난 뒤도 같다 | 가르지 않음 |
+| 취소 TRN-CAN-29·30과 나머지 | 가르지 않음 | 가르지 않음 |
+| 배정(`po_assignments`) 추가·이동·삭제 | 옛 차수나 새 차수가 `self`면, 이행이 신규·매칭필요·발주대기·발주보류·공급사불가·발송처리완료·이행중단·수취인가림일 때만 | 가르지 않음 |
+| 배정·줄·제외 기록을 넣거나 옮길 차수 | 이미 있어야 한다. 같은 transaction에서 차수를 나중에 만드는 순서는 거부한다 | 같음 |
+| 취소가 `출고확인중`이나 `판매자전달대기`인 주문의 배정 | `self` 차수로 넣거나 옮기는 것을 거부. 공급사에 물은 답이 온 뒤에 옮긴다 | 가르지 않음 |
+| 확정한 차수의 제외 기록(`po_exclusions`) | 추가·변경·삭제 모두 거부 | 가르지 않음 |
+| 확정한 차수의 줄 종료(`po_lines.ended_at`) | 살아 있는 줄을 확정보다 늦은 시각으로 끝내는 것만. 끝난 줄은 바꾸거나 비울 수 없다 | 가르지 않음 |
+| 차수의 확정(`frozen_at`) | 이미 끝난 줄보다 이르면 거부. 같은 시각은 된다 | 가르지 않음 |
 
-- **보는 차수:** 그 상품주문이 지금 배정된 차수(`po_assignments`) 하나다. 이행 전이는 배정의 이행도 같아야 한다. 전에 들었던 차수는 보지 않는다. 배정이 없으면 전용 전이는 거부하고, TRN-ORD-29·30은 그 이행이 들었던 차수에 발송 확정한 `self`가 있으면 거부한다.
-- **발송 확정을 요구하는 까닭:** 요구하지 않으면 확인완료가 된 뒤에도 `channel_snapshot`을 바꿀 수 있다(SD05가 그 조건을 뺀 guard에서 재현한다). 그러면 출고할 목록에 오른 주문이 되돌아올 전이를 잃는다.
-- **잠금:** 새 trigger는 이름 순서로 `z_mutation_propagate` 뒤에 돈다. 그 trigger가 상품주문, 차수 순서(§12.1)로 이미 잠갔으므로 새 잠금을 잡지 않는다. 배정을 바꾸는 쪽도 같은 상품주문을 잠그므로 서로 기다리고, 뒤에 온 쪽은 앞 결과로 판정한다.
+- **보는 차수:** 그 상품주문의 지금 이행이 지금 배정된 차수 하나다. 전에 들었던 차수는 보지 않는다. 배정이 없으면 그 이행이 들었던 차수를 보고, 하나라도 `self`면 목록에 오르지 않은 자체 출고 주문으로 다룬다.
+- **쓰는 순서:** FK는 commit 때 보므로 한 transaction 안에서는 배정이 가리키는 줄이 아직 없을 수 있다. 그때도 배정된 차수로 가른다. 배정, 줄, 제외 기록이 가리키는 차수는 넣거나 옮길 때 있어야 한다("배정할 차수가 먼저 있어야 함", "줄과 제외 기록을 넣을 차수가 먼저 있어야 함"). 없으면 자체 출고인지 알 수 없는 채 전이와 확정 검사를 지난다. 차수나 줄을 지우고 같은 id로 다시 넣는 길은 실행 역할에 DELETE 권한이 없고 차수의 id 변경도 거부("root identity 변경 금지")되어 막혀 있다.
+- **지금 이행:** 끝나지 않은 이행이다. 이행중단이나 발송처리완료로 끝난 뒤 살아 있는 이행이 없는 상품주문도 저장되고 그 뒤에 취소가 올 수 있다. 그때는 마지막에 끝난 이행을 본다.
+- **차수가 목록이 되고 주문은 아직 오르지 않은 틈:** `확인완료`인 `self` 차수의 남은 줄인데 TRN-PO-30 뒤에 TRN-ORD-37이 없는 주문은 배정을 옮기거나 지울 수 없다("출고할 목록이 된 주문의 배정 변경 금지"). 두 사건의 앞뒤는 `occurred_at`이 아니라 저장된 차례(같은 transaction이거나 `recorded_at`)로 본다. 서버 시계가 어긋나도 대체 공급처로 옮기는 정상 업무(TRN-ORD-17 → 18 → 배정 이동)를 막지 않는다. 확정한 뒤 줄이 끝난 주문은 TRN-ORD-37로 갈 수 없으므로 옮길 수 있다.
+- **파기:** 5년 기록 파기의 삭제는 배정과 제외 기록에서 모두 통과한다(`so_retention_delete_allowed`, `so_freeze_guard`와 같은 예외). 진행 중인 이행이 있어도 같다.
+- **잠금:** 새 trigger는 이름 순서로 `z_mutation_propagate` 뒤에 돈다. 그 trigger가 상품주문, 차수 순서(§12.1)로 이미 잠갔으므로 새 잠금을 잡지 않는다. 같은 주문이나 차수를 바꾸는 쪽은 서로 기다리고, 뒤에 온 쪽은 앞 결과로 판정한다.
+- **TRN-ORD-40(공급사불가 → 공급사확인)** 은 이 판에 없다(T277-144). 전이 표 사본에 넣고 봤다: 같은 `self` 차수에 그대로 있으면 저장되고, 목록이 아닌 `self` 차수로 배정을 옮긴 주문은 거부된다. 외부 차수로 옮긴 주문은 거부되지 않는다. "대체 공급처를 정하지 않음"은 그 전이를 더하는 쪽이 본다.
 
 **서버가 지킬 것**
 
-1. 상태와 `frozen_at`을 한 UPDATE로 바꾸거나 `frozen_at`을 먼저 채운다.
-2. TRN-PO-30을 TRN-ORD-37보다 먼저 한다.
-3. 자체 출고 공급처에 발주 양식이 등록돼 있으면 확정할 때 양식 snapshot(`template_snapshot_id`)이 있어야 한다. 없으면 23514 "동결 차수/양식판/날짜 snapshot 불일치"다.
-4. TRN-CAN-28 전에 송장을 넣지 않았는지 확인한다. DB는 전달 경로와 발송 확정만 본다.
+1. `self`인지 아닌지는 차수를 만들 때 정한다. 공급처를 바꿨으면 다음 발주 시각의 차수부터 새 값을 쓴다.
+2. 차수를 먼저 넣고 그다음에 줄, 제외 기록, 배정을 넣는다. 외부 차수도 같다.
+3. 자체 출고 차수는 이 순서로 한 transaction에서 만든다: 제외 기록과 줄 종료 → `frozen_at`과 TRN-PO-30을 한 UPDATE → 실제로 목록에 든 주문만 TRN-ORD-37.
+4. `frozen_at`은 `clock_timestamp()`로 적고, 확정 뒤의 줄 종료도 DB 시각(`clock_timestamp()`)으로 적는다. `now()`는 transaction이 시작한 시각이라, 줄을 `clock_timestamp()`로 끝낸 뒤 같은 transaction에서 `frozen_at=now()`로 확정하면 확정이 줄 종료보다 일러 정상 요청이 23514로 거부된다. 확정 뒤의 줄 종료를 `now()`로 적어도 같다. JS `Date`는 마이크로초가 잘려 앞선 값이 될 수 있다.
+5. 상품주문을 먼저, 차수를 나중에 잠근다(§12.1). TRN-PO-30은 차수 UPDATE로 시작하므로 그 전에 포함될 상품주문을 잠근다. 잠그지 않으면 배정 이동과 교착(40P01)이 난다. 이 판 전부터 같다.
+6. 자체 출고 공급처에 발주 양식이 등록돼 있으면 확정할 때 양식 snapshot(`template_snapshot_id`)이 있어야 한다. 없으면 23514 "동결 차수/양식판/날짜 snapshot 불일치"다.
+7. TRN-CAN-28과 TRN-ORD-13을 한 transaction에 함께 쓴다. DB는 짝을 확인하지 않는다.
+8. 배정은 출고가 진행 중이 아닐 때 옮긴다. 대체 공급처는 TRN-ORD-17 뒤에 옮긴다.
+9. 외부 차수를 다시 보낼 때(TRN-PO-08·14)는 처음의 `frozen_at`을 그대로 둔다.
 
-**아직 막지 않는 것.** 아래는 지금 DB가 모두 받아들인다. 고치는 일은 후속 작업이다.
+**아직 막지 않는 것**
 
-| 경로 | 재현 순서 |
-| --- | --- |
-| 발송 확정 없이 보낸 차수가 나중에 `self`가 됨 | `manual` 차수를 `frozen_at` 없이 TRN-PO-01 → TRN-PO-03, 주문은 TRN-ORD-08 → `channel_snapshot='self'`로 UPDATE → `frozen_at`을 채움 → 주문의 TRN-ORD-12 → TRN-ORD-38까지 통과 |
-| `self`가 된 차수가 전송중으로 감 | `manual` 차수를 TRN-PO-01 → TRN-PO-02(검토대기) → `channel_snapshot='self'`로 UPDATE → TRN-PO-04(검토대기 → 전송중) 통과 |
-| `self` 주문이 발주전송됨으로 감 | 출고할 목록에 오를 `self` 주문(이행 발주대기)에서 TRN-ORD-08 통과 |
-| `self` 차수가 목록이 되기 전이나 취소된 뒤에 주문이 목록에 오름 | `self` 차수의 `frozen_at`을 채움 → 차수가 `차수열림`이거나 TRN-PO-15로 `취소됨`이어도 주문의 TRN-ORD-37 통과 |
-| 배정을 옮겨 판정을 바꿈 | 외부로 보낸 주문을 TRN-ORD-12 → 배정을 확정한 `self` 차수로 UPDATE → TRN-ORD-38 통과. 목록에 오른 `self` 주문을 TRN-ORD-13 → 배정을 `manual` 차수로 UPDATE → TRN-ORD-30 통과 |
-| 목록에 오르지 않은 주문의 TRN-CAN-28 | 확정한 `self` 차수에 배정만 된 주문(이행 발주대기)의 취소가 `판매자확인필요`로 감. 취소 쪽은 이행을 보지 않아 배정이 옛 이행의 것이어도 통과 |
-| 자체 출고 주문의 TRN-CAN-03·20·23 | 출고할 목록에 오른 `self` 주문에서 취소가 `출고확인중`(03·20)이나 `판매자전달대기`(23)로 감. 기획은 TRN-CAN-28로만 가라고 한다 |
+| 경로 | 지금 | 맡는 곳 |
+| --- | --- | --- |
+| 외부 차수가 `frozen_at` 없이 전송중으로 감 | 저장된다. 그 차수를 `self`로 바꾸는 것은 막혔다 | T277-176 |
+| 송장을 넣은 뒤 들어온 자체 출고 주문의 취소(발송처리완료로 끝난 주문 포함) | 갈 전이가 없어 `감지됨`에 머문다. TRN-CAN-28은 송장 전만이다 | T277-171의 TRN-CAN-42 |
+| 이행중단으로 끝난 자체 출고 주문(수취인가림 포함)에 새로 온 취소 | 갈 전이가 없어 `감지됨`에 머문다. 기획이 정했다(R293): 판매처에서 취소 완료면 `취소완료`로 닫고(TRN-CAN-43), 아니면 `감지됨`에 둔 채 "클레임 확인 필요"를 만든다(TRN-CAN-44) | T277-171의 TRN-CAN-43·44 |
+| 배정이 없는 이행을 TRN-ORD-08로 보낸 뒤 그 주문의 줄만 `self` 차수에 넣음 | 저장된다. `발주전송됨`인 주문에 `self` 줄이 남지만 배정이 거부되어 출고할 목록에는 오르지 못한다 | 막지 않는다. 막으려면 TRN-ORD-08에 배정을 요구해야 해서 외부 차수의 판정이 바뀐다 |
+| 외부 차수에서 발주 전송 전의 TRN-CAN-03·20·23 | 저장된다. BR-004는 보낸 주문에만 쓰라고 하지만 DB는 이행이 `발주전송됨`을 지났는지 확인하지 않는다. 그 뒤 답이 와 `판매자확인필요`가 되면(TRN-CAN-06·27) `self`로 배정되어 출고할 목록까지 오른다. 보낸 주문은 이행이 `발주전송됨` 이후라 배정이 거부된다 | T277-171 |
+| 배정을 이월한 뒤 확정한 차수의 줄(`po_lines.batch_id`)을 같은 공급처의 열린 차수로 옮김 | 저장된다. `self`와 `manual` 모두 같다. `so_freeze_guard`가 옮겨 갈 차수만 본다 | T277-176 |
 
-**지나치게 막는 것.** 아래 둘은 반대로 거부하지 말아야 할 것을 거부한다. 역시 후속 작업이다.
-
-- TRN-PO-30 전에 줄이 끝났거나 제외된 `self` 주문도 그 차수의 사건 때문에 나간 것으로 보아 TRN-ORD-34를 거부한다.
-- 확정하지 않고 보낸 차수가 `무응답`이 된 뒤 `self`로 바뀌면, 그 예외가 근거인 발주 할 일도 거부한다. 서버가 그 할 일을 담으면 홈 snapshot 저장이 실패한다.
+T277-157이 `so_self_dispatch_guard`와 `so_unmatched_cancel_event` 같은 함수를 고친다. 나중에 들어가는 쪽이 앞 판의 본문을 이어받는다.
 
 ### 24.5 발주전송됨을 거치지 않는 것의 영향
 
@@ -5441,7 +5493,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 
 | 함수 | 읽는 것 | 결론 |
 | --- | --- | --- |
-| `so_unmatched_cancel_event`(TRN-ORD-34) | `발주전송됨`·`발송처리완료` 사건, 전달 시각 | **고침.** 자체 출고로 나갔던 주문을 보낸 적 없는 주문으로 판정했다. TRN-ORD-37 사건과, 이행이 든 차수의 TRN-PO-30 사건을 전송 이력에 더했다 |
+| `so_unmatched_cancel_event`(TRN-ORD-34) | `발주전송됨`·`발송처리완료` 사건, 전달 시각 | **고침.** 자체 출고로 나갔던 주문을 보낸 적 없는 주문으로 판정했다. TRN-ORD-37 사건과, 이행의 줄이 확정할 때 남아 있던 차수의 TRN-PO-30 사건을 전송 이력에 더했다. 목록이 되기 전에 끝났거나 제외된 줄은 나간 적이 없으므로 세지 않는다. 확정한 뒤에 끝난 줄은 나간 것으로 센다 |
 | `so_batch_facts` | `delivered_at`·`confirmed_at`이 있을 때 그 사건 | 그대로. TRN-PO-30은 두 값을 비워 둔다. `confirmed_at`을 넣으면 TRN-PO-11·13 사건이 없어 거부된다. 확인완료가 된 시각은 TRN-PO-30 사건의 `occurred_at`이다 |
 | `so_read_deadline_event` | `전달됨` 사건, TRN-PO-11·13 | 그대로. 두 가지 모두 생기지 않는다 |
 | `so_read_snapshot_guard` | `delivered_at`으로 `sent` | 그대로. 자체 출고는 확인완료 뒤에도 `sent=false`다. 읽는 쪽이 전달 경로로 뺀다(§18.4 Q06) |
@@ -5456,7 +5508,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 
 | 규칙 | 거부 |
 | --- | --- |
-| `self` 차수는 근거가 예외여도 발주 할 일로 담지 않는다 | 23514 "자체 출고 차수의 발주 할 일 금지" |
+| 읽기에서 판정한 발주에는 `self` 차수를 담지 않는다. 예외가 근거인 할 일은 저장한다 | 23514 "자체 출고 차수의 발주 할 일 금지" |
 | 읽기에서 판정한 발주는 전달 경로가 `trade_link`나 `manual`이어야 한다 | 23514 "전달 경로를 확인한 차수만 보낼 발주로 저장" |
 | 이미 전달했거나 취소한 차수는 보낼 발주가 아니다. 단 `delivered_at`이 있어도 `전달실패`면 다시 보낼 것이므로 담는다 | 23514 "이미 보냈거나 취소한 차수의 보낼 발주 금지" |
 | 그 차수의 **남은 발주 줄**(§23.1)에 든 상품을 `product_ids`에 모두 넣는다. 끝난 줄과 확정할 때 제외한 주문의 상품은 요구하지 않는다. 판매 종료한 옵션의 주문은 남은 줄이면 요구한다 | 23514 "보낼 발주에 든 상품 누락" |
@@ -5492,6 +5544,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 - 긴급과 기한을 가질 수 있고, 보관한 상품이 들어 있어도 담는다. 상품·판매 옵션의 읽기 판정 규칙(§22.3)은 그대로다.
 - `product_ids`는 나머지 N에서 뺄 상품이고, N은 이 배열로만 뺀다(§22.7). 남은 발주 줄의 상품만 넣는다. 끝난 줄이나 제외한 주문의 상품을 더 넣으면 그 상품이 N에서 잘못 빠지는데 DB는 막지 않는다. 화면은 발주서 하나를 한 줄로 보이고 상품의 할 일로 또 세지 않는다(DEC-046). 서버가 `target_kind='batch'`를 상품 줄에 붙이지 않는다.
 - 예외가 근거인 기존 발주 할 일(무응답 등)은 옛 전달 경로여도 전과 같이 담는다.
+- 예외가 근거인 자체 출고 할 일도 저장된다. 한 건 때문에 홈 snapshot 저장 전체가 실패하지 않게 하기 위해서다. 화면에 세지 않는 것은 서버 몫이다.
 - **서버가 판정할 것:** 위 판정표와 "DB가 막지 않는 것"을 서버가 지킨다. 경로를 모르는 안 보낸 차수에 주문이 있으면 `tasks`의 확인 범위를 `partial`로 둔다.
 
 ### 24.7 할 일 저장 속도
@@ -5538,9 +5591,36 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 - down은 `read_snapshot_dispatches.channel_snapshot`을 잃는다. 길어야 900초짜리 사본이고 원본은 그대로다. down 뒤에는 열린 차수의 `mode_snapshot`을 다시 바꿀 수 있다.
 - 운영 DB에는 적용하지 않았다.
 
+**T277-159 판**
+
+- 앱보다 먼저 적용해도 된다. 지금 서버에는 `channel_snapshot`이나 배정을 바꾸는 코드가 없다. `claims`, `fulfillment_runs`, `purchase_orders`, `po_lines`, `po_assignments`, `po_exclusions`에 쓰기를 막는 잠금이 짧게 걸린다.
+- 이미 저장된 행은 고치지 않는다. 새 규칙과 어긋난 행이 있으면 건수를 경고로 남기고 적용한다. 아래 SQL로 찾는다. 자체 출고를 쓰는 서버가 아직 없으므로 0건이어야 한다.
+- down은 언제나 된다. 새 규칙으로 저장한 행은 직전 판에서도 모두 올바르다. down 뒤에는 T277-140 판의 빈틈이 다시 열린다. 다시 올릴 때 그 사이에 어긋난 행이 생겼으면 경고에 나온다.
+
+```sql
+SELECT 'batch' AS kind, p.id, p.state FROM purchase_orders p
+WHERE p.channel_snapshot = 'self' AND p.state NOT IN ('차수열림', '전송전확인', '확인완료', '취소됨')
+UNION ALL
+SELECT 'fulfillment', f.id, f.state FROM fulfillment_runs f
+JOIN po_assignments a ON a.seller_id = f.seller_id AND a.fulfillment_id = f.id
+JOIN purchase_orders p ON p.seller_id = a.seller_id AND p.id = a.batch_id
+WHERE f.ended_at IS NULL AND p.channel_snapshot = 'self'
+  AND (f.state = '발주전송됨' OR (f.state = '공급사확인'
+    AND NOT (p.state = '확인완료' AND p.frozen_at IS NOT NULL AND so_self_line_kept(a.seller_id, a.line_id))))
+UNION ALL
+SELECT 'claim', c.id, c.cancel_state FROM claims c
+JOIN po_assignments a ON a.seller_id = c.seller_id AND a.order_item_id = c.order_item_id
+JOIN purchase_orders p ON p.seller_id = a.seller_id AND p.id = a.batch_id
+WHERE p.channel_snapshot = 'self' AND c.cancel_state IN ('출고확인중', '판매자전달대기')
+```
+
+`so_self_line_kept`를 부르므로 owner(`sellerorder_owner`)로 실행한다.
+
 ### 24.9 시험과 남은 것
 
-`packages/db/scripts/verify-self-dispatch.ts`(SD01~SD11, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이에서 거부가 사라지는지 본다. §22.7과 §24.3의 SQL은 이 문서에서 읽어 그대로 실행한다.
+`packages/db/scripts/verify-self-dispatch.ts`(SD01~SD11, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이에서 거부가 사라지는지 본다. §22.7과 §24.3의 SQL은 이 문서에서 읽어 그대로 실행한다. 이 시험은 `20261224020000` 판에 고정돼 있어 그 판의 규칙을 본다.
+
+`packages/db/scripts/verify-self-dispatch-guard.ts`(SG01~SG13, `db:verify`에 포함)가 T277-159 판을 확인한다. 외부 차수의 전이는 저장 여부가 직전 판과 같은지 하나씩 견주고, 자체 출고는 차수 상태 넷에서 전이 전수를 본다. 거부마다 그 조건 하나를 뺀 함수에서 같은 순서가 저장되는지도 본다. 두 세션 경합, 5년 파기, 다른 판매자, down/up이 들어 있다.
 
 - 서버·API 구현과 화면은 이 판에 없다. §24.4의 "서버가 지킬 것"과 §24.6의 "서버가 판정할 것"은 시험하지 않았다.
 - **할 일이 4,096건 이상이면 지금 서버의 홈 저장이 실패한다.** `packages/server/src/read-snapshot.ts`가 할 일을 INSERT 한 번으로 넣어 한 문장의 매개변수 한도(65,535개)를 넘는다. 검수에서 같은 모양의 임시 표로 재현했다. §24.7의 시간은 500줄씩 나눠 넣은 값이다. 서버 쪽 별도 작업에서 고친다.
@@ -5586,7 +5666,7 @@ G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개�
 | `file_assets.inspection_error_catalog_ref` | `text` NULL. 값은 `file-inspection-v1`뿐이다. 값이 있으면 `checked_at`이 있고 상태가 `사용가능`이나 `거절됨`이다 |
 | `file_inspection_errors` | `id`, `seller_id`, `asset_id`, `position`(1~100), `code`, `path`. 모두 NOT NULL. PK `(seller_id,asset_id,position)`, FK `(seller_id,asset_id)` → `file_assets`(지연, 함께 지우지 않음) |
 
-- **코드 8개(R253):** `INSPECTION_CONTENT_TYPE_UNSUPPORTED`, `INSPECTION_UNREADABLE`, `INSPECTION_EXPANDED_LIMIT`, `INSPECTION_MACRO`, `INSPECTION_FORMULA`, `INSPECTION_UNSAFE`, `INSPECTION_IMAGE_METADATA`, `INSPECTION_MORE_ERRORS`.
+- **코드 8개(R253):** `INSPECTION_CONTENT_TYPE_UNSUPPORTED`, `INSPECTION_UNREADABLE`, `INSPECTION_EXPANDED_LIMIT`, `INSPECTION_MACRO`, `INSPECTION_FORMULA`, `INSPECTION_UNSAFE`, `INSPECTION_IMAGE_METADATA`, `INSPECTION_MORE_ERRORS`. 지금 스키마는 `file-inspection-v1`과 이 8개 코드뿐이고, `file-inspection-v2`와 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`(R302)는 T277-200이 만든다.
 - **위치 3가지(R253):** `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`. 번호는 1부터이고 앞에 0을 붙이지 않는다. 전체 200자까지다. 같은 코드와 위치가 되풀이될 수 있다.
 - **오류가 100개를 넘으면** 앞 99개와 `INSPECTION_MORE_ERRORS`(`/file`)를 저장한다. 정확히 100개면 모두 저장한다.
 - 문구, 원래 파일 이름, 시트 이름, 셀 값, 검사기의 원문 오류는 저장하지 않는다.
