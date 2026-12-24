@@ -15,12 +15,14 @@ import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJso
 import { inspectWorkbook } from "./supplier-template-inspect.ts";
 import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
+import { openHome, countAway, readAway, confirmAway } from "./away-notice.ts";
 
 export class OwnerApi {
   readonly db: Kysely<Database>;
   readonly sessions: OwnerSessions;
   readonly commands: Commands;
   readonly reads: ReadProvider;
+  private awayCountRunning = false;
   constructor(db: Kysely<Database>, sessions = new OwnerSessions(), commands = new Commands(), reads = new ReadProvider()) {
     this.db = db; this.sessions = sessions; this.commands = commands; this.reads = reads;
   }
@@ -31,6 +33,31 @@ export class OwnerApi {
       const principal = await this.sessions.authenticate(tx, credential);
       if (write) this.sessions.verifyWrite(request, principal.csrfHash);
       return inTenant(tx, principal.sellerId, principal.actor, work);
+    });
+  }
+
+  // Authentication locks session rows. Do not hold those locks while an away
+  // statement scans or waits for a visit row: home reads use the same guard.
+  // Authenticate before accessing tenant data and again under lock immediately
+  // before commit, so revocation or a changed owner rolls the effect back.
+  private async awayWrite(request: Request, credential: ReturnType<typeof ownerCredential>, work: (context: TenantContext) => Promise<void>): Promise<void> {
+    const principal = await this.db.transaction().execute(async tx => {
+      await limitTransaction(tx);
+      const current = await this.sessions.authenticate(tx, credential);
+      this.sessions.verifyWrite(request, current.csrfHash);
+      return current;
+    });
+    await this.db.transaction().execute(async tx => {
+      await limitTransaction(tx);
+      await inTenant(tx, principal.sellerId, principal.actor, async context => {
+        await work(context);
+        // Avoid a lock cycle with a concurrent request that holds an auth lock
+        // and is waiting for this visit row. A failed commit is safely retried.
+        await sql`select set_config('lock_timeout', '200', true)`.execute(tx);
+        const current = await this.sessions.authenticate(tx, credential);
+        this.sessions.verifyWrite(request, current.csrfHash);
+        if (current.sellerId !== principal.sellerId || current.actor.id !== principal.actor.id) throw new ApiError("UNAUTHENTICATED");
+      });
     });
   }
 
@@ -104,6 +131,47 @@ export class OwnerApi {
 
   async getHomeSummary(request: Request): Promise<Response> {
     return this.read(request, "getHomeSummary", (context, query) => this.reads.getHomeSummary(context, query));
+  }
+
+  // The caller sends this only for a human opening or returning to home.
+  async openHome(request: Request): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const credential = ownerCredential(request);
+      await this.awayWrite(request, credential, openHome);
+      if (!this.awayCountRunning) {
+        this.awayCountRunning = true;
+        try { await this.awayWrite(request, credential, countAway); }
+        catch (error) {
+          if (error instanceof ApiError) throw error;
+          console.error(JSON.stringify({ event: "away_count_failed", traceId, category: "database_or_transaction_failure" }));
+          return jsonResponse({ state: "unavailable" }, traceId);
+        }
+        finally { this.awayCountRunning = false; }
+      }
+      const value = await this.authenticated(request, credential, false, readAway);
+      return jsonResponse(value, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async readAway(request: Request): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const result = await this.authenticated(request, ownerCredential(request), false, readAway);
+      return jsonResponse(result, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async confirmAway(request: Request): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const credential = ownerCredential(request);
+      await this.authenticated(request, credential, true, async () => undefined);
+      const parsed = z.strictObject({ noticeDay: z.iso.date() }).safeParse(await readJsonBody(request));
+      if (!parsed.success) throw new ApiError("BAD_REQUEST");
+      await this.awayWrite(request, credential, context => confirmAway(context, parsed.data.noticeDay));
+      return jsonResponse({ processed: true }, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
   }
   async listHomeTasks(request: Request): Promise<Response> {
     return this.read(request, "listHomeTasks", (context, query) => this.reads.listHomeTasks(context, query));
