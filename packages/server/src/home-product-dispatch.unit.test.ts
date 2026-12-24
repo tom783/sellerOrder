@@ -28,12 +28,12 @@ async function read(facts: HomeDispatchFact[], optionName = "보관된 옵션") 
   return readHomeProductDispatches(context, { operation: "listHomeProductDispatches", limit: 50 } as ReadQuery, product, reads);
 }
 
-it.each(["sent", "unknown"] as const)("%s 발주의 상품 미확인은 확인된 줄을 유지하고 부분 확인이다", async kind => {
+it.each(["sent", "unknown", "today"] as const)("%s 발주의 상품 미확인은 확인된 줄을 유지하고 부분 확인이다", async kind => {
   const row = make(kind, kind === "unknown" ? "unknown" : "manual", "2026-12-24T05:00:00Z", kind === "sent", true);
   if (kind === "sent") { row.batch.state = "전달됨"; row.batch.deliveredAt = asOf; }
   const result = await read([row]);
   expect(result.coverage).toBe("partial"); expect(result.items).toHaveLength(1);
-  expect(result.items[0]!.group).toBe(kind === "sent" ? "sent_today" : "unknown_route");
+  expect(result.items[0]!.group).toBe(kind === "sent" ? "sent_today" : kind === "unknown" ? "unknown_route" : "today");
 });
 it("경로 미확인은 오늘까지만 포함하며 묶음 순서와 보관된 옵션 이름을 지킨다", async () => {
   const result = await read([make("future", "unknown", "2026-12-25T05:00:00Z"), make("unknown", "unknown", asOf),

@@ -85,7 +85,7 @@ export class ReadProvider {
       const rank = { overdue: 0, today: 1, automatic: 2 } as const;
       pendingKnown = model.summary().pendingDispatch.state === "known";
       pendingAttributionIncomplete = model.productAttributionIncomplete;
-      if (pendingKnown) for (const dispatch of model.dispatches) {
+      if (pendingKnown || (model.dispatchSourceKnown && pendingAttributionIncomplete)) for (const dispatch of model.dispatches) {
         const group = dispatch.row.group;
         if (group !== "overdue" && group !== "today" && group !== "automatic") continue;
         for (const order of dispatch.orders) {

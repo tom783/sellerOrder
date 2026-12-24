@@ -268,6 +268,20 @@ it("경로 미확인 발주의 상품 귀속 미확인은 확인된 상품 줄�
   expect(products.homeSelection.coverage).toBe("partial"); expect(products.items).toHaveLength(1);
 });
 
+it("오늘 발주의 상품 귀속 미확인도 확인된 상품 줄을 보존한다", async () => {
+  const owner = await pg.owner("오늘 발주 미확인 합성 판매자"), data = await seedReadProvider(pg, owner, 1);
+  await seedTodayDispatch(pg, owner, data);
+  const unknown = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
+  const summary = await (await http.get("/home/summary", owner.token)).json();
+  expect(summary.pendingDispatch.state).toBe("uncollected");
+  const response = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(response.status).toBe(200); const result = await response.json();
+  expect(result.coverage).toBe("partial"); expect(result.items).toHaveLength(1);
+  const products = await (await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}`, owner.token)).json();
+  expect(products.homeSelection.coverage).toBe("partial"); expect(products.items).toHaveLength(1);
+});
+
 it("상품 5000개에서 실제 상세 HTTP 시간과 수량 조회 계획을 기록한다", async () => {
   const owner = await pg.owner("상세 조회 성능 합성 판매자"), data = await seedReadProvider(pg, owner, 1);
   const { batch } = await seedTodayDispatch(pg, owner, data);

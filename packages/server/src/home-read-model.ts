@@ -55,9 +55,11 @@ export class HomeReadModel {
   readonly tasks: readonly S["HomeTask"][];
   readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean }[];
   readonly productAttributionIncomplete: boolean;
+  readonly dispatchSourceKnown: boolean;
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     this.input = structuredClone(input);
+    this.dispatchSourceKnown = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
     const groups = new Map<string, { row: S["HomeTask"]; affected: Set<string> }>();
     const ids = new Map<string, string>();
     for (const evidence of input.tasks) {
