@@ -53,7 +53,20 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
     expect(Object.keys(api.paths["/listing-connection-rows"])).toEqual(["get"]);
   });
   for (const entry of baseline.baseline) it(`고정 d69b546의 ${entry.operationId ?? entry.schema}를 그대로 보존한다`, () => {
-    const value = entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!];
+    const value = structuredClone(entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!]);
+    // R321의 명시적 추가분만 투영하고 기존 쓰기 계약은 고정 해시로 계속 보호한다.
+    if (["updateMapping", "unlinkMapping"].includes(entry.operationId ?? "")) {
+      expect(value.responses["409"].$ref).toBe("#/components/responses/DispatchChangeConflict409");
+      value.responses["409"] = { $ref: "#/components/responses/Error409" };
+      delete value["x-dispatch-in-progress"];
+      delete value["x-r321-guard"];
+    }
+    if (entry.operationId === "savePreparationRows") {
+      expect(value.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchPreparationRowReceipt");
+      value.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
+      delete value["x-dispatch-in-progress-row"];
+      delete value["x-r321-guard"];
+    }
     expect(createHash("sha256").update(JSON.stringify(value)).digest("hex")).toBe(entry.sha256);
     expect(baseline.sourceCommit).toBe("d69b546ed308a16971b23157eb55e3fcb0a13b90");
   });

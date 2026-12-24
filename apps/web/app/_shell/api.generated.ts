@@ -945,7 +945,10 @@ export interface components {
             snapshot: string;
             /** Format: date-time */
             asOf: string;
+            /** @description 전체 할 일 전체의 상품·발주·연결 분할. */
             todoBreakdown?: components["schemas"]["HomeTodoBreakdown"];
+            /** @description remainingTodos에 포함된 남은 할 일만 상품·발주·연결로 분할. */
+            remainingTodoBreakdown?: components["schemas"]["HomeTodoBreakdown"];
             taskCoverage: components["schemas"]["HomeCoverage"];
             /** @description 새 공급자의 할 일 확인 상태. 과거 공급자의 생략은 미지원이다. */
             taskCheckState?: components["schemas"]["HomeTaskCheckState"];
@@ -960,7 +963,7 @@ export interface components {
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
         } & (unknown & unknown & unknown & unknown);
-        /** @description 전체 할 일의 배타 분할. 발주는 보낼 발주 줄과 같고 연결은 연결·실행기, 상품은 나머지다. 보낼 발주 줄이 긴급이면 기한 초과 예외를 별도로 더하지 않는다. 부분 확인이면 모두 uncollected다. */
+        /** @description R325 상품·발주·연결의 배타 분할. 송장·클레임은 상품에 포함한다. 발주는 보낼 발주 줄, 연결은 연결·실행기, 상품은 나머지다. 보낼 발주의 기한 초과 예외는 중복하지 않는다. 전체 집계의 세 수 합은 긴급+남은 할 일이고 남은 집계의 합은 remainingTodos다. 확인 미완료면 모두 uncollected다. */
         HomeTodoBreakdown: {
             product: components["schemas"]["CountObservation"];
             dispatch: components["schemas"]["CountObservation"];

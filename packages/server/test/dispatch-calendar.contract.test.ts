@@ -5,7 +5,8 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { homeTaskPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
-import { known } from "./fixtures/work-read.ts";
+import { known, uncollected } from "./fixtures/work-read.ts";
+import { summary, partialSummary } from "./fixtures/home-filter.ts";
 import type { components, operations } from "../../../apps/web/app/_shell/dispatch-api.generated.ts";
 
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -50,7 +51,7 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchCalendarMutation", { ...change, target: { kind: "sales_option", id: "o1" }, intent: "requested", mode: "inherit_product" }, false);
   });
   it("미리보기에는 공유 쉬는 날과 마지막 시각의 영향이 포함되며 상대 주문 수 필드는 허용하지 않는다", () => {
-    const preview: Schemas["DispatchCalendarPreview"] = { target, asOf, before: next, after: noSlot,
+    const preview: Schemas["DispatchCalendarPreview"] = { target, asOf, before: next, after: next,
       movedBatches: [{ batchId: "batch-1", orderCount: 2, nextDispatch: noSlot }], movedOrderCount: 2, lateOrderCount: 1,
       waitingOrderCount: 2, affectedSupplierCount: 3, otherSupplierMovedOrderCount: 1,
       noOrderPeriod: { startsOn: "2026-12-25", endsOn: "2026-12-28" }, connectedCounterpartyCount: null };
@@ -117,8 +118,73 @@ describe("발주 일정 공개 계약", () => {
     for (const boundary of ["11:59 → 전날 15:00", "12:00 → 당일 09:00", "17:59 → 당일 09:00", "18:00 → 당일 15:00", "날짜만 → 당일 15:00"]) expect(docs).toContain(boundary);
     expect(docs).toContain("호환 웹을 먼저 배포");
     expect(docs).toContain("미리보기 뒤 주문이 늘어도");
-    expect(docs).toContain("R317");
+    expect(docs).toContain("R321");
     expect(docs).toContain("R316");
+  });
+
+  it("R321 전송 중인 주문은 미리보기·저장·연결 변경과 해제에서 같은 409 사유를 준다", () => {
+    const message = "지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요";
+    const problem = { type: "about:blank", title: "상태 충돌", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false, errors: [{ path: "/supplierId", code: "DISPATCH_IN_PROGRESS", message }] };
+    check("DispatchInProgressProblem", problem);
+    check("DispatchInProgressProblem", { ...problem, errors: [{ ...problem.errors[0], code: "OTHER" }] }, false);
+    check("DispatchInProgressProblem", { ...problem, errors: [{ ...problem.errors[0], message: "다른 안내" }] }, false);
+    const validate = ajv.compile({ $ref: `${root}#/components/responses/DispatchChangeConflict409/content/application~1problem+json/schema` });
+    expect(validate(problem), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate({ ...problem, status: 422 })).toBe(false);
+    expect(validate({ ...problem, errors: [{ ...problem.errors[0], message: "다른 안내" }] })).toBe(false);
+    for (const [path, method] of [["/dispatch-supplier-change/preview", "post"], ["/dispatch-supplier-change/save", "post"], ["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/listings/{listingId}/mapping", "put"], ["/listings/{listingId}/mapping", "delete"]] as const) {
+      expect(api.paths[path][method].responses[409].$ref).toBe("#/components/responses/DispatchChangeConflict409");
+    }
+    const rejected = { rowId: "option-1", outcome: "rejected", revision: null, code: "INVALID_TRANSITION", errors: problem.errors };
+    const accepted = { rowId: "option-2", outcome: "accepted", revision: 8, code: null, errors: [] };
+    check("DispatchInProgressRowResult", rejected);
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [rejected, accepted] });
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, errors: [{ ...problem.errors[0], message: "다른 안내" }] }, accepted] }, false);
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [{ ...rejected, errors: [{ path: "/x", code: "OTHER", message: "다른 오류" }, ...problem.errors] }, accepted] }, false);
+    check("DispatchPreparationRowReceipt", { receiptId: "r1", acceptedAt: asOf, results: [accepted, rejected] });
+    check("DispatchInProgressRowResult", { ...rejected, outcome: "accepted" }, false);
+    expect(api.paths["/mappings/bulk"].post["x-dispatch-in-progress-row"].$ref).toBe("#/components/schemas/DispatchInProgressRowResult");
+  });
+  it("R321 공급처 변경의 이동·보존·대체 공급처·파일 예외는 승인된 기준을 따른다", () => {
+    const policy = api["x-dispatch-supplier-change-contract"];
+    expect(policy.moves).toEqual(["open_including_elapsed", "review_pending", "failed_confirmed_not_received", "unassigned", "stopped_disconnected"]);
+    expect(policy.retained).toEqual(["sent", "file_received"]);
+    expect(policy.fileException).toBe("file_received_then_not_delivered_before_new_file_moves");
+    expect(policy.alternateSupplier).toBe("equal_to_product_supplier_moves_otherwise_retained");
+    expect(policy.blockedStates).toEqual(["pre_dispatch_check", "dispatching"]);
+    expect(policy.bulk).toBe("rejected_row_only");
+    expect(policy.previewMutates).toBe(false);
+    expect(policy.actualCount).toBe("recomputed_on_save");
+  });
+  it("R325 전체와 남은 할 일의 모집단을 나누고 미확인에서는 둘 다 미확인으로 준다", () => {
+    const all = { product: known(200), dispatch: known(50), connection: known(5) };
+    const remaining = { product: known(100), dispatch: known(26), connection: known(2) };
+    const complete = { ...summary, todoBreakdown: all, remainingTodoBreakdown: remaining };
+    check("HomeSummary", complete);
+    expect(Object.values(all).reduce((sum, row) => sum + row.value!, 0)).toBe(summary.urgent.value! + summary.remainingTodos.value!);
+    expect(Object.values(remaining).reduce((sum, row) => sum + row.value!, 0)).toBe(summary.remainingTodos.value);
+    check("HomeSummary", { ...summary, todoBreakdown: all }, false);
+    const unknown = { product: uncollected, dispatch: uncollected, connection: uncollected };
+    check("HomeSummary", { ...partialSummary, todoBreakdown: unknown, remainingTodoBreakdown: unknown });
+    check("HomeSummary", { ...partialSummary, todoBreakdown: all, remainingTodoBreakdown: unknown }, false);
+    check("HomeSummary", { ...partialSummary, todoBreakdown: unknown, remainingTodoBreakdown: remaining }, false);
+    const text = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
+    expect(text).toContain("송장과 클레임은 상품에 센다");
+    expect(text).toContain("먼저 확인할 일에는 분류별 수를 추가하지 않는다");
+  });
+
+  it("R328 기간 시작과 종료에 서로 다른 1년 기준을 사용하고 1년 내 발주일이 없으면 기간을 비운다", () => {
+    const before = { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf };
+    const base = { target, asOf, before, after: before, movedBatches: [], movedOrderCount: 0, lateOrderCount: 0, waitingOrderCount: 0, affectedSupplierCount: 1, otherSupplierMovedOrderCount: 0, connectedCounterpartyCount: null };
+    // 오늘 2026-12-24의 1년 경계는 2027-12-24지만, 시작일 2027-12-20에서 1년 안에 끝난 실제 종료일은 보존한다.
+    check("DispatchCalendarPreview", { ...base, noOrderPeriod: { startsOn: "2027-12-20", endsOn: "2028-01-05" } });
+    // 시작일부터 1년 안에 끝나지 않으면 종료일 없이 시작일만 표시한다.
+    check("DispatchCalendarPreview", { ...base, noOrderPeriod: { startsOn: "2027-12-20", endsOn: null } });
+    const noDay = { state: "none_within_year", at: null, asOf };
+    check("DispatchCalendarPreview", { ...base, after: noDay, noOrderPeriod: null });
+    check("DispatchCalendarPreview", { ...base, after: noDay, noOrderPeriod: { startsOn: "2026-12-25", endsOn: null } }, false);
+    const rule = api.components.schemas.DispatchNoOrderPeriod["x-r328-period-rule"];
+    expect(rule).toEqual({ startsWithin: "one_year_from_today", endsWithin: "one_year_from_period_start", beyondEndHorizon: "null_end", noDispatchDayWithinYear: "null_period_and_none_within_year", openEndedCopy: "{날짜}부터 발주가 없어요" });
   });
 
 });

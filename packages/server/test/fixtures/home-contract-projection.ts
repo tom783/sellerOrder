@@ -16,7 +16,14 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const currentOperation = source.paths["/home/tasks"].get;
   // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
   const previous = structuredClone(source.components.schemas);
-  deepStrictEqual(previous.HomeSummary.properties.todoBreakdown, { $ref: "#/components/schemas/HomeTodoBreakdown" });
+  deepStrictEqual(previous.HomeSummary.properties.todoBreakdown.$ref, "#/components/schemas/HomeTodoBreakdown");
+  deepStrictEqual(previous.HomeSummary.properties.remainingTodoBreakdown.$ref, "#/components/schemas/HomeTodoBreakdown");
+  deepStrictEqual(previous.HomeSummary.dependentRequired, { todoBreakdown: ["remainingTodoBreakdown"], remainingTodoBreakdown: ["todoBreakdown"] });
+  delete previous.HomeSummary.dependentRequired;
+  delete previous.HomeSummary.properties.remainingTodoBreakdown;
+  for (const clause of previous.HomeSummary.allOf) for (const branch of [clause.then, clause.else]) {
+    if (branch?.properties?.todoBreakdown) { delete branch.properties.todoBreakdown; delete branch.properties.remainingTodoBreakdown; }
+  }
   delete previous.HomeSummary.properties.todoBreakdown;
   deepStrictEqual(previous.HomeDispatchRow.properties.dispatchAttention, { $ref: "#/components/schemas/DispatchAttention" });
   delete previous.HomeDispatchRow.properties.dispatchAttention;
@@ -42,7 +49,20 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const schemas = api.components.schemas;
   // 새 발주 일정 계약의 추가 경로와 스키마를 투영에서만 제외한다. 실제 모양은 전용 계약 시험이 검증한다.
   for (const path of ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"]) delete api.paths[path];
-  for (const name of ["DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  for (const name of ["DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  delete api["x-dispatch-supplier-change-contract"];
+  delete api.components.responses.DispatchChangeConflict409;
+  for (const path of ["/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping"]) {
+    for (const op of Object.values(api.paths[path]) as Record<string, unknown>[]) {
+      const responses = op.responses as Record<string, unknown>;
+      responses["409"] = { $ref: "#/components/responses/Error409" };
+      delete op["x-dispatch-in-progress"];
+      delete op["x-r321-guard"];
+    }
+  }
+  api.paths["/mappings/bulk"].post.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
+  delete api.paths["/mappings/bulk"].post["x-dispatch-in-progress-row"];
+  delete api.paths["/mappings/bulk"].post["x-r321-guard"];
   delete schemas.Batch.properties.originalScheduledAt;
   // 승인된 DEC-046 부분만 분리하고 남은 기존 구조의 변경은 그대로 검출한다.
   delete schemas.Product.properties.pendingDispatch;
