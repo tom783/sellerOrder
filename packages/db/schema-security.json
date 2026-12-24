@@ -107,6 +107,10 @@
     {
       "file": "20261224090000_dispatch_freeze_guard.sql",
       "sha256": "715563fbbf052b7f3a78b5fa987f8c61ead13ae7caf49cb486191821ac6bab29"
+    },
+    {
+      "file": "20261224110000_snapshot_remaining.sql",
+      "sha256": "b4b37800dafdfaa828fc60d10c1fd86e8dadb2cc5233a5017a7b691bdb49c7f4"
     }
   ],
   "schema": [
@@ -2516,6 +2520,14 @@
       ]
     },
     {
+      "proname": "so_line_end_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_local_identity_namespace_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2847,6 +2859,14 @@
     },
     {
       "proname": "so_read_snapshot_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_remaining",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

@@ -58,9 +58,9 @@ try {
   const endLine = (db: Parameters<typeof h.now>[0], x: h.Batch, n: number, at = "clock_timestamp()") => db.query(`UPDATE po_lines SET ended_at=${at} WHERE id=$1`, [x.items[n]!.line]);
   const without = (x: h.Batch, n: number, end = "clock_timestamp()") => async (db: Parameters<typeof h.now>[0]) => { await endLine(db, x, n, end); await h.addFile(db, x, await h.open(db, x)); };
   { const x = await answered(); await deny("취소 없이 줄을 끝내고 뺌", x, removed, without(x, 1)); }
-  // 취소했다가 철회한 주문을 이 차수에 다시 넣은 자료. 확정한 차수에는 앱이 넣지 못하므로 확정 전에 만든다.
+  // 취소했다가 철회한 주문을 이 차수에 새 줄로 다시 넣은 자료. 끝난 줄은 되살리지 못하고(T277-194) 확정한 차수에는 앱이 넣지 못하므로 확정 전에 만든다.
   const returned = await make(3, { upto: "차수열림" });
-  await run(returned, async db => { const key = await h.claim(db, returned, returned.items[1]!.item); await h.drop(db, returned, await h.one(db, "SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key]) as h.Cancel); await h.withdraw(db, returned, key); await db.query("UPDATE po_lines SET ended_at=NULL WHERE id=$1", [returned.items[1]!.line]); await insert(db, "po_assignments", { seller_id: returned.seller, order_item_id: returned.items[1]!.item, fulfillment_id: returned.items[1]!.run, batch_id: returned.batch, line_id: returned.items[1]!.line }); });
+  await run(returned, async db => { const key = await h.claim(db, returned, returned.items[1]!.item); await h.drop(db, returned, await h.one(db, "SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key]) as h.Cancel); await h.withdraw(db, returned, key); returned.items[1]!.line = await h.assign(db, returned, returned.items[1]!, returned.batch, returned.supplier); });
   await root.query("BEGIN"); await templateContext(root, returned, "sellerorder_owner"); await h.move(root, returned.seller, "PO-01", returned.batch); await h.move(root, returned.seller, "PO-03", returned.batch, { set: { frozen_at: await h.now(root) } }); await h.fail(root, returned); await root.query("COMMIT");
   await run(returned, db => h.download(db, returned)); await run(returned, db => h.detect(db, returned, returned.items[0]!.item));
   const old = `(SELECT max(occurred_at) FROM state_events WHERE fulfillment_id='${returned.items[1]!.run}' AND transition_id='TRN-ORD-05')`;

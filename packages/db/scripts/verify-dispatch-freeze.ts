@@ -29,8 +29,8 @@ const eventFirst = (x: h.Batch, name: string, between: Act) => async (db: pg.Cli
   await insert(db, "state_events", { seller_id: x.seller, domain: "batch", batch_id: x.batch, transition_id: `TRN-${name}`, from_state: b.state, to_state: "취소됨", ...by, occurred_at: await h.now(db), policy_revision: "T277-176", correlation_id: id(), aggregate_version: b.v });
   await between(db); await db.query("UPDATE purchase_orders SET state='취소됨',version=version+1 WHERE id=$1", [x.batch]);
 };
-/** 비운 차수에 주문을 되돌려 놓는다. 확정한 차수에는 새 줄을 넣지 못하므로 끝난 줄을 되살린다. */
-const refill = (x: h.Batch, name: string, i: h.Item): Act => async db => { let line = i.line; if (name === "PO-39") await db.query("UPDATE po_lines SET ended_at=NULL WHERE id=$1", [line]); else line = await newLine(db, x, i, x.batch); await newAssignment(db, x, i, x.batch, line); };
+/** 비운 차수에 주문을 되돌려 놓는다. 확정한 차수에는 줄을 새로 넣지도 되살리지도 못하므로(T277-194) 끝난 줄을 가리키는 배정만 되돌린다. */
+const refill = (x: h.Batch, name: string, i: h.Item): Act => async db => { const line = name === "PO-39" ? i.line : await newLine(db, x, i, x.batch); await newAssignment(db, x, i, x.batch, line); };
 /** 자체 출고 차수를 확인완료까지 민다. */
 const self = async (n: number) => { const x = await make(n, { channel: "self", upto: "차수열림" }); await run(x, async db => { await act(x, "PO-01")(db); await act(x, "PO-30", { set: await fresh(db) })(db); }); return x; };
 /** 차수를 한 전이로 닫는다. 남은 주문은 먼저 다음 차수로 넘긴다. 1·2번째 주문은 넘기고 줄만 남는다. */

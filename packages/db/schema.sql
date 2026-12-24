@@ -2130,6 +2130,18 @@ END $$;
 
 
 --
+-- Name: so_line_end_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_end_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RAISE EXCEPTION '끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음' USING ERRCODE='23514';
+END $$;
+
+
+--
 -- Name: so_local_identity_namespace_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3420,6 +3432,26 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+
+--
+-- Name: so_read_snapshot_remaining(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_remaining() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE kept boolean; BEGIN
+ -- 끝나지 않은 줄에서 so_self_line_kept는 확정할 때 제외하지 않은 줄인지만 본다. 제외 조건을 여기에 또 적지 않는다.
+ -- 한 차수에 같은 주문의 줄이 둘 이상일 수 있어 하나라도 있는지 본다. 차수 전체를 읽는 so_handoff_open_items는 행마다 부르지 않는다.
+ SELECT EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.order_item_id=NEW.order_item_id
+  AND l.ended_at IS NULL AND public.so_self_line_kept(l.seller_id,l.id)) INTO kept;
+ -- 이 열을 모르는 서버가 비워 두면 채운다.
+ NEW.remaining:=coalesce(NEW.remaining,kept);
+ IF NEW.remaining<>kept THEN RAISE EXCEPTION '남은 주문 표시와 발주 줄 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
 
 
 --
@@ -7137,7 +7169,8 @@ CREATE TABLE public.read_snapshot_dispatch_items (
     batch_id uuid NOT NULL,
     order_item_id uuid NOT NULL,
     product_id uuid,
-    sale_option_id uuid
+    sale_option_id uuid,
+    remaining boolean
 );
 
 ALTER TABLE ONLY public.read_snapshot_dispatch_items FORCE ROW LEVEL SECURITY;
@@ -14087,6 +14120,13 @@ CREATE TRIGGER platform_control_immutable_snapshot BEFORE UPDATE ON public.platf
 
 
 --
+-- Name: po_lines po_line_ended_once; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_ended_once BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS NOT NULL) AND (new.ended_at IS DISTINCT FROM old.ended_at))) EXECUTE FUNCTION public.so_line_end_guard();
+
+
+--
 -- Name: po_lines po_line_freeze; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14224,6 +14264,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_remaining; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dispatch_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_remaining();
 
 
 --
@@ -20656,4 +20703,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224075000'),
     ('20261224075100'),
     ('20261224080000'),
-    ('20261224090000');
+    ('20261224090000'),
+    ('20261224110000');

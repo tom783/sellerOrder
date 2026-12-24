@@ -1,0 +1,49 @@
+-- migrate:up
+SET LOCAL ROLE sellerorder_owner;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+
+-- T277-194: 끝난 발주 줄의 종료 시각을 고정하고, 홈 스냅샷의 주문마다 남은 주문인지 적는다. 의미는 DB.md §18.2·§23.6, 적용은 §24.12.
+
+-- 1. 한 번 찬 ended_at은 고치거나 비우지 못한다. 모든 차수의 모든 줄이다. 줄 종료(NULL에서 값으로), 같은 값, 다른 열의 UPDATE는 WHEN에서 걸러진다.
+-- OLD와 NEW만 보므로 표를 읽지도 잠그지도 않는다. 이름 순서로 po_line_freeze보다 먼저 돈다.
+CREATE FUNCTION public.so_line_end_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RAISE EXCEPTION '끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음' USING ERRCODE='23514';
+END $$;
+REVOKE ALL ON FUNCTION public.so_line_end_guard() FROM PUBLIC;
+CREATE TRIGGER po_line_ended_once BEFORE UPDATE ON public.po_lines FOR EACH ROW
+ WHEN (OLD.ended_at IS NOT NULL AND NEW.ended_at IS DISTINCT FROM OLD.ended_at) EXECUTE FUNCTION public.so_line_end_guard();
+
+-- 2. 이 차수에 그 상품주문의 남은 발주 줄(§23.1)이 있는가. NULL은 이 열이 생기기 전의 행뿐이고 모름이다. 옛 행은 채우지 않는다.
+ALTER TABLE public.read_snapshot_dispatch_items ADD COLUMN remaining boolean;
+CREATE FUNCTION public.so_read_snapshot_remaining() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE kept boolean; BEGIN
+ -- 끝나지 않은 줄에서 so_self_line_kept는 확정할 때 제외하지 않은 줄인지만 본다. 제외 조건을 여기에 또 적지 않는다.
+ -- 한 차수에 같은 주문의 줄이 둘 이상일 수 있어 하나라도 있는지 본다. 차수 전체를 읽는 so_handoff_open_items는 행마다 부르지 않는다.
+ SELECT EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.order_item_id=NEW.order_item_id
+  AND l.ended_at IS NULL AND public.so_self_line_kept(l.seller_id,l.id)) INTO kept;
+ -- 이 열을 모르는 서버가 비워 두면 채운다.
+ NEW.remaining:=coalesce(NEW.remaining,kept);
+ IF NEW.remaining<>kept THEN RAISE EXCEPTION '남은 주문 표시와 발주 줄 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.so_read_snapshot_remaining() FROM PUBLIC;
+-- 이름 순서로 read_snapshot_guard 뒤에 돈다. 판매자와 생성판의 거부가 먼저이고, 저장한 행의 UPDATE도 그 trigger가 모두 거부한다.
+CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dispatch_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_remaining();
+
+-- migrate:down
+SET LOCAL ROLE sellerorder_owner;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+-- 새 규칙으로 저장한 행은 직전 판에서도 모두 올바르다. remaining은 길어야 900초짜리 사본이고 원본은 그대로다(DB.md §24.12).
+DROP TRIGGER po_line_ended_once ON public.po_lines;
+DROP FUNCTION public.so_line_end_guard();
+DROP TRIGGER read_snapshot_remaining ON public.read_snapshot_dispatch_items;
+DROP FUNCTION public.so_read_snapshot_remaining();
+ALTER TABLE public.read_snapshot_dispatch_items DROP COLUMN remaining;
