@@ -150,7 +150,7 @@ describe("T277-153 검수 지적 계약", () => {
   it("요청 배수 3의 최종 승인 생략과 공급가 입력을 보존한다", () => {
     const schema = api.components.schemas.SupplyProductApproval;
     expect(schema.properties.quantityMultiplier.default).toBeUndefined();
-    expect(schema.description).toContain("ownOptionId가 요청 때 옵션과 다르면 거부");
+    expect(schema.description).toContain("ownOptionId가 요청 때 옵션과 다르면 409 INVALID_TRANSITION");
     expect(schema.properties.quantityMultiplier.description).toContain("요청 배수를 유지");
     expect(valid("SupplyProductProposal", { proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: 3 })).toBe(true);
     expect(valid("SupplyProductApproval", { ownOptionId: "supplier", supplyPriceKrw: 150 })).toBe(true);
@@ -211,5 +211,56 @@ describe("추가 operation의 오류 계약", () => {
     expect(listing.responses["410"]).toBeDefined();
     const approve = operations.find(op => op.operationId === "approveTradeSupplyProduct")!;
     expect((approve["x-error-codes"] as Record<string, string[]>)["409"]).toContain("INVALID_TRANSITION");
+  });
+});
+
+describe("T277-216 병합 DB 계약", () => {
+  it("미입력에서 센 목표값만 받고 관리 끔·재확인 대기는 거부한다", () => {
+    const op = api.paths["/sales-options/{optionId}/inventory/adjustments"].post;
+    expect(op.description).toContain("기초 재고 미입력에서는 0 이상 target만 받고 delta는 409");
+    expect(op.description).toContain("재고 관리가 꺼졌거나 재확인 대기");
+    expect(valid("InventoryAdjustmentInput", { target: 0 })).toBe(true);
+    expect(valid("InventoryAdjustmentInput", { delta: 1 })).toBe(true);
+    expect(api.paths["/sales-options/{optionId}/inventory/receipts"].post.description).toContain("기초 재고 미입력");
+  });
+  it("배수 확인 수량 변경 오류와 두 전용 오류 헤더를 보존한다", () => {
+    const root = "/trade-connections/{connectionId}/supply-products/{linkId}";
+    const update = api.paths[root + "/multiplier"].patch;
+    expect(update["x-error-codes"]["409"]).toContain("PENDING_ORDER_COUNT_CHANGED");
+    const replenishment = api.paths["/sales-options/{optionId}/inventory/replenishments/{replenishmentId}"].patch;
+    for (const response of [update.responses["409"], replenishment.responses["422"]]) {
+      expect(response.headers["X-Request-ID"]).toBeDefined();
+      expect(response.headers["Cache-Control"].schema.const).toBe("no-store");
+    }
+    expect(api.components.schemas.SupplyProductApproval.description).toContain("409 INVALID_TRANSITION");
+  });
+  it("켜기 오류와 복원 오류를 구분하고 내용 누출을 막는다", () => {
+    const codes = ["INVENTORY_RESUME_REQUIRED", "INVENTORY_NO_PREVIOUS_BALANCE", "INVENTORY_ALREADY_TRACKING", "INVENTORY_NOT_DEDUCTED", "INVENTORY_NOTHING_TO_RESTORE", "INVENTORY_NOT_CANCELLED", "INVENTORY_NOT_ACTIVE"];
+    for (const code of codes) {
+      const value = { type: "about:blank", title: "상태", status: 409, code, traceId: "t", retryable: false };
+      expect(valid("InventoryCommandConflict", value)).toBe(true);
+      expect(valid("InventoryCommandConflict", { ...value, quantity: 2 })).toBe(false);
+      expect(valid("InventoryCommandConflict", { ...value, occurredAt: "2026-12-24T00:00:00Z" })).toBe(false);
+    }
+    const op = api.paths["/sales-options/{optionId}/inventory/activate"].post;
+    expect(api.components.schemas.InventoryActivation["x-state-matrix"]).toEqual({ columns: ["disabled_no_balance", "disabled_with_balance", "uninitialized", "reconfirmation_required", "active"], initial: ["accept", "resume_required", "already_tracking", "already_tracking", "already_tracking"], resume: ["no_previous_balance", "accept", "already_tracking", "already_tracking", "already_tracking"], retain: ["no_previous_balance", "resume_required", "no_previous_balance", "retain_or_count_required", "already_tracking"], count: ["accept", "resume_required", "accept", "accept", "already_tracking"], precedence: ["authorization", "replay", "lock", "expected_revision", "state", "effect"] });
+    expect(op.description).toContain("예상 판 → method 상태 검사");
+    expect(op.description).toContain("같은 키 재생");
+  });
+  it("직배송 복원은 B 연결·줄만 받고 권한 검사 뒤 재생한다", () => {
+    const op = api.paths["/trade-connections/{connectionId}/order-lines/{orderLineId}/not-shipped"].post;
+    expect(op.operationId).toBe("confirmTradeOrderNotShipped");
+    expect(op.requestBody).toBeUndefined();
+    expect(op.parameters).not.toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+    expect(op.description).toContain("권한·활성 연결 확인 후 같은 키 재생");
+    expect(op.description).toContain("없는 줄과 다른 연결 줄은 동일한 404");
+    expect(op.description).toContain("같은 출고는 다른 키로 재호출해도 효과가 한 번");
+    expect(op.description).toContain("INVENTORY_NOT_DEDUCTED, INVENTORY_NOTHING_TO_RESTORE, INVENTORY_NOT_CANCELLED, INVENTORY_NOT_ACTIVE");
+  });
+  it("B 전용 버튼과 A 공개 줄의 허용 필드를 고정한다", () => {
+    expect(Object.keys(api.components.schemas.TradeOrderDetailLine.properties).sort()).toEqual(["id", "productName", "optionName", "quantity", "recipient", "revision", "ownReplyIds", "canConfirmNotShipped"].sort());
+    expect(api.components.schemas.TradeOrderDetailLine.required).toContain("canConfirmNotShipped");
+    expect(Object.keys(api.components.schemas.BatchLine.properties).sort()).toEqual(["orderItemId", "productId", "salesOptionId", "productName", "optionName", "quantity", "included", "exclusionReason", "revision", "templateMissingColumns"].sort());
+    expect(api.components.schemas.BatchLine.additionalProperties).toBe(false);
   });
 });

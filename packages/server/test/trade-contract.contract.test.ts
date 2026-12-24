@@ -208,7 +208,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
     expect(validate("TradeOrderSummary", order)).toBe(true);
     expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
-    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1, ownReplyIds: [] };
+    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1, ownReplyIds: [], canConfirmNotShipped: false };
     const recipient = { state: "available", name: "합성", phone: "01000000000", address: "서울", postalCode: "00000", deliveryNote: null };
     expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient }, { ...line, id: "line-2", recipient: { ...recipient, address: "부산" } }] })).toBe(true);
     expect(validate("TradeOrder", { ...order, recipient })).toBe(false);

@@ -888,6 +888,26 @@ export interface paths {
         patch: operations["updateTradeSupplyMultiplier"];
         trace?: never;
     };
+    "/trade-connections/{connectionId}/order-lines/{orderLineId}/not-shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 공급 측이 직배송 주문이 나가지 않았음을 확인
+         * @description B의 받은 발주 줄과 연결만 지정하고 수량·사건·원장 ID와 예상 판을 받지 않는다. 권한·활성 연결 확인 후 같은 키 재생, B 잔액 잠금 후 재생 재확인, 이미 복원된 출고 확인, 거부 검사, 저장 순서다. 같은 출고는 다른 키로 재호출해도 효과가 한 번이며 현재 B 재고를 반환한다. 원 출고만 남은 복원 가능 수량을 B 단위로 복원하고 누적 상한을 지킨다. 없는 줄과 다른 연결 줄은 동일한 404다. 끊긴 연결은 TRADE_CONNECTION_REVOKED 또는 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 409이며 B는 센 수량으로 조정한다. 거부 우선순위는 INVENTORY_NOT_DEDUCTED, INVENTORY_NOTHING_TO_RESTORE, INVENTORY_NOT_CANCELLED, INVENTORY_NOT_ACTIVE 순이고 오류에는 수량과 시각을 싣지 않는다. A의 취소 정정과 주문 파기는 동일한 INVENTORY_NOT_CANCELLED다. 실제 개방은 T277-155와 해당 서버 기록·B 차감 경로 뒤다.
+         */
+        post: operations["confirmTradeOrderNotShipped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sales-options/{optionId}/inventory": {
         parameters: {
             query?: never;
@@ -959,7 +979,7 @@ export interface paths {
         put?: never;
         /**
          * activateOptionInventory
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. resume은 재확인 대기이며 이전 잔액이 음수면 retain을 422 INVENTORY_COUNT_REQUIRED로 거부한다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. resume은 재확인 대기이며 이전 잔액이 음수면 retain을 422 INVENTORY_COUNT_REQUIRED로 거부한다. 권한 확인 → 같은 키 재생 → 잔액 잠금 → 예상 판 → method 상태 검사 → 저장 순서다. 꺼져 있고 예전 잔액이 있으면 initial·retain·count는 INVENTORY_RESUME_REQUIRED, 예전 잔액이 없을 때 resume·retain은 INVENTORY_NO_PREVIOUS_BALANCE, 이미 켜진 경우에는 표에 따라 INVENTORY_ALREADY_TRACKING이다. 끔과 이전 잔액 없음 또는 켬과 미입력일 때 count는 받는다. 재확인 대기의 음수 retain은 INVENTORY_COUNT_REQUIRED다. 같은 키 재생은 효과 없이 현재 재고를 반환한다.
          */
         post: operations["activateOptionInventory"];
         delete?: never;
@@ -1019,7 +1039,7 @@ export interface paths {
         put?: never;
         /**
          * adjustOptionInventory
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 기초 재고 미입력·재확인 대기이면 409 INVALID_TRANSITION으로 거부한다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 재확인 대기이면 409 INVALID_TRANSITION이다. 기초 재고 미입력에서는 0 이상 target만 받고 delta는 409 INVALID_TRANSITION으로 거부한다. 기초 재고 미입력의 target은 opening 줄을 만든다.
          */
         post: operations["adjustOptionInventory"];
         delete?: never;
@@ -1123,7 +1143,7 @@ export interface paths {
         put?: never;
         /**
          * 직접 출고 후 전량 취소된 주문이 나가지 않았음을 확인
-         * @description 현재 판매자 소유 상품주문의 원 출고와 전량 취소를 서버가 확인한다. 출고에서 이미 복원한 수량을 뺀 만큼만 복원한다. 수량·원장 ID·취소 사건 ID는 받지 않는다. 이미 복원한 출고를 다시 누르면 다른 멱등키여도 효과 없이 현재 재고를 반환한다. 출고 후 판매처가 상품주문을 나눠 새 주문에 출고 원장이 없으면 거절하고 센 수량으로 맞춘다. 직배송 구매 측은 호출할 수 없고 B 전용 접수는 DB 검토 뒤 정한다. 실제 직접 출고 개방에는 T277-126과 취소·출고 확정 시각을 기록하는 서버 경로가 필요하며 T277-114는 필요 없다.
+         * @description 현재 판매자 소유 상품주문의 원 출고와 전량 취소를 서버가 확인한다. 출고에서 이미 복원한 수량을 뺀 만큼만 복원한다. 수량·원장 ID·취소 사건 ID는 받지 않는다. 이미 복원한 출고를 다시 누르면 다른 멱등키여도 효과 없이 현재 재고를 반환한다. 출고 후 판매처가 상품주문을 나눠 새 주문에 출고 원장이 없으면 거절하고 센 수량으로 맞춘다. 직배송 구매 측에는 자기 원장에 원 출고가 없어 INVENTORY_NOT_DEDUCTED다. B는 confirmTradeOrderNotShipped를 쓴다. 실제 직접 출고 개방에는 T277-126과 취소·출고 확정 시각을 기록하는 서버 경로가 필요하며 T277-114는 필요 없다. 권한·대상과 직배송 연결 확인 → 같은 키 재생 → 잔액 잠금과 재생 재확인 → 이미 복원 확인 → 거부 검사 → 저장 순서다. 거부 우선순위는 INVENTORY_NOT_DEDUCTED → INVENTORY_NOTHING_TO_RESTORE → INVENTORY_NOT_CANCELLED → INVENTORY_NOT_ACTIVE이며 오류에 수량·시각을 넣지 않는다.
          */
         post: operations["confirmInventoryOrderNotShipped"];
         delete?: never;
@@ -1334,6 +1354,8 @@ export interface components {
             optionName: string;
             /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다. */
             quantity: number;
+            /** @description 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다. */
+            canConfirmNotShipped: boolean;
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
             revision: components["schemas"]["Revision"] | null;
@@ -1990,7 +2012,7 @@ export interface components {
             /** @constant */
             currentStateDomain: "trade_supply";
         };
-        /** @description 내 요청의 최종 승인에서 ownOptionId가 요청 때 옵션과 다르면 거부한다. 반대편 판매자는 자기 옵션만 고른다. 구매 측은 배수를 정하고 공급 측은 공급가를 적거나 비운다. 공급가가 적힌 요청 수락은 구매 측의 최종 승인 전까지 연결되지 않는다. */
+        /** @description 내 요청의 최종 승인에서 ownOptionId가 요청 때 옵션과 다르면 409 INVALID_TRANSITION으로 거부한다. 반대편 판매자는 자기 옵션만 고른다. 구매 측은 배수를 정하고 공급 측은 공급가를 적거나 비운다. 공급가가 적힌 요청 수락은 구매 측의 최종 승인 전까지 연결되지 않는다. */
         SupplyProductApproval: {
             ownOptionId: string;
             /** @description 구매 측 승인에서만 허용한다. 받은 제안에서 생략하면 1이며 내 요청 최종 승인에서 생략하면 요청 배수를 유지한다. */
@@ -2053,6 +2075,18 @@ export interface components {
             targetStock: number | null;
             effectiveTarget: number;
             pendingInbound: number;
+        };
+        InventoryCommandConflict: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @enum {unknown} */
+            code: "INVENTORY_NOT_DEDUCTED" | "INVENTORY_NOTHING_TO_RESTORE" | "INVENTORY_NOT_CANCELLED" | "INVENTORY_NOT_ACTIVE" | "INVENTORY_RESUME_REQUIRED" | "INVENTORY_NO_PREVIOUS_BALANCE" | "INVENTORY_ALREADY_TRACKING";
+            traceId: string;
+            /** @constant */
+            retryable: false;
         };
         InventoryLedgerPage: {
             items: components["schemas"]["InventoryLedgerEntry"][];
@@ -4365,6 +4399,8 @@ export interface operations {
             /** @description 거래 오류 또는 확인한 주문 수 변경. */
             409: {
                 headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -4374,6 +4410,50 @@ export interface operations {
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmTradeOrderNotShipped: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+                orderLineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description B의 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
@@ -4539,8 +4619,17 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
-            409: components["responses"]["Error409"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
             410: components["responses"]["Error410"];
             /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
             412: components["responses"]["Error412"];
@@ -4858,6 +4947,8 @@ export interface operations {
             /** @description 수량 오류와 이미 입고된 수량. */
             422: {
                 headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -4937,7 +5028,17 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

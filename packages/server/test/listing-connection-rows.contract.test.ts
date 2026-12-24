@@ -327,7 +327,8 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.components.schemas.TradeOrderDetailLine["x-revision-visibility"];
     delete compatible.components.schemas.TradeOrderDetailLine.properties.revision;
     delete compatible.components.schemas.TradeOrderDetailLine.properties.ownReplyIds;
-    compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => !["revision", "ownReplyIds"].includes(field));
+    delete compatible.components.schemas.TradeOrderDetailLine.properties.canConfirmNotShipped;
+    compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => !["revision", "ownReplyIds", "canConfirmNotShipped"].includes(field));
     for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
     for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount", "TradePhotoUploadProblem", "TradePhotoBytesProblem", "TradePhotoFormatProblem", "TradeInspectionWaitProblem"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
@@ -384,9 +385,10 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     for (const path of Object.keys(compatible.paths)) {
       if ((path.startsWith("/sales-options/{optionId}/inventory") || path.startsWith("/trade-connections/{connectionId}/supply-products")) && !(path in stockSupplyBefore.paths)) delete compatible.paths[path];
     }
+    delete compatible.paths["/trade-connections/{connectionId}/order-lines/{orderLineId}/not-shipped"];
     Object.assign(compatible.paths, stockSupplyBefore.paths);
     Object.assign(compatible.components.schemas, stockSupplyBefore.schemas);
-    for (const name of ["InventoryValidationProblem", "TradeSupplyReconfirmation", "TradeSupplyCountChangedProblem", "TradeSupplyTransitionProblem", "TradeSupplyPriceOffer", "TradeSupplyPriceProposal", "TradeSupplyMultiplierPreview", "TradeSupplyMultiplierUpdate", "InventoryReplenishmentCreate", "InventoryReplenishmentUpdate", "InventoryReplenishment", "InventoryReplenishmentPage"]) delete compatible.components.schemas[name];
+    for (const name of ["InventoryValidationProblem", "InventoryCommandConflict", "TradeSupplyReconfirmation", "TradeSupplyCountChangedProblem", "TradeSupplyTransitionProblem", "TradeSupplyPriceOffer", "TradeSupplyPriceProposal", "TradeSupplyMultiplierPreview", "TradeSupplyMultiplierUpdate", "InventoryReplenishmentCreate", "InventoryReplenishmentUpdate", "InventoryReplenishment", "InventoryReplenishmentPage"]) delete compatible.components.schemas[name];
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
