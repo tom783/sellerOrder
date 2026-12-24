@@ -1,0 +1,15 @@
+{"scenario":"n","spec":{"products":5000,"listings":5000,"tasks":9999,"waiting":false,"batches":1},"options":10000,"items":9999,"postgres":"17.12 (Debian 17.12-1.pgdg13+1)","node":"v26.15.0","cpu":"Apple M2 Pro","memory":17179869184,"load":[16.658203125,12.126953125,14.42578125]}
+{"version":"pr","repeat":1,"status":200,"ms":5076,"load":[16.125,12.09130859375,14.3994140625],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":1,"status":200,"ms":4982.1,"load":[15.47412109375,12.02294921875,14.36181640625],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":2,"status":200,"ms":5508.8,"load":[14.79541015625,11.939453125,14.318359375],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"pr","repeat":2,"status":200,"ms":5330.8,"load":[13.9306640625,11.8076171875,14.2578125],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}
+{"version":"pr","repeat":3,"status":200,"ms":5663.8,"load":[13.85595703125,11.8271484375,14.25],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":3,"status":200,"ms":5688.5,"load":[13.2265625,11.72998046875,14.20166015625],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"event":"request_failed","traceId":"47bfbe13-66d0-4aab-af02-9b6f5d35484e","category":"internal_failure"}
+{"version":"main","repeat":4,"status":503,"ms":10052.9,"load":[17.07958984375,12.623046875,14.490234375],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"47bfbe13-66d0-4aab-af02-9b6f5d35484e\",\"retryable\":true}"}
+{"event":"request_failed","traceId":"a926db3a-a18d-4dbb-9c33-74a1ddfb4dc5","category":"internal_failure"}
+{"version":"pr","repeat":4,"status":503,"ms":10037.7,"load":[19.63525390625,13.32421875,14.7177734375],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"a926db3a-a18d-4dbb-9c33-74a1ddfb4dc5\",\"retryable\":true}"}
+{"event":"request_failed","traceId":"b78429f0-781f-4bb8-abab-78f5cea047a8","category":"internal_failure"}
+{"version":"pr","repeat":5,"status":503,"ms":10118.9,"load":[20.2705078125,13.66015625,14.8203125],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"b78429f0-781f-4bb8-abab-78f5cea047a8\",\"retryable\":true}"}
+{"event":"request_failed","traceId":"97eae9d8-bc85-4985-977d-d94345ca589b","category":"internal_failure"}
+{"version":"main","repeat":5,"status":503,"ms":10043.2,"load":[20.8115234375,13.99853515625,14.92724609375],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"97eae9d8-bc85-4985-977d-d94345ca589b\",\"retryable\":true}"}

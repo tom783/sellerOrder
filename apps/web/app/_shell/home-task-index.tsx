@@ -1,0 +1,71 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { homeTaskRowPageSchema, sameHomeSnapshot } from "./home-api.ts";
+import { ProductSearch } from "./product-index.tsx";
+import { observationLabel } from "./read-format.tsx";
+import { ReadStatus } from "./read-status.tsx";
+import { usePagedRead } from "./use-paged-read.ts";
+import { useWorkData } from "./work-data.tsx";
+import { workHref } from "./navigation.ts";
+import { ReadFailure } from "./api.ts";
+
+const groups = [
+  ["shipping_deadline", "발송 마감 임박"], ["pending_dispatch", "보낼 발주"], ["stock_claim", "품절 · 취소·반품"],
+  ["connection_inventory", "연결 · 안전재고 확인"], ["other", "그 밖에 확인할 일"],
+] as const;
+
+export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { query: string; onSearch: (value: string) => void; onUnrelated: () => void; fallback: ReactNode }) {
+  const { home, homeFilter, setUnknownTaskSnapshot } = useWorkData();
+  const search = useSearchParams();
+  const [expanded, setExpanded] = useState(false);
+  const params = new URLSearchParams({ view: "rows", expandDispatch: String(expanded) });
+  if (home.state.status === "ready") params.set("homeSnapshot", home.state.data.snapshot);
+  if (homeFilter === "urgent" || homeFilter === "remaining_todos") params.set("filter", homeFilter);
+  if (query) params.set("q", query);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${params}` : null, homeTaskRowPageSchema,
+    (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.coverage === b.coverage
+      && JSON.stringify([a.total, a.groupCounts, a.dispatchFold]) === JSON.stringify([b.total, b.groupCounts, b.dispatchFold]), home.retry);
+  const unknownSnapshot = read.state.status === "ready" && read.state.data.unsupported ? read.state.data.snapshot : null;
+  useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
+  if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return fallback;
+  const data = read.state.status === "ready" ? read.state.data : null;
+  const expectedFilter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
+  if (data && home.state.status === "ready" && (data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== expectedFilter)) {
+    return <section className="product-index" aria-label="할 일 표시줄"><ReadStatus label="할 일" error={new ReadFailure("할 일의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} /></section>;
+  }
+  const incomplete = data?.coverage !== "complete" || data.unsupported;
+  const unrelated = home.state.status !== "ready" ? null : homeFilter === "urgent" ? home.state.data.unrelatedUrgent.value
+    : homeFilter === "remaining_todos" ? home.state.data.unrelatedRemaining.value
+      : home.state.data.unrelatedUrgent.value === null || home.state.data.unrelatedRemaining.value === null ? null
+        : home.state.data.unrelatedUrgent.value + home.state.data.unrelatedRemaining.value;
+  return <section className="product-index" aria-label="할 일 표시줄">
+    <div className="index-heading"><h2>할 일</h2></div>
+    <div className="index-search"><ProductSearch query={query} onSearch={onSearch} /></div>
+    {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={onUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
+    {read.state.status !== "ready" ? <ReadStatus label="할 일" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
+      {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
+      {!data!.items.length && <p role="status">{incomplete ? "확인된 할 일이 없습니다." : "조건에 맞는 할 일이 없습니다."}</p>}
+      {groups.map(([group, label]) => {
+        const rows = data!.items.filter(row => !row.unsupported && row.group === group);
+        if (!rows.length && !(group === "pending_dispatch" && data!.dispatchFold?.foldedBatchCount)) return null;
+        const count = data!.groupCounts?.[group];
+        return <section key={group}><h3>{label}{count?.value ? ` ${count.value}건` : ""}</h3><ul>{rows.map(row => {
+          if (row.unsupported) return null;
+          const href = row.kind === "dispatch" ? workHref(`/sales/batches/${encodeURIComponent(row.dispatch!.id)}`, new URLSearchParams(search), null)
+            : row.kind === "unlinked_sale" ? workHref("/products/mapping", new URLSearchParams(search), null)
+              : workHref("/", new URLSearchParams(search), row.representativeProductId);
+          return <li key={row.id}><Link className="product-index-row" href={href} scroll={false}><span className="product-text"><strong>{row.displayName}</strong>
+            <span>{row.kind === "dispatch" ? `주문 ${row.dispatch!.includedOrderCount}건 · ${observationLabel(row.dispatch!.scheduledAt)} 발주` : `할 일 ${row.taskCount}건`}</span>
+            {row.kind === "shared" && <span>외 상품 {row.productCount - 1}개</span>}{row.optionName && <span>{row.optionName}</span>}
+          </span>{row.urgent && <span className="urgent">긴급</span>}</Link></li>;
+        })}</ul>{group === "pending_dispatch" && !!data!.dispatchFold?.foldedBatchCount && <button type="button" onClick={() => setExpanded(value => !value)}>
+          {expanded ? "발주 접기" : `나머지 발주 ${data!.dispatchFold.foldedBatchCount}장 더 보기`}</button>}</section>;
+      })}
+      {data!.hasMore && <button type="button" disabled={read.pageStatus.loading} onClick={read.loadMore}>할 일 더 보기</button>}
+      {read.notice && <p role="status">{read.notice}</p>}
+      {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.loadMore} />}
+    </div>}
+  </section>;
+}

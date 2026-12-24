@@ -1,0 +1,11 @@
+{"scenario":"g","spec":{"products":5000,"listings":5000,"tasks":10000,"waiting":false,"batches":0},"options":10000,"items":10000,"postgres":"17.12","node":"v26.15.0","cpu":"Apple M2 Pro","memory":17179869184,"load":[6.24658203125,9.0625,11.1962890625]}
+{"version":"main","repeat":1,"status":200,"ms":4891.8,"load":[6.146484375,8.99462890625,11.15966796875],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"pr","repeat":1,"status":200,"ms":5029.8,"load":[6.45458984375,9.01123046875,11.15283203125],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"pr","repeat":2,"status":200,"ms":4971.5,"load":[6.658203125,9.0107421875,11.14013671875],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"main","repeat":2,"status":200,"ms":4820.4,"load":[10.689453125,9.80712890625,11.40869140625],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"main","repeat":3,"status":200,"ms":4784.1,"load":[12.9560546875,10.29150390625,11.5703125],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"pr","repeat":3,"status":200,"ms":4845.6,"load":[14.08056640625,10.56884765625,11.66064453125],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"pr","repeat":4,"status":200,"ms":4978.7,"load":[14.47412109375,10.70849609375,11.70361328125],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"main","repeat":4,"status":200,"ms":4806.3,"load":[13.87548828125,10.646484375,11.67578125],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"main","repeat":5,"status":200,"ms":5064.7,"load":[13.24462890625,10.5693359375,11.64208984375],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
+{"version":"pr","repeat":5,"status":200,"ms":5492.8,"load":[12.82421875,10.5263671875,11.62060546875],"taskCoverage":"complete","urgent":0,"remaining":10000,"pendingBatches":0}
