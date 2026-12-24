@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { environment, outcome } from "./g11-test-env.ts";
+import * as h from "./manual-handoff-fixture.ts";
+import * as r from "./snapshot-remaining-fixture.ts";
+
+// T277-194 직전 판의 빈틈과 자료가 있는 upgrade, 되돌리기와 다시 올리기(DB.md §24.12). 뒤에 더해질 migration과 상관없이 이 판까지만 본다. 격리 PG17 전용.
+const mine = "20261224110000_snapshot_remaining.sql", source = new URL("../migrations/", import.meta.url), execute = promisify(execFile);
+const e = await environment("remainingupgrade"), work = await mkdtemp(join(tmpdir(), "sellerorder-remaining-"));
+const upto = async (last: boolean) => { const dir = await mkdtemp(join(work, "m-")); for (const f of (await readdir(source)).filter(f => f.endsWith(".sql") && (f < mine || last && f === mine))) await copyFile(new URL(f, source), join(dir, f)); return dir; };
+const dump = async () => (await execute("pg_dump", ["--schema-only", "-d", e.target.toString()], { maxBuffer: 64e6 })).stdout.replace(/^\\(un)?restrict .*$/gm, "");
+const rollback = (dir: string) => execute("dbmate", ["--migrations-dir", dir, "--no-dump-schema", "rollback"], { env: e.env });
+const ok = (name: string) => process.stdout.write(`통과 ${name}\n`);
+try {
+  const before = await upto(false), after = await upto(true); await e.migrate(before); const root = await e.client(), app = await e.client("sellerorder_app");
+  const change: [string, string][] = [["비우기", "NULL"], ["앞당기기", "ended_at-interval '1 microsecond'"], ["늦추기", "ended_at+interval '1 microsecond'"]];
+  const edit = (x: h.Batch, to: string) => outcome(h.tx(app, x, () => app.query(`UPDATE po_lines SET ended_at=${to} WHERE id=$1`, [x.items[0]!.line])));
+  const closed = async () => { const x = await h.batch(root, 1); await h.tx(app, x, async () => { await h.release(app, x, x.items[0]!); await h.move(app, x.seller, "PO-39", x.batch, { owner: x.user, event: { reason_code: "removed_from_home" } }); }); return x; };
+  const left = async (x: h.Batch) => (await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [x.seller, x.batch])).n as number;
+
+  // SU01 직전 판에서는 저장된다. 확정 전 차수와 취소된 차수(R357)에서 본다.
+  for (const [label, build] of [["확정 전", async () => { const x = await h.batch(root, 1, { upto: "차수열림" }); await h.tx(app, x, () => h.release(app, x, x.items[0]!)); return x; }], ["취소됨", closed]] as [string, () => Promise<h.Batch>][])
+    for (const [name, to] of change) { const x = await build(); assert.equal(await left(x), 0); assert.ifError((await edit(x, to)).error); assert.equal(await left(x), name === "비우기" ? 1 : 0, `${label} ${name}`); }
+  ok("SU01 직전 판에서는 끝난 줄을 비우고 앞당기고 늦추는 것이 저장되고, 취소된 차수에 남은 줄이 다시 생김");
+
+  // SU02 자료가 있는 upgrade. 되살려졌던 줄과 옛 스냅샷을 그대로 둔다.
+  const x = await h.batch(root, 2), y = await closed(); await h.tx(root, x, async () => { const home = await r.root(root, x); await r.fill(root, x, home); }, "REPEATABLE READ");
+  const home = (await h.one(root, "SELECT id FROM read_snapshots WHERE seller_id=$1 AND kind='home'", [x.seller])).id as string;
+  const tables = ["purchase_orders", "po_lines", "po_assignments", "po_exclusions", "fulfillment_runs", "state_events", "delivery_attempts", "read_snapshots", "read_snapshot_dispatches", "read_snapshot_dispatch_items"];
+  const facts = async () => { const all: Record<string, unknown[]> = {}; for (const t of tables) all[t] = (await root.query(`SELECT to_jsonb(t)-'remaining' r FROM ${t} t ORDER BY 1::text`)).rows; return all; };
+  const functions = async () => (await root.query("SELECT proname,oid,proacl::text,proowner,proconfig::text,prosecdef,md5(prosrc) body FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows as Record<string, unknown>[];
+  const schema = await dump(), first = await facts(), old = await functions(); assert(first.read_snapshot_dispatch_items!.length === 2);
+  await e.migrate(after); assert.deepEqual(await facts(), first); const upgraded = await dump(); assert.notEqual(upgraded, schema);
+  const now = await functions(); assert.deepEqual(now.filter(f => old.some(p => p.oid === f.oid)), old, "기존 함수는 그대로"); assert.deepEqual(now.filter(f => !old.some(p => p.oid === f.oid)).map(f => f.proname), ["so_line_end_guard", "so_read_snapshot_remaining"]);
+  const unknown = async () => { assert.equal((await h.one(root, "SELECT count(*)::int n FROM read_snapshot_dispatch_items WHERE remaining IS NULL")).n, 2); assert.deepEqual(await h.tx(app, x, () => r.counts(app, x.seller, home)), { [x.batch]: [null, 0], "합계": [null, 0] }); };
+  await unknown(); for (const [name, to] of change) h.rejected((await edit(y, to)).error, name, { by: "so_line_end_guard" });
+  assert.deepEqual((await r.save(root, x)).stored, { [x.batch]: [2, 0], "합계": [2, 0] });
+  ok("SU02 자료와 기존 함수는 그대로이고 새 함수는 둘. 옛 스냅샷의 남은 수는 0이 아니라 모름이고, 새 스냅샷은 채워지며, 끝난 줄은 23514");
+
+  // SU03 되돌리기와 다시 올리기. 새 판에서 만든 스냅샷이 있어도 된다.
+  const filled = await facts(); await rollback(after); assert.equal(await dump(), schema, "되돌린 구조가 직전 판과 다름"); assert.deepEqual(await facts(), filled); assert.ifError((await edit(y, "NULL")).error); assert.equal(await left(y), 1, "되돌리면 빈틈이 다시 열림");
+  const reopened = await facts(); await e.migrate(after); assert.equal(await dump(), upgraded, "다시 올린 구조가 다름"); assert.deepEqual(await facts(), reopened); assert.equal((await h.one(root, "SELECT count(*)::int n FROM read_snapshot_dispatch_items WHERE remaining IS NOT NULL")).n, 0, "다시 올려도 옛 행은 채우지 않음");
+  await h.tx(app, y, () => app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [y.items[0]!.line])); h.rejected((await edit(y, "NULL")).error, "다시 끝낸 줄", { by: "so_line_end_guard" });
+  ok("SU03 되돌리기와 다시 올리기의 구조와 자료가 같고, 되살려져 있던 줄은 적용 뒤에도 끝낼 수 있으며 그 뒤 고정됨");
+} finally { await e.close(); await rm(work, { recursive: true }); }

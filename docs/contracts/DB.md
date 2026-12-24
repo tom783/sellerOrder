@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.38 재고 계약의 기획 확정 정렬판
+# sellerOrder DB 계약 — 0.1.0-draft.39 남은 주문과 오늘 보낸 주문의 구분 구현판
+
+> T277-194는 홈 스냅샷의 차수별 상품주문에 남은 주문인지 적는 `remaining`을 더하고, 한 번 끝난 발주 줄의 종료 시각(`po_lines.ended_at`)을 모든 차수에서 고치거나 비우지 못하게 했다. 저장할 줄, 두 수를 세는 법, 스냅샷만 읽는 조회, 적용·되돌리기는 **§24.12**다. §18.2·§18.4·§22.7·§23.6·§23.10·§24.4·§24.11의 어긋난 문장은 그 자리에서 고쳤다. 격리 PG17 시험까지이며 새 열을 읽고 쓰는 서버(T277-188)와 운영 실행은 포함하지 않는다.
 
 > T277-216은 §19의 재고 규칙을 기획 확정(R242)에 맞췄다. 목표 재고의 CHECK와 거부 코드는 **§19.17·§19.22**, "나가지 않았어요"의 직접 출고와 직배송, 확인 순서, 거부 코드, 접수는 **§19.25.3**, 상대의 취소 확정을 읽는 내부 함수는 §19.26.2, 재고 관리를 다시 켜는 `resume`과 method마다 받는 상태는 **§19.25.8**, 접수의 기한은 §19.24, 시험은 §19.28.8이다. 재고 복원은 이제 T277-114를 기다리지 않는다(§19.27.5). §19.28.9에는 답이 없는 기획 물음 둘만 남겼다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.37은 PR #249가 쓴다.
 
@@ -2042,7 +2044,7 @@ R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지�
 | `read_snapshot_tokens` | 독립 home/SCR-05/product_sales UUID, cursor operation/원 token 참조·요청 지문·최초 기간/정렬·순번·scope_digest | 같은 최초 경계의 **서로 다른 root**에 발급하고 자기 root의 만료 비연장. payload 정리 뒤 root FK를 유지하고 순번만 제거(기존 분리 판1 tombstone은 예외). actor/visibility/요청의 비가역 검증값, 원 token UUID 복사·요청 digest·비민감 기간/정렬은24시간 안 범위 검사/생략 복원을 위해 보존. 원 token 참조에도 FK를 두지 않아 정리 순서를 결박하지 않음 |
 | `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue·판매 중 여부 `on_sale`과 보관 여부 `archived`(NULL은 모름, §22.2) | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
 | `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번. 상품·판매 옵션 대상, 읽기에서 판정한 할 일의 표시, 연결 줄의 판매처·상품명·옵션 원문과 옵션 이름(§22) | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
-| `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
+| `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product·그 차수에 남은 주문인지(`remaining`, §24.12). 넣는 상품주문은 남은 줄과, 스냅샷 기준일(한국 시간)에 전달된 줄이다 | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
 | `read_snapshot_connection_rows` | source/두 식별영역·정확키 digest·표시/옵션 원문·external_id 영역의 최초 external_product_id 원문(§18.7)·순번·영향 주문 수·전체 listing ID/당시 mapping_state | members는 허용 두 키만 갖는 닫힌 JSON. source/정확값/상태·중복·연결 필요 존재를 DB 대조. 원문 key를 token에 넣지 않음. 전체 대상 누락 여부·대표 최종 ID 선택·실제 검색/정렬 codec은 BE 인수 |
 | `read_snapshot_coverage` | dataset별 complete/partial/uncollected·실제 기준시각/stale·선택 checkpoint/scope/operation/완료범위/성공시각 | 같은 seller FK·당시 checkpoint 값 일치. 현재 조회시각을 수집 성공시각으로 복사하지 않음. 근거 없는 complete/known0을 자동 생성하지 않으며 모든 source의 완전성 판정은 BE 책임 |
 
@@ -2075,7 +2077,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 | Q01 `products→sale_options`, seller/현재 인가·활성 | 전체 상품 ID와 urgent/registered/work 순번 고정→검색/필터·home task/dispatch product membership→페이지 | 상품명 정규화·NFC/Unicode scalar와 최종ID 정렬은 API §16. DB locale로 대체하지 않음. "활성"은 일반 상품 목록·나머지 N·판매 현황의 조건이다. 먼저·남은 할 일은 활성 상품에 더해 보관한 상품의 주문이 걸린 할 일도 센다(§22.3). today_dispatch의 모집단은 아래 Q06의 차수에 포함된 상품주문(R203·R216, DEC-046)이라 보관한 상품도 나온다(§22.5). 새로운 from/to의 표시 매출은 요청시점 현재 읽기이며 고정순서와 별도 |
 | Q03 `sales_listings`의 seller/source·외부ID 유무별 원문 정확키 | 전체 구성원→발견됨/제안있음 존재→전체 표시줄/수·순번, 최초 경계만 home과 같은 독립 SCR-05 root/token | 재확인필요-only는 SCR-05 수에서 제외하되 홈 처리 줄은 현재 처리 근거에 따라 포함. 저장행수/페이지길이를 전체 줄수로 쓰지 않음 |
 | Q04 `orders.paid_at/ordered_at`, item의 원 매출/확정취소·반품·재발송·§14 공급가 resolver | home listProducts 표시기간은 현재 읽기. sales root는 최초 기간 전체 상품별 Revenue와 전체 totals 고정 | 미연결/현재 목록 밖 거래는 Dashboard seller 합계와 sales totals 범위가 다를 수 있음. 원 거래 사본·최신 공급가 소급 없음 |
-| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→**차수 모집단**(한국 시간): ① 아직 안 보낸 차수(`delivered_at`이 없거나, 다시 보내다 실패해 `전달실패`인 차수)는 예정일이 오늘이거나 지났고 상품주문이 하나 이상인 것. 며칠 밀려도 예정일 그대로 넣는다 ② 보낸 차수는 예정일이 아니라 `delivered_at`이 오늘인 것(다시 보내다 `전달실패`가 된 차수도 앞선 전달이 유효하면 보냄을 유지한다. ①과 겹치면 한 번만 읽는다) ③ 예정일이 내일 이후인 안 보낸 차수는 수에 넣지 않고 날짜와 함께 보일 때만 읽는다 ④ 자체 출고(`channel_snapshot='self'`)와 취소한 차수는 뺀다 | 현재 배정이 종료/변경돼도 동결한 보냄 내역을 잃지 않음. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지. 자체 출고는 `delivered_at`이 없어 확인완료 뒤에도 안 보낸 차수처럼 보이므로 ④를 상태가 아니라 전달 경로로 가른다. 경로를 모르는 차수는 보낼 발주로 세지 않고 저절로 나간다고도 하지 않는다(§24.3). 지금 서버는 오늘 예정인 차수만 읽으므로 이 줄에 맞추는 일이 남았다 |
+| Q06 `purchase_orders→po_lines/po_assignments/po_exclusions`, seller/batch/item | 취소/이월/제외 predicate·freeze를 함께 적용→차수별 고유 item·관련 전체 product/option→**차수 모집단**(한국 시간): ① 아직 안 보낸 차수(`delivered_at`이 없거나, 다시 보내다 실패해 `전달실패`인 차수)는 예정일이 오늘이거나 지났고 상품주문이 하나 이상인 것. 며칠 밀려도 예정일 그대로 넣는다 ② 보낸 차수는 예정일이 아니라 `delivered_at`이 오늘인 것(다시 보내다 `전달실패`가 된 차수도 앞선 전달이 유효하면 보냄을 유지한다. ①과 겹치면 한 번만 읽는다) ③ 예정일이 내일 이후인 안 보낸 차수는 수에 넣지 않고 날짜와 함께 보일 때만 읽는다 ④ 자체 출고(`channel_snapshot='self'`)는 언제나 뺀다. 취소한 차수는 ①과 ③에서 빼고, 오늘 전달된 사건이 있으면 ②에는 넣는다(R303). 판정은 닫은 전이의 번호가 아니라 전달된 사건이 있는지로 한다. 두 수를 세는 법은 §24.12다 | 현재 배정이 종료/변경돼도 오늘 보낸 내역을 잃지 않음. 넣는 상품주문은 남은 줄(§23.1)과 스냅샷 기준일에 전달된 줄이다. 어제까지 전달됐고 지금 `전달실패`인 차수에는 남은 줄만 넣는다. 상태명 대신 delivered_at/delivery_attempt_id/delivery_evidence_event_id의 현재 유효 성공을 사용. 재전송 대기 중 이전 유효 성공 유지. 자체 출고는 `delivered_at`이 없어 확인완료 뒤에도 안 보낸 차수처럼 보이므로 ④를 상태가 아니라 전달 경로로 가른다. 경로를 모르는 차수는 보낼 발주로 세지 않고 저절로 나간다고도 하지 않는다(§24.3). 지금 서버는 오늘 예정인 차수만 읽으므로 이 줄에 맞추는 일이 남았다 |
 | Q08 typed cause+모든 `exception_targets`→item→option→product | R144 차수(무응답·카톡 전달·업로드 사람확인초과), item(품절·필수칸·송장·반영·취소출고), claim의 현재 행동 한 줄 | 같은 action+target 하나, 전체 근거의 상품 합집합·긴급 하나라도 그 줄 전체 긴급. 기존 getDashboard는 예외ID 수를 그대로 사용하며 Home 처리줄 수로 덮어쓰지 않음 |
 | 수집지연 `exceptions.cause_domain=connection/cause_id/read_operation_kind` | 정확 enum `order.collect/claim.read/product.list`; 열린 UNIQUE(seller,connection,readKind), Job opening2/resolving1 근거, execution_scopes.connection_id→checkpoint(scope,operation) | 기존 §12.5 저장을 재사용. 상품에 가짜 귀속 없음·connection×readKind마다 한 줄. Job 성공 한 건/현재시각만으로 전체 수집 complete를 주장하지 않음 |
 | 연결×작업 종류 | 해당 예외의 typed Job 원천→jobs.connection_id/kind. 저장 task는 source job/예외의 결박을 대조 | 원천 없는 기존 예외의 종류를 최근 Job/설정 첫 값으로 추정하거나 backfill/삭제하지 않음. 근거 부족은 coverage 결손으로 기록. 업로드 차수 대상과 판매처 작업 종류 대상을 혼동하지 않음 |
@@ -5180,11 +5182,11 @@ SELECT CASE WHEN
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
-- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
+- **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 오늘 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
 - **안 보낸 차수**는 `sent=false`이거나 `전달실패`인 차수다. 전달됨 → 무응답 → 다시 보내기 → 전달실패인 차수는 앞선 `delivered_at`이 남아 `sent=true`로 저장되지만 다시 보낼 것이므로 안 보낸 차수로 본다. 취소한 차수는 뺀다.
 - 예정일이 오늘이거나 지난 안 보낸 차수 가운데 주문이 하나 이상 들었고 전달 경로를 모르는 것이 하나라도 있으면 NULL이다. 판매자가 눌러야 하는 발주일 수 있기 때문이다(BR-018). 주문이 0건인 차수는 발주로 세지 않으므로 경로를 몰라도 된다(BR-008).
-- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 넣는 상품주문은 §18.4 Q06·§23.10과 같다: **남은 발주 줄(§23.1)과, 전달된 뒤에 끝난 줄.** 뒤의 것은 보낸 내역이라 다시 보내다 실패한 차수에도 넣는다. 확정할 때 제외한 주문과 전달 전에 끝난 줄은 넣지 않는다. DB는 이것을 막지 않는다.
-- 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 저장한 상품주문만으로는 남은 줄과 끝난 줄을 가르지 못한다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다.
+- 주문이 들었는지는 `read_snapshot_dispatch_items`에 그 차수의 행이 있는지로 본다. 그래서 서버는 차수에 든 상품주문을 모두 저장하지 못했으면 `dispatches`를 `partial`로 둔다. 넣는 상품주문은 §18.4 Q06·§23.10과 같다: **남은 발주 줄(§23.1)과, 스냅샷 기준일(한국 시간)에 전달된 줄.** 뒤의 것은 오늘 보낸 내역이라 다시 보내다 실패한 차수에도 넣는다. 어제까지 전달됐고 지금 `전달실패`인 차수에는 남은 줄만 넣는다. 확정할 때 제외한 주문과 전달 전에 끝난 줄은 넣지 않는다. 어떤 줄을 넣는지는 DB가 막지 않는다. 넣은 줄이 남은 주문인지는 DB가 `remaining`에 맞게 적는다(§24.12).
+- 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 오늘 전달된 차수의 끝난 줄만 저장돼 있어도 주문이 든 것으로 보기 때문이다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다. `remaining`이 생겼으므로 위 식의 마지막 `EXISTS`에 `i.remaining IS DISTINCT FROM false`를 더하면 정확해진다. 이 판은 식을 바꾸지 않았다.
 - **서버가 §23.1의 조건으로 남은 발주 줄을 읽기 전에는 N을 내보내지 않는다.** 지금 서버의 `dispatches` 상태는 주문 수집 여부로만 정해진다. 되살린 주문이나 확정 전 배정 없는 줄이 빠져도 `complete`이고, 그렇게 상품주문이 0건 저장된 경로 모름 차수가 있으면 N이 NULL이 아니라 숫자로 나온다(T277-132).
 - 전달 경로 열이 생기기 전의 snapshot도 안 보낸 차수에 주문이 있으면 이 규칙으로 NULL이 된다.
 - 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
@@ -5459,7 +5461,7 @@ commit 때의 값만 보면 앞선 단계가 조건을 지운다. 예를 들어 
 
 - 근거 판정은 함수 하나(`so_handoff_item_removed`)에 있다. 근거를 더할 때는 그 함수만 고친다. "아직 안 전했어요" 뒤 새 파일을 받기 전에 상품 연결을 풀거나 바꾼 주문도 빠진다고 기획이 정했다(TRN-MAP-07·08, TRN-ORD-35·46). 그 전이의 저장이 아직 없으므로 지금은 거부된다. 다만 바꾼 주문이 이미 다른 발주서의 줄이 됐으면 ②로 통과한다. 전이의 저장을 만드는 작업이 그 사건을 여기에 근거로 더한다.
 - TRN-PO-33·34는 취소만 본다(`so_handoff_removed_by_cancel`). "아직 안 전했어요"는 취소에 대한 답이기 때문이다.
-- 두 번째 근거는 `po_lines.created_at`과 `ended_at`을 믿는다. 앱 역할은 두 값을 넣을 수 있다. 하나만 막아도 다른 값으로 돌아가므로 여기서는 막지 않는다. **앱은 `created_at`을 넣지 않고 기본값에 맡기며, `ended_at`에는 잠금 뒤 DB 시각을 쓴다.** `ended_at`을 고정하는 것은 T277-194가 맡는다.
+- 두 번째 근거는 `po_lines.created_at`과 `ended_at`을 믿는다. 앱 역할은 두 값을 넣을 수 있다. 하나만 막아도 다른 값으로 돌아가므로 여기서는 막지 않는다. **앱은 `created_at`을 넣지 않고 기본값에 맡기며, `ended_at`에는 잠금 뒤 DB 시각을 쓴다.** 한 번 넣은 `ended_at`은 모든 차수에서 고정된다(§24.12). 처음 넣는 값이 맞는 시각인지는 여전히 앱이 지킨다.
 
 **취소와 잇는 방법은 한 가지다.** 그 줄의 TRN-ORD-05 사건으로 잇는다. 새 열이나 표는 없다.
 
@@ -5477,7 +5479,7 @@ commit 때의 값만 보면 앞선 단계가 조건을 지운다. 예를 들어 
 
 시각 비교만으로는 부족하다. 예전에 취소했다가 철회한 주문은 같은 이행에 ORD-05와 CAN-02 사건이 남아 있다. 그 주문을 빼려고 해도 지금 줄의 `ended_at`과 맞는 사건이 없고, 예전 사건의 시각을 `ended_at`에 넣어도 직전 판보다 앞이라 거부된다.
 
-`so_freeze_guard`는 확정한 차수에서도 `ended_at`을 다시 고치거나 비우는 것을 막지 않는다. 자체 출고 차수에서는 `so_self_list_guard`가 막고(§24.4), 외부 차수에서 한 번 끝낸 줄을 되돌리지 않는 것은 앱이 지킨다.
+한 번 끝낸 줄의 `ended_at`은 고치거나 비울 수 없다. 확정 전과 뒤, 전달 경로, 차수의 상태를 가리지 않고 `po_lines`의 `po_line_ended_once`가 23514로 거부한다(§24.12). 그래서 판을 저장한 뒤에 그 근거가 된 시각이 바뀌지 않는다.
 
 ### 23.7 잠금과 경합
 
@@ -5557,7 +5559,7 @@ T277-157 전의 `so_template_binding_guard`는 확정한 차수를 고칠 때마
 
 **두 번 세지 않는 조건.** 보낼 발주는 발주서 하나가 한 건이다. 묻는 중에도 할 일의 `action_key`를 바꾸지 않고, 묻는 중인지와 취소 건수는 읽을 때 붙인다. **답을 기다리는 취소(§23.5)는 취소 할 일로 따로 담지 않는다.** `전송중`에 감지된 취소도 판매자가 그때 할 일이 없으므로 담지 않는다([SERVICE_SPEC 259줄](https://github.com/tom783/sellerOrder/blob/4a1b6cd/docs/SERVICE_SPEC.md#L259)의 "판매자가 할 일이 없는 처리 상황은 세지 않는다"). 이미 `발주전송됨`인 주문의 취소는 조건에 들지 않으므로 평소대로 센다. 오늘 차수의 모집단(§18.4)은 T277-140이 고친다.
 
-**주문 수와 내용.** 발주서의 주문 수와 내용은 남은 발주 줄로 센다. 전달된 뒤에 끝난 줄은 보낸 내역이므로 계속 센다(§18.4 Q06). 지금 조회는 확정한 뒤 전달 전에 끝난 줄도 넣으므로 서버 구현에서 고친다.
+**주문 수와 내용.** 보낼 발주의 주문 수와 내용은 남은 발주 줄로 센다. 오늘 보낸 발주의 주문 수는 스냅샷 기준일(한국 시간)에 그 발주서로 전달된 줄로 세고, 전달된 뒤에 끝나도 줄이지 않는다(R301·R303). 그래서 홈 스냅샷에는 이 두 가지 줄만 넣는다. 어제까지 전달됐고 지금 `전달실패`인 차수에는 남은 줄만 넣는다. 확정한 뒤 전달 전에 끝난 줄은 어느 쪽도 아니다. 세는 법은 §24.12다.
 
 ### 23.11 정해진 것과 남은 것
 
@@ -5774,7 +5776,8 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | 확정한 차수의 줄을 다른 차수로 옮기기(`po_lines.batch_id`) | 거부. 끝난 줄도, 배정을 이월한 뒤의 줄도 같다(§24.11) | 같음 |
 | 취소된 차수에 줄과 배정을 넣거나 옮겨 넣기 | 거부(§24.11) | 같음 |
 | 확정한 차수의 제외 기록(`po_exclusions`) | 추가·변경·삭제 모두 거부 | 가르지 않음 |
-| 확정한 차수의 줄 종료(`po_lines.ended_at`) | 살아 있는 줄을 확정보다 늦은 시각으로 끝내는 것만. 끝난 줄은 바꾸거나 비울 수 없다 | 가르지 않음 |
+| 확정한 차수의 줄 종료(`po_lines.ended_at`) | 살아 있는 줄을 확정보다 늦은 시각으로 끝내는 것만 | 살아 있는 줄을 끝내는 시각은 가르지 않음 |
+| 끝난 줄의 `ended_at`을 고치거나 비우기 | 거부. 확정하기 전에도 같다(§24.12) | 같음 |
 | 차수의 확정(`frozen_at`) | 이미 끝난 줄보다 이르면 거부. 같은 시각은 된다 | 가르지 않음 |
 
 - **보는 차수:** 그 상품주문의 지금 이행이 지금 배정된 차수 하나다. 전에 들었던 차수는 보지 않는다. 배정이 없으면 그 이행이 들었던 차수를 보고, 하나라도 `self`면 목록에 오르지 않은 자체 출고 주문으로 다룬다.
@@ -6054,7 +6057,7 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 | --- | --- |
 | TRN-PO-15로 닫을 때 남은 줄과 배정 | 저장된다. DB로 막지 않기로 했다. 재확인에서 보낼 주문이 0건인 차수라, 보류되거나 필수 칸이 빈 주문이 남는 것이 정상이다(SCN-PO-18). 배정은 서버가 닫을 때나 보류를 풀 때 위 방법으로 옮긴다. 새로 넣는 것은 막힌다 |
 | TRN-PO-35·36으로 닫을 때 배정만 남음(제외한 주문, 끝난 줄) | 저장된다. 남은 줄만 본다. 서버가 배정도 함께 옮기거나 푼다. 두 전이의 배정 0건 검사는 **T277-206**이 넣는다. 지금 저장되는 것은 DF05가 고정하므로 그때 기대값을 바꾼다 |
-| 취소된 차수의 끝난 줄을 되살리기(`ended_at`을 비움), 제외 기록을 되돌리기·지우기·옮기기 | 외부 차수는 저장되고 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄의 고정은 T277-194다 |
+| 취소된 차수의 제외 기록을 되돌리기·지우기·옮기기 | 외부 차수는 저장되고, 제외했던 줄이 끝나지 않았으면 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄을 되살리는 길은 T277-194가 막았다(§24.12) |
 | 양식 고정본이 있는 차수의 줄 옮기기 | 이 판 전부터 `batch_template_line_snapshots`의 FK가 23503으로 막는다. 이 판은 고정본이 없는 차수까지 막는다 |
 
 **적용 순서와 잠금**
@@ -6111,6 +6114,119 @@ ORDER BY 1, 2, 3, 4
 | 그 commit 검사(다시 잼) | 위와 같음 | 1,752(1,034~1,947) | 1,751(1,266~1,991) |
 
 같은 컴퓨터의 다른 일 때문에 값이 크게 흔들려 줄 INSERT의 앞뒤 차이는 두 번의 방향이 서로 반대다. 그래서 `EXPLAIN ANALYZE`로 트리거마다의 시간을 네 번 더 쟀다(1분 부하 6.6~33). 줄 5,000개에서 이 판이 고친 `z_self_dispatch_insert`의 최소는 221 → 226 ms, 문장 전체의 최소는 3,925 → 3,911 ms다. 대부분은 고치지 않은 `z_mutation_propagate`(최소 3,631 → 3,606 ms)가 쓴다. 차수가 있는지 보던 조회를 상태까지 읽게 바꿨을 뿐 줄 하나에 조회가 늘지 않는다. `po_lines`와 `po_assignments`에는 지연 트리거를 더하지 않아 commit의 일도 그대로다. 닫기의 새 검사는 TRN-PO-05·38·39의 사건에서만 돈다.
+
+### 24.12 남은 주문과 오늘 보낸 주문, 끝난 줄의 고정 (T277-194)
+
+근거는 R297·R301·R303·R357이다. migration은 `20261224110000_snapshot_remaining.sql`이다. 열 하나, 함수 둘, 트리거 둘이 늘고 기존 함수와 데이터는 바뀌지 않는다.
+
+| 더한 것 | 어디서 | 하는 일과 거부 |
+| --- | --- | --- |
+| `read_snapshot_dispatch_items.remaining boolean NULL` | 트리거 `read_snapshot_remaining`(BEFORE INSERT), 함수 `so_read_snapshot_remaining` | 그 차수에 그 상품주문의 남은 발주 줄(§23.1)이 하나라도 있으면 true, 없으면 false. 서버가 비우면 DB가 채우고, 다른 값을 넣으면 23514 "남은 주문 표시와 발주 줄 불일치" |
+| 끝난 줄의 고정 | `po_lines`의 트리거 `po_line_ended_once`(BEFORE UPDATE), 함수 `so_line_end_guard` | 이미 찬 `ended_at`을 비우거나 다른 값으로 바꾸면 23514 "끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음" |
+
+**`remaining`.**
+
+- **NULL은 이 열이 생기기 전의 행뿐이고 "모름"이다. false나 0건으로 읽지 않는다.** 새 행은 열을 모르는 서버가 넣어도 채워진다. 저장한 뒤에는 고칠 수 없다. 앱에는 UPDATE 권한이 없고(42501), 권한이 있는 역할도 `so_read_snapshot_guard`가 막는다(23514 "읽기 snapshot 변경 금지").
+- 차수에 같은 상품주문의 줄이 둘 이상일 수 있다(끝난 줄과 새 줄). 하나라도 남았으면 true다.
+- 남은 줄인지는 `ended_at IS NULL`과 `so_self_line_kept`로 본다. 제외 조건을 새 함수에 또 적지 않으므로 그 함수가 바뀌면 함께 따라간다. 결과는 `so_handoff_open_items`에 그 상품주문이 드는지와 같다. 그 함수는 차수 전체를 읽으므로 행마다 부르지 않는다.
+- **차수의 상태는 보지 않는다.** TRN-PO-15로 닫은 차수에는 끝나지 않은 줄이 남을 수 있어 `취소됨`인데 true일 수 있다. 보낼 주문을 셀 때는 읽는 쪽이 `batch_state`로 취소된 차수를 뺀다.
+- 함수는 `SECURITY DEFINER`다. 판매자 범위는 먼저 도는 `read_snapshot_guard`가 확인한 `NEW.seller_id`로 좁힌다.
+
+**끝난 줄의 고정.** 확정 전과 뒤, `self`·`manual`·`trade_link`·`portal`, 차수의 상태를 가리지 않는다. 줄 종료(NULL에서 값으로), 같은 값을 다시 쓰는 UPDATE, 다른 열의 UPDATE, 배정 해제, 5년 기록 파기와 탈퇴 파기(DELETE)는 전과 같다. OLD와 NEW만 보므로 표를 읽지 않고 새 잠금도 없다. 자체 출고의 "확정보다 늦은 시각"(§24.4)은 줄을 처음 끝낼 때 그대로 본다. `so_self_list_guard`에 있던 끝난 줄 검사는 이 트리거가 먼저 거부하므로 닿지 않지만 지우지 않았다.
+
+- 취소했다가 철회한 주문을 확정 전 차수에 다시 넣을 때는 **새 줄**을 넣는다. 끝난 줄을 되살리지 않는다.
+- 서버는 줄을 끝낼 때 `WHERE ended_at IS NULL`을 붙인다. 두 세션이 같은 줄을 끝내면 뒤의 세션은 앞의 세션을 기다린 뒤 0건이 된다. 조건이 없으면 뒤의 세션이 23514를 받는다. REPEATABLE READ에서는 조건과 상관없이 40001이다.
+
+**스냅샷에 넣을 줄.** 남은 줄과, 스냅샷 기준일(한국 시간)에 전달된 줄이다. 기준일은 `read_snapshots.work_to` 앞의 24시간이다.
+
+| 차수 | 넣을 줄 | 오늘 보낸 수 | 남은 수 |
+| --- | --- | --- | --- |
+| 전달된 적 없음 | 남은 줄 | 0 | 그 줄 |
+| 오늘 전달, 지금 전달실패 아님 | 오늘 전달된 줄 | 그 줄 | 해당 없음(보낼 것이 아님) |
+| 어제까지 전달, 지금 전달실패 | **남은 줄만** | 0 | 그 줄 |
+| 오늘 전달, 지금 전달실패 | 오늘 전달된 줄. 남은 줄은 그 안에 든다 | 모두 | `remaining`인 줄 |
+| 오늘 전달된 뒤 취소됨(TRN-PO-36) | 오늘 전달된 줄 | 전달 당시 수 | 0 |
+| 전달된 적 없이 취소됨 | 넣지 않음 | 0 | 0 |
+| 자체 출고 | 두 수에 넣지 않음 | 해당 없음 | 해당 없음 |
+
+- **전달된 줄**은 원본의 전달된 사건으로 고른다. `state_events`에서 `to_state='전달됨'`이고 TRN-PO-37·40이 아닌 사건 e마다, 제외되지 않았고 `ended_at IS NULL OR ended_at > e.occurred_at`인 줄이다. 전달 시각과 같은 시각에 끝난 줄은 전달된 줄이 아니다. `purchase_orders.delivered_at`은 다시 보내면 덮어쓰므로 이것만으로 줄을 고르지 않는다. 09:00에 전달, 10:00에 한 줄 종료, 15:00에 다시 전달했으면 그 줄도 오늘 보낸 주문이다.
+- 저장한 뒤에는 `read_snapshot_dispatches.delivered_at`의 한국 날짜가 기준일이면 그 차수에 저장한 줄이 모두 오늘 보낸 주문이다. 다음 페이지에서 `po_lines`를 다시 읽지 않는다.
+- **어떤 줄을 넣는지는 DB가 강제하지 않는다.** 어제 전달된 차수의 끝난 줄을 잘못 넣어도 `remaining=false`라 남은 수가 커지지 않는다. 넣어야 할 줄을 빠뜨린 것은 DB가 알지 못한다.
+
+**두 수를 세는 법(R301·R303).**
+
+1. "오늘 보낸 주문"의 합계는 실제로 보낸 때가 오늘인 상품주문을 **한 번씩** 센다.
+2. 발주서별 수는 그 발주서로 실제로 보낸 상품주문 수다. 같은 주문을 오늘 A와 B에 보냈으면 합계는 1, A와 B는 각각 1이다. **발주서별 수를 더해 합계를 만들지 않는다.** 어제 A, 오늘 B면 오늘 1건이다.
+3. 뒤에 품절이나 취소로 끝나도 둘 다 줄이지 않는다.
+4. 셀지는 닫은 전이의 번호나 까닭이 아니라 **전달된 사건이 있는지**로 정한다. 오늘 전달된 뒤 취소됨이면 남은 주문은 0, 오늘 보낸 주문은 전달 당시 수다. 전달된 적 없이 취소된 차수는 둘 다 0이다.
+5. 여러 날을 합치는 "자리를 비운 동안"은 다르다. 그쪽은 주문을 처음 보낸 날에 한 번만 센다(BR-026, §28.4).
+
+**스냅샷만 읽어 두 수를 내는 조회.** `batch_id`가 NULL인 행이 합계다. 차수별 행은 다시 보낼 것이나 오늘 보낸 것만 나온다. 합계의 남은 주문은 예정일이 오늘이거나 지난 차수만 센다(§18.4 Q06 ①).
+
+<!-- sql:home-dispatch-counts -->
+```sql
+WITH base AS (
+  SELECT s.work_to - interval '24 hours' AS day_from, s.work_to AS day_to,
+    (SELECT count(*) > 0 AND bool_and(c.state = 'complete') FROM read_snapshot_coverage c
+     WHERE c.seller_id = s.seller_id AND c.snapshot_id = s.id AND c.dataset = 'dispatches') AS known
+  FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot
+), stored AS (
+  SELECT d.batch_id, i.order_item_id, i.remaining, d.scheduled_at < b.day_to AS due,
+    (NOT d.sent OR d.batch_state = '전달실패') AND d.batch_state <> '취소됨' AS to_send,
+    d.sent AND d.delivered_at >= b.day_from AND d.delivered_at < b.day_to AS sent_today
+  FROM base b
+  JOIN read_snapshot_dispatches d ON d.seller_id = :seller AND d.snapshot_id = :snapshot
+  LEFT JOIN read_snapshot_dispatch_items i ON i.seller_id = d.seller_id AND i.snapshot_id = d.snapshot_id AND i.batch_id = d.batch_id
+  WHERE d.channel_snapshot IS DISTINCT FROM 'self'
+)
+SELECT x.batch_id,
+  CASE WHEN b.known AND count(*) FILTER (WHERE x.to_send AND x.order_item_id IS NOT NULL AND x.remaining IS NULL) = 0
+    THEN count(DISTINCT x.order_item_id) FILTER (WHERE x.to_send AND x.remaining) END AS remaining_orders,
+  CASE WHEN b.known THEN count(DISTINCT x.order_item_id) FILTER (WHERE x.sent_today) END AS sent_today_orders
+FROM base b JOIN stored x ON x.to_send OR x.sent_today
+GROUP BY x.batch_id, b.known
+UNION ALL
+SELECT NULL,
+  CASE WHEN b.known AND count(*) FILTER (WHERE x.to_send AND x.due AND x.order_item_id IS NOT NULL AND x.remaining IS NULL) = 0
+    THEN count(DISTINCT x.order_item_id) FILTER (WHERE x.to_send AND x.due AND x.remaining) END,
+  CASE WHEN b.known THEN count(DISTINCT x.order_item_id) FILTER (WHERE x.sent_today) END
+FROM base b LEFT JOIN stored x ON true
+GROUP BY b.known
+ORDER BY 1 NULLS LAST
+```
+
+- 다 확인하지 못한 스냅샷(`dispatches`가 `complete`가 아니거나 없음)은 두 수가 NULL이다. 보낼 차수에 `remaining`이 NULL인 행이 있으면 남은 수만 NULL이다. **NULL은 모름이고 0으로 내지 않는다.**
+- 이 조회는 자체 출고만 뺀다. 눌러야 하는 발주, 저절로 나갈 발주, 경로를 모르는 발주를 가르는 것은 §24.3·§24.6을 따른다. 경로가 NULL인 차수가 있으면 보낼 발주 수로 그대로 쓰지 않는다.
+
+**DB가 막지 않는 것.** 격리 PG17에서 저장되는 것을 확인했다.
+
+| 경로 | 지금 |
+| --- | --- |
+| 외부 차수의 살아 있는 줄을 처음 끝낼 때 전달 시각보다 앞선 `ended_at`을 넣기 | 저장되고, 원본에서 세는 오늘 보낸 수가 준다. 이미 만든 스냅샷은 그대로다. 앱은 잠금 뒤 DB 시각을 쓴다. 자체 출고는 확정보다 이른 시각만 거부한다 |
+| 처음부터 `ended_at`이 찬 줄을 넣기 | 확정 전 차수에는 저장된다. 끝난 줄이라 남은 줄에 들지 않는다. 확정한 차수에는 어떤 줄도 넣지 못한다 |
+| 확정 전 차수에서 끝난 줄을 지우고 새로 넣기 | 앱 역할에는 `po_lines`의 DELETE 권한이 없어 42501이다. 줄을 더 넣는 것은 정상 경로다 |
+
+**적용 순서와 잠금.** 적용 전에 셀 것도, 옮길 데이터도 없다. 이미 되살려진 줄은 흔적이 없어 찾을 수 없다. 발주를 다시 보내는 첫 서버보다 먼저 적용하고, 새 열을 읽거나 쓰는 서버(T277-188)는 그 뒤에 배포한다. 서버가 먼저 나가면 없는 열(42703) 때문에 홈 저장이 실패한다. migration은 `po_lines`에 쓰기를 막는 잠금(SHARE ROW EXCLUSIVE)을, `read_snapshot_dispatch_items`에 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 짧게 건다. 행을 다시 쓰지 않는다. `lock_timeout`은 5초이고 55P03이나 교착(40P01)으로 실패하면 적용된 것 없이 되돌아가므로 다시 실행한다. **운영 DB에는 적용하지 않았다.**
+
+**되돌리기 메모.** 새 열을 쓰는 서버를 먼저 되돌리고 down을 실행한다. down은 언제나 된다. 트리거 둘, 함수 둘, 열을 지운다. 새 규칙으로 저장한 행은 직전 판에서도 모두 올바르다. 사라지는 `remaining`은 길어야 900초짜리 사본의 값이다. 다시 올려도 옛 행은 채우지 않고 NULL(모름)로 둔다. down 뒤에는 끝난 줄을 고치거나 되살리는 길이 다시 열린다.
+
+**시험** (`packages/db/scripts`, 격리 PG17). 위 조회는 이 문서에서 읽어 그대로 실행한다.
+
+| 명령 | 보는 것 |
+| --- | --- |
+| `verify-snapshot-remaining.ts`(SR01~SR09, `db:verify`) | 경우마다 원본에서 구한 두 수와 스냅샷에서 구한 두 수가 같음, 모든 차수에서 `remaining`과 `so_handoff_open_items`가 같음, 옛 서버의 저장, 페이지 사이의 원본 변경, 모름, 끝난 줄의 고정과 경합, 파기, 판매자 격리와 권한, 규칙을 하나씩 뺐을 때의 실패, 위 표의 막지 않는 것 |
+| `verify-snapshot-remaining-upgrade.ts`(SU01~SU03, `db:verify:migrations`) | 직전 판에서는 되살리기·앞당기기·늦추기가 저장됨, 옛 스냅샷 행은 NULL로 남음, 기존 함수의 본문 불변, 되돌리기와 다시 올리기의 구조와 데이터 |
+
+**시간**(격리 PG17.12, 2026-12-24, 1분 부하 9.3~17.7). 직전 판과 이 판의 DB를 하나씩 두고 번갈아 7번 쟀다. 상품주문 5,000건이 든 차수 하나이고 500건에 제외 기록이 있다. 값은 ms의 중앙값(최소~최대)이다.
+
+| 한 일 | 직전 판 | 이 판 |
+| --- | --- | --- |
+| 스냅샷에 차수의 상품주문 5,000건 저장(500건씩) | 256(240~291) | 358(352~366) |
+| 줄 하나 끝내기 | 2.0(1.4~7.1) | 1.5(1.3~3.7) |
+| 줄 5,000개 끝내기 | 4,763(4,291~4,909) | 4,523(4,338~5,632) |
+| 그 commit 검사 | 650(643~690) | 642(364~959) |
+
+`so_self_line_kept`를 SELECT의 조건 안에서 부르면 첫 줄이 1,303(1,238~1,450)이다. 행마다 함수의 계획을 새로 세우기 때문이라 대입으로 부른다.
 
 ## 25. 파일 최초 검사 결과 (T277-142)
 

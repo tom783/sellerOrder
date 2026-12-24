@@ -23,6 +23,7 @@
 - 홈 스냅샷의 발주서별 가장 이른 발송 기한과 초과 주문 수, 원본 발송 기한의 저장 규칙(T277-209): 뜻·모름·읽는 법·적용 순서와 되돌리기는 [DB.md §24.10·§27.8](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-deadline.ts`(`db:verify`에 포함).
 - 직접 전달 발주 파일의 판과 확인 기한(T277-157): 파일 판·받은 기록·전달함 기록, 취소를 묻는 두 답, 확인완료의 셈, 확인 기한은 [DB.md §23](../../docs/contracts/DB.md)과 §19.29.1·§27.7, 시험은 `scripts/verify-manual-handoff*.ts` 네 개(`db:verify`에 포함)와 `scripts/verify-manual-handoff-upgrade.ts`(`db:verify:migrations`에 포함)다. 시험 자료는 `scripts/manual-handoff-fixture.ts`로 만든다.
 - 발송 확정과 닫힌 차수의 빈틈(T277-176): 확정 없는 전송중, 확정한 차수의 줄 옮기기, 취소된 차수에 남는 주문의 거부와 적용 전에 세는 조회는 [DB.md §24.11](../../docs/contracts/DB.md), 다시 보내기의 업무 키는 §6.7, 시험은 `scripts/verify-dispatch-freeze.ts`·`verify-dispatch-freeze-concurrency.ts`(`db:verify`에 포함)와 `scripts/verify-dispatch-freeze-upgrade.ts`(`db:verify:migrations`에 포함)
+- 남은 주문과 오늘 보낸 주문, 끝난 줄의 고정(T277-194): 홈 스냅샷의 `remaining`, 두 수를 세는 법과 조회, 한 번 끝난 발주 줄을 고치지 못하는 규칙은 [DB.md §24.12](../../docs/contracts/DB.md), 시험은 `scripts/verify-snapshot-remaining.ts`(`db:verify`에 포함)와 `scripts/verify-snapshot-remaining-upgrade.ts`(`db:verify:migrations`에 포함)이다. 운영 DB에는 적용하지 않았다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.
