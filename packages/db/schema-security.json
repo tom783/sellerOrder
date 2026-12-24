@@ -139,6 +139,10 @@
     {
       "file": "20261224123000_dispatch_tasks.sql",
       "sha256": "0f77b78984898f1697eba18343cfd4b0311128ebae15fb2d5bf9cae4f8ec413e"
+    },
+    {
+      "file": "20261225010000_mutation_propagate_statement.sql",
+      "sha256": "cc18328fd495fc61d88522c94e7626b76711ede80cd8d3afdee0628716fb13f6"
     }
   ],
   "schema": [
@@ -2761,6 +2765,14 @@
       ]
     },
     {
+      "proname": "so_mutation_lock_rows",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_mutation_next",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -2770,6 +2782,14 @@
     },
     {
       "proname": "so_mutation_propagate",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_mutation_propagate_rows",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
