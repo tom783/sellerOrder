@@ -68,8 +68,28 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
   // 품절로 답한 주문의 앞 줄을 끝낸다. 다음 send가 새 차수에 싣고 배정을 옮긴다.
   async function reopen(client: pg.Client, who: Seller, o: Order, at: Date) {
     await w.move(client, who, o.run, "TRN-ORD-16", at);
-    await client.query("UPDATE po_lines SET ended_at=$2 WHERE fulfillment_id=$1 AND ended_at IS NULL", [o.run, at]);
+    await release(client, o, at);
     await w.move(client, who, o.run, "TRN-ORD-18", at);
+  }
+  // 보내지 못한 주문의 줄을 끝낸다. 이행은 발주대기 그대로다.
+  const release = (client: pg.Client, o: Order, at: Date) => client.query("UPDATE po_lines SET ended_at=$2 WHERE fulfillment_id=$1 AND ended_at IS NULL", [o.run, at]);
+  // 재조회에 실패해 빠진 기록. override면 판매자가 "확인 없이 보내기"로 다시 넣은 것이다.
+  const exclude = (client: pg.Client, who: Seller, batch: string, o: Order, at: Date, override = false) => insert(client, "po_exclusions", { seller_id: who.seller, batch_id: batch, order_item_id: o.item, reason: "재조회 실패", checked_at: at, ...(override ? { override_by: who.user, override_at: at } : {}) });
+  // 송장을 받은 뒤의 취소 요청. 판매처에서 철회된 것을 정기 조회로 확인해 보류가 풀린다. press면 그 사이 판매자가 "지금 확인"을 눌렀다.
+  async function hold(client: pg.Client, who: Seller, o: Order, at: Date, press = false) {
+    const claim = await insert(client, "claims", { seller_id: who.seller, order_item_id: o.item, sales_source_id: who.toss, external_claim_key: id(), origin: "channel", kind: "cancel", external_status_raw: "합성", observed_at: at, cancel_state: "감지됨" });
+    if (press) await client.query("SELECT so_insert_command_receipt('owner',$1,'requestShipmentSync',$2,$3)", [who.user, id(), "0".repeat(64)]);
+    await w.move(client, who, claim, "TRN-CAN-17", at, { closed_at: at });
+  }
+  // 송장을 올리는 작업. 결과를 모르면 다시 조회하고, 이행은 그동안 송장반영중에 머문다.
+  async function job(client: pg.Client, who: Seller, o: Order, at: Date, path: string[]) {
+    const s = { seller_id: who.seller, input_revision: 0 }, kind = "shipment.write", policy_revision = "합성";
+    const key = await insert(client, "jobs", { ...s, kind, read_write: "write", method: "api", execution_location: "server", scheduled_at: at, available_at: at, idempotency_key: id(), policy_revision, state: "예약됨" });
+    await insert(client, "job_input_snapshots", { ...s, job_id: key, kind, policy_revision, initial_scheduled_at: at, enqueue_cause: "selectedItems" });
+    const now = (await client.query("SELECT i.mutation_revision item,s.id shipment FROM order_items i JOIN shipments s ON s.seller_id=i.seller_id AND s.fulfillment_id=$2 AND s.superseded_at IS NULL WHERE i.id=$1", [o.item, o.run])).rows[0];
+    await insert(client, "job_input_targets", { ...s, job_id: key, order_item_id: o.item, item_revision: now.item, fulfillment_id: o.run, shipment_id: now.shipment });
+    const lease = { not_after: new Date(Date.now() + 3600000), recovery_epoch: 1, attempt_count: 1, lease_generation: 1 };
+    for (const step of path) await w.move(client, who, key, step, at, step === "TRN-JOB-01" ? lease : step === "TRN-JOB-17" ? { ...lease, confirmed_absent_retry_count: 1, attempt_count: 2, lease_generation: 2 } : {});
   }
   // 교환 재발송 이행. 앞 이행을 끝내고 같은 상품주문에 새로 만든다.
   async function replacement(client: pg.Client, who: Seller, o: Order, at: Date): Promise<Order> {
@@ -78,6 +98,6 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
     const run = await insert(client, "fulfillment_runs", { seller_id: who.seller, order_item_id: o.item, supplier_id: who.supplier, kind: "replacement", replacement_claim_id: claim, prior_run_id: o.run, option_snapshot: {}, components_snapshot: [], state: "신규" });
     await w.move(client, who, run, "TRN-ORD-01", at); return { item: o.item, run };
   }
-  return { w, tossSource, order, send, advance, shipment, ship, reopen, replacement };
+  return { w, tossSource, order, send, advance, shipment, ship, reopen, release, exclude, hold, job, replacement };
 }
 export type AwayBench = Awaited<ReturnType<typeof awayBench>>;

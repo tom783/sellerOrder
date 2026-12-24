@@ -5973,7 +5973,7 @@ migration을 서버보다 먼저 적용한다. `order_items`, `state_events`, `c
 | 무엇 | 가장 단순한 후보 | 조건 확인 | 치르는 것 | 재검토 신호 |
 | --- | --- | --- | --- | --- |
 | 숫자 | 저장하지 않고 고정한 기간으로 다시 셈 | 확인 → 들임. 다시 세면 값이 바뀌는 길 네 가지를 시험으로 봄(§28.5) | 늦게 저장된 사실은 안내에 들지 않음 | 판매자가 안내의 숫자가 틀렸다고 알린 건수 1건 |
-| 색인 | 지금 있는 색인으로 셈 | 확인 → 들임. 3일 치가 4,204 ms에서 34 ms가 됨(§28.6) | 드는 사건 한 줄에 약 14 µs | 세는 문장이 5초를 넘음 |
+| 색인 | 지금 있는 색인으로 셈 | 확인 → 들임. 3일 치가 1,608 ms에서 32 ms가 됨(§28.6) | 드는 사건 한 줄에 약 14 µs | 세는 문장이 5초를 넘음 |
 | 여는 기록 쌓기 | 판매자마다 한 행 | 확인 → 안 들임. BR-026은 마지막으로 연 때 하나만 씀 | 지난 안내를 되짚지 못함 | 연 횟수나 지난 안내를 보이기로 기획이 정함 |
 
 후보를 견준 표다.
@@ -6078,8 +6078,10 @@ WHERE v.seller_id = :seller
 | --- | --- | --- |
 | 시각 | 그 상품주문의 첫 `TRN-ORD-08`의 `occurred_at` | 그 상품주문이 처음 `발송처리완료`가 된 사건의 `occurred_at` |
 | 처음의 범위 | 재발송 이행까지 합친 모든 이행 | 같음 |
-| 저절로 | 같은 transaction에서 `TRN-PO-06`으로 전달된 차수가 `automatic`이고 `trade_link`다. 그 전달까지 판매자(`owner`)가 차수의 상태를 옮긴 사건이 없다 | 사건이 `TRN-ORD-24`나 `TRN-ORD-27`이고 판매자가 적지 않았다. 바로 앞의 올리기가 `TRN-ORD-20`(자동 반영 시작)이다 |
+| 저절로 | 같은 transaction에서 `TRN-PO-06`으로 전달된 차수가 `automatic`이고 `trade_link`다. 그 전달까지 판매자(`owner`)가 차수의 상태를 옮긴 사건이 없다 | 사건이 `TRN-ORD-24`나 `TRN-ORD-27`이고 행위자가 `owner`가 아니다. 바로 앞의 올리기가 `TRN-ORD-20`(자동 반영 시작)이고 그 행위자도 `owner`가 아니다 |
 | 더 보는 것 | | 올리기를 시작한 때의 송장이 `trade_link`·`portal`·`platform`에서 왔다. 판매 경로가 `manual`이 아니다 |
+
+**기준(기획 답 R313).** 처음으로 실제로 나간 것이 판매자의 행동 때문이면 세지 않는다. 보낸 주문은 처음 보내진 때, 송장은 처음 반영된 때를 본다. 확인을 건너뛴 것은 나가게 한 행동이 아니다.
 
 `mode_snapshot='automatic'`만으로는 부족하다. 자동 공급처에서 판매자가 "지금 발주"를 누르거나, 전송에 실패한 차수를 다시 보내도 이 값은 `automatic`이다. 그래서 사건을 적은 사람까지 본다.
 
@@ -6090,8 +6092,23 @@ WHERE v.seller_id = :seller
 | 보내지 못한 것, 자체 출고 | `TRN-ORD-08`이 없음 |
 | 다시 보낸 것, 고쳐 다시 올린 것 | 처음 사건이 아님 |
 | 확인하지 못했거나 받아들이지 않은 송장 | `발송처리완료` 사건이 없음 |
-| 판매자가 직접 넣은 송장 | `shipments.source`가 `seller`나 `file` |
+| 판매자가 직접 넣은 송장, 판매자가 올린 회신 파일의 송장 | `shipments.source`가 `seller`나 `file` |
+| 판매자가 눌러 올라간 송장 | 올리기가 `TRN-ORD-21`(지금 확인)이나 `TRN-ORD-26`(다시 반영)이거나, `TRN-ORD-20`을 `owner`가 적음 |
+| 이미 반영됐다고 판매자가 확인한 송장 | `TRN-ORD-27`을 `owner`가 적음 |
 | 직접 입력 주문의 송장 | `sales_sources.kind='manual'` |
+
+판매자의 행동이 섞여 있어도 세는 것이다(R313).
+
+| 경우 | 기록과 세는 까닭 |
+| --- | --- |
+| 공급처가 받은 발주 화면에서 입력하거나 파일로 올린 송장 | 파일의 줄도 한 줄 입력과 같은 저장을 거쳐 `source='trade_link'`다(§19.6의 `so_trade_submit_tracking`, §19.25의 `commitTradeTrackingImport`). `file`은 판매자가 올린 회신 파일뿐이다 |
+| 클레임 보류가 정기 조회로 풀려 올라간 송장 | `송장수령`에 머물다가 시스템이 `TRN-ORD-20`을 적는다. `TRN-ORD-21`은 판매자가 "지금 확인"을 눌러 풀린 때에만 쓴다 |
+| "지금 확인"을 눌렀지만 보류가 유지됐고, 그 뒤 정기 조회로 풀린 송장 | 앞의 누름은 이행의 사건을 남기지 않는다. 풀린 때의 `TRN-ORD-20`만 본다 |
+| 결과를 몰라 시스템이 다시 조회했거나 한 번 더 올린 송장 | `TRN-JOB-16`·`TRN-JOB-17`은 작업의 전이다. 이행은 `송장반영중`에 머물다가 `TRN-ORD-24`로 끝난다. `반영확인필요`까지 갔으면 시스템의 재조회가 `TRN-ORD-27`을 적는다 |
+| 판매자가 "지금 발주"를 눌렀지만 보내지 못했고, 다음 자동 차수로 처음 나간 주문 | 앞 차수에서는 그 주문의 `TRN-ORD-08`이 생기지 않았다. 처음 보낸 차수에는 `owner`의 전이가 없다 |
+| "확인 없이 보내기"로 넣은 주문이 자동 차수로 나감 | 누른 기록은 `po_exclusions.override_by`이고 차수의 전이가 아니다. 자동 차수가 이미 나가 새 차수로 "지금 발주"가 됐으면 `TRN-PO-01`을 `owner`가 적으므로 세지 않는다 |
+
+처음 보낸 것이 판매자였으면 나중에 저절로 다시 나가도 세지 않는다. 처음 사건만 보기 때문이다.
 
 <!-- sql:home-count -->
 ```sql
@@ -6138,14 +6155,14 @@ WITH p AS MATERIALIZED (
         AND (e0.occurred_at, e0.id) < (e.occurred_at, e.id))
     AND EXISTS (  -- 마지막 올리기가 저절로 시작됐고, 그때의 송장을 판매자가 넣지 않음
       SELECT 1
-      FROM (SELECT u.transition_id, u.recorded_at FROM state_events u
+      FROM (SELECT u.transition_id, u.actor_type, u.recorded_at FROM state_events u
             WHERE u.seller_id = e.seller_id AND u.fulfillment_id = e.fulfillment_id
               AND u.to_state = '송장반영중' AND u.aggregate_version < e.aggregate_version
             ORDER BY u.aggregate_version DESC LIMIT 1) up
       CROSS JOIN LATERAL (SELECT s.source FROM shipments s
             WHERE s.seller_id = e.seller_id AND s.fulfillment_id = e.fulfillment_id AND s.created_at <= up.recorded_at
             ORDER BY s.revision DESC LIMIT 1) s
-      WHERE up.transition_id = 'TRN-ORD-20'
+      WHERE up.transition_id = 'TRN-ORD-20' AND up.actor_type <> 'owner'
         AND s.source IN ('trade_link', 'portal', 'platform'))
 ), days AS (
   SELECT f.kind, greatest(1, 8 - (p.last_day - (f.occurred_at AT TIME ZONE 'Asia/Seoul')::date)) AS slot, count(*)::integer AS n
@@ -6187,11 +6204,12 @@ WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_cou
 
 | 비운 기간 | 색인 없음 | 색인 있음 |
 | --- | --- | --- |
-| 3일 | 4,204 ms | 34 ms |
+| 3일 | 1,608 ms | 32 ms |
 | 30일 | 7,472 ms | 214 ms |
 | 180일 | 2,629 ms | 1,181 ms |
-| 364일 | 4,079 ms | 4,762 ms |
+| 364일 | 2,635 ms | 3,140 ms |
 
+- 3일과 364일은 R313에 맞춘 문장으로 다시 잰 중앙값이다. 30일과 180일은 그 앞의 문장으로 잰 값이라 줄끼리 견주지 않는다. 같은 자리에서 두 문장을 번갈아 재면 차이는 측정 흔들림 안이다. 364일은 잴 때마다 2.4초에서 4.8초 사이로 흔들렸다.
 - 이 사건을 쓰는 시간은 한 줄에 42 µs에서 56 µs로 늘었다(번갈아 12번씩, 중앙값). 다른 전이는 이 색인에 들지 않는다. 크기는 12 MB다.
 - 거의 1년을 비우면 색인이 있어도 몇 초가 든다. 서버의 문장 제한은 10초다. 넘으면 `세지못함`이고 홈은 그대로 열린다.
 - 색인은 `CONCURRENTLY` 없이 만든다. 만드는 동안 `state_events` 쓰기가 멈춘다. 지금은 쓰는 코드가 없지만, 운영에 자료가 쌓인 뒤 적용한다면 DevOps가 적용 시각을 정한다.
@@ -6213,17 +6231,29 @@ WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_cou
 
 차수와 송장을 쓰는 작업이 지킬 것이다.
 
-6. 판매자가 누른 전이는 `actor_type='owner'`로 적는다. "지금 발주"의 `TRN-PO-01`도 그렇다. 시스템으로 적으면 저절로 보낸 것으로 센다.
+6. 사건의 `actor_type`은 **그 일을 시작한 쪽**이다. 판매자의 요청이 시작했으면, 결과를 커넥터가 확인했어도 `owner`와 `users.id`를 적는다. 스케줄러나 정기 조회가 시작했으면 `system`이다.
+
+| 언제 | 누가 적나 | `state_events`에 적을 값 |
+| --- | --- | --- |
+| 판매자가 "지금 발주"를 누름. "확인 없이 보내기"가 지금 발주로 바뀐 때도 같음 | 차수를 여는 서버 | 새 차수의 `TRN-PO-01`에 `owner` |
+| "확인 없이 보내기"로 이번 자동 차수에 넣음 | 재확인을 끝내는 서버 | `po_exclusions.override_by`·`override_at`만. 차수의 `TRN-PO-01`은 스케줄러가 시작했으므로 `system` |
+| 판매자가 송장의 "반영"을 눌러 올리기가 시작됨 | 송장 반영을 접수하는 서버 | `TRN-ORD-20`에 `owner`. 정기 조회로 보류가 풀려 시작됐으면 `system` |
+| 판매자가 "지금 확인"이나 "다시 반영"을 누름 | 같은 서버 | `TRN-ORD-21`, `TRN-ORD-26`에 `owner` |
+| `반영확인필요`에서 판매자가 확인했거나 판매자가 누른 조회가 확인함 | 확인 결과를 저장하는 서버 | `TRN-ORD-27`에 `owner`. 예약된 재조회가 확인했으면 `system` |
+| 올린 뒤 판매처 재조회로 확인함 | 커넥터 | `TRN-ORD-24`에 `system`. 누가 올렸는지는 앞의 올리기 사건에 있다 |
+
 7. `TRN-PO-06`과 그 차수에 든 주문의 `TRN-ORD-08`은 같은 transaction에 적는다. 나누면 세지 않는다.
-8. `shipments.source`는 송장이 들어온 길이다. 공급처가 준 송장을 판매자가 고치면 `seller`인 새 판을 만든다.
+8. `shipments.source`는 송장을 넣은 쪽이다. 공급처가 받은 발주 화면에서 넣으면 한 줄 입력이든 파일이든 `trade_link`, 판매자가 화면에서 넣거나 고치면 `seller`, 판매자가 회신 파일을 올리면 `file`이다. 공급처가 준 송장을 판매자가 고치면 `seller`인 새 판을 만든다.
 
-### 28.9 남은 미정
+### 28.9 가를 수 없는 것과 남은 미정
 
-숫자의 뜻을 추천대로 정해 진행했다. 기획이 다르게 정하면 세는 문장의 조건만 바뀌고 표는 그대로다.
+아래는 지금 기록으로 가를 수 없어 **세지 않는다.** 실제보다 적게 셀 수 있다.
 
-| 물을 것 | 지금 |
+| 경우 | 왜 못 가르나 |
 | --- | --- |
-| 판매자가 올린 회신 파일의 송장 | 판매자가 넣은 것으로 보고 세지 않음 |
-| 판매자가 "지금 확인"이나 "다시 반영"을 눌러 올라간 송장, 이미 반영됐다고 확인한 송장 | 세지 않음 |
-| 처음은 판매자가 눌러 보냈고 나중에 저절로 다시 나간 주문 | "처음 보낸 때" 한 번만 보므로 세지 않음 |
-| 판매자가 "확인 없이 보내기"로 넣은 주문이 자동 차수로 나감 | 차수가 저절로 나갔으므로 셈 |
+| 판매자가 "다시 반영"을 누른 뒤, 처음 저절로 올린 것이 이미 반영돼 있었음이 드러남 | 판매처의 발송 상태는 어느 올리기로 바뀌었는지 알려 주지 않는다. 마지막 올리기가 판매자의 것이라 세지 않는다 |
+| 저절로 올렸고, 판매자가 누른 조회가 "이미 반영됨"을 확인함 | 판매자의 확인과 판매자가 누른 조회는 API에서 같은 요청(`requestShipmentSync`)이다. 판매자가 확인한 것으로 본다 |
+
+둘째 줄은 기획의 답이 필요하다. 반영한 것은 시스템이고 판매자는 조회만 눌렀으므로 세기로 한다면, 6번 표에서 그때의 `TRN-ORD-27`을 `system`으로 적으면 된다. 표와 세는 문장은 그대로다.
+
+`TRN-PO-31`("이대로 보내기"를 눌렀지만 보내지 않음)처럼 상태가 그대로인 전이는 판매자의 행동으로 치지 않는다. 이 전이는 아직 `so_transition_rules`에 없어 시험하지 못했다.
