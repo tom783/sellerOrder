@@ -85,7 +85,8 @@ export class ReadSourceRepository {
       options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
       sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
       mappings.filter(m => m.retired_at !== null).map(m => m.id),
-      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown]);
+      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
+      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])]);
     const optionsByProduct = new Map<string, typeof activeOptions>();
     for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
     const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));

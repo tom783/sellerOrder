@@ -249,6 +249,8 @@ it("판매처 주문 수집이 실패해도 내부 발주를 세고 마지막 �
   const secondConnection = (await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결') RETURNING id", [owner.sellerId, secondSource, randomUUID()])).rows[0].id;
   const secondScope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [owner.sellerId, secondConnection])).rows[0].id;
   await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_observed_at) VALUES($1,$2,'order.collect',transaction_timestamp()-interval '1 hour',transaction_timestamp())", [owner.sellerId, secondScope]);
+  const temporarySource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label,retired_at) VALUES($1,$2,'toss','임시 원천',clock_timestamp())", [temporarySource, owner.sellerId]);
   const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
   const summary = await response.json();
   expect(summary.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 2 });
@@ -267,6 +269,22 @@ it("판매처 주문 수집이 실패해도 내부 발주를 세고 마지막 �
     expect(value.pendingDispatch).toEqual({ ...summary.pendingDispatch,
       failedSources: summary.pendingDispatch.failedSources.map((source: { sourceId: string }) => source.sourceId === remoteSource ? { ...source, sourceName: label } : source) });
   }
+
+  // 같은 연결/체크포인트를 서로 다른 판매처로 바꾸면 ID와 수집 시각의
+  // 결합이 변하므로 이름만 변경한 경우와 달리 이전 snapshot을 거부한다.
+  async function swapSources(first: string, second: string) {
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [owner.channelId, temporarySource]);
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [secondConnection, first]);
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [owner.channelId, second]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  }
+  await swapSources(remoteSource, secondSource);
+  const swapped = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(swapped.status).toBe(400); expect(await swapped.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  await swapSources(secondSource, remoteSource);
 
   // 기존 네 coverage 상태가 같은데도 수집 근거 없는 새 판매처가 추가되면
   // failedSources의 null 여부가 바뀌므로 기존 홈 snapshot은 범위 불일치다.
