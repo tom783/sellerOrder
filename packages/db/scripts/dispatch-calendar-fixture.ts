@@ -26,6 +26,12 @@ export async function homeRoot(c: pg.Client, who: { seller: string; user: string
   const root = await insert(c, "read_snapshots", { ...common, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token }); await insert(c, "read_snapshot_tokens", { ...s, snapshot_id: root, kind: "home" }); for (const d of ["products", "tasks", "dispatches"]) await cover(root, d); return root;
 }
 
+/** 판을 올리는 trigger를 T277-226 앞의 모양(네 표 모두 행마다 so_mutation_propagate 하나)으로 바꾼다. superuser 연결에서 쓴다. 되돌리기는 부르는 쪽의 ROLLBACK이나 사본 DB가 맡는다. */
+export async function everyRow(c: pg.Client) {
+  const rows = (await c.query("SELECT c.relname rel,array_agg(t.tgname::text) names,array_agg(DISTINCT substring(pg_get_triggerdef(t.oid) from '\\(''([^'']*)''\\)$')) cols FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE t.tgname LIKE 'z\\_mutation\\_%' AND c.relname=ANY(ARRAY['po_lines','po_assignments','order_items','purchase_orders']) GROUP BY 1 ORDER BY 1")).rows as { rel: string; names: string[]; cols: string[] }[];
+  assert.equal(rows.length, 4); for (const r of rows) { assert.equal(r.cols.length, 1, `${r.rel}의 고정한 열이 trigger마다 다름`); for (const n of r.names) await c.query(`DROP TRIGGER ${n} ON ${r.rel}`); await c.query(`CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON ${r.rel} FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('${r.cols[0]}')`); }
+}
+
 export async function stage(label: string, through?: string) {
   const e = await environment(label); await e.migrate(through);
   const db = await e.client(), app = await e.client("sellerorder_app"), rival = await e.client("sellerorder_app");

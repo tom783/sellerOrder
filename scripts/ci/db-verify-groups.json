@@ -124,6 +124,10 @@
     [
       "node",
       "scripts/verify-dispatch-calendar-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-mutation-propagate.ts"
     ]
   ],
   "b": [
