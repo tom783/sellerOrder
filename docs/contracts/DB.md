@@ -234,7 +234,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key | `(seller_id,supplier_id,scheduled_at)` UNIQUE(T277-184부터 TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,reason,checked_at,override_by?,override_at?) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind)` UNIQUE. 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -1984,7 +1984,7 @@ RETURNING k.id
 
 **품목명을 적으면 다른 발주서에 생기는 일.** 이름은 옵션의 판에 든다. 대체 공급처의 이름을 적어도 그 옵션의 `mutation_revision`이 오르고, 같은 옵션이 든 **아직 파일을 연결하지 않은** 양식 snapshot은 미리보기 연결(`batch_preview_assets`)에서 40001이 된다. 다른 공급처의 발주서도 같다. 서버는 그 차수의 양식을 다시 저장해 연결하면 된다. 확정은 차수의 판만 보므로 막히지 않고, 이미 저장한 snapshot과 연결한 파일의 내용은 바뀌지 않는다.
 
-**줄을 끝내거나 옮기는 순서.** 서버는 `so_lock_mutation_roots`로 두 공급처 → 상품 → 옵션 → 상품주문 → 두 차수를 먼저 잠그고 줄, 배정, 이행을 고친다. 줄부터 고치면 양식 저장과 교착해 한쪽이 40P01로 끊긴다(T277-205 앞의 판도 같다). 양식 저장이 뒤면 차수의 판이 달라 40001이고 다시 저장한다.
+**줄을 끝내거나 옮기는 순서.** 방법은 §24.11 "주문을 다른 차수로 옮기는 방법은 하나다"의 여섯 단계 하나다. 줄만 끝낼 때도 그 1번대로 먼저 잠근다. 줄부터 고치면 양식 저장과 교착해 한쪽이 40P01로 끊긴다(T277-205 앞의 판도 같다). 양식 저장이 뒤면 차수의 판이 달라 40001이고 다시 저장한다.
 
 ### 16.3 생성 파일·freeze·Job과 제외
 
@@ -2006,7 +2006,7 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 실행한다. root 집합 재확인·오래된 snapshot 직접 동결·날짜 다섯 번째 값·묶음 빈칸/필수 제외·구성0개·다른 snapshot 미리보기 Job 연결(M08)·INSERT override(M17)를 실제 PG17에서 정상→변이→복원 정상으로 확인한다. 새5표의 불변 trigger를 우회하는 제한 파기 경로는 T277-27 선행이며 이번 migration에서 개방하지 않는다.
 
-T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier-concurrency.ts`(`db:verify`), `verify-template-supplier-upgrade.ts`(`db:verify:migrations`)다. 앞 판에서 막히던 일을 SQLSTATE와 거부한 함수·제약까지 먼저 고정하고, 같은 자료를 올려 통과하는지 본다. §16.2의 SKU 문장과 §22.6의 문장은 이 문서에서 읽어 그대로 실행한다.
+T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier-concurrency.ts`(`db:verify`), `verify-template-supplier-upgrade.ts`(`db:verify:migrations`)다. 앞 판에서 막히던 일을 SQLSTATE와 거부한 함수·제약까지 먼저 고정하고, 같은 자료를 올려 통과하는지 본다. 닫기와 옮기기(§24.11)는 TS09~TS12가 보고, TU05가 `20261224090000`까지 차례로 되돌리고 다시 올린다. §16.2의 SKU 문장과 §22.6의 문장은 이 문서에서 읽어 그대로 실행한다.
 
 줄 5,000개 차수의 양식 저장은 격리 PG 17.12에서 앱 역할로 번갈아 7번씩 재어 앞 판 중앙값 1,102ms(1,033~1,661), 이 판 1,105ms(1,040~1,419)였다. 표 통계가 있는 자료이고 다른 작업이 함께 도는 컴퓨터에서 쟀다(부하 평균 16~21).
 
@@ -5217,7 +5217,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 같은 차수·상품주문의 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열
@@ -5984,16 +5984,22 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 - **전송중을 CHECK로 막은 까닭.** INSERT와 UPDATE의 모든 길을 한 줄이 덮고, 뒤의 작업이 trigger 함수를 통째로 바꿔도 남고, 이미 어긋난 행이 있으면 적용이 멈춘다. trigger 안에 넣는 안은 이 셋이 없어 버렸다. 상태와 `frozen_at`은 한 UPDATE로 쓰거나 `frozen_at`을 먼저 쓴다. CHECK는 미룰 수 없으므로 상태를 먼저 쓰고 뒤에 채우는 순서는 같은 transaction이어도 거부된다. 채운 `frozen_at`은 `so_snapshot_immutable`이 비우지도 바꾸지도 못하게 한다.
 - **떠나는 차수를 `so_freeze_guard`에서 보지 않은 까닭.** 그 함수는 BEFORE라 상품주문보다 먼저 옛 차수를 잠그게 된다. 지금 자리는 `z_mutation_propagate`가 두 차수를 이미 잠근 뒤다.
 - **닫기는 commit 때의 모습으로 본다.** 같은 transaction 안에서는 닫고 나서 옮겨 나가도 된다. 닫은 뒤에 넣는 것은 바로 거부된다. 앱이 `SET CONSTRAINTS handoff_left_empty IMMEDIATE`로 검사를 당기면 사건을 쓰는 순간에 본다. 그래서 함수는 차수가 이미 `취소됨`인지부터 본다. 이 조건이 없으면 사건, 줄과 배정, 상태의 차례로 써서 주문이 남은 취소된 차수를 저장할 수 있다. 검사를 당길 때는 비우기, 상태, 사건의 차례로 쓴다. 미룰 때는 상태와 사건의 차례를 가리지 않는다.
+- **옛 제외가 남은 채 돌아온 주문.** T277-205부터 남은 줄로 센다. 그래서 위 닫기는 "남은 발주 줄이 있는 차수는 취소할 수 없음"으로 거부된다. 그 앞의 판은 이 줄을 세지 않아 배정 검사가 대신 막았고, 배정이 없으면 줄이 남은 채 닫혔다. 그렇게 닫힌 차수는 아래 조회의 `open_line`에 나온다.
 - **배정을 따로 세는 까닭.** 확정할 때 제외한 주문은 남은 줄이 아니지만 배정은 남아 있다. 그대로 닫으면 그 주문은 다음 차수에 넣을 때 `23505`(`po_assignments_pkey`)가 난다.
 - **그대로인 것.** 줄 종료, 아래 방법의 이월, 취소된 차수에서 옮겨 나가기, 확정 전 차수 사이의 옮기기, TRN-PO-15·34·35·36의 조건, 5년 기록 파기.
 
 **주문을 다른 차수로 옮기는 방법은 하나다.** 확정했든 취소됐든 같고, 확정할 때 제외한 주문도 같다. 한 transaction에서 이 차례로 쓴다.
 
-1. 옛 줄을 끝낸다(`po_lines.ended_at`). 이미 끝난 줄은 그대로 둔다.
-2. 배정을 푼다(`so_release_ended_assignment`).
-3. 새 차수에 줄과 배정을 넣는다.
+1. `so_lock_mutation_roots`로 공급처(옛 곳과 새 곳) → 상품 → 옵션 → 상품주문 → 두 차수를 먼저 잠그고 다시 읽는다. §23.7의 순서에 상품과 옵션이 더 든 것이다. 양식 저장과 품목명 저장이 이 둘도 잠근다.
+2. 옛 줄을 끝낸다(`po_lines.ended_at`). 이미 끝난 줄은 그대로 둔다. 떠나는 차수에 제외 기록을 남기는 전이(TRN-ORD-35 등)면 여기서 적는다. 확정한 차수에는 적지 않는다(§23.1, 자체 출고는 DB가 거부한다).
+3. 배정을 푼다(`so_release_ended_assignment`). 배정이 없던 줄이면 건너뛴다. 그대로 부르면 23514("끝난 줄의 배정 없음")다.
+4. 공급처가 바뀌면 이행의 공급처(`fulfillment_runs.supplier_id`)를 바꾼다. 대체 공급처는 TRN-ORD-18이 이 일을 함께 한다. 이 자리여야 끝나지 않은 줄의 공급처와 이행의 공급처가 어긋나는 때가 없다.
+5. 새 차수에 줄과 배정을 넣는다. 줄의 공급처는 새 차수의 공급처다.
+6. 새 차수에서 뺄 주문이면 제외 기록을 새 줄 뒤에 적는다. 줄이 먼저 없으면 23514("제외할 발주 줄이 먼저 있어야 함")다. 떠난 차수의 제외 기록은 옛 줄의 것이라 고치지도 옮기지도 않는다(§16.2).
 
-줄과 배정의 `batch_id`를 함께 UPDATE하는 방법은 쓰지 않는다. 확정한 차수에서는 줄의 UPDATE가 위 표의 23514로 거부된다. 확정하지 않은 차수에서는 저장되지만, 확정 여부에 따라 방법을 가르지 않도록 서버는 위 방법만 쓴다. UPDATE로 옮길 수 있는 것은 배정뿐이다(새 차수에 새 줄을 넣고 배정이 그 줄을 가리키게 함). 이때 옛 줄을 끝내지 않으면 옛 차수에 남은 줄로 세므로 이것도 서버는 쓰지 않는다. 자체 출고 차수의 배정과 줄 종료에는 §24.4의 조건이 더 걸린다.
+1과 4의 자리는 DB가 강제하지 않는다. 1을 빠뜨리면 양식 저장이나 닫기와 교착(`40P01`)할 수 있고, 4를 빠뜨리면 줄은 저장되지만 새 차수의 양식 저장이 23514("생성 행의 이행 공급처 불일치")로 거부된다.
+
+줄과 배정의 `batch_id`를 함께 UPDATE하는 방법은 쓰지 않는다. 확정한 차수에서는 줄의 UPDATE가 위 표의 23514로 거부된다. 확정하지 않은 차수에서도 제외 기록이 있는 줄은 commit에서 23503(`po_exclusions_line`)으로 거부된다. UPDATE 문장은 통과하고 commit에서야 실패한다. 제외가 없는 줄은 저장되지만, 확정과 제외 여부에 따라 방법을 가르지 않도록 서버는 위 방법만 쓴다. 위 방법은 제외한 줄도 옮긴다. UPDATE로 옮길 수 있는 것은 배정뿐이다(새 차수에 새 줄을 넣고 배정이 그 줄을 가리키게 함). 이때 옛 줄을 끝내지 않으면 옛 차수에 남은 줄로 세므로 이것도 서버는 쓰지 않는다. 자체 출고 차수의 배정과 줄 종료에는 §24.4의 조건이 더 걸린다.
 
 **DB가 막지 않는 것**
 
@@ -6001,8 +6007,10 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 | --- | --- |
 | TRN-PO-15로 닫을 때 남은 줄과 배정 | 저장된다. DB로 막지 않기로 했다. 재확인에서 보낼 주문이 0건인 차수라, 보류되거나 필수 칸이 빈 주문이 남는 것이 정상이다(SCN-PO-18). 배정은 서버가 닫을 때나 보류를 풀 때 위 방법으로 옮긴다. 새로 넣는 것은 막힌다 |
 | TRN-PO-35·36으로 닫을 때 배정만 남음(제외한 주문, 끝난 줄) | 저장된다. 남은 줄만 본다. 서버가 배정도 함께 옮기거나 푼다. 두 전이의 배정 0건 검사는 **T277-206**이 넣는다. 지금 저장되는 것은 DF05가 고정하므로 그때 기대값을 바꾼다 |
-| 취소된 차수의 끝난 줄을 되살리기(`ended_at`을 비움), 제외 기록을 되돌리기·지우기·옮기기 | 외부 차수는 저장되고 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄의 고정은 T277-194다 |
+| 취소된 차수의 끝난 줄을 되살리기(`ended_at`을 비움), 제외 기록을 되돌리기(`override_by`) | 외부 차수는 저장되고 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄의 고정은 T277-194다 |
 | 양식 고정본이 있는 차수의 줄 옮기기 | 이 판 전부터 `batch_template_line_snapshots`의 FK가 23503으로 막는다. 이 판은 고정본이 없는 차수까지 막는다 |
+
+제외 기록만 지우거나 다른 차수로 옮기는 것은 저장되지 않는다. 앱 역할에는 `po_exclusions`의 DELETE 권한이 없다(42501). `batch_id`를 바꾸면 그 차수에 그 줄이 없어 commit에서 23503(`po_exclusions_line`)이고, `line_id`까지 바꾸면 23514("제외한 줄 변경 금지")다. 옮기기는 T277-205 앞의 판에서는 저장됐다. 확정하지 않은 차수에서 줄, 배정, 제외의 `batch_id`를 한 transaction에서 모두 바꾸면 저장되지만 서버는 쓰지 않는다. 줄이 없던 옛 행(`line_id`가 NULL)은 FK가 보지 않지만 아무 줄도 빼지 않는다.
 
 **적용 순서와 잠금**
 
