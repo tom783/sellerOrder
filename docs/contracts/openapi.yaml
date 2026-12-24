@@ -24484,6 +24484,7 @@ components:
           schema: {$ref: '#/components/schemas/TradeVersionConflict'}
     TradeDraftError413:
       description: '413 오류: PAYLOAD_TOO_LARGE'
+      x-conditional-problem-schema: {claim_attachment: TradePhotoBytesProblem}
       headers:
         Cache-Control:
           schema: {type: string, const: no-store}
@@ -24492,6 +24493,7 @@ components:
           schema: {$ref: '#/components/schemas/Problem'}
     TradeDraftError415:
       description: '415 오류: FILE_TYPE_UNSUPPORTED'
+      x-conditional-problem-schema: {claim_attachment: TradePhotoFormatProblem}
       headers:
         Cache-Control:
           schema: {type: string, const: no-store}
@@ -25317,6 +25319,25 @@ components:
           items:
             $ref: "#/components/schemas/TradeClaim"
         nextCursor: *a3
+    TradePhotoBytesProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [detail]
+          properties:
+            status: {const: 413}
+            code: {const: PAYLOAD_TOO_LARGE}
+            detail: {const: '사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요'}
+    TradePhotoFormatProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [detail]
+          properties:
+            status: {const: 415}
+            code: {const: FILE_TYPE_UNSUPPORTED}
+            detail: {type: string, enum: ['JPG, PNG, HEIC 사진만 올릴 수 있어요', 'JPG, PNG 사진만 올릴 수 있어요']}
+      description: HEIC 관문이 닫힌 동안 두 번째 문구를, 열린 동안 첫 번째 문구를 쓴다.
     TradePhotoUploadProblem:
       allOf:
         - {$ref: '#/components/schemas/Problem'}

@@ -99,6 +99,14 @@ describe("거래 회신 개정 계약", () => {
     expect(valid("TradePhotoUploadProblem", pixel)).toBe(false);
     expect(valid("TradePhotoUploadProblem", { ...pixel, detail: upload["x-photo-input"].messages.sizeOrPixels })).toBe(true);
     expect(valid("TradePhotoUploadProblem", { ...pixel, detail: "다른 문구" })).toBe(false);
+    const bytes = { ...pixel, status: 413, code: "PAYLOAD_TOO_LARGE" };
+    expect(valid("TradePhotoBytesProblem", { ...bytes, detail: upload["x-photo-input"].messages.sizeOrPixels })).toBe(true);
+    expect(valid("TradePhotoBytesProblem", { ...bytes, detail: "다른 문구" })).toBe(false);
+    const format = { ...pixel, status: 415, code: "FILE_TYPE_UNSUPPORTED" };
+    for (const detail of [upload["x-photo-input"].messages.unsupportedFormat, upload["x-photo-input"].messages.unsupportedFormatWhileHeicDisabled]) expect(valid("TradePhotoFormatProblem", { ...format, detail })).toBe(true);
+    expect(valid("TradePhotoFormatProblem", { ...format, detail: "다른 문구" })).toBe(false);
+    expect(api.components.responses.TradeDraftError413["x-conditional-problem-schema"].claim_attachment).toBe("TradePhotoBytesProblem");
+    expect(api.components.responses.TradeDraftError415["x-conditional-problem-schema"].claim_attachment).toBe("TradePhotoFormatProblem");
     expect(upload["x-photo-input"].heicAvailabilitySource).toBe("TradeClaim.inspectionPhotoHeicEnabled");
     expect(upload["x-claim-photo-visibility"].unattachedRetention24Hours).toBe("upload_plus_24_hours");
     expect(reply["x-trade-guards"].photoAttachmentChecks).toMatchObject({ wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" } });

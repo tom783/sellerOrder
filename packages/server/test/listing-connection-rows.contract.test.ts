@@ -294,7 +294,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.components.schemas.TradeOrderDetailLine.properties.ownReplyIds;
     compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => !["revision", "ownReplyIds"].includes(field));
     for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
-    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount", "TradePhotoUploadProblem"]) delete compatible.components.schemas[name];
+    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount", "TradePhotoUploadProblem", "TradePhotoBytesProblem", "TradePhotoFormatProblem"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
     delete compatible.components.responses.TradeVersionError412;
     delete compatible.components.responses.TradePhotoUploadError422;
