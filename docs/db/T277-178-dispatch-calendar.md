@@ -2,8 +2,8 @@
 
 계약은 [DB.md §27](../contracts/DB.md)이다. 이 문서는 그 까닭과 시험이 옮겨 쓸 값이다. 둘이 다르면 DB.md를 따른다.
 
-- 기준 main `672e376`, 시험은 그 위에 T277-159(PR #211, `c5e8a07`)의 migration을 얹은 PostgreSQL 17.12에서 했다. 자료는 모두 합성이다.
-- 기획 근거: BR-025, DEC-049, R282, R286, R298. 개발 결정: R285, R287, R296.
+- 기준 main `3f56423`(T277-159 포함). 시험은 그 main의 migration을 올린 PostgreSQL 17.12에서 했다. 자료는 모두 합성이다.
+- 기획 근거: BR-025, DEC-049, SCN-EXC-09, R282, R286, R298. 개발 결정: R285, R287, R296.
 - "SQL 초안에서 통과한 값"은 맨 아래 초안을 격리 DB에서 돌린 결과다. migration이 아니며, 서버 코드로 확인한 값도 아니다.
 
 ## 1. 다음 발주 시각 계산 사례
@@ -203,6 +203,63 @@ T277-157이 옮긴다. "저장값"은 서버가 넣는 `confirmation_wait_until`
 | 저장 도중 발주 시각이 지남 | 41이 23514. 처음부터 다시 하면 저장되고 그 차수는 그대로 |
 | 열 둘을 더하고 `so_dispatch_slot_guard`만 바꿈(T277-195 대역) | 바꾼 때가 발주 시각보다 앞이면 지난 차수의 41도 저장, 뒤면 23514 |
 
+**거래처 상품으로 멈춘 주문**(DB.md §27.6의 조건 4번). 조건을 넣기 전에는 셋 다 다시 실렸다(10건 실패). 원인 도메인 `sale_option`은 T277-126이 만들므로 guard 한 줄을 대역으로 더하고 예외를 직접 열었다.
+
+| 순서 | 결과 |
+| --- | --- |
+| 품절, 재확인 필요, 연결 끊김인 채로 쉬는 날을 저장 | 그 주문만 실리지 않음. 담당중이어도 같음 |
+| 까닭이 풀림. 시각이 없음 / 시각을 켬 | 발주 시각 없는 할 일에 셈 / 한 번만 실림 |
+| 거래 연결이 끊겨 끝난 상품(열린 예외 없음) | 실림 |
+| 열린 차수에 든 채 품절이 됐고 그 차수를 옮김 | 새 차수에 넣지 않고 배정을 풂 |
+
+**합친 main의 새 거부**(T277-159, DB.md §24.4)
+
+| 순서 | 결과 |
+| --- | --- |
+| 자체 출고. 배정 없는 주문 가운데 둘이 `출고확인중`, `판매자전달대기`. 내 쉬는 날을 저장 | 나머지만 실리고 저장은 성공 |
+| 그 둘을 조건 없이 실음 | 23514. 조건이 없으면 저장이 통째로 거부된다 |
+| 자체 출고 차수에 든 주문의 취소가 `감지됨`. `출고확인중`으로 보냄 / 41로 옮김 | 23514 / 옮겨짐 |
+
+**발주 시각이 없어 기다리는 주문**(DB.md §27.14)
+
+| 순서 | 결과 |
+| --- | --- |
+| 초안 전 DB에 원인이 공급처인 예외 / 공급처가 대상인 홈 줄 | 23514 / 23503 |
+| 하나 남은 시각을 끔, 주문 2건 | 할 일 1건, 가장 이른 기한과 그날 15:00 |
+| 새 주문이 옴 / 기한만 바뀜 | 1건 그대로, 두 값만 다시 씀 |
+| 공급처는 켜져 있고 상품 하나만 모두 끔 | 그 상품의 주문만 셈 |
+| 만들 때 15:00이 지남 | 바로 긴급, 알림 1번 |
+| 켰다가 다시 끔 | 새 예외. 이미 알린 주문이면 알림 없음, 새 주문이 섞이면 1번 더 |
+| 긴급이 되기 전에 닫혔다가 다시 생기고 긴급이 됨 | 알림 1번 |
+| 미룬 사이 기한이 당겨짐 | `urgent_at`만 고치면 23514. `snoozed_until`도 함께 당김 |
+| 보류 → 풀림 → 매칭 해제 → 다시 연결 | 닫힘 → 열림 → 닫힘 → 열림. 매칭 해제의 전이는 아직 없어 상태를 직접 바꿈 |
+| 공급처가 등록함 / 자체 출고로 바꿈 | 닫히고 실림 |
+| 기한을 넘기는 발주 → 모두 끔 → 다시 켬 | 두 할 일이 서로 닫히고 열림. 함께 열리지 않음 |
+| 두 수집이 함께 새 주문을 넣음 | 뒤가 기다리고 1건. 공급처를 잠그지 않으면 23505 |
+
+**여러 공급처에 걸린 쉬는 날**
+
+| 순서 | 결과 |
+| --- | --- |
+| S1·S2에 걸린 쉬는 날을 S1 화면에서 지움. S1만 봄 / 걸린 곳을 모두 봄 | S2의 주문이 옛 날짜에 남음 / 둘 다 옮겨짐 |
+| 적용할 공급처를 S1·S2에서 S2·S3으로 바꿈 | 셋을 모두 봄 |
+| 두 화면에서 같은 쉬는 날을 고침 | 뒤가 거부되고 새 행은 하나 |
+| 공급처를 뺐다가 다시 넣음(두 번) | 저장. 고치기 전 초안은 23505 |
+| 끝난 쉬는 날에 공급처를 더함 | 23514. 고치기 전 초안은 저장됐다 |
+| 끝내기와 더하기를 두 세션에서, 앞뒤를 바꿔 | 끝내기가 먼저면 더하기가 거부됨. 더하기가 먼저면 끝내는 쪽이 새 대상까지 봄 |
+
+**연결된 공급처의 값을 받을 때**(DB.md §27.13). 실제 연결 표가 없어 대역으로 봤다.
+
+| 순서 | 결과 |
+| --- | --- |
+| 내 사업장의 시각이나 쉬는 날을 더함, 끔, 끝냄 | 변경 번호가 오름. 고치기 전 초안은 오르지 않았다. 이름만 고치면 그대로 |
+| 내 쉬는 날과 내 발주 시각을 두 세션이 함께 저장 | 뒤가 기다림. trigger가 일정 행을 달력보다 먼저 잠그면 40P01이라 순서를 바꿨다 |
+| 등록하지 않은 공급처 | 번호가 같다고 봄. 전 규칙(`set_by`를 보지 않음)은 늘 다르다고 봤다 |
+| 첫 등록을 받지 않았고 두 번호가 0과 0 | 다르다고 봄. 전 규칙은 같다고 봤다 |
+| 매일 16:00. 15:58에 12-31만 쉬는 날로 더하고 16:00:05에 맞춤 | 오늘 16:00 그대로. 전 규칙은 내일 16:00이었다 |
+| 같은 때 오늘이 쉬는 날이 됨 / 16:00 대신 18:00 / 모두 끔 | 내일 16:00 / 오늘 18:00 / 배정을 풂 |
+| 공급처 문맥에서 `so_lock_dispatch_calendar` / 연결 ID를 받는 함수 | 판매자의 저장과 부딪치지 않음 / 판매자의 저장을 기다림. 끝난 연결과 남의 연결은 23514 |
+
 ## 5. 할 일을 남기는 곳의 비교
 
 | | 가. 발주서마다 예외 한 행(고름) | 나. 발주서에 안 때·알린 때 |
@@ -234,13 +291,13 @@ R298 1번으로 정했다. DB.md는 언제나 `scheduled_at`의 날짜부터 센
 
 | 묶음 | 통과 | 실패 | 무엇 |
 | --- | --- | --- | --- |
-| 저장·전이·경합·할 일·snapshot | 317 | 0 | 표의 제약, 이관, 판매자 경계, 주인 셋과 정한 사람, 예정 시각, TRN-PO-41, 배정 없는 주문 싣기, 두 세션 경합, 확인 기한, 할 일, 홈 snapshot |
+| 저장·전이·경합·할 일·snapshot | 425 | 0 | 표의 제약, 이관, 판매자 경계, 주인 셋과 정한 사람, 예정 시각, TRN-PO-41, 배정 없는 주문 싣기, 두 세션 경합, 확인 기한, 할 일 둘, 홈 snapshot, 변경 번호 |
 | 계산 사례 | 44 | 0 | 1절의 1~44 |
 | DB.md §27.3의 SQL | 103 | 0 | 2절. 문서에서 읽어 실행 |
-| 되돌리기 | 18 | 0 | T277-184의 거부 11건(조건 10가지), T277-157의 거부 1건, 정상 되돌리기 뒤 구조가 전과 같음, 다시 올리기 |
+| 되돌리기 | 20 | 0 | T277-184의 거부 13건(조건 12가지), T277-157의 거부 1건, 정상 되돌리기 뒤 구조가 전과 같음, 다시 올리기 |
 | 옮기기 전 점검 | 3 | 0 | 모르는 `day_rule`에서 멈춤, 멈춘 뒤 구조가 그대로임, 고친 뒤 적용 |
 
-- 지금 있는 `db:verify` 33개를 이 초안과 T277-159를 올린 DB에서 돌렸다. 27개는 그대로 통과했다. 나머지 6개는 T277-184가 고칠 것이다. 넷은 고정값이다(migration checksum, 표 수, `so_mutation_targets` 본문 둘). 둘은 예정 시각을 바로 바꾸는 줄이 있는 공급처 양식 시험이고, 그 줄만 바꾸면 52건과 13건이 통과한다.
+- 지금 있는 `db:verify` 34개(T277-159의 새 시험 포함)를 이 초안을 올린 DB에서 돌렸다. 28개는 그대로 통과했다. 나머지 6개는 T277-184가 고칠 것이다. 넷은 고정값이다(migration checksum, 표와 권한 목록, 바뀐 함수의 허용 목록 둘에 `so_mutation_targets`와 `so_relational_guard`가 없음). 허용 목록 둘은 사본에 두 이름을 더해 통과를 확인했다. 둘은 예정 시각을 바로 바꾸는 줄이 있는 공급처 양식 시험이고, 사본에서 그 줄만 바꾸면 52건과 14건이 통과한다.
 - **서버로 옮긴 시험:** 다음 발주 계산, 그날 발주가 있는지, 발주 발생의 줄, 확인 기한에 넣는 값, 기한을 넘기는 주문, 배정 없는 주문과 영향받는 공급처를 찾는 질의는 DB 함수로 두지 않는다. 위 시험에서는 SQL로 쓴 대역이 서버 노릇을 했다. T277-183과 서버 작업이 1~4절과 DB.md §27.4·27.6·27.8의 값으로 다시 시험해야 한다. 통과한 수를 서버가 통과한 것으로 읽지 않는다.
 
 **하지 않은 것**
@@ -249,7 +306,9 @@ R298 1번으로 정했다. DB.md는 언제나 `scheduled_at`의 날짜부터 센
 - 보존 시험 묶음. 전용 DB가 필요해 우회하지 않았다. T277-184가 `pnpm --filter @sellerorder/db db:verify:retention:suite`로 돌리고, 5년 파기 뒤 `dispatch_after_due` 예외와 대상 행이 0건인지 더한다.
 - 많은 자료의 시간. T277-184가 공급처 50곳, 열린 발주서 50장, 주문 5,000건에서 잰다.
 - T277-157의 나머지 전이와 합친 시험. TRN-PO-37·38은 전이 표에만 임시로 더해 봤다. TRN-PO-40은 보지 않았다.
-- 연결된 공급처의 값을 보내고 받는 일(T277-195). 등록과 끊기는 소유자 역할의 SQL로 흉내만 냈다. 변경 번호와 알림은 보지 않았다.
+- 연결된 공급처의 값을 보내고 받는 일(T277-195). 등록과 끊기, 번호 견주기, 지난 차수의 계산, 판매자의 달력을 잠그는 함수는 대역으로만 봤다. 실제 연결 표, outbox, 공급처의 번호를 읽는 함수, 알림은 보지 않았다. T277-195의 완료 기준에 적었다(§27.13).
+- 거래처 상품 예외를 실제 연결 표로 여는 것. T277-155의 완료 기준에 적었다(§27.11).
+- 매칭 해제(TRN-ORD-35)의 실제 전이. 전이 표에 아직 없다.
 - 내 발주 시각의 "1년 안에 하루". 서버의 몫이라 DB 시험이 없다.
 - 운영 DB와 공용 개발 DB에는 접속하지 않았다.
 
@@ -270,6 +329,11 @@ DB가 대신 막아 주지 않는다.
 11. 41이 23514로 거부되면 처음부터 다시 계산한다(§27.6).
 12. 내 발주 시각을 저장할 때 1년 안에 발주하는 날이 하루는 있는지 본다(§27.2).
 13. 쓰는 값은 view로만 읽는다. `kind`와 `set_by`로 다시 가르지 않는다(§27.2).
+14. 실을 수 있는 주문의 조건은 함수 하나로 둔다. 새 주문, 다시 싣기, 새 할 일의 건수가 모두 그것을 쓴다(§27.6).
+15. 여러 공급처에 걸린 쉬는 날은 옛 대상과 새 대상을 모두 잠근다. 쉬는 날 행을 끝낸 뒤 대상을 다시 읽는다(§27.6).
+16. 하루 한 번, 발주 시각이 없는 할 일이 열린 공급처를 다시 계산한다(§27.6).
+17. 발주 시각이 없는 할 일의 알림은 "이미 알린 주문"으로 가른다. 기한을 당길 때 `snoozed_until`도 같은 UPDATE에서 당긴다(§27.14).
+18. 내 사업장 일정의 `revision`을 쓰지 않는다. DB가 올린다(§27.2).
 
 ## 9. SQL 초안
 
@@ -382,9 +446,9 @@ CREATE INDEX supplier_closed_days_active ON supplier_closed_days(seller_id) WHER
 -- "고른 공급처"만 대상 행을 가진다. 상수 열을 FK에 넣어 다른 범위의 대상 행을 막는다. 한 공급처만 뺄 때는 대상 행을 끝낸다.
 CREATE TABLE supplier_closed_day_targets(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, closed_day_id uuid NOT NULL, supplier_id uuid NOT NULL, scope text NOT NULL DEFAULT 'suppliers' CHECK (scope='suppliers'), retired_at timestamptz,
- UNIQUE(seller_id,closed_day_id,supplier_id),
  FOREIGN KEY(seller_id,closed_day_id,scope) REFERENCES supplier_closed_days(seller_id,id,scope),
  FOREIGN KEY(seller_id,supplier_id) REFERENCES suppliers(seller_id,id));
+CREATE UNIQUE INDEX supplier_closed_day_targets_once ON supplier_closed_day_targets(seller_id,closed_day_id,supplier_id) WHERE retired_at IS NULL; -- 뺐다가 다시 넣을 수 있다.
 CREATE INDEX supplier_closed_day_targets_supplier ON supplier_closed_day_targets(seller_id,supplier_id);
 DO $$ DECLARE t text; BEGIN FOREACH t IN ARRAY ARRAY['supplier_closed_days','supplier_closed_day_targets'] LOOP
  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY; ALTER TABLE %I FORCE ROW LEVEL SECURITY',t,t);
@@ -474,13 +538,15 @@ DECLARE o jsonb:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD) END; n jsonb:=to_js
   IF TG_OP='INSERT' AND NEW.supplier_id IS NOT NULL AND EXISTS(SELECT 1 FROM suppliers WHERE seller_id=NEW.seller_id AND id=NEW.supplier_id AND kind='self') THEN RAISE EXCEPTION '자체 출고는 내 발주 시각을 씀' USING ERRCODE='23514'; END IF;
   IF NEW.workplace THEN PERFORM so_lock_dispatch_calendar(true); END IF;
  ELSIF TG_TABLE_NAME='schedule_slots' THEN
+  -- 달력을 먼저 잡고 일정 행을 잡는다. 거꾸로면 번호를 올리는 쪽과 교착이 난다. 주인은 바뀌지 않으므로 먼저 읽어도 된다.
+  IF EXISTS(SELECT 1 FROM product_schedules WHERE seller_id=NEW.seller_id AND id=NEW.schedule_id AND workplace) THEN PERFORM so_lock_dispatch_calendar(true); END IF;
   SELECT * INTO h FROM product_schedules WHERE seller_id=NEW.seller_id AND id=NEW.schedule_id FOR SHARE; copied:=h.set_by='counterparty';
-  IF h.workplace THEN PERFORM so_lock_dispatch_calendar(true); END IF;
  ELSIF TG_TABLE_NAME='supplier_closed_days' THEN
   copied:=NEW.set_by='counterparty' OR o->>'set_by'='counterparty';
   IF NEW.scope<>'suppliers' THEN PERFORM so_lock_dispatch_calendar(true); END IF;
  ELSE
   SELECT * INTO c FROM supplier_closed_days WHERE seller_id=NEW.seller_id AND id=NEW.closed_day_id FOR SHARE; copied:=c.set_by='counterparty';
+  IF TG_OP='INSERT' AND c.retired_at IS NOT NULL THEN RAISE EXCEPTION '끝난 쉬는 날에 공급처를 더하지 않음' USING ERRCODE='23514'; END IF;
   IF TG_OP='INSERT' AND c.id IS NOT NULL THEN SELECT source INTO src FROM supplier_dispatch_sources WHERE seller_id=NEW.seller_id AND supplier_id=NEW.supplier_id;
    IF src<>c.set_by THEN RAISE EXCEPTION '그 공급처가 쓰는 값이 아닌 쉬는 날' USING ERRCODE='23514'; END IF;
    IF copied AND EXISTS(SELECT 1 FROM supplier_closed_day_targets WHERE seller_id=c.seller_id AND closed_day_id=c.id) THEN RAISE EXCEPTION '받아 둔 쉬는 날의 공급처는 하나' USING ERRCODE='23514'; END IF; END IF;
@@ -505,6 +571,15 @@ CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT OR UPDATE OR DELETE O
 CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT OR UPDATE OR DELETE ON schedule_slots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION so_dispatch_registered_guard();
 CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT ON supplier_closed_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.scope='workplace') EXECUTE FUNCTION so_dispatch_registered_guard();
 
+-- 내 사업장의 변경 번호. 연결된 상대에게 보내는 값(시각, 쉬는 날)이 바뀔 때마다 오른다. 이름은 보내지 않으므로 오르지 않는다.
+CREATE FUNCTION so_workplace_revision() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE o jsonb:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD)-'name'-'updated_at' END; n jsonb:=to_jsonb(NEW)-'name'-'updated_at'; BEGIN
+ IF o IS DISTINCT FROM n THEN UPDATE product_schedules SET revision=revision+1 WHERE seller_id=NEW.seller_id AND workplace AND CASE TG_TABLE_NAME WHEN 'schedule_slots' THEN id=(n->>'schedule_id')::uuid ELSE n->>'scope'='workplace' END; END IF;
+ RETURN NULL;
+END $$;
+CREATE TRIGGER workplace_revision AFTER INSERT OR UPDATE ON schedule_slots FOR EACH ROW EXECUTE FUNCTION so_workplace_revision();
+CREATE TRIGGER workplace_revision AFTER INSERT OR UPDATE ON supplier_closed_days FOR EACH ROW EXECUTE FUNCTION so_workplace_revision();
+
 -- 10. 전이 표와 판 전파. 본 migration에서는 함수 전체를 다시 쓴다. 초안은 한 곳만 바꾼다.
 DO $$ DECLARE s text; n text; BEGIN
  s:=pg_get_functiondef('so_transition_rules()'::regprocedure);
@@ -527,7 +602,16 @@ DO $$ DECLARE s text; n text; BEGIN
  s:=pg_get_functiondef('so_read_snapshot_guard()'::regprocedure);
  n:=replace(s,'   IF ex.kind=''collection_delayed'' AND','   IF ex.kind=''dispatch_after_due'' AND ROW(NEW.target_kind,NEW.target_id,NEW.category,NEW.urgent) IS DISTINCT FROM ROW(''batch''::text,ex.cause_id,''발주·상품''::text,true) THEN RAISE EXCEPTION ''발송 기한 할 일의 발주서 대상 불일치'' USING ERRCODE=''23514''; END IF;'||chr(10)||'   IF ex.kind=''collection_delayed'' AND'); ASSERT n<>s; EXECUTE n;
 END $$;
-DO $$ DECLARE f regprocedure; BEGIN FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname = ANY(ARRAY['so_lock_dispatch_calendar','so_dispatch_slot_guard','so_schedule_cancel_guard','so_dispatch_wait_guard','so_supplier_calendar_lock','so_dispatch_owner_guard','so_dispatch_registered_guard']) LOOP
+-- 12. "발주 시각이 없어 기다리는 주문". 예외의 원인과 홈 줄의 대상에 공급처를 더한다. 긴급은 강제하지 않는다.
+ALTER TABLE read_snapshot_tasks DROP CONSTRAINT read_snapshot_tasks_target_kind_check, ADD CONSTRAINT read_snapshot_tasks_target_kind_check CHECK (target_kind IN ('mapping_group','order_item','batch','claim','connection','device','collection_scope','operation_scope','product','sale_option','supplier'));
+DO $$ DECLARE s text; n text; BEGIN
+ s:=pg_get_functiondef('so_relational_guard()'::regprocedure);
+ n:=replace(s,'WHEN ''order_item'' THEN ''order_items'' END;','WHEN ''order_item'' THEN ''order_items'' WHEN ''supplier'' THEN ''suppliers'' END;'); ASSERT n<>s; EXECUTE n;
+ s:=pg_get_functiondef('so_read_snapshot_guard()'::regprocedure);
+ n:=replace(s,'WHEN ''sale_option'' THEN ''sale_options'' ELSE','WHEN ''sale_option'' THEN ''sale_options'' WHEN ''supplier'' THEN ''suppliers'' ELSE'); ASSERT n<>s; s:=n;
+ n:=replace(s,'   IF ex.kind=''collection_delayed'' AND','   IF ex.kind=''dispatch_time_missing'' AND ROW(NEW.target_kind,NEW.target_id,NEW.category) IS DISTINCT FROM ROW(''supplier''::text,ex.cause_id,''발주·상품''::text) THEN RAISE EXCEPTION ''발주 시각이 없는 할 일의 공급처 대상 불일치'' USING ERRCODE=''23514''; END IF;'||chr(10)||'   IF ex.kind=''collection_delayed'' AND'); ASSERT n<>s; EXECUTE n;
+END $$;
+DO $$ DECLARE f regprocedure; BEGIN FOR f IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname = ANY(ARRAY['so_lock_dispatch_calendar','so_dispatch_slot_guard','so_schedule_cancel_guard','so_dispatch_wait_guard','so_supplier_calendar_lock','so_dispatch_owner_guard','so_dispatch_registered_guard','so_workplace_revision']) LOOP
  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f); EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sellerorder_app',f); END LOOP; END $$;
 COMMIT;
 ```
@@ -562,7 +646,7 @@ COMMIT;
 BEGIN;
 SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
-LOCK TABLE product_schedules,schedule_slots,schedule_occurrences,supplier_closed_days,supplier_closed_day_targets,purchase_orders,order_items,exceptions IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE product_schedules,schedule_slots,schedule_occurrences,supplier_closed_days,supplier_closed_day_targets,purchase_orders,order_items,exceptions,read_snapshot_tasks IN SHARE ROW EXCLUSIVE MODE;
 DO $$ DECLARE r text; BEGIN
  SELECT string_agg(x.why,', ') INTO r FROM (VALUES
   ('내 발주 시각',EXISTS(SELECT 1 FROM product_schedules WHERE workplace)),
@@ -574,10 +658,12 @@ DO $$ DECLARE r text; BEGIN
   ('일정 변경으로 비운 발주서',EXISTS(SELECT 1 FROM purchase_orders WHERE slot_released)),
   ('미리 보낸 발주서',EXISTS(SELECT 1 FROM purchase_orders WHERE advanced_from_at IS NOT NULL)),
   ('기다리기로 고른 주문',EXISTS(SELECT 1 FROM order_items WHERE dispatch_wait_chosen_at IS NOT NULL)),
-  ('열린 발송 기한 할 일',EXISTS(SELECT 1 FROM exceptions WHERE kind='dispatch_after_due' AND state NOT IN ('해결됨','자동해소됨')))) x(why,found) WHERE x.found;
+  ('열린 발송 기한 할 일',EXISTS(SELECT 1 FROM exceptions WHERE kind='dispatch_after_due' AND state NOT IN ('해결됨','자동해소됨'))),
+  ('열린 발주 시각 할 일',EXISTS(SELECT 1 FROM exceptions WHERE kind='dispatch_time_missing' AND state NOT IN ('해결됨','자동해소됨'))),
+  ('공급처를 가리키는 홈 줄(만료되면 지워짐)',EXISTS(SELECT 1 FROM read_snapshot_tasks WHERE target_kind='supplier'))) x(why,found) WHERE x.found;
  IF r IS NOT NULL THEN RAISE EXCEPTION '되돌릴 수 없는 자료: %',r USING ERRCODE='55000'; END IF;
 END $$;
-DROP TRIGGER dispatch_registered ON product_schedules; DROP TRIGGER dispatch_registered ON schedule_slots; DROP TRIGGER a_dispatch_owner ON product_schedules; DROP TRIGGER a_dispatch_owner ON schedule_slots;
+DROP TRIGGER workplace_revision ON schedule_slots; DROP TRIGGER dispatch_registered ON product_schedules; DROP TRIGGER dispatch_registered ON schedule_slots; DROP TRIGGER a_dispatch_owner ON product_schedules; DROP TRIGGER a_dispatch_owner ON schedule_slots;
 DROP TRIGGER z_mutation_propagate ON product_schedules; CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON product_schedules FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('enabled,timezone,product_id');
 DROP TRIGGER z_mutation_propagate ON supplier_closed_day_targets; DROP TRIGGER z_mutation_propagate ON supplier_closed_days; DROP TRIGGER z_mutation_propagate ON schedule_slots;
 DO $$ DECLARE s text; n text; BEGIN
@@ -587,9 +673,13 @@ DO $$ DECLARE s text; n text; BEGIN
  n:=regexp_replace(s,'   SELECT coalesce\(array_agg\(x\.id\),''\{\}''\) INTO sup FROM product_schedules h .*?( WHEN ''order_items'' THEN)','\1'); ASSERT n<>s; EXECUTE n;
 END $$;
 DO $$ DECLARE s text:=pg_get_functiondef('so_read_snapshot_guard()'::regprocedure); n text; BEGIN
- n:=regexp_replace(s,'   IF ex\.kind=''dispatch_after_due''[^\n]*\n',''); ASSERT n<>s; EXECUTE n;
+ n:=regexp_replace(s,'   IF ex\.kind=''dispatch_after_due''[^\n]*\n',''); ASSERT n<>s; s:=n;
+ n:=regexp_replace(s,'   IF ex\.kind=''dispatch_time_missing''[^\n]*\n',''); ASSERT n<>s; s:=n;
+ n:=replace(s,' WHEN ''supplier'' THEN ''suppliers''',''); ASSERT n<>s; EXECUTE n;
+ s:=pg_get_functiondef('so_relational_guard()'::regprocedure); n:=replace(s,' WHEN ''supplier'' THEN ''suppliers''',''); ASSERT n<>s; EXECUTE n;
  s:=pg_get_functiondef('so_self_dispatch_guard()'::regprocedure); n:=replace(s,' AND NOT (pair=''차수열림→취소됨'' AND NEW.slot_released)',''); ASSERT n<>s; EXECUTE n;
 END $$;
+ALTER TABLE read_snapshot_tasks DROP CONSTRAINT read_snapshot_tasks_target_kind_check, ADD CONSTRAINT read_snapshot_tasks_target_kind_check CHECK (target_kind IN ('mapping_group','order_item','batch','claim','connection','device','collection_scope','operation_scope','product','sale_option'));
 DROP TRIGGER a_dispatch_calendar ON suppliers; DROP FUNCTION so_supplier_calendar_lock(); DROP FUNCTION so_lock_dispatch_calendar(boolean);
 DROP TRIGGER dispatch_wait_insert ON order_items; DROP TRIGGER dispatch_wait_update ON order_items; DROP FUNCTION so_dispatch_wait_guard(); ALTER TABLE order_items DROP COLUMN dispatch_wait_chosen_at;
 DROP TRIGGER schedule_cancel_event ON state_events; DROP TRIGGER schedule_cancel_batch ON purchase_orders; DROP TRIGGER dispatch_slot ON purchase_orders; DROP FUNCTION so_schedule_cancel_guard(); DROP FUNCTION so_dispatch_slot_guard();
@@ -597,7 +687,7 @@ DROP INDEX purchase_orders_slot_once;
 ALTER TABLE purchase_orders DROP COLUMN slot_released, DROP COLUMN advanced_from_at, ADD CONSTRAINT purchase_orders_seller_id_supplier_id_scheduled_at_key UNIQUE(seller_id,supplier_id,scheduled_at);
 DROP INDEX schedule_occurrences_daily_once;
 ALTER TABLE schedule_occurrences DROP COLUMN kind, ALTER COLUMN schedule_id SET NOT NULL, ALTER COLUMN slot_id SET NOT NULL, ADD CONSTRAINT schedule_occurrences_check CHECK (collect_at=scheduled_at-interval '45 minutes');
-DROP VIEW supplier_dispatch_closed_days; DROP VIEW supplier_dispatch_sources; DROP TABLE supplier_closed_day_targets; DROP TABLE supplier_closed_days; DROP FUNCTION so_dispatch_registered_guard(); DROP FUNCTION so_dispatch_owner_guard();
+DROP VIEW supplier_dispatch_closed_days; DROP VIEW supplier_dispatch_sources; DROP TABLE supplier_closed_day_targets; DROP TABLE supplier_closed_days; DROP FUNCTION so_workplace_revision(); DROP FUNCTION so_dispatch_registered_guard(); DROP FUNCTION so_dispatch_owner_guard();
 DROP INDEX schedule_slots_line_once;
 ALTER TABLE schedule_slots DROP COLUMN weekdays, DROP COLUMN enabled, DROP COLUMN retired_at, DROP CONSTRAINT schedule_slots_minute, ADD COLUMN day_rule text;
 ALTER TABLE schedule_slots DISABLE TRIGGER USER; UPDATE schedule_slots SET day_rule='daily'; ALTER TABLE schedule_slots ENABLE TRIGGER USER;
