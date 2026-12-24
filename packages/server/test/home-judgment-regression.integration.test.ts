@@ -38,8 +38,9 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
     await inTenant(tx, principal.sellerId, principal.actor, async context => {
       const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts);
       expect(home.tasks.filter(t => t.exceptions.includes(multi)).map(t => [t.target, t.action]).sort()).toEqual(items.slice(0, 2).map(id => [id, "tracking_input"]).sort());
-      expect(home.tasks.some(t => t.exceptions.includes(retired))).toBe(false);
-      expect(home.gaps.some(g => g.exceptionId === retired)).toBe(true);
+      // 주문이 걸린 할 일은 옵션을 보관한 뒤에도 센다(SCR-01 "보관한 상품").
+      expect(home.tasks.filter(t => t.exceptions.includes(retired)).map(t => [t.target, t.action])).toEqual([[items[2], "template_input"]]);
+      expect(home.gaps.some(g => g.exceptionId === retired)).toBe(false);
       expect(home.tasks.some(t => t.exceptions.includes(endedOnly))).toBe(false);
       expect(home.gaps.some(g => g.exceptionId === endedOnly)).toBe(true);
     });
@@ -51,7 +52,7 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
   expect(multiRows).toHaveLength(2);
   expect(multiRows.map((row: { affectedCount: number }) => row.affectedCount)).toEqual([2, 2]);
   expect(multiRows.map((row: { state: string }) => row.state)).toEqual(["담당중", "담당중"]);
-  expect(result.items.map((row: { state: string }) => row.state)).toEqual(["담당중", "담당중", "미룸"]);
+  expect(result.items.map((row: { state: string }) => row.state)).toEqual(["열림", "담당중", "담당중", "미룸"]);
   const reads = new ReadProvider(), load = vi.spyOn(reads.home, "load");
   const countedHttp = await readProviderHttp(pg, reads);
   try {

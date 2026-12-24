@@ -121,8 +121,8 @@ describe("옵션이 없는 주문의 클레임", () => {
       await move(o, run, "TRN-ORD-02");
     });
     const comparable = (value: Awaited<ReturnType<typeof home>>) => ({
-      tasks: value.tasks.items.map(({ id: _id, ...task }) => task).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
-      rows: value.rows.items.map(({ id: _id, taskId: _task, ...row }) => row),
+      tasks: value.tasks.items.map(task => ({ ...task, id: null })).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
+      rows: value.rows.items.map(row => ({ ...row, id: null, taskId: null })),
       pending: { ...value.summary.pendingDispatch, asOf: null },
     });
     const before = await home(o);
