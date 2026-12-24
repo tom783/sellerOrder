@@ -54,6 +54,14 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
   });
   for (const entry of baseline.baseline) it(`고정 d69b546의 ${entry.operationId ?? entry.schema}를 그대로 보존한다`, () => {
     const value = structuredClone(entry.schema ? api.components.schemas[entry.schema] : api.paths[entry.path!][entry.method!]);
+    if (entry.schema === "Listing") {
+      expect(value.properties.nextDispatch.$ref).toBe("#/components/schemas/NextDispatch");
+      delete value.properties.nextDispatch;
+      expect(value.allOf).toHaveLength(2);
+      delete value.allOf;
+      expect(value.properties.nextDispatchAt["x-db-source"]).toContain("공급처 일정");
+      value.properties.nextDispatchAt = JSON.parse(readFileSync(new URL("./fixtures/dispatch-next-legacy.json", import.meta.url), "utf8")).ListingNextDispatchAt;
+    }
     // R321의 명시적 추가분만 투영하고 기존 쓰기 계약은 고정 해시로 계속 보호한다.
     if (["updateMapping", "unlinkMapping"].includes(entry.operationId ?? "")) {
       expect(value.responses["409"].$ref).toBe("#/components/responses/DispatchChangeConflict409");
@@ -61,6 +69,7 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
       delete value["x-dispatch-in-progress"];
       delete value["x-r321-guard"];
       delete value["x-supplier-change-boundary"];
+      delete value["x-supplier-change-transitions"];
     }
     if (entry.operationId === "savePreparationRows") {
       expect(value.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchPreparationRowReceipt");
@@ -69,6 +78,7 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
       delete value["x-dispatch-in-progress-row"];
       delete value["x-r321-guard"];
       delete value["x-supplier-change-boundary"];
+      delete value["x-supplier-change-transitions"];
     }
     expect(createHash("sha256").update(JSON.stringify(value)).digest("hex")).toBe(entry.sha256);
     expect(baseline.sourceCommit).toBe("d69b546ed308a16971b23157eb55e3fcb0a13b90");

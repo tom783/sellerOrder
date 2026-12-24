@@ -16,13 +16,34 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const currentOperation = source.paths["/home/tasks"].get;
   // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
   const previous = structuredClone(source.components.schemas);
+  const legacyNext = JSON.parse(readFileSync(new URL("./dispatch-next-legacy.json", import.meta.url), "utf8"));
+  deepStrictEqual(legacyNext.source, "3851a4127ed8648b85058fbbcb1ec8d802e04240");
+  deepStrictEqual(previous.NextDispatch.properties.state.enum, ["scheduled", "none", "unknown"]);
+  deepStrictEqual(previous.NextDispatch.properties.reason.enum, ["no_enabled_time", "none_within_year"]);
+  previous.NextDispatch = legacyNext.NextDispatch;
+  deepStrictEqual(previous.Product.properties.supplierChangeResult.anyOf, [{ $ref: "#/components/schemas/DispatchSupplierChangeResult" }, { type: "null" }]);
+  deepStrictEqual(previous.SalesOption.properties.supplierChangeResult.anyOf, [{ $ref: "#/components/schemas/DispatchSupplierChangeResult" }, { type: "null" }]);
+  deepStrictEqual(previous.Product.properties.nextDispatch.description.includes("공급처 일정"), true);
+  previous.Product.properties.nextDispatch.description = dispatchApproved.schemas.Product.properties.nextDispatch.description;
+  deepStrictEqual(previous.Listing.properties.nextDispatchAt["x-db-source"].includes("공급처 일정"), true);
+  previous.Listing.properties.nextDispatchAt = legacyNext.ListingNextDispatchAt;
+  delete previous.Product.properties.supplierChangeResult;
+  delete previous.SalesOption.properties.supplierChangeResult;
+  deepStrictEqual(previous.Listing.properties.nextDispatch.$ref, "#/components/schemas/NextDispatch");
+  delete previous.Listing.properties.nextDispatch;
+  deepStrictEqual(previous.Listing.allOf.length, 2);
+  delete previous.Listing.allOf;
   deepStrictEqual(previous.HomeSummary.properties.todoBreakdown.$ref, "#/components/schemas/HomeTodoBreakdown");
   deepStrictEqual(previous.HomeSummary.properties.remainingTodoBreakdown.$ref, "#/components/schemas/HomeTodoBreakdown");
   deepStrictEqual(previous.HomeSummary.dependentRequired, { todoBreakdown: ["remainingTodoBreakdown"], remainingTodoBreakdown: ["todoBreakdown"] });
   delete previous.HomeSummary.dependentRequired;
   delete previous.HomeSummary.properties.remainingTodoBreakdown;
   for (const clause of previous.HomeSummary.allOf) for (const branch of [clause.then, clause.else]) {
-    if (branch?.properties?.todoBreakdown) { delete branch.properties.todoBreakdown; delete branch.properties.remainingTodoBreakdown; }
+    if (branch?.properties?.todoBreakdown) {
+      const expected = clause.then === branch ? "known" : "uncollected";
+      for (const name of ["todoBreakdown", "remainingTodoBreakdown"]) for (const key of ["product", "dispatch", "connection"]) deepStrictEqual(branch.properties[name].properties[key].properties.state.const, expected);
+      delete branch.properties.todoBreakdown; delete branch.properties.remainingTodoBreakdown;
+    }
   }
   delete previous.HomeSummary.properties.todoBreakdown;
   deepStrictEqual(previous.HomeDispatchRow.properties.dispatchAttention, { $ref: "#/components/schemas/DispatchAttention" });
@@ -34,6 +55,12 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   kinds.splice(-2);
   const additions = previous.HomeTask.allOf.splice(0, 2);
   deepStrictEqual(additions.map((item: { if: { properties: { taskKind: { const: string } } } }) => item.if.properties.taskKind.const), ["dispatch_after_due", "dispatch_time_missing"]);
+  deepStrictEqual(additions[0].then.properties.urgent.const, true);
+  deepStrictEqual(additions[0].then.properties.group.const, "shipping_deadline");
+  deepStrictEqual(additions[0].then.properties.affectedCount.minimum, 1);
+  deepStrictEqual(additions[0].then.properties.target.properties.kind.const, "batch");
+  deepStrictEqual(additions[1].then.properties.affectedCount.minimum, 1);
+  deepStrictEqual(additions[1].then.properties.target.properties.kind.const, "supplier");
   const targets = previous.HomeTaskTarget.properties.kind.enum as string[];
   deepStrictEqual(targets.pop(), "supplier");
   for (const name of Object.keys(dispatchApproved.schemas)) deepStrictEqual(previous[name], dispatchApproved.schemas[name], name);
@@ -47,9 +74,13 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const api = structuredClone(source);
   api.components.schemas = previous;
   const schemas = api.components.schemas;
+  deepStrictEqual(api["x-work-read-contract"].nextDispatch.schedule, "option_override_else_product_else_supplier");
+  deepStrictEqual(api["x-work-read-contract"].nextDispatch.occurrence, "supplier_calendar_closed_days_common_function");
+  api["x-work-read-contract"].nextDispatch.schedule = "option_override_else_product_default";
+  api["x-work-read-contract"].nextDispatch.occurrence = "current_enabled_schedule_revision_scheduled_at_gte_asOf_min";
   // 새 발주 일정 계약의 추가 경로와 스키마를 투영에서만 제외한다. 실제 모양은 전용 계약 시험이 검증한다.
   for (const path of ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"]) delete api.paths[path];
-  for (const name of ["DispatchMovedRowResult", "DispatchWorkplaceValidationProblem", "DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangeCommit", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  for (const name of ["ProductFulfillmentWriteResult", "OptionFulfillmentWriteResult", "DispatchPreparedRowResult", "DispatchComputedNextOccurrence", "DispatchSupplierCalendarChange", "DispatchSupplierCalendarRead", "DispatchMovedRowResult", "DispatchWorkplaceValidationProblem", "DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangeCommit", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
   delete api["x-dispatch-supplier-change-contract"];
   delete api.components.responses.DispatchChangeConflict409;
   delete api.components.responses.DispatchCalendarValidation422;
@@ -60,14 +91,20 @@ export function projectHome116(source: ReturnType<typeof parse>) {
       delete op["x-dispatch-in-progress"];
       delete op["x-r321-guard"];
       delete op["x-supplier-change-boundary"];
+      delete op["x-supplier-change-transitions"];
     }
   }
   api.paths["/mappings/bulk"].post.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
   delete api.paths["/mappings/bulk"].post["x-dispatch-in-progress-row"];
   delete api.paths["/mappings/bulk"].post["x-r321-guard"];
   delete api.paths["/mappings/bulk"].post["x-supplier-change-boundary"];
+  delete api.paths["/mappings/bulk"].post["x-supplier-change-transitions"];
   delete api.paths["/mappings/bulk"].post.requestBody.content["application/json"].schema.properties.rows.items.properties.supplierChangePreviewToken;
+  deepStrictEqual(source.components.schemas.Batch.properties.originalScheduledAt, { type: ["string", "null"], format: "date-time", pattern: "Z$", description: "미래 발주를 미리 보낸 때 원래 예정 시각." });
   delete schemas.Batch.properties.originalScheduledAt;
+  api.paths["/products/{productId}/fulfillment"].put.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/Product" };
+  api.paths["/sales-options/{salesOptionId}/fulfillment"].put.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/SalesOption" };
+  delete api.paths["/batches/{batchId}/handoff-file"].post["x-future-batch-guard"];
   // 승인된 DEC-046 부분만 분리하고 남은 기존 구조의 변경은 그대로 검출한다.
   delete schemas.Product.properties.pendingDispatch;
   delete schemas.ProductPage.properties.dispatchGroups;

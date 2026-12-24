@@ -314,7 +314,7 @@ export interface components {
             urgentCount: number;
             revenue: components["schemas"]["Revenue"];
             fulfillment: components["schemas"]["FulfillmentSettings"];
-            /** @description getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다. */
+            /** @description 공급처 일정·쉬는 날과 상품·옵션 상속을 적용한 상품 전체 다음 발주. 미확인은 unknown이며 판매·차수 페이지의 MIN으로 대체하지 않는다. */
             nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description homeFilter=today_dispatch에서 필수. 다른 상품 읽기에는 제공하지 않는다. */
             pendingDispatch?: components["schemas"]["HomePendingProduct"];
@@ -414,7 +414,7 @@ export interface components {
             at: string | null;
             /** Format: date-time */
             asOf: string;
-        } & unknown;
+        } & (unknown & unknown);
         /** @description 미발송 오늘 이하 차수의 상품별 고유 상품주문 수. 여러 묶음에 들면 overdue, today, automatic 순으로 먼저 해당하는 한 묶음만 반환한다. 보관 상품도 포함한다. */
         HomePendingProduct: {
             /** @enum {string} */
@@ -915,7 +915,7 @@ export interface components {
             nextDispatchAt: string | null;
             suggestions: components["schemas"]["MappingSuggestion"][];
             externalUrl: string | null;
-        };
+        } & (unknown & unknown);
         /** @enum {string} */
         MapState: "발견됨" | "제안있음" | "연결됨" | "재확인필요";
         MappingSuggestion: {
@@ -1308,11 +1308,12 @@ export interface components {
             /** @enum {string} */
             urgentReason: "shipping_deadline" | "dispatch_schedule" | "none";
             earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
+            unwaitedLateOrderCount: number;
             lateOrderCount: number;
             canWait: boolean;
             /** Format: date-time */
             urgentAgainAt: string | null;
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         DispatchDeadline: {
             /** @enum {string} */
             precision: "date" | "datetime";

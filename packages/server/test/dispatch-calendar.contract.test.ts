@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { homeTaskPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 import { known, uncollected } from "./fixtures/work-read.ts";
+import { nextDispatch as calculateNext, earliestNewGap, type Calendar } from "../src/dispatch-calendar.ts";
 import { summary, partialSummary } from "./fixtures/home-filter.ts";
 import type { components, operations } from "../../../apps/web/app/_shell/dispatch-api.generated.ts";
 
@@ -21,7 +22,7 @@ function check(name: string, value: unknown, valid = true) {
 type Schemas = components["schemas"];
 const asOf = "2026-12-24T00:00:00Z";
 const next: Schemas["DispatchComputedNextOccurrence"] = { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf };
-const noSlot: Schemas["DispatchNextOccurrence"] = { state: "no_enabled_time", at: null, asOf };
+const noSlot: Schemas["DispatchComputedNextOccurrence"] = { state: "no_enabled_time", at: null, asOf };
 const target: Schemas["DispatchCalendarTarget"] = { kind: "supplier", id: "supplier-1" };
 
 describe("발주 일정 공개 계약", () => {
@@ -75,10 +76,12 @@ describe("발주 일정 공개 계약", () => {
     expect(api.paths["/dispatch-supplier-change/preview"].post.operationId).toBe(operation);
   });
   it("발송 기한의 날짜와 시각 정밀도 및 기다리기 가능 상태를 구분한다", () => {
-    const attention: Schemas["DispatchAttention"] = { taskKind: "dispatch_after_due", scheduledAt: next.at!, urgentReason: "shipping_deadline", earliestDeadline: { precision: "date", date: "2026-12-25", at: null }, lateOrderCount: 2, canWait: true, urgentAgainAt: "2026-12-25T05:30:00Z" };
+    const attention: Schemas["DispatchAttention"] = { taskKind: "dispatch_after_due", scheduledAt: next.at!, urgentReason: "shipping_deadline", earliestDeadline: { precision: "date", date: "2026-12-25", at: null }, lateOrderCount: 2, unwaitedLateOrderCount: 1, canWait: true, urgentAgainAt: "2026-12-25T05:30:00Z" };
     check("DispatchAttention", attention);
     check("DispatchAttention", { ...attention, earliestDeadline: null }, false);
     check("DispatchAttention", { ...attention, urgentAgainAt: null });
+    check("DispatchAttention", { ...attention, unwaitedLateOrderCount: 0, lateOrderCount: 0, canWait: false, urgentReason: "none", earliestDeadline: null });
+    check("DispatchAttention", { ...attention, unwaitedLateOrderCount: 0, lateOrderCount: 2 }, false);
     check("DispatchDeadline", { precision: "datetime", date: "2026-12-25", at: "2026-12-25T03:00:00Z" });
     check("DispatchDeadline", { precision: "date", date: "2026-12-25", at: "2026-12-25T03:00:00Z" }, false);
   });
@@ -96,7 +99,7 @@ describe("발주 일정 공개 계약", () => {
     expect(api.components.schemas.HomeTaskTarget.properties.kind.enum).toContain("supplier");
   });
   it("보낼 발주 줄에는 같은 발주서의 기한 초과 정보가 붙고 필수 예정 시각을 보존한다", () => {
-    const attention = { taskKind: "dispatch_after_due", scheduledAt: next.at, urgentReason: "shipping_deadline", earliestDeadline: { precision: "date", date: "2026-12-25", at: null }, lateOrderCount: 2, canWait: true, urgentAgainAt: "2026-12-25T05:30:00Z" };
+    const attention = { taskKind: "dispatch_after_due", scheduledAt: next.at, urgentReason: "shipping_deadline", earliestDeadline: { precision: "date", date: "2026-12-25", at: null }, lateOrderCount: 2, unwaitedLateOrderCount: 1, canWait: true, urgentAgainAt: "2026-12-25T05:30:00Z" };
     const row = { id: "b1", supplierId: "s1", supplierName: "농장", scheduledAt: next.at, deliveredAt: null, mode: "review", route: "manual", fileReceived: null, daysOverdue: null, group: "future", includedOrderCount: 2, productPreview: null, dispatchAttention: attention };
     check("HomeDispatchRow", row);
     check("HomeDispatchRow", { ...row, dispatchAttention: { ...attention, scheduledAt: null } }, false);
@@ -123,7 +126,7 @@ describe("발주 일정 공개 계약", () => {
     expect(docs).toContain("미리보기 뒤 주문이 늘어도");
     expect(docs).toContain("R321");
     expect(docs).toContain("R316");
-    for (const [path, method] of [["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/listings/{listingId}/mapping", "put"], ["/listings/{listingId}/mapping", "delete"], ["/mappings/bulk", "post"]] as const) expect(api.paths[path][method]["x-supplier-change-boundary"]).toContain("previewDispatchSupplierChange");
+    for (const [path, method] of [["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/mappings/bulk", "post"]] as const) expect(api.paths[path][method]["x-supplier-change-boundary"]).toContain("previewDispatchSupplierChange");
     expect(api.paths["/products/{productId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/ProductFulfillmentWriteResult");
     expect(api.paths["/sales-options/{salesOptionId}/fulfillment"].put.responses[200].content["application/json"].schema.$ref).toBe("#/components/schemas/OptionFulfillmentWriteResult");
   });
@@ -192,6 +195,11 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchCalendarPreview", { ...base, noOrderPeriod: { startsOn: "2027-12-20", endsOn: null } });
     const noDay = { state: "none_within_year", at: null, asOf };
     check("DispatchCalendarPreview", { ...base, after: noDay, noOrderPeriod: null });
+    const original: Calendar = {supplier: {kind: "set", slots: [{weekday: 1, minute: 600}]}, product: {kind: "same"}, closed: []};
+    const changed: Calendar = { ...original, closed: [{kind: "range", from: "2026-12-22", to: "2027-12-21"}] };
+    const now = new Date("2026-12-21T02:00:00Z");
+    expect(calculateNext(changed, now, now)).toEqual({kind: "none-within-year"});
+    expect(earliestNewGap(original, changed, now)).toEqual({from: "2026-12-22", to: null});
     // 월요일 10시 발주가 11시에 이미 지났고 화요일부터 1년 쉬면 발주일과 다음 시각은 다르다.
     const monday = "2026-12-21T02:00:00Z";
     check("DispatchCalendarPreview", { ...base, asOf: monday, after: { state: "none_within_year", at: null, asOf: monday }, noOrderPeriod: { startsOn: "2026-12-22", endsOn: null } });
@@ -212,6 +220,67 @@ describe("발주 일정 공개 계약", () => {
     expect(validate({ ...base, code: "BUSINESS_NAME_REQUIRED" })).toBe(true);
     expect(validate({ ...reason("WORKPLACE_LAST_ENABLED_TIME"), code: "BUSINESS_NAME_REQUIRED" })).toBe(false);
     for (const path of ["/dispatch-calendar/preview", "/dispatch-calendar/save"]) expect(api.paths[path].post.responses[422].$ref).toBe("#/components/responses/DispatchCalendarValidation422");
+  });
+
+  it("R333 직접 정하는 공급처 전체·시각 상속·CSRF·계산 실패를 구분한다", () => {
+    const all = { kind: "all_suppliers", id: null };
+    check("DispatchCalendarTarget", all);
+    check("DispatchCalendarTarget", { ...all, id: "supplier" }, false);
+    const allRead = { target: all, revision: 1, calendarVersion: "v1", source: "seller", editable: true, mode: "aggregate", slots: [], closedDays: [], nextDispatch: null, timezone: "Asia/Seoul", separatelyScheduledProductCount: 2, supplierCalendars: [{supplierId: "s1", revision: 1, nextDispatch: next}] };
+    check("DispatchCalendarRead", allRead);
+    const noVersion = { ...allRead } as Record<string, unknown>; delete noVersion.calendarVersion;
+    check("DispatchCalendarRead", noVersion, false);
+    check("DispatchCalendarRead", { ...allRead, nextDispatch: next }, false);
+    const allPreview = { target: all, asOf, before: null, after: null, movedBatches: [], movedOrderCount: 0, lateOrderCount: 0, waitingOrderCount: 0, affectedSupplierCount: 1, otherSupplierMovedOrderCount: 0, noOrderPeriod: null, connectedCounterpartyCount: null, supplierChanges: [{supplierId: "s1", before: next, after: noSlot}] };
+    check("DispatchCalendarPreview", allPreview);
+    check("DispatchCalendarPreview", { ...allPreview, supplierChanges: [{supplierId: "s1", before: next, after: {state:"unknown",at:null,asOf}}] }, false);
+    check("DispatchCalendarSaveResult", {calendar: allRead, actualMovedOrderCount: 0, movedBatches: [], savedPart: "requested"});
+    const mutation = { target: all, expectedRevision: null, calendarVersion: "v1", intent: "closed_days_only", mode: "unchanged", slots: [], closedDayChanges: [{ action: "create", id: null, name: null, scope: "all_suppliers", supplierIds: [], rule: {kind: "month_day", day: 1} }] };
+    check("DispatchCalendarMutation", mutation);
+    check("DispatchCalendarMutation", { ...mutation, expectedRevision: 1 }, false);
+    check("DispatchCalendarMutation", { ...mutation, closedDayChanges: [] }, false);
+    check("DispatchCalendarMutation", { ...mutation, target: { kind: "sales_option", id: "o1" }, mode: "inherit_supplier", closedDayChanges: [] }, false);
+    for (const path of ["/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview"]) expect(api.paths[path].post.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+    for (const path of ["/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview"]) expect(api.paths[path].post.responses[503].$ref).toBe("#/components/responses/Error503");
+    expect(api.paths["/dispatch-calendar/save"].post.parameters.some((p: { $ref?: string }) => p.$ref === "#/components/parameters/IdempotencyKey")).toBe(true);
+    expect(api.paths["/batches/{batchId}/dispatch-wait"].post.parameters.some((p: { $ref?: string }) => p.$ref === "#/components/parameters/ExpectedRevision")).toBe(true);
+    check("DispatchComputedNextOccurrence", { state: "unknown", at: null, asOf }, false);
+    check("DispatchNextOccurrence", { state: "unknown", at: null, asOf });
+    check("NextDispatch", { state: "unknown", at: null, asOf });
+    check("NextDispatch", { state: "unknown", at: null, asOf, reason: "none_within_year" }, false);
+    check("NextDispatch", { state: "none", at: null, asOf, reason: "none_within_year" });
+    for (const weekdays of [[0], [8]]) check("DispatchTimeSlot", {localTime: "10:00", weekdays, enabled: true}, false);
+  });
+
+  it("R333 저장 결과, 실제 이동, 계산 실패와 원본 시각을 구분한다", () => {
+    const actual = { actualMovedOrderCount: 9, nextDispatch: next, retainedOrderCount: 3 };
+    check("DispatchSupplierChangeResult", actual);
+    const missingCount = { ...actual } as Record<string, unknown>; delete missingCount.actualMovedOrderCount;
+    check("DispatchSupplierChangeResult", missingCount, false);
+    check("DispatchSupplierChangeResult", { ...actual, nextDispatch: {state: "unknown", at: null, asOf} }, false);
+    const row = { rowId: "o1", outcome: "accepted", revision: 4, code: null, errors: [], supplierChangeResult: actual };
+    check("DispatchPreparedRowResult", row);
+    check("DispatchPreparedRowResult", { ...row, supplierChangeResult: null });
+    const missing = { ...row } as Record<string, unknown>; delete missing.supplierChangeResult;
+    check("DispatchPreparedRowResult", missing, false);
+    const batch = { batchId: "b1", originalScheduledAt: "2026-12-25T07:00:00Z", orderCount: 1, nextDispatch: next };
+    check("DispatchMovedBatch", batch);
+    const absent = { ...batch } as Record<string, unknown>; delete absent.originalScheduledAt;
+    check("DispatchMovedBatch", absent, false);
+    expect(api.paths["/batches/{batchId}/handoff-file"].post["x-future-batch-guard"]).toContain("advanceDispatchBatch");
+    expect(api["x-dispatch-supplier-change-contract"].transitions).toEqual(["TRN-ORD-46", "TRN-ORD-47"]);
+    for (const [path, method] of [["/products/{productId}/fulfillment", "put"], ["/sales-options/{salesOptionId}/fulfillment", "put"], ["/mappings/bulk", "post"]] as const) expect(api.paths[path][method]["x-supplier-change-transitions"]).toEqual(["TRN-ORD-46", "TRN-ORD-47"]);
+    expect(api["x-dispatch-supplier-change-contract"].exchangeResend).toBe("retain_original_unless_disconnected");
+  });
+  it("R333 정하지 않은 시각과 휴무 권한을 스키마에서 구분한다", () => {
+    const base = { target, revision: 3, source: "seller", editable: true, mode: "own", slots: [], timezone: "Asia/Seoul", nextDispatch: noSlot, closedDays: [], separatelyScheduledProductCount: 0 };
+    check("DispatchCalendarRead", base);
+    check("DispatchCalendarRead", { ...base, mode: "unset", slots: [{localTime: "10:00", weekdays: [1], enabled: true}] }, false);
+    check("DispatchCalendarRead", { ...base, nextDispatch: next }, false);
+    check("DispatchCalendarRead", { ...base, source: "workplace", editable: true }, false);
+    check("DispatchCalendarRead", { ...base, closedDays: [{id:"d1",name:null,scope:"workplace",supplierIds:[],setBy:"seller",rule:{kind:"month_last_day"}}] }, false);
+    check("DispatchCalendarRead", { ...base, target: {kind:"sales_option",id:"o1"}, mode: "inherit_supplier" }, false);
+    expect(api.components.schemas.DispatchCalendarRead.properties.closedDays.maxItems).toBe(5000);
   });
 
 });

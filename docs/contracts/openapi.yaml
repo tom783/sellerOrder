@@ -3512,7 +3512,8 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
-      x-supplier-change-boundary: 공급처 변경은 savePreparationRows와 같은 후속 서버 함수로 저장한다. 응답의 supplierChangeResult는 실제 이동 수, 실제 다음 발주, 남긴 주문 수이며 미변경이면 null이다.
+      x-supplier-change-transitions: [TRN-ORD-46, TRN-ORD-47]
+      x-supplier-change-boundary: 공급처 변경은 previewDispatchSupplierChange로 확인하고 savePreparationRows와 같은 후속 서버 함수로 저장한다. 응답의 supplierChangeResult는 실제 이동 수, 실제 다음 발주, 남긴 주문 수이며 미변경이면 null이다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
   /sales-options/{salesOptionId}/fulfillment:
@@ -3651,7 +3652,8 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
-      x-supplier-change-boundary: 공급처 변경은 savePreparationRows와 같은 후속 서버 함수로 저장한다. 응답의 supplierChangeResult는 실제 이동 수, 실제 다음 발주, 남긴 주문 수이며 미변경이면 null이다.
+      x-supplier-change-transitions: [TRN-ORD-46, TRN-ORD-47]
+      x-supplier-change-boundary: 공급처 변경은 previewDispatchSupplierChange로 확인하고 savePreparationRows와 같은 후속 서버 함수로 저장한다. 응답의 supplierChangeResult는 실제 이동 수, 실제 다음 발주, 남긴 주문 수이며 미변경이면 null이다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
   /listing-connection-rows:
@@ -4538,7 +4540,8 @@ paths:
         - CONTROL_LEDGER_UNAVAILABLE
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
-      x-supplier-change-boundary: 기존 상품·옵션 저장과 같은 후속 서버 함수를 사용한다. 공급처가 바뀌면 실제 이동 수·다음 발주·남긴 수를 주고 바뀌지 않으면 null이다.
+      x-supplier-change-transitions: [TRN-ORD-46, TRN-ORD-47]
+      x-supplier-change-boundary: previewDispatchSupplierChange로 확인한 뒤 기존 상품·옵션 저장과 같은 후속 서버 함수를 사용한다. 공급처가 바뀌면 실제 이동 수·다음 발주·남긴 수를 주고 바뀌지 않으면 null이다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 그 행만 rejected와 DISPATCH_IN_PROGRESS로 반환하고 다른 행은 독립 처리한다.
       x-dispatch-in-progress-row: {$ref: '#/components/schemas/DispatchInProgressRowResult'}
 
@@ -24346,6 +24349,7 @@ paths:
       operationId: previewDispatchCalendar
       summary: 발주 일정 저장 전 영향 미리보기
       description: 설정·주문·차수·할 일·접수 기록을 변경하지 않는다. 실제 저장은 새 주문을 포함해 다시 계산한다.
+      x-calculation-failure: 계산하지 못하면 503 TEMPORARILY_UNAVAILABLE이며 어떤 상태도 바꾸지 않는다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-002, FR-004, FR-016]
@@ -24374,6 +24378,7 @@ paths:
       operationId: saveDispatchCalendar
       summary: 발주 일정과 쉬는 날 저장
       description: 현 권한과 설정 판을 검사하고 설정 변경과 주문 이동을 원자적으로 수행한다. 사업자명이 필요하면 422 BUSINESS_NAME_REQUIRED로 전부 되돌린다. 상대 등록값 수정은 거부한다. 사업장 마지막 시각 제거와 향후 1년 내 발주일 없음은 422 VALIDATION_FAILED의 errors[].code를 각각 WORKPLACE_LAST_ENABLED_TIME, WORKPLACE_NO_DISPATCH_WITHIN_YEAR로 구분한다.
+      x-calculation-failure: 계산하지 못하면 503 TEMPORARILY_UNAVAILABLE이며 어떤 상태도 바꾸지 않는다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-002, FR-004, FR-016]
@@ -24415,6 +24420,7 @@ paths:
       operationId: previewDispatchSupplierChange
       summary: 상품이나 옵션의 공급처 변경 전 미리보기
       description: 변경하지 않고 이동과 파일 수령으로 남는 주문을 보여 준다. 대상 옵션에 전송전확인·전송중 주문이 있으면 409 DISPATCH_IN_PROGRESS 사유다.
+      x-calculation-failure: 계산하지 못하면 503 TEMPORARILY_UNAVAILABLE이며 어떤 상태도 바꾸지 않는다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-002, FR-004, FR-016]
@@ -25228,17 +25234,22 @@ components:
     DispatchAttention:
       type: object
       additionalProperties: false
-      required: [taskKind, scheduledAt, urgentReason, earliestDeadline, lateOrderCount, canWait, urgentAgainAt]
+      required: [taskKind, scheduledAt, urgentReason, earliestDeadline, lateOrderCount, unwaitedLateOrderCount, canWait, urgentAgainAt]
       properties:
         taskKind: {type: [string, 'null'], enum: [dispatch_after_due, null]}
         scheduledAt: {type: string, format: date-time, pattern: 'Z$'}
         urgentReason: {type: string, enum: [shipping_deadline, dispatch_schedule, none]}
         earliestDeadline:
           anyOf: [{$ref: '#/components/schemas/DispatchDeadline'}, {type: 'null'}]
+        unwaitedLateOrderCount: {type: integer, minimum: 0}
         lateOrderCount: {type: integer, minimum: 0}
         canWait: {type: boolean}
         urgentAgainAt: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
       allOf:
+      - if: {required: [unwaitedLateOrderCount], properties: {unwaitedLateOrderCount: {const: 0}}}
+        then: {properties: {lateOrderCount: {const: 0}}}
+      - if: {required: [unwaitedLateOrderCount], properties: {unwaitedLateOrderCount: {minimum: 1}}}
+        then: {properties: {lateOrderCount: {minimum: 1}}}
       - if: {properties: {urgentReason: {const: shipping_deadline}}, required: [urgentReason]}
         then: {properties: {earliestDeadline: {$ref: '#/components/schemas/DispatchDeadline'}}}
       - if: {properties: {canWait: {const: true}}, required: [canWait]}
@@ -25319,7 +25330,7 @@ components:
         id: {type: string, minLength: 1, maxLength: 100}
         name: {type: [string, 'null'], minLength: 1, maxLength: 40, pattern: '^\S(?:.*\S)?$'}
         scope: {type: string, enum: [workplace, all_suppliers, suppliers]}
-        supplierIds: {type: array, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
+        supplierIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
         setBy: {type: string, enum: [seller, counterparty]}
         rule: {$ref: '#/components/schemas/DispatchClosedDayRule'}
       allOf:
@@ -25329,6 +25340,14 @@ components:
         then: {properties: {supplierIds: {minItems: 1}}}
         else: {properties: {supplierIds: {maxItems: 0}}}
       description: 이름은 선택이며 앞뒤 공백 없는 1~40자다. 상대가 정한 쉬는 날의 이름은 반환하지 않는다.
+    DispatchSupplierCalendarRead:
+      type: object
+      additionalProperties: false
+      required: [supplierId, revision, nextDispatch]
+      properties:
+        supplierId: {type: string, minLength: 1, maxLength: 100}
+        revision: {$ref: '#/components/schemas/Revision'}
+        nextDispatch: {$ref: '#/components/schemas/DispatchNextOccurrence'}
     DispatchCalendarRead:
       type: object
       additionalProperties: false
@@ -25340,18 +25359,22 @@ components:
           description: 사업장 일정이 등록되기 전에는 null이다.
         source: {type: string, enum: [seller, counterparty, workplace, product]}
         editable: {type: boolean}
-        mode: {type: string, enum: [unset, own, inherit_supplier, inherit_product]}
+        mode: {type: string, enum: [unset, own, inherit_supplier, inherit_product, aggregate]}
         slots: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchTimeSlot'}}
         closedDays: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchClosedDay'}}
-        nextDispatch: {$ref: '#/components/schemas/DispatchNextOccurrence'}
+        nextDispatch: {anyOf: [{$ref: '#/components/schemas/DispatchNextOccurrence'}, {type: 'null'}]}
+        supplierCalendars: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchSupplierCalendarRead'}}
         timezone: {const: Asia/Seoul}
         calendarVersion: {type: string, minLength: 1, maxLength: 2048, description: all_suppliers의 예상 판}
         separatelyScheduledProductCount: {type: integer, minimum: 0}
       allOf:
       - if: {required: [target], properties: {target: {required: [kind], properties: {kind: {const: all_suppliers}}}}}
-        then: {required: [calendarVersion], properties: {slots: {maxItems: 0}}}
+        then: {required: [calendarVersion, supplierCalendars], properties: {source: {const: seller}, mode: {const: aggregate}, slots: {maxItems: 0}, nextDispatch: {type: 'null'}}}
+        else: {properties: {nextDispatch: {$ref: '#/components/schemas/DispatchNextOccurrence'}}}
+      - if: {required: [target], properties: {target: {required: [kind], properties: {kind: {const: sales_option}}}}}
+        then: {properties: {mode: {enum: [unset, own, inherit_product]}}}
       - if: {required: [mode], properties: {mode: {const: unset}}}
-        then: {properties: {slots: {maxItems: 0}}}
+        then: {properties: {slots: {maxItems: 0}, nextDispatch: {properties: {state: {not: {const: scheduled}}}}}}
       - if:
           required: [mode, slots]
           properties: {mode: {const: own}, slots: {not: {contains: {required: [enabled], properties: {enabled: {const: true}}}}}}
@@ -25375,7 +25398,7 @@ components:
         target: {$ref: '#/components/schemas/DispatchCalendarTarget'}
         expectedRevision:
           anyOf: [{$ref: '#/components/schemas/Revision'}, {type: 'null'}]
-          description: 사업장 최초 등록에만 null이며 그 밖에는 자원 판을 준다.
+          description: 사업장 최초 등록과 공급처 전체에는 null이며 그 밖에는 자원 판을 준다. 공급처 전체는 calendarVersion으로 검사한다.
         calendarVersion: {type: string, minLength: 1, maxLength: 2048, description: all_suppliers 조회에서 받은 예상 판}
         intent: {type: string, enum: [requested, closed_days_only]}
         mode: {type: string, enum: [unchanged, own, inherit_supplier, inherit_product]}
@@ -25386,9 +25409,9 @@ components:
           items: {$ref: '#/components/schemas/DispatchClosedDayChange'}
       allOf:
       - if: {required: [target], properties: {target: {required: [kind], properties: {kind: {const: all_suppliers}}}}}
-        then: {required: [calendarVersion], properties: {mode: {const: unchanged}, slots: {maxItems: 0}}}
+        then: {required: [calendarVersion], properties: {expectedRevision: {type: 'null'}, mode: {const: unchanged}, slots: {maxItems: 0}}}
       - if: {required: [target], properties: {target: {required: [kind], properties: {kind: {const: supplier}}}}}
-        then: {properties: {closedDayChanges: {items: {properties: {scope: {enum: [suppliers, all_suppliers]}, supplierIds: {maxItems: 1}}}}}}
+        then: {properties: {closedDayChanges: {items: {allOf: [{properties: {scope: {enum: [suppliers, all_suppliers]}}}, {if: {required: [action], properties: {action: {const: create}}}, then: {properties: {supplierIds: {maxItems: 1}}}}]}}}}
       - if:
           properties: {target: {properties: {kind: {enum: [workplace, supplier]}}, required: [kind]}}
           required: [target]
@@ -25405,7 +25428,7 @@ components:
         then: {properties: {slots: {maxItems: 0}}}
       - if: {properties: {intent: {const: closed_days_only}}, required: [intent]}
         then: {properties: {mode: {const: unchanged}, slots: {maxItems: 0}, closedDayChanges: {minItems: 1}}}
-      description: 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 공급처 화면은 새 쉬는 날에 이 공급처만 또는 직접 정하는 모든 공급처만 허용하고 다른 공급처 ID를 거부한다. 여러 공급처 선택과 적용 대상 변경은 all_suppliers에서만 가능하다. 이미 바뀐 쉬는 날 행은 412다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다.
+      description: 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 공급처 화면은 새 쉬는 날에 이 공급처만 또는 직접 정하는 모든 공급처만 허용하고 다른 공급처 ID를 거부한다. 대상 ID와 선택 ID의 일치는 서버에서 검증한다. 여러 공급처 선택과 적용 대상 변경은 all_suppliers에서만 가능하다. 이미 바뀐 쉬는 날 행은 412다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다.
     DispatchClosedDayChange:
       type: object
       additionalProperties: false
@@ -25415,7 +25438,7 @@ components:
         id: {type: [string, 'null'], minLength: 1, maxLength: 100}
         name: {type: [string, 'null'], minLength: 1, maxLength: 40, pattern: '^\S(?:.*\S)?$'}
         scope: {type: string, enum: [workplace, all_suppliers, suppliers]}
-        supplierIds: {type: array, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
+        supplierIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
         rule:
           anyOf:
           - {$ref: '#/components/schemas/DispatchClosedDayRule'}
@@ -25472,9 +25495,9 @@ components:
       properties:
         target: {$ref: '#/components/schemas/DispatchCalendarTarget'}
         asOf: {type: string, format: date-time, pattern: 'Z$'}
-        before: {$ref: '#/components/schemas/DispatchComputedNextOccurrence', description: 이미 쓴 시각을 건너뛰지 않는 달력 기준}
-        after: {$ref: '#/components/schemas/DispatchComputedNextOccurrence', description: 이미 쓴 시각을 건너뛰지 않는 달력 기준}
-        movedBatches: {type: array, items: {$ref: '#/components/schemas/DispatchMovedBatch'}}
+        before: {anyOf: [{$ref: '#/components/schemas/DispatchComputedNextOccurrence'}, {type: 'null'}], description: 이미 쓴 시각을 건너뛰지 않는 달력 기준}
+        after: {anyOf: [{$ref: '#/components/schemas/DispatchComputedNextOccurrence'}, {type: 'null'}], description: 이미 쓴 시각을 건너뛰지 않는 달력 기준}
+        movedBatches: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchMovedBatch'}}
         movedOrderCount: {type: integer, minimum: 0}
         lateOrderCount: {type: integer, minimum: 0}
         waitingOrderCount: {type: integer, minimum: 0}
@@ -25487,9 +25510,12 @@ components:
         supplierChanges: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchSupplierCalendarChange'}}
         connectedCounterpartyCount: {type: [integer, 'null'], minimum: 0}
       allOf:
+      - if: {required: [target], properties: {target: {required: [kind], properties: {kind: {const: all_suppliers}}}}}
+        then: {properties: {before: {type: 'null'}, after: {type: 'null'}}}
+        else: {properties: {before: {$ref: '#/components/schemas/DispatchComputedNextOccurrence'}, after: {$ref: '#/components/schemas/DispatchComputedNextOccurrence'}}}
       - if:
           required: [after]
-          properties: {after: {required: [state], properties: {state: {const: no_enabled_time}}}}
+          properties: {after: {type: object, required: [state], properties: {state: {const: no_enabled_time}}}}
         then: {properties: {noOrderPeriod: {type: 'null'}}}
       description: 부작용 없는 현재 추정치. 오늘을 포함한 1년 안에 발주일이 없으면 기간은 null이다. 다음 발주 none_within_year만으로 발주일이 없다고 판단하지 않는다. 오늘 발주 시각이 이미 지났으면 none_within_year와 기간이 함께 가능하다. 주문 수는 판매자 자신의 주문만 포함한다. 공유 쉬는 날의 기한 초과 수는 모든 적용 공급처의 합이고 다른 공급처 이동 수를 별도로 준다. 사업장 미리보기의 거래 상대 정보는 거래처 수만 있으며 상대의 주문 수와 발송 기한은 포함하지 않는다.
     DispatchCalendarSaveResult:
@@ -25497,7 +25523,7 @@ components:
       additionalProperties: false
       required: [calendar, actualMovedOrderCount, movedBatches, savedPart]
       properties:
-        calendar: {$ref: '#/components/schemas/DispatchCalendarRead', properties: {nextDispatch: {$ref: '#/components/schemas/DispatchComputedNextOccurrence'}}}
+        calendar: {$ref: '#/components/schemas/DispatchCalendarRead', properties: {nextDispatch: {anyOf: [{$ref: '#/components/schemas/DispatchComputedNextOccurrence'}, {type: 'null'}]}}}
         actualMovedOrderCount: {type: integer, minimum: 0}
         movedBatches: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchMovedBatch'}}
         savedPart: {type: string, enum: [requested, closed_days_only]}
@@ -28497,7 +28523,7 @@ components:
           x-db-status: 대응/파생
         nextDispatch:
           $ref: '#/components/schemas/NextDispatch'
-          description: getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다.
+          description: 공급처 일정·쉬는 날과 상품·옵션 상속을 적용한 상품 전체 다음 발주. 미확인은 unknown이며 판매·차수 페이지의 MIN으로 대체하지 않는다.
         pendingDispatch:
           $ref: '#/components/schemas/HomePendingProduct'
           description: homeFilter=today_dispatch에서 필수. 다른 상품 읽기에는 제공하지 않는다.
@@ -28935,7 +28961,7 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: 매핑 옵션의 유효 product_schedules → schedule_occurrences.scheduled_at MIN
+          x-db-source: 매핑 옵션의 유효 상품·공급처 일정과 쉬는 날을 공통 함수로 계산. null은 구형 표현으로 미확인과 예정 없음을 구분하지 못한다.
           x-db-status: 대응/파생
         suggestions:
           type: array
@@ -28953,6 +28979,11 @@ components:
           - type: 'null'
           x-db-source: provider+external_product_id로 허용 판매처 URL 생성; 저장 열 아님
           x-db-status: 대응/파생
+      allOf:
+      - if: {required: [nextDispatch], properties: {nextDispatch: {required: [state], properties: {state: {enum: [unknown, none]}}}}}
+        then: {properties: {nextDispatchAt: {type: 'null'}}}
+      - if: {required: [nextDispatch], properties: {nextDispatch: {required: [state], properties: {state: {const: scheduled}}}}}
+        then: {properties: {nextDispatchAt: {type: string, format: date-time}}}
       description: 연결 안 된 항목도 숨기지 않는다. 토스 옵션 ID는 보조 값이며 문자열 변경을 자동 확정하지 않는다(P-14).
     Preparation:
       type: object
@@ -34811,6 +34842,8 @@ components:
           format: date-time
           pattern: Z$
       allOf:
+      - if: {required: [state], properties: {state: {enum: [scheduled, unknown]}}}
+        then: {properties: {reason: false}}
       - if:
           properties:
             state: {const: scheduled}
@@ -34822,8 +34855,8 @@ components:
           properties:
             at: {type: 'null'}
       description: 공급처 일정과 쉬는 날 및 상품·옵션 상속을 적용한 다음 발주. 전체를 확인할 수 없으면 unknown이며 none으로 바꾸지 않는다.
-      x-db-source: sale_options(product_id,retired_at,schedule_override_id) → products.default_schedule_id → product_schedules/schedule_occurrences의 현재 유효판. 읽기 파생, 저장 열 추가 없음.
-      x-db-status: 기존 DB §3.2의 상속/발생분 계약 재사용. 공급자 쿼리/성능 검증은 후속.
+      x-db-source: 유효 옵션의 상품·공급처 일정, supplier_dispatch_sources와 쉬는 날을 공통 계산 함수로 평가한 값.
+      x-db-status: R333 생산자·DB 구현과 소비자 배포 선행.
     ProductWorkSort:
       type: object
       additionalProperties: false
@@ -38472,8 +38505,8 @@ x-work-read-contract:
     snapshot: cursor_bound_no_reorder
   nextDispatch:
     scope: all_nonretired_product_options_including_without_listings
-    schedule: option_override_else_product_default
-    occurrence: current_enabled_schedule_revision_scheduled_at_gte_asOf_min
+    schedule: option_override_else_product_else_supplier
+    occurrence: supplier_calendar_closed_days_common_function
     states: [scheduled, none, unknown]
   dashboard:
     urgentUnit: distinct_actionable_unresolved_urgent_exception_id

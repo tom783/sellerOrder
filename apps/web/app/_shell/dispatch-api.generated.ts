@@ -214,16 +214,17 @@ export interface components {
             source: "seller" | "counterparty" | "workplace" | "product";
             editable: boolean;
             /** @enum {string} */
-            mode: "unset" | "own" | "inherit_supplier" | "inherit_product";
+            mode: "unset" | "own" | "inherit_supplier" | "inherit_product" | "aggregate";
             slots: components["schemas"]["DispatchTimeSlot"][];
             closedDays: components["schemas"]["DispatchClosedDay"][];
-            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+            nextDispatch: components["schemas"]["DispatchNextOccurrence"] | null;
+            supplierCalendars?: components["schemas"]["DispatchSupplierCalendarRead"][];
             /** @constant */
             timezone: "Asia/Seoul";
             /** @description all_suppliers의 예상 판 */
             calendarVersion?: string;
             separatelyScheduledProductCount: number;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         DispatchCalendarTarget: {
             /** @enum {string} */
             kind: "workplace" | "all_suppliers" | "supplier" | "product" | "sales_option";
@@ -280,6 +281,11 @@ export interface components {
             /** Format: date-time */
             asOf: string;
         } & unknown;
+        DispatchSupplierCalendarRead: {
+            supplierId: string;
+            revision: components["schemas"]["Revision"];
+            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+        };
         /** @description application/problem+json. code가 기계 판독 계약이며 title/detail은 표시 문구다. 모르는 code는 일반 실패로 표시하고 쓰기를 재시도하지 않는다. */
         Problem: {
             /** Format: uri */
@@ -322,10 +328,10 @@ export interface components {
              */
             purgeDueAt: string;
         };
-        /** @description 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 공급처 화면은 새 쉬는 날에 이 공급처만 또는 직접 정하는 모든 공급처만 허용하고 다른 공급처 ID를 거부한다. 여러 공급처 선택과 적용 대상 변경은 all_suppliers에서만 가능하다. 이미 바뀐 쉬는 날 행은 412다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다. */
+        /** @description 시각과 쉬는 날 변경을 한 요청으로 원자 저장한다. mode=unchanged이면 slots는 빈 배열이다. 공급처 화면은 새 쉬는 날에 이 공급처만 또는 직접 정하는 모든 공급처만 허용하고 다른 공급처 ID를 거부한다. 대상 ID와 선택 ID의 일치는 서버에서 검증한다. 여러 공급처 선택과 적용 대상 변경은 all_suppliers에서만 가능하다. 이미 바뀐 쉬는 날 행은 412다. 상품과 옵션의 상속은 대상을 검증하며 연결된 공급처의 등록값과 쉬는 날을 변경하려 하면 거부한다. expectedRevision은 설정 판이며 주문 수 변동 때문에 변경되지 않는다. */
         DispatchCalendarMutation: {
             target: components["schemas"]["DispatchCalendarTarget"];
-            /** @description 사업장 최초 등록에만 null이며 그 밖에는 자원 판을 준다. */
+            /** @description 사업장 최초 등록과 공급처 전체에는 null이며 그 밖에는 자원 판을 준다. 공급처 전체는 calendarVersion으로 검사한다. */
             expectedRevision: components["schemas"]["Revision"] | null;
             /** @description all_suppliers 조회에서 받은 예상 판 */
             calendarVersion?: string;
@@ -353,9 +359,9 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             /** @description 이미 쓴 시각을 건너뛰지 않는 달력 기준 */
-            before: components["schemas"]["DispatchComputedNextOccurrence"];
+            before: components["schemas"]["DispatchComputedNextOccurrence"] | null;
             /** @description 이미 쓴 시각을 건너뛰지 않는 달력 기준 */
-            after: components["schemas"]["DispatchComputedNextOccurrence"];
+            after: components["schemas"]["DispatchComputedNextOccurrence"] | null;
             movedBatches: components["schemas"]["DispatchMovedBatch"][];
             movedOrderCount: number;
             lateOrderCount: number;
@@ -365,7 +371,7 @@ export interface components {
             noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
             supplierChanges: components["schemas"]["DispatchSupplierCalendarChange"][];
             connectedCounterpartyCount: number | null;
-        } & unknown;
+        } & (unknown & unknown);
         /** @description 계산 실패는 성공 응답에 넣지 않고 503으로 반환한다. */
         DispatchComputedNextOccurrence: components["schemas"]["DispatchNextOccurrence"] & {
             /** @enum {unknown} */
@@ -443,11 +449,12 @@ export interface components {
             /** @enum {string} */
             urgentReason: "shipping_deadline" | "dispatch_schedule" | "none";
             earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
+            unwaitedLateOrderCount: number;
             lateOrderCount: number;
             canWait: boolean;
             /** Format: date-time */
             urgentAgainAt: string | null;
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         DispatchDeadline: {
             /** @enum {string} */
             precision: "date" | "datetime";
@@ -505,7 +512,7 @@ export interface components {
             urgentCount: number;
             revenue: components["schemas"]["Revenue"];
             fulfillment: components["schemas"]["FulfillmentSettings"];
-            /** @description getProduct의 상품 전체 다음 발생분. 신규 getProduct 공급자는 필수로 투영하고 기존 응답의 생략은 미지원이다. 판매/차수 페이지의 MIN으로 대체하지 않는다. */
+            /** @description 공급처 일정·쉬는 날과 상품·옵션 상속을 적용한 상품 전체 다음 발주. 미확인은 unknown이며 판매·차수 페이지의 MIN으로 대체하지 않는다. */
             nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description homeFilter=today_dispatch에서 필수. 다른 상품 읽기에는 제공하지 않는다. */
             pendingDispatch?: components["schemas"]["HomePendingProduct"];
@@ -589,7 +596,7 @@ export interface components {
             at: string | null;
             /** Format: date-time */
             asOf: string;
-        } & unknown;
+        } & (unknown & unknown);
         /** @description 미발송 오늘 이하 차수의 상품별 고유 상품주문 수. 여러 묶음에 들면 overdue, today, automatic 순으로 먼저 해당하는 한 묶음만 반환한다. 보관 상품도 포함한다. */
         HomePendingProduct: {
             /** @enum {string} */
@@ -710,7 +717,7 @@ export interface components {
             nextDispatchAt: string | null;
             suggestions: components["schemas"]["MappingSuggestion"][];
             externalUrl: string | null;
-        };
+        } & (unknown & unknown);
         /** @enum {string} */
         MapState: "발견됨" | "제안있음" | "연결됨" | "재확인필요";
         MappingSuggestion: {
