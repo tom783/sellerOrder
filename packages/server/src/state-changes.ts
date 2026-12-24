@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 import type { JsonValue } from "@sellerorder/db";
 import { ApiError } from "./problem.ts";
-import type { TenantContext } from "./transaction.ts";
+import type { SystemContext, TenantContext } from "./transaction.ts";
 
 const maxRevision = BigInt(Number.MAX_SAFE_INTEGER);
 export function expectedRevision(header: string | null): string {
@@ -20,8 +20,17 @@ interface Rule { domain: string; from_state: string; to_state: string; target_ta
 
 /** Uses the installed transition catalog, never a second app-owned state graph. */
 export class StateChanges {
-  async transition(context: TenantContext, input: TransitionInput): Promise<string> {
-    const { tx, sellerId, actor } = context;
+  async transition(context: TenantContext | SystemContext, input: TransitionInput): Promise<string> {
+    return this.record(context, input, context.actor);
+  }
+
+  /** Explicitly attribute this transition to system, without changing the request principal. */
+  async transitionAsSystem(context: TenantContext, input: TransitionInput): Promise<string> {
+    return this.record(context, input, { type: "system", id: null });
+  }
+
+  private async record(context: TenantContext | SystemContext, input: TransitionInput, actor: TenantContext["actor"] | SystemContext["actor"]): Promise<string> {
+    const { tx, sellerId } = context;
     if (!/^(0|[1-9][0-9]*)$/.test(input.expectedRevision) || BigInt(input.expectedRevision) >= maxRevision) throw new ApiError("BAD_REQUEST");
     const rule = (await sql<Rule>`select * from so_transition_rules() where transition_id = ${input.transitionId}`.execute(tx)).rows[0];
     if (!rule || rule.domain === "sale_option") throw new ApiError("INVALID_TRANSITION");

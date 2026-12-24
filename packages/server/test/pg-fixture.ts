@@ -77,6 +77,10 @@ export async function fixture() {
     // WHATWG URLs with an empty host cannot carry userinfo (Unix socket DSNs).
     appUrl.searchParams.set("user", login); appUrl.searchParams.set("password", password);
     const pool = new pg.Pool({ connectionString: appUrl.toString(), max: 3 });
+    // Match the production pool: transaction_timeout can terminate a checked-out
+    // client and emit an asynchronous error after its query has rejected.
+    pool.on("connect", client => client.on("error", () => {}));
+    pool.on("error", () => {});
     const waitForPoolConnections = trackPoolConnections(pool);
     const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
     async function closePool() {

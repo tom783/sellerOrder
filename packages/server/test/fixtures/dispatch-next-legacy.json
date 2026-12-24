@@ -1,0 +1,82 @@
+{
+  "source": "3851a4127ed8648b85058fbbcb1ec8d802e04240",
+  "NextDispatch": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "state",
+      "at",
+      "asOf"
+    ],
+    "properties": {
+      "state": {
+        "type": "string",
+        "enum": [
+          "scheduled",
+          "none",
+          "unknown"
+        ]
+      },
+      "at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time",
+        "description": "scheduled일 때만 RFC3339 UTC Z. none은 예정 없음, unknown은 전체 집합 판정 불가다."
+      },
+      "asOf": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "Z$"
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "state": {
+              "const": "scheduled"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        "then": {
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "at": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    ],
+    "description": "Listing.nextDispatchAt의 유효 옵션 일정→발생분 MIN을 상품 전체로 확장한다. 보관되지 않은 모든 sale_options에서 schedule_override_id가 있으면 그것을, NULL이면 products.default_schedule_id를 사용한다. 현재 유효·enabled 일정판의 schedule_occurrences 중 scheduled_at>=asOf의 MIN, 판매가 없는 옵션도 포함한다. 확인된 옵션0개/일정 없음/disabled/예정 발생분 없음은 none. 필요한 옵션·일정·발생분 집합을 완전히 판정할 수 없으면 unknown이며 알려진 일부의 MIN을 내보내지 않는다. 활성 일정의 발생분 전개 미완료를 예정 없음으로 취급하지 않는다. 기존 발생분/시간대 정책을 재사용하며 새 일정 생성·HH:MM 로컬 계산·주문 유무 조건을 추가하지 않는다.",
+    "x-db-source": "sale_options(product_id,retired_at,schedule_override_id) → products.default_schedule_id → product_schedules/schedule_occurrences의 현재 유효판. 읽기 파생, 저장 열 추가 없음.",
+    "x-db-status": "기존 DB §3.2의 상속/발생분 계약 재사용. 공급자 쿼리/성능 검증은 후속."
+  },
+  "ListingNextDispatchAt": {
+    "anyOf": [
+      {
+        "type": "string",
+        "format": "date-time",
+        "description": "RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul."
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "x-db-source": "매핑 옵션의 유효 product_schedules → schedule_occurrences.scheduled_at MIN",
+    "x-db-status": "대응/파생"
+  }
+}

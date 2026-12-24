@@ -17,7 +17,11 @@
 - 차수의 전송 방식·전달 경로 고정, 자체 출고 전이, 보낼 발주 할 일(T277-140): [DB.md §24](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch.ts`(`db:verify`에 포함). 홈 snapshot 저장 시간은 `scripts/measure-home-snapshot.ts`로 재며 `db:verify`에는 넣지 않는다.
 - 자체 출고 차수가 보내기와 공급사 취소 확인으로 새는 길 막기(T277-159): [DB.md §24.4](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch-guard.ts`(`db:verify`에 포함).
 - 파일 최초 검사 결과(T277-142): 계약·부르는 순서·되돌리기는 [DB.md §25](../../docs/contracts/DB.md), 시험은 `scripts/verify-file-inspection.ts`(`db:verify`에 포함). 시험 자료도 `scripts/file-asset-test.ts`의 두 함수로 만든다. `file_assets` 직접 INSERT는 이 판 전의 자료를 흉내 낼 때만 쓴다.
+- 검사 목록 v2와 검수 사진의 JPEG 미리보기 참조·삭제 확인(T277-200): 계약·worker가 지킬 순서·되돌리기는 [DB.md §25.9·§25.10](../../docs/contracts/DB.md), 시험은 `scripts/verify-file-preview.ts`(`db:verify`에 포함).
 - 취소 중단과 가림 기한(T277-163): 종결 상태 한곳, 수집 시각의 근거, 닫지 못한 클레임을 찾고 고치는 SQL은 [DB.md §26](../../docs/contracts/DB.md), 시험은 `scripts/verify-cancel-stop.ts`(`db:verify`에 포함).
+- 자리를 비운 동안의 안내(T277-186): 홈을 여는 문장·세는 문장·확인하는 문장·읽는 문장과 서버가 지킬 것은 [DB.md §28](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-visits.ts`(`db:verify`에 포함). 네 문장은 시험이 DB.md에서 읽어 그대로 실행한다.
+- 홈 스냅샷의 발주서별 가장 이른 발송 기한과 초과 주문 수, 원본 발송 기한의 저장 규칙(T277-209): 뜻·모름·읽는 법·적용 순서와 되돌리기는 [DB.md §24.10·§27.8](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-deadline.ts`(`db:verify`에 포함).
+- 직접 전달 발주 파일의 판과 확인 기한(T277-157): 파일 판·받은 기록·전달함 기록, 취소를 묻는 두 답, 확인완료의 셈, 확인 기한은 [DB.md §23](../../docs/contracts/DB.md)과 §19.29.1·§27.7, 시험은 `scripts/verify-manual-handoff*.ts` 네 개(`db:verify`에 포함)와 `scripts/verify-manual-handoff-upgrade.ts`(`db:verify:migrations`에 포함)다. 시험 자료는 `scripts/manual-handoff-fixture.ts`로 만든다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.

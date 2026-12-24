@@ -1,5 +1,8 @@
 """integration 집계가 모든 분리 잡을 실패까지 포함해 확인하는지 검사한다."""
+import os
 import re
+import subprocess
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -22,6 +25,19 @@ class IntegrationWorkflowTest(unittest.TestCase):
         self.assertIn('exit 1', aggregate)
         for job in split:
             self.assertNotRegex(jobs[job], r'(?m)^    if:')
+
+
+    def test_aggregate_rejects_bad_results(self):
+        text = (Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml').read_text()
+        job = re.search(r'^  integration:\n(.*?)(?=^  [\w-]+:\n|\Z)', text, re.MULTILINE | re.DOTALL).group(1)
+        script = textwrap.dedent(job.split('        run: |\n', 1)[1])
+        values = {'SETUP_RESULT': 'success', 'DB_RESULT': 'success', 'DB_EXTRA_RESULT': 'success', 'SERVER_RESULT': 'success'}
+        self.assertEqual(subprocess.run(['bash', '-c', script], env={**os.environ, **values}, capture_output=True).returncode, 0)
+        for name in ('DB_RESULT', 'DB_EXTRA_RESULT'):
+            for status in ('failure', 'cancelled', 'skipped'):
+                with self.subTest(job=name, status=status):
+                    result = subprocess.run(['bash', '-c', script], env={**os.environ, **values, name: status}, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
 
 
 if __name__ == '__main__':

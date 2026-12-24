@@ -33,6 +33,17 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
     try { return await api().getDashboard(request); }
     catch (error) { return problemResponse(error); }
   }
+  const away = {
+    "POST /v1/home/open": "openHome",
+    "GET /v1/home/away-notice": "readAway", "POST /v1/home/away-notice/confirm": "confirmAway",
+  } as const;
+  const awayMethod = away[`${request.method} ${url.pathname}` as keyof typeof away];
+  if (awayMethod) {
+    try {
+      if (url.search) throw new ApiError("BAD_REQUEST");
+      return await api()[awayMethod](request);
+    } catch (error) { return problemResponse(error); }
+  }
   if (request.method === "GET" && ["/v1/products", "/v1/listing-connection-rows"].includes(url.pathname)) {
     try { return await (url.pathname === "/v1/products" ? api().listProducts(request) : api().listConnectionRows(request)); }
     catch (error) { return problemResponse(error); }

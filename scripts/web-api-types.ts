@@ -159,3 +159,61 @@ const fileTarget = new URL("apps/web/app/_shell/file-api.generated.ts", root);
 if (process.argv.includes("--check")) {
   if (await readFile(fileTarget, "utf8") !== generatedFile) throw new Error("웹 파일 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(fileTarget, generatedFile);
+
+// 발주 일정의 공개 계약 타입. 생성은 실제 서버 경로 개방을 뜻하지 않는다.
+const dispatchComponents: Record<string, Record<string, SchemaObject>> = {};
+function includeDispatch(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`발주 일정 계약 외 참조: ${child}`);
+      const section = match[1]!, name = match[2]!, target = source.components[section]?.[name];
+      if (!target) throw new Error(`발주 일정 계약 참조 없음: ${child}`);
+      const group = dispatchComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includeDispatch(target); }
+    } else includeDispatch(child);
+  }
+}
+const dispatchPathNames = ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save",
+  "/dispatch-supplier-change/preview", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance",
+  "/batches/{batchId}", "/batches/{batchId}/dispatch", "/batches/dispatch", "/batches/{batchId}/cancel", "/commands/{commandId}/dispatch-results",
+  "/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping", "/mappings/bulk"];
+const dispatchPaths = Object.fromEntries(dispatchPathNames.map(path => {
+  const entry = source.paths[path];
+  if (!entry) throw new Error(`발주 일정 계약 경로 없음: ${path}`);
+  includeDispatch(entry);
+  return [path, entry];
+}));
+const generatedDispatch = `// docs/contracts/openapi.yaml의 발주 일정 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: dispatchPaths, components: dispatchComponents }))}`;
+const dispatchTarget = new URL("apps/web/app/_shell/dispatch-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(dispatchTarget, "utf8") !== generatedDispatch) throw new Error("웹 발주 일정 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(dispatchTarget, generatedDispatch);
+
+// 홈 열기·안내 계약은 기존 셸 읽기와 별도로 생성한다.
+const awayComponents: Record<string, Record<string, SchemaObject>> = {};
+function includeAway(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`홈 안내 계약 외 참조: ${child}`);
+      const section = match[1]!, name = match[2]!, target = source.components[section]?.[name];
+      if (!target) throw new Error(`홈 안내 계약 참조 없음: ${child}`);
+      const group = awayComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includeAway(target); }
+    } else includeAway(child);
+  }
+}
+const awayPaths = Object.fromEntries(["/home/open", "/home/away-notice", "/home/away-notice/confirm"].map(path => {
+  const entry = source.paths[path];
+  if (!entry) throw new Error(`홈 안내 경로 없음: ${path}`);
+  includeAway(entry);
+  return [path, entry];
+}));
+const generatedAway = `// docs/contracts/openapi.yaml의 홈 안내 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: awayPaths, components: awayComponents }))}`;
+const awayTarget = new URL("apps/web/app/_shell/away-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(awayTarget, "utf8") !== generatedAway) throw new Error("웹 홈 안내 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(awayTarget, generatedAway);

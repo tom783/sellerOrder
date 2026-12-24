@@ -187,6 +187,27 @@ export interface AuthLocalTestGateTable {
   gate_revision: Generated<string>;
 }
 
+export interface BatchHandoffDownloadsTable {
+  id: Generated<string>;
+  seller_id: string;
+  batch_id: string;
+  file_id: string;
+  downloaded_by: string;
+  downloaded_at: Generated<Date>;
+}
+
+export interface BatchHandoffFilesTable {
+  id: Generated<string>;
+  seller_id: string;
+  batch_id: string;
+  file_no: number;
+  prior_file_id: string | null;
+  asset_id: string;
+  created_at: Generated<Date>;
+  superseded_at: Date | null;
+  superseded_event_id: string | null;
+}
+
 export interface BatchPreviewAssetsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
@@ -375,6 +396,8 @@ export interface DeliveryAttemptsTable {
   failure_code: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  mark_event_id: string | null;
+  handoff_file_id: string | null;
 }
 
 export interface DesktopPushSubscriptionsTable {
@@ -475,7 +498,8 @@ export interface FileAssetsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   retention_fixed_at: Date | null;
-  inspection_error_catalog_ref: string | null;
+  inspection_error_catalog_ref: "file-inspection-v1" | "file-inspection-v2" | null;
+  preview_object_key: string | null;
 }
 
 export interface FileInspectionErrorsTable {
@@ -483,7 +507,7 @@ export interface FileInspectionErrorsTable {
   seller_id: string;
   asset_id: string;
   position: number;
-  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS";
+  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS" | "INSPECTION_IMAGE_TOO_LARGE";
   path: string;
 }
 
@@ -509,6 +533,7 @@ export interface FulfillmentRunsTable {
   version: Generated<string>;
   state_changed_at: Generated<Date>;
   state: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
+  confirmation_wait_until: Date | null;
 }
 
 export interface HumanChecksTable {
@@ -1217,6 +1242,8 @@ export interface ReadSnapshotDispatchesTable {
   delivery_event_id: ColumnType<string | null, string | null | undefined, never>;
   delivered_at: ColumnType<Date | null, Date | null | undefined, never>;
   channel_snapshot: ColumnType<string | null, string | null | undefined, never>;
+  earliest_dispatch_due_at: ColumnType<Date | null, Date | null | undefined, never>;
+  late_order_count: ColumnType<number | null, number | null | undefined, never>;
 }
 
 export interface ReadSnapshotProductListItemsTable {
@@ -1525,6 +1552,16 @@ export interface ScheduleSlotsTable {
   updated_at: Generated<Date>;
 }
 
+export interface SellerHomeVisitsTable {
+  seller_id: string;
+  last_opened_at: Date;
+  period_start_at: Date | null;
+  period_end_at: Date | null;
+  sent_day_counts: number[] | null;
+  shipped_day_counts: number[] | null;
+  confirmed_at: Date | null;
+}
+
 export interface SellerSessionsTable {
   id: Generated<string>;
   user_id: string;
@@ -1801,6 +1838,8 @@ export interface Database {
   auth_consent_head: AuthConsentHeadTable;
   auth_consent_snapshots: AuthConsentSnapshotsTable;
   auth_local_test_gate: AuthLocalTestGateTable;
+  batch_handoff_downloads: BatchHandoffDownloadsTable;
+  batch_handoff_files: BatchHandoffFilesTable;
   batch_preview_assets: BatchPreviewAssetsTable;
   batch_template_line_snapshots: BatchTemplateLineSnapshotsTable;
   batch_template_snapshots: BatchTemplateSnapshotsTable;
@@ -1884,6 +1923,7 @@ export interface Database {
   schedule_occurrences: ScheduleOccurrencesTable;
   schedule_settings: ScheduleSettingsTable;
   schedule_slots: ScheduleSlotsTable;
+  seller_home_visits: SellerHomeVisitsTable;
   seller_sessions: SellerSessionsTable;
   sellers: SellersTable;
   share_attempts: ShareAttemptsTable;
