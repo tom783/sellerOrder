@@ -139,6 +139,10 @@
     ],
     [
       "node",
+      "scripts/verify-supplier-switch-path.ts"
+    ],
+    [
+      "node",
       "scripts/verify-supplier-switch-concurrency.ts"
     ]
   ],

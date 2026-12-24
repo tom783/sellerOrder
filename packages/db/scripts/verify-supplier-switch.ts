@@ -43,7 +43,7 @@ const batchOf = async (p: Promise<{ x: string; items: Placed[] }>): Promise<Case
 /** 이 주문을 발주서에서 뺀 기록. 재확인에서 빠진 것과 같다. */
 const exclude = (x: string, i: Placed) => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: x, order_item_id: i.item, reason: "재조회 실패", checked_at: new Date() });
 /** 품절로 돌아온 주문에 대체 공급처를 고른다(TRN-ORD-18). */
-async function substitute(from: string, to: string, option: string) { const { x, items } = await t.past(db, from, option, 1, "전달됨"), i = items[0]!; await t.move(db, i.run, "ORD-16"); await t.release(db, x, i.item); const v = await t.turn(db, i.run, "ORD-18", `,supplier_id='${to}'`); await t.event(db, i.run, "ORD-18", v); await t.place(db, to, t.kst(4, "16:00"), i); return i; }
+async function substitute(from: string, to: string, option: string) { const { x, items } = await t.past(db, from, option, 1, "전달됨"), i = items[0]!; await step(); await t.move(db, i.run, "ORD-16"); await t.release(db, x, i.item); const v = await t.turn(db, i.run, "ORD-18", `,supplier_id='${to}'`); await t.event(db, i.run, "ORD-18", v); await t.place(db, to, t.kst(4, "16:00"), i); return i; }
 
 try {
   await t.begin();
@@ -70,6 +70,10 @@ try {
     await cell("보냄", { fate: "sent" }, g => batchOf(t.past(db, g.s, g.option, 1, "전달됨")));
     await cell("발주 파일을 받음", { fate: "sent" }, async g => { const v = await batchOf(t.past(db, g.s, g.option, 1, "전달실패")); await h.download(db, await t.sheet(db, g.s, v.x!)); return v; });
     for (const reason of [null, "provider_timeout"]) await cell(`전달실패, 까닭 ${reason ?? "없음"}`, { fate: "sent" }, g => batchOf(t.past(db, g.s, g.option, 1, "전달실패", reason)));
+    // 이미 나갔을 수 있는 차수에서 빠져 같은 공급처의 다음 발주에 있는 주문. 옮기면 두 곳에서 나가므로 둔다
+    for (const reason of [null, "provider_timeout"]) await cell(`까닭 ${reason ?? "없는"} 전달실패에서 빠져 다음 발주에 있음(PO-39)`, { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전달실패", reason)); await step(); await t.release(db, x!, i.item); await t.move(db, x!, "PO-39", "", { actor_type: "owner", actor_id: a.user, reason_code: "removed_from_home" }); return { i, x: await t.place(db, g.s, NEXT, i) }; });
+    // 첫 전송 중의 TRN-ORD-05가 정책에 맞는지는 정하지 않았다. 여기서는 그런 주문이 있을 때 옮기지 않는 것만 본다
+    await cell("전송중에 보류됐다가 풀려 다음 발주에 있음, 앞 차수는 전달됨", { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전송중")); await step(); await t.move(db, i.run, "ORD-05"); await h.delivered(db, await t.sheet(db, g.s, x!)); await step(); await t.move(db, i.run, "ORD-06"); await t.release(db, x!, i.item); return { i, x: await t.place(db, g.s, NEXT, i) }; });
     await cell("대체 공급처를 따로 고름", { fate: "chosen" }, async g => ({ i: await substitute(g.s, await t.partner(db), g.option) }));
     await cell("원래 공급처의 교환 재발송", { fate: "resend" }, async g => ({ i: await t.replacement(db, g.s, g.option) }));
     await cell("전송전확인", { fate: "busy" }, g => batchOf(t.past(db, g.s, g.option, 1, "전송전확인"))); await cell("전송중", { fate: "busy" }, g => batchOf(t.past(db, g.s, g.option, 1, "전송중")));

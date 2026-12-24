@@ -13,14 +13,15 @@ export type Reason = "supplier_changed" | "mapping_changed" | "mapping_required"
 export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; apply: (c: pg.Client) => Promise<unknown> };
 export type Result = { fates: Record<string, Fate>; moved: number; placed: number; closed: string[] };
 /** 시험이 문장 사이에 끼어들거나 한 단계를 빠뜨리는 자리. 정상 저장은 쓰지 않는다. */
-export type Bend = { locked?: () => Promise<unknown>; blind?: boolean; stale?: boolean };
+export type Bend = { locked?: () => Promise<unknown>; blind?: boolean; stale?: boolean; narrow?: boolean };
 const SUPPLY = "'supply_unlinked','supply_reconfirm','supply_out_of_stock'", OPEN = "'해결됨','자동해소됨'";
 
-/** 어느 주문을 옮길지 가르는 조회(BR-025의 표). 끝나지 않은 줄이 하나라도 이미 나갔을 수 있으면 두고, 보내는 중이면 저장을 받지 않는다. */
+/** 어느 주문을 옮길지 가르는 조회(BR-025의 표). 끝나지 않은 줄이 하나라도 이미 나갔을 수 있으면 두고, 보내는 중이면 저장을 받지 않는다. 이미 나갔을 수 있는 차수에서 빠져 지금은 다른 차수에 있는 주문도 둔다. */
 const FATES = `SELECT f.id run,f.order_item_id item,f.state,f.supplier_id supplier,i.sale_option_id opt,f.created_at base,a.batch_id old,CASE
   WHEN EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=f.id AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기')) THEN 'busy'
   WHEN f.kind='replacement' AND NOT so_supply_stopped(f.order_item_id) THEN 'resend'
   WHEN f.supplier_id IS DISTINCT FROM $2 AND EXISTS(SELECT 1 FROM state_events e WHERE e.fulfillment_id=f.id AND e.transition_id='TRN-ORD-18') THEN 'chosen'
+  WHEN so_order_left_sent(f.id) THEN 'sent'
   WHEN EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=f.id AND l.ended_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM po_exclusions x WHERE x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.override_by IS NULL)
     AND NOT (p.state IN ('차수열림','검토대기') OR p.state='전달실패' AND p.delivered_at IS NULL AND NOT EXISTS(SELECT 1 FROM batch_handoff_files w WHERE w.batch_id=p.id AND w.superseded_at IS NULL)
@@ -31,9 +32,11 @@ const FATES = `SELECT f.id run,f.order_item_id item,f.state,f.supplier_id suppli
 export async function change(c: pg.Client, who: { seller: string | null; user: string }, p: Plan, bend: Bend = {}): Promise<Result> {
   const read = async () => (await c.query(FATES, [p.options, p.was])).rows as { run: string; item: string; supplier: string | null; old: string | null; fate: Fate }[];
   const batches = async (runs: string[]) => (await c.query("SELECT DISTINCT batch_id b FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NULL ORDER BY 1", [runs])).rows.map(r => r.b as string);
-  // 1. 공급처 → 상품 → 판매 옵션 → 상품주문 → 차수를 한 번에 잠근다. 판매처 줄은 연결을 바꿀 때만 있고 이 대역에는 없다.
+  // 1. 대상 주문의 끝난 줄이 가리키는 옛 공급처도 함께 잠근다. commit 때 그 차수의 판이 오르며 옛 공급처를 잠가, 빠뜨리면 다른 저장과 교착한다.
+  //    공급처 → 상품 → 판매 옵션 → 상품주문 → 차수를 한 번에 잠근다. 판매처 줄은 연결을 바꿀 때만 있고 이 대역에는 없다.
   const seen = await read(), options = p.next ? [...p.options, p.next] : p.options, products = (await c.query("SELECT DISTINCT product_id p FROM sale_options WHERE id=ANY($1)", [options])).rows.map(r => r.p as string);
-  const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier)].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
+  const past = bend.narrow ? [] : (await c.query("SELECT DISTINCT supplier_id s FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NOT NULL", [seen.map(r => r.run)])).rows.map(r => r.s as string);
+  const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier), ...past].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
   await c.query("SELECT so_lock_mutation_roots($1,$2)", [roots.map(r => r[0]), roots.map(r => r[1])]); await bend.locked?.();
   // 2. 잠근 뒤 다시 읽는다. 다르면 처음부터 다시 한다.
   const rows = await read(); if (!bend.stale && JSON.stringify(rows.map(r => [r.item, r.old, r.fate])) !== JSON.stringify(seen.map(r => [r.item, r.old, r.fate]))) throw new h.Stopped("RETRY", "잠근 뒤 대상이 다름");
@@ -103,3 +106,18 @@ export async function ground(label: string, through?: string) {
   return { ...t, NEXT, partner, shop, supplierPlan, mappingPlan, unlinkPlan, sheet, past, lines, supplierOf, events, stop, replacement, change: (c: pg.Client, p: Plan, bend?: Bend) => change(c, a, p, bend) };
 }
 export type Ground = Awaited<ReturnType<typeof ground>>;
+export type Edit = [name: string, from: string, to: string];
+/** 규칙을 뺀 변이와 옛 자료 심기. 거부와 통과를 함께 보는 시험들이 같이 쓴다. */
+export function tools(t: Ground) {
+  type Act = () => Promise<unknown>;
+  const { db } = t; let kills = 0;
+  /** 규칙 하나(함수 여러 곳일 수 있음)를 뺀 채로 돌린다. */
+  const without = (edits: Edit[], run: Act): Promise<unknown> => edits.length ? t.mutant(...edits[0]!, () => without(edits.slice(1), run)) : run();
+  /** 규칙을 빼면 거부되던 것이 저장된다. */
+  async function killed(label: string, edits: Edit[], run: Act) { const r = await without(edits, () => t.attempt(db, run)) as { error?: Error }; assert.equal(r.error, undefined, `변이 ${label}: 여전히 거부 ${r.error?.message}`); kills++; process.stdout.write(`변이 ${label}: 저장됨\n`); }
+  /** 통과시키는 예외를 빼면 정상 저장이 거부된다. */
+  async function needed(label: string, edits: Edit[], run: Act) { const r = await without(edits, () => t.attempt(db, run)) as { error?: Error }; assert(r.error, `변이 ${label}: 그대로 저장됨`); kills++; process.stdout.write(`변이 ${label}: 정상 저장이 거부됨\n`); }
+  /** 소유자가 trigger 없이 값을 심는다. */
+  const plant = async (sql: string, args: unknown[]) => { await db.query("RESET ROLE; SET LOCAL session_replication_role=replica"); await db.query(sql, args); await db.query("SET LOCAL session_replication_role=origin"); await t.as("app"); };
+  return { killed, needed, plant, tally: () => kills };
+}

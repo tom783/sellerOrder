@@ -2900,6 +2900,16 @@ END $$;
 
 
 --
+-- Name: so_order_left_sent(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_order_left_sent(p_run uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT public.so_run_left_sent(public.so_seller_id(),p_run,NULL) $$;
+
+
+--
 -- Name: so_order_retention_write_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4127,6 +4137,36 @@ END $$;
 
 
 --
+-- Name: so_run_left_sent(uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_run_left_sent(p_seller uuid, p_run uuid, p_supplier uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+   -- 끝난 시각(ended_at)은 앱이 적는 값이라 믿지 않는다. 앞선 transaction에서 옮기거나 연결을 푼 사건이 저장됐다면 그때는 이미 빠진 줄이다. 그런 사건이 없으면 지금까지의 일을 모두 본다.
+   -- 그 transaction에서 이 이행의 마지막 사건만 근거다. commit 때 남은 줄은 이행의 공급처와 같아야 하므로, 떠난 채로 끝났을 때만 옛 줄이 빠졌다고 할 수 있다.
+   -- 공급처가 같은 연결 변경은 그 줄이 남았을 수도 있어, 뒤이어 만든 새 줄이 있을 때만 근거로 본다.
+   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),'infinity') t FROM public.state_events e
+     LEFT JOIN LATERAL (SELECT min(m.created_at) t FROM public.po_lines m WHERE m.seller_id=p_seller AND m.fulfillment_id=p_run AND m.created_at>l.created_at AND m.created_at<transaction_timestamp()) n
+      ON e.transition_id IN ('TRN-ORD-46','TRN-ORD-47') AND (e.switch_snapshot#>>'{to,supplier_id}')::uuid=l.supplier_id
+     WHERE e.seller_id=p_seller AND e.fulfillment_id=p_run AND e.transaction_id<>pg_current_xact_id() AND e.recorded_at>l.created_at AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')
+      AND (e.transition_id IN ('TRN-ORD-35','TRN-ORD-36') OR (e.switch_snapshot#>>'{to,supplier_id}')::uuid<>l.supplier_id OR n.t IS NOT NULL)
+      AND NOT EXISTS(SELECT 1 FROM public.state_events z WHERE z.seller_id=p_seller AND z.fulfillment_id=p_run AND z.transaction_id=e.transaction_id AND z.aggregate_version>e.aggregate_version)) gone
+   WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND l.ended_at IS NOT NULL AND (p_supplier IS NULL OR l.supplier_id<>p_supplier)
+    AND (p.state='전송전확인' AND gone.t='infinity' OR public.so_batch_maybe_sent(p_seller,p.id,l.order_item_id,gone.t))
+    -- 품절로 돌아온 주문(TRN-ORD-18)은 옛 차수에서 나가지 않는 것이 정해졌다. 대체 공급처의 줄에는 쓰지 않는다: 18보다 앞선 transaction의 사건보다 먼저 만든 줄만 옛 줄이다.
+    AND NOT EXISTS(SELECT 1 FROM public.state_events e JOIN public.state_events b ON b.seller_id=e.seller_id AND b.fulfillment_id=e.fulfillment_id AND b.aggregate_version<e.aggregate_version AND b.transaction_id<>e.transaction_id
+      WHERE e.seller_id=p_seller AND e.fulfillment_id=p_run AND e.transition_id='TRN-ORD-18' AND b.recorded_at>l.created_at)
+    -- 취소로 뺀 주문은 뺄 때 아직 나갔을 수 없던 차수일 때만 봐준다. 보내는 중에 뺀 주문은 위의 검사를 그대로 받는다.
+    AND NOT EXISTS(SELECT 1 FROM public.state_events o WHERE o.seller_id=p_seller AND o.fulfillment_id=p_run AND o.transition_id='TRN-ORD-05' AND o.occurred_at=l.ended_at
+      AND public.so_handoff_removed_by_cancel(p_seller,l.batch_id,l.order_item_id,l.created_at,o.transaction_id) AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,o.recorded_at))
+    AND NOT public.so_line_left_out(p_seller,l.id));
+END $$;
+
+
+--
 -- Name: so_run_supplier_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4135,8 +4175,10 @@ CREATE FUNCTION public.so_run_supplier_guard() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE changed boolean:=NEW.supplier_id IS DISTINCT FROM OLD.supplier_id; e public.state_events; BEGIN
- -- 신규와 매칭필요에서 공급처가 정해지는 것은 지금 사건 그대로다.
- IF OLD.state IN ('신규','매칭필요') THEN RETURN NULL; END IF;
+ -- 신규와 매칭필요에서 공급처가 정해지는 것은 지금 사건 그대로다. 그 상태에서 다른 공급처로 나갔을 수 있는 줄이 있으면 정하지 않는다.
+ IF OLD.state IN ('신규','매칭필요') THEN
+  IF changed AND public.so_run_left_sent(NEW.seller_id,NEW.id,NEW.supplier_id) THEN RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
  SELECT * INTO e FROM public.state_events x WHERE x.seller_id=NEW.seller_id AND x.fulfillment_id=NEW.id AND x.aggregate_version=NEW.version AND x.transaction_id=pg_current_xact_id()
   AND NEW.version>OLD.version AND x.transition_id IN ('TRN-ORD-46','TRN-ORD-47');
  IF FOUND THEN
@@ -4144,11 +4186,13 @@ DECLARE changed boolean:=NEW.supplier_id IS DISTINCT FROM OLD.supplier_id; e pub
    RAISE EXCEPTION '옮긴 기록의 공급처가 이행의 변경과 다름' USING ERRCODE='23514'; END IF;
   RETURN NULL; END IF;
  IF NOT changed THEN RETURN NULL; END IF;
- -- 대체 공급처(TRN-ORD-18)는 같은 transaction의 그 사건이면 된다.
+ -- 대체 공급처(TRN-ORD-18)는 같은 transaction의 그 사건이면 된다. 품절로 돌아온 뒤 옛 공급처로 다시 보낸 줄이 있으면 안 된다.
  IF EXISTS(SELECT 1 FROM public.state_events x WHERE x.seller_id=NEW.seller_id AND x.fulfillment_id=NEW.id AND x.transaction_id=pg_current_xact_id()
    AND (x.transition_id='TRN-ORD-18' AND (x.aggregate_version=NEW.version OR OLD.state='공급사불가' AND x.aggregate_version>NEW.version)
     -- 상품 연결을 풀면 어느 공급처인지 모르게 된다.
-    OR x.transition_id IN ('TRN-ORD-35','TRN-ORD-36') AND NEW.supplier_id IS NULL AND x.aggregate_version=NEW.version)) THEN RETURN NULL; END IF;
+    OR x.transition_id IN ('TRN-ORD-35','TRN-ORD-36') AND NEW.supplier_id IS NULL AND x.aggregate_version=NEW.version)) THEN
+  IF OLD.state='공급사불가' AND public.so_run_left_sent(NEW.seller_id,NEW.id,NEW.supplier_id) THEN RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
  IF OLD.state IN ('발주대기','발주보류') THEN RAISE EXCEPTION '보내지 않은 주문의 공급처는 옮긴 기록(TRN-ORD-46·47)과 함께만 바꿈' USING ERRCODE='23514'; END IF;
  RAISE EXCEPTION '이미 보낸 이행의 공급처는 바꿀 수 없음' USING ERRCODE='23514';
 END $$;
@@ -4765,21 +4809,7 @@ DECLARE s uuid:=NEW.seller_id; run uuid:=NEW.fulfillment_id; x xid8:=pg_current_
  SELECT * INTO f FROM public.fulfillment_runs WHERE seller_id=s AND id=run;
  IF (f.version>=NEW.aggregate_version) IS NOT TRUE THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
  -- 앞선 transaction에서 이미 뺀 줄. 그때 나갔을 수 있는 차수였으면 공급처를 바꾸는 순간 두 곳에서 나간다.
- IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
-   -- 끝난 시각(ended_at)은 앱이 적는 값이라 믿지 않는다. 앞선 transaction에서 옮기거나 연결을 푼 사건이 저장됐다면 그때는 이미 빠진 줄이다. 그런 사건이 없으면 지금까지의 일을 모두 본다.
-   -- 공급처가 같은 연결 변경은 그 줄이 남았을 수도 있어, 뒤이어 만든 새 줄이 있을 때만 근거로 본다.
-   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),'infinity') t FROM public.state_events e
-     LEFT JOIN LATERAL (SELECT min(m.created_at) t FROM public.po_lines m WHERE m.seller_id=s AND m.fulfillment_id=run AND m.created_at>l.created_at AND m.created_at<transaction_timestamp()) n
-      ON e.transition_id IN ('TRN-ORD-46','TRN-ORD-47') AND (e.switch_snapshot#>>'{to,supplier_id}')::uuid=l.supplier_id
-     WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id<>x AND e.recorded_at>l.created_at AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')
-      AND (e.transition_id IN ('TRN-ORD-35','TRN-ORD-36') OR (e.switch_snapshot#>>'{to,supplier_id}')::uuid<>l.supplier_id OR n.t IS NOT NULL)) gone
-   WHERE l.seller_id=s AND l.fulfillment_id=run AND l.ended_at IS NOT NULL
-    AND (p.state='전송전확인' AND gone.t='infinity'
-     OR public.so_batch_maybe_sent(s,p.id,l.order_item_id,gone.t))
-    -- 품절로 돌아온 주문(TRN-ORD-18)과 취소로 뺀 주문은 그 차수에서 나가지 않는 것이 정해졌다.
-    AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transition_id='TRN-ORD-18' AND e.recorded_at>l.created_at)
-    AND NOT public.so_handoff_removed_by_cancel(s,l.batch_id,l.order_item_id,l.created_at,NULL)
-    AND NOT public.so_line_left_out(s,l.id)) THEN
+ IF public.so_run_left_sent(s,run,NULL) THEN
   RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
  IF NEW.transition_id IN ('TRN-ORD-35','TRN-ORD-36') THEN
   IF f.version=NEW.aggregate_version AND (EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.fulfillment_id=run AND l.ended_at IS NULL)

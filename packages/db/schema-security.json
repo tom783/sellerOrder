@@ -146,7 +146,7 @@
     },
     {
       "file": "20261225020000_supplier_switch.sql",
-      "sha256": "cbf16bdf0f58193ce092a744fa3fd5f23123a8c810c66273ab05d03cf174aa5a"
+      "sha256": "4bfc181bb33b093d6f7a1c4d62d5430ea7cd01ebbf6dfec20c0a1b9be44833fc"
     },
     {
       "file": "20261225020100_supplier_switch_validate.sql",
@@ -2891,6 +2891,15 @@
       ]
     },
     {
+      "proname": "so_order_left_sent",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_order_retention_write_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -3197,6 +3206,14 @@
     {
       "proname": "so_retention_source_evidence",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_run_left_sent",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
