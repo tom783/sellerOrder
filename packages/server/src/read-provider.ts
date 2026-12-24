@@ -26,6 +26,9 @@ export class ReadProvider {
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
+    const batchesWithItems = new Set(home.items.map(item => item.batch_id));
+    const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
+      && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
     if (home.gaps.length) {
       // Stored free-text kinds may contain sensitive input; log only the bounded
       // classification and opaque internal IDs, never the original free text.
@@ -37,6 +40,12 @@ export class ReadProvider {
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     }
     facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    // Route is frozen inside the home snapshot, so a later route change must not
+    // invalidate an already issued snapshot's visibility boundary.
+    if (unknownRoutes.length) {
+      console.warn(JSON.stringify({ event: "home_unknown_dispatch_route", count: unknownRoutes.length, batchIds: unknownRoutes.map(batch => batch.id) }));
+      facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
+    }
     return { facts, home };
   }
 

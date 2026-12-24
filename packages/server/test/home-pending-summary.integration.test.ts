@@ -70,6 +70,9 @@ it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 �
   expect(frozenPage.status, await frozenPage.clone().text()).toBe(200);
   expect((await frozenPage.json()).items[0]).toMatchObject({ id: batch, route: "manual", fileReceived: null });
   expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
+  const uncertainResponse = await http.get("/home/summary", owner.token);
+  expect(uncertainResponse.status).toBe(200);
+  expect(await uncertainResponse.json()).toMatchObject({ taskCoverage: "partial", taskCheckState: "failed", urgent: { state: "uncollected", value: null }, remainingTodos: { state: "uncollected", value: null }, pendingDispatch: { state: "known" } });
   await expect(pg.setup.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [batch])).rejects.toThrow("차수에 고정한 자체 출고 구분 변경 금지");
   await seedTodayDispatch(pg, owner, data, { channel: "self" });
   expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
