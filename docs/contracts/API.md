@@ -1,6 +1,6 @@
 # T277-179 발주 일정 API 계약
 
-> 입력: [기획 PR #207](https://github.com/tom783/sellerOrder/pull/207), [기획 PR #228](https://github.com/tom783/sellerOrder/pull/228), [R315 기획 PR #232 병합판](https://github.com/tom783/sellerOrder/pull/232) `bc6f4c1`, [저장 계약 PR #220](https://github.com/tom783/sellerOrder/pull/220) 병합판 `d2fb3e0`, [홈 PR #213 병합판](https://github.com/tom783/sellerOrder/pull/213) `5ec981c5`. 추가 승인 입력은 원장 R321·R325·R328과 DB 설계 답 R316이다. 이 절은 서버 구현이나 API 개방을 뜻하지 않는다.
+> 입력: [기획 PR #207](https://github.com/tom783/sellerOrder/pull/207), [기획 PR #228](https://github.com/tom783/sellerOrder/pull/228), [R315 기획 PR #232 병합판](https://github.com/tom783/sellerOrder/pull/232) `bc6f4c1`, [R321·R328 기획 PR #240 병합판](https://github.com/tom783/sellerOrder/pull/240) `0971065`, [저장 계약 PR #220](https://github.com/tom783/sellerOrder/pull/220) 병합판 `d2fb3e0`, [홈 PR #213 병합판](https://github.com/tom783/sellerOrder/pull/213) `5ec981c5`. 추가 승인 입력은 원장 R321·R325·R328과 DB 설계 답 R316이다. 이 절은 서버 구현이나 API 개방을 뜻하지 않는다.
 
 ## 경로와 응답
 
@@ -24,7 +24,7 @@
 
 ## 공급처 변경의 승인 범위와 409 (R321·R316)
 
-R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 전 제한을 제거하기로 한 승인 답이며 별도 기획 PR은 이 API 계약의 선행 조건이 아니다. 일정 자체의 변경은 기존 DB §27.6의 TRN-PO-41을 그대로 따른다. 공급처 변경의 DB 저장 제약과 전이는 T277-184, 구현은 T277-203에서 이 승인 답과 R316에 맞춘다.
+R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 전 제한을 제거하기로 한 승인 답이며 별도 기획 PR은 이 API 계약의 선행 조건이 아니며 이후 [기획 PR #240](https://github.com/tom783/sellerOrder/pull/240)에도 반영됐다. 일정 자체의 변경은 기존 DB §27.6의 TRN-PO-41을 그대로 따른다. 공급처 변경의 DB 저장 제약과 전이는 T277-184, 구현은 T277-203에서 이 승인 답과 R316에 맞춘다.
 
 - 변경하는 상품·판매 옵션의 주문 중 차수열림(예정 시각 경과 포함), 검토대기, 공급처가 받지 못한 것이 확실한 전송 실패, 배정 없는 주문, 거래처 상품 연결이 끊겨 멈춘 주문은 새 공급처로 옮긴다. 보냈거나 파일을 받은 주문은 남긴다. 파일을 받은 뒤 “아직 안 전했어요”를 골랐고 새 파일을 받기 전이면 옮긴다. 주문별로 정한 대체 공급처는 유지하되 변경 순간 그 공급처가 상품의 기존 공급처와 같으면 함께 옮긴다. 이동 뒤 빈 발주서는 해당 전이와 보존 규칙에 따라 닫고 다른 상품 주문이 남으면 그대로 둔다.
 - 대상 판매 옵션에 전송전확인·전송중 주문이 있으면 변경 전 미리보기와 저장 모두 무변경 409다. `Problem.code=INVALID_TRANSITION`이며 `errors`에 `code=DISPATCH_IN_PROGRESS`, `message=지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요`인 항목을 반드시 포함한다. 상위 공용 오류 코드를 유지하면서 기계가 읽는 고유 사유를 `errors[].code`로 구별한다. 같은 사유와 문구를 `updateMapping`, `unlinkMapping`, 기존 상품·옵션 이행 설정 쓰기에도 적용한다.
