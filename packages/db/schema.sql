@@ -7036,6 +7036,28 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: seller_home_visits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.seller_home_visits (
+    seller_id uuid NOT NULL,
+    last_opened_at timestamp with time zone NOT NULL,
+    period_start_at timestamp with time zone,
+    period_end_at timestamp with time zone,
+    sent_day_counts integer[],
+    shipped_day_counts integer[],
+    confirmed_at timestamp with time zone,
+    CONSTRAINT home_visit_confirmed CHECK (((confirmed_at IS NULL) OR (((sent_day_counts IS NOT NULL) AND (((confirmed_at AT TIME ZONE 'Asia/Seoul'::text))::date = ((period_end_at AT TIME ZONE 'Asia/Seoul'::text))::date)) IS TRUE))),
+    CONSTRAINT home_visit_counted CHECK (((num_nonnulls(sent_day_counts, shipped_day_counts) = 0) OR ((num_nonnulls(sent_day_counts, shipped_day_counts) = 2) AND (period_end_at IS NOT NULL)))),
+    CONSTRAINT home_visit_period CHECK (((num_nonnulls(period_start_at, period_end_at) = 0) OR ((num_nonnulls(period_start_at, period_end_at) = 2) AND ((((period_end_at AT TIME ZONE 'Asia/Seoul'::text))::date - ((period_start_at AT TIME ZONE 'Asia/Seoul'::text))::date) >= 2) AND (period_end_at <= last_opened_at)))),
+    CONSTRAINT home_visit_sent_days CHECK (((sent_day_counts IS NULL) OR (((array_ndims(sent_day_counts) = 1) AND (array_lower(sent_day_counts, 1) = 1) AND (cardinality(sent_day_counts) = 8) AND (array_position(sent_day_counts, NULL::integer) IS NULL) AND (0 <= ALL (sent_day_counts))) IS TRUE))),
+    CONSTRAINT home_visit_shipped_days CHECK (((shipped_day_counts IS NULL) OR (((array_ndims(shipped_day_counts) = 1) AND (array_lower(shipped_day_counts, 1) = 1) AND (cardinality(shipped_day_counts) = 8) AND (array_position(shipped_day_counts, NULL::integer) IS NULL) AND (0 <= ALL (shipped_day_counts))) IS TRUE)))
+);
+
+ALTER TABLE ONLY public.seller_home_visits FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: sellers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9847,6 +9869,14 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: seller_home_visits seller_home_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_home_visits
+    ADD CONSTRAINT seller_home_visits_pkey PRIMARY KEY (seller_id);
+
+
+--
 -- Name: seller_sessions seller_sessions_local_identity_verification_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12212,6 +12242,13 @@ CREATE UNIQUE INDEX share_claim_active ON public.share_attempts USING btree (sel
 --
 
 CREATE UNIQUE INDEX state_event_version_once ON public.state_events USING btree (seller_id, domain, COALESCE(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id), aggregate_version) WHERE (aggregate_version IS NOT NULL);
+
+
+--
+-- Name: state_events_home_away; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX state_events_home_away ON public.state_events USING btree (seller_id, transition_id, occurred_at) WHERE (transition_id = ANY (ARRAY['TRN-ORD-08'::text, 'TRN-ORD-24'::text, 'TRN-ORD-27'::text]));
 
 
 --
@@ -17205,6 +17242,14 @@ ALTER TABLE ONLY public.schedule_settings
 
 
 --
+-- Name: seller_home_visits seller_home_visits_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_home_visits
+    ADD CONSTRAINT seller_home_visits_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id);
+
+
+--
 -- Name: seller_sessions seller_sessions_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18352,6 +18397,13 @@ CREATE POLICY migration_owner ON public.schedule_slots TO sellerorder_owner USIN
 
 
 --
+-- Name: seller_home_visits migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.seller_home_visits TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: seller_sessions migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -18727,6 +18779,12 @@ ALTER TABLE public.schedule_settings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.schedule_slots ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: seller_home_visits; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.seller_home_visits ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: sellers seller_scope; Type: POLICY; Schema: public; Owner: -
@@ -19400,6 +19458,13 @@ CREATE POLICY tenant_scope ON public.schedule_slots TO sellerorder_app USING ((s
 
 
 --
+-- Name: seller_home_visits tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.seller_home_visits TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: share_attempts tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -19581,4 +19646,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224010000'),
     ('20261224020000'),
     ('20261224030000'),
-    ('20261224040000');
+    ('20261224040000'),
+    ('20261224060000');

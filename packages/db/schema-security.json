@@ -79,6 +79,10 @@
     {
       "file": "20261224040000_cancel_stop_retention.sql",
       "sha256": "ceda362095faa4d1d665a83f351f15ba175225384329e4af3bd0eef71deb70b6"
+    },
+    {
+      "file": "20261224060000_seller_home_visits.sql",
+      "sha256": "a1cffd37272bf481f0698b94d1811a7c75dbfcd716a9a723ff495af657e3772a"
     }
   ],
   "schema": [
@@ -1091,6 +1095,16 @@
       "relrowsecurity": false,
       "relforcerowsecurity": false,
       "acl": [
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "seller_home_visits",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
