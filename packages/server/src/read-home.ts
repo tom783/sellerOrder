@@ -61,6 +61,7 @@ export class HomeReadRepository {
     const itemById = new Map(items.map(item => [item.id, item]));
     const optionById = new Map(facts.options.map(option => [option.id, option]));
     const productIdSet = new Set([...facts.products, ...(facts.archivedProducts ?? [])].map(product => product.id));
+    const activeProductIds = new Set(facts.products.map(product => product.id));
     const activeRunByItem = new Map<string, typeof runs[number]>();
     for (const run of runs) if (run.ended_at === null && !activeRunByItem.has(run.order_item_id)) activeRunByItem.set(run.order_item_id, run);
     const targetsByException = new Map<string, typeof facts.targets>();
@@ -87,6 +88,8 @@ export class HomeReadRepository {
       const key = JSON.stringify([listing.sales_source_id, listing.external_product_id === null ? "raw_name" : "external_id", listing.external_product_id ?? listing.product_name_raw, listing.option_text_raw]);
       const group = groups.get(key) ?? []; group.push(listing); groups.set(key, group);
     }
+    const itemsByListing = new Map<string, typeof items>();
+    for (const item of items) if (item.listing_id) { const rows = itemsByListing.get(item.listing_id) ?? []; rows.push(item); itemsByListing.set(item.listing_id, rows); }
     const mappingsByListing = new Map<string, typeof facts.mappings>();
     for (const mapping of facts.mappings) { const rows = mappingsByListing.get(mapping.listing_id) ?? []; rows.push(mapping); mappingsByListing.set(mapping.listing_id, rows); }
     const matchingItems = new Set(runs.filter(r => r.state === "매칭필요" && r.ended_at === null).map(r => r.order_item_id));
@@ -100,13 +103,28 @@ export class HomeReadRepository {
     }
     const mappedExceptions = new Set<string>();
     for (const [key, members] of groups) {
-      const ids = members.map(l => l.id);
+      const hasOrder = members.some(listing => (itemsByListing.get(listing.id) ?? []).some(item => {
+        const run = activeRunByItem.get(item.id);
+        return run && !["발송처리완료", "이행중단", "수취인가림"].includes(run.state);
+      }));
+      const excluded = hasOrder ? [] : members.filter(listing => {
+        const options = (mappingsByListing.get(listing.id) ?? []).flatMap(mapping => {
+          const option = optionById.get(mapping.sale_option_id);
+          return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option] : [];
+        });
+        return options.length > 0 && options.every(option => !activeProductIds.has(option.product_id));
+      });
+      for (const listing of excluded) for (const index of evidenceByListing.get(listing.id) ?? []) mappedExceptions.add(facts.exceptions[index]!.id);
+      const excludedIds = new Set(excluded.map(listing => listing.id));
+      const kept = members.filter(listing => !excludedIds.has(listing.id));
+      if (!kept.length) continue;
+      const ids = kept.map(l => l.id);
       const evidence = [...new Set(ids.flatMap(id => [...evidenceByListing.get(id) ?? []]))].sort((a, b) => a - b).map(index => facts.exceptions[index]!);
-      if (!members.some(l => ["발견됨", "제안있음", "재확인필요"].includes(l.mapping_state)) && !evidence.length) continue;
+      if (!kept.some(l => ["발견됨", "제안있음", "재확인필요"].includes(l.mapping_state)) && !evidence.length) continue;
       // A former order option survives unlinking and is not evidence of a current mapping.
       const products = [...new Set(ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => {
         const option = optionById.get(m.sale_option_id);
-        return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
+        return option && option.retired_at === null && productIdSet.has(option.product_id) && (hasOrder || activeProductIds.has(option.product_id)) ? [option.product_id] : [];
       }))].sort(scalarCompare);
       evidence.forEach(e => mappedExceptions.add(e.id));
       add({ action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: evidence.find(e => e.due_at)?.due_at ?? null,

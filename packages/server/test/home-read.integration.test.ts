@@ -160,6 +160,25 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const linked = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
     expect(linked.items.find(row => row.processingAction === "mapping")).toMatchObject({ relation: "product", products: [{ productId: seeded.productIds[1] }] });
   });
+  it("보관 상품의 연결 일은 처리할 주문이 있을 때만 센다", async () => {
+    const isolated = await pg.owner("보관 연결 판매자"), seeded = await seedReadProvider(pg, isolated);
+    const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'archived-link','archived-link','보관 연결','','발견됨') RETURNING id", [isolated.sellerId, seeded.sourceId])).rows[0].id;
+    await pg.setup.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) VALUES($1,$2,$3,'archived-link','',$4,1,1,$5,clock_timestamp())", [isolated.sellerId, listing, seeded.sourceId, seeded.optionIds[0], isolated.userId]);
+    await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[0]]);
+    const withoutOrder = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(withoutOrder.items.some(row => row.processingAction === "mapping")).toBe(false);
+    const itemId = (await pg.setup.query("SELECT id FROM order_items WHERE seller_id=$1 LIMIT 1", [isolated.sellerId])).rows[0].id;
+    await pg.setup.query("UPDATE order_items SET listing_id=$1 WHERE id=$2", [listing, itemId]);
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [isolated.sellerId, isolated.userId]);
+      await pg.setup.query("INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,'primary','{}','[]','신규')", [isolated.sellerId, itemId]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    const withOrder = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(withOrder.items.find(row => row.processingAction === "mapping")).toMatchObject({ relation: "product", products: [{ productId: seeded.productIds[0] }] });
+  });
   it("긴급 근거 중복과 여러 필수 칸을 한 처리 줄로 세고 기존 예외 ID 수를 보존한다", async () => {
     const s = await summary(); expect(s.urgent.value).toBe(1); expect(s.remainingTodos.value).toBe(1);
     expect(s.remainingByCategory.preparation.value).toBe(1); expect(s.connectionSummary.totalCount).toBe(1);
