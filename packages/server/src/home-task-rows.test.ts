@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { taskPage } from "../test/fixtures/home-filter.ts";
+import { known, asOf } from "../test/fixtures/work-read.ts";
+import { homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+
+const base = taskPage("urgent").items[0]!;
+const products = [{ id: "a", name: "사과", revenue: { amount: 2000, currency: "KRW" as const } },
+  { id: "b", name: "배", revenue: { amount: 1000, currency: "KRW" as const } }];
+const item = (id: string, ids: string[], urgent = false): HomeRowFact => ({ group: "connection_inventory", task: { ...base, id, urgent, relation: "product",
+  products: ids.map(productId => ({ productId, productName: productId, salesOptionId: null, optionName: null })) } });
+
+describe("홈 표시줄 전체 모집단 집계", () => {
+  it("상품 전용 일은 합치고 공유 일은 별도 한 건으로 남긴다", () => {
+    const facts = [item("shared", ["a", "b"]), item("one", ["a"]), item("urgent", ["a"], true)];
+    const all = projectHomeTaskRows("snapshot", facts, products, "all");
+    expect(all.rows).toHaveLength(2);
+    expect(all.counts).toEqual({ connection_inventory: 3 });
+    expect(all.rows.find(row => row.kind === "product")).toMatchObject({ taskCount: 2, urgent: true, representativeProductId: "a" });
+    expect(all.rows.find(row => row.kind === "shared")).toMatchObject({ taskCount: 1, productCount: 2, taskId: "shared", displayName: "사과" });
+    expect(homeTaskRowPageSchema.safeParse({ view: "rows", items: all.rows, snapshot: "snapshot", asOf, filter: "all", coverage: "complete", total: known(2),
+      groupCounts: { connection_inventory: known(3) }, dispatchFold: null, hasMore: false, nextCursor: null }).success).toBe(true);
+    expect(projectHomeTaskRows("snapshot", facts, products, "urgent").rows).toMatchObject([{ taskCount: 1, urgent: true }]);
+    expect(projectHomeTaskRows("snapshot", facts, products, "remaining_todos").counts).toEqual({ connection_inventory: 2 });
+  });
+  it("공유 일은 비대표 상품 검색에서도 대표와 정렬 근거를 유지한다", () => {
+    const result = projectHomeTaskRows("snapshot", [item("shared", ["a", "b"])], products, "all", "배");
+    expect(result.rows).toMatchObject([{ displayName: "사과", matchedProductName: "배", representativeProductId: "a", sortRevenue: { amount: 2000 } }]);
+    expect(result.counts).toEqual({ connection_inventory: 1 });
+    expect(projectHomeTaskRows("snapshot", [item("shared", ["a", "b"])], products, "all", "없는 상품").rows).toEqual([]);
+  });
+  it("금액 미상·확인0과 그룹 순서를 구분하고 동일 snapshot에서 줄 ID가 유지된다", () => {
+    const p = [{ ...products[0]!, revenue: null }, { ...products[1]!, revenue: { amount: 0, currency: "KRW" as const } }];
+    const facts: HomeRowFact[] = [item("a", ["a"]), { ...item("b", ["b"]), group: "shipping_deadline" }];
+    const first = projectHomeTaskRows("s", facts, p, "all");
+    expect(first.rows.map(row => row.group)).toEqual(["shipping_deadline", "connection_inventory"]);
+    expect(first.rows[0]!.sortRevenue).toEqual({ amount: 0, currency: "KRW" });
+    expect(projectHomeTaskRows("s", facts, p, "all").rows).toEqual(first.rows);
+    expect(projectHomeTaskRows("other-snapshot", facts, p, "all").rows[0]!.id).not.toBe(first.rows[0]!.id);
+  });
+  it("미연결 판매는 옵션 원문을 보존하고 상품과 무관한 일은 제외한다", () => {
+    const unlinked: HomeRowFact = { group: "connection_inventory", unlinkedName: "판매 사과", task: { ...base, id: "listing", relation: "unlinked_sale", products: [],
+      target: { kind: "listing_connection", id: null, salesSourceId: "source", listingIdentity: { kind: "external_product_id", externalProductId: "external", productNameRaw: null, optionText: "3kg" } } } };
+    const unrelated: HomeRowFact = { group: "other", task: { ...base, id: "connection", relation: "unrelated", products: [] } };
+    const rows = projectHomeTaskRows("s", [unlinked, unrelated], products, "all", "사과").rows;
+    expect(rows).toMatchObject([{ kind: "unlinked_sale", optionName: "3kg", taskCount: 1, target: { listingIdentity: { optionText: "3kg" } } }]);
+    expect(rows).toHaveLength(1);
+  });
+  it("중복 처리 ID나 상품 근거 누락은 조용히 축소하지 않는다", () => {
+    expect(() => projectHomeTaskRows("s", [item("same", ["a"]), item("same", ["b"])], products, "all")).toThrow();
+    expect(() => projectHomeTaskRows("s", [item("missing", ["unknown"])], products, "all")).toThrow();
+  });
+  it("페이지 경계 앞에서 줄을 완성하고 같은 상품의 여러 일을 나누지 않는다", () => {
+    const largeProducts = Array.from({ length: 101 }, (_, n) => ({ id: `p${n}`, name: `상품${String(n).padStart(3, "0")}`, revenue: null }));
+    const facts = [...largeProducts.map(product => item(`task-${product.id}`, [product.id])), item("second", ["p99"])];
+    const result = projectHomeTaskRows("s", facts, largeProducts, "all");
+    expect(result.rows).toHaveLength(101);
+    expect(result.counts).toEqual({ connection_inventory: 102 });
+    const pages = [result.rows.slice(0, 100), result.rows.slice(100)];
+    expect(new Set(pages.flat().map(row => row.id)).size).toBe(101);
+    expect(pages.flat().find(row => row.representativeProductId === "p99")!.taskCount).toBe(2);
+  });
+});
