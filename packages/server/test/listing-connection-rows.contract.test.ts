@@ -394,6 +394,19 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     Object.assign(compatible.paths, stockSupplyBefore.paths);
     Object.assign(compatible.components.schemas, stockSupplyBefore.schemas);
     for (const name of ["InventoryValidationProblem", "InventoryCommandConflict", "TradeSupplyReconfirmation", "TradeSupplyCountChangedProblem", "TradeSupplyTransitionProblem", "TradeSupplyPriceOffer", "TradeSupplyPriceProposal", "TradeSupplyMultiplierPreview", "TradeSupplyMultiplierUpdate", "InventoryReplenishmentCreate", "InventoryReplenishmentUpdate", "InventoryReplenishment", "InventoryReplenishmentPage"]) delete compatible.components.schemas[name];
+    // T277-146의 자체 출고 할 일과 취소 물음의 답만 분리한다. 현재 계약은 self-ship-task.contract.test.ts가 검증한다.
+    delete compatible["x-self-ship-task-contract"];
+    for (const name of ["Exception", "Batch"]) {
+      const clauses = compatible.components.schemas[name].allOf as Record<string, unknown>[];
+      expect(clauses.filter(entry => entry["x-self-ship-guard"])).toHaveLength(1);
+      compatible.components.schemas[name].allOf = clauses.filter(entry => !entry["x-self-ship-guard"]);
+    }
+    const supplierFacts = compatible.paths["/claims/{claimId}/supplier-facts"].post;
+    delete supplierFacts["x-fact-transition-cases"];
+    delete supplierFacts["x-cancel-answer-guards"];
+    supplierFacts["x-state-transitions"] = supplierFacts["x-state-transitions"].filter((row: { id: string }) => !["TRN-CAN-29", "TRN-ORD-14", "TRN-ORD-15", "TRN-ORD-28", "TRN-ORD-31"].includes(row.id));
+    expect(supplierFacts["x-state-transitions"][0]).toEqual({ id: "TRN-CAN-07", behavior: "BEH-CANCEL", from: "판매자확인필요", to: "판매처처리가능", condition: "판매처 취소 완료 전의 중지함. 확인 방법 메모. 자체 출고는 판매자가 직접 답하므로 메모 없음" });
+    supplierFacts["x-state-transitions"][0].condition = "확인 방법 메모";
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
