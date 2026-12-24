@@ -63,9 +63,9 @@ try {
   const empty = { by, message: "하나도 없는 차수만 시스템이 취소" }, wait = { by, message: "판매자가 답해야 끝나는 차수" };
   const leave: Record<string, (db: pg.Client, x: h.Batch, i: h.Item) => Promise<unknown>> = {
     "취소": async (db, x, i) => { const key = await h.claim(db, x, i.item); await h.drop(db, x, await h.one(db, "SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key]) as h.Cancel); },
-    "상품 연결 해제": async (db, x, i) => { await h.release(db, x, i); await db.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [i.item]); await db.query("UPDATE fulfillment_runs SET supplier_id=NULL WHERE id=$1", [i.run]); },
+    "상품 연결 해제": async (db, x, i) => { await h.release(db, x, i); await db.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [i.item]); await h.move(db, x.seller, "ORD-35", i.run, { owner: x.user, set: { supplier_id: null } }); },
     "품절": async (db, x, i) => { await h.release(db, x, i); },
-    "공급처 변경": async (db, x, i) => { await h.release(db, x, i); await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, x.secondSupplier]); await h.assign(db, x, i, await h.another(db, x, x.secondSupplier, 2 + x.items.indexOf(i)), x.secondSupplier); },
+    "공급처 변경": async (db, x, i) => { await h.release(db, x, i); await h.switched(db, x, i.run, x.secondSupplier); await h.assign(db, x, i, await h.another(db, x, x.secondSupplier, 2 + x.items.indexOf(i)), x.secondSupplier); },
   };
   for (const [name, upto] of [["PO-35", "검토대기"], ["PO-36", "전달실패"]] as const) for (const [why, act] of Object.entries(leave)) {
     const x = await make(2, { upto }); await run(x, db => act(db, x, x.items[0]!)); await deny(`${name} ${why}: 남은 주문이 있음`, x, empty, db => h.move(db, x.seller, name, x.batch));
