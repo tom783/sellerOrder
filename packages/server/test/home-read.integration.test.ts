@@ -588,7 +588,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(products.homeSelection!.unrelatedTodos!.value).toBeNull();
     }
   });
-  it("분류 불가 근거는 내부 식별자와 분류만 기록하고 원천 자유 문자열을 남기지 않는다", async () => {
+  it("분류 불가 근거는 종류별 건수만 기록하고 자유 문자열과 개별 식별자를 남기지 않는다", async () => {
     const isolated = await pg.owner("기록 검증 판매자");
     await seedReadProvider(pg, isolated);
     const unknownKind = "구매자 합성 정보 포함 미지 종류";
@@ -598,8 +598,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       const result = await body<S["HomeSummary"]>("/home/summary", isolated.token);
       expect(result).toMatchObject({ taskCheckState: "failed", taskCoverage: "partial", remainingTodos: { state: "uncollected", value: null } });
       const entry = logger.mock.calls.map(call => String(call[0])).find(value => value.includes("home_unclassified_evidence"))!;
-      expect(entry).not.toContain(unknownKind);
-      expect(JSON.parse(entry)).toMatchObject({ event: "home_unclassified_evidence", count: 1, evidence: [{ exceptionId: exception, kind: "unclassified", causeDomain: "connection" }] });
+      for (const sensitive of [unknownKind, exception, isolated.sellerId, isolated.channelId]) expect(entry).not.toContain(sensitive);
+      expect(JSON.parse(entry)).toEqual({ event: "home_unclassified_evidence", count: 1, counts: { "unclassified:connection": 1 } });
     } finally { logger.mockRestore(); }
   });
   it("현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다", async () => {
