@@ -111,6 +111,10 @@
     {
       "file": "20261224100000_template_supplier.sql",
       "sha256": "b5bc4e052d2cd6dcc0fff387ddce9bb5bd9ae06d5d7ca7565229207ece515720"
+    },
+    {
+      "file": "20261224110000_snapshot_remaining.sql",
+      "sha256": "c47505ce36a909f0cea10d6df4d18e6d4c3bc494f880a8d26ea3b74104bf453f"
     }
   ],
   "schema": [
@@ -2011,6 +2015,14 @@
       ]
     },
     {
+      "proname": "so_batch_delivery_time",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_batch_facts",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2528,6 +2540,22 @@
       ]
     },
     {
+      "proname": "so_line_end_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_end_time",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_local_identity_namespace_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2859,6 +2887,14 @@
     },
     {
       "proname": "so_read_snapshot_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_remaining",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

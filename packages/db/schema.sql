@@ -760,6 +760,19 @@ $$;
 
 
 --
+-- Name: so_batch_delivery_time(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_batch_delivery_time() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.delivered_at>clock_timestamp() THEN RAISE EXCEPTION '발주서의 전달 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_batch_facts(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2154,6 +2167,33 @@ END $$;
 
 
 --
+-- Name: so_line_end_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_end_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RAISE EXCEPTION '끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음' USING ERRCODE='23514';
+END $$;
+
+
+--
+-- Name: so_line_end_time(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_end_time() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
+  RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_local_identity_namespace_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3451,6 +3491,28 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
  END IF;
  RETURN NEW;
 END $_$;
+
+
+--
+-- Name: so_read_snapshot_remaining(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_remaining() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE kept boolean:=false; line uuid; BEGIN
+ -- 끝나지 않은 줄에서 so_self_line_kept는 확정할 때 제외하지 않은 줄인지만 본다. 제외 조건을 여기에 또 적지 않는다.
+ -- 한 차수에 같은 주문의 줄이 둘 이상일 수 있어 하나라도 있는지 본다. 차수 전체를 읽는 so_handoff_open_items는 행마다 부르지 않는다.
+ -- 함수를 SELECT 안이 아니라 대입으로 부른다. SELECT 안에서 부르면 행마다 함수의 계획을 새로 세워 5,000건에 1초가 더 든다.
+ FOR line IN SELECT l.id FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.order_item_id=NEW.order_item_id AND l.ended_at IS NULL LOOP
+  kept:=public.so_self_line_kept(NEW.seller_id,line); EXIT WHEN kept;
+ END LOOP;
+ -- 이 열을 모르는 서버가 비워 두면 채운다.
+ NEW.remaining:=coalesce(NEW.remaining,kept);
+ IF NEW.remaining<>kept THEN RAISE EXCEPTION '남은 주문 표시와 발주 줄 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
 
 
 --
@@ -7182,7 +7244,8 @@ CREATE TABLE public.read_snapshot_dispatch_items (
     batch_id uuid NOT NULL,
     order_item_id uuid NOT NULL,
     product_id uuid,
-    sale_option_id uuid
+    sale_option_id uuid,
+    remaining boolean
 );
 
 ALTER TABLE ONLY public.read_snapshot_dispatch_items FORCE ROW LEVEL SECURITY;
@@ -13448,6 +13511,20 @@ CREATE TRIGGER auth_user_snapshot BEFORE INSERT OR UPDATE ON public.users FOR EA
 
 
 --
+-- Name: purchase_orders batch_delivery_time; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER batch_delivery_time AFTER UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.delivered_at IS DISTINCT FROM old.delivered_at)) EXECUTE FUNCTION public.so_batch_delivery_time();
+
+
+--
+-- Name: purchase_orders batch_delivery_time_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER batch_delivery_time_insert AFTER INSERT ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.delivered_at IS NOT NULL)) EXECUTE FUNCTION public.so_batch_delivery_time();
+
+
+--
 -- Name: purchase_orders batch_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14155,6 +14232,13 @@ CREATE TRIGGER platform_control_immutable_snapshot BEFORE UPDATE ON public.platf
 
 
 --
+-- Name: po_lines po_line_ended_once; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_ended_once BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS NOT NULL) AND (new.ended_at IS DISTINCT FROM old.ended_at))) EXECUTE FUNCTION public.so_line_end_guard();
+
+
+--
 -- Name: po_lines po_line_freeze; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14292,6 +14376,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshots FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_remaining; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dispatch_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_remaining();
 
 
 --
@@ -14999,6 +15090,20 @@ CREATE TRIGGER zz_intake_retention BEFORE INSERT OR UPDATE ON public.intakes FOR
 --
 
 CREATE TRIGGER zz_order_retention_write BEFORE INSERT OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_order_retention_write_guard();
+
+
+--
+-- Name: po_lines zz_po_line_end_time; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS NULL) AND (new.ended_at IS NOT NULL))) EXECUTE FUNCTION public.so_line_end_time();
+
+
+--
+-- Name: po_lines zz_po_line_end_time_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_po_line_end_time_insert AFTER INSERT ON public.po_lines FOR EACH ROW WHEN ((new.ended_at IS NOT NULL)) EXECUTE FUNCTION public.so_line_end_time();
 
 
 --
@@ -20741,4 +20846,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224075100'),
     ('20261224080000'),
     ('20261224090000'),
-    ('20261224100000');
+    ('20261224100000'),
+    ('20261224110000');

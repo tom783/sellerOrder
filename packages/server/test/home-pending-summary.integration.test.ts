@@ -275,7 +275,7 @@ it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["�
     await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [lines[0].id]);
     if (scenario === "retry") { await move(batch, "TRN-PO-12"); await move(batch, "TRN-PO-14"); await move(batch, "TRN-PO-07"); }
     if (scenario === "canceled") {
-      await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1", [batch]);
+      await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1 AND ended_at IS NULL", [batch]);
       // TRN-PO-36 belongs to the separate DB migration. Seed only its eventual
       // read state; actual delivery evidence above uses the normal guards.
       await pg.setup.query("RESET ROLE; SET LOCAL session_replication_role=replica");

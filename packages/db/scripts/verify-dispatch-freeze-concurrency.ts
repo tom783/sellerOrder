@@ -68,7 +68,7 @@ try {
           await roots(db, x.supplier, pick === 4 ? x.items.map(i => i.item) : [item.item], batches);
           const a = await h.one(db, "SELECT batch_id b,line_id l FROM po_assignments WHERE order_item_id=$1", [item.item]), now: h.Item = { ...item, line: a?.l };
           if (pick <= 1) { if (!a || a.b === target) throw new h.Stopped("SKIP", ""); await shift(db, now, target); }
-          else if (pick === 2) { if (a) { await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [a.l]); await db.query("SELECT so_release_ended_assignment($1,$2)", [a.b, item.item]); }
+          else if (pick === 2) { if (a) { await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [a.l]); await db.query("SELECT so_release_ended_assignment($1,$2)", [a.b, item.item]); }
             const old = await h.one(db, "SELECT id FROM po_lines WHERE batch_id=$1 AND order_item_id=$2 LIMIT 1", [target, item.item]); if (!old) throw new h.Stopped("SKIP", ""); await assignment(db, x, item, target, old.id); }
           else if (pick === 3) { if (!a) throw new h.Stopped("SKIP", ""); await h.release(db, { ...x, batch: a.b }, now); await h.assign(db, x, item, target, x.supplier); }
           else { const b = { ...x, batch: target }, s = (await h.one(db, "SELECT state s FROM purchase_orders WHERE id=$1", [target])).s; if (s !== "차수열림") throw new h.Stopped("SKIP", "");

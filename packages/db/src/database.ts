@@ -1230,6 +1230,7 @@ export interface ReadSnapshotDispatchItemsTable {
   order_item_id: ColumnType<string, string, never>;
   product_id: ColumnType<string | null, string | null | undefined, never>;
   sale_option_id: ColumnType<string | null, string | null | undefined, never>;
+  remaining: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 export interface ReadSnapshotDispatchesTable {
