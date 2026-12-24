@@ -33,7 +33,7 @@ export class DashboardReader {
         coalesce(o.supplier_override_id,p.default_supplier_id) is null or
         not exists(select 1 from product_schedules s where s.id=coalesce(o.schedule_override_id,p.default_schedule_id) and s.enabled) or
         not exists(select 1 from option_components c where c.sale_option_id=o.id) or
-        exists(select 1 from option_components c join skus k on k.id=c.sku_id where c.sale_option_id=o.id and k.supplier_id is distinct from coalesce(o.supplier_override_id,p.default_supplier_id))))`.execute(context.tx)).rows[0]!.n;
+        (select count(distinct k.supplier_id) from option_components c join skus k on k.id=c.sku_id where c.sale_option_id=o.id)>1))`.execute(context.tx)).rows[0]!.n;
     const connections: S["Connection"][] = facts.connections.slice(0, 100).map(c => ({ id: c.id, revision: safeInteger(c.mutation_revision), provider: "toss_shopping", externalAccountId: c.external_account_id,
       name: facts.sources.find(s => s.id === c.sales_source_id)?.label ?? "판매처 연결", state: c.state, capabilities: [], credentialConfigured: c.credential_ref !== null,
       credentialExpiresAt: iso(c.expires_at), lastSuccessAt: iso(c.last_success_at), nextCollectionAt: iso(c.next_collect_at), loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }));
@@ -78,7 +78,11 @@ export class DashboardReader {
       .selectAll("b").select("s.name as supplier_name").where("b.id", "in", ids).orderBy("b.scheduled_at").orderBy("b.id").execute();
     const lines = await context.tx.selectFrom("po_lines as l").innerJoin("order_items as i", "i.id", "l.order_item_id")
       .leftJoin("sale_options as o", "o.id", "i.sale_option_id").select(["l.batch_id", "l.order_item_id", "l.product_snapshot", "l.option_snapshot", "l.quantity", "i.sale_option_id", "o.product_id"]).where("l.batch_id", "in", ids).execute();
-    const exclusions = await context.tx.selectFrom("po_exclusions").select(["batch_id", "order_item_id", "reason"]).where("batch_id", "in", ids).execute();
+    // Count an exclusion only while it is on the order's latest line in the batch. A returned
+    // order has a new line; the same ordering fills po_exclusions.line_id (DB.md §16.2).
+    const exclusions = await context.tx.selectFrom("po_exclusions as e").select("e.batch_id").where("e.batch_id", "in", ids)
+      .where("e.line_id", "=", sql<string>`(select l.id from po_lines l where l.seller_id=e.seller_id and l.batch_id=e.batch_id and l.order_item_id=e.order_item_id
+        order by l.ended_at desc nulls first,l.created_at desc,l.id desc limit 1)`).execute();
     const evidence = await context.tx.selectFrom("delivery_attempts").select(["id", "confirmation_kind"]).where("batch_id", "in", ids).execute();
     return batches.map(b => ({ id: b.id, revision: safeInteger(b.mutation_revision), supplierId: b.supplier_id, supplierName: b.supplier_name,
       scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: batchChannel(b.channel_snapshot), includedCount: lines.filter(l => l.batch_id === b.id).length,
