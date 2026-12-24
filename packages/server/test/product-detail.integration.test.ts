@@ -54,8 +54,21 @@ afterAll(async () => { await http?.close(); await pg?.close(); });
 
 describe("T277-220 getProduct 실제 HTTP·PG17", () => {
   it("본인 활성 상품은 200이고 상품 목록의 같은 상품과 값이 같다", async () => {
+    // 0·빈 배열·null끼리 같은 것으로 통과하지 않게 예외, 연결된 판매, 수집 확인 시각을 둔다.
+    const checkedAt = "2026-12-20T01:02:03.000Z", listing = randomUUID();
+    await change(owner, async () => {
+      const item = (await pg.setup.query("SELECT id FROM order_items WHERE sale_option_id=$1 ORDER BY id LIMIT 1", [mine.optionIds[0]])).rows[0].id;
+      for (const urgent of [true, false]) {
+        const exception = randomUUID();
+        await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,$2,$3,'order_item',$4,'송장',$5,'열림')", [exception, owner.sellerId, `합성원인-${urgent}`, item, urgent]);
+        await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [owner.sellerId, exception, item]);
+      }
+      await pg.setup.query("INSERT INTO sales_listings(id,seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state,observed_at) VALUES($1,$2,$3,'연결','연결','합성 판매','','발견됨',$4)", [listing, owner.sellerId, mine.sourceId, checkedAt]);
+      await pg.setup.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) VALUES($1,$2,$3,'연결','',$4,1,1,$5,clock_timestamp())", [owner.sellerId, listing, mine.sourceId, mine.optionIds[0], owner.userId]);
+    });
     const detail = await product(mine.productIds[0]!);
-    expect(detail).toMatchObject({ id: mine.productIds[0], name: "가 합성 상품 000", optionCount: 1, thumbnailUrl: null, stale: false });
+    expect(detail).toMatchObject({ id: mine.productIds[0], name: "가 합성 상품 000", optionCount: 1, thumbnailUrl: null, stale: false,
+      todoCount: 2, urgentCount: 1, salesChannels: ["합성 직접 판매"], lastCheckedAt: checkedAt });
     const list = await (await http.get("/products", owner.token)).json();
     const row = list.items.find((item: { id: string }) => item.id === mine.productIds[0]);
     const { nextDispatch, revenue, ...head } = detail, { revenue: rowRevenue, ...rowHead } = row;
@@ -108,6 +121,20 @@ describe("T277-220 getProduct 실제 HTTP·PG17", () => {
     expect(await problem(`/products/${theirs.productIds[0]}`)).toEqual(missing);
     expect(await problem("/products/product-1")).toEqual(missing);
     expect((await http.get(`/products/${theirs.productIds[0]}`, stranger.token)).status).toBe(200);
+  });
+  it("대문자 UUID로 열어도 같은 상품이다", async () => {
+    const id = mine.productIds.find(value => /[a-f]/.test(value))!;
+    expect((await product(id.toUpperCase())).id).toBe(id);
+  });
+  it("GET이 아닌 메서드와 하위 경로는 상품 상세가 받지 않는다", async () => {
+    const path = `/products/${mine.productIds[0]}`;
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const response = await fetch(`${http.base}/v1${path}`, { method, headers: { cookie: `so_session=${owner.token}` } });
+      expect(response.status, method).toBe(404); expect((await response.json()).code).toBe("NOT_FOUND");
+    }
+    // 무인증 404는 경로가 없다는 뜻이다. 상품 상세가 하위 경로를 받으면 인증이 먼저라 401이 된다.
+    for (const token of [owner.token, ""])
+      expect(await problem(`${path}/options`, token)).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
   });
   it("본인 보관 상품은 옵션까지 모두 보관돼도 200이고 상품 목록에는 나오지 않는다", async () => {
     const id = mine.productIds[3]!;

@@ -14,9 +14,10 @@
 
 ## 시험
 
-- 실제 HTTP와 격리 PG 17.12: `packages/server/test/product-detail.integration.test.ts` 9건. 응답을 openapi의 `Product`로 검증한다. 고치기 전 8건 실패(404), 고친 뒤 9건 통과.
+- 실제 HTTP와 격리 PG 17.12: `packages/server/test/product-detail.integration.test.ts` 11건. 응답을 openapi의 `Product`로 검증한다. 처음 9건은 고치기 전 8건 실패(404), 고친 뒤 모두 통과. 독립 검수 뒤 2건을 더하고 목록 대조를 보강했다.
 - 실제 서버·PG·브라우저: `pnpm --filter @sellerorder/server test:real-web`. 라우트가 404이던 동작으로 되돌리면 실패하고 고친 뒤 통과한다.
 - 보관 상품 제외, `unknown`을 `none`으로 바꾸기, 기간 무시의 세 변이를 각각 시험이 잡았다.
+- 독립 검수가 찾은 일곱 변이도 각각 시험이 잡는다: 할 일 수·긴급 수를 0, 판매처를 빈 배열, 마지막 확인 시각을 null로 바꾸기, 대문자 UUID 처리 제거, GET 조건 제거, 경로 정규식을 `(.+)`로 넓히기.
 - 상품 5,000개 합성 자료에서 상세 HTTP는 첫 호출 311ms, 이후 93~139ms였다. 로컬 측정이며 부하 보장이 아니다.
 
 화면: [활성 상품 상세](evidence/T277-220-product-active.png) · [발주 내역](evidence/T277-220-batches-active.png) · [보관 상품 상세](evidence/T277-220-product-archived.png)
