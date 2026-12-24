@@ -1,0 +1,21 @@
+{"scenario":"m","spec":{"products":5000,"listings":5000,"tasks":1999,"waiting":false,"batches":1},"options":10000,"items":1999,"postgres":"17.12 (Debian 17.12-1.pgdg13+1)","node":"v26.15.0","cpu":"Apple M2 Pro","memory":17179869184,"load":[8.6025390625,10.125,15.607421875]}
+{"stage":"home.load","ms":92.107708}
+{"stage":"newHome","ms":1256.0597500000003}
+{"stage":"model","ms":132.34804200000053}
+{"repeat":1,"status":200,"ms":1689,"load":[8.6025390625,10.125,15.607421875],"taskCoverage":"complete","urgent":1,"remaining":1999,"pendingBatches":1}
+{"stage":"home.load","ms":95.75554100000045}
+{"stage":"newHome","ms":1514.944125}
+{"stage":"model","ms":108.73120800000015}
+{"repeat":2,"status":200,"ms":1911,"load":[8.15380859375,10.00634765625,15.533203125],"taskCoverage":"complete","urgent":1,"remaining":1999,"pendingBatches":1}
+{"stage":"home.load","ms":73.64079200000015}
+{"stage":"newHome","ms":1742.6722090000003}
+{"stage":"model","ms":665.8813330000003}
+{"repeat":3,"status":200,"ms":2640.5,"load":[8.15380859375,10.00634765625,15.533203125],"taskCoverage":"complete","urgent":1,"remaining":1999,"pendingBatches":1}
+{"stage":"home.load","ms":250.48808400000053}
+{"stage":"newHome","ms":1672.543791}
+{"stage":"model","ms":149.02466599999934}
+{"repeat":4,"status":200,"ms":2652.9,"load":[8.86181640625,10.1220703125,15.54150390625],"taskCoverage":"complete","urgent":1,"remaining":1999,"pendingBatches":1}
+{"stage":"home.load","ms":86.69650000000001}
+{"stage":"newHome","ms":1516.3661249999986}
+{"stage":"model","ms":97.50908299999901}
+{"repeat":5,"status":200,"ms":1877.4,"load":[8.86181640625,10.1220703125,15.54150390625],"taskCoverage":"complete","urgent":1,"remaining":1999,"pendingBatches":1}

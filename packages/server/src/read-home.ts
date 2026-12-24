@@ -208,6 +208,7 @@ export class HomeReadRepository {
       return selected.size > 0;
     });
     const incompleteDispatchBatches: string[] = [];
+    const lateByBatch = new Map(facts.exceptions.filter(e => e.kind === "dispatch_after_due" && e.cause_domain === "batch").map(e => [e.cause_id, e]));
     for (const batch of batches) if (pendingBatchIds.has(batch.id)) {
       const orderIds = [...new Set((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null).map(line => line.order_item_id))];
       const selectedItems = orderIds.map(id => itemById.get(id));
@@ -219,8 +220,9 @@ export class HomeReadRepository {
         incompleteDispatchBatches.push(batch.id); continue;
       }
       const urgentAt = pendingDispatchUrgentAt(batch.scheduled_at, selectedItems.map(item => ({ deadline: item!.dispatch_due_at, dateOnly: false })));
-      add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: Date.parse(facts.asOf) >= urgentAt.getTime(),
-        dueAt: batch.scheduled_at, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
+      const lateException = lateByBatch.get(batch.id);
+      add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: !!lateException || Date.parse(facts.asOf) >= urgentAt.getTime(),
+        dueAt: lateException?.due_at ?? null, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
     }
     let legacy: HomeFacts["legacy"];
     if (legacyDashboard) {
