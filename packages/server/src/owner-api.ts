@@ -9,6 +9,7 @@ import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts
 import { readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
+import { readHomeProductDispatches } from "./home-product-dispatch.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
 import { parseBusinessName } from "./business-name.ts";
 import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJsonBytes, templateDraftJsonLimit, toDb } from "./supplier-template.ts";
@@ -179,6 +180,9 @@ export class OwnerApi {
   }
   async listHomeDispatches(request: Request): Promise<Response> {
     return this.read(request, "listHomeDispatches", (context, query) => this.reads.listHomeDispatches(context, query));
+  }
+  async listHomeProductDispatches(request: Request, productId: string): Promise<Response> {
+    return this.read(request, "listHomeProductDispatches", (context, query) => readHomeProductDispatches(context, query, productId, this.reads));
   }
   async listHomeProductSales(request: Request): Promise<Response> {
     return this.read(request, "listHomeProductSales", (context, query) => this.reads.listHomeProductSales(context, query));

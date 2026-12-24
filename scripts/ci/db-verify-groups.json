@@ -177,6 +177,14 @@
     ],
     [
       "node",
+      "scripts/verify-template-supplier.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-template-supplier-concurrency.ts"
+    ],
+    [
+      "node",
       "scripts/verify-snapshot-remaining.ts"
     ]
   ]

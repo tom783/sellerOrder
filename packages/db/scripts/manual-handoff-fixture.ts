@@ -15,7 +15,7 @@ type Extra = { set?: Row; event?: Row; owner?: string; at?: string; eventId?: st
 export class Stopped extends Error { code: string; constructor(code: string, message: string) { super(message); this.code = code; } }
 export const one = async (db: pg.Client, sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows[0];
 export const now = async (db: pg.Client) => (await one(db, "SELECT clock_timestamp()::text t")).t as string;
-const domains = { batch: ["purchase_orders", "state", "batch_id"], cancel: ["claims", "cancel_state", "claim_id"], return: ["claims", "return_state", "claim_id"], fulfillment: ["fulfillment_runs", "state", "fulfillment_id"] } as const;
+const domains = { batch: ["purchase_orders", "state", "batch_id"], cancel: ["claims", "cancel_state", "claim_id"], return: ["claims", "return_state", "claim_id"], fulfillment: ["fulfillment_runs", "state", "fulfillment_id"], exception: ["exceptions", "state", "exception_id"] } as const;
 
 /** 상태를 옮기고 사건을 남긴다. TRN-을 뺀 이름을 받는다. */
 export async function move(db: pg.Client, seller: string | null, name: string, key: string, x: Extra = {}) {

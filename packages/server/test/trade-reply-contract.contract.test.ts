@@ -257,7 +257,7 @@ describe("R258 구조 회귀와 변이 감지", () => {
     for (const op of [line, reply]) expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     expect(line["x-line-revision"]).toEqual({ source: "trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version", expectedRevision: "TradeOrderDetailLine.revision", staleResponse: { status: 412, code: "VERSION_CONFLICT", currentRevision: "line_revision" }, incrementsOn: "same_line_fulfillment_state_transition", unaffectedBy: ["other_line_reply", "batch_state_only", "claim_progress", "amount_or_recipient", "inventory"], implementationDependency: "T277-165" });
     expect(line["x-trade-guards"].transferredOrDestroyedLine).toEqual({ status: 409, code: "INVALID_TRANSITION", omittedProblemFields: ["currentStateDomain", "currentState", "currentRevision"], mutation: false, createReceipt: false });
-    const row = { id: "line", productName: "상품", optionName: "옵션", quantity: 1, recipient: { state: "redacted" }, ownReplyIds: [] };
+    const row = { id: "line", productName: "상품", optionName: "옵션", quantity: 1, recipient: { state: "redacted" }, ownReplyIds: [], canConfirmNotShipped: false };
     expect(valid("TradeOrderDetailLine", { ...row, revision: null })).toBe(true);
     expect(valid("TradeOrderDetailLine", { ...row, revision: 1 })).toBe(true);
     for (const revision of [-1, 1.5, "1", Number.MAX_SAFE_INTEGER + 1]) expect(valid("TradeOrderDetailLine", { ...row, revision })).toBe(false);

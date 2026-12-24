@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { environment } from "./g11-test-env.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
-import { columns, fixture, layout, name, preview, publish, reject, revision, snapshot, templateContext, upload } from "./supplier-template-test.ts";
+import { columns, components, fixture, layout, name, preview, publish, reject, revision, snapshot, templateContext, upload } from "./supplier-template-test.ts";
 
 const e = await environment("templates");
 try {
@@ -38,7 +38,7 @@ try {
   await reject(db, "FORM04 공백뿐인 품목명", "23514", () => name(db, a, " \t\n"));
   assert(BigInt(await revision(db, "sale_options", a.option)) > BigInt(optionBefore));
   const noOp = await revision(db, "sale_options", a.option); await name(db, a, "000품목 x 2"); assert.equal(await revision(db, "sale_options", a.option), noOp);
-  await reject(db, "FORM04 유효하지 않은 공급처 이름", "23514", () => db.query("SELECT so_set_supplier_item_name($1,$2,$3,'잘못된 이름')", [a.option, a.secondSupplier, noOp]));
+  await reject(db, "FORM04 다른 seller 공급처 이름", "42501", () => db.query("SELECT so_set_supplier_item_name($1,$2,$3,'잘못된 이름')", [a.option, b.supplier, noOp]));
   const batchBefore = await revision(db, "purchase_orders", a.batch), snap = await snapshot(db, a), file = await preview(db, a, snap); await flush(db);
   assert.equal(await revision(db, "purchase_orders", a.batch), batchBefore);
   assert.deepEqual((await db.query("SELECT batch_date::text,template_revision,rule_format_version FROM batch_template_snapshots WHERE id=$1", [snap])).rows[0], { batch_date: "2026-12-15", template_revision: "1", rule_format_version: 1 });
@@ -87,7 +87,7 @@ try {
   assert.deepEqual((await root.query("SELECT template_version_id,batch_date::text FROM batch_template_snapshots WHERE id=$1", [defaultSnap])).rows[0], { template_version_id: null, batch_date: "2026-12-14" });
   await root.query("COMMIT"); await root.query("BEGIN"); await templateContext(root, c, "sellerorder_owner");
   const exclusionVersion = await publish(root, c.supplier); await name(root, c, "제외 검증 품목");
-  await reject(root, "FORM08 구성 SKU 공급처 교차", "23514", async () => { await root.query("UPDATE skus SET supplier_id=$1 WHERE id=$2", [c.secondSupplier, c.sku]); await snapshot(root, c); });
+  await reject(root, "FORM08 구성 SKU 공급처 교차", "23514", async () => { await components(root, c, 2); await root.query("UPDATE skus SET supplier_id=$1 WHERE id=$2", [c.secondSupplier, c.sku]); await snapshot(root, c); }, "구성 SKU의 다른 공급처로 분할 발주 불가");
   const normalOption = await insert(root, "sale_options", { seller_id: c.seller, product_id: c.product, name: "보낼 정상 옵션" });
   await insert(root, "option_components", { seller_id: c.seller, sale_option_id: normalOption, sku_id: c.sku, units: 1 });
   await root.query("SELECT so_set_supplier_item_name($1,$2,$3,'정상 품목')", [normalOption, c.supplier, await revision(root, "sale_options", normalOption)]);

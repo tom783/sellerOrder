@@ -23,7 +23,7 @@ function include(value: unknown) {
 }
 const paths = Object.fromEntries([
   "/products", "/products/{productId}", "/dashboard", "/orders", "/batches", "/exceptions", "/listings", "/listing-connection-rows",
-  "/home/summary", "/home/tasks", "/home/dispatches",
+  "/home/summary", "/home/tasks", "/home/dispatches", "/home/products/{productId}/dispatches",
   "/home/product-sales",
 ].map(path => {
   const get = source.paths[path]?.get;
@@ -61,7 +61,7 @@ const tradePathNames = Object.keys(source.paths as Record<string, unknown>).filt
   path.startsWith("/sales-options/{optionId}/inventory") || path === "/batches/{batchId}/basic-order-file" || path === "/batches/{batchId}/delivered" ||
   path === "/batches/{batchId}/handoff-file" || path === "/batches/{batchId}/handoff-resolution" ||
   path === "/claims/{claimId}/manual-message" || path === "/claims/{claimId}/manual-delivered");
-if (tradePathNames.length !== 46) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
+if (tradePathNames.length !== 57) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
 const tradePaths = Object.fromEntries(tradePathNames.map(path => {
   const entry = source.paths[path];
   includeTrade(entry);

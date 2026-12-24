@@ -23,8 +23,8 @@ try {
   assert.deepEqual((await db.query("SELECT current_template_version_id FROM suppliers WHERE id=$1", [a.supplier])).rows[0], { current_template_version_id: null });
   assert.deepEqual((await db.query("SELECT template_snapshot_id FROM purchase_orders WHERE id=$1", [a.batch])).rows[0], { template_snapshot_id: null });
   const current = (await db.query("SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows;
-  // T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26)이 본문만 바꾼 함수
-  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard"]);
+  // T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16)가 본문만 바꾼 함수
+  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete"]);
   for (const f of functions) {
     const actual = current.find(x => x.oid === f.oid); assert(actual);
     if (f.proname === "so_mutation_targets") actual.prosrc = actual.prosrc.replace(",'sale_option_supplier_items'", "");

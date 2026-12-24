@@ -109,6 +109,10 @@
       "sha256": "715563fbbf052b7f3a78b5fa987f8c61ead13ae7caf49cb486191821ac6bab29"
     },
     {
+      "file": "20261224100000_template_supplier.sql",
+      "sha256": "b5bc4e052d2cd6dcc0fff387ddce9bb5bd9ae06d5d7ca7565229207ece515720"
+    },
+    {
       "file": "20261224110000_snapshot_remaining.sql",
       "sha256": "e5012f0cdada83f395b9e6ee87b72201cc05e8faa1e217230bc170ded182ebd1"
     }
@@ -2220,6 +2224,14 @@
     },
     {
       "proname": "so_event_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_exception_supplier",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

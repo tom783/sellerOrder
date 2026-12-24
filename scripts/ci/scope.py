@@ -13,6 +13,7 @@ DB_VERIFY_INPUTS = (
     'docs/db/evidence/T277-99-inputs.json',
 )
 DB_MIGRATION_INPUTS = (
+    'docs/contracts/DB.md',
     'docs/db/evidence/T277-35-inputs.json', 'docs/db/evidence/T277-36-review-inputs.json',
     'docs/db/evidence/T277-44-inputs.json', 'docs/db/evidence/T277-46-implementation-inputs.json',
     'docs/db/evidence/T277-89-inputs.json',
