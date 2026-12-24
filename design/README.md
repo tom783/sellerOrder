@@ -2,8 +2,8 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-24
-- 지금 판: 판매자 홈 v1 · 확정
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-25
+- 지금 판: 판매자 홈 v2 · 확정
 
 ## 읽는 순서
 
@@ -13,10 +13,10 @@
 ## 지금 상태
 
 - 결정표: 확정 13 · 미정 0 · [DESIGN.md](../DESIGN.md)
-- 화면 개발은 결정표의 줄이 모두 `확정`이 된 뒤 한꺼번에 시작한다(오너 2026-12-24, F-028). 남은 것은 다시 만드는 홈(F-029~F-032·F-037)을 오너가 확정하는 것이다. 자리를 비운 동안 카드(F-039)는 화면 개발을 시작하는 조건이 아니며 홈보다 나중에 붙어도 된다
-- 확정: [판매자 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110)(오너 2026-12-23, F-023. F-029~F-031에 맞춰 고칠 예정) · ["오늘 발주"와 "남은 할 일"을 고른 화면 여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)(오너 2026-12-24, F-024. F-029~F-031에 맞춰 고칠 예정)
-- 만드는 중: 할 일 0건·확인 중·확인 못 함([여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848), PC·휴대폰)은 오너가 확정하지 않아 다시 만든다(F-029·F-030·F-032) · 휴대폰 상세는 오너가 아래에서 올라오는 창으로 정했다(F-037) · PC 홈은 T236-160, 휴대폰 홈은 T236-159에서 마지막 손질 중이다
-- 발주 시각과 쉬는 날(F-038): 휴대폰 화면은 1안 "알림처럼 한 화면"으로 정했다(F-040). 누가 정하는지는 정책(BR-025)을 고치는 중이다(F-041)
+- 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
+- 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
+- 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다
+- 만드는 중: 발주 시각과 쉬는 날(F-038·F-040·F-041). [휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)은 검수와 기획 대조가 끝나 오너 확인을 기다리고, PC는 그 뒤에 그린다
 
 ## 파일
 
