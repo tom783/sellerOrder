@@ -13,7 +13,7 @@ test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가
   const productText = await rows.allTextContents();
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ }).click();
   await expect(rows).toHaveCount(12);
-  expect(await rows.allTextContents()).toEqual(productText);
+  await expect(rows).toHaveText(productText);
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈(?:,|$)/ });
   const metrics = page.locator(".metric-grid");
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
