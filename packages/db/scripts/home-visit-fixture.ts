@@ -81,7 +81,7 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
     if (press) await client.query("SELECT so_insert_command_receipt('owner',$1,'requestShipmentSync',$2,$3)", [who.user, id(), "0".repeat(64)]);
     await w.move(client, who, claim, "TRN-CAN-17", at, { closed_at: at });
   }
-  // 송장을 올리는 작업. 결과를 모르면 다시 조회하고, 이행은 그동안 송장반영중에 머문다.
+  // 송장을 올리는 작업. 결과를 모르면 다시 조회하고, 이행은 그동안 송장반영중에 머문다. !는 판매자가 누른 재조회(reconcileJob)다.
   async function job(client: pg.Client, who: Seller, o: Order, at: Date, path: string[]) {
     const s = { seller_id: who.seller, input_revision: 0 }, kind = "shipment.write", policy_revision = "합성";
     const key = await insert(client, "jobs", { ...s, kind, read_write: "write", method: "api", execution_location: "server", scheduled_at: at, available_at: at, idempotency_key: id(), policy_revision, state: "예약됨" });
@@ -89,7 +89,7 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
     const now = (await client.query("SELECT i.mutation_revision item,s.id shipment FROM order_items i JOIN shipments s ON s.seller_id=i.seller_id AND s.fulfillment_id=$2 AND s.superseded_at IS NULL WHERE i.id=$1", [o.item, o.run])).rows[0];
     await insert(client, "job_input_targets", { ...s, job_id: key, order_item_id: o.item, item_revision: now.item, fulfillment_id: o.run, shipment_id: now.shipment });
     const lease = { not_after: new Date(Date.now() + 3600000), recovery_epoch: 1, attempt_count: 1, lease_generation: 1 };
-    for (const step of path) await w.move(client, who, key, step, at, step === "TRN-JOB-01" ? lease : step === "TRN-JOB-17" ? { ...lease, confirmed_absent_retry_count: 1, attempt_count: 2, lease_generation: 2 } : {});
+    for (const raw of path) { const [step, by] = actor(who, raw); await w.move(client, who, key, step, at, step === "TRN-JOB-01" ? lease : step === "TRN-JOB-17" ? { ...lease, confirmed_absent_retry_count: 1, attempt_count: 2, lease_generation: 2 } : {}, by); }
   }
   // 교환 재발송 이행. 앞 이행을 끝내고 같은 상품주문에 새로 만든다.
   async function replacement(client: pg.Client, who: Seller, o: Order, at: Date): Promise<Order> {

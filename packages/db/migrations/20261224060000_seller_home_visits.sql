@@ -5,6 +5,12 @@ SET LOCAL statement_timeout='60s';
 
 -- T277-186: 마지막으로 홈을 연 때와 "자리를 비운 동안" 안내 하나(BR-026). 의미와 쓰는 문장은 DB.md §28.
 -- 판매자마다 한 행이고 지난 안내는 남기지 않는다. 날짜는 모두 한국 시각의 날짜다.
+
+-- 색인을 표보다 먼저 만든다. 표의 FK가 sellers의 잠금을 쥔 채 색인을 만들면 그동안 sellers를 고치지 못한다.
+-- 기간 안에 보낸 주문과 발송처리를 확인한 주문을 찾는 길. 그 밖의 사건은 넣지 않는다.
+CREATE INDEX state_events_home_away ON public.state_events(seller_id,transition_id,occurred_at)
+ WHERE transition_id IN ('TRN-ORD-08','TRN-ORD-24','TRN-ORD-27');
+
 CREATE TABLE public.seller_home_visits(
  seller_id uuid PRIMARY KEY REFERENCES public.sellers(id),
  last_opened_at timestamptz NOT NULL,
@@ -32,10 +38,6 @@ CREATE POLICY migration_owner ON public.seller_home_visits TO sellerorder_owner 
 CREATE POLICY tenant_scope ON public.seller_home_visits TO sellerorder_app USING(seller_id=public.so_seller_id()) WITH CHECK(seller_id=public.so_seller_id());
 REVOKE ALL ON public.seller_home_visits FROM PUBLIC;
 GRANT SELECT,INSERT,UPDATE ON public.seller_home_visits TO sellerorder_app;
-
--- 기간 안에 보낸 주문과 발송처리를 확인한 주문을 찾는 길. 그 밖의 사건은 넣지 않는다.
-CREATE INDEX state_events_home_away ON public.state_events(seller_id,transition_id,occurred_at)
- WHERE transition_id IN ('TRN-ORD-08','TRN-ORD-24','TRN-ORD-27');
 
 -- migrate:down
 SET LOCAL ROLE sellerorder_owner;
