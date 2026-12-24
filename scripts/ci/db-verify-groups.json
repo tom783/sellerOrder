@@ -166,6 +166,14 @@
     [
       "node",
       "scripts/verify-cancel-stop.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-template-supplier.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-template-supplier-concurrency.ts"
     ]
   ]
 }

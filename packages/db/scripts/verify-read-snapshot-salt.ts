@@ -63,8 +63,8 @@ try {
   const before = (await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows;
   await e.migrate(); await e.migrate();
   const afterFunctions = (await db.query(functionsSql)).rows;
-  // 뒤 여덟은 T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26)이 본문만 바꿨다.
-  const changedFunctions = new Set(["so_read_snapshot_guard", "so_read_cursor_binding", "so_lock_read_snapshot", "so_cleanup_read_snapshots", "so_read_snapshot_complete", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard"]);
+  // 뒤 여덟은 T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16)가 본문만 바꿨다.
+  const changedFunctions = new Set(["so_read_snapshot_guard", "so_read_cursor_binding", "so_lock_read_snapshot", "so_cleanup_read_snapshots", "so_read_snapshot_complete", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete"]);
   for (const fn of beforeFunctions) if (!changedFunctions.has(fn.proname)) assert.deepEqual(afterFunctions.find(x => x.oid === fn.oid), fn, fn.proname);
   assert.deepEqual((await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows, before);
   await begin(app, "sellerorder_app");
