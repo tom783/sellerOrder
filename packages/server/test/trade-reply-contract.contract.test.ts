@@ -94,10 +94,23 @@ describe("거래 회신 개정 계약", () => {
     expect(triples(tracking)).toEqual(shipment);
     const imported = api.paths["/trade-connections/{connectionId}/tracking-imports/{importId}/commit"].post;
     expect(triples(imported)).toEqual(shipment);
-    expect(imported["x-ended-line"]).toEqual({ status: 409, code: "INVALID_TRANSITION", omittedProblemFields: ["currentStateDomain", "currentState", "currentRevision"] });
+    expect(imported["x-ended-line"]).toEqual({ rowResult: "failed", code: "INVALID_TRANSITION", otherValidRows: "persisted", requestWide409: false, omittedTargetFields: ["currentStateDomain", "currentState", "currentRevision"] });
     expect(triples(line)).toEqual([["TRN-ORD-16", "발주전송됨", "공급사불가"], ["TRN-ORD-17", "공급사확인", "공급사불가"], ["TRN-RET-08", "재발송대기", "판매처처리대기"], ...po]);
     expect(triples(canShip)).toEqual([["TRN-ORD-40", "공급사불가", "공급사확인"], ["TRN-RET-22", "판매처처리대기", "재발송대기"], ...po]);
     expect(triples(reply)).toEqual([["TRN-CAN-04", "출고확인중", "판매처처리가능"], ["TRN-CAN-05", "출고확인중", "출고됨"], ["TRN-CAN-21", "출고확인중", "취소완료"], ["TRN-ORD-14", "출고중지요청", "출고중지됨"], ["TRN-ORD-15", "출고중지요청", "송장수령"], ["TRN-ORD-28", "출고중지됨", "이행중단"], ["TRN-ORD-31", "송장수령", "이행중단"], ["TRN-RET-02", "회수진행", "검수대기"], ["TRN-RET-03", "검수대기", "판매처처리대기"], ["TRN-CAN-07", "판매자확인필요", "판매처처리가능"], ["TRN-CAN-08", "판매자확인필요", "출고됨"], ["TRN-CAN-29", "판매자확인필요", "취소완료"], ["TRN-CAN-41", "판매처처리가능", "출고됨"], ["TRN-ORD-41", "출고중지됨", "송장수령"], ["TRN-RET-20", "판매처처리대기", "판매처처리대기"], ...po]);
+  });
+  it("엑셀 송장 확정은 끝난 행만 실패하고 대상 상태와 판을 노출하지 않는다", () => {
+    const imported = api.paths["/trade-connections/{connectionId}/tracking-imports/{importId}/commit"].post;
+    expect(imported["x-error-codes"]["409"]).toEqual(["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT", "IDEMPOTENCY_KEY_REUSED"]);
+    expect(imported.responses["409"].content["application/problem+json"].schema.$ref).toBe("#/components/schemas/TradeTrackingImportConflictProblem");
+    const problem = { type: "about:blank", title: "충돌", status: 409, traceId: "trace", retryable: false };
+    for (const code of imported["x-error-codes"]["409"]) expect(valid("TradeTrackingImportConflictProblem", { ...problem, code, title: code === "TRADE_CONNECTION_REVOKED_AFTER_EFFECT" ? code : problem.title })).toBe(true);
+    expect(valid("TradeTrackingImportConflictProblem", { ...problem, code: "INVALID_TRANSITION" })).toBe(false);
+    const row = { id: "row", sourceRow: 1, tracking: null, result: "failed", error: "INVALID_TRANSITION", revision: 1 };
+    const other = { ...row, id: "other", sourceRow: 2, result: "succeeded", error: null };
+    expect(valid("TradeTrackingImport", { id: "i", connectionId: "c", fileId: "f", rows: [row, other], revision: 2 })).toBe(true);
+    for (const field of [{ currentState: "송장수령" }, { currentStateDomain: "fulfillment" }, { currentRevision: 2 }]) expect(valid("TradeTrackingImportRow", { ...row, ...field })).toBe(false);
+    expect(api.components.schemas.TradeTrackingImportRow.properties.revision.description).toBe("가져오기 행 자신의 판이며 대상 거래·주문 줄의 판이 아니다.");
   });
   it("출고 중지의 판매처 상태별 조건 전체를 고정한다", () => {
     expect(reply["x-reply-transition-cases"]).toEqual([
@@ -301,6 +314,20 @@ describe("R258 구조 회귀와 변이 감지", () => {
     expect(valid("TradeClaim", { ...base, replyState: "done", revision: null, newSupplier: "s" })).toBe(false);
     expect(schema["x-other-supplier-boundary"]).toMatchObject({ state: "done", revision: null, persists_after_new_supplier_unavailable: true, retainedHistory: ["kind", "result", "occurredAt"], notification: { terminal: ["TRN-RET-09", "TRN-RET-25"], exclude: ["reason", "new_supplier"] } });
   });
+  it("다른 공급처가 맡은 뒤 원 공급처에 알리지 않는 전이 목록을 고정한다", () => {
+    expect(api.components.schemas.TradeClaim["x-other-supplier-boundary"].notification.silent).toEqual(["TRN-RET-05", "TRN-RET-07", "TRN-RET-08", "TRN-RET-21", "TRN-RET-22"]);
+  });
+  it("도착·검수 기록 없이 끝난 거부와 철회의 알림 문구를 고정한다", () => {
+    expect(api.components.schemas.TradeClaim["x-other-supplier-boundary"].notification).toMatchObject({ terminal: ["TRN-RET-09", "TRN-RET-25"], withoutArrivalOrInspection: "회수가 취소됐어요", exclude: ["reason", "new_supplier"] });
+  });
+  it("TradeClaim의 자기 회신 목록은 빈 목록이어도 필수다", () => {
+    const schema = api.components.schemas.TradeClaim;
+    expect(schema.required).toContain("ownReplyIds");
+    const claim = { id: "c", connectionId: "l", orderId: "o", orderLineId: "i", kind: "exchange", replyDueAt: null, inspectionPhotoHeicEnabled: false, replyState: "done", revision: null };
+    expect(valid("TradeClaim", claim)).toBe(false);
+    expect(valid("TradeClaim", { ...claim, ownReplyIds: [] })).toBe(true);
+  });
+
   it("오류·권한·모든 응답 no-store의 의도적 변이를 거부한다", () => {
     const changes: ((o: typeof line) => void)[] = [
       o => { o["x-error-codes"]["409"].pop(); }, o => { o.security = []; },

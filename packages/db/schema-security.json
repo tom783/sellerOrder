@@ -87,6 +87,10 @@
     {
       "file": "20261224060000_seller_home_visits.sql",
       "sha256": "e2b17024848597ced49975d394d322549ec6672dd35ea30486b137573195c1a8"
+    },
+    {
+      "file": "20261224070000_file_inspection_v2_preview.sql",
+      "sha256": "abda8165ef9779208634ecadebd017fa5d0ff742d0c12a32b27416bc69c53957"
     }
   ],
   "schema": [
@@ -2149,10 +2153,27 @@
       ]
     },
     {
+      "proname": "so_file_preview_delete_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_file_retention_write_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_finish_asset_preview_purge",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -2696,6 +2717,15 @@
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_reserve_file_preview",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

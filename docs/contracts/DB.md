@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.32 거래 검수 사진 화소 상한판
+# sellerOrder DB 계약 — 0.1.0-draft.33 파일 검사 목록 v2·검수 사진 미리보기판
 
-> T277-191은 거래 검수 사진의 화소 상한을 20MP에서 **25,000,000화소**로 바꿨다(R294). 세는 법, 보조 사진의 처리(R295), 한도를 넘은 사진의 거부와 JPEG 미리보기(R302)를 **§19.29.2·§19.29.3·§19.29.8**에 적고 작업과 시험을 §19.29.9에 더했다. 새 오류 코드와 미리보기의 자리는 아직 없고 T277-200이 만든다(§25.2). 장수, 용량, 형식의 값과 다른 이미지의 한도는 그대로다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.30은 PR #211, draft.31은 PR #220이 쓴다.
+> T277-200의 검사 목록 `file-inspection-v2`(아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`)와 검수 사진 JPEG 미리보기의 객체 참조·삭제 확인은 **§25.9·§25.10**이다. §19.26.1·§19.29.3·§19.29.8~10과 §25의 어긋난 문장은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버(T277-202)와 운영 실행은 포함하지 않는다.
+
+> T277-191은 거래 검수 사진의 화소 상한을 20MP에서 **25,000,000화소**로 바꿨다(R294). 세는 법, 보조 사진의 처리(R295), 한도를 넘은 사진의 거부와 JPEG 미리보기(R302)를 **§19.29.2·§19.29.3·§19.29.8**에 적고 작업과 시험을 §19.29.9에 더했다. 새 오류 코드와 미리보기의 자리는 T277-200이 만들었다(§25.9·§25.10). 장수, 용량, 형식의 값과 다른 이미지의 한도는 그대로다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.30은 PR #211, draft.31은 PR #220이 쓴다.
 
 > T277-186의 마지막으로 홈을 연 때와 "자리를 비운 동안" 안내의 기간·숫자·확인은 **§28**이다. migration 파일과 격리 PG17 시험까지이며, 조회·확인 API와 서버(T277-187), 운영 실행은 포함하지 않는다.
 
@@ -1438,7 +1440,7 @@ paths의 requestBody 및 성공 response의 inline object/allOf/중첩 입력과
 | G09-B 일정/선택수집 | §12.2 schedule_settings/default slots·connection별 설정/기존 autoAck 원본 | API draft.5/R53/R54의 순서·공통 단일 증분/no-op·포함 연결 CAS 원자성을 소비. 기존 진행 창/예산/확정 입력은 보존. 실제 HTTP412/스케줄러는 BE |
 | G09-C 공급처/세션 점검 | §12.3 worker 제한 supplier_contacts·확인분·현재 플랫폼1개·서버 발급 typed 점검 | DB의1:1/tenant/ACL·현재 기기/세대/epoch·순서/결과와 최신 보고를 구현. legacy 참조/방식 추정 변환 없음. 복호화/서비스 인증/재인가/no-store/503은 PO-1 통합 |
 | G09-D claim/회신 snapshot | claims의 원 상태/external_created_at?/observed_at·supplier_replies.result/reason/shipment/photo·replacement_run | Claim/ClaimSnapshot.reason, Claim.collectionTracking·refundRawState/refundAmount 및 ClaimSnapshot.isRefunded의 snapshot 구조·수집/회신 쓰기·조회·행 CAS 미수렴. occurredAt required 비NULL인데 외부 시각 부재 때 출처 표시 방식도 남음. SupplierFact.note/inspection/stopResult·복수 photoFileIds와 반품 handledAt/note의 typed 저장/투영을 정해야 함. 회수 송장을 기존 출고 current_shipment_id에 억지로 붙이거나 환불 계산하지 않음 |
-| G09-E 파일 검사 결과 | file_assets의 inspection_state/verified_media_type/verified_byte_size/content_hash/delete_due_at | **DB 저장 해소(T277-142, §25).** File.name은 purpose에서 정하고 errors의 code/path는 `file_inspection_errors`, 문구는 `file-inspection-v1`에서 읽는다. API 개정은 T277-164. object_key·원 파일명·원 입력 PII로 응답을 채우지 않음. 검증된 파일만 도메인 참조 |
+| G09-E 파일 검사 결과 | file_assets의 inspection_state/verified_media_type/verified_byte_size/content_hash/delete_due_at | **DB 저장 해소(T277-142, §25).** File.name은 purpose에서 정하고 errors의 code/path는 `file_inspection_errors`, 문구는 행에 적힌 목록 이름(v1이나 v2, §25.9)에서 읽는다. API 개정은 T277-164. object_key·원 파일명·원 입력 PII로 응답을 채우지 않음. 검증된 파일만 도메인 참조 |
 | G09-F import/행 수정/재생 | 주문 접수 일부 intake_batches/lines·file_assets, command_receipts/supplier_replies 대상별 결과 참조 | orders/products/tracking 모두 Import.id/revision/kind/state/fileId/ignoredColumns/집계와 ImportRow.rowId/rowNumber/revision/state/intakeId/values/errors 저장 미수렴. 수정 input의 누락/null 의미·If-Match와 commit expectedRevision을 연결하고 실패 입력/오류를 보존. 성공행은 최초 receipt/도메인 참조로 재생해 중복 상품/주문/송장 효과0, 파일 hash만으로 수정 revision을 동일 처리하지 않음. 조회 집계는 같은 반영 snapshot 기준, 포털 grant/행 잠금 포함 |
 | G09-G 접수 행/헤더 | intakes.intake_method/sales_source_id·intake_lines.sale_option_id/quantity/encrypted_recipient·등록 orders/items | IntakeLine/IntakeDraftLine.saleAmount/salesChannel, create/updateIntake.orderedAt의 초안 저장, Intake.recipient 헤더의 다행 수취인 선택·가림 투영 및 duplicateIntakeIds/duplicateDisposition 감사의 실제 원본 미수렴. saleAmount는 행 합계인지 등록 금액과 함께 고정, 미상 null 유지. 헤더 DTO를 별도 PII 복제본으로 만들지 않음 |
 | G09-H Job 입력/추가시각/관측 | §12.4~12.6의8종 불변 입력/대상/attempt·관측/미리보기/전달·전체 확인/읽기 한계·JOB20/21·예외 근거 | targetId 없는 결과 결합 금지. legacy 입력 미상 Job 인수/추정 보강 차단. 연속 판단/스케줄러/전체 페이지 checkpoint·실제 결과 수용은 F-2. DB/BE 실증을 구분 |
@@ -2760,7 +2762,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 | `so_purge_record_primitive`(함수, schema.sql:2370) | 파기 범위를 `pg_constraint`로 훑어 같은 seller의 FK 자식(`c.seller_id`·`c.id`)을 범위에 넣고 고정 순서로 DELETE. `file_assets` 자식도 같은 방식으로 범위 밖 소비자를 검사 | 깨지지 않음(조건 A로 정정: 같은 seller의 새 A 소유 자식 표는 자동으로 파기 범위에 들어감). 단 `seller_id`가 없는 공유 표나 다른 seller 표가 A 행·`file_assets`에 FK를 걸면 동적 질의가 실패하거나 FK가 DELETE를 막음 | 본문 변경 없음, `ON DELETE CASCADE` 쓰지 않음. A 소유 `trade_replies`·`trade_reply_files`·`trade_link_batches`·`trade_link_claims`는 A 주문 FK를 두고 A 파기에 흡수된다. 이 FK는 모두 `DEFERRABLE INITIALLY DEFERRED`여야 한다. 아니면 `23503`으로 멈춘다. 공유 표·B 표·`trade_access_logs`는 A 행에 FK 없이 불투명 참조만 둔다(§19.26.10) |
 | `so_asset_membership_guard` / `asset_order_membership_guard`(asset_order_items) | `NEW.seller_id = so_seller_id()` | 깨짐(42501). B 세션에서 A 소유 검수 사진을 상품주문에 잇지 못함 | (a) 교체: 기존 판정 먼저, 불일치 때만 `asset_order_items` 행의 거래 내부 범위 증거(§19.26.2). 나머지 검사는 그대로 |
 | `so_purge_pii`(함수, schema.sql:2281) | 가림 뒤에 생긴 자산이 있으면 55000 | 이미 가려진 주문에 온 상대의 사진이 파기를 멈춤. 회신 글은 지우지 않음 | (a) 교체: 상대가 올린 늦은 사진은 건너뛰고, 회신 글을 비움(§19.29.3). 다른 자산의 판정은 그대로 |
-| `so_prepare_asset_purge`·`so_finish_asset_purge`(함수) | 고정된 파일 기한 | 열린 클레임이 있으면 기한이 없어 붙지 않은 사진을 지우지 못함 | 기한 때문에 바꿀 것은 없음. 기한을 먼저 고정하는 신규 `so_trade_photo_fix_retention`을 앞에 둠(§19.29.3). 미리보기의 삭제 확인은 T277-200이 더함 |
+| `so_prepare_asset_purge`·`so_finish_asset_purge`(함수) | 고정된 파일 기한 | 열린 클레임이 있으면 기한이 없어 붙지 않은 사진을 지우지 못함 | 기한 때문에 바꿀 것은 없음. 기한을 먼저 고정하는 신규 `so_trade_photo_fix_retention`을 앞에 둠(§19.29.3). 미리보기가 있으면 `so_finish_asset_preview_purge`로 먼저 확인해야 끝남(§25.10) |
 | `shipments.submitted_by` NOT NULL·`fk_307` | 제출자는 그 판매자의 대표 | 깨짐(23502·23503). B가 낸 송장을 저장하지 못함 | 기존 표 변경: `source='trade_link'`일 때만 비움(§19.29.2) |
 | `state_events_check2`(CHECK) | 행위자 종류 목록 | 상대 대표 행위자 값 없음 | §19.14대로 `trade_counterparty` 값 추가. 허용 전이와 연결·초대의 CHECK를 함께 더함(§19.29.4) |
 | `supplier_replies_check`·`reply_batch_once`·`reply_claim_once`·fk_118 | grant·같은 판매자 receipt | 해당 없음 | 변경 없음(`trade_replies`는 자기 UNIQUE) |
@@ -3653,7 +3655,7 @@ CHECK는 `num_nonnulls(uploaded_by_seller_id, unused_delete_due_at, trade_link_c
 | 넘은 것 | 거부하는 때(R302) | A의 행 | 객체 |
 | --- | --- | --- | --- |
 | 용량(10MiB 초과) | 받는 중. 413 `PAYLOAD_TOO_LARGE`로 끝낸다 | 만들지 않는다 | 이미 저장한 것이 있으면 서버가 지운다 |
-| 화소(25,000,000 초과) | "만들기" 뒤의 검사. worker가 확정한다 | `file_assets`가 `거절됨`으로 끝나고 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 `/file`에 저장한다(코드는 T277-200이 만든다, §25.2). `사용가능`이 된 적이 없어 붙이기 트리거가 거부한다 | 붙지 않은 사진과 같다. A에게 보이지 않고 `unused_delete_due_at`에 지운다 |
+| 화소(25,000,000 초과) | "만들기" 뒤의 검사. worker가 확정한다 | `file_assets`가 `거절됨`으로 끝나고 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 `/file`에 저장한다(`file-inspection-v2`, §25.9). `사용가능`이 된 적이 없어 붙이기 트리거가 거부한다 | 붙지 않은 사진과 같다. A에게 보이지 않고 `unused_delete_due_at`에 지운다 |
 
 형식 때문에 거부할 때 행이 생기는지는 R302에 없다. API 초안(PR #226)은 415로 끝낸다고만 적는다. 화소 초과의 업로드 응답 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`(PR #226)는 저장된 거절 결과를 화면 문구로 보여 주는 것이며 따로 저장하는 값이 아니다.
 
@@ -3661,16 +3663,16 @@ CHECK는 `num_nonnulls(uploaded_by_seller_id, unused_delete_due_at, trade_link_c
 - **적던 글:** 회신을 보내기 전의 글은 DB에 없다. `trade_replies.reason`은 회신이 저장될 때 처음 생긴다. 그래서 적던 글을 남기는 것은 화면의 일이고 DB는 보존하지 않는다.
 - **회신을 보낼 때:** 거부된 사진의 ID를 회신에 넣으면 회신 전체가 저장되지 않는다(`23514`). 앞서 올린 사진은 그대로 남으므로 거부된 ID를 빼고 다시 보낸다. 거부된 사진은 장수에 세지 않는다. `이상`이면 통과한 사진이 1장 이상 있어야 한다.
 
-**JPEG 미리보기(R302).** 아직 없는 것이며 T277-200이 만든다. 열 이름, 자료형, 함수는 그 작업이 정한다.
+**JPEG 미리보기(R302).** 저장과 파기의 규칙은 §25.10에 있다.
 
-- 사진이 검사를 통과할 때 위치 정보를 지운 JPEG 미리보기를 한 번 만들어 비공개로 저장한다. 원본의 파일 행에 미리보기의 내부 객체 참조를 둔다.
+- 사진이 검사를 통과할 때 위치 정보를 지운 JPEG 미리보기를 한 번 만들어 비공개로 저장한다. 원본의 파일 행(`file_assets.preview_object_key`)에 내부 객체 참조를 둔다.
 - 미리보기를 볼 때마다 원본과 같은 인가, 가림, 만료를 확인한다.
 - 파기는 원본과 미리보기의 삭제를 **모두 확인한 뒤** 완료한다. 미리보기를 저장한 뒤 검사 확정이 실패했으면 그 미리보기도 정리한다.
 - 미리보기가 있어도 HEIC의 운영 관문은 그대로다. 관문은 입력 형식을 여는 조건이다.
 
 **A가 여는 조건.** 붙은 사진은 A의 자료이므로 §19.25.6의 "현재 연결 활성"은 B가 열 때만 요구한다. 연결을 끊은 뒤에도 A는 자기 클레임 기록에서 연다. 이미 가려진 주문에 뒤늦게 온 사진과 글은 자기 기한이 될 때까지 **A만** 연다. B는 이미 가려진 주문의 것을 보지 못한다. 그래서 A의 검수 사진은 수취인의 가림 여부가 아니라 그 파일의 `retention_fixed_at`·`deleted_at`으로 막는다.
 
-**지우기.** 클레임이 열려 있으면 기존 파기 함수는 기한이 없어 사진을 지우지 못한다. 그래서 상대가 올린 사진의 기한만 고정하는 함수 `so_trade_photo_fix_retention(p_asset uuid)`를 새로 둔다. 파기 실행 문맥(A)에서만 부르고 앱 역할에는 EXECUTE를 주지 않는다. 상품주문, 파일 행 순서로 `FOR UPDATE`로 잠근 뒤 아래 기한이 지났을 때만 `delete_due_at`과 `retention_fixed_at`을 채운다. 그 뒤의 객체 삭제는 지금 있는 `so_prepare_asset_purge` → `so_finish_asset_purge`가 한다. 이 경로는 원본 하나만 안다. 미리보기까지 확인하게 하는 것은 T277-200이다.
+**지우기.** 클레임이 열려 있으면 기존 파기 함수는 기한이 없어 사진을 지우지 못한다. 그래서 상대가 올린 사진의 기한만 고정하는 함수 `so_trade_photo_fix_retention(p_asset uuid)`를 새로 둔다. 파기 실행 문맥(A)에서만 부르고 앱 역할에는 EXECUTE를 주지 않는다. 상품주문, 파일 행 순서로 `FOR UPDATE`로 잠근 뒤 아래 기한이 지났을 때만 `delete_due_at`과 `retention_fixed_at`을 채운다. 그 뒤의 객체 삭제는 지금 있는 `so_prepare_asset_purge` → `so_finish_asset_purge`가 한다. 미리보기가 있으면 그 사이에 `so_finish_asset_preview_purge`로 미리보기의 삭제를 확인한다(§25.10).
 
 | 사진 | 기한 |
 | --- | --- |
@@ -3912,6 +3914,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | `target_version`으로 회신과 전이를 잇고 지금 결과를 고름 | 검수가 여러 번 올 수 있어 순서가 필요하다. `occurred_at`은 앞뒤가 바뀔 수 있다(시험으로 확인). 같은 transaction의 짝까지 검사하면 전이 없는 회신이 남지 않는다 | 사건 ID를 FK로 둠. 파기 때 사건과 회신이 서로 물리는 참조가 늘고, 종류에 맞는 전이인지는 FK로 못 본다 |
 | 사진 수는 DB, 크기·화소·형식은 서버 | §19.29.2 | DB가 모두 막음. 화소 수를 저장하지 않고, 값이 바뀔 수 있다(R249의 20MP가 R294에서 25,000,000화소로 바뀜) |
 | 용량 초과는 받는 중에 끝내 행이 없고, 화소 초과는 `거절됨`과 새 코드 `INSPECTION_IMAGE_TOO_LARGE`로 남김 | 풀스택의 답(R302). 답에 까닭은 없어 이 칸의 나머지와 옆 칸은 데이터베이스 설계의 판단이다. 용량은 받는 중에 알 수 있어 검사할 파일을 남길 필요가 없다. 화소는 격리 접수한 파일을 읽어야 알 수 있다 | 기존 `INSPECTION_EXPANDED_LIMIT`을 다시 씀. 문구가 "압축을 푼 파일이 허용 범위를 넘었어요."라서 사진의 화소 초과와 뜻이 다르다 |
+| 재발송이 다른 공급처로 간 뒤 도착·검수 기록 없이 거부(TRN-RET-09)나 철회(TRN-RET-25)로 끝나면 원 공급처에는 회수가 취소됐다는 것만 알림(§19.29.10) | 기획의 답(R282)과 SERVICE_SPEC의 두 전이. 받은 물건이 없으므로 돌려보내라는 말은 하지 않는다 | 보내지 않음. 원 공급처가 회수를 계속 기다린다 |
 | JPEG 미리보기는 통과할 때 한 번 만들어 저장하고 원본의 파일 행에서 가리킴 | 풀스택의 답(R302). 답에 까닭은 없어 이 칸의 나머지와 옆 칸은 데이터베이스 설계의 판단이다. 원본의 행에 두면 인가, 가림, 기한의 근거가 하나다 | 볼 때마다 만듦. 열 때마다 원본을 다시 풀어야 한다. `image_assets.thumbnail_object_key`에 둠. 외부 주소가 필수인 상품 이미지용이고 `file_assets`와 이어지지 않으며 삭제 기한이 없다 |
 | 자기 초대는 코드를 비교하기 전에 가름(§19.29.6의 5) | **개발 총괄의 결정**(T277-165와 T277-162 공통). 틀린 횟수를 세지 않으면서 코드가 맞았는지도 드러내지 않는다 | 코드 비교 뒤에 가름. 틀린 코드가 세어지거나 맞은 코드가 드러난다 |
 | 접수에 `failed_attempts_after` | 같은 키의 재생이 처음 답과 같은 남은 횟수를 주려면 그때의 횟수가 있어야 한다 | 초대의 지금 횟수로 계산 |
@@ -3931,7 +3934,6 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | 모든 판매처가 교환 재발송을 새 주문으로 만드는가. 토스쇼핑의 교환 재발송이 원 주문을 가리키는 값은 확인하지 못했다 | T277-170이 판매처 연결 근거로 확인 |
 | 교환 승인 뒤 다른 결과(§19.29.7)로 교환 클레임이 끝나지 않을 때 **원 주문**의 받는 사람 정보와 5년 기한. 지금 `so_refresh_order_retention`은 열린 클레임이 하나라도 있으면 원 주문의 기한을 NULL로 두므로, 아직 가리지 않은 원 주문의 주소와 기록이 기한 없이 남는다. 기획은 재발송 건의 주소만 정했다. 권장은 원 주문도 같은 시각부터 세는 것이다. 그렇게 정해지면 기한만으로는 부족하고 `so_refresh_order_retention`, `so_recipient_retention_guard`(둘 다 열린 클레임이 있으면 기한을 비움), `so_purge_record_primitive`(닫히지 않은 클레임이 있으면 5년 뒤에도 `55000`)를 함께 고친다(T277-170) | 서비스 기획 총괄(R279 ①) |
 | 우리가 만든 재발송이 두 번 이상일 때 송금의 "원래 공급처"(§19.27.5 ⓓ) | 서비스 기획 총괄(R279 ②) |
-| 재발송이 다른 공급처로 간 뒤 도착·검수 기록 없이 철회로 끝나면(TRN-RET-25) 원 공급처에 회수 취소를 알리는가(§19.29.10) | 서비스 기획 총괄 |
 
 #### 19.29.9 만드는 작업과 시험
 
@@ -3953,7 +3955,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | `so_trade_confirm_dispatch`(받은 발주 줄의 출고 확정) | T277-155 |
 | `so_trade_confirm_batch`, `so_trade_reply_line`(`out_of_stock`·`can_ship`), `so_trade_submit_tracking`과 엑셀 송장 | T277-155 |
 | `so_trade_reply_claim`의 네 갈래: `중지함`, `이미출고`(정정 포함), `arrival`, `inspection` | T277-155 |
-| 파일 검사 목록 `file-inspection-v2`와 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`(§25.2), JPEG 미리보기의 객체 참조와 원본·미리보기를 함께 확인하는 파기(§19.29.3) | T277-200(보류) |
+| 파일 검사 목록 `file-inspection-v2`와 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`(§25.2), JPEG 미리보기의 객체 참조와 원본·미리보기를 함께 확인하는 파기(§25.9·§25.10) | T277-200 |
 | 검수 사진 올리기(`so_trade_internal_claim_photo`), 클레임 조회(`so_trade_claims`) | T277-155 |
 | `so_trade_recipient`, `so_trade_shipments`, `so_trade_file_open`. `so_trade_recipient`의 재발송 줄 갈래는 T277-170이 만들고, T277-155가 먼저면 재발송 줄은 "아직 받지 못함"을 돌려준다 | T277-155 |
 | 발주서의 셈(회신과 취소가 부름), TRN-PO-37·40, 같은 차수의 두 번째 확인. `so_batch_facts`와 `so_read_deadline_event`를 바꿈(§23.12) | T277-157 |
@@ -4067,7 +4069,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 
 - 클레임의 회신 상태는 **"회신 끝"으로 고정**하고 판은 NULL이다. 그 뒤 새 공급처의 품절(TRN-RET-08)로 클레임이 `판매처처리대기`로 돌아와도 바뀌지 않는다.
 - 회신과 사진 올리기는 위 4에서 409로 거부한다. 지금 상태를 주지 않고, 412도 주지 않는다. 412는 새 공급처가 움직였다는 것을 알려 준다.
-- TRN-RET-05·07·08·21·22의 알림을 보내지 않는다. 결과를 알리면 새 공급처의 품절을 짐작할 수 있다. **도착이나 검수 기록이 있는데 거부(TRN-RET-09)나 철회(TRN-RET-25)로 끝난 때만** "교환이 끝났어요. 받은 물건을 고객에게 돌려보내 주세요"를 보낸다. 까닭과 새 공급처의 일은 담지 않는다. 기록이 없으면 TRN-RET-09는 보내지 않고, TRN-RET-25는 미정이다(§19.29.8).
+- TRN-RET-05·07·08·21·22의 알림을 보내지 않는다. 결과를 알리면 새 공급처의 품절을 짐작할 수 있다. **도착이나 검수 기록이 있는데 거부(TRN-RET-09)나 철회(TRN-RET-25)로 끝난 때만** "교환이 끝났어요. 받은 물건을 고객에게 돌려보내 주세요"를 보낸다. 까닭과 새 공급처의 일은 담지 않는다. 기록이 없으면 TRN-RET-09와 TRN-RET-25 모두 **회수가 취소됐다는 것만** 알린다. 돌려보내라는 말, 새 공급처의 일, 까닭은 적지 않는다(R282).
 - **앞서 보낸 자기 회신과 사진은 연결이 활성인 동안 계속 본다**(SCR-07, R273). 직접 쓴 글과 사진은 그 주문을 가릴 때까지이고, 회신의 종류·결과·시각은 그 뒤에도 보인다. 새 공급처의 회신과 사진은 보이지 않는다.
 - 새 공급처는 재발송 **줄**에만 답한다. 원 공급처의 검수 결과와 그 교환 클레임을 보지 못한다.
 
@@ -5674,10 +5676,10 @@ G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개�
 
 | 대상 | 내용 |
 |---|---|
-| `file_assets.inspection_error_catalog_ref` | `text` NULL. 값은 `file-inspection-v1`뿐이다. 값이 있으면 `checked_at`이 있고 상태가 `사용가능`이나 `거절됨`이다 |
+| `file_assets.inspection_error_catalog_ref` | `text` NULL. 값은 `file-inspection-v1`과 `file-inspection-v2`(§25.9)다. 값이 있으면 `checked_at`이 있고 상태가 `사용가능`이나 `거절됨`이다 |
 | `file_inspection_errors` | `id`, `seller_id`, `asset_id`, `position`(1~100), `code`, `path`. 모두 NOT NULL. PK `(seller_id,asset_id,position)`, FK `(seller_id,asset_id)` → `file_assets`(지연, 함께 지우지 않음) |
 
-- **코드 8개(R253):** `INSPECTION_CONTENT_TYPE_UNSUPPORTED`, `INSPECTION_UNREADABLE`, `INSPECTION_EXPANDED_LIMIT`, `INSPECTION_MACRO`, `INSPECTION_FORMULA`, `INSPECTION_UNSAFE`, `INSPECTION_IMAGE_METADATA`, `INSPECTION_MORE_ERRORS`. 지금 스키마는 `file-inspection-v1`과 이 8개 코드뿐이고, `file-inspection-v2`와 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`(R302)는 T277-200이 만든다.
+- **v1의 코드 8개(R253):** `INSPECTION_CONTENT_TYPE_UNSUPPORTED`, `INSPECTION_UNREADABLE`, `INSPECTION_EXPANDED_LIMIT`, `INSPECTION_MACRO`, `INSPECTION_FORMULA`, `INSPECTION_UNSAFE`, `INSPECTION_IMAGE_METADATA`, `INSPECTION_MORE_ERRORS`. v2는 여기에 아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`를 더한다(§25.9).
 - **위치 3가지(R253):** `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`. 번호는 1부터이고 앞에 0을 붙이지 않는다. 전체 200자까지다. 같은 코드와 위치가 되풀이될 수 있다.
 - **오류가 100개를 넘으면** 앞 99개와 `INSPECTION_MORE_ERRORS`(`/file`)를 저장한다. 정확히 100개면 모두 저장한다.
 - 문구, 원래 파일 이름, 시트 이름, 셀 값, 검사기의 원문 오류는 저장하지 않는다.
@@ -5699,14 +5701,14 @@ G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개�
 | 행 | ref | 오류 | API의 `errors` |
 |---|---|---|---|
 | 검사중 | NULL | 0행 | `null` |
-| 사용가능 | v1 | 0행 | `[]` |
-| 거절됨 | v1 | 1~100행 | 배열 |
+| 사용가능 | v1·v2 | 0행 | `[]` |
+| 거절됨 | v1·v2 | 1~100행 | 배열 |
 | 이 판 전에 끝난 파일 | NULL | 0행 | `null`. 상세를 만들어 채우지 않는다 |
 | 원본을 지운 파일(`파기됨`) | NULL | 0행 | 응답하지 않음(410) |
 
 ### 25.3 앱이 쓰는 길
 
-앱의 `file_assets` INSERT·UPDATE를 거뒀다. 조회와 두 함수만 남는다. 오류 표는 조회만 된다. 새 역할, 신뢰 플래그 GUC, 새 HTTP 경로는 없다.
+앱의 `file_assets` INSERT·UPDATE를 거뒀다. 조회와 두 함수만 남는다(검수 사진의 미리보기 참조를 적는 함수는 §25.10). 오류 표는 조회만 된다. 새 역할, 신뢰 플래그 GUC, 새 HTTP 경로는 없다.
 
 | 함수 | 하는 일 |
 |---|---|
@@ -5718,7 +5720,8 @@ G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개�
 | SQLSTATE · 제약 이름 | 뜻 | 서버 |
 |---|---|---|
 | 23514 · `file_inspection_input` | 값이 비었거나 모양이 틀림 | 서버 결함. 다시 부르지 않는다 |
-| 23514 · `file_inspection_catalog`, `file_inspection_error_code`, `file_inspection_error_path`, `file_inspection_more_errors` | 확정한 목록 밖의 값 | 서버 결함 |
+| 23514 · `file_inspection_catalog`, `file_inspection_error_code`, `file_inspection_error_path`, `file_inspection_more_errors`, `file_inspection_image_too_large` | 확정한 목록 밖의 값 | 서버 결함 |
+| 23514 · `file_inspection_catalog_code` | v1에 v2의 코드를 씀. **COMMIT에서 난다** | 서버 결함. 저장된 것이 없다 |
 | 23514 · `file_inspection_identity` | 등록한 파일과 다른 것을 검사함 | 결과를 버린다 |
 | 23514 · `file_inspection_conflict` | 이미 다른 결과로 끝남 | 저장된 결과를 읽어 쓴다 |
 | 55000 · `file_inspection_closed` | 만료·삭제됐거나 검사 중이 아닌 옛 행 | 업무에 잇지 않는다. 만료는 410 |
@@ -5763,7 +5766,7 @@ VALUES(so_seller_id(),:batch_id,:batch_revision,:file_id,:template_snapshot_id)
 owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므로 배포 신원까지 막는 경계는 아니다.
 
 - `id`, `seller_id`, `purpose`, `created_at`은 언제나 바뀌지 않는다. 객체 참조와 hash는 등록할 때부터 바뀌지 않는다.
-- 상태, 형식, 크기, 검사 시각, ref는 `검사중`에서 v1 결과로 한 번만 바뀐다. 끝난 뒤 오류를 더하거나 고치거나 지울 수 없다.
+- 상태, 형식, 크기, 검사 시각, ref는 `검사중`에서 결과로 한 번만 바뀐다. 끝난 뒤 오류를 더하거나 고치거나 지울 수 없다.
 - 부모와 자식은 commit 때 맞춘다. 한쪽만 쓴 transaction은 전부 되돌아간다.
 
 | 정상 경로 | 결과 |
@@ -5820,7 +5823,7 @@ owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므
 **되돌리기 메모**
 
 - 서버만 되돌리는 것은 언제나 된다. DB는 그대로 둔다.
-- down은 v1 결과가 하나라도 남아 있으면 55000으로 거부한다. 그 뒤에는 앞으로 고치는 방식만 된다.
+- 이 판(`20261224030000`)의 down은 v1 결과가 하나라도 남아 있으면 55000으로 거부한다. 그 뒤에는 앞으로 고치는 방식만 된다.
 - down은 앱의 INSERT·UPDATE 권한을 되돌린다. 등록만 하고 끝내지 않은 `검사중` 행은 남는다.
 - 운영 DB에는 적용하지 않았다.
 
@@ -5833,6 +5836,127 @@ owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므
 - 거래 상대가 올리는 송장 엑셀(`uploadTradeFile`)과 공급사 행위자, 실행기 증거(DEC-045)는 이 판에 없다.
 - **T277-158은 그대로다.** `batch_preview_assets`나 작업 입력이 가리키는 파일은 원본 정리가 지금도 `input_file_value`에서 막힌다. 이 판에서도 같은 자리에서 같은 이유로 막히고, 새로 막히는 파일은 없다(FI12).
 - 이미 가린 주문에 뒤늦게 이은 파일이 정리를 멈추는 문제(T277-144)도 이 판 전과 같다.
+
+### 25.9 검사 목록 v2 (T277-200)
+
+근거는 R302·R304·R306이다. migration은 `20261224070000_file_inspection_v2_preview.sql`이다. 공용 목록과 `File.errors`는 같은 PR의 T277-201이 맡고, 계약 시험이 두 쪽을 v1과 v2 모두 대조한다.
+
+| 규칙 | 막는 곳 |
+|---|---|
+| 목록 이름은 `file-inspection-v1`, `file-inspection-v2` 둘 | CHECK `file_inspection_catalog` |
+| 코드는 기존 8개와 `INSPECTION_IMAGE_TOO_LARGE`, 모두 9개 | CHECK `file_inspection_error_code` |
+| 새 코드의 위치는 `/file`뿐 | CHECK `file_inspection_image_too_large` |
+| v1 결과에는 새 코드가 없음 | commit 때 도는 `so_file_inspection_consistent`(`file_inspection_catalog_code`). 이름과 코드가 다른 표에 있어 CHECK로는 못 막는다 |
+
+- v1로 끝난 행은 그대로 읽는다. 데이터 이관은 없고 옛 행을 다시 쓰지 않는다.
+- **지금 worker는 계속 v1로 쓴다.** 이 판은 v2를 저장하고 읽을 수 있게만 한다. v2로 쓰기 시작하는 것은 거래 사진 서버(T277-202)다.
+- 끝난 결과를 다른 목록 이름으로 다시 완료하면 `file_inspection_conflict`다. 재시도는 처음 쓴 이름으로 한다.
+- 새 코드를 용도로 막지는 않는다. 화소 상한은 거래 검수 사진에만 있으므로 다른 용도에 쓰지 않는 것은 서버의 몫이다.
+
+### 25.10 검수 사진의 JPEG 미리보기 (T277-200)
+
+| 대상 | 내용 |
+|---|---|
+| `file_assets.preview_object_key` | `text` NULL. 비공개 저장소의 미리보기 객체 하나를 가리킨다. 비어 있으면 미리보기가 없다. 옛 파일은 모두 NULL이다 |
+| `so_reserve_file_preview(file, preview_object_key)` | 앱. 객체를 올리기 **전에** 참조를 적는다 |
+| `so_finish_asset_preview_purge(step, preview_object_key)` | 정리 역할. 미리보기의 삭제를 확인했음을 적고 참조를 비운다 |
+
+**참조를 먼저 적는다.** 객체를 먼저 올리면 검사 확정이 실패했을 때 DB에 흔적이 없어 정리에서 빠진다. 참조를 먼저 적으면 어느 단계에서 멈춰도 파일 행이 그 객체를 가리키고, 원본과 같은 기한에 정리된다. 객체가 실제로 없어도 삭제는 성공으로 본다.
+
+- 버린 안 1: 열 없이 파일 ID에서 늘 key를 계산한다. 미리보기가 있었는지 DB가 모르므로, 원본만 지운 정리를 거부할 근거가 없다. 규칙을 바꾸면 옛 객체를 찾지 못한다.
+- 버린 안 2: 완료 함수가 참조를 함께 적는다. 완료가 실패하면 참조도 되돌아간다.
+
+**worker가 지킬 순서**
+
+1. 원본을 읽어 검사한다. 거절이면 미리보기를 만들지 않고 완료만 부른다.
+2. 통과면 `so_reserve_file_preview`를 부르고 **commit한다.** key는 `preview/{파일 ID}.jpg`처럼 파일 ID에서 정한다. 그러면 재시도가 같은 값을 쓴다.
+3. commit이 성공한 뒤에만 객체를 올린다. 같은 key에 덮어쓰는 것은 된다.
+4. `so_complete_file_inspection`을 부른다. 올리기가 실패했으면 완료를 부르지 않고 2부터 다시 한다.
+5. 4가 `file_inspection_closed`(만료·삭제)로 거부되면 방금 올린 객체를 worker가 지운다. 다시 시도할 때 2의 `so_reserve_file_preview`가 `file_inspection_closed`로 거부돼도, 앞 시도에서 올리기를 시작했으면 그 객체를 worker가 지운다. 시작했는지 모르면 시작한 것으로 본다. 없는 객체의 삭제는 성공이다. 두 경우 모두 정리가 이미 지나가 참조가 비었을 수 있기 때문이다. `file_inspection_conflict`면 지우지 않는다. 다른 worker가 같은 key로 끝냈을 수 있다.
+6. 남은 기한이 작업 한 번의 제한 시간보다 짧으면 3을 시작하지 않는다. 기한은 아래 SQL로 읽는다. `delete_due_at`만 읽으면 안 된다. 위에서부터 처음 맞는 줄을 쓰고, 두 함수(`so_reserve_file_preview`, `so_complete_file_inspection`) 안의 식과 같다.
+
+| 파일 | 기한 |
+|---|---|
+| 기한이 고정됨(`retention_fixed_at`이 있음) | `delete_due_at` |
+| 주문이나 접수에 이어짐 | `so_asset_retention_due(파일 ID)`. 여러 곳에 이어졌으면 가장 이른 기한이다 |
+| 그 밖 | `delete_due_at` |
+
+앱 역할은 이 SQL의 두 함수를 부를 수 있다. 값이 NULL이면 아직 기한이 정해지지 않은 것이라 올려도 된다. 0행이면 만료되었거나 지워졌거나 이 판매자의 파일이 아니므로 3을 시작하지 않는다.
+
+```sql
+SELECT CASE WHEN retention_fixed_at IS NOT NULL THEN delete_due_at WHEN so_asset_has_targets(id) THEN so_asset_retention_due(id) ELSE delete_due_at END AS due FROM file_assets WHERE id=:file_id
+```
+
+<!-- sql:file-preview-reserve -->
+```sql
+SELECT so_reserve_file_preview(:file_id,:preview_object_key)
+```
+
+**DB가 막는 것**
+
+| 규칙 | SQLSTATE · 제약 이름 |
+|---|---|
+| 용도가 `inspection_photo`인 파일에만 | 23514 · `file_preview_purpose` |
+| key에 그 파일의 ID가 들어 있음, 원본 key와 다름, 앞뒤 공백 없음, 1024바이트까지. 자기 파일 ID가 없는 key를 잘못 적는 일을 막는다. 막지 않는 것은 아래에 적는다 | 23514 · `file_preview_key` |
+| 이미 다른 값이 있음. 같은 값은 통과하고 아무것도 쓰지 않는다 | 23514 · `file_preview_conflict` |
+| 새로 적는 것은 `검사중`인 동안만. 기한이 지났거나 지운 파일은 같은 값도 거부 | 55000 · `file_inspection_closed` |
+| 이 판매자의 파일이 아님 | 42501 |
+| owner가 값을 바꾸거나, 정리 단계 없이 비움 | 23514(`so_file_inspection_guard`) |
+
+**key 검사가 막지 않는 것.** 두 파일의 ID가 모두 든 key는 두 파일 어느 쪽에나 적을 수 있다. 다른 파일의 미리보기 key를 새 파일의 원본 key로 등록하는 것도 막지 않는다. 그러면 한 파일의 정리가 다른 파일의 객체를 지울 수 있다. key는 클라이언트가 아니라 서버가 정하므로 DB 검사는 더하지 않고, 서버가 파일마다 다른 key를 만든다. migration `20261224070000`의 주석 "다른 파일의 객체를 가리킬 수 없다"는 이보다 넓게 적은 것이며 이 문단이 맞다. 적용 기록의 checksum이 바뀌므로 주석은 고치지 않는다.
+
+**지금 막지 못하는 것.** `inspection_photo`는 거래 검수 사진과 판매자가 직접 올린 검수 사진이 함께 쓰는 용도다. 둘을 가르는 `trade_link_files`가 아직 없어 DB는 "거래 사진인지"를 보지 못한다. 거래 사진에만 미리보기를 만드는 것은 T277-202의 서버가 지킨다. 통과한 거래 사진에 미리보기가 꼭 있는지도 DB는 보지 않는다. 또 두 함수는 부르는 판매자를 파일 주인으로 보므로, 상대(B)가 올리는 사진은 §25.8의 등록·완료와 같이 구매 측(A) 문맥의 정의자 함수가 필요하다(T277-155).
+
+**읽기.** 서버는 원본과 같은 인가를 확인한 뒤 아래로 읽는다. 원본 행의 정책을 그대로 지나므로 만료되거나 가려진 파일은 0행이다. 볼 때마다 다시 읽고, 참조를 응답·로그·오류에 넣지 않는다. 이 열을 읽는 역할은 앱과 정리뿐이고 돌려주는 함수나 view는 없다.
+
+<!-- sql:file-preview-read -->
+```sql
+SELECT preview_object_key FROM file_assets WHERE id=:file_id AND inspection_state='사용가능' AND preview_object_key IS NOT NULL
+```
+
+**정리.** 두 객체의 삭제를 각각 확인한다. `so_prepare_asset_purge`는 지금처럼 단계 ID만 돌려주고, 지울 객체는 정리 역할이 파일 행에서 읽는다.
+
+<!-- sql:file-purge-objects -->
+```sql
+SELECT object_key,local_temp_ref,preview_object_key FROM file_assets WHERE id=:file_id
+```
+
+<!-- sql:file-purge-preview-done -->
+```sql
+SELECT so_finish_asset_preview_purge(:step_id,:preview_object_key)
+```
+
+<!-- sql:file-purge-original-done -->
+```sql
+SELECT so_finish_asset_purge(:step_id,:error_code)
+```
+
+| 상태 | 결과 |
+|---|---|
+| 미리보기가 없음 | 지금과 같다. `so_finish_asset_purge(step, NULL)` 하나로 끝난다 |
+| 원본만 지움(옛 방식) | 완료가 23514 `file_preview_undeleted`로 거부되고 단계와 행은 그대로다. 실패는 지금처럼 오류 코드로 적는다 |
+| 미리보기만 지움 | 참조만 비고 단계는 끝나지 않는다. 다시 시도하면 원본만 남아 있다 |
+| 지운 key가 저장된 참조와 다름 | 23514 `file_preview_conflict` |
+| 둘 다 확인 | 완료. 미리보기 확인이 먼저이고 원본 확인이 마지막이다 |
+| 확인을 다시 부름 | 아무 일도 하지 않는다 |
+
+- 막는 곳은 CHECK `file_preview_undeleted`(참조가 있으면 `deleted_at`이 없음) 하나다. 그래서 `so_prepare_asset_purge`와 `so_finish_asset_purge`의 본문은 바꾸지 않았다.
+- **5년 기록 파기:** `so_purge_record_primitive`는 `deleted_at`이 없는 파일이 이어져 있으면 멈춘다. 참조가 남은 파일은 `deleted_at`을 가질 수 없으므로 함께 막힌다. 그 밖의 길로 행을 지우는 것은 트리거 `z_file_preview_delete`가 55000으로 막는다. 본문은 바꾸지 않았다.
+- **검사 확정이 실패한 사진**은 `검사중`과 참조가 남고, 이어진 주문의 기한이나 아래의 기한에 정리된다.
+- **회신에 붙지 않은 거래 사진**의 기한은 올린 시각 + 24시간이다(R251, §19.29.3). 사진은 만들 때 주문에 이어지므로 T277-169의 "주문에 잇지 못한 파일"이 아니다. 그 기한을 고정하는 `so_trade_photo_fix_retention`은 T277-144가 만든다. 고정한 뒤의 정리는 위와 같고 미리보기도 포함된다.
+- 주문에 잇지 않은 채 남은 사진은 지금도 정리할 길이 없다(T277-169). 미리보기가 있어도 같다.
+- **남는 위험:** 정리가 끝난 뒤에 늦은 worker의 올리기가 도착하고, 그 worker가 5를 하기 전에 멈추거나 5의 지우기가 끝내 실패하면 객체가 남는다. 정리가 참조를 이미 비웠으면 다시 찾을 기록도 없다. 그래서 지우기가 실패하면 worker가 다시 시도한다. DB는 저장소를 보지 못한다. 순서 6이 이 틈을 줄인다.
+
+**적용 순서.** 모든 서버보다 먼저 적용한다. 지금 이 열과 v2를 쓰는 코드는 없다. `file_assets`와 `file_inspection_errors`를 읽지도 못하게 짧게 잠그고 CHECK를 확인하며 한 번 훑는다. `lock_timeout`은 5초이고 실패하면 적용된 것 없이 되돌아간다. v2를 읽는 서버와 두 객체를 지우는 정리 worker를 모두 배포한 뒤에 v2와 미리보기 쓰기를 연다.
+
+**되돌리기 메모**
+
+- 서버만 되돌리는 것은 v2나 미리보기를 쓰기 전이면 언제나 된다. 쓴 뒤에는 v2를 읽는 판까지만 되돌린다.
+- down은 v2로 끝난 행이 하나라도 있으면, 또는 비우지 않은 미리보기 참조가 있으면 55000으로 거부한다. 열을 지우면 객체를 잃기 때문이다. 앞으로 고치는 migration을 쓴다.
+- 되돌려도 되는지 먼저 볼 때(owner로 실행. 둘 다 0이어야 한다): `SELECT count(*) FILTER (WHERE inspection_error_catalog_ref='file-inspection-v2') v2, count(preview_object_key) previews FROM file_assets`
+- 운영 DB에는 적용하지 않았다.
+
+**시험.** `packages/db/scripts/verify-file-preview.ts`(FP01~FP08, `db:verify`에 포함). 위 SQL은 이 문서에서 읽어 실제 앱·정리 로그인으로 실행한다. 저장소의 객체를 실제로 올리고 지우는 것, 거래 사진의 함수와 24시간 기한의 계산은 아직 없는 것이라 돌리지 않았다.
 
 ## 26. 취소된 주문이 출고된 뒤의 종결과 수집 시각의 근거 (T277-163)
 

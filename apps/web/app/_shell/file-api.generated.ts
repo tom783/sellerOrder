@@ -143,14 +143,14 @@ export interface components {
             /** @description batch_export 생성 파일에 쓰인 snapshot/양식판. 새 생성 응답에는 필수로 투영하고 업로드 원본에는 만들지 않는다. 구 응답 생략은 legacy 미상이며 default로 추정 금지. */
             templateSelection?: components["schemas"]["BatchTemplateSelection"];
         } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
-        /** @description file-inspection-v1의 영속 검사 결과. 정렬·중복·상한 및 고정 문구는 API.md 부록을 따른다. */
+        /** @description file-inspection-v1 또는 v2의 영속 검사 결과. 정렬·중복·상한 및 고정 문구는 API.md 부록을 따른다. */
         FileInspectionError: {
             path: string;
             /** @enum {string} */
-            code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS";
+            code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS" | "INSPECTION_IMAGE_TOO_LARGE";
             /** @description catalog와 code의 당시 고정 문구. 검사기 원문은 포함하지 않는다. */
             message: string;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다. */
         BatchTemplateSelection: {
             snapshotId: string | null;
