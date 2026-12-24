@@ -1483,7 +1483,7 @@ export interface components {
              * @description 현재 공급처와 수량을 읽은 시각. 최초 snapshot 시각과 다를 수 있다.
              */
             valueAsOf: string;
-            /** @description snapshot에 있으면 고정 상품명 */
+            /** @description snapshot에 있으면 고정 상품명, 해당 상품이 snapshot에 없으면 현재 상품명. */
             productName: string;
             coverage: components["schemas"]["HomeCoverage"];
             items: components["schemas"]["HomeProductDispatchRow"][];
