@@ -4,8 +4,10 @@ import hashlib
 import json
 import socket
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
+from urllib.error import URLError
 from urllib.request import urlopen
 
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -13,6 +15,29 @@ GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 def accept_key(key):
     return base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
+
+
+def wait(port):
+    paths = {'web': '/health', 'worker': '/v1/runner/ready'}
+    deadline = time.monotonic() + 30
+    while True:
+        pending = {}
+        for role, path in paths.items():
+            try:
+                with urlopen(f'http://127.0.0.1:{port}{path}', timeout=1) as response:
+                    if json.load(response) != {'service': role, 'path': path}:
+                        pending[role] = '응답 내용 불일치'
+            except (OSError, URLError, ValueError) as error:
+                pending[role] = str(error)
+        if not pending:
+            print('web·worker 대역 준비 확인')
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            for role, reason in pending.items():
+                print(f'{role} 대역 준비 시간 초과: {reason}', file=sys.stderr)
+            raise SystemExit(1)
+        time.sleep(min(1, remaining))
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -82,5 +107,7 @@ def test(port):
 if __name__ == '__main__':
     if sys.argv[1] == 'serve':
         ThreadingHTTPServer(('0.0.0.0', 8080), Fixture).serve_forever()
+    elif sys.argv[1] == 'wait':
+        wait(sys.argv[2])
     else:
         test(sys.argv[2])
