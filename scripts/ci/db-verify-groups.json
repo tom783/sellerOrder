@@ -136,6 +136,10 @@
     [
       "node",
       "scripts/verify-supplier-switch-guard.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-supplier-switch-concurrency.ts"
     ]
   ],
   "b": [

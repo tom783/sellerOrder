@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import type pg from "pg";
+import { one, pid, type Placed } from "./dispatch-calendar-fixture.ts";
+import { flush } from "./g11-fixture.ts";
+import { blocked, outcome } from "./g11-test-env.ts";
+import * as h from "./manual-handoff-fixture.ts";
+import { ground } from "./supplier-switch-fixture.ts";
+
+// T277-206 옮기기와 다른 저장의 두 세션 시험(DB.md §27.6). 앞선 쪽의 잠금을 뒤가 실제로 기다린 것을 본 뒤 commit하고, 순서를 바꿔 둘 다 돈다. 격리 PG17 전용.
+const t = await ground("switchrace"), { db, app, rival, a, same, ok, begin, race, kst } = t, NEXT = kst(4, "16:00");
+type Run<T = unknown> = (c: pg.Client) => Promise<T>;
+const setup = async <T>(run: () => Promise<T>) => { await begin(app); const v = await run(); await app.query("COMMIT"); return v; };
+const again = (run: Run) => outcome(setup(() => run(app)));
+/** 이 상품주문이 나갈 곳. 끝나지 않은 줄의 공급처와 이행의 공급처, 배정된 차수의 상태 */
+const goes = async (i: Placed) => [(await t.lines(i)).map(l => l.s), await t.supplierOf(i), await one(db, "SELECT b.state FROM po_assignments a JOIN purchase_orders b ON b.id=a.batch_id WHERE a.order_item_id=$1", [i.item])];
+/** 뒤가 진 까닭과, 다시 했을 때의 결과를 한 줄로 남긴다. */
+const say = (name: string, code: string | undefined, next = "") => process.stdout.write(`경합 ${name}: 뒤는 ${code ?? "저장됨"}${next ? `, 다시 하면 ${next}` : ""}\n`);
+const scene = () => setup(async () => { const g = await t.shop(app), x = await t.open(app, g.s, NEXT); return { g, x, i: await t.order(app, g.s, x, g.option), switched: (bend = {}) => (c: pg.Client) => t.change(c, t.supplierPlan(g), bend) }; });
+/** 설치된 함수를 바꿔 commit해 두고 돌린 뒤 되돌린다. */
+async function mutated(name: string, from: string, to: string, run: () => Promise<void>) { const def = await one(db, "SELECT pg_get_functiondef($1::regproc)", [name]) as string; assert.equal(def.split(from).length, 2, from); await db.query(def.replace(from, () => to)); try { await run(); } finally { await db.query(def); } }
+/** 잠근 뒤 다시 읽지 않는 서버. DB가 막아야 한다. */
+const naive = { blind: true, stale: true };
+try {
+  { // 보내기
+    const v = await scene(), r = await race(v.switched(), c => t.press(c, v.g.s, v.x)); same("옮기기 → 보내기", [undefined, "취소됨", [[v.g.to], v.g.to, "차수열림"]], [r.error?.code, r.second, await goes(v.i)]); say("옮기기 → 보내기", undefined, "이미 닫힌 차수라 보내지 않음");
+    const w = await scene(), q = await race(c => t.press(c, w.g.s, w.x), w.switched()); same("보내기 → 옮기기", ["RETRY", [[w.g.s], w.g.s, "전송전확인"]], [q.error?.code, await goes(w.i)]); const n = await again(w.switched()); same("다시 하면 지금 보내는 중", "BUSY", n.error?.code); say("보내기 → 옮기기", q.error?.code, "BUSY(저장 자체를 거부)");
+    same("상품의 공급처도 그대로", w.g.s, await one(db, "SELECT default_supplier_id FROM products WHERE id=$1", [w.g.product]));
+    const z = await scene(), e = await race(c => t.press(c, z.g.s, z.x), z.switched(naive)); h.rejected(e.error, "보내기 → 다시 읽지 않는 옮기기", { by: "so_switch_leave_guard", message: "보내는 중이거나 파일을 받은 차수" }); same("옛 공급처에만 나감", [[z.g.s], z.g.s, "전송전확인"], await goes(z.i)); say("보내기 → 다시 읽지 않는 옮기기", e.error?.code); ok("옮기기 ↔ 보내기");
+  }
+  { // 발주 파일 받기: 확실한 전달실패 차수에 다른 상품의 주문이 함께 있다
+    const make = () => setup(async () => { const g = await t.shop(app), rest = await t.option(app, g.s), v = await t.past(app, g.s, g.option, 1, "전달실패", "manual_handoff", {}, rest.option); return { g, x: v.x, i: v.items[0]!, rest: v.items[1]!, sheet: await t.sheet(app, g.s, v.x), switched: (bend = {}) => (c: pg.Client) => t.change(c, t.supplierPlan(g), bend) }; });
+    const inFile = async (x: string) => (await db.query("SELECT m.order_item_id i FROM batch_handoff_files f JOIN asset_order_items m ON m.asset_id=f.asset_id WHERE f.batch_id=$1 AND f.superseded_at IS NULL", [x])).rows.map(r => r.i as string);
+    const v = await make(), r = await race(v.switched(), c => h.download(c, v.sheet)); same("옮기기 → 파일 받기", [undefined, [v.rest.item], [[v.g.to], v.g.to, "차수열림"]], [r.error?.code, await inFile(v.x), await goes(v.i)]); say("옮기기 → 파일 받기", undefined, "파일에는 남은 주문만 들어 있음");
+    const w = await make(), q = await race(c => h.download(c, w.sheet), w.switched()); same("파일 받기 → 옮기기", ["RETRY", [[w.g.s], w.g.s, "전달실패"]], [q.error?.code, await goes(w.i)]); same("다시 하면 이 주문은 두고 저장", undefined, (await again(w.switched())).error?.code); same("파일에 든 주문은 옛 공급처에 남음", [[w.g.s], w.g.s, "전달실패"], await goes(w.i)); same("상품의 공급처는 바뀜", w.g.to, await one(db, "SELECT default_supplier_id FROM products WHERE id=$1", [w.g.product])); say("파일 받기 → 옮기기", q.error?.code, "저장됨(파일에 든 주문은 둠)");
+    const z = await make(), e = await race(c => h.download(c, z.sheet), z.switched(naive)); h.rejected(e.error, "파일 받기 → 다시 읽지 않는 옮기기", { by: "so_switch_leave_guard", message: "보내는 중이거나 파일을 받은 차수" }); same("옛 공급처에만", [[z.g.s], z.g.s, "전달실패"], await goes(z.i)); say("파일 받기 → 다시 읽지 않는 옮기기", e.error?.code); ok("옮기기 ↔ 발주 파일 받기");
+  }
+  { // 보류 해제: 배정 없는 보류 주문을 다음 발주에 싣는다
+    const make = async () => { const v = await scene(), held = await setup(async () => { const k = await t.order(app, v.g.s, null, v.g.option); await t.move(app, k.run, "ORD-05"); return k; }); return { ...v, held }; };
+    const resume = (i: Placed, stale = false): Run => async c => {
+      const s = await t.supplierOf(i, c) as string; await t.lock(c, "suppliers", [s]); await t.lock(c, "order_items", [i.item]); if (!stale && await t.supplierOf(i, c) !== s) throw new h.Stopped("RETRY", "잠근 뒤 공급처가 다름");
+      await t.move(c, i.run, "ORD-06"); return t.place(c, s, await one(c, "SELECT so_order_dispatch_at(so_seller_id(),$1,NULL,clock_timestamp(),clock_timestamp())::text", [s]) as string, i); };
+    const v = await make(), r = await race(v.switched(), resume(v.held)); same("옮기기 → 보류 해제", ["RETRY", [[], v.g.to, null]], [r.error?.code, await goes(v.held)]); same("다시 하면 새 공급처의 다음 발주에", undefined, (await again(resume(v.held))).error?.code); same("새 공급처에만", [[v.g.to], v.g.to, "차수열림"], await goes(v.held)); say("옮기기 → 보류 해제", r.error?.code, "새 공급처의 발주에 실림");
+    const w = await make(), q = await race(resume(w.held), w.switched()); same("보류 해제 → 옮기기", ["RETRY", [[w.g.s], w.g.s, "차수열림"]], [q.error?.code, await goes(w.held)]); same("다시 하면 함께 옮김", undefined, (await again(w.switched())).error?.code); same("두 주문 모두 새 공급처에만", [[[w.g.to], w.g.to, "차수열림"], [[w.g.to], w.g.to, "차수열림"]], [await goes(w.held), await goes(w.i)]); say("보류 해제 → 옮기기", q.error?.code, "저장됨(함께 옮김)");
+    const z = await make(), e = await race(z.switched(), resume(z.held, true)); h.rejected(e.error, "옮기기 → 다시 읽지 않는 보류 해제", { by: "so_line_supplier_guard" }); same("옛 공급처의 발주에 실리지 않음", [[], z.g.to, null], await goes(z.held)); say("옮기기 → 다시 읽지 않는 보류 해제", e.error?.code); ok("옮기기 ↔ 보류 해제");
+  }
+  { // 대체 공급처 지정: 품절로 돌아온 주문
+    const make = () => setup(async () => { const g = await t.shop(app), v = await t.past(app, g.s, g.option, 1, "전달됨"), i = v.items[0]!, third = await t.partner(app); await t.move(app, i.run, "ORD-16"); return { g, x: v.x, i, third, switched: (c: pg.Client) => t.change(c, t.supplierPlan(g)) }; });
+    const choose = (v: Awaited<ReturnType<typeof make>>): Run => async c => { await t.lock(c, "suppliers", [v.g.s, v.third].sort()); await t.lock(c, "order_items", [v.i.item]); await t.lock(c, "purchase_orders", [v.x]); await t.release(c, v.x, v.i.item); await t.move(c, v.i.run, "ORD-18", `,supplier_id='${v.third}'`); await t.place(c, v.third, NEXT, v.i); };
+    const v = await make(), r = await race(v.switched, choose(v)); same("옮기기 → 대체 공급처 지정", [undefined, [[v.third], v.third, "차수열림"]], [r.error?.code, await goes(v.i)]); say("옮기기 → 대체 공급처 지정", undefined);
+    const w = await make(), q = await race(choose(w), w.switched), n = q.error ? (await again(w.switched)).error?.code : undefined; same("대체 공급처 지정 → 옮기기", ["RETRY", undefined, [[w.third], w.third, "차수열림"]], [q.error?.code, n, await goes(w.i)]); say("대체 공급처 지정 → 옮기기", q.error?.code, "저장됨(고른 공급처는 둠)"); ok("옮기기 ↔ 대체 공급처 지정");
+  }
+  { // 같은 상품의 공급처를 두 세션이 함께 바꿈
+    const v = await scene(), third = await setup(() => t.partner(app)), other: Run = c => t.change(c, t.supplierPlan(v.g, third)), r = await race(v.switched(), other); same("옮기기 → 옮기기", ["RETRY", [[v.g.to], v.g.to, "차수열림"]], [r.error?.code, await goes(v.i)]); same("다시 하면 지금 공급처에서 옮김", undefined, (await again(c => t.change(c, t.supplierPlan(v.g, third, v.g.to)))).error?.code); same("마지막 공급처에만", [[third], third, "차수열림"], await goes(v.i)); say("옮기기 → 옮기기", r.error?.code, "마지막 공급처로 옮겨짐");
+    const w = await scene(), last = await setup(() => t.partner(app)), e = await race(w.switched(), c => t.change(c, t.supplierPlan(w.g, last), naive)); same("다시 읽지 않아도 줄은 하나", [undefined, [[last], last, "차수열림"]], [e.error?.code, await goes(w.i)]); ok("옮기기 ↔ 옮기기");
+  }
+  { // 여러 상품을 거꾸로 바꾸는 두 저장: 잠금 함수가 늘 같은 순서로 잠가 교착이 없다
+    const v = await scene(), back = await setup(async () => { const o = await t.option(app, v.g.to), x = await t.open(app, v.g.to, kst(5, "16:00")); return { ...o, i: await t.order(app, v.g.to, x, o.option) }; }), r = await race(v.switched(), c => t.change(c, t.supplierPlan({ s: v.g.to, to: v.g.s, option: back.option, product: back.product }))); same("서로 맞바꾸는 두 저장", [undefined, [v.g.to], [v.g.s]], [r.error?.code, ...(await Promise.all([v.i, back.i].map(async i => (await t.lines(i)).map(l => l.s))))]); ok("공급처를 맞바꾸는 두 저장");
+  }
+  { // ㉔ 옮긴 주문과 TRN-ORD-18로 옮긴 주문을 나중에 고침. 끝난 줄의 옛 차수까지 번호가 오르지만 옛 공급처를 잠그지 않는다
+    const make = async (kind: string) => {
+      const base = await setup(async () => { const g = await t.shop(app), rest = await t.option(app, g.s), v = await t.past(app, g.s, g.option, 1, kind === "옮긴" ? "전달실패" : "전달됨", "manual_handoff", {}, rest.option); return { g, v, i: v.items[0]! }; }), { g, v, i } = base;
+      return setup(async () => { if (kind === "옮긴") await t.change(app, t.supplierPlan(g)); else { await t.move(app, i.run, "ORD-16"); await t.release(app, v.x, i.item); await t.move(app, i.run, "ORD-18", `,supplier_id='${g.to}'`); await t.place(app, g.to, NEXT, i); } return { s: g.s, x: v.x, i }; }); };
+    /** 한쪽은 옛 공급처를 잠근 뒤 옛 차수를, 한쪽은 주문을 고치며 옛 차수를 잠근다. */
+    const cross = async (kind: string, first: "공급처" | "주문") => {
+      const v = await make(kind); await begin(app); await begin(rival); const p1 = await pid(app), p2 = await pid(rival), edit = () => rival.query("UPDATE order_items SET quantity=quantity+1 WHERE id=$1", [v.i.item]);
+      try {
+        let late: ReturnType<typeof outcome> | undefined;
+        if (first === "주문") { await edit(); late = outcome((async () => { await t.lock(app, "suppliers", [v.s]); await t.lock(app, "purchase_orders", [v.x]); await app.query("COMMIT"); })()); await blocked(t.e.control, p1, p2); const mine = await outcome(rival.query("COMMIT")); return [mine.error?.code, (await late).error?.code].filter(Boolean); }
+        await t.lock(app, "suppliers", [v.s]); let done = false; const write = outcome(edit()).then(r => { done = true; return r; });
+        // 고치기가 끝났거나 공급처를 기다리기 시작한 뒤에 옛 차수를 잠근다
+        for (let n = 0; !done && n < 200; n++) { if ((await one(t.e.control, "SELECT cardinality(pg_blocking_pids($1))", [p2]) as number) > 0) break; await new Promise(r => setTimeout(r, 10)); }
+        late = outcome((async () => { await t.lock(app, "purchase_orders", [v.x]); await app.query("COMMIT"); })()); if (done) await blocked(t.e.control, p1, p2); const w = await write; const mine = w.error ? w : await outcome((async () => { await rival.query("COMMIT"); })()); return [mine.error?.code, (await late).error?.code].filter(Boolean);
+      } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); } };
+    for (const kind of ["옮긴", "18로 옮긴"]) for (const first of ["공급처", "주문"] as const) same(`㉔ ${kind} 주문을 고침, ${first} 먼저`, [], await cross(kind, first));
+    await mutated("so_template_binding_guard", "IF NEW.frozen_at IS NULL OR (TG_OP='UPDATE' AND OLD.frozen_at IS NOT NULL) THEN RETURN NEW; END IF;", "IF NEW.frozen_at IS NULL THEN RETURN NEW; END IF;", async () => { for (const kind of ["옮긴", "18로 옮긴"]) same(`변이 확정한 차수도 공급처를 잠금: ${kind} 주문에서 교착`, ["40P01"], await cross(kind, "공급처")); });
+    process.stdout.write("변이 확정한 차수의 공급처 잠금: 교착(40P01)\n"); ok("㉔ 옮긴 주문을 나중에 고쳐도 교착 없음");
+  }
+  await db.query("BEGIN"); await flush(db); await db.query("ROLLBACK"); process.stdout.write(`T277-206 경합 ${t.total()}건 통과\n`);
+} finally { await t.e.close(); }

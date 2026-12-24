@@ -273,13 +273,13 @@ CREATE CONSTRAINT TRIGGER run_supplier AFTER UPDATE ON public.fulfillment_runs D
 -- 끝나지 않은 줄은 이행의 공급처로 간다. 보내는 목록은 배정이 아니라 끝나지 않은 줄로 정하므로 배정이 없는 줄도 센다.
 -- 줄과 이행 어느 쪽을 나중에 써도 보도록 세 표에 모두 건다. 세 표의 쓰기가 상품주문을 잠가 서로 기다린다.
 CREATE FUNCTION public.so_switch_lines_stray(p_seller uuid, p_run uuid) RETURNS boolean
-    LANGUAGE sql STABLE
+    LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
+    AS $$ BEGIN
  -- 남은 줄은 지금 배정된 줄 하나뿐이고, 아직 보내기를 시작하지 않은 차수에 있어야 한다.
- SELECT EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND l.ended_at IS NULL
-   AND (p.frozen_at IS NOT NULL OR p.state NOT IN ('차수열림','검토대기') OR NOT EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=l.seller_id AND a.line_id=l.id)))
-$$;
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND l.ended_at IS NULL
+   AND (p.frozen_at IS NOT NULL OR p.state NOT IN ('차수열림','검토대기') OR NOT EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=l.seller_id AND a.line_id=l.id)));
+END $$;
 REVOKE ALL ON FUNCTION public.so_switch_lines_stray(uuid,uuid) FROM PUBLIC;
 CREATE FUNCTION public.so_line_supplier_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -291,7 +291,7 @@ DECLARE run uuid; BEGIN
    WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run AND l.ended_at IS NULL AND l.supplier_id IS DISTINCT FROM f.supplier_id) THEN
   RAISE EXCEPTION '끝나지 않은 발주 줄과 이행의 공급처가 다름' USING ERRCODE='23514'; END IF;
  -- 옮긴 기록을 먼저 검사한 뒤 줄을 더하는 길도 막는다.
- IF public.so_switch_lines_stray(NEW.seller_id,run) AND EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.fulfillment_id=run AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-ORD-46','TRN-ORD-47')) THEN
+ IF EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.fulfillment_id=run AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-ORD-46','TRN-ORD-47')) AND public.so_switch_lines_stray(NEW.seller_id,run) THEN
   RAISE EXCEPTION '옮긴 주문은 아직 보내지 않은 차수 하나에만 남아야 함' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
@@ -308,18 +308,18 @@ CREATE CONSTRAINT TRIGGER line_supplier AFTER INSERT OR UPDATE ON public.po_assi
 -- 까닭 없는 빼기, 재확인에서 빠지는 주문, 취소, TRN-ORD-18은 이 네 사건이 없어 여기서 보지 않는다.
 -- 그때 차수가 이미 나갔을 수 있는가: 전달된 적 있음, 유효한 파일 판, 보내는 중이거나 보낸 상태(출고할 목록이 된 자체 출고 포함), 까닭을 모르는 전달실패.
 CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item uuid, p_at timestamptz) RETURNS boolean
-    LANGUAGE sql STABLE
+    LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
- SELECT coalesce((SELECT p.delivered_at<=p_at FROM public.purchase_orders p WHERE p.seller_id=p_seller AND p.id=p_batch),false)
+    AS $$ BEGIN
+ RETURN coalesce((SELECT p.delivered_at<=p_at FROM public.purchase_orders p WHERE p.seller_id=p_seller AND p.id=p_batch),false)
   OR EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=p_seller AND h.batch_id=p_batch AND (h.superseded_at IS NULL OR h.superseded_at>p_at)
    -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다. 끝난 시각은 앱이 적는 값이라 판을 받은 때와 견주지 않는다.
    AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=p_item)
     OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
   OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND (SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
      WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.to_state='전달실패' AND k.from_state<>'전달실패' AND k.recorded_at<=p_at ORDER BY k.aggregate_version DESC LIMIT 1)
-    FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p_batch AND e.recorded_at<=p_at ORDER BY e.aggregate_version DESC LIMIT 1),false)
-$$;
+    FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p_batch AND e.recorded_at<=p_at ORDER BY e.aggregate_version DESC LIMIT 1),false);
+END $$;
 REVOKE ALL ON FUNCTION public.so_batch_maybe_sent(uuid,uuid,uuid,timestamptz) FROM PUBLIC;
 CREATE FUNCTION public.so_switch_leave_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -378,15 +378,15 @@ END $$;
 REVOKE ALL ON FUNCTION public.so_switch_leave_guard() FROM PUBLIC;
 -- 확정하기 전에 제외되어 보내는 목록에 들지 않은 줄인가. 목록을 고정한 차수는 그 목록으로 본다.
 CREATE FUNCTION public.so_line_left_out(p_seller uuid, p_line uuid) RETURNS boolean
-    LANGUAGE sql STABLE
+    LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
- SELECT EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.id=p_line
+    AS $$ BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.id=p_line
   AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN NOT EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
    ELSE EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')
     -- 보내기를 시작한 뒤나 옮기면서 적은 제외는 근거가 되지 않는다.
-    AND x.created_at<coalesce((SELECT min(e.recorded_at) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state IN ('전송중','확인완료')),transaction_timestamp())) END)
-$$;
+    AND x.created_at<coalesce((SELECT min(e.recorded_at) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state IN ('전송중','확인완료')),transaction_timestamp())) END);
+END $$;
 REVOKE ALL ON FUNCTION public.so_line_left_out(uuid,uuid) FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER switch_leave AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
  WHEN (NEW.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')) EXECUTE FUNCTION public.so_switch_leave_guard();

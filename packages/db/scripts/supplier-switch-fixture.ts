@@ -13,7 +13,7 @@ export type Reason = "supplier_changed" | "mapping_changed" | "mapping_required"
 export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; apply: (c: pg.Client) => Promise<unknown> };
 export type Result = { fates: Record<string, Fate>; moved: number; placed: number; closed: string[] };
 /** 시험이 문장 사이에 끼어들거나 한 단계를 빠뜨리는 자리. 정상 저장은 쓰지 않는다. */
-export type Bend = { locked?: () => Promise<unknown>; blind?: boolean };
+export type Bend = { locked?: () => Promise<unknown>; blind?: boolean; stale?: boolean };
 const SUPPLY = "'supply_unlinked','supply_reconfirm','supply_out_of_stock'", OPEN = "'해결됨','자동해소됨'";
 
 /** 어느 주문을 옮길지 가르는 조회(BR-025의 표). 끝나지 않은 줄이 하나라도 이미 나갔을 수 있으면 두고, 보내는 중이면 저장을 받지 않는다. */
@@ -36,7 +36,7 @@ export async function change(c: pg.Client, who: { seller: string | null; user: s
   const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier)].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
   await c.query("SELECT so_lock_mutation_roots($1,$2)", [roots.map(r => r[0]), roots.map(r => r[1])]); await bend.locked?.();
   // 2. 잠근 뒤 다시 읽는다. 다르면 처음부터 다시 한다.
-  const rows = await read(); if (JSON.stringify(rows.map(r => [r.item, r.old, r.fate])) !== JSON.stringify(seen.map(r => [r.item, r.old, r.fate]))) throw new h.Stopped("RETRY", "잠근 뒤 대상이 다름");
+  const rows = await read(); if (!bend.stale && JSON.stringify(rows.map(r => [r.item, r.old, r.fate])) !== JSON.stringify(seen.map(r => [r.item, r.old, r.fate]))) throw new h.Stopped("RETRY", "잠근 뒤 대상이 다름");
   if (!bend.blind && rows.some(r => r.fate === "busy")) throw new h.Stopped("BUSY", "지금 발주를 보내는 중");
   const fates = Object.fromEntries(rows.map(r => [r.item, r.fate])), held = await batches(rows.filter(r => r.fate === "move" || bend.blind).map(r => r.run));
   // 3. 상품의 공급처나 연결을 바꾼다. 시각은 한 번만 읽는다.

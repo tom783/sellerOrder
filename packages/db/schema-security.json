@@ -146,7 +146,7 @@
     },
     {
       "file": "20261225020000_supplier_switch.sql",
-      "sha256": "687a25e50c5028c2bd95fea52d87d49d0408ee9d0c937251bccdf2fc29c4cfb3"
+      "sha256": "cbf16bdf0f58193ce092a744fa3fd5f23123a8c810c66273ab05d03cf174aa5a"
     },
     {
       "file": "20261225020100_supplier_switch_validate.sql",
