@@ -149,7 +149,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/TradeReplyReceipt");
     expect(op.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
     for (const status of ["401", "403", "404", "409", "410", "412", "422", "428"]) {
-      expect(op.responses[status].$ref).toBe(`#/components/responses/TradeDraftError${status}`);
+      expect(op.responses[status].$ref).toBe(status === "412" ? "#/components/responses/TradeVersionError412" : `#/components/responses/TradeDraftError${status}`);
     }
     expect(op["x-error-codes"]["409"]).toEqual(expect.arrayContaining(["TRADE_CONNECTION_REVOKED", "TRADE_CONNECTION_REVOKED_AFTER_EFFECT"]));
   });
@@ -208,7 +208,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     const order = { id: "order", connectionId: "connection", state: "전달됨", publishedAt: "2026-12-21T01:00:00Z", lines: [], revision: 1 };
     expect(validate("TradeOrderSummary", order)).toBe(true);
     expect(validate("TradeOrderSummary", { ...order, recipient: { name: "이름" } })).toBe(false);
-    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1 };
+    const line = { id: "line-1", productName: "상품", optionName: "옵션", quantity: 1, revision: 1, ownReplyIds: [] };
     const recipient = { state: "available", name: "합성", phone: "01000000000", address: "서울", postalCode: "00000", deliveryNote: null };
     expect(validate("TradeOrder", { ...order, lines: [{ ...line, recipient }, { ...line, id: "line-2", recipient: { ...recipient, address: "부산" } }] })).toBe(true);
     expect(validate("TradeOrder", { ...order, recipient })).toBe(false);
@@ -225,7 +225,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(validate("InventoryLedgerEntry", { ...base, balanceAfter: null })).toBe(false);
   });
   it("파일 상태는 연결 귀속이며 격리·검사 상태를 허용하지 않는다", () => {
-    const file = { id: "file", connectionId: "link", purpose: "tracking_import", state: "attached", name: "송장.xlsx", revision: 1 };
+    const file = { id: "file", connectionId: "link", purpose: "tracking_import", state: "attached", name: "송장 업로드 파일", revision: 1 };
     expect(validate("TradeFile", file)).toBe(true);
     expect(validate("TradeFile", { ...file, state: "withdrawn" })).toBe(true);
     expect(validate("TradeFile", { ...file, state: "검사중" })).toBe(false);

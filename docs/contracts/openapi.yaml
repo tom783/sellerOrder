@@ -382,6 +382,7 @@ x-screen-operations:
   - uploadFile
   SCR-07:
   - reportTradeOrderUnavailable
+  - correctTradeOrderCanShip
   - listTradeClaims
   - getTradeClaim
   - replyTradeClaim
@@ -21783,27 +21784,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeOrderPage"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}:
     get:
       operationId: getTradeOrder
@@ -21844,37 +21845,52 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeOrder"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}/confirm:
     post:
       operationId: confirmTradeOrder
       summary: confirmTradeOrder
       description: 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다.
+      x-state-transitions:
+        - {id: TRN-ORD-09, behavior: BEH-ORDER, from: 발주전송됨, to: 공급사확인}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
+      x-revision-source: purchase_orders.version
+      x-transition-guards: 끝나지 않은 줄만 확인한다. 끝나지 않은 줄이 없으면 상태와 판 없이 409다. 현재 상태를 잠근 뒤 기대 판을 비교한다. 기한 경과로 화면이 같아도 판이 바뀌면 412다.
+      x-concurrency-resolution:
+        precedence: [current_auth_and_scope, idempotency_replay_or_conflict, lock_and_recheck_receipt, ownership_and_unended, current_transition_eligibility, expected_revision, effect]
+        cases:
+          ended_or_transferred: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision]}
+          ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION}
+          eligible_state_and_stale_revision: {status: 412, code: VERSION_CONFLICT}
+          same_key_same_request: {action: replay_after_current_authorization, before: current_transition_eligibility}
+          same_key_different_request: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
       security:
         - SellerSession: []
           SellerCsrf: []
       x-error-codes:
-        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT]
+        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED]
+        "412": [VERSION_CONFLICT]
       x-fr-ids:
         - FR-002
         - FR-003
@@ -21908,27 +21924,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeReceipt"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeVersionError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
       requestBody:
         required: true
         content:
@@ -21940,11 +21956,28 @@ paths:
       operationId: submitTradeTracking
       summary: submitTradeTracking
       description: 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+      x-state-transitions:
+        - {id: TRN-ORD-10, behavior: BEH-ORDER, from: 발주전송됨, to: 송장수령}
+        - {id: TRN-ORD-11, behavior: BEH-ORDER, from: 공급사확인, to: 송장수령}
+        - {id: TRN-ORD-23, behavior: BEH-ORDER, from: 송장오류, to: 송장수령}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
+      x-revision-source: 해당 발주 줄의 fulfillment_runs.version
+      x-transition-guards: 해당 줄 이행과 게시 귀속을 잠근 뒤 검사한다. 끝난 줄은 상태와 판을 생략한 409다. 송장 수정은 새 송장 판이다.
+      x-concurrency-resolution:
+        precedence: [current_auth_and_scope, idempotency_replay_or_conflict, lock_and_recheck_receipt, ownership_and_unended, current_transition_eligibility, expected_revision, effect]
+        cases:
+          ended_or_transferred: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision]}
+          ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION}
+          eligible_state_and_stale_revision: {status: 412, code: VERSION_CONFLICT}
+          same_key_same_request: {action: replay_after_current_authorization, before: current_transition_eligibility}
+          same_key_different_request: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
       security:
         - SellerSession: []
           SellerCsrf: []
       x-error-codes:
-        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT]
+        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED]
+        "412": [VERSION_CONFLICT]
       x-fr-ids:
         - FR-002
         - FR-003
@@ -21974,27 +22007,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeReceipt"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeVersionError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
       requestBody:
         required: true
         content:
@@ -22039,27 +22072,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeClaimPage"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/claims/{claimId}:
     get:
       operationId: getTradeClaim
@@ -22100,37 +22133,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeClaim"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable:
     post:
       operationId: reportTradeOrderUnavailable
       summary: 받은 상품주문의 공급 불가 회신
       description: >-
-        R248 승인 초안. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다.
+        DB §19.29.1·R263 확정 계약. 공급 측 대표와 활성 연결, 연결에 게시된 발주와 그 수신 줄의 귀속, 현재 상태와 사유를 쓰기 직전에 확인한다.
         발주전송됨 또는 공급사확인에서만 공급사불가로 옮기고 예외를 만들며 배정은 유지한다. 같은 키·같은 요청은 현재 자격과 연결을
         재검사한 후 원 접수 결과를 재생하고 다른 입력은 409다. 원본 파기 뒤에는 결과·완료 시각만 돌려준다.
         이미 처리되었거나 허용되지 않은 상태는 409로 거절하며 상태·접수를 만들지 않는다. 연결 해제 경합은 기존 회수 오류를 따른다.
-        일부 줄 품절의 발주서 집계는 기획 확정됐고 저장 반영은 T277-157이다. 이 회신은 차수 전이를 정하지 않는다.
+        교환 재발송 줄이면 RET-08도 같은 회신에서 남긴다. 발주서 집계는 같은 트랜잭션에서 PO-11·13을 남길 수 있다.
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-005, FR-009]
       x-screen-ids: [SCR-07]
@@ -22139,6 +22172,9 @@ paths:
       x-state-transitions:
         - {id: TRN-ORD-16, behavior: BEH-ORDER, from: 발주전송됨, to: 공급사불가}
         - {id: TRN-ORD-17, behavior: BEH-ORDER, from: 공급사확인, to: 공급사불가}
+        - {id: TRN-RET-08, behavior: BEH-RETURN, from: 재발송대기, to: 판매처처리대기}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
       x-error-codes:
         '401': [UNAUTHENTICATED]
         '403': [OWNER_REQUIRED, CSRF_INVALID]
@@ -22152,17 +22188,14 @@ paths:
         connection: active
         target: published_order_line
         allowedStates: [발주전송됨, 공급사확인]
-        transferredOrDestroyedLine: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
+        transferredOrDestroyedLine: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision], mutation: false, createReceipt: false}
         beforeMutation: true
         invalidState: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, currentStateFields: [currentStateDomain, currentState]}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
-        alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
+        alreadyProcessed: {condition: outside_correction_rules, status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
         replayChecks: [session, owner, connection, receipt_scope]
         replayBeforeStateGuard: true
         rejectWithoutReceipt: true
-      x-implementation-blockers:
-        - {task: T277-165, condition: storage_contract_alignment, effect: opening_reply_path}
-        - {task: T277-167, condition: api_contract_alignment, effect: opening_reply_path}
       x-line-revision:
         source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
         expectedRevision: TradeOrderDetailLine.revision
@@ -22171,8 +22204,9 @@ paths:
         unaffectedBy: [other_line_reply, batch_state_only, claim_progress, amount_or_recipient, inventory]
         implementationDependency: T277-165
       x-concurrency-resolution: &tradeReplyConcurrency
-        precedence: [current_auth_and_scope, idempotency_replay_or_conflict, current_transition_eligibility, expected_revision, effect]
+        precedence: [current_auth_and_scope, idempotency_replay_or_conflict, lock_and_recheck_receipt, ownership_and_unended, current_transition_eligibility, expected_revision, effect]
         cases:
+          ended_or_transferred: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision], mutation: false, createReceipt: false}
           ineligible_state: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, requiredProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
           ineligible_state_and_stale_revision: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, requiredProblemFields: [currentStateDomain, currentState], mutation: false, createReceipt: false}
           eligible_state_and_stale_revision: {status: 412, code: VERSION_CONFLICT, mutation: false, createReceipt: false}
@@ -22203,7 +22237,64 @@ paths:
         '403': {$ref: '#/components/responses/TradeDraftError403'}
         '404': {$ref: '#/components/responses/TradeDraftError404'}
         '409': {$ref: '#/components/responses/TradeDraftError409'}
-        '412': {$ref: '#/components/responses/TradeDraftError412'}
+        '412': {$ref: '#/components/responses/TradeVersionError412'}
+        '422': {$ref: '#/components/responses/TradeDraftError422'}
+        '428': {$ref: '#/components/responses/TradeDraftError428'}
+        '429': {$ref: '#/components/responses/TradeDraftError429'}
+        '503': {$ref: '#/components/responses/TradeDraftError503'}
+  /trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship:
+    post:
+      operationId: correctTradeOrderCanShip
+      summary: 품절 회신을 보낼 수 있음으로 정정
+      description: 자기 줄의 품절 회신을 새 회신으로 정정한다. 같은 상품주문에 열린 취소 클레임이 있으면 거부하지만 반품·교환 클레임은 막지 않는다. 대체 공급처를 정했거나 교환 처리가 끝났으면 거부한다.
+      security: [{SellerSession: [], SellerCsrf: []}]
+      x-fr-ids: [FR-005, FR-009]
+      x-screen-ids: [SCR-07]
+      x-actor: owner
+      x-state-changing: true
+      x-state-transitions:
+        - {id: TRN-ORD-40, behavior: BEH-ORDER, from: 공급사불가, to: 공급사확인}
+        - {id: TRN-RET-22, behavior: BEH-RETURN, from: 판매처처리대기, to: 재발송대기}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
+      x-trade-guards:
+        target: published_unended_order_line
+        allowedStates: [공급사불가]
+        openCancellation: reject
+        openReturnOrExchange: permitted
+        replacementExchange: 판매처처리대기_only
+        transferredOrDestroyedLine: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision]}
+      x-line-revision: {source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version, expectedRevision: TradeOrderDetailLine.revision}
+      x-concurrency-resolution: *tradeReplyConcurrency
+      x-error-codes:
+        '401': [UNAUTHENTICATED]
+        '403': [OWNER_REQUIRED, CSRF_INVALID]
+        '404': [NOT_FOUND]
+        '409': [IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ROW_LOCKED, TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT]
+        '412': [VERSION_CONFLICT]
+        '422': [VALIDATION_FAILED]
+        '428': [PRECONDITION_REQUIRED]
+      parameters:
+        - {name: connectionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
+        - {name: orderId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
+        - {name: orderLineId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/ExpectedRevision'}
+      responses:
+        '200':
+          description: 회신 접수 또는 같은 회신의 재생
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            Idempotency-Replayed: {required: true, schema: {type: string, enum: ['true', 'false']}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TradeLineReplyReceipt'}
+        '400': {$ref: '#/components/responses/TradeDraftError400'}
+        '401': {$ref: '#/components/responses/TradeDraftError401'}
+        '403': {$ref: '#/components/responses/TradeDraftError403'}
+        '404': {$ref: '#/components/responses/TradeDraftError404'}
+        '409': {$ref: '#/components/responses/TradeDraftError409'}
+        '412': {$ref: '#/components/responses/TradeVersionError412'}
         '422': {$ref: '#/components/responses/TradeDraftError422'}
         '428': {$ref: '#/components/responses/TradeDraftError428'}
         '429': {$ref: '#/components/responses/TradeDraftError429'}
@@ -22223,12 +22314,14 @@ paths:
         - {id: TRN-ORD-31, behavior: BEH-ORDER, from: 송장수령, to: 이행중단}
         - {id: TRN-RET-02, behavior: BEH-RETURN, from: 회수진행, to: 검수대기}
         - {id: TRN-RET-03, behavior: BEH-RETURN, from: 검수대기, to: 판매처처리대기}
-        - {id: TRN-RET-08, behavior: BEH-RETURN, from: 재발송대기, to: 판매처처리대기}
-      x-implementation-blockers:
-        - {task: T277-165, condition: storage_contract_alignment, effect: opening_reply_path}
-        - {task: T277-167, condition: api_contract_alignment, effect: opening_reply_path}
-        - {task: T277-163, condition: marketplace_cancellation_completed_and_already_shipped, effect: opening_reply_path}
-        - {task: T277-163, condition: marketplace_cancellation_completed_stopped_without_timestamp, effect: opening_reply_path}
+        - {id: TRN-CAN-07, behavior: BEH-CANCEL, from: 판매자확인필요, to: 판매처처리가능}
+        - {id: TRN-CAN-08, behavior: BEH-CANCEL, from: 판매자확인필요, to: 출고됨}
+        - {id: TRN-CAN-29, behavior: BEH-CANCEL, from: 판매자확인필요, to: 취소완료}
+        - {id: TRN-CAN-41, behavior: BEH-CANCEL, from: 판매처처리가능, to: 출고됨}
+        - {id: TRN-ORD-41, behavior: BEH-ORDER, from: 출고중지됨, to: 송장수령}
+        - {id: TRN-RET-20, behavior: BEH-RETURN, from: 판매처처리대기, to: 판매처처리대기}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
       x-reply-transition-cases:
         - {kind: stop, result: stopped, marketplaceCancellation: pending, transitions: [TRN-CAN-04, TRN-ORD-14]}
         - {kind: stop, result: stopped, marketplaceCancellation: completed, transitions: [TRN-CAN-21, TRN-ORD-14, TRN-ORD-28]}
@@ -22236,24 +22329,30 @@ paths:
         - {kind: stop, result: already_shipped, marketplaceCancellation: completed, transitions: [TRN-CAN-05, TRN-ORD-15, TRN-ORD-31]}
         - {kind: arrival, transitions: [TRN-RET-02]}
         - {kind: inspection, transitions: [TRN-RET-03]}
-        - {kind: exchange_unavailable, transitions: [TRN-RET-08]}
+        - {kind: stop, result: stopped, state: 판매자확인필요, marketplaceCancellation: pending, transitions: [TRN-CAN-07, TRN-ORD-14]}
+        - {kind: stop, result: stopped, state: 판매자확인필요, marketplaceCancellation: completed, transitions: [TRN-CAN-29, TRN-ORD-14, TRN-ORD-28]}
+        - {kind: stop, result: already_shipped, state: 판매자확인필요, marketplaceCancellation: pending, transitions: [TRN-CAN-08, TRN-ORD-15]}
+        - {kind: stop, result: already_shipped, state: 판매자확인필요, marketplaceCancellation: completed, transitions: [TRN-CAN-08, TRN-ORD-15, TRN-ORD-31]}
+        - {kind: stop, result: already_shipped, state: 판매처처리가능, marketplaceCancellation: pending, transitions: [TRN-CAN-41, TRN-ORD-41]}
+        - {kind: inspection, state: 판매처처리대기, transitions: [TRN-RET-20]}
       x-trade-guards:
         actor: supplier_owner
         connection: active
         target: published_claim_and_line
         replyDeadlinePolicy: state_after_lock_only
         allowedStates:
-          stop: [출고확인중]
+          stop: [출고확인중, 판매자확인필요, 판매처처리가능]
           arrival: [회수진행]
-          inspection: [검수대기]
-          exchange_unavailable: [재발송대기]
-        requiredFulfillmentState: {stop: 출고중지요청}
-        claimKinds: {stop: [cancel], arrival: [return, exchange], inspection: [return, exchange], exchange_unavailable: [exchange]}
+          inspection: [검수대기, 판매처처리대기]
+        requiredFulfillmentState: {stop: [출고중지요청, 출고중지됨]}
+        claimKinds: {stop: [cancel], arrival: [return, exchange], inspection: [return, exchange]}
         beforeMutation: true
         invalidState: {status: 409, code: INVALID_TRANSITION, condition: authorized_target_state_visible, currentStateFields: [currentStateDomain, currentState]}
         idempotencyConflict: {status: 409, code: IDEMPOTENCY_KEY_REUSED}
-        alreadyProcessed: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
-        stoppedThenAlreadyShipped: {status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
+        alreadyProcessed: {condition: outside_correction_rules, status: 409, code: INVALID_TRANSITION, mutation: false, createReceipt: false}
+        stoppedThenAlreadyShipped: {allowed: own_last_stop_and_own_last_transition_only, requires: [tracking, marketplace_cancellation_not_completed], reject_seller_recorded_stop: true}
+        otherSupplierReplacement: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision], replyState: done, revision: null, message: 지금은 고칠 수 없어요. 판매자에게 직접 알려 주세요}
+        inspectionCorrection: {allowedStates: [검수대기, 판매처처리대기], latestManualInspection: reject, replacementTransferred: reject, latestBy: target_version}
         replayChecks: [session, owner, connection, receipt_scope, file_validity_if_present]
         replayBeforeStateGuard: true
         removedFileReplay: preserve_reply_show_unavailable
@@ -22266,8 +22365,8 @@ paths:
           order: [current_authorization_and_scope, idempotency_replay_or_conflict, current_transition_eligibility, expected_revision, inspection_and_retention, mutation]
         rejectWithoutReceipt: true
       x-concurrency-resolution: *tradeReplyConcurrency
-      x-contract-status: DB draft.26 병합판 대조 초안. R245·R249·R255 기획 확정 변경의 계약 반영은 T277-165·T277-167이다.
-      x-reply-rules: 같은 키 재생 시 현재 권한·연결·원 접수 범위와 남은 사진의 현재 유효성을 다시 확인한다. 사진이 없어졌다면 회신 ID와 부재 표지를 주고 원본 회신이 파기됐다면 결과와 완료 시각만 돌려준다. 이미 처리된 회신은 덮어쓰지 않으며 중지함 뒤 이미 출고도 거부한다. 송장 수정은 기존 송장 개정 흐름이다.
+      x-contract-status: DB §19.29와 R245·R249·R263·R273 대조한 계약. 서버 구현 전이다.
+      x-reply-rules: 같은 키 재생 시 현재 권한·연결·원 접수 범위와 남은 사진의 현재 유효성을 다시 확인한다. 사진이 없어졌다면 회신 ID와 부재 표지를 주고 원본 회신이 파기됐다면 결과와 완료 시각만 돌려준다. 기존 회신은 덮어쓰지 않으며 조건에 맞는 정정은 새 회신으로 남긴다. 송장 수정은 기존 송장 개정 흐름이다.
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -22326,7 +22425,7 @@ paths:
         "410":
           $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/TradeDraftError412"
+          $ref: "#/components/responses/TradeVersionError412"
         "422":
           $ref: "#/components/responses/TradeDraftError422"
         "428":
@@ -22346,9 +22445,9 @@ paths:
       operationId: getTradeReply
       summary: 거래 상대의 자기 회신 조회
       description: >-
-        R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다.
+        공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다.
         연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다.
-        연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 자기 기록은 클레임 상세의 별도 조회 계약을 따른다. DB 대조 초안이며 구현 승인 아님.
+        연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 자기 기록은 클레임 상세의 별도 조회 계약을 따른다. DB §19.29 기준이며 서버 동작 검증은 후속 작업이다.
       security: [{SellerSession: []}]
       x-fr-ids: [FR-009, FR-012]
       x-screen-ids: [SCR-07]
@@ -22390,7 +22489,8 @@ paths:
         actor: supplier_owner
         connection: active
         target: published_claim_and_line
-        claimState: 검수대기
+        claimState: [검수대기, 판매처처리대기]
+        otherSupplierReplacement: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision]}
         replyDeadlinePolicy: state_after_lock_only
         owner: buyer
         inspection: required_before_attachment
@@ -22398,6 +22498,54 @@ paths:
         replayChecks: [session, owner, connection, target, file_validity]
         removedFileOnReplay: {status: 410, code: FILE_EXPIRED}
         rejectWithoutReceipt: true
+      x-inspection-wait:
+        timeout: {status: 503, code: TEMPORARILY_UNAVAILABLE, retryable: true}
+        sameIdempotencyKey: resume_existing_file_inspection
+        unattachedRetention: upload_plus_24_hours
+        timeoutValue: T277-190_measurement
+        formatBeforePixels: true
+        earlyFormatRejection: {status: 415, code: FILE_TYPE_UNSUPPORTED, fileRow: not_created}
+        quarantinedFormatRejection: {status: 415, code: FILE_TYPE_UNSUPPORTED, state: 거절됨, inspectionCode: INSPECTION_CONTENT_TYPE_UNSUPPORTED}
+        otherInspectionRejection: {status: 422, code: VALIDATION_FAILED}
+      x-photo-input:
+        formats: [image/jpeg, image/png, image/heic]
+        maxBytesPerFile: 10485760
+        maxPixelsPerFile: 25000000
+        pixelCountSchema: '#/components/schemas/TradeInspectionPixelCount'
+        pixels: primary_original_width_times_height_before_rotation
+        thumbnailDimensionsUsed: false
+        multiImagePixelCount: primary_image_only
+        auxiliaryImages: no_independent_selection_display_or_attachment
+        unsafeOrAmbiguousContainer: {status: 422, code: VALIDATION_FAILED, effect: reject_file}
+        unsafeExamples: [ambiguous_primary, unsafe_reference, unsafe_codec, unsafe_sequence]
+        abnormalMinFiles: 1
+        maxFilesPerReply: 10
+        inspection: private_quarantine_then_validate_each_file
+        preview: jpeg_same_authorization_redaction_and_deletion_as_original
+        heicOperationalVerification: pending_T277_190
+        pixelLimitPolicy: R294_trade_inspection_only
+        heicAvailability: disabled_until_operational_gate
+        heicAvailabilitySource: TradeClaim.inspectionPhotoHeicEnabled
+        rejectionCodes:
+          bytes: {status: 413, code: PAYLOAD_TOO_LARGE, fileRow: not_created}
+          pixels: {status: 422, code: PHOTO_PIXEL_LIMIT_EXCEEDED, after: rejected_inspection_committed}
+          format_or_heic_disabled: {status: 415, code: FILE_TYPE_UNSUPPORTED}
+        pixelInspectionResult:
+          catalog: file-inspection-v2
+          code: INSPECTION_IMAGE_TOO_LARGE
+          path: /file
+          state: 거절됨
+          transaction: first_completion_atomic_with_findings
+          attachment: forbidden
+          prerequisite: database_catalog_v2_constraints
+        previewCleanup: original_and_private_jpeg_delete_together_including_failed_completion
+        failedFileOnly: true
+        preserveUploadedPhotosAndDraftText: true
+        automaticDownsize: false
+        messages:
+          sizeOrPixels: 사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요
+          unsupportedFormat: JPG, PNG, HEIC 사진만 올릴 수 있어요
+          unsupportedFormatWhileHeicDisabled: JPG, PNG 사진만 올릴 수 있어요
       x-claim-photo-visibility:
         owner: buyer
         unattachedBuyer: forbidden
@@ -22405,7 +22553,7 @@ paths:
         attachedBuyerPathAndId: claim_detail_opt_in_owner_file_asset_id
         buyerAfterConnectionRevocation: allowed_for_own_record
         lateAttachmentAfterOrderMasking: buyer_only_R284_retention_rule
-        unattachedRetention24Hours: planning_confirmed_implementation_T277_165_T277_167
+        unattachedRetention24Hours: upload_plus_24_hours
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -22415,7 +22563,10 @@ paths:
         "404": [NOT_FOUND]
         "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ROW_LOCKED]
         "410": [FILE_EXPIRED]
-        "422": [VALIDATION_FAILED]
+        "413": [PAYLOAD_TOO_LARGE]
+        "415": [FILE_TYPE_UNSUPPORTED]
+        "422": [VALIDATION_FAILED, PHOTO_PIXEL_LIMIT_EXCEEDED]
+        "503": [TEMPORARILY_UNAVAILABLE]
       x-fr-ids:
         - FR-002
         - FR-003
@@ -22457,14 +22608,18 @@ paths:
           $ref: "#/components/responses/TradeDraftError410"
         "412":
           $ref: "#/components/responses/TradeDraftError412"
+        "413":
+          $ref: "#/components/responses/TradeDraftError413"
+        "415":
+          $ref: "#/components/responses/TradeDraftError415"
         "422":
-          $ref: "#/components/responses/TradeDraftError422"
+          $ref: "#/components/responses/TradePhotoUploadError422"
         "428":
           $ref: "#/components/responses/TradeDraftError428"
         "429":
           $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/TradeDraftError503"
+          $ref: "#/components/responses/TradeInspectionWaitError503"
       requestBody:
         required: true
         content:
@@ -22810,11 +22965,18 @@ paths:
       operationId: commitTradeTrackingImport
       summary: commitTradeTrackingImport
       description: 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 각 성공 행의 송장 효과·행 결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 실패 행만 수정·재시도한다.
+      x-state-transitions:
+        - {id: TRN-ORD-10, behavior: BEH-ORDER, from: 발주전송됨, to: 송장수령}
+        - {id: TRN-ORD-11, behavior: BEH-ORDER, from: 공급사확인, to: 송장수령}
+        - {id: TRN-ORD-23, behavior: BEH-ORDER, from: 송장오류, to: 송장수령}
+        - {id: TRN-PO-11, behavior: BEH-PO, from: 전달됨, to: 확인완료}
+        - {id: TRN-PO-13, behavior: BEH-PO, from: 무응답, to: 확인완료}
+      x-ended-line: {status: 409, code: INVALID_TRANSITION, omittedProblemFields: [currentStateDomain, currentState, currentRevision]}
       security:
         - SellerSession: []
           SellerCsrf: []
       x-error-codes:
-        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT]
+        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, INVALID_TRANSITION]
       x-fr-ids:
         - FR-002
         - FR-003
@@ -22856,7 +23018,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
           $ref: "#/components/responses/Error410"
         "412":
@@ -24312,14 +24474,15 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/TradeInvitationProblem'}
     TradeDraftError409:
-      description: 인가된 대상의 INVALID_TRANSITION에는 JSON Problem에 현재 상태와 영역을 함께 제공한다. 연결 회수·타인 자료에는 상태를 제공하지 않는다.
+      description: 인가된 대상의 INVALID_TRANSITION에는 현재 상태와 영역을 함께 제공한다. 끝난 줄 또는 다른 공급처가 맡은 재발송의 거부에는 상태·영역·현재 판을 모두 생략한다.
       headers:
         Cache-Control: {schema: {const: no-store}}
       x-conditional-problem-fields:
         - {code: INVALID_TRANSITION, condition: authorized_target_state_visible, required: [currentStateDomain, currentState]}
+        - {code: INVALID_TRANSITION, condition: ended_line_or_transferred_replacement, schema: TradeHiddenTransitionProblem, forbidden: [currentStateDomain, currentState, currentRevision]}
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema: {$ref: '#/components/schemas/TradeConflictProblem'}
     TradeDraftError410:
       description: 거래 회신 또는 초대 오류 (410)
       headers:
@@ -24334,6 +24497,31 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    TradeVersionError412:
+      description: 대상의 최신 판을 제공하는 거래 판 충돌 (412)
+      headers:
+        Cache-Control: {schema: {const: no-store}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/TradeVersionConflict'}
+    TradeDraftError413:
+      description: '413 오류: PAYLOAD_TOO_LARGE'
+      x-conditional-problem-schema: {claim_attachment: TradePhotoBytesProblem}
+      headers:
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/problem+json:
+          schema: {anyOf: [{$ref: '#/components/schemas/Problem'}, {$ref: '#/components/schemas/TradePhotoBytesProblem'}]}
+    TradeDraftError415:
+      description: '415 오류: FILE_TYPE_UNSUPPORTED'
+      x-conditional-problem-schema: {claim_attachment: TradePhotoFormatProblem}
+      headers:
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/problem+json:
+          schema: {anyOf: [{$ref: '#/components/schemas/Problem'}, {$ref: '#/components/schemas/TradePhotoFormatProblem'}]}
     TradeDraftError422:
       description: 거래 회신 또는 초대 오류 (422)
       headers:
@@ -24341,6 +24529,26 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    TradeInspectionWaitError503:
+      description: 검사 대기 한도를 넘긴 재시도 가능한 오류
+      headers:
+        Cache-Control: {schema: {const: no-store}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/TradeInspectionWaitProblem'}
+    TradePhotoUploadError422:
+      description: 검수 결과 확정 뒤 화소 초과 또는 그 밖의 유효성 오류
+      headers:
+        Cache-Control: {schema: {const: no-store}}
+        X-Max-Photo-Pixels:
+          description: 거래 검수 사진의 대표 원본 화소 상한. 화소 초과 응답에서 제공할 수 있다.
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/TradeInspectionPixelCount'}
+              - {const: 25000000}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/TradePhotoUploadProblem'}
     TradeDraftError428:
       description: 거래 회신 또는 초대 오류 (428)
       headers:
@@ -24494,7 +24702,7 @@ components:
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
     Error422:
-      description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED,
+      description: '422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, PHOTO_PIXEL_LIMIT_EXCEEDED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED,
         AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED'
       content:
         application/problem+json:
@@ -24930,7 +25138,7 @@ components:
     TradeOrderDetailLine:
       type: object
       additionalProperties: false
-      required: [id, productName, optionName, quantity, recipient, revision]
+      required: [id, productName, optionName, quantity, recipient, revision, ownReplyIds]
       x-revision-visibility:
         source: trade_inbound_lines.origin_line_id -> po_lines.fulfillment_id -> fulfillment_runs.version
         requiredLine: valid_unended_line_of_same_order
@@ -24950,6 +25158,11 @@ components:
             - {$ref: "#/components/schemas/Revision"}
             - {type: "null"}
           description: 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다.
+        ownReplyIds:
+          type: array
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 256}
+          description: 이 연결에서 자기 발주 줄에 남긴 회신 공개 ID를 target_version 오름차순으로 반환한다. 과거 확인 회신도 포함한다.
       description: 공개된 수신 줄 ID와 해당 줄의 배송 정보만 결합한다. 다른 줄이나 거래 연결의 수취인은 반환하지 않는다.
     TradeOrderRecipient:
       oneOf:
@@ -25059,6 +25272,21 @@ components:
     TradeClaim:
       type: object
       additionalProperties: false
+      x-other-supplier-boundary:
+        from: replacement_assigned_to_other_supplier_including_initial_assignment
+        state: done
+        revision: null
+        persists_after_new_supplier_unavailable: true
+        rejectWrites: {status: 409, schema: TradeHiddenTransitionProblem}
+        ownHistory: active_connection_until_order_mask_for_text_and_photos
+        retainedHistory: [kind, result, occurredAt]
+        forbiddenExposure: [new_supplier, new_supplier_progress, marketplace_reason]
+        notification:
+          silent: [TRN-RET-05, TRN-RET-07, TRN-RET-08, TRN-RET-21, TRN-RET-22]
+          terminal: [TRN-RET-09, TRN-RET-25]
+          withArrivalOrInspection: 교환이 끝났어요. 받은 물건을 고객에게 돌려보내 주세요
+          withoutArrivalOrInspection: 회수가 취소됐어요
+          exclude: [reason, new_supplier]
       required:
         - id
         - connectionId
@@ -25068,6 +25296,8 @@ components:
         - replyState
         - replyDueAt
         - revision
+        - ownReplyIds
+        - inspectionPhotoHeicEnabled
       properties:
         id: &a1
           type: string
@@ -25084,15 +25314,36 @@ components:
             - exchange
         replyState:
           type: string
-          description: 상대가 볼 수 있는 회신 상태.
+          enum: [stop_pending, stopped_correctable, arrival_pending, inspection_pending, inspection_correctable, done]
+          description: 출고 중지 대기·중지함 정정 가능·도착 대기·검수 대기·검수 가능 또는 정정 가능·회신 끝 순서다. 판매처 원 상태가 아니다.
         replyDueAt:
-          type:
-            - string
-            - "null"
+          type: [string, 'null']
           format: date-time
+          description: trade_link_claims.reply_due_at의 상대 회신 기한. 회신 끝이면 null이며 기한 경과만으로 늦은 답을 거부하지 않는다.
         revision:
-          $ref: "#/components/schemas/Revision"
-      description: 열 고정 조회와 판의 DB 투영을 교차 검토한다.
+          anyOf:
+            - {$ref: "#/components/schemas/Revision"}
+            - {type: 'null'}
+        ownReplyIds:
+          type: array
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 256}
+          description: 현재 활성 연결에서 본인이 보낸 이 클레임의 회신 공개 ID를 target_version 오름차순으로 반환한다.
+        inspectionPhotoHeicEnabled:
+          type: [boolean, 'null']
+          description: 반품·교환 검수 사진에서 현재 HEIC 업로드 운영 관문이 열려 있으면 true다. 취소 클레임은 null이다. 업로드 시 서버가 현재 관문을 다시 확인한다.
+      allOf:
+        - if: {properties: {kind: {const: cancel}}, required: [kind]}
+          then: {properties: {replyState: {enum: [stop_pending, stopped_correctable, done]}}}
+          else: {properties: {replyState: {enum: [arrival_pending, inspection_pending, inspection_correctable, done]}}}
+        - if: {properties: {kind: {const: cancel}}, required: [kind]}
+          then: {properties: {inspectionPhotoHeicEnabled: {type: 'null'}}}
+          else: {properties: {inspectionPhotoHeicEnabled: {type: boolean}}}
+        - if: {properties: {replyState: {const: done}}, required: [replyState]}
+          then: {properties: {revision: {type: 'null'}, replyDueAt: {type: 'null'}}}
+        - if: {properties: {replyState: {not: {const: done}}}, required: [replyState]}
+          then: {properties: {revision: {$ref: '#/components/schemas/Revision'}}}
+      description: DB §19.29.10의 상대 회신 상태와 클레임 판을 투영한다. 재발송이 다른 공급처로 간 때부터 원 공급처는 done이며 뒤에 품절로 돌아와도 바뀌지 않는다.
     TradeClaimPage:
       type: object
       additionalProperties: false
@@ -25105,12 +25356,110 @@ components:
           items:
             $ref: "#/components/schemas/TradeClaim"
         nextCursor: *a3
+    TradeInspectionWaitProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          properties:
+            status: {const: 503}
+            code: {const: TEMPORARILY_UNAVAILABLE}
+            retryable: {const: true}
+    TradePhotoBytesProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [detail]
+          properties:
+            status: {const: 413}
+            code: {const: PAYLOAD_TOO_LARGE}
+            detail: {const: '사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요'}
+    TradePhotoFormatProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [detail]
+          properties:
+            status: {const: 415}
+            code: {const: FILE_TYPE_UNSUPPORTED}
+            detail: {type: string, enum: ['JPG, PNG, HEIC 사진만 올릴 수 있어요', 'JPG, PNG 사진만 올릴 수 있어요']}
+      description: HEIC 관문이 닫힌 동안 두 번째 문구를, 열린 동안 첫 번째 문구를 쓴다.
+    TradePhotoUploadProblem:
+      x-original-pixels: {$ref: '#/components/schemas/TradeInspectionPixelCount'}
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          properties:
+            status: {const: 422}
+          if:
+            properties: {code: {const: PHOTO_PIXEL_LIMIT_EXCEEDED}}
+            required: [code]
+          then:
+            required: [detail]
+            properties:
+              detail: {const: '사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요'}
+    TradeInspectionPixelCount:
+      type: integer
+      minimum: 1
+      maximum: 25000000
+      description: 거래 검수 사진의 원본 대표 사진 가로 곱하기 세로. 회전 정보로 바꾸지 않는다.
+    TradeHiddenTransitionProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          properties:
+            type: {const: 'about:blank'}
+            title: {const: INVALID_TRANSITION}
+            code: {const: INVALID_TRANSITION}
+            status: {const: 409}
+            retryable: {const: false}
+            detail: {const: 지금은 고칠 수 없어요. 판매자에게 직접 알려 주세요}
+            currentState: false
+            currentStateDomain: false
+            currentRevision: false
+            errors: false
+            retryAfterSeconds: false
+            accountClosure: false
+    TradeVisibleTransitionProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [currentState, currentStateDomain]
+          properties:
+            code: {const: INVALID_TRANSITION}
+            status: {const: 409}
+            currentRevision: false
+    TradeConflictProblem:
+      oneOf:
+        - {$ref: '#/components/schemas/TradeHiddenTransitionProblem'}
+        - {$ref: '#/components/schemas/TradeVisibleTransitionProblem'}
+        - allOf:
+            - {$ref: '#/components/schemas/Problem'}
+            - type: object
+              properties:
+                code: {not: {const: INVALID_TRANSITION}}
+                status: {const: 409}
+                currentRevision: false
+    TradeVersionConflict:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          required: [currentRevision]
+          properties:
+            code: {const: VERSION_CONFLICT}
+            status: {const: 412}
     TradeOrderUnavailable:
-      type: object
-      additionalProperties: false
-      required: [reason]
-      properties:
-        reason: {type: string, minLength: 1, pattern: '\S'}
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [reasonCode]
+          properties:
+            reasonCode: {type: string, enum: [sold_out, discontinued, undeliverable_area]}
+        - type: object
+          additionalProperties: false
+          required: [reasonCode, reason]
+          properties:
+            reasonCode: {const: custom}
+            reason: {type: string, minLength: 1, maxLength: 500, pattern: '\S'}
     TradeLineReplyReceipt:
       oneOf:
         - type: object
@@ -25146,39 +25495,95 @@ components:
             completedAt: {type: string, format: date-time}
       description: 완료는 회신 접수의 완료이며 판매처 처리 완료가 아니다. 재생에 사진 부재만 표시하거나 원본 파기 뒤 접수 결과·완료 시각만 돌려준다. 파기된 식별자·원문·파일 URL을 복원하지 않는다.
     TradeReplyView:
-      type: object
-      additionalProperties: false
-      required: [replyId, kind, photos]
-      properties:
-        replyId: {type: string, minLength: 1, maxLength: 256}
-        kind: {type: string, enum: [unavailable, stop, arrival, inspection, exchange_unavailable]}
-        result: {type: string, enum: [stopped, already_shipped, normal, abnormal]}
-        reason: {type: [string, 'null']}
-        detail: {type: [string, 'null']}
-        tracking:
-          type: object
+      description: 현재 활성 연결의 자기 회신만 반환한다. 글과 사진은 가림 뒤 null 또는 unavailable이다. 발생 시각과 종류·결과는 남는다.
+      oneOf:
+        - type: object
           additionalProperties: false
-          required: [deliveryCompanyId, trackingNumber]
+          required: [replyId, kind, result, occurredAt]
           properties:
-            deliveryCompanyId: {type: string, minLength: 1}
-            trackingNumber: {type: string, minLength: 1}
-        photos:
-          type: array
-          maxItems: 10
-          items:
-            oneOf:
-              - type: object
-                additionalProperties: false
-                required: [state, fileId]
-                properties:
-                  state: {const: available}
-                  fileId: {type: string, minLength: 1, maxLength: 256, description: 거래 파일 공개 ID}
-              - type: object
-                additionalProperties: false
-                required: [state]
-                properties:
-                  state: {const: unavailable}
-      description: 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 구매자의 늦은 사진·글 제공은 자기 클레임 상세 계약을 따른다. 공급자는 이미 가려진 주문의 늦은 사진·글을 보지 못한다.
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: confirm}
+            result: {const: confirmed}
+            occurredAt: {type: string, format: date-time}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, reasonCode, reason, occurredAt]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: unavailable}
+            reasonCode: {type: string, enum: [sold_out, discontinued, undeliverable_area, custom]}
+            reason: {type: [string, 'null'], maxLength: 500}
+            occurredAt: {type: string, format: date-time}
+          allOf:
+            - if: {properties: {reasonCode: {not: {const: custom}}}, required: [reasonCode]}
+              then: {properties: {reason: {type: 'null'}}}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, occurredAt]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: can_ship}
+            occurredAt: {type: string, format: date-time}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, result, occurredAt]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: stop}
+            result: {const: stopped}
+            occurredAt: {type: string, format: date-time}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, result, occurredAt, tracking]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: stop}
+            result: {const: already_shipped}
+            occurredAt: {type: string, format: date-time}
+            tracking:
+              type: object
+              additionalProperties: false
+              required: [deliveryCompanyId, trackingNumber]
+              properties:
+                deliveryCompanyId: {type: string, minLength: 1}
+                trackingNumber: {type: string, minLength: 1}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, occurredAt]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: arrival}
+            occurredAt: {type: string, format: date-time}
+        - type: object
+          additionalProperties: false
+          required: [replyId, kind, result, occurredAt, detail, photos]
+          properties:
+            replyId: {type: string, minLength: 1, maxLength: 256}
+            kind: {const: inspection}
+            result: {type: string, enum: [normal, abnormal]}
+            occurredAt: {type: string, format: date-time}
+            detail: {type: [string, 'null'], maxLength: 500}
+            photos:
+              type: array
+              maxItems: 10
+              items:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [state, fileId]
+                    properties:
+                      state: {const: available}
+                      fileId: {type: string, minLength: 1, maxLength: 256, description: 거래 파일 공개 ID}
+                  - type: object
+                    additionalProperties: false
+                    required: [state]
+                    properties:
+                      state: {const: unavailable}
+          allOf:
+            - if: {properties: {result: {const: normal}}, required: [result]}
+              then: {properties: {detail: {type: 'null'}}}
+            - if: {properties: {result: {const: abnormal}}, required: [result]}
+              then: {properties: {photos: {minItems: 1}}}
     TradeClaimReply:
       oneOf:
         - type: object
@@ -25222,20 +25627,14 @@ components:
           properties:
             kind: {const: inspection}
             result: {const: abnormal}
-            detail: {type: string, minLength: 1, pattern: '\S'}
+            detail: {type: string, minLength: 1, maxLength: 500, pattern: '\S'}
             photoFileIds:
               type: array
               minItems: 1
               maxItems: 10
               uniqueItems: true
               items: {type: string, minLength: 1, maxLength: 256}
-        - type: object
-          additionalProperties: false
-          required: [kind, reason]
-          properties:
-            kind: {const: exchange_unavailable}
-            reason: {type: string, minLength: 1, pattern: '\S'}
-      description: 회수 도착·검수·출고 중지·교환 재고 불가의 사실만 받는다. 판매처 승인·거부·환불이나 부분 수량은 받지 않는다.
+      description: 회수 도착·검수·출고 중지만 받는다. 교환 재고 없음은 재발송 줄의 품절 한 번으로 처리한다.
     TradeReceipt:
       type: object
       additionalProperties: false
@@ -25286,8 +25685,17 @@ components:
           enum: [order_file, tracking_import, claim_attachment]
         name:
           type: string
+          enum: [발주 파일, 송장 업로드 파일, 검수 사진]
+          description: 용도별 고정 표시명이다. 원 파일명이나 저장 경로를 사용하지 않는다.
         revision:
           $ref: "#/components/schemas/Revision"
+      allOf:
+        - if: {properties: {purpose: {const: order_file}}, required: [purpose]}
+          then: {properties: {name: {const: 발주 파일}}}
+        - if: {properties: {purpose: {const: tracking_import}}, required: [purpose]}
+          then: {properties: {name: {const: 송장 업로드 파일}}}
+        - if: {properties: {purpose: {const: claim_attachment}}, required: [purpose]}
+          then: {properties: {name: {const: 검수 사진}}}
     TradeImportCreate:
       type: object
       additionalProperties: false
@@ -26933,6 +27341,7 @@ components:
           - VALIDATION_FAILED
           - TRACKING_INVALID
           - PHOTO_REQUIRED
+          - PHOTO_PIXEL_LIMIT_EXCEEDED
           - MAPPING_INCOMPLETE
           - PROCEDURE_SIGNATURE_INVALID
           - NORMALIZATION_INVALID
@@ -28988,7 +29397,7 @@ components:
       properties:
         tradeInspectionReplies:
           type: array
-          description: 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환하며 마지막 검수가 현재 결과다. 기본 Claim.inspection의 거래 검수 표시는 T277-167 범위다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다.
+          description: 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환한다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다.
           items: {$ref: '#/components/schemas/BuyerTradeInspectionReply'}
         approvalGuidanceWithheld:
           type: boolean
@@ -29105,7 +29514,8 @@ components:
             - 정상
             - 이상
           - type: 'null'
-          x-db-source: supplier_replies.result
+          description: 최신 검수 사건의 결과. 거래 검수는 이력의 target_version이 가장 큰 회신이며 직접 기록이 최신이면 그 기록을 쓴다. 검수가 없으면 null이다.
+          x-db-source: 최신 TRN-RET-03/19/20의 aggregate_version → trade_replies.result 또는 supplier_replies.result
           x-db-status: 대응/파생
         photoFileIds:
           type: array
