@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.34 홈 스냅샷 발송 기한판
 
-> T277-209의 홈 스냅샷 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수는 **§24.10**이다. `read_snapshot_dispatches`에 열 두 개와 CHECK 하나를 더한다. 판매처 발송 기한의 저장 규칙과 `order_items.dispatch_due_at`의 CHECK는 **§27.8**이다(R340). 전이의 행위자를 적은 §28.4의 마지막 문단은 PR #244의 코드에 맞게 고쳤다. migration 파일과 격리 PG17 시험까지이며, 값을 세어 넣는 서버(T277-132)와 운영 실행은 포함하지 않는다.
+> T277-209의 홈 스냅샷 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수는 **§24.10**이다. `read_snapshot_dispatches`에 열 두 개와 CHECK 하나를 더한다. 판매처 발송 기한의 저장 규칙과 `order_items.dispatch_due_at`의 CHECK는 **§27.8**이다(R340). 전이의 행위자를 적은 §28.4의 마지막 문단은 PR #244의 코드에 맞게 고쳤다. 홈 표시줄 cursor의 17칸 요청 배열은 **§18.6**에 더했다(R341·R342, 문서만). migration 파일과 격리 PG17 시험까지이며, 값을 세어 넣는 서버(T277-132)와 운영 실행은 포함하지 않는다.
 
 > T277-200의 검사 목록 `file-inspection-v2`(아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`)와 검수 사진 JPEG 미리보기의 객체 참조·삭제 확인은 **§25.9·§25.10**이다. §19.26.1·§19.29.3·§19.29.8~10과 §25의 어긋난 문장은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버(T277-202)와 운영 실행은 포함하지 않는다.
 
@@ -2031,7 +2031,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 | tombstone 정리 | 정리된 root와 기존 parent 없는 판1 token의 forget_at 도래분, seller 선두 부분 색인·별도 보존 단위1..1000 상한 | root salt와 요청/scope/binding 이력을 같은 transaction에서 CASCADE 삭제. 늦은 정리가24시간 계약을 늘리지 않음. app/일반 공개 호출에는 정리 EXECUTE 없음 |
 | 읽기/정리 경합 | `so_lock_read_snapshot`이 parent FOR SHARE 후 fresh clock 재검사, 전체 페이지를 같은 transaction에서 조립 | parent 먼저 잠그는 순서를 공유. 읽기 우선이면 정리가 skip, 정리 우선의40001은 전체 읽기 rollback/retry 후410/400 재판정. 부분 목록/합계 반환 금지 |
 
-`so_lock_read_snapshot(uuid,kind,visibilityDigest,requestDigest?)`는 저장 경계 primitive다. SQLSTATE22023은 token/범위 불일치, P0002는 올바른 범위의 기록 창 안 만료이며 HTTP 투영은 BE가 한다. 현재 세션401/403과 요청 문법을 먼저 적용한다. cursor의 request_digest에는 operation·정규화 q·from/to·salesChannel·groupBy·sort·homeFilter/task filter/scope/category·원 snapshot을 canonical하게 묶고 limit는 제외한다. sales token 자체도 첫 표시기간/정렬 지문에 결박한다. 발급 때 actor UUID/visibility/요청지문의 고정32byte SHA-256 검증값을 scope_digest로 만들며 payload 삭제 뒤에도 **범위 검증→fresh clock/만료 판정** 순서다. 새 서명키는 없고 tombstone에 원 actor UUID·visibility·q 원문을 복제하지 않는다. 요청 지문은 원문이 아닌32byte hash다.
+`so_lock_read_snapshot(uuid,kind,visibilityDigest,requestDigest?)`는 저장 경계 primitive다. SQLSTATE22023은 token/범위 불일치, P0002는 올바른 범위의 기록 창 안 만료이며 HTTP 투영은 BE가 한다. 현재 세션401/403과 요청 문법을 먼저 적용한다. cursor의 request_digest에는 operation·정규화 q·from/to·salesChannel·groupBy·sort·homeFilter/task filter/scope/category·원 snapshot을 canonical하게 묶고 limit는 제외한다. 홈 표시줄(`listHomeTasks`의 `view=rows`)은 `view`·`expandDispatch`·`selectedBatchId`까지 묶은 17칸 배열을 쓴다(§18.6). sales token 자체도 첫 표시기간/정렬 지문에 결박한다. 발급 때 actor UUID/visibility/요청지문의 고정32byte SHA-256 검증값을 scope_digest로 만들며 payload 삭제 뒤에도 **범위 검증→fresh clock/만료 판정** 순서다. 새 서명키는 없고 tombstone에 원 actor UUID·visibility·q 원문을 복제하지 않는다. 요청 지문은 원문이 아닌32byte hash다.
 
 기간/snapshot query 생략을 최초 값으로 복원해야 하므로 `so_read_cursor_binding(uuid,kind,currentVisibility)`가 현재 actor/visibility를 검증한 뒤 원 token UUID·첫 기간·정렬만 내부 BE에 제공한다. 이것은 payload/목록/성공 응답이나 새 HTTP operation이 아니다. caller는 생략된 binding을 복원하고 명시 query를 반영해 현재 지문을 다시 계산한 뒤 `so_lock_read_snapshot`을 호출한다. 바뀐 q/기간/정렬/snapshot은 만료 후에도400, 원 binding은410이며24시간 도달 후에는 binding helper 자체도400이다. 명시 query를 저장값으로 덮어쓰거나 저장된 원 요청 hash를 그대로 재전달해 범위 검사를 우회하지 않는다. 함께 보낸 token도 원 scope와 대조한다. 비민감 binding은 같은 forget_at에 삭제하므로 보존 창/수명 연장은 없다. q/token/PII를 일반 로그/이력/Referer/오류에 남기지 않는 조건과 일반 목록 cursor의 범위 제외는 유지한다.
 
@@ -2089,7 +2089,7 @@ binding 인자는 요청으로 받은 불투명 UUID·그 endpoint의 고정 tok
 
 #### 판2 요청 바이트·검사 순서
 
-요청 지문은 아래 **14칸 고정 배열**의 `JSON.stringify` 결과를 UTF-8로 인코딩한다. 배열은 문자열/정수2/JSON null만 포함하며 undefined·객체·임의 속성 순서·공백 삽입은 없다.
+요청 지문은 홈 표시줄(`view=rows`, 아래 17칸)을 빼고 모두 아래 **14칸 고정 배열**의 `JSON.stringify` 결과를 UTF-8로 인코딩한다. 배열은 문자열/정수2/JSON null만 포함하며 undefined·객체·임의 속성 순서·공백 삽입은 없다.
 
 ```text
 ["sellerOrder.read-request",2,operation,scopeToken,q,from,to,salesChannel,groupBy,sort,homeFilter,filter,scope,category]
@@ -2103,6 +2103,32 @@ request_digest = SHA256(
 - `from/to`는 해당 endpoint에 적용되는 실제 기간을 UTC `Date.toISOString()`의 밀리초 포함 Z 형식으로 통일한다. 기존 API parser/기간 검증·timestamp 정밀도 경계를 먼저 소비하고 유효하지 않은 구간을 잘라 맞추지 않는다. 최초 기본 기간은 DB root 값, 후속에서 생략된 쌍만 binding의 최초 기간을 복원한다. 명시 기간을 저장 기간으로 덮어쓰지 않는다.
 - `sort`는 상품/sales 읽기의 실효 정렬(`urgent_first` 기본 포함), 그 밖은 null이다. `salesChannel/groupBy/homeFilter/filter/category`는 현재 endpoint의 허용·검증된 값을 넣고 미지정/비대상은 null이다. task `scope`는 실효 기본 `all` 또는 `unrelated`, 그 밖은 null이다. 이 배열이 새 필터/기본값을 승인하는 것은 아니다. 함께 보낸 snapshot은 binding UUID와 대조하고, 명시한 sort는 저장 sort보다 우선해 지문 불일치를 드러낸다. sort 생략 시 기존 연속 페이지의 최초 sort만 복원한다.
 - seller/actor/현재 visibility는 기존 scope_digest와 GUC 검사에 별도 결박되어 있다. cursor 자신·limit·after_position·현재 시각은 요청 배열에서 제외한다. 다른 limit는 같은 모집단의 페이지 크기만 바꾼다.
+
+**홈 표시줄의 17칸 배열(R341·R342).** `listHomeTasks`의 `view=rows`에만 쓴다. 바깥의 SHA-256 식은 위와 같고 배열만 다르다. 표시줄의 cursor가 `view`, `expandDispatch`, `selectedBatchId`에도 묶이게 하기 위해서다. 14칸을 그대로 쓰면 펼침이나 선택한 발주서를 바꿔도 cursor가 통과해 줄이 빠지거나 겹친다.
+
+```text
+["sellerOrder.home-task-rows",1,operation,scopeToken,q,from,to,salesChannel,groupBy,sort,homeFilter,filter,scope,category,view,expandDispatch,selectedBatchId]
+```
+
+| 칸 | 값 |
+| --- | --- |
+| 1 | `"sellerOrder.home-task-rows"` |
+| 2 | 정수 1. 이 배열의 판 |
+| 3~14 | 14칸 배열의 3~14번째와 순서와 정규화가 같다. `filter`를 생략하면 `"all"`이다. 13번째 `scope`만 다르다: 표시줄은 `scope`를 받지 않으므로 null이고 `"all"`로 채우지 않는다 |
+| 15 `view` | `"rows"` |
+| 16 `expandDispatch` | 문자열 `"true"` 또는 `"false"`. 생략은 `"false"` |
+| 17 `selectedBatchId` | 소문자 UUID. 생략은 null |
+
+- **기존 14칸은 바이트까지 그대로다.** `view=tasks`를 적은 것과 생략한 것은 같은 14칸이다. 이미 내준 14칸 cursor는 원래 목록에서 계속 쓰인다.
+- **판이 둘이다.** 배열 안의 1은 표시줄 배열의 판이고, `request_fingerprint_version` 2는 salt 방식의 판이다. 뒤에 칸이 늘면 배열의 판만 올린다. DB는 32바이트를 비교만 하므로 표, 함수, token의 kind(`listHomeTasks`)는 바뀌지 않는다.
+- 고정값. salt는 `00`부터 `1f`까지의 32바이트, `scopeToken`은 `11111111-1111-1111-1111-111111111111`이고 표에 없는 칸은 null이다.
+
+| 입력 | 지문 |
+| --- | --- |
+| `filter` 생략, `q` 없음, 펼침 생략, 선택 없음 | `dacfa8e2a89f527c3011533a331343a4d9a46e43b19aa5b1ef04bbed4b66cdcb` |
+| `filter=urgent`, `q=상품`, 펼침 `true`, 선택 `22222222-2222-4222-8222-222222222222` | `be1cfb319e8b8da06d547943e94c3aa38fb5b0f18630d7e8e74308610f8c2ca0` |
+
+이 배열을 만드는 서버와 시험은 T277-132의 몫이다.
 
 BE는 같은 transaction에서 **현재 인증/동의/종료·인가와 요청 문법 → binding 조회 → 생략만 복원·명시 snapshot 일치 검사 → 현재 q/필터를 포함한 배열 정규화 → 반환 salt/판으로 새 SHA-256 계산 → 그 새 Buffer를 so_lock_read_snapshot에 전달 → 잠긴 payload로 페이지 조립** 순서를 고정한다. SQLSTATE22023은400 INVALID_CURSOR, 정당한 범위의 P0002는410 CURSOR_EXPIRED이며 HTTP 투영은 BE 소유다. lock은 scope를 먼저 검사하고 parent FOR SHARE 뒤 fresh clock을 재검사하므로 정리와 경합한 뒤에도 정당 만료는410이다. RR40001 전체 재시도와 생성40P01/40001 상한은 §18.2를 따른다.
 
