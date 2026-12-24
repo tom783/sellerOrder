@@ -7,6 +7,7 @@ type Column = {
   table_name: string;
   column_name: string;
   type_name: string;
+  view: boolean;
   not_null: boolean;
   has_default: boolean;
   generated: boolean;
@@ -21,20 +22,20 @@ const immutable = new Set([
 ]);
 const typeNames: Record<string, string> = {
   _uuid: "string[]", uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",
-  int4: "number", bool: "boolean", timestamptz: "Date", date: "Date", time: "string",
+  int2: "number", int4: "number", bool: "boolean", timestamptz: "Date", date: "Date", time: "string",
   bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number", _int4: "number[]",
 };
 try {
   await client.connect();
   await client.query("BEGIN READ ONLY");
   const { rows } = await client.query<Column>(`
-    SELECT c.relname AS table_name,a.attname AS column_name,t.typname AS type_name,
+    SELECT c.relname AS table_name,a.attname AS column_name,t.typname AS type_name,c.relkind='v' AS view,
       a.attnotnull AS not_null,a.atthasdef AS has_default,a.attgenerated<>'' AS generated,
       (SELECT array_agg(pg_get_constraintdef(k.oid)) FROM pg_constraint k
        WHERE k.conrelid=c.oid AND k.contype='c' AND k.conkey=ARRAY[a.attnum]) AS checks
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       JOIN pg_attribute a ON a.attrelid=c.oid JOIN pg_type t ON t.oid=a.atttypid
-    WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations'
+    WHERE n.nspname='public' AND c.relkind IN ('r','v') AND c.relname<>'schema_migrations'
       AND a.attnum>0 AND NOT a.attisdropped ORDER BY c.relname,a.attnum
   `);
   if (rows.length === 0) throw new Error("적용한 업무 스키마가 없습니다.");
@@ -62,7 +63,9 @@ try {
         }
       }
       if (!col.not_null) selected += " | null";
-      if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot", "forget_at", "payload_purged_at", "request_fingerprint_version"].includes(col.column_name)) {
+      // view는 읽기만 한다. catalog에는 view 열의 NOT NULL이 남지 않아 모두 NULL 허용으로 나온다.
+      if (col.view) selected = `ColumnType<${selected}, never, never>`;
+      else if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot", "forget_at", "payload_purged_at", "request_fingerprint_version"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest", "request_fingerprint_version"].includes(col.column_name)) || (table === "read_snapshot_tasks" && ["target_key", "listing_source_id", "listing_external_product_id", "listing_product_name", "option_name"].includes(col.column_name)) || (table === "read_snapshot_products" && col.column_name === "archived") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
         selected = `ColumnType<${selected}, undefined, never>`;

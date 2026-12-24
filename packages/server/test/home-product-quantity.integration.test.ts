@@ -6,7 +6,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { fixture } from "./pg-fixture.ts";
-import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
 import { inTenant } from "../src/transaction.ts";
@@ -209,7 +209,7 @@ it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발�
   const overdue = await seedTodayDispatch(pg, owner, data);
   await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
   const delivered = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at-interval '2 days' WHERE id=$1", [overdue.batch]);
+  await reschedule(pg, [overdue.batch], "scheduled_at-interval '2 days'");
   const lines = (await pg.setup.query("SELECT id,fulfillment_id,order_item_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [delivered.batch])).rows;
   await pg.setup.query("BEGIN");
   try {

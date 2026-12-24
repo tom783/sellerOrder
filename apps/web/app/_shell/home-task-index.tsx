@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { homeTaskRowPageSchema, sameHomeSnapshot } from "./home-api.ts";
-import { ProductSearch } from "./product-index.tsx";
+import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "./product-index.tsx";
 import { observationLabel } from "./read-format.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { usePagedRead } from "./use-paged-read.ts";
@@ -16,7 +16,7 @@ const groups = [
   ["connection_inventory", "연결 · 안전재고 확인"], ["other", "그 밖에 확인할 일"],
 ] as const;
 
-export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { query: string; onSearch: (value: string) => void; onUnrelated: () => void; fallback: ReactNode }) {
+export function HomeTaskIndex({ query, onSearch, onUnrelated, products }: { query: string; onSearch: (value: string) => void; onUnrelated: () => void; products: ProductIndexProps }) {
   const { home, homeFilter, setUnknownTaskSnapshot } = useWorkData();
   const search = useSearchParams();
   const [expanded, setExpanded] = useState(false);
@@ -29,7 +29,7 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
       && JSON.stringify([a.total, a.groupCounts, a.dispatchFold]) === JSON.stringify([b.total, b.groupCounts, b.dispatchFold]), home.retry);
   const unknownSnapshot = read.state.status === "ready" && read.state.data.unsupported ? read.state.data.snapshot : null;
   useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
-  if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return fallback;
+  if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
   const data = read.state.status === "ready" ? read.state.data : null;
   const expectedFilter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
   if (data && home.state.status === "ready" && (data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== expectedFilter)) {
@@ -40,9 +40,7 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
     : homeFilter === "remaining_todos" ? home.state.data.unrelatedRemaining.value
       : home.state.data.unrelatedUrgent.value === null || home.state.data.unrelatedRemaining.value === null ? null
         : home.state.data.unrelatedUrgent.value + home.state.data.unrelatedRemaining.value;
-  return <section className="product-index" aria-label="할 일 표시줄">
-    <div className="index-heading"><h2>할 일</h2></div>
-    <div className="index-search"><ProductSearch query={query} onSearch={onSearch} /></div>
+  return <IndexFrame label="할 일 표시줄" title="할 일" onSearch={onSearch}>
     {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={onUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
     {read.state.status !== "ready" ? <ReadStatus label="할 일" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
       {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
@@ -67,5 +65,5 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
       {read.notice && <p role="status">{read.notice}</p>}
       {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.loadMore} />}
     </div>}
-  </section>;
+  </IndexFrame>;
 }
