@@ -23,7 +23,7 @@ async function create(count: number) {
     const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
     return inTenant(tx, principal.sellerId, principal.actor, async context => {
     const facts = await repo.source.load(context);
-    const home: HomeFacts = { tasks: Array.from({ length: count }, (_, n) => ({ action: `mapping_${n}`, kind: "mapping_group", target: null, operation: null, category: "발주·상품", relation: "unlinked_sale", urgent: false, dueAt: null, products: [], exceptions: [], listings: [listing], jobs: [] })), gaps: [], dispatches: [], items: [] };
+    const home: HomeFacts = { tasks: Array.from({ length: count }, (_, n) => ({ action: `mapping_${n}`, kind: "mapping_group", target: null, operation: null, category: "발주·상품", relation: "unlinked_sale", urgent: false, dueAt: null, products: [], exceptions: [], listings: [listing], jobs: [] })), gaps: [], dispatches: [], items: [], deadlineItems: [] };
     return repo.newHome(context, facts, home);
     });
   });
@@ -72,7 +72,7 @@ it("상품과 연결 줄 및 상품 목록도 기존 한도를 넘어서 저장�
     const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
     return inTenant(tx, principal.sellerId, principal.actor, async context => {
       const facts = await repo.source.load(context);
-      const home = await repo.newHome(context, facts, { tasks: [], gaps: [], dispatches: [], items: [] });
+      const home = await repo.newHome(context, facts, { tasks: [], gaps: [], dispatches: [], items: [], deadlineItems: [] });
       const products = await repo.newProducts(context, facts, readQuery(request, "listProducts"));
       return { home, products };
     });
@@ -104,7 +104,7 @@ it("차수 상품주문 10,923건도 실제 newHome으로 저장한다", async (
     const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
     return inTenant(tx, principal.sellerId, principal.actor, async context => {
       const facts = await repo.source.load(context), dispatches = await context.tx.selectFrom("purchase_orders").selectAll().where("id", "=", batch).execute();
-      return repo.newHome(context, facts, { tasks: [], gaps: [], dispatches, items: itemIds.map(id => ({ batch_id: batch, order_item_id: id, product_id: data.productIds[0]!, sale_option_id: data.optionIds[0]! })) });
+      return repo.newHome(context, facts, { tasks: [], gaps: [], dispatches, items: itemIds.map(id => ({ batch_id: batch, order_item_id: id, product_id: data.productIds[0]!, sale_option_id: data.optionIds[0]! })), deadlineItems: itemIds.map(id => ({ batch_id: batch, order_item_id: id })) });
     });
   });
   expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshot_dispatch_items WHERE snapshot_id=$1", [result.root.id])).rows[0].n).toBe(10923);
