@@ -1056,8 +1056,10 @@ x-dispatch-confirmation-contract:
   replay: 현재 인가 뒤 동일 receipt를 먼저 확인한다. 지문은 받은 토큰과 차수 목록을 포함한다. 정당한 재생은 만료와 판을 다시 검사하지 않는다.
   lock-order: so_lock_read_snapshot FOR SHARE 이후 공급처 → 상품주문 → 발주서 순으로 so_lock_mutation_roots를 잡고 다시 읽는다.
   phases: [접수와 처리 작업, 비교와 차수 닫기, 재확인 뒤 동결과 전송중 및 작업, 전달 또는 실패]
+  recheck-after-close: PO-01 뒤 재확인 실패는 PO-02 → PO-32로 검토대기에 두고 recheck_failed다. 다시 누르면 검토대기에서 시작하며 아직 전송전확인이면 앞선 처리를 이어간다.
   attempt-key: 발주서 send_idempotency_key와 전송중 진입 version의 조합이 전송 Job의 업무 키다.
-  result-version: 상태 전이마다 version은 1 증가한다. 1단계에서 전송중을 벗어나는 것은 PO-06·07뿐이며 sendVersion 바로 다음 판의 PO-06·07만 그 시도의 결과다.
+  result-version: 다른 요청이 전송중을 만나면 그 판 다음 PO-06은 already_sent, PO-07은 delivery_failed, 아직 없으면 result_unknown이다. 상태 전이마다 version은 1 증가한다. 1단계에서 전송중을 벗어나는 것은 PO-06·07뿐이며 sendVersion 바로 다음 판의 PO-06·07만 그 시도의 결과다.
+  count-invariants: 제외 수는 취소 수와 미확인 수와 그 밖의 까닭 수의 합이다. 그 밖에는 클레임 보류와 양식 필수 칸이 있다. 늘어난 수는 현재 수 이하다.
   result-storage: 접수 행을 잠가 대상별 결과 참조를 갱신하며 개인정보와 개별 주문 ID를 저장하지 않는다. 미완료 접수는 TTL로 지우지 않고 완료 뒤 수명은 미정이다.
 paths:
   /auth/kakao/start:
@@ -7785,7 +7787,7 @@ paths:
     get:
       operationId: getDispatchCommandResults
       summary: 발주 명령의 발주서별 처리 결과 조회
-      description: 현재 판매자 권한과 명령 소유권을 확인한다. 보내기와 앞당긴 파일 요청 명령의 접수 대상마다 결과를 하나 반환하고 아직 처리 전인 발주서도 pending으로 보인다. 전송중인 시도의 다음 판에 PO-06이나 PO-07이 없으면 결과 미확정으로 둔다. 다른 종류의 명령과 타 판매자의 명령은 404다. 결과 조회는 다시 보내지 않는다.
+      description: 현재 판매자 권한과 명령 소유권을 확인한다. 보내기·다시 보내기와 앞당긴 파일 요청 명령의 접수 대상마다 결과를 하나 반환하고 아직 처리 전인 발주서도 pending으로 보인다. 전송중인 시도의 다음 판에 PO-06이나 PO-07이 없으면 결과 미확정으로 둔다. 다른 종류의 명령과 타 판매자의 명령은 404다. 결과 조회는 다시 보내지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-006]
@@ -8093,7 +8095,7 @@ paths:
     get:
       operationId: getBatch
       summary: 차수 상세·제외 사유 조회
-      description: 상세의 Batch.lines에서 included인 상품주문의 orderItemId 집합을 단건 보내기 비교에 사용한다. 전달 대상은 서버가 잠금 뒤 다시 읽는다.
+      description: 홈을 다시 연 뒤에도 이 응답의 revision과 manualHandoff.currentFileId로 전달함에 필요한 발주서 판과 파일 판을 얻는다. 상세의 Batch.lines에서 included인 상품주문의 orderItemId 집합을 단건 보내기 비교에 사용한다. 전달 대상은 서버가 잠금 뒤 다시 읽는다.
       tags:
       - owner
       security:
@@ -8270,6 +8272,7 @@ paths:
     post:
       operationId: dispatchBatch
       x-result-operationId: getDispatchCommandResults
+      x-retry-request-schema: {$ref: '#/components/schemas/DispatchRetryRequest'}
       x-comparison-contract: 상세에서 본 포함 상품주문의 고유 ID 집합을 요청에 넣는다. 예상 판은 최적화에만 쓰며 판 차이만으로 412를 반환하지 않는다. 잠금 뒤 남은 줄과 비교한다.
       summary: 차수 하나 전송 접수
       description: "차수열림 또는 검토대기의 상세 포함 주문 집합과 현재 남은 주문을 비교한다. 이미 보냈거나 전송중이면 집합 비교보다 먼저 상태를 판정한다. 발주 시각 전이면 비교와 TRN-PO-01을 함께 확정하고 재확인 뒤 PO-02·04 순서다.  홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
@@ -8360,6 +8363,8 @@ paths:
       - {id: TRN-PO-01, behavior: BEH-PO, from: 차수열림, to: 전송전확인, condition: 화면 집합 비교와 같은 transaction에서 차수 닫기}
       - {id: TRN-PO-02, behavior: BEH-PO, from: 전송전확인, to: 검토대기, condition: 재확인 완료 및 검토 후 전송}
       - {id: TRN-PO-32, behavior: BEH-PO, from: 검토대기, to: 검토대기, condition: 재확인 실패로 확인된 주문 없음}
+      - {id: TRN-PO-15, behavior: BEH-PO, from: 전송전확인, to: 취소됨, condition: 보낼 주문 없음}
+      - {id: TRN-PO-35, behavior: BEH-PO, from: 검토대기, to: 취소됨, condition: 남은 주문 없음}
       - id: TRN-PO-04
         behavior: BEH-PO
         from: 검토대기
@@ -8522,6 +8527,8 @@ paths:
       - {id: TRN-PO-01, behavior: BEH-PO, from: 차수열림, to: 전송전확인, condition: 화면 집합 비교와 같은 transaction에서 차수 닫기}
       - {id: TRN-PO-02, behavior: BEH-PO, from: 전송전확인, to: 검토대기, condition: 재확인 완료 및 검토 후 전송}
       - {id: TRN-PO-32, behavior: BEH-PO, from: 검토대기, to: 검토대기, condition: 재확인 실패로 확인된 주문 없음}
+      - {id: TRN-PO-15, behavior: BEH-PO, from: 전송전확인, to: 취소됨, condition: 보낼 주문 없음}
+      - {id: TRN-PO-35, behavior: BEH-PO, from: 검토대기, to: 취소됨, condition: 남은 주문 없음}
       - id: TRN-PO-04
         behavior: BEH-PO
         from: 검토대기
@@ -8601,7 +8608,7 @@ paths:
     post:
       operationId: cancelBatch
       summary: 홈에서 이번 발주서 빼기
-      description: 사유 입력 없이 홈에서 뺌으로 기록한다. 검토대기 PO-05, 시각 전 차수열림 PO-38, 확정한 외부 차수로 전달된 적 없고 대체된 판을 포함해 파일을 받은 적 없는 파일 직접 전달의 전달실패 PO-39를 받는다. 시각이 되면 저절로 나갈 자동 발주의 PO-38과 자체 출고를 거부한다. PO-39는 자동 발주에서 시작했어도 현재 연결이 끊겨 파일로 전하는 발주라면 허용한다. 현재 연결이 살아 있으면 다시 보내기만 가능하며 빼기를 숨기고 서버도 거부한다. 파일을 받았거나 자동으로 나갈 차수이거나 자체 출고이거나 연결이 활성인 경우를 구분한다. post_failed 뒤 연결이 끊기면 PO-39를 허용하고 link_inactive 뒤 다시 연결되면 거부한다. 신규 요청은 현재 연결·파일 수령·상태와 예상 판을 다시 확인한다. 시각 전에 뺐으면 그 시각까지 새로 온 주문도 다음 차수로 가며 같은 시각 차수를 다시 열지 않는다. DB PR 243 검수 및 R350 기획 확인이 남았다.
+      description: 사유 입력 없이 홈에서 뺌으로 기록한다. 검토대기 PO-05, 시각 전 차수열림 PO-38, 확정한 외부 차수로 전달된 적 없고 대체된 판을 포함해 파일을 받은 적 없는 파일 직접 전달의 전달실패 PO-39를 받는다. 시각이 되면 저절로 나갈 자동 발주의 PO-38과 자체 출고를 거부한다. PO-39는 자동 발주에서 시작했어도 현재 연결이 끊겨 파일로 전하는 발주라면 허용한다. 현재 연결이 살아 있으면 다시 보내기만 가능하며 빼기를 숨기고 서버도 거부한다. 파일을 받았거나 자동으로 나갈 차수이거나 자체 출고이거나 연결이 활성인 경우를 구분한다. post_failed 뒤 연결이 끊기면 PO-39를 허용하고 link_inactive 뒤 다시 연결되면 거부한다. 신규 요청은 현재 연결·파일 수령·상태와 예상 판을 다시 확인한다. 시각 전에 뺐으면 그 시각까지 새로 온 주문도 다음 차수로 가며 같은 시각 차수를 다시 열지 않는다. 상태와 거부 사유를 먼저 판정하고 홈은 예상 판 없이 새 주문도 옮긴다.
       tags:
       - owner
       security:
@@ -8669,7 +8676,7 @@ paths:
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
       - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/ExpectedRevision'
+      - {name: X-Expected-Revision, in: header, required: false, schema: {$ref: '#/components/schemas/Revision'}, description: 홈은 생략하고 상세는 선택한다. 상태와 거부 사유 판정 뒤 상세 판 충돌만 412다.}
       x-idempotency:
         required: true
         scope: seller + authenticated actor/grant/device + operationId + key
@@ -8684,7 +8691,7 @@ paths:
         condition: 홈에서 사유를 묻지 않고 빼기
       - {id: TRN-PO-38, behavior: BEH-PO, from: 차수열림, to: 취소됨, condition: 발주 시각 전, 저절로 나갈 자동 발주 및 자체 출고가 아님}
       - {id: TRN-PO-39, behavior: BEH-PO, from: 전달실패, to: 취소됨, condition: 확정한 외부 차수로 전달 이력과 파일 수령 이력이 없고 현재 연결이 비활성인 파일 직접 전달 발주}
-      x-guard: 현재 인가 후 동일 요청 재생, 신규 요청의 현재 상태·연결·파일 수령 및 예상 판 검사. 불허하면 상태 변경 없음. 사유 코드는 removed_from_home이다. 주문 배정과 빼기는 공급처→상품주문→발주서 순으로 잠근 뒤 상태와 남은 줄을 다시 읽어 취소된 차수에 배정하지 않고 남은 주문을 모두 옮긴다.
+      x-guard: 현재 인가 후 동일 요청 재생, 신규 요청의 현재 상태와 연결·파일 수령 거부 사유를 먼저 검사하고 상세에서 판을 보냈으면 그 뒤 검사한다. 불허하면 상태 변경 없음. 사유 코드는 removed_from_home이다. 주문 배정과 빼기는 공급처→상품주문→발주서 순으로 잠근 뒤 상태와 남은 줄을 다시 읽어 취소된 차수에 배정하지 않고 남은 주문을 모두 옮긴다.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -8728,14 +8735,15 @@ paths:
         - CONTROL_LEDGER_UNAVAILABLE
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
-      x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
+      x-cas-contract: 현재 인가와 재생 뒤 상태·거부 사유를 먼저 검사한다. 홈은 판 없이 처리하고 상세 판이 있으면 그 뒤 충돌을 412로 처리한다.
       x-known-gaps:
       - KG-12
   /batches/{batchId}/retry:
     post:
       operationId: retryBatchDelivery
+      x-result-operationId: getDispatchCommandResults
       summary: 확인된 전달 실패 대체 채널 전송
-      description: "받은 파일 취소 물음이 남아 있으면 PO-08을 409 INVALID_TRANSITION으로 거부한다. 공급처 연결 후의 재전송 정책은 R237 대기다. 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
+      description: "받은 파일 취소 물음이 남아 있으면 PO-08을 409 INVALID_TRANSITION으로 거부한다. 전달 이력이 없는 실패는 홈 snapshot으로 비교하고 전달 이력이 있으면 홈은 T277-194 전 recheck_failed, 상세 주문 ID는 비교한다. 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
       - owner
       security:
@@ -8808,26 +8816,10 @@ paths:
           maxLength: 100
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
       - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/ExpectedRevision'
+      - {name: X-Expected-Revision, in: header, required: false, schema: {$ref: '#/components/schemas/Revision'}, description: 집합 비교 힌트이며 판 차이만으로 412를 내지 않는다.}
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-              - channel
-              properties:
-                channel:
-                  type: string
-                  enum:
-                  - portal_notification
-                  - email_file
-                  - supplier_platform
-                  - kakao_link
-                  - kakao_excel
-                  - manual
+        content: {application/json: {schema: {$ref: '#/components/schemas/DispatchRetryRequest'}}}
       x-idempotency:
         required: true
         scope: seller + authenticated actor/grant/device + operationId + key
@@ -8893,7 +8885,7 @@ paths:
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
       x-poll-operationId: getCommand
-      x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
+      x-cas-contract: 홈 snapshot 또는 상세 주문 ID 집합을 비교하며 판 차이만으로 412를 내지 않는다.
       x-known-gaps:
       - KG-12
   /claims:
@@ -23367,7 +23359,7 @@ paths:
         '503': [TEMPORARILY_UNAVAILABLE]
         '422': [BUSINESS_NAME_REQUIRED]
       summary: 직접 전달할 발주 파일 확정과 첫 받기
-      description: 차수를 닫거나 상태를 바꾸기 전에 자격을 검사한다. 확정 전 현재 활성 연결이 없는 공급처만, 확정 후 manual 차수 또는 trade_link 확정 후 연결이 비활성인 차수만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 현재 유효한 판이 있으면 새 키도 새 판 없이 현재 판을 제공하고 받은 기록 한 줄만 더한다. 같은 키 재생도 현재 판·보관 기한을 재검사해 대체는 409 INVALID_TRANSITION, 파기는 410 FILE_EXPIRED다. 파일 생성·저장 실패는 503 TEMPORARILY_UNAVAILABLE이며 이미 확정된 전달실패를 유지한다. 동일 키 재호출은 권한·판 검증 뒤 미완료 파일 준비부터 복구하고 전이·파일 판은 중복하지 않는다. 성공된 접수는 현재 판 유효성 확인 후 재생한다. PO-31·32의 공개 응답 구분은 T277-151로 넘긴다. 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
+      description: 차수를 닫거나 상태를 바꾸기 전에 자격을 검사한다. 확정 전 현재 활성 연결이 없는 공급처만, 확정 후 manual 차수 또는 trade_link 확정 후 연결이 비활성인 차수만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 현재 유효한 판이 있으면 새 키도 새 판 없이 현재 판을 제공하고 받은 기록 한 줄만 더한다. 같은 키 재생도 현재 판·보관 기한을 재검사해 대체는 409 INVALID_TRANSITION, 파기는 410 FILE_EXPIRED다. 파일 생성·저장 실패는 503 TEMPORARILY_UNAVAILABLE이며 이미 확정된 전달실패를 유지한다. 동일 키 재호출은 권한·판 검증 뒤 미완료 파일 준비부터 복구하고 전이·파일 판은 중복하지 않는다. 성공된 접수는 현재 판 유효성 확인 후 재생한다. 주문 증가와 재확인 실패는 각각 orders_increased와 recheck_failed이며 파일을 만들지 않는다. ready_for_file의 batchRevision을 예상 판으로 보낸다. 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-006, FR-012]
@@ -23399,7 +23391,16 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
-        '409': {$ref: '#/components/responses/Error409'}
+        '409':
+          description: 주문 증가 또는 재확인 실패의 발주서 결과와 그 밖의 공통 충돌
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/DispatchIncreasedResult'}
+                - {$ref: '#/components/schemas/DispatchRecheckFailedResult'}
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
         '410': {$ref: '#/components/responses/Error410'}
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
@@ -24623,7 +24624,7 @@ paths:
       operationId: advanceDispatchBatch
       x-result-operationId: getDispatchCommandResults
       summary: 예정 발주를 지금 보내거나 파일 받기
-      description: 화면의 비교 근거와 현재 인가·전송 전 재확인을 거쳐 접수한다. receive_file은 예상 판을 검사하고 send_now는 판 차이만으로 거부하지 않는다. 미래 날짜의 차수는 실제 예정 시각을 지금으로 바꾸고 원래 시각을 보존한다. 확인에서 빠진 주문은 원래 시각의 차수로 보내되 쓸 수 없으면 새로 계산한다. 같은 날짜의 차수는 예정 시각을 바꾸지 않는다. 202는 실제 전송이나 파일 전달 완료를 뜻하지 않는다.
+      description: 화면의 비교 근거와 현재 인가·전송 전 재확인을 거쳐 접수한다. 두 행동 모두 집합을 비교하며 예상 판 차이만으로 거부하지 않는다. 미래 날짜의 차수는 실제 예정 시각을 지금으로 바꾸고 원래 시각을 보존한다. 확인에서 빠진 주문은 원래 시각의 차수로 보내되 쓸 수 없으면 새로 계산한다. 같은 날짜의 차수는 예정 시각을 바꾸지 않는다. 202는 실제 전송이나 파일 전달 완료를 뜻하지 않는다.
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-004, FR-005, FR-016]
@@ -24633,7 +24634,7 @@ paths:
       parameters:
       - {name: batchId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
       - {$ref: '#/components/parameters/IdempotencyKey'}
-      - {name: X-Expected-Revision, in: header, required: false, schema: {$ref: '#/components/schemas/Revision'}, description: receive_file은 필수이며 send_now에서는 비교 최적화 힌트다. 홈 send_now에는 요구하지 않고 판 차이만으로 412를 내지 않는다.}
+      - {name: X-Expected-Revision, in: header, required: false, schema: {$ref: '#/components/schemas/Revision'}, description: 두 행동 모두 선택적인 비교 힌트이며 판 차이만으로 412를 내지 않는다.}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/DispatchAdvanceRequest'}}}
@@ -24653,6 +24654,7 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
+        '410': {$ref: '#/components/responses/Error410'}
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
@@ -24660,6 +24662,7 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
       x-error-codes:
         '409': [IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]
+        '410': [CURSOR_EXPIRED]
         '412': [VERSION_CONFLICT]
 components:
   headers:
@@ -25269,6 +25272,13 @@ components:
                 day: {type: [string, 'null'], format: date}
                 sent: {type: integer, minimum: 0}
                 shipped: {type: integer, minimum: 0}
+    DispatchRetryRequest:
+      type: object
+      additionalProperties: false
+      required: [channel, comparison]
+      properties:
+        channel: {type: string, enum: [portal_notification, email_file, supplier_platform, kakao_link, kakao_excel, manual]}
+        comparison: {$ref: '#/components/schemas/DispatchAdvanceComparison'}
     DispatchBatchRequest:
       type: object
       additionalProperties: false
@@ -25326,6 +25336,7 @@ components:
     DispatchBatchResult:
       description: 각 발주서의 접수·판정·전송 결과를 구분한다.
       oneOf:
+      - {$ref: '#/components/schemas/DispatchNothingResult'}
       - {$ref: '#/components/schemas/DispatchPendingResult'}
       - {$ref: '#/components/schemas/DispatchFailedResult'}
       - {$ref: '#/components/schemas/DispatchReadyForFileResult'}
@@ -25334,6 +25345,26 @@ components:
       - {$ref: '#/components/schemas/DispatchIncreasedResult'}
       - {$ref: '#/components/schemas/DispatchRecheckFailedResult'}
       - {$ref: '#/components/schemas/DispatchUnknownResult'}
+    DispatchNothingResult:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome, reason, refreshedSummary]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: nothing_to_send}
+        reason: {type: string, enum: [no_orders, removed, moved]}
+        refreshedSummary: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
+        excludedOrderCount: {type: integer, minimum: 0}
+        canceledOrderCount: {type: integer, minimum: 0}
+        unconfirmedOrderCount: {type: integer, minimum: 0}
+        otherExcludedOrderCount: {type: integer, minimum: 0}
+        remainingOrderCount: {const: 0}
+      allOf:
+      - if: {required: [reason], properties: {reason: {const: no_orders}}}
+        then:
+          required: [remainingOrderCount, excludedOrderCount, canceledOrderCount, unconfirmedOrderCount, otherExcludedOrderCount]
+          properties: {remainingOrderCount: {}, excludedOrderCount: {}, canceledOrderCount: {}, unconfirmedOrderCount: {}, otherExcludedOrderCount: {}}
+      description: no_orders는 남은 주문 없음, removed는 다른 화면의 PO-05·38·39, moved는 PO-41·42다. 재확인 실패로 확인된 주문이 0건이면 recheck_failed다.
     DispatchPendingResult:
       type: object
       additionalProperties: false
@@ -25353,25 +25384,28 @@ components:
     DispatchReadyForFileResult:
       type: object
       additionalProperties: false
-      required: [batchId, outcome]
+      required: [batchId, outcome, batchRevision, excludedOrderCount, canceledOrderCount, unconfirmedOrderCount, otherExcludedOrderCount]
       properties:
         batchId: {type: string, minLength: 1, maxLength: 100}
         outcome: {const: ready_for_file}
+        batchRevision: {$ref: '#/components/schemas/Revision'}
+        excludedOrderCount: {type: integer, minimum: 0}
+        canceledOrderCount: {type: integer, minimum: 0}
+        unconfirmedOrderCount: {type: integer, minimum: 0}
+        otherExcludedOrderCount: {type: integer, minimum: 0}
       description: 앞당긴 파일 요청의 비교와 선행 처리가 끝나 파일 준비를 호출할 수 있다. 파일 수령이나 전달 완료가 아니다.
     DispatchSentResult:
       type: object
       additionalProperties: false
-      required: [batchId, outcome, excludedOrderCount, canceledOrderCount, unconfirmedOrderCount, refreshedSummary]
+      required: [batchId, outcome, excludedOrderCount, canceledOrderCount, unconfirmedOrderCount, otherExcludedOrderCount, refreshedSummary]
       properties:
         batchId: {type: string, minLength: 1, maxLength: 100}
         outcome: {const: sent}
         excludedOrderCount: {type: integer, minimum: 0}
         canceledOrderCount: {type: integer, minimum: 0}
         unconfirmedOrderCount: {type: integer, minimum: 0}
-        refreshedSummary:
-          allOf:
-          - {$ref: '#/components/schemas/HomePendingDispatchSummary'}
-          - {properties: {state: {const: known}}}
+        otherExcludedOrderCount: {type: integer, minimum: 0}
+        refreshedSummary: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
       description: 취소된 주문을 제외한 실제 전송 결과와 해당 발주서를 뺀 새 요약이다.
     DispatchAlreadySentResult:
       type: object
@@ -25381,10 +25415,7 @@ components:
         batchId: {type: string, minLength: 1, maxLength: 100}
         outcome: {const: already_sent}
         sentAt: {type: string, format: date-time, pattern: 'Z$'}
-        refreshedSummary:
-          allOf:
-          - {$ref: '#/components/schemas/HomePendingDispatchSummary'}
-          - {properties: {state: {const: known}}}
+        refreshedSummary: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
     DispatchIncreasedResult:
       type: object
       additionalProperties: false
@@ -30442,6 +30473,9 @@ components:
       - x-handoff-state-guard: true
         if: {required: [state], properties: {state: {not: {const: 전달실패}}}}
         then: {properties: {manualHandoff: {properties: {canMarkDelivered: {const: false}, requiresDecision: {const: false}}}}}
+      - x-handoff-r354-guard: true
+        if: {required: [deliveryPresentation], properties: {deliveryPresentation: {const: file_delivery_required}}}
+        then: {required: [manualHandoff], properties: {manualHandoff: {}}}
       - x-handoff-failure-guard: true
         if: {required: [deliveryPresentation], properties: {deliveryPresentation: {const: delivery_failed}}}
         then: {not: {required: [manualHandoff]}}

@@ -368,9 +368,13 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const dispatchBefore = JSON.parse(readFileSync(new URL("./fixtures/dispatch-confirmation-before.json", import.meta.url), "utf8"));
     expect(dispatchBefore.source).toBe("2505c33ca4971a670e04211eba1836b04ae7503b");
     Object.assign(compatible.paths, dispatchBefore.paths);
+    expect(dispatchBefore.retrySource).toBe("3c834f7260d6a57b5b5102ced7edc4ad150ca7ff");
+    compatible.paths["/batches/{batchId}/retry"] = dispatchBefore.retry;
+    compatible.paths["/batches/{batchId}/retry"].post["x-guard"] = compatible.paths["/batches/{batchId}/retry"].post["x-guard"].replace("받은 파일 취소 물음 중 PO-08은 409 INVALID_TRANSITION으로 거부한다. ", "");
+    compatible.components.schemas.Batch.allOf = compatible.components.schemas.Batch.allOf.filter((entry: Record<string, unknown>) => !entry["x-handoff-r354-guard"]);
     delete compatible.paths["/commands/{commandId}/dispatch-results"];
     for (const screen of ["SCR-01", "SCR-06"]) compatible["x-screen-operations"][screen] = compatible["x-screen-operations"][screen].filter((name: string) => name !== "getDispatchCommandResults");
-    for (const name of ["DispatchBatchRequest", "DispatchBatchesRequest", "BatchRemoveResult", "BatchRemoveConflict", "DispatchBatchResult", "DispatchPendingResult", "DispatchFailedResult", "DispatchReadyForFileResult", "DispatchSentResult", "DispatchAlreadySentResult", "DispatchIncreasedResult", "DispatchRecheckFailedResult", "DispatchUnknownResult", "DispatchCommandResults"]) delete compatible.components.schemas[name];
+    for (const name of ["DispatchRetryRequest", "DispatchBatchRequest", "DispatchBatchesRequest", "BatchRemoveResult", "BatchRemoveConflict", "DispatchBatchResult", "DispatchNothingResult", "DispatchPendingResult", "DispatchFailedResult", "DispatchReadyForFileResult", "DispatchSentResult", "DispatchAlreadySentResult", "DispatchIncreasedResult", "DispatchRecheckFailedResult", "DispatchUnknownResult", "DispatchCommandResults"]) delete compatible.components.schemas[name];
     delete compatible.components.responses.BatchRemoveConflict409;
     delete compatible["x-dispatch-event-recording-contract"];
     delete compatible["x-dispatch-confirmation-contract"];
