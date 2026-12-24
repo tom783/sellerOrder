@@ -120,6 +120,10 @@
     [
       "node",
       "scripts/verify-dispatch-slot.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-calendar-concurrency.ts"
     ]
   ],
   "b": [
