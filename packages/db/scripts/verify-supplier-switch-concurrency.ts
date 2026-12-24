@@ -7,7 +7,7 @@ import * as h from "./manual-handoff-fixture.ts";
 import { ground } from "./supplier-switch-fixture.ts";
 
 // T277-206 옮기기와 다른 저장의 두 세션 시험(DB.md §27.6). 앞선 쪽의 잠금을 뒤가 실제로 기다린 것을 본 뒤 commit하고, 순서를 바꿔 둘 다 돈다. 격리 PG17 전용.
-const t = await ground("switchrace"), { db, app, rival, a, same, ok, begin, race, kst } = t, NEXT = kst(4, "16:00");
+const t = await ground("switchrace"), { db, app, rival, same, ok, begin, race, kst } = t, NEXT = kst(4, "16:00");
 type Run<T = unknown> = (c: pg.Client) => Promise<T>;
 const setup = async <T>(run: () => Promise<T>) => { await begin(app); const v = await run(); await app.query("COMMIT"); return v; };
 const again = (run: Run) => outcome(setup(() => run(app)));

@@ -9,6 +9,13 @@ import { templateContext } from "./supplier-template-test.ts";
 // T277-226 판을 문장마다 한 번 올리는 trigger(DB.md §12.1). 같은 문장을 행마다 도는 옛 trigger와 새 trigger에서 돌려 판이 오른 root를 견주고, 차수가 잠긴 것을 전제로 하는 검사를 두 세션에서 본다. 격리 PG17 전용.
 const t = await stage("propagate"), { db, app, rival, a, b, kst, same, ok, begin } = t, ROOTS = ["order_items", "purchase_orders"] as const;
 type Op = () => Promise<unknown>;
+/** 바뀌면 판이 올라야 하는 열. trigger에서 읽으면 trigger에서 빠진 열을 놓치므로 여기에 적는다(DB.md §12.1). */
+const PINNED: Record<string, string> = {
+  po_lines: "batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot",
+  po_assignments: "order_item_id,fulfillment_id,batch_id,line_id",
+  order_items: "order_id,sales_source_id,listing_id,sale_option_id,mapping_rule_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,dispatch_due_at,gross_line_krw,discount_line_krw,price_basis,cost_version_id,cancel_confirmed_at,return_confirmed_at",
+  purchase_orders: "supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at"
+};
 try {
   // 자료: 판매자 둘. A는 차수 셋과 주문 넷, B는 차수 둘과 주문 둘. a1은 A3에서 A1로 옮겨 온 이력이 있다.
   const name = new Map<string, string>(), make = async (who: typeof a, tag: string, batches: number, places: number[]) => {
@@ -42,7 +49,15 @@ try {
   { // 고정한 열은 trigger마다 같고, 앞에서 거르는 조건은 고정한 열을 모두 본다
     const rows = (await db.query("SELECT c.relname rel,t.tgname name,pg_get_triggerdef(t.oid) def FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE t.tgname LIKE 'z\\_mutation\\_%' AND c.relname=ANY($1) ORDER BY 1,2", [["po_lines", "po_assignments", ...ROOTS]])).rows, args = (d: string) => /\('([^']*)'\)$/.exec(d)![1]!;
     same("네 표의 trigger", { order_items: ["z_mutation_propagate", "z_mutation_propagate_update"], po_assignments: ["z_mutation_lock", "z_mutation_propagate_delete", "z_mutation_propagate_insert", "z_mutation_propagate_update"], po_lines: ["z_mutation_lock", "z_mutation_propagate_delete", "z_mutation_propagate_insert", "z_mutation_propagate_update"], purchase_orders: ["z_mutation_propagate", "z_mutation_propagate_update"] }, Object.fromEntries([...new Set(rows.map(r => r.rel))].map(r => [r, rows.filter(x => x.rel === r).map(x => x.name)])));
-    for (const r of rows.filter(x => ROOTS.includes(x.rel) && x.name.endsWith("_update"))) for (const side of ["old", "new"]) same(`${r.rel}의 WHEN이 고정한 열을 모두 봄(${side})`, args(r.def).split(","), [...r.def.matchAll(new RegExp(`\\b${side}\\.(\\w+)`, "gi"))].map(m => m[1])); ok("고정한 열");
+    for (const r of rows.filter(x => ROOTS.includes(x.rel) && x.name.endsWith("_update"))) for (const side of ["old", "new"]) same(`${r.rel}의 WHEN이 고정한 열을 모두 봄(${side})`, args(r.def).split(","), [...r.def.matchAll(new RegExp(`\\b${side}\\.(\\w+)`, "gi"))].map(m => m[1]));
+    for (const r of rows) same(`${r.rel}의 ${r.name}이 보는 열`, PINNED[r.rel], args(r.def));
+    // 열 하나씩: 그 열만 바꿔도 판이 오르고, trigger의 목록에서 그 열을 빼면 오르지 않는다
+    const to: Record<string, string> = { batch_id: `'${A3}'`, fulfillment_id: `'${A.items[1]!.run}'`, order_item_id: `'${a2}'`, quantity: "quantity+1", supplier_id: `'${B.s}'`, ended_at: "clock_timestamp()", product_snapshot: "'다른 이름'", option_snapshot: "'다른 옵션'", sku_snapshot: `'[{"다른":"구성"}]'`, line_id: "gen_random_uuid()" };
+    for (const rel of ["po_lines", "po_assignments"]) for (const col of PINNED[rel]!.split(",")) {
+      const op = q(`UPDATE ${rel} SET ${col}=${to[col]} WHERE order_item_id=$1`, [a4]), root = [...new Set(["a4", "A2", ...(col === "batch_id" ? ["A3"] : col === "order_item_id" ? ["a2", "A1"] : [])])].sort(), def = rows.find(x => x.rel === rel && x.name === "z_mutation_propagate_update")!.def as string, less = def.replace(PINNED[rel]!, PINNED[rel]!.split(",").filter(c => c !== col).join(","));
+      assert.notEqual(less, def); await mutation(`${rel}의 고정한 열에서 ${col} 뺌`, { missing: root }, op, async () => { await db.query(`DROP TRIGGER z_mutation_propagate_update ON ${rel}`); await db.query(less); }, rel === "po_assignments" && col === "order_item_id" ? q("DELETE FROM po_assignments WHERE order_item_id=$1", [a2]) : undefined);
+    }
+    ok("고정한 열");
   }
   { // 발주 줄
     const copy = (target: string, where: string, args: unknown[] = []) => q(`INSERT INTO po_lines(${LINE}) SELECT ${LINE.replace("batch_id", target)} FROM po_lines WHERE ended_at IS NULL AND ${where}`, args), other = `CASE seller_id WHEN '${a.seller}' THEN '${A2}'::uuid ELSE '${B2}'::uuid END`;
@@ -133,6 +148,15 @@ try {
   { // 변이: 줄마다 잡는 잠금을 빼면 배정의 검사가 닫히기 전의 상태를 보고, 취소된 차수에 배정이 남는다
     const defs = (await db.query("SELECT tgrelid::regclass::text rel,pg_get_triggerdef(oid) def FROM pg_trigger WHERE tgname='z_mutation_lock'")).rows, attempt = async () => { const x = await h.batch(db, 1, { upto: "차수열림" }), i = x.items[0]!; await h.tx(app, x, () => h.release(app, x, i)); const e = await race(x, c => h.move(c, x.seller, "PO-38", x.batch, { owner: x.user, event: { reason_code: "removed_from_home" } }), c => c.query("INSERT INTO po_assignments(seller_id,order_item_id,fulfillment_id,batch_id,line_id) VALUES($1,$2,$3,$4,$5)", [x.seller, i.item, i.run, x.batch, i.line])); return [e?.code, await one(db, "SELECT count(*)::int FROM po_assignments WHERE batch_id=$1", [x.batch])]; };
     same("닫기 → 배정만 넣기", ["23514", 0], await attempt()); for (const d of defs) await db.query(`DROP TRIGGER z_mutation_lock ON ${d.rel}`); try { same("변이 줄마다의 잠금 없음: 취소된 차수에 배정이 저장됨", [undefined, 1], await attempt()); } finally { for (const d of defs) await db.query(d.def); } process.stdout.write("변이 줄마다의 잠금 없음: 틀린 결과가 저장됨\n"); }
+  { // 변이: 잠금 함수에서 상품주문을 잠그는 줄만 빼면, 막 출고가 시작된 주문이 자체 출고 차수에 배정된다(so_self_assignment_guard가 시작하기 전의 상태를 봄)
+    await begin(app); const s = await t.supplier(app, "self"), { option } = await t.option(app, s), x = await t.open(app, s, kst(6, "16:00"), { channel_snapshot: "self" }); await app.query("COMMIT");
+    const attempt = async () => {
+      await begin(app); const i = await t.order(app, s, null, option); await app.query("COMMIT"); await begin(app); await begin(rival);
+      try { await h.move(app, a.seller, "ORD-08", i.run); const later = outcome(rival.query(`WITH l AS (INSERT INTO po_lines(${LINE}) VALUES($1,$2,$3,$4,'합성','합성','[]',1,$5) RETURNING *) INSERT INTO po_assignments(seller_id,order_item_id,fulfillment_id,batch_id,line_id) SELECT seller_id,order_item_id,fulfillment_id,batch_id,id FROM l`, [a.seller, x, i.run, i.item, s]).then(() => rival.query("COMMIT")));
+        await blocked(t.e.control, p2, p1); await app.query("COMMIT"); const e = (await later).error as h.Failure | undefined; return [e?.code, e?.message, await one(db, "SELECT count(*)::int FROM po_assignments WHERE order_item_id=$1", [i.item])]; } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); } };
+    same("출고 시작 → 자체 출고 차수에 넣기", ["23514", "출고가 진행 중인 주문의 자체 출고 배정 변경 금지", 0], await attempt()); raced++;
+    const def = await one(db, "SELECT pg_get_functiondef('so_mutation_lock_rows()'::regprocedure)") as string, less = def.replace(/ PERFORM 1 FROM public\.order_items [^\n]*\n/, ""); assert.notEqual(less, def); await db.query(less);
+    try { same("변이 상품주문을 잠그지 않음: 출고가 시작된 주문이 배정됨", [undefined, undefined, 1], await attempt()); } finally { await db.query(def); } process.stdout.write("변이 상품주문을 잠그지 않음: 틀린 결과가 저장됨\n"); }
   ok(`두 세션 ${raced}가지: 진 쪽은 23514나 40001이고 교착(40P01) 없음`);
   await db.query("BEGIN"); await flush(db); await db.query("ROLLBACK"); process.stdout.write(`판을 문장마다 올리기 ${t.total()}건 통과\n`);
 } finally { await t.e.close(); }

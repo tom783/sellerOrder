@@ -29,7 +29,7 @@ try {
   await twist(left.items[0]!); await twist(sending.items[0]!);
   const quiet = await setup(async () => { const x = await t.open(app, g.s, t.kst(5, "16:00")), i = await t.order(app, g.s, x, g.option); await t.release(app, x, i.item); await app.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, g.to]); await t.place(app, g.to, t.NEXT, i); return i; });
   await setup(async () => { await app.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1", [closed.x]); await t.move(app, closed.x, "PO-36"); });
-  const bad = [left.items[0]!.item, sending.items[0]!.item].sort(); same("적용 전 조회가 어긋난 둘을 찾음", bad, await wrong());
+  const bad = [left.items[0]!.item, sending.items[0]!.item].sort(); same("적용 전 조회가 문서와 같음", preflight, /<!-- sql:supplier-switch-preflight -->\n```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"))?.[1]); same("적용 전 조회가 어긋난 둘을 찾음", bad, await wrong());
   const schema = await dump(), data = await facts(), disk = await files();
   // 잠그는 표
   const heavy = await locks(first); process.stdout.write(`잠금 올리기 ${JSON.stringify(heavy)}\n`); assert.equal(await dump(), schema);

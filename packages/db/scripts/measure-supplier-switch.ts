@@ -10,7 +10,7 @@ import { ground } from "./supplier-switch-fixture.ts";
 // 자료를 한 번 만들고, 잴 때마다 그 DB의 새 사본에서 저장 하나만 돌린다. 방법: 지금 · 끔(이번에 더한 검사 넷의 trigger를 뗀 것. 나머지는 원래 들던 시간) · 색인(지금에서 so_state_event_required가 state_event_version_once 색인을 타게 고쳐 본 것. main의 함수는 바꾸지 않았다)
 //   마지막 인자로 잴 방법을 고른다(기본 지금,끔,색인)
 const SIZES = (process.argv[2] ?? "300,1500,5000").split(",").map(Number), RUNS = Number(process.argv[3] ?? 5), DETAIL = Number(process.argv[4] ?? 1500), WAYS = (process.argv[5] ?? "지금,끔,색인").split(","), NEW = ["run_supplier", "line_supplier", "line_supplier_update", "switch_leave"], MINE = ["so_run_supplier_guard", "so_line_supplier_guard", "so_switch_leave_guard", "so_switch_lines_stray", "so_batch_maybe_sent", "so_line_left_out", "so_closed_batch_guard"];
-const t = await ground("switchmeasure"), { a, app, db } = t, base = t.e.target.pathname.slice(1), user = app.user!;
+const t = await ground("switchmeasure"), { app, db } = t, base = t.e.target.pathname.slice(1), user = app.user!;
 const seconds = (from: number) => (performance.now() - from) / 1000, middle = (x: number[]) => [...x].sort((p, q) => p - q)[Math.floor(x.length / 2)]!, show = (x: number[]) => `중앙값 ${middle(x).toFixed(2)}초(${Math.min(...x).toFixed(2)}~${Math.max(...x).toFixed(2)})`, load = () => loadavg().map(x => x.toFixed(1)).join(" ");
 type Shop = Awaited<ReturnType<typeof t.shop>>; type Took = { saved: number; commit: number }; let copies = 0;
 /** 차수 하나에 주문을 표마다 한 문장으로 넣는다. 배정 한 건은 본보기로 하나씩 만든 것과 같은 모양이다. */
