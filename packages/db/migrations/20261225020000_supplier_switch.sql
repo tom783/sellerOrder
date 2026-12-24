@@ -306,7 +306,7 @@ CREATE CONSTRAINT TRIGGER line_supplier AFTER INSERT OR UPDATE ON public.po_assi
 
 -- 4. 옮긴 기록과 연결 해제(35·36·46·47)가 있는 주문은 이미 나갔을 수 있는 차수에서 빠진 것이 아니어야 한다.
 -- 까닭 없는 빼기, 재확인에서 빠지는 주문, 취소, TRN-ORD-18은 이 네 사건이 없어 여기서 보지 않는다.
--- 그때 차수가 이미 나갔을 수 있는가: 전달됨, 출고할 목록이 된 자체 출고, 유효한 파일 판, 전송중, 까닭을 모르는 전달실패.
+-- 그때 차수가 이미 나갔을 수 있는가: 전달됨, 출고할 목록이 된 자체 출고, 유효한 파일 판, 전송중을 비롯한 보내는 중, 까닭을 모르는 전달실패.
 CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item uuid, p_at timestamptz) RETURNS boolean
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
@@ -316,8 +316,8 @@ CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item u
    -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다.
    AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=p_item)
     OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
-  OR coalesce((SELECT e.to_state='전송중' OR e.to_state IN ('전달실패','취소됨') AND (SELECT k.reason_code IN ('manual_handoff','post_failed','link_inactive') IS NOT TRUE FROM public.state_events k
-     WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.transition_id='TRN-PO-07' AND k.recorded_at<=p_at ORDER BY k.aggregate_version DESC LIMIT 1)
+  OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND (SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
+     WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.to_state='전달실패' AND k.from_state<>'전달실패' AND k.recorded_at<=p_at ORDER BY k.aggregate_version DESC LIMIT 1)
     FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p_batch AND e.recorded_at<=p_at ORDER BY e.aggregate_version DESC LIMIT 1),false)
 $$;
 REVOKE ALL ON FUNCTION public.so_batch_maybe_sent(uuid,uuid,uuid,timestamptz) FROM PUBLIC;
