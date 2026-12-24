@@ -91,6 +91,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-visits.ts"
+    ],
+    [
+      "node",
       "scripts/verify-manual-handoff.ts"
     ],
     [
