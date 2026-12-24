@@ -85,7 +85,7 @@ it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한
     await pg.setup.query("INSERT INTO jobs(id,seller_id,kind,read_write,method,execution_location,scheduled_at,available_at,idempotency_key,policy_revision,state,input_revision) VALUES($1,$2,'supplier.upload','write','manual','server',now(),now(),$3,'합성','사람확인대기',0)", [job, owner.sellerId, randomUUID()]);
     await pg.setup.query("INSERT INTO job_input_snapshots(seller_id,job_id,input_revision,kind,policy_revision,initial_scheduled_at,enqueue_cause,batch_id,batch_revision,template_file_id,template_revision,frozen_at) VALUES($1,$2,0,'supplier.upload','합성',now(),'scheduled',$3,0,$4,0,now())", [owner.sellerId, job, canceled, randomUUID()]);
     await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,$2,'human_check_timeout','job',$3,'발주',false,'열림')", [canceledException, owner.sellerId, job]);
-    await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'합성',now()-interval '1 minute'),($1,$2,$4,'합성',now()+interval '1 minute')", [owner.sellerId, batch, items[0], items[1]]);
+    await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at) SELECT $1,$2,x.item,l.id,'합성',now()+x.checked FROM (VALUES($3::uuid,interval '-1 minute'),($4::uuid,interval '1 minute')) x(item,checked) JOIN po_lines l ON l.batch_id=$2 AND l.order_item_id=x.item", [owner.sellerId, batch, items[0], items[1]]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
   await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {

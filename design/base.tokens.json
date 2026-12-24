@@ -1,5 +1,5 @@
 {
-  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 대부분은 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. shadow.overlay는 모서리와 그림자 고르기 판(619:290)에서, 움직임(motion)은 움직임 고르기 판(626:23166)에서, 배치가 바뀌는 경계(layout)는 화면 폭 고르기 판(626:17008)에서 왔다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
+  "$description": "sellerOrder 토큰 원본. 값은 이 파일에만 쓴다. 대부분은 오너가 2026-12-23에 확정한 판매자 홈(Figma 571:110)에서 디자인 총괄이 잰 값이다. shadow.overlay는 모서리와 그림자 고르기 판(619:290)에서, 움직임(motion)은 움직임 고르기 판(626:23166)에서, 배치가 바뀌는 경계(layout)는 화면 폭 고르기 판(626:17008)에서 왔다. 설명 끝에 \"확정 화면 판매자 홈 v2의 값\"이라고 적힌 것은 오너가 2026-12-24에 확정한 판매자 홈 v2(PC 652:1190, 휴대폰 892:50048)에서 왔고, \"가정\"이라고 적힌 것은 디자인 총괄이 정했으며 오너 확인 전이다. 형식: DTCG Format 2025.10($type·$value·$description·{별칭}). 앱의 생성기(scripts/web-tokens.ts)가 묶음의 $type을 물려받지 않으므로 토큰마다 $type을 적는다.",
   "primitive": {
     "$description": "원색과 기초 치수. 화면·블록은 이 묶음을 직접 쓰지 않고 아래 역할 토큰을 쓴다.",
     "color": {
@@ -13,10 +13,13 @@
       "gray-600": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.376, 0.42, 0.482], "hex": "#606B7B" } },
       "gray-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.216, 0.255, 0.318], "hex": "#374151" } },
       "ink-900": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.125, 0.157, 0.216], "hex": "#202837" } },
+      "ink-900-24": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.125, 0.157, 0.216], "alpha": 0.24, "hex": "#202837" } },
       "navy-800": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.129, 0.224, 0.345], "hex": "#213958" } },
       "blue-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.922, 0.953, 1], "hex": "#EBF3FF" } },
       "blue-600": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.137, 0.392, 0.843], "hex": "#2364D7" } },
       "blue-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.129, 0.373, 0.78], "hex": "#215FC7" } },
+      "blue-800": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.114, 0.333, 0.722], "hex": "#1D55B8" } },
+      "blue-900": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.094, 0.278, 0.592], "hex": "#184797" } },
       "red-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.992, 0.922, 0.925], "hex": "#FDEBEC" } },
       "red-700": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.757, 0.188, 0.208], "hex": "#C13035" } },
       "amber-50": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [1, 0.953, 0.875], "hex": "#FFF3DF" } },
@@ -28,6 +31,7 @@
     },
     "size": {
       "1": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
+      "2": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } },
       "4": { "$type": "dimension", "$value": { "value": 4, "unit": "px" } },
       "8": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } },
       "12": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },
@@ -39,6 +43,7 @@
       "22": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } },
       "24": { "$type": "dimension", "$value": { "value": 24, "unit": "px" } },
       "28": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },
+      "32": { "$type": "dimension", "$value": { "value": 32, "unit": "px" } },
       "36": { "$type": "dimension", "$value": { "value": 36, "unit": "px" } },
       "40": { "$type": "dimension", "$value": { "value": 40, "unit": "px" } },
       "44": { "$type": "dimension", "$value": { "value": 44, "unit": "px" } },
@@ -52,6 +57,7 @@
       "92": { "$type": "dimension", "$value": { "value": 92, "unit": "px" } },
       "160": { "$type": "dimension", "$value": { "value": 160, "unit": "px" } },
       "212": { "$type": "dimension", "$value": { "value": 212, "unit": "px" } },
+      "240": { "$type": "dimension", "$value": { "value": 240, "unit": "px" } },
       "489": { "$type": "dimension", "$value": { "value": 489, "unit": "px" } },
       "568": { "$type": "dimension", "$value": { "value": 568, "unit": "px" } },
       "604": { "$type": "dimension", "$value": { "value": 604, "unit": "px" } },
@@ -73,6 +79,9 @@
     },
     "opacity": {
       "40": { "$type": "number", "$value": 0.4 }
+    },
+    "ratio": {
+      "90": { "$type": "number", "$value": 0.9 }
     }
   },
   "color": {
@@ -81,7 +90,13 @@
       "surface": { "$type": "color", "$value": "{primitive.color.white}", "$description": "작업 면, 요약 띠에서 고른 칸, 사업자 칸, 검색 칸" },
       "band": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "요약 띠" },
       "nav-current": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "왼쪽 메뉴의 지금 메뉴" },
-      "selected": { "$type": "color", "$value": "{primitive.color.blue-50}", "$description": "고른 줄" }
+      "selected": { "$type": "color", "$value": "{primitive.color.blue-50}", "$description": "고른 줄" },
+      "scrim": { "$type": "color", "$value": "{primitive.color.ink-900-24}", "$description": "휴대폰 아래 창의 뒤를 덮는 색. 메뉴 창에는 쓰지 않는다. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "skeleton": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "불러오는 중에 보이는 빈 줄. 높이 12, 모서리는 radius.badge. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "row-hover": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "목록 줄, 메뉴 줄, \"메뉴\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "row-pressed": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "목록 줄, 메뉴 줄, \"메뉴\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "summary-cell-hover": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "요약 칸을 가리킬 때의 면. 고르지 않은 칸에만 쓴다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "summary-cell-pressed": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "요약 칸을 누르는 동안의 면. 고르지 않은 칸에만 쓴다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
     },
     "text": {
       "brand": {
@@ -118,6 +133,9 @@
     "icon": {
       "default": { "$type": "color", "$value": "{primitive.color.gray-500}", "$description": "고르지 않은 메뉴 아이콘, 검색 아이콘" }
     },
+    "border": {
+      "focus": { "$type": "color", "$value": "{primitive.color.blue-600}", "$description": "초점이 온 요소를 두르는 선. 굵기는 border.width.focus, 요소와의 사이는 border.offset.focus. 다른 선의 색은 border.color에 있다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
+    },
     "action": {
       "primary-bg": { "$type": "color", "$value": "{primitive.color.blue-600}", "$description": "주 버튼 면" },
       "primary-fg": {
@@ -125,7 +143,39 @@
         "$value": "{primitive.color.white}",
         "$description": "주 버튼 글자",
         "$extensions": { "orca.contrast": { "on": "color.action.primary-bg", "min": 4.5 } }
-      }
+      },
+      "primary-bg-hover": { "$type": "color", "$value": "{primitive.color.blue-800}", "$description": "주 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "primary-bg-pressed": { "$type": "color", "$value": "{primitive.color.blue-900}", "$description": "주 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "secondary-bg": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "\"확인했어요\" 버튼 면. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "secondary-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.ink-900}",
+        "$description": "\"확인했어요\" 버튼 글자. 확정 화면 판매자 홈 v2의 값, 2026-12-24",
+        "$extensions": { "orca.contrast": { "on": "color.action.secondary-bg", "min": 4.5 } }
+      },
+      "secondary-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "\"확인했어요\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "secondary-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "\"확인했어요\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "quiet-bg": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "\"닫기\" 버튼 면. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "quiet-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.blue-700}",
+        "$description": "\"닫기\" 버튼 글자. 확정 화면 판매자 홈 v2의 값, 2026-12-24",
+        "$extensions": { "orca.contrast": { "on": "color.action.quiet-bg", "min": 4.5 } }
+      },
+      "quiet-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "\"닫기\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "quiet-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "\"닫기\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "outline-bg": { "$type": "color", "$value": "{primitive.color.white}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼 면. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "outline-border": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼 테두리. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "outline-fg": {
+        "$type": "color",
+        "$value": "{primitive.color.blue-700}",
+        "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼 글자. 확정 화면 판매자 홈 v2의 값, 2026-12-24",
+        "$extensions": { "orca.contrast": { "on": "color.action.outline-bg", "min": 4.5 } }
+      },
+      "outline-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "outline-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "disabled-bg": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "못 누르는 버튼의 면. 모든 버튼에 하나이고 테두리는 없다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "disabled-fg": { "$type": "color", "$value": "{primitive.color.gray-500}", "$description": "못 누르는 버튼의 글자. 모든 버튼에 하나. 못 누르는 글자는 대비 기준에서 빠지므로 검사 값을 두지 않는다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
     },
     "status": {
       "urgent-bg": { "$type": "color", "$value": "{primitive.color.red-50}", "$description": "급함(발송 마감, 품절, 취소 차단)의 면" },
@@ -157,13 +207,17 @@
   "radius": {
     "badge": { "$type": "dimension", "$value": "{primitive.size.4}", "$description": "배지. 오너가 고른 값(결정표 F, 2026-12-24)" },
     "control": { "$type": "dimension", "$value": "{primitive.size.8}", "$description": "버튼, 메뉴 줄, 목록 줄, 검색 칸, 기기·연결 줄. 오너가 고른 값(결정표 F, 2026-12-24)" },
-    "tile": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "요약 칸, 사업자 칸, 잠시 뜬 창. 오너가 고른 값(결정표 F, 2026-12-24)" },
+    "tile": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "요약 칸, 사업자 칸, 잠시 뜬 창, 아래 창의 위쪽 모서리. 오너가 고른 값(결정표 F, 2026-12-24)" },
     "surface": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "요약 띠, 작업 면. 오너가 고른 값(결정표 F, 2026-12-24)" }
   },
   "border": {
     "$description": "선. 굵기와 색을 따로 둔다.",
     "width": {
-      "default": { "$type": "dimension", "$value": "{primitive.size.1}", "$description": "구역과 상세 정보 줄을 나누는 선, 검색 칸 테두리. 굵기는 이 하나" }
+      "default": { "$type": "dimension", "$value": "{primitive.size.1}", "$description": "구역과 상세 정보 줄을 나누는 선, 검색 칸 테두리. 초점 선을 뺀 모든 선의 굵기는 이 하나" },
+      "focus": { "$type": "dimension", "$value": "{primitive.size.2}", "$description": "초점 선의 굵기. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
+    },
+    "offset": {
+      "focus": { "$type": "dimension", "$value": "{primitive.size.2}", "$description": "초점 선과 요소 사이의 거리. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
     },
     "color": {
       "subtle": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "구역과 상세 정보 줄을 나누는 선" },
@@ -177,7 +231,7 @@
   "motion": {
     "duration": {
       "change": { "$type": "duration", "$value": "{primitive.duration.160}", "$description": "고른 상품이나 거른 목록의 새 내용이 선명해지는 시간. 오너가 고른 값(결정표 H, 2026-12-24)" },
-      "expand": { "$type": "duration", "$value": "{primitive.duration.200}", "$description": "접힌 줄이 펼쳐지는 시간. 오너가 고른 값(결정표 H, 2026-12-24)" }
+      "expand": { "$type": "duration", "$value": "{primitive.duration.200}", "$description": "접힌 줄이 펼쳐지는 시간, 휴대폰 아래 창이 올라오고 내려가는 시간. 오너가 고른 값(결정표 H, 2026-12-24)" }
     },
     "easing": {
       "default": { "$type": "cubicBezier", "$value": "{primitive.easing.ease-out}", "$description": "모든 움직임의 빠르기. 견준 그림의 곡선 1-(1-t)²과 같은 곡선. 오너가 고른 값(결정표 H, 2026-12-24)" }
@@ -204,7 +258,9 @@
       "nav": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "메뉴 줄 높이" },
       "list": { "$type": "dimension", "$value": "{primitive.size.64}", "$description": "목록 줄 높이" },
       "detail": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "상세 정보 줄 높이" },
-      "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 상세 정보 줄 높이" }
+      "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 상세 정보 줄 높이" },
+      "menu-panel": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "메뉴 창의 줄 높이. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "date": { "$type": "dimension", "$value": "{primitive.size.32}", "$description": "날짜별 줄 높이. PC와 휴대폰이 같다. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
     },
     "control": {
       "search": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "검색 칸 높이" },
@@ -218,6 +274,13 @@
       "band-mobile": { "$type": "dimension", "$value": "{primitive.size.160}", "$description": "휴대폰 요약 띠 높이" },
       "cell": { "$type": "dimension", "$value": "{primitive.size.84}", "$description": "요약 칸 높이" },
       "cell-mobile": { "$type": "dimension", "$value": "{primitive.size.76}", "$description": "휴대폰 요약 칸 높이" }
+    },
+    "menu-panel": {
+      "width": { "$type": "dimension", "$value": "{primitive.size.240}", "$description": "메뉴 창의 폭. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
+    },
+    "sheet": {
+      "max-width": { "$type": "dimension", "$value": "{primitive.size.568}", "$description": "아래 창의 최대 폭. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "max-height-ratio": { "$type": "number", "$value": "{primitive.ratio.90}", "$description": "아래 창의 최대 높이. 화면 높이에 곱하는 비율. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
     },
     "badge": { "$type": "dimension", "$value": "{primitive.size.22}", "$description": "배지 높이" },
     "business-name": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "사업자 칸 높이" },

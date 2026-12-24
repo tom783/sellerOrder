@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ApiError } from "./problem.ts";
 
-export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches";
+export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches" | "getProduct";
 export type ProductSort = "urgent_first" | "registered" | "work_priority";
 export type HomeFilter = "urgent" | "today_dispatch" | "remaining_todos";
 export interface ReadQuery {
@@ -19,6 +19,7 @@ export function readToken(value: string): string {
 const fields: Record<ReadOperation, readonly string[]> = {
   listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
   getDashboard: ["from", "to"],
+  getProduct: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
   listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
