@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type pg from "pg";
+import { preflight } from "./dispatch-freeze-preflight.ts";
 import { flush, insert } from "./g11-fixture.ts";
 import { outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
@@ -150,6 +152,7 @@ try {
     // 제약과 트리거는 정의에서 뺀다.
     const without = async (x: h.Batch, sql: string, go: Act) => { await root.query("BEGIN"); await root.query(sql); await templateContext(root, x); const r = await outcome((async () => { await go(root); await flush(root); })()); await root.query("ROLLBACK"); return r.error as h.Failure | undefined; };
     const s = await make(1, { upto: "차수열림" }); await run(s, act(s, "PO-01")); saved(await without(s, "ALTER TABLE purchase_orders DROP CONSTRAINT purchase_orders_sending_frozen", act(s, "PO-03")), "확정 없는 전송중"); saved(await without(z, "DROP TRIGGER handoff_left_empty ON state_events", act(z, "PO-38", owner(z))), "닫기 검사"); }
-  ok("DF09 규칙 일곱 곳을 하나씩 빼면 저장됨");
+  const doc = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"); assert.equal(/<!-- sql:dispatch-freeze-preflight -->\n```sql\n([\s\S]*?)```/.exec(doc)?.[1], preflight, "DB.md §24.11의 조회와 다름");
+  ok("DF09 규칙 일곱 곳을 하나씩 빼면 저장됨. 문서의 적용 전 조회는 upgrade 시험의 것과 같음");
   process.stdout.write(`통과 발송 확정 빈틈 ${t.total()}건\n`);
 } finally { await t.e.close(); }

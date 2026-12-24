@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type pg from "pg";
+import { preflight } from "./dispatch-freeze-preflight.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 
@@ -35,10 +36,9 @@ try {
   h.rejected((await outcome(h.tx(app, opened, () => h.move(app, opened.seller, "PO-38", opened.batch, { owner: opened.user, event: { reason_code: "removed_from_home" } })))).error, "직전 판의 열린 차수를 남긴 채 닫기", { by: "so_closed_batch_guard" });
   ok("DU02 되돌리기와 다시 올리기의 구조와 자료가 같고, 직전 판의 차수를 이어서 보내고 다시 보냄");
 
-  // 직전 판으로 돌아가 그때는 저장되던 어긋난 행을 만든다. 문서의 조회가 그 행을 세는지 본다.
+  // 직전 판으로 돌아가 그때는 저장되던 어긋난 행을 만든다. 적용 전에 세는 조회가 그 행을 세는지 본다.
   assert.ifError((await dbmate(after, "rollback")).error); await close(opened, "PO-38"); const kept = await h.batch(root, 2, { upto: "검토대기" }); await close(kept, "PO-05");
-  const doc = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), count = /<!-- sql:dispatch-freeze-preflight -->\n```sql\n([\s\S]*?)```/.exec(doc)?.[1]; assert(count, "DB.md §24.11의 조회를 찾지 못함");
-  const seen = async (db: pg.Client = root) => { await db.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); const rows = (await db.query(count)).rows as h.Row[]; await db.query("COMMIT"); return rows.reduce<Record<string, number>>((n, r) => ({ ...n, [String(r.kind)]: (n[String(r.kind)] ?? 0) + 1 }), {}); };
+  const seen = async (db: pg.Client = root) => { await db.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); const rows = (await db.query(preflight)).rows as h.Row[]; await db.query("COMMIT"); return rows.reduce<Record<string, number>>((n, r) => ({ ...n, [String(r.kind)]: (n[String(r.kind)] ?? 0) + 1 }), {}); };
   assert.deepEqual(await seen(), { open_line: 3, assignment: 3 }); const dirty = await facts();
   // dbmate는 WARNING을 보여 주지 않는다. 같은 SQL을 직접 돌려 알림을 받아 본다.
   const notices: string[] = [], listen = (n: { severity?: string | undefined; message?: string | undefined }) => { if (n.severity === "WARNING") notices.push(n.message ?? ""); }; root.on("notice", listen); await root.query("BEGIN"); await root.query((await readFile(new URL(mine, source), "utf8")).split("-- migrate:down")[0]!); await root.query("ROLLBACK"); root.off("notice", listen);
