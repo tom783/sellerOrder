@@ -51,6 +51,14 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   deepStrictEqual(previous.HomeTask.properties.dispatchAttention, { $ref: "#/components/schemas/DispatchAttention" });
   delete previous.HomeTask.properties.dispatchAttention;
   const kinds = previous.HomeTask.properties.taskKind.enum as string[];
+  // T277-146의 자체 출고 할 일만 확인하고 뗀다. 나머지 할 일 종류는 아래 기준으로 계속 대조한다.
+  const selfShip = "self_ship_tracking_required", selfShipNote = ` ${selfShip}(직접 출고 · 송장 입력 필요)는 상품주문 단위다.`;
+  deepStrictEqual(kinds.pop(), selfShip);
+  deepStrictEqual(previous.HomeTask.properties.taskKind.description.endsWith(selfShipNote), true);
+  previous.HomeTask.properties.taskKind.description = previous.HomeTask.properties.taskKind.description.slice(0, -selfShipNote.length);
+  const selfShipGuards = previous.HomeTask.allOf.splice(0, 4);
+  deepStrictEqual(selfShipGuards.map((item: Record<string, unknown>) => item["x-self-ship-guard"]), [true, true, true, true]);
+  for (const item of selfShipGuards) deepStrictEqual((item.if.properties.taskKind ?? item.if.properties.processingAction).const, selfShip);
   deepStrictEqual(kinds.slice(-2), ["dispatch_after_due", "dispatch_time_missing"]);
   kinds.splice(-2);
   const additions = previous.HomeTask.allOf.splice(0, 2);
