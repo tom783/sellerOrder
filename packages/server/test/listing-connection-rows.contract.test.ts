@@ -286,7 +286,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     expect(tradeBefore.source).toBe("c5b1fd65");
     Object.assign(compatible.paths, tradeBefore.paths);
     Object.assign(compatible.components.schemas, tradeBefore.schemas);
-    const confirmationBefore = JSON.parse(readFileSync(new URL("./fixtures/trade-confirm-tracking-before.json", import.meta.url), "utf8"));
+    const confirmationBefore = JSON.parse(readFileSync(new URL("./fixtures/trade-operations-before.json", import.meta.url), "utf8"));
     expect(confirmationBefore.source).toBe("1daf67df");
     Object.assign(compatible.paths, confirmationBefore.paths);
     delete compatible.components.schemas.TradeOrderDetailLine["x-revision-visibility"];

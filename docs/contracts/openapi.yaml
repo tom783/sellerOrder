@@ -21774,27 +21774,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeOrderPage"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}:
     get:
       operationId: getTradeOrder
@@ -21835,27 +21835,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeOrder"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}/confirm:
     post:
       operationId: confirmTradeOrder
@@ -22062,27 +22062,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeClaimPage"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/claims/{claimId}:
     get:
       operationId: getTradeClaim
@@ -22123,27 +22123,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/TradeClaim"
         "400":
-          $ref: "#/components/responses/Error400"
+          $ref: "#/components/responses/TradeDraftError400"
         "401":
-          $ref: "#/components/responses/Error401"
+          $ref: "#/components/responses/TradeDraftError401"
         "403":
-          $ref: "#/components/responses/Error403"
+          $ref: "#/components/responses/TradeDraftError403"
         "404":
-          $ref: "#/components/responses/Error404"
+          $ref: "#/components/responses/TradeDraftError404"
         "409":
-          $ref: "#/components/responses/Error409"
+          $ref: "#/components/responses/TradeDraftError409"
         "410":
-          $ref: "#/components/responses/Error410"
+          $ref: "#/components/responses/TradeDraftError410"
         "412":
-          $ref: "#/components/responses/Error412"
+          $ref: "#/components/responses/TradeDraftError412"
         "422":
-          $ref: "#/components/responses/Error422"
+          $ref: "#/components/responses/TradeDraftError422"
         "428":
-          $ref: "#/components/responses/Error428"
+          $ref: "#/components/responses/TradeDraftError428"
         "429":
-          $ref: "#/components/responses/Error429"
+          $ref: "#/components/responses/TradeDraftError429"
         "503":
-          $ref: "#/components/responses/Error503"
+          $ref: "#/components/responses/TradeDraftError503"
   /trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable:
     post:
       operationId: reportTradeOrderUnavailable

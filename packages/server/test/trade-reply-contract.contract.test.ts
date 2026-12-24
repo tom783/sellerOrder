@@ -99,7 +99,8 @@ describe("거래 회신 개정 계약", () => {
     expect(upload["x-error-codes"]["415"]).toEqual(["FILE_TYPE_UNSUPPORTED"]);
   });
   it("거래 쓰기와 읽기 응답에 오류 선언과 no-store가 있다", () => {
-    for (const op of [line, canShip, confirm, tracking, reply, reject, accept, revoke, upload, view]) {
+    const reads = ["/trade-connections/{connectionId}/orders", "/trade-connections/{connectionId}/orders/{orderId}", "/trade-connections/{connectionId}/claims", "/trade-connections/{connectionId}/claims/{claimId}"].map(path => api.paths[path].get);
+    for (const op of [line, canShip, confirm, tracking, reply, reject, accept, revoke, upload, view, ...reads]) {
       for (const [status, response] of Object.entries(op.responses) as [string, { $ref?: string; headers?: Record<string, { schema: { const: string } }> }][]) {
         const resolved = response.$ref ? api.components.responses[response.$ref.split("/").at(-1)!] : response;
         expect(resolved.headers["Cache-Control"].schema.const, `${op.operationId}:${status}`).toBe("no-store");
