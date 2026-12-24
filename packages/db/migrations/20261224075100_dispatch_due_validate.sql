@@ -13,6 +13,6 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 -- 검증 표시만 되돌리는 문장이 없어 같은 식을 다시 더한다.
 ALTER TABLE public.order_items DROP CONSTRAINT order_item_dispatch_due,
- ADD CONSTRAINT order_item_dispatch_due CHECK(dispatch_due_at IS NULL
-  OR date_trunc('second',dispatch_due_at AT TIME ZONE 'Asia/Seoul')=dispatch_due_at AT TIME ZONE 'Asia/Seoul'
-  OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time='23:59:59.999') NOT VALID;
+ ADD CONSTRAINT order_item_dispatch_due CHECK(dispatch_due_at IS NULL OR (isfinite(dispatch_due_at)
+  AND (date_trunc('second',dispatch_due_at AT TIME ZONE 'Asia/Seoul')=dispatch_due_at AT TIME ZONE 'Asia/Seoul'
+   OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time='23:59:59.999'))) NOT VALID;

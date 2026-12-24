@@ -5728,7 +5728,7 @@ ORDER BY d.scheduled_at, d.batch_id
 
 **적용 순서와 되돌리기**
 
-1. migration 두 파일을 먼저 적용한다. 지금 서버는 두 열을 모른 채 그대로 저장하고 값은 NULL이다. 첫 파일은 `order_items`와 이 표에 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 짧게 건다(`lock_timeout` 5초). 기존 행은 다시 쓰지 않는다. 기존 주문을 훑는 것은 둘째 파일이고 주문의 읽기와 쓰기를 막지 않는다(§27.8).
+1. migration 두 파일을 먼저 적용한다. 지금 서버는 두 열을 모른 채 그대로 저장하고 값은 NULL이다. 첫 파일은 `order_items`와 이 표에 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 짧게 건다(`lock_timeout` 5초). 다만 `order_items`를 먼저 잡으므로, 그 상태로 `read_snapshot_dispatches`의 잠금을 기다리는 동안에는 `order_items`의 읽기도 막힌다. 최대 5초를 기다린 뒤 55P03으로 실패하고 모두 되돌아간다. 기존 행은 다시 쓰지 않는다. 기존 주문을 훑는 것은 둘째 파일이고 주문의 읽기와 쓰기를 막지 않는다(§27.8).
 2. 그 뒤에 두 값을 넣고 읽는 서버(T277-132)를 배포한다. 서버가 먼저 나가면 없는 열(42703) 때문에 홈 저장이 실패한다.
 
 되돌릴 때는 거꾸로 한다. **두 열을 쓰는 서버를 먼저 되돌리고** down을 실행한다. down은 두 파일을 하나씩 되돌리며 언제나 된다. 다만 고정한 두 값이 사라지고, 다시 올려도 돌아오지 않는다(그 행은 모름이 된다). 원본에서 다시 세어 채우지 않는다. 새로 만드는 스냅샷부터 값이 다시 들어간다. 서버만 되돌릴 때는 DB를 그대로 둔다. 운영 DB에는 적용하지 않았다.
@@ -6531,7 +6531,7 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 
 ### 27.8 다음 발주가 발송 기한보다 늦은 주문
 
-**대상 주문.** 상태가 `차수열림`·`전송전확인`·`검토대기`·`전달실패`인 차수에 배정된 원 판매 주문 가운데 `scheduled_at > dispatch_due_at`인 것이다. 기한을 모르는 주문은 세지 않는다. **까닭을 가르지 않는다**(R286 ⑤). 쉬는 날이 끼지 않아도 같다.
+**대상 주문.** 상태가 `차수열림`·`전송전확인`·`검토대기`·`전달실패`인 차수의 남은 발주 줄(§23.1)의 원 판매 주문 가운데 `scheduled_at > dispatch_due_at`인 것이다. 교환 재발송은 뺀다(§24.10과 같음). 배정(`po_assignments`)으로 세지 않는다. 줄이 끝나거나 제외돼도 배정은 남을 수 있다. 기한을 모르는 주문은 세지 않는다. **까닭을 가르지 않는다**(R286 ⑤). 쉬는 날이 끼지 않아도 같다.
 
 **대상 차수는 상태로만 가른다.** `delivered_at`은 보지 않는다. 자체 출고도 같은 네 상태다.
 
@@ -6541,23 +6541,25 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 
 **발송 기한의 저장 규칙(R340).** 시각까지 온 기한은 초 아래를 버리고 저장한다. 23:59:59.999로 와도 23:59:59로 저장한다. 날짜만 온 기한은 그날 KST 23:59:59.999다. 그래서 23:59:59.999만 날짜만 온 것이다. 형식을 담는 열은 따로 두지 않는다.
 
-`order_items`의 CHECK `order_item_dispatch_due`가 이 규칙을 지킨다(T277-209). 비어 있거나, 초 아래가 0이거나, KST 23:59:59.999가 아니면 INSERT와 UPDATE 모두 23514다.
+`order_items`의 CHECK `order_item_dispatch_due`가 이 규칙을 지킨다(T277-209). 비어 있거나, 초 아래가 0이거나, KST 23:59:59.999가 아니면 INSERT와 UPDATE 모두 23514다. `infinity`와 `-infinity`도 23514다.
 
 ```sql
-CHECK (dispatch_due_at IS NULL
-  OR date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') = dispatch_due_at AT TIME ZONE 'Asia/Seoul'
-  OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time = '23:59:59.999')
+CHECK (dispatch_due_at IS NULL OR (isfinite(dispatch_due_at)
+  AND (date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') = dispatch_due_at AT TIME ZONE 'Asia/Seoul'
+    OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time = '23:59:59.999')))
 ```
 
 - KST로 바꾼 뒤 견주므로 세션 시간대가 달라도 결과가 같다. UTC 23:59:59.999는 KST로 다음 날 08:59:59.999라 거부한다.
+- 무한대는 초 아래를 버려도 자기 자신이라 `isfinite`가 없으면 통과한다.
 - 이 CHECK는 서버가 초 아래를 버리는 것을 대신하지 않는다. 시각까지 온 23:59:59.999를 그대로 넣으면 저장되고 날짜만 온 것으로 읽힌다. 수집 서버가 먼저 버려야 한다.
 - 기존 행의 검증은 파일을 나눴다. 첫 파일(`20261224075000`)은 `NOT VALID`로 더해 새로 쓰는 행만 막고, 둘째 파일(`20261224075100`)이 기존 행을 훑는다. 한 번에 더하면 훑는 동안 ACCESS EXCLUSIVE로 읽기까지 막는다. 둘째 파일의 잠금은 SHARE UPDATE EXCLUSIVE라 읽기와 쓰기를 막지 않는다.
 - 규칙에 어긋난 옛 행이 있으면 둘째 파일이 23514로 실패한다. 첫 파일은 적용된 채 남고, 그동안 어긋난 행은 다른 칸을 고치는 UPDATE도 거부된다. 적용하기 전에 아래로 찾아 고친다. 지금은 이 열에 쓰는 코드가 없어 0건이어야 한다.
 
 ```sql
 SELECT id, dispatch_due_at FROM order_items
-WHERE date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') <> dispatch_due_at AT TIME ZONE 'Asia/Seoul'
-  AND (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time <> '23:59:59.999'
+WHERE NOT (isfinite(dispatch_due_at)
+  AND (date_trunc('second', dispatch_due_at AT TIME ZONE 'Asia/Seoul') = dispatch_due_at AT TIME ZONE 'Asia/Seoul'
+    OR (dispatch_due_at AT TIME ZONE 'Asia/Seoul')::time = '23:59:59.999'))
 ```
 
 판매자마다 RLS가 걸리므로 owner(`sellerorder_owner`)로 실행한다.

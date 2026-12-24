@@ -159,7 +159,7 @@ try {
 
   // HD06: 원본 기한의 저장 규칙. 앱 역할의 INSERT와 UPDATE, 세션 시간대 둘.
   const good: [string, string | null][] = [["모름", null], ["KST 23:59:59.000", "2026-12-15T23:59:59+09:00"], ["KST 23:59:59.999", "2026-12-15T23:59:59.999+09:00"], ["KST 14:00:00", "2026-12-15T14:00:00+09:00"]];
-  const bad: [string, string][] = [["KST 14:00:00.500", "2026-12-15T14:00:00.5+09:00"], ["KST 23:59:59.998", "2026-12-15T23:59:59.998+09:00"], ["KST 23:59:59.999의 1마이크로초 뒤", "2026-12-15T23:59:59.999001+09:00"], ["UTC 23:59:59.999", "2026-12-15T23:59:59.999Z"]];
+  const bad: [string, string][] = [["KST 14:00:00.500", "2026-12-15T14:00:00.5+09:00"], ["KST 23:59:59.998", "2026-12-15T23:59:59.998+09:00"], ["KST 23:59:59.999의 1마이크로초 뒤", "2026-12-15T23:59:59.999001+09:00"], ["UTC 23:59:59.999", "2026-12-15T23:59:59.999Z"], ["무한대", "infinity"], ["음의 무한대", "-infinity"]];
   const add = (value: string | null) => app.query("INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,dispatch_due_at) VALUES($1,$2,$3,$4,$5,1,'합성','합성','합성','SALE',now(),$6)", [a.seller, a.order, a.source, randomUUID(), a.option, value]);
   const change = async (value: string | null) => assert.equal((await app.query("UPDATE order_items SET dispatch_due_at=$2 WHERE id=$1", [a.item, value])).rowCount, 1);
   for (const zone of ["UTC", "Asia/Seoul"]) {
