@@ -31,11 +31,15 @@ export class ReadProvider {
     const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
       && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
     if (home.gaps.length) {
-      // Stored free-text kinds may contain sensitive input; log only the bounded
-      // classification and opaque internal IDs, never the original free text.
-      console.warn(JSON.stringify({ event: "home_unclassified_evidence", count: home.gaps.length,
-        evidence: home.gaps.map(gap => ({ exceptionId: gap.exceptionId, kind: loggedEvidenceKinds.has(gap.kind) ? gap.kind : "unclassified",
-          causeDomain: loggedCauseDomains.has(gap.causeDomain) ? gap.causeDomain : "unclassified" })) }));
+      // Stored free-text kinds may contain sensitive input; aggregate only bounded classifications.
+      const counts: Record<string, number> = {};
+      for (const gap of home.gaps) {
+        const kind = loggedEvidenceKinds.has(gap.kind) ? gap.kind : "unclassified";
+        const domain = loggedCauseDomains.has(gap.causeDomain) ? gap.causeDomain : "unclassified";
+        const key = `${kind}:${domain}`;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      console.warn(JSON.stringify({ event: "home_unclassified_evidence", count: home.gaps.length, counts }));
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     } else if (facts.coverage.tasks.state !== "complete") {
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };

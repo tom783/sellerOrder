@@ -10,6 +10,7 @@ describe("R345 고정된 할 일 묶음", () => {
     expect(homeTaskGroup({ ...base, category: "클레임", action_key: "unknown" })).toBe("stock_claim");
     expect(homeTaskGroup({ ...base, action_key: "send_batch", derived_on_read: true, urgent: true })).toBe("pending_dispatch");
     expect(homeTaskGroup({ ...base, action_key: "send_batch" })).toBeUndefined();
+    expect(homeTaskGroup({ ...base, action_key: "send_batch", urgent: true, due_at: new Date("2026-12-24T12:00:00Z") })).toBe("shipping_deadline");
   });
   it.each(["mapping", "mapping_missing_fields", "order_preparation", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation",
     "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"])("%s의 긴급 및 일반 묶음", action_key => {

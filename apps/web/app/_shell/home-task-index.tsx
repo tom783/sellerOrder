@@ -27,7 +27,7 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
   const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${params}` : null, homeTaskRowPageSchema,
     (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.coverage === b.coverage
       && JSON.stringify([a.total, a.groupCounts, a.dispatchFold]) === JSON.stringify([b.total, b.groupCounts, b.dispatchFold]), home.retry);
-  const unknownSnapshot = read.state.status === "ready" && read.state.data.items.some(row => row.unsupported) ? read.state.data.snapshot : null;
+  const unknownSnapshot = read.state.status === "ready" && read.state.data.unsupported ? read.state.data.snapshot : null;
   useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
   if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return fallback;
   const data = read.state.status === "ready" ? read.state.data : null;
@@ -35,7 +35,7 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
   if (data && home.state.status === "ready" && (data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== expectedFilter)) {
     return <section className="product-index" aria-label="할 일 표시줄"><ReadStatus label="할 일" error={new ReadFailure("할 일의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} /></section>;
   }
-  const incomplete = data?.coverage !== "complete" || data.items.some(row => row.unsupported);
+  const incomplete = data?.coverage !== "complete" || data.unsupported;
   const unrelated = home.state.status !== "ready" ? null : homeFilter === "urgent" ? home.state.data.unrelatedUrgent.value
     : homeFilter === "remaining_todos" ? home.state.data.unrelatedRemaining.value
       : home.state.data.unrelatedUrgent.value === null || home.state.data.unrelatedRemaining.value === null ? null

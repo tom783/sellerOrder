@@ -44,11 +44,15 @@ export class HomeReader {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
       || row.action_key === "supplier_item_name_missing" && row.due_at === null
-      || row.target_kind === "mapping_group" && row.listing_source_id === null);
+      || row.target_kind === "mapping_group" && (row.listing_source_id === null
+        || row.listing_external_product_id === null && (row.listing_product_name?.length ?? 0) > 200));
     const omitted = new Set(unclassified.map(row => row.id));
     const rows = storedRows.filter(row => !omitted.has(row.id));
-    if (unclassified.length) console.warn(JSON.stringify({ event: "home_unclassified_snapshot_tasks", count: unclassified.length,
-      evidence: unclassified.map(row => ({ taskId: row.id, action: reasons[row.action_key] ? row.action_key : "unknown" })) }));
+    if (unclassified.length) {
+      const counts: Record<string, number> = {};
+      for (const row of unclassified) { const action = reasons[row.action_key] ? row.action_key : "unknown"; counts[action] = (counts[action] ?? 0) + 1; }
+      console.warn(JSON.stringify({ event: "home_unclassified_snapshot_tasks", count: unclassified.length, counts }));
+    }
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const listingIds = [...new Set(rows.filter(row => row.target_kind === "mapping_group").flatMap(row => row.listing_ids))];
     const orderItems = listingIds.length ? await context.tx.selectFrom("order_items").select(["id", "listing_id"])

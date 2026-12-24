@@ -3,7 +3,7 @@ import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import { category, isUrgent, type SourceFacts } from "./read-source.ts";
 import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
-import { pendingDispatchUrgentAt } from "./home-task-rows.ts";
+import { dispatchAttention } from "./home-task-rows.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
 import type { S } from "./read-model.ts";
 
@@ -73,6 +73,7 @@ export class HomeReadRepository {
     const targetsByException = new Map<string, typeof facts.targets>();
     for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
     const tasks = new Map<string, TaskFact>();
+    const taskEvidence = new Map<string, Record<"products" | "exceptions" | "listings" | "jobs", Set<string>>>();
     const gaps: HomeFacts["gaps"] = [];
     const pendingBatchIds = new Set(batches.filter(batch => {
       const hasRemaining = (linesByBatch.get(batch.id) ?? []).some(line => line.eligible && line.ended_at === null);
@@ -87,11 +88,16 @@ export class HomeReadRepository {
     const add = (task: TaskFact, identity?: unknown) => {
       const key = JSON.stringify([task.action, task.kind, identity ?? task.target, task.operation]);
       const previous = tasks.get(key);
-      if (!previous) { tasks.set(key, task); return; }
+      if (!previous) {
+        tasks.set(key, task);
+        taskEvidence.set(key, { products: new Set(task.products), exceptions: new Set(task.exceptions), listings: new Set(task.listings), jobs: new Set(task.jobs) });
+        return;
+      }
       previous.urgent ||= task.urgent;
       previous.dueAt = previous.dueAt === null ? task.dueAt : task.dueAt === null ? previous.dueAt : new Date(Math.min(previous.dueAt.getTime(), task.dueAt.getTime()));
-      for (const field of ["products", "exceptions", "listings", "jobs"] as const) previous[field] = [...new Set([...previous[field], ...task[field]])].sort(scalarCompare);
-      if (previous.products.length) previous.relation = "product";
+      const evidence = taskEvidence.get(key)!;
+      for (const field of ["products", "exceptions", "listings", "jobs"] as const) for (const value of task[field]) evidence[field].add(value);
+      if (evidence.products.size) previous.relation = "product";
     };
     // All exact-key members precede state selection. Reconfirmation is a home task even
     // when it is excluded from the separate SCR-05 connection-needed count.
@@ -187,6 +193,12 @@ export class HomeReadRepository {
       const job = e.cause_domain === "job" ? jobById.get(e.cause_id) : undefined;
       if (job?.kind === "supplier.upload") { const input = inputByJob.get(job.id); batch = input?.batch_id ? batchById.get(input.batch_id) : undefined; }
       if (batch) {
+        if (e.kind === "dispatch_after_due") {
+          const products = productIds((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null).map(line => line.order_item_id));
+          if (!products.length || !e.due_at) { fail("발송 기한을 넘기는 차수의 상품과 기한"); continue; }
+          add({ ...base, action: "send_batch", kind: "batch", target: batch.id, urgent: true, relation: "product", products, derivedOnRead: false });
+          continue;
+        }
         const action = batch.state === "무응답" ? "batch_confirmation" : ["판매자발송대기", "방확인대기"].includes(batch.state) ? "kakao_delivery_confirmation"
           : job?.kind === "supplier.upload" && e.kind === "human_check_timeout" ? "supplier_upload_manual" : undefined;
         if (!action) { fail("현재 차수 처리 action"); continue; }
@@ -245,7 +257,14 @@ export class HomeReadRepository {
       return selected.size > 0;
     });
     const incompleteDispatchBatches: string[] = [];
-    const lateByBatch = new Map(facts.exceptions.filter(e => e.kind === "dispatch_after_due" && e.cause_domain === "batch").map(e => [e.cause_id, e]));
+    const deadlineLines = lines.filter(line => line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement" && pendingBatchIds.has(line.batch_id));
+    const deadlineFacts = deadlineLines.length ? (await sql<{ batch_id: string; earliest: Date | null; late_count: number }>`
+      with included as (select distinct batch_id,order_item_id from unnest(${deadlineLines.map(line => line.batch_id)}::uuid[],${deadlineLines.map(line => line.order_item_id)}::uuid[]) as x(batch_id,order_item_id))
+      select b.id as batch_id,min(i.dispatch_due_at) as earliest,
+        count(*) filter (where i.dispatch_due_at < b.scheduled_at)::integer as late_count
+      from included x join purchase_orders b on b.id=x.batch_id and b.seller_id=${context.sellerId}::uuid
+      join order_items i on i.id=x.order_item_id and i.seller_id=b.seller_id group by b.id`.execute(tx)).rows : [];
+    const deadlineByBatch = new Map(deadlineFacts.map(row => [row.batch_id, row]));
     for (const batch of batches) if (pendingBatchIds.has(batch.id)) {
       const orderIds = [...new Set((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null).map(line => line.order_item_id))];
       const selectedItems = orderIds.map(id => itemById.get(id));
@@ -256,11 +275,11 @@ export class HomeReadRepository {
       if (selectedItems.some(item => { const option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined; return !option || !productIdSet.has(option.product_id); }) || !products.length) {
         incompleteDispatchBatches.push(batch.id); continue;
       }
-      const deadlineOrderIds = new Set((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement").map(line => line.order_item_id));
-      const urgentAt = pendingDispatchUrgentAt(batch.scheduled_at, selectedItems.filter(item => deadlineOrderIds.has(item!.id)).map(item => ({ deadline: item!.dispatch_due_at, dateOnly: false })));
-      const lateException = lateByBatch.get(batch.id);
-      add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: !!lateException || Date.parse(facts.asOf) >= urgentAt.getTime(),
-        dueAt: lateException?.due_at ?? null, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
+      const deadline = deadlineByBatch.get(batch.id);
+      const earliest = deadline?.earliest ?? null;
+      const attention = dispatchAttention(batch.scheduled_at, earliest, deadline?.late_count ?? 0, new Date(facts.asOf));
+      add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: attention!.urgentReason !== "none",
+        dueAt: earliest, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
     }
     let legacy: HomeFacts["legacy"];
     if (legacyDashboard) {
@@ -290,6 +309,7 @@ export class HomeReadRepository {
     const deadlineBatches = new Set(dispatches.filter(batch => ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state)).map(batch => batch.id));
     const deadlineItems = lines.filter(line => deadlineBatches.has(line.batch_id) && line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement")
       .map(line => ({ batch_id: line.batch_id, order_item_id: line.order_item_id }));
+    for (const [key, task] of tasks) for (const field of ["products", "exceptions", "listings", "jobs"] as const) task[field] = [...taskEvidence.get(key)![field]].sort(scalarCompare);
     return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }

@@ -10,6 +10,11 @@ export type HomeRowFact = { task: S["HomeTask"]; group: Group; unlinkedName?: st
 
 const groupRank: Record<Group, number> = { shipping_deadline: 0, stock_claim: 1, connection_inventory: 2, other: 3 };
 const normal = (value: string) => value.normalize("NFC").toLowerCase();
+const displaySaleName = (value: string) => {
+  let name = value.trim() || "판매명 없음";
+  if (name.length > 200) { name = name.slice(0, 199); if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1); name += "…"; }
+  return name;
+};
 const productOrder = (a: Product, b: Product) => Number(a.revenue === null) - Number(b.revenue === null)
   || (a.revenue && b.revenue ? b.revenue.amount - a.revenue.amount : 0)
   || scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.id, b.id);
@@ -25,9 +30,9 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
     seenTasks.add(task.id);
     if (task.relation === "unrelated" || filter !== "all" && task.urgent !== (filter === "urgent")) continue;
     if (task.relation === "unlinked_sale") {
-      if (!unlinkedName || task.target.kind !== "listing_connection" || !task.target.listingIdentity) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      if (unlinkedName === undefined || task.target.kind !== "listing_connection" || !task.target.listingIdentity) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       if (q && !normal(unlinkedName).includes(q)) continue;
-      grouped.set(`task:${task.id}`, { id: task.id, kind: "unlinked_sale", group, displayName: unlinkedName,
+      grouped.set(`task:${task.id}`, { id: task.id, kind: "unlinked_sale", group, displayName: displaySaleName(unlinkedName),
         representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent: task.urgent,
         sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction, optionName: task.target.listingIdentity.optionText });
       continue;
@@ -72,7 +77,7 @@ export function dispatchAttention(scheduledAt: Date, earliestDeadline: Date | nu
   const dateOnly = local?.endsWith("T23:59:59.999Z") ?? false;
   const deadlineAt = earliestDeadline === null ? Infinity : deadlineUrgentAt(earliestDeadline, dateOnly).getTime();
   const scheduleAt = scheduledAt.getTime() - 30 * 60_000;
-  const reason = lateOrderCount > 0 || deadlineAt <= asOf.getTime() && deadlineAt <= scheduleAt ? "shipping_deadline" as const
+  const reason = lateOrderCount > 0 || deadlineAt <= asOf.getTime() ? "shipping_deadline" as const
     : scheduleAt <= asOf.getTime() ? "dispatch_schedule" as const : "none" as const;
   return { taskKind: lateOrderCount > 0 ? "dispatch_after_due" as const : null, scheduledAt: scheduledAt.toISOString(), urgentReason: reason,
     earliestDeadline: reason === "shipping_deadline" && earliestDeadline && local ? { precision: dateOnly ? "date" as const : "datetime" as const,

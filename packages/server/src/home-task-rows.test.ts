@@ -46,6 +46,15 @@ describe("홈 표시줄 전체 모집단 집계", () => {
     expect(rows).toMatchObject([{ kind: "unlinked_sale", optionName: "3kg", taskCount: 1, target: { listingIdentity: { optionText: "3kg" } } }]);
     expect(rows).toHaveLength(1);
   });
+  it("빈 판매명과 긴 판매명은 표시 가능하게 바꾸고 식별 값은 그대로 둔다", () => {
+    const identity = { kind: "external_product_id" as const, externalProductId: "external", productNameRaw: null, optionText: "" };
+    const fact: HomeRowFact = { group: "connection_inventory", unlinkedName: "", task: { ...base, id: "listing", relation: "unlinked_sale", products: [],
+      target: { kind: "listing_connection", id: null, salesSourceId: "source", listingIdentity: identity } } };
+    expect(projectHomeTaskRows("s", [fact], products, "all").rows[0]).toMatchObject({ displayName: "판매명 없음", target: { listingIdentity: identity } });
+    const row = projectHomeTaskRows("s", [{ ...fact, unlinkedName: "가".repeat(201) }], products, "all").rows[0]!;
+    expect(row.displayName).toHaveLength(200); expect(row.displayName.endsWith("…")).toBe(true);
+    expect(row.target?.listingIdentity).toEqual(identity);
+  });
   it("중복 처리 ID나 상품 근거 누락은 조용히 축소하지 않는다", () => {
     expect(() => projectHomeTaskRows("s", [item("same", ["a"]), item("same", ["b"])], products, "all")).toThrow();
     expect(() => projectHomeTaskRows("s", [item("missing", ["unknown"])], products, "all")).toThrow();
@@ -127,5 +136,10 @@ describe("고정된 발주 긴급 상세", () => {
     expect(dispatchAttention(scheduled, null, 0, before)!.urgentReason).toBe("none");
     expect(dispatchAttention(scheduled, null, 0, after)!.urgentReason).toBe("dispatch_schedule");
     expect(dispatchAttention(scheduled, new Date("2026-12-25T18:00:00+09:00"), 0, after)!.urgentReason).toBe("dispatch_schedule");
+  });
+  it("발주 시각 기준이 먼저 지났어도 기한 기준도 지났으면 발송 기한을 표시한다", () => {
+    const scheduled = new Date("2026-12-24T10:00:00+09:00");
+    const deadline = new Date("2026-12-24T18:00:00+09:00");
+    expect(dispatchAttention(scheduled, deadline, 0, new Date("2026-12-24T16:00:00+09:00"))!.urgentReason).toBe("shipping_deadline");
   });
 });

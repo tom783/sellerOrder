@@ -95,7 +95,13 @@ const taskRow = z.object({ id: z.string().min(1), kind: z.enum(["product", "shar
 const knownGroupCount = observation.refine(value => value.state === "known" && value.value !== null && value.value > 0);
 const groupCounts = z.object({ shipping_deadline: knownGroupCount.optional(), pending_dispatch: knownGroupCount.optional(), stock_claim: knownGroupCount.optional(),
   connection_inventory: knownGroupCount.optional(), other: knownGroupCount.optional() }).catchall(knownGroupCount);
-const rowProjection = z.union([taskRow.transform(row => ({ ...row, unsupported: false as const })),
+const displayableTaskRow = z.preprocess(input => {
+  if (!input || typeof input !== "object" || !("displayName" in input) || typeof input.displayName !== "string") return input;
+  let name = input.displayName.trim() || "판매명 없음";
+  if (name.length > 200) { name = name.slice(0, 199); if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1); name += "…"; }
+  return { ...input, displayName: name };
+}, taskRow);
+const rowProjection = z.union([displayableTaskRow.transform(row => ({ ...row, unsupported: false as const })),
   z.object({ id: z.string().min(1), group: z.string().min(1) }).refine(row => !taskGroup.safeParse(row.group).success)
     .transform(row => ({ ...row, unsupported: true as const }))]);
 export const homeTaskRowPageSchema = z.object({ ...page, view: z.literal("rows"), items: z.array(rowProjection).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]),
