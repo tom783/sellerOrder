@@ -1339,6 +1339,8 @@ CREATE FUNCTION public.so_exception_supplier() RETURNS trigger
     AS $$ BEGIN
  IF TG_OP='UPDATE' THEN
   IF NEW.supplier_id IS DISTINCT FROM OLD.supplier_id THEN RAISE EXCEPTION '예외의 공급처 변경 금지' USING ERRCODE='23514'; END IF;
+  -- 다른 종류로 만든 예외에는 그때의 공급처를 알 근거가 없다. 채워 넣지 않고 막는다.
+  IF NEW.kind IS DISTINCT FROM OLD.kind AND 'template_required_missing' IN (OLD.kind,NEW.kind) THEN RAISE EXCEPTION '양식 누락 예외의 종류 변경 금지' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
  -- 이 열을 모르는 서버가 비워 두면 그 주문의 진행 중인 이행에서 읽는다.
@@ -13652,7 +13654,7 @@ CREATE TRIGGER exception_state BEFORE UPDATE ON public.exceptions FOR EACH ROW E
 -- Name: exceptions exception_supplier; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER exception_supplier BEFORE INSERT OR UPDATE OF supplier_id ON public.exceptions FOR EACH ROW EXECUTE FUNCTION public.so_exception_supplier();
+CREATE TRIGGER exception_supplier BEFORE INSERT OR UPDATE OF kind, supplier_id ON public.exceptions FOR EACH ROW EXECUTE FUNCTION public.so_exception_supplier();
 
 
 --
