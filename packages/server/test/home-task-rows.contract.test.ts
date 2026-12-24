@@ -61,8 +61,11 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     const prior = JSON.parse(readFileSync(new URL("./fixtures/home-t277-116-prior.json", import.meta.url), "utf8"));
     for (const name of ["HomeSummary", "HomeTask"]) {
       const before = prior.schemas[name], current = api.components.schemas[name];
-      expect(current.required).toEqual(before.required);
-      for (const [key, schema] of Object.entries(before.properties)) expect(current.properties[key]).toEqual(schema);
+      expect(current.required).toEqual(name === "HomeSummary" ? before.required.map((field: string) => field === "todayDispatch" ? "pendingDispatch" : field) : before.required);
+      for (const [key, schema] of Object.entries(before.properties)) {
+        if (name === "HomeSummary" && key === "todayDispatch") expect(current.properties.pendingDispatch).toEqual({ $ref: "#/components/schemas/HomePendingDispatchSummary" });
+        else expect(current.properties[key]).toEqual(schema);
+      }
     }
   });
   it("공통 일과 상품 전용 일은 별도 두 줄·두 건이고 비대표 검색은 대표를 유지한다", () => {
@@ -78,7 +81,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     for (const row of [...all, ...found]) check("HomeTaskRow", row);
     check("HomeTaskRow", { ...shared, taskCount: 2 }, false);
     const page: S["HomeTaskRowPage"] = { view: "rows", items: all, snapshot, asOf, filter: "all", coverage: "complete", total: known(2), hasMore: false, nextCursor: null,
-      groupCounts: { connection_inventory: known(2) } };
+      groupCounts: { connection_inventory: known(2) }, dispatchFold: null };
     check("HomeTaskRowPage", page);
     const query: NonNullable<operations["listHomeTasks"]["parameters"]["query"]> = { q: "배", view: "rows", homeSnapshot: snapshot };
     expect(query.filter).toBeUndefined();
@@ -94,7 +97,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
       expect(selected[0]!.urgent).toBe(filter !== "remaining_todos");
       expect(selected[0]!.group).toBe("connection_inventory");
       const counts = { connection_inventory: known(expected) };
-      const page: S["HomeTaskRowPage"] = { view: "rows", items: selected, snapshot, asOf, filter, coverage: "complete", total: known(1), groupCounts: counts, hasMore: false, nextCursor: null };
+      const page: S["HomeTaskRowPage"] = { view: "rows", items: selected, snapshot, asOf, filter, coverage: "complete", total: known(1), groupCounts: counts, dispatchFold: null, hasMore: false, nextCursor: null };
       check("HomeTaskRowPage", page);
       expect(Object.values(counts).reduce((sum, value) => sum + value.value!, 0)).toBe(expected);
       expect(selected.reduce((sum, value) => sum + value.taskCount, 0) + unrelated).toBe(summaryCount);
@@ -103,7 +106,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
       check("HomeTaskRowPage", { ...page, groupCounts: { ...counts, stock_claim: known(0) } }, false);
     }
     expect(rows([mixed[0]!], "", "remaining_todos")).toHaveLength(0);
-    check("HomeTaskRowPage", { view: "rows", items: [], snapshot, asOf, filter: "remaining_todos", coverage: "complete", total: known(0), groupCounts: {}, hasMore: false, nextCursor: null });
+    check("HomeTaskRowPage", { view: "rows", items: [], snapshot, asOf, filter: "remaining_todos", coverage: "complete", total: known(0), groupCounts: {}, dispatchFold: null, hasMore: false, nextCursor: null });
   });
   it("기존 서버의 미지원과 tasks·rows별 잘못된 쿼리의 400 경계를 명시한다", () => {
     const operation = api.paths["/home/tasks"].get;
@@ -143,7 +146,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(pages.flat().filter(row => row.kind === "shared")).toHaveLength(1);
     expect(pages.flat().reduce((sum, row) => sum + row.taskCount, 0) + 1).toBe(104); // 상품과 무관한 일 한 건
     const groupCounts = { connection_inventory: known(103) };
-    for (const [index, items] of pages.entries()) check("HomeTaskRowPage", { view: "rows", items, snapshot, asOf, filter: "all", coverage: "complete", total: known(103), groupCounts,
+    for (const [index, items] of pages.entries()) check("HomeTaskRowPage", { view: "rows", items, snapshot, asOf, filter: "all", coverage: "complete", total: known(103), groupCounts, dispatchFold: null,
       hasMore: index === 0, nextCursor: index === 0 ? "cursor" : null });
   });
   it("판매 금액 제공 전에는 모든 금액을 비우고 이름순으로 대표를 고른다", () => {
@@ -164,7 +167,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     }
     check("HomeSummary", { ...summary, taskCheckState: "complete", automaticProductCount: known(0) });
     check("HomeSummary", { ...partialSummary, taskCheckState: "complete" }, false);
-    expect(partialSummary.todayDispatch).toEqual(summary.todayDispatch);
+    expect(partialSummary.pendingDispatch).toEqual(summary.pendingDispatch);
   });
   it("새 일의 상품·옵션 대상과 기한 없는 묶음을 schema로 구분한다", () => {
     const base = { ...taskPage("urgent").items[0]!, urgent: false, state: "열림", dueAt: null, category: "발주·상품", relation: "product" };

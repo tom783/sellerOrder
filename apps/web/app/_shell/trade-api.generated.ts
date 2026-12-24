@@ -1525,8 +1525,11 @@ export interface components {
              */
             scheduledAt: string;
             state: components["schemas"]["PoState"];
-            /** @enum {string} */
-            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual";
+            /**
+             * @description 1단계 경로는 trade_link(서비스 연결), manual(직접 파일 전달), self(자체 출고). 확인하지 못한 저장 값은 unknown이며 정상이나 자동으로 추정하지 않는다. 나머지는 기존 경로 호환 값이다.
+             * @enum {string}
+             */
+            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual" | "trade_link" | "self" | "unknown";
             /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
             includedCount: number;
             excludedCount: number;

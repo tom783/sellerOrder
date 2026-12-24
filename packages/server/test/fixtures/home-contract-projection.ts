@@ -8,17 +8,44 @@ const prior = JSON.parse(readFileSync(new URL("./home-t277-116-prior.json", impo
 // 기존 구조에 영향이 있으면 home-t277-116-prior.json과 listing-connection-retention-baseline.json의
 // t277105ContractWithoutDescriptions 해시도 승인 범위와 대조해 갱신한다. 임의의 현 문서로 기준을 덮지 않는다.
 const approved = JSON.parse(readFileSync(new URL("./home-t277-116-approved.json", import.meta.url), "utf8"));
+const dispatchApproved = JSON.parse(readFileSync(new URL("./home-t277-122-approved.json", import.meta.url), "utf8"));
+const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.json", import.meta.url), "utf8"));
 
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.
 export function projectHome116(source: ReturnType<typeof parse>) {
   const currentOperation = source.paths["/home/tasks"].get;
-  for (const name of Object.keys(approved.schemas)) deepStrictEqual(source.components.schemas[name], approved.schemas[name], name);
+  for (const name of Object.keys(dispatchApproved.schemas)) deepStrictEqual(source.components.schemas[name], dispatchApproved.schemas[name], name);
+  deepStrictEqual(source.components.schemas.Batch.properties.channel, dispatchApproved.channel);
+  for (const [path, schema] of Object.entries(dispatchApproved.paths)) deepStrictEqual(source.paths[path].get, schema, path);
+  deepStrictEqual(dispatchBefore.source, "1daf67dfdd2c79bb12392cc160add5928576d824");
   deepStrictEqual(currentOperation.summary, approved.summary);
   deepStrictEqual(currentOperation.description, approved.description);
   deepStrictEqual(currentOperation.parameters.filter((param: { name?: string }) => ["filter", "view", "q"].includes(param.name ?? "")), approved.parameters);
   deepStrictEqual(currentOperation.responses[200].content["application/json"].schema, approved.response);
   const api = structuredClone(source), schemas = api.components.schemas;
+  // 승인된 DEC-046 부분만 분리하고 남은 기존 구조의 변경은 그대로 검출한다.
+  delete schemas.Product.properties.pendingDispatch;
+  delete schemas.ProductPage.properties.dispatchGroups;
+  delete schemas.ProductPage.allOf;
+  schemas.ProductPage.description = dispatchBefore.schemas.ProductPage.description;
+  schemas.Batch.properties.channel = structuredClone(dispatchBefore.channel);
+  for (const name of ["HomeDispatchRow", "HomeDispatchPage"]) schemas[name] = structuredClone(dispatchBefore.schemas[name]);
+  for (const name of ["HomeDispatchFold", "HomePendingProduct", "HomePendingDispatchSummary", "HomeDispatchProductPreview"]) delete schemas[name];
+  for (const path of ["/home/summary", "/home/dispatches"]) {
+    api.paths[path].get.summary = dispatchBefore.paths[path].summary;
+    api.paths[path].get.description = dispatchBefore.paths[path].description;
+  }
+  api.paths["/home/dispatches"].get.responses[200].description = dispatchBefore.paths["/home/dispatches"].responses[200].description;
+  api.paths["/products"].get.parameters.find((p: { name?: string }) => p.name === "homeFilter").description = dispatchBefore.paths["/products"].parameters.find((p: { name?: string }) => p.name === "homeFilter").description;
   const summary = schemas.HomeSummary;
+  summary.required = summary.required.map((field: string) => field === "pendingDispatch" ? "todayDispatch" : field);
+  delete summary.properties.pendingDispatch;
+  summary.properties.todayDispatch = structuredClone(approved.schemas.HomeSummary.properties.todayDispatch);
+  summary.properties = Object.fromEntries(Object.keys(approved.schemas.HomeSummary.properties).map(key => [key, summary.properties[key]]));
+  summary.description = approved.schemas.HomeSummary.description;
+  for (const clause of summary.allOf) for (const branch of [clause.then, clause.else]) {
+    if (branch?.properties?.pendingDispatch) { branch.properties.todayDispatch = branch.properties.pendingDispatch; delete branch.properties.pendingDispatch; }
+  }
   delete summary.properties.taskCheckState;
   delete summary.properties.automaticProductCount;
   summary.allOf = summary.allOf.filter((clause: { if?: { properties?: { taskCheckState?: unknown } } }) => !clause.if?.properties?.taskCheckState);
@@ -34,7 +61,7 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const operation = api.paths["/home/tasks"].get, old = prior.tasks.get;
   if (operation.summary !== undefined) operation.summary = old.summary;
   if (operation.description !== undefined) operation.description = old.description;
-  operation.parameters = operation.parameters.filter((param: { name?: string }) => !["view", "q"].includes(param.name ?? ""));
+  operation.parameters = operation.parameters.filter((param: { name?: string }) => !["view", "q", "expandDispatch", "selectedBatchId"].includes(param.name ?? ""));
   const filter = operation.parameters.find((param: { name?: string }) => param.name === "filter");
   if (filter?.required === false) filter.required = true;
   if (filter?.description !== undefined) filter.description = old.parameters.find((param: { name?: string }) => param.name === "filter").description;

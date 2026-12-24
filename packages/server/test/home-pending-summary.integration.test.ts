@@ -1,0 +1,322 @@
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { fixture } from "./pg-fixture.ts";
+import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+
+let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
+beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+afterAll(async () => { await http?.close(); await pg?.close(); });
+
+it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 세고 경로 미확인을 분리한다", async () => {
+  const owner = await pg.owner("보낼 발주 요약 판매자");
+  const data = await seedReadProvider(pg, owner, 3), { batch } = await seedTodayDispatch(pg, owner, data);
+  const schema = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+  ajv.addSchema({ ...schema, $id: "https://sellerorder.invalid/pending-http", $schema: "https://json-schema.org/draft/2020-12/schema" });
+  const validate = ajv.compile({ $ref: "https://sellerorder.invalid/pending-http#/components/schemas/HomeSummary" });
+  async function read() {
+    const response = await http.get("/home/summary", owner.token);
+    expect(response.status, await response.clone().text()).toBe(200);
+    const value = await response.json(); expect(validate(value), JSON.stringify(validate.errors)).toBe(true); return value.pendingDispatch;
+  }
+  expect(await read()).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 3, overdueBatchCount: 0, sendButtonBatchCount: 0 });
+  await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[2]]);
+  const unrelated = randomUUID();
+  await pg.setup.query("INSERT INTO products(id,seller_id,name,retired_at) VALUES($1,$2,'무관한 보관 상품',clock_timestamp())", [unrelated, owner.sellerId]);
+  const firstSummary = await http.get("/home/summary", owner.token); expect(firstSummary.status).toBe(200);
+  const firstBody = await firstSummary.json();
+  const storedProducts = (await pg.setup.query("SELECT p.product_id FROM read_snapshot_products p JOIN read_snapshot_tokens t ON t.snapshot_id=p.snapshot_id WHERE t.id=$1", [firstBody.snapshot])).rows.map(row => row.product_id);
+  expect(storedProducts).toContain(data.productIds[2]); expect(storedProducts).not.toContain(unrelated);
+  const previewResponse = await http.get(`/home/dispatches?homeSnapshot=${firstBody.snapshot}`, owner.token); expect(previewResponse.status).toBe(200);
+  const preview = (await previewResponse.json()).items[0].productPreview;
+  expect(preview.products).toHaveLength(3); expect(preview.remainingProductCount).toBe(0); expect(preview.remainingOrderCount).toBe(0);
+  const first = await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${firstBody.snapshot}&limit=2`, owner.token);
+  expect(first.status, await first.clone().text()).toBe(200); const page1 = await first.json();
+  expect(page1.items).toHaveLength(2); expect(page1.dispatchGroups.today).toBe(false);
+  const second = await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${firstBody.snapshot}&limit=2&cursor=${page1.nextCursor}`, owner.token);
+  expect(second.status, await second.clone().text()).toBe(200); const page2 = await second.json();
+  expect(page2.items).toHaveLength(1); expect(page2.dispatchGroups.today).toBe(true);
+  const items = [...page1.items, ...page2.items];
+  expect(items.map((item: { name: string }) => item.name)).toEqual([...items.map((item: { name: string }) => item.name)].sort());
+  expect(items.reduce((sum: number, item: { pendingDispatch: { pendingOrderCount: number } }) => sum + item.pendingDispatch.pendingOrderCount, 0)).toBe(firstBody.pendingDispatch.pendingOrderCount);
+  expect(items.find((item: { id: string }) => item.id === data.productIds[2]).pendingDispatch.archived).toBe(true);
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at = scheduled_at - interval '2 days' WHERE id=$1", [batch]);
+  expect(await read()).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 3, overdueBatchCount: 1 });
+  const frozen = await http.get("/home/summary", owner.token); const frozenSummary = await frozen.json();
+  await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='unknown_legacy' WHERE id=$1", [batch]);
+  const frozenPage = await http.get(`/home/dispatches?homeSnapshot=${frozenSummary.snapshot}`, owner.token);
+  expect(frozenPage.status, await frozenPage.clone().text()).toBe(200);
+  expect((await frozenPage.json()).items[0]).toMatchObject({ id: batch, route: "manual", fileReceived: null });
+  expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
+  await expect(pg.setup.query("UPDATE purchase_orders SET channel_snapshot='self' WHERE id=$1", [batch])).rejects.toThrow("차수에 고정한 자체 출고 구분 변경 금지");
+  await seedTodayDispatch(pg, owner, data, { channel: "self" });
+  expect(await read()).toMatchObject({ pendingBatchCount: 0, pendingOrderCount: 0, unknownRouteBatchCount: 1 });
+  const other = await pg.owner("다른 판매자");
+  const response = await http.get("/home/summary", other.token); expect(response.status).toBe(200);
+  expect((await response.json()).pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 0, failedSources: null });
+});
+
+
+it("TRN-PO-01의 전송전확인 차수는 실제 HTTP에서 보낼 발주에 남는다", async () => {
+  const owner = await pg.owner("전송전확인 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    const updated = await pg.setup.query("UPDATE purchase_orders SET state='전송전확인',version=version+1 WHERE id=$1 RETURNING version", [batch]);
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-01','차수열림','전송전확인',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [owner.sellerId, batch, updated.rows[0].version]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json(); expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 1 });
+  const page = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(page.status).toBe(200);
+  expect((await page.json()).items[0]).toMatchObject({ id: batch, group: "today", fileReceived: null });
+});
+
+it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["오늘 전달 후 종료", 0, "delivered"], ["오늘 전달 후 취소", 0, "canceled"]] as const)("%s의 실제 전달일과 발주서 집합을 지킨다", async (_label, daysAgo, scenario) => {
+  const owner = await pg.owner(`${_label} 재전송 검증 판매자`);
+  const data = await seedReadProvider(pg, owner, 2), { batch } = await seedTodayDispatch(pg, owner, data);
+  const neverSent = scenario === "canceled" ? (await seedTodayDispatch(pg, owner, data)).batch : null;
+  const lines = (await pg.setup.query("SELECT id,fulfillment_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [batch])).rows;
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    const rules = new Map((await pg.setup.query("SELECT * FROM so_transition_rules() WHERE transition_id=ANY($1::text[])", [["TRN-ORD-01", "TRN-ORD-08", "TRN-PO-01", "TRN-PO-03", "TRN-PO-06", "TRN-PO-12", "TRN-PO-14", "TRN-PO-07"]])).rows.map(row => [row.transition_id, row]));
+    const at: Date = (await pg.setup.query("SELECT date_trunc('milliseconds', transaction_timestamp()) - $1::int * interval '1 day' AS at", [daysAgo])).rows[0].at;
+    if (daysAgo) await pg.setup.query("UPDATE po_lines SET created_at=$2::timestamptz - interval '1 minute' WHERE batch_id=$1", [batch, at]);
+    async function move(id: string, transition: string, freeze = false): Promise<string> {
+      const rule = rules.get(transition)!;
+      const updated = await pg.setup.query(`UPDATE ${rule.target_table} SET ${rule.state_column}=$2,version=version+1${freeze ? ",frozen_at=$4" : ""} WHERE id=$1 AND ${rule.state_column}=$3 RETURNING version`, freeze ? [id, rule.to_state, rule.from_state, at] : [id, rule.to_state, rule.from_state]);
+      expect(updated.rowCount).toBe(1);
+      const event = await pg.setup.query(`INSERT INTO state_events(seller_id,domain,${rule.event_column},transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,'system',$8,'합성',gen_random_uuid()) RETURNING id`, [owner.sellerId, rule.domain, id, transition, rule.from_state, rule.to_state, updated.rows[0].version, at]);
+      return event.rows[0].id;
+    }
+    for (const line of lines) await move(line.fulfillment_id, "TRN-ORD-01");
+    await move(batch, "TRN-PO-01"); await move(batch, "TRN-PO-03", true);
+    for (const line of lines) await move(line.fulfillment_id, "TRN-ORD-08");
+    const attempt = await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'합성','합성',gen_random_uuid()::text,'webhook',$3) RETURNING id", [owner.sellerId, batch, at]);
+    const eventId = await move(batch, "TRN-PO-06");
+    await pg.setup.query("UPDATE purchase_orders SET delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [batch, at, attempt.rows[0].id, eventId]);
+    await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [lines[0].id]);
+    if (scenario === "retry") { await move(batch, "TRN-PO-12"); await move(batch, "TRN-PO-14"); await move(batch, "TRN-PO-07"); }
+    if (scenario === "canceled") {
+      await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1", [batch]);
+      // TRN-PO-36 belongs to the separate DB migration. Seed only its eventual
+      // read state; actual delivery evidence above uses the normal guards.
+      await pg.setup.query("RESET ROLE; SET LOCAL session_replication_role=replica");
+      await pg.setup.query("UPDATE purchase_orders SET state='취소됨' WHERE id=ANY($1::uuid[])", [[batch, neverSent]]);
+      await pg.setup.query("SET LOCAL session_replication_role=origin");
+    }
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const stored = await pg.setup.query("SELECT b.state,b.delivered_at,count(*)::int total,count(*) FILTER (WHERE l.ended_at IS NULL)::int remaining FROM purchase_orders b JOIN po_lines l ON l.batch_id=b.id WHERE b.id=$1 GROUP BY b.id", [batch]);
+  expect(stored.rows[0]).toMatchObject({ state: scenario === "retry" ? "전달실패" : scenario === "canceled" ? "취소됨" : "전달됨", total: 2, remaining: scenario === "canceled" ? 0 : 1 });
+  expect(stored.rows[0].delivered_at).not.toBeNull();
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const body = await response.json(), result = body.pendingDispatch;
+  if (scenario === "retry" && daysAgo === 0) expect(result).toMatchObject({ state: "uncollected", sentTodayOrderCount: null });
+  else if (scenario === "retry") expect(result).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 1, sentTodayOrderCount: 0 });
+  else {
+    expect(result).toMatchObject({ state: "known", pendingBatchCount: 0, pendingOrderCount: 0, sendButtonBatchCount: 0, sentTodayOrderCount: 2 });
+    const page = await http.get(`/home/dispatches?homeSnapshot=${body.snapshot}`, owner.token); expect(page.status).toBe(200);
+    const rows = (await page.json()).items;
+    expect(rows).toHaveLength(1); expect(rows[0]).toMatchObject({ id: batch, group: "sent_today", includedOrderCount: 2, productPreview: null });
+    if (neverSent) expect(rows.some((row: { id: string }) => row.id === neverSent)).toBe(false);
+  }
+});
+
+it("실제 발주 네 상품 미리보기와 겹친 상품의 우선 묶음을 여러 페이지에서 유지한다", async () => {
+  const owner = await pg.owner("발주 묶음 검증 판매자"), data = await seedReadProvider(pg, owner, 5);
+  const extraOption = randomUUID();
+  await pg.setup.query("INSERT INTO sale_options(id,seller_id,product_id,name) VALUES($1,$2,$3,'추가 옵션')", [extraOption, owner.sellerId, data.productIds[0]]);
+  const manual = await seedTodayDispatch(pg, owner, { ...data, optionIds: [...data.optionIds.slice(0, 4), extraOption] });
+  await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at-interval '2 days' WHERE id=$1", [manual.batch]);
+  const summaryResponse = await http.get("/home/summary", owner.token); expect(summaryResponse.status).toBe(200);
+  const summary = await summaryResponse.json();
+  expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 5, automaticBatchCount: 1, automaticOrderCount: 5, overdueBatchCount: 1 });
+  const dispatchResponse = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(dispatchResponse.status).toBe(200);
+  const dispatchPage = await dispatchResponse.json(), row = dispatchPage.items.find((value: { id: string }) => value.id === manual.batch);
+  expect(row.productPreview.products.map((product: { name: string }) => product.name)).toEqual(["가 합성 상품 000", "가 합성 상품 001"]);
+  expect(row.productPreview.products.map((product: { orderCount: number }) => product.orderCount)).toEqual([2, 1]);
+  expect(row.productPreview).toMatchObject({ remainingProductCount: 2, remainingOrderCount: 2 });
+  expect(row.productPreview.products.reduce((sum: number, product: { orderCount: number }) => sum + product.orderCount, row.productPreview.remainingOrderCount)).toBe(row.includedOrderCount);
+  const items = []; let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ homeFilter: "today_dispatch", homeSnapshot: summary.snapshot, limit: "2", ...(cursor ? { cursor } : {}) });
+    const response = await http.get(`/products?${query}`, owner.token); expect(response.status, await response.clone().text()).toBe(200);
+    const page = await response.json(); items.push(...page.items); cursor = page.nextCursor;
+  } while (cursor);
+  expect(items).toHaveLength(5); expect(new Set(items.map(value => value.id)).size).toBe(5);
+  expect(items.slice(0, 4).map(value => value.pendingDispatch.group)).toEqual(["overdue", "overdue", "overdue", "overdue"]);
+  expect(items[4].pendingDispatch).toMatchObject({ group: "automatic", pendingOrderCount: 0, automaticOrderCount: 1 });
+  expect(items[0].pendingDispatch).toMatchObject({ pendingOrderCount: 2, automaticOrderCount: 1 });
+  expect(items.slice(1, 4).every(value => value.pendingDispatch.pendingOrderCount === 1 && value.pendingDispatch.automaticOrderCount === 1)).toBe(true);
+  expect(items.reduce((sum, value) => sum + value.pendingDispatch.pendingOrderCount, 0)).toBe(summary.pendingDispatch.pendingOrderCount);
+  await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) SELECT l.seller_id,l.batch_id,l.order_item_id,'매칭 필요',clock_timestamp() FROM po_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.batch_id=$1 AND i.sale_option_id=$2", [manual.batch, data.optionIds[3]]);
+  const after = await http.get("/home/summary", owner.token); const updated = await after.json();
+  expect(updated.pendingDispatch.pendingOrderCount).toBe(4);
+  const afterPage = await http.get(`/home/dispatches?homeSnapshot=${updated.snapshot}`, owner.token); expect(afterPage.status).toBe(200);
+  const afterRow = (await afterPage.json()).items.find((value: { id: string }) => value.id === manual.batch);
+  expect(afterRow.includedOrderCount).toBe(4); expect(afterRow.productPreview.products).toHaveLength(3);
+  expect(afterRow.productPreview.remainingProductCount).toBe(0);
+  await pg.setup.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE batch_id=$1", [manual.batch, owner.userId]);
+  const restored = await http.get("/home/summary", owner.token); expect(restored.status).toBe(200);
+  expect((await restored.json()).pendingDispatch.pendingOrderCount).toBe(5);
+  await expect(pg.setup.query("UPDATE po_exclusions SET reason='양식 필수 칸 비어 있음' WHERE batch_id=$1", [manual.batch])).rejects.toThrow("필수 칸 누락을 강제 포함할 수 없음");
+});
+
+it.each([["같은 날", 0], ["다른 날", 1]] as const)("%s 공급처를 바꿔 전달한 같은 상품주문은 오늘 합계에서 중복하지 않는다", async (label, firstDaysAgo) => {
+  const owner = await pg.owner(`${label} 공급처 변경 판매자`), data = await seedReadProvider(pg, owner);
+  const first = await seedTodayDispatch(pg, owner, data), second = await seedTodayDispatch(pg, owner, data);
+  const firstLine = (await pg.setup.query("SELECT id,order_item_id,fulfillment_id FROM po_lines WHERE batch_id=$1", [first.batch])).rows[0];
+  const secondLine = (await pg.setup.query("SELECT id FROM po_lines WHERE batch_id=$1", [second.batch])).rows[0];
+  await pg.setup.query("BEGIN");
+  try {
+    // 공급처 변경의 쓰기 전이는 다른 작업 범위다. 이 시험은 그 이력의
+    // 읽기 결과를 검증하므로 합성 행만 준비하고 본 조회의 DB 가드는 유지한다.
+    await pg.setup.query("SET LOCAL session_replication_role=replica");
+    await pg.setup.query("DELETE FROM po_assignments WHERE batch_id=$1", [second.batch]);
+    await pg.setup.query("UPDATE po_lines SET order_item_id=$2,fulfillment_id=$3 WHERE id=$1", [secondLine.id, firstLine.order_item_id, firstLine.fulfillment_id]);
+    const now = (await pg.setup.query(`SELECT date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul' AS midnight, transaction_timestamp() AS now`)).rows[0];
+    const today = new Date(Math.floor((now.midnight.getTime() + now.now.getTime()) / 2));
+    for (const [batch, at] of [[first.batch, new Date(today.getTime() - firstDaysAgo * 86_400_000)], [second.batch, today]] as const) {
+      const attempt = (await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'합성','합성',gen_random_uuid()::text,'webhook',$3) RETURNING id", [owner.sellerId, batch, at])).rows[0].id;
+      const event = (await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-06','전송중','전달됨',1,'system',$3,'합성',gen_random_uuid()) RETURNING id", [owner.sellerId, batch, at])).rows[0].id;
+      await pg.setup.query("UPDATE purchase_orders SET state='전달됨',frozen_at=$2::timestamptz-interval '1 minute',delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [batch, at, attempt, event]);
+    }
+    await pg.setup.query("UPDATE po_lines SET ended_at=transaction_timestamp() WHERE id=$1", [firstLine.id]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const result = await http.get("/home/summary", owner.token); expect(result.status, await result.clone().text()).toBe(200);
+  const summary = await result.json(); expect(summary.pendingDispatch).toMatchObject({ state: "known", sentTodayOrderCount: 1, pendingBatchCount: 0 });
+  const page = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(page.status, await page.clone().text()).toBe(200);
+  const rows = (await page.json()).items; expect(rows).toHaveLength(firstDaysAgo ? 1 : 2);
+  expect(rows.every((row: { includedOrderCount: number; group: string }) => row.includedOrderCount === 1 && row.group === "sent_today")).toBe(true);
+});
+
+it("같은 차수의 여러 성공 사건을 합치고 첫 성공 전 끝난 줄만 제외한다", async () => {
+  const owner = await pg.owner("동일 차수 다중 성공 판매자"), data = await seedReadProvider(pg, owner, 3);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const lines = (await pg.setup.query("SELECT id FROM po_lines WHERE batch_id=$1 ORDER BY id", [batch])).rows;
+  await pg.setup.query("BEGIN");
+  try {
+    // 여러 성공 사건의 조회 이력만 합성한다. 변경 전이 및 DB guard 검증은 별도 작업이다.
+    await pg.setup.query("SET LOCAL session_replication_role=replica");
+    const times = (await pg.setup.query(`SELECT date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul' AS midnight, transaction_timestamp() AS now`)).rows[0];
+    const elapsed = times.now.getTime() - times.midnight.getTime();
+    const first = new Date(times.midnight.getTime() + Math.floor(elapsed / 4));
+    const middle = new Date(times.midnight.getTime() + Math.floor(elapsed / 2));
+    const second = new Date(times.midnight.getTime() + Math.floor(elapsed * 3 / 4));
+    const attempt = (await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'합성','합성',gen_random_uuid()::text,'webhook',$3) RETURNING id", [owner.sellerId, batch, first])).rows[0].id;
+    const event = (await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-06','전송중','전달됨',1,'system',$3,'합성',gen_random_uuid()) RETURNING id", [owner.sellerId, batch, first])).rows[0].id;
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-06','전송중','전달됨',2,'system',$3,'합성',gen_random_uuid())", [owner.sellerId, batch, second]);
+    await pg.setup.query("UPDATE purchase_orders SET state='전달됨',frozen_at=$2::timestamptz-interval '1 minute',delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [batch, first, attempt, event]);
+    await pg.setup.query("UPDATE po_lines SET ended_at=$2 WHERE id=$1", [lines[0].id, middle]);
+    await pg.setup.query("UPDATE po_lines SET ended_at=$2::timestamptz-interval '1 second' WHERE id=$1", [lines[1].id, first]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json(); expect(summary.pendingDispatch).toMatchObject({ state: "known", sentTodayOrderCount: 2 });
+  await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [lines[2].id]);
+  const page = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(page.status, await page.clone().text()).toBe(200);
+  const pageData = await page.json(); expect(pageData.pendingDispatch.sentTodayOrderCount).toBe(2);
+  expect(pageData.items).toHaveLength(1); expect(pageData.items[0]).toMatchObject({ id: batch, group: "sent_today", includedOrderCount: 2 });
+});
+
+it("한국 자정 직전·자정·다음 날 예정 차수를 실제 HTTP에서 구분한다", async () => {
+  const owner = await pg.owner("한국 날짜 경계 판매자"), data = await seedReadProvider(pg, owner);
+  const yesterday = await seedTodayDispatch(pg, owner, data), today = await seedTodayDispatch(pg, owner, data), tomorrow = await seedTodayDispatch(pg, owner, data);
+  for (const [batch, offset] of [[yesterday.batch, "-1 microsecond"], [today.batch, "0 seconds"], [tomorrow.batch, "1 day"]] as const) {
+    await pg.setup.query("UPDATE purchase_orders SET scheduled_at=(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+$2::interval WHERE id=$1", [batch, offset]);
+  }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json(); expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 2, pendingOrderCount: 2, overdueBatchCount: 1 });
+  const page = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token); expect(page.status, await page.clone().text()).toBe(200);
+  const rows = (await page.json()).items;
+  expect(rows.map((row: { group: string }) => row.group)).toEqual(["overdue", "today", "future"]);
+});
+
+it("스냅샷 뒤 기록된 과거 시각 성공 사건은 기존 페이지의 보낸 수를 바꾸지 않는다", async () => {
+  const owner = await pg.owner("늦게 기록된 사건 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const response = await http.get("/home/summary", owner.token); expect(response.status).toBe(200);
+  const first = await response.json(); expect(first.pendingDispatch.sentTodayOrderCount).toBe(0);
+  await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica");
+  try {
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'batch',$2,'TRN-PO-06','전송중','전달됨',1,'system',transaction_timestamp()-interval '1 second','합성',gen_random_uuid())", [owner.sellerId, batch]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const after = await http.get(`/home/summary?homeSnapshot=${first.snapshot}`, owner.token); expect(after.status, await after.clone().text()).toBe(200);
+  expect((await after.json()).pendingDispatch).toEqual(first.pendingDispatch);
+});
+
+it("판매처 주문 수집이 실패해도 내부 발주를 세고 마지막 수집 시각을 스냅샷에 고정한다", async () => {
+  const owner = await pg.owner("수집 실패 발주 판매자"), data = await seedReadProvider(pg, owner, 2);
+  await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE sales_sources SET retired_at=NULL WHERE seller_id=$1 AND kind='toss'", [owner.sellerId]);
+  const remoteSource = (await pg.setup.query("SELECT sales_source_id FROM channel_connections WHERE id=$1", [owner.channelId])).rows[0].sales_source_id;
+  const scope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [owner.sellerId, owner.channelId])).rows[0].id;
+  const checkpoint = (await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_observed_at,last_complete_until,window_to) VALUES($1,$2,'order.collect',transaction_timestamp()-interval '2 hours',transaction_timestamp(),transaction_timestamp()-interval '3 hours',transaction_timestamp()-interval '3 hours') RETURNING id,last_success_at", [owner.sellerId, scope])).rows[0];
+  const secondSource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label) VALUES($1,$2,'toss','두 번째')", [secondSource, owner.sellerId]);
+  const secondConnection = (await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결') RETURNING id", [owner.sellerId, secondSource, randomUUID()])).rows[0].id;
+  const secondScope = (await pg.setup.query("INSERT INTO execution_scopes(seller_id,connection_id) VALUES($1,$2) RETURNING id", [owner.sellerId, secondConnection])).rows[0].id;
+  await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_observed_at) VALUES($1,$2,'order.collect',transaction_timestamp()-interval '1 hour',transaction_timestamp())", [owner.sellerId, secondScope]);
+  const temporarySource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label,retired_at) VALUES($1,$2,'toss','임시 원천',clock_timestamp())", [temporarySource, owner.sellerId]);
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const summary = await response.json();
+  expect(summary.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 2 });
+  expect(summary.pendingDispatch.failedSources.map((source: { sourceId: string }) => source.sourceId)).toEqual([remoteSource, secondSource].sort());
+  expect(summary.pendingDispatch.failedSources.find((source: { sourceId: string }) => source.sourceId === remoteSource)).toEqual({ sourceId: remoteSource, sourceName: "합성 경로", lastCollectedAt: checkpoint.last_success_at.toISOString() });
+  await pg.setup.query("UPDATE collection_checkpoints SET last_success_at=last_success_at+interval '1 minute' WHERE id=$1", [checkpoint.id]);
+  const schema = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+  ajv.addSchema({ ...schema, $id: "https://sellerorder.invalid/r310-http", $schema: "https://json-schema.org/draft/2020-12/schema" });
+  const validate = ajv.compile({ $ref: "https://sellerorder.invalid/r310-http#/components/schemas/HomeSummary" });
+  for (const label of ["바뀐 판매처 이름", "가".repeat(201), ""]) {
+    await pg.setup.query("UPDATE sales_sources SET label=$2 WHERE id=$1", [remoteSource, label]);
+    const after = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token); expect(after.status, await after.clone().text()).toBe(200);
+    const value = await after.json(); expect(validate(value), JSON.stringify(validate.errors)).toBe(true);
+    expect(value.pendingDispatch).toEqual({ ...summary.pendingDispatch,
+      failedSources: summary.pendingDispatch.failedSources.map((source: { sourceId: string }) => source.sourceId === remoteSource ? { ...source, sourceName: label } : source) });
+  }
+
+  // 같은 연결/체크포인트를 서로 다른 판매처로 바꾸면 ID와 수집 시각의
+  // 결합이 변하므로 이름만 변경한 경우와 달리 이전 snapshot을 거부한다.
+  async function swapSources(first: string, second: string) {
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [owner.channelId, temporarySource]);
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [secondConnection, first]);
+      await pg.setup.query("UPDATE channel_connections SET sales_source_id=$2 WHERE id=$1", [owner.channelId, second]);
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  }
+  await swapSources(remoteSource, secondSource);
+  const swapped = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(swapped.status).toBe(400); expect(await swapped.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  await swapSources(secondSource, remoteSource);
+
+  // 기존 네 coverage 상태가 같은데도 수집 근거 없는 새 판매처가 추가되면
+  // failedSources의 null 여부가 바뀌므로 기존 홈 snapshot은 범위 불일치다.
+  const newSource = randomUUID();
+  await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label) VALUES($1,$2,'toss','새 판매처')", [newSource, owner.sellerId]);
+  await pg.setup.query("INSERT INTO channel_connections(seller_id,sales_source_id,provider,external_account_id,credential_generation,state) VALUES($1,$2,'toss',$3,1,'미연결')", [owner.sellerId, newSource, randomUUID()]);
+  const invalid = await http.get(`/home/summary?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(invalid.status).toBe(400); expect(await invalid.json()).toMatchObject({ code: "INVALID_CURSOR" });
+  const fresh = await http.get("/home/summary", owner.token); expect(fresh.status).toBe(200);
+  const refreshed = await fresh.json(); expect(refreshed.snapshot).not.toBe(summary.snapshot);
+  expect(refreshed.pendingDispatch).toMatchObject({ state: "known", pendingBatchCount: 1, failedSources: null });
+});

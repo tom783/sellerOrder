@@ -207,7 +207,7 @@ describe("100개 초과 전체 집합·KST 오늘 차수", () => {
       for (const order of included) products.add(order.productId);
     }
     expect(counts).toEqual({ toSend: 63, sent: 62 });
-    expect(counts.toSend + counts.sent).toBe(summary.todayDispatch.total);
+    expect(counts.toSend + counts.sent).toBe(summary.pendingDispatch.pendingOrderCount! + summary.pendingDispatch.sentTodayOrderCount!);
     expect(products.size).toBe(125);
     for (const id of ["excluded", "moved", "yesterday", "tomorrow", "canceled", "other"]) expect(products.has(id)).toBe(false);
     expect(kstDate("2026-12-15T14:59:59Z")).toBe("2026-12-15");
@@ -217,15 +217,12 @@ describe("100개 초과 전체 집합·KST 오늘 차수", () => {
     const first = dispatchPage(), last = dispatchPage(100);
     check("HomeDispatchPage", first); check("HomeDispatchPage", last);
     expect([...first.items, ...last.items]).toHaveLength(125);
-    expect(first.todayDispatch).toEqual(summary.todayDispatch);
-    expect(last.todayDispatch).toEqual(first.todayDispatch);
-    expect(first.items[0]!.batch.lines).toHaveLength(0);
-    expect(first.items[0]!.batch.includedCount).toBe(2);
+    expect(first.pendingDispatch).toEqual(summary.pendingDispatch);
+    expect(last.pendingDispatch).toEqual(first.pendingDispatch);
     expect(first.items[0]!.includedOrderCount).toBe(1);
-    const retry = { ...first.items[1]!, batch: { ...first.items[1]!.batch, state: "전달실패" as const } };
-    check("HomeDispatchRow", retry);
-    expect(retry.deliveryState).toBe("sent");
-    expect(retry.batch.deliveredAt).not.toBeNull();
+    expect(first.items[0]!.productPreview?.products[0]?.orderCount).toBe(1);
+    expect(first.items[1]!.group).toBe("sent_today");
+    expect(first.items[1]!.deliveredAt).not.toBeNull();
   });
 });
 
@@ -234,7 +231,7 @@ describe("관측 상태와 schema 경계", () => {
     check("HomeSummary", summary); check("HomeSummary", zeroSummary); check("HomeSummary", partialSummary);
     check("HomeSummary", { ...partialSummary, taskCoverage: "uncollected" });
     const stale = structuredClone(summary);
-    for (const count of [stale.urgent, stale.remainingTodos, stale.unrelatedUrgent, stale.unrelatedRemaining, ...Object.values(stale.remainingByCategory), stale.todayDispatch]) count.stale = true;
+    for (const count of [stale.urgent, stale.remainingTodos, stale.unrelatedUrgent, stale.unrelatedRemaining, ...Object.values(stale.remainingByCategory)]) count.stale = true;
     check("HomeSummary", stale);
     expect(stale.urgent.asOf).toBe(asOf);
     expect(zeroSummary.urgent.value).toBe(0);
@@ -281,13 +278,13 @@ function productMock() {
     const memberIds = query.homeFilter === "today_dispatch"
       ? new Set(todayRows().flatMap(row => row.orders.filter(order => order.included && !order.moved).map(order => order.productId)))
       : new Set(normalized.filter(row => row.urgent === (query.homeFilter === "urgent")).flatMap(row => row.products.map(product => product.productId)));
-    const rows = allProducts.filter(row => memberIds.has(row.id) && (!q || row.name.toLowerCase().includes(q)) && (!query.salesChannel || row.salesChannels.includes(query.salesChannel))).sort((a, b) => expectedProductIds.indexOf(a.id) - expectedProductIds.indexOf(b.id));
+    const rows = allProducts.filter(row => memberIds.has(row.id) && (!q || row.name.toLowerCase().includes(q)) && (!query.salesChannel || row.salesChannels.includes(query.salesChannel))).sort((a, b) => query.homeFilter === "today_dispatch" ? scalar(a.name, b.name) || scalar(a.id, b.id) : expectedProductIds.indexOf(a.id) - expectedProductIds.indexOf(b.id));
     const offset = cursor?.offset ?? 0, limit = query.limit ?? 50;
     const hasMore = offset + limit < rows.length;
     const nextCursor = hasMore ? `opaque-page-${++serial}` : null;
     if (nextCursor) cursors.set(nextCursor, { scope, offset: offset + limit, snapshot: token });
-    const items = rows.slice(offset, offset + limit).map(row => ({ ...row, revenue: { ...row.revenue, asOf: readAt, salesAmount: { amount: currentAmount, currency: "KRW" as const }, period: query.from ? { ...row.revenue.period, from: query.from, to: query.to! } : row.revenue.period } }));
-    const page = { ...productPage(query.homeFilter!), asOf: readAt, items, nextCursor, hasMore };
+    const items = rows.slice(offset, offset + limit).map(row => ({ ...row, ...(query.homeFilter === "today_dispatch" ? { pendingDispatch: { group: "today" as const, pendingOrderCount: 1, automaticOrderCount: 0, archived: false } } : {}), revenue: { ...row.revenue, asOf: readAt, salesAmount: { amount: currentAmount, currency: "KRW" as const }, period: query.from ? { ...row.revenue.period, from: query.from, to: query.to! } : row.revenue.period } }));
+    const page = { ...productPage(query.homeFilter!), asOf: readAt, items, nextCursor, hasMore, ...(query.homeFilter === "today_dispatch" ? { dispatchGroups: { overdue: true, today: !hasMore, automatic: !hasMore } } : {}) };
     page.homeSelection = { ...page.homeSelection!, snapshot: token, asOf: initialAsOf, date: kstDate(initialAsOf), total: { ...known(rows.length), asOf: initialAsOf } };
     return { status: 200, page };
   };
@@ -329,7 +326,7 @@ describe("검색+단일 조건+cursor 계약 mock", () => {
     check("ProductPage", first.page);
     const last = read({ ...query, q: "사과", cursor: first.page!.nextCursor! });
     check("ProductPage", last.page);
-    expect([...first.page!.items, ...last.page!.items].map(row => row.id)).toEqual(expectedProductIds);
+    expect([...first.page!.items, ...last.page!.items].map(row => row.id)).toEqual(homeFilter === "today_dispatch" ? [...expectedProductIds].sort(scalar) : expectedProductIds);
     expect(first.page!.homeSelection!.total.value).toBe(125);
     expect(first.page!.connectionSummary).toEqual(connectionSummary);
     expect(last.page!.asOf).toBe(first.page!.asOf);

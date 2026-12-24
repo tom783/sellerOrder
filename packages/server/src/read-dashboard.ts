@@ -6,13 +6,18 @@ import { observed, safeInteger, type S } from "./read-model.ts";
 import { kstPeriod, type ReadQuery } from "./read-request.ts";
 import { ApiError } from "./problem.ts";
 
+/** Map only documented phase-one routes; unknown stored values are never guessed. */
+export function batchChannel(value: string | null): S["Batch"]["channel"] {
+  return value === "trade_link" || value === "manual" || value === "self" ? value : "unknown";
+}
+
 /** The legacy dashboard keeps exception-ID counts, independently of HomeTask grouping. */
 export class DashboardReader {
   readonly source: ReadSourceRepository;
   readonly home: HomeReadRepository;
   constructor(source = new ReadSourceRepository(), home = new HomeReadRepository()) { this.source = source; this.home = home; }
   async get(context: TenantContext, query: ReadQuery): Promise<S["Dashboard"]> {
-    const facts = await this.source.load(context), home = await this.home.load(context, facts);
+    const facts = await this.source.load(context), home = await this.home.load(context, facts, true);
     const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
     const revenue = (await this.source.revenue(context, facts, period)).get("seller")!;
     const urgent = facts.exceptions.filter(isUrgent), other = facts.exceptions.filter(e => !isUrgent(e));
@@ -43,8 +48,11 @@ export class DashboardReader {
   today(facts: SourceFacts, home: HomeFacts): S["TodayDispatchCounts"] {
     const date = new Date(Date.parse(facts.asOf) + 9 * 3_600_000).toISOString().slice(0, 10), coverage = facts.coverage.dispatches;
     if (coverage.state !== "complete") return { date, state: "uncollected", total: null, toSend: null, sent: null, asOf: null, stale: true };
-    const sent = home.items.filter(i => home.dispatches.find(b => b.id === i.batch_id)!.delivered_at !== null).length;
-    return { date, state: "known", total: home.items.length, toSend: home.items.length - sent, sent, asOf: coverage.asOf!, stale: coverage.stale };
+    const population = home.legacy ?? home;
+    const today = population.dispatches.filter(b => b.state !== "취소됨" && new Date(b.scheduled_at.getTime() + 9 * 3_600_000).toISOString().slice(0, 10) === date);
+    const ids = new Set(today.map(b => b.id)), sentIds = new Set(today.filter(b => b.delivered_at !== null).map(b => b.id));
+    const items = population.items.filter(item => ids.has(item.batch_id)), sent = items.filter(item => sentIds.has(item.batch_id)).length;
+    return { date, state: "known", total: items.length, toSend: items.length - sent, sent, asOf: coverage.asOf!, stale: coverage.stale };
   }
 
   async exceptions(context: TenantContext, facts: SourceFacts, ids: string[]): Promise<S["Exception"][]> {
@@ -73,7 +81,7 @@ export class DashboardReader {
     const exclusions = await context.tx.selectFrom("po_exclusions").select(["batch_id", "order_item_id", "reason"]).where("batch_id", "in", ids).execute();
     const evidence = await context.tx.selectFrom("delivery_attempts").select(["id", "confirmation_kind"]).where("batch_id", "in", ids).execute();
     return batches.map(b => ({ id: b.id, revision: safeInteger(b.mutation_revision), supplierId: b.supplier_id, supplierName: b.supplier_name,
-      scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: b.channel_snapshot as S["Batch"]["channel"], includedCount: lines.filter(l => l.batch_id === b.id).length,
+      scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: batchChannel(b.channel_snapshot), includedCount: lines.filter(l => l.batch_id === b.id).length,
       excludedCount: exclusions.filter(e => e.batch_id === b.id).length, lines: lines.filter(l => l.batch_id === b.id).map(l => ({ orderItemId: l.order_item_id, productId: l.product_id,
         salesOptionId: l.sale_option_id, productName: l.product_snapshot, optionName: l.option_snapshot, quantity: l.quantity, included: true, exclusionReason: null, revision: safeInteger(b.mutation_revision) })),
       confirmationDueAt: iso(b.confirmation_due_at), deliveredAt: iso(b.delivered_at), confirmedAt: iso(b.confirmed_at), lockedAt: iso(b.locked_at), expiresAt: iso(b.expires_at),
