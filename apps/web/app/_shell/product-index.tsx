@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { HomeFilter, IndexPage, IndexProduct, ReadFailure } from "./api.ts";
 import { ReadStatus } from "./read-status.tsx";
 import type { ReadState } from "./use-api-read.ts";
 import { normalizeSearch } from "./api.ts";
 import { homeFilters } from "./home-api.ts";
 import { RevenueSummary, periodLabel, observationLabel } from "./read-format.tsx";
+import { useSearchDraft } from "./search-draft.tsx";
 
 export function ProductPhoto({ url, detail = false }: { url: string | null; detail?: boolean }) {
   return <span className={`product-photo${detail ? " product-photo-detail" : ""}`} aria-hidden="true">{url ? <img src={url} alt="" /> : <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10" stroke="currentColor" strokeWidth="1.5" /></svg>}</span>;
@@ -24,15 +25,23 @@ export function ProductIndexRow({ product, selected, href }: { product: IndexPro
   </Link>;
 }
 
-export function ProductSearch({ query, onSearch }: { query: string; onSearch: (value: string) => void }) {
-  const [draft, setDraft] = useState(query);
+function ProductSearch({ onSearch }: { onSearch: (value: string) => void }) {
+  const { draft, setDraft } = useSearchDraft();
   const [error, setError] = useState("");
-  useEffect(() => setDraft(query), [query]);
   return <form className="product-search" role="search" aria-label="상품명 검색" onSubmit={(event: FormEvent) => { event.preventDefault(); const value = normalizeSearch(draft); if (Array.from(value).length > 200) { setError("검색어는 200자 이내로 입력해 주세요."); return; } if (draft && !value) { setError("검색어에 공백만 넣을 수 없습니다."); return; } setError(""); onSearch(value); }}>
     <input aria-label="상품명 검색" type="search" maxLength={200} placeholder="상품명 검색" aria-invalid={Boolean(error)} value={draft} onChange={event => setDraft(event.target.value)} />
     <button type="submit">검색</button>
     {error && <p role="alert">{error}</p>}
   </form>;
+}
+
+/** 할 일 표시줄과 상품 목록이 함께 쓰는 틀. 같은 자리에서 내용만 바꾸면 검색 입력칸이 그대로 남아 초점과 글자 조합이 끊기지 않는다. */
+export function IndexFrame({ label, title, hidden, onSearch, children }: { label: string; title: string; hidden?: boolean; onSearch: (value: string) => void; children: ReactNode }) {
+  return <section className="product-index" hidden={hidden} aria-label={label}>
+    <div className="index-heading"><h2>{title}</h2></div>
+    <div className="index-search"><ProductSearch onSearch={onSearch} /></div>
+    {children}
+  </section>;
 }
 
 export type ProductIndexProps = {
@@ -42,16 +51,18 @@ export type ProductIndexProps = {
   onConnections: (snapshot: string) => void; notice: string;
   homeFilter?: HomeFilter | null; onClearFilter?: () => void; onUnrelated?: () => void;
 };
+export const productFrame = (props: ProductIndexProps) => ({ label: "상품 목록", title: "제품", hidden: !props.visible, onSearch: props.onSearch });
 export function ProductIndex(props: ProductIndexProps) {
+  return <IndexFrame {...productFrame(props)}><ProductIndexContent {...props} /></IndexFrame>;
+}
+export function ProductIndexContent(props: ProductIndexProps) {
   const scroll = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   useEffect(() => {
     if (props.visible && scroll.current) scroll.current.scrollTop = positions.current.get(`${props.query}|${props.homeFilter ?? ""}`) ?? 0;
   }, [props.visible, props.query, props.homeFilter, props.state.status]);
   const items = props.state.status === "ready" ? props.state.data.items : [];
-  return <section className="product-index" hidden={!props.visible} aria-label="상품 목록">
-    <div className="index-heading"><h2>제품</h2></div>
-    <div className="index-search"><ProductSearch query={props.query} onSearch={props.onSearch} /></div>
+  return <>
     {props.state.status === "ready" && <div className="index-summary">
       {props.state.data.connectionSummary ? <button type="button" aria-label={`연결 필요 ${props.state.data.connectionSummary.totalCount}개`} aria-describedby="connection-summary-time" onClick={() => props.onConnections(props.state.status === "ready" ? props.state.data.connectionSummary!.snapshot : "")}>연결 필요 {props.state.data.connectionSummary.totalCount}개<span id="connection-summary-time"> · <time dateTime={props.state.data.connectionSummary.asOf}>{observationLabel(props.state.data.connectionSummary.asOf)}</time> 기준</span></button> : <p>연결 필요 수 미지원</p>}
       {props.state.data.workSort && items.every(item => item.workSortRevenue) ? <p>정렬 30일 · {periodLabel(props.state.data.workSort.period)}</p> : <p>작업 우선 정렬 정보 미지원</p>}
@@ -72,5 +83,5 @@ export function ProductIndex(props: ProductIndexProps) {
         {props.pageStatus.error && <ReadStatus label="다음 상품" error={props.pageStatus.error} onRetry={props.pageStatus.error.restartList ? props.onRetry : props.onLoadMore} />}
       </>}
     </div>
-  </section>;
+  </>;
 }

@@ -48,6 +48,11 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
     try { return await (url.pathname === "/v1/products" ? api().listProducts(request) : api().listConnectionRows(request)); }
     catch (error) { return problemResponse(error); }
   }
+  const product = /^\/v1\/products\/([^/]+)$/.exec(url.pathname);
+  if (request.method === "GET" && product) {
+    try { return await api().getProduct(request, decodeURIComponent(product[1]!)); }
+    catch (error) { return problemResponse(error instanceof URIError ? new ApiError("BAD_REQUEST") : error); }
+  }
   const homeProductDispatches = /^\/v1\/home\/products\/([^/]+)\/dispatches$/.exec(url.pathname);
   if (request.method === "GET" && homeProductDispatches) {
     try { return await api().listHomeProductDispatches(request, decodeURIComponent(homeProductDispatches[1]!)); }
