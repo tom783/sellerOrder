@@ -55,7 +55,10 @@ export class ReadProvider {
   }
 
   async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.summary(context, facts, query, home); }
-  async listHomeTasks(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.tasks(context, facts, query, home); }
+  async listHomeTasks(context: TenantContext, query: ReadQuery) {
+    const { facts, home } = await this.current(context);
+    return query.view === "rows" ? this.homePages.taskRows(context, facts, query, home) : this.homePages.tasks(context, facts, query, home);
+  }
   async listHomeDispatches(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.dispatches(context, facts, query, home); }
   async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, (await this.current(context)).facts, query); }
 

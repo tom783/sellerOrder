@@ -10,6 +10,8 @@ import type { DashboardReader } from "./read-dashboard.ts";
 import { HomeReadModel } from "./home-read-model.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
 import { ApiError } from "./problem.ts";
+import { homeTaskGroup } from "./home-task-group.ts";
+import { foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
 const reasons: Record<string, string> = {
@@ -20,6 +22,10 @@ const reasons: Record<string, string> = {
   supplier_resolution: "품절 상품의 발주를 확인해 주세요.", tracking_input: "송장을 확인해 주세요.",
   tracking_confirmation: "송장 반영을 확인해 주세요.", canceled_shipment: "취소된 주문의 출고를 확인해 주세요.",
   collection_retry: "수집 지연을 확인해 주세요.", job_confirmation: "판매처 작업의 사람 확인이 필요합니다.",
+  mapping_missing_fields: "상품의 발주 정보를 확인해 주세요.", order_preparation: "상품의 발주 준비를 확인해 주세요.",
+  supplier_item_name_missing: "공급처 품목명을 확인해 주세요.", supply_connection_removed: "공급 상품 연결을 확인해 주세요.",
+  supply_product_reconfirmation: "공급 상품 연결을 다시 확인해 주세요.", inventory_out_of_stock: "재고 품절을 확인해 주세요.",
+  inventory_low_stock: "안전재고를 확인해 주세요.", inventory_discrepancy: "재고 불일치를 확인해 주세요.", inventory_reconfirmation: "재고를 다시 확인해 주세요.",
 };
 
 /** Public projections consume the common authorized source and persisted snapshots. */
@@ -34,7 +40,13 @@ export class HomeReader {
   }
 
   async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection) {
-    const rows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
+    const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
+    const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
+      || row.target_kind === "mapping_group" && row.listing_source_id === null);
+    const omitted = new Set(unclassified.map(row => row.id));
+    const rows = storedRows.filter(row => !omitted.has(row.id));
+    if (unclassified.length) console.warn(JSON.stringify({ event: "home_unclassified_snapshot_tasks", count: unclassified.length,
+      evidence: unclassified.map(row => ({ taskId: row.id, action: reasons[row.action_key] ? row.action_key : "unknown" })) }));
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const listingIds = [...new Set(rows.filter(row => row.target_kind === "mapping_group").flatMap(row => row.listing_ids))];
     const orderItems = listingIds.length ? await context.tx.selectFrom("order_items").select(["id", "listing_id"])
@@ -44,7 +56,6 @@ export class HomeReader {
     const claimIds = [...new Set(rows.flatMap(row => row.target_kind === "claim" && row.target_id ? [row.target_id] : []))];
     const claims = claimIds.length ? await context.tx.selectFrom("claims").select(["id", "order_item_id"])
       .where(sql<boolean>`id = any(${claimIds}::uuid[])`).execute() : [];
-    const listingById = new Map(facts.listings.map(l => [l.id, l]));
     const productById = new Map(products.map(p => [p.product_id, p]));
     const exceptionById = new Map(facts.exceptions.map(e => [e.id, e]));
     const targetsByException = new Map<string, typeof facts.targets>();
@@ -53,12 +64,10 @@ export class HomeReader {
     const project = (row: Task): S["HomeTask"] => {
       const target: S["HomeTaskTarget"] = { kind: row.target_kind === "mapping_group" ? "listing_connection" : ["collection_scope", "operation_scope"].includes(row.target_kind) ? "connection" : row.target_kind as S["HomeTaskTarget"]["kind"], id: row.target_id, salesSourceId: null, listingIdentity: null };
       if (row.target_kind === "mapping_group") {
-        const listing = listingById.get(row.listing_ids[0]!);
-        if (!listing) throw new ApiError("INVALID_CURSOR");
-        target.salesSourceId = listing.sales_source_id;
-        target.listingIdentity = listing.external_product_id === null
-          ? { kind: "product_name", externalProductId: null, productNameRaw: listing.product_name_raw, optionText: listing.option_text_raw }
-          : { kind: "external_product_id", externalProductId: listing.external_product_id, productNameRaw: null, optionText: listing.option_text_raw };
+        target.salesSourceId = row.listing_source_id;
+        target.listingIdentity = row.listing_external_product_id === null
+          ? { kind: "product_name", externalProductId: null, productNameRaw: row.listing_product_name, optionText: row.option_name! }
+          : { kind: "external_product_id", externalProductId: row.listing_external_product_id, productNameRaw: null, optionText: row.option_name! };
       }
       if (row.target_kind === "collection_scope") target.scope = { kind: "read", readKind: row.operation_kind as S["CollectionDelayScope"]["readKind"] };
       if (row.target_kind === "operation_scope") target.scope = { kind: "job", jobKind: row.operation_kind as S["Job"]["kind"] };
@@ -70,8 +79,9 @@ export class HomeReader {
       if (row.target_kind === "batch" && row.action_key === "send_batch") for (const line of includedByBatch.get(row.target_id!) ?? []) affected.add(line.order_item_id);
       else if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      const group = homeTaskGroup(row);
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
-        ...(row.action_key === "send_batch" ? { group: "pending_dispatch" as const } : {}),
+        ...(group ? { group } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
         state: row.urgent ? "긴급" : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" : evidence.some(e => e.state === "담당중") ? "담당중" : "열림",
         dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
@@ -105,8 +115,9 @@ export class HomeReader {
       .innerJoin("sales_sources as source", "source.id", "connection.sales_source_id")
       .select(["source.id as sourceId", "source.label as sourceName", "c.last_success_at as lastCollectedAt"])
       .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).orderBy("source.id").execute();
-    const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
-    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row) }));
+    const rawTaskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
+    const taskCoverage: Coverage = unclassified.length ? { ...rawTaskCoverage, state: "partial", stale: true } : rawTaskCoverage;
+    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined }));
     const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root), failedSources: facts.failedOrderSourceUnknown ? null : failedSources.map(source => ({ ...source, lastCollectedAt: source.lastCollectedAt?.toISOString() ?? null })), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
@@ -120,7 +131,7 @@ export class HomeReader {
             productName: item.product_id ? productById.get(item.product_id)?.product_name ?? null : null, included: true, moved: false })) };
       }) });
     // Persisted positions, not mutable display state, govern every subsequent page.
-    return { model, tasks: projected };
+    return { model, tasks: projected, products };
   }
 
   async summary(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeSummary"]> {
@@ -132,9 +143,40 @@ export class HomeReader {
     const filter = query.filter!, scope = query.scope ?? "all", category = query.category ?? null;
     const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
     const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
-    const coverage = await this.coverage(context, selection, "tasks");
+    const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items: visible.map(r => r.task), hasMore,
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visible.at(-1)!.position) : null };
+  }
+  async taskRows(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskRowPage"]> {
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection);
+    const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
+    const workPeriod = { ...kstPeriod(model.input.asOf), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
+    const productFacts = products.map(product => ({ id: product.product_id, name: product.product_name,
+      revenue: restoredRevenue(product.work_revenue, workPeriod, model.input.asOf).salesAmount }));
+    const ordinary: HomeRowFact[] = tasks.flatMap(({ task, unlinkedName }) => task.group && task.group !== "pending_dispatch"
+      ? [{ task, group: task.group, unlinkedName }] : []);
+    const projected = projectHomeTaskRows(selection.token, ordinary, productFacts, query.filter!, query.q);
+    const dispatchById = new Map(model.dispatches.map(value => [value.row.id, value]));
+    const productById = new Map(productFacts.map(value => [value.id, value]));
+    const dispatchFacts = tasks.flatMap(({ task }) => {
+      if (task.group !== "pending_dispatch" || !task.target.id) return [];
+      const dispatch = dispatchById.get(task.target.id);
+      if (!dispatch || !["overdue", "today"].includes(dispatch.row.group)) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      const matches = !query.q || dispatch.productIds.some(id => productById.get(id)?.name.normalize("NFC").toLowerCase().includes(query.q!));
+      return matches ? [{ dispatch: dispatch.row, urgent: task.urgent, searchMatched: !!query.q }] : [];
+    });
+    const folded = foldHomeDispatchRows(dispatchFacts, query.filter!, coverage.state === "complete", query.expandDispatch ?? false, query.selectedBatchId);
+    const dispatchRows: S["HomeTaskRow"][] = folded.rows.map(({ dispatch, urgent }) => ({ id: dispatch.id, kind: "dispatch", group: "pending_dispatch",
+      displayName: dispatch.supplierName, representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent, sortRevenue: null, dispatch }));
+    const firstGroup = projected.rows.filter(row => row.group === "shipping_deadline"), rest = projected.rows.filter(row => row.group !== "shipping_deadline");
+    const all = [...firstGroup, ...dispatchRows, ...rest], total = projected.rows.length + (folded.total ?? folded.rows.length);
+    const page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
+    const counts: S["HomeTaskGroupCounts"] = {};
+    for (const [group, count] of Object.entries(projected.counts)) Object.assign(counts, { [group]: observed(count, coverage) });
+    if (folded.total) counts.pending_dispatch = observed(folded.total, coverage);
+    return { view: "rows", snapshot: selection.token, asOf: model.input.asOf, filter: query.filter!, coverage: coverage.state, total: observed(total, coverage),
+      groupCounts: coverage.state === "complete" ? counts : null, dispatchFold: folded.fold, items: visible, hasMore,
+      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async dispatches(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeDispatchPage"]> {
     const selection = await this.snapshots.select(context, facts, query, home), { model } = await this.model(context, facts, selection);

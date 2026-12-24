@@ -15,7 +15,8 @@ import { ReadProvider } from "../src/read-provider.ts";
 import { readQuery, type ReadQuery } from "../src/read-request.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
 import { inTenant } from "../src/transaction.ts";
-import { homeSummarySchema, homeTaskPageSchema, homeDispatchPageSchema, homeProductSalesPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+import { homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, homeDispatchPageSchema, homeProductSalesPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+import { columns, publish } from "../../db/scripts/supplier-template-test.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 let owner: Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>, data: Awaited<ReturnType<typeof seedReadProvider>>;
@@ -30,7 +31,7 @@ beforeAll(async () => {
   item = (await pg.setup.query("SELECT i.id FROM order_items i JOIN po_lines l ON l.order_item_id=i.id WHERE i.sale_option_id=$1 LIMIT 1", [data.optionIds[0]])).rows[0].id;
   const run = (await pg.setup.query("SELECT id FROM fulfillment_runs WHERE order_item_id=$1", [item])).rows[0].id;
   // Multiple missing cells/evidence are one processing action on the same order item.
-  for (const [domain, id, urgent] of [["order_item", item, true], ["fulfillment", run, false]] as const) await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing',$2,$3,'발주',$4,'열림')", [owner.sellerId, domain, id, urgent]);
+  for (const [domain, id, urgent] of [["order_item", item, true], ["fulfillment", run, false]] as const) await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,due_at,state) VALUES($1,'template_required_missing',$2,$3,'발주',$4,CASE WHEN $4 THEN clock_timestamp() ELSE NULL END,'열림')", [owner.sellerId, domain, id, urgent]);
   await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'home-unlinked','external-home','연결 전 합성 판매','','발견됨')", [owner.sellerId, data.sourceId]);
   http = await readProviderHttp(pg);
 });
@@ -53,7 +54,7 @@ async function expire(token: string, seconds: number) {
 }
 
 async function seedExceptionSnapshotCase() {
-  const isolated = await pg.owner("페이지 간 예외 해결 판매자");
+  const isolated = await pg.owner(`페이지 간 예외 해결 판매자 ${randomUUID()}`);
   const seeded = await seedReadProvider(pg, isolated, 2);
   const orderItems: { id: string }[] = (await pg.setup.query("SELECT id FROM order_items WHERE seller_id=$1 ORDER BY id", [isolated.sellerId])).rows;
   expect(orderItems).toHaveLength(2);
@@ -77,6 +78,57 @@ async function resolveSnapshotException(sellerId: string, userId: string, taskId
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("공급처 품목명과 주문 칸 누락은 각각 옵션별·주문별로 센다", async () => {
+    const isolated = await pg.owner("필수 칸 종류 판매자"), seeded = await seedReadProvider(pg, isolated, 3);
+    const batch = await seedTodayDispatch(pg, isolated, seeded);
+    const lines: { order_item_id: string; sale_option_id: string }[] = (await pg.setup.query("SELECT l.order_item_id,i.sale_option_id FROM po_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.batch_id=$1", [batch.batch])).rows;
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [isolated.sellerId, isolated.userId]);
+      const specs = columns(); specs[3] = { ...specs[3]!, binding: "recipient_name" };
+      const version = await publish(pg.setup, batch.supplier, undefined, specs);
+      for (let index = 0; index < 3; index++) {
+        const item = lines.find(line => line.sale_option_id === seeded.optionIds[index])!.order_item_id;
+        const exclusion = (await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'양식 필수 칸 비어 있음',clock_timestamp()) RETURNING id", [isolated.sellerId, batch.batch, item])).rows[0].id;
+        const exception = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing','order_item',$2,'발주',false,'열림') RETURNING id", [isolated.sellerId, item])).rows[0].id;
+        await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [isolated.sellerId, exception, item]);
+        for (const position of index === 0 ? [1] : index === 1 ? [4] : [1, 4]) await pg.setup.query("INSERT INTO po_exclusion_template_columns(seller_id,exclusion_id,batch_id,supplier_id,template_version_id,exception_id,column_position) VALUES($1,$2,$3,$4,$5,$6,$7)", [isolated.sellerId, exclusion, batch.batch, batch.supplier, version, exception, position]);
+      }
+      await pg.setup.query("COMMIT");
+    } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+    const result = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(result.coverage).toBe("complete");
+    const supplierTasks = result.items.filter(task => task.processingAction === "supplier_item_name_missing");
+    const orderTasks = result.items.filter(task => task.processingAction === "template_input");
+    expect(supplierTasks).toHaveLength(2); expect(orderTasks).toHaveLength(2);
+    expect(new Set(supplierTasks.map(task => task.target.id))).toEqual(new Set([seeded.optionIds[0], seeded.optionIds[2]]));
+    expect(supplierTasks.every(task => task.target.kind === "sale_option" && task.group === "connection_inventory")).toBe(true);
+    expect(orderTasks.every(task => task.target.kind === "order_item" && task.group === "other")).toBe(true);
+  });
+  it("스냅샷에 미지 action이 있으면 확인한 줄만 주고 확인 상태는 실패다", async () => {
+    const isolated = await seedExceptionSnapshotCase();
+    const reads = new ReadProvider(), load = reads.home.load.bind(reads.home);
+    reads.home.load = async (...args) => {
+      const result = await load(...args);
+      result.tasks[0]!.action = "unknown_action";
+      return result;
+    };
+    const probe = await readProviderHttp(pg, reads);
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const summaryResponse = await probe.get("/home/summary", isolated.token);
+      expect(summaryResponse.status).toBe(200);
+      const value = await summaryResponse.json();
+      expect(value).toMatchObject({ taskCheckState: "failed", taskCoverage: "partial", urgent: { state: "uncollected", value: null }, remainingTodos: { state: "uncollected", value: null } });
+      const taskResponse = await probe.get(`/home/tasks?homeSnapshot=${value.snapshot}`, isolated.token);
+      expect(taskResponse.status).toBe(200);
+      const tasks = await taskResponse.json();
+      expect(tasks.coverage).toBe("partial"); expect(tasks.total.value).toBeNull();
+      expect(tasks.items).toHaveLength(1); expect(tasks.items[0].processingAction).toBe("template_input");
+      expect(JSON.stringify(warnings.mock.calls)).not.toContain("가 합성 상품");
+    } finally { warnings.mockRestore(); await probe.close(); }
+  });
   it("예외 해결 후에도 기존 snapshot의 처리 줄은 유지하고 새 snapshot에서는 제외한다", async () => {
     const isolated = await seedExceptionSnapshotCase();
     const first = await body<S["HomeTaskPage"]>("/home/tasks?limit=1", isolated.token);
@@ -90,7 +142,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const fresh = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
     expect(fresh.items).toHaveLength(1);
   });
-  it.skip("R345 표시줄 첫 페이지 뒤 근거를 해결해도 같은 snapshot의 뒤 페이지와 묶음 건수는 고정된다", async () => {
+  it("R345 표시줄 첫 페이지 뒤 근거를 해결해도 같은 snapshot의 뒤 페이지와 묶음 건수는 고정된다", async () => {
     const isolated = await seedExceptionSnapshotCase();
     const first = await body<S["HomeTaskRowPage"]>("/home/tasks?view=rows&limit=1", isolated.token);
     expect(first.hasMore).toBe(true); expect(first.nextCursor).toBeTruthy();
@@ -107,6 +159,34 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect(after.groupCounts).toEqual(first.groupCounts); expect(after.total).toEqual(first.total);
     const fresh = await body<S["HomeTaskRowPage"]>("/home/tasks?view=rows", isolated.token);
     expect(fresh.total.value).toBe(first.total.value! - 1);
+  });
+  it("표시줄 HTTP의 실제 cursor·묶음 수·선택별 건수와 조건 결합을 지킨다", async () => {
+    const s = await summary();
+    const base = `/home/tasks?view=rows&homeSnapshot=${s.snapshot}&limit=1`;
+    const first = await body<S["HomeTaskRowPage"]>(base);
+    expect(first.hasMore).toBe(true); expect(first.nextCursor).toBeTruthy();
+    const pages = [first];
+    while (pages.at(-1)!.hasMore) {
+      const next = await body<S["HomeTaskRowPage"]>(`${base}&cursor=${pages.at(-1)!.nextCursor}&expandDispatch=false`);
+      expect(next.groupCounts).toEqual(first.groupCounts); expect(next.total).toEqual(first.total);
+      pages.push(next);
+    }
+    for (const page of pages) expect(homeTaskRowPageSchema.safeParse(page).success).toBe(true);
+    const items = pages.flatMap(page => page.items), folded = first.dispatchFold?.foldedBatchCount ?? 0;
+    expect(items.reduce((sum, row) => sum + row.taskCount, 0) + folded + s.unrelatedUrgent.value! + s.unrelatedRemaining.value!)
+      .toBe(s.urgent.value! + s.remainingTodos.value!);
+    expect(Object.values(first.groupCounts!).reduce((sum, count) => sum + count!.value!, 0)).toBe(items.reduce((sum, row) => sum + row.taskCount, 0) + folded);
+    const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&limit=1`);
+    for (const path of [`${base}&cursor=${tasks.nextCursor}`, `/home/tasks?cursor=${first.nextCursor}`,
+      `${base}&cursor=${first.nextCursor}&q=가`, `${base}&cursor=${first.nextCursor}&filter=urgent`,
+      `${base}&cursor=${first.nextCursor}&expandDispatch=true`, `${base}&cursor=${first.nextCursor}&selectedBatchId=${randomUUID()}`]) {
+      const response = await get(path); expect(response.status).toBe(400); expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    }
+    await expire(first.nextCursor!, -1);
+    const expired = await get(`${base}&cursor=${first.nextCursor}`);
+    expect(expired.status).toBe(410); expect(await expired.json()).toMatchObject({ code: "CURSOR_EXPIRED" });
+    const mismatch = await get(`${base}&cursor=${first.nextCursor}&expandDispatch=true`);
+    expect(mismatch.status).toBe(400); expect(await mismatch.json()).toMatchObject({ code: "INVALID_CURSOR" });
   });
   it("R341 기존에 발급한 처리 줄 커서와 표시줄 커서의 요청 지문을 같은 PG 잠금 경로에서 구분한다", async () => {
     const s = await summary();

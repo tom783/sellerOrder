@@ -4,6 +4,7 @@ import type { TenantContext } from "./transaction.ts";
 import { category, isUrgent, type SourceFacts } from "./read-source.ts";
 import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
 import { pendingDispatchUrgentAt } from "./home-task-rows.ts";
+import { homeTaskGroup } from "./home-task-group.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
@@ -102,13 +103,30 @@ export class HomeReadRepository {
     const mappingsByListing = new Map<string, typeof facts.mappings>();
     for (const mapping of facts.mappings) { const rows = mappingsByListing.get(mapping.listing_id) ?? []; rows.push(mapping); mappingsByListing.set(mapping.listing_id, rows); }
     const matchingItems = new Set(runs.filter(r => r.state === "매칭필요" && r.ended_at === null).map(r => r.order_item_id));
+    const matchingOptions = new Set([...matchingItems].flatMap(id => {
+      const item = itemById.get(id); if (!item) return [];
+      return item.listing_id ? (mappingsByListing.get(item.listing_id) ?? []).map(mapping => mapping.sale_option_id)
+        : item.sale_option_id ? [item.sale_option_id] : [];
+    }));
+    const templateIds = facts.exceptions.filter(e => e.kind === "template_required_missing" && e.cause_domain === "order_item").map(e => e.id);
+    const templateColumns = templateIds.length ? (await sql<{ exception_id: string; supplier_name: boolean; order_field: boolean }>`
+      select c.exception_id, bool_or(spec->>'binding'='supplier_item_name') as supplier_name,
+        bool_or(spec->>'binding'<>'supplier_item_name') as order_field
+      from po_exclusion_template_columns c
+      join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id
+      cross join lateral jsonb_array_elements(v.column_specs) spec
+      where c.seller_id=${context.sellerId}::uuid and c.exception_id=any(${templateIds}::uuid[])
+        and (spec->>'position')::int=c.column_position
+      group by c.exception_id`.execute(tx)).rows : [];
+    const templateByException = new Map(templateColumns.map(row => [row.exception_id, row]));
     const exceptionIndex = new Map(facts.exceptions.map((e, index) => [e.id, index]));
     const evidenceByListing = new Map<string, Set<number>>();
     const addEvidence = (listing: string, index: number) => { const indexes = evidenceByListing.get(listing) ?? new Set<number>(); indexes.add(index); evidenceByListing.set(listing, indexes); };
     for (const [index, e] of facts.exceptions.entries()) if (e.cause_domain === "listing") addEvidence(e.cause_id, index);
     for (const target of facts.targets) {
       const index = exceptionIndex.get(target.exception_id), item = target.order_item_id ? itemById.get(target.order_item_id) : undefined;
-      if (index !== undefined && item?.listing_id && matchingItems.has(item.id)) addEvidence(item.listing_id, index);
+      if (index !== undefined && facts.exceptions[index]!.category !== "클레임" && facts.exceptions[index]!.kind !== "template_required_missing"
+        && item?.listing_id && matchingItems.has(item.id)) addEvidence(item.listing_id, index);
     }
     const mappedExceptions = new Set<string>();
     for (const [key, members] of groups) {
@@ -146,6 +164,14 @@ export class HomeReadRepository {
       const base = { category: cat!, urgent: isUrgent(e), dueAt: e.due_at, exceptions: [e.id], listings: [] as string[], jobs: [] as string[], operation: null };
       const fail = (missing: string) => gaps.push({ exceptionId: e.id, kind: e.kind, causeDomain: e.cause_domain, missing });
       if (!cat) { fail("공개 category 대응"); continue; }
+      const columns = templateByException.get(e.id);
+      if (columns?.supplier_name) {
+        const item = itemById.get(e.cause_id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
+        if (!option || option.retired_at !== null || !productIdSet.has(option.product_id)) fail("공급처 품목명의 주문 옵션 근거");
+        else if (!matchingOptions.has(option.id)) add({ ...base, action: "supplier_item_name_missing", kind: "sale_option", target: option.id,
+          relation: "product", products: [option.product_id] });
+        if (!columns.order_field) continue;
+      }
       let batch = e.cause_domain === "batch" ? batchById.get(e.cause_id) : undefined;
       const job = e.cause_domain === "job" ? jobById.get(e.cause_id) : undefined;
       if (job?.kind === "supplier.upload") { const input = inputByJob.get(job.id); batch = input?.batch_id ? batchById.get(input.batch_id) : undefined; }
@@ -244,6 +270,10 @@ export class HomeReadRepository {
         selected.add(key);
       }
       legacy = { dispatches: legacyDispatches, items: legacyItems };
+    }
+    for (const task of tasks.values()) if (homeTaskGroup({ relation: task.relation, category: task.category, action_key: task.action,
+      derived_on_read: task.derivedOnRead ?? false, urgent: task.urgent, due_at: task.dueAt }) === undefined) {
+      gaps.push({ exceptionId: task.exceptions[0] ?? task.target ?? task.listings[0] ?? "", kind: task.action, causeDomain: task.kind, missing: "snapshot 묶음 분류" });
     }
     return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included };

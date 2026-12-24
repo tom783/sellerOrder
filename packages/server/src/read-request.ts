@@ -20,7 +20,7 @@ const fields: Record<ReadOperation, readonly string[]> = {
   listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
   getDashboard: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
-  listHomeTasks: ["filter", "scope", "category", "view", "homeSnapshot", "cursor", "limit"],
+  listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
 };
@@ -67,12 +67,21 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     }
   }
   if (operation === "listHomeTasks") {
-    // Do not expose the rows view until its complete snapshot projection is wired.
     const view = params.get("view");
-    if (view !== null && view !== "tasks") throw new ApiError("BAD_REQUEST");
-    if (view === "tasks") result.view = view;
+    if (view !== null && view !== "tasks" && view !== "rows") throw new ApiError("BAD_REQUEST");
+    result.view = view ?? "tasks";
     result.filter ??= "all";
-    result.scope ??= "all";
+    if (result.view === "rows") {
+      if (params.has("scope") || params.has("category")) throw new ApiError("BAD_REQUEST");
+      const expand = params.get("expandDispatch");
+      if (expand !== null && expand !== "true" && expand !== "false") throw new ApiError("BAD_REQUEST");
+      result.expandDispatch = expand === "true";
+      const selected = params.get("selectedBatchId");
+      if (selected !== null) { if (!uuid.test(selected)) throw new ApiError("BAD_REQUEST"); result.selectedBatchId = selected.toLowerCase(); }
+    } else {
+      if (q !== null || params.has("expandDispatch") || params.has("selectedBatchId")) throw new ApiError("BAD_REQUEST");
+      result.scope ??= "all";
+    }
   }
   if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
   return result;
