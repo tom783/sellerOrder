@@ -3360,6 +3360,9 @@ DECLARE s uuid; batches uuid[]; runs uuid[]; BEGIN
   IF ROW(NEW.seller_id,NEW.order_item_id,NEW.batch_id,NEW.fulfillment_id,NEW.line_id) IS NOT DISTINCT FROM ROW(OLD.seller_id,OLD.order_item_id,OLD.batch_id,OLD.fulfillment_id,OLD.line_id) THEN RETURN NULL; END IF;
   s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; runs:=ARRAY[OLD.fulfillment_id,NEW.fulfillment_id];
  END IF;
+ -- FK는 commit 때 본다. 아직 없는 차수로 먼저 옮기면 자체 출고인지 모르는 채 지나가고, 그 뒤 같은 id로 자체 출고 차수가 생긴다.
+ IF TG_OP<>'DELETE' AND NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id) THEN
+  RAISE EXCEPTION '배정할 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
  -- z_mutation_propagate가 상품주문을 잠근 뒤에 돈다. 같은 주문의 이행 전이와 서로 기다린다.
  IF NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self') THEN RETURN NULL; END IF;
  -- 출고가 진행 중이 아닌 상태의 목록이다. 상태가 새로 생기면 여기에 넣기 전까지 거부한다.
@@ -3411,9 +3414,9 @@ DECLARE pair text; self_batch boolean; listed boolean; item uuid; run uuid; run_
   -- 전이 이름이 아니라 도착 상태로 가른다. 나중에 생기는 전이도 여기를 지난다.
   IF NEW.state NOT IN ('발주전송됨','공급사확인') THEN RETURN NULL; END IF;
  END IF;
- -- 지금 이행이 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다.
+ -- 지금 이행이 배정된 차수로 가른다. 공급처의 지금 종류와 지난 차수는 보지 않는다. FK는 commit 때 보므로 줄이 아직 없는 배정도 있다.
  SELECT p.channel_snapshot='self',l.ended_at,CASE WHEN p.channel_snapshot='self' AND p.frozen_at IS NOT NULL AND p.state='확인완료' THEN public.so_self_line_kept(a.seller_id,a.line_id) ELSE false END INTO self_batch,line_ended,listed
-  FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id JOIN public.po_lines l ON l.seller_id=a.seller_id AND l.id=a.line_id
+  FROM public.po_assignments a JOIN public.purchase_orders p ON p.seller_id=a.seller_id AND p.id=a.batch_id LEFT JOIN public.po_lines l ON l.seller_id=a.seller_id AND l.id=a.line_id
   WHERE a.seller_id=NEW.seller_id AND a.order_item_id=item AND a.fulfillment_id=run;
  -- 배정이 없으면 이 이행이 들었던 차수를 본다. 자체 출고가 있으면 목록에 오르지 않은 자체 출고 주문이다.
  IF self_batch IS NULL THEN SELECT bool_or(p.channel_snapshot='self') INTO self_batch FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run; END IF;

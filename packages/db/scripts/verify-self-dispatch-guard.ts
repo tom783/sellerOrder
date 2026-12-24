@@ -45,7 +45,7 @@ try {
   }
   const steps = async (client: pg.Client, key: string, ...list: string[]) => { for (const x of list) await move(client, key, `TRN-${x}`); };
   const supplier = (client: pg.Client, kind: string, who: Who = a) => insert(client, "suppliers", { seller_id: who.seller, name: "합성 공급처", kind, contact_ref: "합성 참조", delivery_channel: "manual", send_mode: "review", confirmation_due_rule: "합성" });
-  const addLine = (client: pg.Client, to: { batch: string; supplier: string }, item: string, run: string, who: Who = a) => insert(client, "po_lines", { seller_id: who.seller, batch_id: to.batch, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: to.supplier });
+  const addLine = (client: pg.Client, to: { batch: string; supplier: string }, item: string, run: string, who: Who = a, more: Row = {}) => insert(client, "po_lines", { ...more, seller_id: who.seller, batch_id: to.batch, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: to.supplier });
   async function order(client: pg.Client, to: { batch: string; supplier: string }, more: { assign?: boolean; option?: string; who?: Who } = {}) {
     const who = more.who ?? a, own = { seller_id: who.seller };
     const item = await insert(client, "order_items", { ...own, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: more.option ?? who.option, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
@@ -206,6 +206,17 @@ try {
     else if (kind === "확정 뒤 끝남") await deny(label, ended, arrange, ["so_self_dispatch_guard", "AND line_ended IS NOT NULL THEN", "AND false THEN"]);
     else { await begin(); refused(await attempt(app, await arrange(app)), notListed, label); await app.query("ROLLBACK"); await begin(db); await without(["so_self_line_kept", "(l.ended_at IS NULL OR p.frozen_at IS NULL OR l.ended_at>p.frozen_at)", "true"]); refused(await attempt(db, await arrange(db)), ended, `${label}: 줄 종료를 보는 조건은 둘이다`); await db.query("ROLLBACK"); denied++; }
   }
+  // FK는 commit 때 본다. 줄보다 먼저 넣은 배정도 그 차수로 가른다(R290).
+  const lateLine = (t: string): Arrange => async c => {
+    const x = await dispatch(c, "manual", { assign: false }), owner = await supplier(c, "self"), batch = await open(c, "self", owner), line = id(); await flush(c); await insert(c, "po_assignments", { ...s, order_item_id: x.item, fulfillment_id: x.run, batch_id: batch, line_id: line });
+    return async () => { await steps(c, t.startsWith("CAN") ? await claim(c, x.item) : x.run, t); await addLine(c, { batch, supplier: owner }, x.item, x.run, a, { id: line }); await flush(c); };
+  };
+  const lineJoin: Change = ["so_self_dispatch_guard", "LEFT JOIN public.po_lines l", "JOIN public.po_lines l"];
+  await deny("배정, TRN-ORD-08, 줄의 순서", noSend, lateLine("ORD-08"), lineJoin);
+  // 배정이 없는 이행은 들었던 차수 가운데 하나라도 자체 출고면 자체 출고로 본다.
+  const mixed: Arrange = async c => { const x = await dispatch(c, "manual", { assign: false }), n = await dispatch(c, "self"); await addLine(c, n, x.item, x.run); return () => steps(c, x.run, "ORD-08"); };
+  await deny("배정 없이 외부 줄과 self 줄이 있는 TRN-ORD-08", noSend, mixed, ["so_self_dispatch_guard", "SELECT bool_or(p.channel_snapshot='self')", "SELECT bool_and(p.channel_snapshot='self')"]);
+  await deny("규칙이 없던 때 확정 없이 확인완료가 된 self의 TRN-ORD-37", notListed, async () => { const x = await dispatch(db, "self"); await legacy("UPDATE purchase_orders SET state='확인완료' WHERE id=$1", [x.batch]); return () => steps(db, x.run, "ORD-37"); }, ["so_self_dispatch_guard", "AND p.frozen_at IS NOT NULL AND p.state='확인완료' THEN public", "AND p.state='확인완료' THEN public"], db);
   // 이미 오른 주문의 되돌림은 그 뒤에 줄이 끝났어도 된다.
   for (const path of [["ORD-13", "ORD-38"], ["ORD-13", "ORD-14", "ORD-39"]]) await allow(`줄이 끝난 뒤 ${path.at(-1)}`, async c => { const x = await shipping(c); await steps(c, x.run, ...path.slice(0, -1)); await endLine(c, x.line); await steps(c, x.run, path.at(-1)!); });
   // TRN-ORD-40(T277-144가 더한다)을 이 transaction의 전이 표 사본에만 넣는다. 전이 이름을 몰라도 도착 상태로 막는지 본다.
@@ -227,9 +238,14 @@ try {
   const shipped = async (c: pg.Client) => { const x = await shipping(c); await steps(c, x.run, "ORD-11", "ORD-20"); const last = [...rules.values()].find(r => r.domain === "fulfillment" && r.from_state === "송장반영중" && r.to_state === "발송처리완료"); assert(last); await move(c, x.run, last.transition_id!); await endRun(c, x.run); return x; };
   for (const t of ["CAN-03", "CAN-20", "CAN-23"]) for (const [label, make] of [["목록에 오른", shipping], ["목록 전", ready], ["이행중단으로 끝난", stopped], ["발송처리완료로 끝난", shipped]] as const) await deny(`${label} self TRN-${t}`, wrongCancel, cancelled(make, t), cancelRule);
   await deny("끝난 이행을 보지 않는 변이", wrongCancel, cancelled(stopped, "CAN-03"), ["so_self_dispatch_guard", "WHERE f.seller_id=NEW.seller_id AND f.order_item_id=item\n", "WHERE f.seller_id=NEW.seller_id AND f.order_item_id=item AND f.ended_at IS NULL\n"]);
+  for (const t of ["CAN-03", "CAN-20", "CAN-23"]) {
+    await deny(`배정이 없는 self 주문의 TRN-${t}`, wrongCancel, cancelled(c => dispatch(c, "self", { assign: false }), t), ["so_self_dispatch_guard", "IF self_batch IS NULL THEN SELECT", "IF self_batch IS NULL AND TG_TABLE_NAME<>'claims' THEN SELECT"]);
+    await deny(`배정, TRN-${t}, 줄의 순서`, wrongCancel, lateLine(t), lineJoin);
+  }
   await allow("공급사확인 TRN-CAN-28", async c => (await cancelled(shipping, "CAN-28")(c))()); await allow("출고중지요청 TRN-CAN-28", async c => (await cancelled(async z => { const x = await shipping(z); await steps(z, x.run, "ORD-13"); return x; }, "CAN-28")(c))());
   const runRule: Change = ["so_self_dispatch_guard", " OR run_state NOT IN ('공급사확인','출고중지요청') THEN", " THEN"];
   await deny("송장수령 TRN-CAN-28", wrongShip, cancelled(async c => { const x = await shipping(c); await steps(c, x.run, "ORD-11"); return x; }, "CAN-28"), runRule); await deny("목록 차수의 발주대기 TRN-CAN-28", wrongShip, cancelled(async c => { const x = await ready(c); await list(c, x.batch); return x; }, "CAN-28"), runRule); await deny("끝난 이행 TRN-CAN-28", wrongShip, cancelled(stopped, "CAN-28"), runRule);
+  for (const path of [["ORD-17"], ["ORD-13", "ORD-14"]]) await deny(`${path.length > 1 ? "출고중지됨" : "품절"} 뒤 TRN-CAN-28`, wrongShip, cancelled(async c => { const x = await shipping(c); await steps(c, x.run, ...path); return x; }, "CAN-28"), runRule);
   // 새 이행이 생겼는데 배정은 옛 이행의 것이다. 지금 이행은 어느 목록에도 없다.
   await deny("옛 이행의 배정만 남은 TRN-CAN-28", wrongShip, async () => { const x = await stopped(db); await insert(db, "fulfillment_runs", { ...s, order_item_id: x.item, supplier_id: x.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); const k = await claim(db, x.item); await legacy("UPDATE fulfillment_runs SET state='공급사확인' WHERE order_item_id=$1 AND ended_at IS NULL", [x.item]); return () => steps(db, k, "CAN-28"); }, ["so_self_dispatch_guard", " AND a.order_item_id=item AND a.fulfillment_id=run;", " AND a.order_item_id=item;"], db);
   await deny("외부 주문 TRN-CAN-28", wrongShip, cancelled(async c => { const x = await sent(c); await steps(c, x.run, "ORD-09"); return x; }, "CAN-28"), ["so_self_dispatch_guard", "IF listed IS NOT TRUE OR run_state", "IF run_state"]);
@@ -245,6 +261,20 @@ try {
   await deny("self 배정 삭제(DELETE+INSERT의 앞)", busy, async c => { const x = await shipping(c); return () => drop(c, x); }, busyRule, db);
   await deny("외부 배정을 지우고 self에 추가", busy, async c => { const x = await sent(c), n = await next(c, x, "self", "목록"); await drop(c, x); return () => add(c, x, n); }, busyRule, db);
   await deny("배정이 없던 진행 중 주문을 self에 추가", busy, async c => { const x = await dispatch(c, "manual", { assign: false }); await steps(c, x.run, "ORD-08"); const n = await next(c, x, "self", "목록"); return () => add(c, x, n); }, busyRule);
+  // 상태마다 외부에서 self로 옮겨 본다. 허용 목록의 여덟만 되고 나머지는 모두 거부다.
+  const idle = ["신규", "매칭필요", "발주대기", "발주보류", "공급사불가", "발송처리완료", "이행중단", "수취인가림"], states = [...new Set([...rules.values()].filter(r => r.domain === "fulfillment").flatMap(r => [r.from_state!, r.to_state!]))]; assert.equal(states.length, 16);
+  // 상태만 적은 행이라 종결 근거를 보는 지연 trigger는 돌리지 않는다. 이 규칙은 즉시 판정한다.
+  for (const state of states) { const at: Arrange = async c => { const x = await dispatch(c, "manual"), n = await next(c, x, "self", "열림"); await legacy("UPDATE fulfillment_runs SET state=$2 WHERE id=$1", [x.run, state]); return () => reassign(c, x, n); }; if (idle.includes(state)) { await begin(db); const go = await at(db); assert.equal((await outcome(go())).error, undefined, `${state} 주문을 self로`); await db.query("ROLLBACK"); allowed++; } else await deny(`${state} 주문을 self로`, busy, at, busyRule, db); }
+  for (const path of [["ORD-11", "ORD-22"], ["ORD-11", "ORD-20", "ORD-25"]]) await deny(`self 이행 ${path.at(-1)}(${path.length > 2 ? "반영확인필요" : "송장오류"})에서 옮김`, busy, async c => { const x = await shipping(c), n = await next(c, x, "manual"); await steps(c, x.run, ...path); return () => reassign(c, x, n); }, busyRule);
+  // 배정을 아직 없는 차수로 먼저 옮기고 그 id로 self 차수를 만드는 순서(R290). 외부 차수로 만들 때도 같다.
+  const noBatch = "배정할 차수가 먼저 있어야 함", batchFirst: Change = ["so_self_assignment_guard", "IF TG_OP<>'DELETE' AND NOT EXISTS(", "IF false AND NOT EXISTS("];
+  for (const how of ["UPDATE", "INSERT"] as const) for (const channel of ["self", "manual"]) await deny(`없는 차수로 배정 ${how} 뒤 그 id로 ${channel} 차수`, noBatch, async c => {
+    const x = await dispatch(c, "manual", { assign: how === "UPDATE" }); await steps(c, x.run, "ORD-08"); const owner = await supplier(c, channel === "self" ? "self" : "supplier"), batch = id(), line = id(); await flush(c);
+    return async () => {
+      if (how === "UPDATE") await c.query("UPDATE po_assignments SET batch_id=$2,line_id=$3 WHERE order_item_id=$1", [x.item, batch, line]); else await insert(c, "po_assignments", { ...s, order_item_id: x.item, fulfillment_id: x.run, batch_id: batch, line_id: line });
+      await open(c, channel, owner, { id: batch }); await addLine(c, { batch, supplier: owner }, x.item, x.run, a, { id: line }); if (channel === "self") { await steps(c, batch, "PO-01"); await list(c, batch); await steps(c, x.run, "ORD-09"); } await flush(c);
+    };
+  }, batchFirst);
   // 앱 역할에는 DELETE 권한이 없다. 권한이 생겨도 규칙이 남는다.
   await begin(); const plain = await shipping(app); refused(await attempt(app, () => drop(app, plain)), "permission denied", "앱의 배정 삭제", "42501"); await app.query("COMMIT");
   await db.query("BEGIN; GRANT DELETE ON po_assignments TO sellerorder_app; SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); refused(await attempt(db, () => drop(db, plain)), busy, "권한을 받은 앱의 배정 삭제"); await db.query("ROLLBACK");
@@ -254,6 +284,11 @@ try {
   async function legacyEvents(c: pg.Client, run: string) { assert.equal(c, db); await legacy("UPDATE state_events SET transaction_id='3' WHERE fulfillment_id=$1", [run]); }
   const normal: [string, (c: pg.Client) => Promise<unknown>][] = [
     ["품절 → 발주대기 → 대체 공급처", async c => { const x = await shipping(c), n = await next(c, x, "manual"); await steps(c, x.run, "ORD-17", "ORD-18"); await reassign(c, x, n); await steps(c, x.run, "ORD-08"); }],
+    ["교환 재발송 이행을 다음 자체 출고 차수로", async c => {
+      const x = await shipping(c); await steps(c, x.run, "ORD-11", "ORD-20", "ORD-24"); await endRun(c, x.run); const k = await insert(c, "claims", { ...s, order_item_id: x.item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: new Date(), return_state: "접수감지" });
+      const run = await insert(c, "fulfillment_runs", { ...s, order_item_id: x.item, supplier_id: x.supplier, kind: "replacement", replacement_claim_id: k, prior_run_id: x.run, option_snapshot: {}, components_snapshot: [], state: "신규" }); await steps(c, run, "ORD-01"); const n = await dispatch(c, "self"), line = await addLine(c, n, x.item, run);
+      await c.query("UPDATE po_assignments SET batch_id=$2,line_id=$3,fulfillment_id=$4 WHERE order_item_id=$1", [x.item, n.batch, line, run]); await steps(c, n.batch, "PO-01"); await list(c, n.batch); await steps(c, run, "ORD-37", "ORD-11");
+    }],
     ["품절 → 대체 공급처 → 발주대기", async c => { const x = await shipping(c), n = await next(c, x, "manual"); await steps(c, x.run, "ORD-17"); await reassign(c, x, n); await steps(c, x.run, "ORD-18", "ORD-08"); }],
     ["서버 시계가 늦어 사건 시각이 확정보다 앞선 대체 공급처", async c => { const x = await ready(c), n = await next(c, x, "manual"); await list(c, x.batch); await move(c, x.run, "TRN-ORD-37", {}, { occurred_at: new Date(Date.now() - 3600000) }); await steps(c, x.run, "ORD-17", "ORD-18"); await reassign(c, x, n); }],
     ["외부 품절 → 자체 출고", async c => { const x = await sent(c), n = await next(c, x, "self", "열림"); await steps(c, x.run, "ORD-09", "ORD-17", "ORD-18"); await reassign(c, x, n); await steps(c, n.batch, "PO-01"); await list(c, n.batch); await steps(c, x.run, "ORD-37"); }],
@@ -265,6 +300,11 @@ try {
     ["같은 값으로 고침", async c => { const x = await shipping(c); await c.query("UPDATE po_assignments SET batch_id=batch_id WHERE order_item_id=$1", [x.item]); }],
   ];
   for (const [label, run] of normal) await allow(label, run);
+  // 실제 업무처럼 단계마다 commit한다. 차수가 목록이 된 뒤와 주문이 오른 뒤가 서로 다른 transaction이다.
+  const commit = async (run: () => Promise<unknown>) => { await begin(); await run(); await app.query("COMMIT"); };
+  await begin(); const slow = await ready(app), later = await next(app, slow, "manual"); await app.query("COMMIT"); await commit(() => list(app, slow.batch));
+  await begin(); refused(await attempt(app, () => reassign(app, slow, later)), between, "PO-30만 commit한 뒤의 이동"); await app.query("ROLLBACK");
+  for (const t of ["ORD-37", "ORD-17", "ORD-18"]) await commit(() => steps(app, slow.run, t)); await commit(() => endLine(app, slow.line)); await commit(() => reassign(app, slow, later)); await commit(() => steps(app, slow.run, "ORD-08")); allowed++;
   done("SG06 배정 이동·삭제·추가로 판정을 바꾸는 길 거부, 대체 공급처와 이월은 그대로");
 
   // SG07: 확정한 뒤에는 목록의 기록을 고치지 않는다. 확정은 앞선 줄 종료보다 이르지 않다.
@@ -282,6 +322,7 @@ try {
   await deny("상태 없이 먼저 이르게 확정", lateFreeze, async c => { const x = await ready(c); await endLine(c, x.line); return () => freezeAt(c, x, "clock_timestamp()-interval '1 minute'"); }, freezeRule);
   await allow("같은 시각의 확정은 먼저 끝난 것", async c => { const x = await ready(c); await endLine(c, x.line, "now()"); await freezeAt(c, x, "now()"); await steps(c, x.batch, "PO-30"); refused(await attempt(c, () => steps(c, x.run, "ORD-37")), notListed, "같은 시각에 끝난 줄"); });
   await allow("외부 차수의 제외·줄 종료·확정 시각은 전과 같음", async c => { const x = await dispatch(c, "manual"); await endLine(c, x.line); await freezeAt(c, x, "now()-interval '1 minute'"); await endLine(c, x.line, "NULL"); await endLine(c, x.line, "now()-interval '1 hour'"); await exclude(c, x); });
+  await allow("외부 차수는 끝난 줄보다 이른 확정과 상태를 한 문장에", async c => { const x = await dispatch(c, "manual"); await steps(c, x.batch, "PO-01"); await endLine(c, x.line); await move(c, x.batch, "TRN-PO-03", { frozen_at: new Date(Date.now() - 60000) }); });
   await allow("확정 전 자체 출고의 제외와 줄 종료", async c => { const x = await ready(c); await exclude(c, x); await c.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE batch_id=$1", [x.batch, a.user]); await endLine(c, x.line); await endLine(c, x.line, "NULL"); });
   await allow("확정 뒤 살아 있던 줄의 종료", async c => { const x = await shipping(c); await endLine(c, x.line); });
   done("SG07 확정한 자체 출고 차수의 제외 기록과 끝난 줄 고정, 확정 시각은 앞선 줄 종료보다 이르지 않음");

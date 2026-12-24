@@ -392,7 +392,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-05 | fulfillment_runs.state | 발주대기 → 발주보류 | 클레임 감지(정기 수집 또는 전송 직전 재확인). BR-004 열린 클레임 있음, BR-005 전송 직전 재확인 결과 포함. 재발송 건은 자기 교환 클레임이 열려 있는 것만으로는 보류하지 않고 그 교환이 "클레임 확인 필요"일 때 보류(§19.29.7) | 2절 CAS/허용전이·tenant + po_exclusions 사유·미전송 assignment 해제 |
 | TRN-ORD-06 | fulfillment_runs.state | 발주보류 → 발주대기 | 클레임 종료(고객 철회·거부 확정). BR-004 열린 클레임 없음. 재발송 건은 그 교환의 "클레임 확인 필요"가 교환 승인으로 돌아와 닫힌 때만(§19.29.7) | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-07 | fulfillment_runs.state | 발주보류 → 이행중단 | 판매처에서 취소 완료 확인. 판매처 상태가 취소 완료 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
-| TRN-ORD-08 | fulfillment_runs.state | 발주대기 → 발주전송됨 | 발주 차수 전달됨(BEH-PO). BR-005 전송 직전 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 차수 freeze·전달 증거가 확정된 포함 행만 |
+| TRN-ORD-08 | fulfillment_runs.state | 발주대기 → 발주전송됨 | 발주 차수 전달됨(BEH-PO). BR-005 전송 직전 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·차수 freeze·전달 증거가 확정된 포함 행만 |
 | TRN-ORD-09 | fulfillment_runs.state | 발주전송됨 → 공급사확인 | 포털에서 발주 확인(또는 판매자가 “공급사 확인 받음” 표시). 확인 주체와 시각 기록 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-10 | fulfillment_runs.state | 발주전송됨 → 송장수령 | 확인 없이 송장 회신(포털 입력·회신 파일·메일). 상품주문과 송장 연결 성공 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-11 | fulfillment_runs.state | 공급사확인 → 송장수령 | 송장 입력. 상품주문과 송장 연결 성공 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
@@ -474,7 +474,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | --- | --- | --- | --- | --- |
 | TRN-CAN-01 | claims.cancel_state | 감지됨 → 취소완료 | 판매처 상태가 이미 취소 완료(고객 즉시 취소). 판매처 상태=취소 완료 AND 발주 전송 전 | 2절 CAS/허용전이·tenant + 판매처 취소 원 상태·closed_at·이행중단(매칭필요는 ORD34, 발주보류는 ORD07)·assignment 제외 |
 | TRN-CAN-02 | claims.cancel_state | 감지됨 → 판매처처리가능 | 아직 발주 전송 전. BR-004 이행 축을 발주보류로 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-04 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 출고 중지 확인. 공급사 회신 기록 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-05 | claims.cancel_state | 출고확인중 → 출고됨 | 이미 출고(송장 함께 회신). 송장 입력 필수 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-06 | claims.cancel_state | 출고확인중 → 판매자확인필요 | 공급사 응답 기한 초과. BR-014 판매처 클레임 처리 기한을 고려한 기한. 판매처에서 이미 취소 완료된 건(토스쇼핑 상품준비중 즉시 취소)은 클레임 처리 기한이 없으므로 DEC-017의 판매처 발송 기한 당일 15시를 긴급 기준으로 쓴다(공급처가 당일 출고하기 전 확인) | 2절 CAS/허용전이·tenant + 응답 기한, 취소완료로 claim 기한 없으면 발송기한 당일15시 urgent_at |
@@ -485,10 +485,10 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-CAN-17 | claims.cancel_state | 감지됨 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-18 | claims.cancel_state | 판매처처리가능 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + closed_at·assignment 다음 차수, 전송 뒤 재출고 경로는 별도 |
 | TRN-CAN-19 | claims.cancel_state | 출고확인중 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-21 | claims.cancel_state | 출고확인중 → 취소완료 | 출고 중지 확인. 판매처 상태가 이미 취소 완료(판매처 쓰기 불필요) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-22 | claims.cancel_state | 출고됨 → 출고후취소확인 | 반송·회수를 직접 처리했다고 표시. BR-012 판매처 상태가 이미 취소 완료라 거부 불가, 판매자만 표시 | 2절 CAS/허용전이·tenant + 대표의 반송/회수 처리 사실·loss_risk 기록, 판매처 쓰기 없음 |
-| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
+| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
 | TRN-CAN-24 | claims.cancel_state | 판매자전달대기 → 출고확인중 | 공유 창으로 보낸 뒤 “보냈어요”. DEC-030 보낸 방은 시스템이 알 수 없어 판매자 표시로 기록 | 2절 CAS/허용전이·tenant + seller 표시 actor/시각·delivery_attempt, 방 자동 관측 없음 |
 | TRN-CAN-25 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 공급처가 카톡으로 “중지함” 답 — 판매자가 기록. DEC-030 카톡 엑셀 공유 공급처. 공급처 답은 카톡으로 와 판매자만 볼 수 있음 | 2절 CAS/허용전이·tenant + supplier_replies.source=seller_recorded·표시 주체 |
 | TRN-CAN-26 | claims.cancel_state | 출고확인중 → 출고됨 | 공급처가 카톡으로 “이미 출고” 답 — 판매자가 기록하고 송장 입력. DEC-030 송장 입력 필수 | 2절 CAS/허용전이·tenant + seller_recorded reply·shipment 필수·이행 송장수령 |
@@ -5417,11 +5417,13 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | 취소 TRN-CAN-03·20·23 | 거부. 목록에 오르기 전과 이행이 끝난 뒤도 같다 | 가르지 않음 |
 | 취소 TRN-CAN-29·30과 나머지 | 가르지 않음 | 가르지 않음 |
 | 배정(`po_assignments`) 추가·이동·삭제 | 옛 차수나 새 차수가 `self`면, 이행이 신규·매칭필요·발주대기·발주보류·공급사불가·발송처리완료·이행중단·수취인가림일 때만 | 가르지 않음 |
+| 배정을 넣거나 옮길 차수 | 이미 있어야 한다. 아직 없는 차수로 배정한 뒤 같은 transaction에서 그 차수를 만드는 순서는 거부한다 | 같음 |
 | 확정한 차수의 제외 기록(`po_exclusions`) | 추가·변경·삭제 모두 거부 | 가르지 않음 |
 | 확정한 차수의 줄 종료(`po_lines.ended_at`) | 살아 있는 줄을 확정보다 늦은 시각으로 끝내는 것만. 끝난 줄은 바꾸거나 비울 수 없다 | 가르지 않음 |
 | 차수의 확정(`frozen_at`) | 이미 끝난 줄보다 이르면 거부. 같은 시각은 된다 | 가르지 않음 |
 
 - **보는 차수:** 그 상품주문의 지금 이행이 지금 배정된 차수 하나다. 전에 들었던 차수는 보지 않는다. 배정이 없으면 그 이행이 들었던 차수를 보고, 하나라도 `self`면 목록에 오르지 않은 자체 출고 주문으로 다룬다.
+- **쓰는 순서:** FK는 commit 때 보므로 한 transaction 안에서는 배정이 가리키는 줄이 아직 없을 수 있다. 그때도 배정된 차수로 가른다. 배정이 가리키는 차수는 배정할 때 있어야 한다("배정할 차수가 먼저 있어야 함"). 없으면 자체 출고인지 알 수 없다.
 - **지금 이행:** 끝나지 않은 이행이다. 이행중단이나 발송처리완료로 끝난 뒤 살아 있는 이행이 없는 상품주문도 저장되고 그 뒤에 취소가 올 수 있다. 그때는 마지막에 끝난 이행을 본다.
 - **차수가 목록이 되고 주문은 아직 오르지 않은 틈:** `확인완료`인 `self` 차수의 남은 줄인데 TRN-PO-30 뒤에 TRN-ORD-37이 없는 주문은 배정을 옮기거나 지울 수 없다("출고할 목록이 된 주문의 배정 변경 금지"). 두 사건의 앞뒤는 `occurred_at`이 아니라 저장된 차례(같은 transaction이거나 `recorded_at`)로 본다. 서버 시계가 어긋나도 대체 공급처로 옮기는 정상 업무(TRN-ORD-17 → 18 → 배정 이동)를 막지 않는다. 확정한 뒤 줄이 끝난 주문은 TRN-ORD-37로 갈 수 없으므로 옮길 수 있다.
 - **파기:** 5년 기록 파기의 삭제는 배정과 제외 기록에서 모두 통과한다(`so_retention_delete_allowed`, `so_freeze_guard`와 같은 예외). 진행 중인 이행이 있어도 같다.
@@ -5432,7 +5434,7 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 
 1. `self`인지 아닌지는 차수를 만들 때 정한다. 공급처를 바꿨으면 다음 발주 시각의 차수부터 새 값을 쓴다.
 2. 자체 출고 차수는 이 순서로 한 transaction에서 만든다: 제외 기록과 줄 종료 → `frozen_at`과 TRN-PO-30을 한 UPDATE → 실제로 목록에 든 주문만 TRN-ORD-37.
-3. `frozen_at`은 DB 시각으로 적고 앞선 줄 종료보다 이르지 않게 한다. JS `Date`는 마이크로초가 잘려 앞선 값이 될 수 있다.
+3. `frozen_at`은 `clock_timestamp()`로 적고, 확정 뒤의 줄 종료도 DB 시각(`clock_timestamp()`)으로 적는다. `now()`는 transaction이 시작한 시각이라, 줄을 `clock_timestamp()`로 끝낸 뒤 같은 transaction에서 `frozen_at=now()`로 확정하면 확정이 줄 종료보다 일러 정상 요청이 23514로 거부된다. 확정 뒤의 줄 종료를 `now()`로 적어도 같다. JS `Date`는 마이크로초가 잘려 앞선 값이 될 수 있다.
 4. 상품주문을 먼저, 차수를 나중에 잠근다(§12.1). TRN-PO-30은 차수 UPDATE로 시작하므로 그 전에 포함될 상품주문을 잠근다. 잠그지 않으면 배정 이동과 교착(40P01)이 난다. 이 판 전부터 같다.
 5. 자체 출고 공급처에 발주 양식이 등록돼 있으면 확정할 때 양식 snapshot(`template_snapshot_id`)이 있어야 한다. 없으면 23514 "동결 차수/양식판/날짜 snapshot 불일치"다.
 6. TRN-CAN-28과 TRN-ORD-13을 한 transaction에 함께 쓴다. DB는 짝을 확인하지 않는다.
@@ -5444,8 +5446,8 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 | 경로 | 지금 | 맡는 곳 |
 | --- | --- | --- |
 | 외부 차수가 `frozen_at` 없이 전송중으로 감 | 저장된다. 그 차수를 `self`로 바꾸는 것은 막혔다 | T277-176 |
-| 송장을 넣은 뒤 들어온 자체 출고 주문의 취소 | 갈 전이가 없어 `감지됨`에 머문다. TRN-CAN-28은 송장 전만이다 | T277-171의 TRN-CAN-42 |
-| 이행이 끝난 자체 출고 주문의 취소 | 전용 전이가 없어 `감지됨`에 머문다 | 기획에 답이 필요하다 |
+| 송장을 넣은 뒤 들어온 자체 출고 주문의 취소(발송처리완료로 끝난 주문 포함) | 갈 전이가 없어 `감지됨`에 머문다. TRN-CAN-28은 송장 전만이다 | T277-171의 TRN-CAN-42 |
+| 이행중단으로 끝난 자체 출고 주문(수취인가림 포함)에 새로 온 취소 | 갈 전이가 없어 `감지됨`에 머문다. 기획이 정했다(R293): 판매처에서 취소 완료면 `취소완료`로 닫고(TRN-CAN-43), 아니면 `감지됨`에 둔 채 "클레임 확인 필요"를 만든다(TRN-CAN-44) | T277-171의 TRN-CAN-43·44 |
 | 배정을 이월한 뒤 확정한 차수의 줄(`po_lines.batch_id`)을 같은 공급처의 열린 차수로 옮김 | 저장된다. `self`와 `manual` 모두 같다. `so_freeze_guard`가 옮겨 갈 차수만 본다 | T277-176 |
 
 T277-157이 `so_self_dispatch_guard`와 `so_unmatched_cancel_event` 같은 함수를 고친다. 나중에 들어가는 쪽이 앞 판의 본문을 이어받는다.
