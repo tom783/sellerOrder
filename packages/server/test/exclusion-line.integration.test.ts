@@ -97,20 +97,23 @@ describe("제외는 발주 줄마다 읽는다", () => {
   });
 });
 
-describe("발주 준비는 구성 SKU의 공급처가 서로 갈렸을 때만 공급처가 빠진 것으로 본다", () => {
+describe("발주 준비는 구성 SKU가 있어야 하고, 그 공급처는 서로 갈렸을 때만 빠진 것으로 본다", () => {
   type Place = "new" | "old" | "third" | null;
-  const cases: [string, Place[], boolean][] = [
-    ["하나, 상품과 같은 곳", ["new"], true],
-    ["하나, 옛 공급처", ["old"], true],
-    ["여럿, 모두 옛 공급처", ["old", "old"], true],
-    ["옛 공급처와 NULL", ["old", null], true],
-    ["NULL과, 차수·상품과 다른 한 곳", [null, "third"], true],
-    ["모두 NULL", [null, null], true],
-    ["옛 공급처와 새 공급처", ["old", "new"], false],
-    ["상품과 다른 두 곳", ["old", "third"], false],
-    ["갈린 두 곳과 NULL", ["old", null, "third"], false],
+  const split = "구성 SKU의 다른 공급처로 분할 발주 불가";
+  /** 마지막 값은 준비되지 않은 경우 DB의 양식 저장이 거부하는 문구다. */
+  const cases: [string, Place[], string | null][] = [
+    ["하나, 상품과 같은 곳", ["new"], null],
+    ["하나, 옛 공급처", ["old"], null],
+    ["여럿, 모두 옛 공급처", ["old", "old"], null],
+    ["옛 공급처와 NULL", ["old", null], null],
+    ["NULL과, 차수·상품과 다른 한 곳", [null, "third"], null],
+    ["모두 NULL", [null, null], null],
+    ["옛 공급처와 새 공급처", ["old", "new"], split],
+    ["상품과 다른 두 곳", ["old", "third"], split],
+    ["갈린 두 곳과 NULL", ["old", null, "third"], split],
+    ["구성 SKU가 없음", [], "구성 없는 주문은 MAPPING_INCOMPLETE로 먼저 제외 필요"],
   ];
-  it.each(cases)("%s", async (label, places, ready) => {
+  it.each(cases)("%s", async (label, places, refusal) => {
     const s = await seed(`SKU ${label}`, 1), option = s.data.optionIds[0]!, product = s.data.productIds[0]!;
     const suppliers = { new: s.supplier, old: randomUUID(), third: randomUUID() };
     await write(s.owner, async () => {
@@ -132,10 +135,10 @@ describe("발주 준비는 구성 SKU의 공급처가 서로 갈렸을 때만 �
       expect(response.status, await response.clone().text()).toBe(200);
       return (await response.json()).preparation;
     };
-    expect(await count()).toMatchObject({ activeProductCount: 1, readyProductCount: ready ? 1 : 0 });
+    expect(await count()).toMatchObject({ activeProductCount: 1, readyProductCount: refusal === null ? 1 : 0 });
     // 같은 자료로 DB의 양식 저장도 같은 판정이다.
     const save = write(s.owner, async () => pg.setup.query("SELECT so_create_batch_template_snapshot($1,$2)", [s.batch, await revision(pg.setup, "purchase_orders", s.batch)]));
-    if (ready) await save; else await expect(save).rejects.toMatchObject({ code: "23514", message: "구성 SKU의 다른 공급처로 분할 발주 불가" });
+    if (refusal === null) await save; else await expect(save).rejects.toMatchObject({ code: "23514", message: refusal });
     // 상품과 옵션의 공급처가 모두 비면 SKU와 상관없이 준비되지 않는다.
     await write(s.owner, () => pg.setup.query("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [product]));
     expect(await count()).toMatchObject({ readyProductCount: 0 });
