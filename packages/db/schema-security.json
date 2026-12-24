@@ -143,6 +143,14 @@
     {
       "file": "20261225010000_mutation_propagate_statement.sql",
       "sha256": "cc18328fd495fc61d88522c94e7626b76711ede80cd8d3afdee0628716fb13f6"
+    },
+    {
+      "file": "20261225020000_supplier_switch.sql",
+      "sha256": "d8b681cfa7f5d9ab9721a61c172c60b6b019fc457967c7f94a5a942b7f430fc3"
+    },
+    {
+      "file": "20261225020100_supplier_switch_validate.sql",
+      "sha256": "13fc5e2d95da2db562151f51e01379fa980eb82e9793bcb52e32a572efb29e17"
     }
   ],
   "schema": [
@@ -2106,6 +2114,14 @@
       ]
     },
     {
+      "proname": "so_batch_maybe_sent",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_cancel_confirmed_once",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -2663,6 +2679,22 @@
       ]
     },
     {
+      "proname": "so_line_left_out",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_supplier_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_local_identity_namespace_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3171,6 +3203,14 @@
       ]
     },
     {
+      "proname": "so_run_supplier_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_schedule_revision_authorized",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -3371,6 +3411,35 @@
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_switch_leave_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_switch_lines_stray",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_switch_snapshot_valid",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_connector=X/sellerorder_owner",
+        "sellerorder_delivery=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
