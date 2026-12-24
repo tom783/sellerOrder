@@ -804,9 +804,9 @@ CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item u
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
- SELECT coalesce((SELECT p.delivered_at<=p_at OR p.channel_snapshot='self' AND p.frozen_at<=p_at FROM public.purchase_orders p WHERE p.seller_id=p_seller AND p.id=p_batch),false)
-  OR EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=p_seller AND h.batch_id=p_batch AND h.created_at<=p_at AND (h.superseded_at IS NULL OR h.superseded_at>p_at)
-   -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다.
+ SELECT coalesce((SELECT p.delivered_at<=p_at FROM public.purchase_orders p WHERE p.seller_id=p_seller AND p.id=p_batch),false)
+  OR EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=p_seller AND h.batch_id=p_batch AND (h.superseded_at IS NULL OR h.superseded_at>p_at)
+   -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다. 끝난 시각은 앱이 적는 값이라 판을 받은 때와 견주지 않는다.
    AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=p_item)
     OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
   OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND (SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
@@ -4758,8 +4758,7 @@ DECLARE s uuid:=NEW.seller_id; run uuid:=NEW.fulfillment_id; x xid8:=pg_current_
   IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id=x AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')) THEN RETURN NULL; END IF;
   IF public.so_line_left_out(s,NEW.id) THEN RETURN NULL; END IF;
   IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id AND (p.state='전송전확인' OR public.so_batch_maybe_sent(s,p.id,NEW.order_item_id,'infinity')
-     OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.batch_id=p.id AND e.transaction_id=x AND e.from_state IN ('전송전확인','전송중'))
-     OR EXISTS(SELECT 1 FROM public.batch_handoff_files h JOIN public.state_events e ON e.seller_id=h.seller_id AND e.id=h.superseded_event_id WHERE h.seller_id=s AND h.batch_id=p.id AND e.transaction_id=x))) THEN
+     OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.batch_id=p.id AND e.transaction_id=x AND e.from_state IN ('전송전확인','전송중')))) THEN
    RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
   RETURN NULL;
  END IF;
@@ -4767,9 +4766,16 @@ DECLARE s uuid:=NEW.seller_id; run uuid:=NEW.fulfillment_id; x xid8:=pg_current_
  IF (f.version>=NEW.aggregate_version) IS NOT TRUE THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
  -- 앞선 transaction에서 이미 뺀 줄. 그때 나갔을 수 있는 차수였으면 공급처를 바꾸는 순간 두 곳에서 나간다.
  IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+   -- 끝난 시각(ended_at)은 앱이 적는 값이라 믿지 않는다. 앞선 transaction에서 옮기거나 연결을 푼 사건이 저장됐다면 그때는 이미 빠진 줄이다. 그런 사건이 없으면 지금까지의 일을 모두 본다.
+   -- 공급처가 같은 연결 변경은 그 줄이 남았을 수도 있어, 뒤이어 만든 새 줄이 있을 때만 근거로 본다.
+   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),'infinity') t FROM public.state_events e
+     LEFT JOIN LATERAL (SELECT min(m.created_at) t FROM public.po_lines m WHERE m.seller_id=s AND m.fulfillment_id=run AND m.created_at>l.created_at AND m.created_at<transaction_timestamp()) n
+      ON e.transition_id IN ('TRN-ORD-46','TRN-ORD-47') AND (e.switch_snapshot#>>'{to,supplier_id}')::uuid=l.supplier_id
+     WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id<>x AND e.recorded_at>l.created_at AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')
+      AND (e.transition_id IN ('TRN-ORD-35','TRN-ORD-36') OR (e.switch_snapshot#>>'{to,supplier_id}')::uuid<>l.supplier_id OR n.t IS NOT NULL)) gone
    WHERE l.seller_id=s AND l.fulfillment_id=run AND l.ended_at IS NOT NULL
-    AND (p.state='전송전확인' AND l.ended_at>=transaction_timestamp()
-     OR public.so_batch_maybe_sent(s,p.id,l.order_item_id,l.ended_at))
+    AND (p.state='전송전확인' AND gone.t='infinity'
+     OR public.so_batch_maybe_sent(s,p.id,l.order_item_id,gone.t))
     -- 품절로 돌아온 주문(TRN-ORD-18)과 취소로 뺀 주문은 그 차수에서 나가지 않는 것이 정해졌다.
     AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transition_id='TRN-ORD-18' AND e.recorded_at>l.created_at)
     AND NOT public.so_handoff_removed_by_cancel(s,l.batch_id,l.order_item_id,l.created_at,NULL)

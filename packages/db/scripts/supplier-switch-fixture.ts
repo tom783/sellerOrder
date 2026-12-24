@@ -84,9 +84,9 @@ export async function ground(label: string, through?: string) {
   const unlinkPlan = (g: Shop): Plan => ({ options: [g.option], was: g.s, to: null, reason: "mapping_required", apply: async () => undefined });
   /** manual-handoff-fixture의 동작에 넘길 발주서 모양 */
   async function sheet(c: pg.Client, supplier: string, batch: string): Promise<h.Batch> { const items = (await c.query("SELECT order_item_id item,fulfillment_id run,id line FROM po_lines WHERE batch_id=$1 AND ended_at IS NULL ORDER BY 1", [batch])).rows as h.Item[]; return { ...a, supplier, batch, items } as unknown as h.Batch; }
-  /** 어제 16:00의 차수를 정한 상태까지 민다. 확정은 frozen_at과 함께 한다. */
-  async function past(c: pg.Client, s: string, opt: string, count = 1, upto: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "전달실패" | "전달됨" = "차수열림", reason: string | null = "manual_handoff", more: Row = {}) {
-    const x = await t.open(c, s, t.kst(-1 - n++ % 300, "16:00"), more), items: Placed[] = []; for (let k = 0; k < count; k++) items.push(await t.order(c, s, x, opt)); if (upto === "차수열림") return { x, items };
+  /** 지난 16:00의 차수를 정한 상태까지 민다. 확정은 frozen_at과 함께 한다. beside는 함께 든 다른 상품의 주문이고 마지막에 온다. */
+  async function past(c: pg.Client, s: string, opt: string, count = 1, upto: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "전달실패" | "전달됨" = "차수열림", reason: string | null = "manual_handoff", more: Row = {}, beside?: string) {
+    const x = await t.open(c, s, t.kst(-1 - n++ % 300, "16:00"), more), items: Placed[] = []; for (let k = 0; k < count; k++) items.push(await t.order(c, s, x, opt)); if (beside) items.push(await t.order(c, s, x, beside)); if (upto === "차수열림") return { x, items };
     await t.move(c, x, "PO-01"); if (upto === "전송전확인") return { x, items }; await t.move(c, x, "PO-02"); if (upto === "검토대기") return { x, items };
     await t.move(c, x, "PO-04", ",frozen_at=clock_timestamp()"); if (upto === "전송중") return { x, items }; if (upto === "전달됨") await h.delivered(c, await sheet(c, s, x)); else await t.move(c, x, "PO-07", "", { reason_code: reason }); return { x, items };
   }
