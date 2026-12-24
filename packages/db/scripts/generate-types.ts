@@ -22,7 +22,7 @@ const immutable = new Set([
 const typeNames: Record<string, string> = {
   _uuid: "string[]", uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",
   int4: "number", bool: "boolean", timestamptz: "Date", date: "Date", time: "string",
-  bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number",
+  bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number", _int4: "number[]",
 };
 try {
   await client.connect();
