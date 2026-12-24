@@ -5868,8 +5868,20 @@ owner와 관리 신원에도 적용한다. owner는 trigger를 끌 수 있으므
 2. 통과면 `so_reserve_file_preview`를 부르고 **commit한다.** key는 `preview/{파일 ID}.jpg`처럼 파일 ID에서 정한다. 그러면 재시도가 같은 값을 쓴다.
 3. commit이 성공한 뒤에만 객체를 올린다. 같은 key에 덮어쓰는 것은 된다.
 4. `so_complete_file_inspection`을 부른다. 올리기가 실패했으면 완료를 부르지 않고 2부터 다시 한다.
-5. 4가 `file_inspection_closed`(만료·삭제)로 거부되면 방금 올린 객체를 worker가 지운다. 정리가 이미 지나갔을 수 있기 때문이다. `file_inspection_conflict`면 지우지 않는다. 다른 worker가 같은 key로 끝냈을 수 있다.
-6. 남은 기한이 작업 한 번의 제한 시간보다 짧으면 3을 시작하지 않는다.
+5. 4가 `file_inspection_closed`(만료·삭제)로 거부되면 방금 올린 객체를 worker가 지운다. 다시 시도할 때 2의 `so_reserve_file_preview`가 `file_inspection_closed`로 거부돼도, 앞 시도에서 올리기를 시작했으면 그 객체를 worker가 지운다. 시작했는지 모르면 시작한 것으로 본다. 없는 객체의 삭제는 성공이다. 두 경우 모두 정리가 이미 지나가 참조가 비었을 수 있기 때문이다. `file_inspection_conflict`면 지우지 않는다. 다른 worker가 같은 key로 끝냈을 수 있다.
+6. 남은 기한이 작업 한 번의 제한 시간보다 짧으면 3을 시작하지 않는다. 기한은 아래 SQL로 읽는다. `delete_due_at`만 읽으면 안 된다. 위에서부터 처음 맞는 줄을 쓰고, 두 함수(`so_reserve_file_preview`, `so_complete_file_inspection`) 안의 식과 같다.
+
+| 파일 | 기한 |
+|---|---|
+| 기한이 고정됨(`retention_fixed_at`이 있음) | `delete_due_at` |
+| 주문이나 접수에 이어짐 | `so_asset_retention_due(파일 ID)`. 여러 곳에 이어졌으면 가장 이른 기한이다 |
+| 그 밖 | `delete_due_at` |
+
+앱 역할은 이 SQL의 두 함수를 부를 수 있다. 값이 NULL이면 아직 기한이 정해지지 않은 것이라 올려도 된다. 0행이면 만료되었거나 지워졌거나 이 판매자의 파일이 아니므로 3을 시작하지 않는다.
+
+```sql
+SELECT CASE WHEN retention_fixed_at IS NOT NULL THEN delete_due_at WHEN so_asset_has_targets(id) THEN so_asset_retention_due(id) ELSE delete_due_at END AS due FROM file_assets WHERE id=:file_id
+```
 
 <!-- sql:file-preview-reserve -->
 ```sql
@@ -5881,11 +5893,13 @@ SELECT so_reserve_file_preview(:file_id,:preview_object_key)
 | 규칙 | SQLSTATE · 제약 이름 |
 |---|---|
 | 용도가 `inspection_photo`인 파일에만 | 23514 · `file_preview_purpose` |
-| key에 그 파일의 ID가 들어 있음, 원본 key와 다름, 앞뒤 공백 없음, 1024바이트까지. 다른 파일의 객체를 가리켜 대신 지우는 일을 막는다 | 23514 · `file_preview_key` |
+| key에 그 파일의 ID가 들어 있음, 원본 key와 다름, 앞뒤 공백 없음, 1024바이트까지. 자기 파일 ID가 없는 key를 잘못 적는 일을 막는다. 막지 않는 것은 아래에 적는다 | 23514 · `file_preview_key` |
 | 이미 다른 값이 있음. 같은 값은 통과하고 아무것도 쓰지 않는다 | 23514 · `file_preview_conflict` |
 | 새로 적는 것은 `검사중`인 동안만. 기한이 지났거나 지운 파일은 같은 값도 거부 | 55000 · `file_inspection_closed` |
 | 이 판매자의 파일이 아님 | 42501 |
 | owner가 값을 바꾸거나, 정리 단계 없이 비움 | 23514(`so_file_inspection_guard`) |
+
+**key 검사가 막지 않는 것.** 두 파일의 ID가 모두 든 key는 두 파일 어느 쪽에나 적을 수 있다. 다른 파일의 미리보기 key를 새 파일의 원본 key로 등록하는 것도 막지 않는다. 그러면 한 파일의 정리가 다른 파일의 객체를 지울 수 있다. key는 클라이언트가 아니라 서버가 정하므로 DB 검사는 더하지 않고, 서버가 파일마다 다른 key를 만든다. migration `20261224070000`의 주석 "다른 파일의 객체를 가리킬 수 없다"는 이보다 넓게 적은 것이며 이 문단이 맞다. 적용 기록의 checksum이 바뀌므로 주석은 고치지 않는다.
 
 **지금 막지 못하는 것.** `inspection_photo`는 거래 검수 사진과 판매자가 직접 올린 검수 사진이 함께 쓰는 용도다. 둘을 가르는 `trade_link_files`가 아직 없어 DB는 "거래 사진인지"를 보지 못한다. 거래 사진에만 미리보기를 만드는 것은 T277-202의 서버가 지킨다. 통과한 거래 사진에 미리보기가 꼭 있는지도 DB는 보지 않는다. 또 두 함수는 부르는 판매자를 파일 주인으로 보므로, 상대(B)가 올리는 사진은 §25.8의 등록·완료와 같이 구매 측(A) 문맥의 정의자 함수가 필요하다(T277-155).
 
@@ -5927,7 +5941,7 @@ SELECT so_finish_asset_purge(:step_id,:error_code)
 - **검사 확정이 실패한 사진**은 `검사중`과 참조가 남고, 이어진 주문의 기한이나 아래의 기한에 정리된다.
 - **회신에 붙지 않은 거래 사진**의 기한은 올린 시각 + 24시간이다(R251, §19.29.3). 사진은 만들 때 주문에 이어지므로 T277-169의 "주문에 잇지 못한 파일"이 아니다. 그 기한을 고정하는 `so_trade_photo_fix_retention`은 T277-144가 만든다. 고정한 뒤의 정리는 위와 같고 미리보기도 포함된다.
 - 주문에 잇지 않은 채 남은 사진은 지금도 정리할 길이 없다(T277-169). 미리보기가 있어도 같다.
-- **남는 위험:** 정리가 끝난 뒤에 늦은 worker의 올리기가 도착하고, 그 worker가 5를 하기 전에 멈추면 객체가 남는다. DB는 저장소를 보지 못한다. 순서 6이 이 틈을 줄인다.
+- **남는 위험:** 정리가 끝난 뒤에 늦은 worker의 올리기가 도착하고, 그 worker가 5를 하기 전에 멈추거나 5의 지우기가 끝내 실패하면 객체가 남는다. 정리가 참조를 이미 비웠으면 다시 찾을 기록도 없다. 그래서 지우기가 실패하면 worker가 다시 시도한다. DB는 저장소를 보지 못한다. 순서 6이 이 틈을 줄인다.
 
 **적용 순서.** 모든 서버보다 먼저 적용한다. 지금 이 열과 v2를 쓰는 코드는 없다. `file_assets`와 `file_inspection_errors`를 읽지도 못하게 짧게 잠그고 CHECK를 확인하며 한 번 훑는다. `lock_timeout`은 5초이고 실패하면 적용된 것 없이 되돌아간다. v2를 읽는 서버와 두 객체를 지우는 정리 worker를 모두 배포한 뒤에 v2와 미리보기 쓰기를 연다.
 
