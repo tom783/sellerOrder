@@ -61,8 +61,8 @@ try {
   assert.deepEqual((await upgraded.query(trigger)).rows, before.trigger, "기존 deferred trigger 변경");
   const rules = (await upgraded.query(catalog)).rows, known = new Set(before.catalog.map(r => r.transition_id));
   assert.deepEqual(rules.filter(r => known.has(r.transition_id)), before.catalog, "기존 전이 카탈로그 변경");
-  // T277-140(DB.md §24.4)과 T277-157(§23.2)이 더한 전이
-  assert.deepEqual(rules.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40"]);
+  // T277-140(DB.md §24.4)과 T277-157(§23.2), T277-184(§27.6)가 더한 전이
+  assert.deepEqual(rules.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40", "TRN-PO-41"]);
   const changed = (await upgraded.query("SELECT prosrc FROM pg_proc WHERE oid='so_unmatched_cancel_event()'::regprocedure")).rows[0].prosrc;
   assert.notEqual(changed, original, "보강 guard 본문 미적용");
   assert.equal((await upgraded.query("SELECT has_function_privilege('sellerorder_app','so_unmatched_cancel_event()','EXECUTE') allowed")).rows[0].allowed, false);

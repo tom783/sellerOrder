@@ -6,7 +6,7 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
@@ -92,7 +92,7 @@ it("실제 홈 요약은 남은 발주서와 상품주문을 다른 단위로 �
   expect(items.map((item: { name: string }) => item.name)).toEqual([...items.map((item: { name: string }) => item.name)].sort());
   expect(items.reduce((sum: number, item: { pendingDispatch: { pendingOrderCount: number } }) => sum + item.pendingDispatch.pendingOrderCount, 0)).toBe(firstBody.pendingDispatch.pendingOrderCount);
   expect(items.find((item: { id: string }) => item.id === data.productIds[2]).pendingDispatch.archived).toBe(true);
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at = scheduled_at - interval '2 days' WHERE id=$1", [batch]);
+  await reschedule(pg, [batch], "scheduled_at-interval '2 days'");
   expect(await read()).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 3, overdueBatchCount: 1 });
   const frozen = await http.get("/home/summary", owner.token); const frozenSummary = await frozen.json();
   await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='unknown_legacy' WHERE id=$1", [batch]);
@@ -155,13 +155,13 @@ it("전달 시각이 없는 전송중 차수의 기한 상세는 저장하지 �
 it("발주 예정과 발송 기한의 같은 시각 및 1마이크로초 차이를 PostgreSQL에서 비교한다", async () => {
   const owner = await pg.owner("발송 기한 경계 판매자"), data = await seedReadProvider(pg, owner, 2);
   const { batch } = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',scheduled_at) WHERE id=$1", [batch]);
+  await reschedule(pg, [batch], "date_trunc('second',scheduled_at)");
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch]);
   const firstResponse = await http.get("/home/summary", owner.token); expect(firstResponse.status).toBe(200);
   const first = await firstResponse.json();
   const row = async (snapshot: string) => (await pg.setup.query("SELECT earliest_dispatch_due_at,late_order_count FROM read_snapshot_dispatches WHERE snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1) AND batch_id=$2", [snapshot, batch])).rows[0];
   expect(await row(first.snapshot)).toMatchObject({ late_order_count: 0 });
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at+interval '1 microsecond' WHERE id=$1", [batch]);
+  await reschedule(pg, [batch], "scheduled_at+interval '1 microsecond'");
   const secondResponse = await http.get("/home/summary", owner.token); expect(secondResponse.status).toBe(200);
   const second = await secondResponse.json();
   expect(await row(second.snapshot)).toMatchObject({ late_order_count: 2 });
@@ -197,7 +197,7 @@ it("교환 재발송의 기한은 발주 상세의 원 판매 주문 기한과 �
 it("첫 표시줄 뒤 원본 기한과 시각 경계가 바뀌어도 발주 상세는 snapshot 기준을 지킨다", async () => {
   const owner = await pg.owner("발주 상세 페이지 고정 판매자"), data = await seedReadProvider(pg, owner);
   const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',clock_timestamp())+interval '30 minutes 7 seconds' WHERE id=ANY($1::uuid[])", [[one.batch, two.batch]]);
+  await reschedule(pg, [one.batch, two.batch], "date_trunc('second',clock_timestamp())+interval '30 minutes 7 seconds'");
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at+interval '1 day' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=ANY($1::uuid[])", [[one.batch, two.batch]]);
   const initial = await http.get("/home/tasks?view=rows&limit=1", owner.token); expect(initial.status, await initial.clone().text()).toBe(200);
   const first = await initial.json(); expect(first.hasMore).toBe(true);
@@ -218,7 +218,7 @@ it("첫 표시줄 뒤 원본 기한과 시각 경계가 바뀌어도 발주 상�
 it("KST 23시 59분 59초와 밀리초 999는 첫 페이지와 뒤 페이지에서 각각 시각과 날짜다", async () => {
   const owner = await pg.owner("발송 기한 정밀도 판매자"), data = await seedReadProvider(pg, owner);
   const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul' WHERE id=ANY($1::uuid[])", [[one.batch, two.batch]]);
+  await reschedule(pg, [one.batch, two.batch], "date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul'");
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=((b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date-1+time '23:59:59') AT TIME ZONE 'Asia/Seoul' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [one.batch]);
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=((b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date-1+time '23:59:59.999') AT TIME ZONE 'Asia/Seoul' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [two.batch]);
   const response = await http.get("/home/tasks?view=rows&limit=1", owner.token); expect(response.status, await response.clone().text()).toBe(200);
@@ -250,7 +250,7 @@ it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["�
   const data = await seedReadProvider(pg, owner, 2), { batch } = await seedTodayDispatch(pg, owner, data);
   const neverSent = scenario === "canceled" ? (await seedTodayDispatch(pg, owner, data)).batch : null;
   const lines = (await pg.setup.query("SELECT id,fulfillment_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [batch])).rows;
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',scheduled_at)+interval '1 microsecond' WHERE id=$1", [batch]);
+  await reschedule(pg, [batch], "date_trunc('second',scheduled_at)+interval '1 microsecond'");
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',b.scheduled_at) FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch]);
   await pg.setup.query("BEGIN");
   try {
@@ -317,7 +317,7 @@ it("실제 발주 네 상품 미리보기와 겹친 상품의 우선 묶음을 �
   await pg.setup.query("INSERT INTO sale_options(id,seller_id,product_id,name) VALUES($1,$2,$3,'추가 옵션')", [extraOption, owner.sellerId, data.productIds[0]]);
   const manual = await seedTodayDispatch(pg, owner, { ...data, optionIds: [...data.optionIds.slice(0, 4), extraOption] });
   await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
-  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at-interval '2 days' WHERE id=$1", [manual.batch]);
+  await reschedule(pg, [manual.batch], "scheduled_at-interval '2 days'");
   const summaryResponse = await http.get("/home/summary", owner.token); expect(summaryResponse.status).toBe(200);
   const summary = await summaryResponse.json();
   expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 1, pendingOrderCount: 5, automaticBatchCount: 1, automaticOrderCount: 5, overdueBatchCount: 1 });
@@ -414,7 +414,7 @@ it("한국 자정 직전·자정·다음 날 예정 차수를 실제 HTTP에서 
   const owner = await pg.owner("한국 날짜 경계 판매자"), data = await seedReadProvider(pg, owner);
   const yesterday = await seedTodayDispatch(pg, owner, data), today = await seedTodayDispatch(pg, owner, data), tomorrow = await seedTodayDispatch(pg, owner, data);
   for (const [batch, offset] of [[yesterday.batch, "-1 microsecond"], [today.batch, "0 seconds"], [tomorrow.batch, "1 day"]] as const) {
-    await pg.setup.query("UPDATE purchase_orders SET scheduled_at=(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+$2::interval WHERE id=$1", [batch, offset]);
+    await reschedule(pg, [batch], `(date_trunc('day',transaction_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')+'${offset}'::interval`);
   }
   const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
   const summary = await response.json(); expect(summary.pendingDispatch).toMatchObject({ pendingBatchCount: 2, pendingOrderCount: 2, overdueBatchCount: 1 });

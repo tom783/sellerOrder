@@ -307,61 +307,7 @@ try {
     assert.deepEqual([...expected].filter(([key, [, on]]) => mutated.get(key) !== on).map(([, [name]]) => name).sort(), [...flipped].sort(), `${label} 조건을 뺀 판정`);
   }
 
-  await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");
-  // 기본 fixture의 상품은 공급처와 SKU만 있다. 한 칸씩 채우며 판정을 본다.
-  async function check(option = a.option, query = preparationSql) { const row = (await query(db, a.seller, [option])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded]; }
-  assert.deepEqual(await check(), [false, false, true, false, false]);
-  const schedule = await insert(db, "product_schedules", { ...s, product_id: a.product, timezone: "Asia/Seoul", enabled: true, revision: 0 });
-  await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [schedule, a.product]); assert.equal((await check())[2], true, "시각 없는 스케줄");
-  await insert(db, "schedule_slots", { ...s, schedule_id: schedule, local_time: "10:00", day_rule: "daily" }); assert.deepEqual(await check(), [false, false, false, false, false]);
-  const trial = async (sql: string, values: unknown[]) => { await db.query("SAVEPOINT trial"); await db.query(sql, values); const result = await check(); await db.query("ROLLBACK TO SAVEPOINT trial"); return result; };
-  assert.equal((await trial("UPDATE product_schedules SET enabled=false WHERE id=$1", [schedule]))[2], true);
-  assert.equal((await trial("DELETE FROM option_components WHERE sale_option_id=$1", [a.option]))[0], true);
-  assert.equal((await trial("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]))[1], true);
-  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], false, "SKU끼리 같으면 옵션의 공급처와 달라도 됨");
-  await db.query("SAVEPOINT split"); await components(db, a, 2); assert.equal((await check())[1], false);
-  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], true, "구성끼리 갈린 세트"); await db.query("ROLLBACK TO SAVEPOINT split");
-  assert.equal((await trial("UPDATE skus SET supplier_id=NULL WHERE id=$1", [a.sku]))[1], false);
-  await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.position === 4 }))); assert.equal((await check())[3], false, "필수가 아닌 품목명");
-  const version = await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.required || c.position === 3 }))); assert.equal((await check())[3], true, "필수 품목명");
-  await db.query("SAVEPOINT named"); await name(db, a, "공급처 품목"); assert.equal((await check())[3], false); await db.query("ROLLBACK TO SAVEPOINT named");
-  assert.equal((await trial("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [a.fulfillment]))[4], true);
-  // 주문에 옵션이 아직 없으면 연결 줄의 활성 규칙이 가리키는 옵션을 뺀다.
-  await db.query("SAVEPOINT ruled");
-  const ruled = await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), listing_id: linked[0], quantity: 1, name_snapshot: "", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
-  const waiting = await insert(db, "fulfillment_runs", { ...s, order_item_id: ruled, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); assert.equal((await check())[4], false);
-  await db.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [waiting]); assert.equal((await check())[4], true, "규칙이 가리키는 옵션"); await db.query("ROLLBACK TO SAVEPOINT ruled");
-  // 연결을 해제하면 주문에 옛 옵션이 남아도 그 옵션을 빼지 않는다. 판매 줄이 없는 직접 주문은 위의 시험처럼 주문의 옵션을 쓴다.
-  await db.query("SAVEPOINT unlinked");
-  const formerOption = await option(second, "해제할 옵션"), former = await listing({}, formerOption);
-  const rule = (await db.query("SELECT id FROM mapping_rules WHERE listing_id=$1 AND retired_at IS NULL", [former])).rows[0].id;
-  const returned = await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), listing_id: former, sale_option_id: formerOption, mapping_rule_id: rule, quantity: 1, name_snapshot: "", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
-  const back = await insert(db, "fulfillment_runs", { ...s, order_item_id: returned, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
-  await db.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [back]); assert.equal((await check(formerOption))[4], true, "활성 규칙이 있음");
-  await db.query("UPDATE sales_listings SET mapping_state='재확인필요',version=version+1 WHERE id=$1", [former]); assert.equal((await check(formerOption))[4], true, "재확인할 줄도 활성 규칙이 남음");
-  await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [rule]);
-  assert.equal((await db.query("SELECT sale_option_id FROM order_items WHERE id=$1", [returned])).rows[0].sale_option_id, formerOption); assert.equal((await check(formerOption))[4], false, "해제한 옛 옵션");
-  await db.query("ROLLBACK TO SAVEPOINT unlinked");
-  // 옵션이 따로 정한 공급처·스케줄, 끝난 매칭 필요, 다른 공급처의 품목명. 조건을 하나씩 빼면 그 칸의 판정이 뒤집힌다.
-  const cell = { supplier: 1, schedule: 2, itemName: 3, excluded: 4 } as const;
-  const lacking: [string, () => Promise<unknown>, number, boolean, string, string][] = [
-    ["옵션의 공급처", async () => { await db.query("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET supplier_override_id=$1 WHERE id=$2", [a.supplier, a.option]); }, cell.supplier, false, "coalesce(o.supplier_override_id, p.default_supplier_id)", "p.default_supplier_id"],
-    ["옵션의 스케줄", async () => { await db.query("UPDATE products SET default_schedule_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET schedule_override_id=$1 WHERE id=$2", [schedule, a.option]); }, cell.schedule, false, "coalesce(o.schedule_override_id, p.default_schedule_id)", "p.default_schedule_id"],
-    ["끝난 매칭 필요", () => db.query("UPDATE fulfillment_runs SET state='매칭필요',ended_at=clock_timestamp(),version=version+1 WHERE id=$1", [a.fulfillment]), cell.excluded, false, " AND f.ended_at IS NULL", ""],
-    ["다른 공급처의 품목명", () => insert(db, "sale_option_supplier_items", { ...s, sale_option_id: a.option, supplier_id: a.secondSupplier, item_name: "다른 공급처 품목", confirmed_by_user_id: a.user }), cell.itemName, true, "\n                           AND n.supplier_id = t.supplier_id", ""],
-  ];
-  for (const [label, arrange, at, wanted, from, to] of lacking) {
-    await db.query("SAVEPOINT lacking"); await arrange(); const kept = await check(); assert.equal(kept[at], wanted, label);
-    const broken = await check(a.option, documented("preparation", ["seller", "on_sale_options"], [from, to])); assert.equal(broken[at], !wanted, `${label} 조건을 뺀 판정`);
-    await db.query("ROLLBACK TO SAVEPOINT lacking");
-  }
-  const resolve = (key: string) => db.query("UPDATE exceptions SET state='자동해소됨',version=version+1,resolved_at=clock_timestamp() WHERE id=$1", [key]);
-  await resolve(cause); // 같은 주문의 열린 원인은 하나뿐이다. 이 transaction은 되돌린다.
-  await db.query("SAVEPOINT units"); await requiredExclusion(db, a, version, 3); assert.equal((await check())[4], false, "품목명이 아닌 필수 칸"); await db.query("ROLLBACK TO SAVEPOINT units");
-  await db.query("SAVEPOINT item"); const excluded = await requiredExclusion(db, a, version, 1); assert.equal((await check())[4], true, "품목명 필수 칸");
-  await resolve(excluded.exception); assert.equal((await check())[4], false, "풀린 품목명 건"); await db.query("ROLLBACK TO SAVEPOINT item");
-  await db.query("ROLLBACK");
-  process.stdout.write(`통과 HT06 DB.md의 판매 중 식 ${expected.size}종·옵션 판정·미확인 중지 값은 판매 중, 발주 준비 네 칸과 뺄 옵션(해제한 주문의 옛 옵션은 빼지 않음)·조건을 뺀 변이 ${saleMutations.length + lacking.length}종은 해당 사례만 바뀜\n`);
+  process.stdout.write(`통과 HT06 DB.md의 판매 중 식 ${expected.size}종·옵션 판정·미확인 중지 값은 판매 중, 조건을 뺀 변이 ${saleMutations.length}종은 해당 사례만 바뀜\n`);
 
   // HT07: 나머지 N과 페이지 일관성
   const list = [a.product, second, oneSells.key, directOnly.key, allStopped.key];
@@ -495,4 +441,81 @@ try {
   for (const key of ["guard", "others", "policies", "acl", "columnAcl", "triggers", "constraints"] as const) assert.deepEqual(restored[key], original[key], key);
   await e.migrate();
   process.stdout.write("통과 HT08 다른 판매자·사용자 0행, 앱 수정 42501, 늦은 추가 거부, 900초·24시간, 만료 뒤 정리에서 새 값 제거, 새 종류가 남으면(둘 다, 상품만, 옵션만) down 55000·정리 뒤 down/up\n");
+
+  // HT06의 발주 준비(DB.md §22.6)
+  await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");
+  // 발주 준비의 SQL은 T277-184의 일정 표를 읽으므로 최신 판에서 돌린다. 기본 fixture의 상품은 공급처와 SKU만 있다. 한 칸씩 채우며 판정을 본다.
+  async function check(option = a.option, query = preparationSql) { const row = (await query(db, a.seller, [option])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded, row.schedule_counted_elsewhere]; }
+  assert.deepEqual(await check(), [false, false, true, false, false, false]);
+  const schedule = await insert(db, "product_schedules", { ...s, product_id: a.product, timezone: "Asia/Seoul", enabled: true, revision: 0 });
+  await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [schedule, a.product]); assert.equal((await check())[2], true, "시각 없는 스케줄");
+  await insert(db, "schedule_slots", { ...s, schedule_id: schedule, local_time: "10:00", weekdays: 127 }); assert.deepEqual(await check(), [false, false, false, false, false, false]);
+  const trial = async (sql: string, values: unknown[]) => { await db.query("SAVEPOINT trial"); await db.query(sql, values); const result = await check(); await db.query("ROLLBACK TO SAVEPOINT trial"); return result; };
+  assert.equal((await trial("UPDATE product_schedules SET enabled=false WHERE id=$1", [schedule]))[2], true);
+  assert.equal((await trial("DELETE FROM option_components WHERE sale_option_id=$1", [a.option]))[0], true);
+  assert.equal((await trial("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]))[1], true);
+  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], false, "SKU끼리 같으면 옵션의 공급처와 달라도 됨");
+  await db.query("SAVEPOINT split"); await components(db, a, 2); assert.equal((await check())[1], false);
+  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], true, "구성끼리 갈린 세트"); await db.query("ROLLBACK TO SAVEPOINT split");
+  assert.equal((await trial("UPDATE skus SET supplier_id=NULL WHERE id=$1", [a.sku]))[1], false);
+  await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.position === 4 }))); assert.equal((await check())[3], false, "필수가 아닌 품목명");
+  const version = await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.required || c.position === 3 }))); assert.equal((await check())[3], true, "필수 품목명");
+  await db.query("SAVEPOINT named"); await name(db, a, "공급처 품목"); assert.equal((await check())[3], false); await db.query("ROLLBACK TO SAVEPOINT named");
+  assert.equal((await trial("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [a.fulfillment]))[4], true);
+  // 주문에 옵션이 아직 없으면 연결 줄의 활성 규칙이 가리키는 옵션을 뺀다.
+  await db.query("SAVEPOINT ruled");
+  const ruled = await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), listing_id: linked[0], quantity: 1, name_snapshot: "", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const waiting = await insert(db, "fulfillment_runs", { ...s, order_item_id: ruled, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); assert.equal((await check())[4], false);
+  await db.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [waiting]); assert.equal((await check())[4], true, "규칙이 가리키는 옵션"); await db.query("ROLLBACK TO SAVEPOINT ruled");
+  // 연결을 해제하면 주문에 옛 옵션이 남아도 그 옵션을 빼지 않는다. 판매 줄이 없는 직접 주문은 위의 시험처럼 주문의 옵션을 쓴다.
+  await db.query("SAVEPOINT unlinked");
+  const formerOption = await option(second, "해제할 옵션"), former = await listing({}, formerOption);
+  const rule = (await db.query("SELECT id FROM mapping_rules WHERE listing_id=$1 AND retired_at IS NULL", [former])).rows[0].id;
+  const returned = await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), listing_id: former, sale_option_id: formerOption, mapping_rule_id: rule, quantity: 1, name_snapshot: "", option_snapshot: "", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const back = await insert(db, "fulfillment_runs", { ...s, order_item_id: returned, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
+  await db.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1", [back]); assert.equal((await check(formerOption))[4], true, "활성 규칙이 있음");
+  await db.query("UPDATE sales_listings SET mapping_state='재확인필요',version=version+1 WHERE id=$1", [former]); assert.equal((await check(formerOption))[4], true, "재확인할 줄도 활성 규칙이 남음");
+  await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [rule]);
+  assert.equal((await db.query("SELECT sale_option_id FROM order_items WHERE id=$1", [returned])).rows[0].sale_option_id, formerOption); assert.equal((await check(formerOption))[4], false, "해제한 옛 옵션");
+  await db.query("ROLLBACK TO SAVEPOINT unlinked");
+  // 옵션이 따로 정한 공급처·스케줄, 끝난 매칭 필요, 다른 공급처의 품목명. 조건을 하나씩 빼면 그 칸의 판정이 뒤집힌다.
+  const cell = { supplier: 1, schedule: 2, itemName: 3, excluded: 4 } as const;
+  const lacking: [string, () => Promise<unknown>, number, boolean, string, string][] = [
+    ["옵션의 공급처", async () => { await db.query("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET supplier_override_id=$1 WHERE id=$2", [a.supplier, a.option]); }, cell.supplier, false, "coalesce(o.supplier_override_id, p.default_supplier_id)", "p.default_supplier_id"],
+    ["옵션의 스케줄", async () => { await db.query("UPDATE products SET default_schedule_id=NULL WHERE id=$1", [a.product]); await db.query("UPDATE sale_options SET schedule_override_id=$1 WHERE id=$2", [schedule, a.option]); }, cell.schedule, false, "coalesce(o.schedule_override_id, p.default_schedule_id)", "p.default_schedule_id"],
+    ["끝난 매칭 필요", () => db.query("UPDATE fulfillment_runs SET state='매칭필요',ended_at=clock_timestamp(),version=version+1 WHERE id=$1", [a.fulfillment]), cell.excluded, false, " AND f.ended_at IS NULL", ""],
+    ["다른 공급처의 품목명", () => insert(db, "sale_option_supplier_items", { ...s, sale_option_id: a.option, supplier_id: a.secondSupplier, item_name: "다른 공급처 품목", confirmed_by_user_id: a.user }), cell.itemName, true, "\n                           AND n.supplier_id = t.supplier_id", ""],
+  ];
+  for (const [label, arrange, at, wanted, from, to] of lacking) {
+    await db.query("SAVEPOINT lacking"); await arrange(); const kept = await check(); assert.equal(kept[at], wanted, label);
+    const broken = await check(a.option, documented("preparation", ["seller", "on_sale_options"], [from, to])); assert.equal(broken[at], !wanted, `${label} 조건을 뺀 판정`);
+    await db.query("ROLLBACK TO SAVEPOINT lacking");
+  }
+  const resolve = (key: string) => db.query("UPDATE exceptions SET state='자동해소됨',version=version+1,resolved_at=clock_timestamp() WHERE id=$1", [key]);
+  await resolve(cause); // 같은 주문의 열린 원인은 하나뿐이다. 이 transaction은 되돌린다.
+  await db.query("SAVEPOINT units"); await requiredExclusion(db, a, version, 3); assert.equal((await check())[4], false, "품목명이 아닌 필수 칸"); await db.query("ROLLBACK TO SAVEPOINT units");
+  await db.query("SAVEPOINT item"); const excluded = await requiredExclusion(db, a, version, 1); assert.equal((await check())[4], true, "품목명 필수 칸");
+  await resolve(excluded.exception); assert.equal((await check())[4], false, "풀린 품목명 건"); await db.query("ROLLBACK TO SAVEPOINT item");
+  // §22.6의 발주 시각 칸은 §27.3의 식과 같다. 한쪽만 고치면 여기서 멈춘다.
+  const words = (label: string) => contract.split(`<!-- sql:${label} -->\n\`\`\`sql\n`)[1]!.split("\n```")[0]!.replace(/\s+/g, " ").match(/NOT EXISTS \(SELECT 1 FROM product_schedules.*? AS schedule_missing/)?.[0];
+  assert(words("schedule-missing")); assert.equal(words("preparation"), words("schedule-missing"));
+  // 공급처의 일정: 상품이 같게면 공급처를 따르고, 공급처가 모두 끄면 따로 정한 상품도 준비되지 않는다.
+  await db.query("SAVEPOINT supplier"); const own = await insert(db, "product_schedules", { ...s, supplier_id: a.supplier, timezone: "Asia/Seoul", enabled: true, revision: 0 }), line = await insert(db, "schedule_slots", { ...s, schedule_id: own, local_time: "16:00", weekdays: 31 });
+  await db.query("UPDATE products SET default_schedule_id=NULL WHERE id=$1", [a.product]); assert.equal((await check())[2], false, "공급처와 같게"); await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [schedule, a.product]);
+  await db.query("UPDATE schedule_slots SET enabled=false WHERE id=$1", [line]); assert.equal((await check())[2], true, "공급처의 시각을 모두 끔");
+  // R315: 그 공급처에 열린 "발주 시각이 없어 기다리는 주문"이 있으면 발주 시각 칸은 거기서 센다. 다른 칸은 그대로 센다.
+  const counted = (row: Row) => row.excluded === false && Boolean(row.sku_missing || row.supplier_missing || row.supplier_item_name_missing || row.schedule_missing && !row.schedule_counted_elsewhere);
+  const count = async (query = preparationSql) => counted((await query(db, a.seller, [a.option])).rows[0]), wait = (supplier: string) => insert(db, "exceptions", { ...s, kind: "dispatch_time_missing", cause_domain: "supplier", cause_id: supplier, category: "발주", immediate_action: false, state: "열림" });
+  await name(db, a, "공급처 품목"); assert.deepEqual([await count(), (await check())[5]], [true, false], "기다리는 주문이 없음");
+  await wait(a.secondSupplier!); assert.deepEqual([await count(), (await check())[5]], [true, false], "다른 공급처의 할 일");
+  const elsewhereCounted: [string, string, string][] = [["공급처", "\n                 AND w.cause_id = t.supplier_id", ""], ["할 일의 종류", "w.kind = 'dispatch_time_missing' AND ", ""], ["끝난 할 일", " AND w.state NOT IN ('해결됨', '자동해소됨')", ""]];
+  const looser = (at: number) => documented("preparation", ["seller", "on_sale_options"], [elsewhereCounted[at]![1], elsewhereCounted[at]![2]]);
+  assert.equal(await count(looser(0)), false, "공급처 조건을 뺀 판정");
+  const waitingTask = await wait(a.supplier!); assert.deepEqual([(await check())[2], await count()], [true, false], "같은 까닭은 한 번만 센다. 칸은 빠진 채다");
+  await db.query("SAVEPOINT more"); await db.query("DELETE FROM option_components WHERE sale_option_id=$1", [a.option]); assert.equal(await count(), true, "SKU도 빠짐"); await db.query("ROLLBACK TO SAVEPOINT more");
+  await resolve(waitingTask); assert.equal(await count(), true, "할 일이 닫혔는데 시각이 여전히 없음"); assert.equal(await count(looser(2)), false, "끝난 할 일 조건을 뺀 판정");
+  await insert(db, "exceptions", { ...s, kind: "다른 할 일", cause_domain: "supplier", cause_id: a.supplier, category: "발주", immediate_action: false, state: "열림" }); assert.equal(await count(), true, "그 공급처의 다른 할 일"); assert.equal(await count(looser(1)), false, "종류 조건을 뺀 판정");
+  await db.query("ROLLBACK TO SAVEPOINT supplier");
+  await db.query("ROLLBACK");
+  process.stdout.write(`통과 HT06 DB.md의 발주 준비 네 칸과 뺄 옵션(해제한 주문의 옛 옵션은 빼지 않음), 공급처의 일정, 기다리는 주문과 한 번만 셈(R315)·조건을 뺀 변이 ${lacking.length + elsewhereCounted.length}종은 해당 사례만 바뀜\n`);
 } finally { await e.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }
