@@ -178,6 +178,7 @@ x-screen-operations:
   - getHomeSummary
   - listHomeTasks
   - listHomeDispatches
+  - listHomeProductDispatches
   - beginException
   - cancelBatch
   - claimJob
@@ -2239,6 +2240,44 @@ paths:
         '400': [BAD_REQUEST, INVALID_CURSOR]
         '401': [UNAUTHENTICATED]
         '403': [OWNER_REQUIRED, SCOPE_FORBIDDEN]
+        '410': [CURSOR_EXPIRED]
+        '429': [RATE_LIMITED]
+        '503': [TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS]
+  /home/products/{productId}/dispatches:
+    get:
+      operationId: listHomeProductDispatches
+      summary: 선택 상품의 보낼 발주와 오늘 보낸 발주 조회
+      description: R319·R322·R324. 필수 homeSnapshot의 같은 seller·상품·발주서×판매 옵션 구성과 순서를 한 응답으로 읽는다. 오늘 이하 미전송·오늘 보냄·경로 미확인을 제공하며 미래와 자체 출고는 제외한다. 공급처와 수량은 응답 valueAsOf 시점의 현재 값이다. 구매자 정보와 전체 합계는 제공하지 않는다.
+      tags: [owner]
+      security: [{SellerSession: []}]
+      x-fr-ids: [FR-005, FR-006, FR-016]
+      x-screen-ids: [SCR-01]
+      x-actor: owner
+      x-state-changing: false
+      parameters:
+      - {name: productId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
+      - {name: homeSnapshot, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 2048}}
+      responses:
+        '200':
+          description: 상품의 발주 줄. 확인된 빈 집합은 빈 items다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HomeProductDispatches'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '410': {$ref: '#/components/responses/Error410'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+      x-error-codes:
+        '400': [BAD_REQUEST, INVALID_CURSOR]
+        '401': [UNAUTHENTICATED]
+        '403': [OWNER_REQUIRED, SCOPE_FORBIDDEN]
+        '404': [NOT_FOUND]
         '410': [CURSOR_EXPIRED]
         '429': [RATE_LIMITED]
         '503': [TEMPORARILY_UNAVAILABLE, CONTROL_LEDGER_UNAVAILABLE, SERVER_RECOVERY_IN_PROGRESS]
@@ -36846,6 +36885,39 @@ components:
         coverage: {$ref: '#/components/schemas/HomeCoverage'}
         pendingDispatch: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
       description: 저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다.
+    HomeProductDispatches:
+      type: object
+      additionalProperties: false
+      required: [snapshot, snapshotAsOf, valueAsOf, productName, coverage, items]
+      properties:
+        snapshot: {type: string, minLength: 1, maxLength: 2048}
+        snapshotAsOf: {type: string, format: date-time, pattern: 'Z$'}
+        valueAsOf: {type: string, format: date-time, pattern: 'Z$', description: 현재 공급처와 수량을 읽은 시각. 최초 snapshot 시각과 다를 수 있다.}
+        productName: {type: string, description: 'snapshot에 있으면 고정 상품명, 해당 상품이 snapshot에 없으면 현재 상품명.'}
+        coverage: {$ref: '#/components/schemas/HomeCoverage'}
+        items: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/HomeProductDispatchRow'}}
+      allOf:
+      - if: {required: [coverage], properties: {coverage: {const: complete}}}
+        then: {properties: {items: {items: {properties: {quantity: {type: integer, minimum: 1}}}}}}
+      description: 501줄 이상이면 앞 500줄만 반환하고 partial이다. 부분 확인·R203·R297은 확인할 수 없는 줄이나 수를 만들지 않는다. 합계를 제공하지 않는다.
+    HomeProductDispatchRow:
+      type: object
+      additionalProperties: false
+      required: [batchId, salesOptionId, salesOptionName, supplierId, supplierName, scheduledAt, deliveredAt, mode, route, group, orderCount, quantity]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        salesOptionId: {type: string, minLength: 1, maxLength: 100}
+        salesOptionName: {type: string, description: 현재 판매 옵션 이름. 정렬 기준이 아니다.}
+        supplierId: {type: string, minLength: 1, maxLength: 100}
+        supplierName: {type: string, minLength: 1, maxLength: 200}
+        scheduledAt: {type: string, format: date-time, pattern: 'Z$'}
+        deliveredAt: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        mode: {type: [string, 'null'], enum: [review, automatic, null]}
+        route: {type: string, enum: [trade_link, manual, unknown]}
+        group: {type: string, enum: [overdue, today, automatic, sent_today, unknown_route]}
+        orderCount: {type: integer, minimum: 1}
+        quantity: {type: [integer, 'null'], minimum: 1, description: 현재 po_lines.quantity 합. 원본 줄이 하나라도 없으면 null이며 전체 coverage는 partial이다.}
+      description: 같은 발주서와 판매 옵션의 고유 상품주문을 한 줄로 합한다. 순서는 묶음, 예정 시각, 발주서 ID, 판매 옵션 ID 순이다. 공급처와 수량은 순서에 영향을 주지 않는다.
     ProductPage:
       type: object
       additionalProperties: false

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "unit": "vitest run --config vitest.config.ts",
     "integration": "vitest run --config vitest.integration.config.ts",
+    "test:real-web": "pnpm --filter @sellerorder/web build && vitest run --config vitest.real-web.config.ts",
     "contract": "vitest run --config vitest.contract.config.ts",
     "runtime:smoke": "node test/runtime-smoke.ts",
     "web-build-smoke": "node test/web-build-smoke.ts"

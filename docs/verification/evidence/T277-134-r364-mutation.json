@@ -1,0 +1,27 @@
+[
+  {
+    "case": "경로 미확인",
+    "exit": 1,
+    "detected": true
+  },
+  {
+    "case": "오늘까지",
+    "exit": 1,
+    "detected": true
+  },
+  {
+    "case": "묶음 순서",
+    "exit": 1,
+    "detected": true
+  },
+  {
+    "case": "보관 옵션 이름",
+    "exit": 1,
+    "detected": true
+  },
+  {
+    "case": "오늘 보낸 줄",
+    "exit": 1,
+    "detected": true
+  }
+]
