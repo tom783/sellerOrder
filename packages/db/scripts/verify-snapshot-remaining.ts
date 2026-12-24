@@ -62,19 +62,21 @@ try {
   let compared = 0;
   for (const template of [true, false]) for (const frozen of [true, false]) {
     if (template && !frozen) continue; // 고정본은 확정할 때 생긴다.
-    const label = `${template ? "양식 있음" : "양식 없음"}·${frozen ? "확정" : "확정 전"}`, x = await open(6), [plain, held, revived, gone, twice, blank] = x.items as [h.Item, h.Item, h.Item, h.Item, h.Item, h.Item];
+    const label = `${template ? "양식 있음" : "양식 없음"}·${frozen ? "확정" : "확정 전"}`, x = await open(7), [plain, held, revived, gone, twice, blank, back] = x.items as [h.Item, h.Item, h.Item, h.Item, h.Item, h.Item, h.Item];
     let version = ""; if (template || !frozen) await run(x, async db => { version = await publish(db, x.supplier); for (const i of x.items) await db.query("SELECT so_set_supplier_item_name(sale_option_id,$2,(SELECT mutation_revision FROM sale_options o WHERE o.id=sale_option_id),'품목') FROM order_items WHERE id=$1", [i.item, x.supplier]); });
     await run(x, async db => { await exclude(db, x, held); await exclude(db, x, revived, { override_by: x.user, override_at: new Date() }); await r.end(db, gone, await h.now(db)); if (version) await requiredExclusion(db, { ...x, item: blank.item }, version, 1); });
     // 양식 없이 되살린 필수 칸 누락은 지금 trigger가 막는다. 그 전의 자료로만 있을 수 있어 trigger를 끄고 만든다.
     if (!version) { const line = (await root.query("SELECT 1 FROM information_schema.columns WHERE table_name='po_exclusions' AND column_name='line_id'")).rowCount ? { line_id: blank.line } : {}; await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await exclude(root, x, blank, { reason: "양식 필수 칸 비어 있음", override_by: x.user, override_at: new Date(), ...line }); await root.query("COMMIT"); }
     // 한 차수에 같은 주문의 끝난 줄과 새 줄이 함께 있다.
     await run(x, async db => { await h.release(db, x, twice); await h.assign(db, x, twice, x.batch, x.supplier); });
+    // 제외한 줄이 떠났다가 새 줄로 돌아온 주문. 제외가 주문마다인지 줄마다인지(T277-205)에 따라 답이 다르므로 so_handoff_open_items와 같은지만 본다.
+    await run(x, async db => { await exclude(db, x, back); await h.release(db, x, back); await h.assign(db, x, back, x.batch, x.supplier); });
     if (frozen) await h.tx(root, x, async () => { await templateContext(root, x, "sellerorder_owner"); const now = await h.now(root); await h.move(root, x.seller, "PO-01", x.batch); await h.move(root, x.seller, "PO-03", x.batch, { set: { frozen_at: now, ...(template ? { template_snapshot_id: await snapshot(root, x), template_revision: 1 } : {}) } }); await h.fail(root, x); });
     assert.equal(await count("po_lines WHERE batch_id=$1 AND order_item_id=$2", [x.batch, twice.item]), 2, label);
     const s = await run2(x, true); compared += await agrees(label, s.home); assert.deepEqual(s.stored, s.source, label);
-    const kept = (await root.query("SELECT order_item_id i FROM read_snapshot_dispatch_items WHERE snapshot_id=$1 AND remaining", [s.home])).rows.map(v => v.i); assert.deepEqual(kept.sort(), [plain, revived, twice].map(i => i.item).sort(), `${label}: 남은 주문`);
+    const kept = (await root.query("SELECT order_item_id i FROM read_snapshot_dispatch_items WHERE snapshot_id=$1 AND remaining", [s.home])).rows.map(v => v.i).filter(i => i !== back.item); assert.deepEqual(kept.sort(), [plain, revived, twice].map(i => i.item).sort(), `${label}: 남은 주문`);
   }
-  assert.equal(compared, 18);
+  assert.equal(compared, 21);
   ok("SR03 제외한 줄·필수 칸이 빈 줄·끝난 줄은 false, 되살린 주문과 끝난 줄 옆의 새 줄은 true. 양식 고정본이 있든 없든 so_handoff_open_items와 같음");
 
   // SR04 취소된 차수
