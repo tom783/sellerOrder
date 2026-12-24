@@ -70,6 +70,11 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
       delete value["x-r321-guard"];
       delete value["x-supplier-change-boundary"];
       delete value["x-supplier-change-transitions"];
+      if (entry.operationId === "unlinkMapping") {
+        expect(value.description).toContain("TRN-ORD-35·36");
+        expect(value.description).toContain("클레임 보류");
+        value.description = "새 주문만 매칭 필요로. 이미 발주된 이행은 영향 없음.";
+      }
     }
     if (entry.operationId === "savePreparationRows") {
       expect(value.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchPreparationRowReceipt");

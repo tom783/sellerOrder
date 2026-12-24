@@ -1299,7 +1299,7 @@ export interface components {
         };
         /** @enum {string} */
         JobState: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
-        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
+        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 집계 정확성은 서버 인수 시험에서 검증한다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
         DispatchAttention: {
             /** @enum {string|null} */
             taskKind: "dispatch_after_due" | null;
@@ -1308,12 +1308,11 @@ export interface components {
             /** @enum {string} */
             urgentReason: "shipping_deadline" | "dispatch_schedule" | "none";
             earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
-            unwaitedLateOrderCount: number;
             lateOrderCount: number;
             canWait: boolean;
             /** Format: date-time */
             urgentAgainAt: string | null;
-        } & (unknown & unknown & unknown & unknown);
+        } & (unknown & unknown);
         DispatchDeadline: {
             /** @enum {string} */
             precision: "date" | "datetime";

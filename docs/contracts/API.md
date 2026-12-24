@@ -19,7 +19,7 @@
 
 `HomeTask.taskKind`의 `dispatch_after_due`는 대상 발주서, `dispatch_time_missing`은 대상 공급처다. 전자는 보낼 발주에 이미 든 경우 그 발주서 줄에만 `DispatchAttention`을 붙인다. 그 밖에는 상품으로 세는 별도 한 줄이다. 후자는 공급처마다 한 줄이다. `HomeSummary.todoBreakdown`은 기존 네 종류 `remainingByCategory`를 대체하지 않는 상품·발주·연결 전체 할 일 분할이다. `remainingTodoBreakdown`은 `remainingTodos`에 포함된 남은 할 일만 같은 세 종류로 나눈다. 두 집계에서 송장과 클레임은 상품에 센다. 전체 세 수의 합은 긴급과 남은 할 일의 합이며 남은 세 수의 합은 `remainingTodos`다. 확인이 끝나지 않았으면 두 집계의 모든 값은 uncollected이고, 먼저 확인할 일에는 분류별 수를 추가하지 않는다. 기존 공급자는 두 필드를 생략할 수 있고 새 공급자는 함께 제공한다. `HomeDispatchRow.dispatchAttention`과 `HomeTask.dispatchAttention`은 새 공급자의 부가 정보이며 기존 소비자 전환 전에 새 값을 내보내지 않는다. `Batch.originalScheduledAt`은 미래 발주를 미리 보냈을 때 기존 예정 시각을 보존한다. 이 속성의 생성은 실제 발송 구현을 뜻하지 않는다.
 
-`DispatchAttention`의 `scheduledAt`은 항상 있고 `urgentReason=shipping_deadline`이면 `earliestDeadline`이 필수다. 날짜만 온 기한은 `precision=date`와 `at=null`, 시각까지 온 기한은 `precision=datetime`과 UTC 시각을 사용한다. `lateOrderCount`에는 기다리기를 고른 주문도 포함한다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 `canWait=true`여도 `urgentAgainAt=null`이다. 보낼 발주는 다시 긴급해질 때가 이미 지났으면 기다리기를 제공하지 않는다. 기다리기를 고르지 않은 초과 주문이 없으면 건수는 0이다. R315 경계는 11:59 → 전날 15:00, 12:00 → 당일 09:00, 17:59 → 당일 09:00, 18:00 → 당일 15:00, 날짜만 → 당일 15:00이다. 발송 기한을 넘길 발주를 이미 안 때의 즉시 긴급과 기한을 기반으로 한 재긴급 계산을 구별한다.
+`DispatchAttention`의 `scheduledAt`은 항상 있고 `urgentReason=shipping_deadline`이면 `earliestDeadline`이 필수다. 날짜만 온 기한은 `precision=date`와 `at=null`, 시각까지 온 기한은 `precision=datetime`과 UTC 시각을 사용한다. `lateOrderCount`에는 기다리기를 고른 주문도 포함한다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 `canWait=true`여도 `urgentAgainAt=null`이다. 보낼 발주는 다시 긴급해질 때가 이미 지났으면 기다리기를 제공하지 않는다. 기다리기를 고르지 않은 초과 주문이 없으면 건수는 0이며 집계 정확성은 서버 인수 시험에서 검증한다. canWait=false는 T277-132 값이며 precision은 저장값으로 정한다. R315 경계는 11:59 → 전날 15:00, 12:00 → 당일 09:00, 17:59 → 당일 09:00, 18:00 → 당일 15:00, 날짜만 → 당일 15:00이다. 발송 기한을 넘길 발주를 이미 안 때의 즉시 긴급과 기한을 기반으로 한 재긴급 계산을 구별한다.
 
 ## 기존 쓰기와 공급처 변경의 호출 경계
 
@@ -30,6 +30,7 @@
 R321은 PR #232의 BR-025 표·SCN-PO-42와 다른 TRN-PO-42의 발주 시각 전 제한을 제거하기로 한 승인 답이며 별도 기획 PR은 이 API 계약의 선행 조건이 아니며 이후 [기획 PR #240](https://github.com/tom783/sellerOrder/pull/240)에도 반영됐다. 일정 자체의 변경은 기존 DB §27.6의 TRN-PO-41을 그대로 따른다. 공급처 변경의 DB 저장 제약과 전이는 T277-184, 구현은 T277-203에서 이 승인 답과 R316에 맞춘다.
 
 - 변경하는 상품·판매 옵션의 주문 중 차수열림(예정 시각 경과 포함), 검토대기, 공급처가 받지 못한 것이 확실한 전송 실패, 배정 없는 주문, 클레임으로 보류된 주문, 거래처 상품 연결이 끊겨 멈춘 주문은 새 공급처로 옮긴다. 보류는 유지하며 주문 기록은 TRN-ORD-46·47이다. 교환 재발송은 원공급처에 남기되 연결이 끊겨 출고할 수 없으면 옮긴다. 보냈거나 파일을 받은 주문은 남긴다. 파일을 받은 뒤 “아직 안 전했어요”를 골랐고 새 파일을 받기 전이면 옮긴다. 주문별로 정한 대체 공급처는 유지하되 변경 순간 그 공급처가 상품의 기존 공급처와 같으면 함께 옮긴다. 이동 뒤 빈 발주서는 해당 전이와 보존 규칙에 따라 닫고 다른 상품 주문이 남으면 그대로 둔다.
+- `updateMapping`으로 다른 상품·옵션에 바꾸는 경우 TRN-ORD-46·47을 적용한다. `unlinkMapping`은 TRN-ORD-35·36으로 주문을 매칭 필요로 돌리며 클레임 보류 주문도 매칭 필요가 되고 보류 표시는 남는다.
 - 대상 판매 옵션에 전송전확인·전송중 주문이 있으면 변경 전 미리보기와 저장 모두 무변경 409다. `Problem.code=INVALID_TRANSITION`이며 `errors`에 `code=DISPATCH_IN_PROGRESS`, `message=지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요`인 항목을 반드시 포함한다. 상위 공용 오류 코드를 유지하면서 기계가 읽는 고유 사유를 `errors[].code`로 구별한다. 같은 사유와 문구를 `updateMapping`, `unlinkMapping`, 기존 상품·옵션 이행 설정 쓰기에도 적용한다.
 - `savePreparationRows`는 한 행 안의 SKU·공급처·시각을 원자 처리하고 전송 중인 해당 행만 `RowResult.outcome=rejected`, `code=INVALID_TRANSITION`, 같은 `errors[0].code=DISPATCH_IN_PROGRESS`로 준다. 이 사유는 첫 오류 항목이며 다른 오류가 있어도 뒤로 밀지 않는다. 다른 행은 독립 처리하고 200 `DispatchPreparationRowReceipt`에서 성공과 실패를 구별한다. 성공 행의 `supplierChangeResult`는 실제 이동 수·다음 발주·남긴 수를 담고 변경하지 않으면 null이다. 실패 행은 기존 `RowResult` 모양을 유지한다. 이 오류 때문에 전체 요청을 일괄 거부하지 않는다.
 - 공급처 발주 양식의 품목명은 공급처와 판매 옵션의 짝으로 저장하는 별도 후속 범위다. 이 API 계약이 새 품목명 저장이나 이관을 구현한 것은 아니다.
@@ -1353,7 +1354,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | updateMapping | X-Expected-Revision | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨 | 지정한 SKU·공급처·스케줄을 한 줄 안에서 원자 저장. 완전 일치 원문 규칙만 자동 적용, 취소 주문 보류 유지, 이미 발주된 건 불변. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
 | savePreparationRows | 행/입력 판 또는 기술 멱등 | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨 | 판매 옵션 줄별 성공/실패. 한 줄 SKU·공급처·스케줄 3칸은 전부 저장 또는 전부 거절. 성공 줄만 다음 스케줄 차수로. 중복 같은 옵션 줄은 422. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
 | rejectMappingSuggestion | X-Expected-Revision | TRN-MAP-04 제안있음→발견됨 | 같은 입력 판·후보 거절 기록을 보존하고 재제안을 억제한다. |
-| unlinkMapping | X-Expected-Revision | TRN-MAP-07 연결됨→발견됨 | 새 주문만 매칭 필요로. 이미 발주된 이행은 영향 없음. |
+| unlinkMapping | X-Expected-Revision | TRN-MAP-07 연결됨→발견됨; TRN-ORD-35·36 | 주문을 매칭 필요로 돌리며 클레임 보류 표시를 유지한다. 이미 발주된 이행은 영향 없음. |
 | createConnection | 행/입력 판 또는 기술 멱등 | TRN-CON-01 미연결→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 대표만. 서버 작업자 고정 출구 IP에서 시험. 실패 자격 비저장, 성공 전 연결됨 표시 금지. 키는 응답·감사·Job payload에 없음. |
 | testConnection | X-Expected-Revision | TRN-CON-04 연결실패→확인중; TRN-CON-06 만료임박→연결됨; TRN-CON-09 재인증필요→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 같은 판매처 계정 식별자 유지, 자격 변경은 대표만. 다른 계정 ID로 덮어쓰기 금지. |
 | updateConnectionMethods | X-Expected-Revision | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. |

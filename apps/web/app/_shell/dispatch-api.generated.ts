@@ -173,7 +173,7 @@ export interface paths {
         post?: never;
         /**
          * 상품 연결 해제
-         * @description 새 주문만 매칭 필요로. 이미 발주된 이행은 영향 없음.
+         * @description TRN-ORD-35·36에 따라 주문을 매칭 필요로 돌린다. 클레임 보류 주문도 매칭 필요가 되며 보류 표시는 남는다. 이미 발주된 이행은 영향 없음.
          */
         delete: operations["unlinkMapping"];
         options?: never;
@@ -224,7 +224,7 @@ export interface components {
             /** @description all_suppliers의 예상 판 */
             calendarVersion?: string;
             separatelyScheduledProductCount: number;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         DispatchCalendarTarget: {
             /** @enum {string} */
             kind: "workplace" | "all_suppliers" | "supplier" | "product" | "sales_option";
@@ -341,7 +341,7 @@ export interface components {
             mode: "unchanged" | "own" | "inherit_supplier" | "inherit_product";
             slots: components["schemas"]["DispatchTimeSlot"][];
             closedDayChanges: components["schemas"]["DispatchClosedDayChange"][];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 교체·삭제는 현재 행 ID를 검사한다. 공유 행의 적용 대상은 저장 전후의 합집합이며 공급처 화면에서는 기존 공유 범위를 바꿀 수 없다. */
         DispatchClosedDayChange: {
             /** @enum {string} */
@@ -440,7 +440,7 @@ export interface components {
             code: "INVALID_TRANSITION";
             errors: unknown[];
         };
-        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
+        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 자동 발주와 자체 출고는 기다리면 할 일이 닫혀 urgentAgainAt=null을 허용한다. 보낼 발주만 다시 긴급해질 때가 이미 지났으면 canWait=false다. 집계 정확성은 서버 인수 시험에서 검증한다. 기다리지 않은 초과 주문이 없으면 lateOrderCount=0이며 하나라도 있으면 그 발주서의 기한 초과 주문 전체를 센다. */
         DispatchAttention: {
             /** @enum {string|null} */
             taskKind: "dispatch_after_due" | null;
@@ -449,12 +449,11 @@ export interface components {
             /** @enum {string} */
             urgentReason: "shipping_deadline" | "dispatch_schedule" | "none";
             earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
-            unwaitedLateOrderCount: number;
             lateOrderCount: number;
             canWait: boolean;
             /** Format: date-time */
             urgentAgainAt: string | null;
-        } & (unknown & unknown & unknown & unknown);
+        } & (unknown & unknown);
         DispatchDeadline: {
             /** @enum {string} */
             precision: "date" | "datetime";
