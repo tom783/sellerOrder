@@ -369,7 +369,7 @@ export interface paths {
         };
         /**
          * 거래 상대의 자기 회신 조회
-         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 식별자와 제공 경로는 T277-166에서 확인하며, 연결 종료 후 구매 측 자기 기록과 가림 뒤 늦은 자료의 열람은 기획 확정이며 안전한 제공 경로·식별자는 T277-166에서 확인한다. DB draft.26 대조 초안이며 구현 승인 아님.
+         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 자기 기록은 클레임 상세의 별도 조회 계약을 따른다. DB 대조 초안이며 구현 승인 아님.
          */
         get: operations["getTradeReply"];
         put?: never;
@@ -1185,7 +1185,7 @@ export interface components {
             kind: "exchange_unavailable";
             reason: string;
         };
-        /** @description 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 늦게 온 사진·글의 보관과 제공은 기획 확정이며 계약 반영은 T277-165·T277-166·T277-167 후속 작업이다. */
+        /** @description 현재 파일의 정리·삭제 등으로 제공할 수 없는 사진은 식별자와 바이트 없이 unavailable로 표현한다. 구매자의 늦은 사진·글 제공은 자기 클레임 상세 계약을 따른다. 공급자는 이미 가려진 주문의 늦은 사진·글을 보지 못한다. */
         TradeReplyView: {
             replyId: string;
             /** @enum {string} */
@@ -1201,6 +1201,7 @@ export interface components {
             photos: ({
                 /** @constant */
                 state: "available";
+                /** @description 거래 파일 공개 ID */
                 fileId: string;
             } | {
                 /** @constant */
@@ -1266,6 +1267,8 @@ export interface components {
         };
         /** @description 조회·판매자 안내 모델이다. approve/reject/cancel 요청 API는 없다. 환불은 판매처 값만 표시한다. */
         Claim: {
+            /** @description 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환하며 마지막 검수가 현재 결과다. 기본 Claim.inspection의 거래 검수 표시는 T277-167 범위다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다. */
+            tradeInspectionReplies?: components["schemas"]["BuyerTradeInspectionReply"][];
             /** @description 현재 받은 파일의 취소 물음에 대한 답변 전이면 true이며 판매처 취소 승인 안내를 표시하지 않는다. CAN-17 고객 철회로 취소 물음이 사라지면 false이며 기존 파일 판은 바뀌지 않는다. 실제 승인 완료를 뜻하지 않는다. */
             approvalGuidanceWithheld?: boolean;
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
@@ -1301,6 +1304,24 @@ export interface components {
             refundRawState: string | null;
             refundAmount: components["schemas"]["Money"] | null;
             externalUrl: string | null;
+        };
+        /** @description 구매자 소유 클레임의 거래 검수 회신. 사진 ID는 거래 공개 ID가 아니라 구매자 file_assets ID다. 파기된 글은 null, 사진은 ID 없는 unavailable이다. */
+        BuyerTradeInspectionReply: {
+            /** @enum {string} */
+            result: "normal" | "abnormal";
+            /** Format: date-time */
+            occurredAt: string;
+            /** @description 미작성과 삭제 모두 null이며 이 값만으로 구별할 수 없다. */
+            detail: string | null;
+            photos: ({
+                /** @constant */
+                state: "available";
+                /** @description 구매자 소유 file_assets ID */
+                fileId: string;
+            } | {
+                /** @constant */
+                state: "unavailable";
+            })[];
         };
         /** @enum {string} */
         CancelState: "감지됨" | "판매자전달대기" | "출고확인중" | "판매자확인필요" | "판매처처리가능" | "출고됨" | "취소완료" | "취소거부됨" | "고객철회됨" | "출고후취소확인";

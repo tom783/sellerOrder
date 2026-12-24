@@ -88,7 +88,9 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `setup` | pnpm 저장소 캐시 복원, `pnpm install --frozen-lockfile`, 변경 범위 계산(turbo `--filter=...[origin/main]` 또는 동등) | 4분 | 캐시 키: lockfile 해시. Node 버전은 `.nvmrc`/`packageManager` 고정(착수 시점 활성 LTS, TECH_SPEC 5-3) |
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
 | `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
-| `integration` | **PG 17.12** 서비스 컨테이너로 마이그레이션 적용 → DB 검사 5단계(`db:verify`·`db:verify:migrations`(병합 migration SHA-256·clean install·drift·보관 revision down 거부)·`db:verify:retention:suite`(보관 22그룹·경합 5그룹·upgrade·격리 복원·55000 차단)는 네트워크 없는 socket 전용 PG 17.12 격리 컨테이너에서 각각 새 빈 DB로, `db:schema:check`·`db:types:check`는 서비스 DB; T277-25) → 큐 선점(`SKIP LOCKED`)·예약 발생분 유일키·임대 만료·중복 tick 1회 등록 시험. worker 루프를 짧은 tick으로 띄워 시험 | 10분 | 합성 데이터만. 토스·카카오·발송 업체는 모의 서버. **GitHub 러너에서 실호출 없음**(INFRA 8·11절) |
+| `integration` | `setup`, `integration-db`, `integration-server` 결과가 모두 정확히 success인지 항상 집계 | 2분 | 필수 체크 이름 유지. failure·cancelled·skipped·빈 결과는 실패 |
+| `integration-db` | PG 17.12 네트워크 없는 socket 격리 DB에서 `db:verify`·`db:verify:migrations`·`db:verify:retention:suite` | 10분 | 단계별 원래 범위 유지, 각 검증은 새 DB 사용 |
+| `integration-server` | PG 17.12 서비스 DB에 migration 적용, schema·types 검사와 모의 서버 통합 | 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
 | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
@@ -102,6 +104,56 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
 - **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. 기존 7잡·공유 870초 마감과 각 잡 timeout을 유지해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
+
+### 3-0. 통합 잡 시간과 분리 결정 (T277-185)
+
+2026-12-24 KST에 `gh run view --json jobs`로 최근 완료 실행 중 서버 통합 단계가 실제 실행된 20건을 역순 수집했다. 이미 제공된 51460560326·51459916397 수치는 재측정하지 않고 그대로 사용했다. 이 20건에 도달할 때까지 서버 단계가 생략되었거나 그 전에 끝난 완료 실행 35건을 제외했다. 진행 중 실행은 제외 수에 넣지 않았다. 실패 1건은 별도 표시하고 통계에서는 제외했다. 초 단위 시작·종료 차이이고 준비는 컨테이너·checkout·pnpm 단계 합이다. PG는 서비스 migration과 격리 PG 준비의 합이며 옛 실행은 두 단계가 합쳐져 있어 `—`로 표시했다. 비율은 전체/600초다.
+
+| 실행 | 결과 | 전체 초(%) | 준비 | PG | DB 제약 | migration | 보관 | schema·types | 서버 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [51460560326](https://github.com/tom783/sellerOrder/actions/runs/51460560326) | 성공 | 518 (86.3%) | 25 | 9 | 196 | 58 | 45 | 1 | 181 |
+| [51460218601](https://github.com/tom783/sellerOrder/actions/runs/51460218601) | 실패 | 432 (72.0%) | 36 | 13 | 156 | 46 | 35 | 1 | 140 |
+| [51459916397](https://github.com/tom783/sellerOrder/actions/runs/51459916397) | 성공 | 305 (50.8%) | 35 | 8 | 109 | 29 | 24 | 1 | 97 |
+| [51459873516](https://github.com/tom783/sellerOrder/actions/runs/51459873516) | 성공 | 483 (80.5%) | 33 | 12 | 200 | 53 | 41 | 2 | 138 |
+| [51459365848](https://github.com/tom783/sellerOrder/actions/runs/51459365848) | 성공 | 304 (50.7%) | 29 | 8 | 108 | 28 | 24 | 1 | 99 |
+| [51458140971](https://github.com/tom783/sellerOrder/actions/runs/51458140971) | 성공 | 310 (51.7%) | 30 | 7 | 111 | 29 | 24 | 1 | 99 |
+| [51456717014](https://github.com/tom783/sellerOrder/actions/runs/51456717014) | 성공 | 428 (71.3%) | 30 | 12 | 157 | 46 | 35 | 1 | 141 |
+| [51455694435](https://github.com/tom783/sellerOrder/actions/runs/51455694435) | 성공 | 310 (51.7%) | 32 | 8 | 109 | 28 | 24 | 1 | 99 |
+| [51454494142](https://github.com/tom783/sellerOrder/actions/runs/51454494142) | 성공 | 425 (70.8%) | 30 | 12 | 159 | 46 | 34 | 1 | 137 |
+| [51454494063](https://github.com/tom783/sellerOrder/actions/runs/51454494063) | 성공 | 318 (53.0%) | 34 | 8 | 111 | 29 | 25 | 1 | 102 |
+| [51454053367](https://github.com/tom783/sellerOrder/actions/runs/51454053367) | 성공 | 372 (62.0%) | 25 | — | 153 | 41 | 29 | 1 | 118 |
+| [51452327080](https://github.com/tom783/sellerOrder/actions/runs/51452327080) | 성공 | 451 (75.2%) | 30 | 12 | 170 | 49 | 36 | 1 | 145 |
+| [51449649981](https://github.com/tom783/sellerOrder/actions/runs/51449649981) | 성공 | 304 (50.7%) | 30 | — | 113 | 28 | 24 | 1 | 99 |
+| [51449539286](https://github.com/tom783/sellerOrder/actions/runs/51449539286) | 성공 | 364 (60.7%) | 26 | — | 148 | 40 | 28 | 0 | 115 |
+| [51447542850](https://github.com/tom783/sellerOrder/actions/runs/51447542850) | 성공 | 509 (84.8%) | 25 | — | 200 | 58 | 44 | 2 | 172 |
+| [51445735138](https://github.com/tom783/sellerOrder/actions/runs/51445735138) | 성공 | 382 (63.7%) | 26 | — | 154 | 41 | 30 | 1 | 122 |
+| [51445431585](https://github.com/tom783/sellerOrder/actions/runs/51445431585) | 성공 | 448 (74.7%) | 27 | — | 183 | 51 | 36 | 2 | 142 |
+| [51443734451](https://github.com/tom783/sellerOrder/actions/runs/51443734451) | 성공 | 497 (82.8%) | 24 | — | 196 | 56 | 43 | 2 | 168 |
+| [51442499614](https://github.com/tom783/sellerOrder/actions/runs/51442499614) | 성공 | 508 (84.7%) | 34 | — | 186 | 58 | 44 | 1 | 174 |
+| [51442224567](https://github.com/tom783/sellerOrder/actions/runs/51442224567) | 성공 | 313 (52.2%) | 33 | — | 115 | 29 | 24 | 1 | 100 |
+
+성공 19건의 최솟값/중앙값/최댓값(초): 전체 **304/382/518**(50.7/63.7/86.3%), 준비 24/30/35, PG 7/8.5/12(분리 기록 10건), 제약 108/154/200, migration 28/41/58, 보관 24/30/45, schema·types 0/1/2, 서버 97/122/181. 실패 run은 서버 통합 시험이 실패했다. 취소된 실행 중 서버 단계가 실제 시작된 것은 이 표본에 없다.
+
+비교는 느린 run 51460560326의 준비 25초, 서비스 PG 3초, 격리 PG 6초, 제약 196초, migration 58초, 보관 45초, schema·types 1초, 서버 181초를 사용한다. 각 분리 잡에 준비 25초, 격리 PG를 쓰는 잡에 6초, 집계 잡에 예시 5초를 더한 모델이다. 종료·대기·집계 시간은 실측으로 달라지므로 초 합과 분 올림은 예상치다. 분 올림은 잡별로 올려 더하며 기존 518초는 9분이다. 공개 저장소 표준 러너이므로 금액은 무료이나 사용 분은 기록한다.
+
+| 안 | 가장 긴 시험 잡 / 제한 대비 | 잡 초 합 / 증가 | 잡별 분 올림 합 / 증가 | 변경·유지 | migration 시험 증가 여유 |
+|---|---:|---:|---:|---|---|
+| 제한만 늘리기 | 518초 / 10분의 86.3%; 13분이면 66.4% | 518초 / 0초 | 9분 / 0분 | 워크플로 제한 1줄, 검사·범위·필수 7잡 유지 | 13분 상한의 70%인 546초까지 28초. 공유 870초 마감은 그대로라 해결 보장 없음 |
+| 두 잡: DB / 서버 | 330초 / 55.0% | 545초 / +27초 | 11분 / +2분 | 워크플로 실제 변경 124줄(추가 80·삭제 44), 분리 2잡·집계 1잡, 기존 검사·조건·7잡 유지 | 70% 경계 420초까지 DB 잡 90초. 새 시험 5개의 실행 시간이 미정이므로 수용 가능 여부는 실측 필요 |
+| 세 잡: 제약 / migration·보관 / 서버 | 227초 / 37.8% | 576초 / +58초 | 12분 / +3분 | 미구현 추정 약 180~230줄, 분리 3잡·집계 1잡, 격리 PG 준비 2회; 검사·조건·7잡 유지 | migration·보관 잡 134초에서 420초까지 286초. 시험 5개 이상도 실행 시간 미정 |
+
+두 잡이 70% 조건을 만족하고 격리 PG 준비를 복제하지 않아 선택했다. 새 migration 시험 비용은 아직 알 수 없으며 90초가 5개 시험에 충분하다고 단정하지 않는다. 제한만 13분으로 늘리는 안은 공유 마감을 늘리지 못하며 향후 여유도 적다. 새 잡 중 어느 것도 잡 수준에서 범위로 skip하지 않는다. setup 실패와 분리 잡 실패·취소·생략을 집계 잡의 실패로 처리하고 문서 범위 밖은 단계만 생략한다. `scripts/ci/test_integration_workflow.py`가 분리 잡과 집계 needs를 대조한다.
+
+보수적 상한 추정은 서로 다른 성공 실행의 단계별 최댓값을 합산한다. 준비(잡 설정 3 + checkout 6 + pnpm 27), 격리 PG 10, DB 제약 200, 도구 준비 1, migration 58, 보관 45, 정리·post 각 1초 세 개 = **353초(58.8%)**다. 이 준비 수치는 표본 밖 조회 실행도 포함한 상한이라 20건 표보다 클 수 있다. 실제 러너의 큐·인프라 변동과 이후 추가 검사의 실행 시간은 보장하지 않는다.
+
+| 기존 검사 | 분리 후 | 기존 조건 |
+|---|---|---|
+| 서비스 PG 준비·migration | `integration-server` | server; migration SQL 없으면 기존 경고 |
+| DB 제약·격리 PG 준비 | `integration-db` | server 또는 db_verify; migration SQL 존재 |
+| migration checksum | `integration-db` | server 또는 db_migrations; migration SQL 존재 |
+| 보관·파기 suite | `integration-db` | server 또는 db_retention; migration SQL 존재 |
+| schema·types | `integration-server` | server, migration SQL 존재 |
+| 모의 서버 통합 | `integration-server` | server |
 
 ### 3-1. e2e-smoke 보류와 실패 전환
 
@@ -203,7 +255,7 @@ GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격
 | # | 규칙 | 지키는 쪽 | 잡는 장치 |
 |---|---|---|---|
 | G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | main CI 실패 알림(R7), 개발 총괄 통합 기록 |
-| G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)이 **녹색**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
+| G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)과 `integration-db`·`integration-server`가 모두 **success**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
 | G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
 | G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA/digest를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 실행하지 않는다. 이 파일은 현재 미작성이며 명령은 향후 절차다 | DevOps | run 이름·비민감 배포 기록에 승인 링크, 아래 WIF 조건, Cloud Audit Logs |
 | G5 | 배포 워크플로(`deploy-*.yml`)와 WIF pool/provider·attribute mapping/condition·서비스 계정 위임을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급2)한 뒤 합친다. 와일드카드·다른 저장소/ref/워크플로/provider 허용 등 신뢰 범위 확대는 오너 승인(등급3) | DevOps·개발 총괄 | PR 기록 |
