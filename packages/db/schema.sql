@@ -1323,6 +1323,8 @@ BEGIN
  IF n<>last THEN RAISE EXCEPTION '파일 검사 오류 순서가 1부터 이어지지 않음' USING ERRCODE='23514'; END IF;
  IF (n>0) IS DISTINCT FROM (f.inspection_error_catalog_ref IS NOT NULL AND f.inspection_state='거절됨') THEN
   RAISE EXCEPTION '파일 검사 상태와 오류 불일치' USING ERRCODE='23514'; END IF;
+ IF f.inspection_error_catalog_ref='file-inspection-v1' AND EXISTS(SELECT 1 FROM public.file_inspection_errors WHERE seller_id=f.seller_id AND asset_id=f.id AND code='INSPECTION_IMAGE_TOO_LARGE') THEN
+  RAISE EXCEPTION '검사 목록에 없는 코드' USING ERRCODE='23514',CONSTRAINT='file_inspection_catalog_code'; END IF;
  RETURN NULL;
 END $$;
 
@@ -1357,10 +1359,21 @@ CREATE FUNCTION public.so_file_inspection_guard() RETURNS trigger
 BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.inspection_error_catalog_ref IS NOT NULL THEN RAISE EXCEPTION '검사 결과를 갖춘 파일 등록 금지' USING ERRCODE='23514'; END IF;
+  IF NEW.preview_object_key IS NOT NULL THEN RAISE EXCEPTION '미리보기를 갖춘 파일 등록 금지' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
  IF (NEW.id,NEW.seller_id,NEW.purpose,NEW.created_at) IS DISTINCT FROM (OLD.id,OLD.seller_id,OLD.purpose,OLD.created_at) THEN
   RAISE EXCEPTION '파일의 판매자·용도·등록 시각 변경 금지' USING ERRCODE='23514'; END IF;
+ -- 미리보기 참조는 검사 중에 한 번 적고, 객체 삭제를 확인한 정리에서 한 번 비운다. 다른 값의 변경과 섞지 않는다.
+ IF NEW.preview_object_key IS DISTINCT FROM OLD.preview_object_key THEN
+  IF (NEW.object_key,NEW.local_temp_ref,NEW.content_hash,NEW.inspection_state,NEW.inspection_error_catalog_ref,NEW.verified_media_type,NEW.verified_byte_size,NEW.checked_at,NEW.deleted_at,NEW.retention_fixed_at,NEW.delete_due_at)
+   IS NOT DISTINCT FROM (OLD.object_key,OLD.local_temp_ref,OLD.content_hash,OLD.inspection_state,OLD.inspection_error_catalog_ref,OLD.verified_media_type,OLD.verified_byte_size,OLD.checked_at,OLD.deleted_at,OLD.retention_fixed_at,OLD.delete_due_at)
+   AND (OLD.preview_object_key IS NULL AND OLD.inspection_state='검사중' AND OLD.checked_at IS NULL AND OLD.deleted_at IS NULL AND OLD.retention_fixed_at IS NULL
+    OR NEW.preview_object_key IS NULL AND OLD.retention_fixed_at IS NOT NULL
+     AND EXISTS(SELECT 1 FROM public.retention_steps s WHERE s.seller_id=OLD.seller_id AND s.target_kind='asset' AND s.target_id=OLD.id AND s.stage='object' AND s.basis_at=OLD.delete_due_at AND s.state<>'completed'))
+  THEN RETURN NEW; END IF;
+  RAISE EXCEPTION '미리보기 참조 변경 금지' USING ERRCODE='23514';
+ END IF;
  IF (NEW.object_key,NEW.local_temp_ref,NEW.content_hash,NEW.inspection_state,NEW.inspection_error_catalog_ref,NEW.verified_media_type,NEW.verified_byte_size,NEW.checked_at)
   IS NOT DISTINCT FROM (OLD.object_key,OLD.local_temp_ref,OLD.content_hash,OLD.inspection_state,OLD.inspection_error_catalog_ref,OLD.verified_media_type,OLD.verified_byte_size,OLD.checked_at) THEN RETURN NEW; END IF;
  -- 원본 삭제를 확인한 정리. 아직 끝나지 않은 객체 단계가 있는 파일만 참조와 상세를 비운다.
@@ -1374,6 +1387,19 @@ BEGIN
  IF OLD.inspection_state<>'검사중' OR OLD.checked_at IS NOT NULL OR OLD.deleted_at IS NOT NULL OR NEW.inspection_error_catalog_ref IS NULL THEN
   RAISE EXCEPTION '파일 검사 결과 변경 금지' USING ERRCODE='23514'; END IF;
  RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_file_preview_delete_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_file_preview_delete_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ RAISE EXCEPTION '미리보기 삭제를 확인하지 않은 파일 행 삭제 금지' USING ERRCODE='55000',CONSTRAINT='file_preview_undeleted';
 END $$;
 
 
@@ -1402,6 +1428,28 @@ CREATE FUNCTION public.so_file_retention_write_guard() RETURNS trigger
     (TG_OP='INSERT' OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at) THEN
     RAISE EXCEPTION '객체 완료는 제한 확인 경로 필요' USING ERRCODE='42501'; END IF;
   RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_finish_asset_preview_purge(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_finish_asset_preview_purge(p_step uuid, p_preview_object_key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=public.so_retention_context(); r public.retention_steps; f public.file_assets;
+BEGIN
+ SELECT * INTO r FROM public.retention_steps WHERE seller_id=s AND id=p_step AND stage='object' FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '판매자 객체 단계 없음' USING ERRCODE='42501'; END IF;
+ IF r.state='completed' THEN RETURN; END IF;
+ SELECT * INTO f FROM public.file_assets WHERE seller_id=s AND id=r.target_id AND retention_fixed_at IS NOT NULL AND delete_due_at=r.basis_at FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '객체 단계의 DB PII 완료 세대 불일치' USING ERRCODE='55000'; END IF;
+ IF f.preview_object_key IS NULL THEN RETURN; END IF; -- 응답을 잃은 확인의 재요청
+ IF f.preview_object_key IS DISTINCT FROM p_preview_object_key THEN
+  RAISE EXCEPTION '지운 객체와 미리보기 참조 불일치' USING ERRCODE='23514',CONSTRAINT='file_preview_conflict'; END IF;
+ UPDATE public.file_assets SET preview_object_key=NULL,updated_at=clock_timestamp() WHERE seller_id=s AND id=f.id;
 END $$;
 
 
@@ -1577,6 +1625,10 @@ CREATE FUNCTION public.so_handoff_event_guard() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orders; d public.delivery_attempts; h public.batch_handoff_files; items uuid[]; remaining uuid[]; item uuid; BEGIN
+ -- 판매처의 거부나 철회를 조회로 확인한 결과다. 커넥터와 시스템은 모두 system으로 적는다.
+ IF t IN ('TRN-CAN-32','TRN-CAN-33','TRN-CAN-34','TRN-CAN-35','TRN-CAN-36','TRN-CAN-37') THEN
+  IF NEW.actor_type<>'system' THEN RAISE EXCEPTION '판매처의 취소 거부와 철회는 조회한 시스템만 기록' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
  IF NEW.batch_id IS NOT NULL THEN SELECT * INTO b FROM public.purchase_orders WHERE seller_id=s AND id=NEW.batch_id; END IF;
  IF t IN ('TRN-PO-17','TRN-CAN-24','TRN-RET-18') THEN
   SELECT * INTO d FROM public.delivery_attempts WHERE seller_id=s AND mark_event_id=NEW.id;
@@ -3571,6 +3623,29 @@ CREATE FUNCTION public.so_release_ended_assignment(p_batch uuid, p_item uuid) RE
  DELETE FROM public.po_assignments a USING public.po_lines l WHERE a.seller_id=public.so_seller_id() AND a.batch_id=p_batch AND a.order_item_id=p_item
   AND l.seller_id=a.seller_id AND l.id=a.line_id AND l.ended_at IS NOT NULL;
  IF NOT FOUND THEN RAISE EXCEPTION '끝난 줄의 배정 없음' USING ERRCODE='23514'; END IF;
+END $$;
+
+
+--
+-- Name: so_reserve_file_preview(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_reserve_file_preview(p_file uuid, p_preview_object_key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=public.so_seller_id(); f public.file_assets; due timestamptz;
+BEGIN
+ IF p_preview_object_key IS NULL THEN RAISE EXCEPTION '미리보기 참조 필요' USING ERRCODE='23514',CONSTRAINT='file_preview_key'; END IF;
+ SELECT * INTO f FROM public.file_assets WHERE seller_id=s AND id=p_file FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '판매자 파일 없음' USING ERRCODE='42501'; END IF;
+ -- 기한 식은 so_complete_file_inspection과 같다. 정리가 시작된 파일에 새 객체를 만들지 않는다.
+ due:=CASE WHEN f.retention_fixed_at IS NOT NULL THEN f.delete_due_at WHEN public.so_asset_has_targets(f.id) THEN public.so_asset_retention_due(f.id) ELSE f.delete_due_at END;
+ IF f.deleted_at IS NOT NULL OR due<=clock_timestamp() THEN RAISE EXCEPTION '만료되거나 삭제된 파일' USING ERRCODE='55000',CONSTRAINT='file_inspection_closed'; END IF;
+ IF f.preview_object_key=p_preview_object_key THEN RETURN; END IF;
+ IF f.preview_object_key IS NOT NULL THEN RAISE EXCEPTION '이미 다른 미리보기 참조가 있음' USING ERRCODE='23514',CONSTRAINT='file_preview_conflict'; END IF;
+ IF f.inspection_state<>'검사중' OR f.checked_at IS NOT NULL THEN RAISE EXCEPTION '검사 중이 아닌 파일' USING ERRCODE='55000',CONSTRAINT='file_inspection_closed'; END IF;
+ UPDATE public.file_assets SET preview_object_key=p_preview_object_key,updated_at=clock_timestamp() WHERE seller_id=s AND id=f.id;
 END $$;
 
 
@@ -5853,10 +5928,14 @@ CREATE TABLE public.file_assets (
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     retention_fixed_at timestamp with time zone,
     inspection_error_catalog_ref text,
+    preview_object_key text,
     CONSTRAINT file_assets_check CHECK (((inspection_state <> '사용가능'::text) OR ((num_nonnulls(object_key, local_temp_ref) > 0) AND (verified_media_type IS NOT NULL) AND (verified_byte_size IS NOT NULL) AND (checked_at IS NOT NULL)))),
     CONSTRAINT file_assets_verified_byte_size_check CHECK ((verified_byte_size >= 0)),
-    CONSTRAINT file_inspection_catalog CHECK ((inspection_error_catalog_ref = 'file-inspection-v1'::text)),
+    CONSTRAINT file_inspection_catalog CHECK ((inspection_error_catalog_ref = ANY (ARRAY['file-inspection-v1'::text, 'file-inspection-v2'::text]))),
     CONSTRAINT file_inspection_completed CHECK (((inspection_error_catalog_ref IS NULL) OR ((checked_at IS NOT NULL) AND (inspection_state = ANY (ARRAY['사용가능'::text, '거절됨'::text]))))),
+    CONSTRAINT file_preview_key CHECK (((preview_object_key IS NULL) OR ((POSITION(((id)::text) IN (preview_object_key)) > 0) AND (preview_object_key = btrim(preview_object_key)) AND (octet_length(preview_object_key) <= 1024) AND (preview_object_key IS DISTINCT FROM object_key)))),
+    CONSTRAINT file_preview_purpose CHECK (((preview_object_key IS NULL) OR (purpose = 'inspection_photo'::text))),
+    CONSTRAINT file_preview_undeleted CHECK (((preview_object_key IS NULL) OR (deleted_at IS NULL))),
     CONSTRAINT file_retention_fixed_clock CHECK (((retention_fixed_at IS NULL) OR ((delete_due_at IS NOT NULL) AND (retention_fixed_at >= delete_due_at))))
 );
 
@@ -5874,9 +5953,10 @@ CREATE TABLE public.file_inspection_errors (
     "position" integer NOT NULL,
     code text NOT NULL,
     path text NOT NULL,
-    CONSTRAINT file_inspection_error_code CHECK ((code = ANY (ARRAY['INSPECTION_CONTENT_TYPE_UNSUPPORTED'::text, 'INSPECTION_UNREADABLE'::text, 'INSPECTION_EXPANDED_LIMIT'::text, 'INSPECTION_MACRO'::text, 'INSPECTION_FORMULA'::text, 'INSPECTION_UNSAFE'::text, 'INSPECTION_IMAGE_METADATA'::text, 'INSPECTION_MORE_ERRORS'::text]))),
+    CONSTRAINT file_inspection_error_code CHECK ((code = ANY (ARRAY['INSPECTION_CONTENT_TYPE_UNSUPPORTED'::text, 'INSPECTION_UNREADABLE'::text, 'INSPECTION_EXPANDED_LIMIT'::text, 'INSPECTION_MACRO'::text, 'INSPECTION_FORMULA'::text, 'INSPECTION_UNSAFE'::text, 'INSPECTION_IMAGE_METADATA'::text, 'INSPECTION_MORE_ERRORS'::text, 'INSPECTION_IMAGE_TOO_LARGE'::text]))),
     CONSTRAINT file_inspection_error_path CHECK (((char_length(path) <= 200) AND (path ~ '^/file(/sheets/[1-9][0-9]*/rows/[1-9][0-9]*(/columns/[1-9][0-9]*)?)?$'::text))),
     CONSTRAINT file_inspection_errors_position_check CHECK ((("position" >= 1) AND ("position" <= 100))),
+    CONSTRAINT file_inspection_image_too_large CHECK (((code <> 'INSPECTION_IMAGE_TOO_LARGE'::text) OR (path = '/file'::text))),
     CONSTRAINT file_inspection_more_errors CHECK (((code <> 'INSPECTION_MORE_ERRORS'::text) OR (("position" = 100) AND (path = '/file'::text))))
 );
 
@@ -13530,7 +13610,7 @@ CREATE TRIGGER handoff_download_guard BEFORE INSERT OR DELETE OR UPDATE ON publi
 -- Name: state_events handoff_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER handoff_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.transition_id = ANY (ARRAY['TRN-PO-08'::text, 'TRN-PO-17'::text, 'TRN-PO-25'::text, 'TRN-PO-33'::text, 'TRN-PO-34'::text, 'TRN-PO-35'::text, 'TRN-PO-36'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text, 'TRN-CAN-24'::text, 'TRN-RET-18'::text, 'TRN-ORD-05'::text])) OR ((new.domain = 'cancel'::text) AND (new.from_state = '감지됨'::text) AND (new.transition_id <> ALL (ARRAY['TRN-CAN-17'::text, 'TRN-CAN-32'::text]))))) EXECUTE FUNCTION public.so_handoff_event_guard();
+CREATE CONSTRAINT TRIGGER handoff_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.transition_id = ANY (ARRAY['TRN-PO-08'::text, 'TRN-PO-17'::text, 'TRN-PO-25'::text, 'TRN-PO-33'::text, 'TRN-PO-34'::text, 'TRN-PO-35'::text, 'TRN-PO-36'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text, 'TRN-CAN-24'::text, 'TRN-RET-18'::text, 'TRN-ORD-05'::text, 'TRN-CAN-32'::text, 'TRN-CAN-33'::text, 'TRN-CAN-34'::text, 'TRN-CAN-35'::text, 'TRN-CAN-36'::text, 'TRN-CAN-37'::text])) OR ((new.domain = 'cancel'::text) AND (new.from_state = '감지됨'::text) AND (new.transition_id <> 'TRN-CAN-17'::text)))) EXECUTE FUNCTION public.so_handoff_event_guard();
 
 
 --
@@ -14469,6 +14549,13 @@ CREATE CONSTRAINT TRIGGER z_file_inspection_consistent AFTER UPDATE ON public.fi
 --
 
 CREATE CONSTRAINT TRIGGER z_file_inspection_consistent AFTER INSERT OR DELETE ON public.file_inspection_errors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_file_inspection_consistent('asset_id');
+
+
+--
+-- Name: file_assets z_file_preview_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_file_preview_delete BEFORE DELETE ON public.file_assets FOR EACH ROW WHEN ((old.preview_object_key IS NOT NULL)) EXECUTE FUNCTION public.so_file_preview_delete_guard();
 
 
 --
@@ -20519,4 +20606,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224040000'),
     ('20261224050000'),
     ('20261224060000'),
+    ('20261224070000'),
     ('20261224080000');

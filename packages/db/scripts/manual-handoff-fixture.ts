@@ -121,12 +121,12 @@ export async function drop(db: pg.Client, a: Batch, c: Cancel, o: { ended?: stri
   if (o.release !== false && o.ended !== null) await db.query("SELECT so_release_ended_assignment($1,$2)", [a.batch, i.item]);
 }
 /** "아직 안 전했어요"(PO-33·34). dropping을 바꾸면 규칙을 어긴 답을 만든다. */
-export async function notYet(db: pg.Client, a: Batch, o: { expected?: string; name?: string; dropping?: (c: Cancel) => Promise<unknown>; owner?: string | undefined } = {}) {
+export async function notYet(db: pg.Client, a: Batch, o: { expected?: string; name?: string; dropping?: (c: Cancel) => Promise<unknown>; owner?: string | undefined; event?: Row } = {}) {
   const b = await lock(db, a, o.expected), f = await current(db, a), cancels = await waiting(db, a);
   if (o.name === undefined && (b.state !== "전달실패" || !f || !cancels.length)) throw new Stopped("NOT_ASKING", "묻는 중이 아님");
   const ev = id(); await db.query("UPDATE batch_handoff_files SET superseded_event_id=$2 WHERE id=$1", [f?.id, ev]);
   for (const c of cancels) await (o.dropping ? o.dropping(c) : drop(db, a, c));
-  const left = (await open(db, a)).length; await move(db, a.seller, o.name ?? (left ? "PO-33" : "PO-34"), a.batch, { owner: "owner" in o ? o.owner as string : a.user, eventId: ev }); return left;
+  const left = (await open(db, a)).length; await move(db, a.seller, o.name ?? (left ? "PO-33" : "PO-34"), a.batch, { owner: "owner" in o ? o.owner as string : a.user, eventId: ev, ...(o.event ? { event: o.event } : {}) }); return left;
 }
 export const claim = async (db: pg.Client, a: Batch, item: string, raw = "취소요청", kind = "cancel") => insert(db, "claims", { seller_id: a.seller, order_item_id: item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind, external_status_raw: raw, observed_at: await now(db), ...(kind === "cancel" ? { cancel_state: "감지됨" } : { return_state: "접수감지" }) });
 /** 수집이 취소를 저장한다. 답을 기다리게 되면 감지됨에 둔다. */

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { workbench } from "./cancel-stop-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
-import { flush, insert } from "./g11-fixture.ts";
+import { flush, id, insert } from "./g11-fixture.ts";
 import { templateContext } from "./supplier-template-test.ts";
 
 // T277-157 묻는 중, 다시 보내기, 보내는 중의 취소, 취소로 끝나는 차수, 취소 거부 확정(DB.md §23.3·§23.5). 격리 PG17 전용.
@@ -10,7 +10,7 @@ const t = await h.bench("handoffcancel"), { root, app, make, run, deny, state, c
 const by = "so_handoff_event_guard", unanswered = { by, message: "답하기 전에는 취소를 진행할 수 없음" }, resend = { by, message: "답하기 전에는 다시 보낼 수 없음" };
 const go = (x: h.Batch, ...names: [string, string, Parameters<typeof h.move>[4]?][]) => run(x, async db => { for (const [name, key, more] of names) await h.move(db, x.seller, name, key, more); });
 const asked = async (n = 2, o?: Parameters<typeof make>[1]) => { const x = await make(n, o); await run(x, db => h.download(db, x)); const c = await run(x, db => h.detect(db, x, x.items[0]!.item)); return { x, c, run0: x.items[0]!.run, item: x.items[0]!.item }; };
-const closed = async (db: pg.Client, x: h.Batch, name: string, key: string) => { const at = await h.now(db); await h.move(db, x.seller, name, key, { at, set: { closed_at: at } }); };
+const closed = async (db: pg.Client, x: h.Batch, name: string, key: string, event: h.Row = {}) => { const at = await h.now(db); await h.move(db, x.seller, name, key, { at, set: { closed_at: at }, event }); };
 const cancelState = async (key: string) => (await h.one(root, "SELECT cancel_state s FROM claims WHERE id=$1", [key])).s, runState = async (key: string) => (await h.one(root, "SELECT state s FROM fulfillment_runs WHERE id=$1", [key])).s;
 try {
   // MC01 묻는 중에는 취소도 다시 보내기도 막힌다
@@ -106,5 +106,35 @@ try {
   { const w = workbench(root, app); await w.load(); const who = await make(1); for (const [end, late, name] of [["CAN-36", false, "ORD-38"], ["CAN-30", false, "ORD-38"], ["CAN-33", true, "ORD-39"], ["CAN-18", true, "ORD-39"]] as const) { const o = await run(who, db => w.order(db, who, ["TRN-ORD-01", "TRN-ORD-37"], true)), c = await run(who, async db => { const k = await h.claim(db, who, o.item); await h.move(db, who.seller, "ORD-13", o.run); await h.move(db, who.seller, "CAN-28", k); return k; }); if (late) await go(who, ["ORD-14", o.run], ["CAN-07", c]); await back(who, { item: o.item, run: o.run, line: "" }, c, end, name, "공급사확인"); } }
   { const { x, c } = await sent("CAN-23"); await deny("closed_at 없는 거부 확정", x, { by: "so_retention_source_evidence" }, db => h.move(db, x.seller, "CAN-35", c)); }
   ok("MC07 CAN-32는 물음을 없애고 같은 파일로 전달함, CAN-33~37과 ORD-06·29·30·38·39가 고객 철회와 판매처 거부 확정을 모두 받음");
+  // MC08 새 전이 열넷은 그 일을 시작한 쪽만 적는다(§23.2의 표). 다른 행위자는 같은 자료에서 거부되고, 맞는 행위자는 통과한다
+  { type Act = (db: pg.Client, event: h.Row) => Promise<unknown>; const kinds = ["system", "owner", "portal_grant", "runner_device", "public_form"] as const, reads = "so_read_deadline_event";
+    const only = async (name: string, right: "system" | "owner", x: h.Batch, rule: h.Rule, act: Act, end: () => Promise<unknown>, want: string) => {
+      const who = (kind: string) => ({ actor_type: kind, actor_id: kind === "system" ? null : kind === "owner" ? x.user : id() });
+      for (const kind of kinds) if (kind !== right) await deny(`${name}을 ${kind}이 적음`, x, rule, db => act(db, who(kind)));
+      await run(x, db => act(db, who(right))); assert.equal(await end(), want, name); names.push(name); };
+    const names: string[] = [], answer = { by, message: "대표가 받은 파일 하나에만" }, market = { by, message: "조회한 시스템만 기록" }, returned = { by: reads, message: "system/실제 시각 필요" };
+    for (const [name, n, want] of [["PO-33", 2, "전달실패"], ["PO-34", 1, "취소됨"]] as const) { const { x } = await asked(n); await only(name, "owner", x, answer, (db, event) => h.notYet(db, x, { event }), () => state(x), want); }
+    for (const [name, upto] of [["PO-35", "검토대기"], ["PO-36", "전달실패"]] as const) { const x = await make(1, { upto }); await only(name, "system", x, empty, async (db, event) => { await leave["취소"]!(db, x, x.items[0]!); await h.move(db, x.seller, name, x.batch, { event }); }, () => state(x), "취소됨"); }
+    for (const [name, upto] of [["PO-38", "차수열림"], ["PO-39", "전달실패"]] as const) { const x = await make(1, { upto }); await only(name, "owner", x, pulled, async (db, event) => { await carry(db, x); await h.move(db, x.seller, name, x.batch, { event }); }, () => state(x), "취소됨"); }
+    { const x = await make(1, { upto: "전달됨" }); await go(x, ["PO-12", x.batch]); await only("PO-37", "system", x, returned, async (db, event) => { await h.move(db, x.seller, "ORD-16", x.items[0]!.run); await h.move(db, x.seller, "PO-37", x.batch, { event }); }, () => state(x), "전달됨"); }
+    { const x = await make(2, { upto: "전달됨" }), [a, b] = x.items as [h.Item, h.Item]; const c = await run(x, async db => { await h.confirm(db, x, a); const k = await h.claim(db, x, b.item), at = await h.now(db); await h.move(db, x.seller, "ORD-12", b.run); await h.move(db, x.seller, "CAN-03", k); await h.move(db, x.seller, "PO-11", x.batch, { at, set: { confirmed_at: at } }); return k; });
+      await only("PO-40", "system", x, returned, async (db, event) => { await closed(db, x, "CAN-19", c); await h.move(db, x.seller, "ORD-30", b.run); await h.move(db, x.seller, "PO-40", x.batch, { event }); }, () => state(x), "전달됨"); }
+    { const { x, c } = await asked(); await only("CAN-32", "system", x, market, (db, event) => closed(db, x, "CAN-32", c, event), () => cancelState(c), "취소거부됨"); }
+    { const x = await make(2), c = await run(x, db => h.detect(db, x, x.items[0]!.item)); await only("CAN-33", "system", x, market, async (db, event) => { await closed(db, x, "CAN-33", c, event); await h.move(db, x.seller, "ORD-06", x.items[0]!.run); }, () => cancelState(c), "취소거부됨"); }
+    for (const [name, from, want] of [["CAN-34", "CAN-03", "취소거부됨"], ["CAN-35", "CAN-23", "취소거부됨"], ["CAN-36", "CAN-03", "취소거부됨"], ["CAN-37", "CAN-23", "고객철회됨"]] as const) { const { x, i, c } = await sent(from); if (name === "CAN-36") await go(x, ["CAN-06", c]); await only(name, "system", x, market, async (db, event) => { await closed(db, x, name, c, event); await h.move(db, x.seller, "ORD-30", i.run); }, () => cancelState(c), want); }
+    assert.equal(names.length, 14); assert.equal((await root.query("SELECT 1 FROM so_transition_rules() WHERE transition_id=ANY($1)", [names.map(n => `TRN-${n}`)])).rowCount, 14); }
+  ok("MC08 새 전이 열넷은 대표(PO-33·34·38·39)나 시스템(나머지 열)만 적음. 나머지 네 행위자는 모두 거부");
+
+  const answerOne = { by, message: "대표가 받은 파일 하나에만" };
+  // MC09 상태가 그대로인 전이(PO-33). 판만 오르고 사건이 남으므로 판이 어긋나면 막혀야 한다
+  { const { x } = await asked(4), row = () => h.one(root, "SELECT state,version::int v FROM purchase_orders WHERE id=$1", [x.batch]), before = await row();
+    await deny("판을 올리지 않은 PO-33", x, { code: "23505", constraint: "state_event_version_once" }, db => h.notYet(db, x, { event: { aggregate_version: before.v } }));
+    await deny("아직 오지 않은 판의 PO-33", x, { by: "so_state_event_required" }, db => h.notYet(db, x, { event: { aggregate_version: before.v + 2 } }));
+    await deny("상태 이름이 다른 PO-33", x, { by: "so_state_event_required" }, db => h.notYet(db, x, { event: { to_state: "취소됨" } }));
+    await deny("사건 없이 판만 올림", x, { by: "so_state_event_required" }, db => db.query("UPDATE purchase_orders SET version=version+1 WHERE id=$1", [x.batch]));
+    await deny("파일을 대체하지 않은 PO-33", x, answerOne, db => h.move(db, x.seller, "PO-33", x.batch, { owner: x.user }));
+    await run(x, db => h.notYet(db, x)); assert.deepEqual(await row(), { state: "전달실패", v: before.v + 1 }); await deny("이미 답한 파일에 다시 PO-33", x, { by: "so_handoff_file_write" }, async db => { const ev = id(); await db.query("UPDATE batch_handoff_files SET superseded_event_id=$2 WHERE batch_id=$1", [x.batch, ev]); await h.move(db, x.seller, "PO-33", x.batch, { owner: x.user, eventId: ev }); });
+    await run(x, db => h.download(db, x)); await run(x, db => h.detect(db, x, x.items[1]!.item)); await run(x, db => h.notYet(db, x)); assert.deepEqual(await row(), { state: "전달실패", v: before.v + 2 }, "새 파일마다 한 번씩"); assert.equal(await count("state_events WHERE batch_id=$1 AND transition_id='TRN-PO-33'", [x.batch]), 2); }
+  ok("MC09 PO-33은 상태가 같아도 판이 1 오르고, 판이 어긋나거나 대체한 파일이 없거나 같은 파일에 두 번 적으면 거부");
   void insert; process.stdout.write(`통과 묻는 중과 취소 ${t.total()}건\n`);
 } finally { await t.e.close(); }

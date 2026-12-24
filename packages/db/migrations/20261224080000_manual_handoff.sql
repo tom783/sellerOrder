@@ -4,7 +4,20 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
 -- T277-157: 직접 전달 발주 파일의 판과 취소 응답, 확인완료의 셈, 확인 기한. 의미는 DB.md §23·§19.29.1·§27.7.
-LOCK TABLE public.claims,public.fulfillment_runs,public.purchase_orders,public.state_events,public.delivery_attempts,public.asset_order_items IN SHARE ROW EXCLUSIVE MODE;
+-- 행이 쌓인 표를 훑는 일(색인과 CHECK)을 먼저 한다. 새 표의 FK가 판매자·차수·사건·파일의 쓰기를 막는 동안 훑지 않게 한다(DB.md §23.12).
+-- "전달함" 기록의 두 열. 옛 행은 NULL이고 그대로 통과한다. FK는 가리킬 표가 생긴 뒤 4에서 건다.
+ALTER TABLE public.delivery_attempts
+ ADD COLUMN mark_event_id uuid,
+ ADD COLUMN handoff_file_id uuid,
+ ADD CONSTRAINT delivery_mark_event_once UNIQUE(seller_id,mark_event_id),
+ ADD CONSTRAINT delivery_mark_shape CHECK(CASE WHEN mark_event_id IS NULL THEN handoff_file_id IS NULL
+  ELSE confirmation_kind='seller_mark' AND channel='manual' AND num_nonnulls(confirmed_by,confirmed_at)=2 AND num_nonnulls(share_attempt_id,provider_event_id,failure_code)=0
+   AND (handoff_file_id IS NOT NULL)=(batch_id IS NOT NULL) END);
+CREATE INDEX delivery_by_handoff_file ON public.delivery_attempts(seller_id,batch_id,handoff_file_id) WHERE handoff_file_id IS NOT NULL;
+-- 확인 기한(15)에 쓰는 "다음 발주 시각".
+ALTER TABLE public.fulfillment_runs ADD COLUMN confirmation_wait_until timestamptz,
+ ADD CONSTRAINT fulfillment_runs_wait_until CHECK(confirmation_wait_until IS NULL OR (state='발주전송됨' AND isfinite(confirmation_wait_until)));
+LOCK TABLE public.claims,public.purchase_orders,public.state_events,public.asset_order_items IN SHARE ROW EXCLUSIVE MODE;
 
 -- 1. 전이 열넷을 더한다. 같은 상태 쌍은 so_handoff_event_guard가 사건 이름으로 가른다.
 CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
@@ -255,17 +268,10 @@ CREATE TABLE public.batch_handoff_downloads (
 CREATE INDEX handoff_download_by_file ON public.batch_handoff_downloads(seller_id,batch_id,file_id,downloaded_at);
 CREATE INDEX handoff_download_by_owner ON public.batch_handoff_downloads(downloaded_by,seller_id);
 
--- 4. "전달함" 기록. 옛 행은 두 열이 NULL이고 그대로 통과한다.
+-- 4. "전달함" 기록이 가리키는 사건과 판.
 ALTER TABLE public.delivery_attempts
- ADD COLUMN mark_event_id uuid,
- ADD COLUMN handoff_file_id uuid,
- ADD CONSTRAINT delivery_mark_event_once UNIQUE(seller_id,mark_event_id),
  ADD CONSTRAINT delivery_mark_event FOREIGN KEY(seller_id,mark_event_id) REFERENCES public.state_events(seller_id,id) DEFERRABLE INITIALLY DEFERRED,
- ADD CONSTRAINT delivery_handoff_file FOREIGN KEY(seller_id,batch_id,handoff_file_id) REFERENCES public.batch_handoff_files(seller_id,batch_id,id) DEFERRABLE INITIALLY DEFERRED,
- ADD CONSTRAINT delivery_mark_shape CHECK(CASE WHEN mark_event_id IS NULL THEN handoff_file_id IS NULL
-  ELSE confirmation_kind='seller_mark' AND channel='manual' AND num_nonnulls(confirmed_by,confirmed_at)=2 AND num_nonnulls(share_attempt_id,provider_event_id,failure_code)=0
-   AND (handoff_file_id IS NOT NULL)=(batch_id IS NOT NULL) END);
-CREATE INDEX delivery_by_handoff_file ON public.delivery_attempts(seller_id,batch_id,handoff_file_id) WHERE handoff_file_id IS NOT NULL;
+ ADD CONSTRAINT delivery_handoff_file FOREIGN KEY(seller_id,batch_id,handoff_file_id) REFERENCES public.batch_handoff_files(seller_id,batch_id,id) DEFERRABLE INITIALLY DEFERRED;
 
 -- 5. 남은 발주 줄(DB.md §23.1)의 상품주문. 확정할 때 제외했는지는 so_create_batch_template_snapshot과 같은 조건이다.
 CREATE FUNCTION public.so_handoff_open_items(p_seller uuid, p_batch uuid) RETURNS uuid[]
@@ -502,6 +508,10 @@ CREATE FUNCTION public.so_handoff_event_guard() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orders; d public.delivery_attempts; h public.batch_handoff_files; items uuid[]; remaining uuid[]; item uuid; BEGIN
+ -- 판매처의 거부나 철회를 조회로 확인한 결과다. 커넥터와 시스템은 모두 system으로 적는다.
+ IF t IN ('TRN-CAN-32','TRN-CAN-33','TRN-CAN-34','TRN-CAN-35','TRN-CAN-36','TRN-CAN-37') THEN
+  IF NEW.actor_type<>'system' THEN RAISE EXCEPTION '판매처의 취소 거부와 철회는 조회한 시스템만 기록' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
  IF NEW.batch_id IS NOT NULL THEN SELECT * INTO b FROM public.purchase_orders WHERE seller_id=s AND id=NEW.batch_id; END IF;
  IF t IN ('TRN-PO-17','TRN-CAN-24','TRN-RET-18') THEN
   SELECT * INTO d FROM public.delivery_attempts WHERE seller_id=s AND mark_event_id=NEW.id;
@@ -572,8 +582,8 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
  RETURN NULL;
 END $$;
 CREATE CONSTRAINT TRIGGER handoff_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
- WHEN (NEW.transition_id IN ('TRN-PO-08','TRN-PO-17','TRN-PO-25','TRN-PO-33','TRN-PO-34','TRN-PO-35','TRN-PO-36','TRN-PO-38','TRN-PO-39','TRN-CAN-24','TRN-RET-18','TRN-ORD-05')
-  OR (NEW.domain='cancel' AND NEW.from_state='감지됨' AND NEW.transition_id NOT IN ('TRN-CAN-17','TRN-CAN-32'))) EXECUTE FUNCTION public.so_handoff_event_guard();
+ WHEN (NEW.transition_id IN ('TRN-PO-08','TRN-PO-17','TRN-PO-25','TRN-PO-33','TRN-PO-34','TRN-PO-35','TRN-PO-36','TRN-PO-38','TRN-PO-39','TRN-CAN-24','TRN-RET-18','TRN-ORD-05','TRN-CAN-32','TRN-CAN-33','TRN-CAN-34','TRN-CAN-35','TRN-CAN-36','TRN-CAN-37')
+  OR (NEW.domain='cancel' AND NEW.from_state='감지됨' AND NEW.transition_id<>'TRN-CAN-17')) EXECUTE FUNCTION public.so_handoff_event_guard();
 
 -- 13. 전달함 기록은 같은 transaction의 사건과 1:1이고 뒤에 고치지 않는다.
 CREATE FUNCTION public.so_handoff_mark_guard() RETURNS trigger
@@ -601,8 +611,6 @@ CREATE FUNCTION public.so_release_ended_assignment(p_batch uuid, p_item uuid) RE
 END $$;
 
 -- 15. 확인 기한(DB.md §27.7). 저장하는 값은 서버가 계산한 "다음 발주 시각"뿐이고 기다리는 줄에만 있다.
-ALTER TABLE public.fulfillment_runs ADD COLUMN confirmation_wait_until timestamptz,
- ADD CONSTRAINT fulfillment_runs_wait_until CHECK(confirmation_wait_until IS NULL OR (state='발주전송됨' AND isfinite(confirmation_wait_until)));
 -- 기다리기 시작한 때: 지금 든 차수의 전달 시각과 다시 기다리기 시작한 때 가운데 늦은 것. TRN-PO-37·40은 새 전달이 아니다.
 CREATE FUNCTION public.so_confirmation_started_at(p_run uuid) RETURNS timestamptz
     LANGUAGE sql STABLE

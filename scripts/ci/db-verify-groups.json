@@ -87,6 +87,10 @@
     ],
     [
       "node",
+      "scripts/verify-file-preview.ts"
+    ],
+    [
+      "node",
       "scripts/verify-self-dispatch-guard.ts"
     ],
     [
