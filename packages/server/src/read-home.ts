@@ -20,6 +20,7 @@ export interface HomeFacts {
   incompleteDispatchBatches?: string[];
   legacy?: { dispatches: Selectable<Database["purchase_orders"]>[]; items: HomeFacts["items"] };
   items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null }[];
+  deadlineItems: { batch_id: string; order_item_id: string }[];
 }
 
 /** R144/API17 typed action normalization. Unknown source semantics remain coverage gaps. */
@@ -32,7 +33,7 @@ export class HomeReadRepository {
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
     // Evaluate frozen inclusion and each actual success event in PostgreSQL, so
     // comparisons preserve the stored microseconds and share the read transaction.
-    const lines = (await sql<{ batch_id: string; order_item_id: string; ended_at: Date | null; eligible: boolean; sent_today: boolean; included_at_freeze: boolean }>`
+    const lines = (await sql<{ batch_id: string; order_item_id: string; fulfillment_kind: string; ended_at: Date | null; eligible: boolean; sent_today: boolean; included_at_freeze: boolean }>`
       with successes as materialized (
         select e.batch_id, min(e.occurred_at) as first_success
         from state_events e where e.seller_id=${context.sellerId}::uuid and e.domain='batch' and e.to_state='전달됨'
@@ -42,11 +43,12 @@ export class HomeReadRepository {
         select distinct e.batch_id,e.order_item_id from po_exclusions e
         where e.seller_id=${context.sellerId}::uuid and (e.override_by is null or e.reason='양식 필수 칸 비어 있음')
       )
-      select l.batch_id,l.order_item_id,l.ended_at,
+      select l.batch_id,l.order_item_id,l.ended_at,f.kind as fulfillment_kind,
         (l.ended_at is null or (b.frozen_at is not null and l.ended_at>b.frozen_at)) as included_at_freeze,
         case when b.template_snapshot_id is not null then t.line_id is not null else x.order_item_id is null end as eligible,
         (success.first_success is not null and (l.ended_at is null or l.ended_at>success.first_success)) as sent_today
       from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
+      join fulfillment_runs f on f.seller_id=l.seller_id and f.id=l.fulfillment_id
       left join successes success on success.batch_id=l.batch_id
       left join excluded x on x.batch_id=l.batch_id and x.order_item_id=l.order_item_id
       left join batch_template_line_snapshots t on t.seller_id=l.seller_id and t.snapshot_id=b.template_snapshot_id and t.line_id=l.id
@@ -157,6 +159,12 @@ export class HomeReadRepository {
       add({ action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: evidence.find(e => e.due_at)?.due_at ?? null,
         relation: products.length ? "product" : "unlinked_sale", products, exceptions: evidence.map(e => e.id), listings: ids, jobs: [] }, key);
     }
+    for (const itemId of matchingItems) {
+      const item = itemById.get(itemId); if (!item) continue;
+      if (!item.listing_id) {
+        gaps.push({ exceptionId: item.id, kind: "matching", causeDomain: "order_item", missing: "직접 주문 매칭 필요의 예외 근거" });
+      }
+    }
     for (const e of facts.exceptions) {
       if (mappedExceptions.has(e.id)) continue;
       if (e.cause_domain === "batch" && pendingBatchIds.has(e.cause_id) && ["file_delivery_required", "delivery_failed", "dispatch_after_due"].includes(e.kind)) continue;
@@ -246,7 +254,8 @@ export class HomeReadRepository {
       if (selectedItems.some(item => { const option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined; return !option || !productIdSet.has(option.product_id); }) || !products.length) {
         incompleteDispatchBatches.push(batch.id); continue;
       }
-      const urgentAt = pendingDispatchUrgentAt(batch.scheduled_at, selectedItems.map(item => ({ deadline: item!.dispatch_due_at, dateOnly: false })));
+      const deadlineOrderIds = new Set((linesByBatch.get(batch.id) ?? []).filter(line => line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement").map(line => line.order_item_id));
+      const urgentAt = pendingDispatchUrgentAt(batch.scheduled_at, selectedItems.filter(item => deadlineOrderIds.has(item!.id)).map(item => ({ deadline: item!.dispatch_due_at, dateOnly: false })));
       const lateException = lateByBatch.get(batch.id);
       add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: !!lateException || Date.parse(facts.asOf) >= urgentAt.getTime(),
         dueAt: lateException?.due_at ?? null, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
@@ -276,7 +285,10 @@ export class HomeReadRepository {
       derived_on_read: task.derivedOnRead ?? false, urgent: task.urgent, due_at: task.dueAt }) === undefined) {
       gaps.push({ exceptionId: task.exceptions[0] ?? task.target ?? task.listings[0] ?? "", kind: task.action, causeDomain: task.kind, missing: "snapshot 묶음 분류" });
     }
+    const deadlineBatches = new Set(dispatches.filter(batch => ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state)).map(batch => batch.id));
+    const deadlineItems = lines.filter(line => deadlineBatches.has(line.batch_id) && line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement")
+      .map(line => ({ batch_id: line.batch_id, order_item_id: line.order_item_id }));
     return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
-      || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included };
+      || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }
 }

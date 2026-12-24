@@ -14,6 +14,7 @@ export interface HomeDispatchFact {
   mode?: string | null;
   route?: string | null;
   sentToday?: boolean;
+  dispatchAttention?: S["DispatchAttention"];
   orders: readonly { id: string; productId: string | null; productName?: string | null; included: boolean; moved: boolean }[];
 }
 export interface HomeReadInput {
@@ -109,7 +110,8 @@ export class HomeReadModel {
       if (["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name))) dispatchIncomplete = true;
       const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
         scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,
-        daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview };
+        daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview,
+        ...(fact.dispatchAttention ? { dispatchAttention: fact.dispatchAttention } : {}) };
       return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday }];
     }).sort((a, b) => Date.parse(a.row.scheduledAt) - Date.parse(b.row.scheduledAt) || unicodeScalarCompare(a.row.id, b.row.id));
     if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";

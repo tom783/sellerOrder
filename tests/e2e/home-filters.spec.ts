@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixtureApi, problem } from "./fixtures.ts";
 import { allProducts, connectionSummary, dispatchPage, productPage, snapshot, summary, taskPage, zeroSummary } from "../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../packages/server/test/fixtures/home-product-sales.ts";
+import { known } from "../../packages/server/test/fixtures/work-read.ts";
 
 async function homeContractApi(page: Page) {
   await fixtureApi(page);
@@ -9,6 +10,7 @@ async function homeContractApi(page: Page) {
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: salesPage(new URL(route.request().url()).searchParams.has("cursor") ? 100 : 0) }));
   await page.route("**/v1/home/tasks?*", route => {
     const query = new URL(route.request().url()).searchParams;
+    if (query.get("view") === "rows") return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
     return route.fulfill({ json: taskPage(query.get("filter") === "urgent" ? "urgent" : "remaining_todos", query.has("cursor") ? 100 : 0, query.get("scope") === "unrelated" ? "unrelated" : "all") });
   });
   await page.route("**/v1/home/dispatches?*", route => route.fulfill({ json: dispatchPage(new URL(route.request().url()).searchParams.has("cursor") ? 100 : 0) }));
@@ -23,6 +25,31 @@ async function homeContractApi(page: Page) {
   await page.route("**/v1/products/*", route => route.fulfill({ json: allProducts.find(product => product.id === decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!)) }));
 }
 test.beforeEach(async ({ page }) => { await homeContractApi(page); });
+
+test("표시줄 묶음과 발주 접기·펼치기를 실제 화면에서 사용한다", async ({ page }) => {
+  const queries: URL[] = [];
+  await page.route("**/v1/home/tasks?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("view") !== "rows") return route.fulfill({ json: taskPage("remaining_todos") });
+    queries.push(new URL(route.request().url()));
+    const dispatch = dispatchPage().items[0]!;
+    const row = (id: string) => ({ id, kind: "dispatch", group: "pending_dispatch", displayName: dispatch.supplierName, representativeProductId: null,
+      productCount: 0, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null, dispatch: { ...dispatch, id } });
+    const product = { id: "product-row", kind: "product", group: "connection_inventory", displayName: "사과", representativeProductId: "p000", productCount: 1,
+      matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null };
+    const expanded = query.get("expandDispatch") === "true";
+    return route.fulfill({ json: { view: "rows", snapshot, asOf: summary.asOf, filter: query.get("filter") ?? "all", coverage: "complete", total: known(4),
+      groupCounts: { pending_dispatch: known(3), connection_inventory: known(1) }, dispatchFold: { foldedBatchCount: 2, overdueBatchCount: 0, earliestScheduledAt: dispatch.scheduledAt, sameScheduledAt: true, hasUrgent: false },
+      items: [...(expanded ? [row("one"), row("two"), row("three")] : [row("one")]), product], hasMore: false, nextCursor: null } });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "할 일 표시줄" })).toContainText("연결 · 안전재고 확인 1건");
+  await expect(page.getByRole("link", { name: /사과.*할 일 1건/ })).toBeVisible();
+  await page.getByRole("button", { name: "나머지 발주 2장 더 보기" }).click();
+  await expect(page.getByRole("button", { name: "발주 접기" })).toBeVisible();
+  await expect.poll(() => queries.at(-1)?.searchParams.get("expandDispatch")).toBe("true");
+  await expect(page.getByRole("region", { name: "할 일 표시줄" }).getByRole("link")).toHaveCount(4);
+});
 
 test("세 숫자 선택·같은 숫자 해제·풀기는 서버 조건과 선택 상태를 함께 바꾼다", async ({ page }) => {
   const queries: URL[] = [];
@@ -43,7 +70,7 @@ test("세 숫자 선택·같은 숫자 해제·풀기는 서버 조건과 선택
   }
   await page.getByRole("button", { name: "먼저 확인할 일로 상품 거르기", exact: true }).click();
   await page.getByRole("button", { name: "풀기", exact: true }).click();
-  await expect(page.getByRole("button", { pressed: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "전체 할 일로 상품 거르기", pressed: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.has("homeSnapshot")).toBe(false);
   await expect.poll(() => queries.at(-1)?.searchParams.has("homeFilter")).toBe(false);
 });
@@ -59,12 +86,12 @@ test("보낼 발주에서 무관 줄만 숨기고 전체 연결 필요는 유지
   await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(100);
   await page.getByRole("button", { name: "발주 더 보기", exact: true }).click();
   await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(125);
-  await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
 });
 
 test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목록·판매 현황을 줄이지 않는다", async ({ page }) => {
   const right: URL[] = [];
-  page.on("request", request => { if (request.url().includes("/v1/home/")) right.push(new URL(request.url())); });
+  page.on("request", request => { const url = new URL(request.url()); if (url.pathname.includes("/v1/home/") && url.searchParams.get("view") !== "rows") right.push(url); });
   await page.goto("/?homeFilter=remaining_todos");
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(100);
   await page.getByRole("button", { name: "할 일 더 보기", exact: true }).click();
@@ -73,7 +100,7 @@ test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목�
   await input.fill("없는상품"); await input.press("Enter");
   await expect(page.locator(".product-index-row")).toHaveCount(0);
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(128);
-  await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("button", { name: "상품과 무관한 할 일 2건", exact: true }).click();
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(2);
   await expect(page.locator(".home-task-list")).not.toContainText("연결 필요");
@@ -109,7 +136,7 @@ test("판매 금액의 확인0·미확인·공급가 부분집합과 전체125�
 test("선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 상품 상세를 푼다", async ({ page }) => {
   await page.goto("/?homeFilter=urgent&product=p000");
   await expect(page.getByRole("region", { name: "선택한 제품", exact: true })).toBeVisible();
-  await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true }).click();
   await expect(page.getByRole("region", { name: "선택한 제품", exact: true })).toHaveCount(0);
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(1);
@@ -125,7 +152,8 @@ for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 필터를 �
 
 test("공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는다", async ({ page }) => {
   await page.route("**/v1/products?*", route => route.fulfill({ json: { ...productPage("urgent"), homeSelection: { ...productPage("urgent").homeSelection, snapshot: "different" } } }));
-  await page.route("**/v1/home/tasks?*", route => route.fulfill({ json: { ...taskPage("urgent"), snapshot: "different" } }));
+  await page.route("**/v1/home/tasks?*", route => new URL(route.request().url()).searchParams.get("view") === "rows"
+    ? route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) }) : route.fulfill({ json: { ...taskPage("urgent"), snapshot: "different" } }));
   await page.goto("/?homeFilter=urgent");
   await expect(page.locator(".product-index [role=alert]")).toContainText("조회 기준");
   await expect(page.locator(".work-content > [role=alert]")).toContainText("조회 기준");
@@ -141,6 +169,7 @@ test("알 수 없는 할 일 종류는 숨기고 확인된 줄을 남기며 재�
     await route.fulfill({ json: summary });
   });
   await page.route("**/v1/home/tasks?*", route => {
+    if (new URL(route.request().url()).searchParams.get("view") === "rows") return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
     const first = taskPage("urgent"), known = first.items[0]!;
     return route.fulfill({ json: { ...first, items: [known, { ...known, id: "unknown-task", taskKind: "future_kind" }], hasMore: false, nextCursor: null } });
   });
@@ -149,7 +178,7 @@ test("알 수 없는 할 일 종류는 숨기고 확인된 줄을 남기며 재�
   await expect(list.locator("ul > li")).toHaveCount(1);
   await expect(list).toContainText("할 일을 다 확인하지 못했어요");
   await expect(list).not.toContainText("조건에 맞는 할 일이 없습니다");
-  await expect(page.locator(".metric-grid .metric-unknown")).toHaveCount(2);
+  await expect(page.locator(".metric-grid .metric-unknown")).toHaveCount(3);
   await expect(page.locator(".metric-grid .metric-value")).toHaveText(["63"]);
   const beforeRetry = requests;
   retrying = true;
@@ -170,7 +199,8 @@ for (const status of [400, 410]) test(`조건 상품 cursor ${status}는 검색�
     const result = productPage("urgent");
     return route.fulfill({ json: { ...result, hasMore: !expired, nextCursor: expired ? null : result.nextCursor, homeSelection: { ...result.homeSelection, snapshot: expired ? "renewed-home" : snapshot } } });
   });
-  await page.route("**/v1/home/tasks?*", route => route.fulfill({ json: { ...taskPage("urgent"), snapshot: expired ? "renewed-home" : snapshot } }));
+  await page.route("**/v1/home/tasks?*", route => new URL(route.request().url()).searchParams.get("view") === "rows"
+    ? route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) }) : route.fulfill({ json: { ...taskPage("urgent"), snapshot: expired ? "renewed-home" : snapshot } }));
   await page.goto("/?homeFilter=urgent");
   const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await input.fill("사과"); await input.press("Enter");
@@ -187,7 +217,9 @@ test("거르기 전환 뒤 늦게 도착한 다른 조건의 목록은 최신 �
   const gate = new Promise<void>(resolve => { release = resolve; });
   const requested = new Promise<void>(resolve => { started = resolve; });
   await page.route("**/v1/home/tasks?*", async route => {
-    const urgent = new URL(route.request().url()).searchParams.get("filter") === "urgent";
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("view") === "rows") { await route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) }); return; }
+    const urgent = query.get("filter") === "urgent";
     if (urgent) { started(); await gate; }
     await route.fulfill({ json: taskPage(urgent ? "urgent" : "remaining_todos") }).catch(() => {});
   });

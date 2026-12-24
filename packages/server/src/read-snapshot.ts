@@ -120,9 +120,16 @@ export class ReadSnapshotRepository {
     for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.
-    if (details.dispatches.length) await sql`insert into read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent,delivered_at,delivery_attempt_id,delivery_event_id)
-      select b.seller_id,${root.id}::uuid,b.id,b.scheduled_at,b.state,b.delivered_at is not null,b.delivered_at,b.delivery_attempt_id,b.delivery_evidence_event_id
-      from purchase_orders b where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
+    if (details.dispatches.length) await sql`with included as materialized (
+      select distinct batch_id,order_item_id from unnest(${details.deadlineItems.map(item => item.batch_id)}::uuid[],${details.deadlineItems.map(item => item.order_item_id)}::uuid[]) as x(batch_id,order_item_id)
+    ) insert into read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent,delivered_at,delivery_attempt_id,delivery_event_id,earliest_dispatch_due_at,late_order_count)
+      select b.seller_id,${root.id}::uuid,b.id,b.scheduled_at,b.state,b.delivered_at is not null,b.delivered_at,b.delivery_attempt_id,b.delivery_evidence_event_id,
+        case when b.state in ('차수열림','전송전확인','검토대기','전달실패') then due.earliest end,
+        case when b.state in ('차수열림','전송전확인','검토대기','전달실패') then due.late_count end
+      from purchase_orders b left join lateral (
+        select min(i.dispatch_due_at) earliest,count(*) filter (where i.dispatch_due_at < b.scheduled_at)::integer late_count
+        from included x join order_items i on i.seller_id=b.seller_id and i.id=x.order_item_id where x.batch_id=b.id
+      ) due on true where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
     const itemRows = details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }));
     for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
     await this.coverage(context, root, "products", facts.coverage.products);

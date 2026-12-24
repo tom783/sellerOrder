@@ -129,11 +129,103 @@ it("TRN-PO-01의 전송전확인 차수는 실제 HTTP에서 보낼 발주에 �
   expect((await page.json()).items[0]).toMatchObject({ id: batch, group: "today", fileReceived: null });
 });
 
+it("전달 시각이 없는 전송중 차수의 기한 상세는 저장하지 않는다", async () => {
+  const owner = await pg.owner("전송 중 발송 기한 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',b.scheduled_at)-interval '1 day' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch]);
+  const line = (await pg.setup.query("SELECT fulfillment_id FROM po_lines WHERE batch_id=$1", [batch])).rows[0];
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    for (const [table, id, domain, column, from, to, transition] of [["fulfillment_runs", line.fulfillment_id, "fulfillment", "fulfillment_id", "신규", "발주대기", "TRN-ORD-01"],
+      ["purchase_orders", batch, "batch", "batch_id", "차수열림", "전송전확인", "TRN-PO-01"], ["purchase_orders", batch, "batch", "batch_id", "전송전확인", "전송중", "TRN-PO-03"]] as const) {
+      const updated = await pg.setup.query(`UPDATE ${table} SET state=$2,version=version+1${to === "전송중" ? ",frozen_at=clock_timestamp()" : ""} WHERE id=$1 AND state=$3 RETURNING version`, [id, to, from]);
+      expect(updated.rowCount).toBe(1);
+      await pg.setup.query(`INSERT INTO state_events(seller_id,domain,${column},transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,'system',clock_timestamp(),'합성',gen_random_uuid())`, [owner.sellerId, domain, id, transition, from, to, updated.rows[0].version]);
+    }
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const body = await response.json();
+  const row = (await pg.setup.query("SELECT s.batch_state,s.delivered_at,s.earliest_dispatch_due_at,s.late_order_count FROM read_snapshot_dispatches s JOIN read_snapshot_tokens t ON t.snapshot_id=s.snapshot_id WHERE t.id=$1 AND s.batch_id=$2", [body.snapshot, batch])).rows[0];
+  expect(row).toEqual({ batch_state: "전송중", delivered_at: null, earliest_dispatch_due_at: null, late_order_count: null });
+});
+
+it("발주 예정과 발송 기한의 같은 시각 및 1마이크로초 차이를 PostgreSQL에서 비교한다", async () => {
+  const owner = await pg.owner("발송 기한 경계 판매자"), data = await seedReadProvider(pg, owner, 2);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',scheduled_at) WHERE id=$1", [batch]);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch]);
+  const firstResponse = await http.get("/home/summary", owner.token); expect(firstResponse.status).toBe(200);
+  const first = await firstResponse.json();
+  const row = async (snapshot: string) => (await pg.setup.query("SELECT earliest_dispatch_due_at,late_order_count FROM read_snapshot_dispatches WHERE snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1) AND batch_id=$2", [snapshot, batch])).rows[0];
+  expect(await row(first.snapshot)).toMatchObject({ late_order_count: 0 });
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at+interval '1 microsecond' WHERE id=$1", [batch]);
+  const secondResponse = await http.get("/home/summary", owner.token); expect(secondResponse.status).toBe(200);
+  const second = await secondResponse.json();
+  expect(await row(second.snapshot)).toMatchObject({ late_order_count: 2 });
+  expect(await row(first.snapshot)).toMatchObject({ late_order_count: 0 });
+});
+
+it("첫 표시줄 뒤 원본 기한과 시각 경계가 바뀌어도 발주 상세는 snapshot 기준을 지킨다", async () => {
+  const owner = await pg.owner("발주 상세 페이지 고정 판매자"), data = await seedReadProvider(pg, owner);
+  const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',clock_timestamp())+interval '30 minutes 7 seconds' WHERE id=ANY($1::uuid[])", [[one.batch, two.batch]]);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at+interval '1 day' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=ANY($1::uuid[])", [[one.batch, two.batch]]);
+  const initial = await http.get("/home/tasks?view=rows&limit=1", owner.token); expect(initial.status, await initial.clone().text()).toBe(200);
+  const first = await initial.json(); expect(first.hasMore).toBe(true);
+  const path = `/home/tasks?view=rows&homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
+  const beforeResponse = await http.get(path, owner.token); expect(beforeResponse.status).toBe(200);
+  const before = await beforeResponse.json(), targetBatch = before.items[0].dispatch.id;
+  expect(before.items[0].dispatch.dispatchAttention).toMatchObject({ lateOrderCount: 0, urgentReason: "none" });
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',clock_timestamp())-interval '1 day' FROM po_lines l WHERE l.order_item_id=i.id AND l.batch_id=$1", [targetBatch]);
+  await new Promise(resolve => setTimeout(resolve, 8_000));
+  const afterResponse = await http.get(path, owner.token); expect(afterResponse.status).toBe(200);
+  const after = await afterResponse.json();
+  expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(first.groupCounts); expect(after.asOf).toBe(first.asOf);
+  const freshResponse = await http.get("/home/tasks?view=rows&expandDispatch=true", owner.token); expect(freshResponse.status).toBe(200);
+  const fresh = await freshResponse.json(), changed = fresh.items.find((row: { dispatch?: { id: string } }) => row.dispatch?.id === targetBatch);
+  expect(changed.dispatch.dispatchAttention).toMatchObject({ lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline" });
+}, 20_000);
+
+it("KST 23시 59분 59초와 밀리초 999는 첫 페이지와 뒤 페이지에서 각각 시각과 날짜다", async () => {
+  const owner = await pg.owner("발송 기한 정밀도 판매자"), data = await seedReadProvider(pg, owner);
+  const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul' WHERE id=ANY($1::uuid[])", [[one.batch, two.batch]]);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=((b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date-1+time '23:59:59') AT TIME ZONE 'Asia/Seoul' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [one.batch]);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=((b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date-1+time '23:59:59.999') AT TIME ZONE 'Asia/Seoul' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [two.batch]);
+  const response = await http.get("/home/tasks?view=rows&limit=1", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const first = await response.json(); expect(first.hasMore).toBe(true);
+  const next = await http.get(`/home/tasks?view=rows&homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`, owner.token); expect(next.status).toBe(200);
+  const second = await next.json();
+  const precision = new Map([first.items[0], second.items[0]].map(row => [row.dispatch.id, row.dispatch.dispatchAttention.earliestDeadline.precision]));
+  expect(precision.get(one.batch)).toBe("datetime"); expect(precision.get(two.batch)).toBe("date");
+});
+
+it("보낼 발주 다섯 장의 접기·펼치기·선택과 검색을 실제 표시줄에서 적용한다", async () => {
+  const owner = await pg.owner("표시줄 발주 접기 판매자"), data = await seedReadProvider(pg, owner);
+  for (let index = 0; index < 5; index++) await seedTodayDispatch(pg, owner, data);
+  const response = await http.get("/home/tasks?view=rows", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const folded = await response.json();
+  expect(folded.total.value).toBe(5); expect(folded.groupCounts.pending_dispatch.value).toBe(5);
+  expect(folded.dispatchFold.foldedBatchCount).toBe(2); expect(folded.items).toHaveLength(3);
+  const expandedResponse = await http.get(`/home/tasks?view=rows&homeSnapshot=${folded.snapshot}&expandDispatch=true`, owner.token); expect(expandedResponse.status).toBe(200);
+  const expanded = await expandedResponse.json(); expect(expanded.items).toHaveLength(5);
+  const selectedId = expanded.items[3].dispatch.id;
+  const selectedResponse = await http.get(`/home/tasks?view=rows&homeSnapshot=${folded.snapshot}&selectedBatchId=${selectedId}`, owner.token); expect(selectedResponse.status).toBe(200);
+  const selected = await selectedResponse.json(); expect(selected.items).toHaveLength(5); expect(selected.dispatchFold.foldedBatchCount).toBe(0);
+  const searchResponse = await http.get(`/home/tasks?view=rows&homeSnapshot=${folded.snapshot}&q=${encodeURIComponent("가 합성")}`, owner.token); expect(searchResponse.status).toBe(200);
+  const searched = await searchResponse.json(); expect(searched.items).toHaveLength(5); expect(searched.dispatchFold.foldedBatchCount).toBe(0);
+});
+
 it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["오늘 전달 후 종료", 0, "delivered"], ["오늘 전달 후 취소", 0, "canceled"]] as const)("%s의 실제 전달일과 발주서 집합을 지킨다", async (_label, daysAgo, scenario) => {
   const owner = await pg.owner(`${_label} 재전송 검증 판매자`);
   const data = await seedReadProvider(pg, owner, 2), { batch } = await seedTodayDispatch(pg, owner, data);
   const neverSent = scenario === "canceled" ? (await seedTodayDispatch(pg, owner, data)).batch : null;
   const lines = (await pg.setup.query("SELECT id,fulfillment_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [batch])).rows;
+  await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',scheduled_at)+interval '1 microsecond' WHERE id=$1", [batch]);
+  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',b.scheduled_at) FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch]);
   await pg.setup.query("BEGIN");
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
@@ -171,12 +263,16 @@ it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["�
   expect(stored.rows[0].delivered_at).not.toBeNull();
   const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
   const body = await response.json(), result = body.pendingDispatch;
+  const deadline = (await pg.setup.query("SELECT s.earliest_dispatch_due_at,s.late_order_count FROM read_snapshot_dispatches s JOIN read_snapshot_tokens t ON t.snapshot_id=s.snapshot_id WHERE t.id=$1 AND s.batch_id=$2", [body.snapshot, batch])).rows[0];
+  if (scenario === "retry") { expect(deadline.earliest_dispatch_due_at).not.toBeNull(); expect(deadline.late_order_count).toBe(1); }
+  else expect(deadline).toEqual({ earliest_dispatch_due_at: null, late_order_count: null });
   if (scenario === "retry") {
     const tasks = await http.get(`/home/tasks?filter=urgent&homeSnapshot=${body.snapshot}`, owner.token);
     expect(tasks.status).toBe(200);
     const rows = (await tasks.json()).items.filter((row: { processingAction: string }) => row.processingAction === "send_batch");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ target: { kind: "batch", id: batch }, affectedCount: 1, group: "pending_dispatch" });
+    expect(rows[0].dispatchAttention).toMatchObject({ lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline", canWait: false, urgentAgainAt: null });
   }
   if (scenario === "retry" && daysAgo === 0) expect(result).toMatchObject({ state: "uncollected", sentTodayOrderCount: null });
   else if (scenario === "retry") expect(result).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 1, sentTodayOrderCount: 0 });

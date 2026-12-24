@@ -84,16 +84,16 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchDeadline", { precision: "datetime", date: "2026-12-25", at: "2026-12-25T03:00:00Z" });
     check("DispatchDeadline", { precision: "date", date: "2026-12-25", at: "2026-12-25T03:00:00Z" }, false);
   });
-  it("홈의 공급처 대상 할 일은 계약에는 유효하고 이전 웹 전체 페이지 검사에는 실패한다", () => {
+  it("미지원 공급처 대상은 숨기고 이미 지원하는 보낼 발주 줄은 유지한다", () => {
     const task = { id: "missing", processingAction: "dispatch_time_missing", taskKind: "dispatch_time_missing", target: { kind: "supplier", id: "supplier-1", salesSourceId: null, listingIdentity: null }, category: "발주·상품", group: "connection_inventory", urgent: false, relation: "product", products: [{ productId: "p1", productName: "사과", salesOptionId: null, optionName: null }], state: "열림", dueAt: null, reason: "발주 시각 없음", affectedCount: 2, actions: ["발주 시각 정하기", "지금 발주"] };
     check("HomeTask", task);
     const page = { items: [task], nextCursor: null, hasMore: false, asOf, snapshot: "snapshot", filter: "all", scope: "all", category: null, coverage: "complete", total: known(1) };
     check("HomeTaskPage", page);
-    expect(homeTaskPageSchema.safeParse(page).success).toBe(false);
+    expect(homeTaskPageSchema.parse(page).items[0]!.unsupported).toBe(true);
     const dispatchTask = { ...task, id: "pending", processingAction: "send", target: { ...task.target, kind: "batch", id: "batch-1" }, group: "pending_dispatch" };
     delete (dispatchTask as { taskKind?: string }).taskKind;
     check("HomeTask", dispatchTask);
-    expect(homeTaskPageSchema.safeParse({ ...page, items: [dispatchTask] }).success).toBe(false);
+    expect(homeTaskPageSchema.parse({ ...page, items: [dispatchTask] }).items[0]!.unsupported).toBe(false);
     expect(api.components.schemas.HomeTaskGroup.enum).toContain("pending_dispatch");
     expect(api.components.schemas.HomeTaskTarget.properties.kind.enum).toContain("supplier");
   });

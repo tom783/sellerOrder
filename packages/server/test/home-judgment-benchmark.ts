@@ -52,7 +52,7 @@ try {
     await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,listing_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT i.id,$1,$2,$3,l.id,i.n::text,p.opt,1,'합성','옵션','합성','SALE',now() FROM bench_items i JOIN bench_products p ON p.n=1+(i.n-1)%$4 LEFT JOIN bench_listings l ON l.n=1+(i.n-1)%greatest($5::int,1)", [owner.sellerId, order, source, spec.products, spec.listings]);
     if (spec.waiting || spec.batches) await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) SELECT run,$1,id,'primary','{}','[]',$2 FROM bench_items", [owner.sellerId, spec.waiting ? "매칭필요" : "신규"]);
     if (spec.tasks) {
-      await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,due_at) SELECT exc,$1,'template_required_missing','order_item',id,'발주',false,'열림',now()+n*interval '1 second' FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
+      await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,due_at) SELECT exc,$1,'template_required_missing','order_item',id,'발주',false,'열림',date_trunc('second',now())+n*interval '1 second' FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
       await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) SELECT $1,exc,id FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
     }
     if (spec.batches) {

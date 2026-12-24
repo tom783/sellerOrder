@@ -11,7 +11,7 @@ import { HomeReadModel } from "./home-read-model.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
 import { ApiError } from "./problem.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
-import { foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
 const reasons: Record<string, string> = {
@@ -82,8 +82,11 @@ export class HomeReader {
       else if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       const group = homeTaskGroup(row);
+      const frozenDispatch = row.action_key === "send_batch" && row.target_id ? dispatchByBatch.get(row.target_id) : undefined;
+      const attention = frozenDispatch ? dispatchAttention(frozenDispatch.scheduled_at, frozenDispatch.earliest_dispatch_due_at, frozenDispatch.late_order_count, selection.root.as_of) : undefined;
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         ...(group ? { group } : {}),
+        ...(attention ? { dispatchAttention: attention } : {}),
         ...(taskKinds.has(row.action_key) ? { taskKind: row.action_key as NonNullable<S["HomeTask"]["taskKind"]> } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name,
           salesOptionId: row.target_kind === "sale_option" ? row.target_id : null, optionName: row.target_kind === "sale_option" ? row.option_name : null }; }),
@@ -93,6 +96,7 @@ export class HomeReader {
         actions: [] };
     };
     const dispatches = await context.tx.selectFrom("read_snapshot_dispatches").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("scheduled_at").orderBy("batch_id").execute();
+    const dispatchByBatch = new Map(dispatches.map(row => [row.batch_id, row]));
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const includedByBatch = new Map<string, typeof items>();
     for (const item of items) { const rows = includedByBatch.get(item.batch_id) ?? []; rows.push(item); includedByBatch.set(item.batch_id, rows); }
@@ -128,7 +132,9 @@ export class HomeReader {
       dispatches: dispatches.map(row => {
         const batch = metadataById.get(row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = includedByBatch.get(row.batch_id) ?? [];
+        const attention = dispatchAttention(row.scheduled_at, row.earliest_dispatch_due_at, row.late_order_count, selection.root.as_of);
         return { mode: batch.mode_snapshot, route: row.channel_snapshot, sentToday: sentToday.has(row.batch_id),
+          ...(attention ? { dispatchAttention: attention } : {}),
           batch: { id: row.batch_id, supplierId: batch.supplier_id, supplierName: batch.supplier_name, scheduledAt: row.scheduled_at.toISOString(),
             state: row.batch_state as S["Batch"]["state"], channel: "unknown" as const, deliveredAt: row.delivered_at?.toISOString() ?? null },
           orders: included.map(item => ({ id: item.order_item_id, productId: item.product_id,

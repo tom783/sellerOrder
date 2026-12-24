@@ -9,6 +9,7 @@ import { ReadStatus } from "./read-status.tsx";
 import { usePagedRead } from "./use-paged-read.ts";
 import { useWorkData } from "./work-data.tsx";
 import { workHref } from "./navigation.ts";
+import { ReadFailure } from "./api.ts";
 
 const groups = [
   ["shipping_deadline", "발송 마감 임박"], ["pending_dispatch", "보낼 발주"], ["stock_claim", "품절 · 취소·반품"],
@@ -30,6 +31,10 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
   useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
   if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return fallback;
   const data = read.state.status === "ready" ? read.state.data : null;
+  const expectedFilter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
+  if (data && home.state.status === "ready" && (data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== expectedFilter)) {
+    return <section className="product-index" aria-label="할 일 표시줄"><ReadStatus label="할 일" error={new ReadFailure("할 일의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} /></section>;
+  }
   const incomplete = data?.coverage !== "complete" || data.items.some(row => row.unsupported);
   const unrelated = home.state.status !== "ready" ? null : homeFilter === "urgent" ? home.state.data.unrelatedUrgent.value
     : homeFilter === "remaining_todos" ? home.state.data.unrelatedRemaining.value
@@ -38,8 +43,8 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, fallback }: { quer
   return <section className="product-index" aria-label="할 일 표시줄">
     <div className="index-heading"><h2>할 일</h2></div>
     <div className="index-search"><ProductSearch query={query} onSearch={onSearch} /></div>
-    {unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={onUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
-    {read.state.status !== "ready" ? <ReadStatus label="할 일" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
+    {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={onUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
+    {read.state.status !== "ready" ? <ReadStatus label="할 일" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
       {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
       {!data!.items.length && <p role="status">{incomplete ? "확인된 할 일이 없습니다." : "조건에 맞는 할 일이 없습니다."}</p>}
       {groups.map(([group, label]) => {
