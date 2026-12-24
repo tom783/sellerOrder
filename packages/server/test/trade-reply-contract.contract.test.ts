@@ -91,7 +91,14 @@ describe("거래 회신 개정 계약", () => {
     expect(valid("TradeInspectionPixelCount", 25000000)).toBe(true);
     expect(valid("TradeInspectionPixelCount", 25000001)).toBe(false);
     expect(upload["x-photo-input"].messages).toEqual({ sizeOrPixels: "사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요", unsupportedFormat: "JPG, PNG, HEIC 사진만 올릴 수 있어요", unsupportedFormatWhileHeicDisabled: "JPG, PNG 사진만 올릴 수 있어요" });
-    expect(upload["x-photo-input"].rejectionCodes).toEqual({ bytes: { status: 413, code: "PAYLOAD_TOO_LARGE" }, pixels: { status: 422, code: "PHOTO_PIXEL_LIMIT_EXCEEDED" }, format_or_heic_disabled: { status: 415, code: "FILE_TYPE_UNSUPPORTED" } });
+    expect(upload["x-photo-input"].rejectionCodes).toEqual({ bytes: { status: 413, code: "PAYLOAD_TOO_LARGE", fileRow: "not_created" }, pixels: { status: 422, code: "PHOTO_PIXEL_LIMIT_EXCEEDED", after: "rejected_inspection_committed" }, format_or_heic_disabled: { status: 415, code: "FILE_TYPE_UNSUPPORTED" } });
+    expect(upload["x-photo-input"].pixelInspectionResult).toEqual({ catalog: "file-inspection-v2", code: "INSPECTION_IMAGE_TOO_LARGE", path: "/file", state: "거절됨", transaction: "first_completion_atomic_with_findings", attachment: "forbidden", prerequisite: "database_catalog_v2_constraints" });
+    expect(upload["x-photo-input"].previewCleanup).toBe("original_and_private_jpeg_delete_together_including_failed_completion");
+    expect(upload.responses["422"].$ref).toBe("#/components/responses/TradePhotoUploadError422");
+    const pixel = { type: "about:blank", title: "PHOTO_PIXEL_LIMIT_EXCEEDED", status: 422, code: "PHOTO_PIXEL_LIMIT_EXCEEDED", traceId: "trace", retryable: false };
+    expect(valid("TradePhotoUploadProblem", pixel)).toBe(false);
+    expect(valid("TradePhotoUploadProblem", { ...pixel, detail: upload["x-photo-input"].messages.sizeOrPixels })).toBe(true);
+    expect(valid("TradePhotoUploadProblem", { ...pixel, detail: "다른 문구" })).toBe(false);
     expect(upload["x-photo-input"].heicAvailabilitySource).toBe("TradeClaim.inspectionPhotoHeicEnabled");
     expect(upload["x-claim-photo-visibility"].unattachedRetention24Hours).toBe("upload_plus_24_hours");
     expect(reply["x-trade-guards"].photoAttachmentChecks).toMatchObject({ wrongScope: { status: 404, code: "NOT_FOUND" }, notReady: { status: 409, code: "FILE_NOT_READY" }, cleanupStartedOrDeleted: { status: 410, code: "FILE_EXPIRED" } });

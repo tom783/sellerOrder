@@ -294,9 +294,10 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete compatible.components.schemas.TradeOrderDetailLine.properties.ownReplyIds;
     compatible.components.schemas.TradeOrderDetailLine.required = compatible.components.schemas.TradeOrderDetailLine.required.filter((field: string) => !["revision", "ownReplyIds"].includes(field));
     for (const path of ["/trade-invitations/{invitationId}/reject", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/unavailable", "/trade-connections/{connectionId}/orders/{orderId}/lines/{orderLineId}/can-ship", "/trade-connections/{connectionId}/replies/{replyId}"]) delete compatible.paths[path];
-    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount"]) delete compatible.components.schemas[name];
+    for (const name of ["TradeOrderUnavailable", "TradeLineReplyReceipt", "TradeReplyReceipt", "TradeReplyView", "TradeHiddenTransitionProblem", "TradeVisibleTransitionProblem", "TradeConflictProblem", "TradeVersionConflict", "TradeInspectionPixelCount", "TradePhotoUploadProblem"]) delete compatible.components.schemas[name];
     for (const name of Object.keys(compatible.components.responses)) if (name.startsWith("TradeDraftError")) delete compatible.components.responses[name];
     delete compatible.components.responses.TradeVersionError412;
+    delete compatible.components.responses.TradePhotoUploadError422;
     compatible["x-screen-operations"]["SCR-07"] = compatible["x-screen-operations"]["SCR-07"].filter((name: string) => !["reportTradeOrderUnavailable", "correctTradeOrderCanShip", "listTradeClaims", "getTradeClaim", "replyTradeClaim", "getTradeReply", "uploadTradeFile"].includes(name));
     // T277-162의 신규 확인 경로와 오류·성공 schema는 별도 구조 시험에서 검증한다.
     delete compatible.paths["/trade-invitations/{invitationId}/verify"];

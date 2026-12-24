@@ -22513,9 +22513,18 @@ paths:
         heicAvailability: disabled_until_operational_gate
         heicAvailabilitySource: TradeClaim.inspectionPhotoHeicEnabled
         rejectionCodes:
-          bytes: {status: 413, code: PAYLOAD_TOO_LARGE}
-          pixels: {status: 422, code: PHOTO_PIXEL_LIMIT_EXCEEDED}
+          bytes: {status: 413, code: PAYLOAD_TOO_LARGE, fileRow: not_created}
+          pixels: {status: 422, code: PHOTO_PIXEL_LIMIT_EXCEEDED, after: rejected_inspection_committed}
           format_or_heic_disabled: {status: 415, code: FILE_TYPE_UNSUPPORTED}
+        pixelInspectionResult:
+          catalog: file-inspection-v2
+          code: INSPECTION_IMAGE_TOO_LARGE
+          path: /file
+          state: 거절됨
+          transaction: first_completion_atomic_with_findings
+          attachment: forbidden
+          prerequisite: database_catalog_v2_constraints
+        previewCleanup: original_and_private_jpeg_delete_together_including_failed_completion
         failedFileOnly: true
         preserveUploadedPhotosAndDraftText: true
         automaticDownsize: false
@@ -22589,7 +22598,7 @@ paths:
         "415":
           $ref: "#/components/responses/TradeDraftError415"
         "422":
-          $ref: "#/components/responses/TradeDraftError422"
+          $ref: "#/components/responses/TradePhotoUploadError422"
         "428":
           $ref: "#/components/responses/TradeDraftError428"
         "429":
@@ -24496,6 +24505,13 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    TradePhotoUploadError422:
+      description: 검수 결과 확정 뒤 화소 초과 또는 그 밖의 유효성 오류
+      headers:
+        Cache-Control: {schema: {const: no-store}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/TradePhotoUploadProblem'}
     TradeDraftError428:
       description: 거래 회신 또는 초대 오류 (428)
       headers:
@@ -25301,6 +25317,19 @@ components:
           items:
             $ref: "#/components/schemas/TradeClaim"
         nextCursor: *a3
+    TradePhotoUploadProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - type: object
+          properties:
+            status: {const: 422}
+          if:
+            properties: {code: {const: PHOTO_PIXEL_LIMIT_EXCEEDED}}
+            required: [code]
+          then:
+            required: [detail]
+            properties:
+              detail: {const: '사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요'}
     TradeInspectionPixelCount:
       type: integer
       minimum: 1

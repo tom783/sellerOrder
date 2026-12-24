@@ -1339,6 +1339,10 @@ export interface components {
             name: "발주 파일" | "송장 업로드 파일" | "검수 사진";
             revision: components["schemas"]["Revision"];
         } & (unknown & unknown & unknown);
+        TradePhotoUploadProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 422;
+        };
         /** @description 공급 측만 tracking_import와 해당 클레임 첨부를 업로드한다. 시스템 생성 order_file은 이 입력으로 업로드하지 않는다. */
         TradeFileUpload: {
             /** @constant */
@@ -2057,6 +2061,16 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 검수 결과 확정 뒤 화소 초과 또는 그 밖의 유효성 오류 */
+        TradePhotoUploadError422: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["TradePhotoUploadProblem"];
             };
         };
     };
@@ -2901,7 +2915,7 @@ export interface operations {
             412: components["responses"]["TradeDraftError412"];
             413: components["responses"]["TradeDraftError413"];
             415: components["responses"]["TradeDraftError415"];
-            422: components["responses"]["TradeDraftError422"];
+            422: components["responses"]["TradePhotoUploadError422"];
             428: components["responses"]["TradeDraftError428"];
             429: components["responses"]["TradeDraftError429"];
             503: components["responses"]["TradeDraftError503"];
