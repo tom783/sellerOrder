@@ -91,6 +91,9 @@ try {
     for (const extra of [[], ["old"], [null]] as ("old" | null)[][]) { const x = await kit(extra, how); assert.deepEqual(await lines(x.a, x.to), [x.i.line], `${how} ${extra.join()}`); }
     const x = await kit(["new"], how); await deny(`${how} 갈린 구성`, x.a, split, db => t.save(db, x.to)); assert.equal(await mutant(x.a, create, "IF sku_suppliers>1 THEN", "IF false THEN", db => t.save(db, x.to)), undefined);
   }
+  // NULL과 다른 한 곳: 차수와도 상품과도 다른 셋째 공급처 하나뿐이면 갈린 것이 아니다.
+  for (const how of ["대체", "변경"] as const) { const x = await kit([null], how), third = await t.owner(root, x.a, async () => { const key = await insert(root, "suppliers", { seller_id: x.a.seller, name: "셋째", kind: "supplier", contact_ref: "합성", delivery_channel: "manual", send_mode: "manual", confirmation_due_rule: "합성" }); await root.query("UPDATE skus SET supplier_id=$2 WHERE id=$1", [x.a.sku, key]); return key; });
+    assert.deepEqual((await root.query("SELECT k.supplier_id s FROM option_components c JOIN skus k ON k.id=c.sku_id WHERE c.sale_option_id=$1 ORDER BY k.supplier_id NULLS LAST", [x.a.option])).rows.map(r => r.s), [third, null]); assert(![x.a.supplier, x.a.secondSupplier].includes(third)); assert.deepEqual(await lines(x.a, x.to), [x.i.line], `${how} NULL과 다른 한 곳`); }
   // 상품의 공급처를 바꿀 때 SKU를 고치는 문장(§16.2). 묶음 전체를 바꾸거나 전체를 둔다.
   { const names = ["seller", "options", "old", "new"], change = documented("sku-supplier-change", names);
     const scene = async (shared: "new" | "old" | "none", query = change) => { const a = await make(1, closed), s = { seller_id: a.seller };
@@ -104,7 +107,7 @@ try {
     assert.deepEqual(await scene("none"), { done: 2, kinds: 1, moved: true }); assert.deepEqual(await scene("new"), { done: 3, kinds: 1, moved: true }, "함께 쓰는 상품도 새 공급처"); assert.deepEqual(await scene("old"), { done: 0, kinds: 1, moved: false }, "함께 쓰는 상품이 옛 공급처에 남음");
     // 묶음을 보지 않고 한 SKU씩 고르면 멀쩡한 세트가 갈리거나, 남아야 할 SKU가 바뀐다.
     const loose = await scene("old", documented("sku-supplier-change", names, ["\n                AND NOT EXISTS (SELECT 1 FROM staying s WHERE s.start_id = l.start_id)", ""])); assert(loose.done! > 0); }
-  ok("TS04 구성 SKU: 하나·모두 옛 공급처·NULL 섞임은 저장, 갈린 세트만 23514(대체 공급처와 상품 공급처 변경 모두). SKU를 고치는 문장은 묶음 전체를 바꾸거나 둠");
+  ok("TS04 구성 SKU: 하나·모두 옛 공급처·NULL 섞임(차수·상품과 다른 한 곳 포함)은 저장, 갈린 세트만 23514(대체 공급처와 상품 공급처 변경 모두). SKU를 고치는 문장은 묶음 전체를 바꾸거나 둠");
 
   // TS05 품목명은 공급처와 판매 옵션의 짝이다. 비워 둔 대체 공급처 주문만 빠지고 나머지는 저장된다.
   { const x = await make(1, { upto: "전달됨" }), to = await next(x), version = await run(x, db => t.template(db, x.secondSupplier)), i = await run(x, db => t.substitute(db, x, x.items[0]!, to, x.secondSupplier));
@@ -133,7 +136,17 @@ try {
   { const y = await make(1, closed), v = await run(y, db => t.template(db, y.supplier)), wrong = (db: pg.Client) => t.missing(db, y, y.items[0]!, y.batch, y.supplier, v, { exception: { supplier_id: y.secondSupplier } });
     await deny("근거와 예외의 공급처가 다름", y, { by: "so_template_exclusion_guard", message: "양식 누락 예외의 공급처 불일치" }, wrong); assert.equal(await mutant(y, "so_template_exclusion_guard", "x.supplier_id IS DISTINCT FROM NEW.supplier_id", "false", wrong), undefined);
     await deny("다른 판매자의 공급처", y, { code: "23503", constraint: "exceptions_supplier" }, async db => { await t.exception(db, y, y.items[0]!.item, { supplier_id: x.supplier }); await flush(db); }); }
-  ok("TS06 같은 주문이라도 공급처가 다르면 예외 두 건. 같은 짝은 23505, 다른 종류는 전과 같이 23505, 공급처를 비우면 이행에서 채움");
+  { // 공급처를 알 수 없는 예외도 같은 원인에 하나다. 이행이 없는 주문이라 채울 공급처가 없다.
+    const [bare, spare] = await t.owner(root, x, async () => { const add = () => insert(root, "order_items", { seller_id: x.seller, order_id: x.order, sales_source_id: x.source, external_order_item_id: id(), sale_option_id: x.option, quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }); return [await add(), await add()] as const; });
+    const blank = await run(x, db => t.exception(db, x, bare)); assert.equal(await supplierOf(blank), null);
+    await deny("공급처가 빈 같은 원인의 열린 예외 둘", x, { code: "23505", constraint: "exception_open_template" }, db => t.exception(db, x, bare));
+    // 종류를 바꿔 양식 누락이 되거나 벗어나면 공급처를 알 근거가 없다.
+    const kinds: h.Rule = { by: "so_exception_supplier", message: "양식 누락 예외의 종류 변경 금지" }, to = (key: string, kind: string) => (db: pg.Client) => db.query("UPDATE exceptions SET kind=$2 WHERE id=$1", [key, kind]), plain = await run(x, db => t.exception(db, x, spare, { kind: "supplier_unavailable" }));
+    await deny("다른 종류에서 양식 누락으로", x, kinds, to(plain, "template_required_missing")); await deny("공급처가 빈 양식 누락에서 다른 종류로", x, kinds, to(blank, "claim_check")); await deny("공급처가 있는 양식 누락에서 다른 종류로", x, kinds, to(one.exception, "claim_check"));
+    const known = await run(x, db => t.exception(db, x, spare, { supplier_id: x.supplier }));
+    await run(x, to(plain, "claim_check")); await run(x, to(blank, "template_required_missing")); for (const key of [plain, blank, known]) await run(x, db => h.move(db, x.seller, "EXC-01", key, { owner: x.user }));
+    assert.deepEqual((await root.query("SELECT kind k,state s,supplier_id p FROM exceptions WHERE id=ANY($1) ORDER BY array_position($1,id)", [[plain, blank, known]])).rows, [{ k: "claim_check", s: "담당중", p: null }, { k: "template_required_missing", s: "담당중", p: null }, { k: "template_required_missing", s: "담당중", p: x.supplier }]); }
+  ok("TS06 같은 주문이라도 공급처가 다르면 예외 두 건. 같은 짝은 공급처가 비어도 23505, 다른 종류는 전과 같이 23505, 공급처를 비우면 이행에서 채움. 양식 누락으로 들어오거나 나가는 종류 변경은 23514");
 
   // TS07 홈 할 일. 짝마다 한 줄이고, 지금 열만 쓰는 서버의 행은 그대로 들어간다.
   const task = async (rows: [string[], Record<string, unknown>?][]) => { const s = await t.home(app, x); let n = 0; for (const [keys, more] of rows) await t.nameTask(app, x, s, ++n, keys, more); return s; };

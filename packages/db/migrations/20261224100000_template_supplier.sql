@@ -10,9 +10,9 @@ LOCK TABLE public.po_lines,public.po_exclusions,public.exceptions,public.read_sn
 -- 1. 제외한 줄. 지금까지는 상품주문만 적어, 떠났다가 돌아온 줄까지 뺐다.
 ALTER TABLE public.po_exclusions ADD COLUMN line_id uuid;
 ALTER TABLE public.po_exclusions DISABLE TRIGGER USER;
--- 옛 행은 제외를 적을 때 있던 마지막 줄을 가리킨다. 그런 줄이 없으면 가장 먼저 생긴 줄, 줄이 아예 없으면 NULL(아무 줄도 빼지 않음)이다.
+-- 옛 행은 마지막으로 제외를 적은 때 있던 마지막 줄을 가리킨다. 앞 판은 다시 빼면 같은 행의 checked_at만 새로 적었다. updated_at은 되살리기만 해도 바뀌어 쓰지 않는다. 그런 줄이 없으면 가장 먼저 생긴 줄, 줄이 아예 없으면 NULL(아무 줄도 빼지 않음)이다.
 UPDATE public.po_exclusions x SET line_id=coalesce(
- (SELECT l.id FROM public.po_lines l WHERE l.seller_id=x.seller_id AND l.batch_id=x.batch_id AND l.order_item_id=x.order_item_id AND l.created_at<=x.created_at ORDER BY l.created_at DESC,l.id DESC LIMIT 1),
+ (SELECT l.id FROM public.po_lines l WHERE l.seller_id=x.seller_id AND l.batch_id=x.batch_id AND l.order_item_id=x.order_item_id AND l.created_at<=greatest(x.created_at,x.checked_at) ORDER BY l.created_at DESC,l.id DESC LIMIT 1),
  (SELECT l.id FROM public.po_lines l WHERE l.seller_id=x.seller_id AND l.batch_id=x.batch_id AND l.order_item_id=x.order_item_id ORDER BY l.created_at,l.id LIMIT 1));
 ALTER TABLE public.po_exclusions ENABLE TRIGGER USER;
 ALTER TABLE public.po_exclusions DROP CONSTRAINT po_exclusions_seller_id_batch_id_order_item_id_key,
@@ -41,6 +41,8 @@ CREATE FUNCTION public.so_exception_supplier() RETURNS trigger
     AS $$ BEGIN
  IF TG_OP='UPDATE' THEN
   IF NEW.supplier_id IS DISTINCT FROM OLD.supplier_id THEN RAISE EXCEPTION '예외의 공급처 변경 금지' USING ERRCODE='23514'; END IF;
+  -- 다른 종류로 만든 예외에는 그때의 공급처를 알 근거가 없다. 채워 넣지 않고 막는다.
+  IF NEW.kind IS DISTINCT FROM OLD.kind AND 'template_required_missing' IN (OLD.kind,NEW.kind) THEN RAISE EXCEPTION '양식 누락 예외의 종류 변경 금지' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
  -- 이 열을 모르는 서버가 비워 두면 그 주문의 진행 중인 이행에서 읽는다.
@@ -50,7 +52,7 @@ CREATE FUNCTION public.so_exception_supplier() RETURNS trigger
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.so_exception_supplier() FROM PUBLIC;
-CREATE TRIGGER exception_supplier BEFORE INSERT OR UPDATE OF supplier_id ON public.exceptions FOR EACH ROW EXECUTE FUNCTION public.so_exception_supplier();
+CREATE TRIGGER exception_supplier BEFORE INSERT OR UPDATE OF kind,supplier_id ON public.exceptions FOR EACH ROW EXECUTE FUNCTION public.so_exception_supplier();
 
 -- 3. 홈 할 일의 짝. 옛 snapshot은 고치지 않고 NULL(모름)로 둔다.
 ALTER TABLE public.read_snapshot_tasks ADD COLUMN supplier_id uuid,
@@ -419,11 +421,13 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 LOCK TABLE public.po_lines,public.po_exclusions,public.exceptions,public.read_snapshot_tasks IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
- -- 앞 판의 유일 조건에 걸리거나, 앞 판의 함수로는 지금 보낼 줄이 빠진 것으로 읽히는 행이 있으면 되돌리지 않는다.
+ -- 앞 판의 유일 조건에 걸리거나, 앞 판의 함수로는 지금 보낼 줄이나 확정 뒤에 끝난 줄이 빠진 것으로 읽히는 행이 있으면 되돌리지 않는다.
+ -- 확정하지 않은 차수의 끝난 줄은 막지 않는다. so_self_line_kept의 답은 달라지지만 그 함수는 확정한 자체 출고 차수에서만 불린다.
  IF EXISTS(SELECT 1 FROM public.exceptions WHERE kind='template_required_missing' AND state IN ('열림','긴급','담당중','미룸') GROUP BY seller_id,cause_domain,cause_id HAVING count(*)>1)
   OR EXISTS(SELECT 1 FROM public.po_exclusions GROUP BY seller_id,batch_id,order_item_id HAVING count(*)>1)
   OR EXISTS(SELECT 1 FROM public.po_exclusions x JOIN public.po_lines l ON l.seller_id=x.seller_id AND l.batch_id=x.batch_id AND l.order_item_id=x.order_item_id
-   WHERE l.id IS DISTINCT FROM x.line_id AND l.ended_at IS NULL AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음'))
+    JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+   WHERE l.id IS DISTINCT FROM x.line_id AND (l.ended_at IS NULL OR l.ended_at>p.frozen_at) AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음'))
   OR EXISTS(SELECT 1 FROM public.read_snapshot_tasks GROUP BY seller_id,snapshot_id,action_key,target_kind,target_key HAVING count(*)>1) THEN
   RAISE EXCEPTION '새 판의 기록이 있어 되돌릴 수 없음. 앞으로 고치는 migration 사용. DB.md §16.4' USING ERRCODE='55000'; END IF;
 END $$;
