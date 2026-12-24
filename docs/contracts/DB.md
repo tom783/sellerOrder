@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.38 재고 계약의 기획 확정 정렬판
 
-> T277-216은 §19의 재고 규칙을 기획 확정(R242)에 맞췄다. 목표 재고의 CHECK와 거부 코드는 **§19.17·§19.22**, "나가지 않았어요"의 직접 출고와 직배송, 확인 순서, 거부 코드, 접수는 **§19.25.3**, 상대의 취소 확정을 읽는 내부 함수는 §19.26.2, 접수의 기한은 §19.24, 시험은 §19.28.8이다. 재고 복원은 이제 T277-114를 기다리지 않는다(§19.27.5). §19.28.9에는 답이 없는 기획 물음 둘만 남겼다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.37은 PR #249가 쓴다.
+> T277-216은 §19의 재고 규칙을 기획 확정(R242)에 맞췄다. 목표 재고의 CHECK와 거부 코드는 **§19.17·§19.22**, "나가지 않았어요"의 직접 출고와 직배송, 확인 순서, 거부 코드, 접수는 **§19.25.3**, 상대의 취소 확정을 읽는 내부 함수는 §19.26.2, 재고 관리를 다시 켜는 `resume`과 method마다 받는 상태는 **§19.25.8**, 접수의 기한은 §19.24, 시험은 §19.28.8이다. 재고 복원은 이제 T277-114를 기다리지 않는다(§19.27.5). §19.28.9에는 답이 없는 기획 물음 둘만 남겼다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.37은 PR #249가 쓴다.
 
 > T277-176은 발송 확정(`frozen_at`) 없는 `전송중`, 확정한 차수의 발주 줄을 다른 차수로 옮기기, 취소된 차수에 남는 주문을 DB가 거부하게 했다. 규칙과 적용·되돌리기는 **§24.11**, 경합은 **§23.7**, 다시 보내기의 업무 키는 **§6.7**이다. 표와 열은 늘지 않았다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -2538,7 +2538,7 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 ### 19.20 위탁(재고 관리 끔)·다시 켬 (T277-107, BR-020)
 
 - 끔: 잔액 행을 잠근 뒤 `tracking_enabled=false`, `stock_level` NULL로 하고 `balance_state`가 `확인됨`이면 `재확인대기`로 바꾼다(`미입력`은 그대로). 꺼진 옵션에는 `확인됨`이 없으므로 차감 UPDATE(§19.19)에 걸리지 않는다. 화면의 상태는 `tracking_enabled`를 먼저 읽으므로 "재고 관리 끔"이다. 기존 원장·현재고는 삭제하지 않고 보존한다. 꺼진 동안 자동 차감·복원·품절/안전재고 판정과 알림을 하지 않는다(원장 행 없음). 공유 상태는 수동 품절 여부로만 `available`/`out_of_stock`(§19.7).
-- 다시 켬: 잔액 행을 잠근 뒤 `tracking_enabled=true`만 바꾼다. `balance_state`는 끌 때 정한 `재확인대기`(기초 재고가 있던 옵션) 또는 `미입력` 그대로다. 재확인 전에는 차감하지 않고 공유 상태는 `unknown`. 판매자가 "기존 잔액 유지"를 확인하면 원장 행 없이 `확인됨`으로(예전 잔액이 음수면 받지 않고 센 수량만 받는다, BR-020·SCN-STOCK-04), 새 실사 수량(≥0)을 넣으면 차이를 `adjustment`(source `tracking_resume`) 1건으로 남기고 `확인됨`으로 바꾼다. 꺼진 동안의 출고는 소급 차감하지 않는다.
+- 다시 켬: 켜기와 수량 확인은 다른 명령이다(§19.25.8의 표). 예전 잔액이 있는 옵션은 `resume`으로 켠다. 잔액 행을 잠근 뒤 `tracking_enabled=true`로만 바꾸고 `balance_state`는 끌 때 정한 `재확인대기` 그대로다(TRN-STOCK-02). 기초 재고를 넣은 적이 없는 옵션은 `미입력` 그대로 `initial`로 켠다(TRN-STOCK-01). 재확인 전에는 차감하지 않고 공유 상태는 `unknown`. `재확인대기`로 켜진 뒤 판매자가 "기존 잔액 유지"(`retain`)를 확인하면 원장 행 없이 `확인됨`으로(예전 잔액이 음수면 받지 않고 센 수량만 받는다, BR-020·SCN-STOCK-04), 새 실사 수량(`count`, ≥0)을 넣으면 차이를 `adjustment`(source `tracking_resume`) 1건으로 남기고 `확인됨`으로 바꾼다(차이가 0이면 줄 없음). 꺼진 채로는 `retain`과 `count`를 받지 않는다. 꺼진 동안의 출고는 소급 차감하지 않는다.
 
 ### 19.21 품절·안전재고 판정과 알림 (T277-107, BR-020)
 
@@ -2744,7 +2744,8 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | SupplyProductLink.availability / availabilityChangedAt | 둘 다 읽는 시점 계산(권고 반영): 4종 값은 B 원천과 연결 상태로 계산(§19.7), 시각은 `greatest(B inventory_balances.shared_state_changed_at, 공급 상품 연결 상태 변경 시각)`. `last_shared_state_at`은 전파 중복 판정 전용이며 응답 원천이 아니다(§19.26.3) | `active`·`reconfirmation_required`에서만(후자는 `unknown`), `proposed`·`unlinked`는 null | A에게 수량·안전재고 비노출 |
 | OptionInventory.managementState | `tracking_enabled`·`balance_state`: 끔→`disabled`, 켬+미입력→`uninitialized`, 켬+확인됨→`active`, 켬+재확인대기→`reconfirmation_required` | 자기 옵션만 | 해당 없음 |
 | OptionInventory.stockStatus | `stock_level`: 정상→`normal`, 안전재고부족→`low_stock`, 품절→`out_of_stock`, NULL→`unknown`. `불일치`는 API에 값이 없다. 값이 생기기 전에는 `out_of_stock`으로 내고 음수 `quantity`가 불일치를 뜻한다(API에서 맞출 것, §19.28.9) | 자기 옵션만 | 해당 없음 |
-| OptionInventory.quantity / revision | `on_hand` / `inventory_balances.version` | 자기 옵션만 | 해당 없음 |
+| OptionInventory.quantity / revision | 켬+확인됨일 때만 `on_hand`(음수 그대로), 그 밖에는 NULL / `inventory_balances.version` | 자기 옵션만 | 해당 없음 |
+| OptionInventory.previousQuantity | 켬+`재확인대기`일 때만 `on_hand`. 끄기 전의 잔액이고 음수일 수 있다. 끔·미입력·확인됨에서는 주지 않는다. 열을 더하지 않고 읽을 때 고른다 | 자기 옵션만 | 거래처에 가는 조회(`so_trade_supplied_products` 등)에는 싣지 않음(BR-021) |
 | InventoryLedgerEntry.kind / quantity | `inventory_ledger.kind`(같은 7개 이름) / `delta` | 자기 옵션만 | 상대 테넌트 ID 없음 |
 
 #### 19.25.5 일괄 송장 가져오기
@@ -2791,13 +2792,35 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 
 #### 19.25.8 재고 관리 켬(`activateOptionInventory`)
 
-| method | 허용 상태 | 효과 |
-| --- | --- | --- |
-| `initial` | 원장 행이 없는 옵션(최초) | `tracking_enabled=true`, `balance_state='미입력'`. 기초 재고는 이후 `adjustOptionInventory`의 `target`(≥0) 입력으로 `opening` 행 1건을 남기며 `확인됨`. 미입력 상태의 `delta` 조정은 거부 |
-| `retain` | 이전 잔액이 0 이상인 옵션의 재개(`재확인대기`) | 원장 행 없이 `확인됨`. 이전 잔액이 음수면 결과 코드 `count_required`로 거부하고 `count`만 받는다(BR-020) |
-| `count` (quantity≥0) | 최초면 `opening` 행, 재개면 차이를 `adjustment`(source `tracking_resume`) 행으로(차이 0이면 행 없음) | `확인됨` |
+켜는 것과 수량을 확인하는 것은 다른 method다. 받을 수 있는지는 잔액 행을 잠근 뒤의 `tracking_enabled`와 `balance_state`로 정한다. "예전 잔액 있음"은 원장 줄이 있는 옵션이고 `on_hand`가 NULL이 아닌 것과 같다(§19.17). 5년 접기 뒤에도 이월 줄이 남아 바뀌지 않는다.
 
-이전 잔액이 있는 옵션에 `initial`, 최초 옵션에 `retain`은 거부한다. 재개 옵션은 `retain` 또는 `count` 전에는 차감·판정·공유 상태를 열지 않는다(`unknown`).
+| method | 끔, 예전 잔액 없음(행이 없는 옵션도 같음) | 끔, 예전 잔액 있음 | 켬 + `미입력` | 켬 + `재확인대기` | 켬 + `확인됨` |
+| --- | --- | --- | --- | --- | --- |
+| `initial` | **받음**(TRN-STOCK-01) | `resume_required` | `already_tracking` | `already_tracking` | `already_tracking` |
+| `resume` | `no_previous_balance` | **받음**(TRN-STOCK-02) | `already_tracking` | `already_tracking` | `already_tracking` |
+| `retain` | `no_previous_balance` | `resume_required` | `no_previous_balance` | 예전 잔액 ≥0이면 **받음**(TRN-STOCK-06~08), 음수면 `count_required` | `already_tracking` |
+| `count`(quantity ≥0) | **받음**(TRN-STOCK-01 다음 03~05) | `resume_required` | **받음**(TRN-STOCK-03~05) | **받음**(TRN-STOCK-06~08) | `already_tracking` |
+
+| method | 받았을 때의 저장 |
+| --- | --- |
+| `initial` | `tracking_enabled=true`, `balance_state='미입력'`. 원장 줄 없음. 기초 재고는 이후 `count` 또는 `adjustOptionInventory`의 `target`(≥0)으로 넣어 `opening` 줄 1건을 남기며 `확인됨`. 미입력 상태의 `delta` 조정은 거부 |
+| `resume` | `tracking_enabled=true`로만 바꾸고 `재확인대기`에 머문다. `on_hand`, `stock_level`(NULL), 원장 줄은 그대로다. 다른 전이처럼 `version`을 올리고 `state_events` 한 줄을 남긴다(§19.28.6) |
+| `retain` | 원장 줄 없이 `확인됨`, 안전재고 판정 |
+| `count` | `미입력`이면 `opening` 줄, `재확인대기`면 차이를 `adjustment`(source `tracking_resume`) 줄로(차이 0이면 줄 없음). `확인됨`, 안전재고 판정 |
+
+| 결과 코드 | 뜻 | 다음에 할 것 |
+| --- | --- | --- |
+| `resume_required` | 꺼져 있고 예전 잔액이 있다 | `resume` |
+| `no_previous_balance` | 이어 쓸 예전 잔액이 없다 | 꺼져 있으면 `initial`이나 `count`, 켜져 있으면 `count` |
+| `already_tracking` | 이미 켜져 있어 이 method가 할 일이 없다 | 지금 재고를 다시 읽음. `확인됨`에서 수량을 고치는 것은 `adjustOptionInventory` |
+| `count_required` | 예전 잔액이 음수라 그대로 유지할 수 없다(BR-020) | `count` |
+
+- **꺼진 채로 `retain`과 `count`를 받지 않는 까닭.** 예전 잔액이 있는 옵션이 `재고관리끔`에서 가는 길은 `재고확인필요`뿐이다(TRN-STOCK-02, SCN-STOCK-04). 예전 잔액이 없는 옵션의 `count`는 확인할 잔액이 없어 처음 켜면서 수량을 넣는 것으로 받는다(§19.28.6).
+- **예전 잔액이 음수여도 `resume`은 받는다.** 켠 뒤의 규칙은 그대로다. `retain`은 `count_required`로 거부하고 `count`만 받는다. `count`는 센 수량과 음수 잔액의 차이를 한 줄로 남긴다(-2에서 5를 세면 +7).
+- **순서**: 권한 → 같은 키의 재생 → 잔액 행 잠금 → 기대 판(§19.25.2) → 위 표 → 저장. 다른 화면에서 이미 켰으면 판이 올라 있으므로 보통 `version_conflict`이고, `already_tracking`은 지금 판을 보낸 때만 나온다.
+- **같은 키의 재생**은 다른 재고 명령과 같다(§19.28.3). 같은 키·같은 지문이면 저장하지 않고 지금 재고를 다시 읽어 준다. 그 사이 다시 껐어도 켜지 않고 꺼진 지금 값을 준다. method나 quantity가 다르면 409 `IDEMPOTENCY_KEY_REUSED`다. 거부는 값·판·원장·사건·접수를 남기지 않는다.
+- `resume` 뒤 `retain`이나 `count` 전에는 차감·판정·알림을 하지 않고 공유 상태는 `unknown`이다. 이때 확정된 출고는 원인 결과 `no_effect`만 남기며(§19.19), 확인한 뒤에도 소급해 빼지 않는다. 확인하지 않고 다시 끄면 TRN-STOCK-23이고 예전 잔액은 그대로다.
+- 답은 `OptionInventory`이고 `resume` 뒤에는 `previousQuantity`에 예전 잔액을 준다(§19.25.4).
 
 #### 19.25.9 반품 복원 확인(`confirmInventoryReturnRestoration`)
 
@@ -3436,12 +3459,12 @@ BEH-STOCK의 일곱 상태는 새 열로 저장하지 않고 있는 값에서 �
 
 | 전이 | 전제(잠근 뒤 검사) | 저장 결과 |
 | --- | --- | --- |
-| TRN-STOCK-01 | 원장 줄 없음 | `tracking_enabled=true`, `미입력`. 원장 줄 없음 |
-| TRN-STOCK-02 | 원장 줄 있음 | `tracking_enabled=true`. `balance_state`는 끌 때 이미 `재확인대기`(§19.20). 예외 없이 읽을 때 재확인 할 일 |
+| TRN-STOCK-01 | 끔, 원장 줄 없음. `initial`, 또는 처음 켜면서 `count` | `tracking_enabled=true`, `미입력`. 원장 줄 없음 |
+| TRN-STOCK-02 | 끔, 원장 줄 있음. `resume`만(§19.25.8). 예전 잔액이 음수여도 됨 | `tracking_enabled=true`. 현재고와 원장 줄은 그대로. `balance_state`는 끌 때 이미 `재확인대기`(§19.20). 예외 없이 읽을 때 재확인 할 일 |
 | TRN-STOCK-03 | `미입력`, 수량 ≥0, 결과 > 안전재고 | `opening` 줄, `확인됨`, `정상` |
 | TRN-STOCK-04 | `미입력`, 0 < 결과 ≤ 안전재고 | `opening` 줄, `안전재고부족`. 추천 ≥1이면 `stock_low` 엶 |
 | TRN-STOCK-05 | `미입력`, 결과 = 0 | `opening` 줄(0), `품절`, `stock_out` 엶 |
-| TRN-STOCK-06 | `재확인대기`. "그대로예요"는 예전 잔액 ≥0일 때만 | 다르면 `adjustment`(`tracking_resume`), `확인됨`, `정상` |
+| TRN-STOCK-06 | 켬 + `재확인대기`(꺼진 채로는 거부). "그대로예요"(`retain`)는 예전 잔액 ≥0일 때만 | 다르면 `adjustment`(`tracking_resume`), `확인됨`, `정상` |
 | TRN-STOCK-07 | 06과 같고 결과가 안전재고 이하 | 06과 같은 줄, `안전재고부족`. 추천 ≥1이면 `stock_low` 엶 |
 | TRN-STOCK-08 | 06과 같고 결과 = 0 | 06과 같은 줄, `품절`, `stock_out` 엶 |
 | TRN-STOCK-09 | `정상`에서 0 < 결과 ≤ 안전재고 | `dispatch`·`adjustment` 줄 또는 설정 변경. `안전재고부족`. 추천 ≥1이면 `stock_low` 엶 |
@@ -3525,6 +3548,11 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 | --- | --- |
 | 목표 재고: 안전 NULL·0에 목표 0은 거부, 1은 저장. 안전 20에 목표 20은 거부, 21은 저장. 저장된 안전 10·목표 15에 안전 20·목표 15를 보내면 `target_not_above_safety`와 20(저장된 10이 아님). 보낸 안전재고가 null이면 null. 판도 다르면 목표의 거부가 먼저. 거부 뒤 값·판·접수가 그대로. 함수를 거치지 않은 쓰기는 23514 | T277-126 |
 | 추천: 계산식에 안전 20·목표 20·현재고 20을 직접 넣어 20 | T277-126 |
+| 다시 켜기(§19.25.8): 꺼진 옵션의 `resume`은 켬 + `재확인대기`이고 `on_hand`·원장 줄은 그대로, 판 +1과 사건 1건. 원장 줄이 없는 옵션(행이 없는 옵션, `미입력`에서 끈 옵션)의 `resume`은 `no_previous_balance`. 예전 잔액이 있는 꺼진 옵션의 `retain`·`count`·`initial`은 `resume_required`. 이미 켜진 세 상태의 `resume`은 `already_tracking`, 옛 판이면 `version_conflict`. 표의 나머지 칸도 모두. 거부 뒤 값·판·원장·사건·접수가 그대로 | T277-126 |
+| 음수 잔액의 `resume`은 받고, 그 뒤 `retain`은 `count_required`, `count` 5는 -2에서 `adjustment` +7과 `확인됨` | T277-126 |
+| `resume` 직후의 출고 확정은 `on_hand`와 원장이 그대로이고 원인 결과 `no_effect` 1건. `retain`이나 `count` 뒤 같은 출고 사건이 다시 와도 빼지 않고, 새 출고는 한 번 뺀다. `resume`·`count`와 출고를 두 세션에서 양쪽 순서로 | T277-126 |
+| `resume`의 재생: 같은 키는 한 번만 저장. 그 사이 다시 껐으면 꺼진 채로 답함. 같은 키의 다른 method는 409 | T277-126 |
+| `previousQuantity`: 켬 + `재확인대기`에서만 나오고 음수도 그대로. 끔·`미입력`·`확인됨`에는 없음. 거래처가 부르는 조회 결과에 없음 | T277-126, 거래처 조회는 T277-155 |
 | 직접 출고: 전량 복원, 반품 일부 복원 뒤 나머지만 복원, 같은 키와 다른 키로 두 번 눌러 원장 줄 1개와 두 번 다 성공, 두 세션이 함께 누름. 되돌린 뒤 `cancel_confirmed_at`을 NULL로 바꾸고, 재고 관리를 끄고, 원 출고 줄을 접고 다시 눌러도 성공 | T277-126 |
 | 거부 코드 넷이 각각 나오고, 둘 이상 맞으면 표의 위에 있는 것. 거부 뒤 원장·원인 결과·접수 0건이고 조건이 갖춰진 뒤 같은 키로 성공 | T277-126, 직배송은 T277-155 |
 | 교환 재발송 출고는 대상 아님: 원 출고와 재발송 출고가 모두 있으면 원 출고만 되돌림. 직접 출고에 재발송 줄만 있으면 `not_deducted`, 직배송의 재발송 줄은 `not_cancelled` | T277-126, 직배송은 T277-155 |
@@ -3554,7 +3582,7 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 
 - **T277-126(재고 migration)**: `stockCauses`는 열린 예외의 kind(`stock_out`→`own`, `supply_out_of_stock`→`trading_partner`)에서 나온다. `recommendedOrderQuantity`는 저장하지 않는 계산값이다. 두 값을 홈 snapshot에 고정하는 방식은 그 작업이 정한다(§22.4). `shared_state_code`와 `trade_shared_state_outbox`는 공급 측 끝 표가 있어야 쓰므로 재고 migration에 넣지 않고 SPL-1에 둔다.
 - **SPL-1(공급 상품 연결 DB 작업, T277-155)**: 상품 연결의 `state_events` 대상을 정해야 한다. `so_event_guard`는 `seller_id`·`id`·`version`이 있는 표만 대상으로 읽는데 `trade_product_links`에는 `seller_id`가 없다. 판매자마다의 끝 행에 `id`·`version`을 두고 그 행을 대상으로 삼는 안을 권한다. 또 재확인 할 일이 보일 "바뀐 내용"(5kg → 3kg)은 구성 전용 판의 번호만으로 만들 수 없어 승인 때의 구성을 남길 자리가 필요하다.
-- **T277-153(API)**: 보충 발주 적기·고치기·닫기·목록, 입고의 "보충 발주와 상관없음", "나가지 않았어요"(직접 출고와 직배송), 거절·거두기, 공급가 제안과 답, 배수 변경의 operation이 없다. 거래처 상품 재확인의 `taskKind`, 재고 불일치 상태, 이월 줄의 출처 값, `below_zero`·`count_required`·`target_not_above_safety`와 "나가지 않았어요"의 거부 코드 넷(§19.25.3)의 오류, 받은 발주 줄의 `can_confirm_not_shipped`에 대응하는 B 전용 칸도 없다. 공급하는 쪽이 요청을 받을 때 볼 A의 상품·옵션 이름과 배수를 주는 열도 없다.
+- **T277-153(API)**: 보충 발주 적기·고치기·닫기·목록, 입고의 "보충 발주와 상관없음", "나가지 않았어요"(직접 출고와 직배송), 거절·거두기, 공급가 제안과 답, 배수 변경의 operation이 없다. 재고 관리를 다시 켜는 `resume`과 `previousQuantity`(§19.25.8·§19.25.4), 거래처 상품 재확인의 `taskKind`, 재고 불일치 상태, 이월 줄의 출처 값, `below_zero`·`count_required`·`resume_required`·`no_previous_balance`·`already_tracking`·`target_not_above_safety`와 "나가지 않았어요"의 거부 코드 넷(§19.25.3)의 오류, 받은 발주 줄의 `can_confirm_not_shipped`에 대응하는 B 전용 칸도 없다. 공급하는 쪽이 요청을 받을 때 볼 A의 상품·옵션 이름과 배수를 주는 열도 없다.
 
 ### 19.29 거래 상대의 회신과 초대 결정 (T277-161, T277-165 개정)
 
