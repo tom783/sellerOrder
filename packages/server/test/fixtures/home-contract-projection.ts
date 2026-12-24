@@ -49,7 +49,7 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   const schemas = api.components.schemas;
   // 새 발주 일정 계약의 추가 경로와 스키마를 투영에서만 제외한다. 실제 모양은 전용 계약 시험이 검증한다.
   for (const path of ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"]) delete api.paths[path];
-  for (const name of ["DispatchWorkplaceValidationProblem", "DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  for (const name of ["DispatchMovedRowResult", "DispatchWorkplaceValidationProblem", "DispatchInProgressProblem", "DispatchInProgressRowResult", "DispatchPreparationRowReceipt", "DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangeCommit", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
   delete api["x-dispatch-supplier-change-contract"];
   delete api.components.responses.DispatchChangeConflict409;
   delete api.components.responses.DispatchCalendarValidation422;
@@ -59,11 +59,14 @@ export function projectHome116(source: ReturnType<typeof parse>) {
       responses["409"] = { $ref: "#/components/responses/Error409" };
       delete op["x-dispatch-in-progress"];
       delete op["x-r321-guard"];
+      delete op["x-supplier-change-boundary"];
     }
   }
   api.paths["/mappings/bulk"].post.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
   delete api.paths["/mappings/bulk"].post["x-dispatch-in-progress-row"];
   delete api.paths["/mappings/bulk"].post["x-r321-guard"];
+  delete api.paths["/mappings/bulk"].post["x-supplier-change-boundary"];
+  delete api.paths["/mappings/bulk"].post.requestBody.content["application/json"].schema.properties.rows.items.properties.supplierChangePreviewToken;
   delete schemas.Batch.properties.originalScheduledAt;
   // 승인된 DEC-046 부분만 분리하고 남은 기존 구조의 변경은 그대로 검출한다.
   delete schemas.Product.properties.pendingDispatch;

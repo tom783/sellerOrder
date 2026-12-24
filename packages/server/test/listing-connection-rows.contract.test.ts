@@ -60,12 +60,15 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
       value.responses["409"] = { $ref: "#/components/responses/Error409" };
       delete value["x-dispatch-in-progress"];
       delete value["x-r321-guard"];
+      delete value["x-supplier-change-boundary"];
     }
     if (entry.operationId === "savePreparationRows") {
       expect(value.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/DispatchPreparationRowReceipt");
       value.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/RowReceipt" };
+      delete value.requestBody.content["application/json"].schema.properties.rows.items.properties.supplierChangePreviewToken;
       delete value["x-dispatch-in-progress-row"];
       delete value["x-r321-guard"];
+      delete value["x-supplier-change-boundary"];
     }
     expect(createHash("sha256").update(JSON.stringify(value)).digest("hex")).toBe(entry.sha256);
     expect(baseline.sourceCommit).toBe("d69b546ed308a16971b23157eb55e3fcb0a13b90");

@@ -3512,6 +3512,7 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-supplier-change-boundary: 공급처 변경은 이 기존 단건 쓰기에서 수행하지 않는다. 변경 전 previewDispatchSupplierChange, 확인 후 saveDispatchSupplierChange를 사용하고 이 경로는 공급처가 실제 바뀌려 하면 409 INVALID_TRANSITION으로 무변경 거부한다. 단일 상품·옵션 기존 응답 Product 또는 SalesOption은 그대로다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
 
@@ -3651,6 +3652,7 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-supplier-change-boundary: 공급처 변경은 이 기존 단건 쓰기에서 수행하지 않는다. 변경 전 previewDispatchSupplierChange, 확인 후 saveDispatchSupplierChange를 사용하고 이 경로는 공급처가 실제 바뀌려 하면 409 INVALID_TRANSITION으로 무변경 거부한다. 단일 상품·옵션 기존 응답 Product 또는 SalesOption은 그대로다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
 
@@ -4208,6 +4210,7 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-supplier-change-boundary: 공급처 변경은 이 기존 단건 쓰기에서 수행하지 않는다. 변경 전 previewDispatchSupplierChange, 확인 후 saveDispatchSupplierChange를 사용하고 이 경로는 공급처가 실제 바뀌려 하면 409 INVALID_TRANSITION으로 무변경 거부한다. 단일 상품·옵션 기존 응답 Product 또는 SalesOption은 그대로다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
 
@@ -4342,6 +4345,7 @@ paths:
       x-cas-contract: X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.
       x-known-gaps:
       - KG-12
+      x-supplier-change-boundary: 공급처 변경은 이 기존 단건 쓰기에서 수행하지 않는다. 변경 전 previewDispatchSupplierChange, 확인 후 saveDispatchSupplierChange를 사용하고 이 경로는 공급처가 실제 바뀌려 하면 409 INVALID_TRANSITION으로 무변경 거부한다. 단일 상품·옵션 기존 응답 Product 또는 SalesOption은 그대로다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 409이며 errors의 DISPATCH_IN_PROGRESS를 준다.
       x-dispatch-in-progress: '#/components/schemas/DispatchInProgressProblem'
 
@@ -4455,6 +4459,7 @@ paths:
                         minLength: 1
                         maxLength: 100
                         description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
+                      supplierChangePreviewToken: {type: string, minLength: 1, maxLength: 2048, description: 공급처가 바뀌는 행에서 해당 미리보기 확인값 필수.}
                       scheduleTimes:
                         type: array
                         items:
@@ -4536,6 +4541,7 @@ paths:
         - CONTROL_LEDGER_UNAVAILABLE
         - SERVER_RECOVERY_IN_PROGRESS
         - TEMPORARILY_UNAVAILABLE
+      x-supplier-change-boundary: 공급처가 바뀌는 행은 각 대상의 previewDispatchSupplierChange 확인값을 supplierChangePreviewToken에 제출하고 이 일괄 저장에서 원자 처리한다. 성공한 변경 행은 actualMovedOrderCount를 반환하며 미리보기 이후 추가 주문도 저장 시 다시 계산한다.
       x-r321-guard: 대상 옵션에 전송전확인·전송중 주문이 있으면 그 행만 rejected와 DISPATCH_IN_PROGRESS로 반환하고 다른 행은 독립 처리한다.
       x-dispatch-in-progress-row: {$ref: '#/components/schemas/DispatchInProgressRowResult'}
 
@@ -24453,7 +24459,7 @@ paths:
         ttl: 기존 command receipt 보존 규칙을 따른다.
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/DispatchSupplierChange'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/DispatchSupplierChangeCommit'}}}
       responses:
         '200':
           description: 저장 결과와 실제 이동 수
@@ -25168,33 +25174,52 @@ components:
                 code: {const: DISPATCH_IN_PROGRESS}
                 message: {const: 지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요}
       description: 여러 줄 저장에서 전송 중인 옵션의 한 줄만 거부한다. 다른 줄은 독립적으로 저장한다.
+    DispatchMovedRowResult:
+      type: object
+      additionalProperties: false
+      required: [rowId, outcome, revision, code, errors, actualMovedOrderCount]
+      properties:
+        rowId: {$ref: '#/components/schemas/RowResult/properties/rowId'}
+        outcome: {const: accepted}
+        revision: {$ref: '#/components/schemas/RowResult/properties/revision'}
+        code: {$ref: '#/components/schemas/RowResult/properties/code'}
+        errors: {$ref: '#/components/schemas/RowResult/properties/errors'}
+        actualMovedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991}
+      description: 공급처 변경에 성공한 행의 저장 시점 실제 이동 수. 미리보기 이후 추가된 주문을 포함하고 이동이 없으면 0이다.
     DispatchPreparationRowReceipt:
-      allOf:
-      - $ref: '#/components/schemas/RowReceipt'
-      - type: object
-        properties:
-          results:
-            type: array
-            items:
-              allOf:
-              - properties:
+      type: object
+      additionalProperties: false
+      required: [receiptId, acceptedAt, results]
+      properties:
+        receiptId: {$ref: '#/components/schemas/RowReceipt/properties/receiptId'}
+        acceptedAt: {$ref: '#/components/schemas/RowReceipt/properties/acceptedAt'}
+        results:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            allOf:
+            - oneOf:
+              - {$ref: '#/components/schemas/RowResult'}
+              - {$ref: '#/components/schemas/DispatchMovedRowResult'}
+            - properties:
+                errors:
+                  type: array
+                  prefixItems: [{}]
+                  items:
+                    not: {required: [code], properties: {code: {const: DISPATCH_IN_PROGRESS}}}
+            - if:
+                properties:
                   errors:
                     type: array
-                    prefixItems: [{}]
-                    items:
-                      not: {required: [code], properties: {code: {const: DISPATCH_IN_PROGRESS}}}
-              - if:
-                  properties:
-                    errors:
-                      type: array
-                      minItems: 1
-                      prefixItems:
-                      - type: object
-                        required: [code]
-                        properties: {code: {const: DISPATCH_IN_PROGRESS}}
-                  required: [errors]
-                then: {$ref: '#/components/schemas/DispatchInProgressRowResult'}
-      description: 각 행은 독립적으로 처리하고 전송 중인 행의 고유 사유와 문구를 보존한다.
+                    minItems: 1
+                    prefixItems:
+                    - type: object
+                      required: [code]
+                      properties: {code: {const: DISPATCH_IN_PROGRESS}}
+                required: [errors]
+              then: {$ref: '#/components/schemas/DispatchInProgressRowResult'}
+      description: 공급처 변경에 성공한 각 행은 actualMovedOrderCount를 준다. 그 밖의 기존 행은 RowResult를 유지한다. 전송 중인 행만 실패하며 나머지 행은 독립 처리한다.
     DispatchAdvanceRequest:
       type: object
       additionalProperties: false
@@ -25425,6 +25450,7 @@ components:
         endsWithin: one_year_from_period_start
         beyondEndHorizon: null_end
         noDispatchDayWithinYear: null_period_and_none_within_year
+        nextOccurrenceIsNotDispatchDay: true
         openEndedCopy: '{날짜}부터 발주가 없어요'
     DispatchMovedBatch:
       type: object
@@ -25457,9 +25483,9 @@ components:
       allOf:
       - if:
           required: [after]
-          properties: {after: {required: [state], properties: {state: {enum: [no_enabled_time, none_within_year]}}}}
+          properties: {after: {required: [state], properties: {state: {const: no_enabled_time}}}}
         then: {properties: {noOrderPeriod: {type: 'null'}}}
-      description: 부작용 없는 현재 추정치. 주문 수는 판매자 자신의 주문만 포함한다. 공유 쉬는 날의 기한 초과 수는 모든 적용 공급처의 합이고 다른 공급처 이동 수를 별도로 준다. 사업장 미리보기의 거래 상대 정보는 거래처 수만 있으며 상대의 주문 수와 발송 기한은 포함하지 않는다.
+      description: 부작용 없는 현재 추정치. 오늘을 포함한 1년 안에 발주일이 없으면 기간은 null이다. 다음 발주 none_within_year만으로 발주일이 없다고 판단하지 않는다. 오늘 발주 시각이 이미 지났으면 none_within_year와 기간이 함께 가능하다. 주문 수는 판매자 자신의 주문만 포함한다. 공유 쉬는 날의 기한 초과 수는 모든 적용 공급처의 합이고 다른 공급처 이동 수를 별도로 준다. 사업장 미리보기의 거래 상대 정보는 거래처 수만 있으며 상대의 주문 수와 발송 기한은 포함하지 않는다.
     DispatchCalendarSaveResult:
       type: object
       additionalProperties: false
@@ -25477,17 +25503,24 @@ components:
         target: {$ref: '#/components/schemas/DispatchCalendarTarget', properties: {kind: {enum: [product, sales_option]}}}
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         supplierId: {type: string, minLength: 1, maxLength: 100}
+        previewToken: {type: string, minLength: 1, maxLength: 2048, description: 미리보기에서는 생략하고 저장에는 해당 미리보기의 확인값을 사용한다.}
       description: 상품 또는 판매 옵션의 새 공급처. R321과 R316에 따라 이동 대상과 보존 대상을 판정한다. 전송전확인·전송중 주문이 있으면 미리보기와 저장은 같은 409 사유를 반환한다.
+    DispatchSupplierChangeCommit:
+      allOf:
+      - {$ref: '#/components/schemas/DispatchSupplierChange'}
+      - {required: [previewToken]}
+      description: 미리보기의 확인값은 대상·새 공급처·설정 판·판매자와 행위자에 묶인다. 저장은 현재 권한과 설정 판을 다시 확인하고 주문을 새로 세므로 주문 증가만으로 거절하지 않는다.
     DispatchSupplierChangePreview:
       type: object
       additionalProperties: false
-      required: [asOf, movedOrderCount, nextDispatch, lateOrderCount, retainedFileOrderCount]
+      required: [asOf, movedOrderCount, nextDispatch, lateOrderCount, retainedFileOrderCount, previewToken]
       properties:
         asOf: {type: string, format: date-time, pattern: 'Z$'}
         movedOrderCount: {type: integer, minimum: 0}
         nextDispatch: {$ref: '#/components/schemas/DispatchNextOccurrence'}
         lateOrderCount: {type: integer, minimum: 0}
         retainedFileOrderCount: {type: integer, minimum: 0}
+        previewToken: {type: string, minLength: 1, maxLength: 2048, description: 대상·새 공급처·설정 판·판매자·행위자에 묶인 불투명 확인값. 서버 상태를 바꾸지 않는다.}
       description: 변경하지 않고 추정한다. 파일을 받아 기존 공급처에 남을 주문 수를 구분한다.
     DispatchSupplierChangeResult:
       type: object

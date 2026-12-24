@@ -361,7 +361,7 @@ export interface components {
             supplierIds: string[];
             rule: components["schemas"]["DispatchClosedDayRule"] | null;
         } & (unknown & unknown & unknown & unknown);
-        /** @description 부작용 없는 현재 추정치. 주문 수는 판매자 자신의 주문만 포함한다. 공유 쉬는 날의 기한 초과 수는 모든 적용 공급처의 합이고 다른 공급처 이동 수를 별도로 준다. 사업장 미리보기의 거래 상대 정보는 거래처 수만 있으며 상대의 주문 수와 발송 기한은 포함하지 않는다. */
+        /** @description 부작용 없는 현재 추정치. 오늘을 포함한 1년 안에 발주일이 없으면 기간은 null이다. 다음 발주 none_within_year만으로 발주일이 없다고 판단하지 않는다. 오늘 발주 시각이 이미 지났으면 none_within_year와 기간이 함께 가능하다. 주문 수는 판매자 자신의 주문만 포함한다. 공유 쉬는 날의 기한 초과 수는 모든 적용 공급처의 합이고 다른 공급처 이동 수를 별도로 준다. 사업장 미리보기의 거래 상대 정보는 거래처 수만 있으며 상대의 주문 수와 발송 기한은 포함하지 않는다. */
         DispatchCalendarPreview: {
             target: components["schemas"]["DispatchCalendarTarget"];
             /** Format: date-time */
@@ -409,6 +409,8 @@ export interface components {
             target: components["schemas"]["DispatchCalendarTarget"];
             expectedRevision: components["schemas"]["Revision"];
             supplierId: string;
+            /** @description 미리보기에서는 생략하고 저장에는 해당 미리보기의 확인값을 사용한다. */
+            previewToken?: string;
         };
         /** @description 변경하지 않고 추정한다. 파일을 받아 기존 공급처에 남을 주문 수를 구분한다. */
         DispatchSupplierChangePreview: {
@@ -418,6 +420,8 @@ export interface components {
             nextDispatch: components["schemas"]["DispatchNextOccurrence"];
             lateOrderCount: number;
             retainedFileOrderCount: number;
+            /** @description 대상·새 공급처·설정 판·판매자·행위자에 묶인 불투명 확인값. 서버 상태를 바꾸지 않는다. */
+            previewToken: string;
         };
         /** @description R321의 구별 가능한 공통 409 사유. 오류 코드는 기존 Problem을 유지하고 errors 항목의 고유 code로 구분한다. */
         DispatchInProgressProblem: components["schemas"]["Problem"] & {
@@ -427,6 +431,8 @@ export interface components {
             code: "INVALID_TRANSITION";
             errors: unknown[];
         };
+        /** @description 미리보기의 확인값은 대상·새 공급처·설정 판·판매자와 행위자에 묶인다. 저장은 현재 권한과 설정 판을 다시 확인하고 주문을 새로 세므로 주문 증가만으로 거절하지 않는다. */
+        DispatchSupplierChangeCommit: components["schemas"]["DispatchSupplierChange"] & unknown;
         /** @description 저장할 때 다시 계산한 실제 이동 수다. */
         DispatchSupplierChangeResult: {
             target: components["schemas"]["DispatchCalendarTarget"];
@@ -711,9 +717,11 @@ export interface components {
              */
             createdAt: string;
         };
-        /** @description 각 행은 독립적으로 처리하고 전송 중인 행의 고유 사유와 문구를 보존한다. */
-        DispatchPreparationRowReceipt: components["schemas"]["RowReceipt"] & {
-            results?: ({
+        /** @description 공급처 변경에 성공한 각 행은 actualMovedOrderCount를 준다. 그 밖의 기존 행은 RowResult를 유지한다. 전송 중인 행만 실패하며 나머지 행은 독립 처리한다. */
+        DispatchPreparationRowReceipt: {
+            receiptId: components["schemas"]["RowReceipt"]["receiptId"];
+            acceptedAt: components["schemas"]["RowReceipt"]["acceptedAt"];
+            results: ((components["schemas"]["RowResult"] | components["schemas"]["DispatchMovedRowResult"]) & {
                 errors?: [
                     unknown
                 ];
@@ -739,6 +747,16 @@ export interface components {
             code: ("BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS") | null;
             errors: components["schemas"]["FieldError"][];
         } & unknown;
+        /** @description 공급처 변경에 성공한 행의 저장 시점 실제 이동 수. 미리보기 이후 추가된 주문을 포함하고 이동이 없으면 0이다. */
+        DispatchMovedRowResult: {
+            rowId: components["schemas"]["RowResult"]["rowId"];
+            /** @constant */
+            outcome: "accepted";
+            revision: components["schemas"]["RowResult"]["revision"];
+            code: components["schemas"]["RowResult"]["code"];
+            errors: components["schemas"]["RowResult"]["errors"];
+            actualMovedOrderCount: number;
+        };
         /** @description 여러 줄 저장에서 전송 중인 옵션의 한 줄만 거부한다. 다른 줄은 독립적으로 저장한다. */
         DispatchInProgressRowResult: components["schemas"]["RowResult"] & {
             /** @constant */
@@ -1061,7 +1079,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DispatchSupplierChange"];
+                "application/json": components["schemas"]["DispatchSupplierChangeCommit"];
             };
         };
         responses: {
@@ -1391,6 +1409,8 @@ export interface operations {
                         sku: string;
                         /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
                         supplierId: string;
+                        /** @description 공급처가 바뀌는 행에서 해당 미리보기 확인값 필수. */
+                        supplierChangePreviewToken?: string;
                         scheduleTimes: string[];
                         quantityMultiplier: number;
                         applyFuture: boolean;
