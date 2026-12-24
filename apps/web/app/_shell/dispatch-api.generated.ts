@@ -108,9 +108,29 @@ export interface paths {
         put?: never;
         /**
          * 예정 발주를 지금 보내거나 파일 받기
-         * @description 현재 인가·발주서 판과 전송 전 재확인을 거쳐 접수한다. 미래 날짜의 차수는 실제 예정 시각을 지금으로 바꾸고 원래 시각을 보존한다. 확인에서 빠진 주문은 원래 시각의 차수로 보내되 쓸 수 없으면 새로 계산한다. 같은 날짜의 차수는 예정 시각을 바꾸지 않는다. 202는 실제 전송이나 파일 전달 완료를 뜻하지 않는다.
+         * @description 화면의 비교 근거와 현재 인가·전송 전 재확인을 거쳐 접수한다. receive_file은 예상 판을 검사하고 send_now는 판 차이만으로 거부하지 않는다. 미래 날짜의 차수는 실제 예정 시각을 지금으로 바꾸고 원래 시각을 보존한다. 확인에서 빠진 주문은 원래 시각의 차수로 보내되 쓸 수 없으면 새로 계산한다. 같은 날짜의 차수는 예정 시각을 바꾸지 않는다. 202는 실제 전송이나 파일 전달 완료를 뜻하지 않는다.
          */
         post: operations["advanceDispatchBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 차수 상세·제외 사유 조회
+         * @description 상세의 Batch.lines에서 included인 상품주문의 orderItemId 집합을 단건 보내기 비교에 사용한다. 전달 대상은 서버가 잠금 뒤 다시 읽는다.
+         */
+        get: operations["getBatch"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -128,7 +148,7 @@ export interface paths {
         put?: never;
         /**
          * 차수 하나 전송 접수
-         * @description 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
+         * @description 차수열림 또는 검토대기의 상세 포함 주문 집합과 현재 남은 주문을 비교한다. 이미 보냈거나 전송중이면 집합 비교보다 먼저 상태를 판정한다. 발주 시각 전이면 비교와 TRN-PO-01을 함께 확정하고 재확인 뒤 PO-02·04 순서다.  홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
          */
         post: operations["dispatchBatch"];
         delete?: never;
@@ -148,7 +168,7 @@ export interface paths {
         put?: never;
         /**
          * 보이는 열린 차수 이대로 보내기
-         * @description 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
+         * @description 화면이 읽은 complete homeSnapshot과 명시적 batchId 목록만 보낸다. 과거 전달된 차수는 T277-194의 남은 줄이 없으면 확인하지 못해 보내지 않는다.  새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건과 같은 차수의 전송 잠금 및 업무 키를 쓴다. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
          */
         post: operations["dispatchBatches"];
         delete?: never;
@@ -171,6 +191,26 @@ export interface paths {
          * @description 사유 입력 없이 홈에서 뺌으로 기록한다. 검토대기 PO-05, 시각 전 차수열림 PO-38, 파일을 받은 적 없는 파일 직접 전달의 전달실패 PO-39를 받는다. 시각이 되면 저절로 나갈 자동 발주의 PO-38과 자체 출고를 거부한다. PO-39는 자동 발주에서 시작했어도 현재 연결이 끊겨 파일로 전하는 발주라면 허용한다. 현재 연결이 살아 있으면 다시 보내기만 가능하며 빼기를 숨기고 서버도 거부한다. 파일을 받았거나 자동으로 나갈 차수이거나 자체 출고이거나 연결이 활성인 경우를 구분한다. post_failed 뒤 연결이 끊기면 PO-39를 허용하고 link_inactive 뒤 다시 연결되면 거부한다. 신규 요청은 현재 연결·파일 수령·상태와 예상 판을 다시 확인한다. 시각 전에 뺐으면 그 시각까지 새로 온 주문도 다음 차수로 가며 같은 시각 차수를 다시 열지 않는다. DB PR 243 검수 및 R350 기획 확인이 남았다.
          */
         post: operations["cancelBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commands/{commandId}/dispatch-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 발주 명령의 발주서별 처리 결과 조회
+         * @description 현재 판매자 권한과 명령 소유권을 확인한다. 보내기와 앞당긴 파일 요청 명령의 접수 대상마다 결과를 하나 반환하고 아직 처리 전인 발주서도 pending으로 보인다. 전송중인 시도의 다음 판에 PO-06이나 PO-07이 없으면 결과 미확정으로 둔다. 다른 종류의 명령과 타 판매자의 명령은 404다. 결과 조회는 다시 보내지 않는다.
+         */
+        get: operations["getDispatchCommandResults"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -525,10 +565,20 @@ export interface components {
             /** Format: date-time */
             at: string | null;
         } & unknown;
-        /** @description 지금 보내기 또는 파일 받기를 구분한다. 실제 전달은 기존 Job 또는 파일 전달 완료 절차를 따른다. */
+        /** @description 지금 보내기 또는 파일 받기와 화면의 비교 근거를 구분한다. 실제 전달은 기존 Job 또는 파일 전달 완료 절차를 따른다. */
         DispatchAdvanceRequest: {
             /** @enum {string} */
             action: "send_now" | "receive_file";
+            comparison: components["schemas"]["DispatchAdvanceComparison"];
+        };
+        DispatchAdvanceComparison: {
+            /** @constant */
+            source: "home";
+            homeSnapshot: string;
+        } | {
+            /** @constant */
+            source: "detail";
+            orderItemIds: string[];
         };
         /** @description 접수 결과이며 실제 전달 완료가 아니다. 다음 날짜 이후 발주를 당기면 scheduledAt은 지금, originalScheduledAt은 원래 시각이다. 원래 시각은 비어 새 주문이 있을 때 새 차수로 쓸 수 있다. 오늘 예정분은 원래 시각을 유지하고 원래 시각 재사용을 허용하지 않는다. */
         DispatchAdvanceReceipt: {
@@ -554,14 +604,226 @@ export interface components {
              */
             acceptedAt: string;
         };
-        /** @description R349 수렴 전 발주서별 결과의 형태 초안이다. 실제 operation 응답과 재조회 경로는 아직 정하지 않았다. */
-        DispatchBatchResultDraft: components["schemas"]["DispatchSentResultDraft"] | components["schemas"]["DispatchAlreadySentResultDraft"] | components["schemas"]["DispatchIncreasedResultDraft"] | components["schemas"]["DispatchRecheckFailedResultDraft"] | components["schemas"]["DispatchUnknownResultDraft"];
+        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
+        Batch: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            supplierId: string;
+            supplierName: string;
+            /**
+             * Format: date-time
+             * @description 미래 발주를 미리 보낸 때 원래 예정 시각.
+             */
+            originalScheduledAt?: string | null;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            scheduledAt: string;
+            state: components["schemas"]["PoState"];
+            /**
+             * @description 1단계 경로는 trade_link(서비스 연결), manual(직접 파일 전달), self(자체 출고). 확인하지 못한 저장 값은 unknown이며 정상이나 자동으로 추정하지 않는다. 나머지는 기존 경로 호환 값이다.
+             * @enum {string}
+             */
+            channel: "portal_notification" | "email_file" | "supplier_platform" | "kakao_link" | "kakao_excel" | "manual" | "trade_link" | "self" | "unknown";
+            /** @description 제외되지 않은 남은 발주 줄을 주문 단위로 센다. 전달 전에 취소로 끝난 줄은 제외하고 전달 후 종료된 줄은 보낸 내역으로 포함한다. */
+            includedCount: number;
+            excludedCount: number;
+            lines: components["schemas"]["BatchLine"][];
+            confirmationDueAt: string | null;
+            deliveredAt: string | null;
+            confirmedAt: string | null;
+            lockedAt: string | null;
+            expiresAt: string | null;
+            /**
+             * @description file_delivery_required는 미가입 또는 현재 연결이 끊긴 차수의 직접 파일 전달 대기, delivery_failed는 현재 활성 연결의 실제 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 보이지만 원 reason_code와 전송 실패 집계는 바뀌지 않는다. 직접 전달과 실제 게시 실패를 같은 실패로 표시하지 않는다.
+             * @enum {string}
+             */
+            deliveryPresentation?: "file_delivery_required" | "delivery_failed";
+            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            manualHandoff?: {
+                /**
+                 * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
+                 * @constant
+                 */
+                kind: "file_delivery_required";
+                /**
+                 * Format: date-time
+                 * @description 해당 발주의 예정 시각.
+                 */
+                dueAt: string;
+                /**
+                 * Format: date-time
+                 * @description 발주 시각 30분 전과 판매처 발송 기한 당일 15시 중 이른 때. 취소 물음이 있으면 클레임 기한 4시간 전도 비교한다.
+                 */
+                urgentAt: string;
+                currentFileId: components["schemas"]["BasicOrderFileId"] | null;
+                cancelledOrderCount: number;
+                requiresDecision: boolean;
+                canMarkDelivered: boolean;
+            } & (unknown & unknown);
+            /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
+            previewFileId: string | null;
+            deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
+            /** @description 반환한 미리보기 파일 생성 batch 판. 현재 사용 가능한 파일 없거나 stale이면null. previewFileId와 같이null 또는 같이현재판, 참조 생성으로 판을 올리지 않는다. */
+            previewBatchRevision: components["schemas"]["Revision"] | null;
+            /** @description previewFileId 파일의 실제 생성 선택. 미선택/stale일 때 null. 파일을 만든 뒤 공급처 현재판이 바뀌어도 그 파일의 선택판은 그대로다. */
+            previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
+            /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
+            frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @enum {string} */
+        PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
+        /**
+         * @description 포함/제외와 무관한 안정 줄 키는 상위 batchId+orderItemId. revision은 상위 Batch/PortalBatch와 같은 purchase_orders root 판. 한 줄 실질 변경도 전체 batch CAS를 무효화한다.
+         * @example {
+         *       "orderItemId": "order-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": true,
+         *       "exclusionReason": null,
+         *       "revision": 7,
+         *       "templateMissingColumns": []
+         *     }
+         * @example {
+         *       "orderItemId": "missing-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": false,
+         *       "exclusionReason": "TEMPLATE_REQUIRED_EMPTY",
+         *       "revision": 7,
+         *       "templateMissingColumns": [
+         *         {
+         *           "templateVersionId": "version-example",
+         *           "templateRevision": 1,
+         *           "position": 1,
+         *           "header": "낱개 수량",
+         *           "binding": "unit_quantity",
+         *           "code": "TEMPLATE_REQUIRED_VALUE_MISSING"
+         *         }
+         *       ]
+         *     }
+         * @example {
+         *       "orderItemId": "unmapped-example",
+         *       "productId": "product-example",
+         *       "salesOptionId": "option-example",
+         *       "productName": "예시 상품",
+         *       "optionName": "예시 옵션",
+         *       "quantity": 1,
+         *       "included": false,
+         *       "exclusionReason": "MAPPING_INCOMPLETE",
+         *       "revision": 7,
+         *       "templateMissingColumns": []
+         *     }
+         */
+        BatchLine: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            orderItemId: string;
+            productId: string | null;
+            salesOptionId: string | null;
+            productName: string;
+            optionName: string;
+            quantity: number;
+            included: boolean;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY") | null;
+            /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
+            revision: components["schemas"]["Revision"];
+            /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
+            templateMissingColumns?: components["schemas"]["TemplateMissingColumn"][];
+        } & (unknown & unknown);
+        /** @description TEMPLATE_REQUIRED_EMPTY의 기계 판독 가능한 불변 양식판/필수 칸 근거. header로 표시 문장을 만들며 binding=unit_quantity 누락은 구성2개 이상일 때만 묶음 문구를 덧붙인다. 구성0개는 MAPPING_INCOMPLETE라 이 목록에 넣지 않는다. 생성 snapshot 없이 먼저 제외 가능, 값/수취인 사본 없음. */
+        TemplateMissingColumn: {
+            /** @description 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다. */
+            templateVersionId: string;
+            templateRevision: components["schemas"]["Revision"];
+            position: number;
+            header: string;
+            /** @enum {string} */
+            binding: "recipient_name" | "recipient_phone" | "recipient_postal_code" | "recipient_address" | "supplier_item_name" | "order_quantity" | "unit_quantity" | "order_item_number" | "purchase_order_date" | "constant";
+            /** @constant */
+            code: "TEMPLATE_REQUIRED_VALUE_MISSING";
+        };
+        /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
+        BasicOrderFileId: string;
+        /** @description 파일 생성 시 실제 선택 근거의 외부 투영. source는 새 업무 상태/DB enum 추가가 아닌 판 출처 구분이다. unselected는 이 객체를 담는 필드의 null. default는 양식 없이 만든 기본 열 내려받기, legacy_unknown은 과거 판 증거 없음. 알려지지 않은 과거 판/날짜를 현재값으로 채우지 않는다. */
+        BatchTemplateSelection: {
+            snapshotId: string | null;
+            /** @enum {string} */
+            source: "supplier_template" | "default" | "legacy_unknown";
+            templateVersionId: string | null;
+            templateRevision: components["schemas"]["Revision"] | null;
+            ruleFormatVersion: 1 | null;
+            generationBatchRevision: components["schemas"]["Revision"] | null;
+            batchDate: string | null;
+            generatedAt: string | null;
+        } & (unknown & unknown & unknown);
+        DispatchBatchRequest: {
+            /** @description getBatch에서 본 포함 상품주문 ID이며 비교에만 사용한다. */
+            orderItemIds: string[];
+        };
+        DispatchBatchesRequest: {
+            /** @description 발주 coverage가 complete인 홈 조회의 snapshot */
+            homeSnapshot: string;
+            /** @description 화면에서 누른 발주서만 명시한다. */
+            batchIds: string[];
+        };
+        /** @description 다음 발주의 예정 없음과 확인 못 함도 DispatchNextOccurrence로 구분한다. */
+        BatchRemoveResult: {
+            batchId: string;
+            /** @description 실제 이월한 고유 상품주문 수 */
+            movedOrderCount: number;
+            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+        };
+        /** @description 사유가 겹칠 때의 우선순위는 정하지 않는다. 멱등 충돌은 사유 코드를 요구하지 않는다. */
+        BatchRemoveConflict: components["schemas"]["Problem"] & {
+            /** @constant */
+            status: 409;
+            /** @enum {unknown} */
+            code: "INVALID_TRANSITION" | "IDEMPOTENCY_KEY_REUSED";
+        };
+        /** @description 요청한 발주서마다 정확히 한 결과가 있어야 한다. 중복 batchId와 요청 대상 일치는 서버가 검사한다. */
+        DispatchCommandResults: {
+            commandId: string;
+            results: components["schemas"]["DispatchBatchResult"][];
+        };
+        /** @description 각 발주서의 접수·판정·전송 결과를 구분한다. */
+        DispatchBatchResult: components["schemas"]["DispatchPendingResult"] | components["schemas"]["DispatchFailedResult"] | components["schemas"]["DispatchReadyForFileResult"] | components["schemas"]["DispatchSentResult"] | components["schemas"]["DispatchAlreadySentResult"] | components["schemas"]["DispatchIncreasedResult"] | components["schemas"]["DispatchRecheckFailedResult"] | components["schemas"]["DispatchUnknownResult"];
+        /** @description 접수됐고 아직 비교나 전송을 마치지 않았다. */
+        DispatchPendingResult: {
+            batchId: string;
+            /** @constant */
+            outcome: "pending";
+        };
+        /** @description 이 시도의 전송 실패를 확인했다. */
+        DispatchFailedResult: {
+            batchId: string;
+            /** @constant */
+            outcome: "delivery_failed";
+        };
+        /** @description 앞당긴 파일 요청의 비교와 선행 처리가 끝나 파일 준비를 호출할 수 있다. 파일 수령이나 전달 완료가 아니다. */
+        DispatchReadyForFileResult: {
+            batchId: string;
+            /** @constant */
+            outcome: "ready_for_file";
+        };
         /** @description 취소된 주문을 제외한 실제 전송 결과와 해당 발주서를 뺀 새 요약이다. */
-        DispatchSentResultDraft: {
+        DispatchSentResult: {
             batchId: string;
             /** @constant */
             outcome: "sent";
             excludedOrderCount: number;
+            canceledOrderCount: number;
+            unconfirmedOrderCount: number;
             refreshedSummary: components["schemas"]["HomePendingDispatchSummary"] & {
                 /** @constant */
                 state?: "known";
@@ -595,7 +857,7 @@ export interface components {
                 lastCollectedAt: string | null;
             }[] | null;
         } & unknown;
-        DispatchAlreadySentResultDraft: {
+        DispatchAlreadySentResult: {
             batchId: string;
             /** @constant */
             outcome: "already_sent";
@@ -607,7 +869,7 @@ export interface components {
             };
         };
         /** @description 보내지 않았고 새로 읽은 주문 수와 읽은 시각이다. */
-        DispatchIncreasedResultDraft: {
+        DispatchIncreasedResult: {
             batchId: string;
             /** @constant */
             outcome: "orders_increased";
@@ -617,34 +879,16 @@ export interface components {
             asOf: string;
         };
         /** @description 확인하지 못해 보내지 않았다. 화면의 이전 값과 시각을 유지한다. */
-        DispatchRecheckFailedResultDraft: {
+        DispatchRecheckFailedResult: {
             batchId: string;
             /** @constant */
             outcome: "recheck_failed";
         };
         /** @description 전송 결과를 알 수 없으며 실패나 미발송으로 단정하지 않는다. 화면의 이전 값과 시각을 유지한다. */
-        DispatchUnknownResultDraft: {
+        DispatchUnknownResult: {
             batchId: string;
             /** @constant */
             outcome: "result_unknown";
-        };
-        /** @description 요청한 발주서마다 정확히 한 결과가 있어야 한다. 중복 batchId와 요청 대상 일치는 서버가 검사한다. R349 수렴 전 형태 초안이다. */
-        DispatchBatchesResultDraft: {
-            results: components["schemas"]["DispatchBatchResultDraft"][];
-        };
-        /** @description 다음 발주의 예정 없음과 확인 못 함도 DispatchNextOccurrence로 구분한다. */
-        BatchRemoveResult: {
-            batchId: string;
-            /** @description 실제 이월한 고유 상품주문 수 */
-            movedOrderCount: number;
-            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
-        };
-        /** @description 사유가 겹칠 때의 우선순위는 정하지 않는다. 멱등 충돌은 사유 코드를 요구하지 않는다. */
-        BatchRemoveConflict: components["schemas"]["Problem"] & {
-            /** @constant */
-            status: 409;
-            /** @enum {unknown} */
-            code: "INVALID_TRANSITION" | "IDEMPOTENCY_KEY_REUSED";
         };
         ProductFulfillmentWriteResult: components["schemas"]["Product"] & unknown;
         /** @description 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다. */
@@ -1296,8 +1540,8 @@ export interface operations {
             header: {
                 /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
-                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+                /** @description receive_file은 필수이며 send_now에서는 비교 최적화 힌트다. 홈 send_now에는 요구하지 않고 판 차이만으로 412를 내지 않는다. */
+                "X-Expected-Revision"?: components["schemas"]["Revision"];
             };
             path: {
                 batchId: string;
@@ -1334,6 +1578,38 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     dispatchBatch: {
         parameters: {
             query?: never;
@@ -1348,7 +1624,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchBatchRequest"];
+            };
+        };
         responses: {
             /** @description 요청 접수. 최종 완료는 대상/작업 재조회로 확인한다. */
             202: {
@@ -1392,13 +1672,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    batches: {
-                        /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
-                        batchId: string;
-                        expectedRevision: components["schemas"]["Revision"];
-                    }[];
-                };
+                "application/json": components["schemas"]["DispatchBatchesRequest"];
             };
         };
         responses: {
@@ -1472,6 +1746,35 @@ export interface operations {
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDispatchCommandResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commandId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 접수한 모든 발주서의 현재 확인 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchCommandResults"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

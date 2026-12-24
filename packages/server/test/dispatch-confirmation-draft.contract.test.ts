@@ -50,26 +50,59 @@ describe("홈 빼기와 발주서별 결과의 계약 초안", () => {
   });
 
   it("한 번의 요청에서 각 발주서의 서로 다른 결과를 보존한다", () => {
-    const result: Schemas["DispatchBatchesResultDraft"] = { results: [
-      { batchId: "sent", outcome: "sent", excludedOrderCount: 2, refreshedSummary: summary },
+    const result: Schemas["DispatchCommandResults"] = { commandId: "cmd", results: [
+      { batchId: "sent", outcome: "sent", excludedOrderCount: 2, canceledOrderCount: 1, unconfirmedOrderCount: 1, refreshedSummary: summary },
       { batchId: "already", outcome: "already_sent", sentAt: asOf, refreshedSummary: summary },
       { batchId: "more", outcome: "orders_increased", addedOrderCount: 2, currentOrderCount: 7, asOf },
       { batchId: "unchecked", outcome: "recheck_failed" },
       { batchId: "unknown", outcome: "result_unknown" },
     ] };
-    check("DispatchBatchesResultDraft", result);
-    check("DispatchBatchResultDraft", { batchId: "sent", outcome: "sent", excludedOrderCount: 2 }, false);
-    check("DispatchBatchResultDraft", { batchId: "more", outcome: "orders_increased", addedOrderCount: 0, currentOrderCount: 7, asOf }, false);
-    check("DispatchBatchResultDraft", { batchId: "unknown", outcome: "result_unknown", refreshedSummary: summary }, false);
-    check("DispatchBatchResultDraft", { batchId: "unchecked", outcome: "recheck_failed", sentAt: asOf }, false);
-    check("DispatchBatchResultDraft", { batchId: "sent", outcome: "sent", excludedOrderCount: 1, refreshedSummary: { ...summary, state: "uncollected" } }, false);
+    check("DispatchCommandResults", result);
+    check("DispatchBatchResult", { batchId: "sent", outcome: "sent", excludedOrderCount: 2 }, false);
+    check("DispatchBatchResult", { batchId: "more", outcome: "orders_increased", addedOrderCount: 0, currentOrderCount: 7, asOf }, false);
+    check("DispatchBatchResult", { batchId: "unknown", outcome: "result_unknown", refreshedSummary: summary }, false);
+    check("DispatchBatchResult", { batchId: "unchecked", outcome: "recheck_failed", sentAt: asOf }, false);
+    check("DispatchBatchResult", { batchId: "sent", outcome: "sent", excludedOrderCount: 1, refreshedSummary: { ...summary, state: "uncollected" } }, false);
   });
 
-  it("결과 저장과 재조회가 합의되기 전에는 초안을 기존 접수 응답에 연결하지 않는다", () => {
+  it("홈의 snapshot과 상세의 상품주문 집합을 각각 전달한다", () => {
+    check("DispatchBatchesRequest", { homeSnapshot: "snapshot", batchIds: ["one", "two"] });
+    check("DispatchBatchesRequest", { homeSnapshot: "snapshot", batchIds: ["one", "one"] }, false);
+    check("DispatchBatchesRequest", { homeSnapshot: "snapshot", batchIds: ["one"], expectedRevision: 3 }, false);
+    check("DispatchBatchRequest", { orderItemIds: ["order-1", "order-2"] });
+    check("DispatchBatchRequest", { orderItemIds: ["order-1", "order-1"] }, false);
+    check("DispatchBatchRequest", { orderItemIds: [] }, false);
+    expect(api.components.schemas.HomeDispatchPage.properties.snapshot).toBeDefined();
+    expect(api.components.schemas.BatchLine.properties.orderItemId).toBeDefined();
+  });
+
+  it("기존 접수 응답을 유지하면서 명령 ID로 발주서별 결과를 다시 읽는다", () => {
     for (const path of ["/batches/{batchId}/dispatch", "/batches/dispatch"]) {
       const post = api.paths[path].post;
-      expect(post["x-result-shape-draft"].$ref).toMatch(/ResultDraft$/);
+      expect(post["x-result-operationId"]).toBe("getDispatchCommandResults");
       expect(post.responses["202"].content["application/json"].schema.$ref).toMatch(/CommandReceipt$/);
     }
+    const operation: keyof operations = "getDispatchCommandResults";
+    const read = api.paths["/commands/{commandId}/dispatch-results"].get;
+    expect(read.operationId).toBe(operation);
+    expect(read.responses["200"].content["application/json"].schema.$ref).toMatch(/DispatchCommandResults$/);
+  });
+
+  it("동시 전송·재시도·시간 경계와 별도 지난 화면 검사는 계약으로 남긴다", () => {
+    const contract = api["x-dispatch-confirmation-contract"];
+    expect(contract["replay"]).toContain("재생은 만료와 판을 다시 검사하지 않는다");
+    expect(contract["snapshot-lifetime"]).toContain("900초");
+    expect(contract["snapshot-lifetime"]).toContain("24시간");
+    expect(contract["attempt-key"]).toContain("전송중 진입 version");
+    expect(contract["result-version"]).toContain("바로 다음 판");
+    expect(contract["phases"]).toHaveLength(4);
+    for (const path of ["/batches/{batchId}/dispatch", "/batches/dispatch"]) {
+      const transitions = api.paths[path].post["x-state-transitions"].map((v: { id: string }) => v.id);
+      expect(transitions.slice(0, 5)).toEqual(["TRN-PO-31", "TRN-PO-01", "TRN-PO-02", "TRN-PO-32", "TRN-PO-04"]);
+    }
+    for (const path of ["/batches/{batchId}/cancel", "/batches/{batchId}/delivered", "/batches/{batchId}/handoff-file"]) {
+      expect(api.paths[path].post.parameters.some((p: { $ref?: string }) => p.$ref?.endsWith("/ExpectedRevision"))).toBe(true);
+    }
+    expect(api.paths["/batches/{batchId}/basic-order-file"].get.description).toContain("대체된 판은 409");
   });
 });

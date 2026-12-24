@@ -1,212 +1,693 @@
 {
   "source": "2505c33ca4971a670e04211eba1836b04ae7503b",
-  "cancel": {
-    "post": {
-      "operationId": "cancelBatch",
-      "summary": "이번 차수 빼기·취소",
-      "description": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
-      "tags": [
-        "owner"
-      ],
-      "security": [
-        {
-          "SellerSession": [],
-          "SellerCsrf": []
-        }
-      ],
-      "x-fr-ids": [
-        "FR-005"
-      ],
-      "x-screen-ids": [
-        "SCR-01",
-        "SCR-06"
-      ],
-      "x-actor": "owner",
-      "x-state-changing": true,
-      "responses": {
-        "200": {
-          "description": "정상 결과. 빈 목록도 정상이다.",
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "const": "no-store"
+  "paths": {
+    "/batches/{batchId}/cancel": {
+      "post": {
+        "operationId": "cancelBatch",
+        "summary": "이번 차수 빼기·취소",
+        "description": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-fr-ids": [
+          "FR-005"
+        ],
+        "x-screen-ids": [
+          "SCR-01",
+          "SCR-06"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "responses": {
+          "200": {
+            "description": "정상 결과. 빈 목록도 정상이다.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "개인정보·권한별 응답은 저장 캐시 금지."
               },
-              "description": "개인정보·권한별 응답은 저장 캐시 금지."
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+                },
+                "description": "추적 ID"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "최초 접수 결과 재생 여부"
+              }
             },
-            "X-Request-ID": {
-              "schema": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100,
-                "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
-              },
-              "description": "추적 ID"
-            },
-            "Idempotency-Replayed": {
-              "schema": {
-                "type": "boolean"
-              },
-              "description": "최초 접수 결과 재생 여부"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/ExpectedRevision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Batch"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error400"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error401"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error403"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error404"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error409"
-        },
-        "410": {
-          "$ref": "#/components/responses/Error410"
-        },
-        "412": {
-          "$ref": "#/components/responses/Error412"
-        },
-        "422": {
-          "$ref": "#/components/responses/Error422"
-        },
-        "428": {
-          "$ref": "#/components/responses/Error428"
-        },
-        "429": {
-          "$ref": "#/components/responses/Error429"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error503"
-        }
-      },
-      "parameters": [
-        {
-          "name": "batchId",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
-          }
-        },
-        {
-          "$ref": "#/components/parameters/IdempotencyKey"
-        },
-        {
-          "$ref": "#/components/parameters/ExpectedRevision"
-        }
-      ],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "reason"
-              ],
-              "properties": {
-                "reason": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 500
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
                 }
               }
             }
           }
-        }
-      },
-      "x-idempotency": {
-        "required": true,
-        "scope": "seller + authenticated actor/grant/device + operationId + key",
-        "replay": "최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영",
-        "conflictCode": "IDEMPOTENCY_KEY_REUSED",
-        "ttl": "미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기"
-      },
-      "x-state-transitions": [
-        {
-          "id": "TRN-PO-05",
-          "behavior": "BEH-PO",
-          "from": "검토대기",
-          "to": "취소됨",
-          "condition": "취소 사유 선택"
-        }
-      ],
-      "x-guard": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
-      "x-error-codes": {
-        "400": [
-          "BAD_REQUEST",
-          "IDEMPOTENCY_KEY_REQUIRED",
-          "INVALID_CURSOR"
+        },
+        "x-idempotency": {
+          "required": true,
+          "scope": "seller + authenticated actor/grant/device + operationId + key",
+          "replay": "최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영",
+          "conflictCode": "IDEMPOTENCY_KEY_REUSED",
+          "ttl": "미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기"
+        },
+        "x-state-transitions": [
+          {
+            "id": "TRN-PO-05",
+            "behavior": "BEH-PO",
+            "from": "검토대기",
+            "to": "취소됨",
+            "condition": "취소 사유 선택"
+          }
         ],
-        "401": [
-          "CALLBACK_AUTH_INVALID",
-          "DEVICE_TOKEN_INVALID",
-          "OTP_INVALID",
-          "UNAUTHENTICATED"
-        ],
-        "403": [
-          "CSRF_INVALID",
-          "DEVICE_REVOKED",
-          "OWNER_REQUIRED",
-          "RECOVERY_EPOCH_MISMATCH",
-          "SCOPE_FORBIDDEN"
-        ],
-        "404": [
-          "NOT_FOUND"
-        ],
-        "409": [
-          "IDEMPOTENCY_KEY_REUSED",
-          "INVALID_TRANSITION"
-        ],
-        "410": [
-          "CHALLENGE_EXPIRED",
-          "CURSOR_EXPIRED",
-          "FILE_EXPIRED",
-          "LINK_EXPIRED",
-          "NOT_AFTER_EXCEEDED",
-          "PAIRING_CODE_EXPIRED",
-          "TASK_EXPIRED"
-        ],
-        "412": [
-          "VERSION_CONFLICT"
-        ],
-        "422": [
-          "VALIDATION_FAILED"
-        ],
-        "428": [
-          "PRECONDITION_REQUIRED"
-        ],
-        "429": [
-          "CLAIM_REFRESH_COOLDOWN",
-          "OTP_RATE_LIMITED",
-          "RATE_LIMITED"
-        ],
-        "503": [
-          "CONTROL_LEDGER_UNAVAILABLE",
-          "SERVER_RECOVERY_IN_PROGRESS",
-          "TEMPORARILY_UNAVAILABLE"
+        "x-guard": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
+        "x-error-codes": {
+          "400": [
+            "BAD_REQUEST",
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "INVALID_CURSOR"
+          ],
+          "401": [
+            "CALLBACK_AUTH_INVALID",
+            "DEVICE_TOKEN_INVALID",
+            "OTP_INVALID",
+            "UNAUTHENTICATED"
+          ],
+          "403": [
+            "CSRF_INVALID",
+            "DEVICE_REVOKED",
+            "OWNER_REQUIRED",
+            "RECOVERY_EPOCH_MISMATCH",
+            "SCOPE_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "IDEMPOTENCY_KEY_REUSED",
+            "INVALID_TRANSITION"
+          ],
+          "410": [
+            "CHALLENGE_EXPIRED",
+            "CURSOR_EXPIRED",
+            "FILE_EXPIRED",
+            "LINK_EXPIRED",
+            "NOT_AFTER_EXCEEDED",
+            "PAIRING_CODE_EXPIRED",
+            "TASK_EXPIRED"
+          ],
+          "412": [
+            "VERSION_CONFLICT"
+          ],
+          "422": [
+            "VALIDATION_FAILED"
+          ],
+          "428": [
+            "PRECONDITION_REQUIRED"
+          ],
+          "429": [
+            "CLAIM_REFRESH_COOLDOWN",
+            "OTP_RATE_LIMITED",
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "CONTROL_LEDGER_UNAVAILABLE",
+            "SERVER_RECOVERY_IN_PROGRESS",
+            "TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "x-cas-contract": "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.",
+        "x-known-gaps": [
+          "KG-12"
         ]
-      },
-      "x-cas-contract": "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.",
-      "x-known-gaps": [
-        "KG-12"
-      ]
+      }
+    },
+    "/batches/{batchId}/dispatch": {
+      "post": {
+        "operationId": "dispatchBatch",
+        "summary": "차수 하나 전송 접수",
+        "description": "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-fr-ids": [
+          "FR-005",
+          "FR-006"
+        ],
+        "x-screen-ids": [
+          "SCR-01",
+          "SCR-06"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "responses": {
+          "202": {
+            "description": "요청 접수. 최종 완료는 대상/작업 재조회로 확인한다.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "개인정보·권한별 응답은 저장 캐시 금지."
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+                },
+                "description": "추적 ID"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "최초 접수 결과 재생 여부"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/v1/commands/{commandId}; 최종 결과 조회 경로"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/ExpectedRevision"
+          }
+        ],
+        "x-idempotency": {
+          "required": true,
+          "scope": "seller + authenticated actor/grant/device + operationId + key",
+          "replay": "최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영",
+          "conflictCode": "IDEMPOTENCY_KEY_REUSED",
+          "ttl": "미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기"
+        },
+        "x-state-transitions": [
+          {
+            "id": "TRN-PO-04",
+            "behavior": "BEH-PO",
+            "from": "검토대기",
+            "to": "전송중",
+            "condition": "같은 차수 전송 요청이 처음(중복 클릭 무시)"
+          },
+          {
+            "id": "TRN-PO-06",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "전달됨",
+            "condition": "BR-009 메일 발송 성공·알림 발송 성공·포털 게시·공급사 플랫폼 업로드 결과 확인 중 채널에 맞는 것"
+          },
+          {
+            "id": "TRN-PO-07",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "전달실패",
+            "condition": "실패 이유 식별"
+          },
+          {
+            "id": "TRN-PO-18",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "판매자발송대기",
+            "condition": "DEC-023 공급처 채널이 카카오톡 공유(판매자 발송)"
+          },
+          {
+            "id": "TRN-PO-28",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "판매자발송대기",
+            "condition": "DEC-029 공급처 채널이 카카오톡 파일 공유이고 Mac 실행기가 켜져 있음. 파일은 공급처가 준 양식 그대로 그 공급처 발주분만"
+          }
+        ],
+        "x-guard": "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.",
+        "x-error-codes": {
+          "400": [
+            "BAD_REQUEST",
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "INVALID_CURSOR"
+          ],
+          "401": [
+            "CALLBACK_AUTH_INVALID",
+            "DEVICE_TOKEN_INVALID",
+            "OTP_INVALID",
+            "UNAUTHENTICATED"
+          ],
+          "403": [
+            "CSRF_INVALID",
+            "DEVICE_REVOKED",
+            "OWNER_REQUIRED",
+            "RECOVERY_EPOCH_MISMATCH",
+            "SCOPE_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "ACTIVE_BATCH_CONFLICT",
+            "CLAIM_OPEN",
+            "EXTERNAL_RESULT_UNKNOWN",
+            "IDEMPOTENCY_KEY_REUSED",
+            "INVALID_TRANSITION",
+            "ORDER_CANCELED",
+            "PREFLIGHT_FAILED"
+          ],
+          "410": [
+            "CHALLENGE_EXPIRED",
+            "CURSOR_EXPIRED",
+            "FILE_EXPIRED",
+            "LINK_EXPIRED",
+            "NOT_AFTER_EXCEEDED",
+            "PAIRING_CODE_EXPIRED",
+            "TASK_EXPIRED"
+          ],
+          "412": [
+            "VERSION_CONFLICT"
+          ],
+          "422": [
+            "VALIDATION_FAILED"
+          ],
+          "428": [
+            "PRECONDITION_REQUIRED"
+          ],
+          "429": [
+            "CLAIM_REFRESH_COOLDOWN",
+            "OTP_RATE_LIMITED",
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "CONTROL_LEDGER_UNAVAILABLE",
+            "SERVER_RECOVERY_IN_PROGRESS",
+            "TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "x-poll-operationId": "getCommand",
+        "x-cas-contract": "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.",
+        "x-known-gaps": [
+          "KG-12"
+        ]
+      }
+    },
+    "/batches/dispatch": {
+      "post": {
+        "operationId": "dispatchBatches",
+        "summary": "보이는 열린 차수 이대로 보내기",
+        "description": "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.",
+        "tags": [
+          "owner"
+        ],
+        "security": [
+          {
+            "SellerSession": [],
+            "SellerCsrf": []
+          }
+        ],
+        "x-fr-ids": [
+          "FR-005",
+          "FR-006"
+        ],
+        "x-screen-ids": [
+          "SCR-01"
+        ],
+        "x-actor": "owner",
+        "x-state-changing": true,
+        "responses": {
+          "202": {
+            "description": "요청 접수. 최종 완료는 대상/작업 재조회로 확인한다.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "개인정보·권한별 응답은 저장 캐시 금지."
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+                },
+                "description": "추적 ID"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "최초 접수 결과 재생 여부"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "/v1/commands/{commandId}; 최종 결과 조회 경로"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "batches"
+                ],
+                "properties": {
+                  "batches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "batchId",
+                        "expectedRevision"
+                      ],
+                      "properties": {
+                        "batchId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+                        },
+                        "expectedRevision": {
+                          "$ref": "#/components/schemas/Revision"
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "required": true,
+          "scope": "seller + authenticated actor/grant/device + operationId + key",
+          "replay": "최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영",
+          "conflictCode": "IDEMPOTENCY_KEY_REUSED",
+          "ttl": "미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기"
+        },
+        "x-state-transitions": [
+          {
+            "id": "TRN-PO-04",
+            "behavior": "BEH-PO",
+            "from": "검토대기",
+            "to": "전송중",
+            "condition": "같은 차수 전송 요청이 처음(중복 클릭 무시)"
+          },
+          {
+            "id": "TRN-PO-06",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "전달됨",
+            "condition": "BR-009 메일 발송 성공·알림 발송 성공·포털 게시·공급사 플랫폼 업로드 결과 확인 중 채널에 맞는 것"
+          },
+          {
+            "id": "TRN-PO-07",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "전달실패",
+            "condition": "실패 이유 식별"
+          },
+          {
+            "id": "TRN-PO-18",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "판매자발송대기",
+            "condition": "DEC-023 공급처 채널이 카카오톡 공유(판매자 발송)"
+          },
+          {
+            "id": "TRN-PO-28",
+            "behavior": "BEH-PO",
+            "from": "전송중",
+            "to": "판매자발송대기",
+            "condition": "DEC-029 공급처 채널이 카카오톡 파일 공유이고 Mac 실행기가 켜져 있음. 파일은 공급처가 준 양식 그대로 그 공급처 발주분만"
+          }
+        ],
+        "x-guard": "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019 실제 생성판/snapshot·파일 일치와 필수 칸/전량 제외를 검사한다. freeze 이후 현재판 재선택 금지.",
+        "x-error-codes": {
+          "400": [
+            "BAD_REQUEST",
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "INVALID_CURSOR"
+          ],
+          "401": [
+            "CALLBACK_AUTH_INVALID",
+            "DEVICE_TOKEN_INVALID",
+            "OTP_INVALID",
+            "UNAUTHENTICATED"
+          ],
+          "403": [
+            "CSRF_INVALID",
+            "DEVICE_REVOKED",
+            "OWNER_REQUIRED",
+            "RECOVERY_EPOCH_MISMATCH",
+            "SCOPE_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "ACTIVE_BATCH_CONFLICT",
+            "CLAIM_OPEN",
+            "EXTERNAL_RESULT_UNKNOWN",
+            "IDEMPOTENCY_KEY_REUSED",
+            "INVALID_TRANSITION",
+            "ORDER_CANCELED",
+            "PREFLIGHT_FAILED"
+          ],
+          "410": [
+            "CHALLENGE_EXPIRED",
+            "CURSOR_EXPIRED",
+            "FILE_EXPIRED",
+            "LINK_EXPIRED",
+            "NOT_AFTER_EXCEEDED",
+            "PAIRING_CODE_EXPIRED",
+            "TASK_EXPIRED"
+          ],
+          "412": [
+            "VERSION_CONFLICT"
+          ],
+          "422": [
+            "VALIDATION_FAILED"
+          ],
+          "428": [
+            "PRECONDITION_REQUIRED"
+          ],
+          "429": [
+            "CLAIM_REFRESH_COOLDOWN",
+            "OTP_RATE_LIMITED",
+            "RATE_LIMITED"
+          ],
+          "503": [
+            "CONTROL_LEDGER_UNAVAILABLE",
+            "SERVER_RECOVERY_IN_PROGRESS",
+            "TEMPORARILY_UNAVAILABLE"
+          ]
+        },
+        "x-poll-operationId": "getCommand"
+      }
     }
   }
 }
