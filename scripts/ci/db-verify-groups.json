@@ -166,6 +166,14 @@
     [
       "node",
       "scripts/verify-cancel-stop.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-freeze.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-freeze-concurrency.ts"
     ]
   ]
 }
