@@ -89,7 +89,7 @@ describe("T277-220 getProduct 실제 HTTP·PG17", () => {
       await change(owner, async () => { await pg.setup.query("UPDATE sales_sources SET retired_at=clock_timestamp() WHERE seller_id=$1 AND kind='toss'", [owner.sellerId]); });
     }
   });
-  it("상품에 공급처와 켜진 시각이 있어도 쉬는 날을 모르므로 다음 발주는 unknown이다", async () => {
+  it("상품에 공급처와 켜진 시각이 있어도 공급처 일정과 쉬는 날을 아직 읽지 않으므로 다음 발주는 unknown이다", async () => {
     const id = mine.productIds[2]!, supplier = randomUUID(), schedule = randomUUID();
     expect((await product(id)).nextDispatch).toMatchObject({ state: "unknown", at: null });
     await change(owner, async () => {

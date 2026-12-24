@@ -18,7 +18,7 @@ export async function readProduct(context: TenantContext, query: ReadQuery, prod
     id: product.id, revision: product.revision, name: product.name, thumbnailUrl: null, optionCount: product.optionCount,
     salesChannels: product.channels, todoCount: product.todoCount, urgentCount: product.urgentCount, revenue,
     fulfillment: { supplierId: product.supplierId, scheduleTimes: product.scheduleTimes, timezone: "Asia/Seoul", inheritProductDefaults: false },
-    // 공급처 발주 시각과 쉬는 날(DB.md §27)의 저장이 아직 없다. 상품에 켜진 시각만으로 시각이나 "예정 없음"을 만들지 않는다.
+    // 공급처 발주 시각과 쉬는 날은 저장되지만(DB.md §27) 서버 읽기를 아직 잇지 않았다(T277-224). 상품에 켜진 시각만으로 시각이나 "예정 없음"을 만들지 않는다.
     nextDispatch: { state: "unknown", at: null, asOf: facts.asOf },
     lastCheckedAt: product.lastCheckedAt, stale: facts.coverage.products.stale,
   };
