@@ -86,7 +86,7 @@ export function HomeDispatches() {
     {data.coverage !== "complete" && <p>일부 발주만 확인했습니다. 전체 수는 확인 중입니다.</p>}
     {data.items.length === 0 && <p role="status">{data.coverage === "complete" ? "보낼 발주 차수가 없습니다." : "확인된 발주 차수가 없습니다."}</p>}
     <ul>{data.items.map(row => <li key={row.id}><h3>{row.supplierName} · <time dateTime={row.scheduledAt}>{observationLabel(row.scheduledAt)}</time></h3>
-      <p>{row.group === "sent_today" ? "보냄" : row.group === "automatic" ? "저절로 나갈 발주" : row.group === "future" ? "내일 이후 발주" : row.group === "unknown_route" ? "보내는 방법 확인 필요" : "보낼 발주"} · 주문 {row.includedOrderCount}건</p>
+      <p>{row.group === "sent_today" ? "보냄" : row.group === "automatic" ? "저절로 나갈 발주" : row.group === "future" ? "내일 이후 발주" : row.group === "unknown_route" ? "보내는 방법 확인 중" : "보낼 발주"} · 주문 {row.includedOrderCount}건</p>
       {row.productPreview && <><ul>{row.productPreview.products.map(product => <li key={product.productId}>{product.name} · 주문 {product.orderCount}건</li>)}</ul>{row.productPreview.remainingProductCount > 0 && <p>외 상품 {row.productPreview.remainingProductCount}개 · 주문 {row.productPreview.remainingOrderCount}건</p>}</>}
       <Link href={workHref(`/sales/batches/${encodeURIComponent(row.id)}`, new URLSearchParams(search), null)}>발주 내역</Link></li>)}</ul>
     {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>발주 더 보기</button>}

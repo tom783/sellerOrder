@@ -34,6 +34,17 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeDispatchPageSchema.parse(first).items[0]!.id).toBe("batch-000");
     for (const fileReceived of [true, false, null]) expect(homeDispatchPageSchema.safeParse({ ...first, items: [{ ...first.items[0]!, fileReceived }] }).success).toBe(true);
   });
+  it("이전 할 일 응답과 새 발주 묶음·공급 상품 재확인을 함께 읽는다", () => {
+    const previous = taskPage("urgent");
+    expect(homeTaskPageSchema.safeParse(previous).success).toBe(true);
+    const original = previous.items[0]!;
+    const reconfirmation = { ...original, category: "발주·상품", group: "shipping_deadline", taskKind: "supply_product_reconfirmation",
+      relation: "product", products: [{ productId: "product", productName: "상품", salesOptionId: "option", optionName: "옵션" }],
+      target: { kind: "sale_option", id: "option", salesSourceId: null, listingIdentity: null } };
+    expect(homeTaskPageSchema.safeParse({ ...previous, items: [reconfirmation] }).success).toBe(true);
+    expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...reconfirmation, group: "pending_dispatch" }] }).success).toBe(true);
+    expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...reconfirmation, target: { ...reconfirmation.target, kind: "product" } }] }).success).toBe(false);
+  });
   it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
     const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };
     expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, sourceName: "" }] })).toBe(true);

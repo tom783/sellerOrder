@@ -198,6 +198,6 @@ test("보낼 발주의 미래·미확인 경로와 접힌 상품 나머지를 �
   await page.goto("/?homeFilter=today_dispatch");
   const section = page.locator(".home-dispatches");
   await expect(section).toContainText("내일 이후 발주");
-  await expect(section).toContainText("보내는 방법 확인 필요");
+  await expect(section).toContainText("보내는 방법 확인 중");
   await expect(section).toContainText("외 상품 2개 · 주문 2건");
 });

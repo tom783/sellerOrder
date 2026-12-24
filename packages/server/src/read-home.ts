@@ -87,8 +87,6 @@ export class HomeReadRepository {
       const key = JSON.stringify([listing.sales_source_id, listing.external_product_id === null ? "raw_name" : "external_id", listing.external_product_id ?? listing.product_name_raw, listing.option_text_raw]);
       const group = groups.get(key) ?? []; group.push(listing); groups.set(key, group);
     }
-    const itemsByListing = new Map<string, typeof items>();
-    for (const item of items) if (item.listing_id) { const rows = itemsByListing.get(item.listing_id) ?? []; rows.push(item); itemsByListing.set(item.listing_id, rows); }
     const mappingsByListing = new Map<string, typeof facts.mappings>();
     for (const mapping of facts.mappings) { const rows = mappingsByListing.get(mapping.listing_id) ?? []; rows.push(mapping); mappingsByListing.set(mapping.listing_id, rows); }
     const matchingItems = new Set(runs.filter(r => r.state === "매칭필요" && r.ended_at === null).map(r => r.order_item_id));
@@ -102,13 +100,14 @@ export class HomeReadRepository {
     }
     const mappedExceptions = new Set<string>();
     for (const [key, members] of groups) {
-      const ids = members.map(l => l.id), affected = ids.flatMap(id => itemsByListing.get(id) ?? []);
+      const ids = members.map(l => l.id);
       const evidence = [...new Set(ids.flatMap(id => [...evidenceByListing.get(id) ?? []]))].sort((a, b) => a - b).map(index => facts.exceptions[index]!);
       if (!members.some(l => ["발견됨", "제안있음", "재확인필요"].includes(l.mapping_state)) && !evidence.length) continue;
-      const products = [...new Set([...productIds(affected.map(i => i.id)), ...ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => {
+      // A former order option survives unlinking and is not evidence of a current mapping.
+      const products = [...new Set(ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => {
         const option = optionById.get(m.sale_option_id);
         return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
-      })])].sort(scalarCompare);
+      }))].sort(scalarCompare);
       evidence.forEach(e => mappedExceptions.add(e.id));
       add({ action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: evidence.find(e => e.due_at)?.due_at ?? null,
         relation: products.length ? "product" : "unlinked_sale", products, exceptions: evidence.map(e => e.id), listings: ids, jobs: [] }, key);

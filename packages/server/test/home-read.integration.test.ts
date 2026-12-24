@@ -107,6 +107,18 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect(page.total.state).toBe("uncollected"); expect(page.total.value).toBeNull();
     expect(page.items).toEqual([]); expect(page.nextCursor).toBeNull();
   });
+  it("연결이 해제된 주문의 옛 옵션은 연결 할 일에 귀속하지 않고 활성 규칙을 따른다", async () => {
+    const isolated = await pg.owner("옛 옵션이 남은 연결 판매자");
+    const seeded = await seedReadProvider(pg, isolated, 2);
+    const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'former-option','former-option','연결할 상품','','발견됨') RETURNING id", [isolated.sellerId, seeded.sourceId])).rows[0].id;
+    await pg.setup.query("UPDATE order_items SET listing_id=$1 WHERE seller_id=$2 AND sale_option_id=$3", [listing, isolated.sellerId, seeded.optionIds[0]]);
+    const unlinked = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    const first = unlinked.items.find(row => row.processingAction === "mapping")!;
+    expect(first).toMatchObject({ relation: "unlinked_sale", products: [] });
+    await pg.setup.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) VALUES($1,$2,$3,'former-option','',$4,1,1,$5,clock_timestamp())", [isolated.sellerId, listing, seeded.sourceId, seeded.optionIds[1], isolated.userId]);
+    const linked = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(linked.items.find(row => row.processingAction === "mapping")).toMatchObject({ relation: "product", products: [{ productId: seeded.productIds[1] }] });
+  });
   it("긴급 근거 중복과 여러 필수 칸을 한 처리 줄로 세고 기존 예외 ID 수를 보존한다", async () => {
     const s = await summary(); expect(s.urgent.value).toBe(1); expect(s.remainingTodos.value).toBe(1);
     expect(s.remainingByCategory.preparation.value).toBe(1); expect(s.connectionSummary.totalCount).toBe(1);
