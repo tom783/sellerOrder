@@ -1010,6 +1010,7 @@ export interface OrderItemsTable {
   retention_basis: JsonValue | null;
   retention_policy_revision: Generated<string>;
   mutation_revision: ColumnType<string, undefined, never>;
+  dispatch_wait_chosen_at: Date | null;
 }
 
 export interface OrderRecipientsTable {
@@ -1143,12 +1144,15 @@ export interface PortalGrantsTable {
 export interface ProductSchedulesTable {
   id: Generated<string>;
   seller_id: string;
-  product_id: string;
+  product_id: string | null;
   timezone: string;
   enabled: boolean;
   revision: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  supplier_id: string | null;
+  workplace: Generated<boolean>;
+  set_by: Generated<string>;
 }
 
 export interface ProductsTable {
@@ -1189,6 +1193,8 @@ export interface PurchaseOrdersTable {
   confirmed_at: Date | null;
   mutation_revision: ColumnType<string, undefined, never>;
   template_snapshot_id: string | null;
+  slot_released: Generated<boolean>;
+  advanced_from_at: Date | null;
 }
 
 export interface ReadSnapshotConnectionRowsTable {
@@ -1247,6 +1253,7 @@ export interface ReadSnapshotDispatchesTable {
   channel_snapshot: ColumnType<string | null, string | null | undefined, never>;
   earliest_dispatch_due_at: ColumnType<Date | null, Date | null | undefined, never>;
   late_order_count: ColumnType<number | null, number | null | undefined, never>;
+  urgent_again_at: ColumnType<Date | null, Date | null | undefined, never>;
 }
 
 export interface ReadSnapshotProductListItemsTable {
@@ -1288,7 +1295,7 @@ export interface ReadSnapshotTasksTable {
   seller_id: ColumnType<string, string, never>;
   snapshot_id: ColumnType<string, string, never>;
   action_key: ColumnType<string, string, never>;
-  target_kind: ColumnType<"mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option", "mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option", never>;
+  target_kind: ColumnType<"mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option" | "supplier", "mapping_group" | "order_item" | "batch" | "claim" | "connection" | "device" | "collection_scope" | "operation_scope" | "product" | "sale_option" | "supplier", never>;
   target_id: ColumnType<string | null, string | null | undefined, never>;
   target_key: ColumnType<Buffer, undefined, never>;
   operation_kind: ColumnType<string | null, string | null | undefined, never>;
@@ -1527,13 +1534,14 @@ export interface ScheduleDefaultSlotsTable {
 export interface ScheduleOccurrencesTable {
   id: Generated<string>;
   seller_id: string;
-  schedule_id: string;
-  slot_id: string;
+  schedule_id: string | null;
+  slot_id: string | null;
   scheduled_at: Date;
   collect_at: Date;
   revision: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  kind: Generated<string>;
 }
 
 export interface ScheduleSettingsTable {
@@ -1551,9 +1559,11 @@ export interface ScheduleSlotsTable {
   seller_id: string;
   schedule_id: string;
   local_time: string;
-  day_rule: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  weekdays: number;
+  enabled: Generated<boolean>;
+  retired_at: Date | null;
 }
 
 export interface SellerHomeVisitsTable {
@@ -1707,6 +1717,33 @@ export interface StateEventsTable {
   terminal_time_source: ColumnType<"channel" | "collection_confirmation" | "shipment_confirmation" | null, "channel" | "collection_confirmation" | "shipment_confirmation" | null | undefined, never>;
 }
 
+export interface SupplierClosedDayTargetsTable {
+  id: Generated<string>;
+  seller_id: string;
+  closed_day_id: string;
+  supplier_id: string;
+  scope: Generated<string>;
+  retired_at: Date | null;
+  created_at: Generated<Date>;
+}
+
+export interface SupplierClosedDaysTable {
+  id: Generated<string>;
+  seller_id: string;
+  name: string | null;
+  scope: "workplace" | "all_suppliers" | "suppliers";
+  set_by: Generated<string>;
+  day_rule: string;
+  month_day: number | null;
+  week_ordinal: number | null;
+  weekday: number | null;
+  starts_on: Date | null;
+  ends_on: Date | null;
+  retired_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 export interface SupplierConnectionsTable {
   id: Generated<string>;
   seller_id: string;
@@ -1731,6 +1768,19 @@ export interface SupplierContactsTable {
   encrypted_phone: Buffer;
   encrypted_email: Buffer | null;
   key_reference: string;
+}
+
+export interface SupplierDispatchClosedDaysTable {
+  seller_id: ColumnType<string | null, never, never>;
+  supplier_id: ColumnType<string | null, never, never>;
+  closed_day_id: ColumnType<string | null, never, never>;
+}
+
+export interface SupplierDispatchSourcesTable {
+  seller_id: ColumnType<string | null, never, never>;
+  supplier_id: ColumnType<string | null, never, never>;
+  source: ColumnType<string | null, never, never>;
+  schedule_id: ColumnType<string | null, never, never>;
 }
 
 export interface SupplierRepliesTable {
@@ -1935,8 +1985,12 @@ export interface Database {
   signup_command_receipts: SignupCommandReceiptsTable;
   skus: SkusTable;
   state_events: StateEventsTable;
+  supplier_closed_day_targets: SupplierClosedDayTargetsTable;
+  supplier_closed_days: SupplierClosedDaysTable;
   supplier_connections: SupplierConnectionsTable;
   supplier_contacts: SupplierContactsTable;
+  supplier_dispatch_closed_days: SupplierDispatchClosedDaysTable;
+  supplier_dispatch_sources: SupplierDispatchSourcesTable;
   supplier_replies: SupplierRepliesTable;
   supplier_template_versions: SupplierTemplateVersionsTable;
   suppliers: SuppliersTable;

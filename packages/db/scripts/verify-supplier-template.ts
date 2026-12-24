@@ -82,7 +82,9 @@ try {
     await reject(denied, `FORM07 ${role} 고정값 읽기 금지`, "42501", () => denied.query("SELECT * FROM supplier_template_versions")); await denied.query("ROLLBACK");
   }
   await root.query("BEGIN"); const c = await fixture(root); await templateContext(root, c, "sellerorder_owner");
-  await root.query("UPDATE purchase_orders SET scheduled_at='2026-12-14T14:59:59Z' WHERE id=$1", [c.batch]);
+  // 예정 시각은 뒤 날짜의 발주를 미리 보낼 때만 바뀐다(DB.md §27.5). KST 하루의 끝인 차수를 새로 만든다.
+  c.batch = await insert(root, "purchase_orders", { seller_id: c.seller, supplier_id: c.supplier, scheduled_at: "2026-12-14T14:59:59Z", channel_snapshot: "manual", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
+  c.line = await insert(root, "po_lines", { seller_id: c.seller, batch_id: c.batch, fulfillment_id: c.fulfillment, order_item_id: c.item, product_snapshot: "상품", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: c.supplier });
   const defaultSnap = await snapshot(root, c);
   assert.deepEqual((await root.query("SELECT template_version_id,batch_date::text FROM batch_template_snapshots WHERE id=$1", [defaultSnap])).rows[0], { template_version_id: null, batch_date: "2026-12-14" });
   await root.query("COMMIT"); await root.query("BEGIN"); await templateContext(root, c, "sellerorder_owner");

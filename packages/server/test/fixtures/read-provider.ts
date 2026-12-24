@@ -29,6 +29,15 @@ export async function seedReadProvider(pg: Fixture, owner: Owner, count = 1) {
 }
 
 /** Q06: one open batch, one distinct item for every product; assignments are canonical. */
+/** 만든 차수의 예정 시각을 옮긴다. 제품에서는 뒤 날짜를 미리 보낼 때만 바뀌므로(DB.md §27.5) 그 trigger만 끄고 고친다. */
+export async function reschedule(pg: Fixture, batches: string[], expression: string) {
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("ALTER TABLE purchase_orders DISABLE TRIGGER dispatch_slot");
+    await pg.setup.query(`UPDATE purchase_orders SET scheduled_at=${expression} WHERE id=ANY($1::uuid[])`, [batches]);
+    await pg.setup.query("SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE purchase_orders ENABLE TRIGGER dispatch_slot; COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
 export async function seedTodayDispatch(pg: Fixture, owner: Owner, data: Awaited<ReturnType<typeof seedReadProvider>>, options: { mode?: string; channel?: string } = {}) {
   const supplier = randomUUID(), batch = randomUUID();
   await pg.setup.query("BEGIN");

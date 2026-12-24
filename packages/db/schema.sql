@@ -1316,6 +1316,115 @@ END $$;
 
 
 --
+-- Name: so_dispatch_owner_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_dispatch_owner_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE o jsonb:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD) END; n jsonb:=to_jsonb(NEW); k text; c public.supplier_closed_days; copied boolean; src text; BEGIN
+ IF TG_OP='UPDATE' THEN
+  FOREACH k IN ARRAY ARRAY['product_id','supplier_id','workplace','schedule_id','closed_day_id','scope'] LOOP
+   IF o->k IS DISTINCT FROM n->k THEN RAISE EXCEPTION '일정과 쉬는 날의 주인 변경 금지' USING ERRCODE='23514'; END IF; END LOOP;
+  IF o->>'retired_at' IS NOT NULL AND o IS DISTINCT FROM n THEN RAISE EXCEPTION '끝난 발주 시각과 쉬는 날은 고치지 않음' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF TG_TABLE_NAME='product_schedules' THEN
+  copied:=NEW.set_by='counterparty' OR coalesce(o->>'set_by'='counterparty',false);
+  IF TG_OP='INSERT' AND NEW.supplier_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.suppliers WHERE seller_id=NEW.seller_id AND id=NEW.supplier_id AND kind='self') THEN RAISE EXCEPTION '자체 출고는 내 발주 시각을 씀' USING ERRCODE='23514'; END IF;
+  IF NEW.workplace THEN PERFORM public.so_lock_dispatch_calendar(true); END IF;
+ ELSIF TG_TABLE_NAME='schedule_slots' THEN
+  -- 달력을 먼저 잡고 일정 행을 잡는다. 거꾸로면 번호를 올리는 쪽과 교착이 난다. 주인은 바뀌지 않으므로 먼저 읽어도 된다.
+  IF EXISTS(SELECT 1 FROM public.product_schedules WHERE seller_id=NEW.seller_id AND id=NEW.schedule_id AND workplace) THEN PERFORM public.so_lock_dispatch_calendar(true); END IF;
+  SELECT h.set_by='counterparty' INTO copied FROM public.product_schedules h WHERE h.seller_id=NEW.seller_id AND h.id=NEW.schedule_id FOR SHARE;
+ ELSIF TG_TABLE_NAME='supplier_closed_days' THEN
+  copied:=NEW.set_by='counterparty' OR coalesce(o->>'set_by'='counterparty',false);
+  IF NEW.scope<>'suppliers' THEN PERFORM public.so_lock_dispatch_calendar(true); END IF;
+ ELSE
+  -- 쉬는 날을 끝내는 쪽이 먼저면 기다렸다가 거부한다. 더하는 쪽이 먼저면 끝내는 쪽이 기다린다.
+  SELECT * INTO c FROM public.supplier_closed_days WHERE seller_id=NEW.seller_id AND id=NEW.closed_day_id FOR SHARE; copied:=c.set_by='counterparty';
+  IF TG_OP='INSERT' AND c.id IS NOT NULL THEN
+   IF c.retired_at IS NOT NULL THEN RAISE EXCEPTION '끝난 쉬는 날에 공급처를 더하지 않음' USING ERRCODE='23514'; END IF;
+   SELECT d.source INTO src FROM public.supplier_dispatch_sources d WHERE d.seller_id=NEW.seller_id AND d.supplier_id=NEW.supplier_id;
+   IF src<>c.set_by THEN RAISE EXCEPTION '그 공급처가 쓰는 값이 아닌 쉬는 날' USING ERRCODE='23514'; END IF;
+   IF copied AND EXISTS(SELECT 1 FROM public.supplier_closed_day_targets WHERE seller_id=c.seller_id AND closed_day_id=c.id) THEN RAISE EXCEPTION '받아 둔 쉬는 날의 공급처는 하나' USING ERRCODE='23514'; END IF;
+  END IF;
+ END IF;
+ IF copied AND current_user<>'sellerorder_owner' THEN RAISE EXCEPTION '공급처가 등록한 발주 시각과 쉬는 날은 고칠 수 없음' USING ERRCODE='42501'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_dispatch_registered_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_dispatch_registered_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE j jsonb:=to_jsonb(NEW); h public.product_schedules; sups uuid[]:='{}'; BEGIN
+ IF TG_TABLE_NAME='supplier_closed_day_targets' THEN sups:=ARRAY[NEW.supplier_id];
+ ELSIF TG_TABLE_NAME='supplier_closed_days' AND j->>'scope'='suppliers' THEN
+  SELECT coalesce(array_agg(t.supplier_id),'{}') INTO sups FROM public.supplier_closed_day_targets t WHERE t.seller_id=NEW.seller_id AND t.closed_day_id=NEW.id AND t.retired_at IS NULL;
+ ELSE
+  SELECT * INTO h FROM public.product_schedules x WHERE x.seller_id=NEW.seller_id AND CASE TG_TABLE_NAME WHEN 'schedule_slots' THEN x.id=(j->>'schedule_id')::uuid WHEN 'supplier_closed_days' THEN x.workplace ELSE x.id=NEW.id END;
+  IF (h.id IS NULL OR h.workplace OR h.set_by='counterparty') AND NOT EXISTS(SELECT 1 FROM public.schedule_slots q WHERE q.seller_id=h.seller_id AND q.schedule_id=h.id AND q.enabled AND q.retired_at IS NULL) THEN
+   RAISE EXCEPTION '등록한 발주 시각은 하나는 켜져 있어야 함' USING ERRCODE='23514'; END IF;
+  IF TG_TABLE_NAME='product_schedules' AND h.supplier_id IS NOT NULL THEN sups:=ARRAY[h.supplier_id]; END IF;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.supplier_closed_day_targets t JOIN public.supplier_closed_days c ON c.seller_id=t.seller_id AND c.id=t.closed_day_id AND c.retired_at IS NULL
+   LEFT JOIN public.product_schedules p ON p.seller_id=t.seller_id AND p.supplier_id=t.supplier_id
+   WHERE t.seller_id=NEW.seller_id AND t.supplier_id=ANY(sups) AND t.retired_at IS NULL AND c.set_by<>coalesce(p.set_by,'seller')) THEN RAISE EXCEPTION '발주 시각과 쉬는 날을 정한 사람이 다름' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_dispatch_slot_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_dispatch_slot_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE at timestamptz:=clock_timestamp(); today date:=(at AT TIME ZONE 'Asia/Seoul')::date; b public.purchase_orders; BEGIN
+ IF TG_TABLE_NAME='state_events' THEN
+  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
+  -- 비운 뒤에 사건을 쓴다. 비움은 되돌릴 수 없으므로 여기서 본 것이 commit 때도 그대로다.
+  IF b.slot_released IS NOT TRUE THEN RAISE EXCEPTION '일정 변경 취소는 예정 시각을 비운 뒤에 기록' USING ERRCODE='23514'; END IF;
+  IF b.scheduled_at<=at THEN RAISE EXCEPTION '발주 시각이 지난 차수는 일정 변경으로 취소하지 않음' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ IF TG_OP='INSERT' THEN
+  IF NEW.slot_released OR NEW.advanced_from_at IS NOT NULL THEN RAISE EXCEPTION '새 차수의 예정 시각 표시 금지' USING ERRCODE='23514'; END IF;
+  IF NOT isfinite(NEW.scheduled_at) THEN RAISE EXCEPTION '예정 시각은 유한한 시각' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.slot_released IS DISTINCT FROM OLD.slot_released AND NOT (NEW.slot_released AND OLD.state='차수열림' AND NEW.state='취소됨' AND OLD.frozen_at IS NULL AND NEW.scheduled_at=OLD.scheduled_at) THEN
+  RAISE EXCEPTION '열린 차수를 취소할 때만 예정 시각을 비움' USING ERRCODE='23514'; END IF;
+ IF NEW.advanced_from_at IS DISTINCT FROM OLD.advanced_from_at OR NEW.scheduled_at IS DISTINCT FROM OLD.scheduled_at THEN
+  IF NOT (OLD.advanced_from_at IS NULL AND NEW.advanced_from_at IS NOT DISTINCT FROM OLD.scheduled_at AND OLD.state='차수열림' AND NEW.state='전송전확인' AND OLD.frozen_at IS NULL
+   AND (OLD.scheduled_at AT TIME ZONE 'Asia/Seoul')::date>today AND NEW.scheduled_at<=at AND (NEW.scheduled_at AT TIME ZONE 'Asia/Seoul')::date=today) THEN
+   RAISE EXCEPTION '예정 시각은 뒤 날짜의 발주를 미리 보낼 때만 지금으로 바꿈' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF OLD.state='차수열림' AND NEW.state='전송전확인' AND (NEW.scheduled_at AT TIME ZONE 'Asia/Seoul')::date>today THEN
+  RAISE EXCEPTION '뒤 날짜의 발주는 지금 시각의 발주로 바꿔 보냄' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_dispatch_wait_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_dispatch_wait_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN RAISE EXCEPTION '기다리기로 고른 때는 한 번만 남김' USING ERRCODE='23514'; END $$;
+
+
+--
 -- Name: so_event_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2347,6 +2456,19 @@ END $$;
 
 
 --
+-- Name: so_lock_dispatch_calendar(boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_lock_dispatch_calendar(p_exclusive boolean) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE k bigint:=hashtextextended('dispatch_calendar:'||public.so_seller_id()::text,0); BEGIN
+ IF k IS NULL THEN RETURN; END IF;
+ IF p_exclusive THEN PERFORM pg_advisory_xact_lock(k); ELSE PERFORM pg_advisory_xact_lock_shared(k); END IF;
+END $$;
+
+
+--
 -- Name: so_lock_local_identity_gate(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2557,6 +2679,11 @@ BEGIN
    SELECT coalesce(array_agg(o.id),'{}') INTO opts FROM sale_options o JOIN products p ON p.seller_id=o.seller_id AND p.id=o.product_id
    WHERE o.seller_id=s AND o.retired_at IS NULL AND coalesce(o.schedule_override_id,p.default_schedule_id)=CASE WHEN t='product_schedules' THEN rid ELSE (j->>'schedule_id')::uuid END;
    SELECT coalesce(array_agg(product_id),'{}') INTO prods FROM product_schedules WHERE seller_id=s AND id=CASE WHEN t='product_schedules' THEN rid ELSE (j->>'schedule_id')::uuid END;
+   SELECT coalesce(array_agg(x.id),'{}') INTO sup FROM product_schedules h JOIN suppliers x ON x.seller_id=h.seller_id AND (x.id=h.supplier_id OR (h.workplace AND x.kind='self')) WHERE h.seller_id=s AND h.id=CASE WHEN t='product_schedules' THEN rid ELSE (j->>'schedule_id')::uuid END;
+ WHEN 'supplier_closed_days' THEN
+   IF j->>'scope'='suppliers' THEN SELECT coalesce(array_agg(supplier_id),'{}') INTO sup FROM supplier_closed_day_targets WHERE seller_id=s AND closed_day_id=rid AND retired_at IS NULL;
+   ELSE SELECT coalesce(array_agg(supplier_id),'{}') INTO sup FROM supplier_dispatch_sources WHERE seller_id=s AND source=CASE j->>'scope' WHEN 'workplace' THEN 'workplace' ELSE 'seller' END; END IF;
+ WHEN 'supplier_closed_day_targets' THEN sup:=ARRAY[(j->>'supplier_id')::uuid];
  WHEN 'order_items' THEN items:=ARRAY[rid];
  WHEN 'orders' THEN SELECT coalesce(array_agg(id),'{}') INTO items FROM order_items WHERE seller_id=s AND order_id=rid;
  WHEN 'order_recipients','fulfillment_runs','claims','tracking_reservations' THEN items:=ARRAY[(j->>'order_item_id')::uuid];
@@ -3383,7 +3510,7 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
    OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
-   tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' ELSE 'channel_connections' END;
+   tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' WHEN 'supplier' THEN 'suppliers' ELSE 'channel_connections' END;
    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
    IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
    NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
@@ -3433,6 +3560,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   END IF;
   IF NEW.target_kind IN ('collection_scope','operation_scope') AND cardinality(NEW.exception_ids)=0 THEN RAISE EXCEPTION '연결 종류의 예외 원천 필요' USING ERRCODE='23514'; END IF;
   FOR ex IN SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids) LOOP
+   IF ex.kind='dispatch_after_due' AND ROW(NEW.target_kind,NEW.target_id,NEW.category,NEW.urgent) IS DISTINCT FROM ROW('batch'::text,ex.cause_id,'발주·상품'::text,true) THEN RAISE EXCEPTION '발송 기한 할 일의 발주서 대상 불일치' USING ERRCODE='23514'; END IF;
+   IF ex.kind='dispatch_time_missing' AND ROW(NEW.target_kind,NEW.target_id,NEW.category) IS DISTINCT FROM ROW('supplier'::text,ex.cause_id,'발주·상품'::text) THEN RAISE EXCEPTION '발주 시각이 없는 할 일의 공급처 대상 불일치' USING ERRCODE='23514'; END IF;
    IF ex.kind='collection_delayed' AND (NEW.target_kind<>'collection_scope' OR NEW.target_id IS DISTINCT FROM ex.cause_id OR NEW.operation_kind IS DISTINCT FROM ex.read_operation_kind OR NEW.relation<>'unrelated' OR NEW.category<>'연결·실행기') THEN RAISE EXCEPTION '예외 원본의 읽기 범위 불일치' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='collection_scope' AND ex.kind<>'collection_delayed' THEN RAISE EXCEPTION '수집 지연의 읽기 원천 필요' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='operation_scope' AND (ex.cause_domain<>'job' OR NOT ex.cause_id=ANY(NEW.job_ids)) THEN RAISE EXCEPTION '예외에 결박된 작업 원천 필요' USING ERRCODE='23514'; END IF;
@@ -3682,7 +3811,7 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM shipments sh JOIN fulfillment_runs f ON f.seller_id=sh.seller_id AND f.id=sh.fulfillment_id WHERE sh.seller_id=NEW.seller_id AND sh.id=NEW.shipment_id AND f.order_item_id=NEW.order_item_id) THEN
       RAISE EXCEPTION '송장/상품주문 소속 불일치' USING ERRCODE='23514'; END IF;
   ELSIF TG_TABLE_NAME='exceptions' THEN
-    target:=CASE NEW.cause_domain WHEN 'connection' THEN 'channel_connections' WHEN 'job' THEN 'jobs' WHEN 'fulfillment' THEN 'fulfillment_runs' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'intake' THEN 'intakes' WHEN 'listing' THEN 'sales_listings' WHEN 'ai_task' THEN 'ai_tasks' WHEN 'device' THEN 'runner_devices' WHEN 'order_item' THEN 'order_items' END;
+    target:=CASE NEW.cause_domain WHEN 'connection' THEN 'channel_connections' WHEN 'job' THEN 'jobs' WHEN 'fulfillment' THEN 'fulfillment_runs' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'intake' THEN 'intakes' WHEN 'listing' THEN 'sales_listings' WHEN 'ai_task' THEN 'ai_tasks' WHEN 'device' THEN 'runner_devices' WHEN 'order_item' THEN 'order_items' WHEN 'supplier' THEN 'suppliers' END;
     IF target IS NULL THEN RAISE EXCEPTION '알 수 없는 예외 도메인' USING ERRCODE='23514'; END IF;
     EXECUTE format('SELECT id FROM %I WHERE seller_id=$1 AND id=$2',target) INTO value USING NEW.seller_id,NEW.cause_id;
     IF value IS NULL THEN RAISE EXCEPTION '예외 원인 소속 불일치' USING ERRCODE='23514'; END IF;
@@ -3973,7 +4102,7 @@ DECLARE pair text; self_batch boolean; listed boolean; item uuid; run uuid; run_
   pair:=OLD.state||'→'||NEW.state;
   IF pair='전송전확인→확인완료' AND NOT (NEW.channel_snapshot='self' AND NEW.frozen_at IS NOT NULL) THEN RAISE EXCEPTION '발송 확정한 자체 출고 차수만 바로 확인완료' USING ERRCODE='23514'; END IF;
   -- 허용 목록이다. 전이 표에 새 전이가 생겨도 여기에 넣기 전까지 자체 출고 차수에서는 거부한다.
-  IF NEW.channel_snapshot='self' AND pair NOT IN ('차수열림→전송전확인','전송전확인→확인완료','전송전확인→취소됨') THEN RAISE EXCEPTION '자체 출고 차수에 없는 전이' USING ERRCODE='23514'; END IF;
+  IF NEW.channel_snapshot='self' AND pair NOT IN ('차수열림→전송전확인','전송전확인→확인완료','전송전확인→취소됨') AND NOT (pair='차수열림→취소됨' AND NEW.slot_released) THEN RAISE EXCEPTION '자체 출고 차수에 없는 전이' USING ERRCODE='23514'; END IF;
   RETURN NULL;
  END IF;
  item:=NEW.order_item_id;
@@ -4242,6 +4371,20 @@ END $$;
 
 
 --
+-- Name: so_slot_release_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_slot_release_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.id AND e.transition_id IN ('TRN-PO-41')) THEN
+  RAISE EXCEPTION '예정 시각을 비운 차수에 일정 변경 취소의 사건 필요' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_snapshot_enqueue_identity(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4413,6 +4556,16 @@ DECLARE i order_items; BEGIN
  END IF;
  RETURN false;
 END $$;
+
+
+--
+-- Name: so_supplier_calendar_lock(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_supplier_calendar_lock() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN PERFORM public.so_lock_dispatch_calendar(false); RETURN NEW; END $$;
 
 
 --
@@ -4900,6 +5053,7 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-PO-38','batch','차수열림','취소됨','purchase_orders','state','batch_id'),
 ('TRN-PO-39','batch','전달실패','취소됨','purchase_orders','state','batch_id'),
 ('TRN-PO-40','batch','확인완료','전달됨','purchase_orders','state','batch_id'),
+('TRN-PO-41','batch','차수열림','취소됨','purchase_orders','state','batch_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-33','cancel','판매처처리가능','취소거부됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-34','cancel','출고확인중','취소거부됨','claims','cancel_state','claim_id'),
@@ -5182,6 +5336,20 @@ CREATE FUNCTION public.so_user_id() RETURNS uuid
     AS $$
   SELECT nullif(current_setting('app.user_id',true),'')::uuid
 $$;
+
+
+--
+-- Name: so_workplace_revision(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_workplace_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE o jsonb:=CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD)-'name'-'updated_at' END; n jsonb:=to_jsonb(NEW)-'name'-'updated_at'; BEGIN
+ IF o IS DISTINCT FROM n THEN UPDATE public.product_schedules SET revision=revision+1 WHERE seller_id=NEW.seller_id AND workplace AND CASE TG_TABLE_NAME WHEN 'schedule_slots' THEN id=(n->>'schedule_id')::uuid ELSE n->>'scope'='workplace' END; END IF;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -6881,8 +7049,10 @@ CREATE TABLE public.order_items (
     retention_basis jsonb,
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
     mutation_revision bigint DEFAULT 0 NOT NULL,
+    dispatch_wait_chosen_at timestamp with time zone,
     CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (isfinite(dispatch_due_at) AND ((date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
+    CONSTRAINT order_items_dispatch_wait CHECK (isfinite(dispatch_wait_chosen_at)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
@@ -7106,13 +7276,19 @@ ALTER TABLE ONLY public.portal_grants FORCE ROW LEVEL SECURITY;
 CREATE TABLE public.product_schedules (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     seller_id uuid NOT NULL,
-    product_id uuid NOT NULL,
+    product_id uuid,
     timezone text NOT NULL,
     enabled boolean NOT NULL,
     revision bigint NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    supplier_id uuid,
+    workplace boolean DEFAULT false NOT NULL,
+    set_by text DEFAULT 'seller'::text NOT NULL,
+    CONSTRAINT product_schedules_line_switch CHECK (((product_id IS NOT NULL) OR enabled)),
+    CONSTRAINT product_schedules_owner CHECK (((num_nonnulls(product_id, supplier_id) + (workplace)::integer) = 1)),
     CONSTRAINT product_schedules_revision_check CHECK ((revision >= 0)),
+    CONSTRAINT product_schedules_set_by CHECK (((set_by = 'seller'::text) OR ((set_by = 'counterparty'::text) AND (supplier_id IS NOT NULL)))),
     CONSTRAINT product_schedules_timezone_check CHECK ((timezone = 'Asia/Seoul'::text))
 );
 
@@ -7169,9 +7345,13 @@ CREATE TABLE public.purchase_orders (
     confirmed_at timestamp with time zone,
     mutation_revision bigint DEFAULT 0 NOT NULL,
     template_snapshot_id uuid,
+    slot_released boolean DEFAULT false NOT NULL,
+    advanced_from_at timestamp with time zone,
     CONSTRAINT batch_delivery_pair CHECK ((num_nonnulls(delivered_at, delivery_evidence_event_id, delivery_attempt_id) = ANY (ARRAY[0, 3]))),
+    CONSTRAINT purchase_orders_advanced CHECK ((isfinite(advanced_from_at) AND (advanced_from_at > scheduled_at))),
     CONSTRAINT purchase_orders_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT purchase_orders_sending_frozen CHECK (((state <> '전송중'::text) OR (frozen_at IS NOT NULL))),
+    CONSTRAINT purchase_orders_slot_released CHECK (((NOT slot_released) OR ((state = '취소됨'::text) AND (advanced_from_at IS NULL)))),
     CONSTRAINT purchase_orders_state_check CHECK ((state = ANY (ARRAY['차수열림'::text, '전송전확인'::text, '검토대기'::text, '전송중'::text, '사람확인대기'::text, '전달실패'::text, '전달됨'::text, '무응답'::text, '확인완료'::text, '취소됨'::text, '판매자발송대기'::text, '방확인대기'::text, '링크잠김'::text, '링크만료'::text]))),
     CONSTRAINT purchase_orders_template_revision_check CHECK ((template_revision >= 0)),
     CONSTRAINT purchase_orders_version_check CHECK ((version >= 0))
@@ -7269,8 +7449,10 @@ CREATE TABLE public.read_snapshot_dispatches (
     channel_snapshot text,
     earliest_dispatch_due_at timestamp with time zone,
     late_order_count integer,
+    urgent_again_at timestamp with time zone,
     CONSTRAINT read_snapshot_dispatch_deadline CHECK (((((late_order_count IS NULL) AND (earliest_dispatch_due_at IS NULL)) OR ((late_order_count = 0) AND ((earliest_dispatch_due_at IS NULL) OR (earliest_dispatch_due_at >= scheduled_at))) OR ((late_order_count > 0) AND (earliest_dispatch_due_at < scheduled_at))) IS TRUE)),
-    CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
+    CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0)))),
+    CONSTRAINT read_snapshot_dispatches_urgent_again CHECK (((urgent_again_at IS NULL) OR (isfinite(urgent_again_at) AND (late_order_count IS NOT NULL))))
 );
 
 ALTER TABLE ONLY public.read_snapshot_dispatches FORCE ROW LEVEL SECURITY;
@@ -7382,7 +7564,7 @@ END),
     CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unrelated'::text]))),
     CONSTRAINT read_snapshot_tasks_supplier CHECK (((supplier_id IS NULL) OR ((action_key = 'supplier_item_name_missing'::text) AND (target_kind = 'sale_option'::text)))),
     CONSTRAINT read_snapshot_tasks_target_key_check CHECK ((octet_length(target_key) = 32)),
-    CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text, 'product'::text, 'sale_option'::text])))
+    CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text, 'product'::text, 'sale_option'::text, 'supplier'::text])))
 );
 
 ALTER TABLE ONLY public.read_snapshot_tasks FORCE ROW LEVEL SECURITY;
@@ -7754,14 +7936,20 @@ ALTER TABLE ONLY public.schedule_default_slots FORCE ROW LEVEL SECURITY;
 CREATE TABLE public.schedule_occurrences (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     seller_id uuid NOT NULL,
-    schedule_id uuid NOT NULL,
-    slot_id uuid NOT NULL,
+    schedule_id uuid,
+    slot_id uuid,
     scheduled_at timestamp with time zone NOT NULL,
     collect_at timestamp with time zone NOT NULL,
     revision bigint NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT schedule_occurrences_check CHECK ((collect_at = (scheduled_at - '00:45:00'::interval))),
+    kind text DEFAULT 'dispatch'::text NOT NULL,
+    CONSTRAINT schedule_occurrences_kind CHECK ((isfinite(scheduled_at) AND
+CASE kind
+    WHEN 'dispatch'::text THEN ((num_nonnulls(schedule_id, slot_id) = 2) AND (collect_at = (scheduled_at - '00:45:00'::interval)))
+    WHEN 'daily_collect'::text THEN ((num_nonnulls(schedule_id, slot_id) = 0) AND (collect_at = scheduled_at) AND (((scheduled_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '09:00:00'::time without time zone))
+    ELSE false
+END)),
     CONSTRAINT schedule_occurrences_revision_check CHECK ((revision >= 0))
 );
 
@@ -7799,9 +7987,14 @@ CREATE TABLE public.schedule_slots (
     seller_id uuid NOT NULL,
     schedule_id uuid NOT NULL,
     local_time time without time zone NOT NULL,
-    day_rule text NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    weekdays smallint NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    retired_at timestamp with time zone,
+    CONSTRAINT schedule_slots_minute CHECK (((EXTRACT(second FROM local_time) = (0)::numeric) AND (local_time < '24:00:00'::time without time zone))),
+    CONSTRAINT schedule_slots_retired CHECK (isfinite(retired_at)),
+    CONSTRAINT schedule_slots_weekdays CHECK (((weekdays >= 1) AND (weekdays <= 127)))
 );
 
 ALTER TABLE ONLY public.schedule_slots FORCE ROW LEVEL SECURITY;
@@ -8024,6 +8217,61 @@ ALTER TABLE ONLY public.state_events FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: supplier_closed_day_targets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_closed_day_targets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    closed_day_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    scope text DEFAULT 'suppliers'::text NOT NULL,
+    retired_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT supplier_closed_day_targets_retired CHECK (isfinite(retired_at)),
+    CONSTRAINT supplier_closed_day_targets_scope CHECK ((scope = 'suppliers'::text))
+);
+
+ALTER TABLE ONLY public.supplier_closed_day_targets FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: supplier_closed_days; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_closed_days (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    name text,
+    scope text NOT NULL,
+    set_by text DEFAULT 'seller'::text NOT NULL,
+    day_rule text NOT NULL,
+    month_day smallint,
+    week_ordinal smallint,
+    weekday smallint,
+    starts_on date,
+    ends_on date,
+    retired_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT supplier_closed_days_name CHECK (((name = btrim(name)) AND ((length(name) >= 1) AND (length(name) <= 40)))),
+    CONSTRAINT supplier_closed_days_retired CHECK (isfinite(retired_at)),
+    CONSTRAINT supplier_closed_days_rule CHECK (
+CASE day_rule
+    WHEN 'month_day'::text THEN ((month_day IS NOT NULL) AND ((month_day >= 1) AND (month_day <= 31)) AND (num_nonnulls(week_ordinal, weekday, starts_on, ends_on) = 0))
+    WHEN 'month_last_day'::text THEN (num_nonnulls(month_day, week_ordinal, weekday, starts_on, ends_on) = 0)
+    WHEN 'month_weekday'::text THEN ((num_nonnulls(week_ordinal, weekday) = 2) AND (week_ordinal = ANY (ARRAY[1, 2, 3, 4, '-1'::integer])) AND ((weekday >= 1) AND (weekday <= 7)) AND (num_nonnulls(month_day, starts_on, ends_on) = 0))
+    WHEN 'dates'::text THEN ((num_nonnulls(starts_on, ends_on) = 2) AND isfinite(starts_on) AND isfinite(ends_on) AND (ends_on >= starts_on) AND (num_nonnulls(month_day, week_ordinal, weekday) = 0))
+    ELSE false
+END),
+    CONSTRAINT supplier_closed_days_scope CHECK ((scope = ANY (ARRAY['workplace'::text, 'all_suppliers'::text, 'suppliers'::text]))),
+    CONSTRAINT supplier_closed_days_set_by CHECK (((set_by = 'seller'::text) OR ((set_by = 'counterparty'::text) AND (scope = 'suppliers'::text) AND (name IS NULL))))
+);
+
+ALTER TABLE ONLY public.supplier_closed_days FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: supplier_connections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8067,6 +8315,76 @@ CREATE TABLE public.supplier_contacts (
 );
 
 ALTER TABLE ONLY public.supplier_contacts FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: suppliers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.suppliers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    contact_ref text NOT NULL,
+    delivery_channel text NOT NULL,
+    send_mode text NOT NULL,
+    mode_enabled_at timestamp with time zone,
+    confirmed_batch_count integer DEFAULT 0 NOT NULL,
+    confirmation_due_rule text NOT NULL,
+    template_asset_id uuid,
+    last_room_fingerprint text,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    confirmation_due_minutes integer,
+    mutation_revision bigint DEFAULT 0 NOT NULL,
+    current_template_version_id uuid,
+    CONSTRAINT suppliers_confirmation_due_minutes_check CHECK (((confirmation_due_minutes >= 30) AND (confirmation_due_minutes <= 1440))),
+    CONSTRAINT suppliers_confirmed_batch_count_check CHECK ((confirmed_batch_count >= 0)),
+    CONSTRAINT suppliers_kind_check CHECK ((kind = ANY (ARRAY['supplier'::text, 'self'::text, '3pl'::text]))),
+    CONSTRAINT suppliers_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
+);
+
+ALTER TABLE ONLY public.suppliers FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: supplier_dispatch_sources; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.supplier_dispatch_sources WITH (security_invoker='true') AS
+ SELECT s.seller_id,
+    s.id AS supplier_id,
+        CASE
+            WHEN (s.kind = 'self'::text) THEN 'workplace'::text
+            ELSE COALESCE(h.set_by, 'seller'::text)
+        END AS source,
+        CASE
+            WHEN (s.kind = 'self'::text) THEN w.id
+            ELSE h.id
+        END AS schedule_id
+   FROM ((public.suppliers s
+     LEFT JOIN public.product_schedules h ON (((h.seller_id = s.seller_id) AND (h.supplier_id = s.id))))
+     LEFT JOIN public.product_schedules w ON (((w.seller_id = s.seller_id) AND w.workplace)));
+
+
+--
+-- Name: supplier_dispatch_closed_days; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.supplier_dispatch_closed_days WITH (security_invoker='true') AS
+ SELECT d.seller_id,
+    d.supplier_id,
+    c.id AS closed_day_id
+   FROM (public.supplier_dispatch_sources d
+     JOIN public.supplier_closed_days c ON (((c.seller_id = d.seller_id) AND (c.retired_at IS NULL) AND
+        CASE c.scope
+            WHEN 'workplace'::text THEN (d.source = 'workplace'::text)
+            WHEN 'all_suppliers'::text THEN (d.source = 'seller'::text)
+            ELSE ((d.source = c.set_by) AND (EXISTS ( SELECT 1
+               FROM public.supplier_closed_day_targets t
+              WHERE ((t.seller_id = c.seller_id) AND (t.closed_day_id = c.id) AND (t.supplier_id = d.supplier_id) AND (t.retired_at IS NULL)))))
+        END)));
 
 
 --
@@ -8123,37 +8441,6 @@ CREATE TABLE public.supplier_template_versions (
 );
 
 ALTER TABLE ONLY public.supplier_template_versions FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: suppliers; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.suppliers (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    seller_id uuid NOT NULL,
-    name text NOT NULL,
-    kind text NOT NULL,
-    contact_ref text NOT NULL,
-    delivery_channel text NOT NULL,
-    send_mode text NOT NULL,
-    mode_enabled_at timestamp with time zone,
-    confirmed_batch_count integer DEFAULT 0 NOT NULL,
-    confirmation_due_rule text NOT NULL,
-    template_asset_id uuid,
-    last_room_fingerprint text,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    confirmation_due_minutes integer,
-    mutation_revision bigint DEFAULT 0 NOT NULL,
-    current_template_version_id uuid,
-    CONSTRAINT suppliers_confirmation_due_minutes_check CHECK (((confirmation_due_minutes >= 30) AND (confirmation_due_minutes <= 1440))),
-    CONSTRAINT suppliers_confirmed_batch_count_check CHECK ((confirmed_batch_count >= 0)),
-    CONSTRAINT suppliers_kind_check CHECK ((kind = ANY (ARRAY['supplier'::text, 'self'::text, '3pl'::text]))),
-    CONSTRAINT suppliers_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint)))
-);
-
-ALTER TABLE ONLY public.suppliers FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -10106,14 +10393,6 @@ ALTER TABLE ONLY public.purchase_orders
 
 
 --
--- Name: purchase_orders purchase_orders_seller_id_supplier_id_scheduled_at_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.purchase_orders
-    ADD CONSTRAINT purchase_orders_seller_id_supplier_id_scheduled_at_key UNIQUE (seller_id, supplier_id, scheduled_at);
-
-
---
 -- Name: read_snapshot_connection_rows read_snapshot_connection_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10706,14 +10985,6 @@ ALTER TABLE ONLY public.schedule_slots
 
 
 --
--- Name: schedule_slots schedule_slots_seller_id_schedule_id_local_time_day_rule_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.schedule_slots
-    ADD CONSTRAINT schedule_slots_seller_id_schedule_id_local_time_day_rule_key UNIQUE (seller_id, schedule_id, local_time, day_rule);
-
-
---
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10951,6 +11222,46 @@ ALTER TABLE ONLY public.state_events
 
 ALTER TABLE ONLY public.state_events
     ADD CONSTRAINT state_events_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: supplier_closed_day_targets supplier_closed_day_targets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_day_targets
+    ADD CONSTRAINT supplier_closed_day_targets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_closed_day_targets supplier_closed_day_targets_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_day_targets
+    ADD CONSTRAINT supplier_closed_day_targets_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: supplier_closed_days supplier_closed_days_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_days
+    ADD CONSTRAINT supplier_closed_days_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_closed_days supplier_closed_days_seller_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_days
+    ADD CONSTRAINT supplier_closed_days_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: supplier_closed_days supplier_closed_days_seller_id_id_scope_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_days
+    ADD CONSTRAINT supplier_closed_days_seller_id_id_scope_key UNIQUE (seller_id, id, scope);
 
 
 --
@@ -12664,6 +12975,27 @@ CREATE UNIQUE INDEX preview_template_one_file ON public.batch_preview_assets USI
 
 
 --
+-- Name: product_schedules_supplier_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX product_schedules_supplier_once ON public.product_schedules USING btree (seller_id, supplier_id) WHERE (supplier_id IS NOT NULL);
+
+
+--
+-- Name: product_schedules_workplace_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX product_schedules_workplace_once ON public.product_schedules USING btree (seller_id) WHERE workplace;
+
+
+--
+-- Name: purchase_orders_slot_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX purchase_orders_slot_once ON public.purchase_orders USING btree (seller_id, supplier_id, scheduled_at) WHERE (NOT slot_released);
+
+
+--
 -- Name: q01_products; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -13112,10 +13444,24 @@ CREATE INDEX schedule_default_slots_seller_id_idx ON public.schedule_default_slo
 
 
 --
+-- Name: schedule_occurrences_daily_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX schedule_occurrences_daily_once ON public.schedule_occurrences USING btree (seller_id, scheduled_at) WHERE (kind = 'daily_collect'::text);
+
+
+--
 -- Name: schedule_settings_seller_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX schedule_settings_seller_id_idx ON public.schedule_settings USING btree (seller_id);
+
+
+--
+-- Name: schedule_slots_line_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX schedule_slots_line_once ON public.schedule_slots USING btree (seller_id, schedule_id, local_time, weekdays) WHERE (retired_at IS NULL);
 
 
 --
@@ -13151,6 +13497,34 @@ CREATE UNIQUE INDEX state_event_version_once ON public.state_events USING btree 
 --
 
 CREATE INDEX state_events_home_away ON public.state_events USING btree (seller_id, transition_id, occurred_at) WHERE (transition_id = ANY (ARRAY['TRN-ORD-08'::text, 'TRN-ORD-24'::text, 'TRN-ORD-27'::text]));
+
+
+--
+-- Name: supplier_closed_day_targets_by_day; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supplier_closed_day_targets_by_day ON public.supplier_closed_day_targets USING btree (seller_id, closed_day_id);
+
+
+--
+-- Name: supplier_closed_day_targets_by_supplier; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supplier_closed_day_targets_by_supplier ON public.supplier_closed_day_targets USING btree (seller_id, supplier_id);
+
+
+--
+-- Name: supplier_closed_day_targets_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX supplier_closed_day_targets_once ON public.supplier_closed_day_targets USING btree (seller_id, closed_day_id, supplier_id) WHERE (retired_at IS NULL);
+
+
+--
+-- Name: supplier_closed_days_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supplier_closed_days_active ON public.supplier_closed_days USING btree (seller_id) WHERE (retired_at IS NULL);
 
 
 --
@@ -13214,6 +13588,41 @@ CREATE INDEX upload_template_snapshot_fk ON public.job_input_snapshots USING btr
 --
 
 CREATE INDEX user_closure_fk ON public.users USING btree (id, first_effective_closure_request_id);
+
+
+--
+-- Name: suppliers a_dispatch_calendar; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_dispatch_calendar BEFORE INSERT OR UPDATE OF kind ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.so_supplier_calendar_lock();
+
+
+--
+-- Name: product_schedules a_dispatch_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_dispatch_owner BEFORE INSERT OR UPDATE ON public.product_schedules FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_owner_guard();
+
+
+--
+-- Name: schedule_slots a_dispatch_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_dispatch_owner BEFORE INSERT OR UPDATE ON public.schedule_slots FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_owner_guard();
+
+
+--
+-- Name: supplier_closed_day_targets a_dispatch_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_dispatch_owner BEFORE INSERT OR UPDATE ON public.supplier_closed_day_targets FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_owner_guard();
+
+
+--
+-- Name: supplier_closed_days a_dispatch_owner; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a_dispatch_owner BEFORE INSERT OR UPDATE ON public.supplier_closed_days FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_owner_guard();
 
 
 --
@@ -13707,6 +14116,69 @@ CREATE TRIGGER device_state BEFORE UPDATE ON public.runner_devices FOR EACH ROW 
 
 
 --
+-- Name: product_schedules dispatch_registered; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT OR UPDATE ON public.product_schedules DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_registered_guard();
+
+
+--
+-- Name: schedule_slots dispatch_registered; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT OR UPDATE ON public.schedule_slots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_registered_guard();
+
+
+--
+-- Name: supplier_closed_day_targets dispatch_registered; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT ON public.supplier_closed_day_targets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_registered_guard();
+
+
+--
+-- Name: supplier_closed_days dispatch_registered; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER dispatch_registered AFTER INSERT ON public.supplier_closed_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.scope = 'workplace'::text)) EXECUTE FUNCTION public.so_dispatch_registered_guard();
+
+
+--
+-- Name: supplier_closed_days dispatch_registered_set_by; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER dispatch_registered_set_by AFTER UPDATE ON public.supplier_closed_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.set_by <> old.set_by)) EXECUTE FUNCTION public.so_dispatch_registered_guard();
+
+
+--
+-- Name: purchase_orders dispatch_slot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER dispatch_slot BEFORE INSERT OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_dispatch_slot_guard();
+
+
+--
+-- Name: state_events dispatch_slot; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER dispatch_slot AFTER INSERT ON public.state_events FOR EACH ROW WHEN ((new.transition_id = 'TRN-PO-41'::text)) EXECUTE FUNCTION public.so_dispatch_slot_guard();
+
+
+--
+-- Name: order_items dispatch_wait_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER dispatch_wait_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN ((new.dispatch_wait_chosen_at IS NOT NULL)) EXECUTE FUNCTION public.so_dispatch_wait_guard();
+
+
+--
+-- Name: order_items dispatch_wait_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER dispatch_wait_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.dispatch_wait_chosen_at IS NOT NULL) AND (new.dispatch_wait_chosen_at IS DISTINCT FROM old.dispatch_wait_chosen_at))) EXECUTE FUNCTION public.so_dispatch_wait_guard();
+
+
+--
 -- Name: exceptions exception_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13815,7 +14287,7 @@ CREATE TRIGGER handoff_file_write BEFORE INSERT OR DELETE OR UPDATE ON public.ba
 -- Name: state_events handoff_left_empty; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER handoff_left_empty AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-05'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text]))) EXECUTE FUNCTION public.so_closed_batch_guard();
+CREATE CONSTRAINT TRIGGER handoff_left_empty AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-05'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text, 'TRN-PO-41'::text]))) EXECUTE FUNCTION public.so_closed_batch_guard();
 
 
 --
@@ -14519,6 +14991,13 @@ CREATE TRIGGER signup_receipt_snapshot BEFORE INSERT OR UPDATE ON public.signup_
 
 
 --
+-- Name: purchase_orders slot_release; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER slot_release AFTER UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.slot_released AND (NOT old.slot_released))) EXECUTE FUNCTION public.so_slot_release_guard();
+
+
+--
 -- Name: job_input_snapshots snapshot_enqueue_identity; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14729,6 +15208,20 @@ CREATE TRIGGER user_consent_events_immutable BEFORE DELETE OR UPDATE ON public.u
 
 
 --
+-- Name: schedule_slots workplace_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER workplace_revision AFTER INSERT OR UPDATE ON public.schedule_slots FOR EACH ROW EXECUTE FUNCTION public.so_workplace_revision();
+
+
+--
+-- Name: supplier_closed_days workplace_revision; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER workplace_revision AFTER INSERT OR UPDATE ON public.supplier_closed_days FOR EACH ROW EXECUTE FUNCTION public.so_workplace_revision();
+
+
+--
 -- Name: file_assets z_file_inspection; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14879,7 +15372,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.p
 -- Name: product_schedules z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.product_schedules FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('enabled,timezone,product_id');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.product_schedules FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('enabled,timezone,product_id,supplier_id,workplace,set_by');
 
 
 --
@@ -14928,7 +15421,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.s
 -- Name: schedule_slots z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.schedule_slots FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('schedule_id,local_time,day_rule');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.schedule_slots FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('schedule_id,local_time,weekdays,enabled,retired_at');
 
 
 --
@@ -14943,6 +15436,20 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.s
 --
 
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.skus FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('name,supplier_id,supplier_item_code,code');
+
+
+--
+-- Name: supplier_closed_day_targets z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE ON public.supplier_closed_day_targets FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,retired_at');
+
+
+--
+-- Name: supplier_closed_days z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR UPDATE ON public.supplier_closed_days FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('name,scope,set_by,day_rule,month_day,week_ordinal,weekday,starts_on,ends_on,retired_at');
 
 
 --
@@ -18106,6 +18613,14 @@ ALTER TABLE ONLY public.batch_preview_assets
 
 
 --
+-- Name: product_schedules product_schedules_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_schedules
+    ADD CONSTRAINT product_schedules_supplier FOREIGN KEY (seller_id, supplier_id) REFERENCES public.suppliers(seller_id, id) ON DELETE RESTRICT;
+
+
+--
 -- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_representative_lis_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18431,6 +18946,38 @@ ALTER TABLE ONLY public.seller_sessions
 
 ALTER TABLE ONLY public.signup_command_receipts
     ADD CONSTRAINT signup_command_receipts_policy_snapshot_id_fkey FOREIGN KEY (policy_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
+
+
+--
+-- Name: supplier_closed_day_targets supplier_closed_day_targets_day; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_day_targets
+    ADD CONSTRAINT supplier_closed_day_targets_day FOREIGN KEY (seller_id, closed_day_id, scope) REFERENCES public.supplier_closed_days(seller_id, id, scope) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_closed_day_targets supplier_closed_day_targets_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_day_targets
+    ADD CONSTRAINT supplier_closed_day_targets_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: supplier_closed_day_targets supplier_closed_day_targets_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_day_targets
+    ADD CONSTRAINT supplier_closed_day_targets_supplier FOREIGN KEY (seller_id, supplier_id) REFERENCES public.suppliers(seller_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_closed_days supplier_closed_days_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_closed_days
+    ADD CONSTRAINT supplier_closed_days_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -19631,6 +20178,20 @@ CREATE POLICY migration_owner ON public.state_events TO sellerorder_owner USING 
 
 
 --
+-- Name: supplier_closed_day_targets migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.supplier_closed_day_targets TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: supplier_closed_days migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.supplier_closed_days TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: supplier_connections migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -20019,6 +20580,18 @@ ALTER TABLE public.skus ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.state_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: supplier_closed_day_targets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.supplier_closed_day_targets ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: supplier_closed_days; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.supplier_closed_days ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: supplier_connections; Type: ROW SECURITY; Schema: public; Owner: -
@@ -20685,6 +21258,20 @@ CREATE POLICY tenant_scope ON public.state_events TO sellerorder_app USING ((sel
 
 
 --
+-- Name: supplier_closed_day_targets tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.supplier_closed_day_targets TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: supplier_closed_days tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.supplier_closed_days TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: supplier_connections tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -20847,4 +21434,10 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224080000'),
     ('20261224090000'),
     ('20261224100000'),
-    ('20261224110000');
+    ('20261224110000'),
+    ('20261224120000'),
+    ('20261224120100'),
+    ('20261224121000'),
+    ('20261224121100'),
+    ('20261224122000'),
+    ('20261224123000');

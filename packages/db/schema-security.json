@@ -115,6 +115,30 @@
     {
       "file": "20261224110000_snapshot_remaining.sql",
       "sha256": "c47505ce36a909f0cea10d6df4d18e6d4c3bc494f880a8d26ea3b74104bf453f"
+    },
+    {
+      "file": "20261224120000_dispatch_schedule.sql",
+      "sha256": "6a2a462f9627f9f09da886ce56f2b083783e6a01cdb6f2a7be92fce389ecaddf"
+    },
+    {
+      "file": "20261224120100_supplier_closed_days.sql",
+      "sha256": "5cb5dde2177878e44ae43b9909a950f6d20e60368761a452eb92e2e6a113f2b5"
+    },
+    {
+      "file": "20261224121000_dispatch_slot_columns.sql",
+      "sha256": "7cbb488d0e8fa51ef0a2555be00d91b1f5b9f18f8a12de5bce800268b6548a8d"
+    },
+    {
+      "file": "20261224121100_dispatch_slot_validate.sql",
+      "sha256": "f28975a7851101ae716169f8921aa955ba1d15454a0a2414abab0d4a212bdbcb"
+    },
+    {
+      "file": "20261224122000_dispatch_slot.sql",
+      "sha256": "a22ebc690daa2c9fad0ef6b24a60ef495fcc748d6a77529ff76bd020dc04700d"
+    },
+    {
+      "file": "20261224123000_dispatch_tasks.sql",
+      "sha256": "0f77b78984898f1697eba18343cfd4b0311128ebae15fb2d5bf9cae4f8ec413e"
     }
   ],
   "schema": [
@@ -1233,6 +1257,26 @@
       ]
     },
     {
+      "relname": "supplier_closed_day_targets",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "supplier_closed_days",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
       "relname": "supplier_connections",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
@@ -1249,6 +1293,26 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_connector=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "supplier_dispatch_closed_days",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "supplier_dispatch_sources",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": false,
+      "relforcerowsecurity": false,
+      "acl": [
+        "sellerorder_app=r/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -1798,6 +1862,13 @@
       "acl": [
         "sellerorder_app=r/sellerorder_owner"
       ]
+    },
+    {
+      "relname": "supplier_closed_day_targets",
+      "attname": "retired_at",
+      "acl": [
+        "sellerorder_app=w/sellerorder_owner"
+      ]
     }
   ],
   "functions": [
@@ -2231,6 +2302,38 @@
       ]
     },
     {
+      "proname": "so_dispatch_owner_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_dispatch_registered_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_dispatch_slot_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_dispatch_wait_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_event_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2602,6 +2705,15 @@
       "acl": [
         "sellerorder_app=X/sellerorder_owner",
         "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_lock_dispatch_calendar",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -3158,6 +3270,14 @@
       ]
     },
     {
+      "proname": "so_slot_release_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_snapshot_enqueue_identity",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3204,6 +3324,14 @@
     },
     {
       "proname": "so_stop_collection_basis",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_supplier_calendar_lock",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
@@ -3426,6 +3554,14 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_workplace_revision",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
