@@ -475,7 +475,8 @@ export interface FileAssetsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   retention_fixed_at: Date | null;
-  inspection_error_catalog_ref: string | null;
+  inspection_error_catalog_ref: "file-inspection-v1" | "file-inspection-v2" | null;
+  preview_object_key: string | null;
 }
 
 export interface FileInspectionErrorsTable {
@@ -483,7 +484,7 @@ export interface FileInspectionErrorsTable {
   seller_id: string;
   asset_id: string;
   position: number;
-  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS";
+  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS" | "INSPECTION_IMAGE_TOO_LARGE";
   path: string;
 }
 
@@ -1525,6 +1526,16 @@ export interface ScheduleSlotsTable {
   updated_at: Generated<Date>;
 }
 
+export interface SellerHomeVisitsTable {
+  seller_id: string;
+  last_opened_at: Date;
+  period_start_at: Date | null;
+  period_end_at: Date | null;
+  sent_day_counts: number[] | null;
+  shipped_day_counts: number[] | null;
+  confirmed_at: Date | null;
+}
+
 export interface SellerSessionsTable {
   id: Generated<string>;
   user_id: string;
@@ -1884,6 +1895,7 @@ export interface Database {
   schedule_occurrences: ScheduleOccurrencesTable;
   schedule_settings: ScheduleSettingsTable;
   schedule_slots: ScheduleSlotsTable;
+  seller_home_visits: SellerHomeVisitsTable;
   seller_sessions: SellerSessionsTable;
   sellers: SellersTable;
   share_attempts: ShareAttemptsTable;

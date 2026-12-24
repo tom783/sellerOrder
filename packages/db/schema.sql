@@ -1237,6 +1237,8 @@ BEGIN
  IF n<>last THEN RAISE EXCEPTION '파일 검사 오류 순서가 1부터 이어지지 않음' USING ERRCODE='23514'; END IF;
  IF (n>0) IS DISTINCT FROM (f.inspection_error_catalog_ref IS NOT NULL AND f.inspection_state='거절됨') THEN
   RAISE EXCEPTION '파일 검사 상태와 오류 불일치' USING ERRCODE='23514'; END IF;
+ IF f.inspection_error_catalog_ref='file-inspection-v1' AND EXISTS(SELECT 1 FROM public.file_inspection_errors WHERE seller_id=f.seller_id AND asset_id=f.id AND code='INSPECTION_IMAGE_TOO_LARGE') THEN
+  RAISE EXCEPTION '검사 목록에 없는 코드' USING ERRCODE='23514',CONSTRAINT='file_inspection_catalog_code'; END IF;
  RETURN NULL;
 END $$;
 
@@ -1271,10 +1273,21 @@ CREATE FUNCTION public.so_file_inspection_guard() RETURNS trigger
 BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.inspection_error_catalog_ref IS NOT NULL THEN RAISE EXCEPTION '검사 결과를 갖춘 파일 등록 금지' USING ERRCODE='23514'; END IF;
+  IF NEW.preview_object_key IS NOT NULL THEN RAISE EXCEPTION '미리보기를 갖춘 파일 등록 금지' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
  IF (NEW.id,NEW.seller_id,NEW.purpose,NEW.created_at) IS DISTINCT FROM (OLD.id,OLD.seller_id,OLD.purpose,OLD.created_at) THEN
   RAISE EXCEPTION '파일의 판매자·용도·등록 시각 변경 금지' USING ERRCODE='23514'; END IF;
+ -- 미리보기 참조는 검사 중에 한 번 적고, 객체 삭제를 확인한 정리에서 한 번 비운다. 다른 값의 변경과 섞지 않는다.
+ IF NEW.preview_object_key IS DISTINCT FROM OLD.preview_object_key THEN
+  IF (NEW.object_key,NEW.local_temp_ref,NEW.content_hash,NEW.inspection_state,NEW.inspection_error_catalog_ref,NEW.verified_media_type,NEW.verified_byte_size,NEW.checked_at,NEW.deleted_at,NEW.retention_fixed_at,NEW.delete_due_at)
+   IS NOT DISTINCT FROM (OLD.object_key,OLD.local_temp_ref,OLD.content_hash,OLD.inspection_state,OLD.inspection_error_catalog_ref,OLD.verified_media_type,OLD.verified_byte_size,OLD.checked_at,OLD.deleted_at,OLD.retention_fixed_at,OLD.delete_due_at)
+   AND (OLD.preview_object_key IS NULL AND OLD.inspection_state='검사중' AND OLD.checked_at IS NULL AND OLD.deleted_at IS NULL AND OLD.retention_fixed_at IS NULL
+    OR NEW.preview_object_key IS NULL AND OLD.retention_fixed_at IS NOT NULL
+     AND EXISTS(SELECT 1 FROM public.retention_steps s WHERE s.seller_id=OLD.seller_id AND s.target_kind='asset' AND s.target_id=OLD.id AND s.stage='object' AND s.basis_at=OLD.delete_due_at AND s.state<>'completed'))
+  THEN RETURN NEW; END IF;
+  RAISE EXCEPTION '미리보기 참조 변경 금지' USING ERRCODE='23514';
+ END IF;
  IF (NEW.object_key,NEW.local_temp_ref,NEW.content_hash,NEW.inspection_state,NEW.inspection_error_catalog_ref,NEW.verified_media_type,NEW.verified_byte_size,NEW.checked_at)
   IS NOT DISTINCT FROM (OLD.object_key,OLD.local_temp_ref,OLD.content_hash,OLD.inspection_state,OLD.inspection_error_catalog_ref,OLD.verified_media_type,OLD.verified_byte_size,OLD.checked_at) THEN RETURN NEW; END IF;
  -- 원본 삭제를 확인한 정리. 아직 끝나지 않은 객체 단계가 있는 파일만 참조와 상세를 비운다.
@@ -1288,6 +1301,19 @@ BEGIN
  IF OLD.inspection_state<>'검사중' OR OLD.checked_at IS NOT NULL OR OLD.deleted_at IS NOT NULL OR NEW.inspection_error_catalog_ref IS NULL THEN
   RAISE EXCEPTION '파일 검사 결과 변경 금지' USING ERRCODE='23514'; END IF;
  RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_file_preview_delete_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_file_preview_delete_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ RAISE EXCEPTION '미리보기 삭제를 확인하지 않은 파일 행 삭제 금지' USING ERRCODE='55000',CONSTRAINT='file_preview_undeleted';
 END $$;
 
 
@@ -1316,6 +1342,28 @@ CREATE FUNCTION public.so_file_retention_write_guard() RETURNS trigger
     (TG_OP='INSERT' OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at) THEN
     RAISE EXCEPTION '객체 완료는 제한 확인 경로 필요' USING ERRCODE='42501'; END IF;
   RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_finish_asset_preview_purge(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_finish_asset_preview_purge(p_step uuid, p_preview_object_key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=public.so_retention_context(); r public.retention_steps; f public.file_assets;
+BEGIN
+ SELECT * INTO r FROM public.retention_steps WHERE seller_id=s AND id=p_step AND stage='object' FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '판매자 객체 단계 없음' USING ERRCODE='42501'; END IF;
+ IF r.state='completed' THEN RETURN; END IF;
+ SELECT * INTO f FROM public.file_assets WHERE seller_id=s AND id=r.target_id AND retention_fixed_at IS NOT NULL AND delete_due_at=r.basis_at FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '객체 단계의 DB PII 완료 세대 불일치' USING ERRCODE='55000'; END IF;
+ IF f.preview_object_key IS NULL THEN RETURN; END IF; -- 응답을 잃은 확인의 재요청
+ IF f.preview_object_key IS DISTINCT FROM p_preview_object_key THEN
+  RAISE EXCEPTION '지운 객체와 미리보기 참조 불일치' USING ERRCODE='23514',CONSTRAINT='file_preview_conflict'; END IF;
+ UPDATE public.file_assets SET preview_object_key=NULL,updated_at=clock_timestamp() WHERE seller_id=s AND id=f.id;
 END $$;
 
 
@@ -3195,6 +3243,29 @@ BEGIN
   END LOOP;
   RETURN NULL;
 END $_$;
+
+
+--
+-- Name: so_reserve_file_preview(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_reserve_file_preview(p_file uuid, p_preview_object_key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=public.so_seller_id(); f public.file_assets; due timestamptz;
+BEGIN
+ IF p_preview_object_key IS NULL THEN RAISE EXCEPTION '미리보기 참조 필요' USING ERRCODE='23514',CONSTRAINT='file_preview_key'; END IF;
+ SELECT * INTO f FROM public.file_assets WHERE seller_id=s AND id=p_file FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION '판매자 파일 없음' USING ERRCODE='42501'; END IF;
+ -- 기한 식은 so_complete_file_inspection과 같다. 정리가 시작된 파일에 새 객체를 만들지 않는다.
+ due:=CASE WHEN f.retention_fixed_at IS NOT NULL THEN f.delete_due_at WHEN public.so_asset_has_targets(f.id) THEN public.so_asset_retention_due(f.id) ELSE f.delete_due_at END;
+ IF f.deleted_at IS NOT NULL OR due<=clock_timestamp() THEN RAISE EXCEPTION '만료되거나 삭제된 파일' USING ERRCODE='55000',CONSTRAINT='file_inspection_closed'; END IF;
+ IF f.preview_object_key=p_preview_object_key THEN RETURN; END IF;
+ IF f.preview_object_key IS NOT NULL THEN RAISE EXCEPTION '이미 다른 미리보기 참조가 있음' USING ERRCODE='23514',CONSTRAINT='file_preview_conflict'; END IF;
+ IF f.inspection_state<>'검사중' OR f.checked_at IS NOT NULL THEN RAISE EXCEPTION '검사 중이 아닌 파일' USING ERRCODE='55000',CONSTRAINT='file_inspection_closed'; END IF;
+ UPDATE public.file_assets SET preview_object_key=p_preview_object_key,updated_at=clock_timestamp() WHERE seller_id=s AND id=f.id;
+END $$;
 
 
 --
@@ -5416,10 +5487,14 @@ CREATE TABLE public.file_assets (
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     retention_fixed_at timestamp with time zone,
     inspection_error_catalog_ref text,
+    preview_object_key text,
     CONSTRAINT file_assets_check CHECK (((inspection_state <> '사용가능'::text) OR ((num_nonnulls(object_key, local_temp_ref) > 0) AND (verified_media_type IS NOT NULL) AND (verified_byte_size IS NOT NULL) AND (checked_at IS NOT NULL)))),
     CONSTRAINT file_assets_verified_byte_size_check CHECK ((verified_byte_size >= 0)),
-    CONSTRAINT file_inspection_catalog CHECK ((inspection_error_catalog_ref = 'file-inspection-v1'::text)),
+    CONSTRAINT file_inspection_catalog CHECK ((inspection_error_catalog_ref = ANY (ARRAY['file-inspection-v1'::text, 'file-inspection-v2'::text]))),
     CONSTRAINT file_inspection_completed CHECK (((inspection_error_catalog_ref IS NULL) OR ((checked_at IS NOT NULL) AND (inspection_state = ANY (ARRAY['사용가능'::text, '거절됨'::text]))))),
+    CONSTRAINT file_preview_key CHECK (((preview_object_key IS NULL) OR ((POSITION(((id)::text) IN (preview_object_key)) > 0) AND (preview_object_key = btrim(preview_object_key)) AND (octet_length(preview_object_key) <= 1024) AND (preview_object_key IS DISTINCT FROM object_key)))),
+    CONSTRAINT file_preview_purpose CHECK (((preview_object_key IS NULL) OR (purpose = 'inspection_photo'::text))),
+    CONSTRAINT file_preview_undeleted CHECK (((preview_object_key IS NULL) OR (deleted_at IS NULL))),
     CONSTRAINT file_retention_fixed_clock CHECK (((retention_fixed_at IS NULL) OR ((delete_due_at IS NOT NULL) AND (retention_fixed_at >= delete_due_at))))
 );
 
@@ -5437,9 +5512,10 @@ CREATE TABLE public.file_inspection_errors (
     "position" integer NOT NULL,
     code text NOT NULL,
     path text NOT NULL,
-    CONSTRAINT file_inspection_error_code CHECK ((code = ANY (ARRAY['INSPECTION_CONTENT_TYPE_UNSUPPORTED'::text, 'INSPECTION_UNREADABLE'::text, 'INSPECTION_EXPANDED_LIMIT'::text, 'INSPECTION_MACRO'::text, 'INSPECTION_FORMULA'::text, 'INSPECTION_UNSAFE'::text, 'INSPECTION_IMAGE_METADATA'::text, 'INSPECTION_MORE_ERRORS'::text]))),
+    CONSTRAINT file_inspection_error_code CHECK ((code = ANY (ARRAY['INSPECTION_CONTENT_TYPE_UNSUPPORTED'::text, 'INSPECTION_UNREADABLE'::text, 'INSPECTION_EXPANDED_LIMIT'::text, 'INSPECTION_MACRO'::text, 'INSPECTION_FORMULA'::text, 'INSPECTION_UNSAFE'::text, 'INSPECTION_IMAGE_METADATA'::text, 'INSPECTION_MORE_ERRORS'::text, 'INSPECTION_IMAGE_TOO_LARGE'::text]))),
     CONSTRAINT file_inspection_error_path CHECK (((char_length(path) <= 200) AND (path ~ '^/file(/sheets/[1-9][0-9]*/rows/[1-9][0-9]*(/columns/[1-9][0-9]*)?)?$'::text))),
     CONSTRAINT file_inspection_errors_position_check CHECK ((("position" >= 1) AND ("position" <= 100))),
+    CONSTRAINT file_inspection_image_too_large CHECK (((code <> 'INSPECTION_IMAGE_TOO_LARGE'::text) OR (path = '/file'::text))),
     CONSTRAINT file_inspection_more_errors CHECK (((code <> 'INSPECTION_MORE_ERRORS'::text) OR (("position" = 100) AND (path = '/file'::text))))
 );
 
@@ -7146,6 +7222,28 @@ ALTER TABLE ONLY public.schedule_slots FORCE ROW LEVEL SECURITY;
 CREATE TABLE public.schema_migrations (
     version character varying NOT NULL
 );
+
+
+--
+-- Name: seller_home_visits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.seller_home_visits (
+    seller_id uuid NOT NULL,
+    last_opened_at timestamp with time zone NOT NULL,
+    period_start_at timestamp with time zone,
+    period_end_at timestamp with time zone,
+    sent_day_counts integer[],
+    shipped_day_counts integer[],
+    confirmed_at timestamp with time zone,
+    CONSTRAINT home_visit_confirmed CHECK (((confirmed_at IS NULL) OR (((sent_day_counts IS NOT NULL) AND (((confirmed_at AT TIME ZONE 'Asia/Seoul'::text))::date = ((period_end_at AT TIME ZONE 'Asia/Seoul'::text))::date)) IS TRUE))),
+    CONSTRAINT home_visit_counted CHECK (((num_nonnulls(sent_day_counts, shipped_day_counts) = 0) OR ((num_nonnulls(sent_day_counts, shipped_day_counts) = 2) AND (period_end_at IS NOT NULL)))),
+    CONSTRAINT home_visit_period CHECK (((num_nonnulls(period_start_at, period_end_at) = 0) OR ((num_nonnulls(period_start_at, period_end_at) = 2) AND ((((period_end_at AT TIME ZONE 'Asia/Seoul'::text))::date - ((period_start_at AT TIME ZONE 'Asia/Seoul'::text))::date) >= 2) AND (period_end_at <= last_opened_at)))),
+    CONSTRAINT home_visit_sent_days CHECK (((sent_day_counts IS NULL) OR (((array_ndims(sent_day_counts) = 1) AND (array_lower(sent_day_counts, 1) = 1) AND (cardinality(sent_day_counts) = 8) AND (array_position(sent_day_counts, NULL::integer) IS NULL) AND (0 <= ALL (sent_day_counts))) IS TRUE))),
+    CONSTRAINT home_visit_shipped_days CHECK (((shipped_day_counts IS NULL) OR (((array_ndims(shipped_day_counts) = 1) AND (array_lower(shipped_day_counts, 1) = 1) AND (cardinality(shipped_day_counts) = 8) AND (array_position(shipped_day_counts, NULL::integer) IS NULL) AND (0 <= ALL (shipped_day_counts))) IS TRUE)))
+);
+
+ALTER TABLE ONLY public.seller_home_visits FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -9960,6 +10058,14 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: seller_home_visits seller_home_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_home_visits
+    ADD CONSTRAINT seller_home_visits_pkey PRIMARY KEY (seller_id);
+
+
+--
 -- Name: seller_sessions seller_sessions_local_identity_verification_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12328,6 +12434,13 @@ CREATE UNIQUE INDEX state_event_version_once ON public.state_events USING btree 
 
 
 --
+-- Name: state_events_home_away; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX state_events_home_away ON public.state_events USING btree (seller_id, transition_id, occurred_at) WHERE (transition_id = ANY (ARRAY['TRN-ORD-08'::text, 'TRN-ORD-24'::text, 'TRN-ORD-27'::text]));
+
+
+--
 -- Name: supplier_connection_current; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -13823,6 +13936,13 @@ CREATE CONSTRAINT TRIGGER z_file_inspection_consistent AFTER UPDATE ON public.fi
 --
 
 CREATE CONSTRAINT TRIGGER z_file_inspection_consistent AFTER INSERT OR DELETE ON public.file_inspection_errors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_file_inspection_consistent('asset_id');
+
+
+--
+-- Name: file_assets z_file_preview_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_file_preview_delete BEFORE DELETE ON public.file_assets FOR EACH ROW WHEN ((old.preview_object_key IS NOT NULL)) EXECUTE FUNCTION public.so_file_preview_delete_guard();
 
 
 --
@@ -17346,6 +17466,14 @@ ALTER TABLE ONLY public.schedule_settings
 
 
 --
+-- Name: seller_home_visits seller_home_visits_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.seller_home_visits
+    ADD CONSTRAINT seller_home_visits_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.sellers(id);
+
+
+--
 -- Name: seller_sessions seller_sessions_policy_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18493,6 +18621,13 @@ CREATE POLICY migration_owner ON public.schedule_slots TO sellerorder_owner USIN
 
 
 --
+-- Name: seller_home_visits migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.seller_home_visits TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: seller_sessions migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -18868,6 +19003,12 @@ ALTER TABLE public.schedule_settings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.schedule_slots ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: seller_home_visits; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.seller_home_visits ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: sellers seller_scope; Type: POLICY; Schema: public; Owner: -
@@ -19541,6 +19682,13 @@ CREATE POLICY tenant_scope ON public.schedule_slots TO sellerorder_app USING ((s
 
 
 --
+-- Name: seller_home_visits tenant_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_scope ON public.seller_home_visits TO sellerorder_app USING ((seller_id = public.so_seller_id())) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
 -- Name: share_attempts tenant_scope; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -19723,4 +19871,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224020000'),
     ('20261224030000'),
     ('20261224040000'),
-    ('20261224050000');
+    ('20261224050000'),
+    ('20261224060000'),
+    ('20261224070000');

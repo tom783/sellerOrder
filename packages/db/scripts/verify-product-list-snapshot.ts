@@ -80,9 +80,9 @@ try {
   const preserved = (await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0];
   const oldFunctions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname NOT IN ('so_read_snapshot_guard','so_read_snapshot_complete','so_cleanup_read_snapshots','so_snapshot_immutable','so_transition_rules','so_unmatched_cancel_event','so_finish_asset_purge','so_refresh_order_retention','so_retention_source_evidence','so_purge_pii','so_terminal_integrity_trigger') ORDER BY oid")).rows;
   await e.migrate(); await e.migrate();
-  const catalog15 = await catalog("050000"); assert.equal(catalog15.tables.length, 109);
-  // T277-142(DB.md §25)가 오류 표를 더하고 file_assets의 앱 쓰기 권한만 거뒀다.
-  assert.deepEqual(catalog15.tables.filter(t => !["read_snapshot_product_list_items", "file_inspection_errors"].includes(t.relname)), catalog14.tables.map(t => t.relname === "file_assets" ? { ...t, relacl: t.relacl.replace("sellerorder_app=arw/", "sellerorder_app=r/") } : t));
+  const catalog15 = await catalog("050000"); assert.equal(catalog15.tables.length, 110);
+  // T277-142(DB.md §25)가 오류 표를 더하고 file_assets의 앱 쓰기 권한만 거뒀다. T277-186(DB.md §28)은 홈 방문 표만 더했다.
+  assert.deepEqual(catalog15.tables.filter(t => !["read_snapshot_product_list_items", "file_inspection_errors", "seller_home_visits"].includes(t.relname)), catalog14.tables.map(t => t.relname === "file_assets" ? { ...t, relacl: t.relacl.replace("sellerorder_app=arw/", "sellerorder_app=r/") } : t));
   const changed = new Set(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots"]);
   for (const fn of catalog14.functions) {
     const current = catalog15.functions.find(x => x.proname === fn.proname)!;

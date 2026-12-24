@@ -85,8 +85,8 @@ try {
     await client.query("DELETE FROM users WHERE auth_subject='격리-upgrade-보존'");
     process.stdout.write("첫 revision upgrade: 기존 데이터·모든 함수 ACL/owner/search_path 보존\n");
   }
-  assert.equal(await tableCount(), 109);
-  assert.equal(Number((await client.query("SELECT count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations' AND c.relrowsecurity AND c.relforcerowsecurity")).rows[0].n), 109);
+  assert.equal(await tableCount(), 110);
+  assert.equal(Number((await client.query("SELECT count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname<>'schema_migrations' AND c.relrowsecurity AND c.relforcerowsecurity")).rows[0].n), 110);
   await run("dbmate", ["--migrations-dir", "./migrations", "status", "--strict", "--exit-code"]);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
   await run(process.execPath, ["scripts/generate-types.ts", "--check"]);
@@ -107,8 +107,8 @@ try {
     await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE sellerorder_owner ${scope}REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`);
   }
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);
-  // 자체 출고 빈틈 판은 언제나, 취소 중단 판은 새로 허용한 기록이, 파일 검사 판은 기록한 검사 결과가, 자체 출고 판은 새 전이의 사건과 보낼 발주 할 일이, 홈 할 일 대상 판은 새 대상 행이, 사업자명 판은 입력값이 없을 때만 되돌릴 수 있다. 그 앞의 읽기 snapshot 판은 언제나 거부한다.
-  for (const undone of [1, 2, 3, 4, 5, 6]) {
+  // 검사 목록 v2 판은 v2 결과나 지우지 않은 미리보기 참조가 없을 때만, 홈 방문 판과 자체 출고 빈틈 판은 언제나, 취소 중단 판은 새로 허용한 기록이, 파일 검사 판은 기록한 검사 결과가, 자체 출고 판은 새 전이의 사건과 보낼 발주 할 일이, 홈 할 일 대상 판은 새 대상 행이, 사업자명 판은 입력값이 없을 때만 되돌릴 수 있다. 그 앞의 읽기 snapshot 판은 언제나 거부한다.
+  for (const undone of [1, 2, 3, 4, 5, 6, 7, 8]) {
     await run("dbmate", [...base, "rollback", "--strict"]);
     assert.equal(await historyCount(), expectedHistory - undone);
   }
@@ -118,7 +118,7 @@ try {
   await client.query("DELETE FROM users WHERE auth_subject='격리-down-차단'");
   await blocked("빈 DB도 읽기 snapshot revision의 down", "dbmate", [...base, "rollback", "--strict"], ["(55000)", "읽기 snapshot은 roll-forward만 허용"]);
   assert.equal(await tableCount(), 108);
-  assert.equal(await historyCount(), expectedHistory - 6);
+  assert.equal(await historyCount(), expectedHistory - 8);
   await run("dbmate", [...base, "migrate", "--strict"]);
   assert.equal(await historyCount(), expectedHistory);
   await run(process.execPath, ["scripts/schema-snapshot.ts"]);

@@ -146,7 +146,7 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 | 거래 연결 | GET `/trade-connections`; GET `/trade-connections/{connectionId}`; POST `/trade-connections/{connectionId}/revoke` | 현재 판매자 관점의 연결, 상대의 공급사/B2B 판매채널 투영. 회수204. 재연결은 다른 연결 ID다. |
 | 주문·송장 | GET `/trade-connections/{connectionId}/orders` 및 `.../orders/{orderId}`; POST `.../orders/{orderId}/confirm`, `.../tracking` | 목록에는 수취인 정보가 없다. 상세에서는 활성 연결·게시 귀속·각 수신 줄의 귀속과 가림을 검사해 줄마다 해당 배송 정보만 반환하고 허가된 열람을 기록한다. 가려진 값은 복원하지 않는다. 수신 줄 수량은 게시 시 고정한 B 판매 옵션 단위이며 A 주문 수량이나 배수를 다시 적용하지 않는다. 접수 receipt200. 송장 접수는 판매처 발송 완료가 아니다. |
 | 거래 회신 | POST `.../orders/{orderId}/lines/{orderLineId}/unavailable`, `.../orders/{orderId}/lines/{orderLineId}/can-ship`, `.../claims/{claimId}/reply`; GET `.../replies/{replyId}` | DB §19.29 개정 계약. 게시된 상품주문과 취소·반품·교환 클레임의 회신이며 판매처 승인·거부·환불이 아니다. 공급자는 활성 연결에서 자기 회신만 조회한다. |
-| 파일·엑셀 | POST `.../files`; GET `.../files/{fileId}` 및 `.../content`; POST `.../tracking-imports`, GET `.../tracking-imports/{importId}`, PUT `.../rows/{rowId}`, POST `.../commit` | 격리·검사 후 연결; 가져오기 행별 대기·성공·실패와 수정·부분 재시도. 각 행의 송장 효과·결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 바이트 반환 직전에 현재 귀속·권한·가림·만료를 검사하고 `application/octet-stream`, `no-store`, 안전한 attachment 파일명을 준다. |
+| 파일·엑셀 | POST `.../files`; GET `.../files/{fileId}` 및 `.../content`; POST `.../tracking-imports`, GET `.../tracking-imports/{importId}`, PUT `.../rows/{rowId}`, POST `.../commit` | 격리·검사 후 연결; 가져오기 행별 대기·성공·실패와 수정·부분 재시도. 각 행의 송장 효과·결과·receipt는 원자적이며 성공 행은 재실행하지 않는다. 엑셀 송장 확정에서 끝난 줄은 해당 행만 `INVALID_TRANSITION`으로 실패하며 다른 유효한 행은 저장된다. 요청 전체를 409로 거부하지 않고 행 결과에 현재 상태나 판을 넣지 않는다. 바이트 반환 직전에 현재 귀속·권한·가림·만료를 검사하고 `application/octet-stream`, `no-store`, 안전한 attachment 파일명을 준다. |
 | receipt·직접 전달 | GET `.../receipts/{receiptId}`; POST `/batches/{batchId}/handoff-file`; GET `/batches/{batchId}/basic-order-file`; POST `/batches/{batchId}/delivered` | receipt는 현재 연결 인가 후 반환한다. 기본 발주 파일은 판매자가 내려받으며 같은 바이너리·캐시·파일명 규칙을 따른다. 성공 응답의 `X-File-Id`는 실제 내려준 동결 기본 발주 파일의 불투명 ID이며 현재 판매자·차수·다운로드 감사 기록에 결박된다. 화면은 이 헤더 값을 후속 직접 전달 표시의 `downloadFileId`로 사용하고 파일명·저장 경로 또는 `Batch.previewFileId`에서 추정하지 않는다. 다운로드만으로는 상태가 전이되지 않는다. 서버는 후속 POST에서 현재 소유권과 같은 차수·동결 파일의 다운로드 감사 근거를 다시 확인한다. 미가입 또는 연결이 끊긴 차수를 직접 보낸 판매자는 동일 판매자·차수·동결 파일의 다운로드 감사 기록을 서버가 확인한 뒤 manual_file 전달 표시를 하고 전달실패에서 전달됨(판매자 직접)으로 전이한다(TRN-PO-17); 이후 기존 확인완료 경계를 유지한다(SCN-PO-07). 특정 파일 포맷은 확정하지 않는다. |
 | 상품·수불 조회 | GET `.../supply-products`; GET `/sales-options/{optionId}/inventory`, `/sales-options/{optionId}/inventory-ledger` | 상품·옵션을 보존한다. 미확인 수량은 null이고 BR-020·021의 네 상태와 수불 규칙을 표현한다. 저장 계약 수렴 전 구현 승인하지 않는다. |
 
@@ -170,9 +170,9 @@ OpenAPI는 이 절의 필수 필드·응답 원본이다. `pnpm api:web-types`�
 
 `TradeFile.name`은 용도별 고정 이름이다: `order_file`은 “발주 파일”, `tracking_import`는 “송장 업로드 파일”, `claim_attachment`는 “검수 사진”이다. 원 파일명이나 저장 경로를 표시명에 쓰지 않는다(T277-164, file-inspection-v1).
 
-거래 검수 사진 업로드에서 바이트 상한을 넘으면 413 `PAYLOAD_TOO_LARGE`, 화소 상한을 넘으면 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`, 지원하지 않는 형식 또는 닫힌 HEIC이면 415 `FILE_TYPE_UNSUPPORTED`다. 형식은 화소보다 먼저 검사한다. 수신 중 형식 거부는 파일 행 없이 415, 격리 후 형식 거부는 v1 형식 코드로 거절 기록을 남기고 같은 415다. 손상 등 그 밖의 v1 거절은 422다. 검사 대기 한도 초과는 재시도 가능한 503 `TEMPORARILY_UNAVAILABLE`이며 같은 멱등키는 새 파일을 만들지 않고 기존 검사 결과를 이어 받는다. 대기 한도의 수치는 T277-190에서 정하고 미첨부 파일은 24시간 뒤 정리한다. 각 오류에 `Cache-Control: no-store`를 준다. 반품·교환의 `TradeClaim.inspectionPhotoHeicEnabled`를 읽으면 현재 HEIC 사용 가능 여부를 알 수 있다. 취소 클레임은 null이며 업로드할 때 서버가 관문을 다시 확인한다.
+거래 검수 사진 업로드에서 바이트 상한을 넘으면 413 `PAYLOAD_TOO_LARGE`, 화소 상한을 넘으면 422 `PHOTO_PIXEL_LIMIT_EXCEEDED`, 지원하지 않는 형식 또는 닫힌 HEIC이면 415 `FILE_TYPE_UNSUPPORTED`다. 형식은 화소보다 먼저 검사한다. 수신 중 형식 거부는 파일 행 없이 415, 격리 후 형식 거부는 v2의 형식 코드로 거절 기록을 남기고 같은 415다. 손상 등 그 밖의 v2 거절은 422다. 거래 검수 사진은 쓰기 개방부터 v2만 사용하며 저장된 v1 결과의 읽기 호환은 유지한다. 검사 대기 한도 초과는 재시도 가능한 503 `TEMPORARILY_UNAVAILABLE`이며 같은 멱등키는 새 파일을 만들지 않고 기존 검사 결과를 이어 받는다. 대기 한도의 수치는 T277-190에서 정하고 미첨부 파일은 24시간 뒤 정리한다. 각 오류에 `Cache-Control: no-store`를 준다. 반품·교환의 `TradeClaim.inspectionPhotoHeicEnabled`를 읽으면 현재 HEIC 사용 가능 여부를 알 수 있다. 취소 클레임은 null이며 업로드할 때 서버가 관문을 다시 확인한다.
 
-R302의 영속 검사 인계: 수신 중 10MiB 초과는 파일 행을 만들지 않고 413으로 끝낸다. 격리 접수한 사진의 대표 원본이 화소 상한을 넘으면 worker는 부모 파일의 `거절됨`과 위치 `/file`의 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 최초 완료 트랜잭션에 함께 기록하고, 거래 업로드는 그 확정 결과를 위 422와 R294의 크기 안내 문구로 투영한다. 검사 통과 뒤에만 201을 반환하고 반려 사진은 연결하지 않는다. 새 코드는 기존 `file-inspection-v1`의 여덟 코드와 고정 문구를 그대로 유지하는 `file-inspection-v2`의 아홉 번째 코드다. **현재 DB CHECK와 공용 catalog는 v1만 지원한다.** T277-200·201은 같은 PR에서 공용 v2 목록·`File.errors`·생성 타입과 DB CHECK·migration을 함께 넓히고 두 판을 자동 대조한다(R304·R305). 그 전까지 v1 목록과 여덟 코드의 대조를 유지하며 v2 쓰기는 거래 사진 서버 작업 T277-155부터다. 통과 사진의 위치 정보를 제거한 비공개 JPEG 미리보기는 원본과 동일한 인가·가림·삭제 기한을 따르고, 검사 확정 실패 뒤 남은 미리보기도 정리한다. 내부 객체 참조와 두 객체 삭제 확인은 DB 후속 작업이다.
+R302의 영속 검사 인계: 수신 중 10MiB 초과는 파일 행을 만들지 않고 413으로 끝낸다. 격리 접수한 사진의 대표 원본이 화소 상한을 넘으면 worker는 부모 파일의 `거절됨`과 위치 `/file`의 `INSPECTION_IMAGE_TOO_LARGE` 한 건을 최초 완료 트랜잭션에 함께 기록하고, 거래 업로드는 그 확정 결과를 위 422와 R294의 크기 안내 문구로 투영한다. 검사 통과 뒤에만 201을 반환하고 반려 사진은 연결하지 않는다. 새 코드는 기존 `file-inspection-v1`의 여덟 코드와 고정 문구를 그대로 유지하는 `file-inspection-v2`의 아홉 번째 코드다. T277-200·201은 같은 PR에서 공용 v2 목록·`File.errors`·생성 타입과 DB CHECK·migration을 함께 넓히고 두 판을 자동 대조한다(R304·R305). 현재 검사 worker는 v1로 쓰며 v2 쓰기는 거래 사진 서버 작업 T277-202부터다. 완료 재시도는 최초 목록과 같은 결과를 사용한다. v2 행이 생기면 DB를 v1 전용으로 되돌릴 수 없으므로 모든 읽기 서버에 v2가 배포된 뒤에 쓰기를 연다(R306). 통과 사진의 위치 정보를 제거한 비공개 JPEG 미리보기는 원본과 동일한 인가·가림·삭제 기한을 따르고, 검사 확정 실패 뒤 남은 미리보기도 정리한다. 내부 객체 참조와 두 객체 삭제 확인은 [DB §25.10](DB.md#2510-검수-사진의-jpeg-미리보기-t277-200)을 따른다.
 
 **HEIC 기술 확인(R261·R291, [INFRA §5](INFRA.md#5-cloud-storage-파일개인정보보존)).** 인프라는 장별 비공개 격리와 서버 검사, 통과한 파일 ID만 연결하고 원본과 동일한 인가·가림·삭제를 적용하는 서버 JPEG 미리보기를 조건으로 가능하다고 답했다. 동시 1건·60초는 초기 검증값이다. [libheif](https://github.com/strukturag/libheif)는 HEIF와 HEVC 디코더 연동을 제공하고 [libde265](https://github.com/strukturag/libde265)는 HEVC 디코더 후보다. [sharp의 HEIF 문서](https://sharp.pixelplumbing.com/api-output/#heif)만으로 배포 이미지의 HEIC 디코딩 지원을 보장하지 않는다. 라이브러리의 LGPL 조건과 별도로 [HEVC 특허 라이선스](https://accessadvance.com/topic-what-do-we-license/)는 클라우드 서비스에도 적용될 수 있어 실제 배포 범위의 확인이 필요하다. 브라우저 전반의 HEIC 표시 지원도 가정하지 않는다. 실제 Linux amd64 배포 이미지의 디코더 빌드·고지·특허 조건과 실제 iPhone 사진의 디코딩·회전·10비트·손상·25,000,000 화소 경계 및 10장 처리 시 메모리와 대기 시간은 구현 전 DevOps와 검증할 항목이며, 이 계약은 그 검증을 통과했다는 뜻이 아니다.
 
@@ -2241,7 +2241,7 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 
 `getFileContent`: 판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다. `getBatchPreview`의 미리보기는 기존대로 이 경로로 내려받는다(DB §23.3). `resolveBatchHandoffCancellation`의 잘못된 decision은 422 VALIDATION_FAILED다.
 
-## 파일 검사 결과 부록 — T277-164 / file-inspection-v1
+## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
 근거: R120 제안, R121 조건부 승인, R252의 DB 선행 순서 변경, R253과 [병합된 DB §25](DB.md#25-파일-최초-검사-결과-t277-142). 코드·경로·이름의 실행 원본은 `@sellerorder/contracts`의 `file-inspection.ts`다. DB의 코드·경로 CHECK 및 등록 함수의 용도를 계약 시험이 직접 대조한다. `File.name`은 필수 문자열이며 다음 목적별 고정값을 쓴다. 과거 `supplier_template`도 같은 이름으로 읽는다.
 
@@ -2267,6 +2267,9 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 | INSPECTION_UNSAFE | 파일의 안전을 확인할 수 없어요. |
 | INSPECTION_IMAGE_METADATA | 허용되지 않는 이미지 정보가 있어요. |
 | INSPECTION_MORE_ERRORS | 표시할 수 있는 오류 수를 넘었어요. |
+| INSPECTION_IMAGE_TOO_LARGE | 사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요 |
+
+위 표의 마지막 코드는 v2에만 있으며 위치는 `/file`이다. v1의 기존 여덟 코드와 문구는 그대로다.
 
 위치는 `/file`, `/file/sheets/{s}/rows/{r}`, `/file/sheets/{s}/rows/{r}/columns/{c}`이고 좌표는 실제 파일에서 확인된 1부터 시작하는 앞자리 0 없는 십진수다. 전체 200자 이하이며 안전한 좌표를 모르면 `/file`이다. 원 시트명·머리글·셀 값·검사기 메시지는 담지 않는다. producer는 문서화한 검사 단계 순서와 같은 단계의 시트→행→열 순으로 진단을 전달하고 중복을 보존한다. 100건 이하는 전부, 초과하면 앞 99건과 `/file`의 `INSPECTION_MORE_ERRORS` 한 건을 쓴다. 이 표시는 100번째에서만 나온다. 상한 때문에 전체를 다시 읽거나 새 검사 크기 제한을 만들지 않는다. 정확한 단계 순서는 첫 소비자 인수다.
 
