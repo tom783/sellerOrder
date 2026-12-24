@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 const kst = (d: string) => `(date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul')+interval '${d}') AT TIME ZONE 'Asia/Seoul'`;
 async function time(batch: string, scheduled: string, due: string) {
-  await pg.setup.query(`UPDATE purchase_orders SET scheduled_at=${scheduled} WHERE id=$1`, [batch]);
+  await reschedule(pg, [batch], scheduled);
   await pg.setup.query(`UPDATE order_items i SET dispatch_due_at=${due} FROM po_lines l WHERE l.order_item_id=i.id AND l.batch_id=$1`, [batch]);
 }
 async function get(path: string, token: string) { const r = await http.get(path, token); expect(r.status, await r.clone().text()).toBe(200); return r.json(); }

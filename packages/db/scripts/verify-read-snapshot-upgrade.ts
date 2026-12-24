@@ -23,14 +23,17 @@ try {
     for (const table of sources) result[table] = (await db.query(`SELECT * FROM ${table} ORDER BY id`)).rows;
     return result;
   }
+  // T277-184(DB.md §27)가 더한 열은 옛 행에서 비어 있다.
+  const added: Record<string, unknown> = { slot_released: false, advanced_from_at: null, dispatch_wait_chosen_at: null };
   const original = await facts();
   const functionQuery = "SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
   const functions = (await db.query(functionQuery)).rows;
   await e.migrate(); await e.migrate();
-  assert.deepEqual(await facts(), original);
+  const now = await facts(); for (const rows of Object.values(now)) for (const row of rows as Record<string, unknown>[]) for (const [key, value] of Object.entries(added)) if (key in row) { assert.equal(row[key], value, key); delete row[key]; }
+  assert.deepEqual(now, original);
   const current = (await db.query(functionQuery)).rows;
-  // T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16)가 본문만 바꾼 함수
-  const rewritten = new Set(["so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete"]);
+  // T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16), T277-184(§27)가 본문만 바꾼 함수
+  const rewritten = new Set(["so_mutation_targets", "so_relational_guard", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete"]);
   for (const fn of functions) {
     const actual = current.find(x => x.oid === fn.oid);
     assert.deepEqual(rewritten.has(fn.proname) ? { ...actual, prosrc: fn.prosrc } : actual, fn, fn.proname);
