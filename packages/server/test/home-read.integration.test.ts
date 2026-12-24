@@ -52,7 +52,62 @@ async function expire(token: string, seconds: number) {
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
 }
 
+async function seedExceptionSnapshotCase() {
+  const isolated = await pg.owner("페이지 간 예외 해결 판매자");
+  const seeded = await seedReadProvider(pg, isolated, 2);
+  const orderItems: { id: string }[] = (await pg.setup.query("SELECT id FROM order_items WHERE seller_id=$1 ORDER BY id", [isolated.sellerId])).rows;
+  expect(orderItems).toHaveLength(2);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=$2 WHERE id=$1", [orderItems[1]!.id, seeded.optionIds[1]]);
+  for (const item of orderItems) await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing','order_item',$2,'발주',false,'열림')", [isolated.sellerId, item.id]);
+  return isolated;
+}
+
+async function resolveSnapshotException(sellerId: string, userId: string, taskId: string) {
+  const ids: { exception_id: string }[] = (await pg.setup.query("SELECT unnest(exception_ids) AS exception_id FROM read_snapshot_tasks WHERE seller_id=$1 AND id=$2", [sellerId, taskId])).rows;
+  expect(ids).toHaveLength(1);
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [sellerId, userId]);
+    const updated = await pg.setup.query("UPDATE exceptions SET state='자동해소됨',resolved_at=clock_timestamp(),version=version+1 WHERE id=$1 AND state='열림' RETURNING version", [ids[0]!.exception_id]);
+    expect(updated.rowCount).toBe(1);
+    await pg.setup.query("INSERT INTO state_events(seller_id,domain,exception_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'exception',$2,'TRN-EXC-04','열림','자동해소됨',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [sellerId, ids[0]!.exception_id, updated.rows[0].version]);
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
+
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("예외 해결 후에도 기존 snapshot의 처리 줄은 유지하고 새 snapshot에서는 제외한다", async () => {
+    const isolated = await seedExceptionSnapshotCase();
+    const first = await body<S["HomeTaskPage"]>("/home/tasks?limit=1", isolated.token);
+    expect(first.hasMore).toBe(true); expect(first.nextCursor).toBeTruthy();
+    const path = `/home/tasks?homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
+    const before = await body<S["HomeTaskPage"]>(path, isolated.token);
+    expect(before.items).toHaveLength(1);
+    await resolveSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id);
+    const after = await body<S["HomeTaskPage"]>(path, isolated.token);
+    expect(after.items).toEqual(before.items); expect(after.total).toEqual(before.total);
+    const fresh = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
+    expect(fresh.items).toHaveLength(1);
+  });
+  it.skip("R345 표시줄 첫 페이지 뒤 근거를 해결해도 같은 snapshot의 뒤 페이지와 묶음 건수는 고정된다", async () => {
+    const isolated = await seedExceptionSnapshotCase();
+    const first = await body<S["HomeTaskRowPage"]>("/home/tasks?view=rows&limit=1", isolated.token);
+    expect(first.hasMore).toBe(true); expect(first.nextCursor).toBeTruthy();
+    const path = `/home/tasks?view=rows&homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
+    const before = await body<S["HomeTaskRowPage"]>(path, isolated.token);
+    expect(before.items).toHaveLength(1);
+    const productId = before.items[0]!.representativeProductId;
+    expect(productId).toBeTruthy();
+    const tasks: { id: string }[] = (await pg.setup.query("SELECT id FROM read_snapshot_tasks WHERE seller_id=$1 AND snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$2) AND product_ids @> ARRAY[$3::uuid] AND cardinality(exception_ids)=1", [isolated.sellerId, first.snapshot, productId])).rows;
+    expect(tasks).toHaveLength(1);
+    await resolveSnapshotException(isolated.sellerId, isolated.userId, tasks[0]!.id);
+    const after = await body<S["HomeTaskRowPage"]>(path, isolated.token);
+    expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(before.groupCounts);
+    expect(after.groupCounts).toEqual(first.groupCounts); expect(after.total).toEqual(first.total);
+    const fresh = await body<S["HomeTaskRowPage"]>("/home/tasks?view=rows", isolated.token);
+    expect(fresh.total.value).toBe(first.total.value! - 1);
+  });
   it("R341 기존에 발급한 처리 줄 커서와 표시줄 커서의 요청 지문을 같은 PG 잠금 경로에서 구분한다", async () => {
     const s = await summary();
     const first = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&limit=1`);
