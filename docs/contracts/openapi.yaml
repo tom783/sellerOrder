@@ -23734,7 +23734,7 @@ paths:
         - SellerSession: []
           SellerCsrf: []
       x-error-codes:
-        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT]
+        "409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, INVALID_TRANSITION]
       x-fr-ids:
         - FR-002
         - FR-003
@@ -23809,7 +23809,7 @@ paths:
     post:
       operationId: reconfirmTradeSupplyProduct
       summary: reconfirmTradeSupplyProduct
-      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다."
+      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 맞아요에서 배수를 고칠 수 있고 본문이나 배수 생략 시 현재 배수를 유지한다."
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -23835,6 +23835,9 @@ paths:
           schema: *a1
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/ExpectedRevision"
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/TradeSupplyReconfirmation'}}}
       responses:
         "200":
           description: 성공. 현재 권한과 가림을 확인한 결과.
@@ -23943,6 +23946,7 @@ paths:
       summary: 받은 제안이나 요청을 상대가 거절한다
       description: 받은 제안이나 요청을 상대가 거절한다. 승인과 거절 경합은 연결 행에서 한쪽만 성공하며 이미 상태가 바뀐 쪽은 409 INVALID_TRANSITION과 현재 공개 상태를 받는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -23957,6 +23961,7 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -23973,13 +23978,15 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /trade-connections/{connectionId}/supply-products/{linkId}/withdraw:
     post:
       operationId: withdrawTradeSupplyProduct
       summary: 내가 낸 제안이나 요청을 제안자가 거둔다
-      description: 내가 낸 제안이나 요청을 제안자가 거둔다. 승인과 거두기 경합은 연결 행에서 한쪽만 성공하며 이미 상태가 바뀐 쪽은 409 INVALID_TRANSITION과 현재 공개 상태를 받는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+      description: 내가 낸 제안이나 요청을 제안자가 거둔다. 승인과 거두기 경합은 연결 행에서 한쪽만 성공한다. 승인이 먼저면 거두기는 409 INVALID_TRANSITION과 현재 상태 active를 받고, 거두기가 먼저면 승인은 409와 현재 상태 unlinked를 받는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -23994,6 +24001,7 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -24010,13 +24018,15 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /trade-connections/{connectionId}/supply-products/{linkId}/price-proposals:
     post:
       operationId: proposeTradeSupplyPrice
       summary: 공급 측만 기존과 다른 가격을 제안한다
-      description: 공급 측만 기존과 다른 가격을 제안한다. 열린 제안이 있으면 새 제안으로 대체한다. 승인 전과 거절 뒤에는 기존 가격을 쓰고 발주는 멈추지 않는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+      description: 공급 측만 기존과 다른 가격을 제안한다. 열린 제안이 있으면 새 제안으로 대체한다. 승인 전과 거절 뒤에는 기존 가격을 쓰고 발주는 멈추지 않는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다. 같은 가격인지 합의한 공급가와만 비교한다. 합의가 없으면 같은 가격이라는 이유로 거부하지 않는다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -24034,6 +24044,7 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -24041,6 +24052,7 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /trade-connections/{connectionId}/supply-products/{linkId}/price-proposals/{proposalId}/approve:
     post:
@@ -24048,6 +24060,7 @@ paths:
       summary: 구매 측만 열린 공급가 제안을 승인한다
       description: 구매 측만 열린 공급가 제안을 승인한다. 승인 뒤 게시되는 발주부터 적용하며 이미 게시된 발주는 바뀌지 않는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -24063,6 +24076,7 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -24070,6 +24084,7 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /trade-connections/{connectionId}/supply-products/{linkId}/price-proposals/{proposalId}/decline:
     post:
@@ -24077,6 +24092,7 @@ paths:
       summary: 구매 측만 열린 공급가 제안을 거절한다
       description: 구매 측만 열린 공급가 제안을 거절한다. 연결과 기존 가격은 유지한다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -24092,6 +24108,7 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -24099,13 +24116,15 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /trade-connections/{connectionId}/supply-products/{linkId}/multiplier:
     get:
       operationId: previewTradeSupplyMultiplier
       summary: 수량 배수 변경 전 영향 주문 수 확인
-      description: 구매 측에 아직 게시하지 않은 주문 수와 연결 판을 반환한다. 공급 측은 이 확인 경로를 호출하지 않는다.
+      description: 구매 측에 아직 게시하지 않은 주문 수와 연결 판을 반환한다. 공급 측은 이 확인 경로를 호출하지 않는다. 공급 측에는 주문 수를 제공하지 않으며 권한 없는 호출은 기존 거래 인가 오류를 따른다.
       security: [{SellerSession: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -24118,16 +24137,19 @@ paths:
           description: 현재 영향 주문 수와 연결 판.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/TradeSupplyMultiplierPreview'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
     patch:
       operationId: updateTradeSupplyMultiplier
       summary: 구매 측 수량 배수 변경
-      description: 구매 측만 영향 주문 수를 확인한 뒤 변경한다. 새 배수는 아직 게시하지 않은 주문에만 적용하고 기존 발주 스냅샷은 유지한다. 연결과 권한을 확인하고 같은 요청은 재생한 뒤 예상 판을 검사한다.
+      description: 구매 측만 영향 주문 수를 확인한 뒤 변경한다. 새 배수는 아직 게시하지 않은 주문에만 적용하고 기존 발주 스냅샷은 유지한다. 연결과 권한을 확인하고 같은 요청은 재생한 뒤 예상 판을 검사한다. 확인한 주문 수가 누르는 사이 달라졌으면 409 PENDING_ORDER_COUNT_CHANGED와 현재 수를 반환하고 다시 확인받는다. 기획 회신 전까지 적용한다.
       security: [{SellerSession: [], SellerCsrf: []}]
+      x-error-codes: {"409": [TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]}
       x-fr-ids: [FR-004, FR-005, FR-006]
       x-br-ids: [BR-021]
       x-actor: owner
@@ -24145,13 +24167,17 @@ paths:
           description: 변경 뒤 이 연결에서 공개 가능한 상태.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SupplyProductLink'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
-        '409': {$ref: '#/components/responses/Error409'}
+        '409':
+          description: 거래 오류 또는 확인한 주문 수 변경.
+          content: {application/problem+json: {schema: {oneOf: [{$ref: '#/components/schemas/Problem'}, {$ref: '#/components/schemas/TradeSupplyCountChangedProblem'}]}}}
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /sales-options/{optionId}/inventory:
     get:
@@ -24351,7 +24377,7 @@ paths:
       operationId: activateOptionInventory
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: activateOptionInventory
-      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다."
+      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. resume은 재확인 대기이며 이전 잔액이 음수면 retain을 422 INVENTORY_COUNT_REQUIRED로 거부한다."
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -24491,7 +24517,7 @@ paths:
       operationId: recordInventoryReceipt
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: recordInventoryReceipt
-      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다."
+      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 재확인 전이면 409 INVALID_TRANSITION으로 거부한다."
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -24560,7 +24586,7 @@ paths:
       operationId: adjustOptionInventory
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: adjustOptionInventory
-      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다."
+      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 재확인 전이면 409 INVALID_TRANSITION으로 거부한다."
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -24637,7 +24663,7 @@ paths:
       operationId: confirmInventoryReturnRestoration
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: confirmInventoryReturnRestoration
-      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. B2B 출고 주체의 회수 완료 사실 원천과 기록 명령이 승인되기 전 B2B 복원 명령은 거절한다. 취소 미출고 확정 사건의 원천이 정해지기 전 취소 복원도 하지 않는다."
+      description: "매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. B2B 출고 주체의 회수 완료 사실 원천과 기록 명령이 승인되기 전 B2B 복원 명령은 거절한다. 취소 미출고 확정은 출고 주체의 나가지 않았어요 확인이다. 직접 출고는 T277-126과 서버 확정 기록 뒤, 직배송은 T277-155 및 서버 기록 뒤에 연다."
       security:
         - SellerSession: []
           SellerCsrf: []
@@ -24720,15 +24746,18 @@ paths:
           description: 보충 발주 기록과 현재 확인된 미입고 합.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/InventoryReplenishmentPage'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
+        '410': {$ref: '#/components/responses/Error410'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
     post:
       operationId: createInventoryReplenishment
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: 보충 발주 기록 추가
-      description: 재고 관리가 켜지고 현재고를 확인한 옵션에서 적는다. 품절과 불일치에서도 가능하며 먼저 적은 기록부터 입고를 차감한다. 현재 권한 확인 후 같은 키·같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다.
+      description: 재고 관리가 켜지고 현재고를 확인한 옵션에서 적는다. 품절과 불일치에서도 가능하며 먼저 적은 기록부터 입고를 차감한다. 현재 권한 확인 후 같은 키·같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다. 재고 관리가 꺼졌거나 확인 전이면 409 INVALID_TRANSITION으로 거부한다. 이 명령은 예상 판을 요구하지 않는다.
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-016]
       x-br-ids: [BR-020]
@@ -24737,7 +24766,6 @@ paths:
       parameters:
         - {name: optionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
-        - {$ref: '#/components/parameters/ExpectedRevision'}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/InventoryReplenishmentCreate'}}}
@@ -24746,20 +24774,20 @@ paths:
           description: 기록을 추가한 뒤 현재 재고.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/OptionInventory'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
-        '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
-        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /sales-options/{optionId}/inventory/replenishments/{replenishmentId}:
     patch:
       operationId: updateInventoryReplenishment
       x-inventory-idempotency: {replayEffect: once, replayResponse: current_inventory, authorizationBeforeReplay: true, replayBeforeRevisionCheck: true}
       summary: 열린 보충 발주의 수량 수정
-      description: 이미 입고된 수량보다 작으면 거절하고 같으면 입고 완료로 닫는다. 날짜와 닫힌 기록은 고칠 수 없다. 예상 판은 이 보충 발주 기록의 판이다. 같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다.
+      description: 이미 입고된 수량보다 작으면 거절하고 같으면 입고 완료로 닫는다. 날짜와 닫힌 기록은 고칠 수 없다. 예상 판은 이 보충 발주 기록의 판이다. 같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다. 이미 들어온 수량보다 작으면 422 INVENTORY_REPLENISHMENT_BELOW_RECEIVED와 receivedQuantity를 반환한다. 닫힌 기록은 409 INVALID_TRANSITION이다.
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-016]
       x-br-ids: [BR-020]
@@ -24778,13 +24806,17 @@ paths:
           description: 수정한 뒤 현재 재고.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/OptionInventory'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
         '412': {$ref: '#/components/responses/Error412'}
-        '422': {$ref: '#/components/responses/Error422'}
+        '422':
+          description: 수량 오류와 이미 입고된 수량.
+          content: {application/problem+json: {schema: {oneOf: [{$ref: '#/components/schemas/Problem'}, {$ref: '#/components/schemas/InventoryValidationProblem'}]}}}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /sales-options/{optionId}/inventory/replenishments/{replenishmentId}/close:
     post:
@@ -24807,6 +24839,7 @@ paths:
           description: 닫은 뒤 현재 재고.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/OptionInventory'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
@@ -24814,6 +24847,7 @@ paths:
         '412': {$ref: '#/components/responses/Error412'}
         '422': {$ref: '#/components/responses/Error422'}
         '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /sales-options/{optionId}/inventory/order-items/{orderItemId}/not-shipped:
     post:
@@ -24835,11 +24869,13 @@ paths:
           description: 효과를 중복 적용하지 않은 현재 재고.
           headers: {Cache-Control: {schema: {const: no-store}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/OptionInventory'}}}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
         '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /dispatch-calendar:
     get:
@@ -27346,15 +27382,20 @@ components:
             ownOptionId: {type: string, minLength: 1, maxLength: 256}
             quantityMultiplier: {type: integer, minimum: 1, default: 1, description: 구매 측 판매 옵션 1개에 대응하는 공급 측 수량}
       description: 제안자는 자기 옵션만 지정하며 상대 옵션을 본문으로 지정하지 않는다. 공급가는 공급 측, 배수는 구매 측만 적는다.
+    TradeSupplyReconfirmation:
+      type: object
+      additionalProperties: false
+      properties:
+        quantityMultiplier: {type: integer, minimum: 1, description: 생략하면 현재 배수를 유지한다.}
     SupplyProductApproval:
       type: object
       additionalProperties: false
       required: [ownOptionId]
       properties:
         ownOptionId: {type: string, minLength: 1, maxLength: 256}
-        quantityMultiplier: {type: integer, minimum: 1, default: 1, description: 구매 측 승인에서만 허용한다.}
+        quantityMultiplier: {type: integer, minimum: 1, description: 구매 측 승인에서만 허용한다. 받은 제안에서 생략하면 1이며 내 요청 최종 승인에서 생략하면 요청 배수를 유지한다.}
         supplyPriceKrw: {type: [integer, 'null'], minimum: 0, description: 공급 측 요청 수락에서만 허용한다. 값을 적으면 구매 측 최종 승인을 기다린다.}
-      description: 반대편 판매자는 자기 옵션만 고른다. 구매 측은 배수를 정하고 공급 측은 공급가를 적거나 비운다. 공급가가 적힌 요청 수락은 구매 측의 최종 승인 전까지 연결되지 않는다.
+      description: 내 요청의 최종 승인에서 ownOptionId가 요청 때 옵션과 다르면 거부한다. 반대편 판매자는 자기 옵션만 고른다. 구매 측은 배수를 정하고 공급 측은 공급가를 적거나 비운다. 공급가가 적힌 요청 수락은 구매 측의 최종 승인 전까지 연결되지 않는다.
     BatchHandoffResolution:
       type: object
       additionalProperties: false
@@ -27408,6 +27449,8 @@ components:
         - availability
         - availabilityChangedAt
         - revision
+        - priceProposal
+        - agreedSupplyPriceKrw
       properties:
         id: &a1
           type: string
@@ -27477,9 +27520,13 @@ components:
           $ref: "#/components/schemas/Revision"
       description: ownOptionId는 호출자의 옵션만, otherOptionReference는 이 연결에서만 유효한 불투명 참조다. 다른 판매자의 내부 상품·옵션 ID, 정확 재고·전체 원가·다른 거래처 데이터는 반환하지 않는다. otherOptionReference는 같은 연결의 상대 공급/구매 끝 행 공개 참조이며 상대 끝이 없으면 null이다.
       allOf:
+        - if: {properties: {viewerSide: {const: supplier}, proposerSide: {const: buyer}, state: {const: proposed}}, required: [viewerSide, proposerSide, state]}
+          then:
+            required: [buyerProductName, buyerOptionName, buyerQuantityMultiplier]
+            properties: {buyerProductName: {type: string, minLength: 1}, buyerOptionName: {type: string, minLength: 1}, buyerQuantityMultiplier: {type: integer, minimum: 1}}
         - if:
-            properties: {viewerSide: {const: supplier}, proposerSide: {const: buyer}, state: {const: proposed}}
-            required: [viewerSide, proposerSide, state]
+            properties: {viewerSide: {const: supplier}, state: {enum: [active, reconfirmation_required]}}
+            required: [viewerSide, state]
           then:
             required: [buyerProductName, buyerOptionName, buyerQuantityMultiplier]
             properties:
@@ -27607,12 +27654,16 @@ components:
         type: {type: string, format: uri}
         title: {type: string, minLength: 1}
         status: {const: 422}
-        code: {enum: [INVENTORY_BELOW_ZERO, INVENTORY_COUNT_REQUIRED, INVENTORY_TARGET_NOT_ABOVE_SAFETY]}
+        code: {enum: [INVENTORY_BELOW_ZERO, INVENTORY_COUNT_REQUIRED, INVENTORY_TARGET_NOT_ABOVE_SAFETY, INVENTORY_REPLENISHMENT_BELOW_RECEIVED]}
         traceId: {type: string, minLength: 1}
         retryable: {const: false}
         maxReducibleQuantity: {type: integer, minimum: 0}
+        receivedQuantity: {type: integer, minimum: 0}
         requestedSafetyStock: {type: [integer, 'null'], minimum: 0}
       allOf:
+        - if: {properties: {code: {const: INVENTORY_REPLENISHMENT_BELOW_RECEIVED}}, required: [code]}
+          then: {required: [receivedQuantity]}
+          else: {properties: {receivedQuantity: false}}
         - if: {properties: {code: {const: INVENTORY_BELOW_ZERO}}, required: [code]}
           then: {required: [maxReducibleQuantity]}
           else: {properties: {maxReducibleQuantity: false}}
@@ -27632,6 +27683,18 @@ components:
         retryable: {const: false}
         currentState: {type: string, enum: [proposed, active, reconfirmation_required, unlinked]}
         currentStateDomain: {const: trade_supply}
+    TradeSupplyCountChangedProblem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code, traceId, retryable, pendingOrderCount]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string, minLength: 1}
+        status: {const: 409}
+        code: {const: PENDING_ORDER_COUNT_CHANGED}
+        traceId: {type: string, minLength: 1}
+        retryable: {const: false}
+        pendingOrderCount: {type: integer, minimum: 0}
     TradeSupplyPriceOffer:
       type: object
       additionalProperties: false
@@ -27685,7 +27748,11 @@ components:
         closedAt: {type: [string, 'null'], format: date-time}
         closeReason: {type: [string, 'null'], enum: [received, seller, null]}
         revision: {$ref: '#/components/schemas/Revision'}
-      description: 남은 수량은 quantity에서 receivedQuantity를 뺀 값이다. 받은 수량은 주문 수량을 넘지 않는다.
+      allOf:
+        - if: {properties: {closedAt: {type: 'null'}}, required: [closedAt]}
+          then: {properties: {closeReason: {type: 'null'}}}
+          else: {properties: {closeReason: {enum: [received, seller]}}}
+      description: 남은 수량은 quantity에서 receivedQuantity를 뺀 값이다. 받은 수량은 주문 수량을 넘지 않는다. 두 필드의 비교는 서버가 검사한다.
     InventoryReplenishmentPage:
       type: object
       additionalProperties: false
@@ -27722,7 +27789,7 @@ components:
         manualOutOfStock:
           type: boolean
     InventoryActivation:
-      description: 최초는 기초 수량 입력 전 null로 유지. 재개는 기존 잔액 유지 확인 또는 새 실사 수량 입력 후 활성화.
+      description: 최초는 기초 수량 입력 전 null로 유지. resume은 다시 켠 뒤 재확인 대기에 둔다. 기존 잔액이 음수면 retain을 거부하고 센 수량을 입력한다.
       oneOf:
         - type: object
           additionalProperties: false
@@ -27731,6 +27798,11 @@ components:
           properties:
             method:
               const: initial
+        - type: object
+          additionalProperties: false
+          required: [method]
+          properties:
+            method: {const: resume}
         - type: object
           additionalProperties: false
           required:
@@ -27873,6 +27945,7 @@ components:
             - integer
             - "null"
           description: 미입력·관리 끔·재확인 대기는 null. 활성 추적의 실제 출고로 생긴 음수는 보존.
+        previousQuantity: {type: integer, description: 재확인 대기에서만 제공하는 이전 잔액이며 음수를 허용한다.}
         safetyStock:
           type:
             - integer
@@ -27901,6 +27974,9 @@ components:
           $ref: "#/components/schemas/Revision"
       description: "BR-020: 미입력과 재확인 대기는 다르며 이 동안 자동 차감·복원·알림·추천을 중지한다. 미입고 진행 수량이나 산식 필수값 미확인은 0으로 대체하지 않고 recommendation=null이다."
       allOf:
+        - if: {properties: {managementState: {const: reconfirmation_required}}, required: [managementState]}
+          then: {required: [previousQuantity]}
+          else: {properties: {previousQuantity: false}}
         - if:
             properties:
               managementState: {const: active}

@@ -33,7 +33,8 @@ describe("보충 발주와 재고 계약", () => {
     for (const op of ops) {
       expect(op.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
       expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/IdempotencyKey" });
-      expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+      if (op.operationId === "createInventoryReplenishment") expect(op.parameters).not.toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
+      else expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
       expect(op.responses["200"].content["application/json"].schema.$ref).toBe("#/components/schemas/OptionInventory");
       expect(op.description).toContain("현재 재고");
     }
@@ -53,7 +54,7 @@ describe("공급 상품 연결의 공개 계약", () => {
     expect(valid("TradeSupplyPriceProposal", { unitPriceKrw: -1 })).toBe(false);
   });
   it("승인 전 재고를 감추고 공급 측에 구매 상품명과 배수만 제공한다", () => {
-    const value = { id: "link", connectionId: "connection", proposerSide: "buyer", viewerSide: "supplier", ownOptionId: null, otherOptionReference: "ref", quantityMultiplier: null, buyerProductName: "구매 상품", buyerOptionName: "옵션", buyerQuantityMultiplier: 2, supplyProductName: null, supplyOptionName: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    const value = { id: "link", connectionId: "connection", proposerSide: "buyer", viewerSide: "supplier", ownOptionId: null, otherOptionReference: "ref", quantityMultiplier: null, agreedSupplyPriceKrw: null, priceProposal: null, buyerProductName: "구매 상품", buyerOptionName: "옵션", buyerQuantityMultiplier: 2, supplyProductName: null, supplyOptionName: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
     expect(valid("SupplyProductLink", value)).toBe(true);
     for (const forbidden of [{ availability: "available" }, { stockQuantity: 2 }, { cost: 10 }, { salesChannel: "market" }, { salesPrice: 30 }, { otherPartners: [] }])
       expect(valid("SupplyProductLink", { ...value, ...forbidden })).toBe(false);
@@ -131,5 +132,83 @@ describe("R358 목표 재고와 직접 출고 복원", () => {
     expect(op.parameters).not.toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     expect(op.description).toContain("다른 멱등키여도 효과 없이 현재 재고");
     expect(op.description).toContain("T277-114는 필요 없다");
+  });
+});
+
+
+describe("T277-153 검수 지적 계약", () => {
+  const root = "/trade-connections/{connectionId}/supply-products/{linkId}";
+  it("재확인 배수 생략과 양의 배수를 받는다", () => {
+    const op = api.paths[root + "/reconfirm"].post;
+    expect(op.requestBody.required).toBe(false);
+    expect(valid("TradeSupplyReconfirmation", {})).toBe(true);
+    expect(valid("TradeSupplyReconfirmation", { quantityMultiplier: 3 })).toBe(true);
+    expect(valid("TradeSupplyReconfirmation", { quantityMultiplier: 0 })).toBe(false);
+    expect(op.description).toContain("현재 배수를 유지");
+  });
+  it("요청 배수 3의 최종 승인 생략과 공급가 입력을 보존한다", () => {
+    const schema = api.components.schemas.SupplyProductApproval;
+    expect(schema.properties.quantityMultiplier.default).toBeUndefined();
+    expect(schema.description).toContain("ownOptionId가 요청 때 옵션과 다르면 거부");
+    expect(schema.properties.quantityMultiplier.description).toContain("요청 배수를 유지");
+    expect(valid("SupplyProductProposal", { proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: 3 })).toBe(true);
+    expect(valid("SupplyProductApproval", { ownOptionId: "supplier", supplyPriceKrw: 150 })).toBe(true);
+    expect(valid("SupplyProductApproval", { ownOptionId: "mine" })).toBe(true);
+  });
+  it("다시 켜기는 재확인 대기로 두고 이전 음수를 나타낸다", () => {
+    expect(valid("InventoryActivation", { method: "resume" })).toBe(true);
+    expect(api.components.schemas.InventoryActivation.description).toContain("음수면 retain을 거부");
+    const base = { optionId: "o", managementState: "reconfirmation_required", quantity: null, previousQuantity: -3, safetyStock: null, targetStock: null, manualOutOfStock: false, stockStatus: "unknown", recommendation: null, revision: 1 };
+    expect(valid("OptionInventory", base)).toBe(true);
+    expect(valid("OptionInventory", { ...base, managementState: "disabled" })).toBe(false);
+  });
+  it("연결 응답 필드 목록과 공급자 필수 표시 값을 고정한다", () => {
+    expect(Object.keys(api.components.schemas.SupplyProductLink.properties).sort()).toEqual(["id", "connectionId", "proposerSide", "viewerSide", "ownOptionId", "otherOptionReference", "quantityMultiplier", "buyerProductName", "buyerOptionName", "buyerQuantityMultiplier", "agreedSupplyPriceKrw", "priceProposal", "supplyProductName", "supplyOptionName", "state", "unlinkedAt", "availability", "availabilityChangedAt", "revision"].sort());
+    for (const field of ["priceProposal", "agreedSupplyPriceKrw"]) expect(api.components.schemas.SupplyProductLink.required).toContain(field);
+    for (const state of ["active", "reconfirmation_required"]) {
+      const input = { id: "link", connectionId: "c", proposerSide: "buyer", viewerSide: "supplier", ownOptionId: "s", otherOptionReference: "ref", quantityMultiplier: null, buyerProductName: "상품", buyerOptionName: "옵션", buyerQuantityMultiplier: 3, agreedSupplyPriceKrw: null, priceProposal: null, supplyProductName: "상품", supplyOptionName: "옵션", state, unlinkedAt: null, availability: state === "active" ? "available" : "unknown", availabilityChangedAt: "2026-12-24T00:00:00Z", revision: 1 };
+      expect(valid("SupplyProductLink", input)).toBe(true);
+      expect(valid("SupplyProductLink", { ...input, buyerSalesPriceKrw: 500 })).toBe(false);
+      const missing = Object.fromEntries(Object.entries(input).filter(([key]) => key !== "buyerProductName"));
+      expect(valid("SupplyProductLink", missing)).toBe(false);
+    }
+  });
+  it("경합·수량 오류와 출처 및 공통 오류를 고정한다", () => {
+    const conflict = { type: "about:blank", title: "경합", status: 409, code: "INVALID_TRANSITION", traceId: "t", retryable: false, currentState: "active", currentStateDomain: "trade_supply" };
+    expect(valid("TradeSupplyTransitionProblem", conflict)).toBe(true);
+    expect(JSON.stringify(api.paths[root + "/withdraw"].post.responses["409"])).toContain("TradeSupplyTransitionProblem");
+    for (const path of ["/sales-options/{optionId}/inventory/adjustments", "/sales-options/{optionId}/inventory/activate"]) {
+      const item = api.paths[path];
+      expect(JSON.stringify(item)).toContain("InventoryValidationProblem");
+    }
+    expect(api.components.schemas.InventoryLedgerEntry.properties.sourceType.enum).toContain("carried_balance");
+    expect(api.paths[root + "/multiplier"].get.description).toContain("공급 측에는 주문 수를 제공하지 않으며");
+    expect(api.paths[root + "/multiplier"].patch.description).toContain("PENDING_ORDER_COUNT_CHANGED");
+  });
+  it("닫힌 이유와 보충 발주 수량 거절을 명시한다", () => {
+    const input = { id: "r", quantity: 5, receivedQuantity: 2, orderedOn: "2026-12-24", createdAt: "2026-12-24T00:00:00Z", closedAt: null, closeReason: null, revision: 1 };
+    expect(valid("InventoryReplenishment", input)).toBe(true);
+    expect(valid("InventoryReplenishment", { ...input, closeReason: "seller" })).toBe(false);
+    const failure = { type: "about:blank", title: "입고됨", status: 422, code: "INVENTORY_REPLENISHMENT_BELOW_RECEIVED", traceId: "t", retryable: false, receivedQuantity: 2 };
+    expect(valid("InventoryValidationProblem", failure)).toBe(true);
+    expect(valid("InventoryValidationProblem", { ...failure, receivedQuantity: -1 })).toBe(false);
+    expect(api.paths["/sales-options/{optionId}/inventory/replenishments/{replenishmentId}"].patch.description).toContain("닫힌 기록은 409 INVALID_TRANSITION");
+  });
+});
+
+describe("추가 operation의 오류 계약", () => {
+  it("신규 12개는 요청 오류와 제한을 알리고 공급 경로에는 거래 오류 코드를 둔다", () => {
+    const names = ["declineTradeSupplyProduct", "withdrawTradeSupplyProduct", "proposeTradeSupplyPrice", "approveTradeSupplyPrice", "declineTradeSupplyPrice", "previewTradeSupplyMultiplier", "updateTradeSupplyMultiplier", "listInventoryReplenishments", "createInventoryReplenishment", "updateInventoryReplenishment", "closeInventoryReplenishment", "confirmInventoryOrderNotShipped"];
+    const operations = Object.values(api.paths).flatMap(item => Object.values(item as Record<string, { operationId?: string; responses: Record<string, unknown>; [key: string]: unknown }>));
+    for (const name of names) {
+      const op = operations.find(value => value.operationId === name)!;
+      expect(op.responses["400"], name).toBeDefined();
+      expect(op.responses["429"], name).toBeDefined();
+      if (names.indexOf(name) < 7) expect(op["x-error-codes"], name).toBeDefined();
+    }
+    const listing = operations.find(op => op.operationId === "listInventoryReplenishments")!;
+    expect(listing.responses["410"]).toBeDefined();
+    const approve = operations.find(op => op.operationId === "approveTradeSupplyProduct")!;
+    expect((approve["x-error-codes"] as Record<string, string[]>)["409"]).toContain("INVALID_TRANSITION");
   });
 });

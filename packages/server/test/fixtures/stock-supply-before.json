@@ -2046,6 +2046,52 @@
         }
       ],
       "description": "출고·취소·반품은 원인 사건 단위 1회. 누적 복원 수량은 원 출고를 초과하지 않는다."
+    },
+    "InventoryActivation": {
+      "description": "최초는 기초 수량 입력 전 null로 유지. 재개는 기존 잔액 유지 확인 또는 새 실사 수량 입력 후 활성화.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method"
+          ],
+          "properties": {
+            "method": {
+              "const": "initial"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method"
+          ],
+          "properties": {
+            "method": {
+              "const": "retain"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "quantity"
+          ],
+          "properties": {
+            "method": {
+              "const": "count"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
     }
   }
 }

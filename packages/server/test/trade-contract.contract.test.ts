@@ -165,7 +165,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
   it("재고의 미입력·재확인 대기·끔은 구별되고 추정 잔액·추천을 거절한다", () => {
     const base = { optionId: "option", quantity: null, safetyStock: null, targetStock: null, manualOutOfStock: false, stockStatus: "unknown", recommendation: null, revision: 1 };
     for (const managementState of ["uninitialized", "disabled", "reconfirmation_required"]) {
-      expect(validate("OptionInventory", { ...base, managementState })).toBe(true);
+      expect(validate("OptionInventory", { ...base, managementState, ...(managementState === "reconfirmation_required" ? { previousQuantity: -2 } : {}) })).toBe(true);
       expect(validate("OptionInventory", { ...base, managementState, quantity: 0 })).toBe(false);
       expect(validate("OptionInventory", { ...base, managementState, stockStatus: "normal" })).toBe(false);
     }
@@ -185,7 +185,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     }
     expect(validate("SupplyProductApproval", { ownOptionId: "mine" })).toBe(true);
     expect(validate("SupplyProductApproval", { ownOptionId: "mine", supplyOptionId: "other" })).toBe(false);
-    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", viewerSide: "buyer", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", quantityMultiplier: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
+    const base = { id: "link", connectionId: "connection", proposerSide: "supplier", viewerSide: "buyer", ownOptionId: null, otherOptionReference: "opaque", supplyProductName: "상품", supplyOptionName: "옵션", agreedSupplyPriceKrw: null, priceProposal: null, quantityMultiplier: null, state: "proposed", unlinkedAt: null, availability: null, availabilityChangedAt: null, revision: 1 };
     expect(validate("SupplyProductLink", base)).toBe(true);
     expect(validate("SupplyProductLink", { ...base, availability: "available" })).toBe(false);
     expect(validate("SupplyProductLink", { ...base, quantityMultiplier: 1 })).toBe(false);
@@ -193,7 +193,7 @@ describe("DEC-043 판매자 거래 API 초안", () => {
     expect(validate("SupplyProductLink", { ...base, proposerSide: "buyer", ownOptionId: "mine", quantityMultiplier: null })).toBe(false);
     const active = { ...base, state: "active", ownOptionId: "mine", quantityMultiplier: 3, availability: "low_stock", availabilityChangedAt: "2026-12-21T01:00:00Z" };
     expect(validate("SupplyProductLink", active)).toBe(true);
-    expect(validate("SupplyProductLink", { ...active, viewerSide: "supplier", quantityMultiplier: null })).toBe(true);
+    expect(validate("SupplyProductLink", { ...active, viewerSide: "supplier", quantityMultiplier: null, buyerProductName: "구매 상품", buyerOptionName: "옵션", buyerQuantityMultiplier: 3 })).toBe(true);
     expect(validate("SupplyProductLink", { ...active, viewerSide: "supplier", quantityMultiplier: 3 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantityMultiplier: 0 })).toBe(false);
     expect(validate("SupplyProductLink", { ...active, quantityMultiplier: null })).toBe(false);
