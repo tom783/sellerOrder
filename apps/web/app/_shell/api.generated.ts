@@ -209,7 +209,7 @@ export interface paths {
         };
         /**
          * 보낼 발주와 자동·미래·오늘 보낸 발주 요약 순회
-         * @description 같은 home snapshot에서 기간 제한 없이 보낼 발주와 자동·미래·오늘 보낸 발주를 조회한다. 자체 출고·취소를 제외하고 경로 미확인을 별도로 준다. 상세는 getBatch로 조회한다.
+         * @description 같은 home snapshot에서 기간 제한 없이 보낼 발주와 자동·미래·오늘 보낸 발주를 조회한다. 자체 출고와 보낼 발주의 취소 차수는 제외하며 오늘 성공 후 취소된 차수는 보낸 기록에 포함한다. 경로 미확인을 별도로 준다. 상세는 getBatch로 조회한다.
          */
         get: operations["listHomeDispatches"];
         put?: never;
@@ -970,7 +970,7 @@ export interface components {
             /** @description 클레임 */
             claim: components["schemas"]["CountObservation"];
         };
-        /** @description 보낼 발주는 오늘 이하 예정일의 검토·파일·실패 재전송 차수이고 주문이 하나 이상이어야 한다. 버튼은 파일·자동을 뺀 차수 수다. 자체 출고·취소 차수와 경로 미확인은 집계하지 않는다. 실패 판매처는 최신 로컬 주문을 유지하되 마지막 수집 시각을 준다. 미확인에서는 이전 값을 반환하지 않는다. 실제 전달일이 KST 오늘인 주문만 sentTodayOrderCount로 센다. */
+        /** @description 보낼 발주는 오늘 이하 예정일의 검토·파일·실패 재전송 차수이고 주문이 하나 이상이어야 한다. 버튼은 파일·자동을 뺀 차수 수다. 자체 출고와 경로 미확인은 집계하지 않는다. 취소 차수는 보낼 발주에서 빼되 오늘 실제 성공한 주문은 보낸 내역에 포함한다(R303). sentTodayOrderCount는 KST 오늘 실제 성공 사건별 상품주문 ID의 합집합이며 공급처가 달라도 한 번 센다(R301). R297에 따라 같은 차수의 오늘 보낸 주문과 실패 후 남은 주문 집합이 다르면 전체 발주 확인 상태는 partial이고 수치는 null이다. 실패 판매처는 최신 로컬 주문을 유지하되 마지막 수집 시각을 준다. 미확인에서는 이전 값을 반환하지 않는다. */
         HomePendingDispatchSummary: {
             /**
              * Format: date

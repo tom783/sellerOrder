@@ -78,17 +78,17 @@ export function HomeTasks() {
 export function HomeDispatches() {
   const { home } = useWorkData();
   const search = useSearchParams();
-  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && JSON.stringify([a.total, a.todayDispatch]) === JSON.stringify([b.total, b.todayDispatch]), home.retry);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && JSON.stringify(a.pendingDispatch) === JSON.stringify(b.pendingDispatch), home.retry);
   if (read.state.status !== "ready") return <section className="home-dispatches"><h2>오늘 발주</h2><ReadStatus label="오늘 발주" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
   const data = read.state.data;
-  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || JSON.stringify(data.todayDispatch) !== JSON.stringify(home.state.data.todayDispatch)) return <ReadStatus label="오늘 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
+  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || JSON.stringify(data.pendingDispatch) !== JSON.stringify(home.state.data.pendingDispatch)) return <ReadStatus label="오늘 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
   return <section className="home-dispatches" aria-labelledby="home-dispatches-title"><h2 id="home-dispatches-title">오늘 발주</h2>
     {data.coverage !== "complete" && <p>일부 발주만 확인했습니다. 전체 수는 확인 중입니다.</p>}
     {data.items.length === 0 && <p role="status">{data.coverage === "complete" ? "오늘 발주 차수가 없습니다." : "확인된 발주 차수가 없습니다."}</p>}
-    <ul>{data.items.map(row => <li key={row.batch.id}><h3>{row.batch.supplierName} · <time dateTime={row.batch.scheduledAt}>{observationLabel(row.batch.scheduledAt)}</time></h3>
-      <p>{row.deliveryState === "sent" ? "보냄" : "보낼 발주"} · 상품주문 {row.includedOrderCount}건 · {row.batch.state}</p>
-      <p>제외 {row.batch.excludedCount}건</p><ul>{row.batch.lines.map((line, index) => <li key={`${line.orderItemId}-${index}`}>{line.productName} · {line.optionName} · {line.quantity}개 · {line.included ? "포함" : "제외"}</li>)}</ul>
-      <Link href={workHref(`/sales/batches/${encodeURIComponent(row.batch.id)}`, new URLSearchParams(search), null)}>발주 내역</Link></li>)}</ul>
+    <ul>{data.items.map(row => <li key={row.id}><h3>{row.supplierName} · <time dateTime={row.scheduledAt}>{observationLabel(row.scheduledAt)}</time></h3>
+      <p>{row.group === "sent_today" ? "보냄" : row.group === "automatic" ? "저절로 나갈 발주" : "보낼 발주"} · 주문 {row.includedOrderCount}건</p>
+      {row.productPreview && <ul>{row.productPreview.products.map(product => <li key={product.productId}>{product.name} · 주문 {product.orderCount}건</li>)}</ul>}
+      <Link href={workHref(`/sales/batches/${encodeURIComponent(row.id)}`, new URLSearchParams(search), null)}>발주 내역</Link></li>)}</ul>
     {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>발주 더 보기</button>}
     {read.notice && <p role="status">{read.notice}</p>}
     {read.pageStatus.error && <ReadStatus label="다음 발주" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}

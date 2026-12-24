@@ -11,7 +11,7 @@ import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } fr
 type TokenKind = Selectable<Database["read_snapshot_tokens"]>["kind"];
 type Dataset = Selectable<Database["read_snapshot_coverage"]>["dataset"];
 export interface ReadRoot {
-  id: string; kind: "home" | "sales" | "connection_rows" | "products"; as_of: Date; expires_at: Date; work_from: Date; work_to: Date;
+  id: string; kind: "home" | "sales" | "connection_rows" | "products"; as_of: Date; expires_at: Date; work_from: Date; work_to: Date; mvcc_snapshot: string;
   display_from: Date | null; display_to: Date | null; connection_token_id: string | null; connection_row_count: string | null;
   request_fingerprint_salt: Buffer; request_fingerprint_version: number;
 }
@@ -89,11 +89,12 @@ export class ReadSnapshotRepository {
   }
 
   async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>): Promise<void> {
-    if (!facts.products.length) return;
-    const registered = orderedProducts(facts.products, "registered"), urgent = orderedProducts(facts.products, "urgent_first"), work = orderedProducts(facts.products, "work_priority");
+    const population = root.kind === "home" ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
+    if (!population.length) return;
+    const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
     const positionMap = (items: typeof registered) => new Map(items.map((item, index) => [item.id, index + 1]));
     const registeredPositions = positionMap(registered), urgentPositions = positionMap(urgent), workPositions = positionMap(work);
-    const rows = facts.products.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
+    const rows = population.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
       product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
       registered_position: String(registeredPositions.get(p.id)!), urgent_position: String(urgentPositions.get(p.id)!),
       work_position: String(workPositions.get(p.id)!), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
@@ -125,7 +126,15 @@ export class ReadSnapshotRepository {
     await this.coverage(context, root, "products", facts.coverage.products);
     const taskCoverage: Coverage = details.gaps.length ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
     await this.coverage(context, root, "tasks", taskCoverage);
-    await this.coverage(context, root, "dispatches", facts.coverage.dispatches);
+    // R297: one snapshot item set cannot encode two different sets.
+    await this.coverage(context, root, "dispatches", details.retryDeliverySetsDiffer
+      ? { state: "partial", asOf: facts.asOf, stale: true }
+      : { state: "complete", asOf: facts.asOf, stale: false });
+    if (facts.failedOrderCheckpointIds?.length) await sql`insert into read_snapshot_coverage
+      (seller_id,snapshot_id,dataset,state,observed_as_of,stale,checkpoint_id,scope_id,operation_kind,last_complete_until,last_success_at)
+      select c.seller_id,${root.id}::uuid,'dispatches',case when c.last_success_at is null then 'uncollected' else 'partial' end,
+        c.last_success_at,true,c.id,c.scope_id,c.operation_kind,c.last_complete_until,c.last_success_at
+      from collection_checkpoints c where c.seller_id=${context.sellerId}::uuid and c.id=any(${facts.failedOrderCheckpointIds}::uuid[])`.execute(context.tx);
     return { root, token: await this.namespace(context, root) };
   }
 

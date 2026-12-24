@@ -234,7 +234,7 @@ test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 �
     await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary,
       urgent: { ...homeSummary.urgent, value }, remainingTodos: { ...homeSummary.remainingTodos, value },
       remainingByCategory: { preparation: { ...homeSummary.remainingTodos, value }, tracking: { ...homeSummary.remainingTodos, value: 0 }, connection: { ...homeSummary.remainingTodos, value: 0 }, claim: { ...homeSummary.remainingTodos, value: 0 } },
-      todayDispatch: { ...homeSummary.todayDispatch, total: value, toSend: value, sent: 0 },
+      pendingDispatch: { ...homeSummary.pendingDispatch, pendingBatchCount: value, pendingOrderCount: value },
     } }));
     for (const width of [1440, 1024, 390, 320]) {
       await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });

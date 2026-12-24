@@ -1,4 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
 import { createServer, type Server } from "node:http";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -24,12 +29,19 @@ afterAll(async () => { if (server) await new Promise<void>(resolve => server.clo
 it("실제 HTTP의 차수 전달 경로는 1단계 값과 미확인을 구별하고 판매자 권한을 지킨다", async () => {
   const owner = await pg.owner("합성 발주 판매자"), other = await pg.owner("다른 합성 판매자");
   const data = await seedReadProvider(pg, owner), { batch } = await seedTodayDispatch(pg, owner, data);
+  const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+  ajv.addSchema({ ...api, $id: "https://sellerorder.invalid/batch-channel", $schema: "https://json-schema.org/draft/2020-12/schema" });
+  const validate = ajv.compile({ $ref: "https://sellerorder.invalid/batch-channel#/components/schemas/Batch" });
   for (const [stored, expected] of [["manual", "manual"], ["trade_link", "trade_link"], ["self", "self"], ["unknown_legacy", "unknown"]] as const) {
     await pg.setup.query("UPDATE purchase_orders SET channel_snapshot=$1 WHERE id=$2", [stored, batch]);
     const response = await fetch(`${base}/v1/dashboard`, { headers: { cookie: `so_session=${owner.token}` } });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.openBatches.find((item: { id: string }) => item.id === batch)?.channel).toBe(expected);
+    const item = body.openBatches.find((value: { id: string }) => value.id === batch);
+    expect(item?.channel).toBe(expected);
+    expect(validate(item), JSON.stringify(validate.errors)).toBe(true);
   }
   const response = await fetch(`${base}/v1/dashboard`, { headers: { cookie: `so_session=${other.token}` } });
   expect(response.status).toBe(200);

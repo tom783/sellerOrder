@@ -10,8 +10,11 @@ export interface HomeTaskEvidence {
   affectedIds: readonly string[];
 }
 export interface HomeDispatchFact {
-  batch: S["Batch"];
-  orders: readonly { id: string; productId: string | null; included: boolean; moved: boolean }[];
+  batch: Pick<S["Batch"], "id" | "supplierId" | "supplierName" | "scheduledAt" | "state" | "channel" | "deliveredAt"> & { lines?: S["Batch"]["lines"] };
+  mode?: string | null;
+  route?: string | null;
+  sentToday?: boolean;
+  orders: readonly { id: string; productId: string | null; productName?: string | null; included: boolean; moved: boolean }[];
 }
 export interface HomeReadInput {
   snapshot: string;
@@ -23,6 +26,7 @@ export interface HomeReadInput {
   taskStale: boolean;
   dispatchStale: boolean;
   connectionSummary: S["ListingConnectionSummary"];
+  failedSources?: S["HomePendingDispatchSummary"]["failedSources"];
   tasks: readonly HomeTaskEvidence[];
   dispatches: readonly HomeDispatchFact[];
 }
@@ -48,7 +52,7 @@ const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | 
 export class HomeReadModel {
   readonly input: HomeReadInput;
   readonly tasks: readonly S["HomeTask"][];
-  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[] }[];
+  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean }[];
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     this.input = structuredClone(input);
@@ -74,29 +78,66 @@ export class HomeReadModel {
       return rank(a) - rank(b) || (a.dueAt === null ? b.dueAt === null ? 0 : 1 : b.dueAt === null ? -1 : Date.parse(a.dueAt) - Date.parse(b.dueAt)) || unicodeScalarCompare(a.id, b.id);
     });
     const date = kstDate(input.asOf);
-    this.dispatches = input.dispatches.filter(fact => fact.batch.state !== "취소됨" && kstDate(fact.batch.scheduledAt) === date).map(fact => {
-      const included = fact.orders.filter(order => order.included && !order.moved);
-      return { row: { batch: structuredClone(fact.batch), includedOrderCount: new Set(included.map(order => order.id)).size, deliveryState: fact.batch.deliveredAt === null ? "to_send" as const : "sent" as const },
-        productIds: [...new Set(included.flatMap(order => order.productId === null ? [] : [order.productId]))] };
-    }).sort((a, b) => Date.parse(a.row.batch.scheduledAt) - Date.parse(b.row.batch.scheduledAt) || unicodeScalarCompare(a.row.batch.id, b.row.batch.id));
+    let dispatchIncomplete = false;
+    this.dispatches = input.dispatches.flatMap(fact => {
+      const batch = fact.batch, scheduled = kstDate(batch.scheduledAt), route = fact.route === undefined ? batch.channel : fact.route;
+      if (route === "self") return [];
+      const included = [...new Map(fact.orders.filter(order => order.included && !order.moved).map(order => [order.id, order])).values()];
+      const waiting = ["차수열림", "검토대기", "전달실패"].includes(batch.state) && (batch.deliveredAt === null || batch.state === "전달실패");
+      const sentToday = fact.sentToday ?? (batch.deliveredAt !== null && kstDate(batch.deliveredAt) === date);
+      if (batch.state === "취소됨" && !sentToday) return [];
+      if (!included.length || (!waiting && !sentToday)) return [];
+      const mode = fact.mode === undefined || fact.mode === null ? null : fact.mode === "automatic" ? "automatic" as const : fact.mode === "review" || fact.mode === "manual" ? "review" as const : null;
+      const knownRoute = route === "trade_link" || route === "manual";
+      const group: S["HomeDispatchRow"]["group"] = !knownRoute ? "unknown_route" : !waiting ? "sent_today" : scheduled > date ? "future" :
+        route === "trade_link" && mode === "automatic" && batch.state !== "전달실패" ? "automatic" : scheduled < date ? "overdue" : "today";
+      const counts = new Map<string, { productId: string; name: string; orderCount: number }>();
+      const linesByOrder = new Map((batch.lines ?? []).map(line => [line.orderItemId, line]));
+      for (const order of included) {
+        if (!order.productId) continue;
+        const line = linesByOrder.get(order.id);
+        const existing = counts.get(order.productId);
+        if (existing) existing.orderCount++; else counts.set(order.productId, { productId: order.productId, name: order.productName ?? line?.productName ?? "", orderCount: 1 });
+      }
+      const products = [...counts.values()].sort((a, b) => b.orderCount - a.orderCount || unicodeScalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || unicodeScalarCompare(a.productId, b.productId));
+      const shown = products.length <= 3 ? products : products.slice(0, 2), remaining = products.slice(shown.length);
+      const preview = (group === "overdue" || group === "today") && products.length && products.every(product => product.name.length > 0) && included.every(order => order.productId !== null)
+        ? { products: shown, remainingProductCount: remaining.length, remainingOrderCount: remaining.reduce((sum, product) => sum + product.orderCount, 0) } : null;
+      const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${scheduled}T00:00:00Z`)) / 86400000);
+      if ((group === "overdue" || group === "today") && preview === null) dispatchIncomplete = true;
+      if (route === "trade_link" && mode === null && waiting && scheduled <= date) dispatchIncomplete = true;
+      const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
+        scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,
+        daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview };
+      return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday }];
+    }).sort((a, b) => Date.parse(a.row.scheduledAt) - Date.parse(b.row.scheduledAt) || unicodeScalarCompare(a.row.id, b.row.id));
+    if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";
   }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {
     return this.tasks.filter(row => row.urgent === (filter === "urgent") && (scope !== "unrelated" || row.relation === "unrelated") && (category === null || row.category === category));
   }
   productMembership(filter: S["HomeFilter"]): ReadonlySet<string> {
-    return new Set(filter === "today_dispatch" ? this.dispatches.flatMap(fact => fact.productIds) : this.taskRows(filter).flatMap(row => row.products.map(product => product.productId)));
+    return new Set(filter === "today_dispatch" ? this.dispatches.filter(fact => ["overdue", "today", "automatic"].includes(fact.row.group)).flatMap(fact => fact.productIds) : this.taskRows(filter).flatMap(row => row.products.map(product => product.productId)));
   }
   summary(): S["HomeSummary"] {
     const { input } = this;
     const taskCount = (rows: readonly S["HomeTask"][]) => observation(input.taskCoverage, rows.length, input.taskAsOf, input.taskStale);
     const remaining = this.taskRows("remaining_todos");
-    const toSend = this.dispatches.filter(fact => fact.row.deliveryState === "to_send").reduce((sum, fact) => sum + fact.row.includedOrderCount, 0);
-    const sent = this.dispatches.filter(fact => fact.row.deliveryState === "sent").reduce((sum, fact) => sum + fact.row.includedOrderCount, 0);
-    const today = observation(input.dispatchCoverage, toSend + sent, input.dispatchAsOf, input.dispatchStale);
+    const pending = this.dispatches.filter(fact => fact.row.group === "overdue" || fact.row.group === "today");
+    const automatic = this.dispatches.filter(fact => fact.row.group === "automatic");
+    const known = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
+    const value = (n: number) => known ? n : null;
+    const pendingDispatch: S["HomePendingDispatchSummary"] = { date: kstDate(input.asOf), state: known ? "known" : "uncollected", asOf: known ? input.dispatchAsOf : null,
+      pendingBatchCount: value(pending.length), pendingOrderCount: value(pending.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),
+      overdueBatchCount: value(pending.filter(fact => fact.row.group === "overdue").length), automaticBatchCount: value(automatic.length),
+      automaticOrderCount: value(automatic.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),
+      sentTodayOrderCount: value(new Set(this.dispatches.filter(fact => fact.sentToday && fact.row.route !== "unknown").flatMap(fact => fact.orders.map(order => order.id))).size),
+      sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
+      unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
     return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, dispatchCoverage: input.dispatchCoverage,
       urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
-      todayDispatch: { date: kstDate(input.asOf), state: today.state, total: today.value, toSend: today.state === "known" ? toSend : null, sent: today.state === "known" ? sent : null, asOf: today.asOf, stale: today.stale },
+      pendingDispatch,
       connectionSummary: structuredClone(input.connectionSummary) };
   }
 }

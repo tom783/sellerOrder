@@ -17,7 +17,7 @@ export class DashboardReader {
   readonly home: HomeReadRepository;
   constructor(source = new ReadSourceRepository(), home = new HomeReadRepository()) { this.source = source; this.home = home; }
   async get(context: TenantContext, query: ReadQuery): Promise<S["Dashboard"]> {
-    const facts = await this.source.load(context), home = await this.home.load(context, facts);
+    const facts = await this.source.load(context), home = await this.home.load(context, facts, true);
     const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
     const revenue = (await this.source.revenue(context, facts, period)).get("seller")!;
     const urgent = facts.exceptions.filter(isUrgent), other = facts.exceptions.filter(e => !isUrgent(e));
@@ -48,8 +48,11 @@ export class DashboardReader {
   today(facts: SourceFacts, home: HomeFacts): S["TodayDispatchCounts"] {
     const date = new Date(Date.parse(facts.asOf) + 9 * 3_600_000).toISOString().slice(0, 10), coverage = facts.coverage.dispatches;
     if (coverage.state !== "complete") return { date, state: "uncollected", total: null, toSend: null, sent: null, asOf: null, stale: true };
-    const sent = home.items.filter(i => home.dispatches.find(b => b.id === i.batch_id)!.delivered_at !== null).length;
-    return { date, state: "known", total: home.items.length, toSend: home.items.length - sent, sent, asOf: coverage.asOf!, stale: coverage.stale };
+    const population = home.legacy ?? home;
+    const today = population.dispatches.filter(b => b.state !== "취소됨" && new Date(b.scheduled_at.getTime() + 9 * 3_600_000).toISOString().slice(0, 10) === date);
+    const ids = new Set(today.map(b => b.id)), sentIds = new Set(today.filter(b => b.delivered_at !== null).map(b => b.id));
+    const items = population.items.filter(item => ids.has(item.batch_id)), sent = items.filter(item => sentIds.has(item.batch_id)).length;
+    return { date, state: "known", total: items.length, toSend: items.length - sent, sent, asOf: coverage.asOf!, stale: coverage.stale };
   }
 
   async exceptions(context: TenantContext, facts: SourceFacts, ids: string[]): Promise<S["Exception"][]> {

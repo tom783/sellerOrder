@@ -1,4 +1,4 @@
-import type { Selectable } from "kysely";
+import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import type { SourceFacts } from "./read-source.ts";
@@ -28,7 +28,7 @@ export class HomeReader {
   constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader) { this.snapshots = snapshots; this.dashboard = dashboard; }
 
   async coverage(context: TenantContext, selection: SnapshotSelection, dataset: "products" | "tasks" | "dispatches" | "sales"): Promise<Coverage> {
-    const row = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "=", dataset).executeTakeFirstOrThrow();
+    const row = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "=", dataset).where("checkpoint_id", "is", null).executeTakeFirstOrThrow();
     return { state: row.state, asOf: row.observed_as_of?.toISOString() ?? null, stale: row.stale };
   }
 
@@ -62,7 +62,7 @@ export class HomeReader {
       if (row.target_kind === "order_item") affected.add(row.target_id!);
       if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
       if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);
-      if (row.target_kind === "batch") for (const line of batches.find(b => b.id === row.target_id)?.lines ?? []) affected.add(line.orderItemId);
+      if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name, salesOptionId: null, optionName: null }; }),
@@ -75,19 +75,42 @@ export class HomeReader {
     const items = await context.tx.selectFrom("read_snapshot_dispatch_items").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const includedByBatch = new Map<string, typeof items>();
     for (const item of items) { const rows = includedByBatch.get(item.batch_id) ?? []; rows.push(item); includedByBatch.set(item.batch_id, rows); }
-    const batches = await this.dashboard.batches(context, [...new Set([...dispatches.map(b => b.batch_id), ...rows.filter(t => t.target_kind === "batch").map(t => t.target_id!)])]);
+    const taskBatchIds = [...new Set(rows.filter(row => row.target_kind === "batch").map(row => row.target_id!))];
+    const batches = await this.dashboard.batches(context, taskBatchIds);
+    const batchesById = new Map(batches.map(batch => [batch.id, batch]));
+    const metadata = await context.tx.selectFrom("purchase_orders as batch").innerJoin("suppliers as supplier", "supplier.id", "batch.supplier_id")
+      .select(["batch.id", "batch.mode_snapshot", "batch.supplier_id", "supplier.name as supplier_name"])
+      .where("batch.id", "in", dispatches.length ? dispatches.map(row => row.batch_id) : ["00000000-0000-0000-0000-000000000000"]).execute();
+    const metadataById = new Map(metadata.map(row => [row.id, row]));
+    // Events are immutable; the original MVCC snapshot prevents a later or
+    // backdated transaction from changing an existing page's delivery set.
+    const sentEvents = dispatches.length ? (await sql<{ batch_id: string }>`select distinct e.batch_id
+      from state_events e join read_snapshots r on r.id=${selection.root.id}::uuid and r.seller_id=e.seller_id
+      where e.seller_id=${context.sellerId}::uuid and e.batch_id=any(${dispatches.map(row => row.batch_id)}::uuid[])
+        and e.domain='batch' and e.to_state='전달됨' and e.transition_id not in ('TRN-PO-37','TRN-PO-40')
+        and e.occurred_at >= (date_trunc('day',r.as_of at time zone 'Asia/Seoul') at time zone 'Asia/Seoul')
+        and e.occurred_at < ((date_trunc('day',r.as_of at time zone 'Asia/Seoul') + interval '1 day') at time zone 'Asia/Seoul')
+        and pg_visible_in_snapshot(e.transaction_id,r.mvcc_snapshot::pg_snapshot)`.execute(context.tx)).rows : [];
+    const sentToday = new Set(sentEvents.map(row => row.batch_id));
+    const failedSources = await context.tx.selectFrom("read_snapshot_coverage as c")
+      .innerJoin("execution_scopes as scope", "scope.id", "c.scope_id")
+      .innerJoin("channel_connections as connection", "connection.id", "scope.connection_id")
+      .innerJoin("sales_sources as source", "source.id", "connection.sales_source_id")
+      .select(["source.id as sourceId", "source.label as sourceName", "c.last_success_at as lastCollectedAt"])
+      .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).execute();
     const taskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row) }));
-    const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.state,
+    const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
-      connectionSummary: await this.snapshots.connectionSummary(context, selection.root), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
+      connectionSummary: await this.snapshots.connectionSummary(context, selection.root), failedSources: facts.failedOrderSourceUnknown ? null : failedSources.map(source => ({ ...source, lastCollectedAt: source.lastCollectedAt?.toISOString() ?? null })), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
       dispatches: dispatches.map(row => {
-        const batch = batches.find(b => b.id === row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
+        const batch = metadataById.get(row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = includedByBatch.get(row.batch_id) ?? [];
-        const includedIds = new Set(included.map(i => i.order_item_id));
-        return { batch: { ...batch, scheduledAt: row.scheduled_at.toISOString(), state: row.batch_state as S["Batch"]["state"], deliveredAt: row.delivered_at?.toISOString() ?? null,
-          lines: batch.lines.map(line => ({ ...line, included: includedIds.has(line.orderItemId) })) },
-          orders: included.map(i => ({ id: i.order_item_id, productId: i.product_id, included: true, moved: false })) };
+        return { mode: batch.mode_snapshot, route: row.channel_snapshot, sentToday: sentToday.has(row.batch_id),
+          batch: { id: row.batch_id, supplierId: batch.supplier_id, supplierName: batch.supplier_name, scheduledAt: row.scheduled_at.toISOString(),
+            state: row.batch_state as S["Batch"]["state"], channel: "unknown" as const, deliveredAt: row.delivered_at?.toISOString() ?? null },
+          orders: included.map(item => ({ id: item.order_item_id, productId: item.product_id,
+            productName: item.product_id ? productById.get(item.product_id)?.product_name ?? null : null, included: true, moved: false })) };
       }) });
     // Persisted positions, not mutable display state, govern every subsequent page.
     return { model, tasks: projected };
@@ -108,10 +131,9 @@ export class HomeReader {
   }
   async dispatches(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeDispatchPage"]> {
     const selection = await this.snapshots.select(context, facts, query, home), { model } = await this.model(context, facts, selection);
-    const all = model.dispatches, page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
-    const coverage = await this.coverage(context, selection, "dispatches");
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, total: observed(all.length, coverage), todayDispatch: model.summary().todayDispatch,
-      items: visible.map(r => r.row), hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
+    const all = model.summary().pendingDispatch.state === "known" ? model.dispatches : [], page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch,
+      items: model.summary().pendingDispatch.state === "known" ? visible.map(r => r.row) : [], hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async sales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeProductSalesPage"]> {
     const selection = await this.snapshots.select(context, facts, query), coverage = await this.coverage(context, selection, "sales"), products = await this.coverage(context, selection, "products");

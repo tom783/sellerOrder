@@ -84,7 +84,7 @@ export async function fixtureApi(page: Page) {
     const query = params.get("q");
     const items = query ? products.filter(item => item.name.includes(query)) : products;
     await route.fulfill({ json: { ...productPage, items, ...(params.has("homeFilter") ? { asOf: homeSummary.asOf, connectionSummary: homeSummary.connectionSummary,
-      homeSelection: { filter: params.get("homeFilter"), snapshot: homeSummary.snapshot, asOf: homeSummary.asOf, date: homeSummary.todayDispatch.date, coverage: "complete", total: { ...observation(items.length), asOf: homeSummary.asOf },
+      homeSelection: { filter: params.get("homeFilter"), snapshot: homeSummary.snapshot, asOf: homeSummary.asOf, date: homeSummary.pendingDispatch.date, coverage: "complete", total: { ...observation(items.length), asOf: homeSummary.asOf },
         unrelatedTodos: params.get("homeFilter") === "today_dispatch" ? null : params.get("homeFilter") === "urgent" ? homeSummary.unrelatedUrgent : homeSummary.unrelatedRemaining } } : {}) } });
   });
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: dashboard }));
