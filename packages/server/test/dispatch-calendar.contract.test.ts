@@ -202,7 +202,7 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchCalendarPreview", { ...base, asOf: monday, after: { state: "none_within_year", at: null, asOf: monday }, noOrderPeriod: { startsOn: "2026-12-22", endsOn: null } });
     check("DispatchCalendarPreview", { ...base, after: { state: "no_enabled_time", at: null, asOf }, noOrderPeriod: { startsOn: "2026-12-25", endsOn: null } }, false);
     const rule = api.components.schemas.DispatchNoOrderPeriod["x-r328-period-rule"];
-    expect(rule).toEqual({ startsWithin: "one_year_from_today", endsWithin: "one_year_from_period_start", beyondEndHorizon: "null_end", noDispatchDayWithinYear: "null_period_and_none_within_year", nextOccurrenceIsNotDispatchDay: true, openEndedCopy: "{날짜}부터 발주가 없어요" });
+    expect(rule).toEqual({ startsWithin: "one_year_from_today", endsWithin: "one_year_from_period_start", beyondEndHorizon: "null_end", noDispatchDayWithinYear: "null_period", nextOccurrenceIsNotDispatchDay: true, openEndedCopy: "{날짜}부터 발주가 없어요" });
   });
 
   it("사업장의 마지막 시각 제거와 1년 내 발주일 없음은 서로 다른 422 사유다", () => {
