@@ -212,10 +212,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
     expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile"].includes(name))).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "chooseDispatchWait", "advanceDispatchBatch"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
+    compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => !["chooseDispatchWait", "advanceDispatchBatch"].includes(name));
+    for (const screen of ["SCR-04", "SCR-05"]) compatible["x-screen-operations"][screen] = compatible["x-screen-operations"][screen].filter((name: string) => !["getDispatchCalendar", "previewDispatchCalendar", "saveDispatchCalendar", "previewDispatchSupplierChange", "saveDispatchSupplierChange", "chooseDispatchWait", "advanceDispatchBatch"].includes(name));
     delete compatible["x-work-read-contract"].listingConnectionRows.snapshotRetention;
     expect(compatible["x-product-list-snapshot-contract"]).toMatchObject({ review: "R163", lifetimeSeconds: 900, extendsOnRead: false,
       tombstoneSecondsAfterExpiry: 86400, independentFrom: ["home", "connection_rows"], frozen: ["product_membership", "ordering", "sort_keys", "display_period", "product_revenue", "asOf"] });

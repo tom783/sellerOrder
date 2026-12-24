@@ -14,7 +14,22 @@ const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.j
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.
 export function projectHome116(source: ReturnType<typeof parse>) {
   const currentOperation = source.paths["/home/tasks"].get;
-  for (const name of Object.keys(dispatchApproved.schemas)) deepStrictEqual(source.components.schemas[name], dispatchApproved.schemas[name], name);
+  // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
+  const previous = structuredClone(source.components.schemas);
+  deepStrictEqual(previous.HomeSummary.properties.todoBreakdown, { $ref: "#/components/schemas/HomeTodoBreakdown" });
+  delete previous.HomeSummary.properties.todoBreakdown;
+  deepStrictEqual(previous.HomeDispatchRow.properties.dispatchAttention, { $ref: "#/components/schemas/DispatchAttention" });
+  delete previous.HomeDispatchRow.properties.dispatchAttention;
+  deepStrictEqual(previous.HomeTask.properties.dispatchAttention, { $ref: "#/components/schemas/DispatchAttention" });
+  delete previous.HomeTask.properties.dispatchAttention;
+  const kinds = previous.HomeTask.properties.taskKind.enum as string[];
+  deepStrictEqual(kinds.slice(-2), ["dispatch_after_due", "dispatch_time_missing"]);
+  kinds.splice(-2);
+  const additions = previous.HomeTask.allOf.splice(0, 2);
+  deepStrictEqual(additions.map((item: { if: { properties: { taskKind: { const: string } } } }) => item.if.properties.taskKind.const), ["dispatch_after_due", "dispatch_time_missing"]);
+  const targets = previous.HomeTaskTarget.properties.kind.enum as string[];
+  deepStrictEqual(targets.pop(), "supplier");
+  for (const name of Object.keys(dispatchApproved.schemas)) deepStrictEqual(previous[name], dispatchApproved.schemas[name], name);
   deepStrictEqual(source.components.schemas.Batch.properties.channel, dispatchApproved.channel);
   for (const [path, schema] of Object.entries(dispatchApproved.paths)) deepStrictEqual(source.paths[path].get, schema, path);
   deepStrictEqual(dispatchBefore.source, "1daf67dfdd2c79bb12392cc160add5928576d824");
@@ -22,7 +37,13 @@ export function projectHome116(source: ReturnType<typeof parse>) {
   deepStrictEqual(currentOperation.description, approved.description);
   deepStrictEqual(currentOperation.parameters.filter((param: { name?: string }) => ["filter", "view", "q"].includes(param.name ?? "")), approved.parameters);
   deepStrictEqual(currentOperation.responses[200].content["application/json"].schema, approved.response);
-  const api = structuredClone(source), schemas = api.components.schemas;
+  const api = structuredClone(source);
+  api.components.schemas = previous;
+  const schemas = api.components.schemas;
+  // 새 발주 일정 계약의 추가 경로와 스키마를 투영에서만 제외한다. 실제 모양은 전용 계약 시험이 검증한다.
+  for (const path of ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save", "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"]) delete api.paths[path];
+  for (const name of ["DispatchAdvanceRequest", "DispatchAdvanceReceipt", "DispatchDeadline", "DispatchAttention", "HomeTodoBreakdown", "DispatchNextOccurrence", "DispatchCalendarTarget", "DispatchTimeSlot", "DispatchClosedDayRule", "DispatchClosedDay", "DispatchCalendarRead", "DispatchCalendarMutation", "DispatchClosedDayChange", "DispatchNoOrderPeriod", "DispatchMovedBatch", "DispatchCalendarPreview", "DispatchCalendarSaveResult", "DispatchSupplierChange", "DispatchSupplierChangePreview", "DispatchSupplierChangeResult"]) delete schemas[name];
+  delete schemas.Batch.properties.originalScheduledAt;
   // 승인된 DEC-046 부분만 분리하고 남은 기존 구조의 변경은 그대로 검출한다.
   delete schemas.Product.properties.pendingDispatch;
   delete schemas.ProductPage.properties.dispatchGroups;

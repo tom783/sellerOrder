@@ -1521,6 +1521,11 @@ export interface components {
             supplierName: string;
             /**
              * Format: date-time
+             * @description 미래 발주를 미리 보낸 때 원래 예정 시각.
+             */
+            originalScheduledAt?: string | null;
+            /**
+             * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
              */
             scheduledAt: string;

@@ -159,3 +159,32 @@ const fileTarget = new URL("apps/web/app/_shell/file-api.generated.ts", root);
 if (process.argv.includes("--check")) {
   if (await readFile(fileTarget, "utf8") !== generatedFile) throw new Error("웹 파일 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(fileTarget, generatedFile);
+
+// 발주 일정의 공개 계약 타입. 생성은 실제 서버 경로 개방을 뜻하지 않는다.
+const dispatchComponents: Record<string, Record<string, SchemaObject>> = {};
+function includeDispatch(value: unknown) {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "$ref" && typeof child === "string") {
+      const match = /^#\/components\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(child);
+      if (!match) throw new Error(`발주 일정 계약 외 참조: ${child}`);
+      const section = match[1]!, name = match[2]!, target = source.components[section]?.[name];
+      if (!target) throw new Error(`발주 일정 계약 참조 없음: ${child}`);
+      const group = dispatchComponents[section] ??= {};
+      if (!(name in group)) { group[name] = target; includeDispatch(target); }
+    } else includeDispatch(child);
+  }
+}
+const dispatchPathNames = ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save",
+  "/dispatch-supplier-change/preview", "/dispatch-supplier-change/save", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance"];
+const dispatchPaths = Object.fromEntries(dispatchPathNames.map(path => {
+  const entry = source.paths[path];
+  if (!entry) throw new Error(`발주 일정 계약 경로 없음: ${path}`);
+  includeDispatch(entry);
+  return [path, entry];
+}));
+const generatedDispatch = `// docs/contracts/openapi.yaml의 발주 일정 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths: dispatchPaths, components: dispatchComponents }))}`;
+const dispatchTarget = new URL("apps/web/app/_shell/dispatch-api.generated.ts", root);
+if (process.argv.includes("--check")) {
+  if (await readFile(dispatchTarget, "utf8") !== generatedDispatch) throw new Error("웹 발주 일정 타입이 OpenAPI 원본과 다릅니다.");
+} else await writeFile(dispatchTarget, generatedDispatch);

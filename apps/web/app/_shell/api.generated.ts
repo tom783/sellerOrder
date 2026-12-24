@@ -559,6 +559,11 @@ export interface components {
             supplierName: string;
             /**
              * Format: date-time
+             * @description 미래 발주를 미리 보낸 때 원래 예정 시각.
+             */
+            originalScheduledAt?: string | null;
+            /**
+             * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
              */
             scheduledAt: string;
@@ -940,6 +945,7 @@ export interface components {
             snapshot: string;
             /** Format: date-time */
             asOf: string;
+            todoBreakdown?: components["schemas"]["HomeTodoBreakdown"];
             taskCoverage: components["schemas"]["HomeCoverage"];
             /** @description 새 공급자의 할 일 확인 상태. 과거 공급자의 생략은 미지원이다. */
             taskCheckState?: components["schemas"]["HomeTaskCheckState"];
@@ -954,6 +960,12 @@ export interface components {
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
         } & (unknown & unknown & unknown & unknown);
+        /** @description 전체 할 일의 배타 분할. 발주는 보낼 발주 줄과 같고 연결은 연결·실행기, 상품은 나머지다. 보낼 발주 줄이 긴급이면 기한 초과 예외를 별도로 더하지 않는다. 부분 확인이면 모두 uncollected다. */
+        HomeTodoBreakdown: {
+            product: components["schemas"]["CountObservation"];
+            dispatch: components["schemas"]["CountObservation"];
+            connection: components["schemas"]["CountObservation"];
+        };
         /**
          * @description 할 일 확인 진행 및 재확인은 checking, 실패는 failed, 확인 완료는 complete다. 주문 수집 시각이나 오늘 발주 확인 상태가 아니다. 실패·확인 중에도 이미 확인된 처리 줄은 제공한다.
          * @enum {string}
@@ -1029,7 +1041,8 @@ export interface components {
              * @description 공급 상품은 연결 해제 → 재확인 → 거래처 품절 순으로 한 옵션에 하나만 열린다. 내 재고 재확인·불일치·안전재고 부족은 별도로 센다. 내 재고 품절과 거래처 품절이 겹치면 한 건과 두 원인을 표시한다. 발주 준비는 상품 단위, 나머지는 판매 옵션 단위다.
              * @enum {string}
              */
-            taskKind?: "order_preparation" | "inventory_out_of_stock" | "inventory_low_stock" | "inventory_discrepancy" | "inventory_reconfirmation" | "mapping_missing_fields" | "supplier_item_name_missing" | "supply_connection_removed" | "supply_product_reconfirmation";
+            taskKind?: "order_preparation" | "inventory_out_of_stock" | "inventory_low_stock" | "inventory_discrepancy" | "inventory_reconfirmation" | "mapping_missing_fields" | "supplier_item_name_missing" | "supply_connection_removed" | "supply_product_reconfirmation" | "dispatch_after_due" | "dispatch_time_missing";
+            dispatchAttention?: components["schemas"]["DispatchAttention"];
             /** @description 재고 품절의 자사·거래처 원인. 둘 다 있을 때 한 건에 둘을 표시하며 둘 다 해소돼야 닫힌다. */
             stockCauses?: ("own" | "trading_partner")[];
             /** @description 안전재고 부족의 추천량. 미확인은 null이며 확인된 0은 해당 일을 세지 않으므로 이 줄에 오지 않는다. */
@@ -1047,11 +1060,11 @@ export interface components {
             reason: string;
             affectedCount: number;
             actions: string[];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
-            kind: "listing_connection" | "order_item" | "claim" | "batch" | "connection" | "device" | "intake" | "job" | "ai_task" | "fulfillment" | "product" | "sale_option";
+            kind: "listing_connection" | "order_item" | "claim" | "batch" | "connection" | "device" | "intake" | "job" | "ai_task" | "fulfillment" | "product" | "sale_option" | "supplier";
             id: string | null;
             salesSourceId: string | null;
             listingIdentity: components["schemas"]["ListingConnectionIdentity"] | null;
@@ -1254,6 +1267,31 @@ export interface components {
         };
         /** @enum {string} */
         JobState: "예약됨" | "에이전트대기" | "실행중" | "재시도대기" | "사람확인대기" | "결과확인필요" | "성공" | "부분성공" | "실패" | "건너뜀";
+        /** @description 예정 발주 시각은 언제나 포함한다. 기한이 긴급 사유일 때 미선택 주문 중 가장 이른 발송 기한을 준다. 기한 초과 수는 기다리기를 선택한 주문을 포함한 전체다. 다시 긴급할 때가 이미 지났으면 canWait=false다. */
+        DispatchAttention: {
+            /** @enum {string|null} */
+            taskKind: "dispatch_after_due" | null;
+            /** Format: date-time */
+            scheduledAt: string;
+            /** @enum {string} */
+            urgentReason: "shipping_deadline" | "dispatch_schedule" | "none";
+            earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
+            lateOrderCount: number;
+            canWait: boolean;
+            /** Format: date-time */
+            urgentAgainAt: string | null;
+        } & (unknown & unknown);
+        DispatchDeadline: {
+            /** @enum {string} */
+            precision: "date" | "datetime";
+            /**
+             * Format: date
+             * @description Asia/Seoul 날짜
+             */
+            date: string;
+            /** Format: date-time */
+            at: string | null;
+        } & unknown;
         /**
          * @description 판정은 stock_claim → pending_dispatch → shipping_deadline → connection_inventory → other 순으로 처음 맞는 하나다. 표시는 shipping_deadline → pending_dispatch → stock_claim → connection_inventory → other 순이다. 상품과 무관한 일은 묶음에 넣지 않는다.
          * @enum {string}
@@ -1342,6 +1380,7 @@ export interface components {
             group: "overdue" | "today" | "automatic" | "future" | "sent_today" | "unknown_route";
             /** @description 제외·전달 전 취소를 뺀 포함 상품주문의 고유 수 */
             includedOrderCount: number;
+            dispatchAttention?: components["schemas"]["DispatchAttention"];
             productPreview: components["schemas"]["HomeDispatchProductPreview"] | null;
         } & unknown;
         /** @description 세 상품 이하면 전부, 네 상품 이상이면 상위 두 상품과 나머지 상품·주문 수. 같은 상품 옵션은 합치고 주문 수 내림차순, 같은 수는 이름순. 제외 주문을 빼고 상품주문을 세며 줄의 주문 합은 발주서 포함 주문 수와 같다. */
