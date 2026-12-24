@@ -405,7 +405,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     delete supplierFacts["x-fact-transition-cases"];
     delete supplierFacts["x-cancel-answer-guards"];
     supplierFacts["x-state-transitions"] = supplierFacts["x-state-transitions"].filter((row: { id: string }) => !["TRN-CAN-29", "TRN-ORD-14", "TRN-ORD-15", "TRN-ORD-28", "TRN-ORD-31"].includes(row.id));
-    expect(supplierFacts["x-state-transitions"][0]).toMatchObject({ id: "TRN-CAN-07", condition: expect.stringContaining("확인 방법 메모") });
+    expect(supplierFacts["x-state-transitions"][0]).toEqual({ id: "TRN-CAN-07", behavior: "BEH-CANCEL", from: "판매자확인필요", to: "판매처처리가능", condition: "판매처 취소 완료 전의 중지함. 확인 방법 메모. 자체 출고는 판매자가 직접 답하므로 메모 없음" });
     supplierFacts["x-state-transitions"][0].condition = "확인 방법 메모";
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");

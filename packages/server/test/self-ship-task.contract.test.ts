@@ -14,7 +14,7 @@ import { remainingTasks, snapshot } from "./fixtures/home-filter.ts";
 type S = components["schemas"];
 type Transition = { id: string; behavior: string; from: string; to: string };
 type Step = { transition: string; from: string; to: string; with: string[] };
-type Case = { kind: string; stopResult: string; state: string; marketplaceCancellation: string; transitions: string[]; resultingCancelState: string };
+type Case = { kind: string; stopResult: string; state: string; marketplaceCancellation: string; selfShipOnly?: boolean; transitions: string[]; resultingCancelState: string };
 const read = (path: "docs/contracts/openapi.yaml" | "docs/contracts/API.md" | "docs/contracts/DB.md") => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const api = parse(read("docs/contracts/openapi.yaml"));
 const guide = read("docs/contracts/API.md");
@@ -80,27 +80,47 @@ describe("직접 출고 · 송장 입력 필요 할 일", () => {
     for (const group of ["pending_dispatch", "stock_claim", "connection_inventory", "other"]) check("HomeTask", { ...urgent, group }, false, group);
     check("HomeTask", JSON.parse(JSON.stringify({ ...later, group: undefined })), false, "묶음 없음");
     check("HomeTask", { ...urgent, dueAt: null }, false, "기한을 모르는데 긴급");
+    for (const state of ["담당중", "미룸"]) check("HomeTask", { ...later, state });
+    check("HomeTask", { ...later, state: "긴급" }, false, "긴급이 아닌데 상태가 긴급");
+    for (const state of ["열림", "담당중", "미룸"]) check("HomeTask", { ...urgent, state }, false, `긴급인데 상태가 ${state}`);
   });
   it("② 긴급 시각 예시가 BR-014 계산과 같고 날짜만 온 기한은 그날 15시다", () => {
-    const { examples, unknownDeadline, basis } = contract().urgency;
+    const { examples, basis, rule, urgentAtNotAfterDueAt } = contract().urgency as { examples: { basis: string; deadline: string; dateOnly: boolean; urgentAt: string }[]; basis: string; rule: string; urgentAtNotAfterDueAt: boolean };
     expect(basis).toBe("BR-014");
-    expect(examples.length).toBeGreaterThanOrEqual(4);
-    for (const row of examples as { deadline: string; dateOnly: boolean; urgentAt: string }[]) expect(deadlineUrgentAt(new Date(row.deadline), row.dateOnly).toISOString(), row.deadline).toBe(row.urgentAt);
-    expect(examples).toContainEqual({ deadline: dueAt, dateOnly: true, urgentAt });
-    expect(unknownDeadline).toEqual({ dueAt: null, urgentAt: null, urgent: false });
+    expect(rule).toBe("기한이 한국 시간 18시 이후이거나 날짜만 있으면 그날 15시, 12시부터 18시 전이면 그날 09시, 12시 전이면 전날 15시. 이미 지난 뒤 알면 바로 긴급");
+    const dispatch = examples.filter(row => row.basis === "dispatch_deadline");
+    expect(dispatch.length).toBeGreaterThanOrEqual(5);
+    for (const row of dispatch) expect(deadlineUrgentAt(new Date(row.deadline), row.dateOnly).toISOString(), row.deadline).toBe(row.urgentAt);
+    expect(examples).toContainEqual({ basis: "dispatch_deadline", deadline: dueAt, dateOnly: true, urgentAt });
+    expect(urgentAtNotAfterDueAt).toBe(true);
+    for (const row of examples) expect(Date.parse(row.urgentAt), row.deadline).toBeLessThanOrEqual(Date.parse(row.deadline));
+  });
+  it("② 기한을 모르면 긴급이 아니고, 교환 재발송은 교환 클레임의 처리 기한 4시간 전부터다 (R374)", () => {
+    const { examples, unknownDeadline, replacement } = contract().urgency;
+    expect(unknownDeadline).toEqual({ decision: "R374", dueAt: null, urgentAt: null, urgent: false, countedAs: "remaining_todos", dispatchScheduleAsDeadline: false });
+    expect(replacement).toEqual({ decision: "R374", appliesTo: { "fulfillment_runs.kind": "replacement" }, deadline: "claims.deadline_at", urgentHoursBefore: 4, withoutClaimDeadline: "unknownDeadline", originalDispatchDeadline: "never" });
+    const claims = (examples as { basis: string; deadline: string; dateOnly: boolean; urgentAt: string }[]).filter(row => row.basis !== "dispatch_deadline");
+    expect(claims).toEqual([{ basis: "exchange_claim_deadline", deadline: "2026-12-24T09:00:00.000Z", dateOnly: false, urgentAt: "2026-12-24T05:00:00.000Z" }]);
+    for (const row of claims) {
+      expect(Date.parse(row.deadline) - Date.parse(row.urgentAt)).toBe(replacement.urgentHoursBefore * 3_600_000);
+      // 같은 시각이 발송 기한이면 다른 값이다. 두 규칙을 바꿔 쓰면 드러난다.
+      expect(deadlineUrgentAt(new Date(row.deadline), row.dateOnly).toISOString()).not.toBe(row.urgentAt);
+    }
   });
   it("⑦ 예외 한 행은 상품주문이 원인이고 기한과 긴급 시각이 함께 있거나 함께 없다", () => {
     check("Exception", exception);
     check("Exception", { ...exception, dueAt: null, urgentAt: null });
+    check("Exception", { ...exception, state: "긴급" });
     check("Exception", { ...exception, state: "자동해소됨", resolvedAt: asOf, resolutionReason: "송장을 입력했어요" });
     const wrong: [string, unknown][] = [
       ["발주서 원인", { ...exception, causeType: "batch" }], ["이행 원인", { ...exception, causeType: "fulfillment" }],
       ["발주·상품 종류", { ...exception, category: "발주·상품" }], ["주문 두 건", { ...exception, affectedCount: 2 }],
       ["상품 없음", { ...exception, productId: null }], ["옵션 없음", { ...exception, salesOptionId: null }],
       ["바로 처리", { ...exception, immediate: true }], ["긴급 시각만 없음", { ...exception, urgentAt: null }], ["기한만 없음", { ...exception, dueAt: null }],
+      ["기한을 모르는데 긴급", { ...exception, dueAt: null, urgentAt: null, state: "긴급" }],
     ];
     for (const [label, value] of wrong) check("Exception", value, false, label);
-    expect(contract().storage).toMatchObject({ exceptionKind: kind, causeDomain: "order_item", target: "order_item_id", requiresListing: false, reopen: "new_row" });
+    expect(contract().storage).toEqual({ source: "exceptions", exceptionKind: kind, causeDomain: "order_item", target: "order_item_id", requiresListing: false, reopen: "new_row", derivedOnRead: false });
   });
   it("①③ 자체 출고이고 공급사확인인 동안만 열리며 전이가 저장 계약과 같다", () => {
     const { openWhile, opens, closes, selfShipBasis, closedByOperation } = contract() as { openWhile: Record<string, string>; opens: Step[]; closes: Step[]; selfShipBasis: Record<string, unknown>; closedByOperation: string };
@@ -116,6 +136,10 @@ describe("직접 출고 · 송장 입력 필요 할 일", () => {
     }
     expect(opens.find(row => row.transition === "TRN-ORD-37")!.with).toEqual(["TRN-PO-30"]);
     expect(closes.find(row => row.transition === "TRN-ORD-13")!.with).toEqual(["TRN-CAN-28"]);
+    // 교환 재발송의 품절은 교환 쪽 할 일 한 건만 남긴다(TRN-ORD-17).
+    const outOfStock = closes.find(row => row.transition === "TRN-ORD-17")!;
+    expect(outOfStock).toMatchObject({ replacementWith: ["TRN-RET-08"], replacementTask: "exchange_claim_only" });
+    expect(planned.get("TRN-RET-08")).toMatchObject({ from: "재발송대기", to: "판매처처리대기" });
     expect(selfShipBasis).toEqual({ column: "purchase_orders.channel_snapshot", value: "self", fixedAt: "batch_created", notBasis: ["suppliers.kind", "purchase_orders.mode_snapshot"] });
     const operation = Object.values(api.paths as Record<string, Record<string, { operationId?: string; "x-state-transitions"?: Transition[] }>>).flatMap(path => Object.values(path)).find(row => row.operationId === closedByOperation)!;
     expect(operation.operationId).toBe("recordTracking");
@@ -129,11 +153,22 @@ describe("직접 출고 · 송장 입력 필요 할 일", () => {
     }
     check("Batch", { ...batch, confirmationDueAt: asOf }, false, "확인 기한");
     check("Batch", { ...batch, confirmedAt: asOf }, false, "공급사 확인 시각");
-    check("Batch", { ...batch, deliveredAt: asOf, deliveryEvidence: "seller_mark" }, false, "전달 시각");
+    check("Batch", { ...batch, deliveredAt: asOf }, false, "전달 시각만");
+    check("Batch", { ...batch, deliveryEvidence: "seller_mark" }, false, "전달 증거만");
+    check("Batch", { ...batch, channel: "manual", state: "전달됨", deliveredAt: asOf, deliveryEvidence: "seller_mark" });
     check("Batch", { ...batch, deliveryPresentation: "delivery_failed" }, false, "전달 실패 표시");
     const manualHandoff = { currentFileId: null, cancelledOrderCount: 0, requiresDecision: false, canMarkDelivered: false, kind: "file_delivery_required", dueAt: asOf, urgentAt: asOf };
     check("Batch", { ...batch, manualHandoff }, false, "직접 전달");
     check("Batch", { ...batch, channel: "manual", state: "전달실패", manualHandoff, deliveryPresentation: "file_delivery_required" });
+    // 전달 시각과 증거는 기존 규칙이 짝을 요구해 값만으로는 어느 가드가 막았는지 모른다. 자체 출고 가드가 스스로 막는 칸을 직접 견준다.
+    const guard = (api.components.schemas.Batch.allOf as { "x-self-ship-guard"?: boolean; if: unknown; then: unknown }[]).find(row => row["x-self-ship-guard"])!;
+    expect(guard.if).toEqual({ required: ["channel"], properties: { channel: { const: "self" } } });
+    expect(guard.then).toEqual({
+      properties: { state: { enum: ["차수열림", "전송전확인", "확인완료", "취소됨"] }, confirmationDueAt: { type: "null" }, deliveredAt: { type: "null" }, confirmedAt: { type: "null" }, deliveryEvidence: { type: "null" } },
+      not: { anyOf: [{ required: ["manualHandoff"] }, { required: ["deliveryPresentation"] }] },
+    });
+    // DB의 자체 출고 규칙은 상태 전이만 보고 locked_at·expires_at 값은 막지 않는다. 계약도 거부하지 않는다.
+    check("Batch", { ...batch, lockedAt: asOf, expiresAt: asOf });
     expect(api.components.schemas.HomeDispatchRow.properties.route.enum).not.toContain("self");
     expect(contract().neverCreates).toEqual(["send_batch", "batch_confirmation", "file_delivery_required", "delivery_failed"]);
   });
@@ -152,9 +187,12 @@ describe("취소 물음의 답", () => {
   it("⑧ 판매처 취소 완료 여부로 중지함·이미출고의 전이 묶음이 갈린다", () => {
     expect(cases).toEqual([
       { kind: "stop", stopResult: "중지함", state: "판매자확인필요", marketplaceCancellation: "pending", transitions: ["TRN-CAN-07", "TRN-ORD-14"], resultingCancelState: "판매처처리가능" },
-      { kind: "stop", stopResult: "중지함", state: "판매자확인필요", marketplaceCancellation: "completed", transitions: ["TRN-CAN-29", "TRN-ORD-14", "TRN-ORD-28"], resultingCancelState: "취소완료" },
+      { kind: "stop", stopResult: "중지함", state: "판매자확인필요", marketplaceCancellation: "completed", selfShipOnly: true, transitions: ["TRN-CAN-29", "TRN-ORD-14", "TRN-ORD-28"], resultingCancelState: "취소완료" },
       { kind: "stop", stopResult: "이미출고", state: "판매자확인필요", marketplaceCancellation: "pending", transitions: ["TRN-CAN-08", "TRN-ORD-15"], resultingCancelState: "출고됨" },
       { kind: "stop", stopResult: "이미출고", state: "판매자확인필요", marketplaceCancellation: "completed", transitions: ["TRN-CAN-08", "TRN-ORD-15", "TRN-ORD-31"], resultingCancelState: "출고됨" },
+      { kind: "stop", stopResult: "중지함", state: "출고확인중", marketplaceCancellation: "pending", transitions: ["TRN-CAN-25", "TRN-ORD-14"], resultingCancelState: "판매처처리가능" },
+      { kind: "stop", stopResult: "이미출고", state: "출고확인중", marketplaceCancellation: "pending", transitions: ["TRN-CAN-26", "TRN-ORD-15"], resultingCancelState: "출고됨" },
+      { kind: "stop", stopResult: "이미출고", state: "출고확인중", marketplaceCancellation: "completed", transitions: ["TRN-CAN-26", "TRN-ORD-15", "TRN-ORD-31"], resultingCancelState: "출고됨" },
     ]);
     for (const row of cases) {
       const claim = planned.get(row.transitions[0]!)!;
@@ -164,7 +202,43 @@ describe("취소 물음의 답", () => {
       for (const id of row.transitions.slice(1)) { const step = planned.get(id)!; expect([step.behavior, step.from], id).toEqual(["BEH-ORDER", state]); state = step.to; }
     }
     const trade = api.paths["/trade-connections/{connectionId}/claims/{claimId}/reply"].post["x-reply-transition-cases"] as { result?: string; state?: string; marketplaceCancellation?: string; transitions: string[] }[];
-    for (const row of cases) expect(trade.find(item => item.state === row.state && item.marketplaceCancellation === row.marketplaceCancellation && item.result === (row.stopResult === "중지함" ? "stopped" : "already_shipped"))!.transitions).toEqual(row.transitions);
+const tradeRow = (row: Case) => trade.find(item => item.state === (row.state === "출고확인중" ? undefined : row.state) && item.marketplaceCancellation === row.marketplaceCancellation && item.result === (row.stopResult === "중지함" ? "stopped" : "already_shipped"))!;
+    for (const row of cases.filter(item => item.state === "판매자확인필요")) expect(tradeRow(row).transitions).toEqual(row.transitions);
+    // 미가입 공급처의 답은 연결된 공급사의 답과 클레임 전이만 다르고 이행 축은 같게 움직인다(DB §19.29.1).
+    for (const row of cases.filter(item => item.state === "출고확인중")) expect(tradeRow(row).transitions.slice(1)).toEqual(row.transitions.slice(1));
+  });
+  it("⑧ 가드는 판매자확인필요에만 걸리고 출고확인중의 TRN-CAN-25·26은 그대로 받는다", () => {
+    const { description, ...guards } = answer["x-cancel-answer-guards"];
+    expect(guards).toEqual({
+      appliesTo: { kind: "stop", state: "판매자확인필요" },
+      alsoAccepted: { kind: "stop", state: "출고확인중", supplier: "unregistered", transitions: ["TRN-CAN-25", "TRN-CAN-26"] },
+      marketplaceCancellation: "stored_after_lock", clientSelectsTransition: false, atomic: true, selfShipNote: "optional_empty_string",
+      stoppedAt: "marketplace_or_collection_time_never_observedAt", marketplaceWrite: "none",
+      alreadyAnswered: { stateNotIn: ["판매자확인필요", "출고확인중"], status: 409, code: "INVALID_TRANSITION" }, staleRevision: { status: 412, code: "VERSION_CONFLICT" },
+    });
+    expect(description).toContain("이 가드로 거부하지 않는다");
+    // 받는 상태는 사례의 출발 상태와 같고, 그 상태에서는 409로 막지 않는다. SCN-CAN-13·15·21이 25·26을 지난다.
+    expect([...new Set(cases.map(row => row.state))]).toEqual([guards.appliesTo.state, guards.alsoAccepted.state]);
+    expect(guards.alreadyAnswered.stateNotIn).toEqual([guards.appliesTo.state, guards.alsoAccepted.state]);
+    for (const id of guards.alsoAccepted.transitions as string[]) {
+      expect(planned.get(id), id).toMatchObject({ from: "출고확인중" });
+      expect((answer["x-state-transitions"] as Transition[]).map(row => row.id)).toContain(id);
+      expect(cases.filter(row => row.transitions[0] === id).length, id).toBeGreaterThan(0);
+    }
+    // 출고확인중에서 이미 끝난 취소의 중지함은 T277-235에서 정한다. 사례와 전이에 미리 넣지 않는다.
+    expect(cases.some(row => row.state === "출고확인중" && row.stopResult === "중지함" && row.marketplaceCancellation === "completed")).toBe(false);
+    expect(JSON.stringify(answer)).not.toContain("TRN-CAN-45");
+    expect(guide).toContain("`출고확인중`의 TRN-CAN-25·26은 그대로 받는다");
+    expect(guide).not.toContain("`판매자확인필요`가 아니면 409");
+  });
+  it("⑧ 전이의 조건 문장이 자체 출고와 출고확인중을 빠뜨리지 않는다", () => {
+    const condition = Object.fromEntries((answer["x-state-transitions"] as (Transition & { condition: string })[]).map(row => [row.id, row.condition]));
+    expect(condition).toMatchObject({
+      "TRN-CAN-07": "판매처 취소 완료 전의 중지함. 확인 방법 메모. 자체 출고는 판매자가 직접 답하므로 메모 없음",
+      "TRN-CAN-29": "판매처가 이미 취소를 완료한 자체 출고 주문의 중지함. TRN-ORD-14·28과 한 transaction",
+      "TRN-ORD-14": "중지함. 판매자확인필요에서는 TRN-CAN-07·29와, 출고확인중에서는 TRN-CAN-25와 한 transaction",
+      "TRN-ORD-15": "이미출고. 판매자확인필요에서는 TRN-CAN-08과, 출고확인중에서는 TRN-CAN-26과 한 transaction. 송장을 자동 반영하지 않음",
+    });
   });
   it("⑧ 선언한 전이가 저장 계약과 같고 사례의 전이를 모두 담는다", () => {
     const declared = answer["x-state-transitions"] as Transition[];
@@ -183,7 +257,6 @@ describe("취소 물음의 답", () => {
     check("SupplierFact", { ...stopped, marketplaceCancellation: "completed" }, false, "판매처 상태 입력");
     check("SupplierFact", { ...stopped, transitionId: "TRN-CAN-29" }, false, "전이 입력");
     check("SupplierFact", { kind: "stop", observedAt: asOf, note: "" }, false, "답 없음");
-    expect(answer["x-cancel-answer-guards"]).toMatchObject({ allowedState: "판매자확인필요", marketplaceCancellation: "stored_after_lock", atomic: true, selfShipNote: "optional_empty_string", stoppedAt: "marketplace_or_collection_time_never_observedAt" });
     for (const screen of ["SCR-01", "SCR-08"]) expect(api["x-screen-operations"][screen]).toEqual(expect.arrayContaining(["recordClaimSupplierFact", "recordTracking"]));
   });
 });

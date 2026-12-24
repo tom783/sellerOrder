@@ -595,7 +595,7 @@ export interface components {
             asOf: string | null;
             stale: boolean;
         } & unknown;
-        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
+        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. 자체 출고(channel=self)는 링크잠김으로 가지 않지만 DB가 locked_at·expires_at 값을 막지는 않으므로 이 스키마도 lockedAt·expiresAt을 거부하지 않는다. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
@@ -765,7 +765,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** @enum {string} */
             category: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-            /** @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. self_ship_tracking_required는 자체 출고 상품주문 하나의 “직접 출고 · 송장 입력 필요”이며 causeId는 그 상품주문이다(x-self-ship-task-contract). */
+            /** @description file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. self_ship_tracking_required는 자체 출고 상품주문 하나의 “직접 출고 · 송장 입력 필요”이며 causeId는 그 상품주문이다. dueAt과 urgentAt은 함께 있거나 함께 없고 urgentAt은 dueAt보다 늦지 않다. 앞뒤 비교는 스키마로 쓸 수 없어 만드는 서버가 지킨다(x-self-ship-task-contract). */
             kind: string;
             state: components["schemas"]["ExcState"];
             productId: string | null;

@@ -1766,7 +1766,7 @@ export interface components {
             decision: "already_delivered" | "not_delivered";
             fileId: components["schemas"]["BasicOrderFileId"];
         };
-        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. */
+        /** @description 내역은 상품별, 전달은 공급처별. 전체 링크 잠금과 7일은 마지막 상품주문 종료 시각 기준. 줄은 송장반영중부터 수정 불가. 자체 출고(channel=self)는 링크잠김으로 가지 않지만 DB가 locked_at·expires_at 값을 막지는 않으므로 이 스키마도 lockedAt·expiresAt을 거부하지 않는다. */
         Batch: {
             /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
             id: string;
