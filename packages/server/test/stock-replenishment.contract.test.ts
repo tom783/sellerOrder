@@ -68,6 +68,7 @@ describe("공급 상품 연결의 공개 계약", () => {
       expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     }
     expect(api.paths[root + "/withdraw"].post.description).toContain("409 INVALID_TRANSITION");
+    expect(api.paths[root + "/withdraw"].post.description).toContain("현재 상태 active");
     expect(api.paths[root + "/approve"].post.responses["409"].headers["X-Request-ID"]).toBeDefined();
     expect(api.paths[root + "/approve"].post["x-supply-race"]).toEqual({ concurrentWithdrawal: "one_winner", loser: "INVALID_TRANSITION", status: 409, stateDomain: "trade_supply" });
     expect(valid("TradeSupplyTransitionProblem", { type: "about:blank", title: "연결 상태 변경", status: 409, code: "INVALID_TRANSITION", traceId: "trace", retryable: false, currentState: "unlinked", currentStateDomain: "trade_supply" })).toBe(true);
