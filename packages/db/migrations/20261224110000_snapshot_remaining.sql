@@ -31,6 +31,9 @@ END $$;
 REVOKE ALL ON FUNCTION public.so_line_end_time() FROM PUBLIC;
 CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW
  WHEN (OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL) EXECUTE FUNCTION public.so_line_end_time();
+-- 처음부터 끝난 줄도 같다. 미래에 끝난 줄을 넣고 확정해 전달하면 보내지 않은 줄이 보낸 주문으로 세어진다. 지난 시각은 받는다.
+CREATE TRIGGER zz_po_line_end_time_insert AFTER INSERT ON public.po_lines FOR EACH ROW
+ WHEN (NEW.ended_at IS NOT NULL) EXECUTE FUNCTION public.so_line_end_time();
 
 -- 전달 시각도 지금보다 뒤일 수 없다. 뒤이면 위 두 조건이 함께 걸려 그때까지 그 차수의 줄을 전혀 끝낼 수 없다.
 -- 사건의 recorded_at을 비우면 state_events_check1이 이미 막는다. commit 때 보므로 그 검사를 통과한 전달은 여기서 새로 거부되지 않는다. 바로 보면 앱 시계가 조금 빠른 전달이 차수를 먼저 고칠 때 거부된다.
@@ -77,6 +80,7 @@ SET LOCAL statement_timeout='60s';
 DROP TRIGGER batch_delivery_time_insert ON public.purchase_orders;
 DROP TRIGGER batch_delivery_time ON public.purchase_orders;
 DROP FUNCTION public.so_batch_delivery_time();
+DROP TRIGGER zz_po_line_end_time_insert ON public.po_lines;
 DROP TRIGGER zz_po_line_end_time ON public.po_lines;
 DROP FUNCTION public.so_line_end_time();
 DROP TRIGGER po_line_ended_once ON public.po_lines;

@@ -15100,6 +15100,13 @@ CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW 
 
 
 --
+-- Name: po_lines zz_po_line_end_time_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_po_line_end_time_insert AFTER INSERT ON public.po_lines FOR EACH ROW WHEN ((new.ended_at IS NOT NULL)) EXECUTE FUNCTION public.so_line_end_time();
+
+
+--
 -- Name: order_recipients zz_recipient_retention; Type: TRIGGER; Schema: public; Owner: -
 --
 

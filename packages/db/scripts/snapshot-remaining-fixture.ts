@@ -80,3 +80,5 @@ export async function forced(db: pg.Client, a: h.Batch, at: string) {
   const event = randomUUID(), attempt = await insert(db, "delivery_attempts", { seller_id: a.seller, batch_id: a.batch, channel: "portal", provider_app_ref: "합성", provider_event_id: randomUUID(), confirmation_kind: "webhook", confirmed_at: at });
   await h.move(db, a.seller, "PO-06", a.batch, { at, eventId: event, event: { recorded_at: at }, set: { delivered_at: at, delivery_evidence_event_id: event, delivery_attempt_id: attempt } });
 }
+/** 처음부터 끝난 줄을 넣는다. 배정은 넣지 않는다. */
+export const endedLine = (db: pg.Client, a: h.Batch, i: h.Item, at: string) => insert(db, "po_lines", { seller_id: a.seller, batch_id: a.batch, fulfillment_id: i.run, order_item_id: i.item, product_snapshot: "상품", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: a.supplier, ended_at: at });

@@ -36,9 +36,14 @@ try {
   { const { got, sent } = await overlapped(); assert.ifError(got.error); assert.equal(sent, 1, "보낸 2건이 1건이 됨"); }
   ok("SU01 직전 판에서는 처음 끝내는 시각이 전달보다 앞이거나 미래여도 저장되고, 보내는 중에 겹치면 보낸 2건이 1건이 됨");
 
+  // 처음부터 미래에 끝난 줄도 저장되고, 확정해 전달하면 보내지 않은 줄까지 보낸 주문으로 센다.
+  const born = async (when: string) => { const x = await h.batch(root, 2, { upto: "차수열림" }), k = x.items[1]!; await h.tx(app, x, () => h.release(app, x, k)); return { x, got: await outcome(h.tx(app, x, async () => r.endedLine(app, x, k, when === "hour" ? (await h.one(app, "SELECT (clock_timestamp()+interval '1 hour')::text t")).t as string : when))) }; };
+  const beyond = ["hour", "2099-01-01Z", "infinity"];
+  for (const when of beyond) { const { x, got } = await born(when); assert.ifError(got.error); await h.tx(app, x, async () => r.freeze(app, x, await h.now(app))); await h.tx(app, x, () => h.delivered(app, x)); assert.equal(await sentToday(x), 2, `보낸 1건이 2건이 됨: ${when}`); }
+  ok("SU01 직전 판에서는 처음부터 미래에 끝난 줄이 저장되고, 확정해 전달하면 보낸 1건이 2건이 됨");
   // 미래의 전달도 저장된다. 적용하기 전에 세는 조회가 이런 행을 찾는다.
   const ahead = async (when: string) => { const x = await h.batch(root, 1, { upto: "전송중" }); return outcome(h.tx(app, x, async () => r.forced(app, x, when === "now" ? (await h.one(app, "SELECT (clock_timestamp()+interval '1 hour')::text t")).t as string : when))); };
-  assert.deepEqual(await h.one(root, futureTimes), { future_deliveries: "0", future_line_ends: "2" }); for (const when of ["now", "2099-01-01Z", "infinity"]) assert.ifError((await ahead(when)).error); await root.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); assert.deepEqual(await h.one(root, futureTimes), { future_deliveries: "3", future_line_ends: "2" }, "owner로 셈"); await root.query("COMMIT");
+  assert.deepEqual(await h.one(root, futureTimes), { future_deliveries: "0", future_line_ends: "5" }); for (const when of ["now", "2099-01-01Z", "infinity"]) assert.ifError((await ahead(when)).error); await root.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); assert.deepEqual(await h.one(root, futureTimes), { future_deliveries: "3", future_line_ends: "5" }, "owner로 셈"); await root.query("COMMIT");
   ok("SU01 직전 판에서는 미래의 전달이 저장되고, owner로 돌린 적용 전 조회가 미래의 전달과 미래에 끝난 줄을 셈");
 
   // SU02 자료가 있는 upgrade. 되살려졌던 줄과 옛 스냅샷을 그대로 둔다.
@@ -52,7 +57,7 @@ try {
   const now = await functions(); assert.deepEqual(now.filter(f => old.some(p => p.oid === f.oid)), old, "기존 함수는 그대로"); assert.deepEqual(now.filter(f => !old.some(p => p.oid === f.oid)).map(f => f.proname), ["so_line_end_guard", "so_line_end_time", "so_batch_delivery_time", "so_read_snapshot_remaining"]);
   const unknown = async () => { assert.equal((await h.one(root, "SELECT count(*)::int n FROM read_snapshot_dispatch_items WHERE remaining IS NULL")).n, 2); assert.deepEqual(await h.tx(app, x, () => r.counts(app, x.seller, home)), { [x.batch]: [null, 0], "합계": [null, 0] }); };
   await unknown(); for (const [name, to] of change) h.rejected((await edit(y, to)).error, name, { by: "so_line_end_guard" });
-  for (const [name, to] of firsts) h.rejected((await finish(to)).got.error, name, { by: "so_line_end_time" }); for (const when of ["now", "2099-01-01Z", "infinity"]) h.rejected((await ahead(when)).error, when, { by: "so_batch_delivery_time" }); { const { got, sent } = await overlapped(); h.rejected(got.error, "겹친 종료", { by: "so_line_end_time" }); assert.equal(sent, 2); }
+  for (const [name, to] of firsts) h.rejected((await finish(to)).got.error, name, { by: "so_line_end_time" }); for (const when of ["now", "2099-01-01Z", "infinity"]) h.rejected((await ahead(when)).error, when, { by: "so_batch_delivery_time" }); for (const when of beyond) h.rejected((await born(when)).got.error, `처음부터 끝난 줄 ${when}`, { by: "so_line_end_time", message: "지금보다 뒤일 수 없음" }); { const { got, sent } = await overlapped(); h.rejected(got.error, "겹친 종료", { by: "so_line_end_time" }); assert.equal(sent, 2); }
   assert.deepEqual((await r.save(root, x)).stored, { [x.batch]: [2, 0], "합계": [2, 0] });
   ok("SU02 자료와 기존 함수는 그대로이고 새 함수는 넷. 옛 스냅샷의 남은 수는 0이 아니라 모름이고, 새 스냅샷은 채워지며, 끝난 줄은 23514");
 

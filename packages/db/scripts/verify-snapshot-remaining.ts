@@ -152,7 +152,12 @@ try {
     await again(x, await at(0.8), "성공"); await deny("앞선 전달과 마지막 전달 사이", x, early, async db => r.end(db, j, await at(0.6))); await run(x, async db => r.end(db, j, await at(0.9))); await check("다시 전달한 차수", x, only(x, 0, 2)); }
   { const second = await e.client("sellerorder_app"); for (const [label, o, code] of [["시각이 기다리기 전에 정해짐", {}, "23514"], ["차수를 먼저 잠금", { first: true }, ""], ["REPEATABLE READ", { isolation: "REPEATABLE READ" }, "40001"]] as const) {
       const x = await make(2, { upto: "전송중" }), got = await r.overlap(e.control, app, second, x, o); if (code === "23514") h.rejected(got.error, label, early); else if (code) assert.equal(got.error?.code, code, label); else { assert.ifError(got.error); assert.equal(got.value?.rowCount, 1, label); } await check(label, x, only(x, 0, 2)); } }
-  ok("SR07 처음 끝내는 시각이 미래·infinity이거나 마지막 전달과 같거나 앞이면 23514, 1마이크로초 뒤면 통과. 보내는 중에 겹친 종료도 전달보다 앞선 시각으로 저장되지 않음");
+  { // 처음부터 끝난 줄. 미래면 거부하고, 지금이거나 지난 시각이면 받는다. 받은 줄은 전달해도 보낸 주문이 아니다.
+    const x = await open(2), [, j] = x.items as [h.Item, h.Item]; await run(x, db => h.release(db, x, j));
+    for (const [name, when] of [["1시간 뒤", "hour"], ...far]) await deny(`처음부터 끝난 줄 ${name}`, x, late, async db => r.endedLine(db, x, j, when === "hour" ? await time.shift(await h.now(db), "1 hour") : await ahead(db, when!)));
+    for (const when of ["clock_timestamp()", "transaction_timestamp()", "clock_timestamp()-interval '1 day'", "'-infinity'::timestamptz"]) await run(x, async db => r.endedLine(db, x, j, (await h.one(db, `SELECT (${when})::text t`)).t as string));
+    await run(x, async db => r.freeze(db, x, await h.now(db))); await run(x, db => h.delivered(db, x)); await check("처음부터 끝난 줄이 든 차수를 전달", x, only(x, 0, 1)); }
+  ok("SR07 처음 끝내는 시각이 미래·infinity이거나 마지막 전달과 같거나 앞이면 23514, 1마이크로초 뒤면 통과. 처음부터 끝난 줄도 미래면 23514. 보내는 중에 겹친 종료도 전달보다 앞선 시각으로 저장되지 않음");
 
   // SR07 전달 시각. 지금보다 뒤이면 그 차수의 줄을 전혀 끝낼 수 없게 되므로 commit 때 거부한다.
   /** 전달이 이미 적힌 차수를 넣는다. 외래키가 맞도록 전달 시도와 사건도 함께 넣는다. */
@@ -202,6 +207,9 @@ try {
     { const second = await e.client("sellerorder_app"), q = await make(2, { upto: "전송중" }), trigger = (await h.one(root, "SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgname='zz_po_line_end_time'")).d as string;
       await root.query(`${part("RETURN NULL", "RETURN NEW")}; DROP TRIGGER zz_po_line_end_time ON po_lines; ${trigger.replace("zz_po_line_end_time AFTER", "a_line_end_time BEFORE")}`);
       try { const got = await r.overlap(e.control, app, second, q); assert.ifError(got.error); await check("잠그기 전에 봄", q, only(q, 0, 1)); } finally { await root.query(`DROP TRIGGER a_line_end_time ON po_lines; ${source}; ${trigger}`); } }
+    // INSERT의 트리거를 빼면 미래에 끝난 줄이 저장되고, 확정해 전달하면 보내지 않은 줄까지 보낸 주문으로 센다.
+    { const q = await open(2), k = q.items[1]!; await run(q, db => h.release(db, q, k));
+      for (const [name, when] of far) { const sent = await without(q, "DROP TRIGGER zz_po_line_end_time_insert ON po_lines", async db => { await r.endedLine(db, q, k, await ahead(db, when)); await r.freeze(db, q, await h.now(db)); await h.delivered(db, q); await db.query("SET LOCAL ROLE sellerorder_owner"); return (await r.original(db, q.seller))["합계"]![1]; }); assert.equal(sent, 2, `INSERT의 트리거를 뺌: ${name}`); } }
     // 전달 시각의 규칙을 뺀다. INSERT 쪽은 빼도 전달됨 사건의 검사가 거부하므로 거부하는 규칙만 달라진다.
     { const q = await make(1, { upto: "전송중" }); for (const [name, when] of far) await without(q, "DROP TRIGGER batch_delivery_time ON purchase_orders", async db => r.forced(db, q, await ahead(db, when))).catch(error => assert.fail(`전달 시각의 규칙을 뺐는데도 ${name} 거부: ${error}`));
       await assert.rejects(without(q, "DROP TRIGGER batch_delivery_time_insert ON purchase_orders", db => planned(db, q, "infinity")), /사건 대상\/버전 불일치/); }
@@ -215,7 +223,7 @@ try {
     const z = await open(2); await run(z, async db => { await act(z, "PO-01")(db); await act(z, "PO-15")(db); }); const home = (await run2(z, true)).home, clause = " AND d.batch_state <> '취소됨' AS to_send"; assert.equal(r.counting.split(clause).length, 2);
     const loose = await run(z, db => db.query(r.counting.replace(clause, " AS to_send"), [z.seller, home])); assert.equal(Number(loose.rows.at(-1).remaining_orders), 2, "취소된 차수를 빼지 않으면 남은 주문이 생김");
     const w = await open(2); await deliver(w, yesterday, eve); await again(w, await at(0.2), "실패"); const kept = (await run2(w)).home, from = "d.delivered_at >= b.day_from AND "; assert.equal(r.counting.split(from).length, 2); assert.equal(Number((await run(w, db => db.query(r.counting.replace(from, ""), [w.seller, kept]))).rows.at(-1).sent_today_orders), 2, "하루의 시작을 보지 않으면 어제 것도 셈"); }
-  ok("SR09 규칙 열네 곳을 하나씩 빼거나 바꾸면 잘못이 저장되거나 수가 달라짐");
+  ok("SR09 규칙 열다섯 곳을 하나씩 빼거나 바꾸면 잘못이 저장되거나 수가 달라짐");
 
   // SR10 DB가 막지 않는 것(DB.md §24.12의 표). 바뀌면 문서도 고친다.
   { // 전달 뒤와 지금 사이의 틀린 시각, 전달되지 않은 차수의 지난 시각은 가리지 못한다.
