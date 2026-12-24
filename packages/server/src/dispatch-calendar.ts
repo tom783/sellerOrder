@@ -1,4 +1,8 @@
-/** BR-025 계산에 필요한 값은 호출 경계에서 선택한다. 요일은 일요일 0부터 토요일 6이다. */
+/**
+ * BR-025의 값은 호출 경계에서 선택하고 켜진 시각과 유효한 쉬는 날만 넘긴다.
+ * 요일은 일요일 0부터 토요일 6, minute은 KST 자정부터 지난 분(0~1439)이다.
+ * 날짜 범위는 양 끝을 포함하는 KST YYYY-MM-DD이며 모든 Date는 유효한 절대 시각이다.
+ */
 export type Slot = { weekday: number; minute: number };
 export type ClosedDay =
   | { kind: "monthly-day"; day: number | "last" }
