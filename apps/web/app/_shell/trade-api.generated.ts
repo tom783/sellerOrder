@@ -611,7 +611,7 @@ export interface paths {
         put?: never;
         /**
          * 직접 전달할 발주 파일 확정과 첫 받기
-         * @description 차수를 닫거나 상태를 바꾸기 전에 자격을 검사한다. 확정 전 현재 활성 연결이 없는 공급처만, 확정 후 manual 차수 또는 trade_link 확정 후 연결이 비활성인 차수만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 현재 유효한 판이 있으면 새 키도 새 판 없이 현재 판을 제공하고 받은 기록 한 줄만 더한다. 같은 키 재생도 현재 판·보관 기한을 재검사해 대체는 409 INVALID_TRANSITION, 파기는 410 FILE_EXPIRED다. 파일 생성·저장 실패는 503 TEMPORARILY_UNAVAILABLE이며 이미 확정된 전달실패를 유지한다. 동일 키 재호출은 권한·판 검증 뒤 미완료 파일 준비부터 복구하고 전이·파일 판은 중복하지 않는다. 성공된 접수는 현재 판 유효성 확인 후 재생한다. PO-31·32의 공개 응답 구분은 T277-151로 넘긴다. 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
+         * @description 차수를 닫거나 상태를 바꾸기 전에 자격을 검사한다. 확정 전 현재 활성 연결이 없는 공급처만, 확정 후 manual 차수 또는 trade_link 확정 후 연결이 비활성인 차수만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 현재 유효한 판이 있으면 새 키도 새 판 없이 현재 판을 제공하고 받은 기록 한 줄만 더한다. 같은 키 재생도 현재 판·보관 기한을 재검사해 대체는 409 INVALID_TRANSITION, 파기는 410 FILE_EXPIRED다. 파일 생성·저장 실패는 503 TEMPORARILY_UNAVAILABLE이며 이미 확정된 전달실패를 유지한다. 동일 키 재호출은 권한·판 검증 뒤 미완료 파일 준비부터 복구하고 전이·파일 판은 중복하지 않는다. 성공된 접수는 현재 판 유효성 확인 후 재생한다. 주문 증가와 재확인 실패는 각각 orders_increased와 recheck_failed이며 파일을 만들지 않는다. ready_for_file의 batchRevision을 예상 판으로 보낸다. 현재 판매자 세션·대표 권한과 차수 소유권을 확인하고 타 판매자의 차수는 404로 가린다. 확정한 차수에 공급처 양식이 있으면 그 양식을, 없으면 기본 열 파일을 사용하며 특정 파일 포맷은 강제하지 않는다. 파일에 판매자 사업자명이 들어가야 하는데 없으면 422 BUSINESS_NAME_REQUIRED다. 공급처 양식의 고정 보내는 사람 값만 있으면 막지 않는다. 조기 요청 전에 차수가 닫히고 이후 주문은 다음 차수에 들어감을 알린다. 누른 순간 재조회해 주문이 늘면 파일을 만들지 않고 다시 확인하게 한다. 확인 불가도 파일을 만들지 않는다. 차수열림이면 PO-01로 닫은 뒤 검토 방식 PO-02·04 또는 자동 방식 PO-03을 거쳐 PO-07을 먼저 확정한다. 검토대기면 PO-04→PO-07을 먼저 확정하고 이미 전달실패면 이 전이를 건너뛴다. 파일 생성은 transaction 밖에서 수행하며 남은 발주 줄과 asset_order_items가 정확히 일치할 때만 현재 파일 판과 첫 받은 기록을 함께 저장한다. 생성 실패는 전달실패와 현재 판 없음으로 남는다. 재생 시 현재 권한과 가림을 재확인한다. 제공 승인과 받은 기록은 바이트 전송 전에 확정하며 전송이 중간에 끊겨도 받은 것으로 본다. 동일 키 재생은 파일 판과 발주 효과를 새로 만들지 않지만 바이트를 다시 제공할 때마다 받은 기록을 남긴다. 다운로드는 전달 표시가 아니며 발주서는 전달함까지 한 건이다.
          */
         post: operations["prepareBatchHandoffFile"];
         delete?: never;
@@ -1515,6 +1515,22 @@ export interface components {
         };
         /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
         BasicOrderFileId: string;
+        /** @description 보내지 않았고 새로 읽은 주문 수와 읽은 시각이다. */
+        DispatchIncreasedResult: {
+            batchId: string;
+            /** @constant */
+            outcome: "orders_increased";
+            addedOrderCount: number;
+            currentOrderCount: number;
+            /** Format: date-time */
+            asOf: string;
+        };
+        /** @description 확인하지 못해 보내지 않았다. 화면의 이전 값과 시각을 유지한다. */
+        DispatchRecheckFailedResult: {
+            batchId: string;
+            /** @constant */
+            outcome: "recheck_failed";
+        };
         BatchHandoffResolution: {
             /** @enum {string} */
             decision: "already_delivered" | "not_delivered";
@@ -1590,7 +1606,7 @@ export interface components {
             previewTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
             /** @description purchase_orders.template_snapshot_id 투영. freeze 전null, 새 freeze 후 실제 선택 snapshot. 증명 불가 과거 freeze는 legacy_unknown. 현재 공급처 판을 투영하지 않는다. */
             frozenTemplateSelection?: components["schemas"]["BatchTemplateSelection"] | null;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         PoState: "차수열림" | "전송전확인" | "검토대기" | "전송중" | "사람확인대기" | "전달실패" | "전달됨" | "무응답" | "확인완료" | "취소됨" | "판매자발송대기" | "방확인대기" | "링크잠김" | "링크만료";
         /**
@@ -3358,7 +3374,16 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
+            /** @description 주문 증가 또는 재확인 실패의 발주서 결과와 그 밖의 공통 충돌 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchIncreasedResult"] | components["schemas"]["DispatchRecheckFailedResult"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];

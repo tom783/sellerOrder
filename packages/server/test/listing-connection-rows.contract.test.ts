@@ -243,7 +243,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
     expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "openHomeVisit", "getAwayNotice", "confirmAwayNotice", "chooseDispatchWait", "advanceDispatchBatch"].includes(name))).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "openHomeVisit", "getAwayNotice", "confirmAwayNotice", "chooseDispatchWait", "advanceDispatchBatch", "getDispatchCommandResults"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
@@ -364,6 +364,20 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.TradeFile.properties.name = { type: "string" };
     delete compatible.components.schemas.TradeFile.allOf;
     compatible.components.schemas.Claim.properties.inspection["x-db-source"] = "supplier_replies.result";
+    // T277-151의 빼기 변경과 결과 초안만 분리한다. 현재 계약은 별도 schema 시험으로 검증한다.
+    const dispatchBefore = JSON.parse(readFileSync(new URL("./fixtures/dispatch-confirmation-before.json", import.meta.url), "utf8"));
+    expect(dispatchBefore.source).toBe("2505c33ca4971a670e04211eba1836b04ae7503b");
+    Object.assign(compatible.paths, dispatchBefore.paths);
+    expect(dispatchBefore.retrySource).toBe("3c834f7260d6a57b5b5102ced7edc4ad150ca7ff");
+    compatible.paths["/batches/{batchId}/retry"] = dispatchBefore.retry;
+    compatible.paths["/batches/{batchId}/retry"].post["x-guard"] = compatible.paths["/batches/{batchId}/retry"].post["x-guard"].replace("받은 파일 취소 물음 중 PO-08은 409 INVALID_TRANSITION으로 거부한다. ", "");
+    compatible.components.schemas.Batch.allOf = compatible.components.schemas.Batch.allOf.filter((entry: Record<string, unknown>) => !entry["x-handoff-r354-guard"]);
+    delete compatible.paths["/commands/{commandId}/dispatch-results"];
+    for (const screen of ["SCR-01", "SCR-06"]) compatible["x-screen-operations"][screen] = compatible["x-screen-operations"][screen].filter((name: string) => name !== "getDispatchCommandResults");
+    for (const name of ["DispatchRetryRequest", "DispatchBatchRequest", "DispatchBatchesRequest", "BatchRemoveResult", "BatchRemoveConflict", "DispatchBatchResult", "DispatchNothingResult", "DispatchPendingResult", "DispatchFailedResult", "DispatchReadyForFileResult", "DispatchSentResult", "DispatchAlreadySentResult", "DispatchIncreasedResult", "DispatchRecheckFailedResult", "DispatchUnknownResult", "DispatchCommandResults"]) delete compatible.components.schemas[name];
+    delete compatible.components.responses.BatchRemoveConflict409;
+    delete compatible["x-dispatch-event-recording-contract"];
+    delete compatible["x-dispatch-confirmation-contract"];
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.
