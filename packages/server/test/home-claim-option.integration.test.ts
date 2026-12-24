@@ -1,0 +1,151 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { fixture } from "./pg-fixture.ts";
+import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+import type { S } from "../src/read-model.ts";
+import { columns, publish } from "../../db/scripts/supplier-template-test.ts";
+
+type Owner = Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
+type Line = { id: string; order_item_id: string; fulfillment_id: string; sale_option_id: string };
+let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
+beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+afterAll(async () => { await http?.close(); await pg?.close(); });
+
+async function write<T>(owner: Owner, run: () => Promise<T>) {
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    const value = await run(); await pg.setup.query("COMMIT"); return value;
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
+/** 전이 카탈로그의 실제 규칙으로 상태와 사건을 함께 옮긴다. */
+async function move(owner: Owner, id: string, transition: string, extra = "") {
+  const rule = (await pg.setup.query("SELECT * FROM so_transition_rules() WHERE transition_id=$1", [transition])).rows[0];
+  const updated = await pg.setup.query(`UPDATE ${rule.target_table} SET ${rule.state_column}=$2,version=version+1${extra} WHERE id=$1 AND ${rule.state_column}=$3 RETURNING version`, [id, rule.to_state, rule.from_state]);
+  expect(updated.rowCount, transition).toBe(1);
+  return (await pg.setup.query(`INSERT INTO state_events(seller_id,domain,${rule.event_column},transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,'system',transaction_timestamp(),'합성',gen_random_uuid()) RETURNING id`,
+    [owner.sellerId, rule.domain, id, transition, rule.from_state, rule.to_state, updated.rows[0].version])).rows[0].id as string;
+}
+const linesOf = async (batch: string): Promise<Line[]> => (await pg.setup.query("SELECT l.id,l.order_item_id,l.fulfillment_id,i.sale_option_id FROM po_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.batch_id=$1 ORDER BY i.sale_option_id", [batch])).rows;
+const retire = (options: string[]) => pg.setup.query("UPDATE sale_options SET retired_at=clock_timestamp() WHERE id=ANY($1::uuid[])", [options]);
+async function exception(owner: Owner, kind: string, domain: string, cause: string, category: string, options: { item?: string; urgent?: boolean; due?: string } = {}) {
+  const id: string = (await pg.setup.query(`INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,due_at,state) VALUES($1,$2,$3,$4,$5,$6,${options.due ?? "NULL"},'열림') RETURNING id`, [owner.sellerId, kind, domain, cause, category, options.urgent ?? false])).rows[0].id;
+  if (options.item) await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [owner.sellerId, id, options.item]);
+  return id;
+}
+async function claim(owner: Owner, source: string, item: string, urgent = false) {
+  const id: string = (await pg.setup.query("INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,gen_random_uuid()::text,'manual','return','합성',clock_timestamp(),'접수감지') RETURNING id", [owner.sellerId, item, source])).rows[0].id;
+  return { id, exception: await exception(owner, "claim_check", "claim", id, "클레임", { item, urgent }) };
+}
+async function get<T>(path: string, owner: Owner): Promise<T> { const r = await http.get(path, owner.token); expect(r.status, await r.clone().text()).toBe(200); return r.json() as Promise<T>; }
+async function home(owner: Owner) {
+  const summary = await get<S["HomeSummary"]>("/home/summary", owner);
+  const tasks = await get<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${summary.snapshot}`, owner);
+  const rows = await get<S["HomeTaskRowPage"]>(`/home/tasks?view=rows&homeSnapshot=${summary.snapshot}`, owner);
+  expect(homeSummarySchema.safeParse(summary).success).toBe(true); expect(homeTaskPageSchema.safeParse(tasks).success).toBe(true); expect(homeTaskRowPageSchema.safeParse(rows).success).toBe(true);
+  return { summary, tasks, rows };
+}
+
+describe("옵션이 보관된 주문의 할 일", () => {
+  it("클레임을 세고 홈은 확인 완료다", async () => {
+    const o = await pg.owner("보관 옵션 클레임"), data = await seedReadProvider(pg, o);
+    const item: string = (await pg.setup.query("SELECT id FROM order_items WHERE seller_id=$1 ORDER BY id LIMIT 1", [o.sellerId])).rows[0].id;
+    const made = await write(o, () => claim(o, data.sourceId, item)); await retire(data.optionIds);
+    const { summary, tasks, rows } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", taskCheckState: "complete", remainingTodos: { value: 1 }, remainingByCategory: { claim: { value: 1 } } });
+    expect(tasks.items).toMatchObject([{ processingAction: "claim_confirmation", group: "stock_claim", target: { kind: "claim", id: made.id }, products: [{ productId: data.productIds[0] }] }]);
+    expect(rows.items).toMatchObject([{ kind: "product", group: "stock_claim", representativeProductId: data.productIds[0], taskCount: 1 }]);
+  });
+  it("공급처 무응답을 세고 홈은 확인 완료다", async () => {
+    const o = await pg.owner("보관 옵션 무응답"), data = await seedReadProvider(pg, o, 2), { batch } = await seedTodayDispatch(pg, o, data);
+    const lines = await linesOf(batch);
+    await write(o, async () => {
+      for (const line of lines) await move(o, line.fulfillment_id, "TRN-ORD-01");
+      await move(o, batch, "TRN-PO-01"); await move(o, batch, "TRN-PO-03", ",frozen_at=date_trunc('milliseconds',transaction_timestamp())");
+      for (const line of lines) await move(o, line.fulfillment_id, "TRN-ORD-08");
+      const attempt = (await pg.setup.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'합성','합성',gen_random_uuid()::text,'webhook',transaction_timestamp()) RETURNING id", [o.sellerId, batch])).rows[0].id;
+      const event = await move(o, batch, "TRN-PO-06");
+      await pg.setup.query("UPDATE purchase_orders SET delivered_at=transaction_timestamp(),delivery_attempt_id=$2,delivery_evidence_event_id=$3 WHERE id=$1", [batch, attempt, event]);
+      await move(o, batch, "TRN-PO-12"); await exception(o, "supplier_no_response", "batch", batch, "송장");
+    });
+    await retire(data.optionIds);
+    const { summary, tasks } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", remainingTodos: { value: 1 }, remainingByCategory: { tracking: { value: 1 } } });
+    expect(tasks.items).toMatchObject([{ processingAction: "batch_confirmation", target: { kind: "batch", id: batch } }]);
+    expect(new Set(tasks.items[0]!.products.map(product => product.productId))).toEqual(new Set(data.productIds));
+  });
+  it("발송 기한 초과를 세고 홈은 확인 완료다", async () => {
+    const o = await pg.owner("보관 옵션 기한 초과"), data = await seedReadProvider(pg, o), { batch } = await seedTodayDispatch(pg, o, data, { channel: "trade_link", mode: "automatic" });
+    const at = (hours: number) => `(date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul')+interval '${hours} hours') AT TIME ZONE 'Asia/Seoul'`;
+    await reschedule(pg, [batch], at(23));
+    await pg.setup.query(`UPDATE order_items i SET dispatch_due_at=${at(22)} FROM po_lines l WHERE l.order_item_id=i.id AND l.batch_id=$1`, [batch]);
+    await exception(o, "dispatch_after_due", "batch", batch, "발주", { urgent: true, due: at(22) }); await retire(data.optionIds);
+    const { summary, tasks } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", urgent: { value: 1 }, pendingDispatch: { state: "known", automaticOrderCount: 1 } });
+    expect(tasks.items).toMatchObject([{ processingAction: "send_batch", group: "shipping_deadline", urgent: true, target: { id: batch }, products: [{ productId: data.productIds[0] }] }]);
+  });
+  it("양식 필수 칸과 공급처 품목명을 세고 홈은 확인 완료다", async () => {
+    const o = await pg.owner("보관 옵션 필수 칸"), data = await seedReadProvider(pg, o, 2), { batch, supplier } = await seedTodayDispatch(pg, o, data);
+    const lines = await linesOf(batch);
+    await write(o, async () => {
+      const specs = columns(); specs[3] = { ...specs[3]!, binding: "recipient_name" };
+      const version = await publish(pg.setup, supplier, undefined, specs);
+      for (const [index, position] of [1, 4].entries()) {
+        const item = lines[index]!.order_item_id;
+        const exclusion = (await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'양식 필수 칸 비어 있음',clock_timestamp()) RETURNING id", [o.sellerId, batch, item])).rows[0].id;
+        const id = await exception(o, "template_required_missing", "order_item", item, "발주", { item, due: "clock_timestamp()+interval '1 hour'" });
+        await pg.setup.query("INSERT INTO po_exclusion_template_columns(seller_id,exclusion_id,batch_id,supplier_id,template_version_id,exception_id,column_position) VALUES($1,$2,$3,$4,$5,$6,$7)", [o.sellerId, exclusion, batch, supplier, version, id, position]);
+      }
+    });
+    await retire(data.optionIds);
+    const { summary, tasks } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", remainingTodos: { value: 2 } });
+    expect(new Map(tasks.items.map(task => [task.processingAction, task.target.id]))).toEqual(new Map([["supplier_item_name_missing", lines[0]!.sale_option_id], ["template_input", lines[1]!.order_item_id]]));
+  });
+});
+
+describe("옵션이 없는 주문의 클레임", () => {
+  it.each([{ name: "남은 할 일", urgent: false }, { name: "먼저 확인할 일", urgent: true }])("$name: 이것만 부분 확인이고 나머지 줄과 보낼 발주는 그대로이며, 해소되면 확인 완료다", async ({ name, urgent }) => {
+    const o = await pg.owner(`옵션 없는 클레임 ${name}`), data = await seedReadProvider(pg, o, 3), { batch } = await seedTodayDispatch(pg, o, data);
+    const lines = await linesOf(batch), order = randomUUID(), item = randomUUID(), run = randomUUID();
+    await write(o, async () => {
+      await claim(o, data.sourceId, lines[0]!.order_item_id);
+      await exception(o, "template_required_missing", "order_item", lines[1]!.order_item_id, "발주", { item: lines[1]!.order_item_id });
+      const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'claim-unlinked','claim-unlinked','비밀 판매 이름','','발견됨') RETURNING id", [o.sellerId, data.sourceId])).rows[0].id;
+      await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) VALUES($1::uuid,$2,$3,$1::text,'manual',clock_timestamp())", [order, o.sellerId, data.sourceId]);
+      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,listing_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'비밀 판매 이름','','합성','SALE',clock_timestamp())", [item, o.sellerId, order, data.sourceId, listing]);
+      await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary','{}','[]','신규')", [run, o.sellerId, item]);
+      await move(o, run, "TRN-ORD-02");
+    });
+    const comparable = (value: Awaited<ReturnType<typeof home>>) => ({
+      tasks: value.tasks.items.map(({ id: _id, ...task }) => task).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
+      rows: value.rows.items.map(({ id: _id, taskId: _task, ...row }) => row),
+      pending: { ...value.summary.pendingDispatch, asOf: null },
+    });
+    const before = await home(o);
+    expect(before.summary.taskCoverage).toBe("complete");
+    expect(before.tasks.items.map(task => task.processingAction).sort()).toEqual(["claim_confirmation", "mapping", "send_batch", "template_input"]);
+    const made = await write(o, () => claim(o, data.sourceId, item, urgent));
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let during: Awaited<ReturnType<typeof home>>;
+    try {
+      during = await home(o);
+      const logged = warnings.mock.calls.map(call => String(call[0]));
+      expect(logged.length).toBeGreaterThan(0);
+      for (const line of logged) expect(JSON.parse(line)).toEqual({ event: "home_unclassified_evidence", count: 1, counts: { "claim_without_option:claim": 1 } });
+      for (const secret of [item, order, made.id, made.exception, "비밀 판매 이름"]) expect(logged.join("\n")).not.toContain(secret);
+    } finally { warnings.mockRestore(); }
+    const unknown = { state: "uncollected", value: null };
+    expect(during.summary).toMatchObject({ taskCoverage: "partial", dispatchCoverage: "complete", urgent: unknown, remainingTodos: unknown, remainingByCategory: { claim: unknown },
+      pendingDispatch: { state: "known", pendingBatchCount: 1, pendingOrderCount: 3 } });
+    expect(during.tasks).toMatchObject({ coverage: "partial", total: unknown }); expect(during.rows).toMatchObject({ coverage: "partial", total: unknown, groupCounts: null });
+    expect(comparable(during)).toEqual(comparable(before));
+    await write(o, async () => { await move(o, made.exception, "TRN-EXC-01"); await move(o, made.exception, "TRN-EXC-02", ",resolved_at=clock_timestamp()"); });
+    const after = await home(o);
+    expect(after.summary).toMatchObject({ taskCoverage: "complete", taskCheckState: "complete", urgent: before.summary.urgent.value === null ? unknown : { state: "known", value: before.summary.urgent.value }, remainingTodos: { state: "known", value: before.summary.remainingTodos.value } });
+    expect(comparable(after)).toEqual(comparable(before));
+  });
+});

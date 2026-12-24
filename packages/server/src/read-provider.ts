@@ -11,7 +11,7 @@ import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
-const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout"]);
+const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout", "claim_without_option"]);
 const loggedCauseDomains = new Set(["listing", "batch", "job", "claim", "fulfillment", "order_item", "connection"]);
 
 /** One composition for the existing owner entry point and future home HTTP handlers. */
@@ -84,7 +84,7 @@ export class ReadProvider {
       const { model } = await this.homePages.model(context, facts, selection);
       const rank = { overdue: 0, today: 1, automatic: 2 } as const;
       pendingKnown = model.summary().pendingDispatch.state === "known";
-      pendingAttributionIncomplete = model.productAttributionIncomplete;
+      pendingAttributionIncomplete = model.pendingAttributionIncomplete;
       if (pendingKnown || (model.dispatchSourceKnown && pendingAttributionIncomplete)) for (const dispatch of model.dispatches) {
         const group = dispatch.row.group;
         if (group !== "overdue" && group !== "today" && group !== "automatic") continue;
