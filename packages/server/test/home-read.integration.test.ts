@@ -5,7 +5,7 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { seedCollectionDelay, advanceHomeConnection } from "./fixtures/home-read.ts";
@@ -308,6 +308,20 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(products.items).toEqual([]); expect(products.homeSelection!.coverage).toBe("partial"); expect(products.homeSelection!.total.value).toBeNull();
       expect(products.homeSelection!.unrelatedTodos!.value).toBeNull();
     }
+  });
+  it("분류 불가 근거는 내부 식별자와 분류만 기록하고 원천 자유 문자열을 남기지 않는다", async () => {
+    const isolated = await pg.owner("기록 검증 판매자");
+    await seedReadProvider(pg, isolated);
+    const unknownKind = "구매자 합성 정보 포함 미지 종류";
+    const exception = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,state,immediate_action) VALUES($1,$2,'connection',$3,'연결·실행기','열림',false) RETURNING id", [isolated.sellerId, unknownKind, isolated.channelId])).rows[0].id;
+    const logger = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = await body<S["HomeSummary"]>("/home/summary", isolated.token);
+      expect(result).toMatchObject({ taskCheckState: "failed", taskCoverage: "partial", remainingTodos: { state: "uncollected", value: null } });
+      const entry = logger.mock.calls.map(call => String(call[0])).find(value => value.includes("home_unclassified_evidence"))!;
+      expect(entry).not.toContain(unknownKind);
+      expect(JSON.parse(entry)).toMatchObject({ event: "home_unclassified_evidence", count: 1, evidence: [{ exceptionId: exception, kind: "unclassified", causeDomain: "connection" }] });
+    } finally { logger.mockRestore(); }
   });
   it("현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다", async () => {
     const s = await summary(), other = await pg.owner("다른 홈 판매자");
