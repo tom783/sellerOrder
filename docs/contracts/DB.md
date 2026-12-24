@@ -1687,7 +1687,7 @@ BE는 재인가→기존 receipt 재생 확인→**관련 전체 root 선잠금/
 | 작업 입력(`job_input_snapshots.batch_revision`) | 적은 판과 지금 판이 같은가 | 없음 |
 | 공급처 양식, 품목명, 옵션 원가, 공통 일정의 저장 | 공급처·옵션·공통 일정의 판이 같은가 | 없음. 이 root들은 두 표에서 오르지 않는다 |
 | 서버 `owner-api.ts` | 옵션과 공급처의 판이 받은 값과 같은가 | 없음. 위와 같은 까닭 |
-| 서버 `read-source.ts`(상품), `read-dashboard.ts`(판매처 연결, 차수, 줄) | 견주지 않고 그때의 판을 응답에 담음 | 차수와 줄의 `revision`이 전보다 작게 오른다. 쓰는 쪽은 되돌려 보낼 뿐이다 |
+| 서버 `read-source.ts`·`read-product.ts`(상품), `read-dashboard.ts`(판매처 연결, 차수, 줄) | 견주지 않고 그때의 판을 응답에 담음 | 차수와 줄의 `revision`이 전보다 작게 오른다. 쓰는 쪽은 되돌려 보낼 뿐이다 |
 | 홈과 목록의 스냅샷(`read_snapshots` 이하) | 판을 저장하지 않음 | 없음 |
 | 직접 전달 발주 파일의 판(`batch_handoff_files.file_no`) | 파일마다 1씩 늘리는 따로 둔 번호 | 없음 |
 | 상태 사건의 `aggregate_version` | 행의 `version`. `supplier_send_mode`만 공급처의 판 | 없음. 공급처의 판은 두 표에서 오르지 않는다 |
