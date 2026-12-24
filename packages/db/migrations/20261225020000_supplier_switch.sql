@@ -334,7 +334,8 @@ CREATE FUNCTION public.so_run_left_sent(p_seller uuid, p_run uuid) RETURNS boole
    -- 끝난 시각(ended_at)은 앱이 적는 값이라 믿지 않는다. 앞선 transaction에서 옮기거나 연결을 푼 사건이 저장됐다면 그때는 이미 빠진 줄이다. 그런 사건이 없으면 지금까지의 일을 모두 본다.
    -- 그 transaction에서 이 이행의 마지막 사건만 근거다. commit 때 남은 줄은 이행의 공급처와 같아야 하므로, 떠난 채로 끝났을 때만 옛 줄이 빠졌다고 할 수 있다.
    -- 공급처가 같은 연결 변경은 그 줄이 남았을 수도 있어, 뒤이어 만든 새 줄이 있을 때만 근거로 본다.
-   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),'infinity') t FROM public.state_events e
+   -- 사건이 없어도 차수가 움직이기 전(첫 사건 앞)에 끝난 줄은 그때 빠진 것이다. 이 시각은 so_line_end_time이 지킨다.
+   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),(SELECT CASE WHEN l.ended_at<min(b.occurred_at) THEN l.ended_at END FROM public.state_events b WHERE b.seller_id=p_seller AND b.batch_id=l.batch_id),'infinity') t FROM public.state_events e
      LEFT JOIN LATERAL (SELECT min(m.created_at) t FROM public.po_lines m WHERE m.seller_id=p_seller AND m.fulfillment_id=p_run AND m.created_at>l.created_at AND m.created_at<transaction_timestamp()) n
       ON e.transition_id IN ('TRN-ORD-46','TRN-ORD-47') AND (e.switch_snapshot#>>'{to,supplier_id}')::uuid=l.supplier_id
      WHERE e.seller_id=p_seller AND e.fulfillment_id=p_run AND e.transaction_id<>pg_current_xact_id() AND e.recorded_at>l.created_at AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')
@@ -415,6 +416,19 @@ CREATE CONSTRAINT TRIGGER switch_leave AFTER INSERT ON public.state_events DEFER
  WHEN (NEW.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')) EXECUTE FUNCTION public.so_switch_leave_guard();
 CREATE CONSTRAINT TRIGGER switch_leave AFTER UPDATE ON public.po_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
  WHEN (OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL) EXECUTE FUNCTION public.so_switch_leave_guard();
+
+CREATE OR REPLACE FUNCTION public.so_line_end_time() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
+  RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ -- 차수가 움직인 뒤에 끝내면서 움직이기 전에 끝났다고 적지 못한다. so_run_left_sent가 이것을 근거로 쓴다.
+ IF NEW.ended_at<(SELECT min(e.occurred_at) FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.batch_id) THEN
+  RAISE EXCEPTION '보내기를 시작한 차수의 발주 줄은 그보다 이른 시각으로 끝낼 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
 
 -- 5. 차수를 닫는 전이. 42는 시각이 지나도 되고, 사유와 행위자는 위 CHECK가 본다.
 CREATE OR REPLACE FUNCTION public.so_dispatch_slot_guard() RETURNS trigger
@@ -1047,6 +1061,16 @@ CREATE OR REPLACE FUNCTION public.so_handoff_item_removed(p_seller uuid, p_batch
    WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.order_item_id=p_item AND l.ended_at>p_after
     AND (f.supplier_id<>p.supplier_id OR EXISTS(SELECT 1 FROM public.po_lines n WHERE n.seller_id=l.seller_id AND n.fulfillment_id=l.fulfillment_id AND n.batch_id<>l.batch_id AND n.created_at>l.ended_at)))
 $$;
+CREATE OR REPLACE FUNCTION public.so_line_end_time() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
+  RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.so_self_list_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'

@@ -88,5 +88,23 @@ try {
     await mutated("so_template_binding_guard", "IF NEW.frozen_at IS NULL OR (TG_OP='UPDATE' AND OLD.frozen_at IS NOT NULL) THEN RETURN NEW; END IF;", "IF NEW.frozen_at IS NULL THEN RETURN NEW; END IF;", async () => { for (const kind of ["옮긴", "18로 옮긴"]) same(`변이 확정한 차수도 공급처를 잠금: ${kind} 주문에서 교착`, ["40P01"], await cross(kind, "공급처")); });
     process.stdout.write("변이 확정한 차수의 공급처 잠금: 교착(40P01)\n"); ok("㉔ 옮긴 주문을 나중에 고쳐도 교착 없음");
   }
+  { // 줄 끝내기와 보내기 시작(TRN-PO-01). 종료 시각의 검사는 차수를 잠근 뒤에 사건을 읽어야 한다. 그래야 so_run_left_sent가 "첫 사건보다 먼저 끝난 줄"을 믿을 수 있다
+    const EARLY = { by: "so_line_end_time", message: "보내기를 시작한 차수의 발주 줄은 그보다 이른 시각으로 끝낼 수 없음" }, stamp = (c: pg.Client) => one(c, "SELECT clock_timestamp()::text") as Promise<string>;
+    /** 옮길 주문 하나와 그 차수에 남을 다른 상품의 주문 */
+    const make = () => setup(async () => { const g = await t.shop(app), v = await t.past(app, g.s, g.option, 1, "차수열림", null, {}, (await t.option(app, g.s)).option); return { g, x: v.x, i: v.items[0]! }; });
+    type Scene = Awaited<ReturnType<typeof make>>;
+    const start = (v: Scene): Run => async c => { await t.lock(c, "purchase_orders", [v.x]); await t.move(c, v.x, "PO-01", "", { occurred_at: await stamp(c) }); };
+    /** at이 없으면 서버 규칙대로 차수를 잠근 뒤 시각을 읽는다. 있으면 잠그지 않고 그 시각으로 끝낸다. */
+    const finish = (v: Scene, at?: string): Run => async c => { if (!at) { await t.lock(c, "order_items", [v.i.item]); await t.lock(c, "purchase_orders", [v.x]); } await c.query("UPDATE po_lines SET ended_at=$2 WHERE fulfillment_id=$1 AND ended_at IS NULL", [v.i.run, at ?? await stamp(c)]); await c.query("SELECT so_release_ended_assignment($1,$2)", [v.x, v.i.item]); };
+    const left = (v: Scene) => setup(() => one(app, "SELECT so_order_left_sent($1)", [v.i.run])) as Promise<boolean>, ended = (v: Scene) => one(db, "SELECT l.ended_at<min(e.occurred_at) FROM po_lines l JOIN state_events e ON e.batch_id=l.batch_id WHERE l.fulfillment_id=$1 GROUP BY l.ended_at", [v.i.run]) as Promise<boolean | null>;
+    /** 보내기가 차수를 잡고 있는 동안, 그보다 먼저 읽은 시각으로 줄을 끝낸다. */
+    const late = async () => { const v = await make(), at = await stamp(db), r = await race(start(v), finish(v, at)); return { v, error: r.error }; };
+    const v = await late(); h.rejected(v.error, "보내기 시작 → 먼저 읽은 시각으로 줄 끝내기", EARLY); same("거부된 줄은 옛 차수에 그대로", [[v.v.g.s], v.v.g.s, "전송전확인"], await goes(v.v.i)); same("잠근 뒤의 시각으로 다시 하면 저장되고 이미 나갔을 수 있음", [undefined, true], [(await again(finish(v.v))).error?.code, await left(v.v)]); say("보내기 시작 → 먼저 읽은 시각으로 줄 끝내기", v.error?.code, "저장됨(이미 나갔을 수 있음)");
+    const w = await make(), q = await race(finish(w), start(w)); same("줄 끝내기 → 보내기 시작: 둘 다 저장되고 나가지 않은 주문", [undefined, "전송전확인", true, false], [q.error?.code, await t.state(w.x), await ended(w), await left(w)]); same("이어서 46으로 옮김", undefined, (await again(c => t.change(c, t.supplierPlan(w.g)))).error?.code); same("새 공급처에만", [[[w.g.to], w.g.to, "차수열림"], "TRN-ORD-46"], [await goes(w.i), `TRN-${(await t.events(w.i.run)).at(-1)}`]); say("줄 끝내기 → 보내기 시작", q.error?.code, "46으로 옮겨짐");
+    // 차수는 두 번 잠긴다: po_line_freeze(BEFORE, FOR SHARE)와 z_mutation_lock. 검사가 둘 다보다 먼저 돌 때만 틀린 시각이 저장된다
+    const first = async (run: () => Promise<void>) => { await db.query("ALTER TRIGGER zz_po_line_end_time ON po_lines RENAME TO y_po_line_end_time"); try { await run(); } finally { await db.query("ALTER TRIGGER y_po_line_end_time ON po_lines RENAME TO zz_po_line_end_time"); } }, unshared = (run: () => Promise<void>) => mutated("so_freeze_guard", " FOR SHARE", "", run);
+    await first(async () => h.rejected((await late()).error, "검사가 z_mutation_lock보다 먼저: po_line_freeze가 기다리게 함", EARLY)); await unshared(async () => h.rejected((await late()).error, "po_line_freeze가 잠그지 않음: z_mutation_lock이 기다리게 함", EARLY));
+    await unshared(() => first(async () => { const r = await late(); same("변이 검사가 차수 잠금보다 먼저: 틀린 시각이 저장되고 나가지 않은 주문으로 보임", [undefined, true, false], [r.error?.code, await ended(r.v), await left(r.v)]); })); process.stdout.write("변이 종료 시각의 검사를 차수 잠금보다 먼저: 저장됨\n"); ok("줄 끝내기 ↔ 보내기 시작");
+  }
   await db.query("BEGIN"); await flush(db); await db.query("ROLLBACK"); process.stdout.write(`T277-206 경합 ${t.total()}건 통과\n`);
 } finally { await t.e.close(); }

@@ -66,6 +66,9 @@ try {
     await cell("자체 출고에서 외부 공급처로", { fate: "move", closes: "PO-42" }, async g => { const x = await t.open(db, g.s, t.kst(4, "16:00"), { channel_snapshot: "self" }); return { x, i: await t.order(db, g.s, x, g.option) }; }, { from: "self" });
     await cell("다른 상품의 주문이 남는 발주서", { fate: "move", stays: true }, async g => { const o = await t.option(db, g.s), x = await t.open(db, g.s, t.kst(4, "16:00")), i = await t.order(db, g.s, x, g.option); await t.order(db, g.s, x, o.option); return { x, i }; });
   }
+  for (const upto of ["PO-01", "전달됨"] as const) await cell(`옛 차수에서 이 주문만 다음 발주로 넘긴 뒤 옛 차수가 ${upto === "PO-01" ? "전송전확인" : "전달됨"}`, { fate: "move", closes: "PO-42" }, async g => { // 사건 없이 같은 공급처의 다른 차수로 간 주문
+    const x = await t.open(db, g.s, t.kst(4, "16:00")), i = await t.order(db, g.s, x, g.option); await t.order(db, g.s, x, (await t.option(db, g.s)).option); await step(); await t.release(db, x, i.item); const y = await t.open(db, g.s, t.kst(9, "16:00")); await t.assign(db, g.s, y, i); await step();
+    await t.press(db, g.s, x); if (upto === "전달됨") { await step(); await t.move(db, x, "PO-03", ",frozen_at=clock_timestamp()"); await h.delivered(db, await t.sheet(db, g.s, x)); } return { x: y, i }; });
   { // ⑱ 두는 것과 저장하지 않는 것
     await cell("보냄", { fate: "sent" }, g => batchOf(t.past(db, g.s, g.option, 1, "전달됨")));
     await cell("발주 파일을 받음", { fate: "sent" }, async g => { const v = await batchOf(t.past(db, g.s, g.option, 1, "전달실패")); await h.download(db, await t.sheet(db, g.s, v.x!)); return v; });

@@ -116,7 +116,7 @@ export function tools(t: Ground) {
   /** 규칙을 빼면 거부되던 것이 저장된다. */
   async function killed(label: string, edits: Edit[], run: Act) { const r = await without(edits, () => t.attempt(db, run)) as { error?: Error }; assert.equal(r.error, undefined, `변이 ${label}: 여전히 거부 ${r.error?.message}`); kills++; process.stdout.write(`변이 ${label}: 저장됨\n`); }
   /** 통과시키는 예외를 빼면 정상 저장이 거부된다. */
-  async function needed(label: string, edits: Edit[], run: Act) { const r = await without(edits, () => t.attempt(db, run)) as { error?: Error }; assert(r.error, `변이 ${label}: 그대로 저장됨`); kills++; process.stdout.write(`변이 ${label}: 정상 저장이 거부됨\n`); }
+  async function needed(label: string, edits: Edit[], run: Act) { const r = await without(edits, () => t.attempt(db, run)) as { error?: Error & { code?: string } }; assert(r.error, `변이 ${label}: 그대로 저장됨`); assert.equal(r.error.code, "23514", `변이 ${label}: 검사가 아닌 오류 ${r.error.message}`); kills++; process.stdout.write(`변이 ${label}: 정상 저장이 거부됨\n`); }
   /** 소유자가 trigger 없이 값을 심는다. */
   const plant = async (sql: string, args: unknown[]) => { await db.query("RESET ROLE; SET LOCAL session_replication_role=replica"); await db.query(sql, args); await db.query("SET LOCAL session_replication_role=origin"); await t.as("app"); };
   return { killed, needed, plant, tally: () => kills };
