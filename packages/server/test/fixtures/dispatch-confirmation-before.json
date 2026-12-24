@@ -1,0 +1,212 @@
+{
+  "source": "2505c33ca4971a670e04211eba1836b04ae7503b",
+  "cancel": {
+    "post": {
+      "operationId": "cancelBatch",
+      "summary": "이번 차수 빼기·취소",
+      "description": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
+      "tags": [
+        "owner"
+      ],
+      "security": [
+        {
+          "SellerSession": [],
+          "SellerCsrf": []
+        }
+      ],
+      "x-fr-ids": [
+        "FR-005"
+      ],
+      "x-screen-ids": [
+        "SCR-01",
+        "SCR-06"
+      ],
+      "x-actor": "owner",
+      "x-state-changing": true,
+      "responses": {
+        "200": {
+          "description": "정상 결과. 빈 목록도 정상이다.",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              },
+              "description": "개인정보·권한별 응답은 저장 캐시 금지."
+            },
+            "X-Request-ID": {
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+              },
+              "description": "추적 ID"
+            },
+            "Idempotency-Replayed": {
+              "schema": {
+                "type": "boolean"
+              },
+              "description": "최초 접수 결과 재생 여부"
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error400"
+        },
+        "401": {
+          "$ref": "#/components/responses/Error401"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error403"
+        },
+        "404": {
+          "$ref": "#/components/responses/Error404"
+        },
+        "409": {
+          "$ref": "#/components/responses/Error409"
+        },
+        "410": {
+          "$ref": "#/components/responses/Error410"
+        },
+        "412": {
+          "$ref": "#/components/responses/Error412"
+        },
+        "422": {
+          "$ref": "#/components/responses/Error422"
+        },
+        "428": {
+          "$ref": "#/components/responses/Error428"
+        },
+        "429": {
+          "$ref": "#/components/responses/Error429"
+        },
+        "503": {
+          "$ref": "#/components/responses/Error503"
+        }
+      },
+      "parameters": [
+        {
+          "name": "batchId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "불투명 ID. 판매처 원 식별자도 문자열로 보존한다."
+          }
+        },
+        {
+          "$ref": "#/components/parameters/IdempotencyKey"
+        },
+        {
+          "$ref": "#/components/parameters/ExpectedRevision"
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-idempotency": {
+        "required": true,
+        "scope": "seller + authenticated actor/grant/device + operationId + key",
+        "replay": "최초 응답 또는 동일 commandId; 재권한 확인 후 응답 참조를 현재 PII 권한으로 투영",
+        "conflictCode": "IDEMPOTENCY_KEY_REUSED",
+        "ttl": "미확인 외부 쓰기·미완료 명령은 TTL로 제거 금지; 종료 뒤 기간은 수렴 대기"
+      },
+      "x-state-transitions": [
+        {
+          "id": "TRN-PO-05",
+          "behavior": "BEH-PO",
+          "from": "검토대기",
+          "to": "취소됨",
+          "condition": "취소 사유 선택"
+        }
+      ],
+      "x-guard": "검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.",
+      "x-error-codes": {
+        "400": [
+          "BAD_REQUEST",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "INVALID_CURSOR"
+        ],
+        "401": [
+          "CALLBACK_AUTH_INVALID",
+          "DEVICE_TOKEN_INVALID",
+          "OTP_INVALID",
+          "UNAUTHENTICATED"
+        ],
+        "403": [
+          "CSRF_INVALID",
+          "DEVICE_REVOKED",
+          "OWNER_REQUIRED",
+          "RECOVERY_EPOCH_MISMATCH",
+          "SCOPE_FORBIDDEN"
+        ],
+        "404": [
+          "NOT_FOUND"
+        ],
+        "409": [
+          "IDEMPOTENCY_KEY_REUSED",
+          "INVALID_TRANSITION"
+        ],
+        "410": [
+          "CHALLENGE_EXPIRED",
+          "CURSOR_EXPIRED",
+          "FILE_EXPIRED",
+          "LINK_EXPIRED",
+          "NOT_AFTER_EXCEEDED",
+          "PAIRING_CODE_EXPIRED",
+          "TASK_EXPIRED"
+        ],
+        "412": [
+          "VERSION_CONFLICT"
+        ],
+        "422": [
+          "VALIDATION_FAILED"
+        ],
+        "428": [
+          "PRECONDITION_REQUIRED"
+        ],
+        "429": [
+          "CLAIM_REFRESH_COOLDOWN",
+          "OTP_RATE_LIMITED",
+          "RATE_LIMITED"
+        ],
+        "503": [
+          "CONTROL_LEDGER_UNAVAILABLE",
+          "SERVER_RECOVERY_IN_PROGRESS",
+          "TEMPORARILY_UNAVAILABLE"
+        ]
+      },
+      "x-cas-contract": "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.",
+      "x-known-gaps": [
+        "KG-12"
+      ]
+    }
+  }
+}

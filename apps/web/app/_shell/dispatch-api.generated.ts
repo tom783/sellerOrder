@@ -117,6 +117,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/batches/{batchId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 차수 하나 전송 접수
+         * @description 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
+         */
+        post: operations["dispatchBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 보이는 열린 차수 이대로 보내기
+         * @description 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다.
+         */
+        post: operations["dispatchBatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/batches/{batchId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 홈에서 이번 발주서 빼기
+         * @description 사유 입력 없이 홈에서 뺌으로 기록한다. 검토대기 PO-05, 시각 전 차수열림 PO-38, 파일을 받은 적 없는 파일 직접 전달의 전달실패 PO-39를 받는다. 시각이 되면 저절로 나갈 자동 발주의 PO-38과 자체 출고를 거부한다. PO-39는 자동 발주에서 시작했어도 현재 연결이 끊겨 파일로 전하는 발주라면 허용한다. 현재 연결이 살아 있으면 다시 보내기만 가능하며 빼기를 숨기고 서버도 거부한다. 파일을 받았거나 자동으로 나갈 차수이거나 자체 출고이거나 연결이 활성인 경우를 구분한다. post_failed 뒤 연결이 끊기면 PO-39를 허용하고 link_inactive 뒤 다시 연결되면 거부한다. 신규 요청은 현재 연결·파일 수령·상태와 예상 판을 다시 확인한다. 시각 전에 뺐으면 그 시각까지 새로 온 주문도 다음 차수로 가며 같은 시각 차수를 다시 열지 않는다. DB PR 243 검수 및 R350 기획 확인이 남았다.
+         */
+        post: operations["cancelBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{productId}/fulfillment": {
         parameters: {
             query?: never;
@@ -493,6 +553,98 @@ export interface components {
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
              */
             acceptedAt: string;
+        };
+        /** @description R349 수렴 전 발주서별 결과의 형태 초안이다. 실제 operation 응답과 재조회 경로는 아직 정하지 않았다. */
+        DispatchBatchResultDraft: components["schemas"]["DispatchSentResultDraft"] | components["schemas"]["DispatchAlreadySentResultDraft"] | components["schemas"]["DispatchIncreasedResultDraft"] | components["schemas"]["DispatchRecheckFailedResultDraft"] | components["schemas"]["DispatchUnknownResultDraft"];
+        /** @description 취소된 주문을 제외한 실제 전송 결과와 해당 발주서를 뺀 새 요약이다. */
+        DispatchSentResultDraft: {
+            batchId: string;
+            /** @constant */
+            outcome: "sent";
+            excludedOrderCount: number;
+            refreshedSummary: components["schemas"]["HomePendingDispatchSummary"] & {
+                /** @constant */
+                state?: "known";
+            };
+        };
+        /** @description 보낼 발주는 오늘 이하 예정일의 검토·파일·실패 재전송 차수이고 주문이 하나 이상이어야 한다. 버튼은 파일·자동을 뺀 차수 수다. 자체 출고와 경로 미확인은 집계하지 않는다. 취소 차수는 보낼 발주에서 빼되 오늘 실제 성공한 주문은 보낸 내역에 포함한다(R303). sentTodayOrderCount는 KST 오늘 실제 성공 사건별 상품주문 ID의 합집합이며 공급처가 달라도 한 번 센다(R301). R297에 따라 같은 차수의 오늘 보낸 주문과 실패 후 남은 주문 집합이 다르면 전체 발주 확인 상태는 partial이고 수치는 null이다. 실패 판매처는 최신 로컬 주문을 유지하되 마지막 수집 시각을 준다. 미확인에서는 이전 값을 반환하지 않는다. */
+        HomePendingDispatchSummary: {
+            /**
+             * Format: date
+             * @description 기준 시각의 한국 날짜
+             */
+            date: string;
+            /** @enum {string} */
+            state: "known" | "uncollected";
+            /** Format: date-time */
+            asOf: string | null;
+            pendingBatchCount: number | null;
+            pendingOrderCount: number | null;
+            overdueBatchCount: number | null;
+            automaticBatchCount: number | null;
+            automaticOrderCount: number | null;
+            sentTodayOrderCount: number | null;
+            sendButtonBatchCount: number | null;
+            /** @description 보내는 경로를 확인하지 못해 각 발주 집계에서 제외한 발주서 수 */
+            unknownRouteBatchCount: number | null;
+            failedSources: {
+                sourceId: string;
+                /** @description 현재 sales_sources.label 원문. 길이 제한이나 대체 문구 없이 반환하며 snapshot의 정렬·집계 기준이 아니다. */
+                sourceName: string;
+                /** Format: date-time */
+                lastCollectedAt: string | null;
+            }[] | null;
+        } & unknown;
+        DispatchAlreadySentResultDraft: {
+            batchId: string;
+            /** @constant */
+            outcome: "already_sent";
+            /** Format: date-time */
+            sentAt: string;
+            refreshedSummary: components["schemas"]["HomePendingDispatchSummary"] & {
+                /** @constant */
+                state?: "known";
+            };
+        };
+        /** @description 보내지 않았고 새로 읽은 주문 수와 읽은 시각이다. */
+        DispatchIncreasedResultDraft: {
+            batchId: string;
+            /** @constant */
+            outcome: "orders_increased";
+            addedOrderCount: number;
+            currentOrderCount: number;
+            /** Format: date-time */
+            asOf: string;
+        };
+        /** @description 확인하지 못해 보내지 않았다. 화면의 이전 값과 시각을 유지한다. */
+        DispatchRecheckFailedResultDraft: {
+            batchId: string;
+            /** @constant */
+            outcome: "recheck_failed";
+        };
+        /** @description 전송 결과를 알 수 없으며 실패나 미발송으로 단정하지 않는다. 화면의 이전 값과 시각을 유지한다. */
+        DispatchUnknownResultDraft: {
+            batchId: string;
+            /** @constant */
+            outcome: "result_unknown";
+        };
+        /** @description 요청한 발주서마다 정확히 한 결과가 있어야 한다. 중복 batchId와 요청 대상 일치는 서버가 검사한다. R349 수렴 전 형태 초안이다. */
+        DispatchBatchesResultDraft: {
+            results: components["schemas"]["DispatchBatchResultDraft"][];
+        };
+        /** @description 다음 발주의 예정 없음과 확인 못 함도 DispatchNextOccurrence로 구분한다. */
+        BatchRemoveResult: {
+            batchId: string;
+            /** @description 실제 이월한 고유 상품주문 수 */
+            movedOrderCount: number;
+            nextDispatch: components["schemas"]["DispatchNextOccurrence"];
+        };
+        /** @description 사유가 겹칠 때의 우선순위는 정하지 않는다. 멱등 충돌은 사유 코드를 요구하지 않는다. */
+        BatchRemoveConflict: components["schemas"]["Problem"] & {
+            /** @constant */
+            status: 409;
+            /** @enum {unknown} */
+            code: "INVALID_TRANSITION" | "IDEMPOTENCY_KEY_REUSED";
         };
         ProductFulfillmentWriteResult: components["schemas"]["Product"] & unknown;
         /** @description 왼쪽 상품 색인과 오른쪽 상품 머리의 공용 조회 모델. 공급처/판매처는 필터·묶어 보기다. */
@@ -937,6 +1089,16 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 빼기 불허 사유 또는 멱등키 충돌. 불허 시 상태를 바꾸지 않는다. */
+        BatchRemoveConflict409: {
+            headers: {
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["BatchRemoveConflict"];
+            };
+        };
     };
     parameters: {
         /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
@@ -1165,6 +1327,148 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    dispatchBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청 접수. 최종 완료는 대상/작업 재조회로 확인한다. */
+            202: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    /** @description /v1/commands/{commandId}; 최종 결과 조회 경로 */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    dispatchBatches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    batches: {
+                        /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                        batchId: string;
+                        expectedRevision: components["schemas"]["Revision"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 요청 접수. 최종 완료는 대상/작업 재조회로 확인한다. */
+            202: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    /** @description /v1/commands/{commandId}; 최종 결과 조회 경로 */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cancelBatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 옮긴 상품주문 수와 다음 발주 시각 */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchRemoveResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["BatchRemoveConflict409"];
+            410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];

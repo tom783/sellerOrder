@@ -1,3 +1,24 @@
+# T277-151 발주·송장 사건 기록의 공통 경계
+
+> 근거: [DB.md §28.8](DB.md#288-서버가-지킬-것-t277-187), [PR #229](https://github.com/tom783/sellerOrder/pull/229). 서버 구현과 실제 transaction 검증 전인 계약 요구다. 누른 화면의 주문 집합과 결과 저장은 별도 협의 중이다.
+
+## 홈의 빼기와 보내기 결과 초안 (R351)
+
+기획 [SCR-01·TRN-PO-05·38·39·SCN-LINK-08·SCN-PO-30](../SERVICE_SPEC.md), 기획 답 R243과 개발 총괄 답 R351을 따른다. 저장 입력은 [검수 중인 PR #243의 DB.md §23](https://github.com/tom783/sellerOrder/blob/40f1b66354eae81f5cc050fe2225feb6b7ed5b04/docs/contracts/DB.md)이며 아직 main 저장 계약이 아니다. R350의 기획 답이 다르면 연결된 공급처의 전달실패 조건을 다시 맞춘다.
+
+`cancelBatch`는 홈의 빼기다. 사유 입력 없이 검토대기에서는 PO-05, 발주 시각 전 차수열림에서는 PO-38, 파일을 받은 적 없는 파일 직접 전달의 전달실패에서는 PO-39로 취소하고 사유를 `홈에서 뺌`으로 기록한다. 실제 옮긴 상품주문 수와 계산된 다음 발주를 응답한다. 시각 전에 빼면 그 시각까지 새로 오는 주문도 다음 차수로 가며 그 시각의 차수를 다시 열지 않는다.
+
+PO-38은 시각에 저절로 나갈 자동 발주와 자체 출고를 거부한다. PO-39는 자체 출고와 파일을 받은 적 있는 차수를 거부하며, 현재 연결이 살아 있는 공급처에는 다시 보내기만 제공하고 빼기를 숨긴다. 서버도 요청 시점의 연결을 다시 검사한다. `post_failed` 뒤 연결이 끊겨 파일로 전하게 된 차수는 자동 발주에서 시작했어도 PO-39를 허용하고, `link_inactive` 뒤 다시 연결됐으면 거부한다. 파일 수령, 저절로 나갈 자동 발주, 자체 출고, 활성 연결을 각각 `FILE_ALREADY_DOWNLOADED`, `AUTOMATIC_SCHEDULED`, `SELF_FULFILLMENT`, `CONNECTION_ACTIVE`로 구별한다. 409 `INVALID_TRANSITION`의 `errors[].code`이며 상태는 바꾸지 않는다. 다른 불허 상태는 `STATE_NOT_ELIGIBLE`이다. 여러 사유가 겹칠 때의 우선순위는 확정하지 않는다. 현재 인가 후 동일 요청 receipt 재생을 먼저 확인하고 신규 요청은 예상 판과 현재 상태를 검사한다. 판이 오래되면 412이며 무효 연결을 옛 화면 정보로 판단하지 않는다. 저장소의 PO-38·39 및 파일 받기와의 경합은 T277-157 이후 서버에서 검증한다.
+
+보내기의 `DispatchBatchResultDraft`는 한 발주서 ID마다 `sent`, `already_sent`, `orders_increased`, `recheck_failed`, `result_unknown`을 구분하는 **형태 초안**이다. 보냈으면 제외된 주문 수와 해당 발주서를 뺀 새 요약, 이미 보냈으면 보낸 시각과 새 요약, 주문이 늘었으면 증가 수·현재 주문 수·새로 읽은 시각을 담는다. 확인 실패와 결과 불명은 다른 결과다. 두 경우 이전 값과 확인 시각을 유지하고 누른 발주서의 빼기·자세히만 숨긴다. 다른 발주서와 자동 발주는 그대로 둔다. 여러 발주서는 각각의 결과를 담는다. 화면이 본 집합의 전달 경로·결과 보존 및 후속 재조회는 R349 협의 전이므로 이 초안은 아직 operation의 실제 응답 또는 조회 경로가 아니며 기존 `202 CommandReceipt`를 유지한다. 어떤 상황에서도 결과 불명을 실패나 미발송으로 단정하지 않는다.
+
+이 변경은 기존 취소 요청의 필수 `reason`과 `200 Batch`를 없애는 호환 중단이다. 기존 호출자와 서버를 함께 전환하고 미구현 보장은 개방하지 않는다. PO-3이 서버·화면·저장소와 경합을 검증한다. 새 DTO는 타입 생성과 계약 시험만으로 실제 전송·원자성·재조회가 구현됐다는 뜻이 아니다.
+
+- 사건의 행위자는 그 일을 시작한 쪽이다. 판매자의 요청이 시작한 전이는 커넥터가 결과를 확인하더라도 `owner`와 판매자 사용자 ID를 기록한다. 정기 작업이 시작한 전이는 `system`이다. 판매자가 새 차수를 시작하거나 기존 차수를 미리 보내면 `TRN-PO-01`은 `owner`다.
+- 발주 시각에 스케줄러가 시작한 차수는 도중에 판매자 요청이 재확인을 이어도 `TRN-PO-01`·`03`·`06`·`07`을 모두 `system`으로 기록한다. 이번 자동 차수에 넣는 판매자의 선택은 `po_exclusions.override_by`·`override_at`에 남긴다. 요청의 행위자를 모든 전이에 일괄 복사하지 않는다.
+- 발주가 전달될 때 `TRN-PO-06`과 그 차수에 든 상품주문의 `TRN-ORD-08`을 같은 transaction에 기록한다. 차수 사건만 먼저 확정하지 않는다. 차수를 보내는 서버 작업은 같은 transaction과 실패 시 원자성을 통합 시험한다.
+- 송장 반영에서 판매자가 시작한 `TRN-ORD-20`·`21`·`26`은 `owner`다. 판매자가 누른 재조회나 이미 반영됐다는 확인으로 확인한 `TRN-ORD-24`·`27`도 `owner`이며, 시스템이 올린 직후 스스로 확인한 경우는 `system`이다. 송장의 `shipments.source`는 공급처 화면 입력·파일이면 `trade_link`, 판매자의 직접 입력·수정이면 `seller`, 판매자가 회신 파일을 올리면 `file`이다. 공급처 송장을 판매자가 수정하면 `seller`인 새 판이다.
+
 # T277-179 발주 일정 API 계약
 
 > 입력: [기획 PR #207](https://github.com/tom783/sellerOrder/pull/207), [기획 PR #228](https://github.com/tom783/sellerOrder/pull/228), [R315 기획 PR #232 병합판](https://github.com/tom783/sellerOrder/pull/232) `bc6f4c1`, [R321·R328 기획 PR #240 병합판](https://github.com/tom783/sellerOrder/pull/240) `0971065`, [저장 계약 PR #220](https://github.com/tom783/sellerOrder/pull/220) 병합판 `d2fb3e0`, [홈 PR #213 병합판](https://github.com/tom783/sellerOrder/pull/213) `5ec981c5`. 추가 승인 입력은 원장 R321·R325·R328·R332·R333, [기획 PR #242](https://github.com/tom783/sellerOrder/pull/242)와 DB 설계 답 R316이다. 이 절은 서버 구현이나 API 개방을 뜻하지 않는다.
@@ -1237,7 +1258,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | getBatchPreview | GET /batches/{batchId}/preview | owner | 없음 | 200:File |
 | dispatchBatch | POST /batches/{batchId}/dispatch | owner | 없음 | 202:CommandReceipt |
 | dispatchBatches | POST /batches/dispatch | owner | object | 202:CommandReceipt |
-| cancelBatch | POST /batches/{batchId}/cancel | owner | object | 200:Batch |
+| cancelBatch | POST /batches/{batchId}/cancel | owner | 본문 없음 | 200:BatchRemoveResult |
 | retryBatchDelivery | POST /batches/{batchId}/retry | owner | object | 202:CommandReceipt |
 | prepareBatchShare | POST /batches/{batchId}/share | owner | 없음 | 201:ShareAttempt |
 | prepareBatchHandoffFile | POST /batches/{batchId}/handoff-file | owner | 없음 | 200:파일 바이트와 X-File-Id |
@@ -1386,7 +1407,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | prepareBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-01 차수열림→전송전확인; TRN-PO-02 전송전확인→검토대기; TRN-PO-03 전송전확인→전송중; TRN-PO-15 전송전확인→취소됨 | 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. |
 | dispatchBatch | X-Expected-Revision | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. |
 | dispatchBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-04 검토대기→전송중; TRN-PO-06 전송중→전달됨; TRN-PO-07 전송중→전달실패; TRN-PO-18 전송중→판매자발송대기; TRN-PO-28 전송중→판매자발송대기 | 화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. |
-| cancelBatch | X-Expected-Revision | TRN-PO-05 검토대기→취소됨 | 검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적. |
+| cancelBatch | X-Expected-Revision | TRN-PO-05·38·39 → 취소됨 | 홈에서 사유 없이 빼기. 상태·현재 연결·파일 수령 자격과 불허 사유는 맨 앞 T277-151 절을 따른다. |
 | retryBatchDelivery | X-Expected-Revision | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 받은 파일 취소 물음 중 PO-08은 409 INVALID_TRANSITION으로 거부하며 연결 후 재전송은 R237 대기다. 등록된 채널만. 외부 전달 결과 불명은 확인 먼저, 새 요청 키로 중복 발주 금지. 같은 주문 발주 내용·차수 ID 유지. |
 | prepareBatchShare | X-Expected-Revision | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. |
 | prepareBatchHandoffFile | X-Expected-Revision | TRN-PO-01·02·03·04·07 | 준비된 파일 판과 최초 수신 기록. 상세 순서 및 실패는 §19. |

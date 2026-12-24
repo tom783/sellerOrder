@@ -364,6 +364,14 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.TradeFile.properties.name = { type: "string" };
     delete compatible.components.schemas.TradeFile.allOf;
     compatible.components.schemas.Claim.properties.inspection["x-db-source"] = "supplier_replies.result";
+    // T277-151의 빼기 변경과 결과 초안만 분리한다. 현재 계약은 별도 schema 시험으로 검증한다.
+    const dispatchBefore = JSON.parse(readFileSync(new URL("./fixtures/dispatch-confirmation-before.json", import.meta.url), "utf8"));
+    expect(dispatchBefore.source).toBe("2505c33ca4971a670e04211eba1836b04ae7503b");
+    compatible.paths["/batches/{batchId}/cancel"] = dispatchBefore.cancel;
+    for (const path of ["/batches/{batchId}/dispatch", "/batches/dispatch"]) delete compatible.paths[path].post["x-result-shape-draft"];
+    for (const name of ["BatchRemoveResult", "BatchRemoveConflict", "DispatchBatchResultDraft", "DispatchSentResultDraft", "DispatchAlreadySentResultDraft", "DispatchIncreasedResultDraft", "DispatchRecheckFailedResultDraft", "DispatchUnknownResultDraft", "DispatchBatchesResultDraft"]) delete compatible.components.schemas[name];
+    delete compatible.components.responses.BatchRemoveConflict409;
+    delete compatible["x-dispatch-event-recording-contract"];
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

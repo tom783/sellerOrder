@@ -1037,6 +1037,15 @@ x-dispatch-supplier-change-contract:
   exchangeResend: retain_original_unless_disconnected
   transitions: [TRN-ORD-46, TRN-ORD-47]
   supplierItemName: 별도 후속 범위, 공급처와 판매 옵션의 짝
+x-dispatch-event-recording-contract:
+  source: 'DB.md §28.8 6~8, PR #229'
+  status: 서버 구현 및 transaction 통합 시험 전 계약 요구
+  actor: 판매자의 요청이 시작한 전이는 커넥터가 결과를 확인해도 owner와 사용자 ID를 기록한다. 정기 작업이 시작한 전이는 system이다.
+  owner-start: 판매자가 새 차수를 시작하거나 기존 차수를 미리 보내면 TRN-PO-01은 owner다.
+  scheduled-start: 발주 시각에 스케줄러가 시작한 차수는 판매자의 요청이 도중에 재확인을 이어도 TRN-PO-01·03·06·07 모두 system이다. 판매자의 선택은 po_exclusions.override_by·override_at에 남긴다.
+  atomic-delivery: TRN-PO-06과 그 차수에 든 상품주문의 TRN-ORD-08은 같은 transaction에 기록하며 실패 시 함께 되돌린다.
+  tracking-actor: 판매자가 시작한 TRN-ORD-20·21·26과 판매자가 누른 재조회나 이미 반영됨 확인으로 확인한 TRN-ORD-24·27은 owner다. 시스템이 올린 직후 스스로 확인한 TRN-ORD-24·27은 system이다.
+  tracking-source: 공급처 화면에서 입력하거나 파일로 넣은 송장은 trade_link, 판매자가 직접 입력하거나 고친 송장은 seller, 판매자가 회신 파일을 올리면 file이다. 공급처 송장을 판매자가 고치면 seller인 새 판이다.
 paths:
   /auth/kakao/start:
     get:
@@ -8223,6 +8232,7 @@ paths:
   /batches/{batchId}/dispatch:
     post:
       operationId: dispatchBatch
+      x-result-shape-draft: {$ref: '#/components/schemas/DispatchBatchResultDraft'}
       summary: 차수 하나 전송 접수
       description: "검토대기·처음 전송만. 홈·상세·스케줄이 동일 차수 send effect 키를 공유. 포함 행 freeze·버전·상태 검사, 외부 전송은 Job. 취소 재조회 재수행. kakao_excel은 공유 준비만으로 전달됨 아님. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
@@ -8386,6 +8396,7 @@ paths:
   /batches/dispatch:
     post:
       operationId: dispatchBatches
+      x-result-shape-draft: {$ref: '#/components/schemas/DispatchBatchesResultDraft'}
       summary: 보이는 열린 차수 이대로 보내기
       description: "화면 스냅샷의 명시적 batchId 목록만. 새로 열린 차수를 몰래 포함하지 않는다. 차수별 원자적/사이 부분 성공은 getCommand. 단건 dispatchBatch와 동일 업무 멱등 키·버전 검사. BR-019/R98·기획 PR68: 새 양식판이 없으면 예전 파일 자산 유무와 무관하게 양식 없음이다. 기본 열 내려받기는 허용하되 과거 파일 재사용/카카오톡 엑셀 공유는 금지하고 COPY.md 예전 양식 안내를 쓴다. 구성0개는 낱개 수량 칸 필수/선택/미사용 모두 해당 주문만 MAPPING_INCOMPLETE(상품 매칭 필요)로 제외한다. 구성 정확히1개는 주문 수×구성 수량, 2개 이상은 선택 칸이면 해당 셀만 빈 문자열·필수 칸이면 그 주문만 TEMPLATE_REQUIRED_EMPTY와 빠진 칸/예외로 제외한다. 나머지 유효 줄은 보내고0줄이면 파일/전송 효과0이다. 파일 생성 때 실제 판 선택→자산/snapshot 결합→freeze 때 그 실제 snapshot 고정, 재시도 불변·문자 셀·KST 날짜·선잠금/다시 읽기를 유지한다. 혼합 공급처는 잠금 뒤 실제 업무 조건을 확인한 해당 operation의409 PREFLIGHT_FAILED다. 이전 DB55000을 SQLSTATE만으로 공개409에 매핑하지 않는다."
       tags:
@@ -8564,8 +8575,8 @@ paths:
   /batches/{batchId}/cancel:
     post:
       operationId: cancelBatch
-      summary: 이번 차수 빼기·취소
-      description: 검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.
+      summary: 홈에서 이번 발주서 빼기
+      description: 사유 입력 없이 홈에서 뺌으로 기록한다. 검토대기 PO-05, 시각 전 차수열림 PO-38, 파일을 받은 적 없는 파일 직접 전달의 전달실패 PO-39를 받는다. 시각이 되면 저절로 나갈 자동 발주의 PO-38과 자체 출고를 거부한다. PO-39는 자동 발주에서 시작했어도 현재 연결이 끊겨 파일로 전하는 발주라면 허용한다. 현재 연결이 살아 있으면 다시 보내기만 가능하며 빼기를 숨기고 서버도 거부한다. 파일을 받았거나 자동으로 나갈 차수이거나 자체 출고이거나 연결이 활성인 경우를 구분한다. post_failed 뒤 연결이 끊기면 PO-39를 허용하고 link_inactive 뒤 다시 연결되면 거부한다. 신규 요청은 현재 연결·파일 수령·상태와 예상 판을 다시 확인한다. 시각 전에 뺐으면 그 시각까지 새로 온 주문도 다음 차수로 가며 같은 시각 차수를 다시 열지 않는다. DB PR 243 검수 및 R350 기획 확인이 남았다.
       tags:
       - owner
       security:
@@ -8580,7 +8591,7 @@ paths:
       x-state-changing: true
       responses:
         '200':
-          description: 정상 결과. 빈 목록도 정상이다.
+          description: 옮긴 상품주문 수와 다음 발주 시각
           headers:
             Cache-Control:
               schema:
@@ -8600,7 +8611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Batch'
+                $ref: '#/components/schemas/BatchRemoveResult'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -8610,7 +8621,7 @@ paths:
         '404':
           $ref: '#/components/responses/Error404'
         '409':
-          $ref: '#/components/responses/Error409'
+          $ref: '#/components/responses/BatchRemoveConflict409'
         '410':
           $ref: '#/components/responses/Error410'
         '412':
@@ -8634,20 +8645,6 @@ paths:
           description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/ExpectedRevision'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-              - reason
-              properties:
-                reason:
-                  type: string
-                  minLength: 1
-                  maxLength: 500
       x-idempotency:
         required: true
         scope: seller + authenticated actor/grant/device + operationId + key
@@ -8659,8 +8656,10 @@ paths:
         behavior: BEH-PO
         from: 검토대기
         to: 취소됨
-        condition: 취소 사유 선택
-      x-guard: 검토대기만. 포함 주문은 다음 차수, 이미 전송한 차수 취소 불가. assignment 이동 원자적.
+        condition: 홈에서 사유를 묻지 않고 빼기
+      - {id: TRN-PO-38, behavior: BEH-PO, from: 차수열림, to: 취소됨, condition: 발주 시각 전, 저절로 나갈 자동 발주 및 자체 출고가 아님}
+      - {id: TRN-PO-39, behavior: BEH-PO, from: 전달실패, to: 취소됨, condition: 파일을 받은 적 없고 현재 연결이 비활성인 파일 직접 전달 발주}
+      x-guard: 현재 인가 후 동일 요청 재생, 신규 요청의 현재 상태·연결·파일 수령 및 예상 판 검사. 불허하면 상태 변경 없음. 포함 주문 이동은 원자적이다.
       x-error-codes:
         '400':
         - BAD_REQUEST
@@ -25047,6 +25046,13 @@ components:
             maxLength: 100
             description: 불투명 ID. 판매처 원 식별자도 문자열로 보존한다.
           description: 추적 ID
+    BatchRemoveConflict409:
+      description: 빼기 불허 사유 또는 멱등키 충돌. 불허 시 상태를 바꾸지 않는다.
+      headers:
+        X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/BatchRemoveConflict'}
     Error409:
       description: '409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, TRADE_INVITATION_SELF, TRADE_ALREADY_CONNECTED, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED,
         EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST,
@@ -25237,6 +25243,102 @@ components:
                 day: {type: [string, 'null'], format: date}
                 sent: {type: integer, minimum: 0}
                 shipped: {type: integer, minimum: 0}
+    BatchRemoveResult:
+      type: object
+      additionalProperties: false
+      required: [batchId, movedOrderCount, nextDispatch]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        movedOrderCount: {type: integer, minimum: 0, description: 실제 이월한 고유 상품주문 수}
+        nextDispatch: {$ref: '#/components/schemas/DispatchNextOccurrence'}
+      description: 다음 발주의 예정 없음과 확인 못 함도 DispatchNextOccurrence로 구분한다.
+    BatchRemoveConflict:
+      allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        required: [status, code]
+        properties:
+          status: {const: 409}
+          code: {enum: [INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED]}
+        if: {properties: {code: {const: INVALID_TRANSITION}}, required: [code]}
+        then:
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              minItems: 1
+              contains:
+                type: object
+                required: [code]
+                properties: {code: {enum: [FILE_ALREADY_DOWNLOADED, AUTOMATIC_SCHEDULED, SELF_FULFILLMENT, CONNECTION_ACTIVE, STATE_NOT_ELIGIBLE]}}
+      description: 사유가 겹칠 때의 우선순위는 정하지 않는다. 멱등 충돌은 사유 코드를 요구하지 않는다.
+    DispatchBatchResultDraft:
+      description: R349 수렴 전 발주서별 결과의 형태 초안이다. 실제 operation 응답과 재조회 경로는 아직 정하지 않았다.
+      oneOf:
+      - {$ref: '#/components/schemas/DispatchSentResultDraft'}
+      - {$ref: '#/components/schemas/DispatchAlreadySentResultDraft'}
+      - {$ref: '#/components/schemas/DispatchIncreasedResultDraft'}
+      - {$ref: '#/components/schemas/DispatchRecheckFailedResultDraft'}
+      - {$ref: '#/components/schemas/DispatchUnknownResultDraft'}
+    DispatchSentResultDraft:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome, excludedOrderCount, refreshedSummary]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: sent}
+        excludedOrderCount: {type: integer, minimum: 0}
+        refreshedSummary:
+          allOf:
+          - {$ref: '#/components/schemas/HomePendingDispatchSummary'}
+          - {properties: {state: {const: known}}}
+      description: 취소된 주문을 제외한 실제 전송 결과와 해당 발주서를 뺀 새 요약이다.
+    DispatchAlreadySentResultDraft:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome, sentAt, refreshedSummary]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: already_sent}
+        sentAt: {type: string, format: date-time, pattern: 'Z$'}
+        refreshedSummary:
+          allOf:
+          - {$ref: '#/components/schemas/HomePendingDispatchSummary'}
+          - {properties: {state: {const: known}}}
+    DispatchIncreasedResultDraft:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome, addedOrderCount, currentOrderCount, asOf]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: orders_increased}
+        addedOrderCount: {type: integer, minimum: 1}
+        currentOrderCount: {type: integer, minimum: 1}
+        asOf: {type: string, format: date-time, pattern: 'Z$'}
+      description: 보내지 않았고 새로 읽은 주문 수와 읽은 시각이다.
+    DispatchRecheckFailedResultDraft:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: recheck_failed}
+      description: 확인하지 못해 보내지 않았다. 화면의 이전 값과 시각을 유지한다.
+    DispatchUnknownResultDraft:
+      type: object
+      additionalProperties: false
+      required: [batchId, outcome]
+      properties:
+        batchId: {type: string, minLength: 1, maxLength: 100}
+        outcome: {const: result_unknown}
+      description: 전송 결과를 알 수 없으며 실패나 미발송으로 단정하지 않는다. 화면의 이전 값과 시각을 유지한다.
+    DispatchBatchesResultDraft:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/DispatchBatchResultDraft'}}
+      description: 요청한 발주서마다 정확히 한 결과가 있어야 한다. 중복 batchId와 요청 대상 일치는 서버가 검사한다. R349 수렴 전 형태 초안이다.
     ProductFulfillmentWriteResult:
       allOf:
       - {$ref: '#/components/schemas/Product'}
