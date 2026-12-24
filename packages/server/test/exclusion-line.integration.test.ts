@@ -117,7 +117,7 @@ describe("발주 준비는 구성 SKU의 공급처가 서로 갈렸을 때만 �
       for (const id of [suppliers.old, suppliers.third]) await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1::uuid,$2,$1::text,'supplier','합성 불투명 참조','manual','manual','기존 규칙')", [id, s.owner.sellerId]);
       const schedule = randomUUID();
       await pg.setup.query("INSERT INTO product_schedules(id,seller_id,product_id,timezone,enabled,revision) VALUES($1,$2,$3,'Asia/Seoul',true,0)", [schedule, s.owner.sellerId, product]);
-      await pg.setup.query("INSERT INTO schedule_slots(seller_id,schedule_id,local_time,day_rule) VALUES($1,$2,'10:00','daily')", [s.owner.sellerId, schedule]);
+      await pg.setup.query("INSERT INTO schedule_slots(seller_id,schedule_id,local_time,weekdays) VALUES($1,$2,'10:00',127)", [s.owner.sellerId, schedule]);
       await pg.setup.query("UPDATE products SET default_supplier_id=$2,default_schedule_id=$3 WHERE id=$1", [product, s.supplier, schedule]);
       for (const place of places) {
         const sku = randomUUID();
