@@ -1,0 +1,73 @@
+출처: /Users/hellground/orca/workspaces/sellerOrder/T277-187-away-notice-api · head e42460a49ae34d97e99a1418a5c94640ac0c45af · 전용 PG17 /tmp/sellerorder-t27788-mrfjrj0a · 외부/운영 데이터 미사용 · HTTP 응답 mock 없음
+$ initdb -D /tmp/sellerorder-t27788-mrfjrj0a/data --auth-local=trust --auth-host=reject --no-locale --encoding=UTF8
+The files belonging to this database system will be owned by user "hellground".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/sellerorder-t27788-mrfjrj0a/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Seoul
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/sellerorder-t27788-mrfjrj0a/data -l logfile start
+
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-mrfjrj0a/data -l /tmp/sellerorder-t27788-mrfjrj0a/postgres.log start
+waiting for server to start.... done
+server started
+
+exit=0
+$ createdb sellerorder_verify_readprovider
+
+
+exit=0
+$ pnpm --filter @sellerorder/db db:prepare:isolated
+격리 DB의 NOLOGIN 역할 6개·소유자 사전 준비 완료
+$ node scripts/prepare-isolated.ts
+
+exit=0
+$ pnpm --filter @sellerorder/server exec vitest run --config vitest.integration.config.ts test/away-notice-lock.integration.test.ts test/system-transition.integration.test.ts test/foundation.integration.test.ts --disableConsoleIntercept
+
+ RUN  v5.1.2 /Users/hellground/orca/workspaces/sellerOrder/T277-187-away-notice-api/packages/server
+
+잠금 중 홈 요약 응답: { status: 200, ms: 56 }
+세기 지연 중 홈 요약 200, 16ms
+세션 회수 뒤 열기 응답 401, 3ms
+느린 GET 2건 open/같은 기기: 1464ms
+느린 GET 2건 open/다른 기기: 1459ms
+느린 GET 2건 confirm/같은 기기: 1459ms
+느린 GET 2건 confirm/다른 기기: 1478ms
+100일 기간 HTTP 집계 9ms
+A 집계 중 B 첫 열기 10ms
+
+ Test Files  3 passed (3)
+      Tests  37 passed (37)
+   Start at  13:20:17
+   Duration  16.01s (tests 96%, import 3%, transform 1%)
+
+{"event":"away_count_failed","traceId":"5fb251e9-eae9-40b6-96f2-ef860b6e87cd","category":"database_or_transaction_failure"}
+{"event":"request_failed","traceId":"5d0bcbb8-4c5e-4005-9918-ee596cf28cb1","category":"database_failure"}
+{"event":"request_failed","traceId":"69ab5b07-4d0a-4ab7-9c04-e739961312e3","category":"internal_failure"}
+{"event":"request_failed","traceId":"1b87839c-d37a-4c82-92c6-e7feccf5fbcc","category":"database_failure"}
+{"event":"request_failed","traceId":"b16f1075-b69a-4aee-bb08-6130e8e360e3","category":"database_failure"}
+{"event":"request_failed","traceId":"b105223f-5ec6-4ae0-b7a7-3b755c9fae96","category":"internal_failure"}
+
+exit=0
+$ pg_ctl -D /tmp/sellerorder-t27788-mrfjrj0a/data stop -m fast
+waiting for server to shut down.... done
+server stopped
+
+exit=0
