@@ -15,6 +15,7 @@
 - 사업자명(T277-117): 계약·적용 순서·되돌리기는 [DB.md §20](../../docs/contracts/DB.md), 시험은 `scripts/verify-business-name.ts`(`db:verify`에 포함). `sellers.name`은 화면·상대에게 쓰지 않는다.
 - 홈 할 일의 상품·판매 옵션 대상(T277-125): 계약·판정식·적용 순서·되돌리기는 [DB.md §22](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-targets.ts`(`db:verify`에 포함). 판정식 SQL은 시험이 DB.md에서 읽어 그대로 실행한다.
 - 차수의 전송 방식·전달 경로 고정, 자체 출고 전이, 보낼 발주 할 일(T277-140): [DB.md §24](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch.ts`(`db:verify`에 포함). 홈 snapshot 저장 시간은 `scripts/measure-home-snapshot.ts`로 재며 `db:verify`에는 넣지 않는다.
+- 자체 출고 차수가 보내기와 공급사 취소 확인으로 새는 길 막기(T277-159): [DB.md §24.4](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch-guard.ts`(`db:verify`에 포함).
 - 파일 최초 검사 결과(T277-142): 계약·부르는 순서·되돌리기는 [DB.md §25](../../docs/contracts/DB.md), 시험은 `scripts/verify-file-inspection.ts`(`db:verify`에 포함). 시험 자료도 `scripts/file-asset-test.ts`의 두 함수로 만든다. `file_assets` 직접 INSERT는 이 판 전의 자료를 흉내 낼 때만 쓴다.
 - 취소 중단과 가림 기한(T277-163): 종결 상태 한곳, 수집 시각의 근거, 닫지 못한 클레임을 찾고 고치는 SQL은 [DB.md §26](../../docs/contracts/DB.md), 시험은 `scripts/verify-cancel-stop.ts`(`db:verify`에 포함).
 - 자리를 비운 동안의 안내(T277-186): 홈을 여는 문장·세는 문장·확인하는 문장·읽는 문장과 서버가 지킬 것은 [DB.md §28](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-visits.ts`(`db:verify`에 포함). 네 문장은 시험이 DB.md에서 읽어 그대로 실행한다.

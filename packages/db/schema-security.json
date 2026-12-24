@@ -81,6 +81,10 @@
       "sha256": "ceda362095faa4d1d665a83f351f15ba175225384329e4af3bd0eef71deb70b6"
     },
     {
+      "file": "20261224050000_self_dispatch_guard.sql",
+      "sha256": "e06ae754d68ad9eb4d792601b1a45570549dddcc0c1bdc2c27cd206677a5ff5b"
+    },
+    {
       "file": "20261224060000_seller_home_visits.sql",
       "sha256": "a1cffd37272bf481f0698b94d1811a7c75dbfcd716a9a723ff495af657e3772a"
     }
@@ -2782,7 +2786,31 @@
       ]
     },
     {
+      "proname": "so_self_assignment_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_self_dispatch_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_self_line_kept",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_self_list_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
