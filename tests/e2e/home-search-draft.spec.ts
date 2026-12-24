@@ -102,6 +102,46 @@ test("보낼 발주로 걸러 상품 목록으로 바뀌어도 넣던 글이 남
   await expect(searchInput(page)).toHaveValue("사과");
 });
 
+const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name });
+
+test("홈에서 다른 메뉴에 다녀오면 입력칸이 적용된 검색어로 돌아온다", async ({ page }) => {
+  const rows = await heldRows(page);
+  const searched: (string | null)[] = [];
+  page.on("request", request => { const url = new URL(request.url()); if (url.searchParams.get("view") === "rows") searched.push(url.searchParams.get("q")); });
+  await page.goto("/");
+  await searchInput(page).fill("사과"); await searchInput(page).press("Enter");
+  await expect.poll(() => searched.at(-1)).toBe("사과");
+  await rows.answer(route => route.fulfill({ json: { ...rowsPage(snapshot), filter: "all" } }));
+  await expect(taskBar(page)).toContainText("조건에 맞는 할 일이 없습니다.");
+  await searchInput(page).fill("");
+  await menu(page, "판매").click();
+  await expect(page.getByRole("heading", { level: 1, name: "주문함" })).toBeVisible();
+  await expect(page.locator(".product-index")).toHaveCount(1);
+  await expect(page.locator(".product-index")).toBeHidden();
+  const before = searched.length;
+  await menu(page, "홈").click();
+  await expect(taskBar(page)).toBeVisible();
+  await expect.poll(() => searched.slice(before).at(-1)).toBe("사과");
+  await expect(searchInput(page)).toHaveValue("사과");
+});
+
+test("제품과 판매를 오갈 때는 검색 전의 글을 그대로 둔다", async ({ page }) => {
+  await heldRows(page);
+  await page.goto("/products");
+  await searchInput(page).fill("사과");
+  await menu(page, "판매").click();
+  await expect(productList(page)).toBeHidden();
+  await menu(page, "제품").click();
+  await expect(searchInput(page)).toHaveValue("사과");
+});
+
+test("적용된 검색어가 바뀌면 입력칸이 따라간다", async ({ page }) => {
+  await heldRows(page);
+  await page.goto("/products");
+  await searchInput(page).fill("  Apple 사과 "); await searchInput(page).press("Enter");
+  await expect(searchInput(page)).toHaveValue("apple 사과");
+});
+
 test("글자 조합 중에 상품 목록으로 바뀌어도 조합이 끊기지 않는다", async ({ page }) => {
   const rows = await heldRows(page);
   await page.goto("/?homeFilter=urgent");

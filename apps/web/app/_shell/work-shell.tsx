@@ -61,6 +61,7 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const selection = homeFilter && home.state.status === "ready" ? products.state.status === "ready" && products.state.data.homeSelection : undefined;
   const selectionMismatch = homeFilter && products.state.status === "ready" && (!selection || selection.filter !== homeFilter || home.state.status !== "ready" || selection.snapshot !== home.state.data.snapshot || selection.asOf !== home.state.data.asOf);
   const onUnrelated = () => { setHomeTaskScope("unrelated"); if (selectedId) router.replace(workHref("/", params, null), { scroll: false }); };
+  const taskBar = route.section === "home" && homeFilter !== "today_dispatch";
   const productIndex: ProductIndexProps = {
     state: selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state,
     query: productQuery, selectedId, visible: route.section === "home" || route.section === "products", notice: products.notice,
@@ -87,8 +88,8 @@ export function WorkShell({ children }: { children: ReactNode }) {
         })}</nav>
       </aside>
       </div>
-      <SearchDraftProvider query={productQuery}>
-        {route.section === "home" && homeFilter !== "today_dispatch" ? <HomeTaskIndex query={productQuery} onSearch={setProductQuery} onUnrelated={onUnrelated} products={productIndex} /> : <ProductIndex {...productIndex} />}
+      <SearchDraftProvider query={productQuery} home={route.section === "home"} taskBar={taskBar}>
+        {taskBar ? <HomeTaskIndex query={productQuery} onSearch={setProductQuery} onUnrelated={onUnrelated} products={productIndex} /> : <ProductIndex {...productIndex} />}
       </SearchDraftProvider>
       <main id="work-content" className={`work-area work-area-${route.section}`} tabIndex={-1}>
         {!route.productId && route.section !== "home" && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label} / {route.title}</p></div>}
