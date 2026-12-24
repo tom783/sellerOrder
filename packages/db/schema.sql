@@ -2570,6 +2570,30 @@ END $$;
 
 
 --
+-- Name: so_mutation_lock_rows(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_lock_rows() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    SET jit TO 'off'
+    AS $$
+DECLARE a jsonb; b jsonb; s uuid; BEGIN
+ IF TG_OP='UPDATE' THEN
+  a:=to_jsonb(OLD); b:=to_jsonb(NEW);
+  IF NOT EXISTS(SELECT 1 FROM unnest(string_to_array(TG_ARGV[0],',')) c WHERE a->c IS DISTINCT FROM b->c) THEN RETURN NULL; END IF;
+ END IF;
+ s:=coalesce(NEW.seller_id,OLD.seller_id);
+ PERFORM 1 FROM public.order_items WHERE seller_id=s AND id IN (OLD.order_item_id,NEW.order_item_id) ORDER BY id FOR UPDATE;
+ PERFORM 1 FROM public.purchase_orders WHERE seller_id=s AND id=ANY(ARRAY(
+   SELECT x.root_id FROM (SELECT OLD.order_item_id i,OLD.batch_id b UNION SELECT NEW.order_item_id,NEW.batch_id) r
+    CROSS JOIN LATERAL public.so_mutation_targets(TG_TABLE_NAME,jsonb_build_object('seller_id',s,'order_item_id',r.i,'batch_id',r.b),'{}') x
+   WHERE r.i IS NOT NULL AND x.root_table='purchase_orders')) ORDER BY id FOR UPDATE;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_mutation_next(bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2605,6 +2629,37 @@ DECLARE a jsonb; b jsonb; col text; cols text[]:='{}'; r record; BEGIN
  END LOOP;
  RETURN NULL;
 END $_$;
+
+
+--
+-- Name: so_mutation_propagate_rows(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_mutation_propagate_rows() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    SET jit TO 'off'
+    AS $$
+DECLARE cols text[]:=string_to_array(TG_ARGV[0],','); sellers uuid[]; items uuid[]; batches uuid[]; q record; BEGIN
+ IF TG_OP='INSERT' THEN SELECT array_agg(seller_id),array_agg(order_item_id),array_agg(batch_id) INTO sellers,items,batches FROM new_rows;
+ ELSIF TG_OP='DELETE' THEN SELECT array_agg(seller_id),array_agg(order_item_id),array_agg(batch_id) INTO sellers,items,batches FROM old_rows;
+ ELSE
+  -- id를 바꾼 줄은 짝이 없으므로 옛 줄과 새 줄을 저마다 바뀐 것으로 센다.
+  SELECT array_agg(v.s),array_agg(v.i),array_agg(v.b) INTO sellers,items,batches FROM old_rows o FULL JOIN new_rows n ON n.id=o.id
+   CROSS JOIN LATERAL (VALUES(coalesce(n.seller_id,o.seller_id),o.order_item_id,o.batch_id),(coalesce(n.seller_id,o.seller_id),n.order_item_id,n.batch_id)) v(s,i,b)
+  WHERE v.i IS NOT NULL AND EXISTS(SELECT 1 FROM unnest(cols) c WHERE to_jsonb(o)->c IS DISTINCT FROM to_jsonb(n)->c);
+ END IF;
+ IF items IS NULL THEN RETURN NULL; END IF;
+ SELECT array_agg(s) FILTER (WHERE t='order_items') item_sellers,array_agg(i) FILTER (WHERE t='order_items') items,
+   array_agg(s) FILTER (WHERE t='purchase_orders') batch_sellers,array_agg(i) FILTER (WHERE t='purchase_orders') batches,
+   bool_or(t NOT IN ('order_items','purchase_orders')) other INTO q
+  FROM (SELECT DISTINCT r.s,x.root_table t,x.root_id i FROM (SELECT DISTINCT * FROM unnest(sellers,items,batches) u(s,i,b)) r
+   CROSS JOIN LATERAL public.so_mutation_targets(TG_TABLE_NAME,jsonb_build_object('seller_id',r.s,'order_item_id',r.i,'batch_id',r.b),cols) x WHERE x.root_id IS NOT NULL) d;
+ IF q.other THEN RAISE EXCEPTION '문장마다 올리는 표의 root는 상품주문과 차수뿐' USING ERRCODE='23514'; END IF;
+ UPDATE public.order_items p SET mutation_revision=public.so_mutation_next(p.mutation_revision) FROM unnest(q.item_sellers,q.items) u(s,i) WHERE p.seller_id=u.s AND p.id=u.i;
+ UPDATE public.purchase_orders p SET mutation_revision=public.so_mutation_next(p.mutation_revision) FROM unnest(q.batch_sellers,q.batches) u(s,i) WHERE p.seller_id=u.s AND p.id=u.i;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -15257,6 +15312,20 @@ CREATE TRIGGER z_file_preview_delete BEFORE DELETE ON public.file_assets FOR EAC
 
 
 --
+-- Name: po_assignments z_mutation_lock; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_lock AFTER INSERT OR DELETE OR UPDATE ON public.po_assignments FOR EACH ROW EXECUTE FUNCTION public.so_mutation_lock_rows('order_item_id,fulfillment_id,batch_id,line_id');
+
+
+--
+-- Name: po_lines z_mutation_lock; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_lock AFTER INSERT OR DELETE OR UPDATE ON public.po_lines FOR EACH ROW EXECUTE FUNCTION public.so_mutation_lock_rows('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
+
+
+--
 -- Name: channel_connections z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -15330,7 +15399,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.o
 -- Name: order_items z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_id,sales_source_id,listing_id,sale_option_id,mapping_rule_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,dispatch_due_at,gross_line_krw,discount_line_krw,price_basis,cost_version_id,cancel_confirmed_at,return_confirmed_at');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_id,sales_source_id,listing_id,sale_option_id,mapping_rule_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,dispatch_due_at,gross_line_krw,discount_line_krw,price_basis,cost_version_id,cancel_confirmed_at,return_confirmed_at');
 
 
 --
@@ -15348,24 +15417,10 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.o
 
 
 --
--- Name: po_assignments z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_assignments FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,fulfillment_id,batch_id,line_id');
-
-
---
 -- Name: po_exclusions z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_exclusions FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('batch_id,order_item_id,reason,override_by,override_at');
-
-
---
--- Name: po_lines z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.po_lines FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
 
 
 --
@@ -15386,7 +15441,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.p
 -- Name: purchase_orders z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at');
 
 
 --
@@ -15485,6 +15540,62 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.s
 --
 
 CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.tracking_reservations FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,shipment_id,tracking_number_key');
+
+
+--
+-- Name: po_assignments z_mutation_propagate_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_delete AFTER DELETE ON public.po_assignments REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('order_item_id,fulfillment_id,batch_id,line_id');
+
+
+--
+-- Name: po_lines z_mutation_propagate_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_delete AFTER DELETE ON public.po_lines REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
+
+
+--
+-- Name: po_assignments z_mutation_propagate_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_insert AFTER INSERT ON public.po_assignments REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('order_item_id,fulfillment_id,batch_id,line_id');
+
+
+--
+-- Name: po_lines z_mutation_propagate_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_insert AFTER INSERT ON public.po_lines REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
+
+
+--
+-- Name: order_items z_mutation_propagate_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_update AFTER UPDATE ON public.order_items FOR EACH ROW WHEN (((old.order_id IS DISTINCT FROM new.order_id) OR (old.sales_source_id IS DISTINCT FROM new.sales_source_id) OR (old.listing_id IS DISTINCT FROM new.listing_id) OR (old.sale_option_id IS DISTINCT FROM new.sale_option_id) OR (old.mapping_rule_id IS DISTINCT FROM new.mapping_rule_id) OR (old.quantity IS DISTINCT FROM new.quantity) OR (old.name_snapshot IS DISTINCT FROM new.name_snapshot) OR (old.option_snapshot IS DISTINCT FROM new.option_snapshot) OR (old.external_status_raw IS DISTINCT FROM new.external_status_raw) OR (old.external_order_type IS DISTINCT FROM new.external_order_type) OR (old.dispatch_due_at IS DISTINCT FROM new.dispatch_due_at) OR (old.gross_line_krw IS DISTINCT FROM new.gross_line_krw) OR (old.discount_line_krw IS DISTINCT FROM new.discount_line_krw) OR (old.price_basis IS DISTINCT FROM new.price_basis) OR (old.cost_version_id IS DISTINCT FROM new.cost_version_id) OR (old.cancel_confirmed_at IS DISTINCT FROM new.cancel_confirmed_at) OR (old.return_confirmed_at IS DISTINCT FROM new.return_confirmed_at))) EXECUTE FUNCTION public.so_mutation_propagate('order_id,sales_source_id,listing_id,sale_option_id,mapping_rule_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,dispatch_due_at,gross_line_krw,discount_line_krw,price_basis,cost_version_id,cancel_confirmed_at,return_confirmed_at');
+
+
+--
+-- Name: po_assignments z_mutation_propagate_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_update AFTER UPDATE ON public.po_assignments REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('order_item_id,fulfillment_id,batch_id,line_id');
+
+
+--
+-- Name: po_lines z_mutation_propagate_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_update AFTER UPDATE ON public.po_lines REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.so_mutation_propagate_rows('batch_id,fulfillment_id,order_item_id,quantity,supplier_id,ended_at,product_snapshot,option_snapshot,sku_snapshot');
+
+
+--
+-- Name: purchase_orders z_mutation_propagate_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_mutation_propagate_update AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((old.supplier_id IS DISTINCT FROM new.supplier_id) OR (old.scheduled_at IS DISTINCT FROM new.scheduled_at) OR (old.channel_snapshot IS DISTINCT FROM new.channel_snapshot) OR (old.mode_snapshot IS DISTINCT FROM new.mode_snapshot) OR (old.template_revision IS DISTINCT FROM new.template_revision) OR (old.frozen_at IS DISTINCT FROM new.frozen_at) OR (old.completed_at IS DISTINCT FROM new.completed_at) OR (old.confirmation_due_at IS DISTINCT FROM new.confirmation_due_at) OR (old.locked_at IS DISTINCT FROM new.locked_at) OR (old.expires_at IS DISTINCT FROM new.expires_at) OR (old.state IS DISTINCT FROM new.state) OR (old.delivered_at IS DISTINCT FROM new.delivered_at) OR (old.delivery_evidence_event_id IS DISTINCT FROM new.delivery_evidence_event_id) OR (old.delivery_attempt_id IS DISTINCT FROM new.delivery_attempt_id) OR (old.confirmed_at IS DISTINCT FROM new.confirmed_at))) EXECUTE FUNCTION public.so_mutation_propagate('supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,frozen_at,completed_at,confirmation_due_at,locked_at,expires_at,state,delivered_at,delivery_evidence_event_id,delivery_attempt_id,confirmed_at');
 
 
 --
@@ -21440,4 +21551,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224121000'),
     ('20261224121100'),
     ('20261224122000'),
-    ('20261224123000');
+    ('20261224123000'),
+    ('20261225010000');
