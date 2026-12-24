@@ -23777,6 +23777,8 @@ paths:
           $ref: "#/components/responses/Error404"
         "409":
           description: 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:
@@ -23960,6 +23962,8 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '409':
           description: 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:
@@ -23995,6 +23999,8 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '409':
           description: 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:
@@ -24318,6 +24324,8 @@ paths:
           description: 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다.
         "422":
           description: 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:
@@ -24393,6 +24401,8 @@ paths:
           description: 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다.
         "422":
           description: 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:
@@ -24600,6 +24610,8 @@ paths:
           description: 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다.
         "422":
           description: 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류.
+          headers:
+            X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}, description: 추적 ID}
           content:
             application/problem+json:
               schema:

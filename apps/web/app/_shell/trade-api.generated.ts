@@ -3955,6 +3955,8 @@ export interface operations {
             /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
             409: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4082,6 +4084,8 @@ export interface operations {
             /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
             409: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4127,6 +4131,8 @@ export interface operations {
             /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
             409: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4440,6 +4446,8 @@ export interface operations {
             /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
             422: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4493,6 +4501,8 @@ export interface operations {
             /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
             422: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4632,6 +4642,8 @@ export interface operations {
             /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
             422: {
                 headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
