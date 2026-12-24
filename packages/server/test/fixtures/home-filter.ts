@@ -45,10 +45,12 @@ export const taskFacts: TaskFact[] = [
 ];
 
 export const todayDispatch = { date, total: 125, toSend: 63, sent: 62, state: "known", asOf, stale: false } satisfies S["TodayDispatchCounts"];
+export const pendingDispatch = { date, state: "known", asOf, pendingBatchCount: 63, pendingOrderCount: 63, overdueBatchCount: 0,
+  automaticBatchCount: 0, automaticOrderCount: 0, sentTodayOrderCount: 62, sendButtonBatchCount: 0, unknownRouteBatchCount: 0, failedSources: [] } satisfies S["HomePendingDispatchSummary"];
 export const summary = {
   snapshot, asOf, taskCoverage: "complete", dispatchCoverage: "complete", urgent: known(127), remainingTodos: known(128),
   remainingByCategory: { preparation: known(43), tracking: known(42), connection: known(2), claim: known(41) },
-  unrelatedUrgent: known(1), unrelatedRemaining: known(2), todayDispatch, connectionSummary,
+  unrelatedUrgent: known(1), unrelatedRemaining: known(2), pendingDispatch, connectionSummary,
 } satisfies S["HomeSummary"];
 export const partialSummary = {
   ...summary, taskCoverage: "partial", urgent: uncollected, remainingTodos: uncollected,
@@ -58,7 +60,7 @@ export const partialSummary = {
 export const zeroSummary = {
   ...summary, urgent: known(0), remainingTodos: known(0), unrelatedUrgent: known(0), unrelatedRemaining: known(0),
   remainingByCategory: { preparation: known(0), tracking: known(0), connection: known(0), claim: known(0) },
-  todayDispatch: { ...todayDispatch, total: 0, toSend: 0, sent: 0 },
+  pendingDispatch: { ...pendingDispatch, pendingBatchCount: 0, pendingOrderCount: 0, sentTodayOrderCount: 0 },
 } satisfies S["HomeSummary"];
 
 export const allProducts = Array.from({ length: 125 }, (_, i) => product(`p${number(i)}`, "사과", i === 124 ? null : i === 123 ? 2000 : 1000, 2, 1, i === 123 ? 2 : 0));
@@ -77,7 +79,7 @@ export function taskPage(filter: "all" | "urgent" | "remaining_todos", offset = 
     hasMore: rows.length > offset + 100, asOf, snapshot, filter, scope, category: null, coverage: "complete", total: known(rows.length) };
 }
 
-export const dispatchRows: S["HomeDispatchRow"][] = Array.from({ length: 125 }, (_, i) => ({
+export const dispatchRows: { batch: S["Batch"]; includedOrderCount: number; deliveryState: "to_send" | "sent" }[] = Array.from({ length: 125 }, (_, i) => ({
   batch: { id: `batch-${number(i)}`, revision: 1, supplierId: "supplier-1", supplierName: "합성 공급처", scheduledAt: "2026-12-15T15:00:00Z",
     state: i % 2 === 0 ? "차수열림" : "전달됨", channel: "manual", includedCount: 2, excludedCount: 1, lines: [],
     confirmationDueAt: null, deliveredAt: i % 2 === 0 ? null : asOf, confirmedAt: null, lockedAt: null, expiresAt: null,
@@ -97,8 +99,11 @@ export const dispatchFacts = [
   { row: dispatchRows[0]!, seller: "other", permitted: true, orders: [{ id: "other", productId: "other", included: true, moved: false }] },
 ];
 export function dispatchPage(offset = 0): S["HomeDispatchPage"] {
-  return { items: dispatchRows.slice(offset, offset + 100), nextCursor: offset === 0 ? "opaque-dispatch-next" : null, hasMore: offset === 0,
-    asOf, snapshot, coverage: "complete", total: known(125), todayDispatch };
+  return { items: dispatchRows.slice(offset, offset + 100).map((row, i) => ({ id: row.batch.id, supplierId: row.batch.supplierId, supplierName: row.batch.supplierName,
+    scheduledAt: row.batch.scheduledAt, deliveredAt: row.batch.deliveredAt, mode: "review", route: "manual", fileReceived: null, daysOverdue: 0,
+    group: row.deliveryState === "sent" ? "sent_today" : "today", includedOrderCount: row.includedOrderCount,
+    productPreview: row.deliveryState === "sent" ? null : { products: [{ productId: `p${number(offset + i)}`, name: "사과", orderCount: 1 }], remainingProductCount: 0, remainingOrderCount: 0 } })),
+    nextCursor: offset === 0 ? "opaque-dispatch-next" : null, hasMore: offset === 0, asOf, snapshot, coverage: "complete", pendingDispatch };
 }
 
 // 기존·신규 생성 operation 타입을 함께 소비한다. 실제 HTTP 실행 코드는 아니다.

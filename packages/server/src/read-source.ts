@@ -10,7 +10,8 @@ export const category = (value: string): S["HomeTaskCategory"] | undefined => ({
 export const isUrgent = (row: Row<"exceptions">): boolean => row.state === "긴급" || row.immediate_action;
 
 export interface SourceFacts {
-  asOf: string; visibility: Buffer; products: ProductFact[];
+  asOf: string; visibility: Buffer; products: ProductFact[]; archivedProducts?: ProductFact[];
+  failedOrderCheckpointIds?: string[]; failedOrderSourceUnknown?: boolean;
   options: Row<"sale_options">[]; listings: Row<"sales_listings">[]; sources: Row<"sales_sources">[];
   mappings: Row<"mapping_rules">[]; connections: Row<"channel_connections">[];
   exceptions: Row<"exceptions">[]; targets: Row<"exception_targets">[];
@@ -66,6 +67,16 @@ export class ReadSourceRepository {
       return { state: complete ? "complete" : observed.length ? "partial" : "uncollected",
         asOf: observed.length ? new Date(Math.min(...observed.map(d => d.getTime()))).toISOString() : null, stale: !complete || stale };
     };
+    const failedOrderCheckpointIds: string[] = [];
+    let failedOrderSourceUnknown = false;
+    for (const source of activeSources.filter(value => value.kind === "toss")) {
+      const connection = connections.find(value => value.sales_source_id === source.id);
+      const checkpoint = checkpoints.find(value => value.connection_id === connection?.id && value.operation_kind === "order.collect");
+      if (!connection || !checkpoint) { failedOrderSourceUnknown = true; continue; }
+      if (!["연결됨", "만료임박"].includes(connection.state) || connection.revoked_at !== null || checkpoint.last_success_at === null ||
+        (checkpoint.last_observed_at !== null && checkpoint.last_observed_at > checkpoint.last_success_at) ||
+        (checkpoint.window_to !== null && (checkpoint.last_complete_until === null || checkpoint.last_complete_until < checkpoint.window_to))) failedOrderCheckpointIds.push(checkpoint.id);
+    }
     const coverage = { products: byOperation(["product.list"]), tasks: byOperation(["product.list", "order.collect", "claim.read"]),
       dispatches: byOperation(["order.collect", "claim.read"]), sales: byOperation(["order.collect", "claim.read"]) };
     // Only current access/active/redaction and coverage boundaries invalidate a snapshot.
@@ -74,7 +85,8 @@ export class ReadSourceRepository {
       options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
       sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
       mappings.filter(m => m.retired_at !== null).map(m => m.id),
-      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale])]);
+      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
+      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])]);
     const optionsByProduct = new Map<string, typeof activeOptions>();
     for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
     const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));
@@ -92,7 +104,7 @@ export class ReadSourceRepository {
     }
     const definitionById = new Map(definitions.map(d => [d.id, d])), slotsBySchedule = new Map<string, Set<string>>();
     for (const slot of schedule) { const times = slotsBySchedule.get(slot.schedule_id) ?? new Set<string>(); times.add(slot.local_time.slice(0, 5)); slotsBySchedule.set(slot.schedule_id, times); }
-    const catalog: ProductFact[] = activeProducts.map(p => {
+    const catalog: ProductFact[] = products.map(p => {
       const ownOptions = optionsByProduct.get(p.id) ?? [];
       const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
       const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
@@ -103,7 +115,7 @@ export class ReadSourceRepository {
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });
-    return { asOf, visibility, products: catalog.filter(p => productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
+    return { asOf, visibility, failedOrderCheckpointIds, failedOrderSourceUnknown, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
       mappings: activeMappings, connections, exceptions, targets, coverage };
   }
 
@@ -150,9 +162,10 @@ export class ReadSourceRepository {
     return result;
   }
 
-  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string): Promise<void> {
-    const result = await this.revenue(context, facts, kstPeriod(facts.asOf), undefined, channel);
-    for (const product of facts.products) product.workRevenue = result.get(product.id)!;
+  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string, includeArchived = false): Promise<void> {
+    const products = includeArchived ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
+    const result = await this.revenue(context, facts, kstPeriod(facts.asOf), products.map(product => product.id), channel);
+    for (const product of products) product.workRevenue = result.get(product.id)!;
   }
 
   connectionRows(facts: SourceFacts): { identity: S["ListingConnectionIdentity"]; members: Row<"sales_listings">[]; source: Row<"sales_sources"> }[] {

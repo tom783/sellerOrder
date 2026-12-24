@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema } from "./home-api.ts";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, samePendingDispatch } from "./home-api.ts";
 import { productPageSchema, sameProductSnapshot } from "./api.ts";
 import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
@@ -17,9 +17,9 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(productPageSchema.safeParse({ ...productPage("today_dispatch"), homeSelection: { ...productPage("today_dispatch").homeSelection, unrelatedTodos: summary.unrelatedUrgent } }).success).toBe(false);
   });
   it("세 숫자는 기존 Dashboard 대신 처리 줄 요약을 쓰고 긴급·종류 합계 경계를 지킨다", () => {
-    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([127, 125, 128]);
+    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([127, 63, 128]);
     expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.value)).toEqual([0, 0, 0]);
-    expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, 125, null]);
+    expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, 63, null]);
     expect(homeSummarySchema.safeParse({ ...summary, remainingTodos: { ...summary.remainingTodos, value: 129 } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, urgent: zeroSummary.urgent }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "complete" }).success).toBe(false);
@@ -30,7 +30,14 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeTaskPageSchema.parse(taskPage("urgent")).total.value).toBe(127);
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), filter: "remaining_todos" }).success).toBe(false);
     expect(homeTaskPageSchema.safeParse({ ...taskPage("urgent"), scope: "unrelated" }).success).toBe(false);
-    expect(homeDispatchPageSchema.parse(dispatchPage()).items[0]!.id).toBe("batch-000");
+    const first = dispatchPage();
+    expect(homeDispatchPageSchema.parse(first).items[0]!.id).toBe("batch-000");
+    for (const fileReceived of [true, false, null]) expect(homeDispatchPageSchema.safeParse({ ...first, items: [{ ...first.items[0]!, fileReceived }] }).success).toBe(true);
+  });
+  it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
+    const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };
+    expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, sourceName: "" }] })).toBe(true);
+    expect(samePendingDispatch(first, { ...first, failedSources: [{ ...first.failedSources[0]!, lastCollectedAt: null }] })).toBe(false);
   });
   it("판매 총계는 전체 응답 값을 보존하고 확인0·null·부분 공급가를 구분한다", () => {
     const page = homeProductSalesPageSchema.parse(salesPage());
