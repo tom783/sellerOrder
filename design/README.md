@@ -33,9 +33,9 @@
 
 | 이름 | 종류 | 상태 | 쓰는 때 한 줄 | 문서 |
 | --- | --- | --- | --- | --- |
-| 요약 띠 | 블록 | 후보 | 홈 맨 위에서 할 일의 수를 보고 목록을 거를 때 | [summary-band](blocks/summary-band.md) |
+| 요약 띠 | 블록 | 후보 | 홈 맨 위에서 할 일과 보낼 발주의 수를 보고 목록을 거를 때 | [summary-band](blocks/summary-band.md) |
 | 사업자 칸 | 블록 | 후보 | 왼쪽 메뉴 맨 위에 판매자의 사업자명을 보일 때 | [business-name](blocks/business-name.md) |
-| 오늘 발주 요약 | 블록 | 후보 | 홈에서 "오늘 발주"를 골라 안 보낸 발주를 확인하고 보낼 때 | [order-summary](blocks/order-summary.md) |
+| 발주 요약 | 블록 | 후보 | 홈에서 보낼 발주를 확인하고 한 번에 보낼 때 | [order-summary](blocks/order-summary.md) |
 
 ## 점검
 
