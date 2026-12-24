@@ -3369,6 +3369,10 @@ DECLARE s uuid; batches uuid[]; runs uuid[]; BEGIN
  IF EXISTS(SELECT 1 FROM public.fulfillment_runs f WHERE f.seller_id=s AND f.id=ANY(runs)
    AND f.state NOT IN ('신규','매칭필요','발주대기','발주보류','공급사불가','발송처리완료','이행중단','수취인가림')) THEN
   RAISE EXCEPTION '출고가 진행 중인 주문의 자체 출고 배정 변경 금지' USING ERRCODE='23514'; END IF;
+ -- 공급사에 출고 중지를 묻는 중이면 답이 오기 전에 자체 출고로 옮기지 않는다. 옮긴 뒤에는 그 물음이 갈 곳이 없다.
+ IF TG_OP<>'DELETE' AND EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.claims c ON c.seller_id=p.seller_id AND c.order_item_id=NEW.order_item_id AND c.cancel_state IN ('출고확인중','판매자전달대기')
+   WHERE p.seller_id=s AND p.id=NEW.batch_id AND p.channel_snapshot='self') THEN
+  RAISE EXCEPTION '공급사에 출고 중지를 묻는 중인 주문의 자체 출고 배정 금지' USING ERRCODE='23514'; END IF;
  -- 차수가 출고할 목록이 됐는데 주문은 아직 오르지 않은 틈이다. 여기서 옮기면 한 주문이 두 곳에서 나갈 수 있다.
  -- 목록에 오른 적이 있으면(공급사불가를 거쳐 발주대기로 돌아온 대체 공급처) 옮긴다. 앞뒤는 앱이 적는 사건 시각이 아니라 저장된 차례로 본다.
  IF TG_OP<>'INSERT' AND EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.fulfillment_runs f ON f.seller_id=p.seller_id AND f.id=OLD.fulfillment_id JOIN public.po_lines l ON l.seller_id=p.seller_id AND l.id=OLD.line_id
@@ -3472,6 +3476,14 @@ DECLARE s uuid; batches uuid[]; frozen timestamptz; BEGIN
   s:=OLD.seller_id; batches:=ARRAY[OLD.batch_id];
  ELSIF TG_OP='INSERT' THEN s:=NEW.seller_id; batches:=ARRAY[NEW.batch_id];
  ELSE s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; END IF;
+ -- 줄과 제외 기록이 차수보다 먼저 들어오면 어느 차수의 것인지 모르는 채 전이와 확정 검사를 지난다. FK는 commit 때에야 본다.
+ IF TG_OP<>'DELETE' AND NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id) THEN
+  RAISE EXCEPTION '줄과 제외 기록을 넣을 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+ -- 줄에서는 종료 시각만 본다. 확정한 차수에 줄을 넣는 것은 so_freeze_guard가 막는다.
+ IF TG_TABLE_NAME='po_lines' THEN
+  IF TG_OP='INSERT' THEN RETURN NULL; END IF;
+  IF NEW.ended_at IS NOT DISTINCT FROM OLD.ended_at THEN RETURN NULL; END IF;
+ END IF;
  -- 제외와 줄 종료도 z_mutation_propagate가 차수를 잠근 뒤에 본다. 발송 확정과 서로 기다린다.
  SELECT max(p.frozen_at) INTO frozen FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self';
  IF frozen IS NULL THEN RETURN NULL; END IF;
@@ -14062,7 +14074,7 @@ CREATE TRIGGER z_self_dispatch AFTER INSERT OR DELETE OR UPDATE ON public.po_exc
 -- Name: po_lines z_self_dispatch; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN ((old.ended_at IS DISTINCT FROM new.ended_at)) EXECUTE FUNCTION public.so_self_list_guard();
+CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS DISTINCT FROM new.ended_at) OR (old.batch_id IS DISTINCT FROM new.batch_id))) EXECUTE FUNCTION public.so_self_list_guard();
 
 
 --
@@ -14070,6 +14082,13 @@ CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN
 --
 
 CREATE TRIGGER z_self_dispatch AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR ((new.channel_snapshot = 'self'::text) AND (old.frozen_at IS DISTINCT FROM new.frozen_at)))) EXECUTE FUNCTION public.so_self_dispatch_guard();
+
+
+--
+-- Name: po_lines z_self_dispatch_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER z_self_dispatch_insert AFTER INSERT ON public.po_lines FOR EACH ROW EXECUTE FUNCTION public.so_self_list_guard();
 
 
 --

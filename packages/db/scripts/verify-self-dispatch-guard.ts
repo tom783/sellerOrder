@@ -278,6 +278,23 @@ try {
   // 앱 역할에는 DELETE 권한이 없다. 권한이 생겨도 규칙이 남는다.
   await begin(); const plain = await shipping(app); refused(await attempt(app, () => drop(app, plain)), "permission denied", "앱의 배정 삭제", "42501"); await app.query("COMMIT");
   await db.query("BEGIN; GRANT DELETE ON po_assignments TO sellerorder_app; SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); refused(await attempt(db, () => drop(db, plain)), busy, "권한을 받은 앱의 배정 삭제"); await db.query("ROLLBACK");
+  // 줄과 제외 기록도 차수가 먼저다. 줄, 전이, 그 id의 self 차수 순서면 자체 출고인지 모르는 채 전이가 저장된다.
+  const noParent = "줄과 제외 기록을 넣을 차수가 먼저 있어야 함", parentFirst: Change = ["so_self_list_guard", "IF TG_OP<>'DELETE' AND NOT EXISTS(", "IF false AND NOT EXISTS("];
+  for (const channel of ["self", "manual"]) for (const t of ["ORD-08", "CAN-03"]) await deny(`줄, TRN-${t}, ${channel} 차수의 순서`, noParent, async c => {
+    const x = await dispatch(c, "manual", { assign: false }), owner = await supplier(c, channel === "self" ? "self" : "supplier"), batch = id(); await flush(c);
+    return async () => { await addLine(c, { batch, supplier: owner }, x.item, x.run); await steps(c, t.startsWith("CAN") ? await claim(c, x.item) : x.run, t); await open(c, channel, owner, { id: batch }); await flush(c); };
+  }, parentFirst);
+  await deny("끝난 줄, 그보다 이른 확정으로 만든 self 차수의 순서", noParent, async c => { const x = await dispatch(c, "manual", { assign: false }), owner = await supplier(c, "self"), batch = id(); return async () => { await addLine(c, { batch, supplier: owner }, x.item, x.run, a, { ended_at: new Date() }); await open(c, "self", owner, { id: batch, frozen_at: new Date(Date.now() - 60000) }); await steps(c, batch, "PO-01", "PO-30"); await flush(c); }; }, parentFirst);
+  await deny("제외 기록, 차수의 순서", noParent, async c => { const x = await dispatch(c, "manual"), owner = await supplier(c, "self"), batch = id(); return async () => { await exclude(c, { ...x, batch }); await open(c, "self", owner, { id: batch }); await flush(c); }; }, parentFirst);
+  await deny("줄을 없는 차수로 옮긴 뒤 그 차수", noParent, async c => { const x = await dispatch(c, "manual", { assign: false }), batch = id(); return async () => { await c.query("UPDATE po_lines SET batch_id=$2 WHERE id=$1", [x.line, batch]); await open(c, "self", x.supplier, { id: batch }); await flush(c); }; }, parentFirst);
+  // 공급사에 출고 중지를 묻는 중인 주문은 답이 오기 전에 self로 옮기지 않는다.
+  const asking = "공급사에 출고 중지를 묻는 중인 주문의 자체 출고 배정 금지", askRule: Change = ["so_self_assignment_guard", "c.cancel_state IN ('출고확인중','판매자전달대기')", "false"];
+  for (const t of ["CAN-03", "CAN-20", "CAN-23"]) for (const how of ["옮김", "추가"] as const) await deny(`TRN-${t} 뒤 self로 배정 ${how}`, asking, async c => { const x = await dispatch(c, "manual", { assign: how === "옮김" }), n = await next(c, x, "self", "열림"); if (how === "추가") { const y = await dispatch(c, "manual", { assign: false }); await steps(c, await claim(c, y.item), t); return async () => { const line = await addLine(c, n, y.item, y.run); await add(c, y, { ...n, moved: line }); await flush(c); }; } await steps(c, await claim(c, x.item), t); return () => reassign(c, x, n); }, askRule);
+  for (const [label, path] of [["없음", null], ["감지됨", []], ["판매처처리가능", ["CAN-02"]], ["묻지 않고 고객철회됨", ["CAN-02", "CAN-18"]], ["물은 뒤 고객철회됨", ["CAN-03", "CAN-19"]], ["물은 뒤 취소거부됨", ["CAN-03", "CAN-05", "CAN-10"]]] as const) await allow(`취소 ${label}인 주문을 self로`, async c => { const x = await dispatch(c, "manual"), n = await next(c, x, "self", "열림"); if (path) await steps(c, await claim(c, x.item), ...path); await reassign(c, x, n); });
+  // 끝난 옛 취소는 보지 않고, 열린 취소만 본다.
+  const reopened = (t: string | null): Arrange => async c => { const x = await dispatch(c, "manual"), n = await next(c, x, "self", "열림"); await steps(c, await claim(c, x.item), "CAN-03", "CAN-19"); const k = await claim(c, x.item); if (t) await steps(c, k, t); return () => reassign(c, x, n); };
+  await allow("옛 취소는 끝났고 새 취소는 감지됨", async c => (await reopened(null)(c))()); await deny("옛 취소는 끝났고 새 취소는 출고확인중", asking, reopened("CAN-03"), askRule);
+  await allow("출고확인중인 주문을 외부로", async c => { const x = await dispatch(c, "manual"), n = await next(c, x, "trade_link"); await steps(c, await claim(c, x.item), "CAN-03"); await reassign(c, x, n); });
   // 차수가 목록이 된 뒤 주문이 오르기 전의 틈
   for (const [label, path] of [["발주대기", []], ["발주보류", ["ORD-05"]]] as const) await deny(`목록이 된 뒤 ${label} 주문을 외부로`, between, async c => { const x = await ready(c), n = await next(c, x, "manual"); await steps(c, x.run, ...path); await list(c, x.batch); return () => reassign(c, x, n); }, betweenRule);
   await deny("앞 목록에 올랐던 주문이 다음 목록에서 외부로", between, async c => { const x = await shipping(c), n = await next(c, x, "self", "열림"), m = await next(c, x, "manual"); await steps(c, x.run, "ORD-17", "ORD-18"); await reassign(c, x, n); await c.query("SELECT pg_sleep(0.002)"); await steps(c, n.batch, "PO-01"); await list(c, n.batch); await legacyEvents(c, x.run); return () => reassign(c, x, m); }, betweenRule, db);
@@ -317,6 +334,9 @@ try {
   for (const [label, value] of [["비움", "NULL"], ["확정 뒤 시각으로", "clock_timestamp()"], ["더 앞으로", "ended_at-interval '1 hour'"]] as const) await deny(`먼저 끝난 줄을 ${label}`, noRevive, async c => { const x = await ready(c); await endLine(c, x.line, "clock_timestamp()-interval '1 second'"); await list(c, x.batch); return () => endLine(c, x.line, value); }, reviveRule);
   await deny("확정 뒤 줄 종료를 확정 전 시각으로", lateEnd, async c => { const x = await shipping(c); return () => endLine(c, x.line, "clock_timestamp()-interval '1 minute'"); }, ["so_self_list_guard", "IF NEW.ended_at<=frozen THEN", "IF false THEN"]);
   await deny("확정 뒤 줄 종료가 확정과 같은 시각", lateEnd, async c => { const x = await shipping(c); return () => endLine(c, x.line, `(SELECT frozen_at FROM purchase_orders WHERE id='${x.batch}')`); }, ["so_self_list_guard", "IF NEW.ended_at<=frozen THEN", "IF NEW.ended_at<frozen THEN"]);
+  // 다른 BEFORE trigger가 종료 시각을 바꿔도 본다. SET에 적힌 열만 보는 열 목록이면 지나간다.
+  await begin(db); const quiet = await shipping(db); await db.query("CREATE FUNCTION pg_temp.shift_end() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.ended_at:=clock_timestamp()-interval '1 hour'; RETURN NEW; END $$; CREATE TRIGGER zz_shift BEFORE UPDATE ON po_lines FOR EACH ROW EXECUTE FUNCTION pg_temp.shift_end()");
+  refused(await attempt(db, () => db.query("UPDATE po_lines SET updated_at=clock_timestamp() WHERE id=$1", [quiet.line])), lateEnd, "BEFORE trigger가 바꾼 종료 시각"); await db.query("ROLLBACK"); denied++;
   const freezeRule: Change = ["so_self_dispatch_guard", "AND l.ended_at>NEW.frozen_at) THEN", "AND false) THEN"], freezeAt = (c: pg.Client, x: Batch, value: string) => c.query(`UPDATE purchase_orders SET frozen_at=${value} WHERE id=$1`, [x.batch]);
   await deny("줄 종료보다 이른 확정", lateFreeze, async c => { const x = await ready(c); await endLine(c, x.line); return () => list(c, x.batch, { frozen_at: new Date(Date.now() - 60000) }); }, freezeRule);
   await deny("상태 없이 먼저 이르게 확정", lateFreeze, async c => { const x = await ready(c); await endLine(c, x.line); return () => freezeAt(c, x, "clock_timestamp()-interval '1 minute'"); }, freezeRule);
@@ -383,6 +403,10 @@ try {
   await race("PO-30 먼저, 먼저 정한 시각의 줄 종료", async () => { const x = await ready(app), at = "clock_timestamp()-interval '1 hour'"; return [c => list(c, x.batch), c => endLine(c, x.line, at)]; }, lateEnd);
   await race("제외 먼저, PO-30과 ORD-37", async () => { const x = await ready(app); return [c => exclude(c, x), async c => { await list(c, x.batch); await steps(c, x.run, "ORD-37"); }]; }, notListed);
   await race("줄 종료 먼저, 이른 시각의 PO-30", async () => { const x = await ready(app), at = new Date(); return [c => endLine(c, x.line), c => list(c, x.batch, { frozen_at: at })]; }, lateFreeze);
+  // 어느 쪽이 먼저든 self 주문이 출고확인중으로 남지 않는다.
+  const asked2 = async () => { const x = await dispatch(app, "manual"), n = await next(app, x, "self", "열림"), k = await claim(app, x.item); return { x, n, k }; };
+  await race("self로 옮김 먼저, CAN-03", async () => { const { x, n, k } = await asked2(); return [c => reassign(c, x, n), c => steps(c, k, "CAN-03")]; }, wrongCancel);
+  await race("CAN-03 먼저, self로 옮김", async () => { const { x, n, k } = await asked2(); return [c => steps(c, k, "CAN-03"), c => reassign(c, x, n)]; }, asking);
   await race("CAN-28 전에 송장수령", async () => { const x = await shipping(app), k = await claim(app, x.item); return [c => steps(c, x.run, "ORD-11"), c => steps(c, k, "CAN-28")]; }, wrongShip);
   // 같은 주문을 옮기는 쪽과 목록으로 만드는 쪽이 20번 엇갈린다. 서버처럼 상품주문을 먼저 잠그면(DB.md §12.1) 교착이 없다. 어느 쪽이 이겨도 한 곳에만 남는다.
   let movedFirst = 0; for (let n = 0; n < 20; n++) {
