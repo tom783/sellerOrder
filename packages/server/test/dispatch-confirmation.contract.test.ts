@@ -22,7 +22,7 @@ const summary = { date: "2026-12-24", state: "known" as const, asOf, pendingBatc
   sendButtonBatchCount: 0, unknownRouteBatchCount: 0, failedSources: [] };
 type Schemas = components["schemas"];
 
-describe("홈 빼기와 발주서별 결과의 계약 초안", () => {
+describe("홈 빼기와 발주서별 결과 계약", () => {
   it("빼기 결과는 실제 이월 수와 다음 발주의 확인 상태를 담는다", () => {
     const result: Schemas["BatchRemoveResult"] = { batchId: "b1", movedOrderCount: 6,
       nextDispatch: { state: "scheduled", at: "2026-12-25T07:00:00Z", asOf } };
