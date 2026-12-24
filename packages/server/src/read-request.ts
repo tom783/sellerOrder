@@ -9,6 +9,7 @@ export interface ReadQuery {
   q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
   sort?: ProductSort; from?: string; to?: string;
   filter?: "all" | "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
+  view?: "tasks" | "rows"; expandDispatch?: boolean; selectedBatchId?: string;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readToken(value: string): string {
@@ -19,7 +20,7 @@ const fields: Record<ReadOperation, readonly string[]> = {
   listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
   getDashboard: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
-  listHomeTasks: ["filter", "scope", "category", "homeSnapshot", "cursor", "limit"],
+  listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
 };
@@ -66,8 +67,21 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     }
   }
   if (operation === "listHomeTasks") {
+    const view = params.get("view");
+    if (view !== null && view !== "tasks" && view !== "rows") throw new ApiError("BAD_REQUEST");
+    result.view = view ?? "tasks";
     result.filter ??= "all";
-    result.scope ??= "all";
+    if (result.view === "rows") {
+      if (params.has("scope") || params.has("category")) throw new ApiError("BAD_REQUEST");
+      const expand = params.get("expandDispatch");
+      if (expand !== null && expand !== "true" && expand !== "false") throw new ApiError("BAD_REQUEST");
+      result.expandDispatch = expand === "true";
+      const selected = params.get("selectedBatchId");
+      if (selected !== null) { if (!uuid.test(selected)) throw new ApiError("BAD_REQUEST"); result.selectedBatchId = selected.toLowerCase(); }
+    } else {
+      if (q !== null || params.has("expandDispatch") || params.has("selectedBatchId")) throw new ApiError("BAD_REQUEST");
+      result.scope ??= "all";
+    }
   }
   if (operation === "listProducts" && result.snapshot && !result.homeFilter) throw new ApiError("BAD_REQUEST");
   return result;
@@ -76,9 +90,11 @@ export const digest = (value: unknown): Buffer => createHash("sha256").update(JS
 /** The caller always supplies the current normalized request; a stored hash is never input. */
 export function readFingerprint(query: ReadQuery, salt: Buffer, scope: string | null, period: { from: string; to: string } | null, sort: ProductSort | null): Buffer {
   if (salt.byteLength !== 32) throw new ApiError("INVALID_CURSOR");
-  const canonical = JSON.stringify(["sellerOrder.read-request", 2, query.operation, scope, query.q ?? null,
+  const rows = query.operation === "listHomeTasks" && query.view === "rows";
+  const canonical = JSON.stringify([rows ? "sellerOrder.home-task-rows" : "sellerOrder.read-request", rows ? 1 : 2, query.operation, scope, query.q ?? null,
     period?.from ?? null, period?.to ?? null, query.salesChannel ?? null, query.groupBy ?? null, sort, query.homeFilter ?? null,
-    query.filter ?? null, query.scope ?? null, query.category ?? null]);
+    query.filter ?? (rows ? "all" : null), rows ? null : query.scope ?? null, query.category ?? null,
+    ...(rows ? ["rows", String(query.expandDispatch ?? false), query.selectedBatchId?.toLowerCase() ?? null] : [])]);
   return createHash("sha256").update("sellerOrder.read-request.v2", "utf8").update(Buffer.from([0])).update(salt).update(canonical, "utf8").digest();
 }
 export function kstPeriod(asOf: string): { from: string; to: string; timezone: "Asia/Seoul"; basis: "payment_confirmed_at" } {

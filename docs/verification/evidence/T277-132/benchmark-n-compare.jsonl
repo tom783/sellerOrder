@@ -1,0 +1,13 @@
+{"scenario":"n","spec":{"products":5000,"listings":5000,"tasks":9999,"waiting":false,"batches":1},"options":10000,"items":9999,"postgres":"17.12 (Debian 17.12-1.pgdg13+1)","node":"v26.15.0","cpu":"Apple M2 Pro","memory":17179869184,"load":[7.13330078125,8.95458984375,14.033203125]}
+{"version":"main","repeat":1,"status":200,"ms":5530.2,"load":[6.88232421875,8.8720703125,13.97412109375],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"event":"request_failed","traceId":"e528fd18-c7ab-429f-aaa9-b58009b815fb","category":"internal_failure"}
+{"version":"pr","repeat":1,"status":503,"ms":10077.7,"load":[7.62060546875,8.95947265625,13.94482421875],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"e528fd18-c7ab-429f-aaa9-b58009b815fb\",\"retryable\":true}"}
+{"event":"request_failed","traceId":"f61fb336-03ed-4ec3-a26b-9b8ac411b87f","category":"internal_failure"}
+{"version":"pr","repeat":2,"status":503,"ms":10024.8,"load":[8.88916015625,9.18994140625,13.96826171875],"body":"{\"type\":\"about:blank\",\"title\":\"TEMPORARILY_UNAVAILABLE\",\"status\":503,\"code\":\"TEMPORARILY_UNAVAILABLE\",\"traceId\":\"f61fb336-03ed-4ec3-a26b-9b8ac411b87f\",\"retryable\":true}"}
+{"version":"main","repeat":2,"status":200,"ms":7324.8,"load":[8.58544921875,9.11669921875,13.88623046875],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":3,"status":200,"ms":6331.9,"load":[8.3779296875,9.06494140625,13.83984375],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"pr","repeat":3,"status":200,"ms":6020.8,"load":[8.267578125,9.0302734375,13.79931640625],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}
+{"version":"pr","repeat":4,"status":200,"ms":7982.1,"load":[12.80615234375,10.00830078125,14.09228515625],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":4,"status":200,"ms":4839,"load":[12.2607421875,9.94140625,14.04443359375],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"main","repeat":5,"status":200,"ms":6682.8,"load":[11.75927734375,9.87548828125,13.9970703125],"taskCoverage":"complete","urgent":0,"remaining":9999,"pendingBatches":1}
+{"version":"pr","repeat":5,"status":200,"ms":6685.6,"load":[10.5048828125,9.666015625,13.8740234375],"taskCoverage":"complete","urgent":1,"remaining":9999,"pendingBatches":1}

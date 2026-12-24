@@ -169,6 +169,14 @@
     ],
     [
       "node",
+      "scripts/verify-dispatch-freeze.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-freeze-concurrency.ts"
+    ],
+    [
+      "node",
       "scripts/verify-template-supplier.ts"
     ],
     [

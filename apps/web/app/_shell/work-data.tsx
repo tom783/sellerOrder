@@ -10,6 +10,7 @@ export const WorkDataContext = createContext<{
   productQuery: string; setProductQuery: (value: string) => void;
   connectionSnapshot?: string; setConnectionSnapshot: (value: string | undefined) => void;
   home: { state: ReadState<HomeSummary>; retry: () => void };
+  unknownTaskSnapshot: string | null; setUnknownTaskSnapshot: (snapshot: string) => void;
   homeFilter: HomeFilter | null; setHomeFilter: (value: HomeFilter | null) => void;
   homeTaskScope: "all" | "unrelated"; setHomeTaskScope: (value: "all" | "unrelated") => void;
 } | null>(null);

@@ -39,9 +39,9 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
 
 test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
+  await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.evaluate(() => document.fonts.ready);
-  const metrics = await page.locator(".metric-value").first().evaluate(element => {
+  const metrics = await page.locator(".metric-value").nth(1).evaluate(element => {
     const style = getComputedStyle(element);
     return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-status-urgent").trim() };
   });
@@ -51,7 +51,7 @@ test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
   const { root } = await cdp.send("DOM.getDocument");
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".metric-value" });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".metric-header:nth-child(2) .metric-value" });
   const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
   expect(fonts.some(font => font.isCustomFont && font.familyName.includes("Pretendard"))).toBe(true);
   await cdp.detach();
@@ -189,7 +189,7 @@ test("느린 응답 동안 수치를 0으로 만들지 않는다", async ({ page
   await expect(page.locator(".work-content > [role=status]").filter({ has: page.getByText("지금 할 일 불러오는 중입니다.", { exact: true }) })).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await capture(page, "state-loading.png");
-  release(); await expect(page.locator(".metric-value")).toHaveCount(3);
+  release(); await expect(page.locator(".metric-value")).toHaveCount(4);
 });
 
 for (const [status, code, message] of [[401, "UNAUTHENTICATED", "로그인 상태"], [403, "OWNER_REQUIRED", "권한"], [404, "NOT_FOUND", "불러올 수 없"], [503, "TEMPORARILY_UNAVAILABLE", "불러오지 못"]] as const) {
@@ -291,20 +291,26 @@ test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", a
   }
 });
 
-test("1024에서 가로 스크롤 없이 홈 셋째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
+test("1024에서 가로 스크롤 없이 홈 넷째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   for (const path of ["/", "/products/product-1"]) {
     await page.goto(path);
-    await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 3 : 1);
+    await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 4 : 1);
     await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
     if (path === "/") {
       for (const metric of await page.locator(".metric-header").all()) {
         const style = await metric.evaluate(element => {
           const value = getComputedStyle(element);
-          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--color-bg-selected)";
+          element.append(probe);
+          const selectedBackground = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, selected: element.classList.contains("metric-selected"), selectedBackground, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
         });
         expect(style.background).not.toContain("238, 242, 255");
-        expect(style.background).toMatch(/rgb\(255, 255, 255\)/);
+        if (style.selected) expect(style.background).toBe(style.selectedBackground);
+        else expect(style.background).toMatch(/rgb\(255, 255, 255\)/);
         expect(style.borders).toEqual(["1px", "1px", "1px", "1px"]);
       }
     } else {

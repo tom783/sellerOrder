@@ -146,7 +146,7 @@ describe("T277-88 실제 PG17 조회 원천", () => {
       await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary','{}','[]','신규')", [run, other.sellerId, items[0]]);
       for (const [domain, cause, target, immediate] of [["order_item", items[0], items[0], false], ["fulfillment", run, items[0], true], ["order_item", items[1], items[1], false]] as const) {
         const id = randomUUID();
-        await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,$2,'template_required_missing',$3,$4,'발주',$5,'열림')", [id, other.sellerId, domain, cause, immediate]);
+        await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,due_at,state) VALUES($1,$2,'template_required_missing',$3,$4,'발주',$5,CASE WHEN $5 THEN clock_timestamp() ELSE NULL END,'열림')", [id, other.sellerId, domain, cause, immediate]);
         await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [other.sellerId, id, target]);
       }
       await pg.setup.query("COMMIT");

@@ -105,6 +105,10 @@
       "sha256": "45a2507c0e7c29040149d3fcbc6d7ec3e591615bac0c365455a7455ca26a8910"
     },
     {
+      "file": "20261224090000_dispatch_freeze_guard.sql",
+      "sha256": "715563fbbf052b7f3a78b5fa987f8c61ead13ae7caf49cb486191821ac6bab29"
+    },
+    {
       "file": "20261224100000_template_supplier.sql",
       "sha256": "e8290981d2274b50cac9d113296b477a935c906ed6090fe5099b0788be18c310"
     }
@@ -2045,6 +2049,14 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_cleanup=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_closed_batch_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

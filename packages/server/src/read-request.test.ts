@@ -38,6 +38,24 @@ describe("승인 조회 요청·지문 경계", () => {
     const query = readQuery(request("?q=사과&from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&sort=work_priority&homeFilter=urgent"), "listProducts");
     expect(readFingerprint(query, Buffer.from(vector.saltHex, "hex"), "00000000-0000-4000-8000-000000000001", { from: query.from!, to: query.to! }, query.sort!).toString("hex")).toBe(vector.requestDigestHex);
   });
+  it("표시줄 요청은 승인된 17칸 고정값을 쓰고 처리 줄은 기존 지문을 유지한다", () => {
+    const salt = Buffer.from(Array.from({ length: 32 }, (_, i) => i));
+    const token = "11111111-1111-1111-1111-111111111111";
+    const tasks = readQuery(request(), "listHomeTasks");
+    const rows = { ...tasks, view: "rows" as const, scope: undefined };
+    const fingerprint = (query: typeof tasks) => readFingerprint(query, salt, token, null, null).toString("hex");
+    expect(fingerprint(rows)).toBe("dacfa8e2a89f527c3011533a331343a4d9a46e43b19aa5b1ef04bbed4b66cdcb");
+    expect(fingerprint({ ...rows, filter: "urgent", q: "상품", expandDispatch: true, selectedBatchId: "22222222-2222-4222-8222-222222222222" }))
+      .toBe("be1cfb319e8b8da06d547943e94c3aa38fb5b0f18630d7e8e74308610f8c2ca0");
+    expect(fingerprint(tasks)).toBe(fingerprint({ ...tasks, view: "tasks" }));
+    expect(fingerprint(rows)).toBe(fingerprint({ ...rows, expandDispatch: false }));
+    expect(fingerprint(rows)).not.toBe(fingerprint(tasks));
+    for (const change of [{ filter: "urgent" as const }, { q: "상품" }, { expandDispatch: true }, { selectedBatchId: "22222222-2222-4222-8222-222222222222" }]) {
+      expect(fingerprint({ ...rows, ...change })).not.toBe(fingerprint(rows));
+    }
+    const upperId = "ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF";
+    expect(fingerprint({ ...rows, selectedBatchId: upperId })).toBe(fingerprint({ ...rows, selectedBatchId: upperId.toLowerCase() }));
+  });
 });
 describe("Q01 정렬의 고정 순서", () => {
   it("locale/UTF16와 다른 Unicode scalar 동률을 지킨다", () => { expect(scalarCompare("\u{10000}", "\uE000")).toBeGreaterThan(0); });

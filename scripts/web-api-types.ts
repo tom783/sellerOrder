@@ -176,7 +176,9 @@ function includeDispatch(value: unknown) {
   }
 }
 const dispatchPathNames = ["/dispatch-calendar", "/dispatch-calendar/preview", "/dispatch-calendar/save",
-  "/dispatch-supplier-change/preview", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance", "/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping", "/mappings/bulk"];
+  "/dispatch-supplier-change/preview", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance",
+  "/batches/{batchId}", "/batches/{batchId}/dispatch", "/batches/dispatch", "/batches/{batchId}/cancel", "/commands/{commandId}/dispatch-results",
+  "/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping", "/mappings/bulk"];
 const dispatchPaths = Object.fromEntries(dispatchPathNames.map(path => {
   const entry = source.paths[path];
   if (!entry) throw new Error(`발주 일정 계약 경로 없음: ${path}`);

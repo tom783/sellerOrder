@@ -12,7 +12,8 @@ const input = (): HomeReadInput => ({ snapshot, asOf, taskCoverage: "complete", 
 describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", () => {
   it("처리 줄 중복·긴급 배타 귀속·종류 합계를 전체125상품 근거에서 계산한다", () => {
     const model = new HomeReadModel(input());
-    expect(model.summary()).toEqual({ ...summary, pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
+    expect(model.summary()).toMatchObject({ ...summary, taskCheckState: "complete", pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
+    expect(model.summary().todoBreakdown).toMatchObject({ product: { value: 252 }, dispatch: { value: 0 }, connection: { value: 3 } });
     expect(model.tasks).toEqual([...urgentTasks, ...remainingTasks].sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.id.localeCompare(b.id)));
     expect(model.taskRows("urgent")).toHaveLength(127);
     expect(model.taskRows("remaining_todos")).toHaveLength(128);
@@ -49,7 +50,7 @@ describe("홈 전체 모집단 순수 집계 · 승인 #95 fixture 재사용", (
       productPreview: { products: [{ productId: "yesterday", name: "yesterday", orderCount: 1 }], remainingProductCount: 0, remainingOrderCount: 0 } },
       ...expectedRows, { ...first, id: "tomorrow", scheduledAt: "2026-12-16T15:00:00Z", group: "future", daysOverdue: null, productPreview: null }];
     expect(model.dispatches.map(item => item.row)).toEqual(rows);
-    expect(model.summary()).toEqual({ ...summary, pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
+    expect(model.summary()).toMatchObject({ ...summary, taskCheckState: "complete", pendingDispatch: { ...summary.pendingDispatch, pendingBatchCount: 64, pendingOrderCount: 64, overdueBatchCount: 1, failedSources: null } });
     expect(model.productMembership("today_dispatch").has("excluded")).toBe(false);
     expect(model.productMembership("today_dispatch").has("moved")).toBe(false);
     const sent = data.dispatches.find(fact => fact.batch.deliveredAt !== null)!;

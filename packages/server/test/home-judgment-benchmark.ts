@@ -20,9 +20,18 @@ const cases: Record<string, { products: number; listings: number; tasks: number;
   d: { products: 1, listings: 0, tasks: 10000, waiting: false, batches: 50 },
   e: { products: 5000, listings: 5000, tasks: 10000, waiting: false, batches: 0 },
   f: { products: 10, listings: 50, tasks: 600, waiting: false, batches: 1 },
+  g: { products: 5000, listings: 5000, tasks: 10000, waiting: false, batches: 0 },
+  h: { products: 100, listings: 100, tasks: 300, waiting: false, batches: 0 },
+  i: { products: 1000, listings: 1000, tasks: 2000, waiting: false, batches: 0 },
+  j: { products: 5000, listings: 5000, tasks: 2000, waiting: false, batches: 0 },
+  k: { products: 100, listings: 100, tasks: 299, waiting: false, batches: 1 },
+  l: { products: 1000, listings: 1000, tasks: 1999, waiting: false, batches: 1 },
+  m: { products: 5000, listings: 5000, tasks: 1999, waiting: false, batches: 1 },
+  n: { products: 5000, listings: 5000, tasks: 9999, waiting: false, batches: 1 },
 };
 const spec = cases[scenario];
-if (!spec) throw new Error("시나리오는 a~f여야 합니다");
+if (!spec) throw new Error("시나리오는 a~n여야 합니다");
+const twoOptions = ["g", "j", "m", "n"].includes(scenario);
 const pg = await fixture();
 try {
   const owner = await pg.owner("성능 합성 판매자"), source = randomUUID(), order = randomUUID(), supplier = randomUUID();
@@ -37,12 +46,13 @@ try {
     await pg.setup.query("CREATE TEMP TABLE bench_items AS SELECT n,gen_random_uuid() id,gen_random_uuid() exc,gen_random_uuid() run,gen_random_uuid() line FROM generate_series(1,$1::int) n", [itemCount]);
     await pg.setup.query("INSERT INTO products(id,seller_id,name) SELECT id,$1,'상품 '||n FROM bench_products", [owner.sellerId]);
     await pg.setup.query("INSERT INTO sale_options(id,seller_id,product_id,name) SELECT opt,$1,id,'옵션' FROM bench_products", [owner.sellerId]);
+    if (twoOptions) await pg.setup.query("INSERT INTO sale_options(id,seller_id,product_id,name) SELECT gen_random_uuid(),$1,id,'두 번째 옵션' FROM bench_products", [owner.sellerId]);
     await pg.setup.query("INSERT INTO sales_listings(id,seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) SELECT id,$1,$2,n::text,n::text,'판매 '||n,'',CASE WHEN $4::boolean AND n%10=0 THEN '발견됨' ELSE $3 END FROM bench_listings", [owner.sellerId, source, spec.waiting ? "발견됨" : "연결됨", scenario === "f"]);
     if (!spec.waiting) await pg.setup.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) SELECT $1,l.id,$2,l.n::text,'',p.opt,1,1,$3,now() FROM bench_listings l JOIN bench_products p ON p.n=1+(l.n-1)%$4 WHERE NOT $5::boolean OR l.n%10<>0", [owner.sellerId, source, owner.userId, spec.products, scenario === "f"]);
     await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,listing_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT i.id,$1,$2,$3,l.id,i.n::text,p.opt,1,'합성','옵션','합성','SALE',now() FROM bench_items i JOIN bench_products p ON p.n=1+(i.n-1)%$4 LEFT JOIN bench_listings l ON l.n=1+(i.n-1)%greatest($5::int,1)", [owner.sellerId, order, source, spec.products, spec.listings]);
     if (spec.waiting || spec.batches) await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) SELECT run,$1,id,'primary','{}','[]',$2 FROM bench_items", [owner.sellerId, spec.waiting ? "매칭필요" : "신규"]);
     if (spec.tasks) {
-      await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,due_at) SELECT exc,$1,'template_required_missing','order_item',id,'발주',false,'열림',now()+n*interval '1 second' FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
+      await pg.setup.query("INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,due_at) SELECT exc,$1,'template_required_missing','order_item',id,'발주',false,'열림',date_trunc('second',now())+n*interval '1 second' FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
       await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) SELECT $1,exc,id FROM bench_items WHERE n<=$2", [owner.sellerId, spec.tasks]);
     }
     if (spec.batches) {
@@ -119,23 +129,59 @@ try {
     });
   }
   const reads = new ReadProvider();
-  if (process.env.BENCH_PROFILE === "1") {
-    const load = reads.home.load.bind(reads.home);
-    reads.home.load = async (...args) => { const start = performance.now(); try { return await load(...args); } finally { console.log(JSON.stringify({ stage: "home.load", ms: performance.now() - start })); } };
-    const save = reads.snapshots.newHome.bind(reads.snapshots);
-    reads.snapshots.newHome = async (...args) => { const start = performance.now(); try { return await save(...args); } finally { console.log(JSON.stringify({ stage: "newHome", ms: performance.now() - start })); } };
-    const model = reads.homePages.model.bind(reads.homePages);
-    reads.homePages.model = async (...args) => { const start = performance.now(); try { return await model(...args); } finally { console.log(JSON.stringify({ stage: "model", ms: performance.now() - start })); } };
+  if (process.env.BENCH_PLAN === "1") {
+    await pg.db.transaction().execute(async tx => {
+      const request = new Request("https://seller.invalid/home", { headers: { cookie: `so_session=${owner.token}` } });
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+      await inTenant(tx, principal.sellerId, principal.actor, async context => {
+        for (const [name, query] of [
+          ["order_items", "select id,listing_id,sale_option_id,cancel_confirmed_at from order_items"],
+          ["claims", "select id,order_item_id,closed_at,cancel_state,return_state from claims"],
+          ["projection_order_items_50_listings", "select id,listing_id from order_items where listing_id = any(array(select id from sales_listings order by id limit 50))"],
+          ["projection_claims_50", "select id,order_item_id from claims where id = any(array(select id from claims order by id limit 50))"],
+          ["exceptions", "select * from exceptions where resolved_at is null and state in ('열림','긴급','담당중','미룸') order by id"],
+          ["template_evidence", "select c.exception_id,bool_or(spec->>'binding'='supplier_item_name'),bool_or(spec->>'binding'<>'supplier_item_name') from po_exclusion_template_columns c join exceptions e on e.seller_id=c.seller_id and e.id=c.exception_id join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id cross join lateral jsonb_array_elements(v.column_specs) spec where c.seller_id=so_seller_id() and e.kind='template_required_missing' and e.cause_domain='order_item' and e.resolved_at is null and e.state in ('열림','긴급','담당중','미룸') and (spec->>'position')::int=c.column_position group by c.exception_id"],
+        ] as const) {
+          const plan = await sql`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql.raw(query)}`.execute(context.tx);
+          console.log(JSON.stringify({ plan: name, result: plan.rows }));
+        }
+      });
+    });
   }
+  const profile = (provider: ReadProvider, version: string) => {
+    const load = provider.home.load.bind(provider.home);
+    provider.home.load = async (...args) => { const start = performance.now(); try { return await load(...args); } finally { console.log(JSON.stringify({ version, stage: "home.load", ms: performance.now() - start })); } };
+    const save = provider.snapshots.newHome.bind(provider.snapshots);
+    provider.snapshots.newHome = async (...args) => { const start = performance.now(); try { return await save(...args); } finally { console.log(JSON.stringify({ version, stage: "newHome", ms: performance.now() - start })); } };
+    const model = provider.homePages.model.bind(provider.homePages);
+    provider.homePages.model = async (...args) => { const start = performance.now(); try { return await model(...args); } finally { console.log(JSON.stringify({ version, stage: "model", ms: performance.now() - start })); } };
+  };
+  if (process.env.BENCH_PROFILE === "1") profile(reads, "pr");
   const http = await readProviderHttp(pg, reads);
+  let baselineHttp: Awaited<ReturnType<typeof readProviderHttp>> | undefined;
+  if (process.env.BENCH_COMPARE) {
+    // The baseline is a separate, explicitly selected local worktree.
+    // eslint-disable-next-line no-restricted-syntax
+    const { ReadProvider: BaselineProvider } = await import(pathToFileURL(resolve(process.env.BENCH_COMPARE, "packages/server/src/read-provider.ts")).href);
+    const baseline = new BaselineProvider();
+    if (process.env.BENCH_PROFILE === "1") profile(baseline, "main");
+    baselineHttp = await readProviderHttp(pg, baseline);
+  }
   try {
-    console.log(JSON.stringify({ scenario, spec, items: itemCount, postgres: (await pg.setup.query("SHOW server_version")).rows[0].server_version, node: process.version, cpu: cpus()[0]?.model, memory: totalmem(), load: loadavg() }));
+    console.log(JSON.stringify({ scenario, spec, options: twoOptions ? spec.products * 2 : spec.products, items: itemCount, postgres: (await pg.setup.query("SHOW server_version")).rows[0].server_version, node: process.version, cpu: cpus()[0]?.model, memory: totalmem(), load: loadavg() }));
     for (let i = 1; i <= 5; i++) {
-      const start = performance.now();
-      try {
-        const response = await http.get("/home/summary", owner.token), body = await response.text();
-        console.log(JSON.stringify({ repeat: i, status: response.status, ms: Math.round((performance.now() - start) * 10) / 10, load: loadavg(), body: response.ok ? undefined : body.slice(0, 300) }));
-      } catch (e) { console.log(JSON.stringify({ repeat: i, error: String(e), ms: Math.round((performance.now() - start) * 10) / 10, load: loadavg() })); }
+      const mainFirst = (i % 2 === 1) !== (process.env.BENCH_PR_FIRST === "1");
+      const targets = baselineHttp ? (mainFirst ? [["main", baselineHttp], ["pr", http]] as const : [["pr", http], ["main", baselineHttp]] as const) : [["pr", http]] as const;
+      for (const [version, endpoint] of targets) {
+        const start = performance.now();
+        try {
+          const response = await endpoint.get("/home/summary", owner.token), body = await response.text();
+          const summary = response.ok ? JSON.parse(body) : null;
+          console.log(JSON.stringify({ version, repeat: i, status: response.status, ms: Math.round((performance.now() - start) * 10) / 10, load: loadavg(),
+            taskCoverage: summary?.taskCoverage, urgent: summary?.urgent?.value, remaining: summary?.remainingTodos?.value, pendingBatches: summary?.pendingDispatch?.pendingBatchCount,
+            body: response.ok ? undefined : body.slice(0, 300) }));
+        } catch (e) { console.log(JSON.stringify({ version, repeat: i, error: String(e), ms: Math.round((performance.now() - start) * 10) / 10, load: loadavg() })); }
+      }
     }
-  } finally { await http.close(); }
+  } finally { await baselineHttp?.close(); await http.close(); }
 } finally { await pg.close(); }

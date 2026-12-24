@@ -864,6 +864,26 @@ END $$;
 
 
 --
+-- Name: so_closed_batch_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_closed_batch_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ -- 검사를 IMMEDIATE로 당기고 사건을 상태보다 먼저 쓰면 그 사이에 줄과 배정이 들어온다. 이미 취소된 차수에서만 세야 그 뒤의 넣기를 위 두 함수가 막는다.
+ IF (SELECT p.state FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id) IS DISTINCT FROM '취소됨' THEN
+  RAISE EXCEPTION '차수를 닫은 사건은 취소됨으로 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
+ IF cardinality(public.so_handoff_open_items(NEW.seller_id,NEW.batch_id))>0 THEN
+  RAISE EXCEPTION '남은 발주 줄이 있는 차수는 취소할 수 없음' USING ERRCODE='23514'; END IF;
+ -- 확정할 때 제외한 주문은 남은 줄이 아니지만 배정은 남아 있을 수 있다.
+ IF EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=NEW.seller_id AND a.batch_id=NEW.batch_id) THEN
+  RAISE EXCEPTION '배정이 남은 차수는 취소할 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_closure_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3833,7 +3853,7 @@ CREATE FUNCTION public.so_self_assignment_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE s uuid; batches uuid[]; runs uuid[]; BEGIN
+DECLARE s uuid; batches uuid[]; runs uuid[]; into_state text; BEGIN
  IF TG_OP='DELETE' AND public.so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN RETURN NULL; END IF;
  IF TG_OP='INSERT' THEN s:=NEW.seller_id; batches:=ARRAY[NEW.batch_id]; runs:=ARRAY[NEW.fulfillment_id];
  ELSIF TG_OP='DELETE' THEN s:=OLD.seller_id; batches:=ARRAY[OLD.batch_id]; runs:=ARRAY[OLD.fulfillment_id];
@@ -3842,8 +3862,13 @@ DECLARE s uuid; batches uuid[]; runs uuid[]; BEGIN
   s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; runs:=ARRAY[OLD.fulfillment_id,NEW.fulfillment_id];
  END IF;
  -- FK는 commit 때 본다. 아직 없는 차수로 먼저 옮기면 자체 출고인지 모르는 채 지나가고, 그 뒤 같은 id로 자체 출고 차수가 생긴다.
- IF TG_OP<>'DELETE' AND NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id) THEN
-  RAISE EXCEPTION '배정할 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+ IF TG_OP<>'DELETE' THEN
+  SELECT p.state INTO into_state FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id;
+  IF NOT FOUND THEN RAISE EXCEPTION '배정할 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+  -- 자체 출고만이 아니라 모든 차수에서 본다. 취소된 차수에 배정이 남으면 그 주문은 다른 차수에 넣지 못한다(DB.md §23.7).
+  IF into_state='취소됨' AND (TG_OP='INSERT' OR NEW.batch_id IS DISTINCT FROM OLD.batch_id) THEN
+   RAISE EXCEPTION '취소된 차수에 배정을 넣을 수 없음' USING ERRCODE='23514'; END IF;
+ END IF;
  -- z_mutation_propagate가 상품주문을 잠근 뒤에 돈다. 같은 주문의 이행 전이와 서로 기다린다.
  IF NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self') THEN RETURN NULL; END IF;
  -- 출고가 진행 중이 아닌 상태의 목록이다. 상태가 새로 생기면 여기에 넣기 전까지 거부한다.
@@ -3950,7 +3975,7 @@ CREATE FUNCTION public.so_self_list_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE s uuid; batches uuid[]; frozen timestamptz; BEGIN
+DECLARE s uuid; batches uuid[]; frozen timestamptz; into_state text; BEGIN
  -- 확정한 자체 출고 차수에서 무엇이 나갔는지는 제외 기록과 줄 종료 시각으로 읽는다. 뒤에 고치면 그 기록이 바뀐다.
  IF TG_OP='DELETE' THEN
   IF public.so_retention_delete_allowed(TG_TABLE_NAME,OLD.id) THEN RETURN NULL; END IF;
@@ -3958,8 +3983,17 @@ DECLARE s uuid; batches uuid[]; frozen timestamptz; BEGIN
  ELSIF TG_OP='INSERT' THEN s:=NEW.seller_id; batches:=ARRAY[NEW.batch_id];
  ELSE s:=NEW.seller_id; batches:=ARRAY[OLD.batch_id,NEW.batch_id]; END IF;
  -- 줄과 제외 기록이 차수보다 먼저 들어오면 어느 차수의 것인지 모르는 채 전이와 확정 검사를 지난다. FK는 commit 때에야 본다.
- IF TG_OP<>'DELETE' AND NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id) THEN
-  RAISE EXCEPTION '줄과 제외 기록을 넣을 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+ IF TG_OP<>'DELETE' THEN
+  SELECT p.state INTO into_state FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id;
+  IF NOT FOUND THEN RAISE EXCEPTION '줄과 제외 기록을 넣을 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+ END IF;
+ -- 자체 출고만이 아니라 모든 차수에서 본다. z_mutation_propagate가 두 차수를 이미 잠가 확정·닫기와 서로 기다린다(DB.md §23.7).
+ IF TG_TABLE_NAME='po_lines' AND (TG_OP='INSERT' OR NEW.batch_id IS DISTINCT FROM OLD.batch_id) THEN
+  IF into_state='취소됨' THEN RAISE EXCEPTION '취소된 차수에 발주 줄을 넣을 수 없음' USING ERRCODE='23514'; END IF;
+  -- 옮겨 갈 차수의 확정은 so_freeze_guard가 막는다. 여기서는 떠나는 차수를 본다.
+  IF TG_OP='UPDATE' AND EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=OLD.batch_id AND p.frozen_at IS NOT NULL) THEN
+   RAISE EXCEPTION '전송 확정 차수의 발주 줄을 다른 차수로 옮길 수 없음' USING ERRCODE='23514'; END IF;
+ END IF;
  -- 줄에서는 종료 시각만 본다. 확정한 차수에 줄을 넣는 것은 so_freeze_guard가 막는다.
  IF TG_TABLE_NAME='po_lines' THEN
   IF TG_OP='INSERT' THEN RETURN NULL; END IF;
@@ -7073,6 +7107,7 @@ CREATE TABLE public.purchase_orders (
     template_snapshot_id uuid,
     CONSTRAINT batch_delivery_pair CHECK ((num_nonnulls(delivered_at, delivery_evidence_event_id, delivery_attempt_id) = ANY (ARRAY[0, 3]))),
     CONSTRAINT purchase_orders_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
+    CONSTRAINT purchase_orders_sending_frozen CHECK (((state <> '전송중'::text) OR (frozen_at IS NOT NULL))),
     CONSTRAINT purchase_orders_state_check CHECK ((state = ANY (ARRAY['차수열림'::text, '전송전확인'::text, '검토대기'::text, '전송중'::text, '사람확인대기'::text, '전달실패'::text, '전달됨'::text, '무응답'::text, '확인완료'::text, '취소됨'::text, '판매자발송대기'::text, '방확인대기'::text, '링크잠김'::text, '링크만료'::text]))),
     CONSTRAINT purchase_orders_template_revision_check CHECK ((template_revision >= 0)),
     CONSTRAINT purchase_orders_version_check CHECK ((version >= 0))
@@ -13695,6 +13730,13 @@ CREATE CONSTRAINT TRIGGER handoff_file_valid AFTER INSERT OR UPDATE ON public.ba
 --
 
 CREATE TRIGGER handoff_file_write BEFORE INSERT OR DELETE OR UPDATE ON public.batch_handoff_files FOR EACH ROW EXECUTE FUNCTION public.so_handoff_file_write();
+
+
+--
+-- Name: state_events handoff_left_empty; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER handoff_left_empty AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-05'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text]))) EXECUTE FUNCTION public.so_closed_batch_guard();
 
 
 --
@@ -20696,4 +20738,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224075000'),
     ('20261224075100'),
     ('20261224080000'),
+    ('20261224090000'),
     ('20261224100000');
