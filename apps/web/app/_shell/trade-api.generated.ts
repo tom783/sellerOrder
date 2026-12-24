@@ -389,7 +389,7 @@ export interface paths {
         };
         /**
          * 거래 상대의 자기 회신 조회
-         * @description R248 초안. 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 자기 기록은 클레임 상세의 별도 조회 계약을 따른다. DB 대조 초안이며 구현 승인 아님.
+         * @description 공급 측 대표는 현재 활성 연결에서 자기 회신만 조회한다. 자유 글·사진은 수취인 정보를 포함할 수 있다. 연결·대상·가림·각 파일 보관 유효성을 매번 확인하고 삭제된 사진은 unavailable로 표시한다. 구매자와 회수 주소는 반환하지 않는다. 연결 종료 후 공급 측에 과거 회신을 노출하지 않는다. 구매 측 자기 기록은 클레임 상세의 별도 조회 계약을 따른다. DB §19.29 기준이며 서버 동작 검증은 후속 작업이다.
          */
         get: operations["getTradeReply"];
         put?: never;
@@ -1053,6 +1053,7 @@ export interface components {
             code?: unknown;
             /** @constant */
             status?: 409;
+            currentRevision?: never;
         });
         TradeHiddenTransitionProblem: components["schemas"]["Problem"] & {
             /** @constant */
@@ -1128,7 +1129,7 @@ export interface components {
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
             revision: components["schemas"]["Revision"] | null;
-            /** @description 이 연결에서 자기 발주 줄에 남긴 회신의 공개 ID다. 과거 확인 회신도 포함한다. */
+            /** @description 이 연결에서 자기 발주 줄에 남긴 회신 공개 ID를 target_version 오름차순으로 반환한다. 과거 확인 회신도 포함한다. */
             ownReplyIds: string[];
         };
         /** @description 가림 후 수취인 원문을 복원하지 않는다. */
@@ -1183,14 +1184,17 @@ export interface components {
              * @enum {string}
              */
             replyState: "stop_pending" | "stopped_correctable" | "arrival_pending" | "inspection_pending" | "inspection_correctable" | "done";
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description trade_link_claims.reply_due_at의 상대 회신 기한. 회신 끝이면 null이며 기한 경과만으로 늦은 답을 거부하지 않는다.
+             */
             replyDueAt: string | null;
             revision: components["schemas"]["Revision"] | null;
-            /** @description 현재 활성 연결에서 본인이 보낸 이 클레임의 회신 공개 ID다. */
+            /** @description 현재 활성 연결에서 본인이 보낸 이 클레임의 회신 공개 ID를 target_version 오름차순으로 반환한다. */
             ownReplyIds: string[];
             /** @description 반품·교환 검수 사진에서 현재 HEIC 업로드 운영 관문이 열려 있으면 true다. 취소 클레임은 null이다. 업로드 시 서버가 현재 관문을 다시 확인한다. */
             inspectionPhotoHeicEnabled: boolean | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         TradeOrderUnavailable: {
             /** @enum {string} */
             reasonCode: "sold_out" | "discontinued" | "undeliverable_area";
@@ -1339,9 +1343,36 @@ export interface components {
             name: "발주 파일" | "송장 업로드 파일" | "검수 사진";
             revision: components["schemas"]["Revision"];
         } & (unknown & unknown & unknown);
+        TradePhotoBytesProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 413;
+            /** @constant */
+            code?: "PAYLOAD_TOO_LARGE";
+            /** @constant */
+            detail: "사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요";
+        };
+        /** @description HEIC 관문이 닫힌 동안 두 번째 문구를, 열린 동안 첫 번째 문구를 쓴다. */
+        TradePhotoFormatProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 415;
+            /** @constant */
+            code?: "FILE_TYPE_UNSUPPORTED";
+            /** @enum {string} */
+            detail: "JPG, PNG, HEIC 사진만 올릴 수 있어요" | "JPG, PNG 사진만 올릴 수 있어요";
+        };
+        /** @description 거래 검수 사진의 원본 대표 사진 가로 곱하기 세로. 회전 정보로 바꾸지 않는다. */
+        TradeInspectionPixelCount: number;
         TradePhotoUploadProblem: components["schemas"]["Problem"] & {
             /** @constant */
             status?: 422;
+        };
+        TradeInspectionWaitProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 503;
+            /** @constant */
+            code?: "TEMPORARILY_UNAVAILABLE";
+            /** @constant */
+            retryable?: true;
         };
         /** @description 공급 측만 tracking_import와 해당 클레임 첨부를 업로드한다. 시스템 생성 order_file은 이 입력으로 업로드하지 않는다. */
         TradeFileUpload: {
@@ -2050,7 +2081,7 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradePhotoBytesProblem"];
             };
         };
         /** @description 415 오류: FILE_TYPE_UNSUPPORTED */
@@ -2060,17 +2091,29 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem"];
+                "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradePhotoFormatProblem"];
             };
         };
         /** @description 검수 결과 확정 뒤 화소 초과 또는 그 밖의 유효성 오류 */
         TradePhotoUploadError422: {
             headers: {
                 "Cache-Control"?: "no-store";
+                /** @description 거래 검수 사진의 대표 원본 화소 상한. 화소 초과 응답에서 제공할 수 있다. */
+                "X-Max-Photo-Pixels"?: components["schemas"]["TradeInspectionPixelCount"] & 25000000;
                 [name: string]: unknown;
             };
             content: {
                 "application/problem+json": components["schemas"]["TradePhotoUploadProblem"];
+            };
+        };
+        /** @description 검사 대기 한도를 넘긴 재시도 가능한 오류 */
+        TradeInspectionWaitError503: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["TradeInspectionWaitProblem"];
             };
         };
     };
@@ -2918,7 +2961,7 @@ export interface operations {
             422: components["responses"]["TradePhotoUploadError422"];
             428: components["responses"]["TradeDraftError428"];
             429: components["responses"]["TradeDraftError429"];
-            503: components["responses"]["TradeDraftError503"];
+            503: components["responses"]["TradeInspectionWaitError503"];
         };
     };
     getTradeFile: {
@@ -3145,7 +3188,7 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
+            409: components["responses"]["TradeDraftError409"];
             410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
