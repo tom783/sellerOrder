@@ -4,7 +4,7 @@ name: 요약 띠
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596
-tokens: [color.bg.band, color.bg.surface, color.bg.summary-cell-hover, color.bg.summary-cell-pressed, color.border.focus, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, border.width.focus, border.offset.focus, space.tight, space.related, space.row-inner, space.group, radius.surface, radius.tile, shadow.raised, layout.stack-below, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
+tokens: [color.bg.band, color.bg.surface, color.bg.summary-cell-hover, color.bg.summary-cell-pressed, color.border.focus, color.text.brand, color.text.primary, color.text.secondary, color.text.tertiary, border.width.focus, border.offset.focus, space.tight, space.related, space.group, radius.surface, radius.tile, shadow.raised, layout.stack-below, size.summary.band, size.summary.band-mobile, size.summary.cell, size.summary.cell-mobile, size.control.touch-min, typography.title, typography.label, typography.label-strong]
 states: [기본, 고름, 빈 값, 로딩, 오류, 가리킴, 초점, 누름]
 code: 없음
 owner: 웹디자이너
@@ -51,8 +51,8 @@ owner: 웹디자이너
 | --- | --- | --- |
 | 좌우 여백 | `space.group` | `space.related` |
 | 제목과 건수 | 두 줄. 제목 아래 `space.related`에 건수 | 한 줄. 제목은 왼쪽, 건수는 오른쪽 |
-| 설명 | 건수와 같은 줄, 건수 뒤 `space.row-inner` | 제목과 건수의 아래 줄 |
-| 칸의 위쪽 끝에서 첫 줄까지 | `space.row-inner` | 14px. 설명이 두 줄이면 4px |
+| 설명 | 건수와 같은 줄, 건수 뒤 12px | 제목과 건수의 아래 줄 |
+| 칸의 위쪽 끝에서 첫 줄까지 | 12px | 14px. 설명이 두 줄이면 4px |
 
 ## 상태
 

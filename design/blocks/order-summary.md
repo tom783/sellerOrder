@@ -4,7 +4,7 @@ name: 발주 요약
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
-tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.row-inner, space.group, space.group-detail, space.page, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
+tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
 states: [기본, 펼침, 모두 보냄, 보낸 결과, 주문 늘어남, 보내는 중, 일부만 보냄, 확인 못 함, 확인 중, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -104,8 +104,8 @@ px로 적은 값은 맞는 토큰이 아직 없는 값이다. 세로 간격은 �
 | 머리와 제목 사이 | `space.group` | 본문 `space.group-detail`, 창 `space.related`(닫기가 있는 머리 자리의 끝에서) |
 | 제목과 첫 묶음 사이 | `space.group` | `space.group-detail` |
 | 묶음과 묶음 사이 | 40px | `space.group-detail` |
-| 묶음 이름과 첫 발주서 사이 | `space.row-inner` | 펼친 상자 앞은 `space.related`, 접힌 발주서의 이름 줄 앞은 0 |
-| 발주서와 발주서 사이 | `space.row-inner` | 0 |
+| 묶음 이름과 첫 발주서 사이 | 12px | 펼친 상자 앞은 `space.related`, 접힌 발주서의 이름 줄 앞은 0 |
+| 발주서와 발주서 사이 | 12px | 0 |
 | 이름 줄을 누르는 자리 | 줄의 폭 전체, 높이 36px | 줄의 폭 전체, 높이 `size.control.touch-min` |
 | 공급처 이름과 chevron 사이 | `space.tight` | `space.tight` |
 | chevron | `size.icon.sm` | `size.icon.sm` |
@@ -121,7 +121,7 @@ px로 적은 값은 맞는 토큰이 아직 없는 값이다. 세로 간격은 �
 | 접힌 발주서의 마지막 줄과 아래 선 사이 | 16px | 13px |
 | 발주서의 아래 선과 보내기 버튼 사이 | 28px | 본문 13px |
 | 보내기 버튼과 안내 사이 | `space.related` | `space.related` |
-| 파일로 전하는 발주의 상품 줄과 버튼 사이, 버튼과 안내 사이 | `space.row-inner` | 창의 버튼과 안내 사이는 `space.related` |
+| 파일로 전하는 발주의 상품 줄과 버튼 사이, 버튼과 안내 사이 | 12px | 창의 버튼과 안내 사이는 `space.related` |
 | 저절로 나갈 발주, 내일 이후의 한 장 | 높이 78px(아래 선 포함) | 저절로 나갈 발주는 안내가 두 줄이 된다. 둘째 줄과 아래 선 사이 12px |
 | 빠진 주문의 상품 이름과 까닭 사이 | `space.tight` | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
 | 빠진 주문의 까닭과 아래 선 사이 | 16px | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
