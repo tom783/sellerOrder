@@ -129,6 +129,11 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const next = await body<S["HomeTaskPage"]>(`${base}&scope=all&cursor=${first.nextCursor}`);
     const explicitNext = await body<S["HomeTaskPage"]>(`${base}&cursor=${explicit.nextCursor}`);
     expect({ ...next, nextCursor: null }).toEqual({ ...explicitNext, nextCursor: null });
+    const explicitView = await body<S["HomeTaskPage"]>(`${base}&view=tasks`);
+    const nextWithExplicitView = await body<S["HomeTaskPage"]>(`${base}&view=tasks&cursor=${first.nextCursor}`);
+    const nextWithImplicitView = await body<S["HomeTaskPage"]>(`${base}&cursor=${explicitView.nextCursor}`);
+    expect({ ...nextWithExplicitView, nextCursor: null }).toEqual({ ...next, nextCursor: null });
+    expect({ ...nextWithImplicitView, nextCursor: null }).toEqual({ ...next, nextCursor: null });
     expect(next.items).toEqual(urgentNext.items); expect(next.total).toEqual(first.total);
     expect(next.hasMore).toBe(true);
     const last = await body<S["HomeTaskPage"]>(`${base}&cursor=${next.nextCursor}`);

@@ -58,3 +58,5 @@ R337·R340 공통 상세 함수는 snapshot의 예정 시각·가장 이른 기�
 | homeSnapshot·cursor·limit | 새 snapshot·첫 페이지·50 | 동일 snapshot과 권한을 검증하고 limit은 1~100에서 변경할 수 있다. |
 
 기존 14칸 고정값과 R341의 17칸 고정값 둘을 단위 시험했다. 격리 PG에서 실제 HTTP가 발급한 기존 tasks cursor와 저장소가 발급한 rows cursor를 사용해 양방향 혼용, q·filter·펼침·선택 변경, 같은 rows 조건의 순번 재개, tasks 명시와 생략, 펼침 false와 생략, 만료 시 동일 조건 410·변경 조건 400을 검증했다. rows 요청 파서와 실제 HTTP 페이지는 아직 연결하지 않았으므로 같은 사례를 HTTP로 다시 검증해야 한다. rows가 아직 공급되지 않는 기존 서버에는 실제 발급된 구 rows cursor가 없다.
+
+기존 tasks HTTP에 `view=tasks`를 명시하거나 생략한 양쪽의 실제 발급 cursor를 서로 이어 읽는 시험도 통과했다. rows는 아직 요청을 거절하므로 처리 줄을 잘못된 표시줄로 반환하지 않는다.

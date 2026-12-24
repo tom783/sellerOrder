@@ -20,7 +20,7 @@ const fields: Record<ReadOperation, readonly string[]> = {
   listProducts: ["limit", "cursor", "from", "to", "q", "salesChannel", "groupBy", "sort", "homeFilter", "homeSnapshot"],
   getDashboard: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
-  listHomeTasks: ["filter", "scope", "category", "homeSnapshot", "cursor", "limit"],
+  listHomeTasks: ["filter", "scope", "category", "view", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
 };
@@ -67,6 +67,10 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
     }
   }
   if (operation === "listHomeTasks") {
+    // Do not expose the rows view until its complete snapshot projection is wired.
+    const view = params.get("view");
+    if (view !== null && view !== "tasks") throw new ApiError("BAD_REQUEST");
+    if (view === "tasks") result.view = view;
     result.filter ??= "all";
     result.scope ??= "all";
   }
