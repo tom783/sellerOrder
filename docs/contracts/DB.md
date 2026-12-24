@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.38 재고 계약의 기획 확정 정렬판
+# sellerOrder DB 계약 — 0.1.0-draft.39 양식 저장의 공급처와 품목명 할 일의 짝 구현판
 
-> T277-216은 §19의 재고 규칙을 기획 확정(R242)에 맞췄다. 목표 재고의 CHECK와 거부 코드는 **§19.17·§19.22**, "나가지 않았어요"의 직접 출고와 직배송, 확인 순서, 거부 코드, 접수는 **§19.25.3**, 상대의 취소 확정을 읽는 내부 함수는 §19.26.2, 재고 관리를 다시 켜는 `resume`과 method마다 받는 상태는 **§19.25.8**, 접수의 기한은 §19.24, 시험은 §19.28.8이다. 재고 복원은 이제 T277-114를 기다리지 않는다(§19.27.5). §19.28.9에는 답이 없는 기획 물음 둘만 남겼다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.37은 PR #249가 쓴다.
+> T277-205는 발주 양식 저장이 줄의 공급처를 이행과 견주고 끝난 줄을 싣지 않게 했다. 제외 기록은 줄마다, 양식 누락 예외와 홈의 품목명 할 일은 공급처와 판매 옵션의 짝마다 둔다. 규칙과 상품의 공급처를 바꿀 때 구성 SKU를 고치는 문장은 **§16.2**, 공급처를 읽는 길은 **§22.4**, 발주 준비의 식은 **§22.6**, 되돌리기는 §16.4다. R321·R331·R346의 답을 반영했다. 격리 PG17 시험까지이며 서버·API와 운영 실행은 포함하지 않는다.
+
+> T277-216은 §19의 재고 규칙을 기획 확정(R242)에 맞췄다. 목표 재고의 CHECK와 거부 코드는 **§19.17·§19.22**, "나가지 않았어요"의 직접 출고와 직배송, 확인 순서, 거부 코드, 접수는 **§19.25.3**, 상대의 취소 확정을 읽는 내부 함수는 §19.26.2, 재고 관리를 다시 켜는 `resume`과 method마다 받는 상태는 **§19.25.8**, 접수의 기한은 §19.24, 시험은 §19.28.8이다. 재고 복원은 이제 T277-114를 기다리지 않는다(§19.27.5). §19.28.9에는 답이 없는 기획 물음 둘만 남겼다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다.
 
 > T277-176은 발송 확정(`frozen_at`) 없는 `전송중`, 확정한 차수의 발주 줄을 다른 차수로 옮기기, 취소된 차수에 남는 주문을 DB가 거부하게 했다. 규칙과 적용·되돌리기는 **§24.11**, 경합은 **§23.7**, 다시 보내기의 업무 키는 **§6.7**이다. 표와 열은 늘지 않았다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -194,7 +196,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | --- | --- | --- | --- |
 | `products` | id, name, default_supplier_id?, default_schedule_id?, representative_image_id?, retired_at? | 상품은 최상위 묶음. 공급처가 NULL이면 준비 미완료. 스케줄이 NULL이면 "공급처와 같게"다(§27.2, T277-184부터. 그 전에는 준비 미완료) | DEC-031·BR-017·DR-003·015 |
 | `sale_options` | id, product_id, name, supplier_override_id?, schedule_override_id?, retired_at? | 옵션은 상품 하나 소속. NULL override는 상품 기본값 상속, 미상과 구별. 상품의 스케줄도 NULL이면 공급처를 따른다(§27.2) | CORE_VALUE 세 층·DEC-010·DR-003 |
-| `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 옵션 판매 수량×구성 수량으로 발주. 구성 SKU가 모두 같은 유효 공급처여야 준비됨. 공급처가 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
+| `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 옵션 판매 수량×구성 수량으로 발주. 구성 SKU끼리 공급처가 서로 다르면 준비되지 않음(NULL은 견주지 않고, 서로 같으면 옵션의 공급처와 달라도 됨. DB-INVARIANT-10·§16.2). 서로 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
 | `sales_listings` | id, sales_source_id, source_listing_key, external_product_id?, external_option_id?, product_name_raw, option_text_raw, price_krw?, sale_status_raw?, observed_at?, missing_since?, mapping_state, retired_at? | `(seller_id,sales_source_id,source_listing_key)` UNIQUE는 저장행 식별이며 SCR-05 표시줄의 유일성을 보장하지 않음. 외부 옵션 ID는 탐지 보조키. 표시줄의 원문 정확값 대응은 아래 R110 계약을 따름. 직접/SNS의 자체 listing key와 표시줄 키가 같다고 가정하지 않음 | DR-004·015·BR-007·017·R110 |
 | `mapping_rules`, `mapping_proposals` | rule(listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at,retired_at?); proposal(listing_id,candidate_option_id,input_revision,status,origin,confidence?,rejected_at?) | 활성 규칙 `(seller_id,sales_source_id,external_product_id,option_text_exact)` 부분 UNIQUE·정확 비교. 저장행/표시줄 단일성을 대신하지 않음. 수량 배수>0. 제안 거절 identity 보존, 같은 후보 반복 제안 금지. R110과 현재 저장 모델의 차이는 아래에 명시 | BR-007·TRN-MAP-01~07·DR-004·R110 |
 | `option_cost_versions` | id, sale_option_id, amount_krw?, recorded_at, effective_from?, initial_backfill, approved_by, value_state, cost_contract_revision? | value는 amount>=0·비NULL, cleared는 amount=NULL·후속판만. 미입력 0행, 최초 숫자만 한 번 소급. R67 동일 숫자/반복 비움 무변경. 기존 판·참조·최초 UNIQUE 보존, 상세 §14 | TRN-PRD-11·12·BR-018·API6·R67 |
@@ -234,7 +236,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key | `(seller_id,supplier_id,scheduled_at)` UNIQUE(T277-184부터 TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,reason,checked_at,override_by?,override_at?) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind)` UNIQUE. 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -326,7 +328,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | DB-INVARIANT-07 | 판매 금액=결제 확인 원 주문의 line 가격−line 할인. 취소/반품 확인 건은 원 결제일 기간에서 제외, replacement 제외 | 조회식이며 일별 장부를 새로 만들지 않음. 미상 금액·미연결·수집 지연 건수/시각 함께 반환 | BR-018·DR-015 |
 | DB-INVARIANT-08 | 같은 판매 부분집합의 차액=판매 금액−유효 수치 공급가×수량. 최초 숫자는 과거 전체에 한 번, 후속 값/비움은 [서버 시각,다음 경계) | §14의 value/cleared·결제 resolver·옵션 CAS. 0원은 유효, 미입력/비움은 모름·제외 건수. 과거 판·핀 덮기 금지, 같은 숫자/반복 비움은 판·시각 유지 | BR-018·TRN-PRD-11·API6·R67 |
 | DB-INVARIANT-09 | 최근30일=[한국 날짜 29일 전00시, 내일00시). 직접/SNS paid_at=결제 확인 표시 시각 | UTC로 변환해 경계 저장/조회. 토스 paid_at은 외부 결제 시각 | BR-018 r7 |
-| DB-INVARIANT-10 | 준비 N=판매 중 상품 수(직접/SNS 포함, 판정은 §22.5), M=그중 판매 중 옵션의 SKU·공급처·발주 시각과 필수일 때의 공급처 품목명이 모두 있는 상품 수(식은 §22.6, 발주 시각의 뜻은 §27.3). 세트의 구성SKU 유효 공급처도 모두 같아야 함 | 파생 조회. 대량 수정은 옵션 줄별 원자 저장·독립 성공, 한 줄의 세 칸은 같이 저장. 세트 공급처가 갈리면 매칭필요·“공급처를 하나로 정하기” | SCR-05 r7 보강·BR-008·R25 |
+| DB-INVARIANT-10 | 준비 N=판매 중 상품 수(직접/SNS 포함, 판정은 §22.5), M=그중 판매 중 옵션의 SKU·공급처·발주 시각과 필수일 때의 공급처 품목명이 모두 있는 상품 수(식은 §22.6, 발주 시각의 뜻은 §27.3). 세트의 구성SKU 공급처는 서로 같아야 함(옵션의 공급처와 달라도 서로 같으면 됨, §16.2) | 파생 조회. 대량 수정은 옵션 줄별 원자 저장·독립 성공, 한 줄의 세 칸은 같이 저장. 세트 공급처가 갈리면 매칭필요·“공급처를 하나로 정하기” | SCR-05 r7 보강·BR-008·R25 |
 | DB-INVARIANT-11 | 예외 category는 원인 도메인으로 판정. 취소 유래 공급사 무응답은 클레임, 발주 확인 무응답은 송장 | cause_domain+kind로 category 결정, 같은 문구를 category key로 쓰지 않음 | BEH-EXC r7 |
 | DB-INVARIANT-12 | 발주 urgent_at=스케줄−30분, 발송=한국 발송기한 당일15시, 클레임=기한−4시간. 즉시 취소 무응답은 발송 기준 | due_at과 urgent_at 별개. TRN-ORD-31은 immediate_action=true, due_at NULL·처음부터 긴급 | DEC-017·TRN-CAN-06·BEH-EXC r7 |
 | DB-INVARIANT-13 | 클레임 “지금 확인”은 상품주문 한 건·1분 1회. 정기 클레임 확인15분, 발주 수집45분 전 | 계정 lease 외 대상별 last_requested_at/CAS로 중복 접수 제한. 조회 실패를 성공 checkpoint로 기록하지 않음 | BEH-CANCEL·SCR-04·BR-006 r7 |
@@ -1114,7 +1116,7 @@ draft.7/R49 교정: 보관 migration의 명시107개 FK는 지연 **NO ACTION**�
 | `FulfillmentSettings` | 영속/파생 | product/option의 supplier·schedule override와 schedule_slots JOIN, inherit는 NULL override에서 파생. 상품까지 NULL이면 그 공급처가 쓰는 일정이다(§27.2) | 상품/옵션/공급처 같은 소속, API 표시 묶음을 테이블 하나로 복제하지 않음. |
 | `Product` | 영속/파생 | products id/version/name/image 참조+옵션/판매처/예외 수·revenue·기본 fulfillment·최종 관측 JOIN | revision의 자식 변경 포함 범위는 API-KG-06(CAS). URL은 image_assets에서 일시 생성. |
 | `SupplyCost` | 영속 | option_cost_versions.amount_krw/recorded_at/effective_from | 값 비우기(NULL clear) 이력 표현은 API-KG-09 미수렴, 0원으로 대체 금지. |
-| `SalesOption` | 영속/파생 | sale_options·option_components/skus·override·유효 option_cost_versions·Revenue·예외 수 | 자식 포함 합성 revision은 API-KG-06. 세트 SKU는 같은 공급처. |
+| `SalesOption` | 영속/파생 | sale_options·option_components/skus·override·유효 option_cost_versions·Revenue·예외 수 | 자식 포함 합성 revision은 API-KG-06. 세트 SKU끼리는 공급처가 갈리지 않음(§16.2). |
 | `MappingSuggestion` | 영속/파생 | mapping_proposals의 후보/출처/confidence/생성 시각, reason은 가린 제안 metadata | reason/provider 상세 metadata 형식은 P3 API 수렴. 거절 identity 유지. |
 | `Listing` | 영속/파생 | sales_listings 원문/가격/상태/관측+활성 mapping_rules·제안·상품/옵션·대기 주문/다음 일정 | externalUrl은 커넥터 안전 URL 생성. 외부 URL 저장 칼럼을 가정하지 않음. GAP-01. |
 | `Preparation` | 파생 | DB-INVARIANT-10의 활성/준비 상품 COUNT와 조회 시각 | 상품·SKU·공급처·일정 원자성, 별도 준비 수 원장 없음. |
@@ -1318,7 +1320,7 @@ B1/B2·M1~M4의 저장 모델은 3.1·3.6/4/6절에 이번 판으로 반영했�
 | `FulfillmentSettings` | 영속/파생 | 4키 필수; supplierId nullable, scheduleTimes 빈 배열 가능, inherit 의미는 NULL override. | product/option의 supplier·schedule override와 schedule_slots JOIN, inherit는 NULL override에서 파생. 상품까지 NULL이면 그 공급처가 쓰는 일정이다(§27.2) | 상품/옵션/공급처 같은 소속, API 표시 묶음을 테이블 하나로 복제하지 않음. |
 | `Product` | 영속/파생 | 12키 필수; thumbnailUrl/lastCheckedAt nullable, revenue/fulfillment 중첩. | products id/version/name/image 참조+옵션/판매처/예외 수·revenue·기본 fulfillment·최종 관측 JOIN | revision의 자식 변경 포함 범위는 GAP-09(CAS). URL은 image_assets에서 일시 생성. |
 | `SupplyCost` | 영속 | amount/recordedAt/effectiveFrom 모두 키 필수 nullable; clear 쓰기는 GAP-12. | option_cost_versions.amount_krw/recorded_at/effective_from | 값 비우기(NULL clear) 이력 표현은 GAP-12 미수렴, 0원으로 대체 금지. |
-| `SalesOption` | 영속/파생 | components[].sku/quantity 필수·quantity>=1; sku nullable, fulfillment/supplyCost/revenue 중첩. | sale_options·option_components/skus·override·유효 option_cost_versions·Revenue·예외 수 | 자식 포함 합성 revision은 GAP-09. 세트 SKU는 같은 공급처. |
+| `SalesOption` | 영속/파생 | components[].sku/quantity 필수·quantity>=1; sku nullable, fulfillment/supplyCost/revenue 중첩. | sale_options·option_components/skus·override·유효 option_cost_versions·Revenue·예외 수 | 자식 포함 합성 revision은 GAP-09. 세트 SKU끼리는 공급처가 갈리지 않음(§16.2). |
 | `MappingSuggestion` | 영속/파생 | 모든 키 필수, provider만 nullable·confidence 0~1; 후보 ID와 표시 사유 분리. | mapping_proposals의 후보/출처/confidence/생성 시각, reason은 가린 제안 metadata | reason/provider 상세 metadata 형식은 P3 API 수렴. 거절 identity 유지. |
 | `Listing` | 영속/파생 | 미연결 product/option/connection·외부 ID/가격/관측/URL nullable; quantityMultiplier>=1. | sales_listings 원문/가격/상태/관측+활성 mapping_rules·제안·상품/옵션·대기 주문/다음 일정 | externalUrl은 커넥터 안전 URL 생성. 외부 URL 저장 칼럼을 가정하지 않음. GAP-01. |
 | `Preparation` | 파생 | 두 count>=0와 asOf 모두 필수; snapshot 집계이며 영속 수치 원장 아님. | DB-INVARIANT-10의 활성/준비 상품 COUNT와 조회 시각 | 상품·SKU·공급처·일정 원자성, 별도 준비 수 원장 없음. |
@@ -1510,7 +1512,7 @@ Notification.occurredAt는 이미 `notifications.event_id→state_events.occurre
 | --- | --- | --- |
 | GAP-01 | 토스 실호출0. 가격/할인 단가·합계, 날짜 필터, option ID 변경, 교환 원본 참조·재조회 확인 미완료 | 개발 총괄/커넥터 P-00~17. 미확인 금액/연결 추측 금지 |
 | GAP-02 보존 정책 결정 해소·물리 구현 남음 | PR #4/DEC-035로 폐기+30일 PII·생성+7일 미확인 자동 폐기·가린 기록5년·탈퇴+30일 전체 파기·각 백업+7일 확정. §9·10.4에 저장 계약 반영, 현재 첫 스키마 구현 완료 아님. 공개 form 기본 만료는 계속 미정 | DB 후속 migration·BE 자동 처리·API 표현·인프라/DevOps 백업/객체/복구 검증 별도. 탈퇴 효력/재가입 귀속은 GAP-11. form TTL을 초안7일/AI7일/알림 제안30일로 채우지 않음 |
-| GAP-03 해소 | 세트는 구성 SKU 같은 유효 공급처만 준비됨, 분할 발주 제외 | R25·0e01ff7, 기존 3·4절 유지 |
+| GAP-03 해소 | 세트는 구성 SKU끼리 공급처가 서로 다르지 않으면 준비됨(NULL은 견주지 않음, §16.2), 분할 발주 제외 | R25·0e01ff7, 기존 3·4절 유지 |
 | GAP-04 해소 | 꺼짐→업데이트필요 TRN-DEV-11 | 0e01ff7, 5절 원장 대조 유지 |
 | GAP-05 | BR-018·SCR-05 등 이전 요약 표현은 구체 기획 본문/확정 DEC와 구분 필요 | 기획 담당 표현 정리. 시간 좁히기/시작=끝은 1dfd8ea로 해소, TECH_SPEC §3-2 마지막 ‘넓히기’ 표현을 제한으로 소비하지 않음 |
 | GAP-06 일부 해소·구현 수렴 남음 | AI 인수 미채택·시작=끝 미정·복구/명령/permit 저장 공백은 C-01~03으로 해소. 명령/허가/AI의 실제 동작, hash-only 일회 자격 재수신, 임대/인수 TTL, deadline 없는 읽기 상한·human 대기 상한·PC cursor TTL/순서는 미검증/미수렴 | API/BE/인프라/DB. heartbeat30초·lease2분·token5분·confirmation +5분은 기술 시작값/실측 대상. API-KG-02/05/07 갱신·음성/경합/복구 시험 전 실제 보장 판정 금지 |
@@ -1911,7 +1913,7 @@ local user/연결 생성과 local 현재 연결 확인에서만 gate를 검사�
 | --- | --- |
 | `supplier_template_versions` | seller/supplier/id·공급처별 양수 revision UNIQUE, 직전판 FK, rule_format_version=codec 판1, layout_spec/column_specs의 닫힌 CHECK, 대표 복합 FK·DB 시각/xid. 완성행 INSERT 뒤 UPDATE/DELETE 불가. 지연 완료 검사가 현재 참조의 판 계보에 없는 단독 INSERT를 거부 |
 | `suppliers.current_template_version_id` | `(seller,id,current)→versions(seller,supplier,id)` 복합 FK. 같은 저장 xid에서 직전 현재판을 잇는 새 판만 지목. NULL 제거·과거판 재지정·다른 공급처 판 거부. 기존 template_asset_id/과거 자료는 그대로 보존 |
-| `sale_option_supplier_items` | seller+option+supplier UNIQUE·각 FK, 공백 아닌 text 품목명·확인 대표·시각. `skus.supplier_item_code`와 독립. 상속/override로 정해진 현재 공급처에만 저장하며 공급처 변경으로 다른 공급처 이름을 재사용하지 않음 |
+| `sale_option_supplier_items` | seller+option+supplier UNIQUE·각 FK, 공백 아닌 text 품목명·확인 대표·시각. `skus.supplier_item_code`와 독립. 공급처는 같은 판매자의 어느 공급처든 된다. 지금 상품의 공급처가 아니어도 저장하고(대체 공급처, R321), 상품의 공급처를 바꿔도 옛 짝의 이름은 남아 그 공급처에 남긴 주문과 다시 고를 때 쓴다. 한 공급처의 이름을 다른 공급처에 쓰지 않음 |
 | `batch_template_snapshots` | seller/batch/supplier·생성 기준 batch_revision·선택 version/revision/rule format의 복합 FK·차수 KST batch_date·DB 시각/xid. 판 NULL 묶음은 새 양식 없음의 기본 열 경로다. 예전 파일 자산만 있어도 기본 열 생성이 가능하며 자산을 판으로 추정하거나 출력으로 재사용하지 않음. 원 양식 JSON을 새로 복제하지 않고 불변판을 참조 |
 | `batch_template_line_snapshots` | 같은 seller/batch/snapshot/po_line/order_item FK, 당시 옵션/판·공급처 품목명 text·주문/낱개 수량 text. 같은 생성 xid의 원 사실만 INSERT. 이후 UPDATE/DELETE·늦은 자식 추가 거부. 수취인/배송 메모 사본 없음 |
 | `po_exclusion_template_columns` | 같은 seller/batch/supplier의 **불변 양식판과 column_position 직접 참조**, exclusion·exception FK. 생성 snapshot을 선행으로 요구하지 않아 필수 품목명이 없어도 먼저 제외 가능. required이며 blank/delivery_memo가 아닌 칸만. 제외 최초 xid와 같은 transaction에서 저장하고 칸 근거·해당 item 예외/target 누락 commit 거부 |
@@ -1925,11 +1927,67 @@ app은 새 양식판/품목명/생성 snapshot의 직접 DML 권한이 없고 te
 | primitive | 의미 |
 | --- | --- |
 | `so_publish_supplier_template(supplier,expected,layout,columns,format=1)→uuid` | supplier root를 잠근 뒤 expected mutation_revision CAS, 새 불변판+현재 참조 원자 저장. 실제 supplier root 정확히1 증가. 저장 실패/충돌 전체 rollback. 편집 후보/취소는 호출하지 않음 |
-| `so_set_supplier_item_name(option,supplier,expected,name?)` | supplier→product→option root 정렬 잠금·소속 다시 읽기·option CAS. NULL은 해당 관계 삭제, 같은 문자값은 무변경. 실제 변경은 기존 option→product/listing root 전파 |
-| `so_create_batch_template_snapshot(batch,expected)→uuid` | supplier/product/option/item/batch의 정렬 root 집합 잠금 후 집합·batch CAS 재확인. 생성 때의 현재 양식판과 비수취인 행 사실을 고정. 제외된 행은 출력 snapshot에 넣지 않음. 생성 자체는 batch 판을 올리지 않음 |
+| `so_set_supplier_item_name(option,supplier,expected,name?)` | supplier→product→option root 정렬 잠금·소속 다시 읽기·option CAS. 공급처가 다른 판매자의 것이면 42501이고, 지금 상품의 공급처인지는 보지 않음. NULL은 해당 관계 삭제, 같은 문자값은 무변경. 실제 변경은 기존 option→product/listing root 전파 |
+| `so_create_batch_template_snapshot(batch,expected)→uuid` | supplier/product/option/item/batch의 정렬 root 집합 잠금 후 집합·batch CAS 재확인. 생성 때의 현재 양식판과 비수취인 행 사실을 고정. 끝난 줄(`ended_at`)과 제외된 줄은 출력 snapshot에 넣지 않음. 생성 자체는 batch 판을 올리지 않음 |
 | `so_template_date_text(date,format)→text` | 승인된 날짜 네 형식만 고정 분기로 반환. 사용자 format을 SQL formatter로 실행하지 않음 |
 
-전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 단일 구성의 낱개 수량은 주문 수×units를 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 기존 주문 수×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다. 다른 공급처 SKU가 섞인 구성은23514다.
+전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 단일 구성의 낱개 수량은 주문 수×units를 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 기존 주문 수×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다.
+
+**줄의 공급처(T277-205).** 어느 공급처에 보낼지는 그 주문의 이행이 정한다. `so_create_batch_template_snapshot`은 줄의 `po_lines.supplier_id`와 이행의 `fulfillment_runs.supplier_id`를 차수의 공급처와 견주고, 하나라도 다르면 23514("생성 행의 이행 공급처 불일치")로 차수 전체를 거부한다. 상품과 옵션의 공급처는 다음 주문의 기본값이라 견주지 않는다. 그래서 대체 공급처로 정한 주문(TRN-ORD-18)과, 상품의 공급처를 바꾼 뒤 옛 공급처에 남긴 주문이 저장된다.
+
+**구성 SKU의 공급처(BR-008).** 한 옵션의 구성 SKU 공급처가 **서로** 갈렸을 때만 23514다("구성 SKU의 다른 공급처로 분할 발주 불가"). `skus.supplier_id`가 NULL인 SKU는 견주지 않는다. SKU의 공급처가 서로 같으면 차수의 공급처와 달라도 저장한다. 주문 하나의 대체 공급처나 옛 공급처에 남긴 주문은 상품 전체의 SKU를 바꿀 일이 아니기 때문이다. 발주 준비의 "공급처 빠짐"(§22.6)도 같은 기준이다.
+
+| 구성 SKU의 공급처 | 차수의 공급처가 새 곳일 때 |
+| --- | --- |
+| 하나, 옛 공급처 | 저장 |
+| 여럿, 모두 옛 공급처 | 저장 |
+| 옛 공급처와 NULL | 저장 |
+| NULL과, 차수·상품과 다른 한 곳 | 저장(서로 다른 값이 하나뿐이라 갈리지 않음) |
+| 옛 공급처와 새 공급처, 또는 서로 다른 두 곳 | 23514 |
+
+**상품의 공급처를 바꿀 때 SKU의 공급처(R331).** 상품이나 옵션의 공급처를 바꾸는 서버(T277-203)가 **같은 transaction에서** 아래 문장으로 함께 바꾼다. DB는 저절로 바꾸지 않는다. `:options`는 실제로 공급처가 바뀐 옵션, `:old`와 `:new`는 바꾸기 전과 뒤의 공급처다. 상품과 옵션을 먼저 바꾼 다음 실행한다. 대체 공급처를 정하는 것(TRN-ORD-18)으로는 SKU를 바꾸지 않는다.
+
+<!-- sql:sku-supplier-change -->
+```sql
+WITH RECURSIVE linked AS (
+  -- 옛 공급처의 SKU를 함께 쓰는 옵션을 끝까지 잇는다. 보관한 옵션도 든다
+  SELECT x.option_id AS start_id, x.option_id FROM unnest(:options::uuid[]) x(option_id)
+  UNION
+  SELECT l.start_id, other.sale_option_id
+  FROM linked l
+  JOIN option_components mine ON mine.seller_id = :seller AND mine.sale_option_id = l.option_id
+  JOIN skus k ON k.seller_id = mine.seller_id AND k.id = mine.sku_id AND k.supplier_id = :old
+  JOIN option_components other ON other.seller_id = k.seller_id AND other.sku_id = k.id
+), staying AS (
+  -- 묶음에 새 공급처가 아닌 옵션이 하나라도 있으면 그 묶음의 SKU는 모두 그대로 둔다
+  SELECT DISTINCT l.start_id
+  FROM linked l
+  JOIN sale_options o ON o.seller_id = :seller AND o.id = l.option_id
+  JOIN products p ON p.seller_id = o.seller_id AND p.id = o.product_id
+  WHERE coalesce(o.supplier_override_id, p.default_supplier_id) IS DISTINCT FROM :new::uuid
+)
+UPDATE skus k SET supplier_id = :new, updated_at = clock_timestamp()
+WHERE k.seller_id = :seller AND k.supplier_id = :old
+  AND EXISTS (SELECT 1 FROM option_components c JOIN linked l ON l.option_id = c.sale_option_id
+              WHERE c.seller_id = :seller AND c.sku_id = k.id
+                AND NOT EXISTS (SELECT 1 FROM staying s WHERE s.start_id = l.start_id))
+RETURNING k.id
+```
+
+- 한 SKU만 보고 바꾸면 안 된다. 세트의 한 SKU를 다른 상품이 함께 쓰면 나머지만 바뀌어 멀쩡한 세트가 갈린다. 그래서 묶음 전체를 바꾸거나 전체를 그대로 둔다. 그대로 두어도 SKU끼리는 같으므로 발주가 막히지 않는다.
+- 새 공급처도 옛 공급처도 아닌 SKU와 NULL인 SKU는 건드리지 않는다. 원래 갈려 있던 세트는 갈린 채 남고 판매자가 고친다.
+- SKU를 바꾸면 그 SKU를 쓰는 모든 옵션과 상품의 판이 오른다. 서버는 묶음에 든 옵션과 상품을 `so_lock_mutation_roots`의 정렬 순서로 먼저 잠근 뒤 묶음을 다시 읽는다.
+
+**제외는 줄마다다(T277-205).** `po_exclusions.line_id`가 그 제외로 빠진 `po_lines` 행이다. 유일 조건은 `(차수, 상품주문, 줄)`이다. 다른 공급처로 옮겼다가 같은 차수로 돌아온 주문은 새 줄이므로, 떠나기 전 줄의 제외가 새 줄을 빼지 않고 새 줄을 다시 제외할 수도 있다.
+
+- 서버가 `line_id`를 비우면 DB가 상품주문을 잠그고 그 차수의 끝나지 않은 줄로 채운다. 끝난 줄만 있으면 가장 늦게 끝난 줄이다(줄을 먼저 끝내고 제외를 적는 TRN-ORD-35의 순서). 줄이 하나도 없으면 23514다. 그래서 줄을 먼저 넣는다.
+- 적은 뒤에는 바꿀 수 없다(23514).
+- 옛 행은 migration이 마지막으로 제외를 적은 때 있던 마지막 줄로 채웠다. 앞 판은 다시 빼면 같은 행의 `checked_at`만 새로 적었으므로 그때는 `created_at`과 `checked_at` 가운데 늦은 쪽이다. `updated_at`은 되살리기만 해도 바뀌어 쓰지 않는다. 줄이 없던 행은 NULL이고 아무 줄도 빼지 않는다.
+- 남은 발주 줄(§23.1)을 읽는 식은 모두 `x.order_item_id = l.order_item_id AND x.line_id = l.id`로 견준다. 양식 저장과 그 완료 검사, 파일 판(`so_handoff_open_items`), 확인완료의 셈(`so_batch_answer_counts`), 자체 출고 목록(`so_self_line_kept`), 홈의 보낼 발주 검사(`so_read_snapshot_guard`)를 같은 migration에서 바꿨다. `so_batch_facts`, `so_template_binding_guard`, `so_freeze_guard`는 제외 기록을 직접 읽지 않아 그대로다.
+
+**품목명을 적으면 다른 발주서에 생기는 일.** 이름은 옵션의 판에 든다. 대체 공급처의 이름을 적어도 그 옵션의 `mutation_revision`이 오르고, 같은 옵션이 든 **아직 파일을 연결하지 않은** 양식 snapshot은 미리보기 연결(`batch_preview_assets`)에서 40001이 된다. 다른 공급처의 발주서도 같다. 서버는 그 차수의 양식을 다시 저장해 연결하면 된다. 확정은 차수의 판만 보므로 막히지 않고, 이미 저장한 snapshot과 연결한 파일의 내용은 바뀌지 않는다.
+
+**줄을 끝내거나 옮기는 순서.** 방법은 §24.11 "주문을 다른 차수로 옮기는 방법은 하나다"의 여섯 단계 하나다. 줄만 끝낼 때도 그 1번대로 먼저 잠근다. 줄부터 고치면 양식 저장과 교착해 한쪽이 40P01로 끊긴다(T277-205 앞의 판도 같다). 양식 저장이 뒤면 차수의 판이 달라 40001이고 다시 저장한다.
 
 ### 16.3 생성 파일·freeze·Job과 제외
 
@@ -1939,7 +1997,7 @@ app은 새 양식판/품목명/생성 snapshot의 직접 DML 권한이 없고 te
 
 `job_input_snapshots.template_snapshot_id`는 동결 차수와 같아야 하고 `template_file_id`는 그 snapshot에 연결된 실제 file_assets ID다. 기존 파일ID를 양식판 UUID로 바꾸지 않는다. 기존 batch/freeze/template_revision 검사를 유지하며 시각은 INSERT SELECT 등으로 DB 마이크로초까지 보존한다. JS Date 왕복으로 frozen_at을 절삭해 재조립하지 않는다. Job 재시도/재인수는 원 snapshot을 유지한다.
 
-새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 기존 다른 reason/kind를 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 MAPPING_INCOMPLETE로 제외한다.
+새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 기존 다른 reason/kind를 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 예외의 공급처(`exceptions.supplier_id`)와 칸 근거의 공급처가 다르면 23514다(§22.4). 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 MAPPING_INCOMPLETE로 제외한다.
 
 freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그고 다시 읽은 뒤 batch를 갱신한다. 단순 BEFORE trigger의 SELECT만으로 서비스 전체 잠금 순서를 보장했다고 하지 않는다. 실제 제한 연결 경합은 DB 시험으로 재현하고 HTTP/파일 I/O transaction 인수는 T277-47이 소유한다.
 
@@ -1947,9 +2005,34 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 기존10개 SQL은 수정하지 않고 새5개 테이블·nullable FK를 확장한다. 과거 양식 asset/판 숫자를 현재판으로 backfill하지 않는다. 기존 NULL snapshot은 미상으로 남고 새 default snapshot의 NULL 판과 구별한다. 새 판이 없는 공급처는 예전 asset 존재와 무관하게 기본 열 내려받기만 허용하며 예전 자산을 읽어 출력하지 않는다. 카카오 엑셀 공유 차단과 COPY.md의 예전 양식 안내는 API/BE 인수다. 원본 파일을 다시 열어 변환하지 않는다. 정제 고정값에 보내는 사람 개인정보가 있을 수 있어 PII 없음으로 일괄 선언하지 않는다. 생성 파일은 BR-009의 기존 membership/가림 시계, 설정/역사판은 기존 참조·계정 전체 파기 관문을 따르며 임의 독립 보관 기간은 추가하지 않는다. 전체파기55000·T277-27/29 경계를 유지한다. DR-016은 별도 T277-54다.
 
-실제 PG17 catalog에서 schema/security/types를 생성하고 기존 역사 upgrade는 당시10개 범위에 고정해 보존한다. 새 down은55000·roll-forward만 허용한다. API/BE의 원본 미보관·미지원 서식 거부·정적 속성 출력·문자 셀·재인가·제외 원자 저장을 인수하기 전 새 writer를 개방하지 않는다. 운영 실행/독립 검수/병합은 별도다.
+실제 PG17 catalog에서 schema/security/types를 생성하고 기존 역사 upgrade는 당시10개 범위에 고정해 보존한다. 이 절을 처음 만든 migration의 down은55000·roll-forward만 허용한다. T277-205의 down은 앞 판에서 담을 수 없는 행이 있으면 55000이다: 같은 주문의 열린 양식 예외 둘, 같은 차수·주문의 제외 둘, 제외한 줄 말고 다른 끝나지 않은 줄이나 차수를 확정한 뒤에 끝난 줄, 한 snapshot에 같은 옵션의 품목명 할 일 둘. 대체 공급처의 품목명은 앞 판의 표에도 있을 수 있는 모양이라 남긴 채 되돌린다. 확정하지 않은 차수의 끝난 줄은 막지 않는다. `so_self_line_kept`의 답은 달라지지만 그 답은 확정한 자체 출고 차수에서만 읽는다. API/BE의 원본 미보관·미지원 서식 거부·정적 속성 출력·문자 셀·재인가·제외 원자 저장을 인수하기 전 새 writer를 개방하지 않는다. 운영 실행/독립 검수/병합은 별도다.
+
+**T277-205를 적용할 때.**
+
+1. `exceptions`와 `suppliers`를 쓰는 세션이 없을 때 적용한다. migration은 `exceptions`를 먼저 잠그고 `suppliers`를 가리키는 FK를 더한다. 공급처를 먼저 잠그고 예외를 쓰는 세션과 겹치면 서로 기다려 한쪽이 40P01로 끊긴다.
+2. 그 상태에서 아래 조회를 먼저 돌리고, 쓰는 세션을 다시 열지 않은 채 이어서 적용한다. 사이에 쓰기를 열면 조회 뒤에 새 행이 생길 수 있다.
+3. 조회는 `sellerorder_owner`로 역할을 바꿀 수 있는 연결에서 글 그대로 돌린다. 두 표는 FORCE RLS라 판매자를 정하지 않은 앱 역할은 행이 있어도 0을 본다. `sellerorder_owner`는 `migration_owner` 정책으로 모든 판매자의 행을 본다. 바꿀 수 없는 역할이면 42501로 멈춘다.
+4. 0이면 적용한다. 0이 아니면 적용하지 않고 멈춘 뒤 개발 총괄에게 알린다.
+
+<!-- sql:template-supplier-precheck -->
+```sql
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL ROLE sellerorder_owner;
+-- 한 제외의 (판매자, 차수, 상품주문)에 발주 줄이 둘 이상인 제외 행의 수
+SELECT count(*)::int AS ambiguous
+FROM po_exclusions x
+WHERE (SELECT count(*) FROM po_lines l
+       WHERE l.seller_id = x.seller_id AND l.batch_id = x.batch_id AND l.order_item_id = x.order_item_id) > 1;
+ROLLBACK;
+```
+
+이 수는 옛 제외가 어느 줄의 것인지 시각으로만 고를 수 있는 행이다. 확정하고 파일까지 받은 차수에 이런 제외와 돌아온 줄이 함께 있으면, 올린 뒤 파일에 없던 줄이 남은 발주 줄로 세어져 TRN-PO-17·33·39가 23514로 막힌다. 그래서 자동으로 고르지 않고 멈춘다.
 
 R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 실행한다. root 집합 재확인·오래된 snapshot 직접 동결·날짜 다섯 번째 값·묶음 빈칸/필수 제외·구성0개·다른 snapshot 미리보기 Job 연결(M08)·INSERT override(M17)를 실제 PG17에서 정상→변이→복원 정상으로 확인한다. 새5표의 불변 trigger를 우회하는 제한 파기 경로는 T277-27 선행이며 이번 migration에서 개방하지 않는다.
+
+T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier-concurrency.ts`(`db:verify`), `verify-template-supplier-upgrade.ts`(`db:verify:migrations`)다. 앞 판에서 막히던 일을 SQLSTATE와 거부한 함수·제약까지 먼저 고정하고, 같은 자료를 올려 통과하는지 본다. 닫기와 옮기기(§24.11)는 TS09~TS12가 보고, TU05가 `20261224090000`까지 차례로 되돌리고 다시 올린다. §16.2의 SKU 문장, §22.6의 문장, 위의 적용 전 확인 조회는 이 문서에서 읽어 그대로 실행한다. 확인 조회는 `line_id`가 없는 앞 판에서 돌린다.
+
+줄 5,000개 차수의 양식 저장은 격리 PG 17.12에서 앱 역할로 번갈아 7번씩 재어 앞 판 중앙값 1,102ms(1,033~1,661), 이 판 1,105ms(1,040~1,419)였다. 표 통계가 있는 자료이고 다른 작업이 함께 도는 컴퓨터에서 쟀다(부하 평균 16~21).
 
 ## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
 
@@ -4943,6 +5026,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | `read_snapshot_products.archived boolean NULL` | 보관한 상품인지. 화면이 줄에 "보관한 상품"을 표시할 때 쓴다. **NULL은 모름**이고 이 판 전에 만든 행뿐이다 | DB. 서버가 넣지 않으며 넣어도 DB 값으로 바뀐다 |
 | `read_snapshot_tasks.derived_on_read boolean NOT NULL DEFAULT false` | 예외·판매 줄 없이 읽기에서 판정한 할 일 | 서버. 근거 배열이 모두 비었을 때만 true, 하나라도 있으면 false |
 | `read_snapshot_tasks.listing_source_id`, `listing_external_product_id`, `listing_product_name` | `mapping_group`의 판매처, 판매처 상품 ID, 상품명 원문 | DB. 서버가 넣지 않는다 |
+| `read_snapshot_tasks.supplier_id uuid NULL` | 품목명 할 일(`supplier_item_name_missing`)의 공급처. 다른 할 일에는 넣을 수 없다. **NULL은 모름**이다(옛 snapshot, 두 공급처를 한 줄에 합친 옛 서버의 행) | 서버. 비우면 DB가 근거 예외의 공급처가 하나일 때 채운다(§22.4) |
 | `read_snapshot_tasks.option_name` | `mapping_group`은 판매처 옵션 원문, `sale_option`은 우리 옵션 이름 | DB. 서버가 넣지 않는다 |
 
 - `mapping_group`에 판매 줄이 여럿이면 `listing_ids` 가운데 UUID가 가장 작은 줄을 대표로 쓴다. 넣는 순서가 달라도 이름이 같다.
@@ -4983,18 +5067,26 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 ### 22.4 고유 키와 할 일 이름
 
-기존 `UNIQUE(seller_id, snapshot_id, action_key, target_kind, target_key)`로 충분하다. 같은 옵션의 서로 다른 할 일은 `action_key`가 달라 함께 들어가고, 같은 할 일을 두 번 넣으면 23505다. `action_key`는 API의 `taskKind`와 같은 값을 쓴다.
+`UNIQUE NULLS NOT DISTINCT(seller_id, snapshot_id, action_key, target_kind, target_key, supplier_id)`다(`read_snapshot_tasks_target_once`). 같은 옵션의 서로 다른 할 일은 `action_key`가 달라 함께 들어가고, 같은 할 일을 두 번 넣으면 23505다. 공급처를 쓰는 할 일은 공급처 품목명뿐이고 나머지는 `supplier_id`가 NULL이라 전과 같이 옵션마다 하나다. `action_key`는 API의 `taskKind`와 같은 값을 쓴다.
 
 | 할 일 | `action_key` | 대상 | 근거 |
 | --- | --- | --- | --- |
 | 발주 준비 안 됨 | `order_preparation` | `product` | 읽기에서 판정 |
 | 매칭 필요(연결은 정해짐) | `mapping_missing_fields` | `sale_option` | `listing_ids`, 판매 줄이 없는 직접 주문은 `exception_ids`. 둘 다 있으면 모두 |
-| 양식 필수 칸 비어 있음 중 공급처 품목명 | `supplier_item_name_missing` | `sale_option` | `exception_ids` |
+| 양식 필수 칸 비어 있음 중 공급처 품목명 | `supplier_item_name_missing` | `sale_option`, 공급처마다 | `exception_ids`. 한 공급처의 예외만 |
 | 공급 상품 연결 해제 | `supply_connection_removed` | `sale_option` | `exception_ids`(`supply_unlinked`, §19.28.1) |
 | 거래처 상품 재확인 | 아직 없음(API `taskKind`에 값이 필요함) | `sale_option` | `exception_ids`(`supply_reconfirm`, §19.28.1) |
 | 거래처 품절 | `inventory_out_of_stock` | `sale_option` | `exception_ids`(`supply_out_of_stock`, §19.28.1). 내 품절이 함께면 두 예외를 한 줄에 담는다 |
 | 재고 품절 / 안전재고 부족 / 재고 불일치 | `inventory_out_of_stock` / `inventory_low_stock` / `inventory_discrepancy` | `sale_option` | `exception_ids`(`stock_out`·`stock_low`·`stock_negative`, §19.28.1. migration은 T277-126) |
 | 재고 재확인 | `inventory_reconfirmation` | `sale_option` | 읽기에서 판정 |
+
+**공급처 품목명 할 일은 공급처와 판매 옵션의 짝마다 한 건이다(R321·R346).** 같은 옵션에서 두 공급처의 이름이 함께 빠지면 두 줄이다. 주문이 여럿이어도 짝이 같으면 한 줄이고 근거 예외를 모두 담는다.
+
+- **공급처를 읽는 길:** 할 일은 `read_snapshot_tasks.supplier_id`, 그 근거는 `exceptions.supplier_id`다. 이름을 저장할 때 `so_set_supplier_item_name(target_id, supplier_id, …)`에 그대로 넣는다. 지금 상품의 공급처나 이행의 공급처를 다시 읽지 않는다.
+- `exceptions.supplier_id`는 `template_required_missing`에만 있다. 서버가 넣고, 비우면 DB가 그 주문의 진행 중인 이행에서 채운다. 적은 뒤에는 바꿀 수 없다(23514). 예외의 `kind`를 `template_required_missing`으로 바꾸거나 거기서 다른 종류로 바꾸는 것도 23514다. 다른 종류로 만든 예외에는 그때의 공급처를 알 근거가 없기 때문이며, 필요하면 새 예외를 만든다. 칸 근거(`po_exclusion_template_columns`)를 넣을 때 두 공급처가 다르면 23514다.
+- 같은 원인에 열린 예외가 하나라는 규칙은 `template_required_missing`에서만 공급처까지 견준다(`exception_open_template`). 같은 주문이 앞 공급처에서 빠진 채 대체 공급처에서도 빠지면 두 건이다. 다른 종류는 `exception_open_cause` 그대로다.
+- 할 일에 공급처를 넣으면 근거 예외가 모두 그 공급처의 것이어야 한다(23514). 비우면 근거의 공급처가 하나일 때 DB가 채우고, 둘이 섞였으면 NULL로 둔다. 이 열을 모르는 서버가 두 공급처를 한 줄에 합쳐 넣어도 홈 저장이 실패하지 않게 한 것이다. 그 줄은 어느 공급처의 이름을 물을지 모르므로, 새 서버는 짝마다 나눠 넣는다.
+- 앞 공급처의 할 일을 언제 닫는지는 서버가 정한다(T277-203).
 
 판매 줄이 없는 직접 주문은 상품 줄의 "주문 추가"처럼 옵션을 먼저 고른 주문이다. 옵션에 SKU 등이 빠져 있으면 발주대기로 가지 못하고 매칭 필요로 남는다(BR-019 "묶음 상품의 낱개 수량"). 이때 "상품 매칭 필요" 예외가 근거이고 긴급과 기한도 그 예외에서 온다. `derived_on_read`로 넣지 않는다. 판매 줄도 옵션도 없는 매칭 필요 주문은 담을 대상이 없다. TRN-ORD-02대로 접수가 판매 줄을 만들어야 하며, 만들지 않은 주문이 있으면 서버는 `partial`로 둔다.
 
@@ -5109,12 +5201,14 @@ WITH target AS (
   LEFT JOIN mapping_rules r ON r.seller_id = i.seller_id AND r.listing_id = i.listing_id AND r.retired_at IS NULL
   WHERE f.seller_id = :seller AND f.state = '매칭필요' AND f.ended_at IS NULL
   UNION
-  -- 공급처 품목명이 빠진 양식 필수 칸 비어 있음이 열린 옵션
+  -- 지금 공급처의 품목명이 빠진 양식 필수 칸 비어 있음이 열린 옵션
   SELECT i.sale_option_id
   FROM exceptions e
   JOIN po_exclusion_template_columns c ON c.seller_id = e.seller_id AND c.exception_id = e.id
   JOIN supplier_template_versions v ON v.seller_id = c.seller_id AND v.id = c.template_version_id
   JOIN order_items i ON i.seller_id = e.seller_id AND i.id = e.cause_id
+  -- 대체 공급처나 옛 공급처에서 빠진 이름은 이 옵션의 준비와 다른 일이다
+  JOIN target t ON t.option_id = i.sale_option_id AND t.supplier_id = c.supplier_id
   CROSS JOIN LATERAL jsonb_array_elements(v.column_specs) x
   WHERE e.seller_id = :seller AND e.kind = 'template_required_missing' AND e.cause_domain = 'order_item'
     AND e.state NOT IN ('해결됨', '자동해소됨')
@@ -5123,10 +5217,9 @@ WITH target AS (
 SELECT t.option_id, t.product_id,
        NOT EXISTS (SELECT 1 FROM option_components c
                    WHERE c.seller_id = :seller AND c.sale_option_id = t.option_id) AS sku_missing,
-       t.supplier_id IS NULL OR EXISTS (
-         SELECT 1 FROM option_components c JOIN skus k ON k.seller_id = c.seller_id AND k.id = c.sku_id
-         WHERE c.seller_id = :seller AND c.sale_option_id = t.option_id
-           AND k.supplier_id IS NOT NULL AND k.supplier_id <> t.supplier_id) AS supplier_missing,
+       t.supplier_id IS NULL OR (
+         SELECT count(DISTINCT k.supplier_id) FROM option_components c JOIN skus k ON k.seller_id = c.seller_id AND k.id = c.sku_id
+         WHERE c.seller_id = :seller AND c.sale_option_id = t.option_id) > 1 AS supplier_missing,
        NOT EXISTS (SELECT 1 FROM product_schedules s
                    JOIN schedule_slots q ON q.seller_id = s.seller_id AND q.schedule_id = s.id
                    WHERE s.seller_id = :seller AND s.id = t.schedule_id AND s.enabled) AS schedule_missing,
@@ -5147,7 +5240,8 @@ FROM target t
 - **매칭 필요가 가리키는 옵션:** 판매 줄이 있는 주문은 그 줄의 활성 규칙이 가리키는 옵션이다. 재확인할 줄도 활성 규칙이 남아 있으면 그 옵션을 뺀다. 연결을 해제한 주문은 어느 옵션인지 모르므로 아무 옵션도 빼지 않는다(TRN-MAP-07). 주문에 남은 옛 `sale_option_id`는 보지 않는다. 판매 줄이 없는 직접 주문만 주문의 `sale_option_id`를 쓴다.
 - **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`를 보지 않는다. 다른 할 일로 센 옵션도 준비된 것은 아니다.
 - 공급처 품목명은 그 공급처의 현재 양식에서 필수 칸일 때만 본다. 양식이 없거나 필수가 아니면 빠진 것이 아니다.
-- 세트의 구성 SKU 공급처가 옵션의 공급처와 다르면 공급처가 빠진 것으로 본다. SKU의 공급처가 NULL이면 다르다고 보지 않는다. 발주 생성 함수와 같은 기준이다.
+- 세트의 구성 SKU 공급처가 서로 다르면 공급처가 빠진 것으로 본다. 서로 같으면 옵션의 공급처와 달라도 빠진 것이 아니다. SKU의 공급처가 NULL이면 견주지 않는다. 양식을 저장하는 함수와 같은 기준이다(§16.2).
+- 대체 공급처나 옛 공급처의 품목명 할 일이 열려 있어도 옵션을 "발주 준비 안 됨"에서 빼지 않는다. 그 이름을 적어도 지금 공급처의 이름은 여전히 비어 있기 때문이다.
 - 사업자명은 세지 않는다(§20.5).
 - SCR-01은 공급 상품 연결 해제가 열린 옵션도 뺀다. 그 원인을 담을 표가 아직 없어 위 SQL에는 없다. §19.7 저장 migration(작업 미배정)이 `counted_elsewhere`에 한 갈래를 더한다.
 
@@ -5203,7 +5297,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 
 ### 22.9 적용 순서와 되돌리기
 
-1. migration을 적용한다. 옛 서버는 새 열을 모른 채 그대로 읽고 쓴다. 두 표에 짧은 ACCESS EXCLUSIVE 잠금이 걸리고 CHECK 확인으로 할 일 표를 한 번 읽는다. `lock_timeout`은 5초다.
+1. migration을 적용한다. 옛 서버는 새 열을 모른 채 그대로 읽고 쓴다. 품목명 할 일의 공급처(T277-205)도 같다. 옛 서버가 `supplier_id` 없이 넣은 행은 그대로 저장된다. 두 표에 짧은 ACCESS EXCLUSIVE 잠금이 걸리고 CHECK 확인으로 할 일 표를 한 번 읽는다. `lock_timeout`은 5초다.
 2. 웹이 새 대상 종류와 `taskKind`를 받아들이게 배포한다(T277-132 홈 표시줄 실제 조회).
 3. 새 종류를 **읽을 수 있는** 서버를 모두 배포한다. 옛 서버가 새 종류가 든 snapshot을 읽으면 `/home/summary`, `/home/tasks`, `/home/dispatches`는 503을 낸다. `/products?homeFilter=remaining_todos`는 200으로 답하면서 새 할 일의 상품을 섞는다. `homeFilter=urgent`도 새 할 일이 긴급이면 같다. 그 조회는 할 일의 긴급 여부와 `product_ids`만 보고 종류는 보지 않는다.
 4. 그 뒤에 서버가 새 종류를 만들기 시작한다.
@@ -5270,7 +5364,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 같은 차수·상품주문의 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열
@@ -6037,16 +6131,22 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 - **전송중을 CHECK로 막은 까닭.** INSERT와 UPDATE의 모든 길을 한 줄이 덮고, 뒤의 작업이 trigger 함수를 통째로 바꿔도 남고, 이미 어긋난 행이 있으면 적용이 멈춘다. trigger 안에 넣는 안은 이 셋이 없어 버렸다. 상태와 `frozen_at`은 한 UPDATE로 쓰거나 `frozen_at`을 먼저 쓴다. CHECK는 미룰 수 없으므로 상태를 먼저 쓰고 뒤에 채우는 순서는 같은 transaction이어도 거부된다. 채운 `frozen_at`은 `so_snapshot_immutable`이 비우지도 바꾸지도 못하게 한다.
 - **떠나는 차수를 `so_freeze_guard`에서 보지 않은 까닭.** 그 함수는 BEFORE라 상품주문보다 먼저 옛 차수를 잠그게 된다. 지금 자리는 `z_mutation_propagate`가 두 차수를 이미 잠근 뒤다.
 - **닫기는 commit 때의 모습으로 본다.** 같은 transaction 안에서는 닫고 나서 옮겨 나가도 된다. 닫은 뒤에 넣는 것은 바로 거부된다. 앱이 `SET CONSTRAINTS handoff_left_empty IMMEDIATE`로 검사를 당기면 사건을 쓰는 순간에 본다. 그래서 함수는 차수가 이미 `취소됨`인지부터 본다. 이 조건이 없으면 사건, 줄과 배정, 상태의 차례로 써서 주문이 남은 취소된 차수를 저장할 수 있다. 검사를 당길 때는 비우기, 상태, 사건의 차례로 쓴다. 미룰 때는 상태와 사건의 차례를 가리지 않는다.
+- **옛 제외가 남은 채 돌아온 주문.** T277-205부터 남은 줄로 센다. 그래서 위 닫기는 "남은 발주 줄이 있는 차수는 취소할 수 없음"으로 거부된다. 그 앞의 판은 이 줄을 세지 않아 배정 검사가 대신 막았고, 배정이 없으면 줄이 남은 채 닫혔다. 그렇게 닫힌 차수는 아래 조회의 `open_line`에 나온다.
 - **배정을 따로 세는 까닭.** 확정할 때 제외한 주문은 남은 줄이 아니지만 배정은 남아 있다. 그대로 닫으면 그 주문은 다음 차수에 넣을 때 `23505`(`po_assignments_pkey`)가 난다.
 - **그대로인 것.** 줄 종료, 아래 방법의 이월, 취소된 차수에서 옮겨 나가기, 확정 전 차수 사이의 옮기기, TRN-PO-15·34·35·36의 조건, 5년 기록 파기.
 
 **주문을 다른 차수로 옮기는 방법은 하나다.** 확정했든 취소됐든 같고, 확정할 때 제외한 주문도 같다. 한 transaction에서 이 차례로 쓴다.
 
-1. 옛 줄을 끝낸다(`po_lines.ended_at`). 이미 끝난 줄은 그대로 둔다.
-2. 배정을 푼다(`so_release_ended_assignment`).
-3. 새 차수에 줄과 배정을 넣는다.
+1. `so_lock_mutation_roots`로 공급처(옛 곳과 새 곳) → 상품 → 옵션 → 상품주문 → 두 차수를 먼저 잠그고 다시 읽는다. §23.7의 순서에 상품과 옵션이 더 든 것이다. 양식 저장과 품목명 저장이 이 둘도 잠근다.
+2. 옛 줄을 끝낸다(`po_lines.ended_at`). 이미 끝난 줄은 그대로 둔다. 떠나는 차수에 제외 기록을 남기는 전이(TRN-ORD-35 등)면 여기서 적는다. 확정한 차수에는 적지 않는다(§23.1, 자체 출고는 DB가 거부한다).
+3. 배정을 푼다(`so_release_ended_assignment`). 배정이 없던 줄이면 건너뛴다. 그대로 부르면 23514("끝난 줄의 배정 없음")다.
+4. 공급처가 바뀌면 이행의 공급처(`fulfillment_runs.supplier_id`)를 바꾼다. 대체 공급처는 TRN-ORD-18이 이 일을 함께 한다. 이 자리여야 끝나지 않은 줄의 공급처와 이행의 공급처가 어긋나는 때가 없다.
+5. 새 차수에 줄과 배정을 넣는다. 줄의 공급처는 새 차수의 공급처다.
+6. 새 차수에서 뺄 주문이면 제외 기록을 새 줄 뒤에 적는다. 줄이 먼저 없으면 23514("제외할 발주 줄이 먼저 있어야 함")다. 떠난 차수의 제외 기록은 옛 줄의 것이라 고치지도 옮기지도 않는다(§16.2).
 
-줄과 배정의 `batch_id`를 함께 UPDATE하는 방법은 쓰지 않는다. 확정한 차수에서는 줄의 UPDATE가 위 표의 23514로 거부된다. 확정하지 않은 차수에서는 저장되지만, 확정 여부에 따라 방법을 가르지 않도록 서버는 위 방법만 쓴다. UPDATE로 옮길 수 있는 것은 배정뿐이다(새 차수에 새 줄을 넣고 배정이 그 줄을 가리키게 함). 이때 옛 줄을 끝내지 않으면 옛 차수에 남은 줄로 세므로 이것도 서버는 쓰지 않는다. 자체 출고 차수의 배정과 줄 종료에는 §24.4의 조건이 더 걸린다.
+1과 4의 자리는 DB가 강제하지 않는다. 1을 빠뜨리면 양식 저장이나 닫기와 교착(`40P01`)할 수 있고, 4를 빠뜨리면 줄은 저장되지만 새 차수의 양식 저장이 23514("생성 행의 이행 공급처 불일치")로 거부된다.
+
+줄과 배정의 `batch_id`를 함께 UPDATE하는 방법은 쓰지 않는다. 확정한 차수에서는 줄의 UPDATE가 위 표의 23514로 거부된다. 확정하지 않은 차수에서도 제외 기록이 있는 줄은 commit에서 23503(`po_exclusions_line`)으로 거부된다. UPDATE 문장은 통과하고 commit에서야 실패한다. 제외가 없는 줄은 저장되지만, 확정과 제외 여부에 따라 방법을 가르지 않도록 서버는 위 방법만 쓴다. 위 방법은 제외한 줄도 옮긴다. UPDATE로 옮길 수 있는 것은 배정뿐이다(새 차수에 새 줄을 넣고 배정이 그 줄을 가리키게 함). 이때 옛 줄을 끝내지 않으면 옛 차수에 남은 줄로 세므로 이것도 서버는 쓰지 않는다. 자체 출고 차수의 배정과 줄 종료에는 §24.4의 조건이 더 걸린다.
 
 **DB가 막지 않는 것**
 
@@ -6054,8 +6154,10 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 | --- | --- |
 | TRN-PO-15로 닫을 때 남은 줄과 배정 | 저장된다. DB로 막지 않기로 했다. 재확인에서 보낼 주문이 0건인 차수라, 보류되거나 필수 칸이 빈 주문이 남는 것이 정상이다(SCN-PO-18). 배정은 서버가 닫을 때나 보류를 풀 때 위 방법으로 옮긴다. 새로 넣는 것은 막힌다 |
 | TRN-PO-35·36으로 닫을 때 배정만 남음(제외한 주문, 끝난 줄) | 저장된다. 남은 줄만 본다. 서버가 배정도 함께 옮기거나 푼다. 두 전이의 배정 0건 검사는 **T277-206**이 넣는다. 지금 저장되는 것은 DF05가 고정하므로 그때 기대값을 바꾼다 |
-| 취소된 차수의 끝난 줄을 되살리기(`ended_at`을 비움), 제외 기록을 되돌리기·지우기·옮기기 | 외부 차수는 저장되고 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄의 고정은 T277-194다 |
+| 취소된 차수의 끝난 줄을 되살리기(`ended_at`을 비움), 제외 기록을 되돌리기(`override_by`) | 외부 차수는 저장되고 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄의 고정은 T277-194다 |
 | 양식 고정본이 있는 차수의 줄 옮기기 | 이 판 전부터 `batch_template_line_snapshots`의 FK가 23503으로 막는다. 이 판은 고정본이 없는 차수까지 막는다 |
+
+제외 기록만 지우거나 다른 차수로 옮기는 것은 저장되지 않는다. 앱 역할에는 `po_exclusions`의 DELETE 권한이 없다(42501). `batch_id`를 바꾸면 그 차수에 그 줄이 없어 commit에서 23503(`po_exclusions_line`)이고, `line_id`까지 바꾸면 23514("제외한 줄 변경 금지")다. 옮기기는 T277-205 앞의 판에서는 저장됐다. 확정하지 않은 차수에서 줄, 배정, 제외의 `batch_id`를 한 transaction에서 모두 바꾸면 저장되지만 서버는 쓰지 않는다. 줄이 없던 옛 행(`line_id`가 NULL)은 FK가 보지 않지만 아무 줄도 빼지 않는다.
 
 **적용 순서와 잠금**
 

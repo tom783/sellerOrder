@@ -107,6 +107,10 @@
     {
       "file": "20261224090000_dispatch_freeze_guard.sql",
       "sha256": "715563fbbf052b7f3a78b5fa987f8c61ead13ae7caf49cb486191821ac6bab29"
+    },
+    {
+      "file": "20261224100000_template_supplier.sql",
+      "sha256": "b5bc4e052d2cd6dcc0fff387ddce9bb5bd9ae06d5d7ca7565229207ece515720"
     }
   ],
   "schema": [
@@ -2216,6 +2220,14 @@
     },
     {
       "proname": "so_event_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_exception_supplier",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

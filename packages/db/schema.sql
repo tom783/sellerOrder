@@ -755,7 +755,7 @@ CREATE FUNCTION public.so_batch_answer_counts(p_seller uuid, p_batch uuid, OUT w
  FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id JOIN public.fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id
  WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.ended_at IS NULL
   AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
-   ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END
+   ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END
 $$;
 
 
@@ -1169,16 +1169,16 @@ CREATE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expecte
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE b public.purchase_orders; t public.supplier_template_versions; sid uuid:=public.so_seller_id(); result uuid;
- root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; component_count integer;
+ root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; component_count integer; sku_suppliers integer;
 BEGIN
  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=sid AND id=p_batch;
  IF b.id IS NULL THEN RAISE EXCEPTION '차수 범위 밖' USING ERRCODE='42501'; END IF;
  SELECT array_agg(tbl ORDER BY rank,id),array_agg(id ORDER BY rank,id) INTO root_tables,root_ids FROM (
   SELECT DISTINCT tbl,id,public.so_mutation_rank(tbl) rank FROM (
    SELECT 'suppliers'::text tbl,b.supplier_id id UNION SELECT 'purchase_orders',b.id
-   UNION SELECT 'order_items',order_item_id FROM public.po_lines WHERE seller_id=sid AND batch_id=b.id
-   UNION SELECT 'sale_options',i.sale_option_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id WHERE l.seller_id=sid AND l.batch_id=b.id AND i.sale_option_id IS NOT NULL
-   UNION SELECT 'products',o.product_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id WHERE l.seller_id=sid AND l.batch_id=b.id) q) r;
+   UNION SELECT 'order_items',order_item_id FROM public.po_lines WHERE seller_id=sid AND batch_id=b.id AND ended_at IS NULL
+   UNION SELECT 'sale_options',i.sale_option_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id WHERE l.seller_id=sid AND l.batch_id=b.id AND l.ended_at IS NULL AND i.sale_option_id IS NOT NULL
+   UNION SELECT 'products',o.product_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id WHERE l.seller_id=sid AND l.batch_id=b.id AND l.ended_at IS NULL) q) r;
  PERFORM public.so_lock_mutation_roots(root_tables,root_ids);
  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=sid AND id=p_batch;
  IF b.mutation_revision IS DISTINCT FROM p_expected OR b.frozen_at IS NOT NULL THEN RAISE EXCEPTION '차수 생성 전제 판 충돌/동결됨' USING ERRCODE='40001'; END IF;
@@ -1186,9 +1186,9 @@ BEGIN
  SELECT array_agg(tbl ORDER BY rank,id),array_agg(id ORDER BY rank,id) INTO check_tables,check_ids FROM (
   SELECT DISTINCT tbl,id,public.so_mutation_rank(tbl) rank FROM (
    SELECT 'suppliers'::text tbl,b.supplier_id id UNION SELECT 'purchase_orders',b.id
-   UNION SELECT 'order_items',order_item_id FROM public.po_lines WHERE seller_id=sid AND batch_id=b.id
-   UNION SELECT 'sale_options',i.sale_option_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id WHERE l.seller_id=sid AND l.batch_id=b.id AND i.sale_option_id IS NOT NULL
-   UNION SELECT 'products',o.product_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id WHERE l.seller_id=sid AND l.batch_id=b.id) q) r;
+   UNION SELECT 'order_items',order_item_id FROM public.po_lines WHERE seller_id=sid AND batch_id=b.id AND ended_at IS NULL
+   UNION SELECT 'sale_options',i.sale_option_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id WHERE l.seller_id=sid AND l.batch_id=b.id AND l.ended_at IS NULL AND i.sale_option_id IS NOT NULL
+   UNION SELECT 'products',o.product_id FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id WHERE l.seller_id=sid AND l.batch_id=b.id AND l.ended_at IS NULL) q) r;
  IF (root_tables,root_ids) IS DISTINCT FROM (check_tables,check_ids) THEN RAISE EXCEPTION '생성 root 집합 변경' USING ERRCODE='40001'; END IF;
  SELECT v.* INTO t FROM public.suppliers s JOIN public.supplier_template_versions v ON v.seller_id=s.seller_id AND v.id=s.current_template_version_id WHERE s.seller_id=sid AND s.id=b.supplier_id;
  IF t.id IS NOT NULL THEN
@@ -1196,16 +1196,18 @@ BEGIN
  END IF;
  INSERT INTO public.batch_template_snapshots(seller_id,batch_id,supplier_id,batch_revision,template_version_id,template_revision,rule_format_version,batch_date)
  VALUES(sid,b.id,b.supplier_id,b.mutation_revision,t.id,t.revision,t.rule_format_version,(b.scheduled_at AT TIME ZONE 'Asia/Seoul')::date) RETURNING id INTO result;
- FOR line_fact IN SELECT x.id line_id,x.order_item_id,i.sale_option_id,i.quantity,o.mutation_revision,n.item_name,coalesce(o.supplier_override_id,p.default_supplier_id) effective_supplier
+ FOR line_fact IN SELECT x.id line_id,x.order_item_id,i.sale_option_id,i.quantity,o.mutation_revision,n.item_name,x.supplier_id line_supplier,f.supplier_id run_supplier
  FROM public.po_lines x JOIN public.order_items i ON i.seller_id=x.seller_id AND i.id=x.order_item_id
- LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id LEFT JOIN public.products p ON p.seller_id=o.seller_id AND p.id=o.product_id
+ JOIN public.fulfillment_runs f ON f.seller_id=x.seller_id AND f.id=x.fulfillment_id
+ LEFT JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
  LEFT JOIN public.sale_option_supplier_items n ON n.seller_id=o.seller_id AND n.sale_option_id=o.id AND n.supplier_id=b.supplier_id
- WHERE x.seller_id=sid AND x.batch_id=b.id AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) ORDER BY x.id LOOP
-  SELECT count(*)::integer,max(c.units)::numeric INTO component_count,units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
+ WHERE x.seller_id=sid AND x.batch_id=b.id AND x.ended_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND e.line_id=x.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) ORDER BY x.id LOOP
+  SELECT count(*)::integer,max(c.units)::numeric,count(DISTINCT k.supplier_id)::integer INTO component_count,units,sku_suppliers FROM public.option_components c LEFT JOIN public.skus k ON k.seller_id=c.seller_id AND k.id=c.sku_id WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
   IF component_count=0 THEN RAISE EXCEPTION '구성 없는 주문은 MAPPING_INCOMPLETE로 먼저 제외 필요' USING ERRCODE='23514'; END IF;
-  IF line_fact.effective_supplier IS DISTINCT FROM b.supplier_id THEN RAISE EXCEPTION '생성 행의 유효 공급처 불일치' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT 1 FROM public.option_components c JOIN public.skus k ON k.seller_id=c.seller_id AND k.id=c.sku_id
-   WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id AND k.supplier_id IS NOT NULL AND k.supplier_id<>b.supplier_id) THEN
+  -- 어느 공급처에 보낼지는 이행이 정한다. 상품·옵션의 공급처는 다음 주문의 기본값이라 여기서 견주지 않는다(DB.md §16.2).
+  IF line_fact.line_supplier IS DISTINCT FROM b.supplier_id OR line_fact.run_supplier IS DISTINCT FROM b.supplier_id THEN RAISE EXCEPTION '생성 행의 이행 공급처 불일치' USING ERRCODE='23514'; END IF;
+  -- SKU의 공급처가 차수와 달라도 서로 같으면 한 곳에 함께 보낼 수 있다. 비어 있는 SKU는 견주지 않는다. 구성끼리 갈렸을 때만 막는다.
+  IF sku_suppliers>1 THEN
    RAISE EXCEPTION '구성 SKU의 다른 공급처로 분할 발주 불가' USING ERRCODE='23514'; END IF;
   IF need_name AND line_fact.item_name IS NULL THEN RAISE EXCEPTION '양식 필수 공급처 품목명 누락: 먼저 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
   units:=NULL;
@@ -1325,6 +1327,28 @@ BEGIN
   END IF;
   RETURN NULL;
 END $_$;
+
+
+--
+-- Name: so_exception_supplier(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_exception_supplier() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF NEW.supplier_id IS DISTINCT FROM OLD.supplier_id THEN RAISE EXCEPTION '예외의 공급처 변경 금지' USING ERRCODE='23514'; END IF;
+  -- 다른 종류로 만든 예외에는 그때의 공급처를 알 근거가 없다. 채워 넣지 않고 막는다.
+  IF NEW.kind IS DISTINCT FROM OLD.kind AND 'template_required_missing' IN (OLD.kind,NEW.kind) THEN RAISE EXCEPTION '양식 누락 예외의 종류 변경 금지' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+ END IF;
+ -- 이 열을 모르는 서버가 비워 두면 그 주문의 진행 중인 이행에서 읽는다.
+ IF NEW.kind='template_required_missing' AND NEW.supplier_id IS NULL AND NEW.cause_domain='order_item' THEN
+  SELECT f.supplier_id INTO NEW.supplier_id FROM public.fulfillment_runs f WHERE f.seller_id=NEW.seller_id AND f.order_item_id=NEW.cause_id AND f.ended_at IS NULL;
+ END IF;
+ RETURN NEW;
+END $$;
 
 
 --
@@ -1852,7 +1876,7 @@ CREATE FUNCTION public.so_handoff_open_items(p_seller uuid, p_batch uuid) RETURN
  SELECT coalesce(array_agg(DISTINCT l.order_item_id ORDER BY l.order_item_id),'{}') FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
   WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.ended_at IS NULL
    AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
-    ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END
+    ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END
 $$;
 
 
@@ -3246,7 +3270,7 @@ CREATE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
     AS $_$
-DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
+DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; causes uuid[]; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
  IF TG_OP='UPDATE' THEN
   IF TG_TABLE_NAME='read_snapshot_tokens' THEN
   IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NOT DISTINCT FROM OLD.snapshot_id AND NEW.after_position IS NULL
@@ -3338,7 +3362,7 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
      IF EXISTS(SELECT 1 FROM public.po_lines x JOIN public.order_items i ON i.seller_id=x.seller_id AND i.id=x.order_item_id JOIN public.sale_options o ON o.seller_id=i.seller_id AND o.id=i.sale_option_id
        WHERE x.seller_id=NEW.seller_id AND x.batch_id=NEW.target_id AND x.ended_at IS NULL AND NOT o.product_id=ANY(NEW.product_ids)
         AND CASE WHEN b.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=x.seller_id AND t.snapshot_id=b.template_snapshot_id AND t.line_id=x.id)
-         ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) END) THEN RAISE EXCEPTION '보낼 발주에 든 상품 누락' USING ERRCODE='23514'; END IF;
+         ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=x.seller_id AND e.batch_id=x.batch_id AND e.order_item_id=x.order_item_id AND e.line_id=x.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) END) THEN RAISE EXCEPTION '보낼 발주에 든 상품 누락' USING ERRCODE='23514'; END IF;
     END IF;
    END IF;
    IF NEW.target_kind='sale_option' THEN
@@ -3373,6 +3397,13 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    IF NEW.target_kind='collection_scope' AND ex.kind<>'collection_delayed' THEN RAISE EXCEPTION '수집 지연의 읽기 원천 필요' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='operation_scope' AND (ex.cause_domain<>'job' OR NOT ex.cause_id=ANY(NEW.job_ids)) THEN RAISE EXCEPTION '예외에 결박된 작업 원천 필요' USING ERRCODE='23514'; END IF;
   END LOOP;
+  -- 품목명 할 일은 공급처와 판매 옵션의 짝마다 한 줄이다. 공급처는 근거 예외에서 읽는다(DB.md §22.4).
+  -- 이 열을 모르는 서버가 비워 두면 근거의 공급처가 하나일 때만 채운다. 여럿을 한 줄에 합친 옛 모양은 비워 둔 채 받는다.
+  IF NEW.action_key='supplier_item_name_missing' AND NEW.target_kind='sale_option' THEN
+   SELECT array_agg(DISTINCT x.supplier_id) INTO causes FROM public.exceptions x WHERE x.seller_id=NEW.seller_id AND x.id=ANY(NEW.exception_ids);
+   IF NEW.supplier_id IS NULL THEN IF cardinality(causes)=1 THEN NEW.supplier_id:=causes[1]; END IF;
+   ELSIF causes IS DISTINCT FROM ARRAY[NEW.supplier_id] THEN RAISE EXCEPTION '품목명 할 일의 공급처와 예외 근거 불일치' USING ERRCODE='23514'; END IF;
+  END IF;
   IF NEW.target_kind='operation_scope' AND (cardinality(NEW.job_ids)=0 OR EXISTS(SELECT 1 FROM public.jobs j WHERE j.seller_id=NEW.seller_id AND j.id=ANY(NEW.job_ids) AND (j.connection_id IS DISTINCT FROM NEW.target_id OR j.kind IS DISTINCT FROM NEW.operation_kind))) THEN RAISE EXCEPTION '현재 작업 종류/연결 원천 필요' USING ERRCODE='23514'; END IF;
  ELSIF TG_TABLE_NAME='read_snapshot_dispatches' THEN
   SELECT * INTO STRICT b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
@@ -3934,7 +3965,7 @@ CREATE FUNCTION public.so_self_line_kept(p_seller uuid, p_line uuid) RETURNS boo
  SELECT EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
   WHERE l.seller_id=p_seller AND l.id=p_line AND (l.ended_at IS NULL OR p.frozen_at IS NULL OR l.ended_at>p.frozen_at)
    AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
-    ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END)
+    ELSE NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) END)
 $$;
 
 
@@ -4089,8 +4120,7 @@ DECLARE o public.sale_options; pid uuid; actor uuid; BEGIN
  PERFORM public.so_lock_mutation_roots(ARRAY['suppliers','products','sale_options'],ARRAY[p_supplier,pid,p_option]);
  SELECT * INTO o FROM public.sale_options WHERE seller_id=public.so_seller_id() AND id=p_option;
  IF o.product_id IS DISTINCT FROM pid OR o.mutation_revision IS DISTINCT FROM p_expected THEN RAISE EXCEPTION '품목명 저장 전제 판 충돌' USING ERRCODE='40001'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=o.seller_id AND p.id=o.product_id AND coalesce(o.supplier_override_id,p.default_supplier_id)=p_supplier)
- THEN RAISE EXCEPTION '판매 옵션의 현재 유효 공급처 아님' USING ERRCODE='23514'; END IF;
+ -- 품목명은 공급처와 판매 옵션의 짝이다. 지금 상품의 공급처가 아니어도 적는다(대체 공급처, 바꾸기 전 공급처. DB.md §16.1).
  IF p_name IS NULL THEN DELETE FROM public.sale_option_supplier_items WHERE seller_id=o.seller_id AND sale_option_id=o.id AND supplier_id=p_supplier;
  ELSE INSERT INTO public.sale_option_supplier_items(seller_id,sale_option_id,supplier_id,item_name,confirmed_by_user_id) VALUES(o.seller_id,o.id,p_supplier,p_name,actor)
  ON CONFLICT(seller_id,sale_option_id,supplier_id) DO UPDATE SET item_name=excluded.item_name,confirmed_by_user_id=excluded.confirmed_by_user_id,confirmed_at=clock_timestamp()
@@ -4491,6 +4521,8 @@ DECLARE c jsonb; BEGIN
  AND b.frozen_at IS NULL AND e.reason='양식 필수 칸 비어 있음' AND e.template_transaction_id=pg_current_xact_id();
  IF c IS NULL OR (c->>'required')::boolean IS DISTINCT FROM true OR c->>'binding' IN ('blank','delivery_memo') THEN
   RAISE EXCEPTION '양식 누락 사유의 같은 차수/판/필수 칸 근거 필요' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.exceptions x WHERE x.seller_id=NEW.seller_id AND x.id=NEW.exception_id AND x.kind='template_required_missing' AND x.supplier_id IS DISTINCT FROM NEW.supplier_id) THEN
+  RAISE EXCEPTION '양식 누락 예외의 공급처 불일치' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 
@@ -4505,11 +4537,21 @@ CREATE FUNCTION public.so_template_exclusion_identity() RETURNS trigger
     AS $$ BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE EXCEPTION '필수 칸 누락을 강제 포함할 수 없음' USING ERRCODE='23514'; END IF;
-  NEW.template_transaction_id:=CASE WHEN NEW.reason='양식 필수 칸 비어 있음' THEN pg_current_xact_id() ELSE NULL END; RETURN NEW;
+  NEW.template_transaction_id:=CASE WHEN NEW.reason='양식 필수 칸 비어 있음' THEN pg_current_xact_id() ELSE NULL END;
+  -- 제외는 주문이 아니라 그 차수의 줄 하나를 뺀다. 끝난 뒤 돌아온 줄은 새 줄이다(DB.md §16.2).
+  -- 줄을 고르는 동안 다른 transaction이 줄을 끝내지 못하게 상품주문을 먼저 잠근다. 뒤의 z_mutation_propagate가 처음 잡는 잠금과 같다.
+  IF NEW.line_id IS NULL THEN
+   PERFORM 1 FROM public.order_items WHERE seller_id=NEW.seller_id AND id=NEW.order_item_id FOR UPDATE;
+   SELECT l.id INTO NEW.line_id FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.order_item_id=NEW.order_item_id
+    ORDER BY l.ended_at DESC NULLS FIRST,l.created_at DESC,l.id DESC LIMIT 1;
+   IF NEW.line_id IS NULL THEN RAISE EXCEPTION '제외할 발주 줄이 먼저 있어야 함' USING ERRCODE='23514'; END IF;
+  END IF;
+  RETURN NEW;
  END IF;
  IF TG_OP='UPDATE' AND NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE EXCEPTION '필수 칸 누락을 강제 포함할 수 없음' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' AND (NEW.template_transaction_id IS DISTINCT FROM OLD.template_transaction_id OR (NEW.reason='양식 필수 칸 비어 있음' AND OLD.reason<>NEW.reason)) THEN
   RAISE EXCEPTION '양식 제외 최초 transaction/종류 변경 금지' USING ERRCODE='23514'; END IF;
+ IF TG_OP='UPDATE' AND NEW.line_id IS DISTINCT FROM OLD.line_id THEN RAISE EXCEPTION '제외한 줄 변경 금지' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.po_exclusion_template_columns WHERE seller_id=OLD.seller_id AND exclusion_id=OLD.id) AND
  (TG_OP='DELETE' OR (to_jsonb(NEW)-'override_by'-'override_at'-'updated_at') IS DISTINCT FROM (to_jsonb(OLD)-'override_by'-'override_at'-'updated_at')) THEN
   RAISE EXCEPTION '양식 제외 근거의 원 제외 사실 불변' USING ERRCODE='23514'; END IF;
@@ -4625,8 +4667,8 @@ CREATE FUNCTION public.so_template_snapshot_complete() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ BEGIN
- IF EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id
- AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) AND NOT EXISTS(
+ IF EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.ended_at IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음')) AND NOT EXISTS(
   SELECT 1 FROM public.batch_template_line_snapshots s WHERE s.seller_id=l.seller_id AND s.snapshot_id=NEW.id AND s.line_id=l.id))
  OR EXISTS(SELECT 1 FROM public.purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id
   AND b.mutation_revision<>NEW.batch_revision AND b.template_snapshot_id IS DISTINCT FROM NEW.id) THEN
@@ -5889,9 +5931,11 @@ CREATE TABLE public.exceptions (
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     state text NOT NULL,
     read_operation_kind text,
+    supplier_id uuid,
     CONSTRAINT collection_delayed_scope CHECK ((((kind = 'collection_delayed'::text) AND (read_operation_kind IS NOT NULL) AND (read_operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])) AND (cause_domain = 'connection'::text) AND (category = '연결·실행기'::text)) OR ((kind <> 'collection_delayed'::text) AND (read_operation_kind IS NULL)))),
     CONSTRAINT exceptions_check CHECK (((snoozed_until IS NULL) OR (snoozed_until < urgent_at))),
     CONSTRAINT exceptions_state_check CHECK ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text, '해결됨'::text, '자동해소됨'::text]))),
+    CONSTRAINT exceptions_supplier_scope CHECK (((supplier_id IS NULL) OR (kind = 'template_required_missing'::text))),
     CONSTRAINT exceptions_version_check CHECK ((version >= 0))
 );
 
@@ -6935,6 +6979,7 @@ CREATE TABLE public.po_exclusions (
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     template_transaction_id xid8,
+    line_id uuid,
     CONSTRAINT po_exclusions_check CHECK (((override_by IS NULL) = (override_at IS NULL)))
 );
 
@@ -7256,6 +7301,7 @@ CREATE TABLE public.read_snapshot_tasks (
     listing_external_product_id text,
     listing_product_name text,
     option_name text,
+    supplier_id uuid,
     CONSTRAINT read_snapshot_tasks_action_key_check CHECK ((action_key ~ '^[a-z][a-z0-9_.:-]{0,99}$'::text)),
     CONSTRAINT read_snapshot_tasks_catalog_target CHECK (((target_kind <> ALL (ARRAY['product'::text, 'sale_option'::text])) OR ((category = '발주·상품'::text) AND (cardinality(job_ids) = 0) AND ((target_kind = 'sale_option'::text) OR derived_on_read) AND ((NOT derived_on_read) OR ((NOT urgent) AND (due_at IS NULL)))))),
     CONSTRAINT read_snapshot_tasks_category_check CHECK ((category = ANY (ARRAY['발주·상품'::text, '송장'::text, '연결·실행기'::text, '클레임'::text]))),
@@ -7271,6 +7317,7 @@ CASE target_kind
 END),
     CONSTRAINT read_snapshot_tasks_position_check CHECK (("position" > 0)),
     CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unrelated'::text]))),
+    CONSTRAINT read_snapshot_tasks_supplier CHECK (((supplier_id IS NULL) OR ((action_key = 'supplier_item_name_missing'::text) AND (target_kind = 'sale_option'::text)))),
     CONSTRAINT read_snapshot_tasks_target_key_check CHECK ((octet_length(target_key) = 32)),
     CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text, 'product'::text, 'sale_option'::text])))
 );
@@ -9836,19 +9883,19 @@ ALTER TABLE ONLY public.po_exclusion_template_columns
 
 
 --
+-- Name: po_exclusions po_exclusions_line_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.po_exclusions
+    ADD CONSTRAINT po_exclusions_line_once UNIQUE NULLS NOT DISTINCT (seller_id, batch_id, order_item_id, line_id);
+
+
+--
 -- Name: po_exclusions po_exclusions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.po_exclusions
     ADD CONSTRAINT po_exclusions_pkey PRIMARY KEY (id);
-
-
---
--- Name: po_exclusions po_exclusions_seller_id_batch_id_order_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.po_exclusions
-    ADD CONSTRAINT po_exclusions_seller_id_batch_id_order_item_id_key UNIQUE (seller_id, batch_id, order_item_id);
 
 
 --
@@ -10188,14 +10235,6 @@ ALTER TABLE ONLY public.read_snapshot_tasks
 
 
 --
--- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_action_key_target_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_tasks
-    ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_action_key_target_key UNIQUE (seller_id, snapshot_id, action_key, target_kind, target_key);
-
-
---
 -- Name: read_snapshot_tasks read_snapshot_tasks_seller_id_snapshot_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10209,6 +10248,14 @@ ALTER TABLE ONLY public.read_snapshot_tasks
 
 ALTER TABLE ONLY public.read_snapshot_tasks
     ADD CONSTRAINT read_snapshot_tasks_seller_id_snapshot_id_position_key UNIQUE (seller_id, snapshot_id, "position");
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_tasks_target_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_tasks_target_once UNIQUE NULLS NOT DISTINCT (seller_id, snapshot_id, action_key, target_kind, target_key, supplier_id);
 
 
 --
@@ -11129,7 +11176,21 @@ CREATE INDEX exception_job_evidence_seller_id_idx ON public.exception_job_eviden
 -- Name: exception_open_cause; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX exception_open_cause ON public.exceptions USING btree (seller_id, kind, cause_domain, cause_id) WHERE ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text])) AND (kind <> 'collection_delayed'::text));
+CREATE UNIQUE INDEX exception_open_cause ON public.exceptions USING btree (seller_id, kind, cause_domain, cause_id) WHERE ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text])) AND (kind <> 'collection_delayed'::text) AND (kind <> 'template_required_missing'::text));
+
+
+--
+-- Name: exception_open_template; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX exception_open_template ON public.exceptions USING btree (seller_id, cause_domain, cause_id, supplier_id) NULLS NOT DISTINCT WHERE ((state = ANY (ARRAY['열림'::text, '긴급'::text, '담당중'::text, '미룸'::text])) AND (kind = 'template_required_missing'::text));
+
+
+--
+-- Name: exceptions_by_supplier; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exceptions_by_supplier ON public.exceptions USING btree (seller_id, supplier_id) WHERE (supplier_id IS NOT NULL);
 
 
 --
@@ -13590,6 +13651,13 @@ CREATE TRIGGER exception_state BEFORE UPDATE ON public.exceptions FOR EACH ROW E
 
 
 --
+-- Name: exceptions exception_supplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER exception_supplier BEFORE INSERT OR UPDATE OF kind, supplier_id ON public.exceptions FOR EACH ROW EXECUTE FUNCTION public.so_exception_supplier();
+
+
+--
 -- Name: exceptions exceptions_relations; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -15114,6 +15182,14 @@ ALTER TABLE ONLY public.exception_job_evidence
 
 ALTER TABLE ONLY public.exception_job_evidence
     ADD CONSTRAINT exception_job_evidence_seller_id_state_event_id_fkey FOREIGN KEY (seller_id, state_event_id) REFERENCES public.state_events(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: exceptions exceptions_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exceptions
+    ADD CONSTRAINT exceptions_supplier FOREIGN KEY (seller_id, supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -17909,6 +17985,14 @@ ALTER TABLE ONLY public.po_exclusion_template_columns
 
 
 --
+-- Name: po_exclusions po_exclusions_line; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.po_exclusions
+    ADD CONSTRAINT po_exclusions_line FOREIGN KEY (seller_id, batch_id, order_item_id, line_id) REFERENCES public.po_lines(seller_id, batch_id, order_item_id, id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: batch_preview_assets preview_template_snapshot; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20656,4 +20740,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224075000'),
     ('20261224075100'),
     ('20261224080000'),
-    ('20261224090000');
+    ('20261224090000'),
+    ('20261224100000');

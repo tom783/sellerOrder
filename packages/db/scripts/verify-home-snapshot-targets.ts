@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
-import { columns, fixture, name, publish, requiredExclusion, templateContext } from "./supplier-template-test.ts";
+import { columns, components, fixture, name, publish, requiredExclusion, templateContext } from "./supplier-template-test.ts";
 
 // T277-125 홈 할 일의 상품·판매 옵션 대상, 판매 중 고정, 나머지 N(DB.md §22). 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -318,7 +318,9 @@ try {
   assert.equal((await trial("UPDATE product_schedules SET enabled=false WHERE id=$1", [schedule]))[2], true);
   assert.equal((await trial("DELETE FROM option_components WHERE sale_option_id=$1", [a.option]))[0], true);
   assert.equal((await trial("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [a.product]))[1], true);
-  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], true);
+  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], false, "SKU끼리 같으면 옵션의 공급처와 달라도 됨");
+  await db.query("SAVEPOINT split"); await components(db, a, 2); assert.equal((await check())[1], false);
+  assert.equal((await trial("UPDATE skus SET supplier_id=$1 WHERE id=$2", [a.secondSupplier, a.sku]))[1], true, "구성끼리 갈린 세트"); await db.query("ROLLBACK TO SAVEPOINT split");
   assert.equal((await trial("UPDATE skus SET supplier_id=NULL WHERE id=$1", [a.sku]))[1], false);
   await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.position === 4 }))); assert.equal((await check())[3], false, "필수가 아닌 품목명");
   const version = await publish(db, a.supplier, undefined, columns().map(c => ({ ...c, required: c.required || c.position === 3 }))); assert.equal((await check())[3], true, "필수 품목명");

@@ -31,7 +31,8 @@ class ScopeTest(unittest.TestCase):
         for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]),
-                                 expected(contract=True, db_verify=path == 'docs/contracts/DB.md'))
+                                 expected(contract=True, db_verify=path == 'docs/contracts/DB.md',
+                                                      db_migrations=path == 'docs/contracts/DB.md'))
 
     def test_contract_inputs_match_docs_referenced_by_tests(self):
         # 계약 시험 전체와 도우미, 웹 타입 검사 스크립트의 문자열 경로를 대조한다.
@@ -76,10 +77,12 @@ class ScopeTest(unittest.TestCase):
     def test_db_document_classification(self):
         for path in DB_VERIFY_INPUTS:
             with self.subTest(path=path):
-                self.assertEqual(classify([path]), expected(db_verify=True, contract=path == 'docs/contracts/DB.md'))
+                self.assertEqual(classify([path]), expected(db_verify=True, contract=path == 'docs/contracts/DB.md',
+                                                          db_migrations=path in DB_MIGRATION_INPUTS))
         for path in DB_MIGRATION_INPUTS:
             with self.subTest(path=path):
-                self.assertEqual(classify([path]), expected(db_migrations=True))
+                self.assertEqual(classify([path]), expected(db_migrations=True, contract=path == 'docs/contracts/DB.md',
+                                                          db_verify=path in DB_VERIFY_INPUTS))
         self.assertEqual(classify(['docs/planning/index.json', 'apps/local/src/main.ts']),
                          expected(code=True, local=True, contract=True, db_verify=True))
         self.assertEqual(classify(['docs/db/evidence/T277-44-inputs.json', 'packages/server/src/http.ts']),
@@ -174,7 +177,8 @@ class ScopeOutputTest(unittest.TestCase):
         for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
             with self.subTest(path=path):
                 self.assertEqual(self.run_scope([path]),
-                                 self.expected_output(contract=True, db_verify=path == 'docs/contracts/DB.md'))
+                                 self.expected_output(contract=True, db_verify=path == 'docs/contracts/DB.md',
+                                                      db_migrations=path == 'docs/contracts/DB.md'))
 
     def test_db_document_outputs(self):
         self.assertEqual(self.run_scope(['docs/planning/index.json']), self.expected_output(db_verify=True))
@@ -183,7 +187,8 @@ class ScopeOutputTest(unittest.TestCase):
 
     def test_docs_and_code_output(self):
         self.assertEqual(self.run_scope(['docs/contracts/DB.md', 'packages/server/src/http.ts']),
-                         self.expected_output(code=True, server=True, local=True, contract=True, db_verify=True))
+                         self.expected_output(code=True, server=True, local=True, contract=True, db_verify=True,
+                                              db_migrations=True))
 
 
 if __name__ == '__main__':
