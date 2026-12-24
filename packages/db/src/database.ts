@@ -1242,6 +1242,8 @@ export interface ReadSnapshotDispatchesTable {
   delivery_event_id: ColumnType<string | null, string | null | undefined, never>;
   delivered_at: ColumnType<Date | null, Date | null | undefined, never>;
   channel_snapshot: ColumnType<string | null, string | null | undefined, never>;
+  earliest_dispatch_due_at: ColumnType<Date | null, Date | null | undefined, never>;
+  late_order_count: ColumnType<number | null, number | null | undefined, never>;
 }
 
 export interface ReadSnapshotProductListItemsTable {

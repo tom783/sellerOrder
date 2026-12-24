@@ -6741,6 +6741,7 @@ CREATE TABLE public.order_items (
     retention_basis jsonb,
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
     mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (isfinite(dispatch_due_at) AND ((date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
@@ -7123,6 +7124,9 @@ CREATE TABLE public.read_snapshot_dispatches (
     delivery_event_id uuid,
     delivered_at timestamp with time zone,
     channel_snapshot text,
+    earliest_dispatch_due_at timestamp with time zone,
+    late_order_count integer,
+    CONSTRAINT read_snapshot_dispatch_deadline CHECK (((((late_order_count IS NULL) AND (earliest_dispatch_due_at IS NULL)) OR ((late_order_count = 0) AND ((earliest_dispatch_due_at IS NULL) OR (earliest_dispatch_due_at >= scheduled_at))) OR ((late_order_count > 0) AND (earliest_dispatch_due_at < scheduled_at))) IS TRUE)),
     CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
 );
 
@@ -20607,4 +20611,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224050000'),
     ('20261224060000'),
     ('20261224070000'),
+    ('20261224075000'),
+    ('20261224075100'),
     ('20261224080000');

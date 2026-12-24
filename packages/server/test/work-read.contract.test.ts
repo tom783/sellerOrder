@@ -126,12 +126,13 @@ describe("상품 전체 다음 발주 표현", () => {
     { state: "scheduled", at: null, asOf }, { state: "none", at: asOf, asOf },
     { state: "unknown", at: asOf, asOf }, { state: "none", at: null },
   ]) it(`잘못된 다음 발주 조합 ${JSON.stringify(value)}를 거절한다`, () => check("NextDispatch", value, false));
-  it("옵션 전체·override/상속·현재판 발생분 MIN을 명시하고 부분 판매 페이지를 사용하지 않는다", () => {
+  it("옵션 전체·공급처 상속·쉬는 날을 적용하고 미확인을 예정 없음으로 바꾸지 않는다", () => {
     expect(contract.nextDispatch.scope).toBe("all_nonretired_product_options_including_without_listings");
-    expect(contract.nextDispatch.schedule).toBe("option_override_else_product_default");
-    expect(contract.nextDispatch.occurrence).toBe("current_enabled_schedule_revision_scheduled_at_gte_asOf_min");
-    expect(api.components.schemas.Listing.properties.nextDispatchAt["x-db-source"]).toContain("MIN");
-    expect(api.components.schemas.NextDispatch.description).toContain("판매가 없는 옵션도 포함");
+    expect(contract.nextDispatch.schedule).toBe("option_override_else_product_else_supplier");
+    expect(contract.nextDispatch.occurrence).toBe("supplier_calendar_closed_days_common_function");
+    expect(api.components.schemas.Listing.properties.nextDispatchAt["x-db-source"]).toContain("공급처 일정");
+    expect(api.components.schemas.NextDispatch.description).toContain("unknown");
+    expect(api.components.schemas.Listing.properties.nextDispatch.$ref).toBe("#/components/schemas/NextDispatch");
   });
   it("상속·override·보관/disabled/과거판·기준 전 발생분을 대조한 인수 기대값을 검증한다", () => {
     const schedules = new Set(scheduleFacts.options.filter(option => !option.retired).map(option => option.override ?? scheduleFacts.defaultScheduleId));
