@@ -177,6 +177,7 @@ try {
     f.since = at(0, "18:30"); f.until = at(3, "14:20"); await f.build(at);
   }
   const counted = async (f: Fact, statement = countHome) => { await db.query("INSERT INTO seller_home_visits AS v(seller_id,last_opened_at,period_start_at,period_end_at) VALUES($1,$3,$2,$3) ON CONFLICT(seller_id) DO UPDATE SET (last_opened_at,period_start_at,period_end_at,sent_day_counts,shipped_day_counts)=($3,$2,$3,NULL,NULL)", [a.seller, f.since, f.until]); assert.equal(await count(a, f.until!, app, statement), 1); const v = (await read(a, f.until!))!; return [sum(v.sent_day_counts), sum(v.shipped_day_counts)]; };
+  await db.query("ANALYZE"); // 통계가 없으면 세는 문장이 느린 계획을 골라 변이 시험이 길어진다.
   await reset(); for (const f of facts) assert.deepEqual(await counted(f), f.want, f.label);
   pass(`HV05 세는 것과 빼는 것 ${facts.length}가지: 상품주문마다 처음 한 번, 판매자가 누른 것·파일·실패·자체 출고·직접 넣은 송장·직접 입력 주문은 뺌`);
 
