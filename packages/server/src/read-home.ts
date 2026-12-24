@@ -110,14 +110,16 @@ export class HomeReadRepository {
       return item.listing_id ? (mappingsByListing.get(item.listing_id) ?? []).map(mapping => mapping.sale_option_id)
         : item.sale_option_id ? [item.sale_option_id] : [];
     }));
-    const templateIds = facts.exceptions.filter(e => e.kind === "template_required_missing" && e.cause_domain === "order_item").map(e => e.id);
-    const templateColumns = templateIds.length ? (await sql<{ exception_id: string; supplier_name: boolean; order_field: boolean }>`
+    const hasTemplateEvidence = facts.exceptions.some(e => e.kind === "template_required_missing" && e.cause_domain === "order_item");
+    const templateColumns = hasTemplateEvidence ? (await sql<{ exception_id: string; supplier_name: boolean; order_field: boolean }>`
       select c.exception_id, bool_or(spec->>'binding'='supplier_item_name') as supplier_name,
         bool_or(spec->>'binding'<>'supplier_item_name') as order_field
       from po_exclusion_template_columns c
+      join exceptions e on e.seller_id=c.seller_id and e.id=c.exception_id
       join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id
       cross join lateral jsonb_array_elements(v.column_specs) spec
-      where c.seller_id=${context.sellerId}::uuid and c.exception_id=any(${templateIds}::uuid[])
+      where c.seller_id=${context.sellerId}::uuid and e.kind='template_required_missing' and e.cause_domain='order_item'
+        and e.resolved_at is null and e.state in ('열림','긴급','담당중','미룸')
         and (spec->>'position')::int=c.column_position
       group by c.exception_id`.execute(tx)).rows : [];
     const templateByException = new Map(templateColumns.map(row => [row.exception_id, row]));

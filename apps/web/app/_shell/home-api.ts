@@ -125,9 +125,10 @@ export function homeMetrics(data: HomeSummary) {
   const metric = (value: components["schemas"]["CountObservation"]) => ({ value: value.value, status: value.state, asOf: value.stale || value.asOf !== data.asOf ? value.asOf : null, stale: value.stale });
   const breakdown = (value: HomeSummary["todoBreakdown"]) => value ? (["product", "dispatch", "connection"] as const)
     .flatMap(key => value[key].state === "known" && value[key].value! > 0 ? [`${{ product: "상품", dispatch: "발주", connection: "연결" }[key]} ${value[key].value}`] : []).join(" · ") || undefined : undefined;
-  const total = data.urgent.value === null || data.remainingTodos.value === null ? null : data.urgent.value + data.remainingTodos.value;
+  const totalValue = data.urgent.value === null || data.remainingTodos.value === null ? null : data.urgent.value + data.remainingTodos.value;
+  const total = totalValue !== null && Number.isSafeInteger(totalValue) ? totalValue : null;
   const dispatch = data.pendingDispatch;
-  return [ { ...metric(data.urgent), value: total, label: "전체 할 일", unit: "건", note: breakdown(data.todoBreakdown) },
+  return [ { ...metric(data.urgent), value: total, status: totalValue !== null && total === null ? "error" as const : data.urgent.state, label: "전체 할 일", unit: "건", note: breakdown(data.todoBreakdown) },
     { ...metric(data.urgent), label: "먼저 확인할 일", unit: "건", note: undefined },
     { value: dispatch.pendingBatchCount, status: dispatch.state, asOf: dispatch.asOf, stale: dispatch.state !== "known", label: "보낼 발주", unit: "장", note: dispatch.state === "known" ? `주문 ${dispatch.pendingOrderCount}건` : undefined },
     { ...metric(data.remainingTodos), label: "남은 할 일", unit: "건", note: breakdown(data.remainingTodoBreakdown) } ];

@@ -168,6 +168,32 @@ it("발주 예정과 발송 기한의 같은 시각 및 1마이크로초 차이�
   expect(await row(first.snapshot)).toMatchObject({ late_order_count: 0 });
 });
 
+it("교환 재발송의 기한은 발주 상세의 원 판매 주문 기한과 초과 수에서 뺀다", async () => {
+  const owner = await pg.owner("교환 재발송 기한 판매자"), data = await seedReadProvider(pg, owner);
+  const { batch, supplier } = await seedTodayDispatch(pg, owner, data);
+  const replacementItem = (await pg.setup.query("SELECT i.id FROM order_items i WHERE i.seller_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) ORDER BY i.id LIMIT 1", [owner.sellerId])).rows[0].id;
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    // Seed the historical fulfillment chain in isolation; the actual home snapshot uses normal guards.
+    await pg.setup.query("RESET ROLE; SET LOCAL session_replication_role=replica");
+    const prior = (await pg.setup.query("INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,supplier_id,option_snapshot,components_snapshot,state,ended_at) VALUES($1,$2,'primary',$3,'{}','[]','신규',clock_timestamp()) RETURNING id", [owner.sellerId, replacementItem, supplier])).rows[0].id;
+    const claim = (await pg.setup.query("INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,gen_random_uuid()::text,'manual','exchange','합성',clock_timestamp(),'접수감지') RETURNING id", [owner.sellerId, replacementItem, data.sourceId])).rows[0].id;
+    const run = (await pg.setup.query("INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,supplier_id,replacement_claim_id,prior_run_id,option_snapshot,components_snapshot,state) VALUES($1,$2,'replacement',$3,$4,$5,'{}','[]','신규') RETURNING id", [owner.sellerId, replacementItem, supplier, claim, prior])).rows[0].id;
+    const line = (await pg.setup.query("INSERT INTO po_lines(seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id) VALUES($1,$2,$3,$4,'합성','옵션','[]',1,$5) RETURNING id", [owner.sellerId, batch, run, replacementItem, supplier])).rows[0].id;
+    await pg.setup.query("INSERT INTO po_assignments(seller_id,order_item_id,fulfillment_id,batch_id,line_id) VALUES($1,$2,$3,$4,$5)", [owner.sellerId, replacementItem, run, batch, line]);
+    await pg.setup.query("UPDATE purchase_orders SET scheduled_at=date_trunc('second',scheduled_at) WHERE id=$1", [batch]);
+    await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',b.scheduled_at)+CASE WHEN i.id=$2 THEN -interval '1 day' ELSE interval '1 day' END FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [batch, replacementItem]);
+    await pg.setup.query("SET LOCAL session_replication_role=origin; SET LOCAL ROLE sellerorder_owner");
+    await pg.setup.query("COMMIT");
+  } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+  const response = await http.get("/home/summary", owner.token); expect(response.status, await response.clone().text()).toBe(200);
+  const body = await response.json();
+  const actual = (await pg.setup.query("SELECT s.late_order_count,s.earliest_dispatch_due_at=b.scheduled_at+interval '1 day' AS matches_primary,(SELECT count(*)::int FROM read_snapshot_dispatch_items i WHERE i.snapshot_id=s.snapshot_id AND i.batch_id=s.batch_id) AS orders FROM read_snapshot_dispatches s JOIN purchase_orders b ON b.id=s.batch_id WHERE s.snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1) AND s.batch_id=$2", [body.snapshot, batch])).rows[0];
+  expect(actual).toEqual({ late_order_count: 0, matches_primary: true, orders: 2 });
+});
+
 it("첫 표시줄 뒤 원본 기한과 시각 경계가 바뀌어도 발주 상세는 snapshot 기준을 지킨다", async () => {
   const owner = await pg.owner("발주 상세 페이지 고정 판매자"), data = await seedReadProvider(pg, owner);
   const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);

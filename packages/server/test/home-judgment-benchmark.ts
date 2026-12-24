@@ -140,6 +140,7 @@ try {
           ["projection_order_items_50_listings", "select id,listing_id from order_items where listing_id = any(array(select id from sales_listings order by id limit 50))"],
           ["projection_claims_50", "select id,order_item_id from claims where id = any(array(select id from claims order by id limit 50))"],
           ["exceptions", "select * from exceptions where resolved_at is null and state in ('열림','긴급','담당중','미룸') order by id"],
+          ["template_evidence", "select c.exception_id,bool_or(spec->>'binding'='supplier_item_name'),bool_or(spec->>'binding'<>'supplier_item_name') from po_exclusion_template_columns c join exceptions e on e.seller_id=c.seller_id and e.id=c.exception_id join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id cross join lateral jsonb_array_elements(v.column_specs) spec where c.seller_id=so_seller_id() and e.kind='template_required_missing' and e.cause_domain='order_item' and e.resolved_at is null and e.state in ('열림','긴급','담당중','미룸') and (spec->>'position')::int=c.column_position group by c.exception_id"],
         ] as const) {
           const plan = await sql`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql.raw(query)}`.execute(context.tx);
           console.log(JSON.stringify({ plan: name, result: plan.rows }));
@@ -147,21 +148,24 @@ try {
       });
     });
   }
-  if (process.env.BENCH_PROFILE === "1") {
-    const load = reads.home.load.bind(reads.home);
-    reads.home.load = async (...args) => { const start = performance.now(); try { return await load(...args); } finally { console.log(JSON.stringify({ stage: "home.load", ms: performance.now() - start })); } };
-    const save = reads.snapshots.newHome.bind(reads.snapshots);
-    reads.snapshots.newHome = async (...args) => { const start = performance.now(); try { return await save(...args); } finally { console.log(JSON.stringify({ stage: "newHome", ms: performance.now() - start })); } };
-    const model = reads.homePages.model.bind(reads.homePages);
-    reads.homePages.model = async (...args) => { const start = performance.now(); try { return await model(...args); } finally { console.log(JSON.stringify({ stage: "model", ms: performance.now() - start })); } };
-  }
+  const profile = (provider: ReadProvider, version: string) => {
+    const load = provider.home.load.bind(provider.home);
+    provider.home.load = async (...args) => { const start = performance.now(); try { return await load(...args); } finally { console.log(JSON.stringify({ version, stage: "home.load", ms: performance.now() - start })); } };
+    const save = provider.snapshots.newHome.bind(provider.snapshots);
+    provider.snapshots.newHome = async (...args) => { const start = performance.now(); try { return await save(...args); } finally { console.log(JSON.stringify({ version, stage: "newHome", ms: performance.now() - start })); } };
+    const model = provider.homePages.model.bind(provider.homePages);
+    provider.homePages.model = async (...args) => { const start = performance.now(); try { return await model(...args); } finally { console.log(JSON.stringify({ version, stage: "model", ms: performance.now() - start })); } };
+  };
+  if (process.env.BENCH_PROFILE === "1") profile(reads, "pr");
   const http = await readProviderHttp(pg, reads);
   let baselineHttp: Awaited<ReturnType<typeof readProviderHttp>> | undefined;
   if (process.env.BENCH_COMPARE) {
     // The baseline is a separate, explicitly selected local worktree.
     // eslint-disable-next-line no-restricted-syntax
     const { ReadProvider: BaselineProvider } = await import(pathToFileURL(resolve(process.env.BENCH_COMPARE, "packages/server/src/read-provider.ts")).href);
-    baselineHttp = await readProviderHttp(pg, new BaselineProvider());
+    const baseline = new BaselineProvider();
+    if (process.env.BENCH_PROFILE === "1") profile(baseline, "main");
+    baselineHttp = await readProviderHttp(pg, baseline);
   }
   try {
     console.log(JSON.stringify({ scenario, spec, options: twoOptions ? spec.products * 2 : spec.products, items: itemCount, postgres: (await pg.setup.query("SHOW server_version")).rows[0].server_version, node: process.version, cpu: cpus()[0]?.model, memory: totalmem(), load: loadavg() }));

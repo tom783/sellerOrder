@@ -26,6 +26,7 @@ export class ReadProvider {
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
+    const visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
     const batchesWithItems = new Set(home.items.map(item => item.batch_id));
     const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
       && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
@@ -39,7 +40,8 @@ export class ReadProvider {
     } else if (facts.coverage.tasks.state !== "complete") {
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     }
-    facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    // Classification is frozen in the snapshot; resolving a task later does not change authorization.
+    facts.visibility = visibility;
     // Route is frozen inside the home snapshot, so a later route change must not
     // invalidate an already issued snapshot's visibility boundary.
     if (unknownRoutes.length) {
