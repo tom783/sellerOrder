@@ -475,7 +475,8 @@ export interface FileAssetsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   retention_fixed_at: Date | null;
-  inspection_error_catalog_ref: string | null;
+  inspection_error_catalog_ref: "file-inspection-v1" | "file-inspection-v2" | null;
+  preview_object_key: string | null;
 }
 
 export interface FileInspectionErrorsTable {
@@ -483,7 +484,7 @@ export interface FileInspectionErrorsTable {
   seller_id: string;
   asset_id: string;
   position: number;
-  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS";
+  code: "INSPECTION_CONTENT_TYPE_UNSUPPORTED" | "INSPECTION_UNREADABLE" | "INSPECTION_EXPANDED_LIMIT" | "INSPECTION_MACRO" | "INSPECTION_FORMULA" | "INSPECTION_UNSAFE" | "INSPECTION_IMAGE_METADATA" | "INSPECTION_MORE_ERRORS" | "INSPECTION_IMAGE_TOO_LARGE";
   path: string;
 }
 
