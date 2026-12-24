@@ -4,7 +4,7 @@ name: 발주 요약
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
-tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
+tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, space.box-inner, space.button-inner, space.row-inner, space.section, space.stack, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, size.control.text-button, size.row.fold, size.row.fold-mobile, size.row.list, size.sheet.header, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
 states: [기본, 펼침, 모두 보냄, 보낸 결과, 주문 늘어남, 보내는 중, 일부만 보냄, 확인 못 함, 확인 중, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -91,52 +91,66 @@ owner: 웹디자이너
 | 전달함 | 발주 파일 받기와 같은 테두리 버튼 | 확정 화면에 없어 아직 정하지 않음 |
 | 다시 확인하기 | 주 버튼. 보내기와 같다 | 확정 화면에 없어 아직 정하지 않음 |
 
-글자는 모두 `typography.item-strong`, 모서리는 `radius.control`이다. PC 버튼은 글자 좌우가 20px이다(맞는 토큰이 아직 없음). 버튼이 보낼 발주가 없으면 버튼과 안내를 함께 없앤다. 안내는 버튼과 늘 함께 보인다.
+글자는 모두 `typography.item-strong`, 모서리는 `radius.control`이다. PC 버튼은 글자 좌우가 `space.button-inner`이고 폭은 글자에 맞춘다. 버튼이 보낼 발주가 없으면 버튼과 안내를 함께 없앤다. 안내는 버튼과 늘 함께 보인다.
 
 ### 간격과 크기
 
-px로 적은 값은 맞는 토큰이 아직 없는 값이다. 세로 간격은 글자 상자의 끝에서 잰다. "휴대폰"은 폭 390에서 잰 값이고, 따로 적지 않으면 본문의 카드와 창이 같다.
+값은 Figma의 Auto Layout에서 읽었다. 간격은 글자가 아니라 줄과 줄 사이다. 글자는 저마다 제 줄 안에서 세로 가운데에 온다. px로 적은 값은 맞는 토큰이 아직 없는 값이다. "휴대폰"에 따로 적지 않으면 본문의 카드와 창이 같다.
+
+선은 모두 `border.width.default`와 `border.color.subtle`이고 상자 안쪽에 그려 바깥 크기를 키우지 않는다. 펼친 상자의 안쪽 여백은 선까지 든 값이고, 나머지 여백은 선을 뺀 값이다.
+
+블록 전체
 
 | 자리 | PC | 휴대폰 |
 | --- | --- | --- |
 | 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 선 | 본문은 `color.bg.surface` 카드, 화면 양쪽에서 12px, 모서리 `radius.surface`. 창은 아래 "휴대폰의 창" |
-| 글자의 좌우 여백 | `space.page` | `space.group-detail` |
-| 머리와 제목 사이 | `space.group` | 본문 `space.group-detail`, 창 `space.related`(닫기가 있는 머리 자리의 끝에서) |
+| 안쪽 여백, 좌우 | `space.page` | `space.group-detail` |
+| 안쪽 여백, 위아래 | `space.page` | 본문 카드 위 `space.group`, 아래 28px |
+| 머리와 제목 사이 | `space.group` | 본문 `space.group-detail`, 창 `space.related` |
 | 제목과 첫 묶음 사이 | `space.group` | `space.group-detail` |
-| 묶음과 묶음 사이 | 40px | `space.group-detail` |
-| 묶음 이름과 첫 발주서 사이 | 12px | 펼친 상자 앞은 `space.related`, 접힌 발주서의 이름 줄 앞은 0 |
-| 발주서와 발주서 사이 | 12px | 0 |
-| 이름 줄을 누르는 자리 | 줄의 폭 전체, 높이 36px | 줄의 폭 전체, 높이 `size.control.touch-min` |
+| 묶음과 묶음 사이 | `space.section` | `space.group-detail` |
+| 묶음 이름과 첫 발주서 사이 | `space.stack` | 펼친 발주서 앞은 `space.related`, 접힌 발주서 앞은 0 |
+| 발주서와 발주서 사이 | `space.stack` | 4px. 묶음 이름 바로 아래의 첫 발주서 앞에는 두지 않는다 |
+
+발주서 한 장
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 이름 줄의 높이 | 글자의 줄 높이 그대로 | `size.control.touch-min` |
+| 이름 줄을 누르는 자리 | 줄의 폭 전체, 높이 `size.control.text-button`. 이름 줄 가운데에서 위아래로 넓힌다 | 줄의 폭 전체, 줄 높이 그대로 |
 | 공급처 이름과 chevron 사이 | `space.tight` | `space.tight` |
 | chevron | `size.icon.sm` | `size.icon.sm` |
-| "빼기"를 누르는 자리 | 44×36px | 폭 44px, 높이 `size.control.touch-min` |
-| "자세히"를 누르는 자리 | 52×36px | 폭 52px, 높이 `size.control.touch-min` |
+| 둘째 줄의 높이 | `size.control.text-button` | 36px |
+| "빼기"를 누르는 자리 | 폭 44px, 높이 `size.control.text-button` | 폭 44px, 높이 `size.control.touch-min`. 둘째 줄 가운데에서 위아래로 넓힌다 |
+| "자세히"를 누르는 자리 | 폭 52px, 높이 `size.control.text-button` | 폭 52px, 높이 `size.control.touch-min`. 둘째 줄 가운데에서 위아래로 넓힌다 |
 | "빼기"와 "자세히"의 누르는 자리 사이 | `space.tight` | `space.tight` |
-| 이름 글자와 둘째 줄 글자 사이 | 접힘 12px, 펼침 16px | 접힘 23.5px, 펼침 27.5px |
-| 둘째 줄 글자와 첫 상품 줄 사이 | 접힘 12px, 펼침 16px | 접힘 12px, 펼침 16px |
-| 상품 줄 사이 | 접힘 `space.tight`, 펼침 `space.related` | 접힘 `space.tight`, 펼침 `space.related` |
-| 펼친 상자에서 글자까지 좌우 | 24px(선 포함) | 본문 12px, 창 13px(선 포함) |
-| 펼친 상자의 위쪽 끝과 이름 글자 사이 | 16px(선 포함) | 15.5px(선 포함) |
-| 펼친 상자의 마지막 줄 아래 | 16px(선 포함) | 16px(선 포함) |
-| 접힌 발주서의 마지막 줄과 아래 선 사이 | 16px | 13px |
-| 발주서의 아래 선과 보내기 버튼 사이 | 28px | 본문 13px |
-| 보내기 버튼과 안내 사이 | `space.related` | `space.related` |
-| 파일로 전하는 발주의 상품 줄과 버튼 사이, 버튼과 안내 사이 | 12px | 창의 버튼과 안내 사이는 `space.related` |
-| 저절로 나갈 발주, 내일 이후의 한 장 | 높이 78px(아래 선 포함) | 저절로 나갈 발주는 안내가 두 줄이 된다. 둘째 줄과 아래 선 사이 12px |
-| 빠진 주문의 상품 이름과 까닭 사이 | `space.tight` | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
-| 빠진 주문의 까닭과 아래 선 사이 | 16px | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
-| 접힌 묶음 한 줄 | 오늘 보낸 발주 44px | 두 줄짜리 64px, 한 줄짜리 48px(아래 선 포함) |
-| "펼치기", "접기"를 누르는 자리 | 52×36px | 폭 52px, 높이 `size.control.touch-min` |
+| 이름 줄, 둘째 줄, 상품 줄의 사이 | 접힘 `space.tight`, 펼침 `space.related` | 접힘 `space.tight`, 펼침 `space.related` |
+| 접힌 발주서의 안쪽 여백 | 위 `space.related`, 아래 16px | 위 0, 아래 `space.stack` |
+| 펼친 상자의 안쪽 여백, 위아래 | `space.box-inner` | 위 4px, 아래 `space.box-inner` |
+| 펼친 상자의 안쪽 여백, 좌우 | `space.group-detail` | `space.row-inner` |
 
-- 선은 모두 `border.width.default`와 `border.color.subtle`이다
-- 펼친 상자 밖에서 "자세히"와 "펼치기" 글자의 오른쪽 끝은 건수의 오른쪽 끝과 맞춘다. 누르는 자리는 글자 왼쪽으로 넓힌다
+"빼기" 글자는 누르는 자리의 가운데에, "자세히"와 "펼치기", "접기" 글자는 누르는 자리의 오른쪽 끝에 둔다. 펼친 상자 밖에서는 글자의 오른쪽 끝이 건수의 오른쪽 끝과 맞는다.
+
+버튼과 그 밖의 줄
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 발주서의 아래 선과 보내기 버튼 사이 | 28px | 본문 `space.stack` |
+| 보내기 버튼과 안내 사이 | `space.related` | `space.related` |
+| 안내와 파일로 전하는 발주 사이 | 안내 아래 `space.stack`에 선, 선 아래 `space.stack`에 발주서. 이 발주서의 위쪽 안쪽 여백은 16px | 본문은 28px을 띄우고 발주서 앞의 4px을 더한다. 선은 두지 않는다 |
+| 펼친 상자 안에서 상품 줄과 파일 버튼, 버튼과 안내 사이 | `space.stack` | 창의 버튼과 안내 사이는 `space.related` |
+| 저절로 나갈 발주, 내일 이후의 한 장 | 이름 줄과 둘째 줄 사이 `space.tight`, 안쪽 여백은 위아래 `space.related` | 저절로 나갈 발주는 둘째 줄의 글이 두 줄이고 줄 높이는 `size.control.touch-min`이다. 사이 `space.tight`, 아래 `space.stack`. 내일 이후는 확정 화면에 없어 아직 정하지 않음 |
+| 빠진 주문 한 줄 | 상품 이름 줄과 까닭 사이 `space.tight`, 안쪽 여백은 위 `space.related`, 아래 16px | 펼친 모양은 확정 화면에 없어 아직 정하지 않음 |
+| 접힌 묶음 한 줄의 높이 | `size.row.fold` | 두 줄짜리 `size.row.list`, 한 줄짜리 `size.row.fold-mobile`. 아래 선까지 든 높이다 |
+| 두 줄짜리 접힌 묶음의 글자 | 없음 | 위쪽 안쪽 여백 `space.related`, 두 줄 사이 `space.tight` |
+| "펼치기", "접기"를 누르는 자리 | 폭 52px, 높이 `size.control.text-button` | 폭 52px, 높이 `size.control.touch-min` |
 
 ### 휴대폰의 창
 
 - 화면 아래에 붙고 뒤는 `color.bg.scrim`으로 덮는다. 면은 `color.bg.surface`, 위쪽 모서리만 `radius.tile`
 - 폭은 화면을 가득 쓰고 `size.sheet.max-width`를 넘지 않는다. 768에서는 가운데에 온다. 높이는 내용에 맞추고 화면 높이에 `size.sheet.max-height-ratio`를 곱한 값을 넘지 않는다
-- 머리 자리는 높이 56px이고 "닫기"는 68×44px이다. 면은 `color.action.quiet-bg`, 모서리는 `radius.control`이다
-- 아래 버튼 자리는 위에 선을 두고 선 아래 12px에 버튼이 온다. 안내 아래는 `space.group-detail`만큼 비운다
+- 머리 자리의 높이는 `size.sheet.header`다. "닫기"는 폭 68px, 높이 `size.control.touch-min`이고 머리 자리의 세로 가운데에 온다. 면은 `color.action.quiet-bg`, 모서리는 `radius.control`이다
+- 아래 버튼 자리는 위에 선을 두고 안쪽 여백은 위 `space.stack`, 좌우와 아래 `space.group-detail`이다
 - 넘치면 가운데 내용만 넘기고 머리와 버튼 자리는 제자리에 있다
 
 ## 상태
@@ -146,8 +160,8 @@ px로 적은 값은 맞는 토큰이 아직 없는 값이다. 세로 간격은 �
 | 기본 | 보낼 발주가 있다. 구성의 여덟 자리를 순서대로 보인다 |
 | 펼침 | 발주서는 네 쪽을 두른 상자가 되고 상품 줄에 수량이 붙는다. 휴대폰의 접힌 묶음은 "펼치기"가 "접기"로 바뀌고 이름 줄은 그대로 남으며 그 아래에 발주서가 나온다. 확정 화면은 저절로 나갈 발주를 편 모양만 있다. 나머지 휴대폰 묶음과 PC의 오늘 보낸 발주를 편 모양은 아직 정하지 않음 |
 | 모두 보냄 | 제목이 COPY의 "보낼 발주를 모두 보냄"으로 바뀌고 자리와 글자는 기본과 같다. 밀린 발주, 오늘 보낼 발주, 보내기 버튼이 없어지고 저절로 나갈 발주부터 올라온다. 휴대폰은 저절로 나갈 발주를 펴 두고 나머지는 접어 둔다 |
-| 보낸 결과 | 이미 보냈거나 취소된 주문을 빼고 보냈을 때다. 보내기 버튼이 없어지므로 결과를 제목 바로 아래에 둔다. 제목과 12px, 다음 묶음과 28px 떨어진다. circle-check는 `size.icon.sm`과 `color.status.ok`, 글자는 `typography.label`과 `color.text.tertiary`, 둘 사이는 `space.related`다. 보낸 발주서는 없어지고 머리의 시각이 새로 읽은 시각으로 바뀐다. "빼기"를 누른 결과도 제목 아래에 두지만 확정 화면에 없어 모양은 아직 정하지 않음 |
-| 주문 늘어남 | 누른 순간 주문이 늘어 보내지 않았을 때다. 늘어난 건수와 새로 읽은 시각을 보인다. 알림은 보내기 버튼 바로 위에 두고 버튼과 12px 떨어진다. circle-alert는 `size.icon.sm`, 아이콘과 글자는 `color.status.caution-fg`, 글자는 `typography.label`이다. 버튼은 그대로 누를 수 있다 |
+| 보낸 결과 | 이미 보냈거나 취소된 주문을 빼고 보냈을 때다. 보내기 버튼이 없어지므로 결과를 제목 바로 아래에 둔다. 제목과 `space.stack`, 다음 묶음과 28px 떨어진다. circle-check는 `size.icon.sm`과 `color.status.ok`, 글자는 `typography.label`과 `color.text.tertiary`, 둘 사이는 `space.related`다. 보낸 발주서는 없어지고 머리의 시각이 새로 읽은 시각으로 바뀐다. "빼기"를 누른 결과도 제목 아래에 두지만 확정 화면에 없어 모양은 아직 정하지 않음 |
+| 주문 늘어남 | 누른 순간 주문이 늘어 보내지 않았을 때다. 늘어난 건수와 새로 읽은 시각을 보인다. 알림은 보내기 버튼 바로 위에 두고 버튼과 `space.stack` 떨어진다. circle-alert는 `size.icon.sm`, 아이콘과 글자는 `color.status.caution-fg`, 글자는 `typography.label`이다. 버튼은 그대로 누를 수 있다 |
 | 보내는 중 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
 | 일부만 보냄 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
 | 확인 못 함 | 두 가지다. 아래 "확인 못 함과 확인 중" |
@@ -163,7 +177,7 @@ px로 적은 값은 맞는 토큰이 아직 없는 값이다. 세로 간격은 �
 | --- | --- | --- | --- |
 | 누른 순간 확인하지 못해 보내지 않음 | 보내기 버튼이 있던 자리 위. 주문 늘어남의 알림과 같은 모양이고 버튼은 "다시 확인하기"로 바뀐다 | 방금 누른 발주서의 "빼기"와 "자세히", 보내기 안내 | 누르기 전의 건수와 머리의 시각. 누르지 않은 발주서와 저절로 나갈 발주의 버튼 |
 | 보냈는지 아직 모름(확인 중) | 보내기 버튼이 있던 자리. clock-3은 `size.icon.sm`, 아이콘과 글자는 `color.text.tertiary`, 글자는 `typography.label` | 방금 누른 발주서의 "빼기"와 "자세히", 보내기 버튼과 안내 | 위와 같다 |
-| 열어 둔 요약을 다시 확인하지 못함 | 제목 아래 `space.group`에 확인했던 시각을 말하는 글(`typography.label`, `color.text.tertiary`), 그 아래 `space.group-detail`에 "다시 확인하기", 다음 묶음과 40px | 머리의 시각, 모든 발주서의 "빼기"와 "자세히", 보내기 버튼과 안내 | 발주서의 내용 |
+| 열어 둔 요약을 다시 확인하지 못함 | 제목 아래 `space.group`에 확인했던 시각을 말하는 글(`typography.label`, `color.text.tertiary`), 그 아래 `space.group-detail`에 "다시 확인하기", 다음 묶음과 `space.section` | 머리의 시각, 모든 발주서의 "빼기"와 "자세히", 보내기 버튼과 안내 | 발주서의 내용 |
 
 - "방금 누른 발주서"는 보내기 버튼이 보내는 발주서 모두다. 파일로 전하는 발주와 저절로 나갈 발주는 들지 않는다
 - 하나도 확인하지 못하면 이 블록을 보이지 않는다. 화면의 모양은 [DESIGN.md](../../DESIGN.md) 결정표 G를 따른다

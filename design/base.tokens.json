@@ -49,6 +49,7 @@
       "44": { "$type": "dimension", "$value": { "value": 44, "unit": "px" } },
       "48": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
       "52": { "$type": "dimension", "$value": { "value": 52, "unit": "px" } },
+      "56": { "$type": "dimension", "$value": { "value": 56, "unit": "px" } },
       "64": { "$type": "dimension", "$value": { "value": 64, "unit": "px" } },
       "72": { "$type": "dimension", "$value": { "value": 72, "unit": "px" } },
       "76": { "$type": "dimension", "$value": { "value": 76, "unit": "px" } },
@@ -202,7 +203,11 @@
     "group-mobile": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "휴대폰 상세의 묶음 사이" },
     "group": { "$type": "dimension", "$value": "{primitive.size.20}", "$description": "묶음 사이, 목록 안쪽 여백" },
     "group-detail": { "$type": "dimension", "$value": "{primitive.size.24}", "$description": "상세의 묶음 사이, 휴대폰 상세 좌우" },
-    "page": { "$type": "dimension", "$value": "{primitive.size.28}", "$description": "PC 본문 바깥 여백, 상세 안쪽" }
+    "page": { "$type": "dimension", "$value": "{primitive.size.28}", "$description": "PC 본문 바깥 여백, 상세 안쪽" },
+    "stack": { "$type": "dimension", "$value": "{primitive.size.12}", "$description": "위아래로 쌓은 것 사이. 묶음 이름과 첫 발주서, 발주서 사이, 알림과 버튼. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+    "section": { "$type": "dimension", "$value": "{primitive.size.40}", "$description": "PC 상세에서 묶음과 묶음 사이. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+    "button-inner": { "$type": "dimension", "$value": "{primitive.size.20}", "$description": "버튼 글자의 좌우. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+    "box-inner": { "$type": "dimension", "$value": "{primitive.size.16}", "$description": "펼친 상자의 위아래 안쪽. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
   },
   "radius": {
     "badge": { "$type": "dimension", "$value": "{primitive.size.4}", "$description": "배지. 오너가 고른 값(결정표 F, 2026-12-24)" },
@@ -260,14 +265,17 @@
       "detail": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "상세 정보 줄 높이" },
       "detail-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 상세 정보 줄 높이" },
       "menu-panel": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "메뉴 창의 줄 높이. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
-      "date": { "$type": "dimension", "$value": "{primitive.size.32}", "$description": "날짜별 줄 높이. PC와 휴대폰이 같다. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
+      "date": { "$type": "dimension", "$value": "{primitive.size.32}", "$description": "날짜별 줄 높이. PC와 휴대폰이 같다. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "fold": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "PC에서 접힌 묶음 한 줄의 높이. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "fold-mobile": { "$type": "dimension", "$value": "{primitive.size.48}", "$description": "휴대폰에서 접힌 묶음 한 줄의 높이. 두 줄짜리는 size.row.list를 쓴다. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
     },
     "control": {
       "search": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "검색 칸 높이" },
       "search-mobile": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "휴대폰 검색 칸 높이" },
       "button": { "$type": "dimension", "$value": "{primitive.size.40}", "$description": "버튼 높이" },
       "button-mobile": { "$type": "dimension", "$value": "{primitive.size.48}", "$description": "휴대폰 버튼 높이" },
-      "touch-min": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "손가락으로 누르는 자리의 최소 크기" }
+      "touch-min": { "$type": "dimension", "$value": "{primitive.size.44}", "$description": "손가락으로 누르는 자리의 최소 크기" },
+      "text-button": { "$type": "dimension", "$value": "{primitive.size.36}", "$description": "PC에서 글자 버튼과 이름 줄을 누르는 자리의 높이. 휴대폰은 size.control.touch-min. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
     },
     "summary": {
       "band": { "$type": "dimension", "$value": "{primitive.size.92}", "$description": "요약 띠 높이" },
@@ -280,7 +288,8 @@
     },
     "sheet": {
       "max-width": { "$type": "dimension", "$value": "{primitive.size.568}", "$description": "아래 창의 최대 폭. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
-      "max-height-ratio": { "$type": "number", "$value": "{primitive.ratio.90}", "$description": "아래 창의 최대 높이. 화면 높이에 곱하는 비율. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
+      "max-height-ratio": { "$type": "number", "$value": "{primitive.ratio.90}", "$description": "아래 창의 최대 높이. 화면 높이에 곱하는 비율. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
+      "header": { "$type": "dimension", "$value": "{primitive.size.56}", "$description": "아래 창의 머리 높이. 확정 화면 판매자 홈 v2의 값, 2026-12-24" }
     },
     "badge": { "$type": "dimension", "$value": "{primitive.size.22}", "$description": "배지 높이" },
     "business-name": { "$type": "dimension", "$value": "{primitive.size.52}", "$description": "사업자 칸 높이" },
