@@ -2,7 +2,7 @@
 
 > 근거: [DB.md §28.8](DB.md#288-서버가-지킬-것-t277-187), [PR #229](https://github.com/tom783/sellerOrder/pull/229). 서버 구현과 실제 transaction 검증 전인 계약 요구다. 화면 집합과 결과 저장은 아래 저장·재조회 경계를 따른다.
 
-## 홈의 빼기와 보내기 결과 (R349·R351·R352)
+## 홈의 빼기와 보내기 결과 — 서비스 상세기획과 DB 계약
 
 기획 [SCR-01·TRN-PO-05·38·39·SCN-LINK-08·SCN-PO-30](../SERVICE_SPEC.md), 기획 답 R243과 개발 총괄 답 R351을 따른다. 저장 입력은 [PR #243이 병합된 DB.md §23](DB.md#23-직접-전달-발주-파일의-판과-취소-응답-t277-156)이며 R350의 기획 답이 다르면 연결된 공급처의 전달실패 조건을 다시 맞춘다.
 
@@ -26,17 +26,19 @@ PO-38은 시각에 저절로 나갈 자동 발주와 자체 출고를 거부한�
 
 ### 상태별 요청 결과
 
-| 현재 차수 | 보내기 | 다시 보내기 | 파일 받기 |
-| --- | --- | --- | --- |
-| 차수열림 | 집합 비교 후 PO-01 → PO-02 → PO-04 | 불허 | 집합 비교 후 차수 닫고 파일 준비 |
-| 전송전확인 | 앞선 재확인 이어 처리 | 불허 | 앞선 재확인 이어 처리 |
-| 검토대기 | 집합 비교 후 PO-04 | 불허 | 집합 비교 후 파일 준비 |
-| 전송중 | 결과 확인까지 result_unknown, 다음 판 PO-06이면 already_sent, PO-07이면 delivery_failed | 같은 결과 확인 | 결과 확인 전 파일 생성 금지 |
-| 전달실패 | 다시 보내기로 처리 | PO-08, 집합 비교 | 자격과 집합 확인 후 파일 준비 |
-| 무응답 | 이미 전달된 결과 | PO-14, 집합 비교 | 직접 파일 자격 확인 |
-| 전달됨 | already_sent | 상태 허용 여부 확인 | 현재 파일 판과 권한 확인 |
-| 확인완료 | already_sent | 불허 | 현재 파일 판과 권한 확인 |
-| 취소됨 | PO-05·38·39면 nothing_to_send/removed, PO-41·42면 moved, 빈 줄은 no_orders | 같은 결과 | 같은 결과 |
+| 현재 차수 | 홈 일괄 보내기 | 상세 단건 보내기 | 다시 보내기 | 파일 받기 |
+| --- | --- | --- | --- | --- |
+| 차수열림 | 집합 비교 후 PO-01 → PO-02 → PO-04 | 같은 비교 | 불허 | 집합 비교 후 차수 닫고 파일 준비 |
+| 전송전확인 | 앞선 재확인 이어 처리 | 앞선 재확인 이어 처리 | 불허 | 앞선 재확인 이어 처리 |
+| 검토대기 | 집합 비교 후 PO-04 | 같은 비교 | 불허 | 집합 비교 후 파일 준비 |
+| 전송중 | 다음 판 PO-06이면 already_sent, PO-07이면 delivery_failed, 없으면 result_unknown | 같은 결과 확인 | 같은 결과 확인 | 결과 확인 전 파일 생성 금지 |
+| 전달실패 | 같은 일괄 요청에서 집합 비교 후 PO-08 | 409 INVALID_TRANSITION, retryBatchDelivery 사용 | PO-08, 집합 비교 | 자격과 집합 확인 후 파일 준비 |
+| 무응답 | 이미 전달된 결과 | 이미 전달된 결과 | PO-14, 집합 비교 | 직접 파일 자격 확인 |
+| 전달됨 | already_sent | already_sent | 불허 | 현재 파일 판과 권한 확인 |
+| 확인완료 | already_sent | already_sent | 불허 | 현재 파일 판과 권한 확인 |
+| 취소됨 | PO-05·38·39면 nothing_to_send/removed, PO-41·42면 moved, 빈 줄은 no_orders | 같은 결과 | 같은 결과 | 같은 결과 |
+
+홈 일괄에는 전달실패인 연결 공급처 발주서도 포함된다. 전달 이력이 있으면 남은 줄 저장 구현 전 `recheck_failed`이며 받은 파일의 취소 물음이 풀리지 않아 PO-08이 막혀도 `recheck_failed`이고 보내지 않는다. PO-08은 전달실패에서, PO-14는 무응답에서 시작한다. 홈 일괄의 PO-08 결과와 sendVersion은 보내기와 같은 계약이다.
 
 `retryBatchDelivery`의 PO-08·14도 homeSnapshot 또는 상세 orderItemIds를 비교하고 `getDispatchCommandResults`를 사용한다. 전달 이력이 없는 실패는 홈 집합으로 비교하고 전달 이력이 있으면 홈은 남은 줄 저장 구현 전 recheck_failed, 상세는 ID 집합으로 비교한다. 어느 경우도 판 차이만으로 412를 내지 않는다.
 
@@ -1445,7 +1447,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | decidePreflightFailure | X-Expected-Revision | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. |
 | prepareBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-01 차수열림→전송전확인; TRN-PO-02 전송전확인→검토대기; TRN-PO-03 전송전확인→전송중; TRN-PO-15 전송전확인→취소됨 | 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. |
 | dispatchBatch | 상세 판 힌트·상품주문 ID 집합 | TRN-PO-31·01·02·32·04·06·07 | 상세에서 본 집합을 잠금 뒤 비교하고 판 차이만으로 412를 내지 않는다. 발주서별 결과는 getDispatchCommandResults. |
-| dispatchBatches | 홈 snapshot·차수 ID 목록 | TRN-PO-31·01·02·32·04·06·07 | complete 홈 snapshot과 명시한 차수만 비교한다. 발주서별 결과는 getDispatchCommandResults. |
+| dispatchBatches | 홈 snapshot·차수 ID 목록 | TRN-PO-31·01·02·32·04·08·06·07 | complete 홈 snapshot과 명시한 차수만 비교한다. 전달실패도 PO-08로 처리하며 발주서별 결과는 getDispatchCommandResults. |
 | cancelBatch | X-Expected-Revision | TRN-PO-05·38·39 → 취소됨 | 홈에서 사유 없이 빼기. 상태·현재 연결·파일 수령 자격과 불허 사유는 맨 앞 T277-151 절을 따른다. |
 | retryBatchDelivery | 홈 snapshot 또는 상세 주문 ID 집합 | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 받은 파일 취소 물음 중 PO-08은 거부한다. 현재 연결과 집합을 다시 확인하고 결과는 getDispatchCommandResults로 읽는다. |
 | prepareBatchShare | X-Expected-Revision | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. |

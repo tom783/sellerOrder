@@ -111,6 +111,13 @@ describe("홈 빼기와 발주서별 결과 계약", () => {
     expect(api.components.schemas.Batch.required).toContain("revision");
     expect(api.components.schemas.Batch.properties.manualHandoff.required).toContain("currentFileId");
     expect(api.components.schemas.Batch.allOf.some((v: Record<string, unknown>) => v["x-handoff-r354-guard"])).toBe(true);
+    const single = api.paths["/batches/{batchId}/dispatch"].post;
+    const multi = api.paths["/batches/dispatch"].post;
+    expect(single["x-state-transitions"].some((v: { id: string }) => v.id === "TRN-PO-08")).toBe(false);
+    expect(single.description).toContain("전달실패는 409 INVALID_TRANSITION");
+    expect(multi["x-state-transitions"].find((v: { id: string }) => v.id === "TRN-PO-08")).toMatchObject({ from: "전달실패", to: "전송중" });
+    expect(multi.description).toContain("취소 물음이 풀리지 않으면 recheck_failed");
+    expect(retry["x-state-transitions"]).toEqual(expect.arrayContaining([expect.objectContaining({ id: "TRN-PO-08", from: "전달실패" }), expect.objectContaining({ id: "TRN-PO-14", from: "무응답" })]));
   });
 
   it("동시 전송·재시도·시간 경계와 별도 지난 화면 검사는 계약으로 남긴다", () => {
@@ -138,6 +145,12 @@ describe("홈 빼기와 발주서별 결과 계약", () => {
       expect(multi.parameters.some((v: { $ref?: string }) => v.$ref?.endsWith("/IdempotencyKey"))).toBe(true);
       expect(multi.responses["410"]).toBeDefined();
       expect(cancel.security.some((v: Record<string, unknown>) => "SellerCsrf" in v)).toBe(true);
+      for (const path of ["/batches/{batchId}/retry", "/batches/{batchId}/advance"]) {
+        const operation = document.paths[path].post;
+        expect(operation.security.some((v: Record<string, unknown>) => "SellerCsrf" in v)).toBe(true);
+        expect(operation.parameters.some((v: { $ref?: string }) => v.$ref?.endsWith("/IdempotencyKey"))).toBe(true);
+      }
+      expect(document.paths["/batches/{batchId}/retry"].post.responses["410"]).toBeDefined();
       expect(document.components.schemas.DispatchBatchesRequest.required).toContain("homeSnapshot");
       expect(document.components.schemas.DispatchAlreadySentResult.required).toContain("sentAt");
       expect(document.components.schemas.DispatchSentResult.required).toContain("canceledOrderCount");
@@ -152,6 +165,11 @@ describe("홈 빼기와 발주서별 결과 계약", () => {
       (d: typeof api) => { d.paths["/batches/dispatch"].post.parameters = []; },
       (d: typeof api) => { delete d.paths["/batches/dispatch"].post.responses["410"]; },
       (d: typeof api) => { delete d.paths["/batches/{batchId}/cancel"].post.security[0].SellerCsrf; },
+      ...["/batches/{batchId}/retry", "/batches/{batchId}/advance"].flatMap(path => [
+        (d: typeof api) => { delete d.paths[path].post.security[0].SellerCsrf; },
+        (d: typeof api) => { d.paths[path].post.parameters = d.paths[path].post.parameters.filter((v: { $ref?: string }) => !v.$ref?.endsWith("/IdempotencyKey")); },
+      ]),
+      (d: typeof api) => { delete d.paths["/batches/{batchId}/retry"].post.responses["410"]; },
       ...["DispatchPendingResult", "DispatchFailedResult"].map(name => (d: typeof api) => { d.components.schemas.DispatchBatchResult.oneOf = d.components.schemas.DispatchBatchResult.oneOf.filter((v: { $ref: string }) => !v.$ref.endsWith(`/${name}`)); }),
       ...[["DispatchBatchesRequest", "homeSnapshot"], ["DispatchAlreadySentResult", "sentAt"], ["DispatchSentResult", "canceledOrderCount"], ["DispatchSentResult", "unconfirmedOrderCount"]].map(([schema, field]) => (d: typeof api) => { d.components.schemas[schema!].required = d.components.schemas[schema!].required.filter((v: string) => v !== field); }),
     ];
