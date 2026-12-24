@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
-import { taskPage } from "../test/fixtures/home-filter.ts";
+import { foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { dispatchPage, taskPage } from "../test/fixtures/home-filter.ts";
 import { known, asOf } from "../test/fixtures/work-read.ts";
 import { homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 
@@ -59,5 +59,34 @@ describe("홈 표시줄 전체 모집단 집계", () => {
     const pages = [result.rows.slice(0, 100), result.rows.slice(100)];
     expect(new Set(pages.flat().map(row => row.id)).size).toBe(101);
     expect(pages.flat().find(row => row.representativeProductId === "p99")!.taskCount).toBe(2);
+  });
+});
+
+describe("보낼 발주 접기", () => {
+  const make = (count: number) => Array.from({ length: count }, (_, index) => ({ dispatch: { ...dispatchPage().items[0]!, id: `batch-${index}`,
+    scheduledAt: `2026-12-24T0${index}:00:00Z`, group: index === 3 ? "overdue" as const : "today" as const }, urgent: index === 4, searchMatched: false }));
+  it("세 장 뒤 둘 이상만 접고 전체 장 수와 요약을 유지한다", () => {
+    expect(foldHomeDispatchRows(make(4), "all", true, false).fold).toMatchObject({ foldedBatchCount: 0 });
+    const result = foldHomeDispatchRows(make(6), "all", true, false);
+    expect(result.total).toBe(6); expect(result.rows).toHaveLength(3);
+    expect(result.fold).toMatchObject({ foldedBatchCount: 3, overdueBatchCount: 1, earliestScheduledAt: "2026-12-24T03:00:00Z", sameScheduledAt: false, hasUrgent: true });
+    expect(foldHomeDispatchRows(make(6), "all", true, true).rows).toHaveLength(6);
+    const equal = make(5).map(fact => ({ ...fact, dispatch: { ...fact.dispatch, scheduledAt: "2026-12-24T03:00:00Z" } }));
+    expect(foldHomeDispatchRows(equal, "all", true, false).fold).toMatchObject({ foldedBatchCount: 2, sameScheduledAt: true });
+  });
+  it("선택·검색 적중 발주는 접지 않고 남는 한 장도 숨기지 않는다", () => {
+    const data = make(6); data[4]!.searchMatched = true;
+    const result = foldHomeDispatchRows(data, "all", true, false, "batch-3");
+    expect(result.rows).toHaveLength(6); expect(result.fold!.foldedBatchCount).toBe(0);
+    expect(foldHomeDispatchRows(data, "urgent", true, false).rows.map(row => row.dispatch.id)).toEqual(["batch-4"]);
+  });
+  it("부분 확인이면 접힘 건수를 추정하지 않고 관측한 발주를 남긴다", () => {
+    const result = foldHomeDispatchRows(make(6), "all", false, false);
+    expect(result.rows).toHaveLength(6); expect(result.fold).toBeNull(); expect(result.total).toBeNull();
+  });
+  it("같은 발주서를 두 번 세거나 보낼 발주가 아닌 줄을 섞지 않는다", () => {
+    const rows = make(2);
+    expect(() => foldHomeDispatchRows([rows[0]!, rows[0]!], "all", true, false)).toThrow();
+    expect(() => foldHomeDispatchRows([{ ...rows[0]!, dispatch: { ...rows[0]!.dispatch, group: "automatic" } }], "all", true, false)).toThrow();
   });
 });

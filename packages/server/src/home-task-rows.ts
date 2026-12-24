@@ -51,3 +51,21 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
   for (const row of rows) counts[row.group as Group] = (counts[row.group as Group] ?? 0) + row.taskCount;
   return { rows, counts };
 }
+
+export type HomeDispatchRowFact = { dispatch: S["HomeDispatchRow"]; urgent: boolean; searchMatched: boolean };
+
+/** Fold only after selection and search; counts describe the whole selection. */
+export function foldHomeDispatchRows(facts: readonly HomeDispatchRowFact[], filter: Filter, complete: boolean, expand: boolean, selectedBatchId?: string) {
+  if (new Set(facts.map(fact => fact.dispatch.id)).size !== facts.length || facts.some(fact => !["overdue", "today"].includes(fact.dispatch.group))) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+  const selected = facts.filter(fact => filter === "all" || fact.urgent === (filter === "urgent"))
+    .sort((a, b) => Date.parse(a.dispatch.scheduledAt) - Date.parse(b.dispatch.scheduledAt) || scalarCompare(a.dispatch.id, b.dispatch.id));
+  if (!complete) return { rows: selected, fold: null, total: null };
+  const candidates = selected.slice(3).filter(fact => !fact.searchMatched && fact.dispatch.id !== selectedBatchId);
+  const folded = candidates.length >= 2 ? candidates : [];
+  const fold: S["HomeDispatchFold"] = folded.length ? { foldedBatchCount: folded.length, overdueBatchCount: folded.filter(fact => fact.dispatch.group === "overdue").length,
+    earliestScheduledAt: folded[0]!.dispatch.scheduledAt, sameScheduledAt: folded.every(fact => fact.dispatch.scheduledAt === folded[0]!.dispatch.scheduledAt),
+    hasUrgent: folded.some(fact => fact.urgent) }
+    : { foldedBatchCount: 0, overdueBatchCount: 0, earliestScheduledAt: null, sameScheduledAt: null, hasUrgent: null };
+  const hidden = new Set(folded.map(fact => fact.dispatch.id));
+  return { rows: expand ? selected : selected.filter(fact => !hidden.has(fact.dispatch.id)), fold, total: selected.length };
+}
