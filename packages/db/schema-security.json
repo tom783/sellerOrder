@@ -83,6 +83,10 @@
     {
       "file": "20261224050000_self_dispatch_guard.sql",
       "sha256": "e06ae754d68ad9eb4d792601b1a45570549dddcc0c1bdc2c27cd206677a5ff5b"
+    },
+    {
+      "file": "20261224060000_seller_home_visits.sql",
+      "sha256": "a1cffd37272bf481f0698b94d1811a7c75dbfcd716a9a723ff495af657e3772a"
     }
   ],
   "schema": [
@@ -1095,6 +1099,16 @@
       "relrowsecurity": false,
       "relforcerowsecurity": false,
       "acl": [
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "seller_home_visits",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=arw/sellerorder_owner",
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
