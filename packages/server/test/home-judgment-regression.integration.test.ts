@@ -91,12 +91,15 @@ it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한
   await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
     const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } })));
     await inTenant(tx, principal.sellerId, principal.actor, async context => {
-      const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts);
+      const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts, true);
       const mapping = home.tasks.find(t => t.kind === "mapping_group")!;
       expect(mapping.exceptions).toEqual([early, late]);
       expect(mapping.dueAt?.toISOString()).toBe("2030-01-01T01:00:00.000Z");
       expect(home.tasks.some(t => t.exceptions.includes(nonmatching) && t.kind === "order_item")).toBe(true);
-      expect(home.items.filter(i => i.batch_id === batch).map(i => i.order_item_id)).toEqual([items[1]]);
+      // R297 §23.1: 미해제 제외는 checked_at이 확정 후여도 보낼 줄에서 제외한다.
+      expect(home.items.filter(i => i.batch_id === batch)).toEqual([]);
+      // 기존 Dashboard의 확정 시각 기준은 별도 계약으로 보존한다.
+      expect(home.legacy!.items.filter(i => i.batch_id === batch).map(i => i.order_item_id)).toEqual([items[1]]);
       expect(home.dispatches.some(b => b.id === canceled)).toBe(false);
       expect(home.tasks.some(t => t.exceptions.includes(canceledException))).toBe(false);
     });

@@ -1,18 +1,25 @@
 import { z } from "zod";
 import type { components } from "./api.generated.ts";
-import { connectionSummarySchema, count, kstDay, homeCoverage, observation, period, revenueSchema, today, type HomeFilter } from "./api.ts";
+import { connectionSummarySchema, count, homeCoverage, observation, period, revenueSchema, type HomeFilter } from "./api.ts";
 
 const category = z.enum(["발주·상품", "송장", "연결·실행기", "클레임"]);
 const snapshot = { snapshot: z.string().min(1), asOf: z.iso.datetime() };
 const page = { ...snapshot, nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage };
 const validPage = (value: { hasMore: boolean; nextCursor: string | null }) => value.hasMore === (value.nextCursor !== null);
+const pendingDispatch = z.object({ date: z.iso.date(), state: z.enum(["known", "uncollected"]), asOf: z.iso.datetime().nullable(),
+  pendingBatchCount: count.nullable(), pendingOrderCount: count.nullable(), overdueBatchCount: count.nullable(),
+  automaticBatchCount: count.nullable(), automaticOrderCount: count.nullable(), sentTodayOrderCount: count.nullable(),
+  sendButtonBatchCount: count.nullable(), unknownRouteBatchCount: count.nullable(),
+  failedSources: z.array(z.object({ sourceId: z.string().min(1), sourceName: z.string(), lastCollectedAt: z.iso.datetime().nullable() })).nullable(),
+}).refine(value => [value.asOf, value.pendingBatchCount, value.pendingOrderCount, value.overdueBatchCount, value.automaticBatchCount,
+  value.automaticOrderCount, value.sentTodayOrderCount, value.sendButtonBatchCount, value.unknownRouteBatchCount].every(field => (field !== null) === (value.state === "known")));
 export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCoverage, dispatchCoverage: homeCoverage, taskCheckState: z.enum(["checking", "failed", "complete"]).optional(),
   urgent: observation, remainingTodos: observation, unrelatedUrgent: observation, unrelatedRemaining: observation,
   remainingByCategory: z.object({ preparation: observation, tracking: observation, connection: observation, claim: observation }),
-  todayDispatch: today, connectionSummary: connectionSummarySchema, automaticProductCount: observation.optional(),
+  pendingDispatch, connectionSummary: connectionSummarySchema, automaticProductCount: observation.optional(),
 }).refine(value => [value.urgent, value.remainingTodos, value.unrelatedUrgent, value.unrelatedRemaining, ...Object.values(value.remainingByCategory)]
   .every(count => (count.state === "known") === (value.taskCoverage === "complete")))
-  .refine(value => (value.todayDispatch.state === "known") === (value.dispatchCoverage === "complete"))
+  .refine(value => (value.pendingDispatch.state === "known") === (value.dispatchCoverage === "complete"))
   .refine(value => value.remainingTodos.state !== "known" || Object.values(value.remainingByCategory).reduce((sum, count) => sum + count.value!, 0) === value.remainingTodos.value)
   .refine(value => value.connectionSummary.asOf === value.asOf)
   .refine(value => !value.taskCheckState || (value.taskCheckState === "complete") === (value.taskCoverage === "complete"))
@@ -48,11 +55,13 @@ export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction
 export const homeTaskPageSchema = z.object({ ...page, items: z.array(homeTaskSchema).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]), scope: z.enum(["all", "unrelated"]), category: category.nullable(), total: observation })
   .refine(validPage).refine(value => (value.coverage === "complete") === (value.total.state === "known"))
   .refine(value => value.items.every(row => (value.filter === "all" || row.urgent === (value.filter === "urgent")) && (value.scope !== "unrelated" || row.relation === "unrelated") && (!value.category || row.category === value.category)));
-const batch = z.object({ id: z.string().min(1), supplierName: z.string(), state: z.string(), scheduledAt: z.iso.datetime(), includedCount: count, excludedCount: count,
-  lines: z.array(z.object({ orderItemId: z.string(), productId: z.string().nullable(), productName: z.string(), optionName: z.string(), quantity: count, included: z.boolean() })) });
-export const homeDispatchPageSchema = z.object({ ...page, total: observation, todayDispatch: today,
-  items: z.array(z.object({ batch, includedOrderCount: count, deliveryState: z.enum(["to_send", "sent"]) }).transform(value => ({ ...value, id: value.batch.id }))).max(100),
-}).refine(validPage).refine(value => [value.total.state, value.todayDispatch.state].every(state => (state === "known") === (value.coverage === "complete")));
+const dispatchRow = z.object({ id: z.string().min(1), supplierId: z.string().min(1), supplierName: z.string().min(1), scheduledAt: z.iso.datetime(),
+  deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(), route: z.enum(["trade_link", "manual", "unknown"]), fileReceived: z.boolean().nullable(),
+  daysOverdue: count.nullable(), group: z.enum(["overdue", "today", "automatic", "future", "sent_today", "unknown_route"]), includedOrderCount: count.min(1),
+  productPreview: z.object({ products: z.array(z.object({ productId: z.string().min(1), name: z.string().min(1), orderCount: count.min(1) })).min(1).max(3), remainingProductCount: count, remainingOrderCount: count }).nullable(),
+}).refine(value => (value.group === "overdue" || value.group === "today") === (value.productPreview !== null));
+export const homeDispatchPageSchema = z.object({ ...page, pendingDispatch, items: z.array(dispatchRow).max(100) }).refine(validPage)
+  .refine(value => (value.pendingDispatch.state === "known") === (value.coverage === "complete"));
 export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("visible_products"), sort: z.enum(["urgent_first", "registered", "work_priority"]), period, productCount: observation, totals: revenueSchema.nullable(),
   workSort: z.object({ sort: z.literal("work_priority"), period }).optional(),
   items: z.array(z.object({ productId: z.string().min(1), productName: z.string(), coverage: homeCoverage, revenue: revenueSchema.nullable(),
@@ -62,16 +71,22 @@ export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("
   .refine(value => [value.totals, ...value.items.map(row => row.revenue)].every(revenue => !revenue || (JSON.stringify(revenue.period) === JSON.stringify(value.period) && revenue.asOf === value.asOf)));
 
 export const homeFilters: { value: HomeFilter; label: string }[] = [
-  { value: "urgent", label: "먼저 확인할 일" }, { value: "today_dispatch", label: "오늘 발주" }, { value: "remaining_todos", label: "남은 할 일" },
+  { value: "urgent", label: "먼저 확인할 일" }, { value: "today_dispatch", label: "보낼 발주" }, { value: "remaining_todos", label: "남은 할 일" },
 ];
 export function homeMetrics(data: HomeSummary) {
   const metric = (value: components["schemas"]["CountObservation"]) => ({ value: value.value, status: value.state, asOf: value.stale || value.asOf !== data.asOf ? value.asOf : null, stale: value.stale });
   const breakdown = Object.entries(data.remainingByCategory).flatMap(([key, value]) => value.state === "known" && value.value! > 0 ? [`${{ preparation: "발주·상품", tracking: "송장", connection: "연결·실행기", claim: "클레임" }[key]} ${value.value}`] : []).join(" · ");
-  const oldDate = data.todayDispatch.date !== kstDay(data.asOf) || (data.todayDispatch.asOf !== null && kstDay(data.todayDispatch.asOf) !== data.todayDispatch.date);
+  const dispatch = data.pendingDispatch;
   return [ { ...metric(data.urgent), note: undefined },
-    { ...metric({ ...data.todayDispatch, value: data.todayDispatch.total }), note: data.todayDispatch.state === "known" ? `보낼 ${data.todayDispatch.toSend} · 보냄 ${data.todayDispatch.sent} · ${data.todayDispatch.date} 기준` : undefined },
-    { ...metric(data.remainingTodos), note: breakdown || undefined } ].map((value, index) => ({ ...value, label: index === 1 && oldDate ? "발주 (이전 기준)" : homeFilters[index]!.label, unit: "건" }));
+    { value: dispatch.pendingBatchCount, status: dispatch.state, asOf: dispatch.asOf, stale: dispatch.state !== "known", note: dispatch.state === "known" ? `주문 ${dispatch.pendingOrderCount}건` : undefined },
+    { ...metric(data.remainingTodos), note: breakdown || undefined } ].map((value, index) => ({ ...value, label: index === 1 ? "보낼 발주" : homeFilters[index]!.label, unit: index === 1 ? "장" : "건" }));
 }
 // Generated DTOs remain the wire source; the browser validates its consumed projection.
 export const projectHomeSummary = (value: components["schemas"]["HomeSummary"]): HomeSummary => homeSummarySchema.parse(value);
 export const sameHomeSnapshot = (a: { snapshot: string; asOf: string }, b: { snapshot: string; asOf: string }) => a.snapshot === b.snapshot && a.asOf === b.asOf;
+
+// R310: 이름은 현재 표시값이며 스냅샷의 판매처 ID·판정·수집 시각만 비교한다.
+export function samePendingDispatch(a: HomeSummary["pendingDispatch"], b: HomeSummary["pendingDispatch"]) {
+  const stable = (value: HomeSummary["pendingDispatch"]) => ({ ...value, failedSources: value.failedSources?.map(source => ({ sourceId: source.sourceId, lastCollectedAt: source.lastCollectedAt })) ?? null });
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+}

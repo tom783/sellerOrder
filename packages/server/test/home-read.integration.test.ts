@@ -116,7 +116,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const legacy = await body<S["Dashboard"]>("/dashboard"); expect(legacy.counts!.urgent.value).toBe(1); expect(legacy.counts!.otherTodos.value).toBe(1);
   });
   it("오늘 발주의125상품 집합·상품주문 수는limit·검색·오른쪽 페이지에 좌우되지 않는다", async () => {
-    const s = await summary(); expect(s.todayDispatch.total).toBe(125);
+    const s = await summary(); expect(s.pendingDispatch.pendingOrderCount).toBe(125);
     const first = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&sort=registered&limit=1`);
     expect(first.items).toHaveLength(1); expect(first.homeSelection!.total.value).toBe(125); expect(first.homeSelection!.unrelatedTodos).toBeNull();
     const rest = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
@@ -124,7 +124,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const searched = await body<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${s.snapshot}&q=없는상품&limit=1`);
     expect(searched.items).toEqual([]); expect(searched.homeSelection!.total.value).toBe(0); expect(searched.connectionSummary).toEqual(s.connectionSummary);
     const dispatch = await body<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${s.snapshot}&limit=1`);
-    expect(dispatch.total.value).toBe(1); expect(dispatch.todayDispatch).toEqual(s.todayDispatch); expect(dispatch.items[0]!.includedOrderCount).toBe(125); expect(dispatch.items[0]!.batch.id).toBe(batch);
+    expect(dispatch.pendingDispatch.pendingBatchCount).toBe(1); expect(dispatch.pendingDispatch).toEqual(s.pendingDispatch); expect(dispatch.items[0]!.includedOrderCount).toBe(125); expect(dispatch.items[0]!.id).toBe(batch);
     expect(await summary(s.snapshot)).toEqual(s);
   });
   it("세 homeFilter와 해제의 모집단 및 독립 SCR 이름 공간을 유지한다", async () => {
@@ -168,7 +168,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect((await get(`/home/product-sales?salesSnapshot=${sales.snapshot}&sort=registered`)).status).toBe(400);
     await expire(s.snapshot, -86401); await expire(sales.snapshot, -86401);
     for (const path of paths) expect((await get(path)).status).toBe(400);
-    const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot); expect(fresh.todayDispatch.total).toBe(125);
+    const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot); expect(fresh.pendingDispatch.pendingOrderCount).toBe(125);
   });
   it("실제 수집 근거의 미수집·부분·완전 빈 판매0과 읽기 종류별 무관 줄을 구분한다", async () => {
     const remote = await pg.owner("수집 상태 홈 판매자");

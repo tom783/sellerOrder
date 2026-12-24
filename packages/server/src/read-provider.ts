@@ -1,6 +1,6 @@
 import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
-import { digest, kstPeriod, type ReadQuery } from "./read-request.ts";
+import { digest, kstPeriod, scalarCompare, type ReadQuery } from "./read-request.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { ReadSnapshotRepository } from "./read-snapshot.ts";
@@ -42,35 +42,66 @@ export class ReadProvider {
       .where("seller_id", "=", context.sellerId).where("snapshot_id", "=", selection.root.id).where(position, ">", String(selection.after)).orderBy(position).limit(query.limit + 1).execute()
       : await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
     const tasks = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).execute();
-    const dispatches = await context.tx.selectFrom("read_snapshot_dispatch_items").select(["product_id"]).where("snapshot_id", "=", selection.root.id).execute();
+    const productsById = new Map([...facts.products, ...(facts.archivedProducts ?? [])].map(product => [product.id, product]));
+    let pendingKnown = false;
+    const pending = new Map<string, { group: "overdue" | "today" | "automatic"; pending: Set<string>; automatic: Set<string> }>();
+    if (query.homeFilter === "today_dispatch") {
+      const { model } = await this.homePages.model(context, facts, selection);
+      const rank = { overdue: 0, today: 1, automatic: 2 } as const;
+      pendingKnown = model.summary().pendingDispatch.state === "known";
+      if (pendingKnown) for (const dispatch of model.dispatches) {
+        const group = dispatch.row.group;
+        if (group !== "overdue" && group !== "today" && group !== "automatic") continue;
+        for (const order of dispatch.orders) {
+          if (!order.productId) continue;
+          const entry = pending.get(order.productId) ?? { group, pending: new Set<string>(), automatic: new Set<string>() };
+          if (rank[group] < rank[entry.group]) entry.group = group;
+          (group === "automatic" ? entry.automatic : entry.pending).add(order.id);
+          pending.set(order.productId, entry);
+        }
+      }
+    }
     if (query.q) candidates = candidates.filter(p => p.normalized_name.includes(query.q!));
-    if (query.salesChannel && !frozen) candidates = candidates.filter(p => facts.products.find(v => v.id === p.product_id)?.channels.includes(query.salesChannel!));
+    if (query.salesChannel && !frozen) candidates = candidates.filter(p => productsById.get(p.product_id)?.channels.includes(query.salesChannel!));
     if (query.homeFilter) {
-      const ids = query.homeFilter === "today_dispatch" ? new Set(dispatches.flatMap(d => d.product_id ? [d.product_id] : []))
+      const ids = query.homeFilter === "today_dispatch" ? new Set(pending.keys())
         : new Set(tasks.filter(t => query.homeFilter === "urgent" ? t.urgent : !t.urgent).flatMap(t => t.product_ids));
       candidates = candidates.filter(p => ids.has(p.product_id));
     }
-    const total = candidates.length, page = candidates.filter(p => safeInteger(p[position]) > selection.after).slice(0, query.limit + 1), hasMore = page.length > query.limit;
-    const visible = page.slice(0, query.limit);
+    if (query.homeFilter === "today_dispatch") {
+      const rank = { overdue: 0, today: 1, automatic: 2 } as const;
+      candidates.sort((a, b) => rank[pending.get(a.product_id)!.group] - rank[pending.get(b.product_id)!.group]
+        || scalarCompare(a.product_name.normalize("NFC"), b.product_name.normalize("NFC")) || scalarCompare(a.product_id, b.product_id));
+    }
+    const total = candidates.length;
+    const remaining = query.homeFilter === "today_dispatch" ? candidates.slice(selection.after) : candidates.filter(p => safeInteger(p[position]) > selection.after);
+    const page = remaining.slice(0, query.limit + 1), hasMore = page.length > query.limit, visible = page.slice(0, query.limit);
     const revenue = frozen ? null : await this.source.revenue(context, facts, selection.period, visible.map(p => p.product_id), query.salesChannel);
     const workPeriod = { ...kstPeriod(selection.root.as_of.toISOString()), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const items: S["Product"][] = visible.map(row => {
-      const current = facts.products.find(p => p.id === row.product_id);
+      const current = productsById.get(row.product_id);
       if (!current) throw new ApiError("INVALID_CURSOR");
       return { id: row.product_id, revision: current.revision, name: row.product_name, thumbnailUrl: null, optionCount: current.optionCount,
         salesChannels: current.channels, todoCount: "todo_count" in row ? safeInteger(row.todo_count) : current.todoCount, urgentCount: "urgent_count" in row ? safeInteger(row.urgent_count) : current.urgentCount,
         revenue: frozen ? restoredRevenue(row.display_revenue, selection.period, selection.root.as_of.toISOString()) : revenue!.get(row.product_id)!, fulfillment: { supplierId: current.supplierId, scheduleTimes: current.scheduleTimes, timezone: "Asia/Seoul", inheritProductDefaults: false },
         lastCheckedAt: row.last_checked_at?.toISOString() ?? null, stale: facts.coverage.products.stale,
+        ...(query.homeFilter === "today_dispatch" ? { pendingDispatch: { group: pending.get(row.product_id)!.group, pendingOrderCount: pending.get(row.product_id)!.pending.size,
+          automaticOrderCount: pending.get(row.product_id)!.automatic.size, archived: "archived" in row && row.archived === true } } : {}),
         ...(selection.sort === "work_priority" ? { workSortRevenue: restoredRevenue(row.work_revenue, workPeriod, selection.root.as_of.toISOString()) } : {}) };
     });
     const result: S["ProductPage"] = { items, asOf: frozen ? selection.root.as_of.toISOString() : facts.asOf, hasMore,
-      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)![position])) : null,
+      nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, query.homeFilter === "today_dispatch" ? selection.after + visible.length : safeInteger(visible.at(-1)![position])) : null,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root),
       ...(selection.sort === "work_priority" ? { workSort: { sort: "work_priority", period: workPeriod } } : {}) };
+    if (query.homeFilter === "today_dispatch") {
+      const end = selection.after + visible.length;
+      const completed = (group: "overdue" | "today" | "automatic") => pendingKnown && candidates.every((row, index) => pending.get(row.product_id)!.group !== group || index < end);
+      result.dispatchGroups = { overdue: completed("overdue"), today: completed("today"), automatic: completed("automatic") };
+    }
     if (query.homeFilter) {
       const dataset = query.homeFilter === "today_dispatch" ? "dispatches" : "tasks";
-      const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).execute();
-      const complete = records.every(r => r.state === "complete"), any = records.some(r => r.state !== "uncollected");
+      const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).where("checkpoint_id", "is", null).execute();
+      const complete = records.every(r => r.state === "complete") && (query.homeFilter !== "today_dispatch" || pendingKnown), any = records.some(r => r.state !== "uncollected");
       const coverage: Coverage = { state: complete ? "complete" : any ? "partial" : "uncollected", asOf: complete ? selection.root.as_of.toISOString() : null, stale: records.some(r => r.stale) || !complete };
       const taskRecord = records.find(r => r.dataset === "tasks");
       const taskCoverage: Coverage = taskRecord ? { state: taskRecord.state, asOf: taskRecord.observed_as_of?.toISOString() ?? null, stale: taskRecord.stale } : coverage;

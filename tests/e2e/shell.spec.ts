@@ -39,7 +39,7 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
 
 test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".metric-value")).toHaveText(["127", "125", "128"]);
+  await expect(page.locator(".metric-value")).toHaveText(["127", "63", "128"]);
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".metric-value").first().evaluate(element => {
     const style = getComputedStyle(element);
