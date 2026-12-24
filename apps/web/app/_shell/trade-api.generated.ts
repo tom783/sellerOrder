@@ -229,7 +229,7 @@ export interface paths {
         };
         /**
          * getTradeOrder
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 시스템 게시가 활성 연결 자료를 공개한다. 기본 파일로 이미 처리했거나 이전 발주로 종료된 과거 차수는 소급 게시하지 않는다. 목록에는 수취인 정보가 없고 상세만 현재 연결·게시 귀속·각 수신 줄 귀속 및 가림을 검사해 해당 줄 배송 정보를 붙이고 허가된 열람을 기록한다. 받은 발주 상세는 공급 B에만 제공하고 구매 A는 기존 거래 인가 규칙으로 거부한다.
          */
         get: operations["getTradeOrder"];
         put?: never;
@@ -735,7 +735,7 @@ export interface paths {
         put?: never;
         /**
          * reconfirmTradeSupplyProduct
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다. 맞아요에서 배수를 고칠 수 있고 본문이나 배수 생략 시 현재 배수를 유지한다.
          */
         post: operations["reconfirmTradeSupplyProduct"];
         delete?: never;
@@ -758,6 +758,150 @@ export interface paths {
          * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 다른 연결 대상은 404로 가리고 회수된 연결의 업무 자료는 차단한다. 타 판매자·알 수 없는 연결은 404로 가리고, 현재 인증된 자기 연결이 회수됐으면 409 TRADE_CONNECTION_REVOKED 및 retryable=false다. 원 호출자·같은 연결·operation·멱등키·지문과 회수 전 완료한 자기 성공 receipt까지 모두 입증된 동일 쓰기 재시도만 409 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 및 retryable=false다. 업무 본문·receipt 식별자·시각은 제공하지 않는다. 쓰기는 현재 세션의 판매자와 대상 연결의 귀속을 효과 직전에 확인하고 회수와 직렬화한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-021: 양측 승인과 활성 거래 연결이 공유·발주의 전제다. 재고 수량·전체 원가·다른 거래처는 공개하지 않는다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다. 거래 연결 회수는 로그인 세션을 유지하며 그 연결의 접근만 즉시 차단한다. 쓰기 직전에 현재 세션·판매자·대표 권한·대상 연결과 귀속을 다시 확인한다.
          */
         post: operations["unlinkTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받은 제안이나 요청을 상대가 거절한다
+         * @description 받은 제안이나 요청을 상대가 거절한다. 승인과 거절 경합은 연결 행에서 한쪽만 성공하며 이미 상태가 바뀐 쪽은 409 INVALID_TRANSITION과 현재 공개 상태를 받는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+         */
+        post: operations["declineTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내가 낸 제안이나 요청을 제안자가 거둔다
+         * @description 내가 낸 제안이나 요청을 제안자가 거둔다. 승인과 거두기 경합은 연결 행에서 한쪽만 성공한다. 승인이 먼저면 거두기는 409 INVALID_TRANSITION과 현재 상태 active를 받고, 거두기가 먼저면 승인은 409와 현재 상태 unlinked를 받는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+         */
+        post: operations["withdrawTradeSupplyProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/price-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 공급 측만 기존과 다른 가격을 제안한다
+         * @description 공급 측만 기존과 다른 가격을 제안한다. 열린 제안이 있으면 새 제안으로 대체한다. 승인 전과 거절 뒤에는 기존 가격을 쓰고 발주는 멈추지 않는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다. 같은 가격인지 합의한 공급가와만 비교한다. 합의가 없으면 같은 가격이라는 이유로 거부하지 않는다.
+         */
+        post: operations["proposeTradeSupplyPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/price-proposals/{proposalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 구매 측만 열린 공급가 제안을 승인한다
+         * @description 구매 측만 열린 공급가 제안을 승인한다. 승인 뒤 게시되는 발주부터 적용하며 이미 게시된 발주는 바뀌지 않는다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+         */
+        post: operations["approveTradeSupplyPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/price-proposals/{proposalId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 구매 측만 열린 공급가 제안을 거절한다
+         * @description 구매 측만 열린 공급가 제안을 거절한다. 연결과 기존 가격은 유지한다. 현재 인증·대표·연결·귀속 확인과 같은 요청의 재생을 먼저 검사한다. 회수된 연결과 다른 요청의 멱등키는 기존 거래 오류를 따른다.
+         */
+        post: operations["declineTradeSupplyPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/supply-products/{linkId}/multiplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 수량 배수 변경 전 영향 주문 수 확인
+         * @description 구매 측에 아직 게시하지 않은 주문 수와 연결 판을 반환한다. 공급 측은 이 확인 경로를 호출하지 않는다. 공급 측에는 주문 수를 제공하지 않으며 권한 없는 호출은 기존 거래 인가 오류를 따른다.
+         */
+        get: operations["previewTradeSupplyMultiplier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 구매 측 수량 배수 변경
+         * @description 구매 측만 영향 주문 수를 확인한 뒤 변경한다. 새 배수는 아직 게시하지 않은 주문에만 적용하고 기존 발주 스냅샷은 유지한다. 연결과 권한을 확인하고 같은 요청은 재생한 뒤 예상 판을 검사한다. 확인한 주문 수가 누르는 사이 달라졌으면 409 PENDING_ORDER_COUNT_CHANGED와 현재 수를 반환하고 다시 확인받는다. 기획 회신 전까지 적용한다.
+         */
+        patch: operations["updateTradeSupplyMultiplier"];
+        trace?: never;
+    };
+    "/trade-connections/{connectionId}/order-lines/{orderLineId}/not-shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 공급 측이 직배송 주문이 나가지 않았음을 확인
+         * @description B의 받은 발주 줄과 연결만 지정하고 수량·사건·원장 ID와 예상 판을 받지 않는다. 권한·활성 연결 확인 후 같은 키 재생, B 잔액 잠금 후 재생 재확인, 이미 복원된 출고 확인, 거부 검사, 저장 순서다. 같은 출고는 다른 키로 재호출해도 효과가 한 번이며 현재 B 재고를 반환한다. 원 출고만 남은 복원 가능 수량을 B 단위로 복원하고 누적 상한을 지킨다. 없는 줄과 다른 연결 줄은 동일한 404다. 끊긴 연결은 TRADE_CONNECTION_REVOKED 또는 TRADE_CONNECTION_REVOKED_AFTER_EFFECT 409이며 B는 센 수량으로 조정한다. 거부 우선순위는 INVENTORY_NOT_DEDUCTED, INVENTORY_NOTHING_TO_RESTORE, INVENTORY_NOT_CANCELLED, INVENTORY_NOT_ACTIVE 순이고 오류에는 수량과 시각을 싣지 않는다. A의 취소 정정과 주문 파기는 동일한 INVENTORY_NOT_CANCELLED다. 실제 개방은 T277-155와 해당 서버 기록·B 차감 경로 뒤다.
+         */
+        post: operations["confirmTradeOrderNotShipped"];
         delete?: never;
         options?: never;
         head?: never;
@@ -835,7 +979,7 @@ export interface paths {
         put?: never;
         /**
          * activateOptionInventory
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. resume은 재확인 대기이며 이전 잔액이 음수면 retain을 422 INVENTORY_COUNT_REQUIRED로 거부한다. 권한 확인 → 같은 키 재생 → 잔액 잠금 → 예상 판 → method 상태 검사 → 저장 순서다. 꺼져 있고 예전 잔액이 있으면 initial·retain·count는 INVENTORY_RESUME_REQUIRED, 예전 잔액이 없을 때 resume·retain은 INVENTORY_NO_PREVIOUS_BALANCE, 이미 켜진 경우에는 표에 따라 INVENTORY_ALREADY_TRACKING이다. 끔과 이전 잔액 없음 또는 켬과 미입력일 때 count는 받는다. 재확인 대기의 음수 retain은 INVENTORY_COUNT_REQUIRED다. 같은 키 재생은 효과 없이 현재 재고를 반환한다.
          */
         post: operations["activateOptionInventory"];
         delete?: never;
@@ -875,7 +1019,7 @@ export interface paths {
         put?: never;
         /**
          * recordInventoryReceipt
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 기초 재고 미입력·재확인 대기이면 409 INVALID_TRANSITION으로 거부한다.
          */
         post: operations["recordInventoryReceipt"];
         delete?: never;
@@ -895,7 +1039,7 @@ export interface paths {
         put?: never;
         /**
          * adjustOptionInventory
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. 재고 관리가 꺼졌거나 재확인 대기이면 409 INVALID_TRANSITION이다. 기초 재고 미입력에서는 0 이상 target만 받고 delta는 409 INVALID_TRANSITION으로 거부한다. 기초 재고 미입력의 target은 opening 줄을 만든다.
          */
         post: operations["adjustOptionInventory"];
         delete?: never;
@@ -915,9 +1059,93 @@ export interface paths {
         put?: never;
         /**
          * confirmInventoryReturnRestoration
-         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. B2B 출고 주체의 회수 완료 사실 원천과 기록 명령이 승인되기 전 B2B 복원 명령은 거절한다. 취소 미출고 확정 사건의 원천이 정해지기 전 취소 복원도 하지 않는다.
+         * @description 매 요청 기존 판매자 세션의 판매자·대표 권한과 대상 귀속을 검사한다. 타 판매자 또는 알 수 없는 옵션은 404로 가린다. 쓰기는 현재 세션의 판매자와 옵션 귀속을 효과 직전에 확인한다. 재생은 현재 권한 재검사 후 원 접수를 확인하고 CAS보다 먼저 처리한다. 활성 연결에서 동일 키의 다른 지문은 409다. 회수 뒤 다른 연결은 404로 가리고, 현재 권한이 확인된 자기 연결에서 키·지문이 다르거나 완료 근거가 없으면 409 TRADE_CONNECTION_REVOKED다. BR-020: 정수 단위·기초 미입력 null·실제 출고 음수 보존·원인 사건 중복 방지·누적 복원 상한. 자동 차감·복원은 확정 사건에서 처리한다. 개인 비활성화는 해당 사람의 모든 세션, 개별 세션 회수는 해당 세션만 차단한다.  쓰기 직전에 현재 세션·판매자·대표 권한·옵션 귀속을 다시 확인한다. 공급자 송장 접수만으로 차감하지 않고 실제 송장 확정·발송 처리 완료에만 차감한다. 반품 회수 완료만으로 복원하지 않고 출고 주체가 양품 수량을 확인·확정해야 한다. 동일 사건과 동일 의미 재생만 기존 효과로 처리하고 사용자 기대 판 충돌은 412다. 현재 인가 뒤 같은 원인과 같은 효과의 성공을 신규 CAS보다 먼저 재생한다. 동일 클레임 줄의 서버 회수 완료 사건과 원 출고를 검증한다. 양품 0도 원장 행 없는 처리 결과로 남고 같은 효과는 재생하며 다른 양품 수량은 409다. 상한 초과·FK·다른 제약 오류는 성공으로 바꾸지 않는다. 사용자 기대 판 충돌만 412이며 일반 DB 직렬화 실패·재시도와 구분한다. 공급자 송장 접수만으로 차감하지 않고 실제 출고 확정 근거로 차감한다. 반품은 출고 주체 회수 완료가 서버에서 확인된 경우에만 양품 확정하며 B2B 근거 기록 명령은 미확정이다. recordReturnHandling이나 replyTradeClaim 자유 텍스트는 회수 완료 증거가 아니다. B2B 출고 주체의 회수 완료 사실 원천과 기록 명령이 승인되기 전 B2B 복원 명령은 거절한다. 취소 미출고 확정은 출고 주체의 나가지 않았어요 확인이다. 직접 출고는 T277-126과 서버 확정 기록 뒤, 직배송은 T277-155 및 서버 기록 뒤에 연다.
          */
         post: operations["confirmInventoryReturnRestoration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/replenishments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 판매 옵션의 보충 발주 기록 조회
+         * @description 현재 판매자와 옵션 귀속을 확인한다. 열린 기록이 없으면 미입고 합은 0이며 조회 실패는 0으로 표시하지 않는다.
+         */
+        get: operations["listInventoryReplenishments"];
+        put?: never;
+        /**
+         * 보충 발주 기록 추가
+         * @description 재고 관리가 켜지고 현재고를 확인한 옵션에서 적는다. 품절과 불일치에서도 가능하며 먼저 적은 기록부터 입고를 차감한다. 현재 권한 확인 후 같은 키·같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다. 재고 관리가 꺼졌거나 확인 전이면 409 INVALID_TRANSITION으로 거부한다. 이 명령은 예상 판을 요구하지 않는다.
+         */
+        post: operations["createInventoryReplenishment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/replenishments/{replenishmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 열린 보충 발주의 수량 수정
+         * @description 이미 입고된 수량보다 작으면 거절하고 같으면 입고 완료로 닫는다. 날짜와 닫힌 기록은 고칠 수 없다. 예상 판은 이 보충 발주 기록의 판이다. 같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다. 이미 들어온 수량보다 작으면 422 INVENTORY_REPLENISHMENT_BELOW_RECEIVED와 receivedQuantity를 반환한다. 닫힌 기록은 409 INVALID_TRANSITION이다.
+         */
+        patch: operations["updateInventoryReplenishment"];
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/replenishments/{replenishmentId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 열린 보충 발주 기록 닫기
+         * @description 남은 입고를 취소하거나 더 기다리지 않을 때 닫는다. 닫힌 기록은 다시 열지 않는다. 예상 판은 이 기록의 판이다. 같은 요청의 효과는 한 번만 적용하고 재호출에는 현재 재고를 반환한다.
+         */
+        post: operations["closeInventoryReplenishment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-options/{optionId}/inventory/order-items/{orderItemId}/not-shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 직접 출고 후 전량 취소된 주문이 나가지 않았음을 확인
+         * @description 현재 판매자 소유 상품주문의 원 출고와 전량 취소를 서버가 확인한다. 출고에서 이미 복원한 수량을 뺀 만큼만 복원한다. 수량·원장 ID·취소 사건 ID는 받지 않는다. 이미 복원한 출고를 다시 누르면 다른 멱등키여도 효과 없이 현재 재고를 반환한다. 출고 후 판매처가 상품주문을 나눠 새 주문에 출고 원장이 없으면 거절하고 센 수량으로 맞춘다. 직배송 구매 측에는 자기 원장에 원 출고가 없어 INVENTORY_NOT_DEDUCTED다. B는 confirmTradeOrderNotShipped를 쓴다. 실제 직접 출고 개방에는 T277-126과 취소·출고 확정 시각을 기록하는 서버 경로가 필요하며 T277-114는 필요 없다. 권한·대상과 직배송 연결 확인 → 같은 키 재생 → 잔액 잠금과 재생 재확인 → 이미 복원 확인 → 거부 검사 → 저장 순서다. 거부 우선순위는 INVENTORY_NOT_DEDUCTED → INVENTORY_NOTHING_TO_RESTORE → INVENTORY_NOT_CANCELLED → INVENTORY_NOT_ACTIVE이며 오류에 수량·시각을 넣지 않는다.
+         */
+        post: operations["confirmInventoryOrderNotShipped"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1126,6 +1354,8 @@ export interface components {
             optionName: string;
             /** @description BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다. */
             quantity: number;
+            /** @description 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다. */
+            canConfirmNotShipped: boolean;
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
             revision: components["schemas"]["Revision"] | null;
@@ -1724,6 +1954,16 @@ export interface components {
             otherOptionReference: string | null;
             /** @description 구매 측 호출자에게 구매 측 끝이 있을 때만 현재 배수를 반환한다. 공급 측 호출자 또는 구매 측 끝이 없으면 null이며 미연결 제안과 과거 발주에 기본값을 보충하지 않는다. 상대 재고 수량이 아니다. */
             quantityMultiplier: number | null;
+            /** @description 공급 측이 구매 측 요청에서 볼 상품명. 판매처명·판매가는 제외한다. */
+            buyerProductName?: string | null;
+            /** @description 공급 측이 구매 측 요청에서 볼 옵션명. */
+            buyerOptionName?: string | null;
+            /** @description 공급 측이 보는 구매 측의 배수. 구매 측 끝이 없으면 null이다. */
+            buyerQuantityMultiplier?: number | null;
+            /** @description 이 거래 연결에서 합의한 공급가. null은 미입력이다. */
+            agreedSupplyPriceKrw: number | null;
+            /** @description 이 거래 연결의 열린 가격 제안. 없으면 null이다. */
+            priceProposal: components["schemas"]["TradeSupplyPriceOffer"] | null;
             supplyProductName: string | null;
             supplyOptionName: string | null;
             /** @enum {string} */
@@ -1734,20 +1974,81 @@ export interface components {
             /** Format: date-time */
             availabilityChangedAt: string | null;
             revision: components["schemas"]["Revision"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
-        /** @description 제안자는 자기 옵션만 지정하며 상대 옵션을 본문으로 지정하지 않는다. 상대는 승인할 때 자기 옵션을 선택한다. */
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        TradeSupplyPriceOffer: {
+            id: string;
+            unitPriceKrw: number;
+        };
+        /** @description 제안자는 자기 옵션만 지정하며 상대 옵션을 본문으로 지정하지 않는다. 공급가는 공급 측, 배수는 구매 측만 적는다. */
         SupplyProductProposal: {
             /** @constant */
             proposerSide: "supplier";
             ownOptionId: string;
+            /** @description 공급 측이 적는 제안 단가. 비우면 구매 측 자체 공급가를 쓴다. */
+            supplyPriceKrw?: number | null;
         } | {
             /** @constant */
             proposerSide: "buyer";
             ownOptionId: string;
+            /**
+             * @description 구매 측 판매 옵션 1개에 대응하는 공급 측 수량
+             * @default 1
+             */
+            quantityMultiplier: number;
         };
-        /** @description 반대편 판매자가 자기 옵션만 선택한다. 상대 옵션은 현재 제안 참조에서 확인하며 소유·현재 연결·권한·판을 재검사한다. */
+        TradeSupplyTransitionProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @constant */
+            code: "INVALID_TRANSITION";
+            traceId: string;
+            /** @constant */
+            retryable: false;
+            /** @enum {string} */
+            currentState: "proposed" | "active" | "reconfirmation_required" | "unlinked";
+            /** @constant */
+            currentStateDomain: "trade_supply";
+        };
+        /** @description 내 요청의 최종 승인에서 ownOptionId가 요청 때 옵션과 다르면 409 INVALID_TRANSITION으로 거부한다. 반대편 판매자는 자기 옵션만 고른다. 구매 측은 배수를 정하고 공급 측은 공급가를 적거나 비운다. 공급가가 적힌 요청 수락은 구매 측의 최종 승인 전까지 연결되지 않는다. */
         SupplyProductApproval: {
             ownOptionId: string;
+            /** @description 구매 측 승인에서만 허용한다. 받은 제안에서 생략하면 1이며 내 요청 최종 승인에서 생략하면 요청 배수를 유지한다. */
+            quantityMultiplier?: number;
+            /** @description 공급 측 요청 수락에서만 허용한다. 값을 적으면 구매 측 최종 승인을 기다린다. */
+            supplyPriceKrw?: number | null;
+        };
+        TradeSupplyReconfirmation: {
+            /** @description 생략하면 현재 배수를 유지한다. */
+            quantityMultiplier?: number;
+        };
+        TradeSupplyPriceProposal: {
+            /** @description 공급 단위의 정수 원화 단가 */
+            unitPriceKrw: number;
+        };
+        TradeSupplyMultiplierPreview: {
+            pendingOrderCount: number;
+            revision: components["schemas"]["Revision"];
+        };
+        TradeSupplyMultiplierUpdate: {
+            quantityMultiplier: number;
+            /** @description 변경 전에 판매자에게 보여 확인받은 주문 수 */
+            confirmedPendingOrderCount: number;
+        };
+        TradeSupplyCountChangedProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @constant */
+            code: "PENDING_ORDER_COUNT_CHANGED";
+            traceId: string;
+            /** @constant */
+            retryable: false;
+            pendingOrderCount: number;
         };
         /** @description BR-020: 미입력과 재확인 대기는 다르며 이 동안 자동 차감·복원·알림·추천을 중지한다. 미입고 진행 수량이나 산식 필수값 미확인은 0으로 대체하지 않고 recommendation=null이다. */
         OptionInventory: {
@@ -1756,15 +2057,17 @@ export interface components {
             managementState: "uninitialized" | "active" | "disabled" | "reconfirmation_required";
             /** @description 미입력·관리 끔·재확인 대기는 null. 활성 추적의 실제 출고로 생긴 음수는 보존. */
             quantity: number | null;
+            /** @description 재확인 대기에서만 제공하는 이전 잔액이며 음수를 허용한다. */
+            previousQuantity?: number;
             safetyStock: number | null;
             targetStock: number | null;
             manualOutOfStock: boolean;
             /** @enum {string} */
-            stockStatus: "unknown" | "normal" | "low_stock" | "out_of_stock";
+            stockStatus: "unknown" | "normal" | "low_stock" | "out_of_stock" | "discrepancy";
             recommendation: components["schemas"]["InventoryRecommendation"] | null;
             revision: components["schemas"]["Revision"];
-        } & unknown;
-        /** @description 품절·안전재고 부족 시 표시 전용. max(기준 목표 - 현재고 - 미입고 발주, 0). 목표 미설정 시 안전재고의 두 배. */
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 품절·안전재고 부족 시 표시 전용. max(기준 목표 - 현재고 - 미입고 발주, 0). 기존 목표가 없거나 안전재고 이하면 목표를 없는 것으로 보고 안전재고의 두 배를 쓴다. 안전재고도 없으면 기준이 없어 recommendation은 null이다. */
         InventoryRecommendation: {
             quantity: number;
             currentStock: number;
@@ -1772,6 +2075,18 @@ export interface components {
             targetStock: number | null;
             effectiveTarget: number;
             pendingInbound: number;
+        };
+        InventoryCommandConflict: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @enum {unknown} */
+            code: "INVENTORY_NOT_DEDUCTED" | "INVENTORY_NOTHING_TO_RESTORE" | "INVENTORY_NOT_CANCELLED" | "INVENTORY_NOT_ACTIVE" | "INVENTORY_RESUME_REQUIRED" | "INVENTORY_NO_PREVIOUS_BALANCE" | "INVENTORY_ALREADY_TRACKING";
+            traceId: string;
+            /** @constant */
+            retryable: false;
         };
         InventoryLedgerPage: {
             items: components["schemas"]["InventoryLedgerEntry"][];
@@ -1792,20 +2107,39 @@ export interface components {
              * @description DB source_kind. 수동·재개는 원천 객체가 없다.
              * @enum {string}
              */
-            sourceType: "order_item" | "trade_inbound_line" | "manual" | "tracking_resume";
+            sourceType: "order_item" | "trade_inbound_line" | "manual" | "tracking_resume" | "carried_balance";
             /** @description DB source_ref. 호출 판매자 소유 주문줄·수신 행·클레임의 참조만 제공하며 수동·재개는 null이다. 상대 테넌트 ID는 제공하지 않는다. */
             sourceId: string | null;
             recordedAt: string | null;
         } & (unknown & unknown);
+        InventoryValidationProblem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 422;
+            /** @enum {unknown} */
+            code: "INVENTORY_BELOW_ZERO" | "INVENTORY_COUNT_REQUIRED" | "INVENTORY_TARGET_NOT_ABOVE_SAFETY" | "INVENTORY_REPLENISHMENT_BELOW_RECEIVED";
+            traceId: string;
+            /** @constant */
+            retryable: false;
+            maxReducibleQuantity?: number;
+            receivedQuantity?: number;
+            requestedSafetyStock?: number | null;
+        } & (unknown & unknown & unknown);
+        /** @description 최종 요청값의 targetStock은 null이거나 safetyStock이 null이면 0보다, 숫자면 해당 값보다 커야 한다. 부적합하면 422 INVENTORY_TARGET_NOT_ABOVE_SAFETY와 이번에 보낸 requestedSafetyStock을 반환한다. 안전재고 인상 시 목표도 같은 요청에서 높이거나 null로 비운다. */
         InventorySettings: {
             safetyStock: number | null;
             targetStock: number | null;
             manualOutOfStock: boolean;
         };
-        /** @description 최초는 기초 수량 입력 전 null로 유지. 재개는 기존 잔액 유지 확인 또는 새 실사 수량 입력 후 활성화. */
+        /** @description 최초는 기초 수량 입력 전 null로 유지. resume은 다시 켠 뒤 재확인 대기에 둔다. 기존 잔액이 음수면 retain을 거부하고 센 수량을 입력한다. */
         InventoryActivation: {
             /** @constant */
             method: "initial";
+        } | {
+            /** @constant */
+            method: "resume";
         } | {
             /** @constant */
             method: "retain";
@@ -1816,6 +2150,11 @@ export interface components {
         };
         InventoryReceiptInput: {
             quantity: number;
+            /**
+             * @description true이면 보충 발주를 줄이지 않는 입고다. 생략하면 기존 입고처럼 열린 보충 발주를 적은 순서대로 줄인다.
+             * @default false
+             */
+            replenishmentUnrelated: boolean;
         };
         InventoryAdjustmentInput: {
             delta: number;
@@ -1832,6 +2171,39 @@ export interface components {
             shipmentId: string;
             /** @description R180 거래 복원 시 게시된 B 판매 옵션 단위의 양품 수량이다. B 원 출고 범위 안에서만 처리한다. */
             goodQuantity: number;
+        };
+        InventoryReplenishmentPage: {
+            items: components["schemas"]["InventoryReplenishment"][];
+            nextCursor: string | null;
+            /** @description 확인한 열린 기록의 미입고 합. 읽기 실패로 모르면 null이며 빈 기록은 0이다. */
+            pendingInbound: number | null;
+        };
+        /** @description 남은 수량은 quantity에서 receivedQuantity를 뺀 값이다. 받은 수량은 주문 수량을 넘지 않는다. 두 필드의 비교는 서버가 검사한다. */
+        InventoryReplenishment: {
+            id: string;
+            quantity: number;
+            receivedQuantity: number;
+            /** Format: date */
+            orderedOn: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** @enum {string|null} */
+            closeReason: "received" | "seller" | null;
+            revision: components["schemas"]["Revision"];
+        } & unknown;
+        InventoryReplenishmentCreate: {
+            quantity: number;
+            /**
+             * Format: date
+             * @description 판매자가 적은 주문 날짜
+             */
+            orderedOn: string;
+        };
+        InventoryReplenishmentUpdate: {
+            /** @description 이미 입고된 수량 이상이어야 한다. */
+            quantity: number;
         };
     };
     responses: {
@@ -3634,7 +4006,17 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
+            /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
+            409: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradeSupplyTransitionProblem"];
+                };
+            };
             410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
@@ -3658,7 +4040,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TradeSupplyReconfirmation"];
+            };
+        };
         responses: {
             /** @description 성공. 현재 권한과 가림을 확인한 결과. */
             200: {
@@ -3719,6 +4105,355 @@ export interface operations {
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    declineTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
+            409: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradeSupplyTransitionProblem"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    withdrawTradeSupplyProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 거래 공통 충돌 또는 승인과 거두기 경합에서 공개 가능한 현재 연결 상태. */
+            409: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradeSupplyTransitionProblem"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    proposeTradeSupplyPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeSupplyPriceProposal"];
+            };
+        };
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    approveTradeSupplyPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    declineTradeSupplyPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    previewTradeSupplyMultiplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 영향 주문 수와 연결 판. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeSupplyMultiplierPreview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateTradeSupplyMultiplier: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                connectionId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeSupplyMultiplierUpdate"];
+            };
+        };
+        responses: {
+            /** @description 변경 뒤 이 연결에서 공개 가능한 상태. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyProductLink"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 거래 오류 또는 확인한 주문 수 변경. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["TradeSupplyCountChangedProblem"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmTradeOrderNotShipped: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                connectionId: string;
+                orderLineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description B의 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
@@ -3834,7 +4569,17 @@ export interface operations {
             410: components["responses"]["Error410"];
             /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
             412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
+            /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
+            422: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryValidationProblem"];
+                };
+            };
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -3874,12 +4619,31 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            /** @description 멱등키의 다른 요청 및 동일 클레임 줄의 다른 양품 수량을 거절한다. */
-            409: components["responses"]["Error409"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
             410: components["responses"]["Error410"];
             /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
             412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
+            /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
+            422: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryValidationProblem"];
+                };
+            };
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -4010,7 +4774,17 @@ export interface operations {
             410: components["responses"]["Error410"];
             /** @description 사용자 기대 재고 판이 현재 판과 다른 경우. DB 직렬화 재시도 실패와 구별한다. */
             412: components["responses"]["Error412"];
-            422: components["responses"]["Error422"];
+            /** @description 일반 유효성 오류 또는 이 재고 명령의 전용 유효성 오류. */
+            422: {
+                headers: {
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryValidationProblem"];
+                };
+            };
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
@@ -4057,6 +4831,215 @@ export interface operations {
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listInventoryReplenishments: {
+        parameters: {
+            query?: {
+                /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 보충 발주 기록과 현재 확인된 미입고 합. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryReplenishmentPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createInventoryReplenishment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryReplenishmentCreate"];
+            };
+        };
+        responses: {
+            /** @description 기록을 추가한 뒤 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateInventoryReplenishment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+                replenishmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryReplenishmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description 수정한 뒤 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            /** @description 수량 오류와 이미 입고된 수량. */
+            422: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryValidationProblem"];
+                };
+            };
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    closeInventoryReplenishment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                optionId: string;
+                replenishmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 닫은 뒤 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmInventoryOrderNotShipped: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                optionId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 효과를 중복 적용하지 않은 현재 재고. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionInventory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 기존 공통 충돌 또는 재고 명령 거부. */
+            409: {
+                headers: {
+                    "X-Request-ID"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["InventoryCommandConflict"];
+                };
+            };
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

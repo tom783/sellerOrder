@@ -64,7 +64,7 @@ try {
   ok("CC06 PO-08과 취소 감지. 감지가 먼저면 거부, 뒤면 감지됨에 남고 실패하면 묻는 중");
 
   // CC07 받기 ↔ 빼기(PO-39). 받기는 앱 확인 없이 판만 넣는 가장 약한 쪽이다.
-  { const pull = async (db: pg.Client, x: h.Batch) => { await h.move(db, x.seller, "PO-39", x.batch, { owner: x.user, event: { reason_code: "removed_from_home" } }); };
+  { const pull = async (db: pg.Client, x: h.Batch) => { await h.carry(db, x); await h.move(db, x.seller, "PO-39", x.batch, { owner: x.user, event: { reason_code: "removed_from_home" } }); };
     for (const isolation of ["READ COMMITTED", "REPEATABLE READ"]) {
       { const x = await make(2), all = x.items.map(i => i.item); await first.query("BEGIN"); await templateContext(first, x);
         // 빼기 쪽이 먼저 snapshot을 잡아 앞쪽의 판을 볼 수 없다.
