@@ -103,6 +103,10 @@
     {
       "file": "20261224080000_manual_handoff.sql",
       "sha256": "45a2507c0e7c29040149d3fcbc6d7ec3e591615bac0c365455a7455ca26a8910"
+    },
+    {
+      "file": "20261224100000_template_supplier.sql",
+      "sha256": "e8290981d2274b50cac9d113296b477a935c906ed6090fe5099b0788be18c310"
     }
   ],
   "schema": [
@@ -2204,6 +2208,14 @@
     },
     {
       "proname": "so_event_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_exception_supplier",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

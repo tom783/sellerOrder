@@ -456,6 +456,7 @@ export interface ExceptionsTable {
   state_changed_at: Generated<Date>;
   state: "열림" | "긴급" | "담당중" | "미룸" | "해결됨" | "자동해소됨";
   read_operation_kind: string | null;
+  supplier_id: string | null;
 }
 
 export interface ExecutionScopesTable {
@@ -1102,6 +1103,7 @@ export interface PoExclusionsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   template_transaction_id: ColumnType<string | null, undefined, never>;
+  line_id: string | null;
 }
 
 export interface PoLinesTable {
@@ -1303,6 +1305,7 @@ export interface ReadSnapshotTasksTable {
   listing_external_product_id: ColumnType<string | null, undefined, never>;
   listing_product_name: ColumnType<string | null, undefined, never>;
   option_name: ColumnType<string | null, undefined, never>;
+  supplier_id: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface ReadSnapshotTokensTable {
