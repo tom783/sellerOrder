@@ -104,11 +104,10 @@ CREATE FUNCTION so_has_dispatch_on(p_seller uuid, d date) RETURNS boolean LANGUA
  SELECT EXISTS(SELECT 1 FROM schedule_occurrences o WHERE o.seller_id=p_seller AND o.kind='dispatch' AND (o.scheduled_at AT TIME ZONE 'Asia/Seoul')::date=d)
  OR EXISTS(SELECT 1 FROM so_dispatch_occurrences_on(p_seller,d)) $$;
 -- 다음 발주가 발송 기한보다 늦은 주문(§27.8). 배정이 아니라 남은 발주 줄로 세고, 전달된 적이 있는지는 보지 않는다.
-CREATE FUNCTION so_dispatch_late_items(p_batch uuid) RETURNS TABLE(order_item_id uuid, due_at timestamptz, waiting boolean) LANGUAGE sql STABLE SET search_path TO 'pg_catalog','public' AS $$
- SELECT i.id,i.dispatch_due_at,i.dispatch_wait_chosen_at IS NOT NULL FROM purchase_orders b JOIN po_lines l ON l.seller_id=b.seller_id AND l.batch_id=b.id AND l.ended_at IS NULL
-  JOIN order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id JOIN fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id AND f.kind='primary'
+CREATE FUNCTION so_dispatch_late_items(p_batch uuid) RETURNS TABLE(order_item_id uuid, due_at timestamptz, waiting boolean) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public' AS $$
+ SELECT i.id,i.dispatch_due_at,i.dispatch_wait_chosen_at IS NOT NULL FROM purchase_orders b CROSS JOIN LATERAL unnest(so_handoff_open_items(b.seller_id,b.id)) x(item) JOIN order_items i ON i.seller_id=b.seller_id AND i.id=x.item
  WHERE b.seller_id=so_seller_id() AND b.id=p_batch AND b.state IN ('차수열림','전송전확인','검토대기','전달실패') AND b.scheduled_at>i.dispatch_due_at
-  AND NOT EXISTS(SELECT 1 FROM po_exclusions e WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.override_by IS NULL) ORDER BY i.id $$;
+  AND EXISTS(SELECT 1 FROM po_lines l JOIN fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id WHERE l.seller_id=b.seller_id AND l.batch_id=b.id AND l.order_item_id=i.id AND l.ended_at IS NULL AND f.kind='primary') ORDER BY i.id $$;
 -- 배정이 없는 주문 가운데 다음 발주 시각이 없는 것. 조건은 so_unplaced_orders 하나다. told는 이 주문이 든 채로 알림이 나간 적이 있는지다.
 CREATE FUNCTION so_missing_dispatch_items(p_supplier uuid, p_now timestamptz) RETURNS TABLE(order_item_id uuid, due_at timestamptz, product_id uuid, told boolean) LANGUAGE sql STABLE SET search_path TO 'pg_catalog','public' AS $$
  SELECT i.id,i.dispatch_due_at,o.product_id,EXISTS(SELECT 1 FROM exception_targets t JOIN exceptions e ON e.seller_id=t.seller_id AND e.id=t.exception_id JOIN notifications n ON n.seller_id=e.seller_id AND n.exception_id=e.id

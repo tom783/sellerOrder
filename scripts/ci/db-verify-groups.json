@@ -112,6 +112,14 @@
     [
       "node",
       "scripts/verify-manual-handoff-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-calendar.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-slot.ts"
     ]
   ],
   "b": [
