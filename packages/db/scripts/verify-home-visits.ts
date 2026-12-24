@@ -271,4 +271,13 @@ try {
   await rollback(); assert.deepEqual(await structure(db), previous, "down 뒤 직전 판과 같음"); await e.migrate(through); assert.deepEqual(await structure(db), now); assert.equal((await db.query("SELECT 1 FROM seller_home_visits")).rowCount, 0);
   await empty.migrate(through); assert.deepEqual(await structure(await empty.client()), now, "빈 DB 구축과 upgrade");
   pass("HV13 직전 판 upgrade와 빈 DB 구축의 구조가 같음, 행이 있어도 down이 되고 직전 판과 같아지며 다시 up이 됨");
+
+  // HV14(T277-184): 앞의 판에는 TRN-PO-41이 없어, 같은 DB를 가장 최근 판까지 올리고 실제 guard를 거쳐 옮긴다. 대표가 설정을 바꿨어도 새 발주서가 저절로 나갔으면 센다(DB.md §28).
+  await e.migrate(); await db.query(testClock); await bench.w.load(); const moved = async (scheduled: Date) => {
+    const since = kst("2024-03-01 18:30"), until = kst("2024-03-04 14:20"), x = await make(kst("2024-03-01 09:00")), first = await send([x], kst("2024-03-01 09:30"), [], { scheduled_at: scheduled });
+    await tx(async () => { await bench.release(app, x, kst("2024-03-01 09:40")); await app.query("SELECT public.so_release_ended_assignment($1,$2)", [first, x.item]); await bench.w.move(app, a, first, "TRN-PO-41", kst("2024-03-02 09:00"), { slot_released: true }, { actor_type: "owner", actor_id: a.user, reason_code: "schedule_changed" }); });
+    const second = await send([x], kst("2024-03-03 10:00")); return { got: await counted({ label: "옮김", want: [1, 0], build: async () => {}, since, until }), states: (await db.query("SELECT state,slot_released FROM purchase_orders WHERE id=ANY($1) ORDER BY id=$2 DESC", [[first, second], first])).rows };
+  };
+  const byChange = await moved(new Date(Date.now() + 40 * 864e5)); assert.deepEqual(byChange, { got: [1, 0], states: [{ state: "취소됨", slot_released: true }, { state: "전달됨", slot_released: false }] });
+  pass("HV14 발주 시각을 바꿔 41로 취소한 발주서의 주문이 새 발주서로 저절로 나가면 1건");
 } finally { await e.close(); await empty.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }

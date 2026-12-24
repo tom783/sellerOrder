@@ -71,7 +71,7 @@ const cases: { label: string; signature: string; mutate: (x: string) => string; 
   } },
   { label: "STALE-SNAPSHOT-FREEZE", signature: "so_template_binding_guard()", mutate: x => x.replace("IF TG_OP='UPDATE' AND OLD.frozen_at IS NULL AND x.batch_revision IS DISTINCT FROM OLD.mutation_revision THEN", "IF false THEN"), probe: async ({ db, a, snap }) => {
     await db.query("BEGIN"); await templateContext(db, a);
-    try { await db.query("UPDATE purchase_orders SET scheduled_at=scheduled_at+interval '1 second' WHERE id=$1", [a.batch]);
+    try { await db.query("UPDATE purchase_orders SET expires_at=clock_timestamp()+interval '1 day' WHERE id=$1", [a.batch]);
       await denied(db, "같은 KST 날짜의 오래된 snapshot 직접 동결", "40001", () => db.query("UPDATE purchase_orders SET template_snapshot_id=$1,template_revision=1,frozen_at=clock_timestamp() WHERE id=$2", [snap, a.batch]));
     } finally { await db.query("ROLLBACK"); }
   } },

@@ -31,7 +31,7 @@ try {
       -- pg_dump/restore는 기본 owner-only ACL을 NULL로 복원할 수 있다. 유효 기본 ACL로 정규화한다.
       (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(coalesce(c.relacl,acldefault('r',c.relowner))) x) acl
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind='r' ORDER BY c.relname`)).rows;
+    WHERE n.nspname='public' AND c.relkind IN ('r','v') ORDER BY c.relname`)).rows;
   const columns = (await client.query(`SELECT c.relname,a.attname,
       (SELECT array_agg(x::text ORDER BY x::text) FROM unnest(a.attacl) x) acl
     FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
