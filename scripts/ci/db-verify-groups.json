@@ -88,6 +88,22 @@
     [
       "node",
       "scripts/verify-self-dispatch-guard.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-manual-handoff.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-manual-handoff-cancel.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-manual-handoff-confirmation.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-manual-handoff-concurrency.ts"
     ]
   ],
   "b": [
