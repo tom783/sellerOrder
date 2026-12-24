@@ -123,3 +123,74 @@ describe('추가 경계와 공통 달력', () => {
     expect(earliestNewGap(old,changed,now)).toEqual({from:'2026-12-24',to:'2026-12-27'});
   });
 });
+
+describe('R320 경계와 변형 검출', () => {
+  it('입력의 잘못된 시각과 달력 값을 거부한다', () => {
+    const good = at('2026-12-24T09:00:00'), invalid = new Date(NaN);
+    for (const slot of [{weekday:-1,minute:0},{weekday:7,minute:0},{weekday:0,minute:-1},{weekday:0,minute:1440},{weekday:1.5,minute:0}]) {
+      expect(() => nextDispatch(calendar([slot],null),good,good)).toThrow(RangeError);
+    }
+    expect(() => nextDispatch(calendar(wd16,null),invalid,good)).toThrow(RangeError);
+    expect(() => nextDispatch(calendar(wd16,null),good,invalid)).toThrow(RangeError);
+    expect(() => nextDispatch(calendar(wd16,null),good,good,[invalid])).toThrow(RangeError);
+    expect(() => nextDispatch(calendar(wd16,null,[range('2026-02-30')]),good,good)).toThrow(RangeError);
+    expect(() => hasDispatchOn('2026-02-30',[])).toThrow(RangeError);
+    expect(() => dateOnlyDeadline('2026-02-30')).toThrow(RangeError);
+    expect(() => deadlineUrgentAt(invalid,false)).toThrow(RangeError);
+    expect(() => confirmationWaitUntil({kind:'unset'},[],[],invalid)).toThrow(RangeError);
+    expect(() => earliestNewGap(calendar(wd16,null),calendar(wd16,null),invalid)).toThrow(RangeError);
+    expect(() => isReady(calendar(wd16,null,[{kind:'monthly-weekday',weekday:7,ordinal:1}]))).toThrow(RangeError);
+  });
+  it('기존 공백과 이틀 공백은 경고하지 않는다', () => {
+    const now = at('2026-12-24T09:00:00');
+    const existing = calendar(wd16,null,[range('2026-12-25')]);
+    expect(earliestNewGap(existing,existing,now)).toBeNull();
+    const everyday = calendar(all16,null);
+    expect(earliestNewGap(everyday,calendar(all16,null,[range('2026-12-25','2026-12-26')]),now)).toBeNull();
+  });
+  it('확인 대기: 휴일, 1년 동안 없음, 여러 상품 중 가장 이름', () => {
+    const supplier = {kind:'set' as const,slots:wd16}, start = at('2026-12-25T10:00:00');
+    expect(confirmationWaitUntil(supplier,[range('2026-12-25')],[],start)).toEqual(at('2026-12-28T16:00:00'));
+    expect(confirmationWaitUntil(supplier,[range('2026-12-25','2028-01-01')],[],start)).toBeNull();
+    expect(confirmationWaitUntil({kind:'unset'},[range('2026-12-25')],[{kind:'custom',slots:slots([6],720)},{kind:'custom',slots:slots([1],600)}],start)).toEqual(at('2026-12-26T12:00:00'));
+  });
+  it('공급처 미설정도 사용된 시각과 지금을 건너뛴다', () => {
+    const c = calendar(null,slots(daily,600,960));
+    const ordered = at('2026-12-24T09:00:00');
+    expect(nextDispatch(c,ordered,ordered,[at('2026-12-24T10:00:00')])).toEqual({kind:'at',at:at('2026-12-24T16:00:00')});
+    expect(nextDispatch(c,ordered,at('2026-12-24T11:00:00'))).toEqual({kind:'at',at:at('2026-12-24T16:00:00')});
+  });
+  it('1년 전 주문에도 대체 발주와 보통 상품 요일을 구분한다', () => {
+    const ordered = at('2025-12-26T13:00:00'), now = at('2026-12-29T10:00:00');
+    expect(nextDispatch(calendar(wd1016,sat12),ordered,now)).toEqual({kind:'at',at:at('2026-12-29T16:00:00')});
+    expect(nextDispatch(calendar(wd1016,slots([3],840)),ordered,now)).toEqual({kind:'at',at:at('2026-12-30T14:00:00')});
+  });
+  it('윤일 1년 뒤는 2월 28일까지이며 정각은 제외한다', () => {
+    const c = calendar(all16,null,[range('2028-02-29','2029-02-27')]);
+    expect(nextDispatch(c,at('2028-02-29T09:00:00'),at('2028-02-29T09:00:00'))).toEqual({kind:'at',at:at('2029-02-28T16:00:00')});
+    const tooLate = calendar(all16,null,[range('2028-02-29','2029-02-28')]);
+    expect(nextDispatch(tooLate,at('2028-02-29T09:00:00'),at('2028-02-29T09:00:00'))).toEqual({kind:'none-within-year'});
+    expect(nextDispatch(calendar(all16,null),at('2026-12-24T16:00:00'),at('2026-12-24T15:00:00'))).toEqual({kind:'at',at:at('2026-12-25T16:00:00')});
+    expect(nextDispatch(calendar(null,all16),at('2026-12-24T16:00:00'),at('2026-12-24T15:00:00'))).toEqual({kind:'at',at:at('2026-12-25T16:00:00')});
+  });
+  it('매월 마지막 금요일은 넷째 금요일과 다르다', () => {
+    const c = calendar(all16,null,[{kind:'monthly-weekday',weekday:5,ordinal:'last'}]);
+    expect(nextDispatch(c,at('2027-01-21T17:00:00'),at('2027-01-21T17:00:00'))).toEqual({kind:'at',at:at('2027-01-22T16:00:00')});
+  });
+});
+
+describe('R328 공백의 실제 끝', () => {
+  const now = at('2026-12-24T09:00:00'), before = calendar(all16,null);
+  it('오늘부터 1년 경계 밖에서 끝나도 실제 끝을 반환한다', () => {
+    expect(earliestNewGap(before,calendar(all16,null,[range('2027-12-23','2028-01-05')]),now)).toEqual({from:'2027-12-23',to:'2028-01-05'});
+  });
+  it('기존 공백이 1년 경계 밖에서만 늘어난 경우를 감지한다', () => {
+    expect(earliestNewGap(calendar(all16,null,[range('2027-12-22','2027-12-25')]),calendar(all16,null,[range('2027-12-22','2027-12-28')]),now)).toEqual({from:'2027-12-22',to:'2027-12-28'});
+  });
+  it('시작 후 1년 안에 끝나지 않으면 끝은 null이다', () => {
+    expect(earliestNewGap(before,calendar(all16,null,[range('2027-12-23','2029-01-01')]),now)).toEqual({from:'2027-12-23',to:null});
+  });
+  it('오늘부터 1년 동안 발주일이 없으면 공백을 표시하지 않는다', () => {
+    expect(earliestNewGap(before,calendar(all16,null,[range('2026-12-24','2028-01-01')]),now)).toBeNull();
+  });
+});
