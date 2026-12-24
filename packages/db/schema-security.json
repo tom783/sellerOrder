@@ -94,7 +94,11 @@
     },
     {
       "file": "20261224075000_home_snapshot_deadline.sql",
-      "sha256": "148f1de1ee36e61e9e65d47091566ae3f346d8d57cc06a3570ba185a3a2e90ea"
+      "sha256": "a3673a2b0d8b12513f426057eb9290c67f4a75a68b6520576491761ea112beee"
+    },
+    {
+      "file": "20261224075100_dispatch_due_validate.sql",
+      "sha256": "5444f66c55233f0db3bb8d67ecc7094689b5af587a05d8a1882de7c1945e8902"
     }
   ],
   "schema": [

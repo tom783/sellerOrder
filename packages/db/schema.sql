@@ -6298,6 +6298,7 @@ CREATE TABLE public.order_items (
     retention_basis jsonb,
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
     mutation_revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
@@ -19877,4 +19878,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224050000'),
     ('20261224060000'),
     ('20261224070000'),
-    ('20261224075000');
+    ('20261224075000'),
+    ('20261224075100');

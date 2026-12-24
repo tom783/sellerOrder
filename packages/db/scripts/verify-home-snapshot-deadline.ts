@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,24 +10,24 @@ import { insert } from "./g11-fixture.ts";
 import { environment, guard, outcome } from "./g11-test-env.ts";
 import { fixture } from "./supplier-template-test.ts";
 
-// T277-209 홈 스냅샷에 고정한 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수(DB.md §24.10). 격리 PG17 전용.
+// T277-209 홈 스냅샷에 고정한 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수(DB.md §24.10), 원본 발송 기한의 저장 규칙(§27.8). 격리 PG17 전용.
 type Row = Record<string, unknown>;
 type Refused = (Error & { code: string; constraint?: string; table?: string }) | undefined;
-const target = "20261224075000_home_snapshot_deadline.sql", check = "read_snapshot_dispatch_deadline";
+const target = "20261224075000_home_snapshot_deadline.sql", validate = "20261224075100_dispatch_due_validate.sql", check = "read_snapshot_dispatch_deadline", form = "order_item_dispatch_due";
 const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
 // 문서의 읽는 SQL을 그대로 실행한다.
 const documented = contract.split("<!-- sql:dispatch-deadline -->\n```sql\n"); assert.equal(documented.length, 2);
 const readSql = documented[1]!.split("\n```")[0]!.replaceAll(":seller", "$1").replaceAll(":snapshot", "$2");
-const e = await environment("homedeadline"), empty = await environment("homedeadlineempty");
+const e = await environment("homedeadline"), empty = await environment("homedeadlineempty"), broken = await environment("homedeadlinebroken");
 const before = await mkdtemp(join(tmpdir(), "sellerorder-deadline-before-")), through = await mkdtemp(join(tmpdir(), "sellerorder-deadline-through-"));
 const down = () => promisify(execFile)("dbmate", ["--migrations-dir", through, "--no-dump-schema", "--migration-lock", "rollback", "--strict"], { env: e.env });
 const visibility = createHash("sha256").update("발송 기한 합성 가림").digest();
 try {
-  for (const file of (await readdir("migrations")).filter(x => x.endsWith(".sql") && x <= target)) {
+  for (const file of (await readdir("migrations")).filter(x => x.endsWith(".sql") && x <= validate)) {
     await copyFile(`migrations/${file}`, join(through, file));
     if (file < target) await copyFile(`migrations/${file}`, join(before, file));
   }
-  await Promise.all([e.migrate(before), empty.migrate(through)]);
+  await Promise.all([e.migrate(before), empty.migrate(through), broken.migrate(before)]);
   const db = await e.client(), app = await e.client("sellerorder_app"), cleanup = await e.client("sellerorder_cleanup"), blank = await empty.client();
   await db.query("BEGIN"); const a = await fixture(db), b = await fixture(db); await db.query("COMMIT");
   type Who = typeof a;
@@ -73,20 +73,35 @@ try {
 
   // HD01: 직전 판에서 만든 스냅샷을 둔 채 올린다.
   await begin(); const past = await home(app); await oldServer(app, past.root, a.batch); await app.query("COMMIT");
+  // 규칙에 맞는 기한이 있는 옛 주문: 날짜만 온 것, 시각까지 온 것. b의 주문은 기한을 모른다.
+  const item = async (due: string | null) => insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: randomUUID(), sale_option_id: a.option, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date(), dispatch_due_at: due });
+  await begin(db, "sellerorder_owner"); await item("2026-12-15T14:59:59.999Z"); await item("2026-12-15T05:00:00Z"); await db.query("COMMIT");
+  const orders = async () => (await db.query("SELECT to_jsonb(i) r,xmin::text FROM order_items i ORDER BY id")).rows, oldOrders = await orders(); assert.equal(oldOrders.filter(x => x.r.dispatch_due_at !== null).length, 2);
   const rows = async () => (await db.query("SELECT to_jsonb(d)-'late_order_count'-'earliest_dispatch_due_at' r,xmin::text FROM read_snapshot_dispatches d ORDER BY id")).rows;
   const original = await structure(db), kept = await rows(); assert.equal(kept.length, 1);
   await e.migrate(through); await e.migrate(through); const upgraded = await structure(db);
-  assert.deepEqual(await rows(), kept, "기존 행은 다시 쓰지 않음"); assert.deepEqual((await saved(past.root)).map(x => [x.late, x.due]), [[null, null]], "옛 판의 행은 모름");
+  assert.deepEqual(await rows(), kept, "기존 행은 다시 쓰지 않음"); assert.deepEqual(await orders(), oldOrders, "기존 주문도 그대로"); assert.deepEqual((await saved(past.root)).map(x => [x.late, x.due]), [[null, null]], "옛 판의 행은 모름");
   assert.deepEqual(await structure(blank), upgraded, "빈 DB와 직전 판 upgrade의 구조");
   const only = (from: typeof original, other: typeof original, key: string) => { const has = new Set(other[key]!.map(x => JSON.stringify(x))); return from[key]!.filter(x => !has.has(JSON.stringify(x))); };
   assert.deepEqual(only(upgraded, original, "columns").map(x => [x.relname, x.attname, x.type, x.attnotnull, x.def, x.attacl]), [["read_snapshot_dispatches", "earliest_dispatch_due_at", "timestamp with time zone", false, null, null], ["read_snapshot_dispatches", "late_order_count", "integer", false, null, null]]);
-  assert.deepEqual(only(upgraded, original, "constraints").map(x => [x.t, x.conname]), [["read_snapshot_dispatches", check]]);
+  assert.deepEqual(only(upgraded, original, "constraints").map(x => [x.t, x.conname, x.convalidated]), [["order_items", form, true], ["read_snapshot_dispatches", check, true]]);
   for (const key of ["indexes", "functions", "triggers", "policies", "tables"]) assert.deepEqual(upgraded[key], original[key], key);
   for (const key of ["columns", "constraints"]) assert.deepEqual(only(original, upgraded, key), [], key);
   await begin(); const lost = await home(app); await store(app, lost.root, a.batch, 2, prior); await app.query("COMMIT");
+  await down(); assert.deepEqual(only(upgraded, await structure(db), "constraints").map(x => x.conname), [form], "둘째 파일의 down은 검증 표시만 되돌림");
   await down(); assert.deepEqual(await structure(db), original, "down 구조"); await e.migrate(through); assert.deepEqual(await structure(db), upgraded);
   assert.deepEqual((await saved(lost.root)).map(x => [x.late, x.due]), [[null, null]], "down이 버린 값은 다시 올려도 모름");
-  process.stdout.write("통과 HD01 옛 판의 스냅샷 행은 그대로 남고 두 값은 NULL, 빈 DB와 직전 판 upgrade의 구조 같음, 바뀐 것은 열 둘과 CHECK 하나뿐, down/up\n");
+  process.stdout.write("통과 HD01 옛 판의 스냅샷 행은 그대로 남고 두 값은 NULL, 빈 DB와 직전 판 upgrade의 구조 같음, 바뀐 것은 열 둘과 CHECK 둘뿐, 기한이 있는 옛 주문도 그대로, down/up\n");
+
+  // HD01-2: 규칙에 어긋난 옛 기한이 있으면 둘째 파일이 실패하고, 고치면 이어서 올라간다.
+  const old = await broken.client(); await old.query("BEGIN"); const c = await fixture(old); await old.query("UPDATE order_items SET dispatch_due_at='2026-12-15T05:00:00.5Z' WHERE id=$1", [c.item]); await old.query("COMMIT");
+  const stopped = (await outcome(broken.migrate(through))).error as (Error & { stdout: string; stderr: string }) | undefined; assert(stopped, "어긋난 옛 행이 있는데 적용됨");
+  assert.match(stopped.stdout + stopped.stderr, new RegExp(`check constraint "${form}" of relation "order_items" is violated by some row`));
+  const applied = async () => (await old.query("SELECT version FROM schema_migrations WHERE version>='20261224075000' ORDER BY 1")).rows.map(x => x.version);
+  assert.deepEqual(await applied(), ["20261224075000"]);
+  const stuck = (await outcome(old.query("UPDATE order_items SET quantity=2 WHERE id=$1", [c.item]))).error as Refused; assert.deepEqual([stuck?.code, stuck?.constraint], ["23514", form], "고치기 전에는 다른 칸의 변경도 거부");
+  await old.query("UPDATE order_items SET dispatch_due_at=date_trunc('second',dispatch_due_at) WHERE id=$1", [c.item]); await broken.migrate(through); assert.deepEqual(await applied(), ["20261224075000", "20261224075100"]); assert.deepEqual(await structure(old), upgraded);
+  process.stdout.write("통과 HD01 어긋난 옛 기한이 있으면 검증 파일이 실패하고 첫 파일만 남음, 그 행을 고친 뒤 다시 올리면 구조가 같음\n");
 
   // HD02: 두 값과 예정 시각의 모순
   await begin(); const table = await home(app);
@@ -138,11 +153,26 @@ try {
   const dated = async () => { await begin(); const made = await home(app); await app.query("INSERT INTO read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent,late_order_count,earliest_dispatch_due_at) SELECT b.seller_id,$1,b.id,b.scheduled_at,b.state,false,(i.dispatch_due_at<b.scheduled_at)::int,i.dispatch_due_at FROM purchase_orders b JOIN order_items i ON i.seller_id=b.seller_id AND i.id=$3 WHERE b.id=$2", [made.root, a.batch, a.item]); await app.query("COMMIT"); return made; };
   const page = await dated(), firstPage = await read(page.root); assert.equal((await saved(page.root))[0]!.due, "2026-12-15 23:59:59.999000");
   assert.deepEqual([(firstPage[0]!.earliest_dispatch_due_at as Date).toISOString(), firstPage[0]!.late_order_count], [day, 0]);
-  await begin(db, "sellerorder_owner"); await due(prior); await db.query("COMMIT");
-  assert.deepEqual(await read(page.root), firstPage, "원본 기한이 바뀌어도 다음 페이지는 같은 값"); assert.deepEqual((await saved((await dated()).root)).map(x => [x.late, x.due]), [[1, "2026-12-14 23:59:59.999999"]], "새 스냅샷만 새 값");
+  await begin(db, "sellerorder_owner"); await due("2026-12-14T05:00:00Z"); await db.query("COMMIT");
+  assert.deepEqual(await read(page.root), firstPage, "원본 기한이 바뀌어도 다음 페이지는 같은 값"); assert.deepEqual((await saved((await dated()).root)).map(x => [x.late, x.due]), [[1, "2026-12-14 14:00:00.000000"]], "새 스냅샷만 새 값");
   process.stdout.write("통과 HD05 날짜만 온 기한이 KST 23:59:59.999 그대로, 원본 기한을 바꿔도 같은 스냅샷은 그대로이고 새 스냅샷만 바뀜\n");
 
-  // HD06: 두 값이 든 행도 기존 함수가 파기한다. 만료되지 않은 스냅샷은 남는다.
+  // HD06: 원본 기한의 저장 규칙. 앱 역할의 INSERT와 UPDATE, 세션 시간대 둘.
+  const good: [string, string | null][] = [["모름", null], ["KST 23:59:59.000", "2026-12-15T23:59:59+09:00"], ["KST 23:59:59.999", "2026-12-15T23:59:59.999+09:00"], ["KST 14:00:00", "2026-12-15T14:00:00+09:00"]];
+  const bad: [string, string][] = [["KST 14:00:00.500", "2026-12-15T14:00:00.5+09:00"], ["KST 23:59:59.998", "2026-12-15T23:59:59.998+09:00"], ["KST 23:59:59.999의 1마이크로초 뒤", "2026-12-15T23:59:59.999001+09:00"], ["UTC 23:59:59.999", "2026-12-15T23:59:59.999Z"]];
+  const add = (value: string | null) => app.query("INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,dispatch_due_at) VALUES($1,$2,$3,$4,$5,1,'합성','합성','합성','SALE',now(),$6)", [a.seller, a.order, a.source, randomUUID(), a.option, value]);
+  const change = async (value: string | null) => assert.equal((await app.query("UPDATE order_items SET dispatch_due_at=$2 WHERE id=$1", [a.item, value])).rowCount, 1);
+  for (const zone of ["UTC", "Asia/Seoul"]) {
+    await begin(); await app.query("SELECT set_config('TimeZone',$1,true)", [zone]); assert.equal((await app.query("SHOW TimeZone")).rows[0].TimeZone, zone);
+    for (const [how, run] of [["INSERT", add], ["UPDATE", change]] as const) {
+      for (const [label, value] of good) assert.equal(await attempt(app, () => run(value)), undefined, `${zone} ${how} ${label}`);
+      for (const [label, value] of bad) { const error = await attempt(app, () => run(value)); assert.deepEqual([error?.code, error?.constraint, error?.table], ["23514", form, "order_items"], `${zone} ${how} ${label}`); }
+    }
+    await app.query("ROLLBACK");
+  }
+  process.stdout.write(`통과 HD06 발송 기한 통과 ${good.length}종, 거부 ${bad.length}종은 모두 23514 ${form}, INSERT와 UPDATE가 같고 세션 시간대 UTC와 Asia/Seoul이 같음\n`);
+
+  // HD07: 두 값이 든 행도 기존 함수가 파기한다. 만료되지 않은 스냅샷은 남는다.
   const roots = [filled.root, filled.source, unknown.root, unknown.source];
   await db.query("BEGIN; ALTER TABLE read_snapshots DISABLE TRIGGER read_snapshot_guard; ALTER TABLE read_snapshot_tokens DISABLE TRIGGER read_snapshot_guard");
   await db.query("WITH t AS MATERIALIZED(SELECT clock_timestamp()-interval '1 second' v) UPDATE read_snapshots SET as_of=t.v-interval '900 seconds',expires_at=t.v,forget_at=t.v+interval '86400 seconds' FROM t WHERE id=ANY($1::uuid[])", [roots]);
@@ -152,5 +182,5 @@ try {
   assert.equal(await purge(b), 0, "다른 판매자의 파기"); assert.equal((await saved(filled.root)).length, 1);
   assert.equal(await purge(a), roots.length); assert.deepEqual([await saved(filled.root), await saved(unknown.root)], [[], []]); assert.equal((await saved(page.root)).length, 1);
   assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshots WHERE id=ANY($1::uuid[]) AND payload_purged_at IS NOT NULL", [roots])).rows[0].n, roots.length);
-  process.stdout.write("통과 HD06 두 값이 든 행과 NULL인 행을 기존 정리 함수가 파기, 만료 전 스냅샷과 다른 판매자의 호출은 영향 없음\n");
-} finally { await e.close(); await empty.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }
+  process.stdout.write("통과 HD07 두 값이 든 행과 NULL인 행을 기존 정리 함수가 파기, 만료 전 스냅샷과 다른 판매자의 호출은 영향 없음\n");
+} finally { await e.close(); await empty.close(); await broken.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }
