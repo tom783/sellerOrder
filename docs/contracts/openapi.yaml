@@ -30307,7 +30307,7 @@ components:
       type: object
       additionalProperties: false
       required: [path, code, message]
-      description: file-inspection-v1의 영속 검사 결과. 정렬·중복·상한 및 고정 문구는 API.md 부록을 따른다.
+      description: file-inspection-v1 또는 v2의 영속 검사 결과. 정렬·중복·상한 및 고정 문구는 API.md 부록을 따른다.
       properties:
         path:
           type: string
@@ -30324,6 +30324,7 @@ components:
           - INSPECTION_UNSAFE
           - INSPECTION_IMAGE_METADATA
           - INSPECTION_MORE_ERRORS
+          - INSPECTION_IMAGE_TOO_LARGE
         message:
           type: string
           description: catalog와 code의 당시 고정 문구. 검사기 원문은 포함하지 않는다.
@@ -30400,6 +30401,17 @@ components:
           properties:
             message:
               const: 표시할 수 있는 오류 수를 넘었어요.
+            path:
+              const: /file
+      - if:
+          properties:
+            code:
+              const: INSPECTION_IMAGE_TOO_LARGE
+          required: [code]
+        then:
+          properties:
+            message:
+              const: 사진이 너무 커서 올릴 수 없어요. 카메라 설정에서 사진 크기를 줄여 다시 찍거나, 사진을 화면에 띄우고 캡처해서 올려 주세요
             path:
               const: /file
     ImportRow:

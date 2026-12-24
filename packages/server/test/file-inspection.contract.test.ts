@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { FILE_DISPLAY_NAMES, FILE_INSPECTION_CATALOG, FILE_INSPECTION_MESSAGES, FILE_INSPECTION_PATH, fileDisplayName, limitFileInspectionFindings, projectFileInspectionErrors } from "@sellerorder/contracts";
+import { FILE_DISPLAY_NAMES, FILE_INSPECTION_CATALOG, FILE_INSPECTION_CATALOGS, FILE_INSPECTION_MESSAGES, FILE_INSPECTION_V2_CATALOG, FILE_INSPECTION_V2_MESSAGES, FILE_INSPECTION_PATH, fileDisplayName, limitFileInspectionFindings, projectFileInspectionErrors } from "@sellerorder/contracts";
 import type { components } from "../../../apps/web/app/_shell/file-api.generated.ts";
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
@@ -29,11 +29,17 @@ const finding = { code: "INSPECTION_MACRO", path: "/file" } as const;
 describe("파일 검사 계약과 DB 실제 제약", () => {
   it("DB CHECK의 코드와 catalog 및 OpenAPI·문서·공용 모듈을 대조한다", () => {
     const sqlCodes = quoted(match(schema, /CONSTRAINT file_inspection_error_code CHECK \(\(code = ANY \(ARRAY\[([^\]]+)\]/));
-    const sqlCatalog = match(schema, /CONSTRAINT file_inspection_catalog CHECK \(\(inspection_error_catalog_ref = '([^']+)'/);
-    expect(sqlCatalog).toBe(FILE_INSPECTION_CATALOG);
-    expect(sorted(sqlCodes)).toEqual(sorted(Object.keys(FILE_INSPECTION_MESSAGES)));
+    const catalogCheck = match(schema, /CONSTRAINT file_inspection_catalog CHECK ([^\n]+)/);
+    const sqlCatalogs = quoted(catalogCheck);
+    expect(sorted(sqlCatalogs)).toEqual(sorted(Object.keys(FILE_INSPECTION_CATALOGS)));
+    expect(sorted(sqlCodes)).toEqual(sorted(Object.keys(FILE_INSPECTION_V2_MESSAGES)));
+    expect(sorted(sqlCodes.filter(code => code !== "INSPECTION_IMAGE_TOO_LARGE"))).toEqual(sorted(Object.keys(FILE_INSPECTION_MESSAGES)));
     expect(sorted(api.components.schemas.FileInspectionError.properties.code.enum)).toEqual(sorted(sqlCodes));
-    for (const [code, message] of Object.entries(FILE_INSPECTION_MESSAGES)) expect(document).toContain(`| ${code} | ${message} |`);
+    for (const [code, message] of Object.entries(FILE_INSPECTION_V2_MESSAGES)) expect(document).toContain(`| ${code} | ${message} |`);
+    const errorTable = match(schema, /CREATE TABLE public\.file_inspection_errors \(([\s\S]*?)\n\);/);
+    const pixelCheck = errorTable.split("\n").find(line => line.includes("CHECK") && line.includes("INSPECTION_IMAGE_TOO_LARGE") && line.includes("path"));
+    expect(pixelCheck).toMatch(/code <> 'INSPECTION_IMAGE_TOO_LARGE'::text/);
+    expect(pixelCheck).toMatch(/path = '\/file'::text/);
   });
   it("DB CHECK의 경로 정규식과 길이를 OpenAPI·공용 모듈과 대조한다", () => {
     const sql = match(schema, /CONSTRAINT file_inspection_error_path CHECK \(\(\(char_length\(path\) <= ([\s\S]*?)\),\n/);
@@ -82,7 +88,7 @@ describe("파일 검사 계약과 DB 실제 제약", () => {
     expect(typed.errors).toBeNull();
   });
   it("각 코드의 고정 문구와 발주 파일 표시명을 OpenAPI가 강제한다", () => {
-    for (const [code, message] of Object.entries(FILE_INSPECTION_MESSAGES)) {
+    for (const [code, message] of Object.entries(FILE_INSPECTION_V2_MESSAGES)) {
       const error = { code, path: "/file", message };
       const sample = { ...base, state: "거절됨", errors: [error] };
       expect(validate(sample), JSON.stringify(validate.errors)).toBe(true);
@@ -91,6 +97,33 @@ describe("파일 검사 계약과 DB 실제 제약", () => {
     const exported = { ...base, purpose: "batch_export", name: fileDisplayName("batch_export") };
     expect(validate(exported)).toBe(true);
     expect(validate({ ...exported, name: "다른 발주 파일" })).toBe(false);
+  });
+  it("목록별 기존 결과와 화소 코드의 제한·투영 및 과거 파일을 검증한다", () => {
+    const pixel = { code: "INSPECTION_IMAGE_TOO_LARGE", path: "/file" } as const;
+    for (const catalog of [FILE_INSPECTION_CATALOG, FILE_INSPECTION_V2_CATALOG]) {
+      for (const [code, message] of Object.entries(FILE_INSPECTION_MESSAGES)) {
+        const item = { code: code as keyof typeof FILE_INSPECTION_MESSAGES, path: "/file" };
+        const items = code === "INSPECTION_MORE_ERRORS" ? [...Array(99).fill(finding), item] : [item];
+        expect(projectFileInspectionErrors(catalog, items)?.at(-1)).toEqual({ ...item, message });
+      }
+      expect(projectFileInspectionErrors(catalog, [])).toEqual([]);
+      const limited = limitFileInspectionFindings(Array(101).fill(finding), catalog);
+      expect(limited).toEqual([...Array(99).fill(finding), { code: "INSPECTION_MORE_ERRORS", path: "/file" }]);
+      expect(projectFileInspectionErrors(catalog, limited)).toHaveLength(100);
+    }
+    expect(projectFileInspectionErrors(null, [])).toBeNull();
+    expect(() => projectFileInspectionErrors(FILE_INSPECTION_CATALOG, [pixel])).toThrow();
+    expect(() => limitFileInspectionFindings([pixel])).toThrow();
+    expect(() => limitFileInspectionFindings([pixel], FILE_INSPECTION_CATALOG)).toThrow();
+    expect(limitFileInspectionFindings([pixel], FILE_INSPECTION_V2_CATALOG)).toEqual([pixel]);
+    const projected = projectFileInspectionErrors(FILE_INSPECTION_V2_CATALOG, [pixel]);
+    expect(projected).toEqual([{ ...pixel, message: FILE_INSPECTION_V2_MESSAGES.INSPECTION_IMAGE_TOO_LARGE }]);
+    expect(validate({ ...base, state: "거절됨", errors: projected })).toBe(true);
+    const wrongPath = { ...pixel, path: "/file/sheets/1/rows/1" };
+    expect(() => projectFileInspectionErrors(FILE_INSPECTION_V2_CATALOG, [wrongPath])).toThrow();
+    expect(() => limitFileInspectionFindings([wrongPath], FILE_INSPECTION_V2_CATALOG)).toThrow();
+    expect(validate({ ...base, state: "거절됨", errors: [{ ...wrongPath, message: FILE_INSPECTION_V2_MESSAGES.INSPECTION_IMAGE_TOO_LARGE }] })).toBe(false);
+    expect(() => limitFileInspectionFindings([], "unknown" as never)).toThrow();
   });
   it("입력의 원문 등 추가 속성을 검사 결과에 전파하지 않는다", () => {
     const input = { ...finding, sheetName: "민감 시트", rawMessage: "원문", position: 1 };

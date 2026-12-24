@@ -301,6 +301,20 @@ describe("R258 구조 회귀와 변이 감지", () => {
     expect(valid("TradeClaim", { ...base, replyState: "done", revision: null, newSupplier: "s" })).toBe(false);
     expect(schema["x-other-supplier-boundary"]).toMatchObject({ state: "done", revision: null, persists_after_new_supplier_unavailable: true, retainedHistory: ["kind", "result", "occurredAt"], notification: { terminal: ["TRN-RET-09", "TRN-RET-25"], exclude: ["reason", "new_supplier"] } });
   });
+  it("다른 공급처가 맡은 뒤 원 공급처에 알리지 않는 전이 목록을 고정한다", () => {
+    expect(api.components.schemas.TradeClaim["x-other-supplier-boundary"].notification.silent).toEqual(["TRN-RET-05", "TRN-RET-07", "TRN-RET-08", "TRN-RET-21", "TRN-RET-22"]);
+  });
+  it("도착·검수 기록 없이 끝난 거부와 철회의 알림 문구를 고정한다", () => {
+    expect(api.components.schemas.TradeClaim["x-other-supplier-boundary"].notification).toMatchObject({ terminal: ["TRN-RET-09", "TRN-RET-25"], withoutArrivalOrInspection: "회수가 취소됐어요", exclude: ["reason", "new_supplier"] });
+  });
+  it("TradeClaim의 자기 회신 목록은 빈 목록이어도 필수다", () => {
+    const schema = api.components.schemas.TradeClaim;
+    expect(schema.required).toContain("ownReplyIds");
+    const claim = { id: "c", connectionId: "l", orderId: "o", orderLineId: "i", kind: "exchange", replyDueAt: null, inspectionPhotoHeicEnabled: false, replyState: "done", revision: null };
+    expect(valid("TradeClaim", claim)).toBe(false);
+    expect(valid("TradeClaim", { ...claim, ownReplyIds: [] })).toBe(true);
+  });
+
   it("오류·권한·모든 응답 no-store의 의도적 변이를 거부한다", () => {
     const changes: ((o: typeof line) => void)[] = [
       o => { o["x-error-codes"]["409"].pop(); }, o => { o.security = []; },
