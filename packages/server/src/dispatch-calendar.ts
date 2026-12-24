@@ -195,21 +195,20 @@ export function earliestNewGap(before: Calendar, after: Calendar, now: Date): { 
   let anyDispatch = false;
   for (let day = start; day <= end; day++) if (dispatchOn(after, day)) { anyDispatch = true; break; }
   if (!anyDispatch) return null;
-  // 기간 규칙이 모두 끝난 뒤에는 그레고리력의 400년 주기로 반복된다.
-  const lastRange = Math.max(end, ...[...before.closed, ...after.closed].flatMap(rule => rule.kind === "range" ? [parseDay(rule.to)] : []));
-  const proofEnd = Math.min(parseDay("9999-12-31"), lastRange + 146097);
   let day = start;
   while (day <= end) {
     if (dispatchOn(after, day)) { day++; continue; }
     const from = day;
+    const limit = oneYearLater(from) + 1;
     let changed = false;
-    while (day <= proofEnd && !dispatchOn(after, day)) {
+    // 전후가 같은 날부터 모두 1년 넘게 비면 표시 문구가 같아 변경을 알리지 않는다.
+    while (day <= limit && !dispatchOn(after, day)) {
       if (dispatchOn(before, day)) changed = true;
       day++;
     }
     const gapEnd = day - 1;
     if (gapEnd - from + 1 >= 3 && changed) {
-      return { from: dateText(from), to: day <= proofEnd && gapEnd <= oneYearLater(from) ? dateText(gapEnd) : null };
+      return { from: dateText(from), to: day <= limit ? dateText(gapEnd) : null };
     }
   }
   return null;

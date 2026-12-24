@@ -194,3 +194,22 @@ describe('R328 공백의 실제 끝', () => {
     expect(earliestNewGap(before,calendar(all16,null,[range('2026-12-24','2028-01-01')]),now)).toBeNull();
   });
 });
+
+describe('발주 공백 종료일의 1년 경계', () => {
+  const now = at('2027-02-25T09:00:00');
+  const before = calendar(wd16,null);
+  it('9999년까지 이어지는 기간은 종료일을 알리지 않는다', () => {
+    expect(earliestNewGap(before,calendar(wd16,null,[range('2027-03-01','9999-12-31')]),now)).toEqual({from:'2027-02-27',to:null});
+  });
+  it('시작일부터 정확히 1년째까지 쉬면 그 날짜를 반환한다', () => {
+    expect(earliestNewGap(calendar(all16,null),calendar(all16,null,[range('2027-03-01','2028-03-01')]),now)).toEqual({from:'2027-03-01',to:'2028-03-01'});
+  });
+  it('1년째 다음 날까지 쉬면 끝은 null이다', () => {
+    expect(earliestNewGap(calendar(all16,null),calendar(all16,null,[range('2027-03-01','2028-03-02')]),now)).toEqual({from:'2027-03-01',to:null});
+  });
+  it('전후가 같은 날부터 모두 1년 넘게 비면 알리지 않는다', () => {
+    const old = calendar(wd16,null,[range('2027-03-01','2028-03-02')]);
+    const changed = calendar(wd16,null,[range('2027-03-01','9999-12-31')]);
+    expect(earliestNewGap(old,changed,now)).toBeNull();
+  });
+});
