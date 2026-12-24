@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { indexQuery, sectionPages, workHref, workMenus, workRoute } from "./navigation.ts";
-import { ProductIndex } from "./product-index.tsx";
+import { ProductIndex, type ProductIndexProps } from "./product-index.tsx";
 import { HomeTaskIndex } from "./home-task-index.tsx";
 import { MenuIcon } from "./menu-icon.tsx";
 import { useProductIndex } from "./use-product-index.ts";
 import { useApiRead } from "./use-api-read.ts";
 import { dashboardSchema, headerMetrics, homeFilterSchema, ReadFailure, type HomeFilter } from "./api.ts";
 import { homeSummarySchema } from "./home-api.ts";
+import { SearchDraftProvider } from "./search-draft.tsx";
 import { WorkDataContext } from "./work-data.tsx";
 import { useWorkMenu } from "./use-work-menu.ts";
 
@@ -60,11 +61,14 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const selection = homeFilter && home.state.status === "ready" ? products.state.status === "ready" && products.state.data.homeSelection : undefined;
   const selectionMismatch = homeFilter && products.state.status === "ready" && (!selection || selection.filter !== homeFilter || home.state.status !== "ready" || selection.snapshot !== home.state.data.snapshot || selection.asOf !== home.state.data.asOf);
   const onUnrelated = () => { setHomeTaskScope("unrelated"); if (selectedId) router.replace(workHref("/", params, null), { scroll: false }); };
-  const productIndex = <ProductIndex state={selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state} query={productQuery} selectedId={selectedId} visible={route.section === "home" || route.section === "products"} notice={products.notice}
-    homeFilter={homeFilter} onClearFilter={() => setHomeFilter(null)} onUnrelated={onUnrelated}
-    onConnections={snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); }}
-    productHref={id => route.section === "home" ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`)} onSearch={setProductQuery}
-    onRetry={homeFilter ? home.retry : products.retry} onLoadMore={products.loadMore} pageStatus={products.pageStatus} />;
+  const productIndex: ProductIndexProps = {
+    state: selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state,
+    query: productQuery, selectedId, visible: route.section === "home" || route.section === "products", notice: products.notice,
+    homeFilter, onClearFilter: () => setHomeFilter(null), onUnrelated,
+    onConnections: snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); },
+    productHref: id => route.section === "home" ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`), onSearch: setProductQuery,
+    onRetry: homeFilter ? home.retry : products.retry, onLoadMore: products.loadMore, pageStatus: products.pageStatus,
+  };
   return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home, unknownTaskSnapshot, setUnknownTaskSnapshot, homeFilter, setHomeFilter, homeTaskScope, setHomeTaskScope }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
     {/* R136: 미확정 한 칸 보기를 구현하지 않고 390·320 검증 폭의 기존 예외만 유지한다. */}
@@ -83,7 +87,9 @@ export function WorkShell({ children }: { children: ReactNode }) {
         })}</nav>
       </aside>
       </div>
-      {route.section === "home" && homeFilter !== "today_dispatch" ? <HomeTaskIndex query={productQuery} onSearch={setProductQuery} onUnrelated={onUnrelated} fallback={productIndex} /> : productIndex}
+      <SearchDraftProvider query={productQuery}>
+        {route.section === "home" && homeFilter !== "today_dispatch" ? <HomeTaskIndex query={productQuery} onSearch={setProductQuery} onUnrelated={onUnrelated} products={productIndex} /> : <ProductIndex {...productIndex} />}
+      </SearchDraftProvider>
       <main id="work-content" className={`work-area work-area-${route.section}`} tabIndex={-1}>
         {!route.productId && route.section !== "home" && <div className="work-heading"><p>{route.section === "products" ? "제품" : workMenus.find(item => item.id === route.section)?.label} / {route.title}</p></div>}
         {!route.productId && route.section !== "home" && <h1>{route.title}</h1>}
