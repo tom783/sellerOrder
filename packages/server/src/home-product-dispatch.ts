@@ -45,5 +45,5 @@ export async function readHomeProductDispatches(context: TenantContext, query: R
   items.sort((a, b) => rank[a.group] - rank[b.group] || Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)
     || scalarCompare(a.batchId, b.batchId) || scalarCompare(a.salesOptionId, b.salesOptionId));
   return { snapshot: selection.token, snapshotAsOf, valueAsOf: quantities.quantityAsOf, productName: snapshotProduct?.product_name ?? product.name,
-    coverage: !known || quantities.incomplete || missingOption || items.length > 500 ? "partial" : "complete", items: items.slice(0, 500) };
+    coverage: !known || model.productAttributionIncomplete || quantities.incomplete || missingOption || items.length > 500 ? "partial" : "complete", items: items.slice(0, 500) };
 }

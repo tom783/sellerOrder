@@ -17,7 +17,7 @@ DB 계약 §18.4 및 §22.2의 `read_snapshot_products`는 보관 여부를, `re
 
 ## 시험 인계
 
-`packages/server/src/home-product-dispatch.test.ts`는 합성 입력에서 밀린·자동 차수의 선택 상품주문만 남기고 제외·이월·미래·전달 완료·다른 상품을 구분하는 순수 모델 시험이다. 상품 ID 문자열을 보관 상품의 대역으로만 사용하므로 DB 보관 상태·인증·테넌트를 증명하지 않는다. 자동 발주 미리보기가 null인 것도 확인한다.
+`packages/server/src/home-product-membership.test.ts`는 합성 입력에서 밀린·자동 차수의 선택 상품주문만 남기고 제외·이월·미래·전달 완료·다른 상품을 구분하는 순수 모델 시험이다. 상품 ID 문자열을 보관 상품의 대역으로만 사용하므로 DB 보관 상태·인증·테넌트를 증명하지 않는다. 자동 발주 미리보기가 null인 것도 확인한다.
 
 기존 합성 DB 준비는 `packages/server/test/fixtures/read-provider.ts`의 `seedReadProvider`와 `seedTodayDispatch`, 실제 인증 HTTP는 `read-provider-http.ts` 및 `pg-fixture.ts`를 재사용할 수 있다. `home-pending-summary.integration.test.ts`는 보관 상품 포함·다른 판매자·snapshot·재전송·전달 후 종료·수집 실패 사례를 제공한다. 후속 상세 HTTP 시험에는 같은 상품의 밀림과 자동, 타 상품·타 seller, 무인증, 종료/이월/취소/미래/전달 완료, 빈 결과·실패·스냅샷 교체를 별도로 검증한다. 실제 브라우저에서도 승인 진입점과 빈·오류 상태를 확인한다.
 

@@ -203,14 +203,14 @@ it("판매 옵션을 확인할 수 없으면 R203에 따라 없는 상품별 줄
   expect(response.status).toBe(200); expect(await response.json()).toMatchObject({ coverage: "partial", items: [] });
 });
 
-it.each(["sent", "retry"] as const)("밀린 발주·자동 발주와 %s 집합을 상품 옵션별로 구분한다", async scenario => {
+it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발주와 %s 집합을 상품 옵션별로 구분한다", async scenario => {
   const owner = await pg.owner(`${scenario} 합성 판매자`), data = await seedReadProvider(pg, owner, 2);
   await pg.setup.query("UPDATE sale_options SET product_id=$1 WHERE id=$2", [data.productIds[0], data.optionIds[1]]);
   const overdue = await seedTodayDispatch(pg, owner, data);
   await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
   const delivered = await seedTodayDispatch(pg, owner, data);
   await pg.setup.query("UPDATE purchase_orders SET scheduled_at=scheduled_at-interval '2 days' WHERE id=$1", [overdue.batch]);
-  const lines = (await pg.setup.query("SELECT id,fulfillment_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [delivered.batch])).rows;
+  const lines = (await pg.setup.query("SELECT id,fulfillment_id,order_item_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [delivered.batch])).rows;
   await pg.setup.query("BEGIN");
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
@@ -231,6 +231,7 @@ it.each(["sent", "retry"] as const)("밀린 발주·자동 발주와 %s 집합�
     await pg.setup.query("UPDATE purchase_orders SET delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [delivered.batch, at, attempt.rows[0].id, eventId]);
     await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [lines[0].id]);
     if (scenario === "retry") { await move(delivered.batch, "TRN-PO-12"); await move(delivered.batch, "TRN-PO-14"); await move(delivered.batch, "TRN-PO-07"); }
+    if (scenario === "sent-unknown") await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [lines[0].order_item_id]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
   const summary = await (await http.get("/home/summary", owner.token)).json();
@@ -238,6 +239,11 @@ it.each(["sent", "retry"] as const)("밀린 발주·자동 발주와 %s 집합�
   expect(response.status, await response.clone().text()).toBe(200); const result = await response.json();
   if (scenario === "retry") {
     expect(summary.pendingDispatch.state).toBe("uncollected"); expect(result).toMatchObject({ coverage: "partial", items: [] });
+  } else if (scenario === "sent-unknown") {
+    expect(result.coverage).toBe("partial");
+    expect(result.items.map((item: { group: string }) => item.group)).toEqual(["overdue", "overdue", "automatic", "automatic", "sent_today"]);
+    const products = await (await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}`, owner.token)).json();
+    expect(products.homeSelection.coverage).toBe("partial"); expect(products.items.length).toBeGreaterThan(0);
   } else {
     expect(result.coverage).toBe("complete");
     expect(result.items.map((item: { group: string }) => item.group)).toEqual(["overdue", "overdue", "automatic", "automatic", "sent_today", "sent_today"]);
@@ -246,6 +252,20 @@ it.each(["sent", "retry"] as const)("밀린 발주·자동 발주와 %s 집합�
     expect(result.items.filter((item: { group: string }) => item.group === "overdue").reduce((n: number, item: { orderCount: number }) => n + item.orderCount, 0)).toBe(product.pendingDispatch.pendingOrderCount);
     expect(result.items.filter((item: { group: string }) => item.group === "automatic").reduce((n: number, item: { orderCount: number }) => n + item.orderCount, 0)).toBe(product.pendingDispatch.automaticOrderCount);
   }
+});
+
+it("경로 미확인 발주의 상품 귀속 미확인은 확인된 상품 줄을 보존하고 두 상품 조회를 partial로 표시한다", async () => {
+  const owner = await pg.owner("경로 미확인 합성 판매자"), data = await seedReadProvider(pg, owner, 1);
+  await seedTodayDispatch(pg, owner, data);
+  const unknown = await seedTodayDispatch(pg, owner, data);
+  await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='unknown_legacy' WHERE id=$1", [unknown.batch]);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
+  const summary = await (await http.get("/home/summary", owner.token)).json();
+  const detail = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(detail.status).toBe(200); const result = await detail.json();
+  expect(result.coverage).toBe("partial"); expect(result.items).toHaveLength(1); expect(result.items[0].group).toBe("today");
+  const products = await (await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}`, owner.token)).json();
+  expect(products.homeSelection.coverage).toBe("partial"); expect(products.items).toHaveLength(1);
 });
 
 it("상품 5000개에서 실제 상세 HTTP 시간과 수량 조회 계획을 기록한다", async () => {

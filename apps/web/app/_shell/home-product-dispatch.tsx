@@ -15,7 +15,7 @@ const row = z.object({ batchId: z.string().min(1), salesOptionId: z.string().min
   orderCount: count.positive(), quantity: count.positive().nullable() });
 const schema = z.object({ snapshot: z.string().min(1), snapshotAsOf: z.iso.datetime(), valueAsOf: z.iso.datetime(), productName: z.string(),
   coverage: z.enum(["complete", "partial", "uncollected"]), items: z.array(row).max(500) });
-const labels = { overdue: "밀린 발주", today: "오늘 보낼 발주", automatic: "저절로 나갈 발주", sent_today: "오늘 보낸 발주", unknown_route: "보내는 방법 확인 필요" } as const;
+const labels = { overdue: "밀린 발주", today: "오늘 보낼 발주", automatic: "저절로 나갈 발주", sent_today: "오늘 보낸 발주", unknown_route: "보내는 방법 확인 중" } as const;
 
 /** Product selection keeps the same home snapshot as the list. */
 export function HomeProductDispatch({ productId }: { productId: string }) {

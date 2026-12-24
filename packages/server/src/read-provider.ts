@@ -78,11 +78,13 @@ export class ReadProvider {
     const tasks = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const productsById = new Map([...facts.products, ...(facts.archivedProducts ?? [])].map(product => [product.id, product]));
     let pendingKnown = false;
+    let pendingAttributionIncomplete = false;
     const pending = new Map<string, { group: "overdue" | "today" | "automatic"; pending: Set<string>; automatic: Set<string> }>();
     if (query.homeFilter === "today_dispatch") {
       const { model } = await this.homePages.model(context, facts, selection);
       const rank = { overdue: 0, today: 1, automatic: 2 } as const;
       pendingKnown = model.summary().pendingDispatch.state === "known";
+      pendingAttributionIncomplete = model.productAttributionIncomplete;
       if (pendingKnown) for (const dispatch of model.dispatches) {
         const group = dispatch.row.group;
         if (group !== "overdue" && group !== "today" && group !== "automatic") continue;
@@ -135,7 +137,7 @@ export class ReadProvider {
     if (query.homeFilter) {
       const dataset = query.homeFilter === "today_dispatch" ? "dispatches" : "tasks";
       const records = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "in", ["products", dataset]).where("checkpoint_id", "is", null).execute();
-      const complete = records.every(r => r.state === "complete") && (query.homeFilter !== "today_dispatch" || pendingKnown), any = records.some(r => r.state !== "uncollected");
+      const complete = records.every(r => r.state === "complete") && (query.homeFilter !== "today_dispatch" || (pendingKnown && !pendingAttributionIncomplete)), any = records.some(r => r.state !== "uncollected");
       const coverage: Coverage = { state: complete ? "complete" : any ? "partial" : "uncollected", asOf: complete ? selection.root.as_of.toISOString() : null, stale: records.some(r => r.stale) || !complete };
       const taskRecord = records.find(r => r.dataset === "tasks");
       const taskCoverage: Coverage = taskRecord ? { state: taskRecord.state, asOf: taskRecord.observed_as_of?.toISOString() ?? null, stale: taskRecord.stale } : coverage;

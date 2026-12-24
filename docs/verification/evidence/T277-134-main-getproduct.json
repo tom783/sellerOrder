@@ -1,9 +1,0 @@
-{
-  "source": "83ada749f63393528af9cb05e6ce9f1c0e12e794",
-  "method": "GET",
-  "path": "/v1/products/{valid_uuid}",
-  "httpStatus": 404,
-  "code": "NOT_FOUND",
-  "providerCalled": false,
-  "comparison": "getProduct operation, Product schema, product-detail.tsx 동일"
-}
