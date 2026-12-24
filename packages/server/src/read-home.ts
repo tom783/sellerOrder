@@ -82,9 +82,10 @@ export class HomeReadRepository {
         && (batch.delivered_at === null || batch.state === "전달실패")
         && (batch.channel_snapshot === "manual" || batch.channel_snapshot === "trade_link" && (batch.mode_snapshot !== "automatic" || batch.state === "전달실패"));
     }).map(batch => batch.id));
+    // Every caller has an order behind the task, so archiving the option does not hide it (SCR-01 "보관한 상품").
     const productIds = (ids: string[]) => [...new Set(ids.flatMap(id => {
       const item = itemById.get(id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
-      return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option.product_id] : [];
+      return option && productIdSet.has(option.product_id) ? [option.product_id] : [];
     }))].sort(scalarCompare);
     const add = (task: TaskFact, identity?: unknown) => {
       const key = JSON.stringify([task.action, task.kind, identity ?? task.target, task.operation]);
@@ -185,7 +186,7 @@ export class HomeReadRepository {
       if (columns?.supplier_name) {
         const item = itemById.get(e.cause_id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
         if (e.due_at === null) fail("공급처 품목명의 발주 기한");
-        if (!option || option.retired_at !== null || !productIdSet.has(option.product_id)) fail("공급처 품목명의 주문 옵션 근거");
+        if (!option || !productIdSet.has(option.product_id)) fail("공급처 품목명의 주문 옵션 근거");
         else if (!matchingOptions.has(option.id)) add({ ...base, action: "supplier_item_name_missing", kind: "sale_option", target: option.id,
           relation: "product", products: [option.product_id] });
         if (!columns.order_field) continue;
@@ -210,6 +211,10 @@ export class HomeReadRepository {
       if (e.cause_domain === "claim") {
         const claim = claimById.get(e.cause_id);
         const products = claim ? productIds([claim.order_item_id]) : [];
+        // The public contract has no row for a claim without a product. Say it is unconfirmed instead of hiding it.
+        if (claim && claim.closed_at === null && cat === "클레임" && itemById.get(claim.order_item_id)?.sale_option_id === null) {
+          gaps.push({ exceptionId: e.id, kind: "claim_without_option", causeDomain: "claim", missing: "클레임 주문의 판매 옵션" }); continue;
+        }
         if (!claim || claim.closed_at !== null || !products.length || cat !== "클레임") { fail("현재 클레임/상품 연관"); continue; }
         add({ ...base, action: "claim_confirmation", kind: "claim", target: claim.id, relation: "product", products }); continue;
       }

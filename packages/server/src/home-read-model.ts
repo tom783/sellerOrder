@@ -55,6 +55,8 @@ export class HomeReadModel {
   readonly tasks: readonly S["HomeTask"][];
   readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean }[];
   readonly productAttributionIncomplete: boolean;
+  /** Same check without batches that were only sent today: they are not in the pending product list. */
+  readonly pendingAttributionIncomplete: boolean;
   readonly dispatchSourceKnown: boolean;
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
@@ -82,7 +84,7 @@ export class HomeReadModel {
       return rank(a) - rank(b) || (a.dueAt === null ? b.dueAt === null ? 0 : 1 : b.dueAt === null ? -1 : Date.parse(a.dueAt) - Date.parse(b.dueAt)) || unicodeScalarCompare(a.id, b.id);
     });
     const date = kstDate(input.asOf);
-    let dispatchIncomplete = false, productAttributionIncomplete = false;
+    let dispatchIncomplete = false, productAttributionIncomplete = false, pendingAttributionIncomplete = false;
     this.dispatches = input.dispatches.flatMap(fact => {
       const batch = fact.batch, scheduled = kstDate(batch.scheduledAt), route = fact.route === undefined ? batch.channel : fact.route;
       if (route === "self") return [];
@@ -97,6 +99,7 @@ export class HomeReadModel {
       const knownRoute = route === "trade_link" || route === "manual";
       const group: S["HomeDispatchRow"]["group"] = !waiting && sentToday ? "sent_today" : !knownRoute ? "unknown_route" : !waiting ? "sent_today" : scheduled > date ? "future" :
         route === "trade_link" && mode === "automatic" && batch.state !== "전달실패" ? "automatic" : scheduled < date ? "overdue" : "today";
+      if (group !== "sent_today" && scheduled <= date && included.some(order => order.productId === null)) pendingAttributionIncomplete = true;
       const counts = new Map<string, { productId: string; name: string; orderCount: number }>();
       const linesByOrder = new Map((batch.lines ?? []).map(line => [line.orderItemId, line]));
       for (const order of included) {
@@ -119,6 +122,7 @@ export class HomeReadModel {
       return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday }];
     }).sort((a, b) => Date.parse(a.row.scheduledAt) - Date.parse(b.row.scheduledAt) || unicodeScalarCompare(a.row.id, b.row.id));
     this.productAttributionIncomplete = productAttributionIncomplete;
+    this.pendingAttributionIncomplete = pendingAttributionIncomplete;
     if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";
   }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {

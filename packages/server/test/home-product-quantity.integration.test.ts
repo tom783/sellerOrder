@@ -243,7 +243,9 @@ it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발�
     expect(result.coverage).toBe("partial");
     expect(result.items.map((item: { group: string }) => item.group)).toEqual(["overdue", "overdue", "automatic", "automatic", "sent_today"]);
     const products = await (await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}`, owner.token)).json();
-    expect(products.homeSelection.coverage).toBe("partial"); expect(products.items.length).toBeGreaterThan(0);
+    // 상품을 모르는 주문이 이미 보낸 발주서에만 있으면 보낼 발주 상품 목록은 다 확인한 것이다. 상세만 partial이다.
+    expect(products.homeSelection).toMatchObject({ coverage: "complete", total: { state: "known", value: 1 } }); expect(products.items).toHaveLength(1);
+    expect(products.dispatchGroups).toEqual({ overdue: true, today: true, automatic: true });
   } else {
     expect(result.coverage).toBe("complete");
     expect(result.items.map((item: { group: string }) => item.group)).toEqual(["overdue", "overdue", "automatic", "automatic", "sent_today", "sent_today"]);
