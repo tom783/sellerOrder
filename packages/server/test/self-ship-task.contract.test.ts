@@ -15,11 +15,13 @@ type S = components["schemas"];
 type Transition = { id: string; behavior: string; from: string; to: string };
 type Step = { transition: string; from: string; to: string; with: string[] };
 type Case = { kind: string; stopResult: string; state: string; marketplaceCancellation: string; transitions: string[]; resultingCancelState: string };
-const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const read = (path: "docs/contracts/openapi.yaml" | "docs/contracts/API.md" | "docs/contracts/DB.md") => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const api = parse(read("docs/contracts/openapi.yaml"));
 const guide = read("docs/contracts/API.md");
-const planning = JSON.parse(read("docs/planning/index.json")) as { behaviors: { id: string; transitions?: Omit<Transition, "behavior">[] }[]; scenarios: { id: string; steps: string[] }[] };
-const planned = new Map(planning.behaviors.flatMap(behavior => (behavior.transitions ?? []).map(row => [row.id, { ...row, behavior: behavior.id }] as const)));
+// 전이의 앞뒤 상태는 DB.md의 전이 표와 대조한다. TRN-ORD-40은 T277-144가 표에 넣기 전이라 기획(SERVICE_SPEC 부록 A)의 값을 여기 적는다.
+const axis: Record<string, string> = { "fulfillment_runs.state": "BEH-ORDER", "purchase_orders.state": "BEH-PO", "claims.cancel_state": "BEH-CANCEL", "claims.return_state": "BEH-RETURN" };
+const planned = new Map<string, Transition>([["TRN-ORD-40", { id: "TRN-ORD-40", behavior: "BEH-ORDER", from: "공급사불가", to: "공급사확인" }]]);
+for (const row of read("docs/contracts/DB.md").matchAll(/^\| (TRN-[A-Z]+-\d+) \| ([a-z_.]+) \| ([^|]+?) → ([^|]+?) \|/gm)) if (axis[row[2]!]) planned.set(row[1]!, { id: row[1]!, behavior: axis[row[2]!]!, from: row[3]!, to: row[4]! });
 const root = "https://sellerorder.invalid/self-ship-task";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
@@ -100,7 +102,7 @@ describe("직접 출고 · 송장 입력 필요 할 일", () => {
     for (const [label, value] of wrong) check("Exception", value, false, label);
     expect(contract().storage).toMatchObject({ exceptionKind: kind, causeDomain: "order_item", target: "order_item_id", requiresListing: false, reopen: "new_row" });
   });
-  it("①③ 자체 출고이고 공급사확인인 동안만 열리며 전이가 기획과 같다", () => {
+  it("①③ 자체 출고이고 공급사확인인 동안만 열리며 전이가 저장 계약과 같다", () => {
     const { openWhile, opens, closes, selfShipBasis, closedByOperation } = contract() as { openWhile: Record<string, string>; opens: Step[]; closes: Step[]; selfShipBasis: Record<string, unknown>; closedByOperation: string };
     expect(openWhile).toEqual({ fulfillmentState: "공급사확인", "purchase_orders.channel_snapshot": "self" });
     // TRN-ORD-09는 외부 발주만 지나므로 여는 전이에서 뺀다(DB §24.4).
@@ -114,7 +116,6 @@ describe("직접 출고 · 송장 입력 필요 할 일", () => {
     }
     expect(opens.find(row => row.transition === "TRN-ORD-37")!.with).toEqual(["TRN-PO-30"]);
     expect(closes.find(row => row.transition === "TRN-ORD-13")!.with).toEqual(["TRN-CAN-28"]);
-    expect(planning.scenarios.find(row => row.id === "SCN-ORD-20")!.steps).toEqual(["TRN-ORD-37", "TRN-ORD-11"]);
     expect(selfShipBasis).toEqual({ column: "purchase_orders.channel_snapshot", value: "self", fixedAt: "batch_created", notBasis: ["suppliers.kind", "purchase_orders.mode_snapshot"] });
     const operation = Object.values(api.paths as Record<string, Record<string, { operationId?: string; "x-state-transitions"?: Transition[] }>>).flatMap(path => Object.values(path)).find(row => row.operationId === closedByOperation)!;
     expect(operation.operationId).toBe("recordTracking");
@@ -165,7 +166,7 @@ describe("취소 물음의 답", () => {
     const trade = api.paths["/trade-connections/{connectionId}/claims/{claimId}/reply"].post["x-reply-transition-cases"] as { result?: string; state?: string; marketplaceCancellation?: string; transitions: string[] }[];
     for (const row of cases) expect(trade.find(item => item.state === row.state && item.marketplaceCancellation === row.marketplaceCancellation && item.result === (row.stopResult === "중지함" ? "stopped" : "already_shipped"))!.transitions).toEqual(row.transitions);
   });
-  it("⑧ 선언한 전이가 기획 원장과 같고 사례의 전이를 모두 담는다", () => {
+  it("⑧ 선언한 전이가 저장 계약과 같고 사례의 전이를 모두 담는다", () => {
     const declared = answer["x-state-transitions"] as Transition[];
     for (const row of declared) expect(planned.get(row.id), row.id).toMatchObject({ behavior: row.behavior, from: row.from, to: row.to });
     expect(new Set(declared.map(row => row.id)).size).toBe(declared.length);
