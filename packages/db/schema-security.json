@@ -91,6 +91,10 @@
     {
       "file": "20261224070000_file_inspection_v2_preview.sql",
       "sha256": "abda8165ef9779208634ecadebd017fa5d0ff742d0c12a32b27416bc69c53957"
+    },
+    {
+      "file": "20261224075000_home_snapshot_deadline.sql",
+      "sha256": "148f1de1ee36e61e9e65d47091566ae3f346d8d57cc06a3570ba185a3a2e90ea"
     }
   ],
   "schema": [

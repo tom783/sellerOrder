@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.33 파일 검사 목록 v2·검수 사진 미리보기판
+# sellerOrder DB 계약 — 0.1.0-draft.34 홈 스냅샷 발송 기한판
+
+> T277-209의 홈 스냅샷 발주서별 가장 이른 발송 기한과 기한을 넘기는 주문 수는 **§24.10**이다. `read_snapshot_dispatches`에 열 두 개와 CHECK 하나를 더한다. §27.9에는 가리키는 줄만 더했다. migration 파일과 격리 PG17 시험까지이며, 값을 세어 넣는 서버(T277-132)와 운영 실행은 포함하지 않는다.
 
 > T277-200의 검사 목록 `file-inspection-v2`(아홉 번째 코드 `INSPECTION_IMAGE_TOO_LARGE`)와 검수 사진 JPEG 미리보기의 객체 참조·삭제 확인은 **§25.9·§25.10**이다. §19.26.1·§19.29.3·§19.29.8~10과 §25의 어긋난 문장은 그 자리에서 고쳤다. migration 파일과 격리 PG17 시험까지이며, 서버(T277-202)와 운영 실행은 포함하지 않는다.
 
@@ -5640,6 +5642,72 @@ WHERE p.channel_snapshot = 'self' AND c.cancel_state IN ('출고확인중', '판
 - 지금 서버의 홈 조회는 오늘 예정 차수만 읽고 자체 출고를 가리지 않는다(§18.4 Q06).
 - TRN-CAN-31, TRN-PO-31~34, TRN-ORD-35·36은 `so_transition_rules`에 없다. PO-33·34는 §23의 계약만 있고 T277-157이 더한다.
 
+### 24.10 발송 기한과 초과 수의 고정 (T277-209)
+
+근거는 R336·R337이다. migration은 `20261224075000_home_snapshot_deadline.sql`이다. `read_snapshot_dispatches`에 열 두 개를 더했다. 기본값은 없다.
+
+| 열 | 뜻 |
+| --- | --- |
+| `earliest_dispatch_due_at timestamptz NULL` | 남은 발주 줄(§23.1)의 원 판매 주문 가운데 "기다리기"를 고르지 않은 주문의 가장 이른 발송 기한. 교환 재발송은 뺀다 |
+| `late_order_count integer NULL` | 고르지 않은 초과 주문이 하나라도 있으면 고른 주문까지 넣은 초과 주문 전체 수, 하나도 없으면 0(R286·R333). 초과는 `scheduled_at > dispatch_due_at`이다. 기한과 예정 시각이 같으면 초과가 아니다 |
+
+- 기한을 모르는 주문은 두 값 어디에도 세지 않는다.
+- "기다리기" 저장(T277-184)이 생기기 전에는 고른 주문이 없으므로 모든 주문이 대상이다. 저장이 생기고 T277-199가 반영해도 **열의 뜻과 CHECK는 바뀌지 않는다.** 고른 주문만 기한을 넘기는 발주서는 수가 0이고 기한은 고르지 않은 주문의 것(없으면 NULL)이라 CHECK에 맞는다. 기한은 고르지 않은 주문만 보고 수는 언제나 전체로 세면 이 발주서가 거부된다.
+
+**NULL의 뜻.** `late_order_count`가 NULL이면 모름이다. **0으로 읽지 않는다.**
+
+| 수 | 기한 | 뜻 |
+| --- | --- | --- |
+| NULL | NULL | 모름. 이 열이 생기기 전의 행, 두 열을 모르는 옛 서버가 넣은 행, 이미 보낸 차수 |
+| 0 | NULL | 고르지 않은 주문 가운데 기한을 아는 주문이 없음 |
+| 0 | 있음 | 고르지 않은 초과 주문이 없음 |
+| 1 이상 | 있음 | 기한을 넘기는 주문이 있음 |
+
+**CHECK `read_snapshot_dispatch_deadline`.** 두 값과 `scheduled_at`(NOT NULL)의 모순을 23514로 막는다.
+
+```sql
+CHECK (((late_order_count IS NULL AND earliest_dispatch_due_at IS NULL)
+  OR (late_order_count = 0 AND (earliest_dispatch_due_at IS NULL OR earliest_dispatch_due_at >= scheduled_at))
+  OR (late_order_count > 0 AND earliest_dispatch_due_at < scheduled_at)) IS TRUE)
+```
+
+음수, 초과가 있는데 기한 없음, 초과 0인데 기한이 예정보다 앞, 수는 모르는데 기한만 있음을 거부한다. CHECK는 식이 NULL이면 통과시키므로 끝의 `IS TRUE`를 빼면 "3건인데 기한 없음"이 저장된다.
+
+**DB가 막지 않는 것.** 서버가 잘못 센 수, 아직 보내지 않은 차수를 NULL로 둔 것, 보낸 차수에 값을 넣은 것은 저장된다. 원본과 맞는 수인지는 T277-132의 통합 시험이 본다.
+
+**넣는 때.** 스냅샷을 만드는 transaction에서 서버가 아직 보낼 것이 남은 차수에 넣는다. 다시 보내다 실패한 차수(`전달실패`, `sent=true`)도 넣는다. 보낸 차수는 비운다. 비교는 SQL에서 한다. JS `Date`는 마이크로초를 자르므로 예정 시각 바로 옆의 기한을 서버에서 견주면 CHECK와 답이 갈릴 수 있다. 저장한 뒤에는 고칠 수 없다. 앱에는 UPDATE 권한이 없고(42501), 권한이 있는 역할도 기존 `so_read_snapshot_guard`가 막는다(23514 "읽기 snapshot 변경 금지"). 이 판은 DB 함수를 고치지 않았다.
+
+**읽는 법.** 첫 페이지와 뒤 페이지가 같은 함수 하나를 쓴다. 기한, 예정 시각, `read_snapshots.as_of`만 본다. 지금 시각이나 `order_items.dispatch_due_at`을 다시 읽지 않는다.
+
+<!-- sql:dispatch-deadline -->
+```sql
+SELECT d.batch_id, d.scheduled_at, d.earliest_dispatch_due_at, d.late_order_count, s.as_of
+FROM read_snapshot_dispatches d
+JOIN read_snapshots s ON s.seller_id = d.seller_id AND s.id = d.snapshot_id
+WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
+ORDER BY d.scheduled_at, d.batch_id
+```
+
+1. `late_order_count`가 NULL이면 기한 상세(`dispatchAttention`)를 통째로 생략한다. 0이나 "급하지 않음"으로 내지 않는다.
+2. 기한이 `scheduled_at`보다 앞이거나, 그 기한의 긴급 시각(R315의 표, `deadlineUrgentAt`)이 `as_of`와 같거나 앞이면 `shipping_deadline`이다.
+3. 아니고 `scheduled_at` 30분 전이 `as_of`와 같거나 앞이면 `dispatch_schedule`이다.
+4. 둘 다 아니면 `none`이다.
+
+기한이 KST 23:59:59.999이면 날짜만 온 것이다(§27.8). 넣은 값 그대로 읽힌다. R315의 표는 기한이 이르면 긴급 시각도 이르거나 같으므로 가장 이른 기한 하나로 충분하다. 할 일 줄의 `urgent`도 저장할 때 같은 함수로 정하고 `due_at`에는 같은 기한을 넣는다.
+
+**수량은 요청 시점 값인데 이 두 값은 고정하는 까닭.** 수량(R322)은 판정이나 순서의 근거로 쓰이지 않아 지금 값이 맞는 값이다. 기한과 초과 수는 스냅샷에 이미 고정된 긴급 표시와 순서의 근거다. 원본 `dispatch_due_at`은 고쳐 쓰는 값이고 이력이 없어, 지금 값으로 다시 읽으면 "급함"인데 까닭이 없거나 까닭은 있는데 급하지 않은 줄이 생긴다.
+
+**적용 순서와 되돌리기**
+
+1. migration을 먼저 적용한다. 지금 서버는 두 열을 모른 채 그대로 저장하고 값은 NULL이다. 이 표 하나에 읽기도 막는 잠금이 짧게 걸린다(`lock_timeout` 5초). 기존 행은 다시 쓰지 않는다.
+2. 그 뒤에 두 값을 넣고 읽는 서버(T277-132)를 배포한다. 서버가 먼저 나가면 없는 열(42703) 때문에 홈 저장이 실패한다.
+
+되돌릴 때는 거꾸로 한다. **두 열을 쓰는 서버를 먼저 되돌리고** down을 실행한다. down은 언제나 되지만 고정한 두 값이 사라지고, 다시 올려도 돌아오지 않는다(그 행은 모름이 된다). 원본에서 다시 세어 채우지 않는다. 새로 만드는 스냅샷부터 값이 다시 들어간다. 서버만 되돌릴 때는 DB를 그대로 둔다. 운영 DB에는 적용하지 않았다.
+
+**시험.** `packages/db/scripts/verify-home-snapshot-deadline.ts`(HD01~HD06, `db:verify`에 포함)가 격리 PG17에서 확인한다. 위의 읽는 SQL은 이 문서에서 읽어 그대로 실행한다. 읽는 법 1~4의 판정은 서버 몫이라 여기서 시험하지 않는다.
+
+남은 것: 두 값을 세어 넣는 서버와 원본 대조(T277-132), "다시 급해지는 때"(`urgent_again_at`)와 "기다리기" 저장(T277-184), 그 반영(T277-199).
+
 ## 25. 파일 최초 검사 결과 (T277-142)
 
 G09-E를 닫는다. 근거는 R121(모델 조건부 승인), R252(DB를 API 개정보다 먼저 냄), R253(코드·위치·이름 확정)이다. 기준 main은 `a8649d2`이고 migration은 `20261224030000_file_inspection_results.sql`이다. 새 표 하나, 새 열 하나, 앱이 부르는 함수 두 개, trigger 함수 세 개를 더한다. 기존 함수는 `so_finish_asset_purge` 하나만 바꾼다. 인덱스는 키가 만드는 것 말고는 없다.
@@ -6469,6 +6537,8 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 - 예외 목록과 건수처럼 `exceptions`를 바로 읽는 곳도 같은 규칙으로 합친다. 이것은 DB가 막지 못한다. 서버에 읽는 함수를 하나만 둔다.
 - T277-184가 `so_read_snapshot_guard`에 규칙 하나를 더한다. `dispatch_after_due`를 근거로 하는 줄은 그 차수가 대상이고 `발주·상품`이며 긴급이어야 한다. 아니면 23514다.
 - 자체 출고의 예외 줄은 T277-159(PR #211)가 저장을 허용한다. T277-159 전의 DB는 23514로 거부한다.
+
+홈 스냅샷에서 발주서마다 가장 이른 기한과 초과 주문 수를 고정하는 자리는 `read_snapshot_dispatches`의 두 열이다(§24.10).
 
 보낼 발주로 남은 발주서가 언제 긴급으로 돌아가는지와 "기다리기" 버튼을 숨기는 때는 읽을 때 정한다(R298 2번). 저장할 것은 없다.
 

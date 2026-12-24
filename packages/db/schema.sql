@@ -6680,6 +6680,9 @@ CREATE TABLE public.read_snapshot_dispatches (
     delivery_event_id uuid,
     delivered_at timestamp with time zone,
     channel_snapshot text,
+    earliest_dispatch_due_at timestamp with time zone,
+    late_order_count integer,
+    CONSTRAINT read_snapshot_dispatch_deadline CHECK (((((late_order_count IS NULL) AND (earliest_dispatch_due_at IS NULL)) OR ((late_order_count = 0) AND ((earliest_dispatch_due_at IS NULL) OR (earliest_dispatch_due_at >= scheduled_at))) OR ((late_order_count > 0) AND (earliest_dispatch_due_at < scheduled_at))) IS TRUE)),
     CONSTRAINT read_snapshot_dispatches_check CHECK (((sent AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 3)) OR ((NOT sent) AND (num_nonnulls(delivery_attempt_id, delivery_event_id, delivered_at) = 0))))
 );
 
@@ -19873,4 +19876,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224040000'),
     ('20261224050000'),
     ('20261224060000'),
-    ('20261224070000');
+    ('20261224070000'),
+    ('20261224075000');
