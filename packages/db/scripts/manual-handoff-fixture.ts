@@ -59,6 +59,10 @@ export async function assign(db: pg.Client, a: Batch, i: Item, target: string, s
   const line = await insert(db, "po_lines", { seller_id: a.seller, batch_id: target, fulfillment_id: i.run, order_item_id: i.item, product_snapshot: "상품", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: supplier, ...more });
   await insert(db, "po_assignments", { seller_id: a.seller, order_item_id: i.item, fulfillment_id: i.run, batch_id: target, line_id: line }); return line;
 }
+/** 줄을 끝내고 배정을 푼다. */
+export async function release(db: pg.Client, a: Batch, i: Item) { await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [i.line]); await db.query("SELECT so_release_ended_assignment($1,$2)", [a.batch, i.item]); }
+/** 남은 주문을 같은 공급처의 다음 차수로 넘긴다(정상 이월). 닫기 전에 부른다. */
+export async function carry(db: pg.Client, a: Batch, hour = 9) { const next = await another(db, a, a.supplier, hour); for (const i of a.items) { await release(db, a, i); await assign(db, a, i, next, a.supplier); } return next; }
 export const fail = (db: pg.Client, a: Batch, reason = "manual_handoff") => move(db, a.seller, "PO-07", a.batch, { event: { reason_code: reason } });
 /** 공급처로 보내기가 성공함: 전송중 → 전달됨. 발주대기인 줄은 발주전송됨이 된다. */
 export async function delivered(db: pg.Client, a: Batch, wait: string | null = null, time?: string) {
