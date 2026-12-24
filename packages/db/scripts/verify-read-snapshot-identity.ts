@@ -67,8 +67,8 @@ try {
   for (const f of functions) {
     const current = after.find(x => x.oid === f.oid);
     assert(current);
-    // 뒤 여덟은 T277-140(DB.md §24), T277-142(§25), T277-163(§26)이 본문만 바꿨다.
-    assert.deepEqual(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger"].includes(f.proname) ? { ...current, prosrc: f.prosrc } : current, f, f.proname);
+    // 뒤 여덟은 T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26)이 본문만 바꿨다.
+    assert.deepEqual(["so_read_snapshot_guard", "so_read_snapshot_complete", "so_cleanup_read_snapshots", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard"].includes(f.proname) ? { ...current, prosrc: f.prosrc } : current, f, f.proname);
   }
   const previousGuard = functions.find(x => x.proname === "so_read_snapshot_guard")!;
   const nextGuard = after.find(x => x.oid === previousGuard.oid)!;
