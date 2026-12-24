@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type pg from "pg";
 import { insert } from "./g11-fixture.ts";
 import { blocked, outcome } from "./g11-test-env.ts";
@@ -74,4 +74,9 @@ export async function overlap(control: pg.Client, sender: pg.Client, ender: pg.C
   const waits = outcome(h.tx(ender, a, async () => { if (o.first) await h.lock(ender, a); return ender.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [a.items[0]!.line]); }, o.isolation));
   try { await blocked(control, p2, p1); await h.delivered(sender, a); await sender.query("COMMIT"); } catch (error) { await sender.query("ROLLBACK"); await waits; throw error; }
   return waits;
+}
+/** 사건의 recorded_at까지 같은 시각으로 직접 넣는 전달. 서버는 이렇게 쓰지 않는다. */
+export async function forced(db: pg.Client, a: h.Batch, at: string) {
+  const event = randomUUID(), attempt = await insert(db, "delivery_attempts", { seller_id: a.seller, batch_id: a.batch, channel: "portal", provider_app_ref: "합성", provider_event_id: randomUUID(), confirmation_kind: "webhook", confirmed_at: at });
+  await h.move(db, a.seller, "PO-06", a.batch, { at, eventId: event, event: { recorded_at: at }, set: { delivered_at: at, delivery_evidence_event_id: event, delivery_attempt_id: attempt } });
 }

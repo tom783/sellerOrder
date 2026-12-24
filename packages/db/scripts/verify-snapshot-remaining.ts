@@ -5,7 +5,7 @@ import { flush, insert } from "./g11-fixture.ts";
 import { blocked, outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import * as r from "./snapshot-remaining-fixture.ts";
-import { documented } from "./snapshot-remaining-query.ts";
+import { documented, futureTimes } from "./snapshot-remaining-query.ts";
 import { publish, requiredExclusion, snapshot, templateContext } from "./supplier-template-test.ts";
 
 // T277-194 홈 스냅샷의 남은 주문 표시와 두 수(DB.md §24.12), 끝난 발주 줄의 고정(§23.6). 격리 PG17 전용.
@@ -13,7 +13,7 @@ const t = await h.bench("remaining"), { e, root, app, make, run, state, count, d
 type Act = (db: pg.Client) => Promise<unknown>;
 /** 스냅샷의 차수 한 상품주문. 상품과 옵션은 원본의 것이라야 저장된다. */
 const member = async (db: pg.Client, x: h.Batch, home: string, item: string, more: h.Row = {}) => insert(db, "read_snapshot_dispatch_items", { seller_id: x.seller, snapshot_id: home, batch_id: x.batch, order_item_id: item, ...await h.one(db, "SELECT o.product_id,o.id sale_option_id FROM order_items i JOIN sale_options o ON o.id=i.sale_option_id WHERE i.id=$1", [item]), ...more });
-const ended = { by: "so_line_end_guard", message: "끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음" }, late = { by: "so_line_end_time", message: "지금보다 뒤일 수 없음" }, early = { by: "so_line_end_time", message: "전달보다 늦은 시각으로만" }, differs = { by: "so_read_snapshot_remaining", message: "남은 주문 표시와 발주 줄 불일치" };
+const ended = { by: "so_line_end_guard", message: "끝난 발주 줄의 종료 시각은 고치거나 비울 수 없음" }, late = { by: "so_line_end_time", message: "지금보다 뒤일 수 없음" }, early = { by: "so_line_end_time", message: "전달보다 늦은 시각으로만" }, coming = { by: "so_batch_delivery_time", message: "발주서의 전달 시각은 지금보다 뒤일 수 없음" }, differs = { by: "so_read_snapshot_remaining", message: "남은 주문 표시와 발주 줄 불일치" };
 const time = await r.clock(root), at = time.at, before = (by: string) => time.shift(time.from, `-${by}`);
 const act = (x: h.Batch, name: string, more: Parameters<typeof h.move>[4] = {}): Act => db => h.move(db, x.seller, name, x.batch, more);
 const owner = (x: h.Batch) => ({ owner: x.user, event: { reason_code: "removed_from_home" } });
@@ -35,7 +35,7 @@ const only = (x: h.Batch, left: number, sent: number): r.Counts => ({ [x.batch]:
 const replaced = (x: h.Batch, i: h.Item, when: string, hour = 5) => run(x, async db => { await h.move(db, x.seller, "ORD-16", i.run, { at: when }); await r.end(db, i, when); await db.query("SELECT so_release_ended_assignment($1,$2)", [x.batch, i.item]); await h.move(db, x.seller, "ORD-18", i.run, { at: when, set: { supplier_id: x.secondSupplier } });
   const batch = await h.another(db, x, x.secondSupplier, hour), line = await h.assign(db, x, i, batch, x.secondSupplier); return { ...x, supplier: x.secondSupplier, batch, items: [{ ...i, line }] } as h.Batch; });
 try {
-  const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"); assert.equal(/<!-- sql:home-dispatch-counts -->\n```sql\n([\s\S]*?)```/.exec(contract)?.[1], documented, "DB.md §24.12의 조회와 다름");
+  const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"); assert.equal(/<!-- sql:home-dispatch-counts -->\n```sql\n([\s\S]*?)```/.exec(contract)?.[1], documented, "DB.md §24.12의 조회와 다름"); assert.equal(/<!-- sql:future-times -->\n```sql\n([\s\S]*?)```/.exec(contract)?.[1], futureTimes, "DB.md §24.12의 적용 전 조회와 다름");
   const yesterday = await before("10 hours"), eve = await before("11 hours"), night = await before("1 hour");
   // SR01 R297의 다섯 경우와 여러 번 전달
   { const x = await make(3); await check("전달된 적 없음", x, only(x, 3, 0)); await run(x, async db => r.end(db, x.items[0]!, await h.now(db))); await check("전달된 적 없고 전달 전에 한 줄이 끝남", x, only(x, 2, 0)); }
@@ -154,6 +154,28 @@ try {
       const x = await make(2, { upto: "전송중" }), got = await r.overlap(e.control, app, second, x, o); if (code === "23514") h.rejected(got.error, label, early); else if (code) assert.equal(got.error?.code, code, label); else { assert.ifError(got.error); assert.equal(got.value?.rowCount, 1, label); } await check(label, x, only(x, 0, 2)); } }
   ok("SR07 처음 끝내는 시각이 미래·infinity이거나 마지막 전달과 같거나 앞이면 23514, 1마이크로초 뒤면 통과. 보내는 중에 겹친 종료도 전달보다 앞선 시각으로 저장되지 않음");
 
+  // SR07 전달 시각. 지금보다 뒤이면 그 차수의 줄을 전혀 끝낼 수 없게 되므로 commit 때 거부한다.
+  /** 전달이 이미 적힌 차수를 넣는다. 외래키가 맞도록 전달 시도와 사건도 함께 넣는다. */
+  const planned = async (db: pg.Client, x: h.Batch, when: string) => { const batch = crypto.randomUUID(), event = crypto.randomUUID(), attempt = crypto.randomUUID();
+    await insert(db, "purchase_orders", { id: batch, seller_id: x.seller, supplier_id: x.supplier, scheduled_at: new Date(Date.UTC(2026, 11, 20, 7)), channel_snapshot: "manual", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: crypto.randomUUID(), state: "차수열림", delivered_at: when, delivery_evidence_event_id: event, delivery_attempt_id: attempt });
+    await insert(db, "delivery_attempts", { id: attempt, seller_id: x.seller, batch_id: batch, channel: "portal", provider_app_ref: "합성", provider_event_id: crypto.randomUUID(), confirmation_kind: "webhook", confirmed_at: when });
+    await insert(db, "state_events", { id: event, seller_id: x.seller, domain: "batch", batch_id: batch, transition_id: "TRN-PO-06", from_state: "전송중", to_state: "전달됨", actor_type: "system", occurred_at: when, recorded_at: when, policy_revision: "T277-194", correlation_id: crypto.randomUUID(), aggregate_version: 1 }); };
+  { const x = await make(2, { upto: "전송중" }), fresh = await open(1);
+    for (const [name, when] of far) { await deny(`전달 ${name}`, x, coming, async db => r.forced(db, x, await ahead(db, when))); await deny(`전달이 적힌 차수 넣기 ${name}`, fresh, coming, async db => planned(db, fresh, await ahead(db, when)));
+      await deny(`recorded_at을 비운 전달 ${name}`, x, { constraint: "state_events_check1" }, async db => h.delivered(db, x, null, await ahead(db, when))); }
+    // 정상 전달과 다시 전달. 시각은 같은 transaction의 DB 시각이고, transaction이 시작한 시각도 된다.
+    await run(x, db => h.delivered(db, x)); for (const when of ["clock_timestamp()", "transaction_timestamp()"]) await run(x, async db => { const now = (await h.one(db, `SELECT ${when}::text t`)).t as string; await r.resend(db, x, now); await h.delivered(db, x, null, now); }); assert.equal(await state(x), "전달됨");
+    await run(x, async db => { const now = await h.now(db); await r.resend(db, x, now); await h.fail(db, x, "post_failed"); }); await run(x, db => db.query("UPDATE purchase_orders SET delivered_at=delivered_at,updated_at=clock_timestamp() WHERE id=$1", [x.batch])); }
+  { // 앱 시계가 조금 빨라 차수를 고칠 때는 미래이고 사건을 적을 때는 지난 전달. 바로 보면 새 규칙에만 걸리므로 commit 때 본다.
+    const x = await make(1, { upto: "전송중" }), event = crypto.randomUUID();
+    await run(x, async db => { const when = await time.shift(await h.now(db), "300 milliseconds"), attempt = await insert(db, "delivery_attempts", { seller_id: x.seller, batch_id: x.batch, channel: "portal", provider_app_ref: "합성", provider_event_id: crypto.randomUUID(), confirmation_kind: "webhook", confirmed_at: when });
+      const b = await h.one(db, "UPDATE purchase_orders SET state='전달됨',version=version+1,delivered_at=$2,delivery_evidence_event_id=$3,delivery_attempt_id=$4 WHERE id=$1 RETURNING version,delivered_at>clock_timestamp() ahead", [x.batch, when, event, attempt]); assert.equal(b.ahead, true); await db.query("SELECT pg_sleep(0.35)");
+      await insert(db, "state_events", { id: event, seller_id: x.seller, domain: "batch", batch_id: x.batch, transition_id: "TRN-PO-06", from_state: "전송중", to_state: "전달됨", actor_type: "system", occurred_at: when, policy_revision: "T277-194", correlation_id: crypto.randomUUID(), aggregate_version: b.version }); }); }
+  { // 이미 저장된 미래 값. 같은 값을 둔 채 상태를 옮기는 것은 통과하고, 줄은 다시 전달해 시각을 바로잡은 뒤에 끝난다.
+    const x = await make(2, { upto: "전달됨" }); await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await root.query("UPDATE purchase_orders SET delivered_at='infinity' WHERE id=$1", [x.batch]); await root.query("UPDATE state_events SET occurred_at='infinity',recorded_at='infinity' WHERE id=(SELECT delivery_evidence_event_id FROM purchase_orders WHERE id=$1)", [x.batch]); await root.query("UPDATE delivery_attempts SET confirmed_at='infinity' WHERE id=(SELECT delivery_attempt_id FROM purchase_orders WHERE id=$1)", [x.batch]); await root.query("COMMIT");
+    await deny("미래 전달의 줄을 지금 끝내기", x, early, async db => r.end(db, x.items[0]!, await h.now(db))); await run(x, async db => r.resend(db, x, await h.now(db))); await run(x, db => h.delivered(db, x)); await run(x, async db => r.end(db, x.items[0]!, await h.now(db))); }
+  ok("SR07 전달 시각이 1초 뒤·2099년·infinity이면 UPDATE와 INSERT 모두 23514. 정상 전달, 다시 전달, 앱 시계가 조금 빠른 전달, 같은 값을 둔 상태 전이는 통과");
+
   // SR08 파기, 판매자 격리, 권한
   { const x = await make(2, { bare: true, upto: "전달됨" }); await run(x, async db => r.end(db, x.items[0]!, await h.now(db)));
     await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await root.query("UPDATE order_items SET retention_base_at=now()-interval '6 years',record_purge_due_at=so_retention_five_years(now()-interval '6 years'),retention_basis='[]' WHERE id=ANY($1)", [x.items.map(i => i.item)]); await root.query("COMMIT");
@@ -162,7 +184,7 @@ try {
     const mixed = await outcome(h.tx(app, y, async () => { const mine = await r.root(app, y); await insert(app, "read_snapshot_dispatch_items", { seller_id: y.seller, snapshot_id: mine, batch_id: x.batch, order_item_id: x.items[0]!.item }); }, "REPEATABLE READ")); h.rejected(mixed.error, "남의 차수를 내 스냅샷에", { code: "23503", message: "포함 상품주문 tenant 불일치" });
     const posing = await outcome(h.tx(app, y, () => insert(app, "read_snapshot_dispatch_items", { seller_id: x.seller, snapshot_id: home, batch_id: x.batch, order_item_id: x.items[0]!.item }), "REPEATABLE READ")); h.rejected(posing.error, "남의 판매자로", { code: "42501" });
     await run(y, async db => assert.equal((await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [x.items[0]!.line])).rowCount, 0));
-    for (const [name, definer] of [["so_line_end_guard", false], ["so_line_end_time", true], ["so_read_snapshot_remaining", true]]) assert.deepEqual(await h.one(root, "SELECT prosecdef d,proconfig::text c,pg_get_userbyid(proowner) o,has_function_privilege('sellerorder_app',oid,'EXECUTE') app FROM pg_proc WHERE proname=$1", [name]), { d: definer, c: '{"search_path=pg_catalog, public, pg_temp"}', o: "sellerorder_owner", app: false }, String(name)); }
+    for (const [name, definer] of [["so_line_end_guard", false], ["so_line_end_time", true], ["so_batch_delivery_time", false], ["so_read_snapshot_remaining", true]]) assert.deepEqual(await h.one(root, "SELECT prosecdef d,proconfig::text c,pg_get_userbyid(proowner) o,has_function_privilege('sellerorder_app',oid,'EXECUTE') app FROM pg_proc WHERE proname=$1", [name]), { d: definer, c: '{"search_path=pg_catalog, public, pg_temp"}', o: "sellerorder_owner", app: false }, String(name)); }
   ok("SR08 5년 파기는 통과하고, 다른 판매자의 스냅샷과 줄은 보이지도 바뀌지도 않으며, 새 함수의 권한과 search_path가 정해진 대로임");
 
   // SR09 규칙을 하나씩 빼면 위 시험이 잡는 잘못이 저장된다.
@@ -180,6 +202,9 @@ try {
     { const second = await e.client("sellerorder_app"), q = await make(2, { upto: "전송중" }), trigger = (await h.one(root, "SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgname='zz_po_line_end_time'")).d as string;
       await root.query(`${part("RETURN NULL", "RETURN NEW")}; DROP TRIGGER zz_po_line_end_time ON po_lines; ${trigger.replace("zz_po_line_end_time AFTER", "a_line_end_time BEFORE")}`);
       try { const got = await r.overlap(e.control, app, second, q); assert.ifError(got.error); await check("잠그기 전에 봄", q, only(q, 0, 1)); } finally { await root.query(`DROP TRIGGER a_line_end_time ON po_lines; ${source}; ${trigger}`); } }
+    // 전달 시각의 규칙을 뺀다. INSERT 쪽은 빼도 전달됨 사건의 검사가 거부하므로 거부하는 규칙만 달라진다.
+    { const q = await make(1, { upto: "전송중" }); for (const [name, when] of far) await without(q, "DROP TRIGGER batch_delivery_time ON purchase_orders", async db => r.forced(db, q, await ahead(db, when))).catch(error => assert.fail(`전달 시각의 규칙을 뺐는데도 ${name} 거부: ${error}`));
+      await assert.rejects(without(q, "DROP TRIGGER batch_delivery_time_insert ON purchase_orders", db => planned(db, q, "infinity")), /사건 대상\/버전 불일치/); }
     const y = await open(3), [i, j] = y.items as [h.Item, h.Item]; await run(y, db => exclude(db, y, j)); await deliver(y, await at(0.2), night); await run(y, async db => r.end(db, i, await at(0.3))); await again(y, await at(0.4), "실패");
     const stored = async (sql: string) => without(y, sql, async db => { const home = await r.root(db, y); await r.fill(db, y, home, true); return (await db.query("SELECT remaining v FROM read_snapshot_dispatch_items WHERE snapshot_id=$1 AND remaining IS NOT FALSE", [home])).rowCount; }, "REPEATABLE READ");
     const def = (await h.one(root, "SELECT pg_get_functiondef('so_read_snapshot_remaining()'::regprocedure) d")).d as string, swap = (from: string, to: string) => { assert.equal(def.split(from).length, 2, from); return def.replace(from, () => to); };
@@ -190,7 +215,7 @@ try {
     const z = await open(2); await run(z, async db => { await act(z, "PO-01")(db); await act(z, "PO-15")(db); }); const home = (await run2(z, true)).home, clause = " AND d.batch_state <> '취소됨' AS to_send"; assert.equal(r.counting.split(clause).length, 2);
     const loose = await run(z, db => db.query(r.counting.replace(clause, " AS to_send"), [z.seller, home])); assert.equal(Number(loose.rows.at(-1).remaining_orders), 2, "취소된 차수를 빼지 않으면 남은 주문이 생김");
     const w = await open(2); await deliver(w, yesterday, eve); await again(w, await at(0.2), "실패"); const kept = (await run2(w)).home, from = "d.delivered_at >= b.day_from AND "; assert.equal(r.counting.split(from).length, 2); assert.equal(Number((await run(w, db => db.query(r.counting.replace(from, ""), [w.seller, kept]))).rows.at(-1).sent_today_orders), 2, "하루의 시작을 보지 않으면 어제 것도 셈"); }
-  ok("SR09 규칙 열세 곳을 하나씩 빼거나 바꾸면 잘못이 저장되거나 수가 달라짐");
+  ok("SR09 규칙 열네 곳을 하나씩 빼거나 바꾸면 잘못이 저장되거나 수가 달라짐");
 
   // SR10 DB가 막지 않는 것(DB.md §24.12의 표). 바뀌면 문서도 고친다.
   { // 전달 뒤와 지금 사이의 틀린 시각, 전달되지 않은 차수의 지난 시각은 가리지 못한다.

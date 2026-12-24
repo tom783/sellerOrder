@@ -760,6 +760,19 @@ $$;
 
 
 --
+-- Name: so_batch_delivery_time(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_batch_delivery_time() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.delivered_at>clock_timestamp() THEN RAISE EXCEPTION '발주서의 전달 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_batch_facts(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13495,6 +13508,20 @@ CREATE TRIGGER auth_snapshot_immutable BEFORE DELETE OR UPDATE ON public.auth_co
 --
 
 CREATE TRIGGER auth_user_snapshot BEFORE INSERT OR UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.so_auth_user_snapshot();
+
+
+--
+-- Name: purchase_orders batch_delivery_time; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER batch_delivery_time AFTER UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.delivered_at IS DISTINCT FROM old.delivered_at)) EXECUTE FUNCTION public.so_batch_delivery_time();
+
+
+--
+-- Name: purchase_orders batch_delivery_time_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER batch_delivery_time_insert AFTER INSERT ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.delivered_at IS NOT NULL)) EXECUTE FUNCTION public.so_batch_delivery_time();
 
 
 --

@@ -32,6 +32,21 @@ REVOKE ALL ON FUNCTION public.so_line_end_time() FROM PUBLIC;
 CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW
  WHEN (OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL) EXECUTE FUNCTION public.so_line_end_time();
 
+-- 전달 시각도 지금보다 뒤일 수 없다. 뒤이면 위 두 조건이 함께 걸려 그때까지 그 차수의 줄을 전혀 끝낼 수 없다.
+-- 사건의 recorded_at을 비우면 state_events_check1이 이미 막는다. commit 때 보므로 그 검사를 통과한 전달은 여기서 새로 거부되지 않는다. 바로 보면 앱 시계가 조금 빠른 전달이 차수를 먼저 고칠 때 거부된다.
+CREATE FUNCTION public.so_batch_delivery_time() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.delivered_at>clock_timestamp() THEN RAISE EXCEPTION '발주서의 전달 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.so_batch_delivery_time() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER batch_delivery_time AFTER UPDATE ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+ WHEN (NEW.delivered_at IS DISTINCT FROM OLD.delivered_at) EXECUTE FUNCTION public.so_batch_delivery_time();
+CREATE CONSTRAINT TRIGGER batch_delivery_time_insert AFTER INSERT ON public.purchase_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+ WHEN (NEW.delivered_at IS NOT NULL) EXECUTE FUNCTION public.so_batch_delivery_time();
+
 -- 2. 이 차수에 그 상품주문의 남은 발주 줄(§23.1)이 있는가. NULL은 이 열이 생기기 전의 행뿐이고 모름이다. 옛 행은 채우지 않는다.
 ALTER TABLE public.read_snapshot_dispatch_items ADD COLUMN remaining boolean;
 CREATE FUNCTION public.so_read_snapshot_remaining() RETURNS trigger
@@ -59,6 +74,9 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 -- 새 규칙으로 저장한 행은 직전 판에서도 모두 올바르다. remaining은 길어야 900초짜리 사본이고 원본은 그대로다(DB.md §24.12).
+DROP TRIGGER batch_delivery_time_insert ON public.purchase_orders;
+DROP TRIGGER batch_delivery_time ON public.purchase_orders;
+DROP FUNCTION public.so_batch_delivery_time();
 DROP TRIGGER zz_po_line_end_time ON public.po_lines;
 DROP FUNCTION public.so_line_end_time();
 DROP TRIGGER po_line_ended_once ON public.po_lines;

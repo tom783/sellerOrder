@@ -28,3 +28,9 @@ FROM base b LEFT JOIN stored x ON true
 GROUP BY b.known
 ORDER BY 1 NULLS LAST
 `;
+
+/** 적용하기 전에 세는 조회(DB.md §24.12). owner로 실행한다. 앱 역할은 0건으로 보인다. 둘 다 0이어야 한다. */
+export const futureTimes = `SELECT
+  (SELECT count(*) FROM purchase_orders WHERE delivered_at > clock_timestamp()) AS future_deliveries,
+  (SELECT count(*) FROM po_lines WHERE ended_at > clock_timestamp()) AS future_line_ends
+`;

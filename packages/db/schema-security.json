@@ -114,7 +114,7 @@
     },
     {
       "file": "20261224110000_snapshot_remaining.sql",
-      "sha256": "e5012f0cdada83f395b9e6ee87b72201cc05e8faa1e217230bc170ded182ebd1"
+      "sha256": "858c4e2eddace9466ebd44ae2537d752f60955983783651b1e5d46a22875841e"
     }
   ],
   "schema": [
@@ -2011,6 +2011,14 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_batch_delivery_time",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
