@@ -1,0 +1,188 @@
+{
+  "config": {
+    "argv": [
+      "/Users/hellground/.nvm/versions/node/v26.15.0/bin/node",
+      "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/node_modules/.pnpm/@playwright+test@1.66.0/node_modules/@playwright/test/cli.js",
+      "test",
+      "tests/e2e/home-product-dispatch.spec.ts",
+      "--project",
+      "chromium"
+    ],
+    "configFile": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/playwright.config.ts",
+    "rootDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": true,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 240000,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/.e2e-output/results-local",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/tests/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/.e2e-output/results-local",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/tests/e2e",
+        "snapshotDir": "/Users/hellground/orca/workspaces/sellerOrder/T277-134-archived-dispatch-detail/tests/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "baseURL": "http://127.0.0.1:52707",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "browserName": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/tmp/T277-134-mock-web-02.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.66.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "home-product-dispatch.spec.ts",
+      "file": "home-product-dispatch.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "보낼 발주에서 선택한 상품의 같은 홈 기준 상세를 읽고 상품을 바꾸면 새 범위로 조회한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1290,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T06:30:55.015Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "502d7b59d6be4985390f-1ee5fe9497a9c1dd180e",
+          "file": "home-product-dispatch.spec.ts",
+          "line": 4,
+          "column": 1
+        },
+        {
+          "title": "선택 상품의 빈 결과·미확인·실패와 기존 상품 상세를 구분한다",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1135,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-24T06:30:57.035Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "502d7b59d6be4985390f-4eaa6552880d63379aa3",
+          "file": "home-product-dispatch.spec.ts",
+          "line": 25,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-24T06:30:53.416Z",
+    "duration": 4880.6990000000005,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
