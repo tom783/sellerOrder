@@ -1526,6 +1526,16 @@ export interface ScheduleSlotsTable {
   updated_at: Generated<Date>;
 }
 
+export interface SellerHomeVisitsTable {
+  seller_id: string;
+  last_opened_at: Date;
+  period_start_at: Date | null;
+  period_end_at: Date | null;
+  sent_day_counts: number[] | null;
+  shipped_day_counts: number[] | null;
+  confirmed_at: Date | null;
+}
+
 export interface SellerSessionsTable {
   id: Generated<string>;
   user_id: string;
@@ -1885,6 +1895,7 @@ export interface Database {
   schedule_occurrences: ScheduleOccurrencesTable;
   schedule_settings: ScheduleSettingsTable;
   schedule_slots: ScheduleSlotsTable;
+  seller_home_visits: SellerHomeVisitsTable;
   seller_sessions: SellerSessionsTable;
   sellers: SellersTable;
   share_attempts: ShareAttemptsTable;

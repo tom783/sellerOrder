@@ -4,7 +4,9 @@
 
 > T277-191은 거래 검수 사진의 화소 상한을 20MP에서 **25,000,000화소**로 바꿨다(R294). 세는 법, 보조 사진의 처리(R295), 한도를 넘은 사진의 거부와 JPEG 미리보기(R302)를 **§19.29.2·§19.29.3·§19.29.8**에 적고 작업과 시험을 §19.29.9에 더했다. 새 오류 코드와 미리보기의 자리는 T277-200이 만들었다(§25.9·§25.10). 장수, 용량, 형식의 값과 다른 이미지의 한도는 그대로다. 문서만 바꿨고 schema.sql·migration·API·코드는 바꾸지 않았다. draft.30은 PR #211, draft.31은 PR #220이 쓴다.
 
-> T277-178의 공급처 발주 시각과 쉬는 날(BR-025)은 **§27**이다: 일정과 쉬는 날의 표, 주인과 정한 사람, 어느 값을 쓰는지, 준비 상태, 09:00 수집, 차수의 예정 시각과 TRN-PO-41, 확인 기한, 발송 기한을 넘기는 발주의 할 일, 발주 시각이 없어 기다리는 주문의 할 일. §3.2·§3.3·§4·§5.4·§7·§11의 표와 §12.1·§12.3·§19.8·§19.27.2·§19.29.4·§20.5·§22.6·§24.2·§24.6의 어긋난 문장은 그 자리에서 고쳤다. 계약만 정했고 migration·API·코드는 없다.
+> T277-186의 마지막으로 홈을 연 때와 "자리를 비운 동안" 안내의 기간·숫자·확인은 **§28**이다. migration 파일과 격리 PG17 시험까지이며, 조회·확인 API와 서버(T277-187), 운영 실행은 포함하지 않는다.
+
+> T277-178의 공급처 발주 시각과 쉬는 날(BR-025)은 **§27**이다: 일정과 쉬는 날의 표, 주인과 정한 사람, 어느 값을 쓰는지, 준비 상태, 09:00 수집, 차수의 예정 시각과 TRN-PO-41, 확인 기한, 발송 기한을 넘기는 발주의 할 일, 발주 시각이 없어 기다리는 주문의 할 일. §3.2·§3.3·§3.4·§4·§5.4·§7·§11의 표와 §12.1·§12.3·§19.8·§19.19·§19.26.3·§19.27.2·§19.28.7·§19.29.4·§20.5·§22.6·§24.2·§24.4·§24.6의 어긋난 문장은 그 자리에서 고쳤다. 계약만 정했고 migration·API·코드는 없다.
 
 > T277-165의 거래 회신 개정은 **§19.29**다: 정정과 늦은 답, 사유 종류, 교환 재발송 줄의 품절, 자기 초대, 탈퇴로 닫힌 초대, 상대에게 주는 판, 재발송 건의 받는 사람 정보, 만드는 작업 나누기. §3.3·§5·§9·§12.1·§19·§20.5·§21·§23.12·§26.3의 어긋난 문장은 그 자리에서 고쳤다. 계약만 정했고 migration·API·코드는 없다.
 
@@ -170,6 +172,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `user_consent_events` | id, user_id, sequence, source_signup_receipt_id?, consent_kind, policy_version, action(agree/decline/withdraw), occurred_at, recorded_at | FK users 및 receipt의 같은 user, UNIQUE(user_id,sequence)·UNIQUE(user_id,source_signup_receipt_id,consent_kind) 부분 제약. terms/privacy_processing/feature_news 세 항목의 판·동의/미동의 명시, withdraw는 과거 agree 철회. occurred_at은 서버가 검증·수용한 사건 시각, recorded_at은 DB 삽입 시각(동일 transaction에서는 같은 사건 시각 사용 가능), 클라이언트 시각 비수용. 6.5 참조 | B2·SCR-11·DB-INVARIANT-16 |
 | `seller_sessions` | id, user_id, seller_id?, session_kind(signup/owner), token_hash, csrf_secret_hash, issued_at, expires_at, revoked_at?, replaced_at?, replaced_by_session_id?, login_transaction_id?, signup_receipt_id? | token_hash UNIQUE·user FK. signup은 seller_id NULL·가입 미완료/연결 유효, 동의 제출 전용 so_signup+X-Signup-CSRF. owner는 같은 user의 완료 seller FK·필수 동의/연결/종료 차단 검사, so_session+SellerCsrf. login_transaction_id/signup_receipt_id 발급 원인 XOR, 각 source별 결과 session 하나 UNIQUE. 교체/회수 후 일반 권한 없음. 제한된 동일 receipt 재생은 6.5. TTL 신규 수치 없음 | M4·B1·TECH_SPEC §1-7 |
 | `sellers` | id, owner_user_id, business_name?, name?, timezone, role=owner, registered_at | owner_user_id UNIQUE·FK, 역할 CHECK owner. business_name은 거래 상대에게 보이는 사업자명이고 NULL은 아직 안 넣음. name은 가입 때 닉네임이 들어간 옛 열이라 화면·상대에게 쓰지 않음(§20). 가입/결제 계약은 별도 | ACT-02·BEH-DEVICE·DB-OWNER·T277-117 |
+| `seller_home_visits` | seller_id, last_opened_at, period_start_at?, period_end_at?, sent_day_counts?, shipped_day_counts?, confirmed_at? | PK seller_id. 마지막으로 홈을 연 때와 이번 안내 하나. 기간 NULL은 안내가 생긴 적 없음, 숫자 NULL은 세지 못함. 지난 안내와 연 기록은 쌓지 않음(§28) | BR-026·DEC-048·BEH-AWAY |
 | `sales_sources` | id, seller_id, kind(toss/manual), label, retired_at? | API 없는 인스타그램·전화 등의 판매 경로도 여기. intake_method와 분리 | DEC-001·FR-015·DR-015 |
 | `channel_connections` | id, sales_source_id, provider=toss, external_account_id, state, credential_ref?, credential_generation, expires_at?, last_success_at?, next_collect_at?, revoked_at? | `(seller_id,provider,external_account_id)` UNIQUE, source UNIQUE. 방식 변경·재인증에도 같은 내부 계정 ID. 비밀 원문 없음 | DR-009·BR-001·011·ADR-0003 §3 |
 | `connection_operations` | connection_id, operation_kind, method, execution_location, auto_ack_enabled, enabled, config_version | `(seller_id,connection_id,operation_kind)` UNIQUE. 읽기/쓰기·방식·위치는 독립. 클레임 승인/거부 operation 없음 | BR-001·012·ADR-0003 §3 |
@@ -861,6 +864,7 @@ FK 자식의 조회·삭제 검사 인덱스도 P3 DDL에서 확인한다. 초�
 | 기기 등록 코드·인증 참조 | 등록 코드10분·1회용. 연결 해제/기기 회수 시 해당 자격 즉시 사용 금지 | code_hash 만료·소모; revoked_at·generation. 실제 과거 감사 이력의 보존 기간은 별도 | TRN-DEV-01~03·07~10·BR-011 |
 | 가림 뒤 남은 주문 기록 | 상품·금액·날짜·처리 내역(송장·이행·클레임·단계/공유 사실 포함)은 가림 기준+5년 뒤 파기. 폐기 접수의 남은 사실·금액도 해당 | 상품 마스터를 주문 기록과 함께 삭제하지 않음. 주문별 snapshot·참조 자식·state_events 등은 §9.2·10.4의 제한 파기 경로. 불변 기록/기술 TTL은 새 면책·무기한 예외가 아님 | FR-012·DR-010·BR-009·DEC-035 |
 | 판매자 탈퇴 시 전체 데이터 | 탈퇴 효력 기준+30일에 전체 파기, 개별 PII/5년 기한보다 빠르면 이를 상한으로 사용. 백업은 그+7일 | users.withdrawn_at·탈퇴 요청·계정 종료 완료는 서로 다름. 효력 사건의 식별/재가입 귀속·user 인증/동의 기록과 seller 범위 연결은 GAP-11 미정으로 분리(§9.1·10.4). 기간 자체는 확정 | BR-009·DEC-035·GAP-11 |
+| 마지막으로 홈을 연 때와 이번 안내 | 판매자마다 하나만 두고 덮어씀. 탈퇴 효력+30일 전체 파기에서 삭제 | `seller_home_visits`. 연 기록을 쌓지 않으므로 따로 지울 기한이 없음. `sellers`보다 먼저 지움(§28.7) | BR-026·DEC-035 |
 | 알림·전달 기록(웹 푸시 발송 기록 포함) | 생성+30일(확정, SERVICE_SPEC "웹 푸시가 끊겼을 때와 발송 기록", PR #153). 업무 예외/단계 기록은 이 TTL로 지우지 않음 | notification_deliveries를 먼저 지우고 notifications를 지움. 끝난 구독 행은 그것을 가리키는 발송 기록이 지워진 뒤 정리(§21.9). event 재생·클라이언트 재접속 창은 API와 수렴 전 | DEC-017·R25·R26 |
 | outbox·접수 멱등키·실패 상세 | 정확한 기술 TTL 미정. 미완료/미확인 외부 쓰기 멱등키를 단순 TTL로 제거하지 않되, 이번 주문/탈퇴 파기 상한을 넘겨 보관하는 예외로 쓰지 않음 | 업무 파기 전 활성/불명 효과와 receipt 재생·재수집 차단의 참조 정리를 수렴(§10.4). expires_at을 새 정책으로 정하지 않음 | DB-TX·BR-003·DEC-035 |
 | 허가·임대·RunnerCommand·human_checks | 실행/확인 권한 만료와 감사 행 정리는 다름. permit의 expires_at/confirmation_until·command.not_after·human_check.expires_at을 DB 시각으로 검사 | 만료 후 권한 재생 금지. 미확인 외부 효과/명령 dedup 기록은 TTL만으로 제거하지 않음. 사람 확인 evidence는 원 주문 가림 시계, 비민감 사건은 DR-010 정책과 연결 | C-02·04·BR-003·009 |
@@ -6661,3 +6665,311 @@ NULL로 비우는 쪽을 DB에 둔 까닭: 다시 기다릴 때 서버가 비우
 발주 시각을 끄면 `dispatch_after_due`가 발주서와 함께 닫히고 이 할 일이 열린다. 다시 켜면 반대다. 한 주문이 두 할 일에 함께 들지 않는다.
 
 **같은 까닭으로 다른 할 일이 함께 보일 수 있다.** 판매 중인 상품에 켜진 시각이 없으면 "발주 준비 안 됨"(`order_preparation`)이 상품마다 1건이고, 기다리는 주문이 있으면 이 할 일도 공급처에 1건이다. DB는 둘을 모두 받고 "전체 할 일"에 따로 센다. 합칠지는 기획이 정한다. "1년 안에 없음"은 준비 상태가 쉬는 날을 보지 않으므로 겹치지 않는다.
+
+## 28. 자리를 비운 동안의 안내: 마지막으로 홈을 연 때와 이번 안내 (T277-186)
+
+### 28.1 근거와 결정
+
+기획 근거는 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-026과 `BEH-AWAY`(`SCN-AWAY-01`~`06`)다. migration은 `20261224060000_seller_home_visits.sql`이고 새 표 하나와 `state_events`의 부분 색인 하나를 더한다. 기존 표의 열·제약·함수·트리거는 바꾸지 않는다. 날짜는 모두 한국 시각의 날짜다.
+
+결정마다 가장 단순한 후보와, 더 무거운 안을 들일 조건이 사실인지를 적는다.
+
+| 무엇 | 가장 단순한 후보 | 조건 확인 | 치르는 것 | 재검토 신호 |
+| --- | --- | --- | --- | --- |
+| 숫자 | 저장하지 않고 고정한 기간으로 다시 셈 | 확인 → 들임. 다시 세면 값이 바뀌는 길 네 가지를 시험으로 봄(§28.5) | 늦게 저장된 사실은 안내에 들지 않음 | 판매자가 안내의 숫자가 틀렸다고 알린 건수 1건 |
+| 색인 | 지금 있는 색인으로 셈 | 확인 → 들임. 3일 치가 1,608 ms에서 32 ms가 됨(§28.6) | 드는 사건 한 줄에 약 14 µs | 세는 문장이 5초를 넘음 |
+| 여는 기록 쌓기 | 판매자마다 한 행 | 확인 → 안 들임. BR-026은 마지막으로 연 때 하나만 씀 | 지난 안내를 되짚지 못함 | 연 횟수나 지난 안내를 보이기로 기획이 정함 |
+
+후보를 견준 표다.
+
+| 무엇 | 고른 안 | 버린 안 | 까닭과 맞는 조건 |
+| --- | --- | --- | --- |
+| 저장 자리 | 새 표 `seller_home_visits`, 판매자마다 한 행 | `sellers`에 열을 더함 | `sellers`는 가입과 사업자명이 쓰는 표다. 홈을 열 때마다 고치면 그 행의 잠금을 나눠 쓴다. 안내의 열 여섯 개도 판매자의 속성이 아니다 |
+| | | 홈을 열 때마다 한 줄씩 쌓음 | 화면은 마지막으로 연 때 하나만 쓴다. 쌓으면 사람이 언제 일했는지의 기록이 남고 지울 기한을 새로 정해야 한다. 연 횟수를 분석하기로 정하면 그때 다시 견준다 |
+| 지난 안내 | 남기지 않고 다음 안내가 덮어씀 | 안내마다 한 행 | 지난 안내를 보는 화면이 없다 |
+| 숫자 | 처음 센 값을 날짜별 8칸으로 저장 | 고정한 시작·끝으로 읽을 때마다 다시 셈 | 다시 세면 바뀐다(§28.5). 여는 때마다 몇 초가 들 수도 있다(§28.6) |
+| | | 센 때의 `pg_snapshot`을 저장하고 그때 보이던 사건만 다시 셈 | 늦게 들어온 사건은 막지만, 원천이 지워지면 바뀌고 dump 복원 뒤에는 거래 번호가 맞지 않는다. 세는 비용도 그대로다 |
+| 합계 | 저장하지 않고 8칸을 더함 | 합계 열 | 제목과 날짜별 내역이 어긋날 수 없다 |
+| 끝남 | 읽을 때 "기간 끝의 날짜 = 오늘"로 판정 | 자정에 지우는 작업 | 정리 작업이 늦거나 멈춰도 화면이 맞다 |
+
+### 28.2 표
+
+`seller_home_visits`는 열이 일곱 개다.
+
+| 열 | 뜻 |
+| --- | --- |
+| `seller_id` | PK이자 `sellers` FK. PC와 휴대폰이 같은 행을 쓴다 |
+| `last_opened_at` | 마지막으로 홈을 연 때. 뒤로 가지 않는다 |
+| `period_start_at`, `period_end_at` | 이번 안내의 기간. **시작은 포함하고 끝은 포함하지 않는다.** 둘 다 NULL이면 아직 안내가 생긴 적이 없다 |
+| `sent_day_counts`, `shipped_day_counts` | 보낸 주문과 올린 송장의 날짜별 수. **NULL은 아직 세지 못함이고 0은 0건이다** |
+| `confirmed_at` | 처음 확인한 때 |
+
+숫자 배열은 8칸이다. 2~8칸은 기간 끝 날의 6일 전부터 기간 끝 날까지 하루씩이고, 1칸은 그 앞을 모두 합친 것이다. 예: 24일에 열었으면 8칸이 24일, 2칸이 18일, 1칸이 17일까지다. 기간에 들지 않는 날은 0이다.
+
+| 제약 | 막는 것(23514) |
+| --- | --- |
+| `home_visit_period` | 시작과 끝 가운데 하나만 있음, 두 날짜의 차이가 이틀보다 짧음, 끝이 `last_opened_at`보다 늦음 |
+| `home_visit_counted` | 두 숫자 가운데 하나만 셈, 기간 없는 숫자 |
+| `home_visit_sent_days`, `home_visit_shipped_days` | 8칸이 아님, 빈 칸, 음수 |
+| `home_visit_confirmed` | 세지 못한 안내의 확인, 기간 끝과 다른 날의 확인 |
+
+DB가 막지 않는 것은 §28.8에서 서버가 지킨다. 트리거와 DB 함수는 두지 않았다. 이 행이 틀려도 잃는 것은 안내 하나뿐이고 업무 기록은 바뀌지 않는다.
+
+### 28.3 홈을 여는 문장, 확인하는 문장, 읽는 문장
+
+아래 네 문장은 `packages/db/scripts/verify-home-visits.ts`가 이 문서에서 읽어 그대로 실행한다. `:seller`는 판매자 ID, `:notice_day`는 화면이 보고 있는 안내의 `notice_day`다.
+
+**여는 문장.** 사람이 홈을 열거나 켜 둔 홈으로 돌아왔을 때만 부른다. 마지막으로 연 날이 그제이거나 그보다 전이면 새 기간을 만들고 앞 안내를 덮어쓴다. 아니면 `last_opened_at`만 바꾼다.
+
+<!-- sql:home-open -->
+```sql
+INSERT INTO seller_home_visits AS v (seller_id, last_opened_at)
+VALUES (:seller, clock_timestamp())
+ON CONFLICT (seller_id) DO UPDATE SET
+  last_opened_at = greatest(v.last_opened_at, excluded.last_opened_at),
+  (period_start_at, period_end_at, sent_day_counts, shipped_day_counts, confirmed_at) = (
+    SELECT CASE WHEN n.away THEN v.last_opened_at ELSE v.period_start_at END,
+           CASE WHEN n.away THEN excluded.last_opened_at ELSE v.period_end_at END,
+           CASE WHEN n.away THEN NULL ELSE v.sent_day_counts END,
+           CASE WHEN n.away THEN NULL ELSE v.shipped_day_counts END,
+           CASE WHEN n.away THEN NULL ELSE v.confirmed_at END
+    FROM (SELECT (excluded.last_opened_at AT TIME ZONE 'Asia/Seoul')::date
+               - (v.last_opened_at AT TIME ZONE 'Asia/Seoul')::date >= 2 AS away) n)
+```
+
+- 두 기기가 함께 열면 뒤 문장이 앞 문장의 commit을 기다렸다가 새 값을 보고 판정한다. 그래서 기간은 한 번만 생긴다.
+- 시각은 `clock_timestamp()`다. `now()`는 transaction을 시작한 때라 뒤로 갈 수 있다. 그래도 앞선 시각이 늦게 저장될 수 있어 `greatest`를 둔다.
+- 24일 14:20에 안내가 뜨고 17:00에 다시 열고 27일 09:00에 열면, 새 기간은 24일 17:00부터 27일 09:00까지다.
+
+**확인하는 문장.** 1행이면 확인됐다. 두 번 눌러도 처음 확인한 때가 남는다. 0행이면 그 안내는 이미 끝났거나 새 안내로 바뀌었다. 오류가 아니므로 다시 읽어 화면을 맞춘다.
+
+<!-- sql:home-confirm -->
+```sql
+UPDATE seller_home_visits v SET confirmed_at = coalesce(v.confirmed_at, clock_timestamp())
+WHERE v.seller_id = :seller AND v.sent_day_counts IS NOT NULL
+  AND (v.period_end_at AT TIME ZONE 'Asia/Seoul')::date = CAST(:notice_day AS date)
+  AND (v.period_end_at AT TIME ZONE 'Asia/Seoul')::date = (clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date
+```
+
+안내의 이름표는 기간 끝의 날짜(`notice_day`)다. 새 기간은 이틀 이상 비워야 생기므로 하루에 안내는 하나뿐이다. 앞 안내를 켜 둔 화면에서 누른 확인은 새 안내를 끝내지 못한다.
+
+**읽는 문장.** 자동 새로고침은 이것만 부른다. 행이 없으면 홈을 연 적이 없는 판매자다.
+
+<!-- sql:home-read -->
+```sql
+SELECT v.last_opened_at, v.period_start_at, v.period_end_at, v.sent_day_counts, v.shipped_day_counts, v.confirmed_at,
+       to_char(v.period_end_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS notice_day,
+       CASE WHEN v.period_end_at IS NULL OR v.confirmed_at IS NOT NULL
+              OR (v.period_end_at AT TIME ZONE 'Asia/Seoul')::date <> (clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date THEN '안내없음'
+            WHEN v.sent_day_counts IS NULL THEN '세지못함'
+            WHEN 0 = ALL (v.sent_day_counts || v.shipped_day_counts) THEN '안내없음'
+            ELSE '안내중' END AS notice_state
+FROM seller_home_visits v
+WHERE v.seller_id = :seller
+```
+
+| `notice_state` | 뜻과 화면 |
+| --- | --- |
+| `안내중` | 안내를 보인다. 숫자와 날짜별 내역은 배열에서 읽는다 |
+| `세지못함` | 안내를 보이지 않는다. 오늘 다시 열 때 처음 정한 기간으로 다시 센다 |
+| `안내없음` | 비우지 않았음, 확인함, 날이 바뀜, 둘 다 0건 |
+
+### 28.4 세는 원천과 세는 문장
+
+단위는 상품주문이다. 추가만 되는 `state_events`에서 센다. `purchase_orders.delivered_at`은 다시 보내면 바뀌고, `po_lines.ended_at`과 `fulfillment_runs.current_shipment_id`도 나중에 바뀌므로 쓰지 않는다.
+
+| | 보낸 주문 | 올린 송장 |
+| --- | --- | --- |
+| 시각 | 그 상품주문의 첫 `TRN-ORD-08`의 `occurred_at` | 그 상품주문이 처음 `발송처리완료`가 된 사건의 `occurred_at` |
+| 처음의 범위 | 재발송 이행까지 합친 모든 이행 | 같음 |
+| 저절로 | 같은 transaction에서 `TRN-PO-06`으로 전달된 차수가 `automatic`이고 `trade_link`다. 그 전달까지 판매자(`owner`)가 차수의 상태를 옮긴 사건이 없다 | 사건이 `TRN-ORD-24`나 `TRN-ORD-27`이고 행위자가 `owner`가 아니다. 바로 앞의 올리기가 `TRN-ORD-20`(자동 반영 시작)이고 그 행위자도 `owner`가 아니다 |
+| 더 보는 것 | | 올리기를 시작한 때의 송장이 `trade_link`·`portal`·`platform`에서 왔다. 판매 경로가 `manual`이 아니다 |
+
+**기준(기획 답 R313·R318).** 처음으로 실제로 나간 것이 판매자의 행동 때문이면 세지 않는다. 보낸 주문은 처음 보내진 때, 송장은 처음 반영된 때를 본다. 확인을 건너뛴 것은 나가게 한 행동이 아니다. 시스템이 올린 송장이라도 반영됐는지를 판매자가 눌러 확인했으면 세지 않는다. 판매자가 이미 본 일이기 때문이다. 시스템이 스스로 다시 조회해 확인한 것은 센다.
+
+`mode_snapshot='automatic'`만으로는 부족하다. 자동 공급처에서 판매자가 "지금 발주"를 누르거나, 전송에 실패한 차수를 다시 보내도 이 값은 `automatic`이다. 그래서 사건을 적은 사람까지 본다.
+
+| BR-026의 "세지 않는다" | 빠지는 까닭 |
+| --- | --- |
+| 판매자가 눌러 보낸 것 | 지금 발주(`TRN-PO-01`), 검토 후 전송(`TRN-PO-04`), 실패 뒤 다시 보내기(`TRN-PO-08`)를 `owner`가 적음 |
+| 파일로 전한 것 | 전달이 `TRN-PO-06`이 아니라 `TRN-PO-17`이고 경로가 `trade_link`가 아님 |
+| 보내지 못한 것, 자체 출고 | `TRN-ORD-08`이 없음 |
+| 다시 보낸 것, 고쳐 다시 올린 것 | 처음 사건이 아님 |
+| 확인하지 못했거나 받아들이지 않은 송장 | `발송처리완료` 사건이 없음 |
+| 판매자가 직접 넣은 송장, 판매자가 올린 회신 파일의 송장 | `shipments.source`가 `seller`나 `file` |
+| 판매자가 눌러 올라간 송장 | 올리기가 `TRN-ORD-21`(지금 확인)이나 `TRN-ORD-26`(다시 반영)이거나, `TRN-ORD-20`을 `owner`가 적음 |
+| 반영됐는지를 판매자가 눌러 확인한 송장(R318). 시스템이 올렸어도 같다 | `TRN-ORD-24`나 `TRN-ORD-27`을 `owner`가 적음 |
+| 직접 입력 주문의 송장 | `sales_sources.kind='manual'` |
+
+판매자의 행동이 섞여 있어도 세는 것이다(R313).
+
+| 경우 | 기록과 세는 까닭 |
+| --- | --- |
+| 공급처가 받은 발주 화면에서 입력하거나 파일로 올린 송장 | 파일의 줄도 한 줄 입력과 같은 저장을 거쳐 `source='trade_link'`다(§19.6의 `so_trade_submit_tracking`, §19.25의 `commitTradeTrackingImport`). `file`은 판매자가 올린 회신 파일뿐이다 |
+| 클레임 보류가 정기 조회로 풀려 올라간 송장 | `송장수령`에 머물다가 시스템이 `TRN-ORD-20`을 적는다. `TRN-ORD-21`은 판매자가 "지금 확인"을 눌러 풀린 때에만 쓴다 |
+| "지금 확인"을 눌렀지만 보류가 유지됐고, 그 뒤 정기 조회로 풀린 송장 | 앞의 누름은 이행의 사건을 남기지 않는다. 풀린 때의 `TRN-ORD-20`만 본다 |
+| 결과를 몰라 시스템이 스스로 다시 조회했거나 한 번 더 올린 송장 | `TRN-JOB-16`·`TRN-JOB-17`은 작업의 전이다. 이행은 `송장반영중`에 머물다가 시스템이 적는 `TRN-ORD-24`로 끝난다. `반영확인필요`까지 갔으면 시스템의 재조회가 `TRN-ORD-27`을 적는다 |
+| 판매자가 "지금 발주"를 눌렀지만 보내지 못했고, 다음 자동 차수로 처음 나간 주문 | 앞 차수에서는 그 주문의 `TRN-ORD-08`이 생기지 않았다. 처음 보낸 차수에는 `owner`의 전이가 없다 |
+| "확인 없이 보내기"로 넣은 주문이 자동 차수로 나감 | 누른 기록은 `po_exclusions.override_by`이고 차수의 전이가 아니다. 같은 차수의 다른 주문도 그대로 센다. 자동 차수가 이미 나가 새 차수로 "지금 발주"가 됐으면 `TRN-PO-01`을 `owner`가 적으므로 세지 않는다 |
+| 판매자가 발주 시각이나 쉬는 날을 바꿔 다른 차수로 옮겨진 주문이 자동으로 나감(§27.6) | `TRN-PO-41`의 `owner`는 주문이 모두 빠져 취소된 차수의 사건이다. 문장은 실제로 나간 차수의 사건만 본다 |
+| 발주 시각이 없어 기다리던 주문이, 판매자가 시각을 정한 뒤 자동으로 나감(§27.14) | 시각을 정한 것은 차수의 전이가 아니다. "지금 발주"로 보냈으면 `TRN-PO-01`이 `owner`라 세지 않는다 |
+| 공급처가 당긴 시각이 이미 지나 그날 바로 나감(R314) | 시스템이 시작한 차수라 `owner`의 전이가 없다 |
+
+처음 보낸 것이 판매자였으면 나중에 저절로 다시 나가도 세지 않는다. 처음 사건만 보기 때문이다.
+
+<!-- sql:home-count -->
+```sql
+WITH p AS MATERIALIZED (
+  SELECT v.seller_id, v.period_start_at AS since, v.period_end_at AS until,
+         (v.period_end_at AT TIME ZONE 'Asia/Seoul')::date AS last_day
+  FROM seller_home_visits v
+  WHERE v.seller_id = :seller AND v.sent_day_counts IS NULL
+    AND (v.period_end_at AT TIME ZONE 'Asia/Seoul')::date = (clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date
+), sent AS (
+  SELECT e.occurred_at
+  FROM p
+  JOIN state_events e ON e.seller_id = p.seller_id AND e.transition_id = 'TRN-ORD-08'
+   AND e.occurred_at >= p.since AND e.occurred_at < p.until
+  JOIN fulfillment_runs r ON r.seller_id = e.seller_id AND r.id = e.fulfillment_id
+  WHERE NOT EXISTS (  -- 이 상품주문을 처음 보낸 것
+      SELECT 1 FROM fulfillment_runs r0
+      JOIN state_events e0 ON e0.seller_id = r0.seller_id AND e0.fulfillment_id = r0.id AND e0.transition_id = 'TRN-ORD-08'
+      WHERE r0.seller_id = r.seller_id AND r0.order_item_id = r.order_item_id
+        AND (e0.occurred_at, e0.id) < (e.occurred_at, e.id))
+    AND EXISTS (  -- 자동 차수가 연결된 공급처로 저절로 나감
+      SELECT 1 FROM po_lines l
+      JOIN purchase_orders b ON b.seller_id = l.seller_id AND b.id = l.batch_id
+       AND b.mode_snapshot = 'automatic' AND b.channel_snapshot = 'trade_link'
+      JOIN state_events d ON d.seller_id = b.seller_id AND d.batch_id = b.id
+       AND d.transition_id = 'TRN-PO-06' AND d.transaction_id = e.transaction_id
+      WHERE l.seller_id = r.seller_id AND l.fulfillment_id = r.id
+        AND NOT EXISTS (  -- 전달될 때까지 판매자가 눌러 옮긴 적이 없음
+          SELECT 1 FROM state_events o
+          WHERE o.seller_id = b.seller_id AND o.batch_id = b.id AND o.actor_type = 'owner'
+            AND o.from_state <> o.to_state AND o.aggregate_version <= d.aggregate_version))
+), shipped AS (
+  SELECT e.occurred_at
+  FROM p
+  JOIN state_events e ON e.seller_id = p.seller_id AND e.transition_id IN ('TRN-ORD-24', 'TRN-ORD-27')
+   AND e.occurred_at >= p.since AND e.occurred_at < p.until AND e.actor_type <> 'owner'
+  JOIN fulfillment_runs r ON r.seller_id = e.seller_id AND r.id = e.fulfillment_id
+  JOIN order_items i ON i.seller_id = r.seller_id AND i.id = r.order_item_id
+  JOIN sales_sources c ON c.seller_id = i.seller_id AND c.id = i.sales_source_id AND c.kind <> 'manual'
+  WHERE NOT EXISTS (  -- 이 상품주문의 발송처리를 처음 확인한 것
+      SELECT 1 FROM fulfillment_runs r0
+      JOIN state_events e0 ON e0.seller_id = r0.seller_id AND e0.fulfillment_id = r0.id AND e0.to_state = '발송처리완료'
+      WHERE r0.seller_id = r.seller_id AND r0.order_item_id = r.order_item_id
+        AND (e0.occurred_at, e0.id) < (e.occurred_at, e.id))
+    AND EXISTS (  -- 마지막 올리기가 저절로 시작됐고, 그때의 송장을 판매자가 넣지 않음
+      SELECT 1
+      FROM (SELECT u.transition_id, u.actor_type, u.recorded_at FROM state_events u
+            WHERE u.seller_id = e.seller_id AND u.fulfillment_id = e.fulfillment_id
+              AND u.to_state = '송장반영중' AND u.aggregate_version < e.aggregate_version
+            ORDER BY u.aggregate_version DESC LIMIT 1) up
+      CROSS JOIN LATERAL (SELECT s.source FROM shipments s
+            WHERE s.seller_id = e.seller_id AND s.fulfillment_id = e.fulfillment_id AND s.created_at <= up.recorded_at
+            ORDER BY s.revision DESC LIMIT 1) s
+      WHERE up.transition_id = 'TRN-ORD-20' AND up.actor_type <> 'owner'
+        AND s.source IN ('trade_link', 'portal', 'platform'))
+), days AS (
+  SELECT f.kind, greatest(1, 8 - (p.last_day - (f.occurred_at AT TIME ZONE 'Asia/Seoul')::date)) AS slot, count(*)::integer AS n
+  FROM p CROSS JOIN (SELECT 'sent' AS kind, occurred_at FROM sent UNION ALL SELECT 'shipped', occurred_at FROM shipped) f
+  GROUP BY 1, 2
+), counted AS (
+  SELECT array_agg(coalesce(a.n, 0) ORDER BY s) AS sent, array_agg(coalesce(b.n, 0) ORDER BY s) AS shipped
+  FROM generate_series(1, 8) s
+  LEFT JOIN days a ON a.kind = 'sent' AND a.slot = s
+  LEFT JOIN days b ON b.kind = 'shipped' AND b.slot = s
+)
+UPDATE seller_home_visits v SET sent_day_counts = c.sent, shipped_day_counts = c.shipped
+FROM p CROSS JOIN counted c
+WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_counts IS NULL
+```
+
+이미 셌거나 오늘의 안내가 아니면 0행이고 아무것도 바꾸지 않는다. 두 기기가 함께 세도 먼저 저장한 값이 남는다.
+
+**차수와 송장의 전이를 쓰는 기능은 아직 없다.** `packages/server`와 `apps/worker`에는 이 전이를 부르거나 `purchase_orders`·`shipments`에 쓰는 코드가 없다. 다만 모든 전이가 함께 쓸 공통 함수(`packages/server/src/state-changes.ts`의 `StateChanges.transition`)는 이미 있고, 지금은 시험만 부른다. 이 함수는 요청 문맥의 행위자를 모든 전이에 그대로 적고, 그 행위자의 타입에는 `system`이 없다. 그대로 쓰면 §28.8의 6번을 지킬 수 없다. 쓰기로 한 계약은 §5.3·§5.4(전이), §19.9·§19.26.2(거래 연결로 보내기), §24.2(차수의 고정 값), §19.29.2(송장 출처)다. 그 구현이 §28.8의 값대로 적어야 숫자가 맞다.
+
+### 28.5 숫자를 저장하는 까닭
+
+같은 시작·끝으로 다시 센 결과다. 격리 PG17에서 두 세션으로 돌렸고 값은 "보낸 주문/올린 송장"이다.
+
+| 세고 난 뒤 생긴 일 | 처음 | 다시 셈 | `pg_snapshot` 후보 |
+| --- | --- | --- | --- |
+| 끝보다 앞 시각의 보내기가 열려 있다가 commit | 0/0 | 1/0 | 0/0 |
+| 앞 시각의 발송 확인이 늦게 들어옴 | 1/0 | 1/1 | 1/0 |
+| 기간보다 앞선 처음 보내기가 나중에 적힘 | 2/1 | 1/1 | 2/1 |
+| 원천 사건이 지워짐(소유자가 지워 흉내) | 1/1 | 0/0 | 0/0 |
+
+그래서 처음 센 값을 저장한다. 날짜별 내역도 같은 값에서 나오므로 함께 고정된다.
+
+**알려진 한계.** 끝보다 앞 시각인데 센 뒤에 저장된 사실은 어느 안내에도 들지 않는다. 다음 기간은 마지막으로 연 때부터라 겹치지 않기 때문이다. 화면이 보인 숫자를 나중에 바꾸는 것보다 낫다고 보았다.
+
+### 28.6 색인
+
+`state_events_home_away`는 `(seller_id, transition_id, occurred_at)`이고 `TRN-ORD-08·24·27`만 담는다. 판매자 4명이 하루 200건씩 365일 보낸 자료(사건 155만 줄)에서 세는 문장을 앱 역할로 쟀다. 로컬 PG17의 값이라 운영 시간이 아니라 비율로 읽는다.
+
+| 비운 기간 | 색인 없음 | 색인 있음 |
+| --- | --- | --- |
+| 3일 | 1,608 ms | 32 ms |
+| 30일 | 7,472 ms | 214 ms |
+| 180일 | 2,629 ms | 1,181 ms |
+| 364일 | 2,635 ms | 3,140 ms |
+
+- 3일과 364일은 R313에 맞춘 문장으로 다시 잰 중앙값이다. 30일과 180일은 그 앞의 문장으로 잰 값이라 줄끼리 견주지 않는다. 같은 자리에서 두 문장을 번갈아 재면 차이는 측정 흔들림 안이다. 364일은 잴 때마다 2.4초에서 4.8초 사이로 흔들렸다.
+- 이 사건을 쓰는 시간은 한 줄에 42 µs에서 56 µs로 늘었다(번갈아 12번씩, 중앙값). 다른 전이는 이 색인에 들지 않는다. 크기는 12 MB다.
+- 거의 1년을 비우면 색인이 있어도 몇 초가 든다. 서버의 문장 제한은 10초다. 넘으면 `세지못함`이고 홈은 그대로 열린다.
+- **통계가 없으면 매우 느리다.** `ANALYZE`를 하지 않은 자료에서는 30일 치를 세는 데 20~36초가 걸렸고, `ANALYZE` 뒤에는 약 0.1초였다(독립 검수의 로컬 측정). 서버의 제한 10초를 넘으므로 `세지못함`이 된다. dump에서 복원하면 통계가 비어 있으니, **복원한 뒤 서버를 열기 전에 `ANALYZE`를 먼저 한다.**
+- 색인은 `CONCURRENTLY` 없이 만든다. 운영에 자료가 쌓인 뒤 적용한다면 DevOps가 적용 시각을 정한다. 잠금은 아래와 같고 모두 commit까지 쥔다. 두 세션으로 확인했다.
+
+| 하는 일 | 쥐는 잠금 | 그동안 멈추는 것 |
+| --- | --- | --- |
+| up: 색인 만들기(자료만큼 걸림) | `state_events` SHARE | 사건 쓰기. 읽기와 `sellers` 고치기는 된다 |
+| up: 이어서 표 만들기(빈 표라 짧음) | FK 때문에 `sellers` SHARE ROW EXCLUSIVE가 더해짐 | 사건 쓰기와 `sellers` 쓰기. 읽기는 된다 |
+| down: 색인과 표 지우기(짧음) | `state_events`와 `sellers` ACCESS EXCLUSIVE | 두 표의 읽기와 쓰기 모두 |
+
+색인을 표보다 먼저 만드는 까닭이 이것이다. 거꾸로 만들면 색인을 만드는 동안 `sellers`도 고치지 못한다. 잠금을 5초 안에 얻지 못하면 migration 전체가 취소되고 아무것도 남지 않는다.
+
+### 28.7 격리, 파기, 되돌리기
+
+- FORCE RLS이고 앱은 `so_seller_id()`와 같은 행만 읽고 고친다. 앱 권한은 SELECT·INSERT·UPDATE이고 DELETE는 없다. auth·connector·delivery·cleanup 역할은 읽지도 못한다. 세는 문장이 읽는 표도 모두 같은 RLS를 따르며, 조인마다 `seller_id`를 맞춘다.
+- 사람이 언제 홈을 열었는지는 개인의 활동 기록이다. 그래서 마지막 하나와 이번 안내만 두고 쌓지 않는다.
+- 탈퇴하면 탈퇴 효력+30일 전체 파기(DEC-035)에서 `sellers`보다 먼저 이 행을 지운다. FK가 CASCADE가 아니라서 남아 있으면 `sellers` 삭제가 23503으로 멈춘다. 이 표를 가리키는 표는 없다. 전체 파기 함수는 GAP-11 때문에 아직 닫혀 있다. 여는 작업이 이 표를 목록에 넣는다.
+- down은 언제나 된다. 표와 색인을 지우며, 업무 기록은 바뀌지 않는다. 다시 올리면 모든 판매자가 홈을 처음 여는 것으로 시작한다. 그래서 다음 한 번은 비웠어도 안내가 나오지 않는다. 새 서버가 떠 있으면 서버를 먼저 되돌린다. 지우는 동안은 `sellers`와 `state_events`를 읽지도 못한다(§28.6).
+
+### 28.8 서버가 지킬 것 (T277-187)
+
+1. 순서는 여는 문장 → commit → 세는 문장 → commit → 읽는 문장이다. **세기는 여는 것과 다른 transaction이다.** 세다 실패해도 홈을 연 때와 기간이 남아야 그날 다시 셀 수 있다. 세기가 실패해도 홈은 연다.
+2. 자동 새로고침과, 알림을 눌러 다른 화면으로 들어온 요청은 여는 문장을 부르지 않는다. DB는 이 둘을 가르지 못한다.
+3. 격리 수준은 READ COMMITTED다. 시각은 서버나 화면에서 받지 않는다.
+4. 확인은 화면이 받은 `notice_day`를 그대로 보낸다. 서버가 오늘 날짜로 채우면 앞 안내를 켜 둔 화면이 새 안내를 끝낸다.
+5. 확인을 저장하지 못하면 안내를 그대로 둔다.
+
+차수와 송장을 쓰는 작업이 지킬 것이다.
+
+6. 사건의 `actor_type`은 **그 일을 시작한 쪽**이다. 판매자의 요청이 시작했으면, 결과를 커넥터가 확인했어도 `owner`와 `users.id`를 적는다. 스케줄러나 정기 조회가 시작했으면 `system`이다. **예외: 스케줄러가 시작한 차수는 도중에 판매자의 요청을 처리하더라도 `TRN-PO-01`·`03`·`06`·`07`을 모두 `system`으로 적는다.** 판매자의 선택은 `po_exclusions`에만 남긴다. 그래서 요청 문맥의 행위자를 모든 전이에 그대로 적으면 안 된다.
+
+| 언제 | 누가 적나 | `state_events`에 적을 값 |
+| --- | --- | --- |
+| 판매자가 "지금 발주"를 누름. "확인 없이 보내기"가 지금 발주로 바뀐 때도 같음 | 발주를 시작하는 서버 | 그 차수의 `TRN-PO-01`에 `owner` |
+| 판매자가 만들어 둔 차수를 먼저 보냄. 뒤 날짜의 차수를 미리 보내면 같은 차수의 예정 시각이 지금으로 바뀐다(§27.5) | 같은 서버 | 새 차수가 아니어도 그 차수의 `TRN-PO-01`에 `owner` |
+| 발주 시각이 되어 저절로 시작함. 공급처가 당긴 시각이 늦게 반영되어 그날 바로 시작한 때도 같음(§27.13) | 스케줄러 | `TRN-PO-01`에 `system`. 앞서 차수를 비운 `TRN-PO-41`의 행위자를 옮겨 적지 않는다 |
+| "확인 없이 보내기"로 이번 자동 차수에 넣음 | 재확인을 끝내는 서버 | `po_exclusions.override_by`·`override_at`만. 스케줄러가 시작한 차수이므로 `TRN-PO-01`·`03`·`06`·`07`은 모두 `system`. 재확인을 끝내는 요청이 판매자의 것이어도 `TRN-PO-03`을 `owner`로 적으면 그 차수의 주문이 모두 빠진다(3건이 0건이 됨) |
+| 판매자가 송장의 "반영"을 눌러 올리기가 시작됨 | 송장 반영을 접수하는 서버 | `TRN-ORD-20`에 `owner`. 정기 조회로 보류가 풀려 시작됐으면 `system` |
+| 판매자가 "지금 확인"이나 "다시 반영"을 누름 | 같은 서버 | `TRN-ORD-21`, `TRN-ORD-26`에 `owner` |
+| 시스템이 올린 직후의 확인이나 스스로 한 재조회로 반영을 확인함 | 확인 결과를 저장하는 서버 | `TRN-ORD-24`, `반영확인필요`였으면 `TRN-ORD-27`에 `system` |
+| 판매자가 누른 재조회(`reconcileJob`, `requestShipmentSync`)가 반영을 확인함. 판매자가 이미 반영됐다고 확인한 때도 같음(R318) | 같은 서버 | `TRN-ORD-24`, `반영확인필요`였으면 `TRN-ORD-27`에 `owner`. 시스템이 올린 송장이어도 같다 |
+
+7. `TRN-PO-06`과 그 차수에 든 주문의 `TRN-ORD-08`은 같은 transaction에 적는다. 나누면 보낸 주문이 0건이 되는 것을 재현했다. 차수를 보내는 서버 작업은 이것을 통합 시험에 넣는다.
+8. `shipments.source`는 송장을 넣은 쪽이다. 공급처가 받은 발주 화면에서 넣으면 한 줄 입력이든 파일이든 `trade_link`, 판매자가 화면에서 넣거나 고치면 `seller`, 판매자가 회신 파일을 올리면 `file`이다. 공급처가 준 송장을 판매자가 고치면 `seller`인 새 판을 만든다.
+
+### 28.9 헷갈리기 쉬운 경우와 시험하지 못한 것
+
+| 경우 | 판정 |
+| --- | --- |
+| 저절로 올렸고, 판매자가 누른 조회가 "이미 반영됨"을 확인함 | 세지 않음(기획 R318) |
+| 판매자가 "다시 반영"을 누른 뒤, 처음 저절로 올린 것이 이미 반영돼 있었음이 드러남 | 세지 않음. 판매자가 눌러 확인했기 때문이다(R318) |
+
+둘째 줄에서 어느 올리기가 반영됐는지를 남길 자리는 있다. 다시 쓰기 직전의 조회는 `job_target_observations`의 `stage='preflight'`, `result='applied'`로, 실제로 쓴 시도는 `job_write_permits`의 행(시도마다 하나)으로 남길 수 있다. 직전 조회가 `applied`이고 그 시도의 쓰기 허가가 없으면 앞의 올리기가 반영된 것이다. 이 두 표에 쓰는 코드는 아직 없고, `applied`면 허가를 내주지 않는 규칙을 DB가 강제하지는 않는다. 허가까지 받아 다시 썼으면 어느 쪽이 반영됐는지 이 기록만으로는 모른다. 어느 쪽이든 판정은 같으므로 세는 문장은 이 표들을 읽지 않는다.
+
+`TRN-PO-31`("이대로 보내기"를 눌렀지만 보내지 않음)처럼 상태가 그대로인 전이는 판매자의 행동으로 치지 않는다. 이 전이는 아직 `so_transition_rules`에 없어, 시험 DB의 전이 표에만 넣고 HV05에서 시험했다. `TRN-PO-41`도 아직 없다(T277-184). 판매자의 사건이 있는 차수에서 빠져나와 `owner`의 사건이 없는 새 차수로 나가면 센다는 것까지만 HV05에서 시험했다.
