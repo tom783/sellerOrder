@@ -26,6 +26,14 @@ try {
   for (const [label, build] of [["확정 전", async () => { const x = await h.batch(root, 1, { upto: "차수열림" }); await h.tx(app, x, () => h.release(app, x, x.items[0]!)); return x; }], ["취소됨", closed]] as [string, () => Promise<h.Batch>][])
     for (const [name, to] of change) { const x = await build(); assert.equal(await left(x), 0); assert.ifError((await edit(x, to)).error); assert.equal(await left(x), name === "비우기" ? 1 : 0, `${label} ${name}`); }
   ok("SU01 직전 판에서는 끝난 줄을 비우고 앞당기고 늦추는 것이 저장되고, 취소된 차수에 남은 줄이 다시 생김");
+  // 처음 끝내는 시각. 전달과 같거나 앞, 미래, 보내는 중에 겹친 종료. 이 판을 올린 뒤에는 모두 23514다.
+  const second = await e.client("sellerorder_app"), firsts: [string, string][] = [["전달보다 앞", "delivered_at-interval '1 microsecond'"], ["전달과 같음", "delivered_at"], ["-infinity", "'-infinity'::timestamptz"], ["2099년", "'2099-01-01Z'::timestamptz"], ["infinity", "'infinity'::timestamptz"]];
+  const finish = async (to: string) => { const x = await h.batch(root, 2, { upto: "전달됨" }); return { x, got: await outcome(h.tx(app, x, () => app.query(`UPDATE po_lines SET ended_at=(SELECT ${to} FROM purchase_orders WHERE id=batch_id) WHERE id=$1`, [x.items[0]!.line]))) }; };
+  const sentToday = (x: h.Batch) => h.tx(root, x, async () => { await root.query("SET LOCAL ROLE sellerorder_owner"); return (await r.original(root, x.seller))["합계"]![1]; });
+  const overlapped = async () => { const x = await h.batch(root, 2, { upto: "전송중" }), got = await r.overlap(e.control, app, second, x); return { x, got, sent: await sentToday(x) }; };
+  for (const [name, to] of firsts) { const { x, got } = await finish(to); assert.ifError(got.error); assert.equal(await sentToday(x), name === "2099년" || name === "infinity" ? 2 : 1, name); }
+  { const { got, sent } = await overlapped(); assert.ifError(got.error); assert.equal(sent, 1, "보낸 2건이 1건이 됨"); }
+  ok("SU01 직전 판에서는 처음 끝내는 시각이 전달보다 앞이거나 미래여도 저장되고, 보내는 중에 겹치면 보낸 2건이 1건이 됨");
 
   // SU02 자료가 있는 upgrade. 되살려졌던 줄과 옛 스냅샷을 그대로 둔다.
   const x = await h.batch(root, 2), y = await closed(); await h.tx(root, x, async () => { const home = await r.root(root, x); await r.fill(root, x, home); }, "REPEATABLE READ");
@@ -35,11 +43,12 @@ try {
   const functions = async () => (await root.query("SELECT proname,oid,proacl::text,proowner,proconfig::text,prosecdef,md5(prosrc) body FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid")).rows as Record<string, unknown>[];
   const schema = await dump(), first = await facts(), old = await functions(); assert(first.read_snapshot_dispatch_items!.length === 2);
   await e.migrate(after); assert.deepEqual(await facts(), first); const upgraded = await dump(); assert.notEqual(upgraded, schema);
-  const now = await functions(); assert.deepEqual(now.filter(f => old.some(p => p.oid === f.oid)), old, "기존 함수는 그대로"); assert.deepEqual(now.filter(f => !old.some(p => p.oid === f.oid)).map(f => f.proname), ["so_line_end_guard", "so_read_snapshot_remaining"]);
+  const now = await functions(); assert.deepEqual(now.filter(f => old.some(p => p.oid === f.oid)), old, "기존 함수는 그대로"); assert.deepEqual(now.filter(f => !old.some(p => p.oid === f.oid)).map(f => f.proname), ["so_line_end_guard", "so_line_end_time", "so_read_snapshot_remaining"]);
   const unknown = async () => { assert.equal((await h.one(root, "SELECT count(*)::int n FROM read_snapshot_dispatch_items WHERE remaining IS NULL")).n, 2); assert.deepEqual(await h.tx(app, x, () => r.counts(app, x.seller, home)), { [x.batch]: [null, 0], "합계": [null, 0] }); };
   await unknown(); for (const [name, to] of change) h.rejected((await edit(y, to)).error, name, { by: "so_line_end_guard" });
+  for (const [name, to] of firsts) h.rejected((await finish(to)).got.error, name, { by: "so_line_end_time" }); { const { got, sent } = await overlapped(); h.rejected(got.error, "겹친 종료", { by: "so_line_end_time" }); assert.equal(sent, 2); }
   assert.deepEqual((await r.save(root, x)).stored, { [x.batch]: [2, 0], "합계": [2, 0] });
-  ok("SU02 자료와 기존 함수는 그대로이고 새 함수는 둘. 옛 스냅샷의 남은 수는 0이 아니라 모름이고, 새 스냅샷은 채워지며, 끝난 줄은 23514");
+  ok("SU02 자료와 기존 함수는 그대로이고 새 함수는 셋. 옛 스냅샷의 남은 수는 0이 아니라 모름이고, 새 스냅샷은 채워지며, 끝난 줄은 23514");
 
   // SU03 되돌리기와 다시 올리기. 새 판에서 만든 스냅샷이 있어도 된다.
   const filled = await facts(); await rollback(after); assert.equal(await dump(), schema, "되돌린 구조가 직전 판과 다름"); assert.deepEqual(await facts(), filled); assert.ifError((await edit(y, "NULL")).error); assert.equal(await left(y), 1, "되돌리면 빈틈이 다시 열림");

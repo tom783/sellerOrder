@@ -2142,6 +2142,21 @@ END $$;
 
 
 --
+-- Name: so_line_end_time(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_end_time() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
+  RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_local_identity_namespace_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -14980,6 +14995,13 @@ CREATE TRIGGER zz_intake_retention BEFORE INSERT OR UPDATE ON public.intakes FOR
 --
 
 CREATE TRIGGER zz_order_retention_write BEFORE INSERT OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_order_retention_write_guard();
+
+
+--
+-- Name: po_lines zz_po_line_end_time; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS NULL) AND (new.ended_at IS NOT NULL))) EXECUTE FUNCTION public.so_line_end_time();
 
 
 --

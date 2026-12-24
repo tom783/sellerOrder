@@ -3,7 +3,7 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
--- T277-194: 끝난 발주 줄의 종료 시각을 고정하고, 홈 스냅샷의 주문마다 남은 주문인지 적는다. 의미는 DB.md §18.2·§23.6, 적용은 §24.12.
+-- T277-194: 끝난 발주 줄의 종료 시각을 고정하고 처음 끝내는 시각을 확인하며, 홈 스냅샷의 주문마다 남은 주문인지 적는다. 의미는 DB.md §18.2·§23.6, 적용은 §24.12.
 
 -- 1. 한 번 찬 ended_at은 고치거나 비우지 못한다. 모든 차수의 모든 줄이다. 줄 종료(NULL에서 값으로), 같은 값, 다른 열의 UPDATE는 WHEN에서 걸러진다.
 -- OLD와 NEW만 보므로 표를 읽지도 잠그지도 않는다. 이름 순서로 po_line_freeze보다 먼저 돈다.
@@ -16,6 +16,21 @@ END $$;
 REVOKE ALL ON FUNCTION public.so_line_end_guard() FROM PUBLIC;
 CREATE TRIGGER po_line_ended_once BEFORE UPDATE ON public.po_lines FOR EACH ROW
  WHEN (OLD.ended_at IS NOT NULL AND NEW.ended_at IS DISTINCT FROM OLD.ended_at) EXECUTE FUNCTION public.so_line_end_guard();
+
+-- 줄을 처음 끝내는 시각은 지금보다 뒤이거나, 그 차수의 마지막 전달과 같거나 앞일 수 없다. 전달되지 않은 차수에는 뒤의 조건이 걸리지 않는다.
+-- po_line_freeze(BEFORE)와 z_mutation_propagate가 차수를 잠근 뒤에 돌아야 기다리는 사이 commit된 전달을 본다. 그래서 AFTER이고 이름이 z_mutation_propagate보다 뒤다.
+CREATE FUNCTION public.so_line_end_time() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
+  RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.so_line_end_time() FROM PUBLIC;
+CREATE TRIGGER zz_po_line_end_time AFTER UPDATE ON public.po_lines FOR EACH ROW
+ WHEN (OLD.ended_at IS NULL AND NEW.ended_at IS NOT NULL) EXECUTE FUNCTION public.so_line_end_time();
 
 -- 2. 이 차수에 그 상품주문의 남은 발주 줄(§23.1)이 있는가. NULL은 이 열이 생기기 전의 행뿐이고 모름이다. 옛 행은 채우지 않는다.
 ALTER TABLE public.read_snapshot_dispatch_items ADD COLUMN remaining boolean;
@@ -44,6 +59,8 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 -- 새 규칙으로 저장한 행은 직전 판에서도 모두 올바르다. remaining은 길어야 900초짜리 사본이고 원본은 그대로다(DB.md §24.12).
+DROP TRIGGER zz_po_line_end_time ON public.po_lines;
+DROP FUNCTION public.so_line_end_time();
 DROP TRIGGER po_line_ended_once ON public.po_lines;
 DROP FUNCTION public.so_line_end_guard();
 DROP TRIGGER read_snapshot_remaining ON public.read_snapshot_dispatch_items;

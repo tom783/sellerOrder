@@ -110,7 +110,7 @@
     },
     {
       "file": "20261224110000_snapshot_remaining.sql",
-      "sha256": "27b6bc8eeba81b649cdfd247505530d7daabfbcc48ed47d7053bc5b3efe1d196"
+      "sha256": "e5012f0cdada83f395b9e6ee87b72201cc05e8faa1e217230bc170ded182ebd1"
     }
   ],
   "schema": [
@@ -2522,6 +2522,14 @@
     {
       "proname": "so_line_end_guard",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_end_time",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

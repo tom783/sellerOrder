@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { insert } from "./g11-fixture.ts";
+import { blocked, outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { documented } from "./snapshot-remaining-query.ts";
+import { templateContext } from "./supplier-template-test.ts";
 
 // T277-194 홈 스냅샷의 남은 주문과 오늘 보낸 주문(DB.md §24.12) 시험이 함께 쓰는 동작. 서버가 할 저장을 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 /** 문서의 조회다. $1 판매자, $2 스냅샷. */
@@ -62,3 +64,14 @@ export async function freeze(db: pg.Client, a: h.Batch, at: string) { await h.mo
 /** 답이 없어 다시 보내는 중으로 만든다. */
 export async function resend(db: pg.Client, a: h.Batch, at: string) { await h.move(db, a.seller, "PO-12", a.batch, { at }); await h.move(db, a.seller, "PO-14", a.batch, { at }); }
 export const end = (db: pg.Client, i: h.Item, at: string) => db.query("UPDATE po_lines SET ended_at=$2 WHERE id=$1", [i.line, at]);
+/**
+ * 전송중인 차수를 보내는 transaction이 잠근 사이에 다른 세션이 첫 줄을 끝낸다. 종료 시각은 기다리기 전에 정해져 전달보다 앞선다.
+ * first면 서버의 규칙대로 차수를 먼저 잠그고 시각을 읽는다. 줄을 끝낸 결과를 준다.
+ */
+export async function overlap(control: pg.Client, sender: pg.Client, ender: pg.Client, a: h.Batch, o: { first?: boolean; isolation?: string } = {}) {
+  const pid = async (db: pg.Client) => (await h.one(db, "SELECT pg_backend_pid() p")).p as number, p1 = await pid(sender), p2 = await pid(ender);
+  await sender.query("BEGIN"); await templateContext(sender, a); await h.lock(sender, a);
+  const waits = outcome(h.tx(ender, a, async () => { if (o.first) await h.lock(ender, a); return ender.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [a.items[0]!.line]); }, o.isolation));
+  try { await blocked(control, p2, p1); await h.delivered(sender, a); await sender.query("COMMIT"); } catch (error) { await sender.query("ROLLBACK"); await waits; throw error; }
+  return waits;
+}
