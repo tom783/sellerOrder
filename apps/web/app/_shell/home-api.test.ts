@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, samePendingDispatch } from "./home-api.ts";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, samePendingDispatch } from "./home-api.ts";
 import { productPageSchema, sameProductSnapshot } from "./api.ts";
 import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
 import { legacyPage } from "../../../../packages/server/test/fixtures/work-read.ts";
+import { known, uncollected } from "../../../../packages/server/test/fixtures/work-read.ts";
 
 describe("홈 읽기 projection과 확인 상태", () => {
   it("기존 상품 응답을 보존하면서 선택 필터와 공유 snapshot을 검증한다", () => {
@@ -51,6 +52,23 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(value.items.filter(row => !row.unsupported)).toHaveLength(1);
     expect(value.items.filter(row => row.unsupported).map(row => row.id)).toEqual(["future-kind", "future-group"]);
     expect(homeTaskPageSchema.safeParse({ ...previous, items: [{ ...known, target: null }] }).success).toBe(false);
+  });
+  it("표시줄의 묶음 건수·cursor·접힘 모순을 거부하고 미지 묶음은 별도로 표시한다", () => {
+    const row = { id: "row", kind: "product", group: "connection_inventory", displayName: "상품", representativeProductId: "p", productCount: 1,
+      matchedProductName: null, taskCount: 2, urgent: false, sortRevenue: null };
+    const page = { view: "rows", items: [row], snapshot: summary.snapshot, asOf: summary.asOf, filter: "remaining_todos", coverage: "complete", total: known(1),
+      groupCounts: { connection_inventory: known(2) }, dispatchFold: { foldedBatchCount: 0, overdueBatchCount: 0, earliestScheduledAt: null, sameScheduledAt: null, hasUrgent: null }, hasMore: false, nextCursor: null };
+    expect(homeTaskRowPageSchema.parse(page).unsupported).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, groupCounts: {} }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, groupCounts: { connection_inventory: known(1) } }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, hasMore: true }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, items: [{ ...row, group: "pending_dispatch" }] }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, dispatchFold: { ...page.dispatchFold, foldedBatchCount: 1 } }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, dispatchFold: { foldedBatchCount: 2, overdueBatchCount: 1, earliestScheduledAt: summary.asOf, sameScheduledAt: false, hasUrgent: false } }).success).toBe(false);
+    expect(homeTaskRowPageSchema.safeParse({ ...page, coverage: "partial", total: uncollected, groupCounts: null }).success).toBe(true);
+    const future = homeTaskRowPageSchema.parse({ ...page, items: [{ ...row, id: "new", group: "future_group" }], groupCounts: { future_group: known(2) } });
+    expect(future.unsupported).toBe(true);
+    expect(future.items[0]!.unsupported).toBe(true);
   });
   it("판매처 현재 이름은 바뀌어도 같은 판정을 보존하며 ID·수집 시각은 고정한다", () => {
     const first = { ...summary.pendingDispatch, failedSources: [{ sourceId: "source", sourceName: "이전", lastCollectedAt: summary.asOf }] };

@@ -66,6 +66,37 @@ const dispatchRow = z.object({ id: z.string().min(1), supplierId: z.string().min
   daysOverdue: count.nullable(), group: z.enum(["overdue", "today", "automatic", "future", "sent_today", "unknown_route"]), includedOrderCount: count.min(1),
   productPreview: z.object({ products: z.array(z.object({ productId: z.string().min(1), name: z.string().min(1), orderCount: count.min(1) })).min(1).max(3), remainingProductCount: count, remainingOrderCount: count }).nullable(),
 }).refine(value => (value.group === "overdue" || value.group === "today") === (value.productPreview !== null));
+const dispatchFold = z.object({ foldedBatchCount: count, overdueBatchCount: count, earliestScheduledAt: z.iso.datetime().nullable(),
+  sameScheduledAt: z.boolean().nullable(), hasUrgent: z.boolean().nullable() }).strict()
+  .refine(value => value.overdueBatchCount <= value.foldedBatchCount)
+  .refine(value => value.foldedBatchCount === 0 ? value.overdueBatchCount === 0 && value.earliestScheduledAt === null && value.sameScheduledAt === null && value.hasUrgent === null
+    : value.foldedBatchCount >= 2 && value.earliestScheduledAt !== null && value.sameScheduledAt !== null && value.hasUrgent !== null);
+const taskRow = z.object({ id: z.string().min(1), kind: z.enum(["product", "shared", "unlinked_sale", "dispatch"]), group: taskGroup,
+  displayName: z.string().min(1).max(200), representativeProductId: z.string().min(1).nullable(), productCount: count,
+  matchedProductName: z.string().min(1).max(200).nullable(), taskCount: count.min(1), urgent: z.boolean(),
+  sortRevenue: z.object({ amount: z.number().int().safe(), currency: z.literal("KRW") }).nullable(),
+  taskId: z.string().min(1).optional(), target: target.optional(), processingAction: z.string().min(1).optional(), optionName: z.string().optional(), dispatch: dispatchRow.optional(),
+}).strict().refine(row => row.kind === "dispatch" ? row.group === "pending_dispatch" && row.taskCount === 1 && row.dispatch !== undefined
+  : row.group !== "pending_dispatch" && row.dispatch === undefined)
+  .refine(row => row.kind !== "product" || row.representativeProductId !== null && row.productCount === 1 && row.matchedProductName === null && !row.taskId && !row.target && !row.processingAction && row.optionName === undefined)
+  .refine(row => row.kind !== "shared" || row.representativeProductId !== null && row.productCount >= 2 && row.taskCount === 1 && !!row.taskId && !!row.target && !!row.processingAction)
+  .refine(row => row.kind !== "unlinked_sale" || row.representativeProductId === null && row.productCount === 0 && row.matchedProductName === null && row.sortRevenue === null && row.taskCount === 1 && !!row.taskId && !!row.processingAction && row.optionName !== undefined && row.target?.kind === "listing_connection" && row.target.listingIdentity?.optionText === row.optionName);
+const knownGroupCount = observation.refine(value => value.state === "known" && value.value !== null && value.value > 0);
+const groupCounts = z.object({ shipping_deadline: knownGroupCount.optional(), pending_dispatch: knownGroupCount.optional(), stock_claim: knownGroupCount.optional(),
+  connection_inventory: knownGroupCount.optional(), other: knownGroupCount.optional() }).catchall(knownGroupCount);
+const rowProjection = z.union([taskRow.transform(row => ({ ...row, unsupported: false as const })),
+  z.object({ id: z.string().min(1), group: z.string().min(1) }).refine(row => !taskGroup.safeParse(row.group).success)
+    .transform(row => ({ ...row, unsupported: true as const }))]);
+export const homeTaskRowPageSchema = z.object({ ...page, view: z.literal("rows"), items: z.array(rowProjection).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]),
+  total: observation, groupCounts: groupCounts.nullable(), dispatchFold: dispatchFold.nullable() }).strict()
+  .refine(validPage)
+  .refine(value => value.coverage === "complete" ? value.total.state === "known" && value.groupCounts !== null : value.total.state === "uncollected" && value.groupCounts === null)
+  .refine(value => value.coverage !== "complete" || value.total.value! >= value.items.length && value.items.every(row => value.groupCounts?.[row.group] !== undefined))
+  .refine(value => value.coverage !== "complete" || Object.entries(value.groupCounts!).every(([group, total]) => total!.value! >= value.items.reduce((sum, row) => sum + (!row.unsupported && row.group === group ? row.taskCount : 0), 0)))
+  .refine(value => value.coverage !== "complete" || !value.dispatchFold || value.dispatchFold.foldedBatchCount === 0 || (value.groupCounts?.pending_dispatch?.value ?? 0) >= value.dispatchFold.foldedBatchCount)
+  .refine(value => value.filter !== "urgent" || value.items.every(row => row.unsupported || row.urgent))
+  .refine(value => value.filter !== "remaining_todos" || value.items.every(row => row.unsupported || !row.urgent))
+  .transform(value => ({ ...value, unsupported: value.items.some(row => row.unsupported) || Object.keys(value.groupCounts ?? {}).some(group => !taskGroup.safeParse(group).success) }));
 export const homeDispatchPageSchema = z.object({ ...page, pendingDispatch, items: z.array(dispatchRow).max(100) }).refine(validPage)
   .refine(value => (value.pendingDispatch.state === "known") === (value.coverage === "complete"));
 export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("visible_products"), sort: z.enum(["urgent_first", "registered", "work_priority"]), period, productCount: observation, totals: revenueSchema.nullable(),
