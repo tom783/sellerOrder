@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "2c63fef0f3a62b738306aa0ba51d8a0fc07dbeacf27a21dd6e764d63087cfa07"
+      "sha256": "931b88b7636e47cbf9653351de6ca0969984322aa834f0cb948e45f2cd8b0fba"
     }
   },
   "stories": [
@@ -2821,8 +2821,8 @@
           "from": "송장오류",
           "to": "송장수령",
           "actor": "공급사",
-          "event": "송장 수정 입력(또는 판매자 수정)",
-          "condition": "새 값 입력",
+          "event": "송장 수정 입력(또는 판매자 수정). 또는 겹친 다른 주문의 송장이 고쳐져 더는 겹치지 않음(시스템)",
+          "condition": "새 값 입력. 겹침이 저절로 풀린 때는 값을 바꾸지 않음",
           "feedback": "“송장 수정됨”",
           "effects": "재검증",
           "policy_ids": []
