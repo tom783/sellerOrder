@@ -1,0 +1,18 @@
+{
+ "head": "577b0ee128d52c84e31081ba9b12ecc8faca009d",
+ "screens": {
+  "cell": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "checking": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "dispatch-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "dispatch-unread-all": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "tasks-day": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "unread-all": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "unread-partial": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-dispatch-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-long": "검사: FAIL 0 · 경고 8 · 예외 0",
+  "zero-plain": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-two-times": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}
