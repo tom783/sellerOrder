@@ -1,0 +1,270 @@
+---
+id: task-detail
+name: 할 일 상세
+kind: 블록
+status: 후보
+figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157
+tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, radius.control, space.button-inner, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
+states: [기본, 고르는 중, 입력 전, 입력함, 입력 오류, 누른 동안, 알림, 처리한 뒤, 할 일 여럿, 가리킴, 초점, 누름, 비활성]
+code: 없음
+owner: 웹디자이너
+---
+
+# 할 일 상세
+
+## 목적
+
+할 일 하나가 왜 생겼는지 한 줄로 알고, 처리에 필요한 정보만 보고, 그 자리에서 끝내게 한다. 이 블록이 없으면 판매자가 주문이나 상품 화면을 돌아다니며 까닭과 처리할 곳을 찾는다.
+
+정책의 원본은 [SERVICE_SPEC](../../docs/SERVICE_SPEC.md) SCR-01의 "할 일의 상세"와 "다른 공급처 고르기"다. 글의 원본은 [COPY](../../docs/COPY.md)다. 여기에는 보이는 모양과 화면의 움직임만 적는다. 이 문서의 버튼 이름은 어느 버튼인지 가리키는 이름이다.
+
+## 쓰는 때
+
+- 홈의 할 일 목록에서 상품 줄이나 공급처 응답 없음 줄을 눌렀을 때. PC는 오른쪽 상세 자리, 휴대폰은 아래에서 올라오는 창
+- 홈에서 상품과 무관한 할 일을 눌렀을 때. 자리는 같다
+
+## 쓰지 않는 때
+
+- 발주서 줄을 눌렀을 때와 보낼 발주를 골랐을 때 → [발주 요약](order-summary.md)
+- 상품 하나의 발주 내역 → 블록 문서는 아직 없음
+- 주문 하나의 받는 사람과 주소를 보는 일 → 주문 상세
+
+## 구성
+
+위에서 아래로 읽는 순서다.
+
+| 순서 | 자리 | 무엇 | PC | 휴대폰 |
+| --- | --- | --- | --- | --- |
+| 1 | 머리 | 이름표. 휴대폰은 오른쪽에 "닫기" | 내용과 함께 넘어감 | 창 위에 고정 |
+| 2 | 상품명 | 가장 큰 글자. 길면 줄이지 않고 줄을 바꿔 끝까지 보임 | 발송 마감은 왼쪽에 상품 사진 | 같음 |
+| 3 | 까닭 글 | 아이콘과 글 | 한 줄 | 길면 두 줄, 아이콘은 첫 줄에 맞춤 |
+| 4 | 정보 줄 | 이름표와 값 | 값은 이름표 자리 뒤에 왼쪽으로 맞춤 | 값은 오른쪽 끝에 맞춤 |
+| 5 | 더할 자리 | 공급처 고르기, 입력 칸, 보낼 문구, 걸린 상품. 있는 할 일에만 | 정보 줄 아래 | 같음 |
+| 6 | 버튼 | 아래 "버튼" | 왼쪽에 맞춤, 나란히 | 창 아래에 고정 |
+
+감귤 상세([652:1596](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596))와 사과 상세([782:6091](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-6091))도 뼈대가 같다. 다른 점은 셋이다.
+
+- 감귤은 상품명 왼쪽에 상품 사진이 있다. PC는 `size.photo.detail`이고 이름과 `space.stack` 떨어진다. 휴대폰은 `size.photo.detail-mobile`이고 `space.related` 떨어진다. 나머지 상세에는 사진이 없다
+- 둘 다 버튼이 주 버튼 하나다
+- 사과는 정보 줄이 지금 재고부터 시작한다. 처리할 일, 판매 옵션, 판매채널 줄이 없다
+
+### 까닭 글과 배지
+
+- 색: 먼저 확인할 일에 드는 할 일이면 `color.status.urgent-fg`, 아니면 `color.status.caution-fg`. 할 일의 종류로 정하지 않는다. 목록 줄의 배지도 같은 규칙이고 면은 `color.status.urgent-bg`나 `color.status.caution-bg`다
+- 아이콘: 글에 시각이 있으면 시계(clock-3), 없으면 그 일을 처리하는 메뉴의 아이콘이다. 주문·발주는 clipboard-list, 상품은 package, 재고 수불은 warehouse. 크기는 `size.icon.sm`, 색은 글과 같다
+
+### 글자와 색
+
+| 글자 | 스타일 | 색 |
+| --- | --- | --- |
+| 머리의 이름표 | `typography.label-medium` | `color.text.tertiary` |
+| 상품명 | `typography.title` | `color.text.primary` |
+| 까닭 글, 버튼 위의 알리는 글 | `typography.item` | 위 규칙. 알리는 글은 `color.status.caution-fg` |
+| 정보 줄의 이름표 | `typography.label` | `color.text.tertiary` |
+| 정보 줄의 값 | `typography.item-strong` | `color.text.primary`. 누르는 값(반품 사진)은 `color.text.link` |
+| 공급처 고르기의 제목 | 줄 높이와 크기는 `typography.item-strong`과 같고 굵기는 Bold. 맞는 토큰이 없음 | `color.text.primary` |
+| 고르기 안내, 칸 아래의 안내, 칸 이름 옆의 글 | `typography.label` | `color.text.tertiary` |
+| 칸 이름, "보낼 문구" | `typography.label-strong` | `color.text.secondary` |
+| 칸에 적은 값 | `typography.item` | `color.text.primary`. 고르기 전의 글은 `color.text.secondary` |
+| 보낼 문구의 글 | `typography.label` | `color.text.primary` |
+| 걸린 상품의 이름 | `typography.item` | `color.text.primary` |
+| 걸린 상품의 판매 옵션 | `typography.label` | `color.text.tertiary` |
+| 걸린 상품의 주문 건수 | `typography.item-strong` | `color.text.primary` |
+| "나머지 상품" 줄 | `typography.label-strong` | `color.text.link` |
+| 결과 글 | `typography.label` | `color.text.tertiary`. 아이콘 circle-check는 `color.status.ok` |
+
+### 버튼
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 주 버튼 | 할 일을 끝내는 버튼 하나. `color.action.primary-bg`, `color.action.primary-fg`, 높이 `size.control.button`, 폭은 글자에 맞춤 | 같은 색. 높이 `size.control.button-mobile`, 안쪽 폭을 모두 채움 |
+| 나머지 버튼 | 테두리 버튼. `color.action.outline-bg`, `color.action.outline-border`, `color.action.outline-fg`, 높이는 주 버튼과 같음 | 같음 |
+| 두 버튼의 배치 | 나란히, 사이 `space.related`. 주 버튼이 왼쪽 | 위아래, 사이 `space.related`. 주 버튼이 위 |
+| 사실을 묻는 두 버튼(예: 보냈는지) | 둘 다 테두리 버튼이고 폭이 같다. 나란히 | 둘 다 테두리 버튼이고 폭이 같다. 확정 화면은 나란히, 사이 `space.related` |
+| 놓이는 자리 | 제자리. 칸 아래로 밀려 안 보이면 칸 아래에 붙는다(결정표 J) | 늘 창 아래에 고정. 할 일이 여럿이면 펼친 상자 안 |
+
+글자는 `typography.item-strong`, 모서리는 `radius.control`, 글자 좌우는 `space.button-inner`다. 누르면 글이 바뀌는 버튼은 가장 긴 글의 폭으로 고정한다. PC에서 "지금 확인" 버튼은 174px, "문구 복사" 버튼은 105px이다.
+
+### 고르는 줄
+
+"다른 공급처 고르기"를 누르면 정보 줄 아래에 나온다. 순서와 접는 규칙은 SERVICE_SPEC을 따른다.
+
+- 고른 줄은 결정표 G의 목록 줄과 같다. 면 `color.bg.selected`, 모서리 `radius.control`, 공급처 이름과 다음 발주는 `color.text.link`, 체크 표시는 `size.icon.sm`. 이름은 `typography.item-strong`, 다음 발주는 `typography.label-strong`이 된다
+- 고르지 않은 줄의 이름은 `typography.item`과 `color.text.primary`, 다음 발주는 `typography.label`과 `color.text.secondary`다
+- 이름 아래에 공급가를 `typography.label-medium`과 `color.text.tertiary`로 적는다. 기한을 넘기는 곳은 그 자리에 `color.status.caution-fg` 글을 둔다. 고른 뒤에도 이 색은 그대로다
+- 다음 발주는 PC에서 줄의 오른쪽 끝, 휴대폰에서 이름 바로 아래 줄이다. 휴대폰의 체크 표시는 오른쪽 끝에 있다
+- 고른 공급처의 품목명을 모르면 목록 아래에 품목명 칸이 나온다. 비워 두어도 버튼을 누를 수 있다
+- 기한을 넘기는 곳을 고르면 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 버튼은 누를 수 있다
+- 고를 곳이 없으면 목록 대신 제목과 안내를 두고, 주 버튼이 "공급처 추가"가 된다
+
+### 간격과 크기
+
+값은 Figma의 Auto Layout에서 읽었다. px로 적은 값은 맞는 토큰이 아직 없는 값이다. 선은 모두 `border.width.default`와 `border.color.subtle`이고, 상자의 안쪽 여백은 선까지 든 값이다.
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 선 | `color.bg.surface`. 창의 폭, 높이, 뒤 배경, 모서리는 [발주 요약](order-summary.md)의 "휴대폰의 창"과 같다 |
+| 안쪽 여백 | `space.page` | 좌우 `space.group-detail`. 넘어가는 내용의 위아래 `space.related` |
+| 머리 | 이름표 아래 `space.stack`에 상품명 | 높이 `size.sheet.header`. "닫기"는 폭 68px, 높이 `size.control.touch-min`, 면 `color.action.quiet-bg`, 글자 `color.action.quiet-fg` |
+| 상품명과 까닭 글 사이 | `space.stack` | `space.stack` |
+| 까닭 글 | 높이 24px, 아이콘과 글 사이 `space.related` | 같음. 두 줄이면 높이가 늘어남 |
+| 까닭 글과 정보 줄 사이 | `space.group-detail` | `space.stack` |
+| 정보 줄 | 높이 `size.row.detail`, 아래에 선. 이름표 자리 124px, 값과의 사이 12px | 높이 `size.row.detail-mobile`, 아래에 선. 이름표와 값 사이 `space.related` |
+| 정보 줄과 더할 자리 사이 | `space.group-detail` | `space.group-detail` |
+| 더할 자리(없으면 정보 줄)와 버튼 사이 | `space.group-detail` | 버튼 자리는 창 아래에 고정. 위아래 안쪽 여백 16px, 선은 없음 |
+| 고르기 안의 제목, 목록, 칸 사이 | 16px. 제목과 안내 사이 `space.tight` | 같음 |
+| 고르는 줄 | 높이 `size.row.list`, 좌우 `space.row-inner`, 두 줄 사이 `space.tight` | 높이는 내용에 맞춤. 위아래 `space.related`, 좌우 `space.row-inner`, 줄 사이 `space.tight` |
+| 고르는 목록과 버튼 사이 | 16px | 버튼 자리에 고정 |
+| 입력 칸 | 높이 44px, 좌우 `space.row-inner`, 모서리 `radius.control`, 테두리 `border.width.default`와 `border.color.field`, 면 `color.bg.surface` | 높이 `size.control.touch-min`, 나머지는 같음 |
+| 칸 이름, 칸, 아래 글의 사이 | `space.related` | `space.related` |
+| 택배사와 송장번호 | 나란히 같은 폭, 사이 12px | 위아래, 사이 16px |
+| 보낼 문구 상자 | 면 `color.bg.canvas`, 모서리 `radius.control`, 안쪽 여백 16px. 이름과의 사이 `space.related` | 같음 |
+| 걸린 상품 한 줄 | 높이 `size.row.list`, 이름과 판매 옵션 사이 `space.tight`, 아래에 선 | 같음 |
+| "나머지 상품" 줄 | 높이 44px | 확정 화면에 없어 아직 정하지 않음 |
+| 버튼 위의 알리는 글과 버튼 사이 | `space.stack` | `space.stack`. 알리는 글도 창 아래에 고정 |
+
+## 상태
+
+| 상태 | 어떻게 보이나 |
+| --- | --- |
+| 기본 | 구성의 여섯 자리를 순서대로 보인다. 어느 정보 줄과 버튼이 오는지는 아래 "할 일 종류" |
+| 고르는 중 | 품절에서만. 고르기 전에는 "이 공급처로 정하기"가 비활성이고, 한 곳을 고르면 주 버튼이 된다 |
+| 입력 전 | 송장 넣기와 발주서 빈칸을 열었을 때. 빈칸이 있고 주 버튼은 비활성, 테두리 버튼은 누를 수 있다. 송장의 택배사는 미리 골라 둔 곳이 보이고, 기록이 없으면 고르라는 글이 보인다 |
+| 입력함 | 필요한 칸을 모두 채우면 주 버튼을 누를 수 있다 |
+| 입력 오류 | 송장번호가 택배사와 맞지 않을 때. 누른 뒤에 나온다. 칸의 테두리와 칸 아래 글이 `color.status.urgent-fg`다. 적은 값은 그대로 있고 주 버튼도 누를 수 있다(결정표 G) |
+| 누른 동안 | "지금 확인"을 누르면 두 버튼이 모두 비활성이 되고 누른 버튼의 글이 확인하는 중으로 바뀐다. 상품과 무관한 할 일도 누른 버튼이 같은 모양이 된다. 송장 넣기, 저장하기, 확인했다고 표시하기를 누른 동안은 확정 화면에 없어 아직 정하지 않음 |
+| 알림 | 누른 결과가 끝나지 않았을 때 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 아이콘은 확정 화면에서 모두 clipboard-list다. 아래 "누른 뒤" |
+| 처리한 뒤 | 까닭 자리에 circle-check와 결과 글을 둔다. 처리할 일 줄, 끝난 일의 공급처 줄, 버튼이 없어진다. 확인된 취소는 기한 줄도 없어진다 |
+| 할 일 여럿 | 급한 하나를 상자로 펼치고 나머지는 접힌 줄이다. 아래 "한 상품에 할 일이 여럿" |
+| 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 고르는 줄, 입력 칸, 접힌 줄은 아직 정하지 않음 |
+| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
+| 누름 | 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`(가정, 오너 확인 전). 고르는 줄, 입력 칸, 접힌 줄은 아직 정하지 않음 |
+| 비활성 | 면 `color.action.disabled-bg`, 글자 `color.action.disabled-fg`, 테두리 없음. 필요한 칸을 채우기 전, 확인하는 동안, 다시 확인할 수 있을 때까지 쓴다 |
+
+### 할 일 종류
+
+정보 줄은 처리할 일, 판매 옵션, 판매채널로 시작한다. 표에는 그 뒤에 이어지는 줄을 적는다. 발송 마감, 안전재고 부족, 공급처 응답 없음은 줄을 처음부터 모두 적었다. 값을 모를 때 줄을 숨기는 규칙은 SERVICE_SPEC을 따른다. "까닭"과 "글"은 COPY의 묶음 이름이다.
+
+| 종류 | 까닭 | 정보 줄 | 버튼 | 버튼의 글 | 확정 화면 |
+| --- | --- | --- | --- | --- | --- |
+| 발송 마감 | 상품 상세의 마감 안내 | 처리할 일, 판매 옵션, 판매채널, 최근 30일 판매 | 주 버튼 하나 | 상품 상세의 버튼 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50183) |
+| 안전재고 부족 | 상품 상세의 안전재고 안내 | 지금 재고, 안전재고, 추천 발주, 추천 근거, 최근 30일 판매 | 주 버튼 하나 | 상품 상세의 버튼 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-6091) |
+| 품절 | 품절의 상세 | 주문번호, 공급처와 답한 시각, 발송 기한 | 주 버튼과 테두리 버튼 | 품절의 상세, 다른 공급처 고르기 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50191) |
+| 취소 차단, 공급처가 멈춤 | 취소 차단의 상세 | 주문번호, 공급처 답, 취소 처리 기한 | 주 버튼과 테두리 버튼 | 취소 차단의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50509) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50924) |
+| 취소 차단, 직접 출고 | 자체 출고 주문의 취소 요청 | 주문번호, 취소 처리 기한 | 같은 폭의 테두리 버튼 둘 | 자체 출고 주문의 취소 요청 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50756) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-51241) |
+| 취소 차단, 연결되지 않은 공급처 | 취소 차단의 상세 | 주문번호, 공급처, 연락처, 취소 처리 기한, 아래에 보낼 문구 | 주 버튼과 테두리 버튼 | 취소 차단의 상세, 위의 보낼 문구 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50800) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-51309) |
+| 반품 확인 | 반품 확인의 상세 | 주문번호, 반품 까닭, 확인 결과, 처리 기한 | 주 버튼과 테두리 버튼 | 반품 확인의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50844) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-51564) |
+| 공급처 없음 | 공급처 없음의 상세 | 비어 있는 것, 최근 30일 판매 | 주 버튼 하나 | 공급처 없음의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50880) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-53866) |
+| 연결 필요 | 연결 필요의 상세 | 판매 옵션 자리에 판매처 옵션, 이어서 기다리는 주문, 가장 이른 발송 기한 | 주 버튼 하나 | 연결 필요의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50916) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-54182) |
+| 송장 입력 | 송장 입력의 상세 | 주문번호, 발송 기한. 아래에 입력 칸 둘 | 주 버튼과 테두리 버튼 | 송장 입력의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50968) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-51896) |
+| 발주서 빈칸 | 발주서 빈칸의 상세 | 주문번호, 공급처, 발주 시각. 아래에 빠진 칸 | 주 버튼 하나 | 발주서 빈칸의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-51137) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-52557) |
+| 공급처 응답 없음 | 공급처 응답 없음의 상세 | 처리할 일, 공급처, 보낸 시각, 답을 기다린 시각, 연락처. 아래에 걸린 상품 | 주 버튼과 테두리 버튼 | 공급처 응답 없음의 상세, 여러 상품에 걸친 할 일의 상품 줄 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50616) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-52891) |
+| 상품과 무관한 할 일 | 줄마다 이름과 아래 글 | 없음 | 줄마다 테두리 버튼 하나 | 주문 수집 지연, 클레임 확인 지연, 위 둘이 안 됨 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1053-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-54486) |
+
+- 까닭 글이 바뀌는 때(발주 시각, 품목명, 상품 코드가 없음, 교환 확인, 발주하기 전에 온 취소, 상품이 연결되지 않은 주문의 취소와 반품)는 COPY를 따른다. 확정 화면은 없다
+- 판매처 연결의 할 일은 확정 화면에 없어 아직 정하지 않음
+- 취소 확인, 연결 확인, 거래처 상품 연결 끊김, 거래처 상품 바뀜, 재고 불일치, 재고 확인, 송장 확인, 송장 반영 확인의 상세는 확정 화면에 없어 아직 정하지 않음
+
+### 한 상품에 할 일이 여럿
+
+- 순서는 목록 줄의 배지와 같다. 첫 건을 펼치고 나머지는 한 줄씩 접는다. 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다
+- 상품명 아래의 까닭 글은 없애고 펼친 상자 안에 둔다. 처리할 일은 상자의 이름 줄이 말하므로 정보 줄에서 뺀다
+- 이름 줄: 왼쪽에 종류와 건수(`typography.item-strong`, `color.text.primary`), 바로 뒤에 `space.tight`를 두고 chevron(`size.icon.sm`), 오른쪽 끝에 기한(`typography.label`, `color.text.tertiary`)
+- 버튼은 휴대폰에서도 펼친 상자 안에 있다. 창 아래에 고정하지 않는다
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 상품명과 첫 상자 사이 | `space.group-detail` | `space.stack` |
+| 상자 | 네 쪽에 선, 모서리 `radius.control` | 같음 |
+| 상자의 안쪽 여백 | 위 `space.stack`, 좌우와 아래 `space.group-detail` | 위 4px, 좌우 `space.row-inner`, 아래 `space.box-inner` |
+| 이름 줄의 높이 | 36px | `size.control.touch-min` |
+| 상자 안의 이름 줄, 까닭 글, 정보 줄 사이 | `space.stack` | `space.related` |
+| 정보 줄과 버튼 사이 | `space.group` | `space.group` |
+| 접힌 줄 | 높이 52px, 아래에 선. 앞 줄이나 상자와 `space.tight` | 같음 |
+
+### 누른 뒤
+
+"지금 확인"
+
+| 언제 | 까닭 글 | 버튼 위의 알림 | 판매처에서 처리하기 | 지금 확인 버튼 | PC | 휴대폰 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 확인하는 중 | 그대로 | 없음 | 비활성 | 비활성 | [1068:50670](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50670) | 그림 없음 |
+| 아직 반영되지 않음 | 그대로 | 있음 | 누를 수 있음 | 비활성. 남은 초를 보임 | [1068:50714](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50714) | [1068:51137](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-51137) |
+| 확인하지 못함 | 그대로 | 있음 | 누를 수 있음 | 누를 수 있음. 다시 확인하기 | [1068:50769](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50769) | 그림 없음 |
+| 확인됨 | 결과 글로 바뀜 | 없음 | 없어짐 | 없어짐 | [1068:50824](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50824) | 그림 없음 |
+
+글은 COPY의 "지금 확인을 누른 뒤"와 "지금 확인으로 확인됨"이다. 품절에서는 판매처 화면을 연 뒤 "판매처에서 품절 취소하기"가 "지금 확인" 버튼으로 바뀌고, 상세를 다시 열면 처음 버튼으로 돌아간다.
+
+그 밖의 버튼
+
+- 문구 복사, 됨: 버튼의 글만 잠시 바뀌었다가 돌아온다. 폭과 색은 그대로다([1068:50851](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50851))
+- 문구 복사, 안 됨: 버튼 위에 알리는 글이 나오고 버튼은 그대로다([1068:50903](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50903)). 글은 COPY의 "문구 복사를 누른 뒤"
+- 직접 출고의 "이미 보냈어요": 같은 자리에 송장 입력과 같은 칸이 열린다. 까닭 글의 색은 그대로 급함이고, 버튼은 "송장 넣기"와 "돌아가기"가 된다([PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50618) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1068-50966))
+- 직접 출고의 "아직 안 보냈어요"를 누른 뒤는 확정 화면에 없어 아직 정하지 않음
+- 공급처를 정한 뒤: 처리한 뒤의 모양([1054:50720](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50720)). 송장, 발주서 빈칸, 응답 없음도 같은 모양에 COPY의 글을 쓴다
+
+### 상품과 무관한 할 일
+
+제목 아래에 할 일을 한 줄씩 둔다. 까닭 글, 정보 줄, 이름표가 없다. 줄에는 이름(`typography.item-strong`, `color.text.primary`), 아래 글(`typography.label`, `color.text.tertiary`), 테두리 버튼 하나가 있다.
+
+| 자리 | PC | 휴대폰 |
+| --- | --- | --- |
+| 제목 | `typography.title`, 아래 `space.stack`에 첫 줄 | 창의 머리 자리에 "닫기"와 나란히 |
+| 버튼의 자리 | 줄의 오른쪽 끝, 세로 가운데. 줄마다 폭이 같다 | 글 아래에 안쪽 폭을 모두 채움. 창 아래에 고정하지 않는다 |
+| 줄의 안쪽 여백 | 위아래 16px, 아래에 선 | 위 `space.stack`, 아래 16px. 줄 사이에만 선, 선과 다음 줄 사이 `space.stack` |
+| 이름과 아래 글 사이 | `space.tight` | `space.tight` |
+| 글과 버튼 사이 | 24px 이상 | `space.stack` |
+| 누른 동안 | 누른 버튼이 비활성이 되고 글이 바뀐다([1055:50358](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1055-50358)) | 그림 없음. PC와 같은 비활성 |
+| 안 됨 | 아래 글이 안 됐다는 글로, 버튼이 "연결 확인하기"로 바뀐다. 줄과 글의 색은 그대로다([1055:50373](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1055-50373)) | 확정 화면에 없어 아직 정하지 않음 |
+
+다시 읽기가 되면 그 줄이 없어진다.
+
+## 동작
+
+- "다른 공급처 고르기"를 누르면 고르는 자리가 다 보이도록 내용을 넘긴다. 다 들어가면 내용의 끝까지 넘기고, 더 길면 고르는 자리의 제목이 맨 위에 온다. 내용의 끝보다 더 넘기지 않는다
+- PC는 상세 칸 안에서 넘어간다. 휴대폰은 머리와 아래 버튼이 고정이고 가운데 내용만 넘어간다
+- 처리한 뒤의 모양은 다른 줄을 고르거나 홈을 떠날 때까지 남는다. 할 일은 목록과 숫자에서 바로 빠진다
+- 목록을 검색해도 열어 둔 상세는 그대로다
+- 걸린 상품이 다섯을 넘으면 나머지를 한 줄로 접는다. 펼친 뒤의 모양은 확정 화면에 없어 아직 정하지 않음. 상품마다 버튼을 두지 않는다
+- 공급처가 다섯 곳을 넘을 때의 접힌 줄은 확정 화면에 없어 모양은 아직 정하지 않음
+- 휴대폰의 창을 닫으면 보던 자리로 돌아가고 방금 본 줄이 고른 모습으로 남는다(결정표 B)
+- `layout.stack-below` 아래에서 휴대폰 배치를 쓴다
+
+## 접근성
+
+- 휴대폰의 버튼, "닫기", 입력 칸, 접힌 줄의 높이는 `size.control.touch-min` 이상이다. 반품 사진은 글자가 작으므로 정보 줄 전체를 누르는 자리로 한다
+- 까닭과 알림은 색만으로 알리지 않는다. 글이 늘 함께 있다. 입력 오류는 아이콘 없이 글로 알리므로 화면 읽기 도구가 칸과 그 글을 이어서 읽어야 한다
+- 남은 초는 화면 읽기 도구가 매초 읽지 않게 한다
+- 접힌 줄은 접혔는지 펼쳐졌는지를 화면 읽기 도구에 알린다
+- 글자 대비는 `color.status.urgent-fg`, `color.status.caution-fg`, `color.text.tertiary`, `color.text.link`의 대비 검사로 잰다
+- 휴대폰의 창을 열고 닫을 때의 키보드와 초점은 Radix Primitives의 동작을 쓴다(결정표 K). 처리한 뒤와 입력 오류가 난 뒤의 초점은 아직 정하지 않음
+
+## 올바른 예
+
+종류마다의 기본 화면은 위 "할 일 종류" 표에 있다.
+
+- PC, 공급처 고르는 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50413
+- PC, 아직 고르지 않음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50225
+- PC, 고름과 품목명 칸 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50294
+- PC, 기한을 넘기는 곳을 고름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50368
+- PC, 고를 곳 없음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50412
+- PC, 송장 채운 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-51021
+- PC, 송장 형식이 맞지 않음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-51075
+- PC, 지난번 택배사 없음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-51093
+- PC, 발주서 빈칸 채운 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-51182
+- PC, 응답 없음 상품 일곱 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1055-50231
+- PC, 할 일 셋 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1055-50287
+- PC, 긴 이름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1055-50335
+- 휴대폰 390, 공급처 고르는 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50537
+- 휴대폰 390, 공급처 고르는 중의 전체 내용 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50831
+- 휴대폰 390, 송장 형식이 맞지 않음 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-52230
+- 휴대폰 390, 할 일 셋 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-53228
+- 휴대폰 390, 긴 이름 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-53548
+
+## 잘못된 예
+
+- 아직 없음 — 쓰지 않는 때 절 참조
+
+## 바뀐 기록
+
+- 2026-12-25 첫 판. 오너가 확정한 할 일 상세에서 옮김(F-043)

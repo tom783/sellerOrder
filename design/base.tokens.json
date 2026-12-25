@@ -175,8 +175,8 @@
       },
       "outline-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
       "outline-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "PC의 \"발주 파일 받기\", \"전달함\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
-      "disabled-bg": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "못 누르는 버튼의 면. 모든 버튼에 하나이고 테두리는 없다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
-      "disabled-fg": { "$type": "color", "$value": "{primitive.color.gray-500}", "$description": "못 누르는 버튼의 글자. 모든 버튼에 하나. 못 누르는 글자는 대비 기준에서 빠지므로 검사 값을 두지 않는다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
+      "disabled-bg": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "못 누르는 버튼의 면. 모든 버튼에 하나이고 테두리는 없다. 오너 확정 2026-12-25(F-043)" },
+      "disabled-fg": { "$type": "color", "$value": "{primitive.color.gray-500}", "$description": "못 누르는 버튼의 글자. 모든 버튼에 하나. 못 누르는 글자는 대비 기준에서 빠지므로 검사 값을 두지 않는다. 오너 확정 2026-12-25(F-043)" }
     },
     "status": {
       "urgent-bg": { "$type": "color", "$value": "{primitive.color.red-50}", "$description": "급함(발송 마감, 품절, 취소 차단)의 면" },
