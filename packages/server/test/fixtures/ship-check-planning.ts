@@ -1,4 +1,4 @@
-// 발송 확인의 전이와 수용 사례. 기획 원본(planning/index.json, 기획 PR #328의 804803c1)의 글을 그대로 옮겼다.
+// 발송 확인의 전이와 수용 사례. 기획 원본(planning/index.json, 기획 PR #328의 804803c1, #330 병합 뒤 같음)의 글을 그대로 옮겼다.
 // 계약 시험은 기획 문서를 직접 읽지 않는다(CI의 계약 입력은 contracts 문서 셋). 기획의 이 글이 바뀌면 계약과 함께 고친다.
 import type { PlannedTransition } from "./marketplace-dispatch-planning.ts";
 export const shipCheckTransitions = new Map<string, PlannedTransition>(Object.entries({

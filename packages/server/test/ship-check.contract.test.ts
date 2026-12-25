@@ -43,17 +43,20 @@ const reason = (code: string, path = "/orderItemId") => ({ ...problem, errors: [
 
 // ── 계약의 판정 표를 푸는 참조 함수 ─────────────────────────────────────────────
 type Tracking = { trackingNumber: string; carrierCode: string | null };
-type Claim = { externalClaimId: string | null; kind: "RETURN" | "EXCHANGE"; rawState: string; dueAt?: string };
+type Claim = { externalClaimId: string | null; kind: "RETURN" | "EXCHANGE"; rawState: string; dueAt?: string; ended?: "withdrawn" | "rejected" | "completed" };
 type Answered = { trackings: Tracking[]; claims: Claim[] };
 type Seen = { replacement?: "none" | "ours" | "marketplace"; cancel?: "none" | "open" | "done"; dispatched?: boolean; ordered?: boolean; sending?: boolean; inReceivedFile?: boolean; tracking?: Tracking | null; claims?: Claim[]; answered?: Answered };
 type Rule = { when: Record<string, unknown>; result: string; reason?: S["ShipCheckStatus"]["reason"] };
 const rules = contract.judgement.rows as Rule[];
-const claimKey = contract.reask.claim.key as "externalClaimId";
+const claimKey = contract.reask.claim.key as "externalClaimId", reopenedAfter = contract.reask.claim.reopenedAfter as unknown[];
+/** 답한 반품·교환이 철회나 거부로 끝난 뒤 같은 번호가 다시 접수됐는지. 같은 철회나 거부를 다시 읽은 것은 아니다. */
+const reopened = (old: Claim, now: Claim) => reopenedAfter.includes(old.ended) && !reopenedAfter.includes(now.ended);
 const sameTracking = (left: Tracking, right: Tracking) => left.trackingNumber === right.trackingNumber && (left.carrierCode === right.carrierCode || left.carrierCode === null || right.carrierCode === null);
 function unanswered({ tracking, claims = [], answered = { trackings: [], claims: [] } }: Seen) {
   const loose = answered.claims.filter(claim => claim[claimKey] === null).map(claim => claim.kind);
   const newClaim = claims.some(claim => {
-    if (answered.claims.some(old => old[claimKey] !== null && old[claimKey] === claim[claimKey])) return false;
+    const old = answered.claims.findLast(item => item[claimKey] !== null && item[claimKey] === claim[claimKey]);
+    if (old) return reopened(old, claim);
     const index = loose.indexOf(claim.kind);
     if (index >= 0) loose.splice(index, 1);
     return index < 0;
@@ -125,6 +128,10 @@ describe("③ 다시 묻는 때", () => {
       ["택배사를 새로 앎", { tracking: mark("1"), answered: answeredWith(mark("1", null)) }, false], ["택배사를 모르게 됨", { tracking: mark("1", null), answered: answeredWith(mark("1")) }, false], ["송장이 없어짐", { tracking: null, answered: answeredWith(mark("1")) }, false],
       ["예전에 답한 송장이 돌아옴", { tracking: mark("1"), answered: { trackings: [mark("1"), mark("2")], claims: [] } }, false],
       ["같은 교환이 완료됨", { ...replacement, claims: [claim("c1", "COMPLETED_EXCHANGE")], answered: answeredWith(null, claim("c1")) }, false], ["같은 교환의 기한만 바뀜", { ...replacement, claims: [{ ...claim("c1"), dueAt: nextAt }], answered: answeredWith(null, claim("c1")) }, false],
+      ...(["withdrawn", "rejected"] as const).flatMap(ended => { const old = { ...claim("c1", "ENDED"), ended }; return [
+        [`${ended} 뒤 같은 번호가 다시 접수됨`, { ...replacement, claims: [claim("c1")], answered: answeredWith(null, old) }, true], [`${ended} 뒤 같은 번호가 바로 완료로 옴`, { ...replacement, claims: [{ ...claim("c1"), ended: "completed" }], answered: answeredWith(null, old) }, true],
+        [`${ended}를 다시 읽음`, { ...replacement, claims: [old], answered: answeredWith(null, old) }, false], [`답한 교환이 ${ended}로 끝남`, { ...replacement, claims: [old], answered: answeredWith(null, claim("c1")) }, false]] as [string, Seen, boolean][]; }),
+      ["처리완료 뒤 같은 번호가 옴", { ...replacement, claims: [claim("c1")], answered: answeredWith(null, { ...claim("c1"), ended: "completed" }) }, false],
       ["새 교환", { ...replacement, claims: [claim("c1"), claim("c2")], answered: answeredWith(null, claim("c1")) }, true], ["같은 교환에 송장이 생김", { ...replacement, tracking: mark("1"), claims: [claim("c1")], answered: answeredWith(null, claim("c1")) }, true],
       ["같은 교환과 답한 송장", { ...replacement, tracking: mark("1"), claims: [claim("c1")], answered: answeredWith(mark("1"), claim("c1")) }, false], ["같은 교환에서 송장이 바뀜", { ...replacement, tracking: mark("2"), claims: [claim("c1")], answered: answeredWith(mark("1"), claim("c1")) }, true],
       ["번호를 모른 채 답한 교환의 번호가 옴", { ...replacement, claims: [claim("c1")], answered: answeredWith(null, claim(null)) }, false], ["번호를 모른 채 답한 뒤 교환이 둘", { ...replacement, claims: [claim("c1"), claim("c2")], answered: answeredWith(null, claim(null)) }, true], ["번호를 모른 채 답한 것과 다른 종류", { ...replacement, claims: [claim("c1", "REQUESTED_RETURN", "RETURN")], answered: answeredWith(null, claim(null)) }, true],
@@ -355,7 +362,8 @@ describe("받은 파일의 물음 (TRN-ORD-70, TRN-RET-26)", () => {
   /** 받은 파일의 주문을 처음 맞는 하나에만 센다. held는 교환이 거부, 반품 전환, 철회로 끝난 우리 재발송이다. */
   const count = (orders: (Seen & { held?: boolean })[]) => {
     const counts: Counts = { canceled: 0, shipped: 0, heldReplacement: 0, shipCheck: 0 };
-    for (const item of orders) { const result = judge({ ...item, inReceivedFile: true }).result; const kind = result === "claim_hold" || result === "cancel_rules" ? "canceled" : result === "dispatched" ? "shipped" : item.held ? "heldReplacement" : result === "ask_received_file" ? "shipCheck" : null; if (kind) counts[kind]++; }
+    // 우리 재발송도 취소가 오면 취소로 센다(TRN-CAN-31). 멈춰야 할 재발송보다 먼저다.
+    for (const item of orders) { const result = judge({ ...item, inReceivedFile: true }).result; const kind = item.cancel && item.cancel !== "none" || result === "claim_hold" || result === "cancel_rules" ? "canceled" : result === "dispatched" ? "shipped" : item.held ? "heldReplacement" : result === "ask_received_file" ? "shipCheck" : null; if (kind) counts[kind]++; }
     return counts;
   };
   const batch = { id: "batch", revision: 1, supplierId: "supplier", supplierName: "공급처", scheduledAt: nextAt, state: "전달실패", channel: "manual", includedCount: 3, excludedCount: 0, lines: [], confirmationDueAt: null, deliveredAt: null, confirmedAt: null, lockedAt: null, expiresAt: null, previewFileId: null, deliveryEvidence: null, previewBatchRevision: null, deliveryPresentation: "file_delivery_required" };
@@ -369,6 +377,7 @@ describe("받은 파일의 물음 (TRN-ORD-70, TRN-RET-26)", () => {
     const mixed = count([plain, { ...sent, cancel: "open" }, { ...sent, dispatched: true }, held, sent, { replacement: "marketplace", claims: [claim("c1")] }]);
     expect(mixed).toEqual({ canceled: 1, shipped: 1, heldReplacement: 1, shipCheck: 2 });
     expect(question(mixed)).toBe("받은 파일에 취소된 주문 1건, 이미 발송된 주문 1건, 멈춰야 할 재발송 1건, 이미 보냈는지 확인할 주문 2건이 있어요. 파일을 이미 전했나요?");
+    expect(count([{ ...held, cancel: "open" }, held])).toEqual({ canceled: 1, shipped: 0, heldReplacement: 1, shipCheck: 0 });
     expect(question(count([plain, plain, sent]))).toBe("받은 파일에 이미 보냈는지 확인할 주문 1건이 있어요. 파일을 이미 전했나요?");
     accept("Batch", [["넷이 섞임", asking(mixed)], ...kinds.map(kind => [`${kind}만`, asking({ [kind]: 1 })] as Example), ["없음", asking({})]]);
     for (const kind of kinds.slice(1)) reject("Batch", [[`${kind} 있는데 묻지 않음`, asking({ [kind]: 1 }, { requiresDecision: false })], [`${kind} 묻는 중 전달함`, asking({ [kind]: 1 }, { canMarkDelivered: true })], [`${kind} 파일 없음`, asking({ [kind]: 1 }, { currentFileId: null })], [`${kind} null`, asking({ canceled: 1 }, { [fields[kind]]: null })]]);
@@ -518,7 +527,7 @@ describe("⑦ 겹침과 켜는 순서", () => {
     }
     for (const field of ["heldReplacementOrderCount", "shipCheckOrderCount", "removedByAnswer"]) { expect(schemas.Batch.properties.manualHandoff.required).not.toContain(field); expect(section).toContain(field); }
     expect(contract.enableOrder).toEqual(["contract", "storage", "web", "server_read", "server_actions", "collect"]);
-    for (const text of ["맡을 작업 없음", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "R438", "TRN-ORD-66~70"]) expect(section).toContain(text);
+    for (const text of ["맡을 작업 없음", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "#330", "R438", "R444", "TRN-ORD-66~70"]) expect(section).toContain(text);
     for (const text of [section, JSON.stringify(contract), JSON.stringify(handoff)]) expect(text).not.toMatch(/기획 답 대기|이 계약에 아직 없다/);
     expect(shippedSection).not.toMatch(/고를 값이 없다|이 계약에 없다|이 계약에 아직 없다/);
   });

@@ -41995,7 +41995,7 @@ x-marketplace-dispatched-contract:
 
 x-ship-check-contract:
   task: T277-276
-  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, R438]
+  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, R438, R444]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   taskKind: ship_check
   processingAction: ship_check
@@ -42035,7 +42035,7 @@ x-ship-check-contract:
   reask:
     rule: 지금 송장이나 반품·교환 가운데 하나라도 답한 적이 없으면 다시 묻는다. 답한 것은 그 주문에 쌓아 두고 모두와 견준다.
     tracking: {same: 송장번호가 같고 택배사가 같거나 한쪽을 모름, disappeared: 다시 묻지 않는다, returned: 답한 적이 있는 송장이 다시 오면 묻지 않는다}
-    claim: {key: externalClaimId, ignores: [rawState, occurredAt, dueAt], unknownKey: ID를 모른 채 답했으면 그 뒤 처음 온 같은 종류의 ID 하나를 그 반품·교환으로 본다}
+    claim: {key: externalClaimId, ignores: [rawState, occurredAt, dueAt], reopenedAfter: [withdrawn, rejected], reopened: 바로 앞의 것이 철회나 거부로 끝났고 같은 ID가 접수·처리 중·완료로 다시 오면 새 반품·교환이라 다시 묻는다(R444). 같은 철회나 거부를 다시 읽은 것과 처리완료로 끝난 뒤에 온 같은 ID는 새것이 아니다, unknownKey: ID를 모른 채 답했으면 그 뒤 처음 온 같은 종류의 ID 하나를 그 반품·교환으로 본다}
     marketplaceState: 판매처 상태만 바뀌면 묻지 않는다. 발송된 상태로 바뀌면 끝낸다.
   recipient:
     appliesTo: {when: 판정이 continue이고 발주하기 전이며 받는 사람 정보를 모름, linked: true}
