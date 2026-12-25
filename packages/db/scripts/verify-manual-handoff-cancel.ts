@@ -7,7 +7,7 @@ import { templateContext } from "./supplier-template-test.ts";
 
 // T277-157 묻는 중, 다시 보내기, 보내는 중의 취소, 취소로 끝나는 차수, 취소 거부 확정(DB.md §23.3·§23.5). 격리 PG17 전용.
 const t = await h.bench("handoffcancel"), { root, app, make, run, deny, state, count, ok } = t;
-// 글은 같고 거부하는 함수가 셋이다. 아직 보내지 않은 주문의 묻기는 so_cancel_fulfillment_guard가, 다시 보내는 중의 저장은 so_send_result_guard가 쓰는 순간에 먼저 거부한다(DB.md §30).
+// 글은 같고 거부하는 함수가 셋이다. 아직 보내지 않은 주문의 묻기는 so_cancel_fulfillment_guard가, 다시 보내는 중의 저장은 so_send_result_guard가 쓰는 순간에 먼저 거부한다(DB.md §31).
 const by = "so_handoff_event_guard", unanswered = { by, message: "답하기 전에는 취소를 진행할 수 없음" }, unasked = { ...unanswered, by: "so_cancel_fulfillment_guard" }, waiting = { ...unanswered, by: "so_send_result_guard" }, resend = { by, message: "답하기 전에는 다시 보낼 수 없음" };
 const go = (x: h.Batch, ...names: [string, string, Parameters<typeof h.move>[4]?][]) => run(x, async db => { for (const [name, key, more] of names) await h.move(db, x.seller, name, key, more); });
 const asked = async (n = 2, o?: Parameters<typeof make>[1]) => { const x = await make(n, o); await run(x, db => h.download(db, x)); const c = await run(x, db => h.detect(db, x, x.items[0]!.item)); return { x, c, run0: x.items[0]!.run, item: x.items[0]!.item }; };

@@ -4,7 +4,7 @@ name: 할 일 상세
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157
-tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, typography.item-regular, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, radius.control, space.button-inner, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
+tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, typography.item-regular, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, space.button-inner, radius.control, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, color.bg.row-hover, color.action.quiet-bg-hover, border.color.field-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.bg.row-pressed, color.action.quiet-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
 states: [기본, 고르는 중, 입력 전, 입력함, 입력 오류, 누른 동안, 알림, 처리한 뒤, 할 일 여럿, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -20,7 +20,7 @@ owner: 웹디자이너
 
 ## 쓰는 때
 
-- 홈의 할 일 목록에서 상품 줄이나 공급처 응답 없음 줄을 눌렀을 때. PC는 오른쪽 상세 자리, 휴대폰은 아래에서 올라오는 창
+- 홈의 할 일 목록에서 상품 줄, 공급처 응답 없음 줄, 발주 시각이 없어 기다리는 주문 줄을 눌렀을 때. PC는 오른쪽 상세 자리, 휴대폰은 아래에서 올라오는 창
 - 홈에서 상품과 무관한 할 일을 눌렀을 때. 자리는 같다
 
 ## 쓰지 않는 때
@@ -160,9 +160,9 @@ owner: 웹디자이너
 | 알림 | 누른 결과가 끝나지 않았을 때 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 아이콘은 circle-alert다. 아래 "누른 뒤" |
 | 처리한 뒤 | 까닭 자리에 circle-check와 결과 글을 둔다. 처리할 일 줄, 끝난 일의 공급처 줄, 버튼이 없어진다. 확인된 취소는 기한 줄도 없어진다 |
 | 할 일 여럿 | 급한 하나를 상자로 펼치고 나머지는 접힌 줄이다. 아래 "한 상품에 할 일이 여럿" |
-| 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 고르는 줄, 입력 칸, 접힌 줄은 아직 정하지 않음 |
-| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
-| 누름 | 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`(가정, 오너 확인 전). 고르는 줄, 입력 칸, 접힌 줄은 아직 정하지 않음 |
+| 가리킴 | 면: 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`, 고르는 줄과 접힌 줄과 이름 줄 `color.bg.row-hover`, 글자 버튼 `color.action.quiet-bg-hover`. 입력 칸은 면은 그대로이고 테두리만 `border.color.field-hover`다. 고른 줄은 그대로다(F-051) |
+| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(F-051) |
+| 누름 | 면: 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`, 고르는 줄과 접힌 줄과 이름 줄 `color.bg.row-pressed`, 글자 버튼 `color.action.quiet-bg-pressed`. 입력 칸은 가리킴과 같다. 고른 줄은 그대로다(F-051) |
 | 비활성 | 면 `color.action.disabled-bg`, 글자 `color.action.disabled-fg`, 테두리 없음. 필요한 칸을 채우기 전, 확인하는 동안, 다시 확인할 수 있을 때까지 쓴다 |
 
 ### 할 일 종류
@@ -200,7 +200,7 @@ owner: 웹디자이너
 - 송장 확인의 겹친 주문: 판매처에 이미 올라간 주문번호 아래에만 안내 한 줄을 둔다. 주문번호가 여럿이면 그 번호 아래에만 둔다. 까닭 글은 그대로다. 글은 COPY의 "송장 확인의 상세"
 - 까닭 글이 바뀌는 때(발주 시각, 품목명, 상품 코드가 없음, 교환 확인, 발주하기 전에 온 취소, 상품이 연결되지 않은 주문의 취소와 반품)는 COPY를 따른다. 확정 화면은 없다
 - 판매처 연결의 할 일은 확정 화면에 없어 아직 정하지 않음
-- 아래 일곱은 글과 줄만 다르고 모양은 위의 종류와 같아 그림을 따로 두지 않는다. 정보 줄은 SERVICE_SPEC의 "할 일의 상세" 표를, 글과 버튼 이름은 COPY의 묶음을 따른다. 버튼이 둘이면 앞의 것이 주 버튼이다
+- 아래 여덟은 글과 줄만 다르고 모양은 위의 종류와 같아 그림을 따로 두지 않는다. 정보 줄은 SERVICE_SPEC의 "할 일의 상세" 표를, 글과 버튼 이름은 COPY의 묶음을 따른다. 버튼이 둘이면 앞의 것이 주 버튼이다
 
 | 그림이 없는 종류 | COPY의 묶음 | 모양이 같은 종류 |
 | --- | --- | --- |
@@ -211,7 +211,9 @@ owner: 웹디자이너
 | 반품 확인이나 교환 확인, 회수 지연 | 회수 지연의 상세 | 취소 확인, 클레임 확인 필요 |
 | 반품 확인이나 교환 확인, 돌려보내기 | 돌려보내기의 상세 | 취소 확인, 취소된 주문 출고 |
 | 교환 확인, 클레임 확인 필요. 재발송을 보내기 전 | 클레임 확인 필요의 상세 | 취소 확인, 클레임 확인 필요 |
+| 발주 시각이 없어 기다리는 주문 | 발주 시각이 없어 기다림 | 공급처 응답 없음. 다른 점은 아래 |
 
+- 발주 시각이 없어 기다리는 주문: 제목은 공급처 이름이다. 처리할 일 줄과 공급처 줄을 두지 않고 정보 줄은 가장 이른 발송 기한 하나다. 모르면 숨긴다. 까닭 글의 아이콘은 package다. 아래에 걸린 상품을 둔다. "발주 시각 정하기"가 주 버튼, "지금 발주"가 테두리 버튼이다. "발주 시각 정하기"를 누르면 그 공급처의 [발주 시각과 쉬는 날](dispatch-schedule.md)로 간다
 - 연결된 내 상품이 삭제된 연결 확인은 연결 필요와 같은 모양이다. 버튼은 주 버튼 하나이고 판매 금액은 비운다. 연결됐던 상품 줄을 포함한 정보 줄과 글은 SERVICE_SPEC의 "연결 확인의 버튼"과 COPY의 "연결 확인의 상세"를 따른다
 - 돌려보내기에서 받는 사람 정보가 가려진 뒤에는 "돌려보냈어요" 버튼 위에 알리는 글을 둔다. 모양은 위 "까닭 글과 배지"의 버튼 위의 알리는 글과 같고, 길면 줄을 바꾸고 아이콘은 첫 줄에 맞춘다. 까닭 글은 그대로다. 누른 결과를 알리는 글이 함께 있으면 이 글이 위, 누른 결과가 아래이고 사이는 `space.related`다. 그림은 없다. 글은 COPY의 "돌려보내기의 상세"
 
@@ -323,6 +325,7 @@ owner: 웹디자이너
 
 ## 바뀐 기록
 
+- 2026-12-25 가리킴, 누름, 초점의 색을 확정으로 바꾸고 줄, 입력 칸, 글자 버튼의 색을 적음(F-051). 그림이 없는 종류에 발주 시각이 없어 기다리는 주문을 더함
 - 2026-12-25 송장 확인의 겹친 주문에 안내 한 줄을 더함(F-050). 돌려보내기에서 받는 사람 정보가 가려진 뒤의 알리는 글을 적음. 휴대폰의 창 규칙은 발주 요약 한 곳에만 둠
 - 2026-12-25 오너가 확정한 나머지 할 일을 더함. 전과 지금, 짧은 숫자 칸, 묻는 두 버튼의 규칙을 적고 휴대폰의 택배사와 송장번호를 나란히 놓음(F-047)
 - 2026-12-25 첫 판. 오너가 확정한 할 일 상세에서 옮김(F-043)

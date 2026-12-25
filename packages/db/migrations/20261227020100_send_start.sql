@@ -3,7 +3,7 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
--- T277-256(R403, R413): 보낼 수 없는 주문의 줄을 실은 채 보내기를 시작하지 못한다. 공급처는 받는데 우리는 보류나 취소로 남는 모습을 막는다. 의미는 DB.md §30.4.
+-- T277-256(R403, R413): 보낼 수 없는 주문의 줄을 실은 채 보내기를 시작하지 못한다. 공급처는 받는데 우리는 보류나 취소로 남는 모습을 막는다. 의미는 DB.md §31.4.
 CREATE FUNCTION public.so_send_start_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE going uuid[]; fixed boolean; bad record; BEGIN

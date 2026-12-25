@@ -1,41 +1,41 @@
 "use client";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { z } from "zod";
 import type { IndexPage } from "../api.ts";
 import { homeMetrics, unreadMetrics, type HomeSummary, type homeDispatchPageSchema } from "../home-api.ts";
 import type { ReadState } from "../use-api-read.ts";
-import { useHomeFilter } from "./filter-state.ts";
 import { useHomeSelection } from "./selection-state.tsx";
 
+export { useStacked } from "./use-stacked.ts";
+
 export type DispatchPage = z.infer<typeof homeDispatchPageSchema>;
-type Place = { home: boolean; homeFilter: string | null; productId: string | null; unrelated: boolean };
 /** confirmed와 seen은 마지막으로 읽은 요약과 목록, nothing은 발주 요약에서 읽은 줄이 하나도 없던 홈 기준이다. */
-type State = { batchId: string | null; open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
-const empty: State = { batchId: null, open: {}, confirmed: null, seen: null, nothing: null };
-type Store = State & { selectBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
+type State = { open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
+const empty: State = { open: {}, confirmed: null, seen: null, nothing: null };
+type Store = State & { unfold: () => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
 const DispatchContext = createContext<Store | null>(null);
 
-/** 발주 요약의 화면 상태(T277-232). 상품이나 다른 칸을 보고 와도 남고 홈을 떠나면 처음으로 돌아간다. */
+/** 고른 발주서와 그것이 든 묶음은 저절로 펴져 있다. 직접 접었던 것을 잊어 다시 펴지게 한다. */
+const unfolded = (open: State["open"]) => Object.fromEntries(Object.entries(open).filter(([, value]) => value));
+/** 발주 요약의 화면 상태(T277-232). 상품이나 다른 칸을 보고 와도 남고 홈을 떠나면 처음으로 돌아간다. 고른 발주서는 selection-state가 주소에서 읽는다. */
 export function DispatchStateProvider({ children }: { children: ReactNode }) {
-  const home = usePathname() === "/", productId = useSearchParams().get("product");
-  const { homeFilter } = useHomeFilter();
-  const { unrelated, clearUnrelated } = useHomeSelection();
-  const [place, setPlace] = useState<Place>({ home, homeFilter, productId, unrelated });
+  const home = usePathname() === "/", { batchId } = useHomeSelection();
+  const [place, setPlace] = useState<{ home: boolean; batchId: string | null }>({ home, batchId: null });
   const [state, setState] = useState(empty);
   const returning = useRef(false);
-  if (place.home !== home || place.homeFilter !== homeFilter || place.productId !== productId || place.unrelated !== unrelated) {
-    setPlace({ home, homeFilter, productId, unrelated });
-    // 다른 칸·다른 상품·상품과 무관한 할 일을 고르면 목록에서 고른 발주서를 푼다.
+  if (place.home !== home || place.batchId !== batchId) {
+    setPlace({ home, batchId });
     if (!home) setState(empty);
-    else if (place.homeFilter !== homeFilter || productId && place.productId !== productId || unrelated && !place.unrelated) setState(value => ({ ...value, batchId: null }));
+    else if (batchId !== null) setState(value => ({ ...value, open: unfolded(value.open) }));
   }
   const setOpen = useCallback((key: string, open: boolean) => setState(value => ({ ...value, open: { ...value.open, [key]: open } })), []);
   const confirm = useCallback((page: DispatchPage) => setState(value => value.confirmed === page ? value : { ...value, confirmed: page }), []);
   const remember = useCallback((query: string, page: IndexPage) => setState(value => value.seen?.page === page && value.seen.query === query ? value : { ...value, seen: { query, page } }), []);
   const foundNothing = useCallback((snapshot: string) => setState(value => value.nothing === snapshot ? value : { ...value, nothing: snapshot }), []);
-  const selectBatch = (id: string) => { clearUnrelated(); setState(value => ({ ...value, batchId: id, open: { ...value.open, [id]: true } })); };
-  return <DispatchContext.Provider value={{ ...state, selectBatch, setOpen, confirm, remember, foundNothing, returning }}>{children}</DispatchContext.Provider>;
+  /** 이미 고른 발주서를 접은 뒤 목록에서 다시 눌러도 펴진다. */
+  const unfold = useCallback(() => setState(value => ({ ...value, open: unfolded(value.open) })), []);
+  return <DispatchContext.Provider value={{ ...state, unfold, setOpen, confirm, remember, foundNothing, returning }}>{children}</DispatchContext.Provider>;
 }
 export function useDispatchState() {
   const context = useContext(DispatchContext);
@@ -57,9 +57,3 @@ export function pendingCheck(home: ReadState<HomeSummary>): "checking" | "failed
 const watchOnline = (notify: () => void) => { for (const name of ["online", "offline"]) window.addEventListener(name, notify); return () => { for (const name of ["online", "offline"]) window.removeEventListener(name, notify); }; };
 /** 기기의 인터넷이 끊긴 것을 아는지. */
 export const useOffline = () => useSyncExternalStore(watchOnline, () => !navigator.onLine, () => false);
-
-// 한 칸으로 쌓는 폭은 CSS의 @media와 같은 토큰에서 읽는다.
-const stacked = () => window.matchMedia(`(width < ${getComputedStyle(document.documentElement).getPropertyValue("--layout-stack-below").trim()})`);
-const subscribe = (notify: () => void) => { const query = stacked(); query.addEventListener("change", notify); return () => query.removeEventListener("change", notify); };
-/** 요약과 목록을 한 칸으로 쌓는 폭인지. 요약의 자리가 폭에 따라 달라 한 곳에만 그리려고 쓴다. */
-export const useStacked = () => useSyncExternalStore(subscribe, () => stacked().matches, () => false);

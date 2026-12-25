@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { homeTaskPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
+import { homeSummarySchema, homeTaskPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 import { known, uncollected } from "./fixtures/work-read.ts";
 import { nextDispatch as calculateNext, earliestNewGap, type Calendar } from "../src/dispatch-calendar.ts";
 import { summary, partialSummary } from "./fixtures/home-filter.ts";
@@ -84,12 +84,13 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchDeadline", { precision: "datetime", date: "2026-12-25", at: "2026-12-25T03:00:00Z" });
     check("DispatchDeadline", { precision: "date", date: "2026-12-25", at: "2026-12-25T03:00:00Z" }, false);
   });
-  it("미지원 공급처 대상은 숨기고 이미 지원하는 보낼 발주 줄은 유지한다", () => {
+  it("공급처 대상과 보낼 발주 줄을 함께 읽고 모르는 종류의 줄만 숨긴다", () => {
     const task = { id: "missing", processingAction: "dispatch_time_missing", taskKind: "dispatch_time_missing", target: { kind: "supplier", id: "supplier-1", salesSourceId: null, listingIdentity: null }, category: "발주·상품", group: "connection_inventory", urgent: false, relation: "product", products: [{ productId: "p1", productName: "사과", salesOptionId: null, optionName: null }], state: "열림", dueAt: null, reason: "발주 시각 없음", affectedCount: 2, actions: ["발주 시각 정하기", "지금 발주"] };
     check("HomeTask", task);
     const page = { items: [task], nextCursor: null, hasMore: false, asOf, snapshot: "snapshot", filter: "all", scope: "all", category: null, coverage: "complete", total: known(1) };
     check("HomeTaskPage", page);
-    expect(homeTaskPageSchema.parse(page).items[0]!.unsupported).toBe(true);
+    expect(homeTaskPageSchema.parse(page).items[0]!.unsupported).toBe(false);
+    expect(homeTaskPageSchema.parse({ ...page, total: known(2), items: [task, { ...task, id: "later", taskKind: "later_kind" }] }).items.map(row => row.unsupported)).toEqual([false, true]);
     const dispatchTask = { ...task, id: "pending", processingAction: "send", target: { ...task.target, kind: "batch", id: "batch-1" }, group: "pending_dispatch" };
     delete (dispatchTask as { taskKind?: string }).taskKind;
     check("HomeTask", dispatchTask);
@@ -170,18 +171,25 @@ describe("발주 일정 공개 계약", () => {
     expect(policy.actualCount).toBe("recomputed_on_save");
   });
   it("R325 전체와 남은 할 일의 모집단을 나누고 미확인에서는 둘 다 미확인으로 준다", () => {
-    const all = { product: known(200), dispatch: known(50), connection: known(5) };
+    const all = { product: known(187), dispatch: known(63), connection: known(5) };
     const remaining = { product: known(100), dispatch: known(26), connection: known(2) };
     const complete = { ...summary, todoBreakdown: all, remainingTodoBreakdown: remaining };
     check("HomeSummary", complete);
     expect(Object.values(all).reduce((sum, row) => sum + row.value!, 0)).toBe(summary.urgent.value! + summary.remainingTodos.value!);
     expect(Object.values(remaining).reduce((sum, row) => sum + row.value!, 0)).toBe(summary.remainingTodos.value);
+    // 둘 다 확인됐으면 발주 할 일과 보낼 발주의 수가 같다. 명세로는 견줄 수 없어 웹 파서로 확인한다.
+    expect(all.dispatch.value).toBe(summary.pendingDispatch.pendingBatchCount);
+    expect(homeSummarySchema.safeParse(complete).success).toBe(true);
+    expect(homeSummarySchema.safeParse({ ...complete, todoBreakdown: { ...all, product: known(200), dispatch: known(50) } }).success).toBe(false);
+    const unseen = { ...summary.pendingDispatch, state: "uncollected", asOf: null, pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null };
+    expect(homeSummarySchema.safeParse({ ...complete, dispatchCoverage: "partial", pendingDispatch: unseen, todoBreakdown: { ...all, product: known(200), dispatch: known(50) } }).success).toBe(true);
     check("HomeSummary", { ...summary, todoBreakdown: all }, false);
     const unknown = { product: uncollected, dispatch: uncollected, connection: uncollected };
     check("HomeSummary", { ...partialSummary, todoBreakdown: unknown, remainingTodoBreakdown: unknown });
     check("HomeSummary", { ...partialSummary, todoBreakdown: all, remainingTodoBreakdown: unknown }, false);
     check("HomeSummary", { ...partialSummary, todoBreakdown: unknown, remainingTodoBreakdown: remaining }, false);
     const text = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
+    expect(text).toContain("둘 다 확인됐으면 `todoBreakdown.dispatch`와 `pendingDispatch.pendingBatchCount`가 같다");
     expect(text).toContain("송장과 클레임은 상품에 센다");
     expect(text).toContain("먼저 확인할 일에는 분류별 수를 추가하지 않는다");
   });

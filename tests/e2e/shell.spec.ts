@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { dashboard, homeSummary, fixtureApi, problem, productPage, products } from "./fixtures.ts";
+import { dashboard, homeSummary, fixtureApi, problem, productPage, products, taskRows } from "./fixtures.ts";
 
 async function capture(page: Page, name: string) {
   if (!process.env.E2E_CAPTURE_DIR) return;
@@ -73,7 +73,10 @@ test("요약 건수는 실제 텍스트·Pretendard 700·20/28이고 고른 칸�
   await capture(page, "home-desktop-bottom.png");
 });
 
-test("홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다", async ({ page }) => {
+test("할 일이 하나도 없으면 홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다", async ({ page }) => {
+  const none = { ...homeSummary.unrelatedUrgent, value: 0 };
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, unrelatedUrgent: none, unrelatedRemaining: none } }));
+  await page.route("**/v1/home/tasks?*view=rows*", route => route.fulfill({ json: { ...taskRows(new URL(route.request().url()).searchParams), items: [], total: none, groupCounts: {} } }));
   await page.goto("/");
   const status = page.getByRole("region", { name: "판매처 상태" });
   await expect(status).toContainText("토스쇼핑 시험 연결");

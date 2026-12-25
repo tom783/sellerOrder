@@ -4,7 +4,7 @@ import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { refused, sender, words } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
 
-// T277-256 보내기의 시작과 결과를 적는 저장이 취소를 진행하는 저장과 겹칠 때(DB.md §30.5). 먼저 commit하는 쪽과 격리 수준을 바꾼다. 격리 PG17 전용.
+// T277-256 보내기의 시작과 결과를 적는 저장이 취소를 진행하는 저장과 겹칠 때(DB.md §31.5). 먼저 commit하는 쪽과 격리 수준을 바꾼다. 격리 PG17 전용.
 const e = await environment("sendrace");
 try {
   await e.migrate(); const db = await e.client(), one = await e.client("sellerorder_app"), two = await e.client("sellerorder_app");

@@ -959,6 +959,20 @@ END $$;
 
 
 --
+-- Name: so_claim_created_at_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_claim_created_at_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='UPDATE' THEN RAISE EXCEPTION '클레임을 처음 저장한 시각 변경 금지' USING ERRCODE='23514'; END IF;
+ IF current_user='sellerorder_app' THEN NEW.created_at:=clock_timestamp(); END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: so_claim_round_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -999,6 +1013,8 @@ CREATE FUNCTION public.so_cleanup_read_snapshots(p_limit integer) RETURNS intege
 DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; BEGIN
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 1000 OR public.so_seller_id() IS NULL THEN RAISE EXCEPTION '읽기 snapshot 정리 seller/제한 필요' USING ERRCODE='22023'; END IF;
  FOR r IN SELECT id FROM public.read_snapshots WHERE seller_id=public.so_seller_id() AND expires_at<=t AND payload_purged_at IS NULL ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT p_limit LOOP
+  -- 빠진 주문은 할 일과 상품을 가리킨다. 둘보다 먼저 지운다.
+  DELETE FROM public.read_snapshot_excluded_orders WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_dispatches WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_tasks WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   DELETE FROM public.read_snapshot_product_list_items WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
@@ -1007,7 +1023,7 @@ DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; 
   DELETE FROM public.read_snapshot_coverage WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshot_tokens SET after_position=NULL WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshots SET payload_purged_at=t,actor_user_id=NULL,visibility_digest=NULL,work_from=NULL,work_to=NULL,
-   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL
+   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL,excluded_order_count=NULL
    WHERE seller_id=public.so_seller_id() AND id=r.id;
   n:=n+1;
  END LOOP;
@@ -3710,6 +3726,23 @@ END $_$;
 
 
 --
+-- Name: so_read_order_listing(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_order_listing(p_seller uuid, p_item uuid, OUT product_ids uuid[], OUT own_product_id uuid, OUT source_id uuid, OUT external_product_id text, OUT product_name text, OUT option_name text) RETURNS record
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ DECLARE listing uuid; own uuid; BEGIN
+ SELECT i.listing_id,i.sale_option_id,i.sales_source_id,l.external_product_id,coalesce(l.product_name_raw,i.name_snapshot),coalesce(l.option_text_raw,i.option_snapshot)
+  INTO listing,own,source_id,external_product_id,product_name,option_name
+  FROM public.order_items i LEFT JOIN public.sales_listings l ON l.seller_id=i.seller_id AND l.id=i.listing_id WHERE i.seller_id=p_seller AND i.id=p_item;
+ IF own IS NOT NULL THEN SELECT o.product_id INTO own_product_id FROM public.sale_options o WHERE o.seller_id=p_seller AND o.id=own; END IF;
+ IF listing IS NULL THEN product_ids:=array_remove(ARRAY[own_product_id],NULL);
+ ELSE product_ids:=ARRAY(SELECT o.product_id FROM public.mapping_rules r JOIN public.sale_options o ON o.seller_id=r.seller_id AND o.id=r.sale_option_id WHERE r.seller_id=p_seller AND r.listing_id=listing AND r.retired_at IS NULL); END IF;
+END $$;
+
+
+--
 -- Name: so_read_revenue_valid(jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3767,6 +3800,83 @@ CREATE FUNCTION public.so_read_snapshot_complete() RETURNS trigger
   END IF;
   IF NEW.connection_row_count IS DISTINCT FROM n THEN RAISE EXCEPTION '생성 뒤 SCR-05 요약 집합 변경 금지' USING ERRCODE='23514'; END IF;
  END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_read_snapshot_excluded_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_excluded_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+DECLARE s public.read_snapshots; o record; today date; planned timestamptz; BEGIN
+ IF TG_OP='UPDATE' THEN RAISE EXCEPTION '읽기 snapshot 변경 금지' USING ERRCODE='23514'; END IF;
+ IF NEW.seller_id IS DISTINCT FROM public.so_seller_id() THEN RAISE EXCEPTION '현재 seller snapshot 필요' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION '같은 seller snapshot 필요' USING ERRCODE='23503'; END IF;
+ IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
+ IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
+ IF s.build_xid<>pg_current_xact_id() THEN RAISE EXCEPTION 'snapshot 자식의 늦은 추가 금지' USING ERRCODE='23514'; END IF;
+ IF s.excluded_order_count IS NULL THEN RAISE EXCEPTION '빠진 주문을 모두 확인한 홈 snapshot 필요' USING ERRCODE='23514'; END IF;
+ -- "오늘"은 지금이 아니라 이 snapshot의 as_of가 속한 한국 날짜다. 자정을 넘겨 만들어도 한 날짜로 본다.
+ today:=(s.as_of AT TIME ZONE 'Asia/Seoul')::date;
+ IF NEW.ended_confirmed_at IS NOT NULL AND (NEW.ended_confirmed_at AT TIME ZONE 'Asia/Seoul')::date<>today THEN RAISE EXCEPTION '오늘 끝난 것을 확인한 주문 필요' USING ERRCODE='23514'; END IF;
+ IF NEW.batch_id IS NOT NULL THEN
+  SELECT b.scheduled_at INTO planned FROM public.purchase_orders b WHERE b.seller_id=NEW.seller_id AND b.id=NEW.batch_id
+   AND (EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=b.seller_id AND e.batch_id=b.id AND e.order_item_id=NEW.order_item_id)
+    OR EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=b.seller_id AND l.batch_id=b.id AND l.order_item_id=NEW.order_item_id));
+  IF NOT FOUND THEN RAISE EXCEPTION '이 주문이 들었던 차수 필요' USING ERRCODE='23514'; END IF;
+  NEW.scheduled_at:=coalesce(NEW.scheduled_at,planned);
+  IF NEW.scheduled_at<>planned THEN RAISE EXCEPTION '빠진 차수의 예정 시각 불일치' USING ERRCODE='23514'; END IF;
+  IF (NEW.scheduled_at AT TIME ZONE 'Asia/Seoul')::date>today THEN RAISE EXCEPTION '내일 이후 차수에서 빠진 주문 저장 금지' USING ERRCODE='23514'; END IF;
+ END IF;
+ -- 칸 이름만 둔다. NULL은 겹친 이름과 함께 셈에서 드러난다. 순서는 서버가 넣은 칸의 위치 순서 그대로다.
+ IF NEW.missing_columns IS NOT NULL AND (cardinality(NEW.missing_columns)=0 OR array_ndims(NEW.missing_columns)<>1
+   OR EXISTS(SELECT 1 FROM unnest(NEW.missing_columns) n WHERE n ~ '^[[:space:]\u00a0\u2000-\u200b\u3000\ufeff]*$')
+   OR cardinality(NEW.missing_columns)<>(SELECT count(DISTINCT n) FROM unnest(NEW.missing_columns) n)) THEN RAISE EXCEPTION '빠진 칸 이름 위반' USING ERRCODE='23514'; END IF;
+ SELECT * INTO o FROM public.so_read_order_listing(NEW.seller_id,NEW.order_item_id);
+ IF o.source_id IS NULL THEN RAISE EXCEPTION '빠진 상품주문 없음' USING ERRCODE='23503'; END IF;
+ -- 연결을 바꾸거나 끊어도 끝난 주문과 이미 나갔을 수 있는 주문의 옵션은 그대로다. 실제로 나갈 물건은 주문의 옵션이 정하므로 그 상품도 받는다.
+ -- 옵션이 없는데 줄은 뒤에 연결된 주문은 끝났거나 보류된 네 까닭에만 있다. 그때만 연결이 있어도 상품을 모르는 채로 받는다.
+ IF NEW.product_id IS NULL THEN
+  IF cardinality(o.product_ids)>0 AND NOT (o.own_product_id IS NULL AND NEW.reason IN ('marketplace_canceled','marketplace_shipped','cancel_requested','exchange_check')) THEN RAISE EXCEPTION '연결된 주문의 상품 필요' USING ERRCODE='23514'; END IF;
+  NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
+ ELSE
+  IF NOT (NEW.product_id=ANY(o.product_ids) OR NEW.reason<>'mapping_required' AND NEW.product_id IS NOT DISTINCT FROM o.own_product_id) THEN RAISE EXCEPTION '빠진 주문과 상품 불일치' USING ERRCODE='23514'; END IF;
+  NEW.listing_source_id:=NULL; NEW.listing_external_product_id:=NULL; NEW.listing_product_name:=NULL; NEW.option_name:=NULL;
+ END IF;
+ RETURN NEW;
+END $_$;
+
+
+--
+-- Name: so_read_snapshot_excluded_limit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_excluded_limit() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF EXISTS(SELECT 1 FROM (SELECT DISTINCT seller_id,snapshot_id FROM added) a JOIN public.read_snapshots s ON s.seller_id=a.seller_id AND s.id=a.snapshot_id
+   WHERE s.excluded_order_count<(SELECT count(*) FROM public.read_snapshot_excluded_orders x WHERE x.seller_id=a.seller_id AND x.snapshot_id=a.snapshot_id)) THEN
+  RAISE EXCEPTION '확인한 수보다 많은 빠진 주문' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_read_snapshot_excluded_total(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_excluded_total() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.excluded_order_count<>(SELECT count(*) FROM public.read_snapshot_excluded_orders x WHERE x.seller_id=NEW.seller_id AND x.snapshot_id=NEW.id) THEN
+  RAISE EXCEPTION '확인한 빠진 주문 수와 행 수 불일치' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
 
@@ -3982,6 +4092,36 @@ DECLARE kept boolean:=false; line uuid; BEGIN
  -- 이 열을 모르는 서버가 비워 두면 채운다.
  NEW.remaining:=coalesce(NEW.remaining,kept);
  IF NEW.remaining<>kept THEN RAISE EXCEPTION '남은 주문 표시와 발주 줄 불일치' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_read_snapshot_task_facts(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_task_facts() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE c public.claims; o record; item uuid:=NEW.target_id; BEGIN
+ IF NEW.target_kind='claim' OR NEW.claim_id IS NOT NULL THEN
+  SELECT * INTO c FROM public.claims WHERE seller_id=NEW.seller_id AND id=CASE NEW.target_kind WHEN 'claim' THEN NEW.target_id ELSE NEW.claim_id END;
+  IF NOT FOUND THEN RAISE EXCEPTION '할 일의 클레임 없음' USING ERRCODE='23503'; END IF;
+  IF NEW.target_kind='order_item' AND c.order_item_id<>NEW.target_id THEN RAISE EXCEPTION '할 일의 클레임과 상품주문 불일치' USING ERRCODE='23514'; END IF;
+  IF NEW.claim_type<>c.kind OR NEW.claim_state<>coalesce(c.cancel_state,c.return_state) THEN RAISE EXCEPTION '할 일의 클레임 값과 원천 불일치' USING ERRCODE='23514'; END IF;
+  item:=c.order_item_id;
+ END IF;
+ -- 고쳐진 옛 송장은 지금의 판과 짝이 아니다. 서버가 읽은 뒤에 고쳐진 송장은 이 snapshot에서 아직 고쳐지지 않았으므로 저장된다.
+ IF NEW.shipment_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipments h JOIN public.fulfillment_runs f ON f.seller_id=h.seller_id AND f.id=h.fulfillment_id
+   JOIN public.order_items i ON i.seller_id=f.seller_id AND i.id=f.order_item_id WHERE h.seller_id=NEW.seller_id AND h.id=NEW.shipment_id AND h.superseded_at IS NULL AND i.id=item AND i.mutation_revision=NEW.order_revision) THEN
+  RAISE EXCEPTION '할 일의 송장과 상품주문의 판 불일치' USING ERRCODE='23514'; END IF;
+ IF NEW.relation='unlinked_claim' THEN
+  SELECT * INTO STRICT o FROM public.so_read_order_listing(NEW.seller_id,item);
+  -- 서버는 주문의 옵션이 없으면 연결되지 않은 클레임으로 본다. 그 뒤에 판매 줄을 연결해도 끝난 주문의 옵션은 채워지지 않는다.
+  IF cardinality(o.product_ids)>0 AND o.own_product_id IS NOT NULL THEN RAISE EXCEPTION '상품에 연결된 주문의 클레임은 상품의 할 일' USING ERRCODE='23514'; END IF;
+  NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
+ END IF;
  RETURN NEW;
 END $$;
 
@@ -6538,6 +6678,12 @@ CREATE TABLE public.claims (
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     claim_round integer DEFAULT 1 NOT NULL,
+    deadline_date_only boolean,
+    CONSTRAINT claim_deadline_precision CHECK (((deadline_date_only IS NULL) OR ((isfinite(deadline_at) AND
+CASE
+    WHEN deadline_date_only THEN (((deadline_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone)
+    ELSE (date_trunc('second'::text, (deadline_at AT TIME ZONE 'Asia/Seoul'::text)) = (deadline_at AT TIME ZONE 'Asia/Seoul'::text))
+END) IS TRUE))),
     CONSTRAINT claims_cancel_state_check CHECK (((cancel_state IS NULL) OR (cancel_state = ANY (ARRAY['감지됨'::text, '판매자전달대기'::text, '출고확인중'::text, '판매자확인필요'::text, '판매처처리가능'::text, '출고됨'::text, '취소완료'::text, '취소거부됨'::text, '고객철회됨'::text, '출고후취소확인'::text])))),
     CONSTRAINT claims_check CHECK ((((kind = 'cancel'::text) AND (cancel_state IS NOT NULL) AND (return_state IS NULL)) OR ((kind = ANY (ARRAY['return'::text, 'exchange'::text])) AND (return_state IS NOT NULL) AND (cancel_state IS NULL)))),
     CONSTRAINT claims_kind_check CHECK ((kind = ANY (ARRAY['cancel'::text, 'return'::text, 'exchange'::text]))),
@@ -8041,6 +8187,44 @@ ALTER TABLE ONLY public.read_snapshot_dispatches FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: read_snapshot_excluded_orders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.read_snapshot_excluded_orders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    reason text NOT NULL,
+    batch_id uuid,
+    scheduled_at timestamp with time zone,
+    ended_confirmed_at timestamp with time zone,
+    product_id uuid,
+    listing_source_id uuid,
+    listing_external_product_id text,
+    listing_product_name text,
+    option_name text,
+    missing_columns text[],
+    task_state text NOT NULL,
+    task_id uuid,
+    CONSTRAINT read_snapshot_excluded_batch CHECK ((num_nonnulls(batch_id, scheduled_at) = ANY (ARRAY[0, 2]))),
+    CONSTRAINT read_snapshot_excluded_columns CHECK (((missing_columns IS NOT NULL) = (reason = 'template_required_empty'::text))),
+    CONSTRAINT read_snapshot_excluded_ended CHECK ((((ended_confirmed_at IS NOT NULL) = (reason = ANY (ARRAY['marketplace_canceled'::text, 'marketplace_shipped'::text]))) AND ((ended_confirmed_at IS NULL) OR (task_state = 'none'::text)))),
+    CONSTRAINT read_snapshot_excluded_names CHECK (
+CASE
+    WHEN (product_id IS NULL) THEN (num_nonnulls(listing_source_id, listing_product_name, option_name) = 3)
+    ELSE (num_nonnulls(listing_source_id, listing_external_product_id, listing_product_name, option_name) = 0)
+END),
+    CONSTRAINT read_snapshot_excluded_orders_reason_check CHECK ((reason = ANY (ARRAY['marketplace_canceled'::text, 'marketplace_shipped'::text, 'cancel_requested'::text, 'exchange_check'::text, 'mapping_required'::text, 'missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text, 'recheck_failed'::text]))),
+    CONSTRAINT read_snapshot_excluded_orders_task_state_check CHECK ((task_state = ANY (ARRAY['available'::text, 'none'::text, 'uncollected'::text]))),
+    CONSTRAINT read_snapshot_excluded_product CHECK (((product_id IS NOT NULL) OR (reason <> ALL (ARRAY['missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text])))),
+    CONSTRAINT read_snapshot_excluded_task CHECK (((task_id IS NOT NULL) = (task_state = 'available'::text)))
+);
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: read_snapshot_product_list_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8129,24 +8313,96 @@ CREATE TABLE public.read_snapshot_tasks (
     listing_product_name text,
     option_name text,
     supplier_id uuid,
+    facts_version smallint,
+    badge_kind text,
+    deadline_kind text,
+    due_date_only boolean,
+    missing_fields text[],
+    ordered_at timestamp with time zone,
+    claim_type text,
+    claim_state text,
+    claim_shipped boolean,
+    supplier_answer_state text,
+    supplier_answer_result text,
+    supplier_answered_at timestamp with time zone,
+    detail_supplier_id uuid,
+    waiting_order_count bigint,
+    earliest_shipping_due_at timestamp with time zone,
+    last_collected_at timestamp with time zone,
+    claim_task text,
+    claim_id uuid,
+    marketplace_dispatched boolean,
+    replacement_state text,
+    connection_check_reason text,
+    shipment_id uuid,
+    order_revision bigint,
+    stock_causes text[],
+    CONSTRAINT read_snapshot_task_answer CHECK ((((num_nonnulls(supplier_answer_result, supplier_answered_at) = 0) OR ((supplier_answer_state = 'answered'::text) AND ((supplier_answered_at IS NULL) OR isfinite(supplier_answered_at)))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_claim CHECK ((((num_nonnulls(claim_state, claim_shipped) = 0) OR ((claim_type IS NOT NULL) AND ((claim_state IS NULL) OR (claim_state = ANY (
+CASE claim_type
+    WHEN 'cancel'::text THEN ARRAY['감지됨'::text, '판매자전달대기'::text, '출고확인중'::text, '판매자확인필요'::text, '판매처처리가능'::text, '출고됨'::text, '취소완료'::text, '취소거부됨'::text, '고객철회됨'::text, '출고후취소확인'::text]
+    ELSE ARRAY['접수감지'::text, '판매자회수안내대기'::text, '회수진행'::text, '검수대기'::text, '판매처처리대기'::text, '재발송대기'::text, '처리완료'::text, '거부완료'::text, '고객철회됨'::text]
+END))))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_claim_id CHECK (((claim_id IS NULL) OR ((target_kind = 'order_item'::text) AND (claim_type IS NOT NULL)))),
+    CONSTRAINT read_snapshot_task_claim_task CHECK ((((claim_task IS NULL) OR (claim_type IS NOT NULL)) AND ((marketplace_dispatched IS NULL) OR (NOT (claim_task IS DISTINCT FROM 'already_shipped'::text))) AND ((replacement_state IS NULL) OR ((NOT (claim_task IS DISTINCT FROM 'claim_check'::text)) AND (NOT (claim_type IS DISTINCT FROM 'exchange'::text)))))),
+    CONSTRAINT read_snapshot_task_collected CHECK (isfinite(last_collected_at)),
+    CONSTRAINT read_snapshot_task_connection_check CHECK (((connection_check_reason IS NULL) OR (NOT (badge_kind IS DISTINCT FROM 'connection_check'::text)))),
+    CONSTRAINT read_snapshot_task_deadline CHECK ((((num_nonnulls(deadline_kind, due_date_only) = 0) OR (isfinite(due_at) AND ((due_date_only IS NULL) OR (due_date_only = (((due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_facts_known CHECK (((facts_version IS NOT NULL) OR (num_nonnulls(badge_kind, deadline_kind, due_date_only, missing_fields, ordered_at, claim_type, claim_state, claim_shipped, supplier_answer_state, supplier_answer_result, supplier_answered_at, detail_supplier_id, waiting_order_count, earliest_shipping_due_at, last_collected_at, claim_task, claim_id, marketplace_dispatched, replacement_state, connection_check_reason, shipment_id, order_revision, stock_causes) = 0))),
+    CONSTRAINT read_snapshot_task_missing_fields CHECK ((((missing_fields IS NULL) OR ((cardinality(missing_fields) > 0) AND (missing_fields = array_remove(ARRAY[
+CASE
+    WHEN ('supplier'::text = ANY (missing_fields)) THEN 'supplier'::text
+    ELSE NULL::text
+END,
+CASE
+    WHEN ('order_time'::text = ANY (missing_fields)) THEN 'order_time'::text
+    ELSE NULL::text
+END,
+CASE
+    WHEN ('item_name'::text = ANY (missing_fields)) THEN 'item_name'::text
+    ELSE NULL::text
+END,
+CASE
+    WHEN ('sku'::text = ANY (missing_fields)) THEN 'sku'::text
+    ELSE NULL::text
+END], NULL::text)))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_ordered CHECK ((((ordered_at IS NULL) OR (isfinite(ordered_at) AND (target_kind = 'order_item'::text))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_shipment CHECK ((num_nonnulls(shipment_id, order_revision) = ANY (ARRAY[0, 2]))),
+    CONSTRAINT read_snapshot_task_stock CHECK (((((stock_causes IS NULL) OR ((action_key = 'inventory_out_of_stock'::text) AND ((stock_causes = ARRAY['own'::text]) OR (stock_causes = ARRAY['trading_partner'::text]) OR (stock_causes = ARRAY['own'::text, 'trading_partner'::text])))) AND ((action_key <> 'inventory_out_of_stock'::text) OR ((NOT urgent) AND (due_at IS NULL)) OR ('trading_partner'::text = ANY (stock_causes)))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_unlinked_claim CHECK ((((relation <> 'unlinked_claim'::text) OR ((target_kind = 'claim'::text) AND (category = '클레임'::text) AND (claim_type IS NOT NULL))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_waiting CHECK ((((earliest_shipping_due_at IS NULL) OR ((waiting_order_count > 0) AND isfinite(earliest_shipping_due_at) AND ((date_trunc('second'::text, (earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone)))) IS TRUE)),
     CONSTRAINT read_snapshot_tasks_action_key_check CHECK ((action_key ~ '^[a-z][a-z0-9_.:-]{0,99}$'::text)),
+    CONSTRAINT read_snapshot_tasks_badge_kind_check CHECK ((badge_kind = ANY (ARRAY['out_of_stock'::text, 'cancel_block'::text, 'cancel_check'::text, 'return_check'::text, 'exchange_check'::text, 'connection_required'::text, 'connection_check'::text, 'missing_supplier'::text, 'missing_order_time'::text, 'missing_item_name'::text, 'missing_sku'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'low_stock'::text, 'stock_discrepancy'::text, 'stock_check'::text, 'tracking_check'::text, 'tracking_input'::text, 'tracking_apply_check'::text, 'order_sheet_blank'::text, 'supplier_no_response'::text]))),
     CONSTRAINT read_snapshot_tasks_catalog_target CHECK (((target_kind <> ALL (ARRAY['product'::text, 'sale_option'::text])) OR ((category = '발주·상품'::text) AND (cardinality(job_ids) = 0) AND ((target_kind = 'sale_option'::text) OR derived_on_read) AND ((NOT derived_on_read) OR ((NOT urgent) AND (due_at IS NULL)))))),
     CONSTRAINT read_snapshot_tasks_category_check CHECK ((category = ANY (ARRAY['발주·상품'::text, '송장'::text, '연결·실행기'::text, '클레임'::text]))),
     CONSTRAINT read_snapshot_tasks_check1 CHECK (((relation = 'product'::text) = (cardinality(product_ids) > 0))),
     CONSTRAINT read_snapshot_tasks_check2 CHECK ((((target_kind = ANY (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NOT NULL)) OR ((target_kind <> ALL (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NULL)))),
     CONSTRAINT read_snapshot_tasks_check3 CHECK (((target_kind <> 'collection_scope'::text) OR (operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])))),
+    CONSTRAINT read_snapshot_tasks_claim_task_check CHECK ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'cancel_while_sending'::text, 'already_shipped'::text, 'canceled_shipment'::text, 'claim_check'::text, 'collection_notice'::text, 'collection_delayed'::text, 'marketplace_processing'::text]))),
+    CONSTRAINT read_snapshot_tasks_claim_type_check CHECK ((claim_type = ANY (ARRAY['cancel'::text, 'return'::text, 'exchange'::text]))),
+    CONSTRAINT read_snapshot_tasks_connection_check_reason_check CHECK ((connection_check_reason = ANY (ARRAY['renamed'::text, 'first_seen'::text, 'sales_stopped'::text, 'product_removed'::text]))),
+    CONSTRAINT read_snapshot_tasks_deadline_kind_check CHECK ((deadline_kind = ANY (ARRAY['shipping'::text, 'dispatch_schedule'::text, 'cancel_claim'::text, 'return_claim'::text, 'exchange_claim'::text]))),
     CONSTRAINT read_snapshot_tasks_evidence CHECK (((derived_on_read = ((cardinality(exception_ids) + cardinality(listing_ids)) = 0)) AND ((NOT derived_on_read) OR (target_kind = ANY (ARRAY['product'::text, 'sale_option'::text, 'batch'::text]))))),
+    CONSTRAINT read_snapshot_tasks_facts_version_check CHECK ((facts_version = 1)),
     CONSTRAINT read_snapshot_tasks_frozen_names CHECK (
 CASE target_kind
     WHEN 'mapping_group'::text THEN ((num_nonnulls(listing_source_id, listing_product_name, option_name) = ANY (ARRAY[0, 3])) AND ((listing_source_id IS NOT NULL) OR (listing_external_product_id IS NULL)))
     WHEN 'sale_option'::text THEN ((option_name IS NOT NULL) AND (num_nonnulls(listing_source_id, listing_external_product_id, listing_product_name) = 0))
-    ELSE (num_nonnulls(listing_source_id, listing_external_product_id, listing_product_name, option_name) = 0)
+    ELSE
+    CASE relation
+        WHEN 'unlinked_claim'::text THEN (num_nonnulls(listing_source_id, listing_product_name, option_name) = 3)
+        ELSE (num_nonnulls(listing_source_id, listing_external_product_id, listing_product_name, option_name) = 0)
+    END
 END),
     CONSTRAINT read_snapshot_tasks_position_check CHECK (("position" > 0)),
-    CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unrelated'::text]))),
+    CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unlinked_claim'::text, 'unrelated'::text]))),
+    CONSTRAINT read_snapshot_tasks_replacement_state_check CHECK ((replacement_state = ANY (ARRAY['none'::text, 'stopped'::text, 'shipped'::text]))),
     CONSTRAINT read_snapshot_tasks_supplier CHECK (((supplier_id IS NULL) OR ((action_key = 'supplier_item_name_missing'::text) AND (target_kind = 'sale_option'::text)))),
+    CONSTRAINT read_snapshot_tasks_supplier_answer_result_check CHECK ((supplier_answer_result = ANY (ARRAY['out_of_stock'::text, 'stopped'::text, 'already_shipped'::text]))),
+    CONSTRAINT read_snapshot_tasks_supplier_answer_state_check CHECK ((supplier_answer_state = ANY (ARRAY['before_order'::text, 'self_ship'::text, 'needs_delivery'::text, 'waiting'::text, 'answered'::text, 'not_asked'::text]))),
     CONSTRAINT read_snapshot_tasks_target_key_check CHECK ((octet_length(target_key) = 32)),
-    CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text, 'product'::text, 'sale_option'::text, 'supplier'::text])))
+    CONSTRAINT read_snapshot_tasks_target_kind_check CHECK ((target_kind = ANY (ARRAY['mapping_group'::text, 'order_item'::text, 'batch'::text, 'claim'::text, 'connection'::text, 'device'::text, 'collection_scope'::text, 'operation_scope'::text, 'product'::text, 'sale_option'::text, 'supplier'::text]))),
+    CONSTRAINT read_snapshot_tasks_waiting_order_count_check CHECK (((waiting_order_count >= 0) AND (waiting_order_count <= '9007199254740991'::bigint)))
 );
 
 ALTER TABLE ONLY public.read_snapshot_tasks FORCE ROW LEVEL SECURITY;
@@ -8206,9 +8462,11 @@ CREATE TABLE public.read_snapshots (
     request_fingerprint_version integer DEFAULT 2 NOT NULL,
     forget_at timestamp with time zone NOT NULL,
     payload_purged_at timestamp with time zone,
+    excluded_order_count bigint,
     CONSTRAINT read_snapshots_check CHECK ((isfinite(as_of) AND (expires_at = (as_of + '00:15:00'::interval)))),
     CONSTRAINT read_snapshots_check1 CHECK ((work_from < work_to)),
     CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
+    CONSTRAINT read_snapshots_excluded_order_count CHECK ((((excluded_order_count IS NULL) OR ((kind = 'home'::text) AND ((excluded_order_count >= 0) AND (excluded_order_count <= '9007199254740991'::bigint)))) IS TRUE)),
     CONSTRAINT read_snapshots_fingerprint CHECK ((((request_fingerprint_version = 1) AND (request_fingerprint_salt IS NULL)) OR ((request_fingerprint_version = 2) AND (request_fingerprint_salt IS NOT NULL) AND (octet_length(request_fingerprint_salt) = 32)))),
     CONSTRAINT read_snapshots_forget CHECK ((forget_at = (expires_at + '24:00:00'::interval))),
     CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text, 'products'::text]))),
@@ -11062,6 +11320,22 @@ ALTER TABLE ONLY public.read_snapshot_dispatches
 
 
 --
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_once UNIQUE (seller_id, snapshot_id, order_item_id);
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_orders_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: read_snapshot_product_list_items read_snapshot_product_list_it_seller_id_snapshot_id_product_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -13900,10 +14174,38 @@ CREATE INDEX read_snapshot_coverage_parent ON public.read_snapshot_coverage USIN
 
 
 --
+-- Name: read_snapshot_excluded_by_product; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_excluded_by_product ON public.read_snapshot_excluded_orders USING btree (seller_id, snapshot_id, product_id) WHERE (product_id IS NOT NULL);
+
+
+--
+-- Name: read_snapshot_excluded_by_task; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_excluded_by_task ON public.read_snapshot_excluded_orders USING btree (seller_id, snapshot_id, task_id) WHERE (task_id IS NOT NULL);
+
+
+--
 -- Name: read_snapshot_namespace; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX read_snapshot_namespace ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id, kind) WHERE (kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'product_list'::text]));
+
+
+--
+-- Name: read_snapshot_products_zz_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_products_zz_fk ON public.read_snapshot_products USING btree (seller_id, snapshot_id, product_id);
+
+
+--
+-- Name: read_snapshot_tasks_zz_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_tasks_zz_fk ON public.read_snapshot_tasks USING btree (seller_id, snapshot_id, id);
 
 
 --
@@ -14625,6 +14927,20 @@ CREATE TRIGGER cancel_state BEFORE UPDATE ON public.claims FOR EACH ROW EXECUTE 
 --
 
 CREATE CONSTRAINT TRIGGER channel_connections_relations AFTER INSERT OR UPDATE ON public.channel_connections DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_relational_guard();
+
+
+--
+-- Name: claims claim_created_at_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER claim_created_at_insert BEFORE INSERT ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_claim_created_at_guard();
+
+
+--
+-- Name: claims claim_created_at_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER claim_created_at_update BEFORE UPDATE ON public.claims FOR EACH ROW WHEN ((old.created_at IS DISTINCT FROM new.created_at)) EXECUTE FUNCTION public.so_claim_created_at_guard();
 
 
 --
@@ -15440,6 +15756,20 @@ CREATE CONSTRAINT TRIGGER read_snapshot_complete AFTER INSERT ON public.read_sna
 
 
 --
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_limit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_excluded_limit AFTER INSERT ON public.read_snapshot_excluded_orders REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_excluded_limit();
+
+
+--
+-- Name: read_snapshots read_snapshot_excluded_total; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER read_snapshot_excluded_total AFTER INSERT ON public.read_snapshots DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.excluded_order_count IS NOT NULL)) EXECUTE FUNCTION public.so_read_snapshot_excluded_total();
+
+
+--
 -- Name: read_snapshot_connection_rows read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -15465,6 +15795,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_dispatches FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_guard();
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapshot_excluded_orders FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_excluded_guard();
 
 
 --
@@ -15507,6 +15844,13 @@ CREATE TRIGGER read_snapshot_guard BEFORE INSERT OR UPDATE ON public.read_snapsh
 --
 
 CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dispatch_items FOR EACH ROW EXECUTE FUNCTION public.so_read_snapshot_remaining();
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_task_facts; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_task_facts BEFORE INSERT ON public.read_snapshot_tasks FOR EACH ROW WHEN (((new.facts_version IS NOT NULL) AND ((new.target_kind = 'claim'::text) OR (new.claim_id IS NOT NULL) OR (new.shipment_id IS NOT NULL)))) EXECUTE FUNCTION public.so_read_snapshot_task_facts();
 
 
 --
@@ -15954,7 +16298,7 @@ CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.c
 -- Name: claims z_mutation_propagate; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,external_status_raw,cancel_state,return_state,closed_at,deadline_at,replacement_run_id,supplier_reply_due_at');
+CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_mutation_propagate('order_item_id,external_status_raw,cancel_state,return_state,closed_at,deadline_at,deadline_date_only,replacement_run_id,supplier_reply_due_at');
 
 
 --
@@ -19497,6 +19841,46 @@ ALTER TABLE ONLY public.read_snapshot_dispatches
 
 
 --
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_batch_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_batch_fk FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id) DEFERRABLE;
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_order_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_order_fk FOREIGN KEY (seller_id, order_item_id) REFERENCES public.order_items(seller_id, id) DEFERRABLE;
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_orders_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_orders_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_product_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_product_fk FOREIGN KEY (seller_id, snapshot_id, product_id) REFERENCES public.read_snapshot_products(seller_id, snapshot_id, product_id) DEFERRABLE;
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_excluded_task_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_excluded_orders
+    ADD CONSTRAINT read_snapshot_excluded_task_fk FOREIGN KEY (seller_id, snapshot_id, task_id) REFERENCES public.read_snapshot_tasks(seller_id, snapshot_id, id) DEFERRABLE;
+
+
+--
 -- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -19526,6 +19910,30 @@ ALTER TABLE ONLY public.read_snapshot_products
 
 ALTER TABLE ONLY public.read_snapshot_products
     ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_task_claim_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_task_claim_fk FOREIGN KEY (seller_id, claim_id) REFERENCES public.claims(seller_id, id) DEFERRABLE;
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_task_detail_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_task_detail_supplier FOREIGN KEY (seller_id, detail_supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE;
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_task_shipment_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_task_shipment_fk FOREIGN KEY (seller_id, shipment_id) REFERENCES public.shipments(seller_id, id) DEFERRABLE;
 
 
 --
@@ -20760,6 +21168,13 @@ CREATE POLICY migration_owner ON public.read_snapshot_dispatches TO sellerorder_
 
 
 --
+-- Name: read_snapshot_excluded_orders migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.read_snapshot_excluded_orders TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
 -- Name: read_snapshot_product_list_items migration_owner; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -21156,6 +21571,12 @@ ALTER TABLE public.read_snapshot_dispatch_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.read_snapshot_dispatches ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: read_snapshot_excluded_orders; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.read_snapshot_excluded_orders ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: read_snapshot_product_list_items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -21421,6 +21842,15 @@ CREATE POLICY tenant_actor ON public.read_snapshot_dispatch_items TO sellerorder
 CREATE POLICY tenant_actor ON public.read_snapshot_dispatches TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
    FROM public.read_snapshots s
   WHERE ((s.seller_id = read_snapshot_dispatches.seller_id) AND (s.id = read_snapshot_dispatches.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
+
+
+--
+-- Name: read_snapshot_excluded_orders tenant_actor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_actor ON public.read_snapshot_excluded_orders TO sellerorder_app USING (((seller_id = public.so_seller_id()) AND (EXISTS ( SELECT 1
+   FROM public.read_snapshots s
+  WHERE ((s.seller_id = read_snapshot_excluded_orders.seller_id) AND (s.id = read_snapshot_excluded_orders.snapshot_id) AND (s.actor_user_id = public.so_user_id())))))) WITH CHECK ((seller_id = public.so_seller_id()));
 
 
 --
@@ -22210,5 +22640,8 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261225020100'),
     ('20261225030000'),
     ('20261226010000'),
+    ('20261226020000'),
+    ('20261226020100'),
+    ('20261226020200'),
     ('20261227020000'),
     ('20261227020100');

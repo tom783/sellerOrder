@@ -72,7 +72,7 @@ try {
   const body = async (name: string) => (await db.query("SELECT pg_get_functiondef(oid) d FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [name])).rows[0].d as string;
   async function mutated(change: () => Promise<unknown>, restore: () => Promise<unknown>, run: () => Promise<void>) { await change(); try { await run(); } finally { for (const c of [one, two]) await c.query("ROLLBACK"); await restore(); } }
   const parentLock = await body("so_retention_parent_lock"), roundGuard = await body(guard), unwaited = async () => { const r = await outcome(closing("READ COMMITTED")); for (const c of [one, two]) await c.query("ROLLBACK"); assert(r.error || r.value.got[1] === notYet, "기다리지 않고 읽는 변이가 드러나지 않음"); };
-  // 상품주문을 먼저 잠그던 trigger를 끄거나, 잠그지 않게 하거나, 이름을 바꿔 뒤에 돌게 해도 회차 검사가 스스로 잠그므로 결과가 같고 교착도 없다(DB.md §30).
+  // 상품주문을 먼저 잠그던 trigger를 끄거나, 잠그지 않게 하거나, 이름을 바꿔 뒤에 돌게 해도 회차 검사가 스스로 잠그므로 결과가 같고 교착도 없다(DB.md §31).
   const direct = " PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id FOR UPDATE;\n", earlier: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
     ["먼저 잠그는 trigger를 끔", () => db.query("ALTER TABLE claims DISABLE TRIGGER aa_claim_retention_lock"), () => db.query("ALTER TABLE claims ENABLE TRIGGER aa_claim_retention_lock")],
     ["먼저 도는 trigger가 잠그지 않음", () => without(db, "so_retention_parent_lock", " FOR UPDATE", ""), () => db.query(parentLock)],

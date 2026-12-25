@@ -24,7 +24,7 @@ async function send(s: string, x: string, upto: Upto) { await start(x); if (upto
 const turn46 = (i: Placed, to: string | null, option?: string) => h.switched(db, a, i.run, to, option ? { option } : {});
 /** 지금 든 차수에서 빼고 옮긴다. */
 const turn = async (i: Placed, g: Shop) => { await out(i); await turn46(i, g.to); };
-/** 넣은 주문을 보내고, 줄을 끝내고, 저장을 나눈다. 보내는 중에 빼는 것과 연결되지 않은 주문을 실어 보내는 것은 전에 저장된 자료다(DB.md §30). */
+/** 넣은 주문을 보내고, 줄을 끝내고, 저장을 나눈다. 보내는 중에 빼는 것과 연결되지 않은 주문을 실어 보내는 것은 전에 저장된 자료다(DB.md §31). */
 async function sentAndOut(s: string, x: string, i: Placed, upto: Upto = "파일") { await step(); await t.before(() => send(s, x, upto)); await step(); await t.before(() => out(i)); await step(); }
 
 try {
@@ -32,7 +32,7 @@ try {
   { // 취소로 빠졌다가 철회한 주문. 뺄 때 이미 나갔거나 나가는 중일 수 있던 차수면 봐주지 않는다
     const make = async () => { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), rest = await beside(g, x); await step(); return { g, x, i, rest, sheet: () => t.sheet(db, g.s, x), move: async () => { const v = await t.change(db, t.supplierPlan(g)); t.same("옮김", ["move", g.to], [v.fates[i.item], await t.supplierOf(i)]); }, bare: () => turn46(i, g.to) }; };
     type Made = Awaited<ReturnType<typeof make>>;
-    /** 차수의 상태를 보지 않고 TRN-ORD-05와 CAN-02로 뺀다. 보내는 중의 이 저장은 이제 거부되므로(DB.md §30) 그 검사가 없던 때의 자료로 만든다. */
+    /** 차수의 상태를 보지 않고 TRN-ORD-05와 CAN-02로 뺀다. 보내는 중의 이 저장은 이제 거부되므로(DB.md §31) 그 검사가 없던 때의 자료로 만든다. */
     const pull = (sheet: h.Batch, item: string) => t.before(async () => { const key = await h.claim(db, sheet, item); await h.drop(db, sheet, (await db.query("SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key])).rows[0]); return key; });
     const back = async (sheet: h.Batch, key: string) => { await step(); await h.withdraw(db, sheet, key); await step(); };
     const WHY: Edit = [LEFT, "AND public.so_handoff_removed_by_cancel(", "AND false AND public.so_handoff_removed_by_cancel("], THEN: Edit = [LEFT, "AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,o.recorded_at)", ""];
@@ -107,7 +107,7 @@ try {
   }
   { // 보내는 목록에 들지 않은 줄(so_line_left_out)
     const LIST: Edit = [OUT, "p.template_snapshot_id IS NOT NULL", "false"], FORM = "양식 필수 칸 비어 있음";
-    /** 재확인에서 제외를 적고 보낸 차수. 제외되지 않은 보류 주문을 실은 것은 전에 저장된 자료다(DB.md §30). listed는 고정한 양식 목록에 든 줄이고, 없으면 목록 없이 제외 기록으로 정한다. */
+    /** 재확인에서 제외를 적고 보낸 차수. 제외되지 않은 보류 주문을 실은 것은 전에 저장된 자료다(DB.md §31). listed는 고정한 양식 목록에 든 줄이고, 없으면 목록 없이 제외 기록으로 정한다. */
     const make = async (o: { excluded?: object; listed?: "모두" | "다른 주문만"; forced?: boolean }) => { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option), rest = await beside(g, x), key = await one(db, "SELECT id FROM po_lines WHERE fulfillment_id=$1", [i.run]); await t.move(db, x, "PO-01"); if (o.excluded) await insert(db, "po_exclusions", { seller_id: a.seller, batch_id: x, order_item_id: i.item, line_id: key, reason: "재조회 실패", checked_at: new Date(), ...o.excluded }); await t.move(db, i.run, "ORD-05"); await t.move(db, x, "PO-02"); await t.before(() => t.move(db, x, "PO-04", ",frozen_at=clock_timestamp()")); await h.delivered(db, await t.sheet(db, g.s, x)); await t.move(db, i.run, "ORD-06");
       // 지금은 양식 칸 제외를 풀 수 없다. 그 전의 자료처럼 심는다
       if (o.forced) { await step(); await plant("UPDATE po_exclusions SET reason=$3,override_by=$2,override_at=clock_timestamp() WHERE batch_id=$1", [x, a.user, FORM]); }

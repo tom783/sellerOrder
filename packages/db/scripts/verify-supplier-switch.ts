@@ -75,7 +75,7 @@ try {
     for (const reason of [null, "provider_timeout"]) await cell(`전달실패, 까닭 ${reason ?? "없음"}`, { fate: "sent" }, g => batchOf(t.past(db, g.s, g.option, 1, "전달실패", reason)));
     // 이미 나갔을 수 있는 차수에서 빠져 같은 공급처의 다음 발주에 있는 주문. 옮기면 두 곳에서 나가므로 둔다
     for (const reason of [null, "provider_timeout"]) await cell(`까닭 ${reason ?? "없는"} 전달실패에서 빠져 다음 발주에 있음(PO-39)`, { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전달실패", reason)); await step(); await t.before(() => t.release(db, x!, i.item)); await t.move(db, x!, "PO-39", "", { actor_type: "owner", actor_id: a.user, reason_code: "removed_from_home" }); return { i, x: await t.place(db, g.s, NEXT, i) }; });
-    // 보내는 중의 보류와 빼기는 이제 저장되지 않는다(DB.md §30). 전에 저장된 주문이 있을 때 옮기지 않는 것만 본다
+    // 보내는 중의 보류와 빼기는 이제 저장되지 않는다(DB.md §31). 전에 저장된 주문이 있을 때 옮기지 않는 것만 본다
     await cell("전송중에 보류됐다가 풀려 다음 발주에 있음, 앞 차수는 전달됨", { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전송중")); await step(); await t.before(() => t.move(db, i.run, "ORD-05")); await h.delivered(db, await t.sheet(db, g.s, x!)); await step(); await t.move(db, i.run, "ORD-06"); await t.before(() => t.release(db, x!, i.item)); return { i, x: await t.place(db, g.s, NEXT, i) }; });
     await cell("대체 공급처를 따로 고름", { fate: "chosen" }, async g => ({ i: await substitute(g.s, await t.partner(db), g.option) }));
     await cell("원래 공급처의 교환 재발송", { fate: "resend" }, async g => ({ i: await t.replacement(db, g.s, g.option) }));

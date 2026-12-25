@@ -252,7 +252,7 @@ try {
     await rejects("23514",()=>db.query("UPDATE jobs SET not_after=clock_timestamp()+interval '1 hour' WHERE id=$1",[retry]));
   });
   await check("H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변", async () => {
-    // 발주서에는 발주대기인 주문만 실어 보낸다(TRN-ORD-01, DB.md §30.4). 이 이행은 뒤 시험이 신규로 쓰므로 여기서 옮긴 것은 끝에 되돌린다.
+    // 발주서에는 발주대기인 주문만 실어 보낸다(TRN-ORD-01, DB.md §31.4). 이 이행은 뒤 시험이 신규로 쓰므로 여기서 옮긴 것은 끝에 되돌린다.
     await db.query("SAVEPOINT confirmation"); await transition(a.seller,"fulfillment_runs","state",run,"fulfillment","fulfillment_id","TRN-ORD-01","신규","발주대기");
     for (const [code,from,to] of [["TRN-PO-01","차수열림","전송전확인"],["TRN-PO-02","전송전확인","검토대기"],["TRN-PO-04","검토대기","전송중"]]) await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id",code!,from!,to!);
     const attempt = await insert("delivery_attempts",{seller_id:a.seller,batch_id:batch,channel:"portal",provider_app_ref:"합성",provider_event_id:id(),confirmation_kind:"webhook",confirmed_at:now});

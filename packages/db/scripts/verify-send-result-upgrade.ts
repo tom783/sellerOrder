@@ -9,7 +9,7 @@ import { environment, outcome } from "./g11-test-env.ts";
 import { refused, sender, words } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
 
-// T277-256 직전 판에서 어긋난 자료가 있는 upgrade, 되돌리기, 겹친 적용(DB.md §30.7, §30.10). 뒤에 더해질 migration과 상관없이 이 판까지만 본다. 격리 PG17 전용.
+// T277-256 직전 판에서 어긋난 자료가 있는 upgrade, 되돌리기, 겹친 적용(DB.md §31.7, §31.10). 뒤에 더해질 migration과 상관없이 이 판까지만 본다. 격리 PG17 전용.
 const MINE = ["20261227020000_send_result.sql", "20261227020100_send_start.sql"], source = new URL("../migrations/", import.meta.url), execute = promisify(execFile), e = await environment("sendresultupgrade"), work = await mkdtemp(join(tmpdir(), "sellerorder-send-"));
 const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), documented = (label: string) => { const found = contract.split(`<!-- sql:${label} -->\n\`\`\`sql\n`); assert.equal(found.length, 2, label); return found[1]!.split("\n```")[0]!; };
 const upto = async (count: number) => { const dir = await mkdtemp(join(work, "m-")); for (const f of (await readdir(source)).filter(f => f.endsWith(".sql") && (f < MINE[0]! || MINE.slice(0, count).includes(f)))) await copyFile(new URL(f, source), join(dir, f)); return dir; };

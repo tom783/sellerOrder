@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
+import type { components } from "../../apps/web/app/_shell/api.generated.ts";
+import { batches, connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -112,6 +113,33 @@ test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면
   await expect(page.locator(".work-content")).not.toContainText("청송 부사 사과");
 });
 
+test("판매처에서 이미 발송된 주문의 새 값이 와도 주문과 발주 목록이 그대로 보인다 (T277-241)", async ({ page }) => {
+  const at = productPage.asOf;
+  const closed = { ...orders[0]!, rawState: "배송중", fulfillmentState: "발송처리완료", recipient: { ...orders[0]!.recipient, masked: false, name: null, notCollected: true },
+    tracking: { carrierCode: "CJ대한통운", trackingNumber: "123", validationState: "미검증", validationErrors: [], source: "marketplace", receivedAt: at, confirmedAt: at },
+    closedByMarketplace: { phase: "before_order", confirmedAt: at, dispatchedAt: null, supplierDidNotShip: null } } satisfies components["schemas"]["OrderItem"];
+  const asked = { ...batches[0]!, state: "전달실패", deliveryPresentation: "file_delivery_required",
+    manualHandoff: { currentFileId: "file-1", cancelledOrderCount: 0, marketplaceShippedOrderCount: 1, requiresDecision: true, canMarkDelivered: false, kind: "file_delivery_required", dueAt: at, urgentAt: at } } satisfies components["schemas"]["Batch"];
+  await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [closed, orders[1]], asOf: at, hasMore: false, nextCursor: null } }));
+  await page.route("**/v1/batches?*", route => route.fulfill({ json: { items: [asked], asOf: at, hasMore: false, nextCursor: null } }));
+  await page.goto("/sales/orders");
+  const rows = page.getByRole("region", { name: "주문 결과", exact: true }).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("발송처리완료"); await expect(rows.nth(0)).toContainText("정보 없음");
+  await expect(rows.nth(1)).toContainText("가려짐");
+  await page.goto("/sales/batches");
+  await expect(page.getByRole("region", { name: "발주 결과", exact: true })).toContainText("합성 공급처");
+});
+
+test("취소가 없어진 까닭이 와도 주문 목록이 그대로 보인다 (T277-168)", async ({ page }) => {
+  const noticed = { ...orders[0]!, fulfillmentState: "발주전송됨", supplierId: "supplier-1", claimEndNotice: "stop_unsent_withdrawn" } satisfies components["schemas"]["OrderItem"];
+  await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [noticed, orders[1]], asOf: productPage.asOf, hasMore: false, nextCursor: null } }));
+  await page.goto("/sales/orders");
+  const rows = page.getByRole("region", { name: "주문 결과", exact: true }).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("발주전송됨");
+});
+
 test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오고 홈에서만 판매처 상태를 읽는다", async ({ page }) => {
   let dashboards = 0, summaries = 0;
   await page.route("**/v1/dashboard?*", route => { dashboards++; return route.fulfill({ json: dashboard }); });
@@ -120,6 +148,7 @@ test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오�
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
   await expect(home).toHaveText("홈");
+  await expect.poll(() => dashboards).toBe(1); // 판매처 상태는 홈 요약보다 늦게 물을 수 있다.
   expect([dashboards, summaries]).toEqual([1, 1]);
   for (const name of ["상품", "주문·발주", "설정"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
@@ -156,8 +185,8 @@ test("옛 검색 주소는 홈으로 이어지고 검색어는 홈 검색 칸에
   const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await expect(input).toHaveValue("사과");
   await expect(input).toHaveAttribute("placeholder", "상품명으로 검색");
-  await expect(page.locator(".product-index-row")).toHaveCount(2);
-  expect(reads.some(url => url.pathname === "/v1/products" && url.searchParams.get("q") === "사과")).toBe(true);
+  await expect(page.locator(".task-row")).toHaveCount(2);
+  expect(reads.some(url => url.pathname === "/v1/home/tasks" && url.searchParams.get("q") === "사과")).toBe(true);
   // 주문번호·수취인 검색은 둘 다 들어오기 전이라 홈에서 주문을 찾지 않는다.
   expect(reads.some(url => url.pathname === "/v1/orders")).toBe(false);
   const kept = async (query: string) => {
@@ -170,12 +199,12 @@ test("옛 검색 주소는 홈으로 이어지고 검색어는 홈 검색 칸에
   await kept("사과");
   // 칸에 직접 넣은 검색어도 같은 경계를 지킨다.
   await input.fill("  해남  "); await input.press("Enter");
-  await expect(page.locator(".product-index-row").first()).toContainText("해남");
-  expect(reads.at(-1)!.searchParams.get("q")).toBe("해남");
+  await expect(page.locator(".task-row").first()).toContainText("해남");
+  expect(reads.filter(url => url.searchParams.get("view") === "rows").at(-1)!.searchParams.get("q")).toBe("해남");
   await kept("해남");
   await page.reload(); await expect(input).toHaveValue("");
   await page.goto("/search"); await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(page.locator(".task-row")).toHaveCount(12);
 });
 
 test("주문함은 볼 수 있는 수취인만 보이고 가린 이름은 가려짐으로 적는다", async ({ page }) => {

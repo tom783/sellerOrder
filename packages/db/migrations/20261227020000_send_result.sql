@@ -6,7 +6,7 @@ SET LOCAL statement_timeout='60s';
 -- 앱이 쓰는 차례(상품주문, 클레임, 이행, 줄, 배정)로 잠근다.
 LOCK TABLE public.order_items,public.claims,public.fulfillment_runs,public.po_lines,public.po_assignments IN SHARE ROW EXCLUSIVE MODE;
 
--- T277-256: 발주서를 보내는 중에 알게 된 취소는 저장만 한다(TRN-CAN-46). 의미는 DB.md §30.
+-- T277-256: 발주서를 보내는 중에 알게 된 취소는 저장만 한다(TRN-CAN-46). 의미는 DB.md §31.
 -- 이 발주 줄을 실은 보내기의 결과가 이행에 아직 적히지 않았는가. 참이면 공급처가 받았을 수 있어, 그 주문을 보류하거나 빼거나 취소를 진행하지 못한다.
 -- so_batch_maybe_sent와 다르다. 그 함수는 옮길 수 있는지를 정한 때까지의 이력으로 보고, 이 함수는 지금 결과를 기다리는지를 본다. 받은 파일은 여기서 보지 않는다(§23.5).
 CREATE FUNCTION public.so_send_result_open(p_seller uuid,p_line uuid,p_run_state text DEFAULT NULL) RETURNS boolean

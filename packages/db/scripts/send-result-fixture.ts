@@ -4,7 +4,7 @@ import { type bench, day, flush, without, type C, type Kind, type Order, type Ru
 import { id, insert } from "./g11-fixture.ts";
 import { reply, type Batch, type Item } from "./manual-handoff-fixture.ts";
 
-// T277-256 발주서를 보내는 중에 알게 된 취소(DB.md §30)의 시험 자료. 격리 PG17 전용.
+// T277-256 발주서를 보내는 중에 알게 된 취소(DB.md §31)의 시험 자료. 격리 PG17 전용.
 export const words = {
   hold: "보내기의 결과가 나오기 전에는 발주를 보류할 수 없음", leave: "보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음", cancel: "보내기의 결과가 나오기 전에는 취소를 진행할 수 없음",
   file: "받은 파일을 전했는지 답하기 전에는 취소를 진행할 수 없음", start: "보류됐거나 연결되지 않은 주문이 남은 발주서는 보낼 수 없음", stopped: "보내지 않고 이행이 중단된 주문이 남은 발주서는 보낼 수 없음", excluded: "제외한 주문의 줄을 끝내기 전에는 발주서를 보낼 수 없음", notSent: "발주를 보내기 전에는 출고 중지를 확인하지 않음", sent: "발주를 보낸 주문의 취소는 발주 전 취소로 처리할 수 없음",

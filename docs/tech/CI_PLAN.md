@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡, 3-0절, 2026-12-25 KST) · 확인일: **2026-12-17 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -106,6 +106,8 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
 - **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. 기존 7잡·공유 870초 마감과 각 잡 timeout을 유지해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
+- **CI가 실패하면 실패한 잡만 다시 돌려도 된다(Re-run failed jobs, T277-280).** `setup`은 마감을 `시각@시도 번호`로 내보낸다. `scripts/ci/within-budget.sh`는 시도 번호가 같으면 공유 마감을 그대로 쓴다. 첫 시도와 전체 재실행이 여기에 든다. 번호가 다르면 `setup` 없이 다시 도는 잡이므로 그 잡의 첫 `within-budget.sh` 호출부터 870초를 새로 주고, 같은 잡의 다음 명령도 그 마감을 쓴다. 다시 도는 잡은 서로 다른 마감을 갖지만 잡 한도가 최대 10분이고 뒤 잡 `integration`은 2분이라, 러너 대기를 빼면 재시도도 15분 안에 끝난다. 발단은 옛 마감이 남아 시험 도중 끊긴 [실행 51736945642의 두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/2)다.
+- **저장소 받기가 멈추면 1분에 끊고 한 번 더 받는다(T277-282).** 저장소를 받는 모든 잡의 첫 `actions/checkout`은 1분, 실패했을 때만 도는 `저장소 다시 받기`는 2분으로 묶는다. 둘 다 멈춰도 약 3분이라 가장 짧은 잡 한도 4분 안에 이유가 보이게 끝난다. 최근 40개 실행의 받기는 중앙값 5초이고 멈춘 두 건을 빼면 최대 14초다. git의 저속 한도(`GIT_HTTP_LOW_SPEED_*`)는 TLS 연결이 끝나기 전의 멈춤을 끊지 못해 쓰지 않는다. 새 잡을 더할 때도 두 단계를 같이 넣는다. `scripts/ci/test_checkout.py`가 대조한다. 발단: [238초 멈춘 contract](https://github.com/tom783/sellerOrder/actions/runs/51740418316/attempts/1), [414초 걸린 unit](https://github.com/tom783/sellerOrder/actions/runs/51739145043).
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
 
 ### 3-0. 통합 잡 시간과 분리 결정 (T277-185)
@@ -212,6 +214,24 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **앱 쪽 계약:** `ci:e2e-smoke`는 Chromium 설치·앱 기동·2샤드 실행을 맡고(`PLAYWRIGHT_PROJECT`·`PLAYWRIGHT_SHARDS` 소비, [구축 기록](CI_T277_11.md)), 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
 - 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
 - **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
+
+#### 3-1-1. 브라우저 준비 — apt를 쓰지 않음 (T277-258, 2026-12-25)
+
+- **지금 방식:** 의존성 설치 뒤 `Chromium 내려받기` 단계가 `playwright install --only-shell chromium`만 돌린다. 한 번에 90초, 두 번까지다. 두 번 모두 안 되면 시험 전에 이유를 남기고 실패한다. `scripts/e2e-smoke.ts`는 CI에서도 `--with-deps`를 쓰지 않는다.
+- **왜:** `--with-deps`는 Ubuntu 패키지 서버에서 37.6 MB(목록 14.9, 패키지 22.7)를 받는다. 이 서버가 느린 날에는 8분을 넘겨 10분 한도에 취소됐다([1차](https://github.com/tom783/sellerOrder/actions/runs/51709129841), [2차](https://github.com/tom783/sellerOrder/actions/runs/51735152799/attempts/1), [3차](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/1)).
+- **잰 값:** 2026-12-25 실행의 e2e-smoke 58건에서 apt 단계는 최소 10초, 중앙값 18초, 최대 591초(끝나지 못하고 취소)다. Chromium 내려받기는 56건에서 3~5초다.
+- **빠지는 것:** 새로 깔리던 9개는 모두 글꼴과 글꼴 도구다. 라이브러리는 `ubuntu-24.04` 이미지에 이미 있고 apt는 그중 13개의 판만 올렸다.
+- **글꼴 영향:** 화면은 저장소의 `PretendardVariable.woff2`를 쓰고, `apps/web`의 화면 코드와 `tests/e2e`의 글자는 모두 이 글꼴에 있다. 화면 그림을 비교하는 시험은 없다. Pretendard에 없는 글자(한자, 이모지 등)의 폭을 재는 시험을 더할 때는 그 글꼴을 저장소에 넣는다. apt로 받지 않는다.
+- **이미지가 바뀌어 라이브러리가 빠지면:** Playwright가 브라우저를 켤 때 빠진 이름을 대며 실패한다. 그때 그 패키지만 시간 제한을 두고 설치한다.
+
+#### 3-1-2. 묶음 하나의 전체 제한 — 380초 (T277-288, 2026-12-25)
+
+- **지금 값:** `playwright.config.ts`의 `globalTimeout`은 380초다. 두 묶음이 동시에 돌고 각각 이 제한을 갖는다. 시험 하나의 제한 30초, expect 8초, 재시도 0, worker 1은 그대로다.
+- **왜:** 240초였을 때 실패한 시험 없이 제한에만 걸려 끊긴 실행이 두 건 나왔다([#316](https://github.com/tom783/sellerOrder/actions/runs/51768259143), [#298](https://github.com/tom783/sellerOrder/actions/runs/51769886469)). 못 돈 시험까지 돌았다면 가장 긴 묶음이 약 288초였다(어림).
+- **잰 값:** 2026-12-25에 끝까지 돈 47회에서 묶음 1은 118~230초, 묶음 2는 124~235초다. 같은 시험이라도 러너에 따라 main의 최근 실행(51770060065)의 0.79~1.31배가 걸렸다.
+- **아래쪽 근거:** #298과 #316이 모두 들어오면 긴 묶음이 보통 약 237초, 가장 느린 러너에서 약 310초다(어림). 380초는 여기에 70초가 남는다.
+- **위쪽 근거:** 저장소 받기가 한 번 멈추고(60초) Chromium 내려받기도 한 번 멈추면(90초) 시험 시작까지 약 197초다(보통 준비 최대 47초 포함). 197 + 380 + 마무리 7초 = 584초로 잡 한도 600초 안이다. 공유 870초에서도 `setup`이 한도 4분을 다 쓴 경우 433초가 남는다(러너 대기 제외). 두 받기가 모두 끝까지 멈춘 날은 잡 한도가 먼저 온다.
+- **다시 볼 신호:** 묶음 하나가 320초(제한의 약 85%)를 넘으면 제한을 더 올리지 말고 묶음을 나눈다.
 
 ### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
 
@@ -462,6 +482,30 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-10 보완 — 저장소 받기가 멈출 때 (T277-282)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3절·`ci.yml`·`image-amd64.yml`·`scripts/ci/test_checkout.py` | 첫 받기를 1분에 끊고 2분 한도로 한 번 더 받음. 잡 한도·체크 이름·시험은 그대로 | git fetch가 응답 없이 멈춰 main의 contract가 4분 한도에 취소됨 |
+
+### draft-10 보완 — e2e 묶음의 전체 제한 (T277-288)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3-1-2절·`playwright.config.ts` | `globalTimeout`을 240초에서 380초로 올림. 잡 한도·공유 마감·체크 이름·시험은 그대로 | 실패한 시험 없이 240초에 끊긴 실행 두 건 |
+
+### draft-10 보완 — 실패한 잡만 다시 돌릴 때의 마감 (T277-280)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3절·`ci.yml` `setup`·`scripts/ci/within-budget.sh`·`test_within_budget.py` | 실패한 잡만 다시 돌리면 그 잡에서 870초를 다시 셈. 첫 시도·전체 재실행의 공유 마감과 잡 한도는 그대로. "전체를 다시 돌린다"는 임시 안내를 바꿈 | 재시도한 e2e-smoke가 약 3분만 받아 exit 124로 끊김 |
+
+### draft-10 보완 — e2e-smoke의 apt 설치 제거 (T277-258)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3-1-1절·`ci.yml` `e2e-smoke`·`scripts/e2e-smoke.ts` | `--with-deps`를 빼고 Chromium 내려받기를 90초씩 두 번으로 묶음. 잡 한도·체크 이름·시험은 그대로 | Ubuntu 패키지 서버가 느려 시험 전후로 취소된 실행 세 건 |
 
 ### draft-10 보완 — 이름 바꾸기 판정·`tokens:check` 자리 (T277-249)
 

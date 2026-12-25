@@ -9,7 +9,8 @@ export const WorkDataContext = createContext<{
   dashboard: { state: ReadState<HeaderDashboard>; retry: () => void };
   productQuery: string; setProductQuery: (value: string) => void;
   connectionSnapshot?: string; setConnectionSnapshot: (value: string | undefined) => void;
-  home: { state: ReadState<HomeSummary>; retry: () => void };
+  /** retry는 판매자가 누른 다시 확인이고, expire는 홈 기준이 만료됐을 때 저절로 한 번만 다시 읽는다(home-restart). */
+  home: { state: ReadState<HomeSummary>; retry: () => void; expire: (code?: string) => boolean; notice: string };
 } | null>(null);
 export function useWorkData() {
   const context = useContext(WorkDataContext);

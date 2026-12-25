@@ -1,0 +1,950 @@
+{
+ "label": "뒤",
+ "head": "78390d3317636bc2f8fabdf253629eba776e7236",
+ "base": "ff86ffa5ec0b172152ed65f9df3ee88ad7cc7082",
+ "dirty": false,
+ "buildId": "3IdQXIb7DPqpUvWz1pDLi",
+ "buildAt": "2026-12-25T06:10:41.838Z",
+ "startedAt": "2026-12-25T06:13:02.754Z",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-25T06:13:40.279Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "list",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "list",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "list",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "list",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "list",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "list",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "many",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "many-open",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "long",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "urgent",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "remaining",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "unrelated",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "loading",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "search",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "search-empty",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "partial",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "partial-checking",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "partial-search",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "failed",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "expired",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "old-badge",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-batch",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-future",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-order",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "batch-missing",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "nothing-opens",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  }
+ ]
+}

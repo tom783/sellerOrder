@@ -66,7 +66,7 @@ try {
   for (const [label, build] of [["전달실패 manual", () => make(2, { bare: true })], ["전송중 manual", () => make(2, { upto: "전송중", bare: true })], ["전달됨 trade_link", () => make(2, { channel: "trade_link", upto: "전달됨", bare: true })], ["self", () => self(2)]] as [string, () => Promise<h.Batch>][]) {
     const x = await build(), i = x.items[0]!, next = await run(x, db => h.another(db, x, x.supplier, 9));
     await deny(`${label} 이월하며 줄도 옮기기`, x, movedOut, async db => { await moveLine(db, i.line, next); await db.query("UPDATE po_assignments SET batch_id=$2 WHERE order_item_id=$1", [i.item, next]); });
-    if (label === "전송중 manual") { // 보내는 중에는 뺄 수 없다(DB.md §30). 전에 빠진 자료를 심어 이어서 본다.
+    if (label === "전송중 manual") { // 보내는 중에는 뺄 수 없다(DB.md §31). 전에 빠진 자료를 심어 이어서 본다.
       await deny(`${label} 줄 끝내기`, x, { by: "so_send_result_guard" }, db => h.release(db, x, i)); await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await root.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [i.line]); await root.query("DELETE FROM po_assignments WHERE order_item_id=$1", [i.item]); await root.query("COMMIT"); }
     if (label !== "전달됨 trade_link") { if (label !== "전송중 manual") await run(x, db => h.release(db, x, i)); assert((await h.one(root, "SELECT ended_at e FROM po_lines WHERE id=$1", [i.line])).e, `${label} 줄 종료`);
       await deny(`${label} 끝난 줄 옮기기`, x, movedOut, db => moveLine(db, i.line, next));

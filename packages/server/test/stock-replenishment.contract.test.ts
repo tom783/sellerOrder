@@ -258,7 +258,7 @@ describe("T277-216 병합 DB 계약", () => {
     expect(op.description).toContain("INVENTORY_NOT_DEDUCTED, INVENTORY_NOTHING_TO_RESTORE, INVENTORY_NOT_CANCELLED, INVENTORY_NOT_ACTIVE");
   });
   it("B 전용 버튼과 A 공개 줄의 허용 필드를 고정한다", () => {
-    expect(Object.keys(api.components.schemas.TradeOrderDetailLine.properties).sort()).toEqual(["id", "productName", "optionName", "quantity", "recipient", "revision", "ownReplyIds", "canConfirmNotShipped"].sort());
+    expect(Object.keys(api.components.schemas.TradeOrderDetailLine.properties).sort()).toEqual(["id", "productName", "optionName", "quantity", "recipient", "revision", "ownReplyIds", "canConfirmNotShipped", "sellerShippedOnMarketplace"].sort());
     expect(api.components.schemas.TradeOrderDetailLine.required).toContain("canConfirmNotShipped");
     expect(Object.keys(api.components.schemas.BatchLine.properties).sort()).toEqual(["orderItemId", "productId", "salesOptionId", "productName", "optionName", "quantity", "included", "exclusionReason", "revision", "templateMissingColumns"].sort());
     expect(api.components.schemas.BatchLine.additionalProperties).toBe(false);

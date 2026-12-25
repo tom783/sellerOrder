@@ -11,7 +11,7 @@ async function command(args: string[], env = process.env) {
   return Number(status ?? 1);
 }
 await mkdir(".e2e-output", { recursive: true });
-if (await command(["exec", "playwright", "install", ...(process.env.CI ? ["--with-deps"] : []), "--only-shell", "chromium"])) throw new Error("브라우저 준비 실패");
+if (await command(["exec", "playwright", "install", "--only-shell", "chromium"])) throw new Error("브라우저 준비 실패");
 if (await command(["--filter", "@sellerorder/web", "build"])) throw new Error("브라우저용 웹 빌드 실패");
 const web = await startSmokeWeb();
 try {

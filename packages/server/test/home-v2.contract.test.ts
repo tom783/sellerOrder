@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { commandSchema, problemSchema } from "@sellerorder/contracts";
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
+import { homeDispatchPageSchema, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 import { asOf, known, uncollected } from "./fixtures/work-read.ts";
 import { partialSummary, remainingTasks, snapshot, summary, taskPage, urgentTasks, zeroSummary, dispatchPage } from "./fixtures/home-filter.ts";
 import { homeV2Fields } from "./fixtures/home-v2-projection.ts";
@@ -78,6 +79,38 @@ describe("옛 응답 호환", () => {
       expect(schemas[name].required, `${name}.${field}`).not.toContain(field);
       expect(schemas[name].properties[field].description, `${name}.${field}`).toMatch(/옛 서버|T277-227|연결 줄|문구 재료/);
     }
+  });
+});
+
+describe("지금 웹이 새 값을 읽는 방법 (API.md §21 표)", () => {
+  const taskPageOf = (tasks: object[]) => ({ items: tasks.map((row, index) => ({ ...row, id: `task-${index}` })), asOf, nextCursor: null, hasMore: false, snapshot, filter: "all", scope: "all", category: null, coverage: "complete", total: known(tasks.length) });
+  const rowPageOf = (rows: S["HomeTaskRow"][]) => ({ items: rows.map((row, index) => ({ ...row, id: `row-${index}` })), asOf, nextCursor: null, hasMore: false, snapshot, view: "rows", filter: "all", coverage: "complete", total: known(rows.length),
+    groupCounts: Object.fromEntries(rows.map(row => [row.group, known(rows.filter(item => item.group === row.group).reduce((sum, item) => sum + item.taskCount, 0))])), dispatchFold: null });
+  const waitingTask: S["HomeTask"] = { ...base, processingAction: "dispatch_time_missing", taskKind: "dispatch_time_missing", target: target("supplier"), category: "발주·상품", group: "connection_inventory" };
+  const urgentSupply: S["HomeTask"] = { ...base, processingAction: "inventory_out_of_stock", taskKind: "inventory_out_of_stock", stockCauses: ["trading_partner"], target: target("sale_option"), category: "발주·상품", group: "stock_claim", badgeKind: "out_of_stock",
+    urgent: true, state: "긴급", dueAt: at, deadline: time("shipping"), detail: { waitingOrderCount: 2, earliestShippingDeadline: time("shipping").when } };
+  it("요약, 보낼 발주, 판매 현황의 새 필드는 버리고 나머지를 그대로 읽는다", () => {
+    const added = (name: keyof typeof homeV2Fields) => Object.fromEntries(homeV2Fields[name]!.map(field => [field, "새 값"]));
+    const sales = salesPage(), dispatches = dispatchPage();
+    expect(homeSummarySchema.parse({ ...summary, ...added("HomeSummary") })).toEqual(homeSummarySchema.parse(summary));
+    expect(homeDispatchPageSchema.parse({ ...dispatches, ...added("HomeDispatchPage") })).toEqual(homeDispatchPageSchema.parse(dispatches));
+    expect(homeProductSalesPageSchema.parse({ ...sales, items: sales.items.map(row => ({ ...row, ...added("HomeProductSalesRow") })) })).toEqual(homeProductSalesPageSchema.parse(sales));
+  });
+  it("할 일의 새 필드, 급한 거래처 품절, 연결되지 않은 클레임, 공급처 대상을 모두 아는 줄로 읽는다", () => {
+    const tasks = [claimTask, returnTask, soldOut, selfShip, connection, unlinkedClaim, urgentSupply, waitingTask], page = taskPageOf(tasks);
+    check("HomeTaskPage", page);
+    expect(homeTaskPageSchema.parse(page).items.map(row => row.unsupported)).toEqual(tasks.map(() => false));
+  });
+  it("표시줄의 배지, 연결 줄, 공급처 재료와 새 줄 종류 둘을 모두 아는 줄로 읽는다", () => {
+    const waitingRow: S["HomeTaskRow"] = { ...supplierRow, group: "connection_inventory", urgent: false, processingAction: "dispatch_time_missing", target: target("supplier"), supplierTask: { ...supplierRow.supplierTask!, taskKind: "dispatch_time_missing", scheduledAt: null, earliestDeadline: null } };
+    const rows: S["HomeTaskRow"][] = [supplierRow, unlinkedRow, waitingRow, { ...productRow, badge: badge("tracking_check") }], page = rowPageOf(rows);
+    check("HomeTaskRowPage", page);
+    expect(homeTaskRowPageSchema.parse(page).items.map(row => row.unsupported)).toEqual(rows.map(() => false));
+  });
+  it("모르는 종류는 그 줄만 숨기고 아는 종류의 모순은 페이지를 거부한다", () => {
+    expect(homeTaskPageSchema.parse(taskPageOf([base, { ...base, relation: "later" }, { ...base, target: { ...base.target, kind: "later" } }])).items.map(row => row.unsupported)).toEqual([false, true, true]);
+    expect(homeTaskPageSchema.safeParse(taskPageOf([base, { ...urgentSupply, stockCauses: ["own"] }])).success).toBe(false);
+    expect(guide).not.toMatch(/\*\*(할 일|표시줄) 페이지 전체를 거부한다/);
   });
 });
 

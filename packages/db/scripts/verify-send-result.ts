@@ -8,7 +8,7 @@ import { another, assign, batch as handoffBatch, claim, current, delivered, dete
 import { refused, sender, sure, swapped, words } from "./send-result-fixture.ts";
 import { fixture, snapshot, templateContext } from "./supplier-template-test.ts";
 
-// T277-256 발주서를 보내는 중에 알게 된 취소는 저장만 한다(TRN-CAN-46, DB.md §30). 기대값은 직접 적는다. 격리 PG17 전용.
+// T277-256 발주서를 보내는 중에 알게 된 취소는 저장만 한다(TRN-CAN-46, DB.md §31). 기대값은 직접 적는다. 격리 PG17 전용.
 const e = await environment("sendresult");
 try {
   await e.migrate(); const db = await e.client(), app = await e.client("sellerorder_app");
@@ -30,7 +30,7 @@ try {
     ["전달실패(까닭 없음)", "결과를 기다림", [...first, "PO-07"]], ["전달실패(모르는 까닭)", "결과를 기다림", [...first, "PO-07:delivery_unknown"]], ["전달실패(사람 확인을 기다리다 끝남)", "결과를 기다림", [...first, "PO-09", "PO-16:manual_handoff"]],
     ["전송중(확실한 실패 뒤 다시)", "결과를 기다림", [...first, "PO-07:post_failed", "PO-08"]], ["전송중(모르는 실패 뒤 다시)", "결과를 기다림", [...first, "PO-07", "PO-08"]],
     ["전달실패(다시 보내다 확실히 실패)", "받지 못한 것이 확실", [...first, "PO-07:post_failed", "PO-08", "PO-07:post_failed"]], ["전달실패(확실한 실패 뒤 다시 보내다 모름)", "결과를 기다림", [...first, "PO-07:post_failed", "PO-08", "PO-07"]],
-    // 앞 시도를 모른 채 다시 보내다 확실히 실패하면 앞 시도까지 받지 않은 것으로 읽힌다. 정상 서버는 모르는 실패를 적지 않는다(§30.2의 한계).
+    // 앞 시도를 모른 채 다시 보내다 확실히 실패하면 앞 시도까지 받지 않은 것으로 읽힌다. 정상 서버는 모르는 실패를 적지 않는다(§31.2의 한계).
     ["전달실패(모르는 실패 뒤 다시 보내다 확실)", "받지 못한 것이 확실", [...first, "PO-07", "PO-08", "PO-07:post_failed"]],
     ["전달됨", "이미 보냄", [...first, "PO-06", "ORD-08"]], ["전달됨인데 발주대기", "결과를 기다림", [...first, "PO-06"]], ["전송중인데 발주전송됨", "결과를 기다림", [...first, "ORD-08"]], ["전달실패(까닭 없음)인데 발주전송됨", "결과를 기다림", [...first, "ORD-08", "PO-07"]],
     ["무응답", "이미 보냄", [...first, "PO-06", "ORD-08", "PO-12"]], ["전송중(전달된 뒤 다시, TRN-PO-14)", "이미 보냄", [...first, "PO-06", "ORD-08", "PO-12", "PO-14"]], ["전달실패(전달된 뒤 다시 보내다 모름)", "이미 보냄", [...first, "PO-06", "ORD-08", "PO-12", "PO-14", "PO-07"]],
@@ -216,7 +216,7 @@ try {
       const r = await tried(x, send(x)); assert.equal(said(r as never), refused(words.excluded), `${label}: 확정한 뒤 제외`); assert.equal(r!.detail, `order_item_id=${left.item}`); assert.equal(said(await tried(x, send(x), stopRule("NEW.template_snapshot_id IS NOT NULL OR ", "")) as never), ok, `${label}: 고정본을 보지 않는 변이`); killed(1);
       await pass("되살린 제외", x, async c => { await c.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [left.line, x.user]); await send(x)(c); }, stopRule("(x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')", "true")); await pass("줄 끝내기와 시작을 한 번에", x, async c => { await release(c, x, left); await send(x)(c); });
       await tx(app, x, async () => { await lock(app, x); await release(app, x, left); await send(x)(app); }); await tx(app, x, () => delivered(app, x));
-      // 늦게 뺀 주문은 같은 공급처의 다음 발주와 보류는 되고, 다른 공급처로는 옮기지 못한다(전부터 같다, DB.md §30.9).
+      // 늦게 뺀 주문은 같은 공급처의 다음 발주와 보류는 되고, 다른 공급처로는 옮기지 못한다(전부터 같다, DB.md §31.9).
       const to = await tx(app, x, () => insert(app, "suppliers", { seller_id: x.seller, name: "다음", kind: "supplier", contact_ref: "합성", delivery_channel: "manual", send_mode: "review", confirmation_due_rule: "합성" })); await pass("뺀 주문의 다음 발주", x, async c => assign(c, x, left, await another(c, x, x.supplier), x.supplier)); await pass("뺀 주문의 보류와 취소", x, async c => { const k = await claim(c, x, left.item); await step(c, x.seller, "ORD-05", left.run); await step(c, x.seller, "CAN-02", k); });
       assert.equal(said(await tried(x, c => switched(c, x, left.run, to)) as never), refused("보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음"), `${label}: 뺀 주문의 공급처 바꾸기`); await tx(app, x, () => step(app, x.seller, "PO-12", x.batch)); await tx(app, x, () => out(x, goes)(app)); await pass("이미 보낸 주문을 제외한 재알림", x, send(x, "PO-14"), sentRule2); }
     { const [x, , left] = await open2(); assert.equal(said(await tried(x, async c => { await form(x)(); await out(x, left)(c); await send(x)(c); }) as never), refused(words.excluded), `${label}: 확정, 제외, 시작을 한 번에`); }
@@ -226,13 +226,13 @@ try {
     { // 고정본만 만들고 확정하기 전에 제외하면 전부터 있던 검사가 낡은 고정본을 거부한다. 고정본을 새로 만들면 보낸다.
       const [x, , left] = await open2(), snap = await tx(app, x, () => snapshot(app, x)); await tx(app, x, () => out(x, left)(app)); const at2 = new Date().toISOString(); assert.equal(said(await tried(x, c => step(c, x.seller, go, x.batch, { set: { template_snapshot_id: snap, frozen_at: at2 } })) as never), "40001 오래된 생성 snapshot 동결 금지", label); await tx(app, x, form(x)); await pass("고정본을 새로 만듦", x, send(x)); }
   }
-  { // 전달함(TRN-PO-17)은 막지 않는다. 까닭을 모르는 실패에서는 줄을 먼저 끝낼 수 없어, 막으면 이미 전한 파일을 기록할 길이 없다. 확실한 실패에서는 줄을 끝낸 뒤 기록한다(DB.md §30.8).
+  { // 전달함(TRN-PO-17)은 막지 않는다. 까닭을 모르는 실패에서는 줄을 먼저 끝낼 수 없어, 막으면 이미 전한 파일을 기록할 길이 없다. 확실한 실패에서는 줄을 끝낸 뒤 기록한다(DB.md §31.8).
     for (const [reason, dropped] of [["post_failed", ok], ["delivery_unknown", refused(words.leave)]] as const) {
       const m2 = await handoffBatch(db, 2, { bare: true, reason }), [goes, left] = m2.items as [Item, Item]; await tx(app, m2, async () => { await lock(app, m2); await insert(app, "po_exclusions", { seller_id: m2.seller, batch_id: m2.batch, order_item_id: left.item, line_id: left.line, reason: "재조회 실패", checked_at: new Date() }); }); await tx(app, m2, () => download(app, m2));
       const hand = async () => { const ev = id(), when = new Date(), attempt = await insert(app, "delivery_attempts", { seller_id: m2.seller, batch_id: m2.batch, channel: "manual", confirmation_kind: "seller_mark", confirmed_by: m2.user, confirmed_at: when, handoff_file_id: (await current(app, m2)).id, mark_event_id: ev }), when2 = when.toISOString(); await step(app, m2.seller, "PO-17", m2.batch, { owner: m2.user, at: when2, eventId: ev, set: { delivered_at: when2, delivery_evidence_event_id: ev, delivery_attempt_id: attempt } }); await step(app, m2.seller, "ORD-08", goes.run, { at: when2 }); };
       const tried = async (run: () => Promise<unknown>) => { await app.query("BEGIN"); try { await templateContext(app, m2); await lock(app, m2); await run(); await flush(app); return ok; } catch (x) { return said(x as never); } finally { await app.query("ROLLBACK"); } };
       assert.equal(await tried(() => release(app, m2, left)), dropped, `${reason}: 줄 끝내기`); assert.equal(await tried(hand), ok, `${reason}: 줄이 남은 전달함`); if (dropped === ok) assert.equal(await tried(async () => { await release(app, m2, left); await hand(); }), ok, "줄을 끝내고 전달함"); } }
-  { // 까닭을 모르는 전달실패에 받은 파일과 취소가 겹치면 "이미 전했어요"와 고객 철회만 남는다(DB.md §30.2). 까닭을 알면 "아직 안 전했어요"도 된다.
+  { // 까닭을 모르는 전달실패에 받은 파일과 취소가 겹치면 "이미 전했어요"와 고객 철회만 남는다(DB.md §31.2). 까닭을 알면 "아직 안 전했어요"도 된다.
     for (const [reason, not] of [["delivery_unknown", refused(words.hold)], ["post_failed", ok]] as const) {
       const q = await handoffBatch(db, 2, { bare: true, reason }), hit = q.items[0]!; await tx(app, q, () => download(app, q)); const c = await tx(app, q, () => detect(app, q, hit.item));
       const tried = async (run: () => Promise<unknown>) => { await app.query("BEGIN"); try { await templateContext(app, q); await run(); await flush(app); return ok; } catch (x) { return said(x as never); } finally { await app.query("ROLLBACK"); } };
@@ -245,13 +245,13 @@ try {
     const o = await make(k, ...first); o.claim = await b.save(a, play(o, "감지")) as string; assert.deepEqual([(await b.facts(o)).state, (await b.facts(o)).claims], ["발주대기", ["감지됨"]]); await b.save(a, async c => { for (const n of before) await play(o, n)(c); }); await b.save(a, play(o, ...after)); const f = await b.facts(o); assert.deepEqual([f.state, f.claims], [state, [claim]], `${k} ${label}`); }
   process.stdout.write("통과 SR07 저장만 해 둔 취소가 결과를 안 뒤 출고 중지 요청이나 발주보류로 감\n");
 
-  // SR08: 전에 저장된 어긋난 자료(§30.7의 조회가 찾는 것)의 그 뒤 저장.
+  // SR08: 전에 저장된 어긋난 자료(§31.7의 조회가 찾는 것)의 그 뒤 저장.
   { const make2 = async (...after: string[]) => { const o = await make("manual", ...first); await b.save(a, async c => { o.claim = await b.claim(c, a, o, at); }); await t.plant("UPDATE fulfillment_runs SET state='발주보류' WHERE id=$1", [o.run]); await t.plant("UPDATE claims SET cancel_state='판매처처리가능' WHERE id=$1", [o.claim]); for (const n of after) await b.save(a, play(o, n)); return o; };
     const now = await make2(); await no("전송중에 남은 옛 보류의 줄은 결과를 기다림", t.drop(now), words.leave, [m(OPEN, "IF NOT sending THEN RETURN false; END IF;", "RETURN false;")]); await yes("결과를 적음: 성공", play(now, "PO-06")); await yes("결과를 적음: 실패", play(now, "PO-07:post_failed")); await yes("철회하고 보류를 풂", play(now, "CAN-18", "ORD-06")); await yes("취소 완료 뒤 줄을 끝냄", play(now, "확인", "CAN-09", "ORD-07", "빼기"));
     for (const r of ["PO-06", "PO-07:post_failed", "PO-07"]) { const o = await make2(r); await yes(`${r} 뒤에는 옛 보류의 줄을 끝냄`, t.drop(o)); await yes(`${r} 뒤의 취소 완료`, play(o, "확인", "CAN-09", "ORD-07", "빼기")); }
     const asked = await make("manual", ...first); await b.save(a, async c => { asked.claim = await b.claim(c, a, asked, at); }); await t.plant("UPDATE claims SET cancel_state='출고확인중' WHERE id=$1", [asked.claim]); for (const path of [["PO-06", "ORD-08", "ORD-12", "ORD-14", "CAN-04"], ["CAN-19"], ["CAN-34"], ["CAN-06"]]) await yes(`전송중에 물은 옛 취소: ${path.join(", ")}`, play(asked, ...path)); }
   process.stdout.write("통과 SR08 전에 저장된 어긋난 자료도 결과 기록과 그 뒤 저장이 됨\n");
-  // SR09: 할 일 "취소 확인"을 만드는 데 필요한 값(DB.md §30.6). 이번 보내기를 시작한 때를 앱 역할로 읽고, 할 일의 세 모양이 저장되고 닫히고 홈에 담긴다. 종류 이름은 시험용이다.
+  // SR09: 할 일 "취소 확인"을 만드는 데 필요한 값(DB.md §31.6). 이번 보내기를 시작한 때를 앱 역할로 읽고, 할 일의 세 모양이 저장되고 닫히고 홈에 담긴다. 종류 이름은 시험용이다.
   const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), found = contract.split("<!-- sql:send-started-at -->\n```sql\n"); assert.equal(found.length, 2); const startedSql = found[1]!.split("\n```")[0]!.replaceAll(":seller", "$1").replaceAll(":batch", "$2");
   const started = (o: Order) => b.save(a, async c => (await c.query(startedSql, [a.seller, o.batch])).rows as { started_at: Date; send_version: string }[]), again = ["PO-07:post_failed", "PO-08"];
   for (const k of external) for (const [label, before, go, then] of [["TRN-PO-03", ["PO-01"], ["PO-03"], []], ["TRN-PO-04", ["PO-01", "PO-02"], ["PO-04"], []], ["TRN-PO-08", [...first, "PO-07:post_failed"], ["PO-08"], []], ["두 번째 TRN-PO-08", [...first, ...again, "PO-07:post_failed"], ["PO-08"], []], ["TRN-PO-14", [...first, "PO-06", "ORD-08", "PO-12"], ["PO-14"], []], ["TRN-PO-10", [...first, "PO-09"], ["PO-10"], []],

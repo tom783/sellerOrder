@@ -1,0 +1,104 @@
+{
+ "checking-home": {
+  "result": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 24일(목) 16:00…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"취소 차단 · 1건\" · 4절 가",
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "failed-home": {
+  "result": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "lines": [
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h2 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W6 table>tbody>tr 1440×900 첫 화면 표 행 4개(6개 미만) · 2절 업무 화면"
+  ]
+ },
+ "list-home": {
+  "result": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일 2건\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 24일(목) 16:00…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"취소 차단 · 1건\" · 4절 가",
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "list-unrelated": {
+  "result": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일 1건\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 24일(목) 16:00…\" · 4절 가",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "loading-home": {
+  "result": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "lines": [
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "long-home": {
+  "result": "검사: FAIL 0 · 경고 8 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일 2건\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 24일(목) 16:00…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"취소 차단 · 1건\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "many-home": {
+  "result": "검사: FAIL 0 · 경고 7 · 예외 1",
+  "lines": [
+   "[예외] F10 div.product-results.task-results>section.task-group>button.task-fold-row 글자 끝 화살표 그림(menu-icon menu-icon-…) \"나머지 발주 9장 보기 · 1…\" · 4절 나",
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일 2건\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 section.task-group>button.task-fold-row>span h2 위 14px 머리글 \"나머지 발주 9장 보기\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"취소 차단 · 1건\" · 4절 가",
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "many-urgent": {
+  "result": "검사: FAIL 0 · 경고 6 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일 1건\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 23일(수) 16:00…\" · 4절 가",
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "partial-home": {
+  "result": "검사: FAIL 0 · 경고 8 · 예외 0",
+  "lines": [
+   "[경고] W1 div.task-list-top>button.task-unrelated>span h2 위 14px 머리글 \"상품과 무관한 할 일\" · 4절 가",
+   "[경고] W1 div.product-results.task-results>div.task-list-recheck>p h2 위 14px 머리글 \"12월 24일(목) 14:20…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"발송 마감 지남 · 12월 2…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"12월 24일(목) 16:00…\" · 4절 가",
+   "[경고] W1 a.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 \"취소 차단 · 1건\" · 4절 가",
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W3 section.task-group>ul>li 줄 폭 37.5em · 1절 글자 크기(줄 길이)",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ },
+ "search-home": {
+  "result": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "lines": [
+   "[경고] W1 div.work-area.work-area-home>div.work-content>p.as-of.home-as-of h1 위 14px 머리글 \"응답 기준\" · 4절 가",
+   "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+  ]
+ }
+}

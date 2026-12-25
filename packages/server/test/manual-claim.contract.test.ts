@@ -274,6 +274,7 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(resolution["x-state-transitions"].map(({ id, from, to }: { id: string; from: string; to: string }) => [id, from, to])).toEqual([
       ["TRN-PO-17", "전달실패", "전달됨"], ["TRN-PO-33", "전달실패", "전달실패"], ["TRN-PO-34", "전달실패", "취소됨"],
       ["TRN-ORD-05", "발주대기", "발주보류"], ["TRN-ORD-07", "발주보류", "이행중단"], ["TRN-ORD-08", "발주대기", "발주전송됨"], ["TRN-ORD-12", "발주전송됨", "출고중지요청"],
+      ["TRN-ORD-51", "발주대기", "발송처리완료"], ["TRN-ORD-53", "발주전송됨", "발송처리완료"],
       ["TRN-CAN-01", "감지됨", "취소완료"], ["TRN-CAN-02", "감지됨", "판매처처리가능"], ["TRN-CAN-23", "감지됨", "판매자전달대기"],
     ]);
     expect(api.paths["/batches/{batchId}/delivered"].post["x-error-codes"]["409"]).toContain("CLAIM_OPEN");
@@ -281,7 +282,8 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(api.paths["/claims/{claimId}/manual-message"].get.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
     expect(api.paths["/claims/{claimId}/manual-message"].get.responses["409"]).toBeDefined();
     expect(api.paths["/claims/{claimId}/manual-message"].get["x-error-codes"]["409"]).toEqual(["INVALID_TRANSITION"]);
-    expect(api.components.schemas.ClaimManualMessage["x-content-contract"]).toEqual({ cancellationFields: ["store_name", "order_number", "product", "quantity"], returnFields: ["store_name", "order_number", "product", "quantity", "standardized_reason", "collection_tracking"], allowedStates: ["판매자전달대기", "판매자회수안내대기"], excluded: ["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"] });
+    expect(api.components.schemas.ClaimManualMessage["x-content-contract"]).toEqual({ cancellationFields: ["store_name", "order_number", "product", "quantity"], returnFields: ["store_name", "order_number", "product", "quantity", "standardized_reason", "collection_tracking"], resumeFields: ["store_name", "order_number", "product", "quantity"], allowedStates: ["판매자전달대기", "판매자회수안내대기"],
+      resumeWhen: { openTask: "shipment_resume_notice", claimStates: ["고객철회됨", "취소거부됨"] }, overdueWhen: { claimState: "판매자확인필요", enteredBy: "TRN-CAN-27", fields: "cancellationFields" }, excluded: ["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"] });
     expect(api["x-manual-handoff-contract"].fileAccess.replay).toContain("mutation_revision은 변하지 않는다");
     expect(api.paths["/files/{fileId}/content"].get.description).toContain("판매자에게 내려준 발주 파일 판은 이 경로로 내주지 않는다");
     expect(api.paths["/batches/{batchId}/preview"].get.description).toContain("getFileContent");

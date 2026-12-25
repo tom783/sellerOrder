@@ -131,7 +131,7 @@ try {
     await frozenLine(`${channel} 확정 전`, await open(2, channel));
     if (channel === "self") { const x = await open(2, channel); await run(x, async db => { await act(x, "PO-01")(db); await act(x, "PO-30", { set: { frozen_at: await h.now(db) } })(db); }); await deny("자체 출고 확정보다 이른 종료", x, { by: "so_self_list_guard" }, async db => r.end(db, x.items[1]!, eve)); await frozenLine("self 확정 뒤", x);
       const y = await open(1, channel); await run(y, async db => { await act(y, "PO-01")(db); await act(y, "PO-15")(db); }); await frozenLine("self 취소됨", y); continue; }
-    // 보내는 중에는 줄을 끝낼 수 없다(DB.md §30). 보내기 전에 끝낸 줄이 전송중에도 고정돼 있는지 본다.
+    // 보내는 중에는 줄을 끝낼 수 없다(DB.md §31). 보내기 전에 끝낸 줄이 전송중에도 고정돼 있는지 본다.
     { const x = await open(2, channel); await run(x, db => h.release(db, x, x.items[0]!)); await run(x, async db => r.freeze(db, x, await h.now(db))); assert.equal(await state(x), "전송중"); await frozenLine(`${channel} 전송중`, x); }
     for (const upto of ["전달됨", "전달실패"] as const) await frozenLine(`${channel} ${upto}`, await make(2, { channel, upto }));
     for (const [name, upto] of [["PO-05", "검토대기"], ["PO-38", "차수열림"], ["PO-39", "전달실패"], ["PO-36", "전달실패"]] as [string, h.Stage][]) { const x = await make(1, { channel, upto }); await run(x, async db => { await h.release(db, x, x.items[0]!); await act(x, name, ["PO-38", "PO-39"].includes(name) ? owner(x) : {})(db); }); assert.equal(await state(x), "취소됨"); await frozenLine(`${channel} ${name}로 취소됨`, x); assert.equal((await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [x.seller, x.batch])).n, 0, "취소된 차수에 남은 줄이 다시 생기지 않음"); } }

@@ -77,7 +77,7 @@ try {
       for (const held of o.held === false ? [false] : [false, true]) {
         const g = await t.shop(db, o.from ? { from: o.from } : {}), v = await make(g), twin = await t.option(db, g.s), old = <R,>(run: () => Promise<R>) => o.waits ? t.before(run) : run(); if (held) await old(() => t.move(db, v.i.run, "ORD-05")); await step();
         const plans: [string, Plan][] = [["공급처 변경", t.supplierPlan(g)], ["공급처가 같은 연결 변경", t.mappingPlan(g, twin.option, g.s)], ["연결 해제", t.unlinkPlan(g)]];
-        // 보내기의 결과를 기다리는 발주서에서는 줄을 끝내는 순간 먼저 거부된다(DB.md §30). 그 검사 없이도 옮기기의 판정이 막는지 이어서 본다.
+        // 보내기의 결과를 기다리는 발주서에서는 줄을 끝내는 순간 먼저 거부된다(DB.md §31). 그 검사 없이도 옮기기의 판정이 막는지 이어서 본다.
         if (o.waits && !held) await deny(`${name}에서 뺌 · 결과를 기다림`, WAITS, () => t.change(db, plans[0]![1], { blind: true }));
         for (const [kind, plan] of plans) await deny(`${name}에서 뺌 · ${kind}${held ? " · 발주보류" : ""}`, o.from ? {} : { message: GONE }, () => old(() => t.change(db, plan, { blind: true })));
         if (held) continue; if (edits.length) await killed(`${name}에서 빼기`, edits, () => old(() => t.change(db, plans[0]![1], { blind: true })));
