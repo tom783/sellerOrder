@@ -46,7 +46,7 @@ owner: 웹디자이너
 
 - 감귤은 상품명 왼쪽에 상품 사진이 있다. PC는 `size.photo.detail`이고 이름과 `space.stack` 떨어진다. 휴대폰은 `size.photo.detail-mobile`이고 `space.related` 떨어진다. 나머지 상세에는 사진이 없다
 - 둘 다 버튼이 주 버튼 하나다
-- 사과는 정보 줄이 지금 재고부터 시작한다. 처리할 일, 판매 옵션, 판매채널 줄이 없다
+- 사과는 정보 줄이 지금 재고부터 시작한다. 처리할 일, 판매 옵션, 판매채널 줄이 없다. 판매 옵션이 둘 이상인 상품이면 맨 앞에 판매 옵션 줄을 둔다
 
 ### 까닭 글과 배지
 
@@ -156,7 +156,7 @@ owner: 웹디자이너
 | 종류 | 까닭 | 정보 줄 | 버튼 | 버튼의 글 | 확정 화면 |
 | --- | --- | --- | --- | --- | --- |
 | 발송 마감 | 상품 상세의 마감 안내 | 처리할 일, 판매 옵션, 판매채널, 최근 30일 판매 | 주 버튼 하나 | 상품 상세의 버튼 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1596) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50183) |
-| 안전재고 부족 | 상품 상세의 안전재고 안내 | 지금 재고, 안전재고, 추천 발주, 추천 근거, 최근 30일 판매 | 주 버튼 하나 | 상품 상세의 버튼 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-6091) |
+| 안전재고 부족 | 상품 상세의 안전재고 안내 | 지금 재고, 안전재고, 추천 발주, 추천 근거, 최근 30일 판매. 판매 옵션이 둘 이상인 상품이면 맨 앞에 판매 옵션 | 주 버튼 하나 | 상품 상세의 버튼 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-6091) |
 | 품절 | 품절의 상세 | 주문번호, 공급처와 답한 시각, 발송 기한 | 주 버튼과 테두리 버튼 | 품절의 상세, 다른 공급처 고르기 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50191) |
 | 취소 차단, 공급처가 멈춤 | 취소 차단의 상세 | 주문번호, 공급처 답, 취소 처리 기한 | 주 버튼과 테두리 버튼 | 취소 차단의 상세 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50509) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50924) |
 | 취소 차단, 직접 출고 | 자체 출고 주문의 취소 요청 | 주문번호, 취소 처리 기한 | 같은 폭의 테두리 버튼 둘 | 자체 출고 주문의 취소 요청 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50756) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-51241) |
@@ -169,6 +169,7 @@ owner: 웹디자이너
 | 공급처 응답 없음 | 공급처 응답 없음의 상세 | 처리할 일, 공급처, 보낸 시각, 답을 기다린 시각, 연락처. 아래에 걸린 상품 | 주 버튼과 테두리 버튼 | 공급처 응답 없음의 상세, 여러 상품에 걸친 할 일의 상품 줄 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50616) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-52891) |
 | 상품과 무관한 할 일 | 줄마다 이름과 아래 글 | 없음 | 줄마다 테두리 버튼 하나 | 주문 수집 지연, 클레임 확인 지연, 위 둘이 안 됨 | [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1053-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-54486) |
 
+- 안전재고 부족에서 판매 옵션 줄을 두는 것은 재고가 옵션마다 다르기 때문이다. 옵션이 하나면 확정 화면 그대로다
 - 까닭 글이 바뀌는 때(발주 시각, 품목명, 상품 코드가 없음, 교환 확인, 발주하기 전에 온 취소, 상품이 연결되지 않은 주문의 취소와 반품)는 COPY를 따른다. 확정 화면은 없다
 - 판매처 연결의 할 일은 확정 화면에 없어 아직 정하지 않음
 - 취소 확인, 연결 확인, 거래처 상품 연결 끊김, 거래처 상품 바뀜, 재고 불일치, 재고 확인, 송장 확인, 송장 반영 확인의 상세는 아직 정하지 않음. 확정 화면이 없고, SERVICE_SPEC의 "할 일의 상세" 표에도 이어지는 정보 줄이 없다
