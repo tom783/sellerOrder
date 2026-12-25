@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · 확인일: **2026-12-17 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡)·**T277-294**(통합 시험 여섯 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -88,14 +88,14 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `setup` | pnpm 저장소 캐시 복원, `pnpm install --frozen-lockfile`, 변경 범위 계산(turbo `--filter=...[origin/main]` 또는 동등) | 4분 | 캐시 키: lockfile 해시. Node 버전은 `.nvmrc`/`packageManager` 고정(착수 시점 활성 LTS, TECH_SPEC 5-3) |
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
 | `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
-| `integration` | `setup`, `integration-db`, `integration-db-extra`, `integration-db-c`, `integration-server` 결과가 모두 정확히 success인지 항상 집계 | 2분 | 필수 체크 이름 유지. failure·cancelled·skipped·빈 결과는 실패 |
-| `integration-db` / `integration-db-extra` / `integration-db-c` | 각각 독립된 PG 17.12에서 DB 제약 시험을 세 묶음(A / B / C)으로 실행하고, extra에서 migration·보관 suite도 실행 | 각각 10분 | 단계별 원래 범위 유지, 각 검증은 새 DB 사용 |
-| `integration-server` | PG 17.12 서비스 DB에 migration 적용, schema·types 검사와 모의 서버 통합 | 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
+| `integration` | `setup`과 아래 통합 시험 여섯 잡의 결과가 모두 정확히 success인지 항상 집계 | 2분 | 필수 체크 이름 유지. failure·cancelled·skipped·빈 결과는 실패 |
+| `integration-db` / `-extra` / `-c` / `-d` | 각각 독립된 PG 17.12에서 DB 제약 시험을 네 묶음(A / B / C / D)으로 실행. extra는 migration 검증, d는 보관 suite도 실행 | 각각 10분 | 단계별 원래 범위 유지, 각 검증은 새 DB 사용 |
+| `integration-server` / `integration-server-b` | 각각 독립된 PG 17.12 서비스 DB에 migration을 적용하고 모의 서버 통합 시험을 두 묶음(A / B)으로 실행. schema·types 검사는 앞 잡에서만 | 각각 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
 | `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
 
-새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A·B·C 가운데 한 곳에도 등록한다. migration·보관 suite가 함께 도는 B는 그 시험이 늘 자리로 남겨 두고, 제약 시험은 먼저 A나 C에 넣는다. setup이 문서 전용 변경에서도 미등록·중복·없는 파일·없는 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
+새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A~D 가운데 한 곳에도 등록한다. migration 시험이 늘 자리는 B뿐이므로 제약 시험은 A·C·D에 먼저 넣고, B가 길어지면 B의 제약 시험을 다른 묶음으로 옮긴다. 새 서버 통합 시험 파일(`packages/server/test/**/*.integration.test.ts`)은 `scripts/ci/server-test-groups.json`의 A나 B에 등록한다. setup이 문서 전용 변경에서도 두 목록의 미등록·중복·없는 파일·잘못된 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
 
 - 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`를 돌린다. 일반 문서만 바뀌면 `contract`의 문서 검사만 돈다. 예외인 계약 입력은 `scripts/ci/scope.py`의 `CONTRACT_INPUTS`에 있는 `docs/contracts/openapi.yaml`·`docs/contracts/API.md`·`docs/contracts/DB.md`다. 이 문서만 바뀌면 `code`·`server`·`local`은 false로 유지하면서 `contract`를 true로 하여 웹 타입 재현과 Job 계약 호환 시험을 실행한다(DB.md의 별도 DB 검증은 아래 참조). 시험의 `docs/` 문자열 참조와 목록은 `scripts/ci/test_scope.py`가 대조한다. 경로를 여러 문자열로 나누거나 동적으로 계산하거나 검사 범위 밖의 도우미·외부 패키지에서 읽는 경우는 자동으로 찾지 못하므로 계약 시험 변경 시 직접 확인한다. 디자인 폴더의 코드 입력은 현재 없고 `CODE_INPUTS`와 코드 참조 대조를 유지한다. 발단은 [PR #191](https://github.com/tom783/sellerOrder/pull/191)에서 API·DB 문서를 시험이 읽는데 문서 전용 변경 시 시험이 생략된 것이다.
 - 이름을 바꾸거나 옮긴 파일은 옛 경로와 새 경로를 모두 판정에 넣는다(`git diff --no-renames`). 코드 파일을 문서 경로로 옮긴 PR도 문서 전용이 아니다(T277-249).
@@ -153,45 +153,54 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 | 기존 검사 | 분리 후(지금 구조) | 기존 조건 |
 |---|---|---|
-| 서비스 PG 준비·migration | `integration-server` | server; migration SQL 없으면 기존 경고 |
-| DB 제약·격리 PG 준비 | `integration-db`(A)·`integration-db-extra`(B)·`integration-db-c`(C) | server 또는 db_verify; migration SQL 존재 |
+| 서비스 PG 준비·migration | `integration-server`·`integration-server-b` | server; migration SQL 없으면 기존 경고 |
+| DB 제약·격리 PG 준비 | `integration-db`(A)·`integration-db-extra`(B)·`integration-db-c`(C)·`integration-db-d`(D) | server 또는 db_verify; migration SQL 존재 |
 | migration checksum | `integration-db-extra` | server 또는 db_migrations; migration SQL 존재 |
-| 보관·파기 suite | `integration-db-extra` | server 또는 db_retention; migration SQL 존재 |
+| 보관·파기 suite | `integration-db-d` | server 또는 db_retention; migration SQL 존재 |
 | schema·types | `integration-server` | server, migration SQL 존재 |
-| 모의 서버 통합 | `integration-server` | server |
+| 모의 서버 통합 | `integration-server`(A)·`integration-server-b`(B) | server |
 
-#### DB 시험을 세 잡으로 나눔 (T277-240, 2026-12-25 KST)
+#### 통합 시험을 여섯 잡으로 나눔 (T277-294, 2026-12-25 KST)
 
-위 결정 뒤 DB 시험이 늘어 [PR #236](https://github.com/tom783/sellerOrder/pull/236)에서 DB 잡을 두 묶음으로 나눴고, 이번에 세 묶음으로 다시 나눴다. 두 묶음일 때 DB 잡은 main에서 최대 365초([실행](https://github.com/tom783/sellerOrder/actions/runs/51699007573))였다. 두 묶음의 합이 이미 커서 자리만 바꾸면 둘 다 300초 안팎이 된다. 막는 한계(잡 10분)와 알림(420초)은 바꾸지 않았다.
+DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나눴다. 기준은 **느린 러너에서도 잡 하나가 270초 이하**(330초에서 여유 60초)다. 막는 한계(잡 10분)와 알림(420초)은 그대로다.
 
-| 묶음 · 잡 | 도는 것 | 나누기 전 main 로그로 더한 시험 시간 |
+**러너 속도를 가른 방법.** Actions 로그에는 CPU 모델이 없다. 그래서 잡마다 같은 시험이 전체 중앙값의 몇 배 걸렸는지로 갈랐다. DB 잡은 0.8배 미만을 빠른 러너, 1.14배 이상을 느린 러너로 봤고, 서버 잡은 시험 단계가 190초 미만이면 빠른 러너, 290초 이상이면 느린 러너로 봤다. 같은 시험이 느린 러너에서 약 1.6~1.9배 걸린다. 러너는 잡마다 따로 배정되므로 한 실행 안에서도 섞인다.
+
+**나누기 전.** 2026-12-25 09:07~11:23 UTC에 시작한 실행 41번 가운데 성공한 잡의 첫 시도만 셌다. 취소된 실행과 실패한 잡은 뺐고 문서만 바뀐 실행의 extra도 뺐다. 칸은 `건수: 최소/중앙/최대`(초)다. PR #299에서 시험과 묶음이 바뀌어 따로 적는다. #299가 들어간 쪽은 5번뿐이라 적다.
+
+| 잡 | #299 전, 빠른 러너 | #299 전, 느린 러너 | #299, 빠른 러너 | #299, 느린 러너 |
+|---|---:|---:|---:|---:|
+| `integration-db` | 9: 173/181/186 | 10: 274/282/286 | 1: 208 | 없음(중간 러너 3건 267/273/290) |
+| `integration-db-extra` | 6: 176/182/189 | 7: 281/294/312 | 3: 184/192/197 | 2: 293/306 |
+| `integration-db-c` | 7: 179/188/196 | 6: 270/272/276 | 없음 | 1: 306 |
+| `integration-server` | 7: 219/221/229 | 7: 335/342/345 | 2: 220/226 | 1: 338 |
+
+준비와 마무리(받기·설치·PG 기동·정리)는 DB 잡이 중앙값 39초, 최대 51초이고 서버 잡이 40초, 최대 54초다. 러너 속도와 거의 상관없다.
+
+**후보 비교.** 느린 러너의 어림이다. #299까지 들어간 시험 시간을 느린 러너 값으로 환산하면 DB가 약 804초(제약 588, migration 170, 보관 46), 서버가 약 303초다. 여기에 준비 40초를 더했다. 괄호는 준비가 가장 길었던 경우다. 라와 다의 DB 잡 괄호에는 시험마다 가장 느렸던 값만 더한, 더 나쁜 경우를 적었다. 어림은 실제와 맞았다. 나누기 전 `integration-db-c`의 어림은 준비까지 약 302초였고, 그 뒤 느린 러너에서 돈 main [실행 51777301111](https://github.com/tom783/sellerOrder/actions/runs/51777301111)이 306초였다.
+
+| 안 | 가장 긴 DB 잡 | 가장 긴 서버 잡 | 270초 | 늘어나는 러너 시간 |
+|---|---:|---:|---|---:|
+| 가. 있는 잡 사이에서 묶음만 옮기기 | 약 308초(319) | 약 343초(357) | 넘음 | 0 |
+| 나. 서버만 둘로 | 약 308초(319) | 약 191초(205) | DB가 넘음 | 약 40초 |
+| 다. DB 잡만 하나 더 | 약 243초(262) | 약 343초(357) | 서버가 넘음 | 약 40초 |
+| **라. 나 + 다** | **약 243초(262)** | **약 191초(205)** | **됨** | 약 80초 |
+
+라만 기준을 채운다. 실행 하나의 러너 시간은 중앙값 1,499초(잡별 분 올림 31분)에서 약 5% 는다. 공개 저장소의 표준 러너라 금액은 0이다. 동시에 도는 잡이 둘 늘어, PR이 한꺼번에 몰리면 러너를 기다리는 시간이 늘 수 있다.
+
+| 묶음 · 잡 | 도는 것 | 느린 러너의 시험 시간(어림, 괄호는 시험별 최댓값의 합) |
 |---|---|---:|
-| A · `integration-db` | 제약 시험 28개(기본 제약·G09·G11·공급가·공개 주문·로컬 신원·직접 전달) | 181초 |
-| B · `integration-db-extra` | 제약 시험 7개(공급처 양식·조회 스냅샷) + migration 19개 + 보관 suite | 30 + 104 + 38초 |
-| C · `integration-db-c` | 제약 시험 20개(홈 스냅샷 대상·자체 발송·취소 멈춤·발주 고정·발송 달력·공급처 바꾸기·상태 사건 색인) | 183초 |
+| A · `integration-db` | 제약 시험 26개 | 203초(211) |
+| B · `integration-db-extra` | 제약 시험 7개 + migration 검증 | 199초(200) |
+| C · `integration-db-c` | 제약 시험 19개 | 200초(209) |
+| D · `integration-db-d` | 제약 시험 9개(취소·보내기 결과·직접 전달과 발송 달력의 동시성·변경 전파) + 보관 suite | 203초(208) |
+| A · `integration-server` | 서버 통합 시험 파일 13개 + schema·types | 약 150초 |
+| B · `integration-server-b` | 서버 통합 시험 파일 14개 | 약 150초 |
 
-시간은 [main 실행 51706803919](https://github.com/tom783/sellerOrder/actions/runs/51706803919)의 명령별 시각 차이다. 잡마다 준비(checkout·pnpm·격리 PG)에 아래 세 번의 실행에서 26~51초가 더 들었다. 묶음 안의 순서는 `db:verify`의 순서를 지킨다.
-
-같은 head `6d4fa48`에서 전체 잡을 세 번 차례로 돌렸고, 그 head에서 돈 실행은 이 세 번이 전부다(초).
-
-| 실행 | `integration-db` | `integration-db-extra` | `integration-db-c` | `integration-server` | 전체 시간 | 잡 초 합 | 분 올림 합 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| [1차](https://github.com/tom783/sellerOrder/actions/runs/51709113660/attempts/1) | 174 | 210 | 239 | 331 | 365 | 1,275 | 26 |
-| [2차](https://github.com/tom783/sellerOrder/actions/runs/51709113660/attempts/2) | 252 | 245 | 238 | 359 | 394 | 1,473 | 30 |
-| [3차](https://github.com/tom783/sellerOrder/actions/runs/51709113660/attempts/3) | 233 | 238 | 250 | 292 | 325 | 1,381 | 28 |
-
-나누기 전은 서버 검사까지 모두 돈 main 실행 12건(2026-12-24~25 UTC, 일부 잡만 다시 돌린 1건과 문서 전용 실행은 뺌)이다. DB 시험이 늘어난 뒤의 4건(PR #271 병합부터)을 따로 적는다. PR #279까지 들어간 실행은 그 가운데 1건뿐이다. 칸은 최솟값/중앙값/최댓값이다.
-
-| 표본 | `integration-db` | `integration-db-extra` | 전체 시간 | 잡 초 합 | 분 올림 합 |
-|---|---:|---:|---:|---:|---:|
-| 나누기 전 12건 | 170/239.5/316 | 200/298.5/365 | 307/360.5/394 | 1,039/1,181.5/1,311 | 23/24.5/28 |
-| 그중 PR #271 뒤 4건 | 220/271.5/316 | 313/318/365 | 350/356.5/394 | 1,135/1,205.5/1,311 | 24/25/28 |
-| PR #279까지 들어간 1건 | 308 | 313 | 361 | 1,311 | 28 |
-| 나눈 뒤 3건 | 174/233/252 | 210/238/245 (C 238/239/250) | 325/365/394 | 1,275/1,381/1,473 | 26/28/30 |
-
-- 가장 느린 DB 잡은 줄었지만 전체 시간은 줄지 않았다. 나눈 뒤 전체 시간은 세 번 모두 `integration-server`(292~359초)가 정한다.
-- 러너 사용 시간은 중앙값으로 PR #271 뒤 4건보다 약 176초·3분 늘었다. 잡 하나의 준비 시간이 더해지고 러너마다 속도가 다른 영향이 섞여 있다. 공개 저장소의 표준 러너라 금액은 0이다.
-- 270초까지 남은 여유는 세 번 가운데 가장 느린 잡(252초)에서 18초다. 느린 러너에서는 새 제약 시험 한두 개로 270초를 넘을 수 있다. 알림 420초까지는 168초다.
+- 보관 suite를 D로 옮긴 까닭: migration 검증과 함께 두면 둘만으로 준비 포함 약 255초(최대 266초)라 migration 시험이 늘 자리가 없다.
+- 묶음 안의 순서는 `db:verify`의 순서를 지킨다.
+- 이제 전체 시간은 `e2e-smoke`(나누기 전 195~315초)가 정할 때가 많을 것으로 보인다. 그 잡은 T277-290에서 따로 다룬다.
+- **다시 볼 신호:** 느린 러너에서 잡 하나가 270초를 넘으면 묶음을 옮기고, DB 네 잡이 모두 250초를 넘으면 잡을 더 나눈다.
 
 ### 3-1. e2e-smoke 보류와 실패 전환
 
@@ -311,7 +320,7 @@ GitHub에서 쓰기 권한자는 오너 계정 하나이고 봇도 오너 자격
 | # | 규칙 | 지키는 쪽 | 잡는 장치 |
 |---|---|---|---|
 | G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | main CI 실패 알림(R7), 개발 총괄 통합 기록 |
-| G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)과 `integration-db`·`integration-db-extra`·`integration-db-c`·`integration-server`가 모두 **success**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
+| G2 | 합치기 전 그 PR head SHA의 CI 7잡(setup·static·unit·integration·contract·build·e2e-smoke)과 `integration-db`·`integration-db-extra`·`integration-db-c`·`integration-db-d`·`integration-server`·`integration-server-b`가 모두 **success**이고 run의 `headSha` = PR head임을 확인한다. 노랑(진행 중)·건너뜀만 있는 잡은 녹색으로 치지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | 병합 기록에 run 링크 |
 | G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
 | G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA/digest를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 실행하지 않는다. 이 파일은 현재 미작성이며 명령은 향후 절차다 | DevOps | run 이름·비민감 배포 기록에 승인 링크, 아래 WIF 조건, Cloud Audit Logs |
 | G5 | 배포 워크플로(`deploy-*.yml`)와 WIF pool/provider·attribute mapping/condition·서비스 계정 위임을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급2)한 뒤 합친다. 와일드카드·다른 저장소/ref/워크플로/provider 허용 등 신뢰 범위 확대는 오너 승인(등급3) | DevOps·개발 총괄 | PR 기록 |
@@ -514,11 +523,18 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | 이름을 바꾼 파일의 옛 경로도 판정에 넣음. 실제 git 이름 바꾸기로 시험 | PR #272 검수 지적 |
 | 3-2절 | `tokens:check`를 추가하지 않는다는 옛 문장을 `unit` 잡에서 도는 지금 상태로 고침 | `package.json`의 `unit`, `ci.yml`의 `unit` 잡 |
 
+### draft-10 보완 — 통합 시험 여섯 잡 (T277-294)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3절 잡 표·새 시험 등록·3-0절·4-1절 G2·`ci.yml` | `integration-db-d`와 `integration-server-b`를 더하고 보관 suite를 d로 옮김. 3-0절의 세 잡 기록을 여섯 잡 기록으로 바꿈. 시험 목록·잡 상한·필수 체크 이름은 그대로 | 느린 러너에서 서버 잡 최대 345초, DB 잡 최대 312초. 측정과 비교는 3-0절 |
+| `scripts/ci/server_groups.py`·`server-test-groups.json`·`test_server_groups.py` | 서버 통합 시험 파일의 미등록·중복·없는 파일을 setup에서 막음 | 3절 |
+
 ### draft-10 보완 — DB 시험 세 잡 (T277-240)
 
 | 위치 | 바뀐 점 | 근거 |
 |---|---|---|
-| 3절 잡 표·새 시험 등록·3-0절·4-1절 G2·`ci.yml` | DB 시험 잡에 `integration-db-c`를 더해 셋으로 나눔. 시험 목록·실행 조건·잡 상한·필수 체크 이름은 그대로. G2에 빠져 있던 `integration-db-extra`도 함께 적음 | 두 잡일 때 main 최대 365초, 세 번의 실측은 3-0절 |
+| 3절 잡 표·새 시험 등록·3-0절·4-1절 G2·`ci.yml` | DB 시험 잡에 `integration-db-c`를 더해 셋으로 나눔. 시험 목록·실행 조건·잡 상한·필수 체크 이름은 그대로. G2에 빠져 있던 `integration-db-extra`도 함께 적음 | 두 잡일 때 main 최대 365초, 실측은 [T277-294 전의 3-0절](https://github.com/tom783/sellerOrder/blob/043e7de6/docs/tech/CI_PLAN.md) |
 | `scripts/ci/db_groups.py`·`test_db_groups.py`·`test_integration_workflow.py` | 세 묶음의 미등록·중복·없는 이름·빈 묶음, 잡별 실행 조건, 집계의 빈 결과를 시험으로 막음 | 3-0절 |
 
 ### draft-10 보완 — 웹 API 생성 타입 재현 검사 (T277-80)

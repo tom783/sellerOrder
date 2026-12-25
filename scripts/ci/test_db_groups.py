@@ -12,7 +12,7 @@ from scripts.ci import db_groups
 
 class DbGroupsTest(unittest.TestCase):
     def setUp(self):
-        self.commands = [('node', f'scripts/verify-{name}.ts') for name in ('one', 'two', 'three')]
+        self.commands = [('node', f'scripts/verify-{name}.ts') for name in ('one', 'two', 'three', 'four')]
         self.groups = {name: [list(command)] for name, command in zip(db_groups.NAMES, self.commands, strict=True)}
         self.available = {command[1] for command in self.commands}
 
@@ -38,11 +38,11 @@ class DbGroupsTest(unittest.TestCase):
                     self.rejected(r"미등록=\[\], 중복=\[\('node'", groups=groups)
 
     def test_stale_and_absent(self):
-        self.rejected(r"원본에 없음=\[\('node'", expected=self.commands[:2])
-        self.rejected(r"파일 없음=\[\('node'", available={self.commands[0][1], self.commands[1][1]})
+        self.rejected(r"원본에 없음=\[\('node'", expected=self.commands[:-1])
+        self.rejected(r"파일 없음=\[\('node'", available={command[1] for command in self.commands[:-1]})
 
     def test_unknown_and_lacking_group_names(self):
-        self.rejected(r"없는 묶음 이름=\['d'\]", groups={**self.groups, 'd': [list(self.commands[0])]})
+        self.rejected(r"없는 묶음 이름=\['z'\]", groups={**self.groups, 'z': [list(self.commands[0])]})
         for name in db_groups.NAMES:
             with self.subTest(name=name):
                 self.rejected(rf"빠진 묶음=\['{name}'\]",
@@ -56,7 +56,7 @@ class DbGroupsTest(unittest.TestCase):
     def test_running_unknown_group_fails(self):
         with patch.object(db_groups, 'check', return_value=self.groups), \
                 patch.object(db_groups.subprocess, 'run') as run, \
-                patch.object(db_groups.sys, 'argv', ['db_groups.py', 'run', 'd']), \
+                patch.object(db_groups.sys, 'argv', ['db_groups.py', 'run', 'z']), \
                 contextlib.redirect_stderr(io.StringIO()):  # Actions가 ::error::를 주석으로 읽지 않게 한다
             self.assertEqual(db_groups.main(), 1)
             run.assert_not_called()
