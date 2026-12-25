@@ -31,7 +31,7 @@ const away = async page => { for (const name of ["남은 할 일", "보낼 발�
 // 홈 기준이 만료돼 홈부터 다시 읽게 한다.
 const expire = async page => { await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 }); await away(page); };
 // ONLY=<이름,이름>을 붙이면 그 장면만 찍는다.
-const only = process.env.ONLY?.split(",");
+const only = (process.env.ONLY || undefined)?.split(",");
 // 이름, 주소, 자료, 그림을 남길 폭, 화면을 연 뒤 하는 일. 넘침은 모든 장면을 여섯 폭에서 잰다.
 const scenes = [
   ["dispatch", today_dispatch, {}, all, page => click(page, "button", /^여수예시수산/)],
