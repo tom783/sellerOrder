@@ -174,6 +174,8 @@ x-screen-operations:
   - resolveBatchHandoffCancellation
   - getClaimManualMessage
   - markClaimManualDelivered
+  - markClaimResumeDelivered
+  - markClaimItemSentBack
   - listHomeProductSales
   - getHomeSummary
   - listHomeTasks
@@ -427,6 +429,8 @@ x-screen-operations:
   SCR-08:
   - getClaimManualMessage
   - markClaimManualDelivered
+  - markClaimResumeDelivered
+  - markClaimItemSentBack
   - createReturnPortalLink
   - getActivity
   - getClaim
@@ -23633,7 +23637,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06)와 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -23698,6 +23702,121 @@ paths:
         '409': {$ref: '#/components/responses/Error409'}
         '412': {$ref: '#/components/responses/Error412'}
         '428': {$ref: '#/components/responses/Error428'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /claims/{claimId}/resume-delivered:
+    post:
+      operationId: markClaimResumeDelivered
+      summary: 다시 보내 달라고 전했다고 표시
+      description: '미가입 공급처에 다시 보내 달라고 직접 전한 판매자가 "전달함"을 누른다(T277-168, R398). 경로의 클레임은 고객철회됨이나 취소거부됨으로 끝난 취소이며 HomeTaskDetail.claimId다. 본문은 없다. 그 취소로 생긴 열린 할 일 shipment_resume_notice을 닫고 누른 시각과 사람을 한 번 남긴다. 이 시각부터 공급처는 멈춘 상태가 아니고, 그 발주 줄의 확인 기한도 이 시각부터 센다(SERVICE_SPEC 확인 기한, 저장은 T277-266). 클레임, 이행, 발주서의 상태는 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 공급처가 실제로 받았다는 뜻이 아니다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 누르기 전에 취소가 다시 와서 저절로 닫혔으면 409와 FOLLOWUP_AUTO_CLOSED이고, 공급처는 여전히 멈춘 상태로 남는다. 새 취소의 저장과 이 요청이 겹치면 먼저 잠근 쪽대로다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
+      tags: [owner]
+      security: [{SellerSession: [], SellerCsrf: []}]
+      x-fr-ids: [FR-005, FR-012]
+      x-br-ids: [BR-004, BR-009, BR-014]
+      x-screen-ids: [SCR-01, SCR-08]
+      x-actor: owner
+      x-state-changing: true
+      x-contract-availability: 확인 기한의 저장(T277-266)과 서버 구현, 권한·경합 검증 전 비개방인 API 초안
+      x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
+      x-guard: 이 취소로 생긴 열린 다시 보내 달라고 알리기만. 멈춘 상태를 푸는 것은 이 요청뿐이며 beginException과 revalidateException으로는 닫히지 않는다.
+      x-state-transitions:
+        - {id: TRN-EXC-01, behavior: BEH-EXC, from: 열림, to: 담당중}
+        - {id: TRN-EXC-06, behavior: BEH-EXC, from: 긴급, to: 담당중}
+        - {id: TRN-EXC-09, behavior: BEH-EXC, from: 미룸, to: 열림}
+        - {id: TRN-EXC-02, behavior: BEH-EXC, from: 담당중, to: 해결됨}
+      x-idempotency:
+        required: true
+        scope: seller + authenticated actor + operationId + key
+        replay: 현재 권한 확인 뒤 최초 결과 재생
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+        ttl: 미완료 명령은 TTL로 제거하지 않으며 종료 뒤 기간은 수렴 대기
+      x-cas-contract: X-Expected-Revision은 Claim.revision이다. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412. 누를 수 없는 사유(409)는 판(412)보다 먼저다.
+      x-error-codes:
+        '409': [IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]
+        '412': [VERSION_CONFLICT]
+      parameters:
+        - {name: claimId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/ExpectedRevision'}
+      responses:
+        '200':
+          description: 닫은 결과. 같은 키의 재전송이면 최초 결과다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            Idempotency-Replayed: {schema: {type: boolean}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClaimFollowupResult'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409':
+          description: 멱등 충돌이거나 닫을 수 없는 사유가 있다. 사유는 errors[0].code로 가른다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ClaimFollowupConflict'}
+        '412': {$ref: '#/components/responses/Error412'}
+        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /claims/{claimId}/sent-back:
+    post:
+      operationId: markClaimItemSentBack
+      summary: 회수한 물건을 고객에게 돌려보냈다고 표시
+      description: '도착이나 검수 기록이 있는 반품·교환이 철회되거나 거부된 뒤, 판매자가 물건을 고객에게 돌려보냈다고 "돌려보냈어요"로 표시한다(T277-168, TRN-RET-09·24·25). 경로의 클레임은 고객철회됨이나 거부완료로 끝난 반품·교환이며 HomeTaskDetail.claimId다. 본문은 없다. 연결된 공급처와 미가입 공급처가 같다. 그 클레임으로 생긴 열린 할 일 send_back_to_customer를 닫고 누른 시각과 사람을 한 번 남긴다. 받는 사람 정보를 가린 뒤에도 누를 수 있고 가린 정보를 다시 보이지 않는다. 클레임, 이행, 가림 시각은 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
+      tags: [owner]
+      security: [{SellerSession: [], SellerCsrf: []}]
+      x-fr-ids: [FR-009, FR-012]
+      x-br-ids: [BR-009, BR-012, BR-014]
+      x-screen-ids: [SCR-01, SCR-08]
+      x-actor: owner
+      x-state-changing: true
+      x-contract-availability: 서버 구현과 권한·경합 검증 전 비개방인 API 초안
+      x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
+      x-guard: 이 클레임으로 생긴 열린 돌려보내기만. 저절로 닫히지 않으며 beginException과 revalidateException으로도 닫히지 않는다.
+      x-state-transitions:
+        - {id: TRN-EXC-01, behavior: BEH-EXC, from: 열림, to: 담당중}
+        - {id: TRN-EXC-09, behavior: BEH-EXC, from: 미룸, to: 열림}
+        - {id: TRN-EXC-02, behavior: BEH-EXC, from: 담당중, to: 해결됨}
+      x-idempotency:
+        required: true
+        scope: seller + authenticated actor + operationId + key
+        replay: 현재 권한 확인 뒤 최초 결과 재생
+        conflictCode: IDEMPOTENCY_KEY_REUSED
+        ttl: 미완료 명령은 TTL로 제거하지 않으며 종료 뒤 기간은 수렴 대기
+      x-cas-contract: X-Expected-Revision은 Claim.revision이다. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412. 누를 수 없는 사유(409)는 판(412)보다 먼저다.
+      x-error-codes:
+        '409': [IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]
+        '412': [VERSION_CONFLICT]
+      parameters:
+        - {name: claimId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/ExpectedRevision'}
+      responses:
+        '200':
+          description: 닫은 결과. 같은 키의 재전송이면 최초 결과다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+            Idempotency-Replayed: {schema: {type: boolean}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClaimFollowupResult'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409':
+          description: 멱등 충돌이거나 닫을 수 없는 사유가 있다. 사유는 errors[0].code로 가른다.
+          headers:
+            Cache-Control: {schema: {const: no-store}}
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ClaimFollowupConflict'}
+        '412': {$ref: '#/components/responses/Error412'}
+        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
   /batches/{batchId}/handoff-file:
     post:
@@ -27938,11 +28057,52 @@ components:
         link: {type: string, minLength: 2, maxLength: 1000, pattern: '^/(?!/)[A-Za-z0-9_/-]+$', description: '로그인한 뒤 여는 받은 발주 화면의 앱 안 경로. 불투명 ID만 넣고 쿼리와 외부 주소를 넣지 않는다.'}
       description: 연결된 공급처에 보내는 웹 푸시 본문(TRN-ORD-53·54·56, BR-009, T277-241). 받는 사람의 이름·연락처·주소, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 문장은 고정이다. 미가입 공급처와 직접 출고에는 보내지 않는다. 본문을 받는 공개 API는 없고 서버가 조립한다. 보내기 직전에 활성 연결을 다시 확인하는 규칙은 x-t277-105-policy-boundaries.push를 따른다.
       x-db-status: 수렴 필요. 이 알림의 종류와 대상(받은 발주)을 notifications에 저장할 자리가 없다.
+    ClaimEndNotice:
+      type: string
+      enum: [stop_unsent_withdrawn, stop_unsent_rejected]
+      description: '출고 중지를 전했다고 표시하지 않은 채 취소가 없어진 까닭(T277-168, TRN-CAN-35·37, 전하지도 표시하지도 않고 기한만 지난 TRN-CAN-27 뒤의 TRN-CAN-30·36). stop_unsent_withdrawn은 고객이 취소를 철회함, stop_unsent_rejected는 판매처에서 취소를 거부함이다. 뒤 문장은 둘이 같다. 화면이 모르는 값이면 줄을 보이지 않는다.'
+    ClaimFollowupResult:
+      type: object
+      additionalProperties: false
+      required: [claimId, orderItemId, revision, taskKind, completedAt]
+      properties:
+        claimId: {type: string, minLength: 1, maxLength: 100, description: '이미 끝난 클레임. 경로의 claimId와 같다.'}
+        orderItemId: {type: string, minLength: 1, maxLength: 100}
+        revision: {$ref: '#/components/schemas/Revision', description: '클레임의 판(Claim.revision). 할 일을 닫아도 클레임은 바뀌지 않으므로 보낸 판과 같다.'}
+        taskKind: {type: string, enum: [shipment_resume_notice, send_back_to_customer], description: '닫은 할 일의 종류. HomeTaskDetail.claimTask와 같은 문자열이다.'}
+        completedAt: {type: string, format: date-time, pattern: 'Z$', description: '누른 시각. 그 할 일의 TRN-EXC-02 사건 시각과 같다. shipment_resume_notice면 그 발주 줄의 확인 기한을 이 시각부터 센다.'}
+      description: 클레임이 끝난 뒤의 할 일을 닫은 결과(T277-168). 받는 사람 정보, 공급처 연락처, 보낼 문구를 담지 않는다. 클레임과 이행의 상태는 바뀌지 않는다.
+    ClaimFollowupConflict:
+      allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - type: object
+        required: [status, code]
+        properties:
+          status: {const: 409}
+          code: {enum: [INVALID_TRANSITION, IDEMPOTENCY_KEY_REUSED]}
+        if: {properties: {code: {const: INVALID_TRANSITION}}, required: [code]}
+        then:
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              minItems: 1
+              maxItems: 1
+              items:
+                type: object
+                required: [path, code, message]
+                properties:
+                  path: {const: /claimId}
+                  code: {enum: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]}
+      description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구(R418)는 T277-285가 더한다. message에 받는 사람 정보를 넣지 않는다.
     ClaimManualMessage:
       x-content-contract:
         cancellationFields: [store_name, order_number, product, quantity]
         returnFields: [store_name, order_number, product, quantity, standardized_reason, collection_tracking]
+        resumeFields: [store_name, order_number, product, quantity]
         allowedStates: [판매자전달대기, 판매자회수안내대기]
+        resumeWhen: {openTask: shipment_resume_notice, claimStates: [고객철회됨, 취소거부됨]}
+        overdueWhen: {claimState: 판매자확인필요, enteredBy: TRN-CAN-27, fields: cancellationFields}
         excluded: [recipient_name, recipient_contact, recipient_address, customer_free_text_reason]
       type: object
       additionalProperties: false
@@ -31353,6 +31513,11 @@ components:
           - type: 'null'
           description: 판매처에서 이미 발송된 것을 확인해 끝낸 주문의 사실(TRN-ORD-49~59, T277-241). null은 그렇게 끝난 주문이 아닌 것이고 모름이 아니다. 우리가 올린 송장으로 끝난 주문(TRN-ORD-24·27)도 null이다. 이때 판매처에 들어 있는 송장이 우리가 올린 것과 다르면 tracking.source는 marketplace다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이며 화면은 이 주문에 관한 말과 버튼을 보이지 않는다.
           x-db-status: 수렴 필요. 끝난 까닭과 판매처 발송 시각, 공급처가 보낸 것이 아니라고 누른 기록의 저장은 T277-242다.
+        claimEndNotice:
+          anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
+          description: '출고 중지를 전했다고 표시하기 전에 취소가 없어진 주문에 보일 한 줄의 까닭(T277-168). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. 마지막 취소가 그렇게 끝났고 미가입 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다.'
+          x-db-source: 그 주문의 마지막 취소 종결 사건과 앞선 TRN-CAN-24·07, 다시 보내 달라고 알리기의 TRN-EXC-02에서 파생
+          x-db-status: 대응/파생
       allOf:
       - x-marketplace-dispatch-guard: true
         if: {required: [recipient], properties: {recipient: {type: object, required: [notCollected], properties: {notCollected: {const: true}}}}}
@@ -31377,6 +31542,9 @@ components:
               - {required: [supplierDidNotShip], properties: {supplierDidNotShip: {type: object}}}
               - {required: [phase], properties: {phase: {const: before_order}}}
         then: {properties: {tracking: {anyOf: [{type: 'null'}, {type: object, required: [source], properties: {source: {const: marketplace}}}]}}}
+      - x-claim-followup-guard: true
+        if: {required: [claimEndNotice], properties: {claimEndNotice: {type: string}}}
+        then: {properties: {fulfillmentState: {const: 발주전송됨}, supplierId: {type: string}}}
       description: 판매처 원 상태·이행·클레임은 별도 축. 교환 원 연결 ID가 없으면 추측 병합하지 않고 중복 의심으로 자동 발주를 멈춘다.
     BatchLine:
       type: object
@@ -32097,7 +32265,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. self_ship_tracking_required는 자체 출고 상품주문 하나의 “직접 출고 · 송장 입력 필요”이며 causeId는 그 상품주문이다. dueAt과 urgentAt은 함께 있거나 함께 없고 urgentAt은 dueAt보다 늦지 않다. 앞뒤 비교는 스키마로 쓸 수 없어 만드는 서버가 지킨다(x-self-ship-task-contract).
+          description: file_delivery_required는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이며 delivery_failed는 현재 활성 연결의 게시 실패다. post_failed 뒤 연결이 끊기면 file_delivery_required로 표시하되 원 reason_code와 오류 집계는 유지한다. 전자는 보낼 발주의 한 종류로 차수당 한 번만 센다. self_ship_tracking_required는 자체 출고 상품주문 하나의 “직접 출고 · 송장 입력 필요”이며 causeId는 그 상품주문이다. dueAt과 urgentAt은 함께 있거나 함께 없고 urgentAt은 dueAt보다 늦지 않다. 앞뒤 비교는 스키마로 쓸 수 없어 만드는 서버가 지킨다(x-self-ship-task-contract). shipment_resume_notice(다시 보내 달라고 알리기)와 send_back_to_customer(회수한 물건을 고객에게 돌려보내기)는 끝난 클레임 하나가 원인이고(causeId) 대상은 그 상품주문 하나다. 앞의 것은 dueAt과 urgentAt이 함께 있거나 함께 없고, 뒤의 것은 둘 다 없어 긴급이 되지 않는다(x-claim-followup-contract).
           x-db-source: exceptions.kind
           x-db-status: 대응/파생
         state:
@@ -32310,6 +32478,19 @@ components:
                 type: 'null'
               resolutionReason:
                 type: 'null'
+      - x-claim-followup-guard: true
+        if: {required: [kind], properties: {kind: {enum: [shipment_resume_notice, send_back_to_customer]}}}
+        then:
+          properties:
+            category: {const: 클레임}
+            causeType: {const: claim}
+            affectedCount: {const: 1}
+            productId: {type: string, minLength: 1, maxLength: 100}
+            salesOptionId: {type: string, minLength: 1, maxLength: 100}
+            immediate: {const: false}
+          oneOf:
+          - properties: {dueAt: {type: 'null'}, urgentAt: {type: 'null'}, state: {not: {const: 긴급}}}
+          - properties: {kind: {const: shipment_resume_notice}, dueAt: {type: string, format: date-time}, urgentAt: {type: string, format: date-time}}
     Activity:
       type: object
       additionalProperties: false
@@ -32525,6 +32706,15 @@ components:
           - type: 'null'
           x-db-source: 연결 exceptions.resolved_at(알림 읽음과 별개)
           x-db-status: 대응/파생
+        claimEndNotice:
+          anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
+          description: '출고 중지를 전했다고 표시하기 전에 취소가 없어졌다는 알림이면 그 까닭(T277-168). OrderItem.claimEndNotice와 같은 값이다. 할 일이 생기지 않은 알림이라 targetType은 order_item이고 dueAt과 resolvedAt은 null이다. null은 그런 알림이 아닌 것이고, 필드가 없으면 옛 서버다.'
+          x-db-source: notifications.event_id가 가리키는 취소 종결 사건(TRN-CAN-30·35·36·37)과 비어 있는 exception_id에서 파생
+          x-db-status: 대응/파생
+      allOf:
+      - x-claim-followup-guard: true
+        if: {required: [claimEndNotice], properties: {claimEndNotice: {type: string}}}
+        then: {properties: {kind: {const: seller_action}, targetType: {const: order_item}, dueAt: {type: 'null'}, resolvedAt: {type: 'null'}}}
       description: 앱 내 알림 데이터. PII 없음. 접수/회수 대기에는 조용히 진행하고 판매자 행동이 생기거나 긴급해질 때만 알린다.
     Dashboard:
       type: object
@@ -37183,8 +37373,8 @@ components:
       description: 반품·교환으로 돌아온 물건의 확인 결과.
     HomeTaskClaimKind:
       type: string
-      enum: [cancel_before_shipping, cancel_while_sending, already_shipped, canceled_shipment, claim_check, collection_notice, collection_delayed, marketplace_processing]
-      description: 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. 기한은 cancel_claim, 모르면 shipping, 둘 다 모르면 null이고 급하지 않음(R404)), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
+      enum: [cancel_before_shipping, cancel_while_sending, already_shipped, canceled_shipment, claim_check, collection_notice, collection_delayed, marketplace_processing, shipment_resume_notice, send_back_to_customer]
+      description: 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. 기한은 cancel_claim, 모르면 shipping, 둘 다 모르면 null이고 급하지 않음(R404)), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. shipment_resume_notice는 다시 보내 달라고 알리기, send_back_to_customer는 회수한 물건을 고객에게 돌려보내기이며 둘 다 클레임이 끝난 뒤의 할 일이다(T277-168). 이 둘은 HomeTask.processingAction과 Exception.kind도 같은 문자열이다. 여닫는 조건은 x-claim-followup-contract에 있다.
     HomeTaskShipment:
       type: object
       additionalProperties: false
@@ -37313,12 +37503,13 @@ components:
         claimTask:
           anyOf: [{$ref: '#/components/schemas/HomeTaskClaimKind'}, {type: 'null'}]
           description: 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다.
-        claimId: {type: string, minLength: 1, maxLength: 100, description: '클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. 취소된 주문 출고의 target.kind가 order_item이면 필수다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage).'}
+        claimId: {type: string, minLength: 1, maxLength: 100, description: '클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. 취소된 주문 출고의 target.kind가 order_item이면 필수다. 다시 보내 달라고 알리기와 돌려보내기는 이미 끝난 클레임이며 늘 필수이고, 문구와 닫는 요청의 경로에 넣는다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage).'}
         shipment:
           anyOf: [{$ref: '#/components/schemas/HomeTaskShipment'}, {type: 'null'}]
           description: 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다.
         marketplaceDispatched: {type: [boolean, 'null'], description: '이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다.'}
         replacement: {type: [string, 'null'], enum: [none, stopped, shipped, null], description: '교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. null은 모르는 것이다.'}
+        recipientMasked: {type: [boolean, 'null'], description: '돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 필드가 없으면 돌려보내기가 아니다.'}
         trackingIssue:
           anyOf: [{$ref: '#/components/schemas/HomeTaskTrackingIssue'}, {type: 'null'}]
           description: 송장 확인의 까닭. null은 모르는 것이다.
@@ -37549,19 +37740,19 @@ components:
         then: {properties: {detail: {properties: {missingFields: {prefixItems: [{const: sku}]}}}}}
       - x-home-v2-guard: true
         if: {required: [claim], properties: {claim: {required: [type], properties: {type: {const: cancel}}}}}
-        then: {properties: {detail: {properties: {claimTask: {enum: [cancel_before_shipping, cancel_while_sending, already_shipped, canceled_shipment, claim_check, null]}}}}}
+        then: {properties: {detail: {properties: {claimTask: {enum: [cancel_before_shipping, cancel_while_sending, already_shipped, canceled_shipment, claim_check, shipment_resume_notice, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [claim], properties: {claim: {required: [type], properties: {type: {const: return}}}}}
-        then: {properties: {detail: {properties: {claimTask: {enum: [collection_notice, collection_delayed, marketplace_processing, null]}}}}}
+        then: {properties: {detail: {properties: {claimTask: {enum: [collection_notice, collection_delayed, marketplace_processing, send_back_to_customer, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [claim], properties: {claim: {required: [type], properties: {type: {const: exchange}}}}}
-        then: {properties: {detail: {properties: {claimTask: {enum: [collection_notice, collection_delayed, marketplace_processing, claim_check, null]}}}}}
+        then: {properties: {detail: {properties: {claimTask: {enum: [collection_notice, collection_delayed, marketplace_processing, claim_check, send_back_to_customer, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [badgeKind], properties: {badgeKind: {const: cancel_block}}}
         then: {properties: {detail: {properties: {claimTask: {enum: [cancel_before_shipping, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [badgeKind], properties: {badgeKind: {const: cancel_check}}}
-        then: {properties: {detail: {properties: {claimTask: {enum: [cancel_while_sending, already_shipped, canceled_shipment, claim_check, null]}}}}}
+        then: {properties: {detail: {properties: {claimTask: {enum: [cancel_while_sending, already_shipped, canceled_shipment, claim_check, shipment_resume_notice, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [relation], properties: {relation: {const: unlinked_claim}}}
         then: {properties: {detail: {properties: {claimTask: {enum: [cancel_before_shipping, already_shipped, canceled_shipment, claim_check, marketplace_processing, null]}}}}}
@@ -37581,7 +37772,7 @@ components:
         if: {required: [detail], properties: {detail: {type: object, required: [claimTask], properties: {claimTask: {enum: [canceled_shipment, collection_delayed]}}}}}
         then: {properties: {state: {enum: [긴급, 담당중, 미룸]}}}
       - x-home-v2-guard: true
-        if: {required: [state, detail], properties: {state: {const: 긴급}, detail: {type: object, required: [claimTask], properties: {claimTask: {enum: [cancel_while_sending, canceled_shipment, collection_delayed]}}}}}
+        if: {required: [state, detail], properties: {state: {const: 긴급}, detail: {type: object, required: [claimTask], properties: {claimTask: {enum: [cancel_while_sending, canceled_shipment, collection_delayed, shipment_resume_notice]}}}}}
         then: {properties: {urgent: {const: true}}}
       - x-home-v2-guard: true
         if: {required: [target, detail], properties: {target: {required: [kind], properties: {kind: {const: order_item}}}, detail: {type: object, required: [claimTask], properties: {claimTask: {const: canceled_shipment}}}}}
@@ -37594,7 +37785,7 @@ components:
         then: {properties: {urgent: {const: false}}}
       - x-home-v2-guard: true
         if: {required: [detail, deadline], properties: {deadline: {type: object, required: [kind], properties: {kind: {const: exchange_claim}}}, claim: {required: [type], properties: {type: {const: cancel}}}}}
-        then: {properties: {detail: {properties: {claimTask: {type: 'null'}}}}}
+        then: {properties: {detail: {properties: {claimTask: {enum: [shipment_resume_notice, null]}}}}}
       - x-home-v2-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [marketplaceDispatched]}}}
         then: {properties: {detail: {required: [claimTask], properties: {claimTask: {const: already_shipped}}}}}
@@ -37818,6 +38009,44 @@ components:
             category: {const: 연결·실행기}
             target:
               properties: {kind: {enum: [connection, device]}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [claimTask], properties: {claimTask: {const: shipment_resume_notice}}}}}
+        then:
+          required: [group, claim, deadline]
+          properties:
+            processingAction: {const: shipment_resume_notice}
+            relation: {const: product}
+            group: {const: stock_claim}
+            target: {properties: {kind: {const: order_item}}}
+            claim: {properties: {shipped: {enum: [false, null]}}}
+            detail: {required: [claimId, claimState, supplier], properties: {claimState: {enum: [고객철회됨, 취소거부됨, null]}, supplierAnswer: {type: 'null'}}}
+          anyOf:
+          - {properties: {dueAt: {type: string}, deadline: {type: object, properties: {kind: {enum: [shipping, exchange_claim]}}}}}
+          - {properties: {dueAt: {type: 'null'}, deadline: {type: 'null'}, urgent: {const: false}}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [claimTask], properties: {claimTask: {const: send_back_to_customer}}}}}
+        then:
+          required: [group, claim, deadline]
+          properties:
+            processingAction: {const: send_back_to_customer}
+            relation: {const: product}
+            group: {const: stock_claim}
+            target: {properties: {kind: {const: order_item}}}
+            claim: {properties: {shipped: {enum: [true, null]}}}
+            dueAt: {type: 'null'}
+            deadline: {type: 'null'}
+            urgent: {const: false}
+            state: {enum: [열림, 담당중, 미룸]}
+            detail: {required: [claimId, claimState, recipientMasked], properties: {claimState: {enum: [고객철회됨, 거부완료, null]}}}
+      - x-claim-followup-guard: true
+        if: {required: [processingAction], properties: {processingAction: {const: shipment_resume_notice}}}
+        then: {required: [detail], properties: {detail: {required: [claimTask], properties: {claimTask: {const: shipment_resume_notice}}}}}
+      - x-claim-followup-guard: true
+        if: {required: [processingAction], properties: {processingAction: {const: send_back_to_customer}}}
+        then: {required: [detail], properties: {detail: {required: [claimTask], properties: {claimTask: {const: send_back_to_customer}}}}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [recipientMasked]}}}
+        then: {properties: {detail: {required: [claimTask], properties: {claimTask: {const: send_back_to_customer}}}}}
       description: 한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다.
     HomeTaskRow:
       type: object
@@ -41201,6 +41430,133 @@ x-marketplace-dispatched-contract:
   enableOrder: [contract, web, server_read_and_actions, server_collect_receiver, collect_adapters]
   storage: 저장이 없는 값은 T277-242가 맡는다. 공급처 알림의 종류와 대상은 T277-273, 송금 완료 뒤 음수 조정의 원인은 T277-115다. 준비되기 전 서버는 새 선택 필드를 빼고 markSupplierDidNotShip을 켜지 않는다.
 
+x-claim-followup-contract:
+  task: T277-168
+  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·17~19·24·27·30·32~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·08·18·29·30·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R417, R419, R421]
+  scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
+  sameString: [HomeTaskDetail.claimTask, HomeTask.processingAction, Exception.kind, ClaimFollowupResult.taskKind]
+  supplierStopped:
+    decision: [R398, R419]
+    storedAs: 저장된 사건으로 정하고 새 열을 만들지 않는다. 클레임 상태만 보고 가리지 않는다. 판매자확인필요에는 TRN-CAN-06(전한 뒤 기한 지남)과 TRN-CAN-27(전하지 않고 기한 지남)이 섞여 있다.
+    stoppedBy: [TRN-CAN-24, TRN-CAN-07]
+    releasedBy: {exceptionKind: shipment_resume_notice, transition: TRN-EXC-02}
+    rule: 그 상품주문의 취소들에 남은 stoppedBy 사건 가운데 마지막 것이, 그 상품주문을 대상으로 한 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다.
+    withinRun: 멈춘 상태는 공급처에 전한 발주 줄마다 따로 본다(R419). 지금 끝나지 않은 발주 줄의 주문이 발주전송됨이 된 사건(그 이행의 마지막 TRN-ORD-08) 뒤의 사건만 본다. 원래 주문의 멈춤은 교환 재발송에, 앞 공급처의 멈춤은 대체 공급처(TRN-ORD-18)로 새로 전한 줄에 이어지지 않는다. 같은 줄을 다시 보낸 것(TRN-PO-14·17)은 새 줄이 아니므로 멈춤이 남는다.
+    withinRunEvents: {unit: 공급처에 전한 발주 줄, startsAfter: TRN-ORD-08, pick: last, sameRunOnly: true, notNewLine: [TRN-PO-14, TRN-PO-17]}
+    notReleasedBy: [TRN-EXC-04, TRN-EXC-07, TRN-EXC-11, TRN-EXC-12]
+  tasks:
+  - kind: shipment_resume_notice
+    label: 다시 보내 달라고 알리기
+    claimType: [cancel]
+    category: 클레임
+    group: stock_claim
+    badgeKind: [cancel_check]
+    target: order_item
+    cause: {domain: claim, id: 그 할 일을 연 끝난 취소}
+    maxOpenPerOrderItem: 1
+    supplier: unregistered_only
+    openWhen: supplierStopped
+    recancelEndedAtOnce: 새 취소가 감지됨에서 바로 철회(TRN-CAN-17)되거나 거부(TRN-CAN-32)되어도, 이미 전달된 발주 줄이고 멈춘 상태면 새 취소를 원인으로 연다. 이행은 발주전송됨 그대로다.
+    opens:
+    - {transition: TRN-CAN-17, from: 감지됨, to: 고객철회됨, with: null, fulfillment: 발주전송됨 그대로}
+    - {transition: TRN-CAN-18, from: 판매처처리가능, to: 고객철회됨, with: TRN-ORD-29}
+    - {transition: TRN-CAN-19, from: 출고확인중, to: 고객철회됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-30, from: 판매자확인필요, to: 고객철회됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-32, from: 감지됨, to: 취소거부됨, with: null, fulfillment: 발주전송됨 그대로}
+    - {transition: TRN-CAN-33, from: 판매처처리가능, to: 취소거부됨, with: TRN-ORD-29}
+    - {transition: TRN-CAN-34, from: 출고확인중, to: 취소거부됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-35, from: 판매자전달대기, to: 취소거부됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-36, from: 판매자확인필요, to: 취소거부됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-37, from: 판매자전달대기, to: 고객철회됨, with: TRN-ORD-30}
+    neverOpens: [연결된 공급처, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
+    closes: {operation: markClaimResumeDelivered, button: 전달함}
+    autoCloses:
+    - {when: 같은 상품주문에 취소가 다시 옴, supplierStillStopped: true, basis: R398}
+    - {when: 판매처에서 이미 발송되어 주문이 끝남(TRN-ORD-53·54), supplierStillStopped: null, basis: 열린 할 일을 닫음}
+    deadline: {kind: [shipping, exchange_claim], urgentAt: 판매처 발송 기한 당일 15시(기한이 이르면 BR-014대로 더 일찍). 교환 재발송이면 교환 처리 기한 4시간 전, unknown: null이고 급하지 않음}
+    message: {operation: getClaimManualMessage, template: '{상점명}입니다. 출고 중지를 부탁드린 주문 {주문번호} {상품} {n}개는 취소가 없어졌습니다. 다시 보내 주세요', supplierName: HomeTaskDetail.supplier.name}
+    confirmationDeadline: {startsAt: ClaimFollowupResult.completedAt, whileOpen: 세지 않음, storage: T277-266}
+  - kind: send_back_to_customer
+    label: 회수한 물건을 고객에게 돌려보내기
+    claimType: [return, exchange]
+    category: 클레임
+    group: stock_claim
+    badgeKind: [return_check, exchange_check]
+    target: order_item
+    cause: {domain: claim, id: 끝난 반품이나 교환}
+    maxOpenPerOrderItem: 1
+    supplier: any
+    supplierMeaning: 돌아온 물건이 있는 원래 공급처다. 교환 재발송을 맡은 다른 공급처가 아니다. 직접 출고면 필드를 주지 않는다.
+    openWhen: 그 클레임에 도착(TRN-RET-02)이나 검수(TRN-RET-03·19·20) 기록이 있음
+    opens:
+    - {transition: TRN-RET-09, from: 판매처처리대기, to: 거부완료}
+    - {transition: TRN-RET-24, from: 검수대기, to: 고객철회됨}
+    - {transition: TRN-RET-25, from: 판매처처리대기, to: 고객철회됨}
+    neverOpens: [도착과 검수 기록이 모두 없음, 재발송대기에서 온 철회와 거부(exchangeCheck)]
+    closes: {operation: markClaimItemSentBack, button: 돌려보냈어요}
+    autoCloses: []
+    deadline: {kind: [], urgentAt: null, unknown: null이고 급하지 않음}
+    recipient: {field: HomeTaskDetail.recipientMasked, line: 받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요, position: 돌려보냈어요 버튼 바로 위, maskedAfter: 클레임이 끝나고 30일. 이행이 더 늦게 끝났으면 그때부터. 할 일이 열려 있어도 늦추지 않는다, notice: 미리 알리지 않는다}
+  endNotice:
+    fields: [OrderItem.claimEndNotice, Notification.claimEndNotice]
+    countedAsTask: false
+    supplier: unregistered_only
+    when: 미가입 공급처가 멈춘 상태가 아닌데 전했다고 표시하지 않은 취소가 없어짐
+    reasons:
+    - {reason: stop_unsent_withdrawn, transitions: [TRN-CAN-37, TRN-CAN-30], line: 고객이 취소를 철회했어요. 이미 출고 중지를 요청했다면 다시 보내 달라고 알려 주세요}
+    - {reason: stop_unsent_rejected, transitions: [TRN-CAN-35, TRN-CAN-36], line: 판매처에서 취소를 거부했어요. 이미 출고 중지를 요청했다면 다시 보내 달라고 알려 주세요}
+    afterExpiry: TRN-CAN-30·36은 전하지도 표시하지도 않고 기한만 지난 뒤(TRN-CAN-27)에만 이 줄이다
+  exchangeCheck:
+    decision: [R263, R275, R282]
+    claimTask: claim_check
+    claimState: 재발송대기
+    stateUnchanged: true
+    outcomes: [철회, 거부, 반품 전환, 판매처는 교환 완료인데 검증된 송장이 없음]
+    replacement: {field: HomeTaskDetail.replacement, stopped: 재발송을 멈췄어요, shipped: 재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요, none: 줄을 더하지 않음, supplierOnlyWhen: shipped}
+    sellerCloseButton: false
+    closes:
+    - {when: 판매처 값이 교환 승인으로 돌아옴, outcomes: [철회, 거부, 반품 전환, 판매처는 교환 완료인데 검증된 송장이 없음], with: [TRN-ORD-06]}
+    - {when: 늦게 온 재배송 송장이 검증을 통과함, outcomes: [판매처는 교환 완료인데 검증된 송장이 없음], with: [TRN-RET-07, TRN-ORD-45]}
+    handedFile: 받은 발주 파일에 든 재발송 건은 파일을 전했는지 답한 뒤에만 이 할 일을 보인다(TRN-RET-26)
+  manualMessage:
+    operation: getClaimManualMessage
+    decision: [R398, R406, R415]
+    rule: 위에서부터 처음 맞는 줄을 쓴다. enteredBy는 그 클레임이 지금 상태로 들어온 마지막 상태 전이 사건이고 openTask는 그 클레임이 원인인 열린 할 일이다.
+    answers:
+    - {claimStates: [판매자전달대기], status: 200, fields: cancellationFields}
+    - {claimStates: [판매자회수안내대기], status: 200, fields: returnFields}
+    - {claimStates: [판매자확인필요], enteredBy: [TRN-CAN-27], status: 200, fields: cancellationFields}
+    - {claimStates: [판매자확인필요], enteredBy: [TRN-CAN-06, TRN-CAN-28], status: 409}
+    - {claimStates: [고객철회됨, 취소거부됨], openTask: shipment_resume_notice, status: 200, fields: resumeFields}
+    otherwise: 409
+    readOnly: 클레임 상태, 할 일, 전달 기록을 바꾸지 않는다.
+    markDelivered: markClaimManualDelivered는 지금대로 판매자전달대기와 판매자회수안내대기에서만 받고 판매자확인필요에서는 409다. 기한이 지난 뒤 전달함을 받는 것(TRN-CAN-47, R416)은 T277-285가 더한다.
+  writes:
+    operations: [markClaimResumeDelivered, markClaimItemSentBack]
+    body: 없음
+    checkOrder: [authorization, replay, reason_409, revision_412]
+    reasons:
+      markClaimResumeDelivered: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]
+      markClaimItemSentBack: [FOLLOWUP_ALREADY_COMPLETED, STATE_NOT_ELIGIBLE]
+    reasonSource: 그 클레임이 원인인 같은 종류의 마지막 할 일. 해결됨이면 ALREADY_COMPLETED, 자동해소됨이면 AUTO_CLOSED, 없으면 STATE_NOT_ELIGIBLE이다.
+    transitions: {열림: [TRN-EXC-01, TRN-EXC-02], 긴급: [TRN-EXC-06, TRN-EXC-02], 미룸: [TRN-EXC-09, TRN-EXC-01, TRN-EXC-02], 담당중: [TRN-EXC-02]}
+    unchanged: [claims, fulfillment_runs, purchase_orders, order_recipients]
+    undo: 없음
+  serverRules:
+    openWithClaimEnd: 클레임을 끝내는 사건과 같은 transaction에서 한 번만 연다.
+    reread: 끝난 클레임을 다시 읽거나 같은 값을 다시 수집해도 또 만들지 않는다. 이미 닫힌 할 일도 다시 열지 않는다.
+    target: exception_targets.order_item_id에 그 상품주문을 꼭 적는다. 없으면 5년 파기에서 빠진다.
+    onePerOrderItem: 열린 원인의 UNIQUE는 클레임마다라 막지 못한다. 서버가 상품주문을 잠그고 확인한다.
+    reopened: 취소가 다시 와서 닫힌 뒤 새 취소가 끝나면 새 취소를 원인으로 새 행을 만든다. 닫힌 행을 되살리지 않는다.
+  enableOrder: [contract, storage, web, server_read_home, server_write_actions, server_open_tasks]
+  storage:
+    ready: [exceptions, exception_targets, state_events, notifications]
+    needed:
+    - {what: 홈 snapshot의 할 일 종류 목록에 두 값을 더함, where: 'read_snapshot_tasks_claim_task_check(PR #301)', owner: T277-286}
+    - {what: 홈 snapshot에 받는 사람 정보를 가렸는지 고정함, where: 'read_snapshot_tasks의 새 열과 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
+    - {what: 전달함 시각부터 확인 기한을 셈, where: so_confirmation_started_at·so_confirmation_wait_guard, owner: T277-266}
+    - {what: 반품·교환의 철회 전이와 재발송의 멈춤·재개를 받음, where: 클레임과 이행의 상태 전이 함수, owner: T277-253}
+
 x-home-v2-contract:
   task: T277-227
   planning: [R371, R374, R375, R376, R380, R381, R391]
@@ -41289,9 +41645,10 @@ x-home-v2-contract:
     - {kind: collection_notice, claimType: [return, exchange], checkNow: false}
     - {kind: collection_delayed, claimType: [return, exchange], checkNow: true}
     - {kind: marketplace_processing, claimType: [return, exchange], checkNow: true}
-    notHere: {다시 보내 달라고 알리기: T277-168, 돌려보내기: T277-168}
+    - {kind: shipment_resume_notice, claimType: [cancel], badgeKind: cancel_check, checkNow: false, target: order_item, deadlineKind: [shipping, exchange_claim], urgent: 기한이 null이면 급하지 않다}
+    - {kind: send_back_to_customer, claimType: [return, exchange], checkNow: false, target: order_item, deadlineKind: [], urgent: 늘 급하지 않다}
     links: {다른 상품에 연결하기: {opens: SCR-05의 그 연결 줄, screen: T277-257}}
-    buttonsWithoutOperation: {연결이 맞아요: T277-265, 돌려보냈어요: T277-168, 다시 보내 달라고 알리기의 문구와 전달함: T277-168}
+    buttonsWithoutOperation: {연결이 맞아요: T277-265}
     urgency: 급한지는 서버가 정하고 화면은 계산하지 않는다. 기다리는 주문이 0건이면 급하지 않고 기한이 없다.
     tradingPartnerOutOfStock: stockCauses에 trading_partner가 있을 때만 급해지고 기한이 있다. 묶음은 늘 stock_claim이다. 내 재고만이면 전처럼 급하지 않고 기한이 없다.
   rollout: [T277-227 계약 병합, T277-230 새 웹이 배포됨, T277-228 서버가 새 값을 냄]

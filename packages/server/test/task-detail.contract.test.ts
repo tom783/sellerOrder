@@ -40,6 +40,10 @@ const base: Task = { id: "task-1", processingAction: "tracking_confirmation", ta
 const claim = (type: S["HomeTaskClaim"]["type"], claimTask: S["HomeTaskClaimKind"], patch: Partial<Task> = {}, detail: Detail = {}): Task => ({ ...base, processingAction: "claim_confirmation", target: target("claim"), category: "클레임", group: "stock_claim",
   badgeKind: type === "cancel" ? (claimTask === "cancel_before_shipping" ? "cancel_block" : "cancel_check") : type === "return" ? "return_check" : "exchange_check",
   claim: { type, shipped: claimTask !== "cancel_before_shipping" && claimTask !== "cancel_while_sending" }, ...patch, detail: { orderNumber: "1", claimId: "claim-1", claimTask, ...detail } });
+// T277-168 클레임이 끝난 뒤의 두 할 일. 자세한 계약은 claim-followup.contract.test.ts가 본다.
+const followup = (type: S["HomeTaskClaim"]["type"], claimTask: "shipment_resume_notice" | "send_back_to_customer"): Task => claimTask === "shipment_resume_notice"
+  ? claim(type, claimTask, { ...due("shipping"), processingAction: claimTask, target: target("order_item"), claim: { type, shipped: false } }, { claimState: "고객철회됨", supplier })
+  : claim(type, claimTask, { processingAction: claimTask, target: target("order_item") }, { claimState: "거부완료", supplier, recipientMasked: false });
 const shipment: S["HomeTaskShipment"] = { carrierCode: "CJ", trackingNumber: "123456789012", receivedAt: at, shipmentRevision: 2, orderRevision: 7 };
 const answer = (state: string) => ({ state, result: null, answeredAt: null, reasonCode: null, reasonText: null });
 const set = (task: Task, detail: object, patch: object = {}): unknown => ({ ...task, ...patch, detail: { ...task.detail, ...detail } });
@@ -70,14 +74,16 @@ describe("클레임 할 일의 종류", () => {
       ["취소의 클레임 확인 필요", claim("cancel", "claim_check", due("shipping"))], ["회수 안내", claim("return", "collection_notice", due("return_claim"), { supplier })], ["회수 지연", delayed],
       ["교환 회수 지연", claim("exchange", "collection_delayed", { ...urgent, ...due("exchange_claim") })], ["판매처에서 처리", claim("return", "marketplace_processing", due("return_claim"))], ["교환의 클레임 확인 필요", exchange],
       ["맡아서 급한 표시가 없는 보내는 중", { ...sending, urgent: false, state: "담당중" }], ["맡아서 급한 표시가 없는 취소된 주문 출고", { ...canceled, urgent: false, state: "담당중" }], ["클레임이 대상인 취소된 주문 출고", { ...set(canceled, { claimId: undefined }) as Task, target: target("claim") }],
-      ["종류를 모름", set(shipped, { claimTask: null, shipment: undefined, marketplaceDispatched: undefined })], ["맡아서 급한 표시가 없는 회수 지연", { ...delayed, urgent: false, state: "담당중" }]]);
+      ["종류를 모름", set(shipped, { claimTask: null, shipment: undefined, marketplaceDispatched: undefined })], ["맡아서 급한 표시가 없는 회수 지연", { ...delayed, urgent: false, state: "담당중" }],
+      ["다시 보내 달라고 알리기", followup("cancel", "shipment_resume_notice")], ["돌려보내기", followup("return", "send_back_to_customer")], ["교환의 돌려보내기", followup("exchange", "send_back_to_customer")]]);
     expect(contract.taskDetail.claimTasks.map((row: { kind: string }) => row.kind)).toEqual(schemas.HomeTaskClaimKind.enum);
     for (const kind of schemas.HomeTaskClaimKind.enum) expect(guide.includes(`\`${kind}\``), kind).toBe(true);
   });
   it("종류는 클레임의 구분과 등록부가 정한 짝만 받는다", () => {
     for (const { kind, claimType } of contract.taskDetail.claimTasks as { kind: S["HomeTaskClaimKind"]; claimType: string[] }[]) for (const type of ["cancel", "return", "exchange"] as const) {
       const late = kind === "canceled_shipment" || kind === "collection_delayed" ? urgent : kind === "cancel_while_sending" ? { ...urgent, ...due("cancel_claim") } : {};
-      check("HomeTask", claim(type, kind, late), claimType.includes(type), `${type} ${kind}`);
+      const task = kind === "shipment_resume_notice" || kind === "send_back_to_customer" ? followup(type, kind) : claim(type, kind, late);
+      check("HomeTask", task, claimType.includes(type), `${type} ${kind}`);
     }
   });
   it("종류와 어긋나는 배지, 기한, 급함을 거부한다", () => {
@@ -119,11 +125,10 @@ describe("클레임 할 일의 종류", () => {
       ["공급처의 답", open(shipped, { ...notAsked, supplierAnswer: answer("waiting") })], ["공급처", open(canceled)]]);
     expect(guide).not.toContain("취소는 발주 전이므로");
   });
-  it("T277-168이 여는 두 할 일은 종류 없이 기존 값으로 정보 줄을 채운다", () => {
-    const { claimTask: _, ...rest } = exchange.detail!; void _;
-    accept("HomeTask", [["다시 보내 달라고 알리기", { ...canceled, urgent: false, state: "열림", target: target("claim"), ...due("exchange_claim"), claim: { type: "cancel", shipped: null }, detail: { orderNumber: "1", claimId: "c1", supplier, claimState: "고객철회됨" } }],
-      ["돌려보내기", { ...exchange, badgeKind: "return_check", claim: { type: "return", shipped: true }, detail: { ...rest, replacement: undefined, supplier, claimState: "거부완료" } }]]);
-    expect(contract.taskDetail.notHere).toEqual({ "다시 보내 달라고 알리기": "T277-168", 돌려보내기: "T277-168" });
+  it("T277-168이 여는 두 할 일은 종류를 갖고, 종류를 모를 때는 null로 온다", () => {
+    for (const task of [followup("cancel", "shipment_resume_notice"), followup("return", "send_back_to_customer")]) check("HomeTask", set(task, { claimTask: undefined }), false, task.processingAction);
+    expect(contract.taskDetail.notHere).toBeUndefined();
+    expect(contract.taskDetail.buttonsWithoutOperation).toEqual({ "연결이 맞아요": "T277-265" });
   });
 });
 
