@@ -21,6 +21,11 @@
       "figma": { "component": null, "node": "1051:50157" },
       "variants": { "상태": ["기본", "고르는 중", "입력 전", "입력함", "입력 오류", "누른 동안", "알림", "처리한 뒤", "할 일 여럿", "가리킴", "초점", "누름", "비활성"] },
       "code": { "path": "apps/web/app/_shell/home/task-detail.tsx" }
+    },
+    "dispatch-schedule": {
+      "figma": { "component": null, "node": "1143:50329" },
+      "variants": { "상태": ["기본", "보기만", "정하기 전", "시각 꺼짐", "끌 수 없음", "바꾸기 전", "바꿈", "저장할 수 없음", "가리킴", "초점", "누름", "비활성"] },
+      "code": null
     }
   }
 }
