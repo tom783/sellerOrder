@@ -177,6 +177,9 @@ describe("공급처가 멈춘 상태", () => {
     }
     const back20 = scenarios.get("SCN-RET-20")!.steps;
     expect(back!.opens.map(row => row.transition)).toContain(back20.at(-1));
+    // R425를 옮긴 글이다. 멈춘 상태와 앞 물건의 계산은 아래와 위의 사례가 본다.
+    expect(planned.get("TRN-ORD-40")!.effects).toContain("출고 중지로 멈춘 상태였으면 풀린 것으로 보고 “다시 보내 달라고 알리기”를 다시 열지 않음");
+    for (const text of ["새 반품의 물건이 도착하면 앞 물건이 아직 있을 수 있다는 한 줄이 사라진다", "금지: 처리완료로 끝난 교환의 원래 물건을 고객에게 돌려보내라고 안내함"]) expect(scenarios.get("SCN-RET-20")!.expected).toContain(text);
   });
   it("클레임 상태로는 가를 수 없다는 근거와 푸는 것을 적는다", () => {
     expect(rule.stoppedBy).toEqual(["TRN-CAN-03", "TRN-CAN-20", "TRN-CAN-24", "TRN-CAN-47", "TRN-CAN-07"]);
