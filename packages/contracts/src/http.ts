@@ -110,12 +110,14 @@ export const shipCheckNextSchema = z.strictObject({
 });
 /** "발송 확인"의 두 답과 받는 사람 정보 다시 가져오기의 결과(T277-276). */
 export const shipCheckResultSchema = z.strictObject({
-  result: z.enum(["answered_shipped", "answered_not_shipped", "recipient_fetched", "changed", "dispatched", "closed", "unconfirmed"]),
+  result: z.enum(["answered_shipped", "answered_not_shipped", "recipient_fetched", "changed", "dispatched", "already_ordered", "batch_sending", "closed", "unconfirmed"]),
   checkedAt: z.iso.datetime().nullable(), next: shipCheckNextSchema.optional(),
+  /** 그 주문이 들어간 발주의 공급처. already_ordered에서만 온다(R450). */
+  supplier: shipCheckNextSchema.shape.supplier,
 }).superRefine((value, context) => {
   if ((value.checkedAt === null) !== (value.result === "unconfirmed") || (value.result === "answered_not_shipped" || value.result === "recipient_fetched") !== (value.next !== undefined) ||
-      value.result === "recipient_fetched" && value.next?.reason === "recipient_unavailable") {
-    context.addIssue({ code: "custom", message: "결과에 맞는 확인 시각과 가는 곳이 있어야 합니다." });
+      (value.result === "already_ordered") !== (value.supplier !== undefined) || value.result === "recipient_fetched" && value.next?.reason === "recipient_unavailable") {
+    context.addIssue({ code: "custom", message: "결과에 맞는 확인 시각, 가는 곳, 공급처가 있어야 합니다." });
   }
 });
 export const commandSchema = z.strictObject({

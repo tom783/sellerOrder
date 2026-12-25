@@ -8,7 +8,7 @@ export const observed: S["ObservedTracking"] = { carrierCode: "CJ대한통운", 
 export const shipCheckDetail: S["HomeTaskShipCheck"] = { stage: "asking", reason: "tracking_only", tracking: observed, marketplaceState: "PAID", marketplaceCheckedAt: checkedAt,
   shippingDeadline: { precision: "date", date: "2026-12-24", at: null }, orderRevision: 3 };
 export const shipCheckTask: S["HomeTask"] = { id: "task-ship-check", processingAction: "ship_check", taskKind: "ship_check", target: { kind: "order_item", id: "order-1", salesSourceId: null, listingIdentity: null },
-  category: "송장", group: "other", urgent: false, relation: "product", products: [{ productId: "p1", productName: "사과", salesOptionId: "o1", optionName: "3kg" }], state: "열림", dueAt: nextAt,
+  category: "발주·상품", group: "other", urgent: false, relation: "product", products: [{ productId: "p1", productName: "사과", salesOptionId: "o1", optionName: "3kg" }], state: "열림", dueAt: nextAt,
   deadline: { kind: "dispatch_schedule", when: { precision: "datetime", date: "2026-12-24", at: nextAt } }, badgeKind: "ship_check", reason: "이미 보냈는지 확인해 주세요.", affectedCount: 1, actions: [],
   detail: { orderNumber: "2026122400001", shipCheck: shipCheckDetail } };
 export const listing: S["HomeTaskListing"] = { salesSourceId: "source-1", listingIdentity: { kind: "external_product_id", externalProductId: "sale-1", productNameRaw: null, optionText: "3kg" }, productName: "제주 감귤", optionName: "3kg" };

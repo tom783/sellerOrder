@@ -309,7 +309,7 @@ export interface components {
         };
         /** @description 이 객체가 있으면 누를 수 있거나 이미 누른 주문이다. 누를 수 없는 주문은 객체 대신 null을 준다. 누를 수 있는 것은 판매자 대표뿐이라 누른 사람은 싣지 않고 단계 기록(Activity)에 남긴다. */
         SupplierDidNotShip: {
-            /** @description 누르기 전 확인 창에 보일 금액과 송금을 마쳤는지(T277-276). markedAt이 null일 때만 준다. markSupplierDidNotShip의 본문에 받은 값 그대로 넣는다. 필드가 없으면 옛 서버이거나 이미 누른 것이고, markedAt=null인데 없으면 금액을 확인받을 수 없으므로 화면은 버튼을 보이지 않는다. */
+            /** @description 누르기 전 확인 창에 보일 금액과 송금을 마쳤는지(T277-276). markedAt이 null일 때만 준다. markSupplierDidNotShip의 본문에 받은 값 그대로 넣는다. 필드가 없으면 옛 서버이거나 이미 누른 것이고, markedAt=null인데 없으면 금액을 확인받을 수 없으므로 화면은 버튼을 보이지 않는다. 그래서 markSupplierDidNotShip을 켜는 서버와 함께 주고 먼저 주지 않는다. */
             deduction?: components["schemas"]["SupplierDidNotShipDeduction"];
             /**
              * Format: date-time
@@ -319,7 +319,7 @@ export interface components {
         } & unknown;
         /** @description "공급처가 보낸 것이 아니에요"를 누르기 전에 보인 금액과 송금을 마쳤는지(T277-276). 읽을 때와 누를 때 같은 모양을 쓴다. 완료 줄은 금액이 확정돼 있으므로 payoutCompleted=true와 null은 함께 오지 않는다. 판매자만 보며 공급처에 주지 않는다. */
         SupplierDidNotShipDeduction: {
-            /** @description 누르면 그 공급처에 송금할 금액에서 빠지는 돈. 송금 완료 전이면 PayoutLine.amountKrw이고, 완료한 뒤면 그 줄에서 이미 조정한 만큼을 뺀 남은 금액이다. 0은 확인된 0원이고 null은 모르는 것이다. 화면은 둘을 다르게 말한다. */
+            /** @description 누른 뒤 이 주문 때문에 그 공급처에 줄 돈이 0원이 되게 하는 금액이고, 확인 창에 보이는 금액이다. 그 줄의 금액에서 이 주문에 이미 생긴 조정을 모두 뺀 것이다. 송금을 완료했다가 취소한 줄도 남아 있는 조정을 넣어 센다. 10,000원을 완료하고 반품으로 4,000원을 조정한 뒤 완료를 취소했으면 6,000원이고 PayoutLine.amountKrw(10,000원)와 다르다. 0은 확인된 0원이고 null은 모르는 것이다. 화면은 둘을 다르게 말한다. */
             amountKrw: number | null;
             /** @description 그 줄의 송금을 마쳤는지. true면 다음에 송금할 금액에서 뺀다. */
             payoutCompleted: boolean;

@@ -180,7 +180,7 @@ describe("①-1 발송 판정", () => {
       expect(row.condition.includes("판매처가 새로 만든 교환 재발송이 아닌 주문에 반품이나 교환이 들어옴"), id).toBe([49, 50, 51, 52, 61].includes(Number(id.slice(8))));
     }
     expect(transitions.get("TRN-ORD-49")!.condition).toContain("상품 연결과 클레임보다 먼저 봄");
-    expect(transitions.get("TRN-ORD-51")!.condition).toContain("보내는 중인 발주서에 든 주문은 보내기 결과가 나온 뒤이고, 보냈으면 TRN-ORD-53·54");
+    expect(transitions.get("TRN-ORD-51")!.condition).toContain("보내는 중인 발주서에 든 주문은 보내기 결과가 나온 뒤이고, 보냈으면 조건에 맞을 때 TRN-ORD-53·54");
     const { before, openCancel, whileSending } = contract.judgement;
     expect(before).toContain("상품 연결과 클레임보다 먼저");
     expect(openCancel).toContain("열린 취소가 없을 때만");
@@ -401,7 +401,10 @@ describe("⑤ 받은 파일의 물음 하나", () => {
       expect(planned.feedback.includes(notice)).toBe(row.supplierNotice !== false);
       if (row.evidence === returnOnly) expect(planned.condition).toContain("반품이나 교환이 들어옴");
     }
-    for (const text of [rule.planningNote, contract.judgement.planningNote, guide.slice(guide.indexOf("### 받은 파일의 물음"))]) expect(text).toContain("개발 총괄 확인, 다음 기획 문서 PR에서 문서를 고침");
+    // 기획 문서가 같은 조건을 적었으므로 계약이 더 적었다고 말하지 않는다.
+    expect(transitions.get("TRN-ORD-61")!.effects).toContain("조건에 맞으면 TRN-ORD-53, 맞지 않으면(반품·교환만 있음) 끝내지 않고 공급처에 알리지 않으며");
+    expect([rule.planningNote, contract.judgement.planningNote]).toEqual(["TRN-ORD-61과 TRN-PO-17의 결과에 적힌 조건과 같다.", "TRN-ORD-51에 적힌 '보냈으면 조건에 맞을 때 TRN-ORD-53·54'와 같다."]);
+    for (const text of [guide, JSON.stringify(api)]) expect(text).not.toContain("다음 기획 문서 PR에서 문서를 고침");
     expect(rule.counted).toContain("반품·교환만 들어온 주문도 센다");
     expect(schemas.Batch.properties.manualHandoff.properties.marketplaceShippedOrderCount.description).toContain("반품이나 교환만 들어온 주문도 센다");
     const asking = guide.slice(guide.indexOf("### 받은 파일의 물음"));

@@ -198,7 +198,7 @@ describe("배지 재료 (R371)", () => {
       for (const kind of schemas.HomeTaskBadgeKind.enum as S["HomeTaskBadgeKind"][]) {
         const ok = kinds.includes(kind), claim = claimOf(kind);
         check("HomeTaskRow", { ...productRow, group, urgent, badge: { ...badge(kind, { deadline }), ...claim, ...(kind === "low_stock" ? { recommendedOrderQuantity: null } : {}) } }, ok, `줄 ${group} ${kind}`);
-        check("HomeTask", { ...base, group, urgent, ...(urgent ? { state: "긴급" } : {}), dueAt: at, category: "claim" in claim ? "클레임" : kind === "ship_check" ? "송장" : "발주·상품", badgeKind: kind, ...claim, ...(kind === "ship_check" ? shipCheck(deadline) : {}) }, ok, `할 일 ${group} ${kind}`);
+        check("HomeTask", { ...base, group, urgent, ...(urgent ? { state: "긴급" } : {}), dueAt: at, category: "claim" in claim ? "클레임" : "발주·상품", badgeKind: kind, ...claim, ...(kind === "ship_check" ? shipCheck(deadline) : {}) }, ok, `할 일 ${group} ${kind}`);
       }
       for (const [name, value] of [["HomeTaskRow", { ...productRow, group, urgent, badge: null }], ["HomeTask", { ...base, group, urgent, badgeKind: null }]] as Example[]) check(name, value, group !== "pending_dispatch", `${name} ${group} 모름`);
     }
@@ -479,8 +479,8 @@ describe("이번 발주에서 빠진 주문 (R381)", () => {
     expect(reasons.filter(row => row.ended).map(row => row.reason)).toEqual(["marketplace_canceled", "marketplace_shipped"]);
     for (const row of reasons) expect(guide.split("\n").find(line => line.includes(`| \`${row.reason}\` | ${row.label}`))).toContain(row.ended ? "끝난 것을 확인한 날(한국 날짜)에만" : row.reason === "recheck_failed" ? "재조회에 성공했거나 그 주문이 든 발주가 나갈 때까지" : "풀릴 때까지");
     expect(contract.excludedOrders.ended).toContain("끝난 것을 확인한 날(한국 날짜)에만"); expect(contract.excludedOrders.recheckFailed).toContain("다음 발주로 옮겨진 것만으로는 빼지 않는다");
-    // 기존 발주서 줄의 까닭은 그대로다.
-    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY"]);
+    // 기존 발주서 줄의 까닭은 그대로다. 뒤의 둘은 T277-276이 더했다.
+    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY", "SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE"]);
   });
 });
 

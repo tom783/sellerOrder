@@ -5,7 +5,7 @@ type Clause = Record<string, unknown>;
 const guard = "x-ship-check-guard", kind = "ship_check";
 export const shipCheckOperations = ["answerShipCheck", "refetchOrderRecipient"];
 export const shipCheckSchemas = ["SupplierDidNotShipDeduction", "SupplierDidNotShipPayoutChanged", "ObservedTracking", "MarketplaceTrackingObservation", "ShipCheckStatus", "HomeTaskShipCheck", "ShipCheckClosure",
-  "ShipCheckAnswer", "ShipCheckNext", "ShipCheckResult", "ShipCheckConflict", "RecipientRefetchConflict"];
+  "ShipCheckAnswer", "ShipCheckNext", "ShipCheckResult", "ShipCheckConflict", "ShipCheckAlreadyOrdered", "RecipientRefetchConflict"];
 /** 기존 스키마에 더한 선택 필드. 여기에 없는 필드가 생기면 이전 계약의 해시 시험이 실패한다. */
 export const shipCheckFields: Record<string, readonly string[]> = {
   OrderItem: ["shipCheck", "closedByShipCheck"], InventoryLedgerEntry: ["reversalReason"], Command: ["shipCheck"], SupplierDidNotShip: ["deduction"],
@@ -14,7 +14,10 @@ export const shipCheckFields: Record<string, readonly string[]> = {
 /** 기존 스키마에 더한 조건의 수. x-home-v2-guard 안의 목록은 withoutHomeV2가 통째로 뗀다. */
 export const shipCheckGuards: Record<string, number> = { OrderItem: 3, InventoryLedgerEntry: 1, Command: 3, SupplierDidNotShip: 1, Exception: 1, HomeTask: 8, HomeTaskRow: 1 };
 export const handoffFields = ["heldReplacementOrderCount", "shipCheckOrderCount", "removedByAnswer"];
+export const exclusionReasons = ["SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE"];
 // 기존 글에 더하거나 고친 문장만 이전 문구로 되돌린다.
+const exclusionNote = " SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다.";
+const exclusionStorage = "대응/파생. SHIP_CHECK_REQUIRED와 RECIPIENT_UNAVAILABLE의 저장은 T277-310";
 const trackingNote = " 판매자가 \"이미 보냈어요\"라고 답해 끝난 주문은 발송을 확인한 것이 아니므로 confirmedAt이 null이다(T277-276).";
 const exceptionNote = " ship_check(발송 확인)는 상품주문 하나가 원인이고(causeId) 상품이 연결되지 않은 주문에도 생긴다. dueAt과 urgentAt은 함께 있거나 함께 없다(x-ship-check-contract).";
 const taskNote = " ship_check(발송 확인)는 상품주문 단위이고 상품이 연결되지 않은 주문에도 생긴다.";
@@ -52,6 +55,12 @@ export function withoutShipCheck(api: ReturnType<typeof parse>) {
   replaceOnce(task.taskKind, taskNote, "");
   deepStrictEqual(task.relation.enum.pop(), "unlinked_order");
   deepStrictEqual(all.HomeTaskRow.properties.kind.enum.pop(), "unlinked_order");
+  // 발주서 줄의 까닭: 홈의 빠진 까닭 둘과 같은 값을 더했다.
+  const excluded = all.BatchLine.properties.exclusionReason;
+  deepStrictEqual(excluded.anyOf[0].enum.splice(-2), exclusionReasons);
+  replaceOnce(excluded, exclusionNote, "");
+  deepStrictEqual(excluded["x-db-status"], exclusionStorage);
+  excluded["x-db-status"] = "대응/파생";
   // 받은 파일의 물음: 수 둘과 뺀 수를 더하고 물음의 까닭을 넓혔다.
   const handoff = all.Batch.properties.manualHandoff;
   for (const field of handoffFields) { deepStrictEqual(handoff.required.includes(field), false, field); deepStrictEqual(typeof handoff.properties[field], "object", field); delete handoff.properties[field]; }

@@ -45,9 +45,14 @@ const reason = (code: string, path = "/orderItemId") => ({ ...problem, errors: [
 type Tracking = { trackingNumber: string; carrierCode: string | null };
 type Claim = { externalClaimId: string | null; kind: "RETURN" | "EXCHANGE"; rawState: string; dueAt?: string; ended?: "withdrawn" | "rejected" | "completed" };
 type Answered = { trackings: Tracking[]; claims: Claim[] };
-type Seen = { replacement?: "none" | "ours" | "marketplace"; cancel?: "none" | "open" | "done"; dispatched?: boolean; ordered?: boolean; sending?: boolean; inReceivedFile?: boolean; tracking?: Tracking | null; claims?: Claim[]; answered?: Answered };
-type Rule = { when: Record<string, unknown>; result: string; reason?: S["ShipCheckStatus"]["reason"] };
+type Seen = { unknownState?: boolean; unsavedShipped?: boolean; replacement?: "none" | "ours" | "marketplace"; cancel?: "none" | "open" | "done"; dispatched?: boolean; ordered?: boolean; sending?: boolean; inReceivedFile?: boolean; tracking?: Tracking | null; claims?: Claim[]; answered?: Answered };
+type Rule = { when: Record<string, unknown>; result: string; reason?: S["ShipCheckStatus"]["reason"]; reasonFrom?: string };
 const rules = contract.judgement.rows as Rule[];
+/** 위에서부터 처음 맞는 줄이다. 줄에 적힌 값을 견주지 못하면 시험이 실패한다. */
+function firstRow<Row extends { when: Record<string, unknown> }>(rows: Row[], facts: Record<string, unknown>): Row {
+  for (const row of rows) for (const key of Object.keys(row.when)) if (!(key in facts)) throw new Error(`판정에 쓰는 값이 없음: ${key}`);
+  return rows.find(row => Object.entries(row.when).every(([key, value]) => facts[key] === value))!;
+}
 const claimKey = contract.reask.claim.key as "externalClaimId", reopenedAfter = contract.reask.claim.reopenedAfter as unknown[];
 /** 답한 반품·교환이 철회나 거부로 끝난 뒤 같은 번호가 다시 접수됐는지. 같은 철회나 거부를 다시 읽은 것은 아니다. */
 const reopened = (old: Claim, now: Claim) => reopenedAfter.includes(old.ended) && !reopenedAfter.includes(now.ended);
@@ -64,12 +69,29 @@ function unanswered({ tracking, claims = [], answered = { trackings: [], claims:
   return newClaim || tracking != null && !answered.trackings.some(old => sameTracking(old, tracking));
 }
 function judge(seen: Seen): Rule {
-  const facts: Record<string, unknown> = { replacement: "none", cancel: "none", dispatched: false, ordered: false, sending: false, inReceivedFile: false, ...seen, claim: (seen.claims ?? []).length > 0, tracking: seen.tracking != null, newEvidence: unanswered(seen) };
-  return rules.find(row => Object.entries(row.when).every(([key, value]) => facts[key] === value))!;
+  return firstRow(rules, { unknownState: false, unsavedShipped: false, replacement: "none", cancel: "none", dispatched: false, ordered: false, sending: false, inReceivedFile: false, ...seen, claim: (seen.claims ?? []).length > 0, tracking: seen.tracking != null, newEvidence: unanswered(seen) });
 }
 const mark = (trackingNumber: string, carrierCode: string | null = "CJ대한통운"): Tracking => ({ trackingNumber, carrierCode });
 const claim = (externalClaimId: string | null, rawState = "REQUESTED_EXCHANGE", kind: Claim["kind"] = "EXCHANGE"): Claim => ({ externalClaimId, kind, rawState });
 const answeredWith = (tracking: Tracking | null, ...claims: Claim[]): Answered => ({ trackings: tracking ? [tracking] : [], claims });
+
+// ── 두 답을 접수하고 저장하는 표를 푸는 참조 함수 ──────────────────────────────────
+type Given = "already_shipped" | "not_shipped";
+type Now = Seen & { selfShip?: boolean };
+type Pressed = Now & { given: Given; answered?: Answered; answeredAs?: "none" | "shipped" | "not_shipped"; task?: "open" | "closed" | "never"; inProgress?: boolean; ended?: boolean; staleRevision?: boolean };
+const accepts = contract.answers.accept.rows as { when: Record<string, unknown>; reason?: string; accepted?: boolean }[], decides = contract.answers.decide.rows as { when: Record<string, unknown>; result: string }[];
+/** 요청을 받은 때의 값으로 접수할지 본다. 접수하면 null, 아니면 사유다. */
+function receive({ given, answeredAs = "none", ...seen }: Pressed) {
+  const row = firstRow(accepts, { cancel: "none", ordered: false, sending: false, inReceivedFile: false, selfShip: false, task: "open", inProgress: false, ended: false, staleRevision: false, ...seen, answer: given, answered: answeredAs });
+  return row.accepted ? null : row.reason!;
+}
+/** 다시 읽은 값으로 저장할지 정한다. null은 읽지 못했거나 제한 시각을 넘긴 것이다. */
+function decide(asked: Seen, reread: Now | null, given: Given) {
+  const now = reread ?? {}, past = now.answered ?? { trackings: [], claims: [] };
+  const known: Answered = { trackings: [...past.trackings, ...(asked.tracking ? [asked.tracking] : [])], claims: [...past.claims, ...(asked.claims ?? [])] };
+  const gone = !!asked.tracking && !now.tracking || (asked.claims ?? []).some(old => !(now.claims ?? []).some(item => item[claimKey] === old[claimKey]));
+  return firstRow(decides, { ordered: false, sending: false, inReceivedFile: false, selfShip: false, ...now, answer: given, read: reread ? "ok" : "failed", judgement: judge({ ...now, unsavedShipped: false }).result, evidence: unanswered({ ...now, answered: known }) ? "new" : gone ? "gone" : "same" }).result;
+}
 
 describe("① 묻는 주문과 묻지 않는 주문", () => {
   const cases: [string, Seen, string, Rule["reason"]?][] = [
@@ -82,11 +104,12 @@ describe("① 묻는 주문과 묻지 않는 주문", () => {
     ["판매처가 만든 재발송, 반품·교환 없음", { replacement: "marketplace" }, "continue"], ["판매처가 만든 재발송, 송장만 있음", { replacement: "marketplace", tracking: mark("1") }, "ask", "tracking_only"], ["판매처가 만든 재발송이 발송됨", { replacement: "marketplace", dispatched: true, claims: [claim("c1")] }, "dispatched"],
     ["우리가 만든 재발송의 송장", { replacement: "ours", tracking: mark("1") }, "not_applicable"], ["우리가 만든 재발송의 교환", { replacement: "ours", claims: [claim("c1")] }, "not_applicable"],
     ["보내는 중", { sending: true, tracking: mark("1") }, "wait_batch_result"], ["보내는 중에 발송됨", { sending: true, dispatched: true }, "wait_batch_result"], ["보내는 중에 취소", { sending: true, cancel: "open" }, "claim_hold"],
+    ["모르는 판매처 상태와 송장", { unknownState: true, tracking: mark("1") }, "stop"], ["모르는 판매처 상태", { unknownState: true }, "stop"], ["모르는 판매처 상태와 재발송의 교환", { unknownState: true, replacement: "marketplace", claims: [claim("c1")] }, "stop"], ["발주한 뒤 모르는 판매처 상태", { unknownState: true, ordered: true }, "stop"], ["우리 재발송의 모르는 상태", { unknownState: true, replacement: "ours" }, "not_applicable"],
     ["받은 파일의 송장만", { inReceivedFile: true, tracking: mark("1") }, "ask_received_file", "tracking_only"], ["받은 파일의 재발송 교환", { inReceivedFile: true, replacement: "marketplace", claims: [claim("c1")] }, "ask_received_file", "exchange_replacement_claim"], ["받은 파일의 발송된 주문", { inReceivedFile: true, dispatched: true }, "dispatched"],
   ];
   it("경우마다 판정과 까닭이 맞고 물으면 할 일, 아니면 없다", () => {
     for (const [label, seen, result, why] of cases) expect([judge(seen).result, judge(seen).reason], label).toEqual([result, why]);
-    expect(new Set(rules.map(row => row.result))).toEqual(new Set(["not_applicable", "cancel_rules", "claim_hold", "wait_batch_result", "dispatched", "continue", "ask", "ask_received_file"]));
+    expect(new Set(rules.map(row => row.result))).toEqual(new Set(["not_applicable", "cancel_rules", "claim_hold", "wait_batch_result", "dispatched", "continue", "ask", "ask_received_file", "stop"]));
     expect(rules.at(-1)).toEqual({ when: {}, result: "continue" });
     for (const row of rules) for (const key of Object.keys(row.when)) expect(Object.keys(contract.judgement.inputs), key).toContain(key);
   });
@@ -114,14 +137,28 @@ describe("① 묻는 주문과 묻지 않는 주문", () => {
   });
   it("API.md의 판정 표가 등록부와 같은 순서와 결과다", () => {
     const rows = [...section.slice(0, section.indexOf("### 다시 묻는 때")).matchAll(/^\| (\d+) \| (.+?) \| (.+?) \|$/gm)];
-    const words: Record<string, string> = { not_applicable: "쓰지 않는다", cancel_rules: "지금의 취소 규칙", claim_hold: "클레임 보류", wait_batch_result: "보내기 결과가 나온 뒤", dispatched: "발송됨으로 끝낸다", continue: "종전 흐름", ask: "**묻는다**", ask_received_file: "받은 파일의 물음" };
+    const words: Record<string, string> = { not_applicable: "쓰지 않는다", cancel_rules: "지금의 취소 규칙", claim_hold: "클레임 보류", stop: "자동 진행을 멈춘다", wait_batch_result: "보내기 결과가 나온 뒤", dispatched: "발송됨으로 끝낸다", continue: "종전 흐름", ask: "**묻는다**", ask_received_file: "받은 파일의 물음" };
     expect(rows.map(row => Number(row[1]))).toEqual(rules.map((_, index) => index + 1));
-    rules.forEach((rule, index) => { expect(rows[index]![3], `${index + 1}`).toContain(words[rule.result]); if (rule.result === "ask") expect(rows[index]![3]).toContain(`\`${rule.reason}\``); });
+    rules.forEach((rule, index) => { expect(rows[index]![3], `${index + 1}`).toContain(words[rule.result]); if (rule.result === "ask") expect(rows[index]![3]).toContain(rule.reasonFrom ? "물을 때 보인 까닭과 송장" : `\`${rule.reason}\``); });
   });
 });
 
 describe("③ 다시 묻는 때", () => {
   const replacement = { replacement: "marketplace" } as const;
+  it("마지막으로 읽은 상태와 견주어, 답한 뒤 철회되고 같은 번호로 다시 접수되면 묻는다", () => {
+    /** 읽은 순서대로 판정한다. 묻지 않은 읽기는 답한 반품·교환의 상태를 새로 적는다. */
+    const follow = (answered: Claim, ...reads: Claim[]) => { let last = answered; return reads.map(now => { const { result } = judge({ ...replacement, claims: [now], answered: answeredWith(null, last) }); if (contract.reask.claim.comparedWith === "last_read") last = now; return result; }); };
+    const open = claim("c1");
+    for (const ended of ["withdrawn", "rejected"] as const) {
+      const over = { ...claim("c1", "ENDED"), ended };
+      expect(follow(open, over, open), ended).toEqual(["continue", "ask"]);
+      expect(follow(open, over, over, open), ended).toEqual(["continue", "continue", "ask"]);
+      expect(follow(open, open, over), ended).toEqual(["continue", "continue"]);
+    }
+    expect(follow(open, { ...open, ended: "completed" }, open)).toEqual(["continue", "continue"]);
+    expect(section).toContain("답한 때의 상태가 아니라 마지막으로 읽은 상태와 견준다");
+    expect(section).toMatch(/\| 열린 반품·교환에 답한 뒤 철회나 거부로 끝나고, 같은 번호로 다시 접수됨 \| 묻는다 \|/);
+  });
   it("같은 송장과 같은 반품·교환으로는 다시 묻지 않고 바뀌면 묻는다", () => {
     const cases: [string, Seen, boolean][] = [
       ["같은 송장", { tracking: mark("1"), answered: answeredWith(mark("1")) }, false], ["다른 번호", { tracking: mark("2"), answered: answeredWith(mark("1")) }, true], ["같은 번호, 다른 택배사", { tracking: mark("1", "우체국"), answered: answeredWith(mark("1")) }, true],
@@ -161,7 +198,7 @@ describe("② 할 일 \"발송 확인\"", () => {
       ["가져오는 중", detail({ stage: "fetching_recipient" })], ["가져오지 못함", detail({ stage: "recipient_unavailable" })], ["까닭이 사라진 뒤 가져오는 중", detail({ stage: "fetching_recipient", reason: null, tracking: null })]]);
     reject("HomeTask", [["묻는데 까닭이 없음", detail({ reason: null })], ["송장만인데 송장이 없음", detail({ tracking: null })], ["모르는 단계", detail({ stage: "waiting" })], ["판이 없음", { ...shipCheckTask, detail: { ...shipCheckTask.detail, shipCheck: without(shipCheckDetail, "orderRevision") } }],
       ["받는 사람", detail({ recipient: unknownRecipient })], ["받는 사람 이름", detail({ recipientName: "합성수취인" })], ["상세가 없음", without(shipCheckTask, "detail")], ["상태를 읽은 시각이 없음", detail({ marketplaceCheckedAt: null })],
-      ["두 건", { ...shipCheckTask, affectedCount: 2 }], ["발주서로 묶음", { ...shipCheckTask, target: { ...shipCheckTask.target, kind: "batch" } }], ["클레임으로 묶음", { ...shipCheckTask, target: { ...shipCheckTask.target, kind: "claim" } }], ["클레임 분류", { ...shipCheckTask, category: "클레임" }],
+      ["두 건", { ...shipCheckTask, affectedCount: 2 }], ["발주서로 묶음", { ...shipCheckTask, target: { ...shipCheckTask.target, kind: "batch" } }], ["클레임으로 묶음", { ...shipCheckTask, target: { ...shipCheckTask.target, kind: "claim" } }], ["클레임 분류", { ...shipCheckTask, category: "클레임" }], ["송장 분류", { ...shipCheckTask, category: "송장" }],
       ["상품과 무관", { ...shipCheckTask, relation: "unrelated", products: [] }], ["상품 없음", { ...shipCheckTask, products: [] }], ["다른 배지", { ...shipCheckTask, badgeKind: "tracking_check" }], ["배지 모름", { ...shipCheckTask, badgeKind: null }], ["다른 처리 동작", { ...shipCheckTask, processingAction: "tracking_input" }],
       ["종류 없이 배지만", without(shipCheckTask, "taskKind")], ["다른 종류의 상세", { ...shipCheckTask, taskKind: "self_ship_tracking_required", processingAction: "self_ship_tracking_required", badgeKind: "tracking_input" }],
       ["공급처의 답", { ...shipCheckTask, detail: { ...shipCheckTask.detail, supplierAnswer: null } }], ["우리 송장", { ...shipCheckTask, detail: { ...shipCheckTask.detail, shipment: null } }]]);
@@ -194,10 +231,13 @@ describe("② 할 일 \"발송 확인\"", () => {
     expect(api["x-home-v2-contract"].waitingOrders.excludes).toContain("ship_check_unanswered");
   });
   it("예외함의 값도 상품주문 하나이고 기한 둘이 함께 있다", () => {
-    const exception: S["Exception"] = { id: "e", revision: 1, category: "송장", kind: "ship_check", state: "열림", productId: null, salesOptionId: null, productName: "사과", optionName: "3kg", causeType: "order_item", causeId: "order-1", affectedCount: 1, dueAt: nextAt, urgentAt: checkedAt, immediate: false,
+    const exception: S["Exception"] = { id: "e", revision: 1, category: "발주·상품", kind: "ship_check", state: "열림", productId: null, salesOptionId: null, productName: "사과", optionName: "3kg", causeType: "order_item", causeId: "order-1", affectedCount: 1, dueAt: nextAt, urgentAt: checkedAt, immediate: false,
       deferredUntil: null, reason: "이미 보냈는지 확인해 주세요.", actions: [], collectionScope: null, resolvedAt: null, resolutionReason: null };
+    expect([contract.category, contract.categoryCount, shipCheckTask.category]).toEqual(["발주·상품", "HomeCategoryCounts.preparation", exception.category]);
+    expect(schemas.HomeCategoryCounts.properties.preparation.description).toBe(contract.category);
+    expect(section).toMatch(/`category=발주·상품`.+분류별 건수는 `preparation`에 센다/);
     accept("Exception", [["기한 있음", exception], ["기한 모름", { ...exception, dueAt: null, urgentAt: null }]]);
-    reject("Exception", [["기한만", { ...exception, urgentAt: null }], ["급한 때만", { ...exception, dueAt: null }], ["모르는데 긴급", { ...exception, dueAt: null, urgentAt: null, state: "긴급" }], ["클레임이 원인", { ...exception, causeType: "claim" }], ["두 건", { ...exception, affectedCount: 2 }]]);
+    reject("Exception", [["기한만", { ...exception, urgentAt: null }], ["급한 때만", { ...exception, dueAt: null }], ["모르는데 긴급", { ...exception, dueAt: null, urgentAt: null, state: "긴급" }], ["클레임이 원인", { ...exception, causeType: "claim" }], ["두 건", { ...exception, affectedCount: 2 }], ["송장 분류", { ...exception, category: "송장" }], ["바로 처리할 것", { ...exception, immediate: true }]]);
   });
   it("기한은 다음 발주와 발송 기한 가운데 이른 것이고 예시가 계산과 같다", () => {
     type Point = { date: string; at: string | null } | null;
@@ -221,15 +261,6 @@ describe("③ 두 답", () => {
   const command = (shipCheck: unknown, state = "succeeded", extra: object = {}) => ({ id: "c", state, resourceId: "order-1", jobIds: [], acceptedAt: checkedAt, completedAt: checkedAt, errors: [], ...(shipCheck ? { shipCheck } : {}), ...extra });
   const next: Record<string, Next> = { next_dispatch: { kind: "next_dispatch", supplier: { supplierId: "s", name: "온담푸드" }, nextDispatch: { state: "scheduled", at: nextAt, asOf: checkedAt } }, self_dispatch: { kind: "self_dispatch", nextDispatch: { state: "scheduled", at: nextAt, asOf: checkedAt } },
     waiting_dispatch_time: { kind: "waiting_dispatch_time" }, mapping_required: { kind: "mapping_required" }, blocked: { kind: "blocked", reason: "recipient_unavailable" } };
-  /** 다시 읽은 값으로 저장할지 정한다. 물을 때의 송장과 반품·교환이 같아야 한다. */
-  const press = (asked: Seen, reread: Seen | null, given: "already_shipped" | "not_shipped") => {
-    if (!reread) return "unconfirmed";
-    const now = judge(reread).result;
-    if (now === "dispatched") return "dispatched";
-    if (now !== "ask") return "closed";
-    const same = !unanswered({ ...reread, answered: { trackings: asked.tracking ? [asked.tracking] : [], claims: asked.claims ?? [] } }) && !!asked.tracking === !!reread.tracking;
-    return same ? given === "already_shipped" ? "answered_shipped" : "answered_not_shipped" : "changed";
-  };
   it("권한, CSRF, 멱등, 판, 오류 응답이 기존 주문 쓰기와 같다", () => {
     const sibling = operation("saveOrderTemplateValues");
     for (const item of [answer, refetch]) {
@@ -265,27 +296,119 @@ describe("③ 두 답", () => {
     expect(transitions.get("TRN-ORD-67")!.effects).toContain("송금할 금액에 넣지 않음");
     expect(contract.answers.stock.when).toContain("발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만");
   });
-  it("누르는 순간의 판매처 값이 물을 때와 같을 때만 저장한다", () => {
-    const asked: Seen = { tracking: mark("1") }, exchanged: Seen = { replacement: "marketplace", claims: [claim("c1")] };
-    const cases: [string, Seen, Seen | null, string][] = [["같음", asked, asked, "saved"], ["같은 교환이 진행됨", exchanged, { ...exchanged, claims: [claim("c1", "COMPLETED_EXCHANGE")] }, "saved"], ["송장이 바뀜", asked, { tracking: mark("2") }, "changed"], ["새 교환이 옴", exchanged, { ...exchanged, claims: [claim("c1"), claim("c2")] }, "changed"],
-      ["교환에 송장이 생김", exchanged, { ...exchanged, tracking: mark("1") }, "changed"], ["교환에서 송장이 없어짐", { ...exchanged, tracking: mark("1") }, exchanged, "changed"], ["발송이 확인됨", asked, { ...asked, dispatched: true }, "dispatched"], ["취소가 들어옴", asked, { ...asked, cancel: "open" }, "closed"], ["송장이 없어짐", asked, { tracking: null }, "closed"], ["읽지 못함", asked, null, "unconfirmed"]];
-    const results = new Map((contract.results as { result: string; commandState: string; saved: boolean; taskAfter: string; operations: string[] }[]).map(row => [row.result, row]));
-    for (const given of ["already_shipped", "not_shipped"] as const) for (const [label, before, now, expected] of cases) {
-      const result = press(before, now, given), row = results.get(result)!;
-      expect(result, label).toBe(expected === "saved" ? given === "already_shipped" ? "answered_shipped" : "answered_not_shipped" : expected);
+  const results = new Map((contract.results as { result: string; commandState: string; saved: boolean; taskAfter: string; operations: string[] }[]).map(row => [row.result, row]));
+  const supplier = { supplierId: "s", name: "온담푸드" };
+  const finish = (result: string) => command({ result, checkedAt: result === "unconfirmed" ? null : checkedAt, ...(["answered_not_shipped", "recipient_fetched"].includes(result) ? { next: next.next_dispatch } : {}), ...(result === "already_ordered" ? { supplier } : {}) }, results.get(result)!.commandState);
+  it("다시 읽은 값으로 저장할지 정한다. 이미 보냈다는 답은 까닭이 사라져도 저장한다", () => {
+    const asked: Seen = { tracking: mark("1") }, exchanged: Seen = { replacement: "marketplace", claims: [claim("c1")] }, both: Seen = { ...exchanged, tracking: mark("1") };
+    // [경우, 물을 때, 다시 읽은 값, 이미 보냈어요, 아직 안 보냈어요]
+    const cases: [string, Seen, Now | null, string, string][] = [["같음", asked, asked, "saved", "saved"], ["같은 교환이 진행됨", exchanged, { ...exchanged, claims: [claim("c1", "COMPLETED_EXCHANGE")] }, "saved", "saved"], ["송장이 바뀜", asked, { tracking: mark("2") }, "changed", "changed"], ["새 교환이 옴", exchanged, { ...exchanged, claims: [claim("c1"), claim("c2")] }, "changed", "changed"], ["다른 교환으로 바뀜", exchanged, { ...exchanged, claims: [claim("c2")] }, "changed", "changed"],
+      ["교환에 송장이 생김", exchanged, both, "changed", "changed"], ["교환에서 송장이 없어짐", both, exchanged, "saved", "changed"], ["교환 표시만 없어지고 송장이 남음", both, { replacement: "marketplace", tracking: mark("1") }, "saved", "changed"], ["송장이 없어짐", asked, { tracking: null }, "saved", "closed"], ["교환 표시가 없어짐", exchanged, { replacement: "marketplace" }, "saved", "closed"],
+      ["발송이 확인됨", asked, { ...asked, dispatched: true }, "dispatched", "dispatched"], ["취소가 들어옴", asked, { ...asked, cancel: "open" }, "closed", "closed"], ["까닭이 사라지고 취소가 들어옴", asked, { cancel: "open" }, "closed", "closed"], ["취소가 끝남", asked, { ...asked, cancel: "done" }, "closed", "closed"],
+      ["보내는 중", asked, { sending: true }, "batch_sending", "closed"], ["이미 보낸 발주서에 들어감", asked, { ordered: true }, "already_ordered", "closed"], ["발주한 뒤 발송됨", asked, { ordered: true, dispatched: true }, "already_ordered", "dispatched"], ["받은 발주 파일에 들어감", asked, { ...asked, inReceivedFile: true }, "already_ordered", "closed"], ["직접 출고하는 발주에 들어감", asked, { ordered: true, selfShip: true }, "closed", "closed"],
+      ["모르는 판매처 상태", asked, { ...asked, unknownState: true }, "unconfirmed", "unconfirmed"], ["까닭이 사라지고 모르는 상태", asked, { unknownState: true }, "unconfirmed", "unconfirmed"], ["읽지 못함", asked, null, "unconfirmed", "unconfirmed"]];
+    for (const [label, before, now, shippedResult, notShipped] of cases) for (const [given, expected] of [["already_shipped", shippedResult], ["not_shipped", notShipped]] as const) {
+      const result = decide(before, now, given), row = results.get(result)!;
+      expect(result, `${label} ${given}`).toBe(expected === "saved" ? given === "already_shipped" ? "answered_shipped" : "answered_not_shipped" : expected);
       expect(row.saved, label).toBe(expected === "saved");
       expect(row.operations, label).toContain("answerShipCheck");
-      check("Command", command({ result, checkedAt: result === "unconfirmed" ? null : checkedAt, ...(result === "answered_not_shipped" ? { next: next.next_dispatch } : {}) }, row.commandState), true, label);
+      check("Command", finish(result), true, label);
     }
+    expect(contract.answers.tracking.gone).toContain("이력에만 남긴다. OrderItem.tracking은 null이다");
+    check("OrderItem", { ...answeredOrder, tracking: null }, true, "송장이 사라진 채 끝남");
+  });
+  it("결과마다 저장 여부와 할 일의 뒤가 정해져 있고 API.md와 같다", () => {
+    expect(Object.fromEntries([...results.values()].map(row => [row.result, [row.saved, row.taskAfter, row.operations.length === 2 ? "both" : row.operations[0]]]))).toEqual({
+      answered_shipped: [true, "closed", "answerShipCheck"], answered_not_shipped: [true, "by_next", "answerShipCheck"], recipient_fetched: [true, "closed", "refetchOrderRecipient"], changed: [false, "asking", "both"], dispatched: [false, "closed", "both"],
+      already_ordered: [false, "closed", "answerShipCheck"], batch_sending: [false, "closed", "answerShipCheck"], closed: [false, "closed", "both"], unconfirmed: [false, "unchanged", "both"] });
     expect([...results.keys()]).toEqual(schemas.ShipCheckResult.properties.result.enum);
-    const table = [...section.matchAll(/^\| `(\w+)` \| `(succeeded|failed)` \| (함|안 함) \|/gm)];
-    expect(table.map(row => [row[1], row[2], row[3] === "함"])).toEqual([...results.values()].map(row => [row.result, row.commandState, row.saved]));
+    const words: Record<string, string> = { closed: "닫힘", by_next: "`next`에 따름", asking: "묻는 중", unchanged: "그대로" };
+    const table = [...section.matchAll(/^\| `(\w+)` \| `(succeeded|failed)` \| (함|안 함) \| (.+?) \|/gm)];
+    expect(table.map(row => [row[1], row[2], row[3] === "함", row[4]])).toEqual([...results.values()].map(row => [row.result, row.commandState, row.saved, words[row.taskAfter]]));
+  });
+  it("이미 보냈다고 답한 주문이 다시 발주되는 길이 없다", () => {
+    const asked: Seen = { tracking: mark("1") }, gone: Seen = {}, closed = { task: "closed", staleRevision: true } as const;
+    // [경우, 누를 때의 값, 접수하지 않는 사유, 다시 읽은 값, 결과, 그 뒤 판매처의 값, 그 뒤의 판정]
+    const cases: [string, Omit<Pressed, "given">, string | null, Now | null, string | null, Seen, string | null][] = [
+      ["까닭이 사라짐", { ...asked }, null, gone, "answered_shipped", gone, null],
+      ["정기 수집이 먼저 닫음", { ...gone, ...closed }, null, gone, "answered_shipped", gone, null],
+      ["먼저 닫았는데 다시 읽지 못함", { ...gone, ...closed }, null, null, "unconfirmed", gone, "ask"],
+      ["다른 송장으로 바뀜", { ...asked }, null, { tracking: mark("2") }, "changed", { tracking: mark("2") }, "ask"],
+      ["다른 송장으로 바뀐 뒤 그 송장도 사라짐", { ...asked }, null, { tracking: mark("2") }, "changed", gone, "ask"],
+      ["취소가 들어옴", { ...asked }, null, { ...asked, cancel: "open" }, "closed", { ...asked, cancel: "open" }, "claim_hold"],
+      ["취소가 들어온 뒤 까닭이 사라지고 철회됨", { ...asked }, null, { cancel: "open" }, "closed", gone, "ask"],
+      ["누르기 전에 취소가 들어옴", { cancel: "open", ...closed }, "SHIP_CHECK_CLOSED", null, null, { cancel: "open" }, null],
+      ["발송이 확인됨", { ...asked }, null, { ...asked, dispatched: true }, "dispatched", { ...asked, dispatched: true }, "dispatched"],
+      ["누르기 전에 발송이 확인됨", { ended: true, ...closed }, "SHIP_CHECK_CLOSED", null, null, { dispatched: true }, null],
+      ["누르기 전부터 보내는 중", { sending: true, ...closed }, "BATCH_SENDING", null, null, { sending: true }, null],
+      ["읽는 동안 보내기 시작함", { ...gone, ...closed }, null, { sending: true }, "batch_sending", { sending: true }, "wait_batch_result"],
+      ["읽는 동안 보내기 시작했고 보내지 못함", { ...gone, ...closed }, null, { sending: true }, "batch_sending", gone, "ask"],
+      ["누르기 전에 이미 보낸 발주서", { ordered: true, ...closed }, "SHIP_CHECK_ALREADY_ORDERED", null, null, { ordered: true }, null],
+      ["읽는 동안 이미 보낸 발주서", { ...gone, ...closed }, null, { ordered: true }, "already_ordered", { ordered: true }, "continue"],
+      ["보낸 발주서가 불가로 돌아옴", { ...gone, ...closed }, null, { ordered: true }, "already_ordered", gone, "ask"],
+      ["누르기 전에 받은 발주 파일", { inReceivedFile: true, ...closed }, "SHIP_CHECK_ALREADY_ORDERED", null, null, { inReceivedFile: true }, null],
+      ["읽는 동안 받은 발주 파일", { ...gone, ...closed }, null, { inReceivedFile: true }, "already_ordered", { inReceivedFile: true }, "ask_received_file"],
+      ["받은 파일에서 뺌", { ...gone, ...closed }, null, { inReceivedFile: true }, "already_ordered", gone, "ask"],
+      ["읽지 못함", { ...asked }, null, null, "unconfirmed", gone, "ask"],
+      ["모르는 판매처 상태", { ...asked }, null, { unknownState: true }, "unconfirmed", { unknownState: true }, "stop"],
+    ];
+    for (const [label, before, why, reread, expected, later, then] of cases) {
+      expect(receive({ ...before, given: "already_shipped" }), label).toBe(why);
+      if (why) continue;
+      const result = decide(asked, reread, "already_shipped");
+      expect(result, label).toBe(expected);
+      if (results.get(result)!.saved) expect(then, label).toBeNull();
+      else expect(judge({ ...later, unsavedShipped: true }).result, label).toBe(then);
+    }
+    // 접수했지만 저장하지 못한 주문은 발주하기 전이면 어떤 값을 읽어도 종전 흐름(다음 발주)으로 가지 않는다.
+    let looked = 0;
+    for (const replacement of ["none", "marketplace"] as const) for (const cancel of ["none", "open", "done"] as const) for (const dispatched of [true, false]) for (const sending of [true, false]) for (const inReceivedFile of [true, false]) for (const unknownState of [true, false]) for (const tracking of [null, mark("1"), mark("2")]) for (const claims of [[], [claim("c1")], [claim("c2")]]) for (const answered of [undefined, answeredWith(mark("1")), answeredWith(mark("1"), claim("c1")), answeredWith(mark("2"), claim("c2"))]) {
+      const seen: Seen = { replacement, cancel, dispatched, sending, inReceivedFile, unknownState, tracking, claims, answered };
+      expect(judge({ ...seen, unsavedShipped: true }).result, JSON.stringify(seen)).not.toBe("continue");
+      const result = decide({ tracking: mark("1") }, seen, "already_shipped");
+      if (!results.get(result)!.saved) expect(["changed", "unconfirmed", "closed", "dispatched", "batch_sending", "already_ordered"], JSON.stringify(seen)).toContain(result);
+      if (result === "closed") expect(cancel, JSON.stringify(seen)).not.toBe("none");
+      looked++;
+    }
+    expect(looked).toBe(2 * 3 * 2 * 2 * 2 * 2 * 3 * 3 * 4);
+    expect(contract.answers.unsavedShipped).toMatchObject({ from: "already_shipped를 접수한 때", blocks: ["발주서에 넣기", "보내기 시작과 다시 보내기", "condition_gone만으로 할 일 닫기"], until: ["answered_shipped", "판매자가 not_shipped를 누름", "발송이 확인되어 끝남", "취소로 끝남"] });
+    for (const text of ["`already_shipped`를 접수한 때부터 그 주문은 발주서에 넣지 않고", "정기 수집이 까닭이 사라진 것을 보아도 할 일을 닫지 않는다", "저장하지 못했으면"]) expect(section).toContain(text);
+  });
+  it("접수하지 않는 사유는 하나이고 이미 보냈다는 답만 닫힌 할 일에서도 받는다", () => {
+    const cases: [string, Pressed, string | null][] = [
+      ["묻는 중", { given: "not_shipped" }, null], ["묻는 중 판이 다름", { given: "already_shipped", staleRevision: true }, "VERSION_CONFLICT"], ["닫힌 뒤 판이 다름", { given: "already_shipped", task: "closed", staleRevision: true }, null], ["닫힌 뒤 아직이라는 답", { given: "not_shipped", task: "closed" }, "SHIP_CHECK_CLOSED"], ["닫히고 이미 보낸 발주서인데 아직이라는 답", { given: "not_shipped", task: "closed", ordered: true }, "SHIP_CHECK_CLOSED"],
+      ["직접 출고하는 발주", { given: "already_shipped", task: "closed", ordered: true, selfShip: true }, "SHIP_CHECK_CLOSED"], ["보낸 뒤 취소가 옴", { given: "already_shipped", task: "closed", ordered: true, cancel: "open" }, "SHIP_CHECK_CLOSED"], ["열린 적 없음", { given: "already_shipped", task: "never" }, "STATE_NOT_ELIGIBLE"], ["열린 적 없이 발주함", { given: "already_shipped", task: "never", ordered: true }, "STATE_NOT_ELIGIBLE"],
+      ["읽는 중", { given: "already_shipped", inProgress: true, task: "closed", sending: true }, "SHIP_CHECK_IN_PROGRESS"], ["보내는 중", { given: "not_shipped", task: "closed", sending: true }, "BATCH_SENDING"],
+      ...(["shipped", "not_shipped"] as const).map(answeredAs => [`${answeredAs}라고 답함`, { given: "already_shipped", answeredAs, task: "closed", inProgress: true, ordered: true }, answeredAs === "shipped" ? "SHIP_CHECK_ANSWERED_SHIPPED" : "SHIP_CHECK_ANSWERED_NOT_SHIPPED"] as [string, Pressed, string])];
+    for (const [label, pressed, why] of cases) expect(receive(pressed), label).toBe(why);
+    expect(new Set(accepts.flatMap(row => row.reason ?? []))).toEqual(new Set([...contract.answers.reasons, "VERSION_CONFLICT"]));
+    expect(contract.revisionConflict).toContain("changed와 같은 말을 쓰고 단추를 남겨 다시 누르게 한다");
+    for (const [name, inputs] of [["accept", contract.answers.accept], ["decide", contract.answers.decide]] as const) for (const row of inputs.rows) for (const key of Object.keys(row.when)) expect([...Object.keys(inputs.inputs), ...Object.keys(contract.judgement.inputs), "answer"], `${name} ${key}`).toContain(key);
+  });
+  it("판이 오르는 때, 60초 하한 없음, 끝나지 않은 명령, 재고의 확인 시각을 정한다", () => {
+    expect(contract.orderRevision).toBe("판매처의 송장, 반품·교환, 상태나 이 할 일의 단계가 바뀌면 OrderItem.revision이 올라야 한다. 오르지 않으면 보지 못한 값에 답하게 된다. 저장은 T277-310이다.");
+    expect(section).toContain("판매처의 송장, 반품·교환, 상태나 이 할 일의 단계가 바뀌면 `OrderItem.revision`이 오른다");
+    expect(section).toMatch(/\| 판매처의 송장, 반품·교환, 상태, 할 일의 단계가 바뀌면 `OrderItem.revision`이 오름 \| T277-310 \|/);
+    expect(contract.answers.cooldown).toMatch(/^없음\. syncClaim·syncOrder·recheck의 60초에 세지도 막히지도 않는다/);
+    expect(answer.description).toContain("60초 하한은 적용하지 않는다"); expect(refetch.description).toContain("60초 하한은 적용하지 않고");
+    const { deadlineSeconds, afterDeadline, appliesTo, closedBy, deadline, lateWorker, screen } = contract.inProgress;
+    expect([deadlineSeconds, appliesTo, closedBy]).toEqual([60, shipCheckOperations, ["같은 주문의 다음 요청", "주기 정리"]]);
+    expect(afterDeadline).toEqual({ commandState: "failed", result: "unconfirmed", checkedAt: null, inProgress: false });
+    // 제한 시각이 지나면 막지 않고, 그 명령은 읽지 못한 것과 같은 결과로 끝난다.
+    expect(receive({ given: "already_shipped", inProgress: afterDeadline.inProgress })).toBeNull();
+    check("Command", command({ result: afterDeadline.result, checkedAt: afterDeadline.checkedAt }, afterDeadline.commandState));
+    expect(decide({ tracking: mark("1") }, null, "already_shipped")).toBe(afterDeadline.result);
+    expect(deadline).toContain("Command.acceptedAt에서 센 절대 시각"); expect(deadline).toContain("늘리지 않는다"); expect(lateWorker).toContain("저장하지 않는다"); expect(screen).toContain(`${deadlineSeconds}초까지`);
+    for (const text of [`접수한 때(\`acceptedAt\`)부터 ${deadlineSeconds}초인 절대 시각`, `화면도 ${deadlineSeconds}초까지만 기다린다`, "제한 시각을 다시 보고 저장하지 않는다"]) expect(section).toContain(text);
+    expect(contract.answers.stock.afterEvidenceGone).toContain("발송 전이라고 확인한 시각으로 치지 않는다");
+    expect(section).toMatch(/\| 마지막으로 발송 전이라고 확인한 시각\. .+사라진 것을 본 읽기로 바꾸지 않는다 \| T277-242, T277-310 \|/);
   });
   it("결과의 값이 맞지 않으면 명세와 공용 스키마가 같이 거부한다", () => {
     const good: Example[] = [["이미 보냄", command({ result: "answered_shipped", checkedAt })], ...Object.entries(next).map(([kind, value]) => [`다음 ${kind}`, command({ result: "answered_not_shipped", checkedAt, next: value })] as Example), ["시각을 모르는 다음 발주", command({ result: "answered_not_shipped", checkedAt, next: { ...next.next_dispatch, nextDispatch: { state: "unknown", at: null, asOf: checkedAt } } })],
       ["빈칸으로 이어짐", command({ result: "recipient_fetched", checkedAt, next: { kind: "blocked", reason: "template_required_empty", missingColumnNames: ["받는분우편번호"] } })], ["공급처는 있고 시각이 없음", command({ result: "recipient_fetched", checkedAt, next: { kind: "waiting_dispatch_time", supplier: next.next_dispatch!.supplier } })],
-      ["읽지 못함", command({ result: "unconfirmed", checkedAt: null }, "failed")], ["그 밖의 실패", command(null, "failed")], ["접수함", command(null, "accepted", { completedAt: null })]];
-    const bad: Example[] = [["접수했는데 결과", command({ result: "changed", checkedAt }, "accepted", { completedAt: null })], ["실패인데 저장함", command({ result: "answered_shipped", checkedAt }, "failed")], ["읽지 못했는데 성공", command({ result: "unconfirmed", checkedAt: null })], ["읽지 못했는데 확인 시각", command({ result: "unconfirmed", checkedAt }, "failed")], ["확인 시각 없음", command({ result: "changed", checkedAt: null })],
+      ["읽지 못함", command({ result: "unconfirmed", checkedAt: null }, "failed")], ["그 밖의 실패", command(null, "failed")], ["접수함", command(null, "accepted", { completedAt: null })], ["이미 발주함", finish("already_ordered")], ["보내는 중", finish("batch_sending")]];
+    const bad: Example[] = [["이미 발주했는데 공급처가 없음", command({ result: "already_ordered", checkedAt })], ["공급처 이름이 없음", command({ result: "already_ordered", checkedAt, supplier: { supplierId: "s" } })], ["보내는 중인데 공급처", command({ result: "batch_sending", checkedAt, supplier })], ["닫혔는데 공급처", command({ result: "closed", checkedAt, supplier })], ["이미 발주했는데 갈 곳", command({ result: "already_ordered", checkedAt, supplier, next: next.next_dispatch })], ["이미 발주했는데 실패", command({ result: "already_ordered", checkedAt, supplier }, "failed")],
+      ["접수했는데 결과", command({ result: "changed", checkedAt }, "accepted", { completedAt: null })], ["실패인데 저장함", command({ result: "answered_shipped", checkedAt }, "failed")], ["읽지 못했는데 성공", command({ result: "unconfirmed", checkedAt: null })], ["읽지 못했는데 확인 시각", command({ result: "unconfirmed", checkedAt }, "failed")], ["확인 시각 없음", command({ result: "changed", checkedAt: null })],
       ["아직이라는 답에 갈 곳이 없음", command({ result: "answered_not_shipped", checkedAt })], ["이미 보냈는데 갈 곳", command({ result: "answered_shipped", checkedAt, next: next.next_dispatch })], ["바뀌었는데 갈 곳", command({ result: "changed", checkedAt, next: next.next_dispatch })], ["가져왔는데 정보를 모름", command({ result: "recipient_fetched", checkedAt, next: next.blocked })],
       ["공급처 없는 다음 발주", command({ result: "answered_not_shipped", checkedAt, next: without(next.next_dispatch!, "supplier") })], ["예정이 없는 다음 발주", command({ result: "answered_not_shipped", checkedAt, next: { ...next.next_dispatch, nextDispatch: { state: "none", at: null, asOf: checkedAt } } })], ["막혔는데 까닭이 없음", command({ result: "answered_not_shipped", checkedAt, next: { kind: "blocked" } })],
       ["칸 이름이 없는 양식 까닭", command({ result: "answered_not_shipped", checkedAt, next: { kind: "blocked", reason: "template_required_empty" } })], ["직접 출고에 공급처", command({ result: "answered_not_shipped", checkedAt, next: { ...next.self_dispatch, supplier: next.next_dispatch!.supplier } })], ["지금 확인의 결과와 함께", command({ result: "changed", checkedAt }, "succeeded", { marketplaceCheck: { result: "confirmed", checkedAt } })],
@@ -296,31 +419,37 @@ describe("③ 두 답", () => {
     for (const value of schemas.ShipCheckNext.properties.reason.enum) expect(schemas.HomeExcludedReason.enum).toContain(value);
   });
   it("받을 수 없는 사유를 하나씩 가르고 우선순위가 문서와 같다", () => {
-    accept("ShipCheckConflict", [...contract.answers.reasons.map((code: string) => [code, reason(code)] as Example), ["다른 입력의 같은 키", { ...problem, code: "IDEMPOTENCY_KEY_REUSED" }]]);
-    reject("ShipCheckConflict", [["사유 없음", problem], ["사유 둘", { ...problem, errors: [...reason("BATCH_SENDING").errors, ...reason("SHIP_CHECK_CLOSED").errors] }], ["모르는 사유", reason("CLAIM_OPEN")], ["판 충돌의 상태", { ...reason("BATCH_SENDING"), status: 412 }]]);
+    const ordered = { ...reason("SHIP_CHECK_ALREADY_ORDERED"), supplier };
+    accept("ShipCheckConflict", [...contract.answers.reasons.filter((code: string) => code !== "SHIP_CHECK_ALREADY_ORDERED").map((code: string) => [code, reason(code)] as Example), ["다른 입력의 같은 키", { ...problem, code: "IDEMPOTENCY_KEY_REUSED" }]]);
+    reject("ShipCheckConflict", [["사유 없음", problem], ["사유 둘", { ...problem, errors: [...reason("BATCH_SENDING").errors, ...reason("SHIP_CHECK_CLOSED").errors] }], ["모르는 사유", reason("CLAIM_OPEN")], ["판 충돌의 상태", { ...reason("BATCH_SENDING"), status: 412 }], ["공급처가 있어야 하는 사유", ordered]]);
+    accept("ShipCheckAlreadyOrdered", [["이미 발주함", ordered]]);
+    reject("ShipCheckAlreadyOrdered", [["공급처 없음", without(ordered, "supplier")], ["다른 사유", { ...reason("SHIP_CHECK_CLOSED"), supplier }], ["다른 상태", { ...ordered, status: 412 }], ["받는 사람", { ...ordered, recipientName: "합성" }]]);
+    expect(answer.responses["409"]!.content["application/problem+json"]!.schema).toEqual({ anyOf: [{ $ref: "#/components/schemas/ShipCheckConflict" }, { $ref: "#/components/schemas/ShipCheckAlreadyOrdered" }] });
     accept("RecipientRefetchConflict", contract.refetch.reasons.map((code: string) => [code, reason(code)] as Example));
     reject("RecipientRefetchConflict", ["SHIP_CHECK_ANSWERED_SHIPPED", "BATCH_SENDING"].map(code => [code, reason(code)] as Example));
     const table = [...section.matchAll(/^\| (\d) \| `([A-Z_]+)` \|/gm)];
     expect(table.map(row => row[2])).toEqual(contract.answers.reasons);
-    expect(table.map(row => Number(row[1]))).toEqual([1, 1, 2, 3, 4, 5]);
-    expect(answer.description).toContain("이미 답함, 판매처를 읽는 중, 보내는 중, 닫힘, 대상 아님이다");
+    expect(table.map(row => Number(row[1]))).toEqual([1, 1, 2, 3, 4, 5, 6]);
+    expect(answer.description).toContain("이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다");
   });
   it("COPY의 글이 갈리는 경우마다 값이 다르다", () => {
-    // 합성 문구 함수. 응답의 값만 받는다. 실제 화면 구현이 아니다. 글은 COPY(기획 PR #328)를 옮겨 적었다.
-    const text = (value: { status?: number; errors?: { code: string }[]; state?: string; shipCheck?: Result }) => {
-      if (value.status) return { SHIP_CHECK_ANSWERED_SHIPPED: "이미 보냈다고 답한 주문이에요", SHIP_CHECK_ANSWERED_NOT_SHIPPED: "아직 안 보냈다고 답한 주문이에요", SHIP_CHECK_IN_PROGRESS: "판매처에서 확인하는 중", BATCH_SENDING: "이 주문이 든 발주를 보내고 있어요. 결과가 나온 뒤 다시 확인해 주세요", SHIP_CHECK_CLOSED: "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요" }[value.errors![0]!.code];
+    // 합성 문구 함수. 응답의 값만 받는다. 실제 화면 구현이 아니다. 글은 COPY(기획 PR #328, #338)를 옮겨 적었다.
+    const already = (name?: string) => name && `그사이 ${name} 발주에 들어갔어요. 이미 보낸 주문이면 공급처에 보내지 말라고 알려 주세요`;
+    const text = (value: { status?: number; errors?: { code: string }[]; supplier?: { name: string }; state?: string; shipCheck?: Result }) => {
+      if (value.status) return { SHIP_CHECK_ANSWERED_SHIPPED: "이미 보냈다고 답한 주문이에요", SHIP_CHECK_ANSWERED_NOT_SHIPPED: "아직 안 보냈다고 답한 주문이에요", SHIP_CHECK_IN_PROGRESS: "판매처에서 확인하는 중", BATCH_SENDING: "이 주문이 든 발주를 보내고 있어요. 결과가 나온 뒤 다시 확인해 주세요", SHIP_CHECK_ALREADY_ORDERED: already(value.supplier?.name), SHIP_CHECK_CLOSED: "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요" }[value.errors![0]!.code];
       if (!value.shipCheck) return value.state === "failed" ? "저장하지 못했어요. 다시 눌러 주세요" : "판매처에서 확인하는 중";
-      const { result, next: to } = value.shipCheck;
+      const { result, next: to, supplier: into } = value.shipCheck;
       if (to) return { next_dispatch: `${to.supplier?.name}의 다음 발주에 넣었어요${to.nextDispatch?.at ? ` · ${to.nextDispatch.at}` : ""}`, self_dispatch: `직접 출고할 주문에 넣었어요 · ${to.nextDispatch?.at}`, waiting_dispatch_time: "아직 안 보낸 주문으로 남겼어요. 발주 시각이 없어 기다려요", mapping_required: "아직 안 보낸 주문으로 남겼어요. 상품을 연결해 주세요", blocked: `아직 안 보낸 주문으로 남겼어요 · ${to.reason}` }[to.kind];
-      return { answered_shipped: "발주하지 않고 끝냈어요", changed: "그사이 판매처의 내용이 바뀌었어요. 확인하고 다시 눌러 주세요", dispatched: "판매처에서 발송된 것을 확인했어요. 발주하지 않고 끝냈어요", closed: "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", unconfirmed: "판매처에서 확인하지 못해 저장하지 않았어요. 잠시 뒤 다시 눌러 주세요" }[result as "changed"];
+      return { already_ordered: already(into?.name), batch_sending: "이 주문이 든 발주를 보내고 있어요. 결과가 나온 뒤 다시 확인해 주세요", answered_shipped: "발주하지 않고 끝냈어요", changed: "그사이 판매처의 내용이 바뀌었어요. 확인하고 다시 눌러 주세요", dispatched: "판매처에서 발송된 것을 확인했어요. 발주하지 않고 끝냈어요", closed: "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", unconfirmed: "판매처에서 확인하지 못해 저장하지 않았어요. 잠시 뒤 다시 눌러 주세요" }[result as "changed"];
     };
-    const simple = (result: string) => command({ result, checkedAt: result === "unconfirmed" ? null : checkedAt }, result === "unconfirmed" ? "failed" : "succeeded") as never;
-    const finished = [...["answered_shipped", "changed", "dispatched", "closed", "unconfirmed"].map(simple), ...Object.values(next).map(value => command({ result: "answered_not_shipped", checkedAt, next: value }) as never), command({ result: "answered_not_shipped", checkedAt, next: { ...next.next_dispatch, nextDispatch: { state: "unknown", at: null, asOf: checkedAt } } }) as never, command(null, "failed") as never];
+    const finished = [...["answered_shipped", "changed", "dispatched", "already_ordered", "batch_sending", "closed", "unconfirmed"].map(result => finish(result) as never), ...Object.values(next).map(value => command({ result: "answered_not_shipped", checkedAt, next: value }) as never), command({ result: "answered_not_shipped", checkedAt, next: { ...next.next_dispatch, nextDispatch: { state: "unknown", at: null, asOf: checkedAt } } }) as never, command(null, "failed") as never];
     for (const value of finished) check("Command", value);
     const texts = [...finished.map(text), ...["SHIP_CHECK_ANSWERED_SHIPPED", "SHIP_CHECK_ANSWERED_NOT_SHIPPED", "BATCH_SENDING"].map(code => text(reason(code)))];
     expect(texts).not.toContain(undefined);
-    expect(new Set(texts).size).toBe(5 + 5 + 1 + 1 + 3);
-    expect(text(reason("SHIP_CHECK_CLOSED"))).toBe(text(simple("closed")));
+    expect(new Set(texts).size).toBe(7 + 5 + 1 + 1 + 2);
+    expect(text(reason("SHIP_CHECK_CLOSED"))).toBe(text(finish("closed") as never));
+    expect(text(reason("BATCH_SENDING"))).toBe(text(finish("batch_sending") as never));
+    expect(text({ ...reason("SHIP_CHECK_ALREADY_ORDERED"), supplier })).toBe(text(finish("already_ordered") as never));
     expect(text(reason("SHIP_CHECK_IN_PROGRESS"))).toBe(text(command(null, "running") as never));
   });
 });
@@ -342,6 +471,13 @@ describe("받는 사람 정보를 모를 때", () => {
     reject("HomeExcludedOrderRow", [["연결되지 않았는데 가져오지 못함", { ...row, productId: null, reason: "recipient_unavailable" }], ["묻는 중인데 할 일이 없음", { ...row, taskState: "none", taskId: null }], ["가져오지 못했는데 할 일이 없음", { ...row, reason: "recipient_unavailable", taskState: "none", taskId: null }], ["칸 이름", { ...row, missingColumnNames: ["우편번호"] }]]);
     expect(contract.excludedReasons).toEqual({ asking: "ship_check", fetching_recipient: "recipient_unavailable", recipient_unavailable: "recipient_unavailable", receivedFile: "세지 않음" });
     expect(api["x-home-v2-contract"].excludedOrders.notCounted).toContain("이미 보냈다고 답해 끝난 주문");
+    // 발주서 줄의 까닭도 홈과 같은 두 사실을 가른다.
+    const line = guide.split("\n");
+    for (const [code, homeReason] of [["SHIP_CHECK_REQUIRED", "ship_check"], ["RECIPIENT_UNAVAILABLE", "recipient_unavailable"]] as const) {
+      expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toContain(code);
+      expect(schemas.HomeExcludedReason.enum).toContain(homeReason);
+      expect(line.find(text => text.startsWith(`| ${code} |`)), code).toContain(`\`${homeReason}\``);
+    }
   });
 });
 
@@ -372,6 +508,10 @@ describe("받은 파일의 물음 (TRN-ORD-70, TRN-RET-26)", () => {
   // COPY의 물음과 뺀 뒤의 말이다. 수만 받는다.
   const question = (counts: Counts) => { const present = kinds.filter(kind => counts[kind] > 0).map(kind => `${words[kind]} ${counts[kind]}건`); return present.length ? `받은 파일에 ${present.join(", ")}이 있어요. 파일을 이미 전했나요?` : null; };
   const plain: Seen = {}, held: Seen & { held: boolean } = { replacement: "ours", held: true }, sent: Seen = { tracking: mark("1") };
+  it("저장하지 못한 \"이미 보냈어요\"가 받은 파일에 들었으면 까닭이 사라져도 그 물음에 센다", () => {
+    expect(count([{ unsavedShipped: true }, {}])).toEqual({ canceled: 0, shipped: 0, heldReplacement: 0, shipCheck: 1 });
+    expect(count([{ unsavedShipped: true, dispatched: true }])).toEqual({ canceled: 0, shipped: 1, heldReplacement: 0, shipCheck: 0 });
+  });
   it("넷을 겹치지 않게 세고 한 번만 묻는다", () => {
     expect(Object.values(fields).slice(0, 4)).toEqual(["cancelledOrderCount", "marketplaceShippedOrderCount", "heldReplacementOrderCount", "shipCheckOrderCount"]);
     const mixed = count([plain, { ...sent, cancel: "open" }, { ...sent, dispatched: true }, held, sent, { replacement: "marketplace", claims: [claim("c1")] }]);
@@ -450,6 +590,30 @@ describe("⑤ 공급처가 보낸 것이 아니에요의 확인", () => {
     expect(mark.description).toContain("누를 수 없는 사유(409), 금액과 송금 완료 여부(409), 판(412)이다");
     expect(transitions.get("TRN-ORD-60")!.condition).toContain("그 사이 송금을 마쳤거나 금액이 바뀌었으면 다시 확인받음");
   });
+  it("누른 뒤 이 주문 때문에 줄 돈이 0원이 되는 금액이고 송금 완료를 취소한 줄의 남은 조정도 센다", () => {
+    const amount = shipped.supplierDidNotShip.confirmation.amount as { dueAfterPress: number; keptAdjustments: string; examples: { line: number | null; adjustments: number[]; completed: boolean; completionCanceled?: boolean; amountKrw: number | null }[] };
+    for (const example of amount.examples) {
+      const due = example.line === null ? null : example.adjustments.reduce((sum, value) => sum + value, example.line);
+      expect(example.amountKrw, JSON.stringify(example)).toBe(due);
+      if (due !== null) expect(due - example.amountKrw!, JSON.stringify(example)).toBe(amount.dueAfterPress);
+      check("SupplierDidNotShipDeduction", { amountKrw: example.amountKrw, payoutCompleted: example.completed });
+    }
+    expect(amount.dueAfterPress).toBe(0);
+    const canceled = amount.examples.filter(row => row.completionCanceled && row.adjustments.length > 0);
+    expect(canceled.length).toBeGreaterThan(0);
+    for (const example of canceled) {
+      check("PayoutLine", { lineId: "l", productId: null, optionId: null, amountKrw: example.line, marketplaceTracking: { orderItemId: "o", orderRevision: 3, trackingKnown: true, supplierDidNotShip: { markedAt: null, deduction: before(example.amountKrw) } } }, true, "줄의 금액과 뺄 금액이 다름");
+      expect(shippedSection).toContain(`나머지도 조정돼 있음 | ${example.line!.toLocaleString("ko-KR")}원 | −10,000원 | 0 |`);
+    }
+    expect(shippedSection).toMatch(/그 뒤 송금 완료를 취소함 \| 10,000원 \| −4,000원 \| 6,000\./);
+    for (const text of [amount.keptAdjustments, shippedSection]) expect(text).toContain("T277-115가 정한다");
+    expect(schemas.SupplierDidNotShipDeduction.properties.amountKrw.description).toContain("0원이 되게 하는 금액");
+  });
+  it("그사이 송금을 마친 것과 완료가 취소된 것과 금액만 바뀐 것을 값으로 가른다", () => {
+    const text = (seen: Deduction, now: Deduction) => ({ "/amountKrw": "그사이 금액이 바뀌었어요", "/payoutCompleted": now.payoutCompleted ? "그사이 송금을 마쳤어요" : "그사이 송금 완료가 취소됐어요" })[press(seen, now)!];
+    expect([text(before(10000), before(9000)), text(before(10000), done(9000)), text(done(10000), before(9000))]).toEqual(["그사이 금액이 바뀌었어요", "그사이 송금을 마쳤어요", "그사이 송금 완료가 취소됐어요"]);
+    for (const words of ["그사이 송금을 마쳤어요", "그사이 송금 완료가 취소됐어요"]) expect(shippedSection).toContain(words);
+  });
   it("모름, 0원, 송금 완료를 다른 말로 가르고 0원이어도 완료 전이면 줄을 뺀다", () => {
     const text = ({ amountKrw, payoutCompleted }: Deduction) => amountKrw === null ? "이 주문을 빼요" : amountKrw === 0 ? "빠지는 돈은 없어요" : payoutCompleted ? `다음에 송금할 금액에서 ${amountKrw}원을 빼요` : `송금할 금액에서 ${amountKrw}원을 빼요`;
     expect(new Set([before(10000), before(0), before(null), done(10000)].map(text)).size).toBe(4);
@@ -527,7 +691,17 @@ describe("⑦ 겹침과 켜는 순서", () => {
     }
     for (const field of ["heldReplacementOrderCount", "shipCheckOrderCount", "removedByAnswer"]) { expect(schemas.Batch.properties.manualHandoff.required).not.toContain(field); expect(section).toContain(field); }
     expect(contract.enableOrder).toEqual(["contract", "storage", "web", "server_read", "server_actions", "collect"]);
-    for (const text of ["맡을 작업 없음", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "#330", "R438", "R444", "TRN-ORD-66~70"]) expect(section).toContain(text);
+    expect(contract.enabledWith["SupplierDidNotShip.deduction"]).toBe("server_actions");
+    // 뺄 금액은 누르는 요청을 켜는 단계와 함께 준다. 읽는 서버가 먼저 주면 버튼이 보이고 누르면 404다.
+    const steps = section.slice(section.indexOf("### 호환과 켜는 순서")).split("\n").filter(line => /^\d\. /.test(line));
+    expect(steps.findIndex(line => line.includes("`deduction`은 이때 `markSupplierDidNotShip`과 함께 준다"))).toBe(steps.findIndex(line => line.includes("본문을 받는 `markSupplierDidNotShip`")));
+    expect(steps.find(line => line.includes("읽는 서버를 배포한다"))).toContain("`supplierDidNotShip.deduction`은 아직 주지 않는다");
+    expect(shippedSection).toContain("`supplierDidNotShip.deduction`은 `markSupplierDidNotShip`과 함께 준다");
+    expect(contract.owners).toEqual({ storage: ["T277-242", "T277-304", "T277-310", "T277-115"], server: ["T277-243", "T277-311"] });
+    const owned = section.slice(section.indexOf("### 저장에 필요한 변경"));
+    expect(owned).toMatch(/\| 받는 사람 정보를 가져오는 중과 가져오지 못함 \| T277-310 \|/);
+    expect(owned).not.toContain("맡을 작업 없음");
+    for (const text of ["T277-310", "T277-311", "#338", "R449", "R450", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "#330", "R438", "R444", "TRN-ORD-66~70"]) expect(section).toContain(text);
     for (const text of [section, JSON.stringify(contract), JSON.stringify(handoff)]) expect(text).not.toMatch(/기획 답 대기|이 계약에 아직 없다/);
     expect(shippedSection).not.toMatch(/고를 값이 없다|이 계약에 없다|이 계약에 아직 없다/);
   });
