@@ -20,8 +20,11 @@ export function NoneHere({ filter }: { filter: string | null }) {
   return <div className="all-clear" role="status"><h2>{noTasks(filter)}</h2></div>;
 }
 
-/** 할 일이 정말 0건인 날(654:1190). 저절로 나갈 발주와 오늘 보낸 발주로 채우고, children의 정상 상품 안내는 칸 맨 아래에 둔다. */
-export function AllClear({ summary, children }: { summary: HomeSummary; children?: ReactNode }) {
+/**
+ * 읽은 할 일이 0건인 날(654:1190). 저절로 나갈 발주와 오늘 보낸 발주로 채우고, children의 정상 상품 안내는 칸 맨 아래에 둔다.
+ * stale이면 최근 값이 아니라 할 일이 없다고 하지 않는다. 그때의 말은 목록이 위에 두고, 발주는 읽은 대로 보인다(R439).
+ */
+export function AllClear({ summary, stale, children }: { summary: HomeSummary; stale: boolean; children?: ReactNode }) {
   const { home } = useWorkData(), { pendingDispatch: count, snapshot } = summary;
   const automatic = count.automaticBatchCount ?? 0, sentOrders = count.sentTodayOrderCount;
   // 보내는 방법을 확인하지 못한 발주가 있으면 저절로 나간다고 말하지 않는다.
@@ -45,7 +48,7 @@ export function AllClear({ summary, children }: { summary: HomeSummary; children
   const recheck = (failed || data && !whole) && <div className="all-clear-recheck"><p role="status">발주를 다 확인하지 못했어요</p>
     <DispatchRecheck error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
   return <div className="all-clear all-clear-done">
-    <div role="status"><h2>{noTasks(null)}</h2></div>
+    {!stale && <div role="status"><h2>{noTasks(null)}</h2></div>}
     {promise && (data || failed) && <Automatic count={count} data={data} />}
     {(data || failed) && <Sent count={count} rows={sentRows} whole={whole}>{recheck}</Sent>}
     {children}

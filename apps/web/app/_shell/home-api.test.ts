@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, samePendingDispatch, taskCheck, unreadMetrics } from "./home-api.ts";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, samePendingDispatch, staleZero, taskCheck, unreadMetrics } from "./home-api.ts";
 import { productPageSchema, sameProductSnapshot } from "./api.ts";
 import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
@@ -47,6 +47,18 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeMetrics(partial).map(value => value.status)).toEqual(["checking", "checking", "known", "checking"]);
     expect(unreadMetrics("failed").map(value => [value.label, value.unit, value.value, value.status])).toEqual([
       ["전체 할 일", "건", null, "failed"], ["먼저 확인할 일", "건", null, "failed"], ["보낼 발주", "장", null, "failed"], ["남은 할 일", "건", null, "failed"]]);
+  });
+  it("읽은 할 일이 0건인데 최근 값이 아니면 0이 아니라 확인 못 함이고, 1건이라도 있으면 그대로 센다(SCN-EXC-08)", () => {
+    const old = (value: typeof summary) => homeSummarySchema.parse({ ...value, urgent: { ...value.urgent, stale: true }, remainingTodos: { ...value.remainingTodos, stale: true } });
+    const zero = old(zeroSummary), fresh = homeSummarySchema.parse(zeroSummary);
+    expect([zero, fresh, old(summary)].map(staleZero)).toEqual([true, false, false]);
+    expect([zero, fresh, old(summary)].map(value => taskCheck(value, false))).toEqual(["failed", "known", "known"]);
+    expect(homeMetrics(zero).map(({ value, status, note }) => ({ value, status, note }))).toEqual([
+      { value: null, status: "failed", note: [] }, { value: null, status: "failed", note: [] }, { value: 0, status: "known", note: ["보낼 발주 없음"] }, { value: null, status: "failed", note: [] }]);
+    // 먼저와 남은 가운데 하나만 0이면 할 일이 있는 것이다.
+    expect(staleZero({ urgent: zero.urgent, remainingTodos: old(summary).remainingTodos })).toBe(false);
+    expect(staleZero({ urgent: old(summary).urgent, remainingTodos: zero.remainingTodos })).toBe(false);
+    expect(homeMetrics(old(summary)).map(value => value.value)).toEqual([255, 127, 63, 128]);
   });
   it("보낼 발주의 아래 줄은 주문·밀린 발주·저절로 나갈 발주·오늘 보낸 주문 순서로 고른다", () => {
     const note = (patch: object, check = {}) => homeMetrics(homeSummarySchema.parse({ ...summary, ...check, pendingDispatch: { ...summary.pendingDispatch, ...patch } }))[2]!;

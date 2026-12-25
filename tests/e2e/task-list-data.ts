@@ -13,6 +13,8 @@ export { now };
 const money = (amount: number | null) => amount === null ? null : { currency: "KRW" as const, amount };
 const badge = (kind: Badge["kind"], patch: Partial<Badge> = {}): Badge => ({ kind, multipleKinds: false, deadline: null, ...patch });
 const known = (value: number) => ({ value, state: "known" as const, asOf: now, stale: false });
+/** 읽었지만 최근 값이 아닌 수(stale). 서버는 그 값을 확인한 때를 함께 준다. */
+export const counted = (stale = false) => (value: number) => stale ? { ...known(value), asOf: kst(24, "13:50"), stale } : known(value);
 const unknown = { value: null, state: "uncollected" as const, asOf: null, stale: true };
 export const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, "0")}`;
 export const due = (kind: NonNullable<Badge["deadline"]>["kind"], day: number, time: string | null) => ({ kind, when: { precision: time ? "datetime" as const : "date" as const, date: `2026-12-${day}`, at: time ? kst(day, time) : null } });
@@ -67,7 +69,7 @@ export const tasks = {
 };
 
 export type ListScene = DispatchScene & { items: Row[]; tasks: unknown[]; unrelated: [number, number]; automatic: number;
-  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean };
+  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; /** 할 일의 수가 최근 값이 아니다. */ stale?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean };
 /** 서버처럼 걸러서 준다: 고른 칸 → 검색어 → 세 장 뒤로 둘 이상이면 접기(고른 발주서는 접지 않는다). */
 export function rowsPage(scene: ListScene, params: URLSearchParams) {
   const filter = (params.get("filter") ?? "all") as "all" | "urgent" | "remaining_todos", query = params.get("q");
@@ -77,7 +79,7 @@ export function rowsPage(scene: ListScene, params: URLSearchParams) {
   const total: Record<string, number> = {};
   for (const item of matched) total[item.group] = (total[item.group] ?? 0) + item.taskCount;
   if (scene.unknownRow) { items.push({ ...soldOutRow, id: "row-new", kind: "brand_new_kind", displayName: "아직 모르는 줄" }); total.stock_claim = (total.stock_claim ?? 0) + 1; }
-  const at = folded.map(item => item.dispatch!.scheduledAt);
+  const at = folded.map(item => item.dispatch!.scheduledAt), known = counted(scene.stale);
   return { view: "rows", snapshot: params.get("homeSnapshot"), asOf: now, filter, coverage: scene.partial ? "partial" : "complete", items, hasMore: false, nextCursor: null,
     total: scene.partial ? unknown : known(Object.values(total).reduce((sum, value) => sum + value, 0)), groupCounts: scene.partial ? null : Object.fromEntries(Object.entries(total).map(([group, value]) => [group, known(value)])),
     dispatchFold: scene.partial ? null : folded.length ? { foldedBatchCount: folded.length, overdueBatchCount: folded.filter(item => item.dispatch!.group === "overdue").length, earliestScheduledAt: at[0]!, sameScheduledAt: at.every(value => value === at[0]), hasUrgent: folded.some(item => item.urgent) }
@@ -96,7 +98,7 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
     asked.summary++;
     if (scene.home) return route.fallback();
     const total = scene.partial ? null : scene.items.reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0] + scene.unrelated[1], urgent = scene.items.filter(item => item.urgent).reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0];
-    const value = (count: number) => total === null ? unknown : known(count), left = (total ?? 0) - urgent;
+    const value = (count: number) => total === null ? unknown : counted(scene.stale)(count), left = (total ?? 0) - urgent;
     return route.fulfill({ json: { ...homeSummary, snapshot: scene.expired ? `${scene.snapshot}-${round++}` : scene.snapshot, asOf: now, taskCheckState: scene.check ?? (scene.partial ? "failed" : "complete"), taskCoverage: scene.partial ? "partial" : "complete", dispatchCoverage: "complete",
       urgent: value(urgent), remainingTodos: value(left), unrelatedUrgent: value(scene.unrelated[0]), unrelatedRemaining: value(scene.unrelated[1]), remainingByCategory: { preparation: value(left), tracking: value(0), connection: value(0), claim: value(0) },
       automaticProductCount: value(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: pending(), connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
@@ -115,7 +117,7 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
     if (scope === "unrelated") {
       const link = (key: string, urgent: boolean): Task => ({ id: key, processingAction: "connection", category: "연결·실행기", urgent, relation: "unrelated", state: urgent ? "긴급" : "열림", target: { kind: "connection", id: `connection-${key}`, salesSourceId: null, listingIdentity: null }, products: [], dueAt: null, reason: "판매처 연결을 확인해 주세요", affectedCount: 1, actions: [] });
       const items = [...Array.from({ length: scene.unrelated[0] }, (_, index) => link(`u${index}`, true)), ...Array.from({ length: scene.unrelated[1] }, (_, index) => link(`r${index}`, false))].filter(item => filter === "all" || item.urgent === (filter === "urgent"));
-      return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: known(items.length) } });
+      return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: counted(scene.stale)(items.length) } });
     }
     asked.tasks++;
     return route.fulfill({ json: { items: scene.tasks, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null, ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(scene.tasks.length) }) } });
