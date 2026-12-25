@@ -1,4 +1,4 @@
-// 클레임이 끝난 뒤의 할 일에 쓰는 전이와 시나리오. 기획 원본(planning/index.json, main 1311a80f)의 글을 그대로 옮겼다.
+// 클레임이 끝난 뒤의 할 일에 쓰는 전이와 시나리오. 기획 원본(planning/index.json, main a97e896e)의 글을 그대로 옮겼다.
 // 계약 시험은 기획 문서를 직접 읽지 않는다(CI의 계약 입력은 contracts 문서 셋). 기획의 이 전이가 바뀌면 계약과 함께 고친다.
 // 그래서 기획만 바뀌고 이 파일이 그대로면 CI는 알아채지 못한다. 고칠 때마다 원본과 글자까지 견준다.
 import type { PlannedTransition } from "./marketplace-dispatch-planning.ts";
