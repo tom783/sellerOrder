@@ -4,8 +4,8 @@ name: 사업자 칸
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-692
-tokens: [color.bg.surface, color.text.brand, color.text.primary, color.text.link, space.related, space.row-inner, radius.tile, size.business-name, size.icon.lg, size.icon.stroke, typography.label-strong]
-states: [보통, 긴 이름, 없음, 가리킴, 초점, 누름, 비활성]
+tokens: [color.bg.surface, color.text.brand, color.text.primary, color.text.link, space.related, space.row-inner, radius.tile, size.business-name, size.icon.lg, size.icon.stroke, typography.label-strong, color.text.tertiary]
+states: [보통, 긴 이름, 없음, 읽는 중, 못 읽음, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
 ---
@@ -36,19 +36,21 @@ owner: 웹디자이너
 
 ## 상태
 
-세 상태(보통, 긴 이름, 없음)의 칸 크기는 모두 같다.
+다섯 상태(보통, 긴 이름, 없음, 읽는 중, 못 읽음)의 칸 크기는 모두 같다.
 
 | 상태 | 어떻게 보이나 |
 | --- | --- |
 | 보통 | 사업자명 전체를 `color.text.primary`로 보인다 |
 | 긴 이름 | 원문은 그대로 두고, 한 줄로 보이면서 끝을 …로 줄인다 |
-| 없음 | 이름 자리에 "사업자명 입력하기"를 `color.text.link`로 보인다 |
+| 없음 | 이름 자리에 "사업자명 입력하기"를 `color.text.link`로 보인다. 비어 있음을 확인했을 때만 보인다 |
+| 읽는 중 | 칸과 가게 아이콘만 두고 글은 비운다 |
+| 못 읽음 | 이름과 같은 자리에 "확인 못 함"을 `color.text.tertiary`로 보인다. 칸을 누를 수 없고 다시 시도하는 버튼도 없다 |
 | 가리킴 | 긴 이름이면 전체 이름이 보인다. 전체 이름이 뜨는 모양과 칸의 모양은 아직 정하지 않음(결정표 G) |
 | 초점 | 긴 이름이면 키보드 초점을 두었을 때 전체 이름이 보인다. 모양은 아직 정하지 않음(결정표 G) |
 | 누름 | 아직 정하지 않음(결정표 G) |
 | 비활성 | 아직 정하지 않음(결정표 G) |
 
-사업자명을 확인하는 중이거나 확인하지 못했을 때의 글자와 모양은 아직 정하지 않음(결정표 G).
+읽는 중과 못 읽음은 그림이 없다. 이미 사업자명을 넣은 판매자가 다시 넣지 않게 "없음"과 나누었다.
 
 ## 동작
 
