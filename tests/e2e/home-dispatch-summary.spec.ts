@@ -205,6 +205,7 @@ test("처음 읽는 동안에는 이름과 빈 줄만 보이고 다시 읽는 �
   await expect(summary(page).locator(".dispatch-skeleton > div")).toHaveCount(3);
   scene.dispatches = undefined; await page.reload();
   await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
+  await expect(list(page).getByRole("link")).toHaveCount(9); // 목록까지 온 뒤에 응답을 바꾼다. 요약이 먼저 올 수 있다.
   scene.dispatches = "wait"; scene.snapshot = "next-snapshot";
   await list(page).getByRole("link", { name: /통영 건멸치/ }).click();
   await detail(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click();
@@ -270,6 +271,8 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     await expect(list(page).getByRole("link")).toHaveCount(9);
     await expect(page.locator(".work-surface")).not.toContainText(/\d장|모두 보냈|발주가 없어요|못했어요/);
     scene.check = "failed"; await page.reload();
+    // 실패 화면이 두 곳에 다 보인 뒤에 응답을 바꾼다. 먼저 바꾸면 늦게 나간 요청이 성공을 받아 단추가 나오지 않는다.
+    for (const place of [list(page), summary(page)]) await expect(place.locator(".dispatch-partial")).toContainText(partialText);
     scene.check = "complete"; scene.counts = counts; scene.snapshot = "last-snapshot";
     await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
     await expect(title).toHaveText("보낼 발주 3장");
@@ -424,6 +427,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽�
     await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   };
   await page.goto(path); await expect(title).toHaveText("보낼 발주 3장");
+  await expect(list(page).getByRole("link")).toHaveCount(9);
   scene.home = "fail"; await expire();
   await expect(title).toHaveText("보낼 발주 3장");
   await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
@@ -548,6 +552,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     await page.setViewportSize(viewport);
     const scene = await dispatchApi(page, allSent), title = summary(page).getByRole("heading", { level: 2 }); await page.goto(path);
     await expect(title).toHaveText("보낼 발주를 모두 보냈어요");
+    await expect(list(page).getByRole("link")).toHaveCount(4);
     Object.assign(scene, nothingRead, { check: "checking", snapshot: "next-snapshot" });
     await expireHome(page);
     await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
