@@ -3,16 +3,13 @@ import { createContext, useContext } from "react";
 import type { HeaderDashboard } from "./api.ts";
 import type { ReadState } from "./use-api-read.ts";
 import type { HomeSummary } from "./home-api.ts";
-import type { HomeFilter } from "./api.ts";
 
+/** 여러 자리가 함께 쓰는 읽기와 적용된 검색어. 홈 안에서만 쓰는 상태는 home/의 자리별 파일에 둔다. */
 export const WorkDataContext = createContext<{
   dashboard: { state: ReadState<HeaderDashboard>; retry: () => void };
   productQuery: string; setProductQuery: (value: string) => void;
   connectionSnapshot?: string; setConnectionSnapshot: (value: string | undefined) => void;
   home: { state: ReadState<HomeSummary>; retry: () => void };
-  unknownTaskSnapshot: string | null; setUnknownTaskSnapshot: (snapshot: string) => void;
-  homeFilter: HomeFilter | null; setHomeFilter: (value: HomeFilter | null) => void;
-  homeTaskScope: "all" | "unrelated"; setHomeTaskScope: (value: "all" | "unrelated") => void;
 } | null>(null);
 export function useWorkData() {
   const context = useContext(WorkDataContext);

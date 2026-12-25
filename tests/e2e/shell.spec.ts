@@ -11,29 +11,39 @@ async function capture(page: Page, name: string) {
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
-test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지한다", async ({ page }) => {
+test("왼쪽 메뉴 네 줄과 상품·주문·발주·설정의 하위 화면이 확정 이름으로 열린다", async ({ page }) => {
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
-  for (const name of ["검색", "홈", "제품", "판매", "설정"]) await expect(menu.getByRole("link", { name: name === "홈" ? /^홈(?:,|$)/ : name, exact: true })).toHaveCount(1);
-  await expect(menu.getByText("마케팅", { exact: true })).toHaveCount(0);
-  await expect(menu.getByText("분석", { exact: true })).toHaveCount(0);
-  for (const [label, path] of [["검색", "/search"], ["제품", "/products"], ["판매", "/sales/orders"], ["설정", "/settings/connections"], ["홈", "/"]]) {
-    await menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
-    await expect(menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true })).toHaveAttribute("aria-current", "page");
-  }
-  for (const [label, items] of [
-    ["제품", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
-    ["판매", ["주문함", "발주 차수", "클레임", "예외함", "주문 입력"]],
-    ["설정", ["판매처 연결", "수집 일정", "연결된 기기", "AI 연결"]],
+  // 화면이 아직 없는 재고 수불·거래처·송금과 1단계 밖의 마케팅·분석은 숨기고, 검색은 홈 위쪽 칸으로 옮겼다.
+  await expect(menu.locator(".menu-link")).toHaveText(["홈", "상품", "주문·발주", "설정"]);
+  for (const [label, path, items] of [
+    ["상품", "/products", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
+    ["주문·발주", "/sales/orders", ["주문함", "발주 차수", "클레임", "예외함", "주문 입력"]],
+    ["설정", "/settings/connections", ["판매처 연결", "수집 일정"]],
   ] as const) {
     await menu.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    const pages = page.getByRole("navigation", { name: `${label} 메뉴`, exact: true }).getByRole("link");
+    await expect(pages).toHaveText([...items]);
     for (const item of items) {
-      await page.getByRole("navigation", { name: `${label} 메뉴`, exact: true }).getByRole("link", { name: item, exact: true }).click();
+      await pages.filter({ hasText: new RegExp(`^${item}$`) }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(item);
+      await expect(pages.filter({ hasText: new RegExp(`^${item}$`) })).toHaveAttribute("aria-current", "page");
     }
   }
-  await expect(page.locator(".top-menu, .product-picker, .product-trigger")).toHaveCount(0);
+  await menu.getByRole("link", { name: /^홈/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(menu.getByRole("link", { name: "홈", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("메뉴에서 뺀 연결된 기기와 AI 연결은 주소로 그대로 열리고 지금 위치는 설정이다", async ({ page }) => {
+  for (const [path, title] of [["/settings/devices", "연결된 기기"], ["/settings/ai", "AI 연결"]]) {
+    await page.goto(path!);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title!);
+    const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
+    await expect(menu.getByRole("link", { name: "설정", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByText(title!, { exact: true })).toHaveCount(0);
+  }
 });
 
 test("요약 건수는 실제 텍스트·Pretendard 700·20/28이고 고른 칸만 남색이다", async ({ page }) => {
@@ -84,7 +94,7 @@ test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 
   await page.locator(".product-index-row").filter({ hasText: "청송 부사 사과" }).click();
   await expect(page).toHaveURL(/\/products\/product-2\?/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
-  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "판매", exact: true }).click();
+  await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "주문·발주", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\?/);
   expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
@@ -118,16 +128,17 @@ test("키보드로 상품을 선택하고 본문으로 이동한다", async ({ p
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표시된다", async ({ page }) => {
+test("사업자 칸과 메뉴의 확정 아이콘이 standalone 정적 자산으로 표시된다", async ({ page }) => {
   await page.goto("/products");
-  const icons = page.locator(".menu-icon");
-  await expect(icons).toHaveCount(5);
+  const icons = page.getByRole("complementary", { name: "작업 메뉴" }).locator(".menu-icon");
+  await expect(icons).toHaveCount(5); // 사업자 칸 하나와 보이는 메뉴 넷
   for (const icon of await icons.all()) {
     const properties = await icon.evaluate(element => {
       const style = getComputedStyle(element);
       return { mask: style.maskImage, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
     });
-    expect(properties).toMatchObject({ width: 18, height: 18 });
+    const size = await icon.evaluate(element => element.classList.contains("menu-icon-store")) ? 20 : 18;
+    expect(properties).toMatchObject({ width: size, height: size });
     const source = properties.mask.match(/url\("?([^")]+)/)?.[1];
     expect(source).toBeTruthy();
     const response = await page.request.get(source!);
@@ -147,7 +158,7 @@ test("주 행동·지금 메뉴·고른 줄·상세 제목은 확정 역할 토�
   expect(properties).toEqual({ size: "20px", weight: "700", line: "28px", spacing: "0px" });
   for (const [selector, background, foreground] of [
     [".primary-action", "--color-action-primary-bg", "--color-action-primary-fg"],
-    [".menu-link[aria-current]", "--color-bg-nav-current", "--color-text-brand"],
+    [".work-menu .menu-link[aria-current=page]", "--color-bg-nav-current", "--color-text-brand"],
     [".product-index-row[aria-current]", "--color-bg-selected", "--color-text-link"],
   ]) {
     const colors = await page.locator(selector!).evaluate((element, roles) => {
@@ -189,7 +200,7 @@ test("느린 응답 동안 수치를 0으로 만들지 않는다", async ({ page
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: homeSummary }); });
   await page.goto("/");
-  await expect(page.locator(".work-content > [role=status]").filter({ has: page.getByText("지금 할 일 불러오는 중입니다.", { exact: true }) })).toBeVisible();
+  await expect(page.locator(".home-unconfirmed [role=status]").filter({ has: page.getByText("지금 할 일 불러오는 중입니다.", { exact: true }) })).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await capture(page, "state-loading.png");
   release(); await expect(page.locator(".metric-value")).toHaveCount(4);
@@ -254,30 +265,19 @@ test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다
   await expect(page.locator(".product-index-row")).toHaveCount(2);
 });
 
-test("세 칸은 960까지 넘침 없이 줄고 그 아래는 새 휴대폰 배치 전까지 가로로 넘겨 본다", async ({ page }) => {
+test("상품 상세는 어느 폭에서든 본문 글자 크기를 지키고 가로로 넘기지 않는다", async ({ page }) => {
   await page.goto("/products/product-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.evaluate(() => document.fonts.ready);
   await capture(page, "desktop-top.png");
-  for (const width of [1440, 1280, 1200, 1199, 1024, 960, 390, 320]) {
+  for (const width of [1440, 1280, 1200, 1199, 1024, 960, 959, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: width >= 960 ? 900 : 844 });
-    expect(await page.locator(".work-menu-slot").evaluate(element => element.getBoundingClientRect().width)).toBe(232);
-    expect(await page.locator(".product-index").evaluate(element => element.getBoundingClientRect().width)).toBe(366);
-    expect(await page.locator(".work-area").evaluate(element => element.getBoundingClientRect().width)).toBe(Math.max(width, 960) - 232 - 366);
     expect(await page.locator("h1").evaluate(element => getComputedStyle(element).fontSize)).toBe("20px");
-    if (width < 960) {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await capture(page, `mobile-${width}-top.png`);
-      await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0));
-      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
-      await capture(page, `mobile-${width}-detail.png`);
-    } else {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `너비 ${width}`).toBe(width);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    if (width < 960) await capture(page, `mobile-${width}-top.png`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator(".work-area").evaluate(element => { element.scrollTop = element.scrollHeight; });
   await capture(page, "desktop-bottom.png");
 });
@@ -352,7 +352,7 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
 test("DB가 없는 실제 읽기 API는503과 기존 오류 표시를 반환하고 허위 숫자를 만들지 않는다", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
-  await expect(page.locator(".work-content > .read-status[role=alert]").filter({ hasText: "지금 할 일" })).toContainText("지금 할 일");
+  await expect(page.locator(".home-unconfirmed [role=alert]").filter({ hasText: "지금 할 일" })).toContainText("지금 할 일");
   await expect(page.locator(".metric-value")).toHaveCount(0);
 
   // The smoke runner deliberately clears DATABASE_URL. An implemented owner route

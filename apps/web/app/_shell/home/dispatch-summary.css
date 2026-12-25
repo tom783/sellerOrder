@@ -1,0 +1,6 @@
+.home-dispatches { margin-top: var(--space-group-detail); }
+.home-dispatches h2 { font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.home-dispatches > p { margin-top: var(--space-related); color: var(--color-text-tertiary); }
+.home-dispatches > ul { list-style: none; padding: 0; }
+.home-dispatches > ul > li { padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.home-dispatches h3 { margin: 0; font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); }

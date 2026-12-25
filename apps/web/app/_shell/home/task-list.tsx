@@ -1,23 +1,32 @@
 "use client";
+import "./task-list.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { homeTaskRowPageSchema, sameHomeSnapshot } from "./home-api.ts";
-import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "./product-index.tsx";
-import { observationLabel } from "./read-format.tsx";
-import { ReadStatus } from "./read-status.tsx";
-import { usePagedRead } from "./use-paged-read.ts";
-import { useWorkData } from "./work-data.tsx";
-import { workHref } from "./navigation.ts";
-import { ReadFailure } from "./api.ts";
+import { homeTaskRowPageSchema, sameHomeSnapshot } from "../home-api.ts";
+import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "../product-index.tsx";
+import { observationLabel } from "../read-format.tsx";
+import { ReadStatus } from "../read-status.tsx";
+import { usePagedRead } from "../use-paged-read.ts";
+import { useWorkData } from "../work-data.tsx";
+import { workHref } from "../navigation.ts";
+import { ReadFailure } from "../api.ts";
+import { AllClear } from "./all-clear.tsx";
+import { useHomeFilter } from "./filter-state.ts";
+import { useHomeSelection } from "./selection-state.tsx";
+import { useHomeTaskCheck } from "./task-check.tsx";
 
 const groups = [
   ["shipping_deadline", "발송 마감 임박"], ["pending_dispatch", "보낼 발주"], ["stock_claim", "품절 · 취소·반품"],
   ["connection_inventory", "연결 · 안전재고 확인"], ["other", "그 밖에 확인할 일"],
 ] as const;
 
-export function HomeTaskIndex({ query, onSearch, onUnrelated, products }: { query: string; onSearch: (value: string) => void; onUnrelated: () => void; products: ProductIndexProps }) {
-  const { home, homeFilter, setUnknownTaskSnapshot } = useWorkData();
+/** 손대야 할 일 목록(T277-230). */
+export function TaskList({ products }: { products: ProductIndexProps }) {
+  const { home, productQuery: query } = useWorkData();
+  const { homeFilter } = useHomeFilter();
+  const { selectUnrelated } = useHomeSelection();
+  const { setUnknownTaskSnapshot } = useHomeTaskCheck();
   const search = useSearchParams();
   const [expanded, setExpanded] = useState(false);
   const params = new URLSearchParams({ view: "rows", expandDispatch: String(expanded) });
@@ -40,11 +49,11 @@ export function HomeTaskIndex({ query, onSearch, onUnrelated, products }: { quer
     : homeFilter === "remaining_todos" ? home.state.data.unrelatedRemaining.value
       : home.state.data.unrelatedUrgent.value === null || home.state.data.unrelatedRemaining.value === null ? null
         : home.state.data.unrelatedUrgent.value + home.state.data.unrelatedRemaining.value;
-  return <IndexFrame label="할 일 표시줄" title="할 일" onSearch={onSearch}>
-    {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={onUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
+  return <IndexFrame label="할 일 표시줄" title="할 일" search={products.search}>
+    {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={selectUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
     {read.state.status !== "ready" ? <ReadStatus label="할 일" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
       {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
-      {!data!.items.length && <p role="status">{incomplete ? "확인된 할 일이 없습니다." : "조건에 맞는 할 일이 없습니다."}</p>}
+      {!data!.items.length && <AllClear incomplete={incomplete} />}
       {groups.map(([group, label]) => {
         const rows = data!.items.filter(row => !row.unsupported && row.group === group);
         if (!rows.length && !(group === "pending_dispatch" && data!.dispatchFold?.foldedBatchCount)) return null;

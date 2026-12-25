@@ -84,7 +84,6 @@ for (const next of ["할 일", "상품 목록"]) test(`조회 기준이 어긋�
   await searchInput(page).fill("사과");
   await rows.answer(route => route.fulfill({ json: rowsPage("different") }));
   await expect(taskBar(page).getByRole("alert")).toContainText("조회 기준");
-  await expect(searchInput(page)).toHaveCount(0);
   await taskBar(page).getByRole("button").click();
   await rows.answer(next === "할 일" ? route => route.fulfill({ json: rowsPage(snapshot) }) : unsupported);
   if (next === "할 일") await expect(taskBar(page)).toContainText("조건에 맞는 할 일이 없습니다.");
@@ -114,7 +113,7 @@ test("홈에서 다른 메뉴에 다녀오면 입력칸이 적용된 검색어�
   await rows.answer(route => route.fulfill({ json: { ...rowsPage(snapshot), filter: "all" } }));
   await expect(taskBar(page)).toContainText("조건에 맞는 할 일이 없습니다.");
   await searchInput(page).fill("");
-  await menu(page, "판매").click();
+  await menu(page, "주문·발주").click();
   await expect(page.getByRole("heading", { level: 1, name: "주문함" })).toBeVisible();
   await expect(page.locator(".product-index")).toHaveCount(1);
   await expect(page.locator(".product-index")).toBeHidden();
@@ -125,13 +124,13 @@ test("홈에서 다른 메뉴에 다녀오면 입력칸이 적용된 검색어�
   await expect(searchInput(page)).toHaveValue("사과");
 });
 
-test("제품과 판매를 오갈 때는 검색 전의 글을 그대로 둔다", async ({ page }) => {
+test("상품과 주문·발주를 오갈 때는 검색 전의 글을 그대로 둔다", async ({ page }) => {
   await heldRows(page);
   await page.goto("/products");
   await searchInput(page).fill("사과");
-  await menu(page, "판매").click();
+  await menu(page, "주문·발주").click();
   await expect(productList(page)).toBeHidden();
-  await menu(page, "제품").click();
+  await menu(page, "상품").click();
   await expect(searchInput(page)).toHaveValue("사과");
 });
 

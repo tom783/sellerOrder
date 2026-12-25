@@ -1,13 +1,18 @@
 import { tryDecodeProductId } from "./product-id.ts";
 
-export const workMenus = [
-  { id: "search", href: "/search", label: "검색" },
+/** 확정된 메뉴 여섯. 화면이 아직 없는 메뉴는 href를 비워 숨긴다(SPEC 공통 뼈대). */
+const allMenus = [
   { id: "home", href: "/", label: "홈" },
-  { id: "products", href: "/products", label: "제품" },
-  { id: "sales", href: "/sales/orders", label: "판매" },
+  { id: "products", href: "/products", label: "상품" },
+  { id: "sales", href: "/sales/orders", label: "주문·발주" },
+  { id: "inventory", href: null, label: "재고 수불" },
+  { id: "partners", href: null, label: "거래처·송금" },
   { id: "settings", href: "/settings/connections", label: "설정" },
 ] as const;
-export type WorkSection = typeof workMenus[number]["id"];
+type OpenMenu = Extract<typeof allMenus[number], { href: string }>;
+export type MenuId = typeof allMenus[number]["id"];
+export type WorkSection = OpenMenu["id"];
+export const workMenus = allMenus.filter((menu): menu is OpenMenu => menu.href !== null);
 export const sectionPages = {
   products: [
     { href: "/products", label: "상품 목록" },
@@ -30,9 +35,14 @@ export const sectionPages = {
     { href: "/settings/ai", label: "AI 연결" },
   ],
 } as const;
+/** 주소는 열리지만 1단계 메뉴에는 두지 않는 화면(DEC-045). */
+const offMenu: readonly string[] = ["/settings/devices", "/settings/ai"];
+export function menuPages(section: WorkSection): readonly { href: string; label: string }[] {
+  return section === "home" ? [] : sectionPages[section].filter(page => !offMenu.includes(page.href));
+}
 export function workRoute(pathname: string): { section: WorkSection; title: string; productId: string | null } {
-  if (pathname === "/") return { section: "home", title: "지금 할 일", productId: null };
-  if (pathname === "/search") return { section: "search", title: "검색", productId: null };
+  // 옛 검색 주소는 홈의 검색 칸으로 이어진다.
+  if (pathname === "/" || pathname === "/search") return { section: "home", title: "홈", productId: null };
   for (const section of ["products", "sales", "settings"] as const) {
     const page = sectionPages[section].find(item => item.href === pathname);
     if (page) return { section, title: page.label, productId: null };

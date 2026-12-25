@@ -12,6 +12,7 @@
     "unit": "vitest run"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "1.3.6",
     "@sellerorder/contracts": "workspace:*",
     "@sellerorder/db": "workspace:*",
     "@sellerorder/server": "workspace:*",

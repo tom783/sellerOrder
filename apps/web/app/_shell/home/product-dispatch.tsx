@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { ReadFailure, count } from "./api.ts";
-import { productWorkHref, workHref } from "./navigation.ts";
-import { observationLabel } from "./read-format.tsx";
-import { ReadStatus } from "./read-status.tsx";
-import { useApiRead } from "./use-api-read.ts";
-import { useWorkData } from "./work-data.tsx";
+import { ReadFailure, count } from "../api.ts";
+import { productWorkHref, workHref } from "../navigation.ts";
+import { observationLabel } from "../read-format.tsx";
+import { ReadStatus } from "../read-status.tsx";
+import { useApiRead } from "../use-api-read.ts";
+import { useWorkData } from "../work-data.tsx";
 
 const row = z.object({ batchId: z.string().min(1), salesOptionId: z.string().min(1), salesOptionName: z.string(), supplierId: z.string().min(1), supplierName: z.string(),
   scheduledAt: z.iso.datetime(), deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(),
@@ -18,7 +18,7 @@ const schema = z.object({ snapshot: z.string().min(1), snapshotAsOf: z.iso.datet
 const labels = { overdue: "밀린 발주", today: "오늘 보낼 발주", automatic: "저절로 나갈 발주", sent_today: "오늘 보낸 발주", unknown_route: "보내는 방법 확인 중" } as const;
 
 /** Product selection keeps the same home snapshot as the list. */
-export function HomeProductDispatch({ productId }: { productId: string }) {
+export function ProductDispatch({ productId }: { productId: string }) {
   const search = useSearchParams(); const { home } = useWorkData();
   const snapshot = home.state.status === "ready" ? home.state.data.snapshot : null;
   const path = snapshot ? `/v1/home/products/${encodeURIComponent(productId)}/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}` : null;

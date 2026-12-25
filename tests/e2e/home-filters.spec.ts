@@ -143,10 +143,10 @@ test("판매 금액의 확인0·미확인·공급가 부분집합과 전체125�
 
 test("선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 상품 상세를 푼다", async ({ page }) => {
   await page.goto("/?homeFilter=urgent&product=p000");
-  await expect(page.getByRole("region", { name: "선택한 제품", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true }).click();
-  await expect(page.getByRole("region", { name: "선택한 제품", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toHaveCount(0);
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(1);
 });
 
@@ -155,7 +155,7 @@ for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 필터를 �
   await page.goto("/");
   await expect(page.locator(".metric-value")).toHaveCount(0);
   for (const button of await page.locator(".metric-grid button").all()) await expect(button).toBeDisabled();
-  await expect(page.locator(".work-content > [role=alert]")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "불러오지 못");
+  await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "불러오지 못");
 });
 
 test("공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는다", async ({ page }) => {

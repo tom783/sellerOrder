@@ -65,7 +65,9 @@ export const homeSales = {
   totals: { ...revenue, unknownAmountCount: products.length, missingCostSaleCount: products.length },
   items: products.map(product => ({ productId: product.id, productName: product.name, coverage: "complete", revenue: product.revenue, lastCheckedAt: product.lastCheckedAt })), nextCursor: null, hasMore: false,
 } satisfies components["schemas"]["HomeProductSalesPage"];
+export const businessName = { businessName: "제주한라상회", isSet: true };
 export async function fixtureApi(page: Page) {
+  await page.route("**/v1/seller/business-name", route => route.fulfill({ json: businessName }));
   await page.route("**/v1/products/*", route => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!);
     const product = products.find(item => item.id === id);

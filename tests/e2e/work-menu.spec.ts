@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dashboard, fixtureApi, legacyDashboard, problem } from "./fixtures.ts";
+import { businessName, fixtureApi, homeSummary, problem } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   await fixtureApi(page);
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.setViewportSize({ width: 1280, height: 768 });
   await page.goto("/");
   await expect(page.locator(".product-index-row")).toHaveCount(12);
 });
@@ -13,56 +13,152 @@ const token = (page: Page, name: string) => page.evaluate(role => {
   const color = getComputedStyle(probe).color; probe.remove(); return color;
 }, name);
 const style = (target: Locator, name: string) => target.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), name);
-const width = (page: Page, selector: string) => page.locator(selector).evaluate(element => element.getBoundingClientRect().width);
+const home = (page: Page) => menu(page).getByRole("link", { name: /^홈/ });
 
-test("옛 접힘 없이 세 칸을 유지하고 960 이상에서 가로로 넘치지 않는다", async ({ page }) => {
-  for (const path of ["/", "/?product=product-1", "/products", "/products/product-1", "/sales/orders", "/settings/connections", "/search"]) {
-    await page.goto(path);
-    await expect(menu(page)).toBeVisible();
-    for (const viewport of [1440, 1200, 1199, 1182, 1181, 1024, 960]) {
-      await page.setViewportSize({ width: viewport, height: 768 });
-      expect(await width(page, ".work-menu"), `${path} ${viewport}`).toBe(232);
-      if (["/", "/products/product-1"].includes(path)) expect(await width(page, ".work-area"), `${path} ${viewport}`).toBe(viewport - 232 - 366);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} ${viewport}`).toBe(viewport);
-      expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth), `${path} ${viewport}`).toBeLessThanOrEqual(1);
-    }
+test("먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에서만 이름과 함께 붙는다", async ({ page }) => {
+  await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
+  await expect(home(page)).toHaveText("홈");
+  for (const [name, path] of [["상품", "/products"], ["주문·발주", "/sales/orders"], ["설정", "/settings/connections"]] as const) {
+    await menu(page).getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(menu(page).getByRole("link", { name: "홈 먼저 확인할 일 127", exact: true })).toBeVisible();
   }
+  const count = home(page).locator(".urgent-count");
+  await expect(count).toHaveCSS("height", "22px");
+  expect(await style(count, "background-color")).toBe(await token(page, "--color-status-urgent-bg"));
+  expect(await style(count, "color")).toBe(await token(page, "--color-status-urgent-fg"));
+  await home(page).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(home(page)).toHaveText("홈");
+});
+
+test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄에만 확인 못 함으로 적는다", async ({ page }) => {
+  const known = (value: number) => ({ ...homeSummary, urgent: { ...homeSummary.urgent, value }, todoBreakdown: undefined });
+  const unknown = { value: null, state: "uncollected" as const, asOf: null, stale: true };
+  const unchecked = (taskCheckState: "checking" | "failed") => ({ ...homeSummary, taskCheckState, taskCoverage: "uncollected", urgent: unknown, remainingTodos: unknown, unrelatedUrgent: unknown, unrelatedRemaining: unknown,
+    remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, unknown])), todoBreakdown: undefined, remainingTodoBreakdown: undefined, automaticProductCount: undefined });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: known(3) }); });
   await page.goto("/products");
-  expect(await width(page, ".product-index")).toBe(366);
-  await expect(page.getByRole("button", { name: "메뉴 펼치기" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "제품 메뉴", exact: true }).getByRole("link", { name: "상품 연결", exact: true })).toBeVisible();
+  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(home(page)).toHaveText("홈"); // 응답을 기다리는 동안 0이나 빈 배지를 만들지 않는다.
+  release();
+  await expect(home(page).locator(".urgent-count")).toContainText("3");
+
+  const button = page.getByRole("button", { name: /^메뉴/ });
+  for (const [answer, text] of [
+    [{ json: known(0) }, "홈"],
+    [{ json: unchecked("checking") }, "홈"],
+    [{ json: unchecked("failed") }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }, "홈 먼저 확인할 일 확인 못 함"],
+  ] as const) {
+    await page.setViewportSize({ width: 1280, height: 768 });
+    await page.unroute("**/v1/home/summary");
+    await page.route("**/v1/home/summary", route => route.fulfill(answer));
+    const response = page.waitForResponse("**/v1/home/summary");
+    await page.goto("/products"); await response;
+    await expect(menu(page).getByRole("link", { name: text, exact: true })).toBeVisible();
+    await expect(page.locator(".urgent-count")).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(button).toHaveText("메뉴"); // 접힌 버튼에는 아는 수만 붙인다.
+    await button.click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: text, exact: true })).toBeVisible();
+  }
 });
 
-test("긴급 수는 이름과 숫자로 읽히고 말풍선 글은 두지 않는다", async ({ page }) => {
-  const home = menu(page).getByRole("link", { name: "홈, 긴급 103건", exact: true });
-  await expect(home).toBeVisible();
-  await expect(menu(page).locator("[title]")).toHaveCount(0);
-  await expect(page.locator("#home-badge")).toBeVisible();
-  await expect(page.locator("#home-badge")).toContainText("103");
-});
-
-test("배지 점은 8px이고 둘레 2px는 뒤에 있는 메뉴 바탕과 같은 색이다", async ({ page }) => {
-  const dot = menu(page).locator(".menu-badge-dot");
-  await expect(dot).toHaveAttribute("aria-hidden", "true");
-  await expect(dot).toHaveCSS("visibility", "hidden"); // 펼친 메뉴에는 숫자가 보인다.
-  for (const property of ["width", "height"]) await expect(dot).toHaveCSS(property, "8px");
-  await expect(dot).toHaveCSS("border-top-width", "2px");
-  expect(await style(dot, "background-color")).toBe(await style(page.locator("#home-badge"), "color"));
-  expect(await style(dot, "border-top-color")).toBe(await token(page, "--color-bg-nav-current"));
-  await page.goto("/products");
-  await expect(dot).toHaveCount(1);
-  expect(await style(dot, "border-top-color")).toBe(await token(page, "--color-bg-canvas"));
-  expect(await style(menu(page), "background-color")).toBe(await token(page, "--color-bg-canvas"));
-});
-
-test("0·미지원 카운트에는 점이나 긴급 이름을 만들지 않고 기존 배지를 구분한다", async ({ page }) => {
-  for (const [data, text] of [[{ ...dashboard, counts: { ...dashboard.counts, urgent: { ...dashboard.counts.urgent, value: 0 } } }, "0"], [legacyDashboard, "미지원"]] as const) {
-    await page.route("**/v1/dashboard?*", route => route.fulfill({ json: data }));
+test("사업자 칸은 읽는 중·이름·비어 있음·못 읽음을 서로 다르게 보이고 칸 크기는 같다", async ({ page }) => {
+  const cell = menu(page).locator(".business-name");
+  await expect(cell).toHaveText(businessName.businessName!);
+  await expect(cell.getByText(businessName.businessName!)).toHaveAttribute("title", businessName.businessName!);
+  const size = await cell.evaluate(element => { const { width, height } = element.getBoundingClientRect(); return { width, height }; });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/seller/business-name", async route => { await gate; await route.fulfill({ json: { businessName: null, isSet: false } }); });
+  await page.reload();
+  await expect(cell).toHaveAttribute("aria-busy", "true");
+  await expect(cell).toHaveText("");
+  await expect(cell.locator(".menu-icon-store")).toBeVisible();
+  const same = async () => expect(await cell.evaluate(element => { const { width, height } = element.getBoundingClientRect(); return { width, height }; })).toEqual(size);
+  await same();
+  release();
+  await expect(cell).toHaveText("사업자명 입력하기");
+  await expect(cell).toHaveAttribute("aria-busy", "false");
+  await same();
+  // 못 읽은 것과 비어 있는 것을 섞지 않는다. 서버 오류, 권한 없음, 모양이 다른 답이 모두 여기에 든다.
+  for (const answer of [
+    { status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }, { status: 403, json: problem("OWNER_REQUIRED", 403) },
+    { json: { businessName: null, isSet: true } }, { json: { businessName: "", isSet: true } }, { json: {} },
+  ]) {
+    await page.route("**/v1/seller/business-name", route => route.fulfill(answer));
     await page.reload();
-    await expect(page.locator("#home-badge")).toContainText(text);
-    await expect(menu(page).getByRole("link", { name: "홈", exact: true })).toHaveCount(1);
-    await expect(menu(page).locator(".menu-badge-dot")).toHaveCount(0);
+    await expect(cell).toHaveText("사업자명 확인 못 함");
+    expect(await style(cell.locator(".business-name-text"), "color")).toBe(await token(page, "--color-text-tertiary"));
+    await expect(page.getByText("사업자명 입력하기")).toHaveCount(0);
+    await expect(cell.locator("a, button")).toHaveCount(0);
+    await same();
   }
+});
+
+test("긴 사업자명은 칸을 넘지 않고 한 줄로 줄이며 전체 이름을 남긴다", async ({ page }) => {
+  const long = "제주한라상회영농조합법인서귀포산지직송센터";
+  await page.route("**/v1/seller/business-name", route => route.fulfill({ json: { businessName: long, isSet: true } }));
+  await page.reload();
+  const text = menu(page).getByText(long, { exact: true });
+  await expect(text).toHaveAttribute("title", long);
+  expect(await text.evaluate(element => ({ cut: element.scrollWidth > element.clientWidth, height: element.getBoundingClientRect().height }))).toEqual({ cut: true, height: 20 });
+  expect(await menu(page).evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
+test("하위 메뉴는 고른 메뉴 바로 아래에만 펼쳐지고 지금 위치의 면은 한 곳에만 있다", async ({ page }) => {
+  await expect(menu(page).locator(".section-menu")).toHaveCount(0); // 홈에는 하위 메뉴가 없다.
+  await page.goto("/sales/batches");
+  const parent = menu(page).getByRole("link", { name: "주문·발주", exact: true });
+  const pages = page.getByRole("navigation", { name: "주문·발주 메뉴", exact: true }).getByRole("link");
+  const current = pages.filter({ hasText: "발주 차수" });
+  await expect(menu(page).locator(".section-menu")).toHaveCount(1);
+  await expect(parent).toHaveAttribute("aria-current", "true");
+  await expect(current).toHaveAttribute("aria-current", "page");
+  const brand = await token(page, "--color-text-brand"), face = await token(page, "--color-bg-nav-current");
+  expect(await style(parent, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  expect(await style(parent, "color")).toBe(brand);
+  expect(await style(parent.locator(".menu-icon"), "background-color")).toBe(brand);
+  expect(await style(current, "background-color")).toBe(face);
+  expect(await style(current, "color")).toBe(brand);
+  expect(await menu(page).locator("a").evaluateAll((links, color) => links.filter(link => getComputedStyle(link).backgroundColor === color).length, face)).toBe(1);
+  // 줄 높이는 위 메뉴와 같고 글자 왼쪽 끝도 위 메뉴 글자와 맞는다.
+  const textLeft = (target: Locator) => target.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().left; });
+  expect((await current.boundingBox())!.height).toBe((await parent.boundingBox())!.height);
+  expect(await textLeft(current)).toBeCloseTo(await textLeft(parent.locator(".menu-label")), 0);
+  await expect(pages.locator(".menu-icon")).toHaveCount(0);
+  expect((await pages.first().boundingBox())!.y).toBeGreaterThan((await parent.boundingBox())!.y);
+  expect((await pages.last().boundingBox())!.y).toBeLessThan((await menu(page).getByRole("link", { name: "설정", exact: true }).boundingBox())!.y);
+  // 하위 메뉴에 없는 상품 상세에서는 위 메뉴에 면이 간다.
+  await page.goto("/products/product-1");
+  const products = menu(page).getByRole("link", { name: "상품", exact: true });
+  await expect(products).toHaveAttribute("aria-current", "page");
+  expect(await style(products, "background-color")).toBe(face);
+  await expect(page.getByRole("navigation", { name: "상품 메뉴", exact: true }).locator("[aria-current]")).toHaveCount(0);
+});
+
+test("Tab으로 하위 메뉴까지 내려가 Enter로 연다", async ({ page }) => {
+  await page.goto("/products");
+  await expect(home(page).locator(".urgent-count")).toBeVisible();
+  const order = ["본문으로 이동", "sellerOrder", "홈 먼저 확인할 일 127", "상품", "상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"];
+  for (const name of order) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name, exact: true }).first()).toBeFocused();
+  }
+  const link = page.getByRole("navigation", { name: "상품 메뉴", exact: true }).getByRole("link", { name: "발주서 양식", exact: true });
+  await expect(link).toHaveCSS("outline-style", "solid");
+  await expect(link).toHaveCSS("outline-width", "2px");
+  expect(await style(link, "outline-color")).toBe(await token(page, "--color-border-focus"));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/products\/templates$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("발주서 양식");
+  await expect(link).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Tab");
+  await expect(menu(page).getByRole("link", { name: "주문·발주", exact: true })).toBeFocused();
 });
 
 test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄과 칸에서는 안쪽에 그린다", async ({ page }) => {
@@ -76,7 +172,7 @@ test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄�
   await expect(menu(page).getByRole("link", { name: "sellerOrder", exact: true })).toBeFocused();
   expect(await focused()).toEqual(ring("-2px"));
   await page.keyboard.press("Tab");
-  await expect(menu(page).getByRole("link", { name: "검색", exact: true })).toBeFocused();
+  await expect(home(page)).toBeFocused();
   expect(await focused()).toEqual(ring("-2px"));
   for (const [target, offset] of [
     [page.getByRole("searchbox", { name: "상품명 검색" }), "2px"], [page.getByRole("button", { name: "검색", exact: true }), "2px"],
@@ -93,7 +189,7 @@ test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄�
 test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", async ({ page }) => {
   await page.goto("/?product=product-1");
   await expect(page.locator(".product-index-row[aria-current]")).toHaveCount(1);
-  const menuLink = menu(page).getByRole("link", { name: "제품", exact: true });
+  const menuLink = menu(page).getByRole("link", { name: "상품", exact: true });
   for (const [target, hover, pressed] of [
     [page.locator(".product-index-row:not([aria-current])").first(), "--color-bg-row-hover", "--color-bg-row-pressed"],
     [menuLink, "--color-bg-row-hover", "--color-bg-row-pressed"],
@@ -135,8 +231,9 @@ test("터치 기기에는 가리킴 색이 없고 줄을 누르면 바로 이동
     const before = await style(row, "background-color");
     await row.hover();
     expect(await style(row, "background-color")).toBe(before);
-    await menu(touch).getByRole("link", { name: /^홈(?:,|$)/ }).tap();
-    await expect(touch).toHaveURL(/\/$/);
+    await row.tap();
+    await expect(touch).toHaveURL(/\/products\/product-2$/);
+    await expect(touch.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
   } finally { await context.close(); }
 });
 
