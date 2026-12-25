@@ -9,14 +9,16 @@ export const homeV2Fields: Record<string, readonly string[]> = {
   HomeTaskRow: ["badge", "listing", "supplierTask"],
   HomeTaskProduct: ["orderCount"],
   HomeTaskPage: ["selfShipCarrierCode"],
-  HomeSummary: ["nearestDeadline"],
-  HomeDispatchPage: ["excludedOrders"],
+  HomeSummary: ["nearestDeadline", "taskGroupCounts"],
+  HomeDispatchPage: ["excludedOrders", "nextDispatch"],
   HomeProductSalesRow: ["salesOptionCount", "salesChannels"],
   Command: ["marketplaceCheck"],
 };
-export const homeV2Guards: Record<string, number> = { HomeTask: 44, HomeTaskRow: 13, HomeSummary: 2, Command: 3, Problem: 1 };
+export const homeV2Guards: Record<string, number> = { HomeTask: 78, HomeTaskRow: 13, HomeSummary: 2, Command: 3, Problem: 1 };
 const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
-  "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "HomeExcludedReason", "HomeExcludedOrderRow", "HomeExcludedOrders", "MarketplaceCheck"];
+  "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "HomeExcludedReason", "HomeExcludedOrderRow", "HomeExcludedOrders", "MarketplaceCheck",
+  // T277-251 할 일 상세
+  "HomeTaskClaimKind", "HomeTaskShipment", "HomeTaskTrackingIssue", "HomeTaskTextChange", "HomeTaskConnectionCheck", "HomeTaskSupplyLink", "OrderTemplateValuesInput", "OrderTemplateValuesConflict", "OrderTemplateValuesResult"];
 
 /** 메뉴의 홈 수를 getHomeSummary에서 읽는다고 고친 설명 두 곳만 이전 문구로 되돌린다(T277-229). */
 export function previousMenuCount(name: string, schema: { properties: Record<string, { description: string }> }) {
@@ -25,10 +27,44 @@ export function previousMenuCount(name: string, schema: { properties: Record<str
     .replace("예외 ID로 세는 seller 전체 집계. 메뉴의 홈 수와 홈 요약 띠는 이 값이 아니라 getHomeSummary를 쓴다.", "홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계.")
     .replace("읽을 때 판정하는 보낼 발주(예외로 저장하지 않는 것)는 넣지 않아 getHomeSummary의 urgent와 다를 수 있다. 메뉴의 홈 수와 홈 요약 띠는 getHomeSummary의 urgent를 쓴다.", "모든 화면 홈 배지와 홈이 이 값을 공유한다.");
 }
-/** T277-227의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
+/** T277-251의 추가분을 떼고 고친 곳을 이전 모양으로 되돌린다. 할 일 상세의 값은 withoutHomeV2가 스키마째 뗀다. */
+function withoutTaskDetail(api: ReturnType<typeof parse>) {
+  const all = api.components.schemas;
+  // 재고 품절만 급해질 수 있게 풀었다(R390). 나머지 넷의 조건은 그대로다.
+  const calm = (all.HomeTask.allOf as { if: { properties?: { taskKind?: { enum?: string[] } } }; then: { properties?: { urgent?: unknown; dueAt?: unknown } } }[])
+    .filter(row => row.if.properties?.taskKind?.enum && row.then.properties?.urgent && row.then.properties.dueAt);
+  deepStrictEqual(calm.map(row => row.if.properties!.taskKind!.enum), [["order_preparation", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"]]);
+  calm[0]!.if.properties!.taskKind!.enum!.splice(1, 0, "inventory_out_of_stock");
+  for (const [name, field, guards] of [["OptionInventory", "hasOpenReplenishment", 2], ["InventoryLedgerEntry", "recountedAfterDispatch", 1]] as const) {
+    deepStrictEqual(all[name].required.includes(field), false, `${name}.${field}는 선택 필드`);
+    deepStrictEqual(typeof all[name].properties[field], "object", `${name}.${field}`);
+    delete all[name].properties[field];
+    const clauses = all[name].allOf as Clause[];
+    deepStrictEqual(clauses.filter(row => row["x-task-detail-guard"]).length, guards, `${name}의 조건 수`);
+    all[name].allOf = clauses.filter(row => !row["x-task-detail-guard"]);
+  }
+  delete api.paths["/orders/{orderItemId}/template-values"];
+  api["x-screen-operations"]["SCR-01"] = api["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "saveOrderTemplateValues");
+  const handling = api.paths["/claims/{claimId}/return-handling"].post.requestBody.content["application/json"].schema;
+  deepStrictEqual(handling.required, ["handledAt"]);
+  handling.required.push("note");
+  delete handling.properties.note.description;
+  const shipment = api.paths["/orders/{orderItemId}/shipment-sync"].post;
+  delete shipment["x-marketplace-check-contract"];
+  shipment.description = shipment.description.replace(/ 송장 반영 확인의 "지금 확인"은 .*$/, "");
+  // 같은 상품주문의 1분 제한을 세 operation이 합쳐 센다고 적은 문장만 되돌린다.
+  const claimSync = Object.values(api.paths as Record<string, Record<string, { operationId?: string; "x-guard": string }>>).flatMap(path => Object.values(path)).find(row => row?.operationId === "syncClaim")!;
+  const shared = "syncClaim, syncOrder, requestShipmentSync의 action=recheck를 합쳐 세고 429 CLAIM_REFRESH_COOLDOWN+retryAfterSeconds+Retry-After. ";
+  for (const [row, now, before] of [[shipment, `action=recheck의 같은 상품주문 60초 하한은 ${shared}`, ""], [claimSync, `같은 상품주문 60초 하한은 ${shared}`, "같은 상품주문 60초 하한은 429 CLAIM_REFRESH_COOLDOWN+Retry-After. "]] as const) {
+    deepStrictEqual(row["x-guard"].split(now).length, 2, "합친 1분 제한");
+    row["x-guard"] = row["x-guard"].replace(now, before);
+  }
+}
+/** T277-227과 T277-251의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
   delete api["x-home-v2-contract"];
+  withoutTaskDetail(api);
   for (const name of schemas) { deepStrictEqual(typeof all[name], "object", name); delete all[name]; }
   for (const [name, fields] of Object.entries(homeV2Fields)) for (const field of fields) {
     deepStrictEqual(all[name].required.includes(field), false, `${name}.${field}는 선택 필드`);
@@ -60,7 +96,7 @@ export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const sync = api.paths["/claims/{claimId}/sync"].post;
   delete sync["x-marketplace-check-contract"];
   delete sync["x-db-status"];
-  sync.description = sync.description.replace(" 60초 하한은 syncOrder와 합쳐 상품주문마다 Command.acceptedAt부터 세고 결과와 상관없다. 결과는 Command.marketplaceCheck로 준다.", "");
+  sync.description = sync.description.replace(" 60초 하한은 syncOrder, requestShipmentSync의 action=recheck와 합쳐 상품주문마다 Command.acceptedAt부터 세고 결과와 상관없다. 결과는 Command.marketplaceCheck로 준다.", "");
   sync["x-cas-contract"] = "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.";
   sync.parameters.push({ $ref: "#/components/parameters/ExpectedRevision" });
   const insert = (target: Record<string, unknown>, after: string, key: string, value: unknown) =>
