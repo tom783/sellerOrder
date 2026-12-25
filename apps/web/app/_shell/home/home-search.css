@@ -1,0 +1,13 @@
+/* 넓은 폭은 홈 위쪽, 좁은 폭은 목록 안의 칸 하나만 보인다. */
+.home-search-head { flex: 0 1 324px; margin-left: auto; }
+.home-search-list { display: none; }
+.home-search .product-search :is(input, button) { height: var(--size-control-search); min-height: var(--size-control-search); padding-block: 0; }
+.index-search:has(.home-search-list) { padding: 0; }
+@media (width < 1200px) {
+  .home-search .product-search :is(input, button) { height: var(--size-control-search-mobile); }
+}
+@media (width < 960px) {
+  .home-search-head { display: none; }
+  .home-search-list { display: block; }
+  .index-search:has(.home-search-list) { padding: var(--space-tight) var(--space-group) var(--space-box-inner); }
+}

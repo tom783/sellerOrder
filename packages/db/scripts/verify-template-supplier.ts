@@ -35,7 +35,8 @@ try {
   { const x = await make(1, closed); await t.owner(root, x, () => root.query("UPDATE sale_options SET supplier_override_id=$1 WHERE id=$2", [x.secondSupplier, x.option])); assert.deepEqual(await lines(x, x.batch), [x.items[0]!.line], "옵션의 공급처를 바꿈"); }
   const mixed: h.Rule = { by: create, message: "생성 행의 이행 공급처 불일치" };
   { const x = await make(2, closed), i = x.items[1]!, stray = async (db: pg.Client) => { await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, x.secondSupplier]); await t.save(db, x.batch); };
-    await deny("줄은 두고 이행의 공급처만 바뀜", x, mixed, stray); assert.equal(await mutant(x, create, " OR line_fact.run_supplier IS DISTINCT FROM b.supplier_id", "", stray), undefined);
+    await deny("줄은 두고 이행의 공급처만 바뀜", x, mixed, stray); // 양식 검사를 지워도 commit 검사(T277-206)가 막는다.
+    h.rejected(await mutant(x, create, " OR line_fact.run_supplier IS DISTINCT FROM b.supplier_id", "", stray), "양식 검사를 뺀 변이", { by: "so_line_supplier_guard" });
     const other = async (db: pg.Client) => { await t.leave(db, i, x.batch); await h.assign(db, x, i, x.batch, x.secondSupplier); await t.save(db, x.batch); };
     await deny("다른 공급처의 줄이 섞임", x, mixed, other); h.rejected(await mutant(x, create, "line_fact.line_supplier IS DISTINCT FROM b.supplier_id OR ", "", other), "차수와 줄의 공급처 FK", { code: "23503" }); }
   ok("TS01 대체 공급처(TRN-ORD-18), 상품·옵션의 공급처를 바꾼 뒤 남긴 주문은 저장. 다른 공급처의 줄이나 이행이 섞이면 23514");
@@ -170,7 +171,7 @@ try {
   const linesLeft: h.Rule = { by: "so_closed_batch_guard", message: "남은 발주 줄이 있는 차수는 취소할 수 없음" }, left = async (a: h.Batch, batch: string) => [(await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [a.seller, batch])).n, await b.count("po_assignments WHERE batch_id=$1", [batch])];
   const stateOf = async (batch: string) => (await h.one(root, "SELECT state s FROM purchase_orders WHERE id=$1", [batch])).s;
   for (const name of t.closings) for (const assigned of [true, false]) {
-    const a = await make(1, closed), label = `${name} 돌아온 줄${assigned ? "" : "(배정 없음)"}`, other = await next(a), onward = await next(a, a.supplier, 9), i = await run(a, async db => { const back = await t.returned(db, a, other, assigned); await t.ready(db, a, a.batch, name); return back; }), shut = (db: pg.Client) => t.close(db, a, a.batch, name);
+    const a = await make(1, closed), label = `${name} 돌아온 줄${assigned ? "" : "(배정 없음)"}`, other = await next(a), onward = await next(a, a.supplier, 9), home = await run(a, db => t.returned(db, a, other, assigned)), i = assigned ? home : await run(a, db => t.bare(db, a, home)), shut = (db: pg.Client) => t.close(db, a, a.batch, name); await run(a, db => t.ready(db, a, a.batch, name));
     await deny(label, a, linesLeft, shut); assert.deepEqual(await left(a, a.batch), [1, assigned ? 1 : 0]); const before = await mutant(a, "so_handoff_open_items", " AND x.line_id=l.id", "", shut);
     if (assigned) h.rejected(before, `${label} 변이`, { by: "so_closed_batch_guard", message: "배정이 남은 차수는 취소할 수 없음" }); else assert.equal(before, undefined, `${label} 변이는 닫힘`);
     await run(a, async db => { await t.relocate(db, a, i, a.batch, onward, a.supplier); await shut(db); }); assert.deepEqual([await stateOf(a.batch), await left(a, a.batch)], ["취소됨", [0, 0]], label); assert.equal((await left(a, onward))[0], 1);
@@ -207,9 +208,10 @@ try {
     const tried = async (act: (db: pg.Client) => Promise<unknown>) => { await app.query("BEGIN"); await templateContext(app, a); const r = await outcome((async () => { await act(app); await flush(app); })()); await app.query("ROLLBACK"); return r.error; };
     assert.equal(await tried(shift(j)), undefined, "제외하지 않은 줄은 저장됨"); assert.equal(await tried(shift(i, db => db.query("UPDATE po_exclusions SET batch_id=$2 WHERE line_id=$1", [i.line, to]))), undefined, "제외까지 함께 옮기면 저장됨");
     const moved = await run(a, db => t.relocate(db, a, i, a.batch, to, a.supplier)); assert.deepEqual([await excludedLine(a.batch), await excludedLine(to), await lines(a, to), await lines(a, a.batch)], [[i.line], [], [moved.line], [j.line]], "제외한 줄도 한 방법으로 옮겨짐"); }
-  { // 이행의 공급처를 바꾸지 않아도 줄은 들어간다. 양식 저장이 거부한다.
-    const a = await make(1, closed), to = await next(a); await run(a, async db => { await t.leave(db, a.items[0]!, a.batch); await h.assign(db, a, a.items[0]!, to, a.secondSupplier); }); await deny("이행의 공급처를 바꾸지 않고 옮김", a, mixed, db => t.save(db, to)); }
-  ok("TS11 §24.11의 차례로 열린·확정한·취소된 차수에서 옮김. 떠난 차수의 제외는 옛 줄, 새 차수의 제외는 새 줄. 이행의 공급처를 빠뜨리면 양식 저장이 23514. 제외한 줄을 UPDATE로 옮기면 commit에서 23503");
+  { // 이행의 공급처를 바꾸지 않고 다른 공급처의 줄에 넣으면 저장되지 않는다(T277-206). 같은 transaction의 양식 저장은 그보다 먼저 거부한다.
+    const a = await make(1, closed), to = await next(a), stray = async (db: pg.Client) => { await t.leave(db, a.items[0]!, a.batch); await h.assign(db, a, a.items[0]!, to, a.secondSupplier); };
+    await deny("이행의 공급처를 바꾸지 않고 옮김", a, { by: "so_line_supplier_guard", message: "끝나지 않은 발주 줄과 이행의 공급처가 다름" }, stray); await deny("그 줄의 양식 저장", a, mixed, async db => { await stray(db); await t.save(db, to); }); }
+  ok("TS11 §24.11의 차례로 열린·확정한·취소된 차수에서 옮김. 떠난 차수의 제외는 옛 줄, 새 차수의 제외는 새 줄. 이행의 공급처를 빠뜨리면 commit과 양식 저장이 23514. 제외한 줄을 UPDATE로 옮기면 commit에서 23503");
 
   // TS12 취소된 외부 차수의 제외 기록. 되돌리기만 저장된다.
   { const a = await make(1, closed), i = a.items[0]!, to = await next(a, a.supplier, 9); await run(a, async db => { await t.exclude(db, a, i, a.batch); await h.move(db, a.seller, "PO-01", a.batch); await h.move(db, a.seller, "PO-15", a.batch); }); assert.deepEqual(await left(a, a.batch), [0, 1]);

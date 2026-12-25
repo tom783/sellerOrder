@@ -70,7 +70,7 @@ try {
 
   // 옛 제외가 남은 채 돌아온 주문이 있는 차수를 닫는다. 직전 판은 남은 줄로 세지 않아 배정 검사가 대신 막고, 배정이 없으면 닫힌다.
   const shuts: { a: h.Batch; name: string; assigned: boolean }[] = [];
-  for (const name of t.closings) for (const assigned of [true, false]) { const a = await h.batch(root, 1, { upto: "차수열림" }), away = await t.owner(root, a, () => h.another(root, a, a.secondSupplier)); await run(a, async () => { await t.returned(app, a, away, assigned); await t.ready(app, a, a.batch, name); }); shuts.push({ a, name, assigned });
+  for (const name of t.closings) for (const assigned of [true, false]) { const a = await h.batch(root, 1, { upto: "차수열림" }), away = await t.owner(root, a, () => h.another(root, a, a.secondSupplier)); const back = await run(a, () => t.returned(app, a, away, assigned)); if (!assigned) await run(a, () => t.bare(app, a, back)); await run(a, () => t.ready(app, a, a.batch, name)); shuts.push({ a, name, assigned });
     if (assigned) await refused(`${name} 돌아온 주문이 남은 차수 닫기`, a, { by: "so_closed_batch_guard", message: "배정이 남은 차수는 취소할 수 없음" }, () => t.close(app, a, a.batch, name));
     else { await app.query("BEGIN"); await templateContext(app, a); await t.close(app, a, a.batch, name); await flush(app); assert.equal((await h.one(app, "SELECT count(*)::int n FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE p.id=$1 AND p.state='취소됨' AND l.ended_at IS NULL", [a.batch])).n, 1); await app.query("ROLLBACK"); process.stdout.write(`고치기 전 ${name} 배정 없이 돌아온 줄이 남은 차수 닫기: 저장됨\n`); } }
   // 취소된 차수의 제외 기록을 다른 차수로 옮기기. 직전 판은 저장한다.

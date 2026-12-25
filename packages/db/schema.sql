@@ -797,6 +797,25 @@ END $$;
 
 
 --
+-- Name: so_batch_maybe_sent(uuid, uuid, uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item uuid, p_at timestamp with time zone) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RETURN coalesce((SELECT p.delivered_at<=p_at FROM public.purchase_orders p WHERE p.seller_id=p_seller AND p.id=p_batch),false)
+  OR EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=p_seller AND h.batch_id=p_batch AND (h.superseded_at IS NULL OR h.superseded_at>p_at)
+   -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다. 끝난 시각은 앱이 적는 값이라 판을 받은 때와 견주지 않는다.
+   AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=p_item)
+    OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
+  OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND (SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
+     WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.to_state='전달실패' AND k.from_state<>'전달실패' AND k.recorded_at<=p_at ORDER BY k.aggregate_version DESC LIMIT 1)
+    FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p_batch AND e.recorded_at<=p_at ORDER BY e.aggregate_version DESC LIMIT 1),false);
+END $$;
+
+
+--
 -- Name: so_cancel_confirmed_once(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1392,8 +1411,9 @@ DECLARE at timestamptz:=clock_timestamp(); today date:=(at AT TIME ZONE 'Asia/Se
  IF TG_TABLE_NAME='state_events' THEN
   SELECT * INTO b FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id;
   -- 비운 뒤에 사건을 쓴다. 비움은 되돌릴 수 없으므로 여기서 본 것이 commit 때도 그대로다.
-  IF b.slot_released IS NOT TRUE THEN RAISE EXCEPTION '일정 변경 취소는 예정 시각을 비운 뒤에 기록' USING ERRCODE='23514'; END IF;
-  IF b.scheduled_at<=at THEN RAISE EXCEPTION '발주 시각이 지난 차수는 일정 변경으로 취소하지 않음' USING ERRCODE='23514'; END IF;
+  IF b.slot_released IS NOT TRUE THEN RAISE EXCEPTION '일정이나 공급처를 바꿔 닫은 취소는 예정 시각을 비운 뒤에 기록' USING ERRCODE='23514'; END IF;
+  -- 시각 조건은 일정 변경(41)에만 있다. 공급처나 상품 연결을 바꿔 빈 차수(42)는 시각이 지났어도 닫는다.
+  IF NEW.transition_id='TRN-PO-41' AND b.scheduled_at<=at THEN RAISE EXCEPTION '발주 시각이 지난 차수는 일정 변경으로 취소하지 않음' USING ERRCODE='23514'; END IF;
   RETURN NULL;
  END IF;
  IF TG_OP='INSERT' THEN
@@ -1790,7 +1810,12 @@ CREATE FUNCTION public.so_handoff_event_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orders; d public.delivery_attempts; h public.batch_handoff_files; items uuid[]; remaining uuid[]; item uuid; BEGIN
+DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orders; d public.delivery_attempts; h public.batch_handoff_files; items uuid[]; remaining uuid[]; item uuid; reached bigint; BEGIN
+ -- 검사를 IMMEDIATE로 당기고 사건을 상태보다 먼저 쓰면 아래 조건을 본 뒤에 나머지를 바꿀 수 있다. 상태를 이미 옮긴 뒤에만 센다.
+ SELECT CASE WHEN NEW.batch_id IS NOT NULL THEN (SELECT p.version FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id)
+  WHEN NEW.claim_id IS NOT NULL THEN (SELECT c.version FROM public.claims c WHERE c.seller_id=s AND c.id=NEW.claim_id)
+  ELSE (SELECT f.version FROM public.fulfillment_runs f WHERE f.seller_id=s AND f.id=NEW.fulfillment_id) END INTO reached;
+ IF (reached>=NEW.aggregate_version) IS NOT TRUE THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
  -- 판매처의 거부나 철회를 조회로 확인한 결과다. 커넥터와 시스템은 모두 system으로 적는다.
  IF t IN ('TRN-CAN-32','TRN-CAN-33','TRN-CAN-34','TRN-CAN-35','TRN-CAN-36','TRN-CAN-37') THEN
   IF NEW.actor_type<>'system' THEN RAISE EXCEPTION '판매처의 취소 거부와 철회는 조회한 시스템만 기록' USING ERRCODE='23514'; END IF;
@@ -1951,7 +1976,9 @@ CREATE FUNCTION public.so_handoff_item_removed(p_seller uuid, p_batch uuid, p_it
  SELECT public.so_handoff_removed_by_cancel(p_seller,p_batch,p_item,p_after,NULL)
   OR EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id JOIN public.fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id
    WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.order_item_id=p_item AND l.ended_at>p_after
-    AND (f.supplier_id<>p.supplier_id OR EXISTS(SELECT 1 FROM public.po_lines n WHERE n.seller_id=l.seller_id AND n.fulfillment_id=l.fulfillment_id AND n.batch_id<>l.batch_id AND n.created_at>l.ended_at)))
+    AND (f.supplier_id<>p.supplier_id OR EXISTS(SELECT 1 FROM public.po_lines n WHERE n.seller_id=l.seller_id AND n.fulfillment_id=l.fulfillment_id AND n.batch_id<>l.batch_id AND n.created_at>l.ended_at)
+     -- 상품 연결을 바꾸거나 풀어 뺀 주문이다. 공급처가 같고 아직 다른 차수에 들지 않았어도 근거가 된다.
+     OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=l.seller_id AND e.fulfillment_id=l.fulfillment_id AND e.recorded_at>p_after AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47'))))
 $$;
 
 
@@ -2298,6 +2325,45 @@ CREATE FUNCTION public.so_line_end_time() RETURNS trigger
  IF NEW.ended_at>clock_timestamp() THEN RAISE EXCEPTION '발주 줄의 종료 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.batch_id AND p.delivered_at>=NEW.ended_at) THEN
   RAISE EXCEPTION '전달된 차수의 발주 줄은 전달보다 늦은 시각으로만 끝낼 수 있음' USING ERRCODE='23514'; END IF;
+ -- 차수가 움직인 뒤에 끝내면서 움직이기 전에 끝났다고 적지 못한다. so_run_left_sent가 이것을 근거로 쓴다.
+ IF NEW.ended_at<(SELECT min(e.occurred_at) FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.batch_id) THEN
+  RAISE EXCEPTION '보내기를 시작한 차수의 발주 줄은 그보다 이른 시각으로 끝낼 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_line_left_out(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_left_out(p_seller uuid, p_line uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.id=p_line
+  AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN NOT EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
+   ELSE EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')
+    -- 보내기를 시작한 뒤나 옮기면서 적은 제외는 근거가 되지 않는다.
+    AND x.created_at<coalesce((SELECT min(e.recorded_at) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state IN ('전송중','확인완료')),transaction_timestamp())) END);
+END $$;
+
+
+--
+-- Name: so_line_supplier_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_supplier_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE run uuid; BEGIN
+ IF TG_TABLE_NAME='fulfillment_runs' THEN run:=NEW.id; ELSE run:=NEW.fulfillment_id; END IF;
+ IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id
+   WHERE l.seller_id=NEW.seller_id AND l.fulfillment_id=run AND l.ended_at IS NULL AND l.supplier_id IS DISTINCT FROM f.supplier_id) THEN
+  RAISE EXCEPTION '끝나지 않은 발주 줄과 이행의 공급처가 다름' USING ERRCODE='23514'; END IF;
+ -- 옮긴 기록을 먼저 검사한 뒤 줄을 더하는 길도 막는다.
+ IF EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.fulfillment_id=run AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-ORD-46','TRN-ORD-47')) AND public.so_switch_lines_stray(NEW.seller_id,run) THEN
+  RAISE EXCEPTION '옮긴 주문은 아직 보내지 않은 차수 하나에만 남아야 함' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
 
@@ -2834,6 +2900,16 @@ DECLARE c record; BEGIN
  NEW.cost_contract_revision:='SUPPLY-COST-1';
  RETURN NEW;
 END $$;
+
+
+--
+-- Name: so_order_left_sent(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_order_left_sent(p_run uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT public.so_run_left_sent(public.so_seller_id(),p_run) $$;
 
 
 --
@@ -4064,6 +4140,69 @@ END $$;
 
 
 --
+-- Name: so_run_left_sent(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_run_left_sent(p_seller uuid, p_run uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+   -- 끝난 시각(ended_at)은 앱이 적는 값이라 믿지 않는다. 앞선 transaction에서 옮기거나 연결을 푼 사건이 저장됐다면 그때는 이미 빠진 줄이다. 그런 사건이 없으면 지금까지의 일을 모두 본다.
+   -- 그 transaction에서 이 이행의 마지막 사건만 근거다. commit 때 남은 줄은 이행의 공급처와 같아야 하므로, 떠난 채로 끝났을 때만 옛 줄이 빠졌다고 할 수 있다.
+   -- 공급처가 같은 연결 변경은 그 줄이 남았을 수도 있어, 뒤이어 만든 새 줄이 있을 때만 근거로 본다.
+   -- 사건이 없어도 차수가 움직이기 전(첫 사건 앞)에 끝난 줄은 그때 빠진 것이다. 이 시각은 so_line_end_time이 지킨다.
+   CROSS JOIN LATERAL (SELECT coalesce(min(greatest(e.recorded_at,n.t)),(SELECT CASE WHEN l.ended_at<min(b.occurred_at) THEN l.ended_at END FROM public.state_events b WHERE b.seller_id=p_seller AND b.batch_id=l.batch_id),'infinity') t FROM public.state_events e
+     LEFT JOIN LATERAL (SELECT min(m.created_at) t FROM public.po_lines m WHERE m.seller_id=p_seller AND m.fulfillment_id=p_run AND m.created_at>l.created_at AND m.created_at<transaction_timestamp()) n
+      ON e.transition_id IN ('TRN-ORD-46','TRN-ORD-47') AND (e.switch_snapshot#>>'{to,supplier_id}')::uuid=l.supplier_id
+     WHERE e.seller_id=p_seller AND e.fulfillment_id=p_run AND e.transaction_id<>pg_current_xact_id() AND e.recorded_at>l.created_at AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')
+      AND (e.transition_id IN ('TRN-ORD-35','TRN-ORD-36') OR (e.switch_snapshot#>>'{to,supplier_id}')::uuid<>l.supplier_id OR n.t IS NOT NULL)
+      AND NOT EXISTS(SELECT 1 FROM public.state_events z WHERE z.seller_id=p_seller AND z.fulfillment_id=p_run AND z.transaction_id=e.transaction_id AND z.aggregate_version>e.aggregate_version)) gone
+   WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND l.ended_at IS NOT NULL
+    AND (p.state='전송전확인' AND gone.t='infinity' OR public.so_batch_maybe_sent(p_seller,p.id,l.order_item_id,gone.t))
+    -- 품절로 돌아온 주문(TRN-ORD-18)은 옛 차수에서 나가지 않는 것이 정해졌다. 대체 공급처의 줄에는 쓰지 않는다: 18보다 앞선 transaction의 사건보다 먼저 만든 줄만 옛 줄이다.
+    AND NOT EXISTS(SELECT 1 FROM public.state_events e JOIN public.state_events b ON b.seller_id=e.seller_id AND b.fulfillment_id=e.fulfillment_id AND b.aggregate_version<e.aggregate_version AND b.transaction_id<>e.transaction_id
+      WHERE e.seller_id=p_seller AND e.fulfillment_id=p_run AND e.transition_id='TRN-ORD-18' AND b.recorded_at>l.created_at)
+    -- 취소로 뺀 주문은 뺄 때 아직 나갔을 수 없던 차수일 때만 봐준다. 보내는 중에 뺀 주문은 위의 검사를 그대로 받는다.
+    AND NOT EXISTS(SELECT 1 FROM public.state_events o WHERE o.seller_id=p_seller AND o.fulfillment_id=p_run AND o.transition_id='TRN-ORD-05' AND o.occurred_at=l.ended_at
+      AND public.so_handoff_removed_by_cancel(p_seller,l.batch_id,l.order_item_id,l.created_at,o.transaction_id) AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,o.recorded_at))
+    AND NOT public.so_line_left_out(p_seller,l.id));
+END $$;
+
+
+--
+-- Name: so_run_supplier_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_run_supplier_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE changed boolean:=NEW.supplier_id IS DISTINCT FROM OLD.supplier_id; e public.state_events; BEGIN
+ -- 신규와 매칭필요에서 공급처가 정해지는 것은 지금 사건 그대로다. 그 상태에서 이미 나갔을 수 있는 줄이 있으면 정하지 않는다.
+ IF OLD.state IN ('신규','매칭필요') THEN
+  IF changed AND public.so_run_left_sent(NEW.seller_id,NEW.id) THEN RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
+ SELECT * INTO e FROM public.state_events x WHERE x.seller_id=NEW.seller_id AND x.fulfillment_id=NEW.id AND x.aggregate_version=NEW.version AND x.transaction_id=pg_current_xact_id()
+  AND NEW.version>OLD.version AND x.transition_id IN ('TRN-ORD-46','TRN-ORD-47');
+ IF FOUND THEN
+  IF (e.switch_snapshot#>>'{from,supplier_id}',e.switch_snapshot#>>'{to,supplier_id}') IS DISTINCT FROM (OLD.supplier_id::text,NEW.supplier_id::text) THEN
+   RAISE EXCEPTION '옮긴 기록의 공급처가 이행의 변경과 다름' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
+ IF NOT changed THEN RETURN NULL; END IF;
+ -- 대체 공급처(TRN-ORD-18)는 같은 transaction의 그 사건이면 된다. 품절로 돌아온 뒤 옛 공급처로 다시 나갔을 수 있는 줄이 있으면 안 된다.
+ IF EXISTS(SELECT 1 FROM public.state_events x WHERE x.seller_id=NEW.seller_id AND x.fulfillment_id=NEW.id AND x.transaction_id=pg_current_xact_id()
+   AND (x.transition_id='TRN-ORD-18' AND (x.aggregate_version=NEW.version OR OLD.state='공급사불가' AND x.aggregate_version>NEW.version)
+    -- 상품 연결을 풀면 어느 공급처인지 모르게 된다.
+    OR x.transition_id IN ('TRN-ORD-35','TRN-ORD-36') AND NEW.supplier_id IS NULL AND x.aggregate_version=NEW.version)) THEN
+  IF OLD.state='공급사불가' AND public.so_run_left_sent(NEW.seller_id,NEW.id) THEN RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
+ IF OLD.state IN ('발주대기','발주보류') THEN RAISE EXCEPTION '보내지 않은 주문의 공급처는 옮긴 기록(TRN-ORD-46·47)과 함께만 바꿈' USING ERRCODE='23514'; END IF;
+ RAISE EXCEPTION '이미 보낸 이행의 공급처는 바꿀 수 없음' USING ERRCODE='23514';
+END $$;
+
+
+--
 -- Name: so_schedule_revision_authorized(uuid, bigint, bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4117,7 +4256,7 @@ DECLARE s uuid; batches uuid[]; runs uuid[]; into_state text; BEGIN
   IF into_state='취소됨' AND (TG_OP='INSERT' OR NEW.batch_id IS DISTINCT FROM OLD.batch_id) THEN
    RAISE EXCEPTION '취소된 차수에 배정을 넣을 수 없음' USING ERRCODE='23514'; END IF;
  END IF;
- -- z_mutation_propagate가 상품주문을 잠근 뒤에 돈다. 같은 주문의 이행 전이와 서로 기다린다.
+ -- z_mutation_lock이 상품주문을 잠근 뒤에 돈다. 같은 주문의 이행 전이와 서로 기다린다.
  IF NOT EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self') THEN RETURN NULL; END IF;
  -- 출고가 진행 중이 아닌 상태의 목록이다. 상태가 새로 생기면 여기에 넣기 전까지 거부한다.
  IF EXISTS(SELECT 1 FROM public.fulfillment_runs f WHERE f.seller_id=s AND f.id=ANY(runs)
@@ -4147,7 +4286,7 @@ CREATE FUNCTION public.so_self_dispatch_guard() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE pair text; self_batch boolean; listed boolean; item uuid; run uuid; run_state text; line_ended timestamptz; BEGIN
- -- 앞서 도는 z_mutation_propagate가 상품주문, 차수 순서로 이미 잠갔다. 여기서는 새 잠금을 잡지 않는다.
+ -- 앞서 도는 판 trigger(이름이 z_mutation_으로 시작)가 상품주문, 차수 순서로 이미 잠갔다. 여기서는 새 잠금을 잡지 않는다.
  IF TG_TABLE_NAME='purchase_orders' THEN
   IF NEW.channel_snapshot='self' AND NEW.frozen_at IS DISTINCT FROM OLD.frozen_at
    AND EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at>NEW.frozen_at) THEN
@@ -4197,7 +4336,7 @@ END $$;
 -- Name: FUNCTION so_self_dispatch_guard(); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.so_self_dispatch_guard() IS 'T277-140: 자체 출고 전용·금지 전이. 이름 순서로 z_mutation_propagate 뒤에 돌아 상품주문→차수 잠금을 이어받음';
+COMMENT ON FUNCTION public.so_self_dispatch_guard() IS 'T277-140: 자체 출고 전용·금지 전이. 이름 순서로 판 trigger(z_mutation_*) 뒤에 돌아 상품주문→차수 잠금을 이어받음';
 
 
 --
@@ -4235,7 +4374,7 @@ DECLARE s uuid; batches uuid[]; frozen timestamptz; into_state text; BEGIN
   SELECT p.state INTO into_state FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id;
   IF NOT FOUND THEN RAISE EXCEPTION '줄과 제외 기록을 넣을 차수가 먼저 있어야 함' USING ERRCODE='23514'; END IF;
  END IF;
- -- 자체 출고만이 아니라 모든 차수에서 본다. z_mutation_propagate가 두 차수를 이미 잠가 확정·닫기와 서로 기다린다(DB.md §23.7).
+ -- 자체 출고만이 아니라 모든 차수에서 본다. 줄은 z_mutation_lock이 두 차수를 이미 잠가 확정·닫기와 서로 기다린다(DB.md §23.7).
  IF TG_TABLE_NAME='po_lines' AND (TG_OP='INSERT' OR NEW.batch_id IS DISTINCT FROM OLD.batch_id) THEN
   IF into_state='취소됨' THEN RAISE EXCEPTION '취소된 차수에 발주 줄을 넣을 수 없음' USING ERRCODE='23514'; END IF;
   -- 옮겨 갈 차수의 확정은 so_freeze_guard가 막는다. 여기서는 떠나는 차수를 본다.
@@ -4247,7 +4386,7 @@ DECLARE s uuid; batches uuid[]; frozen timestamptz; into_state text; BEGIN
   IF TG_OP='INSERT' THEN RETURN NULL; END IF;
   IF NEW.ended_at IS NOT DISTINCT FROM OLD.ended_at THEN RETURN NULL; END IF;
  END IF;
- -- 제외와 줄 종료도 z_mutation_propagate가 차수를 잠근 뒤에 본다. 발송 확정과 서로 기다린다.
+ -- 제외와 줄 종료도 앞서 도는 trigger(제외는 z_mutation_propagate, 줄은 z_mutation_lock)가 차수를 잠근 뒤에 본다. 발송 확정과 서로 기다린다.
  SELECT max(p.frozen_at) INTO frozen FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(batches) AND p.channel_snapshot='self';
  IF frozen IS NULL THEN RETURN NULL; END IF;
  IF TG_TABLE_NAME='po_exclusions' THEN RAISE EXCEPTION '확정한 자체 출고 차수의 제외 기록 변경 금지' USING ERRCODE='23514'; END IF;
@@ -4433,8 +4572,8 @@ CREATE FUNCTION public.so_slot_release_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.id AND e.transition_id IN ('TRN-PO-41')) THEN
-  RAISE EXCEPTION '예정 시각을 비운 차수에 일정 변경 취소의 사건 필요' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.id AND e.transition_id IN ('TRN-PO-41','TRN-PO-42')) THEN
+  RAISE EXCEPTION '예정 시각을 비운 차수에 닫은 사건(TRN-PO-41·42) 필요' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
 
@@ -4581,8 +4720,12 @@ BEGIN
   before_value:=to_jsonb(OLD)->>TG_ARGV[0]; after_value:=to_jsonb(NEW)->>TG_ARGV[0];
   IF before_value IS NULL AND after_value IS NULL THEN RETURN NULL; END IF;
   IF before_value IS DISTINCT FROM after_value OR NEW.version IS DISTINCT FROM OLD.version THEN
+    -- COALESCE는 색인 state_event_version_once의 식과 열도 순서도 같아야 그 색인을 탄다. 대상 열을 더하면 색인·CHECK와 함께 여기도 고친다(DB.md §19.27.3).
+    -- 그 식은 어느 열에 적힌 ID인지 가리지 않는다. 정한 열에 적혔는지는 to_jsonb 조건이 보므로 빼지 않는다.
     IF NOT EXISTS(SELECT 1 FROM state_events e WHERE e.seller_id=NEW.seller_id
-      AND e.domain=TG_ARGV[1] AND to_jsonb(e)->>TG_ARGV[2]=NEW.id::text
+      AND e.domain=TG_ARGV[1]
+      AND COALESCE(e.connection_id,e.job_id,e.fulfillment_id,e.batch_id,e.claim_id,e.exception_id,e.intake_id,e.listing_id,e.ai_task_id,e.device_id,e.registration_id,e.sale_option_id)=NEW.id
+      AND to_jsonb(e)->>TG_ARGV[2]=NEW.id::text
       AND e.from_state=before_value AND e.to_state=after_value AND e.aggregate_version=NEW.version
       AND e.transaction_id=pg_current_xact_id()) THEN
       RAISE EXCEPTION '상태 변경과 같은 transaction의 사건 필요' USING ERRCODE='23514';
@@ -4651,6 +4794,86 @@ CREATE FUNCTION public.so_supplier_scope_identity() RETURNS trigger
   RAISE EXCEPTION '다른 계정/방식은 옛 scope를 보존한 새 연결' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
+
+
+--
+-- Name: so_switch_leave_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_switch_leave_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=NEW.seller_id; run uuid:=NEW.fulfillment_id; x xid8:=pg_current_xact_id(); f public.fulfillment_runs; side jsonb; BEGIN
+ IF TG_TABLE_NAME='po_lines' THEN
+  -- 줄을 끝낸 쪽. 종료 시각은 앱이 적는 값이라 쓰지 않고, 이 transaction 앞의 차수와 지금의 차수를 함께 본다.
+  IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id=x AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36','TRN-ORD-46','TRN-ORD-47')) THEN RETURN NULL; END IF;
+  IF public.so_line_left_out(s,NEW.id) THEN RETURN NULL; END IF;
+  IF EXISTS(SELECT 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=NEW.batch_id AND (p.state='전송전확인' OR public.so_batch_maybe_sent(s,p.id,NEW.order_item_id,'infinity')
+     OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.batch_id=p.id AND e.transaction_id=x AND e.from_state IN ('전송전확인','전송중')))) THEN
+   RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ SELECT * INTO f FROM public.fulfillment_runs WHERE seller_id=s AND id=run;
+ IF (f.version>=NEW.aggregate_version) IS NOT TRUE THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
+ -- 앞선 transaction에서 이미 뺀 줄. 그때 나갔을 수 있는 차수였으면 공급처를 바꾸는 순간 두 곳에서 나간다.
+ IF public.so_run_left_sent(s,run) THEN
+  RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+ IF NEW.transition_id IN ('TRN-ORD-35','TRN-ORD-36') THEN
+  IF f.version=NEW.aggregate_version AND (EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.fulfillment_id=run AND l.ended_at IS NULL)
+    OR EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=s AND a.fulfillment_id=run)) THEN
+   RAISE EXCEPTION '연결을 푼 주문은 차수에서 빼야 함' USING ERRCODE='23514'; END IF;
+  RETURN NULL;
+ END IF;
+ IF public.so_switch_lines_stray(s,run) THEN
+  RAISE EXCEPTION '옮긴 주문은 아직 보내지 않은 차수 하나에만 남아야 함' USING ERRCODE='23514'; END IF;
+ -- 적힌 ID가 이 판매자의 것이고 이름이 지금 이름인지 본다.
+ FOR side IN SELECT v FROM (VALUES (NEW.switch_snapshot->'from'),(NEW.switch_snapshot->'to')) t(v) LOOP
+  IF side->>'supplier_id' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.suppliers u WHERE u.seller_id=s AND u.id=(side->>'supplier_id')::uuid AND u.name=side->>'supplier_name')
+   OR side ? 'option_id' AND NOT EXISTS(SELECT 1 FROM public.sale_options o JOIN public.products q ON q.seller_id=o.seller_id AND q.id=o.product_id
+     WHERE o.seller_id=s AND o.id=(side->>'option_id')::uuid AND o.name=side->>'option_name' AND q.id=(side->>'product_id')::uuid AND q.name=side->>'product_name') THEN
+   RAISE EXCEPTION '옮긴 기록의 공급처나 상품이 이 판매자의 지금 값과 다름' USING ERRCODE='23514'; END IF;
+ END LOOP;
+ -- 새 옵션은 상품주문이 가리키는 옵션이다. 한 transaction에서 다시 바꾸면 마지막 것만 견준다.
+ IF NEW.reason_code='mapping_changed' AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.aggregate_version>NEW.aggregate_version AND e.transaction_id=x)
+  AND NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=s AND i.id=f.order_item_id AND i.sale_option_id=(NEW.switch_snapshot#>>'{to,option_id}')::uuid) THEN
+  RAISE EXCEPTION '옮긴 기록의 새 옵션이 상품주문의 옵션과 다름' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_switch_lines_stray(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_switch_lines_stray(p_seller uuid, p_run uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ -- 남은 줄은 지금 배정된 줄 하나뿐이고, 아직 보내기를 시작하지 않은 차수에 있어야 한다.
+ RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND l.ended_at IS NULL
+   AND (p.frozen_at IS NOT NULL OR p.state NOT IN ('차수열림','검토대기') OR NOT EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=l.seller_id AND a.line_id=l.id)));
+END $$;
+
+
+--
+-- Name: so_switch_snapshot_valid(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_switch_snapshot_valid(p_reason text, j jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+ SELECT coalesce(p_reason IN ('supplier_changed','mapping_changed') AND jsonb_typeof(j)='object' AND j ?& ARRAY['from','to'] AND j-'from'-'to'='{}'::jsonb
+  -- 두 쪽의 열이 같고 정한 열뿐이다. 이름 없는 ID나 ID 없는 이름은 두지 않는다.
+  AND (SELECT bool_and(jsonb_typeof(x)='object' AND x ?& k AND x-k='{}'::jsonb
+     AND (SELECT bool_and(CASE WHEN x->i='null'::jsonb THEN i='supplier_id' AND x->n='null'::jsonb
+        ELSE jsonb_typeof(x->i)='string' AND x->>i ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' AND jsonb_typeof(x->n)='string' AND x->>n<>'' END)
+       FROM (VALUES ('supplier_id','supplier_name'),('product_id','product_name'),('option_id','option_name')) c(i,n) WHERE i=ANY(k)))
+    FROM (VALUES (j->'from'),(j->'to')) v(x),
+     (SELECT CASE p_reason WHEN 'supplier_changed' THEN ARRAY['supplier_id','supplier_name'] ELSE ARRAY['supplier_id','supplier_name','product_id','product_name','option_id','option_name'] END) w(k))
+  AND CASE p_reason WHEN 'supplier_changed' THEN j->'to'->>'supplier_id' IS NOT NULL AND j->'from'->'supplier_id'<>j->'to'->'supplier_id' ELSE j->'from'->'option_id'<>j->'to'->'option_id' END,false)
+$_$;
 
 
 --
@@ -5109,6 +5332,11 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-PO-39','batch','전달실패','취소됨','purchase_orders','state','batch_id'),
 ('TRN-PO-40','batch','확인완료','전달됨','purchase_orders','state','batch_id'),
 ('TRN-PO-41','batch','차수열림','취소됨','purchase_orders','state','batch_id'),
+('TRN-PO-42','batch','차수열림','취소됨','purchase_orders','state','batch_id'),
+('TRN-ORD-35','fulfillment','발주대기','매칭필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-36','fulfillment','발주보류','매칭필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-46','fulfillment','발주대기','발주대기','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-47','fulfillment','발주보류','발주보류','fulfillment_runs','state','fulfillment_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-33','cancel','판매처처리가능','취소거부됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-34','cancel','출고확인중','취소거부됨','claims','cancel_state','claim_id'),
@@ -8261,10 +8489,17 @@ CREATE TABLE public.state_events (
     transaction_id xid8 DEFAULT pg_current_xact_id() NOT NULL,
     aggregate_version bigint,
     terminal_time_source text,
+    switch_snapshot jsonb,
     CONSTRAINT state_events_aggregate_version_check CHECK ((aggregate_version > 0)),
     CONSTRAINT state_events_check CHECK ((num_nonnulls(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id) = 1)),
     CONSTRAINT state_events_check1 CHECK ((recorded_at >= occurred_at)),
     CONSTRAINT state_events_check2 CHECK ((((actor_type = 'system'::text) AND (actor_id IS NULL)) OR ((actor_type = ANY (ARRAY['owner'::text, 'portal_grant'::text, 'runner_device'::text, 'public_form'::text])) AND (actor_id IS NOT NULL)))),
+    CONSTRAINT state_events_switch_closed CHECK (((transition_id <> 'TRN-PO-42'::text) OR ((actor_type = 'owner'::text) AND (reason_code IS NOT NULL) AND (reason_code = ANY (ARRAY['supplier_changed'::text, 'mapping_changed'::text, 'mapping_required'::text]))))),
+    CONSTRAINT state_events_switch_snapshot CHECK (
+CASE
+    WHEN (transition_id = ANY (ARRAY['TRN-ORD-46'::text, 'TRN-ORD-47'::text])) THEN ((actor_type = 'owner'::text) AND public.so_switch_snapshot_valid(reason_code, switch_snapshot))
+    ELSE (switch_snapshot IS NULL)
+END),
     CONSTRAINT state_events_terminal_time_source_check CHECK ((terminal_time_source = ANY (ARRAY['channel'::text, 'collection_confirmation'::text, 'shipment_confirmation'::text])))
 );
 
@@ -14216,7 +14451,7 @@ CREATE TRIGGER dispatch_slot BEFORE INSERT OR UPDATE ON public.purchase_orders F
 -- Name: state_events dispatch_slot; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER dispatch_slot AFTER INSERT ON public.state_events FOR EACH ROW WHEN ((new.transition_id = 'TRN-PO-41'::text)) EXECUTE FUNCTION public.so_dispatch_slot_guard();
+CREATE TRIGGER dispatch_slot AFTER INSERT ON public.state_events FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-41'::text, 'TRN-PO-42'::text]))) EXECUTE FUNCTION public.so_dispatch_slot_guard();
 
 
 --
@@ -14342,7 +14577,7 @@ CREATE TRIGGER handoff_file_write BEFORE INSERT OR DELETE OR UPDATE ON public.ba
 -- Name: state_events handoff_left_empty; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER handoff_left_empty AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-05'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text, 'TRN-PO-41'::text]))) EXECUTE FUNCTION public.so_closed_batch_guard();
+CREATE CONSTRAINT TRIGGER handoff_left_empty AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-PO-05'::text, 'TRN-PO-34'::text, 'TRN-PO-35'::text, 'TRN-PO-36'::text, 'TRN-PO-38'::text, 'TRN-PO-39'::text, 'TRN-PO-41'::text, 'TRN-PO-42'::text]))) EXECUTE FUNCTION public.so_closed_batch_guard();
 
 
 --
@@ -14637,6 +14872,34 @@ CREATE TRIGGER job_write_permits_snapshot BEFORE INSERT ON public.job_write_perm
 --
 
 CREATE TRIGGER jobs_immutable_snapshot BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_immutable();
+
+
+--
+-- Name: fulfillment_runs line_supplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER line_supplier AFTER UPDATE ON public.fulfillment_runs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.supplier_id IS DISTINCT FROM old.supplier_id)) EXECUTE FUNCTION public.so_line_supplier_guard();
+
+
+--
+-- Name: po_assignments line_supplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER line_supplier AFTER INSERT OR UPDATE ON public.po_assignments DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_line_supplier_guard();
+
+
+--
+-- Name: po_lines line_supplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER line_supplier AFTER INSERT ON public.po_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.ended_at IS NULL)) EXECUTE FUNCTION public.so_line_supplier_guard();
+
+
+--
+-- Name: po_lines line_supplier_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER line_supplier_update AFTER UPDATE ON public.po_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.ended_at IS NULL) AND ((new.supplier_id IS DISTINCT FROM old.supplier_id) OR (new.fulfillment_id IS DISTINCT FROM old.fulfillment_id)))) EXECUTE FUNCTION public.so_line_supplier_guard();
 
 
 --
@@ -14969,6 +15232,13 @@ CREATE TRIGGER return_state BEFORE UPDATE ON public.claims FOR EACH ROW EXECUTE 
 
 
 --
+-- Name: fulfillment_runs run_supplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER run_supplier AFTER UPDATE ON public.fulfillment_runs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.supplier_id IS DISTINCT FROM old.supplier_id) OR ((new.version <> old.version) AND (new.state = old.state)))) EXECUTE FUNCTION public.so_run_supplier_guard();
+
+
+--
 -- Name: runner_commands runner_commands_snapshot; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -15106,6 +15376,20 @@ CREATE TRIGGER supplier_scope_identity BEFORE INSERT OR UPDATE ON public.supplie
 --
 
 CREATE CONSTRAINT TRIGGER suppliers_relations AFTER INSERT OR UPDATE ON public.suppliers DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_relational_guard();
+
+
+--
+-- Name: po_lines switch_leave; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER switch_leave AFTER UPDATE ON public.po_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.ended_at IS NULL) AND (new.ended_at IS NOT NULL))) EXECUTE FUNCTION public.so_switch_leave_guard();
+
+
+--
+-- Name: state_events switch_leave; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER switch_leave AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-ORD-35'::text, 'TRN-ORD-36'::text, 'TRN-ORD-46'::text, 'TRN-ORD-47'::text]))) EXECUTE FUNCTION public.so_switch_leave_guard();
 
 
 --
@@ -21552,4 +21836,7 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261224121100'),
     ('20261224122000'),
     ('20261224123000'),
-    ('20261225010000');
+    ('20261225010000'),
+    ('20261225020000'),
+    ('20261225020100'),
+    ('20261225030000');

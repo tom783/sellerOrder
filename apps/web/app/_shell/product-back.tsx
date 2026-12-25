@@ -1,0 +1,29 @@
+"use client";
+import "./product-back.css";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { MenuIcon } from "./menu-icon.tsx";
+import type { WorkSection } from "./navigation.ts";
+
+/** 좁은 폭에서는 상품 목록 아래에 상세가 묻히므로 목록 주소에서는 목록만, 그 밖의 상품 주소에서는 상세만 보인다. 홈은 둘 다 이어 보인다. */
+export const narrowPart = (section: WorkSection, pathname: string) => section !== "products" ? undefined : pathname === "/products" ? "list" : "detail";
+/** 좁은 폭의 상품 상세 맨 위에서 상품 목록으로 돌아가는 줄. 뒤로 갈 곳이 없어도 늘 목록으로 간다. */
+export function ProductBack({ href }: { href: string }) {
+  return <Link className="product-back" href={href} scroll={false}><MenuIcon name="back" /><span>상품</span></Link>;
+}
+/** 좁은 폭에서 목록을 떠나면 새 화면의 맨 위를 보이고, 돌아오면 보던 자리로 되돌린다. 넓은 폭에서는 창이 넘어가지 않아 아무 일도 하지 않는다. */
+export function useNarrowListScroll(pathname: string) {
+  const list = pathname === "/products";
+  const shown = useRef(list);
+  const position = useRef(0);
+  useEffect(() => {
+    const remember = () => { if (shown.current) position.current = window.scrollY; };
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, []);
+  useLayoutEffect(() => {
+    if (shown.current === list) return;
+    shown.current = list;
+    window.scrollTo(0, list ? position.current : 0);
+  }, [list]);
+}

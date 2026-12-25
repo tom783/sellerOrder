@@ -1,0 +1,12 @@
+/* 글자의 왼쪽 끝을 위 메뉴의 글자에 맞춘다: 줄 안쪽 + 아이콘 + 아이콘과 글자 사이. */
+.section-menu { display: flex; flex-direction: column; gap: var(--space-tight); margin-top: var(--space-tight); }
+.section-menu a { display: flex; align-items: center; min-height: var(--size-row-nav); padding: 0 var(--space-row-inner) 0 calc(var(--space-row-inner) + var(--size-icon-md) + var(--space-row-inner)); border-radius: var(--radius-control); color: var(--color-text-secondary); }
+.section-menu a[aria-current] { background: var(--color-bg-nav-current); color: var(--color-text-brand); font-weight: var(--typography-item-strong-font-weight); }
+.section-menu a:not([aria-current]):active { background: var(--color-bg-row-pressed); }
+.section-menu a:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+.menu-panel .section-menu { gap: 0; margin-top: 0; }
+.menu-panel .section-menu a { min-height: var(--size-row-menu-panel); padding-left: calc(var(--space-row-inner) + var(--size-icon-lg) + var(--space-row-inner)); }
+@media (hover: hover) and (pointer: fine) {
+  .section-menu a:hover { text-decoration: none; }
+  .section-menu a:not([aria-current], :active):hover { background: var(--color-bg-row-hover); }
+}

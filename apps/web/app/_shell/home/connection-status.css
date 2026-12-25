@@ -1,0 +1,5 @@
+.connection-status { margin-top: var(--space-section); }
+.connection-status h2 { margin-bottom: var(--space-group-detail); }
+.connection-status ul { list-style: none; padding: 0; margin: 0 0 var(--space-box-inner); }
+.connection-status li { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.connection-status li > span:last-child { margin-left: auto; color: var(--color-text-tertiary); }

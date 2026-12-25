@@ -1,0 +1,8 @@
+.home-sales { margin-top: var(--space-group-detail); }
+.home-sales h2 { font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.home-sales > p { margin-top: var(--space-related); color: var(--color-text-tertiary); }
+.home-sales table { width: 100%; border-collapse: collapse; margin-top: var(--space-box-inner); }
+.home-sales th, .home-sales td { padding: var(--space-box-inner) var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); text-align: right; vertical-align: top; }
+.home-sales th:first-child { text-align: left; width: 40%; }
+.home-sales thead th { color: var(--color-text-tertiary); font-weight: var(--typography-label-font-weight); }
+.home-sales small { display: block; margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); line-height: var(--typography-label-line-height); font-weight: var(--typography-label-font-weight); }

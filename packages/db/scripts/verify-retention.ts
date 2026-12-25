@@ -241,12 +241,14 @@ try {
     await role("owner", a.seller, async () => assert.equal(await scalar("SELECT so_purge_record_primitive('intake',$1) value", [expired]), 0));
   });
 
+  // 줄의 공급처는 이행의 공급처와 같아야 한다(T277-206).
+  const supplier = await insert("suppliers", { seller_id: a.seller, name: "합성", kind: "supplier", contact_ref: "합성", delivery_channel: "portal_notification", send_mode: "review", confirmed_batch_count: 0, confirmation_due_rule: "합성" });
   async function orderRecord(at: string) {
     const instant = new Date(at);
     const order = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: instant });
     const item = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1,
       name_snapshot: "감귤", option_snapshot: "합성", external_status_raw: "SYNTHETIC", external_order_type: "SALE", external_observed_at: instant, gross_line_krw: null });
-    const fulfillment = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
+    const fulfillment = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: supplier, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
     await insert("order_recipients", { seller_id: a.seller, order_item_id: item, encrypted_name: Buffer.from("합성"), privacy_state: "보관" });
     await event("fulfillment_runs", fulfillment, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류", instant, 1);
     await event("fulfillment_runs", fulfillment, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", instant, 2);
@@ -359,7 +361,6 @@ try {
     await role("cleanup", a.seller, () => reject("55000", () => db.query("SELECT so_purge_pii('order_item',$1)", [target.item])));
     await db.query("ROLLBACK TO SAVEPOINT late_generation");
   });
-  const supplier = await insert("suppliers", { seller_id: a.seller, name: "합성", kind: "supplier", contact_ref: "합성", delivery_channel: "portal_notification", send_mode: "review", confirmed_batch_count: 0, confirmation_due_rule: "합성" });
   const batch = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: now, channel_snapshot: "portal_notification", mode_snapshot: "review", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
   const lines: string[] = [];
   for (const target of [oldOrder, newOrder]) lines.push(await insert("po_lines", { seller_id: a.seller, batch_id: batch, fulfillment_id: target.fulfillment, order_item_id: target.item,

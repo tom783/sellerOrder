@@ -1,2 +1,2 @@
-import { DashboardHeader } from "../_shell/dashboard-header.tsx";
-export default function HomePage() { return <DashboardHeader />; }
+import { HomeDetail } from "../_shell/home/home-detail.tsx";
+export default function HomePage() { return <HomeDetail />; }

@@ -4,7 +4,7 @@ name: 발주 요약
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
-tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.action.disabled-bg, color.action.disabled-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, space.box-inner, space.button-inner, space.row-inner, space.section, space.stack, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, size.control.text-button, size.row.fold, size.row.fold-mobile, size.row.list, size.sheet.header, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
+tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, space.box-inner, space.button-inner, space.row-inner, space.section, space.stack, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, size.control.text-button, size.row.fold, size.row.fold-mobile, size.row.list, size.sheet.header, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong]
 states: [기본, 펼침, 모두 보냄, 보낸 결과, 주문 늘어남, 보내는 중, 일부만 보냄, 확인 못 함, 확인 중, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -129,6 +129,8 @@ owner: 웹디자이너
 | 펼친 상자의 안쪽 여백, 위아래 | `space.box-inner` | 위 4px, 아래 `space.box-inner` |
 | 펼친 상자의 안쪽 여백, 좌우 | `space.group-detail` | `space.row-inner` |
 
+PC에서 이름 줄과 "빼기", "자세히"의 누르는 자리가 겹친 곳은 버튼이 받는다.
+
 "빼기" 글자는 누르는 자리의 가운데에, "자세히"와 "펼치기", "접기" 글자는 누르는 자리의 오른쪽 끝에 둔다. 펼친 상자 밖에서는 글자의 오른쪽 끝이 건수의 오른쪽 끝과 맞는다.
 
 버튼과 그 밖의 줄
@@ -150,7 +152,7 @@ owner: 웹디자이너
 - 화면 아래에 붙고 뒤는 `color.bg.scrim`으로 덮는다. 면은 `color.bg.surface`, 위쪽 모서리만 `radius.tile`
 - 폭은 화면을 가득 쓰고 `size.sheet.max-width`를 넘지 않는다. 768에서는 가운데에 온다. 높이는 내용에 맞추고 화면 높이에 `size.sheet.max-height-ratio`를 곱한 값을 넘지 않는다
 - 머리 자리의 높이는 `size.sheet.header`다. "닫기"는 폭 68px, 높이 `size.control.touch-min`이고 머리 자리의 세로 가운데에 온다. 면은 `color.action.quiet-bg`, 모서리는 `radius.control`이다
-- 아래 버튼 자리는 위에 선을 두고 안쪽 여백은 위 `space.stack`, 좌우와 아래 `space.group-detail`이다
+- 아래 버튼 자리의 위쪽 선은 버튼 자리 뒤로 내용이 더 남아 있을 때만 둔다. 안쪽 여백은 선이 있으면 선 아래 `space.stack`, 없으면 위 16px이고, 아래는 안내 글로 끝나면 `space.group-detail`, 버튼으로 끝나면 16px이다. 좌우는 `space.group-detail`이다
 - 넘치면 가운데 내용만 넘기고 머리와 버튼 자리는 제자리에 있다
 
 ## 상태
@@ -160,7 +162,7 @@ owner: 웹디자이너
 | 기본 | 보낼 발주가 있다. 구성의 여덟 자리를 순서대로 보인다 |
 | 펼침 | 발주서는 네 쪽을 두른 상자가 되고 상품 줄에 수량이 붙는다. 휴대폰의 접힌 묶음은 "펼치기"가 "접기"로 바뀌고 이름 줄은 그대로 남으며 그 아래에 발주서가 나온다. 확정 화면은 저절로 나갈 발주를 편 모양만 있다. 나머지 휴대폰 묶음과 PC의 오늘 보낸 발주를 편 모양은 아직 정하지 않음 |
 | 모두 보냄 | 제목이 COPY의 "보낼 발주를 모두 보냄"으로 바뀌고 자리와 글자는 기본과 같다. 밀린 발주, 오늘 보낼 발주, 보내기 버튼이 없어지고 저절로 나갈 발주부터 올라온다. 휴대폰은 저절로 나갈 발주를 펴 두고 나머지는 접어 둔다 |
-| 보낸 결과 | 이미 보냈거나 취소된 주문을 빼고 보냈을 때다. 보내기 버튼이 없어지므로 결과를 제목 바로 아래에 둔다. 제목과 `space.stack`, 다음 묶음과 28px 떨어진다. circle-check는 `size.icon.sm`과 `color.status.ok`, 글자는 `typography.label`과 `color.text.tertiary`, 둘 사이는 `space.related`다. 보낸 발주서는 없어지고 머리의 시각이 새로 읽은 시각으로 바뀐다. "빼기"를 누른 결과도 제목 아래에 두지만 확정 화면에 없어 모양은 아직 정하지 않음 |
+| 보낸 결과 | 이미 보냈거나 취소된 주문을 빼고 보냈을 때다. 결과를 제목 바로 아래에 둔다. 제목과 `space.stack`, 다음 묶음과 28px 떨어진다. circle-check는 `size.icon.sm`과 `color.status.ok`, 글자는 `typography.label`과 `color.text.tertiary`, 둘 사이는 `space.related`다. 보낸 발주서는 없어지고 머리의 시각이 새로 읽은 시각으로 바뀐다. "빼기"를 누른 결과도 자리와 모양이 같다. 뺀 발주서는 없어지고, 제목의 장 수와 보내기 버튼의 장 수가 줄며, 뺀 주문은 내일 이후로 옮겨 간다. 다른 발주서를 빼면 새 결과로 바뀐다. 휴대폰에서 글이 길면 두 줄로 두고 아이콘은 첫 줄에 맞춘다 |
 | 주문 늘어남 | 누른 순간 주문이 늘어 보내지 않았을 때다. 늘어난 건수와 새로 읽은 시각을 보인다. 알림은 보내기 버튼 바로 위에 두고 버튼과 `space.stack` 떨어진다. circle-alert는 `size.icon.sm`, 아이콘과 글자는 `color.status.caution-fg`, 글자는 `typography.label`이다. 버튼은 그대로 누를 수 있다 |
 | 보내는 중 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
 | 일부만 보냄 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
@@ -169,7 +171,7 @@ owner: 웹디자이너
 | 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
 | 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
 | 누름 | 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
-| 비활성 | 확정 화면에서는 쓰지 않는다. 누를 수 없는 버튼은 없앤다. 못 누르는 버튼이 필요해지면 `color.action.disabled-bg`와 `color.action.disabled-fg`(가정, 오너 확인 전) |
+| 비활성 | 확정 화면에서는 쓰지 않는다. 누를 수 없는 버튼은 없앤다. 못 누르는 버튼이 필요해지면 결정표 G의 비활성을 따른다 |
 
 ### 확인 못 함과 확인 중
 
@@ -238,10 +240,14 @@ owner: 웹디자이너
 - PC, 누른 순간 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-384
 - PC, 보냈는지 확인 중 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=851-512
 - PC, 열어 둔 요약을 다시 확인하지 못함 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-7323
+- PC, 여수를 뺀 직후 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1053-50388
+- PC, 여수를 뺀 직후의 요약 전체 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1053-50699
 - 휴대폰 390, 본문의 카드 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=896-513
 - 휴대폰 390, 아래에서 올라온 창 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-51222
 - 휴대폰 390, 두 장 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-52635
 - 휴대폰 390, 모두 보낸 뒤 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=900-1202
+- 휴대폰 390, 여수를 뺀 직후 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1058-50584
+- 휴대폰 390, 여수를 뺀 직후의 요약 전체 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1058-50895
 - 세로 태블릿 768, 창 — https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=903-139
 
 ## 잘못된 예
@@ -250,5 +256,6 @@ owner: 웹디자이너
 
 ## 바뀐 기록
 
+- 2026-12-25 "빼기"를 누른 결과와, PC에서 누르는 자리가 겹친 곳을 적음(F-043)
 - 2026-12-25 오너가 확정한 판매자 홈 v2에 맞춰 전체를 다시 씀. 이름을 "발주 요약"으로 바꾸고 보낼 발주를 장으로 셈. 사업자명 없이 나가는 발주를 알리는 줄은 없앰(F-042)
 - 2026-12-24 첫 판. 오너가 확정한 여덟 장에서 옮김(F-024)

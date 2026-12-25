@@ -1,6 +1,5 @@
 /* 색·글자·간격·모서리·선·그림자는 tokens.css의 역할 토큰만 쓴다(primitive는 직접 쓰지 않는다).
-   아래 세 폭은 지금 셸의 배치 값이다. 새 배치(size.layout.*)는 셸을 바꾸는 T277-229에서 쓴다. */
-:root { --work-menu-width: 232px; --work-list-width: 366px; --work-detail-min-width: calc(var(--layout-stack-below) - var(--work-menu-width) - var(--work-list-width)); }
+   화면 틀은 _shell/work-shell.css에, 부품의 모양은 부품과 같은 이름의 CSS 파일에 둔다. */
 * { box-sizing: border-box; }
 html { color-scheme: light; }
 body { margin: 0; background: var(--color-bg-canvas); color: var(--color-text-primary); font-family: var(--font-pretendard), var(--typography-item-font-family); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); letter-spacing: var(--typography-item-letter-spacing); word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -14,34 +13,15 @@ input { border: var(--border-width-default) solid var(--border-color-field); bor
 a { color: var(--color-text-link); text-decoration: none; text-underline-offset: 4px; }
 a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: var(--border-offset-focus); }
 /* 가장자리가 잘리는 줄과 요약 칸은 초점 선을 안쪽에 둔다. */
-.wordmark:focus-visible, .menu-link:focus-visible, .section-menu a:focus-visible, .product-index-row:focus-visible, .product-results:focus-visible, .unrelated-tasks:focus-visible, .metric-choice:focus-visible, .work-area:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+.product-index-row:focus-visible, .product-results:focus-visible, .unrelated-tasks:focus-visible, .work-area:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
 h1, h2, p { margin: 0; }
 h1 { min-width: 0; color: var(--color-text-primary); font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); margin-bottom: var(--space-group-detail); }
 h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
 .skip-link { position: fixed; inset: var(--space-related) auto auto var(--space-related); z-index: 10; transform: translateY(-200%); background: var(--color-bg-surface); padding: var(--space-box-inner); }
 .skip-link:focus { transform: translateY(0); }
-.work-shell { display: flex; width: 100%; min-width: calc(var(--work-menu-width) + var(--work-list-width) + var(--work-detail-min-width)); height: 100dvh; background: var(--color-bg-surface); }
-.work-menu-slot { position: relative; z-index: 2; flex: 0 0 var(--work-menu-width); width: var(--work-menu-width); }
-.work-menu { position: absolute; inset: 0 auto 0 0; width: var(--work-menu-width); display: flex; flex-direction: column; background: var(--color-bg-canvas); border-right: var(--border-width-default) solid var(--border-color-subtle); }
-.wordmark { display: flex; align-items: center; flex: 0 0 100px; padding: 0 var(--space-group); color: var(--color-text-brand); font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); }
-.work-menu > nav { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
-.menu-link { display: flex; align-items: center; gap: var(--space-row-inner); min-height: 52px; margin: 0 var(--space-group); padding: var(--space-related) var(--space-tight); border-radius: var(--radius-control); color: var(--color-text-secondary); white-space: nowrap; }
-.menu-link[aria-current], .section-menu a[aria-current] { background: var(--color-bg-nav-current); color: var(--color-text-brand); font-weight: var(--typography-item-strong-font-weight); }
-.menu-link:not([aria-current]):active, .section-menu a:not([aria-current]):active { background: var(--color-bg-row-pressed); }
-.menu-icon { display: block; flex: 0 0 var(--size-icon-md); width: var(--size-icon-md); height: var(--size-icon-md); background: var(--color-icon-default); mask: center / contain no-repeat; }
-.menu-link[aria-current] .menu-icon { background: var(--color-text-brand); }
-.menu-icon-wrap { position: relative; display: flex; flex: 0 0 var(--size-icon-md); }
-/* 점은 8px, 둘레의 2px는 뒤에 있는 면과 같은 색이라 아이콘과 점이 붙어 보이지 않는다. */
-.menu-badge-dot { position: absolute; top: -6px; right: -6px; box-sizing: content-box; width: 8px; height: 8px; border: 2px solid var(--color-bg-canvas); border-radius: 50%; background: currentColor; background-clip: padding-box; visibility: hidden; }
-.menu-link[aria-current] .menu-badge-dot { border-color: var(--color-bg-nav-current); }
-.settings-menu { margin-top: auto; padding: var(--space-box-inner) 0; }
-.section-menu { display: flex; flex-direction: column; margin: var(--space-related) var(--space-group) var(--space-box-inner); }
-.section-menu a { display: flex; align-items: center; min-height: var(--size-row-nav); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control); color: var(--color-text-secondary); }
-.product-index { flex: 0 0 var(--work-list-width); width: var(--work-list-width); display: flex; flex-direction: column; border-right: var(--border-width-default) solid var(--border-color-subtle); }
-.index-heading { display: flex; align-items: center; min-height: 82px; padding: var(--space-group); }
 .index-search { padding: var(--space-tight) var(--space-group) var(--space-box-inner); }
-.product-search { display: flex; width: 100%; min-width: 0; }
-.product-search input { min-width: 0; width: 100%; height: var(--size-control-button); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control) 0 0 var(--radius-control); border-right: 0; }
+.product-search { display: flex; flex-wrap: wrap; width: 100%; min-width: 0; }
+.product-search input { flex: 1; min-width: 0; width: 100%; height: var(--size-control-button); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control) 0 0 var(--radius-control); border-right: 0; }
 .product-search input::placeholder { color: var(--color-text-tertiary); opacity: 1; }
 .product-search button { flex: 0 0 auto; white-space: nowrap; border-color: var(--border-color-field); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .product-results { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -61,9 +41,6 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .product-flags { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-tight); flex-shrink: 0; }
 .urgent { color: var(--color-status-urgent-fg); font-weight: var(--typography-label-medium-font-weight); }
 .load-more { display: block; width: calc(100% - 2 * var(--space-group)); margin: var(--space-box-inner) var(--space-group); }
-.work-area { flex: 1 1 0; min-width: var(--work-detail-min-width); overflow-y: auto; padding: 0 var(--space-page) var(--space-page); }
-.work-heading { min-height: 88px; display: flex; align-items: center; border-bottom: var(--border-width-default) solid var(--border-color-subtle); color: var(--color-text-tertiary); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); margin-bottom: var(--space-group-detail); }
-.work-content { min-width: 0; }
 .product-context { color: var(--color-text-tertiary); margin-bottom: var(--space-group-detail); }
 .product-heading { display: flex; align-items: center; gap: var(--space-page); min-height: 282px; padding: var(--space-group-detail) 0; }
 .product-heading > div { min-width: 0; }
@@ -79,44 +56,18 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .revenue-detail dl > div { display: flex; justify-content: space-between; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 .revenue-detail dd { margin: 0; font-weight: var(--typography-item-strong-font-weight); }
 .read-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-box-inner); padding: var(--space-group-detail) 0; color: var(--color-text-tertiary); }
-.metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-group-detail); }
-.metric-header { min-width: 0; min-height: 168px; padding: var(--space-box-inner); border: var(--border-width-default) solid var(--border-color-subtle); border-radius: var(--radius-tile); background: var(--color-bg-band); }
-.metric-quantity { display: flex; align-items: baseline; gap: var(--space-tight); min-height: calc(var(--typography-title-line-height) + var(--space-stack)); padding-bottom: var(--space-stack); color: var(--color-text-primary); }
-.metric-value, .metric-unit { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
-.metric-label { color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: var(--typography-label-strong-letter-spacing); }
-.metric-unknown { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); }
 .as-of { margin-top: var(--space-group-detail); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
-.connection-status { margin-top: var(--space-section); }
-.connection-status h2 { margin-bottom: var(--space-group-detail); }
-.connection-status ul { list-style: none; padding: 0; margin: 0 0 var(--space-box-inner); }
-.connection-status li { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
-.connection-status li > span:last-child { margin-left: auto; color: var(--color-text-tertiary); }
-.home-heading { min-height: 112px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-group-detail); }
-.home-heading h1, .home-heading h2 { margin: 0; }
-.home-heading .as-of { margin: 0; text-align: right; }
-.work-area-home .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-row-inner); }
-.work-area-home .metric-header { container-type: inline-size; }
-.work-area-home .metric-value, .work-area-home .metric-unit { flex-shrink: 0; white-space: nowrap; }
-.work-area-home .metric-quantity-long { flex-direction: column; align-items: flex-start; gap: 0; }
-.work-area-home .metric-value-long { font-size: clamp(var(--typography-label-font-size), calc(100cqw / var(--metric-characters) * 1.4), var(--typography-title-font-size)); white-space: normal; }
-.home-product-detail { margin-top: var(--space-section); }
-.home-selection { display: flex; align-items: baseline; gap: var(--space-related); color: var(--color-text-tertiary); }
-.home-product-detail .product-heading { min-height: 0; gap: var(--space-box-inner); }
-.home-product-detail .product-photo-detail { width: 72px; height: 72px; }
-@media (max-width: 1400px) {
-  .work-area-home { padding-right: var(--space-row-inner); padding-left: var(--space-row-inner); }
-  .work-area-home .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .work-area-home .metric-header { padding: var(--space-related); }
+@media (width < 960px) {
+  .product-heading { min-height: 0; gap: var(--space-box-inner); padding: 0 0 var(--space-group-detail); }
+  .product-photo-detail { width: var(--size-photo-detail-mobile); height: var(--size-photo-detail-mobile); }
+  .product-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.home-badge { margin-left: auto; }
 .index-summary { padding: 0 var(--space-group) var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .index-summary button { width: 100%; margin-bottom: var(--space-related); }
-.product-search { flex-wrap: wrap; }
-.product-search input { flex: 1; }
 .product-search [role=alert] { flex-basis: 100%; }
 .next-dispatch { margin-top: var(--space-group-detail); }
 .next-dispatch p { margin-top: var(--space-related); }
@@ -126,46 +77,14 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .read-list ul { list-style: none; padding: 0; }
 .read-list li { padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 
-/* 요약 칸: 고른 칸만 흰 면·그림자·남색 건수로 구분한다. */
-.metric-header:has(.metric-choice) { padding: 0; }
-.metric-choice { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; height: 100%; padding: var(--space-box-inner); border: 0; border-radius: inherit; background: transparent; text-align: left; color: inherit; font-weight: inherit; }
-.work-area-home .metric-choice { padding-inline: var(--space-related); }
-.metric-choice:active { background: var(--color-bg-summary-cell-pressed); }
-.metric-choice:disabled { background: transparent; color: inherit; cursor: default; }
-.metric-selected { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
-.metric-selected .metric-choice:active { background: transparent; }
-.metric-selected .metric-quantity { color: var(--color-text-brand); }
-.metric-label, .metric-note { display: block; }
-.metric-note { margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
-.home-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-related); padding: var(--space-related) var(--space-group); background: var(--color-bg-selected); color: var(--color-text-link); }
-.home-filter-bar button { padding: 0 var(--space-related); background: transparent; border: 0; }
 .unrelated-tasks { width: 100%; text-align: left; padding: var(--space-box-inner) var(--space-group); border-width: 0 0 var(--border-width-default); border-color: var(--border-color-subtle); border-radius: 0; color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); line-height: var(--typography-label-strong-line-height); }
 .unrelated-tasks:active { background: var(--color-bg-row-pressed); }
-.home-sales, .home-task-list, .home-dispatches { margin-top: var(--space-group-detail); }
-.home-sales > p, .home-task-list > p, .home-dispatches > p { margin-top: var(--space-related); color: var(--color-text-tertiary); }
-.home-sales table { width: 100%; border-collapse: collapse; margin-top: var(--space-box-inner); }
-.home-sales th, .home-sales td { padding: var(--space-box-inner) var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); text-align: right; vertical-align: top; }
-.home-sales th:first-child { text-align: left; width: 40%; }
-.home-sales thead th { color: var(--color-text-tertiary); font-weight: var(--typography-label-font-weight); }
-.home-sales small { display: block; margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); line-height: var(--typography-label-line-height); font-weight: var(--typography-label-font-weight); }
-.home-task-list > ul, .home-dispatches > ul { list-style: none; padding: 0; }
-.home-task-list > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
-.home-task-list li p { color: var(--color-text-tertiary); }
-.home-task-list li div > p { margin-top: var(--space-related); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
-.home-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-related); }
-.home-dispatches > ul > li { padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
-.home-dispatches h3 { margin: 0; font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); }
-@media (max-width: 1288px) { .metric-choice { padding: var(--space-related) var(--space-tight); } }
-
-.home-sales h2, .home-task-list h2, .home-dispatches h2 { font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
 
 /* 가리킴 색은 마우스가 있는 기기에만. 고른 줄·지금 메뉴·고른 칸·못 누르는 칸은 바뀌지 않는다. */
 @media (hover: hover) and (pointer: fine) {
   :where(a):hover { text-decoration: underline; }
   button:where(:not(:disabled, :active)):hover { background: var(--color-action-outline-bg-hover); }
-  .primary-action:hover, .wordmark:hover, .menu-link:hover, .section-menu a:hover, .product-index-row:hover { text-decoration: none; }
+  .primary-action:hover, .product-index-row:hover { text-decoration: none; }
   .primary-action:not(:active):hover { background: var(--color-action-primary-bg-hover); }
-  .menu-link:not([aria-current], :active):hover, .section-menu a:not([aria-current], :active):hover, .product-index-row:not([aria-current], :active):hover, .unrelated-tasks:not(:active):hover { background: var(--color-bg-row-hover); }
-  .metric-choice:not(:disabled, :active):hover { background: var(--color-bg-summary-cell-hover); }
-  .metric-selected .metric-choice:not(:active):hover, .home-filter-bar button:not(:active):hover { background: transparent; }
+  .product-index-row:not([aria-current], :active):hover, .unrelated-tasks:not(:active):hover { background: var(--color-bg-row-hover); }
 }

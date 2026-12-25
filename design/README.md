@@ -15,8 +15,9 @@
 - 결정표: 확정 13 · 미정 0 · [DESIGN.md](../DESIGN.md)
 - 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
 - 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
+- 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043)
 - 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다
-- 만드는 중: 발주 시각과 쉬는 날(F-038·F-040·F-041). [휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)은 검수와 기획 대조가 끝나 오너 확인을 기다리고, PC는 그 뒤에 그린다
+- 만드는 중: 발주 시각과 쉬는 날(F-038·F-040·F-041·F-044). 오너가 [휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)의 방향은 좋다고 했고, 공휴일을 고르는 두 안을 오너에게 묻고 있다
 
 ## 파일
 
@@ -36,6 +37,7 @@
 | 요약 띠 | 블록 | 후보 | 홈 맨 위에서 할 일과 보낼 발주의 수를 보고 목록을 거를 때 | [summary-band](blocks/summary-band.md) |
 | 사업자 칸 | 블록 | 후보 | 왼쪽 메뉴 맨 위에 판매자의 사업자명을 보일 때 | [business-name](blocks/business-name.md) |
 | 발주 요약 | 블록 | 후보 | 홈에서 보낼 발주를 확인하고 한 번에 보낼 때 | [order-summary](blocks/order-summary.md) |
+| 할 일 상세 | 블록 | 후보 | 홈에서 할 일을 눌러 까닭을 보고 그 자리에서 처리할 때 | [task-detail](blocks/task-detail.md) |
 
 ## 점검
 

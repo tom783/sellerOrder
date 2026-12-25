@@ -121,12 +121,12 @@ try {
   // DF05 그대로인 것: 시스템이 닫는 PO-35·36과 "아직"의 PO-34, 이 카드가 바꾸지 않은 PO-15.
   { const system = { by: "so_handoff_event_guard", message: "보낼 상품주문이 하나도 없는 차수만 시스템이 취소" };
     for (const [name, upto] of [["PO-35", "검토대기"], ["PO-36", "전달실패"]] as [string, h.Stage][]) { const x = await make(1, { upto }); await deny(`${name} 남은 줄`, x, system, act(x, name)); await run(x, async db => { await h.release(db, x, x.items[0]!); await act(x, name)(db); }); assert.equal(await state(x), "취소됨");
-      // 배정만 남은 것은 아직 저장된다. 두 전이의 배정 0건 검사는 T277-206이 넣으며 그때 이 기대값을 바꾼다.
+      // 배정만 남은 것도 거부한다(T277-206). 넘긴 뒤에는 닫힌다.
       for (const kind of ["제외한 주문", "끝난 줄"]) { const z = await make(1, { upto, bare: true, prepare: async a => { if (kind === "제외한 주문") await exclude(root, a, a.items[0]!); } }), k = z.items[0]!; if (kind === "끝난 줄") await run(z, db => db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [k.line]));
-        await run(z, act(z, name)); assert.deepEqual([await state(z), await left(z)], ["취소됨", { lines: 0, assigned: 1 }], `${name} ${kind}의 배정만 남음`);
-        await run(z, async db => { const next = await h.another(db, z, z.supplier, 9); await h.release(db, z, k); await h.assign(db, z, k, next, z.supplier); }); assert.deepEqual(await left(z), { lines: 0, assigned: 0 }, `${name} ${kind}을 옮겨 나감`); } }
+        await deny(`${name} ${kind}의 배정만 남음`, z, assignLeft, act(z, name)); assert.deepEqual([await state(z), await left(z)], [upto, { lines: 0, assigned: 1 }], `${name} ${kind} 거부 뒤`);
+        await run(z, async db => { const next = await h.another(db, z, z.supplier, 9); await h.release(db, z, k); await h.assign(db, z, k, next, z.supplier); await act(z, name)(db); }); assert.deepEqual([await state(z), await left(z)], ["취소됨", { lines: 0, assigned: 0 }], `${name} ${kind}을 옮기고 닫음`); } }
     const y = await make(1, { upto: "차수열림" }); await run(y, act(y, "PO-01")); await run(y, act(y, "PO-15")); assert.deepEqual(await left(y), { lines: 1, assigned: 1 }, "PO-15는 이 규칙의 대상이 아님"); await run(y, db => h.carry(db, y)); assert.deepEqual(await left(y), { lines: 0, assigned: 0 }, "취소된 차수에서 나가기는 됨"); }
-  ok("DF05 PO-34·35·36의 거부와 앞 정리, 배정만 남은 PO-35·36의 저장, PO-15, 취소된 차수에서 옮겨 나가기는 그대로");
+  ok("DF05 PO-34·35·36의 거부와 앞 정리, 배정만 남은 PO-35·36의 거부, PO-15, 취소된 차수에서 옮겨 나가기는 그대로");
 
   // DF06 ⑧ 다시 보내기의 업무 키는 고정한 send_idempotency_key와 전송중이 된 version으로 만든다.
   { const x = await make(1, { channel: "trade_link", mode: "automatic", upto: "전송중" }), versions: string[] = [];

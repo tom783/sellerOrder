@@ -1,0 +1,2 @@
+.home-as-of { margin: 0; text-align: right; }
+.work-area-home .work-content > .home-as-of + * { margin-top: var(--space-box-inner); }

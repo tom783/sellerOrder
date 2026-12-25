@@ -24,6 +24,17 @@ export async function move(db: pg.Client, seller: string | null, name: string, k
   const row = await one(db, `UPDATE ${table} SET ${column}=$2,version=version+1${set.map(([k], i) => `,${k}=$${i + 3}`).join("")} WHERE id=$1 RETURNING version`, [key, rule.to_state, ...set.map(s => s[1])]); assert(row, `${name}: 행 없음`);
   return insert(db, "state_events", { id: x.eventId ?? id(), seller_id: seller, domain: rule.domain, [fk]: key, transition_id: rule.transition_id, from_state: rule.from_state, to_state: rule.to_state, actor_type: x.owner ? "owner" : "system", actor_id: x.owner ?? null, occurred_at: at, policy_revision: "T277-157", correlation_id: id(), aggregate_version: row.version, ...x.event });
 }
+/** 옮긴 기록의 한쪽: 공급처와(상품 연결을 바꿨으면) 상품·옵션의 ID와 지금 이름. */
+export const side = async (db: pg.Client, supplier: string | null, option?: string) => ({ supplier_id: supplier, supplier_name: supplier ? (await one(db, "SELECT name FROM suppliers WHERE id=$1", [supplier]))?.name ?? "없음" : null,
+  ...(option ? await one(db, "SELECT p.id product_id,p.name product_name,o.id option_id,o.name option_name FROM sale_options o JOIN products p ON p.id=o.product_id WHERE o.id=$1", [option]) : {}) });
+/** 보내지 않은 주문의 공급처나 상품 연결을 바꾸고 옮긴 기록(TRN-ORD-46·47)을 남긴다. option을 주면 상품 연결 변경이다. */
+export async function switched(db: pg.Client, a: { seller: string | null; user: string }, run: string, to: string | null, o: { option?: string; event?: Row } = {}) {
+  const f = await one(db, "SELECT f.state,f.supplier_id s,f.order_item_id item,i.sale_option_id opt FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id WHERE f.id=$1", [run]);
+  // 옛 판(upgrade 시험)에는 옮긴 기록이 없다. 그때처럼 공급처만 바꾼다.
+  if (!await one(db, "SELECT 1 FROM so_transition_rules() WHERE transition_id='TRN-ORD-46'")) return void await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [run, to]);
+  const snap = { from: await side(db, f.s, o.option && f.opt), to: await side(db, to, o.option) }; if (o.option) await db.query("UPDATE order_items SET sale_option_id=$2 WHERE id=$1", [f.item, o.option]);
+  return move(db, a.seller, f.state === "발주보류" ? "ORD-47" : "ORD-46", run, { owner: a.user, set: { supplier_id: to }, event: { reason_code: o.option ? "mapping_changed" : "supplier_changed", switch_snapshot: snap, ...o.event } });
+}
 /** 앱 역할의 한 transaction. 오류면 되돌리고 던진다. */
 export async function tx<R>(db: pg.Client, a: { seller: string | null; user: string }, run: () => Promise<R>, isolation = "READ COMMITTED") {
   await db.query(`BEGIN ISOLATION LEVEL ${isolation}`);

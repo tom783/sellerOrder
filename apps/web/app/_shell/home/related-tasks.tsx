@@ -1,0 +1,61 @@
+"use client";
+import "./related-tasks.css";
+import Link from "next/link";
+import { useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { ReadFailure } from "../api.ts";
+import { homeFilters, homeTaskPageSchema, sameHomeSnapshot } from "../home-api.ts";
+import { workHref } from "../navigation.ts";
+import { observationLabel } from "../read-format.tsx";
+import { ReadStatus } from "../read-status.tsx";
+import { usePagedRead } from "../use-paged-read.ts";
+import { useWorkData } from "../work-data.tsx";
+import { useHomeFilter } from "./filter-state.ts";
+import { useHomeSelection } from "./selection-state.tsx";
+import { useHomeTaskCheck } from "./task-check.tsx";
+
+/** DEC-045: 화면의 종류 이름은 "연결"이다. API와 DB의 값은 그대로 두고 보일 때만 바꾼다. */
+const categoryLabel = (category: string) => category === "연결·실행기" ? "연결" : category;
+/** 고른 칸이나 상품과 무관한 할 일의 전체 목록. */
+export function RelatedTasks() {
+  const { home, setConnectionSnapshot } = useWorkData();
+  const { homeFilter } = useHomeFilter();
+  const { unrelated, clearUnrelated } = useHomeSelection();
+  const { reportTasks } = useHomeTaskCheck();
+  const homeTaskScope = unrelated ? "unrelated" : "all";
+  const search = useSearchParams();
+  const filter = homeFilter === "urgent" ? "urgent" : homeFilter === "remaining_todos" ? "remaining_todos" : "all";
+  const query = new URLSearchParams({ scope: homeTaskScope });
+  if (filter !== "all") query.set("filter", filter);
+  if (home.state.status === "ready") query.set("homeSnapshot", home.state.data.snapshot);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.retry);
+  const checked = read.state.status === "ready" ? read.state.data : null;
+  useEffect(() => { if (checked) reportTasks(checked.snapshot, checked.items.some(row => row.unsupported)); }, [checked, reportTasks]);
+  const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)?.label ?? "전체 할 일";
+  if (read.state.status !== "ready") return <section className="home-task-list"><h2>{label}</h2><ReadStatus label={label} error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
+  const data = read.state.data;
+  const expected = home.state.status === "ready" ? homeTaskScope === "unrelated" ? filter === "urgent" ? home.state.data.unrelatedUrgent : home.state.data.unrelatedRemaining : filter === "urgent" ? home.state.data.urgent : home.state.data.remainingTodos : undefined;
+  const allValue = home.state.status === "ready" && filter === "all" ? (homeTaskScope === "unrelated" ? [home.state.data.unrelatedUrgent, home.state.data.unrelatedRemaining] : [home.state.data.urgent, home.state.data.remainingTodos]) : null;
+  const sameTotal = allValue ? allValue.some(value => value.value === null) ? data.total.state === "uncollected" : data.total.value === allValue[0]!.value! + allValue[1]!.value! : JSON.stringify(data.total) === JSON.stringify(expected);
+  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== filter || data.scope !== homeTaskScope || data.category !== null || !sameTotal) return <ReadStatus label={label} error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
+  const supported = data.items.filter(row => !row.unsupported);
+  const incomplete = data.coverage !== "complete" || supported.length !== data.items.length;
+  const href = (row: typeof supported[number]) => {
+    if (row.target.kind === "connection") return workHref("/settings/connections", new URLSearchParams(search), null);
+    if (row.target.kind === "device") return workHref("/settings/devices", new URLSearchParams(search), null);
+    if (row.relation === "unlinked_sale") return workHref("/products/mapping", new URLSearchParams(search), null);
+    if (row.products[0]) return workHref("/", new URLSearchParams(search), row.products[0].productId);
+    return workHref(row.category === "클레임" ? "/sales/claims" : row.category === "송장" ? "/sales/orders" : "/sales/exceptions", new URLSearchParams(search), null);
+  };
+  return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2>
+    {homeTaskScope === "unrelated" && <button type="button" onClick={clearUnrelated}>전체 할 일 보기</button>}</div>
+    {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
+    {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
+    <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : "상품과 무관한 할 일"}</strong>
+      <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
+      <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale") setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>
+    {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</button>}
+    {read.notice && <p role="status">{read.notice}</p>}
+    {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}
+  </section>;
+}

@@ -6,7 +6,7 @@ import addFormats from "ajv-formats";
 import { tokenCss } from "../../../../scripts/web-tokens.ts";
 import { dashboard, productPage, legacyDashboard, legacyProductPage, r138ProductExceptions } from "../../../../tests/e2e/fixtures.ts";
 import { headerMetrics, projectDashboard, projectProductPage, normalizeSearch, sameProductSnapshot } from "./api.ts";
-import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "./navigation.ts";
+import { indexQuery, menuPages, productWorkHref, sectionPages, workHref, workMenus, workRoute } from "./navigation.ts";
 
 const root = new URL("../../../../", import.meta.url);
 describe("승인 토큰과 읽기 계약", () => {
@@ -71,7 +71,9 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(used.filter(({ name }) => !defined.has(name))).toEqual([]);
     expect(used.filter(({ path, name }) => name.startsWith("--primitive-") && path !== "apps/web/app/tokens.css")).toEqual([]);
     // 색 값은 토큰으로만 쓴다.
-    expect([...text.get("apps/web/app/globals.css")!.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/gi)].map(match => match[0])).toEqual([]);
+    const styles = files.filter(path => path.endsWith(".css") && path !== "apps/web/app/tokens.css");
+    expect(styles).toContain("apps/web/app/_shell/work-shell.css");
+    expect(styles.flatMap(path => [...text.get(path)!.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/gi)].map(match => `${path} ${match[0]}`))).toEqual([]);
   });
   it("$root와 자식 글자 토큰의 별칭을 부모 변수 이름과 함께 출력한다", () => {
     const font = { $type: "fontFamily", $value: ["Pretendard", "sans-serif"] };
@@ -103,6 +105,28 @@ describe("승인 토큰과 읽기 계약", () => {
     const css = tokenCss({ layout: { "menu-collapse-below": { $type: "dimension", $value: { value: 1200, unit: "px" } } } });
     expect(css).toContain("--layout-menu-collapse-below: 1200px;");
     expect(css).not.toMatch(/@import|@media|\.work-/);
+  });
+  it("화면 CSS의 전환 폭은 토큰 값과 같고 다른 폭을 쓰지 않는다", () => {
+    const values = resolved(read("apps/web/app/tokens.css"));
+    const allowed = [values.get("--layout-menu-collapse-below"), values.get("--layout-stack-below")];
+    const files = readdirSync(new URL("apps/web/app/", root), { recursive: true, encoding: "utf8" }).filter(path => path.endsWith(".css"));
+    const queries = files.flatMap(path => [...read(`apps/web/app/${path}`).matchAll(/@media\s*([^{]*\b(?:width|height)\b[^{]*)\{/g)].map(match => ({ path, query: match[1]!.trim() })));
+    expect(queries.length).toBeGreaterThan(5);
+    expect(queries.filter(({ query }) => !allowed.some(width => query === `(width < ${width})`))).toEqual([]);
+    expect(new Set(queries.map(({ query }) => query)).size).toBe(2);
+  });
+  it("px로 묶은 줄 높이·안쪽 그림자·값 없는 토큰은 만들지 않고 멈춘다", () => {
+    const px = (value: number) => ({ value, unit: "px" });
+    const title = (lineHeight: unknown) => ({ title: { $type: "typography", $value: { fontSize: px(20), lineHeight } } });
+    expect(tokenCss(title(1.4))).toContain("--title-line-height: 28px;");
+    expect(() => tokenCss(title(px(28)))).toThrow("줄 높이는 글자 크기에 곱하는 수");
+    expect(() => tokenCss({ line: { $type: "dimension", $value: px(28) }, ...title("{line}") })).toThrow("줄 높이는 글자 크기에 곱하는 수");
+    const shadow = { offsetX: px(0), offsetY: px(2), blur: px(6), spread: px(0), color: "#142438" };
+    expect(tokenCss({ raised: { $type: "shadow", $value: shadow } })).toContain("--raised: 0px 2px 6px 0px #142438;");
+    expect(() => tokenCss({ raised: { $type: "shadow", $value: { ...shadow, inset: true } } })).toThrow("안쪽 그림자(inset)");
+    expect(() => tokenCss({ raised: { $type: "shadow", $value: [shadow, { ...shadow, inset: true }] } })).toThrow("안쪽 그림자(inset)");
+    expect(() => tokenCss({ size: { row: { $type: "dimension", $description: "값을 빠뜨림" } } })).toThrow("토큰 값 없음: size.row");
+    expect(() => tokenCss({ size: { row: {} } })).toThrow("토큰 값 없음: size.row");
   });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));
@@ -141,6 +165,14 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(indexQuery(query).get("sort")).toBe("work_priority");
     expect(indexQuery(query).has("q")).toBe(false);
     expect(indexQuery(query).get("from")).toBe("2026-12-01");
+  });
+  it("메뉴는 화면이 있는 네 줄만 확정 순서로 보이고 옛 하위 화면은 주문·발주 아래에 둔다", () => {
+    expect(workMenus.map(menu => menu.label)).toEqual(["홈", "상품", "주문·발주", "설정"]);
+    expect(menuPages("sales").map(page => page.label)).toEqual(["주문함", "발주 차수", "클레임", "예외함", "주문 입력"]);
+    // DEC-045: 1단계 메뉴에 두지 않지만 주소는 설정 화면으로 열린다.
+    expect(menuPages("settings").map(page => page.label)).toEqual(["판매처 연결", "수집 일정"]);
+    for (const path of ["/settings/devices", "/settings/ai"]) expect(workRoute(path).section).toBe("settings");
+    expect(workRoute("/search").section).toBe("home");
   });
   it("상품 관리 경로와 상세 ID를 구분하고 상품별 바로가기에 실제 필터를 붙인다", () => {
     for (const page of sectionPages.products) expect(workRoute(page.href).productId).toBeNull();
