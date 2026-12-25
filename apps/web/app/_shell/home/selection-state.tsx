@@ -13,19 +13,19 @@ export type AutoSelection = { kind: "product"; productId: string; row: string } 
 type Place = { home: boolean; homeFilter: string | null };
 /** 주소만으로는 어느 줄인지 정해지지 않을 때(줄을 적지 않았거나 그 줄이 없어짐) 목록이 고른 줄. asked는 그때 고른 것이라 다른 것을 고르면 쓰지 않는다. */
 type SettledRow = { asked: string; row: string };
-type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 확인해 보니 없어진 할 일. 저절로 다시 고르지 않는다. */ gone: string | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean };
-const SelectionContext = createContext<{ state: State; setUnrelated: (value: boolean) => void; suggest: (choice: AutoSelection) => void; forget: (key: string) => void; setSettledRow: (value: SettledRow) => void; setExpanded: (value: boolean) => void } | null>(null);
+type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 확인해 보니 없어진 할 일과 그때의 기준. 같은 기준에서는 저절로 다시 고르지 않고, 새로 확인한 목록에 다시 있으면 고른다. */ gone: { key: string; snapshot: string } | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean };
+const SelectionContext = createContext<{ state: State; setUnrelated: (value: boolean) => void; suggest: (choice: AutoSelection, snapshot: string | null) => void; forget: (key: string, snapshot: string) => void; setSettledRow: (value: SettledRow) => void; setExpanded: (value: boolean) => void } | null>(null);
 /** 주소에 두지 않는 선택: "상품과 무관한 할 일"과 저절로 고른 것. 고른 칸이 바뀌거나 홈을 떠나면 풀린다. */
 export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const home = usePathname() === "/", { homeFilter } = useHomeFilter();
   const [state, setState] = useState<State>({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: false });
   if (state.home !== home || state.homeFilter !== homeFilter) setState({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: home && state.expanded });
   const setUnrelated = useCallback((unrelated: boolean) => setState(value => ({ ...value, unrelated })), []);
-  const suggest = useCallback((choice: AutoSelection) => setState(value => {
-    const auto: AutoSelection = choice.kind === "task" && choice.key === value.gone ? { kind: "nothing" } : choice;
+  const suggest = useCallback((choice: AutoSelection, snapshot: string | null) => setState(value => {
+    const auto: AutoSelection = choice.kind === "task" && choice.key === value.gone?.key && snapshot === value.gone.snapshot ? { kind: "nothing" } : choice;
     return value.auto && ["product", "batch", "task", "unrelated", auto.kind].includes(value.auto.kind) ? value : { ...value, auto };
   }), []);
-  const forget = useCallback((key: string) => setState(value => ({ ...value, gone: key, auto: value.auto?.kind === "task" && value.auto.key === key ? null : value.auto })), []);
+  const forget = useCallback((key: string, snapshot: string) => setState(value => ({ ...value, gone: { key, snapshot }, auto: value.auto?.kind === "task" && value.auto.key === key ? null : value.auto })), []);
   const setSettledRow = useCallback((settledRow: SettledRow) => setState(value => ({ ...value, settledRow })), []);
   const setExpanded = useCallback((expanded: boolean) => setState(value => ({ ...value, expanded })), []);
   return <SelectionContext.Provider value={{ state, setUnrelated, suggest, forget, setSettledRow, setExpanded }}>{children}</SelectionContext.Provider>;
@@ -63,7 +63,7 @@ export function useHomeSelection() {
     /** 고른 칸에서 아직 저절로 고른 적이 없거나 고른 것이 없어졌다. */
     undecided: state.auto === null,
     /** 고른 할 일이 없어졌으면 고르지 않은 것으로 되돌린다. 상세가 옆에 있으면 목록이 다시 첫 줄을 연다. */
-    dropTask: useCallback((key: string) => { forget(key); if (task === key) close(); }, [forget, task, close]),
+    dropTask: useCallback((key: string, snapshot: string) => { forget(key, snapshot); if (task === key) close(); }, [forget, task, close]),
     suggest, expanded: state.expanded, setExpanded: context.setExpanded,
     selectUnrelated: () => { setUnrelated(true); if (picked) close(); },
     clearUnrelated: () => setUnrelated(false),

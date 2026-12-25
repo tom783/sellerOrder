@@ -76,16 +76,16 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
   const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstTask = target?.in === "task" ? target.key : null, firstKey = first ? rowKey(first) : null;
-  const settled = Boolean(live) || old || failed, any = rows.length > 0;
+  const settled = Boolean(live) || old || failed, any = rows.length > 0, snapshot = live?.snapshot ?? null;
   // 검색 결과가 없는 것은 할 일이 없는 것이 아니다. 할 일이 정말 0건인 날에만 판매 현황을 보인다(R393).
   const searching = Boolean(query) && !(summary?.urgent.value === 0 && summary.remainingTodos.value === 0);
   useEffect(() => {
     if (!settled) return;
-    if (firstProduct !== null) suggest({ kind: "product", productId: firstProduct, row: firstKey! });
-    else if (firstBatch !== null) suggest({ kind: "batch", batchId: firstBatch, row: firstKey! });
-    else if (firstTask !== null) suggest({ kind: "task", key: firstTask });
-    else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && (any || searching) ? "nothing" : "empty" });
-  }, [settled, undecided, firstProduct, firstBatch, firstTask, firstKey, old, failed, unrelated, any, searching, suggest]);
+    if (firstProduct !== null) suggest({ kind: "product", productId: firstProduct, row: firstKey! }, snapshot);
+    else if (firstBatch !== null) suggest({ kind: "batch", batchId: firstBatch, row: firstKey! }, snapshot);
+    else if (firstTask !== null) suggest({ kind: "task", key: firstTask }, snapshot);
+    else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && (any || searching) ? "nothing" : "empty" }, snapshot);
+  }, [settled, snapshot, undecided, firstProduct, firstBatch, firstTask, firstKey, old, failed, unrelated, any, searching, suggest]);
 
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);

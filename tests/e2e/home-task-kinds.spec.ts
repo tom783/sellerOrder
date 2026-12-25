@@ -73,6 +73,17 @@ test("취소의 상태나 공급처의 답을 모르면 글을 고르지 않고 
   }
 });
 
+for (const [name, task, others] of [["직접 보내는 주문", cancelSelfShipKept, []], ["발주하기 전인 주문", cancelBeforeOrder, ["판매자확인필요"]], ["공급처가 멈춘 주문", cancelStopped, ["판매자확인필요"]]] as const) {
+  test(`${name}의 취소는 판매처에서 처리할 수 있는 상태가 아니면 승인할 수 있다고 하지 않고 서버의 까닭을 보인다`, async ({ page }) => {
+    const live = await kindApi(page, { tasks: [task] }), server = "판매처의 취소 상태를 확인해 주세요.";
+    await page.goto(home); await expect(reason(page)).toContainText("판매처에서 취소를 승인할 수 있어요");
+    for (const claimState of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", ...others]) {
+      live.tasks = [{ ...task, reason: server, detail: { ...task.detail, claimState } }];
+      await page.goto(home); await expect(reason(page), String(claimState)).toHaveText(server);
+    }
+  });
+}
+
 test("미가입 공급처에 전하지 않은 채 기한이 지나도 전하기 전과 같은 글이고, 읽지 못한 문구를 없다고 하지 않는다", async ({ page }) => {
   // 계약의 문구 읽기는 판매자전달대기에만 답한다(409).
   await kindApi(page, { tasks: [cancelUndeliveredLate], product: named(cancelUndeliveredLate), message: null });
@@ -214,7 +225,7 @@ test("상품과 무관한 할 일을 다 확인하지 못했으면 읽은 줄은
   await openUnrelated(page);
   await expect(unrelated(page).getByRole("heading")).toHaveText("상품과 무관한 할 일");
   await expect(unrelated(page).locator("li")).toHaveCount(1);
-  await expect(unrelated(page).getByRole("status")).toContainText("할 일을 다 확인하지 못했어요.");
+  await expect(unrelated(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요 다시 확인하기");
   live.unrelatedCoverage = "complete";
   await unrelated(page).getByRole("button", { name: "다시 확인하기" }).click();
   await expect(unrelated(page).getByRole("heading")).toHaveText("상품과 무관한 할 일 1건");

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { shownName } from "../home-api.ts";
+import { useWorkData } from "../work-data.tsx";
 import { DispatchTimeMissing, dispatchTimeMissingHead } from "./dispatch-time-missing.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { tasksOfKey, useShownTasks } from "./product-tasks.ts";
@@ -16,7 +17,7 @@ import { focusList, useRecheck } from "./use-recheck.tsx";
 const noProduct = { status: "failed" } as const;
 /** 상품으로 찾을 수 없는 할 일의 상세(R393): 발주 시각이 없어 기다리는 주문과, 상품과 연결되지 않은 주문의 취소·반품. */
 export function TaskPanel({ taskKey }: { taskKey: string }) {
-  const { homeFilter } = useHomeFilter(), { rowSettled, dropTask } = useHomeSelection(), now = useNow();
+  const { homeFilter } = useHomeFilter(), { rowSettled, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey), { check, failed, fresh, round } = shown;
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
   // 줄의 값이 없는 공급처의 할 일은 주문 수를 말할 수 없고, 이 화면이 모르는 종류가 있으면 그것이 고른 일일 수 있다.
@@ -24,12 +25,12 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   const complete = check !== null && check.complete && (tasks.length > 0 || !found.length && !check.items.some(task => task.newer));
   const { panel, notice } = useRecheck(shown, now, complete);
   // 고른 일이 끝나 없어졌으면 고르지 않은 것으로 되돌린다. 보던 자리에 있던 초점은 목록에 둔다.
-  const gone = fresh && complete && !tasks.length, seen = useRef(false);
+  const gone = fresh && complete && !tasks.length && home.state.status === "ready" ? home.state.data.snapshot : null, seen = useRef(false);
   useEffect(() => { if (tasks.length) seen.current = true; }, [tasks.length]);
   useEffect(() => {
-    if (!gone) return;
+    if (gone === null) return;
     if (seen.current && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) focusList();
-    dropTask(taskKey);
+    dropTask(taskKey, gone);
   }, [gone, taskKey, dropTask, panel]);
 
   const single = tasks.length === 1, view = single && !supplier ? taskKindView(tasks[0]!) : null;

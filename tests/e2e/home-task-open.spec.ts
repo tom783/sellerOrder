@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cancelRow, deadlineRow, listApi, tasks, unlinkedSaleRow } from "./task-list-data.ts";
+import { cancelRow, deadlineRow, listApi, rowsPage, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 import { timeMissing, timeMissingRow, timeMissingSupplier, unlinkedCancel, unlinkedClaimRow, unlinkedReturn } from "./task-kind-data.ts";
 
 /** 상품으로 찾을 수 없는 두 줄을 홈 안에서 연다(R393): 발주 시각이 없어 기다리는 주문과, 상품과 연결되지 않은 주문의 취소·반품. */
@@ -139,6 +139,33 @@ test.describe("고른 건이 없어짐", () => {
     expect(live.asked.tasks).toBeLessThanOrEqual(2); await expect(detail(page)).toHaveCount(0);
   });
 
+  for (const [name, line, found, check] of [["공급처의 일", timeMissingRow, timeMissing, supplierOpen], ["취소 건", unlinkedClaimRow, unlinkedCancel, claimOpen]] as const) test(`없어진 ${name}이 다음 확인에 다시 생기면 PC에서 다시 연다`, async ({ page }) => {
+    const live = await listApi(page, { items: [line], tasks: [found], unrelated: [0, 0], unknownRow: true }); await page.goto("/"); await check(page);
+    Object.assign(live, { items: [], tasks: [], snapshot: "snapshot-gone" }); await recheck(page).click(); await expect(rows(page)).toHaveCount(0); await expect(detail(page)).toHaveCount(0);
+    Object.assign(live, { items: [line], tasks: [found], snapshot: "snapshot-again" }); await recheck(page).click(); await expect(rows(page)).toHaveCount(1); await check(page); expect(task(page)).toBeNull();
+  });
+
+  test("어긋난 응답으로 열지 못한 건은 같은 기준에서는 다시 확인해도 열지 않고, 새 기준에서 맞으면 연다", async ({ page }) => {
+    const live = await listApi(page, { items: [timeMissingRow], tasks: [], unrelated: [0, 0], unknownRow: true }); await page.goto("/");
+    await expect(rows(page)).toHaveCount(1); await page.waitForLoadState("networkidle"); await expect(detail(page)).toHaveCount(0); const asked = live.asked.tasks, read = live.asked.summary;
+    await recheck(page).click(); await expect.poll(() => live.asked.summary).toBe(read + 1); await page.waitForLoadState("networkidle"); await page.waitForTimeout(300);
+    expect(live.asked.tasks).toBe(asked); await expect(detail(page)).toHaveCount(0);
+    Object.assign(live, { tasks: [timeMissing], snapshot: "snapshot-again" }); await recheck(page).click(); await supplierOpen(page);
+  });
+
+  test("목록 줄의 값을 찾지 못한 공급처의 일은 없어졌다고 보지 않고 다시 확인하게 한다", async ({ page }) => {
+    const live = await listApi(page, { ...all, items: [cancelRow] }); await page.goto("/?task=supplier:supplier-6");
+    await expect(detail(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await expect(detail(page).locator(".task-reason")).toHaveCount(0); expect(task(page)).toBe("supplier:supplier-6");
+    live.items = [cancelRow, timeMissingRow]; await recheck(page, detail(page)).click(); await supplierOpen(page);
+  });
+
+  for (const [name, key, line, found, check] of [["공급처의 일", "supplier:supplier-6", timeMissingRow, timeMissing, supplierOpen], ["취소 건", null, unlinkedClaimRow, unlinkedCancel, claimOpen]] as const) test(`모르는 종류의 할 일이 있으면 고른 ${name}이 보이지 않아도 없어졌다고 보지 않는다`, async ({ page }) => {
+    const live = await listApi(page, { items: [line, cancelRow], tasks: [found, tasks.soldOut(3)] }); await page.goto("/"); await row(page, line.displayName).click(); await check(page);
+    const url = page.url(); if (key) expect(task(page)).toBe(key);
+    Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3), { ...found, taskKind: "brand_new_kind", relation: "brand_new_relation" }] }); await page.goto(url);
+    await expect(detail(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await page.waitForLoadState("networkidle"); expect(page.url()).toBe(url);
+  });
+
   test("다 확인하지 못했거나 읽지 못했으면 없어졌다고 보지 않고 다시 확인하게 하며, 다시 확인하면 열린다", async ({ page }) => {
     const live = await listApi(page, { ...all }); let mode: "partial" | "failed" | "ok" = "partial";
     await page.route("**/v1/home/tasks?*", async route => {
@@ -150,6 +177,26 @@ test.describe("고른 건이 없어짐", () => {
       mode = next; await page.goto("/?task=supplier:supplier-6"); await expect(detail(page).getByRole("status")).toHaveText(text); expect(task(page)).toBe("supplier:supplier-6");
       mode = "ok"; await recheck(page, detail(page)).press("Enter"); await supplierOpen(page); await expect(title(page)).toBeFocused();
     }
+  });
+});
+
+test.describe("공급처의 줄을 찾아 읽기", () => {
+  test("목록의 둘째 쪽에만 있는 공급처의 줄도 찾아 연다", async ({ page }) => {
+    const live = await listApi(page, { ...all, items: [cancelRow, timeMissingRow] });
+    await page.route("**/v1/home/tasks?*", route => { const params = new URL(route.request().url()).searchParams; if (params.get("view") !== "rows") return route.fallback();
+      const next = params.get("cursor") === "rows-2", whole = rowsPage(live, params); return route.fulfill({ json: { ...whole, items: whole.items.slice(next ? 1 : 0, next ? 2 : 1), hasMore: !next, nextCursor: next ? null : "rows-2" } }); });
+    await page.goto("/?task=supplier:supplier-6"); await expect(title(page)).toHaveText("강원예시식품"); await expect(detail(page).locator(".task-reason")).toHaveText("발주 시각이 없어 주문 17건이 기다려요");
+    await expect(rows(page)).toHaveCount(1); await expect(row(page, "강원예시식품")).toHaveCount(0); await expect(detail(page).getByRole("status")).toHaveCount(0);
+  });
+
+  test("다른 것을 고르면 그 공급처의 줄을 읽을 때까지 확인하고 있다고 하고, 앞에 고른 공급처의 값을 쓰지 않는다", async ({ page }) => {
+    const target = { ...timeMissing.target!, id: "supplier-7" }, second = { ...timeMissing, id: "time-missing-2", target };
+    const secondRow = { ...timeMissingRow, id: "row-time-missing-2", taskId: second.id, target, displayName: "제주예시수산", supplierTask: { ...timeMissingSupplier, supplierId: target.id, supplierName: "제주예시수산", orderCount: 4 } };
+    const live = await listApi(page, { items: [cancelRow, timeMissingRow, secondRow], tasks: [tasks.soldOut(3), timeMissing, second] }); await page.goto("/"); await expect(title(page)).toHaveText(/해남 꿀고구마/);
+    const held = async (name: string) => { let release = () => {}; live.hold = new Promise<void>(resolve => { release = resolve; }); await row(page, name).click(); await expect(page).toHaveURL(/task=supplier/);
+      await expect(detail(page).getByText("할 일을 확인하고 있어요", { exact: true })).toBeVisible(); await expect(title(page)).toHaveCount(0); await expect(recheck(page, detail(page))).toHaveCount(0); live.hold = undefined; release(); };
+    await held("강원예시식품"); await supplierOpen(page);
+    await held("제주예시수산"); await expect(title(page)).toHaveText("제주예시수산"); await expect(detail(page).locator(".task-reason")).toHaveText("발주 시각이 없어 주문 4건이 기다려요");
   });
 });
 
@@ -166,6 +213,16 @@ test.describe("키보드와 초점", () => {
     let failed = true; await page.route("**/v1/home/summary", route => failed ? route.fulfill({ status: 503, json: { type: "about:blank", title: "잠시 뒤 다시", code: "TEMPORARILY_UNAVAILABLE", status: 503, retryable: true, traceId: "synthetic" } }) : route.fallback());
     await page.reload(); await expect(recheck(page, detail(page))).toBeVisible(); failed = false; live.items = [cancelRow]; live.tasks = [tasks.soldOut(3)];
     await recheck(page, detail(page)).press("Enter"); await expect(title(page)).toHaveText(/해남 꿀고구마/); await expect(page.locator(".task-results")).toBeFocused();
+  });
+
+  test("상세의 버튼에 초점이 있는 채 그 건이 없어지면 초점을 목록으로 옮기고, 다른 곳에 있던 초점은 두고 간다", async ({ page }) => {
+    for (const inside of [true, false]) {
+      const live = await listApi(page, { ...all, items: [timeMissingRow, cancelRow], unknownRow: true }); await page.goto("/"); await row(page, "강원예시식품").click(); await supplierOpen(page);
+      const from = inside ? detail(page).getByRole("button", { name: "나머지 상품 2개 보기", exact: true }) : search(page); await from.focus();
+      // 누르면 초점이 버튼으로 옮겨 가므로, 다른 곳에서 시작된 다시 확인처럼 초점을 그대로 두고 부른다.
+      Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3)], unknownRow: false }); await recheck(page).evaluate((button: HTMLElement) => button.click());
+      await expect(title(page)).toHaveText(/해남 꿀고구마/); await expect(inside ? page.locator(".task-results") : search(page)).toBeFocused();
+    }
   });
 });
 
