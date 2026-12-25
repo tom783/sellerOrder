@@ -8,6 +8,8 @@ export type ProductFact = {
   id: string; name: string; revision: number; createdAt: string; lastCheckedAt: string | null;
   optionCount: number; channels: string[]; supplierId: string | null; scheduleTimes: string[];
   todoCount: number; urgentCount: number; workRevenue?: S["Revenue"];
+  /** 지금 이 상품을 파는 판매처. null은 확인하지 못함이고 빈 목록은 확인된 없음이다. */
+  sellingSources?: S["HomeSalesChannel"][] | null;
 };
 export function safeInteger(value: number | string | bigint): number {
   const result = Number(value);
