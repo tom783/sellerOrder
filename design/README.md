@@ -15,9 +15,22 @@
 - 결정표: 확정 13 · 미정 0 · [DESIGN.md](../DESIGN.md)
 - 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
 - 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
-- 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043)
+- 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043). 나머지 할 일의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-50221) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1098-50251)(오너 2026-12-25, F-047)
 - 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다
-- 만드는 중: 발주 시각과 쉬는 날(F-038·F-040·F-041·F-044). 오너가 [휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)의 방향은 좋다고 했고, 공휴일을 고르는 두 안을 오너에게 묻고 있다
+- 만드는 중: 발주 시각과 쉬는 날(F-038·F-040·F-041·F-044·F-045·F-046). 오너가 [휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)의 방향은 좋다고 했고, 공휴일은 버튼으로 고르고 하루나 기간으로 넣는 쉬는 날에 매년 반복을 넣기로 정했다([비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157)). 휴대폰 흐름을 마무리하는 중이다
+
+## 아직 정하지 않은 것
+
+아래 둘은 디자인 총괄이 정한 임시 기준이다. 그림이 없고 오너가 아직 보지 않았다. 그림으로 정하기 전까지 이대로 만든다.
+
+- 왼쪽 메뉴의 하위 메뉴(주문·발주 화면을 그릴 때 그림으로 정함)
+  - 고른 메뉴 바로 아래에 펼친다. 메뉴 창과 휴대폰 메뉴도 같다. 줄 높이는 PC `size.row.nav`, 메뉴 창 `size.row.menu-panel`이다
+  - 아이콘 없이 글자의 왼쪽 끝을 위 메뉴의 글자와 맞춘다. 새 색과 크기를 만들지 않는다
+  - `color.bg.nav-current` 면은 한 곳에만 둔다. 하위 메뉴를 보고 있으면 그 줄에 면과 `color.text.brand`를 두고, 위 메뉴는 면 없이 글자와 아이콘만 `color.text.brand`다
+- `layout.stack-below` 아래의 상품 상세(상품 화면을 그릴 때 그림으로 정함)
+  - 목록을 숨기고 상세만 보인다. 맨 위에 "‹ 상품" 돌아가기 줄을 둔다. 그 이상의 폭에는 두지 않는다
+  - 누르면 늘 상품 목록으로 간다. 목록에서 들어왔으면 보던 자리로 돌아간다
+  - 줄의 모양은 [발주 시각과 쉬는 날](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032) 휴대폰 화면의 맨 위 줄을 본보기로 한다. 그 화면은 오너가 확정하기 전이라 줄의 모양만 본다
 
 ## 파일
 
