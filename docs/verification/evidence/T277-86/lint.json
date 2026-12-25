@@ -1,0 +1,11 @@
+{
+ "head": "792b227e40a2f2938d1df7e375a9a21ea4f1cae1",
+ "screens": {
+  "home": "검사: FAIL 0 · 경고 14 · 예외 0",
+  "home-urgent": "검사: FAIL 0 · 경고 14 · 예외 0",
+  "home-dispatch": "검사: FAIL 0 · 경고 14 · 예외 0",
+  "home-remaining": "검사: FAIL 0 · 경고 14 · 예외 0",
+  "home-product": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "products": "검사: FAIL 0 · 경고 13 · 예외 0"
+ }
+}
