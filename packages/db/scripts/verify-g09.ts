@@ -252,13 +252,15 @@ try {
     await rejects("23514",()=>db.query("UPDATE jobs SET not_after=clock_timestamp()+interval '1 hour' WHERE id=$1",[retry]));
   });
   await check("H 같은 전달 시도/성공 사건·전체 명시 확인 전이·최초 확인 시각 불변", async () => {
+    // 발주서에는 발주대기인 주문만 실어 보낸다(TRN-ORD-01, DB.md §30.4). 이 이행은 뒤 시험이 신규로 쓰므로 여기서 옮긴 것은 끝에 되돌린다.
+    await db.query("SAVEPOINT confirmation"); await transition(a.seller,"fulfillment_runs","state",run,"fulfillment","fulfillment_id","TRN-ORD-01","신규","발주대기");
     for (const [code,from,to] of [["TRN-PO-01","차수열림","전송전확인"],["TRN-PO-02","전송전확인","검토대기"],["TRN-PO-04","검토대기","전송중"]]) await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id",code!,from!,to!);
     const attempt = await insert("delivery_attempts",{seller_id:a.seller,batch_id:batch,channel:"portal",provider_app_ref:"합성",provider_event_id:id(),confirmation_kind:"webhook",confirmed_at:now});
     await rejects("23514",()=>transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-06","전송중","전달됨"));
     const delivered = await transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-06","전송중","전달됨");
     await db.query("UPDATE purchase_orders SET delivered_at=$1,delivery_evidence_event_id=$2,delivery_attempt_id=$3 WHERE id=$4",[now,delivered,attempt,batch]); await flush();
-    // T277-157부터 확인완료는 줄의 지금 상태를 센다(DB.md §19.29.1). 이 이행은 뒤 시험이 신규로 쓰므로 여기서만 확인까지 보낸다.
-    await db.query("SAVEPOINT confirmation"); for (const [code,from,to] of [["TRN-ORD-01","신규","발주대기"],["TRN-ORD-08","발주대기","발주전송됨"],["TRN-ORD-09","발주전송됨","공급사확인"]]) await transition(a.seller,"fulfillment_runs","state",run,"fulfillment","fulfillment_id",code!,from!,to!);
+    // T277-157부터 확인완료는 줄의 지금 상태를 센다(DB.md §19.29.1). 여기서만 확인까지 보낸다.
+    for (const [code,from,to] of [["TRN-ORD-08","발주대기","발주전송됨"],["TRN-ORD-09","발주전송됨","공급사확인"]]) await transition(a.seller,"fulfillment_runs","state",run,"fulfillment","fulfillment_id",code!,from!,to!);
     await rejects("23514",()=>transition(a.seller,"purchase_orders","state",batch,"batch","batch_id","TRN-PO-11","전달됨","확인완료",{confirmed_at:now}));
     const key=id(),receipt=await value("SELECT so_insert_command_receipt('owner',$1,'recordSupplierFact',$2,'G09-complete') v",[a.user,key]);
     await insert("supplier_replies",{seller_id:a.seller,batch_id:batch,line_id:line,order_item_id:item,receipt_id:receipt,reply_kind:"confirm",reply_source:"owner",actor_user_id:a.user,client_request_uuid:key,request_digest:"G09-complete",occurred_at:now,result:"confirmed"});
