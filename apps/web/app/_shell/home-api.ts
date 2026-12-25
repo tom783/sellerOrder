@@ -163,9 +163,11 @@ export type TaskRow = z.infer<typeof taskRow>;
 const knownGroupCount = observation.refine(value => value.state === "known" && value.value !== null && value.value > 0);
 const groupCounts = z.object({ shipping_deadline: knownGroupCount.optional(), pending_dispatch: knownGroupCount.optional(), stock_claim: knownGroupCount.optional(),
   connection_inventory: knownGroupCount.optional(), other: knownGroupCount.optional() }).catchall(knownGroupCount);
+/** 판매처가 이름을 비워 보낸 상품도 줄과 상세가 같은 이름으로 부른다. */
+export const shownName = (name: string) => name.trim() || "판매명 없음";
 const displayableTaskRow = z.preprocess(input => {
   if (!input || typeof input !== "object" || !("displayName" in input) || typeof input.displayName !== "string") return input;
-  let name = input.displayName.trim() || "판매명 없음";
+  let name = shownName(input.displayName);
   if (name.length > 200) { name = name.slice(0, 199); if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1); name += "…"; }
   return { ...input, displayName: name };
 }, taskRow);

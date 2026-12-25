@@ -8,9 +8,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { mount } from "../../../../tests/e2e/task-fields-mount.ts";
-import { kindApi } from "../../../../tests/e2e/task-kind-data.ts";
 import { mountServer } from "../../../../tests/e2e/vite-mount.ts";
-import { parts, scenes } from "./scenes.mjs";
+import { attach, parts, scenes } from "./scenes.mjs";
 
 const output = process.argv[2];
 if (!output) throw new Error("결과 폴더가 필요합니다.");
@@ -30,7 +29,7 @@ const run = async (name, url) => {
 };
 const check = async (name, { open, path = "/?product=product-1", ...scene }) => {
   const routes = [];
-  await kindApi({ route: async (pattern, handler) => { routes.unshift([glob(pattern), handler]); }, clock: { setFixedTime: async () => {}, install: async () => {} } }, scene);
+  await attach({ route: async (pattern, handler) => { routes.unshift([glob(pattern), handler]); }, clock: { setFixedTime: async () => {}, install: async () => {} } }, scene);
   const server = createServer((req, res) => {
     const url = new URL(req.url, web.url);
     const handlers = url.pathname.startsWith("/v1/") ? routes.filter(([pattern]) => pattern.test(url.href)).map(([, handler]) => handler) : [];

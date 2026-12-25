@@ -33,7 +33,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, suggest, expanded, setExpanded } = useHomeSelection();
+  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
@@ -61,7 +61,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
   // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
   const known = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [], rows = taskGroups.flatMap(([group]) => known.filter(row => row.group === group));
-  const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" && opens.batchId === batchId; });
+  const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" ? opens.batchId === batchId : opens.in === "task" && opens.key === taskKey; });
   // 고른 발주서가 접힌 자리에 있을 때만 서버에 접지 말라고 한다. 누를 때마다 보내면 목록을 처음부터 다시 읽는다.
   if (pin.place !== place) setPin({ place, batchId });
   else if (data && batchId !== null && pin.batchId !== batchId && !own.length) setPin({ place, batchId });
@@ -75,7 +75,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
-  const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstKey = first ? rowKey(first) : null;
+  const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstTask = target?.in === "task" ? target.key : null, firstKey = first ? rowKey(first) : null;
   const settled = Boolean(live) || old || failed, any = rows.length > 0;
   // 검색 결과가 없는 것은 할 일이 없는 것이 아니다. 할 일이 정말 0건인 날에만 판매 현황을 보인다(R393).
   const searching = Boolean(query) && !(summary?.urgent.value === 0 && summary.remainingTodos.value === 0);
@@ -83,8 +83,9 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     if (!settled) return;
     if (firstProduct !== null) suggest({ kind: "product", productId: firstProduct, row: firstKey! });
     else if (firstBatch !== null) suggest({ kind: "batch", batchId: firstBatch, row: firstKey! });
+    else if (firstTask !== null) suggest({ kind: "task", key: firstTask });
     else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && (any || searching) ? "nothing" : "empty" });
-  }, [settled, firstProduct, firstBatch, firstKey, old, failed, unrelated, any, searching, suggest]);
+  }, [settled, undecided, firstProduct, firstBatch, firstTask, firstKey, old, failed, unrelated, any, searching, suggest]);
 
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);
@@ -133,7 +134,8 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const search = useSearchParams();
   const { unfold } = useDispatchState();
   const opens = rowOpens(row), { name, extra } = rowName(row), note = rowNote(row, now), params = new URLSearchParams(search);
-  const href = opens.in === "away" ? workHref(opens.path, params, null) : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
+  const href = opens.in === "away" ? workHref(opens.path, params, null) : opens.in === "task" ? workHref("/", params, null, { taskKey: opens.key })
+    : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
   return <Link className="task-row" data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>

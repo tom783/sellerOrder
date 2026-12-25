@@ -7,9 +7,8 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { mount } from "../../../../tests/e2e/task-fields-mount.ts";
-import { kindApi } from "../../../../tests/e2e/task-kind-data.ts";
 import { mountServer } from "../../../../tests/e2e/vite-mount.ts";
-import { parts, scenes } from "./scenes.mjs";
+import { attach, parts, scenes } from "./scenes.mjs";
 
 const [output] = process.argv.slice(2);
 if (!output) throw new Error("출력 폴더가 필요합니다.");
@@ -31,7 +30,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height } });
     // 부품만 띄우는 vite는 새로 고침 통로를 열지 않아 그 오류 하나를 늘 낸다.
     page.on("pageerror", error => { if (!part || !String(error).includes("WebSocket closed")) errors.push(`${name} ${width}: ${error}`); });
-    if (!part) await kindApi(page, scene);
+    if (!part) await attach(page, scene);
     await page.goto(part ? `${mounted.url}/#${part}` : web.url + path);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);

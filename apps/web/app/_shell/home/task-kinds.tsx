@@ -11,7 +11,7 @@ import { UnbuiltTask } from "./unbuilt-task.tsx";
 import type { Value } from "./use-checked-read.ts";
 
 export type TaskBodyProps = {
-  task: DetailTask; productId: string; product: Value<IndexProduct>;
+  task: DetailTask; /** null이면 상품과 연결되지 않은 할 일이다. */ productId: string | null; product: Value<IndexProduct>;
   /** 최근 30일 판매. 주소에 고른 기간이 있어도 늘 최근 30일이다. */
   recent: Value<IndexProduct>;
   /** 할 일이 하나뿐인가. 여럿이면 상자의 이름 줄이 처리할 일을 말한다. */

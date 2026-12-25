@@ -59,6 +59,16 @@ export const timeMissing = task("time-missing", { group: "connection_inventory",
   products: beef, affectedCount: 17, reason: "발주 시각을 확인해 주세요." });
 export const timeMissingSupplier = { taskKind: "dispatch_time_missing", supplierId: "supplier-6", supplierName: "강원예시식품", orderCount: 17, scheduledAt: null, earliestDeadline: { precision: "date", date: "2026-12-26", at: null } } satisfies S["HomeTaskRow"]["supplierTask"];
 
+/** 그 할 일의 목록 줄. 값은 supplierTask에만 있다. */
+export const timeMissingRow: S["HomeTaskRow"] = { id: "row-time-missing", kind: "supplier", group: "connection_inventory", displayName: timeMissingSupplier.supplierName, representativeProductId: null, productCount: beef.length, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null,
+  taskId: timeMissing.id, processingAction: timeMissing.processingAction, target: timeMissing.target, supplierTask: timeMissingSupplier };
+/** 상품과 연결되지 않은 주문의 취소·반품. 이름은 판매처 상품명이고 같은 연결 줄의 건은 목록에서 한 줄이다. */
+const listing: S["HomeTaskListing"] = { salesSourceId: "source-1", listingIdentity: { kind: "external_product_id", externalProductId: "item-2", productNameRaw: null, optionText: "자른 미역 / 150g" }, productName: "완도 자른 미역 150g", optionName: "자른 미역 / 150g" };
+export const unlinkedCancel = task("unlinked-cancel", { ...cancelBeforeOrder, id: "unlinked-cancel", relation: "unlinked_claim", products: [], listing });
+export const unlinkedReturn = task("unlinked-return", { ...returnChecked, id: "unlinked-return", relation: "unlinked_claim", products: [], listing, target: { ...claimTarget.target, id: "claim-2" }, detail: { orderNumber: "TS-100263", claimState: "판매처처리대기" } });
+export const unlinkedClaimRow: S["HomeTaskRow"] = { id: "row-unlinked-claim", kind: "unlinked_claim", group: "stock_claim", displayName: listing.productName, representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent: true, sortRevenue: null, optionName: listing.optionName, listing,
+  badge: { kind: "cancel_block", multipleKinds: false, deadline: unlinkedCancel.deadline ?? null } };
+
 const unrelated = (id: string, readKind: "order.collect" | "claim.read" | "product.list", patch: Partial<Task> = {}) => task(id, { ...toss, category: "연결·실행기", relation: "unrelated", processingAction: "collection_retry", deadline: null, products: [], reason: "수집 지연을 확인해 주세요.",
   target: { kind: "connection", id: "connection-1", salesSourceId: null, listingIdentity: null, scope: { kind: "read", readKind } }, detail: { lastCollectedAt: kst(24, "12:40") }, ...patch });
 export const orderDelay = unrelated("order-delay", "order.collect");

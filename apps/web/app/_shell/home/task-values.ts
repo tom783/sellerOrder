@@ -7,12 +7,12 @@ import type { TaskRow } from "./task-detail.tsx";
 /** 여러 종류가 함께 쓰는 정보 줄의 값. */
 export const unknown = "확인 못 함";
 export const taskRow = (task: DetailTask): [string, string] => ["처리할 일", `${taskName(task)} · 1건`];
-export function optionNames(task: DetailTask, productId: string) {
+export function optionNames(task: DetailTask, productId: string | null) {
   const names = task.products.filter(product => product.productId === productId).map(product => product.optionName);
   return names.length > 0 && names.every(Boolean) ? names.join(" · ") : null;
 }
 /** 상품과 연결되지 않은 주문은 판매처 옵션을 둔다. 옵션이 없는 판매면 줄이 없다. */
-export function optionRow(task: DetailTask, productId: string): TaskRow {
+export function optionRow(task: DetailTask, productId: string | null): TaskRow {
   const listed = task.listing?.optionName ?? task.target?.listingIdentity?.optionText;
   if (task.relation === "unlinked_sale" || task.relation === "unlinked_claim") return listed !== "" && ["판매처 옵션", listed ?? unknown];
   return ["판매 옵션", optionNames(task, productId) ?? unknown];
