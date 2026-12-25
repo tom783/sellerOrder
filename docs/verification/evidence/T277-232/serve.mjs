@@ -1,4 +1,5 @@
 // 화면 검사 전용: 캡처와 같은 합성 자료를 붙인 이 워크트리의 빌드를 빈 포트에 띄운다.
+// SEARCH=<검색어>를 붙이면 홈의 검색 칸에 그 말을 넣은 화면이 된다(홈은 검색어를 주소에서 읽지 않는다).
 // SCENE=failed|checking|sent|partial|partial-checking node docs/verification/evidence/T277-232/serve.mjs -- <명령> [인자…]  (명령 속 {url}을 주소로 바꿔 실행한 뒤 스스로 내린다)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -10,6 +11,11 @@ const scenes = { failed: { ...nothingRead, check: "failed" }, checking: { ...not
 const routes = [];
 const glob = pattern => new RegExp(`${pattern.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]*").replaceAll("\u0000", ".*")}$`);
 await dispatchApi({ route: async (pattern, handler) => { routes.unshift([glob(pattern), handler]); }, clock: { setFixedTime: async () => {} } }, scenes[process.env.SCENE] ?? {});
+// 화면이 살아날 때까지 되풀이해 보이는 검색 칸에 넣고 찾는다.
+const search = `const word = ${JSON.stringify(process.env.SEARCH ?? "")}; const timer = setInterval(() => {
+  if (document.querySelector(".search-empty")) return clearInterval(timer);
+  const input = [...document.querySelectorAll(".home-search input")].find(item => item.offsetParent); if (!input) return;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, word); input.dispatchEvent(new Event("input", { bubbles: true })); setTimeout(() => input.form.requestSubmit(), 20); }, 100);`;
 const web = await startSmokeWeb();
 const server = createServer((req, res) => {
   const url = new URL(req.url, web.url);
@@ -19,7 +25,13 @@ const server = createServer((req, res) => {
     void run(0);
     return;
   }
-  const proxy = request(url, { method: req.method, headers: { ...req.headers, host: url.host } }, response => { res.writeHead(response.statusCode, response.headers); response.pipe(res); });
+  if (url.pathname === "/__search.js") { res.writeHead(200, { "content-type": "text/javascript" }); res.end(search); return; }
+  const proxy = request(url, { method: req.method, headers: { ...req.headers, host: url.host, "accept-encoding": "identity" } }, response => {
+    if (process.env.SEARCH && response.headers["content-type"]?.startsWith("text/html")) {
+      const { "content-length": _, ...headers } = response.headers; res.writeHead(response.statusCode, headers);
+      response.pipe(res, { end: false }); response.on("end", () => res.end('<script src="/__search.js"></script>')); return;
+    }
+    res.writeHead(response.statusCode, response.headers); response.pipe(res); });
   proxy.on("error", () => { res.writeHead(502); res.end(); });
   req.pipe(proxy);
 });
