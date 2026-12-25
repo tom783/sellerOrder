@@ -1,0 +1,19 @@
+{
+ "head": "deb300d6af7e05d2d0a645d6b8190169de025ca8",
+ "screens": {
+  "long": "검사: FAIL 0 · 경고 11 · 예외 0",
+  "long-value": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "low-stock": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "low-stock-unknown": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "next-unknown": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "none": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "product-screen": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "several": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "several-second": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "several-stock": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "shipping": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "tracking": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "unbuilt": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "unread": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}

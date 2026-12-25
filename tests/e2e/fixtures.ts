@@ -78,6 +78,8 @@ export async function fixtureApi(page: Page) {
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("view") === "rows") return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
+    // 거르지 않은 전체는 홈의 상품 상세가 읽는다. 할 일이 있는 상품의 상세는 task-detail-data.ts에서 본다.
+    if (!params.has("filter") && params.get("scope") === "all") return route.fulfill({ json: { ...contractTaskPage("all"), items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
     const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");
     return route.fulfill({ json: { ...data, items: data.items.map(task => ({ ...task, products: task.products.map((product, index) => ({ ...product, productId: products[index % products.length]!.id, productName: products[index % products.length]!.name })) })) } });
   });

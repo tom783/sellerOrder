@@ -14,25 +14,39 @@ export function ProductDetail({ productId, view = "overview" }: { productId: str
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
   const { state, retry } = useApiRead(`/v1/products/${encodeURIComponent(productId)}${period.size ? `?${period}` : ""}`, productSchema);
   if (state.status !== "ready") return <ReadStatus label="상품 상세" error={state.status === "error" ? state.error : undefined} onRetry={retry} />;
-  const product = state.data;
-  const params = new URLSearchParams(search);
+  return <ProductOverview product={state.data} view={view} />;
+}
+
+/** 읽어 둔 상품의 상세. 할 일이 없는 상품은 홈에서도 이 모습이다. */
+export function ProductOverview({ product, view = "overview" }: { product: IndexProduct; view?: "overview" | "sales" | "fulfillment" }) {
+  const productId = product.id;
+  const params = new URLSearchParams(useSearchParams());
   return <>
     <header className="product-heading"><ProductPhoto url={product.thumbnailUrl} detail /><div><h1>{product.name}</h1><p>{product.optionCount}개 판매 옵션 · {product.salesChannels.join(" · ") || "판매처 정보 없음"}</p></div></header>
-    <nav className="product-shortcuts" aria-label="이 상품 바로가기">
-      <Link href={productWorkHref("/sales/orders", params, productId)}>이 상품의 주문</Link>
-      <Link href={productWorkHref("/sales/batches", params, productId)}>발주 내역과 다음 발주</Link>
-      <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외</Link>
-      <Link href={workHref(`/products/${encodeURIComponent(productId)}/sales`, params, productId)} scroll={false}>판매 금액 <strong>{product.revenue.salesAmount === null ? "정보 없음" : `${product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원`}</strong></Link>
-    </nav>
+    <ProductShortcuts productId={productId} sales={product.revenue.salesAmount === null ? "정보 없음" : `${product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원`} />
     <NextDispatch value={product.nextDispatch} />
     {product.todoCount > 0 && <Link className="primary-action" href={productWorkHref("/sales/exceptions", params, productId)}>예외 확인</Link>}
-    <nav className="product-sections" aria-label="상품 관리">
-      <Link href={workHref(`/products/${encodeURIComponent(productId)}`, params, productId)} scroll={false}>상품 상세</Link>
-      <Link href={workHref(`/products/${encodeURIComponent(productId)}/fulfillment`, params, productId)} scroll={false}>상품별 발주 설정</Link>
-    </nav>
+    <ProductSections productId={productId} />
     {view !== "fulfillment" && <ProductRevenue product={product} />}
     {view === "fulfillment" && <div data-content-slot="product-fulfillment" />}
   </>;
+}
+
+export function ProductShortcuts({ productId, sales }: { productId: string; sales: string }) {
+  const params = new URLSearchParams(useSearchParams());
+  return <nav className="product-shortcuts" aria-label="이 상품 바로가기">
+    <Link href={productWorkHref("/sales/orders", params, productId)}>이 상품의 주문</Link>
+    <Link href={productWorkHref("/sales/batches", params, productId)}>발주 내역과 다음 발주</Link>
+    <Link href={productWorkHref("/sales/exceptions", params, productId)}>이 상품의 예외</Link>
+    <Link href={workHref(`/products/${encodeURIComponent(productId)}/sales`, params, productId)} scroll={false}>판매 금액 <strong>{sales}</strong></Link>
+  </nav>;
+}
+export function ProductSections({ productId }: { productId: string }) {
+  const params = new URLSearchParams(useSearchParams());
+  return <nav className="product-sections" aria-label="상품 관리">
+    <Link href={workHref(`/products/${encodeURIComponent(productId)}`, params, productId)} scroll={false}>상품 상세</Link>
+    <Link href={workHref(`/products/${encodeURIComponent(productId)}/fulfillment`, params, productId)} scroll={false}>상품별 발주 설정</Link>
+  </nav>;
 }
 
 function ProductRevenue({ product }: { product: IndexProduct }) {

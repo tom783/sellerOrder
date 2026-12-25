@@ -65,6 +65,9 @@ test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸
 test("같은 칸을 다시 눌러도 고른 칸·고른 상품·목록이 그대로다", async ({ page }) => {
   await page.goto("/?homeFilter=urgent&product=product-1");
   await expect(list(page)).toContainText("급한 사과 1");
+  // 상세는 처음 열릴 때 할 일을 여러 쪽 읽는다. 그 읽기가 끝난 뒤부터 센다.
+  await expect(page.getByRole("heading", { level: 1, name: "해남 꿀고구마" })).toBeVisible();
+  await expect(page.getByText("할 일을 확인하고 있어요")).toHaveCount(0);
   const requests: string[] = [];
   page.on("request", request => { if (request.url().includes("/v1/")) requests.push(request.url()); });
   await cell(page, "먼저 확인할 일").click();
