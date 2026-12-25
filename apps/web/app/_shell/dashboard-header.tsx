@@ -24,7 +24,7 @@ export function DashboardHeader() {
   return <><header className="home-heading">{title}
     {home.state.status === "ready" && <p className="as-of">응답 기준 <time dateTime={home.state.data.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(home.state.data.asOf))}</time></p>}
     </header>
-    <div className="metric-grid" aria-busy={home.state.status === "loading"}>{metrics.map((metric, index) => <MetricHeader key={metric.label} {...metric} urgent={index === 1} selected={homeFilter === filters[index]} disabled={home.state.status !== "ready"} onSelect={() => setHomeFilter(homeFilter === filters[index] ? null : filters[index]!)} />)}</div>
+    <div className="metric-grid" aria-busy={home.state.status === "loading"}>{metrics.map((metric, index) => <MetricHeader key={metric.label} {...metric} selected={homeFilter === filters[index]} disabled={home.state.status !== "ready"} onSelect={() => setHomeFilter(homeFilter === filters[index] ? null : filters[index]!)} />)}</div>
     {home.state.status !== "ready" && <ReadStatus label="지금 할 일" error={unsupported ? new ReadFailure("홈 숫자 거르기를 아직 지원하지 않습니다.", false) : home.state.status === "error" ? home.state.error : undefined} onRetry={unsupported ? undefined : home.retry} />}
     {productId ? <section className="home-product-detail" aria-label="선택한 제품">
       <div className="home-selection"><p>선택한 제품</p><Link href={workHref("/", new URLSearchParams(search), null)} scroll={false}>선택 풀기</Link></div>

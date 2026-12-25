@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { dashboard, fixtureApi, legacyDashboard } from "./fixtures.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dashboard, fixtureApi, legacyDashboard, problem } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   await fixtureApi(page);
@@ -8,245 +8,51 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".product-index-row")).toHaveCount(12);
 });
 const menu = (page: Page) => page.getByRole("complementary", { name: "작업 메뉴", exact: true });
-async function freezeTimers(page: Page) {
-  const time = new Date("2026-12-19T01:00:00Z");
-  await page.clock.install({ time });
-  await page.clock.pauseAt(new Date(time.getTime() + 1000));
-}
-async function geometry(page: Page) {
-  return page.evaluate(() => Object.fromEntries([".work-menu-slot", ".product-index", ".work-area"].map(selector => {
-    const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
-    return [selector, { x, y, width, height }];
-  })));
-}
+const token = (page: Page, name: string) => page.evaluate(role => {
+  const probe = document.createElement("span"); probe.style.color = `var(${role})`; document.body.append(probe);
+  const color = getComputedStyle(probe).color; probe.remove(); return color;
+}, name);
+const style = (target: Locator, name: string) => target.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), name);
+const width = (page: Page, selector: string) => page.locator(selector).evaluate(element => element.getBoundingClientRect().width);
 
-test("1024에서 72·366·586을 유지하고 전체 메뉴가 불투명 겹침 면으로 열린다", async ({ page }) => {
-  const before = await geometry(page);
-  expect(before[".work-menu-slot"]!.width).toBe(72);
-  expect(before[".product-index"]).toEqual({ x: 72, y: 0, width: 366, height: 768 });
-  expect(before[".work-area"]!.width).toBe(586);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
-  await page.mouse.move(35, 126);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await expect(menu(page).getByRole("link", { name: "검색", exact: true }).locator(".menu-label")).toHaveCSS("opacity", "1");
-  expect(await geometry(page)).toEqual(before);
-  await expect(menu(page)).toHaveCSS("width", "232px");
-  await expect(menu(page)).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  expect(await menu(page).evaluate(el => getComputedStyle(el).boxShadow)).not.toBe("none");
-  await expect(menu(page).getByRole("link", { name: /^홈(?:,|$)/ })).toHaveAttribute("aria-current", "page");
-});
-
-test("hover의 100·200ms 지연과 Escape 대기 취소·새 외부 진입을 지킨다", async ({ page }) => {
-  await freezeTimers(page);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(99);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.keyboard.press("Escape");
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.mouse.move(35, 178);
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.mouse.move(500, 10);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(100);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.keyboard.press("Escape");
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.mouse.move(500, 10);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(100);
-  await page.mouse.move(500, 10);
-  await page.clock.runFor(199);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.clock.runFor(1);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-});
-
-test("외부 focus-visible로 열고 Escape 뒤 내부 Tab은 닫힘·포커스·링크를 보존한다", async ({ page }) => {
-  await freezeTimers(page);
-  await page.keyboard.press("Tab");
-  await expect(page.getByText("본문으로 이동", { exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  const brand = menu(page).getByRole("link", { name: "sellerOrder", exact: true });
-  await expect(brand).toBeFocused();
-  expect(await brand.evaluate(el => el.matches(":focus-visible"))).toBe(true);
-  await page.clock.runFor(100);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.keyboard.press("Escape");
-  await expect(brand).toBeFocused();
-  await page.keyboard.press("Tab");
-  const search = menu(page).getByRole("link", { name: "검색", exact: true });
-  await expect(search).toBeFocused();
-  await expect(search).toHaveCSS("outline-style", "solid");
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
-  await page.clock.runFor(100);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.keyboard.press("Shift+Tab");
-  await page.clock.runFor(200);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.keyboard.press("Tab");
-  await page.clock.runFor(100);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/search$/);
-});
-
-test("포인터·초점 중 하나라도 남으면 유지하고 교차 진입이 닫기 타이머를 취소한다", async ({ page }) => {
-  await freezeTimers(page);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.clock.runFor(100);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(100);
-  await page.keyboard.press("Shift+Tab");
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.keyboard.press("Tab");
-  await page.mouse.move(500, 10);
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.keyboard.press("Shift+Tab");
-  await page.clock.runFor(150);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(100);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.mouse.move(500, 10);
-  await page.clock.runFor(200);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-});
-
-test("1181·1182 경계 변경과 연속 진입·이탈에서 이전 열기·닫기 타이머를 버린다", async ({ page }) => {
-  await freezeTimers(page);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(50);
-  await page.setViewportSize({ width: 1182, height: 768 });
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  expect((await geometry(page))[".work-menu-slot"]!.width).toBe(232);
-  await page.setViewportSize({ width: 1181, height: 768 });
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  expect((await geometry(page))[".work-menu-slot"]!.width).toBe(72);
-  for (let i = 0; i < 3; i++) {
-    await page.mouse.move(500, 10);
-    await page.mouse.move(35, 126);
-    await page.clock.runFor(50);
-    await page.mouse.move(500, 10);
-  }
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(100);
-  await page.mouse.move(500, 10);
-  await page.setViewportSize({ width: 1182, height: 768 });
-  await page.setViewportSize({ width: 1181, height: 768 });
-  await page.clock.runFor(500);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1181);
-});
-
-test("동작 줄이기는 지연·전환을 0으로 만들고 진행 중 열기 요청도 즉시 끝낸다", async ({ page }) => {
-  await freezeTimers(page);
-  await page.mouse.move(35, 126);
-  await page.clock.runFor(50);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  const styles = await menu(page).evaluate(el => [el, ...el.querySelectorAll(".menu-label,.wordmark-short")].map(item => getComputedStyle(item).transitionDuration));
-  expect(styles.every(value => value.split(",").every(duration => parseFloat(duration) === 0))).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.mouse.move(500, 10);
-  await page.mouse.move(35, 126);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await page.mouse.move(500, 10);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-});
-
-test("공통 셸 소비 경로와 R136 두 폭만 보존하며 내부 메뉴도 초점·이동을 유지한다", async ({ page }) => {
-  for (const path of ["/?product=product-1", "/products", "/products/product-1", "/sales/orders", "/settings/connections", "/search"]) {
+test("옛 접힘 없이 세 칸을 유지하고 960 이상에서 가로로 넘치지 않는다", async ({ page }) => {
+  for (const path of ["/", "/?product=product-1", "/products", "/products/product-1", "/sales/orders", "/settings/connections", "/search"]) {
     await page.goto(path);
     await expect(menu(page)).toBeVisible();
-    expect((await geometry(page))[".work-menu-slot"]!.width).toBe(72);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
-    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
+    for (const viewport of [1440, 1200, 1199, 1182, 1181, 1024, 960]) {
+      await page.setViewportSize({ width: viewport, height: 768 });
+      expect(await width(page, ".work-menu"), `${path} ${viewport}`).toBe(232);
+      if (["/", "/products/product-1"].includes(path)) expect(await width(page, ".work-area"), `${path} ${viewport}`).toBe(viewport - 232 - 366);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} ${viewport}`).toBe(viewport);
+      expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth), `${path} ${viewport}`).toBeLessThanOrEqual(1);
+    }
   }
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/products/product-1");
-    await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
-    expect((await geometry(page))[".work-menu-slot"]!.width).toBe(72);
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(menu(page)).toHaveAttribute("data-open", "true");
-    await page.getByRole("navigation", { name: "제품 메뉴", exact: true }).getByRole("link", { name: "상품 연결", exact: true }).click();
-    await expect(page).toHaveURL(/\/products\/mapping/);
-    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
-  }
-});
-
-test("터치 포인터는 hover를 만들지 않고 기존 링크를 따라간다", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
-  const touch = await context.newPage();
-  try {
-    await fixtureApi(touch);
-    await touch.goto("/products");
-    await expect(touch.locator(".product-index-row")).toHaveCount(12);
-    await menu(touch).getByRole("link", { name: /^홈(?:,|$)/ }).tap();
-    await expect(touch).toHaveURL(/\/$/);
-    await touch.waitForTimeout(300);
-    await expect(menu(touch)).toHaveAttribute("data-open", "false");
-  } finally { await context.close(); }
-});
-
-test("접힌 하위 메뉴의 빈 공간을 없애고 Escape 당시 하위 링크 초점은 보존한다", async ({ page }) => {
   await page.goto("/products");
-  const sub = page.getByRole("navigation", { name: "제품 메뉴", exact: true, includeHidden: true });
-  await expect(sub).toHaveCSS("visibility", "hidden");
-  expect((await sub.boundingBox())?.height ?? 0).toBe(0);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
-  const first = sub.getByRole("link", { name: "상품 목록", exact: true });
-  await expect(first).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(first).toBeFocused();
-  await expect(first).toHaveCSS("outline-style", "solid");
-  await expect(sub).toHaveCSS("visibility", "visible");
-  await page.keyboard.press("Tab");
-  await expect(sub.getByRole("link", { name: "상품 연결", exact: true })).toBeFocused();
-  await page.waitForTimeout(300);
-  await expect(menu(page)).toHaveAttribute("data-open", "false");
+  expect(await width(page, ".product-index")).toBe(366);
+  await expect(page.getByRole("button", { name: "메뉴 펼치기" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "제품 메뉴", exact: true }).getByRole("link", { name: "상품 연결", exact: true })).toBeVisible();
 });
 
-test("접힌 양수 배지는 오른쪽 위 8px 점과 같은 색·이름으로 보이고 펼친 숫자를 보존한다", async ({ page }) => {
+test("긴급 수는 이름과 숫자로 읽히고 말풍선 글은 두지 않는다", async ({ page }) => {
   const home = menu(page).getByRole("link", { name: "홈, 긴급 103건", exact: true });
-  await expect(home).toHaveAttribute("title", "홈, 긴급 103건");
-  const dot = home.locator(".menu-badge-dot");
-  await expect(dot).toHaveCSS("visibility", "visible");
-  await expect(dot).toHaveCSS("width", "8px");
-  await expect(dot).toHaveCSS("height", "8px");
-  await expect(dot).toHaveText("");
-  await expect(dot).toHaveAttribute("aria-hidden", "true");
-  const iconBox = (await home.locator(".menu-icon").boundingBox())!;
-  const dotBox = (await dot.boundingBox())!;
-  expect(dotBox.x).toBe(iconBox.x + iconBox.width - 4);
-  expect(dotBox.y).toBe(iconBox.y - 4);
-  expect(await dot.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(await page.locator("#home-badge").evaluate(el => getComputedStyle(el).color));
-  await expect(page.getByRole("button", { name: "메뉴 펼치기" })).toHaveCount(0);
-  await page.mouse.move(35, 178);
-  await expect(menu(page)).toHaveAttribute("data-open", "true");
-  await expect(dot).toHaveCSS("visibility", "hidden");
+  await expect(home).toBeVisible();
+  await expect(menu(page).locator("[title]")).toHaveCount(0);
+  await expect(page.locator("#home-badge")).toBeVisible();
   await expect(page.locator("#home-badge")).toContainText("103");
-  await expect(page.locator("#home-badge")).toHaveCSS("opacity", "1");
+});
+
+test("배지 점은 8px이고 둘레 2px는 뒤에 있는 메뉴 바탕과 같은 색이다", async ({ page }) => {
+  const dot = menu(page).locator(".menu-badge-dot");
+  await expect(dot).toHaveAttribute("aria-hidden", "true");
+  await expect(dot).toHaveCSS("visibility", "hidden"); // 펼친 메뉴에는 숫자가 보인다.
+  for (const property of ["width", "height"]) await expect(dot).toHaveCSS(property, "8px");
+  await expect(dot).toHaveCSS("border-top-width", "2px");
+  expect(await style(dot, "background-color")).toBe(await style(page.locator("#home-badge"), "color"));
+  expect(await style(dot, "border-top-color")).toBe(await token(page, "--color-bg-nav-current"));
+  await page.goto("/products");
+  await expect(dot).toHaveCount(1);
+  expect(await style(dot, "border-top-color")).toBe(await token(page, "--color-bg-canvas"));
+  expect(await style(menu(page), "background-color")).toBe(await token(page, "--color-bg-canvas"));
 });
 
 test("0·미지원 카운트에는 점이나 긴급 이름을 만들지 않고 기존 배지를 구분한다", async ({ page }) => {
@@ -254,73 +60,97 @@ test("0·미지원 카운트에는 점이나 긴급 이름을 만들지 않고 �
     await page.route("**/v1/dashboard?*", route => route.fulfill({ json: data }));
     await page.reload();
     await expect(page.locator("#home-badge")).toContainText(text);
-    await expect(menu(page).getByRole("link", { name: "홈", exact: true })).toHaveAttribute("title", "홈");
+    await expect(menu(page).getByRole("link", { name: "홈", exact: true })).toHaveCount(1);
     await expect(menu(page).locator(".menu-badge-dot")).toHaveCount(0);
   }
 });
 
-test("375·800은 넘침을 예외로 숨기지 않고 320·390만 R136으로 표시한다", async ({ page }) => {
-  for (const width of [320, 375, 390, 800, 1024]) {
-    await page.setViewportSize({ width, height: 768 });
-    await expect.poll(() => page.locator(".work-shell").getAttribute("data-qa-allow")).toBe(width === 320 || width === 390 ? "F12" : null);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width === 1024 ? 1024 : 1022);
+test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄과 칸에서는 안쪽에 그린다", async ({ page }) => {
+  const color = await token(page, "--color-border-focus");
+  const ring = (offset: string) => ({ line: "solid", size: "2px", color, offset });
+  const focused = () => page.evaluate(() => { const { outlineStyle: line, outlineWidth: size, outlineColor: color, outlineOffset: offset } = getComputedStyle(document.activeElement!); return { line, size, color, offset }; });
+  await page.keyboard.press("Tab");
+  await expect(page.getByText("본문으로 이동", { exact: true })).toBeFocused();
+  expect(await focused()).toEqual(ring("2px"));
+  await page.keyboard.press("Tab");
+  await expect(menu(page).getByRole("link", { name: "sellerOrder", exact: true })).toBeFocused();
+  expect(await focused()).toEqual(ring("-2px"));
+  await page.keyboard.press("Tab");
+  await expect(menu(page).getByRole("link", { name: "검색", exact: true })).toBeFocused();
+  expect(await focused()).toEqual(ring("-2px"));
+  for (const [target, offset] of [
+    [page.getByRole("searchbox", { name: "상품명 검색" }), "2px"], [page.getByRole("button", { name: "검색", exact: true }), "2px"],
+    [page.locator(".product-index-row").first(), "-2px"], [page.locator(".metric-choice").nth(1), "-2px"], [page.getByRole("link", { name: "판매처 연결", exact: true }), "2px"],
+  ] as const) {
+    await target.focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    expect(await focused()).toEqual(ring(offset));
   }
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/connections/);
 });
 
-test("터치 1024에서 버튼 토글·바깥 탭·선택·Esc 뒤 첫 아이콘 탭 이동을 유지한다", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", async ({ page }) => {
+  await page.goto("/?product=product-1");
+  await expect(page.locator(".product-index-row[aria-current]")).toHaveCount(1);
+  const menuLink = menu(page).getByRole("link", { name: "제품", exact: true });
+  for (const [target, hover, pressed] of [
+    [page.locator(".product-index-row:not([aria-current])").first(), "--color-bg-row-hover", "--color-bg-row-pressed"],
+    [menuLink, "--color-bg-row-hover", "--color-bg-row-pressed"],
+    [page.locator(".metric-header:not(.metric-selected) .metric-choice").first(), "--color-bg-summary-cell-hover", "--color-bg-summary-cell-pressed"],
+    [page.locator(".primary-action"), "--color-action-primary-bg-hover", "--color-action-primary-bg-pressed"],
+    [page.getByRole("button", { name: "검색", exact: true }), "--color-action-outline-bg-hover", "--color-action-outline-bg-pressed"],
+  ] as const) {
+    await target.hover();
+    expect(await style(target, "background-color"), hover).toBe(await token(page, hover));
+    await expect(target).not.toHaveCSS("text-decoration-line", "underline");
+    await page.mouse.down();
+    expect(await style(target, "background-color"), pressed).toBe(await token(page, pressed));
+    await page.mouse.move(700, 5); await page.mouse.up(); // 놓기 전에 벗어나 이동하지 않는다.
+  }
+  for (const target of [page.locator(".product-index-row[aria-current]"), menu(page).locator(".menu-link[aria-current]"), page.locator(".metric-selected .metric-choice")]) {
+    await page.mouse.move(700, 5);
+    const before = await style(target, "background-color");
+    await target.hover();
+    expect(await style(target, "background-color")).toBe(before);
+    await page.mouse.down();
+    expect(await style(target, "background-color")).toBe(before);
+    await page.mouse.move(700, 5); await page.mouse.up();
+  }
+  const link = page.getByRole("link", { name: "선택 풀기", exact: true });
+  await expect(link).toHaveCSS("text-decoration-line", "none");
+  await link.hover();
+  await expect(link).toHaveCSS("text-decoration-line", "underline");
+});
+
+test("터치 기기에는 가리킴 색이 없고 줄을 누르면 바로 이동한다", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true });
   const touch = await context.newPage();
   try {
     await fixtureApi(touch);
     await touch.goto("/products");
-    await expect(touch.locator(".product-index-row")).toHaveCount(12);
-    const toggle = touch.getByRole("button", { name: "메뉴 펼치기", exact: true });
-    const box = (await toggle.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await touch.keyboard.press("Tab");
-    await touch.keyboard.press("Tab");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await touch.keyboard.press("Enter");
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await touch.keyboard.press("Space");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await menu(touch).getByRole("link", { name: "홈, 긴급 103건", exact: true }).tap();
+    const row = touch.locator(".product-index-row").nth(1);
+    await expect(row).toBeVisible();
+    expect(await touch.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
+    const before = await style(row, "background-color");
+    await row.hover();
+    expect(await style(row, "background-color")).toBe(before);
+    await menu(touch).getByRole("link", { name: /^홈(?:,|$)/ }).tap();
     await expect(touch).toHaveURL(/\/$/);
-    await expect(menu(touch)).toHaveAttribute("data-open", "false");
-    for (const close of ["toggle", "outside", "Escape", "selection"]) {
-      const before = await geometry(touch);
-      await toggle.tap();
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await expect(menu(touch)).toHaveCSS("width", "232px");
-      await expect(menu(touch)).toHaveCSS("transition-duration", "0.18s");
-      await expect(menu(touch)).toHaveCSS("transition-timing-function", "cubic-bezier(0, 0, 0.58, 1)");
-      expect(await geometry(touch)).toEqual(before);
-      if (close === "toggle") await toggle.tap();
-      if (close === "outside") await touch.touchscreen.tap(650, 30);
-      if (close === "Escape") {
-        await toggle.focus();
-        await touch.keyboard.press("Escape");
-        await expect(toggle).toBeFocused();
-      }
-      if (close === "selection") await menu(touch).getByRole("link", { name: "제품", exact: true }).tap();
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await touch.waitForTimeout(250);
-      await menu(touch).getByRole("link", { name: "검색", exact: true }).tap();
-      await expect(touch).toHaveURL(/\/search$/);
-      await expect(menu(touch)).toHaveAttribute("data-open", "false");
-    }
-    await touch.emulateMedia({ reducedMotion: "reduce" });
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(menu(touch)).toHaveCSS("transition-duration", "0s");
-    await touch.setViewportSize({ width: 1182, height: 768 });
-    await expect(toggle).toBeHidden();
-    await expect(menu(touch)).toHaveAttribute("data-open", "false");
-    await touch.setViewportSize({ width: 1181, height: 768 });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
   } finally { await context.close(); }
+});
+
+test("못 누르는 버튼은 한 가지 색이고 못 누르는 요약 칸은 모양을 그대로 둔다", async ({ page }) => {
+  await page.route("**/v1/home/summary", route => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 60 } }));
+  await page.reload();
+  const cell = page.locator(".metric-choice").nth(1);
+  await expect(cell).toBeDisabled();
+  await cell.hover({ force: true });
+  await expect(cell).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const button = page.getByRole("button", { name: /초 후 다시 시도/ }).first();
+  await expect(button).toBeDisabled();
+  await button.hover({ force: true });
+  expect(await style(button, "background-color")).toBe(await token(page, "--color-action-disabled-bg"));
+  expect(await style(button, "color")).toBe(await token(page, "--color-action-disabled-fg"));
+  await expect(button).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 });

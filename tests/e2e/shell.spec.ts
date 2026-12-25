@@ -21,7 +21,6 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
     await menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "$"));
     await expect(menu.getByRole("link", { name: label === "홈" ? /^홈(?:,|$)/ : label, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
   }
   for (const [label, items] of [
     ["제품", ["상품 목록", "상품 연결", "상품별 발주 설정", "공급처", "발주서 양식"]],
@@ -37,17 +36,21 @@ test("왼쪽 다섯 메뉴와 제품·판매·설정 화면의 위치를 유지�
   await expect(page.locator(".top-menu, .product-picker, .product-trigger")).toHaveCount(0);
 });
 
-test("머리 수치는 실제 텍스트·Pretendard 800·72/80·-3%이고 역할 토큰을 쓴다", async ({ page }) => {
+test("요약 건수는 실제 텍스트·Pretendard 700·20/28이고 고른 칸만 남색이다", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.evaluate(() => document.fonts.ready);
   const metrics = await page.locator(".metric-value").nth(1).evaluate(element => {
     const style = getComputedStyle(element);
-    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-status-urgent").trim() };
+    return { tag: element.tagName, children: element.children.length, size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing, font: style.fontFamily.toLowerCase(), color: style.color, expectedColor: getComputedStyle(document.body).getPropertyValue("--color-text-primary").trim() };
   });
-  expect(metrics).toMatchObject({ tag: "SPAN", children: 0, size: "72px", weight: "800", line: "80px", spacing: "-2.16px" });
+  expect(metrics).toMatchObject({ tag: "SPAN", children: 0, size: "20px", weight: "700", line: "28px" });
+  expect(["normal", "0px"]).toContain(metrics.spacing);
   expect(metrics.font).toContain("pretendard");
   expect(metrics.color).toBe(await page.evaluate(value => { const element = document.createElement("span"); element.style.color = value; document.body.append(element); const color = getComputedStyle(element).color; element.remove(); return color; }, metrics.expectedColor));
+  const selected = await page.locator(".metric-selected .metric-value").evaluate(element => { const probe = document.createElement("span"); probe.style.color = "var(--color-text-brand)"; element.append(probe); const expected = getComputedStyle(probe).color; probe.remove(); return { color: getComputedStyle(element).color, expected }; });
+  expect(selected.color).toBe(selected.expected);
+  expect(selected.color).not.toBe(metrics.color);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
   const { root } = await cdp.send("DOM.getDocument");
@@ -124,7 +127,7 @@ test("승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표�
       const style = getComputedStyle(element);
       return { mask: style.maskImage, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
     });
-    expect(properties).toMatchObject({ width: 20, height: 20 });
+    expect(properties).toMatchObject({ width: 18, height: 18 });
     const source = properties.mask.match(/url\("?([^")]+)/)?.[1];
     expect(source).toBeTruthy();
     const response = await page.request.get(source!);
@@ -134,18 +137,18 @@ test("승인 메뉴 아이콘 다섯 개가 standalone 정적 자산으로 표�
   }
 });
 
-test("시트론 주 행동·선택 면·제품 제목은 승인 역할 토큰으로 표시된다", async ({ page }) => {
+test("주 행동·지금 메뉴·고른 줄·상세 제목은 확정 역할 토큰으로 표시된다", async ({ page }) => {
   await page.goto("/products/product-1");
   await expect(page.locator(".primary-action")).toBeVisible();
   const properties = await page.locator(".product-heading h1").evaluate(element => {
     const style = getComputedStyle(element);
     return { size: style.fontSize, weight: style.fontWeight, line: style.lineHeight, spacing: style.letterSpacing === "normal" ? "0px" : style.letterSpacing };
   });
-  expect(properties).toEqual({ size: "40px", weight: "700", line: "50px", spacing: "0px" });
+  expect(properties).toEqual({ size: "20px", weight: "700", line: "28px", spacing: "0px" });
   for (const [selector, background, foreground] of [
     [".primary-action", "--color-action-primary-bg", "--color-action-primary-fg"],
-    [".menu-link[aria-current]", "--color-bg-selected", "--color-text-selected"],
-    [".product-index-row[aria-current]", "--color-bg-selected", "--color-text-selected"],
+    [".menu-link[aria-current]", "--color-bg-nav-current", "--color-text-brand"],
+    [".product-index-row[aria-current]", "--color-bg-selected", "--color-text-link"],
   ]) {
     const colors = await page.locator(selector!).evaluate((element, roles) => {
       const normalize = (name: string) => {
@@ -251,27 +254,25 @@ test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다
   await expect(page.locator(".product-index-row")).toHaveCount(2);
 });
 
-test("메뉴는 좁은 폭에서 접고 390·320의 기존 세 칸 가로 스크롤만 유지한다", async ({ page }) => {
+test("세 칸은 960까지 넘침 없이 줄고 그 아래는 새 휴대폰 배치 전까지 가로로 넘겨 본다", async ({ page }) => {
   await page.goto("/products/product-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.evaluate(() => document.fonts.ready);
   await capture(page, "desktop-top.png");
-  for (const width of [1440, 1280, 1182, 1181, 1024, 390, 320]) {
-    await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
-    expect(await page.locator(".work-menu-slot").evaluate(element => element.getBoundingClientRect().width)).toBe(width < 1182 ? 72 : 232);
+  for (const width of [1440, 1280, 1200, 1199, 1024, 960, 390, 320]) {
+    await page.setViewportSize({ width, height: width >= 960 ? 900 : 844 });
+    expect(await page.locator(".work-menu-slot").evaluate(element => element.getBoundingClientRect().width)).toBe(232);
     expect(await page.locator(".product-index").evaluate(element => element.getBoundingClientRect().width)).toBe(366);
-    expect(await page.locator(".work-area").evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(584);
-    expect(await page.locator("h1").evaluate(element => getComputedStyle(element).fontSize)).toBe("40px");
-    if (width < 1024) {
-      await expect(page.locator(".work-shell")).toHaveAttribute("data-qa-allow", "F12");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(true);
+    expect(await page.locator(".work-area").evaluate(element => element.getBoundingClientRect().width)).toBe(Math.max(width, 960) - 232 - 366);
+    expect(await page.locator("h1").evaluate(element => getComputedStyle(element).fontSize)).toBe("20px");
+    if (width < 960) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960);
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture(page, `mobile-${width}-top.png`);
       await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0));
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
       await capture(page, `mobile-${width}-detail.png`);
     } else {
-      await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
   }
@@ -296,21 +297,19 @@ test("1024에서 가로 스크롤 없이 홈 넷째 수량과 상품 상세 오�
   for (const path of ["/", "/products/product-1"]) {
     await page.goto(path);
     await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 4 : 1);
-    await expect(page.locator("[data-qa-allow]")).toHaveCount(0);
     if (path === "/") {
       for (const metric of await page.locator(".metric-header").all()) {
         const style = await metric.evaluate(element => {
           const value = getComputedStyle(element);
           const probe = document.createElement("span");
-          probe.style.backgroundColor = "var(--color-bg-selected)";
           element.append(probe);
-          const selectedBackground = getComputedStyle(probe).backgroundColor;
+          const role = (name: string) => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; };
+          const selectedBackground = role("--color-bg-surface"), bandBackground = role("--color-bg-band");
           probe.remove();
-          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, selected: element.classList.contains("metric-selected"), selectedBackground, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
+          return { background: value.backgroundImage === "none" ? value.backgroundColor : value.backgroundImage, selected: element.classList.contains("metric-selected"), selectedBackground, bandBackground, shadow: value.boxShadow, borders: [value.borderTopWidth, value.borderRightWidth, value.borderBottomWidth, value.borderLeftWidth] };
         });
-        expect(style.background).not.toContain("238, 242, 255");
-        if (style.selected) expect(style.background).toBe(style.selectedBackground);
-        else expect(style.background).toMatch(/rgb\(255, 255, 255\)/);
+        expect(style.background).toBe(style.selected ? style.selectedBackground : style.bandBackground);
+        expect(style.shadow === "none").toBe(!style.selected);
         expect(style.borders).toEqual(["1px", "1px", "1px", "1px"]);
       }
     } else {
