@@ -21,9 +21,10 @@ DB_MIGRATION_INPUTS = (
 DB_RETENTION_INPUTS = ()
 
 # 디자인 폴더에 있지만 코드 입력인 파일. 바뀌면 문서 전용이 아니라 코드 변경으로 본다.
-# 지금은 없다: 옛 design/(12-20 폐기)의 토큰 값은 apps/web/app/tokens.css에 고정했고 코드는 design/을 읽지 않는다.
-# 코드가 design/의 파일을 다시 읽게 되면 여기에 더한다. test_scope.py가 코드의 design/ 참조와 이 목록을 대조한다.
-CODE_INPUTS = ()
+# 실제로 읽는 곳: scripts/web-tokens.ts가 이 파일로 apps/web/app/tokens.css를 만들고(pnpm tokens:generate),
+# unit 잡의 pnpm tokens:check와 apps/web/app/_shell/contracts.test.ts가 둘의 일치를 검사한다.
+# 코드가 design/의 다른 파일을 읽게 되면 여기에 더한다. test_scope.py가 코드의 design/ 참조와 이 목록을 대조한다.
+CODE_INPUTS = ('design/base.tokens.json',)
 
 
 def document(path):
