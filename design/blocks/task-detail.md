@@ -51,7 +51,9 @@ owner: 웹디자이너
 ### 까닭 글과 배지
 
 - 색: 먼저 확인할 일에 드는 할 일이면 `color.status.urgent-fg`, 아니면 `color.status.caution-fg`. 할 일의 종류로 정하지 않는다. 목록 줄의 배지도 같은 규칙이고 면은 `color.status.urgent-bg`나 `color.status.caution-bg`다
-- 아이콘: 글에 시각이 있으면 시계(clock-3), 없으면 그 일을 처리하는 메뉴의 아이콘이다. 주문·발주는 clipboard-list, 상품은 package, 재고 수불은 warehouse. 크기는 `size.icon.sm`, 색은 글과 같다
+- 아이콘: 글에 시각이 있으면 시계(clock-3), 없으면 그 일을 처리하는 메뉴의 아이콘이다. 주문·발주는 clipboard-list, 상품은 package, 재고 수불은 warehouse. 크기는 `size.icon.sm`, 색은 글과 같다. 이 규칙은 까닭 글에만 쓴다
+- 버튼 위의 알리는 글의 아이콘은 circle-alert다. 크기는 `size.icon.sm`, 색은 글과 같다. 발주 요약의 "주문 늘어남" 알림과 같은 규칙이다
+- 그림의 알리는 글에 있는 clipboard-list와 공급처 고르기 제목의 Bold는 다음 그림 작업에서 고친다. 그 전에는 이 문서가 맞다
 
 ### 글자와 색
 
@@ -62,7 +64,7 @@ owner: 웹디자이너
 | 까닭 글, 버튼 위의 알리는 글 | `typography.item` | 위 규칙. 알리는 글은 `color.status.caution-fg` |
 | 정보 줄의 이름표 | `typography.label` | `color.text.tertiary` |
 | 정보 줄의 값 | `typography.item-strong` | `color.text.primary`. 누르는 값(반품 사진)은 `color.text.link` |
-| 공급처 고르기의 제목 | 줄 높이와 크기는 `typography.item-strong`과 같고 굵기는 Bold. 맞는 토큰이 없음 | `color.text.primary` |
+| 공급처 고르기의 제목 | `typography.item-strong` | `color.text.primary` |
 | 고르기 안내, 칸 아래의 안내, 칸 이름 옆의 글 | `typography.label` | `color.text.tertiary` |
 | 칸 이름, "보낼 문구" | `typography.label-strong` | `color.text.secondary` |
 | 칸에 적은 값 | `typography.item` | `color.text.primary`. 고르기 전의 글은 `color.text.secondary` |
@@ -80,7 +82,7 @@ owner: 웹디자이너
 | 주 버튼 | 할 일을 끝내는 버튼 하나. `color.action.primary-bg`, `color.action.primary-fg`, 높이 `size.control.button`, 폭은 글자에 맞춤 | 같은 색. 높이 `size.control.button-mobile`, 안쪽 폭을 모두 채움 |
 | 나머지 버튼 | 테두리 버튼. `color.action.outline-bg`, `color.action.outline-border`, `color.action.outline-fg`, 높이는 주 버튼과 같음 | 같음 |
 | 두 버튼의 배치 | 나란히, 사이 `space.related`. 주 버튼이 왼쪽 | 위아래, 사이 `space.related`. 주 버튼이 위 |
-| 사실을 묻는 두 버튼(예: 보냈는지) | 둘 다 테두리 버튼이고 폭이 같다. 나란히 | 둘 다 테두리 버튼이고 폭이 같다. 확정 화면은 나란히, 사이 `space.related` |
+| 사실을 묻는 두 버튼(예: 보냈는지) | 둘 다 테두리 버튼이고 폭이 같다. 나란히 | 둘 다 테두리 버튼이고 폭이 같다. 나란히, 사이 `space.related` |
 | 놓이는 자리 | 제자리. 칸 아래로 밀려 안 보이면 칸 아래에 붙는다(결정표 J) | 늘 창 아래에 고정. 할 일이 여럿이면 펼친 상자 안 |
 
 글자는 `typography.item-strong`, 모서리는 `radius.control`, 글자 좌우는 `space.button-inner`다. 누르면 글이 바뀌는 버튼은 가장 긴 글의 폭으로 고정한다. PC에서 "지금 확인" 버튼은 174px, "문구 복사" 버튼은 105px이다.
@@ -103,7 +105,7 @@ owner: 웹디자이너
 
 | 자리 | PC | 휴대폰 |
 | --- | --- | --- |
-| 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 선 | `color.bg.surface`. 창의 폭, 높이, 뒤 배경, 모서리는 [발주 요약](order-summary.md)의 "휴대폰의 창"과 같다 |
+| 면 | `color.bg.surface`. 폭 `size.layout.detail`, 왼쪽에 선 | `color.bg.surface`. 창은 아래 "휴대폰의 창" |
 | 안쪽 여백 | `space.page` | 좌우 `space.group-detail`. 넘어가는 내용의 위아래 `space.related` |
 | 머리 | 이름표 아래 `space.stack`에 상품명 | 높이 `size.sheet.header`. "닫기"는 폭 68px, 높이 `size.control.touch-min`, 면 `color.action.quiet-bg`, 글자 `color.action.quiet-fg` |
 | 상품명과 까닭 글 사이 | `space.stack` | `space.stack` |
@@ -111,7 +113,7 @@ owner: 웹디자이너
 | 까닭 글과 정보 줄 사이 | `space.group-detail` | `space.stack` |
 | 정보 줄 | 높이 `size.row.detail`, 아래에 선. 이름표 자리 124px, 값과의 사이 12px | 높이 `size.row.detail-mobile`, 아래에 선. 이름표와 값 사이 `space.related` |
 | 정보 줄과 더할 자리 사이 | `space.group-detail` | `space.group-detail` |
-| 더할 자리(없으면 정보 줄)와 버튼 사이 | `space.group-detail` | 버튼 자리는 창 아래에 고정. 위아래 안쪽 여백 16px, 선은 없음 |
+| 더할 자리(없으면 정보 줄)와 버튼 사이 | `space.group-detail` | 버튼 자리는 창 아래에 고정. 선과 안쪽 여백은 아래 "휴대폰의 창" |
 | 고르기 안의 제목, 목록, 칸 사이 | 16px. 제목과 안내 사이 `space.tight` | 같음 |
 | 고르는 줄 | 높이 `size.row.list`, 좌우 `space.row-inner`, 두 줄 사이 `space.tight` | 높이는 내용에 맞춤. 위아래 `space.related`, 좌우 `space.row-inner`, 줄 사이 `space.tight` |
 | 고르는 목록과 버튼 사이 | 16px | 버튼 자리에 고정 |
@@ -123,6 +125,12 @@ owner: 웹디자이너
 | "나머지 상품" 줄 | 높이 44px | 확정 화면에 없어 아직 정하지 않음 |
 | 버튼 위의 알리는 글과 버튼 사이 | `space.stack` | `space.stack`. 알리는 글도 창 아래에 고정 |
 
+### 휴대폰의 창
+
+창의 면, 폭, 높이, 머리 자리는 [발주 요약](order-summary.md)의 "휴대폰의 창"과 같다.
+
+- 아래 버튼 자리의 위쪽 선은 버튼 자리 뒤로 내용이 더 남아 있을 때만 둔다. 안쪽 여백은 선이 있으면 선 아래 `space.stack`, 없으면 위 16px이고, 아래는 안내 글로 끝나면 `space.group-detail`, 버튼으로 끝나면 16px이다. 좌우는 `space.group-detail`이다
+
 ## 상태
 
 | 상태 | 어떻게 보이나 |
@@ -133,7 +141,7 @@ owner: 웹디자이너
 | 입력함 | 필요한 칸을 모두 채우면 주 버튼을 누를 수 있다 |
 | 입력 오류 | 송장번호가 택배사와 맞지 않을 때. 누른 뒤에 나온다. 칸의 테두리와 칸 아래 글이 `color.status.urgent-fg`다. 적은 값은 그대로 있고 주 버튼도 누를 수 있다(결정표 G) |
 | 누른 동안 | "지금 확인"을 누르면 두 버튼이 모두 비활성이 되고 누른 버튼의 글이 확인하는 중으로 바뀐다. 상품과 무관한 할 일도 누른 버튼이 같은 모양이 된다. 송장 넣기, 저장하기, 확인했다고 표시하기를 누른 동안은 확정 화면에 없어 아직 정하지 않음 |
-| 알림 | 누른 결과가 끝나지 않았을 때 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 아이콘은 확정 화면에서 모두 clipboard-list다. 아래 "누른 뒤" |
+| 알림 | 누른 결과가 끝나지 않았을 때 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 아이콘은 circle-alert다. 아래 "누른 뒤" |
 | 처리한 뒤 | 까닭 자리에 circle-check와 결과 글을 둔다. 처리할 일 줄, 끝난 일의 공급처 줄, 버튼이 없어진다. 확인된 취소는 기한 줄도 없어진다 |
 | 할 일 여럿 | 급한 하나를 상자로 펼치고 나머지는 접힌 줄이다. 아래 "한 상품에 할 일이 여럿" |
 | 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 고르는 줄, 입력 칸, 접힌 줄은 아직 정하지 않음 |
@@ -163,7 +171,7 @@ owner: 웹디자이너
 
 - 까닭 글이 바뀌는 때(발주 시각, 품목명, 상품 코드가 없음, 교환 확인, 발주하기 전에 온 취소, 상품이 연결되지 않은 주문의 취소와 반품)는 COPY를 따른다. 확정 화면은 없다
 - 판매처 연결의 할 일은 확정 화면에 없어 아직 정하지 않음
-- 취소 확인, 연결 확인, 거래처 상품 연결 끊김, 거래처 상품 바뀜, 재고 불일치, 재고 확인, 송장 확인, 송장 반영 확인의 상세는 확정 화면에 없어 아직 정하지 않음
+- 취소 확인, 연결 확인, 거래처 상품 연결 끊김, 거래처 상품 바뀜, 재고 불일치, 재고 확인, 송장 확인, 송장 반영 확인의 상세는 아직 정하지 않음. 확정 화면이 없고, SERVICE_SPEC의 "할 일의 상세" 표에도 이어지는 정보 줄이 없다
 
 ### 한 상품에 할 일이 여럿
 

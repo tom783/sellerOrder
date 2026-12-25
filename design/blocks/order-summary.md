@@ -152,7 +152,7 @@ PC에서 이름 줄과 "빼기", "자세히"의 누르는 자리가 겹친 곳�
 - 화면 아래에 붙고 뒤는 `color.bg.scrim`으로 덮는다. 면은 `color.bg.surface`, 위쪽 모서리만 `radius.tile`
 - 폭은 화면을 가득 쓰고 `size.sheet.max-width`를 넘지 않는다. 768에서는 가운데에 온다. 높이는 내용에 맞추고 화면 높이에 `size.sheet.max-height-ratio`를 곱한 값을 넘지 않는다
 - 머리 자리의 높이는 `size.sheet.header`다. "닫기"는 폭 68px, 높이 `size.control.touch-min`이고 머리 자리의 세로 가운데에 온다. 면은 `color.action.quiet-bg`, 모서리는 `radius.control`이다
-- 아래 버튼 자리는 위에 선을 두고 안쪽 여백은 위 `space.stack`, 좌우와 아래 `space.group-detail`이다
+- 아래 버튼 자리의 위쪽 선은 버튼 자리 뒤로 내용이 더 남아 있을 때만 둔다. 안쪽 여백은 선이 있으면 선 아래 `space.stack`, 없으면 위 16px이고, 아래는 안내 글로 끝나면 `space.group-detail`, 버튼으로 끝나면 16px이다. 좌우는 `space.group-detail`이다
 - 넘치면 가운데 내용만 넘기고 머리와 버튼 자리는 제자리에 있다
 
 ## 상태
