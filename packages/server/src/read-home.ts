@@ -5,6 +5,8 @@ import { category, isUrgent, type SourceFacts } from "./read-source.ts";
 import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
 import { dispatchAttention } from "./home-task-rows.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
+import { documented, preparationSql } from "./home-catalog-sql.ts";
+import { claimBadge, claimDeadline, claimShipped, directBadge, dispatchSchedule, isDateOnly, missingBadge, orderDeadline, sameTime, unknownValues, type TaskValues } from "./home-task-facts.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
@@ -12,6 +14,10 @@ export interface TaskFact {
   operation: string | null; category: S["HomeTaskCategory"]; urgent: boolean; dueAt: Date | null;
   relation: "product" | "unlinked_sale" | "unrelated"; products: string[]; exceptions: string[]; listings: string[]; jobs: string[];
   derivedOnRead?: boolean;
+  /** 재고 품절의 원인. 원천은 T277-126·155가 만든다. */
+  stockCauses?: ("own" | "trading_partner")[];
+  /** 같은 스냅샷에 고정할 배지·기한·클레임 값. 상품과 무관한 할 일에는 없다. */
+  values?: TaskValues;
 }
 export interface HomeFacts {
   tasks: TaskFact[]; gaps: { exceptionId: string; kind: string; causeDomain: string; missing: string }[];
@@ -28,7 +34,7 @@ export class HomeReadRepository {
   async load(context: TenantContext, facts: SourceFacts, legacyDashboard = false): Promise<HomeFacts> {
     const { tx } = context;
     const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at"]).execute();
-    const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at"]).execute();
+    const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at", "kind", "replacement_claim_id", "created_at"]).execute();
     const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
     // Evaluate frozen inclusion and each actual success event in PostgreSQL, so
@@ -56,7 +62,7 @@ export class HomeReadRepository {
       where l.seller_id=${context.sellerId}::uuid`.execute(tx)).rows;
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
     const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
-    const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "cancel_state", "return_state"]).execute();
+    const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "kind", "cancel_state", "return_state", "deadline_at", "deadline_date_only"]).execute();
     const linesByBatch = new Map<string, typeof lines>();
     for (const line of lines) { const rows = linesByBatch.get(line.batch_id) ?? []; rows.push(line); linesByBatch.set(line.batch_id, rows); }
     const batchById = new Map(batches.filter(batch => batch.state !== "취소됨").map(batch => [batch.id, batch]));
@@ -141,6 +147,7 @@ export class HomeReadRepository {
         && item?.listing_id && matchingItems.has(item.id)) addEvidence(item.listing_id, index);
     }
     const mappedExceptions = new Set<string>();
+    const mappingSources = new Map<TaskFact, { states: string[]; options: string[]; waiting: string[] }>();
     for (const [key, members] of groups) {
       const hasOrder = members.some(listing => (itemsByListing.get(listing.id) ?? []).some(item => {
         const run = activeRunByItem.get(item.id);
@@ -166,8 +173,13 @@ export class HomeReadRepository {
         return option && option.retired_at === null && productIdSet.has(option.product_id) && (hasOrder || activeProductIds.has(option.product_id)) ? [option.product_id] : [];
       }))].sort(scalarCompare);
       evidence.forEach(e => mappedExceptions.add(e.id));
-      add({ action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: evidence.find(e => e.due_at)?.due_at ?? null,
-        relation: products.length ? "product" : "unlinked_sale", products, exceptions: evidence.map(e => e.id), listings: ids, jobs: [] }, key);
+      const dues = evidence.flatMap(e => e.due_at ? [e.due_at.getTime()] : []);
+      const task: TaskFact = { action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: dues.length ? new Date(Math.min(...dues)) : null,
+        relation: products.length ? "product" : "unlinked_sale", products, exceptions: evidence.map(e => e.id), listings: ids, jobs: [] };
+      add(task, key);
+      mappingSources.set(task, { states: kept.map(listing => listing.mapping_state),
+        options: products.length ? [...new Set(ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => { const option = optionById.get(m.sale_option_id); return option && option.retired_at === null && products.includes(option.product_id) ? [option.id] : []; }))] : [],
+        waiting: ids.flatMap(id => itemsByListing.get(id) ?? []).filter(item => matchingItems.has(item.id)).map(item => item.id) });
     }
     for (const itemId of matchingItems) {
       const item = itemById.get(itemId); if (!item) continue;
@@ -316,7 +328,83 @@ export class HomeReadRepository {
     const deadlineItems = lines.filter(line => deadlineBatches.has(line.batch_id) && line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement")
       .map(line => ({ batch_id: line.batch_id, order_item_id: line.order_item_id }));
     for (const [key, task] of tasks) for (const field of ["products", "exceptions", "listings", "jobs"] as const) task[field] = [...taskEvidence.get(key)![field]].sort(scalarCompare);
+    const latestRunByItem = new Map<string, typeof runs[number]>();
+    for (const run of runs) { const previous = latestRunByItem.get(run.order_item_id); if (!previous || (previous.ended_at !== null && (run.ended_at === null || run.created_at > previous.created_at))) latestRunByItem.set(run.order_item_id, run); }
+    const openClaims = new Map<string, typeof claims>();
+    for (const claim of claims) if (claim.closed_at === null) openClaims.set(claim.order_item_id, [...openClaims.get(claim.order_item_id) ?? [], claim]);
+    const frozenItems = new Set<string>(), sendingItems = new Set<string>();
+    if (openClaims.size) for (const batch of batches) for (const line of linesByBatch.get(batch.id) ?? []) {
+      if (batch.frozen_at !== null) frozenItems.add(line.order_item_id);
+      if (batch.state === "전송중" && line.ended_at === null) sendingItems.add(line.order_item_id);
+    }
+    const mappingFacts = await this.mappingFacts(context, [...mappingSources.values()].filter(source => source.states.every(state => state === "연결됨")).flatMap(source => source.options));
+    const orderItemIds = [...tasks.values()].flatMap(task => task.kind === "order_item" && task.target ? [task.target] : []);
+    const orderedRows = orderItemIds.length ? (await sql<{ id: string; ordered_at: Date | number | null }>`select i.id,o.ordered_at from order_items i join orders o on o.seller_id=i.seller_id and o.id=i.order_id
+      where i.seller_id=${context.sellerId}::uuid and i.id=any(${orderItemIds}::uuid[])`.execute(tx)).rows : [];
+    const orderedById = new Map(orderedRows.map(row => [row.id, row.ordered_at instanceof Date ? row.ordered_at : null]));
+    const shippingDue = (id: string) => itemById.get(id)?.dispatch_due_at ?? null;
+    const claimValues = (claim: typeof claims[number]) => {
+      const run = latestRunByItem.get(claim.order_item_id), shipped = claimShipped(claim, run, frozenItems.has(claim.order_item_id));
+      return { run, claimType: claim.kind as TaskValues["claimType"], claimShipped: shipped, badgeKind: claimBadge(claim, shipped, run, sendingItems.has(claim.order_item_id)) };
+    };
+    // 급함과 기한을 모두 합친 뒤에 정한다. 그래야 기한의 종류가 저장하는 due_at과 어긋나지 않는다.
+    const valuesOf = (task: TaskFact): TaskValues => {
+      const values = unknownValues(), due = task.dueAt;
+      values.badgeKind = directBadge(task.action, task.category);
+      if (task.action === "mapping") {
+        const source = mappingSources.get(task);
+        if (!source) return values;
+        values.badgeKind = source.states.includes("재확인필요") ? "connection_check" : source.states.some(state => state !== "연결됨") ? "connection_required"
+          : source.options.length ? missingBadge(source.options.flatMap(id => mappingFacts.missing.get(id) ?? [])) : null;
+        const orders = source.waiting.filter(id => activeRunByItem.get(id)?.kind !== "replacement" && sameTime(due, shippingDue(id)));
+        return { ...values, ...(orders.length ? { deadlineKind: "shipping", dueDateOnly: isDateOnly(due!) } : due && source.options.some(id => mappingFacts.isDispatchTime(id, due)) ? dispatchSchedule(due) : {}) };
+      }
+      if (task.kind === "claim") {
+        const claim = task.target ? claimById.get(task.target) : undefined;
+        if (!claim) return values;
+        const { run, ...known } = claimValues(claim);
+        return { ...values, ...known, ...claimDeadline(due, claim, shippingDue(claim.order_item_id), run) };
+      }
+      if (task.kind === "order_item" && task.target) {
+        values.orderedAt = orderedById.get(task.target) ?? null;
+        // 취소된 주문 출고는 생길 때부터 급하고 기한이 없다(API.md §21).
+        if (task.action === "canceled_shipment") return { ...values, badgeKind: "cancel_check", claimType: "cancel", claimShipped: true };
+        const run = activeRunByItem.get(task.target), own = openClaims.get(task.target) ?? [];
+        if (task.category === "클레임" && own.length === 1) {
+          const { claimType, claimShipped } = claimValues(own[0]!);
+          return { ...values, claimType, claimShipped, ...claimDeadline(due, own[0]!, shippingDue(task.target), run) };
+        }
+        if (task.action === "template_input") return { ...values, ...dispatchSchedule(due) };
+        return { ...values, ...orderDeadline(due, shippingDue(task.target), run, run?.replacement_claim_id ? claimById.get(run.replacement_claim_id) : undefined) };
+      }
+      if (task.action === "supplier_item_name_missing") return { ...values, ...dispatchSchedule(due) };
+      if (task.kind === "batch" && task.target && due) {
+        const batch = batchById.get(task.target), shipping = (linesByBatch.get(task.target) ?? []).some(line => line.eligible && line.ended_at === null && line.fulfillment_kind !== "replacement" && sameTime(due, shippingDue(line.order_item_id)));
+        if (shipping) return { ...values, deadlineKind: "shipping", dueDateOnly: isDateOnly(due) };
+        if (sameTime(due, batch?.scheduled_at)) return { ...values, ...dispatchSchedule(due) };
+      }
+      return values;
+    };
+    for (const task of tasks.values()) if (task.relation !== "unrelated") task.values = valuesOf(task);
     return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
+  }
+
+  /** 연결은 정해졌는데 매칭 필요로 남은 옵션의 빠진 칸(DB.md §22.6)과 켜진 발주 시각. */
+  private async mappingFacts(context: TenantContext, optionIds: string[]) {
+    const ids = [...new Set(optionIds)];
+    const rows = ids.length ? (await documented<{ option_id: string; supplier_missing: boolean; schedule_missing: boolean; supplier_item_name_missing: boolean; sku_missing: boolean }>(
+      preparationSql, { seller: context.sellerId, on_sale_options: ids }).execute(context.tx)).rows : [];
+    const slots = ids.length ? (await sql<{ option_id: string; at: string; weekdays: number }>`select o.id as option_id,to_char(q.local_time,'HH24:MI') as at,q.weekdays
+      from sale_options o join products p on p.seller_id=o.seller_id and p.id=o.product_id
+      left join supplier_dispatch_sources d on d.seller_id=o.seller_id and d.supplier_id=coalesce(o.supplier_override_id,p.default_supplier_id)
+      join product_schedules s on s.seller_id=o.seller_id and s.id=coalesce(o.schedule_override_id,p.default_schedule_id,d.schedule_id) and s.enabled
+      join schedule_slots q on q.seller_id=s.seller_id and q.schedule_id=s.id and q.enabled and q.retired_at is null
+      where o.seller_id=${context.sellerId}::uuid and o.id=any(${ids}::uuid[])`.execute(context.tx)).rows : [];
+    return { missing: new Map(rows.map(row => [row.option_id, [row]])), isDispatchTime(option: string, due: Date) {
+      const local = new Date(due.getTime() + 9 * 60 * 60_000), text = local.toISOString();
+      // 저장된 요일은 월=1부터 일=64까지의 합이다.
+      return text.endsWith(":00.000Z") && slots.some(slot => slot.option_id === option && slot.at === text.slice(11, 16) && (slot.weekdays & 1 << (local.getUTCDay() + 6) % 7) !== 0);
+    } };
   }
 }

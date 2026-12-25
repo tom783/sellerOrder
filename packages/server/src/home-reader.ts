@@ -11,6 +11,8 @@ import { HomeReadModel } from "./home-read-model.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
 import { ApiError } from "./problem.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
+import { documented, remainingSql } from "./home-catalog-sql.ts";
+import { deadlineWhen, type DeadlineKind } from "./home-task-facts.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
@@ -29,18 +31,33 @@ const reasons: Record<string, string> = {
 };
 const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
 
+/**
+ * "나머지 N개"를 숫자로 내는 조건은 여기 하나다. 새 할 일을 전부 세기 전에는 N이 실제보다 커서 확인하지 못함으로 낸다(DB.md §22.4·§22.7).
+ * inventory는 재고 네 종류(T277-126), orderPreparation은 "발주 준비 안 됨"을 서버가 만들 때 연다. 둘 다 열려야 한다.
+ */
+export interface TaskSources { inventory: boolean; orderPreparation: boolean }
+const currentSources: TaskSources = { inventory: false, orderPreparation: false };
+
 /** Public projections consume the common authorized source and persisted snapshots. */
 export class HomeReader {
   readonly snapshots: ReadSnapshotRepository;
   readonly dashboard: DashboardReader;
-  constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader) { this.snapshots = snapshots; this.dashboard = dashboard; }
+  readonly sources: TaskSources;
+  constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader, sources: TaskSources = currentSources) { this.snapshots = snapshots; this.dashboard = dashboard; this.sources = sources; }
+
+  /** 할 일이 없는 판매 중 상품 수(DB.md §22.7). 하나라도 확인하지 못했으면 null이다. */
+  private async automaticProductCount(context: TenantContext, selection: SnapshotSelection): Promise<number | null> {
+    if (!this.sources.inventory || !this.sources.orderPreparation) return null;
+    const { remaining } = (await documented<{ remaining: string | null }>(remainingSql, { seller: context.sellerId, snapshot: selection.root.id }).execute(context.tx)).rows[0]!;
+    return remaining === null ? null : safeInteger(remaining);
+  }
 
   async coverage(context: TenantContext, selection: SnapshotSelection, dataset: "products" | "tasks" | "dispatches" | "sales"): Promise<Coverage> {
     const row = await context.tx.selectFrom("read_snapshot_coverage").selectAll().where("snapshot_id", "=", selection.root.id).where("dataset", "=", dataset).where("checkpoint_id", "is", null).executeTakeFirstOrThrow();
     return { state: row.state, asOf: row.observed_as_of?.toISOString() ?? null, stale: row.stale };
   }
 
-  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection) {
+  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, forSummary = false) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
       || row.action_key === "supplier_item_name_missing" && row.due_at === null
@@ -88,9 +105,19 @@ export class HomeReader {
       const group = homeTaskGroup(row);
       const frozenDispatch = row.action_key === "send_batch" && row.target_id ? dispatchByBatch.get(row.target_id) : undefined;
       const attention = frozenDispatch ? dispatchAttention(frozenDispatch.scheduled_at, frozenDispatch.earliest_dispatch_due_at, frozenDispatch.late_order_count, selection.root.as_of) : undefined;
+      const late = !row.derived_on_read && attention?.taskKind === "dispatch_after_due";
+      const claim = row.category === "클레임" && row.claim_type !== null ? { type: row.claim_type, shipped: row.claim_shipped } : undefined;
+      // 날짜만 아는지 모르면 언제인지 말할 수 없다. 종류를 모르는 기한과 같이 null이다.
+      const deadline = row.due_at !== null && row.deadline_kind !== null && row.due_date_only !== null
+        ? { kind: row.deadline_kind as DeadlineKind, when: deadlineWhen(row.due_at, row.due_date_only) } : null;
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         ...(group ? { group } : {}),
         ...(attention ? { dispatchAttention: attention } : {}),
+        deadline,
+        ...(row.relation === "unrelated" || row.action_key === "send_batch" ? {} : { badgeKind: row.badge_kind }),
+        ...(claim ? { claim } : {}), ...(row.target_kind === "order_item" ? { orderedAt: row.ordered_at?.toISOString() ?? null } : {}),
+        ...(late ? { taskKind: "dispatch_after_due" as const } : {}),
+        ...(row.action_key === "inventory_out_of_stock" && row.stock_causes ? { taskKind: "inventory_out_of_stock" as const, stockCauses: row.stock_causes as NonNullable<S["HomeTask"]["stockCauses"]> } : {}),
         ...(taskKinds.has(row.action_key) ? { taskKind: row.action_key as NonNullable<S["HomeTask"]["taskKind"]> } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name,
           salesOptionId: row.target_kind === "sale_option" ? row.target_id : null, optionName: row.target_kind === "sale_option" ? row.option_name : null }; }),
@@ -129,10 +156,13 @@ export class HomeReader {
       .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).orderBy("source.id").execute();
     const rawTaskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const taskCoverage: Coverage = unclassified.length ? { ...rawTaskCoverage, state: "partial", stale: true } : rawTaskCoverage;
-    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined }));
-    const model = new HomeReadModel({ snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
+    const supplierOf = (row: Task) => { const batch = row.action_key === "send_batch" && row.target_id ? metadataById.get(row.target_id) : undefined; return batch && { id: batch.supplier_id, name: batch.supplier_name }; };
+    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
+    const automaticProductCount = forSummary ? await this.automaticProductCount(context, selection) : null;
+    const model = new HomeReadModel({ automaticProductCount, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root), failedSources: facts.failedOrderSourceUnknown ? null : failedSources.map(source => ({ ...source, lastCollectedAt: source.lastCollectedAt?.toISOString() ?? null })), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
+      batchDeadlines: new Map(dispatches.map(row => [row.batch_id, { scheduledAt: row.scheduled_at, earliestDeadline: row.earliest_dispatch_due_at }])),
       dispatches: dispatches.map(row => {
         const batch = metadataById.get(row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = includedByBatch.get(row.batch_id) ?? [];
@@ -150,7 +180,7 @@ export class HomeReader {
 
   async summary(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeSummary"]> {
     const selection = await this.snapshots.select(context, facts, query, home);
-    return (await this.model(context, facts, selection)).model.summary();
+    return (await this.model(context, facts, selection, true)).model.summary();
   }
   async tasks(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskPage"]> {
     const selection = await this.snapshots.select(context, facts, query, home), { model, tasks } = await this.model(context, facts, selection);
@@ -167,8 +197,8 @@ export class HomeReader {
     const workPeriod = { ...kstPeriod(model.input.asOf), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const productFacts = products.map(product => ({ id: product.product_id, name: product.product_name,
       revenue: restoredRevenue(product.work_revenue, workPeriod, model.input.asOf).salesAmount }));
-    const ordinary: HomeRowFact[] = tasks.flatMap(({ task, unlinkedName }) => task.group && task.group !== "pending_dispatch"
-      ? [{ task, group: task.group, unlinkedName }] : []);
+    const ordinary: HomeRowFact[] = tasks.flatMap(({ task, unlinkedName, supplier }) => task.group && task.group !== "pending_dispatch"
+      ? [{ task, group: task.group, unlinkedName, supplier }] : []);
     const projected = projectHomeTaskRows(selection.token, ordinary, productFacts, query.filter!, query.q);
     const dispatchById = new Map(model.dispatches.map(value => [value.row.id, value]));
     const productById = new Map(productFacts.map(value => [value.id, value]));
@@ -204,12 +234,15 @@ export class HomeReader {
     const rows = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).orderBy(position).execute();
     const asOf = selection.root.as_of.toISOString(), period = selection.period;
     const workPeriod = { ...kstPeriod(asOf), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
+    const productById = new Map(facts.products.map(product => [product.id, product]));
     const all = rows.map(row => ({ position: safeInteger(row[position]), revenue: restoredRevenue(row.display_revenue, period, asOf) }));
     const page = rows.filter(row => safeInteger(row[position]) > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     return { snapshot: selection.token, asOf, scope: "visible_products", period, sort: selection.sort, coverage: coverage.state, productCount: observed(rows.length, products),
       ...(selection.sort === "work_priority" ? { workSort: { sort: "work_priority", period: workPeriod } } : {}),
       totals: coverage.state === "uncollected" ? null : currentProviderTotals(all.map(r => r.revenue), period, asOf, coverage),
       items: visible.map(row => ({ productId: row.product_id, productName: row.product_name, coverage: coverage.state, revenue: coverage.state === "uncollected" ? null : restoredRevenue(row.display_revenue, period, asOf), lastCheckedAt: row.last_checked_at?.toISOString() ?? null,
+        // 판매처 목록과 옵션 수는 표시용이고 읽을 때의 값이다(DB.md §30.1).
+        salesOptionCount: productById.get(row.product_id)?.optionCount ?? null, salesChannels: productById.get(row.product_id)?.sellingSources ?? null,
         ...(selection.sort === "work_priority" ? { workSortRevenue: restoredRevenue(row.work_revenue, workPeriod, asOf) } : {}) })),
       hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, safeInteger(visible.at(-1)![position])) : null };
   }

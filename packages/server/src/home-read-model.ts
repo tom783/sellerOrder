@@ -1,5 +1,6 @@
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
 import { ApiError } from "./problem.ts";
+import { nearestDeadline } from "./home-task-facts.ts";
 
 type S = components["schemas"];
 /** Server-only facts after current tenant authorization and processing-action resolution.
@@ -30,6 +31,10 @@ export interface HomeReadInput {
   failedSources?: S["HomePendingDispatchSummary"]["failedSources"];
   tasks: readonly HomeTaskEvidence[];
   dispatches: readonly HomeDispatchFact[];
+  /** 차수마다 고정된 가장 이른 발송 기한. 급하지 않은 차수의 응답에는 이 값이 없어 따로 받는다. */
+  batchDeadlines?: ReadonlyMap<string, { scheduledAt: Date; earliestDeadline: Date | null }>;
+  /** DB.md §22.7의 값. null은 하나라도 확인하지 못함이다. */
+  automaticProductCount?: number | null;
 }
 export const unicodeScalarCompare = (a: string, b: string) => {
   const av = Array.from(a, char => char.codePointAt(0)!);
@@ -151,11 +156,19 @@ export class HomeReadModel {
       sentTodayOrderCount: value(new Set(this.dispatches.filter(fact => fact.sentToday).flatMap(fact => fact.orders.map(order => order.id))).size),
       sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
       unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
+    const automaticKnown = input.automaticProductCount !== null && input.automaticProductCount !== undefined && input.dispatchCoverage === "complete";
+    const automaticCount = observation(automaticKnown ? input.taskCoverage : "uncollected", input.automaticProductCount ?? 0, input.taskAsOf, input.taskStale);
+    let groupCounts: Record<string, number> | null = null;
+    if (input.taskCoverage === "complete") {
+      groupCounts = {};
+      for (const { group } of this.tasks) if (group) groupCounts[group] = (groupCounts[group] ?? 0) + 1;
+    }
     return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, taskCheckState: input.taskCoverage === "complete" ? "complete" : "failed", dispatchCoverage: input.dispatchCoverage,
       todoBreakdown: breakdown(this.tasks), remainingTodoBreakdown: breakdown(remaining),
       urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
-      pendingDispatch,
+      pendingDispatch, automaticProductCount: automaticCount, taskGroupCounts: groupCounts,
+      nearestDeadline: nearestDeadline(this.tasks, input.batchDeadlines ?? new Map(), input.asOf, input.taskCoverage === "complete"),
       connectionSummary: structuredClone(input.connectionSummary) };
   }
 }

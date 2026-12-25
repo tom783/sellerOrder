@@ -108,10 +108,15 @@ export class ReadSourceRepository {
       const ownOptions = optionsByProduct.get(p.id) ?? [];
       const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
       const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
+      // 판매처에서 삭제된 줄(missing_since)은 지금 파는 곳이 아니다(DB.md §22.5).
+      const selling = [...new Set(ownListings.filter(l => l.missing_since === null).map(l => l.sales_source_id))].map(id => ({ salesSourceId: id, name: sourceById.get(id)!.label }))
+        .sort((a, b) => scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.salesSourceId, b.salesSourceId));
       const definition = p.default_schedule_id ? definitionById.get(p.default_schedule_id) : undefined;
       return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.registered_sort_at,
         lastCheckedAt: ownListings.some(l => l.observed_at) ? new Date(Math.min(...ownListings.flatMap(l => l.observed_at ? [l.observed_at.getTime()] : []))).toISOString() : null,
         optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => sourceById.get(l.sales_source_id)!.label))].sort(scalarCompare),
+        // 계약이 담지 못하는 이름이나 수면 일부만 주지 않고 모름으로 둔다.
+        sellingSources: selling.length <= 100 && selling.every(source => source.name.length >= 1 && source.name.length <= 80) ? selling : null,
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });

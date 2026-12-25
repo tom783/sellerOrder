@@ -6,6 +6,8 @@ import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
+import { documented, onSaleSql, stoppedStatuses } from "./home-catalog-sql.ts";
+import { stockUnconfirmed } from "./home-task-facts.ts";
 import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
 
 type TokenKind = Selectable<Database["read_snapshot_tokens"]>["kind"];
@@ -88,7 +90,7 @@ export class ReadSnapshotRepository {
     return { root, token: await this.namespace(context, root) };
   }
 
-  async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>): Promise<void> {
+  async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>, onSale?: Map<string, boolean>): Promise<void> {
     const population = root.kind === "home" ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
     if (!population.length) return;
     const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
@@ -98,6 +100,7 @@ export class ReadSnapshotRepository {
       product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
       registered_position: String(registeredPositions.get(p.id)!), urgent_position: String(urgentPositions.get(p.id)!),
       work_position: String(workPositions.get(p.id)!), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
+      ...(onSale ? { on_sale: onSale.get(p.id) ?? null } : {}),
       ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }));
     for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_products").values(batch).execute();
   }
@@ -109,14 +112,23 @@ export class ReadSnapshotRepository {
     const connection = await this.connectionRows(context, facts);
     const root = await this.createRoot(context, facts, "home", connection.token);
     await this.source.workRevenue(context, facts, undefined, true);
-    await this.products(context, root, facts);
-    const tasks = details.tasks.map(t => ({ ...t, id: randomUUID() }));
+    const onSale = (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: context.sellerId, stopped: stoppedStatuses }).execute(context.tx)).rows;
+    await this.products(context, root, facts, undefined, new Map(onSale.filter(row => row.option_id === null).map(row => [row.product_id, row.on_sale])));
+    // 원인을 모르는 품절 한 줄 때문에 홈 스냅샷 전체를 잃지 않는다. 그 할 일은 확인하지 못한 것으로 둔다.
+    const storable = details.tasks.filter(t => !stockUnconfirmed(t));
+    const unconfirmed = details.tasks.length - storable.length;
+    if (unconfirmed) console.warn(JSON.stringify({ event: "home_unconfirmed_stock_cause", count: unconfirmed }));
+    const tasks = storable.map(t => ({ ...t, id: randomUUID() }));
     const exceptionStates = new Map(facts.exceptions.map(e => [e.id, e.state]));
     const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸") ? 2 : 1;
     tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));
     const taskRows = tasks.map((t, index) => ({ id: t.id, seller_id: context.sellerId, snapshot_id: root.id,
       action_key: t.action, target_kind: t.kind, target_id: t.target, operation_kind: t.operation, category: t.category, relation: t.relation,
-      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs, derived_on_read: t.derivedOnRead ?? false }));
+      urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs, derived_on_read: t.derivedOnRead ?? false,
+      // facts_version=1은 이 값들을 아는 서버의 행이다. 상품과 무관한 할 일은 채우는 값이 없고, 수집 할 일의 빈 시각이
+      // "한 번도 성공하지 않음"으로 읽히므로(DB.md §30.3) 비워 둔다. 채우지 않은 나머지 열은 NULL이다.
+      ...(t.values || t.stockCauses ? { facts_version: 1, badge_kind: t.values?.badgeKind ?? null, deadline_kind: t.values?.deadlineKind ?? null, due_date_only: t.values?.dueDateOnly ?? null,
+        ordered_at: t.values?.orderedAt ?? null, claim_type: t.values?.claimType ?? null, claim_shipped: t.values?.claimShipped ?? null, stock_causes: t.stockCauses ?? null } : {}) }));
     for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.
@@ -133,7 +145,7 @@ export class ReadSnapshotRepository {
     const itemRows = details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }));
     for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
     await this.coverage(context, root, "products", facts.coverage.products);
-    const taskCoverage: Coverage = details.gaps.length ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
+    const taskCoverage: Coverage = details.gaps.length || unconfirmed ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
     await this.coverage(context, root, "tasks", taskCoverage);
     // R297: one snapshot item set cannot encode two different sets.
     await this.coverage(context, root, "dispatches", details.retryDeliverySetsDiffer
