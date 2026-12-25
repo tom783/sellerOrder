@@ -14,7 +14,7 @@ export const homeV2Fields: Record<string, readonly string[]> = {
   HomeProductSalesRow: ["salesOptionCount", "salesChannels"],
   Command: ["marketplaceCheck"],
 };
-export const homeV2Guards: Record<string, number> = { HomeTask: 34, HomeTaskRow: 9, HomeSummary: 2, Command: 3, Problem: 1 };
+export const homeV2Guards: Record<string, number> = { HomeTask: 44, HomeTaskRow: 13, HomeSummary: 2, Command: 3, Problem: 1 };
 const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
   "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "HomeExcludedReason", "HomeExcludedOrderRow", "HomeExcludedOrders", "MarketplaceCheck"];
 
@@ -51,13 +51,16 @@ export function withoutHomeV2(source: ReturnType<typeof parse>) {
   api["x-home-product-sales-contract"].state = api["x-home-product-sales-contract"].state.replace("옵션 수와 판매처 열은 확정 홈 v2에 따라 선택 필드로 줌(T277-227).", "표현 방식은 기획의 제안 표를 필수 화면으로 승격하지 않음.");
   const retry = api.components.responses.Error429.headers["Retry-After"];
   retry.description = retry.description.replace(" CLAIM_REFRESH_COOLDOWN이면 본문 retryAfterSeconds와 같은 1 이상의 값이다.", "");
+  // 공급처 연락처는 저장할 자리가 생겨 까닭의 설명만 고쳤다(R390). 응답 모양은 그대로다.
+  const manual = api.paths["/claims/{claimId}/manual-message"].get;
+  manual.description = manual.description.replace("공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다.", "공급처 연락처 저장은 T277-63 보류로 제공할 수 없어 null과 이유를 반환한다.");
   // 판매처 "지금 확인"(R380): 새 operation을 떼고 syncClaim의 판 헤더를 이전 모양으로 되돌린다.
   delete api.paths["/orders/{orderItemId}/sync"];
   api["x-screen-operations"]["SCR-01"] = api["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "syncOrder");
   const sync = api.paths["/claims/{claimId}/sync"].post;
   delete sync["x-marketplace-check-contract"];
   delete sync["x-db-status"];
-  sync.description = sync.description.replace(" 60초 하한은 syncOrder와 합쳐 상품주문마다 센다. 결과는 Command.marketplaceCheck로 준다.", "");
+  sync.description = sync.description.replace(" 60초 하한은 syncOrder와 합쳐 상품주문마다 Command.acceptedAt부터 세고 결과와 상관없다. 결과는 Command.marketplaceCheck로 준다.", "");
   sync["x-cas-contract"] = "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.";
   sync.parameters.push({ $ref: "#/components/parameters/ExpectedRevision" });
   const insert = (target: Record<string, unknown>, after: string, key: string, value: unknown) =>
