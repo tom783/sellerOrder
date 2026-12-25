@@ -144,6 +144,10 @@
     [
       "node",
       "scripts/verify-supplier-switch-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-state-event-index.ts"
     ]
   ],
   "b": [
