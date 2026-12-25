@@ -1,6 +1,6 @@
 # T277-233 새 홈의 할 일 0건·확인 중·확인 못 함·판매 현황 · 앞뒤 증거
 
-- 앞: `a563339`(origin/main, clean) · 뒤: `5c824b5`(clean, 최신 main `a66982a`를 합친 것). 빌드 id와 관찰 시각은 `before.source.json`·`after.source.json`과 그림마다 적힌 줄에 있다.
+- 앞: `a563339`(origin/main, clean) · 뒤: `5c824b5`(clean, 최신 main `a66982a`를 합친 것). #298을 합친 `f6af49f`(빌드 `Y6i_pn9nY9rvjY6iWfmab`)에서 모든 장면을 다시 찍어 견주었고, 모서리의 색값이 1만큼 다른 픽셀이 그림마다 많아야 셋이라 그림은 바꾸지 않았다. 화면 검사 결과도 같다. 빌드 id와 관찰 시각은 `before.source.json`·`after.source.json`과 그림마다 적힌 줄에 있다.
 - 자료는 모두 합성이고 앞뒤가 같다(`tests/e2e/empty-states-data.ts`, 지금은 2026-12-24 14:20). 실제 서버 자료로는 보지 않았다.
 - `<장면>-<폭>.png`: 왼쪽이 앞, 오른쪽이 뒤. 폭은 1440·1024·768·390·360·320이고 960 미만은 화면 전체다. 두 source.json의 `observations`에 모든 장면을 여섯 폭에서 잰 가로 넘침이 있다(모두 0). 여기에는 확정 화면의 세 장면(zero·unread·checking)과 기획 답 R414로 바뀐 여섯 장면(zero-dispatch-*·zero-status-unread·zero-shops·zero-empty·zero-long)만 여섯 폭 그림을 두고, 나머지는 1440과 390만 둔다.
 
