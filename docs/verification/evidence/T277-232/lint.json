@@ -1,0 +1,10 @@
+{
+ "head": "208ca4cdb2b456e502354cecb6e9987676ae8a2a",
+ "screens": {
+  "dispatch": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "dispatch-product": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "dispatch-sent": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "dispatch-checking": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "dispatch-failed": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}

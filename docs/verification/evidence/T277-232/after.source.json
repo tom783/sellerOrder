@@ -1,0 +1,254 @@
+{
+ "label": "뒤",
+ "head": "208ca4cdb2b456e502354cecb6e9987676ae8a2a",
+ "base": "982e2525f07ca2b1afcde39ee67f36500cd9dad2",
+ "dirty": false,
+ "buildId": "hHKDDZGie00g4wloLOkfz",
+ "buildAt": "2026-12-25T02:20:41.426Z",
+ "startedAt": "2026-12-25T02:22:58.768Z",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-25T02:23:08.775Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "dispatch",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-checking",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-checking",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-failed",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-failed",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-first-read",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-first-read",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-stale",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-stale",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "task-row",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "task-row",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "products",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "product-detail",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  }
+ ]
+}
