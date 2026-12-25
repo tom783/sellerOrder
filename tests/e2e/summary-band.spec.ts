@@ -37,6 +37,9 @@ const urgentCount = (page: Page) => page.locator(".work-menu .urgent-count");
 const css = (target: Locator, name: string) => target.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), name);
 const token = (page: Page, name: string) => page.evaluate(value => { const probe = document.createElement("span"); probe.style.color = `var(${value})`; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }, name);
 
+const dispatchUnread = { ...summary, dispatchCoverage: "uncollected", pendingDispatch: { ...summary.pendingDispatch, state: "uncollected", asOf: null,
+  ...Object.fromEntries(Object.keys(summary.pendingDispatch).filter(key => /Count$/.test(key)).map(key => [key, null])) } };
+
 test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸에서 고른 상품은 풀린다", async ({ page }) => {
   await page.goto("/?product=product-1");
   await expect(list(page)).toContainText("전체 고구마 1");
@@ -173,8 +176,7 @@ test("할 일을 확인하지 못해도 세 칸은 누를 수 있고 보낼 발�
 });
 
 test("누를 수 없는 보낼 발주는 모양이 그대로고 가리켜도 눌러도 바뀌지 않는다", async ({ page }) => {
-  const unread = Object.fromEntries(Object.keys(summary.pendingDispatch).filter(key => /Count$/.test(key)).map(key => [key, null]));
-  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...summary, dispatchCoverage: "uncollected", pendingDispatch: { ...summary.pendingDispatch, ...unread, state: "uncollected", asOf: null } } }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: dispatchUnread }));
   await page.goto("/");
   await expect(list(page)).toContainText("전체 고구마 1");
   const blocked = cell(page, "보낼 발주");
@@ -191,6 +193,38 @@ test("누를 수 없는 보낼 발주는 모양이 그대로고 가리켜도 눌
   await blocked.press("Enter");
   await expect(cell(page, "전체 할 일")).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("보낼 발주를 고른 채 다시 읽어 값을 모르게 돼도 고른 칸과 초점이 남고 나머지 세 칸으로 나간다", async ({ page }) => {
+  let answer: "known" | "held" = "known", release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/home/summary", async route => {
+    if (answer === "known") return route.fulfill({ json: summary });
+    await gate;
+    await route.fulfill({ json: { ...dispatchUnread, taskCheckState: "complete" } });
+  });
+  await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }));
+  await page.goto("/");
+  await expect(list(page)).toContainText("전체 고구마 1");
+  const dispatch = cell(page, "보낼 발주");
+  answer = "held"; // 발주 목록의 기준이 만료돼 요약을 다시 읽는다.
+  await dispatch.focus(); await page.keyboard.press("Enter");
+  await expect(dispatch.locator(".metric-quantity")).toHaveText("확인 중");
+  await expect(dispatch).toHaveAttribute("aria-pressed", "true");
+  await expect(dispatch).toBeFocused();
+  release();
+  await expect(dispatch.locator(".metric-quantity")).toHaveText("확인 못 함");
+  await expect(dispatch).toHaveAttribute("aria-disabled", "true");
+  await expect(dispatch).toHaveAttribute("aria-pressed", "true");
+  await expect(dispatch).toBeFocused();
+  expect(await css(section(page, "보낼 발주"), "background-color")).toBe(await token(page, "--color-bg-surface"));
+  await page.keyboard.press("Enter");
+  await expect(dispatch).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(cell(page, "먼저 확인할 일")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(list(page)).toContainText("급한 사과 1");
+  for (const [label, text] of [["남은 할 일", "남은 감귤 1"], ["전체 할 일", "전체 고구마 1"]] as const) { await cell(page, label).click(); await expect(list(page)).toContainText(text); }
 });
 
 test("요약을 읽지 못하면 확인 못 함으로 두고 다시 시도하면 수가 돌아온다", async ({ page }) => {

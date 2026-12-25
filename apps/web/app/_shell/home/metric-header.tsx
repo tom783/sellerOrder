@@ -1,7 +1,7 @@
 import { useId, type CSSProperties } from "react";
 import type { HomeMetric } from "../home-api.ts";
 
-export type MetricHeaderProps = Omit<HomeMetric, "filter"> & { selected: boolean; disabled: boolean; onSelect: () => void };
+export type MetricHeaderProps = HomeMetric & { selected: boolean; disabled: boolean; onSelect: () => void };
 /** 요약 띠의 칸 하나. 누를 수 없을 때도 초점은 남도록 disabled 대신 aria-disabled를 쓴다. */
 export function MetricHeader({ label, value, unit, status, note, selected, disabled, onSelect }: MetricHeaderProps) {
   const id = useId();

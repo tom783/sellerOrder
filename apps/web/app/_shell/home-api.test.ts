@@ -56,7 +56,10 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(note({ ...none, sentTodayOrderCount: 5 }).note).toEqual(["오늘 보낸 주문 5건"]);
     expect(note(none).note).toEqual(["보낼 발주 없음"]);
     const unread = { pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null, state: "uncollected", asOf: null };
+    // 확인 상태가 없는 옛 응답은 전처럼 "확인 중"이다.
     expect(note(unread, { dispatchCoverage: "uncollected" })).toMatchObject({ value: null, status: "checking", note: [] });
+    expect(note(unread, { ...partialSummary, dispatchCoverage: "uncollected", taskCheckState: "checking" })).toMatchObject({ value: null, status: "checking", note: [] });
+    expect(note(unread, { ...partialSummary, dispatchCoverage: "uncollected", taskCheckState: "failed" })).toMatchObject({ value: null, status: "failed", note: [] });
     expect(note(unread, { dispatchCoverage: "uncollected", taskCheckState: "complete" })).toMatchObject({ value: null, status: "failed", note: [] });
   });
   it("할 일·차수의 전체 범위와 filter/scope 응답을 검증한다", () => {
