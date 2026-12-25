@@ -11,7 +11,7 @@ import { HomeReadModel } from "./home-read-model.ts";
 import { observed, restoredRevenue, safeInteger, type Coverage, type S } from "./read-model.ts";
 import { ApiError } from "./problem.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
-import { documented, remainingSql } from "./home-catalog-sql.ts";
+import { countsRemaining, documented, remainingSql } from "./home-catalog-sql.ts";
 import { deadlineWhen, type DeadlineKind } from "./home-task-facts.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
@@ -31,25 +31,40 @@ const reasons: Record<string, string> = {
 };
 const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
 
-/**
- * "나머지 N개"를 숫자로 내는 조건은 여기 하나다. 새 할 일을 전부 세기 전에는 N이 실제보다 커서 확인하지 못함으로 낸다(DB.md §22.4·§22.7).
- * inventory는 재고 네 종류(T277-126), orderPreparation은 "발주 준비 안 됨"을 서버가 만들 때 연다. 둘 다 열려야 한다.
- */
-export interface TaskSources { inventory: boolean; orderPreparation: boolean }
-const currentSources: TaskSources = { inventory: false, orderPreparation: false };
-
 /** Public projections consume the common authorized source and persisted snapshots. */
 export class HomeReader {
   readonly snapshots: ReadSnapshotRepository;
   readonly dashboard: DashboardReader;
-  readonly sources: TaskSources;
-  constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader, sources: TaskSources = currentSources) { this.snapshots = snapshots; this.dashboard = dashboard; this.sources = sources; }
+  constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader) { this.snapshots = snapshots; this.dashboard = dashboard; }
 
   /** 할 일이 없는 판매 중 상품 수(DB.md §22.7). 하나라도 확인하지 못했으면 null이다. */
   private async automaticProductCount(context: TenantContext, selection: SnapshotSelection): Promise<number | null> {
-    if (!this.sources.inventory || !this.sources.orderPreparation) return null;
+    if (!countsRemaining(this.snapshots.sources)) return null;
     const { remaining } = (await documented<{ remaining: string | null }>(remainingSql, { seller: context.sellerId, snapshot: selection.root.id }).execute(context.tx)).rows[0]!;
     return remaining === null ? null : safeInteger(remaining);
+  }
+
+  /**
+   * 할 일마다 저장된 due_at 하나로 합쳤을 수 있는 기한의 수. 걸린 주문과 근거 예외 가운데 많은 쪽이고, 셀 수 없으면 null이다.
+   * 같은 스냅샷에서 늘 같도록 고정된 구성이나, 그 뒤에 바뀌어도 답이 달라지지 않는 사실만 센다.
+   */
+  private async deadlineSources(context: TenantContext, selection: SnapshotSelection, rows: Task[], included: ReadonlyMap<string, readonly { order_item_id: string }[]>, batches: ReadonlyMap<string, S["Batch"]>) {
+    const listings = [...new Set(rows.flatMap(row => row.target_kind === "mapping_group" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? row.listing_ids : []))];
+    // 그때 연결을 기다렸을 수 있는 주문. 그 뒤에 온 주문과 그때 이미 끝난 주문만 뺀다.
+    const waiting = new Map(listings.length ? (await sql<{ listing_id: string; orders: number }>`select i.listing_id,count(*)::integer as orders
+      from read_snapshots r join order_items i on i.seller_id=r.seller_id and i.listing_id=any(${listings}::uuid[]) and i.created_at<=r.as_of
+      where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid and exists (
+        select 1 from fulfillment_runs f where f.seller_id=i.seller_id and f.order_item_id=i.id and f.created_at<=r.as_of and (f.ended_at is null or f.ended_at>r.as_of)
+          and f.state<>'수취인가림' and not (f.state in ('발송처리완료','이행중단') and f.state_changed_at<=r.as_of))
+      group by i.listing_id`.execute(context.tx)).rows.map(row => [row.listing_id, row.orders]) : []);
+    const orders = (row: Task): number | null => {
+      if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
+      if (row.target_kind === "mapping_group") return row.listing_ids.reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) || null;
+      // 품목명 빠짐은 걸린 주문마다 예외가 하나다. 다른 옵션·상품·공급처의 할 일은 걸린 주문 수가 저장돼 있지 않다.
+      if (row.target_kind === "sale_option") return row.action_key === "supplier_item_name_missing" ? row.exception_ids.length : null;
+      return row.target_kind === "product" || row.target_kind === "supplier" ? null : 1;
+    };
+    return new Map(rows.map(row => { const count = orders(row); return [row.id, count === null ? null : Math.max(count, row.exception_ids.length)]; }));
   }
 
   async coverage(context: TenantContext, selection: SnapshotSelection, dataset: "products" | "tasks" | "dispatches" | "sales"): Promise<Coverage> {
@@ -162,6 +177,7 @@ export class HomeReader {
     const model = new HomeReadModel({ automaticProductCount, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
       connectionSummary: await this.snapshots.connectionSummary(context, selection.root), failedSources: facts.failedOrderSourceUnknown ? null : failedSources.map(source => ({ ...source, lastCollectedAt: source.lastCollectedAt?.toISOString() ?? null })), tasks: projected.map(({ task }) => ({ task, affectedIds: [] })),
+      deadlineSources: forSummary ? await this.deadlineSources(context, selection, rows, includedByBatch, batchesById) : undefined,
       batchDeadlines: new Map(dispatches.map(row => [row.batch_id, { scheduledAt: row.scheduled_at, earliestDeadline: row.earliest_dispatch_due_at }])),
       dispatches: dispatches.map(row => {
         const batch = metadataById.get(row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");

@@ -57,8 +57,10 @@ async function seedTasks(label: string) {
     const exchange = await v.claim(resend.item, "exchange", "재발송대기", hours(7), false);
     const replacement = await v.put("fulfillment_runs", { order_item_id: resend.item, kind: "replacement", replacement_claim_id: exchange, option_snapshot: "{}", components_snapshot: "[]", state: "송장오류" });
     await v.exception("fulfillment", replacement, "송장", hours(7), true);
+    const form = await v.supplier("양식 공급처"), schedule = await v.put("product_schedules", { supplier_id: form, timezone: "Asia/Seoul", enabled: true, revision: 0 });
+    await v.put("schedule_slots", { schedule_id: schedule, local_time: "10:00", weekdays: 127 });
     const blank = await v.order(await make("발주서 빈칸"), "발주대기");
-    await v.exception("order_item", blank.item, "발주", kstAt(1, 10), true, { kind: "template_required_missing" });
+    await v.exception("order_item", blank.item, "발주", kstAt(1, 10), true, { kind: "template_required_missing", supplier_id: form });
     const canceled = await v.order(await make("취소된 주문 출고"), "발송처리완료", { item: { cancel_confirmed_at: hours(-1) } });
     await v.exception("order_item", canceled.item, "클레임", null, true);
     const silent = await v.order(await make("응답 없음"), "발주전송됨");

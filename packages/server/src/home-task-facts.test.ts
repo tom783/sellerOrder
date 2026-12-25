@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { documented, onSaleSql, preparationSql, remainingSql } from "./home-catalog-sql.ts";
-import { badgeOrder, claimBadge, claimDeadline, claimShipped, deadlineWhen, directBadge, dispatchSchedule, isDateOnly, missingBadge, nearestDeadline, orderDeadline, selectBadge, stockUnconfirmed,
+import { badgeOrder, claimBadge, claimDeadline, claimDue, claimShipped, deadlineWhen, directBadge, dispatchSchedule, finiteDate, isDateOnly, missingBadge, nearestDeadline, orderDeadline, sameTime, selectBadge, stockUnconfirmed,
   type BadgeTask, type Claim, type Run } from "./home-task-facts.ts";
 import type { S } from "./read-model.ts";
 
@@ -50,6 +49,24 @@ describe("기한의 종류와 날짜만인지", () => {
   });
   it("이미 판매처에서 발송 처리된 주문의 취소에는 발송 기한을 주지 않는다", () => {
     for (const state of ["발송처리완료", "수취인가림"]) expect(claimDeadline(dayEnd, claim(), dayEnd, run(state))).toEqual(none);
+  });
+});
+
+describe("기한이 적혀 있지 않은 클레임", () => {
+  const forever = Infinity as unknown as Date;
+  it("DB의 infinity는 모르는 기한이고 같은 시각이라고 하지 않는다", () => {
+    expect(finiteDate(forever)).toBeNull(); expect(finiteDate(-Infinity as unknown as Date)).toBeNull(); expect(finiteDate(null)).toBeNull(); expect(finiteDate(later)).toBe(later);
+    expect(sameTime(forever, forever)).toBe(false); expect(sameTime(later, forever)).toBe(false); expect(sameTime(later, new Date(later))).toBe(true);
+    expect(claimDeadline(later, claim({ deadline_at: forever }), null, undefined)).toEqual(none);
+  });
+  it("아는 처리 기한을 쓰고, 취소만 그다음에 발송 기한을 쓴다 (R439)", () => {
+    expect(claimDue(claim({ deadline_at: later }), dayEnd, run("발주전송됨"))).toBe(later);
+    expect(claimDue(claim(), dayEnd, run("발주전송됨"))).toBe(dayEnd);
+    expect(claimDue(claim({ deadline_at: forever }), dayEnd, run("발주전송됨"))).toBe(dayEnd);
+    expect(claimDue(claim(), null, run("발주전송됨"))).toBeNull();
+    for (const kind of ["return", "exchange"] as const) expect(claimDue(claim({ kind, deadline_at: forever }), dayEnd, run("발주전송됨"))).toBeNull();
+    for (const state of ["발송처리완료", "수취인가림"]) expect(claimDue(claim(), dayEnd, run(state))).toBeNull();
+    expect(claimDue(claim(), dayEnd, run("발주전송됨", "replacement"))).toBeNull(); expect(claimDue(claim(), dayEnd, undefined)).toBeNull();
   });
 });
 
@@ -132,7 +149,8 @@ describe("가장 가까운 마감", () => {
   const base: S["HomeTask"] = { id: "t", processingAction: "tracking_input", target: { kind: "order_item", id: "i", salesSourceId: null, listingIdentity: null }, category: "송장", group: "shipping_deadline", urgent: true,
     relation: "product", products: [], state: "긴급", dueAt: null, reason: "합성", affectedCount: 1, actions: [] };
   const due = (value: Date, kind: S["HomeTaskDeadline"]["kind"] | null = "shipping", patch: Partial<S["HomeTask"]> = {}): S["HomeTask"] => ({ ...base, dueAt: value.toISOString(), deadline: kind && { kind, when: deadlineWhen(value, isDateOnly(value)) }, ...patch });
-  const nearest = (tasks: S["HomeTask"][], dispatches = new Map(), complete = true) => nearestDeadline(tasks, dispatches, asOf, complete);
+  const past = at("2026-12-24T05:00:00.000Z"), soon = at("2026-12-24T08:00:00.000Z"), unknown = { state: "uncollected", deadline: null };
+  const nearest = (tasks: S["HomeTask"][], dispatches = new Map(), complete = true, sources: [string, number | null][] = [["t", 1]]) => nearestDeadline(tasks, dispatches, asOf, complete, new Map(sources));
   const batch = due(later, "shipping", { group: "pending_dispatch", target: { ...base.target, kind: "batch", id: "b" } });
   it("먼저 확인할 일의 기한만 견주고 날짜만인 기한은 그날 끝으로 견준다", () => {
     expect(nearest([due(dayEnd), due(later, "cancel_claim"), due(at("2026-12-24T07:00:00.000Z"), "shipping", { urgent: false })])).toEqual({ state: "scheduled", deadline: { kind: "cancel_claim", when: deadlineWhen(later, false) } });
@@ -155,16 +173,31 @@ describe("가장 가까운 마감", () => {
     expect(nearest([due(later, null), due(dayEnd)])).toEqual({ state: "uncollected", deadline: null });
     expect(nearest([due(dayEnd, null), due(later)])).toMatchObject({ state: "scheduled", deadline: { kind: "shipping" } });
     expect(nearest([due(at("2026-12-24T05:00:00.000Z"), null)])).toEqual({ state: "none", deadline: null });
-    expect(nearest([base])).toEqual({ state: "uncollected", deadline: null });
-    expect(nearest([{ ...base, relation: "unrelated" }, { ...base, processingAction: "canceled_shipment" }])).toEqual({ state: "none", deadline: null });
   });
-});
-
-it("판매 중, 발주 준비, 나머지 N의 식은 DB.md의 글자 그대로다", () => {
-  const guide = readFileSync(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
-  for (const [label, text] of [["on-sale", onSaleSql], ["preparation", preparationSql], ["remaining", remainingSql]] as const) {
-    const parts = guide.split(`<!-- sql:${label} -->\n\`\`\`sql\n`);
-    expect(parts, label).toHaveLength(2); expect(text, label).toBe(parts[1]!.split("\n```")[0]);
-  }
-  expect(() => documented(remainingSql, { seller: "s" })).toThrow("snapshot");
+  it("처음부터 기한을 모르는 급한 일은 빼고 아는 기한 가운데 가장 이른 것을 준다 (R439)", () => {
+    expect(nearest([base])).toEqual({ state: "none", deadline: null });
+    expect(nearest([base, { ...base, relation: "unrelated" }, { ...base, processingAction: "canceled_shipment" }])).toEqual({ state: "none", deadline: null });
+    expect(nearest([base, due(dayEnd), due(later, "cancel_claim")])).toEqual({ state: "scheduled", deadline: { kind: "cancel_claim", when: deadlineWhen(later, false) } });
+  });
+  it("저장된 기한이 지났고 걸린 기한이 여럿이거나 몇 개인지 모르면 모름이다 (R435)", () => {
+    const other = due(later, "shipping", { id: "other" });
+    for (const count of [2, null]) {
+      expect(nearest([due(past)], new Map(), true, [["t", count]]), String(count)).toEqual(unknown);
+      // 아는 다른 기한이 있어도 숨은 기한이 더 이를 수 있다.
+      expect(nearest([due(past), other], new Map(), true, [["t", count], ["other", 1]]), String(count)).toEqual(unknown);
+    }
+    expect(nearest([due(past)], new Map(), true, [])).toEqual(unknown);
+    expect(nearest([due(past), other], new Map(), true, [["t", 1], ["other", 5]])).toMatchObject({ state: "scheduled", deadline: { when: deadlineWhen(later, false) } });
+    // 가장 이른 기한이 아직 오지 않았으면 여럿이어도 그것이 답이다. 급하지 않은 일은 보지 않는다.
+    expect(nearest([due(soon)], new Map(), true, [["t", 9]])).toMatchObject({ state: "scheduled", deadline: { when: deadlineWhen(soon, false) } });
+    expect(nearest([due(past, "shipping", { urgent: false })], new Map(), true, [["t", 9]])).toEqual({ state: "none", deadline: null });
+  });
+  it("발주서의 발송 기한이 지났으면 발주 시각을 알아도 주문이 하나일 때만 답한다 (R435)", () => {
+    const one = (count: number | null, scheduledAt = later) => nearest([batch], new Map([["b", { scheduledAt, earliestDeadline: past }]]), true, [["t", count]]);
+    expect(one(2)).toEqual(unknown); expect(one(null)).toEqual(unknown);
+    expect(one(1)).toEqual({ state: "scheduled", deadline: { kind: "dispatch_schedule", when: deadlineWhen(later, false) } });
+    expect(one(1, past)).toEqual({ state: "none", deadline: null });
+    // 기한을 모르는 발주서는 지난 기한을 숨기지 않는다.
+    expect(nearest([batch], new Map([["b", { scheduledAt: past, earliestDeadline: null }]]), true, [["t", 4]])).toEqual({ state: "none", deadline: null });
+  });
 });

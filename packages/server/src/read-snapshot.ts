@@ -6,7 +6,7 @@ import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
-import { documented, onSaleSql, stoppedStatuses } from "./home-catalog-sql.ts";
+import { countsRemaining, currentSources, documented, onSaleSql, stoppedStatuses, type TaskSources } from "./home-catalog-sql.ts";
 import { stockUnconfirmed } from "./home-task-facts.ts";
 import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
 
@@ -42,7 +42,8 @@ function snapshotError(error: unknown): never {
 export class ReadSnapshotRepository {
   readonly source: ReadSourceRepository;
   readonly homeSource: HomeReadRepository;
-  constructor(source = new ReadSourceRepository(), homeSource = new HomeReadRepository()) { this.source = source; this.homeSource = homeSource; }
+  readonly sources: TaskSources;
+  constructor(source = new ReadSourceRepository(), homeSource = new HomeReadRepository(), sources = currentSources) { this.source = source; this.homeSource = homeSource; this.sources = sources; }
 
   async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"]): Promise<ReadRoot> {
     // T277-94 v2: independently generated once for every root, including SCR-05.
@@ -112,8 +113,9 @@ export class ReadSnapshotRepository {
     const connection = await this.connectionRows(context, facts);
     const root = await this.createRoot(context, facts, "home", connection.token);
     await this.source.workRevenue(context, facts, undefined, true);
-    const onSale = (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: context.sellerId, stopped: stoppedStatuses }).execute(context.tx)).rows;
-    await this.products(context, root, facts, undefined, new Map(onSale.filter(row => row.option_id === null).map(row => [row.product_id, row.on_sale])));
+    // 구하지 않았으면 on_sale을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
+    const onSale = countsRemaining(this.sources) ? (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: context.sellerId, stopped: stoppedStatuses }).execute(context.tx)).rows : undefined;
+    await this.products(context, root, facts, undefined, onSale && new Map(onSale.filter(row => row.option_id === null).map(row => [row.product_id, row.on_sale])));
     // 원인을 모르는 품절 한 줄 때문에 홈 스냅샷 전체를 잃지 않는다. 그 할 일은 확인하지 못한 것으로 둔다.
     const storable = details.tasks.filter(t => !stockUnconfirmed(t));
     const unconfirmed = details.tasks.length - storable.length;

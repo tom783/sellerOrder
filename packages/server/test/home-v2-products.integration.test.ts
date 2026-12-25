@@ -4,9 +4,10 @@ import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
-import { HomeReader, type TaskSources } from "../src/home-reader.ts";
+import type { TaskSources } from "../src/home-catalog-sql.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
+import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
 import type { S } from "../src/read-model.ts";
 
 // T277-228 (가). 판매 중 고정, 나머지 N, 판매 현황, 재고 품절의 원인.
@@ -24,7 +25,7 @@ async function get<T>(schema: string, path: string, token: string, server = http
 const stored = async (snapshot: string) => new Map((await pg.setup.query("SELECT p.product_name,p.on_sale,p.archived FROM read_snapshot_products p JOIN read_snapshot_tokens k ON k.snapshot_id=p.snapshot_id WHERE k.id=$1", [snapshot])).rows.map(row => [row.product_name, row]));
 
 /** 관문을 시험에서만 연 읽기. 지금 서버의 응답이 아니다. */
-const gated = (sources: TaskSources) => { const reads = new ReadProvider(); return Object.assign(reads, { homePages: new HomeReader(reads.snapshots, reads.dashboard, sources) }); };
+const gated = (sources: TaskSources) => new ReadProvider(undefined, undefined, new ReadSnapshotRepository(undefined, undefined, sources));
 async function seedProducts(label: string, work: (v: ReturnType<typeof homeValues>, remote: string) => Promise<void>, complete = true) {
   const o = await pg.owner(label), v = homeValues(pg, o);
   await v.build(async () => { await v.source(); await work(v, await v.remote("토스쇼핑", complete)); });
@@ -43,12 +44,20 @@ const catalog = async (v: ReturnType<typeof homeValues>, remote: string) => {
 };
 
 describe("판매 중과 나머지 N", () => {
-  it("상품마다 판매 중을 고정하고 지금 응답은 확인하지 못함이다", async () => {
-    const o = await seedProducts("판매 중 고정", catalog), summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token), rows = await stored(summary.snapshot);
-    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "안 쓰는 옵션": false });
+  it("조건이 닫힌 지금은 판매 중을 구하지 않고 모름으로 저장한다. 판매 중 아님이나 0이 아니다", async () => {
+    const o = await seedProducts("판매 중 구하지 않음", catalog), summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token), rows = await stored(summary.snapshot);
+    expect(rows.size).toBe(8); expect([...rows.values()].map(row => row.on_sale)).toEqual(Array(8).fill(null));
     expect(rows.get("보관한 상품")!.archived).toBe(true);
     expect(summary.taskCoverage).toBe("complete");
     expect(summary.automaticProductCount).toEqual({ state: "uncollected", value: null, asOf: null, stale: true });
+    // 뒤에 조건이 열려도 닫혔을 때 만든 스냅샷은 0이나 전체 상품 수가 아니라 모름이다.
+    const open = await serve(gated({ inventory: true, orderPreparation: true }));
+    expect((await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token, open)).automaticProductCount).toMatchObject({ state: "uncollected", value: null });
+  });
+  it("조건이 열리면 상품마다 판매 중을 고정한다", async () => {
+    const o = await seedProducts("판매 중 고정", catalog), open = await serve(gated({ inventory: true, orderPreparation: true }));
+    const rows = await stored((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, open)).snapshot);
+    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "안 쓰는 옵션": false });
   });
   it("재고 네 종류와 발주 준비 안 됨이 둘 다 열려야 숫자를 낸다", async () => {
     const o = await seedProducts("관문", catalog);
@@ -102,9 +111,79 @@ it("판매 현황의 옵션 수와 판매처는 확인된 0과 모름을 가르�
   const many = rows.get("가 여러 판매처")!;
   expect(many.salesOptionCount).toBe(2); expect(many.salesChannels!.map(channel => channel.name)).toEqual(["가게", "가게", "토스쇼핑"]);
   expect(new Set(many.salesChannels!.map(channel => channel.salesSourceId)).size).toBe(3); expect(many.salesChannels![0]!.salesSourceId < many.salesChannels![1]!.salesSourceId).toBe(true);
-  expect(rows.get("나 옵션도 판매처도 없음")).toMatchObject({ salesOptionCount: 0, salesChannels: [] });
-  expect(rows.get("다 판매처에서 삭제됨")).toMatchObject({ salesOptionCount: 1, salesChannels: [] });
+  // 직접·SNS는 읽을 상품 목록이 없어, 연결이 하나도 없는 상품은 "없음"이 아니라 모름이다.
+  expect(rows.get("나 옵션도 판매처도 없음")).toMatchObject({ salesOptionCount: 0, salesChannels: null });
+  expect(rows.get("다 판매처에서 삭제됨")).toMatchObject({ salesOptionCount: 1, salesChannels: null });
   expect(rows.get("라 이름을 담지 못함")).toMatchObject({ salesOptionCount: 1, salesChannels: null });
+});
+
+describe("파는 판매처의 확인된 없음과 모름 (R441)", () => {
+  type V = ReturnType<typeof homeValues>;
+  const channels = async (label: string, work: (v: V) => Promise<void>) => {
+    const o = await pg.owner(label), v = homeValues(pg, o);
+    await v.build(async () => { await pg.setup.query("UPDATE sales_sources SET retired_at=now() WHERE seller_id=$1", [o.sellerId]); await work(v); });
+    const page = await get<S["HomeProductSalesPage"]>("HomeProductSalesPage", "/home/product-sales?limit=20&sort=registered", o.token);
+    return Object.fromEntries(page.items.map(row => [row.productName, row.salesChannels?.map(channel => channel.name) ?? null]));
+  };
+  /** 상품 목록을 한 번도 읽지 못한 판매처. */
+  const unread = async (v: V, label: string) => {
+    const id = await v.remote(label);
+    await pg.setup.query("UPDATE collection_checkpoints c SET last_complete_until=NULL,last_success_at=NULL FROM execution_scopes s JOIN channel_connections n ON n.id=s.connection_id WHERE c.scope_id=s.id AND c.operation_kind='product.list' AND n.sales_source_id=$1", [id]);
+    return id;
+  };
+  const sold = async (v: V, name: string, ...sources: [string, object?][]) => { const { option } = await v.product(name); for (const [source, more] of sources) await v.listing(name, "연결됨", option, { sales_source_id: source, ...more }); return option; };
+  it("모두 읽었으면 파는 곳이 없는 상품은 확인된 없음이다", async () => {
+    expect(await channels("모두 읽음", async v => { const a = await v.remote("A"); await v.remote("B"); await sold(v, "연결 없음"); await sold(v, "삭제됨", [a, { missing_since: hours(-1) }]); await sold(v, "A에서 팖", [a]); }))
+      .toEqual({ "연결 없음": [], "삭제됨": [], "A에서 팖": ["A"] });
+  });
+  it("읽은 곳과 못 읽은 곳이 섞이면 연결이 있는 곳을 모두 보이고, 하나도 없을 때만 모름이다", async () => {
+    expect(await channels("섞인 판매처", async v => {
+      const a = await v.remote("A"), b = await unread(v, "B");
+      await sold(v, "A에만 연결", [a]); await sold(v, "둘 다 연결", [a], [b]); await sold(v, "B에만 연결", [b]); await sold(v, "연결 없음"); await sold(v, "A에서 삭제됨", [a, { missing_since: hours(-1) }]); await sold(v, "B에서 삭제됨", [a], [b, { missing_since: hours(-1) }]);
+    })).toEqual({ "A에만 연결": ["A"], "둘 다 연결": ["A", "B"], "B에만 연결": ["B"], "연결 없음": null, "A에서 삭제됨": null, "B에서 삭제됨": ["A"] });
+  });
+  it("한 번도 읽지 못한 판매처만 있으면 없음이 아니라 모름이다", async () => {
+    expect(await channels("못 읽은 판매처만", async v => { const b = await unread(v, "B"); await sold(v, "연결 없음"); await sold(v, "연결 있음", [b]); })).toEqual({ "연결 없음": null, "연결 있음": ["B"] });
+  });
+  it("전에 읽은 판매처를 이번에 읽지 못했으면 마지막으로 읽은 값이다", async () => {
+    expect(await channels("이번에 못 읽음", async v => {
+      const a = await v.remote("A"); await pg.setup.query("UPDATE channel_connections SET state='재인증필요' WHERE sales_source_id=$1", [a]);
+      await pg.setup.query("UPDATE collection_checkpoints c SET last_observed_at=now(),page_cursor='2',window_to=now() FROM execution_scopes s JOIN channel_connections n ON n.id=s.connection_id WHERE c.scope_id=s.id AND n.sales_source_id=$1", [a]);
+      await sold(v, "연결 있음", [a]); await sold(v, "연결 없음");
+    })).toEqual({ "연결 있음": ["A"], "연결 없음": [] });
+  });
+  it("직접·SNS는 판매 줄이 없어도 연결된 주문이 있으면 파는 곳이다", async () => {
+    expect(await channels("직접 판매처", async v => {
+      const a = await v.remote("A"), direct = await v.source("직접"); await pg.setup.query("UPDATE sales_sources SET retired_at=NULL WHERE id=$1", [a]); void direct;
+      await v.order((await v.product("직접만")).option, "발송처리완료"); await v.order(await sold(v, "A와 직접", [a]), "발송처리완료");
+      // 옵션의 판매처 줄이 모두 삭제됐으면 그 옵션은 팔지 않는 것이다(DB.md §22.5).
+      await v.order(await sold(v, "A에서 삭제된 옵션의 직접 주문", [a, { missing_since: hours(-1) }]), "발송처리완료"); await sold(v, "연결 없음");
+    })).toEqual({ "직접만": ["직접"], "A와 직접": ["A", "직접"], "A에서 삭제된 옵션의 직접 주문": null, "연결 없음": null });
+  });
+});
+
+describe("다시 인증해야 하는 판매처 (R439)", () => {
+  const read = async (label: string, work: (v: ReturnType<typeof homeValues>, connection: string, remote: string) => Promise<void>) => {
+    const o = await seedProducts(label, async (v, remote) => {
+      const { id } = (await pg.setup.query("UPDATE channel_connections SET state='재인증필요' WHERE sales_source_id=$1 RETURNING id", [remote])).rows[0]; await work(v, id, remote);
+    });
+    const summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token);
+    return { summary, tasks: (await get<{ items: S["HomeTask"][] }>("HomeTaskPage", `/home/tasks?homeSnapshot=${summary.snapshot}`, o.token)).items };
+  };
+  it("이미 열린 연결 할 일은 그대로 한 건이다", async () => {
+    const mapping = await read("재인증과 연결할 상품", async (v, _, remote) => { await v.listing("연결할 상품", "발견됨", undefined, { sales_source_id: remote }); });
+    expect(mapping.summary).toMatchObject({ urgent: { value: 0 }, remainingTodos: { state: "known", value: 1, stale: true } }); expect(mapping.tasks).toMatchObject([{ relation: "unlinked_sale" }]);
+    const delayed = await read("재인증과 수집 지연", async (v, connection) => { await v.exception("connection", connection, "연결·실행기", null, true, { kind: "collection_delayed", read_operation_kind: "order.collect" }); });
+    expect(delayed.summary).toMatchObject({ urgent: { state: "known", value: 1, stale: true } }); expect(delayed.tasks).toMatchObject([{ processingAction: "collection_retry", relation: "unrelated" }]);
+  });
+  it("처리 방법을 모르는 연결 예외는 0건이 아니라 확인하지 못함이다", async () => {
+    const { summary, tasks } = await read("재인증 예외", async (v, connection) => { await v.exception("connection", connection, "연결·실행기", null, true); });
+    expect(summary).toMatchObject({ taskCoverage: "partial", urgent: { state: "uncollected", value: null }, remainingTodos: { state: "uncollected", value: null } }); expect(tasks).toEqual([]);
+  });
+  it("할 일로 적힌 것이 없으면 최근 값이 아닌 0이다", async () => {
+    const { summary, tasks } = await read("재인증만", async () => {});
+    expect(summary).toMatchObject({ taskCoverage: "complete", urgent: { state: "known", value: 0, stale: true }, remainingTodos: { state: "known", value: 0, stale: true } }); expect(tasks).toEqual([]);
+  });
 });
 
 describe("재고 품절의 원인", () => {

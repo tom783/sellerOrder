@@ -33,6 +33,8 @@ export interface HomeReadInput {
   dispatches: readonly HomeDispatchFact[];
   /** 차수마다 고정된 가장 이른 발송 기한. 급하지 않은 차수의 응답에는 이 값이 없어 따로 받는다. */
   batchDeadlines?: ReadonlyMap<string, { scheduledAt: Date; earliestDeadline: Date | null }>;
+  /** 할 일마다 저장된 기한 하나로 합쳤을 수 있는 기한의 수. null은 몇 개인지 모름이다. */
+  deadlineSources?: ReadonlyMap<string, number | null>;
   /** DB.md §22.7의 값. null은 하나라도 확인하지 못함이다. */
   automaticProductCount?: number | null;
 }
@@ -168,7 +170,7 @@ export class HomeReadModel {
       urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
       pendingDispatch, automaticProductCount: automaticCount, taskGroupCounts: groupCounts,
-      nearestDeadline: nearestDeadline(this.tasks, input.batchDeadlines ?? new Map(), input.asOf, input.taskCoverage === "complete"),
+      nearestDeadline: nearestDeadline(this.tasks, input.batchDeadlines ?? new Map(), input.asOf, input.taskCoverage === "complete", input.deadlineSources),
       connectionSummary: structuredClone(input.connectionSummary) };
   }
 }

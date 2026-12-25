@@ -2,6 +2,7 @@ import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
+import { stoppedStatuses } from "./home-catalog-sql.ts";
 import { safeInteger, type Coverage, type ProductFact, type S } from "./read-model.ts";
 
 type Row<K extends keyof Database> = Selectable<Database[K]>;
@@ -16,6 +17,21 @@ export interface SourceFacts {
   mappings: Row<"mapping_rules">[]; connections: Row<"channel_connections">[];
   exceptions: Row<"exceptions">[]; targets: Row<"exception_targets">[];
   coverage: { products: Coverage; tasks: Coverage; dispatches: Coverage; sales: Coverage };
+}
+
+type SalesLine = Pick<Row<"sales_listings">, "sales_source_id" | "missing_since" | "sale_status_raw">;
+/** 판매중지나 삭제가 확인되지 않은 판매 줄은 파는 것으로 본다(DB.md §22.5). 연결 상태와 읽은 때는 보지 않는다. */
+export const sellsOn = (line: SalesLine) => line.missing_since === null && (line.sale_status_raw === null || !stoppedStatuses.includes(line.sale_status_raw));
+/**
+ * 지금 이 상품을 파는 판매처(R441). 판정은 여기 한 곳이다. 목록을 읽지 못했거나 가져올 수 없는 판매처도 연결이 있으면 넣는다.
+ * 파는 곳이 하나도 없을 때, 상품 목록을 확인하지 못한 판매처가 있으면 "없음"이라고 말할 수 없어 null(모름)이다. 모두 읽었으면 빈 목록(확인된 없음)이다.
+ */
+export function sellingSources(sourceIds: Iterable<string>, sources: readonly Pick<Row<"sales_sources">, "id" | "label">[], listed: ReadonlySet<string>): S["HomeSalesChannel"][] | null {
+  const ids = new Set(sourceIds), selling = sources.filter(source => ids.has(source.id)).map(source => ({ salesSourceId: source.id, name: source.label }))
+    .sort((a, b) => scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.salesSourceId, b.salesSourceId));
+  if (!selling.length && sources.some(source => !listed.has(source.id))) return null;
+  // 계약이 담지 못하는 이름이나 수면 일부만 주지 않고 모름으로 둔다.
+  return selling.length <= 100 && selling.every(source => source.name.length >= 1 && source.name.length <= 80) ? selling : null;
 }
 
 /** Stateless repository shared by the product, dashboard and subsequent home readers. */
@@ -46,7 +62,7 @@ export class ReadSourceRepository {
     const exceptions = await tx.selectFrom("exceptions").selectAll().where("resolved_at", "is", null)
       .where("state", "in", ["열림", "긴급", "담당중", "미룸"]).orderBy("id").execute();
     const targets = await tx.selectFrom("exception_targets").selectAll().orderBy("id").execute();
-    const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id"]).execute();
+    const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id", "sales_source_id"]).execute();
     const optionById = new Map(options.map(o => [o.id, o]));
     const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
     const schedule = await tx.selectFrom("schedule_slots").selectAll().execute();
@@ -91,6 +107,21 @@ export class ReadSourceRepository {
     for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
     const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));
     const listingIdsByProduct = new Map<string, Set<string>>();
+    // 상품 목록을 끝까지 읽은 적이 있는 판매처. 이번에 읽지 못했으면 마지막으로 읽은 값을 쓴다. 직접·SNS는 가져올 목록이 없어 늘 빠진다.
+    const listedConnections = new Set(checkpoints.filter(c => c.operation_kind === "product.list" && c.last_success_at !== null && c.last_complete_until !== null).map(c => c.connection_id));
+    const listedSources = new Set(connections.filter(c => listedConnections.has(c.id)).map(c => c.sales_source_id));
+    // 판매 줄 없이 옵션을 골라 넣은 직접·SNS 주문도 연결이다. 옵션의 판매처 줄이 모두 중지·삭제됐으면 그 옵션은 팔지 않는 것이다(DB.md §22.5).
+    const channelLines = new Map<string, boolean>();
+    for (const mapping of activeMappings) {
+      const line = listingById.get(mapping.listing_id);
+      if (line && sourceById.get(line.sales_source_id)!.kind !== "manual") channelLines.set(mapping.sale_option_id, (channelLines.get(mapping.sale_option_id) ?? false) || sellsOn(line));
+    }
+    const directSources = new Map<string, Set<string>>();
+    for (const item of itemOptions) {
+      const option = item.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
+      if (!option || option.retired_at !== null || channelLines.get(option.id) === false || sourceById.get(item.sales_source_id)?.kind !== "manual") continue;
+      const ids = directSources.get(option.product_id) ?? new Set<string>(); ids.add(item.sales_source_id); directSources.set(option.product_id, ids);
+    }
     for (const mapping of activeMappings) {
       const option = optionById.get(mapping.sale_option_id);
       if (!option || option.retired_at !== null || !listingById.has(mapping.listing_id)) continue;
@@ -108,15 +139,11 @@ export class ReadSourceRepository {
       const ownOptions = optionsByProduct.get(p.id) ?? [];
       const ownListings = [...listingIdsByProduct.get(p.id) ?? []].map(id => listingById.get(id)!);
       const ownExceptions = [...exceptionIdsByProduct.get(p.id) ?? []].map(id => exceptionById.get(id)!);
-      // 판매처에서 삭제된 줄(missing_since)은 지금 파는 곳이 아니다(DB.md §22.5).
-      const selling = [...new Set(ownListings.filter(l => l.missing_since === null).map(l => l.sales_source_id))].map(id => ({ salesSourceId: id, name: sourceById.get(id)!.label }))
-        .sort((a, b) => scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.salesSourceId, b.salesSourceId));
       const definition = p.default_schedule_id ? definitionById.get(p.default_schedule_id) : undefined;
       return { id: p.id, name: p.name, revision: safeInteger(p.mutation_revision), createdAt: p.registered_sort_at,
         lastCheckedAt: ownListings.some(l => l.observed_at) ? new Date(Math.min(...ownListings.flatMap(l => l.observed_at ? [l.observed_at.getTime()] : []))).toISOString() : null,
         optionCount: ownOptions.length, channels: [...new Set(ownListings.map(l => sourceById.get(l.sales_source_id)!.label))].sort(scalarCompare),
-        // 계약이 담지 못하는 이름이나 수면 일부만 주지 않고 모름으로 둔다.
-        sellingSources: selling.length <= 100 && selling.every(source => source.name.length >= 1 && source.name.length <= 80) ? selling : null,
+        sellingSources: sellingSources([...ownListings.filter(sellsOn).map(l => l.sales_source_id), ...directSources.get(p.id) ?? []], activeSources, listedSources),
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });

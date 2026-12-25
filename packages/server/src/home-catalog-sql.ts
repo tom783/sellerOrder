@@ -67,6 +67,14 @@ export const preparationSql = `WITH target AS (
   WHERE e.seller_id = :seller AND e.kind = 'template_required_missing' AND e.cause_domain = 'order_item'
     AND e.state NOT IN ('해결됨', '자동해소됨')
     AND (x ->> 'position')::int = c.column_position AND x ->> 'binding' = 'supplier_item_name'
+), waiting AS (
+  -- 지금 기다리는 주문의 공급처와 상품, 그 옵션이 "공급처와 같게"인지. 조건은 서버가 이미 골랐다
+  SELECT r.supplier_id, u.product_id, coalesce(u.schedule_override_id, y.default_schedule_id) IS NULL AS follows
+  FROM unnest(:waiting_items::uuid[]) AS i(id)
+  JOIN order_items n ON n.seller_id = :seller AND n.id = i.id
+  JOIN fulfillment_runs r ON r.seller_id = n.seller_id AND r.order_item_id = n.id AND r.ended_at IS NULL
+  JOIN sale_options u ON u.seller_id = n.seller_id AND u.id = n.sale_option_id
+  JOIN products y ON y.seller_id = u.seller_id AND y.id = u.product_id
 )
 SELECT t.option_id, t.product_id,
        NOT EXISTS (SELECT 1 FROM option_components c
@@ -82,10 +90,22 @@ SELECT t.option_id, t.product_id,
            AND NOT EXISTS (SELECT 1 FROM schedule_slots q
                            WHERE q.seller_id = :seller AND q.schedule_id = d.schedule_id
                              AND q.enabled AND q.retired_at IS NULL)) AS schedule_missing,
-       -- 그 공급처의 "발주 시각이 없어 기다리는 주문"이 열려 있으면 거기서 센다
-       EXISTS (SELECT 1 FROM exceptions w
+       -- "발주 시각이 없어 기다리는 주문"에서 세는지. 시각 하나로 함께 풀리는 것만 참이다
+       coalesce(CASE
+         -- 공급처의 시각을 모두 끔: 그 공급처에 할 일이 열려 있으면 공급처의 옵션 모두
+         WHEN d.schedule_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM schedule_slots z
+                              WHERE z.seller_id = :seller AND z.schedule_id = d.schedule_id
+                                AND z.enabled AND z.retired_at IS NULL)
+           THEN EXISTS (SELECT 1 FROM exceptions w
                WHERE w.seller_id = :seller AND w.kind = 'dispatch_time_missing' AND w.cause_domain = 'supplier'
-                 AND w.cause_id = t.supplier_id AND w.state NOT IN ('해결됨', '자동해소됨')) AS schedule_counted_elsewhere,
+                 AND w.cause_id = t.supplier_id AND w.state NOT IN ('해결됨', '자동해소됨'))
+         -- 따로 정한 시각을 씀: 그 상품에 기다리는 주문이 있을 때만. 어느 공급처의 주문인지는 묻지 않는다
+         WHEN t.schedule_id IS NOT NULL THEN t.product_id IN (SELECT product_id FROM waiting)
+         -- 공급처와 같게: 지금 공급처에 이 상품의 주문이나 "공급처와 같게"인 옵션의 주문이 기다릴 때
+         ELSE (t.supplier_id, t.product_id) IN (SELECT supplier_id, product_id FROM waiting)
+              OR t.supplier_id IN (SELECT supplier_id FROM waiting WHERE follows)
+       END, false) AS schedule_counted_elsewhere,
        EXISTS (SELECT 1 FROM suppliers s
                JOIN supplier_template_versions v ON v.seller_id = s.seller_id AND v.id = s.current_template_version_id
                CROSS JOIN LATERAL jsonb_array_elements(v.column_specs) x
@@ -118,6 +138,15 @@ export const remainingSql = `SELECT CASE WHEN
           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
           WHERE t.seller_id = :seller AND t.snapshot_id = :snapshot) free)
   END AS remaining`;
+
+/**
+ * "나머지 N개"를 숫자로 내는 조건은 여기 하나다. 새 할 일을 전부 세기 전에는 N이 실제보다 커서 확인하지 못함으로 낸다(§22.4·§22.7).
+ * inventory는 재고 네 종류(T277-126), orderPreparation은 "발주 준비 안 됨"(T277-291)을 서버가 만들 때 연다. 둘 다 열려야 한다.
+ * 닫힌 동안에는 판매 중도 구하지 않는다. 통계가 없는 표에서 몇 초가 걸리는데(§22.10) 읽는 곳이 없다. 저장하는 on_sale은 NULL(모름)이다.
+ */
+export interface TaskSources { inventory: boolean; orderPreparation: boolean }
+export const currentSources: TaskSources = { inventory: false, orderPreparation: false };
+export const countsRemaining = (sources: TaskSources) => sources.inventory && sources.orderPreparation;
 
 /** 확인된 판매중지 원문값. 뜻을 확인한 값이 아직 없다(§22.5). */
 export const stoppedStatuses: string[] = [];

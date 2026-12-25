@@ -24,7 +24,9 @@ const local = (at: Date) => new Date(at.getTime() + 9 * 60 * 60_000).toISOString
 /** 날짜만 아는 기한은 한국 시간 그날의 끝(23:59:59.999)으로 저장한다(DB.md §27.8). */
 export const isDateOnly = (at: Date) => local(at).endsWith("T23:59:59.999Z");
 export const deadlineWhen = (at: Date, dateOnly: boolean): S["DispatchDeadline"] => ({ precision: dateOnly ? "date" : "datetime", date: local(at).slice(0, 10), at: dateOnly ? null : at.toISOString() });
-export const sameTime = (a: Date | null | undefined, b: Date | null | undefined) => !!a && !!b && a.getTime() === b.getTime();
+/** DB의 infinity는 Date가 아니라 숫자로 온다. 언제인지 알 수 없으므로 모르는 기한으로 읽는다. */
+export const finiteDate = (value: Date | null | undefined): Date | null => value instanceof Date && Number.isFinite(value.getTime()) ? value : null;
+export const sameTime = (a: Date | null | undefined, b: Date | null | undefined) => { const left = finiteDate(a), right = finiteDate(b); return !!left && !!right && left.getTime() === right.getTime(); };
 
 type Deadline = Pick<TaskValues, "deadlineKind" | "dueDateOnly">;
 const unknownDeadline: Deadline = { deadlineKind: null, dueDateOnly: null };
@@ -45,9 +47,12 @@ export function orderDeadline(due: Date | null, shippingDue: Date | null, run: R
 export function claimDeadline(due: Date | null, claim: Claim, shippingDue: Date | null, run: Run | undefined): Deadline {
   if (due === null) return unknownDeadline;
   if (sameTime(due, claim.deadline_at)) return { deadlineKind: `${claim.kind as "cancel" | "return" | "exchange"}_claim`, dueDateOnly: claim.deadline_date_only };
-  if (claim.kind !== "cancel" || !run || sold.has(run.state)) return unknownDeadline;
-  return run.kind === "replacement" ? unknownDeadline : orderDeadline(due, shippingDue, run);
+  return usesShippingDue(claim, run) ? orderDeadline(due, shippingDue, run) : unknownDeadline;
 }
+/** 취소 처리 기한을 모를 때 발송 기한을 대신 쓰는 주문인지. 판매처에서 이미 발송 처리된 주문과 교환 재발송은 아니다. */
+const usesShippingDue = (claim: Claim, run: Run | undefined) => claim.kind === "cancel" && !!run && run.kind !== "replacement" && !sold.has(run.state);
+/** 할 일에 기한이 적혀 있지 않은 클레임이 쓸 기한(R439). 아는 처리 기한, 취소면 그다음은 발송 기한이다. */
+export const claimDue = (claim: Claim, shippingDue: Date | null, run: Run | undefined): Date | null => finiteDate(claim.deadline_at) ?? (usesShippingDue(claim, run) ? shippingDue : null);
 
 const shippedStates = new Set(["송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료", "수취인가림"]);
 const waitingStates = new Set(["신규", "매칭필요", "발주대기", "발주보류"]);
@@ -112,31 +117,34 @@ export function selectBadge(group: S["HomeTaskGroup"], tasks: readonly BadgeTask
 
 type Dispatch = { scheduledAt: Date; earliestDeadline: Date | null };
 /**
- * 먼저 확인할 일의 기한 가운데 asOf 뒤에 올 가장 이른 것. 이름 붙이지 못한 기한이 더 이를 수 있으면 모름이다.
- * 급한 할 일이 있는데 기한을 하나도 모르면 "앞으로 올 기한이 없음"이라고 말하지 않는다.
+ * 먼저 확인할 일의 기한 가운데 asOf 뒤에 올 가장 이른 것. 처음부터 기한을 모르는 할 일은 빼고 아는 것끼리 견준다(R439).
+ * 할 일과 발주서에는 가장 이른 기한 하나만 저장돼 있다. 그것이 지났고 걸린 기한이 여럿일 수 있으면 다음 기한이 언제인지 모른다(R435).
+ * sources는 할 일마다 그 하나로 합쳤을 수 있는 기한의 수다. 없거나 null이면 몇 개인지 모르는 것이고 여럿으로 본다.
  */
-export function nearestDeadline(tasks: readonly S["HomeTask"][], dispatches: ReadonlyMap<string, Dispatch>, asOf: string, complete: boolean): S["HomeNearestDeadline"] {
+export function nearestDeadline(tasks: readonly S["HomeTask"][], dispatches: ReadonlyMap<string, Dispatch>, asOf: string, complete: boolean,
+  sources: ReadonlyMap<string, number | null> = new Map()): S["HomeNearestDeadline"] {
   const unknown = { state: "uncollected" as const, deadline: null };
   if (!complete) return unknown;
   const now = Date.parse(asOf);
-  let best: { at: number; deadline: S["HomeTaskDeadline"] } | undefined, unnamed = Infinity, missing = false;
-  const offer = (at: Date | null, kind: DeadlineKind | null, dateOnly = false) => {
-    if (at === null || at.getTime() <= now) return;
+  let best: { at: number; deadline: S["HomeTaskDeadline"] } | undefined, unnamed = Infinity, hidden = false;
+  const offer = (at: Date, kind: DeadlineKind | null, dateOnly: boolean) => {
+    if (at.getTime() <= now) return;
     if (kind === null) { unnamed = Math.min(unnamed, at.getTime()); return; }
     if (!best || at.getTime() < best.at) best = { at: at.getTime(), deadline: { kind, when: deadlineWhen(at, dateOnly) } };
   };
   for (const task of tasks) {
     if (!task.urgent) continue;
+    let earliest = task.dueAt === null ? null : new Date(task.dueAt), kind = task.deadline?.kind ?? null, dateOnly = task.deadline?.when.precision === "date";
     if (task.group === "pending_dispatch") {
       const dispatch = task.target.id ? dispatches.get(task.target.id) : undefined;
       if (!dispatch) return unknown;
-      offer(dispatch.scheduledAt, "dispatch_schedule");
-      if (dispatch.earliestDeadline) offer(dispatch.earliestDeadline, "shipping", isDateOnly(dispatch.earliestDeadline));
-    } else if (task.dueAt !== null) {
-      const at = new Date(task.dueAt);
-      offer(at, task.deadline?.kind ?? null, task.deadline?.when.precision === "date");
-    } else if (task.relation !== "unrelated" && task.processingAction !== "canceled_shipment") missing = true;
+      offer(dispatch.scheduledAt, "dispatch_schedule", false);
+      earliest = dispatch.earliestDeadline; kind = "shipping"; dateOnly = earliest !== null && isDateOnly(earliest);
+    }
+    if (earliest === null) continue;
+    if (earliest.getTime() <= now && (sources.get(task.id) ?? Infinity) > 1) hidden = true;
+    offer(earliest, kind, dateOnly);
   }
-  if (unnamed < (best?.at ?? Infinity) || !best && missing) return unknown;
+  if (hidden || unnamed < (best?.at ?? Infinity)) return unknown;
   return best ? { state: "scheduled", deadline: best.deadline } : { state: "none", deadline: null };
 }

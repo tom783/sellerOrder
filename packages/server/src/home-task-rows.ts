@@ -20,6 +20,25 @@ const productOrder = (a: Product, b: Product) => Number(a.revenue === null) - Nu
   || (a.revenue && b.revenue ? b.revenue.amount - a.revenue.amount : 0)
   || scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.id, b.id);
 
+const deadlineTime = (when: S["DispatchDeadline"] | null) => when === null ? Infinity : Date.parse(when.at ?? `${when.date}T23:59:59.999+09:00`);
+/**
+ * 공급처 줄끼리의 순서(R442·R444). 이름은 스냅샷에 고정돼 있지 않아 쓰지 않는다. 쪽을 넘기는 사이 이름이 바뀌면 줄이 빠지거나 겹친다.
+ * 발송 기한을 넘기는 발주는 발주 시각, 발주 시각이 없어 기다리는 주문은 그 뒤에 가장 이른 발송 기한 순이다. 비어 있으면 끝이고 같으면 할 일 ID다.
+ */
+function supplierOrder(a: S["HomeTaskRow"], b: S["HomeTaskRow"]) {
+  const rank = (row: S["HomeTaskRow"]) => row.supplierTask?.taskKind === "dispatch_time_missing" ? 1 : 0;
+  const time = (row: S["HomeTaskRow"]) => rank(row) ? deadlineTime(row.supplierTask?.earliestDeadline ?? null) : row.supplierTask?.scheduledAt ? Date.parse(row.supplierTask.scheduledAt) : Infinity;
+  const left = time(a), right = time(b);
+  return rank(a) - rank(b) || (left === right ? 0 : left - right) || scalarCompare(a.id, b.id);
+}
+/** 표시줄의 순서(API.md "홈 기본 목록 보강"의 "공유 일 대표" 문단). 모두 같은 스냅샷에 고정된 값이다. */
+export function homeRowOrder(a: S["HomeTaskRow"], b: S["HomeTaskRow"]) {
+  const suppliers = Number(a.kind === "supplier") - Number(b.kind === "supplier");
+  return groupRank[a.group as Group] - groupRank[b.group as Group] || Number(b.urgent) - Number(a.urgent) || suppliers
+    || (a.kind === "supplier" ? supplierOrder(a, b) : Number(a.sortRevenue === null) - Number(b.sortRevenue === null) || (a.sortRevenue && b.sortRevenue ? b.sortRevenue.amount - a.sortRevenue.amount : 0)
+      || scalarCompare(a.displayName.normalize("NFC"), b.displayName.normalize("NFC")) || scalarCompare(a.id, b.id));
+}
+
 /** Build the product-related part of the complete selected snapshot before pagination. */
 export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFact[], products: readonly Product[], filter: Filter, search?: string) {
   const productById = new Map(products.map(product => [product.id, product]));
@@ -61,9 +80,7 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
       ...(shared ? { taskId: task.id, target: task.target, processingAction: task.processingAction } : {}) }, task);
   }
   for (const [row, tasks] of members) row.badge = selectBadge(row.group, tasks);
-  const rows = [...grouped.values()].sort((a, b) => groupRank[a.group as Group] - groupRank[b.group as Group] || Number(b.urgent) - Number(a.urgent)
-    || Number(a.sortRevenue === null) - Number(b.sortRevenue === null) || (a.sortRevenue && b.sortRevenue ? b.sortRevenue.amount - a.sortRevenue.amount : 0)
-    || scalarCompare(a.displayName.normalize("NFC"), b.displayName.normalize("NFC")) || scalarCompare(a.id, b.id));
+  const rows = [...grouped.values()].sort(homeRowOrder);
   const counts: Partial<Record<Group, number>> = {};
   for (const row of rows) counts[row.group as Group] = (counts[row.group as Group] ?? 0) + row.taskCount;
   return { rows, counts };
