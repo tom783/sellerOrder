@@ -409,3 +409,4 @@
 - 2026-12-25 · T277-240 · DevOps · DB 제약 시험은 CI에서 세 묶음(A integration-db, B integration-db-extra, C integration-db-c)으로 돈다. 새 시험은 db:verify와 db-verify-groups.json의 A나 C에 등록하고 B는 migration·보관 시험 자리로 남긴다
 - 2026-12-25 · T236-187 · 서비스 기획 총괄 · 없음
 - 2026-12-25 · T277-86 · 풀스택 개발자 · 홈 요약 띠와 메뉴의 할 일 수는 taskCheck 하나로 확인 상태를 정한다. 네 칸은 확인 중·확인 못 함이어도 모두 누를 수 있다(R385).
+- 2026-12-25 · T236-191 · 서비스 기획 총괄 · 없음
