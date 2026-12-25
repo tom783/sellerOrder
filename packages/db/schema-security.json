@@ -151,6 +151,10 @@
     {
       "file": "20261225020100_supplier_switch_validate.sql",
       "sha256": "13fc5e2d95da2db562151f51e01379fa980eb82e9793bcb52e32a572efb29e17"
+    },
+    {
+      "file": "20261225030000_state_event_index.sql",
+      "sha256": "1452a153c762a38af0eceaa2bf1798cabfd4ab6198153f81d5f2ae84fedbe061"
     }
   ],
   "schema": [
