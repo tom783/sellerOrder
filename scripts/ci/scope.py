@@ -49,7 +49,8 @@ def classify(paths):
 
 def changed_paths(base):
     if base and set(base) != {'0'}:
-        command = ['git', 'diff', '--name-only', '-z', f'{base}...HEAD']
+        # 이름 바꾸기를 감지하면 새 경로만 나온다. 옛 경로도 판정하도록 git 설정과 관계없이 삭제+추가로 읽는다.
+        command = ['git', 'diff', '--name-only', '--no-renames', '-z', f'{base}...HEAD']
     else:
         command = ['git', 'ls-files', '-z']
     return subprocess.check_output(command).decode().strip('\0').split('\0')

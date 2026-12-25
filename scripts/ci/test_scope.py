@@ -144,18 +144,27 @@ class ScopeTest(unittest.TestCase):
 class ScopeOutputTest(unittest.TestCase):
     """scope.py를 실제 git 변경으로 실행해 GITHUB_OUTPUT 줄을 확인한다."""
 
-    def run_scope(self, changed):
+    def run_scope(self, changed=(), renamed=()):
+        """changed는 새로 쓰는 경로, renamed는 내용을 그대로 둔 채 옮기는 (옛 경로, 새 경로)."""
         script = Path(__file__).resolve().parent / 'scope.py'
         with tempfile.TemporaryDirectory() as repo:
             git = ['git', '-C', repo, '-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid']
             subprocess.run(['git', 'init', '-q', repo], check=True)
+            # 이름 바꾸기 감지를 켜 두어 사용자·러너의 git 설정과 관계없이 같은 조건에서 시험한다.
+            subprocess.run([*git, 'config', 'diff.renames', 'true'], check=True)
             Path(repo, 'seed').write_text('seed\n')
+            for old, _ in renamed:
+                Path(repo, old).parent.mkdir(parents=True, exist_ok=True)
+                Path(repo, old).write_text(f'{old}\n' * 20)
             subprocess.run([*git, 'add', '-A'], check=True)
             subprocess.run([*git, 'commit', '-qm', 'seed'], check=True)
             base = subprocess.check_output(['git', '-C', repo, 'rev-parse', 'HEAD']).decode().strip()
             for path in changed:
                 Path(repo, path).parent.mkdir(parents=True, exist_ok=True)
                 Path(repo, path).write_text('changed\n')
+            for old, new in renamed:
+                Path(repo, new).parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run([*git, 'mv', old, new], check=True)
             subprocess.run([*git, 'add', '-A'], check=True)
             subprocess.run([*git, 'commit', '-qm', 'change'], check=True)
             output, summary = Path(repo, '.out'), Path(repo, '.summary')
@@ -194,6 +203,24 @@ class ScopeOutputTest(unittest.TestCase):
         self.assertEqual(self.run_scope(['docs/contracts/DB.md', 'packages/server/src/http.ts']),
                          self.expected_output(code=True, server=True, local=True, contract=True, db_verify=True,
                                               db_migrations=True))
+
+    def test_code_input_renamed_to_document_path_is_code(self):
+        # 옛 경로가 코드 입력이면 새 경로가 문서여도 코드 변경이다.
+        self.assertEqual(self.run_scope(renamed=[('design/base.tokens.json', 'design/old.tokens.json')]),
+                         self.expected_output(code=True, server=True, local=True, contract=True))
+
+    def test_code_moved_under_docs_is_code(self):
+        for old, new, scope in (
+                ('packages/server/src/http.ts', 'docs/examples/http.ts', {'server': True}),
+                ('apps/local/src/main.ts', 'docs/examples/main.ts', {})):
+            with self.subTest(old=old):
+                self.assertEqual(self.run_scope(renamed=[(old, new)]),
+                                 self.expected_output(code=True, local=True, contract=True, **scope))
+
+    def test_document_rename_stays_docs_only(self):
+        self.assertEqual(self.run_scope(renamed=[('docs/FUNCTIONAL.md', 'docs/archive/FUNCTIONAL.md'),
+                                                 ('design/feedback.md', 'wiki/feedback.md')]),
+                         self.expected_output())
 
 
 if __name__ == '__main__':

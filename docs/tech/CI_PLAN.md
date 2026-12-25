@@ -98,6 +98,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A·B·C 가운데 한 곳에도 등록한다. migration·보관 suite가 함께 도는 B는 그 시험이 늘 자리로 남겨 두고, 제약 시험은 먼저 A나 C에 넣는다. setup이 문서 전용 변경에서도 미등록·중복·없는 파일·없는 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
 
 - 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`를 돌린다. 일반 문서만 바뀌면 `contract`의 문서 검사만 돈다. 예외인 계약 입력은 `scripts/ci/scope.py`의 `CONTRACT_INPUTS`에 있는 `docs/contracts/openapi.yaml`·`docs/contracts/API.md`·`docs/contracts/DB.md`다. 이 문서만 바뀌면 `code`·`server`·`local`은 false로 유지하면서 `contract`를 true로 하여 웹 타입 재현과 Job 계약 호환 시험을 실행한다(DB.md의 별도 DB 검증은 아래 참조). 시험의 `docs/` 문자열 참조와 목록은 `scripts/ci/test_scope.py`가 대조한다. 경로를 여러 문자열로 나누거나 동적으로 계산하거나 검사 범위 밖의 도우미·외부 패키지에서 읽는 경우는 자동으로 찾지 못하므로 계약 시험 변경 시 직접 확인한다. 디자인 폴더의 코드 입력은 현재 없고 `CODE_INPUTS`와 코드 참조 대조를 유지한다. 발단은 [PR #191](https://github.com/tom783/sellerOrder/pull/191)에서 API·DB 문서를 시험이 읽는데 문서 전용 변경 시 시험이 생략된 것이다.
+- 이름을 바꾸거나 옮긴 파일은 옛 경로와 새 경로를 모두 판정에 넣는다(`git diff --no-renames`). 코드 파일을 문서 경로로 옮긴 PR도 문서 전용이 아니다(T277-249).
 - DB 검증 문서 입력은 `scripts/ci/scope.py`의 세 목록으로 별도 판정한다. `db:verify`: `docs/contracts/DB.md`, `docs/planning/index.json`, `docs/db/evidence/T277-94-inputs.json`, `T277-96-inputs.json`, `T277-99-inputs.json`; `db:verify:migrations`: `docs/contracts/DB.md`(적용 전 확인 조회를 앞 판에서 돌린다, T277-205)와 같은 evidence 폴더의 `T277-35-inputs.json`, `T277-36-review-inputs.json`, `T277-44-inputs.json`, `T277-46-implementation-inputs.json`, `T277-89-inputs.json`. `db:verify:retention:suite`의 문서 입력은 현재 없다. 문서 입력만 바뀌면 해당 검증과 격리 PG·의존성 준비만 실행하며 서비스 PG, 모의 서버 통합 시험 및 다른 DB 검증은 생략한다. DB.md는 계약 시험도 실행한다. 서버·공유 코드 변경의 기존 검증은 모두 유지한다.
 - `test_scope.py`는 세 package 명령에서 정적 import와 문자열 `scripts/*.ts` 호출을 재귀 추적해 문서 경로와 목록을 대조한다. 문자열 분할·동적 계산·동적 호출·외부 패키지·비문자열 접근은 자동으로 찾지 못하므로 관련 코드 변경 시 직접 조사한다. CI에서 호출하지 않는 `measure-home-snapshot.ts`는 대상이 아니다.
 - 단일 실측(2026-12-23 UTC, 각 1회): [DB.md만 변경한 PR의 integration](https://github.com/tom783/sellerOrder/actions/runs/51451405910/job/158993620643)은 시작~끝 3분 42초, `DB 제약 시험(db:verify)` 단계는 3분 15초(격리 DB 역할 준비·마이그레이션 포함). 비교 대상 [서버·공유 코드 검사 main integration](https://github.com/tom783/sellerOrder/actions/runs/51449649981/job/158987851529)은 5분 4초다. 러너 및 부하에 따른 변동이 있어 한 번의 참고값이다.
@@ -216,7 +217,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 `contract` 잡의 의존성 설치 뒤에 `pnpm api:web-types:check`를 독립 단계로 실행한다. `scripts/web-api-types.ts`가 OpenAPI의 읽기 모델로 재생성한 바이트와 `apps/web/app/_shell/api.generated.ts`를 읽기 전용으로 대조하며, 다르면 실패한다. 기존 `within-budget.sh`의 공유 870초 마감과 잡 상한 4분을 그대로 적용한다.
 
-위치를 `contract`로 정한 이유는 `docs/contracts/openapi.yaml`만 바뀌어도 `scope.py`의 `CONTRACT_INPUTS`에 따라 `contract=true`여서 이 단계가 실행되기 때문이다. `scripts/web-api-types.ts`·`apps/web/app/_shell/api.generated.ts`는 코드 경로라 각각 단독 변경에서도 `code=true`·`contract=true`다. 경로 판정 변경은 필요 없다. `tokens:check`는 추가하지 않는다. `unit`의 `apps/web/app/_shell/contracts.test.ts`가 같은 `tokenCss()`로 토큰 원본 전체와 생성 CSS 바이트를 이미 대조하고, 토큰 원본 단독 변경도 전체 검사 대상으로 보장돼 중복이다(3절 T277-76).
+위치를 `contract`로 정한 이유는 `docs/contracts/openapi.yaml`만 바뀌어도 `scope.py`의 `CONTRACT_INPUTS`에 따라 `contract=true`여서 이 단계가 실행되기 때문이다. `scripts/web-api-types.ts`·`apps/web/app/_shell/api.generated.ts`는 코드 경로라 각각 단독 변경에서도 `code=true`·`contract=true`다. 경로 판정 변경은 필요 없다. `tokens:check`는 `contract`가 아니라 `unit` 잡에서 돈다. `앱 단위 시험` 단계의 `pnpm unit`(`package.json`)이 `pnpm tokens:check`를 먼저 실행하고, 통과하면 앱별 단위 시험을 돌린다. 이 단계는 `server=true`일 때만 실행되며 토큰 원본 단독 변경도 여기에 든다(3절 T277-76).
 
 | 원격 증거 | 실행·대상 | 결과·소요 시간 |
 |---|---|---|
@@ -461,6 +462,13 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-10 보완 — 이름 바꾸기 판정·`tokens:check` 자리 (T277-249)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3절 경로별 실행·`scripts/ci/scope.py`·`test_scope.py` | 이름을 바꾼 파일의 옛 경로도 판정에 넣음. 실제 git 이름 바꾸기로 시험 | PR #272 검수 지적 |
+| 3-2절 | `tokens:check`를 추가하지 않는다는 옛 문장을 `unit` 잡에서 도는 지금 상태로 고침 | `package.json`의 `unit`, `ci.yml`의 `unit` 잡 |
 
 ### draft-10 보완 — DB 시험 세 잡 (T277-240)
 
