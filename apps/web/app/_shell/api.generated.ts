@@ -1166,7 +1166,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1452,7 +1452,7 @@ export interface components {
             nextDispatch?: components["schemas"]["NextDispatch"];
             /** @description 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다. */
             claimTask?: components["schemas"]["HomeTaskClaimKind"] | null;
-            /** @description 클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
+            /** @description 클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. 취소된 주문 출고의 target.kind가 order_item이면 필수다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
             claimId?: string;
             /** @description 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다. */
             shipment?: components["schemas"]["HomeTaskShipment"] | null;
@@ -1483,7 +1483,7 @@ export interface components {
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**
-             * @description before_order는 발주 전이라 물을 공급처가 없음(R376), self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
+             * @description before_order는 발주 전이라 물을 공급처가 없음(R376). 화면이 승인을 권하는 근거라 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005). self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
              * @enum {string}
              */
             state: "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered" | "not_asked";
@@ -1518,7 +1518,7 @@ export interface components {
             checkedAt: string | null;
         } & unknown;
         /**
-         * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
+         * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
          * @enum {string}
          */
         HomeTaskClaimKind: "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing";
@@ -1568,13 +1568,13 @@ export interface components {
         /** @description 연결 확인의 까닭과 바뀐 것(T277-251). */
         HomeTaskConnectionCheck: {
             /**
-             * @description renamed는 판매처에서 이름이나 옵션이 바뀜, first_seen은 처음 보는 이름, sales_stopped는 판매처에서 판매를 멈춤, product_removed는 연결된 내 상품이 삭제됨. null은 까닭을 모르는 것이다.
+             * @description renamed는 판매처에서 이름이나 옵션이 바뀜, first_seen은 처음 보는 이름, sales_stopped는 판매처에서 판매를 멈춤, product_removed는 연결된 내 상품이 삭제됨. null은 까닭을 모르는 것이고, 이름이 바뀌었는지도 모르면 productName과 optionName을 함께 준다.
              * @enum {string|null}
              */
             reason: "renamed" | "first_seen" | "sales_stopped" | "product_removed" | null;
-            /** @description 판매처 상품명의 전과 지금. 필드가 없으면 바뀌지 않은 것이다. */
+            /** @description 판매처 상품명의 전과 지금. before는 판매자가 마지막으로 연결을 확인한 때의 상품명이다. 필드가 없으면 바뀌지 않은 것이다. 앞 값을 모르면 필드를 빼지 않고 before=null로 준다. */
             productName?: components["schemas"]["HomeTaskTextChange"];
-            /** @description 판매처 옵션의 전과 지금. 필드가 없으면 바뀌지 않은 것이다. */
+            /** @description 판매처 옵션의 전과 지금. before는 판매자가 마지막으로 연결을 확인한 때의 옵션이다. productName.before가 null이면 옵션이 바뀌지 않았어도 필수다. 화면이 판매처 상품명과 판매처 옵션을 둘 다 보이기 때문이다(R395). 그 밖에 필드가 없으면 바뀌지 않은 것이다. */
             optionName?: components["schemas"]["HomeTaskTextChange"];
             /** @description 연결됐던 내 상품과 판매 옵션의 이름. 내 상품이 삭제됐을 때만 준다. null은 모르는 것이고 화면은 줄을 숨긴다. */
             previousProduct?: {
@@ -1582,10 +1582,10 @@ export interface components {
                 /** @description 옵션이 없던 상품이면 빈 문자열이다. */
                 optionName: string;
             } | null;
-        } & (unknown & unknown);
-        /** @description 바뀐 글 하나의 전과 지금(T277-251). 바뀐 것만 준다. 앞 값을 모르면 바뀌지 않았다고 적지 않는다. */
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 바뀐 글 하나의 전과 지금(T277-251). 바뀐 것만 준다. 앞 값을 몰라 바뀌었는지 모르는 것도 준다. 앞 값을 모르면 바뀌지 않았다고 적지 않는다. */
         HomeTaskTextChange: {
-            /** @description 앞 값. null은 앞 값을 모르는 것이다. 전에 값이 없었던 것은 빈 문자열이다. */
+            /** @description 앞 값. 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 A이고 바로 앞의 값 B를 주지 않는다. null은 앞 값을 모르는 것이고 화면은 화살표 없이 지금 값만 보인다. 전에 값이 없었던 것은 빈 문자열이다. */
             before: string | null;
             /** @description 지금 값. 지금 값이 없으면 빈 문자열이다. */
             now: string;
@@ -1598,7 +1598,7 @@ export interface components {
             linkId: string;
             /** @description 지금 수량 배수. SupplyProductLink.quantityMultiplier와 같은 값이다. 거래처 상품 바뀜에서만 준다. null은 모르는 것이며 1로 채우지 않는다. */
             quantityMultiplier?: number | null;
-            /** @description 바뀐 규격이나 구성의 전과 지금. 거래처 상품 바뀜에서만 준다. null은 무엇이 바뀌었는지 모르는 것이다. */
+            /** @description 바뀐 규격이나 구성의 전과 지금. before는 판매자가 마지막으로 연결을 확인한 때의 값이다(R395). 거래처 상품 바뀜에서만 준다. null은 무엇이 바뀌었는지 모르는 것이고 화면은 줄을 숨긴다. */
             changes?: components["schemas"]["HomeTaskTextChange"][] | null;
             /**
              * Format: date-time

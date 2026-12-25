@@ -41,6 +41,7 @@ const claim = (type: S["HomeTaskClaim"]["type"], claimTask: S["HomeTaskClaimKind
   badgeKind: type === "cancel" ? (claimTask === "cancel_before_shipping" ? "cancel_block" : "cancel_check") : type === "return" ? "return_check" : "exchange_check",
   claim: { type, shipped: claimTask !== "cancel_before_shipping" && claimTask !== "cancel_while_sending" }, ...patch, detail: { orderNumber: "1", claimId: "claim-1", claimTask, ...detail } });
 const shipment: S["HomeTaskShipment"] = { carrierCode: "CJ", trackingNumber: "123456789012", receivedAt: at, shipmentRevision: 2, orderRevision: 7 };
+const answer = (state: string) => ({ state, result: null, answeredAt: null, reasonCode: null, reasonText: null });
 const set = (task: Task, detail: object, patch: object = {}): unknown => ({ ...task, ...patch, detail: { ...task.detail, ...detail } });
 
 const sending = claim("cancel", "cancel_while_sending", { ...urgent, ...due("cancel_claim") }, { claimState: "감지됨" });
@@ -65,9 +66,10 @@ const soldOut: Task = { ...base, processingAction: "inventory_out_of_stock", tas
 
 describe("클레임 할 일의 종류", () => {
   it("종류마다 맞는 할 일을 받는다", () => {
-    accept("HomeTask", [["나가기 전 취소", claim("cancel", "cancel_before_shipping", due("cancel_claim"))], ["보내는 중", sending], ["이미 출고됨", shipped], ["취소된 주문 출고", canceled],
+    accept("HomeTask", [["나가기 전 취소", claim("cancel", "cancel_before_shipping", due("cancel_claim"))], ["보내는 중", sending], ["보내는 중의 정보 줄(주문번호, 공급처, 취소 처리 기한)", set(sending, { orderNumber: "1", supplier })], ["이미 출고됨", shipped], ["취소된 주문 출고", canceled],
       ["취소의 클레임 확인 필요", claim("cancel", "claim_check", due("shipping"))], ["회수 안내", claim("return", "collection_notice", due("return_claim"), { supplier })], ["회수 지연", delayed],
       ["교환 회수 지연", claim("exchange", "collection_delayed", { ...urgent, ...due("exchange_claim") })], ["판매처에서 처리", claim("return", "marketplace_processing", due("return_claim"))], ["교환의 클레임 확인 필요", exchange],
+      ["맡아서 급한 표시가 없는 보내는 중", { ...sending, urgent: false, state: "담당중" }], ["맡아서 급한 표시가 없는 취소된 주문 출고", { ...canceled, urgent: false, state: "담당중" }], ["클레임이 대상인 취소된 주문 출고", { ...set(canceled, { claimId: undefined }) as Task, target: target("claim") }],
       ["종류를 모름", set(shipped, { claimTask: null, shipment: undefined, marketplaceDispatched: undefined })], ["맡아서 급한 표시가 없는 회수 지연", { ...delayed, urgent: false, state: "담당중" }]]);
     expect(contract.taskDetail.claimTasks.map((row: { kind: string }) => row.kind)).toEqual(schemas.HomeTaskClaimKind.enum);
     for (const kind of schemas.HomeTaskClaimKind.enum) expect(guide.includes(`\`${kind}\``), kind).toBe(true);
@@ -84,7 +86,31 @@ describe("클레임 할 일의 종류", () => {
       ["보내는 중인데 급하지 않음", { ...sending, urgent: false, state: "열림" }], ["보내는 중인데 발송 기한", { ...sending, ...due("shipping") }], ["보내는 중인데 기한 없음", { ...sending, ...none }], ["보내는 중인데 나갔다고 함", { ...sending, claim: { type: "cancel", shipped: true } }],
       ["취소된 주문 출고의 기한", { ...canceled, ...due("cancel_claim") }], ["취소된 주문 출고가 그냥 열림", { ...canceled, urgent: false, state: "열림" }], ["회수 지연이 그냥 열림", { ...delayed, urgent: false, state: "열림" }],
       ["기한을 모르는데 급한 이미 출고됨", { ...shipped, ...urgent, ...none }], ["기한을 모르는데 급한 회수 안내", { ...claim("return", "collection_notice"), ...urgent }],
-      ["이미 출고됨의 교환 기한", { ...shipped, ...due("exchange_claim") }], ["연결되지 않은 주문의 이미 출고됨", { ...shipped, relation: "unlinked_claim", products: [] }], ["모르는 종류", set(shipped, { claimTask: "resend_notice" })]]);
+      ["이미 출고됨의 교환 기한", { ...shipped, ...due("exchange_claim") }], ["모르는 종류", set(shipped, { claimTask: "resend_notice" })]]);
+  });
+  it("생길 때부터 급한 세 종류는 긴급이면 급하고, 열림일 수 없다", () => {
+    for (const [name, task] of [["보내는 중", sending], ["취소된 주문 출고", canceled], ["회수 지연", delayed]] as const) {
+      accept("HomeTask", [[name, task], [`${name}: 맡음`, { ...task, urgent: false, state: "담당중" }], [`${name}: 미룸`, { ...task, urgent: false, state: "미룸" }]]);
+      reject("HomeTask", [[`${name}: 긴급인데 급하지 않음`, { ...task, urgent: false }], [`${name}: 열림`, { ...task, urgent: false, state: "열림" }]]);
+    }
+  });
+  it("발주 전이라는 답은 나가기 전의 취소에만 준다", () => {
+    const beforeOrder = { supplierAnswer: answer("before_order") };
+    accept("HomeTask", [["나가기 전", set(claim("cancel", "cancel_before_shipping"), beforeOrder)], ["보내는 중의 모름", set(sending, { supplierAnswer: null })]]);
+    reject("HomeTask", [["보내는 중", set(sending, beforeOrder)], ["보내는 중의 기다림", set(sending, { supplierAnswer: answer("waiting") })], ["이미 출고됨", set(shipped, beforeOrder)], ["취소된 주문 출고", set(canceled, beforeOrder)], ["클레임 확인 필요", set(claim("cancel", "claim_check"), beforeOrder)]]);
+  });
+  it("상품주문이 대상인 취소된 주문 출고는 클레임 ID가 있어야 한다", () => {
+    check("HomeTask", canceled); check("HomeTask", set(canceled, { claimId: undefined }), false);
+  });
+  it("연결되지 않은 주문도 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요가 된다", () => {
+    const { supplier: _, ...canceledDetail } = canceled.detail!; void _;
+    const open = (task: Task, detail: object = {}): unknown => ({ ...task, relation: "unlinked_claim", products: [], target: target("claim"), listing: { salesSourceId: "source-1", listingIdentity, productName: "제주 감귤", optionName: "3kg" }, detail: { ...task.detail, ...detail } });
+    const notAsked = { supplierAnswer: answer("not_asked"), marketplaceDispatched: true };
+    accept("HomeTask", [["나가기 전", open(claim("cancel", "cancel_before_shipping"), { supplierAnswer: answer("before_order") })], ["이미 출고됨", open(shipped, notAsked)], ["취소된 주문 출고", open({ ...canceled, detail: canceledDetail })],
+      ["취소의 클레임 확인 필요", open(claim("cancel", "claim_check", due("cancel_claim")))], ["판매처에서 처리", open(claim("return", "marketplace_processing"))]]);
+    reject("HomeTask", [["보내는 중", open(sending)], ["회수 안내", open(claim("return", "collection_notice"))], ["회수 지연", open({ ...delayed, detail: { claimId: "c1", claimTask: "collection_delayed" } })],
+      ["공급처의 답", open(shipped, { ...notAsked, supplierAnswer: answer("waiting") })], ["공급처", open(canceled)]]);
+    expect(guide).not.toContain("취소는 발주 전이므로");
   });
   it("T277-168이 여는 두 할 일은 종류 없이 기존 값으로 정보 줄을 채운다", () => {
     const { claimTask: _, ...rest } = exchange.detail!; void _;
@@ -124,6 +150,10 @@ describe("송장", () => {
       ["까닭을 모르는데 빈 목록", issue({ reason: null, sentBy: null, duplicates: [] })], ["올라갔는지 빠짐", issue({ reason: "duplicate", sentBy: null, duplicates: [{ orderItemId: "o2", orderNumber: "1" }] })],
       ["받는 사람", issue({ reason: "duplicate", sentBy: null, duplicates: [{ ...same, recipientName: "가명" }] })], ["다른 할 일의 까닭", set(applyCheck, { trackingIssue: null })]]);
   });
+  it("송장에는 그 상품주문의 판이 늘 있다", () => {
+    const { orderRevision: _, ...rest } = shipment; void _;
+    check("HomeTaskShipment", shipment); check("HomeTaskShipment", rest, false);
+  });
   it("올린 시각은 송장 반영 확인에만, 송장은 네 할 일에만 있다", () => {
     accept("HomeTask", [["송장 반영 확인", applyCheck], ["올린 시각을 모름", set(applyCheck, { shipment: { ...shipment, uploadedAt: null } })], ["받은 시각을 모름", set(trackingCheck, { shipment: { ...shipment, receivedAt: null } })]]);
     reject("HomeTask", [["올린 시각이 빠짐", set(applyCheck, { shipment })], ["송장 확인의 올린 시각", set(trackingCheck, { shipment: { ...shipment, uploadedAt: at } })], ["회수 지연의 송장", set(delayed, { shipment })], ["송장 입력의 송장", set(trackingCheck, { trackingIssue: undefined }, { badgeKind: "tracking_input" })],
@@ -134,10 +164,11 @@ describe("송장", () => {
 describe("연결 확인과 거래처 상품", () => {
   it("까닭마다 바뀐 것만 전과 지금으로 준다", () => {
     const reason = (value: unknown) => set(connection, { connectionCheck: value });
-    accept("HomeTask", [["옵션이 바뀜", connection], ["처음 보는 이름, 앞 이름을 모름", reason({ reason: "first_seen", productName: { before: null, now: "제주 감귤" } })], ["옵션이 새로 생김", reason({ reason: "renamed", optionName: { before: "", now: "5kg" } })],
+    accept("HomeTask", [["옵션이 바뀜", connection], ["처음 보는 이름, 앞 이름을 모름", reason({ reason: "first_seen", productName: { before: null, now: "제주 감귤" }, optionName: { before: "3kg", now: "3kg" } })], ["까닭과 앞 이름을 모름", reason({ reason: null, productName: { before: null, now: "제주 감귤" }, optionName: { before: null, now: "3kg" } })], ["옵션이 새로 생김", reason({ reason: "renamed", optionName: { before: "", now: "5kg" } })],
       ["판매를 멈춤", reason({ reason: "sales_stopped" })], ["까닭을 모름", reason({ reason: null })], ["전부 모름", reason(null)]]);
-    reject("HomeTask", [["바뀌었는데 바뀐 것이 없음", reason({ reason: "renamed" })], ["멈췄는데 바뀐 것", reason({ reason: "sales_stopped", productName: { before: "가", now: "나" } })], ["앞 값 자리가 없음", reason({ reason: "renamed", productName: { now: "나" } })],
+    reject("HomeTask", [["바뀌었는데 바뀐 것이 없음", reason({ reason: "renamed" })], ...(["renamed", "first_seen", null]).map<Example>(value => [`앞 이름을 모르는데 옵션이 없음 ${value}`, reason({ reason: value, productName: { before: null, now: "나" } })]), ["멈췄는데 바뀐 것", reason({ reason: "sales_stopped", productName: { before: "가", now: "나" } })], ["앞 값 자리가 없음", reason({ reason: "renamed", productName: { now: "나" } })],
       ["지금 값을 모름", reason({ reason: "renamed", productName: { before: "가", now: null } })], ["다른 할 일", set(changed, { connectionCheck: null })]]);
+    expect(schemas.HomeTaskTextChange.properties.before.description).toContain("마지막으로 연결을 맞다고 확인한 때의 값");
   });
   it("연결된 내 상품이 삭제되면 상품 없는 줄로 준다", () => {
     accept("HomeTask", [["삭제됨", removed], ["이름을 모름", set(removed, { connectionCheck: { reason: "product_removed", previousProduct: null } })], ["까닭을 모름", set(removed, { connectionCheck: { reason: null } })]]);
@@ -217,7 +248,7 @@ describe("버튼의 operation", () => {
     expect(operation["x-error-codes"]["429"]).toContain(cooldown.code);
     expect(operation["x-marketplace-check-contract"]).toBe("x-home-v2-contract.marketplaceCheck");
     expect(operation.parameters.map((row: { $ref?: string }) => row.$ref)).toContain("#/components/parameters/ExpectedRevision");
-    for (const text of [operation.description, schemas.MarketplaceCheck.description, schemas.Command.properties.marketplaceCheck.description, api.paths["/orders/{orderItemId}/sync"].post.description, api.paths["/claims/{claimId}/sync"].post.description]) expect(text).toContain("action=recheck");
+    for (const text of [operation.description, schemas.MarketplaceCheck.description, schemas.Command.properties.marketplaceCheck.description, operation["x-guard"], api.paths["/orders/{orderItemId}/sync"].post["x-guard"], api.paths["/claims/{claimId}/sync"].post["x-guard"], api.paths["/orders/{orderItemId}/sync"].post.description, api.paths["/claims/{claimId}/sync"].post.description]) expect(text).toContain("action=recheck");
   });
   it("반송 처리는 메모 없이도 받고 빈 메모는 받지 않는다", () => {
     const path = "/claims/{claimId}/return-handling";
@@ -228,14 +259,36 @@ describe("버튼의 operation", () => {
     const operation = api.paths["/orders/{orderItemId}/template-values"].put, input = { templateVersionId: "t1", templateRevision: 1, values: [{ position: 3, value: "06234" }] };
     expect(operation.operationId).toBe("saveOrderTemplateValues"); expect(api["x-screen-operations"]["SCR-01"]).toContain("saveOrderTemplateValues");
     expect(operation.parameters.slice(1).map((row: { $ref?: string }) => row.$ref)).toEqual(["#/components/parameters/IdempotencyKey", "#/components/parameters/ExpectedRevision"]);
-    expect(operation.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store"); expect(operation["x-db-status"]).toBe("수렴 필요");
-    check("OrderTemplateValuesInput", input);
+    expect(operation.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store"); expect(operation["x-db-status"]).toMatch(/^수렴 필요.*T277-268/);
+    expect(Object.keys(operation.responses)).toEqual(expect.arrayContaining(["409", "412", "422", "428"]));
+    expect(operation["x-error-codes"]).toEqual({ "409": ["IDEMPOTENCY_KEY_REUSED", "INVALID_TRANSITION"], "412": ["VERSION_CONFLICT"], "422": ["VALIDATION_FAILED"] });
+    for (const text of ["응답, 오류, 로그, trace, 사건, 접수 기록에 값을 넣지 않고 no-store", "가릴 때 함께 지운다", "HMAC"]) expect(operation["x-privacy"]).toContain(text);
+    for (const text of ["공급처 품목명을 뺀 지금 빠진 칸 전부", "binding=supplier_item_name인 자리를 보내면 422"]) expect(operation.description).toContain(text);
+    accept("OrderTemplateValuesInput", [["앞의 0", input], ["=로 시작하는 글", { ...input, values: [{ position: 3, value: "=1+1" }] }], ["띄어쓰기가 있는 주소", { ...input, values: [{ position: 3, value: "서울 중구 1" }] }]]);
+    reject("OrderTemplateValuesInput", (["가\n나", "가\t나", "가\u0000", "가\u007f", "가\u0085"]).map(value => [JSON.stringify(value), { ...input, values: [{ position: 3, value }] }]));
     reject("OrderTemplateValuesInput", [["빈 값", { ...input, values: [{ position: 3, value: "  " }] }], ["칸이 없음", { ...input, values: [] }], ["양식판이 없음", { values: input.values }], ["숫자 값", { ...input, values: [{ position: 3, value: 6234 }] }]]);
     const result = { orderItemId: "o1", revision: 3, nextDispatch: { state: "scheduled", at, asOf: at } };
+    check("OrderTemplateValuesResult", { ...result, nextDispatch: { state: "none", at: null, asOf: at } }, true, "품목명이 아직 빠져 있음");
     check("OrderTemplateValuesResult", result); check("OrderTemplateValuesResult", { ...result, values: input.values }, false, "값을 돌려줌");
+  });
+  it("발주서 빈칸을 저장하지 않는 사유를 가르고 판보다 먼저 알린다 (R400)", () => {
+    const operation = api.paths["/orders/{orderItemId}/template-values"].put;
+    const conflict = (code: string, message: string, patch: object = {}) => ({ type: "about:blank", title: "저장하지 않음", status: 409, code: "INVALID_TRANSITION", traceId: "t1", retryable: false, errors: [{ path: "/values", code, message }], ...patch });
+    const reasons = [["DISPATCH_IN_PROGRESS", "지금 발주를 보내는 중이에요. 잠시 뒤 다시 눌러 주세요"], ["ORDER_ALREADY_DISPATCHED", "이미 발주한 주문이라 저장하지 않았어요"], ["MARKETPLACE_VALUES_RECEIVED", "판매처에서 값이 들어와 저장하지 않았어요"]] as const;
+    expect(operation.responses["409"].content["application/problem+json"].schema.$ref).toBe("#/components/schemas/OrderTemplateValuesConflict");
+    expect(operation.responses["409"].headers["Cache-Control"].schema.const).toBe("no-store");
+    for (const [code, message] of reasons) {
+      for (const [, text] of reasons) check("OrderTemplateValuesConflict", conflict(code, text), text === message, `${code} ${text}`);
+      expect(guide.split("\n").some(line => line.startsWith(`| \`${code}\``) && line.includes(message)), code).toBe(true);
+    }
+    accept("OrderTemplateValuesConflict", [["판매자가 이미 적음", conflict("SELLER_VALUES_ALREADY_SAVED", "이미 저장한 칸이에요")], ["직접·SNS 주문", conflict("STATE_NOT_ELIGIBLE", "저장할 수 없는 주문이에요")], ["멱등 충돌", conflict("", "", { code: "IDEMPOTENCY_KEY_REUSED", errors: undefined })]]);
+    reject("OrderTemplateValuesConflict", [["사유가 없음", conflict("", "", { errors: undefined })], ["모르는 사유", conflict("OTHER", "저장하지 않았어요")], ["사유가 둘", conflict("", "", { errors: reasons.slice(0, 2).map(([code, message]) => ({ path: "/values", code, message })) })]]);
+    for (const text of [operation.description, operation["x-cas-contract"], guide]) expect(text.includes("사유 넷에 들면 판이 달라도 409를 먼저 낸다")).toBe(true);
   });
   it("operation이 없는 버튼을 맡은 작업과 함께 적는다", () => {
     for (const [button, task] of Object.entries(contract.taskDetail.buttonsWithoutOperation)) expect(guide.split("\n").some(line => line.includes(button) && line.includes(String(task))), button).toBe(true);
+    expect(Object.keys(contract.taskDetail.buttonsWithoutOperation)).not.toContain("다른 상품에 연결하기");
+    expect(guide).toMatch(/\| 다른 상품에 연결하기 \| 쓰기가 아니라 .*링크/);
   });
 });
 
