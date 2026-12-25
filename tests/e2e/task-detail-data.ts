@@ -19,17 +19,23 @@ export const detailProduct = (patch: Partial<(typeof products)[number]> = {}, am
   nextDispatch: { state: "scheduled" as "scheduled" | "none" | "unknown", at: kst(24, "16:00") as string | null, asOf: now }, ...patch,
   revenue: { ...products[0]!.revenue, salesAmount: amount === null ? null : money(amount), unknownAmountCount: 0 } });
 
-const task = (id: string, patch: Partial<Task>): Task => ({ id, processingAction: "tracking_input", category: "송장", urgent: false, relation: "product", state: "열림",
+const task = (id: string, patch: Partial<Task>): Task => ({ id, processingAction: "template_input", category: "발주·상품", urgent: false, relation: "product", state: "열림",
   target: { kind: "order_item", id: `order-${id}`, salesSourceId: null, listingIdentity: null },
   products: [{ productId: "product-1", productName: mandarin, salesOptionId: "option-1", optionName: "로얄과 / 3kg" }],
-  dueAt: null, reason: "송장을 입력해 주세요", affectedCount: 1, actions: [], ...patch });
+  dueAt: null, reason: "필수 입력 칸을 확인해 주세요.", affectedCount: 1, actions: [], ...patch });
+/** 발송 마감 상세로 여는 할 일. 제 상세가 따로 있는 종류(taskKind, 송장, 클레임)가 아닌 발송 마감 묶음이다. */
 export const shipping = task("shipping", { group: "shipping_deadline", urgent: true, state: "긴급", dueAt: kst(24, "15:00") });
+/** 송장 확인과 송장 반영 확인. 발송 마감 묶음에 있어도 제 종류로 연다. */
+export const tracking = task("tracking", { group: "shipping_deadline", category: "송장", processingAction: "tracking_input", urgent: true, state: "긴급", dueAt: kst(24, "15:00"), reason: "송장을 확인해 주세요." });
+export const trackingSent = task("tracking-sent", { ...tracking, id: "tracking-sent", processingAction: "tracking_confirmation", reason: "송장 반영을 확인해 주세요." });
+/** 공급사 품절. 계약에 taskKind가 없다. */
+export const soldOut = task("sold-out", { group: "stock_claim", processingAction: "supplier_resolution", urgent: true, state: "긴급", dueAt: kst(24, "15:00"), reason: "품절 상품의 발주를 확인해 주세요." });
 export const lowStock = task("low-stock", { group: "connection_inventory", taskKind: "inventory_low_stock", category: "발주·상품", processingAction: "inventory",
   target: { kind: "sale_option", id: "option-1", salesSourceId: null, listingIdentity: null }, recommendedOrderQuantity: 24, reason: "안전재고 부족" });
 export const claim = task("claim", { group: "stock_claim", category: "클레임", processingAction: "claim_confirmation", urgent: true, state: "긴급", dueAt: kst(24, "17:30"), reason: "취소 요청을 확인해 주세요" });
 export const returned = task("returned", { group: "stock_claim", category: "클레임", processingAction: "claim_confirmation", dueAt: kst(26, "18:00"), reason: "반품 요청을 확인해 주세요" });
 export const nameMissing = task("name-missing", { group: "shipping_deadline", taskKind: "supplier_item_name_missing", category: "발주·상품", processingAction: "mapping", urgent: true, state: "긴급",
-  target: { kind: "sale_option", id: "option-1", salesSourceId: null, listingIdentity: null }, dueAt: kst(24, "16:00"), reason: "공급처 품목명이 비어 있어요" });
+  target: { kind: "sale_option", id: "option-1", salesSourceId: null, listingIdentity: null }, dueAt: kst(24, "16:00"), reason: "공급처 품목명을 확인해 주세요." });
 export const others = task("other-product", { group: "stock_claim", category: "클레임", products: [{ productId: "product-9", productName: "다른 상품", salesOptionId: null, optionName: null }] });
 
 export const inventory = { optionId: "option-1", managementState: "active", quantity: 6, safetyStock: 10, targetStock: 30, manualOutOfStock: false, stockStatus: "low_stock",
@@ -55,22 +61,22 @@ export type Scene = { /** 가운데 목록에 "다시 확인하기"가 보이는
 export async function detailApi(page: Page, scene: Scene) {
   await page.clock.setFixedTime(now);
   await fixtureApi(page);
-  const live = { asOf: now, ...scene };
+  const live = { asOf: now, snapshot: summary.snapshot, ...scene };
   const requests: string[] = [];
-  await page.route("**/v1/home/summary", route => route.fulfill({ json: JSON.parse(JSON.stringify(summary).replaceAll(now, live.asOf)) }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...JSON.parse(JSON.stringify(summary).replaceAll(now, live.asOf)), snapshot: live.snapshot } }));
   await page.route("**/v1/products/product-1*", route => route.fulfill(live.product === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.product ?? detailProduct() }));
   await page.route("**/v1/sales-options/*/inventory", route => { requests.push(new URL(route.request().url()).pathname); return route.fulfill(live.inventory === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.inventory ?? inventory }); });
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("view") === "rows") {
       const rows = (live.tasks ?? []) as { group?: string; urgent?: boolean }[];
-      return route.fulfill({ json: rowsPage(rows, (live.product as { name?: string } | null | undefined)?.name ?? mandarin, live.asOf, live.partialList ?? false) });
+      return route.fulfill({ json: { ...rowsPage(rows, (live.product as { name?: string } | null | undefined)?.name ?? mandarin, live.asOf, live.partialList ?? false), snapshot: live.snapshot } });
     }
     if (params.has("filter") || params.get("scope") === "unrelated") return route.fallback();
     requests.push(`tasks${params.has("cursor") ? ` ${params.get("cursor")}` : ""}`);
     if (live.failed) return route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) });
     const rows = live.tasks ?? [], coverage = live.coverage ?? "complete", size = live.pageSize ?? 100, start = Number(params.get("cursor") ?? 0), more = start + size < rows.length;
-    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: summary.snapshot, filter: "all", scope: "all", category: null, coverage,
+    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: live.snapshot, filter: "all", scope: "all", category: null, coverage,
       total: coverage === "complete" ? { value: rows.length, state: "known", asOf: live.asOf, stale: false } : { value: null, state: "uncollected", asOf: null, stale: true } } });
   });
   return Object.assign(live, { requests });

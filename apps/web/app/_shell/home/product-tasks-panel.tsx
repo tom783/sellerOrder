@@ -8,21 +8,21 @@ import { tasksOf, useProductTasks } from "./product-tasks.ts";
 import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
 import { checkedLabel, taskName, whenLabel } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
-import { useCheckedRead } from "./use-checked-read.ts";
+import { latest, useCheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. */
 export function ProductTasksPanel({ productId }: { productId: string }) {
   const search = useSearchParams(), now = useNow();
-  const { check, failed, fresh, busy, retry } = useProductTasks(productId);
+  const { check, failed, round, fresh, busy, retry } = useProductTasks(productId);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
-  const read = useCheckedRead(period.size ? `${path}?${period}` : path, productSchema, check);
+  const read = useCheckedRead(period.size ? `${path}?${period}` : path, productSchema, round);
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
-  const recent = useCheckedRead(period.size ? path : null, productSchema, check);
+  const recent = useCheckedRead(period.size ? path : null, productSchema, round);
   const tasks = check ? tasksOf(check, productId) : [];
-  const product = read.value.status === "ready" ? read.value.data : null;
+  const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
   // 다시 확인이 끝나 누른 버튼이 없어지면 초점을 상세의 제목에 둔다.
@@ -35,10 +35,12 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const recheck = () => { if (busy) return; pressed.current = true; retry(); };
   const message = failed ? check ? checkedLabel(check.asOf, now) : busy ? "할 일을 확인하고 있어요" : "할 일을 확인하지 못했어요"
     : check && !check.complete ? "할 일을 다 확인하지 못했어요" : null;
-  const notice = message && <div className="task-recheck" data-stale={failed && check ? "" : undefined}><p role="status">{message}</p>
+  // 보이는 내용이 이번 확인의 것이 아니면 새 확인 시각을 그 위에 적지 않는다.
+  const behind = check !== null && (!fresh || !tasks.length && read.value.status === "loading") ? "" : undefined;
+  const notice = message && <div className="task-recheck"><p role="status">{message}</p>
     <button type="button" className="primary-action" aria-disabled={busy || undefined} onClick={recheck}>다시 확인하기</button></div>;
 
-  if (!tasks.length) return <div ref={panel}>
+  if (!tasks.length) return <div ref={panel} data-behind={behind}>
     {notice}
     {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : <p className="task-checking" role="status">할 일을 확인하고 있어요</p>}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
@@ -46,10 +48,10 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const single = tasks.length === 1;
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
-    const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, check: check! };
+    const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round };
     return <><Body {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
   };
-  return <div ref={panel}>
+  return <div ref={panel} data-behind={behind}>
     <TaskHead name={name!} photo={single && taskKindView(tasks[0]!).photo ? product?.thumbnailUrl : null} />
     {notice}
     {single ? <div className="task-single">{body(tasks[0]!)}</div>

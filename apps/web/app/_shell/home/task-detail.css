@@ -25,9 +25,9 @@
 .task-recheck button { border-color: transparent; background-clip: border-box; }
 .task-recheck [aria-disabled] { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); cursor: wait; }
 .task-recheck + .task-single, .task-recheck + .task-folds { margin-top: var(--space-group-detail); }
-/* 확인 시각을 따로 말하는 동안에는 오른쪽 위의 확인 시각과 겹치지 않게 한다. */
-.work-content:has(.task-recheck[data-stale]) > .home-as-of { display: none; }
-.work-content:has(.task-recheck[data-stale]) > .home-product-detail { margin-top: 0; }
+/* 앞서 확인한 내용이 남아 있는 동안에는 오른쪽 위에 새 확인 시각을 두지 않는다. */
+.work-content:has([data-behind]) > .home-as-of { display: none; }
+.work-content:has([data-behind]) > .home-product-detail { margin-top: 0; }
 
 .task-folds { margin-top: var(--space-group-detail); }
 .task-fold + .task-fold { margin-top: var(--space-tight); }

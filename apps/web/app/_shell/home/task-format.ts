@@ -20,17 +20,13 @@ export function checkedLabel(at: string, now: number) {
   return `${isToday ? time : `${date} ${time}`}에 확인한 내용이에요`;
 }
 
-const dispatchTimeKinds = ["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"];
 /**
- * 까닭 글. 기한의 종류를 아는 때만 마감 안내를 쓰고, 모르면 서버가 준 까닭을 그대로 보인다.
- * 계약에 기한의 종류(#274의 deadline)가 들어오면 이 함수만 바꾼다.
+ * 기한의 종류를 아는 때의 까닭 글(COPY). 아직 부르는 곳이 없다: 지금 계약의 dueAt은 발송 기한인지 발주 시각인지 말해 주지 않는다.
+ * 계약에 deadline(#274)이 들어오면 상세가 이 함수를 쓴다.
  */
-export function deadlineReason(task: DetailTask, now: number): { text: string; timed: boolean } {
-  const at = task.dueAt;
-  const kind = task.taskKind ? dispatchTimeKinds.includes(task.taskKind) ? "dispatch" : null : task.category === "송장" ? "shipping" : null;
-  if (!at || !kind) return { text: task.reason, timed: false };
-  if (Date.parse(at) <= now) return { text: kind === "shipping" ? "발송 기한이 지났어요. 발송을 확인해 주세요" : "발주 시각이 지났어요. 확인해 주세요", timed: false };
-  return { text: kind === "shipping" ? `${whenLabel(at, now)}까지 발송을 확인해 주세요` : `${whenLabel(at, now)} 발주 전에 확인해 주세요`, timed: true };
+export function deadlineText(kind: "shipping" | "dispatch", at: string, now: number): { text: string; passed: boolean } {
+  if (Date.parse(at) <= now) return { text: kind === "shipping" ? "발송 기한이 지났어요. 발송을 확인해 주세요" : "발주 시각이 지났어요. 확인해 주세요", passed: true };
+  return { text: kind === "shipping" ? `${whenLabel(at, now)}까지 발송을 확인해 주세요` : `${whenLabel(at, now)} 발주 전에 확인해 주세요`, passed: false };
 }
 
 const kindNames: Record<string, string> = {
@@ -44,18 +40,25 @@ export function taskName(task: DetailTask) {
   return kindNames[task.taskKind ?? ""] ?? groupNames[task.group ?? ""] ?? "그 밖에 확인할 일";
 }
 
-/** 그 일을 처리하는 메뉴. 까닭 글에 시각이 없을 때 이 메뉴의 아이콘을 쓴다. */
+/** 그 일을 처리하는 메뉴. 까닭 글에 이 메뉴의 아이콘을 쓴다. */
 export function taskMenu(task: DetailTask): MenuId {
   if (task.taskKind?.startsWith("inventory_")) return "inventory";
-  return task.taskKind ? "products" : "sales";
+  return task.taskKind && task.category !== "송장" || task.processingAction === "mapping" ? "products" : "sales";
 }
 
-const kindRanks: Record<string, number> = {
-  inventory_out_of_stock: 1, order_preparation: 7, mapping_missing_fields: 7, supplier_item_name_missing: 7,
-  supply_connection_removed: 8, supply_product_reconfirmation: 8.5, inventory_low_stock: 9, inventory_discrepancy: 10, inventory_reconfirmation: 10.5,
+/**
+ * SERVICE_SPEC "줄의 배지" 표의 순서. 값은 API.md가 묶음과 함께 적은 처리 종류(taskKind와 같거나 processingAction)다.
+ * 클레임은 취소·반품·교환이, mapping은 연결 필요·연결 확인이, 발주 준비는 빠진 칸이 계약에 없어 저마다 가장 앞 순서를 쓴다.
+ */
+const badgeRanks: Record<string, number> = {
+  inventory_out_of_stock: 1, supplier_resolution: 1, claim_confirmation: 2, canceled_shipment: 3, mapping: 5,
+  order_preparation: 7, mapping_missing_fields: 7, supplier_item_name_missing: 7, supply_connection_removed: 8, supply_product_reconfirmation: 8,
+  inventory_low_stock: 9, inventory_discrepancy: 10, inventory_reconfirmation: 10, tracking_input: 11, tracking_confirmation: 11, self_ship_tracking_required: 11,
+  template_input: 12, batch_confirmation: 13,
 };
-const badgeRank = (task: DetailTask) => kindRanks[task.taskKind ?? ""]
-  ?? (task.category === "클레임" ? 2 : task.group === "connection_inventory" ? 5 : task.category === "송장" ? 11 : 13);
+/** 처리 종류를 모르면 묶음과 종류로 알 수 있는 만큼만 정하고, 그것도 모르면 표의 뒤에 둔다. */
+const badgeRank = (task: DetailTask) => badgeRanks[task.taskKind ?? ""] ?? badgeRanks[task.processingAction ?? ""]
+  ?? (task.category === "클레임" ? 2 : task.group === "stock_claim" ? 1 : task.group === "connection_inventory" ? 5 : task.category === "송장" ? 11 : 14);
 /** 목록 줄의 배지와 같은 순서: 급한 것 → 기한이 이른 것(없으면 뒤) → 배지 표의 순서. */
 export function byBadgeOrder(a: DetailTask, b: DetailTask) {
   const due = (task: DetailTask) => task.dueAt === null ? Number.MAX_SAFE_INTEGER : Date.parse(task.dueAt);

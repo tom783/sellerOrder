@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { claim, detailApi, detailProduct, inventory, kst, longName, lowStock, mandarin, nameMissing, others, returned, shipping, summary } from "./task-detail-data.ts";
+import { claim, detailApi, detailProduct, inventory, kst, longName, lowStock, mandarin, nameMissing, others, returned, shipping, soldOut, summary, tracking, trackingSent } from "./task-detail-data.ts";
 
 const home = "/?product=product-1";
 const detail = (page: Page) => page.getByRole("region", { name: "선택한 상품", exact: true });
@@ -11,13 +11,12 @@ const color = (page: Page, name: string) => page.evaluate(token => { const probe
 const recheckList = (page: Page) => page.locator(".product-index").getByRole("button", { name: "다시 확인하기" }).click();
 const again = (page: Page) => detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
 
-test("발송 마감은 사진·마감 안내·정보 줄을 확정 순서로 보이고 서버가 없는 버튼은 두지 않는다", async ({ page }) => {
+test("발송 마감은 사진·까닭·정보 줄을 확정 순서로 보이고 서버가 없는 버튼은 두지 않는다", async ({ page }) => {
   await detailApi(page, { tasks: [shipping, others] });
   await page.goto(home);
   await expect(title(page)).toHaveText(mandarin);
   await expect(detail(page).locator(".home-selection p")).toHaveText("선택한 상품 / 상품 상세");
-  await expect(reason(page)).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
-  await expect(reason(page).locator(".menu-icon-clock")).toHaveCount(1);
+  await expect(reason(page)).toHaveText(shipping.reason);
   expect(await rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["판매 옵션", "로얄과 / 3kg"], ["판매채널", "토스쇼핑"], ["최근 30일 판매", "1,248,000원"]]);
   await expect(detail(page).getByRole("button")).toHaveCount(0);
   await expect(detail(page).locator(".product-photo-detail")).toHaveCSS("width", "88px");
@@ -34,17 +33,32 @@ test("까닭 글의 색은 종류가 아니라 먼저 확인할 일에 드는지
   }
 });
 
-test("기한의 종류를 모르면 마감 안내 대신 서버가 준 까닭을 보이고 발주 시각은 발주로 말한다", async ({ page }) => {
-  const live = await detailApi(page, { tasks: [{ ...shipping, category: "발주·상품", reason: "주문을 확인해 주세요" }] });
+test("제 상세가 있는 종류는 발송 마감 묶음에 있어도 제 까닭과 처리할 일을 보인다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [] });
+  for (const task of [nameMissing, tracking, trackingSent, { ...claim, group: "shipping_deadline" }]) {
+    live.tasks = [task];
+    await page.goto(home);
+    await expect(reason(page)).toHaveText(task.reason);
+    expect(await rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["다음 발주", "오늘 16:00"]]);
+  }
+});
+
+test("지금 계약으로는 기한의 종류를 알 수 없어 기한이 있어도 발송 기한이라고 말하지 않는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [] });
+  for (const [processingAction, dueAt] of [["mapping", kst(24, "15:00")], ["batch_confirmation", kst(26, "18:00")], ["template_input", kst(24, "13:00")]] as const) {
+    live.tasks = [{ ...shipping, processingAction, dueAt, reason: `${processingAction}의 까닭` }];
+    await page.goto(home);
+    await expect(reason(page)).toHaveText(`${processingAction}의 까닭`);
+    await expect(detail(page)).not.toContainText("발송을 확인해 주세요");
+    expect((await rows(page)).map(([label]) => label)).toEqual(["처리할 일", "판매 옵션", "판매채널", "최근 30일 판매"]);
+  }
+});
+
+test("기한이 같으면 배지 표의 순서로 품절을 송장보다 먼저 펼친다", async ({ page }) => {
+  await detailApi(page, { tasks: [tracking, soldOut] });
   await page.goto(home);
-  await expect(reason(page)).toHaveText("주문을 확인해 주세요");
-  await expect(reason(page).locator(".menu-icon-clock")).toHaveCount(0);
-  live.tasks = [nameMissing];
-  await page.goto(home);
-  await expect(reason(page)).toHaveText("오늘 16:00 발주 전에 확인해 주세요");
-  live.tasks = [{ ...shipping, dueAt: kst(24, "13:00") }];
-  await page.goto(home);
-  await expect(reason(page)).toHaveText("발송 기한이 지났어요. 발송을 확인해 주세요");
+  await expect(detail(page).locator(".task-fold button")).toHaveText(["품절 · 취소·반품 · 1건오늘 15:00", "발송 마감 임박 · 1건오늘 15:00"]);
+  await expect(reason(page)).toHaveText(soldOut.reason);
 });
 
 test("안전재고 부족은 재고 줄만 보이고 옵션이 둘 이상이면 판매 옵션을 맨 앞에 둔다", async ({ page }) => {
@@ -92,7 +106,7 @@ test("할 일이 여럿이면 급한 하나만 펼치고 키보드로도 한 건
   expect(await expanded()).toEqual(["true", "false", "false"]);
   // 처리할 일은 상자의 이름 줄이 말하고, 까닭 글은 상자 안에만 있다.
   expect((await rows(page)).map(([label]) => label)).toEqual(["판매 옵션", "판매채널", "최근 30일 판매"]);
-  await expect(detail(page).locator(".task-fold-body .task-reason")).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
+  await expect(detail(page).locator(".task-fold-body .task-reason")).toHaveText(shipping.reason);
   await expect(reason(page)).toHaveCount(1);
   await folds.nth(0).focus();
   await page.keyboard.press("Tab");
@@ -158,9 +172,11 @@ test("발송 기한을 넘기는 발주는 발송 마감 묶음에 있어도 발
 test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확인하기를 보이며 겹치는 확인 시각을 숨긴다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [shipping], partialList: true });
   await page.goto(home);
-  await expect(reason(page)).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
+  await expect(reason(page)).toHaveText(shipping.reason);
   await expect(page.locator(".home-as-of")).toBeVisible();
   const before = await rows(page);
+  // 확인한 때와 실패한 때가 달라야 어느 쪽 시각을 적는지 보인다.
+  await page.clock.setFixedTime(kst(24, "14:52"));
   live.failed = true;
   await recheckList(page);
   await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
@@ -174,9 +190,9 @@ test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확
   await expect(again(page)).toBeFocused();
   // 다시 확인되면 새 내용과 확인 시각으로 돌아오고 초점은 제목에 있다.
   await page.clock.setFixedTime(kst(24, "14:25"));
-  live.failed = false; live.asOf = "2026-12-24T05:25:00Z"; live.tasks = [{ ...shipping, dueAt: kst(24, "17:00") }];
+  live.failed = false; live.asOf = "2026-12-24T05:25:00Z"; live.tasks = [{ ...shipping, reason: "다시 확인한 까닭" }];
   await page.keyboard.press("Enter");
-  await expect(reason(page)).toHaveText("오늘 17:00까지 발송을 확인해 주세요");
+  await expect(reason(page)).toHaveText("다시 확인한 까닭");
   await expect(again(page)).toHaveCount(0);
   await expect(title(page)).toBeFocused();
   await expect(page.locator(".home-as-of")).toContainText("14:25");
@@ -189,7 +205,7 @@ test("홈 요약까지 읽지 못해도 열어 둔 상세는 남고 다른 상�
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 503, json: { type: "about:blank", title: "UNAVAILABLE", code: "UNAVAILABLE", status: 503, retryable: true, traceId: "synthetic" } }));
   await recheckList(page);
   await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
-  await expect(reason(page)).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
+  await expect(reason(page)).toHaveText(shipping.reason);
   await page.evaluate(() => { history.pushState(null, "", "/?product=product-2"); });
   await expect(title(page)).toHaveText("청송 부사 사과");
   await expect(detail(page)).toContainText("할 일을 확인하지 못했어요");
@@ -204,9 +220,11 @@ test("한 번도 할 일을 읽지 못하면 값을 지어내지 않고 알리�
   await expect(title(page)).toHaveText(mandarin);
   await expect(detail(page).getByRole("link", { name: "이 상품의 주문", exact: true })).toBeVisible();
   await expect(detail(page)).not.toContainText("확인한 내용이에요");
-  live.failed = false;
+  // 실패한 동안 읽어 둔 상품 값도 다시 확인할 때 함께 새로 읽는다.
+  live.failed = false; live.product = detailProduct({}, 990000);
   await again(page).click();
-  await expect(reason(page)).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
+  await expect(reason(page)).toHaveText(shipping.reason);
+  await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "990,000원"]);
 });
 
 test("좁은 폭에서 상품 상세의 제목은 위의 머리와 버튼에 붙지 않는다", async ({ page }) => {
@@ -256,6 +274,109 @@ test("목록 기준이 만료되면 홈을 한 번만 다시 읽고 그래도 �
   await page.goto(home);
   await expect(detail(page)).toContainText("할 일을 확인하지 못했어요");
   expect([summaries, expired]).toEqual([2, 2]);
+});
+
+/** 날이 바뀔 때까지 켜 둔 화면. 1분마다 도는 시계까지 함께 넘긴다. */
+test("날이 바뀐 뒤에는 확인한 날짜까지 적는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping], partialList: true });
+  await page.clock.install({ time: new Date("2026-12-24T05:20:00Z") });
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(shipping.reason);
+  live.failed = true;
+  await recheckList(page);
+  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await page.clock.fastForward("02:00:00");
+  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await page.clock.fastForward("16:40:00");
+  await expect(detail(page).getByRole("status")).toHaveText("12월 24일(목) 14:20에 확인한 내용이에요");
+});
+
+const quantities = (page: Page) => page.locator(".metric-quantity");
+const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: new RegExp(`^${name}`) });
+const newer = { ...tracking, taskKind: "self_ship_tracking_required", reason: "직접 출고할 주문의 송장을 넣어 주세요" };
+test("상세가 모르는 종류를 읽으면 띠와 메뉴도 확인 못 함이 되고 다음 확인에 없으면 풀린다", async ({ page }) => {
+  // 모르는 종류는 둘째 쪽에 있고, 목록의 묶음은 모두 아는 것이라 목록은 알아채지 못한다.
+  const live = await detailApi(page, { tasks: [claim, newer], pageSize: 1 });
+  await page.goto(home);
+  await expect(detail(page).locator(".task-fold button")).toHaveCount(2);
+  await expect(quantities(page)).toHaveText(["확인 못 함", "확인 못 함", "63장", "확인 못 함"]);
+  await menu(page, "상품").click();
+  await expect(menu(page, "홈")).toHaveText("홈 먼저 확인할 일 확인 못 함");
+  live.snapshot = "home-next"; live.tasks = [claim];
+  await menu(page, "홈").click();
+  await page.locator(".product-index-row").first().click();
+  await expect(reason(page)).toHaveText(claim.reason);
+  await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
+});
+
+test("다 읽지 못한 확인은 모르는 종류가 없다고 알리지 않는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [newer], coverage: "partial" });
+  // 목록이 옛 꼴이라 할 일의 종류를 아무도 알리지 않는 때.
+  await page.route("**/v1/home/tasks?*", route => new URL(route.request().url()).searchParams.get("view") === "rows"
+    ? route.fulfill({ status: 400, json: { type: "about:blank", title: "BAD_REQUEST", code: "BAD_REQUEST", status: 400, retryable: false, traceId: "synthetic" } }) : route.fallback());
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(newer.reason);
+  await expect(quantities(page).first()).toHaveText("확인 못 함");
+  live.snapshot = "home-next"; live.tasks = [claim];
+  await again(page).click();
+  await expect(reason(page)).toHaveText(claim.reason);
+  await expect(quantities(page).first()).toHaveText("확인 못 함");
+  live.snapshot = "home-last"; live.coverage = "complete";
+  await again(page).click();
+  await expect(again(page)).toHaveCount(0);
+  await expect(page.locator(".metric-value").first()).toHaveText("255");
+});
+
+test("새 할 일이 없는 쪽이 이어지면 멈추고 다 확인하지 못했다고 한다", async ({ page }) => {
+  let reads = 0;
+  await detailApi(page, { tasks: [claim] });
+  await page.route("**/v1/home/tasks?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("view") === "rows" || params.get("scope") !== "all") return route.fallback();
+    reads += 1;
+    return route.fulfill({ json: { items: [claim], nextCursor: `next-${reads}`, hasMore: true, asOf: summary.asOf, snapshot: summary.snapshot, filter: "all", scope: "all", category: null, coverage: "complete", total: { value: 1, state: "known", asOf: summary.asOf, stale: false } } });
+  });
+  await page.goto(home);
+  await expect(detail(page)).toContainText("할 일을 다 확인하지 못했어요", { timeout: 3000 });
+  await expect(reason(page)).toHaveText(claim.reason);
+  await page.waitForTimeout(300);
+  expect(reads).toBe(2);
+});
+
+test("다시 확인한 뒤 재고가 늦게 오면 옛 재고 대신 확인 중이라고 적는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [lowStock], partialList: true });
+  await page.goto(home);
+  await expect.poll(async () => (await rows(page))[0]).toEqual(["지금 재고", "6개"]);
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/sales-options/*/inventory", async route => { await held; return route.fulfill({ json: { ...inventory, quantity: 3, recommendation: { ...inventory.recommendation, quantity: 27, currentStock: 3 } } }); });
+  live.asOf = "2026-12-24T05:25:00Z"; live.tasks = [{ ...lowStock, recommendedOrderQuantity: 27 }];
+  await recheckList(page);
+  await expect(page.locator(".home-as-of")).toContainText("14:25");
+  await expect.poll(() => rows(page)).toEqual([["지금 재고", "확인 중"], ["안전재고", "확인 중"], ["추천 발주", "27개"], ["추천 근거", "확인 중"], ["최근 30일 판매", "1,248,000원"]]);
+  release();
+  await expect.poll(async () => (await rows(page))[0]).toEqual(["지금 재고", "3개"]);
+});
+
+test("할 일을 다시 읽는 동안에는 앞의 내용 위에 새 확인 시각을 적지 않는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping], partialList: true });
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(shipping.reason);
+  let release = () => {}, asked = 0;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/home/tasks?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("view") !== "rows" && params.get("scope") === "all") { asked += 1; await held; }
+    return route.fallback();
+  });
+  live.asOf = "2026-12-24T05:25:00Z"; live.tasks = [{ ...shipping, reason: "다시 확인한 까닭" }];
+  await recheckList(page);
+  await expect.poll(() => asked).toBe(1);
+  await expect(reason(page)).toHaveText(shipping.reason);
+  await expect(page.locator(".home-as-of")).toBeHidden();
+  release();
+  await expect(reason(page)).toHaveText("다시 확인한 까닭");
+  await expect(page.locator(".home-as-of")).toContainText("14:25");
 });
 
 test("검색하는 동안 열어 둔 상세는 그대로다", async ({ page }) => {
