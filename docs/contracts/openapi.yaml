@@ -41476,7 +41476,7 @@ x-claim-followup-contract:
     policy: BR-024
     rule: 출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다. 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 자체 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
     judgedAt: 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
-    storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다.
+    storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 시각이 그 연결의 revoked_at보다 앞인지로 안다.
     cases:
     - {posted: live_connection, now: connected, by: app}
     - {posted: live_connection, now: disconnected, by: seller}

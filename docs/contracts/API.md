@@ -3109,7 +3109,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 TRN-ORD-53·54"�
 | 회수 | TRN-RET-01 | TRN-RET-17 |
 
 - 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
-- 저장은 그 발주서의 `trade_link_batches` 행과 그 연결의 상태로 가른다. 공급처 카드의 지금 연결로 가리지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다.
+- 저장은 그 발주서의 `trade_link_batches` 행과 그 연결의 상태로 가른다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 시각이 그 연결의 `revoked_at`보다 앞인지로 안다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다.
 - 판매자가 직접 알린 발주는 공급처의 답도 판매자가 적는다(TRN-CAN-25·26, TRN-RET-19). 지금 연결된 공급처여도 같다.
 - `sentOutsideConnection=true`면 상세에 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다.
 - 직접 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
@@ -3362,7 +3362,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 TRN-ORD-53·54"�
 
 | 무엇 | 어디 | 맡는 작업 |
 | --- | --- | --- |
-| 홈 snapshot이 받는 할 일 종류에 두 값을 더함(R410) | `read_snapshot_tasks_claim_task_check`. main이 아니라 PR #301(T277-259)에 있음 | T277-286. PR #301 뒤 |
+| 홈 snapshot이 받는 할 일 종류에 두 값을 더함(R410) | `read_snapshot_tasks_claim_task_check`. PR #301(T277-259)이 만듦 | T277-286 |
 | 홈 snapshot에 받는 사람 정보를 가렸는지 고정하고 돌려보내기에만 허용 | `read_snapshot_tasks`의 새 열과 CHECK. PR #301의 `read_snapshot_task_facts_known`과 DB.md §30도 함께 바뀜 | T277-286. 위와 함께 |
 | 홈 snapshot에 앱으로 알릴 수 없는 까닭(`sentOutsideConnection`)과 앞 물건의 종류·공급처(`priorReturn`)를 고정 | `read_snapshot_tasks`의 새 열과 종류별 CHECK, `read_snapshot_task_facts_known`(PR #301), DB.md §30 | T277-286. 위와 함께 |
 | 기한이 지난 뒤의 "전달함"(TRN-CAN-47)을 한 번 받고 시각과 판매자 표시를 남김 | 허용 전이, 판을 올리는 함수, `delivery_attempts`의 전달함 기록과 그 검사(지금은 TRN-PO-17·CAN-24·RET-18만 받음) | T277-286 |
