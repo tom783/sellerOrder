@@ -305,6 +305,7 @@ export interface ClaimsTable {
   state_changed_at: Generated<Date>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  claim_round: Generated<number>;
 }
 
 export interface CollectionCheckpointsTable {

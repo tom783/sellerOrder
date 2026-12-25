@@ -193,7 +193,7 @@ try {
     process.stdout.write(`통과 R62 정상: ${other.seller === a.seller ? "같은 seller 다른 item" : "다른 seller"} ${kind} 비간섭\n`);
   }
   await db.query("BEGIN");
-  const fallback = await fixture(a); await cancel(fallback, now);
+  const fallback = await fixture(a); await db.query("UPDATE order_items SET cancel_confirmed_at=$1 WHERE id=$2", [now, fallback.item]); await cancel(fallback, now);
   await stop(fallback, { stopped_at: now }, { occurred_at: now, terminal_time_source: "collection_confirmation" });
   await flush(); await db.query("COMMIT");
   process.stdout.write("통과 R59 정상: 제공 시각 없음의 CAN01 확인 수집 시각 commit\n");

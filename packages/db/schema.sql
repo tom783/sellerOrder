@@ -816,6 +816,19 @@ END $$;
 
 
 --
+-- Name: so_cancel_after_stop(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_cancel_after_stop(p_seller uuid, p_claim uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p_seller AND e.claim_id=p_claim AND e.transition_id='TRN-CAN-43')
+  OR EXISTS(SELECT 1 FROM public.claims c CROSS JOIN LATERAL public.so_original_run(c.seller_id,c.order_item_id) f WHERE c.seller_id=p_seller AND c.id=p_claim AND c.cancel_state='감지됨' AND f.stopped_at IS NOT NULL)
+$$;
+
+
+--
 -- Name: so_cancel_confirmed_once(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -824,6 +837,97 @@ CREATE FUNCTION public.so_cancel_confirmed_once() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ BEGIN
  RAISE EXCEPTION '처음 확인한 취소 완료 시각 변경 금지' USING ERRCODE='23514';
+END $$;
+
+
+--
+-- Name: so_cancel_fulfillment_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_cancel_fulfillment_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean:=false; run_event boolean:=false; item uuid; f public.fulfillment_runs; shipping public.fulfillment_runs; stop public.state_events; batch uuid; confirmed timestamptz; one uuid; answers boolean:=false; began text; reached text; asked boolean; late constant text[]:=ARRAY['공급사불가','송장수령','송장오류','송장반영중','반영확인필요','발송처리완료']; BEGIN
+ IF TG_TABLE_NAME='state_events' THEN
+  t:=NEW.transition_id; answers:=NEW.domain='fulfillment' AND NEW.to_state IN ('공급사불가','송장수령');
+  leaves:=NEW.domain='cancel' AND NEW.from_state='감지됨' AND t NOT IN ('TRN-CAN-43','TRN-CAN-44'); run_event:=NEW.domain<>'cancel';
+  ending:=NEW.to_state IN ('이행중단','발송처리완료','취소완료','취소거부됨','고객철회됨','출고후취소확인');
+  IF NEW.domain='cancel' THEN one:=NEW.claim_id; SELECT c.order_item_id INTO item FROM public.claims c WHERE c.seller_id=s AND c.id=one;
+  ELSE SELECT r.order_item_id INTO item FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.id=NEW.fulfillment_id; END IF;
+ ELSIF TG_TABLE_NAME='claims' THEN item:=NEW.order_item_id; one:=NEW.id;
+ ELSE item:=NEW.id; END IF;
+ -- 품절이나 송장이 들어온 사건은 같은 transaction에서 공급처에 묻기 시작한 취소가 있을 때만 다시 본다. 묻는 쪽의 검사를 먼저 당겨 지났을 수 있다.
+ IF answers AND NOT EXISTS(SELECT 1 FROM public.claims c JOIN public.state_events e ON e.seller_id=c.seller_id AND e.claim_id=c.id AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') WHERE c.seller_id=s AND c.order_item_id=item) THEN RETURN NULL; END IF;
+ IF ending THEN
+  -- 이 시각에서 가림 기한을 센다. 앞날의 시각은 state_events의 CHECK가 막는다. 주문하기 전에 끝날 수 없고, 이른 시각은 받는 사람 정보를 곧바로 지우게 한다. 판매처의 시각은 초나 날짜까지만 오기도 하므로 하루까지는 받는다.
+  IF NEW.occurred_at<(SELECT o.ordered_at-interval '1 day' FROM public.order_items i JOIN public.orders o ON o.seller_id=i.seller_id AND o.id=i.order_id WHERE i.seller_id=s AND i.id=item) THEN RAISE EXCEPTION '이행과 취소의 종결 시각은 주문한 때보다 이를 수 없음' USING ERRCODE='23514'; END IF;
+  IF NEW.to_state='발송처리완료' THEN RETURN NULL; END IF;
+ END IF;
+ -- 판매처의 취소는 원 이행과 견준다. 교환 재발송이 도는 중이어도 같다.
+ SELECT * INTO f FROM public.so_original_run(s,item);
+ -- 이 transaction에서 원 이행이 이행중단이 됐으면 그 사건.
+ SELECT * INTO stop FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=f.id AND e.to_state='이행중단' AND e.transaction_id=pg_current_xact_id();
+
+ IF answers OR t IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') THEN
+  -- 공급처에 묻는 것은 지금 보내는 이행이다.
+  SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;
+  -- 품절이거나 송장을 받은 뒤면 묻지 않는다. 이 transaction에 들어올 때(began)와 끝날 때(reached)를 모두 본다. 함께 이행중단이 됐으면 그 직전 상태가 끝날 때다.
+  -- 들어올 때는 아니었고 출고 중지를 요청한 답으로 바뀐 것(asked)은 묻기와 답을 한 번에 저장한 것이라 받는다.
+  SELECT (array_agg(e.from_state ORDER BY e.aggregate_version))[1],max(e.from_state) FILTER (WHERE e.to_state='이행중단'),bool_or(e.from_state='출고중지요청') INTO began,reached,asked
+   FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=shipping.id AND e.transaction_id=pg_current_xact_id();
+  reached:=coalesce(reached,CASE WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END); began:=coalesce(began,reached);
+  IF began=ANY(late) OR reached=ANY(late) AND asked IS NOT TRUE THEN
+   IF '공급사불가' IN (began,reached) THEN RAISE EXCEPTION '품절로 답한 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
+   RAISE EXCEPTION '송장을 받은 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
+  IF answers THEN RETURN NULL; END IF;
+  IF (shipping.state IN ('신규','매칭필요','발주대기','발주보류')) IS NOT FALSE THEN
+  -- 전송중처럼 이미 나갔을 수 있는 차수는 전과 같이 받는다. 보내는 중에는 저장만 한다는 답(R379, TRN-CAN-46)은 T277-256이 넣는다(DB.md §29.13).
+  SELECT a.batch_id INTO batch FROM public.po_assignments a WHERE a.seller_id=s AND a.order_item_id=item AND a.fulfillment_id=shipping.id;
+  IF batch IS NULL OR NOT public.so_batch_maybe_sent(s,batch,item,'infinity') THEN RAISE EXCEPTION '발주를 보내기 전에는 출고 중지를 확인하지 않음' USING ERRCODE='23514'; END IF;
+  END IF;
+ ELSIF t='TRN-CAN-39' THEN
+  IF (f.state='공급사불가') IS NOT TRUE THEN RAISE EXCEPTION '품절로 답한 주문만 바로 판매처 처리로 갈 수 있음' USING ERRCODE='23514'; END IF;
+ ELSIF t='TRN-CAN-40' THEN
+  IF (stop.transition_id='TRN-ORD-19' AND stop.occurred_at=NEW.occurred_at) IS NOT TRUE THEN RAISE EXCEPTION '품절 주문의 취소 완료는 같은 시각의 TRN-ORD-19와 함께 저장' USING ERRCODE='23514'; END IF;
+ ELSIF t='TRN-CAN-42' THEN
+  -- 발송으로 끝난 뒤 가린 주문도 같다. 수취인가림의 앞 상태는 두 종결 시각이 말한다. 둘 가운데 하나만 있고 그 사건과 같아야 한다(so_terminal_integrity).
+  IF (f.state IN ('송장수령','송장오류','송장반영중','반영확인필요','발송처리완료') OR f.state='수취인가림' AND f.dispatched_confirmed_at IS NOT NULL OR stop.transition_id IN ('TRN-ORD-31','TRN-ORD-43','TRN-ORD-44')) IS NOT TRUE THEN RAISE EXCEPTION '송장을 받은 주문만 바로 출고됨으로 갈 수 있음' USING ERRCODE='23514'; END IF;
+ ELSIF t IN ('TRN-CAN-10','TRN-CAN-38') THEN
+  IF (f.stopped_at IS NULL) IS NOT TRUE THEN RAISE EXCEPTION '취소 완료로 이행이 끝난 주문의 취소는 거부나 철회로 닫을 수 없음' USING ERRCODE='23514'; END IF;
+ ELSIF t='TRN-CAN-22' THEN
+  IF num_nonnulls(f.dispatched_confirmed_at,f.stopped_at)=0 THEN RAISE EXCEPTION '이행이 끝나지 않은 주문은 반송 처리로 닫을 수 없음' USING ERRCODE='23514'; END IF;
+  -- 가림 기한은 이 표시부터 센다. 출고됨이 되기 전의 시각이면 기한이 짧아진다.
+  IF NEW.occurred_at<(SELECT max(e.occurred_at) FROM public.state_events e WHERE e.seller_id=s AND e.claim_id=NEW.claim_id AND e.to_state='출고됨') THEN RAISE EXCEPTION '반송 처리 표시는 출고됨보다 이를 수 없음' USING ERRCODE='23514'; END IF;
+ ELSIF t IN ('TRN-CAN-43','TRN-CAN-44') THEN
+  IF f.stopped_at IS NULL OR stop.id IS NOT NULL THEN RAISE EXCEPTION '이미 이행중단으로 끝난 주문의 새 취소만 가능한 전이' USING ERRCODE='23514'; END IF;
+ ELSIF t IN ('TRN-ORD-31','TRN-ORD-43','TRN-ORD-44') THEN
+  -- 반송 처리까지 한 transaction에 표시했으면 출고후취소확인이다.
+  IF NOT EXISTS(SELECT 1 FROM public.claims c JOIN public.state_events e ON e.seller_id=c.seller_id AND e.claim_id=c.id AND e.transaction_id=pg_current_xact_id() AND e.transition_id='TRN-CAN-22' WHERE c.seller_id=s AND c.order_item_id=item AND c.cancel_state='출고후취소확인')
+   AND NOT EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.cancel_state='출고됨') THEN
+   RAISE EXCEPTION '송장을 받은 주문의 이행중단에는 출고됨인 취소가 필요' USING ERRCODE='23514'; END IF;
+ ELSIF t='TRN-ORD-18' THEN
+  PERFORM public.so_replacement_supplier_check(s,NEW.fulfillment_id);
+ END IF;
+ -- 이행중단으로 끝난 주문에서 감지됨을 떠나는 길은 TRN-CAN-43뿐이다. 그 이행중단과 함께 저장하는 취소는 여기서 빼고 아래가 본다.
+ IF leaves AND f.stopped_at IS NOT NULL AND stop.id IS NULL THEN RAISE EXCEPTION '이미 이행중단으로 끝난 주문의 새 취소는 TRN-CAN-43·44로만 처리' USING ERRCODE='23514'; END IF;
+
+ IF NOT EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN RETURN NULL; END IF;
+ -- 끝난 주문에 앞의 취소가 열려 있으면(반송 처리 전, 확인 필요) 새로 열지 않고 그 기록에 잇는다.
+ IF f.stopped_at IS NOT NULL AND (TG_TABLE_NAME='claims' OR t IN ('TRN-CAN-43','TRN-CAN-44')) AND (SELECT count(*) FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND (c.cancel_state<>ALL(public.so_claim_terminal_states()) OR c.id=one))>1 THEN
+  RAISE EXCEPTION '앞의 취소가 열려 있으면 그 기록에 이어야 함' USING ERRCODE='23514'; END IF;
+ -- 이행중단과 함께 남을 수 있는 열린 취소는 반송 처리를 기다리는 출고됨뿐이다. 감지됨이 남으면 끝난 뒤에 읽힌 취소와 가를 수 없다.
+ IF stop.id IS NOT NULL AND EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND c.cancel_state<>'출고됨' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN
+  RAISE EXCEPTION '이행중단과 함께 처리하지 않은 취소가 남음' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.fulfillment_runs r JOIN public.state_events e ON e.seller_id=r.seller_id AND e.fulfillment_id=r.id WHERE r.seller_id=s AND r.order_item_id=item AND e.transition_id='TRN-ORD-18' AND e.transaction_id=pg_current_xact_id()) THEN
+  RAISE EXCEPTION '열린 취소 요청이 있으면 대체 공급처를 정할 수 없음' USING ERRCODE='23514'; END IF;
+ -- 송장반영중은 결과를 확인한 뒤에, 발송처리완료는 그대로 둔다. 결과를 저장하는 쪽은 막지 않는다.
+ IF f.state IN ('송장수령','송장오류','반영확인필요') AND NOT run_event THEN
+  SELECT i.cancel_confirmed_at INTO confirmed FROM public.order_items i WHERE i.seller_id=s AND i.id=item;
+  IF confirmed IS NOT NULL AND EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.cancel_state='출고됨') THEN
+   RAISE EXCEPTION '취소 완료를 확인한 주문은 이행중단과 함께 저장' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NULL;
 END $$;
 
 
@@ -845,6 +949,25 @@ BEGIN
  INSERT INTO account_closure_attempts(user_id,closure_request_id,sequence,stage,started_at,outcome)
   VALUES(c.user_id,c.id,c.attempt_sequence+1,p_stage,clock_timestamp(),'running') RETURNING id INTO result;
  RETURN result;
+END $$;
+
+
+--
+-- Name: so_claim_round_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_claim_round_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE before_state text; BEGIN
+ IF TG_OP='UPDATE' THEN RAISE EXCEPTION '클레임의 판매처 번호·상품주문·종류·회차 변경 금지' USING ERRCODE='23514'; END IF;
+ -- 이름이 앞서 먼저 도는 aa_claim_retention_lock의 상품주문 행 잠금(FOR UPDATE)에 기댄다. 앞 회차를 닫는 쪽도 같은 행을 잠가야 끝나므로, 여기서 읽은 상태는 commit까지 바뀌지 않는다.
+ -- 앞 회차 줄은 잠그지 않는다. 닫는 UPDATE는 클레임 줄을 먼저 잡고 상품주문을 기다리므로 서로 기다리게 된다(40P01).
+ SELECT c.cancel_state INTO before_state FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.sales_source_id=NEW.sales_source_id AND c.external_claim_key=NEW.external_claim_key
+  AND c.order_item_id=NEW.order_item_id AND c.kind=NEW.kind AND c.claim_round=NEW.claim_round-1;
+ IF before_state IS NULL OR before_state NOT IN ('고객철회됨','취소거부됨') THEN RAISE EXCEPTION '같은 번호의 새 취소는 바로 앞 회차가 철회나 거부로 끝났을 때만 가능' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
 END $$;
 
 
@@ -2930,6 +3053,74 @@ END $$;
 
 
 --
+-- Name: fulfillment_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fulfillment_runs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    kind text NOT NULL,
+    supplier_id uuid,
+    option_snapshot jsonb NOT NULL,
+    components_snapshot jsonb NOT NULL,
+    mapping_revision bigint,
+    replacement_claim_id uuid,
+    prior_run_id uuid,
+    dispatched_confirmed_at timestamp with time zone,
+    stopped_at timestamp with time zone,
+    ended_at timestamp with time zone,
+    terminal_outcome text,
+    current_shipment_id uuid,
+    portal_locked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    state text NOT NULL,
+    confirmation_wait_until timestamp with time zone,
+    CONSTRAINT fulfillment_runs_check CHECK (((kind = 'replacement'::text) = (replacement_claim_id IS NOT NULL))),
+    CONSTRAINT fulfillment_runs_kind_check CHECK ((kind = ANY (ARRAY['primary'::text, 'replacement'::text]))),
+    CONSTRAINT fulfillment_runs_mapping_revision_check CHECK ((mapping_revision >= 0)),
+    CONSTRAINT fulfillment_runs_state_check CHECK ((state = ANY (ARRAY['신규'::text, '매칭필요'::text, '발주대기'::text, '발주보류'::text, '발주전송됨'::text, '공급사확인'::text, '공급사불가'::text, '출고중지요청'::text, '출고중지됨'::text, '송장수령'::text, '송장오류'::text, '송장반영중'::text, '반영확인필요'::text, '발송처리완료'::text, '이행중단'::text, '수취인가림'::text]))),
+    CONSTRAINT fulfillment_runs_version_check CHECK ((version >= 0)),
+    CONSTRAINT fulfillment_runs_wait_until CHECK (((confirmation_wait_until IS NULL) OR ((state = '발주전송됨'::text) AND isfinite(confirmation_wait_until))))
+);
+
+ALTER TABLE ONLY public.fulfillment_runs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: so_original_run(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_original_run(p_seller uuid, p_item uuid) RETURNS SETOF public.fulfillment_runs
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT r.* FROM public.fulfillment_runs r WHERE r.seller_id=p_seller AND r.order_item_id=p_item AND r.kind='primary' ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1
+$$;
+
+
+--
+-- Name: so_out_of_stock_suppliers(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_out_of_stock_suppliers(p_seller uuid, p_run uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT answered.supplier_id FROM public.fulfillment_runs r JOIN public.state_events e ON e.seller_id=r.seller_id AND e.fulfillment_id=r.id AND e.transition_id IN ('TRN-ORD-16','TRN-ORD-17')
+  LEFT JOIN LATERAL (SELECT x.supplier_id FROM (SELECT l.supplier_id,rank() OVER (ORDER BY l.created_at DESC) place FROM public.po_lines l WHERE l.seller_id=r.seller_id AND l.order_item_id=r.order_item_id AND l.fulfillment_id=r.id
+    -- 그때 이미 나갔던 차수의 줄만 답할 수 있다. 품절보다 먼저 넣어 둔 대체 공급처의 줄은 세지 않는다.
+    AND l.created_at<=e.recorded_at AND public.so_batch_maybe_sent(l.seller_id,l.batch_id,l.order_item_id,e.recorded_at)) x WHERE x.place=1) answered ON true
+  WHERE r.seller_id=p_seller AND r.id=p_run
+   -- "보낼 수 있어요"로 고친 답은 품절이 아니다. TRN-ORD-40의 행은 T277-144가 더한다.
+   AND NOT EXISTS(SELECT 1 FROM public.state_events k WHERE k.seller_id=e.seller_id AND k.fulfillment_id=e.fulfillment_id AND k.transition_id='TRN-ORD-40' AND k.aggregate_version=e.aggregate_version+1)
+$$;
+
+
+--
 -- Name: so_prepare_asset_purge(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3182,7 +3373,7 @@ BEGIN
       (EXISTS(SELECT 1 FROM fulfillment_runs x WHERE x.seller_id=s AND x.order_item_id=p_id AND x.id=e.fulfillment_id
         AND e.to_state IN ('발송처리완료','이행중단') AND e.occurred_at=coalesce(x.dispatched_confirmed_at,x.stopped_at))
       OR EXISTS(SELECT 1 FROM claims x WHERE x.seller_id=s AND x.order_item_id=p_id AND x.id=e.claim_id
-        AND e.to_state = ANY(public.so_claim_terminal_states()) AND e.occurred_at=x.closed_at));
+        AND e.to_state = ANY(public.so_claim_terminal_states()) AND e.occurred_at=x.closed_at AND NOT public.so_cancel_after_stop(s,x.id)));
   ELSE RAISE EXCEPTION 'PII 대상 종류 위반' USING ERRCODE='23514'; END IF;
   IF t IS NULL OR clock_timestamp()<t THEN RAISE EXCEPTION 'PII 파기 기한/원 사건 미도래' USING ERRCODE='23514'; END IF;
   IF basis_key IS NULL THEN RAISE EXCEPTION 'PII 파기 원 사건 identity 누락' USING ERRCODE='55000'; END IF;
@@ -3379,7 +3570,7 @@ BEGIN
       AND (EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope x WHERE x.table_name='job_targets' AND x.id=jt.id)
         OR EXISTS(SELECT 1 FROM po_lines l JOIN pg_temp.so_retention_delete_scope x ON x.table_name='po_lines' AND x.id=l.id WHERE l.batch_id=jt.batch_id))
       AND (j.state NOT IN ('성공','부분성공','실패','건너뜀') OR EXISTS(SELECT 1 FROM account_leases al WHERE al.seller_id=s AND al.job_id=j.id AND al.external_write_uncertain)))
-    OR EXISTS(SELECT 1 FROM claims c JOIN pg_temp.so_retention_delete_scope x ON x.table_name='claims' AND x.id=c.id WHERE c.closed_at IS NULL)
+    OR EXISTS(SELECT 1 FROM claims c JOIN pg_temp.so_retention_delete_scope x ON x.table_name='claims' AND x.id=c.id WHERE c.closed_at IS NULL AND NOT public.so_cancel_after_stop(s,c.id))
     OR EXISTS(SELECT 1 FROM account_leases l JOIN pg_temp.so_retention_delete_scope x ON x.table_name='account_leases' AND x.id=l.id WHERE l.external_write_uncertain)
     OR EXISTS(SELECT 1 FROM runner_commands c JOIN pg_temp.so_retention_delete_scope x ON x.table_name='runner_commands' AND x.id=c.id WHERE c.effect_uncertain OR c.state NOT IN ('completed','failed')) THEN
     RAISE EXCEPTION '미완료/불명 외부 효과 정리 전 기록 파기 차단' USING ERRCODE='55000'; END IF;
@@ -3813,11 +4004,11 @@ BEGIN
   SELECT * INTO i FROM order_items WHERE seller_id=NEW.seller_id AND id=NEW.order_item_id FOR UPDATE;
   expected:=i.retention_base_at;
   IF i.retention_fixed_at IS NOT NULL THEN
-    IF EXISTS(SELECT 1 FROM claims WHERE seller_id=NEW.seller_id AND order_item_id=NEW.order_item_id AND closed_at IS NULL) THEN expected:=NULL;
+    IF EXISTS(SELECT 1 FROM claims WHERE seller_id=NEW.seller_id AND order_item_id=NEW.order_item_id AND closed_at IS NULL AND NOT public.so_cancel_after_stop(seller_id,id)) THEN expected:=NULL;
     ELSE
       SELECT public.so_retention_hours(max(at),720) INTO expected FROM (
         SELECT coalesce(dispatched_confirmed_at,stopped_at) at FROM fulfillment_runs WHERE seller_id=NEW.seller_id AND order_item_id=NEW.order_item_id
-        UNION ALL SELECT closed_at FROM claims WHERE seller_id=NEW.seller_id AND order_item_id=NEW.order_item_id
+        UNION ALL SELECT closed_at FROM claims WHERE seller_id=NEW.seller_id AND order_item_id=NEW.order_item_id AND NOT public.so_cancel_after_stop(seller_id,id)
       ) clock_sources;
     END IF;
     IF TG_OP='UPDATE' AND OLD.masked_at IS NOT NULL AND NEW.masked_at IS NULL THEN NEW.mask_due_at:=expected; END IF;
@@ -3850,7 +4041,8 @@ BEGIN
     UPDATE order_items SET retention_fixed_at=coalesce(retention_fixed_at,r.masked_at) WHERE id=i.id;
     RETURN;
   END IF;
-  IF EXISTS(SELECT 1 FROM claims WHERE seller_id=i.seller_id AND order_item_id=i.id AND closed_at IS NULL) THEN
+  -- 이행중단으로 끝난 뒤 새로 읽힌 취소(TRN-CAN-43·44)는 열려 있어도 닫혀도 기한을 바꾸지 않는다.
+  IF EXISTS(SELECT 1 FROM claims WHERE seller_id=i.seller_id AND order_item_id=i.id AND closed_at IS NULL AND NOT public.so_cancel_after_stop(seller_id,id)) THEN
     t:=NULL; basis:=NULL;
   ELSE
     SELECT max(at),jsonb_agg(jsonb_build_object('kind',kind,'id',id,'at',at,'events',events) ORDER BY kind,id)
@@ -3862,7 +4054,7 @@ BEGIN
       UNION ALL SELECT 'claim',c.id,c.closed_at,
         (SELECT jsonb_agg(jsonb_build_object('event_id',e.id,'policy_revision',e.policy_revision)) FROM state_events e WHERE e.seller_id=c.seller_id AND e.claim_id=c.id
           AND e.to_state = ANY(public.so_claim_terminal_states()) AND e.occurred_at=c.closed_at)
-        FROM claims c WHERE c.seller_id=i.seller_id AND c.order_item_id=i.id AND c.closed_at IS NOT NULL
+        FROM claims c WHERE c.seller_id=i.seller_id AND c.order_item_id=i.id AND c.closed_at IS NOT NULL AND NOT public.so_cancel_after_stop(c.seller_id,c.id)
     ) x;
     -- 클레임 종결만으로 아직 끝나지 않은 주문의 새 가림 시계를 만들지 않는다.
     IF NOT EXISTS(SELECT 1 FROM fulfillment_runs WHERE seller_id=i.seller_id AND order_item_id=i.id
@@ -3996,6 +4188,22 @@ CREATE FUNCTION public.so_release_ended_assignment(p_batch uuid, p_item uuid) RE
  DELETE FROM public.po_assignments a USING public.po_lines l WHERE a.seller_id=public.so_seller_id() AND a.batch_id=p_batch AND a.order_item_id=p_item
   AND l.seller_id=a.seller_id AND l.id=a.line_id AND l.ended_at IS NOT NULL;
  IF NOT FOUND THEN RAISE EXCEPTION '끝난 줄의 배정 없음' USING ERRCODE='23514'; END IF;
+END $$;
+
+
+--
+-- Name: so_replacement_supplier_check(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_replacement_supplier_check(p_seller uuid, p_run uuid) RETURNS void
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE chosen uuid; answered uuid[]; BEGIN
+ SELECT f.supplier_id INTO chosen FROM public.fulfillment_runs f WHERE f.seller_id=p_seller AND f.id=p_run;
+ answered:=ARRAY(SELECT public.so_out_of_stock_suppliers(p_seller,p_run));
+ IF array_position(answered,NULL) IS NOT NULL THEN RAISE EXCEPTION '품절로 답한 공급처를 알 수 없어 대체 공급처를 정할 수 없음' USING ERRCODE='23514'; END IF;
+ IF chosen IS NULL OR chosen=ANY(answered) THEN RAISE EXCEPTION '이 주문에 품절로 답한 공급처는 대체 공급처로 정할 수 없음' USING ERRCODE='23514'; END IF;
 END $$;
 
 
@@ -4196,6 +4404,8 @@ DECLARE changed boolean:=NEW.supplier_id IS DISTINCT FROM OLD.supplier_id; e pub
     -- 상품 연결을 풀면 어느 공급처인지 모르게 된다.
     OR x.transition_id IN ('TRN-ORD-35','TRN-ORD-36') AND NEW.supplier_id IS NULL AND x.aggregate_version=NEW.version)) THEN
   IF OLD.state='공급사불가' AND public.so_run_left_sent(NEW.seller_id,NEW.id) THEN RAISE EXCEPTION '보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음' USING ERRCODE='23514'; END IF;
+  -- TRN-ORD-18의 검사를 먼저 지나고 공급처를 다시 바꾸는 길도 막는다.
+  IF NEW.supplier_id IS NOT NULL THEN PERFORM public.so_replacement_supplier_check(NEW.seller_id,NEW.id); END IF;
   RETURN NULL; END IF;
  IF OLD.state IN ('발주대기','발주보류') THEN RAISE EXCEPTION '보내지 않은 주문의 공급처는 옮긴 기록(TRN-ORD-46·47)과 함께만 바꿈' USING ERRCODE='23514'; END IF;
  RAISE EXCEPTION '이미 보낸 이행의 공급처는 바꿀 수 없음' USING ERRCODE='23514';
@@ -4744,13 +4954,11 @@ CREATE FUNCTION public.so_stop_collection_basis(p_seller uuid, p_item uuid, p_tr
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE i order_items; BEGIN
- IF p_transition IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28','TRN-ORD-31','TRN-ORD-34') THEN
+ IF p_transition IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28','TRN-ORD-31','TRN-ORD-34','TRN-ORD-43','TRN-ORD-44') THEN
   SELECT * INTO i FROM order_items WHERE seller_id=p_seller AND id=p_item;
   -- 확인한 시각이 마지막 수집보다 늦으면 수집한 시각이 아니다(회신 시각이나 서버의 지금 시각).
-  IF i.cancel_confirmed_at IS NOT NULL THEN
-   RETURN p_at=i.cancel_confirmed_at AND i.cancel_confirmed_at<=i.external_observed_at; END IF;
-  RETURN EXISTS(SELECT 1 FROM claims c JOIN state_events ce ON ce.seller_id=c.seller_id AND ce.claim_id=c.id
-    WHERE c.seller_id=p_seller AND c.order_item_id=p_item AND ce.transition_id='TRN-CAN-01' AND ce.transaction_id=p_transaction AND c.observed_at=p_at);
+  -- 확인한 시각을 적지 않았으면 근거가 없다. 견줄 값이 NULL이면 거짓이다.
+  RETURN (p_at=i.cancel_confirmed_at AND i.cancel_confirmed_at<=i.external_observed_at) IS TRUE;
  END IF;
  RETURN false;
 END $$;
@@ -5335,6 +5543,14 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-PO-42','batch','차수열림','취소됨','purchase_orders','state','batch_id'),
 ('TRN-ORD-35','fulfillment','발주대기','매칭필요','fulfillment_runs','state','fulfillment_id'),
 ('TRN-ORD-36','fulfillment','발주보류','매칭필요','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-43','fulfillment','반영확인필요','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-ORD-44','fulfillment','송장오류','이행중단','fulfillment_runs','state','fulfillment_id'),
+('TRN-CAN-38','cancel','출고됨','고객철회됨','claims','cancel_state','claim_id'),
+('TRN-CAN-39','cancel','감지됨','판매처처리가능','claims','cancel_state','claim_id'),
+('TRN-CAN-40','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-42','cancel','감지됨','출고됨','claims','cancel_state','claim_id'),
+('TRN-CAN-43','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
+('TRN-CAN-44','cancel','감지됨','감지됨','claims','cancel_state','claim_id'),
 ('TRN-ORD-46','fulfillment','발주대기','발주대기','fulfillment_runs','state','fulfillment_id'),
 ('TRN-ORD-47','fulfillment','발주보류','발주보류','fulfillment_runs','state','fulfillment_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),
@@ -6202,10 +6418,12 @@ CREATE TABLE public.claims (
     state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    claim_round integer DEFAULT 1 NOT NULL,
     CONSTRAINT claims_cancel_state_check CHECK (((cancel_state IS NULL) OR (cancel_state = ANY (ARRAY['감지됨'::text, '판매자전달대기'::text, '출고확인중'::text, '판매자확인필요'::text, '판매처처리가능'::text, '출고됨'::text, '취소완료'::text, '취소거부됨'::text, '고객철회됨'::text, '출고후취소확인'::text])))),
     CONSTRAINT claims_check CHECK ((((kind = 'cancel'::text) AND (cancel_state IS NOT NULL) AND (return_state IS NULL)) OR ((kind = ANY (ARRAY['return'::text, 'exchange'::text])) AND (return_state IS NOT NULL) AND (cancel_state IS NULL)))),
     CONSTRAINT claims_kind_check CHECK ((kind = ANY (ARRAY['cancel'::text, 'return'::text, 'exchange'::text]))),
     CONSTRAINT claims_return_state_check CHECK (((return_state IS NULL) OR (return_state = ANY (ARRAY['접수감지'::text, '판매자회수안내대기'::text, '회수진행'::text, '검수대기'::text, '판매처처리대기'::text, '재발송대기'::text, '처리완료'::text, '거부완료'::text, '고객철회됨'::text])))),
+    CONSTRAINT claims_round CHECK (((claim_round = 1) OR ((claim_round > 1) AND (kind = 'cancel'::text)))),
     CONSTRAINT claims_version_check CHECK ((version >= 0))
 );
 
@@ -6552,44 +6770,6 @@ CREATE TABLE public.file_inspection_errors (
 );
 
 ALTER TABLE ONLY public.file_inspection_errors FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: fulfillment_runs; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.fulfillment_runs (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    seller_id uuid NOT NULL,
-    order_item_id uuid NOT NULL,
-    kind text NOT NULL,
-    supplier_id uuid,
-    option_snapshot jsonb NOT NULL,
-    components_snapshot jsonb NOT NULL,
-    mapping_revision bigint,
-    replacement_claim_id uuid,
-    prior_run_id uuid,
-    dispatched_confirmed_at timestamp with time zone,
-    stopped_at timestamp with time zone,
-    ended_at timestamp with time zone,
-    terminal_outcome text,
-    current_shipment_id uuid,
-    portal_locked_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    version bigint DEFAULT 0 NOT NULL,
-    state_changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    state text NOT NULL,
-    confirmation_wait_until timestamp with time zone,
-    CONSTRAINT fulfillment_runs_check CHECK (((kind = 'replacement'::text) = (replacement_claim_id IS NOT NULL))),
-    CONSTRAINT fulfillment_runs_kind_check CHECK ((kind = ANY (ARRAY['primary'::text, 'replacement'::text]))),
-    CONSTRAINT fulfillment_runs_mapping_revision_check CHECK ((mapping_revision >= 0)),
-    CONSTRAINT fulfillment_runs_state_check CHECK ((state = ANY (ARRAY['신규'::text, '매칭필요'::text, '발주대기'::text, '발주보류'::text, '발주전송됨'::text, '공급사확인'::text, '공급사불가'::text, '출고중지요청'::text, '출고중지됨'::text, '송장수령'::text, '송장오류'::text, '송장반영중'::text, '반영확인필요'::text, '발송처리완료'::text, '이행중단'::text, '수취인가림'::text]))),
-    CONSTRAINT fulfillment_runs_version_check CHECK ((version >= 0)),
-    CONSTRAINT fulfillment_runs_wait_until CHECK (((confirmation_wait_until IS NULL) OR ((state = '발주전송됨'::text) AND isfinite(confirmation_wait_until))))
-);
-
-ALTER TABLE ONLY public.fulfillment_runs FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -9203,6 +9383,14 @@ ALTER TABLE ONLY public.channel_connections
 
 
 --
+-- Name: claims claims_channel_round_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.claims
+    ADD CONSTRAINT claims_channel_round_key UNIQUE (seller_id, sales_source_id, external_claim_key, order_item_id, kind, claim_round);
+
+
+--
 -- Name: claims claims_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9224,14 +9412,6 @@ ALTER TABLE ONLY public.claims
 
 ALTER TABLE ONLY public.claims
     ADD CONSTRAINT claims_seller_id_order_item_id_id_key UNIQUE (seller_id, order_item_id, id);
-
-
---
--- Name: claims claims_seller_id_sales_source_id_external_claim_key_order_i_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.claims
-    ADD CONSTRAINT claims_seller_id_sales_source_id_external_claim_key_order_i_key UNIQUE (seller_id, sales_source_id, external_claim_key, order_item_id, kind);
 
 
 --
@@ -13993,6 +14173,20 @@ CREATE TRIGGER aa_fulfillment_retention_lock BEFORE INSERT OR UPDATE ON public.f
 
 
 --
+-- Name: claims ab_claim_identity; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ab_claim_identity BEFORE UPDATE ON public.claims FOR EACH ROW WHEN (((old.sales_source_id IS DISTINCT FROM new.sales_source_id) OR (old.external_claim_key IS DISTINCT FROM new.external_claim_key) OR (old.order_item_id IS DISTINCT FROM new.order_item_id) OR (old.kind IS DISTINCT FROM new.kind) OR (old.claim_round IS DISTINCT FROM new.claim_round))) EXECUTE FUNCTION public.so_claim_round_guard();
+
+
+--
+-- Name: claims ab_claim_round; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ab_claim_round BEFORE INSERT ON public.claims FOR EACH ROW WHEN ((new.claim_round <> 1)) EXECUTE FUNCTION public.so_claim_round_guard();
+
+
+--
 -- Name: account_leases account_leases_relations; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -14270,6 +14464,27 @@ CREATE TRIGGER cancel_confirmed_once BEFORE UPDATE ON public.order_items FOR EAC
 --
 
 CREATE CONSTRAINT TRIGGER cancel_event AFTER UPDATE ON public.claims DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_state_event_required('cancel_state', 'cancel', 'claim_id');
+
+
+--
+-- Name: claims cancel_fulfillment_claim; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER cancel_fulfillment_claim AFTER INSERT ON public.claims DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.kind = 'cancel'::text)) EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
+
+
+--
+-- Name: order_items cancel_fulfillment_confirmed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER cancel_fulfillment_confirmed AFTER UPDATE ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.cancel_confirmed_at IS NULL) AND (new.cancel_confirmed_at IS NOT NULL))) EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
+
+
+--
+-- Name: state_events cancel_fulfillment_event; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER cancel_fulfillment_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.domain = 'cancel'::text) OR ((new.domain = 'fulfillment'::text) AND ((new.to_state = ANY (ARRAY['이행중단'::text, '발송처리완료'::text, '공급사불가'::text, '송장수령'::text])) OR (new.transition_id = 'TRN-ORD-18'::text))))) EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
 
 
 --
@@ -21839,4 +22054,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261225010000'),
     ('20261225020000'),
     ('20261225020100'),
-    ('20261225030000');
+    ('20261225030000'),
+    ('20261226010000');

@@ -112,6 +112,10 @@
     [
       "node",
       "scripts/verify-mutation-propagate.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-cancel-close-retention.ts"
     ]
   ],
   "b": [
@@ -142,6 +146,10 @@
     [
       "node",
       "scripts/verify-product-list-snapshot.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-cancel-close.ts"
     ]
   ],
   "c": [
@@ -224,6 +232,10 @@
     [
       "node",
       "scripts/verify-state-event-index.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-cancel-close-concurrency.ts"
     ]
   ]
 }
