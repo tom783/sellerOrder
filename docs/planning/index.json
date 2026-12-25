@@ -183,7 +183,7 @@
     },
     "service_spec": {
       "path": "docs/SERVICE_SPEC.md",
-      "sha256": "931b88b7636e47cbf9653351de6ca0969984322aa834f0cb948e45f2cd8b0fba"
+      "sha256": "6bcfafb548646fd19e1fe4fb9ebc6a61b441ed2174b8f0efea8b46adc9f35223"
     }
   },
   "stories": [
