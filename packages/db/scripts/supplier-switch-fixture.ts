@@ -103,7 +103,13 @@ export async function ground(label: string, through?: string) {
     const claim = await insert(c, "claims", { seller_id: a.seller, order_item_id: i.item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: new Date(), return_state: "접수감지" });
     const run = await insert(c, "fulfillment_runs", { seller_id: a.seller, order_item_id: i.item, supplier_id: s, kind: "replacement", replacement_claim_id: claim, prior_run_id: i.run, option_snapshot: {}, components_snapshot: [], state: "신규" }); await t.move(c, run, "ORD-01"); return { item: i.item, run, claim };
   }
-  return { ...t, NEXT, partner, shop, supplierPlan, mappingPlan, unlinkPlan, sheet, past, lines, supplierOf, events, stop, replacement, change: (c: pg.Client, p: Plan, bend?: Bend) => change(c, a, p, bend) };
+  /** T277-256의 두 검사(DB.md §31)가 없던 때의 저장. 보내는 중이나 까닭을 모르는 실패에서 보류하거나 뺀 자료는 이제 새로 생기지 않지만, 이미 저장된 것의 판정(§27.6.1)은 남으므로 그 자료를 이렇게 만든다. 안에서 거부되면 부른 쪽의 savepoint가 함수도 되돌린다. */
+  async function before<R>(run: () => Promise<R>): Promise<R> {
+    const names = ["so_send_result_guard", "so_send_start_guard"], defs: string[] = []; for (const n of names) defs.push(await one(db, "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [n]) as string);
+    const swap = async (sql: string[]) => { const role = await one(db, "SELECT current_user") as string; await db.query("RESET ROLE"); for (const s of sql) await db.query(s); await db.query(`SET LOCAL ROLE ${role}`); };
+    await swap(defs.map(d => d.replace(/AS \$function\$[\s\S]*\$function\$/, () => "AS $function$ BEGIN RETURN NULL; END $function$"))); const r = await run(); await swap(defs); return r;
+  }
+  return { ...t, NEXT, before, partner, shop, supplierPlan, mappingPlan, unlinkPlan, sheet, past, lines, supplierOf, events, stop, replacement, change: (c: pg.Client, p: Plan, bend?: Bend) => change(c, a, p, bend) };
 }
 export type Ground = Awaited<ReturnType<typeof ground>>;
 export type Edit = [name: string, from: string, to: string];
