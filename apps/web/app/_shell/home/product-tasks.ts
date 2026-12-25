@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { ReadFailure, homeCoverage, observation, readApi, type HomeFilter } from "../api.ts";
-import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, newNames, sameHomeSnapshot, type BadgeKind, type HomeSummary, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
+import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, newNames, sameHomeSnapshot, type BadgeKind, type HomeSummary, type HomeTaskTarget, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
@@ -15,7 +15,7 @@ const newerTask = z.object({ id: z.string().min(1), ...newNames, processingActio
   .transform(value => ({ ...value, newer: true as const }));
 export type DetailTask = TaskFields & {
   id: string; processingAction?: string; group?: string; taskKind?: string; category: string; relation?: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
-  target?: { kind: string; id?: string | null; listingIdentity?: { optionText: string } | null }; badgeKind?: BadgeKind | null; deadline?: TaskDeadline | null;
+  target?: { kind: string } & Partial<Pick<HomeTaskTarget, "id" | "salesSourceId" | "listingIdentity">>; badgeKind?: BadgeKind | null; deadline?: TaskDeadline | null;
   dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; newer?: true;
 };
 const taskPageSchema = z.object({ snapshot: z.string().min(1), asOf: z.iso.datetime(), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage,

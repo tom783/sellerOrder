@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { resumeNotice, sendBack } from "../../../../../packages/server/test/fixtures/claim-followup.ts";
+import * as checks from "../../../../../tests/e2e/task-check-data.ts";
 import * as data from "../../../../../tests/e2e/task-kind-data.ts";
 import { homeTaskSchema } from "../home-api.ts";
 import { CancelBlock } from "./claim-tasks.tsx";
@@ -15,11 +16,11 @@ import { taskDue } from "./task-format.ts";
 import { channelRow, optionRow, orderRow, shippingDueRow } from "./task-values.ts";
 
 const now = Date.parse("2026-12-24T14:20:00+09:00");
-const tasks = Object.entries(data).flatMap(([name, value]) => value && typeof value === "object" && "relation" in value ? [[name, value] as const] : []);
+const tasks = Object.entries({ ...data, ...checks }).flatMap(([name, value]) => value && typeof value === "object" && "relation" in value ? [[name, value] as const] : []);
 const opens = (task: DetailTask) => taskKindView(task).Body.name;
 const read = (task: object) => homeTaskSchema.parse(task) as DetailTask;
 
-describe("종류별 상세(T277-252)", () => {
+describe("종류별 상세(T277-252, T277-257)", () => {
   it("합성 할 일은 main의 계약(HomeTask)을 지키고 웹이 그대로 읽는다", () => {
     const root = new URL("../../../../../docs/contracts/openapi.yaml", import.meta.url);
     const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -38,21 +39,35 @@ describe("종류별 상세(T277-252)", () => {
       soldOutTask: "SoldOut", cancelStopped: "CancelBlock", cancelSelfShip: "CancelBlock", cancelSelfShipKept: "CancelBlock", cancelUndelivered: "CancelUndelivered", cancelUndeliveredLate: "CancelUndelivered", cancelBeforeOrder: "CancelBlock", cancelUnanswered: "CancelBlock", unlinkedCancel: "CancelBlock", unlinkedReturn: "ReturnCheck",
       returnChecked: "ReturnCheck", exchangeChecked: "ReturnCheck", missingSupplier: "MissingSetup", connectionRequired: "ConnectionRequired", trackingInput: "TrackingInput", sheetBlank: "SheetBlank",
       noResponse: "SupplierNoResponse", noResponseSeven: "SupplierNoResponse",
+      supplyChanged: "SupplyChanged", supplyRemoved: "SupplyRemoved", supplyRequested: "SupplyRemoved", connectionRenamed: "ConnectionCheck", connectionLong: "ConnectionCheck", productRemoved: "ConnectionCheck", stockCheck: "StockCheck", stockDiscrepancy: "StockDiscrepancy",
+      trackingFormat: "TrackingCheck", trackingDuplicate: "TrackingCheck", trackingApply: "TrackingApplyCheck", cancelWhileSending: "CancelWhileSending", alreadyShipped: "AlreadyShipped", canceledShipment: "CanceledShipment", claimCheckCancel: "ClaimCheck", claimCheckExchange: "ClaimCheck",
       // 제목과 주문 수가 목록 줄에만 있어 할 일만으로는 열지 않는다(DispatchTimeMissing).
       timeMissing: "UnbuiltTask",
     });
     // 발송 마감 묶음에 있어도 제 상세다.
     expect(opens({ ...read(data.trackingInput), group: "shipping_deadline", urgent: true })).toBe("TrackingInput");
   });
-  it("T277-257이 만들 종류와 상태를 가르지 못하는 할 일은 아직 만들지 않은 모습이다", () => {
+  it("아직 만들지 않은 종류와 상태를 가르지 못하는 할 일은 서버의 까닭만 보이는 모습이다", () => {
     const returned = read(data.returnChecked), detail = returned.detail!;
-    for (const badgeKind of ["cancel_check", "supply_connection_removed", "supply_product_changed", "stock_discrepancy", "stock_check", "tracking_check", "tracking_apply_check", "connection_check", null] as const)
+    for (const badgeKind of ["cancel_check", "supply_connection_removed", "supply_product_changed", "stock_discrepancy", "stock_check", null] as const)
       expect(opens({ ...returned, badgeKind }), String(badgeKind)).toBe("UnbuiltTask");
     // 회수 안내·지연·돌려보내기, 확인 전, 재발송 품절, 확인 결과를 모름.
     for (const patch of [{ claimState: "판매자회수안내대기" }, { claimState: "회수진행" }, { claimState: "재발송대기" }, { claimState: null }, { inspection: null }, { inspection: { ...detail.inspection!, state: "not_checked" as const } },
       { supplierAnswer: { state: "answered" as const, result: "out_of_stock" as const, answeredAt: null, reasonCode: null, reasonText: null } }]) expect(opens({ ...returned, detail: { ...detail, ...patch } }), JSON.stringify(patch)).toBe("UnbuiltTask");
     // 클레임이 끝난 뒤의 두 할 일(T277-168).
     expect([resumeNotice, sendBack].map(task => opens(read(task)))).toEqual(["UnbuiltTask", "UnbuiltTask"]);
+    // 다시 보내 달라고 알리기, 회수 안내와 지연, 돌려보내기, 모르는 종류는 확인 결과가 있어도 확인 결과의 글을 쓰지 않는다(⑩).
+    for (const claimTask of ["shipment_resume_notice", "collection_notice", "collection_delayed", "send_back_to_customer", "claim_check", null] as const)
+      expect(opens({ ...returned, detail: { ...detail, claimTask } }), String(claimTask)).toBe("UnbuiltTask");
+    expect(opens({ ...returned, detail: { ...detail, claimTask: "marketplace_processing" } })).toBe("ReturnCheck");
+    // 발주한 적 없는 반품(TRN-RET-27)도 판매처에서 처리하지만 확인 결과가 없고, 계약으로 가를 수 없다.
+    expect(opens({ ...returned, detail: { ...detail, claimTask: "marketplace_processing", inspection: null } })).toBe("UnbuiltTask");
+    // 재발송을 보내기 전의 교환 클레임 확인 필요.
+    const exchange = read(checks.claimCheckExchange);
+    expect((["none", "stopped", "shipped", null] as const).map(replacement => opens({ ...exchange, detail: { ...exchange.detail, replacement } }))).toEqual(["UnbuiltTask", "UnbuiltTask", "ClaimCheck", "ClaimCheck"]);
+    // 종류를 주지 않는 옛 서버의 취소 확인.
+    const canceled = read(checks.canceledShipment);
+    expect([{ ...canceled, detail: undefined }, { ...canceled, processingAction: "claim_confirmation", detail: undefined }, { ...canceled, detail: { ...canceled.detail, claimTask: null } }].map(opens)).toEqual(["CanceledShipment", "UnbuiltTask", "UnbuiltTask"]);
     // 재고 품절과 거래처 재고 품절은 공급사 품절이 아니다.
     expect(opens({ ...read(data.soldOutTask), taskKind: "inventory_out_of_stock" })).toBe("UnbuiltTask");
     // 새 종류는 배지가 무엇이든 열지 않는다.
@@ -68,6 +83,21 @@ describe("종류별 상세(T277-252)", () => {
     expect(reason("판매처처리가능")).toContain("판매처에서 취소를 승인할 수 있어요");
     for (const state of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", "고객철회됨", ...more]) expect(reason(state), String(state)).toBe(server);
   });
+  it("지금 서버가 내보내는 할 일은 새 값이 없어 main과 같은 상세이고, 거래처 상품은 상세의 값이 올 때만 새 상세다", () => {
+    // packages/server/src/home-reader.ts의 처리 종류와 taskKind, home-task-group.ts의 묶음. 그 서버는 배지 종류와 상세의 값을 주지 않는다.
+    const connection = ["mapping", "mapping_missing_fields", "order_preparation", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"];
+    const other = ["batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input", "tracking_input", "tracking_confirmation"], claims = ["claim_confirmation", "canceled_shipment"];
+    const kinds = ["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"];
+    const now = (processingAction: string, group: string) => opens({ id: "t", processingAction, group, urgent: group === "shipping_deadline", ...(kinds.includes(processingAction) ? { taskKind: processingAction } : {}), relation: "product", dueAt: null, reason: "서버의 까닭", products: [],
+      category: claims.includes(processingAction) ? "클레임" : processingAction.startsWith("tracking_") ? "송장" : "발주·상품" });
+    for (const [group, actions] of [["connection_inventory", connection], ["other", other], ["stock_claim", [...claims, "supplier_resolution", "inventory_out_of_stock"]]] as const)
+      for (const action of actions) expect(now(action, group), action).toBe("UnbuiltTask");
+    expect([...connection, ...other].filter(action => now(action, "shipping_deadline") !== "UnbuiltTask")).toEqual(["mapping", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input"]);
+    for (const task of [checks.supplyChanged, checks.supplyRemoved]) {
+      const old = { ...task, badgeKind: undefined, detail: undefined, deadline: undefined };
+      expect([opens(read(old)), opens(read({ ...old, badgeKind: task.badgeKind })), opens(read(task))], task.id).toEqual(["UnbuiltTask", "UnbuiltTask", task === checks.supplyChanged ? "SupplyChanged" : "SupplyRemoved"]);
+    }
+  });
   it("새 필드를 읽을 수 없어도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다", () => {
     const odd = read({ ...data.soldOutTask, badgeKind: "brand_new", deadline: { kind: "새 기한" }, orderedAt: 3, salesChannels: "토스", products: [{ ...data.soldOutTask.products[0], orderCount: -1 }],
       detail: { orderNumber: 7, supplier: {}, supplierAnswer: { state: "새 상태" }, missingFields: ["새 칸"], waitingOrderCount: "2", nextDispatch: { state: "scheduled", at: null }, lastCollectedAt: "어제" } });
@@ -76,6 +106,9 @@ describe("종류별 상세(T277-252)", () => {
     // null이 "없음"인 값은 모를 때 비워 둔다.
     expect([odd.detail!.orderNumber, odd.detail!.lastCollectedAt, odd.detail!.nextDispatch]).toEqual([undefined, undefined, undefined]);
     expect(read({ ...data.soldOutTask, detail: "깨진 값" }).detail).toBeUndefined();
+    // 모르는 클레임 종류도 그 값만 모르고 나머지 상세는 남는다.
+    const shipped = read({ ...checks.alreadyShipped, detail: { ...checks.alreadyShipped.detail, claimTask: "brand_new" } }).detail;
+    expect(shipped).toEqual({ ...read(checks.alreadyShipped).detail, claimTask: null });
     // 옛 서버는 새 필드를 주지 않는다.
     const old = Object.fromEntries(Object.entries(data.soldOutTask).filter(([name]) => !["badgeKind", "deadline", "salesChannels", "orderedAt", "detail"].includes(name)));
     expect(opens(read(old))).toBe("UnbuiltTask");
@@ -89,7 +122,7 @@ describe("종류별 상세(T277-252)", () => {
     expect([channelRow({ ...task, salesChannels: null }, product), channelRow({ ...task, salesChannels: [] }, product), channelRow({ ...task, salesChannels: undefined }, product)]).toEqual([["판매채널", "확인 못 함"], false, ["판매채널", "네이버"]]);
     expect(optionRow(read(data.connectionRequired), "")).toEqual(["판매처 옵션", "자른 미역 / 150g"]);
     const due = (kind: "shipping" | "exchange_claim" | "dispatch_schedule", at: string | null) => shippingDueRow({ ...task, deadline: { kind, when: { precision: at ? "datetime" : "date", date: "2026-12-26", at } } }, now);
-    expect([due("shipping", null), due("exchange_claim", "2026-12-24T08:30:00Z"), due("dispatch_schedule", "2026-12-24T08:30:00Z")]).toEqual([["발송 기한", "12월 26일(토)"], ["교환 처리 기한", "오늘 17:30"], ["발송 기한", "확인 못 함"]]);
+    expect([due("shipping", null), due("exchange_claim", "2026-12-24T08:30:00Z"), due("dispatch_schedule", "2026-12-24T08:30:00Z")]).toEqual([["발송 기한", "12월 26일(토)"], ["교환 처리 기한", "오늘 17:30"], false]);
     expect(taskDue(read(data.trackingInput), now)).toEqual({ at: "2026-12-26", label: "12월 26일(토)" });
   });
 });

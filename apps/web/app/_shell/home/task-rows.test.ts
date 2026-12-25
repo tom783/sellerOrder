@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { homeTaskRowPageSchema, homeTaskPageSchema, type TaskRow } from "../home-api.ts";
 import { tasksOf, tasksOfKey, type DetailTask } from "./product-tasks.ts";
-import { foldText, rowKey, rowName, rowNote, rowOpens, taskInRow, taskKey } from "./task-rows.ts";
+import { foldText, inFilter, listedName, rowKey, rowName, rowNote, rowOpens, taskIdentity, taskInRow, taskKey } from "./task-rows.ts";
 
 const now = Date.parse("2026-12-24T05:20:00Z"), asOf = "2026-12-24T05:20:00Z"; // 한국 시간 2026-12-24(목) 14:20
 const known = (value: number) => ({ value, state: "known", asOf, stale: false });
@@ -67,6 +67,17 @@ describe("줄의 배지(R371·R375)", () => {
     expect(at(deadline("shipping", "2026-12-23", "2026-12-23T09:00:00Z"))).toBe("발송 마감 지남 · 12월 23일(수) 18:00");
     expect(at(deadline("shipping", "2026-12-23", null))).toBe("발송 마감 지남 · 12월 23일(수)");
   });
+  it("급한 거래처 재고 품절은 먼저 확인할 일의 품절 줄이고 상품의 첫 할 일이다(R390)", () => {
+    const at = deadline("shipping", "2026-12-24", "2026-12-24T09:00:00Z"), line = product({ urgent: true, badge: badge("out_of_stock", { deadline: at }) });
+    const [item] = read([line], { filter: "urgent" }).items;
+    expect(item).toMatchObject({ unsupported: false, urgent: true });
+    expect(rowNote(item as TaskRow, now)).toEqual({ text: "품절 · 1건", shape: "badge" });
+    const products = [{ productId: "p1", productName: "감귤", salesOptionId: "o1", optionName: "3kg" }];
+    const task = (id: string, patch: object) => ({ id, category: "발주·상품", products, urgent: false, dueAt: null, reason: "까닭", group: "stock_claim", ...patch }) as DetailTask;
+    const urgent = task("urgent", { taskKind: "inventory_out_of_stock", badgeKind: "out_of_stock", urgent: true, dueAt: "2026-12-24T09:00:00Z", deadline: at });
+    expect(tasksOf({ asOf, complete: true, items: [task("claim", { badgeKind: "cancel_block" }), urgent] }, "p1").map(value => value.id)).toEqual(["urgent", "claim"]);
+    expect([inFilter(urgent, "urgent"), inFilter(urgent, "remaining_todos")]).toEqual([true, false]);
+  });
   it("추천 수량은 할 일이 하나일 때만 적는다", () => {
     const low = badge("low_stock", { recommendedOrderQuantity: 1200 });
     expect(note({ badge: low })!.text).toBe("안전재고 · 발주 1,200개 추천 · 1건"); expect(note({ badge: low, taskCount: 2 })!.text).toBe("안전재고 부족 · 2건"); expect(note({ badge: badge("low_stock", { recommendedOrderQuantity: null }) })!.text).toBe("안전재고 부족 · 1건");
@@ -88,8 +99,25 @@ describe("줄의 갈 곳(R393)", () => {
     expect(rowOpens(row({ group: "shipping_deadline", urgent: true, ...supplier("dispatch_after_due") }))).toEqual({ in: "batch", batchId: "target" });
     expect(rowOpens(row(supplier("dispatch_time_missing")))).toEqual({ in: "task", key: "supplier:target" });
     expect(rowOpens(row(unlinked()))).toMatchObject({ in: "task" });
-    expect(rowOpens(row({ kind: "unlinked_sale", group: "connection_inventory", representativeProductId: null, productCount: 0, taskId: "t", processingAction: "mapping", optionName: "2kg", target: { kind: "listing_connection", id: null, salesSourceId: "s1", listingIdentity: identity } }))).toEqual({ in: "away", path: "/products/mapping" });
+    for (const patch of [{}, { badge: null }, { badge: badge("connection_required") }]) expect(rowOpens(row(sale(patch)))).toEqual({ in: "away", path: "/products/mapping" });
   });
+  it("내 상품이 삭제된 연결 확인은 홈에서 열고, 줄과 할 일이 같은 값을 쓴다", () => {
+    const line = row(sale({ badge: badge("connection_check") })), task = { id: "t", relation: "unlinked_sale", badgeKind: "connection_check", target: line.target } as unknown as DetailTask;
+    expect(rowOpens(line)).toEqual({ in: "task", key: taskKey(task) });
+    expect(rowKey(line)).toBe(taskKey(task));
+    // 연결 필요의 할 일은 제 줄로 열지 않는다.
+    expect(taskKey({ ...task, badgeKind: "connection_required" })).toBeNull();
+    // 이름은 판매처 상품명이다.
+    expect([listedName({ ...task, listing: { salesSourceId: "s1", listingIdentity: line.target!.listingIdentity!, productName: "포도", optionName: "2kg" } }), listedName(task)]).toEqual(["포도", "확인 못 함"]);
+  });
+  it("할 일을 가리는 값은 다시 확인해 id가 바뀌어도 같고, 대상이나 처리 종류가 다르면 다르다", () => {
+    const task = { id: "a", processingAction: "mapping", target: row(sale()).target } as unknown as DetailTask, key = taskIdentity(task);
+    expect(taskIdentity({ ...task, id: "b" })).toBe(key);
+    expect(taskIdentity({ ...task, processingAction: "claim_confirmation" })).not.toBe(key);
+    expect(taskIdentity({ ...task, target: { ...task.target!, salesSourceId: "s2" } })).not.toBe(key);
+    expect(taskIdentity({ id: "a" })).toBe("a");
+  });
+  const sale = (patch: object = {}) => ({ kind: "unlinked_sale", group: "connection_inventory", representativeProductId: null, productCount: 0, taskId: "t", processingAction: "mapping", optionName: "2kg", target: { kind: "listing_connection", id: null, salesSourceId: "s1", listingIdentity: identity }, ...patch });
   const identity = { kind: "external_product_id", externalProductId: "e1", productNameRaw: null, optionText: "2kg" };
   const unlinked = (patch: object = {}, salesSourceId = "s1") => ({ kind: "unlinked_claim", representativeProductId: null, productCount: 0, optionName: "2kg", listing: { salesSourceId, listingIdentity: { ...identity, ...patch }, productName: "포도", optionName: "2kg" } });
   const claim = (id: string, line: object, patch: object = {}) => ({ id, relation: "unlinked_claim", category: "클레임", products: [], urgent: false, dueAt: null, reason: "까닭", group: "stock_claim", ...line, ...patch }) as unknown as DetailTask;
