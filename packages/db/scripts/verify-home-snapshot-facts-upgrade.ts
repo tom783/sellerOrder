@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import type pg from "pg";
 import { attempt, begin, claimTask, excluded, files, home, looseTask, orderTask, shop, type Row, type Shop } from "./home-snapshot-facts-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
-import { environment, guard } from "./g11-test-env.ts";
+import { environment, guard, outcome } from "./g11-test-env.ts";
 
 // T277-259 새 홈 조회 값(DB.md §30)의 upgrade, 되돌리기, 클레임 처리 기한과 처음 저장한 시각. 격리 PG17 전용.
 const e = await environment("homefactsup"), empty = await environment("homefactsempty"), broken = await environment("homefactsbroken");
@@ -52,6 +52,9 @@ try {
   assert.deepEqual(names(upgraded, original, "triggers", "t", "tgname"), ["claims.claim_created_at_insert", "claims.claim_created_at_update", "claims.z_mutation_propagate", "read_snapshot_excluded_orders.read_snapshot_excluded_limit", "read_snapshot_excluded_orders.read_snapshot_guard", "read_snapshot_tasks.read_snapshot_task_facts", "read_snapshots.read_snapshot_excluded_total"]);
   assert.deepEqual([names(original, upgraded, "columns", "relname", "attname"), names(original, upgraded, "tables", "relname"), names(original, upgraded, "indexes", "indexname"), names(original, upgraded, "policies", "tablename", "policyname")], [[], [], [], []]);
   assert.deepEqual(names(original, upgraded, "constraints", "t", "conname"), ["read_snapshot_tasks.read_snapshot_tasks_frozen_names", "read_snapshot_tasks.read_snapshot_tasks_relation_check"]);
+  assert.deepEqual(names(upgraded, original, "indexes", "indexname").filter(x => !x.startsWith("read_snapshot_excluded")), ["read_snapshot_products_zz_fk", "read_snapshot_tasks_zz_fk"]);
+  // 통계가 없는 표에서 FK 검사와 같은 조회가 FK의 세 열을 모두 쓰는 색인을 고른다. 이 두 표에 색인을 더해 순서가 바뀌면 여기서 드러난다(DB.md §30.9).
+  for (const [table, key] of [["tasks", "id"], ["products", "product_id"]]) { const plan = (await blank.query(`EXPLAIN (GENERIC_PLAN) SELECT 1 FROM ONLY read_snapshot_${table} x WHERE seller_id OPERATOR(pg_catalog.=) $1::uuid AND snapshot_id OPERATOR(pg_catalog.=) $2::uuid AND ${key} OPERATOR(pg_catalog.=) $3::uuid FOR KEY SHARE OF x`)).rows.map(x => x["QUERY PLAN"]).join("\n"); assert(plan.includes(`read_snapshot_${table}_zz_fk`) && !plan.includes("Filter:"), plan); }
   assert.equal(upgraded.constraints!.filter(x => !x.convalidated).length, 0); await plain(a);
   ok("FU01 앞 판의 할 일과 클레임은 그대로이고 새 값은 NULL, 빈 DB와 upgrade의 구조 같음, 바뀐 함수와 trigger와 제약은 적어 둔 것뿐, 옛 서버의 INSERT도 저장됨");
 
@@ -97,4 +100,18 @@ try {
   await e.migrate(through); assert.deepEqual(await structure(db), upgraded, "다시 올린 구조"); assert.deepEqual((await db.query("SELECT facts_version,badge_kind FROM read_snapshot_tasks WHERE id=$1", [rowTask])).rows, [{ facts_version: null, badge_kind: null }]);
   assert.deepEqual((await db.query("SELECT excluded_order_count n FROM read_snapshots WHERE id=$1", [plainHome.root])).rows, [{ n: null }], "되돌린 뒤 다시 올리면 모름"); await begin(app, a); assert.equal(await attempt(app, () => home(app, a, { excluded_order_count: 0 })), undefined); await app.query("ROLLBACK");
   ok("FU05 새 값이 있는 DB에서 되돌리면 구조가 직전 판과 같고, 연결되지 않은 클레임이 든 홈만 지워짐. 다시 올리면 새 값은 모름");
+
+  // FU06 두 세션: 홈을 저장하는 중에(할 일을 넣기 전) 되돌리고 다시 올려도 둘 다 끝난다. 이관이 표를 다른 순서로 잡으면 40P01이다.
+  const during = async (label: string, move: () => Promise<unknown>) => {
+    await begin(app, a); const made = await home(app, a, {}, [a.product]), moving = outcome(move());
+    const waiting = async () => Number((await blank.query("SELECT count(*) n FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE d.datname=$1 AND NOT l.granted", [here])).rows[0].n) > 0;
+    for (let n = 0; !await waiting(); n++) { assert(n < 200, `${label}: 이관이 기다리지 않음`); await new Promise(next => setTimeout(next, 20)); }
+    const saved = await outcome((async () => { await insert(app, "read_snapshot_tasks", { ...a.s, snapshot_id: made.root, category: "발주·상품", relation: "product", urgent: false, position: 1, product_ids: [a.product], exception_ids: [a.cause], action_key: "template_input", target_kind: "order_item", target_id: a.linked }); await app.query("COMMIT"); })());
+    if (saved.error) await app.query("ROLLBACK"); const moved = await moving; assert.deepEqual([saved.error?.message, moved.error?.message], [undefined, undefined], label);
+    assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_tasks WHERE snapshot_id=$1", [made.root])).rows[0].n, 1, label);
+  };
+  const here = (await db.query("SELECT current_database() d")).rows[0].d as string;
+  await begin(app, a); const swept = await home(app, a, {}, [a.product]); await looseTask(app, a, swept.root); await app.query("COMMIT");
+  await during("되돌리기", down); assert(!(await roots()).includes(swept.root)); await during("다시 올리기", () => e.migrate(through)); assert.deepEqual(await structure(db), upgraded);
+  ok("FU06 홈을 저장하는 중에 되돌리고 올려도 교착하지 않고 둘 다 끝남");
 } finally { await e.close(); await empty.close(); await broken.close(); await rm(before, { recursive: true }); await rm(through, { recursive: true }); }

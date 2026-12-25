@@ -2,6 +2,8 @@
 SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
+-- 홈을 저장하는 transaction은 read_snapshots에 먼저 넣고 read_snapshot_tasks에 넣는다. 아래는 할 일 표를 먼저 고치므로, 같은 순서로 먼저 잡지 않으면 서로 기다린다(40P01).
+LOCK TABLE public.read_snapshots, public.read_snapshot_tasks IN ACCESS EXCLUSIVE MODE;
 
 -- T277-259: 새 홈 조회(API.md §21)의 값을 한 snapshot에 고정한다. 열마다의 뜻과 NULL의 뜻은 DB.md §30.
 -- 모두 NULL을 허용한다. 이 열을 모르는 서버의 INSERT는 facts_version이 NULL이고 전과 같이 저장된다.
@@ -77,14 +79,16 @@ ALTER TABLE public.read_snapshot_tasks
    ELSE num_nonnulls(listing_source_id,listing_external_product_id,listing_product_name,option_name)=0 END END);
 
 -- 상품주문의 연결 여부와 판매처 원문. 연결되지 않은 클레임과 빠진 주문이 같은 값을 쓴다.
--- 연결은 지금의 연결만 본다. 연결을 끊어도 주문에 남는 옛 옵션은 연결이 아니다. 판매 줄이 없는 직접 주문만 주문의 옵션으로 안다.
+-- product_ids는 판매 줄의 지금 연결이 가리키는 상품이다. 판매 줄이 없는 직접 주문은 주문의 옵션으로 안다.
+-- own_product_id는 주문에 적힌 옵션의 상품이다. 연결을 바꾸거나 끊어도 끝난 주문과 이미 나갔을 수 있는 주문의 옵션은 그대로라(DB.md §27.6.1) 둘이 다를 수 있다.
 -- 줄마다 부르므로 계획을 다시 쓰는 plpgsql로 둔다. SQL 함수는 부를 때마다 계획을 새로 세운다.
-CREATE FUNCTION public.so_read_order_listing(p_seller uuid,p_item uuid,OUT product_ids uuid[],OUT source_id uuid,OUT external_product_id text,OUT product_name text,OUT option_name text)
+CREATE FUNCTION public.so_read_order_listing(p_seller uuid,p_item uuid,OUT product_ids uuid[],OUT own_product_id uuid,OUT source_id uuid,OUT external_product_id text,OUT product_name text,OUT option_name text)
 LANGUAGE plpgsql STABLE SET search_path TO 'pg_catalog','public','pg_temp' AS $$ DECLARE listing uuid; own uuid; BEGIN
  SELECT i.listing_id,i.sale_option_id,i.sales_source_id,l.external_product_id,coalesce(l.product_name_raw,i.name_snapshot),coalesce(l.option_text_raw,i.option_snapshot)
   INTO listing,own,source_id,external_product_id,product_name,option_name
   FROM public.order_items i LEFT JOIN public.sales_listings l ON l.seller_id=i.seller_id AND l.id=i.listing_id WHERE i.seller_id=p_seller AND i.id=p_item;
- IF listing IS NULL THEN product_ids:=ARRAY(SELECT o.product_id FROM public.sale_options o WHERE o.seller_id=p_seller AND o.id=own);
+ IF own IS NOT NULL THEN SELECT o.product_id INTO own_product_id FROM public.sale_options o WHERE o.seller_id=p_seller AND o.id=own; END IF;
+ IF listing IS NULL THEN product_ids:=array_remove(ARRAY[own_product_id],NULL);
  ELSE product_ids:=ARRAY(SELECT o.product_id FROM public.mapping_rules r JOIN public.sale_options o ON o.seller_id=r.seller_id AND o.id=r.sale_option_id WHERE r.seller_id=p_seller AND r.listing_id=listing AND r.retired_at IS NULL); END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.so_read_order_listing(uuid,uuid) FROM PUBLIC;
@@ -100,12 +104,14 @@ DECLARE c public.claims; o record; item uuid:=NEW.target_id; BEGIN
   IF NEW.claim_type<>c.kind OR NEW.claim_state<>coalesce(c.cancel_state,c.return_state) THEN RAISE EXCEPTION '할 일의 클레임 값과 원천 불일치' USING ERRCODE='23514'; END IF;
   item:=c.order_item_id;
  END IF;
+ -- 고쳐진 옛 송장은 지금의 판과 짝이 아니다. 서버가 읽은 뒤에 고쳐진 송장은 이 snapshot에서 아직 고쳐지지 않았으므로 저장된다.
  IF NEW.shipment_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipments h JOIN public.fulfillment_runs f ON f.seller_id=h.seller_id AND f.id=h.fulfillment_id
-   JOIN public.order_items i ON i.seller_id=f.seller_id AND i.id=f.order_item_id WHERE h.seller_id=NEW.seller_id AND h.id=NEW.shipment_id AND i.id=item AND i.mutation_revision=NEW.order_revision) THEN
+   JOIN public.order_items i ON i.seller_id=f.seller_id AND i.id=f.order_item_id WHERE h.seller_id=NEW.seller_id AND h.id=NEW.shipment_id AND h.superseded_at IS NULL AND i.id=item AND i.mutation_revision=NEW.order_revision) THEN
   RAISE EXCEPTION '할 일의 송장과 상품주문의 판 불일치' USING ERRCODE='23514'; END IF;
  IF NEW.relation='unlinked_claim' THEN
   SELECT * INTO STRICT o FROM public.so_read_order_listing(NEW.seller_id,item);
-  IF cardinality(o.product_ids)>0 THEN RAISE EXCEPTION '상품에 연결된 주문의 클레임은 상품의 할 일' USING ERRCODE='23514'; END IF;
+  -- 서버는 주문의 옵션이 없으면 연결되지 않은 클레임으로 본다. 그 뒤에 판매 줄을 연결해도 끝난 주문의 옵션은 채워지지 않는다.
+  IF cardinality(o.product_ids)>0 AND o.own_product_id IS NOT NULL THEN RAISE EXCEPTION '상품에 연결된 주문의 클레임은 상품의 할 일' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
  END IF;
  RETURN NEW;
@@ -139,6 +145,11 @@ CREATE TABLE public.read_snapshot_excluded_orders (
 -- 정리할 때 할 일과 상품을 지우는 행마다 이 표를 찾는다.
 CREATE INDEX read_snapshot_excluded_by_task ON public.read_snapshot_excluded_orders(seller_id,snapshot_id,task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX read_snapshot_excluded_by_product ON public.read_snapshot_excluded_orders(seller_id,snapshot_id,product_id) WHERE product_id IS NOT NULL;
+-- 같은 열의 UNIQUE가 이미 있는데 색인을 또 둔다. 통계가 없는 표에서는 후보의 비용이 모두 같아 PostgreSQL이 가장 나중에 만든 색인을 고른다.
+-- 그것이 위치 순서의 색인이면 위 상품 FK와 할 일 FK를 검사하는 행마다 그 snapshot 전체를 훑는다. 그래서 FK와 같은 열의 색인을 맨 나중에 만든다(DB.md §30.9).
+-- pg_dump는 색인을 이름순으로 되살린다. 복원한 DB에서도 마지막이 되게 이름을 zz로 짓는다. 이 두 표에 색인을 더하는 이관은 이 둘을 다시 만들어 맨 뒤로 보낸다.
+CREATE INDEX read_snapshot_tasks_zz_fk ON public.read_snapshot_tasks(seller_id,snapshot_id,id);
+CREATE INDEX read_snapshot_products_zz_fk ON public.read_snapshot_products(seller_id,snapshot_id,product_id);
 ALTER TABLE public.read_snapshot_excluded_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.read_snapshot_excluded_orders FORCE ROW LEVEL SECURITY;
 CREATE POLICY migration_owner ON public.read_snapshot_excluded_orders TO sellerorder_owner USING(true) WITH CHECK(true);
@@ -176,11 +187,13 @@ DECLARE s public.read_snapshots; o record; today date; planned timestamptz; BEGI
    OR cardinality(NEW.missing_columns)<>(SELECT count(DISTINCT n) FROM unnest(NEW.missing_columns) n)) THEN RAISE EXCEPTION '빠진 칸 이름 위반' USING ERRCODE='23514'; END IF;
  SELECT * INTO o FROM public.so_read_order_listing(NEW.seller_id,NEW.order_item_id);
  IF o.source_id IS NULL THEN RAISE EXCEPTION '빠진 상품주문 없음' USING ERRCODE='23503'; END IF;
+ -- 연결을 바꾸거나 끊어도 끝난 주문과 이미 나갔을 수 있는 주문의 옵션은 그대로다. 실제로 나갈 물건은 주문의 옵션이 정하므로 그 상품도 받는다.
+ -- 옵션이 없는데 줄은 뒤에 연결된 주문은 끝났거나 보류된 네 까닭에만 있다. 그때만 연결이 있어도 상품을 모르는 채로 받는다.
  IF NEW.product_id IS NULL THEN
-  IF cardinality(o.product_ids)>0 THEN RAISE EXCEPTION '연결된 주문의 상품 필요' USING ERRCODE='23514'; END IF;
+  IF cardinality(o.product_ids)>0 AND NOT (o.own_product_id IS NULL AND NEW.reason IN ('marketplace_canceled','marketplace_shipped','cancel_requested','exchange_check')) THEN RAISE EXCEPTION '연결된 주문의 상품 필요' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
  ELSE
-  IF NOT NEW.product_id=ANY(o.product_ids) THEN RAISE EXCEPTION '빠진 주문과 상품 불일치' USING ERRCODE='23514'; END IF;
+  IF NOT (NEW.product_id=ANY(o.product_ids) OR NEW.reason<>'mapping_required' AND NEW.product_id IS NOT DISTINCT FROM o.own_product_id) THEN RAISE EXCEPTION '빠진 주문과 상품 불일치' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=NULL; NEW.listing_external_product_id:=NULL; NEW.listing_product_name:=NULL; NEW.option_name:=NULL;
  END IF;
  RETURN NEW;
@@ -281,6 +294,7 @@ DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; 
 END $$;
 DROP TRIGGER read_snapshot_excluded_total ON public.read_snapshots;
 DROP TABLE public.read_snapshot_excluded_orders;
+DROP INDEX public.read_snapshot_tasks_zz_fk,public.read_snapshot_products_zz_fk;
 DROP FUNCTION public.so_read_snapshot_excluded_total();
 DROP FUNCTION public.so_read_snapshot_excluded_limit();
 DROP FUNCTION public.so_read_snapshot_excluded_guard();

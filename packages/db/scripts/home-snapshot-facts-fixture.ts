@@ -25,14 +25,19 @@ export async function shop(db: pg.Client) {
   const rule = (retired: Date | null, of: string, external: string) => insert(db, "mapping_rules", { ...s, listing_id: of, sales_source_id: toss, external_product_id: external, option_text_exact: "연결 옵션", sale_option_id: a.option, quantity_multiplier: 1, revision: 1, approved_by: a.user, approved_at: now, retired_at: retired });
   // looseListing은 전에 연결했다가 끊은 줄이다. 주문에 남은 옛 옵션은 연결이 아니다.
   await rule(null, linkedListing, "P-1"); await rule(now, looseListing, "P-2");
-  const product = await insert(db, "products", { ...s, name: "다른 상품", default_supplier_id: a.supplier });
+  const product = await insert(db, "products", { ...s, name: "다른 상품", default_supplier_id: a.supplier }), third = await insert(db, "products", { ...s, name: "주문과 상관없는 상품", default_supplier_id: a.supplier });
+  const otherOption = await insert(db, "sale_options", { ...s, product_id: product, name: "다른 옵션" });
   const tossOrder = await insert(db, "orders", { ...s, sales_source_id: toss, external_order_id: id(), origin: "channel", ordered_at: now });
-  const order = (of: string) => insert(db, "order_items", { ...s, order_id: tossOrder, sales_source_id: toss, external_order_item_id: id(), listing_id: of, sale_option_id: a.option, quantity: 1, name_snapshot: "주문의 이름", option_snapshot: "주문의 옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: now });
+  const order = (of: string, option: string | null = a.option) => insert(db, "order_items", { ...s, order_id: tossOrder, sales_source_id: toss, external_order_item_id: id(), listing_id: of, sale_option_id: option, quantity: 1, name_snapshot: "주문의 이름", option_snapshot: "주문의 옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: now });
   const linked = await order(linkedListing), loose = await order(looseListing);
+  // moved는 다른 상품이던 줄을 뒤에 지금 상품으로 바꾼 주문, unset은 연결하기 전에 끝나 옵션이 비어 있는데 줄은 뒤에 연결한 주문이다.
+  const moved = await order(linkedListing, otherOption), unset = await order(linkedListing, null);
+  // 옵션을 정하지 않은 직접 주문
+  const bare = await insert(db, "order_items", { ...s, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: null, quantity: 1, name_snapshot: SECRET, option_snapshot: "직접 옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: now });
   const run = (item: string) => insert(db, "fulfillment_runs", { ...s, order_item_id: item, supplier_id: a.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
   const linkedRun = await run(linked), looseRun = await run(loose);
   const claim = (item: string, kind: string, state: string) => insert(db, "claims", { ...s, order_item_id: item, sales_source_id: toss, external_claim_key: id(), origin: "channel", kind, external_status_raw: "합성", observed_at: now, ...(kind === "cancel" ? { cancel_state: state } : { return_state: state }) });
-  const cancel = await claim(linked, "cancel", "출고됨"), exchange = await claim(linked, "exchange", "재발송대기"), looseClaim = await claim(loose, "return", "회수진행"), direct = await claim(a.item, "cancel", "감지됨");
+  const cancel = await claim(linked, "cancel", "출고됨"), exchange = await claim(linked, "exchange", "재발송대기"), looseClaim = await claim(loose, "return", "회수진행"), direct = await claim(a.item, "cancel", "감지됨"), movedClaim = await claim(moved, "return", "회수진행"), unsetClaim = await claim(unset, "return", "회수진행");
   const ship = (client: pg.Client, of: string, revision: number, number: string) => insert(client, "shipments", { ...s, fulfillment_id: of, revision, carrier_code: "합성택배", tracking_number_raw: number, tracking_number_key: id(), validation_result: {}, submitted_by: a.user, source: "manual", observed_at: now });
   const shipment = await ship(db, linkedRun, 1, "옛 송장"), looseShipment = await ship(db, looseRun, 1, "끊긴 주문의 송장");
   const batch = (at: string) => insert(db, "purchase_orders", { ...s, supplier_id: a.supplier, scheduled_at: at, channel_snapshot: "manual", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
@@ -42,7 +47,7 @@ export async function shop(db: pg.Client) {
   const cause = await insert(db, "exceptions", { ...s, kind: "template_required_missing", cause_domain: "order_item", cause_id: linked, category: "발주", immediate_action: false, state: "열림" });
   await insert(db, "exception_targets", { ...s, exception_id: cause, order_item_id: linked });
   await db.query("COMMIT");
-  return { ...a, s, toss, linkedListing, looseListing, other: product, linked, loose, linkedRun, looseRun, cancel, exchange, looseClaim, direct, shipment, looseShipment, today, tomorrow, cause, ship, kst };
+  return { ...a, s, toss, linkedListing, looseListing, other: product, third, linked, loose, moved, unset, bare, movedClaim, unsetClaim, linkedRun, looseRun, cancel, exchange, looseClaim, direct, shipment, looseShipment, today, tomorrow, cause, ship, kst };
 }
 
 export async function begin(client: pg.Client, who: { seller: string | null; user: string }, role = "sellerorder_app", level = "REPEATABLE READ") {

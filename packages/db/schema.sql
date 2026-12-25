@@ -3709,14 +3709,15 @@ END $_$;
 -- Name: so_read_order_listing(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.so_read_order_listing(p_seller uuid, p_item uuid, OUT product_ids uuid[], OUT source_id uuid, OUT external_product_id text, OUT product_name text, OUT option_name text) RETURNS record
+CREATE FUNCTION public.so_read_order_listing(p_seller uuid, p_item uuid, OUT product_ids uuid[], OUT own_product_id uuid, OUT source_id uuid, OUT external_product_id text, OUT product_name text, OUT option_name text) RETURNS record
     LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ DECLARE listing uuid; own uuid; BEGIN
  SELECT i.listing_id,i.sale_option_id,i.sales_source_id,l.external_product_id,coalesce(l.product_name_raw,i.name_snapshot),coalesce(l.option_text_raw,i.option_snapshot)
   INTO listing,own,source_id,external_product_id,product_name,option_name
   FROM public.order_items i LEFT JOIN public.sales_listings l ON l.seller_id=i.seller_id AND l.id=i.listing_id WHERE i.seller_id=p_seller AND i.id=p_item;
- IF listing IS NULL THEN product_ids:=ARRAY(SELECT o.product_id FROM public.sale_options o WHERE o.seller_id=p_seller AND o.id=own);
+ IF own IS NOT NULL THEN SELECT o.product_id INTO own_product_id FROM public.sale_options o WHERE o.seller_id=p_seller AND o.id=own; END IF;
+ IF listing IS NULL THEN product_ids:=array_remove(ARRAY[own_product_id],NULL);
  ELSE product_ids:=ARRAY(SELECT o.product_id FROM public.mapping_rules r JOIN public.sale_options o ON o.seller_id=r.seller_id AND o.id=r.sale_option_id WHERE r.seller_id=p_seller AND r.listing_id=listing AND r.retired_at IS NULL); END IF;
 END $$;
 
@@ -3818,11 +3819,13 @@ DECLARE s public.read_snapshots; o record; today date; planned timestamptz; BEGI
    OR cardinality(NEW.missing_columns)<>(SELECT count(DISTINCT n) FROM unnest(NEW.missing_columns) n)) THEN RAISE EXCEPTION '빠진 칸 이름 위반' USING ERRCODE='23514'; END IF;
  SELECT * INTO o FROM public.so_read_order_listing(NEW.seller_id,NEW.order_item_id);
  IF o.source_id IS NULL THEN RAISE EXCEPTION '빠진 상품주문 없음' USING ERRCODE='23503'; END IF;
+ -- 연결을 바꾸거나 끊어도 끝난 주문과 이미 나갔을 수 있는 주문의 옵션은 그대로다. 실제로 나갈 물건은 주문의 옵션이 정하므로 그 상품도 받는다.
+ -- 옵션이 없는데 줄은 뒤에 연결된 주문은 끝났거나 보류된 네 까닭에만 있다. 그때만 연결이 있어도 상품을 모르는 채로 받는다.
  IF NEW.product_id IS NULL THEN
-  IF cardinality(o.product_ids)>0 THEN RAISE EXCEPTION '연결된 주문의 상품 필요' USING ERRCODE='23514'; END IF;
+  IF cardinality(o.product_ids)>0 AND NOT (o.own_product_id IS NULL AND NEW.reason IN ('marketplace_canceled','marketplace_shipped','cancel_requested','exchange_check')) THEN RAISE EXCEPTION '연결된 주문의 상품 필요' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
  ELSE
-  IF NOT NEW.product_id=ANY(o.product_ids) THEN RAISE EXCEPTION '빠진 주문과 상품 불일치' USING ERRCODE='23514'; END IF;
+  IF NOT (NEW.product_id=ANY(o.product_ids) OR NEW.reason<>'mapping_required' AND NEW.product_id IS NOT DISTINCT FROM o.own_product_id) THEN RAISE EXCEPTION '빠진 주문과 상품 불일치' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=NULL; NEW.listing_external_product_id:=NULL; NEW.listing_product_name:=NULL; NEW.option_name:=NULL;
  END IF;
  RETURN NEW;
@@ -4089,12 +4092,14 @@ DECLARE c public.claims; o record; item uuid:=NEW.target_id; BEGIN
   IF NEW.claim_type<>c.kind OR NEW.claim_state<>coalesce(c.cancel_state,c.return_state) THEN RAISE EXCEPTION '할 일의 클레임 값과 원천 불일치' USING ERRCODE='23514'; END IF;
   item:=c.order_item_id;
  END IF;
+ -- 고쳐진 옛 송장은 지금의 판과 짝이 아니다. 서버가 읽은 뒤에 고쳐진 송장은 이 snapshot에서 아직 고쳐지지 않았으므로 저장된다.
  IF NEW.shipment_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.shipments h JOIN public.fulfillment_runs f ON f.seller_id=h.seller_id AND f.id=h.fulfillment_id
-   JOIN public.order_items i ON i.seller_id=f.seller_id AND i.id=f.order_item_id WHERE h.seller_id=NEW.seller_id AND h.id=NEW.shipment_id AND i.id=item AND i.mutation_revision=NEW.order_revision) THEN
+   JOIN public.order_items i ON i.seller_id=f.seller_id AND i.id=f.order_item_id WHERE h.seller_id=NEW.seller_id AND h.id=NEW.shipment_id AND h.superseded_at IS NULL AND i.id=item AND i.mutation_revision=NEW.order_revision) THEN
   RAISE EXCEPTION '할 일의 송장과 상품주문의 판 불일치' USING ERRCODE='23514'; END IF;
  IF NEW.relation='unlinked_claim' THEN
   SELECT * INTO STRICT o FROM public.so_read_order_listing(NEW.seller_id,item);
-  IF cardinality(o.product_ids)>0 THEN RAISE EXCEPTION '상품에 연결된 주문의 클레임은 상품의 할 일' USING ERRCODE='23514'; END IF;
+  -- 서버는 주문의 옵션이 없으면 연결되지 않은 클레임으로 본다. 그 뒤에 판매 줄을 연결해도 끝난 주문의 옵션은 채워지지 않는다.
+  IF cardinality(o.product_ids)>0 AND o.own_product_id IS NOT NULL THEN RAISE EXCEPTION '상품에 연결된 주문의 클레임은 상품의 할 일' USING ERRCODE='23514'; END IF;
   NEW.listing_source_id:=o.source_id; NEW.listing_external_product_id:=o.external_product_id; NEW.listing_product_name:=o.product_name; NEW.option_name:=o.option_name;
  END IF;
  RETURN NEW;
@@ -14068,6 +14073,20 @@ CREATE INDEX read_snapshot_excluded_by_task ON public.read_snapshot_excluded_ord
 --
 
 CREATE UNIQUE INDEX read_snapshot_namespace ON public.read_snapshot_tokens USING btree (seller_id, snapshot_id, kind) WHERE (kind = ANY (ARRAY['home'::text, 'listing_connection_rows'::text, 'product_sales'::text, 'product_list'::text]));
+
+
+--
+-- Name: read_snapshot_products_zz_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_products_zz_fk ON public.read_snapshot_products USING btree (seller_id, snapshot_id, product_id);
+
+
+--
+-- Name: read_snapshot_tasks_zz_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX read_snapshot_tasks_zz_fk ON public.read_snapshot_tasks USING btree (seller_id, snapshot_id, id);
 
 
 --
