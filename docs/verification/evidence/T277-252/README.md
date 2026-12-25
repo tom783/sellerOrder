@@ -1,0 +1,29 @@
+# T277-252 할 일 종류별 상세와 상품과 무관한 할 일 · 증거
+
+- 찍은 커밋, 빌드 id, 관찰 시각은 `source.json`에 있다. `observations`에 장면과 폭마다 잰 가로 넘침이 있다(모두 0).
+- 자료는 모두 합성이고 값은 확정 그림과 같다(`tests/e2e/task-kind-data.ts`, 지금은 2026-12-24 14:20). 실제 서버 자료로는 보지 않았다. 최근 30일 판매는 모든 장면이 같은 값이라 공급처 없음에서 그림과 다르다.
+- 폭은 1440·1024·768·390·360·320이다. 960 미만은 상세만 잘라 찍었다.
+
+| 장면 | 무엇 |
+|---|---|
+| sold-out | 품절 |
+| cancel-stopped · cancel-self-ship · cancel-undelivered | 취소 차단: 공급처가 출고를 멈춤 · 직접 보내는 주문 · 연결되지 않은 공급처에 보낼 문구 |
+| return-checked · unreadable | 반품 확인 · 판매채널, 반품 까닭, 사진 수를 모르고 처리 기한이 없음 |
+| missing-supplier | 공급처 없음 |
+| tracking-input · sheet-blank | 송장 입력 · 발주서 빈칸(저장할 서버가 없어 칸과 버튼이 없음) |
+| no-response · no-response-seven · no-response-seven-open | 공급처 응답 없음: 상품 셋 · 일곱 · 나머지를 펼침 |
+| shipping-time · shipping-date | 발송 마감: 시각을 아는 기한 · 날짜만 아는 기한 |
+| several | 할 일 셋에서 둘째를 펼침 |
+| unrelated · unrelated-partial | 상품과 무관한 할 일 · 다 확인하지 못함 |
+| part-tracking · part-blank · part-connection | 제품 화면에 아직 길이 없는 부품만 띄운 것(`tests/e2e/task-fields-mount.ts`). part-connection의 "상품 연결하기"는 앱의 길이 있어야 그려져 이 그림에는 없다 |
+
+- `lint.json`: 장면별 화면 검사 결과.
+
+## 다시 만드는 법
+
+Node 26에서 보고 싶은 커밋을 production으로 빌드한 뒤 돌린다. 서버는 빈 포트에 띄우고 스스로 내린다.
+
+```sh
+node docs/verification/evidence/T277-252/capture.mjs /tmp/shots
+node docs/verification/evidence/T277-252/lint.mjs /tmp/lint
+```
