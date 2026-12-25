@@ -208,15 +208,15 @@ test.describe("첫 줄을 저절로 연다", () => {
   });
 
   test("홈 안에서 열 수 없는 줄은 건너뛰고, 그런 줄뿐이면 상품과 무관한 할 일을, 그것도 없으면 비워 둔다", async ({ page }) => {
-    const away = [unlinkedClaimRow, unlinkedSaleRow, supplierNameRow], scene = await listApi(page, { items: [...away, otherRow] });
+    const away = [unlinkedSaleRow, { ...unlinkedSaleRow, id: "row-unlinked-2", displayName: "거창 사과 5kg" }], scene = await listApi(page, { items: [...away, otherRow] });
     await page.goto("/"); await expect(opened(page)).toHaveText(/공주 햇밤/);
     scene.items = away; await page.reload();
-    await expect(opened(page)).toHaveText(/상품과 무관한 할 일 2건/); await expect(page.locator(".home-task-list > ul > li")).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "전체 할 일 보기", exact: true })).toHaveCount(0);
+    await expect(opened(page)).toHaveText(/상품과 무관한 할 일 2건/); await expect(page.locator(".unrelated-detail li")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "선택 풀기", exact: true })).toHaveCount(0);
     scene.unrelated = [0, 0]; await page.reload();
-    await expect(rows(page)).toHaveCount(3); await expect(opened(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(2); await expect(opened(page)).toHaveCount(0);
     await expect(page.locator(".work-content")).toBeEmpty(); // 판매 현황으로 채우지 않는다.
-    await expect(rows(page).nth(0)).toHaveAttribute("href", "/sales/claims"); await expect(rows(page).nth(1)).toHaveAttribute("href", "/products/mapping"); await expect(rows(page).nth(2)).toHaveAttribute("href", "/products/suppliers");
+    for (const row of await rows(page).all()) await expect(row).toHaveAttribute("href", "/products/mapping");
   });
 
   test("휴대폰은 열지 않고, PC에서 저절로 연 것은 휴대폰 폭으로 줄이면 남지 않는다", async ({ page }) => {

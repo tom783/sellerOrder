@@ -9,11 +9,12 @@ import { ProductDispatch } from "./product-dispatch.tsx";
 import { ProductPanel } from "./product-panel.tsx";
 import { RelatedTasks } from "./related-tasks.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
+import { TaskPanel } from "./task-panel.tsx";
 
 /** 홈의 상세 자리. 무엇을 골랐는지에 따라 자리별 부품 하나를 고른다. */
 export function HomeDetail() {
   const { home } = useWorkData();
-  const { productId, batchId, unrelated, blank, waiting, listed } = useHomeSelection();
+  const { productId, batchId, taskKey, unrelated, blank, waiting, listed } = useHomeSelection();
   const { confirmed } = useDispatchState();
   const stacked = useStacked();
   const { homeFilter: chosen } = useHomeFilter();
@@ -30,8 +31,9 @@ export function HomeDetail() {
   return <DetailSheet>
     {dispatch ? productId ? <ProductDispatch key={productId} productId={productId} /> : !stacked && <DispatchSummary unread={<HomeStatus zero={false} />} />
       : productId ? <ProductPanel productId={productId} />
-        : batchId && !unread ? <DispatchSummary />
-          : !error && (unrelated || homeFilter && !idle && listed !== "none") ? ready && <RelatedTasks />
-            : idle && status}
+        : taskKey !== null ? <TaskPanel taskKey={taskKey} />
+          : batchId && !unread ? <DispatchSummary />
+            : !error && (unrelated || homeFilter && !idle && listed !== "none") ? ready && <RelatedTasks />
+              : idle && status}
   </DetailSheet>;
 }

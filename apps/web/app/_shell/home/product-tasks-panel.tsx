@@ -1,24 +1,25 @@
 "use client";
-import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { useHomeFilter } from "./filter-state.ts";
-import { tasksOf, useProductTasks } from "./product-tasks.ts";
+import { tasksOf, useShownTasks } from "./product-tasks.ts";
 import { inFilter, taskInRow } from "./task-rows.ts";
+import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
-import { checkedLabel, taskDue, taskName } from "./task-format.ts";
+import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
+import { useRecheck } from "./use-recheck.tsx";
 
-/** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. */
+/** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
 export function ProductTasksPanel({ productId }: { productId: string }) {
   const { homeFilter } = useHomeFilter(), { row, rowSettled } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
-  const { check, failed, round, fresh, busy, retry } = useProductTasks(productId);
+  const shown = useShownTasks(productId), { check, failed, round, fresh } = shown;
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
@@ -31,37 +32,28 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
-  // 다시 확인이 끝나 누른 버튼이 없어지면 초점을 상세의 제목에 둔다.
-  const panel = useRef<HTMLDivElement>(null), pressed = useRef(false);
-  useEffect(() => {
-    if (!fresh || !pressed.current) return;
-    pressed.current = false;
-    if (document.activeElement === document.body) { const title = panel.current?.querySelector("h1"); if (title) { title.tabIndex = -1; title.focus(); } }
-  }, [fresh]);
-  const recheck = () => { if (busy) return; pressed.current = true; retry(); };
-  const message = failed ? check ? checkedLabel(check.asOf, now) : busy ? "할 일을 확인하고 있어요" : "할 일을 확인하지 못했어요"
-    : check && !check.complete ? "할 일을 다 확인하지 못했어요" : null;
+  const { panel, notice } = useRecheck(shown, now);
   // 보이는 내용이 이번 확인의 것이 아니면 새 확인 시각을 그 위에 적지 않는다.
   const behind = check !== null && (!fresh || !tasks.length && read.value.status === "loading") ? "" : undefined;
-  const notice = message && <div className="task-recheck"><p role="status">{message}</p>
-    <button type="button" className="primary-action" aria-disabled={busy || undefined} onClick={recheck}>다시 확인하기</button></div>;
 
   // 목록도 같은 말을 알리고 있으면 여기서는 보이기만 한다.
   const checking = <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>;
-  if (waiting) return <div ref={panel} data-behind={behind}><TaskHead name={name!} />{checking}</div>;
+  if (waiting) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} /><TaskHead name={name!} />{checking}</div>;
   if (!tasks.length) return <div ref={panel} data-behind={behind}>
+    <SelectionHead label={productHead} />
     {notice}
     {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : checking}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
   </div>;
-  const single = tasks.length === 1;
+  const single = tasks.length === 1, view = single ? taskKindView(tasks[0]!) : null;
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
     const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round };
     return <><Body {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
   };
   return <div ref={panel} data-behind={behind}>
-    <TaskHead name={name!} photo={single && taskKindView(tasks[0]!).photo ? product?.thumbnailUrl : null} />
+    <SelectionHead label={view?.head ?? productHead} />
+    <TaskHead name={view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
     {notice}
     {single ? <div className="task-single">{body(tasks[0]!)}</div>
       : <TaskFolds key={`${productId} ${homeFilter} ${row}`} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}

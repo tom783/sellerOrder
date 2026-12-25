@@ -30,7 +30,9 @@ export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCover
   .refine(value => !value.todoBreakdown || value.taskCoverage !== "complete" || value.pendingDispatch.state !== "known" || value.todoBreakdown.dispatch.value === value.pendingDispatch.pendingBatchCount)
   .refine(value => value.taskCoverage === "complete" || !value.automaticProductCount || value.automaticProductCount.state === "uncollected");
 export type HomeSummary = z.infer<typeof homeSummarySchema>;
-const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable() });
+const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable(),
+  /** 이 할 일에 든 그 상품의 주문 수. 옛 서버는 주지 않고 null은 모르는 것이다. */
+  orderCount: count.nullable().optional().catch(null) });
 const listingIdentity = z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() });
 const targetKind = z.enum(["listing_connection", "order_item", "claim", "batch", "connection", "device", "intake", "job", "ai_task", "fulfillment", "product", "sale_option", "supplier"]);
 const target = z.object({ kind: targetKind,
@@ -58,6 +60,27 @@ const listing = z.object({ salesSourceId: z.string().min(1), listingIdentity, pr
  * 이 웹이 모르는 종류가 오면 줄을 버리지 않고 모르는 값(null)으로 읽는다.
  */
 const badgeFields = { badgeKind: z.enum(badgeKinds).nullable().optional().catch(null), deadline: taskDeadline.nullable().optional().catch(null) };
+const at = z.iso.datetime().nullable();
+/**
+ * 할 일의 상세가 쓰는 선택 필드(API.md §21 "할 일의 상세 정보 줄"). 정보 줄의 재료일 뿐이라 읽을 수 없는 값이 와도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다.
+ * null은 모름이다. 다만 orderNumber는 판매처 주문번호가 없는 주문, lastCollectedAt은 한 번도 읽지 못한 것이라 모름을 undefined로 둔다.
+ */
+const taskDetail = z.object({
+  orderNumber: z.string().min(1).nullable().optional().catch(undefined),
+  supplier: z.object({ name: z.string().min(1) }).nullable().optional().catch(null),
+  supplierAnswer: z.object({ state: z.enum(["before_order", "self_ship", "needs_delivery", "waiting", "answered"]), result: z.enum(["out_of_stock", "stopped", "already_shipped"]).nullable(),
+    answeredAt: at, reasonCode: z.enum(["sold_out", "discontinued", "undeliverable_area", "custom"]).nullable().catch(null), reasonText: z.string().min(1).nullable() }).nullable().optional().catch(null),
+  claimState: z.string().min(1).nullable().optional().catch(null),
+  inspection: z.object({ state: z.enum(["not_checked", "checked"]), result: z.enum(["정상", "이상"]).nullable(), photoCount: count.nullable(), checkedAt: at }).nullable().optional().catch(null),
+  missingFields: z.array(z.enum(["supplier", "order_time", "item_name", "sku"])).min(1).nullable().optional().catch(null),
+  waitingOrderCount: count.nullable().optional().catch(null),
+  earliestShippingDeadline: dispatchDeadline.nullable().optional().catch(null),
+  nextDispatch: z.object({ state: z.enum(["scheduled", "none", "unknown"]), at }).refine(value => (value.state === "scheduled") === (value.at !== null)).optional().catch(undefined),
+  lastCollectedAt: at.optional().catch(undefined),
+});
+const detailFields = { orderedAt: at.optional().catch(null), salesChannels: z.array(z.object({ name: z.string().min(1) })).nullable().optional().catch(null),
+  detail: taskDetail.optional().catch(undefined) };
+export type TaskFields = { orderedAt?: string | null; salesChannels?: { name: string }[] | null; detail?: z.infer<typeof taskDetail>; listing?: z.infer<typeof listing> };
 const taskBadge = z.object({ kind: z.enum(badgeKinds), multipleKinds: z.boolean(), deadline: taskDeadline.nullable(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional() });
 export type TaskBadge = z.infer<typeof taskBadge>;
 const dispatchAttention = z.object({ taskKind: z.literal("dispatch_after_due").nullable(), scheduledAt: z.iso.datetime(), urgentReason: z.enum(["shipping_deadline", "dispatch_schedule", "none"]),
@@ -73,7 +96,7 @@ export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction
   dispatchAttention: dispatchAttention.optional(),
   stockCauses: z.array(z.enum(["own", "trading_partner"])).min(1).optional(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional(),
   relation: taskRelation, products: z.array(taskProduct), ...badgeFields, listing: listing.optional(), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
-  dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()),
+  dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()), ...detailFields,
 }).refine(value => (value.relation === "product") === (value.products.length > 0))
   .refine(value => value.relation !== "unrelated" || value.category === "연결·실행기" && ["connection", "device"].includes(value.target.kind))
   .refine(value => value.relation !== "unrelated" || value.group === undefined)
@@ -140,9 +163,11 @@ export type TaskRow = z.infer<typeof taskRow>;
 const knownGroupCount = observation.refine(value => value.state === "known" && value.value !== null && value.value > 0);
 const groupCounts = z.object({ shipping_deadline: knownGroupCount.optional(), pending_dispatch: knownGroupCount.optional(), stock_claim: knownGroupCount.optional(),
   connection_inventory: knownGroupCount.optional(), other: knownGroupCount.optional() }).catchall(knownGroupCount);
+/** 판매처가 이름을 비워 보낸 상품도 줄과 상세가 같은 이름으로 부른다. */
+export const shownName = (name: string) => name.trim() || "판매명 없음";
 const displayableTaskRow = z.preprocess(input => {
   if (!input || typeof input !== "object" || !("displayName" in input) || typeof input.displayName !== "string") return input;
-  let name = input.displayName.trim() || "판매명 없음";
+  let name = shownName(input.displayName);
   if (name.length > 200) { name = name.slice(0, 199); if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1); name += "…"; }
   return { ...input, displayName: name };
 }, taskRow);

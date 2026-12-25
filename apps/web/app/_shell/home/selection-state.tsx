@@ -6,47 +6,53 @@ import { useHomeFilter } from "./filter-state.ts";
 import { useStacked } from "./use-stacked.ts";
 
 /**
- * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product·batch·unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
+ * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product·batch·task·unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
  * nothing은 줄은 있지만 홈 안에서 열 것이 없음, none은 고른 칸에만 줄이 없음, empty는 할 일이 정말 0건, unread는 할 일을 하나도 확인하지 못함이다.
  * reading은 목록을 읽는 중, checking은 읽었지만 서버가 아직 확인하고 있어 보일 줄이 없음이다. old는 줄을 주지 않는 옛 서버라 할 일이 있는데도 고를 줄이 없음이다. null이면 목록이 아직 말하지 않았다.
  */
-export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "unrelated" } | { kind: "nothing" | "none" | "empty" | "unread" | "reading" | "checking" | "old" };
+export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "task"; key: string } | { kind: "unrelated" } | { kind: "nothing" | "none" | "empty" | "unread" | "reading" | "checking" | "old" };
 /** 한 번 정하면 그대로 두는 것. */
-const fixed = ["product", "batch", "unrelated"];
+const fixed = ["product", "batch", "task", "unrelated"];
 /** 검색어만 바꿔 목록을 다시 읽는 동안에는 상세 자리를 비우지 않는다. 비우면 보던 목록과 넘긴 자리가 사라진다. */
 const steady = [...fixed, "nothing", "none", "empty", "old"];
 type Place = { home: boolean; homeFilter: string | null };
 /** 주소만으로는 어느 줄인지 정해지지 않을 때(줄을 적지 않았거나 그 줄이 없어짐) 목록이 고른 줄. asked는 그때 고른 것이라 다른 것을 고르면 쓰지 않는다. */
 type SettledRow = { asked: string; row: string };
-type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean };
-const SelectionContext = createContext<{ state: State; setUnrelated: (value: boolean) => void; suggest: (choice: AutoSelection) => void; setSettledRow: (value: SettledRow) => void; setExpanded: (value: boolean) => void } | null>(null);
+type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 확인해 보니 없어진 할 일과 그때의 기준. 같은 기준에서는 저절로 다시 고르지 않고, 새로 확인한 목록에 다시 있으면 고른다. */ gone: { key: string; snapshot: string } | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean };
+const SelectionContext = createContext<{ state: State; setUnrelated: (value: boolean) => void; suggest: (choice: AutoSelection, snapshot: string | null) => void; forget: (key: string, snapshot: string) => void; setSettledRow: (value: SettledRow) => void; setExpanded: (value: boolean) => void } | null>(null);
 /** 주소에 두지 않는 선택: "상품과 무관한 할 일"과 저절로 고른 것. 고른 칸이 바뀌거나 홈을 떠나면 풀린다. */
 export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const home = usePathname() === "/", { homeFilter } = useHomeFilter();
-  const [state, setState] = useState<State>({ home, homeFilter, unrelated: false, auto: null, settledRow: null, expanded: false });
-  if (state.home !== home || state.homeFilter !== homeFilter) setState({ home, homeFilter, unrelated: false, auto: null, settledRow: null, expanded: home && state.expanded });
+  const [state, setState] = useState<State>({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: false });
+  if (state.home !== home || state.homeFilter !== homeFilter) setState({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: home && state.expanded });
   const setUnrelated = useCallback((unrelated: boolean) => setState(value => ({ ...value, unrelated })), []);
-  const suggest = useCallback((choice: AutoSelection) => setState(value => value.auto && (value.auto.kind === choice.kind || (choice.kind === "reading" ? steady : fixed).includes(value.auto.kind)) ? value : { ...value, auto: choice }), []);
+  const suggest = useCallback((choice: AutoSelection, snapshot: string | null) => setState(value => {
+    const auto: AutoSelection = choice.kind === "task" && choice.key === value.gone?.key && snapshot === value.gone.snapshot ? { kind: "nothing" } : choice;
+    return value.auto && (value.auto.kind === auto.kind || (auto.kind === "reading" ? steady : fixed).includes(value.auto.kind)) ? value : { ...value, auto };
+  }), []);
+  const forget = useCallback((key: string, snapshot: string) => setState(value => ({ ...value, gone: { key, snapshot }, auto: value.auto?.kind === "task" && value.auto.key === key ? null : value.auto })), []);
   const setSettledRow = useCallback((settledRow: SettledRow) => setState(value => ({ ...value, settledRow })), []);
   const setExpanded = useCallback((expanded: boolean) => setState(value => ({ ...value, expanded })), []);
-  return <SelectionContext.Provider value={{ state, setUnrelated, suggest, setSettledRow, setExpanded }}>{children}</SelectionContext.Provider>;
+  return <SelectionContext.Provider value={{ state, setUnrelated, suggest, forget, setSettledRow, setExpanded }}>{children}</SelectionContext.Provider>;
 }
 /**
- * 가운데 목록에서 고른 것. 직접 누른 상품과 발주서는 주소의 product·batch와 row에 두어 새로고침·뒤로 가기·새 탭에서 다시 열린다.
+ * 가운데 목록에서 고른 것. 직접 누른 상품과 발주서, 할 일은 주소의 product·batch·task와 row에 두어 새로고침·뒤로 가기·새 탭에서 다시 열린다.
  * 저절로 고른 것은 적지 않는다. 적으면 뒤로 가기 이력이 늘고 다른 메뉴의 링크에도 누르지 않은 상품이 따라간다.
  */
 export function useHomeSelection() {
   const context = useContext(SelectionContext);
   if (!context) throw new Error("홈에서 고른 줄의 상태가 필요합니다.");
   const search = useSearchParams(), router = useRouter(), stacked = useStacked();
-  const { state, setUnrelated, suggest, setSettledRow } = context;
-  const product = search.get("product"), batch = product === null && state.home ? search.get("batch") : null, picked = product !== null || batch !== null;
+  const { state, setUnrelated, suggest, forget, setSettledRow } = context;
+  const product = search.get("product"), batch = product === null && state.home ? search.get("batch") : null;
+  const task = product === null && batch === null && state.home ? search.get("task") : null, picked = product !== null || batch !== null || task !== null;
   const open = !stacked && !picked && !state.unrelated && state.homeFilter !== "today_dispatch", auto = open ? state.auto : null;
-  const productId = product ?? (auto?.kind === "product" ? auto.productId : null), batchId = batch ?? (auto?.kind === "batch" ? auto.batchId : null);
-  const row = picked ? search.get("row") : auto?.kind === "product" || auto?.kind === "batch" ? auto.row : null;
-  const asked = JSON.stringify([productId, batchId, row]), settled = state.settledRow?.asked === asked ? state.settledRow.row : null;
+  const productId = product ?? (auto?.kind === "product" ? auto.productId : null), batchId = batch ?? (auto?.kind === "batch" ? auto.batchId : null), taskKey = task ?? (auto?.kind === "task" ? auto.key : null);
+  const row = taskKey !== null ? taskKey : picked ? search.get("row") : auto?.kind === "product" || auto?.kind === "batch" ? auto.row : null;
+  const asked = JSON.stringify([productId, batchId, taskKey, row]), settled = state.settledRow?.asked === asked ? state.settledRow.row : null;
+  const close = useCallback(() => router.replace(workHref("/", new URLSearchParams(search), null), { scroll: false }), [router, search]);
   return {
-    productId, batchId,
+    productId, batchId, taskKey,
     /** 고른 줄(rowKey). 목록의 고른 표시와 상세에서 펼치는 일이 이 값 하나를 쓴다. */
     row: settled ?? row,
     /** 목록이 고른 줄을 정했거나 정할 수 없음을 안다. 그 전에는 row가 바뀔 수 있다. */
@@ -63,8 +69,12 @@ export function useHomeSelection() {
     clearable: stacked || state.auto !== null && ["empty", "unread", "none", "old"].includes(state.auto.kind),
     /** 상품과 무관한 할 일을 닫으면 다른 것이 열리는 때. 저절로 열린 것이 그 목록이면 닫아도 그대로다. */
     unrelatedClosable: state.unrelated && (stacked || state.auto?.kind !== "unrelated"),
+    /** 고른 칸에서 아직 저절로 고른 적이 없거나 고른 것이 없어졌다. */
+    undecided: state.auto === null,
+    /** 고른 할 일이 없어졌으면 고르지 않은 것으로 되돌린다. 상세가 옆에 있으면 목록이 다시 첫 줄을 연다. */
+    dropTask: useCallback((key: string, snapshot: string) => { forget(key, snapshot); if (task === key) close(); }, [forget, task, close]),
     suggest, expanded: state.expanded, setExpanded: context.setExpanded,
-    selectUnrelated: () => { setUnrelated(true); if (picked) router.replace(workHref("/", new URLSearchParams(search), null), { scroll: false }); },
+    selectUnrelated: () => { setUnrelated(true); if (picked) close(); },
     clearUnrelated: () => setUnrelated(false),
   };
 }

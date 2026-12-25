@@ -10,27 +10,46 @@ export const taskGroups = [
 ] as const;
 
 /**
- * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
- * "product"는 상품의 할 일을, "batch"는 발주 요약의 그 발주서를 홈에서 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.
- * T277-252가 supplier와 unlinked_claim의 상세를 만들면 여기만 바꾼다. unlinked_sale은 정해진 갈 곳이라 그대로 둔다.
+ * 상품으로 찾을 수 없는 할 일을 주소에 적는 값. 할 일의 id는 이번 확인에서만 쓸 수 있어 처리 대상으로 적는다.
+ * 발주 시각이 없어 기다리는 주문은 공급처마다, 상품과 연결되지 않은 취소·반품은 같은 연결 줄(판매처·상품·옵션)끼리 한 줄이다(API.md §21).
  */
-export type RowOpens = { in: "product"; productId: string } | { in: "batch"; batchId: string } | { in: "away"; path: string };
+const supplierPrefix = "supplier:";
+const supplierKey = (target: { id?: string | null }) => `${supplierPrefix}${target.id}`;
+const claimKey = ({ salesSourceId, listingIdentity: { kind, externalProductId, productNameRaw, optionText } }: NonNullable<TaskRow["listing"]>) =>
+  `claim:${JSON.stringify([salesSourceId, kind, externalProductId, productNameRaw, optionText])}`;
+export const isSupplierKey = (key: string) => key.startsWith(supplierPrefix);
+/** 상품이 아니라 제 줄로만 여는 할 일이면 그 값, 아니면 null. */
+export function taskKey(task: Pick<DetailTask, "taskKind" | "target" | "relation" | "listing">) {
+  if (task.taskKind === "dispatch_time_missing" && task.target) return supplierKey(task.target);
+  return task.relation === "unlinked_claim" && task.listing ? claimKey(task.listing) : null;
+}
+
+/**
+ * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
+ * "product"는 상품의 할 일을, "batch"는 발주 요약의 그 발주서를, "task"는 그 할 일을 홈에서 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.
+ */
+export type RowOpens = { in: "product"; productId: string } | { in: "batch"; batchId: string } | { in: "task"; key: string } | { in: "away"; path: string };
 export function rowOpens(row: TaskRow): RowOpens {
   switch (row.kind) {
     case "product": case "shared": return { in: "product", productId: row.representativeProductId! };
     case "dispatch": return { in: "batch", batchId: row.dispatch!.id };
-    case "supplier": return row.supplierTask!.taskKind === "dispatch_after_due" ? { in: "batch", batchId: row.target!.id! } : { in: "away", path: "/products/suppliers" };
-    case "unlinked_claim": return { in: "away", path: "/sales/claims" };
+    case "supplier": return row.supplierTask!.taskKind === "dispatch_after_due" ? { in: "batch", batchId: row.target!.id! } : { in: "task", key: supplierKey(row.target!) };
+    case "unlinked_claim": return { in: "task", key: claimKey(row.listing!) };
     case "unlinked_sale": return { in: "away", path: "/products/mapping" };
   }
 }
 
 const targetKey = (action: string, target: Pick<HomeTaskTarget, "kind" | "id">) => `${action}:${target.kind}:${target.id}`;
 /**
- * 주소의 row에 담는 값. 같은 상품이 묶음마다 한 줄이고 여러 상품에 걸친 일은 따로 한 줄이라 상품만으로는 어느 줄인지 모른다.
+ * 어느 줄인지 가리는 값. 주소의 row에 담는다. 같은 상품이 묶음마다 한 줄이고 여러 상품에 걸친 일은 따로 한 줄이라 상품만으로는 어느 줄인지 모른다.
  * 줄과 할 일의 id는 이번 확인에서만 쓸 수 있으므로, 상품 줄은 묶음으로 걸친 일은 처리 대상으로 적는다(API.md §21).
+ * 할 일을 바로 여는 줄은 주소의 task와 같은 값이다.
  */
-export const rowKey = (row: TaskRow) => row.kind === "shared" ? targetKey(row.processingAction!, row.target!) : row.group;
+export function rowKey(row: TaskRow) {
+  if (row.kind === "shared") return targetKey(row.processingAction!, row.target!);
+  const opens = rowOpens(row);
+  return opens.in === "task" ? opens.key : row.group;
+}
 /** 그 할 일이 고른 줄에 모인 것인가. 상품 줄은 그 상품만의 일을 센다. */
 export function taskInRow(task: DetailTask, key: string) {
   if (task.target && task.processingAction && targetKey(task.processingAction, { kind: task.target.kind as HomeTaskTarget["kind"], id: task.target.id ?? null }) === key) return true;
