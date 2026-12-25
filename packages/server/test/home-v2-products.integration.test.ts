@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
-import { schemaErrors } from "./fixtures/openapi-schema.ts";
+import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { HomeReader, type TaskSources } from "../src/home-reader.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
@@ -18,7 +18,7 @@ beforeAll(async () => { pg = await fixture(); http = await serve(); });
 afterAll(async () => { for (const server of opened) await server.close(); await pg?.close(); });
 async function get<T>(schema: string, path: string, token: string, server = http): Promise<T> {
   const response = await server.get(path, token), body = await response.json();
-  expect(response.status, JSON.stringify(body)).toBe(200); expect(schemaErrors(schema, body), path).toEqual([]);
+  expect(response.status, JSON.stringify(body)).toBe(200); expect([...schemaErrors(schema, body), ...webErrors(schema, body)], path).toEqual([]);
   return body as T;
 }
 const stored = async (snapshot: string) => new Map((await pg.setup.query("SELECT p.product_name,p.on_sale,p.archived FROM read_snapshot_products p JOIN read_snapshot_tokens k ON k.snapshot_id=p.snapshot_id WHERE k.id=$1", [snapshot])).rows.map(row => [row.product_name, row]));

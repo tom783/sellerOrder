@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { dayEnd, homeValues, hours, kstAt, when } from "./fixtures/home-values.ts";
-import { schemaErrors } from "./fixtures/openapi-schema.ts";
+import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
 
@@ -14,7 +14,7 @@ afterAll(async () => { await http?.close(); await pg?.close(); });
 async function get<T>(schema: string, path: string, token: string): Promise<T> {
   const response = await http.get(path, token), body = await response.json();
   expect(response.status, JSON.stringify(body)).toBe(200);
-  expect(schemaErrors(schema, body), path).toEqual([]);
+  expect([...schemaErrors(schema, body), ...webErrors(schema, body)], path).toEqual([]);
   return body as T;
 }
 type Page<T> = { items: T[]; nextCursor: string | null; hasMore: boolean };
@@ -107,6 +107,22 @@ it("할 일마다 배지, 기한, 클레임, 주문한 날을 원천에서 확�
   expect(row("가르지 못한 취소").badge).toBeNull();
   expect(row("교환 재발송 송장")).toMatchObject({ group: "shipping_deadline", badge: { deadline: deadline("exchange_claim", hours(7)) } });
   for (const value of rows) expect("badge" in value, value.displayName).toBe(true);
+});
+
+it("보내기의 결과를 기다리는 네 상태에 온 취소는 취소 확인이고 나갔는지는 모름이다 (TRN-CAN-46)", async () => {
+  const o = await pg.owner("보내는 중 취소"), v = homeValues(pg, o), states = ["전송중", "사람확인대기", "판매자발송대기", "방확인대기", "전달됨"];
+  await v.build(async () => {
+    await v.source();
+    for (const state of states) {
+      const order = await v.order((await v.product(state)).option, "발주대기"), id = await v.claim(order.item, "cancel", "감지됨", hours(3), false);
+      await v.batch(await v.supplier(`${state} 공급처`), [order], hours(-30), state, { frozen_at: hours(-31) });
+      await v.exception("claim", id, "클레임", hours(3), true);
+    }
+  });
+  const summary = await summaryOf(o.token), tasks = await tasksOf(o.token, summary.snapshot);
+  const read = Object.fromEntries(tasks.filter(task => task.category === "클레임").map(task => [task.products[0]!.productName, [task.badgeKind, task.claim]]));
+  // 전달됨은 결과가 나온 뒤라 감지됨만으로는 종류를 가르지 못한다.
+  expect(read).toEqual(Object.fromEntries(states.map(state => [state, [state === "전달됨" ? null : "cancel_check", claimOf("cancel", null)]])));
 });
 
 it("쪽을 넘기는 사이 원천이 바뀌어도 같은 스냅샷의 값은 그대로다", async () => {

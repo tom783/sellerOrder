@@ -6,7 +6,7 @@ import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
 import { dispatchAttention } from "./home-task-rows.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
 import { documented, preparationSql } from "./home-catalog-sql.ts";
-import { claimBadge, claimDeadline, claimShipped, directBadge, dispatchSchedule, isDateOnly, missingBadge, orderDeadline, sameTime, unknownValues, type TaskValues } from "./home-task-facts.ts";
+import { claimBadge, claimDeadline, claimShipped, directBadge, dispatchSchedule, isDateOnly, missingBadge, orderDeadline, sameTime, sendingStates, unknownValues, type TaskValues } from "./home-task-facts.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
@@ -335,7 +335,7 @@ export class HomeReadRepository {
     const frozenItems = new Set<string>(), sendingItems = new Set<string>();
     if (openClaims.size) for (const batch of batches) for (const line of linesByBatch.get(batch.id) ?? []) {
       if (batch.frozen_at !== null) frozenItems.add(line.order_item_id);
-      if (batch.state === "전송중" && line.ended_at === null) sendingItems.add(line.order_item_id);
+      if (sendingStates.has(batch.state) && line.ended_at === null) sendingItems.add(line.order_item_id);
     }
     const mappingFacts = await this.mappingFacts(context, [...mappingSources.values()].filter(source => source.states.every(state => state === "연결됨")).flatMap(source => source.options));
     const orderItemIds = [...tasks.values()].flatMap(task => task.kind === "order_item" && task.target ? [task.target] : []);

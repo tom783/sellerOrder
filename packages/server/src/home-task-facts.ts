@@ -57,6 +57,8 @@ export function claimShipped(claim: Claim, run: Run | undefined, frozenInBatch: 
   if (claim.cancel_state === "판매처처리가능" || run?.state === "공급사불가" || run && waitingStates.has(run.state) && !frozenInBatch) return false;
   return null;
 }
+/** 보내기의 결과를 기다리는 발주서(DB.md §31.2). 그동안 온 취소는 감지됨으로 남는다. */
+export const sendingStates: ReadonlySet<string> = new Set(["전송중", "사람확인대기", "판매자발송대기", "방확인대기"]);
 const blocking = new Set(["판매자전달대기", "판매자확인필요", "판매처처리가능"]);
 /** 상태 하나에 여러 할 일이 드는 때는 이행과 발주서의 상태로 가르고, 가르지 못하면 null이다. */
 export function claimBadge(claim: Claim, shipped: boolean | null, run: Run | undefined, sending: boolean): BadgeKind | null {
