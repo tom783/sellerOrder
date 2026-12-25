@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,9 +12,12 @@ import { fixture } from "./supplier-template-test.ts";
 // 실행: node scripts/measure-home-snapshot.ts [마지막 migration 파일 이름의 앞부분]
 // MEASURE_ONLY=batch이면 발주 할 일(차수 MEASURE_BATCHES개, 기본 1000)의 저장 시간과 그 자료에서의 나머지 N만 잰다.
 // MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 전달 경로 열이 있는 판에서만 된다.
+// MEASURE_ONLY=facts이면 새 홈 조회 값(DB.md §30)을 채운 할 일과 빠진 주문의 저장 시간을 재고, 규칙을 하나씩 뺀 시간과 견준다.
+// MEASURE_RUNS는 종류마다 재는 횟수다(기본 3). 앞뒤를 번갈아 여러 번 부를 때 줄인다.
 // 앞뒤 비교는 같은 자료에서 마지막 migration만 바꿔 두 번 실행한다.
 type Row = Record<string, unknown>;
 const through = process.argv[2] ?? "99999999999999", size = Number(process.env.MEASURE_PRODUCTS ?? 5000), chunk = 500, only = process.env.MEASURE_ONLY, batches = Number(process.env.MEASURE_BATCHES ?? (only === "batch" ? 1000 : 50));
+const repeat = Number(process.env.MEASURE_RUNS ?? 3);
 assert(Number.isInteger(batches) && batches > 0, "MEASURE_BATCHES");
 const e = await environment("homespeed"), directory = await mkdtemp(join(tmpdir(), "sellerorder-home-speed-"));
 const load = () => loadavg().map(x => x.toFixed(1)).join("/");
@@ -65,7 +68,7 @@ try {
   const mixed = Object.values(kinds);
   const runs: [string, (x: typeof facts[number], n: number) => Row][] = [...Object.entries(kinds).map(([k, f]) => [k, f] as [string, typeof f]), ["네 종류 섞음", (x, n) => mixed[n % mixed.length]!(x)]];
   // 작은 판매자가 먼저 쓴 연결을 큰 판매자가 이어 쓰는 경우까지 보려고, 같은 연결에서 작은 snapshot을 먼저 만든다.
-  async function home(client: pg.Client, count: number, make: ((x: typeof facts[number], n: number) => Row) | null, sending: Row[] = []) {
+  async function home(client: pg.Client, count: number, make: ((x: typeof facts[number], n: number) => Row) | null, sending: Row[] = [], blocked: Row[] | null = null) {
     const time: Record<string, number> = {}, began = performance.now();
     const step = async (name: string, run: () => Promise<unknown>) => { const at = performance.now(); await run(); time[name] = performance.now() - at; };
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE sellerorder_app");
@@ -74,13 +77,14 @@ try {
     const source = await insert(client, "read_snapshots", { ...root, kind: "connection_rows", request_fingerprint_salt: randomBytes(32) });
     await insert(client, "read_snapshot_coverage", { ...s, snapshot_id: source, dataset: "connection_rows", state: "complete", observed_as_of: new Date(), stale: false });
     const token = await insert(client, "read_snapshot_tokens", { ...s, snapshot_id: source, kind: "listing_connection_rows" });
-    const snapshot = await insert(client, "read_snapshots", { ...root, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token });
+    const snapshot = await insert(client, "read_snapshots", { ...root, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token, ...(blocked ? { excluded_order_count: blocked.length } : {}) });
     const chosen = facts.slice(0, count), owned = products.slice(0, Math.ceil(count / 2));
     await step("상품", () => many(client, "read_snapshot_products", owned.map((p, n) => ({ ...s, snapshot_id: snapshot, product_id: p, product_name: "상품", normalized_name: "상품", registered_position: n + 1, urgent_position: n + 1, work_position: n + 1, on_sale: true }))));
     await step("할 일", () => many(client, "read_snapshot_tasks", make ? chosen.map((x, n) => ({ ...s, snapshot_id: snapshot, position: n + 1, ...make(x, n) })) : []));
     if (sending.length > 0) await step("발주 할 일", () => many(client, "read_snapshot_tasks", sending.map((row, n) => ({ ...s, snapshot_id: snapshot, position: count + n + 1, ...row }))));
     await step("차수", () => client.query("INSERT INTO read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent) SELECT seller_id,$1,id,scheduled_at,state,false FROM purchase_orders WHERE id=ANY($2)", [snapshot, [...new Set(chosen.map(x => x.batch))]]));
     await step("차수의 상품주문", () => many(client, "read_snapshot_dispatch_items", chosen.map(x => ({ ...s, snapshot_id: snapshot, batch_id: x.batch, order_item_id: x.item, product_id: x.product, sale_option_id: x.option }))));
+    if (blocked) await step("빠진 주문", () => many(client, "read_snapshot_excluded_orders", blocked.map(row => ({ ...s, snapshot_id: snapshot, ...row }))));
     for (const dataset of ["products", "tasks", "dispatches"]) await insert(client, "read_snapshot_coverage", { ...s, snapshot_id: snapshot, dataset, state: "complete", observed_as_of: new Date(), stale: false });
     await insert(client, "read_snapshot_tokens", { ...s, snapshot_id: snapshot, kind: "home" });
     await step("commit", () => client.query("COMMIT"));
@@ -109,7 +113,43 @@ try {
     }
     await app.query("ROLLBACK"); runs.length = 0;
   }
-  for (const [label, make] of runs) for (let n = 1; n <= 3; n++) show(`${label} #${n}`, await home(app, facts.length, make));
+  if (only === "facts") {
+    // 주문마다 클레임과 송장을 하나씩 둔다. 연결은 판매 줄의 규칙으로 찾게 한다.
+    await db.query("BEGIN; SET LOCAL session_replication_role=replica; ALTER TABLE measure ADD claim uuid DEFAULT gen_random_uuid(),ADD shipment uuid DEFAULT gen_random_uuid()");
+    await db.query("UPDATE order_items i SET listing_id=m.listing FROM measure m WHERE m.item=i.id");
+    await db.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,supplier_id,kind,option_snapshot,components_snapshot,state) SELECT run,$1,item,$2,'primary','{}','[]','신규' FROM measure", [a.seller, a.supplier]);
+    await db.query("INSERT INTO claims(id,seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,cancel_state) SELECT claim,$1,item,$2,'측정-'||n,'channel','cancel','합성',now(),'출고됨' FROM measure", [a.seller, toss]);
+    await db.query("INSERT INTO shipments(id,seller_id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at) SELECT shipment,$1,run,1,'합성',n::text,n::text,'{}',$2,'manual',now() FROM measure", [a.seller, a.user]);
+    await db.query("COMMIT"); await db.query("ANALYZE");
+    const extra = new Map((await db.query("SELECT m.item,m.claim,m.shipment,i.mutation_revision r FROM measure m JOIN order_items i ON i.id=m.item")).rows.map(x => [x.item as string, x]));
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000), bare = kinds.order_item!, plain: Row = { facts_version: 1, badge_kind: "cancel_check", deadline_kind: "cancel_claim", due_date_only: false, due_at: at, missing_fields: ["supplier", "sku"], ordered_at: at, claim_type: "cancel", claim_state: "출고됨", claim_shipped: true, claim_task: "already_shipped", marketplace_dispatched: false, supplier_answer_state: "answered", supplier_answer_result: "stopped", supplier_answered_at: at, waiting_order_count: 1, earliest_shipping_due_at: at, last_collected_at: at };
+    const values = (x: typeof facts[number]) => ({ ...bare(x), ...plain }), full = (x: typeof facts[number]) => ({ ...values(x), detail_supplier_id: a.supplier, claim_id: extra.get(x.item)!.claim, shipment_id: extra.get(x.item)!.shipment, order_revision: extra.get(x.item)!.r });
+    const left = (n: number): Row[] => facts.slice(0, n).map(x => ({ order_item_id: x.item, reason: "template_required_empty", product_id: x.product, batch_id: x.batch, missing_columns: ["받는 곳", "수량"], task_state: "uncollected" }));
+    const names = async (table: string, type: string, like = "%") => (await db.query("SELECT conname FROM pg_constraint WHERE conrelid=$1::regclass AND contype=$2 AND conname LIKE $3", [table, type, like])).rows.map(x => `DROP CONSTRAINT ${x.conname}`).join(",");
+    const T = "read_snapshot_tasks", X = "read_snapshot_excluded_orders", checks = await names(T, "c", "read_snapshot_task\\_%"), keys = await names(T, "f", "read_snapshot_task\\_%"), excludedKeys = await names(X, "f", "read_snapshot_excluded\\_%\\_fk");
+    // 할 일의 id를 미리 정해 빠진 주문이 가리키게 한다. 재고 나면 스냅샷을 비우므로 같은 id를 다시 쓴다.
+    const ids = new Map(facts.map(x => [x.item, randomUUID() as string])), owned = (x: typeof facts[number]) => ({ id: ids.get(x.item), ...bare(x) });
+    type Case = [string, (x: typeof facts[number]) => Row, Row[] | null, string?];
+    const pointing = left(10000).map(x => ({ ...x, task_state: "available", task_id: ids.get(x.order_item_id as string) }));
+    // ANALYZE를 부르는 "통계 있음"은 맨 뒤에 둔다. TRUNCATE해도 통계가 남아 뒤의 값이 달라지기 때문이다.
+    const all: Case[] = [["새 열 비움", bare, null], ["값만 채움", values, null], ["모두 채움(공급처·클레임·송장)", full, null], ["모두 채움, 새 trigger 없음", full, null, `ALTER TABLE ${T} DISABLE TRIGGER read_snapshot_task_facts`], ["모두 채움, 새 FK 없음", full, null, `ALTER TABLE ${T} ${keys}`], ["모두 채움, 새 CHECK 없음", full, null, `ALTER TABLE ${T} ${checks}`],
+      ["빠진 주문 1000", bare, left(1000)], ["빠진 주문 10000", bare, left(10000)], ["빠진 주문 10000, 할 일을 가리킴", owned, pointing], ["빠진 주문 10000, guard 없음", bare, left(10000).map(x => ({ ...x, scheduled_at: at })), `ALTER TABLE ${X} DISABLE TRIGGER read_snapshot_guard`], ["빠진 주문 10000, 이름 있는 FK 없음", bare, left(10000), `ALTER TABLE ${X} ${excludedKeys}`], ...["order", "batch", "product", "task"].map((k): Case => [`빠진 주문 10000, ${k} FK 없음`, bare, left(10000), `ALTER TABLE ${X} DROP CONSTRAINT read_snapshot_excluded_${k}_fk`]),
+      ["빠진 주문 10000, 통계 있음", bare, left(10000)], ["빠진 주문 10000, 할 일을 가리킴, 통계 있음", owned, pointing]];
+    const cases = all.filter(x => !process.env.MEASURE_CASE || x[0].includes(process.env.MEASURE_CASE));
+    // 규칙을 뺀 판은 그 스냅샷을 비운 뒤 원래 정의로 되돌린다.
+    const restore = async (table: string, type: string) => (await db.query("SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=$1::regclass AND contype=$2", [table, type])).rows as { conname: string; d: string }[];
+    const defined = new Map<string, { table: string; d: string }>(); for (const [table, type] of [[T, "c"], [T, "f"], [X, "f"]] as const) for (const x of await restore(table, type)) defined.set(x.conname, { table, d: x.d });
+    for (const [label, make, blocked, without] of cases) for (let n = 1; n <= repeat; n++) {
+      if (without) await db.query(without);
+      // 앞 스냅샷이 남아 있고 통계를 낸 표에서 새 연결로 잰다. 운영에서 autovacuum이 돈 뒤와 같다.
+      const analyzed = label.endsWith("통계 있음"); if (analyzed) { await home(app, facts.length, bare, [], left(10000)); await db.query("ANALYZE"); }
+      show(`${label} #${n}`, await home(analyzed ? await e.client("sellerorder_app") : app, facts.length, make, [], blocked));
+      await db.query("TRUNCATE read_snapshots CASCADE");
+      if (without) { await db.query(`ALTER TABLE ${T} ENABLE TRIGGER USER; ALTER TABLE ${X} ENABLE TRIGGER USER`); for (const [name, x] of defined) if (without.split(/[ ,]+/).includes(name)) await db.query(`ALTER TABLE ${x.table} ADD CONSTRAINT ${name} ${x.d}`); }
+    }
+    runs.length = 0;
+  }
+  for (const [label, make] of runs) for (let n = 1; n <= repeat; n++) show(`${label} #${n}`, await home(app, facts.length, make));
   if (runs.length > 0) {
     const pooled = await e.client("sellerorder_app");
     await db.query("TRUNCATE read_snapshot_tasks,read_snapshot_products,read_snapshot_dispatches,read_snapshot_dispatch_items; ANALYZE read_snapshot_products; ANALYZE read_snapshot_tasks");

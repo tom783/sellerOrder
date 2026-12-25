@@ -306,6 +306,7 @@ export interface ClaimsTable {
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   claim_round: Generated<number>;
+  deadline_date_only: boolean | null;
 }
 
 export interface CollectionCheckpointsTable {
@@ -1257,6 +1258,25 @@ export interface ReadSnapshotDispatchesTable {
   urgent_again_at: ColumnType<Date | null, Date | null | undefined, never>;
 }
 
+export interface ReadSnapshotExcludedOrdersTable {
+  id: ColumnType<string, string | undefined, never>;
+  seller_id: ColumnType<string, string, never>;
+  snapshot_id: ColumnType<string, string, never>;
+  order_item_id: ColumnType<string, string, never>;
+  reason: ColumnType<"marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", never>;
+  batch_id: ColumnType<string | null, string | null | undefined, never>;
+  scheduled_at: ColumnType<Date | null, Date | null | undefined, never>;
+  ended_confirmed_at: ColumnType<Date | null, Date | null | undefined, never>;
+  product_id: ColumnType<string | null, string | null | undefined, never>;
+  listing_source_id: ColumnType<string | null, undefined, never>;
+  listing_external_product_id: ColumnType<string | null, undefined, never>;
+  listing_product_name: ColumnType<string | null, undefined, never>;
+  option_name: ColumnType<string | null, undefined, never>;
+  missing_columns: ColumnType<string[] | null, string[] | null | undefined, never>;
+  task_state: ColumnType<"available" | "none" | "uncollected", "available" | "none" | "uncollected", never>;
+  task_id: ColumnType<string | null, string | null | undefined, never>;
+}
+
 export interface ReadSnapshotProductListItemsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
@@ -1301,7 +1321,7 @@ export interface ReadSnapshotTasksTable {
   target_key: ColumnType<Buffer, undefined, never>;
   operation_kind: ColumnType<string | null, string | null | undefined, never>;
   category: ColumnType<"발주·상품" | "송장" | "연결·실행기" | "클레임", "발주·상품" | "송장" | "연결·실행기" | "클레임", never>;
-  relation: ColumnType<"product" | "unlinked_sale" | "unrelated", "product" | "unlinked_sale" | "unrelated", never>;
+  relation: ColumnType<"product" | "unlinked_sale" | "unlinked_claim" | "unrelated", "product" | "unlinked_sale" | "unlinked_claim" | "unrelated", never>;
   urgent: ColumnType<boolean, boolean, never>;
   due_at: ColumnType<Date | null, Date | null | undefined, never>;
   position: ColumnType<string, string, never>;
@@ -1315,6 +1335,30 @@ export interface ReadSnapshotTasksTable {
   listing_product_name: ColumnType<string | null, undefined, never>;
   option_name: ColumnType<string | null, undefined, never>;
   supplier_id: ColumnType<string | null, string | null | undefined, never>;
+  facts_version: ColumnType<number | null, number | null | undefined, never>;
+  badge_kind: ColumnType<"out_of_stock" | "cancel_block" | "cancel_check" | "return_check" | "exchange_check" | "connection_required" | "connection_check" | "missing_supplier" | "missing_order_time" | "missing_item_name" | "missing_sku" | "supply_connection_removed" | "supply_product_changed" | "low_stock" | "stock_discrepancy" | "stock_check" | "tracking_check" | "tracking_input" | "tracking_apply_check" | "order_sheet_blank" | "supplier_no_response" | null, "out_of_stock" | "cancel_block" | "cancel_check" | "return_check" | "exchange_check" | "connection_required" | "connection_check" | "missing_supplier" | "missing_order_time" | "missing_item_name" | "missing_sku" | "supply_connection_removed" | "supply_product_changed" | "low_stock" | "stock_discrepancy" | "stock_check" | "tracking_check" | "tracking_input" | "tracking_apply_check" | "order_sheet_blank" | "supplier_no_response" | null | undefined, never>;
+  deadline_kind: ColumnType<"shipping" | "dispatch_schedule" | "cancel_claim" | "return_claim" | "exchange_claim" | null, "shipping" | "dispatch_schedule" | "cancel_claim" | "return_claim" | "exchange_claim" | null | undefined, never>;
+  due_date_only: ColumnType<boolean | null, boolean | null | undefined, never>;
+  missing_fields: ColumnType<string[] | null, string[] | null | undefined, never>;
+  ordered_at: ColumnType<Date | null, Date | null | undefined, never>;
+  claim_type: ColumnType<"cancel" | "return" | "exchange" | null, "cancel" | "return" | "exchange" | null | undefined, never>;
+  claim_state: ColumnType<string | null, string | null | undefined, never>;
+  claim_shipped: ColumnType<boolean | null, boolean | null | undefined, never>;
+  supplier_answer_state: ColumnType<"before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered" | "not_asked" | null, "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered" | "not_asked" | null | undefined, never>;
+  supplier_answer_result: ColumnType<"out_of_stock" | "stopped" | "already_shipped" | null, "out_of_stock" | "stopped" | "already_shipped" | null | undefined, never>;
+  supplier_answered_at: ColumnType<Date | null, Date | null | undefined, never>;
+  detail_supplier_id: ColumnType<string | null, string | null | undefined, never>;
+  waiting_order_count: ColumnType<string | null, string | null | undefined, never>;
+  earliest_shipping_due_at: ColumnType<Date | null, Date | null | undefined, never>;
+  last_collected_at: ColumnType<Date | null, Date | null | undefined, never>;
+  claim_task: ColumnType<"cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | null, "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | null | undefined, never>;
+  claim_id: ColumnType<string | null, string | null | undefined, never>;
+  marketplace_dispatched: ColumnType<boolean | null, boolean | null | undefined, never>;
+  replacement_state: ColumnType<"none" | "stopped" | "shipped" | null, "none" | "stopped" | "shipped" | null | undefined, never>;
+  connection_check_reason: ColumnType<"renamed" | "first_seen" | "sales_stopped" | "product_removed" | null, "renamed" | "first_seen" | "sales_stopped" | "product_removed" | null | undefined, never>;
+  shipment_id: ColumnType<string | null, string | null | undefined, never>;
+  order_revision: ColumnType<string | null, string | null | undefined, never>;
+  stock_causes: ColumnType<string[] | null, string[] | null | undefined, never>;
 }
 
 export interface ReadSnapshotTokensTable {
@@ -1354,6 +1398,7 @@ export interface ReadSnapshotsTable {
   request_fingerprint_version: ColumnType<number, undefined, never>;
   forget_at: ColumnType<Date, undefined, never>;
   payload_purged_at: ColumnType<Date | null, undefined, never>;
+  excluded_order_count: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface ReconsentCommandReceiptsTable {
@@ -1960,6 +2005,7 @@ export interface Database {
   read_snapshot_coverage: ReadSnapshotCoverageTable;
   read_snapshot_dispatch_items: ReadSnapshotDispatchItemsTable;
   read_snapshot_dispatches: ReadSnapshotDispatchesTable;
+  read_snapshot_excluded_orders: ReadSnapshotExcludedOrdersTable;
   read_snapshot_product_list_items: ReadSnapshotProductListItemsTable;
   read_snapshot_products: ReadSnapshotProductsTable;
   read_snapshot_tasks: ReadSnapshotTasksTable;

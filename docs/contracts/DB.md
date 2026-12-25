@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.45 취소가 온 주문을 끝내는 판
+# sellerOrder DB 계약 — 0.1.0-draft.46 새 홈 조회 값을 고정하는 판
+
+> T277-259는 새 홈 조회(API.md §21)의 값 가운데 쪽을 넘기는 사이 달라질 수 있는 것을 홈 스냅샷에 고정한다. 할 일에 열 24개와 연결되지 않은 클레임(`unlinked_claim`), 이번 발주에서 빠진 주문의 표와 그 수, 클레임 처리 기한이 날짜만인지(`claims.deadline_date_only`)를 더하고 `claims.created_at`을 앱이 정하지 못하게 했다. 값마다의 나눔, NULL의 뜻, 서버의 의무, 적용과 되돌리기, 잰 시간은 **§30**이다. 격리 PG17 시험까지이며 값을 넣고 읽는 서버(T277-228)와 운영 실행은 포함하지 않는다.
 
 > T277-171은 취소가 온 주문을 끝내는 전이(TRN-CAN-38·39·40·42·43·44, TRN-ORD-43·44)와 그 짝의 검사, 이행중단 뒤에 읽힌 새 취소를 뺀 가림 기한, 같은 번호의 다음 취소를 가르는 `claims.claim_round`, 대체 공급처를 정할 때의 품절 이력 검사를 더하고, 확인한 시각 없이 수집 시각으로 끝내던 길(§26.3)을 없앴다. 규칙, 조합 표, 이미 있는 자료의 조회, 두 세션의 결과, 서버의 의무, 적용과 되돌리기는 **§29**다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -250,7 +252,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
 | `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
-| `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
+| `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, deadline_date_only?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). `created_at`은 DB가 정하고 고칠 수 없으며, 기한이 날짜만인지는 `deadline_at`과 함께 쓴다(§30.6). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
 | `delivery_attempts` | id, batch_id?/claim_id?, share_attempt_id?, channel, provider_app_ref?, provider_event_id?, room_fingerprint?, confirmation_kind, confirmed_by?, confirmed_at?, file_downloaded_at?, failure_code? | share FK는 같은 batch/claim 소속. 서버 확인/웹훅/판매자 표시 구별. 카카오 이벤트는 앱+provider_event_id 부분 UNIQUE로 중복 접수 억제, 지난 시도 콜백은 감사만. 카톡 파일 “보냈어요”를 웹훅/방 확인으로 과장하지 않음. file_downloaded_at은 쓰지 않는다: 직접 전달의 파일 판·받은 기록과 전달함 열(handoff_file_id, mark_event_id)은 §23.2(계약만) | TRN-PO-17~29·DEC-023·029·030·C-04 |
 | `portal_grants` | id, supplier_id, batch_id?, claim_id?, order_item_id?, purpose(order/return), token_hash, verified_phone_ref, verified_at?, locked_at?, expires_at?, revoked_at? | 원 토큰 비저장. 발주 grant는 차수, 회수 grant는 한 claim+item·수취인 없음. 발주 링크 재개 없음. 회수용은 종결+7일 | BR-009·DEC-024·BEH-PO r7 |
@@ -2189,8 +2191,9 @@ R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지�
 | `read_snapshots` | seller/actor·visibility digest·home/sales/connection_rows의 독립 root·DB as_of/expires_at·KST 정렬30일·sales 표시기간·build_xid/MVCC 표식 | REPEATABLE READ 또는 SERIALIZABLE에서 생성. DB가 각 root의900초를 발급, 후속 UPDATE 금지. home은 최초 동일 asOf/xid/actor의 SCR token UUID와 확인된 전체 수 요약만 복사하고 FK로 연결하지 않음. source가 불완전하면 요약 수는NULL·필수 응답 조립은 기존503. as_of는 transaction 기준시각이며 MVCC 표식은 재사용 가능한 exported snapshot이 아님 |
 | `read_snapshot_tokens` | 독립 home/SCR-05/product_sales UUID, cursor operation/원 token 참조·요청 지문·최초 기간/정렬·순번·scope_digest | 같은 최초 경계의 **서로 다른 root**에 발급하고 자기 root의 만료 비연장. payload 정리 뒤 root FK를 유지하고 순번만 제거(기존 분리 판1 tombstone은 예외). actor/visibility/요청의 비가역 검증값, 원 token UUID 복사·요청 digest·비민감 기간/정렬은24시간 안 범위 검사/생략 복원을 위해 보존. 원 token 참조에도 FK를 두지 않아 정리 순서를 결박하지 않음 |
 | `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue·판매 중 여부 `on_sale`과 보관 여부 `archived`(NULL은 모름, §22.2) | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
-| `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번. 상품·판매 옵션 대상, 읽기에서 판정한 할 일의 표시, 연결 줄의 판매처·상품명·옵션 원문과 옵션 이름(§22) | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
+| `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번. 상품·판매 옵션 대상, 읽기에서 판정한 할 일의 표시, 연결 줄의 판매처·상품명·옵션 원문과 옵션 이름(§22). 배지·기한의 종류·클레임·답·송장 같은 새 홈의 값(§30.3) | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
 | `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product·그 차수에 남은 주문인지(`remaining`, §24.12). 넣는 상품주문은 남은 줄과, 스냅샷 기준일(한국 시간)에 전달된 줄이다 | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
+| `read_snapshot_excluded_orders` | 이번 발주에서 빠진 주문과 까닭, 들었던 차수, 할 일(§30.4) | 수는 root의 `excluded_order_count`. NULL은 확인하지 못함이며 확인된 0건이 아님 |
 | `read_snapshot_connection_rows` | source/두 식별영역·정확키 digest·표시/옵션 원문·external_id 영역의 최초 external_product_id 원문(§18.7)·순번·영향 주문 수·전체 listing ID/당시 mapping_state | members는 허용 두 키만 갖는 닫힌 JSON. source/정확값/상태·중복·연결 필요 존재를 DB 대조. 원문 key를 token에 넣지 않음. 전체 대상 누락 여부·대표 최종 ID 선택·실제 검색/정렬 codec은 BE 인수 |
 | `read_snapshot_coverage` | dataset별 complete/partial/uncollected·실제 기준시각/stale·선택 checkpoint/scope/operation/완료범위/성공시각 | 같은 seller FK·당시 checkpoint 값 일치. 현재 조회시각을 수집 성공시각으로 복사하지 않음. 근거 없는 complete/known0을 자동 생성하지 않으며 모든 source의 완전성 판정은 BE 책임 |
 
@@ -3734,7 +3737,7 @@ A는 사는 쪽(판매자), B는 공급하는 쪽(거래 상대)이다. 모든 �
 
 다음 작업에 넘기는 것이다.
 
-- **T277-126(재고 migration)**: `stockCauses`는 열린 예외의 kind(`stock_out`→`own`, `supply_out_of_stock`→`trading_partner`)에서 나온다. `recommendedOrderQuantity`는 저장하지 않는 계산값이다. 두 값을 홈 snapshot에 고정하는 방식은 그 작업이 정한다(§22.4). `shared_state_code`와 `trade_shared_state_outbox`는 공급 측 끝 표가 있어야 쓰므로 재고 migration에 넣지 않고 SPL-1에 둔다.
+- **T277-126(재고 migration)**: `stockCauses`는 열린 예외의 kind(`stock_out`→`own`, `supply_out_of_stock`→`trading_partner`)에서 나온다. `recommendedOrderQuantity`는 저장하지 않는 계산값이다. 홈 snapshot에서 `stockCauses`를 고정할 자리는 T277-259가 만들었고(§30.3) `recommendedOrderQuantity`를 고정하는 방식은 그 작업이 정한다(§22.4). 재고 예외를 열 때 원인과 예외 종류의 대조도 그 작업이 더한다. `shared_state_code`와 `trade_shared_state_outbox`는 공급 측 끝 표가 있어야 쓰므로 재고 migration에 넣지 않고 SPL-1에 둔다.
 - **SPL-1(공급 상품 연결 DB 작업, T277-155)**: 상품 연결의 `state_events` 대상을 정해야 한다. `so_event_guard`는 `seller_id`·`id`·`version`이 있는 표만 대상으로 읽는데 `trade_product_links`에는 `seller_id`가 없다. 판매자마다의 끝 행에 `id`·`version`을 두고 그 행을 대상으로 삼는 안을 권한다. 또 재확인 할 일이 보일 "바뀐 내용"(5kg → 3kg)은 구성 전용 판의 번호만으로 만들 수 없어 승인 때의 구성을 남길 자리가 필요하다.
 - **T277-153(API)**: 보충 발주 적기·고치기·닫기·목록, 입고의 "보충 발주와 상관없음", "나가지 않았어요"(직접 출고와 직배송), 거절·거두기, 공급가 제안과 답, 배수 변경의 operation이 없다. 재고 관리를 다시 켜는 `resume`과 `previousQuantity`(§19.25.8·§19.25.4), 거래처 상품 재확인의 `taskKind`, 재고 불일치 상태, 이월 줄의 출처 값, `below_zero`·`count_required`·`resume_required`·`no_previous_balance`·`already_tracking`·`target_not_above_safety`와 "나가지 않았어요"의 거부 코드 넷(§19.25.3)의 오류, 받은 발주 줄의 `can_confirm_not_shipped`에 대응하는 B 전용 칸도 없다. 공급하는 쪽이 요청을 받을 때 볼 A의 상품·옵션 이름과 배수를 주는 열도 없다.
 
@@ -5150,7 +5153,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 판매 줄이 없는 직접 주문은 상품 줄의 "주문 추가"처럼 옵션을 먼저 고른 주문이다. 옵션에 SKU 등이 빠져 있으면 발주대기로 가지 못하고 매칭 필요로 남는다(BR-019 "묶음 상품의 낱개 수량"). 이때 "상품 매칭 필요" 예외가 근거이고 긴급과 기한도 그 예외에서 온다. `derived_on_read`로 넣지 않는다. 판매 줄도 옵션도 없는 매칭 필요 주문은 담을 대상이 없다. TRN-ORD-02대로 접수가 판매 줄을 만들어야 하며, 만들지 않은 주문이 있으면 서버는 `partial`로 둔다.
 
-재고 네 종류의 **대상과 근거**는 이 구조에 담긴다. 응답에 필요한 재고 품절의 `stockCauses`와 안전재고 부족의 `recommendedOrderQuantity`는 이 snapshot에 없다. T277-126에서 두 값을 고정하거나 같은 snapshot으로 같은 값을 다시 만들 근거를 정한 뒤 재고 네 종류와 나머지 N을 연다.
+재고 네 종류의 **대상과 근거**는 이 구조에 담긴다. 재고 품절의 `stockCauses`는 T277-259가 고정할 자리(`stock_causes`)를 만들었다. 급함과 기한은 원인에 거래처가 있을 때만 받는다(§30.3). 원천은 아직 없고, 안전재고 부족의 `recommendedOrderQuantity`는 이 snapshot에 없다. T277-126에서 원인의 원천을 만들고 추천 수량을 고정하거나 같은 snapshot으로 같은 값을 다시 만들 근거를 정한 뒤 재고 네 종류와 나머지 N을 연다.
 
 재고 재확인은 담당중·미루기가 없어 읽기에서 판정하고, 나머지는 예외 행을 근거로 쓴다. 다음은 여러 행을 함께 봐야 해서 이 표의 제약이 막지 않고 서버가 지킨다. 예외 쪽에서 묶음마다 하나만 열리는 것은 §19.28.1의 부분 UNIQUE가 막는다.
 
@@ -5391,7 +5394,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 
 `packages/db/scripts/verify-home-snapshot-targets.ts`(HT01~HT08, `db:verify`에 포함)가 격리 PG17에서 확인한다. §22.5~22.7의 SQL은 이 문서에서 읽어 그대로 실행하므로 문서와 시험이 어긋나지 않는다. 빈 DB의 up·down은 `verify-migrations.ts`가 본다.
 
-재고 네 종류와 나머지 N은 T277-126이 `stockCauses`와 `recommendedOrderQuantity`를 정하기 전에는 열지 않는다(§22.4). 보관한 상품의 할 일 가운데 서버가 지킬 것은 §22.3의 표에 있고, 서버 코드가 없어 시험하지 않았다.
+재고 네 종류와 나머지 N은 T277-126이 `stockCauses`의 원천과 `recommendedOrderQuantity`를 정하기 전에는 열지 않는다(§22.4). `stockCauses`를 고정할 자리는 §30.3에 있다. 보관한 상품의 할 일 가운데 서버가 지킬 것은 §22.3의 표에 있고, 서버 코드가 없어 시험하지 않았다.
 
 **속도.** 2026-12-24에 격리 PG 17.12에서 앱 역할(RLS 적용)로 쟀다. 자료는 한 판매자의 상품 5,001개, 판매 옵션 10,001개, 판매처 줄 18,200개, 상품주문 20,001개, 할 일 30,002건이다. Apple M2 Pro에서 다른 작업이 함께 돌고 있었다(부하 평균 6~10). 큰 자료 시험은 `db:verify`에 넣지 않았다. 서버 요청 한도는 10초다.
 
@@ -6071,6 +6074,8 @@ T277-157은 `so_self_dispatch_guard`와 `so_unmatched_cancel_event`를 고치지
 | 네 종류 10,000건 + 발주 1,000건 | 0.23~0.25초 | 3.5~3.6초 | 18~21ms | 17~25ms |
 
 위 두 표와 문단의 나머지 N은 차수의 상품주문으로도 빼던 식으로 잰 값이다. 할 일의 `product_ids`로만 빼는 지금 식(§22.7, T277-142)은 같은 날 같은 컴퓨터(부하 평균 3)에서 발주 할 일이 없는 자료 10~18ms, 발주 할 일 1,000건이 섞인 자료 12~19ms다.
+
+T277-259가 새 홈의 값과 그 규칙을 더한 뒤의 시간은 §30.9에 있다.
 
 ### 24.8 적용 순서와 되돌리기
 
@@ -8288,3 +8293,290 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 - **T277-253:** 회수·교환의 전이, 반품·교환의 회차. TRN-ORD-42를 더할 때 원 이행이 발송으로 끝난 주문의 새 취소가 TRN-CAN-42로 가는지 다시 본다(시험 DB에만 행을 더해 확인했다). 원 이행이 발송으로 끝나고 재발송이 이행중단이면 TRN-CAN-01·09의 `취소완료`가 저장된다. `so_terminal_integrity`가 살아 있는 이행만 보기 때문이고 이 판은 바꾸지 않았다.
 - **T277-144:** TRN-ORD-40과 품절 이력의 시험 둘(§29.4).
 - 서버 구현은 이 판에 없다. §29.10은 시험하지 않았다.
+
+
+## 30. 새 홈 조회 값을 홈 스냅샷에 고정하기 (T277-259)
+
+새 홈 조회 계약(API.md §21, T277-227·T277-251)의 값 가운데 쪽을 넘기는 사이 달라질 수 있는 것을 한 스냅샷에 고정한다. 테이블 모양과 격리 PG17 시험까지다. 값을 넣고 읽는 서버는 T277-228, 이행 상태를 옮기는 서버는 각 작업이 맡는다.
+
+### 30.1 나누는 기준
+
+이미 고정된 줄, 급함, 기한(`due_at`)과 어긋날 수 있으면 고정한다. 원천이 고칠 수 없는 행이거나 응답이 자기 시각을 따로 가지면 읽을 때 읽는다. 원천이 아직 없으면 자리만 두거나 뒤 작업에 맡긴다.
+
+| 값 | 나눔 | 원천과 까닭 |
+| --- | --- | --- |
+| 배지, 기한의 종류와 날짜만인지, 빠진 칸, 주문한 날 | 고정 | 예외, 이행, 클레임, 연결, 옵션, `orders.ordered_at`. 묶음과 `due_at`이 고정이라 이것만 지금 값이면 어긋난다 |
+| 공급처 답의 상태·결과·시각 | 고정 | `supplier_replies`, 이행과 클레임의 전이 |
+| 공급처 답의 `reasonCode`·`reasonText` | 뒤 작업 | 까닭을 담을 자리가 없다. T277-267이 답의 ID와 함께 더한다. 그때까지 null |
+| 클레임 구분·상태·나갔는지 | 고정 | `claims.kind`, `cancel_state`, `return_state`, 이행의 상태 |
+| 기다리는 주문 수, 가장 이른 발송 기한 | 고정 | `order_items`, `fulfillment_runs`, `claims`. `due_at`과 같은 주문에서 나온다 |
+| 상세의 공급처, 마지막으로 읽은 시각 | 고정 | `purchase_orders`·`fulfillment_runs`의 공급처, `collection_checkpoints.last_success_at` |
+| 클레임 할 일의 종류와 클레임 | 고정 | 전이 뒤에는 같은 상태에 여러 할 일이 들어 상태만으로 다시 만들 수 없다 |
+| 판매처에서 이미 발송 처리됨 | 자리만 | T277-242가 원천을 만든다. 그때까지 NULL |
+| 교환 재발송의 상태 | 고정, 일부는 뒤 작업 | `none`과 `shipped`는 지금 안다. `stopped`는 T277-253의 전이가 있어야 안다(§30.3) |
+| 연결 확인의 까닭 | 고정 | 판매 줄의 관측과 연결의 변화 |
+| 송장과 그 주문의 판 | 고정 | `shipments`, `order_items.mutation_revision`. 둘이 다른 때의 값이면 낡은 화면의 저장을 거절하지 못한다 |
+| 재고 품절의 원인 `stockCauses` | 고정, 원천은 T277-126·155 | 예외의 `kind`는 고칠 수 있어 예외 ID로 뒤에 읽지 않는다 |
+| 추천 수량 | 뒤 작업 | T277-126 |
+| 거래처 상품 `supplyLink` 전체(`connectionId`, `linkId`, `quantityMultiplier`, `changes`, `unlinkedAt`, `unlinkedBy`, `requestedAt`) | 뒤 작업 | T277-155. 공급 상품 연결 표가 없다. 무엇을 고정할지도 그 작업이 정한다. 그때까지 `supplyLink`는 null |
+| 송장 확인의 까닭 `trackingIssue.reason`과 겹친 주문 `duplicates` | 읽을 때, 한 번에 | 고정된 `shipment_id`의 번호, 택배사, `validation_result`. 셋 다 고칠 수 없다. 겹침은 다른 주문의 송장이 바뀌면 풀리므로 두 값을 같은 조회에서 정한다(§30.7) |
+| 송장을 고칠 쪽 `trackingIssue.sentBy` | 읽을 때 | 고정된 `detail_supplier_id`의 `suppliers.kind`와 거래 연결. 이 값에서 나온 고정 열이 없어 어긋나지 않는다(§30.7) |
+| 연결 확인의 `productName`·`optionName`의 `now` | 연결 줄이 대상이면 고정, 아니면 읽을 때 | `mapping_group`은 이미 있는 `listing_product_name`, `option_name`. 다른 대상은 근거 `listing_ids`의 판매 줄(§30.7) |
+| 연결 확인의 `productName`·`optionName`의 `before` | 뒤 작업 | 마지막으로 연결을 확인한 때의 이름을 담는 자리가 없다. T277-272가 만든다. 그때까지 null |
+| 이번 발주에서 빠진 주문 | 고정 | 새 주문과 전이마다 바뀐다. 까닭마다의 원천은 §30.5 |
+| 클레임 기한이 날짜만인지 | 고정, 원천 열도 새로 | `claims.deadline_date_only`(§30.6) |
+| 연결되지 않은 클레임의 판매처 이름 | 고정 | 다시 수집하면 이름이 바뀐다 |
+| 발주 요약의 가장 이른 다음 발주 `HomeDispatchPage.nextDispatch` | 읽을 때 계산 | 응답이 `asOf`를 따로 갖는다. 약점과 시간은 §30.7 |
+| 발주서 빈칸 할 일의 다음 발주 `detail.nextDispatch` | 읽을 때 계산 | 위와 다른 값이다. 고정된 대상 상품주문 하나의 옵션 → 상품 → 공급처 일정으로 구한다(§30.7) |
+| 주문번호, 양식의 빈 칸 이름, 송장을 올린 시각, 연결됐던 상품의 이름, 판매처 목록, 묶음별 건수 | 읽을 때 | 고정된 대상·근거로 읽거나 스냅샷 안에서 센다 |
+| 검수 결과와 사진 장수 | 뒤 작업 | T277-17 |
+
+### 30.2 바뀐 것
+
+| 표 | 더한 것 |
+| --- | --- |
+| `claims` | `deadline_date_only`, 처음 저장한 시각(`created_at`)의 보호 |
+| `read_snapshot_tasks` | 열 24개, `relation='unlinked_claim'` |
+| `read_snapshots` | `excluded_order_count` |
+| `read_snapshot_excluded_orders` | 새 표. 이번 발주에서 빠진 주문 |
+
+받는 사람, 전화, 주소, 고객이 쓴 글(취소·반품 사유 포함), 칸에 적은 값은 어디에도 넣지 않는다. 열 목록을 시험(`verify-home-snapshot-facts.ts` HF08)에 적어 두었으므로 열을 더하면 그 목록도 고치며 개인정보인지 다시 본다.
+
+### 30.3 할 일의 새 열
+
+`facts_version`은 이 열들을 아는 서버가 1을 넣는다. NULL이면 옛 서버의 행이고 아래 열도 모두 NULL이어야 한다. **NULL은 어디서나 "없음"이 아니라 "모름, 또는 이 줄이 가질 수 없는 값"이다.** 다른 뜻이면 표에 적었다.
+
+| 열 | 값 | NULL과 DB가 막는 것 |
+| --- | --- | --- |
+| `badge_kind` | 계약의 21개 | 목록만 본다. 배지, 기한, 급함의 조합은 서버가 지킨다 |
+| `deadline_kind`, `due_date_only` | 5개, 참거짓 | `due_at`이 없거나 무한대면 거부. 참이면 KST 23:59:59.999이고 거짓이면 그 값이 아니어야 한다 |
+| `missing_fields` | `supplier`, `order_time`, `item_name`, `sku` | 이 순서로 한 번씩만. 빈 배열 거부 |
+| `ordered_at` | 유한한 시각 | `order_item` 대상에만 |
+| `claim_type`, `claim_state`, `claim_shipped` | 구분, 그 구분의 상태, 참거짓 | `claim_type`의 NULL은 클레임이 아님. 나머지는 모름 |
+| `supplier_answer_state` | `before_order`, `self_ship`, `needs_delivery`, `waiting`, `answered`, `not_asked` | `not_asked`는 물은 적이 없음을 확인한 것 |
+| `supplier_answer_result`, `supplier_answered_at` | 결과 셋, 시각 | `answered`일 때만 있다. 그때의 NULL은 모름 |
+| `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다 |
+| `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8 |
+| `last_collected_at` | 시각 | **한 번도 성공하지 않음**(`facts_version=1`인 수집 할 일) |
+| `claim_task` | 8개 | 클레임일 때만 |
+| `claim_id` | 클레임 | 대상이 클레임이면 늘 NULL이고 `target_id`를 읽는다. 대상이 상품주문인 `canceled_shipment`에서 NULL은 모름이며 서버는 그 할 일을 확인하지 못한 것으로 다룬다. 다른 주문의 클레임은 거부 |
+| `marketplace_dispatched` | 참거짓 | `already_shipped`에만 |
+| `replacement_state` | `none`, `stopped`, `shipped` | 교환의 `claim_check`에만 |
+| `connection_check_reason` | 4개 | `connection_check` 배지에만 |
+| `shipment_id`, `order_revision` | 송장, 그 주문의 판 | 둘이 함께 있거나 함께 없다. 그 주문의 이행에 달린, **고쳐지지 않은**(`superseded_at IS NULL`) 송장이고 판이 스냅샷이 본 `mutation_revision`과 같아야 한다. 고쳐진 옛 송장을 지금의 판과 함께 넣으면 23514 |
+| `stock_causes` | `own`, `trading_partner` | `inventory_out_of_stock`에만. 이 순서로 한 번씩만 |
+
+- **재고 품절**(R401): 급하거나 `due_at`이 있으면 `stock_causes`에 `trading_partner`가 있어야 한다. 원인을 모르면 둘 다 거부한다. 읽기 판정한(`derived_on_read`) 급한 재고 줄을 막는 `read_snapshot_tasks_catalog_target`은 그대로다. 재고 품절은 예외 행이 근거라 이 제약에 걸리지 않고, 풀면 근거 없는 급한 줄이 들어온다. T277-155는 거래처 품절의 예외를 근거로 저장한다.
+- 원인이 근거 예외의 종류(`stock_out`은 `own`, `supply_out_of_stock`은 `trading_partner`)와 같은지는 **DB가 아직 보지 못한다.** 판매 옵션을 원인으로 갖는 예외를 `so_relational_guard`가 거부하기 때문이다. T277-126·155가 그 예외를 열 때 이 대조를 더해야 한다.
+- **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 T277-253의 전이가 있어야 안다. 그 전의 `발주보류`는 까닭을 모르므로 NULL이다.
+- **클레임의 구분과 상태는 원천과 견준다.** 넣은 값이 그 클레임의 `kind`, 상태와 다르면 거부한다. 서버와 DB가 같은 스냅샷을 읽으므로 어긋나면 서버의 잘못이다.
+- `claim_task`의 목록은 T277-251의 계약(PR #293, 병합 `50575fb`)과 같다. T277-168의 계약이 더한 "다시 보내 달라고 알리기"와 "돌려보내기"는 T277-286이 저장에 더한다. 그때 `read_snapshot_tasks_claim_task_check`를 지우고 넓힌 목록으로 다시 만든다. 이미 있는 행이 새 목록에 모두 들기 때문에 검증이 실패하지 않는다. 되돌릴 때는 새 값의 행이 만료되기를 기다린다.
+- 원천을 견주는 검사는 새 trigger `read_snapshot_task_facts`가 한다. 대상이 클레임이거나 `claim_id`나 `shipment_id`가 있을 때만 돈다. `so_read_snapshot_guard`는 고치지 않았다.
+
+**연결되지 않은 클레임**(`relation='unlinked_claim'`). 대상은 `claim`, 구분은 `클레임`이고 걸린 상품은 비어 있다. 판매처와 이름 네 열(`listing_source_id`, `listing_external_product_id`, `listing_product_name`, `option_name`)은 서버가 넣어도 DB가 원천으로 덮는다. 판매 줄의 지금 연결도 있고 주문의 옵션(`order_items.sale_option_id`)도 있으면 거부한다. 둘 가운데 하나라도 없으면 받는다. 서버(`read-home.ts`)는 **주문의 옵션이 비었는지**로 가르기 때문이다. 옵션이 있는 주문의 클레임은 서버가 상품의 할 일로 넣는다.
+
+**상품을 정하는 두 근거.** 판매 줄의 지금 연결(`mapping_rules`)과 주문에 적힌 옵션은 다를 수 있다. DB 함수 가운데 `order_items.sale_option_id`를 고치는 것은 없고, 서버가 고칠 때도 아직 보내지 않은 주문만 고친다(§27.6.1, TRN-ORD-03·35·36·46·47).
+
+| 주문 | 연결을 만들거나 바꾸거나 끊은 뒤 주문의 옵션 |
+| --- | --- |
+| 연결하기 전에 판매처에서 끝남(TRN-ORD-34·50) | 비어 있는 채다. 나중에 연결해도 채우지 않는다 |
+| 연결된 뒤 끝남, 이미 발주함 | 옛 옵션 그대로다 |
+| `발주보류`(취소 확인, 교환) | 보통은 새 옵션으로 바뀌거나 비워진다. **두는 주문**(이미 나갔을 수 있는 차수에서 빠진 주문, 파일을 받은 차수의 주문, 대체 공급처를 고른 주문, 교환 재발송)은 옛 옵션 그대로다 |
+| `발주대기` | 보통은 새 옵션으로 바뀌거나 비워진다. 위와 같은 **두는 주문**은 옛 옵션 그대로다 |
+| `매칭필요`로 기다림 | 비어 있다. 연결하면 채워진다. 반품·교환이 들어온 원 주문은 발주대기로 가지 않아 비어 있을 수 있다 |
+
+### 30.4 이번 발주에서 빠진 주문
+
+`read_snapshots.excluded_order_count`가 확인했는지를 나타낸다. **NULL은 확인하지 못함이고 빠진 주문 행을 넣을 수 없다. 0은 확인된 0건이다.** 값이 있으면 commit 때 행 수와 같아야 한다. 넘치는 행은 넣는 문장에서 바로 거부하므로 `SET CONSTRAINTS IMMEDIATE`로 검사를 먼저 돌려도 우회하지 못한다.
+
+`read_snapshot_excluded_orders`는 상품주문마다 한 행이고 까닭은 하나다. 화면의 줄은 서버가 까닭, 상품(또는 연결 줄), 빠진 칸으로 묶는다.
+
+| 열 | 뜻과 DB가 막는 것 |
+| --- | --- |
+| `reason` | 계약의 열한 값. 원천이 없는 것도 자리는 받는다 |
+| `batch_id`, `scheduled_at` | 그 주문이 들었던 차수. NULL이면 발주서에 든 적 없음. 시각은 비우면 DB가 채우고 다르면 거부한다. 예정일이 내일 이후면 거부 |
+| `ended_confirmed_at` | 끝난 두 까닭(`marketplace_canceled`, `marketplace_shipped`)에만 있고 오늘이어야 한다. 이때 `task_state`는 `none` |
+| `product_id` | 이 스냅샷의 상품. NULL이면 상품을 모르는 주문이고 이름 네 열을 DB가 채운다. 어느 상품을 받는지는 아래 표. `missing_supplier`, `supply_*` 셋, `template_required_empty`는 상품이 있어야 한다 |
+| `missing_columns` | `template_required_empty`에만. 칸 **이름**만 두고 값은 두지 않는다. 빈 배열, 빈 이름, 겹친 이름 거부. 순서는 서버가 넣은 칸의 위치 순서 그대로다. 머리글이 비면 서버가 `열 {position}`을 넣는다 |
+| `task_state`, `task_id` | `available`, `none`, `uncollected`. `task_id`는 `available`일 때만 있고 같은 스냅샷의 할 일이다 |
+
+**`product_id`로 받는 값.** `mapping_required`가 아니면 서버는 **주문의 옵션을 먼저** 쓴다. 옵션이 있으면 그 상품을 넣고, 비어 있으면 지금 연결을 본다. 그 주문이 실제로 내보낼 물건은 주문의 옵션이 정하기 때문이다. DB는 서버가 고른 값이 근거와 맞는지만 보고 어긋나면 23514다. 한 행이 거부되면 그 판매자의 홈 저장 전체가 실패한다.
+
+| 까닭 | 상품이 있을 때 | NULL일 때 |
+| --- | --- | --- |
+| `marketplace_canceled`, `marketplace_shipped`, `cancel_requested`, `exchange_check` | 지금 연결의 상품이거나 주문의 옵션 상품 | 지금 연결이 없거나 주문의 옵션이 없음 |
+| `recheck_failed` | 위와 같음 | 지금 연결이 없음 |
+| `missing_supplier`, `supply_*` 셋, `template_required_empty` | 위와 같음 | 받지 않음 |
+| `mapping_required` | 지금 연결의 상품 | 지금 연결이 없음 |
+
+- **`mapping_required`만 지금 연결을 본다.** 나머지 까닭은 모두 주문의 옵션 상품도 받는다. 까닭을 더할 때도 이 규칙이 저절로 적용된다. 연결이 있는데 NULL을 받는 것은 이름을 적은 네 까닭뿐이다.
+- **기다리는 주문에도 옛 옵션이 남는다.** 까닭을 모르는 `전달실패`에서 빼서(TRN-PO-39) 다음 발주에 실린 주문은 연결을 바꾸거나 끊어도 둔다(§27.6.1, `verify-supplier-switch.ts` SW01). 그 주문이 재조회 실패나 양식 빈칸으로 빠지면 서버는 옛 옵션의 상품을 넣는다.
+- **까닭도 같은 옵션으로 정한다(DB가 보지 못하는 서버의 의무).** `missing_supplier`와 `supply_*`는 `product_id`를 정한 그 옵션의 공급처와 연결로 판정한다. 상품은 옛 옵션인데 까닭은 새 연결로 정하면 화면의 한 줄이 서로 맞지 않는다.
+- 판매 줄이 없는 직접 주문은 주문의 옵션이 곧 지금 연결이다.
+
+- **"오늘"과 "내일 이후"는 지금이 아니라 그 스냅샷 `as_of`의 한국 날짜로 본다.** 자정을 넘겨 만드는 스냅샷도 한 날짜로 판정한다.
+- 여러 발주에서 빠졌으면 `batch_id`는 예정일이 오늘이거나 지난 발주 가운데 가장 늦은 것이다.
+- 한 줄로 묶인 주문들의 `task_state`가 다르면 `available`이 하나라도 있을 때 그 가운데 첫 할 일, 없고 `uncollected`가 하나라도 있으면 `uncollected`, 나머지는 `none`이다.
+
+### 30.5 빠진 주문을 판정하는 서버의 규칙
+
+DB는 아래 규칙을 검사로 강제하지 않는다. 어느 주문을 세야 하는지는 여러 원천을 함께 봐야 하기 때문이다.
+
+**세어야 하는 주문의 까닭을 모두 정했을 때만 수를 넣는다.** 하나라도 정하지 못하면 `excluded_order_count`를 NULL로 두고 전체를 확인하지 못한 것으로 낸다.
+
+| 까닭 | 원천 | 지금 |
+| --- | --- | --- |
+| `marketplace_canceled` | `order_items.cancel_confirmed_at`이 오늘 | 적는 서버는 T277-218 |
+| `marketplace_shipped` | 담을 열과 전이가 없음 | T277-242 |
+| `cancel_requested` | 열린 취소 클레임과 `발주보류` | 앎 |
+| `exchange_check` | 재발송을 멈추는 전이가 없음 | T277-253 |
+| `mapping_required` | 이행 `매칭필요` | 앎 |
+| `missing_supplier` | 옵션과 상품의 공급처 | 앎 |
+| `supply_connection_removed`, `supply_product_changed`, `supply_out_of_stock` | 공급 상품 연결 표가 없음 | T277-155 |
+| `template_required_empty` | `po_exclusions`, `po_exclusion_template_columns` | 앎 |
+| `recheck_failed` | `po_exclusions.reason='재조회 실패'` | 적는 서버는 T277-215. 풀림은 `order_items.external_observed_at > po_exclusions.checked_at`으로 알며, 그 시각을 고치는 서버는 T277-218·243 |
+
+아직 보내지 않은 원 주문에 열린 반품·교환이 있으면 판매처에서 이미 발송된 주문이다. T277-242 전에는 확인한 날이 없으므로 이렇게 한다.
+
+1. `claims.created_at`의 한국 날짜가 `as_of`의 한국 날짜보다 이전이면 오늘 끝난 것이 아니므로 세지 않는다.
+2. 이전이 아니면(같은 날이거나, 스냅샷을 만드는 사이 자정을 넘겨 저장됐으면) 전체를 확인하지 못한 것으로 둔다.
+3. `created_at`을 확인한 날로 저장하거나 `marketplace_shipped` 행을 만들지 않는다.
+
+멈춘 교환 재발송이 보이면 T277-253이 들어올 때까지 전체를 확인하지 못한 것으로 둔다. T277-242와 T277-253이 들어오면 두 조건은 사라지고 두 까닭을 행으로 넣는다.
+
+### 30.6 클레임의 처리 기한과 처음 저장한 시각
+
+`claims.deadline_date_only`는 `deadline_at`이 날짜만 온 값인지다. NULL은 모름이고 이미 있는 행은 모두 그렇다. 값으로 짐작해 채우지 않았다. 참이면 KST 그날 23:59:59.999, 거짓이면 초 아래가 0이어야 한다(§27.8과 같은 형식). 기한이 없거나 무한대면 둘 다 거부한다.
+
+**두 열은 늘 함께 쓴다.** 한쪽만 고치면 이렇게 된다: 시각까지 온 기한을 날짜만의 값으로 바꾸거나 기한을 지우면 23514, 같은 종류의 다른 시각으로 옮기면 저장된다. 날짜만인지를 모르는 서버가 기한을 고치려면 이 열을 NULL로 되돌려야 한다. 이 값이 바뀌면 상품주문의 판(`mutation_revision`)이 오른다.
+
+`claims.created_at`은 §30.5의 판정이 쓰므로 보호한다. 앱이 넣은 값은 DB가 지금으로 덮고, 고치는 것은 누구든 거부한다(23514).
+
+### 30.7 서버가 넣는 순서와 읽는 법
+
+REPEATABLE READ에서 만든다. READ COMMITTED면 `so_read_snapshot_guard`가 25001로 거부한다. 한 스냅샷에서 읽으므로 서버가 주문을 읽은 뒤 다른 세션이 주문이나 송장을 바꾸고 commit해도 읽은 때의 송장과 판이 함께 저장되고 홈 저장은 실패하지 않는다. 새로 읽은 판을 옛 송장과 함께 넣으면 거부된다.
+
+1. 빠진 주문을 먼저 판정하고 root를 `excluded_order_count`와 함께 만든다. root는 뒤에 고칠 수 없다.
+2. 상품. 막힌 주문의 상품이면 보관한 상품도 넣는다.
+3. 할 일(`facts_version=1`).
+4. 차수와 차수의 상품주문.
+5. 빠진 주문. 상품과 할 일을 가리키므로 마지막이다.
+
+송장의 값(`carrier_code`, `tracking_number_raw`, `revision`, `observed_at`)은 고칠 수 없는 열이라 `shipment_id`로 읽어도 그때의 값이다.
+
+**송장 확인.** `reason`과 `duplicates`는 한 조회에서 함께 정한다. 계약은 `duplicate`면 겹친 주문이 1건 이상, `format`·`carrier_mismatch`면 빈 목록, 까닭을 모르면 둘 다 null을 요구한다. 스냅샷을 만든 뒤 겹친 주문의 송장이 고쳐졌으면 `validation_result`에는 겹침이 남아 있어도 겹친 주문이 없다. 이때 다른 까닭도 없으면 둘 다 null로 준다. `duplicate`와 빈 목록을 함께 주지 않는다.
+
+`sentBy`는 공급처의 `kind`가 `self`면 `seller`이고, 아니면 거래 연결이 있는지로 가른다. 공급처를 모르면 null이다. 거래 연결 표는 T277-144가 만들므로 그 전에는 `connected_supplier`가 나올 수 없다. `supplier_connections`는 공급사 플랫폼의 계정이라 쓰지 않는다. 쪽을 넘기는 사이 공급처가 연결되거나 종류가 바뀌면 값이 달라질 수 있다. 그래도 배지, 급함, 기한은 이 값을 쓰지 않고, 공급처의 답은 송장 확인에 주지 않으므로 고정된 값과 모순되지 않는다. 고칠 쪽을 고르는 값이라 지금 값이 맞다. 새 열은 필요 없다.
+
+**연결 확인의 지금 이름.** 이름이 바뀌었거나 처음 보는 연결은 `재확인필요`나 `발견됨`이라 대상이 `mapping_group`이고(§22.3), DB가 채운 `listing_product_name`과 `option_name`이 판매처 원문이다. `sale_option` 대상의 `option_name`은 **우리 옵션의 이름**이므로 `now`로 쓰지 않는다. 이름 열이 없는 대상에서 까닭을 몰라 이름을 줘야 하면 근거 판매 줄의 `product_name_raw`, `option_text_raw`를 읽는다. 다시 수집하면 쪽 사이에 달라질 수 있다.
+
+**발주서 빈칸의 다음 발주**(`detail.nextDispatch`)는 그 주문 하나의 일정으로 §27.3의 함수를 써서 구한다. 발주 요약의 값과 같은 함수지만 범위가 다르므로 서로 대신 쓰지 않는다. 공급처 품목명이 아직 빠져 있으면 `none`이고 `reason`이 없다. 응답이 `asOf`를 따로 가지므로, 설정이 바뀌면 고정된 `due_at`보다 새 값일 수 있다.
+
+**가장 이른 다음 발주**(`HomeDispatchPage.nextDispatch`)는 열로 두지 않고 읽을 때 계산한다. 보낼 것도 저절로 나갈 것도 없을 때만 부른다. 원천은 `suppliers`, `supplier_dispatch_sources`, `supplier_dispatch_closed_days`, `product_schedules`, `schedule_slots`, `supplier_closed_days`와 상품·옵션의 일정과 공급처다. 계산은 §27.3의 함수를 쓰고 두 시각 자리에 모두 지금을 넣는다. 후보는 보관하지 않은 옵션마다 옵션 → 상품 → 공급처의 순서로 정한 일정이고, 따로 정한 상품의 시각도 든다. 같은 달력은 한 번만 계산한다.
+
+- **확인된 없음**: 후보가 없거나, 정한 적이 없거나, 모두 껐거나, 1년 안에 없다.
+- **모름**: 한 공급처라도 일정을 모른다. 연결된 공급처의 사본 번호가 다르거나 아직 받지 못했거나(T277-195 뒤) 읽기가 실패한 때다. 아는 공급처의 시각만으로 답하지 않는다.
+- **약점**: 쪽을 넘기는 사이 설정이 바뀌면 값이 다를 수 있다. 읽을 때 그 시각이 지났으면 고정된 목록에 없는 그 발주를 건너뛰고 다음 시각을 보인다.
+
+| 서로 다른 달력 | 보통 | 모두 1년 안에 없음 |
+| --- | --- | --- |
+| 200개 | 23~27ms | 170~349ms |
+| 5,000개 | 546, 560, 688ms | 3,901, 7,023, 3,964ms |
+
+> **T277-228이 볼 것:** 서로 다른 달력 5,000개가 모두 1년 안에 발주할 날이 없는 최악에서 **7.0초**가 나왔다. 서버의 문장 한도 10초에 가깝다. 쉬는 날 규칙 50개, 다른 작업이 도는 맥(1분 부하 약 8), 각 3번이다.
+
+### 30.8 보존, 파기, 되돌리기
+
+- **정리**: `so_cleanup_read_snapshots`가 빠진 주문을 할 일과 상품보다 먼저 지우고 root의 수를 비운다.
+- **5년 기록 파기**: 새 FK가 파기를 막지 않는다. 그 주문의 클레임이나 송장을 가리키는 할 일과 그 주문의 빠진 주문 행이 함께 지워진다. 아직 만료되지 않은 스냅샷(15분)이면 행이 `excluded_order_count`보다 적어질 수 있다. 다른 주문의 빠진 주문 행이 파기할 할 일을 가리키고 있으면 `공유 자식의 미도래 주문 참조`(55000)로 미뤄지고, 스냅샷을 정리한 뒤 다시 부르면 이어진다. 차수가 여러 주문을 함께 가질 때의 기존 제한과 같다.
+- **적용 순서**: `20261226020000`(클레임 기한, 검증하지 않은 CHECK) → `020100`(검증) → `020200`(스냅샷). 이 열을 모르는 서버의 INSERT는 전과 같이 저장되므로 DB를 먼저 올린다.
+- **올리기 전에 볼 것**: 원인 없이 급하거나 기한이 있는 재고 품절 줄이 이미 있으면 `read_snapshot_task_stock`이 `020200`을 거부한다. 운영에 적용하기 전에 아래가 0이어야 한다. 앱 역할로 부르면 RLS 때문에 있어도 0이 나오므로 소유자 역할로 부른다. 지금 서버는 `inventory_out_of_stock` 줄을 만들지 않는다. 0이 아니면 적용을 멈추고 그 줄을 만든 서버를 찾는다.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL ROLE sellerorder_owner;
+SELECT count(*) FROM public.read_snapshot_tasks WHERE action_key='inventory_out_of_stock' AND (urgent OR due_at IS NOT NULL);
+ROLLBACK;
+```
+
+- **올리는 동안의 잠금**: `020200`은 맨 먼저 `read_snapshots`, `read_snapshot_tasks`를 이 순서로 `ACCESS EXCLUSIVE`로 잡는다. 홈을 저장하는 transaction이 같은 순서로 넣으므로 그 저장이 끝나기를 기다렸다가 간다. 먼저 잡지 않으면 홈이 root를 넣고 할 일을 넣기 전에 이관이 들어와 서로 기다린다(`40P01`). 새 FK 때문에 `suppliers`, `claims`, `shipments`, `order_items`, `purchase_orders`에도 쓰기를 막는 잠금을 잡는다. **5초 안에 잠금을 얻지 못하거나(`55P03`) 그래도 교착하면(`40P01`) 이관이 통째로 되돌려진다. 다시 실행하면 된다.** 되돌리기는 `read_snapshots`를 먼저 잡게 돼 있어 같은 두 세션 시험에서 교착하지 않았고 잠금 문장을 두지 않았다.
+- **되돌리기**: 언제나 된다. 이런 것이 사라지고 다시 올려도 모름이다: 클레임 기한이 날짜만인지, 할 일의 새 열, 빠진 주문과 그 수. 앞 판은 `unlinked_claim`을 담지 못하므로 그 줄이 있는 홈 스냅샷은 토큰까지 통째로 지운다. 그 줄만 지우면 할 일이 모자란 홈이 되기 때문이다. 보던 화면은 다시 읽어야 한다. 새 값을 내는 서버를 먼저 되돌린다.
+
+### 30.9 잰 시간
+
+격리 PG 17.12, 앱 역할(RLS 적용), 상품 5,000·판매 옵션 10,000·할 일 10,000·차수 50, 500줄씩, 다른 작업이 함께 도는 Apple M2 Pro(1분 부하 4~8)다. DB 저장만 잰 값이고 서버의 판정은 빠져 있다. 다시 재는 방법은 `measure-home-snapshot.ts <마지막 migration>`과 `MEASURE_ONLY=facts`다.
+
+**새 열을 모르는 서버(값을 비움).** 앞뒤 판을 번갈아 6번씩 잰 중앙값(초)이다. 괄호는 가장 짧은 것과 긴 것이다.
+
+| 할 일 10,000건 | 할 일 저장, 앞 | 뒤 | 스냅샷 전체, 앞 | 뒤 |
+| --- | --- | --- | --- | --- |
+| `order_item` | 2.15 (2.12~2.23) | 2.18 (2.17~2.25) | 3.24 (3.16~3.34) | 3.23 (3.21~3.33) |
+| `mapping_group` | 2.02 (1.94~2.04) | 1.99 (1.98~2.03) | 3.17 (3.03~3.28) | 3.10 (3.04~3.17) |
+| `sale_option`, 근거 있음 | 3.20 (3.08~3.26) | 3.24 (3.17~3.47) | 4.38 (4.24~4.61) | 4.43 (4.31~4.74) |
+| `sale_option`, 읽기에서 판정 | 2.83 (2.73~3.18) | 2.85 (2.77~3.17) | 4.07 (4.01~4.45) | 4.08 (4.02~4.43) |
+| 네 종류 섞음 | 2.57 (2.54~2.65) | 2.63 (2.61~2.64) | 3.91 (3.82~3.96) | 3.92 (3.87~3.93) |
+
+**새 값을 채움.** `order_item` 10,000건에 새 값을 채워 3번씩 쟀다. 규칙을 하나씩 뺀 값과의 차이가 그 규칙의 몫이다.
+
+| 넣은 것 | 할 일 저장(초) |
+| --- | --- |
+| 새 열을 비움 | 2.54, 2.18, 2.22 |
+| 값만 채움(공급처·클레임·송장 없음) | 2.48, 2.40, 2.40 |
+| 모두 채움 | 2.85, 2.77, 2.78 |
+| 모두 채움, 새 trigger를 뺌 | 2.58, 2.51, 2.66 |
+| 모두 채움, 새 FK 셋을 뺌 | 2.67, 2.64, 2.69 |
+| 모두 채움, 새 CHECK를 뺌 | 2.78, 2.77, 2.81 |
+
+모두 채우면 약 0.6초 늘고 스냅샷 전체는 3.8~3.9초다. trigger가 약 0.2초, FK가 약 0.1초이고 CHECK는 차이가 보이지 않는다. 나머지는 값을 보내고 적는 시간이다.
+
+**빠진 주문(아래 FK 색인을 넣기 전).** 1,000행은 0.11~0.13초다. 한 상품주문에 한 행이라 10,000행은 처리할 주문이 모두 막힌 때다.
+
+| 빠진 주문 10,000행 | 통계 없음(초) | 통계 있음(초) |
+| --- | --- | --- |
+| 그대로 | 3.00~3.10 (5번) | 0.90~1.03 (5번) |
+| 그대로, 모두 할 일을 가리킴 | **6.97~7.60** (5번) | 1.06, 2.74 |
+| guard를 뺌 | 2.48, 2.49 | 0.36~0.38 |
+| 이름 있는 FK 넷을 뺌 | 0.74, 0.75 | 0.73~0.76 |
+| 주문 FK만 뺌 | 2.96, 2.98 | 0.81~0.83 |
+| 차수 FK만 뺌 | 2.94, 2.92 | 0.80~0.85 |
+| **상품 FK만 뺌** | **0.84, 0.84** | 0.81~0.82 |
+| 할 일 FK만 뺌 | 3.03, 3.01 | 0.85~0.92 |
+
+느린 것은 **통계가 없는 표에서 상품 FK와 할 일 FK의 검사**다. §24.7과 같이 PostgreSQL이 키가 아닌 색인을 골라 그 스냅샷의 상품이나 할 일을 행마다 훑는다. 운영에서는 autovacuum이 통계를 내지만 첫 스냅샷이나 표가 비어 있던 뒤에는 없을 수 있다.
+
+**FK 색인 둘.** `read_snapshot_tasks_zz_fk`(seller_id, snapshot_id, id)와 `read_snapshot_products_zz_fk`(seller_id, snapshot_id, product_id)를 더했다. 같은 열의 UNIQUE가 이미 있는데 또 두는 까닭은 이렇다. 통계가 없으면 후보의 비용이 모두 같고, 그때 PostgreSQL은 **가장 나중에 만든 색인**을 고른다. 전에는 그것이 위치 순서의 색인이었다. `auto_explain`으로 본 계획이다.
+
+| 통계 없는 FK 검사 | 색인 앞 | 색인 뒤 |
+| --- | --- | --- |
+| 할 일 | `…_position_key`, `id`는 필터 | `read_snapshot_tasks_zz_fk`, 필터 없음 |
+| 상품 | `…_work_position_key`, `product_id`는 필터 | `read_snapshot_products_zz_fk`, 필터 없음 |
+
+`pg_dump`로 복원하면 색인이 이름순으로 다시 만들어진다. 이름을 `zz`로 지어 복원한 DB에서도 마지막이 되고, 두 DB의 계획이 같았다. **이 두 표에 색인을 더하는 이관은 이 둘을 지우고 다시 만들어 맨 뒤로 보내야 한다.** 순서가 바뀌면 `verify-home-snapshot-facts-upgrade.ts` FU01이 알린다. PostgreSQL이 정해 둔 약속이 아니라 17.12에서 확인한 동작이므로 판을 올릴 때도 이 시험을 본다.
+
+빠진 주문 10,000행이 모두 할 일을 가리키고 통계가 없을 때, 앞뒤를 번갈아 3번씩 쟀다(초).
+
+| DB | 빠진 주문, 앞 | 뒤 | 스냅샷 전체, 앞 | 뒤 |
+| --- | --- | --- | --- | --- |
+| 이관으로 올린 DB | 7.49, 7.53, 7.21 | 1.50, 1.23, 1.05 | 11.16, 10.98, 10.67 | 5.42, 4.69, 4.35 |
+| 떠서 복원한 DB | 7.16, 8.20, 7.34 | 1.11, 1.29, 1.99 | 10.45, 12.55, 13.45 | 5.22, 5.68, 10.05 |
+
+보통 저장은 느려지지 않았다. 앞뒤를 번갈아 잰 스냅샷 전체의 중앙값이다.
+
+| DB | 저장 | 횟수 | 앞 | 뒤 | 차이 |
+| --- | --- | --- | --- | --- | --- |
+| 이관 | 네 종류 섞음, 새 값 비움 | 16번씩 | 3.92 | 3.83 | -2.2% |
+| 이관 | `order_item`, 새 값 모두 채움 | 8번씩 | 3.95 | 4.00 | +1.4% |
+| 복원 | 네 종류 섞음, 새 값 비움 | 8번씩 | 3.60 | 3.65 | +1.4% |
+| 복원 | `order_item`, 새 값 모두 채움 | 8번씩 | 3.83 | 3.87 | +1.0% |
+
+다른 작업이 함께 도는 맥이라 이관 DB의 값은 크게 흔들렸다(한 번이 4초에서 30초까지). 이관 DB의 "섞음"은 먼저 8번씩 재서 3.68에서 3.86으로 5.0% 늘었는데, 다른 작업이 끼어든 저장이 색인을 둔 쪽에 두 번, 두지 않은 쪽에 한 번이라 가를 수 없었다. 그래서 16번씩의 중앙값으로 정하기로 하고 다시 쟀다. 두 번 모두 가장 짧은 값의 차이는 1.4~3.0%다. 이보다 먼저 잰 묶음은 부하가 높아 절반 가까이가 4초를 크게 넘었으므로 표에 쓰지 않았다.
+
+FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 빼지 않았다. 색인을 둔 뒤에는 10,000건이 모두 막혀도 요청 한도 10초 안에 든다. 위 복원 DB의 10.05초는 다른 작업이 끼어든 때다(그 저장에 쓴 CPU 시간은 5.8초). T277-228이 실제 자료로 다시 잰다.
+
+### 30.10 시험과 남은 것
+
+- `verify-home-snapshot-facts.ts`: 값마다의 저장과 거부, 고쳐진 송장, 주문의 옵션과 지금 연결이 다른 주문, 재고 품절의 원인, 연결되지 않은 클레임, 빠진 주문, 확인한 수, 저장 뒤 변경, 다른 판매자와 행위자, `as_of`의 날짜, 두 세션, 열 목록, 정리, 기록 파기.
+- `verify-home-snapshot-facts-upgrade.ts`: 직전 판의 자료를 둔 채 올리기, 클레임 기한과 처음 저장한 시각, 새 값이 있는 DB의 되돌리기와 다시 올리기, 홈을 저장하는 중의 되돌리기와 올리기(두 세션).
+- 규칙을 하나씩 뺀 변이를 두 시험이 모두 잡았다. 남은 하나는 빠진 주문 표 RLS의 행위자 조건인데, 안쪽 조회가 읽는 `read_snapshots`의 RLS가 같은 조건을 이미 걸어 빼도 결과가 같다. 다른 스냅샷 표와 모양을 맞추려고 둔다.
+- 시험하지 못한 것: 새 값을 넣는 실제 서버, 여러 판매자의 스냅샷이 쌓인 큰 표, 운영 자료.
+- 기다리는 작업: T277-228(넣고 읽는 서버), T277-242(판매처의 발송), T277-253(재발송 중지), T277-267(답의 까닭), T277-126·155(재고와 거래처 상품, §30.3의 대조), T277-168(클레임 할 일의 종류), T277-218(클레임 기한을 쓰는 서버), T277-272(연결 확인의 앞 값).
