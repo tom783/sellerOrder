@@ -161,7 +161,8 @@ test.describe("고른 건이 없어짐", () => {
 
   for (const [name, key, line, found, check] of [["공급처의 일", "supplier:supplier-6", timeMissingRow, timeMissing, supplierOpen], ["취소 건", null, unlinkedClaimRow, unlinkedCancel, claimOpen]] as const) test(`모르는 종류의 할 일이 있으면 고른 ${name}이 보이지 않아도 없어졌다고 보지 않는다`, async ({ page }) => {
     const live = await listApi(page, { items: [line, cancelRow], tasks: [found, tasks.soldOut(3)] }); await page.goto("/"); await row(page, line.displayName).click(); await check(page);
-    const url = page.url(); if (key) expect(task(page)).toBe(key);
+    // 첫 줄은 누르기 전에도 열려 있어, 누른 것이 주소에 적힐 때까지 기다린다.
+    await expect(page).toHaveURL(/[?&]task=/); const url = page.url(); if (key) expect(task(page)).toBe(key);
     Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3), { ...found, taskKind: "brand_new_kind", relation: "brand_new_relation" }] }); await page.goto(url);
     await expect(detail(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await page.waitForLoadState("networkidle"); expect(page.url()).toBe(url);
   });
