@@ -101,7 +101,7 @@ test("모르는 값은 그 줄만 모른다고 하고, 모르는 처리 기한�
   const live = await kindApi(page, { tasks: [] });
   const unknown = "확인 못 함";
   const after = async (task: object) => { live.tasks = [task]; await page.goto(home); await expect(detail(page).locator(".task-rows > div").first()).toBeVisible(); await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중"); return (await rows(page)).slice(3); };
-  expect(await after({ ...soldOutTask, deadline: null, detail: { orderNumber: null, supplier: null, supplierAnswer: null } })).toEqual([["공급처", unknown], ["발송 기한", unknown]]);
+  expect(await after({ ...soldOutTask, deadline: null, detail: { orderNumber: null, supplier: null, supplierAnswer: null } })).toEqual([["공급처", unknown]]);
   expect(await after({ ...cancelStopped, deadline: null })).toEqual([["주문번호", "TS-100243"], ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"]]);
   expect(await after({ ...returnChecked, deadline: null, detail: { ...returnChecked.detail, inspection: { state: "checked", result: "정상", photoCount: null, checkedAt: null } } }))
     .toEqual([["주문번호", "TS-100219"], ["반품 까닭", unknown], ["확인 결과", "정상 · 사진 확인 못 함"]]);

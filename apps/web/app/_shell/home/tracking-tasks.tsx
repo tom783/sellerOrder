@@ -20,7 +20,7 @@ export function TrackingCheck({ task, productId, product, single, now }: TaskBod
   const duplicates: TaskRow = reason === "duplicate" && (!numbered ? ["겹친 주문", unknown]
     : numbered.length > 0 && ["겹친 주문", numbered.map(order => <span key={order.orderItemId} className="task-value-line">{order.orderNumber}</span>)]);
   return <>
-    <TaskReason urgent={task.urgent} icon="sales">{reason && sentBy ? <Sentences parts={[wrong[reason], ...next[sentBy]]} /> : task.reason}</TaskReason>
+    <TaskReason urgent={task.urgent} icon="sales">{reason && sentBy ? <Sentences parts={[wrong[reason], <Sentences key="next" parts={next[sentBy]} />]} /> : task.reason}</TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task), ...(sentBy === "seller" ? [] : supplierRows(task)),
       ["받은 송장", `${shipmentText(task)}${at ? ` · ${whenLabel(at, now)}` : ""}`], duplicates, shippingDueRow(task, now)]} />
   </>;
@@ -29,7 +29,7 @@ export function TrackingCheck({ task, productId, product, single, now }: TaskBod
 export function TrackingApplyCheck({ task, productId, product, single, now }: TaskBodyProps) {
   const uploadedAt = task.detail?.shipment?.uploadedAt;
   return <>
-    <TaskReason urgent={task.urgent} icon="sales"><Sentences parts={["판매처에 송장이 올라갔는지 확인하지 못했어요.", "판매처에서 확인해 주세요"]} /></TaskReason>
+    <TaskReason urgent={task.urgent} icon="sales"><Sentences apart parts={["판매처에 송장이 올라갔는지 확인하지 못했어요.", "판매처에서 확인해 주세요"]} /></TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task), shipmentRow(task),
       ["올린 시각", uploadedAt ? whenLabel(uploadedAt, now) : unknown], shippingDueRow(task, now)]} />
   </>;

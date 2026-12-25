@@ -1,5 +1,6 @@
 /* 할 일 상세의 까닭 문장과 전과 지금(design/blocks/task-detail.md). 한 줄에 들어가면 이어 적고, 아니면 덩어리째 줄을 바꾼다. */
-.task-sentence, .task-change-before, .task-change-now { display: inline-block; }
+/* 덩어리가 두 줄이어도 이름표와 아이콘은 첫 줄에 맞춘다. */
+.task-sentence, .task-change-before, .task-change-now { display: inline-block; vertical-align: top; }
 .task-sentence[data-apart] { display: block; }
 .task-change { color: var(--color-text-primary); font-size: var(--typography-item-regular-font-size); font-weight: var(--typography-item-regular-font-weight); line-height: var(--typography-item-regular-line-height); overflow-wrap: anywhere; }
 .task-change-before { color: var(--color-text-secondary); }
