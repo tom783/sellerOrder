@@ -34,7 +34,9 @@ export function DispatchList(props: ProductIndexProps) {
   const data = live ?? (state.status === "loading" || check && (snapshot === null || confirmed?.snapshot !== snapshot) ? past : null);
   // 목록과 발주 요약의 답을 모두 받은 뒤에 하나도 확인하지 못했다고 말한다(R385). 상품을 고른 넓은 폭에는 발주 요약이 없다.
   const answered = snapshot === null || state.status !== "loading" && (nothing === snapshot || !stacked && props.selectedId !== null);
-  const failed = check === "failed" && !data && !confirmed && answered;
+  // 새로 읽은 기준이 또 만료돼 멈췄을 때도 같은 말로 다시 확인하게 한다(R393).
+  const expired = state.status === "error" && state.error.restartList && !data;
+  const failed = expired || check === "failed" && !data && !confirmed && answered;
   const partial = data ? data === live && (check !== null || data.homeSelection?.coverage !== "complete")
     : state.status === "ready" && (check === "failed" && confirmed !== null || check === "old" && query !== "");
   // 발주 요약의 답에 따라 실패 화면이 될 수 있으면 그 답까지 기다린다.

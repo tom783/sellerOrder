@@ -20,7 +20,7 @@ const categoryLabel = (category: string) => category === "연결·실행기" ? "
 export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { unrelated, clearUnrelated } = useHomeSelection();
+  const { unrelated, unrelatedClosable, clearUnrelated } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
@@ -28,7 +28,7 @@ export function RelatedTasks() {
   const query = new URLSearchParams({ scope: homeTaskScope });
   if (filter !== "all") query.set("filter", filter);
   if (home.state.status === "ready") query.set("homeSnapshot", home.state.data.snapshot);
-  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.retry);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.expire);
   const checked = read.state.status === "ready" ? read.state.data : null;
   useEffect(() => { if (checked) reportTasks(checked.snapshot, checked.items.some(row => row.unsupported)); }, [checked, reportTasks]);
   const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)?.label ?? "전체 할 일";
@@ -48,14 +48,13 @@ export function RelatedTasks() {
     return workHref(row.category === "클레임" ? "/sales/claims" : row.category === "송장" ? "/sales/orders" : "/sales/exceptions", new URLSearchParams(search), null);
   };
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2>
-    {homeTaskScope === "unrelated" && <button type="button" onClick={clearUnrelated}>전체 할 일 보기</button>}</div>
+    {unrelatedClosable && <button type="button" onClick={clearUnrelated}>전체 할 일 보기</button>}</div>
     {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
     {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : "상품과 무관한 할 일"}</strong>
       <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
       <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale") setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>
     {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</button>}
-    {read.notice && <p role="status">{read.notice}</p>}
     {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}
   </section>;
 }

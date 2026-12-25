@@ -83,7 +83,7 @@ for (const next of ["할 일", "상품 목록"]) test(`조회 기준이 어긋�
   await page.goto("/?homeFilter=urgent");
   await searchInput(page).fill("사과");
   await rows.answer(route => route.fulfill({ json: rowsPage("different") }));
-  await expect(taskBar(page).getByRole("alert")).toContainText("조회 기준");
+  await expect(taskBar(page).getByRole("alert")).toContainText("할 일을 확인하지 못했어요");
   await taskBar(page).getByRole("button").click();
   await rows.answer(next === "할 일" ? route => route.fulfill({ json: rowsPage(snapshot) }) : unsupported);
   if (next === "할 일") await expect(taskBar(page)).toContainText("조건에 맞는 할 일이 없습니다.");
@@ -112,7 +112,7 @@ test("홈에서 다른 메뉴에 다녀오면 입력칸이 적용된 검색어�
   await expect.poll(() => searched.at(-1)).toBe("사과");
   await rows.answer(route => route.fulfill({ json: { ...rowsPage(snapshot), filter: "all" } }));
   await expect(taskBar(page)).toContainText("“사과”에 맞는 상품이 전체 할 일에 없어요");
-  await searchInput(page).fill("");
+  await searchInput(page).fill("넣다 만 글"); // 다 지우면 검색도 바로 풀리므로(T277-230) 다른 글을 남긴다.
   await menu(page, "주문·발주").click();
   await expect(page.getByRole("heading", { level: 1, name: "주문함" })).toBeVisible();
   await expect(page.locator(".product-index")).toHaveCount(1);

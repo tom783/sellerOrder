@@ -517,6 +517,16 @@ jobs:
           fi
       - uses: ./.github/actions/pnpm
         if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+      - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+        run: |
+          # 필요한 라이브러리는 러너 이미지에 있어 --with-deps(apt)를 쓰지 않는다. 근거: docs/tech/CI_PLAN.md 3-1-1절.
+          for attempt in 1 2; do
+            if timeout --kill-after=5s 90s pnpm exec playwright install --only-shell chromium; then exit 0; fi
+            echo "::warning title=Chromium 내려받기 실패::${attempt}번째 시도가 실패했거나 90초를 넘었다."
+          done
+          echo '::error title=Chromium 내려받기 실패::두 번 모두 실패했다. 브라우저 시험은 실행되지 않았다(CI_PLAN 3-1-1절).'
+          exit 1
       - name: Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)
         if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
         run: |
