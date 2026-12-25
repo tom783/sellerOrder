@@ -45,7 +45,7 @@ owner: 웹디자이너
 
 | 순서 | 자리 | 무엇 |
 | --- | --- | --- |
-| 1 | 돌아가기 줄 | 왼쪽에 chevron-left와 공급처 이름(내 화면은 사업자명), 오른쪽 끝에 확인한 시각 |
+| 1 | 돌아가기 줄 | 왼쪽에 chevron-left와 공급처 이름, 오른쪽 끝에 확인한 시각 |
 | 2 | 제목 | 화면 이름 |
 | 3 | 누가 정하는지 | 공급처가 등록했는지, 직접 정해야 하는지. 초대할 수 있으면 "초대하기"가 있는 카드이고, 아니면 카드 없이 제목 아래의 글이다 |
 | 4 | 다음 발주 | 카드. 이 화면에서 가장 큰 글이다. 보일 수 없을 때는 같은 자리에 같은 크기로 COPY의 다른 말이 온다 |
@@ -56,13 +56,13 @@ owner: 웹디자이너
 
 - 왼쪽에 시각, 그 아래에 요일, 오른쪽 끝에 스위치다. 줄을 누르면 고치는 창, 스위치를 누르면 켜거나 끈다
 - 끄면 시각과 요일이 모두 `color.text.tertiary`가 되고 요일 뒤에 꺼졌다는 말이 붙는다. 줄은 그 자리에 남는다
-- 켜진 시각이 하나뿐인 내 화면에서 그 시각을 끄려 하면 창을 열지 않고 그 줄 아래에 까닭을 `color.status.urgent-fg`로 적는다. 스위치는 켜진 그대로다([화면](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-51690) · [전체 길이](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-52531)). 고치는 창에서 그 시각을 지우려 할 때 까닭을 보이는 자리는 확정 화면에 없어 아직 정하지 않음
+- 켜진 시각이 하나뿐인 내 화면에서 그 시각을 끄려 하면 창을 열지 않고 그 줄 아래에 까닭을 `color.status.urgent-fg`로 적는다. 스위치는 켜진 그대로다([화면](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-51690) · [전체 길이](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-52531)). 고치는 창에서 그 시각을 지우려 할 때도 지우기 창을 열지 않는다. "지우기" 바로 아래 `space.related`에 까닭을 가운데로 맞춰 `typography.label`과 `color.status.urgent-fg`로 적는다. 창이 글로 끝나므로 아래 여백은 `space.group-detail`이다. 그림은 PC와 함께 그린다
 
 ### 쉬는 날의 줄
 
 | 줄 | 모양 | 누르면 |
 | --- | --- | --- |
-| 발주 시각이 없는 요일 | 한 줄. `color.text.tertiary`, chevron 없음 | 확정 화면에 누르는 표시가 없다. 가는 곳은 COPY를 따른다 |
+| 발주 시각이 없는 요일 | 한 줄. `color.text.tertiary`, chevron 없음 | 누를 수 없는 글이다. 발주 시각 묶음이 바로 위에 있어 갈 곳을 두지 않는다 |
 | 공휴일, 고르기 전 | 물음과 오른쪽 끝의 "공휴일 고르기" 글자 버튼, 아래에 안내([그림](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-52760)) | 공휴일 고르기 |
 | 공휴일, 고른 뒤 | 고른 수와 다음 공휴일, 아래에 적용할 공급처, 오른쪽 끝에 chevron-right([모든 공급처](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1148-51709) · [이 공급처만](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1148-51728)). 내 화면과 보기만 하는 화면에는 아랫줄이 없다 | 공휴일 고르기. 보기만 하는 화면은 쉬는 공휴일 창 |
 | 새 공휴일이 생김 | 위의 줄 아래에 한 줄을 더한다. `color.text.link`([그림](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1148-51747)). 공휴일 고르기를 한 번 열면 없어진다 | 공휴일 고르기 |
@@ -152,7 +152,7 @@ owner: 웹디자이너
 | 누가 정하는지 알리는 글 | `typography.label` | `color.text.secondary`. 초대 버튼 옆의 글은 `color.text.tertiary` |
 | "다음 발주"라는 이름 | `typography.label-strong` | `color.text.tertiary` |
 | 다음 발주의 값 | `typography.title` | `color.text.primary` |
-| 카드의 묶음 이름, 창 이름, 달력의 달 | 굵기 600, 17px, 줄 높이 24px. 맞는 토큰이 없음 | `color.text.primary` |
+| 카드의 묶음 이름, 창 이름, 달력의 달 | 지금 그림은 굵기 600, 17px, 줄 높이 24px. 결정표 D의 세 단계 밖이라 맞추는 제안을 준비하는 중. 17을 토큰으로 만들지 않는다 | `color.text.primary` |
 | 발주 시각 | `typography.title` | `color.text.primary`. 꺼지면 `color.text.tertiary` |
 | 발주 시각의 요일 | `typography.label` | `color.text.secondary`. 꺼지면 `color.text.tertiary` |
 | 쉬는 날 줄의 이름이나 값 | `typography.item` | `color.text.primary` |
@@ -177,14 +177,13 @@ owner: 웹디자이너
 | 버튼 | 크기 | 고르지 않은 글자 | 고른 글자 |
 | --- | --- | --- | --- |
 | 공휴일 | 위 표. 높이 52px, 사이 `space.related` | 위 표 | 위 표 |
-| 요일(발주 시각) | 44px 정사각형. 일곱 개를 줄의 양 끝에 맞춰 고르게 둔다 | `typography.item-strong`, `color.text.secondary` | `typography.item-strong` |
-| 매월 날짜, 요일(쉬는 날) | 44px 정사각형. 놓는 방식은 위와 같다. 줄 사이 `space.related` | `typography.label`, `color.text.secondary` | `typography.label-strong` |
+| 요일, 매월 날짜 | 44px 정사각형. 일곱 개를 줄의 양 끝에 맞춰 고르게 둔다. 줄 사이 `space.related` | `typography.label`, `color.text.secondary` | `typography.label-strong` |
 | 몇째 | 폭 64px, 높이 `size.control.touch-min`. 다섯 개를 양 끝에 맞춘다 | `typography.label`, `color.text.secondary` | `typography.label-strong` |
 | 하나만 고르는 칸(쉬는 날의 종류, 적용할 공급처) | 높이 `size.control.touch-min`, 폭을 똑같이 나눔. 바탕 `color.bg.canvas` | `typography.label`, `color.text.secondary`. 면과 테두리 없음 | `typography.label-strong` |
 
 고르지 않은 버튼은 하나만 고르는 칸을 빼고 면 `color.bg.surface`, 테두리 `border.color.field`다.
 
-- 스위치: 폭 44px, 높이 28px, 모서리 16px. 누르는 자리는 `size.control.touch-min` 정사각형이다. 켜짐의 면은 `color.action.primary-bg`, 손잡이는 지름 20px의 `color.bg.surface`이고 가장자리와 4px 떨어진다. 꺼짐의 면은 맞는 토큰이 없다(Figma 변수 "색/field")
+- 스위치: 폭 44px, 높이 28px, 모서리 16px. 누르는 자리는 `size.control.touch-min` 정사각형이다. 켜짐의 면은 `color.action.primary-bg`, 손잡이는 지름 20px의 `color.bg.surface`이고 가장자리와 4px 떨어진다. 꺼짐의 면은 Figma 변수 "색/field"이고 값이 `border.color.field`와 같다. 면으로 쓰는 토큰의 이름은 아직 정하지 않음
 - 달력: 한 칸의 높이 `size.control.touch-min`, 줄 사이 `space.tight`, 요일 줄의 높이 24px. 시작과 끝 날은 면 `color.action.primary-bg`, 글자 `typography.item-strong`과 `color.action.primary-fg`, 모서리 `radius.control`이다. 그 사이의 날은 면 `color.bg.selected`, 글자 `typography.label-strong`과 `color.text.link`, 모서리 없음이다. 나머지 날은 `typography.label`과 `color.text.secondary`, 요일은 `color.text.tertiary`다. 이전 달과 다음 달 버튼의 누르는 자리는 `size.control.touch-min` 정사각형이다
 
 ### 간격과 크기
@@ -254,7 +253,7 @@ owner: 웹디자이너
 | 끌 수 없음 | 내 화면에서 켜진 시각이 하나일 때. 그 줄 아래에 까닭을 적는다 |
 | 바꾸기 전 | 고치는 창과 공휴일 고르기를 열었을 때. 저장이 비활성이다. 바꿨다가 처음 값으로 되돌려도 같다 |
 | 바꿈 | 값이 처음과 다르면 저장을 누를 수 있다. "이 공급처만"으로 바꾼 것도 바꾼 것이다. 고른 공휴일이 같아도 누를 수 있다 |
-| 저장할 수 없음 | 저장이 비활성이고 까닭을 그 칸 바로 아래에 `color.status.urgent-fg`로 적는다. 이름이 40자를 넘으면 칸의 테두리도 `color.status.urgent-fg`이고, 적은 글이 다 보이게 칸이 두 줄로 커진다([이름이 김](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1148-50906) · [1년 이상](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1159-50394)). 내 화면에서 1년 안에 발주하는 날이 없을 때의 자리는 확정 화면에 없어 아직 정하지 않음 |
+| 저장할 수 없음 | 저장이 비활성이고 까닭을 그 칸 바로 아래에 `color.status.urgent-fg`로 적는다. 이름이 40자를 넘으면 칸의 테두리도 `color.status.urgent-fg`이고, 적은 글이 다 보이게 칸이 두 줄로 커진다([이름이 김](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1148-50906) · [1년 이상](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1159-50394)). 내 화면에서 1년 안에 발주하는 날이 없으면 어느 한 칸의 잘못이 아니므로 저장 위 상자의 첫 줄, 다음 발주 자리에 까닭을 `color.status.urgent-fg`로 적는다. 이 경우의 그림은 없다 |
 | 가리킴 | 주 버튼 `color.action.primary-bg-hover`, "닫기" `color.action.quiet-bg-hover`(가정, 오너 확인 전). 줄, 고르는 버튼, 스위치, 입력 칸, 글자 버튼은 아직 정하지 않음 |
 | 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
 | 누름 | 주 버튼 `color.action.primary-bg-pressed`, "닫기" `color.action.quiet-bg-pressed`(가정, 오너 확인 전). 줄, 고르는 버튼, 스위치, 입력 칸, 글자 버튼은 아직 정하지 않음 |
@@ -266,7 +265,7 @@ owner: 웹디자이너
 
 돌아가는 길
 
-- 돌아가기 줄의 "‹ {공급처}"는 어디서 왔든 그 공급처의 상세로 간다. 공급처 상세의 모양은 공급처 흐름에서 정한다. 내 화면의 "‹ {사업자명}"이 가는 곳은 아직 정하지 않음
+- 돌아가기 줄의 "‹ {공급처}"는 어디서 왔든 그 공급처의 상세로 간다. 공급처 상세의 모양은 공급처 흐름에서 정한다. 내 화면의 "‹" 줄은 어디서 왔든 설정으로 간다. 그 줄의 글은 지금 그림에서 사업자명이고, 바꾸는 제안을 준비하는 중이다
 - PC의 고치는 화면에서 "‹ {공급처} / 발주 시각과 쉬는 날"은 발주 시각과 쉬는 날로 간다
 - 저장하면 발주 시각과 쉬는 날로 돌아와 바뀐 다음 발주를 보인다
 - PC의 목록에서 다른 공급처를 누르면 그 공급처의 상세가 열린다
@@ -277,11 +276,11 @@ owner: 웹디자이너
 - PC에서는 다른 공급처, 다른 메뉴, "‹" 줄, 같은 칸 안의 다른 고치기를 누를 때다. 휴대폰에서는 "닫기", 뒤로 가기, 창 바깥을 누를 때다
 - 끄기, 켜기, 지우기는 고친 값이 없으므로 묻지 않는다. 매년 반복 안내의 "공휴일 고르기"를 누를 때도 묻지 않는다
 - 브라우저를 닫거나 새로 고칠 때는 브라우저의 기본 경고를 쓴다
-- 묻는 창의 모양은 PC와 함께 그리는 중이다. 글은 기획 PR 뒤 COPY를 따른다
+- 묻는 창의 모양은 PC와 함께 그리는 중이다. 글은 COPY의 "저장하지 않고 나가기"
 
 넘기기
 
-- 화면은 본문 전체가 넘어간다(결정표 J). 창은 이름과 아래 버튼 자리가 제자리에 있고 가운데 내용만 넘어간다
+- 휴대폰의 화면은 맨 위 줄까지 본문 전체가 넘어간다(결정표 J). 공급처 이름이 늘 보이는 것은 PC만이다. 창은 이름과 아래 버튼 자리가 제자리에 있고 가운데 내용만 넘어간다
 - 옮겨지는 주문을 펼치면 창 아래의 고정한 자리가 커지고 위의 내용 자리가 그만큼 줄어든다. 가려진 것은 넘겨서 본다
 - `layout.stack-below` 아래에서 휴대폰 배치를 쓴다
 
