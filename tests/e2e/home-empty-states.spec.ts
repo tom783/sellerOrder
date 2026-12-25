@@ -153,6 +153,7 @@ test("할 일을 읽었어도 보낼 발주를 확인하지 못해 그 칸을 �
     await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
     await expect(list(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(0);
   }
+  await expect(page.locator(".metric-grid")).not.toContainText("지금 할 일 없음");
   // 이미 열어 둔 발주 요약을 다시 확인하지 못한 때는 그 요약을 남긴다(782:7323).
   await page.setViewportSize({ width: 1440, height: 900 }); Object.assign(scene, { count: quietCounts, sent: sentBatches, auto: automatic, snapshot: "read" }); await page.goto("/?homeFilter=today_dispatch");
   const summary = page.getByRole("region", { name: "발주 요약", exact: true }); await expect(summary.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 모두 보냈어요");

@@ -199,7 +199,7 @@ export function homeMetrics(data: HomeSummary, unknownTasks = false): HomeMetric
   // 서버가 할 일 확인을 끝냈는데 발주만 모르면 더 기다려도 나오지 않으므로 "확인 중"이라고 하지 않는다.
   const dispatchCheck: CheckState = dispatch.state === "known" ? "known" : data.taskCheckState === "complete" || data.taskCheckState === "failed" ? "failed" : "checking";
   const values = [
-    tasks(Number.isSafeInteger(sum) ? sum : null, sum === 0 ? ["지금 할 일 없음"] : breakdown(data.todoBreakdown)),
+    tasks(Number.isSafeInteger(sum) ? sum : null, sum === 0 ? data.pendingDispatch.state === "known" ? ["지금 할 일 없음"] : [] : breakdown(data.todoBreakdown)),
     // "가장 가까운 마감"은 조회 계약에 아직 값이 없어 비운다(T277-227).
     tasks(data.urgent.value, []),
     { value: dispatch.pendingBatchCount, status: dispatchCheck, note: dispatchNote(dispatch) },
