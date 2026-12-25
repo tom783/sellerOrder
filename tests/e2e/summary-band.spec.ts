@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { fixtureApi, problem, products } from "./fixtures.ts";
-import { partialSummary, snapshot, summary, taskPage, zeroSummary } from "../../packages/server/test/fixtures/home-filter.ts";
+import { dispatchPage, partialSummary, productPage, snapshot, summary, taskPage, zeroSummary } from "../../packages/server/test/fixtures/home-filter.ts";
 import { known } from "../../packages/server/test/fixtures/work-read.ts";
 
 type Filter = "all" | "urgent" | "remaining_todos";
@@ -161,38 +161,63 @@ test("키보드로 네 칸을 차례로 옮기고 초점 선이 칸 안에 보�
   await expect(cell(page, "남은 할 일")).toBeFocused();
 });
 
-test("할 일을 확인하지 못해도 세 칸은 누를 수 있고 보낼 발주를 본 뒤 돌아온다", async ({ page }) => {
-  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...partialSummary, taskCheckState: "failed" } }));
+const labels = ["전체 할 일", "먼저 확인할 일", "보낼 발주", "남은 할 일"];
+const allUnread = (taskCheckState: "checking" | "failed") => ({ ...partialSummary, dispatchCoverage: "uncollected", taskCheckState, pendingDispatch: dispatchUnread.pendingDispatch });
+for (const [state, answer, text] of [
+  ["건수가 있을 때", { json: summary }, null], ["0건일 때", { json: zeroSummary }, null], ["확인 중일 때", { json: allUnread("checking") }, "확인 중"],
+  ["확인 못 함일 때", { json: allUnread("failed") }, "확인 못 함"], ["하나도 읽지 못했을 때", { status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }, "확인 못 함"],
+] as const) test(`${state} 네 칸을 마우스와 키보드로 고르고 가리킴·누름 색이 같다`, async ({ page }) => {
+  await page.route("**/v1/home/summary", route => route.fulfill(answer));
   await page.goto("/");
-  await expect(page.locator(".metric-quantity")).toHaveText(["확인 못 함", "확인 못 함", "63장", "확인 못 함"]);
-  await cell(page, "보낼 발주").click();
-  await expect(cell(page, "보낼 발주")).toHaveAttribute("aria-pressed", "true");
-  for (const label of ["먼저 확인할 일", "남은 할 일", "전체 할 일"]) {
+  if (text) await expect(page.locator(".metric-quantity")).toHaveText([text, text, text, text]);
+  else await expect(page.locator(".metric-value")).toHaveCount(4);
+  const hover = await token(page, "--color-bg-summary-cell-hover"), pressed = await token(page, "--color-bg-summary-cell-pressed");
+  for (const label of [...labels.slice(1), labels[0]!]) {
     await expect(cell(page, label)).toBeEnabled();
-    await cell(page, label).click();
+    await cell(page, label).hover();
+    expect(await css(cell(page, label), "background-color"), label).toBe(hover);
+    await page.mouse.down();
+    expect(await css(cell(page, label), "background-color"), label).toBe(pressed);
+    await page.mouse.up();
     await expect(cell(page, label)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".metric-choice[aria-pressed=true]")).toHaveCount(1);
   }
-  await expect(list(page)).toContainText("전체 고구마 1");
+  await cell(page, labels[0]!).focus();
+  for (const [index, label] of labels.entries()) {
+    if (index) await page.keyboard.press("Tab");
+    await expect(cell(page, label)).toBeFocused();
+    await page.keyboard.press(index % 2 ? "Enter" : "Space");
+    await expect(cell(page, label)).toHaveAttribute("aria-pressed", "true");
+    await expect(cell(page, label)).toBeFocused();
+  }
 });
 
-test("누를 수 없는 보낼 발주는 모양이 그대로고 가리켜도 눌러도 바뀌지 않는다", async ({ page }) => {
-  await page.route("**/v1/home/summary", route => route.fulfill({ json: dispatchUnread }));
+for (const [state, taskCheckState, text] of [["확인 중", "checking", "보낼 발주 불러오는 중입니다."], ["확인 못 함", "failed", "보낼 발주를 확인하지 못했어요"]] as const) test(`보낼 발주가 ${state}이면 가운데와 오른쪽 어디에도 없다고 적지 않는다`, async ({ page }) => {
+  let read = false;
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: read ? summary : allUnread(taskCheckState) }));
+  await page.route("**/v1/home/dispatches?*", route => read ? route.fallback() : route.fulfill({ json: { ...dispatchPage(), pendingDispatch: dispatchUnread.pendingDispatch, coverage: "uncollected", items: [], hasMore: false, nextCursor: null } }));
+  await page.route("**/v1/products?*", route => { const all = productPage("today_dispatch"); return read ? route.fallback() : route.fulfill({ json: { ...all, items: [], hasMore: false, nextCursor: null, homeSelection: { ...all.homeSelection, coverage: "uncollected", total: partialSummary.urgent } } }); });
   await page.goto("/");
-  await expect(list(page)).toContainText("전체 고구마 1");
-  const blocked = cell(page, "보낼 발주");
-  await expect(blocked).toHaveAttribute("aria-disabled", "true");
-  const looks = () => Promise.all(["background-color", "opacity", "cursor"].map(name => css(blocked, name)));
-  const before = await looks();
-  expect(before).toEqual(["rgba(0, 0, 0, 0)", "1", "default"]);
-  expect(await css(blocked.locator(".metric-label"), "color")).toBe(await css(cell(page, "남은 할 일").locator(".metric-label"), "color"));
-  await blocked.hover();
-  expect(await looks()).toEqual(before);
-  await page.mouse.down();
-  expect(await looks()).toEqual(before);
-  await page.mouse.up();
-  await blocked.press("Enter");
-  await expect(cell(page, "전체 할 일")).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/\/$/);
+  await cell(page, "보낼 발주").click();
+  const middle = page.getByRole("region", { name: "상품 목록", exact: true }), detail = page.locator(".home-dispatches");
+  for (const place of [middle, detail]) await expect(place).toContainText(text);
+  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|없어요|0장|0건/);
+  await searchInput(page).fill("사과"); await searchInput(page).press("Enter");
+  await expect(middle).toContainText("확인한 할 일에는 “사과”에 맞는 상품이 없어요");
+  await expect(middle).toContainText(text);
+  if (taskCheckState === "checking") return;
+  read = true;
+  await detail.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await expect(section(page, "보낼 발주")).toContainText("63장");
+  await expect(detail.locator("> ul > li")).toHaveCount(100);
+});
+
+test("일부만 확인한 발주는 확인한 줄을 그대로 보인다", async ({ page }) => {
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...dispatchUnread, dispatchCoverage: "partial" } }));
+  await page.route("**/v1/home/dispatches?*", route => { const all = dispatchPage(); return route.fulfill({ json: { ...all, pendingDispatch: dispatchUnread.pendingDispatch, coverage: "partial", items: all.items.slice(0, 2), hasMore: false, nextCursor: null } }); });
+  await page.goto("/?homeFilter=today_dispatch");
+  await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(2);
+  await expect(page.locator(".home-dispatches")).toContainText("일부 발주만 확인했습니다.");
 });
 
 test("보낼 발주를 고른 채 다시 읽어 값을 모르게 돼도 고른 칸과 초점이 남고 나머지 세 칸으로 나간다", async ({ page }) => {
@@ -214,12 +239,8 @@ test("보낼 발주를 고른 채 다시 읽어 값을 모르게 돼도 고른 �
   await expect(dispatch).toBeFocused();
   release();
   await expect(dispatch.locator(".metric-quantity")).toHaveText("확인 못 함");
-  await expect(dispatch).toHaveAttribute("aria-disabled", "true");
   await expect(dispatch).toHaveAttribute("aria-pressed", "true");
   await expect(dispatch).toBeFocused();
-  expect(await css(section(page, "보낼 발주"), "background-color")).toBe(await token(page, "--color-bg-surface"));
-  await page.keyboard.press("Enter");
-  await expect(dispatch).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Shift+Tab");
   await expect(cell(page, "먼저 확인할 일")).toBeFocused();
   await page.keyboard.press("Enter");

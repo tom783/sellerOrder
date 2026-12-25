@@ -5,7 +5,6 @@
 .metric-choice { display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 12px; width: 100%; height: 100%; padding: var(--space-tight) var(--space-group); border: 0; border-radius: inherit; background: transparent; text-align: left; color: inherit; font-weight: inherit; }
 .metric-choice:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
 .metric-choice:active { background: var(--color-bg-summary-cell-pressed); }
-.metric-choice[aria-disabled=true] { background: transparent; cursor: default; }
 .metric-selected { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
 .metric-selected .metric-choice:active { background: transparent; }
 .metric-label { flex: 0 0 100%; margin-bottom: var(--space-tight); color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: var(--typography-label-strong-letter-spacing); }
@@ -35,5 +34,5 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .metric-choice:not(:active):hover { background: var(--color-bg-summary-cell-hover); }
-  .metric-selected .metric-choice:not(:active):hover, .metric-choice[aria-disabled=true]:not(:active):hover { background: transparent; }
+  .metric-selected .metric-choice:not(:active):hover { background: transparent; }
 }

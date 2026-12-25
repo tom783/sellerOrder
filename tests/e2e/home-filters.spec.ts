@@ -152,13 +152,12 @@ test("선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 �
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(1);
 });
 
-for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 할 일 세 칸을 누를 수 있게 두고 보낼 발주만 막으며 허위0을 만들지 않는다`, async ({ page }) => {
+for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 네 칸을 모두 누를 수 있게 두고 허위0을 만들지 않는다`, async ({ page }) => {
   await page.route("**/v1/home/summary", route => route.fulfill({ status, json: problem(status === 401 ? "UNAUTHENTICATED" : status === 403 ? "SCOPE_FORBIDDEN" : "TEMPORARILY_UNAVAILABLE", status, status === 503) }));
   await page.goto("/");
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
-  for (const label of ["전체 할 일", "먼저 확인할 일", "남은 할 일"]) await expect(page.getByRole("button", { name: `${label}로 상품 거르기`, exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "보낼 발주로 상품 거르기", exact: true })).toBeDisabled();
+  for (const button of await page.locator(".metric-grid button").all()) await expect(button).toBeEnabled();
   await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "불러오지 못");
 });
 

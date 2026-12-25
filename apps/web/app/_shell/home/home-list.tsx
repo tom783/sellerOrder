@@ -1,5 +1,6 @@
 "use client";
 import type { ProductIndexProps } from "../product-index.tsx";
+import { CheckStatus } from "./check-status.tsx";
 import { DispatchList } from "./dispatch-list.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { HomeSearch } from "./home-search.tsx";
@@ -9,6 +10,7 @@ import { TaskList } from "./task-list.tsx";
 /** 홈의 가운데 목록 자리. */
 export function HomeList({ products }: { products: ProductIndexProps }) {
   const { homeFilter } = useHomeFilter();
-  const props = { ...products, search: <HomeSearch place="list" />, emptySearch: (incomplete: boolean) => <SearchEmpty incomplete={incomplete} /> };
+  const props = { ...products, search: <HomeSearch place="list" />, empty: (incomplete: boolean) => incomplete || products.query
+    ? <>{incomplete && <CheckStatus />}{products.query && <SearchEmpty incomplete={incomplete} />}</> : null };
   return homeFilter === "today_dispatch" ? <DispatchList {...props} /> : <TaskList products={props} />;
 }

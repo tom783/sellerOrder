@@ -40,8 +40,8 @@ export type ProductIndexProps = {
   homeFilter?: HomeFilter | null; onUnrelated?: () => void;
   /** 홈은 검색 칸이 홈 위쪽에도 있어 자기 검색 칸을 넘긴다. */
   search?: ReactNode;
-  /** 검색에 맞는 것이 없을 때 홈이 대신 보이는 안내. */
-  emptySearch?: (incomplete: boolean) => ReactNode;
+  /** 보일 상품이 없을 때 홈이 대신 보이는 안내. null이면 이 목록의 말을 쓴다. */
+  empty?: (incomplete: boolean) => ReactNode;
 };
 export const productFrame = (props: ProductIndexProps) => ({ label: "상품 목록", title: "상품", search: props.search ?? <ProductSearch onSearch={props.onSearch} /> });
 export function ProductIndex(props: ProductIndexProps) {
@@ -69,7 +69,7 @@ export function ProductIndexContent(props: ProductIndexProps) {
       {props.state.status === "loading" && <ReadStatus label="상품 목록" />}
       {props.state.status === "error" && <ReadStatus label="상품 목록" error={props.state.error} onRetry={props.onRetry} />}
       {props.state.status === "ready" && <>
-        {items.length === 0 ? props.query && props.emptySearch ? props.emptySearch((props.state.data.homeSelection?.coverage ?? "complete") !== "complete") : <p className="index-empty" role="status">{props.query ? "검색한 상품이 없습니다." : "등록된 상품이 없습니다."}</p> : <ul aria-label="상품 검색 결과">{items.map(product => <li key={product.id}><ProductIndexRow product={product} selected={product.id === props.selectedId} href={props.productHref(product.id)} /></li>)}</ul>}
+        {items.length === 0 ? props.empty?.((props.state.data.homeSelection?.coverage ?? "complete") !== "complete") ?? <p className="index-empty" role="status">{props.query ? "검색한 상품이 없습니다." : "등록된 상품이 없습니다."}</p> : <ul aria-label="상품 검색 결과">{items.map(product => <li key={product.id}><ProductIndexRow product={product} selected={product.id === props.selectedId} href={props.productHref(product.id)} /></li>)}</ul>}
         {props.state.data.hasMore && <button className="load-more" type="button" disabled={props.pageStatus.loading} onClick={props.onLoadMore}>{props.pageStatus.loading ? "상품 더 불러오는 중" : "상품 더 보기"}</button>}
         {props.pageStatus.error && <ReadStatus label="다음 상품" error={props.pageStatus.error} onRetry={props.pageStatus.error.restartList ? props.onRetry : props.onLoadMore} />}
       </>}

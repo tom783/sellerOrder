@@ -6,7 +6,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { fixtureApi, homeSummary, problem, products } from "../../../../tests/e2e/fixtures.ts";
-import { dispatchPage, partialSummary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
+import { dispatchPage, partialSummary, productPage, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 
 const [label, output] = process.argv.slice(2);
 if (!label || !output) throw new Error("이름표와 출력 폴더가 필요합니다.");
@@ -48,7 +48,7 @@ const related = (query, summary) => {
 const scenes = [
   ["home", "/", normal], ["urgent", "/?homeFilter=urgent", normal], ["dispatch", "/?homeFilter=today_dispatch", normal], ["remaining", "/?homeFilter=remaining_todos", normal],
   ["zero", "/", zeroSummary], ["long", "/", long], ["loading", "/", null], ["partial", "/", { ...partialSummary, taskCheckState: "failed", pendingDispatch: normal.pendingDispatch }],
-  ["dispatch-unread", "/", { ...normal, todoBreakdown: undefined, remainingTodoBreakdown: undefined, dispatchCoverage: "uncollected", taskCheckState: "complete", pendingDispatch: { ...normal.pendingDispatch, ...unread, state: "uncollected", asOf: null } }],
+  ["dispatch-unread", "/?homeFilter=today_dispatch", { ...normal, todoBreakdown: undefined, remainingTodoBreakdown: undefined, dispatchCoverage: "uncollected", taskCheckState: "complete", pendingDispatch: { ...normal.pendingDispatch, ...unread, state: "uncollected", asOf: null } }],
   ["failed", "/", 503], ["search-empty", "/?homeFilter=urgent", normal, "없는상품"], ["search-partial", "/", { ...partialSummary, taskCheckState: "failed" }, "없는상품"],
 ];
 const sizes = [[1440, 900], [1024, 768], [768, 1024], [390, 844], [360, 780], [320, 568]];
@@ -65,7 +65,8 @@ try {
     await fixtureApi(page);
     await page.route("**/v1/home/summary", route => summary === null ? undefined : typeof summary === "number" ? route.fulfill({ status: summary, json: problem("TEMPORARILY_UNAVAILABLE", summary, true) }) : route.fulfill({ json: summary }));
     await page.route("**/v1/home/tasks?*", route => { const params = new URL(route.request().url()).searchParams; return route.fulfill({ json: params.get("view") === "rows" ? rows(params, summary, summary?.taskCoverage === "partial") : related(params, summary) }); });
-    await page.route("**/v1/home/dispatches?*", route => { const data = dispatchPage(); return route.fulfill({ json: { ...data, pendingDispatch: summary.pendingDispatch, items: data.items.slice(0, summary.pendingDispatch.pendingBatchCount), hasMore: false, nextCursor: null } }); });
+    await page.route("**/v1/home/dispatches?*", route => { const data = dispatchPage(); const read = summary.pendingDispatch.state === "known"; return route.fulfill({ json: { ...data, pendingDispatch: summary.pendingDispatch, coverage: read ? "complete" : "uncollected", items: data.items.slice(0, summary.pendingDispatch.pendingBatchCount ?? 0), hasMore: false, nextCursor: null } }); });
+    if (name === "dispatch-unread") await page.route("**/v1/products?*", route => { const data = productPage("today_dispatch"); return route.fulfill({ json: { ...data, items: [], hasMore: false, nextCursor: null, homeSelection: { ...data.homeSelection, coverage: "uncollected", total: partialSummary.urgent } } }); });
     await page.goto(web.url + path);
     if (summary === null) await page.waitForTimeout(600); else await page.waitForLoadState("networkidle");
     if (query) { const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true }); await input.fill(query); await input.press("Enter"); await page.waitForLoadState("networkidle"); await page.evaluate(() => document.activeElement.blur()); }
