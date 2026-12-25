@@ -23,7 +23,7 @@ const immutable = new Set([
 const typeNames: Record<string, string> = {
   _uuid: "string[]", uuid: "string", text: "string", int8: "string", xid8: "string", numeric: "string",
   int2: "number", int4: "number", bool: "boolean", timestamptz: "Date", date: "Date", time: "string",
-  bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number", _int4: "number[]",
+  _text: "string[]", bytea: "Buffer", jsonb: "JsonValue", name: "string", oid: "number", _int4: "number[]",
 };
 try {
   await client.connect();
@@ -67,7 +67,7 @@ try {
       if (col.view) selected = `ColumnType<${selected}, never, never>`;
       else if (table === "read_snapshots" && ["as_of", "expires_at", "work_from", "work_to", "connection_row_count", "build_xid", "mvcc_snapshot", "forget_at", "payload_purged_at", "request_fingerprint_version"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;
-      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest", "request_fingerprint_version"].includes(col.column_name)) || (table === "read_snapshot_tasks" && ["target_key", "listing_source_id", "listing_external_product_id", "listing_product_name", "option_name"].includes(col.column_name)) || (table === "read_snapshot_products" && col.column_name === "archived") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
+      } else if ((table === "read_snapshot_tokens" && ["expires_at", "forget_at", "scope_digest", "request_fingerprint_version"].includes(col.column_name)) || (table === "read_snapshot_tasks" && ["target_key", "listing_source_id", "listing_external_product_id", "listing_product_name", "option_name"].includes(col.column_name)) || (table === "read_snapshot_excluded_orders" && ["listing_source_id", "listing_external_product_id", "listing_product_name", "option_name"].includes(col.column_name)) || (table === "read_snapshot_products" && col.column_name === "archived") || (table === "read_snapshot_connection_rows" && col.column_name === "key_digest")) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if (table === "read_snapshots" && ["actor_user_id", "visibility_digest"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, ${col.column_name === "actor_user_id" ? "string" : "Buffer"}, never>`;
