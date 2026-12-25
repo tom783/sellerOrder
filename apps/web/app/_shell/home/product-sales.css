@@ -14,8 +14,9 @@
 .home-sales :is(th, td):nth-child(2) { padding-left: var(--space-tight); }
 .home-sales thead th:nth-child(2) { width: 64px; }
 .home-sales thead th:nth-child(3) { width: 64px; }
-.home-sales thead th:nth-child(4) { width: 124px; text-wrap: balance; }
+.home-sales thead th:nth-child(4) { width: 124px; }
 .home-sales thead th:nth-child(5) { width: 80px; }
+.home-sales thead th:nth-child(-n + 4) { text-wrap: balance; }
 .home-sales tbody :is(th, td:not([colspan])) { height: 54px; }
 .home-sales tbody td:nth-child(3) { font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
 .home-sales :is(thead th, tbody td):nth-child(3) { padding-inline: var(--space-tight); text-align: center; }
